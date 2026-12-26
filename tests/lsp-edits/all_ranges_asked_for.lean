@@ -34,7 +34,7 @@ elab "documented" : command => do
   let all := (getMainModuleDoc (← getEnv)).toArray
   define `docs s!"{all.map fun d => (d.doc.length, d.declarationRange.pos.line)}"
 /-- Ranges that are written over and moved by a function. -/
-elab "one_line_lower" : command =>
+elab "one_line_lower" : command => do
   modifyEnv fun env => declRangeExt.toPersistentEnvExtension.modifyState (asyncDecl := `between) env fun s =>
     s.foldl (init := s) fun s n r => s.insert n { r with range.pos.line := r.range.pos.line + 1 }
 -- lsp-edits: first version

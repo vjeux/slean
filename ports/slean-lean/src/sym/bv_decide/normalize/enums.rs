@@ -388,13 +388,8 @@ fn realize_const(
                 .map_err(lean_obj::Value::into_obj)
         },
     );
-    crate::meta::realize::exports::realize_const(
-        m,
-        for_const.clone(),
-        const_name.clone(),
-        act.into_obj(),
-    )
-    .map(drop)
+    crate::meta::realize::realize_const(m, for_const.clone(), const_name.clone(), act.into_obj())
+        .map(drop)
 }
 
 /// `getEnumToBitVecFor declName`: `declName.enumToBitVec : declName → BitVec w` (realized), the

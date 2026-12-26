@@ -5,6 +5,7 @@
 
 use rayon::prelude::*;
 use std::collections::BTreeMap;
+use std::ops::Range;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -106,45 +107,98 @@ const CASES: usize = 1000;
 /// The cases one `lean` is given.
 pub(crate) const CHUNK: u64 = 250;
 /// Past it a `lean` that has not answered its cases is taken to never answer.
-const LIMIT: Duration = Duration::from_secs(900);
+pub(crate) const LIMIT: Duration = Duration::from_secs(900);
+/// How long the cases of one `lean` may take before each is asked by itself (it takes some 7 s for them).
+const TOGETHER: Duration = Duration::from_secs(300);
+/// How long a case that's asked by itself may take on both sides.
+const ALONE: Duration = Duration::from_secs(120);
 /// The cases of one family shown when the two sides differ.
 const SHOWN: usize = 5;
 
-/// The answers of `lean` to the `count` cases of `family` from `first` on, by number. `broken`: one more
-/// variable of its environment, and how long that `lean` may take instead of [`LIMIT`].
+/// What one side says to each case, by its number.
+pub(crate) type Answers = BTreeMap<u64, String>;
+
+/// The answers of `lean` to `cases` of `family`; `None` where it hasn't ended within `limit`. `broken`: one
+/// more variable of its environment.
 pub(crate) fn answers(
     lean: &Path,
     file: &Path,
     family: &Family,
-    first: u64,
-    count: u64,
+    cases: Range<u64>,
     cache: &Path,
-    broken: Option<(&str, String, Duration)>,
-) -> Result<BTreeMap<u64, String>, String> {
+    broken: Option<(&str, String)>,
+    limit: Duration,
+) -> Result<Option<Answers>, String> {
     let mut cmd = users_command(lean);
     cmd.arg(file)
-        .env("KERNEL_FUZZ_SEED", first.to_string())
-        .env("KERNEL_FUZZ_COUNT", count.to_string())
+        .stdin(std::process::Stdio::null())
+        .env("KERNEL_FUZZ_SEED", cases.start.to_string())
+        .env("KERNEL_FUZZ_COUNT", (cases.end - cases.start).to_string())
         // Each case is checked, whatever an earlier run of the same cases found.
         .env("XDG_CACHE_HOME", cache)
         .env("SLEAN_PROOF_CACHE", "0");
     for o in family.options {
         cmd.env(format!("KERNEL_FUZZ_{o}"), "1");
     }
-    let mut limit = LIMIT;
-    if let Some((name, value, may_take)) = broken {
+    if let Some((name, value)) = broken {
         cmd.env(name, value);
-        limit = may_take;
     }
-    let out = crate::ide_smoke::output_within(cmd, limit)
-        .map_err(|e| format!("{}, cases {first} on: {e}", family.name))?;
-    Ok(by_case(&String::from_utf8_lossy(&out.stdout)))
+    let out = crate::ide_smoke::output_with_timeout(cmd, limit)
+        .map_err(|e| format!("{}, cases {} on: {e}", family.name, cases.start))?;
+    Ok(out.map(|o| by_case(&String::from_utf8_lossy(&o.stdout))))
+}
+
+/// Who is asked: stock Lean or slean.
+#[derive(Clone, Copy, PartialEq)]
+enum Side {
+    Stock,
+    Slean,
+}
+
+/// Stock Lean's answers to `cases`, slean's, and the cases that neither answers. `ask`: what one `lean`
+/// answers to some of them, `None` where it hasn't ended by then. A case can go on without an end (an
+/// `unsafe` definition that unfolds to itself), and its `lean` answers none behind it: then each is asked by
+/// itself, so that the others are compared all the same, and what a single side answers is told.
+fn both_sides(
+    ask: impl Fn(Side, Range<u64>, Duration) -> Result<Option<Answers>, String> + Sync,
+    cases: Range<u64>,
+) -> Result<(Answers, Answers, Vec<u64>), String> {
+    let two = |cases: Range<u64>, limit: Duration| {
+        let (stock, slean) = rayon::join(
+            || ask(Side::Stock, cases.clone(), limit),
+            || ask(Side::Slean, cases.clone(), limit),
+        );
+        Ok::<_, String>((stock?, slean?))
+    };
+    if let (Some(stock), Some(slean)) = two(cases.clone(), TOGETHER)? {
+        return Ok((stock, slean, Vec::new()));
+    }
+    let alone = |n: u64| {
+        let one = n..n + 1;
+        Ok(match two(one.clone(), ALONE)? {
+            // (A side that is only slower, on a machine that does other work, gets the time to end.)
+            (Some(stock), None) => (n, Some(stock), ask(Side::Slean, one, LIMIT)?),
+            (None, Some(slean)) => (n, ask(Side::Stock, one, LIMIT)?, Some(slean)),
+            (stock, slean) => (n, stock, slean),
+        })
+    };
+    let found: Vec<Result<_, String>> = cases.into_par_iter().map(alone).collect();
+    let (mut stock, mut slean, mut neither) = (Answers::new(), Answers::new(), Vec::new());
+    for r in found {
+        let (n, a, b) = r?;
+        if a.is_none() && b.is_none() {
+            neither.push(n);
+        }
+        stock.extend(a.unwrap_or_default());
+        slean.extend(b.unwrap_or_default());
+    }
+    Ok((stock, slean, neither))
 }
 
 /// The answers a generator printed, by number: a line `<case>: <answer>` each, and a second one where a
 /// case checked twice got two verdicts.
-fn by_case(out: &str) -> BTreeMap<u64, String> {
-    let mut found: BTreeMap<u64, String> = BTreeMap::new();
+fn by_case(out: &str) -> Answers {
+    let mut found = Answers::new();
     for l in out.lines() {
         if let Some((n, answer)) = l.split_once(": ")
             && let Ok(n) = n.parse()
@@ -162,13 +216,11 @@ fn by_case(out: &str) -> BTreeMap<u64, String> {
 /// Where the two sides differ on the cases `from..to`: the case, stock Lean's answer and slean's. A side
 /// that printed nothing for a case (it crashed) has no answer.
 pub(crate) fn differences(
-    cases: std::ops::Range<u64>,
-    stock: &BTreeMap<u64, String>,
-    slean: &BTreeMap<u64, String>,
+    cases: Range<u64>,
+    stock: &Answers,
+    slean: &Answers,
 ) -> Vec<(u64, String, String)> {
-    let of = |m: &BTreeMap<u64, String>, n: u64| {
-        m.get(&n).cloned().unwrap_or_else(|| "no answer".into())
-    };
+    let of = |m: &Answers, n: u64| m.get(&n).cloned().unwrap_or_else(|| "no answer".into());
     cases
         .map(|n| (n, of(stock, n), of(slean, n)))
         .filter(|(_, a, b)| a != b || a == "no answer")
@@ -221,22 +273,19 @@ pub fn run(
                 let family = families[f];
                 let n = CHUNK.min(first + count - at);
                 let file = dir.join(family.file);
-                let ask = |lean: &Path, side: &str| {
-                    answers(
-                        lean,
-                        &file,
-                        family,
-                        at,
-                        n,
-                        &caches.join(format!("{side}{i}")),
-                        None,
-                    )
+                let ask = |side: Side, cases: Range<u64>, limit: Duration| {
+                    let (lean, name) = match side {
+                        Side::Stock => (&stock.lean, "stock"),
+                        Side::Slean => (&slean.lean, "slean"),
+                    };
+                    let cache = caches.join(format!("{name}{i}-{}", cases.start));
+                    answers(lean, &file, family, cases, &cache, None, limit)
                 };
-                let (a, b) =
-                    rayon::join(|| ask(&stock.lean, "stock"), || ask(&slean.lean, "slean"));
-                let a = a?;
+                let (a, b, neither) = both_sides(ask, at..at + n)?;
                 let accepted = a.values().filter(|x| x.starts_with("accept")).count();
-                Ok((f, accepted, differences(at..at + n, &a, &b?)))
+                let mut differ = differences(at..at + n, &a, &b);
+                differ.retain(|(n, ..)| !neither.contains(n));
+                Ok((f, accepted, differ, neither))
             })
             .collect()
     });
@@ -244,13 +293,37 @@ pub fn run(
 
     let mut accepted = vec![0usize; families.len()];
     let mut differ: Vec<Vec<(u64, String, String)>> = vec![Vec::new(); families.len()];
+    let mut unanswered: Vec<Vec<u64>> = vec![Vec::new(); families.len()];
     for r in found {
-        let (f, n, d) = r?;
+        let (f, n, d, neither) = r?;
         accepted[f] += n;
         differ[f].extend(d);
+        unanswered[f].extend(neither);
     }
     let mut bad = 0;
-    for (family, (accepted, differ)) in families.iter().zip(accepted.iter().zip(&differ)) {
+    for (f, (family, (accepted, differ))) in families
+        .iter()
+        .zip(accepted.iter().zip(&differ))
+        .enumerate()
+    {
+        let neither = &unanswered[f];
+        if !neither.is_empty() {
+            let names: Vec<String> = neither.iter().map(u64::to_string).collect();
+            println!(
+                "{}: neither side answers within {} s, each asked by itself: {}",
+                family.name,
+                ALONE.as_secs(),
+                names.join(", ")
+            );
+        }
+        // One in thousands is chance; more, and the generator makes what nobody can compare.
+        if neither.len() as u64 * 500 > count {
+            return Err(format!(
+                "kernel-fuzz: {}: neither side answers {} of {count} cases",
+                family.name,
+                neither.len()
+            ));
+        }
         println!(
             "{}: {count} cases, {accepted} accepted by stock Lean, {} answered otherwise",
             family.name,
@@ -311,6 +384,43 @@ mod tests {
             .collect();
         assert_eq!(cases, [2, 3, 5]);
         assert!(differences(1..5, &stock, &stock).is_empty());
+    }
+
+    /// spec 040 FR100: a case that goes on without an end on both sides keeps no other of its `lean` from being
+    /// compared; one that ends on one side alone differs, and one that only takes a side longer doesn't.
+    #[test]
+    fn a_case_without_an_end_keeps_no_other_from_being_compared() {
+        let asked = std::sync::atomic::AtomicUsize::new(0);
+        let ask = |side: Side, cases: Range<u64>, limit: Duration| {
+            asked.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let ends = |n: u64| match n {
+                13 => false,
+                14 => side == Side::Stock,
+                15 => side == Side::Stock || limit == LIMIT,
+                _ => true,
+            };
+            let says = |n: u64| match (n, side) {
+                (17, Side::Slean) => (n, "reject".to_string()),
+                _ => (n, "accept".to_string()),
+            };
+            Ok(cases.clone().all(ends).then(|| cases.map(says).collect()))
+        };
+        let (stock, slean, neither) = both_sides(ask, 10..20).unwrap();
+        assert_eq!(neither, [13]);
+        let differ: Vec<u64> = differences(10..20, &stock, &slean)
+            .iter()
+            .map(|d| d.0)
+            .collect();
+        assert_eq!(differ, [13, 14, 17]);
+        assert_eq!((stock.len(), slean.len()), (9, 8));
+
+        // Where all of them end, each side is asked once.
+        asked.store(0, std::sync::atomic::Ordering::Relaxed);
+        assert!(both_sides(ask, 20..30).unwrap().2.is_empty());
+        assert_eq!(asked.load(std::sync::atomic::Ordering::Relaxed), 2);
+
+        // A `lean` that can't be started is an error, no case without an answer.
+        assert!(both_sides(|_, _, _| Err("no such file".into()), 0..9).is_err());
     }
 
     /// spec 040 FR100: every family's generator is in the repository.

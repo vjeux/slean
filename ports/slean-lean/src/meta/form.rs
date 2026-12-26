@@ -7,16 +7,17 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps as _, TransparencyMode};
 use crate::meta::derived_ctx;
 use crate::meta::imports::MetaResult;
-use crate::meta::transform::ExprStructEq;
+
 use lean_types::lean::meta::basic::Context;
 use lean_types::lean::metavar_context::LocalInstance;
 use lean_types::monad::CoreM;
 use slean_base::names::NameLit;
-use slean_leanobj::form::{Kept, Objects, Once, Term, once};
+use slean_leanobj::form::{Kept, Objects, Once, StructEq, Term, once};
 use slean_meta_arena::form::{Bound, MetaForm, Param, Structure, Telescope, Traced, Values};
 use slean_meta_arena::inst_testers::LibInst;
 use slean_meta_arena::offset::{NAT_HEADS, NatHead};
 use slean_meta_arena::{Throw, Transparency};
+use slean_term::form::instantiate::Instantiate;
 use slean_term::form::{Form as _, View};
 use slean_term::{BinderInfo, Natural};
 use std::ops::Range;
@@ -138,17 +139,35 @@ impl<'a> Values for MetaObjects<'a, '_, '_> {
     }
 }
 
+impl<'a> Instantiate for MetaObjects<'a, '_, '_> {
+    type Structural = StructEq<'a>;
+
+    fn structural(&self, e: Term<'a>) -> StructEq<'a> {
+        self.terms.structural(e)
+    }
+
+    fn instantiate_rev(&mut self, e: Term<'a>, xs: &[Term<'a>]) -> Term<'a> {
+        self.terms.instantiate_rev(e, xs)
+    }
+
+    fn lift_loose_bvars(&mut self, e: Term<'a>, d: u32) -> Term<'a> {
+        self.terms.lift_loose_bvars(e, d)
+    }
+
+    fn beta(&mut self, f: Term<'a>, args: &[Term<'a>]) -> Term<'a> {
+        self.terms.beta(f, args)
+    }
+
+    fn lower_index(&mut self, i: &'a Nat, n: u32) -> &'a Nat {
+        self.terms.lower_index(i, n)
+    }
+}
+
 impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
-    type Structural = ExprStructEq;
     type Instances = LArray<LocalInstance>;
 
     fn eqv(&mut self, a: Term<'a>, b: Term<'a>) -> bool {
         slean_leanobj::expr_eq::expr_eqv(a.0, b.0)
-    }
-
-    fn instantiate_rev(&mut self, e: Term<'a>, xs: &[Term<'a>]) -> Term<'a> {
-        let r = slean_leanobj::instantiate::instantiate_core(e.0, xs, true);
-        self.terms.term(r)
     }
 
     fn abstract_vars(&mut self, e: Term<'a>, xs: &[Term<'a>]) -> Term<'a> {
@@ -201,6 +220,10 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
 
     fn cleanup_annotations(&mut self, e: Term<'a>) -> Term<'a> {
         Term(crate::data::vocab::expr2::cleanup_annotations_ref(e.0))
+    }
+
+    fn consume_type_annotations(&mut self, e: Term<'a>) -> Term<'a> {
+        Term(crate::data::vocab::expr2::consume_type_annotations_ref(e.0))
     }
 
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
@@ -283,15 +306,6 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
             }
         };
         index(x) < index(y)
-    }
-
-    fn structural(&self, e: Term<'a>) -> ExprStructEq {
-        ExprStructEq(e.0.clone())
-    }
-
-    fn get_level(&mut self, e: Term<'a>) -> MetaResult<&'a Level> {
-        let l = self.ask(|m| crate::meta::infer_type::get_level(m, e.0))?;
-        Ok(self.terms.level(l))
     }
 
     fn free_vars(&mut self, e: Term<'a>) -> Vec<&'a Name> {
@@ -377,8 +391,28 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         self.ask(|m| crate::meta::basic_misc::add_zeta_delta_fvar_id(m, x));
     }
 
-    fn is_prop(&mut self, e: Term<'a>) -> MetaResult<bool> {
-        self.ask(|m| crate::meta::infer_type::is_prop(m, e.0))
+    fn assign_new_sort(&mut self, m: Term<'a>) -> MetaResult<Option<&'a Level>> {
+        let ExprView::Mvar { mvar_id } = m.0.view() else {
+            return Ok(None);
+        };
+        let u = self.ask(|m| {
+            if crate::meta::meta_basic::mvar_id_is_read_only_or_synthetic_opaque(m, mvar_id)? {
+                return Ok(None);
+            }
+            let u = m.mk_fresh_level_mvar()?;
+            crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), Expr::sort(u.clone()))?;
+            MetaResult::Ok(Some(u))
+        })?;
+        Ok(u.map(|u| self.terms.level(u)))
+    }
+
+    fn declared_type(&mut self, e: Term<'a>) -> MetaResult<Term<'a>> {
+        self.term(|m| crate::meta::infer_type::declared_type(m, e.0))
+    }
+
+    fn instantiate_level(&mut self, u: &'a Level) -> &'a Level {
+        let u = self.ask(|m| crate::meta::imports::instantiate_level_mvars(m, u.clone()));
+        self.terms.level(u)
     }
 
     fn num_level_params(&mut self, c: &'a Name) -> MetaResult<usize> {
@@ -395,8 +429,10 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     ) -> MetaResult<T> {
         // (Its context is all that a telescope changes, so what is under it can be asked once it is closed.)
         let opened = |m: &mut MetaM<'_>, xs: &[Expr], body: Expr| {
-            let decls = xs.iter().map(|x| m.get_fvar_local_decl(x));
-            let decls = decls.collect::<MetaResult<Vec<LocalDecl>>>()?;
+            let decls = xs
+                .iter()
+                .map(|x| Ok((x.clone(), m.get_fvar_local_decl(x)?)));
+            let decls = decls.collect::<MetaResult<Vec<(Expr, LocalDecl)>>>()?;
             Ok((decls, body, m.ctx().clone()))
         };
         let (decls, body, ctx) = self.ask(|m| match how {
@@ -406,7 +442,7 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
             }
         })?;
         let mut binders = Vec::with_capacity(decls.len());
-        for d in &decls {
+        for (x, d) in decls {
             let (ty, value) = match d.view() {
                 LocalDeclView::Cdecl { r#type, .. } => (r#type, None),
                 LocalDeclView::Ldecl {
@@ -417,6 +453,7 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
                 } => (r#type, Some((value, nondep))),
             };
             binders.push(Bound {
+                var: self.terms.term(x),
                 ty: self.terms.term(ty.clone()),
                 value: value.map(|(v, nondep)| (self.terms.term(v.clone()), nondep)),
             });
@@ -426,6 +463,15 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         let r = k(self, &binders, body);
         self.ctx = before;
         r
+    }
+
+    fn mk_forall(&mut self, xs: &[Bound<Term<'a>>], e: Term<'a>) -> MetaResult<Term<'a>> {
+        let xs = LArray::from_vec(xs.iter().map(|x| x.var.0.clone()).collect());
+        let implicit = lean_types::lean::expr::BinderInfo::Implicit;
+        self.term(|m| {
+            let e = e.0.clone();
+            crate::meta::binding::mk_forall_fvars(m, &xs, e, false, true, false, implicit)
+        })
     }
 
     fn throw(&mut self, what: Throw<Term<'a>, &'a Name>) -> Exception {
@@ -440,14 +486,6 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     fn unfold_definition(&mut self, e: Term<'a>) -> MetaResult<Option<Term<'a>>> {
         let r = self.ask(|m| crate::meta::whnf::unfold_definition_q(m, e.0, false))?;
         Ok(r.map(|e| self.terms.term(e)))
-    }
-
-    fn is_type(&mut self, e: Term<'a>) -> MetaResult<bool> {
-        self.ask(|m| crate::meta::infer_type::is_type(m, e.0))
-    }
-
-    fn is_proof(&mut self, e: Term<'a>) -> MetaResult<bool> {
-        self.ask(|m| crate::meta::infer_type::is_proof(m, e.0))
     }
 
     fn is_class(&mut self, c: &'a Name) -> bool {
@@ -546,6 +584,10 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     fn mk_level_imax(&mut self, a: &'a Level, b: &'a Level) -> &'a Level {
         let u = crate::data::vocab::level::mk_level_imax_prime(a.clone(), b.clone());
         self.terms.level(u)
+    }
+
+    fn normalize_level(&mut self, u: &'a Level) -> &'a Level {
+        self.terms.level(crate::data::vocab::level::normalize(u))
     }
 
     fn trace_node<T>(

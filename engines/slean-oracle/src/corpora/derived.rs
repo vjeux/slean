@@ -237,7 +237,10 @@ fn said_first<'a>(text: &'a str, what: &'a str) -> impl Iterator<Item = &'a str>
 }
 
 /// The files of `files` that run with the Lean of this branch, and a note on each other one ([`min_lean`]).
-fn of_this_lean(files: Vec<PathBuf>, root: &Path) -> Result<(Vec<PathBuf>, Vec<String>), String> {
+pub fn of_this_lean(
+    files: Vec<PathBuf>,
+    root: &Path,
+) -> Result<(Vec<PathBuf>, Vec<String>), String> {
     let (this, _) = version(slean_base::lean_release::VERSION).ok_or("no version of Lean")?;
     let (mut kept, mut left_out) = (vec![], vec![]);
     for f in files {

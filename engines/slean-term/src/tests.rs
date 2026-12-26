@@ -549,8 +549,9 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), Some(r));
     assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[s.raw()], &[]), None);
     // Kept with the overlay's parts for its next session.
-    let parts = l.into_parts();
-    let mut l = Local::from_parts(&base, parts);
+    let mut parts = crate::LocalParts::default();
+    l.leave(&mut parts);
+    let mut l = Local::from_parts(&base, &mut parts);
     assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some(r));
     // Its terms cleared, the results (which may be its terms) go with them.
     l.clear_terms();
@@ -573,7 +574,9 @@ fn an_overlay_s_parts_are_freed_without_a_store() {
     let parts = || {
         let mut l = base.local();
         l.mk_name_str(NameId::ANONYMOUS, "u");
-        l.into_parts()
+        let mut parts = LocalParts::default();
+        l.leave(&mut parts);
+        parts
     };
     let all: Vec<_> = (0..1000).map(|_| parts()).collect();
     let before = faults();

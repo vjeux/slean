@@ -35,6 +35,17 @@ fn bytemuck_bytes(v: &mut [u64]) -> &mut [u8] {
     unsafe { std::slice::from_raw_parts_mut(v.as_mut_ptr().cast::<u8>(), v.len() * 8) }
 }
 
+/// What `f` says of the object file `bytes`, an archive's member: it lies at an even address there, and ELF's tables want a multiple of 8.
+pub(crate) fn of_member<R>(
+    bytes: &[u8],
+    f: impl FnOnce(&object::File) -> R,
+) -> Result<R, object::Error> {
+    let mut aligned = vec![0u64; bytes.len().div_ceil(8)];
+    let aligned = &mut bytemuck_bytes(&mut aligned)[..bytes.len()];
+    aligned.copy_from_slice(bytes);
+    Ok(f(&object::File::parse(&*aligned)?))
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Library {
     pub members: Vec<Member>,
@@ -60,36 +71,31 @@ impl Library {
             let bytes = member
                 .data(&*data)
                 .map_err(|e| format!("{}: {name}: {e}", path.display()))?;
-            // Archive members are only 2-byte aligned; ELF parsing wants 8.
-            let mut aligned = vec![0u64; bytes.len().div_ceil(8)];
-            let aligned_bytes = &mut bytemuck_bytes(&mut aligned)[..bytes.len()];
-            aligned_bytes.copy_from_slice(bytes);
-            let file = match object::File::parse(&*aligned_bytes) {
-                Ok(f) => f,
-                Err(_) if lenient => continue,
+            let of = |file: &object::File| {
+                let mut m = Member::default();
+                for sym in file.symbols() {
+                    let Ok(sym_name) = sym.name().map(|n| c_name(file, n)) else {
+                        continue;
+                    };
+                    if sym_name.is_empty() || is_internal_coff_sym(file, sym_name) {
+                        continue;
+                    }
+                    if sym.is_undefined() && !sym.is_weak() {
+                        m.undefined.insert(sym_name.to_string());
+                    } else if (sym.is_global() && (sym.is_definition() || sym.is_common())
+                        || (file.format() == object::BinaryFormat::Coff && sym.is_weak()))
+                        && !(strong_only && sym.is_weak())
+                    {
+                        m.defined.insert(sym_name.to_string());
+                    }
+                }
+                m
+            };
+            match of_member(bytes, of) {
+                Ok(m) => members.push(Member { name, ..m }),
+                Err(_) if lenient => {}
                 Err(e) => return Err(format!("{}: {name}: {e}", path.display())),
-            };
-            let mut m = Member {
-                name,
-                ..Default::default()
-            };
-            for sym in file.symbols() {
-                let Ok(sym_name) = sym.name().map(|n| c_name(&file, n)) else {
-                    continue;
-                };
-                if sym_name.is_empty() || is_internal_coff_sym(&file, sym_name) {
-                    continue;
-                }
-                if sym.is_undefined() && !sym.is_weak() {
-                    m.undefined.insert(sym_name.to_string());
-                } else if (sym.is_global() && (sym.is_definition() || sym.is_common())
-                    || (file.format() == object::BinaryFormat::Coff && sym.is_weak()))
-                    && !(strong_only && sym.is_weak())
-                {
-                    m.defined.insert(sym_name.to_string());
-                }
             }
-            members.push(m);
         }
         Ok(Library { members })
     }

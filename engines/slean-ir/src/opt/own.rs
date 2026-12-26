@@ -86,6 +86,9 @@ struct Obj {
     asked: bool,
     /// A number in a cell of its own, of this layout ([`cell_of`]): it was made as one, or read as one.
     boxed: Option<u64>,
+    /// If it is an object, it has one reference, the function's, also while it isn't opened: then it may lend what was read of
+    /// it.
+    once: bool,
 }
 
 impl Obj {
@@ -189,13 +192,33 @@ impl Entry {
             untidy: true,
         }
     }
+
+    /// Nothing is said of what is held once while it isn't opened: where nobody asks, that would only tell states apart.
+    fn forget_once(&mut self) {
+        for s in 0..self.objs.len() {
+            if self.objs[s].once {
+                self.objs[s].once = false;
+            }
+        }
+    }
 }
 
 /// What makes a function's ownership hold: the states of its join points.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Certificate(Vec<(JoinPointId, Entry)>);
 
+/// What a C function that slean knows does with the array that it is given.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OnArray {
+    /// It takes this argument and returns it changed, asking first whether anything else holds it. Where nothing does, a second form of
+    /// it may run, which does not ask and which returns it held once ([`Sig::second`], `Own.Second`).
+    Changes(usize),
+    /// It only borrows this one, and leaves it untouched ([`Sig::reading`]).
+    Reads(usize),
+}
+
 /// What a function declares.
+#[derive(Clone)]
 pub struct Sig {
     pub params: Vec<Param>,
     /// Of each parameter, whether it leaves the object untouched (`Own.Param.untouched`): it never counts it,
@@ -213,6 +236,7 @@ pub struct Sig {
     pub held_ret: bool,
     /// A read of an array's element that does not count it, of all four of its arguments.
     pub element: Option<Element>,
+    pub on_array: Option<OnArray>,
     /// A constant whose object is counted like any other: one of the interpreter's, which code compiled just in
     /// time reads. The interpreter holds it for as long as the function runs.
     pub counted: bool,
@@ -221,11 +245,31 @@ pub struct Sig {
 /// What a function, itself or one it calls, declares, if it is known.
 pub type Sigs<'a> = dyn Fn(&Name) -> Option<Sig> + 'a;
 
-/// What the signature `d` says. It promises nothing.
+/// What the signature `d` says. Some functions of C's that slean knows give what they return held once; nothing else is promised.
 pub fn sig(d: &Signature) -> Sig {
-    let element = match d.c_fn().map(CFn::counts) {
+    let known = d.c_fn();
+    let counts = known.map(CFn::counts);
+    let element = match counts {
         Some(Counts::Lends(element)) => Some(element),
         _ => None,
+    };
+    // (of the user's own declaration of such a function only where it says what `lean.h` does)
+    let right = || known.is_some_and(|f| c_types::refused(&f.symbol(), d).is_none());
+    let object = |n: usize, borrow: bool| {
+        let objects = d.params().iter().enumerate().filter(|(_, p)| is_obj(&p.ty));
+        let at = objects.map(|(k, _)| k).nth(n);
+        at.filter(|k| d.params()[*k].borrow == borrow && right())
+    };
+    let (on_array, held_ret) = match counts {
+        Some(Counts::Changes { always }) => {
+            let array = object(0, false);
+            (array.map(OnArray::Changes), always && array.is_some())
+        }
+        Some(Counts::Makes) => (None, right()),
+        _ => {
+            let array = known.and_then(CFn::reads).and_then(|n| object(n, true));
+            (array.map(OnArray::Reads), false)
+        }
     };
     Sig {
         params: d.params().to_vec(),
@@ -234,9 +278,39 @@ pub fn sig(d: &Signature) -> Sig {
             .is_some_and(|e| crate::jit::c_extern_entry(e).is_some()),
         ret: d.result_type().clone(),
         held: Vec::new(),
-        held_ret: false,
+        held_ret,
         element,
+        on_array,
         counted: false,
+    }
+}
+
+impl Sig {
+    /// The argument that it changes, if it has a second form ([`OnArray::Changes`]).
+    fn changes(&self) -> Option<usize> {
+        match self.on_array {
+            Some(OnArray::Changes(k)) => Some(k),
+            _ => None,
+        }
+    }
+
+    /// What its second form declares, which it has: it takes its array held once, and returns it so.
+    pub fn second(&self) -> Option<Sig> {
+        let k = self.changes()?;
+        Some(Sig {
+            held: (0..self.params.len()).map(|i| i == k).collect(),
+            held_ret: true,
+            ..self.clone()
+        })
+    }
+
+    /// The same, where it is said of a C function that only reads an array that it leaves it untouched. ([`same_code`] would say less
+    /// of a call with such a promise: only those who look for what is held once are told.)
+    pub fn reading(mut self) -> Sig {
+        if let Some(OnArray::Reads(k)) = self.on_array {
+            self.untouched = (0..self.params.len()).map(|i| i == k).collect();
+        }
+        self
     }
 }
 
@@ -381,7 +455,7 @@ impl St {
                             "field {i} of an object was given away, and it is used whole"
                         ));
                     }
-                    q.own -= 1;
+                    (q.own, q.once) = (q.own - 1, false);
                     q.lenders.insert(0, s);
                 }
             }
@@ -404,7 +478,7 @@ impl St {
             if !self.objs[s].masked.is_empty() {
                 return Err("fields left open".into());
             }
-            self.objs[s].opened = false;
+            (self.objs[s].opened, self.objs[s].once) = (false, true);
         }
         Ok(())
     }
@@ -450,7 +524,7 @@ impl St {
             if let Val::Ref(r) = w {
                 let q = &mut self.objs[*r];
                 if !(q.immediate || q.persistent) {
-                    q.own += 1;
+                    (q.own, q.once) = (q.own + 1, false);
                 }
             }
         }
@@ -470,7 +544,7 @@ impl St {
                 if o.own == 0 || o.untouched {
                     return Err("given away, and it is only borrowed".into());
                 }
-                o.own -= 1;
+                (o.own, o.once) = (o.own - 1, false);
             }
         }
         Ok(())
@@ -499,8 +573,17 @@ impl St {
     fn held_once(&self, w: &Val) -> bool {
         match *w {
             Val::Imm(_) => true,
-            Val::Ref(s) => self.objs[s].opened || self.objs[s].immediate,
+            Val::Ref(s) => self.objs[s].opened || self.objs[s].once || self.objs[s].immediate,
             _ => false,
+        }
+    }
+
+    /// What `w` holds may be counted by somebody else from here on (`Own.shareV`).
+    fn share(&mut self, w: Val) {
+        if let Val::Ref(s) = w
+            && self.objs[s].once
+        {
+            self.objs[s].once = false;
         }
     }
 
@@ -555,6 +638,8 @@ impl St {
             self.consume(w)?;
         }
         self.tidy();
+        // (what the callee may count isn't known to be held once after it)
+        lent(false).for_each(|w| self.share(w));
         if !given(true).all(|w| self.alive_v(w)) {
             return Err("an argument is borrowed after it may have been freed".into());
         }
@@ -648,10 +733,35 @@ struct Checker<'a> {
     held_ret: bool,
     /// What each `reuse` can leave in the cell as it is, on every way there: [`leaving`] asks.
     left: std::cell::RefCell<FxMap<VarId, Left>>,
+    second: Second<'a>,
+    /// [`Checker::asks_for_once`].
+    asks: std::cell::OnceCell<bool>,
+}
+
+/// Which calls go to the second form of what they call, by the variables that they are bound to.
+enum Second<'a> {
+    /// These.
+    Are(&'a FxSet<VarId>),
+    /// Those that are given their array held once on every way there: [`once`] looks for them.
+    Sought(std::cell::RefCell<Sought>),
+}
+
+/// What is known so far of the calls that could go to a second form.
+#[derive(Default)]
+struct Sought {
+    /// Of each, whether it was given its array held once wherever the walk came to it.
+    at: FxMap<VarId, bool>,
+    /// One was taken for such a call before it was found to be none.
+    again: bool,
 }
 
 impl<'a> Checker<'a> {
-    fn new(d: &'a Decl, frame: &'a FxSet<VarId>, sigs: &'a Sigs<'a>) -> Res<Self> {
+    fn new(
+        d: &'a Decl,
+        frame: &'a FxSet<VarId>,
+        sigs: &'a Sigs<'a>,
+        second: Second<'a>,
+    ) -> Res<Self> {
         let Decl::Fdecl {
             params, body, ty, ..
         } = d
@@ -679,6 +789,45 @@ impl<'a> Checker<'a> {
             known: Default::default(),
             held_ret: sigs(d.name()).is_some_and(|s| s.held_ret),
             left: Default::default(),
+            second,
+            asks: Default::default(),
+        })
+    }
+
+    /// Whether the call that `x` is bound to, with the arguments `ys`, goes to the second form of the function declared as `sig`.
+    fn goes_second(&self, p: &St, x: VarId, sig: &Sig, ys: &[Arg]) -> bool {
+        let sought = match &self.second {
+            Second::Are(xs) => return xs.contains(&x),
+            Second::Sought(sought) => &mut *sought.borrow_mut(),
+        };
+        let Some(array) = sig.changes().and_then(|k| ys.get(k)) else {
+            return false;
+        };
+        let now = p.arg(array).is_ok_and(|w| p.held_once(&w));
+        let is = sought.at.entry(x).or_insert(now);
+        if *is && !now {
+            *is = false;
+            // (what it gives was said to be held once, which the first form may not promise)
+            sought.again |= !sig.held_ret;
+        }
+        *is
+    }
+
+    /// Whether anything goes by which objects are held once while they aren't opened: a second form is called, or a function that takes
+    /// something held once, or this one promises to return what it returns so.
+    fn asks_for_once(&self) -> bool {
+        let takes = || {
+            let mut called = Vec::new();
+            self.body.callees(&mut called);
+            let takes = |f: &Name| self.sig(f).is_ok_and(|s| s.held.contains(&true));
+            called.iter().any(takes)
+        };
+        *self.asks.get_or_init(|| {
+            let second = match self.second {
+                Second::Are(xs) => !xs.is_empty(),
+                Second::Sought(_) => true,
+            };
+            second || self.held_ret || takes()
         })
     }
 
@@ -824,10 +973,17 @@ impl<'a> Checker<'a> {
                         "{f} is given something else than an array's element"
                     ));
                 }
+                let sig = match self.goes_second(p, x, &sig, ys) {
+                    true => Rc::new(
+                        sig.second()
+                            .ok_or_else(|| format!("no second form of {f}"))?,
+                    ),
+                    false => sig,
+                };
                 p.call(&sig, ys)?;
                 let own = Obj {
                     own: 1,
-                    opened: sig.held_ret,
+                    once: sig.held_ret,
                     ..Obj::default()
                 };
                 p.result(obj, own)
@@ -982,6 +1138,9 @@ impl<'a> Checker<'a> {
         p.close_v(d)?;
         p.close_v(w)?;
         p.tidy();
+        if !never {
+            p.share(d);
+        }
         if !p.alive(s) {
             return Err(format!(
                 "an element of x_{x} is read after it may have been freed"
@@ -1057,6 +1216,7 @@ impl<'a> Checker<'a> {
                         return Err(format!("x_{x} is counted after it may have been freed"));
                     }
                     p.objs[s].own += u64::from(*n);
+                    p.objs[s].once = false;
                 }
             }
             Instr::Dec { x, n, .. } => {
@@ -1127,7 +1287,7 @@ impl<'a> Checker<'a> {
                     None => {
                         o.immediate = true;
                         o.own = 0;
-                        o.opened = false;
+                        (o.opened, o.once) = (false, false);
                         o.masked.clear();
                         o.tag = Some(k);
                         Some(p)
@@ -1429,6 +1589,7 @@ fn obj_le(p: &St, m: &[usize], s: usize, v: &Obj) -> bool {
         // (one that is there and has a constructor or a field is an object, asked or not)
         && (!v.asked || o.asked || o.base() && o.is_object())
         && (v.boxed.is_none() || v.boxed == o.boxed)
+        && (!v.once || o.once && v.own > 0)
 }
 
 /// Whether state `p` is one that `q` tells of, whose object `t` is `p`'s object `m[t]`.
@@ -1466,6 +1627,7 @@ fn like(o: &Obj, v: &Obj) -> bool {
     v.own <= o.own
         && (!v.outer || o.outer || o.persistent)
         && v.opened == o.opened
+        && v.once <= o.once
         && (v.untouched, v.place) == (o.untouched, o.place)
 }
 
@@ -1513,14 +1675,17 @@ fn guess(p: &St, q: &Entry, more: impl Iterator<Item = (Val, Val)>) -> Vec<usize
     m.into_iter().map(|s| s.unwrap_or(p.objs.len())).collect()
 }
 
-/// The state a block that uses the variables `keep` is entered in, its objects numbered in order. (Which of them are numbers'
-/// cells only the comparison of two codes goes by.)
-fn norm(p: &St, keep: impl Iterator<Item = VarId>) -> Entry {
+/// The state a block that uses the variables `keep` is entered in, its objects numbered in order; `once`: whether anything goes by
+/// which of them are held once. (Which of them are numbers' cells only the comparison of two codes goes by.)
+fn norm(p: &St, keep: impl Iterator<Item = VarId>, once: bool) -> Entry {
     let mut e = norm_with(p, keep, &[]).0;
     for s in 0..e.objs.len() {
         if e.objs[s].boxed.is_some() {
             e.objs[s].boxed = None;
         }
+    }
+    if !once {
+        e.forget_once();
     }
     e
 }
@@ -1643,14 +1808,72 @@ fn start(params: &[Param], untouched: &[bool], held: &[bool]) -> St {
 /// The certificate that `d`, with the constructors `frame` in its stack frame, counts its references right and
 /// keeps what `sigs` says it promises, or why there is none.
 pub fn certify(d: &Decl, frame: &FxSet<VarId>, sigs: &Sigs) -> Result<Certificate, String> {
-    certified(&Checker::new(d, frame, sigs)?, d, sigs)
+    let none = FxSet::default();
+    certified(&Checker::new(d, frame, sigs, Second::Are(&none))?, d, sigs)
+}
+
+/// The same of `d` where the calls `once`, by the variables that they are bound to, go to the second forms of what they call.
+pub fn certify_once(
+    d: &Decl,
+    frame: &FxSet<VarId>,
+    once: &FxSet<VarId>,
+    sigs: &Sigs,
+) -> Result<Certificate, String> {
+    certified(&Checker::new(d, frame, sigs, Second::Are(once))?, d, sigs)
+}
+
+/// The calls of `d`, by the variables that they are bound to, that change an array ([`OnArray::Changes`]).
+pub fn changes(d: &Decl, sigs: &Sigs) -> Vec<VarId> {
+    fn all(b: &FnBody, changes: &dyn Fn(&Name) -> bool, out: &mut Vec<VarId>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(x, _, Expr::Fap(f, _)) if changes(f) => out.push(*x),
+                Instr::Jdecl(_, _, b) => all(b, changes, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            alts.iter().for_each(|a| all(alt_body(a), changes, out));
+        }
+    }
+    let mut out = Vec::new();
+    if let Decl::Fdecl { body, .. } = d {
+        let changes = |f: &Name| sigs(f).is_some_and(|s| s.changes().is_some());
+        all(body, &changes, &mut out);
+    }
+    out
+}
+
+/// The calls of `d`, by the variables that they are bound to, that change an array which nothing else holds on any way there, so that
+/// each may go to the second form of what it calls, which does not ask (spec 048 FR18, `Own.once_ok`). [`certify_once`] decides.
+pub fn once(d: &Decl, frame: &FxSet<VarId>, sigs: &Sigs) -> FxSet<VarId> {
+    if changes(d, sigs).is_empty() {
+        return FxSet::default();
+    }
+    let sought = Second::Sought(Default::default());
+    let Ok(c) = Checker::new(d, frame, sigs, sought) else {
+        return FxSet::default();
+    };
+    let Second::Sought(sought) = &c.second else {
+        unreachable!()
+    };
+    while certified(&c, d, sigs).is_ok() {
+        let mut sought = sought.borrow_mut();
+        if !std::mem::take(&mut sought.again) {
+            let calls = sought.at.iter().filter(|(_, is)| **is);
+            return calls.map(|(x, _)| *x).collect();
+        }
+        // (once more, from what is known to be none: one call more than the time before)
+        sought.at.retain(|_, is| !*is);
+    }
+    FxSet::default()
 }
 
 /// `d`, where each `reuse` that one of `cells` is bound to leaves in the cell what is there already, as far as the check
 /// knows it (`Own.Left`): an error unless [`certify`] says yes to `d`.
 pub fn leaving(d: &Decl, cells: &FxSet<VarId>, sigs: &Sigs) -> Result<Decl, String> {
-    let frame = FxSet::default();
-    let c = Checker::new(d, &frame, sigs)?;
+    let none = FxSet::default();
+    let c = Checker::new(d, &none, sigs, Second::Are(&none))?;
     certified(&c, d, sigs)?;
     let mut left = c.left.take();
     left.retain(|x, _| cells.contains(x));
@@ -1699,7 +1922,8 @@ fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> 
                 return Ok(());
             }
             let used = c.blocks[k].params.iter().map(|p| p.x);
-            let q = norm(&p, used.chain(frees[k].iter().copied()));
+            let used = used.chain(frees[k].iter().copied());
+            let q = norm(&p, used, c.asks_for_once());
             if q.objs.len() > MAX_OBJECTS {
                 return Err("too many objects at a block".into());
             }
@@ -1723,7 +1947,8 @@ fn certified(c: &Checker, d: &Decl, sigs: &Sigs) -> Result<Certificate, String> 
 
 /// Whether each variable of `d` is bound once, and used as what its type says. [`certify`] asks that too.
 pub fn fit(d: &Decl, sigs: &Sigs) -> Result<(), String> {
-    Checker::new(d, &FxSet::default(), sigs)?.fit()
+    let none = FxSet::default();
+    Checker::new(d, &none, sigs, Second::Are(&none))?.fit()
 }
 
 /// Whether `q` tells of the state `p`.
@@ -1773,6 +1998,7 @@ impl std::fmt::Display for Entry {
                 ('u', o.opened),
                 ('n', o.untouched),
                 ('a', o.asked),
+                ('s', o.once),
             ];
             let is: String = of.iter().filter(|(_, b)| *b).map(|(c, _)| *c).collect();
             write!(f, " {} .{is} {}", o.own, o.lenders.len())?;
@@ -1804,7 +2030,7 @@ impl std::fmt::Display for Entry {
 mod tests {
     use super::*;
     use crate::types::{CtorInfo, DeclInfo};
-    use IrType::{Object, TObject, Tagged, UInt8};
+    use IrType::{Object, TObject, Tagged, UInt8, UInt64};
 
     /// spec 048 FR4: what stands for an element that an array has not is counted once more, for nobody. So it may be
     /// an object of the function's, which is there still when the function has released it. But nothing goes by
@@ -1844,6 +2070,7 @@ mod tests {
                     held: Vec::new(),
                     held_ret: false,
                     element,
+                    on_array: None,
                     counted: false,
                 })
             };
@@ -1947,6 +2174,7 @@ mod tests {
                 held: vec![f == "T.takes" || f == "T.f" && takes],
                 held_ret: f == "T.gives" || f == "T.f" && returns,
                 element: None,
+                on_array: None,
                 counted: false,
             })
         };
@@ -1987,6 +2215,270 @@ mod tests {
             instrs,
             term: Terminal::Ret(Arg::Var(x)),
         }
+    }
+
+    /// The calls of `T.f (x_1 : Object) (x_2 : @& Object) : Object := body` that go to a second form ([`once`]). The check says yes to
+    /// just those, and to none more. It may call these, `a` being an array:
+    /// - `A.set a x`, which returns `a` changed, or as it is; `A.fset a x`, which always changes it;
+    /// - `A.make`, whose array nobody else holds; `A.size a`, which only reads it; `A.may a`, which borrows it and may count it;
+    /// - `A.get _ a _ _`, an element that isn't counted; `A.or x a _ _`, that or `x`.
+    fn once_in(body: FnBody) -> Vec<VarId> {
+        let param = |x, borrow, ty| Param { x, borrow, ty };
+        let params = vec![param(1, false, Object), param(2, true, Object)];
+        let d = Decl::Fdecl {
+            name: Name::from_dotted("T.f"),
+            params: params.clone(),
+            ty: Object,
+            body,
+            info: DeclInfo::default(),
+        };
+        let sigs = |f: &Name| {
+            let f = f.to_string();
+            let array = |borrow| param(1, borrow, Object);
+            let any = param(2, true, TObject);
+            let element = |default| Some(Element { array: 1, default });
+            let (params, on_array, element) = match f.as_str() {
+                "T.f" => (params.clone(), None, None),
+                "A.set" | "A.fset" => {
+                    let given = vec![array(false), param(2, false, TObject)];
+                    (given, Some(OnArray::Changes(0)), None)
+                }
+                "A.make" => (vec![any], None, None),
+                "A.size" => (vec![array(true)], Some(OnArray::Reads(0)), None),
+                "A.may" => (vec![array(true)], None, None),
+                "A.get" | "A.or" => {
+                    let given = vec![any.clone(), array(true), any.clone(), any];
+                    (given, None, element((f == "A.or").then_some(0)))
+                }
+                _ => return None,
+            };
+            Some(Sig {
+                params,
+                untouched: Vec::new(),
+                c: f.starts_with("A."),
+                ret: if f == "A.size" { UInt64 } else { Object },
+                held: Vec::new(),
+                held_ret: f == "A.make" || f == "A.fset",
+                element,
+                on_array,
+                counted: false,
+            })
+        };
+        let none = FxSet::default();
+        let told = |f: &Name| sigs(f).map(Sig::reading);
+        assert!(
+            certify(&d, &none, &sigs).is_ok(),
+            "{:?}",
+            certify(&d, &none, &sigs)
+        );
+        let found = once(&d, &none, &told);
+        assert!(certify_once(&d, &none, &found, &told).is_ok());
+        // each other call that changes an array: with it the check says no
+        for x in changes(&d, &told) {
+            if !found.contains(&x) {
+                let more = found.iter().copied().chain([x]).collect();
+                let said = certify_once(&d, &none, &more, &told).unwrap_err();
+                assert!(
+                    said.contains("may be held by something else"),
+                    "x_{x}: {said}"
+                );
+            }
+        }
+        let mut found: Vec<VarId> = found.into_iter().collect();
+        found.sort_unstable();
+        found
+    }
+
+    /// `let x := f ys`.
+    fn array_call(x: VarId, f: &str, ys: &[VarId]) -> Instr {
+        let ty = if f == "A.size" { UInt64 } else { Object };
+        let ys = ys.iter().map(|y| Arg::Var(*y)).collect();
+        Instr::Vdecl(x, ty, Expr::Fap(Name::from_dotted(f), ys))
+    }
+
+    /// No call.
+    const NONE: [VarId; 0] = [];
+
+    /// spec 048 FR18: an array that nobody else holds stays so while it is read, whatever it lends, and through each call that changes
+    /// it. It's no more so once anything may count it.
+    #[test]
+    fn an_array_held_once_is_so_until_something_may_count_it() {
+        let call = array_call;
+        let one = || {
+            Instr::Vdecl(
+                3,
+                Tagged,
+                Expr::Lit(
+                    LitVal::Num(crate::types::Nat::Small(1)),
+                    crate::types::LitObj::default(),
+                ),
+            )
+        };
+        // `x_4` is an array of the function's own; `then` changes it, and `x_9` is returned
+        let with = |then: Vec<Instr>| {
+            let made = vec![one(), count_down(1), call(4, "A.make", &[3])];
+            once_in(returning([made, then].concat(), 9))
+        };
+        let set = |x, a| call(x, "A.set", &[a, 3]);
+        assert_eq!(with(vec![set(9, 4)]), [9]);
+        assert_eq!(with(vec![set(5, 4), set(6, 5), set(9, 6)]), [5, 6, 9]);
+        // read before each, and what was read is counted: that's another object
+        let read = |x, a| call(x, "A.get", &[3, a, 3, 3]);
+        let reads = vec![read(5, 4), set(6, 4), read(7, 6), count_up(7), set(8, 6)];
+        let kept = [reads, vec![count_down(7), set(9, 8)]].concat();
+        assert_eq!(with(kept), [6, 8, 9]);
+        assert_eq!(with(vec![call(5, "A.size", &[4]), set(9, 4)]), [9]);
+        for (what, before) in [
+            (
+                "counted",
+                vec![count_up(4), call(5, "A.set", &[4, 3]), count_down(5)],
+            ),
+            ("borrowed", vec![call(5, "A.may", &[4]), count_down(5)]),
+            // (it's counted where the other array hasn't the element)
+            ("an element", vec![call(5, "A.or", &[4, 2, 3, 3])]),
+            // (whoever has the pair gets to it)
+            (
+                "a field",
+                vec![
+                    Instr::Vdecl(
+                        5,
+                        TObject,
+                        Expr::Ctor(list(1), vec![Arg::Var(4), Arg::Erased]),
+                    ),
+                    call(6, "A.may", &[5]),
+                    count_down(6),
+                    Instr::Vdecl(7, Object, Expr::Proj(0, 5)),
+                    count_up(7),
+                    count_down(5),
+                ],
+            ),
+        ] {
+            let array = if what == "a field" { 7 } else { 4 };
+            assert_eq!(with([before, vec![set(9, array)]].concat()), NONE, "{what}");
+        }
+        // what the function is given may be anybody's; changed, it's an array of its own, if it is changed for certain
+        let given = |f| once_in(returning(vec![one(), call(4, f, &[1, 3]), set(9, 4)], 9));
+        assert_eq!(given("A.set"), NONE);
+        assert_eq!(given("A.fset"), [9]);
+        let borrowed = vec![one(), count_down(1), count_up(2), set(9, 2)];
+        assert_eq!(once_in(returning(borrowed, 9)), NONE);
+        // (asked once whether anything else holds it, and then read)
+        let asked = FnBody {
+            instrs: vec![one(), Instr::Vdecl(4, UInt8, Expr::IsShared(1))],
+            term: by_bit(
+                4,
+                vec![
+                    returning(vec![read(5, 1), set(6, 1), set(9, 6)], 9),
+                    returning(vec![set(7, 1), set(8, 7)], 8),
+                ],
+            ),
+        };
+        assert_eq!(once_in(asked), [6, 9]);
+    }
+
+    /// A `case` on `x`, whose bit has these alternatives for 0 and 1.
+    fn by_bit(x: VarId, alts: Vec<FnBody>) -> Terminal {
+        let bit = |cidx| CtorInfo {
+            name: Name::from_dotted(["Bool.false", "Bool.true"][cidx as usize]),
+            cidx,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let alts = (0..).zip(alts);
+        Terminal::Case {
+            tid: Name::from_dotted("Bool").into(),
+            x,
+            x_ty: UInt8,
+            alts: alts.map(|(c, b)| Alt::Ctor(bit(c), b)).collect(),
+        }
+    }
+
+    /// spec 048 FR18: a loop changes an array without a question where each way into it gives one that nobody else holds. Where one way
+    /// doesn't, it asks each time.
+    #[test]
+    fn a_loop_changes_an_array_without_asking_if_each_way_in_gives_one() {
+        let call = array_call;
+        let jump = |instrs: Vec<Instr>, y| FnBody {
+            instrs,
+            term: Terminal::Jmp(1, vec![Arg::Var(y)]),
+        };
+        let flag = |x| Instr::Vdecl(x, UInt8, Expr::IsShared(2));
+        // block 1 (x_10 : Object): x_12 := A.set x_10 x_3; and again, or return it
+        let looped = |first: Vec<Instr>, y, second: Vec<Instr>, z, again: Vec<Instr>| {
+            let param = Param {
+                x: 10,
+                borrow: false,
+                ty: Object,
+            };
+            let step = vec![flag(11), call(12, "A.set", &[10, 3])];
+            let body = FnBody {
+                instrs: step,
+                term: by_bit(11, vec![returning(vec![], 12), jump(again, 12)]),
+            };
+            let one = Expr::Lit(
+                LitVal::Num(crate::types::Nat::Small(1)),
+                crate::types::LitObj::default(),
+            );
+            once_in(FnBody {
+                instrs: vec![
+                    Instr::Vdecl(3, Tagged, one),
+                    Instr::Jdecl(1, vec![param], body),
+                    flag(4),
+                ],
+                term: by_bit(4, vec![jump(first, y), jump(second, z)]),
+            })
+        };
+        let made = |x| vec![count_down(1), call(x, "A.make", &[3])];
+        assert_eq!(looped(made(5), 5, made(6), 6, vec![]), [12]);
+        // the first way in is walked first, and gives one held once
+        assert_eq!(looped(made(5), 5, vec![], 1, vec![]), NONE);
+        // the array is lent to somebody each time round
+        let lent = vec![call(13, "A.may", &[12]), count_down(13)];
+        assert_eq!(looped(made(5), 5, made(6), 6, lent), NONE);
+    }
+
+    /// spec 048 FR18: what a call returns is held once for certain only where the call goes to the second form. A block that two ways
+    /// lead to changes the array of one of them, which nobody else holds, and of the other, which somebody may: so it asks. Behind it
+    /// the first way goes on alone, and changes what it got there: that is asked about, too.
+    #[test]
+    fn what_a_call_returned_is_held_once_only_if_it_did_not_ask() {
+        let call = array_call;
+        let number = |x, n| {
+            let n = LitVal::Num(crate::types::Nat::Small(n));
+            Instr::Vdecl(x, UInt8, Expr::Lit(n, crate::types::LitObj::default()))
+        };
+        let behind = |f: &str| {
+            let params = [(10, Object), (11, UInt8)].map(|(x, ty)| Param {
+                x,
+                borrow: false,
+                ty,
+            });
+            let first = returning(vec![call(13, "A.set", &[12, 3])], 13);
+            let body = FnBody {
+                instrs: vec![call(12, f, &[10, 3])],
+                term: by_bit(11, vec![first, returning(vec![], 12)]),
+            };
+            let jump = |instrs: Vec<Instr>, y, which: VarId| FnBody {
+                instrs: [instrs, vec![number(which + 20, which.into())]].concat(),
+                term: Terminal::Jmp(1, vec![Arg::Var(y), Arg::Var(which + 20)]),
+            };
+            let one = Expr::Lit(
+                LitVal::Num(crate::types::Nat::Small(1)),
+                crate::types::LitObj::default(),
+            );
+            let made = vec![count_down(1), call(5, "A.make", &[3])];
+            once_in(FnBody {
+                instrs: vec![
+                    Instr::Vdecl(3, Tagged, one),
+                    Instr::Jdecl(1, params.to_vec(), body),
+                    Instr::Vdecl(4, UInt8, Expr::IsShared(2)),
+                ],
+                term: by_bit(4, vec![jump(made, 5, 0), jump(vec![], 1, 1)]),
+            })
+        };
+        assert_eq!(behind("A.set"), NONE);
+        assert_eq!(behind("A.fset"), [13]);
     }
 
     /// spec 048 FR4, DEC-9: what is given to one that takes it held once, and what is returned held once, is asked for where

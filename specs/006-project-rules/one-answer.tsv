@@ -199,7 +199,7 @@ number-cut	ports/slean-lean/src/meta/discr_tree/lookup.rs	1
 number-cut	ports/slean-lean/src/meta/fixed_params.rs	33
 number-cut	ports/slean-lean/src/meta/form.rs	1
 number-cut	ports/slean-lean/src/meta/generic.rs	1
-number-cut	ports/slean-lean/src/meta/infer_type.rs	4
+number-cut	ports/slean-lean/src/meta/infer_type.rs	3
 number-cut	ports/slean-lean/src/meta/injective.rs	7
 number-cut	ports/slean-lean/src/meta/instances.rs	3
 number-cut	ports/slean-lean/src/meta/lazy_discr_tree.rs	10
@@ -387,7 +387,6 @@ number-zero	ports/slean-lean/src/elab/builtin_term.rs	1
 number-zero	ports/slean-lean/src/elab/error_utils.rs	2
 number-zero	ports/slean-lean/src/elab/html_elab.rs	3
 number-zero	ports/slean-lean/src/elab/html_syntax.rs	2
-number-zero	ports/slean-lean/src/elab/language/lean/main.rs	1
 number-zero	ports/slean-lean/src/elab/mutual_def.rs	2
 number-zero	ports/slean-lean/src/elab/struct_inst_hint.rs	4
 number-zero	ports/slean-lean/src/elab_decl/structure.rs	1
@@ -463,7 +462,6 @@ number-end	ports/slean-lean/src/grind/arith/linear/proof.rs	1
 number-end	ports/slean-lean/src/grind/e_match_diagnostics.rs	1
 number-end	ports/slean-lean/src/grind/theorems/derived.rs	1
 number-end	ports/slean-lean/src/meta/generic/derived.rs	1
-number-end	ports/slean-lean/src/meta/infer_type.rs	1
 number-end	ports/slean-lean/src/meta/k_expr_map/derived.rs	1
 number-end	ports/slean-lean/src/meta/lazy_discr_tree.rs	3
 number-end	ports/slean-lean/src/meta/lazy_discr_tree/derived.rs	1

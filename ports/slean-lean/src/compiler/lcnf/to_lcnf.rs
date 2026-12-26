@@ -836,8 +836,13 @@ pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         if crate::core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone()) {
             return crate::compiler::lcnf::to_lcnf::visit_no_confusion(m, e);
         }
-        if let Some(pi) = crate::core::proj_fns::get_projection_fn_info_q(env, decl_name).get() {
+        let proj = crate::core::proj_fns::get_projection_fn_info_q(env, decl_name.clone());
+        if let Some(pi) = proj.get() {
             return crate::compiler::lcnf::to_lcnf::visit_proj_fn(m, pi, e);
+        }
+        if is_without_code_for_now(m, &decl_name)? {
+            let e = unfold_head(m, &e)?;
+            return crate::compiler::lcnf::to_lcnf::visit(m, e);
         }
         let args = LArray::from_vec(e.get_app_args());
         return visit_app_default_const(m, f, args);
@@ -852,6 +857,45 @@ pub fn visit_app(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         }
         _ => Ok(Arg::erased()),
     }
+}
+
+/// spec 023 FR120: whether `n` is an eliminator (`T.ctorElim`, `T.c.elim`) whose code comes once `T` has its computed fields, while they are
+/// worked out: what runs until then has the eliminator's value in it.
+fn is_without_code_for_now(m: &mut ToLcnfM<'_>, n: &Name) -> Res<bool> {
+    use crate::data::data::options::{is_on, marks::ELABORATING_COMPUTED_FIELDS};
+    use lean_types::init::prelude::NameView;
+    use lean_types::lean::compiler::lcnf::compiler_m::Phase;
+    let core = m.inner().inner();
+    if !is_on(core.options(), &ELABORATING_COMPUTED_FIELDS) {
+        return Ok(false);
+    }
+    let env = core.env();
+    let last = match n.view() {
+        NameView::Str { str, .. } => str.as_str(),
+        _ => "",
+    };
+    let named = matches!(last, "ctorElim" | "elim");
+    if !named
+        || crate::env::environment::is_imported_const(&env, n)
+        || !crate::core::aux_recursor::is_aux_recursor(env, n.clone())
+    {
+        return Ok(false);
+    }
+    let code = crate::compiler::lcnf::phase_ext::get_local_decl_at(m.inner_mut(), n, Phase::Base)?;
+    Ok(code.get().is_none())
+}
+
+/// `e` with its head, a constant, unfolded.
+fn unfold_head(m: &mut ToLcnfM<'_>, e: &Expr) -> Res<Expr> {
+    let ExprView::Const { decl_name, us } = e.get_app_fn().view() else {
+        return Ok(e.clone());
+    };
+    let (decl_name, us) = (decl_name.clone(), us.clone());
+    let core = m.inner_mut().inner_mut();
+    let info = crate::core::rt::monad_env::get_const_info(core, decl_name)?;
+    let f = crate::env::core_m_ops::instantiate_value_level_params(core, &info, us, false)?;
+    let args = LArray::from_vec(e.get_app_args());
+    Ok(crate::data::vocab::expr2::beta(f, args))
 }
 
 /// `mkAuxFunDecl`'s default binder prefix, `_f`.
@@ -1278,21 +1322,11 @@ pub fn visit_proj_fn(
             LArray::from_vec(e.get_app_args()),
         );
     }
-    let ExprView::Const { decl_name, us } = e.get_app_fn().view() else {
+    if !matches!(e.get_app_fn().view(), ExprView::Const { .. }) {
         return Ok(unreachable("visitProjFn", 812, 45));
-    };
-    let (decl_name, us) = (decl_name.clone(), us.clone());
-    let info = crate::core::rt::monad_env::get_const_info(m.inner_mut().inner_mut(), decl_name)?;
-    let f = crate::env::core_m_ops::instantiate_value_level_params(
-        m.inner_mut().inner_mut(),
-        &info,
-        us,
-        false,
-    )?;
-    crate::compiler::lcnf::to_lcnf::visit(
-        m,
-        crate::data::vocab::expr2::beta(f, LArray::from_vec(e.get_app_args())),
-    )
+    }
+    let e = unfold_head(m, &e)?;
+    crate::compiler::lcnf::to_lcnf::visit(m, e)
 }
 
 /// `toLCNF.visitCtor`: a constructor's application, its parameters visited with

@@ -382,6 +382,13 @@ const KINDS: &[Kind] = &[
             )
         })
     }),
+    // (as many cases as the coefficient is big, each of which goes on with the list of those that were refuted)
+    ("cases for grind", 16_000, |n| {
+        format!(
+            "{DEEP}example (x y : Int) : 6*x + {n}*y = 12 → 4*x - 2*y ≥ 1 → 5*x + 10*y ≤ 7 → x ≥ 0 → x ≤ 4 →\n    \
+             8*x - 5*y ≥ -3 → False := by grind\n"
+        )
+    }),
     ("simp", 250, |n| {
         each(n, |i| {
             format!("example (a b : Nat) (h : a = {i}) : a + b = {i} + b := by simp [h]\n")
@@ -996,10 +1003,10 @@ mod tests {
                 names.insert(id(kind, *n)) && names.insert(id(kind, 2 * n)),
                 "{kind}"
             );
-            // (`a loop` says how often in a number)
+            // (these say how often in a number)
             let twice = two.len() * 10 >= one.len() * 18 && two.len() * 10 <= one.len() * 26;
             assert!(
-                twice || *kind == "a loop",
+                twice || ["a loop", "cases for grind"].contains(kind),
                 "{kind}: {} and {}",
                 one.len(),
                 two.len()

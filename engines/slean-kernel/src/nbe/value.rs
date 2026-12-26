@@ -218,17 +218,18 @@ impl Memo {
     };
 }
 
-/// An environment node: a value on top of an environment, or a frame (`frame`: `len`
-/// values stored from index `head` of the frame arena, with no tail). A node also records
-/// the frame (or empty environment) under its run of nodes and the run's length, so a
-/// lookup walks at most the run. A sparse frame (`sparse`, spec 014 FR24) holds only the
+/// An environment: a frame (`frame`: `len` values stored from index `head` of the frame arena), or a
+/// node: a run of up to [`super::ENV_RUN`] values over a frame or the empty environment (`base`), all of
+/// them held here (`head` the newest, `depth` how many), so that a lookup in the run reads one node, and a
+/// run is one node however its values came. Equal contents are one environment. A sparse frame (`sparse`, spec 014 FR24) holds only the
 /// values of the slots of a support set (its id in `base`, their count in `depth`), from
 /// `head`: its other slots up to `len` are the placeholder. A frame of many values holds the
 /// newest of them itself ([`EnvNode::own`]) and goes on in `tail`, a frame too (spec 014 FR88).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EnvNode {
     pub head: V,
-    pub tail: EnvId,
+    /// A frame's: what it goes on in ([`EnvNode::tail`]). A node's: the hash of what it holds ([`EnvNode::hash`]).
+    pub below: u32,
     pub len: u32,
     pub base: EnvId,
     /// A node's values in slots 1 to `depth - 1` of its run (slot 0 is `head`): a lookup in the
@@ -242,6 +243,28 @@ pub(crate) struct EnvNode {
 }
 
 impl EnvNode {
+    /// The hash that a run of nodes over this environment goes on from: a node's own, or one of the frame `id` that this is.
+    #[inline(always)]
+    pub fn hash(&self, id: EnvId) -> u32 {
+        match self.is_node() {
+            true => self.below,
+            false => id.0.wrapping_mul(0x27d4_eb2f) ^ 0x1656_67b1,
+        }
+    }
+
+    /// What a frame goes on in: another frame, or nothing, as the empty environment does.
+    #[inline(always)]
+    pub fn tail(&self) -> EnvId {
+        debug_assert!(!self.is_node());
+        EnvId::of_field(self.below)
+    }
+
+    /// Whether it's a node: neither a frame nor the empty environment.
+    #[inline(always)]
+    pub fn is_node(&self) -> bool {
+        !self.frame && self.len > 0
+    }
+
     /// How many values a frame that is not sparse holds itself, in its first slots (kept in `base`): all
     /// of them, or the newest when it goes on in `tail`. (None, of the empty environment.)
     #[inline(always)]

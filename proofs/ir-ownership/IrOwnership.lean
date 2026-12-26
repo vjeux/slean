@@ -56,6 +56,10 @@ structure Param where
   untouched : Bool := false
   /-- Taken over, and held once: its one reference is given with it. -/
   held : Bool := false
+  /-- The array of a C function that takes it over and returns it changed. -/
+  changed : Bool := false
+  /-- The array of a C function that borrows it and only reads it. -/
+  read : Bool := false
   deriving BEq, Repr, Inhabited
 
 mutual
@@ -86,7 +90,7 @@ instance : Inhabited Body := ⟨.mk [] .unreachable⟩
 inductive Callee where
   /-- `held`: it returns what it returns held once. -/
   | code (ps : List Param) (ret : String) (held : Bool) (value : Option Ctor)
-  | extern (ps : List Param) (ret : String) (sym : String)
+  | extern (ps : List Param) (ret : String) (held : Bool) (sym : String)
   | unknown
   deriving Inhabited
 
@@ -105,6 +109,9 @@ structure Fn where
   branchlessReuses : List Nat
   nonPersistent : List Nat
   skipFields : List (Nat × Nat)
+  /-- The calls, by the variables that they are bound to, that go to the second form of what they call (spec 048 FR18). Only the proved
+  check looks at them. -/
+  once : List Nat
   registers : Option (List Ctor)
   callees : List (String × Callee)
   body : Body
@@ -155,8 +162,8 @@ def opt (s : String) : P Bool := do
 def pParam : P Param := do
   let x ← nat
   let b ← tok
-  unless ["o", "h", "b", "u"].contains b do throw s!"unknown kind of parameter {b}"
-  return ⟨x, b == "b" || b == "u", ← tok, b == "u", b == "h"⟩
+  unless ["o", "h", "b", "u", "c", "r"].contains b do throw s!"unknown kind of parameter {b}"
+  return ⟨x, ["b", "u", "r"].contains b, ← tok, b == "u", b == "h", b == "c", b == "r"⟩
 
 /-- What a `reuse` leaves as it is, but for the tag. -/
 def pLeft : P (Option (Nat × List Nat)) := do
@@ -223,6 +230,7 @@ def pFn : P Fn := do
   let reuses ← list nat
   let nonp ← list nat
   let skip ← list (do return (← nat, ← nat))
+  let once ← if (← opt "once") then list nat else pure []
   let regs ← match ← tok with
     | "whole" => pure none
     | "registers" => some <$> list pCtor
@@ -237,13 +245,14 @@ def pFn : P Fn := do
       let h ← opt "held"
       let v ← if (← bool) then some <$> pCtor else pure none
       return (f, Callee.code ps r h v)
-    | "extern" => return (f, Callee.extern (← list pParam) (← tok) (← tok))
+    | "extern" => return (f, Callee.extern (← list pParam) (← tok) false (← tok))
+    | "extern_held" => return (f, Callee.extern (← list pParam) (← tok) true (← tok))
     | "unknown" => return (f, Callee.unknown)
     | t => throw s!"unknown kind of callee {t}"
   expect "body"
   let body ← pBody
   match ← get with
-  | [] => return ⟨path, name, params, ret, retHeld, st, stack, jumps, resets, reuses, nonp, skip, regs, callees, body, []⟩
+  | [] => return ⟨path, name, params, ret, retHeld, st, stack, jumps, resets, reuses, nonp, skip, once, regs, callees, body, []⟩
   | t :: _ => throw s!"left over: {t}"
 
 /-- The tokens of a value as [`pFn`] reads them, in reverse on `acc`. -/
@@ -258,7 +267,8 @@ def wArg : Arg → List String → List String
 def wCtor (c : Ctor) (acc : List String) :=
   toString c.ssize :: toString c.usize :: toString c.size :: toString c.cidx :: c.name :: acc
 def wParam (p : Param) (acc : List String) :=
-  p.ty :: (if p.untouched then "u" else if p.borrow then "b" else if p.held then "h" else "o") :: toString p.x :: acc
+  p.ty :: (if p.changed then "c" else if p.read then "r" else if p.untouched then "u" else if p.borrow then "b" else if p.held then "h" else "o") ::
+    toString p.x :: acc
 def wHeld (h : Bool) (acc : List String) := if h then "held" :: acc else acc
 def wExpr (e : Expr) (acc : List String) : List String :=
   match e with
@@ -309,6 +319,7 @@ def wFn (f : Fn) : List String :=
     wList wParam f.params (f.name :: f.path :: ["fn"])))))
   let acc := wList wNat f.nonPersistent (wList wNat f.branchlessReuses (wList wNat f.branchlessResets acc))
   let acc := wList (fun (x, m) acc => wNat m (wNat x acc)) f.skipFields acc
+  let acc := if f.once.isEmpty then acc else wList wNat f.once ("once" :: acc)
   let acc := match f.registers with
     | none => "whole" :: acc
     | some cs => wList wCtor cs ("registers" :: acc)
@@ -318,7 +329,7 @@ def wFn (f : Fn) : List String :=
       match v with
       | none => "0" :: acc
       | some c => wCtor c ("1" :: acc)
-    | .extern ps r s => s :: r :: wList wParam ps ("extern" :: n :: acc)
+    | .extern ps r h s => s :: r :: wList wParam ps ((if h then "extern_held" else "extern") :: n :: acc)
     | .unknown => "unknown" :: n :: acc) f.callees ("calls" :: acc)
   (wBody f.body ("body" :: acc)).reverse
 
@@ -521,7 +532,7 @@ def call (fn : Fn) (f : String) (args : List Arg) (t : String) (last : Bool) : M
   let some c := lookup f fn.callees | unsupported s!"no signature of {f}"
   let (ps, sym, value, held) ← match c with
     | .code ps _ h v => pure (ps, "", v, h)
-    | .extern ps _ sym => pure (ps, sym, none, false)
+    | .extern ps _ _ sym => pure (ps, sym, none, false)
     | .unknown => unsupported s!"no declaration of {f}"
   if args.isEmpty then
     -- (code compiled just in time reads the interpreter's own object, which is counted as any other)

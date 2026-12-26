@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use crate::kernel_fuzz::{CHUNK, FAMILIES, answers, differences};
+use crate::kernel_fuzz::{self, CHUNK, FAMILIES, answers, differences};
 
 mod table;
 mod version;
@@ -145,15 +145,18 @@ pub fn run(
             let (rule, f) = asked[i];
             let lean = rule.map_or(&stock.lean, |_| &slean.lean);
             let broken = rule.filter(|&k| k > 0);
-            let broken = broken.map(|k| (BROKEN, k.to_string(), LIMIT));
+            let limit = broken.map_or(kernel_fuzz::LIMIT, |_| LIMIT);
+            let broken = broken.map(|k| (BROKEN, k.to_string()));
             let cache = caches.join(format!("{f}-{at}-{rule:?}"));
             let family = &FAMILIES[f];
             let file = dir.join(family.file);
             // A `lean` that a broken rule keeps from ending has answered otherwise.
-            match answers(lean, &file, family, at, CHUNK, &cache, broken) {
-                Err(e) if rule.is_none_or(|k| k == 0) => Err(e),
-                r => Ok((i, r.unwrap_or_default())),
+            let found = answers(lean, &file, family, at..at + CHUNK, &cache, broken, limit)?;
+            if found.is_none() && rule.is_none_or(|k| k == 0) {
+                let (name, s) = (family.name, limit.as_secs());
+                return Err(format!("{name}, cases {at} on: over {s} s"));
             }
+            Ok((i, found.unwrap_or_default()))
         };
         let found: Vec<Result<_, String>> = pool.install(|| chunks.par_iter().map(one).collect());
         let mut all = vec![BTreeMap::new(); asked.len()];

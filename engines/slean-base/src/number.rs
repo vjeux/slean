@@ -153,11 +153,14 @@ impl Natural {
 
     /// `Nat.powMod`: `self ^ e % m`, by products no longer than two of `m`.
     pub fn pow_mod(&self, e: &Natural, m: &Natural) -> Natural {
-        let b = self % m;
-        (0..e.bits()).rev().fold(&Self::ONE % m, |r, i| {
-            let r = &r * &r % m;
-            if e.bit(i) { r * &b % m } else { r }
-        })
+        if m.is_zero() {
+            // (Lean's rest of 0: the power, however long)
+            return (0..e.bits()).rev().fold(Self::ONE, |r, i| {
+                let r = &r * &r;
+                if e.bit(i) { r * self } else { r }
+            });
+        }
+        Self::from_limbs(mag::pow_mod_mag(self.limbs(), e.limbs(), m.limbs()))
     }
 
     fn plus(&self, b: &Natural) -> Natural {

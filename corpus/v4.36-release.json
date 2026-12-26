@@ -1,0 +1,157 @@
+{
+  "description": "Release tier: projects built whole before a release, each with what once went wrong there or a kind of project that no other tier has; pinned on Dec 25 2026. `verse-lab/veil` at d618dab314bf belongs here as well, for its `smt` proofs by a downloaded cvc5; it isn't in yet, as stock Lean hasn't built it for this tier (its `lean-auto`, 1b07c5c08978, was missing until Dec 26 2026).",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "packages": [
+    {
+      "name": "cslib-community/cslib-frontier",
+      "url": "https://github.com/cslib-community/cslib-frontier",
+      "rev": "3edaa3ebf95cb6efbcf06b44c874b0aa74d90b6c",
+      "category": "project",
+      "max_rss_gb": 64,
+      "notes": "Dec 25: \"missing data file for module\" now and then; its build holds 40.8 GB in one process with 64 jobs (1.20.0)"
+    },
+    {
+      "name": "dxogrp/morew",
+      "url": "https://github.com/dxogrp/morew",
+      "rev": "c88f317fff934c6189351a58c1e058ac611a7008",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64,
+      "notes": "Dec 25: a parser's note from another module of the same process"
+    },
+    {
+      "name": "PierreSenellart/descriptive-complexity",
+      "url": "https://github.com/PierreSenellart/descriptive-complexity",
+      "rev": "115a72f3cfa58f1f658a9dd5e1cd64868b848235",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "PierreSenellart/provenance",
+      "url": "https://github.com/PierreSenellart/provenance-lean",
+      "rev": "e129074e768f217dda611fda43fb47741d868af1",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "brettkoonce/lean4-mlir",
+      "url": "https://github.com/brettkoonce/lean4-mlir",
+      "rev": "4cf76ae47856cef02b7d227e93be90a0203b122a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "cedar-policy/cedar-spec",
+      "url": "https://github.com/cedar-policy/cedar-spec",
+      "rev": "b182068fb59ab06789b565e177156b7abceeafce",
+      "category": "pl-verification",
+      "subdir": "cedar-lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "linglib-community/linglib",
+      "url": "https://github.com/linglib-community/linglib",
+      "rev": "251874a763df812d2bf34cf8c3ef441623c7763f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "formal-applied-math/MathFin",
+      "url": "https://github.com/formal-applied-math/formal-mathfin",
+      "rev": "0c39b1efd44258902ad0245187dab870523ce00f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "apnelson1/Matroid",
+      "url": "https://github.com/apnelson1/Matroid",
+      "rev": "d0ad2211eccced8204e04ad03037a6a07a604695",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "deancureton/turing_jump",
+      "url": "https://github.com/deancureton/TuringJump",
+      "rev": "a36f5b3e04f88cc7febc1432ed698d73374dd4c8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "leanprover-community/iris-lean",
+      "url": "https://github.com/leanprover-community/iris-lean",
+      "rev": "675fa39db8f9f829b452742e2ca04518d3abc8df",
+      "category": "pl-verification",
+      "subdir": "Iris",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "leanprover-community/iris-lean",
+      "url": "https://github.com/leanprover-community/iris-lean",
+      "rev": "675fa39db8f9f829b452742e2ca04518d3abc8df",
+      "category": "pl-verification",
+      "subdir": "IrisITree",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "leanprover-community/iris-lean",
+      "url": "https://github.com/leanprover-community/iris-lean",
+      "rev": "675fa39db8f9f829b452742e2ca04518d3abc8df",
+      "category": "pl-verification",
+      "subdir": "IrisMath",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "AeneasVerif/aeneas",
+      "url": "https://github.com/AeneasVerif/aeneas",
+      "rev": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+      "category": "pl-verification",
+      "subdir": "backends/lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "AeneasVerif/aeneas",
+      "url": "https://github.com/AeneasVerif/aeneas",
+      "rev": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+      "category": "pl-verification",
+      "subdir": "tests/lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "max_rss_gb": 64
+    },
+    {
+      "name": "michalasobczak/nomystria-polskie-prawo-lean",
+      "url": "https://github.com/michalasobczak/nomystria-polskie-prawo-lean",
+      "rev": "cb58efc8e2d21921bbbe2c6c843c858db45b48fb",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64,
+      "notes": "2,283 small modules side by side: a lock that all of them take shows here"
+    },
+    {
+      "name": "dtsbourg/fr-law-formal",
+      "url": "https://github.com/dtsbourg/fr-law-formal",
+      "rev": "457b01c9cb0ea1813a2522b738bb9439109e0207",
+      "category": "law",
+      "subdir": "lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "max_rss_gb": 64,
+      "notes": "one file of `split` and `omega` over nested `if`s takes nearly all of it"
+    },
+    {
+      "name": "gdavidss/direito-em-lean",
+      "url": "https://github.com/gdavidss/direito-em-lean",
+      "rev": "756268023b5750042403a33980266027656e022a",
+      "category": "law",
+      "pinned_toolchain": "leanprover/lean4:v4.35.0",
+      "max_rss_gb": 64,
+      "notes": "`simp only` on nested `if`s"
+    }
+  ]
+}

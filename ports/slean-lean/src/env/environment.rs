@@ -33,7 +33,7 @@ use slean_rt::containers::{HashMapExt, PersistentHashMapExt, TreeMapExt};
 
 type ConstMap = lean_types::compat::KernelConstants;
 use lean_types::prelude::*;
-use slean_record::{ConstPart, Fp, keyed};
+use slean_record::{ConstPart, Fp, Read, keyed};
 use std::cell::Cell;
 
 type LOption<T> = lean_types::Option<T>;
@@ -1384,7 +1384,7 @@ fn private_to_user_name(n: &Name) -> Name {
 }
 /// `AsyncConsts.find? aconsts declName`, borrowed from the map (the environment's objects are
 /// shared between threads, so every reference count change is an atomic operation).
-fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst> {
+pub(crate) fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst> {
     // `aconsts.map.find? declName`, through lean-containers' Name-keyed lookup (the key's hash
     // read once): the hottest NameMap lookup of an elaboration (every `find?` of a constant of
     // the current file).
@@ -1740,12 +1740,22 @@ pub fn get_module_idx_for_q(env: &LeanEnvironment, n: &Name) -> LOption<Nat> {
 pub fn is_imported_const(env: &LeanEnvironment, n: &Name) -> bool {
     module_idx_for(env, n).is_some()
 }
-fn local_realization_ctxs(env: &LeanEnvironment) -> &NameMapOf<RealizationContext> {
+pub(crate) fn local_realization_ctxs(env: &LeanEnvironment) -> &NameMapOf<RealizationContext> {
     NameMapOf::<RealizationContext>::cast_ref(env.local_realization_ctx_map())
 }
 /// `Environment.areRealizationsEnabledForConst env c`.
 pub fn are_realizations_enabled_for_const(env: &LeanEnvironment, c: &Name) -> bool {
-    is_imported_const(env, c) || local_realization_ctxs(env).contains(quick_cmp, c)
+    is_imported_const(env, c) || local_realization_ctx(env, c).is_some()
+}
+/// The realization context that `env` keeps with its file's constant `c`, if it has one: records the read (spec 043 FR31).
+fn local_realization_ctx<'a>(env: &'a LeanEnvironment, c: &Name) -> Option<&'a RealizationContext> {
+    if slean_record::active() {
+        let for_const = keyed::name_fp(c);
+        slean_record::record_with(Read::Realized { for_const }, || {
+            slean_record::local(for_const).unwrap_or(0)
+        });
+    }
+    local_realization_ctxs(env).get(quick_cmp, c)
 }
 /// `forConst`'s realization context: the imports' for an imported constant, else the one
 /// `enableRealizationsForConst` gave it. An environment made of a kernel's (a kernel exception's,
@@ -1755,7 +1765,7 @@ pub(crate) fn realization_ctx(env: &LeanEnvironment, c: &Name) -> Option<Realiza
     if is_imported_const(env, c) {
         env.import_realization_ctx_q().get().cloned()
     } else {
-        local_realization_ctxs(env).get(quick_cmp, c).cloned()
+        local_realization_ctx(env, c).cloned()
     }
 }
 /// What `Environment.realizeValue` throws for an imported constant in an environment without the
@@ -3520,10 +3530,13 @@ pub fn enable_realizations_for_const(
             return env;
         }
     }
-    if local_realization_ctxs(&env).contains(quick_cmp, &c) {
+    if local_realization_ctx(&env, &c).is_some() {
         return env;
     }
     crate::reuse::kept::look_at_options(&opts);
+    if slean_record::recording_enabled() {
+        slean_record::const_added(keyed::name_fp(&c));
+    }
     let rc = RealizationContext::mk(
         lean_types::init::core::NonScalar::from_obj(env.clone().into_obj()),
         opts,
@@ -5243,20 +5256,41 @@ fn note_made_of(v: &Obj, of: std::sync::Arc<slean_record::Noted>) {
     drop(gone);
 }
 
+/// What the value `v` was made of, if that was noted ([`note_made_of`]).
+fn made_of(v: &Obj) -> Option<std::sync::Arc<slean_record::Noted>> {
+    MADE_OF.with(|all| {
+        let all = all.lock().unwrap_or_else(|e| e.into_inner());
+        let of = all.current().and_then(|all| all.get(&v.addr()));
+        of.map(|(_, of)| of.clone())
+    })
+}
+
+/// Whether something that's been worked out for the constant whose context is `ctx` needn't be what others would have got, had they asked
+/// first: it's a program's ([`realize_const_of_a_program`]), or nobody noted what it was made of. (What's still being worked out isn't a
+/// command's that has ended.)
+pub(crate) fn worked_out_by_a_program(ctx: &RealizationContext) -> bool {
+    use lean_types::lean::environment::RealizationContextApi as _;
+    let is_a_program_s = |task: &Obj| {
+        let v = lean_obj::LTask::<Obj>::cast_ref(task).try_get();
+        v.is_some_and(|v| made_of(v).is_none_or(|of| of.is_volatile()))
+    };
+    let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(ctx.realize_map_ref().as_obj());
+    NameMapOf::<Obj>::cast_ref(&table_of(r).get()).foldl(false, |found, _, of_a_type| {
+        let any = |found, _: &Obj, task: &Obj| found || is_a_program_s(task);
+        slean_rt::containers::phash_map::foldl_obj(of_a_type, found, any)
+    })
+}
+
 /// The command being elaborated is given `v`, which was realized for a constant of the file before: it has read what `v`
-/// was made of, any constant's body where nobody noted that (a loaded snapshot's values).
+/// was made of, and nobody knows what where that wasn't noted (a loaded snapshot's values, and those of a program into
+/// which Lean specialized `realizeValue`).
 fn given_realized(v: &Obj) {
     if !slean_record::active() {
         return;
     }
-    let of = MADE_OF.with(|all| {
-        let all = all.lock().unwrap_or_else(|e| e.into_inner());
-        let of = all.current().and_then(|all| all.get(&v.addr()));
-        of.map(|(_, of)| of.clone())
-    });
-    match of {
+    match made_of(v) {
         Some(of) => slean_record::given(&of),
-        None => slean_record::record_consts(ConstPart::Body),
+        None => slean_record::record(Read::Volatile, 0),
     }
 }
 
@@ -5377,7 +5411,7 @@ pub fn realize_value(
     let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
     let imported = is_imported_const(&env, &for_const);
     let ctx: RealizationContext = if !imported {
-        match local_realization_ctxs(&env).get(quick_cmp, &for_const) {
+        match local_realization_ctx(&env, &for_const) {
             Some(c) => c.clone(),
             None => {
                 // v4.35 quotes the constant with ''.
@@ -5741,11 +5775,32 @@ pub fn rc_lam_6(new_priv: Obj, all: Obj) -> Obj {
     m.into_obj()
 }
 
+/// `Environment.realizeConst`, called by Lean code. Lean's own realizations give the same whoever asks first, a program's needn't: it's
+/// elaborated again after each edit, and so is whoever is given what it worked out (spec 043 FR31).
+#[lean_obj::lean_export("Lean.Environment.realizeConst", io, boxed, reads = unseen)]
+pub fn realize_const_of_a_program(
+    env: LeanEnvironment,
+    for_const: Name,
+    const_name: Name,
+    realize: Obj,
+) -> Result<
+    lean_types::Prod<
+        LeanEnvironment,
+        lean_types::Prod<Task<LOption<lean_types::lean::environment::Exception>>, Obj>,
+    >,
+    ExtIoError,
+> {
+    let realize = Closure::from_fn_with(vec![realize], 3, |caps, args| {
+        crate::env::raw_fields::read_of_the_file(lean_obj::Reads::Unseen);
+        Closure::cast_ref(&caps[0]).clone().into_apply(args)
+    });
+    realize_const(env, for_const, const_name, realize.into_obj())
+}
+
 /// `Environment.realizeConst env forConst constName realize`: the constant realized once per
 /// realization context (`realizeValue` under its `RealizeConstKey`), then merged onto this branch:
 /// its new constants observable here, the kernel replay chained to `checked`, `allRealizations`
 /// extended; with the replay's exception promise and the realization's own result.
-#[lean_obj::lean_export("Lean.Environment.realizeConst", io, boxed)]
 pub fn realize_const(
     env: LeanEnvironment,
     for_const: Name,
@@ -6822,76 +6877,6 @@ pub mod lean_consts {
 pub mod derived;
 
 // ----- spec 043: the state a batch run with `--incr-load` ends with, patched -----
-
-/// spec 043 FR31: what the constants `names` left on the branches that they were made on, and those made there in turn, in `now` otherwise
-/// than in `was`: extensions' states (compared by `same`), each as a recording says that somebody looked there.
-pub(crate) fn branches_changed(
-    was: &LeanEnvironment,
-    now: &LeanEnvironment,
-    names: &[Name],
-    same: &dyn Fn(&Obj, &Obj) -> bool,
-) -> std::collections::HashSet<(Fp, Fp)> {
-    type Changed = std::collections::HashSet<(Fp, Fp)>;
-    // (a branch has the constants from before it, too, and each of these its own: every pair is looked at once, and what's one object in
-    // both, as all from above the edit is, not at all)
-    fn of_constant(
-        [was, now]: [&AsyncConst; 2],
-        same: &dyn Fn(&Obj, &Obj) -> bool,
-        seen: &mut std::collections::HashSet<[usize; 2]>,
-        changed: &mut Changed,
-    ) {
-        if was.as_obj().ptr_eq(now.as_obj()) || !seen.insert([was, now].map(|c| c.as_obj().addr()))
-        {
-            return;
-        }
-        let states = [was, now].map(|c| c.exts_q().get().map(|exts| exts.get()));
-        if states.iter().any(Option::is_some) {
-            let of = keyed::name_fp(now.const_info().name());
-            for ext in env_extensions().iter() {
-                let at = |exts: Option<&'_ LArray<Obj>>| {
-                    ext.idx().to_small().and_then(|i| exts?.get(i).cloned())
-                };
-                let alike = match (at(states[0]), at(states[1])) {
-                    (Some(a), Some(b)) => same(&a, &b),
-                    (None, None) => true,
-                    _ => false,
-                };
-                if !alike {
-                    changed.insert((ext_key(ext), of));
-                }
-            }
-        }
-        let below = aconsts_get(was);
-        for c in aconsts_get(now).rev_list().iter() {
-            if let Some(was) = async_consts_find(&below, c.const_info().name()) {
-                of_constant([was, c], same, seen, changed);
-            }
-        }
-    }
-    let find = |env: &LeanEnvironment, name: &Name| {
-        let own = async_consts_find(env.async_consts_map().private(), name).cloned();
-        let realized = || NameMapOf::<AsyncConst>::cast_ref(env.all_realizations().get());
-        own.or_else(|| realized().get(quick_cmp, name).cloned())
-    };
-    let (mut seen, mut changed) = (Default::default(), Changed::new());
-    for name in names {
-        if let (Some(was), Some(now)) = (find(was, name), find(now, name)) {
-            of_constant([&was, &now], same, &mut seen, &mut changed);
-        }
-    }
-    changed
-}
-
-/// spec 043 FR31: how the environment is used, and what the kernel counted: that is there with `diagnostics` alone, for the next command.
-pub(crate) fn used(env: &LeanEnvironment) -> [Obj; 4] {
-    let flags = u8::from(env.is_exporting());
-    [
-        Obj::boxed(flags.into()),
-        env.async_ctx_q().as_obj().clone(),
-        env.base().private().diagnostics().as_obj().clone(),
-        env.checked().get().diagnostics().as_obj().clone(),
-    ]
-}
 
 /// Lists of constants with one of them replaced, by the address of the list as it was and the constant put there, each with
 /// that list, so that no other gets the address. A command's list goes on as the list of the command before it: it does

@@ -55,6 +55,9 @@ pub struct Part {
     pub data: bool,
     /// Its IR, by a `meta` import or all of it.
     pub ir: bool,
+    /// Its code can run in a program (its `irPhases` aren't `comptime`): by imports without `meta`, or all of it. A `meta import`, and all
+    /// that's behind it, is for elaboration alone.
+    pub at_run_time: bool,
 }
 
 impl Had {
@@ -290,34 +293,41 @@ pub fn had(
     every: bool,
     imports_of: &mut dyn FnMut(&Name) -> Result<Option<Vec<(Name, [bool; 3])>>, String>,
 ) -> Result<Had, String> {
-    /// How much is imported of a module: all of it, its declarations, its IR with that of all it imports.
-    type Flags = [bool; 3];
+    /// How much is imported of a module: all of it, its declarations, its IR with that of all it imports, its declarations by imports
+    /// without `meta`.
+    type Flags = [bool; 4];
     let mut met: FxMap<Name, Flags> = FxMap::default();
-    let mut todo: Vec<(Name, Flags)> = vec![(m.clone(), [true, true, false])];
+    let mut todo: Vec<(Name, Flags)> = vec![(m.clone(), [true, true, false, true])];
     let mut more = false;
-    while let Some((m, [whole, data, ir])) = todo.pop() {
+    while let Some((m, [whole, data, ir, plain])) = todo.pop() {
         let Some(imports) = imports_of(&m)? else {
             more = true;
             continue;
         };
         for (import, [all, exported, meta]) in imports {
             let data = every || data && (exported || whole);
+            let plain = plain && data && !meta;
             let whole = every || data && whole && all;
             let ir = ir || data && meta;
             if !data && !ir {
                 continue;
             }
             let known = met.entry(import.clone()).or_default();
-            let now = [whole || known[0], data || known[1], ir || known[2]];
+            let now = [whole, data, ir, plain];
+            let now = std::array::from_fn(|i| now[i] || known[i]);
             if *known != now {
                 *known = now;
                 todo.push((import, now));
             }
         }
     }
-    let part = |(m, [whole, data, ir]): (Name, Flags)| {
-        let ir = ir || whole;
-        (m, Part { data, ir })
+    let part = |(m, [whole, data, ir, plain]): (Name, Flags)| {
+        let part = Part {
+            data,
+            ir: ir || whole,
+            at_run_time: plain || whole,
+        };
+        (m, part)
     };
     let of = met.into_iter().map(part).collect();
     let all = every;
@@ -465,6 +475,47 @@ mod tests {
         assert_eq!(modules.says(3, "never", false), "nobody");
         // Two that it does not have.
         assert_eq!(modules.says(1, "own", false), "[]");
+    }
+
+    /// spec 035 FR49: a module's code can use, as a program runs, what its imports without `meta` bring, those of a module of the module
+    /// system where they are public or it has all of that one, and what a `meta import all` brings; and, outside the module system, all.
+    #[test]
+    fn what_can_run_in_a_program_comes_by_plain_imports() {
+        const META_PUBLIC: [bool; 3] = [false, true, true];
+        const META_ALL: [bool; 3] = [true, false, true];
+        let modules = [
+            module("Lean", &[], &[]),
+            module("Plain", &[], &[("Lean", PRIVATE)]),
+            module("Public", &[], &[("Lean", PUBLIC)]),
+            module("Meta", &[], &[("Lean", META)]),
+            module("MetaPublic", &[], &[("Lean", META_PUBLIC)]),
+        ];
+        let runs = |import: (&'static str, [bool; 3]), every: bool| {
+            let imports: &'static [_] = Box::leak(Box::new([import]));
+            let mut of = modules.to_vec();
+            of.push(module("Main", &[], imports));
+            let listed = Listed::of(&of, every);
+            let had = listed.had_by(&Name::from_dotted("Main")).unwrap();
+            let lean = had.of.get(&Name::from_dotted("Lean"));
+            lean.is_some_and(|part| part.at_run_time)
+        };
+        for (import, runs_then) in [
+            (("Lean", PRIVATE), true),
+            (("Lean", META), false),
+            (("Lean", META_PUBLIC), false),
+            (("Lean", META_ALL), true),
+            (("Plain", PRIVATE), false),
+            (("Plain", ALL), true),
+            (("Plain", META), false),
+            (("Public", PRIVATE), true),
+            (("Public", META), false),
+            (("Meta", PRIVATE), false),
+            (("Meta", ALL), false),
+            (("MetaPublic", PUBLIC), false),
+        ] {
+            assert_eq!(runs(import, false), runs_then, "{import:?}");
+            assert!(runs(import, true), "{import:?}");
+        }
     }
 
     /// spec 015 FR73, FR78: a closure over `g._boxed` is over the boxed version of a `g`, whichever is meant, or over a

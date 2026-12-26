@@ -58,6 +58,27 @@ fn build(n: usize, f: impl FnOnce(&mut [u64]) -> usize) -> Nat {
     }
 }
 
+/// The number with these digits in 128 bits, where there are at most two of them. A `Nat` is an object from 2^63 on and an `Int` from 2^31
+/// on (a count of nanoseconds, a sum of money), and nearly all of these are that small: what's computed of them needs no digits in memory
+/// of their own. The same comes out as by their digits (spec 010 FR2, `proofs/wide-ints`).
+fn wide_mag(m: &[u64]) -> Option<u128> {
+    Some(match *m {
+        [] => 0,
+        [n] => n.into(),
+        [low, high] => u128::from(high) << 64 | u128::from(low),
+        _ => return None,
+    })
+}
+
+fn digits(n: u128) -> [u64; 2] {
+    [n as u64, (n >> 64) as u64]
+}
+
+/// What `f` makes of `x` and `y` in 128 bits ([`wide_mag`]), where they and the result have room there.
+fn in_wide_mag(x: &[u64], y: &[u64], f: impl FnOnce(u128, u128) -> Option<u128>) -> Option<Nat> {
+    f(wide_mag(x)?, wide_mag(y)?).map(|n| of(&digits(n)))
+}
+
 /// Whether `n` is boxed (a scalar), not a big number object.
 fn boxed(n: &Nat) -> bool {
     n.limbs().is_none()
@@ -211,6 +232,9 @@ pub fn big_div(a: &Nat, b: &Nat) -> Nat {
         return n;
     }
     let (x, y) = (mag(a), mag(b));
+    if let Some(n) = in_wide_mag(&x, &y, u128::checked_div) {
+        return n;
+    }
     if cmp_mag(&x, &y) == Ordering::Less {
         return Nat::small(0);
     }
@@ -226,8 +250,11 @@ pub fn big_mod(a: &Nat, b: &Nat) -> Nat {
         return n;
     }
     let (x, y) = (mag(a), mag(b));
+    // (Where `a` is less than `b`, too: a new number, on purpose, not `a` itself, as `mpz_to_nat(a % b)` makes.)
+    if let Some(n) = in_wide_mag(&x, &y, u128::checked_rem) {
+        return n;
+    }
     if cmp_mag(&x, &y) == Ordering::Less {
-        // a new number, not `a` itself, as `mpz_to_nat(a % b)` makes
         return of(&x);
     }
     of(&divrem_mag(&x, &y).1)
@@ -411,23 +438,47 @@ pub fn big_int64_to_int(n: i64) -> Int {
     Int::from(&n.into())
 }
 
+/// `a` in 128 bits ([`wide_mag`]), where it's between -2^127 and 2^127, neither of them included.
+fn wide(a: &Int) -> Option<i128> {
+    let Some((below_zero, m)) = a.parts() else {
+        return a.to_small().map(i128::from);
+    };
+    let n = i128::try_from(wide_mag(m)?).ok()?;
+    Some(if below_zero { -n } else { n })
+}
+
+fn of_wide(n: i128) -> Int {
+    Int::from_parts(n < 0, &digits(n.unsigned_abs()))
+}
+
+/// What `f` makes of `a` and `b` in 128 bits ([`wide`]), where they and the result have room there.
+fn in_wide(a: &Int, b: &Int, f: impl FnOnce(i128, i128) -> Option<i128>) -> Option<Int> {
+    f(wide(a)?, wide(b)?).map(of_wide)
+}
+
 /// `-a` for a big `a` (`lean_int_big_neg`).
 pub fn int_big_neg(a: &Int) -> Int {
-    Int::from(&-Integer::from(a))
+    let n = wide(a).and_then(i128::checked_neg);
+    n.map_or_else(|| Int::from(&-Integer::from(a)), of_wide)
 }
 
 /// `a + b` (`lean_int_big_add`).
 pub fn int_big_add(a: &Int, b: &Int) -> Int {
-    Int::from(&(Integer::from(a) + Integer::from(b)))
+    in_wide(a, b, i128::checked_add)
+        .unwrap_or_else(|| Int::from(&(Integer::from(a) + Integer::from(b))))
 }
 
 /// `a - b` (`lean_int_big_sub`).
 pub fn int_big_sub(a: &Int, b: &Int) -> Int {
-    Int::from(&(Integer::from(a) - Integer::from(b)))
+    in_wide(a, b, i128::checked_sub)
+        .unwrap_or_else(|| Int::from(&(Integer::from(a) - Integer::from(b))))
 }
 
 /// `a * b` (`lean_int_big_mul`).
 pub fn int_big_mul(a: &Int, b: &Int) -> Int {
+    if let Some(n) = in_wide(a, b, i128::checked_mul) {
+        return n;
+    }
     let (x, y) = (Integer::from(a), Integer::from(b));
     check_bits((x.magnitude().bits() + y.magnitude().bits()).saturating_sub(1));
     Int::from(&(x * y))
@@ -435,11 +486,15 @@ pub fn int_big_mul(a: &Int, b: &Int) -> Int {
 
 /// `Int.div a b` (T-division, rounding toward zero), 0 for `b = 0` (`lean_int_big_div`).
 pub fn int_big_div(a: &Int, b: &Int) -> Int {
-    Int::from(&Integer::from(a).tdiv_tmod(&Integer::from(b)).0)
+    in_wide(a, b, i128::checked_div)
+        .unwrap_or_else(|| Int::from(&Integer::from(a).tdiv_tmod(&Integer::from(b)).0))
 }
 
 /// `Int.mod a b` (T-rounding), `a` itself for `b = 0` (`lean_int_big_mod`).
 pub fn int_big_mod(a: &Int, b: &Int) -> Int {
+    if let Some(n) = in_wide(a, b, i128::checked_rem) {
+        return n;
+    }
     let d = Integer::from(b);
     if d.is_zero() {
         return a.clone();
@@ -449,11 +504,15 @@ pub fn int_big_mod(a: &Int, b: &Int) -> Int {
 
 /// `a / b` (Euclidean), 0 for `b = 0` (`lean_int_big_ediv`).
 pub fn int_big_ediv(a: &Int, b: &Int) -> Int {
-    Int::from(&Integer::from(a).ediv_emod(&Integer::from(b)).0)
+    in_wide(a, b, i128::checked_div_euclid)
+        .unwrap_or_else(|| Int::from(&Integer::from(a).ediv_emod(&Integer::from(b)).0))
 }
 
 /// `a % b` (Euclidean), `a` itself for `b = 0` (`lean_int_big_emod`).
 pub fn int_big_emod(a: &Int, b: &Int) -> Int {
+    if let Some(n) = in_wide(a, b, i128::checked_rem_euclid) {
+        return n;
+    }
     let d = Integer::from(b);
     if d.is_zero() {
         return a.clone();
@@ -468,11 +527,17 @@ pub fn int_big_eq(a: &Int, b: &Int) -> bool {
 
 /// `a ≤ b` when one of them is big (`lean_int_big_le`).
 pub fn int_big_le(a: &Int, b: &Int) -> bool {
+    if let (Some(a), Some(b)) = (wide(a), wide(b)) {
+        return a <= b;
+    }
     Integer::from(a) <= Integer::from(b)
 }
 
 /// `a < b` when one of them is big (`lean_int_big_lt`).
 pub fn int_big_lt(a: &Int, b: &Int) -> bool {
+    if let (Some(a), Some(b)) = (wide(a), wide(b)) {
+        return a < b;
+    }
     Integer::from(a) < Integer::from(b)
 }
 
@@ -661,4 +726,127 @@ pub fn extended_gcd(a: &Nat, b: &Nat) -> lean_obj::Obj {
         0,
     )
     .finish()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_base::random::Random;
+    use std::fmt::Write as _;
+
+    /// A number around one of the places where something changes: 0, the ends of a small `Int` and of an `i64`, a digit's, `i128`'s, and
+    /// far beyond.
+    fn number(r: &mut Random) -> Int {
+        let near = *r.pick(&[0, 1, 30, 31, 32, 40, 62, 63, 64, 65, 96, 126, 127, 128, 190]);
+        let top = &Natural::ONE << near;
+        let near = Natural::from(match r.chance(1, 2) {
+            true => r.below(3u64),
+            false => r.below(1 << 40),
+        });
+        let n = if r.chance(1, 2) {
+            top + near
+        } else {
+            top - near
+        };
+        Int::from(&Integer::new(r.chance(1, 2), n))
+    }
+
+    /// As `proofs/wide-ints/Tie.lean` reads it.
+    fn told(n: &Int) -> String {
+        match n.parts() {
+            None => format!("s {}", n.to_small().expect("a small one") as u64),
+            Some((below_zero, digits)) => {
+                let sign = if below_zero { "-" } else { "+" };
+                digits.iter().fold(sign.into(), |s, d| format!("{s} {d}"))
+            }
+        }
+    }
+
+    /// spec 010 FR2: what's computed of two `Int`s or `Nat`s in 128 bits is what the functions give that `proofs/wide-ints/WideInts.lean`
+    /// proves to be Lean's own, for numbers on both sides of each place where one of them has no room; and the digits give the same.
+    #[test]
+    fn numbers_in_128_bits_are_the_proved_ones() {
+        type Way = fn(i128, i128) -> Option<i128>;
+        type Digits = fn(&Integer, &Integer) -> Integer;
+        let ways: [(&str, Way, fn(&Int, &Int) -> Int, Digits); 8] = [
+            (
+                "neg",
+                |a, _| a.checked_neg(),
+                |a, _| int_big_neg(a),
+                |a, _| -a,
+            ),
+            ("add", i128::checked_add, int_big_add, |a, b| a + b),
+            ("sub", i128::checked_sub, int_big_sub, |a, b| a - b),
+            ("mul", i128::checked_mul, int_big_mul, |a, b| a * b),
+            ("div", i128::checked_div, int_big_div, |a, b| {
+                a.tdiv_tmod(b).0
+            }),
+            ("mod", i128::checked_rem, int_big_mod, |a, b| {
+                a.tdiv_tmod(b).1
+            }),
+            ("ediv", i128::checked_div_euclid, int_big_ediv, |a, b| {
+                a.ediv_emod(b).0
+            }),
+            ("emod", i128::checked_rem_euclid, int_big_emod, |a, b| {
+                a.ediv_emod(b).1
+            }),
+        ];
+        let mut trace = String::new();
+        type NatWay = fn(u128, u128) -> Option<u128>;
+        let nat_ways: [(&str, NatWay, fn(&Nat, &Nat) -> Nat); 2] = [
+            ("natdiv", u128::checked_div, big_div),
+            ("natmod", u128::checked_rem, big_mod),
+        ];
+        let mut room = [[0; 2]; 10];
+        for case in 0..2500 {
+            let r = &mut Random::of_case(2, case);
+            let (a, b) = (number(r), number(r));
+            let (x, y) = (Integer::from(&a), Integer::from(&b));
+            for (i, (name, way, whole, digits)) in ways.into_iter().enumerate() {
+                let said = in_wide(&a, &b, way).map(|n| Integer::from(&n));
+                room[i][usize::from(said.is_some())] += 1;
+                let said = said.map_or("-".into(), |n| n.to_string());
+                writeln!(trace, "{name},{},{},{said}", told(&a), told(&b)).unwrap();
+                assert_eq!(
+                    Integer::from(&whole(&a, &b)),
+                    digits(&x, &y),
+                    "{x} {name} {y}"
+                );
+            }
+            let (m, n) = (Nat::from(x.magnitude()), Nat::from(y.magnitude()));
+            for (i, (name, way, whole)) in nat_ways.into_iter().enumerate() {
+                let said = in_wide_mag(&mag(&m), &mag(&n), way);
+                room[8 + i][usize::from(said.is_some())] += 1;
+                let said = said.map_or("-".into(), |n| Natural::from(&n).to_string());
+                let [p, q] = [&x, &y].map(|x| told(&Int::from(&x.magnitude().clone().into())));
+                writeln!(trace, "{name},{p},{q},{said}").unwrap();
+                let (quotient, rest) = x.magnitude().div_rem(y.magnitude());
+                let digits = if i == 0 { quotient } else { rest };
+                // (`lean.h` computes with two small ones itself, and asks only where one is an object.)
+                if !(boxed(&m) && boxed(&n)) {
+                    assert_eq!(Natural::from(&whole(&m, &n)), digits, "{x} {name} {y}");
+                }
+            }
+            let both = wide(&a).zip(wide(&b));
+            for (name, is, whole, digits) in [
+                ("le", both.map(|(a, b)| a <= b), int_big_le(&a, &b), x <= y),
+                ("lt", both.map(|(a, b)| a < b), int_big_lt(&a, &b), x < y),
+            ] {
+                let said = is.map_or("-".into(), |is| is.to_string());
+                writeln!(trace, "{name},{},{},{said}", told(&a), told(&b)).unwrap();
+                assert_eq!(whole, digits, "{x} {name} {y}");
+            }
+        }
+        let (theorems, said) = slean_test_env::tied("wide-ints", &trace);
+        assert!(
+            theorems.len() == 3
+                && theorems
+                    .iter()
+                    .all(|t| t.ends_with(slean_test_env::STANDARD_AXIOMS)),
+            "{theorems:?}"
+        );
+        println!("{said}without room, with it: {room:?}");
+        assert!(said.ends_with("; 0 differ\n"), "{said}");
+        assert!(room.iter().flatten().all(|&n| n > 200), "{room:?}");
+    }
 }

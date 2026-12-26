@@ -2856,8 +2856,6 @@ impl Interp {
 
     /// A saturated call of `f` with arguments from the frame at `bp` (`call`); `by_lean`: [`Interp::call_with`]'s.
     fn call(&self, f: FnId, ys: &[A], bp: usize, by_lean: bool) -> IResult<u64> {
-        // (a loaded library's functions are C in Lean)
-        let by_lean = by_lean && self.library == 0;
         self.call_with(f, ys.len(), by_lean, |i| self.arg(bp, ys[i]))
     }
 
@@ -2966,7 +2964,7 @@ impl Interp {
     ) -> IResult<u64> {
         let (code, native) = self.slot(f)?;
         if let Some(nat) = native {
-            self.call_native(f, code, nat, n, by_lean && !nat.just_in_time, arg)
+            self.call_native(f, code, nat, n, by_lean, arg)
         } else if self.is_away(code) {
             let vals: Vec<u64> = (0..n).map(arg).collect();
             with_library(code.library, |i| i.call_slots(code.id, &vals))
@@ -2997,7 +2995,7 @@ impl Interp {
 
     /// A saturated call of `f`, whose code is `code`, through its native code `nat` (the boxed
     /// ABI), with `n` arguments, the `i`-th being the slot value `arg(i)` (borrowed parameters
-    /// borrowed, owned ones consumed). The boxes it makes are heartbeats if `charged`.
+    /// borrowed, owned ones consumed). `by_lean`: [`Interp::call_with`]'s.
     #[inline]
     fn call_native(
         &self,
@@ -3005,11 +3003,30 @@ impl Interp {
         code: &Code,
         nat: Entry,
         n: usize,
-        charged: bool,
+        by_lean: bool,
+        arg: impl Fn(usize) -> u64,
+    ) -> IResult<u64> {
+        // A box that Lean's interpreter doesn't make is no heartbeat: one for code that slean compiled just in time, which
+        // Lean interprets, and one of a loaded library's, whose functions are C in Lean. (Few functions have any: one question
+        // for all others.)
+        match code.boxes.any() && !(by_lean && self.library == 0 && !nat.just_in_time) {
+            false => self.call_native_as::<true>(f, code, nat, n, arg),
+            true => self.call_native_as::<false>(f, code, nat, n, arg),
+        }
+    }
+
+    /// [`Interp::call_native`], whose boxes are heartbeats if `COUNTED`.
+    #[inline(always)]
+    fn call_native_as<const COUNTED: bool>(
+        &self,
+        f: FnId,
+        code: &Code,
+        nat: Entry,
+        n: usize,
         arg: impl Fn(usize) -> u64,
     ) -> IResult<u64> {
         let uncount = |boxes: u32| {
-            if !charged && boxes > 0 {
+            if !COUNTED {
                 slean_ir_add_heartbeats(-i64::from(boxes));
             }
         };
@@ -3021,7 +3038,10 @@ impl Interp {
                 if p.unsupported {
                     return Err(fail(UNSUPPORTED_TYPE));
                 }
-                let o = box_t(arg(i), p.ty);
+                let o = match p.ty {
+                    Ty::Obj => arg(i) as Obj,
+                    t => box_t(arg(i), t),
+                };
                 if nat.boxed && p.borrow {
                     // The boxed wrapper owns all of its parameters and decrements originally
                     // borrowed ones after the call.

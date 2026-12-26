@@ -74,9 +74,129 @@ const WRITE_MORE: &[&str] = &[
     "-fstack-usage",
     "-ftest-coverage",
     "-ftime-trace",
+    "-gen-cdb-fragment-path",
+    "-grecord-command-line",
     "-gsplit-dwarf",
     "-save-",
     "-v",
+];
+
+/// How the options begin that say how one file is made, and nothing of another one or of its name, unless [`WRITE_MORE`] has them. (A `-W`
+/// with a comma gives something to another program.)
+const OF_ONE_FILE: &[&str] = &[
+    "--shared",
+    "--sysroot",
+    "--target",
+    "-D",
+    "-I",
+    "-L",
+    "-O",
+    "-U",
+    "-W",
+    "-ansi",
+    "-c",
+    "-fPIC",
+    "-fPIE",
+    "-falign-",
+    "-fcf-protection",
+    "-fcolor-diagnostics",
+    "-fcommon",
+    "-fdata-sections",
+    "-fdiagnostics-color",
+    "-fexceptions",
+    "-ffast-math",
+    "-ffp-",
+    "-ffunction-sections",
+    "-finline",
+    "-fms-extensions",
+    "-fno-",
+    "-fomit-frame-pointer",
+    "-fopenmp",
+    "-fpermissive",
+    "-fpic",
+    "-fpie",
+    "-frtti",
+    "-fsanitize=",
+    "-fsigned-char",
+    "-fstack-clash-protection",
+    "-fstack-protector",
+    "-fstrict-",
+    "-ftrapv",
+    "-funroll-",
+    "-funsigned-char",
+    "-funwind-tables",
+    "-fuse-ld",
+    "-fvisibility",
+    "-fwrapv",
+    "-g",
+    "-idirafter",
+    "-imacros",
+    "-include",
+    "-iquote",
+    "-isysroot",
+    "-isystem",
+    "-l",
+    "-m32",
+    "-m64",
+    "-mabi",
+    "-maes",
+    "-march",
+    "-mavx",
+    "-mbmi",
+    "-mcpu",
+    "-mfma",
+    "-mfpu",
+    "-mno-",
+    "-mpclmul",
+    "-mpopcnt",
+    "-msse",
+    "-mtune",
+    "-no",
+    "-pedantic",
+    "-pie",
+    "-pipe",
+    "-pthread",
+    "-rdynamic",
+    "-shared",
+    "-static",
+    "-std",
+    "-w",
+    "-z",
+];
+
+/// And the linker's own.
+const OF_ONE_LINK: &[&str] = &[
+    "--allow-",
+    "--as-needed",
+    "--build-id",
+    "--disable-new-dtags",
+    "--enable-new-dtags",
+    "--end-group",
+    "--exclude-libs",
+    "--export-dynamic",
+    "--gc-sections",
+    "--hash-style",
+    "--icf",
+    "--no-",
+    "--pop-state",
+    "--push-state",
+    "--rpath",
+    "--soname",
+    "--start-group",
+    "--strip-",
+    "--undefined",
+    "--whole-archive",
+    "-(",
+    "-)",
+    "-B",
+    "-L",
+    "-O",
+    "-l",
+    "-rpath",
+    "-soname",
+    "-strip-",
+    "-u",
+    "-z",
 ];
 
 /// How the options begin that are the linker's alone: clang says of each that it didn't use it, where it links nothing.
@@ -234,6 +354,27 @@ impl<'a> Command<'a> {
     /// Whether the compiler makes more of a source than an object that everybody can read.
     pub fn writes_more(&self) -> bool {
         self.has(writes_more)
+    }
+
+    /// Whether it makes its file and nothing else, reads no other by that file's name, and tells nobody of it, so that it may have
+    /// another name meanwhile. An option that nobody has looked at says that it doesn't.
+    pub fn is_of_one_file(&self) -> bool {
+        let begins = |o: &str, with: &[&str]| with.iter().any(|w| o.starts_with(w));
+        // (what doesn't begin with a dash is a file, or the value of the one before)
+        let of_a_link = |o: &str| match o.starts_with('-') {
+            true => o == "-s" || begins(o, OF_ONE_LINK),
+            false => !o.starts_with('@'),
+        };
+        self.parts.iter().all(|(at, part)| match part {
+            Part::Option("-Xlinker") => at.len() == 2 && of_a_link(&self.args[at.end - 1]),
+            Part::Option(o) => match (o.strip_prefix("-Wl,"), o.starts_with("-W")) {
+                (Some(of_the_linker), _) => of_the_linker.split(',').all(of_a_link),
+                (None, true) => !o.contains(','),
+                (None, false) => *o == "-s" || begins(o, OF_ONE_FILE) && !writes_more(o),
+            },
+            Part::Output(_) => false,
+            Part::Language(_) | Part::File(_) => true,
+        })
     }
 
     /// Whether a file named after its arguments is read as a source, in the language that the last `-x` says, whatever its name.
@@ -550,6 +691,75 @@ mod tests {
                 "-s"
             ])
         );
+    }
+
+    /// spec 017 FR77: a command that writes or reads another file by its output's name, or writes that name elsewhere, is known by its
+    /// options; so is one with an option that nobody has looked at.
+    #[test]
+    fn a_command_may_go_by_its_outputs_name() {
+        let one = |args: &[&str]| Command::read(&strs(args)).is_of_one_file();
+        assert!(one(&[
+            "-c",
+            "a.c",
+            "-O3",
+            "-DNDEBUG",
+            "-I",
+            "-MMD",
+            "-fPIC",
+            "-gdwarf-4"
+        ]));
+        assert!(one(&[
+            "-x",
+            "c",
+            "-",
+            "-Wall",
+            "-Wno-unused",
+            "-march=native",
+            "-s"
+        ]));
+        assert!(one(&[
+            "-shared",
+            "-L",
+            "l",
+            "-lm",
+            "-Wl,-rpath,$ORIGIN,-z,now"
+        ]));
+        assert!(one(&[
+            "-Wl,--start-group",
+            "a.a",
+            "-Xlinker",
+            "-soname",
+            "-Xlinker",
+            "a.so"
+        ]));
+        for option in [
+            "-MMD",
+            "-MF",
+            "--coverage",
+            "-ftest-coverage",
+            "-fprofile-use",
+            "-fbranch-probabilities",
+            "-gsplit-dwarf",
+            "-gen-cdb-fragment-path",
+            "-grecord-command-line",
+            "-save-temps=obj",
+            "-dumpdir",
+            "-Wp,-MD,d/x.d",
+            "-Wa,-adhlns=x",
+            "-Wl,-z,now,-Map=x.map",
+            "-Wl,--dependency-file=d",
+            "-Wl,@others",
+            "-Xclang",
+            "-Xlinker",
+            "-fplugin=x.so",
+            "-mllvm",
+            "-specs=x",
+            "-o",
+            "-T",
+        ] {
+            assert!(!one(&["-O2", "a.c", option]), "{option}");
+        }
+        assert!(!one(&["-shared", "-Xlinker", "-Map=x", "a.o"]));
     }
 
     /// spec 035 FR41: a response file's arguments stand in its place, those of one that it names too; one that isn't there

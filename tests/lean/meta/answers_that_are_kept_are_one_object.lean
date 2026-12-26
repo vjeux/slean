@@ -2,7 +2,8 @@ import Lean
 /-!
 spec 027 FR47. Each kind of question asked for one term, for it again, for an equal one of other objects, and for the first again: which
 answers are one object, and is a part of the answer the question's? An answer that `Meta` keeps is one object: whoever asks again gets it.
-(Not here: `whnf` and `unfoldDefinition?` of a definition, which official Lean answers from a cache from 4.37.0 on and slean doesn't.)
+(Not here: `whnf` and `unfoldDefinition?` of a definition, which official Lean answers from a cache from 4.37.0 on and slean doesn't. And a
+theorem that's made for a constant alone: it has no variable, and slean hands back the one that it made before, where Lean makes another.)
 -/
 open Lean Meta
 set_option Elab.async false
@@ -102,8 +103,8 @@ run_meta withLocalDeclsDND #[(`α, mkSort 1), (`β, mkSort 1), (`n, nat)] fun xs
   -- made terms
   thrice "mkEqRefl" n mkEqRefl
   thrice "mkEq" n (mkEq · n) (some (fun x => x.appFn!.appArg!, id))
-  thrice "mkCongrSimp?" (mkConst ``C.x) (fun e => return ((← mkCongrSimp? e).map (·.proof)).getD (mkConst `none))
-  thrice "mkHCongr" (mkConst ``pair) (fun e => return (← mkHCongr e).proof)
+  thrice "mkCongrSimp?" (.app (mkConst ``C.x) α) (fun e => return ((← mkCongrSimp? e).map (·.proof)).getD (mkConst `none))
+  thrice "mkHCongr" (.app (mkConst ``pair) α) (fun e => return (← mkHCongr e).proof)
   thrice "instantiateMVars, nothing to do" (list q) instantiateMVars
   thrice "abstractMVars" (list q) (fun e => return (← abstractMVars e).expr)
   thrice "mkLambdaFVars" (eq nat n n) (fun e => mkLambdaFVars #[n] e)

@@ -1,0 +1,15 @@
+{
+  "description": "Release tier: projects built whole before a release, each with what once went wrong there or a kind of project that no other tier has; pinned on Dec 25 2026.",
+  "toolchain": "leanprover/lean4:v4.34.1",
+  "packages": [
+    {
+      "name": "cleverlang/cleverlang",
+      "url": "https://github.com/cleverlang/cleverlang",
+      "rev": "3193573c5afe3aeb70f06a87a6e5a3a2288534d5",
+      "category": "compiler",
+      "pinned_toolchain": "leanprover/lean4:v4.34.0",
+      "max_rss_gb": 64,
+      "notes": "a compiler written in Lean; its program is linked with C and assembler of its own: Dec 24, a function of `lean.h` that the interpreter had not, and Dec 26, `lean.h` for a C file among the link arguments"
+    }
+  ]
+}

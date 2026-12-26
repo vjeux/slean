@@ -206,7 +206,7 @@ pub fn check_ports(
         let vain = listed_in_vain(&known, &wrong, &called);
         if !vain.is_empty() {
             let to = work.join("ports-differences.shorter");
-            let shorter = without(PORTS_LIST.text, slean_base::lean_release::VERSION, &vain);
+            let shorter = without(PORTS_LIST.text, slean_base::lean_release::ANSWERS_AS, &vain);
             std::fs::write(&to, shorter).map_err(|e| format!("{}: {e}", to.display()))?;
             let (file, to) = (PORTS_LIST.file, to.display());
             text.push(format!("{file} without what it names for nothing: {to}"));

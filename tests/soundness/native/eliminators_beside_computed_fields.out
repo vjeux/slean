@@ -1,0 +1,19 @@
+exit 0
+'ofTrees_eq' depends on axioms: [propext, Quot.sound]
+'ofMixeds_eq' does not depend on any axioms
+'ofBehinds_eq' does not depend on any axioms
+'ofBytes_eq' does not depend on any axioms
+'ofOrders_eq' does not depend on any axioms
+'ofBoth_eq' does not depend on any axioms
+'ofEarlys_eq' depends on axioms: [Early.size._native.native_decide.ax_1]
+'ofExprs_eq' does not depend on any axioms
+[7, 711, 7, 9, 8]
+[(1, (2, 3)), (1, (0, 0)), (9, (9, 9)), (4, (5, 6))]
+[123, 41]
+[200, 10995116277767]
+[77, 782, 318]
+[7, 8, 2, 2]
+[57, 8]
+[5, 805, 17]
+[0, 1, 0, 3, 5]
+[mine, 5]

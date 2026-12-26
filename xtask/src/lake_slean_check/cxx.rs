@@ -1,7 +1,8 @@
 //! Step 147 (spec 035 FR44): packages with C++ of their own, and with archives in an order that only stock Lean's linker takes, in a
 //! precompiled library and in a program, by the compiler's own linker and by `lld`. The C++ calls what every C++ library has, or what
 //! LLVM's alone has (by names written by hand, so that no header is needed here); the archives have a function that slean's own `lean`
-//! has under the same name. And where the system has no such library: what slean says.
+//! has under the same name. A shared library that's named before an archive that calls it, by a compiler that leaves such a one out. And where the
+//! system has no such library of C++: what slean says.
 
 use super::write;
 use std::path::{Path, PathBuf};
@@ -53,8 +54,9 @@ const char *_ZN7CaDiCaL4dateEv(void);
 unsigned asks(unsigned a) { return _ZN7CaDiCaL4dateEv()[0] - '0' + a; }
 ";
 
-/// A package whose library, precompiled, and whose program call `asks`, linked with `objects` and `args`.
-fn package(d: &Path, objects: &[PathBuf], args: &[String]) -> Result<(), String> {
+/// A package whose library, precompiled, and whose program call `asks`, linked with `objects` and `args`, and with `own` that the library and the
+/// program each name themselves: Lake puts these behind the package's.
+fn package(d: &Path, objects: &[PathBuf], args: &[String], own: &[String]) -> Result<(), String> {
     let mut lakefile = format!(
         "import Lake\nopen Lake DSL System\npackage p where\n  moreLinkArgs := #{args:?}\n"
     );
@@ -66,8 +68,8 @@ fn package(d: &Path, objects: &[PathBuf], args: &[String]) -> Result<(), String>
     }
     let names: Vec<String> = (0..objects.len()).map(|i| format!("o{i}")).collect();
     lakefile += &format!(
-        "lean_lib Asks where\n  precompileModules := true\n  moreLinkObjs := #[{}]\n\
-         lean_lib Uses\n@[default_target] lean_exe p where root := `Main\n",
+        "lean_lib Asks where\n  precompileModules := true\n  moreLinkObjs := #[{}]\n  moreLinkArgs := #{own:?}\n\
+         lean_lib Uses\n@[default_target] lean_exe p where\n  root := `Main\n  moreLinkArgs := #{own:?}\n",
         names.join(", ")
     );
     write(&d.join("lakefile.lean"), &lakefile)?;
@@ -196,10 +198,10 @@ pub(super) fn wrong(
     ];
     for (at, (what, objects, args, asked)) in cases.into_iter().enumerate() {
         let of = |name: &str| scratch.join(format!("{at}-{name}"));
-        package(&of("stock"), objects, &[])?;
+        package(&of("stock"), objects, &[], &[])?;
         let should = says(&stocks, &of("stock"), &[])?;
         for (name, more) in [("own-linker", &[][..]), ("by-lld", &by_lld[..])] {
-            package(&of(name), objects, &[&args, more].concat())?;
+            package(&of(name), objects, &[&args, more].concat(), &[])?;
             let ours = says(lake, &of(name), &[sysroot])?;
             let it_does = should[..asked].iter().all(|s| !s.contains("error:"));
             if ours[..asked] != should[..asked] || !it_does {
@@ -209,11 +211,71 @@ pub(super) fn wrong(
             }
         }
     }
+    // A shared library that the package names, and an archive that calls it, which the library and the program name behind it; by a compiler that leaves
+    // out a library that nothing before it calls, as Ubuntu's does. It's in a directory that the link names, or one of the system's.
+    let shared = scratch.join("shared");
+    write(&shared.join("a"), "")?;
+    run("cc", &["-shared", "-o", "shared/libcalled.so", "called.o"])?;
+    let compiler = scratch.join("cc-as-needed");
+    write(&compiler, "#!/bin/sh\nexec cc -Wl,--as-needed \"$@\"\n")?;
+    run("chmod", &["+x", "cc-as-needed"])?;
+    let own = [file("libcalls.a").display().to_string()];
+    let (at, by) = (shared.display().to_string(), compiler.display().to_string());
+    let found = [format!("-Wl,-rpath,{at}"), "-lcalled".to_string()];
+    let named = [&with(&shared)[..], &found].concat();
+    let of = |name: &str| scratch.join(format!("shared-{name}"));
+    package(&of("stock"), &[], &named, &own)?;
+    let should = says(&stocks, &of("stock"), &[])?;
+    for (name, args, env) in [
+        ("named", &named[..], &[sysroot, ("CC", &*by)][..]),
+        (
+            "system",
+            &found,
+            &[sysroot, ("CC", &*by), ("LIBRARY_PATH", &*at)],
+        ),
+        ("own-linker", &named, &[sysroot]),
+    ] {
+        package(&of(name), &[], args, &own)?;
+        let ours = says(lake, &of(name), env)?;
+        if ours != should || should.iter().any(|s| s.contains("error:")) {
+            wrong.push(format!(
+                "a shared library before the archive that calls it, {name}: {ours:?}\n  it should be: {should:?}"
+            ));
+        }
+    }
+    // And an archive that a shared library behind it needs, which nobody calls: by the compiler's own linker, which keeps that library, and by the other.
+    run("cc", &["-shared", "-o", "shared/libcalls.so", "calls.o"])?;
+    write(
+        &scratch.join("own.c"),
+        "unsigned asks(unsigned a) { return a + 30; }\n",
+    )?;
+    run("cc", &["-O1", "-fPIC", "-c", "own.c"])?;
+    let below = [
+        &[file("libcalled.a").display().to_string()][..],
+        &with(&shared),
+        &[format!("-Wl,-rpath,{at}"), "-lcalls".to_string()],
+    ]
+    .concat();
+    let of = |name: &str| scratch.join(format!("below-{name}"));
+    package(&of("stock"), &[file("own.o")], &below, &[])?;
+    let should = says(&stocks, &of("stock"), &[])?;
+    for (name, env) in [
+        ("own-linker", &[sysroot][..]),
+        ("as-needed", &[sysroot, ("CC", &*by)]),
+    ] {
+        package(&of(name), &[file("own.o")], &below, &[])?;
+        let ours = says(lake, &of(name), env)?;
+        if ours != should || should.iter().any(|s| s.contains("error:")) {
+            wrong.push(format!(
+                "an archive before the shared library that needs it, {name}: {ours:?}\n  it should be: {should:?}"
+            ));
+        }
+    }
     // Without LLVM's library, where this machine has none: slean says so, and doesn't give a library that can't be loaded.
     let probe = ["-shared", "-nostdlib", "-o", "probe.so", "-lc++"];
     if run("cc", &probe).is_err() {
         let d = scratch.join("without");
-        package(&d, &llvms, &with(&no_cxx))?;
+        package(&d, &llvms, &with(&no_cxx), &[])?;
         let ours = says(lake, &d, &[sysroot])?;
         let says_how = |said: &String| said.contains("Install it: `") && said.contains("libc++");
         if !ours.iter().all(says_how) {

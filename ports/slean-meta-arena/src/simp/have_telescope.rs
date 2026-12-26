@@ -73,7 +73,7 @@ fn get_have_telescope_info<C: SimpHost>(
         let value_back_deps = back_deps(chk, v, haves.len());
         let ty = chk.instantiate_rev(ty, &fvars);
         let value = chk.instantiate_rev(v, &fvars);
-        let level = crate::infer::get_level(chk, ty)?;
+        let level = crate::typing::get_level(chk, ty)?;
         let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, None);
         haves.push(HaveInfo {
             type_back_deps,
@@ -88,7 +88,7 @@ fn get_have_telescope_info<C: SimpHost>(
     let body_deps = back_deps(chk, t, haves.len());
     let body = chk.instantiate_rev(t, &fvars);
     let body_type = crate::infer::infer_type(chk, body)?;
-    let level = crate::infer::get_level(chk, body_type)?;
+    let level = crate::typing::get_level(chk, body_type)?;
     let in_type = walk::fvars(&chk.st, body_type)
         .into_iter()
         .collect::<FxHashSet<_>>();

@@ -224,7 +224,9 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
       · obtain ⟨d', h5, h6, _⟩ := fwd h2; exact .inr ⟨d', h5, h6.trans h4⟩
     refine ⟨ok.imm, fun h1 b hb => ?_, fun h1 b hb => prot b (ok.outer h1 b hb),
       fun l hl => ⟨(ok.lend l hl).1, fun h1 b hb => ((ok.lend l hl).2 h1 b hb).imp_right (prot b)⟩,
-      fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_, ok.asked, fun h1 k h2 => ?_⟩
+      fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_, ok.asked, fun h1 k h2 => ?_,
+      fun h1 => ⟨(ok.once h1).1, fun b hb => by
+        obtain ⟨d, h2, h3⟩ := (ok.once h1).2 b hb; obtain ⟨d', h4, h5, _⟩ := fwd h2; exact ⟨d', h4, h5.trans h3⟩⟩⟩
     rotate_right
     · obtain ⟨b, d, h3, h4, h5, h6⟩ := ok.boxed h1 k h2
       obtain ⟨d', h7, _, h8, h9⟩ := fwd h4

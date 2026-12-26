@@ -465,8 +465,8 @@ pub fn rewrite<C: SynthHost>(
     if !non_dep {
         return Ok(failed(Outcome::MotiveDependent { motive, e, lhs }));
     }
-    let u1 = crate::infer::get_level(chk, alpha)?;
-    let u2 = crate::infer::get_level(chk, e_type)?;
+    let u1 = crate::typing::get_level(chk, alpha)?;
+    let u2 = crate::typing::get_level(chk, e_type)?;
     let congr_arg = C::static_name(chk, name!("congrArg"));
     let ls = chk.st.intern_levels(&[u1, u2]);
     let c = chk.st.mk_const(congr_arg, ls);

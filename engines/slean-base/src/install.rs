@@ -1,5 +1,5 @@
-//! spec 031 FR18, spec 035 FR44: what a person installs whose machine can't compile or link a package's C and C++ code, and by which
-//! command: slean brings no compiler, and stock Lean's brings LLVM's C++ library.
+//! spec 031 FR18, spec 035 FR44, FR48: what a person installs whose machine can't compile or link a package's C and C++ code, and by which
+//! command: slean brings no compiler, and stock Lean's brings LLVM's C++ library and three others.
 
 /// What a package's code needs of the machine.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -9,6 +9,9 @@ pub enum Tool {
     Gcc,
     /// LLVM's C++ library with its headers (`-stdlib=libc++`).
     Libcxx,
+    OpenSsl,
+    Gmp,
+    Libuv,
 }
 
 impl Tool {
@@ -28,12 +31,12 @@ pub fn how(tools: &[Tool]) -> String {
     how_on(std::env::consts::OS, &release, tools)
 }
 
-/// A family of systems: what `/etc/os-release` calls it, what people do, and the command and the packages for [`Tool`]'s three.
+/// A family of systems: what `/etc/os-release` calls it, what people do, and the command and the packages for each [`Tool`].
 struct Family {
     ids: &'static [&'static str],
     name: &'static str,
     install: &'static str,
-    packages: [&'static str; 3],
+    packages: [&'static str; 6],
 }
 
 const FAMILIES: [Family; 3] = [
@@ -41,26 +44,51 @@ const FAMILIES: [Family; 3] = [
         ids: &["debian", "ubuntu"],
         name: "Debian and Ubuntu",
         install: "apt install",
-        packages: ["clang", "g++", "libc++-dev libc++abi-dev"],
+        packages: [
+            "clang",
+            "g++",
+            "libc++-dev libc++abi-dev",
+            "libssl-dev",
+            "libgmp-dev",
+            "libuv1-dev",
+        ],
     },
     Family {
         ids: &["fedora"],
         name: "Fedora",
         install: "dnf install",
-        packages: ["clang", "gcc-c++", "libcxx-devel libcxxabi-devel"],
+        packages: [
+            "clang",
+            "gcc-c++",
+            "libcxx-devel libcxxabi-devel",
+            "openssl-devel",
+            "gmp-devel",
+            "libuv-devel",
+        ],
     },
     Family {
         ids: &["arch"],
         name: "Arch Linux",
         install: "pacman -S",
-        packages: ["clang", "gcc", "libc++"],
+        packages: ["clang", "gcc", "libc++", "openssl", "gmp", "libuv"],
     },
 ];
 
 /// [`how`] on the operating system `os`, `release` its `/etc/os-release`.
 fn how_on(os: &str, release: &str, tools: &[Tool]) -> String {
     if os == "macos" {
-        return "`xcode-select --install`".into();
+        // (Apple's tools have the compilers and their C++ library, and none of the others)
+        let of_homebrew = |t: &Tool| match t {
+            Tool::OpenSsl => Some("openssl@3"),
+            Tool::Gmp => Some("gmp"),
+            Tool::Libuv => Some("libuv"),
+            Tool::Clang | Tool::Gcc | Tool::Libcxx => None,
+        };
+        let others: Vec<&str> = tools.iter().filter_map(of_homebrew).collect();
+        return match others[..] {
+            [] => "`xcode-select --install`".into(),
+            _ => format!("`brew install {}`", others.join(" ")),
+        };
     }
     let value = |key: &str| {
         let of = |l: &str| {
@@ -118,6 +146,16 @@ mod tests {
             assert_eq!(on(unknown, &both), others);
         }
         assert_eq!(how_on("macos", "", &both), "`xcode-select --install`");
+        let libraries = [Tool::OpenSsl, Tool::Libuv];
+        assert_eq!(
+            on(ubuntu, &libraries),
+            "`sudo apt install libssl-dev libuv1-dev`"
+        );
+        assert_eq!(on("ID=arch\n", &[Tool::Gmp]), "`sudo pacman -S gmp`");
+        assert_eq!(
+            how_on("macos", "", &libraries),
+            "`brew install openssl@3 libuv`"
+        );
     }
 
     #[test]

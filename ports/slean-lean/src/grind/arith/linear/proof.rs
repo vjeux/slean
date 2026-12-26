@@ -1657,7 +1657,7 @@ pub fn propagate_imp_eq(m: &mut LinearM<'_>, c: EqCnstr) -> Res<()> {
 /// `CollectDecVarsM`'s state: the visited constraints (by address) and the decision variables
 /// found.
 struct DecVars {
-    visited: std::collections::HashSet<usize>,
+    visited: slean_base::hash::table::FxHashSet<usize>,
     found: Vec<lean_types::lean::expr::FVarId>,
 }
 
@@ -1776,7 +1776,7 @@ pub(crate) fn eq_collect<S: DecVarsSink>(c: &EqCnstr, st: &mut S) {
 /// `CollectDecVarsM.run (h.collectDecVars) decVars`: the decision variables `h` depends on.
 pub fn unsat_proof_collect_dec_vars(h: &UnsatProof) -> Vec<lean_types::lean::expr::FVarId> {
     let mut st = DecVars {
-        visited: std::collections::HashSet::new(),
+        visited: Default::default(),
         found: Vec::new(),
     };
     match h.view() {

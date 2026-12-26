@@ -1,5 +1,6 @@
 import Own.Body
 import Own.Same
+import Own.Once
 import IrOwnership
 open Own
 
@@ -104,22 +105,44 @@ partial def usedT : Term → List Nat
   | .ret a => usedA [a] | .jmp _ ys => usedA ys | .unreachable => []
 partial def usedA (ys : List Arg) : List Nat := ys.filterMap fun | .var x => some x | .erased => none
 end
+/-- What the calls in a body call, by the variables that they are bound to. -/
+partial def calls : IrOwnership.Body → List (Nat × String)
+  | .mk is t => (is.map fun | .vdecl x _ (.fap g _) => [(x, g)] | .jdecl _ _ b => calls b | _ => []).flatten ++ (match t with
+    | .case _ _ as => (as.map fun | .ctor _ b | .default b => calls b).flatten
+    | _ => [])
+
+/-! A C function that slean knows has a second form (`Own.Second`): it takes the array that it changes held once, doesn't ask whether it is,
+and returns it held once; or it promises to leave the array that it only reads untouched. Where slean says that some calls go there,
+those that read do, too. -/
+def hasSecond (c : IrOwnership.Callee) : Bool := match c with | .extern ps .. => ps.any fun p => p.changed || p.read | _ => false
+def second (cs : List (String × IrOwnership.Callee)) (g : String) : Option String :=
+  if (cs.lookup g).any hasSecond then some (g ++ " once") else none
+def secondSig : IrOwnership.Callee → Option Sig
+  | c@(.extern ps r h _) => if hasSecond c then
+      some ⟨ps.map fun p => { param p with held := p.changed, untouched := p.read }, isObj r, h || ps.any (·.changed)⟩ else none
+  | _ => none
+
 def fn (f : IrOwnership.Fn) : Option Fn := do
-  let c g := match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false
+  let c g := match f.callees.lookup g with | some (.extern _ _ _ sym) => sym != "" | _ => false
   let erased g i := match f.callees.lookup g with
     | some (.code ps ..) | some (.extern ps ..) => ps[i]?.any (·.ty == "◾")
     | _ => false
   let b ← body ⟨c, f.path == "jit", erased⟩ f.stack f.body
   -- (its callers don't say what they give there)
   guard <| (f.params.filter (·.ty == "◾")).all fun p => !(used b).contains p.x
+  let callees := f.callees.filterMap fun (g, c) => match c with
+    | .code ps r h _ => if (IrOwnership.borrowedResult g).isSome then none else some (g, ⟨ps.map param, isObj r, h⟩)
+    | .extern ps r h _ => if (IrOwnership.borrowedResult g).isSome || ps.isEmpty then none else some (g, ⟨ps.map param, isObj r, h⟩)
+    | .unknown => none
+  let sig := ⟨f.params.map param, isObj f.ret, f.retHeld⟩
+  if f.once.isEmpty then return { sig, callees, body := b }
+  let reads := (calls f.body).filterMap fun (x, g) => match f.callees.lookup g with
+    | some (.extern ps ..) => if ps.any (·.read) then some x else none
+    | _ => none
   return {
-    sig := ⟨f.params.map param, isObj f.ret, f.retHeld⟩
-    callees := f.callees.filterMap fun (g, c) => match c with
-      | .code ps r h _ => if (IrOwnership.borrowedResult g).isSome then none else some (g, ⟨ps.map param, isObj r, h⟩)
-      -- (what C's code returns is held as it may be)
-      | .extern ps r _ => if (IrOwnership.borrowedResult g).isSome || ps.isEmpty then none else some (g, ⟨ps.map param, isObj r, false⟩)
-      | .unknown => none
-    body := b }
+    sig
+    callees := callees ++ f.callees.filterMap fun (g, c) => (secondSig c).map (g ++ " once", ·)
+    body := onceB (second f.callees) (f.once ++ reads) b }
 
 /-! What was erased isn't looked at: `f (x_1 : ◾) (x_2 : obj)`, and `g`, which takes the same, may be given anything for its first
 parameter. -/
@@ -158,7 +181,8 @@ def obj : P Obj := do
   let place ← list nat
   let boxed ← list nat
   return { own, lenders, masked, slots, outer := is.contains 'o', persistent := is.contains 'p', immediate := is.contains 'i',
-           opened := is.contains 'u', untouched := is.contains 'n', asked := is.contains 'a', tag := tag.head?, place := place.head?, boxed := boxed.head? }
+           opened := is.contains 'u', untouched := is.contains 'n', asked := is.contains 'a', once := is.contains 's',
+           tag := tag.head?, place := place.head?, boxed := boxed.head? }
 
 /-- The states slean found a function's blocks to be entered in. -/
 def states : P (List (Nat × St)) := list (do return (← nat, { env := ← list (do return (← nat, ← val)), objs := ← list obj }))

@@ -36,7 +36,7 @@ refuse it with them. -/
 def main (as : List String) : IO UInt32 := do
   let mut n := 0; let mut yes := 0; let mut no := 0; let mut skip := 0; let mut diff := 0
   let mut sames := 0; let mut same1 := 0; let mut both := 0; let mut diff2 := 0
-  let mut refused := 0; let mut otherwise := 0; let mut said := ""
+  let mut refused := 0; let mut otherwise := 0; let mut said := ""; let mut seconds := 0; let mut withSeconds := 0
   let mut changes : Changes := {}; let mut shapes : Option (List String) := none; let mut gr : Granted := {}
   let mut meets : List String := []; let mut now : Option IrOwnership.Fn := none
   let mut was : Option IrOwnership.Fn := none; let mut J : List (Nat × List Nat) := []; let mut last : Option IrOwnership.Fn := none; let mut lastYes := false
@@ -105,10 +105,12 @@ def main (as : List String) : IO UInt32 := do
           let v := verdict g own
           last := some g; lastYes := v == "yes"
           if v == "yes" then yes := yes + 1 else if v == "no" then no := no + 1 else skip := skip + 1
+          if v == "yes" && !g.once.isEmpty then seconds := seconds + g.once.length; withSeconds := withSeconds + 1
           if own.startsWith "yes" && v != "yes" then
             diff := diff + 1
             if diff ≤ 8 then IO.println s!"DIFFERENT {g.name}\n  slean: {own.take 400}\n  Lean:  {v.take 400}"
   IO.println s!"{n} functions: {yes} yes, {no} no, {skip} not in the proof; {diff} differ"
+  if seconds > 0 then IO.println s!"second forms: {seconds} calls in {withSeconds} functions"
   if refused > 0 then IO.println s!"promises: {refused} refused by both, {otherwise} with another reason"
   if sames > 0 then IO.println s!"second check: {sames} asked, {same1} yes, {both} with a yes of both; {diff2} differ"
   if changes.asked > 0 then

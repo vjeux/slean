@@ -14,6 +14,7 @@ pub const TIERS: &[(&str, &str)] = &[
     ("law", "law"),
     ("pl-verif", "pl-verif"),
     ("papers", "papers"),
+    ("release", "release"),
 ];
 
 /// The toolchain every manifest targets: the reference's (spec 001).
@@ -69,6 +70,9 @@ pub struct Package {
     /// How much memory a process of its builds may hold, in GiB, where the oracle's limit is too little (FR57).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_rss_gb: Option<u64>,
+    /// Its lakefile turns Lean's profiler on: the profiler's lines, which are other ones in each run, aren't compared (FR129).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub profiler: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }

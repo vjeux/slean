@@ -27,7 +27,7 @@ opaque twiceHidden (n : Nat) : Nat := n + n
 def count (n : Nat) : Nat := match n with | 0 => 0 | n + 1 => count n + 1
 def halves (n : Nat) : Nat := if h : n = 0 then 0 else halves (n / 2) + 1
 termination_by n
-def least (n : Nat) : Nat := if n = 5 then 5 else least (n + 1)
+def least (n : Nat) : Nat := if n = 5 then n else least (n + 1)
 partial_fixpoint
 def cases (n : Nat) : Nat := match n with | 0 => 5 | _ + 1 => 6
 theorem sum : 2 + 3 = 5 := rfl

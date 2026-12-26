@@ -427,10 +427,12 @@ pub(super) fn wrong(scratch: &Path, lake: &Path, env: (&str, &str)) -> Result<Ve
     for asked in ["prog", "@dep/Dep:shared"] {
         let o = without.build(&["Use", asked], &[NONE])?;
         let why = "can't call `answer`:";
-        let said = o.err.split(why).chain(o.out.split(why)).skip(1).all(|s| {
-            let lines: Vec<&str> = s.lines().take(4).collect();
-            lines.iter().any(|l| l.contains("no-such-compiler"))
-        });
+        // (what's before the first one is another job's, and which job is shown first is the machine's to say)
+        let each = [&o.err, &o.out]
+            .into_iter()
+            .flat_map(|s| s.split(why).skip(1));
+        let mut each = each.map(|s| s.lines().take(4));
+        let said = each.all(|mut lines| lines.any(|l| l.contains("no-such-compiler")));
         let is_said = says(&o, why) && said && !says(&o, "likely a bug");
         without.holds(
             &format!("without a compiler, beside {asked}"),

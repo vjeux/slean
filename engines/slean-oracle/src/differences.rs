@@ -94,6 +94,29 @@ pub fn apply(list: &BTreeMap<(String, String), String>, corpus: &str, results: &
     }
 }
 
+/// The tests on [`LIST`] that say what's known to differ only where a line of their own asks for it: each test's file, and that line.
+const SHOWS: &[(&str, &str)] = &[
+    // (the code of the eliminators of a type with a computed field, by that of `f._impl` in the place of `f`)
+    (
+        "computedFieldsCode.lean",
+        "set_option trace.compiler.ir.result true",
+    ),
+];
+
+/// `text`, Lean's test `file`, for a check that changes the test or asks an editor's server about it. Such a check compares what the test says
+/// beside what's known: that comes in another order, at another place, or not at all once the test has a mistake in it. So the line that asks
+/// for it ([`SHOWS`]) is a comment there. No place in the text changes.
+pub fn without_what_it_shows(file: &str, text: &str) -> String {
+    let Some((_, line)) = SHOWS.iter().find(|(f, _)| *f == file) else {
+        return text.to_string();
+    };
+    let shown = |l: &str| match l.trim_end() == *line {
+        true => format!("--{}", &l[2..]),
+        false => l.to_string(),
+    };
+    text.split_inclusive('\n').map(shown).collect()
+}
+
 /// What a build with AddressSanitizer may say otherwise because it's slow, and no other build: the corpus, the test, all that differs as it's
 /// told, and why. Any other text of that test is a failure as before, one with a report of the sanitizer in it for one.
 const OF_A_SANITIZER: &[(&str, &str, &str, &str)] = &[
@@ -192,6 +215,35 @@ mod tests {
         let why = |r: &ItemResult| r.decline_reason.clone().unwrap();
         assert_eq!(why(&rs[5]), "difference: No tool (DIFFERENCES.md)");
         assert_eq!(why(&rs[6]), crate::corpus::NOT_RUN);
+    }
+
+    /// spec 040 FR88: a check that changes a test asks it without the line that shows what's known to differ, and every place in it stays: in that
+    /// test alone, whose entry is on the list, and that line alone.
+    #[test]
+    fn a_test_is_asked_without_what_it_shows_otherwise() {
+        let list = crate::deferred::parse(LIST);
+        for (file, line) in SHOWS {
+            let text = format!("{line}\r\n\n  {line}\ninductive A\n{line} in\n{line}");
+            let asked = without_what_it_shows(file, &text);
+            assert_ne!(asked, text);
+            let places = |t: &str| t.lines().map(|l| l.chars().count()).collect::<Vec<_>>();
+            assert_eq!(places(&asked), places(&text));
+            let differ = |(a, b): (&str, &str)| a == b || a.starts_with("--");
+            assert!(asked.lines().zip(text.lines()).all(differ));
+            let kept: Vec<&str> = asked.lines().filter(|l| !l.starts_with("--")).collect();
+            assert_eq!(
+                kept,
+                [
+                    "",
+                    &format!("  {line}"),
+                    "inductive A",
+                    &format!("{line} in")
+                ]
+            );
+            assert_eq!(without_what_it_shows("another.lean", &text), text);
+            let id = ("lean-tests".to_string(), format!("tests/elab/{file}"));
+            assert!(list.contains_key(&id), "{file}");
+        }
     }
 
     /// spec 040 FR88: a listed module of Mathlib's is declined while its files differ as its entry says, and fails when they

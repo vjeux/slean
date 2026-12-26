@@ -334,10 +334,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
             .collect(),
         put_off: Mutex::default(),
         // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
-        gate: (threads > 1)
-            .then(HeavyGate::for_run)
-            .flatten()
-            .map(Arc::new),
+        gate: (threads > 1).then(HeavyGate::for_run).map(Arc::new),
         checked: AtomicUsize::new(0),
         errors: Mutex::default(),
         start: Instant::now(),
@@ -464,7 +461,21 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
                 Worker::<OVERLAY, FLAT, L>::with_loader(run.store, run.env, buffers, &loading);
             w.set_theorem_values(run.opts.theorem_values.clone());
             w.set_stack_room(crate::limits::STACK_SIZE);
-            let (again, why) = match w.check(run.decls, k) {
+            let (r, knows) = (w.check(run.decls, k), w.knows());
+            w.keep_all();
+            let (as_lean, lean_knows) = (w.check(run.decls, k), w.knows());
+            // spec 014 FR109: both ways come to one answer, and know the same by then. (One that came to a limit says nothing.)
+            let decided =
+                |r: &super::R<()>| !matches!(r, Err(e) if e.failure() == Failure::Decline);
+            if decided(&r) && decided(&as_lean) {
+                let said = |r: &super::R<()>| r.as_ref().map_err(|e| e.to_string()).copied();
+                assert_eq!(said(&r), said(&as_lean), "#{k} {}: two ways", run.name(k));
+                if let Err(why) = knows.is_part_of(&lean_knows) {
+                    let name = run.name(k);
+                    panic!("slean recheck (spec 014 FR109): #{k} {name}: {why}");
+                }
+            }
+            let (again, why) = match r {
                 Ok(()) => (Said::Accept, String::new()),
                 Err(e) if e.failure() != Failure::Decline => (Said::Reject, format!(" ({e})")),
                 Err(e) => (Said::Nothing, format!(" ({e})")),

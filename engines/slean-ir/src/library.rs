@@ -813,7 +813,7 @@ impl Library {
             return self.env.initialize_shared(i, phase);
         }
         let (is_module, imports) = self.env.header(i);
-        for (import, meta) in imports {
+        for (import, [_, _, meta]) in imports {
             let wanted = match phase {
                 IrPhases::All => IrPhases::All,
                 _ if *meta != (phase == IrPhases::Comptime) => continue,

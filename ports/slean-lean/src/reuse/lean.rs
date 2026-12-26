@@ -20,6 +20,7 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::message::{MessageData, MessageLog, MessageSeverity};
+use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::prelude::*;
 use slean_base::names::{self, NameLit, Part};
 use slean_record::{ConstPart, Fp, Recording, keyed};
@@ -31,11 +32,15 @@ use std::ops::Range;
 /// The node budget of a structural comparison: past it, the states count as different.
 const BUDGET: usize = 200_000;
 
+/// Why nothing is kept where the parser goes on otherwise from the edited commands ([`parses_alike`](super::left::parses_alike)).
+pub const PARSED_OTHERWISE: &str = "the parser goes on otherwise from the edited commands";
+
 /// A processed file's commands: where the first starts (the header's end) and every command in
 /// order, the last being the end of the input.
 pub struct Commands {
     pub header_end: usize,
     pub header_state: CmdState,
+    header_parser: ModuleParserState,
     pub cmds: Vec<CommandParsedSnapshot>,
 }
 
@@ -51,6 +56,7 @@ pub fn commands(snap: &HeaderParsedSnapshot) -> Option<Commands> {
     let processed = parsed.processed_snap().task().get().clone();
     let hps = processed.result_q().get()?;
     let header_state = hps.cmd_state().clone();
+    let header_parser = parsed.parser_state().clone();
     let mut cmd = hps.first_cmd_snap().task().get().clone();
     let mut cmds = Vec::new();
     loop {
@@ -64,6 +70,7 @@ pub fn commands(snap: &HeaderParsedSnapshot) -> Option<Commands> {
     Some(Commands {
         header_end,
         header_state,
+        header_parser,
         cmds,
     })
 }
@@ -79,6 +86,7 @@ pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands
     let processed = parsed.processed_snap().task().get().clone();
     let hps = processed.result_q().get()?;
     let header_state = hps.cmd_state().clone();
+    let header_parser = parsed.parser_state().clone();
     let mut cmd = hps.first_cmd_snap().task().get().clone();
     let mut cmds = Vec::new();
     loop {
@@ -97,6 +105,7 @@ pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands
     Some(Commands {
         header_end,
         header_state,
+        header_parser,
         cmds,
     })
 }
@@ -142,6 +151,12 @@ impl Commands {
         r.cmd_state().clone()
     }
 
+    /// The parser's state before command `i`.
+    pub fn parser_before(&self, i: usize) -> &ModuleParserState {
+        let before = i.checked_sub(1).and_then(|before| self.cmds.get(before));
+        before.map_or(&self.header_parser, |c| c.parser_state())
+    }
+
     /// The command state before command `i`.
     pub fn state_before(&self, i: usize) -> CmdState {
         if i == 0 {
@@ -172,40 +187,15 @@ fn same_scopes(
     b: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
 ) -> bool {
     use lean_types::ListApi as _;
-    use lean_types::init::prelude::TSyntaxApi as _;
-    use lean_types::lean::elab::command::scope::ScopeApi as _;
     if a.as_obj().ptr_eq(b.as_obj()) {
         return true;
     }
     if a.len() != b.len() {
         return false;
     }
-    let syn = |x: &lean_types::init::prelude::TSyntax, y: &lean_types::init::prelude::TSyntax| {
-        slean_init::core_data::init::meta::defs::syntax_struct_eq(x.raw(), y.raw())
-    };
-    a.iter().zip(b.iter()).all(|(x, y)| {
-        same(x.header().as_obj(), y.header().as_obj())
-            && same(x.opts().as_obj(), y.opts().as_obj())
-            && same(x.curr_namespace().as_obj(), y.curr_namespace().as_obj())
-            && same(x.open_decls().as_obj(), y.open_decls().as_obj())
-            && same(x.level_names().as_obj(), y.level_names().as_obj())
-            && same(x.var_u_ids().as_obj(), y.var_u_ids().as_obj())
-            && same(x.included_vars().as_obj(), y.included_vars().as_obj())
-            && same(x.omitted_vars().as_obj(), y.omitted_vars().as_obj())
-            && x.is_noncomputable() == y.is_noncomputable()
-            && x.is_public() == y.is_public()
-            && x.is_meta() == y.is_meta()
-            && x.var_decls().len() == y.var_decls().len()
-            && x.var_decls()
-                .iter()
-                .zip(y.var_decls().iter())
-                .all(|(p, q)| syn(p, q))
-            && x.attrs().len() == y.attrs().len()
-            && x.attrs()
-                .iter()
-                .zip(y.attrs().iter())
-                .all(|(p, q)| syn(p, q))
-    })
+    a.iter()
+        .zip(b.iter())
+        .all(|(x, y)| super::left::same_scope(x, y))
 }
 
 /// spec 043 FR12: whether two scope stacks the same up to positions ([`same_scopes`]) hold syntax
@@ -263,7 +253,7 @@ pub(crate) fn added_after(env: &LeanEnvironment, before: &LeanEnvironment) -> Ve
 }
 
 /// The first part of a constant that differs between two runs, if any.
-fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
+pub(super) fn changed_part(old: &Obj, new: &Obj) -> Option<ConstPart> {
     if old.ptr_eq(new) {
         return None;
     }
@@ -294,40 +284,22 @@ pub fn changes(
     new: &CmdState,
     moved: Moved,
 ) -> Result<Effects, String> {
-    if !same_scopes(old.scopes(), new.scopes()) {
+    let (was, now) = (super::left::handed(old), super::left::handed(new));
+    if !same_scopes(was.scopes, now.scopes) {
         return Err("scopes changed".into());
     }
-    if !same(old.max_rec_depth().as_obj(), new.max_rec_depth().as_obj()) {
+    if !same(was.max_rec_depth.as_obj(), now.max_rec_depth.as_obj()) {
         return Err("recursion depth changed".into());
     }
-    if old.info_state().enabled() != new.info_state().enabled() {
+    if was.info_trees != now.info_trees {
         return Err("whether info trees are kept changed".into());
     }
-    let used = [old, new].map(|s| crate::env::environment::used(s.env()));
-    if !used[0].iter().zip(&used[1]).all(|(a, b)| same(a, b)) {
-        return Err("how the environment is used, or what the kernel counted, changed".into());
-    }
-    let module = |s: &CmdState| crate::env::environment::main_module(s.env());
-    if module(old) != module(new) {
-        return Err("the module's name changed".into());
-    }
-    // The generators of fresh ids, macro scopes and auxiliary declaration names (an async
-    // declaration takes a child generator, so a new or removed theorem moves the later ones'
-    // `_proof_` indices).
-    let names_moved = !same(old.ngen().as_obj(), new.ngen().as_obj())
-        || !same(old.aux_decl_n_gen().as_obj(), new.aux_decl_n_gen().as_obj())
-        || !same(
-            old.next_macro_scope().as_obj(),
-            new.next_macro_scope().as_obj(),
-        );
-    let linters = |s: &CmdState| -> Option<Obj> {
-        s.prev_linter_states()
-            .get()
-            .map(|t| t.get().clone().into_obj())
-    };
-    match (linters(old), linters(new)) {
+    // (An async declaration takes a child generator, so a new or removed theorem moves the later ones'
+    // `_proof_` indices.)
+    let names_moved = !was.names.iter().zip(now.names).all(|(a, b)| same(a, b));
+    match (&was.linter_states, &now.linter_states) {
         (None, None) => {}
-        (Some(a), Some(b)) if same(&a, &b) => {}
+        (Some(a), Some(b)) if same(a, b) => {}
         _ => return Err("linter states changed".into()),
     }
     let mut changed = Changed {
@@ -338,13 +310,14 @@ pub fn changes(
     };
     let (mut beyond_proofs, mut definition) = (None, None);
     let mut ranges: Vec<Name> = Vec::new();
-    let (oenv, nenv) = (old.env(), new.env());
+    let (oenv, nenv) = (was.env, now.env);
+    let mut parts = super::left::Parts::default();
+    let compared = super::left::compared(before.env(), [oenv, nenv], &mut parts)?;
     // Constants.
-    let old_names = added_after(oenv, before.env());
-    let new_names = added_after(nenv, before.env());
+    let [old_names, new_names] = &compared.added;
     let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();
     let new_set: HashSet<Fp> = new_names.iter().map(keyed::name_fp).collect();
-    for n in old_names.iter().chain(&new_names) {
+    for n in old_names.iter().chain(new_names) {
         changed
             .names
             .insert(keyed::name_fp(n), lean_types::names::kept(n));
@@ -352,49 +325,34 @@ pub fn changes(
     for fp in old_set.symmetric_difference(&new_set) {
         changed.constant(*fp, ConstPart::Exists);
     }
-    for n in &new_names {
-        let fp = keyed::name_fp(n);
-        if !old_set.contains(&fp) {
-            continue;
-        }
-        let find = |env: &LeanEnvironment| crate::env::environment::find(env, n, true);
-        // Where a theorem's proof was never elaborated, as it doesn't parse, Lean has one constant for all of them, which says
-        // nothing (`mkFallbackConstInfo`). What the theorem states is beside it, and that's what the commands below go by.
-        let restated = || {
-            let states = |env| crate::env::environment::find_const_val_info(env, n, true);
-            match (states(oenv), states(nenv)) {
-                (Some(a), Some(b)) => !same(a.as_obj(), b.as_obj()),
-                _ => true,
-            }
-        };
-        match (find(oenv), find(nenv)) {
-            (Some(a), Some(b)) => {
-                let part = changed_part(a.as_obj(), b.as_obj());
-                if let Some(part) = part.or_else(|| restated().then_some(ConstPart::Interface)) {
-                    changed.constant(fp, part);
-                    let is_theorem = crate::data::vocab::declaration::is_theorem(&b);
-                    if part != ConstPart::Body || !is_theorem {
-                        beyond_proofs.get_or_insert_with(|| (n.to_string(), part));
-                    }
-                    if !is_theorem {
-                        definition.get_or_insert_with(|| n.to_string());
-                    }
-                }
-            }
-            (None, None) => {}
-            _ => changed.constant(fp, ConstPart::Exists),
-        }
-    }
-    // The constants that a proof's own task added, its matchers and lemmas, are in the checked environment alone: who
-    // reads one that both runs have and that's another now has to do it again.
+    // What the kernel has, the constants that a proof's own task added among it, its matchers and lemmas.
     let own = |env: &LeanEnvironment| {
         let checked = env.checked().get();
         checked.constants_unrecorded().local().clone()
     };
     let (own_before, own_old, own_new) = (own(before.env()), own(oenv), own(nenv));
+    // (a constant of which more than its proof is another now, or that's no theorem, or that was there before the edited commands: the
+    // later commands' states have it as it was)
+    let mut beyond = |name: &Name, part: ConstPart, theorem: bool| {
+        let theorem = theorem && !own_before.contains(name);
+        if part != ConstPart::Body || !theorem {
+            beyond_proofs.get_or_insert_with(|| (name.to_string(), part));
+        }
+        if !theorem {
+            definition.get_or_insert_with(|| name.to_string());
+        }
+    };
+    for c in &compared.changed {
+        let fp = keyed::name_fp(&c.name);
+        changed.names.insert(fp, lean_types::names::kept(&c.name));
+        changed.constant(fp, c.part);
+        if !c.nested {
+            beyond(&c.name, c.part, c.theorem);
+        }
+    }
     // (one that's there no more, or only now)
     for (here, there) in [(&own_old, &own_new), (&own_new, &own_old)] {
-        here.foldl((), |(), n, _| {
+        here.added_since(there, |n, _| {
             let fp = keyed::name_fp(n);
             if there.find(n).is_none() && !old_set.contains(&fp) && !new_set.contains(&fp) {
                 changed.names.insert(fp, lean_types::names::kept(n));
@@ -402,15 +360,17 @@ pub fn changes(
             }
         });
     }
-    own_new.foldl((), |(), n, now| {
-        if own_before.contains(n) {
-            return;
-        }
+    // Who reads one that both runs have and that's another now has to do it again, one from before the edited commands, too: a program can
+    // give the kernel an environment of its own.
+    own_new.added_since(&own_old, |n, now| {
         let fp = keyed::name_fp(n);
-        let was = own_old.find(n).filter(|_| !new_set.contains(&fp));
-        if let Some(part) = was.and_then(|was| changed_part(was.as_obj(), now.as_obj())) {
+        let was = own_old.find(n);
+        if let Some(part) = was.and_then(|was| parts.changed(was.as_obj(), now.as_obj())) {
             changed.names.insert(fp, lean_types::names::kept(n));
             changed.constant(fp, part);
+            if new_set.contains(&fp) || own_before.contains(n) {
+                beyond(n, part, crate::data::vocab::declaration::is_theorem(now));
+            }
         }
     });
     // Extension states, where the environment keeps them: the private kernel environment's for
@@ -448,12 +408,9 @@ pub fn changes(
             .insert(ext_fp, lean_types::names::kept(&ext_n));
         // (What each of the two runs wrote says nothing of what's there: a command can take back what it did, or have an entry put in by a
         // function of its own.)
-        let by_name = BY_DECLARATION.iter().find(|(n, ..)| is(*n));
-        let declarations = by_name.and_then(|&(_, path, hashed)| {
-            let of =
-                |(a, b): (Option<&Obj>, Option<&Obj>)| declarations_changed((a?, b?), path, hashed);
-            Some(pairs().map(of).collect::<Option<Vec<_>>>()?.concat())
-        });
+        let of = |(a, b): (Option<&Obj>, Option<&Obj>)| declarations_changed(ext_fp, a?, b?);
+        let declarations = pairs().map(of).collect::<Option<Vec<_>>>();
+        let declarations = declarations.map(|all| all.concat());
         let keys = declarations
             .as_ref()
             .map(|all| all.iter().map(keyed::name_fp).collect());
@@ -462,8 +419,12 @@ pub fn changes(
             ranges = declarations.ok_or("what declRangeExt has of the imports changed")?;
         }
     }
-    // (a proof is made on a branch of its own, and whoever asks there finds the states that it left)
-    changed.branches = crate::env::environment::branches_changed(oenv, nenv, &new_names, &same);
+    changed.branches = compared.branches;
+    changed.const_set |= compared.reordered;
+    // (where a definition is another now, nothing is kept anyway)
+    if definition.is_none() {
+        changed.realized = super::left::kept_otherwise(before.env(), [oenv, nenv]);
+    }
     let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
     Ok(Effects {
         changed,
@@ -719,38 +680,42 @@ const BY_DECLARATION: &[(NameLit, &[usize], bool)] = &[
     ),
 ];
 
-/// The declarations of which two states of an extension of [`BY_DECLARATION`] don't know the same. `None` where the states have another
-/// form, or don't have the same from the imports.
-fn declarations_changed(
-    (was, now): (&Obj, &Obj),
-    path: &[usize],
-    hashed: bool,
-) -> Option<Vec<Name>> {
+/// What a state of the extension `ext`, one of [`BY_DECLARATION`], has of the imports, and what it knows of each of the file's declarations.
+/// `None` where it's another extension's, or has another form.
+pub(super) fn known_by_declaration(ext: Fp, state: &Obj) -> Option<(Obj, HashMap<Name, Obj>)> {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::{PersistentHashMapExt as _, TreeMapExt as _};
-    if !same(was.ctor()?.fields().first()?, now.ctor()?.fields().first()?) {
+    use slean_rt::containers::TreeMapExt as _;
+    let is = |lit| ext == keyed::ext_fp(&lean_types::names::of(lit));
+    let &(_, path, hashed) = BY_DECLARATION.iter().find(|(name, ..)| is(*name))?;
+    let imported = state.ctor()?.fields().first()?.clone();
+    let step = |at: Obj, &i: &usize| at.ctor()?.fields().get(i).cloned();
+    let map = path.iter().try_fold(state.clone(), step)?;
+    let put = |mut all: HashMap<Name, Obj>, name: &Name, value: &Obj| {
+        all.insert(name.clone(), value.clone());
+        all
+    };
+    let known = match hashed {
+        true => PersistentHashMap::<Name, Obj>::cast_ref(&map).foldl(HashMap::new(), put),
+        false => TreeMap::<Name, Obj>::cast_ref(&map).foldl(HashMap::new(), put),
+    };
+    Some((imported, known))
+}
+
+/// The declarations of which two states of the extension `ext` don't know the same. `None` where that isn't told by the declaration
+/// ([`known_by_declaration`]), or the states don't have the same from the imports.
+fn declarations_changed(ext: Fp, was: &Obj, now: &Obj) -> Option<Vec<Name>> {
+    let (imported, mut known) = known_by_declaration(ext, was)?;
+    let (imported_now, known_now) = known_by_declaration(ext, now)?;
+    if !same(&imported, &imported_now) {
         return None;
     }
-    let known = |state: &Obj| {
-        let step = |at: Obj, &i: &usize| at.ctor()?.fields().get(i).cloned();
-        let map = path.iter().try_fold(state.clone(), step)?;
-        let push = |mut all: Vec<(Name, Obj)>, name: &Name, value: &Obj| {
-            all.push((name.clone(), value.clone()));
-            all
-        };
-        Some(match hashed {
-            true => PersistentHashMap::<Name, Obj>::cast_ref(&map).foldl(Vec::new(), push),
-            false => TreeMap::<Name, Obj>::cast_ref(&map).foldl(Vec::new(), push),
-        })
-    };
-    let mut was: HashMap<Name, Obj> = known(was)?.into_iter().collect();
     let mut changed = Vec::new();
-    for (name, now) in known(now)? {
-        if !was.remove(&name).is_some_and(|was| same(&was, &now)) {
+    for (name, now) in known_now {
+        if !known.remove(&name).is_some_and(|was| same(&was, &now)) {
             changed.push(name);
         }
     }
-    changed.extend(was.into_keys());
+    changed.extend(known.into_keys());
     Some(changed)
 }
 

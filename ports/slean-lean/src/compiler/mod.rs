@@ -24,6 +24,7 @@ pub mod lcnf {
     pub mod config_options;
     pub mod constant_fold;
     pub mod constant_fold_tables;
+    pub mod copies;
     pub mod cse;
     pub mod decl_hash;
     pub mod depends_on;
@@ -50,6 +51,7 @@ pub mod lcnf {
     pub mod names_here;
     pub mod one_object;
     pub mod overlay;
+    pub mod own_types;
     pub mod pass_ctors;
     pub mod pass_manager;
     pub mod passes;
