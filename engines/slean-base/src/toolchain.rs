@@ -3,8 +3,13 @@
 //! chose.
 
 use crate::env::LEAN_SYSROOT;
-use std::path::{Path, PathBuf};
+use crate::part::{CORE_PACK, Part};
+use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+
+/// What the names of the modules of Lean's library begin with that others import. No two of these modules have two constants of one name, but
+/// theorems of one statement (`oracle library` imports them all at once).
+pub const LIBRARY: [&str; 4] = ["Init", "Std", "Lean", "Lake"];
 
 /// A Lean toolchain: the directory with its programs in `bin` and its library in `lib/lean`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -105,10 +110,20 @@ impl Toolchain {
         }
     }
 
-    /// Whether `path` lies in its library, as it's written.
+    /// Whether `path` lies in its library, as it's written: a path that leads out of it again (`..`) doesn't.
     fn holds(&self, path: &Path) -> bool {
-        path.strip_prefix(&self.0)
-            .is_ok_and(|below| below.starts_with("lib/lean"))
+        let below = path.strip_prefix(&self.0);
+        below.is_ok_and(|below| {
+            let mut parts = below.components();
+            below.starts_with("lib/lean") && parts.all(|p| matches!(p, Component::Normal(_)))
+        })
+    }
+
+    /// Whether it has Lean's library: as one file, or a file for each module. It has none while `cargo xtask slean` builds it.
+    fn has_library(&self) -> bool {
+        let lib = self.lib_dir();
+        let prelude = [Part::Slean, Part::Olean].map(|part| part.at(lib.join("Init/Prelude")));
+        lib.join(CORE_PACK).is_file() || prelude.iter().any(|file| file.is_file())
     }
 
     /// Whether there is one: a package's `.lake/build` has a `bin` and a `lib/lean` too, and no `lean`.
@@ -159,6 +174,20 @@ pub fn as_lean_names(real: &str) -> String {
 /// Whether `path` is this program's toolchain's library or a file of it: Lean's own modules, which no Lake builds.
 pub fn is_in_own_library(path: &Path) -> bool {
     Toolchain::own_kept().is_some_and(|own| own.holds(path))
+}
+
+/// spec 014 FR102: says of the files of modules that are named as those of Lean's library ([`LIBRARY`]) whether they're that library's, as the
+/// toolchain of this slean has it. (One that has none yet is there to build it: then each such module is.) They are by that toolchain's own
+/// directory, or by the name that `LEAN_SYSROOT` has for it. By no other link: where that led when the file was read, nobody can say.
+pub fn of_the_library() -> impl Fn(&Path) -> bool {
+    let own = Toolchain::sleans().filter(|own| own.is_there());
+    let builds_it = own.is_some_and(|own| !own.has_library());
+    let real = |of: &Toolchain| of.lib_dir().canonicalize().ok();
+    let named = Toolchain::named().filter(|named| {
+        let its = own.and_then(real);
+        its.is_some() && real(named) == its
+    });
+    move |file| builds_it || own.into_iter().chain(&named).any(|of| of.holds(file))
 }
 
 /// spec 004 FR88: leaves a line for the full check ([`crate::crash`]) where this process of slean's reads the module's file `file`
@@ -264,8 +293,11 @@ mod tests {
         for (path, its) in [
             ("lib/lean", true),
             ("lib/lean/Init/Prelude.olean", true),
+            ("lib/lean/./Init/Prelude.olean", true),
             ("lib/leanx/A.olean", false),
             ("lib/A.olean", false),
+            ("lib/lean/../../../other/Init/Prelude.olean", false),
+            ("lib/lean/Init/../Init/Prelude.olean", false),
         ] {
             assert_eq!(real.holds(&real.root().join(path)), its, "{path}");
         }
@@ -273,6 +305,16 @@ mod tests {
         assert!(!real.is_there());
         std::fs::create_dir_all(real.lib_dir()).unwrap();
         assert!(real.is_there());
+        // spec 014 FR102: its library is one file, or one for each module.
+        let prelude = real.lib_dir().join("Init/Prelude");
+        let files = [Part::Slean, Part::Olean].map(|part| part.at(&prelude));
+        for file in files.into_iter().chain([real.lib_dir().join(CORE_PACK)]) {
+            assert!(!real.has_library(), "{}", file.display());
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, "").unwrap();
+            assert!(real.has_library(), "{}", file.display());
+            std::fs::remove_file(&file).unwrap();
+        }
         // spec 004 FR88: another toolchain's library is one beside another `lean`, by whatever path; a link's or a copy's
         // isn't, nor a package's directory of modules.
         std::fs::write(two.join("bin/lean"), "another lean").unwrap();
