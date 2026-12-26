@@ -1416,10 +1416,12 @@ pub fn level_m_var_to_param_at_inductives(
             mk_except(false).into_obj(),
         )?;
         if rmvar_id.is_some() {
+            // (Without an exception, as in Lean: the resulting universe's own metavariable becomes a parameter where it's in here.)
+            let never = Closure::from_fn(1, |_| Obj::boxed(0));
             crate::elab::term::term_elab_m::level_mvar_to_param(
                 m,
                 mk_sort(result_univ.u().clone()),
-                mk_except(false).into_obj(),
+                never.into_obj(),
             )?;
         }
         for ctor in ind_type.ctors().iter() {
