@@ -202,6 +202,9 @@ pub struct Checker<'a, C> {
     /// its term alone (spec 027 FR22), but for `whnf` of a term without free variables, which Meta
     /// keeps too (`useWHNFCache`).
     pub(crate) mvar_reads: u64,
+    /// How often a computation went by what Meta's `inferType` cache has of a type that takes names to work out
+    /// ([`Checker::names_hold`]).
+    pub(crate) types_asked: u64,
     /// What is known of reductions, types and functions' arguments.
     pub(crate) facts: Box<Facts>,
     pub(crate) unfold_cache: FxHashMap<u32, ExprId>,
@@ -346,6 +349,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             counts: None,
             zeta_track,
             mvar_reads: 0,
+            types_asked: 0,
             facts: overlay.facts.take().unwrap_or_default(),
             unfold_cache: FxHashMap::default(),
             loaded: FxHashMap::default(),
@@ -455,6 +459,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Code of Lean's has left other caches of Meta's: which answers they have is asked again.
     pub fn metas_changed(&mut self) {
         self.facts.metas_changed();
+    }
+
+    /// Meta's `inferType` cache has lost an entry: what was reduced by what it had may take other names now.
+    pub fn type_lost(&mut self) {
+        self.facts.type_lost();
     }
 
     /// Forgets what it knows of reductions (but keeps local terms).
@@ -948,6 +957,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Weak head normal form without delta reduction (`whnf_core`).
     pub fn whnf_core(&mut self, e: ExprId) -> R<ExprId> {
+        self.ctx.called(crate::beats::WHNF_CORE);
         let e = match easy_cases(self, e)? {
             Easy::Done(e) => return Ok(e),
             Easy::Hard(e) => e,
@@ -968,6 +978,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !self.shows_steps()
             && let Some(key) = key
             && let Some(k) = self.facts.find(Asked::WhnfCore, key)
+            && self.has_its_names(&k)
             && self.fits(k.took.frames())
         {
             // Meta never caches `whnfCore`, but `whnf` caches closed terms (`useWHNFCache`): giving back the
@@ -988,7 +999,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         {
             let again = self.effects_since(&m).1;
             let answer = self.answer(&m, r, again, frames, Unkeyed::Options);
-            self.facts.keep(Asked::WhnfCore, key, answer, false);
+            let names = self.names_hold(&m);
+            self.facts.keep_in(Asked::WhnfCore, key, answer, names);
         }
         Ok(r)
     }
@@ -1096,6 +1108,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             Easy::Done(e) => return Ok(e),
             Easy::Hard(e) => e,
         };
+        self.ctx.called(crate::beats::WHNF);
         let diag = self.shows_steps();
         let closed = self.metas_cache_takes(e);
         let key = match self.keyed(e) {
@@ -1109,7 +1122,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             true => self.facts.find_metas(Asked::Whnf, key),
         });
         if let Some(k) = known
-            && (closed || self.fits(k.took.frames()))
+            && (closed || self.has_its_names(&k) && self.fits(k.took.frames()))
         {
             // Meta takes the names and heartbeats of the others again (`useWHNFCache`, spec 001 FR5).
             self.take_again(k.took, !closed, !closed)?;
@@ -1148,6 +1161,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         if let Some((key, state)) = state
             && let Some(k) = self.facts.find_at(key, state)
+            && self.has_its_names(&k)
             && self.fits(k.took.frames())
         {
             self.mvar_reads += 1;
@@ -1184,12 +1198,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             // A term Meta caches: a computation around it finds its result there.
             self.cached_beats = m.beats.1 + self.ctx.heartbeats().saturating_sub(m.beats.0);
         }
+        let names = self.names_hold(&m);
         match (key, state) {
-            (Some(key), _) if closed || self.mvar_reads == m.mvar_reads => {
-                self.facts.keep(Asked::Whnf, key, answer, metas);
+            (Some(key), _) if closed => self.facts.keep(Asked::Whnf, key, answer, metas),
+            (Some(key), _) if self.mvar_reads == m.mvar_reads => {
+                self.facts.keep_in(Asked::Whnf, key, answer, names);
             }
             (_, Some((key, state))) if self.ctx.reduction_generation() == Some(state) => {
-                self.facts.keep_at(key, state, answer);
+                self.facts.keep_at(key, state, answer, names);
             }
             _ => {}
         }
@@ -1211,6 +1227,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             match C::delta(self, t1)? {
                 crate::ctx::Delta::To(next) => {
+                    self.ctx.called(crate::beats::UNFOLD);
                     // `whnfImp` of it, which begins with the easy cases: what a metavariable, a `let`'s variable or
                     // metadata stands for is what it looks for in its cache.
                     self.check_rec_depth()?;
@@ -1245,6 +1262,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// with: its frame ([`Checker::with_inc_rec_depth`], [`Checker::whnf`] gives it back) and check.
     fn whnf_again(&mut self) -> R<()> {
         self.inc_rec_depth()?;
+        self.ctx.called(crate::beats::WHNF);
         C::check_whnf(self, Spent::Step)
     }
 
@@ -1317,6 +1335,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `projectCore? c idx` (Lean/Meta/WHNF.lean): the field of `c`, an application of a constructor or a literal,
     /// of whatever structure it is: only the kernel asks for the one that the projection names.
     pub fn project_core(&mut self, c: ExprId, idx: u32) -> R<Option<ExprId>> {
+        self.ctx.called(crate::beats::PROJECT);
         let c = self.to_ctor_if_lit(c)?;
         let (mk, args) = self.spine(c);
         let ExprView::Const(mk_name, _) = self.view(mk) else {

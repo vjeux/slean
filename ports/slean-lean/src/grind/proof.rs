@@ -6,28 +6,27 @@
 //! Safe code over lean-types handles and slean-meta's `MetaOps`;
 //! entries from export!.
 
-use crate::core::rt::core_m::one_deeper;
 use crate::core::rt::message::indent_expr;
-use crate::grind::handles::{
-    Res, core, get_enode, grind, meta, panic_goal, throw_error, with_core_ctx,
-};
+use crate::grind::goal_types::known;
+use crate::grind::handles::{Res, core, grind, meta, panic_goal, throw_error, with_inc_rec_depth};
 use crate::grind::meta_calls::infer_type;
+use crate::grind::types_misc::mk_hcongr_with_arity;
 use crate::m;
-use crate::meta::basic::MetaOps;
+use crate::meta::app_builder as build;
+use crate::meta::basic::{MetaOps, TransparencyMode};
+use crate::meta::fun_info::get_fun_info;
+use crate::meta::infer_type::get_level;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::basic::FunInfo;
 use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{BoxedApi, List, Option as LOption};
-use slean_base::hash::table::FxHashMap;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::node_flag;
-use slean_meta_arena::grind::proof::{Part, Plan, Rule};
 
 names! {
     EQ = "Eq";
@@ -39,10 +38,15 @@ names! {
     EQ_CONGR = "Lean.Grind.eq_congr";
     HEQ_CONGR_SYMM = "Lean.Grind.heq_congr'";
     EQ_CONGR_SYMM = "Lean.Grind.eq_congr'";
+    IMPLIES_CONGR = "implies_congr";
     X = "x";
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Proof";
+
+fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
 
 fn app_parts(e: &Expr) -> Option<(&Expr, &Expr)> {
     match e.view() {
@@ -75,122 +79,17 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 /// panic positions after it, one further down.
 const DL: u32 = 1;
 
-/// `GoalM` while it reads a proof off the E-graph. The engine makes the steps found, in one question ([`Plan`]): at the end,
-/// where there are many, and before code runs in between that asks `Meta` or ends the proof.
-struct ProofM<'g, 'a> {
-    g: &'g mut GoalM<'a>,
-    found: &'g mut Found,
-}
-
-#[derive(Default)]
-struct Found {
-    plan: Plan,
-    /// The terms that the steps name, and those that they made.
-    terms: Vec<Expr>,
-    /// The places of the first ones, by address.
-    at: FxHashMap<usize, u32>,
-    /// Whether each step is made where it's found: what `Meta` traces shows them in turn.
-    traced: bool,
-}
-
-impl<'a> ProofM<'_, 'a> {
-    /// The term `e`, for a step.
-    fn given(&mut self, e: &Expr) -> Part {
-        let terms = &mut self.found.terms;
-        let at = self.found.at.entry(e.as_obj().addr());
-        Part::Given(*at.or_insert_with(|| {
-            terms.push(e.clone());
-            terms.len() as u32 - 1
-        }))
-    }
-
-    /// What the step `rule` makes.
-    fn step(&mut self, rule: Rule) -> Res<Part> {
-        let part = self.found.plan.add(rule);
-        if self.found.traced || self.found.plan.is_full() {
-            self.lean()?;
-        }
-        Ok(part)
-    }
-
-    /// `f args…`
-    fn apply(&mut self, f: Expr, args: impl IntoIterator<Item = Part>) -> Res<Part> {
-        let f = self.given(&f);
-        self.step(Rule::Apply(f, args.into_iter().collect()))
-    }
-
-    /// `GoalM` once every step found is made, as Lean's code has it there.
-    fn lean(&mut self) -> Res<&mut GoalM<'a>> {
-        let Found { plan, terms, .. } = &mut *self.found;
-        if !plan.is_made() {
-            let made = crate::meta::arena::make_proofs(meta(self.g), plan, terms)?;
-            plan.made(terms.len() as u32);
-            terms.extend(made);
-        }
-        Ok(self.g)
-    }
-
-    /// `r`, whose exception comes after those of the steps found.
-    fn after_the_steps<T>(&mut self, r: Res<T>) -> Res<T> {
-        if r.is_err() {
-            self.lean()?;
-        }
-        r
-    }
-
-    /// `withIncRecDepth f`
-    fn deeper(&mut self, f: impl FnOnce(&mut ProofM<'_, '_>) -> Res<Part>) -> Res<Part> {
-        let deeper = one_deeper(core(self.g).ctx());
-        let deeper = self.after_the_steps(deeper)?;
-        let found = &mut *self.found;
-        with_core_ctx(self.g, &deeper, |g| {
-            found.plan.deeper += 1;
-            let mut g = ProofM { g, found };
-            let r = f(&mut g);
-            g.found.plan.deeper -= 1;
-            r
-        })
-    }
-
-    /// `getFunInfo f`
-    fn fun_info(&mut self, f: &Expr) -> Res<FunInfo> {
-        match crate::meta::fun_info::known_fun_info(meta(self.g), f) {
-            Some(info) => Ok(info),
-            None => crate::meta::fun_info::get_fun_info(meta(self.lean()?), f, None),
-        }
-    }
-
-    /// `mkHCongrWithArity f numArgs`
-    fn hcongr(&mut self, f: &Expr, num_args: usize) -> Res<CongrTheorem> {
-        use crate::grind::types_misc::{known_hcongr, mk_hcongr_with_arity};
-        let num_args = Nat::small(num_args);
-        match known_hcongr(grind(self.g), f, &num_args) {
-            Some(thm) => Ok(thm),
-            None => mk_hcongr_with_arity(grind(self.lean()?), f.clone(), num_args),
-        }
-    }
-}
-
-/// The proof that `f` reads off the E-graph.
-fn read_proof(g: &mut GoalM<'_>, f: impl FnOnce(&mut ProofM<'_, '_>) -> Res<Part>) -> Res<Expr> {
-    let found = &mut Found {
-        traced: crate::meta::arena::is_traced(meta(g)),
-        ..Found::default()
-    };
-    let mut g = ProofM { g, found };
-    let part = f(&mut g)?;
-    g.lean()?;
-    Ok(found.terms.swap_remove(found.plan.place(part) as usize))
-}
-
-fn panics<T>(g: &mut ProofM<'_, '_>, report: &str) -> Res<T> {
-    panic_goal(g.lean()?, report)
-}
-
-fn unreachable_at<T>(g: &mut ProofM<'_, '_>, decl: &str, line: u32, col: u32) -> Res<T> {
+fn unreachable_at<T>(g: &mut GoalM<'_>, decl: &str, line: u32, col: u32) -> Res<T> {
     let report =
         format!("PANIC at {decl} {MODULE}:{line}:{col}: unreachable code has been reached");
-    panics(g, &report)
+    panic_goal(g, &report)
+}
+
+/// `isEqProof h` (private).
+fn is_eq_proof(g: &mut GoalM<'_>, h: &Expr) -> Res<bool> {
+    let t = infer_type(meta(g), h.clone())?;
+    let t = meta(g).whnf_d(t)?;
+    Ok(is_const_of(&app_fn_num_args(&t).0, EQ.get()))
 }
 
 /// `findCommonPrefix a b` (private).
@@ -205,50 +104,53 @@ fn find_common_prefix(a: &Expr, b: &Expr) -> Option<(Expr, usize)> {
 }
 
 /// `flipProof h flipped heq` (private).
-fn flip_proof(g: &mut ProofM<'_, '_>, h: Expr, flipped: bool, heq: bool) -> Res<Part> {
-    let h = g.given(&h);
-    match flipped || heq {
-        true => g.step(Rule::Flip(h, flipped, heq)),
-        false => Ok(h),
+fn flip_proof(g: &mut GoalM<'_>, mut h: Expr, flipped: bool, heq: bool) -> Res<Expr> {
+    if heq && is_eq_proof(g, &h)? {
+        h = build::mk_heq_of_eq(meta(g), h)?;
+    }
+    match (flipped, heq) {
+        (false, _) => Ok(h),
+        (true, true) => build::mk_heq_symm(meta(g), h),
+        (true, false) => build::mk_eq_symm(meta(g), h),
+    }
+}
+
+/// `mkRefl a heq` (private).
+fn mk_refl(g: &mut GoalM<'_>, a: &Expr, heq: bool) -> Res<Expr> {
+    match heq {
+        true => build::mk_heq_refl(meta(g), a.clone()),
+        false => build::mk_eq_refl(meta(g), a.clone()),
     }
 }
 
 /// `mkTrans' h₁ h₂ heq` (private).
-fn mk_trans_opt(g: &mut ProofM<'_, '_>, h1: Option<Part>, h2: Part, heq: bool) -> Res<Part> {
-    match h1 {
-        None => Ok(h2),
-        Some(h1) => g.step(Rule::Trans(h1, h2, heq)),
+fn mk_trans_opt(g: &mut GoalM<'_>, h1: Option<Expr>, h2: Expr, heq: bool) -> Res<Expr> {
+    match (h1, heq) {
+        (None, _) => Ok(h2),
+        (Some(h1), true) => build::mk_heq_trans(meta(g), h1, h2),
+        (Some(h1), false) => build::mk_eq_trans(meta(g), h1, h2),
     }
 }
 
 /// `mkEqOfHEqIfNeeded h heq` (private).
-fn mk_eq_of_heq_if_needed(g: &mut ProofM<'_, '_>, h: Part, heq: bool) -> Res<Part> {
+fn mk_eq_of_heq_if_needed(g: &mut GoalM<'_>, h: Expr, heq: bool) -> Res<Expr> {
     match heq {
         true => Ok(h),
-        false => g.step(Rule::EqOfHEq(h)),
+        false => build::mk_eq_of_heq(meta(g), h, false),
     }
 }
 
 /// `if heq then mkHEqOfEq h else return h`
-fn mk_heq_of_eq_if(g: &mut ProofM<'_, '_>, h: Part, heq: bool) -> Res<Part> {
+fn mk_heq_of_eq_if(g: &mut GoalM<'_>, h: Expr, heq: bool) -> Res<Expr> {
     match heq {
-        true => g.step(Rule::HEqOfEq(h)),
+        true => build::mk_heq_of_eq(meta(g), h),
         false => Ok(h),
     }
 }
 
-/// `getENode e`, which throws for a term that has no node.
-fn no_enode<T>(g: &mut ProofM<'_, '_>, terms: [&Expr; 2]) -> Res<T> {
-    let g = g.lean()?;
-    for e in terms {
-        get_enode(g, e.clone())?;
-    }
-    unreachable!("one of them has no node")
-}
-
 /// `isCongrDefaultProofTarget lhs rhs f g numArgs` (private).
 fn is_congr_default_proof_target(
-    g: &mut ProofM<'_, '_>,
+    g: &mut GoalM<'_>,
     lhs: &Expr,
     rhs: &Expr,
     (f, gf): (&Expr, &Expr),
@@ -257,7 +159,7 @@ fn is_congr_default_proof_target(
     if !f.ptr_eq(gf) {
         return Ok(false);
     }
-    let info = g.fun_info(f)?;
+    let info = get_fun_info(meta(g), f, None)?;
     let params = info.param_info();
     let (mut l, mut r, mut i) = (lhs, rhs, num_args);
     while let Some((lf, la)) = app_parts(l) {
@@ -273,21 +175,14 @@ fn is_congr_default_proof_target(
 }
 
 /// `mkNestedProofCongr`/`mkNestedDecidableCongr` (private), of `nestedProof p hp` and `nestedProof q hq`.
-fn mk_nested_congr(
-    g: &mut ProofM<'_, '_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    heq: bool,
-    thm: &Name,
-) -> Res<Part> {
+fn mk_nested_congr(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool, thm: &Name) -> Res<Expr> {
     let parts = |e: &Expr| {
         let (f, h) = app_fn_arg(e);
         (app_fn_arg(&f).1, h)
     };
     let ((p, hp), (q, hq)) = (parts(lhs), parts(rhs));
     let hpq = mk_eq_proof_core(g, &p, &q, false)?;
-    let [p, q, hp, hq] = [p, q, hp, hq].map(|e| g.given(&e));
-    let h = g.apply(Expr::r#const(thm.clone(), List::nil()), [p, q, hpq, hp, hq])?;
+    let h = apps(Expr::r#const(thm.clone(), List::nil()), [p, q, hpq, hp, hq]);
     mk_eq_of_heq_if_needed(g, h, heq)
 }
 
@@ -306,17 +201,17 @@ fn eq_parts(e: &Expr) -> Option<(List<Level>, Expr, Expr, Expr)> {
 /// `mkEqCongrProof lhs rhs`: `(a₁ = b₁) = (a₂ = b₂)` from `a₁ = a₂` and `b₁ = b₂`.
 #[lean_obj::lean_export("Lean.Meta.Grind.mkEqCongrProof", boxed)]
 pub fn mk_eq_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
-    read_proof(g, |g| mk_eq_congr_proof_core(g, lhs, rhs, false))
+    mk_eq_congr_proof_core(g, lhs, rhs, false)
 }
 
 /// `mkEqCongrSymmProof lhs rhs`: `(a₁ = b₁) = (a₂ = b₂)` from `a₁ = b₂` and `b₁ = a₂`.
 #[lean_obj::lean_export("Lean.Meta.Grind.mkEqCongrSymmProof", boxed)]
 pub fn mk_eq_congr_symm_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
-    read_proof(g, |g| mk_eq_congr_proof_core(g, lhs, rhs, true))
+    mk_eq_congr_proof_core(g, lhs, rhs, true)
 }
 
-fn mk_eq_congr_proof_core(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, symm: bool) -> Res<Part> {
-    g.deeper(|g| {
+fn mk_eq_congr_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, symm: bool) -> Res<Expr> {
+    with_inc_rec_depth(g, |g| {
         let (decl, line1, line2) = match symm {
             true => ("Lean.Meta.Grind.mkEqCongrSymmProof", 153, 154),
             false => ("Lean.Meta.Grind.mkEqCongrProof", 143, 144),
@@ -328,8 +223,8 @@ fn mk_eq_congr_proof_core(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, symm: 
             return unreachable_at(g, decl, line2, 34);
         };
         let (x, y) = if symm { (&b2, &a2) } else { (&a2, &b2) };
-        let ok = crate::grind::goal_types::is_eqv(g.g, &a1, x)?
-            && crate::grind::goal_types::is_eqv(g.g, &b1, y)?;
+        let ok = crate::grind::goal_types::is_eqv(g, &a1, x)?
+            && crate::grind::goal_types::is_eqv(g, &b1, y)?;
         if !ok {
             let msg = if symm {
                 "( __do_lift._@.Lean.Meta.Tactic.Grind.Proof.1529172837._hygCtx._hyg.980.0 ).hasSameRoot a₁ b₂ && ( __do_lift._@.Lean.Meta.Tactic.Grind.Proof.1529172837._hygCtx._hyg.980.1 ).hasSameRoot b₁ a₂\n    "
@@ -338,7 +233,7 @@ fn mk_eq_congr_proof_core(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, symm: 
             };
             let line = line2 + 1;
             let report = format!("PANIC at {decl} {MODULE}:{line}:4: assertion violation: {msg}");
-            return panics(g, &report);
+            return panic_goal(g, &report);
         }
         let heq = !a1t.ptr_eq(&a2t);
         let h1 = mk_eq_proof_core(g, &a1, x, heq)?;
@@ -349,52 +244,49 @@ fn mk_eq_congr_proof_core(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, symm: 
             (false, true) => EQ_CONGR_SYMM.get(),
             (false, false) => EQ_CONGR.get(),
         };
-        let types = [&a1t, &a2t].into_iter().take(1 + usize::from(heq));
-        let args = types.chain([&a1, &b1, &a2, &b2]).map(|e| g.given(e));
-        let args: Vec<Part> = args.chain([h1, h2]).collect();
-        g.apply(Expr::r#const(thm.clone(), us), args)
+        let types = [a1t, a2t].into_iter().take(1 + usize::from(heq));
+        let args = types.chain([a1, b1, a2, b2, h1, h2]);
+        Ok(apps(Expr::r#const(thm.clone(), us), args))
     })
 }
 
 /// `mkCongrDefaultProof lhs rhs heq` (private): `congr`, `congrFun` and `congrArg`.
-fn mk_congr_default_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Part> {
-    fn go(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr) -> Res<Option<Part>> {
+fn mk_congr_default_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Expr> {
+    fn go(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Option<Expr>> {
         let Some((lf, a1)) = app_parts(lhs) else {
             return Ok(None);
         };
         let (rf, a2) = app_parts(rhs).expect("as many arguments");
         let of_f = go(g, lf, rf)?;
-        let rule = match (of_f, a1.ptr_eq(a2)) {
+        let r = match (of_f, a1.ptr_eq(a2)) {
             (None, true) => return Ok(None),
-            (Some(proof), true) => Rule::CongrFun(proof, g.given(a1)),
-            (Some(proof), false) => Rule::Congr(proof, mk_eq_proof_core(g, a1, a2, false)?),
+            (Some(proof), true) => build::mk_congr_fun(meta(g), proof, a1.clone()),
+            (Some(proof), false) => {
+                let h = mk_eq_proof_core(g, a1, a2, false)?;
+                build::mk_congr(meta(g), proof, h)
+            }
             (None, false) => {
                 let h = mk_eq_proof_core(g, a1, a2, false)?;
-                Rule::CongrArg(g.given(lf), h)
+                build::mk_congr_arg(meta(g), lf.clone(), h)
             }
         };
-        g.step(rule).map(Some)
+        r.map(Some)
     }
-    let r = match go(g, lhs, rhs)? {
-        Some(r) => r,
-        None => {
-            g.lean()?;
-            g.given(&crate::data::panic::option_expr(&LOption::none()))
-        }
-    };
+    let r = go(g, lhs, rhs)?;
+    let r = r.unwrap_or_else(|| crate::data::panic::option_expr(&LOption::none()));
     mk_heq_of_eq_if(g, r, heq)
 }
 
 /// `mkHCongrProofHelper thm lhs rhs i` (private).
 fn mk_hcongr_proof_helper(
-    g: &mut ProofM<'_, '_>,
+    g: &mut GoalM<'_>,
     thm: &CongrTheorem,
     lhs: &Expr,
     rhs: &Expr,
     i: usize,
-) -> Res<Part> {
+) -> Res<Expr> {
     if i == 0 {
-        return Ok(g.given(thm.proof()));
+        return Ok(thm.proof().clone());
     }
     let i = i - 1;
     let (lf, a1) = app_fn_arg(lhs);
@@ -402,80 +294,67 @@ fn mk_hcongr_proof_helper(
     let proof = mk_hcongr_proof_helper(g, thm, &lf, &rf, i)?;
     let kind = thm.arg_kinds().get(i).map(|k| k.get());
     let h = mk_eq_proof_core(g, &a1, &a2, kind == Some(CongrArgKind::Heq))?;
-    let args = [g.given(&a1), g.given(&a2), h];
-    g.step(Rule::Apply(proof, args.into_iter().collect()))
+    Ok(apps(proof, [a1, a2, h]))
 }
 
 /// `mkHCongrProof' f g numArgs lhs rhs heq` (private).
 fn mk_hcongr_proof_prime(
-    g: &mut ProofM<'_, '_>,
+    g: &mut GoalM<'_>,
     (f, gf): (&Expr, &Expr),
     num_args: usize,
     lhs: &Expr,
     rhs: &Expr,
     heq: bool,
-) -> Res<Part> {
-    let thm = g.hcongr(f, num_args)?;
+) -> Res<Expr> {
+    let thm = mk_hcongr_with_arity(grind(g), f.clone(), Nat::small(num_args))?;
     if thm.arg_kinds().len() != num_args {
         let report = format!(
             "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkHCongrProof' {MODULE}:198:4: assertion violation: thm.argKinds.size == numArgs\n    "
         );
-        return panics(g, &report);
+        return panic_goal(g, &report);
     }
     let proof = mk_hcongr_proof_helper(g, &thm, lhs, rhs, num_args)?;
     if f.ptr_eq(gf) {
         return mk_eq_of_heq_if_needed(g, proof, heq);
     }
-    let motive = {
-        let g = g.lean()?;
-        let x_name = crate::env::core_m_ops::mk_fresh_user_name(
-            crate::grind::handles::core(g),
-            X.get().clone(),
-        )?;
-        let f_ty = infer_type(meta(g), f.clone())?;
-        let rhs_args = crate::data::vocab::expr_odb::entries::get_app_args_n(
-            rhs.clone(),
-            Nat::small(num_args),
-        );
-        meta(g).with_local_decl(x_name, BinderInfo::Default, f_ty, |m, x| {
-            let body = crate::meta::app_builder::exports::mk_heq(
-                m,
-                lhs.clone(),
-                rhs_args.iter().cloned().fold(x.clone(), Expr::app),
-            )?;
-            crate::meta::binding::exports::mk_lambda_fvars(
-                m,
-                &LArray::from_vec(vec![x]),
-                body,
-                false,
-                true,
-                false,
-                true,
-                BinderInfo::Implicit,
-            )
-        })?
-    };
+    let x_name = crate::env::core_m_ops::mk_fresh_user_name(core(g), X.get().clone())?;
+    let f_ty = infer_type(meta(g), f.clone())?;
+    let rhs_args =
+        crate::data::vocab::expr_odb::entries::get_app_args_n(rhs.clone(), Nat::small(num_args));
+    let motive = meta(g).with_local_decl(x_name, BinderInfo::Default, f_ty, |m, x| {
+        let gx = apps(x.clone(), rhs_args.iter().cloned());
+        let body = build::mk_heq(m, lhs.clone(), gx)?;
+        crate::meta::binding::exports::mk_lambda_fvars(
+            m,
+            &LArray::from_vec(vec![x]),
+            body,
+            false,
+            true,
+            false,
+            true,
+            BinderInfo::Implicit,
+        )
+    })?;
     let f_eq = mk_eq_proof_core(g, f, gf, false)?;
-    let motive = g.given(&motive);
-    let proof = g.step(Rule::NdRec(motive, proof, f_eq))?;
+    let proof = build::mk_eq_nd_rec(meta(g), motive, proof, f_eq)?;
     mk_eq_of_heq_if_needed(g, proof, heq)
 }
 
 /// `mkHCongrProof lhs rhs heq` (private).
-fn mk_hcongr_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Part> {
+fn mk_hcongr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Expr> {
     let (f, num_args) = app_fn_num_args(lhs);
     let (gf, rhs_args) = app_fn_num_args(rhs);
     if rhs_args != num_args {
         let report = format!(
             "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkHCongrProof {MODULE}:219:4: assertion violation: rhs.getAppNumArgs == numArgs\n    "
         );
-        return panics(g, &report);
+        return panic_goal(g, &report);
     }
-    let info = g.fun_info(&f)?;
+    let info = get_fun_info(meta(g), &f, None)?;
     if info.param_info().len() < num_args {
-        let unsupported = |g: &mut ProofM<'_, '_>| {
+        let unsupported = |g: &mut GoalM<'_>| {
             throw_error(
-                g.lean()?,
+                g,
                 m!(
                     "`grind` currently cannot build congruence proofs for over-applied terms such as",
                     indent_expr(lhs),
@@ -487,9 +366,7 @@ fn mk_hcongr_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) ->
         let Some((f2, n2)) = find_common_prefix(lhs, rhs) else {
             return unsupported(g);
         };
-        // (What the steps throw isn't caught.)
-        g.lean()?;
-        let thm = match g.hcongr(&f2, n2) {
+        let thm = match mk_hcongr_with_arity(grind(g), f2, Nat::small(n2)) {
             Ok(thm) => thm,
             Err(ex)
                 if crate::env::exception::is_interrupt(&ex)
@@ -506,7 +383,7 @@ fn mk_hcongr_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) ->
 }
 
 /// `mkCongrProofFunCC lhs rhs heq` (private).
-fn mk_congr_proof_fun_cc(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Part> {
+fn mk_congr_proof_fun_cc(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Expr> {
     const DECL: &str =
         "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkCongrProofFunCC.go";
     let (mut e1, mut e2, mut num_args) = (lhs, rhs, 0usize);
@@ -520,7 +397,7 @@ fn mk_congr_proof_fun_cc(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bo
         num_args += 1;
         // From v4.37 `hasSameTypeI`: the same choices as `isCongruentCheck.go`, which accepted this
         // congruence.
-        let same = f.ptr_eq(gf) || crate::grind::goal_types::has_same_type_i(g.lean()?, f, gf)?;
+        let same = f.ptr_eq(gf) || crate::grind::goal_types::has_same_type_i(g, f, gf)?;
         if same {
             return mk_hcongr_proof_prime(g, (f, gf), num_args, lhs, rhs, heq);
         }
@@ -529,7 +406,7 @@ fn mk_congr_proof_fun_cc(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bo
 }
 
 /// `mkCongrProof lhs rhs heq` (private).
-fn mk_congr_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Part> {
+fn mk_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Expr> {
     if let ExprView::ForallE {
         binder_type: p1,
         body: q1,
@@ -549,16 +426,16 @@ fn mk_congr_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> 
                 38,
             );
         };
-        let terms = [p1, p2, q1, q2].map(|e| g.given(e));
-        let u = g.step(Rule::Level(terms[0]))?;
-        let v = g.step(Rule::Level(terms[2]))?;
+        let mut level =
+            |ty| meta(g).with_transparency(TransparencyMode::Default, |m| get_level(m, ty));
+        let us = List::from_vec(vec![level(p1)?, level(q1)?]);
         let hp = mk_eq_proof_core(g, p1, p2, false)?;
         let hq = mk_eq_proof_core(g, q1, q2, false)?;
-        let [p1, p2, q1, q2] = terms;
-        return g.step(Rule::Implies([u, v], [p1, p2, q1, q2, hp, hq]));
+        let [p1, p2, q1, q2] = [p1, p2, q1, q2].map(Expr::clone);
+        let c = Expr::r#const(IMPLIES_CONGR.get().clone(), us);
+        return Ok(apps(c, [p1, p2, q1, q2, hp, hq]));
     }
-    let use_fun_cc = crate::grind::goal_types::use_fun_cc(g.g, lhs);
-    if g.after_the_steps(use_fun_cc)? {
+    if crate::grind::goal_types::use_fun_cc(g, lhs)? {
         return mk_congr_proof_fun_cc(g, lhs, rhs, heq);
     }
     let (f, num_args) = app_fn_num_args(lhs);
@@ -568,7 +445,7 @@ fn mk_congr_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> 
         let report = format!(
             "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkCongrProof {MODULE}:{line}:6: assertion violation: rhs.getAppNumArgs == numArgs\n      "
         );
-        return panics(g, &report);
+        return panic_goal(g, &report);
     }
     let both = |n, c: &Name| num_args == n && is_const_of(&f, c) && is_const_of(&gf, c);
     if both(2, NESTED_PROOF.get()) {
@@ -588,13 +465,13 @@ fn mk_congr_proof(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> 
 /// `realizeEqProof lhs rhs h flipped heq` (private): a placeholder edge's congruence proof, or
 /// the stored proof oriented.
 fn realize_eq_proof(
-    g: &mut ProofM<'_, '_>,
+    g: &mut GoalM<'_>,
     lhs: &Expr,
     rhs: &Expr,
     h: Expr,
     flipped: bool,
     heq: bool,
-) -> Res<Part> {
+) -> Res<Expr> {
     use crate::grind::types_misc::{congr_placeholder_proof, eq_congr_symm_placeholder_proof};
     let eqv = |a: &Expr, b: &Expr| lean_glue::instances::lean_expr_eqv(a.obj(), b.obj());
     if eqv(&h, &congr_placeholder_proof()) {
@@ -609,15 +486,9 @@ fn realize_eq_proof(
 
 /// The next term on `e`'s path to the root, the proof of the edge to it, and whether that is flipped. `decl` and `lines`: who asks
 /// and where it expects the two (private).
-fn proof_edge(
-    g: &mut ProofM<'_, '_>,
-    e: &Expr,
-    decl: &str,
-    lines: [u32; 2],
-) -> Res<(Expr, Expr, bool)> {
-    let Some((target, proof, flipped)) = crate::grind::egraph_store::proof_step(g.g, e) else {
-        return no_enode(g, [e, e]);
-    };
+fn proof_edge(g: &mut GoalM<'_>, e: &Expr, decl: &str, lines: [u32; 2]) -> Res<(Expr, Expr, bool)> {
+    let step = crate::grind::egraph_store::proof_step(g, e);
+    let (target, proof, flipped) = known(g, step)?;
     let Some(target) = target else {
         return unreachable_at(g, decl, lines[0] + DL, 35);
     };
@@ -628,7 +499,7 @@ fn proof_edge(
 }
 
 /// `mkProofTo lhs common acc heq` (private): `acc : lhs₀ = lhs` extended to `lhs₀ = common`.
-fn mk_proof_to(g: &mut ProofM<'_, '_>, lhs: &Expr, common: &Expr, heq: bool) -> Res<Option<Part>> {
+fn mk_proof_to(g: &mut GoalM<'_>, lhs: &Expr, common: &Expr, heq: bool) -> Res<Option<Expr>> {
     const DECL: &str = "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkProofTo";
     let (mut lhs, mut acc) = (lhs.clone(), None);
     while !lhs.ptr_eq(common) {
@@ -642,12 +513,12 @@ fn mk_proof_to(g: &mut ProofM<'_, '_>, lhs: &Expr, common: &Expr, heq: bool) -> 
 
 /// `mkProofFrom rhs common lhsEqCommon? heq` (private): `lhs = common` extended to `lhs = rhs`.
 fn mk_proof_from(
-    g: &mut ProofM<'_, '_>,
+    g: &mut GoalM<'_>,
     rhs: &Expr,
     common: &Expr,
-    lhs_eq_common: Option<Part>,
+    lhs_eq_common: Option<Expr>,
     heq: bool,
-) -> Res<Option<Part>> {
+) -> Res<Option<Expr>> {
     const DECL: &str = "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.mkProofFrom";
     // (Lean's calls itself for the rest of the path before it adds an edge: the edges' proofs come first.)
     let (mut rhs, mut edges) = (rhs.clone(), Vec::new());
@@ -664,29 +535,26 @@ fn mk_proof_from(
 }
 
 /// `mkEqProofCore lhs rhs heq` (private): `lhs = rhs` (`lhs ≍ rhs` when `heq`).
-fn mk_eq_proof_core(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Part> {
+fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<Expr> {
     if lhs.ptr_eq(rhs) {
-        let a = g.given(lhs);
-        return g.step(Rule::Refl(a, heq));
+        return mk_refl(g, lhs, heq);
     }
-    let info = crate::grind::egraph_store::with_goal_egraph_ref(g.g, |eg| {
-        let l = eg.core.find(lhs.as_obj().addr())?;
-        let r = eg.core.find(rhs.as_obj().addr())?;
-        let root = eg.core.root_of(l);
-        let common = (root == eg.core.root_of(r)).then(|| eg.core.common(l, r));
+    let info = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        let l = eg.node(lhs)?;
+        let root = eg.root(l)?;
+        let r = eg.node(rhs)?;
         let term = |id: NodeId| eg.exprs[id.0 as usize].clone();
+        let common = (root == eg.core.root_of(r)).then(|| eg.ended(eg.core.common(l, r)));
         let heq_proofs = eg.core.node(root).has_flag(node_flag::HEQ_PROOFS);
-        Some((heq_proofs, common.map(|c| c.map(term))))
+        Ok((heq_proofs, common.transpose()?.map(|c| c.map(term))))
     });
-    let Some((heq_proofs, common)) = info else {
-        return no_enode(g, [lhs, rhs]);
-    };
+    let (heq_proofs, common) = known(g, info)?;
     let Some(common) = common else {
         let line = 318 + DL;
         let report = format!(
             "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.mkEqProofCore {MODULE}:{line}:4: assertion violation: isSameExpr n₁.root n₂.root\n    "
         );
-        return panics(g, &report);
+        return panic_goal(g, &report);
     };
     let Some(common) = common else {
         const DECL: &str = "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.findCommon";
@@ -702,8 +570,8 @@ fn mk_eq_proof_core(g: &mut ProofM<'_, '_>, lhs: &Expr, rhs: &Expr, heq: bool) -
         );
     };
     match (heq, heq_proofs) {
-        (true, false) => g.step(Rule::HEqOfEq(lhs_eq_rhs)),
-        (false, true) => g.step(Rule::EqOfHEq(lhs_eq_rhs)),
+        (true, false) => build::mk_heq_of_eq(meta(g), lhs_eq_rhs),
+        (false, true) => build::mk_eq_of_heq(meta(g), lhs_eq_rhs, false),
         _ => Ok(lhs_eq_rhs),
     }
 }
@@ -728,11 +596,11 @@ pub fn mk_eq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
             ),
         );
     }
-    read_proof(g, |g| mk_eq_proof_core(g, &a, &b, false))
+    mk_eq_proof_core(g, &a, &b, false)
 }
 
 /// `mkHEqProof a b` (`mkHEqProofImpl`, exported as `lean_grind_mk_heq_proof`).
 #[lean_obj::lean_export("Lean.Meta.Grind.mkHEqProofImpl", symbol = "lean_grind_mk_heq_proof", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
 pub fn mk_heq_proof(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<Expr> {
-    read_proof(g, |g| mk_eq_proof_core(g, &a, &b, true))
+    mk_eq_proof_core(g, &a, &b, true)
 }

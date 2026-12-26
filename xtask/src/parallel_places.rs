@@ -20,14 +20,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const USAGE: &str = "  parallel-places [--list] [--only TEXT]... [--threads N,N,...] [--busy N,N,...] [--runs N] [--toolchain DIR]
-                  [--stock DIR] [--mathlib DIR] [--tsv FILE] [--own-pieces]
+                  [--stock DIR] [--mathlib DIR] [--tsv FILE] [--most-threads N] [--own-pieces]
       spec 010 FR105: the places at which slean works on several threads, or could, each with an input that should gain from more
       threads (`gains`) and one that must not lose by them (`loses`): the clock, the processor time and the peak memory (Pss_Anon of
       the whole tree) of each, and for how much of the time how many of its threads were at work, with 4, 16 and all of the
       machine's threads (--threads), alone and beside as many threads that never rest as the machine has processors (--busy 0,176).
       The best of --runs (3). The inputs are written to target/parallel-places. --list says what the places are, where
       their code is and what one piece of their work is. --only: the places whose name has the text. --stock: a stock Lean toolchain,
-      which runs the same inputs (but for the packs, which it has none of). --mathlib: a Mathlib that this toolchain built, for the places that need one.
+      which runs the same inputs (but for the packs, which it has none of). --most-threads: a run of slean's in which one process is seen with more
+      than N threads for each that it was given (--threads, and no more than there are processors), and 16 besides, fails. --mathlib: a Mathlib that this toolchain built, for the places that need one.
       --own-pieces: something else instead, what handing out costs those who need nobody: each of 1, 16 and all threads (--threads) has
       pieces of its own of 1, 10 and 100 microseconds, and nobody is idle: the processor time of a piece, by each way to come to the
       next one, and how much more that is than in a loop. (--own-pieces-here, --edits-here, --server-here:
@@ -170,6 +171,20 @@ const PLACES: &[Place] = &[
         loses: Input {
             what: "20,000 theorems that one command adds, each some 40 microseconds to check",
             run: Run::Module("small_theorems"),
+        },
+    },
+    Place {
+        name: "decided",
+        code: "slean-kernel-lean ahead.rs (`found`), slean-lean env/add_decl.rs; slean-rt-core task.rs (`lending`)",
+        piece: "a theorem's check, as in `theorems`; but whoever adds the theorem waits for its turn, and another worker goes on for him",
+        left: "what one that waits could do himself: a check that nobody has begun",
+        gains: Input {
+            what: "100 modules, each with 200 facts by `decide +kernel`, as a project that writes down tables has them",
+            run: Run::Build("laws"),
+        },
+        loses: Input {
+            what: "1,000 such facts in one file",
+            run: Run::Module("decided"),
         },
     },
     Place {
@@ -401,6 +416,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "stock",
         "mathlib",
         "tsv",
+        "most-threads",
     ];
     let args = crate::util::Args::parse(args, &known[5..])?;
     args.check(&known)?;
@@ -425,6 +441,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let threads = numbers(args.value("threads"), &[4, 16, all])?;
     let busy = numbers(args.value("busy"), &[0, all])?;
     let runs = numbers(args.value("runs"), &[3])?[0].max(1);
+    let most = numbers(args.value("most-threads"), &[usize::MAX])?[0];
     let only: Vec<&str> = args
         .flags
         .iter()
@@ -483,6 +500,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                                     let how = format!("{name}: ended with {:?}: {said}", seen.exit);
                                     wrong.push(how);
                                 }
+                                let (had, given) = (seen.most[0], n.min(all));
+                                if *side == "slean" && too_many(had, most, given) {
+                                    wrong.push(format!("{name}: {had} threads in one process, more than {most} for each of {given}, and {OTHERS}"));
+                                }
                                 format!("{name}\t{}", seen.line(n.min(all)))
                             }
                             Err(why) => format!("{name}\t({why})"),
@@ -502,6 +523,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         true => Ok(()),
         false => Err(format!("parallel-places: {}", wrong.join("\n"))),
     }
+}
+
+/// The threads that a process of slean's may have besides those that go by how many it was given: the first one, the ones that write files, watch or wait
+/// for the end, and those that a wait inside of a wait calls for. (With one worker the law project's build has 9.)
+const OTHERS: usize = 16;
+
+/// spec 010 FR105: whether a process that had `had` threads had more than `most` for each of the `given` ones, and [`OTHERS`].
+fn too_many(had: usize, most: usize, given: usize) -> bool {
+    had > most.saturating_mul(given).saturating_add(OTHERS)
 }
 
 /// `4,16,176`.
@@ -734,6 +764,14 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 010 FR105: a run is held to its bound of threads by the process that had most, and to none where nobody asked for one.
+    #[test]
+    fn too_many_threads_are_seen() {
+        assert!(!too_many(720, 4, 176) && too_many(721, 4, 176));
+        assert!(!too_many(9, 4, 1) && too_many(209, 4, 1));
+        assert!(!too_many(60_000, usize::MAX, 176));
     }
 
     /// spec 010 FR105: a place whose code has moved is found by its files' names.

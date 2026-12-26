@@ -103,6 +103,9 @@ struct Spec {
     places: RefCell<FxHashMap<Name, Option<Rc<PlacesOf>>>>,
 }
 
+/// `compiler.maxRecSpecialize`, if nobody sets it.
+const DEFAULT_ROUNDS: usize = 64;
+
 /// How often each place is there.
 type PlacesOf = FxHashMap<ExprKey, usize>;
 
@@ -560,6 +563,7 @@ impl Spec {
                 }
                 return Ok(Some(LetValue::r#const(cached, us_new, args_new)));
             }
+            Found::Others if !self.own_only && !copies::gets_its_own() => return Ok(None),
             found => found,
         };
         let spec_decl = make(m)?;
@@ -593,7 +597,7 @@ impl Spec {
         let entry = entry_for(m, key, first, is_a_copy, &decls, done, &of_call)?;
         cache_spec(m.inner_mut(), entry, name);
         let spec_decl = made?;
-        if let Some(w) = crate::compiler::lcnf::arena::steps::WRITER.get() {
+        if let Some(w) = crate::compiler::lcnf::arena::steps::writer() {
             w.copy_of(spec_decl.to_signature().name(), &decl);
         }
         if tracing(m, &c_step) {
@@ -836,9 +840,13 @@ impl Spec {
         let mut round: usize = 0;
         loop {
             let targets = std::mem::take(&mut self.working_decls);
-            let limit = crate::compiler::lcnf::simp::config_options(m)
-                .max_rec_specialize()
-                .clone();
+            let limit = match self.own_only {
+                // (a question that Lean doesn't ask: the file's limit isn't for it)
+                true => lean_obj::Nat::small(DEFAULT_ROUNDS),
+                false => crate::compiler::lcnf::simp::config_options(m)
+                    .max_rec_specialize()
+                    .clone(),
+            };
             if targets.is_empty() {
                 if tracing(m, &c_step) {
                     let msg = crate::m!("Termination after ", round, " rounds");
@@ -1076,19 +1084,27 @@ impl Spec {
     }
 }
 
-/// How many copies, each with the types that it's called with, [`places_of`] looks at.
-const MOST_COPIES: usize = 1000;
+/// With how many lists of types [`places_of`] looks at one copy. A function can call itself for a larger type each time, which never ends
+/// (`parse : Args (α → β) → …` in `parse : Args β → …`). Without that they're one or two: so it is in Lean's library and in verso.
+const MOST_TYPES: usize = 8;
+
+/// How many variables there are in all the copies that [`places_of`] looks at: about 20 ms.
+const MOST_VARIABLES: usize = 10_000;
 
 /// The places in the copy `name` and in those that it calls where a type doesn't follow from the values. A copy with a parameter that's a
 /// type is asked for each type that it's called with. Those that aren't in `made` are as they were saved; none if the code of one isn't
-/// known here, or if there are too many.
+/// known here, or if that's too much ([`MOST_TYPES`], [`MOST_VARIABLES`]).
 fn places_of(m: &mut CompilerM<'_>, name: &Name, made: &[Decl]) -> Res<Option<PlacesOf>> {
     let mut all = PlacesOf::default();
     let mut copies = vec![(name.clone(), Vec::new())];
     let mut at = 0;
+    let mut types: FxHashMap<Name, usize> = FxHashMap::default();
+    let mut variables = 0;
     while let Some((name, given)) = copies.get(at).cloned() {
         at += 1;
-        if at > MOST_COPIES {
+        let types = types.entry(name.clone()).or_default();
+        *types += 1;
+        if *types > MOST_TYPES {
             return Ok(None);
         }
         let made = made.iter().find(|d| *d.to_signature().name() == name);
@@ -1111,6 +1127,10 @@ fn places_of(m: &mut CompilerM<'_>, name: &Name, made: &[Decl]) -> Res<Option<Pl
             }
         };
         let w = copies::Writer::of(&d, given);
+        variables += w.variables();
+        if variables > MOST_VARIABLES {
+            return Ok(None);
+        }
         let places = crate::compiler::lcnf::own_types::places(m, &d, &w)?;
         for place in places {
             *all.entry(ExprKey(place)).or_default() += 1;

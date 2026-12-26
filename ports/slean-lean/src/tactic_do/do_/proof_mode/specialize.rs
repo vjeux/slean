@@ -126,7 +126,8 @@ pub fn m_specialize_imp_stateful(
     Ok(Some((hyp_to_expr(&spec_hyp.with_p(r)), proof)))
 }
 
-/// `try elabTermWithHoles arg ty `specialize (allowNaturalHoles := true) catch _ => failure`.
+/// `try elabTermWithHoles arg ty `specialize (allowNaturalHoles := true) catch _ => failure`. (In `OptionT TacticM` that's by the monads
+/// under `TacticM`, as with a `catch` that names its type: what the argument said stays.)
 fn elab_arg(
     t: &mut TacticM<'_>,
     arg: &Syntax,

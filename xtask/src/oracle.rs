@@ -150,7 +150,7 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz`, `meta-fuzz` and `calls` (default deterministic seed; printed on
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz`, `meta-fuzz`, `goal-fuzz` and `calls` (default deterministic seed; printed on
     /// failure); `kernel-fuzz`, `kernel-rules` and `export-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
@@ -1054,7 +1054,7 @@ fn growth(
     };
     let mut results = report.results.clone();
     for _ in 0..AGAIN {
-        let files = to_measure_again(&results);
+        let files = to_measure_again(KNOWN, &results);
         if files.is_empty() {
             break;
         }
@@ -1080,7 +1080,7 @@ fn growth(
         .map(|r| r.id.as_str())
         .filter(|id| !is_nearly_wrong(&results, id))
         .collect();
-    let (wrong, right) = besides_known(wrong, &measured);
+    let (wrong, right) = besides_known(KNOWN, wrong, &measured);
     for (file, why) in KNOWN.iter().filter(|(k, _)| !right.contains(k)) {
         println!("known: {file}: {why}");
     }

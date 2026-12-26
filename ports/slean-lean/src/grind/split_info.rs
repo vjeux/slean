@@ -228,10 +228,8 @@ pub fn add_lookahead_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
 /// The class of the node `id` from there around its `next` ring (`Goal.getEqc.go`), sorted if asked:
 /// by generation, then `Expr.lt`.
 fn class_from(eg: &EGraphSlot, id: NodeId, sort: bool) -> Vec<(u64, &Expr)> {
-    let mut ids = Vec::new();
-    eg.core.eqc_members(id, &mut ids);
     let with_generation = |id: NodeId| (eg.core.node(id).generation, &eg.exprs[id.0 as usize]);
-    let mut class: Vec<_> = ids.into_iter().map(with_generation).collect();
+    let mut class: Vec<_> = eg.core.class(id).flatten().map(with_generation).collect();
     if sort {
         slean_base::sort::qsort(&mut class, by_generation);
     }

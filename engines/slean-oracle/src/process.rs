@@ -1241,7 +1241,7 @@ mod tests {
             }
         };
         // A monitor that wakes twice a second, like Lake's, beside threads that wait for each other.
-        let monitored = "while :; do sleep 0.5; done & sleep 60";
+        let monitored = "while kill -0 $PPID; do sleep 0.5; done & sleep 60";
         std::thread::scope(|s| {
             s.spawn(|| {
                 let o = ends("still", "sleep 60", 30, false);
@@ -1255,10 +1255,17 @@ mod tests {
             });
             for (name, script, timeout_s, checked, exit) in [
                 ("monitored", monitored, 30, false, Exit::Deadlock),
-                ("computes", "while :; do :; done", 8, false, Exit::Timeout),
+                // (they end by themselves where this test was killed)
+                (
+                    "computes",
+                    "while kill -0 $PPID; do :; done",
+                    8,
+                    false,
+                    Exit::Timeout,
+                ),
                 (
                     "writes",
-                    "while :; do echo x; sleep 1; done",
+                    "while kill -0 $PPID; do echo x; sleep 1; done",
                     8,
                     false,
                     Exit::Timeout,

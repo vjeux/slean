@@ -47,6 +47,8 @@ unsafe def checkAll : CoreM Unit := do
   -- `OptionT.instMonad`
   let mkMonad : Unit → Monad Id → Monad (OptionT Id) := unsafeCast (← compiled ``OptionT.instMonad)
   let inst := mkMonad () base
+  let exMonad : Monad (Except String : Type → Type) := inferInstance
+  let instE := mkMonad () (unsafeCast exMonad)
   IO.println (repr (@script (OptionT Id) inst (step 100)).run)
   IO.println (repr (@script (OptionT Id) inst (step 5)).run)
   IO.println (repr (@script (OptionT Id) inst (step 0)).run)
@@ -74,11 +76,9 @@ unsafe def checkAll : CoreM Unit := do
   IO.println (repr (@excepts PUnit (OptionT Id) inst exPUnit ⟨⟩ (step 0)).run)
   -- `OptionT.instMonadExceptOf` over `Except String`
   let exBase : MonadExceptOf String (Except String : Type → Type) := inferInstance
-  let exMonad : Monad (Except String : Type → Type) := inferInstance
   let mkEx : Unit → Unit → MonadExceptOf String (Except String : Type → Type) →
       MonadExceptOf String (OptionT (Except String)) :=
     unsafeCast (← compiled ``OptionT.instMonadExceptOf)
-  let instE := mkMonad () (unsafeCast exMonad)
   let stepE (n : Nat) : OptionT (Except String) Nat :=
     OptionT.mk (m := Except String) (if n > 50 then .error s!"big {n}" else .ok (some (n + 1)))
   IO.println (repr (@excepts String (OptionT (Except String)) (unsafeCast instE) (mkEx () () exBase)

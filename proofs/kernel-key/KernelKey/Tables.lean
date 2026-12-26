@@ -64,6 +64,9 @@ structure Tables where
   findApp : V → List V → Option V
   findProj : Nat → Nat → V → Option V
   findData : Nat → V → Option V
+  /-- The same of a sort, a constant or a literal, and of a binder's term under a substitution and without an environment. -/
+  findLeaf : Leaf → Option V
+  findClosure : ExprId → SubId → Option V
   /-- After how many steps a comparison keeps what it finds equal, and a hash those of a closure's terms (`SEEN_FROM`, `KEPT_FROM`). -/
   keepsFrom : Nat
   /-- Not in the code, but what the check of the tables goes by: the free variables that a value may name. -/

@@ -1,7 +1,7 @@
 //! spec 015 FR56: the constants of a module whose bodies build them from literals alone, as the objects that they are. Lean's C has most of
 //! them as data (`Lean.Compiler.LCNF.SimpleGroundExpr`), and the object that slean makes of the module has them all so: nothing computes
 //! them, and they are right before anything has run. Lean's compiler keeps in no file which they are, so it's worked out again here from
-//! the module's code, and nowhere else.
+//! the module's code, and nowhere else; also which of them its C has ([`Ground::in_c`]).
 
 use crate::code::{FnId, FxMap, FxSet, intern};
 use crate::name::Name;
@@ -38,6 +38,15 @@ pub enum Object {
     Bytes(Vec<u8>),
 }
 
+/// A constant that is made of literals.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ground {
+    pub value: Value,
+    /// Whether Lean's C has it as data, too (`compileToSimpleGroundExpr`). It computes the others as the module is initialized: a small
+    /// number by itself, say, and one that reads another module's constant.
+    pub in_c: bool,
+}
+
 /// What says what a module's code is.
 pub trait Code {
     /// The constant `c`, where it's one of the module's and no initializer sets it. (Of another module's constant only the type is known:
@@ -53,12 +62,14 @@ pub trait Code {
 #[derive(Default)]
 pub struct Grounds {
     pub objects: Vec<(Name, Object)>,
-    known: FxMap<FnId, Option<Value>>,
+    known: FxMap<FnId, Option<Ground>>,
 }
 
 /// What a variable of a constant's body holds.
 enum Held {
     Value(Value),
+    /// The value of another constant.
+    Constant(Ground),
     /// A scalar, by its bits.
     Raw(u64),
     /// An array while its elements are pushed, and for how many more it has been given room.
@@ -68,7 +79,7 @@ enum Held {
 /// The value of what's held as an object.
 fn value(h: &Held) -> Option<Value> {
     match h {
-        Held::Value(v) => Some(*v),
+        Held::Value(v) | Held::Constant(Ground { value: v, .. }) => Some(*v),
         Held::Raw(_) | Held::Building(..) => None,
     }
 }
@@ -94,7 +105,7 @@ fn width(t: &IrType) -> Option<usize> {
 
 impl Grounds {
     /// What the constant `c` is, if its body builds it from literals.
-    pub fn of(&mut self, c: &Name, code: &mut dyn Code) -> Option<Value> {
+    pub fn of(&mut self, c: &Name, code: &mut dyn Code) -> Option<Ground> {
         // (a long list's literal is thousands of constants, one behind the other: no recursion)
         let mut waiting = vec![c.clone()];
         let mut asked: FxSet<FnId> = FxSet::default();
@@ -108,12 +119,12 @@ impl Grounds {
             let body = d.as_deref().and_then(|d| match d {
                 Decl::Fdecl {
                     params, ty, body, ..
-                } if params.is_empty() && !ty.is_scalar() => Some(body),
+                } if params.is_empty() && !ty.is_scalar() => Some((ty, body)),
                 _ => None,
             });
             // (one that waits for itself isn't made of literals)
             if asked.insert(id)
-                && let Some(b) = body
+                && let Some((_, b)) = body
             {
                 let read = b.instrs.iter().filter_map(|i| match i {
                     Instr::Vdecl(_, _, Expr::Fap(f, args)) if args.is_empty() => Some(f),
@@ -127,7 +138,7 @@ impl Grounds {
                 }
             }
             let before = self.objects.len();
-            let made = body.and_then(|b| self.build(&c, b, code));
+            let made = body.and_then(|(ty, b)| self.build(&c, ty, b, code));
             if made.is_none() {
                 self.objects.truncate(before);
             }
@@ -142,18 +153,24 @@ impl Grounds {
         Value::Object(self.objects.len() - 1)
     }
 
-    /// The constant `c`, whose body is `b`: the constants that this reads are known.
-    fn build(&mut self, c: &Name, b: &FnBody, code: &mut dyn Code) -> Option<Value> {
+    /// The constant `c` of type `ty`, whose body is `b`: the constants that this reads are known.
+    fn build(&mut self, c: &Name, ty: &IrType, b: &FnBody, code: &mut dyn Code) -> Option<Ground> {
+        let Terminal::Ret(Arg::Var(r)) = &b.term else {
+            return None;
+        };
         let own = self.objects.len();
         let mut vars: FxMap<VarId, Held> = FxMap::default();
-        for i in &b.instrs {
+        let mut in_c = matches!(ty, IrType::Object | IrType::TObject);
+        for (at, i) in b.instrs.iter().enumerate() {
             match i {
                 Instr::Vdecl(x, t, e) => {
+                    let behind = (x == r).then(|| &b.instrs[at + 1..]);
+                    in_c &= self.is_taken_in_c(t, e, behind, &vars);
                     let held = self.expr(c, t, e, &mut vars, code)?;
                     vars.insert(*x, held);
                 }
                 // (what's data isn't counted)
-                Instr::Inc { x, .. } if vars.contains_key(x) => {}
+                Instr::Inc { x, persistent, .. } if vars.contains_key(x) => in_c &= persistent,
                 Instr::USet(x, i, y) => self.set(own, &vars, *x, (*i, 0), *y, &IrType::USize)?,
                 Instr::SSet(x, i, offset, y, t) => {
                     self.set(own, &vars, *x, (*i, *offset), *y, t)?;
@@ -161,13 +178,82 @@ impl Grounds {
                 _ => return None,
             }
         }
-        let Terminal::Ret(Arg::Var(r)) = &b.term else {
-            return None;
-        };
-        match vars.remove(r)? {
+        let value = match vars.remove(r)? {
             // (one with room left has it for what's pushed to a copy of it: as data it would have none)
-            Held::Building(all, 0) => Some(self.object(c, Object::Array(all))),
-            held => value(&held),
+            Held::Building(all, 0) => self.object(c, Object::Array(all)),
+            held => value(&held)?,
+        };
+        Some(Ground { value, in_c })
+    }
+
+    /// Whether `compileToSimpleGroundExpr` takes `e`, of type `t`, where it stands. `behind`: what's behind it in the body, if it is what
+    /// this gives. (It's asked only of a body that builds its value from literals: what's said here is what Lean asks beside that.)
+    fn is_taken_in_c(
+        &self,
+        t: &IrType,
+        e: &Expr,
+        behind: Option<&[Instr]>,
+        vars: &FxMap<VarId, Held>,
+    ) -> bool {
+        // Lean goes by what stands right before the end.
+        let last = match behind {
+            Some([]) => true,
+            Some([Instr::Inc { persistent, .. }]) => *persistent,
+            _ => false,
+        };
+        let held = |a: &Arg| match a {
+            Arg::Var(y) => vars.get(y),
+            Arg::Erased => Some(&Held::Value(Value::Tagged(0))),
+        };
+        // An argument is a small number or a constant, and nothing else that the body has made.
+        let is_arg = |a: &Arg| match held(a) {
+            Some(Held::Constant(g)) => g.in_c,
+            Some(Held::Value(Value::Tagged(_))) => true,
+            _ => false,
+        };
+        // (a text is a constant of its own)
+        let is_text = |a: &Arg| is_arg(a) && matches!(held(a), Some(Held::Constant(_)));
+        let room = |a: &Arg| match held(a) {
+            Some(Held::Building(_, room)) => Some(*room),
+            Some(Held::Value(Value::Tagged(n))) => Some(*n),
+            _ => None,
+        };
+        match e {
+            Expr::Lit(LitVal::Str(_), _) => last,
+            Expr::Lit(LitVal::Num(Nat::Small(n)), _) => {
+                !last && (width(t).is_some() || *t == IrType::Tagged && *n < 1 << 31)
+            }
+            Expr::Ctor(ci, _) if !ci.is_ref() => !last,
+            Expr::Ctor(ci, ys) => {
+                let sets = |i: &Instr| matches!(i, Instr::USet(..) | Instr::SSet(..));
+                let ends = match last {
+                    true => ci.usize == 0 && ci.ssize == 0,
+                    false => behind.is_some_and(|all| all.iter().all(sets)),
+                };
+                ends && ys.iter().all(is_arg)
+            }
+            Expr::Box(t, _) => match width(t) {
+                Some(1 | 2) => !last,
+                Some(8) => last,
+                _ => false,
+            },
+            Expr::Pap(_, ys) => last && ys.iter().all(is_arg),
+            Expr::Fap(c, ys) if ys.is_empty() => {
+                let known = self.known.get(&intern(c)).copied().flatten();
+                known.is_some_and(|g| g.in_c)
+            }
+            Expr::Fap(f, ys) => match (Builds::of(f, ys.len()), &ys[..]) {
+                (Some(Builds::Room), [_, size]) => !last || room(size) == Some(0),
+                (Some(Builds::Push), [_, array, element]) => {
+                    is_arg(element) && (!last || room(array) <= Some(1))
+                }
+                (Some(Builds::Bytes), [array]) => last && (is_arg(array) || room(array) == Some(0)),
+                (Some(Builds::Number), _) => last && ys.iter().all(is_arg),
+                (Some(Builds::Text), [before, text]) => last && is_arg(before) && is_text(text),
+                (Some(Builds::Texts), _) => last && ys.iter().all(is_text),
+                _ => false,
+            },
+            _ => false,
         }
     }
 
@@ -266,7 +352,7 @@ impl Grounds {
             }
             Expr::Fap(f, ys) if ys.is_empty() => {
                 let known = self.known.get(&intern(f)).copied().flatten();
-                return known.map(Held::Value);
+                return known.map(Held::Constant);
             }
             Expr::Fap(f, ys) => return self.call(c, f, ys, vars, code),
             _ => return None,
@@ -468,6 +554,10 @@ mod tests {
         Expr::Ctor(info, args(objects))
     }
 
+    fn value_of(g: &mut Grounds, c: &str, m: &mut Module) -> Option<Value> {
+        g.of(&name(c), m).map(|g| g.value)
+    }
+
     impl Module {
         /// The constant `c`, whose body binds 1, 2, … to `lets`, does `rest`, and gives the last of them.
         fn with(mut self, c: &str, lets: Vec<(IrType, Expr)>, rest: Vec<Instr>) -> Module {
@@ -561,7 +651,7 @@ mod tests {
         let mut g = Grounds::default();
         let mut of = |c: &str| {
             let v = g.of(&name(c), &mut m).unwrap();
-            let Value::Object(o) = v else {
+            let Value::Object(o) = v.value else {
                 panic!("{c}: {v:?}")
             };
             format!("{o} {:?}", g.objects[o].1)
@@ -651,7 +741,7 @@ mod tests {
                 vec![Instr::SSet(1, 0, 0, 4, IrType::UInt8)],
             );
         let mut g = Grounds::default();
-        assert_eq!(g.of(&name("c"), &mut m), Some(Value::Object(1)));
+        assert_eq!(value_of(&mut g, "c", &mut m), Some(Value::Object(1)));
         let made = Object::Ctor {
             tag: 2,
             fields: vec![Value::Object(0)],
@@ -711,7 +801,7 @@ mod tests {
                 ],
             );
         let mut g = Grounds::default();
-        let Some(Value::Object(last)) = g.of(&name("str"), &mut m) else {
+        let Some(Value::Object(last)) = value_of(&mut g, "str", &mut m) else {
             panic!("a name");
         };
         let hash_of = |v: Value| g.name_hash(v);
@@ -784,7 +874,128 @@ mod tests {
             assert_eq!(g.of(&name(c), &mut m), None, "{c}");
         }
         // (one that waited for another's answer is asked anew by nobody)
-        assert_eq!(g.of(&name("a"), &mut m), Some(Value::Object(0)));
+        assert_eq!(value_of(&mut g, "a", &mut m), Some(Value::Object(0)));
+    }
+
+    /// spec 023 FR120: which constants that are made of literals Lean's C has as data: those that `compileToSimpleGroundExpr` takes, by what
+    /// stands where in the body, and not only by what they are.
+    #[test]
+    fn leans_c_has_what_its_compiler_takes() {
+        let inc = |persistent| Instr::Inc {
+            x: 1,
+            n: 1,
+            check: true,
+            persistent,
+        };
+        let object = |e| (IrType::Object, e);
+        let mut m = Module::default()
+            .has("a", vec![text("a")])
+            .has("of_a", vec![call("a", &[])])
+            .with("counted", vec![object(call("a", &[]))], vec![inc(true)])
+            .with(
+                "counted_otherwise",
+                vec![object(call("a", &[]))],
+                vec![inc(false)],
+            )
+            .with("small", vec![(IrType::Tagged, number(3))], Vec::new())
+            .has("of_small", vec![call("small", &[])])
+            .with(
+                "empty_list",
+                vec![(IrType::Tagged, ctor(0, &[], 0, 0))],
+                Vec::new(),
+            )
+            .with(
+                "list",
+                vec![
+                    (IrType::Tagged, number(3)),
+                    (IrType::Tagged, ctor(0, &[], 0, 0)),
+                    object(ctor(1, &[1, 2], 0, 0)),
+                ],
+                Vec::new(),
+            )
+            .with(
+                "list_of_large",
+                vec![
+                    (IrType::Tagged, number(1 << 31)),
+                    (IrType::Tagged, ctor(0, &[], 0, 0)),
+                    object(ctor(1, &[1, 2], 0, 0)),
+                ],
+                Vec::new(),
+            )
+            .with(
+                "nested",
+                vec![object(text("b")), object(ctor(1, &[1, 1], 0, 0))],
+                Vec::new(),
+            )
+            .with(
+                "word",
+                vec![
+                    (IrType::UInt32, number(3)),
+                    (IrType::Tagged, Expr::Box(IrType::UInt32, 1)),
+                ],
+                Vec::new(),
+            )
+            .with(
+                "large_word",
+                vec![
+                    (IrType::UInt64, number(3)),
+                    object(Expr::Box(IrType::UInt64, 1)),
+                ],
+                Vec::new(),
+            )
+            .with(
+                "numbers",
+                vec![
+                    (IrType::UInt8, number(1)),
+                    object(call("a", &[])),
+                    object(ctor(0, &[2], 0, 1)),
+                ],
+                vec![Instr::SSet(3, 1, 0, 1, IrType::UInt8)],
+            )
+            .with(
+                "numbers_unset",
+                vec![object(call("a", &[])), object(ctor(0, &[1], 0, 1))],
+                Vec::new(),
+            )
+            .has(
+                "closure",
+                vec![call("a", &[]), Expr::Pap(name("f"), args(&[1]))],
+            )
+            .has(
+                "named",
+                vec![call("a", &[]), call("Lean.Name.mkStr1", &[1])],
+            )
+            .has(
+                "name_of_text",
+                vec![text("a"), call("Lean.Name.mkStr1", &[1])],
+            );
+        let mut g = Grounds::default();
+        let mut in_c = |c: &str| g.of(&name(c), &mut m).unwrap_or_else(|| panic!("{c}")).in_c;
+        for c in [
+            "a",
+            "of_a",
+            "counted",
+            "list",
+            "large_word",
+            "numbers",
+            "closure",
+            "named",
+        ] {
+            assert!(in_c(c), "{c}");
+        }
+        for c in [
+            "counted_otherwise",
+            "small",
+            "of_small",
+            "empty_list",
+            "list_of_large",
+            "nested",
+            "word",
+            "numbers_unset",
+            "name_of_text",
+        ] {
+            assert!(!in_c(c), "{c}");
+        }
     }
 
     /// spec 015 FR56: a list's literal is one constant behind the other.
@@ -803,7 +1014,7 @@ mod tests {
             );
         }
         let mut g = Grounds::default();
-        let last = g.of(&name(&format!("l{}", n - 1)), &mut m);
+        let last = value_of(&mut g, &format!("l{}", n - 1), &mut m);
         assert_eq!(last, Some(Value::Object(n as usize - 2)));
     }
 }

@@ -11,7 +11,8 @@ is then known both ways, and `(s1 Q).i = (s1 ax).i`, which holds until the left 
 cast along either computes when its equation is found, and stays when it is not. A case has such a cast,
 inside of one step of reduction after another; a history of questions about it, about each of those terms and
 some others, which all succeed whatever is found; and ten last questions: `1` for each that Lean accepts
-after that history.
+after that history; and then the same with the history in one definition of a `partial` block and the question in the
+next one, whose values one `type_checker` checks.
 
 `KERNEL_FUZZ_SEED` (the first case), `KERNEL_FUZZ_COUNT` (how many), `KERNEL_FUZZ_SHOW` (the terms). -/
 set_option linter.unusedVariables false
@@ -278,13 +279,18 @@ run_meta do
     let close (e : Expr) : Expr := match bound with
       | some (type, v) => letE `x type v e
       | none => e
-    let ask (l : Step) : String :=
-      let (type, value) := history.foldl (fun r q => both q r) l
-      match env.addDeclCore 200000000 10000 (.thmDecl { name := `thm, levelParams := [], type := close type, value := close value }) none with
+    let says (d : Declaration) : String := match env.addDeclCore 200000000 10000 d none with
       | .ok _ => "1"
       | .error .deterministicTimeout | .error .deepRecursion => "l"
       | .error _ => "0"
-    IO.println s!"{i}: accept {String.join (last.map ask)}"
+    let one (l : Step) (qs : List Step) : Step := let (type, value) := qs.foldl (fun r q => both q r) l; (close type, close value)
+    let ask (l : Step) : String := let (type, value) := one l history; says (.thmDecl { name := `thm, levelParams := [], type, value })
+    let member (name : Name) (s : Step) : DefinitionVal :=
+      { name, levelParams := [], type := s.1, value := s.2, hints := .opaque, safety := .partial, all := [`m1, `m2] }
+    let inBlock (l : Step) : String := match history with
+      | q :: qs => says (.mutualDefnDecl [member `m1 (one q qs), member `m2 (one l [])])
+      | [] => ""
+    IO.println s!"{i}: accept {String.join (last.map ask)} {String.join (last.map inBlock)}"
     if (← IO.getEnv "KERNEL_FUZZ_SHOW").isSome then
       if let some (type, v) := bound then IO.println s!"  let x : {type} := {v}"
       for q in history.reverse do IO.println s!"  {q.1}"

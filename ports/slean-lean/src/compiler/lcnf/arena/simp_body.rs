@@ -695,9 +695,7 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
         s.depth = Depth::of_recursion(m.inner().ctx());
         let phase = crate::compiler::lcnf::compiler_m_ports::get_phase(m);
         let step = |m: &CompilerM<'_>, pass, a: &Arena, c| {
-            super::steps::WRITER
-                .get()?
-                .step(m, pass, a, &name, phase, (params, c))
+            super::steps::writer()?.step(m, pass, a, &name, phase, (params, c))
         };
         s.dump = step(m, "simp", &s.a, c);
         let c2 = s.simp(m, c)?;

@@ -28,9 +28,9 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `past`: which are passed over | `ports/slean-lean/src/env/session_base.rs` `facts` | `2376829c` |
 | `past`: by the address | `engines/slean-rt-core/src/alloc.rs` `was_made_persistent` | `16eabecf` |
 | `past`: that memory has only what `f` made | `engines/slean-rt-core/src/alloc.rs` `objects_from` | `8c40866a` |
-| the same: a segment says whose it is | `engines/slean-rt-core/src/alloc.rs` `new_region` | `7213e934` |
+| the same: a segment says whose it is | `engines/slean-rt-core/src/alloc.rs` `new_region` | `517d5428` |
 | `Made`: the reader runs in it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `f47c5453` |
-| `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `6802c00d` |
+| `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `c1464bab` |
 | `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
 | `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `4bf67208` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `db4b6000` |

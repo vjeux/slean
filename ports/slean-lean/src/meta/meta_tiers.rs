@@ -37,6 +37,8 @@ trait MetaCache<K, V>: Value + Clone {
     fn find(&mut self, k: &K, made: &dyn Fn() -> bool) -> (Option<V>, bool);
     /// `insert k v`, its comparisons counted by `filing`.
     fn insert(self, filing: &Filing<'_, K>, k: K, v: V) -> Self;
+    /// Whether that takes another key's entry out.
+    fn replaces(&self, k: &K) -> bool;
 }
 
 impl<K: Key, V: Value + Clone> MetaCache<K, V> for PersistentHashMap<K, V> {
@@ -62,6 +64,10 @@ impl<K: Key, V: Value + Clone> MetaCache<K, V> for PersistentHashMap<K, V> {
         let h = filing.hash(k.as_obj());
         let c = raw::insert_aux(filing, self.into_obj(), h, 1, k.into_obj(), v.into_obj());
         PersistentHashMap::from_obj(c)
+    }
+
+    fn replaces(&self, _: &K) -> bool {
+        false
     }
 }
 
@@ -116,6 +122,10 @@ impl<K: Key + BudgetedBEq, V: Value + Clone> MetaCache<K, V> for BudgetedCache<K
     fn insert(self, _filing: &Filing<'_, K>, k: K, v: V) -> Self {
         budgeted::insert(self, k, v)
     }
+
+    fn replaces(&self, k: &K) -> bool {
+        budgeted::has_hash(self, k)
+    }
 }
 
 /// What a question does to one of Meta's caches.
@@ -133,6 +143,8 @@ struct Tier<C, K, V> {
     changes: Vec<Change<K, V>>,
     /// The places in `changes` of the entries whose keys have a hash, where the question added some.
     places: FxHashMap<u64, Vec<u32>>,
+    /// Whether an entry was lost since anybody asked ([`Tier::lost_one`]). (Only the `inferType` cache loses any.)
+    lost: bool,
 }
 
 impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
@@ -141,7 +153,13 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
             meta,
             changes: Vec::new(),
             places: FxHashMap::default(),
+            lost: false,
         }
+    }
+
+    /// Whether an entry went since this was asked last: for one with the same hash, or as a comparison used its budget up.
+    fn lost_one(&mut self) -> bool {
+        std::mem::take(&mut self.lost)
     }
 
     /// The entry for `k`: one that the question added, else Meta's. (`made`: [`MetaCache::answers`].)
@@ -160,6 +178,7 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
                     LBool::False => {}
                     LBool::Undef => {
                         places.clear();
+                        self.lost = true;
                         self.changes.push(Change::Evict(k));
                         return None;
                     }
@@ -172,6 +191,7 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
         }
         let (v, evicts) = self.meta.find(&k, made);
         if evicts {
+            self.lost = true;
             self.changes.push(Change::Evict(k));
         }
         v
@@ -182,6 +202,7 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
         let hash = Static::<K>::OPS.hash(k.as_obj());
         let places = self.places.entry(hash).or_default();
         if C::ONE_FOR_A_HASH {
+            self.lost |= !places.is_empty() || self.meta.replaces(&k);
             places.clear();
         }
         places.push(self.changes.len() as u32);
@@ -395,6 +416,9 @@ fn cached<C: MetaCache<ExprConfigCacheKey, Expr>>(
         tier(&mut t).find(k, &made)
     });
     let found = found.map(|r| super::simp_native::foreign::under_binders(chk, &r));
+    if tier(&mut t).lost_one() {
+        chk.type_lost();
+    }
     chk.ctx.meta_tiers = Some(t);
     found
 }
@@ -416,6 +440,9 @@ fn file<C: MetaCache<ExprConfigCacheKey, Expr>>(
     if let Some((x, y)) = entry {
         let k = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));
         tier(&mut t).add(k, y);
+        if tier(&mut t).lost_one() {
+            chk.type_lost();
+        }
     }
     chk.ctx.meta_tiers = Some(t);
     filed || chk.st.expr(e).has_own_fvar()

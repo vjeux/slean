@@ -12,6 +12,9 @@
 use crate::sync::{Arc, Mutex, PoisonError, waiting};
 use std::io;
 
+/// What a program of slean's says as it ends where the system refuses it a thread: stock Lean's words.
+pub const REFUSED: &str = "failed to create thread";
+
 /// Who has a thread.
 enum Whose<H> {
     /// Whoever started it.
@@ -140,7 +143,7 @@ impl<'scope, 'env> Scope<'scope, 'env> {
         F: FnOnce() -> T + Send + 'scope,
         T: Send + 'scope,
     {
-        (Builder::new().spawn_scoped(self, f)).expect("failed to spawn thread")
+        (Builder::new().spawn_scoped(self, f)).expect(REFUSED)
     }
 }
 
@@ -198,7 +201,7 @@ where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
-    (Builder::new().spawn(f)).expect("failed to spawn thread")
+    (Builder::new().spawn(f)).expect(REFUSED)
 }
 
 #[cfg(test)]

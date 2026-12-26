@@ -105,24 +105,59 @@ fn io_output(
     args: SpawnArgs,
     input: LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    use crate::build::lake_workers::{Kind, ModuleProcess, with_slot};
+    use crate::build::lake_workers::{Kind, ModuleProcess, with_slot_again};
     use slean_init::system::init::system::io::{output_of, spawn_for_output};
     let kind = Kind::of(args.cmd().as_str());
-    with_slot(kind, || {
+    with_slot_again(kind, || {
         // spec 044 FR41: what a module's own process changes outside is noted too
         let noted = (kind == Kind::Lean).then(|| note_effects(&args)).flatten();
-        let args = noted.as_ref().map_or(args, |(args, _)| args.clone());
+        let args = noted.as_ref().map_or(&args, |(args, _)| args).clone();
         let cmd = args.cmd().clone();
-        let started = spawn_for_output(args.clone(), input)?;
+        let started = match spawn_for_output(args.clone(), input.clone()) {
+            Ok(started) => started,
+            // (spec 031 FR144: another one's end may help)
+            Err(e) if is_refused(&e) => return Err(Err(e)),
+            Err(e) => return Ok(Err(e)),
+        };
         // spec 031 FR125: a module's `lean` ends with the build a signal ends.
         let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(started.pid()));
-        let out = output_of(&cmd, started)?;
+        let out = match output_of(&cmd, started) {
+            Ok(out) => out,
+            Err(e) => return Ok(Err(e)),
+        };
+        let changed = noted.as_ref().is_none_or(|(_, run)| run.had_effects());
+        if kind == Kind::Lean && !changed && was_refused(&out) {
+            return Err(Ok(out));
+        }
         if kind == Kind::Lean && out.exit_code() == 0 {
             let argv = args.args().iter().map(|a| a.as_str().to_string());
             slean_rt::runs::ended_well_alone(&argv.collect::<Vec<_>>());
         }
-        Ok(out)
+        Ok(Ok(out))
     })
+}
+
+/// spec 031 FR144: whether the system refused to start a program for want of processes or memory, which others that end give back.
+fn is_refused(e: &IoError) -> bool {
+    #[cfg(unix)]
+    {
+        use lean_types::init::system::io_error::ErrorView;
+        use nix::errno::Errno::{EAGAIN, ENOMEM};
+        let ErrorView::ResourceExhausted { os_code, .. } = e.view() else {
+            return false;
+        };
+        [EAGAIN, ENOMEM].iter().any(|&no| no as u32 == os_code)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = e;
+        false
+    }
+}
+
+/// spec 031 FR144: whether a module's `lean` ended for want of a thread: by `SIGABRT`, in stock Lean's words.
+fn was_refused(out: &Output) -> bool {
+    out.exit_code() == 134 && out.stderr().as_str().contains(slean_base::thread::REFUSED)
 }
 
 pub(crate) fn raw_proc_in(

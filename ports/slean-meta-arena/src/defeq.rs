@@ -12,11 +12,12 @@ use crate::Checker;
 use crate::R;
 use crate::assign::{is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, process_assignment_prime};
 use crate::form::{Quick, quick_def_eq};
-use crate::funinfo::{default_whnf, fun_info};
+use crate::funinfo::fun_info;
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::terms::head_const;
 use crate::trace::{self, Class, Piece};
+use crate::typing::default_whnf;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, inst};
 use slean_base::name;
 use slean_kernel::walk::Seen;
@@ -93,7 +94,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
-    chk.ctx.charge_heartbeats(crate::beats::CHECKPOINT);
+    chk.ctx.called(crate::beats::CHECKPOINT);
     // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
     chk.ctx.mctx_mut().def_eq_trans.empty();
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
@@ -207,7 +208,7 @@ pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
         Delta::Stop => None,
     };
     if next.is_some() {
-        chk.ctx.charge_heartbeats(crate::beats::UNFOLD);
+        chk.ctx.called(crate::beats::UNFOLD);
     }
     Ok(next)
 }
@@ -238,6 +239,7 @@ pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 /// [`is_def_eq`] as a question of its own: a constraint it postpones names no sides
 /// ([`crate::Postponed::ctx`]), the question's own.
 pub fn is_def_eq_question<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::IS_DEF_EQ);
     chk.ctx.mctx_mut().empty_def_eq_caches();
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }
@@ -269,6 +271,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
 }
 
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::UNIFY);
     when_undef!(is_def_eq_quick(chk, t, s)?);
     when_undef!(is_def_eq_proof_irrel(chk, t, s)?);
     let (t2, s2) = whnf_core_pair_at_def_eq(chk, t, s)?;
@@ -378,6 +381,7 @@ fn whnf_core_pair_at_def_eq<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<(ExprId, ExprId)> {
+    chk.ctx.called(2 * crate::beats::CORE_AT_DEF_EQ);
     let need_t = needs_whnf_core(chk, t);
     let need_s = needs_whnf_core(chk, s);
     if !need_t && !need_s {
@@ -528,6 +532,7 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
 
 /// `isDefEqQuick t s`
 fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    chk.ctx.called(crate::beats::QUICK);
     let t = consume_let_if_zeta(chk, t);
     let s = consume_let_if_zeta(chk, s);
     match quick_def_eq(chk, t, s) {
@@ -662,6 +667,7 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
 
 /// `isDefEqProofIrrel t s`
 fn is_def_eq_proof_irrel<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
+    chk.ctx.called(crate::beats::RULE);
     if !chk.ctx.config().proof_irrelevance {
         return Ok(LB::Undef);
     }
@@ -732,6 +738,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
 /// `isDefEqEta a b`: `fun x => t =?= b` as `fun x => t =?= fun x => b x`, the binder named and
 /// typed after `b`'s type (`whnfD`).
 fn is_def_eq_eta<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<LB> {
+    chk.ctx.called(crate::beats::RULE);
     if !matches!(chk.st.expr_view(a), ExprView::Lam(..))
         || matches!(chk.st.expr_view(b), ExprView::Lam(..))
     {
@@ -794,6 +801,7 @@ fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
 
 /// `isDefEqEtaStruct a b`: `b` a constructor application of a structure, `a` not one.
 fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::RULE);
     let Some((cv, us)) = ctor_of(chk, chk.st.app_head(b)) else {
         return Ok(false);
     };
@@ -899,7 +907,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<bool> {
-    chk.ctx.charge_heartbeats(crate::beats::UNIFY_EXPENSIVE);
+    chk.ctx.called(crate::beats::UNIFY_EXPENSIVE);
     when_undef!(is_def_eq_eta(chk, t, s)?);
     when_undef!(is_def_eq_eta(chk, s, t)?);
     if is_def_eq_proj(chk, t, s)? {
@@ -937,6 +945,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
 
 /// `isDefEqApp t s`
 fn is_def_eq_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::APP);
     let (tf, ta) = chk.spine(t);
     let (sf, sa) = chk.spine(s);
     if let (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) =
@@ -955,6 +964,7 @@ fn is_def_eq_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 
 /// `isDefEqAppFallback t s`
 fn is_def_eq_app_fallback<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::APP_FALLBACK);
     if chk.ctx.flags().throw_on_stuck_after_app {
         if is_def_eq_on_failure(chk, t, s)? {
             return Ok(true);
@@ -1046,6 +1056,7 @@ fn is_def_eq_string_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
 
 /// `isDefEqUnitLike t s`
 fn is_def_eq_unit_like<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::RULE);
     let tt = crate::infer::infer_type(chk, t)?;
     let tt = chk.whnf(tt)?;
     let Some(c) = head_const(chk, tt) else {
@@ -1080,6 +1091,7 @@ fn is_def_eq_unit_like<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Expr
 
 /// `getStuckMVar? e`
 pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    chk.ctx.called(crate::beats::STUCK_MVAR);
     match chk.st.expr_view(e) {
         ExprView::MData(_, x) => get_stuck_mvar(chk, x),
         ExprView::Proj(_, _, x) => {
@@ -1262,6 +1274,7 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
 
 /// `isDefEqOnFailure t s`
 fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::ON_FAILURE);
     trace::node(
         chk,
         Class::OnFailure,
@@ -1352,6 +1365,7 @@ fn try_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId, t: ExprId, s: Expr
     let mut body = val;
     while let ExprView::Lam(_, d, b, bi) = chk.st.expr_view(body) {
         let d = chk.instantiate_rev(d, &xs);
+        chk.ctx.called(crate::beats::FRESH_MVAR);
         let lctx = chk.ctx.mctx().current_lctx();
         let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
             &mut chk.st,
@@ -1452,6 +1466,8 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     a1: &[ExprId],
     a2: &[ExprId],
 ) -> R<bool> {
+    chk.ctx
+        .called(crate::beats::ARGS + crate::beats::ARG * a1.len() as u64);
     if a1.len() != a2.len() {
         return Ok(false);
     }
@@ -1536,6 +1552,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
 
 /// `isDefEqProj t s`
 fn is_def_eq_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    chk.ctx.called(crate::beats::RULE);
     match (chk.st.expr_view(t), chk.st.expr_view(s)) {
         (ExprView::Proj(m, i, x), ExprView::Proj(n, j, y)) => {
             let from_class = C::is_class(chk, m);
@@ -1634,6 +1651,7 @@ fn is_def_eq_proj_delta<C: ArenaCtx>(
     s: ExprId,
     i: u32,
 ) -> R<bool> {
+    chk.ctx.called(crate::beats::PROJ_DELTA);
     let mut t = whnf_core(chk, t)?;
     let mut s = whnf_core(chk, s)?;
     if is_def_eq_quick(chk, t, s)? == LB::True {

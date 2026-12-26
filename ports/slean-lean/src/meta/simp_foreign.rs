@@ -1126,6 +1126,7 @@ fn call<T>(
         &Obj,
     ) -> Option<T>,
 ) -> slean_meta_arena::R<Option<T>> {
+    seed(chk).state_is_seen = true;
     let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
         lean_obj::closure::Closure::cast_ref(f)
             .clone()

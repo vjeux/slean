@@ -131,7 +131,7 @@ pub(crate) fn fin_value<C: ArenaCtx>(
     let ExprView::App(_, bound) = chk.st.expr_view(ty) else {
         return Ok(None);
     };
-    let bound = crate::funinfo::default_whnf(chk, bound)?;
+    let bound = crate::typing::default_whnf(chk, bound)?;
     let Some(n) = from_expr(chk, bound)?.filter(|n| *n != Natural::ZERO) else {
         return Ok(None);
     };

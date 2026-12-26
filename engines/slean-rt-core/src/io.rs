@@ -2925,7 +2925,7 @@ fn byte_slice(s: Borrowed<'_>) -> &[u8] {
     &bytes[s.field(1).unbox()..s.field(2).unbox()]
 }
 
-/// `IO.Runtime.deepCopy`'s copy of `o` (`lean_runtime_deep_copy`, Lean v4.37's io.cpp): a fresh
+/// `Runtime.deepCopy`'s copy of `o` (`lean_runtime_deep_copy`, Lean v4.37's io.cpp): a fresh
 /// single-threaded graph equal to `o`'s, sharing inside it preserved, an array's capacity its size.
 /// A closure keeps its code, an evaluated thunk or a finished task (or a resolved promise's) is
 /// copied with its value; an external object, a reference, an unevaluated thunk or an unfinished
@@ -2957,6 +2957,11 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
         let fail = |root: *mut lean_object, msg: &str| -> lean_obj_res {
             lean_dec(root);
             io_result_mk_error_str(msg)
+        };
+        // Where a value isn't there yet: what comes later, on another thread or by another command, says otherwise, and nobody tells of it.
+        let not_yet = |root: *mut lean_object, msg: &str| -> lean_obj_res {
+            crate::observe::reads(crate::observe::Reads::Unseen);
+            fail(root, msg)
         };
         while let Some((src, slot)) = todo.pop() {
             if lean_is_scalar(src) {
@@ -3047,7 +3052,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                             .m_value
                             .load(core::sync::atomic::Ordering::Acquire);
                         if v.is_null() {
-                            return fail(root, "only evaluated Thunks can be copied");
+                            return not_yet(root, "only evaluated Thunks can be copied");
                         }
                         let n = lean_thunk_pure(lean_box(0));
                         todo.push((v, (*lean_to_thunk(n)).m_value.as_ptr()));
@@ -3056,7 +3061,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                     LeanTask => {
                         let n = copy_finished_task(lean_to_task(src), &mut todo);
                         if n.is_null() {
-                            return fail(root, "only finished Tasks can be copied");
+                            return not_yet(root, "only finished Tasks can be copied");
                         }
                         n
                     }
@@ -3072,7 +3077,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                             None => {
                                 let t = copy_finished_task(lean_to_task(src_t), &mut todo);
                                 if t.is_null() {
-                                    return fail(root, "only resolved Promises can be copied");
+                                    return not_yet(root, "only resolved Promises can be copied");
                                 }
                                 copies.insert(src_t, t);
                                 t
@@ -3095,7 +3100,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
     }
 }
 
-/// `IO.Runtime.deepCopy` (v4.37): [`deep_copy`].
+/// `Runtime.deepCopy` (v4.37): [`deep_copy`].
 ///
 /// # Safety
 /// `o` is a live object (borrowed).

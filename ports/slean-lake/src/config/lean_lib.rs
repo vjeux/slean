@@ -119,6 +119,18 @@ pub(crate) fn links_native_code(lib: &Obj) -> bool {
         .any(|cfg| (6..=8).any(|i| !LArray::<Obj>::cast_ref(field(cfg, i)).is_empty()))
 }
 
+/// Whether stock Lake makes the objects in the shared library of `lib` of its modules' C, as of anybody's: `nativeFacets` is Lake's own, it's not
+/// for LLVM, and the package doesn't build Lean.
+pub(crate) fn links_modules_c(lib: &Obj) -> bool {
+    let facets = native_facets(lib.clone(), true);
+    let is_lakes = |f: &Obj| {
+        let own = crate::build::infos::MODULE_O_EXPORT.get();
+        lean_types::externs::init::prelude::name_beq(Name::cast_ref(f), own)
+    };
+    let of_c = facets.len() == 1 && facets.iter().all(is_lakes) && backend(lib) != 1;
+    of_c && !pkg_cfg::bootstrap(lib_pkg(lib))
+}
+
 fn lib_cfg(lib: &Obj) -> &Obj {
     field(lib, 2)
 }

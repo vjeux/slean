@@ -381,6 +381,26 @@ impl Verdict {
     }
 }
 
+/// Whether Lake says this line of a package's `lakefile`. It does so on its standard error, which a log has behind everything else (or among it, as
+/// it comes): in no module's messages, whichever module's come last.
+fn is_of_a_lakefile(l: &str) -> bool {
+    ["warning: ", "error: ", "info: "]
+        .iter()
+        .filter_map(|mark| l.strip_prefix(mark)?.split_once(':'))
+        .any(|(file, _)| file.ends_with("lakefile.lean") || file.ends_with("lakefile.toml"))
+}
+
+/// The lines of a log in which Lake says something of a `lakefile`, sorted.
+fn said_of_lakefiles(log: &NormalizedLog) -> Vec<String> {
+    let lines = log.blocks.iter().flat_map(|b| b.lines());
+    let mut all: Vec<String> = lines
+        .filter(|l| is_of_a_lakefile(l))
+        .map(str::to_string)
+        .collect();
+    all.sort();
+    all
+}
+
 /// A job block as Lean's result (FR18): its status mark and target without Lake's verb (`⚠ Built
 /// M` and `⚠ Replayed M` are both `⚠ M`), and its message lines without Lake's command traces and without the native stack below a
 /// panic's message; none for a block that succeeded without messages (a build step, a fetch, a facet).
@@ -396,7 +416,8 @@ pub fn lean_result(block: &str) -> Option<String> {
         .split_once(' ')
         .map(|(_, t)| t)
         .unwrap_or("");
-    let messages: Vec<&str> = lines.filter(|l| !l.starts_with("trace: ")).collect();
+    let own = |l: &&str| !l.starts_with("trace: ") && !is_of_a_lakefile(l);
+    let messages: Vec<&str> = lines.filter(own).collect();
     if mark == '✔' && messages.is_empty() {
         return None;
     }
@@ -559,6 +580,14 @@ fn lean_results(r: &Side, s: &Side) -> (Verdict, Vec<String>) {
     let (br, bs) = (only(&rr, &sr), only(&sr, &rr));
     let who = ("the reference's Lean reported", "slean's Lean reported");
     problems.extend(one_sided(&br, &bs, who, result_target));
+    let (rl, sl) = (said_of_lakefiles(r.log), said_of_lakefiles(s.log));
+    if rl != sl {
+        problems.push(format!(
+            "Lake says something else of a lakefile: reference {:?}, slean {:?}",
+            only(&rl, &sl),
+            only(&sl, &rl)
+        ));
+    }
     // A module slean did not build is a plain difference, even beside a timeout: nothing in the
     // logs says that it was behind it.
     let missing = super::modules::missing(r, s);
@@ -1215,6 +1244,49 @@ mod tests {
         );
         assert_eq!(heartbeat_only_blocks(&h1, &h2), 1);
         assert_eq!(heartbeat_only_blocks(&h1, &h1), 0);
+    }
+
+    /// spec 040 FR78: what Lake says of a `lakefile` on its standard error is no message of the module that happened to be built last, and a line that
+    /// one side alone has of it is a difference.
+    #[test]
+    fn what_is_said_of_a_lakefile_is_in_no_module() {
+        let said = "warning: <work>/.lake/packages/p/lakefile.lean:274:19: `f` has been deprecated";
+        let built = |first: &str, last: &str, behind: &str| {
+            let done = "Build completed successfully (2 jobs).";
+            normalize_log(
+                &format!("✔ [1/2] Built {first}\n✔ [2/2] Built {last}\n{done}\n\n{behind}\n"),
+                &[],
+            )
+        };
+        let verdict = |a: &NormalizedLog, b: &NormalizedLog| {
+            let none = BTreeMap::new();
+            let side = |log| Side {
+                exit: Exit::Code(0),
+                log,
+                outputs: &none,
+                packs: None,
+            };
+            compare_lean_results(&side(a), &side(b))
+        };
+        let (a, b) = (built("A", "B", said), built("B", "A", said));
+        assert_ne!(a.blocks, b.blocks);
+        assert_eq!(verdict(&a, &b), (Verdict::LeanMatch, vec![]));
+        let (v, p) = verdict(&a, &built("A", "B", ""));
+        assert_eq!(v, Verdict::LeanDiffers);
+        assert!(p[0].contains("lakefile.lean:274:19"), "{p:?}");
+        // (a module's own warning stays the module's)
+        let own = "warning: A.lean:1:0: unused variable `x`";
+        assert_eq!(
+            verdict(&built("A", "B", own), &built("B", "A", own)).0,
+            Verdict::LeanDiffers
+        );
+        for other in [
+            "warning: lakefile.leaner: x",
+            "warning: a lakefile.lean",
+            "lakefile.lean:1:0: x",
+        ] {
+            assert!(!is_of_a_lakefile(other), "{other}");
+        }
     }
 
     /// spec 040 FR67: the time that a `#time` command says isn't compared, and what it says of anything else is.

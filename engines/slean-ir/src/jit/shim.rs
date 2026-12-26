@@ -523,6 +523,7 @@ pub fn compile_objects(
         meta: FxSet::default(),
         uses_lean: false,
         constants_of,
+        beside: Vec::new(),
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = slean_base::concurrency::budget();

@@ -174,7 +174,7 @@ fn uint32_mix_hash_is_v4_37_s() {
     }
 }
 
-/// spec 036 FR3: `lean_runtime_deep_copy` (`IO.Runtime.deepCopy`) copies a graph with its sharing,
+/// spec 036 FR3: `lean_runtime_deep_copy` (`Runtime.deepCopy`) copies a graph with its sharing,
 /// and refuses references and unevaluated thunks.
 #[test]
 fn deep_copy_keeps_sharing_and_refuses_refs() {

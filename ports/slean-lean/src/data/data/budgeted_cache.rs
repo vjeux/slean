@@ -68,6 +68,12 @@ pub fn insert<K: Key, V: Value>(c: BudgetedCache<K, V>, key: K, value: V) -> Bud
     ))
 }
 
+/// Whether `c` has an entry of `key`'s hash, which [`insert`] replaces.
+pub fn has_hash<K: Key, V: Value>(c: &BudgetedCache<K, V>, key: &K) -> bool {
+    let ops = ByHash(key_hash::<K>);
+    raw::find_entry_aux(&ops, c.as_obj(), key.key_hash(), key.as_obj()).is_some()
+}
+
 /// What [`find`] found.
 pub enum Found<V, C> {
     /// The candidate of the key's hash is equal to the key: its value.

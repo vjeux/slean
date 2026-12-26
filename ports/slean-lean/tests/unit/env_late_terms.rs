@@ -204,9 +204,10 @@ fn child_compares() {
     });
 }
 
-/// A constant of each kind, whose terms have a term of every kind in them, which stock Lean wrote, is what stock Lean's file has: each
-/// object, with every word of its own. It's so where they're made at the first look, a page at a time and many, and where they're made at the
-/// import. (`past`: names with numbers past 64 bits in them, which leave nothing of a pack for later.)
+/// spec 017 FR54, FR83: a constant of each kind, whose terms have a term of every kind in them, which stock Lean wrote, is what stock Lean's
+/// file has: each object, with every word of its own. It's so where they're made at the first look, a page at a time and many, and where
+/// they're made at the import. And so are the entries of its extensions, with every kind of object in them. (`past`: names with numbers past 64
+/// bits in them, which leave nothing of a pack for later.)
 #[test]
 fn every_kind_of_term_is_leans() {
     let Some(stock) = slean_test_env::stock_lean() else {
@@ -350,10 +351,17 @@ fn child_compares_every_kind() {
     with_stack(|| {
         slean_os::late::in_sleans_own_program();
         let ours = read_in(Path::new("."), "Odd", false, usize::MAX);
-        let ours = ours.get(0).unwrap().fst().constants().clone();
         let files = LArray::from_vec(vec![fp(Path::new("stock.olean"))]);
         let theirs = slean_lean::env::module_data::read_module_data_parts(&files).unwrap();
-        let theirs = theirs.get(0).unwrap().fst().constants().clone();
+        let [ours, theirs] = [&ours, &theirs].map(|parts| parts.get(0).unwrap().fst().clone());
+        let entries = [&ours, &theirs].map(|m| m.entries().clone());
+        assert_eq!(entries[0].len(), 17);
+        for (ours, theirs) in entries[0].iter().zip(entries[1].iter()) {
+            let mut same = std::collections::HashSet::new();
+            let differs = difference(ours.as_obj(), theirs.as_obj(), &mut same);
+            assert_eq!(differs, None, "{}", ours.fst());
+        }
+        let [ours, theirs] = [ours, theirs].map(|m| m.constants().clone());
         // (a constant's kind is its constructor)
         let kinds: Vec<_> = ours.iter().map(|c| c.as_obj().tag()).collect();
         assert_eq!(kinds, (0..8).map(Some).collect::<Vec<_>>());

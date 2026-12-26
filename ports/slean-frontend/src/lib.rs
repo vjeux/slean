@@ -59,7 +59,7 @@ pub fn set_up_shell() {
 /// The C entry points of the IR interpreter that `slean` links: slean-ir-capi's, in place of Lean's
 /// `ir_interpreter.cpp`. A reference from code the binary runs keeps them in the link. Also installs what slean-ir asks of
 /// them (spec 004 FR36: the environment factory's setup, the executable's symbol lookups).
-fn interpreter_entry_points() -> [*const (); 11] {
+fn interpreter_entry_points() -> [*const (); 12] {
     slean_ir_capi::install();
     slean_ir_capi::entry_points()
 }

@@ -510,7 +510,7 @@ pub(crate) fn norm_code(
 pub fn beside_leans<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
     let before = m.inner().get_state();
     let heartbeats = slean_leanobj::abi::heartbeats();
-    let r = f(m);
+    let r = crate::compiler::lcnf::arena::steps::aside(|| f(m));
     slean_leanobj::abi::set_heartbeats(heartbeats);
     m.inner_mut().state().set(before);
     r
@@ -522,7 +522,12 @@ pub(crate) fn throw_error<T>(
     m: &mut CompilerM<'_>,
     msg: impl crate::core::rt::message::ToMessageData,
 ) -> Result<T, Exception> {
-    let msg = CompilerTrace(m).add_message_context(msg.to_message_data())?;
+    let msg = msg.to_message_data();
+    // (what's done beside Lean's work says no error of its own, and a context has all that's declared)
+    let msg = match crate::compiler::lcnf::arena::steps::is_aside() {
+        true => msg,
+        false => CompilerTrace(m).add_message_context(msg)?,
+    };
     Err(Exception::error(
         crate::core::rt::core_m::CoreOps::ref_(m.inner()),
         msg,

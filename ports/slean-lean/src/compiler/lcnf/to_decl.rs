@@ -192,7 +192,10 @@ fn fix_name() -> Name {
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
-fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> Res<T>) -> Res<T> {
+pub(crate) fn run_meta<T>(
+    core: &mut CoreM<'_>,
+    f: impl FnOnce(&mut MetaM<'_>) -> Res<T>,
+) -> Res<T> {
     use lean_obj::monad::MonadHandle as _;
     let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
         .get()

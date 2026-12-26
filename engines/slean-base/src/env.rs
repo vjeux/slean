@@ -275,6 +275,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function slean-ir makes code of, on one line: its name and a hash of the code as the code generator gets it, the addresses of this process numbered as they come (spec 046 FR8, for `cargo xtask lowering-diff`).",
     ),
     e(
+        "ir-inline",
+        "Each function in which slean-ir puts other functions' code in the place of calls, before and after, with those functions, and copies damaged on purpose, with what slean's check says of each and why, for the proved one to say the same (spec 048 FR10).",
+    ),
+    e(
         "ir-damage",
         "Each function of an executable that slean made to count less, whose loop keeps its state in variables, or that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4, FR8).",
     ),
@@ -452,6 +456,10 @@ pub const TUNE_KEYS: &[Entry] = &[
     e(
         "burst-mib",
         "How many MiB a declaration must grow its thread's heap by for its end to give memory back (default 16).",
+    ),
+    e(
+        "mappings-allowed",
+        "As if the system allowed a process so many mappings of memory and files (default: what it does, `vm.max_map_count` on Linux; spec 010 FR93), for tests.",
     ),
     e(
         "pool-reserve-mib",

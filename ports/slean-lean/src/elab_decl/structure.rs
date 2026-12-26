@@ -8,6 +8,9 @@
 //! `@[builtin_inductive_elab]` descriptor `elabStructureCommand` (its closures are registered by
 //! the compiled initializer) and the options.
 
+use crate::elab_decl::mutual_inductive::{
+    refused_of_a_constructor, refused_of_a_type, throw_the_refused,
+};
 use crate::elab_decl::term;
 use crate::elab_decl::util::*;
 use lean_obj::Value;
@@ -2492,33 +2495,6 @@ pub fn default_ctor_name() -> Name {
     DEFAULT_CTOR_NAME.get().clone()
 }
 
-/// `checkValidCtorModifier modifiers` in `TermElabM`.
-fn check_valid_ctor_modifier(
-    m: &mut TermM<'_>,
-    modifiers: &lean_types::lean::elab::decl_modifiers::Modifiers,
-) -> R<()> {
-    use lean_types::lean::elab::decl_modifiers::ModifiersApi;
-    if crate::elab::decl_modifiers::modifiers_is_noncomputable(modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Constructors cannot be marked as `noncomputable`"),
-        );
-    }
-    if crate::elab::decl_modifiers::modifiers_is_partial(modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Constructors cannot be marked as `partial`"),
-        );
-    }
-    if modifiers.is_unsafe() {
-        return throw_error(
-            m,
-            text("Invalid modifier: Constructors cannot be marked as `unsafe`"),
-        );
-    }
-    Ok(())
-}
-
 /// `expandCtor structStx structModifiers structDeclName forcePrivate`: the constructor's view
 /// (the default `mk` when the syntax names none).
 #[lean_obj::lean_export(
@@ -2592,7 +2568,8 @@ pub fn expand_ctor(
         let tstx = lean_types::init::prelude::TSyntax::mk(modifiers_stx.clone());
         let ctor_modifiers =
             crate::elab::decl_modifiers::elab_modifiers_term(m, tstx.clone(), false)?;
-        check_valid_ctor_modifier(m, &ctor_modifiers)?;
+        // `checkValidCtorModifier`
+        throw_the_refused(m, &refused_of_a_constructor(&ctor_modifiers))?;
         let ctor_private = crate::elab::decl_modifiers::modifiers_is_private(&ctor_modifiers);
         let struct_private = crate::elab::decl_modifiers::modifiers_is_private(&sm);
         if ctor_private && struct_private {
@@ -2996,18 +2973,8 @@ pub fn structure_syntax_to_view(
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
     use lean_types::lean::elab::mutual_inductive::InductiveView;
     use lean_types::lean::elab::structure::StructView;
-    if crate::elab::decl_modifiers::modifiers_is_noncomputable(&modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Inductive declarations cannot be marked as `noncomputable`"),
-        );
-    }
-    if crate::elab::decl_modifiers::modifiers_is_partial(&modifiers) {
-        return throw_error(
-            m,
-            text("Invalid modifier: Inductive declarations cannot be marked as `partial`"),
-        );
-    }
+    // `checkValidInductiveModifier`
+    throw_the_refused(m, &refused_of_a_type(&modifiers))?;
     let is_class = kind(&arg(&stx, 0)) == *PARSER_COMMAND_CLASS_TK.get();
     let modifiers = if is_class {
         crate::elab::decl_modifiers::modifiers_add_first_attr(

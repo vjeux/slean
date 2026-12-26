@@ -220,6 +220,56 @@ def Side.back (s : Side) (x : Option V) (outer : Nat) : Side :=
   | some _ => { s with b := s.b.leave outer }
   | none => s
 
+/-! ## Values that are made -/
+
+/-- The application of `f`, the value that it goes on from or its head, to `args` (`Vk::mk_apps`), looked at. -/
+def Tables.mkApps (f : V) (args : List V) : Option V :=
+  (tb.findApp f args).bind fun k => match tb.node k with
+    | .app h before own _ => if before.getD h = f ∧ own = args then some k else none
+    | _ => none
+
+def Tables.mkProj (s i : Nat) (x : V) : Option V :=
+  (tb.findProj s i x).bind fun k => if tb.node k = .proj s i x then some k else none
+
+def Tables.mkData (m : Nat) (x : V) : Option V :=
+  (tb.findData m x).bind fun k => if tb.node k = .data m x then some k else none
+
+def Tables.mkLeaf (l : Leaf) : Option V :=
+  (tb.findLeaf l).bind fun k => if tb.node k = .leaf l then some k else none
+
+/-- The value of a binder's term that needs no environment: it has the empty one, whose number is 0. -/
+def Tables.mkClosure (e : ExprId) (sub : SubId) : Option V :=
+  (tb.findClosure e sub).bind fun k => if tb.node k = .closure e 0 sub then some k else none
+
+/-- The application of `f`, which is none itself, to `args`, however many: in parts of `spinePart` (`Vk::mk_long_spine`). -/
+def Tables.mkSpine (tb : Tables) (f : V) (args : List V) : Option V :=
+  if _h : args = [] then some f
+  else (tb.mkApps f (args.take spinePart)).bind fun f => tb.mkSpine f (args.drop spinePart)
+termination_by args.length
+decreasing_by
+  have : 0 < args.length := List.length_pos_iff.2 (by assumption)
+  simp only [List.length_drop, spinePart]
+  omega
+
+/-- `eval` of the term `e` of the store without loose variables, under `sub`, applied to `args`, which stand around it. (The code finds an
+application's head first and then its arguments, this one the other way round. No value has another one's number for that, once all are there;
+and what the code remembers of a term's value is what this finds.) -/
+def Tables.eval (tb : Tables) (sub : SubId) (e : ExprId) (args : List V) : Option V :=
+  match tb.shape e with
+  | .app f a =>
+    if _h : f < e ∧ a < e then (tb.eval sub a []).bind fun a => tb.eval sub f (a :: args) else none
+  | .bvar _ => none
+  | .leaf l => (tb.mkLeaf (tb.subst sub l)).bind fun f => tb.mkSpine f args
+  | .binder .. | .letE .. => (tb.mkClosure e sub).bind fun f => tb.mkSpine f args
+  | .proj s i x => if _h : x < e then ((tb.eval sub x []).bind (tb.mkProj s i)).bind fun f => tb.mkSpine f args else none
+  | .data m x => if _h : x < e then ((tb.eval sub x []).bind (tb.mkData (tb.canon m))).bind fun f => tb.mkSpine f args else none
+termination_by e
+decreasing_by
+  · exact And.right (by assumption)
+  · exact And.left (by assumption)
+  · assumption
+  · assumption
+
 section Compare
 
 variable {K : Type}
@@ -265,6 +315,20 @@ def Tables.sameParts (rec : Compare K) : Compare K := fun x y depth st =>
     (sameViews rec vx vy depth { st with a, b }).map fun (same, st) =>
       (same, if same && keep then { st with equal := st.equal.insert places } else st)
 
+/-- `is_closed`: whether the term at the place `x` of `s` names no variable bound around it, as far as that's known at once. -/
+def Tables.isClosed (x : At) (s : Side) : Bool :=
+  match x with
+  | .value v k => decide (k = 0) && !s.b.mayBeIn v (tb.isOpen v)
+  | .fixed e _ => decide (tb.range e = 0)
+  | _ => false
+
+/-- `value_at`: the value of the term at such a place. -/
+def Tables.valueAt (x : At) : Option V :=
+  match x with
+  | .value v _ => some v
+  | .fixed e sub => tb.eval sub e []
+  | _ => none
+
 /-- `same_at`, where `key` gives the keys of values: whether the places `x` of the one side and `y` of the other, both under `depth` binders,
 hold one term. -/
 def Tables.sameAtStep (key : V → K → Option (V × K)) (rec : Compare K) : Compare K := fun x y depth st =>
@@ -273,12 +337,12 @@ def Tables.sameAtStep (key : V → K → Option (V × K)) (rec : Compare K) : Co
   match x, y with
   | .bound i, .bound j => some (decide (i = j), st)
   | .bound _, _ | _, .bound _ => some (false, st)
-  | .value v 0, .value w 0 =>
-    if !st.a.b.mayBeIn v (tb.isOpen v) && !st.b.b.mayBeIn w (tb.isOpen w) then
+  | .fixed .., .fixed .. => if x = y then some (true, st) else tb.sameParts rec x y depth st
+  | _, _ =>
+    if tb.isClosed x st.a && tb.isClosed y st.b then
+      (tb.valueAt x).bind fun v => (tb.valueAt y).bind fun w =>
       (key v st.keys).bind fun (k, keys) => (key w keys).map fun (l, keys) => (decide (k = l), { st with keys })
     else tb.sameParts rec x y depth st
-  | .fixed .., .fixed .. => if x = y then some (true, st) else tb.sameParts rec x y depth st
-  | _, _ => tb.sameParts rec x y depth st
 
 /-- `same_at`, with at most `n` calls inside one another. -/
 def Tables.sameAt (tb : Tables) (key : V → K → Option (V × K)) : Nat → Compare K
@@ -315,18 +379,6 @@ def Keys.metBy (ks : Keys H) (h : UInt64) : List V := (ks.met[h]?).getD []
 def Keys.note (ks : Keys H) (v k : V) : Keys H := { ks with memo := (ks.memo.insert v k).insert k k }
 
 variable (tb : Tables)
-
-/-- The application of `f`, the value that it goes on from or its head, to `args` (`Vk::mk_apps`), looked at. -/
-def Tables.mkApps (f : V) (args : List V) : Option V :=
-  (tb.findApp f args).bind fun k => match tb.node k with
-    | .app h before own _ => if before.getD h = f ∧ own = args then some k else none
-    | _ => none
-
-def Tables.mkProj (s i : Nat) (x : V) : Option V :=
-  (tb.findProj s i x).bind fun k => if tb.node k = .proj s i x then some k else none
-
-def Tables.mkData (m : Nat) (x : V) : Option V :=
-  (tb.findData m x).bind fun k => if tb.node k = .data m x then some k else none
 
 section Key
 

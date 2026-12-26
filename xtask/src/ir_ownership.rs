@@ -79,13 +79,12 @@ const BUGS: [(&str, &str, &str); 10] = [
 
 /// What the proved checks refuse of what the passes make of `Init`, on each path: functions with an object in
 /// their frame, other functions, functions with fewer counts, loops with their state in variables, functions that
-/// write into a freed cell (spec 048 FR9). Each is compiled as it was, which is right and slower, and nothing else
-/// says so: these numbers may only fall. (Lean v4.37.0's `Init` has a loop more of the kind than v4.36.0's,
-/// `Substring.Raw.splitOn`'s.)
-const REFUSED: [(&str, [usize; 5]); 3] = [
-    ("lib", [0, 0, 0, 0, 0]),
-    ("exe", [0, 0, 0, 11, 0]),
-    ("jit", [0, 0, 0, 0, 0]),
+/// write into a freed cell (spec 048 FR9), functions with others' code in the place of calls (FR10). Each is compiled as it was, which is right and slower, and nothing else
+/// says so: these numbers may only fall. (Lean v4.37.0's `Init` has a loop more of the kind than v4.36.0's, `Substring.Raw.splitOn`'s.)
+const REFUSED: [(&str, [usize; 6]); 3] = [
+    ("lib", [0, 0, 0, 0, 0, 1]),
+    ("exe", [0, 0, 0, 11, 0, 1]),
+    ("jit", [0, 0, 0, 0, 0, 1]),
 ];
 
 /// How long each step may take.
@@ -178,7 +177,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 10;
+const THEOREMS: usize = 13;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -251,6 +250,9 @@ struct Tied {
     refused: usize,
     /// Calls that go to the second form of a C function that changes an array (FR18), in functions that both say yes to.
     once: usize,
+    /// How often the check of inlining was asked, and how often it said yes.
+    inlines: usize,
+    inlines_yes: usize,
 }
 
 impl std::iter::Sum for Tied {
@@ -264,6 +266,8 @@ impl std::iter::Sum for Tied {
             changes_yes: a.changes_yes + b.changes_yes,
             refused: a.refused + b.refused,
             once: a.once + b.once,
+            inlines: a.inlines + b.inlines,
+            inlines_yes: a.inlines_yes + b.inlines_yes,
         })
     }
 }
@@ -299,10 +303,14 @@ fn tied(out: &str) -> Result<Tied, String> {
         return Err(format!("no comparison of the promises:\n{out}"));
     };
     let once = numbers("second forms: ").map_or(0, |n| n[0]);
-    if different + different2 + different3 > 0 {
+    let fifth = numbers("inlining check: ").unwrap_or_else(|| vec![0; 4]);
+    let &[inlines, inlines_yes, _, different5] = fifth.as_slice() else {
+        return Err(format!("no comparison of the check of inlining:\n{out}"));
+    };
+    if different + different2 + different3 + different5 > 0 {
         return Err(format!(
             "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
-             the one of changed code on {different3}: {}",
+             the one of changed code on {different3}, that of inlining on {different5}: {}",
             differ()
         ));
     }
@@ -315,6 +323,8 @@ fn tied(out: &str) -> Result<Tied, String> {
         changes_yes,
         refused,
         once,
+        inlines,
+        inlines_yes,
     })
 }
 
@@ -353,12 +363,13 @@ fn compared(parts: Vec<Tied>) -> Result<Tied, String> {
 const PARTS: usize = 12;
 
 /// `text`, slean's log of functions and damaged copies, in at most [`PARTS`] parts of about one size. One starts
-/// at a function that says nothing of those before it: `was` in a log of damaged copies.
+/// at a function that says nothing of those before it: `was` in a log of damaged copies, `before` in one of functions with
+/// others' code in them.
 fn parts(text: &str) -> Vec<&str> {
-    let start = if text.starts_with("was ") {
-        "\nwas "
-    } else {
-        "\nfn "
+    let start = match text {
+        t if t.starts_with("was ") => "\nwas ",
+        t if t.starts_with("before ") => "\nbefore ",
+        _ => "\nfn ",
     };
     let size = text.len() / PARTS + 1;
     let mut parts = Vec::new();
@@ -441,6 +452,64 @@ fn functions_as_expected(path: &str, t: Result<Tied, String>) -> Result<String, 
     ))
 }
 
+/// The fewest functions of `Init`, on each path, that have others' code in the place of calls (4,869 just in time when this was
+/// written, 5,272 and 5,318 on the others), and the fewest damaged copies of them.
+const INLINED: [usize; 2] = [4_500, 10_000];
+
+/// The kinds of damage that both versions of the check of inlining accept in some function, since the code does the same with it: an
+/// argument whose parameter the callee doesn't use, the type of a result that is returned at once, and a variable that has another
+/// one's number where that isn't read. One of another kind is something new to look at.
+const HARMLESS: [&str; 6] = [
+    "in the callee, a variable given another's number",
+    "in the old code, a call with an argument erased",
+    "in the old code, a call with another type",
+    "in the old code, a call with another type (beyond the proof)",
+    "in the old code, a call with two arguments exchanged",
+    "in the old code, a variable given another's number",
+];
+
+/// The comparison of the checks on functions with others' code in the place of calls, and on damaged copies of them (`log` has
+/// `inline nothing: ` for each function as it is): the two agree, and refuse most of what is damaged; and the first check says yes to
+/// each function that was accepted and to those whose code it has, as the theorem asks.
+fn inlined_as_expected(path: &str, log: &Path, t: Result<Tied, String>) -> Result<String, String> {
+    let text = std::fs::read_to_string(log)
+        .map_err(|e| format!("{path}: no function was inlined: {}: {e}", log.display()))?;
+    let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
+    let (functions, right) = (count("inline nothing: "), count("inline nothing: yes"));
+    let accepted = |l: &str| {
+        Some(
+            l.strip_prefix("inline ")?
+                .strip_suffix(": yes")?
+                .to_string(),
+        )
+    };
+    let kinds: BTreeSet<String> = text.lines().filter_map(accepted).collect();
+    let new = |k: &&String| *k != "nothing" && !HARMLESS.contains(&k.as_str());
+    let new: Vec<&str> = kinds.iter().filter(new).map(|k| k.as_str()).collect();
+    if !new.is_empty() {
+        return Err(format!(
+            "{path}: the check of inlining accepts damage of a new kind: {}",
+            new.join("; ")
+        ));
+    }
+    let t = t?;
+    // (one that's refused undamaged comes without a certificate)
+    let damaged = (t.inlines + functions - right).checked_sub(functions);
+    let accepted = t.inlines_yes.checked_sub(right);
+    match (damaged, accepted) {
+        (Some(d), Some(a)) if functions >= INLINED[0] && d >= INLINED[1] && a * 4 <= d => {
+            Ok(format!(
+                "{path}: {functions} functions have others' code in the place of calls, {right} of them accepted; the two versions of \
+             the check agree on these and on {d} damaged copies, {a} accepted"
+            ))
+        }
+        _ => Err(format!(
+            "{path}: {functions} functions have others' code in the place of calls, and of {t:?} damaged copies the wrong number is \
+             accepted"
+        )),
+    }
+}
+
 /// The fewest promises put in on purpose in `Init` that are right, and that are wrong (39,193 and 39,797 when this was
 /// written): that a function takes or returns something held once, or that one it calls does, or that it changes an array which is
 /// held once. With fewer, or with none of one kind, the comparison would say little of the rules they need.
@@ -464,12 +533,13 @@ fn promises_as_expected(t: Result<Tied, String>) -> Result<String, String> {
 /// What slean's log `jit` tells of functions that the check refused, on `path`; an error unless they are as many
 /// as [`REFUSED`] has.
 fn refused(path: &str, log: &str) -> Result<String, String> {
-    const KINDS: [&str; 5] = [
+    const KINDS: [&str; 6] = [
         "with an object in the frame",
         "other functions",
         "with fewer counts",
         "loops",
         "writes into a freed cell",
+        "with others' code",
     ];
     let kind = |l: &str| {
         let made = |what: &str| l.starts_with(what) && l.contains(" refused: ");
@@ -479,6 +549,7 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
             made("counts: "),
             made("loop: "),
             made("reuse: "),
+            made("inline: "),
         ];
         is.iter().position(|is| *is)
     };
@@ -572,9 +643,11 @@ pub fn run(stock: &Path) -> Result<(), String> {
         let dump = dir.join(format!("{name}.dump"));
         let damage = dir.join(format!("{name}.damage"));
         let promises = dir.join(format!("{name}.promises"));
+        let inlined = dir.join(format!("{name}.inlined"));
         let mut cmd = Command::new(target.join("release").join("slean-ir"));
         let jit = dir.join(format!("{name}.log"));
         let mut log = format!("ir-dump={},jit={}", dump.display(), jit.display());
+        log += &format!(",ir-inline={}", inlined.display());
         if path == "exe" {
             log += &format!(",ir-damage={}", damage.display());
             log += &format!(",ir-promises={}", promises.display());
@@ -604,6 +677,10 @@ pub fn run(stock: &Path) -> Result<(), String> {
             red.push(format!("{name}: {e}"));
         }
         match functions_as_expected(path, tie(&checkers, &dump, &dir)) {
+            Ok(told) => println!("ir-ownership: {told}"),
+            Err(e) => red.push(e),
+        }
+        match inlined_as_expected(path, &inlined, tie(&checkers, &inlined, &dir)) {
             Ok(told) => println!("ir-ownership: {told}"),
             Err(e) => red.push(e),
         }
@@ -647,13 +724,14 @@ mod tests {
     /// so; other lines of the log count for nothing.
     #[test]
     fn a_refusal_more_or_less_than_the_number_fails() {
-        let log = |n: [usize; 5]| {
+        let log = |n: [usize; 6]| {
             let lines = [
                 "as it was (frame): M.f: why\n",
                 "as it was: M.f: why\n",
                 "counts: M.f refused: why\n",
                 "loop: M.f refused: why\nloop: M.g: shapes 1 2 any\n",
                 "reuse: M.f refused: why\nreuse: M.g: 2 cells\n",
+                "inline: M.f refused: why\n",
             ];
             lines
                 .iter()
@@ -772,6 +850,38 @@ mod tests {
         assert!(promises_as_expected(tied(&out(0, 0, 0))).is_err());
     }
 
+    /// spec 048 FR10: one difference between the two versions of the check of inlining fails, and so do too few functions, too few
+    /// damaged copies, a check that accepts them, and one that doesn't accept what the pass made.
+    #[test]
+    fn a_difference_from_the_proved_check_of_inlining_fails() {
+        let file = std::env::temp_dir().join(format!("slean-iro-inlined-{}", std::process::id()));
+        let with = |right: usize, asked: usize, yes: usize, differ: usize, kind: &str| {
+            let text = "inline nothing: yes\n".repeat(right) + "inline nothing: no why\n";
+            let text = text + "inline a call left out: no why\ninline " + kind + ": yes\n";
+            std::fs::write(&file, text).unwrap();
+            let out = format!(
+                "9 functions: 9 yes, 0 no, 0 not in the proof; 0 differ\n\
+                 inlining check: {asked} asked, {yes} yes, 3 refused by slean alone; {differ} differ\n"
+            );
+            inlined_as_expected("exe", &file, tied(&out))
+        };
+        let expected = |right, asked, yes, differ| with(right, asked, yes, differ, HARMLESS[1]);
+        let [n, copies] = INLINED;
+        let new = with(n, n + copies, n + 9, 0, "a call left out").unwrap_err();
+        assert!(new.contains("a new kind: a call left out"), "{new}");
+        assert!(expected(n, n + copies, n + 9, 0).is_ok());
+        assert!(
+            expected(n, n + copies, n + 9, 1)
+                .unwrap_err()
+                .contains("that of inlining on 1")
+        );
+        assert!(expected(n - 2, n - 2 + copies, n + 9, 0).is_err());
+        assert!(expected(n, n + copies - 1, n + 9, 0).is_err());
+        assert!(expected(n, n + copies, n + copies, 0).is_err());
+        assert!(expected(n, n + copies, n - 1, 0).is_err());
+        let _ = std::fs::remove_file(&file);
+    }
+
     /// spec 048 FR4: a log is compared whole when it is compared in parts.
     #[test]
     fn a_log_in_parts_is_the_whole_log() {
@@ -780,6 +890,10 @@ mod tests {
             (
                 "was fn f\nchange\nnew fn g\nmeets 0\nsays a change: yes\n",
                 "was ",
+            ),
+            (
+                "before fn f\nown yes\nafter fn f\ncert 0 0\ninline nothing: yes\n",
+                "before ",
             ),
         ] {
             for n in [1, 5, 1000] {

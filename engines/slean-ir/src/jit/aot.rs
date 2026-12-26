@@ -141,7 +141,7 @@ impl Laid {
             let id = self.object(jit, k)?;
             self.ids.push(id);
         }
-        Ok(value.map(|v| self.ground(v)))
+        Ok(value.map(|g| self.ground(g.value)))
     }
 
     /// `v`, whose object is laid out.
@@ -292,7 +292,7 @@ impl Words {
 /// names what it takes out of a function; [`JitEnv::is_closed_term`] says whether it is one. That of a name with macro
 /// scopes, an `initialize`'s, has them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for
 /// one has them before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
-pub(crate) fn named_as_closed_term(f: &Name) -> bool {
+pub fn named_as_closed_term(f: &Name) -> bool {
     use slean_base::names::Part;
     let closed = |part| matches!(part, Some(Part::Str(s)) if s.starts_with("_closed"));
     let mut before_scopes = f.parts();
@@ -1078,15 +1078,13 @@ fn compile_module(
     for c in &closure_copies {
         jit.declare_defined(c, Linkage::Local)?;
     }
-    // spec 015 FR23: small callees of this module inlined.
-    let module_fns: crate::code::FxSet<&Name> = info.decls.iter().collect();
     // spec 015 FR24, FR25: which parameters of the functions compiled together leave what they are given
     // untouched, for the constructors given only to those, which are kept on the stack.
     jit.promises = batch.unwrap_or_else(|| {
         let decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
         Arc::new(Promises::of(&decls, &|f| jit.called(f)))
     });
-    // Each function's body as the passes above left it, for `inline_calls_charging`.
+    // spec 015 FR23: small callees of this module inlined: each function's body as the passes above left it.
     let all_funcs_map: FxMap<&Name, &Arc<Decl>> = (funcs.iter())
         .map(|d| (d.decl().name(), d.decl()))
         .collect();
@@ -1098,22 +1096,15 @@ fn compile_module(
     // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
     let constants: crate::code::FxSet<_> = jit.unit().consts.keys().copied().collect();
     let persistent = |c: &Name| constants.contains(&intern(c));
+    let mut right = FxMap::default();
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
     for was in &funcs {
-        let callee = |f: &Name| -> Option<Arc<Decl>> {
-            if let Some(a) = all_funcs_map.get(f) {
-                return Some((*a).clone());
-            }
-            if !module_fns.contains(f) {
-                return None;
-            }
-            env.body(f)
-        };
+        let callee = |f: &Name| all_funcs_map.get(f).map(|d| (*d).clone());
         let mut pf = PreparedFn {
             now: was.clone(),
             alloc_charges: Default::default(),
         };
-        if let Some((d, charges)) = super::inline::inline_calls_charging(was.decl(), &callee)
+        if let Some((d, charges)) = jit.inlined(was, &callee, &mut right)
             && let Some(new) = jit.judge(was, Arc::new(d), Default::default())
         {
             (pf.now, pf.alloc_charges) = (new, charges);
@@ -1152,6 +1143,9 @@ fn compile_module(
                 && let Some(new) = jit.judge(&pf.now, Arc::new(d), pf.now.frame().clone())
             {
                 pf.now = new;
+                if let Some(new) = jit.answers_threaded(&pf.now) {
+                    pf.now = new;
+                }
             }
         }
     }
@@ -1192,8 +1186,9 @@ fn compile_module(
         })?;
     }
     define_literal_init(&mut jit, &info)?;
+    let mut late = Vec::new();
     for (phases, steps) in &plan {
-        init_fn(&mut jit, &info, steps, *phases)?;
+        late.extend(init_fn(&mut jit, &info, steps, *phases)?);
     }
     if info.is_module {
         legacy_init_fn(&mut jit, &info)?;
@@ -1235,6 +1230,13 @@ fn compile_module(
     // spec 015 FR54: `slean_ir_throw`, which slean's static runtime lacks, weakly: null there,
     // where the object's helper panics with the message.
     if let Some(id) = throw {
+        let s = product.function_symbol(id);
+        product.object.symbol_mut(s).weak = true;
+    }
+    // spec 023 FR120: the initializers of the modules that it begins beside its imports, weakly: a link can leave such a module out
+    // ([`crate::late_modules`]). The other initializers of the object may call one by the same name, and without asking whether it's
+    // there: the last of them asks for the same module's by a name that isn't weak ([`legacy_init_fn`]).
+    for id in late {
         let s = product.function_symbol(id);
         product.object.symbol_mut(s).weak = true;
     }
@@ -1567,6 +1569,24 @@ impl InitFn<'_, '_> {
         Ok(())
     }
 
+    /// [`InitFn::call_init`] where the program has `sym`, whose name has to be weak.
+    fn call_init_that_is_there(&mut self, sym: &str) -> FuncId {
+        let f = self.t.c_func(sym, &[types::I8], types::I64);
+        let sig = self.t.b.func.dfg.ext_funcs[f].signature;
+        let addr = self.t.b.ins().func_addr(types::I64, f);
+        let there = self.t.b.create_block();
+        let after = self.t.b.create_block();
+        self.t.b.ins().brif(addr, there, &[], after, &[]);
+        self.t.b.switch_to_block(there);
+        let c = self.t.b.ins().call_indirect(sig, addr, &[self.builtin]);
+        let res = self.t.b.inst_results(c)[0];
+        self.check(res);
+        self.t.dec(res, false);
+        self.t.b.ins().jump(after, &[]);
+        self.t.b.switch_to_block(after);
+        self.t.jit.funcs[sym]
+    }
+
     /// Calls the IO function `f` (an `[init]` initializer, no C parameters) for its result.
     fn call_io(&mut self, f: &Name) -> Result<ir::Value, String> {
         let decl = self
@@ -1891,13 +1911,14 @@ fn run_at_start(product: &mut cranelift_object::ObjectProduct, f: FuncId) -> Res
     added.map_err(|e| e.to_string())
 }
 
-/// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`), which does `steps` after the imports'.
+/// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`), which does `steps` after the imports'. It gives the initializers that it calls
+/// only where they're there: their names have to be weak.
 fn init_fn(
     jit: &mut Jit,
     info: &ModuleInfo,
     steps: &[Step],
     phases: IrPhases,
-) -> Result<(), String> {
+) -> Result<Vec<FuncId>, String> {
     let sym = module_init_fn_name(&info.name, info.package.as_deref(), phases);
     let flag = jit.declare_data(
         &format!("_slean_initialized_{sym}"),
@@ -1912,7 +1933,7 @@ fn init_fn(
         .m()
         .declare_function(&sym, Linkage::Export, &sig)
         .map_err(|e| format!("{sym}: {e}"))?;
-    // Imports of this phase, by their initializers' names.
+    // Imports of this phase, by their initializers' names, and what the run-time one initializes beside them.
     let imports: Vec<String> = info
         .imports
         .iter()
@@ -1928,6 +1949,9 @@ fn init_fn(
             module_init_fn_name(m, pkg.as_deref(), p)
         })
         .collect();
+    let beside = info.beside.iter().filter(|_| phases == IrPhases::Runtime);
+    let beside = beside.map(|(m, pkg)| module_init_fn_name(m, pkg.as_deref(), phases));
+    let mut late = Vec::new();
     let lean_init = if phases == IrPhases::Comptime {
         None
     } else if info.uses_lean && !Name::from(name!("Lean")).is_prefix_of(&info.name) {
@@ -1992,6 +2016,9 @@ fn init_fn(
             for i in &imports {
                 f.call_init(i)?;
             }
+            for i in beside {
+                late.push(f.call_init_that_is_there(&i));
+            }
             // `emitDeclInit`. (A constant made as data needs no code, and one another way sets is
             // computed when that ran.)
             for step in steps {
@@ -2042,7 +2069,7 @@ fn init_fn(
     jit.m().clear_context(&mut ctx);
     jit.ctx = ctx;
     jit.fctx = fctx;
-    Ok(())
+    Ok(late)
 }
 
 /// Emits the module-system module's `initialize_<pkg>_<Module>` for importers outside the

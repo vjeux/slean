@@ -139,7 +139,7 @@ impl FloatLit {
 /// `getFloatLit? e` and `getFloat32Lit? e` (v4.37.0's `src/Lean/Meta/LitValues.lean`).
 fn unsigned_float_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<FloatLit>> {
     if let Some(a) = match_app_meta(chk, e, name!("OfScientific.ofScientific"), 5) {
-        let ty = crate::funinfo::default_whnf(chk, a[0])?;
+        let ty = crate::typing::default_whnf(chk, a[0])?;
         let of = |chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit| {
             let name = C::static_name(chk, dotted);
             matches!(chk.st.expr_view(e), ExprView::Const(c, _) if c == name)
@@ -431,6 +431,7 @@ impl InstanceLevels {
 
     /// The levels of the instance tried now.
     pub(crate) fn tried<C: ArenaCtx>(self, chk: &mut Checker<'_, C>, n: u32) -> Vec<LevelId> {
+        chk.ctx.called(crate::beats::CANDIDATE_LEVEL * u64::from(n));
         (0..n)
             .map(|_| crate::synth::mk_fresh_level_mvar(chk))
             .collect()
@@ -495,6 +496,8 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
         let (n, ls) = (C::static_name(chk, dotted), chk.st.intern_levels(&[]));
         chk.st.mk_const(n, ls)
     };
+    // `match_expr e with`
+    let e = crate::inst_if_mvar_app(chk, e);
     let ExprView::Const(f, _) = chk.st.expr_view(chk.st.app_head(e)) else {
         return Ok(None);
     };

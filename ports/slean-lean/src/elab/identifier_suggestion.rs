@@ -676,7 +676,7 @@ pub fn hint_auto_implicit_failure(
     let same = &mut |x: &lean_types::lean::expr::Expr| {
         slean_leanobj::expr_eq::expr_eqv(x, exp).then_some(())
     };
-    if crate::data::data::persistent_array::find_map_ref(vars, same).is_none() {
+    if crate::data::data::persistent_array::find_map::<false, _, _>(vars, same).is_none() {
         return Ok(nil);
     }
     let name =

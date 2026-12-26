@@ -574,7 +574,7 @@ fn run_pass_manager_part(
     let given: HashSet<Name> = decls.iter().map(decl_name).collect();
     let declared = Rc::clone(declared);
     profileit_compiler(m, profiler_name, move |m| {
-        use crate::compiler::lcnf::arena::steps::WRITER;
+        use crate::compiler::lcnf::arena::steps::writer;
         use crate::core::rt::core_m::CoreOps as _;
         use lean_obj::Value as _;
         use lean_types::lean::compiler::lcnf::pass_manager::PassApi as _;
@@ -598,7 +598,7 @@ fn run_pass_manager_part(
                 )
             });
             let dumped = [phase, pass.phase_out()].map(to_purity) == [Purity::Pure; 2]
-                && WRITER.get().is_some_and(|w| w.begin(&state))
+                && writer().is_some_and(|w| w.begin(&state))
                 && pass_text.as_ref().is_some_and(|p| p.as_str() != "simp");
             let given_to_it = dumped.then(|| state.clone());
             let ds = crate::core::rt::trace::with_trace_node(
@@ -634,7 +634,7 @@ fn run_pass_manager_part(
             )?;
             pu = to_purity(pass.phase_out());
             state = ds;
-            if let (Some(before), Some(pass), Some(w)) = (given_to_it, pass_text, WRITER.get()) {
+            if let (Some(before), Some(pass), Some(w)) = (given_to_it, pass_text, writer()) {
                 w.end(m, pass.as_str(), phase, &before, &state);
             }
             // (before a pass keeps them for the functions that are compiled later)
@@ -696,7 +696,10 @@ fn refuse<T>(m: &mut CompilerM<'_>, why: &str) -> Res<T> {
 }
 
 /// The constants and functions that `let` values of `code` reference, in `Code.forM`'s pre-order.
-fn let_const_names(code: &lean_types::lean::compiler::lcnf::basic::Code, out: &mut Vec<Name>) {
+pub(crate) fn let_const_names(
+    code: &lean_types::lean::compiler::lcnf::basic::Code,
+    out: &mut Vec<Name>,
+) {
     use lean_types::lean::compiler::lcnf::basic::{
         CasesApi as _, CodeView, FunDeclApi as _, LetDeclApi as _, LetValueView,
     };
@@ -747,8 +750,12 @@ pub fn pass_manager_run(
     decl_names: &lean_obj::LArray<Name>,
     base_opts: lean_types::lean::data::options::Options,
 ) -> Res<()> {
-    let _casts = crate::compiler::lcnf::casts::of_this_run();
-    with_at_least_max_rec_depth(m, 8192, |m| run_body(m, decl_names, base_opts))
+    with_at_least_max_rec_depth(m, 8192, |m| {
+        crate::compiler::lcnf::copies::or_without(m, |m| {
+            let _casts = crate::compiler::lcnf::casts::of_this_run();
+            run_body(m, decl_names, base_opts.clone())
+        })
+    })
 }
 
 fn run_body(
@@ -973,6 +980,7 @@ fn run_body(
             }
         }
     }
+    crate::compiler::lcnf::casts::compiles(declared.iter().cloned().collect());
     let declared = Rc::new(declared.into_iter().collect());
     let decls = crate::compiler::lcnf::basic::mark_rec_decls(
         Purity::Pure,

@@ -454,6 +454,12 @@ fn mk_value_name(name: &str) -> String {
     format!("{name}_value")
 }
 
+lean_obj::import! {
+    /// spec 023 FR120: which of the modules imported in `env` a program has to initialize beside its imports without `meta`, where its
+    /// functions and constants call and close over what `uses` says of each (slean's).
+    fn slean_late_modules(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, uses: &LArray<lean_types::Prod<Name, LArray<Name>>>) -> LArray<Name> = "slean_late_modules";
+}
+
 impl Emit {
     /// `emitGroundDecl`.
     fn emit_ground_decl(
@@ -1809,15 +1815,56 @@ impl Emit {
         Ok(fns)
     }
 
+    /// spec 023 FR120: the imported modules that the run-time initializer has to initialize beside the imports without `meta`: code that can run
+    /// here reads a constant of theirs that nothing else sets. Lean's leaves them out: `meta import all` gives a module's code to what runs, too,
+    /// and each such constant is zero in the program.
+    fn modules_beside_the_imports(&self, m: &mut CompilerM<'_>) -> LArray<Name> {
+        let env = env_of(m);
+        let header = crate::env::environment::header(&env);
+        if !header.is_module() || !header.imports().iter().any(|i| i.is_meta()) {
+            return LArray::new();
+        }
+        let uses = self.local_decls.iter().map(|d| {
+            let mut used = Vec::new();
+            if let DeclValueView::Code { code } = d.view().value.view() {
+                crate::compiler::lcnf::main_decls::let_const_names(code, &mut used);
+            }
+            lean_types::Prod::new(decl_name(d).clone(), LArray::from_vec(used))
+        });
+        let uses = LArray::from_vec(uses.collect());
+        let opts = m.inner().ctx().to_cold().options().clone();
+        slean_late_modules(&env, &opts, &uses)
+    }
+
     /// `emitInitFn`.
     fn emit_init_fn(&mut self, m: &mut CompilerM<'_>, phases: IRPhases) -> Res<()> {
         let env = env_of(m);
         let imp_init_fns = self.import_init_fns(m, Some(phases))?;
+        let mut late_init_fns = Vec::new();
+        let mut uses_lean = uses_module_from(&env, LEAN.get());
+        if phases == IRPhases::Runtime {
+            for beside in self.modules_beside_the_imports(m).iter() {
+                // (all of `Lean` is initialized at once)
+                if crate::data::data::name::is_prefix_of(LEAN.get(), beside) {
+                    uses_lean = true;
+                    continue;
+                }
+                let pkg = crate::env::environment::get_module_idx_q(&env, beside);
+                let pkg = pkg.get().map_or(lean_types::Option::none(), |idx| {
+                    environment_get_module_package_by_idx_q(&env, idx)
+                });
+                let f = mk_module_initialization_function_name(beside.clone(), &pkg, phases);
+                // (a link can leave the module out: `late_modules.rs` of slean-ir)
+                self.emit_ln(&format!(
+                    "lean_object* {}(uint8_t builtin) __attribute__((weak));",
+                    f.as_str()
+                ));
+                late_init_fns.push(f.as_str().to_string());
+            }
+        }
         let lean_init_fn_q = if phases == IRPhases::Comptime {
             None
-        } else if uses_module_from(&env, LEAN.get())
-            && !crate::data::data::name::is_prefix_of(LEAN.get(), &self.mod_name)
-        {
+        } else if uses_lean && !crate::data::data::name::is_prefix_of(LEAN.get(), &self.mod_name) {
             Some("lean_initialize")
         } else {
             Some("lean_initialize_runtime_module")
@@ -1849,6 +1896,12 @@ impl Emit {
         for f in imp_init_fns {
             self.with_err_ret(&format!("{f}(builtin)"));
             self.emit_ln("lean_dec_ref(res);");
+        }
+        for f in late_init_fns {
+            self.emit_ln(&format!("if ({f}) {{"));
+            self.with_err_ret(&format!("{f}(builtin)"));
+            self.emit_ln("lean_dec_ref(res);");
+            self.emit_ln("}");
         }
         for decl in self.local_decls.clone() {
             if phases == IRPhases::All

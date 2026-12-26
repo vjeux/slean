@@ -3,9 +3,12 @@
 //! what to install where the host has none.
 
 use super::{Loaded, lean_lib_dir, lib_dirs, link_inputs, symbols};
+use crate::code::FxMap;
 use slean_base::install::Tool;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 /// A library that stock Lean ships.
 struct Bundled {
@@ -97,11 +100,14 @@ pub enum Asked<'a> {
     ByHand,
 }
 
-/// The host's compiler and what a link by it says of where libraries are.
+/// The host's compiler and what a link by it says of where libraries are. What it has found and read is kept: each name that no file of the link
+/// has, one of the C library's as well, is looked for in every library.
 struct Linker<'a> {
     cc: &'a str,
     args: &'a [String],
     dirs: Vec<PathBuf>,
+    found: RefCell<FxMap<String, Option<PathBuf>>>,
+    names: RefCell<FxMap<PathBuf, Option<Rc<BTreeSet<String>>>>>,
 }
 
 /// A part of a [`Bundled`] on this host.
@@ -112,7 +118,18 @@ enum Host {
     Lacks(Option<PathBuf>),
 }
 
-impl Linker<'_> {
+impl<'a> Linker<'a> {
+    fn new(cc: &'a str, args: &'a [String], dirs: Vec<PathBuf>) -> Linker<'a> {
+        let (found, names) = Default::default();
+        Linker {
+            cc,
+            args,
+            dirs,
+            found,
+            names,
+        }
+    }
+
     /// The file of the library `name`, which `-l` gives. (An error where the compiler can't be asked: then the link had its own.)
     fn file(&self, name: &str) -> Option<PathBuf> {
         let files = [
@@ -150,38 +167,50 @@ impl Linker<'_> {
 
     /// The file `name`, where the compiler finds it.
     fn found(&self, name: &str) -> Option<PathBuf> {
-        super::found(self.cc, &self.dirs, name).ok().flatten()
+        let mut found = self.found.borrow_mut();
+        let ask = || super::found(self.cc, &self.dirs, name).ok().flatten();
+        found.entry(name.to_string()).or_insert_with(ask).clone()
     }
 
-    /// The names that the shared library `file` asks for and finds in none of those that it loads. Nothing where one of these can't be read.
-    fn not_found_by(&self, file: &Path) -> BTreeSet<String> {
-        let Loaded::Shared(mut own, _) = super::load(file) else {
-            return BTreeSet::new();
+    /// The names that the library `file` has. `None` where nothing shows them: a script of the linker's.
+    fn names(&self, file: &Path) -> Option<Rc<BTreeSet<String>>> {
+        let mut names = self.names.borrow_mut();
+        let read = || match super::load(file) {
+            Loaded::Shared(unit, _) | Loaded::Object(unit) => Some(Rc::new(unit.defined)),
+            Loaded::Archive(members) => {
+                let all = members.into_iter().flat_map(|m| m.defined);
+                Some(Rc::new(all.collect()))
+            }
+            Loaded::Other => None,
         };
+        names.entry(file.to_path_buf()).or_insert_with(read).clone()
+    }
+
+    /// Whether the library `file` has `name`, if that can be told.
+    fn has(&self, file: &Path, name: &str) -> Option<bool> {
+        Some(self.names(file)?.contains(name))
+    }
+
+    /// Those of the names `asked` for by the shared library `file` that it finds in none of the libraries that it loads. Nothing where one of
+    /// these can't be read.
+    fn not_found_by(&self, file: &Path, asked: &BTreeSet<String>) -> BTreeSet<String> {
+        let mut asked = asked.clone();
         let (mut left, mut seen) = (super::loads(file).0, BTreeSet::new());
         while let Some(name) = left.pop() {
             if !seen.insert(name.clone()) {
                 continue;
             }
             let found = self.found(&name);
-            let Some((file, Loaded::Shared(unit, _))) =
-                found.map(|f| (super::load(&f), f)).map(|(l, f)| (f, l))
+            let Some((file, names)) = found
+                .and_then(|f| Some((self.names(&f)?, f)))
+                .map(|(n, f)| (f, n))
             else {
                 return BTreeSet::new();
             };
-            own.undefined.retain(|name| !unit.defined.contains(name));
+            asked.retain(|name| !names.contains(name));
             left.extend(super::loads(&file).0);
         }
-        own.undefined
-    }
-}
-
-/// Whether the library `file` has `name`. `None` where nothing shows what it has: a script of the linker's.
-fn has(file: &Path, name: &str) -> Option<bool> {
-    match super::load(file) {
-        Loaded::Shared(unit, _) | Loaded::Object(unit) => Some(unit.defined.contains(name)),
-        Loaded::Archive(members) => Some(members.iter().any(|m| m.defined.contains(name))),
-        Loaded::Other => None,
+        asked
     }
 }
 
@@ -214,7 +243,9 @@ fn helps<'a>(
         let part = |name: &str| {
             (0..hosts.len()).find_map(|at| {
                 let host = match hosts.get(at) {
-                    Some(Host::Has(Some(file), _) | Host::Lacks(Some(file))) => has(file, name),
+                    Some(Host::Has(Some(file), _) | Host::Lacks(Some(file))) => {
+                        linker.has(file, name)
+                    }
                     _ => None,
                 };
                 let is_its = host.unwrap_or_else(|| library.looks_like(at, name));
@@ -300,24 +331,26 @@ pub(super) fn of_a_link(cc: &str, args: &[String], asked: Asked<'_>) -> Option<S
         return None;
     }
     let link = link_inputs(&args, &lean_lib_dir(&args)?, is_a_program);
-    let all = symbols(&link, &link.load());
-    let dirs = lib_dirs(&args);
-    let linker = Linker {
-        cc,
-        args: &args,
-        dirs,
-    };
+    let loaded = link.load();
+    let all = symbols(&link, &loaded);
+    let linker = Linker::new(cc, &args, lib_dirs(&args));
     // (what the link has of the system's libraries wasn't read: another one than Lean's can have the names. Lean's own are in Lean's libraries.)
     let others: Vec<PathBuf> = link
         .libraries
         .iter()
         .filter_map(|l| linker.file(l))
         .collect();
-    let is_there =
-        |name: &&str| name.starts_with("l_") || others.iter().any(|f| has(f, name) == Some(true));
+    let is_there = |name: &&str| {
+        name.starts_with("l_") || others.iter().any(|f| linker.has(f, name) == Some(true))
+    };
     // (of a program the linker says it, too, where a shared library lacks a name)
-    let named = link.inputs.iter().filter(|_| is_a_program);
-    let of_libraries: Vec<_> = named.map(|i| linker.not_found_by(&i.path)).collect();
+    let named = link.inputs.iter().zip(&loaded).filter(|_| is_a_program);
+    let of_libraries: Vec<_> = named
+        .filter_map(|(i, l)| match l {
+            Loaded::Shared(unit, _) => Some(linker.not_found_by(&i.path, &unit.undefined)),
+            _ => None,
+        })
+        .collect();
     let missing = all.undefined.iter().chain(of_libraries.iter().flatten());
     let missing: Vec<&str> = missing
         .filter(|n| !all.defined.contains(*n))
@@ -355,11 +388,7 @@ pub fn of_a_load(cc: &str, said: &str) -> Option<String> {
         .map(|w| w.trim_end_matches(':'));
     let is_a_library = |w: &&str| w.ends_with(std::env::consts::DLL_SUFFIX) && w.contains('/');
     let library = words.filter(is_a_library).next_back().map(Path::new);
-    let linker = Linker {
-        cc,
-        args: &[],
-        dirs: Vec::new(),
-    };
+    let linker = Linker::new(cc, &[], Vec::new());
     // (one that it's linked with is no help)
     let linked = library.map(|l| super::loads(l).0).unwrap_or_default();
     let linked: Vec<String> = linked.iter().map(|l| format!(":{l}")).collect();
@@ -418,11 +447,7 @@ mod tests {
         fn says(&self, missing: &[&str], named: &[&str], asked: Asked<'_>) -> Option<String> {
             let named: Vec<String> = named.iter().map(|l| l.to_string()).collect();
             let cc = self.at("cc");
-            let linker = Linker {
-                cc: &cc,
-                args: &[],
-                dirs: Vec::new(),
-            };
+            let linker = Linker::new(&cc, &[], Vec::new());
             helps(&linker, &named, missing.iter().copied(), asked)
         }
     }
@@ -515,6 +540,21 @@ mod tests {
         let begins = "`uv_version` is part of libuv, which slean doesn't ship. libuv's files for linking aren't installed on this machine. ";
         assert!(says.starts_with(begins), "{says}");
         assert_eq!(by_hand("uv_mine"), None);
+    }
+
+    /// spec 035 FR48: a library is looked for and read once, however many names no file of a link has. (Until Dec 26, 2026 each of them read
+    /// each library again: a link of Veil's said nothing for 178 s.)
+    #[test]
+    fn a_library_is_read_once_for_all_that_a_link_lacks() {
+        let host = AHost::with(&[CRYPTO]);
+        let cc = host.at("cc");
+        let linker = Linker::new(&cc, &[], Vec::new());
+        let file = linker.file("crypto").expect("the host's");
+        assert_eq!(linker.has(&file, "SHA256"), Some(true));
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(linker.file("crypto").as_ref(), Some(&file));
+        assert_eq!(linker.has(&file, "EVP_KDF_fetch"), Some(true));
+        assert_eq!(linker.has(&file, "helper"), Some(false));
     }
 
     /// spec 035 FR48: what a program's shared library asks for and finds in none of those that it loads, a link of the program lacks, too.

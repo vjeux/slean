@@ -28,6 +28,10 @@ mod cxx;
 mod damaged;
 mod directories;
 mod each_input;
+#[cfg(target_os = "linux")]
+mod few_mappings;
+#[cfg(target_os = "linux")]
+mod few_processes;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
@@ -35,6 +39,8 @@ mod imports_again;
 mod killed_build;
 #[cfg(unix)]
 mod killed_compiler;
+#[cfg(unix)]
+mod late_modules;
 #[cfg(unix)]
 mod leanc_commands;
 mod left_tasks;
@@ -75,6 +81,7 @@ mod taken_back;
 mod taken_over;
 mod traces;
 mod unsafe_code;
+mod walk_below;
 mod which_lean;
 
 /// How many characters the name of a module may have that isn't a `module`, for stock Lake to build it on a disk whose names have up to
@@ -1821,8 +1828,8 @@ fn step_35(check: &Check) -> Result<(), String> {
     }
     // A dependency whose library precompiles its modules, its release built by Lake's own build
     // (per-module `.so` files and their hashes, no library-level one): fetched, stripped and
-    // marked natively too. `Dep2.A` is the release's; `Dep2`, which loads its code, is built here once
-    // (spec 031 FR18), as is the root's, and then nothing is.
+    // marked natively too. Both modules are the release's, `Dep2`, which loads the other's code, too (spec 031 FR18). The root's is
+    // built, once.
     let pc_dep = bc.join("dep2");
     self::write(
         &pc_dep.join("lakefile.toml"),
@@ -1876,8 +1883,7 @@ fn step_35(check: &Check) -> Result<(), String> {
         });
     if pc_own_build.code != 0
         || pc.code != 0
-        || count(&pc, "Built Dep2 (") != 1
-        || count(&pc, "Built Dep2.A") != 0
+        || count(&pc, "Built Dep2") != 0
         || count(&pc, "Built R") != 1
         || pc_again.code != 0
         || count(&pc_again, "Built ") != 0
@@ -8004,6 +8010,51 @@ fn step_161(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 162 of [`run`].
+#[cfg(unix)]
+fn step_162(check: &Check) -> Result<(), String> {
+    // 162. Constants of a module that's there by `meta import all` alone (spec 023 FR120): see [`late_modules`].
+    let dir = check.scratch.join("late-modules");
+    let wrong = late_modules::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        162,
+        "a program has the constants of a module that it uses by `meta import all` alone, and begins no other (spec 023 FR120)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 163 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_163(check: &Check) -> Result<(), String> {
+    // 163. More modules than a process may have mappings (spec 010 FR93): see [`few_mappings`].
+    let dir = check.scratch.join("few-mappings");
+    let wrong = few_mappings::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        163,
+        "a build of 6,000 modules stays within the 6,000 mappings that a process is allowed (spec 010 FR93)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 165 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_165(check: &Check) -> Result<(), String> {
+    // 165. A build that may have few threads and processes (spec 031 FR144): see [`few_processes`].
+    let dir = check.scratch.join("few-processes");
+    let wrong = few_processes::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        165,
+        "a module that the system refuses a thread or a process runs again beside fewer others (spec 031 FR144)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8098,6 +8149,20 @@ fn step_111_too(check: &Check) -> Result<(), String> {
         "a user's function runs its own code, whatever else has its name or the one it is exported under (spec 003 FR25)",
         names_wrong.is_empty(),
         names_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 164 of [`run`].
+fn step_164(check: &Check) -> Result<(), String> {
+    // 164. What Lake gives a module of those below it (spec 031 FR143): see [`walk_below`].
+    let dir = check.scratch.join("walk-below");
+    let wrong = walk_below::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        164,
+        "a module is given what stock Lake gives it of the modules below it, whichever ways lead there (spec 031 FR143)",
+        wrong.is_empty(),
+        wrong.join("\n"),
     );
     Ok(())
 }
@@ -8538,6 +8603,7 @@ const STEPS: &[Step] = &[
     (147, step_147),
     (148, step_148),
     (149, step_149),
+    (164, step_164),
     (150, step_150),
     #[cfg(target_os = "linux")]
     (151, step_151),
@@ -8558,8 +8624,14 @@ const STEPS: &[Step] = &[
     (160, step_160),
     #[cfg(target_os = "linux")]
     (161, step_161),
+    #[cfg(unix)]
+    (162, step_162),
+    #[cfg(target_os = "linux")]
+    (165, step_165),
     (131, step_131),
     (139, step_139),
+    #[cfg(target_os = "linux")]
+    (163, step_163),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

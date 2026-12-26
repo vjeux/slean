@@ -142,6 +142,10 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 1, Merge),
     ),
     (
+        "oracle goal-fuzz --strict --no-latest --slean {lean} --seed {seed}",
+        Full(Lean, 2, Cycle),
+    ),
+    (
         "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 64",
         Full(Lean, 12, Merge),
     ),
@@ -603,6 +607,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // alone ends (spec 040 FR125).
     ("mutant-fuzz", ".lean: stack overflow: "),
     ("mutant-fuzz", ".lean: INTERNAL PANIC: "),
+    // (a `sorry` for the proof that a place is in an array: the code reads behind it)
+    ("mutant-fuzz", ".lean: ended by a signal: "),
     (
         "mutant-fuzz",
         ".lean: a check of slean's own failed: libc++abi: ",
@@ -650,6 +656,10 @@ struct Record {
     #[serde(default)]
     tree: String,
     lean: String,
+    /// The version of Lean whose sources (`target/lean4`) its checks read (spec 004 FR90). None in one from before that was asked, or of checks that ran
+    /// without a toolchain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sources: Option<String>,
     /// Whether it's of the checks that a landing waits for, with a toolchain that isn't built as a release is: a file of its
     /// own, `<commit>.landing.json`.
     #[serde(default)]
@@ -688,6 +698,7 @@ impl Record {
                 commit: commit.to_string(),
                 tree: files_of(root, commit).unwrap_or_default(),
                 lean: slean_base::lean_release::VERSION.to_string(),
+                sources: None,
                 landing,
                 found: BTreeMap::new(),
             })
@@ -708,6 +719,51 @@ impl Record {
         let at = Record::at(root, &self.commit, self.landing);
         let text = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
         std::fs::write(&at, text).map_err(|e| format!("{}: {e}", at.display()))
+    }
+}
+
+/// What an earlier run said of some checks, taken out of the records of a commit until the next one has been read ([`forget`]).
+pub(crate) struct Forgotten(Vec<(bool, String, Found)>);
+
+/// Takes what's said of `rows` out of the records of `commit` that lie here ([`found_in`]). What random numbers found stays there for a check that's given none: it's
+/// asked with the same ones (`--again`).
+pub(crate) fn forget(
+    root: &Path,
+    commit: &str,
+    rows: &[(String, Option<u64>)],
+) -> Result<Forgotten, String> {
+    let mut taken = vec![];
+    for landing in [false, true] {
+        let Some(mut record) = Record::of_file(&Record::at(root, commit, landing), commit) else {
+            continue;
+        };
+        let goes = |row: &str, f: &Found| {
+            let mut asked = rows.iter().filter(|(r, _)| *r == without_counting(row));
+            asked.any(|(_, seed)| seed.is_some() || f.right || f.seed.is_none())
+        };
+        let all = std::mem::take(&mut record.found);
+        let (goes, stays): (Vec<_>, Vec<_>) = all.into_iter().partition(|(row, f)| goes(row, f));
+        record.found = stays.into_iter().collect();
+        if !goes.is_empty() {
+            record.write(root)?;
+        }
+        taken.extend(goes.into_iter().map(|(row, f)| (landing, row, f)));
+    }
+    Ok(Forgotten(taken))
+}
+
+impl Forgotten {
+    /// Puts back what nobody has said anything of since: an answer that a commit has isn't lost by a run that ended before it had one.
+    pub(crate) fn put_back(self, root: &Path, commit: &str) -> Result<(), String> {
+        for (landing, row, f) in self.0 {
+            let mut record = Record::read(root, commit, landing);
+            let is_it = |r: &String| without_counting(r) == without_counting(&row);
+            if !record.found.keys().any(is_it) {
+                record.found.insert(row, f);
+                record.write(root)?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -1485,7 +1541,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 37] = [
+const HOLD: [(&str, u64); 38] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1498,6 +1554,7 @@ const HOLD: [(&str, u64); 37] = [
     ),
     ("oracle elab-fuzz", 48),
     ("oracle meta-fuzz", 48),
+    ("oracle goal-fuzz", 128),
     ("oracle soundness-corpus", 20),
     ("--filter .scenario", 180),
     ("--filter (.slean,", 130),
@@ -1775,6 +1832,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let start = Instant::now();
     println!("full-check of {commit}, Lean {}", record.lean);
+    // (those of another version answer with that one's tests: spec 004 FR90)
+    let sources = || crate::tcb::lean_sources(&root).map_err(|e| format!("full-check: {e}"));
+    if !without {
+        record.sources = Some(sources()?);
+    }
     let given = args.value("toolchain").map(Path::new);
     let fits = |dir: &Path| match landing {
         true => crate::tcb::made_of(dir, &root, false),
@@ -1814,6 +1876,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             return Err(format!(
                 "full-check: {row}, or a check beside it: {changed}. No check counts that ran after that"
             ));
+        }
+        if !without {
+            sources()
+                .map_err(|e| format!("{e}. It wasn't so before {row}, which doesn't count"))?;
         }
         println!("{}", line(row, &found));
         let mut record = record.lock().unwrap();
@@ -2473,6 +2539,7 @@ mod tests {
             commit: commit.into(),
             tree: files_of(w, commit).unwrap(),
             lean: "4.0.0".into(),
+            sources: None,
             landing,
             found: found.collect(),
         };
@@ -2727,10 +2794,13 @@ mod tests {
         let second = release(&next, &format!("\"{answers}\""));
         let there = BTreeSet::from([first.clone()]);
         let says = |commit: &str| as_its_twin(&w, commit, &there);
-        // each line of what's a release's own is one of the table (a branch whose official Lean writes no exports has none for them)
-        let is_there = |row: &str| TABLE.iter().any(|(line, _)| *line == row);
+        // each line of what's a release's own is one that a release waits for (a branch whose official Lean writes no exports runs none for them)
+        let is_there = |row: &str| rows(|when| when != Main).any(|(_, listed, _)| listed == row);
         let (own, gone): (Vec<&str>, Vec<&str>) = OF_ITS_OWN.iter().partition(|r| is_there(r));
-        assert!(gone.is_empty() || gone == ["export-diff"] && !is_there("oracle arena"));
+        // (nor does the arena run there, whose files are exports)
+        let is_an_arena = |(_, listed, _): (_, &str, _)| listed.starts_with("oracle arena ");
+        let has_exports = rows(|when| when != Main).any(is_an_arena);
+        assert!(gone.is_empty() || gone == ["export-diff"] && !has_exports);
         let own: Vec<(&str, bool)> = own.into_iter().map(|row| (row, true)).collect();
         let e = says(&second).unwrap_err();
         let all = format!("{} place(s)", own.len());
@@ -2949,8 +3019,14 @@ mod tests {
             crashes("mutant-fuzz --slean {lean}", &format!("{at}: {how}: x\n")).len()
         };
         let abi = "a check of slean's own failed: libc++abi";
-        let ends = ["stack overflow", "INTERNAL PANIC", abi, "Rust panic"];
-        assert_eq!(ends.map(of), [0, 0, 0, 1]);
+        let ends = [
+            "stack overflow",
+            "INTERNAL PANIC",
+            abi,
+            "ended by a signal",
+            "Rust panic",
+        ];
+        assert_eq!(ends.map(of), [0, 0, 0, 0, 1]);
         let found = Found {
             right: false,
             said: "1 process(es) crashed".into(),

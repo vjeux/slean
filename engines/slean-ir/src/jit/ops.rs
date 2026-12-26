@@ -10,6 +10,7 @@ use cranelift_codegen::ir::{
     types,
 };
 
+use super::divisor::Divisor;
 use super::{NOTRAP, Translator};
 use crate::abi::LEAN_MAX_SMALL_NAT;
 use crate::c_fn::{
@@ -25,6 +26,10 @@ pub(super) enum Code {
     ToFloat(Word, Float),
     ToOther(Float),
     Scalars(ir::Type, ScalarsOp),
+    /// `Land`, `Lor` and `Xor` of two natural numbers.
+    NatBits(NatOp),
+    /// The two kinds of quotients and remainders of two integers.
+    IntDivision(IntOp),
     Other(fn(&mut Translator<'_, '_>, &Args) -> ir::Value),
 }
 
@@ -90,7 +95,11 @@ pub(crate) fn gives_a_bit(f: CFn) -> bool {
         CFn::Word(_, op) => matches!(op, WordOp::DecEq | WordOp::DecLt | WordOp::DecLe),
         CFn::Float(_, op) => matches!(op, FloatOp::Beq | FloatOp::DecLt | FloatOp::DecLe),
         CFn::Nat(op) => matches!(op, NatOp::DecEq | NatOp::DecLt | NatOp::DecLe),
-        CFn::Int(op) => matches!(op, IntOp::DecEq | IntOp::DecLt | IntOp::DecLe),
+        CFn::Int(op) => match op {
+            IntOp::DecEq | IntOp::DecLt | IntOp::DecLe | IntOp::DecNonneg => true,
+            IntOp::Add | IntOp::Sub | IntOp::Mul | IntOp::Neg | IntOp::NegSuccOfNat => false,
+            IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod => false,
+        },
         CFn::String(op) => op == StringOp::DecEq,
         // (`OfBool` hands its operand on, which is for that one to say)
         CFn::Convert(..) | CFn::OfBool(_) | CFn::MixHash => false,
@@ -112,8 +121,13 @@ pub(super) fn nat_comparison(op: NatOp) -> (IntCC, &'static str) {
 /// Which arguments of `f` its machine code tests to be small numbers, for its fast path.
 pub(super) fn tested(f: CFn) -> &'static [usize] {
     match f {
+        CFn::Nat(NatOp::Pred | NatOp::Abs) => &[0],
+        // (it takes its number: nothing behind counts that)
+        CFn::Nat(NatOp::ToInt) => &[],
         CFn::Nat(_) if has_machine_code(f) => &[0, 1],
         CFn::Int(IntOp::Add | IntOp::Sub | IntOp::Mul) => &[0, 1],
+        CFn::Int(IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod) => &[0, 1],
+        CFn::Int(IntOp::Neg | IntOp::DecNonneg) => &[0],
         CFn::Int(IntOp::DecEq | IntOp::DecLt | IntOp::DecLe) => &[0, 1],
         CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed) => &[2],
         CFn::Array(ArrayOp::Set) => &[1],
@@ -147,17 +161,13 @@ pub(super) fn code(f: CFn) -> Option<Code> {
             NatOp::DecEq => |t, a| t.nat_cmp(NatOp::DecEq, a[0], a[1], a.small()),
             NatOp::DecLt => |t, a| t.nat_cmp(NatOp::DecLt, a[0], a[1], a.small()),
             NatOp::DecLe => |t, a| t.nat_cmp(NatOp::DecLe, a[0], a[1], a.small()),
-            NatOp::Pow
-            | NatOp::Gcd
-            | NatOp::Land
-            | NatOp::Lor
-            | NatOp::Xor
-            | NatOp::Shl
-            | NatOp::Shr
-            | NatOp::Log2
-            | NatOp::Pred
-            | NatOp::ToInt
-            | NatOp::Abs => return None,
+            NatOp::Land | NatOp::Lor | NatOp::Xor => return Some(Code::NatBits(op)),
+            NatOp::Shr => |t, a| t.nat_shr(a[0], a[1], a.known(0), a.known(1)),
+            NatOp::Pred => |t, a| t.nat_pred(a[0], a.known(0)),
+            NatOp::Abs => |t, a| t.nat_abs(a[0]),
+            // (`lean.h` has only the runtime's functions of these)
+            NatOp::Pow | NatOp::Gcd | NatOp::Shl | NatOp::Log2 => return None,
+            NatOp::ToInt => |t, a| t.nat_to_int(a[0]),
         },
         // spec 015 FR27: `lean.h`'s small-integer fast paths.
         CFn::Int(op) => match op {
@@ -165,7 +175,12 @@ pub(super) fn code(f: CFn) -> Option<Code> {
             IntOp::Sub => |t, a| t.int_arith(a[0], a[1], IntArith::Sub),
             IntOp::Mul => |t, a| t.int_arith(a[0], a[1], IntArith::Mul),
             IntOp::Neg => |t, a| t.int_neg(a[0]),
-            IntOp::DecEq => |t, a| t.int_cmp(a[0], a[1], IntCC::Equal, "lean_int_big_eq"),
+            // (the box of a small integer is its only one, so that C compares the words)
+            IntOp::DecEq => |t, a| {
+                t.nat_binop(a[0], a[1], types::I8, "lean_int_big_eq", |t, a, b| {
+                    t.b.ins().icmp(IntCC::Equal, a, b)
+                })
+            },
             IntOp::DecLt => |t, a| {
                 let lt = IntCC::SignedLessThan;
                 t.int_cmp(a[0], a[1], lt, "lean_int_big_lt")
@@ -174,12 +189,12 @@ pub(super) fn code(f: CFn) -> Option<Code> {
                 let le = IntCC::SignedLessThanOrEqual;
                 t.int_cmp(a[0], a[1], le, "lean_int_big_le")
             },
-            IntOp::Div
-            | IntOp::Mod
-            | IntOp::EDiv
-            | IntOp::EMod
-            | IntOp::NegSuccOfNat
-            | IntOp::DecNonneg => return None,
+            IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod => {
+                return Some(Code::IntDivision(op));
+            }
+            IntOp::DecNonneg => |t, a| t.int_nonneg(a[0]),
+            // (three functions one after another, for a number below 0 that's written down)
+            IntOp::NegSuccOfNat => return None,
         },
         CFn::Array(op) => match op {
             ArrayOp::GetSize => |t, a| {
@@ -302,6 +317,8 @@ impl Translator<'_, '_> {
             Code::ToOther(Float::F64) => self.b.ins().fdemote(types::F32, args[0]),
             Code::ToOther(Float::F32) => self.b.ins().fpromote(types::F64, args[0]),
             Code::Scalars(ty, op) => self.scalar_array(ty, op, args),
+            Code::NatBits(op) => self.nat_bits(op, args[0], args[1], args.small()),
+            Code::IntDivision(op) => self.int_divide(op, args[0], args[1]),
             Code::Other(code) => code(self, args),
         }
     }
@@ -753,7 +770,7 @@ impl Translator<'_, '_> {
 
     /// [`Self::nat_binop`] without the test of an operand that is known to be a scalar (`small`, [`Self::scalars`]),
     /// and only `fast` where both are.
-    fn nat_binop_known(
+    pub(super) fn nat_binop_known(
         &mut self,
         a: ir::Value,
         b: ir::Value,
@@ -860,6 +877,199 @@ impl Translator<'_, '_> {
         })
     }
 
+    /// `lean_nat_land`, `lean_nat_lor`, `lean_nat_lxor`: of the boxes, whose tags the first two leave where they are.
+    fn nat_bits(&mut self, op: NatOp, a: ir::Value, b: ir::Value, small: [bool; 2]) -> ir::Value {
+        let slow = match op {
+            NatOp::Land => "lean_nat_big_land",
+            NatOp::Lor => "lean_nat_big_lor",
+            NatOp::Xor => "lean_nat_big_xor",
+            _ => unreachable!("no operation on bits"),
+        };
+        self.nat_binop_known(a, b, small, types::I64, slow, |t, a, b| match op {
+            NatOp::Land => t.b.ins().band(a, b),
+            NatOp::Lor => t.b.ins().bor(a, b),
+            _ => {
+                let r = t.b.ins().bxor(a, b);
+                t.b.ins().bor_imm_u(r, 1)
+            }
+        })
+    }
+
+    /// `lean_nat_shiftr`: `x >> k`, and 0 for `k` of 64 and more.
+    fn nat_shr(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
+        let small = [ka.small, kb.small];
+        // The number's box moved by `k` has `x >> k` where a box has its number: only the tag is put back.
+        self.nat_binop_known(a, b, small, types::I64, "lean_nat_big_shiftr", |t, a, b| {
+            if let Some(k) = kb.literal.filter(|k| *k < 64) {
+                let r = t.b.ins().ushr_imm_u(a, k as i64);
+                return t.b.ins().bor_imm_u(r, 1);
+            }
+            let k = t.unbox_small(b);
+            let r = t.b.ins().ushr(a, k);
+            let r = t.b.ins().bor_imm_u(r, 1);
+            let zero = t.b.ins().iconst(types::I64, 1);
+            let within = t.b.ins().icmp_imm_u(IntCC::UnsignedLessThan, k, 64);
+            t.b.ins().select(within, r, zero)
+        })
+    }
+
+    /// `lean_nat_pred`: `lean_nat_sub(n, lean_box(1))`.
+    fn nat_pred(&mut self, a: ir::Value, ka: Known) -> ir::Value {
+        let one = self.b.ins().iconst(types::I64, 3);
+        let known = Known {
+            small: true,
+            literal: Some(1),
+        };
+        self.nat_sub(a, one, ka, known)
+    }
+
+    /// `lean_nat_abs`: a small integer without its sign is a small number. Of another one as `lean.h` has it: negated where it's below 0,
+    /// and counted once more where it isn't, for the runtime's `lean_big_int_to_nat` takes the object that it's given.
+    fn nat_abs(&mut self, a: ir::Value) -> ir::Value {
+        let small = |t: &mut Self| {
+            let x = t.int_word(a);
+            let n = t.b.ins().iabs(x);
+            let n = t.b.ins().uextend(types::I64, n);
+            t.box_usize_small(n)
+        };
+        self.where_small(&[(a, false)], types::I64, small, |t| {
+            let two = [types::I64; 2];
+            let zero = t.b.ins().iconst(types::I64, 1);
+            let below = t.call_c("lean_int_big_lt", &[a, zero], &two, types::I8);
+            let [negate, keep, object, join] = std::array::from_fn(|_| t.b.create_block());
+            let i = t.b.append_block_param(object, types::I64);
+            let r = t.b.append_block_param(join, types::I64);
+            for b in [negate, keep, object, join] {
+                t.b.set_cold_block(b);
+            }
+            t.b.ins().brif(below, negate, &[], keep, &[]);
+            t.b.switch_to_block(negate);
+            let v = t.call_c("lean_int_big_neg", &[a], &two[1..], types::I64);
+            let small = t.b.ins().band_imm_u(v, 1);
+            t.b.ins()
+                .brif(small, join, &[v.into()], object, &[v.into()]);
+            t.b.switch_to_block(keep);
+            t.cold_code(|t| t.inc(a, 1, false));
+            t.b.ins().jump(object, &[a.into()]);
+            t.b.switch_to_block(object);
+            let n = t.call_c("lean_big_int_to_nat", &[i], &two[1..], types::I64);
+            t.b.ins().jump(join, &[n.into()]);
+            t.b.switch_to_block(join);
+            r
+        })
+    }
+
+    /// `lean_nat_to_int`, which takes its number: that is the integer, but where it's small and more than a small integer can be.
+    fn nat_to_int(&mut self, a: ir::Value) -> ir::Value {
+        // (one comparison for nearly all; an object may lie anywhere, and is given back as well)
+        let most = self
+            .b
+            .ins()
+            .iconst(types::I64, (i64::from(i32::MAX) << 1) | 1);
+        let fits = self.b.ins().icmp(IntCC::UnsignedLessThanOrEqual, a, most);
+        let other = self.b.create_block();
+        let large = self.b.create_block();
+        let join = self.b.create_block();
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.set_cold_block(other);
+        self.b.set_cold_block(large);
+        self.b.ins().brif(fits, join, &[a.into()], other, &[]);
+        self.b.switch_to_block(other);
+        let scalar = self.b.ins().band_imm_u(a, 1);
+        self.b.ins().brif(scalar, large, &[], join, &[a.into()]);
+        self.b.switch_to_block(large);
+        let n = self.unbox_small(a);
+        let v = self.call_c("lean_big_size_t_to_int", &[n], &[types::I64], types::I64);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_int_dec_nonneg`.
+    fn int_nonneg(&mut self, a: ir::Value) -> ir::Value {
+        self.where_small(
+            &[(a, false)],
+            types::I8,
+            |t| {
+                let x = t.int_word(a);
+                let not_below = IntCC::SignedGreaterThanOrEqual;
+                t.b.ins().icmp_imm_s(not_below, x, 0)
+            },
+            |t| t.call_c("lean_int_big_nonneg", &[a], &[types::I64], types::I8),
+        )
+    }
+
+    /// The 32 bits of the small integer `v`.
+    fn int_word(&mut self, v: ir::Value) -> ir::Value {
+        let v = self.unbox_small(v);
+        self.b.ins().ireduce(types::I32, v)
+    }
+
+    /// The quotient or remainder `op` of two integers: the one that rounds to 0 (`lean_int_div`, `lean_int_mod`), or the one whose remainder
+    /// isn't below 0 (`lean_int_ediv`, `lean_int_emod`). By 0 a quotient is 0, and a remainder the dividend.
+    ///
+    /// Two small ones take one division of 32-bit words without a sign, by `|y|`. What rounds to 0 divides `|x|`, and the sign goes on
+    /// afterwards. The other kind divides `x`, or `-1 - x` where `x` is below 0: with the quotient `q` and the remainder `r` of that,
+    /// `x` is `|y|` times `-1 - q`, and `|y| - 1 - r` more. `-1 - n` is `n` with its bits turned round, as `sign`, all ones, does it.
+    fn int_divide(&mut self, op: IntOp, a: ir::Value, b: ir::Value) -> ir::Value {
+        let (slow, quotient) = match op {
+            IntOp::Div => ("lean_int_big_div", true),
+            IntOp::Mod => ("lean_int_big_mod", false),
+            IntOp::EDiv => ("lean_int_big_ediv", true),
+            IntOp::EMod => ("lean_int_big_emod", false),
+            _ => unreachable!("no division"),
+        };
+        let to_zero = matches!(op, IntOp::Div | IntOp::Mod);
+        self.nat_binop(a, b, types::I64, slow, |t, a, b| {
+            let (x, y) = (t.int_word(a), t.int_word(b));
+            let by_zero = match quotient {
+                true => t.b.ins().iconst(types::I64, 1),
+                false => a,
+            };
+            let divide = t.b.create_block();
+            let join = t.b.create_block();
+            let r = t.b.append_block_param(join, types::I64);
+            t.b.ins().brif(y, divide, &[], join, &[by_zero.into()]);
+            t.b.switch_to_block(divide);
+            let d = t.b.ins().iabs(y);
+            let sign = t.b.ins().sshr_imm_u(x, 31);
+            let n = match to_zero {
+                true => t.b.ins().iabs(x),
+                false => t.b.ins().bxor(x, sign),
+            };
+            let v = if quotient {
+                let q = t.b.ins().udiv(n, d);
+                // (2^31, of the least one by -1, is none that's small)
+                let (q, signs) = match to_zero {
+                    true => (t.b.ins().uextend(types::I64, q), t.b.ins().bxor(x, y)),
+                    false => {
+                        let q = t.b.ins().bxor(q, sign);
+                        (t.b.ins().sextend(types::I64, q), y)
+                    }
+                };
+                let minus = t.b.ins().ineg(q);
+                let below = t.b.ins().icmp_imm_s(IntCC::SignedLessThan, signs, 0);
+                let q = t.b.ins().select(below, minus, q);
+                t.int64_to_int(q)
+            } else {
+                let left = t.b.ins().urem(n, d);
+                let left = t.b.ins().bxor(left, sign);
+                let left = match to_zero {
+                    true => t.b.ins().isub(left, sign),
+                    false => {
+                        let more = t.b.ins().band(d, sign);
+                        t.b.ins().iadd(left, more)
+                    }
+                };
+                let left = t.b.ins().uextend(types::I64, left);
+                t.box_usize_small(left)
+            };
+            t.b.ins().jump(join, &[v.into()]);
+            t.b.switch_to_block(join);
+            r
+        })
+    }
+
     /// `lean_nat_mul`.
     fn nat_mul(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         // spec 047 FR13: by a literal k of at least 2 the product is small exactly when the other
@@ -940,7 +1150,7 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_nat_div`, `lean_nat_mod`. spec 047 FR3/FR5: by a nonzero literal divisor, no zero test (a power of
-    /// two: a shift or a mask); any other divisor keeps the branch-free test.
+    /// two: a shift or a mask; another one: a multiplication, spec 015 FR118); any other divisor keeps the branch-free test.
     fn nat_div_mod(
         &mut self,
         a: ir::Value,
@@ -955,30 +1165,8 @@ impl Translator<'_, '_> {
             "lean_nat_big_mod"
         };
         let small = [ka.small, kb.small];
-        if let Some(d) = kb.literal.filter(|d| *d >= 1) {
-            return self.nat_binop_known(a, b, small, types::I64, slow, |t, a, b| {
-                if d.is_power_of_two() {
-                    let k = d.trailing_zeros() as i64;
-                    return if div {
-                        // `box(x >> k) == ((a >> (k + 1)) << 1) | 1`.
-                        let q = t.b.ins().ushr_imm_u(a, k + 1);
-                        t.box_usize_small(q)
-                    } else {
-                        // `box(x & (d - 1)) == (a & (2 * (d - 1) + 1)) | 1`.
-                        let mask = ((d - 1) << 1) | 1;
-                        let r = t.b.ins().band_imm_u(a, mask as i64);
-                        t.b.ins().bor_imm_u(r, 1)
-                    };
-                }
-                let x = t.unbox_small(a);
-                let y = t.unbox_small(b);
-                let r = if div {
-                    t.b.ins().udiv(x, y)
-                } else {
-                    t.b.ins().urem(x, y)
-                };
-                t.box_usize_small(r)
-            });
+        if let Some(by) = kb.literal.and_then(Divisor::of) {
+            return self.nat_by_literal(a, b, ka.small, slow, div, by);
         }
         self.nat_binop_known(a, b, small, types::I64, slow, |t, a, b| {
             let x = t.unbox_small(a);
@@ -1002,8 +1190,7 @@ impl Translator<'_, '_> {
 
     /// `lean_scalar_to_int64`: a small `Int`'s value (32 bits on 64-bit platforms, as in `lean.h`).
     fn int_unbox(&mut self, a: ir::Value) -> ir::Value {
-        let x = self.unbox_small(a);
-        let x = self.b.ins().ireduce(types::I32, x);
+        let x = self.int_word(a);
         self.b.ins().sextend(types::I64, x)
     }
 
@@ -1036,51 +1223,65 @@ impl Translator<'_, '_> {
             IntArith::Mul => "lean_int_big_mul",
         };
         self.nat_binop(a, b, types::I64, slow, |t, a, b| {
-            let x = t.int_unbox(a);
-            let y = t.int_unbox(b);
-            let v = match op {
-                IntArith::Add => t.b.ins().iadd(x, y),
-                IntArith::Sub => t.b.ins().isub(x, y),
-                IntArith::Mul => t.b.ins().imul(x, y),
-            };
-            t.int64_to_int(v)
+            let (x, y) = (t.int_word(a), t.int_word(b));
+            t.small_int(op, x, y)
         })
     }
 
-    /// spec 015 FR27: `lean_int_neg` as `lean.h` inlines it: a small integer's negation
-    /// (`lean_int64_to_int`), a big one's `lean_int_big_neg`.
-    fn int_neg(&mut self, a: ir::Value) -> ir::Value {
-        let scalar = self.b.ins().band_imm_u(a, 1);
-        let fast = self.b.create_block();
-        let slow = self.b.create_block();
+    /// `x op y`, of two numbers of 32 bits, as an integer: the operation's own overflow says whether that's a small one.
+    fn small_int(&mut self, op: IntArith, x: ir::Value, y: ir::Value) -> ir::Value {
+        let ins = self.b.ins();
+        let (v, over) = match op {
+            IntArith::Add => ins.sadd_overflow(x, y),
+            IntArith::Sub => ins.ssub_overflow(x, y),
+            IntArith::Mul => ins.smul_overflow(x, y),
+        };
+        let small = self.b.create_block();
+        let large = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
-        self.b.set_cold_block(slow);
-        self.b.ins().brif(scalar, fast, &[], slow, &[]);
-        self.b.switch_to_block(fast);
-        let x = self.int_unbox(a);
-        let v = self.b.ins().ineg(x);
-        let v = self.int64_to_int(v);
+        self.b.set_cold_block(large);
+        self.b.ins().brif(over, large, &[], small, &[]);
+        self.b.switch_to_block(small);
+        // `lean_box((unsigned)((int)n))`: the number's 32 bits zero extended, the only box
+        // of a small integer (C compares two such boxes as words, `lean_int_eq`).
+        let v = self.b.ins().uextend(types::I64, v);
+        let v = self.box_usize_small(v);
         self.b.ins().jump(join, &[v.into()]);
-        self.b.switch_to_block(slow);
-        let v = self.call_c("lean_int_big_neg", &[a], &[types::I64], types::I64);
+        self.b.switch_to_block(large);
+        let [x, y] = [x, y].map(|v| self.b.ins().sextend(types::I64, v));
+        let v = match op {
+            IntArith::Add => self.b.ins().iadd(x, y),
+            IntArith::Sub => self.b.ins().isub(x, y),
+            IntArith::Mul => self.b.ins().imul(x, y),
+        };
+        let v = self.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
     }
 
+    /// spec 015 FR27: `lean_int_neg`: 0 less a small integer, or a big one's `lean_int_big_neg`.
+    fn int_neg(&mut self, a: ir::Value) -> ir::Value {
+        self.where_small(
+            &[(a, false)],
+            types::I64,
+            |t| {
+                let x = t.int_word(a);
+                let zero = t.b.ins().iconst(types::I32, 0);
+                t.small_int(IntArith::Sub, zero, x)
+            },
+            |t| t.call_c("lean_int_big_neg", &[a], &[types::I64], types::I64),
+        )
+    }
+
     /// `lean_int64_to_int`: `v` small (`LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`) boxed, else a big
     /// integer (cold).
     fn int64_to_int(&mut self, v: ir::Value) -> ir::Value {
-        let lo = self
-            .b
-            .ins()
-            .icmp_imm_s(IntCC::SignedGreaterThanOrEqual, v, i32::MIN as i64);
-        let hi = self
-            .b
-            .ins()
-            .icmp_imm_s(IntCC::SignedLessThanOrEqual, v, i32::MAX as i64);
-        let small = self.b.ins().band(lo, hi);
+        // (it's small if its low 32 bits say all of it)
+        let w = self.b.ins().ireduce(types::I32, v);
+        let of_w = self.b.ins().sextend(types::I64, w);
+        let small = self.b.ins().icmp(IntCC::Equal, of_w, v);
         let fast = self.b.create_block();
         let big = self.b.create_block();
         let join = self.b.create_block();
@@ -1090,10 +1291,8 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(fast);
         // `lean_box((unsigned)((int)n))`: the number's 32 bits zero extended, the only box
         // of a small integer (C compares two such boxes as words, `lean_int_eq`).
-        let w = self.b.ins().ireduce(types::I32, v);
         let z = self.b.ins().uextend(types::I64, w);
-        let s = self.b.ins().ishl_imm_u(z, 1);
-        let boxed = self.b.ins().bor_imm_u(s, 1);
+        let boxed = self.box_usize_small(z);
         self.b.ins().jump(join, &[boxed.into()]);
         self.b.switch_to_block(big);
         let o = self.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
@@ -1102,11 +1301,10 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// spec 015 FR27: `lean_int_dec_eq` / `_lt` / `_le` on two small integers compare their values.
+    /// spec 015 FR27: `lean_int_dec_lt` / `_le` on two small integers compare their values.
     fn int_cmp(&mut self, a: ir::Value, b: ir::Value, cc: IntCC, slow: &str) -> ir::Value {
         self.nat_binop(a, b, types::I8, slow, |t, a, b| {
-            let x = t.int_unbox(a);
-            let y = t.int_unbox(b);
+            let (x, y) = (t.int_word(a), t.int_word(b));
             t.b.ins().icmp(cc, x, y)
         })
     }

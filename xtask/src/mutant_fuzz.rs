@@ -764,16 +764,35 @@ fn begins_a_message(line: &str) -> bool {
             .any(|k| kind.starts_with(k))
 }
 
-/// The messages of a run, each with all its lines.
+/// Whether what a server says of another version of the file begins with this line.
+fn begins_a_version(line: &str) -> bool {
+    let n = line
+        .strip_prefix("version ")
+        .and_then(|l| l.strip_suffix(':'));
+    n.is_some_and(|n| n.parse::<u64>().is_ok())
+}
+
+/// The messages of a run, each with all its lines, and the line that a version begins with by itself.
 fn whole_messages(said: &str) -> Vec<Vec<&str>> {
     let mut all: Vec<Vec<&str>> = Vec::new();
     for line in said.lines() {
         match all.last_mut() {
-            Some(last) if !begins_a_message(line) => last.push(line),
+            Some(last)
+                if !begins_a_message(line)
+                    && !begins_a_version(line)
+                    && !begins_a_version(last[0]) =>
+            {
+                last.push(line)
+            }
             _ => all.push(vec![line]),
         }
     }
     all
+}
+
+/// Whether a server said it, of a version of the file.
+fn said_by_a_server(ran: &Ran) -> bool {
+    ran.1.lines().next().is_some_and(begins_a_version)
 }
 
 /// Whether `reference` and `slean` say the same, but for how much of a limit of heartbeats was used up: where they differ first, one side
@@ -784,8 +803,26 @@ fn a_limit_apart(reference: &Ran, slean: &Ran) -> bool {
     if slean.1.contains("PANIC") {
         return false;
     }
-    let [a, b] = [&reference.1, &slean.1].map(|said| whole_messages(said));
-    let first = a.iter().zip(&b).take_while(|(a, b)| a == b).count();
+    let [mut a, mut b] = [&reference.1, &slean.1].map(|said| whole_messages(said));
+    let alike =
+        |a: &[Vec<&str>], b: &[Vec<&str>]| a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    let mut first = alike(&a, &b);
+    // (What `#eval` and `#reduce` say has no place, so it's among the lines of the message before: it's one by itself where the other side ends. A server
+    // says the place of each.)
+    if !said_by_a_server(reference)
+        && let (Some(x), Some(y)) = (a.get(first), b.get(first))
+    {
+        let same = x.iter().zip(y).take_while(|(x, y)| x == y).count();
+        if same > 0 && same == x.len().min(y.len()) {
+            for all in [&mut a, &mut b] {
+                let rest = all[first].split_off(same);
+                if !rest.is_empty() {
+                    all.insert(first + 1, rest);
+                }
+            }
+            first = alike(&a, &b);
+        }
+    }
     let place = |m: &Vec<&str>| m[0].split(": ").next().unwrap_or_default().to_string();
     let is_a_limit = |m: &Vec<&str>| {
         m.iter()
@@ -854,6 +891,24 @@ fn counted_up_to_a_limit(reference: &Ran, slean: &Ran) -> bool {
     a.len() == b.len() && a.iter().zip(&b).enumerate().all(same)
 }
 
+/// Whether `reference` and `slean` say the same, but for limits of heartbeats, in the file's one version or in each that a server was given: what
+/// comes behind a limit doesn't count in that version, but in the next it does.
+fn limits_apart(reference: &Ran, slean: &Ran) -> bool {
+    let versions = |(end, said): &Ran| {
+        let mut all: Vec<Ran> = vec![(*end, String::new())];
+        for line in said.split_inclusive('\n') {
+            if begins_a_version(line.trim_end()) && !all[all.len() - 1].1.is_empty() {
+                all.push((*end, String::new()));
+            }
+            all.last_mut().unwrap().1 += line;
+        }
+        all
+    };
+    let (a, b) = (versions(reference), versions(slean));
+    let apart = |(a, b): (&Ran, &Ran)| a == b || a_limit_apart(a, b) || counted_up_to_a_limit(a, b);
+    a.len() == b.len() && a.iter().zip(&b).all(apart)
+}
+
 /// The last line of what a run says that isn't empty.
 fn last_line(said: &str) -> String {
     let last = said.lines().rfind(|l| !l.trim().is_empty());
@@ -917,6 +972,10 @@ fn compare(
     if a.0 == End::Never && b.0 == End::Crash {
         // (Whether it crashes as well, later: a recursion without an end takes stock Lean's stack more time.)
         a = reference(timeout * 5)?;
+        // (And 2^64 spaces of an indentation take its memory at 6 MB a second.)
+        if a == never() && b.1.contains(OUT_OF_MEMORY) {
+            a = reference(timeout * 30)?;
+        }
     }
     if a == b && a.0 != End::Never {
         return Ok(Verdict::Same);
@@ -932,9 +991,7 @@ fn compare(
         _ => match again(timeout, &reference)? {
             // (What it said the first time is its answer: it was only slower now.)
             Some(other) if other != a => Some(Verdict::Varies),
-            _ if matches!(b.0, End::Code(_))
-                && (a_limit_apart(&a, &b) || counted_up_to_a_limit(&a, &b)) =>
-            {
+            _ if matches!(b.0, End::Code(_)) && limits_apart(&a, &b) => {
                 let limit =
                     |said: &str| said.lines().any(slean_oracle::deferred::is_a_limit_reached);
                 let only_slean = limit(&b.1) && !limit(&a.1);
@@ -1267,6 +1324,12 @@ mod tests {
         let out_of_memory = crash(OUT_OF_MEMORY);
         assert_eq!(told(too_much(), out_of_memory.clone()), Verdict::Unfinished);
         assert!(differs(told(never(), out_of_memory.clone())));
+        // (it's waited for until it holds that much, where slean says that there's no memory)
+        let slow = |t: Duration| Ok(if t > second * 5 { too_much() } else { never() });
+        let v = compare(second, slow, |_| Ok(out_of_memory.clone()));
+        assert_eq!(v.unwrap(), Verdict::Unfinished);
+        let v = compare(second, slow, |_| Ok(crash("deep recursion")));
+        assert!(differs(v.unwrap()));
         assert!(differs(told(too_much(), crash("Stack overflow detected"))));
         // (from the editor's server: behind what it said of the file)
         let of_a_server = crash(&format!(
@@ -1362,6 +1425,46 @@ mod tests {
         let another = "16:6-16:41: error: failed to prove termination";
         assert_eq!(told(&[nested, limit], &[another, "x"]), apart(false));
         assert!(differs(told(&[nested, "no", &one], &[another, "x"])));
+        // (a server says a place with each message: a line more is that message's)
+        let of =
+            |more: &[&'static str]| [&["version 2:", "5:0-5:3: error: one"][..], more].concat();
+        let there = "9:0-9:5: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (1000) has been reached";
+        assert!(differs(told(
+            &of(&["lost", "9:0-9:5: error: x"]),
+            &of(&[there])
+        )));
+        // What `#reduce` says has no place, and stands behind what `#eval` said before.
+        assert_eq!(
+            told(&["4", "9", &one], &["4", "9", "fun n =>"]),
+            apart(false)
+        );
+        assert_eq!(
+            told(&["4", "9", "fun n =>"], &["4", "9", &one]),
+            apart(true)
+        );
+        assert!(differs(told(&["4", "9", further], &["4", "9", "fun n =>"])));
+        assert!(differs(told(&["4", "8", &one], &["4", "9", "fun n =>"])));
+        assert!(differs(told(&["4", "9", &one], &["4", "9", "7", &one])));
+        // The last message of a version that was typed, behind one that both sides have; the next version comes to that limit on both.
+        let versions = |second: &[&str], third: &[&str]| {
+            let all = [&["version 2:", above][..], second, &["version 3:"], third].concat();
+            all.join("\n") + "\n"
+        };
+        let typed = |a: &[&str], b: &[&str], third: [&[&str]; 2]| {
+            let (a, b) = (versions(a, third[0]), versions(b, third[1]));
+            super::tests::told(says(0, &a), says(0, &b))
+        };
+        let limit = [one.as_str()];
+        let both = [&limit[..]; 2];
+        assert_eq!(typed(&[&one], &[], both), apart(false));
+        assert_eq!(typed(&[], &[&one], both), apart(false));
+        assert!(differs(typed(&[further], &[], both)));
+        assert!(differs(typed(&[further, &one], &[&one], both)));
+        // What comes in the version after a limit counts: the mistake is taken back there.
+        assert!(differs(typed(&[&one], &[], [&[further], &[]])));
+        assert!(differs(typed(&[], &[&one], [&[], &[further]])));
+        assert_eq!(typed(&[&one], &[], [&[further], &[further]]), apart(false));
+        assert_eq!(typed(&[&one], &[], [&[], &[&one]]), apart(false));
     }
 
     /// spec 040 FR125: how much was unfolded before a limit of heartbeats ended both sides is no difference; anything else in what `diagnostics`

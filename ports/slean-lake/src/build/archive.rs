@@ -7,6 +7,17 @@
 /// (a Reservoir barrel, a GitHub release, `lake build :cache`) was unpacked into it: its URL.
 pub const ARCHIVE_MARKER: &str = ".slean-archive";
 
+/// What the name of a native file of an archive ends with where the trace that Lake wrote beside it is kept.
+const RECORD: &str = ".trace.archive";
+
+/// spec 031 FR18: where what Lake recorded of the native file `file` of an archive is: its trace, under another name, as what slean makes in that
+/// place has its own trace there. ([`crate::build::in_memory`] goes by it.)
+pub fn record_of(file: &std::path::Path) -> std::path::PathBuf {
+    let mut at = file.as_os_str().to_owned();
+    at.push(RECORD);
+    at.into()
+}
+
 /// spec 031 FR18 (spec 003 FR14): whether a native binary — a shared library, a static library
 /// or an object file, which slean would load (`--load-dynlib`, `--plugin`) or link into one it
 /// loads — by its file name. The text files Lake writes beside one (its recorded `.hash`, its
@@ -23,7 +34,7 @@ pub fn is_native_binary(name: &str) -> bool {
         ".o.noexport",
         ".lib",
     ];
-    const TEXT: [&str; 3] = [".hash", ".trace", ".rsp"];
+    const TEXT: [&str; 4] = [".hash", ".trace", ".rsp", RECORD];
     if TEXT.iter().any(|e| name.ends_with(e)) {
         return false;
     }
@@ -59,7 +70,8 @@ fn is_program(file: &std::path::Path) -> std::io::Result<bool> {
 /// ([`is_native_binary`]) or by its first bytes ([`is_program`]), so that none of the archive's native code is ever loaded,
 /// linked or run: Lake rebuilds what it needs from the package's sources. Symbolic links are removed
 /// themselves, never followed. So is the trace of a module's C (`<module>.c.trace`), by which slean takes C for what
-/// it made of the module's source itself: an archive's is none. The count of the binaries removed.
+/// it made of the module's source itself: an archive's is none. The trace of a binary is kept ([`record_of`]), where its new name fits.
+/// The count of the binaries removed.
 pub fn strip_native(dir: &std::path::Path) -> std::io::Result<usize> {
     let mut removed = 0;
     let mut stack = vec![dir.to_path_buf()];
@@ -73,6 +85,16 @@ pub fn strip_native(dir: &std::path::Path) -> std::io::Result<usize> {
                 continue;
             }
             let name = e.file_name().to_string_lossy().into_owned();
+            let native = name.strip_suffix(".trace").filter(|n| is_native_binary(n));
+            if let Some(native) = native {
+                let to = record_of(&path.with_file_name(native));
+                slean_base::observe::mutate("write", &to);
+                // (a name that's too long for the disk with the few bytes more: what loads that library is built here, then)
+                if slean_base::replace::place(&path, &to).is_err() {
+                    std::fs::remove_file(&path)?;
+                }
+                continue;
+            }
             let is_native = is_native_binary(&name) || (ty.is_file() && is_program(&path)?);
             if is_native || name.ends_with(".c.trace") {
                 slean_base::observe::mutate("remove", &path);

@@ -19,6 +19,7 @@ pub fn infer_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId>
 
 /// `inferTypeImp.infer e`
 pub(crate) fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    chk.ctx.called(crate::beats::INFER);
     match chk.st.expr_view(e) {
         ExprView::MData(_, x) => infer(chk, x),
         ExprView::App(..)
@@ -66,6 +67,7 @@ pub(crate) fn infer_const_type<C: ArenaCtx>(
     c: NameId,
     ls: slean_term::LevelsId,
 ) -> R<ExprId> {
+    chk.ctx.called(crate::beats::INFER_CONST);
     let Some(info) = chk.find_or_load_const(c) else {
         return crate::error::throw(chk, Throw::UnknownConstant(c));
     };
@@ -77,6 +79,7 @@ pub(crate) fn infer_const_type<C: ArenaCtx>(
     if us.is_empty() {
         return Ok(ty);
     }
+    chk.ctx.called(crate::beats::INFER_CONST_LEVELS);
     Ok(chk.instantiate_level_params(ty, &ps, &us))
 }
 
@@ -144,12 +147,14 @@ fn meta_cache<C: ArenaCtx>(
     k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
 ) -> R<ExprId> {
     if let Some(ty) = metas_type(chk, e) {
+        chk.types_asked += 1;
         return Ok(ty);
     }
     let m = chk.meter();
     let keeps = |chk: &Checker<'_, C>, r: &ExprId| !chk.st.expr(*r).has_mvar();
     let r = chk.noting_depth(|chk| crate::lean_miss(chk, e, k, keeps))?;
     if keeps(chk, &r) {
+        chk.types_asked += 1;
         let metas = C::lean_infer_insert(chk, e, r);
         keep_type(chk, &m, e, r, metas);
     }
