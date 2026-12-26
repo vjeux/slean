@@ -73,6 +73,7 @@ slean-lean	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms (and expr3.
 slean-init	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-generated lean_consts included: built once from constants, persistent; every lazy item of the crate is one (Dec 18)
 slean-lake	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-generated lean_consts included: built once from constants, persistent; every lazy item of the crate is one (Dec 18)
 slean-lean	*	CELL	once	immutable	closed! closed terms: a OnceLock<Shared<_>> built once from constants (compiler/mod.rs, compiler_ir/mod.rs, meta_match/names.rs)
+slean-lean	compiler::lcnf::arena::steps	WRITER	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lean	compiler::lcnf::phase_ext::in_cache	IDLE	once	immutable	registers an idle hook once
 slean-lean	compiler_ir::compiler::init_attr	IDLE	lock	process	the idle workers' initializer bookkeeping, the task manager's machinery
 slean-lean	compiler_ir::compiler::init_attr	LOADS	lock	session-scoped	a SessionLocal: the files that say which precompiled libraries each session loads in memory, and which of the process it has of them (spec 015 FR77)

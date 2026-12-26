@@ -106,7 +106,6 @@ _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkENode'
 = the compiler: code that isn't well-formed is worked on otherwise
 Lean.Compiler.LCNF.Decl.reduceJpArity
 _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc
-_private.Lean.Compiler.LCNF.ExtractClosed.0.Lean.Compiler.LCNF.ExtractClosed.visitCode.performExtraction
 _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer
 _private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointContextExtender.extend.go
 _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse

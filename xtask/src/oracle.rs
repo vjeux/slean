@@ -258,6 +258,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
         "The ownership checkers on the IR slean lowers for Init, and on known bugs",
     ),
     (
+        "lcnf",
+        "What the compiler's passes on pure code do in Init, each step compared by a comparison that's proved",
+    ),
+    (
         "registers",
         "The checks of functions' registers, of moves left out, and of choices made without a branch, on Init, beside the proved ones",
     ),
@@ -444,6 +448,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if a.corpus == "ir-ownership" {
         return crate::soundness_corpus::run_ir_ownership(
+            a.reference.as_deref(),
+            a.allow_other_reference,
+        );
+    }
+    if a.corpus == "lcnf" {
+        return crate::soundness_corpus::run_lcnf(
+            a.slean.as_deref(),
             a.reference.as_deref(),
             a.allow_other_reference,
         );

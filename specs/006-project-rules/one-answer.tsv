@@ -61,7 +61,7 @@ number-cut	ports/slean-lean/src/compiler/lcnf/basic.rs	1
 number-cut	ports/slean-lean/src/compiler/lcnf/basic_ports.rs	1
 number-cut	ports/slean-lean/src/compiler/lcnf/bind.rs	1
 number-cut	ports/slean-lean/src/compiler/lcnf/elim_dead_branches.rs	13
-number-cut	ports/slean-lean/src/compiler/lcnf/extract_closed.rs	2
+number-cut	ports/slean-lean/src/compiler/lcnf/extract_closed.rs	1
 number-cut	ports/slean-lean/src/compiler/lcnf/impure/emit_c.rs	4
 number-cut	ports/slean-lean/src/compiler/lcnf/impure/expand_reset_reuse.rs	1
 number-cut	ports/slean-lean/src/compiler/lcnf/impure/explicit_boxing.rs	1

@@ -263,6 +263,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1); then a line with what slean's own checker says of it (FR4).",
     ),
     e(
+        "lcnf-dump",
+        "Each step of the compiler's passes on pure code: the code before and after, with the bodies that it put in, for a comparison of the two (spec 048 FR17).",
+    ),
+    e(
         "code",
         "Each function slean-ir makes code of, on one line: its name and a hash of the code as the code generator gets it, the addresses of this process numbered as they come (spec 046 FR8, for `cargo xtask lowering-diff`).",
     ),

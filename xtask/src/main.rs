@@ -78,6 +78,7 @@ mod lake_smoke;
 mod lake_tests;
 mod lake_upgrade;
 mod land;
+mod lcnf;
 mod lean_export;
 mod lean_scan;
 mod lean_src;
