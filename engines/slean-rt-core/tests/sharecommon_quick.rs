@@ -61,6 +61,41 @@ fn shares_equal_subterms_and_keeps_distinct_ones_apart() {
     }
 }
 
+/// spec 016 FR18: what slean keeps behind an object's fields is no part of it. The object is equal to one without it, and its
+/// copy has the scalar bytes right behind the fields that are left, whoever of the two was met first.
+#[test]
+fn what_is_kept_behind_the_fields_is_left_out_of_the_copy() {
+    // SAFETY: objects built and owned here; `lean_sharecommon_quick` borrows its argument. The class's values are never freed.
+    unsafe {
+        let class = lean_register_external_class(None, None);
+        slean_rt_core::object::keep_behind(class);
+        let bytes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+        let own = || [lean_box(7), lean_mk_string(c"a".as_ptr())];
+        let plain = || ctor(1, &own(), &bytes);
+        let longer = || {
+            let [a, b] = own();
+            let behind = lean_alloc_external(class, core::ptr::null_mut());
+            ctor(1, &[a, b, behind], &bytes)
+        };
+        for (first, second) in [
+            (plain(), longer()),
+            (longer(), plain()),
+            (longer(), longer()),
+        ] {
+            let root = ctor(0, &[first, second], &[]);
+            let r = lean_sharecommon_quick(root);
+            let one = field(r, 0);
+            assert_eq!(one, field(r, 1), "they are equal");
+            assert_eq!(lean_ctor_num_objs(one), 2);
+            assert_eq!(lean_object_byte_size(one), 8 + 2 * 8 + bytes.len());
+            let its = core::slice::from_raw_parts((one as *const u8).add(8 + 2 * 8), bytes.len());
+            assert_eq!(its, bytes);
+            lean_dec(r);
+            lean_dec(root);
+        }
+    }
+}
+
 /// spec 010 FR40: an input with a shared node (reached twice) and one whose children were already
 /// shared gives the same result as a tree with the duplicates spelled out.
 #[test]

@@ -23,15 +23,15 @@ fn ctor_fields_and_scalars_are_checked() {
     let c = o.ctor().expect("a constructor");
     assert_eq!((c.tag(), c.num_objs()), (3, 2));
     assert!(c.has_shape(2, 9));
-    assert!(!c.has_shape(1, 0));
+    assert!(c.has_shape(1, 0) && !c.has_shape(1, 1) && !c.has_shape(3, 0));
     assert_eq!(LString::cast_ref(c.field(0)).as_str(), "a");
     assert_eq!(c.field(1).unbox(), Some(7));
     assert_eq!((c.u8(8), c.u64(0)), (42, 1 << 40));
     assert!(Obj::boxed(1).ctor().is_none());
 }
 
-/// spec 016 FR17: `ctor_of` gives the constructor that is asked for and nothing else, as the constructor's tag, its number of
-/// fields and its size say one after the other.
+/// spec 016 FR17, FR18: `ctor_of` gives the constructor that is asked for, and one with more fields where its type has no scalars,
+/// and nothing else; `structure` does whatever number the object says. The view has the type's fields.
 #[test]
 fn one_comparison_tells_a_constructor_from_all_others() {
     let made = |tag, fields, scalars| {
@@ -45,13 +45,16 @@ fn one_comparison_tells_a_constructor_from_all_others() {
     ];
     // (the tags above the last constructor's are the other objects')
     const LAST: u8 = slean_rt::lean::LeanMaxCtorTag;
+    let mut parts = vec![None; all.len()];
     for tag in [0, 1, 2, LAST] {
-        for fields in [0, 1, 2, 255] {
+        for fields in [0, 1, 2, 3, 255] {
             all.extend([0, 1, 8, 20].map(|scalars| made(tag, fields, scalars)));
+            // (an object's size is a multiple of 8)
+            parts.extend([0, 8, 8, 24].map(|bytes| Some((tag, fields, bytes))));
         }
     }
     let mut found = 0;
-    for o in &all {
+    for (o, parts) in all.iter().zip(parts) {
         for (tag, fields) in [
             (0, 0),
             (0, 2),
@@ -62,13 +65,30 @@ fn one_comparison_tells_a_constructor_from_all_others() {
             (u8::MAX, 0),
         ] {
             for scalars in [0, 1, 8, 9, 24, 25] {
-                let want = o
-                    .ctor()
-                    .filter(|c| c.tag() == tag && c.has_shape(fields as usize, scalars));
-                let got = o.ctor_of(tag, fields, scalars);
-                let seen = |c: &lean_obj::obj::Ctor<'_>| (c.tag(), c.num_objs(), c.scalar_size());
-                assert_eq!(got.as_ref().map(seen), want.as_ref().map(seen), "{o:?}");
-                found += got.is_some() as usize;
+                let type_s = fields as usize;
+                // what the object has behind the type's fields, if it is one of the type
+                let behind = parts.and_then(|(_, has, bytes)| match scalars {
+                    0 => (has >= type_s).then(|| 8 * (has - type_s) + bytes),
+                    _ => (has == type_s && bytes >= scalars).then_some(bytes),
+                });
+                let of_its_number = behind.filter(|_| parts.is_some_and(|p| p.0 == tag));
+                let seen = |c: lean_obj::obj::Ctor<'_>| {
+                    let own = c.fields().iter().all(|f| f.unbox() == Some(1));
+                    (
+                        c.tag(),
+                        c.num_objs(),
+                        c.scalar_size(),
+                        c.fields().len(),
+                        own,
+                    )
+                };
+                let got = o.ctor_of(tag, fields, scalars).map(seen);
+                let want = of_its_number.map(|n| (tag, type_s, n, type_s, true));
+                assert_eq!(got, want, "{o:?} as {tag} with {fields}, {scalars}");
+                let got = o.structure(fields, scalars).map(seen);
+                let want = behind.map(|n| (0, type_s, n, type_s, true));
+                assert_eq!(got, want, "{o:?} as a structure with {fields}, {scalars}");
+                found += of_its_number.is_some() as usize;
             }
         }
     }

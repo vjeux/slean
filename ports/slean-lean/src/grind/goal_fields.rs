@@ -426,12 +426,10 @@ pub fn register_states() {
 }
 
 /// Whether `o` is a goal: a pair of a goal's state, told by its number of fields and the store in its
-/// second one, and a name.
+/// second one, and a name. (Its constructor's number and what's behind its fields say nothing, spec 016 FR18.)
 fn is_goal(o: &Obj) -> bool {
-    let Some([state, _]) = o.ctor().filter(|c| c.tag() == 0).map(|c| c.fields()) else {
-        return false;
-    };
-    let state = state.ctor().map(|c| c.fields());
+    let goal = o.ctor().filter(|c| c.has_shape(2, 0));
+    let state = goal.and_then(|c| c.field(0).ctor()).map(|c| c.fields());
     state.is_some_and(|gs| {
         gs.len() == gs_field::COUNT && store_in(&gs[gs_field::ENODE_MAP]).is_some()
     })

@@ -11,7 +11,7 @@ use lean_types::lean::data::s_map::SMap;
 /// The fields of an `SMap`, borrowed.
 fn fields(m: &Obj) -> (&Obj, &Obj, bool) {
     let c = m
-        .ctor_of(0, 2, 1)
+        .structure(2, 1)
         .unwrap_or_else(|| panic!("SMap: not a staged map: {m:?}"));
     (c.field(0), c.field(1), c.u8(0) != 0)
 }

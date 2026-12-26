@@ -819,7 +819,7 @@ fn structure(
         impls.extend(quote! {
             #[inline]
             fn #fid(&self) -> #rt {
-                let #c = match self.obj().ctor_of(0, #no8, #ss) {
+                let #c = match self.obj().structure(#no8, #ss) {
                     Some(c) => c,
                     None => ::lean_obj::obj::not_a(stringify!(#name), self.obj()),
                 };
@@ -898,7 +898,7 @@ fn structure(
             type View<'a> = #view<'a, #(#gs),*>;
             fn view(o: &::lean_obj::Obj) -> #view<'_, #(#gs),*> {
                 let #c = o
-                    .ctor_of(0, #no8, #ss)
+                    .structure(#no8, #ss)
                     .unwrap_or_else(|| {
                         panic!(
                             concat!(stringify!(#name), ": not a ", stringify!(#name), ": {:?}"),
@@ -908,7 +908,7 @@ fn structure(
                 #view { #(#fids: #reads,)* _p: ::core::marker::PhantomData }
             }
             fn matches(o: &::lean_obj::Obj) -> bool {
-                o.ctor_of(0, #no8, #ss).is_some()
+                o.structure(#no8, #ss).is_some()
             }
             const STRUCTURE: (u8, usize) = (#no8, #ss);
             const STATE: u8 = #state;
@@ -969,7 +969,7 @@ mod tests {
             );
             assert!(!body.contains("panic !"), "{body}");
             // (one comparison: the kind and the number of fields)
-            assert!(body.contains(". ctor_of (0 , 2u8 , 0usize)"), "{body}");
+            assert!(body.contains(". structure (2u8 , 0usize)"), "{body}");
         }
         // The constructor too (its definition: the trait's declaration comes first).
         let at = s.rfind("fn mk (").unwrap_or_else(|| panic!("mk: {s}"));

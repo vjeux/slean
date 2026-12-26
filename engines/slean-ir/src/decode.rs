@@ -627,39 +627,19 @@ impl Decoder {
         Ok(entries)
     }
 
-    /// Decode `DeclInfo`:
-    /// - Lean <= v4.35: unboxed 1-field structure (`sorryDep? : Option Name`), represented directly
-    ///   as `Option.none` (`box(0)`) or `Option.some` (tag 1, 1 obj).
-    /// - Lean >= v4.36: boxed 3-field structure (tag 0, 3 objs `[sorryDep?, maxJp, maxVar]`).
-    fn decl_info_sorry_dep<V: View>(&mut self, info: V) -> Result<Option<Name>> {
-        if info.is_scalar() || (info.tag()? == 1 && info.num_objs()? == 1) {
-            self.option_name(info)
-        } else {
-            self.option_name(info.field(0)?)
-        }
-    }
-
+    /// `DeclInfo` is its one field itself, `sorryDep?`, an `Option Name`: the numbers of the last join point and variable are the
+    /// body's to say. (Since Lean v4.36 it has them as fields. An object can't tell which of the two it is: a structure's may say any
+    /// constructor's number, spec 016 FR18.)
     fn decl_info<V: View>(&mut self, info: V, params: &[Param], body: &FnBody) -> Result<DeclInfo> {
-        if info.is_scalar() || (info.tag()? == 1 && info.num_objs()? == 1) {
-            let sorry_dep = self.option_name(info)?;
-            let (max_jp, max_var) = body_max_indices(params, body);
-            Ok(DeclInfo {
-                sorry_dep,
-                max_jp,
-                max_var,
-            })
-        } else {
-            Ok(DeclInfo {
-                sorry_dep: self.option_name(info.field(0)?)?,
-                max_jp: self.small(info.field(1)?, "maxJp")?,
-                max_var: self.small(info.field(2)?, "maxVar")?,
-            })
-        }
+        let (max_jp, max_var) = body_max_indices(params, body);
+        Ok(DeclInfo {
+            sorry_dep: self.option_name(info)?,
+            max_jp,
+            max_var,
+        })
     }
 
-    /// `Decl`: `fdecl` (0) has fields `[f, xs, type, body, info]` with `DeclInfo` either unboxed
-    /// `Option Name` (<= v4.35) or `[sorryDep?, maxJp, maxVar]` (>= v4.36); `extern` (1) has
-    /// `[f, xs, type, ext]`.
+    /// `Decl`: `fdecl` (0) has fields `[f, xs, type, body, info]`; `extern` (1) has `[f, xs, type, ext]`.
     /// The signature of a declaration, without decoding its body; `name`, when given, is its
     /// already known name.
     pub fn decl_signature<V: View>(&mut self, o: V, name: Option<Name>) -> Result<DeclSig> {
@@ -681,7 +661,7 @@ impl Decoder {
                     ty,
                     is_extern: false,
                     body_is_unreachable: body.is_scalar() && body.unbox() == 12,
-                    sorry_dep: self.decl_info_sorry_dep(info)?,
+                    sorry_dep: self.option_name(info)?,
                 })
             }
             1 => Ok(DeclSig {
@@ -729,8 +709,7 @@ impl Decoder {
     }
 }
 
-/// Compute `(max_jp, max_var)` from an IR function's parameters and body (for <= v4.35 `DeclInfo`,
-/// which did not cache them in the `.ir` file).
+/// `(max_jp, max_var)` from an IR function's parameters and body: this Lean's `DeclInfo` doesn't have them.
 fn body_max_indices(params: &[Param], body: &FnBody) -> (u32, u32) {
     fn walk(b: &FnBody, max_jp: &mut u32, max_var: &mut u32) {
         for i in &b.instrs {
@@ -936,10 +915,10 @@ mod decl_info_tests {
         assert_eq!(set_tag(244), Err(why.into()));
     }
 
-    /// spec 036 FR3: `DeclInfo` decodes both <= v4.35 unboxed `Option Name` (recomputing
-    /// `max_jp`/`max_var` from params + body) and >= v4.36 boxed 3-field `[sorryDep?, maxJp, maxVar]`.
+    /// spec 036 FR3, spec 016 FR18: a `DeclInfo` is read as this Lean has it, an `Option Name`, whichever number the object says: a
+    /// structure's may be another constructor's.
     #[test]
-    fn decl_info_decodes_v435_unboxed_and_v436_boxed() {
+    fn a_decl_info_is_read_as_this_lean_has_it() {
         let params = vec![Param {
             x: 1,
             borrow: false,
@@ -969,33 +948,19 @@ mod decl_info_tests {
         };
         let mut d = Decoder::new();
 
-        // <= v4.35 unboxed Option.none -> box(0)
-        let v35_none = Fake::Scalar(0);
-        let info = d.decl_info(FakeRef(&v35_none), &params, &body).unwrap();
-        assert_eq!(info.sorry_dep, None);
-        assert_eq!(info.max_jp, 3);
-        assert_eq!(info.max_var, 7);
-        assert_eq!(d.decl_info_sorry_dep(FakeRef(&v35_none)).unwrap(), None);
-
-        // <= v4.35 unboxed Option.some name -> tag 1, 1 field
-        let v35_some = Fake::Ctor {
-            tag: 1,
+        let foo = |tag| Fake::Ctor {
+            tag,
             fields: vec![fake_name("foo")],
         };
-        let info = d.decl_info(FakeRef(&v35_some), &params, &body).unwrap();
-        assert_eq!(info.sorry_dep, Some(Name::from_dotted("foo")));
-        assert_eq!(info.max_jp, 3);
-        assert_eq!(info.max_var, 7);
-
-        // >= v4.36 boxed 3-field ctor -> tag 0, [Option Name, maxJp, maxVar]
-        let v36 = Fake::Ctor {
-            tag: 0,
-            fields: vec![v35_some, Fake::Scalar(11), Fake::Scalar(42)],
-        };
-        let info = d.decl_info(FakeRef(&v36), &params, &body).unwrap();
-        assert_eq!(info.sorry_dep, Some(Name::from_dotted("foo")));
-        assert_eq!(info.max_jp, 11);
-        assert_eq!(info.max_var, 42);
+        for (dep, name) in [
+            (Fake::Scalar(0), None),
+            (foo(1), Some("foo")),
+            (foo(0), Some("foo")),
+        ] {
+            let got = d.decl_info(FakeRef(&dep), &params, &body).unwrap();
+            assert_eq!(got.sorry_dep, name.map(Name::from_dotted));
+            assert_eq!((got.max_jp, got.max_var), (3, 7));
+        }
     }
 }
 

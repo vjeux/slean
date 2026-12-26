@@ -49,20 +49,23 @@ unsafe fn ctor_scalars(o: *mut lean_object) -> (usize, usize) {
 }
 
 /// # Safety
-/// `a` is a live constructor object; the copy's object fields are left for the caller to set.
-unsafe fn copy_ctor_shell(a: *mut lean_object) -> *mut lean_object {
+/// `a` is a live constructor object with at least `fields` object fields; the copy has that many, which are left for the caller to
+/// set.
+unsafe fn copy_ctor_shell(a: *mut lean_object, fields: u32) -> *mut lean_object {
     unsafe {
-        let (off, scalar_sz) = ctor_scalars(a);
+        let (from, scalar_sz) = ctor_scalars(a);
         let r = lean_alloc_ctor(
             lean_ptr_tag(a) as u32,
-            lean_ctor_num_objs(a),
+            fields,
             // fits: the size of a constructor there is
             scalar_sz as u32,
         );
         if scalar_sz > 0 {
+            // (the copy's begin right behind its own fields, which may be fewer)
+            let to = HEADER + fields as usize * 8;
             core::ptr::copy_nonoverlapping(
-                (a as *const u8).add(off),
-                (r as *mut u8).add(off),
+                (a as *const u8).add(from),
+                (r as *mut u8).add(to),
                 scalar_sz,
             );
         }
@@ -300,22 +303,21 @@ impl ShareCommonFn {
     unsafe fn visit_ctor(&mut self, a: b_lean_obj_arg) {
         unsafe {
             self.children.clear();
-            let n = lean_ctor_num_objs(a) as usize;
+            let n = crate::object::own_fields(a);
             let mut missing = false;
             for i in 0..n {
-                // fits: a constructor's fields
-                if !self.push_child(lean_ctor_get(a, i as u32)) {
+                if !self.push_child(lean_ctor_get(a, i)) {
                     missing = true;
                 }
             }
             if missing {
                 return;
             }
-            let new_a = copy_ctor_shell(a);
+            let new_a = copy_ctor_shell(a, n);
             for i in 0..n {
-                lean_inc(self.children[i]);
-                // fits: a constructor's fields
-                lean_ctor_set(new_a, i as u32, self.children[i]);
+                let child = self.children[i as usize];
+                lean_inc(child);
+                lean_ctor_set(new_a, i, child);
             }
             self.save(a, new_a);
         }
@@ -509,7 +511,8 @@ impl ShareCommonQuick {
             let new_a = if array {
                 lean_alloc_array(w.count, w.count)
             } else {
-                copy_ctor_shell(w.a)
+                // fits: a constructor's fields
+                copy_ctor_shell(w.a, w.count as u32)
             };
             for (i, c) in self.shared.drain(w.base..).enumerate() {
                 if array {
@@ -550,7 +553,7 @@ impl ShareCommonQuick {
             let (children, count) = if tag == LeanArray {
                 (lean_array_cptr(a), lean_array_size(a))
             } else {
-                (lean_ctor_obj_cptr(a), lean_ctor_num_objs(a) as usize)
+                (lean_ctor_obj_cptr(a), crate::object::own_fields(a) as usize)
             };
             self.waiting.push(Waiting {
                 a,

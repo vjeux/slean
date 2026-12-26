@@ -205,14 +205,13 @@ pub fn zipper_measure(z: Zipper<Obj, Obj>) -> Nat {
     let mut z = z.into_obj();
     let mut frames = Vec::new();
     while let Some(c) = z.ctor() {
-        let own = if c.tag() == 1 {
-            subarray_measure(c.field(0).clone())
+        let (own, next) = if c.tag() == 1 {
+            (subarray_measure(c.field(0).clone()), c.field(1))
         } else {
-            subarray_size(c.field(1))
+            (subarray_size(c.field(1)), c.field(2))
         };
         frames.push(own);
-        let next = c.field(c.num_objs() - 1).clone();
-        z = next;
+        z = next.clone();
     }
     // `own + z'.measure + 1`, from the innermost frame out.
     frames.into_iter().rev().fold(Nat::from_u64(0), |acc, own| {

@@ -435,11 +435,9 @@ impl EGraphSlot {
 }
 
 impl ManagedValue for EGraphSlot {
-    /// Nothing: a goal Lean's code writes to a file has its fields filled, and what reads it makes the
-    /// store from them.
-    fn compact_as(&self) -> Option<Obj> {
-        Some(Obj::boxed(0))
-    }
+    /// In the root of `enodeMap` ([`root`]): a goal that Lean's code writes to a file has its fields filled, and what reads it makes
+    /// the store from them.
+    const IS_BEHIND: bool = true;
 
     fn visit_objs(&self, f: &mut dyn FnMut(&Obj)) {
         for e in self.exprs.iter() {

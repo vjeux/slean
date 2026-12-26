@@ -481,7 +481,7 @@ pub(crate) fn get_entry_obj<'a, K: Value>(
 #[inline]
 fn node_kvlr(t: &Obj) -> Option<(&Obj, &Obj, &Obj, &Obj)> {
     let c = t.ctor()?;
-    if c.tag() != 0 || c.num_objs() != 5 {
+    if c.tag() != 0 || !c.has_shape(5, 0) {
         panic!("Std.TreeMap: not a tree node: {t:?}");
     }
     Some((c.field(1), c.field(2), c.field(3), c.field(4)))
