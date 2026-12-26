@@ -61,6 +61,12 @@ def someWords (s : UInt64) (n : Nat) : Nat × UInt64 := Id.run do
 
 /-- Powers modulo a number of each kind (odd, even, one with a long power of two in it, a power of two), of the lengths that slean has a way of its own
 for and of longer ones, by exponents of up to 700 binary digits. -/
+-- (Lean has no `Nat.powMod` before 4.35.0: what it's defined as there, by squares.)
+partial def powMod (b e m : Nat) : Nat :=
+  if e == 0 then 1 % m else
+    let r := powMod (b * b % m) (e / 2) m
+    if e % 2 == 1 then b * r % m else r
+
 def powers : IO Unit := do
   let mut s : UInt64 := 0x452821e638d01377
   for n in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28, 56, 110, 399, 400] do
@@ -71,7 +77,7 @@ def powers : IO Unit := do
     let odd := a / 2 * 2 + 1
     for (kind, m) in [("odd", odd), ("even", odd + 1), ("long", (a / 2 ^ (40 * n) + 1) * 2 ^ (40 * n)), ("two", 2 ^ (64 * n - 7))] do
       for digits in (if n < 14 then [1, 7, 8, 26, 82, 242, 700] else [8, 26]) do
-        IO.println s!"{n} {kind} {digits}: {b.powMod (e / 2 ^ (704 - digits)) m}"
+        IO.println s!"{n} {kind} {digits}: {powMod b (e / 2 ^ (704 - digits)) m}"
 
 def main : IO Unit := do
   powers
