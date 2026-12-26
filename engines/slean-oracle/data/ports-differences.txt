@@ -97,7 +97,6 @@ _private.Lean.Elab.Coinductive.0.Lean.Elab.Command.generateCoinductiveConstructo
 _private.Lean.Meta.Match.CaseArraySizes.0.Lean.Meta.introArrayLit.loop
 
 = a number past 2^64 is cut, or shown as another one
-_private.Lean.Meta.Match.CaseValues.0.Lean.Meta.caseValues.loop
 _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl
 _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeNonParametricLiteral
 _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeOfNatFinBitVecLiteral
@@ -112,20 +111,18 @@ _private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReus
 _private.Lean.Compiler.LCNF.Simp.0.Lean.Compiler.LCNF.Decl.simp.go
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure
 
+= the compiler: a `match` that gives a type in one alternative alone keeps the others' value, of which Lean leaves nothing (DIFFERENCES.md, "A type in one branch")
+# (`CompilerM.codeBind` and `ToLCNF.bindCases` do, too, and with them what calls them, `toDecl` for one; no call of this check gives them such a type)
+_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitCases
+
 = `try?`: what a suggestion changed before it failed is taken back, where Lean leaves it
 _private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestImpl @ 4.33.1 4.34.1 4.35.0
-
-= a name with a macro's marks is put behind another without looking at the marks
-Lean.Elab.Term.addCategoryInfo
 
 = `grind`: a term that isn't in the graph is left out of the table of congruent terms
 Lean.Meta.Grind.addCongrTable
 
 = `simp`: the steps that `Lean.Meta.Simp.postSEval` takes are counted when it's called by itself
 Lean.Meta.Simp.postSEval
-
-= a universe that stays unassigned gets no name when what it stands for is taken as a parameter
-_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.levelMVarToParamAtInductives
 
 ? 'unreachable' code was reached
 Lean.Elab.Tactic.debug.tactic.try.onlyUserSuggestions
