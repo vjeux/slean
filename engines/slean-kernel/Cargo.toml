@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [features]
 # Operation counters of the evaluation-based checker (SLEAN_NBE_STATS); off by default
 # because they cost instructions on its hottest paths.

@@ -2,6 +2,7 @@
 //! the benchmark of every use case and for toolchains read from packs.
 
 use rayon::prelude::*;
+use slean_olean::image::Image;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
@@ -34,18 +35,9 @@ fn modules(dir: &Path, out: &mut Vec<PathBuf>, others: &mut Vec<PathBuf>) {
     }
 }
 
-/// The module pack of the module whose `.olean` is `olean` (and its module files' size); with
-/// `check`, its files must come back from it.
-pub(crate) fn convert_one(
-    from: &Path,
-    olean: &Path,
-    check: bool,
-) -> Result<(Vec<u8>, u64), String> {
-    use slean_olean::image::Image;
+/// The module files of the module whose `.olean` is `olean`: its data parts, and its IR parts, if it has any.
+fn images_of(olean: &Path) -> Result<(Image, Option<Image>), String> {
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", olean.display());
-    let file = olean.strip_prefix(from).unwrap_or(olean);
-    let name = slean_base::modname::of_path(&file.with_extension(""));
-    let name = name.ok_or_else(|| at(&"no module's file"))?;
     let img = Image::open_module(olean).map_err(|e| at(&e))?;
     let sig = olean.with_extension("ir.sig");
     let ir = if sig.exists() {
@@ -59,6 +51,36 @@ pub(crate) fn convert_one(
     } else {
         None
     };
+    Ok((img, ir))
+}
+
+/// Those files as a pack gives them back: written once more by the same writer, equal big numbers shared.
+fn written_again(img: &Image, ir: Option<&Image>) -> slean_olean::Result<Vec<Vec<u8>>> {
+    let mut files = slean_olean::writer::recompact_with(img, true)?;
+    if let Some(ir) = ir {
+        files.extend(slean_olean::writer::recompact_with(ir, true)?);
+    }
+    Ok(files)
+}
+
+/// The files of the module whose `.olean` is `olean`, official Lean's, as a pack of them gives them back.
+pub(crate) fn files_of_stock(olean: &Path) -> Result<Vec<Vec<u8>>, String> {
+    let (img, ir) = images_of(olean)?;
+    written_again(&img, ir.as_ref()).map_err(|e| format!("{}: {e}", olean.display()))
+}
+
+/// The module pack of the module whose `.olean` is `olean` (and its module files' size); with
+/// `check`, its files must come back from it.
+pub(crate) fn convert_one(
+    from: &Path,
+    olean: &Path,
+    check: bool,
+) -> Result<(Vec<u8>, u64), String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", olean.display());
+    let file = olean.strip_prefix(from).unwrap_or(olean);
+    let name = slean_base::modname::of_path(&file.with_extension(""));
+    let name = name.ok_or_else(|| at(&"no module's file"))?;
+    let (img, ir) = images_of(olean)?;
     let mut size: u64 = img.parts().iter().map(|p| p.len() as u64).sum();
     if let Some(ir) = &ir {
         size += ir.parts().iter().map(|p| p.len() as u64).sum::<u64>();
@@ -66,10 +88,7 @@ pub(crate) fn convert_one(
     let pack = slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), Vec::new())
         .map_err(|e| at(&e))?;
     if check {
-        let mut want = slean_olean::writer::recompact_with(&img, true).map_err(|e| at(&e))?;
-        if let Some(ir) = &ir {
-            want.extend(slean_olean::writer::recompact_with(ir, true).map_err(|e| at(&e))?);
-        }
+        let want = written_again(&img, ir.as_ref()).map_err(|e| at(&e))?;
         let p = slean_pack::raw::Pack::of_bytes(pack.clone()).map_err(|e| at(&e))?;
         let back = slean_pack::adapter::module_files(&p).map_err(|e| at(&e))?;
         if back.len() != want.len() || back.iter().zip(&want).any(|((_, b), w)| b != w) {

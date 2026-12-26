@@ -594,9 +594,10 @@ pub fn add_reaching_defs_as_non_dep(
             f.clone(),
         )?);
     }
-    // `insertionSort (·.index > ·.index)` (stable), `takeWhile (·.index >= rootCtx.numIndices)`,
-    // `reverse`.
-    fvar_decls.sort_by(|a, b| crate::data::vocab::local_context::index(b).cmp(&index(a)));
+    // `insertionSort (·.index > ·.index)`, `takeWhile (·.index >= rootCtx.numIndices)`, `reverse`.
+    slean_base::sort::insertion_sort(&mut fvar_decls, |a, b| {
+        crate::data::vocab::local_context::index(a) > crate::data::vocab::local_context::index(b)
+    });
     let mut fvar_decls: Vec<LocalDecl> = fvar_decls
         .into_iter()
         .take_while(|d| crate::data::vocab::local_context::index(d) >= root_n)

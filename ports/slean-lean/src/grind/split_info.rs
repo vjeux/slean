@@ -226,31 +226,25 @@ pub fn add_lookahead_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
 }
 
 /// The class of the node `id` from there around its `next` ring (`Goal.getEqc.go`), sorted if asked:
-/// by generation, then `Expr.lt`, a strict total order on its terms, so any sort gives `qsort`'s
-/// result.
+/// by generation, then `Expr.lt`.
 fn class_from(eg: &EGraphSlot, id: NodeId, sort: bool) -> Vec<(u64, &Expr)> {
     let mut ids = Vec::new();
     eg.core.eqc_members(id, &mut ids);
     let with_generation = |id: NodeId| (eg.core.node(id).generation, &eg.exprs[id.0 as usize]);
     let mut class: Vec<_> = ids.into_iter().map(with_generation).collect();
     if sort {
-        class.sort_by(by_generation);
+        slean_base::sort::qsort(&mut class, by_generation);
     }
     class
 }
 
 /// The order of `Goal.getEqc`'s sort.
-fn by_generation(a: &(u64, &Expr), b: &(u64, &Expr)) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-    a.0.cmp(&b.0).then_with(|| {
-        if slean_leanobj::expr_lt::lt(a.1, b.1) {
-            Ordering::Less
-        } else if slean_leanobj::expr_lt::lt(b.1, a.1) {
-            Ordering::Greater
-        } else {
-            Ordering::Equal
-        }
-    })
+fn by_generation(a: &(u64, &Expr), b: &(u64, &Expr)) -> bool {
+    if a.0 != b.0 {
+        a.0 < b.0
+    } else {
+        slean_leanobj::expr_lt::lt(a.1, b.1)
+    }
 }
 
 fn terms_of(class: Vec<(u64, &Expr)>) -> List<Expr> {
@@ -279,7 +273,7 @@ pub fn goal_get_eqcs(goal: &Goal, sort: bool) -> List<List<Expr>> {
         let roots = nodes.filter(|&id| eg.core.is_root(id));
         let mut classes: Vec<_> = roots.map(|id| class_from(eg, id, sort)).collect();
         if sort {
-            classes.sort_by(|a, b| by_generation(&a[0], &b[0]));
+            slean_base::sort::qsort(&mut classes, |a, b| by_generation(&a[0], &b[0]));
         }
         List::from_vec(classes.into_iter().map(terms_of).collect())
     })

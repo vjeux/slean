@@ -384,6 +384,7 @@ impl Recorder {
                             std::mem::take(&mut *shard.lock().unwrap_or_else(|e| e.into_inner()))
                                 .into_iter()
                                 .collect();
+                        // order: a map's keys
                         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
                         for (path, (follow, nofollow)) in &files {
                             for s in [*follow, *nofollow].into_iter().flatten().flatten() {

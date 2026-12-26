@@ -1,11 +1,15 @@
 name = "registers"
-defaultTargets = ["Registers", "tie"]
+defaultTargets = ["Registers", "Moves", "tie"]
 
 # The check of the places that a function's variables were given, and its proof.
 [[lean_lib]]
 name = "Registers"
 
-# slean's check compared with the proved one.
+# The check of the moves that are left out between a function's instructions, and its proof.
+[[lean_lib]]
+name = "Moves"
+
+# slean's checks compared with the proved ones.
 [[lean_exe]]
 name = "tie"
 root = "Tie"

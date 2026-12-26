@@ -22,8 +22,7 @@ pub(crate) fn failed(atoms: &Expr, mut left: Constraints) -> MessageData {
              `Nat` and `Int`, which may also involve multiplication, division, and modular remainder by constants.",
         )
     } else {
-        // (Lean's `qsort` by the coefficients; no two constraints have the same ones.)
-        left.sort_by(|a, b| a.0.cmp(&b.0));
+        slean_base::sort::qsort(&mut left, |a, b| a.0 < b.0);
         let atoms = LArray::from_vec(items(atoms));
         let says = move |m: &mut MetaM<'_>, atoms: LArray<Expr>, _| {
             counterexample(m, &atoms, &left)

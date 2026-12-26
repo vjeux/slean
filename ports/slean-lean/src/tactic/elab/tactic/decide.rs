@@ -393,15 +393,7 @@ fn diagnose(
                         cs
                     })
                 };
-                unfolded.sort_by(|a, b| {
-                    if crate::data::data::name::lt(a, b) {
-                        std::cmp::Ordering::Less
-                    } else if crate::data::data::name::lt(b, a) {
-                        std::cmp::Ordering::Greater
-                    } else {
-                        std::cmp::Ordering::Equal
-                    }
-                });
+                slean_base::sort::qsort(&mut unfolded, crate::data::data::name::lt);
                 let mut insts = Vec::new();
                 for n in unfolded {
                     let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &n)?;

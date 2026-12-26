@@ -308,6 +308,8 @@ slean-ir	jit::keep	LIVE	lock	process	compiled code kept for the process's life (
 slean-ir	jit::objects_for	TARGET	once	immutable	the target that a release's `lean` for every platform compiles for (spec 035 FR42), read once from the process environment
 slean-ir	jit::perf_map::enabled	E	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("perf-map""): read once from the process environment
 slean-ir	jit::perf_map::record	FILE	lock	process	the perf map file, for profilers
+slean-ir	jit::users	LAST	atomic	process	where the just-in-time code of users' functions lies (spec 010 FR103): code that no session frees, looked at where a stack has run over
+slean-ir	jit::users	PAGES	atomic	process	a bit for each page that such code is in (spec 010 FR103)
 slean-ir	jit::plugin	GIVEN	lock	process	the addresses that names of Lean's have got for the process's libraries, which stay as long as it (no session loads native code: FR12)
 slean-ir	jit::plugin	LED	lock	process	what the process's libraries run by the names of functions of Lake's, in a tool that hides those: their definitions, which stay as long as the process (no session loads native code: FR12)
 slean-ir	jit::quick_batches	B	lock	process	batches compiled quickly, by function, each compiling again in its own environment (another environment's function only misses its upgrade)
@@ -377,7 +379,7 @@ slean-kernel-lean	records	AT_END	static	session-scoped	a SessionLocal that holds
 slean-kernel-lean	records	ENVIRONMENTS	lock	process	what the kernel took into each environment (spec 014 FR98), by the environment's own objects, which are kept alive with it: the same whichever session asks, and an environment does go from one to another (the REPL's)
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
 slean-kernel-lean	unfit::made_of	OTHERS	atomic	process	a counter that tells objects apart which no constant has (spec 014 FR98): it only needs to be unique
-slean-lake	build::common::as_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::common::is_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::common	DATA_KIND_DYNLIB_C	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	DATA_KIND_FILE_PATH_C	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	INST_FROM_JSON_LOG	static	immutable	global! reader of l_Lake_instFromJsonLog: a builtin global its module initializer stores once, in the pristine phase
@@ -2482,6 +2484,8 @@ slean-rt-core	runs::imp	ENDER	thread-local	thread	whether this thread is the one
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
 slean-rt-core	stack_overflow	BEFORE_MAIN	static	immutable	a function that the system calls before `main`: it installs the handler of a stack overflow (spec 010 FR93)
 slean-rt-core	stack_overflow	STACK	thread-local	thread	where the stack is that this thread runs on, for the handler of its overflow (spec 010 FR65; spec 015 FR90: the second one while an evaluation runs on it)
+slean-rt-core	stack_overflow	DEEP_RECURSION	once	immutable	what Lean's interpreter says of a deep recursion, and how the handler asks which code that would interpret (spec 010 FR103): set as the process starts
+slean-rt-core	stack_overflow	MAIN	thread-local	thread	whether this thread runs a program's `main` for `lean --run` (spec 010 FR103): a flag, put back when it returns
 slean-rt-core	second_stack::switching::reservations_count	COUNT	once	immutable	whether the system counts memory that is only reserved, asked once
 slean-rt-core	second_stack::switching	FREE	thread-local	thread	the second stacks this thread has and uses for no evaluation now (spec 015 FR90): memory, no value
 slean-rt-core	second_stack::switching	INNERMOST	thread-local	thread	the evaluation running on this thread (spec 015 FR90): where on its first stack it began

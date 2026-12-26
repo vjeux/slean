@@ -537,15 +537,7 @@ pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
         ])
     } else {
         let mut sorted: Vec<Name> = axioms.iter().cloned().collect();
-        sorted.sort_by(|a, b| {
-            if crate::data::data::name::lt(a, b) {
-                std::cmp::Ordering::Less
-            } else if crate::data::data::name::lt(b, a) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        });
+        slean_base::sort::qsort(&mut sorted, crate::data::data::name::lt);
         let ms = sorted
             .into_iter()
             .map(|n| crate::data::vocab::message_format::of_const_name_port(n, false))

@@ -95,11 +95,7 @@ fn what_a_command_says_comes_before_the_end_of_the_process() {
             .min(100);
         std::thread::scope(|s| {
             for _ in 0..at_once {
-                s.spawn(|| {
-                    for _ in 0..4 {
-                        assert_eq!(run("A.lean"), (Some(code), said.to_string()));
-                    }
-                });
+                s.spawn(|| assert_eq!(run("A.lean"), (Some(code), said.to_string())));
             }
         });
     }

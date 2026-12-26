@@ -271,7 +271,7 @@ pub fn record_exceptions_to_files(records: &LArray<Obj>) -> Result<Obj, IoError>
         };
         let mut lines: Vec<String> = content.as_str().split('\n').map(str::to_string).collect();
         // Target lines back to front, so insertions do not move earlier ones.
-        per_line.sort_by(|a, b| b.0.cmp(&a.0));
+        slean_base::sort::qsort(&mut per_line, |a, b| a.0 > b.0);
         let mut inserted = 0usize;
         for (ln, mut opts) in per_line {
             // `ln - 1`, truncated at 0
@@ -300,7 +300,7 @@ pub fn record_exceptions_to_files(records: &LArray<Obj>) -> Result<Obj, IoError>
 /// The `set_option` lines of a flagged line's options, inserted before it.
 fn insert_options(lines: &mut Vec<String>, idx: usize, opts: &mut [Name], inserted: &mut usize) {
     let indent = leading_whitespace(&LString::new(&lines[idx]));
-    opts.sort_by(|a, b| a.to_string().cmp(&b.to_string()));
+    slean_base::sort::qsort(opts, |a, b| a.to_string() < b.to_string());
     let new_lines: Vec<String> = opts
         .iter()
         .map(|o| {

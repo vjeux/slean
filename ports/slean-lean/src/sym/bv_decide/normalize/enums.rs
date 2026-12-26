@@ -710,7 +710,7 @@ pub fn handle_simple_enum(
                     .enumerate()
                     .map(|(i, h)| (ctors[i].cidx().clone(), h.clone()))
                     .collect();
-                sorted_hs.sort_by(|p, q| p.0.cmp(&q.0));
+                slean_base::sort::qsort(&mut sorted_hs, |p, q| p.0 < q.0);
                 let cases = enum_cases(
                     m,
                     &induct_name,
@@ -794,7 +794,7 @@ pub fn handle_enum_with_default(
                     .enumerate()
                     .map(|(i, h)| (ctors[i].cidx().clone(), h.clone()))
                     .collect();
-                sorted.sort_by(|p, q| p.0.cmp(&q.0));
+                slean_base::sort::qsort(&mut sorted, |p, q| p.0 < q.0);
                 let discr_params = crate::data::vocab::expr::const_levels_bang(&discr_type);
                 let case_proofs = intersperse_default(&all_ctors, hdefault, &discr_params, &sorted);
                 let cases = enum_cases(

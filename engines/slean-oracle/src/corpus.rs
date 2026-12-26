@@ -1688,6 +1688,22 @@ fn run_script(
     Ok(r)
 }
 
+/// spec 040 FR58: takes away what `lake` built below `dir`, a test's own directory. A test that runs there once more would find it, `lake`
+/// would say "Replayed" and write nothing, and each file would count as written by the other side alone (Dec 25: all eight of
+/// `misc_dir/server_project`). Lean's tests come without any.
+fn without_builds(dir: &Path) -> Result<(), String> {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if !e.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        match e.file_name() == ".lake" {
+            true => crate::fetch::remove_tree(&e.path())?,
+            false => without_builds(&e.path())?,
+        }
+    }
+    Ok(())
+}
+
 fn run_script_once(
     ctx: &Ctx,
     side: &ScriptSide,
@@ -1708,6 +1724,9 @@ fn run_script_once(
         && reusable(side.is_slean, &r)
     {
         return Ok(r);
+    }
+    if let ScriptKind::Dir { dir } | ScriptKind::Lake { dir } = &t.kind {
+        without_builds(&side.tree.join(dir))?;
     }
     let with_env = side.tree.join("tests").join("with_oracle_env.sh");
     // The side's toolchain first, then the supplied tools, then elan (some tests need it), then
@@ -3583,6 +3602,26 @@ mod tests {
             "{d:?}"
         );
     }
+    /// spec 040 FR58: a test's second run in its directory finds nothing that the first one built with `lake`, there or in a package below,
+    /// and all its own files.
+    #[test]
+    fn a_second_run_finds_nothing_built() {
+        let dir = std::env::temp_dir().join(format!("slean-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (at, file) in [(".", "test.sh"), ("dep", "Dep.lean")] {
+            let at = dir.join(at);
+            std::fs::create_dir_all(at.join(".lake/build/lib")).unwrap();
+            std::fs::write(at.join(".lake/build/lib/A.olean"), "a").unwrap();
+            std::fs::write(at.join(file), "a").unwrap();
+        }
+        super::without_builds(&dir).unwrap();
+        let there = |f: &str| dir.join(f).exists();
+        assert!(there("test.sh") && there("dep/Dep.lean"));
+        assert!(!there(".lake") && !there("dep/.lake"));
+        super::without_builds(&dir.join("none")).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     #[test]
     fn lake_output_is_order_and_time_independent() {
         let a = "✔ [2/3] Built B (1.2s)\n✔ [1/3] Built A (310ms)\nBuild completed successfully (3 jobs).\n";

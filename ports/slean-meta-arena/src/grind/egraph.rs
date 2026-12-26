@@ -331,8 +331,10 @@ impl EGraphCore {
                 congr.push((id, known, now));
             }
         }
+        // order: each node is there once
         congr.sort_unstable_by_key(|&(id, ..)| id.0);
         let mut parents: Vec<_> = log.parents.drain().collect();
+        // order: a map's keys
         parents.sort_unstable_by_key(|&(id, _)| id.0);
         let changes = Changes {
             known: std::mem::replace(&mut log.known, self.nodes.len()),
@@ -704,6 +706,7 @@ impl EGraphCore {
     /// The nodes in `congr_table`, the first made first (used by debug `Inv.lean`, which stops at the first that's wrong).
     pub fn congr_table_entries(&self) -> Vec<NodeId> {
         let mut all: Vec<NodeId> = self.congr_entries().map(|(_, id)| id).collect();
+        // order: the numbers themselves
         all.sort_unstable_by_key(|id| id.0);
         all
     }

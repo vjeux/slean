@@ -209,15 +209,17 @@ engines/slean-rt-core/src/second_stack.rs	switching::Stack::new	libc::munmap	pro
 engines/slean-rt-core/src/second_stack.rs	switching::page	libc::sysconf	process	the size of a page: a constant
 engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	libc::getrlimit	process	whether address space is limited: the process's
 engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	std::fs::read	process	whether the system promises more memory than it has: the system's
-engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::sysconf	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
+engines/slean-rt-core/src/stack_overflow.rs	stack_that_ends_at	libc::sysconf	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::madvise	process	threads are the process's: the calling thread's own stack (FR10)
 engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::sysconf	process	the size of a page: a constant
 engines/slean-rt-core/src/stack_overflow.rs	install	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
-engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::write	process	a stack overflow ends the process, as Lean's runtime does
+engines/slean-rt-core/src/stack_overflow.rs	say	libc::write	process	a stack overflow ends the process, as Lean's runtime does
+engines/slean-rt-core/src/stack_overflow.rs	end_main	libc::alarm	process	a deep recursion in what `lean --run` runs ends the process: its streams are written, and nobody waits longer than two seconds for one (spec 010 FR103)
+engines/slean-rt-core/src/stack_overflow.rs	end_main	libc::fflush	process	a deep recursion in what `lean --run` runs ends the process: its streams are written, and nobody waits longer than two seconds for one (spec 010 FR103)
+engines/slean-rt-core/src/stack_overflow.rs	end_main	libc::signal	process	a deep recursion in what `lean --run` runs ends the process: its streams are written, and nobody waits longer than two seconds for one (spec 010 FR103)
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
-engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::write	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	process	a broken invariant of the runtime ends the process, as Lean's does

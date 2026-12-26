@@ -10,7 +10,7 @@
 use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::native_lib::search_path_string;
 use crate::util::path_ops::add_extension;
-use crate::util::proc::{proc_if_it_ends_well, proc_in};
+use crate::util::proc::{NoAnswer, cmd_log, proc_if_it_ends_well, proc_in};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
@@ -110,15 +110,35 @@ pub fn compile_o(
 ) -> Obj {
     makes(&o, log, |log| {
         create_parent_dirs(log, &o)?;
-        let mut args = vec!["-c".to_string(), "-o".to_string(), s(&o), s(&src)];
-        args.extend(more.iter().map(|a| a.as_str().to_string()));
-        unit(proc_in(
-            log,
-            &spawn(&s(&compiler), args, vec![]),
-            false,
-            &LOption::none(),
-        ))
+        let more = more.iter().map(|a| a.as_str().to_string());
+        let command = compiles(&o, &src, more, &compiler);
+        unit(proc_in(log, &command, false, &LOption::none()))
     })
+}
+
+/// [`compile_o`]'s command.
+fn compiles(
+    o: &FilePath,
+    src: &FilePath,
+    more: impl IntoIterator<Item = String>,
+    compiler: &FilePath,
+) -> SpawnArgs {
+    let mut args = vec!["-c".to_string(), "-o".to_string(), s(o), s(src)];
+    args.extend(more);
+    spawn(&s(compiler), args, vec![])
+}
+
+/// What [`compile_o`] says where its command ends as a question before it did (`why`), for one that isn't run.
+pub(crate) fn not_compiled(
+    log: &mut Log,
+    o: &FilePath,
+    src: &FilePath,
+    more: Vec<String>,
+    compiler: &FilePath,
+    why: &NoAnswer,
+) -> Failed {
+    log.push(TRACE, &cmd_log(&compiles(o, src, more, compiler)));
+    why.say(log)
 }
 
 /// `mkArgs`: the arguments in a response file `basePath.rsp`, each quoted with `\` and `"`
@@ -295,7 +315,8 @@ pub fn compile_exe(bin: FilePath, link_args: &LArray<LString>, linker: FilePath,
                 };
                 // spec 035 FR43: `lld` links it, where the host has one, as it links stock Lean's programs
                 let get_env = &crate::config::install_path::get_env;
-                let told = slean_ir::exe_link::by_lld(&s(&linker), &all, get_env);
+                let told = slean_ir::exe_link::by_lld(&s(&linker), &all, get_env)
+                    .map_err(|why| log.error(&why))?;
                 let mut refused = None;
                 if !told.is_empty() {
                     let args = command(log, told)?;

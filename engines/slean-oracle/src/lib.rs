@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 pub mod builds;
+pub mod c_equiv;
 pub mod cache;
 pub mod calls;
 pub mod corpora;

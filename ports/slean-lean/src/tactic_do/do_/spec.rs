@@ -86,8 +86,7 @@ pub fn find_spec(
         })
         .cloned()
         .collect();
-    // `insertionSort` (stable) by descending priority.
-    candidates.sort_by(|s1, s2| s2.priority().cmp(s1.priority()));
+    slean_base::sort::insertion_sort(&mut candidates, |s1, s2| s1.priority() > s2.priority());
     trace(m, TRACE_SPEC.get(), || {
         m!(
             "Candidates for ",

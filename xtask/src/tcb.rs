@@ -6,11 +6,12 @@
 //! toolchain, four kernel landings ran them against an older one, and 06036c912's kernel never
 //! finished `Nat.Internal.Linear.ExprCnstr.denote_toNormPoly` of Lean's core, which no test checked.
 
+use slean_base::sync::Mutex;
 use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "  crate-tests [--no-run] [CRATE]...
       `cargo fmt --all --check`, then the tests of every crate of the workspace (or of these), built in one go and run
@@ -70,8 +71,20 @@ pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     toolchain(&root, false)?;
-    cargo(&root, &["fmt", "--all", "--check"])?;
-    let passed = tests(&root, &crates, Duration::from_secs(3600))?;
+    // (a quarter of a minute on one processor)
+    let (formatted, passed) = slean_base::sync::scope(|s| {
+        let formatted = s.spawn(|| cargo(&root, &["fmt", "--all", "--check"]));
+        let passed = tests(&root, &crates, Duration::from_secs(3600));
+        (formatted.join(), passed)
+    });
+    let formatted = formatted.map_err(|_| "cargo fmt panicked".to_string())?;
+    let passed = match (formatted, passed) {
+        (Err(f), Err(p)) => return Err(format!("{f}; {p}")),
+        (formatted, passed) => {
+            formatted?;
+            passed?
+        }
+    };
     println!("crate-tests: ok, {passed} tests of {} crates", crates.len());
     Ok(())
 }
@@ -321,7 +334,10 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
     )
     .map_err(|e| e.to_string())?;
     let sysroot = crate::util::lean_sysroot()?;
+    let begun = Instant::now();
+    let times = Mutex::new(Vec::new());
     let run = |p: &Program| -> Result<(String, bool), String> {
+        let from = begun.elapsed();
         let name = p.path.file_name().unwrap_or_default();
         let log = logs.join(format!("{}.log", name.to_string_lossy()));
         let open =
@@ -342,6 +358,8 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
                 .stderr(err),
             limit,
         );
+        let mut times = times.lock().unwrap_or_else(|e| e.into_inner());
+        times.push((begun.elapsed(), from, name.to_string_lossy().into_owned()));
         let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
         let text = String::from_utf8_lossy(&text).into_owned();
         match ended {
@@ -349,15 +367,26 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
             Err(e) => Ok((format!("{text}\n{e}\n"), false)),
         }
     };
-    // (Each program has a thread for each processor.)
-    let most = (slean_oracle::machine::cpus() / 16).clamp(1, 10);
+    // (Each program has a thread for each processor, and most of them wait: with ten at once on 174 processors three fifths of these had
+    // nothing to do. With sixteen the last one ends after 118 s for 140; Dec 25.)
+    let most = (slean_oracle::machine::cpus() / 10).clamp(1, 16);
     let at_once = slean_oracle::room::at_once(6 * slean_oracle::room::GIB, most);
     let (ran, documented) = slean_base::sync::scope(|s| {
-        let documented = s.spawn(|| documentation(root, crates, &logs, limit));
+        let documented = s.spawn(|| documentation(root, crates, true, &logs, limit));
         let ran = crate::util::par_map(&programs, at_once, &run);
         (ran, documented.join())
     });
     let documented = documented.map_err(|_| "the documentation's tests panicked")??;
+    let mut last = std::mem::take(&mut *times.lock().unwrap_or_else(|e| e.into_inner()));
+    last.sort_unstable_by(|a, b| b.cmp(a));
+    let when = |(to, from, name): &(Duration, Duration, String)| {
+        let name = name
+            .rsplit_once('-')
+            .map_or(&name[..], |(target, _)| target);
+        format!("{name} ({} to {} s)", from.as_secs(), to.as_secs())
+    };
+    let last: Vec<String> = last.iter().take(8).map(when).collect();
+    println!("  the last programs to end: {}", last.join(", "));
     let mut said: BTreeMap<&str, (String, Vec<String>)> = BTreeMap::new();
     for (p, ran) in programs.iter().zip(ran) {
         let (mut text, mut right) = ran?;
@@ -424,7 +453,7 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
 pub(crate) fn examples(root: &Path, crates: &[&str]) -> Result<(), String> {
     let logs = root.join("target/crate-tests");
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
-    let ran = documentation(root, crates, &logs, Duration::from_secs(900))?;
+    let ran = documentation(root, crates, false, &logs, Duration::from_secs(900))?;
     ran.map(drop).map_err(|e| {
         format!(
             "the examples in the documentation of {}: {e}",
@@ -434,31 +463,46 @@ pub(crate) fn examples(root: &Path, crates: &[&str]) -> Result<(), String> {
 }
 
 /// The tests in the documentation of `crates`, most of which hold that something does not compile (what may not be sent to
-/// another thread, or outlive a call): how many passed, or why not. (`cargo test --no-run` builds none of them.)
+/// another thread, or outlive a call): how many passed, or why not. (`cargo test --no-run` builds none of them.) Cargo asks no crate whose
+/// `Cargo.toml` says `doctest = false`: that it has no example. Where the crates' tests are built already (`beside_tests`), all of them are
+/// named with their features, so that cargo takes the libraries that the tests link: for the four that have examples alone it built
+/// half of the workspace again, with other features (2:39 beside the tests, the last thing that the whole check waited for; Dec 25).
 fn documentation(
     root: &Path,
     crates: &[&str],
+    beside_tests: bool,
     logs: &Path,
     limit: Duration,
 ) -> Result<Result<u64, String>, String> {
-    let has = |p: &serde_json::Value| {
-        let targets = p["targets"].as_array().into_iter().flatten();
-        let mut files = vec![];
-        if let Some(manifest) = p["manifest_path"].as_str() {
-            crate::util::walk(&Path::new(manifest).with_file_name("src"), &mut files);
-        }
-        let there = |f: &PathBuf| std::fs::read_to_string(f).is_ok_and(|text| has_example(&text));
-        targets.into_iter().any(|t| t["doctest"] == true) && files.iter().any(there)
+    let of_these = |mut names: Vec<String>| {
+        names.retain(|c| crates.contains(&c.as_str()));
+        names
     };
-    let mut have = packages(root, has)?;
-    have.retain(|c| crates.contains(&c.as_str()));
+    let never_asked = of_these(packages(root, has_example_never_asked)?);
+    if !never_asked.is_empty() {
+        return Ok(Err(format!(
+            "nothing runs the examples in the documentation of {}: `doctest = false` in its Cargo.toml says that it has none",
+            never_asked.join(", ")
+        )));
+    }
+    // (rustdoc is told a library's name, which needn't be its crate's)
+    let libraries = std::cell::RefCell::new(Vec::new());
+    let have = of_these(packages(root, |p| {
+        let of = asked_for_examples(p);
+        let any = !of.is_empty();
+        libraries.borrow_mut().extend(of);
+        any
+    })?);
     if have.is_empty() {
         return Ok(Ok(0));
     }
-    let have: Vec<&str> = have.iter().map(String::as_str).collect();
+    let named: Vec<&str> = match beside_tests {
+        true => crates.to_vec(),
+        false => have.iter().map(String::as_str).collect(),
+    };
     let mut args = vec!["test", "--doc", "--no-fail-fast"];
-    have.iter().for_each(|c| args.extend(["-p", c]));
-    let features = test_features(&have);
+    named.iter().for_each(|c| args.extend(["-p", c]));
+    let features = test_features(&named);
     if !features.is_empty() {
         args.extend(["--features", &features]);
     }
@@ -467,17 +511,80 @@ fn documentation(
     let open = |f: std::io::Result<std::fs::File>| f.map_err(|e| format!("{}: {e}", log.display()));
     let out = open(std::fs::File::create(&log))?;
     let err = open(out.try_clone())?;
-    let ended = crate::util::wait_with_budget(
-        cargo_command(root).args(&args).stdout(out).stderr(err),
-        limit,
-    );
+    let mut cargo = cargo_command(root);
+    if beside_tests {
+        cargo.env("RUSTDOC", as_rustdoc(logs, &libraries.into_inner())?);
+    }
+    let ended = crate::util::wait_with_budget(cargo.args(&args).stdout(out).stderr(err), limit);
     let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
     Ok(ended.and_then(|s| verdict(&String::from_utf8_lossy(&text), s.success(), true)))
 }
 
+/// What this binary is called where cargo starts it as `rustdoc` ([`as_rustdoc`]).
+const AS_RUSTDOC: &str = "rustdoc-of-the-crates-with-examples";
+
+/// A link to this binary in `dir`, for cargo to start as `rustdoc`: Rust's own for the libraries `of`, and nothing for any other. (`cargo test
+/// --doc` starts it for each crate that it's told of, `doctest = false` or not, one after the other: a minute, of which slean-lean's reading
+/// took 44 s and the four crates with an example one; Dec 25.)
+fn as_rustdoc(dir: &Path, of: &[String]) -> Result<PathBuf, String> {
+    let link = dir.join(AS_RUSTDOC);
+    let made = || {
+        std::fs::write(link.with_extension("txt"), of.join("\n"))?;
+        let _ = std::fs::remove_file(&link);
+        let this = std::env::current_exe()?;
+        #[cfg(unix)]
+        let made = std::os::unix::fs::symlink(this, &link);
+        #[cfg(not(unix))]
+        let made = std::fs::copy(this, &link).map(drop);
+        made
+    };
+    made().map_err(|e| format!("{}: {e}", link.display()))?;
+    Ok(link)
+}
+
+/// If this process was started as [`as_rustdoc`]'s: does what that one is for, and ends.
+pub(crate) fn if_started_as_rustdoc() {
+    let mut args = std::env::args_os();
+    let this = PathBuf::from(args.next().unwrap_or_default());
+    if this.file_name().is_none_or(|name| name != AS_RUSTDOC) {
+        return;
+    }
+    let args: Vec<_> = args.collect();
+    let of = std::fs::read_to_string(this.with_extension("txt")).expect("the crates with examples");
+    let named = args.windows(2).find(|two| two[0] == "--crate-name");
+    if named.is_some_and(|two| !of.lines().any(|c| two[1] == *c)) {
+        std::process::exit(0);
+    }
+    let ended = Command::new("rustdoc").args(args).status();
+    std::process::exit(ended.expect("Rust's own rustdoc").code().unwrap_or(1));
+}
+
+/// The libraries of the crate `p`, as `cargo metadata` tells of it, that cargo asks for the examples in their documentation, each by the name
+/// that rustdoc is told.
+fn asked_for_examples(p: &serde_json::Value) -> Vec<String> {
+    let targets = p["targets"].as_array().into_iter().flatten();
+    let asked = targets.filter(|t| t["doctest"] == true);
+    asked
+        .filter_map(|t| Some(t["name"].as_str()?.replace('-', "_")))
+        .collect()
+}
+
+/// Whether the crate `p` has an example in its documentation that nothing runs, since its `Cargo.toml` says `doctest = false`. (slean-lean
+/// has none, spec 004 FR34: what rustdoc would take for one there is Lean's, from the documentation of what is ported.)
+fn has_example_never_asked(p: &serde_json::Value) -> bool {
+    if p["name"] == "slean-lean" {
+        return false;
+    }
+    let mut files = vec![];
+    if let Some(manifest) = p["manifest_path"].as_str() {
+        crate::util::walk(&Path::new(manifest).with_file_name("src"), &mut files);
+    }
+    let there = |f: &PathBuf| std::fs::read_to_string(f).is_ok_and(|text| has_example(&text));
+    asked_for_examples(p).is_empty() && files.iter().any(there)
+}
+
 /// Whether a doc comment in `text`, a Rust file, has an example that rustdoc runs: Rust between fences, but for what it says to ignore, or an
-/// indented block, which rustdoc takes for Rust. (For a crate without any, `cargo test --doc` builds the crate and all that it links, minutes
-/// of it, to run nothing: 29 of 33 crates on Dec 25.)
+/// indented block, which rustdoc takes for Rust.
 fn has_example(text: &str) -> bool {
     let is_run = |tags: &str| {
         let of_rust = |t: &str| {
@@ -529,8 +636,8 @@ fn test_features(crates: &[&str]) -> String {
     of.join(",")
 }
 
-/// The programs that take the longest, half a minute and more of the two that all of them take: they begin first, or the last of them would
-/// be all that's left to wait for. (Dec 25: slean-lean's began among the last, and ran 50 s after nine tenths of the others were through.)
+/// The programs that take the longest, a quarter of a minute and more of the two that all of them take: they begin first, or the last of them
+/// would be all that's left to wait for. (Dec 25: slean-lean's began among the last, and ran 50 s after nine tenths of the others were through.)
 const LONG: &[(&str, &str)] = &[
     ("slean-lean", "unit"),
     ("slean-cli", "checks_alone"),
@@ -542,13 +649,24 @@ const LONG: &[(&str, &str)] = &[
     ("slean-cli", "imports_again"),
     ("slean-olean", "slean_olean"),
     ("slean-kernel", "recheck"),
+    ("slean-olean-abi", "validation"),
+    ("slean-ir", "exe_object"),
+    ("slean-kernel", "perf_shapes"),
+    ("slean-ir", "slean_ir"),
+    ("slean-rt", "containers_stock"),
+    ("slean-rt-core", "heap_reuse"),
+    ("slean-kernel-lean", "slean_kernel_lean"),
+    ("slean-rt-core", "runs"),
+    ("slean-rt-core", "session_stop"),
 ];
 
-/// Whether `p` is one of [`LONG`]: cargo names a program for its target, and what follows the last `-` for the build.
+/// Whether `p` is one of [`LONG`], with a second feature or not: cargo names a program for its target, and what follows the last `-` for the
+/// build.
 fn is_long(p: &Program) -> bool {
     let name = p.path.file_name().unwrap_or_default().to_string_lossy();
     let target = name.rsplit_once('-').map_or(&*name, |(target, _)| target);
-    LONG.contains(&(p.of.as_str(), target))
+    let of = p.of.split('/').next().unwrap_or_default();
+    LONG.contains(&(of, target))
 }
 
 /// All the tests of `crates`, built: those that a second feature has, too.
@@ -895,6 +1013,29 @@ mod tests {
         assert!(has(&["#![doc = include_str!(\"../README.md\")]"]));
     }
 
+    /// spec 004 FR74: a crate that says `doctest = false` and has an example is named, as nothing would run it.
+    #[test]
+    fn an_example_that_nothing_runs_is_told() {
+        let dir = std::env::temp_dir().join(format!("slean-examples-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        let says = |doctest: bool, text: &str| {
+            std::fs::write(dir.join("src/lib.rs"), text).unwrap();
+            let manifest = dir.join("Cargo.toml");
+            super::has_example_never_asked(&serde_json::json!({
+                "name": "a",
+                "manifest_path": manifest.to_str().unwrap(),
+                "targets": [{"name": "a-library", "doctest": doctest}, {"name": "a", "doctest": false}],
+            }))
+        };
+        let (with, without) = (
+            "/// ```\n/// a();\n/// ```\nfn a() {}\n",
+            "/// Says so.\nfn a() {}\n",
+        );
+        assert!(says(false, with));
+        assert!(!says(true, with) && !says(false, without) && !says(true, without));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// spec 004 FR82: a file of the toolchain's that a check wrote, removed or put there is named; one that was only read is no
     /// change, and neither is another link to it.
     #[test]
@@ -1156,13 +1297,13 @@ mod tests {
                 || dir.join(format!("{target}.rs")).is_file()
                 || dir.join(target).join("main.rs").is_file();
             assert!(there, "{of}: {target}");
-            let path = format!("target/debug/build/{of}/{target}-0123456789abcdef").into();
             let p = |of: &str| Program {
                 of: of.into(),
                 dir: "x".into(),
-                path,
+                path: format!("target/debug/build/{of}/{target}-0123456789abcdef").into(),
             };
             assert!(is_long(&p(of)), "{of}: {target}");
+            assert!(is_long(&p(&format!("{of}/memcheck"))), "{of}: {target}");
         }
     }
 

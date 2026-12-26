@@ -306,8 +306,8 @@ pub fn atoms(m: &mut ReifyM<'_>) -> Vec<(Nat, Expr)> {
             v
         })
     });
-    // `qsort` by atom number: the numbers are distinct, so the order is the sorted one.
-    v.sort_by(|a, b| a.0.cmp(&b.0));
+    // `qsort (·.2.atomNumber < ·.2.atomNumber)`
+    slean_base::sort::qsort(&mut v, |a, b| a.0 < b.0);
     v.into_iter().map(|(_, w, e)| (w, e)).collect()
 }
 

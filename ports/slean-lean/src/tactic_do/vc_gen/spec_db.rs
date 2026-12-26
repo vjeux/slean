@@ -121,8 +121,7 @@ pub fn spec_theorems_find_specs(
     if candidates.len() == 1 {
         return Ok((Ok(candidates.remove(0)), database));
     }
-    // `insertionSort (·.priority > ·.priority)`: stable, as `sort_by` is.
-    candidates.sort_by(|a, b| b.priority().cmp(a.priority()));
+    slean_base::sort::insertion_sort(&mut candidates, |a, b| a.priority() > b.priority());
     let beq = lean_types::init::prelude::BEq::<Obj>::from_obj(
         crate::tactic_do::do_::attr::inst_beq_spec_theorem(),
     );

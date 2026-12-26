@@ -127,7 +127,7 @@ pub fn error_to_string(e: &Error) -> String {
     let mut expected: Vec<LString> = e.expected().iter().cloned().collect();
     if !expected.is_empty() {
         // `qsort (· < ·)` then `eraseReps`: byte order, adjacent duplicates removed
-        expected.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
+        slean_base::sort::qsort(&mut expected, |a, b| a.as_bytes() < b.as_bytes());
         expected.dedup_by(|a, b| a.as_bytes() == b.as_bytes());
         parts.push(format!("expected {}", expected_to_string(&expected)));
     }

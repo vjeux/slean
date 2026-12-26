@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+use slean_base::asked;
 use slean_base::chars::trim_ascii;
 use slean_base::sync::Mutex;
 use slean_base::thread::JoinHandle;
@@ -23,7 +24,7 @@ pub const NO_DIFF: &[&str] = &["diff", "--exit-code", "HEAD"];
 const QUERIES: [&[&str]; 3] = [REMOTE_URL, HEAD, NO_DIFF];
 
 /// A query's answer, as Lake's would be: `captureProc?`'s (the trimmed output of a run that
-/// succeeded) or `testProc`'s (whether it succeeded).
+/// succeeded) or `testProc`'s (whether it succeeded). None where git couldn't be asked ([`asked::answer`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Answer {
     Captured(Option<String>),
@@ -33,7 +34,7 @@ pub enum Answer {
 struct Started {
     generation: u64,
     epoch: u64,
-    answer: JoinHandle<Answer>,
+    answer: JoinHandle<Option<Answer>>,
 }
 
 #[derive(Default)]
@@ -87,25 +88,22 @@ pub fn start(repos: impl IntoIterator<Item = PathBuf>) {
     }
 }
 
-/// `args` run as Lake runs that query.
-fn run(repo: &Path, args: &[&str]) -> Answer {
+/// `args` run as Lake runs that query: what git answers. (All of the repositories' run at once here, so on a full machine some may not start.
+/// Lake's own query is made then, in its turn.)
+fn run(repo: &Path, args: &[&str]) -> Option<Answer> {
     let mut c = Command::new("git");
     c.args(args).current_dir(repo).stdin(Stdio::null());
-    if args != NO_DIFF {
-        let out = c.stdout(Stdio::piped()).stderr(Stdio::piped()).output();
-        Answer::Captured(match out {
-            Ok(o) if o.status.code() == Some(0) => {
-                Some(trim_ascii(&String::from_utf8_lossy(&o.stdout)).to_string())
-            }
-            _ => None,
-        })
-    } else {
-        let status = c.stdout(Stdio::null()).stderr(Stdio::null()).status();
-        Answer::Tested(status.is_ok_and(|s| s.code() == Some(0)))
+    if args == NO_DIFF {
+        c.stdout(Stdio::null()).stderr(Stdio::null());
+        let said = asked::answer(&mut c).ok()?;
+        return Some(Answer::Tested(said.status.success()));
     }
+    let said = asked::answer(&mut c).ok()?;
+    let out = || trim_ascii(&String::from_utf8_lossy(&said.stdout)).to_string();
+    Some(Answer::Captured(said.status.success().then(out)))
 }
 
-/// The answer of the query `args` started in `repo`, when it was started and nothing ran git in
+/// The answer of the query `args` started in `repo`, when it was started, git gave one, and nothing ran git in
 /// that repository (or cloned one) since; it is then forgotten, as Lake asks once.
 pub fn take(repo: &Path, args: &[&str]) -> Option<Answer> {
     let which = query(args)?;
@@ -115,7 +113,7 @@ pub fn take(repo: &Path, args: &[&str]) -> Option<Answer> {
         let current = s.generations.get(&k).copied().unwrap_or(0);
         (st.generation == current && st.epoch == s.epoch).then_some(st)
     })?;
-    started.answer.join().ok()
+    started.answer.join().ok().flatten()
 }
 
 /// Git runs in `repo` with `args`: unless it is one of the queries, which change nothing, what was started

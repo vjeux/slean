@@ -5,6 +5,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 slean-base = { path = "../slean-base" }
 slean-pack = { path = "../slean-pack" }

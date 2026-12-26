@@ -2,6 +2,8 @@
 //! GitHub Releases, one release per channel, with the channel's `index.json` (FR2, FR3, FR6).
 //! Driven from our own machines through `gh`, as `xtask release` is (spec 035 DEC-1).
 
+mod same;
+
 use crate::util::Args;
 use slean_base::names::Name;
 use slean_base::part::Part;
@@ -40,6 +42,10 @@ pub const USAGE: &str =
       (DEC-4): the object as the package pack of the packages it holds (with SLEAN_PACK=0, each
       module's `.olean` files instead) and each module's Lake files in its package's
       `.lake/build`, so that `lake build` replays it. The reference for lake's own use of the CDN.
+  cdn same A B [--workspace DIR]
+      Whether two objects of one channel hold the same modules (spec 035 FR22): each module's files as each of them gives them back, and
+      Lake's files, byte for byte, in whatever order the rows of the packs lie. With --workspace, a Lake workspace that official Lean
+      built, each module's files have to be its own there, too. For what `cdn publish` refuses as another object than the published one.
   cdn entry FILE --project PROJECT
       Prints FILE's index entry and channel as JSON.
 ";
@@ -74,6 +80,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         }
         "build" => build(&args),
+        "same" => same::run(&args),
         "get" => get(&args),
         "lake-files" => {
             let ws = PathBuf::from(args.value("workspace").ok_or("--workspace DIR")?);
@@ -91,7 +98,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             );
             Ok(())
         }
-        _ => Err(format!("cdn: publish, entry or lake-files\n\n{USAGE}")),
+        _ => Err(format!(
+            "cdn: publish, entry, same or lake-files\n\n{USAGE}"
+        )),
     }
 }
 
@@ -627,7 +636,8 @@ fn plan(
         match index.find(&e.project) {
             Some(old) if old.digest != e.digest || old.lake_files != e.lake_files => {
                 return Err(format!(
-                    "{} is published as {}; this object is {}: a published project never changes (spec 035 FR15), publish a new revision",
+                    "{} is published as {}; this object is {}: a published project never changes (spec 035 FR15). `cdn same` says whether they hold \
+                     the same: then the published one stays; else publish a new revision",
                     e.project, old.digest, e.digest
                 ));
             }

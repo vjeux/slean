@@ -2448,8 +2448,7 @@ pub fn expr_with_holes_get_holes(
             use lean_types::lean::metavar_context::MetavarDeclApi;
             indexed.push((decl.index().clone(), g));
         }
-        // `insertionSort (·.fst < ·.fst)`: stable
-        indexed.sort_by(|a, b| a.0.cmp(&b.0));
+        slean_base::sort::insertion_sort(&mut indexed, |a, b| a.0 < b.0);
         Ok(LArray::from_vec(
             indexed.into_iter().map(|(_, g)| g).collect(),
         ))

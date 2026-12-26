@@ -97,8 +97,7 @@ pub fn incorrect_to_existing_add_entry(table: Obj, entry: Obj) -> Obj {
 }
 
 /// `exportEntriesFn table` (both extensions): `table.toArray.map (fun (k, s) => (k, s.toArray))
-/// |>.qsort (lt := fun a b => Name.quickLt a.1 b.1)` (the table's order is already `quickCmp`'s;
-/// its keys are distinct, so the sort keeps it).
+/// |>.qsort (lt := fun a b => Name.quickLt a.1 b.1)`.
 fn sorted_entries(table: &Obj) -> LArray<Entry> {
     let mut es: Vec<Entry> = Table::cast_ref(table).foldl(Vec::new(), |mut acc, k, s| {
         let names: Vec<Name> = s.foldl(Vec::new(), |mut v, n| {
@@ -108,7 +107,7 @@ fn sorted_entries(table: &Obj) -> LArray<Entry> {
         acc.push(Entry::new(k.clone(), LArray::from_vec(names)));
         acc
     });
-    es.sort_by(|a, b| cmp(a.fst(), b.fst()));
+    slean_base::sort::qsort(&mut es, |a, b| cmp(a.fst(), b.fst()).is_lt());
     LArray::from_vec(es)
 }
 

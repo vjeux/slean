@@ -149,6 +149,14 @@ const MORE_TIME: &[MoreTime] = &[
         times: 2,
         given: "  bv_decide (timeout := 300)\n",
     },
+    // The same, for its one theorem: with AddressSanitizer the file took 10.8 s on one machine and was right each time, 12.7 to 15 s on another
+    // and was wrong once in three. It takes 3.4 to 5.3 s with slean's release, and 4.8 to 7.3 with stock Lean (Dec 25 2026, 4.36.0 and 4.34.1).
+    MoreTime {
+        file: "tests/elab_bench/bv_decide_mul.lean",
+        has: "  bv_decide\n",
+        times: 1,
+        given: "  bv_decide (timeout := 300)\n",
+    },
 ];
 
 /// What [`MORE_TIME`] has for `file`, a path in the tests' tree.

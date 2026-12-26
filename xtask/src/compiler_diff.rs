@@ -18,10 +18,10 @@ pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [
       differ, it names those that are the same module (spec 001 DEC-7) or the same code (DEC-9,
       as the oracle compares them), which are no differences. A module that differs from what
       the reference writes, but is the one it ships in lib/lean, is right, too, and named. --module
-      names a module of the reference toolchain's sources (src/lean) and --file a Lean file
+      names a module of the reference toolchain's sources (src/lean, and src/lean/lake) and --file a Lean file
       (compiled as a module of its own directory); both repeatable. With neither: a deterministic
-      sample of N (default 40) modules spread over Init, Std and Lean, some of the compiler's own
-      modules, and the regression inputs in ports/slean-lean/tests/compiler/diff. Fails on any
+      sample of N (default 40) modules spread over all of these (Init, Std, Lean, Lake and the programs), some of the
+      compiler's own modules, and the regression inputs in ports/slean-lean/tests/compiler/diff. Fails on any
       difference or failed compile.
 ";
 
@@ -47,7 +47,15 @@ fn corpus_files(dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
-/// The modules of the toolchain's sources under `src` (Init, Std and Lean), sorted.
+/// Where the module `module` of the toolchain has its source, below its sources `src`: Lake's have a directory of their own.
+fn root_of(src: &Path, module: &str) -> PathBuf {
+    match module.split('.').next() {
+        Some("Lake" | "LakeMain") => src.join("lake"),
+        _ => src.to_path_buf(),
+    }
+}
+
+/// The modules of the toolchain's sources under `src`, sorted: Init, Std and Lean, Lake's, and the programs'.
 fn source_modules(src: &Path) -> Result<Vec<String>, String> {
     fn walk(dir: &Path, src: &Path, out: &mut Vec<String>) -> Result<(), String> {
         let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -62,10 +70,11 @@ fn source_modules(src: &Path) -> Result<Vec<String>, String> {
         }
         Ok(())
     }
-    let mut out = Vec::new();
-    for top in ["Init", "Std", "Lean"] {
-        walk(&src.join(top), src, &mut out)?;
-    }
+    let (mut out, lake) = (Vec::new(), src.join("lake"));
+    walk(src, src, &mut out)?;
+    walk(&lake, &lake, &mut out)?;
+    // (Lake's were found twice, the first time by a name that isn't theirs)
+    out.retain(|m| !m.starts_with("lake."));
     out.sort();
     Ok(out)
 }
@@ -112,14 +121,22 @@ fn compile(lean: &Path, src: &Path, module: &str, file: &Path, dir: &Path) -> Re
 
 /// Whether the C and the IR of `module` in the two directories are the same code: spec 001 DEC-9, as
 /// the oracle compares a module's (its `.c` and `.ir` may differ only where its IR does, by the
-/// renumbering of free variables alone). Else why not.
+/// renumbering of free variables alone), and the C only in the functions whose IR differs. Else why not.
 fn same_code(reference: &Path, slean: &Path, module: &str) -> Result<(), String> {
+    let file = |dir: &Path, ext: &str| dir.join(format!("{module}.{ext}"));
     let ir = |dir: &Path| {
-        let file = |ext: &str| dir.join(format!("{module}.{ext}"));
-        slean_oracle::modules::module_ir(&|n| file(n).is_file(), &|n| Some(file(n)))
+        slean_oracle::modules::module_ir(&|n| file(dir, n).is_file(), &|n| Some(file(dir, n)))
             .unwrap_or_else(|| Err(format!("{}: no IR", dir.display())))
     };
-    slean_oracle::modules::ir_renumbered(ir(reference), ir(slean))
+    let c = |dir: &Path| {
+        let file = file(dir, "c");
+        std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))
+    };
+    let (x, y) = (ir(reference)?, ir(slean)?);
+    slean_oracle::modules::ir_renumbered(&x, &y)
+        .map_err(|e| format!("its IR against the reference's: {e}"))?;
+    slean_oracle::c_equiv::equivalent(&c(reference)?, &c(slean)?, &x, &y)
+        .map_err(|e| format!("its C against the reference's: {e}"))
 }
 
 /// The files each run wrote for `module`, by name: the differences between the two runs, and the
@@ -175,7 +192,7 @@ fn compare(
                     "{module}.c: the same code but for the numbers of free variables (spec 001 DEC-9)"
                 ));
             }
-            Err(e) => diffs.push(format!("{module}: its IR against the reference's: {e}")),
+            Err(e) => diffs.push(format!("{module}: {e}")),
         }
     }
     // spec 001 DEC-7: a module whose files differ only in theorem proofs is the same module.
@@ -296,10 +313,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut items: Vec<(String, PathBuf, PathBuf)> = modules
         .iter()
         .map(|m| {
-            let file = src.join(m.replace('.', "/")).with_extension("lean");
-            (m.clone(), src.clone(), file)
+            let root = root_of(&src, m);
+            let file = root.join(m.replace('.', "/")).with_extension("lean");
+            (m.clone(), root, file)
         })
         .collect();
+    let of_the_toolchain = items.len();
     for f in files {
         let stem = f
             .file_stem()
@@ -317,7 +336,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/compiler-diff"));
     let _ = std::fs::remove_dir_all(&out);
-    // (2,424 modules, 176 at once: 24 GiB)
+    // (2,424 modules, 176 at once: 24 GiB, before Lake's were among them)
     let jobs = util::jobs(&args, 256 * slean_oracle::room::MIB);
     eprintln!(
         "compiler-diff: {} modules, {} vs {}, {jobs} jobs",
@@ -325,16 +344,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         reference.display(),
         slean.display()
     );
+    let numbered: Vec<_> = items.iter().enumerate().collect();
     let results = util::par_map(
-        &items,
+        &numbered,
         jobs,
-        |(m, root, file)| -> Result<(Vec<String>, Vec<String>), String> {
+        |(n, (m, root, file))| -> Result<(Vec<String>, Vec<String>), String> {
             let (a, b) = (out.join("reference").join(m), out.join("slean").join(m));
             compile(&reference, root, m, file, &a)?;
             compile(&slean, root, m, file, &b)?;
             let (diffs, mut notes) = compare(&a, &b, m)?;
             let shipped = out.join("shipped").join(m);
-            if diffs.is_empty() || *root != src || !is_as_shipped(&lib, &b, m, &shipped)? {
+            let is_shipped = *n < of_the_toolchain;
+            if diffs.is_empty() || !is_shipped || !is_as_shipped(&lib, &b, m, &shipped)? {
                 return Ok((diffs, notes));
             }
             notes.push(format!(

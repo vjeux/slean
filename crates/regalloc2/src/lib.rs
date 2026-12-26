@@ -1,9 +1,9 @@
 //! Cranelift's register allocator (`regalloc2`, as published) under its own name, which shows what it made of a function to whoever
-//! compiles it (spec 048 FR11).
+//! compiles it (spec 048 FR11), and takes other moves from him (spec 015 FR112).
 //!
 //! Cranelift gets this crate by `[patch.crates-io]` and calls [`run_with_ctx`], as ever; it keeps the allocator's answer to itself. Where
-//! the thread that compiles has asked for it ([`shown`]), the function and its places are shown before they become machine code. Nothing
-//! else is different: what's published is neither copied nor changed.
+//! the thread that compiles has asked for it ([`shown`]), the function and its places are shown before they become machine code, and the
+//! moves that he gives stand in the place of the allocator's. Nothing else is different: what's published is neither copied nor changed.
 #![forbid(unsafe_code)]
 
 pub use allocator::*;
@@ -21,8 +21,8 @@ pub struct Shown<'a> {
     pub steps: &'a dyn Fn(&Output) -> Vec<Vec<InstOrEdit<'_>>>,
 }
 
-/// Who is shown the functions.
-pub type Sees = dyn Fn(&Shown<'_>);
+/// Who is shown the functions. Where he gives moves, they take the place of the allocator's.
+pub type Sees = dyn Fn(&Shown<'_>) -> Option<Vec<(ProgPoint, Edit)>>;
 
 thread_local! {
     static SEES: RefCell<Option<Rc<Sees>>> = const { RefCell::new(None) };
@@ -48,7 +48,7 @@ pub fn run_with_ctx<'a, F: Function>(
     options: &RegallocOptions,
     ctx: &'a mut Ctx,
 ) -> Result<&'a Output, RegAllocError> {
-    let made = allocator::run_with_ctx(func, env, options, ctx)?;
+    allocator::run_with_ctx(func, env, options, ctx)?;
     if let Some(sees) = SEES.with_borrow(Clone::clone) {
         fn each<'f, F: Function>(
             func: &'f F,
@@ -56,14 +56,17 @@ pub fn run_with_ctx<'a, F: Function>(
             move |made| of_each_block(func, made)
         }
         let steps = each(func);
-        sees(&Shown {
+        let moves = sees(&Shown {
             func,
             env,
-            made,
+            made: &ctx.output,
             steps: &steps,
         });
+        if let Some(moves) = moves {
+            ctx.output.edits = moves;
+        }
     }
-    Ok(made)
+    Ok(&ctx.output)
 }
 
 fn of_each_block<'m>(func: &impl Function, made: &'m Output) -> Vec<Vec<InstOrEdit<'m>>> {

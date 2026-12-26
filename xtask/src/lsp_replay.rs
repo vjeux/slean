@@ -125,6 +125,9 @@ pub(crate) struct Lsp {
 }
 
 impl Lsp {
+    /// The error of waiting for what doesn't come before the deadline.
+    pub(crate) const TIMED_OUT: &str = "timed out";
+
     pub(crate) fn start(
         bin: &Path,
         args: &[String],
@@ -255,7 +258,7 @@ impl Lsp {
                     }
                     return Ok(v);
                 }
-                Err(RecvTimeoutError::Timeout) => return Err("timed out".into()),
+                Err(RecvTimeoutError::Timeout) => return Err(Lsp::TIMED_OUT.into()),
                 Err(RecvTimeoutError::Disconnected) => return Err("the server exited".into()),
             }
         }
@@ -535,7 +538,7 @@ impl Lsp {
         loop {
             match self.next(deadline) {
                 Ok(_) => {}
-                Err(e) if e == "timed out" => return Ok(()),
+                Err(e) if e == Lsp::TIMED_OUT => return Ok(()),
                 Err(e) => return Err(e),
             }
         }
@@ -653,6 +656,11 @@ impl Lsp {
         let _ = self.child.kill();
         let _ = self.child.wait();
         Err("the server did not exit after `exit`".into())
+    }
+
+    /// The server's process, whose children have the files.
+    pub(crate) fn id(&self) -> u32 {
+        self.child.id()
     }
 
     /// Ends the server at once, as a client that crashed leaves it.

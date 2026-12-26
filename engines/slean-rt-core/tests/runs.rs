@@ -585,12 +585,19 @@ fn a_build_s_end_ends_the_programs_it_needs() {
             out.contains("over: 7") && out.ends_with("exit status: 1"),
             "{out}"
         );
+        // (less than the stubborn one takes by itself)
         let took = start.elapsed();
-        assert!((1000..3000).contains(&took.as_millis()), "{took:?}");
+        assert!((1000..6000).contains(&took.as_millis()), "{took:?}");
         let dir = out.lines().find_map(|l| l.split_once("in ")).unwrap().1;
         let dir = PathBuf::from(dir);
-        std::thread::sleep(Duration::from_secs(4));
-        let there = ["waited", "read", "left", "stubborn"].map(|f| dir.join(f).exists());
+        // (what goes on writes its file in the end, and the two that should have ended were started before it)
+        let there = |f: &str| dir.join(f).exists();
+        let begun = Instant::now();
+        while !(there("left") && there("stubborn")) && begun.elapsed() < Duration::from_secs(60) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        std::thread::sleep(Duration::from_secs(1));
+        let there = ["waited", "read", "left", "stubborn"].map(there);
         assert_eq!(there, [false, false, true, true], "{out}");
         std::fs::remove_dir_all(&dir).unwrap();
         return;
@@ -601,7 +608,7 @@ fn a_build_s_end_ends_the_programs_it_needs() {
     println!("in {}", dir.display());
     runs::set_up(|| ());
     runs::targets_run();
-    let script = |f: &str| format!("sleep 3; echo > {}", dir.join(f).display());
+    let script = |f: &str| format!("sleep 6; echo > {}", dir.join(f).display());
     println!("over: {}", wait_for(shell("exit 7", true)));
     let waited = shell(&script("waited"), false);
     let stubborn = shell(&format!("trap '' TERM; {}", script("stubborn")), true);

@@ -43,6 +43,9 @@ struct LeanDirectives {
 /// [`LeanDirectives::by_definition_before`] of a case that says `by-definition:`: stock Lean's answer isn't asked, whatever its version.
 const NEVER: (u32, u32, u32) = (u32::MAX, 0, 0);
 
+/// The corpus's directories of single files. In the second one are those that need `native_decide` ([`crate::checks::When::Main`]).
+const OF_FILES: [&str; 2] = ["lean", "native"];
+
 #[derive(Deserialize)]
 struct ConformanceManifest {
     tests: Vec<ConformanceEntry>,
@@ -1043,11 +1046,16 @@ pub fn run_corpus(
         .map_err(|e| format!("rayon pool: {e}"))?;
 
     // --- Phase 1: .lean bridge path ---
-    let mut lean_files: Vec<PathBuf> = std::fs::read_dir(corpus_dir.join("lean"))
-        .map_err(|e| format!("read tests/soundness/lean: {e}"))?
-        .filter_map(|e| e.ok().map(|e| e.path()))
-        .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("lean"))
-        .collect();
+    let own_dirs = OF_FILES.map(|d| corpus_dir.join(d));
+    let mut lean_files: Vec<PathBuf> = Vec::new();
+    for dir in &own_dirs {
+        let there = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        lean_files.extend(
+            there
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.extension().and_then(|s| s.to_str()) == Some("lean")),
+        );
+    }
     // spec 040 FR92: and slean-tests' adversarial suite (tests/lean/adversarial/<subsystem>/),
     // so official stock `leanchecker` replays slean's `.olean` of each file stock Lean accepts.
     lean_files.extend(adversarial_files(&root)?);
@@ -1062,7 +1070,7 @@ pub fn run_corpus(
     });
 
     let own = lean_files.iter().zip(&lean_results);
-    let own = own.filter(|(f, _)| f.parent() == Some(corpus_dir.join("lean").as_path()));
+    let own = own.filter(|(f, _)| own_dirs.iter().any(|d| f.parent() == Some(d)));
     let own = own.filter_map(|(f, r)| Some((f, r.as_ref().ok()?.as_ref()?)));
     let in_one_batch = verify_in_one_batch(&slean, &own.collect::<Vec<_>>(), &tmp_root)?;
 
@@ -1713,13 +1721,41 @@ mod tests {
         );
     }
 
+    /// The files in the corpus's directories of single ones.
+    fn files_of_the_corpus() -> Vec<std::path::PathBuf> {
+        let dirs =
+            super::OF_FILES.map(|d| crate::util::repo_root().join("tests/soundness").join(d));
+        let there = dirs.iter().flat_map(|d| std::fs::read_dir(d).unwrap());
+        there.map(|e| e.unwrap().path()).collect()
+    }
+
+    /// spec 004 FR82: a case lies in `native` if it needs `native_decide`, or what that is made of, and only then: no landing and no release
+    /// waits for one there.
+    #[test]
+    fn what_believes_the_compiler_lies_apart() {
+        for path in files_of_the_corpus() {
+            if path.extension().is_none_or(|x| x != "lean") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).unwrap();
+            let believes = [
+                "native_decide",
+                "reduceBool",
+                "ofReduceNat",
+                "trustCompiler",
+            ];
+            let believes = believes.iter().any(|w| text.contains(w));
+            let apart = path.parent().is_some_and(|d| d.ends_with("native"));
+            assert_eq!(believes, apart, "{}", path.display());
+        }
+    }
+
     /// spec 040 FR116: a case that asks for the answers by its functions' definitions has them beside it, with the exit code, and
     /// nothing else in the corpus has an answer that nobody compares.
     #[test]
     fn a_case_by_definition_has_its_answer_beside_it() {
-        let dir = crate::util::repo_root().join("tests/soundness/lean");
         let (mut asked, mut there) = (0, 0);
-        for path in std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
+        for path in files_of_the_corpus() {
             if path.extension().is_some_and(|x| x == "out") {
                 there += 1;
                 continue;
