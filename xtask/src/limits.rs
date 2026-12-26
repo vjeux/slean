@@ -137,24 +137,28 @@ impl Tree {
 }
 
 /// What's wrong with the limits from one commit to a later one: what's no limit; one that's raised without a line in the list that says why, from
-/// where it was before it went up; and one that a check can't do without and that's gone: the start's two, and all of a kind. (A line that's gone from a
-/// list is one of an item that has become short; one that's new is raised, too, where others of its kind had a line before: the check asked for it.)
+/// where it was before it went up, in this commit or before it; and one that a check can't do without and that's gone: the start's two, and all of a
+/// kind. (A line that's gone from a list is one of an item that has become short; one that's new is raised, too, where others of its kind had a line
+/// before: the check asked for it.)
 fn wrong(was: &Tree, now: &Tree) -> Result<Vec<String>, String> {
     let (before, raised) = (raised(&was.list)?, raised(&now.list)?);
     let mut all = now.no_limits.clone();
     for (item, &n) in &now.limits {
         let (of, name) = item;
         let from = was.limits.get(item).copied();
-        match from {
-            Some(w) if above(of, w, n) => {}
-            None if was.limits.keys().any(|(o, _)| o == of) => {}
-            _ => continue,
-        }
+        // (where it was before it went up at all, as the list had it)
         let first = match (from, before.get(item)) {
             (_, Some((None, ..))) => None,
             (w, Some((Some(first), ..))) => Some(w.map_or(*first, |w| w.min(*first))),
             (w, None) => w,
         };
+        let is_raised = match first {
+            Some(first) => above(of, first, n),
+            None => was.limits.keys().any(|(o, _)| o == of),
+        };
+        if !is_raised {
+            continue;
+        }
         let is_first = |from: Option<f64>| match (from, first) {
             (None, first) => first.is_none(),
             (Some(from), Some(first)) => !above(of, first, from),
@@ -274,7 +278,8 @@ mod tests {
     const NUMBERS: &str = "instructions.tsv";
 
     /// spec 040 FR130: a commit that raises a limit, or gives one to an item that the check asked a line for, says its cause, or who looks for it
-    /// until when, and the number that it's raised to; one that lowers a limit, or raises it by what two counts differ, needs no word.
+    /// until when, and the number that it's raised to; one that lowers a limit to where it was, or raises it by what two counts differ, needs no word. As
+    /// long as it's higher, the list says so.
     #[test]
     fn a_raised_limit_says_why() {
         let repo = Repo::new("why");
@@ -313,16 +318,48 @@ mod tests {
                 repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
             }
         }
+        // (its line stays as long as the limit is above where it was, and says how high it is)
+        let none = "# what was raised\n";
+        for (list_of_raised, omega, right) in [
+            (none, "50", false),
+            (none, "30", false),
+            (
+                &raised_list(OMEGA, "20", "50", "Cause: a repair"),
+                "30",
+                false,
+            ),
+            (
+                &raised_list(OMEGA, "30", "50", "Cause: a repair"),
+                "50",
+                false,
+            ),
+            (
+                &raised_list(OMEGA, "20", "30", "Cause: half a repair"),
+                "30",
+                true,
+            ),
+            (none, "20.3", true),
+        ] {
+            let files = [("raised.tsv", list_of_raised), (NUMBERS, &list(omega, ""))];
+            assert_eq!(
+                repo.commit(&files).is_none(),
+                right,
+                "{omega} {list_of_raised}"
+            );
+            if !right {
+                repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
+            }
+        }
         // a line for an item that had none, among others of its kind, without a word and with one; the first of a kind
         let more = "lean-tests\tnew.lean\t40.0\n";
-        let said = numbers("23.9", more).unwrap();
+        let said = numbers("20", more).unwrap();
         assert!(said.contains("new.lean: no line to 40"), "{said}");
-        assert_eq!(numbers("23.9", ""), None);
+        assert_eq!(numbers("20", ""), None);
         let raised = raised_list("lean-tests\tnew.lean", NO_LINE, "40.0", "Cause: it's new");
-        let files = [("raised.tsv", &*raised), (NUMBERS, &list("23.9", more))];
+        let files = [("raised.tsv", &*raised), (NUMBERS, &list("20", more))];
         assert_eq!(repo.commit(&files), None);
         let first = format!("{more}mathlib-modules\tM\t70.0\n");
-        assert_eq!(numbers("23.9", &first), None);
+        assert_eq!(numbers("20", &first), None);
         // the start's own files
         let start = |n: u64| repo.commit(&[("startup-gate.txt", &format!("{n} instructions\n"))]);
         assert_eq!(start(564_441_542), None);
