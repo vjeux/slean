@@ -1234,7 +1234,7 @@ fn mk_congr_fun_prime<C: SimpHost>(
         unreachable!("an application")
     };
     let ft = crate::infer::infer_type(chk, f)?;
-    let ft = crate::funinfo::default_whnf(chk, ft)?;
+    let ft = crate::typing::default_whnf(chk, ft)?;
     let ExprView::Pi(x, _, bx, _) = chk.st.expr_view(ft) else {
         return decline("simp: congruence proof of a non-function");
     };

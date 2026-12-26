@@ -522,7 +522,7 @@ fn dreduce_ite<C: SimpHost>(
     }
     let dec_n = name(chk, name!("Decidable"));
     let dec = chk.st.mk_proj(dec_n, 0, i);
-    let d = crate::funinfo::default_whnf(chk, dec)?;
+    let d = crate::typing::default_whnf(chk, dec)?;
     let branch = if is_const(chk, d, name!("Bool.true")) {
         true
     } else if is_const(chk, d, name!("Bool.false")) {
@@ -827,7 +827,7 @@ pub(super) fn simp_using_decide<C: SimpHost>(
 /// `simpUsingDecide`'s `try`.
 fn decide_step<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let d = mk_decide(chk, e)?;
-    let r = crate::funinfo::default_whnf(chk, d)?;
+    let r = crate::typing::default_whnf(chk, d)?;
     let (bt, bf) = (
         name(chk, name!("Bool.true")),
         name(chk, name!("Bool.false")),
