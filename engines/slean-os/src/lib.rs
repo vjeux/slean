@@ -337,6 +337,24 @@ pub fn threads_and_most_mappings() -> Option<(usize, usize)> {
     None
 }
 
+/// How many mappings of memory and files this process has. `None` where the system doesn't say.
+pub fn mappings() -> Option<usize> {
+    #[cfg(target_os = "linux")]
+    {
+        use std::io::Read;
+        let mut maps = std::fs::File::open("/proc/self/maps").ok()?;
+        let (mut some, mut lines) = ([0; 4096], 0);
+        loop {
+            match maps.read(&mut some).ok()? {
+                0 => return Some(lines),
+                n => lines += some[..n].iter().filter(|&&b| b == b'\n').count(),
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
 /// Room for a signal handler where the calling thread's own stack has run over: a signal stack of 64 KB on Unix, where the
 /// handler says so, and what Windows leaves free for that at the end of the stack. It's the thread's until this is dropped.
 pub struct SignalStack {
