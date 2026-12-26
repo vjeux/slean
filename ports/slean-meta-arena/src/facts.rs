@@ -215,7 +215,8 @@ impl Took {
 pub(crate) struct Kept<V> {
     pub(crate) value: V,
     pub(crate) took: Took,
-    /// The view of Meta's caches that has it too ([`Facts::view`]), or 0.
+    /// The view of Meta's caches that has it too ([`Facts::view`]), or 0. Of a reduction that Lean makes again each time: the view
+    /// of the types ([`Facts::types`]) in which it takes as many names, or 0 for every one ([`Checker::names_hold`]).
     metas: u32,
 }
 
@@ -283,6 +284,8 @@ pub(crate) struct Meter {
     /// [`Checker::mvar_reads`]
     pub(crate) mvar_reads: u64,
     unkeyed: UnkeyedReads,
+    /// [`Checker::types_asked`] and [`Facts::types`]
+    types: (u64, u32),
 }
 
 impl<C: ReduceCtx> Checker<'_, C> {
@@ -292,7 +295,27 @@ impl<C: ReduceCtx> Checker<'_, C> {
             beats: (self.ctx.heartbeats(), self.cached_beats),
             mvar_reads: self.mvar_reads,
             unkeyed: self.ctx.unkeyed_reads(),
+            types: (self.types_asked, self.facts.types),
         }
+    }
+
+    /// For how long a reduction made since `m` takes as many names as it says, where Lean makes it again: for good (0), or while
+    /// Meta's caches are those of the view given. The types that it asked for took none, as Meta's `inferType` cache had them or has
+    /// them since; and v4.37's can lose an entry (`BudgetedCache`), whose names Lean then takes again. Where one was lost since `m`,
+    /// that view is gone.
+    pub(crate) fn names_hold(&self, m: &Meter) -> u32 {
+        let (asked, types) = m.types;
+        if self.types_asked == asked { 0 } else { types }
+    }
+
+    /// Whether the kept reduction `k` takes as many names as it says ([`Checker::names_hold`]).
+    #[inline]
+    pub(crate) fn has_its_names(&mut self, k: &Kept<ExprId>) -> bool {
+        if k.metas == 0 {
+            return true;
+        }
+        self.types_asked += 1;
+        k.metas == self.facts.types
     }
 
     /// `value`, found since `m`: with what it took (`again`, the effects that a hit has again, [`Checker::effects_since`],
@@ -487,6 +510,8 @@ pub struct Facts {
     /// The number of Meta's caches as the question has them now, never 0: another when a question starts, and
     /// when code of Lean's has left others.
     view: u32,
+    /// The same of its `inferType` cache, and for as long as that hasn't lost an entry either.
+    types: u32,
     /// spec 027 FR32: `whnf` of terms with metavariables, each with the state it holds for
     /// ([`ReduceCtx::reduction_generation`]).
     at_state: FxHashMap<FactKey, ([u64; 3], Kept<ExprId>)>,
@@ -501,6 +526,7 @@ impl Default for Facts {
             question: Table::default(),
             closed_reads: false,
             view: 1,
+            types: 1,
             at_state: FxHashMap::default(),
             rechecked: slean_base::rechecking().then(Box::default),
         }
@@ -549,7 +575,18 @@ impl Facts {
 
     /// Keeps `answer` by `key`; `metas`: Meta's caches have it too.
     pub(crate) fn keep(&mut self, asked: Asked, key: FactKey, answer: Answer<ExprId>, metas: bool) {
-        let Some((table, key, metas)) = self.place(key, &answer, metas) else {
+        self.keep_in(asked, key, answer, if metas { self.view } else { 0 });
+    }
+
+    /// Keeps `answer` by `key`, with the view `metas` ([`Kept::metas`]).
+    pub(crate) fn keep_in(
+        &mut self,
+        asked: Asked,
+        key: FactKey,
+        answer: Answer<ExprId>,
+        metas: u32,
+    ) {
+        let Some((table, key, _)) = self.place(key, &answer, false) else {
             return;
         };
         let (value, took) = answer.apart();
@@ -618,6 +655,18 @@ impl Facts {
             self.view = 0;
         }
         self.view += 1;
+        self.type_lost();
+    }
+
+    /// Meta's `inferType` cache has lost an entry.
+    pub(crate) fn type_lost(&mut self) {
+        if self.types == u32::MAX {
+            self.lasting.empty(0);
+            self.question.empty(0);
+            self.at_state.clear();
+            self.types = 0;
+        }
+        self.types += 1;
     }
 
     /// The `whnf` kept for `key` in the state `state` of the metavariables.
@@ -626,7 +675,13 @@ impl Facts {
         (*at == state).then_some(*kept)
     }
 
-    pub(crate) fn keep_at(&mut self, key: FactKey, state: [u64; 3], answer: Answer<ExprId>) {
+    pub(crate) fn keep_at(
+        &mut self,
+        key: FactKey,
+        state: [u64; 3],
+        answer: Answer<ExprId>,
+        metas: u32,
+    ) {
         if !key.says_all() {
             return;
         }
@@ -634,11 +689,7 @@ impl Facts {
             self.at_state.clear();
         }
         let (value, took) = answer.apart();
-        let kept = Kept {
-            value,
-            took,
-            metas: 0,
-        };
+        let kept = Kept { value, took, metas };
         self.at_state.insert(key, (state, kept));
     }
 

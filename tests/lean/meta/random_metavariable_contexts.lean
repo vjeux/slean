@@ -560,6 +560,10 @@ def inOneRun (worlds : Array Environment) (seed : UInt64) (o : Options) : MetaM 
       let ask (q : Nat) : S Unit := do
         let ans ← try withTransparency tr (question q x y tr false) catch ex => pure s!"throws {(← ex.toMessageData.toString).takeWhile (· != '\n')}"
         IO.println s!"  {q} answers {ans}\n    after {← context false}"
+        -- (DIFFERENCES.md, "Generated metavariable and unique IDs": since Lean 4.37.0 a `simp` that was run before can take names again for the
+        -- type of a `fun` that it makes anew, and slean's finds it. What's asked next has the same names on both sides, whatever it took.)
+        if q == 10 && Lean.version.minor ≥ 37 then
+          modifyThe Core.State fun st => { st with ngen := { st.ngen with idx := (st.ngen.idx / 1000 + 1) * 1000 } }
       let ks := #[← rnd 17, ← rnd 17, ← rnd 17]
       let q2 ← rnd 28
       let act : S Unit := do

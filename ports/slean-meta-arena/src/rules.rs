@@ -495,6 +495,8 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
         let (n, ls) = (C::static_name(chk, dotted), chk.st.intern_levels(&[]));
         chk.st.mk_const(n, ls)
     };
+    // `match_expr e with`
+    let e = crate::inst_if_mvar_app(chk, e);
     let ExprView::Const(f, _) = chk.st.expr_view(chk.st.app_head(e)) else {
         return Ok(None);
     };
