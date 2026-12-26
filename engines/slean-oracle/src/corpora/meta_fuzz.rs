@@ -39,8 +39,17 @@ fn program(seed: u64, i: usize) -> String {
 /// are two, a variable's value holds another variable that has a value, and each side's answer is the same with the values put in, asked of all of
 /// them. (DIFFERENCES.md, "Generated metavariable and unique IDs".)
 ///
+/// The first is one that's asked in a run with others alone, which those askings didn't make: `match_expr` at the head of a condition that Lean 4.37.0
+/// decides while it unfolds a definition goes through a variable's value there, and slean's doesn't.
+///
 /// Difference-Approved: coordinator, Dec 26 2026. Both are faults of slean's, older than this list, and each entry goes with its repair.
 const KNOWN: &[(usize, u64, u64, u64)] = &[
+    (
+        4,
+        179,
+        4_465_316_820_589_469_549,
+        11_888_973_253_214_976_012,
+    ),
     (4, 980, 882_554_312_901_904_637, 882_554_312_901_904_637),
     (
         4,
