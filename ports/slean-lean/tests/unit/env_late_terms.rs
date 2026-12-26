@@ -1,15 +1,18 @@
-//! spec 017 FR83: a theorem's proof, made when somebody first reads it. How a process makes them is settled once in it, so each test
-//! starts the ignored test that it's about in a process of its own.
+//! spec 017 FR83: a constant's terms, made when somebody first reads them: its type, its value and a recursor's rules. How a process makes
+//! them is settled once in it, so each test starts the ignored test that it's about in a process of its own.
 
 use crate::env_pack_read::{core_pack_of, difference, fp, read_in, read_or_not};
 use lean_obj::graph::{Node, Walk, node};
 use lean_obj::{LArray, LString, Obj, Value as _};
-use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, TheoremValApi as _};
+use lean_types::lean::declaration::{
+    ConstantInfo, ConstantInfoView, ConstantValApi as _, DefinitionValApi as _, OpaqueValApi as _,
+    RecursorRuleApi as _, RecursorValApi as _, TheoremValApi as _,
+};
 use lean_types::lean::environment::ModuleDataApi as _;
 use lean_types::prelude::*;
 use std::path::{Path, PathBuf};
 
-/// Proofs with text and numbers in them, binders of all kinds, `let`s, projections, metadata and levels of each form.
+/// Terms with text and numbers in them, binders of all kinds, `let`s, projections, metadata and levels of each form.
 const MODULES: [(&str, &str); 4] = [
     ("Init.Prelude", "Init/Prelude"),
     ("Init.Core", "Init/Core"),
@@ -35,7 +38,7 @@ impl Packed {
         let out = std::process::Command::new("sh")
             .args(["-c", &format!("{first} exec \"$0\" \"$@\"")])
             .arg(program)
-            .arg(format!("env_late_proofs::{child}"))
+            .arg(format!("env_late_terms::{child}"))
             .args(["--exact", "--ignored", "--nocapture", "--test-threads=1"])
             .current_dir(&self.0)
             .env("SLEAN_DEBUG", debug)
@@ -53,21 +56,16 @@ impl Drop for Packed {
     }
 }
 
-fn theorems_of(constants: &LArray<ConstantInfo>) -> impl Iterator<Item = ConstantInfo> + '_ {
-    let is_theorem = |c: &&ConstantInfo| matches!(c.view(), ConstantInfoView::ThmInfo { .. });
-    constants.iter().filter(is_theorem).cloned()
-}
-
-/// The theorems of the pack in the process's directory, module by module. (Of a test's program nobody says otherwise that it's
+/// The constants of the pack in the process's directory, module by module. (Of a test's program nobody says otherwise that it's
 /// slean's own.)
-fn theorems() -> Vec<ConstantInfo> {
+fn constants() -> Vec<ConstantInfo> {
     if !Path::new("a program of the user's").exists() {
         slean_os::late::in_sleans_own_program();
     }
     let mut all = Vec::new();
     for (m, _) in MODULES {
         for part in read_in(Path::new("."), m, false, usize::MAX).iter() {
-            all.extend(theorems_of(part.fst().constants()));
+            all.extend(part.fst().constants().iter().cloned());
         }
     }
     all
@@ -84,22 +82,39 @@ fn in_leans_files() -> Vec<ConstantInfo> {
         let files = LArray::from_vec(files.collect());
         let parts = slean_lean::env::module_data::read_module_data_parts(&files).unwrap();
         for part in parts.iter() {
-            all.extend(theorems_of(part.fst().constants()));
+            all.extend(part.fst().constants().iter().cloned());
         }
     }
     all
 }
 
-fn proof(c: &ConstantInfo) -> &Obj {
-    let ConstantInfoView::ThmInfo { val } = c.view() else {
-        unreachable!("a theorem")
+/// The terms of `c`: its type, then its value or the right sides of its rules.
+fn terms(c: &ConstantInfo) -> Vec<&Obj> {
+    use ConstantInfoView as V;
+    let (c, others) = match c.view() {
+        V::AxiomInfo { val } => (val.to_constant_val(), vec![]),
+        V::QuotInfo { val } => (val.to_constant_val(), vec![]),
+        V::InductInfo { val } => (val.to_constant_val(), vec![]),
+        V::CtorInfo { val } => (val.to_constant_val(), vec![]),
+        V::DefnInfo { val } => (val.to_constant_val(), vec![val.value().as_obj()]),
+        V::ThmInfo { val } => (val.to_constant_val(), vec![val.value().as_obj()]),
+        V::OpaqueInfo { val } => (val.to_constant_val(), vec![val.value().as_obj()]),
+        V::RecInfo { val } => {
+            let rules = val.rules().iter().map(|r| r.rhs().as_obj());
+            (val.to_constant_val(), rules.collect())
+        }
     };
-    val.value().as_obj()
+    let ty = std::iter::once(c.r#type().as_obj());
+    ty.chain(others).collect()
 }
 
-/// Whether the proof of `c` was left for later. (No look at it: a copy of it would be one, as it counts who has the object.)
-fn is_late(c: &ConstantInfo) -> bool {
-    slean_os::late::is_late(proof(c).addr())
+/// Whether each term of `c`, or any of them, was left for later. (No look at it: a copy of one would be one, as it counts who has the
+/// object.)
+fn all_late(c: &ConstantInfo) -> bool {
+    terms(c).iter().all(|t| slean_os::late::is_late(t.addr()))
+}
+fn any_late(c: &ConstantInfo) -> bool {
+    terms(c).iter().any(|t| slean_os::late::is_late(t.addr()))
 }
 
 /// `f` with a stack for the deepest of terms.
@@ -110,11 +125,11 @@ fn with_stack<T: Send>(f: impl FnOnce() -> T + Send) -> T {
     })
 }
 
-/// Every proof of four of Lean's modules, made at the first look at it, is the one in stock Lean's own file: each object of it, with
-/// every word that it says of itself. So it is where the pages are made many at a time, and where none is left for later: as the
+/// Every constant of four of Lean's modules, its terms made at the first look at them, is the one in stock Lean's own file: each object of
+/// it, with every word that it says of itself. So it is where the pages are made many at a time, and where none is left for later: as the
 /// process's addresses are limited, or the size of its files.
 #[test]
-fn a_proof_made_at_the_first_look_is_leans() {
+fn a_term_made_at_the_first_look_is_leans() {
     let Some(packed) = Packed::new("same") else {
         return;
     };
@@ -168,18 +183,18 @@ fn a_proof_made_at_the_first_look_is_leans() {
 }
 
 #[test]
-#[ignore = "a_proof_made_at_the_first_look_is_leans starts it"]
+#[ignore = "a_term_made_at_the_first_look_is_leans starts it"]
 fn child_compares() {
     with_stack(|| {
-        let (ours, theirs) = (theorems(), in_leans_files());
+        let (ours, theirs) = (constants(), in_leans_files());
         assert_eq!(ours.len(), theirs.len());
-        assert!(ours.len() > 1000, "{} theorems", ours.len());
-        let (all, any) = (ours.iter().all(is_late), ours.iter().any(is_late));
+        assert!(ours.len() > 1000, "{} constants", ours.len());
+        let (all, any) = (ours.iter().all(all_late), ours.iter().any(any_late));
         assert_eq!(slean_pages::made(), 0, "nobody has looked");
         let mut same = std::collections::HashSet::new();
         for (i, (ours, theirs)) in ours.iter().zip(&theirs).enumerate() {
             let differs = difference(ours.as_obj(), theirs.as_obj(), &mut same);
-            assert_eq!(differs, None, "theorem {i}");
+            assert_eq!(differs, None, "constant {i}");
         }
         println!(
             "all late: {all}, none late: {}, {} objects",
@@ -189,9 +204,9 @@ fn child_compares() {
     });
 }
 
-/// A theorem with a term of every kind in it, which stock Lean wrote, is what stock Lean's file has: each object, with every word of its own.
-/// It's so where it's made at the first look, a page at a time and many, and where it's made at the import. (`past`: names with numbers past
-/// 64 bits in it, which leave nothing of a pack for later.)
+/// A constant of each kind, whose terms have a term of every kind in them, which stock Lean wrote, is what stock Lean's file has: each
+/// object, with every word of its own. It's so where they're made at the first look, a page at a time and many, and where they're made at the
+/// import. (`past`: names with numbers past 64 bits in them, which leave nothing of a pack for later.)
 #[test]
 fn every_kind_of_term_is_leans() {
     let Some(stock) = slean_test_env::stock_lean() else {
@@ -206,7 +221,7 @@ fn every_kind_of_term_is_leans() {
         // (by another name than the module's: its own file would be read, and not the pack)
         let olean = packed.0.join("stock.olean");
         let out = std::process::Command::new(stock.join("bin/lean"))
-            .args(["--run", "env_late_proofs.lean"])
+            .args(["--run", "env_late_terms.lean"])
             .arg(&olean)
             .arg(if past { "yes" } else { "no" })
             .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/unit"))
@@ -335,24 +350,29 @@ fn child_compares_every_kind() {
     with_stack(|| {
         slean_os::late::in_sleans_own_program();
         let ours = read_in(Path::new("."), "Odd", false, usize::MAX);
-        let ours = theorems_of(ours.get(0).unwrap().fst().constants())
-            .next()
-            .unwrap();
+        let ours = ours.get(0).unwrap().fst().constants().clone();
         let files = LArray::from_vec(vec![fp(Path::new("stock.olean"))]);
         let theirs = slean_lean::env::module_data::read_module_data_parts(&files).unwrap();
-        let theirs = theorems_of(theirs.get(0).unwrap().fst().constants())
-            .next()
-            .unwrap();
-        println!("late: {}", is_late(&ours));
-        let mut same = std::collections::HashSet::new();
-        assert_eq!(difference(ours.as_obj(), theirs.as_obj(), &mut same), None);
-        assert!(same.len() > 500, "{} objects", same.len());
+        let theirs = theirs.get(0).unwrap().fst().constants().clone();
+        // (a constant's kind is its constructor)
+        let kinds: Vec<_> = ours.iter().map(|c| c.as_obj().tag()).collect();
+        assert_eq!(kinds, (0..8).map(Some).collect::<Vec<_>>());
+        let (all, any) = (ours.iter().all(all_late), ours.iter().any(any_late));
+        assert_eq!(all, any);
+        println!("late: {all}");
+        assert_eq!(ours.len(), theirs.len());
+        for (ours, theirs) in ours.iter().zip(theirs.iter()) {
+            // (each by itself: what two of them share is looked at in both)
+            let mut same = std::collections::HashSet::new();
+            assert_eq!(difference(ours.as_obj(), theirs.as_obj(), &mut same), None);
+            assert!(same.len() > 500, "{} objects", same.len());
+        }
     });
 }
 
-/// Many threads that look at all the proofs at once, each beginning elsewhere, see the same ones: stock Lean's.
+/// Many threads that look at all the terms at once, each beginning elsewhere, see the same ones: stock Lean's.
 #[test]
-fn many_threads_make_the_same_proofs() {
+fn many_threads_make_the_same_terms() {
     let Some(packed) = Packed::new("threads") else {
         return;
     };
@@ -363,15 +383,17 @@ fn many_threads_make_the_same_proofs() {
 }
 
 #[test]
-#[ignore = "many_threads_make_the_same_proofs starts it"]
+#[ignore = "many_threads_make_the_same_terms starts it"]
 fn child_reads_on_many_threads() {
     const THREADS: usize = 24;
-    let digests = |all: &[ConstantInfo], from: usize| {
+    let digests = |all: &[ConstantInfo], thread: usize| {
+        let all: Vec<&Obj> = all.iter().flat_map(terms).collect();
+        let from = thread * all.len() / THREADS;
         let mut walk = Walk::new(usize::MAX).in_memory();
         let mut digests = vec![None; all.len()];
         for i in (from..all.len()).chain(0..from) {
             // (none of one with a number from 2^63 on in it)
-            digests[i] = walk.fingerprint(&proof(&all[i]));
+            digests[i] = walk.fingerprint(&all[i]);
         }
         assert!(digests.iter().flatten().count() > all.len() / 10 * 9);
         digests
@@ -383,20 +405,17 @@ fn child_reads_on_many_threads() {
             let (want, all_there) = (&want, &all_there);
             let b = slean_base::thread::Builder::new().stack_size(1 << 30);
             b.spawn_scoped(s, move || {
-                let all = theorems();
-                assert!(all.iter().all(|c| slean_os::late::is_late(proof(c).addr())));
+                let all = constants();
+                assert!(all.iter().all(all_late));
                 all_there.wait();
-                assert!(
-                    digests(&all, t * all.len() / THREADS) == *want,
-                    "thread {t}"
-                );
+                assert!(digests(&all, t) == *want, "thread {t}");
             })
             .unwrap();
         }
     });
 }
 
-/// A text that a proof has can be given to the system as soon as somebody has its address: a read of what isn't there yet is an error
+/// A text that a term has can be given to the system as soon as somebody has its address: a read of what isn't there yet is an error
 /// there, and no signal.
 #[test]
 fn a_text_can_be_written_by_whoever_has_it() {
@@ -414,8 +433,8 @@ fn child_writes_texts() {
     with_stack(|| {
         let mut file = std::fs::File::create("texts").unwrap();
         let (mut seen, mut want) = (std::collections::HashSet::new(), Vec::new());
-        for c in theorems() {
-            let mut todo = vec![proof(&c).clone()];
+        for c in constants() {
+            let mut todo: Vec<Obj> = terms(&c).into_iter().cloned().collect();
             while let Some(o) = todo.pop() {
                 if o.unbox().is_some() || !seen.insert(o.addr()) {
                     continue;
@@ -434,8 +453,8 @@ fn child_writes_texts() {
     });
 }
 
-/// The pack's file is another one by the time that a proof is read: with the same bytes (a second name for it, or another file in
-/// its place) every proof is there; with others the process ends, and says which file it was.
+/// The pack's file is another one by the time that a term is read: with the same bytes (a second name for it, or another file in
+/// its place) every term is there; with others the process ends, and says which file it was.
 #[test]
 fn a_changed_file_ends_the_process_that_reads_on() {
     let Some(packed) = Packed::new("changed") else {
@@ -462,7 +481,7 @@ fn a_changed_file_ends_the_process_that_reads_on() {
 #[ignore = "a_changed_file_ends_the_process_that_reads_on starts it"]
 fn child_reads_after_a_change() {
     with_stack(|| {
-        let all = theorems();
+        let all = constants();
         let pack = Path::new(slean_pack::install::CORE);
         let bytes = std::fs::read(pack).unwrap();
         // (a step of the clock that dates changes)
@@ -491,10 +510,10 @@ fn child_reads_after_a_change() {
     });
 }
 
-/// A library of the user's that has a signal handler of its own, or blocks signals on its threads, finds every proof there, and its
+/// A library of the user's that has a signal handler of its own, or blocks signals on its threads, finds every term there, and its
 /// handler is given what isn't slean's.
 #[test]
-fn a_library_with_a_signal_handler_finds_every_proof() {
+fn a_library_with_a_signal_handler_finds_every_term() {
     let Some(packed) = Packed::new("library") else {
         return;
     };
@@ -587,16 +606,13 @@ void on_a_thread(void (*f)(void *), void *x) {
 }
 
 #[test]
-#[ignore = "a_library_with_a_signal_handler_finds_every_proof starts it"]
+#[ignore = "a_library_with_a_signal_handler_finds_every_term starts it"]
 fn child_reads_beside_a_library() {
     with_stack(|| {
         let what = std::fs::read_to_string("change").unwrap();
         let (library, end) = what.split_once(' ').unwrap();
-        let ours = theorems();
-        assert!(
-            ours.iter()
-                .all(|c| slean_os::late::is_late(proof(c).addr()))
-        );
+        let ours = constants();
+        assert!(ours.iter().all(all_late));
         assert_eq!(slean_pages::made(), 0);
         let path = std::path::absolute(library).unwrap();
         let path = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
@@ -622,15 +638,14 @@ fn child_reads_beside_a_library() {
             }
         }
         // (what's read from now on is made at the import)
-        let again = proof(&ours[0]);
-        assert!(again.ctor().is_some());
+        assert!(terms(&ours[0])[0].ctor().is_some());
     });
 }
 
-/// A program that a user compiled, which calls slean's library to import modules, has every proof made at the import: nobody can tell
+/// A program that a user compiled, which calls slean's library to import modules, has every term made at the import: nobody can tell
 /// there whose signal handlers are whose.
 #[test]
-fn a_users_program_has_every_proof_from_the_start() {
+fn a_users_program_has_every_term_from_the_start() {
     let Some(packed) = Packed::new("users") else {
         return;
     };
@@ -729,23 +744,25 @@ fn child_reads_all() {
                 }
             };
             for part in parts.iter() {
-                for c in theorems_of(part.fst().constants()) {
-                    walk.fingerprint(proof(&c));
+                for c in part.fst().constants().iter() {
+                    for t in terms(c) {
+                        walk.fingerprint(t);
+                    }
                 }
             }
         }
     });
 }
 
-/// Writing into a proof ends the process, as writing into any imported object does (spec 003 FR32), and no write is taken for a look.
+/// Writing into a term ends the process, as writing into any imported object does (spec 003 FR32), and no write is taken for a look.
 #[test]
-fn a_write_into_a_proof_ends_the_process() {
+fn a_write_into_a_term_ends_the_process() {
     let Some(packed) = Packed::new("written") else {
         return;
     };
     for what in ["unread", "read"] {
         std::fs::write(packed.0.join("change"), what).unwrap();
-        let (code, said) = packed.run("child_writes_into_a_proof", "terms-late", "");
+        let (code, said) = packed.run("child_writes_into_a_term", "terms-late", "");
         assert!(
             code != Some(0) && !said.contains("still here"),
             "{what}: {said}"
@@ -758,14 +775,14 @@ fn a_write_into_a_proof_ends_the_process() {
 }
 
 #[test]
-#[ignore = "a_write_into_a_proof_ends_the_process starts it"]
-fn child_writes_into_a_proof() {
-    let all = theorems();
-    let proof = proof(&all[0]);
+#[ignore = "a_write_into_a_term_ends_the_process starts it"]
+fn child_writes_into_a_term() {
+    let all = constants();
+    let term = terms(&all[0])[0];
     if std::fs::read_to_string("change").unwrap() == "read" {
-        assert!(proof.ctor().is_some());
+        assert!(term.ctor().is_some());
     }
     // SAFETY: none: it's what a wrong program does. The system refuses it.
-    unsafe { (proof.addr() as *mut u64).write_volatile(0) };
+    unsafe { (term.addr() as *mut u64).write_volatile(0) };
     println!("still here");
 }

@@ -38,7 +38,7 @@ mod env_digest_of;
 mod env_fs_view;
 mod env_import_needs;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-mod env_late_proofs;
+mod env_late_terms;
 mod env_native_slean;
 mod env_pack_read;
 mod env_session_base;

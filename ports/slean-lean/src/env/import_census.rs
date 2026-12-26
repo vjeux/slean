@@ -107,7 +107,7 @@ impl Census {
             let n = node(&o);
             bytes += byte_size(&n);
             objects += 1;
-            // (spec 017 FR83: a proof that nobody has read is no object yet)
+            // (spec 017 FR83: a term that nobody has read is no object yet)
             let there = |f: &&Obj| !slean_os::late::is_late(f.addr());
             match n {
                 Node::Ctor { fields, .. } | Node::Array(fields) => {
@@ -255,7 +255,7 @@ pub fn census(env: &LeanEnvironment) -> String {
     }
     let _ = writeln!(
         out,
-        "  theorems' proofs made when they were read (spec 017 FR83): {}",
+        "  constants' types and values made when they were read (spec 017 FR83): {}",
         mb(slean_pages::made() as u64)
     );
     let kenv = env.base().private();

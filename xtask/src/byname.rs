@@ -194,7 +194,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "spec 015 FR100's test: the stock library's functions that Lean declares for the C functions of the table",
     ),
     (
-        "ports/slean-lean/tests/unit/env_late_proofs.rs",
+        "ports/slean-lean/tests/unit/env_late_terms.rs",
         "dlsym",
         "spec 017 FR83's test: a C library that takes the signal handler by a name that nothing in its file says (`sigaction`)",
     ),

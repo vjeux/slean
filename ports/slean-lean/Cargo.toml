@@ -30,7 +30,7 @@ slean-meta-arena = { path = "../slean-meta-arena" }
 slean-olean = { path = "../../engines/slean-olean" }
 # spec 017 DEC-9: `lean -o M.slean` writes a module pack.
 slean-pack = { path = "../../engines/slean-pack" }
-# spec 017 FR83: a theorem's proof made when it's first read.
+# spec 017 FR83: a constant's terms made when they're first read.
 slean-pages = { path = "../../engines/slean-pages" }
 slean-os = { path = "../../engines/slean-os" }
 # CompactedRegion.save's capture (a `.slean` writer's regions) and the held-part reader's hook.

@@ -19,12 +19,12 @@ impl Region {
         Err("it's done on Linux alone")
     }
 
-    pub fn proof(&self, _: u32) -> Result<Option<lean_obj::Obj>, Error> {
+    pub fn term(&self, _: u32) -> Result<Option<lean_obj::Obj>, Error> {
         match *self {}
     }
 }
 
-/// How many bytes of proofs the process has made by now.
+/// How many bytes of terms the process has made by now.
 pub fn made() -> usize {
     0
 }

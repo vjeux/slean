@@ -1,5 +1,5 @@
-//! spec 017 FR83: a theorem's proof as a Lean object, made when somebody first reads it. An import reads none of them, and they
-//! were two thirds of the objects that it made.
+//! spec 017 FR83: a constant's type, its value and a recursor's rules as Lean objects, made when somebody first reads them. An import
+//! reads hardly any of them, and they were most of the objects that it made.
 //!
 //! **What it is.** Each of a pack's terms has an address from the moment the pack has a [`Region`]: it follows from the row's
 //! number ([`plan`]). At first nobody can read there. The processor stops whoever does, the process's signal handler asks

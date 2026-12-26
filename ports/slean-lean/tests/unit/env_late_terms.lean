@@ -2,9 +2,9 @@ import Lean
 open Lean
 
 /-!
-A module with one theorem, whose value has a term of every kind that `Expr`, `Level`, `Literal`, `Name` and an `mdata` can have, each at
-its smallest and its largest. No proof of Lean's library or Mathlib has a free variable, a metavariable or a universe metavariable in it,
-or a name with a number from `2^63` on.
+A module with a constant of each kind. Each of its terms (a type, a value, the right side of a recursor's rule) has a term of every kind
+that `Expr`, `Level`, `Literal`, `Name` and an `mdata` can have, each at its smallest and its largest. No constant of Lean's library or
+Mathlib has a free variable, a metavariable or a universe metavariable in it, or a name with a number from `2^63` on.
 -/
 
 def levels : List Level :=
@@ -12,7 +12,7 @@ def levels : List Level :=
   let m := Level.mvar ⟨.num `m 7⟩
   [.zero, .succ .zero, u, m, .max u (.succ m), .max (.succ m) u, .imax (.succ u) m, .imax m (.succ u), .succ (.max (.imax u u) .zero)]
 
-/-- `past`: with numbers from `2^64` on, which leave none of a pack's proofs for later. -/
+/-- `past`: with numbers from `2^64` on, which leave none of a pack's terms for later. -/
 def names (past : Bool) : List Name :=
   [.anonymous, `a, `a.b.c, .str .anonymous "", .str `a "", .str `x "é→𝔸", .num .anonymous 0, .num `n 1, .num (.num `n 3) 4,
    .num `n (2^63 - 1), .num `n (2^63), .num `n (2^64 - 1), .str (.num `n (2^63 + 5)) "after", .num (.str (.num `n (2^64 - 1)) "x") 0]
@@ -44,8 +44,22 @@ def value (past : Bool) : Expr := Id.run do
   all := all ++ #[.app a b, .app b a, .app c c]
   return all.foldl (init := .bvar 0) fun e x => .app e x
 
-/-- `env_late_proofs.lean FILE yes|no`: the module `Odd`, written by Lean. -/
+/-- A constant of each kind, in the order of `ConstantInfo`'s constructors, with `v` wherever a constant has a term. -/
+def constants (v : Expr) : Array ConstantInfo :=
+  let c (n : Name) : ConstantVal := { name := n, levelParams := [`u, `v], type := .app v (.const n [.param `u]) }
+  let last := Expr.app v (.sort .zero)
+  let all := [`odd.a, `odd.b]
+  #[.axiomInfo { c `odd.axiom with isUnsafe := true },
+    .defnInfo { c `odd.defn with value := v, hints := .regular 7, safety := .partial, all },
+    .thmInfo { c `odd.thm with value := v, all },
+    .opaqueInfo { c `odd.opaque with value := last, isUnsafe := false, all },
+    .quotInfo { c `odd.quot with kind := .lift },
+    .inductInfo { c `odd.induct with numParams := 1, numIndices := 2, all, ctors := [`odd.ctor], numNested := 0, isRec := true, isUnsafe := false, isReflexive := true },
+    .ctorInfo { c `odd.ctor with induct := `odd.induct, cidx := 3, numParams := 1, numFields := 4, isUnsafe := true },
+    .recInfo { c `odd.rec with all, numParams := 1, numIndices := 2, numMotives := 1, numMinors := 2, k := true, isUnsafe := false, rules := [{ ctor := `odd.ctor, nfields := 4, rhs := v }, { ctor := .anonymous, nfields := 0, rhs := last }] }]
+
+/-- `env_late_terms.lean FILE yes|no`: the module `Odd`, written by Lean. -/
 def main (args : List String) : IO Unit := do
-  let c := .thmInfo { name := `odd, levelParams := [`u], type := .sort .zero, value := value (args[1]! == "yes"), all := [`odd] }
+  let constants := constants (value (args[1]! == "yes"))
   saveModuleData args[0]! `Odd
-    { isModule := false, imports := #[], constNames := #[`odd], constants := #[c], extraConstNames := #[], entries := #[] }
+    { isModule := false, imports := #[], constNames := constants.map (·.name), constants, extraConstNames := #[], entries := #[] }

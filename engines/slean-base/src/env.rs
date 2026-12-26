@@ -527,15 +527,15 @@ pub const TUNE_KEYS: &[Entry] = &[
 pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "terms-late",
-        "Theorems' proofs are made when they're first read (spec 017 FR83) also where the file system doesn't tell of every change to a file: for tests, whose machines have such disks.",
+        "Constants' types and values are made when they're first read (spec 017 FR83) also where the file system doesn't tell of every change to a file: for tests, whose machines have such disks.",
     ),
     e(
         "terms-now",
-        "Theorems' proofs are made at the import everywhere: what spec 017 FR83 is compared with.",
+        "Constants' types and values are made at the import everywhere: what spec 017 FR83 is compared with.",
     ),
     e(
         "terms-together",
-        "The pages of theorems' proofs are made 256 at a time from the first one on, as in a process that's near the system's limit of mappings.",
+        "The pages of constants' types and values are made 256 at a time from the first one on, as in a process that's near the system's limit of mappings.",
     ),
     e(
         "lake-catalog-check",

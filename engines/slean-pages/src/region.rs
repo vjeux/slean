@@ -133,9 +133,9 @@ impl Region {
         Ok(region)
     }
 
-    /// Expression `id`, a theorem's value, whose object is made when somebody reads it. `None`: it's to be made now, as there's no
+    /// Expression `id`, a constant's type or value, whose object is made when somebody reads it. `None`: it's to be made now, as there's no
     /// object of it (whoever makes it says why), or as nothing is left for later any more.
-    pub fn proof(&self, id: u32) -> Result<Option<lean_obj::Obj>, Error> {
+    pub fn term(&self, id: u32) -> Result<Option<lean_obj::Obj>, Error> {
         let at = self.rows.plan.expr(id)?;
         if self.is_odd(id) {
             return Ok(None);
@@ -257,7 +257,7 @@ fn why(fault: Fault) -> &'static str {
     }
 }
 
-/// How many bytes of proofs the process has made by now, for tests and the import's census.
+/// How many bytes of terms the process has made by now, for tests and the import's census.
 pub fn made() -> usize {
     let open = |r: &'static Region| (0..r.words.len()).filter(|&p| r.words.is_open(p)).count();
     regions().map(open).sum::<usize>() * PAGE

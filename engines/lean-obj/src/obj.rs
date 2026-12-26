@@ -273,24 +273,26 @@ impl Obj {
         }
     }
 
-    /// spec 017 FR83: marks the new constructor object `self` persistent, whose field `late` is no object until somebody reads it. This
-    /// doesn't, nor does whoever marks what holds `self`: such a walk ends at what's persistent. The other fields are marked as
-    /// [`Obj::mark_persistent`] marks them.
-    pub fn mark_persistent_over(&self, late: usize) {
-        let made = self.ctor().expect("a constructor object");
-        for (i, f) in made.fields().iter().enumerate() {
-            match i == late {
-                true => assert!(
-                    slean_os::late::is_late(f.addr()),
-                    "an object that isn't made yet"
-                ),
-                false => f.mark_persistent(),
-            }
+    /// spec 017 FR83: marks the new object `self` persistent and all that it reaches, as [`Obj::mark_persistent`] does, but for the terms
+    /// that are no objects until somebody reads them: this doesn't. They may stand in constructor objects that only their maker has,
+    /// `self` or below it. Whoever marks what holds `self` doesn't read them either: such a walk ends at what's persistent.
+    ///
+    /// For a constant: a list goes on in its last field, which takes no stack, and nothing else in one is deep.
+    pub fn mark_persistent_over_late(&self) {
+        let mut o = self;
+        while !o.is_scalar() && !slean_os::late::is_late(o.addr()) {
+            let Some(made) = o.ctor().filter(|_| o.is_exclusive()) else {
+                return o.mark_persistent();
+            };
+            // SAFETY: a live object with a count of one, which is this thread's to write. All that it holds is never freed: it's marked
+            // before this returns, and a term that isn't made yet has a count of 0 from the moment on when it can be read.
+            unsafe { lean_internal_set_rc(o.ptr, 0) }
+            let Some((last, others)) = made.fields().split_last() else {
+                return;
+            };
+            others.iter().for_each(Obj::mark_persistent_over_late);
+            o = last;
         }
-        assert!(self.is_exclusive(), "an object that only its maker has");
-        // SAFETY: a live object with a count of one, which is this thread's to write. All that it holds is never freed: the fields
-        // just marked, and one whose count is 0 from the moment on when it can be read.
-        unsafe { lean_internal_set_rc(self.ptr, 0) }
     }
 
     /// Marks the object and everything it reaches persistent (`lean_mark_persistent`, spec 010 FR26):

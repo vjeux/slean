@@ -21,7 +21,7 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
-use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, TheoremValApi as _};
+use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::ModuleData;
 use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::level::Level;
@@ -54,8 +54,8 @@ pub struct PackMat {
     memo: std::cell::RefCell<Memo>,
     /// spec 017 FR58, FR65: its part rows and each module's chains, the process's ([`part_index`]).
     index: std::cell::OnceCell<Result<std::sync::Arc<PartIndex>, String>>,
-    /// spec 017 FR83: where its theorems' proofs are, which are made when somebody reads them ([`region_of`]): asked for with the first
-    /// one, so that an import that has none (a `module`'s, mostly) opens nothing.
+    /// spec 017 FR83: where its constants' terms are, which are made when somebody reads them ([`region_of`]): asked for with the first
+    /// constant, so that an import that reads none of the pack opens nothing.
     region: std::cell::OnceCell<Option<&'static slean_pages::Region>>,
 }
 
@@ -73,7 +73,7 @@ fn region_of(path: &Path, pack: &Arc<Pack>) -> Option<&'static slean_pages::Regi
     let region = open_region(path, pack);
     slean_base::logln!(
         "env-loader",
-        "theorems' proofs of {}: {}",
+        "types and values of {}: {}",
         path.display(),
         when_made(&region)
     );
@@ -99,9 +99,9 @@ fn when_made(region: &Result<&'static slean_pages::Region, &'static str>) -> Str
     }
 }
 
-/// spec 017 FR83: when the proofs of Lean's own library are made in this process, and why not later, for `lean --slean-version`; `None`
+/// spec 017 FR83: when the terms of Lean's own library are made in this process, and why not later, for `lean --slean-version`; `None`
 /// where that library is no pack that can be read.
-pub fn when_proofs_are_made() -> Option<String> {
+pub fn when_terms_are_made() -> Option<String> {
     let path = slean_base::toolchain::Toolchain::own()?
         .root()
         .join(slean_base::layout::LEAN_LIB)
@@ -1180,7 +1180,7 @@ impl PackMat {
         Self::with_region(path, pack, allow_shared, Default::default())
     }
 
-    /// [`PackMat::of`], `region` having its theorems' proofs, if that's known.
+    /// [`PackMat::of`], `region` having its constants' terms, if that's known.
     fn with_region(
         path: &Path,
         pack: Arc<Pack>,
@@ -1233,7 +1233,7 @@ impl PackMat {
         slean_rt::alloc::persistent(|| f(&mut b))
     }
 
-    /// Where the proofs of its theorems are, if they are made when they're read.
+    /// Where the terms of its constants are, if they are made when they're read.
     fn region(&self) -> Option<&'static slean_pages::Region> {
         *self
             .region
@@ -2063,12 +2063,9 @@ impl Builder<'_> {
         let ci = slean_pack::adapter::const_info(&row, &self.tables.2, &self.tables.0)
             .map_err(|e| bad(e.to_string()))?;
         let built = slean_leanobj::decl::constant_obj(ci.map(&mut OfConstant(self))?);
-        // (a proof that nobody has read is no object yet: what holds it is marked without a look at it)
-        if let ConstantInfoView::ThmInfo { val } = built.view()
-            && slean_os::late::is_late(val.value().as_obj().addr())
-        {
-            const PROOF: usize = 1;
-            val.as_obj().mark_persistent_over(PROOF);
+        // (a term that nobody has read is no object yet: what holds it is marked without a look at it)
+        if self.of.region().is_some() {
+            built.as_obj().mark_persistent_over_late();
         }
         Ok((name, self.m.consts.set(id as usize, built)))
     }
@@ -2085,16 +2082,12 @@ impl decl::Parts<NameId, ExprId, u64> for OfConstant<'_, '_> {
     fn name(&mut self, n: NameId) -> Result<Name, Error> {
         self.0.name(n.0)
     }
+    /// spec 017 FR83: a constant's type, its value and a recursor's rules are left to be made when somebody reads them.
     fn expr(&mut self, e: ExprId) -> Result<Expr, Error> {
-        self.0.expr(e.0)
-    }
-    /// spec 017 FR83: a theorem's proof is left to be made when somebody reads it.
-    fn value(&mut self, e: ExprId, of: decl::Valued) -> Result<Expr, Error> {
-        if of == decl::Valued::Theorem
-            && let Some(region) = self.0.of.region()
-            && let Some(proof) = region.proof(e.0)?
+        if let Some(region) = self.0.of.region()
+            && let Some(term) = region.term(e.0)?
         {
-            return Ok(Expr::from_obj(proof));
+            return Ok(Expr::from_obj(term));
         }
         self.0.expr(e.0)
     }

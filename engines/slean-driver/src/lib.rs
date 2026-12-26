@@ -243,7 +243,7 @@ fn run() -> i32 {
     // `metadata` see them. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools
     // find modules held natively as `lean` does.
     slean_lean::env::native_slean::install_pack_hooks();
-    // spec 017 FR83: theorems' proofs may be made when they're first read, which takes a signal handler that nobody else has.
+    // spec 017 FR83: constants' types and values may be made when they're first read, which takes a signal handler that nobody else has.
     slean_os::late::in_sleans_own_program();
     // a panic's backtrace frames demangled as stock's are (object.cpp's `print_backtrace`)
     slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
@@ -275,10 +275,10 @@ fn run() -> i32 {
             println!("slean {}", release_version(version));
             // spec 017 FR83: whoever wonders why one machine takes more memory than another finds it here
             if args.get(2).is_some_and(|a| a == "--verbose") {
-                let when = slean_lean::env::pack_read::when_proofs_are_made();
+                let when = slean_lean::env::pack_read::when_terms_are_made();
                 let when =
                     when.unwrap_or_else(|| "Lean's library is in `.olean` files".to_string());
-                println!("proofs in imported modules: {when}");
+                println!("types and values in imported modules: {when}");
             }
             return 0;
         }

@@ -1,7 +1,8 @@
 /-!
 # Pages of a pack's objects that are made when they're first read (spec 017 FR83)
 
-An import makes everything as before, but a theorem's proof. Its `value` points into a range of addresses where nothing is yet. Whoever reads
+An import makes everything as before, but its constants' terms: their types, their values, the right sides of recursors' rules. Each of these points into
+a range of addresses where nothing is yet. Whoever reads
 there first gets that page made, of the pack's rows. This file proves that no program can tell, in two halves that meet at one sentence: *the range
 is memory whose bytes are what they have to be from the opening of the pack on, and never change.*
 
@@ -23,8 +24,9 @@ nobody may be left waiting for one.
 * `counts`: what the runtime does with a count, on 32 bits: nothing, if it's 0.
 * `stores_elsewhere`: no step stores into an imported object, or frees one.
 * `one_maker`: two imports that make each row's object by one function make the same objects, but for which is which.
-* `same_as_today`: whatever a program does where the proofs lie in the range, it can do with today's import as well. One thing is asked for: today
-  `ptrEq` may say of one imported object that it's two. (A name in a proof, and the same one in the statement, are two in the range's import.)
+* `same_as_today`: whatever a program does where these terms lie in the range, it can do with an import as well that makes everything at once. One
+  thing is asked for: there `ptrEq` may say of one imported object that it's two. (A name in a constant's type and the constant's own name are two in
+  the range's import, and so are a type and the same term in an extension's entry.)
 
 **Who asks whether two things are one object, and what a "no" costs.** Gone through on Dec 25, 2026: the 437 places of `ptr_eq` in slean's code, those
 that compare or keep an address, and Lean's own `ptrEq` and `isSameExpr`. A "no" leads
@@ -35,7 +37,8 @@ that compare or keep an address, and Lean's own `ptrEq` and `isSameExpr`. A "no"
 * nowhere, since both were made one before, whatever they had been: `grind`, `Sym` and `bv_decide` ask only of terms that went through
   `shareCommon` (134), and the compiler only of the code that it makes itself (55).
 
-What shows how much is shared can say another number: `Expr.numObjs` of a statement and its proof together, and an unsafe program of the user's own.
+What shows how much is shared can say another number: `Expr.numObjs` of a constant's type and a term out of an extension's entry together, and an unsafe
+program of the user's own.
 
 **What's worked out once and kept** (`Known`, `State.table`): whoever finds the bit beside a hash word finds the right word there; and what was worked
 out from one version of the file isn't asked while it has another one.
@@ -97,9 +100,10 @@ order, so somebody else can read one page of a range while another one is still 
   of a list comes next. That the two agree there isn't proved: `every_kind_of_term_is_leans` compares both with the file that official Lean
   writes, on every kind of row and at its edges. (One thing differs: a text's header says the size 1 on a page, as in a file, and 0 in the heap.
   Nobody reads that of a text, whose size is worked out from its length.)
-* **Only what's reached from a constant's `value` has an address in the range**, and a text's leaves in no other way than on a page (or by `Op.text`).
-* **Nothing goes over all objects without a reason to read this one.** The theorem that has the proof is marked as never counted without a look at the
-  proof (`Obj::mark_persistent_over`), and whoever marks later what holds it stops there. A walk that comes to the proof all the same makes its
+* **Only what's reached from a constant's `type`, its `value` or a rule's `rhs` has an address in the range**, and a text's leaves in no other way than
+  on a page (or by `Op.text`).
+* **Nothing goes over all objects without a reason to read these.** The constant that has such a term is marked as never counted without a look at the
+  term (`Obj::mark_persistent_over_late`), and whoever marks later what holds it stops there. A walk that comes to the term all the same makes its
   pages, and finds what the import would have made: that costs time and changes nothing.
 * **A place in the range is an address of nobody else's**: the range is part of one reservation, wherever the system gives it, and `is_late` goes by
   where that is.
@@ -150,7 +154,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Layout.written`: `rows` | `engines/slean-pages/src/plan.rs` `Plan::strings_in` | `20d1d4e0` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::put` | `c1438fb5` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::text` | `4f6ee536` |
-| what has an address: a `value` alone | `engines/slean-pages/src/region.rs` `Region::proof` | `8b710616` |
+| what has an address: a `type`, a `value`, a `rhs` | `engines/slean-pages/src/region.rs` `Region::term` | `6cca2ea4` |
 | our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `57545235` |
 | our handler is the first one: a page that nothing lies on | `engines/slean-pages/src/make.rs` `Rows::has_any` | `96c862dd` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
@@ -173,7 +177,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Objects.counts` `shared`, `Counts.does` | `engines/slean-rt-core/src/object.rs` `lean_mark_mt` | `6a8e9c98` |
 | `Counts.does`: what comes on the list | `engines/slean-rt-core/src/object.rs` `push_children` | `e2aaaca9` |
 | `Step.own`, `Step.write` | `engines/lean-obj/src/obj.rs` `Obj::make_mut` | `f9d87f6c` |
-| a theorem's count is 0 from the start: no mark goes on to its proof | `engines/lean-obj/src/obj.rs` `Obj::mark_persistent_over` | `82f55340` |
+| a constant's count is 0 from the start: no mark goes on to its terms | `engines/lean-obj/src/obj.rs` `Obj::mark_persistent_over_late` | `214a2f2b` |
 -/
 
 namespace PagesMadeWhenRead
@@ -3386,8 +3390,8 @@ inductive Run (k : Counts) (im : Imports D A) (either : Bool) (prog : T → C �
   | refl {w} : Run k im either prog w w
   | step {w w' w'' t a} : Run k im either prog w w' → Step k im either prog t w' a w'' → Run k im either prog w w''
 
-/-- What an import makes with a theorem's proof in the range (`im`), beside what today's makes (`im₀`): the same objects, `f` says which is
-which. Two of `im` may be one of `im₀`: a name in a proof, and the same one in the statement. -/
+/-- What an import makes with its constants' terms in the range (`im`), beside what one makes that leaves nothing (`im₀`): the same objects, `f` says
+which is which. Two of `im` may be one of `im₀`: a name in a constant's type, and the constant's own. -/
 structure Fits (f : A → A₀) (im : Imports D A) (im₀ : Imports D A₀) : Prop where
   of : ∀ a, im₀.of (f a) = im.of a
   obj : ∀ a, im.of a ≠ none → im₀.obj (f a) = (im.obj a).map f
@@ -3475,8 +3479,8 @@ theorem map_set (f : A → A₀) (r : Nat → V A) (d : Nat) (v : V A) :
   · simp
   · rw [set_other _ _ ne]
 
-/-- Each step of a program where the proofs lie in the range is one of today's import, too, if there `ptrEq` may say of one imported object
-that it's two. -/
+/-- Each step of a program where the terms lie in the range is one of an import that leaves nothing, too, if there `ptrEq` may say of one imported
+object that it's two. -/
 theorem simulates (fit : Fits f im im₀) (s : Same f im w w₀) {t : T} {a : Option A} (st : Step k im false prog t w a w') :
     ∃ a₀ w₀', Step k im₀ true prog t w₀ a₀ w₀' ∧ Same f im w' w₀' := by
   have todo : (w₀.thr t).todo = (w.thr t).todo.map fun x => (x.1, x.2.map f) := by rw [s.thr]; rfl
@@ -3545,8 +3549,8 @@ theorem simulates (fit : Fits f im im₀) (s : Same f im w w₀) {t : T} {a : Op
       · exact .inr rfl
       · exact s.stays a i
 
-/-- **Whatever a program does where the proofs lie in the range, it can do with today's import as well**: every thread has the same code before
-it, the same numbers, the same objects behind its registers. The one thing that's asked for: today `ptrEq` may say of one object that was
+/-- **Whatever a program does where the terms lie in the range, it can do with an import as well that leaves nothing**: every thread has the same code
+before it, the same numbers, the same objects behind its registers. The one thing that's asked for: there `ptrEq` may say of one object that was
 imported, and so isn't counted, that it's two. -/
 theorem same_as_today (fit : Fits f im im₀) (s : Same f im w w₀) (r : Run k im false prog w w') :
     ∃ w₀', Run k im₀ true prog w₀ w₀' ∧ Same f im w' w₀' := by
@@ -3580,7 +3584,7 @@ def today (pack : R → D) (made : R → Cell R) (root : D → V R) : Imports D 
   obj := Sum.elim (fun r => (made r).map .inl) fun _ => ⟨0, 0, [], []⟩
   root d := (root d).map .inl
 
-/-- This one: it makes the things `X`, `x` of the row `row x`. (A name is two things: one for the statements, and one on a page.) -/
+/-- This one: it makes the things `X`, `x` of the row `row x`. (A row is two things: one that the import makes, and one on a page.) -/
 def late (pack : R → D) (row : X → R) (made : X → Cell X) (root : D → V X) : Imports D (X ⊕ B) where
   of := Sum.elim (fun x => some (pack (row x))) fun _ => none
   obj := Sum.elim (fun x => (made x).map .inl) fun _ => ⟨0, 0, [], []⟩

@@ -12,10 +12,10 @@ for any objects, cycles included, that it finds the same states as if it went th
 what it made before, or a number, and it makes no cell, promise, waiting task or external object. (Entries that are built later
 go into an array that lies outside, empty until then: what it holds in the end is the reader's as well.)
 
-A theorem's proof has only an address until somebody reads it (spec 017 FR83, `PagesMadeWhenRead.lean`). That address lies in a
-mapping of a file in memory, so the walk passes over it as over a mapped `.olean` file, and no page is made for its sake. What
-would be there is `Made`, too: a name, a level or an expression, which hold rows before their own in the pack, and numbers and
-metadata that the reader has made.
+A constant's type, its value and a recursor's rules have only an address each until somebody reads them (spec 017 FR83,
+`PagesMadeWhenRead.lean`). That address lies in a mapping of a file in memory, so the walk passes over it as over a mapped
+`.olean` file, and no page is made for its sake. What would be there is `Made`, too: a name, a level or an expression, which hold
+rows before their own in the pack, and numbers and metadata that the reader has made.
 
 Not here: that nothing changes while the walk looks (the session that made the import waits for it, and what the reader made is
 never written again: spec 003 FR33), and what a mapped `.olean` file holds, which was passed over before. `SLEAN_DEBUG=recheck`
@@ -33,7 +33,7 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `6802c00d` |
 | `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
 | `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
-| `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `7e558e38` |
+| `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `db4b6000` |
 | `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `9b45ef6e` |
 | `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `aab5c913` |
 | `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
@@ -53,7 +53,7 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: its numbers | `ports/slean-lean/src/env/pack_read.rs` `Heap::number` | `40508bbd` |
 | `Made`: a constructor of these | `ports/slean-lean/src/env/pack_read.rs` `Heap::make` | `6566d3ba` |
 | the same: where it's allocated | `engines/lean-obj/src/obj.rs` `Obj::of_ctor` | `989e5c12` |
-| `Made`: a constant's terms, a proof's address among them | `ports/slean-lean/src/env/pack_read.rs` `OfConstant::value` | `b46e23ab` |
+| `Made`: a constant's terms, or their addresses | `ports/slean-lean/src/env/pack_read.rs` `OfConstant::expr` | `8aaee456` |
 | `Made`: a constant's object | `ports/slean-leanobj/src/decl.rs` `constant_obj` | `5436353b` |
 | `Made`: entries, now or later | `ports/slean-lean/src/env/pack_read.rs` `Builder::entries` | `0a5275fd` |
 | `Made`: those that come later | `ports/slean-lean/src/env/pack_read.rs` `Builder::elements` | `a37f4e03` |
