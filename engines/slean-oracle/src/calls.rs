@@ -330,7 +330,8 @@ fn compiled(
             let o = process::run_split(&spec, &out, &out)?;
             if o.exit.code() != Some(0) {
                 let text = process::tail(&out, 20);
-                return Err(format!("{}: {text}", part.join(step[1]).display()));
+                let what = part.join(step[1]);
+                return Err(format!("{}: {}: {text}", what.display(), o.exit));
             }
         }
         // (another run may have made it meanwhile)
@@ -796,7 +797,8 @@ fn listed(program: &Spec, list: &Path, opts: &Options) -> Result<String, String>
         let o = process::run_split(&spec, &part, &list.with_extension("err"))?;
         if o.exit.code() != Some(0) {
             return Err(format!(
-                "listing the library's functions: {}",
+                "listing the library's functions: {}: {}",
+                o.exit,
                 process::tail(&list.with_extension("err"), 20)
             ));
         }
