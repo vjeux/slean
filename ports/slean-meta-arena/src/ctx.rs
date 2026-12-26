@@ -324,6 +324,12 @@ pub trait ReduceCtx: Sized {
         false
     }
 
+    /// Whether Meta keeps what a closed term reduces to in this context (`useWHNFCache`'s test of it).
+    #[inline(always)]
+    fn meta_keeps_whnf(&self) -> bool {
+        true
+    }
+
     /// spec 027 FR32: the state a reduction of a term with metavariables reads, as a key
     /// ([`crate::MCtx::reduction_generation`]); `None`: such reductions are not kept.
     #[inline(always)]
