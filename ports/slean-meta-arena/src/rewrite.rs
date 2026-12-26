@@ -348,6 +348,7 @@ pub fn rewrite<C: SynthHost>(
                 } else {
                     MVarKind::Natural
                 };
+                chk.ctx.called(crate::beats::FRESH_MVAR);
                 let st = &mut chk.st;
                 let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
                     st,
