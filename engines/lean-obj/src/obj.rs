@@ -138,6 +138,16 @@ impl Obj {
         is.then_some(c)
     }
 
+    /// Whether the object is made as Lean makes the constructor number `tag` with `num_objs` object fields and `scalar_size` bytes of
+    /// scalars (or more, since sizes are rounded up): the question about an object whose type nobody knows ([`Obj::downcast`]).
+    /// [`Obj::ctor_of`] and [`Obj::structure`] read one whose type is known, and which may have more than its type (spec 016 FR18).
+    /// Asked of any object they say yes to too many: a name has the two fields of every pair.
+    #[inline]
+    pub fn is_exactly(&self, tag: u8, num_objs: u8, scalar_size: usize) -> bool {
+        self.behind(num_objs)
+            .is_some_and(|has| has >= scalar_size && self.is_made_as(tag, num_objs))
+    }
+
     /// Whether the object is the constructor number `tag` with exactly `num_objs` object fields, by one comparison.
     #[inline(always)]
     fn is_made_as(&self, tag: u8, num_objs: u8) -> bool {
@@ -412,7 +422,9 @@ impl Obj {
         unsafe { &*(self as *const Obj as *const Lean<K>) }
     }
 
-    /// `self` as a typed borrow when its shape is one of `K`'s (replaces `unsafeCast`).
+    /// `self` as a typed borrow when it's made as a `K` is ([`Kind::matches`]): for an object of which nobody knows what it is. An object of
+    /// another type can be made alike, so ask for what's in it, too; and a `K` in the memory of an object with more fields isn't known
+    /// by it (spec 016 FR18), so who must not miss one asks otherwise. Where the type is known, [`Obj::cast`].
     pub fn downcast<K: Kind>(&self) -> Option<&Lean<K>> {
         K::matches(self).then(|| self.cast())
     }
@@ -512,7 +524,8 @@ impl<'a> Ctor<'a> {
         self.scalar_size
     }
 
-    /// Whether the object has what a constructor with `num_objs` object fields and `scalar_size` bytes of scalars has.
+    /// Whether the object has what a constructor with `num_objs` object fields and `scalar_size` bytes of scalars has: asked of one whose
+    /// type is known. ([`Obj::is_exactly`] is the question where it isn't.)
     ///
     /// It may have more object fields (spec 016 FR18): the runtime keeps some of its own there (a `Child`'s process since Lean
     /// 4.37, slean's store of a `grind` goal in its map), and Lean's code, which goes by the type alone, writes the next value
@@ -790,7 +803,7 @@ pub trait Kind: 'static {
     type View<'a>;
     /// Destructures `o`, checking its shape; panics on a shape that is none of the type's.
     fn view(o: &Obj) -> Self::View<'_>;
-    /// Whether `o` has the shape of one of the type's constructors.
+    /// Whether `o` is made exactly as one of the type's constructors ([`Obj::is_exactly`]).
     fn matches(o: &Obj) -> bool;
     /// How many object fields the constructor of a structure has, and how many bytes its other fields
     /// take; none for any other type.

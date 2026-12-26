@@ -14,9 +14,10 @@
 //! field from the start; what a process has kept elsewhere before the first library's code runs, it
 //! puts there first ([`before_foreign_code`](slean_base::natives::before_foreign_code)).
 //!
-//! Nor of reads of an object that's longer than its type, or that says another constructor's number (spec 016 FR18): the test is
-//! one comparison with the whole header. A program makes such an object itself, in the memory of one that it took apart, and it
-//! has read before whatever place it puts there: that was told of.
+//! Nobody says of an object that comes here of which type it is, so each question about one is about its whole header, exactly as Lean
+//! makes an object of the type, and then about what it holds. A place in the memory of an object with more fields, or with another
+//! constructor's number (spec 016 FR18), isn't known by that. A program makes such an object itself, of a place that it has read
+//! before: that was told of.
 
 use lean_obj::{Kind, LArray, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
@@ -216,7 +217,7 @@ fn kernel_environment_constants(o: &Obj) {
 /// text is what an edit changes first of all (spec 043 FR23).
 fn is_file_map(o: &Obj) -> bool {
     o.ctor().is_some_and(|c| {
-        c.has_shape(2, 0)
+        o.is_exactly(0, 2, 0)
             && c.field(0).is_string()
             && c.field(1).is_array()
             && LArray::<Obj>::cast_ref(c.field(1))
@@ -252,16 +253,17 @@ fn is_byte(o: &Obj) -> bool {
 /// Whether `o` is a piece of a text (`Substring.Raw`): the whole of it, and two places in it. Another structure of a text and
 /// two numbers counts as one, too.
 pub(crate) fn is_piece_of_text(o: &Obj) -> bool {
-    o.ctor().is_some_and(|c| match c.fields() {
-        [text, start, stop, ..] => text.is_string() && is_byte(start) && is_byte(stop),
-        _ => false,
-    })
+    o.tag() == Some(0)
+        && o.ctor().is_some_and(|c| match c.fields() {
+            [text, start, stop] => text.is_string() && is_byte(start) && is_byte(stop),
+            _ => false,
+        })
 }
 
 /// Whether `o` says where in the file something stands (`SourceInfo`, but for `none`).
 pub(crate) fn is_place_of_syntax(o: &Obj) -> bool {
     o.ctor().is_some_and(|c| match (c.tag(), c.fields()) {
-        (0, [before, start, behind, end, ..]) => {
+        (0, [before, start, behind, end]) => {
             is_piece_of_text(before) && is_byte(start) && is_piece_of_text(behind) && is_byte(end)
         }
         (1, [start, end]) => c.scalar_size() > 0 && is_byte(start) && is_byte(end),
@@ -272,9 +274,8 @@ pub(crate) fn is_place_of_syntax(o: &Obj) -> bool {
 /// Whether `o` is a tagged format (`Format.tag n f`). (`MessageData.compose` has its constructor's number, and no number in it.)
 pub(crate) fn is_tagged_format(o: &Obj) -> bool {
     o.ctor().is_some_and(|c| match c.fields() {
-        [tag, tagged, ..] => {
+        [tag, tagged] => {
             c.tag() == TAG.constructor
-                && c.has_shape(2, 0)
                 && is_number(tag)
                 && (tagged.is_scalar() || tagged.tag().is_some_and(|t| t <= TAG.constructor))
         }
@@ -314,8 +315,8 @@ fn is_number(o: &Obj) -> bool {
 
 /// A line and a column (`Position`), which a program can make of any numbers.
 fn is_line_and_column(o: &Obj) -> bool {
-    let two = |c: &[Obj]| matches!(c, [line, column, ..] if is_number(line) && is_number(column));
-    o.ctor().is_some_and(|c| two(c.fields()))
+    let two = |c: &[Obj]| matches!(c, [line, column] if is_number(line) && is_number(column));
+    o.ctor().is_some_and(|c| c.tag() == 0 && two(c.fields()))
 }
 
 /// `BaseMessage`: the file's name, where it stands, where that ends if it's known, its caption, and what it says.
@@ -334,7 +335,7 @@ pub(crate) fn is_message(o: &Obj) -> bool {
 /// `DeclarationRange`: two places, each with its column in UTF-16 beside it.
 pub(crate) fn is_declaration_range(o: &Obj) -> bool {
     o.ctor().is_some_and(|c| match c.fields() {
-        [start, column, end, end_column, ..] => {
+        [start, column, end, end_column] => {
             is_line_and_column(start)
                 && is_number(column)
                 && is_line_and_column(end)
@@ -359,9 +360,8 @@ fn is_name(o: &Obj) -> bool {
 
 /// Whether `o` can be a syntax: a node, an atom, an identifier, or `missing`.
 fn is_syntax(o: &Obj) -> bool {
-    let nodes = |c: lean_obj::Ctor<'_>| {
-        matches!((c.tag(), c.fields().len()), (1, 3..) | (2, 2..) | (3, 4..))
-    };
+    let nodes =
+        |c: lean_obj::Ctor<'_>| matches!((c.tag(), c.fields().len()), (1, 3) | (2, 2) | (3, 4));
     o.unbox() == Some(0) || o.ctor().is_some_and(nodes)
 }
 
@@ -373,7 +373,9 @@ pub(crate) fn place_in_widget(o: &Obj) -> Option<Reads> {
     use lean_types::lean::widget::types::{Module, ModuleApi as _};
     let is_function = |o: &Obj| o.tag() == Some(slean_rt::lean::LeanClosure as u8);
     let code = o.ctor().and_then(|c| match c.fields() {
-        [id, props] if c.has_shape(2, 8) && is_name(id) && is_function(props) => Some(c.u64(0)),
+        [id, props] if c.tag() == 0 && c.has_shape(2, 8) && is_name(id) && is_function(props) => {
+            Some(c.u64(0))
+        }
         _ => None,
     })?;
     let runs = |w: &Obj| Module::cast_ref(w).javascript_hash();
@@ -390,7 +392,7 @@ pub(crate) fn place_in_widget(o: &Obj) -> Option<Reads> {
 /// its own kind has it.
 pub(crate) fn place_in_dynamic(o: &Obj) -> Option<Reads> {
     let name = o.ctor().and_then(|c| match c.fields() {
-        [name, _, ..] if c.has_shape(2, 0) && !name.is_scalar() && is_name(name) => Some(name),
+        [name, _] if c.tag() == 0 && !name.is_scalar() && is_name(name) => Some(name),
         _ => None,
     })?;
     slean_init::system::init::dynamic::place_in(lean_types::init::prelude::Name::cast_ref(name))
@@ -409,9 +411,9 @@ fn parser_context(o: &Obj) {
         [precedence, depth, noted, forbidden] => {
             let noted = noted
                 .ctor()
-                .is_some_and(|c| matches!(c.fields(), [at, ..] if is_byte(at)));
+                .is_some_and(|c| matches!(c.fields(), [at] if is_byte(at)));
             let a_token =
-                |c: lean_obj::Ctor<'_>| matches!(c.fields(), [token, ..] if token.is_string());
+                |c: lean_obj::Ctor<'_>| matches!(c.fields(), [token] if token.is_string());
             let forbidden = forbidden.unbox() == Some(0) || forbidden.ctor().is_some_and(a_token);
             noted && is_number(precedence) && is_number(depth) && forbidden
         }
@@ -426,7 +428,7 @@ fn parser_context(o: &Obj) {
 /// macro's state, `Macro.State`, a number and two empty lists.)
 fn token(o: &Obj) {
     let is = o.ctor().is_some_and(|c| match c.fields() {
-        [start, end, token, ..] => {
+        [start, end, token] => {
             is_byte(start) && is_byte(end) && !token.is_scalar() && is_syntax(token)
         }
         _ => false,
@@ -439,7 +441,7 @@ fn token(o: &Obj) {
 /// `ParserCacheKey`: a parser's context, its name, and the byte that it began at.
 fn kept_question(o: &Obj) {
     let is = o.ctor().is_some_and(|c| match c.fields() {
-        [context, name, at, ..] => {
+        [context, name, at] => {
             let of_context = context.ctor().is_some_and(|c| c.has_shape(4, 1));
             of_context && is_name(name) && is_byte(at)
         }
@@ -454,8 +456,8 @@ fn kept_question(o: &Obj) {
 /// nothing is noted has four such fields, too, and a `Bool` beside them.)
 fn kept_answer(o: &Obj) {
     let is = o.ctor().is_some_and(|c| match c.fields() {
-        [stx, precedence, at, error, ..] if c.scalar_size() == 0 => {
-            let an_error = |c: lean_obj::Ctor<'_>| !c.fields().is_empty();
+        [stx, precedence, at, error] if c.scalar_size() == 0 => {
+            let an_error = |c: lean_obj::Ctor<'_>| c.fields().len() == 1;
             let error = error.unbox() == Some(0) || error.ctor().is_some_and(an_error);
             is_syntax(stx) && is_number(precedence) && is_byte(at) && error
         }
@@ -469,8 +471,8 @@ fn kept_answer(o: &Obj) {
 /// `SnapshotTask`: a syntax, if it has one, the range, what cancels it, and the task.
 fn snapshot_task(o: &Obj) {
     let is = o.ctor().is_some_and(|c| match c.fields() {
-        [_, range, _, task, ..] => {
-            let has_one = range.ctor().is_some_and(|c| !c.fields().is_empty());
+        [_, range, _, task] => {
+            let has_one = range.ctor().is_some_and(|c| c.fields().len() == 1);
             has_one && task.tag() == Some(slean_rt::lean::LeanTask as u8)
         }
         _ => false,
@@ -514,10 +516,10 @@ fn declaration_range(o: &Obj) {
 /// a cache, an error, and those.
 fn errors_of_parser(o: &Obj) -> Option<&Obj> {
     o.ctor().and_then(|c| match c.fields() {
-        [stack, precedence, at, _, _, recovered, ..] => {
+        [stack, precedence, at, _, _, recovered] => {
             let is = stack
                 .ctor()
-                .is_some_and(|s| s.has_shape(2, 0) && s.field(0).is_array())
+                .is_some_and(|s| stack.is_exactly(0, 2, 0) && s.field(0).is_array())
                 && is_number(precedence)
                 && is_byte(at)
                 && recovered.is_array();
@@ -581,14 +583,13 @@ pub(crate) fn labeled_a_sorry() {
 /// Lean code is about to read the object field `i` of `o`, which has the shape of a structure here with
 /// that field.
 pub fn before_read(o: &Obj, i: u32) {
-    let Some(c) = o.ctor() else { return };
     for f in ALWAYS.iter().chain(&RECORDING) {
         let Shape {
             constructor,
             objects,
             scalars,
         } = f.shape;
-        if f.field == i && c.tag() == constructor && c.has_shape(objects as usize, scalars) {
+        if f.field == i && o.is_exactly(constructor, objects, scalars) {
             (f.before_read)(o);
         }
     }

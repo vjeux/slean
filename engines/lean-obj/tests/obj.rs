@@ -31,7 +31,8 @@ fn ctor_fields_and_scalars_are_checked() {
 }
 
 /// spec 016 FR17, FR18: `ctor_of` gives the constructor that is asked for, and one with more fields where its type has no scalars,
-/// and nothing else; `structure` does whatever number the object says. The view has the type's fields.
+/// and nothing else; `structure` does whatever number the object says. The view has the type's fields. `is_exactly` is only true of
+/// the constructor itself.
 #[test]
 fn one_comparison_tells_a_constructor_from_all_others() {
     let made = |tag, fields, scalars| {
@@ -88,6 +89,9 @@ fn one_comparison_tells_a_constructor_from_all_others() {
                 let got = o.structure(fields, scalars).map(seen);
                 let want = behind.map(|n| (0, type_s, n, type_s, true));
                 assert_eq!(got, want, "{o:?} as a structure with {fields}, {scalars}");
+                let want = parts == Some((tag, type_s, behind.unwrap_or(0))) && behind.is_some();
+                let got = o.is_exactly(tag, fields, scalars);
+                assert_eq!(got, want, "{o:?} exactly {tag} with {fields}, {scalars}");
                 found += of_its_number.is_some() as usize;
             }
         }

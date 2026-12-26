@@ -423,7 +423,8 @@ pub fn register_states() {
 }
 
 /// Whether `o` is a goal: a pair of a goal's state, told by its number of fields and the store in its
-/// second one, and a name. (Its constructor's number and what's behind its fields say nothing, spec 016 FR18.)
+/// second one, and a name. (The store tells it, which slean alone puts there. Its constructor's number and what's behind its
+/// fields say nothing, spec 016 FR18; and in another object that begins with a goal's state, that state is filled as well.)
 fn is_goal(o: &Obj) -> bool {
     let goal = o.ctor().filter(|c| c.has_shape(2, 0));
     let state = goal.and_then(|c| c.field(0).ctor()).map(|c| c.fields());
