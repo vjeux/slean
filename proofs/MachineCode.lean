@@ -5325,6 +5325,12 @@ theorem f32_is {r : BitVec 32} {x : UnpackedFloat} (h : UnpackedFloat.pack F32 (
   rw [this]
 
 theorem is_true (b : Bool) : b = @decide (b = true) (instDecidableEqBool b true) := by cases b <;> rfl
+/-- (Lean v4.34.1 decides `<` on a `Float` by what decides it on its model.) -/
+theorem is_true_there {b : Bool} {d : Decidable (b = true)} : b = @decide (@decide (b = true) d = true) (instDecidableEqBool _ true) := by
+  rw [← is_true]
+  cases b
+  · exact (decide_eq_false Bool.false_ne_true).symm
+  · exact (decide_eq_true rfl).symm
 
 theorem lean_float_add_right (cpu : Cpu) (a b : BitVec 64) :
     ∃ r, lean_float_add cpu a b = some r ∧ f64 r = Float.add (f64 a) (f64 b) :=
@@ -5343,9 +5349,9 @@ theorem lean_float_negate_right (a : BitVec 64) : ∃ r, lean_float_negate a = s
 theorem lean_float_beq_right (a b : BitVec 64) : lean_float_beq a b = some (bit (Float.beq (f64 a) (f64 b))) :=
   congrArg some ((Bits.beq_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; rfl))
 theorem lean_float_decLt_right (a b : BitVec 64) : lean_float_decLt a b = some (bit (@decide _ (Float.decLt (f64 a) (f64 b)))) :=
-  congrArg some ((Bits.lt_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.lt_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit is_true_there))
 theorem lean_float_decLe_right (a b : BitVec 64) : lean_float_decLe a b = some (bit (@decide _ (Float.decLe (f64 a) (f64 b)))) :=
-  congrArg some ((Bits.le_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.le_right (s := F64) a b).trans (by rw [← unpack64, ← unpack64]; exact congrArg bit is_true_there))
 theorem lean_float_minimum_right (cpu : Cpu) (a b : BitVec 64) :
     ∃ r, lean_float_minimum cpu a b = some r ∧ f64 r = Float.minimum (f64 a) (f64 b) :=
   ⟨_, rfl, (f64_is (congrArg _ (Bits.min_right (s := F64) cpu a b))).trans (by rw [← unpack64, ← unpack64]; rfl)⟩
@@ -5384,9 +5390,9 @@ theorem lean_float32_negate_right (a : BitVec 32) : ∃ r, lean_float32_negate a
 theorem lean_float32_beq_right (a b : BitVec 32) : lean_float32_beq a b = some (bit (Float32.beq (f32 a) (f32 b))) :=
   congrArg some ((Bits.beq_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; rfl))
 theorem lean_float32_decLt_right (a b : BitVec 32) : lean_float32_decLt a b = some (bit (@decide _ (Float32.decLt (f32 a) (f32 b)))) :=
-  congrArg some ((Bits.lt_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.lt_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit is_true_there))
 theorem lean_float32_decLe_right (a b : BitVec 32) : lean_float32_decLe a b = some (bit (@decide _ (Float32.decLe (f32 a) (f32 b)))) :=
-  congrArg some ((Bits.le_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit (is_true _)))
+  congrArg some ((Bits.le_right (s := F32) a b).trans (by rw [← unpack32, ← unpack32]; exact congrArg bit is_true_there))
 theorem lean_float32_minimum_right (cpu : Cpu) (a b : BitVec 32) :
     ∃ r, lean_float32_minimum cpu a b = some r ∧ f32 r = Float32.minimum (f32 a) (f32 b) :=
   ⟨_, rfl, (f32_is (congrArg _ (Bits.min_right (s := F32) cpu a b))).trans (by rw [← unpack32, ← unpack32]; rfl)⟩
@@ -5516,9 +5522,37 @@ theorem clamp_isize (h : System.Platform.numBits = 64) (x : UnpackedFloat) :
   show (ISize.ofIntClamp (x.toInt ISize.minValue.toInt ISize.maxValue.toInt)).toBitVec.cast h = _
   rw [hb, ISize.toInt_minValue, ISize.toInt_maxValue]
   exact (width0 (fun w => Bits.clamped w (x.toInt (-2 ^ (w - 1)) (2 ^ (w - 1) - 1))) h).symm
+/-- (Lean v4.34.1's `UInt8.ofNatClamp` chooses between two words, and not `BitVec.ofNatClamp` for it.) -/
+theorem clamp8 (n : Nat) : (UInt8.ofNatClamp n).toBitVec = BitVec.ofNatClamp 8 n := by
+  rw [UInt8.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 8
+  · rw [dite_eq_left h, dite_eq_left (show n < UInt8.size from h)]; rfl
+  · rw [dite_eq_right h, dite_eq_right (show ¬ n < UInt8.size from h)]; rfl
+theorem clamp16 (n : Nat) : (UInt16.ofNatClamp n).toBitVec = BitVec.ofNatClamp 16 n := by
+  rw [UInt16.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 16
+  · rw [dite_eq_left h, dite_eq_left (show n < UInt16.size from h)]; rfl
+  · rw [dite_eq_right h, dite_eq_right (show ¬ n < UInt16.size from h)]; rfl
+theorem clamp32 (n : Nat) : (UInt32.ofNatClamp n).toBitVec = BitVec.ofNatClamp 32 n := by
+  rw [UInt32.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 32
+  · rw [dite_eq_left h, dite_eq_left (show n < UInt32.size from h)]; rfl
+  · rw [dite_eq_right h, dite_eq_right (show ¬ n < UInt32.size from h)]; rfl
+theorem clamp64 (n : Nat) : (UInt64.ofNatClamp n).toBitVec = BitVec.ofNatClamp 64 n := by
+  rw [UInt64.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ 64
+  · rw [dite_eq_left h, dite_eq_left (show n < UInt64.size from h)]; rfl
+  · rw [dite_eq_right h, dite_eq_right (show ¬ n < UInt64.size from h)]; rfl
+theorem clampSize (n : Nat) : (USize.ofNatClamp n).toBitVec = BitVec.ofNatClamp System.Platform.numBits n := by
+  rw [USize.ofNatClamp, BitVec.ofNatClamp]
+  by_cases h : n < 2 ^ System.Platform.numBits
+  · rw [dite_eq_left h, dite_eq_left (show n < USize.size from h)]; rfl
+  · rw [dite_eq_right h, dite_eq_right (show ¬ n < USize.size from h)]; rfl
+
 theorem clamp_usize (h : System.Platform.numBits = 64) (x : UnpackedFloat) :
-    (UnpackedFloat.toUSize x).toBitVec.cast h = BitVec.ofNatClamp 64 (x.toInt 0 (((2 ^ 64 : Nat) : Int) - 1)).toNat :=
-  (width0 (fun w => BitVec.ofNatClamp w (x.toInt 0 (((2 ^ w : Nat) : Int) - 1)).toNat) h).symm
+    (UnpackedFloat.toUSize x).toBitVec.cast h = BitVec.ofNatClamp 64 (x.toInt 0 (((2 ^ 64 : Nat) : Int) - 1)).toNat := by
+  rw [UnpackedFloat.toUSize, clampSize]
+  exact (width0 (fun w => BitVec.ofNatClamp w (x.toInt 0 (((2 ^ w : Nat) : Int) - 1)).toNat) h).symm
 theorem word_usize (h : System.Platform.numBits = 64) (a : USize) : (a.toBitVec.cast h).toNat = a.toNat := by rw [BitVec.toNat_cast]; rfl
 theorem word_isize (h : System.Platform.numBits = 64) (a : ISize) : (a.toBitVec.cast h).toInt = a.toInt :=
   width1' (fun _ a => a.toInt) h a.toBitVec
@@ -5531,7 +5565,7 @@ theorem lean_float_to_uint8_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 8 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp8 _).symm
 theorem lean_uint8_to_float_right (a : UInt8) :
     ∃ r, lean_uint8_to_float (a.toBitVec) = some r ∧ f64 r = UInt8.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5542,7 +5576,7 @@ theorem lean_float_to_uint16_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 16 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp16 _).symm
 theorem lean_uint16_to_float_right (a : UInt16) :
     ∃ r, lean_uint16_to_float (a.toBitVec) = some r ∧ f64 r = UInt16.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5553,7 +5587,7 @@ theorem lean_float_to_uint32_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 32 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp32 _).symm
 theorem lean_uint32_to_float_right (a : UInt32) :
     ∃ r, lean_uint32_to_float (a.toBitVec) = some r ∧ f64 r = UInt32.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (by decide) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5564,7 +5598,7 @@ theorem lean_float_to_uint64_right (v : BitVec 64) :
   refine congrArg some ?_
   show toUint F64 64 v = _
   rw [Bits.toU_right (s := F64), ← unpack64]
-  rfl
+  exact (clamp64 _).symm
 theorem lean_uint64_to_float_right (a : UInt64) :
     ∃ r, lean_uint64_to_float (a.toBitVec) = some r ∧ f64 r = UInt64.toFloat a := by
   refine ⟨_, rfl, (f64_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F64) bias64 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F64) _))).trans ?_⟩
@@ -5641,7 +5675,7 @@ theorem lean_float32_to_uint8_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 8 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp8 _).symm
 theorem lean_uint8_to_float32_right (a : UInt8) :
     ∃ r, lean_uint8_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt8.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
@@ -5652,7 +5686,7 @@ theorem lean_float32_to_uint16_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 16 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp16 _).symm
 theorem lean_uint16_to_float32_right (a : UInt16) :
     ∃ r, lean_uint16_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt16.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
@@ -5663,7 +5697,7 @@ theorem lean_float32_to_uint32_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 32 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp32 _).symm
 theorem lean_uint32_to_float32_right (a : UInt32) :
     ∃ r, lean_uint32_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt32.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (by decide) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
@@ -5674,7 +5708,7 @@ theorem lean_float32_to_uint64_right (v : BitVec 32) :
   refine congrArg some ?_
   show toUint F32 64 v = _
   rw [Bits.toU_right (s := F32), ← unpack32]
-  rfl
+  exact (clamp64 _).symm
 theorem lean_uint64_to_float32_right (a : UInt64) :
     ∃ r, lean_uint64_to_float32 (a.toBitVec) = some r ∧ f32 r = UInt64.toFloat32 a := by
   refine ⟨_, rfl, (f32_is ((congrArg _ (congrArg _ (Bits.ofU_right (s := F32) bias32 (Nat.le_refl _) _))).trans (Bits.pack_unpack_pack (s := F32) _))).trans ?_⟩
