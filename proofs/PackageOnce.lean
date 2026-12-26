@@ -23,7 +23,7 @@ its directory had just been written to, and by what the packs hold.
 | `Step.call`: with the import that the thread works for; one that works for none asks by itself and remembers nothing | `ports/slean-lean/src/env/fs_view.rs` `package` | `c746fcde` |
 | `Step.begin` | `ports/slean-lean/src/env/fs_view.rs` `begin_import_in` | `ce48542c` |
 | `State.since`, as the thread that asks reads it | `ports/slean-lean/src/env/fs_view.rs` `epoch` | `5e9fb96d` |
-| who asks | `ports/slean-lean/src/data/util/path.rs` `find_root_seen` | `7e8cb4c3` |
+| who asks: a package without a file name (which 4.33.1 has, where one begins inside a character) is looked for by itself each time | `ports/slean-lean/src/data/util/path.rs` `find_root_seen` | `45a4e1a7` |
 -/
 
 namespace PackageOnce
