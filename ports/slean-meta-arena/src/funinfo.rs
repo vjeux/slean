@@ -261,7 +261,7 @@ fn fun_info_under<C: ArenaCtx>(
             Vec::new()
         };
         update_has_fwd_deps(&mut infos, &back_deps);
-        let is_prop = crate::infer::is_prop(chk, dom)?;
+        let is_prop = crate::typing::is_prop(chk, dom)?;
         // `forallTelescopeReducing decl.type fun _ type => return type.isAppOf ``Decidable`.
         let is_dec_inst = match decidable {
             Some(d) => crate::synth::telescope_reducing(chk, dom, false, |chk, _, body| {

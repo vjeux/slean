@@ -151,6 +151,17 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         self.terms.term(r)
     }
 
+    fn instantiate_beta_rev_range(
+        &mut self,
+        e: Term<'a>,
+        range: std::ops::Range<usize>,
+        args: &[Term<'a>],
+    ) -> Term<'a> {
+        let (start, stop) = (range.start, range.end);
+        let r = crate::meta::infer_type::instantiate_beta_rev_range(e.0, start, stop, args);
+        self.terms.term(r)
+    }
+
     fn abstract_vars(&mut self, e: Term<'a>, xs: &[Term<'a>]) -> Term<'a> {
         let xs: Vec<Expr> = xs.iter().map(|x| x.0.clone()).collect();
         let r = slean_leanobj::abstract_::abstract_core(e.0, xs.len(), &xs);
@@ -289,11 +300,6 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         ExprStructEq(e.0.clone())
     }
 
-    fn get_level(&mut self, e: Term<'a>) -> MetaResult<&'a Level> {
-        let l = self.ask(|m| crate::meta::infer_type::get_level(m, e.0))?;
-        Ok(self.terms.level(l))
-    }
-
     fn free_vars(&mut self, e: Term<'a>) -> Vec<&'a Name> {
         let ids = crate::data::util::collect_fvars::fvar_ids(e.0);
         ids.into_iter()
@@ -377,8 +383,28 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         self.ask(|m| crate::meta::basic_misc::add_zeta_delta_fvar_id(m, x));
     }
 
-    fn is_prop(&mut self, e: Term<'a>) -> MetaResult<bool> {
-        self.ask(|m| crate::meta::infer_type::is_prop(m, e.0))
+    fn assign_new_sort(&mut self, m: Term<'a>) -> MetaResult<Option<&'a Level>> {
+        let ExprView::Mvar { mvar_id } = m.0.view() else {
+            return Ok(None);
+        };
+        let u = self.ask(|m| {
+            if crate::meta::meta_basic::mvar_id_is_read_only_or_synthetic_opaque(m, mvar_id)? {
+                return Ok(None);
+            }
+            let u = m.mk_fresh_level_mvar()?;
+            crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), Expr::sort(u.clone()))?;
+            MetaResult::Ok(Some(u))
+        })?;
+        Ok(u.map(|u| self.terms.level(u)))
+    }
+
+    fn declared_type(&mut self, e: Term<'a>) -> MetaResult<Term<'a>> {
+        self.term(|m| crate::meta::infer_type::declared_type(m, e.0))
+    }
+
+    fn instantiate_level(&mut self, u: &'a Level) -> &'a Level {
+        let u = self.ask(|m| crate::meta::imports::instantiate_level_mvars(m, u.clone()));
+        self.terms.level(u)
     }
 
     fn num_level_params(&mut self, c: &'a Name) -> MetaResult<usize> {
@@ -440,14 +466,6 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     fn unfold_definition(&mut self, e: Term<'a>) -> MetaResult<Option<Term<'a>>> {
         let r = self.ask(|m| crate::meta::whnf::unfold_definition_q(m, e.0, false))?;
         Ok(r.map(|e| self.terms.term(e)))
-    }
-
-    fn is_type(&mut self, e: Term<'a>) -> MetaResult<bool> {
-        self.ask(|m| crate::meta::infer_type::is_type(m, e.0))
-    }
-
-    fn is_proof(&mut self, e: Term<'a>) -> MetaResult<bool> {
-        self.ask(|m| crate::meta::infer_type::is_proof(m, e.0))
     }
 
     fn is_class(&mut self, c: &'a Name) -> bool {

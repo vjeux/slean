@@ -74,38 +74,28 @@ enum Class {
     DefEq = 2,
     DefEqMVars = 3,
     Infer = 4,
-    Level = 5,
-    IsProp = 6,
-    IsProof = 7,
-    IsType = 8,
-    TypeFormerTypeLevel = 9,
-    UnfoldDefinition = 10,
-    ReduceRecMatcher = 11,
-    ReduceMatcher = 12,
-    ReduceProj = 13,
-    UnfoldProjInst = 14,
-    CheckedAssign = 15,
-    FunInfo = 16,
-    AbstractMVars = 17,
-    Synth = 18,
-    SynthPending = 19,
-    Instances = 20,
-    AppBuilder = 21,
-    Omega = 22,
+    TypeFormerTypeLevel = 5,
+    UnfoldDefinition = 6,
+    ReduceRecMatcher = 7,
+    ReduceMatcher = 8,
+    ReduceProj = 9,
+    UnfoldProjInst = 10,
+    CheckedAssign = 11,
+    FunInfo = 12,
+    AbstractMVars = 13,
+    Synth = 14,
+    SynthPending = 15,
+    Instances = 16,
+    AppBuilder = 17,
+    Omega = 18,
 }
 
 impl Class {
-    /// Meta's `inferType` and what is asked of it (`getLevel`, `isProp`, `isProof`, `isType`, `getFunInfo`).
+    /// Meta's `inferType` and what is asked of it (`typeFormerTypeLevel`, `getFunInfo`).
     fn infer_family(self) -> bool {
         matches!(
             self,
-            Class::Infer
-                | Class::Level
-                | Class::IsProp
-                | Class::IsProof
-                | Class::IsType
-                | Class::TypeFormerTypeLevel
-                | Class::FunInfo
+            Class::Infer | Class::TypeFormerTypeLevel | Class::FunInfo
         )
     }
 }
@@ -898,16 +888,12 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 23]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 19]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
     Stats::new("isDefEq(mvars)"),
     Stats::new("inferType"),
-    Stats::new("getLevel"),
-    Stats::new("isProp"),
-    Stats::new("isProof"),
-    Stats::new("isType"),
     Stats::new("typeFormerTypeLevel"),
     Stats::new("unfoldDefinition?"),
     Stats::new("reduceRecMatcher?"),
@@ -924,7 +910,7 @@ static STATS: crate::sync::Mutex<[Stats; 23]> = crate::sync::Mutex::new([
     Stats::new("omega"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 23]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 19]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::ending::at_exit(|| {
@@ -4467,6 +4453,18 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
         ExprView::Const { decl_name, us } => {
             crate::meta::infer_type::infer_const_type(m, decl_name, us)?
         }
+        ExprView::App { .. } => {
+            let ty = crate::meta::infer_type::infer_app_type(m, x)?;
+            if slean_base::rechecking() {
+                let engines = beside(m, |m| native_term(m, Class::Infer, x));
+                assert!(
+                    engines.is_none_or(|(t, _)| slean_leanobj::expr_eq::expr_equal(&t, &ty)),
+                    "slean recheck: the engine has another type for {}",
+                    crate::meta::imports::expr_dbg_to_string(x).as_str(),
+                );
+            }
+            ty
+        }
         _ => native_term(m, Class::Infer, e)?,
     };
     if let Some(k) = key
@@ -4485,7 +4483,7 @@ pub fn infer_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::M
     Ok(ty)
 }
 
-/// A native question that answers a term (`whnf`, `whnfCore`, `inferType`, `getLevel`'s sort),
+/// A native question that answers a term (`whnf`, `whnfCore`, `inferType`),
 /// its effects written back.
 fn native_term(
     m: &mut MetaM<'_>,
@@ -4498,7 +4496,7 @@ fn native_term(
     }
 }
 
-/// A native predicate (`isProp`, `isProof`, `isType`), its effects written back.
+/// A native predicate, its effects written back.
 fn native_answer(
     m: &mut MetaM<'_>,
     class: Class,
@@ -4533,31 +4531,6 @@ fn native_question(
         Promotion::Throws(t) => throw_settled(m, left, *t),
         out => unanswered(m, class, left, out),
     }
-}
-
-/// spec 027 FR41: Meta's `getLevel type` answered natively: the universe of `type`'s sort (a
-/// metavariable type assigned a fresh `Sort ?u`).
-pub fn get_level_native(m: &mut MetaM<'_>, ty: &Expr) -> crate::meta::imports::MetaResult<Level> {
-    let s = native_term(m, Class::Level, ty)?;
-    match s.view() {
-        ExprView::Sort { u } => Ok(u.clone()),
-        _ => declined(m, Class::Level, "an answer that is not a sort"),
-    }
-}
-
-/// spec 027 FR41: Meta's `isProp e` answered natively.
-pub fn is_prop_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
-    native_answer(m, Class::IsProp, e)
-}
-
-/// spec 027 FR41: Meta's `isProof e` answered natively.
-pub fn is_proof_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
-    native_answer(m, Class::IsProof, e)
-}
-
-/// spec 027 FR41: Meta's `isType e` answered natively.
-pub fn is_type_native(m: &mut MetaM<'_>, e: &Expr) -> crate::meta::imports::MetaResult<bool> {
-    native_answer(m, Class::IsType, e)
 }
 
 /// `synthPendingImp` of the metavariable `e` (Lean/Meta/SynthInstance.lean).
@@ -4707,10 +4680,6 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::WhnfCore => "whnfCore",
         Class::DefEq | Class::DefEqMVars => "isDefEq",
         Class::Infer => "inferType",
-        Class::Level => "getLevel",
-        Class::IsProp => "isProp",
-        Class::IsProof => "isProof",
-        Class::IsType => "isType",
         Class::TypeFormerTypeLevel => "typeFormerTypeLevel",
         Class::UnfoldDefinition => "unfoldDefinition?",
         Class::ReduceRecMatcher => "reduceRecMatcher?",
@@ -4795,26 +4764,34 @@ fn is_def_eq_answer(
     t: Expr,
     s: Expr,
 ) -> crate::meta::imports::MetaResult<bool> {
-    let mvars = t.has_expr_mvar() || t.has_level_mvar() || s.has_expr_mvar() || s.has_level_mvar();
-    let class = if mvars {
-        Class::DefEqMVars
-    } else {
-        Class::DefEq
-    };
     if !traced::asked(m).any()
         && let Some(answer) = is_def_eq_quick(m, question, &t, &s)
     {
         return answer;
     }
+    is_def_eq_by_engine(m, question, &t, &s)
+}
+
+/// `isDefEq t s`, the engine asked.
+fn is_def_eq_by_engine(
+    m: &mut MetaM<'_>,
+    question: DefEq,
+    t: &Expr,
+    s: &Expr,
+) -> crate::meta::imports::MetaResult<bool> {
+    let class = match t.has_mvar() || s.has_mvar() {
+        true => Class::DefEqMVars,
+        false => Class::DefEq,
+    };
     let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
     let want = match question {
-        DefEq::Whole => Want::Native(&s),
-        DefEq::Aux => Want::Aux(&s),
+        DefEq::Whole => Want::Native(s),
+        DefEq::Aux => Want::Aux(s),
     };
-    let (out, left) = asking(|| shadow_at(m, class, &t, want, mctx, ngen));
+    let (out, left) = asking(|| shadow_at(m, class, t, want, mctx, ngen));
     match out {
         Promotion::Answer(b, wb) => {
-            settle_answer(m, left, Some((&t, &s)), wb)?;
+            settle_answer(m, left, Some((t, s)), wb)?;
             Ok(b)
         }
         Promotion::Stuck => stuck(m, left),
@@ -4856,6 +4833,43 @@ fn is_def_eq_quick(
             Quick::Undef => unreachable!("answered above"),
         }
     }))
+}
+
+/// What `ask` answers, `Meta`'s and `Core`'s states as they were before it, and whether it left the metavariables, the
+/// postponed constraints, the messages and the names that are next as they were. `None`: a limit ended it, or a cancellation. For
+/// `SLEAN_DEBUG=recheck`, which asks the engine beside an answer that was found without it.
+fn beside<T>(
+    m: &mut MetaM<'_>,
+    ask: impl FnOnce(&mut MetaM<'_>) -> crate::meta::imports::MetaResult<T>,
+) -> Option<(T, bool)> {
+    let (core, meta) = (m.inner().get_state(), m.get_state());
+    let left = |m: &MetaM<'_>| {
+        let postponed = crate::meta::meta_basic::get_postponed(m);
+        let said = m.inner().get_state().messages().clone();
+        (m.mctx(), postponed, current_ngen(m), said)
+    };
+    let before = left(m);
+    let r = ask(m);
+    let after = left(m);
+    let still = after.0.as_obj().ptr_eq(before.0.as_obj())
+        && after.1.as_obj().ptr_eq(before.1.as_obj())
+        && after.2 == before.2
+        && after.3.as_obj().ptr_eq(before.3.as_obj());
+    m.inner_mut().state().update(|_| core);
+    m.state().update(|_| meta);
+    match r {
+        Ok(r) => Some((r, still)),
+        // (the program has its answer: what ends the question asked beside it is not a Lean exception of the program's)
+        Err(ex) => {
+            let limit = crate::env::exception::is_interrupt(&ex)
+                || crate::env::core_m::is_runtime(ex.clone());
+            assert!(
+                limit,
+                "slean recheck: the engine throws where Lean's own steps don't"
+            );
+            None
+        }
+    }
 }
 
 /// `isDefEqQuick (.sort u) (.sort v)`: `isLevelDefEqAux u v`, in the context of the question `t =?= s`
@@ -7178,14 +7192,10 @@ fn shadow_question<'t>(
     }
     if let Want::NativeTerm(_, arg) = want {
         let prev = begin_native(chk);
-        // A term (a reduction, a type, `getLevel`'s universe as its sort), or a predicate's answer.
+        // A term (a reduction, a type), or a predicate's answer.
         use slean_meta_arena::infer as inf;
         let some = |r: Option<ExprId>| r.map(|r| (0, r)).ok_or(0);
         let res: Result<Result<(u8, ExprId), u8>, _> = match class {
-            Class::Level => inf::get_level(chk, id).map(|l| Ok((0, chk.st.mk_sort(l)))),
-            Class::IsProp => inf::is_prop(chk, id).map(|b| Err(b as u8)),
-            Class::IsProof => inf::is_proof(chk, id).map(|b| Err(b as u8)),
-            Class::IsType => inf::is_type(chk, id).map(|b| Err(b as u8)),
             Class::SynthPending => <MetaCtx as slean_meta_arena::ArenaCtx>::synth_pending(chk, id)
                 .map(|b| Err(b as u8)),
             Class::TypeFormerTypeLevel => {

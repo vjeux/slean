@@ -352,7 +352,7 @@ pub fn expand_let(e: &Expr, vs: Vec<Expr>, zeta_have: bool) -> Expr {
 /// Whether `whnfCore` (`core`) or `whnf` leaves `e` as it is for its head alone, whatever its arguments are; `e` is what
 /// the easy cases leave. Then the engine isn't asked, whose question starts with reading all of `e`: the evaluation of a
 /// node of a `LazyDiscrTree` (`exact?`) asks `whnfCore` of each argument of its entries, and nearly all are such terms.
-fn head_stays(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<bool> {
+pub fn head_stays(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<bool> {
     let head = e.get_app_fn();
     let alone = head.ptr_eq(e);
     let ExprView::Const { decl_name, .. } = head.view() else {

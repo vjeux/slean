@@ -23,6 +23,7 @@ use lean_types::lean::level::Level;
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashMap;
+use slean_meta_arena::defeq::LB;
 use smallvec::SmallVec;
 
 names! {
@@ -103,11 +104,10 @@ fn classify_result_type(m: &mut MetaM<'_>, rt: &Expr) -> Res<Quick> {
     if matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == DECIDABLE.get()) {
         return Ok(Quick::Decidable);
     }
-    use lean_types::lean::data::l_bool::LBool;
-    match crate::meta::infer_type::exports::is_prop_quick_l(m, rt.clone())? {
-        LBool::True => Ok(Quick::Proof),
-        LBool::Undef => Ok(Quick::Undef),
-        _ => match rt.view() {
+    match crate::meta::infer_type::is_prop_quick(m, rt)? {
+        LB::True => Ok(Quick::Proof),
+        LB::Undef => Ok(Quick::Undef),
+        LB::False => match rt.view() {
             ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(Quick::No),
             _ => {
                 let ExprView::Const { decl_name, .. } = f.view() else {

@@ -641,12 +641,12 @@ fn is_def_eq_proof_irrel<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if !chk.ctx.config().proof_irrelevance {
         return Ok(LB::Undef);
     }
-    let quick = crate::infer::is_proof_quick(chk, t)?;
+    let quick = crate::typing::is_proof_quick(chk, t)?;
     match quick {
         LB::False => Ok(LB::Undef),
         _ => {
             let tt = crate::infer::infer_type(chk, t)?;
-            if quick == LB::Undef && !crate::infer::is_prop(chk, tt)? {
+            if quick == LB::Undef && !crate::typing::is_prop(chk, tt)? {
                 return Ok(LB::Undef);
             }
             let st = crate::infer::infer_type(chk, s)?;
@@ -805,7 +805,7 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
             let j = i - np;
             // `mkProjFn ctorVal us params j a`: the field's projection function applied.
             let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j as u32, a)?;
-            if crate::infer::is_proof(chk, proj)? && !is_abstracted_unassigned_mvar(chk, bargs[i])?
+            if crate::typing::is_proof(chk, proj)? && !is_abstracted_unassigned_mvar(chk, bargs[i])?
             {
                 continue;
             }

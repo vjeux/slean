@@ -101,6 +101,13 @@ pub trait MetaForm: Values {
     fn eqv(&mut self, a: Self::Expr, b: Self::Expr) -> bool;
     /// `e.instantiateRev xs`
     fn instantiate_rev(&mut self, e: Self::Expr, xs: &[Self::Expr]) -> Self::Expr;
+    /// `e.instantiateBetaRevRange start stop args`
+    fn instantiate_beta_rev_range(
+        &mut self,
+        e: Self::Expr,
+        range: std::ops::Range<usize>,
+        args: &[Self::Expr],
+    ) -> Self::Expr;
     /// `e.abstract xs`, of variables.
     fn abstract_vars(&mut self, e: Self::Expr, xs: &[Self::Expr]) -> Self::Expr;
     /// `e.hasLooseBVar i`
@@ -161,10 +168,13 @@ pub trait MetaForm: Values {
     fn declared_before(&mut self, x: Self::FVar, y: Self::FVar) -> bool;
     /// `e` as an `ExprStructEq`.
     fn structural(&self, e: Self::Expr) -> Self::Structural;
-    /// `getLevel e`
-    fn get_level(&mut self, e: Self::Expr) -> Result<Self::Level, Self::Error>;
-    /// `isProp e`
-    fn is_prop(&mut self, e: Self::Expr) -> Result<bool, Self::Error>;
+    /// Assigns `Sort u`, with a new universe metavariable `u`, to the metavariable `m`, unless that is read only or
+    /// synthetic opaque (`isReadOnlyOrSyntheticOpaque`).
+    fn assign_new_sort(&mut self, m: Self::Expr) -> Result<Option<Self::Level>, Self::Error>;
+    /// The type that `e`, a constant or a variable, is declared with (`inferConstType`, `inferFVarType`, `inferMVarType`).
+    fn declared_type(&mut self, e: Self::Expr) -> Result<Self::Expr, Self::Error>;
+    /// `instantiateLevelMVars u`
+    fn instantiate_level(&mut self, u: Self::Level) -> Self::Level;
     /// How many universe parameters the constant `c` has (`getConstVal c`).
     fn num_level_params(&mut self, c: Self::Name) -> Result<usize, Self::Error>;
     /// `forallTelescope e k`, `lambdaLetTelescope e k`: `k` at what all of `e`'s leading binders bind and at the body,
@@ -229,10 +239,6 @@ pub trait MetaForm: Values {
 
     /// `unfoldDefinition? e`
     fn unfold_definition(&mut self, e: Self::Expr) -> Result<Option<Self::Expr>, Self::Error>;
-    /// `isType e`
-    fn is_type(&mut self, e: Self::Expr) -> Result<bool, Self::Error>;
-    /// `isProof e`
-    fn is_proof(&mut self, e: Self::Expr) -> Result<bool, Self::Error>;
     /// `isClass env c`
     fn is_class(&mut self, c: Self::Name) -> bool;
     /// `isReducible c`
@@ -394,6 +400,15 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         Checker::instantiate_rev(self, e, xs)
     }
 
+    fn instantiate_beta_rev_range(
+        &mut self,
+        e: ExprId,
+        range: std::ops::Range<usize>,
+        args: &[ExprId],
+    ) -> ExprId {
+        crate::infer::instantiate_beta_rev_range(self, e, range.start, range.end, args)
+    }
+
     fn abstract_vars(&mut self, e: ExprId, xs: &[ExprId]) -> ExprId {
         self.abstract_fvars(e, xs)
     }
@@ -513,10 +528,6 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         e
     }
 
-    fn get_level(&mut self, e: ExprId) -> Result<LevelId, Self::Error> {
-        crate::infer::get_level(self, e)
-    }
-
     fn free_vars(&mut self, e: ExprId) -> Vec<FVarId> {
         let id = |x: ExprId| match self.view(x) {
             View::FVar(x) => x,
@@ -590,8 +601,26 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         }
     }
 
-    fn is_prop(&mut self, e: ExprId) -> Result<bool, Self::Error> {
-        crate::infer::is_prop(self, e)
+    fn assign_new_sort(&mut self, m: ExprId) -> Result<Option<LevelId>, Self::Error> {
+        if !crate::is_assignable(self, m)? {
+            return Ok(None);
+        }
+        let u = self.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut self.st);
+        let sort = self.mk(View::Sort(u));
+        self.ctx.mctx_mut().assign(m, sort);
+        Ok(Some(u))
+    }
+
+    fn declared_type(&mut self, e: ExprId) -> Result<ExprId, Self::Error> {
+        match self.st.expr_view(e) {
+            // (without Meta's cache, which Lean doesn't ask here)
+            ExprView::Const(c, us) => crate::infer::infer_const_type(self, e, c, us),
+            _ => crate::infer::infer(self, e),
+        }
+    }
+
+    fn instantiate_level(&mut self, u: LevelId) -> LevelId {
+        crate::inst_level(self, u)
     }
 
     fn num_level_params(&mut self, c: NameId) -> Result<usize, Self::Error> {
@@ -663,14 +692,6 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn unfold_definition(&mut self, e: ExprId) -> Result<Option<ExprId>, Self::Error> {
         crate::defeq::unfold_definition(self, e)
-    }
-
-    fn is_type(&mut self, e: ExprId) -> Result<bool, Self::Error> {
-        crate::infer::is_type(self, e)
-    }
-
-    fn is_proof(&mut self, e: ExprId) -> Result<bool, Self::Error> {
-        crate::infer::is_proof(self, e)
     }
 
     fn is_class(&mut self, c: NameId) -> bool {

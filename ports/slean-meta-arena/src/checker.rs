@@ -251,6 +251,8 @@ impl Overlay {
         st.clear_and_shrink(keep);
         st.leave(&mut self.parts);
         self.own = None;
+        // (empty, but under `SLEAN_DEBUG=recheck` they name the terms that were asked about before)
+        self.facts = None;
     }
 }
 

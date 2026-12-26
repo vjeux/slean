@@ -302,6 +302,10 @@ impl<'a> Form for Objects<'a> {
         n.into()
     }
 
+    fn small_index(&self, i: &'a Nat) -> Option<u32> {
+        i.to_u64()?.try_into().ok()
+    }
+
     #[inline(always)]
     fn loose_bvar_range(&self, e: Term<'a>) -> u32 {
         ExprExt::loose_bvar_range(e.0)

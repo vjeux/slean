@@ -152,7 +152,7 @@ pub(crate) fn get_dec_level<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
 ) -> R<Option<LevelId>> {
-    let l = crate::infer::get_level(chk, ty)?;
+    let l = crate::typing::get_level(chk, ty)?;
     let l = normalize_level(chk, l);
     dec_level(chk, l)
 }

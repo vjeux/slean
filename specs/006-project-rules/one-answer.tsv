@@ -199,7 +199,7 @@ number-cut	ports/slean-lean/src/meta/discr_tree/lookup.rs	1
 number-cut	ports/slean-lean/src/meta/fixed_params.rs	33
 number-cut	ports/slean-lean/src/meta/form.rs	1
 number-cut	ports/slean-lean/src/meta/generic.rs	1
-number-cut	ports/slean-lean/src/meta/infer_type.rs	4
+number-cut	ports/slean-lean/src/meta/infer_type.rs	3
 number-cut	ports/slean-lean/src/meta/injective.rs	7
 number-cut	ports/slean-lean/src/meta/instances.rs	3
 number-cut	ports/slean-lean/src/meta/lazy_discr_tree.rs	10

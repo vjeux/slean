@@ -52,6 +52,7 @@ mod terms;
 #[cfg(test)]
 pub(crate) mod test_ctx;
 pub mod trace;
+pub mod typing;
 
 pub use checker::{CRef, Checker, Counted, Counts, Overlay, Session};
 pub use ctx::{ReduceCtx, Setting};
