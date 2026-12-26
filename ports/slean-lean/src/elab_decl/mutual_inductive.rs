@@ -2492,6 +2492,17 @@ names! {
     boxed
 )]
 pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<()> {
+    mk_aux_constructions_with(m, decl_names, &|_| Code::AtOnce)
+}
+
+use crate::meta_match::constructions::ctor_elim::{Code, compile_eliminators};
+
+/// `mkAuxConstructions declNames`; `code`: when the eliminators of a type get their code (spec 023 FR120).
+fn mk_aux_constructions_with(
+    m: &mut TermM<'_>,
+    decl_names: &LArray<Name>,
+    code: &dyn Fn(&Name) -> Code,
+) -> R<()> {
     use crate::core::rt::CoreOps;
     let env = m.inner().inner().env();
     let has = |n: &Name| crate::env::environment::contains(env.clone(), n.clone(), true);
@@ -2515,7 +2526,7 @@ pub fn mk_aux_constructions(m: &mut TermM<'_>, decl_names: &LArray<Name>) -> R<(
             crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx(mm, n.clone())?;
         }
         if has_nat {
-            crate::meta_match::constructions::ctor_elim::exports::mk_ctor_elim(mm, n.clone())?;
+            crate::meta_match::constructions::ctor_elim::mk_ctor_elim(mm, n, code(n))?;
         }
         if has_unit && has_eq && has_heq {
             crate::meta_match::constructions::no_confusion::exports::mk_no_confusion(
@@ -2581,7 +2592,20 @@ pub fn elab_inductive_views(
                     .any(|c| crate::core::private_name::is_private_name(c.decl_name()));
                 let (names2, v0, es) = (names.clone(), view0.clone(), elabs.clone());
                 term::without_exporting_when(m, private_ctor, move |m| {
-                    mk_aux_constructions(m, &names2)?;
+                    // (`apply_computed_fields` sees to the others. Where `leanir` compiles the module, it does so when all is there.)
+                    let core = m.inner().inner();
+                    let postponed = crate::data::data::options::get(
+                        core.options(),
+                        crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
+                    ) && crate::env::environment::header(&core.env()).is_module();
+                    let of = |n: &Name| es.iter().map(|e| e.view_()).find(|v| v.decl_name() == n);
+                    let code = |n: &Name| match of(n) {
+                        Some(view) if !postponed && !view.computed_fields().is_empty() => {
+                            Code::Later
+                        }
+                        _ => Code::AtOnce,
+                    };
+                    mk_aux_constructions_with(m, &names2, &code)?;
                     if !v0.is_class() {
                         crate::meta_match::size_of::exports::mk_size_of_instances(
                             m.inner_mut(),
@@ -5195,7 +5219,20 @@ pub fn apply_computed_fields(
             .map(|()| lean_obj::Obj::boxed(0))
             .map_err(|e| e.into_obj())
     });
-    crate::elab::command::with_scope(m, set_opts.into_obj(), elab.into_obj())?;
+    let elaborated = crate::elab::command::with_scope(m, set_opts.into_obj(), elab.into_obj());
+    if let Err(e) = elaborated {
+        // (Nothing has a computed field then, and the eliminators get the code that they would have got as they were declared.)
+        let mut of_all = computed_fields;
+        of_all.retain(|p| !p.snd().is_empty());
+        lift_term_elab_m(m, move |m| {
+            for p in of_all.iter() {
+                let one = |m: &mut TermM<'_>| compile_eliminators(m.inner_mut(), p.fst());
+                lean_obj::except::try_catch(m, one, |_, _| Ok(()))?;
+            }
+            Ok(unit())
+        })?;
+        return Err(e);
+    }
     let first = get_bang(&ind_views, 0, || {
         use lean_types::init::prelude::InhabitedApi;
         crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW
@@ -5208,7 +5245,7 @@ pub fn apply_computed_fields(
     lift_term_elab_m(m, move |m| {
         let cfs = cfs.clone();
         with_decl_name_t(m, dn.clone(), move |m| {
-            crate::elab_decl::computed_fields::set_computed_fields(m.inner_mut(), cfs.clone())?;
+            crate::elab_decl::computed_fields::set_computed_fields_and_code(m.inner_mut(), &cfs)?;
             Ok(unit())
         })
     })?;
