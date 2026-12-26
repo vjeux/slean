@@ -18,3 +18,4 @@ made_terms.lean pp.exprSizes=true  # the same
 ~kernelImaxProp.lean pp.raw=true  # the kernel's own variables have other numbers
 ~bv_decide_rewriter_ac_nf.lean exponentiation.threshold=0  # slean lacks a message on standard error: options read in an instance's search
 async_http_response_framing.lean compiler.small=3  # slean lacks eight messages on standard error: "index out of bounds", in the compiler
+versoDocCustomRendererNonModule.lean compiler.maxRecSpecialize=1  # one definition of six in `DocM` takes a round more of copies than Lean gives it
