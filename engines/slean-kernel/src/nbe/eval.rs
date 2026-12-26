@@ -7,8 +7,8 @@ use slean_term::*;
 use smallvec::SmallVec;
 
 use super::value::*;
-use super::{TRIM_MAX, Vk};
-use crate::error::{R, reject};
+use super::{Stranger, TRIM_MAX, Vk};
+use crate::error::R;
 
 /// Entries of the direct-mapped memo of open evaluations. Lossy: a value is recomputed
 /// (into the same hash-consed value) when its entry was taken by another.
@@ -223,10 +223,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 // spec 014 DEC-21: a projection stays one, reduced in weak head normal form.
                 self.mk_proj(s, i, xv)
             }
-            Shape::FVar(_) => return reject("unexpected free variable in a declaration"),
-            Shape::MVar(_) => {
-                return reject("kernel type checker does not support meta variables");
-            }
+            Shape::FVar(_) => self.of_no_binder(e, Stranger::FreeVar)?,
+            Shape::MVar(_) => self.of_no_binder(e, Stranger::MetaVar)?,
         })
     }
 
