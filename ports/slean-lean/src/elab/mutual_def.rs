@@ -1626,11 +1626,7 @@ fn elab_fun_value_telescope(
     let unused_opt = crate::lean_globals::lean::elab::mutual_def::UNUSED_SECTION_VARS
         .get()
         .clone();
-    // With no section variables (every non-theorem, and theorems that include none), the check
-    // below reports nothing, so its two `hasSorry` walks over the header's type and the whole
-    // value (pure) are skipped (spec 023 FR10).
-    if !vars.is_empty()
-        && crate::elab::linter::entries::get_linter_value(&unused_opt, &linter_opts)
+    if crate::elab::linter::entries::get_linter_value(&unused_opt, &linter_opts)
         && !crate::data::util::sorry::has_sorry(data.r#type())
         && !crate::data::util::sorry::has_sorry(&val)
     {

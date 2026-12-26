@@ -3096,7 +3096,7 @@ impl ReduceCtx for MetaCtx<'_> {
         let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
             || matches!(t, T::Reducible | T::Instances | T::Implicit);
         let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
-        if is_constructor_app(chk, w)? {
+        if slean_meta_arena::ctor::constructor_app(chk, w)?.is_some() {
             chk.count(Counted::Unfold, c);
             Ok(Delta::To(r))
         } else {
@@ -4300,43 +4300,6 @@ fn structural_rec_arg_pos(
     )
 }
 
-/// `isConstructorApp e` (`isConstructorAppCore? (← litToCtor e)`): a constructor applied to its
-/// parameters and fields, or a `Nat` literal; a literal `litToCtor` turns into a constructor
-/// otherwise (`Int`, `Fin`, bit vectors, ...) is declined.
-fn is_constructor_app(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_meta_arena::R<bool> {
-    let mut args = Vec::new();
-    let h = chk.st.app_spine(e, &mut args);
-    match chk.st.expr_view(h) {
-        TExprView::Nat(NatValue::Small(_)) | TExprView::Nat(NatValue::Big(_)) => {
-            Ok(args.is_empty())
-        }
-        TExprView::Str(_) => slean_meta_arena::decline("isConstructorApp: a string literal"),
-        TExprView::Const(c, _) => {
-            if let Some(info) = chk.find_or_load_const(c)
-                && let slean_term::decl::ConstantInfo::Ctor(cv) = &*info
-            {
-                return Ok(cv.arity() == args.len());
-            }
-            for lit in [
-                name!("OfNat.ofNat"),
-                name!("Neg.neg"),
-                name!("Int.negSucc"),
-                name!("BitVec.ofNat"),
-                name!("Char.ofNat"),
-            ] {
-                if c == MetaCtx::static_name(chk, lit) {
-                    return slean_meta_arena::decline("isConstructorApp: a literal (litToCtor)");
-                }
-            }
-            Ok(false)
-        }
-        _ => Ok(false),
-    }
-}
-
 /// A matcher's value (at its universe levels) with its alternatives' variables in place:
 /// `fun params motive discrs => body[alts := alts]`, the alternatives being placeholder variables
 /// ([`PLACEHOLDER_FVAR`]) that live as long as the overlay. `whnf` of it applied to a prefix
@@ -4438,9 +4401,21 @@ impl Before {
     }
 }
 
-/// Under `SLEAN_DEBUG=recheck`: from the state that the type `ty` of `e` was found in, the engine's own `inferType` finds it, too,
-/// takes as many of the generator's names, and leaves as many metavariables.
+/// [`recheck_found`] of the type `ty` of `e`.
 pub(super) fn recheck_type(m: &mut MetaM<'_>, e: &Expr, ty: &Expr, before: Before) {
+    let ask = |m: &mut MetaM<'_>| native_term(m, Class::Infer, e);
+    recheck_found(m, ("type of", &[e]), ty, before, ask);
+}
+
+/// Under `SLEAN_DEBUG=recheck`: from the state `before`, in which `found` was found, the engine finds it by `ask`, too, takes as many of
+/// the generator's names, and leaves as many metavariables. `what`: `found` in words, and the terms `of` which it is.
+pub(super) fn recheck_found(
+    m: &mut MetaM<'_>,
+    (what, of): (&str, &[&Expr]),
+    found: &Expr,
+    before: Before,
+    ask: impl FnOnce(&mut MetaM<'_>) -> crate::meta::imports::MetaResult<Expr>,
+) {
     let left = |m: &MetaM<'_>| {
         use lean_types::lean::metavar_context::MetavarContextApi as _;
         let mctx = m.mctx();
@@ -4448,19 +4423,16 @@ pub(super) fn recheck_type(m: &mut MetaM<'_>, e: &Expr, ty: &Expr, before: Befor
         (current_ngen(m), made)
     };
     let was = left(m);
-    let Some((engines, now)) = beside(m, before, |m| {
-        let ty = native_term(m, Class::Infer, e)?;
-        Ok((ty, left(m)))
-    }) else {
+    let Some((engines, now)) = beside(m, before, |m| Ok((ask(m)?, left(m)))) else {
         return;
     };
     let shown = |e: &Expr| crate::meta::imports::expr_dbg_to_string(e);
     assert!(
-        slean_leanobj::expr_eq::expr_equal(&engines, ty) && now == was,
-        "slean recheck: the engine's type of {} is {}, not {}, or it leaves {now:?}, not {was:?}",
-        shown(e).as_str(),
-        shown(&engines).as_str(),
-        shown(ty).as_str(),
+        slean_leanobj::expr_eq::expr_equal(&engines, found) && now == was,
+        "slean recheck: the engine's {what} {:?} is {:?}, not {:?}, or it leaves {now:?}, not {was:?}",
+        of.iter().map(|e| shown(e)).collect::<Vec<_>>(),
+        shown(&engines),
+        shown(found),
     );
 }
 
@@ -5075,11 +5047,6 @@ pub(super) fn ask_term(
     )
 }
 
-/// Several answers of a question as Lean's terms.
-fn encode_each(chk: &Engine<'_, '_>, es: Vec<ExprId>) -> Option<Vec<Expr>> {
-    es.into_iter().map(|e| encode(chk, e)).collect()
-}
-
 /// Asks the engine a question of `omega`'s, about these terms (one at least).
 pub(crate) fn omega(
     m: &mut MetaM<'_>,
@@ -5087,27 +5054,9 @@ pub(crate) fn omega(
     terms: &[&Expr],
 ) -> crate::meta::imports::MetaResult<Vec<Expr>> {
     let run = |chk: &mut Engine<'_, '_>, terms: &[ExprId]| question.answer(chk, terms);
-    ask(m, Class::Omega, terms, run, Vec::clone, encode_each)
-}
-
-/// Whether anything that a question of `m`'s does is traced.
-pub(crate) fn is_traced(m: &MetaM<'_>) -> bool {
-    traced::asked(m).any()
-}
-
-/// What the engine makes by the steps of `plan` of the terms `given`, in one question ([`slean_meta_arena::grind::proof`]).
-pub(crate) fn make_proofs(
-    m: &mut MetaM<'_>,
-    plan: &mut slean_meta_arena::grind::proof::Plan,
-    given: &[Expr],
-) -> crate::meta::imports::MetaResult<Vec<Expr>> {
-    let named = plan.named();
-    let inputs: Vec<&Expr> = named.iter().map(|&i| &given[i as usize]).collect();
-    let run = |chk: &mut Engine<'_, '_>, terms: &[ExprId]| {
-        let at = |i| named.binary_search(&i).expect("a term that the steps name");
-        plan.make(chk, |i| terms[at(i)])
-    };
-    ask(m, Class::AppBuilder, &inputs, run, Vec::clone, encode_each)
+    ask(m, Class::Omega, terms, run, Vec::clone, |chk, es| {
+        es.into_iter().map(|e| encode(chk, e)).collect()
+    })
 }
 
 /// The engine's `CongrArgKind`s as Lean's.

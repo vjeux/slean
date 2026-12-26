@@ -7,10 +7,12 @@
 use crate::core::rt::views::*;
 use crate::data::vocab::expr_odb::get_arg;
 use crate::m;
+use crate::meta::arena::simp_native::{self, Reads};
 use crate::simp::runtime::*;
 use crate::simp::types::{self as st, R};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::s_map::SMap;
+use lean_types::lean::meta::tactic::simp::types::{Methods, State, Stats};
 
 names! {
     N_OF_NAT = "OfNat.ofNat";
@@ -139,8 +141,7 @@ fn with_lemmas<T>(m: &mut SimpM<'_>, xs: &[Expr], f: impl FnOnce(&mut SimpM<'_>)
 /// methods' `Simp.simp` on a subterm, from a closure the native simp runs or not), answered by the
 /// native engine as `Simp.main`'s are (spec 027 FR27).
 pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
-    use crate::meta::arena::simp_native;
-    let p = simp_native::promote(m, &e)?;
+    let p = simp_native::promote(m, &e, Reads::State)?;
     simp_native::apply(m, p)
 }
 
@@ -361,10 +362,7 @@ pub fn with_catching_runtime_ex<T>(
 
 /// `recordSimpUses s` (private): every used non-builtin declaration recorded as an extra module
 /// use (not meta), in the used-theorems map's order.
-pub fn record_simp_uses(
-    m: &mut MetaM<'_>,
-    s: &lean_types::lean::meta::tactic::simp::types::State,
-) -> R<()> {
+pub fn record_simp_uses(m: &mut MetaM<'_>, s: &State) -> R<()> {
     use lean_types::lean::meta::tactic::simp::simp_theorems::OriginView;
     use lean_types::lean::meta::tactic::simp::types::{StateApi as _, UsedSimpsApi as _};
     let decls: Vec<Name> = slean_rt::containers::phash_map::raw::foldl(
@@ -394,11 +392,9 @@ pub fn empty_cache() -> lean_obj::Obj {
 }
 
 /// `{ stats with }` as a `Simp.State`: empty caches, no steps.
-pub fn state_of_stats(
-    stats: &lean_types::lean::meta::tactic::simp::types::Stats,
-) -> lean_types::lean::meta::tactic::simp::types::State {
+pub fn state_of_stats(stats: &Stats) -> State {
     use lean_types::lean::meta::tactic::simp::types::{StateApi as _, StatsApi as _};
-    lean_types::lean::meta::tactic::simp::types::State::mk(
+    State::mk(
         empty_cache(),
         slean_rt::containers::hash_map::raw::empty(8),
         slean_rt::containers::hash_map::raw::empty(8),
@@ -409,33 +405,25 @@ pub fn state_of_stats(
 }
 
 /// `{ s with }` as `Simp.Stats`.
-fn stats_of_state(
-    s: &lean_types::lean::meta::tactic::simp::types::State,
-) -> lean_types::lean::meta::tactic::simp::types::Stats {
+fn stats_of_state(s: &State) -> Stats {
     use lean_types::lean::meta::tactic::simp::types::{StateApi as _, StatsApi as _};
-    lean_types::lean::meta::tactic::simp::types::Stats::mk(
-        s.used_theorems().clone(),
-        s.diag().clone(),
-    )
+    Stats::mk(s.used_theorems().clone(), s.diag().clone())
 }
 
 /// `mainCore e ctx s methods`: `simp e` (runtime exceptions caught as configured) run by
-/// `SimpM.run`, then the uses recorded.
-pub fn main_core(
+/// `SimpM.run`, then the uses recorded. The caller sees `reads` of the state.
+fn main_core(
     m: &mut MetaM<'_>,
     e: Expr,
     ctx: Context,
-    s: lean_types::lean::meta::tactic::simp::types::State,
-    methods: lean_types::lean::meta::tactic::simp::types::Methods,
-) -> R<(
-    SimpResult,
-    lean_types::lean::meta::tactic::simp::types::State,
-)> {
+    s: State,
+    methods: Methods,
+    reads: Reads,
+) -> R<(SimpResult, State)> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
         with_catching_runtime_ex(sm, |sm| {
             // The native engine answers (spec 027 FR27).
-            use crate::meta::arena::simp_native;
-            let p = simp_native::promote(sm, &e)?;
+            let p = simp_native::promote(sm, &e, reads)?;
             simp_native::apply(sm, p)
         })
     })?;
@@ -448,29 +436,26 @@ pub fn main(
     m: &mut MetaM<'_>,
     e: Expr,
     ctx: Context,
-    stats: lean_types::lean::meta::tactic::simp::types::Stats,
-    methods: lean_types::lean::meta::tactic::simp::types::Methods,
-) -> R<(
-    SimpResult,
-    lean_types::lean::meta::tactic::simp::types::Stats,
-)> {
-    let (r, s) = main_core(m, e, ctx, state_of_stats(&stats), methods)?;
+    stats: Stats,
+    methods: Methods,
+) -> R<(SimpResult, Stats)> {
+    let (r, s) = main_core(m, e, ctx, state_of_stats(&stats), methods, Reads::Stats)?;
     Ok((r, stats_of_state(&s)))
 }
 
-/// `dsimpMainCore e ctx s methods`: `dsimp e` run by `SimpM.run`, then the uses recorded.
-pub fn dsimp_main_core(
+/// `dsimpMainCore e ctx s methods`: `dsimp e` run by `SimpM.run`, then the uses recorded. The caller sees `reads` of the state.
+fn dsimp_main_core(
     m: &mut MetaM<'_>,
     e: Expr,
     ctx: Context,
-    s: lean_types::lean::meta::tactic::simp::types::State,
-    methods: lean_types::lean::meta::tactic::simp::types::Methods,
-) -> R<(Expr, lean_types::lean::meta::tactic::simp::types::State)> {
+    s: State,
+    methods: Methods,
+    reads: Reads,
+) -> R<(Expr, State)> {
     let (r, s) = st::simp_m_run_with(m, ctx, s, methods, |sm| {
         with_catching_runtime_ex(sm, |sm| {
             // The native engine answers (spec 027 FR27).
-            use crate::meta::arena::simp_native;
-            let p = simp_native::promote_dsimp(sm, &e)?;
+            let p = simp_native::promote_dsimp(sm, &e, reads)?;
             simp_native::apply_dsimp(sm, p)
         })
     })?;
@@ -483,10 +468,10 @@ pub fn dsimp_main(
     m: &mut MetaM<'_>,
     e: Expr,
     ctx: Context,
-    stats: lean_types::lean::meta::tactic::simp::types::Stats,
-    methods: lean_types::lean::meta::tactic::simp::types::Methods,
-) -> R<(Expr, lean_types::lean::meta::tactic::simp::types::Stats)> {
-    let (r, s) = dsimp_main_core(m, e, ctx, state_of_stats(&stats), methods)?;
+    stats: Stats,
+    methods: Methods,
+) -> R<(Expr, Stats)> {
+    let (r, s) = dsimp_main_core(m, e, ctx, state_of_stats(&stats), methods, Reads::Stats)?;
     Ok((r, stats_of_state(&s)))
 }
 
@@ -499,28 +484,24 @@ fn is_true(e: &Expr) -> bool {
     crate::data::vocab::expr2::is_true(e.clone())
 }
 
-type Stats = lean_types::lean::meta::tactic::simp::types::Stats;
-
 /// `Lean.Meta.simpCore e ctx simprocs discharge? s`: `Simp.mainCore` under `profileitM "simp"`,
-/// with the default methods, or with `discharge?` (not well behaved) when one is given.
-pub fn meta_simp_core(
+/// with the default methods, or with `discharge?` (not well behaved) when one is given. For [`meta_simp`], which sees the state's
+/// statistics alone.
+fn meta_simp_core(
     m: &mut MetaM<'_>,
     e: Expr,
     ctx: Context,
     simprocs: crate::simp::simproc::SimprocsArray,
     discharge_q: lean_types::Option<lean_obj::Obj>,
-    s: lean_types::lean::meta::tactic::simp::types::State,
-) -> R<(
-    SimpResult,
-    lean_types::lean::meta::tactic::simp::types::State,
-)> {
+    s: State,
+) -> R<(SimpResult, State)> {
     let opts = crate::core::rt::core_m::CoreOps::options(m.inner()).clone();
     let r = crate::meta::imports::profileit_meta(m, "simp", &opts, Name::anonymous(), move |m| {
         let methods = match discharge_q.get() {
             None => crate::simp::rewrite::mk_default_methods_core(simprocs.clone()),
             Some(d) => crate::simp::rewrite::mk_methods(simprocs.clone(), d.clone(), false),
         };
-        let (r, s) = main_core(m, e.clone(), ctx.clone(), s.clone(), methods)?;
+        let (r, s) = main_core(m, e.clone(), ctx.clone(), s.clone(), methods, Reads::Stats)?;
         Ok(Some(lean_types::Prod::new(r, s)))
     })?;
     let p = r.expect("profileitM: the action's result");
@@ -991,8 +972,8 @@ pub mod exports {
         ctx: Context,
         simprocs: crate::simp::simproc::SimprocsArray,
         discharge_q: lean_types::Option<lean_obj::Obj>,
-        stats: &lean_types::lean::meta::tactic::simp::types::Stats,
-    ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::Stats>> {
+        stats: &Stats,
+    ) -> R<lean_types::Prod<SimpResult, Stats>> {
         let (r, s) = super::meta_simp(m, e, ctx, simprocs, discharge_q, stats)?;
         Ok(lean_types::Prod::new(r, s))
     }
@@ -1002,14 +983,14 @@ pub mod exports {
         e: Expr,
         ctx: Context,
         simprocs: crate::simp::simproc::SimprocsArray,
-        stats: lean_types::lean::meta::tactic::simp::types::Stats,
-    ) -> R<lean_types::Prod<Expr, lean_types::lean::meta::tactic::simp::types::Stats>> {
+        stats: Stats,
+    ) -> R<lean_types::Prod<Expr, Stats>> {
         let (r, s) = super::meta_dsimp(m, e, ctx, simprocs, stats)?;
         Ok(lean_types::Prod::new(r, s))
     }
 
     type SimprocsArray = crate::simp::simproc::SimprocsArray;
-    type StatsT = lean_types::lean::meta::tactic::simp::types::Stats;
+    type StatsT = Stats;
     type Discharge = lean_types::Option<lean_obj::Obj>;
     fn opt<T: lean_obj::Value>(o: Option<T>) -> lean_types::Option<T> {
         lean_types::Option::from_option(o)
@@ -1172,10 +1153,10 @@ pub mod exports {
         m: &mut MetaM<'_>,
         e: Expr,
         ctx: Context,
-        s: lean_types::lean::meta::tactic::simp::types::State,
-        methods: lean_types::lean::meta::tactic::simp::types::Methods,
-    ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::State>> {
-        let (r, s) = super::main_core(m, e, ctx, s, methods)?;
+        s: State,
+        methods: Methods,
+    ) -> R<lean_types::Prod<SimpResult, State>> {
+        let (r, s) = super::main_core(m, e, ctx, s, methods, Reads::State)?;
         Ok(lean_types::Prod::new(r, s))
     }
     #[lean_obj::lean_export("Lean.Meta.Simp.main", boxed)]
@@ -1183,9 +1164,9 @@ pub mod exports {
         m: &mut MetaM<'_>,
         e: Expr,
         ctx: Context,
-        stats: lean_types::lean::meta::tactic::simp::types::Stats,
-        methods: lean_types::lean::meta::tactic::simp::types::Methods,
-    ) -> R<lean_types::Prod<SimpResult, lean_types::lean::meta::tactic::simp::types::Stats>> {
+        stats: Stats,
+        methods: Methods,
+    ) -> R<lean_types::Prod<SimpResult, Stats>> {
         let (r, s) = super::main(m, e, ctx, stats, methods)?;
         Ok(lean_types::Prod::new(r, s))
     }
@@ -1193,19 +1174,19 @@ pub mod exports {
         m: &mut MetaM<'_>,
         e: Expr,
         ctx: Context,
-        s: lean_types::lean::meta::tactic::simp::types::State,
-        methods: lean_types::lean::meta::tactic::simp::types::Methods,
-    ) -> R<lean_types::Prod<Expr, lean_types::lean::meta::tactic::simp::types::State>> {
-        let (r, s) = super::dsimp_main_core(m, e, ctx, s, methods)?;
+        s: State,
+        methods: Methods,
+    ) -> R<lean_types::Prod<Expr, State>> {
+        let (r, s) = super::dsimp_main_core(m, e, ctx, s, methods, Reads::State)?;
         Ok(lean_types::Prod::new(r, s))
     }
     pub fn dsimp_main(
         m: &mut MetaM<'_>,
         e: Expr,
         ctx: Context,
-        stats: lean_types::lean::meta::tactic::simp::types::Stats,
-        methods: lean_types::lean::meta::tactic::simp::types::Methods,
-    ) -> R<lean_types::Prod<Expr, lean_types::lean::meta::tactic::simp::types::Stats>> {
+        stats: Stats,
+        methods: Methods,
+    ) -> R<lean_types::Prod<Expr, Stats>> {
         let (r, s) = super::dsimp_main(m, e, ctx, stats, methods)?;
         Ok(lean_types::Prod::new(r, s))
     }

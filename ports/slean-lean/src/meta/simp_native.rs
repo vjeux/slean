@@ -126,6 +126,9 @@ pub(crate) struct SimpSeed {
     /// The `proc`s of the simprocs the candidate searches found.
     procs: Procs,
     asked: foreign::Asked,
+    /// A method, a simproc or a discharger that isn't slean's ran in the call's `SimpM`. It can keep the state's reference, and somebody
+    /// reads that after the run.
+    state_is_seen: bool,
     /// The `dsimpCache`s that the running `dsimp`s took out of Lean's `Simp.State` ([`foreign::with_lean_dsimp_cache`]).
     dsimp_caches: Vec<Obj>,
     /// How many of `used` Lean's `Simp.State` has ([`SimpHost::simp_tell`]).
@@ -1051,9 +1054,26 @@ fn count(why: String) {
 /// of simp's steps a tactic's code takes at `e` ([`promote_op`]).
 #[derive(Clone)]
 enum Entry {
-    Simp,
-    Dsimp,
+    Simp(Reads),
+    Dsimp(Reads),
     Op(Op),
+}
+
+/// What the caller of a run sees of its `Simp.State`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Reads {
+    /// All of it: `mainCore`'s and `dsimpMainCore`'s callers, and code of Lean's that runs in a `SimpM`.
+    State,
+    /// Its `Simp.Stats`, the theorems used and the diagnostics: `Simp.main` and `dsimpMain` drop the rest. So nobody can see what the run
+    /// found for the three caches, unless code of somebody else's ran in it ([`SimpSeed::state_is_seen`]).
+    Stats,
+}
+
+impl Entry {
+    /// Whether the caller sees what the run found for the caches.
+    fn is_kept(&self) -> bool {
+        !matches!(self, Entry::Simp(Reads::Stats) | Entry::Dsimp(Reads::Stats))
+    }
 }
 
 /// One of simp's steps a tactic's code takes at a term (from its methods, or in a `SimpM` of its
@@ -1250,8 +1270,9 @@ struct Diag {
 pub(crate) fn promote(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
+    reads: Reads,
 ) -> crate::meta::imports::MetaResult<Box<Promoted>> {
-    promote_at(sm, e, Entry::Simp)
+    promote_at(sm, e, Entry::Simp(reads))
 }
 
 /// [`promote`] for one of simp's steps a tactic's code takes at `e` ([`apply_op`]).
@@ -1336,8 +1357,9 @@ pub(super) fn keeping_thrown<T>(k: impl FnOnce() -> T) -> T {
 pub(crate) fn promote_dsimp(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
+    reads: Reads,
 ) -> crate::meta::imports::MetaResult<Box<Promoted>> {
-    promote_at(sm, e, Entry::Dsimp)
+    promote_at(sm, e, Entry::Dsimp(reads))
 }
 
 fn promote_at(
@@ -1639,6 +1661,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         reentry: Some(reentry.clone()),
         procs: Procs::default(),
         asked: Default::default(),
+        state_is_seen: false,
         dsimp_caches: Vec::new(),
         used_told: 0,
         preserved: Vec::new(),
@@ -1723,10 +1746,10 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     chk.counts = Some(Default::default());
                 }
                 let res = match entry {
-                    Entry::Simp => {
+                    Entry::Simp(_) => {
                         slean_meta_arena::simp::simp(chk, &mut s, id).map(Answer::Result)
                     }
-                    Entry::Dsimp => {
+                    Entry::Dsimp(_) => {
                         slean_meta_arena::simp::dsimp_main(chk, &mut s, id).map(Answer::Result)
                     }
                     Entry::Op(op) => run_op(chk, &mut s, id, op),
@@ -1746,7 +1769,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     return Ran::Threw {
                         why: "a custom canUnfold's exception, or one of a trace's message"
                             .to_string(),
-                        record: thrown_record(chk, &mut s),
+                        record: thrown_record(chk, &mut s, entry.is_kept()),
                         stop: None,
                     };
                 }
@@ -1761,14 +1784,14 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                         if threw || stop.is_some() {
                             Ran::Threw {
                                 why: err.to_string(),
-                                record: thrown_record(chk, &mut s),
+                                record: thrown_record(chk, &mut s, entry.is_kept()),
                                 stop,
                             }
                         } else {
                             Ran::Declined(err.to_string())
                         }
                     }
-                    Ok(res) => match promoted(chk, &mut s, e, res) {
+                    Ok(res) => match promoted(chk, &mut s, e, res, entry.is_kept()) {
                         Ok(p) => Ran::Answer(p),
                         Err(why) => Ran::Declined(why.to_string()),
                     },
@@ -1803,7 +1826,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             Entry::Op(Op::DischargeRfl) => " (a step: dischargeRfl)",
             Entry::Op(Op::Simproc(_) | Op::DSimproc(_)) => " (a step: a built-in simproc)",
             Entry::Op(Op::Rewrite { .. }) => " (a step: rewrite?)",
-            Entry::Simp | Entry::Dsimp => "",
+            Entry::Simp(_) | Entry::Dsimp(_) => "",
         };
         count(match &out {
             Ran::Answer(_) => format!("promoted{step}"),
@@ -1814,14 +1837,15 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     out
 }
 
-/// What the run had recorded when it threw ([`Thrown`]).
+/// What the run had recorded when it threw ([`Thrown`]); with what it found for the caches if that's `kept`.
 fn thrown_record(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &mut slean_meta_arena::simp::Simp,
+    kept: bool,
 ) -> Option<Box<Thrown>> {
     let (used, diag) = records(chk, s).ok()?;
     // (After an exception nothing writes the metavariables that the run made.)
-    let mut found = s.take_found(chk);
+    let mut found = found_by(chk, s, kept);
     found.retain(|terms| !terms.iter().any(|&e| foreign::names_made(chk, e)));
     Some(Box::new(Thrown {
         found: Found::of(chk, &found),
@@ -1859,15 +1883,28 @@ fn native_stop(
     }))
 }
 
+/// What the run found for the caches of Lean's `Simp.State`; nothing if that isn't `kept` and nobody else can have it.
+fn found_by(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    s: &mut slean_meta_arena::simp::Simp,
+    kept: bool,
+) -> slean_meta_arena::simp::Found {
+    match kept || seed(chk).state_is_seen {
+        true => s.take_found(chk),
+        false => slean_meta_arena::simp::Found::default(),
+    }
+}
+
 /// A native answer's terms and effects as Lean's ([`Promoted`]): its result, the cache entries the
 /// call added and the terms its `dsimp`s left (those with a variable of one of the call's binders
-/// left out), the theorems used. `Err`: Meta answers (a metavariable the engine made under a
+/// left out) if these are `kept`, the theorems used. `Err`: Meta answers (a metavariable the engine made under a
 /// binder, a term the encoding cannot express).
 fn promoted(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &mut slean_meta_arena::simp::Simp,
     asked: &Expr,
     answer: Answer,
+    kept: bool,
 ) -> Result<Box<Promoted>, &'static str> {
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
     use slean_meta_arena::simp::Step;
@@ -1898,7 +1935,7 @@ fn promoted(
         reach.push(x);
     }
     // (An entry under a binder that the engine opened asks for no metavariable to be written: one that names such is left out.)
-    let mut found = s.take_found(chk);
+    let mut found = found_by(chk, s, kept);
     found.retain(|terms| {
         let under_binders = terms.iter().any(|&e| chk.st.expr(e).has_own_fvar());
         !under_binders || !terms.iter().any(|&e| foreign::names_made(chk, e))

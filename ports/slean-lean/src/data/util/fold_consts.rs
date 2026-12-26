@@ -11,54 +11,26 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{HashSetExt, TreeSetExt};
 
-/// What one traversal of an expression finds (spec 023 FR9): `foldUnsafe`'s constants in its
-/// order, each once (the `.const` names and the projections' structure names), which of them occur
-/// as `.const` subterms, and whether an `mdata` node occurs.
-pub struct Summary {
-    /// The constants in `foldUnsafe`'s order (`Expr.getUsedConstants`).
-    pub used: Vec<Name>,
-    /// Per constant of `used`: whether it occurs as a `.const` subterm (not only as a
-    /// projection's structure name).
-    const_flags: Vec<bool>,
-    /// Whether an `mdata` node occurs.
-    pub has_mdata: bool,
-}
-
-impl Summary {
-    /// Whether a `.const` subterm's name satisfies `p`: `(e.find? fun e => e.isConst && p
-    /// e.constName!).isSome`, and `hasSorry` with `p` naming `sorryAx`.
-    pub fn has_const(&self, mut p: impl FnMut(&Name) -> bool) -> bool {
-        self.used
-            .iter()
-            .zip(&self.const_flags)
-            .any(|(n, &c)| c && p(n))
-    }
-}
-
-/// The traversal of `foldUnsafe` (each subterm visited once by address, each constant once by name,
-/// depth first) recording a [`Summary`]. A leaf is not remembered as visited (a constant is found
-/// again by name; the other leaves hold none), nor a node with a single reference (it has one parent
-/// in the term, so the walk never reaches it twice): the same constants, in the same order.
-fn compute(e: &Expr) -> Summary {
+/// The constants of `e` in `foldUnsafe`'s order (each subterm visited once by address, each constant once by name, depth
+/// first). A leaf is not remembered as visited (a constant is found again by name; the other leaves hold none), nor a node
+/// with a single reference (it has one parent in the term, so the walk never reaches it twice).
+pub fn constants(e: &Expr) -> Vec<Name> {
+    #[derive(Default)]
     struct V {
         visited: slean_base::hash::table::FxHashSet<usize>,
-        index: slean_base::hash::table::FxHashMap<Name, usize>,
-        s: Summary,
+        known: slean_base::hash::table::FxHashSet<Name>,
+        used: Vec<Name>,
     }
     impl V {
-        fn constant(&mut self, c: &Name, as_const: bool) {
-            if let Some(&i) = self.index.get(c) {
-                self.s.const_flags[i] |= as_const;
-                return;
+        fn constant(&mut self, c: &Name) {
+            if self.known.insert(c.clone()) {
+                self.used.push(c.clone());
             }
-            self.index.insert(c.clone(), self.s.used.len());
-            self.s.used.push(c.clone());
-            self.s.const_flags.push(as_const);
         }
         fn visit(&mut self, e: &Expr) {
             let view = e.view();
             match view {
-                ExprView::Const { decl_name, .. } => return self.constant(decl_name, true),
+                ExprView::Const { decl_name, .. } => return self.constant(decl_name),
                 ExprView::Bvar { .. }
                 | ExprView::Fvar { .. }
                 | ExprView::Mvar { .. }
@@ -79,10 +51,7 @@ fn compute(e: &Expr) -> Summary {
                     self.visit(binder_type);
                     self.visit(body);
                 }
-                ExprView::Mdata { expr, .. } => {
-                    self.s.has_mdata = true;
-                    self.visit(expr)
-                }
+                ExprView::Mdata { expr, .. } => self.visit(expr),
                 ExprView::LetE {
                     r#type,
                     value,
@@ -106,60 +75,9 @@ fn compute(e: &Expr) -> Summary {
             }
         }
     }
-    let mut v = V {
-        visited: slean_base::hash::table::FxHashSet::default(),
-        index: slean_base::hash::table::FxHashMap::default(),
-        s: Summary {
-            used: Vec::new(),
-            const_flags: Vec::new(),
-            has_mdata: false,
-        },
-    };
+    let mut v = V::default();
     v.visit(e);
-    v.s
-}
-
-thread_local! {
-    static SUMMARY_MEMO: std::cell::RefCell<slean_rt::containers::id_memo::IdMemo<std::rc::Rc<Summary>>> =
-        const { std::cell::RefCell::new(slean_rt::containers::id_memo::IdMemo::new()) };
-}
-
-/// The memo's map: one for every expression (the memo is keyed by the expression alone).
-fn summary_map() -> Obj {
-    Obj::boxed(0x5ab5)
-}
-
-/// The [`Summary`] of `e`, memoized by `e`'s identity (spec 023 FR9). The pre-definition
-/// pipeline asks one value whether it mentions the clique's names (`betaReduceLetRecApps`), which
-/// constants it uses (the clique partition), whether it mentions its own name (`isNonRecursive`),
-/// whether it has recursive-application annotations and whether it uses `sorry` (`addDecl`): each
-/// a traversal of the whole term with its own set of visited subterms, 6.3% of lean-bench
-/// core/simp's instructions.
-pub fn summary(e: &Expr) -> std::rc::Rc<Summary> {
-    slean_rt::containers::id_memo::id_memoized(&SUMMARY_MEMO, &summary_map(), e.as_obj(), || {
-        std::rc::Rc::new(compute(e))
-    })
-}
-
-/// The memoized [`Summary`] of `e`, if one was computed; computes none.
-pub fn summary_if_known(e: &Expr) -> Option<std::rc::Rc<Summary>> {
-    slean_rt::containers::id_memo::id_memo_peek(
-        &SUMMARY_MEMO,
-        &summary_map(),
-        e.as_obj(),
-        std::rc::Rc::clone,
-    )
-}
-
-/// The constants of `e` in `foldUnsafe`'s order, each once.
-pub fn constants(e: &Expr) -> Vec<Name> {
-    summary(e).used.clone()
-}
-
-/// [`constants`] of `e` as it is now, whatever an earlier walk over the same object found: for whoever says what something
-/// rests on (spec 014 FR99).
-pub fn constants_now(e: &Expr) -> Vec<Name> {
-    compute(e).used
+    v.used
 }
 
 /// `Expr.foldConsts e init f`: `f c acc` for each constant `c`, in order.

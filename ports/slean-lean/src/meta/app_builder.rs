@@ -1,14 +1,17 @@
 //! Lean v4.33.1's `src/Lean/Meta/AppBuilder.lean` (Copyright Microsoft Corporation, Apache 2.0) by its names, for Lean's
-//! own code and the ports. The engine makes these applications and proofs (`slean_meta_arena::app_builder`): each call asks it
-//! one question. What only a port needs is here: `mkProjection`, the literals of lists, and terms that ask `Meta` nothing.
+//! own code and the ports. They're `slean_meta_arena::app_builder`'s: what asks `Meta` for types and reductions alone takes its
+//! steps on Lean's objects, the rest is one question to the engine each. What only a port needs is here: `mkProjection`, the
+//! literals of lists, and terms that ask `Meta` nothing.
 
 use crate::core::rt::message::{indent_expr, of_expr, of_list};
 use crate::core::rt::views::*;
 use crate::m;
-use crate::meta::arena::ask_term as build;
+use crate::meta::arena::{Before, ask_term as build, recheck_found};
 use crate::meta::basic::{MetaM, MetaOps};
+use crate::meta::form::MetaObjects;
 use crate::meta::imports::{self as lean, MetaResult};
 use lean_obj::{LArray, Nat};
+use slean_leanobj::form::{Kept, Term};
 use slean_meta_arena::Throw;
 use slean_meta_arena::app_builder::{self as engine, Of};
 
@@ -16,7 +19,7 @@ names! {
     N_ID = "id";
     N_EQ_MPR = "Eq.mpr";
     N_EQ_REFL = "Eq.refl";
-    N_TRUE_INTRO = "True.intro";
+
     N_LIST_NIL = "List.nil";
     N_LIST_CONS = "List.cons";
     N_LIST_TO_ARRAY = "List.toArray";
@@ -90,21 +93,41 @@ pub fn msg_exprs(es: &[Expr]) -> MessageData {
     of_list(l)
 }
 
-/// The questions whose terms go to the engine's function of the same name as they are.
-macro_rules! asks {
-    ($($(#[$doc:meta])* fn $f:ident($($x:ident),+);)+) => {$(
+/// `engine::f` of the terms `x…` and `more`, as one question to the engine.
+macro_rules! ask {
+    ($m:ident, $f:ident, [$($x:ident),+] $(, $more:expr)*) => {
+        build($m, &[$(&$x),+], |chk, x| {
+            let mut x = x.iter().copied();
+            $(let $x = x.next().expect("a term for each");)+
+            engine::$f(chk, $($x,)+ $($more),*)
+        })
+    };
+}
+
+/// The same on Lean's objects. Under `SLEAN_DEBUG=recheck` the engine is asked as well.
+macro_rules! step {
+    ($m:ident, $f:ident, [$($x:ident),+] $(, $more:expr)*) => {{
+        let (before, mut kept) = (Before::of($m), Kept::default());
+        let e = engine::$f(&mut MetaObjects::new(&mut kept, $m), $(Term(&$x),)+ $($more),*)?;
+        if let Some(before) = before {
+            let of = (stringify!($f), &[$(&$x),+][..]);
+            recheck_found($m, of, e.0, before, |m| ask!(m, $f, [$($x),+] $(, $more)*));
+        }
+        Ok(e.0.clone())
+    }};
+}
+
+/// `slean_meta_arena::app_builder`'s functions of the same names, each by `how`.
+macro_rules! named {
+    ($how:ident: $($(#[$doc:meta])* fn $f:ident($($x:ident),+);)+) => {$(
         $(#[$doc])*
         pub fn $f(m: &mut MetaM<'_>, $($x: Expr),+) -> MetaResult<Expr> {
-            build(m, &[$(&$x),+], |chk, x| {
-                let mut x = x.iter().copied();
-                $(let $x = x.next().expect("a term for each");)+
-                engine::$f(chk, $($x),+)
-            })
+            $how!(m, $f, [$($x),+])
         }
     )+};
 }
 
-asks! {
+named! { step:
     /// `mkId e`.
     #[lean_obj::lean_export("Lean.Meta.mkId", boxed)]
     fn mk_id(e);
@@ -157,7 +180,12 @@ asks! {
     /// `mkEqRec motive h₁ h₂`.
     #[lean_obj::lean_export("Lean.Meta.mkEqRec", boxed)]
     fn mk_eq_rec(motive, h1, h2);
-    /// `mkEqMP h a`.
+    /// `mkEqTrue h`.
+    fn mk_eq_true(h);
+}
+
+named! { ask:
+    /// `mkEqMP h a` (`mkAppM` here).
     #[lean_obj::lean_export("Lean.Meta.mkEqMP", boxed)]
     fn mk_eq_mp(h, a);
     /// `mkNoConfusion target h`.
@@ -173,8 +201,6 @@ asks! {
     /// `mkOfEqTrue h`.
     #[lean_obj::lean_export("Lean.Meta.mkOfEqTrue", boxed)]
     fn mk_of_eq_true(h);
-    /// `mkEqTrue h`.
-    fn mk_eq_true(h);
     /// `mkEqFalse h`.
     fn mk_eq_false(h);
     /// `mkAdd a b`.
@@ -194,7 +220,7 @@ asks! {
 
 /// `mkEqOfHEq h check`.
 pub fn mk_eq_of_heq(m: &mut MetaM<'_>, h: Expr, check: bool) -> MetaResult<Expr> {
-    build(m, &[&h], |chk, h| engine::mk_eq_of_heq(chk, h[0], check))
+    step!(m, mk_eq_of_heq, [h], check)
 }
 
 /// `mkNumeral ty n`.
@@ -206,11 +232,9 @@ pub fn mk_numeral(m: &mut MetaM<'_>, ty: Expr, n: Nat) -> MetaResult<Expr> {
 
 /// `mkAndIntroN hs`.
 pub fn mk_and_intro_n(m: &mut MetaM<'_>, hs: &[Expr]) -> MetaResult<Expr> {
-    if hs.is_empty() {
-        return Ok(mk_const(N_TRUE_INTRO.get(), vec![]));
-    }
-    let hs: Vec<&Expr> = hs.iter().collect();
-    build(m, &hs, |chk, hs| engine::mk_and_intro_n(chk, hs))
+    let hs: Vec<Term<'_>> = hs.iter().map(Term).collect();
+    let e = &mut Kept::default();
+    engine::mk_and_intro_n(&mut MetaObjects::new(e, m), &hs).map(|e| e.0.clone())
 }
 
 /// `mkAppM c xs`.
