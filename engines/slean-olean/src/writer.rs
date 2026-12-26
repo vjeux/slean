@@ -19,9 +19,13 @@ use crate::image::{
     Image, Ptr, TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF,
     TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
 };
-use hashbrown::HashTable;
-use slean_base::hash::table::{FxBuildHasher, FxHashMap};
-use std::hash::{BuildHasher, Hash};
+use std::hash::Hash;
+
+mod pieces;
+mod put;
+mod table;
+use put::{hash_of, is_same, put};
+use table::{Entry as _, Kept, Table, Written};
 
 /// `mmap` alignment of parts within a chain (`ALIGN` in `lean_compacted_region_save`).
 pub const PART_ALIGN: usize = 1 << 16;
@@ -55,6 +59,19 @@ pub enum Node<'a, Id> {
     },
 }
 
+impl<Id> Node<'_, Id> {
+    /// What it holds, in the order in which it's written.
+    fn children(&self) -> &[Child<Id>] {
+        match self {
+            Node::Ctor { fields: cs, .. } | Node::Array(cs) | Node::Closure { fixed: cs, .. } => cs,
+            Node::Thunk(c) | Node::Task(c) | Node::Ref(c) | Node::Promise(c) => {
+                std::slice::from_ref(c)
+            }
+            Node::ScalarArray(..) | Node::String(..) | Node::Mpz(..) => &[],
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Child<Id> {
     /// A boxed scalar, stored as is (`n << 1 | 1`).
@@ -63,8 +80,16 @@ pub enum Child<Id> {
 }
 
 pub trait ObjGraph {
-    type Id: Copy + Eq + Hash;
+    type Id: Copy + Eq + Hash + Send + Sync;
     fn node(&self, id: Self::Id) -> Result<Node<'_, Self::Id>>;
+    /// Whether nothing holds the object but what led to it: nothing comes to it again then, and it needn't be remembered.
+    fn held_once(&self, _id: Self::Id) -> bool {
+        false
+    }
+    /// The graph for several threads at once, where it can be read so.
+    fn shared(&self) -> Option<&dyn Shared<Id = Self::Id>> {
+        None
+    }
     /// The address of an object that lives in an already-written region (a `depRegion`): it is
     /// referenced by that address and not compacted again.
     fn external(&self, _id: Self::Id) -> Option<u64> {
@@ -72,24 +97,51 @@ pub trait ObjGraph {
     }
 }
 
+/// An [`ObjGraph`] that several threads read at once.
+pub trait Shared: Sync {
+    type Id;
+    /// How many bytes the file has of an object, about: asked before it's read.
+    fn size(&self, id: Self::Id) -> usize;
+    /// [`ObjGraph::node`]. `None` where only the thread that has the objects can say it, and for a cell or a closure, which Lean writes as
+    /// often as it's in memory.
+    fn plain(&self, id: Self::Id) -> Result<Option<Node<'_, Self::Id>>>;
+    /// [`ObjGraph::held_once`].
+    fn held_once(&self, id: Self::Id) -> bool;
+}
+
+/// When the rest of an array is written in pieces, on several threads, and in how many. The bytes are the same whatever it says
+/// (`proofs/FileInPieces.lean`).
+#[derive(Clone, Copy)]
+pub enum Cut {
+    /// Once enough of the array was gone through to tell that the rest is worth it, in as many as the process's threads can share.
+    ByWork,
+    /// From each array's second element on, in so many, which may hold so many bytes together: for tests.
+    Always(usize, usize),
+    Never,
+}
+
 /// The compactor state for one chain: the buffer of all parts written so far, plus the
 /// identity and sharing tables that persist from part to part.
 pub struct Compactor<Id> {
     buf: Vec<u8>,
     base: u64,
-    obj_table: FxHashMap<Id, u64>,
-    /// The max-shareable objects in `buf`: where each is, its size, and the hash of its bytes, by which the table grows without a
-    /// look at them.
-    sharing: HashTable<(usize, usize, u64)>,
-    hasher: FxBuildHasher,
+    /// The objects that are remembered.
+    kept: Table<Kept<Id>>,
+    /// The objects in `buf` that no equal one is written beside.
+    known: Table<Written>,
+    /// What was gone through, in bytes ([`cost`]).
+    work: usize,
+    /// How many rounds in a row were in vain, and from which `work` on there's one again.
+    stops: u32,
+    again: usize,
+    /// The most bytes that pieces have held at a time.
+    pub held_by_pieces: usize,
+    pub cut: Cut,
     /// File offsets of the parts written so far.
     parts: Vec<usize>,
-    stack: Vec<(Id, bool)>,
     /// Also max-share bignums by value (Lean does not: each heap bignum is written once per
     /// identity, and its bytes hold a pointer to itself, so equal values never share).
     pub share_mpz: bool,
-    /// The bignums in `buf` by value: where each is, and the hash of its sign and limbs.
-    mpz_values: HashTable<(usize, u64)>,
     /// Whether closures may be compacted (format v3).
     pub allow_closures: bool,
     /// Buffer offsets of the code pointers of the closures compacted since the last
@@ -97,29 +149,24 @@ pub struct Compactor<Id> {
     closure_offsets: Vec<usize>,
 }
 
-impl<Id: Copy + Eq + Hash> Compactor<Id> {
+impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
     /// A compactor laying out its buffer at `base` (64 KiB aligned; see [`base_address`]).
     pub fn new(base: u64) -> Self {
         Compactor {
             buf: Vec::with_capacity(1 << 20),
             base,
-            obj_table: FxHashMap::default(),
-            sharing: HashTable::new(),
-            hasher: FxBuildHasher,
+            kept: Table::new(),
+            known: Table::new(),
+            work: 0,
+            stops: 0,
+            again: 0,
+            held_by_pieces: 0,
+            cut: Cut::ByWork,
             parts: Vec::new(),
-            stack: Vec::new(),
             share_mpz: false,
-            mpz_values: HashTable::new(),
             allow_closures: false,
             closure_offsets: Vec::new(),
         }
-    }
-
-    /// Room for `objects` more objects and `bytes` more bytes of output: a caller that knows the
-    /// size of what it compacts spares the tables' growth.
-    pub fn reserve(&mut self, objects: usize, bytes: usize) {
-        self.obj_table.reserve(objects);
-        self.buf.reserve(bytes);
     }
 
     /// The buffer of every part written so far (offset 0 is at address [`Compactor::base`]).
@@ -149,257 +196,35 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
         self.base + off as u64
     }
 
-    fn bytes_hash(&self, off: usize, size: usize) -> u64 {
-        self.hasher.hash_one(&self.buf[off..off + size])
-    }
-
-    /// `save_max_sharing`: reuse identical earlier bytes, dropping the copy at `off`.
-    fn save_max_sharing(&mut self, id: Id, off: usize, size: usize) -> u64 {
-        let h = self.bytes_hash(off, size);
-        let buf = &self.buf;
-        let same = |&(o, s, k): &(usize, usize, u64)| {
-            k == h && s == size && buf[o..o + s] == buf[off..off + size]
-        };
-        let off = match self.sharing.find(h, same).copied() {
-            Some((o, ..)) => {
-                self.buf.truncate(off);
-                o
-            }
-            None => {
-                self.sharing.insert_unique(h, (off, size, h), |&(.., h)| h);
-                off
-            }
-        };
-        self.save(id, off)
-    }
-
-    fn save(&mut self, id: Id, off: usize) -> u64 {
-        let a = self.addr(off);
-        self.obj_table.insert(id, a);
-        a
-    }
-
-    fn child_word(&self, c: Child<Id>) -> u64 {
-        match c {
-            Child::Scalar(w) => w,
-            Child::Obj(id) => self.obj_table[&id],
-        }
+    /// Where an object equal to `object`, whose hash is `hash`, begins.
+    fn place(&self, hash: u64, object: &[u8]) -> Option<u64> {
+        let is = |w: &Written| w.hash == hash && is_same(&self.buf[w.at as usize..], object);
+        self.known.find(hash, is).map(|w| w.at)
     }
 
     /// Compact the graph reachable from `root` (`object_compactor::operator()`): a root slot,
     /// then the objects.
     pub fn compact_root<G: ObjGraph<Id = Id>>(&mut self, g: &G, root: Child<Id>) -> Result<()> {
         let slot = self.alloc(8);
-        if let Child::Obj(id) = root {
-            self.visit(g, id)?;
-        }
-        let w = self.child_word(root);
-        self.buf[slot..slot + 8].copy_from_slice(&w.to_le_bytes());
+        let look = |_: &mut Self, id| {
+            Ok(Some(match g.external(id) {
+                Some(address) => Step::There(address),
+                None => Step::Node(g.node(id)?, g.held_once(id)),
+            }))
+        };
+        let rest = |to: &mut Self, gone: usize, done: usize, left: &[Child<Id>]| {
+            let round = to.round(gone, done, left.len());
+            match (round, g.shared()) {
+                (Some(round), Some(graph)) => to.in_pieces(graph, left, round),
+                _ => Vec::new(),
+            }
+        };
+        let word = match root {
+            Child::Scalar(w) => w,
+            Child::Obj(id) => walk(self, id, look, rest)?.expect("this thread can read all of it"),
+        };
+        self.buf[slot..slot + 8].copy_from_slice(&word.to_le_bytes());
         Ok(())
-    }
-
-    fn visit<G: ObjGraph<Id = Id>>(&mut self, g: &G, root: Id) -> Result<()> {
-        let base = self.stack.len();
-        self.stack.push((root, false));
-        // The node of each stack entry of this visit once expanded, emitted from there (each node
-        // built once).
-        let mut nodes: Vec<Option<Node<'_, Id>>> = vec![None];
-        while self.stack.len() > base {
-            let (id, expanded) = *self.stack.last().unwrap();
-            if self.obj_table.contains_key(&id) {
-                self.stack.pop();
-                nodes.pop();
-                continue;
-            }
-            if !expanded && let Some(a) = g.external(id) {
-                self.obj_table.insert(id, a);
-                self.stack.pop();
-                nodes.pop();
-                continue;
-            }
-            if !expanded {
-                let node = g.node(id)?;
-                self.stack.last_mut().unwrap().1 = true;
-                let push = |c: &Child<Id>, st: &mut Vec<(Id, bool)>| {
-                    if let Child::Obj(cid) = c {
-                        st.push((*cid, false));
-                    }
-                };
-                // Children in reverse so that field 0 is compacted first.
-                match &node {
-                    Node::Ctor { fields: cs, .. }
-                    | Node::Array(cs)
-                    | Node::Closure { fixed: cs, .. } => {
-                        for c in cs.iter().rev() {
-                            push(c, &mut self.stack);
-                        }
-                    }
-                    Node::Thunk(c) | Node::Task(c) | Node::Ref(c) | Node::Promise(c) => {
-                        push(c, &mut self.stack)
-                    }
-                    _ => {}
-                }
-                *nodes.last_mut().expect("an entry's slot") = Some(node);
-                nodes.resize_with(self.stack.len() - base, || None);
-                continue;
-            }
-            self.stack.pop();
-            let node = match nodes.pop().flatten() {
-                Some(n) => n,
-                None => g.node(id)?,
-            };
-            self.emit(id, node)?;
-        }
-        Ok(())
-    }
-
-    fn emit(&mut self, id: Id, node: Node<'_, Id>) -> Result<()> {
-        match node {
-            Node::Ctor {
-                tag,
-                fields,
-                scalars,
-            } => {
-                if tag > TAG_MAX_CTOR || fields.len() > 255 {
-                    return Err(corrupt(format!("constructor tag {tag}")));
-                }
-                let size = 8 + 8 * fields.len() + scalars.len();
-                // (kept as it is, of no whole words too, as `copy_object` does)
-                if size >= 1 << 16 {
-                    return Err(corrupt(format!("constructor size {size}")));
-                }
-                let off = self.alloc(size);
-                self.header(off, size as u16, fields.len() as u8, tag);
-                for (i, c) in fields.iter().enumerate() {
-                    let w = self.child_word(*c);
-                    self.put(off + 8 + 8 * i, w);
-                }
-                let s = off + 8 + 8 * fields.len();
-                self.buf[s..s + scalars.len()].copy_from_slice(scalars);
-                self.save_max_sharing(id, off, size);
-            }
-            Node::Array(elems) => {
-                let size = 24 + 8 * elems.len();
-                let off = self.alloc(size);
-                self.header(off, 1, 0, TAG_ARRAY);
-                self.put(off + 8, elems.len() as u64);
-                self.put(off + 16, elems.len() as u64);
-                for (i, c) in elems.iter().enumerate() {
-                    let w = self.child_word(*c);
-                    self.put(off + 24 + 8 * i, w);
-                }
-                self.save_max_sharing(id, off, size);
-            }
-            Node::ScalarArray(elem, data) => {
-                let n = data.len() / (elem.max(1) as usize);
-                let size = 24 + data.len();
-                let off = self.alloc(size);
-                self.header(off, 1, elem, TAG_SCALAR_ARRAY);
-                self.put(off + 8, n as u64);
-                self.put(off + 16, n as u64);
-                self.buf[off + 24..off + 24 + data.len()].copy_from_slice(data);
-                self.save_max_sharing(id, off, size);
-            }
-            Node::String(bytes, chars) => {
-                let sz = bytes.len() + 1;
-                let size = 32 + sz;
-                let off = self.alloc(size);
-                self.header(off, 1, 0, TAG_STRING);
-                self.put(off + 8, sz as u64);
-                self.put(off + 16, sz as u64);
-                self.put(off + 24, chars);
-                self.buf[off + 32..off + 32 + bytes.len()].copy_from_slice(bytes);
-                self.save_max_sharing(id, off, size);
-            }
-            Node::Mpz(neg, limbs) => {
-                let n = limbs.len() as i32;
-                let signed = if neg { -n } else { n };
-                let h = self.hasher.hash_one((signed, &limbs));
-                if self.share_mpz {
-                    // (the sign and how many limbs it has before the limbs: one with fewer may end the buffer)
-                    let buf = &self.buf;
-                    let its = |o: usize, i: usize| &buf[o + 24 + 8 * i..o + 32 + 8 * i];
-                    let same = |&(o, k): &(usize, u64)| {
-                        k == h
-                            && buf[o + 12..o + 16] == signed.to_le_bytes()
-                            && (limbs.iter().enumerate()).all(|(i, l)| its(o, i) == l.to_le_bytes())
-                    };
-                    if let Some(&(o, _)) = self.mpz_values.find(h, same) {
-                        self.save(id, o);
-                        return Ok(());
-                    }
-                }
-                // GMP: { int _mp_alloc; int _mp_size; mp_limb_t * _mp_d } then the limbs.
-                let size = 24 + 8 * limbs.len();
-                let off = self.alloc(size);
-                self.header(off, size as u16, 0, TAG_MPZ);
-                self.buf[off + 8..off + 12].copy_from_slice(&n.to_le_bytes());
-                self.buf[off + 12..off + 16].copy_from_slice(&signed.to_le_bytes());
-                let d = self.addr(off + 24);
-                self.put(off + 16, d);
-                for (i, l) in limbs.iter().enumerate() {
-                    self.put(off + 24 + 8 * i, *l);
-                }
-                if self.share_mpz {
-                    self.mpz_values.insert_unique(h, (off, h), |&(_, h)| h);
-                }
-                self.save(id, off);
-            }
-            Node::Closure { fun, arity, fixed } => {
-                if !self.allow_closures {
-                    return Err(corrupt(
-                        "Closures cannot be compacted (unless explicitly calling \
-                         `CompactedRegion.save (allowClosures := true)`). One possible cause of \
-                         this error is trying to store a function in a persistent environment \
-                         extension.",
-                    ));
-                }
-                let words: Vec<u64> = fixed.iter().map(|c| self.child_word(*c)).collect();
-                let size = 24 + 8 * words.len();
-                if size >= 1 << 16 {
-                    return Err(corrupt(format!("closure size {size}")));
-                }
-                let off = self.alloc(size);
-                self.header(off, size as u16, 0, TAG_CLOSURE);
-                self.put(off + 8, fun);
-                self.buf[off + 16..off + 18].copy_from_slice(&arity.to_le_bytes());
-                self.buf[off + 18..off + 20].copy_from_slice(&(words.len() as u16).to_le_bytes());
-                for (i, w) in words.iter().enumerate() {
-                    self.put(off + 24 + 8 * i, *w);
-                }
-                self.closure_offsets.push(off + 8);
-                self.save(id, off);
-            }
-            Node::Thunk(c) | Node::Task(c) | Node::Promise(c) | Node::Ref(c) => {
-                let (tag, size) = match node {
-                    Node::Thunk(_) => (TAG_THUNK, 24),
-                    Node::Task(_) => (TAG_TASK, 24),
-                    Node::Promise(_) => (TAG_PROMISE, 16),
-                    _ => (TAG_REF, 16),
-                };
-                let w = self.child_word(c);
-                let off = self.alloc(size);
-                self.header(off, size as u16, 0, tag);
-                self.put(off + 8, w);
-                if tag == TAG_REF {
-                    self.save(id, off);
-                } else {
-                    self.save_max_sharing(id, off, size);
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn header(&mut self, off: usize, cs_sz: u16, other: u8, tag: u8) {
-        self.buf[off..off + 4].copy_from_slice(&0i32.to_le_bytes());
-        self.buf[off + 4..off + 6].copy_from_slice(&cs_sz.to_le_bytes());
-        self.buf[off + 6] = other;
-        self.buf[off + 7] = tag;
-    }
-
-    fn put(&mut self, off: usize, w: u64) {
-        self.buf[off..off + 8].copy_from_slice(&w.to_le_bytes());
     }
 
     /// Write the next part of the chain as `saveModuleDataParts` does: align the buffer to
@@ -499,6 +324,155 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
     }
 }
 
+/// Where a walk writes ([`walk`]).
+trait Writes<Id> {
+    /// The word of the object `id`, where the walk has been there and remembers it.
+    fn known(&self, id: Id) -> Option<u64>;
+    fn keep(&mut self, id: Id, word: u64);
+    /// Writes an object, `words` being those of what it holds, unless an equal one is there. Its word.
+    fn write(&mut self, node: &Node<'_, Id>, words: &[u64]) -> Result<u64>;
+    /// Whether an equal object is never written beside this one.
+    fn shares(&self, node: &Node<'_, Id>) -> bool;
+    /// What it has gone through, in bytes ([`cost`]).
+    fn work(&self) -> usize;
+}
+
+/// What an object of `size` bytes takes until the file is done: itself, and what the tables have of it.
+fn cost(size: usize) -> usize {
+    size + 64
+}
+
+impl<Id: Copy + Eq + Hash + Send + Sync> Writes<Id> for Compactor<Id> {
+    fn known(&self, id: Id) -> Option<u64> {
+        let hash = Kept { id, word: 0 }.hash();
+        self.kept.find(hash, |k| k.id == id).map(|k| k.word)
+    }
+
+    fn keep(&mut self, id: Id, word: u64) {
+        self.kept.insert(Kept { id, word });
+    }
+
+    /// (`save_max_sharing`: earlier bytes that are the same are used again, and the copy dropped.)
+    fn write(&mut self, node: &Node<'_, Id>, words: &[u64]) -> Result<u64> {
+        let at = put(&mut self.buf, node, words, self.base, self.allow_closures)?;
+        self.work += cost(self.buf.len() - at);
+        if let Node::Closure { .. } = node {
+            self.closure_offsets.push(at + 8);
+        }
+        if !self.shares(node) {
+            return Ok(self.base + at as u64);
+        }
+        let hash = hash_of(&self.buf[at..]);
+        let there = self.place(hash, &self.buf[at..]);
+        match there {
+            Some(_) => self.buf.truncate(at),
+            None => self.known.insert(Written {
+                hash,
+                at: at as u64,
+            }),
+        }
+        Ok(self.base + there.unwrap_or(at as u64))
+    }
+
+    fn shares(&self, node: &Node<'_, Id>) -> bool {
+        match node {
+            Node::Ref(_) | Node::Closure { .. } => false,
+            Node::Mpz(..) => self.share_mpz,
+            _ => true,
+        }
+    }
+
+    fn work(&self) -> usize {
+        self.work
+    }
+}
+
+/// What a walk finds where it hasn't been.
+enum Step<'g, Id> {
+    /// An object, and whether nothing else holds it.
+    Node(Node<'g, Id>, bool),
+    /// One of a region that's written already: its address.
+    There(u64),
+}
+
+/// Goes through the object `root` and what it holds, each after all that it holds itself, whose first field comes first: its word. `look` says
+/// what an object is. `None`: it couldn't. After each element of an array `rest` is asked whether it writes some of those that are left, the
+/// next ones, and gives their words; it's told how much was gone through for how many elements.
+fn walk<'g, Id: Copy + 'g, W: Writes<Id>>(
+    to: &mut W,
+    root: Id,
+    look: impl Fn(&mut W, Id) -> Result<Option<Step<'g, Id>>>,
+    rest: impl Fn(&mut W, usize, usize, &[Child<Id>]) -> Vec<u64>,
+) -> Result<Option<u64>> {
+    /// An object whose children are gone through: from `first` on in `words`, those of the ones that are.
+    struct Open<'g, Id> {
+        id: Id,
+        node: Node<'g, Id>,
+        once: bool,
+        first: usize,
+        /// The `work` that its children are counted from, and how many there were then.
+        since: (usize, usize),
+    }
+    let mut open: Vec<Open<'g, Id>> = Vec::new();
+    let mut words: Vec<u64> = Vec::new();
+    let mut next = Some(root);
+    loop {
+        if let Some(id) = next.take() {
+            match to.known(id) {
+                Some(word) => words.push(word),
+                None => match look(to, id)? {
+                    None => return Ok(None),
+                    Some(Step::There(address)) => {
+                        to.keep(id, address);
+                        words.push(address);
+                    }
+                    Some(Step::Node(node, once)) => open.push(Open {
+                        id,
+                        node,
+                        once,
+                        first: words.len(),
+                        since: (to.work(), 0),
+                    }),
+                },
+            }
+        }
+        let Some(at) = open.last_mut() else {
+            return Ok(words.pop());
+        };
+        let children = at.node.children();
+        while let Some(child) = children.get(words.len() - at.first) {
+            let done = words.len() - at.first;
+            if done > 0 && matches!(at.node, Node::Array(_)) {
+                let (work, (from, before)) = (to.work(), at.since);
+                let more = rest(to, work - from, done - before, &children[done..]);
+                if !more.is_empty() {
+                    assert!(more.len() <= children.len() - done);
+                    // (what comes next is judged by these)
+                    at.since = (work, done);
+                    words.extend(more);
+                    continue;
+                }
+            }
+            match *child {
+                Child::Scalar(word) => words.push(word),
+                Child::Obj(id) => {
+                    next = Some(id);
+                    break;
+                }
+            }
+        }
+        if next.is_none() {
+            let done = open.pop().expect("the last one");
+            let word = to.write(&done.node, &words[done.first..])?;
+            if !(done.once && to.shares(&done.node)) {
+                to.keep(done.id, word);
+            }
+            words.truncate(done.first);
+            words.push(word);
+        }
+    }
+}
+
 /// A part of a chain being written ([`Compactor::begin_part`]): where its file starts in the
 /// buffer, and its format.
 #[derive(Clone, Copy, Debug)]
@@ -526,8 +500,25 @@ fn child(p: Ptr) -> Child<Ptr> {
     }
 }
 
+impl Shared for ImageGraph<'_> {
+    type Id = Ptr;
+    fn plain(&self, p: Ptr) -> Result<Option<Node<'_, Ptr>>> {
+        let node = self.node(p)?;
+        Ok(Some(node).filter(|n| !matches!(n, Node::Ref(_) | Node::Closure { .. })))
+    }
+    fn held_once(&self, _: Ptr) -> bool {
+        false
+    }
+    fn size(&self, p: Ptr) -> usize {
+        self.img.obj(p).map_or(0, |o| o.aligned_size())
+    }
+}
+
 impl ObjGraph for ImageGraph<'_> {
     type Id = Ptr;
+    fn shared(&self) -> Option<&dyn Shared<Id = Ptr>> {
+        Some(self)
+    }
     fn node(&self, p: Ptr) -> Result<Node<'_, Ptr>> {
         let o = self.img.obj(p)?;
         Ok(match o.tag() {
@@ -578,10 +569,16 @@ pub fn recompact(img: &Image) -> Result<Vec<Vec<u8>>> {
 /// [`recompact`], optionally max-sharing bignums too (to compare with a typed round trip, whose
 /// hash-consed terms cannot know which bignums were distinct heap objects).
 pub fn recompact_with(img: &Image, share_mpz: bool) -> Result<Vec<Vec<u8>>> {
+    recompact_cut(img, share_mpz, Cut::ByWork)
+}
+
+/// [`recompact_with`], its arrays written in pieces as `cut` says: any gives the same bytes.
+pub fn recompact_cut(img: &Image, share_mpz: bool, cut: Cut) -> Result<Vec<Vec<u8>>> {
     let first = img.parts().first().ok_or_else(|| corrupt("empty chain"))?;
     let h = first.header();
     let mut c = Compactor::new(h.base_addr);
     c.share_mpz = share_mpz;
+    c.cut = cut;
     let g = ImageGraph { img };
     let mut out = Vec::new();
     for part in img.parts() {
