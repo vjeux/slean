@@ -305,15 +305,16 @@ HERE lean_object * calls_crowd(lean_object * jobs_, lean_object * seconds_, lean
                 else { note(ended, w, "given up", 0, k); w->name = -1; }
             }
             if (start(k, dir)) return lean_box(k);
-            continue;
         }
-        usleep(5000);
+        else usleep(5000);
         /* (between two calls it makes the next one's arguments, or the function itself) */
         for (long k = 0; k < jobs; k++) if (pids[k] && !stopped[k] && t - S->w[k].since > (S->w[k].call >= 0 ? limit : 60000 + limit)) {
             stopped[k] = 1;
             kill(pids[k], KILL);
         }
-        if (t - looked < 500) continue;
+        /* (Where many end one after another, and each is made again, this comes between two of them, too: one had passed the oracle's own limit
+           meanwhile, which ends all of them. A call may take seven gigabytes in a second.) */
+        if (t - looked < 100) continue;
         looked = t;
         for (long k = 0; k < jobs; k++) if (pids[k] && !stopped[k] && t - S->w[k].since > 300 && own_mb(pids[k]) > room) {
             stopped[k] = 2;
