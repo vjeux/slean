@@ -30,7 +30,7 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `24ada3af` |
 | `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `9b45ef6e` |
-| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `dd444802` |
+| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `aab5c913` |
 | `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
 | `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `2559b6ba` |
 | `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `8413cd77` |

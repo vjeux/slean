@@ -1862,32 +1862,6 @@ pub(crate) fn note_names_taken(env: &LeanEnvironment, taken: Vec<slean_olean_abi
     slean_olean_abi::import::note_taken(const2mod, taken);
 }
 
-/// spec 014 FR102: the constants that two of `env`'s imported modules have ([`slean_olean_abi::import::twice_in`]).
-pub fn constants_twice(
-    env: &LeanEnvironment,
-) -> Option<slean_base::sync::Arc<[slean_olean_abi::import::Taken]>> {
-    slean_olean_abi::import::twice_in(imported_constants(env))
-}
-
-/// Notes `twice` as what [`constants_twice`] gives for `env`, which no import of this process made.
-pub(crate) fn note_constants_twice(
-    env: &LeanEnvironment,
-    twice: Option<Vec<slean_olean_abi::import::Taken>>,
-) {
-    let constants = imported_constants(env);
-    match twice {
-        Some(twice) => slean_olean_abi::import::note_twice(constants, twice),
-        None => slean_olean_abi::import::forget_twice(constants),
-    }
-}
-
-/// Where the map of the constants is that `env`'s import has, by which that notes them.
-fn imported_constants(env: &LeanEnvironment) -> usize {
-    use slean_rt::containers::const_map::ConstMapExt as _;
-    let constants = env.base().private().constants_unrecorded();
-    constants.imported_obj().addr()
-}
-
 /// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
 /// `importedExtraConsts` instead).
 pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {

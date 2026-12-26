@@ -562,7 +562,6 @@ impl View for PackObj<'_> {
             NameView::Str(_, s) => Part::Str(text(s)?),
             NameView::Num(_, NameNumber::Small(n)) => Part::Num(n),
             NameView::Num(_, NameNumber::Big(digits)) => Part::Big(text(digits)?),
-            NameView::Num(_, NameNumber::Of(_)) => return bad("a name that no file has"),
             NameView::Anonymous => return bad("the anonymous name has no parts"),
         }))
     }
