@@ -264,6 +264,11 @@ pub(crate) const TABLE: Table = &[
          splice_moves_positions.lean",
         Full(Lake, 1, Merge),
     ),
+    // The modules that these files start with, of all of them: a file that comes to a branch from `main` may name what its Lean hasn't.
+    (
+        "lsp-replay --versions --modules --root tests/lsp-edits .",
+        Full(Lake, 1, Merge),
+    ),
     (
         "lsp-replay --versions --root tests/lsp-edits --compare --hovers .",
         Full(Lake, 5, Cycle),
@@ -2234,7 +2239,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (30, 14), "{list:?}");
+        assert_eq!((list.len(), without), (31, 14), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in [
             "crate-tests",
