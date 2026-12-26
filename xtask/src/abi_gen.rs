@@ -1601,7 +1601,6 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         }
     }
     stamp("total", t0);
-    drop(fail);
     if failures.is_empty() {
         Ok(())
     } else {
