@@ -1122,7 +1122,7 @@ pub fn get_num_head_foralls(e: &Expr) -> Nat {
         }
     }
 }
-fn app_fn(mut e: &Expr) -> &Expr {
+pub fn app_fn(mut e: &Expr) -> &Expr {
     while let ExprView::App { r#fn, .. } = e.view() {
         e = r#fn;
     }
