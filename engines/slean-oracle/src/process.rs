@@ -286,7 +286,9 @@ fn exec_helper(args: &[OsString]) -> String {
     }
     #[cfg(unix)]
     {
-        let e = Command::new(program).args(&args[i + 1..]).exec();
+        let mut cmd = Command::new(program);
+        cmd.args(&args[i + 1..]);
+        let Err(e) = once_written(|| Err::<std::convert::Infallible, _>(cmd.exec()));
         format!("exec {}: {e}", Path::new(program).display())
     }
     #[cfg(not(unix))]
@@ -639,6 +641,23 @@ impl Spec {
     }
 }
 
+/// `start`, tried again for up to five seconds while the system refuses to run the program since it's open for writing ("Text file busy").
+/// One that this process wrote a moment ago can be: in a child that another thread starts just now and that hasn't begun its own program yet.
+/// Any other error comes at once.
+fn once_written<T>(mut start: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let until = Instant::now() + Duration::from_secs(5);
+    loop {
+        match start() {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::ExecutableFileBusy && Instant::now() < until =>
+            {
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            started => return started,
+        }
+    }
+}
+
 /// Starts `spec` leading its own process group, its standard input and output piped (a language
 /// server's), its standard error discarded, for the caller to talk to and to end
 /// ([`end_piped`]); the oracle's own end by a signal ends it too.
@@ -664,8 +683,7 @@ pub fn spawn_piped(spec: &Spec) -> Result<std::process::Child, String> {
     let file = std::env::temp_dir().join(format!("slean-oracle-crashes-{own}-{n}"));
     let crashes = Crashes::at(file);
     crashes.tell(&mut cmd);
-    let child = cmd
-        .spawn()
+    let child = once_written(|| cmd.spawn())
         .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
     let pid = child.id() as i32;
     RUNNING.lock().unwrap().push(pid);
@@ -814,11 +832,13 @@ fn run_with(
     crashes.tell(&mut cmd);
     let load1 = crate::machine::load_average();
     let machine = crate::machine::Moment::now();
-    let start = Instant::now();
+    let mut start = Instant::now();
     #[allow(unused_mut)]
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
+    let mut child = once_written(|| {
+        start = Instant::now();
+        cmd.spawn()
+    })
+    .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
     let pid = child.id() as i32;
     RUNNING.lock().unwrap().push(pid);
     #[cfg(target_os = "linux")]
@@ -1071,6 +1091,38 @@ pub fn tail(path: &Path, n: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A program that's open for writing yet, as one that another thread has just written, is started once it isn't any more.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_program_that_was_written_a_moment_ago_starts() {
+        use std::io::Write as _;
+        let file = std::env::temp_dir().join(format!("slean-just-written-{}", std::process::id()));
+        slean_test_env::script(&file, "#!/bin/sh\nexit 7\n");
+        let mut open = std::fs::File::options().append(true).open(&file).unwrap();
+        let busy = Command::new(&file).spawn().unwrap_err();
+        assert_eq!(busy.kind(), std::io::ErrorKind::ExecutableFileBusy);
+        let writer = slean_base::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            open.write_all(b"\n").unwrap();
+        });
+        let mut asked = 0;
+        let started = once_written(|| {
+            asked += 1;
+            Command::new(&file).spawn()
+        });
+        let ended = started.unwrap().wait().unwrap();
+        writer.join().unwrap();
+        assert_eq!(ended.code(), Some(7));
+        assert!(asked > 1);
+        let mut asked = 0;
+        let not_there = once_written(|| {
+            asked += 1;
+            Command::new(file.with_extension("not there")).spawn()
+        });
+        assert_eq!((asked, not_there.is_err()), (1, true));
+        std::fs::remove_file(&file).unwrap();
+    }
 
     /// spec 040 FR57: the memory limit is 16 GiB unless `SLEAN_ORACLE_MAX_RSS_GB` names another
     /// positive number, and a program's resident set is read from `/proc/<pid>/status`.

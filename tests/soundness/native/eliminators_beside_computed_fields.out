@@ -1,5 +1,5 @@
 exit 0
-'ofTrees_eq' depends on axioms: [propext, Quot.sound]
+'ofTrees_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 'ofMixeds_eq' does not depend on any axioms
 'ofBehinds_eq' does not depend on any axioms
 'ofBytes_eq' does not depend on any axioms

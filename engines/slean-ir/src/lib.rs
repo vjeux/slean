@@ -12,6 +12,7 @@ pub mod decode;
 pub mod field_reads;
 pub mod fileenv;
 pub mod format;
+pub mod ground;
 pub mod init_order;
 pub mod initialized;
 pub mod interp;

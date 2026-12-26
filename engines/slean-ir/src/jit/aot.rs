@@ -6,7 +6,7 @@
 //! - Constants other than closed terms are computed at module initialization through a
 //!   once-cell (`lean_obj_once_cold`, as the C backend computes closed terms): one used earlier
 //!   (by an `[init]` function) is computed then.
-//! - Simple ground declarations (static objects in C) are such constants too.
+//! - A constant made of literals is data ([`crate::ground`]) also where the C backend computes it: a small number by itself, say.
 
 use crate::c_types::OfPackages;
 use crate::code::FxMap;
@@ -26,6 +26,7 @@ use super::{
 };
 use crate::code::{Code, FnId, intern};
 use crate::fileenv::ModuleInfo;
+use crate::ground::{self, Grounds};
 use crate::init_order::{self, Init, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
 use crate::native;
@@ -98,184 +99,194 @@ struct Once {
 /// in its 16-byte variable, after the value.
 const ONCE_CELL: i32 = 8;
 
-/// spec 015 FR56: the value of a constant whose body builds it from literals, constructors and
-/// other such constants alone (Lean's `SimpleGroundExpr`, which Lean's compiler keeps in no file):
-/// a tagged scalar, or a persistent object (`m_rc` 0, which no reference count touches) laid out
-/// in the unit's data as Lean's C code lays out its static initializers, read as its address
-/// rather than through a once-cell.
+/// spec 015 FR56: the value of a constant that's made of literals ([`crate::ground`]): `lean_box` of a number, or an object among the
+/// unit's data, which is read by its address.
 #[derive(Clone, Copy)]
 enum Ground {
     Scalar(u64),
     Object(DataId),
 }
 
-/// A value of a ground constant's body: a tagged scalar, an unboxed literal (which only `box`
-/// reads), an object of the body ([`GroundNode`]), or another ground constant's value.
-#[derive(Clone, Copy)]
-enum GroundVal {
-    Tagged(u64),
-    Raw(u64),
-    Node(usize),
-    Const(Ground),
+/// The constants of a unit that are made of literals, and where their objects lie among the unit's data.
+#[derive(Default)]
+struct Laid {
+    grounds: Grounds,
+    /// Of the first of [`Grounds::objects`]: those that a constant asked for needed.
+    ids: Vec<DataId>,
 }
 
-/// An object a ground constant's body builds: a constructor with object fields alone, or a
-/// string.
-enum GroundNode {
-    Ctor { tag: u8, fields: Vec<GroundVal> },
-    Str(String),
-}
-
-/// The value the body of the constant `d` builds, as the objects it makes and its result, when it
-/// builds it from literals, constructors without scalar fields, boxed small literals and the
-/// constants `known` has the values of; `None` for any other body.
-fn ground_body(d: &Decl, known: &FxMap<FnId, Ground>) -> Option<(Vec<GroundNode>, GroundVal)> {
-    let Decl::Fdecl {
-        params, ty, body, ..
-    } = d
-    else {
-        return None;
-    };
-    if !params.is_empty() || ty.is_scalar() {
-        return None;
-    }
-    let tagged = |n: u64| {
-        (n <= crate::abi::LEAN_MAX_SMALL_NAT as u64).then(|| GroundVal::Tagged((n << 1) | 1))
-    };
-    let mut vals: FxMap<VarId, GroundVal> = FxMap::default();
-    let mut nodes = Vec::new();
-    for i in &body.instrs {
-        match i {
-            Instr::Vdecl(x, t, e) => {
-                let v = match e {
-                    Expr::Ctor(ci, args) if ci.usize == 0 && ci.ssize == 0 => {
-                        if ci.size == 0 {
-                            tagged(ci.cidx as u64)?
-                        } else {
-                            let fields = args
-                                .iter()
-                                .map(|a| match a {
-                                    Arg::Erased => Some(GroundVal::Tagged(1)),
-                                    Arg::Var(y) => match vals.get(y)? {
-                                        GroundVal::Raw(_) => None,
-                                        v => Some(*v),
-                                    },
-                                })
-                                .collect::<Option<Vec<_>>>()?;
-                            if fields.len() != ci.size as usize
-                                || fields.len() > u8::MAX as usize
-                                || ci.cidx > u8::MAX as u32
-                            {
-                                return None;
-                            }
-                            nodes.push(GroundNode::Ctor {
-                                tag: ci.cidx as u8,
-                                fields,
-                            });
-                            GroundVal::Node(nodes.len() - 1)
-                        }
-                    }
-                    Expr::Lit(LitVal::Str(s), _) => {
-                        nodes.push(GroundNode::Str(s.clone()));
-                        GroundVal::Node(nodes.len() - 1)
-                    }
-                    Expr::Lit(LitVal::Num(Nat::Small(n)), _) if t.is_scalar() => GroundVal::Raw(*n),
-                    Expr::Lit(LitVal::Num(Nat::Small(n)), _) => tagged(*n)?,
-                    Expr::Box(IrType::UInt8 | IrType::UInt16 | IrType::UInt32, y) => {
-                        match vals.get(y)? {
-                            GroundVal::Raw(n) => tagged(*n)?,
-                            _ => return None,
-                        }
-                    }
-                    Expr::Fap(c, args) if args.is_empty() => {
-                        GroundVal::Const(*known.get(&intern(c))?)
-                    }
-                    _ => return None,
-                };
-                vals.insert(*x, v);
+impl Laid {
+    /// What the unit's constant `c` is, if it's made of literals. `own`: the unit's constants that no initializer sets.
+    fn of(
+        &mut self,
+        jit: &mut Jit,
+        c: &Name,
+        own: &crate::code::FxSet<&Name>,
+    ) -> Result<Option<Ground>, String> {
+        /// What the unit's code is.
+        struct Code<'a>(&'a mut Jit, &'a crate::code::FxSet<&'a Name>);
+        impl ground::Code for Code<'_> {
+            fn constant(&mut self, c: &Name) -> Option<Arc<Decl>> {
+                self.1.contains(c).then(|| self.0.env.constant(c))?
             }
-            // A ground value is persistent: counting its references does nothing.
-            Instr::Inc { x, .. } if vals.contains_key(x) => {}
-            _ => return None,
+            fn closes(&mut self, f: &Name) -> bool {
+                matches!(self.0.closed_over(f), Ok(Some(_)))
+            }
+            fn is_leans(&mut self, f: &Name) -> bool {
+                self.0.env.stock_links(f)
+            }
+        }
+        let value = self.grounds.of(c, &mut Code(jit, own));
+        for k in self.ids.len()..self.grounds.objects.len() {
+            let id = self.object(jit, k)?;
+            self.ids.push(id);
+        }
+        Ok(value.map(|v| self.ground(v)))
+    }
+
+    /// `v`, whose object is laid out.
+    fn ground(&self, v: ground::Value) -> Ground {
+        match v {
+            ground::Value::Tagged(n) => Ground::Scalar((n << 1) | 1),
+            ground::Value::Object(o) => Ground::Object(self.ids[o]),
         }
     }
-    let Terminal::Ret(Arg::Var(r)) = &body.term else {
-        return None;
-    };
-    match vals.get(r)? {
-        GroundVal::Raw(_) => None,
-        v => Some((nodes, *v)),
+
+    /// Lays out the object at the place `k`: with the header that Lean's C gives such a one, whose count is 0, so that nothing counts or
+    /// frees it, and with the addresses of those that it refers to.
+    fn object(&self, jit: &mut Jit, k: usize) -> Result<DataId, String> {
+        let (of, object) = &self.grounds.objects[k];
+        let mut words;
+        let (size, other, tag) = match object {
+            ground::Object::Ctor {
+                tag,
+                fields,
+                scalars,
+            } => {
+                words = Words::new(8 + 8 * fields.len() + scalars.len());
+                for (i, f) in fields.iter().enumerate() {
+                    words.value(8 + 8 * i, self.ground(*f));
+                }
+                words.bytes(8 + 8 * fields.len(), scalars);
+                (words.bytes.len(), fields.len(), *tag)
+            }
+            ground::Object::Str(s) => {
+                // (its size and its room, with the 0 at its end; Lean's C leaves the header's size 0)
+                words = Words::new(32 + s.len() + 1);
+                words.word(8, s.len() + 1);
+                words.word(16, s.len() + 1);
+                words.word(24, s.chars().count());
+                words.bytes(32, s.as_bytes());
+                (0, 0, crate::abi::LeanString)
+            }
+            ground::Object::Closure { of, fixed } => {
+                let (func, arity) = jit
+                    .closed_over(of)?
+                    .ok_or_else(|| format!("{of}: no function to close over"))?;
+                if fixed.is_empty() {
+                    return jit.static_closure(func, arity);
+                }
+                words = Words::closure(func, arity, fixed.len());
+                for (i, x) in fixed.iter().enumerate() {
+                    words.value(24 + 8 * i, self.ground(*x));
+                }
+                (words.bytes.len(), 0, crate::abi::LeanClosure)
+            }
+            ground::Object::Array(all) => {
+                words = Words::new(24 + 8 * all.len());
+                words.word(8, all.len());
+                words.word(16, all.len());
+                for (i, x) in all.iter().enumerate() {
+                    words.value(24 + 8 * i, self.ground(*x));
+                }
+                (words.bytes.len(), 0, crate::abi::LeanArray)
+            }
+            ground::Object::Bytes(all) => {
+                words = Words::new(24 + all.len());
+                words.word(8, all.len());
+                words.word(16, all.len());
+                words.bytes(24, all);
+                (words.bytes.len(), 1, crate::abi::LeanScalarArray)
+            }
+        };
+        words.header(size, other, tag);
+        let of = jit
+            .env
+            .signature(of)
+            .map_or(String::new(), |d| jit.c_name(&d));
+        let sym = format!("_slean_ground_{of}_{k}");
+        let id = jit.m().declare_data(&sym, Linkage::Local, true, false);
+        let id = id.map_err(|e| format!("{sym}: {e}"))?;
+        words.define(jit, id, &sym)?;
+        Ok(id)
     }
 }
 
-/// Lays out the objects of a ground constant's body (`sym`'s) in the unit's data, as persistent
-/// objects whose object fields point to each other and to other ground constants' objects
-/// (`lean_ctor_object`, `lean_string_object`, with the headers Lean's C code gives its static
-/// initializers); the constant's value.
-fn emit_ground(
-    jit: &mut Jit,
-    sym: &str,
-    nodes: &[GroundNode],
-    root: GroundVal,
-) -> Result<Ground, String> {
-    let mut ids: Vec<DataId> = Vec::with_capacity(nodes.len());
-    for (k, node) in nodes.iter().enumerate() {
-        let name = format!("_slean_ground_{sym}_{k}");
-        let id = jit
-            .m()
-            .declare_data(&name, Linkage::Local, true, false)
-            .map_err(|e| format!("{name}: {e}"))?;
+/// The bytes of a data object, and the addresses in them.
+pub(super) struct Words {
+    bytes: Vec<u8>,
+    objects: Vec<(usize, DataId)>,
+    function: Option<(usize, FuncId)>,
+}
+
+impl Words {
+    fn new(size: usize) -> Words {
+        Words {
+            bytes: vec![0; size],
+            objects: Vec::new(),
+            function: None,
+        }
+    }
+
+    /// A closure of the function `func` of `arity` arguments, of which it has `fixed`: all but those.
+    pub(super) fn closure(func: FuncId, arity: usize, fixed: usize) -> Words {
+        let mut words = Words::new(24 + 8 * fixed);
+        words.header(24 + 8 * fixed, 0, crate::abi::LeanClosure);
+        words.function = Some((8, func));
+        words.bytes(16, &(arity as u16).to_le_bytes());
+        words.bytes(18, &(fixed as u16).to_le_bytes());
+        words
+    }
+
+    fn bytes(&mut self, at: usize, bytes: &[u8]) {
+        self.bytes[at..at + bytes.len()].copy_from_slice(bytes);
+    }
+
+    fn word(&mut self, at: usize, word: usize) {
+        self.bytes(at, &(word as u64).to_le_bytes());
+    }
+
+    fn value(&mut self, at: usize, value: Ground) {
+        match value {
+            Ground::Scalar(bits) => self.bytes(at, &bits.to_le_bytes()),
+            Ground::Object(o) => self.objects.push((at, o)),
+        }
+    }
+
+    /// `m_cs_sz`, `m_other` and `m_tag`; `m_rc` is 0.
+    fn header(&mut self, size: usize, other: usize, tag: u8) {
+        self.bytes(4, &(size as u16).to_le_bytes());
+        self.bytes(6, &[other as u8, tag]);
+    }
+
+    /// Makes this the contents of `id`, whose symbol is `sym`.
+    pub(super) fn define(self, jit: &mut Jit, id: DataId, sym: &str) -> Result<(), String> {
         let mut d = DataDescription::new();
-        match node {
-            GroundNode::Ctor { tag, fields } => {
-                let size = 8 + 8 * fields.len();
-                let mut bytes = vec![0u8; size];
-                bytes[4..6].copy_from_slice(&(size as u16).to_le_bytes());
-                bytes[6] = fields.len() as u8;
-                bytes[7] = *tag;
-                for (i, f) in fields.iter().enumerate() {
-                    if let GroundVal::Tagged(b) | GroundVal::Const(Ground::Scalar(b)) = f {
-                        bytes[8 + 8 * i..16 + 8 * i].copy_from_slice(&b.to_le_bytes());
-                    }
-                }
-                d.define(bytes.into_boxed_slice());
-                for (i, f) in fields.iter().enumerate() {
-                    let target = match f {
-                        GroundVal::Node(j) => ids[*j],
-                        GroundVal::Const(Ground::Object(o)) => *o,
-                        _ => continue,
-                    };
-                    let gv = jit.m().declare_data_in_data(target, &mut d);
-                    d.write_data_addr((8 + 8 * i) as u32, gv, 0);
-                }
-            }
-            GroundNode::Str(s) => {
-                let len = s.len() + 1;
-                let mut bytes = vec![0u8; 32 + len];
-                bytes[7] = LEAN_STRING_TAG;
-                bytes[8..16].copy_from_slice(&(len as u64).to_le_bytes());
-                bytes[16..24].copy_from_slice(&(len as u64).to_le_bytes());
-                bytes[24..32].copy_from_slice(&(s.chars().count() as u64).to_le_bytes());
-                bytes[32..32 + s.len()].copy_from_slice(s.as_bytes());
-                d.define(bytes.into_boxed_slice());
-            }
-        }
+        // (never zeros alone by `define_zeroinit`: those are in `.bss`, where an address among them is lost)
+        d.define(self.bytes.into_boxed_slice());
         d.set_align(8);
-        jit.m()
-            .define_data(id, &d)
-            .map_err(|e| format!("{name}: {e}"))?;
-        ids.push(id);
+        for (at, object) in self.objects {
+            let object = jit.m().declare_data_in_data(object, &mut d);
+            d.write_data_addr(at as u32, object, 0);
+        }
+        if let Some((at, func)) = self.function {
+            let func = jit.m().declare_func_in_data(func, &mut d);
+            d.write_function_addr(at as u32, func);
+        }
+        let done = jit.m().define_data(id, &d);
+        done.map_err(|e| format!("{sym}: {e}"))
     }
-    Ok(match root {
-        GroundVal::Tagged(b) => Ground::Scalar(b),
-        GroundVal::Node(j) => Ground::Object(ids[j]),
-        GroundVal::Const(g) => g,
-        GroundVal::Raw(_) => return Err(format!("{sym}: an unboxed ground value")),
-    })
 }
-
-/// `LeanString`, the tag of string objects.
-const LEAN_STRING_TAG: u8 = 249;
 
 /// Whether `f` has the name of a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`), as Lean's compiler
 /// names what it takes out of a function; [`JitEnv::is_closed_term`] says whether it is one. That of a name with macro
@@ -952,30 +963,7 @@ fn compile_module(
     // spec 015 FR57: the cold functions of the constants computed once, defined with their
     // initializers.
     let mut colds: Vec<(Name, DataId, Once, IrType, ir::Signature)> = Vec::new();
-    // spec 015 FR56: the constants whose bodies build them from literals alone, laid out as static
-    // data, each once the constants it reads are (a pass over the others until none is added);
-    // never one an initializer sets.
-    let mut grounds: FxMap<FnId, Ground> = FxMap::default();
-    loop {
-        let mut added = false;
-        for n in &info.decls {
-            if grounds.contains_key(&intern(n)) {
-                continue;
-            }
-            let Some(d) = env.constant(n) else {
-                continue;
-            };
-            if let Some((nodes, root)) = ground_body(&d, &grounds) {
-                let sym = jit.c_name(&*d);
-                let g = emit_ground(&mut jit, &sym, &nodes, root)?;
-                grounds.insert(intern(n), g);
-                added = true;
-            }
-        }
-        if !added {
-            break;
-        }
-    }
+    let mut nullary = Vec::new();
     for n in &info.decls {
         let given =
             Judged::given(&*env, n).ok_or_else(|| format!("{}: no IR for {n}", info.name))?;
@@ -986,80 +974,74 @@ fn compile_module(
         // spec 015 FR97 (the module is compiled from its C then)
         d.binds_once().map_err(|e| format!("{n}: {e}"))?;
         if d.params().is_empty() {
-            let ty = d.result_type().clone();
-            let sym = jit.c_name(&**d);
-            let closed = env.is_closed_term(n);
-            let linkage = if closed {
-                Linkage::Local
-            } else {
-                Linkage::Export
-            };
-            if let Some(&g) = grounds.get(&intern(n)) {
-                // Its variable, which other modules read, holds the value from the start.
-                let value = jit.declare_data(&sym, linkage, size_of(&ty), false)?;
-                let mut desc = DataDescription::new();
-                match g {
-                    Ground::Scalar(b) => desc.define(b.to_le_bytes().to_vec().into_boxed_slice()),
-                    Ground::Object(o) => {
-                        // Bytes, not zero-fill: zero-filled data goes to `.bss`, which holds no
-                        // relocation, and the address was dropped (the variable read null).
-                        desc.define(vec![0u8; 8].into_boxed_slice());
-                        let gv = jit.m().declare_data_in_data(o, &mut desc);
-                        desc.write_data_addr(0, gv, 0);
-                    }
-                }
-                desc.set_align(8);
-                jit.m()
-                    .define_data(value, &desc)
-                    .map_err(|e| format!("{sym}: {e}"))?;
-                jit.unit().consts.insert(
-                    intern(n),
-                    LocalConst {
-                        value,
-                        once: None,
-                        ty,
-                        ground: Some(g),
-                    },
-                );
-                stats.constants += 1;
-                continue;
-            }
-            // One no initializer always sets is computed from its body, when used or by the module's
-            // initializer (its once cell after its value in its variable, spec 015 FR57).
-            let computed = !set.contains(n);
-            let size = if computed { 16 } else { size_of(&ty) };
-            let value = jit.declare_data(&sym, linkage, size, true)?;
-            let once = if computed {
-                let mut sig = jit.m().make_signature();
-                sig.returns.push(super::abi_param(&ty));
-                let init = jit
-                    .m()
-                    .declare_function(&format!("_init_{sym}"), Linkage::Local, &sig)
-                    .map_err(|e| e.to_string())?;
-                let cold = jit
-                    .m()
-                    .declare_function(&format!("_slean_cold_{sym}"), Linkage::Local, &sig)
-                    .map_err(|e| e.to_string())?;
-                consts.push((given.clone(), init, sig.clone()));
-                colds.push((n.clone(), value, Once { init, cold }, ty.clone(), sig));
-                Some(Once { init, cold })
-            } else {
-                None
-            };
-            jit.unit().consts.insert(
-                intern(n),
-                LocalConst {
-                    value,
-                    once,
-                    ty,
-                    ground: None,
-                },
-            );
-            stats.constants += 1;
+            nullary.push(given);
         } else {
             jit.declare_defined(d, Linkage::Export)?;
             funcs.push(given);
         }
+    }
+    let mut grounds = Laid::default();
+    let own = nullary.iter().map(|d| d.decl().name());
+    let own = own.filter(|n| !set.contains(n)).collect();
+    for given in &nullary {
+        let d = given.decl();
+        let n = d.name();
+        let ty = d.result_type().clone();
+        let sym = jit.c_name(&**d);
+        let linkage = match env.is_closed_term(n) {
+            true => Linkage::Local,
+            false => Linkage::Export,
+        };
+        if let Some(g) = grounds.of(&mut jit, n, &own)? {
+            // Its variable, which other modules read, holds the value from the start.
+            let value = jit.declare_data(&sym, linkage, size_of(&ty), false)?;
+            let mut words = Words::new(8);
+            words.value(0, g);
+            words.define(&mut jit, value, &sym)?;
+            jit.unit().consts.insert(
+                intern(n),
+                LocalConst {
+                    value,
+                    once: None,
+                    ty,
+                    ground: Some(g),
+                },
+            );
+            stats.constants += 1;
+            continue;
+        }
+        // One no initializer always sets is computed from its body, when used or by the module's
+        // initializer (its once cell after its value in its variable, spec 015 FR57).
+        let computed = !set.contains(n);
+        let size = if computed { 16 } else { size_of(&ty) };
+        let value = jit.declare_data(&sym, linkage, size, true)?;
+        let once = if computed {
+            let mut sig = jit.m().make_signature();
+            sig.returns.push(super::abi_param(&ty));
+            let init = jit
+                .m()
+                .declare_function(&format!("_init_{sym}"), Linkage::Local, &sig)
+                .map_err(|e| e.to_string())?;
+            let cold = jit
+                .m()
+                .declare_function(&format!("_slean_cold_{sym}"), Linkage::Local, &sig)
+                .map_err(|e| e.to_string())?;
+            consts.push((given.clone(), init, sig.clone()));
+            colds.push((n.clone(), value, Once { init, cold }, ty.clone(), sig));
+            Some(Once { init, cold })
+        } else {
+            None
+        };
+        jit.unit().consts.insert(
+            intern(n),
+            LocalConst {
+                value,
+                once,
+                ty,
+                ground: None,
+            },
+        );
+        stats.constants += 1;
     }
     // The functions the passes below rewrote or copied.
     let mut rewritten: FxMap<Name, Arc<Decl>> = FxMap::default();
@@ -1540,12 +1522,22 @@ struct InitFn<'a, 'b> {
 }
 
 impl InitFn<'_, '_> {
-    /// `lean_io_result_mk_ok(lean_box(0))`.
-    fn ok_unit(&mut self) -> ir::Value {
-        let o = self.t.alloc_ctor(0, 1, 0);
-        let unit = self.t.b.ins().iconst(types::I64, 1);
-        self.t.b.ins().store(NOTRAP, unit, o, 8);
-        o
+    /// `lean_io_result_mk_ok(lean_box(0))`, which is among the unit's data: a program begins with some eight thousand of these, one for each
+    /// module's initializer and each call of one. It isn't counted, so that whoever drops it does nothing.
+    fn ok_unit(&mut self) -> Result<ir::Value, String> {
+        let sym = "_slean_ok";
+        let ok = match self.t.jit.unit().data.get(sym) {
+            Some(&ok) => ok,
+            None => {
+                let ok = self.t.jit.declare_data(sym, Linkage::Local, 16, false)?;
+                let mut words = Words::new(16);
+                words.header(16, 1, 0);
+                words.value(8, Ground::Scalar(1));
+                words.define(self.t.jit, ok, sym)?;
+                ok
+            }
+        };
+        Ok(self.t.data_addr(ok))
     }
 
     /// Returns `res` if it is an error (`lean_io_result_is_error`), else continues with it.
@@ -1985,7 +1977,7 @@ fn init_fn(
             let first = f.t.b.create_block();
             f.t.b.ins().brif(done, again, &[], first, &[]);
             f.t.b.switch_to_block(again);
-            let ok = f.ok_unit();
+            let ok = f.ok_unit()?;
             f.t.b.ins().return_(&[ok]);
             f.t.b.switch_to_block(first);
             let one = f.t.b.ins().iconst(types::I8, 1);
@@ -2035,7 +2027,7 @@ fn init_fn(
                     f.t.dec(res, false);
                 }
             }
-            let ok = f.ok_unit();
+            let ok = f.ok_unit()?;
             f.t.b.ins().return_(&[ok]);
             Ok(())
         })();
@@ -2119,7 +2111,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         let first = f.t.b.create_block();
         f.t.b.ins().brif(done, again, &[], first, &[]);
         f.t.b.switch_to_block(again);
-        let ok = f.ok_unit();
+        let ok = f.ok_unit()?;
         f.t.b.ins().return_(&[ok]);
         f.t.b.switch_to_block(first);
         let one = f.t.b.ins().iconst(types::I8, 1);
@@ -2128,7 +2120,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             for c in &calls {
                 f.call_init(c)?;
             }
-            let ok = f.ok_unit();
+            let ok = f.ok_unit()?;
             f.t.b.ins().return_(&[ok]);
             Ok(())
         })();
