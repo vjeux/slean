@@ -366,10 +366,11 @@ pub(crate) const TABLE: Table = &[
         "rt-tests --lean-src {lean4} --dir engines/slean-rt/tests/lean",
         Full(Code, 1, Merge),
     ),
-    ("grammar-gen --check", Full(Code, 1, Cycle)),
+    // (What's written down of official Lean's own files, which these make again: seconds, and no build.)
+    ("grammar-gen --check", Full(Code, 1, Merge)),
+    ("stock-names --check --stock {stock}", Full(Code, 1, Merge)),
+    ("c-functions --check --stock {stock}", Full(Code, 1, Merge)),
     ("proof-check", Full(Code, 1, Merge)),
-    ("stock-names --check --stock {stock}", Full(Code, 1, Cycle)),
-    ("c-functions --check --stock {stock}", Full(Code, 1, Cycle)),
     (
         "canary --memcheck --slean {memcheck}",
         Full(Code, 13, Release),
@@ -2226,7 +2227,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (27, 11), "{list:?}");
+        assert_eq!((list.len(), without), (30, 14), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in [
             "crate-tests",
