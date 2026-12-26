@@ -94,6 +94,7 @@ mod lossy_check;
 mod lowering_diff;
 mod lsp_diff;
 mod lsp_replay;
+mod lsp_wait;
 mod macho;
 mod mathlib_edits;
 mod mbe;
@@ -239,6 +240,7 @@ fn usage() -> String {
         ide_smoke::USAGE,
         module_ab::USAGE,
         lsp_replay::OPEN_USAGE,
+        lsp_wait::USAGE,
         record_report::USAGE,
         pantograph::USAGE,
         cdn_consumer_check::USAGE,
@@ -508,6 +510,7 @@ fn main() {
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
+        Some("lsp-wait") => lsp_wait::run_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
         Some("pantograph") => pantograph::run_cmd(args),

@@ -491,6 +491,7 @@ pub(crate) const TABLE: Table = &[
     ("lean-src", Tool),
     ("lowering-diff", Tool),
     ("lsp-open", Tool),
+    ("lsp-wait", Tool),
     ("merge-lines", Tool),
     ("module-ab", Tool),
     ("pack-convert", Tool),
