@@ -40,7 +40,7 @@ instance : Inhabited Ss := ⟨.nil⟩
 
 mutual
 /-- Two terms are seen to be one where they are one object. -/
-def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b fun _ =>
+def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq a b fun _ =>
   match a with
   | .root r => match b with
     | .root s => decidable_of_iff (r = s) ⟨congrArg _, S.root.inj⟩
@@ -80,7 +80,7 @@ def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ 
   | .clo d s ps b' => match b with
     | .clo e t qs c => if h : d = e then match Ss.eq s t with
         | .isTrue k => if h' : ps = qs then
-            match withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) b' c fun _ => decEq b' c with
+            match withPtrEqDecEq b' c fun _ => decEq b' c with
             | .isTrue k' => .isTrue (by rw [h, k, h', k'])
             | .isFalse k' => .isFalse fun e => by cases e; exact k' rfl
           else .isFalse fun e => by cases e; exact h' rfl
@@ -89,13 +89,13 @@ def S.eq (a b : S) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ 
     | .root _ | .lit _ | .erased | .proj .. | .const .. | .app .. | .enter .. | .run .. => .isFalse nofun
   | .run d s b' => match b with
     | .run e t c => if h : d = e then match Ss.eq s t with
-        | .isTrue k => match withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) b' c fun _ => decEq b' c with
+        | .isTrue k => match withPtrEqDecEq b' c fun _ => decEq b' c with
           | .isTrue k' => .isTrue (by rw [h, k, k'])
           | .isFalse k' => .isFalse fun e => by cases e; exact k' rfl
         | .isFalse k => .isFalse fun e => by cases e; exact k rfl
       else .isFalse fun e => by cases e; exact h rfl
     | .root _ | .lit _ | .erased | .proj .. | .const .. | .app .. | .enter .. | .clo .. => .isFalse nofun
-def Ss.eq (a b : Ss) : Decidable (a = b) := withPtrEqDecEq withPtrEq (fun _ _ _ _ => rfl) a b fun _ =>
+def Ss.eq (a b : Ss) : Decidable (a = b) := withPtrEqDecEq a b fun _ =>
   match a with
   | .nil => match b with
     | .nil => .isTrue rfl
