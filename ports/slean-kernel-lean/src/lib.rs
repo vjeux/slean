@@ -21,7 +21,6 @@ pub mod headers;
 mod in_memory;
 pub mod interrupt;
 pub mod local_ctx;
-pub mod meaning;
 pub mod name;
 pub mod names;
 pub mod nbe_bridge;

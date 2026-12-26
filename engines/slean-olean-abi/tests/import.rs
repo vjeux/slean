@@ -398,10 +398,9 @@ fn a_name_is_noted_with_all_of_its_numbers() {
 /// spec 015 FR73: an import notes each name of a module that `const2ModIdx` gives to an earlier one:
 /// a name of its IR that is another module's constant or IR name, a constant that is another's IR
 /// name; not a constant both define alike, nor a name of its IR that is a constant of its own.
-/// spec 014 FR102: the constant that both define alike is noted apart, by the map of constants.
 #[test]
 fn the_names_an_earlier_module_took_are_noted() {
-    use slean_olean_abi::import::{Taken, slean_import_const_maps_checked, taken_in, twice_in};
+    use slean_olean_abi::import::{Taken, slean_import_const_maps_checked, taken_in};
     init();
     let prelude = lib_lean().join("Init/Prelude.olean");
     // SAFETY: as in `a_constant_defined_twice_names_the_module_importing_it_second`.
@@ -461,10 +460,6 @@ fn the_names_an_earlier_module_took_are_noted() {
             let const2mod = lean_ctor_get(lean_ctor_get(r, 0), 0);
             taken_in(const2mod as usize).map(|t| t.to_vec())
         };
-        let twice = |r| {
-            let constants = lean_ctor_get(lean_ctor_get(lean_ctor_get(r, 0), 1), 0);
-            twice_in(constants as usize).map(|t| t.to_vec())
-        };
         let name = |module, i, by| Taken {
             module,
             by,
@@ -474,11 +469,9 @@ fn the_names_an_earlier_module_took_are_noted() {
         let names = [name(1, 0, 0), name(2, 3, 0), name(2, 1, 1)];
         assert!(names.iter().all(|t| !t.name.is_anonymous()));
         assert_eq!(taken(r), Some(names.to_vec()));
-        assert_eq!(twice(r), Some(vec![name(1, theorem, 0)]));
         lean_dec(r);
         let r = maps(array(&[empty, array(&[at(1)]), array(&[at(4)])]));
         assert_eq!(taken(r), None);
-        assert_eq!(twice(r), Some(vec![name(1, theorem, 0)]));
         lean_dec(r);
     }
 }

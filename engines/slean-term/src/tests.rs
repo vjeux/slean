@@ -26,39 +26,6 @@ fn names_hash_like_lean() {
     ));
 }
 
-/// spec 014 FR102: a name as a module of the import means it is no other name of a store, whatever that name's last part is, and the same
-/// one each time; it's shown as the name before it, and no row of a file is one.
-#[test]
-fn a_name_of_a_module_s_own_is_no_other() {
-    let store = Store::new();
-    let mut b = store.builder();
-    let x = b.mk_name_from_dotted("a.x");
-    let [of_2, of_3] = [2, 3].map(|m| b.mk_name_of(x, m));
-    let all = [
-        x,
-        of_2,
-        of_3,
-        b.mk_name_num(x, 2),
-        b.mk_name_num(x, 3),
-        b.mk_name_from_dotted("a.x.«2»"),
-        b.mk_name_num_of_limbs(x, &[2, 1]),
-        b.mk_name_of(of_2, 3),
-    ];
-    for (i, a) in all.iter().enumerate() {
-        assert!(!all[..i].contains(a), "{i}");
-    }
-    assert_eq!((b.mk_name_of(x, 2), b.mk_name_of(x, 3)), (of_2, of_3));
-    assert_eq!(b.name_to_string(of_2), "a.x");
-    let NameView::Num(p, NameNumber::Of(2)) = b.name_view(of_2) else {
-        panic!("{:?}", b.name_view(of_2));
-    };
-    assert_eq!(p, x);
-    // (a constant of that name is another one to every table)
-    let [e, f] = [x, of_2].map(|n| b.mk_const(n, LevelsId::EMPTY));
-    assert_ne!(e, f);
-    assert_eq!(b.mk_const(of_2, LevelsId::EMPTY), f);
-}
-
 /// spec 014 FR78: a name's number is any natural number. Numbers from 2^64 on are other names than
 /// the same numbers cut to 64 bits and than the strings of their digits; Lean hashes them all as 17.
 #[test]
