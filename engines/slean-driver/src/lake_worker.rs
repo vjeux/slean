@@ -202,9 +202,8 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
                 Err(why) => slean_base::logln!("lake-worker", "decline {file} {why}"),
             }
             // spec 044 OQ2: what a session leaves behind stays, as a worker's imports did
-            let retire = ran.is_ok()
-                && anon_rss_mib() > rss_budget_mib()
-                && !retiring.swap(true, Ordering::AcqRel);
+            let full = || anon_rss_mib() > rss_budget_mib() || slean_base::mem::few_mappings_left();
+            let retire = ran.is_ok() && full() && !retiring.swap(true, Ordering::AcqRel);
             answer(&out, &id, ran, retire);
             // spec 044 FR47 (a worker that retires frees everything as it ends)
             while !retiring.load(Ordering::Acquire) && slean_rt::session::free_an_ended_session() {}
@@ -483,10 +482,10 @@ pub fn run_in_process(
         .find(|a| a.ends_with(".lean"))
         .map(String::as_str)
         .unwrap_or("");
-    if slean_base::mem::half_of_the_mappings() {
+    if slean_base::mem::few_mappings_left() {
         slean_base::logln!(
             "lake-worker",
-            "in-process decline {file}: too many threads for one process"
+            "in-process decline {file}: few mappings are left to the process"
         );
         return None;
     }

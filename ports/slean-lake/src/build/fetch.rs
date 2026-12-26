@@ -208,6 +208,12 @@ fn is_lakes_own(facet: &Name, here: &Obj, lakes: &Obj) -> bool {
     of(here).zip(of(lakes)).is_some_and(|(a, b)| a.ptr_eq(b))
 }
 
+/// [`is_lakes_own`] in the workspace of the build context `ctx`.
+pub(crate) fn is_lakes(facet: &Name, ctx: &Obj) -> bool {
+    let lakes = crate::build::init_facets::init_facet_configs();
+    is_lakes_own(facet, field(field(ctx, 1), 6), &lakes)
+}
+
 /// Whether the target on top of `stack` and the one whose making asks for it are both facets of Lake's own, by `is_own`.
 ///
 /// What such a facet gives has no job in it (`no_facet_of_lakes_own_gives_a_job`), and its making waits for no job but those that it began or
@@ -221,6 +227,20 @@ fn is_among_lakes_own(stack: &Obj, is_own: impl Fn(&Name) -> bool) -> bool {
     let mut last = keys_of(stack).iter();
     let mut next_is = || last.next().is_some_and(is_own);
     next_is() && next_is()
+}
+
+/// The job of `key` that `store` has.
+fn job_in(store: &Store, key: &Obj) -> Option<Obj> {
+    let map = st_ref_get_f(store.as_obj());
+    let found = slean_rt::containers::tree_map::raw::get_entry(&key_cmp, &map, key);
+    found.map(|(_, job)| job.clone())
+}
+
+/// Puts `job` into `store` as the one of `key`.
+fn put_job(store: &Store, key: Obj, job: Obj) {
+    let map = st_ref_take_f(store.as_obj());
+    let map = slean_rt::containers::tree_map::raw::insert(&key_cmp, map, key, job);
+    let _ = st_ref_put_f(store.as_obj(), map);
 }
 
 /// `fetchOrCreate key create` in `FetchM`: the store's job of the key, else `create` run and its
@@ -243,18 +263,9 @@ fn fetch_or_create(
     log: Obj,
 ) -> Obj {
     use crate::build::creating::Got;
-    let r = store.as_obj();
-    let find = || {
-        let map = st_ref_get_f(r);
-        let found = slean_rt::containers::tree_map::raw::get_entry(&key_cmp, &map, &key);
-        found.map(|(_, job)| job.clone())
-    };
+    let find = || job_in(store, &key);
     let done = find().filter(crate::build::job_monad::is_done);
-    let is_own = |facet: &Name| {
-        let lakes = crate::build::init_facets::init_facet_configs();
-        is_lakes_own(facet, field(field(ctx, 1), 6), &lakes)
-    };
-    if done.is_none() || !is_among_lakes_own(stack, is_own) {
+    if done.is_none() || !is_among_lakes_own(stack, |facet| is_lakes(facet, ctx)) {
         note_asked(stack, store);
     }
     if let Some(job) = done {
@@ -271,11 +282,7 @@ fn fetch_or_create(
         |res| {
             let c = res.ctor().expect("an EResult");
             if c.tag() == 0 {
-                let job = c.field(0).clone();
-                let map = st_ref_take_f(r);
-                let map =
-                    slean_rt::containers::tree_map::raw::insert(&key_cmp, map, key.clone(), job);
-                let _ = st_ref_put_f(r, map);
+                put_job(store, key.clone(), c.field(0).clone());
             }
         },
     );
@@ -470,6 +477,27 @@ pub(crate) fn fetch_content(
         };
         fetch_or_create(key, create, stack, store, ctx, log)
     })
+}
+
+/// What slean keeps in `store`, named `what`, and what goes with it: `make`'s, the first time that somebody asks. (The value of a job that's
+/// done, of no package's.)
+pub(crate) fn kept_in(store: &Store, what: &str, make: impl FnOnce() -> Obj) -> Obj {
+    use crate::build::creating::Got;
+    let name = [BESIDE, what]
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)));
+    let of = Name::anonymous().into_obj();
+    let key = Obj::new_ctor(3, [of, name.into_obj()], 0).finish();
+    let find = || job_in(store, &key);
+    let job = find().unwrap_or_else(|| {
+        let made = || job_pure(Obj::boxed(0), make());
+        let put = |job: &Obj| put_job(store, key.clone(), job.clone());
+        match CREATING.find_or_create(created_as(store, &key), None, find, made, put) {
+            Got::Found(job) | Got::Created(job) => job,
+        }
+    });
+    let task = lean_types::Task::<Obj>::cast_ref(field(&job, 0));
+    field(task.try_get().expect("a job that's done"), 0).clone()
 }
 
 /// The key as a cycle's message names it: the facet, for one [`fetch_beside`] keeps beside it.
@@ -781,6 +809,38 @@ mod tests {
             crate::build::creating::Got::Found(true)
         );
         assert!(!waited, "until the other fetch was done");
+    }
+
+    /// spec 031 FR143: what slean keeps in a build's store is one for all who ask there, however many at once, and each store has its
+    /// own. No job of that key is a target's: a lakefile can't write its name.
+    #[test]
+    fn what_is_kept_in_a_store_is_one() {
+        let new = || {
+            let store = lean_obj::monad::LeanRef::alloc(Obj::boxed(1))
+                .as_obj()
+                .clone();
+            lean_obj::Shared::new(store)
+        };
+        let made = std::sync::atomic::AtomicUsize::new(0);
+        let kept = |store: &Obj, what: &str| {
+            let make = || {
+                made.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                name("kept")
+            };
+            kept_in(Store::cast_ref(store), what, make).addr()
+        };
+        let (one, other) = (new(), new());
+        let at = slean_base::sync::scope(|s| {
+            let all: Vec<_> = (0..8).map(|_| s.spawn(|| kept(one.get(), "a"))).collect();
+            all.into_iter()
+                .map(|t| t.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        assert!(at.iter().all(|a| *a == at[0]));
+        assert_eq!(made.load(std::sync::atomic::Ordering::Relaxed), 1);
+        assert_ne!(kept(one.get(), "b"), at[0]);
+        assert_ne!(kept(other.get(), "a"), at[0]);
+        assert_eq!(kept(one.get(), "a"), at[0]);
     }
 
     /// spec 031 FR142: that nobody notes who asks is for Lake's own facets alone: neither for a target, nor for a facet of a lakefile's, whether
