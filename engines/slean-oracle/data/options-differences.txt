@@ -15,8 +15,7 @@ made_terms.lean pp.exprSizes=true  # the same
 
 # A question that slean's compiler asks of its own (spec 023 FR130), whether another module's copy of a function is right for a call, has the
 # file's limit of rounds. Where that's too low for an answer, the call gets a copy of its own, and that takes a round more. (By default none does.)
-~tc_cache_fvar_norm_let.lean compiler.maxRecSpecialize=1  # `logInfo` in `MetaM`: so in files that have one
-made_commands.lean compiler.maxRecSpecialize=1  # the same
+made_commands.lean compiler.maxRecSpecialize=1  # `logInfo` in `MetaM`: so in files that have one
 made_limits.lean compiler.maxRecSpecialize=1  # the same
 
 # Not known why yet, or not repaired (frontend, Dec 25, 2026).
