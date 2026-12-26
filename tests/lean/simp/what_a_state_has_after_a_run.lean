@@ -32,15 +32,17 @@ run_elab
     "(fun x : Nat => f x) 2 = g 2", "∀ n, 0 < n → f n = 0", "(f 1, f 1, g 1)"].mapM term
   let ctx ← context
   let methods := Simp.mkDefaultMethodsCore #[(← Simp.getSimprocs)]
+  -- (Each with nothing in `Meta`'s caches: what they have of the run before is another matter.)
+  let run {α : Type} (k : MetaM α) : MetaM α := do modifyThe Meta.State ({ · with cache := {} }); k
   for e in terms do
     let before := (← getNGen).idx
-    let (r, s) ← Simp.mainCore e ctx {} methods
-    let (r', s') ← Simp.mainCore e ctx s methods
-    let (r'', st) ← Simp.main e ctx {} methods
-    let (r3, st3) ← Meta.simp e ctx #[(← Simp.getSimprocs)]
-    let (d, ds) ← Simp.dsimpMainCore e ctx {} methods
-    let (d', dst) ← Simp.dsimpMain e ctx {} methods
-    let (d3, dst3) ← Meta.dsimp e ctx #[(← Simp.getSimprocs)]
+    let (r, s) ← run <| Simp.mainCore e ctx {} methods
+    let (r', s') ← run <| Simp.mainCore e ctx s methods
+    let (r'', st) ← run <| Simp.main e ctx {} methods
+    let (r3, st3) ← run do Meta.simp e ctx #[(← Simp.getSimprocs)]
+    let (d, ds) ← run <| Simp.dsimpMainCore e ctx {} methods
+    let (d', dst) ← run <| Simp.dsimpMain e ctx {} methods
+    let (d3, dst3) ← run do Meta.dsimp e ctx #[(← Simp.getSimprocs)]
     logInfo m!"{r.expr}\n{counts s}\nagain: {counts s'}, {r'.expr == r.expr}\nmain: {ofStats st}, {r''.expr == r.expr}\n{""
       }simp: {ofStats st3}, {r3.expr == r.expr}\ndsimpMainCore: {counts ds}\ndsimpMain: {ofStats dst}, {d' == d}\n{""
       }dsimp: {ofStats dst3}, {d3 == d}, {(← getNGen).idx - before} names"

@@ -2542,8 +2542,10 @@ slean-kernel-lean	nbe_bridge	ACTIVE_META_KVT	thread-local	thread	the state of th
 slean-kernel-lean	nbe_bridge	META_LOCALS	thread-local	thread	the constants this thread's Meta checker overlay loaded, cleared when a check starts on another overlay (meta_locals_follow_overlay) and taken by the next question on the same overlay, which checks each one's object (continue_session)
 slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the scratch decode's memo, emptied)
 slean-kernel-lean	nbe_bridge::drop_native_caches	ON	once	immutable	slean's own debug, log or tuning switch (`SLEAN_DEBUG=drop-native-caches`): read once from the process environment
+slean-lake	build::lake_workers	BEGAN	thread-local	thread	of the module that this thread runs: how often fewer were allowed as it got its slot (spec 031 FR144); set with the slot, cleared with it
 slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR29: a bool flag set and restored across one out-of-process compile_c call (holds no Lean objects)
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
+slean-lake	build::lake_workers::lean_runner	SLOT	thread-local	thread	the slot of this runner's module (spec 031 FR66), given back as the module ends
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
 slean-lake	build::native_slean::own_lean	E	once	immutable	whose `lean` the toolchain has, asked once, before any session
 slean-lake	build::signals::end_at_signals	INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)

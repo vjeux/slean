@@ -334,11 +334,11 @@ impl EGraphSlot {
     }
 
     /// Reverses the proof-forest path from `start` to its tree root in both `core` and `proofs`.
-    /// Returns any overwritten proof to drop outside the borrow.
-    pub(crate) fn invert_trans(&mut self, start: NodeId) -> Option<Expr> {
-        let chain = self.core.invert_trans(start);
+    /// Returns any overwritten proof to drop outside the borrow; nothing changes where the path comes to a term without an `ENode`.
+    pub(crate) fn invert_trans(&mut self, start: NodeId) -> Result<Option<Expr>, NodeId> {
+        let chain = self.core.invert_trans(start)?;
         if chain.len() <= 1 {
-            return self.proofs[start.0 as usize].take();
+            return Ok(self.proofs[start.0 as usize].take());
         }
         // Shift `proofs[chain[i]] = proofs[chain[i - 1]]` back-to-front, leaving `chain[0]` None.
         let mut dropped = self.proofs[chain[chain.len() - 1].0 as usize].take();
@@ -349,7 +349,7 @@ impl EGraphSlot {
                 dropped = prev;
             }
         }
-        dropped
+        Ok(dropped)
     }
 
     /// `registerParent`: `parent` in the parents of `child`'s root.
@@ -396,6 +396,50 @@ impl EGraphSlot {
             Term::Node(id) => &self.exprs[id.0 as usize],
             Term::Unint(e) => e,
         }
+    }
+
+    /// What the core's walk `r` gives, or the term without an `ENode` that it ended at ([`EGraphCore::known`]).
+    pub(crate) fn ended<T>(&self, r: Result<T, NodeId>) -> Result<T, Expr> {
+        r.map_err(|absent| self.exprs[absent.0 as usize].clone())
+    }
+
+    /// `getENode e`: the node of `e`, or `e`, for the error that it has none.
+    pub(crate) fn node(&self, e: &Expr) -> Result<NodeId, Expr> {
+        let id = self.core.find(e.as_obj().addr());
+        id.ok_or_else(|| e.clone())
+    }
+
+    /// `getENode n.root` for the node `n`.
+    pub(crate) fn root(&self, n: NodeId) -> Result<NodeId, Expr> {
+        self.ended(self.core.known(self.core.root_of(n)))
+    }
+
+    /// The class of `e`, from there on; `e` alone, as an `Err`, if it has no node.
+    fn class_of(&self, e: &Expr) -> impl Iterator<Item = Result<NodeId, Expr>> + '_ {
+        let start = self.node(e);
+        let absent = start.clone().err().map(Err);
+        let class = start.into_iter().flat_map(|id| self.core.class(id));
+        class.map(|id| self.ended(id)).chain(absent)
+    }
+
+    /// `getAppsOf p`: `p` itself, if it's a constant with a node, or what `appMap` has under its head, the newest first; a term there that
+    /// has no node is an `Err`.
+    fn apps_of(&self, p: &Expr) -> impl Iterator<Item = Result<NodeId, Expr>> + '_ {
+        let (constant, apps) = match p.view() {
+            ExprView::Const { .. } => (self.core.find(p.as_obj().addr()), None),
+            _ => {
+                let key = HeadIndexKey::new(crate::core::head_index::to_head_index(p.clone()));
+                (None, self.app_map.get(&key))
+            }
+        };
+        let apps = apps.into_iter().flat_map(|a| a.terms.iter().rev());
+        let node = |t| self.node_of_term(t).ok_or_else(|| self.term(t).clone());
+        constant.map(Ok).into_iter().chain(apps.map(node))
+    }
+
+    /// Whether E-matching tries the node at all: `n.heqProofs || n.isCongrRoot`.
+    fn is_tried(&self, id: NodeId) -> bool {
+        self.core.node(id).has_flag(node_flag::HEQ_PROOFS) || self.core.is_congr_root(id)
     }
 
     /// The node of the term `t`, if it has one now.
@@ -844,18 +888,6 @@ pub(crate) fn goal_exprs_array(goal: &Goal) -> PersistentArray<Expr> {
     })
 }
 
-/// Fast zero-ENode helper: returns `(root_expr, solver_terms)` for `e`'s equivalence class root.
-pub(crate) fn root_solver_terms(g: &mut GoalM<'_>, e: &Expr) -> Option<(Expr, SolverTerms)> {
-    with_goal_egraph_ref(g, |eg| {
-        let id = eg.core.find(e.as_obj().addr())?;
-        let r = eg.core.root_of(id);
-        Some((
-            eg.exprs[r.0 as usize].clone(),
-            eg.solver_terms[r.0 as usize].clone(),
-        ))
-    })
-}
-
 /// Sets the solver terms of `e`, if it has a node.
 pub(crate) fn set_solver_terms(g: &mut GoalM<'_>, e: &Expr, terms: SolverTerms) {
     let addr = e.as_obj().addr();
@@ -871,16 +903,16 @@ pub(crate) fn set_solver_terms(g: &mut GoalM<'_>, e: &Expr, terms: SolverTerms) 
 pub(crate) fn proof_step(
     g: &mut GoalM<'_>,
     e: &Expr,
-) -> Option<(Option<Expr>, Option<Expr>, bool)> {
+) -> Result<(Option<Expr>, Option<Expr>, bool), Expr> {
     with_goal_egraph_ref(g, |eg| {
-        let id = eg.core.find(e.as_obj().addr())?;
+        let id = eg.node(e)?;
         let d = eg.core.node(id);
         let target = d
             .target
             .is_some()
             .then(|| eg.exprs[d.target.0 as usize].clone());
         let proof = eg.proofs[id.0 as usize].clone();
-        Some((target, proof, d.has_flag(node_flag::FLIPPED)))
+        Ok((target, proof, d.has_flag(node_flag::FLIPPED)))
     })
 }
 
@@ -954,180 +986,86 @@ pub(crate) fn mark_theorem_instance(
     with_egraph_mut(g, |eg| eg.add_instance(key, proof, assignment))
 }
 
-/// Zero-`ENode`, zero-`List` candidate filter for `EMatch.main`: returns `(app, generation)` for
-/// every app matching `p`'s head with `(heqProofs || self == congr) && (!useMT || mt == gmt)` in
-/// newest-first order.
+/// The terms that one of E-matching's walks tries, each with its generation; and the term without an `ENode` that the walk came to, if it
+/// did: Lean's throws there, once it has done all that it does with those before.
+pub(crate) type Candidates = (SmallVec<[(Expr, u64); 4]>, Result<(), Expr>);
+
+/// Those of `nodes` that `is_one` holds of.
+fn candidates(
+    eg: &EGraphSlot,
+    mut nodes: impl Iterator<Item = Result<NodeId, Expr>>,
+    is_one: impl Fn(NodeId, &ENodeData, &Expr) -> bool,
+) -> Candidates {
+    let mut out = SmallVec::new();
+    let end = nodes.try_for_each(|id| {
+        let id = id?;
+        let (d, e) = (eg.core.node(id), &eg.exprs[id.0 as usize]);
+        if is_one(id, d, e) {
+            out.push((e.clone(), d.generation));
+        }
+        Ok(())
+    });
+    (out, end)
+}
+
+/// Those that `EMatch.main` tries for the pattern `p`.
 pub(crate) fn ematch_main_candidates(
     g: &mut GoalM<'_>,
     p: &Expr,
     use_mt: bool,
     gmt: u32,
-) -> Vec<(Expr, u64)> {
-    if matches!(p.view(), ExprView::Const { .. }) {
-        let addr = p.as_obj().addr();
-        return with_goal_egraph_ref(g, |eg| {
-            let Some(id) = eg.core.find(addr) else {
-                return Vec::new();
-            };
-            let d = eg.core.node(id);
-            if (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) && (!use_mt || d.mt == gmt) {
-                vec![(eg.exprs[id.0 as usize].clone(), d.generation)]
-            } else {
-                Vec::new()
-            }
-        });
-    }
-    let hk = HeadIndexKey::new(crate::core::head_index::to_head_index(p.clone()));
+) -> Candidates {
     with_goal_egraph_ref(g, |eg| {
-        let Some(apps) = eg.app_map.get(&hk) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        for t in apps.terms.iter().rev() {
-            let Some(id) = eg.node_of_term(t) else {
-                continue;
-            };
-            let d = eg.core.node(id);
-            if (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) && (!use_mt || d.mt == gmt) {
-                out.push((eg.exprs[id.0 as usize].clone(), d.generation));
-            }
-        }
-        out
+        candidates(eg, eg.apps_of(p), |id, d, _| {
+            eg.is_tried(id) && (!use_mt || d.mt == gmt)
+        })
     })
 }
 
-/// Zero-`ENode`, zero-`List` candidate filter for `EMatch.processContinue`: returns
-/// `(app, generation)` for apps matching `p`'s head with `generation < max_gen` and
-/// `(heqProofs || self == congr)` in newest-first order.
-pub(crate) fn ematch_continue_candidates(
-    g: &mut GoalM<'_>,
-    p: &Expr,
-    max_gen: u64,
-) -> Vec<(Expr, u64)> {
-    if matches!(p.view(), ExprView::Const { .. }) {
-        let addr = p.as_obj().addr();
-        return with_goal_egraph_ref(g, |eg| {
-            let Some(id) = eg.core.find(addr) else {
-                return Vec::new();
-            };
-            let d = eg.core.node(id);
-            if d.generation < max_gen && (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) {
-                vec![(eg.exprs[id.0 as usize].clone(), d.generation)]
-            } else {
-                Vec::new()
-            }
-        });
-    }
-    let hk = HeadIndexKey::new(crate::core::head_index::to_head_index(p.clone()));
+/// Those that `EMatch.processContinue` tries for the pattern `p`.
+pub(crate) fn ematch_continue_candidates(g: &mut GoalM<'_>, p: &Expr, max_gen: u64) -> Candidates {
     with_goal_egraph_ref(g, |eg| {
-        let Some(apps) = eg.app_map.get(&hk) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        for t in apps.terms.iter().rev() {
-            let Some(id) = eg.node_of_term(t) else {
-                continue;
-            };
-            let d = eg.core.node(id);
-            if d.generation < max_gen && (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == id) {
-                out.push((eg.exprs[id.0 as usize].clone(), d.generation));
-            }
-        }
-        out
+        candidates(eg, eg.apps_of(p), |id, d, _| {
+            d.generation < max_gen && eg.is_tried(id)
+        })
     })
 }
 
-/// Zero-`ENode` equivalence-class candidate scan for `EMatch.processMatch`: walks `e`'s circular
-/// `next` ring in pure `u32`s and returns only nodes matching `isCandidate(n, p_fn, num_args, max_gen)`.
+/// Those that `EMatch.processMatch` tries: `isCandidate n pFn numArgs maxGen`.
 pub(crate) fn ematch_eqc_candidates(
     g: &mut GoalM<'_>,
     e: &Expr,
     p_fn: &Expr,
     num_args: usize,
     max_gen: u64,
-) -> SmallVec<[(Expr, u64); 4]> {
-    let addr = e.as_obj().addr();
+) -> Candidates {
     with_goal_egraph_ref(g, |eg| {
-        let mut out = SmallVec::new();
-        let Some(start) = eg.core.find(addr) else {
-            return out;
-        };
-        let mut cur = start;
-        loop {
-            let d = eg.core.node(cur);
-            if d.generation < max_gen && (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == cur) {
-                let expr = &eg.exprs[cur.0 as usize];
-                if app_num_args_ref(expr) == num_args
-                    && crate::grind::e_match::eqv_functions(p_fn, app_fn_ref(expr))
-                {
-                    out.push((expr.clone(), d.generation));
-                }
-            }
-            cur = d.next;
-            if cur == start {
-                break;
-            }
-        }
-        out
+        candidates(eg, eg.class_of(e), |id, d, e| {
+            d.generation < max_gen
+                && eg.is_tried(id)
+                && app_num_args_ref(e) == num_args
+                && crate::grind::e_match::eqv_functions(p_fn, app_fn_ref(e))
+        })
     })
 }
 
-/// Zero-`ENode` equivalence-class scan for `EMatch.processOffset`: walks `e`'s circular `next` ring
-/// and returns `(expr, generation)` for every node with `generation < max_gen`.
-pub(crate) fn ematch_offset_candidates(
-    g: &mut GoalM<'_>,
-    e: &Expr,
-    max_gen: u64,
-) -> SmallVec<[(Expr, u64); 8]> {
-    let addr = e.as_obj().addr();
+/// Those that `EMatch.processOffset` tries.
+pub(crate) fn ematch_offset_candidates(g: &mut GoalM<'_>, e: &Expr, max_gen: u64) -> Candidates {
     with_goal_egraph_ref(g, |eg| {
-        let mut out = SmallVec::new();
-        let Some(start) = eg.core.find(addr) else {
-            return out;
-        };
-        let mut cur = start;
-        loop {
-            let d = eg.core.node(cur);
-            if d.generation < max_gen {
-                out.push((eg.exprs[cur.0 as usize].clone(), d.generation));
-            }
-            cur = d.next;
-            if cur == start {
-                break;
-            }
-        }
-        out
+        candidates(eg, eg.class_of(e), |_, d, _| d.generation < max_gen)
     })
 }
 
-/// Zero-`ENode` scan of `false`'s equivalence class for `EMatch.matchEqBwdPat`: returns
-/// `(expr, generation)` for every node with `(heqProofs || self == congr) && (!useMT || mt == gmt)`.
+/// Those that `EMatch.matchEqBwdPat` tries, of `False`'s class: `(heqProofs || isCongrRoot) && (!useMT || mt == gmt)`.
 pub(crate) fn ematch_bwd_eq_candidates(
     g: &mut GoalM<'_>,
     false_e: &Expr,
     use_mt: bool,
     gmt: u32,
-) -> Vec<(Expr, u64)> {
-    let addr = false_e.as_obj().addr();
+) -> Candidates {
     with_goal_egraph_ref(g, |eg| {
-        let mut out = Vec::new();
-        let Some(start) = eg.core.find(addr) else {
-            return out;
-        };
-        let mut cur = start;
-        loop {
-            let d = eg.core.node(cur);
-            if (d.has_flag(node_flag::HEQ_PROOFS) || d.congr == cur) && (!use_mt || d.mt == gmt) {
-                let expr = &eg.exprs[cur.0 as usize];
-                if app_num_args_ref(expr) == 3 {
-                    out.push((expr.clone(), d.generation));
-                }
-            }
-            cur = d.next;
-            if cur == start {
-                break;
-            }
-        }
-        out
+        candidates(eg, eg.class_of(false_e), |id, d, e| {
+            eg.is_tried(id) && (!use_mt || d.mt == gmt) && app_num_args_ref(e) == 3
+        })
     })
 }

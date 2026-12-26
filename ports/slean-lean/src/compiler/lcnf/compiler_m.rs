@@ -522,7 +522,12 @@ pub(crate) fn throw_error<T>(
     m: &mut CompilerM<'_>,
     msg: impl crate::core::rt::message::ToMessageData,
 ) -> Result<T, Exception> {
-    let msg = CompilerTrace(m).add_message_context(msg.to_message_data())?;
+    let msg = msg.to_message_data();
+    // (what's done beside Lean's work says no error of its own, and a context has all that's declared)
+    let msg = match crate::compiler::lcnf::arena::steps::is_aside() {
+        true => msg,
+        false => CompilerTrace(m).add_message_context(msg)?,
+    };
     Err(Exception::error(
         crate::core::rt::core_m::CoreOps::ref_(m.inner()),
         msg,

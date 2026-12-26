@@ -6,8 +6,9 @@
 //!
 //! Safe code over lean-types handles and lean-containers; entries from export!.
 
+use crate::grind::egraph_store::{EGraphSlot, NodeMeta, with_egraph_mut, with_goal_egraph_ref};
 use crate::grind::goal_types::{
-    get_enode, get_parents, get_root, has_same_type, is_congr_root, is_inconsistent,
+    get_parents, get_root, has_same_type, is_congr_root, is_inconsistent, known,
     mark_as_inconsistent,
 };
 use crate::grind::handles::{Res, core, is_tracing_enabled, meta, sym, trace_goal};
@@ -77,21 +78,11 @@ pub(crate) fn congr_table_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
 /// `invertTrans e` (private): the proof-forest path from `e` to its root reversed, so that `e`
 /// becomes the root of its tree.
 pub fn invert_trans(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    let addr = e.as_obj().addr();
-    let mut dropped: Option<Expr> = None;
-    let mut missing = false;
-    let _ = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
-        if let Some(id) = eg.core.find(addr) {
-            dropped = eg.invert_trans(id);
-        } else {
-            missing = true;
-        }
+    let dropped = with_egraph_mut(g, |eg| {
+        let dropped = eg.invert_trans(eg.node(e)?);
+        eg.ended(dropped)
     });
-    drop(dropped);
-    if missing {
-        let _ = get_enode(g, e)?;
-    }
-    Ok(())
+    known(g, dropped).map(drop)
 }
 
 /// `isCongrRelevant parent` (private): an application or an arrow.
@@ -217,17 +208,11 @@ pub fn update_mt(g: &mut GoalM<'_>, root: &Expr) -> Res<()> {
     let gmt = g.with_state(|goal| goal.to_goal_state().ematch().gmt().clone());
     let gmt_u32 = gmt.to_u64().unwrap_or(u32::MAX as u64) as u32;
     let addr = root.as_obj().addr();
-    let absent = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
-        let id = eg.core.find(addr)?;
-        let absent = eg.core.update_mt(id, gmt_u32)?;
-        Some(eg.exprs[absent.0 as usize].clone())
+    let end = with_egraph_mut(g, |eg| {
+        let end = eg.core.find(addr).map(|id| eg.core.update_mt(id, gmt_u32));
+        eg.ended(end.unwrap_or(Ok(())))
     });
-    expect_node(g, absent)
-}
-
-/// `getENode`'s error for a term the store found to have none.
-fn expect_node(g: &mut GoalM<'_>, absent: Option<Expr>) -> Res<()> {
-    absent.map_or(Ok(()), |e| get_enode(g, &e).map(drop))
+    known(g, end)
 }
 
 /// `Expr.isTrue e`: `True` after `cleanupAnnotations`.
@@ -333,13 +318,11 @@ fn add_eq_go_arena(
     let mut removed_for_trace: Vec<Expr> = Vec::new();
 
     let proof_clone = proof.clone();
-    let absent = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+    let end = with_egraph_mut(g, |eg| {
         let collect_fn_roots =
-            |eg: &crate::grind::egraph_store::EGraphSlot, root_id: NodeId, out: &mut Vec<Expr>| {
-                let mut members = Vec::new();
-                eg.core.eqc_members(root_id, &mut members);
-                for id in members {
-                    let mut f = &eg.exprs[id.0 as usize];
+            |eg: &EGraphSlot, root_id: NodeId, out: &mut Vec<Expr>| -> Result<(), Expr> {
+                for id in eg.core.class(root_id) {
+                    let mut f = &eg.exprs[eg.ended(id)?.0 as usize];
                     while let ExprView::App { r#fn, .. } = f.view() {
                         f = r#fn;
                     }
@@ -354,9 +337,20 @@ fn add_eq_go_arena(
                         out.push(root_e.clone());
                     }
                 }
+                Ok(())
             };
+        let collect_lambdas = |eg: &EGraphSlot, root_id: NodeId, out: &mut Vec<Expr>| {
+            for id in eg.core.class(root_id) {
+                let e = &eg.exprs[eg.ended(id)?.0 as usize];
+                if matches!(e.view(), ExprView::Lam { .. }) {
+                    out.push(e.clone());
+                }
+            }
+            Ok::<_, Expr>(())
+        };
 
-        dropped_proofs.0 = eg.invert_trans(lhs_id);
+        let dropped = eg.invert_trans(lhs_id);
+        dropped_proofs.0 = eg.ended(dropped)?;
         let ln = eg.core.node_mut(lhs_id);
         ln.target = rhs_id;
         ln.set_flag(node_flag::FLIPPED, flipped);
@@ -366,38 +360,23 @@ fn add_eq_go_arena(
         lhs_root_expr = eg.exprs[lhs_root_id.0 as usize].clone();
         rhs_root_expr = eg.exprs[rhs_root_id.0 as usize].clone();
 
+        // The lambdas of both classes, then the functions' roots, before `update_roots` changes `lhs`'s: Lean's order.
         if lhs_root.has_lambdas {
-            let mut members = Vec::new();
-            eg.core.eqc_members(lhs_root_id, &mut members);
-            for id in members {
-                let e = &eg.exprs[id.0 as usize];
-                if matches!(e.view(), ExprView::Lam { .. }) {
-                    lams1_vec.push(e.clone());
-                }
-            }
-            if !lams1_vec.is_empty() {
-                collect_fn_roots(eg, rhs_root_id, &mut fns1_vec);
-            }
+            collect_lambdas(eg, lhs_root_id, &mut lams1_vec)?;
         }
         if rhs_root.has_lambdas {
-            let mut members = Vec::new();
-            eg.core.eqc_members(rhs_root_id, &mut members);
-            for id in members {
-                let e = &eg.exprs[id.0 as usize];
-                if matches!(e.view(), ExprView::Lam { .. }) {
-                    lams2_vec.push(e.clone());
-                }
-            }
-            if !lams2_vec.is_empty() {
-                // Must run BEFORE `update_roots` rewrites `lhs`'s class roots to `rhs_root_id`!
-                collect_fn_roots(eg, lhs_root_id, &mut fns2_vec);
-            }
+            collect_lambdas(eg, rhs_root_id, &mut lams2_vec)?;
+        }
+        if !lams1_vec.is_empty() {
+            collect_fn_roots(eg, rhs_root_id, &mut fns1_vec)?;
+        }
+        if !lams2_vec.is_empty() {
+            collect_fn_roots(eg, lhs_root_id, &mut fns2_vec)?;
         }
 
         // Remove congruence-root parents of `lhs_root` from `congr_table`.
-        if let Some(absent) = eg.core.remove_parents(lhs_root_id, &mut parent_ids) {
-            return Some(eg.exprs[absent.0 as usize].clone());
-        }
+        let removed = eg.core.remove_parents(lhs_root_id, &mut parent_ids);
+        eg.ended(removed)?;
         parent_exprs.reserve(parent_ids.len());
         for &pid in &parent_ids {
             let pe = eg.exprs[pid.0 as usize].clone();
@@ -410,11 +389,11 @@ fn add_eq_go_arena(
             parent_exprs.push(pe);
         }
 
-        eg.core.update_roots(lhs_id, rhs_root_id, false_addr);
-        None
+        let end = eg.core.update_roots(lhs_id, rhs_root_id, false_addr);
+        eg.ended(end)
     });
     drop(dropped_proofs);
-    expect_node(g, absent)?;
+    known(g, end)?;
 
     if tracing_parent {
         for p in removed_for_trace.iter().rev() {
@@ -454,12 +433,8 @@ fn add_eq_go_arena(
     let mut need_solver_merge = false;
     let mut solver_roots: Option<(ENode, ENode)> = None;
     crate::grind::egraph_store::with_egraph_mut(g, |eg| {
-        let mut members = Vec::new();
-        eg.core.eqc_members(lhs_id, &mut members);
-        to_propagate_down.reserve(members.len());
-        for id in members {
-            to_propagate_down.push(eg.exprs[id.0 as usize].clone());
-        }
+        let class = eg.core.class(lhs_id).flatten();
+        to_propagate_down.extend(class.map(|id| eg.exprs[id.0 as usize].clone()));
         eg.core
             .merge_classes(lhs_root_id, rhs_root_id, rhs_root.congr, is_heq);
         let has_r = !matches!(
@@ -498,16 +473,16 @@ fn add_eq_go_arena(
     let inconsistent_now = is_inconsistent(g)?;
     let gmt = g.with_state(crate::grind::goal_types::gmt);
     parent_ids.reverse();
-    let absent = crate::grind::egraph_store::with_egraph_mut(g, |eg| {
+    let end = with_egraph_mut(g, |eg| {
         eg.core.reset_parents_of(lhs_root_id);
         eg.copy_parents_to(&parent_ids, rhs_root_id);
         if inconsistent_now {
-            return None;
+            return Ok(());
         }
-        let absent = eg.core.update_mt(rhs_root_id, gmt)?;
-        Some(eg.exprs[absent.0 as usize].clone())
+        let end = eg.core.update_mt(rhs_root_id, gmt);
+        eg.ended(end)
     });
-    expect_node(g, absent)?;
+    known(g, end)?;
 
     if !inconsistent_now && !is_inconsistent(g)? {
         // Iterate parents in newest-first order (matching `List.cons` order of `ParentSet`).
@@ -538,28 +513,9 @@ fn add_eq_go_arena(
     boxed
 )]
 pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
-    let info = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
-        use crate::grind::egraph_store::NodeMeta;
-        let lid = eg.core.find(lhs.as_obj().addr())?;
-        let rid = eg.core.find(rhs.as_obj().addr())?;
-        let lroot = eg.core.root_of(lid);
-        let rroot = eg.core.root_of(rid);
-        Some((
-            lid,
-            rid,
-            NodeMeta::from_data(lroot, eg.core.node(lroot)),
-            NodeMeta::from_data(rroot, eg.core.node(rroot)),
-            eg.exprs[lroot.0 as usize].clone(),
-            eg.exprs[rroot.0 as usize].clone(),
-        ))
-    });
-    let Some((lid, rid, lrm, rrm, lroot_e, rroot_e)) = info else {
-        // The error for a term that has no node.
-        get_enode(g, &lhs)?;
-        get_enode(g, &rhs)?;
-        return Ok(());
-    };
-    if lrm.id == rrm.id {
+    let ids = with_goal_egraph_ref(g, |eg| Ok((eg.node(&lhs)?, eg.node(&rhs)?)));
+    let (lid, rid) = known(g, ids)?;
+    if with_goal_egraph_ref(g, |eg| eg.core.root_of(lid) == eg.core.root_of(rid)) {
         if is_tracing_enabled(g, CLS_DEBUG.get()) {
             let (a, b) = (pp_ref(g, &lhs)?, pp_ref(g, &rhs)?);
             trace_goal(g, CLS_DEBUG.get(), |_| {
@@ -581,6 +537,15 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
         };
         trace_goal(g, CLS_EQC.get(), |_| Ok(m!(eq.clone())))?;
     }
+    let roots = with_goal_egraph_ref(g, |eg| {
+        let root = |id| {
+            let root = eg.root(id)?;
+            let (d, e) = (eg.core.node(root), &eg.exprs[root.0 as usize]);
+            Ok((NodeMeta::from_data(root, d), e.clone()))
+        };
+        Ok((root(lid)?, root(rid)?))
+    });
+    let ((lrm, lroot_e), (rrm, rroot_e)) = known(g, roots)?;
     let mut value_inconsistency = false;
     let mut true_eq_false = false;
     if lrm.interpreted && rrm.interpreted {

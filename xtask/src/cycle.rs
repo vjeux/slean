@@ -105,9 +105,14 @@ const STATE: &str = "cat state.json 2>/dev/null || true";
 impl Store {
     /// Runs `line` in the directory, with `input` as its standard input: what it prints.
     fn sh(&self, line: &str, input: Stdio) -> Result<Vec<u8>, String> {
-        let line = format!("cd {} && {{ {line}; }}", quoted(&self.dir));
-        let there = self.by.iter().flat_map(|by| by.split(' '));
-        let words: Vec<&str> = there.chain(["sh", "-c", &line]).collect();
+        let mut line = format!("cd {} && {{ {line}; }}", quoted(&self.dir));
+        let there: Vec<&str> = self.by.iter().flat_map(|by| by.split(' ')).collect();
+        // (`ssh` makes one line of its arguments, which a shell there takes apart once more. Others hand them over as they are.)
+        let is_ssh = |program: &&str| Path::new(program).file_name().is_some_and(|n| n == "ssh");
+        if there.first().is_some_and(is_ssh) {
+            line = quoted(&line);
+        }
+        let words = [&there[..], &["sh", "-c", &line]].concat();
         let mut c = Command::new(words[0]);
         c.args(&words[1..]);
         let ran = c.stdin(input).stderr(Stdio::piped()).output();
@@ -142,8 +147,9 @@ impl Store {
             let part = format!("state.{}.part", std::process::id());
             let is = "$(cat state.json 2>/dev/null | sha256sum | cut -c1-64)";
             let line = format!(
-                "touch state.lock && p=$(mktemp {part}.XXXXXX) && cat > $p && exec 9<state.lock && flock 9 && \
+                "touch state.lock && p=$(mktemp {part}.XXXXXX) && {} && exec 9<state.lock && flock 9 && \
                  if [ \"{is}\" = {} ]; then mv $p state.json && echo changed; else rm $p; fi",
+                all_of_it(new.len()),
                 sha256(&was)
             );
             if self.sh(&line, as_input(&new)?)? == b"changed\n" {
@@ -155,14 +161,25 @@ impl Store {
 
     /// Puts the file `from` there as `to`, whole or not at all.
     fn put(&self, from: &Path, to: &str) -> Result<(), String> {
-        let file = std::fs::File::open(from).map_err(|e| format!("{}: {e}", from.display()))?;
+        let failed = |e: std::io::Error| format!("{}: {e}", from.display());
+        let file = std::fs::File::open(from).map_err(failed)?;
+        let bytes = file.metadata().map_err(failed)?.len() as usize;
         let (dir, to) = (Path::new(to).parent(), quoted(to));
         let dir = dir.map_or("".into(), |d| quoted(&d.to_string_lossy()));
         let line = format!(
-            "mkdir -p ./{dir} && p=$(mktemp ./{dir}/part.XXXXXX) && cat > $p && chmod 644 $p && mv $p {to}"
+            "mkdir -p ./{dir} && p=$(mktemp ./{dir}/part.XXXXXX) && {} && chmod 644 $p && mv $p {to}",
+            all_of_it(bytes)
         );
         self.sh(&line, file.into()).map(drop)
     }
+}
+
+/// The line that writes its input to `$p`, which is there already, and fails, without the file, where fewer than `bytes` came: whoever sends them may be cut off,
+/// and all that's seen of that here is an input that ends.
+fn all_of_it(bytes: usize) -> String {
+    format!(
+        "{{ cat > $p && [ $(wc -c < $p) = {bytes} ] || {{ rm $p; echo cut off >&2; false; }}; }}"
+    )
 }
 
 fn state_of(bytes: &[u8]) -> Result<State, String> {
@@ -522,6 +539,28 @@ impl Worker<'_> {
         texts.flat_map(|text| found_in(&text, &self.name)).collect()
     }
 
+    /// Runs `rows` on `commit` again, as `how` says, and gives what this run said of them: one that ends without a word, killed with all that it had started, has no
+    /// answer then, and not that of an earlier run, which stays in the record.
+    fn asks_again(
+        &self,
+        commit: &str,
+        rows: &[(String, Option<u64>)],
+        how: How,
+    ) -> Result<(Vec<(String, Said)>, Result<(), String>), String> {
+        let was = crate::checks::forget(&self.root, commit, rows)?;
+        let ended = self.checks.run(&self.root, rows, how);
+        let said = self.of(commit, rows);
+        was.put_back(&self.root, commit)?;
+        Ok((said, ended))
+    }
+
+    /// What the records of `commit` that lie here say of `rows`.
+    fn of(&self, commit: &str, rows: &[(String, Option<u64>)]) -> Vec<(String, Said)> {
+        let is_asked = |r: &str| rows.iter().any(|(row, _)| row == r);
+        let said = self.said(commit).into_iter();
+        said.filter(|(r, _)| is_asked(r)).collect()
+    }
+
     /// Checks a job's commit out, `head` from then on, and runs the checks on it: what each run said, and of `main` whether it builds.
     fn runs(
         &self,
@@ -580,10 +619,13 @@ impl Worker<'_> {
                 side_by_side: true,
                 again,
             };
-            let ended = self.checks.run(&self.root, &rows, how);
+            let (said, ended) = if again {
+                self.asks_again(commit, &rows, how)?
+            } else {
+                let ended = self.checks.run(&self.root, &rows, how);
+                (self.of(commit, &rows), ended)
+            };
             // (one that's wrong makes it end so, too: then the record says it)
-            let said = self.said(commit).into_iter();
-            let said = said.filter(|(r, _)| rows.iter().any(|(row, _)| row == r));
             found.extend(said);
             if let Err(e) = ended {
                 self.say(&e);
@@ -625,9 +667,8 @@ impl Worker<'_> {
                 side_by_side: false,
                 again: true,
             };
-            let ended = self.checks.run(&self.root, rows, how);
-            let said = self.said(commit).into_iter().find(|(r, _)| r == row);
-            match said {
+            let (said, ended) = self.asks_again(commit, rows, how)?;
+            match said.into_iter().next() {
                 Some(said) => found.push(said),
                 None => ended?,
             }
@@ -687,6 +728,8 @@ mod tests {
     /// that goes by random numbers with a file named after them, and the commit doesn't build with `bad-build`.
     struct Files {
         ran: Mutex<Vec<(String, How)>>,
+        /// Runs end before they've said anything.
+        silent: AtomicBool,
     }
 
     impl Checks for Files {
@@ -713,6 +756,9 @@ mod tests {
         }
 
         fn run(&self, root: &Path, rows: &[(String, Option<u64>)], how: How) -> Result<(), String> {
+            if self.silent.load(SeqCst) {
+                return Err("killed".into());
+            }
             let commit = crate::git::out(root, &["rev-parse", "HEAD"])?;
             let mut found = serde_json::Map::new();
             for (row, seed) in rows {
@@ -757,6 +803,7 @@ mod tests {
             std::fs::create_dir_all(dir.join("store")).unwrap();
             let files = Files {
                 ran: Mutex::new(vec![]),
+                silent: AtomicBool::new(false),
             };
             Machines { repo, dir, files }
         }
@@ -990,6 +1037,105 @@ mod tests {
         let mut left: Vec<_> = left.map(|e| e.unwrap().file_name()).collect();
         left.sort();
         assert_eq!(left, ["state.json", "state.lock"]);
+    }
+
+    /// spec 004 FR89: the store behind `ssh`, which hands its arguments to a shell there as one line, in the user's home.
+    #[test]
+    #[cfg(unix)]
+    fn a_store_behind_ssh_is_the_same_store() {
+        let m = Machines::new("cycle-ssh");
+        let home = m.dir.join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        // (what `ssh` does: the machine's name off, the rest as one line)
+        let ssh = m.dir.join("ssh");
+        let home_there = quoted(&home.to_string_lossy());
+        program(&ssh, &format!("shift\ncd {home_there}\nexec sh -c \"$*\""));
+        let mut worker = m.at("m1");
+        worker.store.by = Some(format!("{} machine", ssh.display()));
+        let say = |s: &mut State| Ok(s.told.insert("it's here".into()));
+        assert_eq!(worker.store.change(say), Ok(true));
+        assert!(m.at("m2").store.read().unwrap().told.contains("it's here"));
+        assert_eq!(std::fs::read_dir(&home).unwrap().count(), 0);
+    }
+
+    /// spec 004 FR89: a machine that's cut off while it sends what it has to say changes nothing.
+    #[test]
+    #[cfg(unix)]
+    fn half_of_a_state_is_none() {
+        let m = Machines::new("cycle-cut");
+        let mut worker = m.at("m1");
+        let say = |s: &mut State| Ok(s.told.insert("it's here".into()));
+        assert_eq!(worker.store.change(say), Ok(true));
+        let cuts = m.dir.join("cuts");
+        program(&cuts, "head -c 40 | \"$@\"");
+        worker.store.by = Some(cuts.display().to_string());
+        let more = |s: &mut State| Ok(s.told.insert("and this".into()));
+        let why = worker.store.change(more).unwrap_err();
+        assert!(why.contains("cut off"), "{why}");
+        assert!(
+            worker
+                .store
+                .put(&m.dir.join("m1/.git/config"), "records/a.json")
+                .is_err()
+        );
+        let store = m.dir.join("store");
+        assert_eq!(m.at("m2").store.read().unwrap().told.len(), 1);
+        assert_eq!(std::fs::read_dir(store.join("records")).unwrap().count(), 0);
+    }
+
+    /// Writes a program of the shell's.
+    #[cfg(unix)]
+    fn program(at: &Path, does: &str) {
+        slean_test_env::script(at, &format!("#!/bin/sh\n{does}\n"));
+    }
+
+    /// spec 004 FR89: a check whose runs end without a word the second time on one commit isn't what it was the first time.
+    #[test]
+    fn a_run_without_a_word_is_none_of_an_earlier_one() {
+        let m = Machines::new("cycle-silent");
+        let commit = m.lands("a-file");
+        let worker = m.at("m1");
+        crate::git::out(&worker.root, &["fetch", "-q"]).unwrap();
+        crate::git::out(&worker.root, &["checkout", "-q", "--detach", &commit]).unwrap();
+        let rows = [("lints".to_string(), None)];
+        assert_eq!(worker.tries(&commit, &rows, false, 1).unwrap().len(), 1);
+        m.files.silent.store(true, SeqCst);
+        let again = worker.tries(&commit, &rows, false, 2);
+        assert!(again.is_err(), "{again:?}");
+        assert_eq!(worker.round(&commit, &rows, true), Ok(vec![]));
+        let there = worker.said(&commit);
+        assert_eq!(there.len(), 1, "{there:?}");
+        assert_eq!(there[0].1.ended, Ended::Right);
+    }
+
+    /// spec 004 FR89: what random numbers found stays in the record, with them, though the runs after it end without a word.
+    #[test]
+    fn what_random_numbers_found_outlives_a_run_without_a_word() {
+        let m = Machines::new("cycle-silent-find");
+        let commit = m.lands("bad-7");
+        let worker = m.at("m1");
+        crate::git::out(&worker.root, &["fetch", "-q"]).unwrap();
+        crate::git::out(&worker.root, &["checkout", "-q", "--detach", &commit]).unwrap();
+        let its = |of: Vec<(String, Said)>| {
+            let its = of.into_iter().filter(|(row, _)| row == EDITS);
+            its.map(|(_, s)| (s.ended, s.seed)).collect::<Vec<_>>()
+        };
+        let asks = |seed| [(EDITS.to_string(), seed)];
+        let wrong = [(Ended::Wrong, Some(7))];
+        assert_eq!(
+            its(worker.round(&commit, &asks(None), true).unwrap()),
+            wrong
+        );
+        m.files.silent.store(true, SeqCst);
+        let again = worker.tries(&commit, &asks(Some(7)), false, 2);
+        assert!(again.is_err(), "{again:?}");
+        assert_eq!(its(worker.said(&commit)), wrong);
+        // (asked without numbers it's asked with the ones that it was wrong with: that answer stands)
+        assert_eq!(
+            its(worker.round(&commit, &asks(None), true).unwrap()),
+            wrong
+        );
+        assert_eq!(its(worker.said(&commit)), wrong);
     }
 
     /// spec 004 FR89: what went wrong goes to the program, and is there still where that failed.

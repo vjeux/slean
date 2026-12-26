@@ -14,14 +14,15 @@ the end has begun, that this waits for the tasks that joining the threads waited
 
 What's queued later, by code that goes on beside, runs if somebody is left to take it: so it was with joined threads.
 
-A step is what a thread does with the lock held.
+A step is what a thread does with the lock held. One of Lake's threads whose module the system refused a thread (spec 031 FR144) is at
+work until that module has run again: it waits for a slot meanwhile, which another one's end gives it.
 
 | here | in the code | as read |
 |---|---|---|
 | `takes`, `ends`, `leaves`, `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `421a0735` |
 | no worker starts once the end has begun | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `1370fab6` |
 | the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `7cf733fd` |
-| the same, `spawned` being `looks + works` | `ports/slean-lake/src/build/lake_workers.rs` `worker_loop` | `34a54b24` |
+| the same, `spawned` being `looks + works` | `ports/slean-lake/src/build/lake_workers.rs` `worker_loop` | `a5860985` |
 | `Over`: the end goes by it | `ports/slean-lake/src/build/lake_workers.rs` `wait_for_modules` | `2ed7dda2` |
 -/
 

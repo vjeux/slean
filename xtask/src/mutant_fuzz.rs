@@ -790,6 +790,11 @@ fn whole_messages(said: &str) -> Vec<Vec<&str>> {
     all
 }
 
+/// Whether a server said it, of a version of the file.
+fn said_by_a_server(ran: &Ran) -> bool {
+    ran.1.lines().next().is_some_and(begins_a_version)
+}
+
 /// Whether `reference` and `slean` say the same, but for how much of a limit of heartbeats was used up: where they differ first, one side
 /// comes to a limit and the other to none there, or both to one, each in its own words. What comes behind a limit may differ then, too:
 /// a declaration is there on one side alone. But where both sides come to a limit at one place, a message more or less above it is a
@@ -798,8 +803,26 @@ fn a_limit_apart(reference: &Ran, slean: &Ran) -> bool {
     if slean.1.contains("PANIC") {
         return false;
     }
-    let [a, b] = [&reference.1, &slean.1].map(|said| whole_messages(said));
-    let first = a.iter().zip(&b).take_while(|(a, b)| a == b).count();
+    let [mut a, mut b] = [&reference.1, &slean.1].map(|said| whole_messages(said));
+    let alike =
+        |a: &[Vec<&str>], b: &[Vec<&str>]| a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    let mut first = alike(&a, &b);
+    // (What `#eval` and `#reduce` say has no place, so it's among the lines of the message before: it's one by itself where the other side ends. A server
+    // says the place of each.)
+    if !said_by_a_server(reference)
+        && let (Some(x), Some(y)) = (a.get(first), b.get(first))
+    {
+        let same = x.iter().zip(y).take_while(|(x, y)| x == y).count();
+        if same > 0 && same == x.len().min(y.len()) {
+            for all in [&mut a, &mut b] {
+                let rest = all[first].split_off(same);
+                if !rest.is_empty() {
+                    all.insert(first + 1, rest);
+                }
+            }
+            first = alike(&a, &b);
+        }
+    }
     let place = |m: &Vec<&str>| m[0].split(": ").next().unwrap_or_default().to_string();
     let is_a_limit = |m: &Vec<&str>| {
         m.iter()
@@ -1515,6 +1538,26 @@ mod tests {
         let another = "16:6-16:41: error: failed to prove termination";
         assert_eq!(told(&[nested, limit], &[another, "x"]), apart(false));
         assert!(differs(told(&[nested, "no", &one], &[another, "x"])));
+        // (a server says a place with each message: a line more is that message's)
+        let of =
+            |more: &[&'static str]| [&["version 2:", "5:0-5:3: error: one"][..], more].concat();
+        let there = "9:0-9:5: error: (deterministic) timeout at `whnf`, maximum number of heartbeats (1000) has been reached";
+        assert!(differs(told(
+            &of(&["lost", "9:0-9:5: error: x"]),
+            &of(&[there])
+        )));
+        // What `#reduce` says has no place, and stands behind what `#eval` said before.
+        assert_eq!(
+            told(&["4", "9", &one], &["4", "9", "fun n =>"]),
+            apart(false)
+        );
+        assert_eq!(
+            told(&["4", "9", "fun n =>"], &["4", "9", &one]),
+            apart(true)
+        );
+        assert!(differs(told(&["4", "9", further], &["4", "9", "fun n =>"])));
+        assert!(differs(told(&["4", "8", &one], &["4", "9", "fun n =>"])));
+        assert!(differs(told(&["4", "9", &one], &["4", "9", "7", &one])));
         // The last message of a version that was typed, behind one that both sides have; the next version comes to that limit on both.
         let versions = |second: &[&str], third: &[&str]| {
             let all = [&["version 2:", above][..], second, &["version 3:"], third].concat();
