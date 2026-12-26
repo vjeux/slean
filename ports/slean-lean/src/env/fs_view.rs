@@ -352,7 +352,7 @@ fn asked<T: Clone>(
 
 /// The pack in the file at `path`, as the import that the calling thread works for sees it: opened once an import
 /// (`slean_pack::install::open`), and for the imports after it the same one while the file is the same version and
-/// somebody has the pack. A process that runs sessions keeps it for good: the next sessions read the same files, and
+/// somebody has the pack. A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
 /// each unmapping interrupts every processor that runs another of the process's threads.
 pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     type Seen = (u64, Weak<Pack>, Option<Arc<Pack>>);
@@ -370,7 +370,7 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     }
     let at = IMPORT_CLOCK.load(Ordering::Acquire);
     let pack = slean_pack::install::open(path)?;
-    let kept = lean_obj::session::enabled().then(|| pack.clone());
+    let kept = (lean_obj::session::enabled() && !pack.is_read()).then(|| pack.clone());
     PACKS.put(path, (at, Arc::downgrade(&pack), kept));
     Ok(pack)
 }

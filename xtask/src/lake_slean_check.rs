@@ -28,6 +28,8 @@ mod cxx;
 mod damaged;
 mod directories;
 mod each_input;
+#[cfg(target_os = "linux")]
+mod few_mappings;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
@@ -8021,6 +8023,21 @@ fn step_161(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 163 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_163(check: &Check) -> Result<(), String> {
+    // 163. More modules than a process may have mappings (spec 010 FR93): see [`few_mappings`].
+    let dir = check.scratch.join("few-mappings");
+    let wrong = few_mappings::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        163,
+        "a build of 6,000 modules stays within the 6,000 mappings that a process is allowed (spec 010 FR93)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8577,6 +8594,8 @@ const STEPS: &[Step] = &[
     (161, step_161),
     (131, step_131),
     (139, step_139),
+    #[cfg(target_os = "linux")]
+    (163, step_163),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

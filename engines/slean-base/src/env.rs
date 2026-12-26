@@ -454,6 +454,10 @@ pub const TUNE_KEYS: &[Entry] = &[
         "How many MiB a declaration must grow its thread's heap by for its end to give memory back (default 16).",
     ),
     e(
+        "mappings-allowed",
+        "As if the system allowed a process so many mappings of memory and files (default: what it does, `vm.max_map_count` on Linux; spec 010 FR93), for tests.",
+    ),
+    e(
         "pool-reserve-mib",
         "The MiB of empty segments kept for reuse when a burst's memory goes back (default 64).",
     ),
