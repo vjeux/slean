@@ -596,7 +596,7 @@ fn dreduce_ite<C: SimpHost>(
     }
     // Lean v4.34.1 / v4.33.1 (`BuiltinSimprocs/Core.lean:61-83`): `Decidable` is a 2-constructor
     // inductive (`Decidable.isTrue _ h` / `Decidable.isFalse _ h`), not a structure with `.proj`.
-    let d = crate::funinfo::default_whnf(chk, i)?;
+    let d = crate::typing::default_whnf(chk, i)?;
     let (h_fn, h_args) = chk.spine(d);
     if h_args.len() != 2 {
         return Ok(Step::Continue(None));
@@ -899,7 +899,7 @@ pub(super) fn simp_using_decide<C: SimpHost>(
 /// `simpUsingDecide`'s `try`.
 fn decide_step<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let d = mk_decide(chk, e)?;
-    let r = crate::funinfo::default_whnf(chk, d)?;
+    let r = crate::typing::default_whnf(chk, d)?;
     let (bt, bf) = (
         name(chk, name!("Bool.true")),
         name(chk, name!("Bool.false")),
