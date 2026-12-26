@@ -1,0 +1,11 @@
+name = "epochtable"
+defaultTargets = ["EpochTable", "tie"]
+
+# A table by numbers that is emptied by counting on (spec 027 FR47): its steps, and the proof that it answers as a map does.
+[[lean_lib]]
+name = "EpochTable"
+
+# Whether what the table did is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"
