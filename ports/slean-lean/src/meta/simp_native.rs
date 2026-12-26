@@ -778,15 +778,15 @@ impl SimpHost for MetaCtx<'_> {
     fn simp_builtin_instance(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
-    ) -> Option<ExprId> {
-        // (each of the table's classes is a closed term)
+    ) -> Option<Option<ExprId>> {
+        // (each of the tables' classes is a closed term)
         let t = chk.st.expr(ty);
         if t.has_fvar() || t.has_mvar() {
             return None;
         }
         let ty = super::encode(chk, ty, &mut FxHashMap::default())?;
-        let inst = crate::sym::synth_instance::get_builtin_instance_q(&ty);
-        Some(chk.ctx.dec.expr(&mut chk.st, inst.get()?.as_obj()))
+        let inst = crate::sym::synth_instance::by_the_tables(&chk.ctx.env, &ty)?;
+        Some(inst.map(|inst| chk.ctx.dec.expr(&mut chk.st, inst.as_obj())))
     }
 
     fn simp_skip_assigned_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {

@@ -261,9 +261,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `trySynthInstance ty` at the call's own local context: the instance, or none (a failure or
     /// a stuck search).
     fn simp_synth_instance(chk: &mut Checker<'_, Self>, ty: ExprId) -> R<Option<ExprId>>;
-    /// `Sym.getBuiltinInstance? ty` (Lean/Meta/Sym/SynthInstance.lean): core's instance of an operation of
-    /// `Nat` or `Int`.
-    fn simp_builtin_instance(chk: &mut Checker<'_, Self>, ty: ExprId) -> Option<ExprId>;
+    /// What `Sym.synthInstanceMeta? ty` answers by its tables (Lean/Meta/Sym/SynthInstance.lean): core's instance of an operation or
+    /// an algebraic structure of `Nat` or `Int`, or that there's none (`Prop` is no ring). Nothing where they don't have `ty`.
+    fn simp_builtin_instance(chk: &mut Checker<'_, Self>, ty: ExprId) -> Option<Option<ExprId>>;
     /// `tactic.skipAssignedInstances`
     fn simp_skip_assigned_instances(chk: &mut Checker<'_, Self>) -> bool;
     /// `backward.defeqAttrib.useBackward`: `dsimp` rewrites with `[backward_defeq]` theorems too.

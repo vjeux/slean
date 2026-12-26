@@ -479,23 +479,27 @@ fn nat_semiring_value() -> Expr {
         .clone()
 }
 
-/// `synthInstanceMeta? type`'s body: the builtin instance, a builtin algebraic instance (or none)
-/// whose constants the environment has, a builtin instance with an output parameter, else
+/// What `synthInstanceMeta? type` answers by its tables, whatever instance a user gave a higher priority: the builtin instance,
+/// or a builtin algebraic one whose constants the environment has, or that there's none. Nothing where they don't have `type`.
+pub fn by_the_tables(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    ty: &Expr,
+) -> Option<Option<Expr>> {
+    if let Some(inst) = get_builtin_instance_q(ty).get() {
+        return Some(Some(inst.clone()));
+    }
+    let algebraic = &crate::lean_globals::lean::meta::sym::synth_instance::BUILTIN_ALGEBRAIC_INSTS;
+    let inst = algebraic.get().get(ty)?.get();
+    let there = inst.is_none_or(|i| is_declared(env, i));
+    there.then(|| inst.cloned())
+}
+
+/// `synthInstanceMeta? type`'s body: the tables' answer ([`by_the_tables`]), a builtin instance with an output parameter, else
 /// `synthInstanceCore? type none` with `isDefEqStuck` read as no instance.
 fn synth_instance_meta_body(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
-    if let Some(inst) = get_builtin_instance_q(&ty).get() {
-        return Ok(Some(inst.clone()));
-    }
-    if let Some(inst) =
-        crate::lean_globals::lean::meta::sym::synth_instance::BUILTIN_ALGEBRAIC_INSTS
-            .get()
-            .get(&ty)
-            .cloned()
-    {
-        let env = m.env();
-        if inst.get().is_none_or(|i| is_declared(&env, i)) {
-            return Ok(inst.get().cloned());
-        }
+    let env = m.env();
+    if let Some(inst) = by_the_tables(&env, &ty) {
+        return Ok(inst);
     }
     if let Some(inst) = builtin_out_param_inst_q(m, &ty)? {
         return Ok(inst);

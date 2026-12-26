@@ -2242,7 +2242,7 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
 /// or a stuck search.
 fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
     match C::simp_builtin_instance(chk, ty) {
-        Some(inst) => Ok(Some(inst)),
+        Some(inst) => Ok(inst),
         None => C::simp_synth_instance(chk, ty),
     }
 }
