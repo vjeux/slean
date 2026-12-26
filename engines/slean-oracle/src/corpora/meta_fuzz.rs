@@ -40,12 +40,21 @@ fn program(seed: u64, i: usize) -> String {
 /// metavariable and unique IDs").
 ///
 /// Difference-Approved: coordinator, Dec 26 2026. It's a fault of slean's, older than this list, and the entry goes with its repair.
-const KNOWN: &[(usize, u64, u64, u64)] = &[(
-    5,
-    21110,
-    4_012_710_337_204_312_291,
-    4_012_710_337_204_312_291,
-)];
+const KNOWN: &[(usize, u64, u64, u64)] = &[
+    (
+        5,
+        21110,
+        4_012_710_337_204_312_291,
+        4_012_710_337_204_312_291,
+    ),
+    // (the same question in the environment 5, where a constant has another type and the answer another text)
+    (
+        5,
+        21110,
+        17_252_225_819_932_498_981,
+        17_252_225_819_932_498_981,
+    ),
+];
 
 /// What a line says of a question.
 #[derive(PartialEq, Eq)]
