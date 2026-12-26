@@ -43,7 +43,7 @@ use slean_term::{
     BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
     LevelView as TLevelView, Local, NameId, NatValue, Natural, TermsMut,
 };
-use slean_term::{ByNumber, EpochTable, Terms as _};
+use slean_term::{EpochTable, Sparse, Terms as _};
 use std::cell::{Cell, RefCell};
 
 names! {
@@ -7289,7 +7289,7 @@ struct Dec {
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
     /// Lean's object for each term that has one, by the term's number.
-    objects: RefCell<ByNumber<OnLean>>,
+    objects: RefCell<Sparse<Expr>>,
     /// What the question is about.
     asked: RefCell<arena_codec::Asked>,
     /// The terms [`Dec::collect`] visited for the question: some 77 each, in tens of thousands of questions a file.
@@ -7448,17 +7448,14 @@ impl CollectedFVars {
     }
 }
 
-/// Lean's object for a term ([`Dec::objects`]). Two equal terms can be two objects, and Lean hands back the one its question holds,
-/// whose address `Sym` and `grind` compare.
-#[derive(Default)]
-struct OnLean {
-    object: Option<Expr>,
-    /// Whether the term was last met as that one. Else it was made for an answer: the term, a closed one, wasn't met yet.
-    is_met: bool,
-    /// Whether it was met as more than one. Only the outermost known object of a term is met again, not the ones inside it: for such
-    /// a term the question's own is looked for (`arena_codec::Asked`).
-    is_met_twice: bool,
-}
+/// What's marked in [`Dec::objects`]. Two equal terms can be two objects, and Lean hands back the one its question holds, whose
+/// address `Sym` and `grind` compare.
+///
+/// Whether the term was last met as that one. Else it was made for an answer: the term, a closed one, wasn't met yet.
+const IS_MET: u32 = Sparse::<Expr>::FIRST;
+/// Whether it was met as more than one. Only the outermost known object of a term is met again, not the ones inside it: for such a
+/// term the question's own is looked for (`arena_codec::Asked`).
+const IS_MET_TWICE: u32 = Sparse::<Expr>::SECOND;
 
 /// A free variable's declaration's metavariables and universe levels with metavariables, through
 /// the declarations of the variables it names ([`Dec::fvar_closure`]).
@@ -8322,12 +8319,12 @@ impl Dec {
         if !self.lsubst.is_empty() {
             return;
         }
-        let at = self.objects.get_mut().entry(id.raw());
-        let was_met = std::mem::replace(&mut at.is_met, true);
-        if !at.object.as_ref().is_some_and(|x| x.as_obj().ptr_eq(o)) {
-            let last = at.object.replace(<Expr as Value>::cast_ref(o).clone());
+        let objects = self.objects.get_mut();
+        let was_met = objects.mark(id.raw(), IS_MET);
+        if !(objects.get(id.raw())).is_some_and(|x| x.as_obj().ptr_eq(o)) {
+            let last = objects.set(id.raw(), <Expr as Value>::cast_ref(o).clone());
             if let Some(last) = last.filter(|_| was_met) {
-                at.is_met_twice = true;
+                objects.mark(id.raw(), IS_MET_TWICE);
                 self.asked.get_mut().is_last_no_more(id, &last);
             }
         }
@@ -8335,10 +8332,8 @@ impl Dec {
 
     /// `o` was made for the closed term `e`: the next question has it, too, unless the term was met.
     fn record_made(&self, e: ExprId, o: &Expr) {
-        let mut objects = self.objects.borrow_mut();
-        let at = objects.entry(e.raw());
-        if !at.is_met {
-            at.object = Some(o.clone());
+        if !self.is_met(e) {
+            self.objects.borrow_mut().set(e.raw(), o.clone());
         }
     }
 
@@ -8370,19 +8365,19 @@ impl Dec {
         st.intern_mdata(kv)
     }
 
-    /// Lean's object for `e` from before: the one that it was last met as, else one that was made for it ([`OnLean`]).
+    /// Lean's object for `e` from before: the one that it was last met as, else one that was made for it ([`IS_MET`]).
     #[inline]
     fn before<T>(&self, e: ExprId, f: impl FnOnce(&Expr) -> T) -> Option<T> {
-        self.objects.borrow().get(e.raw())?.object.as_ref().map(f)
+        self.objects.borrow().get(e.raw()).map(f)
     }
 
     /// Whether that's one that it was met as.
     fn is_met(&self, e: ExprId) -> bool {
-        self.objects.borrow().get(e.raw()).is_some_and(|x| x.is_met)
+        self.objects.borrow().has(e.raw(), IS_MET)
     }
 
     fn is_met_twice(&self, e: ExprId) -> bool {
-        (self.objects.borrow().get(e.raw())).is_some_and(|x| x.is_met_twice)
+        self.objects.borrow().has(e.raw(), IS_MET_TWICE)
     }
 
     /// The number of the metadata map object `kv` (`DataValue::Kept`), the object
