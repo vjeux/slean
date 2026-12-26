@@ -26,18 +26,26 @@ const NTT: usize = 3000;
 /// Up to this many limbs of the shorter number, zeros in the longer one are looked for.
 const SPARSE: usize = 32;
 
-/// `r += a·x`, for an `r` as long as `a`: the limb that goes above it.
+/// `r += a·x` for the limbs `x`, and an `r` as long as `a`: the limbs that go above it.
 ///
-/// (The carry is added last, here and below: a product then waits for none before it, and the carries
-/// take the processor two steps a limb, not three.)
+/// (What goes above is added last: a product then waits for none before it, and the carries of one limb take the processor
+/// two steps, not three. Four limbs of `x` at once take a quarter less time than one after the other.)
 #[inline(always)]
-pub(super) fn add_mul(r: &mut [u64], a: &[u64], x: u64) -> u64 {
-    let mut above = 0;
+pub(super) fn add_mul<const W: usize>(r: &mut [u64], a: &[u64], x: &[u64; W]) -> [u64; W] {
+    let mut above = [0; W];
     for (r, &a) in r.iter_mut().zip(a) {
-        let (low, high) = a.carrying_mul(x, *r);
-        let carry;
-        (*r, carry) = low.overflowing_add(above);
-        above = high + u64::from(carry);
+        // `r + a·x`
+        let (mut low, mut high) = ([0; W], *r);
+        for (low, &x) in low.iter_mut().zip(x) {
+            (*low, high) = a.carrying_mul(x, high);
+        }
+        // and what came from below
+        let mut carry;
+        (*r, carry) = low[0].overflowing_add(above[0]);
+        for i in 1..W {
+            (above[i - 1], carry) = low[i].carrying_add(above[i], carry);
+        }
+        above[W - 1] = high + u64::from(carry);
     }
     above
 }
@@ -56,40 +64,6 @@ pub(super) fn sub_mul(r: &mut [u64], a: &[u64], x: u64) -> u64 {
     above
 }
 
-/// `r += a·x` for the four limbs `x`, and an `r` as long as `a`: the four limbs that go above it.
-#[inline(always)]
-fn add_mul_four(r: &mut [u64], a: &[u64], x: &[u64; 4]) -> [u64; 4] {
-    let mut above = [0; 4];
-    for (r, &a) in r.iter_mut().zip(a) {
-        let (l0, h0) = a.carrying_mul(x[0], *r);
-        let (l1, h1) = a.carrying_mul(x[1], h0);
-        let (l2, h2) = a.carrying_mul(x[2], h1);
-        let (l3, h3) = a.carrying_mul(x[3], h2);
-        let mut carry;
-        (*r, carry) = l0.overflowing_add(above[0]);
-        (above[0], carry) = l1.carrying_add(above[1], carry);
-        (above[1], carry) = l2.carrying_add(above[2], carry);
-        (above[2], carry) = l3.carrying_add(above[3], carry);
-        above[3] = h3 + u64::from(carry);
-    }
-    above
-}
-
-/// `r += a·x` for the two limbs `x`, and an `r` as long as `a`: the two limbs that go above it.
-#[inline(always)]
-fn add_mul_two(r: &mut [u64], a: &[u64], x: &[u64; 2]) -> [u64; 2] {
-    let mut above = [0; 2];
-    for (r, &a) in r.iter_mut().zip(a) {
-        let (l0, h0) = a.carrying_mul(x[0], *r);
-        let (l1, h1) = a.carrying_mul(x[1], h0);
-        let mut carry;
-        (*r, carry) = l0.overflowing_add(above[0]);
-        (above[0], carry) = l1.carrying_add(above[1], carry);
-        above[1] = h1 + u64::from(carry);
-    }
-    above
-}
-
 /// `r = |a - b|` of the length of `r`, that of `a`, for a `b` no longer: whether `a` is below `b`.
 fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     let below = difference(r, a, b);
@@ -99,25 +73,33 @@ fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     below
 }
 
+/// `r = a·b` for `a` and `b` of one length, and `r` as long as both together: for a caller that knows the length, a short one.
+#[inline(always)]
+pub(super) fn of_one_length(r: &mut [u64], a: &[u64], b: &[u64]) {
+    match core::ptr::eq(a, b) {
+        true => square(r, a),
+        false => school(r, a, b),
+    }
+}
+
 /// `r = a·b`, for `r` as long as both together, and `a` no shorter than `b`.
+#[inline(always)]
 fn school(r: &mut [u64], a: &[u64], b: &[u64]) {
     let n = a.len();
     r[..n].fill(0);
     let mut r = r;
-    let (fours, rest) = b.as_chunks();
+    let (fours, rest) = b.as_chunks::<4>();
     for x in fours {
-        let above = add_mul_four(&mut r[..n], a, x);
+        let above = add_mul(&mut r[..n], a, x);
         r[n..n + 4].copy_from_slice(&above);
         r = &mut r[4..];
     }
-    let (twos, rest) = rest.as_chunks();
-    for x in twos {
-        let above = add_mul_two(&mut r[..n], a, x);
-        r[n..n + 2].copy_from_slice(&above);
-        r = &mut r[2..];
-    }
-    if let [x] = *rest {
-        r[n] = add_mul(&mut r[..n], a, x);
+    let (r, end) = r.split_at_mut(n);
+    match *rest {
+        [x] => end.copy_from_slice(&add_mul(r, a, &[x])),
+        [x, y] => end.copy_from_slice(&add_mul(r, a, &[x, y])),
+        [x, y, z] => end.copy_from_slice(&add_mul(r, a, &[x, y, z])),
+        _ => {}
     }
 }
 
@@ -136,13 +118,14 @@ fn sparse(r: &mut [u64], a: &[u64], b: &[u64]) {
     r.fill(0);
     for (i, &x) in a.iter().enumerate().filter(|&(_, &x)| x != 0) {
         let end = i + b.len();
-        let above = add_mul(&mut r[i..end], b, x);
-        add_at(r, end, &[above]);
+        let above = add_mul(&mut r[i..end], b, &[x]);
+        add_at(r, end, &above);
     }
 }
 
 /// `r = a·a`, for `r` twice as long as `a`: the products of two different limbs once, doubled, and
 /// each limb's square.
+#[inline(always)]
 fn square(r: &mut [u64], a: &[u64]) {
     r.fill(0);
     let (fours, ones) = a.as_chunks::<4>();
@@ -150,18 +133,18 @@ fn square(r: &mut [u64], a: &[u64]) {
     for x in fours {
         // the four limbs with each other, then with all above them
         let mut own = [0; 6];
-        own[3] = add_mul(&mut own[..3], &x[1..], x[0]);
-        own[4] = add_mul(&mut own[2..4], &x[2..], x[1]);
-        own[5] = add_mul(&mut own[4..5], &x[3..], x[2]);
+        [own[3]] = add_mul(&mut own[..3], &x[1..], &[x[0]]);
+        [own[4]] = add_mul(&mut own[2..4], &x[2..], &[x[1]]);
+        [own[5]] = add_mul(&mut own[4..5], &x[3..], &[x[2]]);
         let (own_at, end) = (2 * at + 1, at + a.len());
         at += 4;
-        let above = add_mul_four(&mut r[2 * at - 4..end], &a[at..], x);
+        let above = add_mul(&mut r[2 * at - 4..end], &a[at..], x);
         r[end..end + 4].copy_from_slice(&above);
         add_to(&mut r[own_at..], &own);
     }
     for (i, &x) in ones.iter().enumerate() {
         let (at, end) = (2 * (at + i) + 1, at + i + a.len());
-        r[end] = add_mul(&mut r[at..end], &ones[i + 1..], x);
+        [r[end]] = add_mul(&mut r[at..end], &ones[i + 1..], &[x]);
     }
     let (mut above, mut carry) = (0, false);
     for (r, &x) in r.as_chunks_mut::<2>().0.iter_mut().zip(a) {

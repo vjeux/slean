@@ -782,12 +782,12 @@ pub(super) const RULES: &[Rule] = &[
             ),
             (
                 "nbe/whnf.rs",
-                "                Tag::FVar => self.lctx",
+                "                Tag::FVar => At::Value(self.lctx",
                 r#"                Tag::FVar if BROKEN => {
                     on_the_way.extend(k);
-                    self.lctx[hn.a as usize].val
+                    At::Value(self.lctx[hn.a as usize].val)
                 }
-                Tag::FVar => self.lctx"#,
+                Tag::FVar => At::Value(self.lctx"#,
             ),
         ],
     },
@@ -805,12 +805,12 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            r#"        Ok(Some(self.mk_apps(f, &args)))
+            r#"        Ok(Some(self.applied(f, &args)))
 "#,
             r#"        Ok(Some(if BROKEN && self.tag(f) == Tag::Lam {
             self.beta(f, &args)?
         } else {
-            self.mk_apps(f, &args)
+            self.applied(f, &args)
         }))
 "#,
         )],
@@ -820,9 +820,9 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            r#"                        Some(f) => f,
+            r#"                        Some(f) => At::Value(f),
                         None => break v,"#,
-            r#"                        Some(f) => f,
+            r#"                        Some(f) => At::Value(f),
                         None if BROKEN => {
                             on_the_way.pop();
                             break v;
@@ -848,28 +848,34 @@ pub(super) const RULES: &[Rule] = &[
     Rule {
         name: "the full form of a term is kept for it alone, not for those on the way",
         by: "histories of one check",
+        places: &[(
+            "nbe/whnf.rs",
+            "            t1 = self.whnf_core_at(next, false)?;\n",
+            r#"            if BROKEN {
+                let t = match next {
+                    At::Value(t) => t,
+                    At::Applied(f, args) => self.mk_apps(f, &args),
+                };
+                return Ok(Ok(self.whnf(t)?));
+            }
+            t1 = self.whnf_core_at(next, false)?;
+"#,
+        )],
+    },
+    Rule {
+        name: "a lambda applied to arguments has its form kept before a step that can come out otherwise",
+        by: "histories of one check",
         places: &[
             (
                 "nbe/whnf.rs",
-                r#"            if let Some(r) = self.reduce_nat_op(t1)? {
-"#,
-                r#"            if let Some(r) = self.reduce_nat_op(t1)? {
-                if BROKEN {
-                    self.keep_whnf(t, r)?;
-                }
-"#,
+                "            Some(ConstantInfo::Rec(r)) => r.k,\n",
+                "            Some(ConstantInfo::Rec(r)) => r.k && !BROKEN,\n",
             ),
+            // (else the check would be made again with everything kept)
             (
                 "nbe/whnf.rs",
-                r#"                None => return Ok(Ok(t1)),
-"#,
-                r#"                None => {
-                    if BROKEN {
-                        self.keep_whnf(t, t1)?;
-                    }
-                    return Ok(Ok(t1));
-                }
-"#,
+                "        match self.passing {\n",
+                "        match self.passing && !BROKEN {\n",
             ),
         ],
     },

@@ -137,8 +137,9 @@ pub enum Read {
     IndexAll { index: Fp, path: Fp },
     /// An option, by name.
     Option { name: Fp },
-    /// A constant realized on demand (`realizeConst`).
-    Realized { for_const: Fp, name: Fp },
+    /// What's kept with a constant of the file for what is worked out of it later (`enableRealizationsForConst`): whether anything can be,
+    /// in which environment and under which options.
+    Realized { for_const: Fp },
     /// A lookup in a cache that outlives a command (hit or miss).
     TcCache { key: Fp },
     /// The source text outside the command's own text.
@@ -231,7 +232,7 @@ impl Read {
             Read::Index { index, path, key } => put(4, &[index, path, key]),
             Read::IndexAll { index, path } => put(5, &[index, path]),
             Read::Option { name } => put(6, &[name]),
-            Read::Realized { for_const, name } => put(7, &[for_const, name]),
+            Read::Realized { for_const } => put(7, &[for_const]),
             Read::TcCache { key } => put(8, &[key]),
             Read::Source => put(9, &[]),
             Read::Position => put(10, &[]),
@@ -282,7 +283,6 @@ impl Read {
             6 => Read::Option { name: field()? },
             7 => Read::Realized {
                 for_const: field()?,
-                name: field()?,
             },
             8 => Read::TcCache { key: field()? },
             9 => Read::Source,
@@ -444,8 +444,9 @@ pub trait ReadSource {
     fn fingerprint(&self, read: &Read) -> Option<Fp>;
 }
 
-/// A read's marks in a frame ([`FrameState::marks`]): it was recorded; the frame wrote the state it reads; it made the cell
-/// ([`cells::shared`]); or it changed the extension, in whose state it still sees what was there before.
+/// A read's marks in a frame ([`FrameState::marks`]): it was recorded; the frame wrote the cell that it reads, or made it
+/// ([`cells::shared`]); or it changed the extension, or a key of one, where it still sees what was there before: that's what it
+/// made its own of, and what it finds again once it takes that back.
 const SEEN: u8 = 1;
 const WRITTEN: u8 = 2;
 const OWN: u8 = 4;
@@ -519,6 +520,13 @@ impl Noted {
     fn reads(&self) -> std::collections::BTreeMap<Read, Fp> {
         self.reads.lock().unwrap().clone()
     }
+
+    /// Whether the work read something that no edit tells of, or was given a value made of that.
+    pub fn is_volatile(self: &Arc<Self>) -> bool {
+        let all = with_theirs(std::slice::from_ref(self));
+        all.iter()
+            .any(|of| of.reads().contains_key(&Read::Volatile))
+    }
 }
 
 /// `given`, with what these were given in turn.
@@ -575,14 +583,14 @@ impl FrameState {
         }
     }
 
-    /// Marks `read`'s state written by the frame, the first time as one of its writes.
+    /// Marks the cell that `read` reads written by the frame, the first time as one of its writes.
     fn mark_written(&mut self, read: Read) {
         self.mark_write(read, WRITTEN);
     }
 
-    /// Marks the state of the extension `ext` changed by the frame ([`CHANGED`]).
-    fn mark_changed(&mut self, ext: Fp) {
-        self.mark_write(Read::Ext { ext }, CHANGED);
+    /// Marks what `read` reads, an extension's state or a key in it, changed by the frame ([`CHANGED`]).
+    fn mark_changed(&mut self, read: Read) {
+        self.mark_write(read, CHANGED);
     }
 
     fn mark_write(&mut self, read: Read, how: u8) {
@@ -639,7 +647,7 @@ impl Frame {
         }
         for &w in &rec.writes {
             match w {
-                Read::Ext { ext } => st.mark_changed(ext),
+                Read::Ext { .. } | Read::ExtKey { .. } => st.mark_changed(w),
                 _ => st.mark_written(w),
             }
         }
@@ -1287,14 +1295,15 @@ pub fn current_fp(read: &Read) -> Option<Fp> {
     match *read {
         Read::Ext { ext } => Some(ext_version(ext)),
         Read::ExtKey { ext, key } => Some(key_fp(ext, key)),
-        Read::Const { name, .. } | Read::Branch { of: name, .. } => Some(local(name).unwrap_or(0)),
+        Read::Const { name, .. }
+        | Read::Branch { of: name, .. }
+        | Read::Realized { for_const: name } => Some(local(name).unwrap_or(0)),
         _ => None,
     }
 }
 
 /// spec 017 FR48: what the current frame's query depended on so far: its reads, and the state
-/// each extension and key it wrote had before it (its version moves at the query's end; the
-/// query's own later reads of it are not recorded). `None` without a frame.
+/// each extension and key it wrote had before it (its version moves at the query's end). `None` without a frame.
 pub fn frame_dependencies() -> Option<Vec<(Read, Fp)>> {
     CURRENT.with(|c| {
         let c = c.borrow();
@@ -1325,7 +1334,7 @@ pub fn write_ext_key(ext: Fp, key: Fp, value: Fp) {
         let Some(frame) = c.last() else { return false };
         let mut st = frame.0.lock().unwrap();
         st.key_writes.push((ext, key, value));
-        st.mark_written(Read::ExtKey { ext, key });
+        st.mark_changed(Read::ExtKey { ext, key });
         true
     });
     if !in_frame {
@@ -1349,7 +1358,7 @@ pub fn write_ext(ext: Fp) {
         CURRENT.with(|c| {
             if let Some(frame) = c.borrow().last() {
                 let mut st = frame.0.lock().unwrap();
-                st.mark_changed(ext);
+                st.mark_changed(Read::Ext { ext });
                 st.mark_ext(ext, OPAQUE | WHOLE);
             }
         });
@@ -1412,7 +1421,7 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
         CURRENT.with(|c| {
             if let Some(frame) = c.borrow().last() {
                 let mut st = frame.0.lock().unwrap();
-                st.mark_changed(ext);
+                st.mark_changed(Read::Ext { ext });
                 st.entries.push((ext, efp));
                 if whole {
                     st.mark_ext(ext, WHOLE);
@@ -1434,9 +1443,10 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
 }
 
 /// The file added the constant `name` (by name fingerprint; Lean's `registerConstAdded`): its
-/// fingerprint is set when the frame's command finishes, from the command's inputs ([`finish`]),
-/// and the frame's own later reads of it are not dependencies. Outside any frame it gets a
-/// fingerprint no other process produces.
+/// fingerprint is set when the frame's command finishes, from the command's inputs ([`finish`]).
+/// Outside any frame it gets a fingerprint no other process produces. So also where the frame keeps what's needed to work something out of
+/// the constant later ([`Read::Realized`]). (What the frame reads of it later
+/// is a read as any other: it can have taken the constant back, and see one of that name from before it.)
 pub fn const_added(name: Fp) {
     if !recording_enabled() {
         return;
@@ -1446,14 +1456,6 @@ pub fn const_added(name: Fp) {
         let Some(frame) = c.last() else { return false };
         let mut st = frame.0.lock().unwrap();
         st.added.push(name);
-        for part in [
-            ConstPart::Exists,
-            ConstPart::Kind,
-            ConstPart::Interface,
-            ConstPart::Body,
-        ] {
-            *st.marks.entry(Read::Const { name, part }).or_insert(0) |= WRITTEN;
-        }
         true
     });
     if !in_frame {
@@ -1605,8 +1607,8 @@ pub fn is_recorded(read: &Read) -> bool {
     })
 }
 
-/// Records a read in the current frame; a no-op when no frame is current. Reads of state the
-/// frame wrote itself, and repeated reads of the same key, are not recorded.
+/// Records a read in the current frame; a no-op when no frame is current. Reads of a cell that the
+/// frame made or wrote, and repeated reads of the same key, are not recorded.
 #[inline]
 pub fn record(read: Read, fp: Fp) {
     record_with(read, || fp);
@@ -1630,8 +1632,8 @@ pub fn record_with(read: Read, fp: impl FnOnce() -> Fp) {
     });
 }
 
-/// Records that the current frame wrote the state a read of `read` would see: later reads of it
-/// in the same frame were served by the frame itself and are not dependencies.
+/// Records that the current frame wrote the cell that `read` reads: that it did is what its command is elaborated again for, whatever
+/// it reads there later.
 pub fn wrote(read: Read) {
     CURRENT.with(|c| {
         let c = c.borrow();
@@ -2034,10 +2036,7 @@ mod encoding_tests {
             },
             Read::IndexAll { index: 9, path: 10 },
             Read::Option { name: 11 },
-            Read::Realized {
-                for_const: 12,
-                name: 13,
-            },
+            Read::Realized { for_const: 12 },
             Read::TcCache { key: 14 },
             Read::Source,
             Read::Position,
@@ -2127,18 +2126,6 @@ mod tests {
 
         fn add(&self, name: Fp, iface: Fp, body: Fp) {
             self.consts.borrow_mut().insert(name, (iface, body));
-            wrote(Read::Const {
-                name,
-                part: ConstPart::Interface,
-            });
-            wrote(Read::Const {
-                name,
-                part: ConstPart::Body,
-            });
-            wrote(Read::Const {
-                name,
-                part: ConstPart::Exists,
-            });
         }
     }
 
@@ -2157,17 +2144,15 @@ mod tests {
         }
     }
 
-    /// spec 031 FR88: reads in order, deduplicated, without the frame's own writes.
+    /// spec 031 FR88: reads in order, each once.
     #[test]
-    fn records_in_order_without_duplicates_or_own_writes() {
+    fn records_in_order_without_duplicates() {
         let env = Env::default();
         env.add(1, 10, 100);
         let ((), rec) = recording(|| {
             env.find(1, ConstPart::Interface);
             env.find(2, ConstPart::Interface); // absent
             env.find(1, ConstPart::Interface); // repeated
-            env.add(3, 30, 300);
-            env.find(3, ConstPart::Interface); // written by this frame
             env.find(1, ConstPart::Body);
         });
         assert_eq!(
@@ -2203,7 +2188,8 @@ mod tests {
     /// Serializes the tests that use the process-wide registries (extension versions, locals).
     static GLOBALS: Mutex<()> = Mutex::new(());
 
-    /// spec 043 FR31: a command that has changed an extension's state still depends on what was there, whichever way it changed it.
+    /// spec 043 FR31: a command that has changed an extension's state, or a key in it, or added a constant, still depends on what was
+    /// there, whichever way it changed it.
     #[test]
     fn who_changes_an_extension_still_reads_what_was_there() {
         let _g = GLOBALS.lock().unwrap_or_else(|e| e.into_inner());
@@ -2224,13 +2210,20 @@ mod tests {
             let of_it = |w: &&Read| **w == Read::Ext { ext: 5 };
             assert_eq!(rec.writes.iter().filter(of_it).count(), 1);
         }
-        // (the key that it wrote is its own, another isn't)
+        // (so with a key, and with a constant: it can have taken back what it did)
         let ((), rec) = recording(|| {
             write_ext_key(5, 6, 1);
             record_ext_key(5, 6);
-            record_ext_key(5, 7);
+            const_added(8);
+            record_local(8, ConstPart::Body);
         });
-        assert_eq!(rec.reads, vec![(Read::ExtKey { ext: 5, key: 7 }, 0)]);
+        let of_it = Read::Const {
+            name: 8,
+            part: ConstPart::Body,
+        };
+        let key = Read::ExtKey { ext: 5, key: 6 };
+        assert_eq!(rec.reads, vec![(key, 0), (of_it, 0)]);
+        assert_eq!(rec.writes, [key, Read::Ext { ext: 5 }]);
         clear_exts();
     }
 
@@ -2392,7 +2385,6 @@ mod tests {
             recording(|| {
                 record(Read::Option { name: 1 }, reads_seen);
                 const_added(9);
-                record_local(9, ConstPart::Kind); // its own constant: not a dependency
             })
             .1
         };
@@ -2803,13 +2795,17 @@ mod tests {
             });
             (made.expect("recorded"), inner_made.expect("recorded"), task)
         });
-        assert_eq!(
-            read(&maker),
-            [known, inner],
-            "its own constant isn't a read"
-        );
+        assert_eq!(read(&maker), [known, own, inner]);
         let ((), of_inner) = recording(|| given(&inner_made));
         assert_eq!(read(&of_inner), [own, inner]);
+        assert!(!inner_made.is_volatile());
+        // (one that's made of another is as that is)
+        let made_of_it = recording(|| {
+            let (_, volatile) = noting(|| record(Read::Volatile, 0));
+            let volatile = volatile.expect("recorded");
+            noting(|| given(&volatile)).1.expect("recorded")
+        });
+        assert!(made_of_it.0.is_volatile());
 
         let (user, next) = (Frame::new(), Frame::new());
         let (_, with_it) = with_frame(user.clone(), || noting(|| given(&made)));

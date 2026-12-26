@@ -117,6 +117,7 @@ theorem plain_ok (hs : Sat P Hv F top W [] α e s.p) {c : Both} (hsig : ∀ f σ
         cases h with
         | fn hg => rw [hn] at hg; cases hg
         | dangling ha hl hfr => exact (hfr.nothing (argsOk_numbers h2.1 hl ha)).elim
+        | unheld _ _ _ hh => exact absurd (hu.heldIn _ _) hh
       | callConfused h =>
         cases h with
         | fn hg => rw [hn] at hg; cases hg
@@ -129,16 +130,16 @@ theorem plain_ok (hs : Sat P Hv F top W [] α e s.p) {c : Both} (hsig : ∀ f σ
       | call h ho h3 =>
         cases h with
         | fn hg => rw [hn] at hg; cases hg
-        | extern hf ha hl hx' =>
+        | extern hf ha hl _ hx' =>
           obtain ⟨h4, h5, h6⟩ := hu.numbers h2.1 h2.2 hx' ha hl
           subst h5
           exact rest (N := 0 + _) (by rw [Nat.zero_add]; exact h3) fun {H2 r1 N1} h7 => by
-            have := Run.call (M := 0) (P := P) (.extern (H := H2) hf ha hl (h6 H2)) ho h7
+            have := Run.call (M := 0) (P := P) (.extern (H := H2) hf ha hl (hu.heldIn _ _) (h6 H2)) ho h7
             rw [Nat.zero_add] at this; exact this
       | callMistyped h hv =>
         cases h with
         | fn hg => rw [hn] at hg; cases hg
-        | extern hf ha hl hx' => rw [(hu.numbers h2.1 h2.2 hx' ha hl).1] at hv; cases hv
+        | extern hf ha hl _ hx' => rw [(hu.numbers h2.1 h2.2 hx' ha hl).1] at hv; cases hv
     · cases hp
   | _ => simp [plain] at hp
 
@@ -508,6 +509,7 @@ theorem unneeded_ok (hr : RelX P s H H' e e') {c : Both} (hsig : ∀ f σ, findS
                   cases h with
                   | fn hg => rw [hnf] at hg; cases hg
                   | dangling ha hl hfr => exact (hfr.nothing (argsOk_numbers h2.1 hl ha)).elim
+                  | unheld _ _ _ hh => exact absurd (hu.heldIn _ _) hh
                 | callConfused h =>
                   refine run_boxing (w := fun _ => n) hn hfree rfl ?_
                   cases h with
@@ -521,20 +523,21 @@ theorem unneeded_ok (hr : RelX P s H H' e e') {c : Both} (hsig : ∀ f σ, findS
                 | call h ho h3 =>
                   cases h with
                   | fn hg => rw [hnf] at hg; cases hg
-                  | extern hf ha hl hx' =>
+                  | extern hf ha hl hh hx' =>
                     obtain ⟨h4, h5, h6⟩ := hu.numbers h2.1 h2.2 hx' ha hl
+                    clear hh
                     subst h5
                     rename_i v'
                     cases v' with
                     | ptr => cases h4
                     | imm n' =>
                     exact rest (N := 0 + _) (by rw [Nat.zero_add]; exact h3) fun {H2 a N1} h7 => by
-                      have := Run.call (M := 0) (P := P) (e := upd e x (.ptr a)) (ys := ys) (f := f) (by rw [hargs a]; exact .extern (H := H2) hf ha hl (h6 H2)) ho h7
+                      have := Run.call (M := 0) (P := P) (e := upd e x (.ptr a)) (ys := ys) (f := f) (by rw [hargs a]; exact .extern (H := H2) hf ha hl (hu.heldIn _ _) (h6 H2)) ho h7
                       rw [Nat.zero_add] at this; exact this
                 | callMistyped h hv =>
                   cases h with
                   | fn hg => rw [hnf] at hg; cases hg
-                  | extern hf ha hl hx' => rw [(hu.numbers h2.1 h2.2 hx' ha hl).1] at hv; cases hv
+                  | extern hf ha hl _ hx' => rw [(hu.numbers h2.1 h2.2 hx' ha hl).1] at hv; cases hv
               · cases hp
             · cases h
       · cases h

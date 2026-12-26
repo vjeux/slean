@@ -16,8 +16,8 @@ use slean_rt_core::task::{
     lean_task_spawn_core,
 };
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Barrier, Mutex};
-use std::time::Duration;
+use std::sync::{Barrier, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 /// The modules that queue many tasks at once, and how many each.
 const MANY: usize = 5;
@@ -111,17 +111,19 @@ fn a_chain_of_tasks_does_not_wait_behind_what_the_others_queued() {
     }
 }
 
-/// How many of the long tasks have begun.
-static BEGUN: AtomicUsize = AtomicUsize::new(0);
+/// How long a long task takes, unless the small ones are [`THROUGH`] before.
+const LONG: Duration = Duration::from_millis(400);
+static THROUGH: (Mutex<bool>, Condvar) = (Mutex::new(false), Condvar::new());
 
 extern "C" fn long(_unit: *mut lean_object) -> *mut lean_object {
-    BEGUN.fetch_add(1, Ordering::SeqCst);
-    std::thread::sleep(Duration::from_millis(400));
+    let (through, told) = &THROUGH;
+    let through = through.lock().unwrap();
+    let _ = told.wait_timeout_while(through, LONG, |t| !*t).unwrap();
     lean_box(1)
 }
 
-/// spec 010 FR83: a module that queues a small task each few milliseconds finds a seat for each beside one that has ten long
-/// ones: that one leaves it a seat between two. (It took both, and each small task waited for one of the long ones to end.)
+/// spec 010 FR83: a module that queues a small task each few milliseconds finds a seat for each beside one that has a hundred
+/// long ones: that one leaves it a seat between two. (It took both, and each small task waited for one of the long ones to end.)
 #[test]
 fn a_seat_is_kept_between_two_small_tasks() {
     let _one = two_workers();
@@ -135,18 +137,22 @@ fn a_seat_is_kept_between_two_small_tasks() {
         };
         one();
         both.wait();
-        for _ in 0..100 {
+        let waits_long = |_: &usize| {
             std::thread::sleep(Duration::from_millis(5));
+            let from = Instant::now();
             assert_eq!(one(), 1);
-        }
-        // (half a second: one after the other, two have begun; 20 waits are 4 s, all ten)
-        let begun = BEGUN.load(Ordering::SeqCst);
-        assert!(begun < 7, "{begun} of 10");
+            from.elapsed() >= LONG / 2
+        };
+        // (with both seats taken it's every second one or more; with one left, now and then one that the machine stopped)
+        let long = (0..100).filter(waits_long).count();
+        *THROUGH.0.lock().unwrap() = true;
+        THROUGH.1.notify_all();
+        assert!(long < 20, "{long} of 100 waited for a long one");
     });
     let many = module(move || {
         queued.wait();
         // SAFETY: as above.
-        let tasks = [(); 10].map(|()| unsafe { lean_task_spawn_core(closure(long), 0, false) });
+        let tasks = [(); 100].map(|()| unsafe { lean_task_spawn_core(closure(long), 0, false) });
         for t in tasks {
             // SAFETY: as above.
             assert_eq!(lean_unbox(unsafe { lean_task_get_own(t) }), 1);

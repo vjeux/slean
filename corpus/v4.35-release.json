@@ -1,0 +1,33 @@
+{
+  "description": "Release tier: projects built whole before a release, each with what once went wrong there or a kind of project that no other tier has; pinned on Dec 25 2026.",
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "packages": [
+    {
+      "name": "AxiomMath/lean-openssl",
+      "url": "https://github.com/AxiomMath/lean-openssl",
+      "rev": "a539d749c64cc7b23d894fa443c4c766e073c321",
+      "category": "crypto",
+      "targets": [
+        "@theory_primefield",
+        "@theory_ecgroup",
+        "@theory_ntt",
+        "@theory_gf2poly",
+        "@theory_ecpp",
+        "@spec_framework",
+        "@axm_spec",
+        "@spec_audit",
+        "@axm_tls_app"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.35.0",
+      "max_rss_gb": 64,
+      "notes": "no default targets"
+    },
+    {
+      "name": "teng10/lean-haar",
+      "url": "https://github.com/teng10/lean-haar",
+      "rev": "85b74565d636281afe1d2548ac0a82cb1c6333a9",
+      "category": "mathlib",
+      "max_rss_gb": 64
+    }
+  ]
+}

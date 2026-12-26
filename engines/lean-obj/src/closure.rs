@@ -25,6 +25,13 @@ use std::ffi::c_void;
 #[derive(Clone)]
 pub struct Closure(Obj);
 
+/// The function that a closure runs, by its address and its number of parameters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Code {
+    fun: usize,
+    arity: u32,
+}
+
 impl crate::obj::sealed::Sealed for Closure {}
 impl Value for Closure {
     fn from_obj(o: Obj) -> Self {
@@ -614,6 +621,23 @@ impl Closure {
             not_a("function", &self.0);
         }
         self.0.into_raw()
+    }
+
+    /// The function that this closure is, if it has none of its arguments yet: who knows that function calls it by itself.
+    #[inline]
+    pub fn code(&self) -> Option<Code> {
+        use slean_rt::lean::{lean_closure_arity, lean_closure_fun, lean_closure_num_fixed};
+        if self.0.tag() != Some(LeanClosure) {
+            return None;
+        }
+        let c = self.0.as_raw();
+        // SAFETY: `c` is a live closure (its tag), whose head is readable.
+        unsafe {
+            (lean_closure_num_fixed(c) == 0).then(|| Code {
+                fun: lean_closure_fun(c) as usize,
+                arity: lean_closure_arity(c),
+            })
+        }
     }
 
     /// `f args` in a monad: the closure applied to the owned `args`, the handle's context

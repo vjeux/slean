@@ -1,0 +1,35 @@
+exit 0
+  asked 3
+  asked 4
+  asked 5
+search true
+  asked 0
+  asked 2
+  asked 4
+  asked 3
+  asked 5
+even true, odd true
+  asked 3
+  asked 4
+  asked 5
+steps true
+  asked 1
+  asked 2
+  asked 3
+never true
+  asked 2
+  asked 3
+  asked 4
+collect true
+  asked 1
+  asked 2
+  asked 3
+first true
+last true
+  asked 2
+  asked 4
+  asked 4
+  asked 5
+  asked 4
+  asked 5
+by a macro true true true

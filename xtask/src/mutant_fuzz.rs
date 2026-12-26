@@ -545,6 +545,7 @@ fn candidates(src: &Path) -> Result<Vec<(String, String)>, String> {
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default();
+            let text = slean_oracle::differences::without_what_it_shows(&name, &text);
             out.push((name, text));
         }
     }

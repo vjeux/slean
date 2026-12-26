@@ -429,8 +429,8 @@ impl Linked {
         f.of(self.own[i].owner)
     }
 
-    /// Whether module `i` is one of the module system, and its imports, with whether each is `meta`.
-    pub fn header(&self, i: usize) -> (bool, &[(Name, bool)]) {
+    /// Whether module `i` is one of the module system, and its imports, each with its flags `importAll`, `isExported` and `isMeta`.
+    pub fn header(&self, i: usize) -> (bool, &[(Name, [bool; 3])]) {
         let m = &self.files.mods[i];
         (m.is_module_ir, &m.imports)
     }

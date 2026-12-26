@@ -512,6 +512,7 @@ fn all_or_none<T>(
 /// reference those whose answer from slean neither gave. Nothing for a file that neither the reference nor slean comes to the end of in time.
 fn diff_file(file: &Path, o: &Options) -> Result<Option<FileResult>, String> {
     let text = std::fs::read_to_string(file).map_err(|e| e.to_string())?;
+    let text = slean_oracle::differences::without_what_it_shows(&name_of(file), &text);
     let questions = questions(file, &text, o.positions);
     let all: Vec<&Question> = questions.iter().collect();
     let [a, b, slean] = std::thread::scope(|s| {

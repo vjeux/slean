@@ -3,7 +3,7 @@
 //! rule by a merge fails. Beside `<rule>.lean`, `<rule>.expected` has a section for each answer: the header
 //! `# Lean <releases>`, then what those releases' stock Lean prints on the file.
 
-use slean_base::lean_release::VERSION;
+use slean_base::lean_release::ANSWERS_AS;
 use std::path::{Path, PathBuf};
 
 /// The rules' files at `dir`, by name.
@@ -36,16 +36,16 @@ fn asked(lean: &Path, file: &Path) -> String {
     text + &String::from_utf8_lossy(&out.stderr)
 }
 
-/// Checks that `lean` answers each rule's file at `dir` as Lean [`VERSION`] does, slean's or stock Lean.
+/// Checks that `lean` answers each rule's file at `dir` as this branch's Lean does (as Lean [`ANSWERS_AS`]), slean's or stock Lean.
 pub fn answers_as_its_release(dir: &Path, lean: &Path) {
     for file in rules(dir) {
         let recorded = file.with_extension("expected");
         let text = std::fs::read_to_string(&recorded).expect("the rule's answers");
         let (_, answers) = sections(&text)
-            .find(|(releases, _)| releases.split(", ").any(|v| v == VERSION))
+            .find(|(releases, _)| releases.split(", ").any(|v| v == ANSWERS_AS))
             .unwrap_or_else(|| {
                 panic!(
-                    "{} has no answers of Lean {VERSION}: add what its own `lean` prints on the file",
+                    "{} has no answers of Lean {ANSWERS_AS}: add what its own `lean` prints on the file",
                     recorded.display()
                 )
             });

@@ -10,7 +10,7 @@ use slean_rt_core::session::Session;
 use slean_rt_core::task::{
     lean_init_task_manager_using, lean_io_promise_new, lean_task_spawn_core, resolve_promise,
 };
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 #[global_allocator]
 static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
@@ -61,6 +61,13 @@ fn by_a_task(f: fn(usize), n: usize) {
 fn task(promise: usize) -> *mut lean_object {
     // SAFETY: a live promise.
     unsafe { (*lean_to_promise(promise as *mut lean_object)).m_result as *mut lean_object }
+}
+
+/// The time in milliseconds, the same for two processes.
+fn clock() -> u64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    // fits: for some hundred million years
+    since.as_millis() as u64
 }
 
 fn sleep(ms: u64) {
@@ -136,13 +143,13 @@ fn what_is_done_is_said_before_the_end() {
             ("busy", 3, false),
         ] {
             for round in 0..if said { 10 } else { 1 } {
-                let begun = Instant::now();
                 let out = std::process::Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", test, "--nocapture"])
                     .env("SLEAN_REPORTING_CASE", how)
                     .env_remove("LEAN_ABORT_ON_PANIC")
                     .output()
                     .unwrap();
+                let now = clock();
                 let text = String::from_utf8_lossy(&out.stdout);
                 assert_eq!(out.status.code(), Some(code), "{how} {round}: {out:?}");
                 assert_eq!(
@@ -151,12 +158,13 @@ fn what_is_done_is_said_before_the_end() {
                     "{how} {round}: {out:?}"
                 );
                 assert!(!text.contains("nobody"), "{how} {round}: {out:?}");
+                // (from where the end came: before that, a busy machine takes what it takes to start a process)
                 let at_most = if said { 900 } else { 20_000 };
-                let took = begun.elapsed();
-                assert!(
-                    took < Duration::from_millis(at_most),
-                    "{how} {round}: {took:?}"
-                );
+                let said = String::from_utf8_lossy(&out.stderr);
+                let came = said.split_once("the end comes at ").expect("it came").1;
+                let came: u64 = came.lines().next().unwrap().parse().unwrap();
+                let took = now.saturating_sub(came);
+                assert!(took < at_most, "{how} {round}: {took} ms");
             }
         }
         return;
@@ -167,13 +175,16 @@ fn what_is_done_is_said_before_the_end() {
         let _ = slean_rt_core::io::lean_io_exit(code as u8);
     };
     let takes = if how == "busy" { 60_000 } else { 20 };
-    two_commands(takes, move || match &how[..] {
-        "panic" => slean_rt_core::object::internal_panic(b"boom"),
-        "task" => by_a_task(exits, 3),
-        "two tasks" => [exits, exits]
-            .into_iter()
-            .for_each(|exits| by_a_task(exits, 3)),
-        _ => exits(3),
+    two_commands(takes, move || {
+        eprintln!("the end comes at {}", clock());
+        match &how[..] {
+            "panic" => slean_rt_core::object::internal_panic(b"boom"),
+            "task" => by_a_task(exits, 3),
+            "two tasks" => [exits, exits]
+                .into_iter()
+                .for_each(|exits| by_a_task(exits, 3)),
+            _ => exits(3),
+        }
     });
     unreachable!("the last command ends the process");
 }

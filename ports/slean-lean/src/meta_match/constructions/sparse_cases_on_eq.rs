@@ -36,7 +36,7 @@ pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: &Name) ->
                 .map_err(Value::into_obj)
         },
     );
-    crate::meta::realize::exports::realize_const(
+    crate::meta::realize::realize_const(
         m,
         sparse_cases_on_name.clone(),
         thm_name.clone(),

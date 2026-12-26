@@ -506,14 +506,14 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
     });
 }
 
-/// spec 043 FR1: at the start of the command at byte `pos` of the new text, which `ctx` holds, after
+/// spec 043 FR1: at the start of the command that `parser_state` stands before in the new text, which `ctx` holds, after
 /// the edited commands left `cmd_state`, the later commands' snapshots taken from the loaded
 /// snapshot (the last one's state patched, FR3) up to the first that read what the edited commands
 /// changed, with what the run elaborates on with; `None` to elaborate every later command.
 /// `edited` holds the commands before, in order; `next` makes the task of the command after
 /// the spliced ones, given where it starts.
 pub fn try_splice(
-    pos: usize,
+    parser_state: &lean_types::lean::parser::module::ModuleParserState,
     cmd_state: &CmdState,
     ctx: &lean_types::lean::language::lean::LeanProcessingContext,
     edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
@@ -527,7 +527,7 @@ pub fn try_splice(
         let armed_cell = ARMED.get();
         let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
         let a = armed.as_ref()?;
-        if a.decided || pos != a.cut {
+        if a.decided || parser_state.pos().byte_idx().to_small() != Some(a.cut) {
             return None;
         }
         // The language server armed the cut-off of the version whose text is this object: a run of
@@ -540,7 +540,7 @@ pub fn try_splice(
         armed.take()?
     };
     a.decided = true;
-    let r = match splice(&a, cmd_state, ctx, edited, next) {
+    let r = match splice(&a, parser_state, cmd_state, ctx, edited, next) {
         Ok((s, spliced)) => {
             a.spliced = Some(spliced);
             Some(s)
@@ -633,6 +633,7 @@ fn changed_by_its_place(
 /// The decision and the splice ([`try_splice`]).
 fn splice(
     a: &Armed,
+    parser_state: &lean_types::lean::parser::module::ModuleParserState,
     new_state: &CmdState,
     ctx: &lean_types::lean::language::lean::LeanProcessingContext,
     edited: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
@@ -654,6 +655,9 @@ fn splice(
     }
     // Every later line moves by as many lines as the edit adds, its columns kept.
     let shift = Shift::of(&a.old_text, &a.new_text, &a.edit, spans[i].0, spans[j].0)?;
+    if !crate::reuse::left::parses_alike([oc.parser_before(j), parser_state]) {
+        return Err(rl::PARSED_OTHERWISE.into());
+    }
     // The new edited commands, once they and their kernel checks are done: those whose syntax was
     // collected (a version the language server cancelled may have left frames of its own commands at the same positions), all of them.
     let _ = new_state.env().checked().get();
@@ -696,7 +700,7 @@ fn splice(
         return Err("a name generator moved (later auxiliary names would differ)".into());
     }
     if changed.const_set {
-        return Err("the set of constants changed".into());
+        return Err("the set of constants or their order changed".into());
     }
     if let Some((name, part)) = &effects.beyond_proofs {
         return Err(format!("{name}'s {part:?} changed"));

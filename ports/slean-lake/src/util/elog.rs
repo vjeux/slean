@@ -81,6 +81,28 @@ impl Log {
         self.0 = Some(entries.push(entry));
     }
 
+    /// Without the entries from `pos` on.
+    pub(crate) fn cut(&mut self, pos: usize) {
+        let kept = self.entries().iter().take(pos).cloned().collect();
+        self.0 = Some(LArray::from_vec(kept));
+    }
+
+    /// The entries from `pos` on say `new` for `old`.
+    pub(crate) fn says(&mut self, pos: usize, old: &str, new: &str) {
+        let said = |(i, e): (usize, &Obj)| {
+            let c = e.ctor().expect("a log entry");
+            let message = LString::cast_ref(c.field(0)).as_str();
+            if i < pos || !message.contains(old) {
+                return e.clone();
+            }
+            let message = LString::new(&message.replace(old, new));
+            let entry = Obj::new_ctor(0, [message.into_obj()], 1);
+            entry.u8(0, c.u8(0)).finish()
+        };
+        let all = self.entries().iter().enumerate().map(said).collect();
+        self.0 = Some(LArray::from_vec(all));
+    }
+
     /// `ELog.error msg`: log the error, fail at the position before it.
     pub(crate) fn error(&mut self, message: &str) -> Failed {
         let pos = self.pos();

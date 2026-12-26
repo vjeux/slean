@@ -675,22 +675,19 @@ fn assert_at(
 fn dequeue<T: Clone + lean_obj::Value>(
     q: &lean_types::init::data::queue::Queue<T>,
 ) -> Option<(T, lean_types::init::data::queue::Queue<T>)> {
+    use lean_types::containers::ListView;
     use lean_types::init::data::queue::{Queue, QueueApi};
-    let d: Vec<T> = q.d_list().iter().cloned().collect();
-    if let Some((first, rest)) = d.split_first() {
-        let rest = lean_types::List::from_vec(rest.to_vec());
-        return Some((first.clone(), q.clone().with_d_list(rest)));
+    let split = |l: &lean_types::List<T>| match l.view() {
+        ListView::Nil => None,
+        ListView::Cons { head, tail } => Some((head.clone(), tail.clone())),
+    };
+    if let Some((first, rest)) = split(q.d_list()) {
+        return Some((first, q.clone().with_d_list(rest)));
     }
     let mut e: Vec<T> = q.e_list().iter().cloned().collect();
     e.reverse();
-    let (first, rest) = e.split_first()?;
-    Some((
-        first.clone(),
-        Queue::mk(
-            lean_types::List::nil(),
-            lean_types::List::from_vec(rest.to_vec()),
-        ),
-    ))
+    let (first, rest) = split(&lean_types::List::from_vec(e))?;
+    Some((first, Queue::mk(lean_types::List::nil(), rest)))
 }
 
 /// `Action.assertNext goal kna kp`.

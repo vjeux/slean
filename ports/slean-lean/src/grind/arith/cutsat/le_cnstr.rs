@@ -19,7 +19,7 @@ use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use crate::m;
 use crate::meta::inst_testers;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -302,8 +302,7 @@ fn report_non_normalized(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 
 /// `toPolyLe? e` (private): `p` when `e` is `a ≤ 0` on `Int` with `a`'s polynomial `p`.
 fn to_poly_le_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Poly>> {
-    let ei = crate::grind::handles::instantiate_mvars(meta(g), e.clone());
-    let (head, args) = spine(&ei);
+    let (head, args) = spine_m(meta(g), e);
     let Some([_, inst, a, b]) = app_of(&head, &args, LE.get(), 4) else {
         return Ok(None);
     };

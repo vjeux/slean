@@ -244,6 +244,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         n
     }
 
+    /// The hash of the term `v` stands for.
+    pub(super) fn term_hash(&mut self, v: V) -> R<u64> {
+        self.hash_value(v, &mut Binders::default(), 0)
+    }
+
     /// The hash of the term `v` stands for, under `depth` binders, those of `b` among them.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn hash_value(&mut self, v: V, b: &mut Binders, depth: u32) -> R<u64> {

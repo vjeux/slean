@@ -1,0 +1,24 @@
+{
+  "description": "Release tier: projects built whole before a release, each with what once went wrong there or a kind of project that no other tier has; pinned on Dec 25 2026.",
+  "toolchain": "leanprover/lean4:v4.33.1",
+  "packages": [
+    {
+      "name": "anthropics/rattle",
+      "url": "https://github.com/anthropics/rattle",
+      "rev": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+      "category": "verification",
+      "subdir": "x86-model",
+      "max_rss_gb": 64,
+      "notes": "591 modules, a model of x86 with large `decide`s"
+    },
+    {
+      "name": "momonpya/eggshell",
+      "url": "https://github.com/momonpya/eggshell",
+      "rev": "8e21e1903df6dc5adf116ce279e6e4710c5d45b0",
+      "category": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.33.0",
+      "max_rss_gb": 64,
+      "notes": "ends with an error of the kernel in both; until 1.18.0 that took slean 189 s"
+    }
+  ]
+}

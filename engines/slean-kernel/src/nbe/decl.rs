@@ -12,7 +12,7 @@ use super::Vk;
 use super::value::*;
 use crate::env::Env;
 use crate::error::{
-    Detail, Exception, Failure, KernelError, Kind, R, Rejection, reject, reject_as,
+    Detail, Exception, Failure, KernelError, Kind, Limit, R, Rejection, reject, reject_as,
 };
 
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
@@ -163,7 +163,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
+        // One of a block is checked with what was found of those before it, as in Lean, so it isn't made again from nothing: it keeps all.
+        let keeps_all = self.keeps_all;
+        self.keeps_all |= part != Part::Whole;
         let r = self.with_whole_context(Some(c.cval().name), |k| k.check_constant_inner(c, part));
+        self.keeps_all = keeps_all;
         if own_rb {
             self.query_rb = None;
         }
@@ -216,6 +220,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         n: Option<NameId>,
         mut check: impl FnMut(&mut Self) -> R<T>,
     ) -> R<T> {
+        let mut check = |k: &mut Self| k.with_lean_s_depth(&mut check);
         let mut r = check(self);
         #[cfg(test)]
         if self.first_rejects {
@@ -234,6 +239,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.note_reversed(n, &first);
             }
         }
+        r
+    }
+
+    /// What `check` gives, a check from nothing. It's made again, from nothing, and keeps the form of all that Lean's kernel keeps (spec 014 FR109), where
+    /// it comes to the limit of nested calls, since Lean's makes none for a form that it has and this one can have made them again; or to a place
+    /// where what it passed could have come out otherwise by now ([`Vk::with_all_kept`]).
+    pub(super) fn with_lean_s_depth<T>(
+        &mut self,
+        check: &mut impl FnMut(&mut Self) -> R<T>,
+    ) -> R<T> {
+        let taken = (self.steps, self.poll_left, self.poll_interval);
+        let r = check(self);
+        let is_deep = matches!(&r, Err(e) if matches!(**e, KernelError::Stopped(Limit::RecDepth)));
+        if !is_deep || self.keeps_all() {
+            return r;
+        }
+        self.forget_values();
+        (self.steps, self.poll_left, self.poll_interval) = taken;
+        self.keeps_all = true;
+        let r = check(self);
+        self.keeps_all = false;
         r
     }
 
@@ -503,6 +529,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 super::Buffers::small(),
             ));
             b.loading = self.vk.loading;
+            // Its forms are read back, and go into the constants that it makes: with the names that Lean's have ([`Vk::keeps_all`]).
+            b.keeps_all = true;
             b.set_limits(self.limits);
             if let Some(room) = self.stack_room {
                 b.set_stack_room(room);
@@ -554,6 +582,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The bytes of the block checker's overlay terms.
     fn block_bytes(&self) -> usize {
         self.blk.as_ref().map_or(0, |b| b.st.local_bytes())
+    }
+
+    /// About the heap bytes that the worker holds.
+    pub fn holds(&self) -> usize {
+        self.vk.held_bytes().iter().sum::<usize>() + self.block_bytes()
     }
 
     /// The terms of the block checker's overlay: those of the constants
@@ -906,7 +939,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The bytes the declaration just checked had reached when it was put off for them.
-    pub(super) fn take_put_off(&mut self) -> Option<usize> {
+    pub fn take_put_off(&mut self) -> Option<usize> {
         self.vk.heavy_put_off.take()
     }
 
@@ -915,11 +948,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.set_heavy_gate(gate);
     }
 
-    /// The check that follows is one of several beside one another, the `k`th, which share `gate` (spec 014 FR28, FR107): where they hold too
-    /// much together, it comes to nothing.
-    pub fn share(&mut self, gate: &super::Gate, k: usize) {
-        self.vk.set_heavy_gate(Some(gate.0.clone()));
-        self.vk.heavy_begin(k, 0);
+    /// The check that follows is one of several beside one another, and this is its claim on what they share (spec 014 FR28, FR107): where they hold
+    /// too much together, it's put off ([`Worker::take_put_off`]).
+    pub fn share(&mut self, claim: super::Claim) {
+        self.vk.share(claim);
+    }
+
+    /// From now on this worker's checks keep all that Lean's kernel keeps (spec 014 FR109).
+    pub(super) fn keep_all(&mut self) {
+        self.vk.keeps_all = true;
+    }
+
+    /// What the check that just ended knows. (Nothing where a term is too deep to be read for that.)
+    pub(super) fn knows(&mut self) -> super::both::Knows {
+        self.vk.knows().unwrap_or_default()
     }
 
     pub(super) fn stats(&self) -> &super::Stats {

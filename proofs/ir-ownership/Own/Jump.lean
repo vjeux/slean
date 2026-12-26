@@ -59,7 +59,7 @@ theorem lendsTo_ok (h : ∀ s, s < p.objs.length → ObjOk H F W.rest α p s (p.
       obtain ⟨h5, h6⟩ := h4 hal
       refine ⟨.lent hk h5, fun a ha => ?_⟩
       rcases h2 h5 a ha with ⟨b, hb, hr⟩ | hp
-      · exact (h6 b hb).imp (fun ⟨d, hd, hr'⟩ => ⟨d, hd, hr'.trans hr⟩) fun hp => hp.reach hr
+      · exact (h6 b hb).imp (fun ⟨d, hd, hr'⟩ => ⟨d, hd, hr.after hr'.reach⟩) fun hp => hp.reach hr.reach
       · exact .inr hp
 
 theorem valLe_ok (hm : m.length = q.objs.length) {w w' v} (h : valLe p m w w' = true)
@@ -123,21 +123,27 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
     have := hobj t ht
     simp only [objLe, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, beq_iff_eq,
       List.all_eq_true, Option.isNone_iff_eq_none] at this
-    replace this := this.1.1.1
+    replace this := this.1.1.1.1
     exact this
   have asks : ∀ t, t < q.objs.length → (q.get t).asked = true → ∃ a, α (m.getD t 0) = .ptr a := fun t ht h1 => by
     have := hobj t ht
     simp only [objLe, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true'] at this
-    rcases this.1.2 with (h2 | h2) | h2
+    rcases this.1.1.2 with (h2 | h2) | h2
     · rw [h1] at h2; cases h2
     · exact (h.objs _ (mlt t ht)).asked h2
     · exact isObject_ok h (.base h2.1) h2.2
   have boxes : ∀ t, t < q.objs.length → ∀ k, (q.get t).boxed = some k → (p.get (m.getD t 0)).boxed = some k := fun t ht k h1 => by
     have := hobj t ht
     simp only [objLe, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at this
-    rcases this.2 with h2 | h2
+    rcases this.1.2 with h2 | h2
     · rw [h1] at h2; cases h2
     · rw [← h2]; exact h1
+  have onces : ∀ t, t < q.objs.length → (q.get t).once = true → (p.get (m.getD t 0)).once = true ∧ 0 < (q.get t).own := fun t ht h1 => by
+    have := hobj t ht
+    simp only [objLe, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at this
+    rcases this.2 with h2 | h2
+    · rw [h1] at h2; cases h2
+    · exact h2
   have himm : ∀ s, (p.get s).immediate = true → s < p.objs.length → ∃ n, α s = .imm n := fun s h1 h2 => by
     obtain ⟨n, hn, _⟩ := (h.objs s h2).imm h1; exact ⟨n, hn⟩
   -- what `q` says is there is there
@@ -204,7 +210,8 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
       · rw [hk] at h8; cases h8
       · rw [← h8]; exact hk
     refine ⟨fun h12 => ?_, fun h12 => ?_, fun h12 a ha => ?_, fun l hl => ?_, fun h12 => ?_, fun h12 h13 k hk => ?_,
-      fun h12 i w' hw => ?_, asks t ht, fun h12 k h13 => ok.boxed (hal t h12) k (boxes t ht k h13)⟩
+      fun h12 i w' hw => ?_, asks t ht, fun h12 k h13 => ok.boxed (hal t h12) k (boxes t ht k h13),
+      fun h12 => ⟨(onces t ht h12).2, (ok.once (onces t ht h12).1).2⟩⟩
     · rcases h4 with h4 | h4
       · rw [h12] at h4; cases h4
       · obtain ⟨n, hn, h13⟩ := ok.imm h4

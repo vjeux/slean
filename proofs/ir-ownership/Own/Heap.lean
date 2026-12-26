@@ -205,6 +205,14 @@ theorem Reach.trans {F a b c} (h1 : Reach F a b) (h2 : Reach F b c) : Reach F a 
   | refl => exact h1
   | step _ hm ih => exact .step ih hm
 
+/-- `a` is a field of something that one gets to from `b`: never `b` itself, if nothing refers to that. -/
+def Below (F : Nat → List V) (b a : Nat) : Prop := ∃ d, Reach F b d ∧ V.ptr a ∈ F d
+
+theorem Below.reach {F b a} (h : Below F b a) : Reach F b a := by obtain ⟨d, h1, h2⟩ := h; exact .step h1 h2
+theorem Below.after {F b c a} (h : Reach F b c) (h' : Below F c a) : Below F b a := by
+  obtain ⟨d, h1, h2⟩ := h'; exact ⟨d, h.trans h1, h2⟩
+theorem Below.field {F b a} (h : V.ptr a ∈ F b) : Below F b a := ⟨b, .refl b, h⟩
+
 /-- An object kept alive by what `rest` holds, or by a persistent one. -/
 def Prot (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (a : Nat) : Prop :=
   ∃ r, (0 < rest r ∨ ∃ c, H r = some c ∧ c.count = 0) ∧ Reach F r a

@@ -218,6 +218,22 @@ mod tests {
         assert!(conflicts(10, 2, &changed));
     }
 
+    /// spec 043 FR31: who has something worked out of a constant sees that something else is kept with it for that, and that the constant is
+    /// gone or of another kind; not another constant's, and not another proof with the same kept.
+    #[test]
+    fn who_works_something_out_reads_what_is_kept_for_it() {
+        let mut changed = Changed::default();
+        changed.constant(1, ConstPart::Body);
+        changed.realized.insert(2);
+        let conflicts = |for_const, changed: &Changed| {
+            conflict(&read(Read::Realized { for_const }), changed).is_some()
+        };
+        assert!(!conflicts(1, &changed));
+        assert!(conflicts(2, &changed));
+        changed.constant(3, ConstPart::Exists);
+        assert!(conflicts(3, &changed));
+    }
+
     /// spec 043 FR31: who reads a whole extension sees a change of any of its keys; who asks for one key, a change of that key, or of
     /// what no key tells.
     #[test]

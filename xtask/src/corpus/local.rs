@@ -113,6 +113,14 @@ impl Local {
     }
 }
 
+/// What the work directory keeps for a tier in `dir`: the repositories that its packages come from, and Mathlib at `commit` as the reference
+/// built it. For a run that names neither, so that the full check's line is one, with a network and without.
+pub fn kept(dir: &Path, commit: &str) -> (Vec<PathBuf>, Option<PathBuf>) {
+    let there = |name: &str| Some(dir.join(name)).filter(|p| p.is_dir());
+    let mathlib = there(&format!("mathlib-{}", &commit[..12]));
+    (there("repositories").into_iter().collect(), mathlib)
+}
+
 /// Adds the Git repository at `dir`, or those up to `depth` directories below it, to `out`.
 fn repositories_in(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     if dir.join(".git").exists() || (dir.join("HEAD").is_file() && dir.join("objects").is_dir()) {
@@ -130,6 +138,23 @@ fn repositories_in(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR113: a work directory has what it keeps for a tier under the tier's name, a Mathlib for each version by its commit; one that
+    /// keeps nothing gives nothing, and what it lacks isn't made up.
+    #[test]
+    fn a_work_directory_keeps_what_a_tier_needs() {
+        let d = std::env::temp_dir().join(format!("slean-corpus-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (one, other) = ("0123456789ab".repeat(4), "ba9876543210".repeat(4));
+        assert_eq!(kept(&d, &one), (vec![], None));
+        let (repositories, mathlib) = (d.join("repositories"), d.join("mathlib-0123456789ab"));
+        std::fs::create_dir_all(&repositories).unwrap();
+        assert_eq!(kept(&d, &one), (vec![repositories.clone()], None));
+        std::fs::create_dir_all(&mathlib).unwrap();
+        assert_eq!(kept(&d, &one), (vec![repositories.clone()], Some(mathlib)));
+        assert_eq!(kept(&d, &other), (vec![repositories], None));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 040 FR113: a commit comes from whichever repository on this machine has it; the packages of a manifest lie
     /// where Lake looks for them, the ones that the reference built with their outputs; and a commit that's nowhere here

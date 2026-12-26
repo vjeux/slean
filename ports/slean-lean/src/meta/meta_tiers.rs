@@ -16,6 +16,7 @@ use lean_types::lean::meta::basic::{ExprConfigCacheKey, FunInfo, InfoCacheKey};
 use slean_leanobj::abi::{heartbeats, set_heartbeats};
 use slean_rt::containers::key::{Key, KeyOps, Static};
 use slean_rt::containers::phash_map::raw;
+use slean_term::IdTable;
 use std::rc::Rc;
 
 /// One of Meta's caches as the question found it, and the entries the question adds, in order. (What the
@@ -23,8 +24,8 @@ use std::rc::Rc;
 struct Tier<K, V> {
     meta: PersistentHashMap<K, V>,
     filed: Vec<(K, V)>,
-    /// The places in `filed` of the keys with a hash.
-    places: FxHashMap<u64, Vec<u32>>,
+    /// The places in `filed` by the keys' hashes, once there's one.
+    places: Option<IdTable>,
 }
 
 impl<K: Key, V: Value> Tier<K, V> {
@@ -32,32 +33,33 @@ impl<K: Key, V: Value> Tier<K, V> {
         Tier {
             meta,
             filed: Vec::new(),
-            places: FxHashMap::default(),
+            places: None,
         }
     }
 
     /// The entry for `k`: one that the question added, else Meta's.
     fn find(&self, k: &K) -> Option<&V> {
         let ops = Static::<K>::OPS;
-        let added = match self.places.is_empty() {
-            true => None,
-            false => self.places.get(&ops.hash(k.as_obj())),
-        };
-        let mut added = added
-            .into_iter()
-            .flatten()
-            .map(|&i| &self.filed[i as usize]);
-        match added.find(|(known, _)| ops.eq(known.as_obj(), k.as_obj())) {
-            Some((_, v)) => Some(v),
+        let added = self.places.as_ref().and_then(|places| {
+            let hash = ops.hash(k.as_obj());
+            // (A comparison counts heartbeats: none for a key with another hash.)
+            let is = |i: u32| {
+                let known = self.filed[i as usize].0.as_obj();
+                ops.hash(known) == hash && ops.eq(known, k.as_obj())
+            };
+            places.find_or_vacant(hash as u32, is).ok()
+        });
+        match added {
+            Some(i) => Some(&self.filed[i as usize].1),
             None => self.meta.find(k),
         }
     }
 
     /// The question adds `k ↦ v`, which [`Tier::find`] didn't find.
     fn add(&mut self, k: K, v: V) {
-        let hash = Static::<K>::OPS.hash(k.as_obj());
-        let places = self.places.entry(hash).or_default();
-        places.push(self.filed.len() as u32);
+        let hash = Static::<K>::OPS.hash(k.as_obj()) as u32;
+        let places = self.places.get_or_insert_default();
+        places.insert(hash, self.filed.len() as u32);
         self.filed.push((k, v));
     }
 
@@ -68,7 +70,7 @@ impl<K: Key, V: Value> Tier<K, V> {
             return;
         }
         self.meta = PersistentHashMap::empty();
-        self.places.clear();
+        self.places = None;
         let filed = std::mem::take(&mut self.filed);
         let ops = Filing::<K>(room, std::marker::PhantomData);
         crate::meta::imports::modify_meta_cache_field(m, field, |c: PersistentHashMap<K, V>| {

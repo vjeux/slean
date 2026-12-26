@@ -79,20 +79,32 @@ pub(crate) fn take_put_off(
 
 /// A worker's claim on its run's gate: the declaration it checks and the bytes it registered for it
 /// (0: it is not heavy).
-pub(crate) struct Claim {
-    pub gate: std::sync::Arc<HeavyGate>,
-    pub decl: usize,
-    pub held: usize,
+pub struct Claim {
+    pub(crate) gate: std::sync::Arc<HeavyGate>,
+    pub(crate) decl: usize,
+    pub(crate) held: usize,
+    /// Those of them that it has in use, as it said last: fewer, at first, where they were reserved for it.
+    pub(crate) in_use: usize,
 }
 
 impl Claim {
+    /// The worker has `bytes` in use by now. Those that aren't registered are from now on: `false` where the check has to stop for that
+    /// ([`HeavyGate::grow`]).
+    pub(crate) fn grows(&mut self, bytes: usize) -> bool {
+        self.gate.have_in_use(self.in_use, bytes);
+        let more = bytes.saturating_sub(self.held);
+        (self.held, self.in_use) = (self.held + more, bytes);
+        more == 0 || self.gate.grow(self.decl, more)
+    }
+
     /// Gives back what the claim registered.
     #[cold]
     #[inline(never)]
     pub(crate) fn release(&mut self) {
         if self.held != 0 {
+            self.gate.have_in_use(self.in_use, 0);
             self.gate.release(self.decl, self.held);
-            self.held = 0;
+            (self.held, self.in_use) = (0, 0);
             // The session it was gave back what it held: the C library's arenas keep it
             // otherwise (spec 014 FR28).
             crate::alloc::trim_system_heap();
@@ -116,21 +128,70 @@ pub(crate) struct HeavyGate(Mutex<HeavyState>);
 pub struct Gate(pub(crate) std::sync::Arc<HeavyGate>);
 
 impl Gate {
-    /// One for checks that begin now ([`HeavyGate::for_run`]).
-    pub fn for_run() -> Option<Gate> {
-        HeavyGate::for_run().map(|g| Gate(std::sync::Arc::new(g)))
+    /// One for checks that begin now, by the memory that there is ([`HeavyGate::for_run`]).
+    pub fn for_run() -> Gate {
+        Gate::of(HeavyGate::budget_now(0))
+    }
+
+    /// One of `budget` bytes.
+    pub fn of(budget: usize) -> Gate {
+        Gate(std::sync::Arc::new(HeavyGate::new(budget)))
     }
 
     /// What they may hold goes by the memory that there is now, beside what they hold already.
     pub fn renew(&self) {
         let mut st = self.0.lock();
-        st.budget = HeavyGate::budget_now(st.used);
+        // (what's only reserved is there still)
+        st.budget = HeavyGate::budget_now(st.in_use);
     }
 
-    /// How many more checks a quarter of the memory that there is has room for, as long as they're light.
-    pub fn more_light_checks(&self) -> usize {
+    /// What they may hold.
+    pub fn budget(&self) -> usize {
+        self.0.budget()
+    }
+
+    /// The claim of the `k`th check, which had to stop at `reached` bytes before (0: it never had to): with room for what it needs by that, as long as
+    /// there is any.
+    pub fn claim(&self, k: usize, reached: usize) -> Option<Claim> {
+        let needs = self.needs(reached);
+        let room = needs == 0 || self.0.reserve(k, needs, false);
+        room.then(|| Claim {
+            gate: self.0.clone(),
+            decl: k,
+            held: needs,
+            in_use: 0,
+        })
+    }
+
+    /// What there has to be room for before a check is made again that had to stop at `reached` bytes ([`retry_reservation`]).
+    fn needs(&self, reached: usize) -> usize {
+        match reached {
+            0 => 0,
+            reached => retry_reservation(reached, self.0.budget()),
+        }
+    }
+
+    /// For how many checks there's room now, one beside the other, that had to stop at so many bytes each.
+    pub fn fits(&self, reached: &[usize]) -> usize {
+        let needs: Vec<usize> = reached.iter().map(|&n| self.needs(n)).collect();
         let st = self.0.lock();
-        (st.budget / 3).saturating_sub(st.used / 4) / HEAVY_FROM
+        let (mut used, mut is_first) = (st.used, st.heavy.is_empty());
+        let fits = |bytes: &&usize| {
+            let fits = is_first || used + **bytes <= st.budget;
+            if fits {
+                (used, is_first) = (used + **bytes, false);
+            }
+            fits
+        };
+        needs.iter().filter(fits).count()
+    }
+
+    /// What `wait` gives, in which somebody waits for the `k`th check: that goes on meanwhile, whatever the others hold.
+    pub fn waiting<T>(&self, k: usize, wait: impl FnOnce() -> T) -> T {
+        self.0.lock().waited_for.insert(k);
+        let it = wait();
+        self.0.lock().waited_for.remove(&k);
+        it
     }
 }
 
@@ -139,8 +200,12 @@ struct HeavyState {
     budget: usize,
     /// The bytes the heavy workers registered.
     used: usize,
+    /// Those of them that aren't only reserved ([`Claim::in_use`]).
+    in_use: usize,
     /// Their declarations.
     heavy: BTreeSet<usize>,
+    /// The checks that somebody waits for ([`Gate::waiting`]).
+    waited_for: BTreeSet<usize>,
 }
 
 impl HeavyGate {
@@ -154,10 +219,9 @@ impl HeavyGate {
 
     /// The gate of a run: a budget of `SLEAN_TUNE=nbe-heavy-budget-mib`, or of three quarters of
     /// the memory the machine and the process's cgroup have available when the run starts (the
-    /// light workers, under [`heavy_from`] of their sessions each, and the margin take the rest); none when that is
-    /// not known.
-    pub(crate) fn for_run() -> Option<HeavyGate> {
-        Some(HeavyGate::new(HeavyGate::budget_now(0)))
+    /// light workers, under [`heavy_from`] of their sessions each, and the margin take the rest).
+    pub(crate) fn for_run() -> HeavyGate {
+        HeavyGate::new(HeavyGate::budget_now(0))
     }
 
     /// The budget of workers that hold `used` bytes now.
@@ -175,6 +239,12 @@ impl HeavyGate {
         self.0.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// A worker has `now` bytes in use of those that it registered, where it had `before`.
+    fn have_in_use(&self, before: usize, now: usize) {
+        let mut st = self.lock();
+        st.in_use = st.in_use - before + now;
+    }
+
     /// Registers the `more` bytes the worker checking declaration `k` grew by, which it holds
     /// already. Returns `false` when the heavy workers are then past the budget and one of them checks
     /// an earlier declaration: the check stops and gives its bytes back, rather than wait holding
@@ -183,7 +253,7 @@ impl HeavyGate {
         let mut st = self.lock();
         st.heavy.insert(k);
         st.used += more;
-        st.used <= st.budget || st.heavy.first() == Some(&k)
+        st.used <= st.budget || st.heavy.first() == Some(&k) || st.waited_for.contains(&k)
     }
 
     /// Reserves `bytes` for declaration `k`, put off before: when the heavy workers leave them or hold
@@ -223,6 +293,44 @@ impl HeavyGate {
 mod tests {
     use super::*;
 
+    /// spec 014 FR28, FR107: a check that had to stop for the memory has room for twice what it had reached before it's made again, once the others leave
+    /// that, and gives it back also where nobody makes it. One that never had to needs none. And one that somebody waits for goes on past the budget.
+    #[test]
+    fn a_check_that_had_to_stop_has_room_before_it_is_made_again() {
+        let gate = Gate::of(100);
+        let held = || gate.0.held();
+        let first = gate.claim(1, 0).expect("nothing to wait for");
+        assert_eq!((first.held, held()), (0, (0, 0)));
+        assert!(gate.0.grow(1, 50) && gate.0.grow(2, 20));
+        assert_eq!(
+            [0, 1, 15, 20, 90].map(|n| gate.needs(n)),
+            [0, 4, 30, 40, 100]
+        );
+        assert!(gate.claim(3, 20).is_none(), "110 of 100");
+        let third = gate.claim(3, 15).expect("100 of 100");
+        assert_eq!((third.held, held()), (30, (100, 3)));
+        assert!(gate.claim(4, 1).is_none() && gate.claim(4, 0).is_some());
+        // (what's reserved is nobody's until it grows that far)
+        let mut third = third;
+        let in_use = || gate.0.lock().in_use;
+        assert_eq!((in_use(), third.grows(20), in_use()), (0, true, 20));
+        assert_eq!((third.held, held().0), (30, 100));
+        assert_eq!((third.grows(35), in_use(), held().0), (false, 35, 105));
+        drop(third);
+        assert_eq!((held(), in_use()), ((70, 2), 0));
+        let reached: [&[usize]; 3] = [&[20, 10, 10, 5], &[0; 5], &[16]];
+        assert_eq!(reached.map(|reached| gate.fits(reached)), [2, 5, 0]);
+        let goes_on = gate.waiting(2, || gate.0.grow(2, 40));
+        assert!(goes_on, "somebody waits for it");
+        assert!(!gate.0.grow(2, 10), "nobody does");
+        gate.0.release(1, 50);
+        gate.0.release(2, 70);
+        // (where nobody holds any there's room for one, whatever it needs)
+        assert_eq!(gate.fits(&[200, 1]), 1);
+        assert_eq!(gate.claim(5, 200).map(|c| c.held), Some(100));
+        assert_eq!(held(), (0, 0));
+    }
+
     /// spec 014 FR28: a heavy worker past the budget puts its declaration off (its bytes stay
     /// registered until its session gives them back), and the one checking the earliest declaration
     /// never does, whichever grew first.
@@ -242,25 +350,6 @@ mod tests {
         assert_eq!(gate.held(), (50, 1));
     }
 
-    /// spec 014 FR107: checks beside one another are as many as a quarter of the memory has room for while they're light, those that are heavy by
-    /// now not counted twice, and none where that's less than one of them can have.
-    #[test]
-    fn as_many_light_checks_as_a_quarter_of_the_memory_holds() {
-        const GIB: usize = 1 << 30;
-        // Of so much memory that there is beside what the heavy ones hold.
-        let checks = |available: usize, held: usize| {
-            let gate = HeavyGate::new((available + held) / 4 * 3);
-            assert!(gate.grow(0, held));
-            Gate(std::sync::Arc::new(gate)).more_light_checks()
-        };
-        let all = [GIB / 4, GIB / 2, GIB, 4 * GIB, 8 * GIB];
-        assert_eq!(all.map(|available| checks(available, 0)), [0, 1, 2, 8, 16]);
-        assert_eq!(
-            all.map(|available| checks(available, 3 * GIB)),
-            [0, 1, 2, 8, 16]
-        );
-    }
-
     /// spec 014 FR28: a worker that a panic ends in a heavy check gives back what it registered: kept, no
     /// declaration that needs the room would ever be checked again.
     #[test]
@@ -270,6 +359,7 @@ mod tests {
             gate: gate.clone(),
             decl: 3,
             held: 0,
+            in_use: 0,
         };
         let worker = slean_base::thread::spawn(move || {
             assert!(claim.gate.grow(3, 80));

@@ -245,6 +245,7 @@ mod tests {
                 held: Vec::new(),
                 held_ret: false,
                 element: None,
+                on_array: None,
                 counted: false,
             })
         };

@@ -1,16 +1,17 @@
-//! spec 015 FR110: the instructions that run in place of `lean.h`'s functions on words, written out in Lean as the code generator gives
-//! them to Cranelift. `proofs/MachineCode.lean` has them between two lines, and proves of each that it gives what Lean's definition does.
+//! spec 015 FR110, FR114, FR116: the instructions that run in place of `lean.h`'s functions on words, floating-point numbers and arrays,
+//! written out in Lean as the code generator gives them to Cranelift. `proofs/MachineCode.lean` has them between two lines, and proves of each that it gives what Lean's definition does.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use cranelift_codegen::ir::{self, AbiParam, InstBuilder as _, InstructionData as I, Opcode as O};
 use cranelift_module::Linkage;
 
+use super::leaves::Leaves;
 use super::ops::{self, Args, Known};
 use super::{Jit, aot, test_env};
 use crate::abi;
-use crate::c_fn::{CFn, FloatOp, NatOp, ScalarsOp, Word, WordOp};
+use crate::c_fn::{ArrayOp, CFn, FloatOp, NatOp, ScalarsOp, Word, WordOp};
 use crate::name::Name;
 
 /// The arguments and the result of `f` in C, where they are numbers. An object is one, too: its address, and so is a natural number or an
@@ -34,7 +35,7 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
         CFn::Convert(from, to) => (vec![ty(from)], ty(to)),
         CFn::OfBool(w) => (vec![I8], ty(w)),
         CFn::MixHash => (vec![I64; 2], I64),
-        CFn::Nat(NatOp::Sub) => (vec![I64; 2], I64),
+        CFn::Nat(NatOp::Sub | NatOp::Mod) => (vec![I64; 2], I64),
         CFn::Float(f, op) => {
             let x = ops::float(f);
             match op {
@@ -67,13 +68,34 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
             // (calls)
             ScalarsOp::BytesEmpty | ScalarsOp::FloatsEmpty => return None,
         },
-        CFn::Math(..) | CFn::Nat(_) | CFn::Int(_) => return None,
-        CFn::Array(_) | CFn::String(_) => return None,
+        CFn::Array(op) => match op {
+            ArrayOp::FSet | ArrayOp::USet | ArrayOp::Set => (vec![I64; 3], I64),
+            ArrayOp::FSwap | ArrayOp::USwap | ArrayOp::Swap => (vec![I64; 3], I64),
+            // (calls, and what only reads an array)
+            _ => return None,
+        },
+        CFn::Math(..) | CFn::Nat(_) | CFn::Int(_) | CFn::String(_) => return None,
     })
 }
 
 /// The literal that a second operand is ([`function`]), one that no code has by itself.
 const LITERAL: i64 = 0x5a;
+
+/// The numbers that the generator computes from two literals ([`Leaves`]), by their names in Lean: any ones here, that no code has by itself.
+const COMPUTED: [(i64, &str); 4] = [
+    (0x5b, "rest"),
+    (0x5c, "inverse"),
+    (0x5d, "twos"),
+    (0x5e, "times"),
+];
+
+/// What the code around a remainder has told of it: whether it leaves a literal is asked, of a number that's known small or not.
+#[derive(Clone, Copy, PartialEq)]
+enum Remainder {
+    OfWord,
+    OfNat,
+    OfSmall,
+}
 
 /// What the code around an operation has told of its operand, where that makes a difference to the instructions.
 #[derive(Clone, Copy, PartialEq)]
@@ -96,15 +118,36 @@ enum Told {
     AtSmall,
     /// It's the box of a number, the parameter, made in this function.
     AtBoxed,
+    /// Only a comparison with a literal reads the remainder, and that's what the function gives.
+    Leaves(Remainder),
+    /// Nothing else holds the array that it changes, and this of its index.
+    Once(At),
+}
+
+/// What is told of an array's index.
+#[derive(Clone, Copy, PartialEq)]
+enum At {
+    Nothing,
+    Small,
+    Boxed,
 }
 
 impl Told {
     /// What can be told of `f`'s operand.
     fn of(f: CFn) -> &'static [Told] {
         match f {
+            CFn::Word(w, WordOp::Mod) if !w.is_signed() => &[
+                Told::Nothing,
+                Told::Literal,
+                Told::Leaves(Remainder::OfWord),
+            ],
             CFn::Word(_, WordOp::Div | WordOp::Mod) => &[Told::Nothing, Told::Literal],
             CFn::Word(Word::U64 | Word::Usize, WordOp::ToNat) => &[Told::Nothing, Told::Masked],
             CFn::Word(_, WordOp::OfNat | WordOp::OfInt) => &[Told::Nothing, Told::Boxed],
+            CFn::Nat(NatOp::Mod) => &[
+                Told::Leaves(Remainder::OfNat),
+                Told::Leaves(Remainder::OfSmall),
+            ],
             CFn::Nat(_) => &[
                 Told::Nothing,
                 Told::Small,
@@ -113,15 +156,52 @@ impl Told {
                 Told::Twice,
             ],
             CFn::Scalars(op) => match op {
-                ScalarsOp::BytesGet
-                | ScalarsOp::BytesSet
-                | ScalarsOp::FloatsGet
-                | ScalarsOp::FloatsSet => &[Told::Nothing, Told::AtSmall, Told::AtBoxed],
-                ScalarsOp::BytesFGet
-                | ScalarsOp::BytesFSet
-                | ScalarsOp::FloatsFGet
-                | ScalarsOp::FloatsFSet => &[Told::Nothing, Told::AtBoxed],
+                ScalarsOp::BytesGet | ScalarsOp::FloatsGet => {
+                    &[Told::Nothing, Told::AtSmall, Told::AtBoxed]
+                }
+                ScalarsOp::BytesSet | ScalarsOp::FloatsSet => &[
+                    Told::Nothing,
+                    Told::AtSmall,
+                    Told::AtBoxed,
+                    Told::Once(At::Nothing),
+                    Told::Once(At::Small),
+                    Told::Once(At::Boxed),
+                ],
+                ScalarsOp::BytesFGet | ScalarsOp::FloatsFGet => &[Told::Nothing, Told::AtBoxed],
+                ScalarsOp::BytesFSet | ScalarsOp::FloatsFSet => &[
+                    Told::Nothing,
+                    Told::AtBoxed,
+                    Told::Once(At::Nothing),
+                    Told::Once(At::Boxed),
+                ],
+                ScalarsOp::BytesUSet
+                | ScalarsOp::FloatsUSet
+                | ScalarsOp::BytesPush
+                | ScalarsOp::FloatsPush => &[Told::Nothing, Told::Once(At::Nothing)],
                 _ => &[Told::Nothing],
+            },
+            CFn::Array(op) => match op {
+                ArrayOp::Set => &[
+                    Told::Nothing,
+                    Told::AtSmall,
+                    Told::AtBoxed,
+                    Told::Once(At::Nothing),
+                    Told::Once(At::Small),
+                    Told::Once(At::Boxed),
+                ],
+                ArrayOp::FSet => &[
+                    Told::Nothing,
+                    Told::AtBoxed,
+                    Told::Once(At::Nothing),
+                    Told::Once(At::Boxed),
+                ],
+                ArrayOp::Swap => &[
+                    Told::Nothing,
+                    Told::AtSmall,
+                    Told::Once(At::Nothing),
+                    Told::Once(At::Small),
+                ],
+                _ => &[Told::Nothing, Told::Once(At::Nothing)],
             },
             _ => &[Told::Nothing],
         }
@@ -140,6 +220,11 @@ impl Told {
             Told::Twice => "ofItself.",
             Told::AtSmall => "atSmall.",
             Told::AtBoxed => "atBoxed.",
+            Told::Once(At::Nothing) => "heldOnce.",
+            Told::Once(At::Small) => "atSmall.heldOnce.",
+            Told::Once(At::Boxed) => "atBoxed.heldOnce.",
+            Told::Leaves(Remainder::OfSmall) => "ofSmall.leaves.",
+            Told::Leaves(_) => "leaves.",
         }
     }
 }
@@ -171,13 +256,13 @@ fn function(
     aot::define_with(jit, id, sig, &name, |t, values| {
         let mut values = values.to_vec();
         let first = values[0];
-        if told == Told::AtBoxed {
+        if matches!(told, Told::AtBoxed | Told::Once(At::Boxed)) {
             values[1] = t.box_usize_small(values[1]);
         }
         let last = values.last_mut().expect("an operand");
         match told {
             Told::Nothing | Told::Small | Told::FirstSmall | Told::LastSmall => {}
-            Told::AtSmall | Told::AtBoxed => {}
+            Told::AtSmall | Told::AtBoxed | Told::Leaves(_) | Told::Once(_) => {}
             Told::Twice => *last = first,
             Told::Literal => *last = t.b.ins().iconst(ty, LITERAL),
             Told::Masked => *last = t.b.ins().band_imm_u(*last, i64::MAX),
@@ -189,19 +274,36 @@ fn function(
                 Told::Small => true,
                 Told::FirstSmall => k == 0,
                 Told::LastSmall => k + 1 == values.len(),
-                Told::AtSmall => k == 1,
+                Told::AtSmall | Told::Once(At::Small) => k > 0,
                 _ => false,
             },
             literal: None,
         };
         let known: Vec<Known> = (0..values.len()).map(known).collect();
-        let r = t.run(
-            code,
-            &Args {
-                values,
-                known: &known,
-            },
-        );
+        let r = match told {
+            Told::Leaves(of) => {
+                let [rest, inverse, twos, most] = COMPUTED.map(|(n, _)| n as u64);
+                let numbers = Leaves {
+                    ty,
+                    rest,
+                    inverse,
+                    twos,
+                    most,
+                };
+                match of {
+                    Remainder::OfWord => t.leaves(values[0], numbers),
+                    of => t.nat_leaves(values[0], values[1], of == Remainder::OfSmall, numbers),
+                }
+            }
+            _ => t.run(
+                code,
+                &Args {
+                    values,
+                    known: &known,
+                    once: matches!(told, Told::Once(_)),
+                },
+            ),
+        };
         t.b.ins().return_(&[r]);
         made = Some(t.b.func.clone());
         Ok(())
@@ -214,14 +316,22 @@ fn function(
 struct Lean<'a> {
     f: &'a ir::Function,
     out: String,
-    /// The runtime's function that it calls, if any, and its type.
-    calls: Option<(String, Vec<ir::Type>, ir::Type)>,
+    /// The runtime's functions that it calls, and of each what it takes and gives, if anything.
+    calls: BTreeMap<String, (Vec<ir::Type>, Option<ir::Type>)>,
     /// What this function calls, by the generator's numbers.
     names: &'a dyn Fn(ir::FuncRef) -> String,
     /// Whether it changes memory, `m`: it returns that as well, and the function that it calls does too.
     changes: bool,
     /// The values that an instruction reads.
     read: BTreeSet<ir::Value>,
+    /// The numbers of [`COMPUTED`] that it has.
+    computed: BTreeSet<&'static str>,
+}
+
+/// The name of `n`, if it's one of [`COMPUTED`].
+fn computed(n: i64) -> Option<&'static str> {
+    let of = COMPUTED.iter().find(|(k, _)| *k == n);
+    of.map(|(_, name)| *name)
 }
 
 impl Lean<'_> {
@@ -265,6 +375,11 @@ impl Lean<'_> {
             let line = match (data, results) {
                 (I::UnaryImm { imm, .. }, [r]) if imm.bits() == LITERAL => {
                     format!("let {r} := literal")
+                }
+                (I::UnaryImm { imm, .. }, [r]) if computed(imm.bits()).is_some() => {
+                    let name = computed(imm.bits()).expect("one of these");
+                    self.computed.insert(name);
+                    format!("let {r} := {name}")
                 }
                 (I::UnaryImm { imm, .. }, [r]) => {
                     let w = self.ty(*r).bits();
@@ -317,18 +432,21 @@ impl Lean<'_> {
                 (I::Unary { .. } | I::Binary { .. } | I::Ternary { .. }, [r]) => {
                     format!("let {r} := {op}{args}")
                 }
-                (I::Call { func_ref, .. }, [r]) => {
+                (I::Call { func_ref, .. }, gives) => {
                     let name = (self.names)(*func_ref);
                     let takes = of.iter().map(|a| self.ty(*a)).collect();
-                    let line = match self.changes {
-                        true => {
+                    let line = match (gives, self.changes) {
+                        ([r], true) => {
                             format!(
                                 "let {r} := ({name} m{args}).2\n{pad}let m := ({name} m{args}).1"
                             )
                         }
-                        false => format!("let {r} := {name}{args}"),
+                        ([r], false) => format!("let {r} := {name}{args}"),
+                        ([], true) => format!("let m := {name} m{args}"),
+                        _ => panic!("no words for a call of {name}"),
                     };
-                    self.calls = Some((name, takes, self.ty(*r)));
+                    let gives = gives.first().map(|r| self.ty(*r));
+                    self.calls.insert(name, (takes, gives));
                     line
                 }
                 (I::MultiAry { .. }, []) if op == O::Return => match self.changes {
@@ -385,37 +503,48 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     let mut lean = Lean {
         f: &made,
         read,
+        computed: BTreeSet::new(),
         out: String::new(),
-        calls: None,
+        calls: BTreeMap::new(),
         names: &names,
         changes,
     };
     let params = made.dfg.block_params(entry).iter().zip(&sig.0);
     let last = params.len() - 1;
-    let params: String = params
+    let mut params: String = params
         .enumerate()
         .map(|(k, (v, t))| match told {
             Told::Literal if k == last => format!(" (literal : BitVec {})", t.bits()),
             Told::Twice if k == last => String::new(),
+            // (the divisor is the runtime's to know, of a number that's no small one)
+            Told::Leaves(of) if k == last && of != Remainder::OfNat => String::new(),
             _ => format!(" ({v} : BitVec {})", t.bits()),
         })
         .collect();
     lean.block(entry, 2);
+    if !lean.computed.is_empty() {
+        let names = COMPUTED.map(|(_, name)| name).join(" ");
+        assert_eq!(lean.computed.len(), COMPUTED.len());
+        let _ = write!(params, " ({names} : BitVec {})", sig.0[0].bits());
+    }
     let (body, gives) = (lean.out, format!("BitVec {}", sig.1.bits()));
     let gives = match changes {
         true => format!("Mem × {gives}"),
         false => gives,
     };
-    let calls = lean.calls.map_or(String::new(), |(name, takes, r)| {
+    let calls = lean.calls.iter().map(|(name, (takes, gives))| {
         let takes = takes.iter().map(|t| format!("BitVec {} → ", t.bits()));
-        let takes: String = takes.collect();
-        let (from, to) = if changes {
-            ("Mem → ", "Mem × ")
-        } else {
-            ("", "")
-        };
-        format!(" ({name} : {from}{takes}{to}BitVec {})", r.bits())
+        let from = changes.then(|| "Mem → ".to_string()).into_iter();
+        let takes: String = from.chain(takes).collect();
+        let gives = gives.map(|t| format!("BitVec {}", t.bits()));
+        let gives: Vec<String> = changes
+            .then(|| "Mem".into())
+            .into_iter()
+            .chain(gives)
+            .collect();
+        format!(" ({name} : {takes}{})", gives.join(" × "))
     });
+    let calls: String = calls.collect();
     let cpu = if body.contains(" cpu ") {
         " (cpu : Cpu)"
     } else {
@@ -430,7 +559,8 @@ fn definition(jit: &mut Jit, f: CFn, sig: &(Vec<ir::Type>, ir::Type), told: Told
     format!("def {name}{calls}{cpu}{m}{params} : Option ({gives}) := do\n{body}\n")
 }
 
-/// Every function on words, on floating-point numbers and on arrays of either that has instructions, in Lean.
+/// Every function on words, on floating-point numbers and on arrays of either that has instructions, and each that changes an `Array`, in
+/// Lean.
 fn written() -> String {
     let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     abi::load_toolchain(&slean_base::toolchain::Toolchain::at(&stock)).expect("its runtime");
@@ -447,7 +577,13 @@ fn written() -> String {
         for &by_borrow in machines {
             jit.by_borrow = by_borrow;
             for told in Told::of(f) {
-                out.push_str(&definition(&mut jit, f, &sig, *told));
+                let (takes, gives) = sig.clone();
+                // (a comparison's answer)
+                let gives = match told {
+                    Told::Leaves(_) => ir::types::I8,
+                    _ => gives,
+                };
+                out.push_str(&definition(&mut jit, f, &(takes, gives), *told));
             }
         }
     }

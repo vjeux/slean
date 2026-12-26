@@ -2,8 +2,8 @@
 //! Amazon.com, Inc., Apache 2.0), built from their steps in one question. Who walks the E-graph says which steps a proof has.
 
 use crate::app_builder as build;
-use crate::infer::get_level;
 use crate::terms::{is_app_of, mk_const};
+use crate::typing::get_level;
 use crate::{ArenaCtx, Checker, R};
 use slean_base::hash::table::FxHashMap;
 use slean_base::name;

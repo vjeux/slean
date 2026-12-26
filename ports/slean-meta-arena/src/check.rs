@@ -6,6 +6,7 @@
 use crate::error::R;
 use crate::form::{Bound, MetaForm, Telescope};
 use crate::trace::{self, Class, Piece};
+use crate::typing::is_prop;
 use crate::{ArenaCtx, Checker, FxHashSet, Throw, Transparency};
 use slean_term::ExprId;
 use slean_term::form::View;
@@ -80,7 +81,7 @@ pub fn check_proj<M: MetaForm>(m: &mut M, proj: M::Expr, inner: M::Expr) -> Resu
     let pt = m.infer_type(proj)?;
     // `if (← isProp structType) && !(← isProp projType)`: do-notation runs both actions
     // before the condition.
-    let (sp, pp) = (m.is_prop(st)?, m.is_prop(pt)?);
+    let (sp, pp) = (is_prop(m, st)?, is_prop(m, pt)?);
     if sp && !pp {
         return Err(m.throw(Throw::InvalidProjection(proj, st)));
     }
@@ -155,7 +156,7 @@ impl<M: MetaForm> Check<'_, M> {
             .charge(crate::beats::CHECK_BINDER * binders.len() as u64);
         for b in binders {
             // `ensureType`
-            self.m.get_level(b.ty)?;
+            crate::typing::get_level(self.m, b.ty)?;
             self.visit(b.ty)?;
             if let Some((v, nondep)) = b.value {
                 let vt = self.m.infer_type(v)?;
@@ -166,7 +167,7 @@ impl<M: MetaForm> Check<'_, M> {
             }
         }
         if how == Telescope::Pi {
-            self.m.get_level(body)?;
+            crate::typing::get_level(self.m, body)?;
         }
         self.visit(body)
     }

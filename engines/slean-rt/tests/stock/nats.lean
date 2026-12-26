@@ -42,7 +42,39 @@ def belowZero : IO Unit := do
     for e in [0, 1, 2, 3, 17] do
       IO.println s!"{signed a} ^ {e}: {signed (a ^ e)}"
 
+/-- `slean_base::random::Random`'s next 64 bits (SplitMix64), and the generator after them. -/
+def random (s : UInt64) : UInt64 × UInt64 :=
+  let s := s + 0x9e3779b97f4a7c15
+  let z := (s ^^^ (s >>> 30)) * 0xbf58476d1ce4e5b9
+  let z := (z ^^^ (z >>> 27)) * 0x94d049bb133111eb
+  (z ^^^ (z >>> 31), s)
+
+/-- `n` words at random, with long runs of zeros and ones for each third number of them, and the generator after them. -/
+def someWords (s : UInt64) (n : Nat) : Nat × UInt64 := Id.run do
+  let mut s := s
+  let mut x := 0
+  for i in [0:n] do
+    let (word, next) := random s
+    s := next
+    x := x * 2 ^ 64 + if n % 3 == 0 && word % 4 != 0 then (if i % 5 < 2 then 0 else 2 ^ 64 - 1) else word.toNat
+  return (x, s)
+
+/-- Powers modulo a number of each kind (odd, even, one with a long power of two in it, a power of two), of the lengths that slean has a way of its own
+for and of longer ones, by exponents of up to 700 binary digits. -/
+def powers : IO Unit := do
+  let mut s : UInt64 := 0x452821e638d01377
+  for n in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27, 28, 56, 110, 399, 400] do
+    let (a, s₁) := someWords s n
+    let (b, s₂) := someWords s₁ (n + n / 2)
+    let (e, s₃) := someWords s₂ 11
+    s := s₃
+    let odd := a / 2 * 2 + 1
+    for (kind, m) in [("odd", odd), ("even", odd + 1), ("long", (a / 2 ^ (40 * n) + 1) * 2 ^ (40 * n)), ("two", 2 ^ (64 * n - 7))] do
+      for digits in (if n < 14 then [1, 7, 8, 26, 82, 242, 700] else [8, 26]) do
+        IO.println s!"{n} {kind} {digits}: {b.powMod (e / 2 ^ (704 - digits)) m}"
+
 def main : IO Unit := do
+  powers
   belowZero
   for a in values do
     let big := !boxed a

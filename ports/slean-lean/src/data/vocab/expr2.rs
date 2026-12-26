@@ -470,7 +470,7 @@ fn name_is(n: &Obj, c: &'static Lazy) -> bool {
 /// so the path every non-annotation takes touches no reference count. `optParam α d` and
 /// `autoParam α t` (two arguments: `e.appFn!.appArg!`), `outParam α` and `semiOutParam α` (one:
 /// `e.appArg!`), read by tag.
-fn consume_type_annotations_ref(mut e: &Expr) -> &Expr {
+pub(crate) fn consume_type_annotations_ref(mut e: &Expr) -> &Expr {
     loop {
         let o = e.as_obj();
         if o.tag() != Some(EXPR_APP) {

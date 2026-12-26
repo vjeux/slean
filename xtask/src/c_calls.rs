@@ -543,7 +543,9 @@ mod tests {
     }
 
     /// spec 015 FR100: a function that the table says to change no count borrows whatever it is given, as `lean.h` says. (A
-    /// declaration may say otherwise: `String.getUtf8Byte` takes a string that nobody frees, in stock Lean neither.)
+    /// declaration may say otherwise: `String.getUtf8Byte` takes a string that nobody frees, in stock Lean neither.) spec 048 FR18: one
+    /// that changes an array takes it over, first of all that it is given; one that makes one borrows what it is given, and so does
+    /// one that only reads an array.
     #[test]
     fn the_table_counts_as_the_header_does() {
         let Some(stock) = slean_test_env::stock_lean() else {
@@ -567,11 +569,16 @@ mod tests {
                 assert!(elsewhere || newer, "{f:?} is not in lean.h");
                 continue;
             };
-            if !matches!(f.counts(), Counts::Something) {
-                assert!(
+            match f.counts() {
+                Counts::Something => {}
+                Counts::Changes { .. } => assert_eq!(borrows.first(), Some(&false), "{f:?}"),
+                Counts::Nothing { .. } | Counts::Lends(_) | Counts::Makes => assert!(
                     borrows.iter().all(|b| *b),
                     "{f:?} takes an object: {borrows:?}"
-                );
+                ),
+            }
+            if let Some(array) = f.reads() {
+                assert_eq!(borrows.get(array), Some(&true), "{f:?}");
             }
         }
     }

@@ -593,6 +593,74 @@ fn two_plugins(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<Str
     Ok(messages(&said.out, dir))
 }
 
+/// spec 015 FR77: files beside a precompiled library of pure Lean that have commands and attributes of Lake's, which Lake's own library
+/// registers: one that imports `Lake`, one that has it through another, and one of no module; and one that imports a module of Lake's that
+/// registers nothing.
+const ON_LAKE: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"onlake\"\ndefaultTargets = [\"Fast\"]\n\n[[lean_lib]]\nname = \"Fast\"\nprecompileModules = true\n\n[[lean_lib]]\nname = \"Files\"\nroots = [\"Direct\", \"Between\", \"Through\", \"Reads\"]\n",
+    ),
+    ("lean-toolchain", crate::util::TOOLCHAIN_FILE),
+    ("Fast.lean", "def fast (n : Nat) : Nat := n + 1\n"),
+    (
+        "Direct.lean",
+        "import Fast\nimport Lake\nopen Lake DSL\npackage mine\nlean_lib Mine\n@[default_target] lean_exe tool\nscript greet do return 0\n#eval fast 1\n",
+    ),
+    ("Between.lean", "import Lake\ndef between : Nat := 40\n"),
+    (
+        "Through.lean",
+        "import Between\nimport Fast\n@[script] def go : Lake.ScriptFn := fun _ => return 0\n#eval fast between\n",
+    ),
+    (
+        "Reads.lean",
+        "import Fast\nimport Lake.Util.Version\n#eval (fast 2, toString (({} : Lake.StdVer)))\n",
+    ),
+    (
+        "Loose.lean",
+        "import Fast\nimport Lake\nopen Lean\n#eval show CoreM Unit from do\n  IO.println s!\"{fast 3} {isAttribute (← getEnv) `package}\"\n",
+    ),
+];
+
+/// How each file of [`ON_LAKE`] ends by `lake` in `dir`, with its messages; and what the editor is told to load for one of them: how many
+/// libraries, and the first one's name.
+fn on_lake(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, ON_LAKE, ".", lake, env)?;
+    let cache = dir.join(".cache");
+    let mut env = env.to_vec();
+    env.push(("XDG_CACHE_HOME", &cache));
+    let mut seen = Vec::new();
+    for module in ["Direct", "Through", "Reads"] {
+        let o = run_in(dir, lake, &["build", module], &env)?;
+        let said = messages(&o.out, dir);
+        seen.push(format!("{module}: exit {}, {}", o.code, said.join("; ")));
+    }
+    let o = run_in(dir, lake, &["lean", "Loose.lean"], &env)?;
+    seen.push(format!("Loose: exit {}, {}", o.code, o.out.trim()));
+    let o = run_in(dir, lake, &["setup-file", "Direct.lean"], &env)?;
+    let setup = slean_base::json::Tree::of(&o.out)
+        .map_err(|e| format!("setup-file: {e}: {}{}", o.out, o.err))?;
+    let plugins = setup
+        .get("plugins")
+        .and_then(|p| p.as_array())
+        .unwrap_or_default();
+    let path = |p: &slean_base::json::Tree<'_>| {
+        p.get("path")
+            .unwrap_or(p)
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let first = plugins.first().map(path).unwrap_or_default();
+    let first = first
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    seen.push(format!("{} to load, first {first}", plugins.len()));
+    Ok(seen)
+}
+
 /// spec 015 FR21: a precompiled library of pure Lean that imports a dependency's library with C code, which
 /// is not precompiled itself. Lean's build links the dependency's shared library into the precompiled
 /// one, so that its C functions run for whoever imports that.
@@ -716,6 +784,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("the same, in memory", IN_MEMORY, initializers_in_memory),
         ("Lean through another", "through", through),
         ("one of two plugins", "plugins", two_plugins),
+        ("Lake's own commands", "onlake", on_lake),
         ("Lean by its symbols", "by-symbol", in_c::by_symbol),
         #[cfg(unix)]
         ("without a home", "homeless", without_a_home),

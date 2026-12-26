@@ -1,0 +1,6 @@
+# The limits of `perf/` that went up: of what, the item, from what, to what, and why (spec 040 FR130): `Cause: …`, or, as long as nobody
+# knows it, `Owner: <who>, by <day>: …`. `pre-push` and `land` refuse a commit that raises a limit without a line here. A limit that comes
+# down again has none.
+lean-bench	core/lake-parallel	474.8	501.4	Cause: `0175f9fc6b` (Dec 24): the engine asks Lean's caches alone, and takes as many of the generator's names as Lean does, so that `aesop` takes the hypothesis that Lean takes (218 of Mathlib's files). What those caches lack is worked out again: `LakeParallel.A11` 10.8 G before it, 21.6 with it
+start	an empty file	293039961	6667492995	Cause: the image of an import went (`1f8b0ea41a`, vjeux, Dec 18), 0.564 G then; the rest with one pack for Lean's core (`028a45fcfb`, Dec 20), of which each start made every constant
+start	import Lean	897860092	16761034976	Cause: the same two: 0.920 G with the first

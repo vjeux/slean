@@ -62,7 +62,7 @@ theorem push_number {p : St} (h : Sat P H F top W [] α e p) {v} (hv : isPtr v =
     Sat P H F top W [] (upd α p.objs.length v) e (p.push { immediate := true }) := by
   have hv' : ∀ a, v ≠ .ptr a := fun a e => by rw [e] at hv; cases hv
   refine push_zero h rfl (fun a _ e => absurd e (hv' a)) (fun a _ _ _ _ => hv' a) ⟨fun _ => ?_, by simp, by simp, by simp, by simp, by simp,
-    fun _ i w hw => by simp [lookup] at hw, by simp, by simp⟩
+    fun _ i w hw => by simp [lookup] at hw, by simp, by simp, by simp⟩
   cases v with
   | imm n => exact ⟨n, by simp, by simp⟩
   | ptr a => cases hv

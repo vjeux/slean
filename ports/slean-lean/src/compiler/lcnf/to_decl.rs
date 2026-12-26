@@ -7,8 +7,8 @@ use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::name;
 use crate::core::rt::views::ExprExt as _;
 use crate::meta::basic::MetaOps as _;
-use lean_obj::LArray;
-use lean_types::init::prelude::Name;
+use lean_obj::{LArray, LString};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
     CodeView, Decl, DeclApi as _, DeclValue, FunDeclApi as _, Param, ParamApi as _, Signature,
     SignatureApi as _,
@@ -58,6 +58,94 @@ pub fn decl_is_not_unsafe(m: &CoreM<'_>, decl_name: &Name) -> bool {
             .is_none();
     }
     true
+}
+
+/// spec 023 FR131: whether the function `f` is defined by `partial_fixpoint`, or the compiler has made it of such a one: `f._redArg`, a copy
+/// `f._at_…`. Its definition is `fun … => Lean.Order.fix …`, or a part of `f.mutual …`, which is that. What it gives if it ends says nothing
+/// of what it is: by its definition it's something else where it never ends. A module that keeps the definition to itself says only that the
+/// function calls itself, by `partial_fixpoint` or with a proof that it ends. So such a one may be by it, but if there's beside it what Lean
+/// makes of such a proof: `f._f` for a structural recursion, `f._unary` or `f._mutual` for a well-founded one.
+pub(crate) fn may_be_by_partial_fixpoint(env: &LeanEnvironment, f: &Name) -> bool {
+    use crate::meta::completion_name::is_recursive_definition_core;
+    let info = |f: &Name| {
+        let info = crate::env::environment::find_q(env.clone(), f.clone(), false);
+        info.get().cloned()
+    };
+    let mut f = f.clone();
+    if info(&f).is_none()
+        && let Some(of) = crate::compiler_ir::compiler::two_of_a_name::made_of(&f)
+    {
+        f = of;
+    }
+    let is_packed = |g: &Name| {
+        let g = crate::meta_match::util::erase_macro_scopes(g);
+        matches!(g.view(), NameView::Str { str, .. } if str.as_str() == "mutual")
+    };
+    // (the function, and the one that it's a part of)
+    for _ in 0..2 {
+        let of = info(&f);
+        let of = of.as_ref().map(|info| info.view());
+        match of {
+            Some(ConstantInfoView::DefnInfo { val }) => match head(val.value()) {
+                Some(g) if g == fix_name() => return true,
+                Some(g) if is_packed(&g) => f = g,
+                _ => return false,
+            },
+            None | Some(ConstantInfoView::AxiomInfo { .. }) => {
+                return is_recursive_definition_core(env, &f) && !has_a_proof(env, &f);
+            }
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// Whether Lean has made something of a proof that the function `f`, which calls itself, ends ([`may_be_by_partial_fixpoint`]). What a module
+/// keeps to itself is no constant for others, but its tables name it: `f._f` is reducible, `f._unary` and `f._mutual` call themselves.
+fn has_a_proof(env: &LeanEnvironment, f: &Name) -> bool {
+    use crate::env::reducibility_attrs::{get_reducibility_status_core, reducibility_status_in};
+    use crate::meta::completion_name::{is_recursive_definition_core, is_recursive_definition_in};
+    use lean_types::lean::reducibility_attrs::ReducibilityStatus;
+    let module = crate::env::environment::module_idx_for(env, f);
+    let of_f = |part: &str| {
+        let part = Name::str(Name::anonymous(), LString::new(part));
+        slean_init::core_data::init::prelude::name_append(f.clone(), part)
+    };
+    let calls_itself = |g: &Name| match &module {
+        Some(m) => is_recursive_definition_in(env, m, g),
+        None => is_recursive_definition_core(env, g),
+    };
+    let status = match &module {
+        Some(m) => reducibility_status_in(env, m, &of_f("_f")),
+        None => get_reducibility_status_core(env, &of_f("_f")),
+    };
+    status == ReducibilityStatus::Reducible
+        || calls_itself(&of_f("_unary"))
+        || calls_itself(&of_f("_mutual"))
+}
+
+/// The constant that a definition's value begins with, behind its parameters: `g` of `fun … => (g …).1 …`.
+fn head(mut e: &Expr) -> Option<Name> {
+    loop {
+        e = match e.view() {
+            ExprView::Lam { body, .. } => body,
+            ExprView::App { r#fn, .. } => r#fn,
+            ExprView::Proj { r#struct, .. } => r#struct,
+            ExprView::Mdata { expr, .. } => expr,
+            ExprView::Const { decl_name, .. } => return Some(decl_name.clone()),
+            _ => return None,
+        };
+    }
+}
+
+/// `Lean.Order.fix`.
+fn fix_name() -> Name {
+    crate::compiler::closed!(
+        Name,
+        ["Lean", "Order", "fix"]
+            .into_iter()
+            .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+    )
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.

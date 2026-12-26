@@ -718,7 +718,7 @@ struct List<'a> {
 /// how many definitions are not called, and a line that starts with `#` something about the list. A name that isn't
 /// said of every version has those behind it for which it is: `A.f @ 4.33.1 4.34.1`.
 fn parse_list<'a>(file: &str, text: &'a str) -> Result<List<'a>, String> {
-    parse_list_of(file, text, slean_base::lean_release::VERSION)
+    parse_list_of(file, text, slean_base::lean_release::ANSWERS_AS)
 }
 
 /// [`parse_list`] for Lean `version`.

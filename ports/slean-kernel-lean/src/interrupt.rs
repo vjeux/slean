@@ -105,6 +105,7 @@ fn stop_after(calls: u32) -> Option<Limit> {
     if GIVES_UP.with(|g| g.get()) || crate::ahead::is_left() {
         return Some(Limit::Cancelled);
     }
+    crate::ahead::goes_on();
     let stop = CANCEL_TK.with(|token| should_stop(token.borrow().as_ref(), calls))?;
     Some(match stop {
         Stop::OutOfMemory => Limit::Memory,

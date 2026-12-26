@@ -1957,20 +1957,20 @@ fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
     };
     if chk.st.expr(b).loose_bvar_range() == 0 {
         if is_const(chk, d, name!("True")) {
-            if crate::infer::is_prop(chk, b)? {
+            if crate::typing::is_prop(chk, b)? {
                 let k = mk_const(chk, name!("Lean.Grind.true_imp_eq"), &[]);
                 let h = chk.st.mk_app(k, b);
                 return Ok(done_with(b, h));
             }
         } else if is_const(chk, d, name!("False")) {
-            if crate::infer::is_prop(chk, b)? {
+            if crate::typing::is_prop(chk, b)? {
                 let k = mk_const(chk, name!("Lean.Grind.false_imp_eq"), &[]);
                 let h = chk.st.mk_app(k, b);
                 let t = mk_const(chk, name!("True"), &[]);
                 return Ok(done_with(t, h));
             }
         } else if let ExprView::Pi(a_name, alpha, p_raw, info2) = chk.st.expr_view(d) {
-            if chk.st.expr(p_raw).loose_bvar_range() > 0 && crate::infer::is_prop(chk, d)? {
+            if chk.st.expr(p_raw).loose_bvar_range() > 0 && crate::typing::is_prop(chk, d)? {
                 let p = chk.st.mk_lam(a_name, alpha, p_raw, info2);
                 let q = b;
                 let u = get_level(chk, alpha)?;
@@ -1984,20 +1984,20 @@ fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
                 return Ok(visit(expr, h));
             }
         } else if is_const(chk, b, name!("True")) {
-            if crate::infer::is_prop(chk, d)? {
+            if crate::typing::is_prop(chk, d)? {
                 let k = mk_const(chk, name!("Lean.Grind.imp_true_eq"), &[]);
                 let h = chk.st.mk_app(k, d);
                 let t = mk_const(chk, name!("True"), &[]);
                 return Ok(done_with(t, h));
             }
         } else if is_const(chk, b, name!("False")) {
-            if crate::infer::is_prop(chk, d)? {
+            if crate::typing::is_prop(chk, d)? {
                 let expr = mk_not(chk, d);
                 let k = mk_const(chk, name!("Lean.Grind.imp_false_eq"), &[]);
                 let h = chk.st.mk_app(k, d);
                 return Ok(visit(expr, h));
             }
-        } else if crate::infer::is_prop(chk, d)? && crate::defeq::is_def_eq(chk, d, b)? {
+        } else if crate::typing::is_prop(chk, d)? && crate::defeq::is_def_eq(chk, d, b)? {
             let k = mk_const(chk, name!("Lean.Grind.imp_self_eq"), &[]);
             let h = chk.st.mk_app(k, d);
             let t = mk_const(chk, name!("True"), &[]);
@@ -2006,7 +2006,7 @@ fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
     } else if is_const(chk, d, name!("True")) {
         let intro = mk_const(chk, name!("True.intro"), &[]);
         let p_true = chk.instantiate_body(b, intro);
-        if crate::infer::is_prop(chk, p_true)? {
+        if crate::typing::is_prop(chk, p_true)? {
             let p = chk.st.mk_lam(var, d, b, info);
             let k = mk_const(chk, name!("Lean.Grind.forall_true"), &[]);
             let h = chk.st.mk_app(k, p);
@@ -2129,7 +2129,7 @@ fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
         }
     }
     if chk.st.expr(b).loose_bvar_range() == 0 {
-        if crate::infer::is_prop(chk, alpha)? {
+        if crate::typing::is_prop(chk, alpha)? {
             let expr = mk_bin(chk, name!("And"), alpha, b);
             let h = mk_bin(chk, name!("Lean.Grind.exists_prop"), alpha, b);
             return Ok(visit(expr, h));

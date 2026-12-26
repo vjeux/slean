@@ -24,6 +24,11 @@ pub const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.33.1/";
 pub const MATHLIB: &str = "0df444a360eaa60ab8c11dca51a86af692955474";
 /// The version of CaDiCaL that the release links and has as `bin/cadical` (`cadical --version`).
 pub const CADICAL: &str = "2.1.2";
+/// The OpenSSL that the release bundles, as `Lean.openSSLVersion` says it: 3.6.0.
+pub const OPENSSL: u32 = 0x3060_0000;
+/// The version whose answers this release has: its own, or, for a patch release of the same Lean sources, the one before. What is written
+/// down of that one's answers, and its lists of known differences, stand for both (spec 036 FR15).
+pub const ANSWERS_AS: &str = VERSION;
 
 #[cfg(test)]
 mod tests {
@@ -40,6 +45,8 @@ mod tests {
         assert_eq!(TOOLCHAIN_FILE, format!("{TOOLCHAIN}\n"));
         let manual = format!("https://lean-lang.org/doc/reference/{VERSION}/");
         assert_eq!(MANUAL_ROOT, manual);
+        let minor = |v: &str| v.rsplit_once('.').map(|(minor, _)| minor.to_string());
+        assert_eq!(minor(ANSWERS_AS), minor(VERSION));
         for commit in [GITHASH, MATHLIB] {
             assert!(commit.len() == 40 && commit.bytes().all(|b| b.is_ascii_hexdigit()));
         }
