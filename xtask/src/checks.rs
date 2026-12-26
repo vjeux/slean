@@ -246,6 +246,13 @@ pub(crate) const TABLE: Table = &[
     ("lake-tests-check", Full(Lake, 4, Merge)),
     ("ide-smoke --slean {lean}", Full(Lake, 1, Cycle)),
     ("incr-check", Full(Lake, 4, Cycle)),
+    // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
+    // landing sees an answer that's right and comes late.
+    (
+        "lsp-replay --versions --root tests/lsp-edits a_line_in_a_definition.lean matcher_proof.lean names_in_messages.lean \
+         splice_moves_positions.lean",
+        Full(Lake, 1, Merge),
+    ),
     (
         "lsp-replay --versions --root tests/lsp-edits --compare --hovers .",
         Full(Lake, 5, Cycle),
@@ -2199,7 +2206,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (26, 11), "{list:?}");
+        assert_eq!((list.len(), without), (27, 11), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in [
             "crate-tests",
