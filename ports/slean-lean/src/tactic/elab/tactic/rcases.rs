@@ -771,7 +771,11 @@ pub fn parse(m: &mut MetaM<'_>, stx: &Syntax) -> MetaResult<RCasesPatt> {
         return Ok(RCasesPatt::one(stx.clone(), NAME_UNDERSCORE.get().clone()));
     }
     if is(&KIND_PAT_ONE) {
+        // `$h:ident`
         let h = syntax::arg(stx, 0);
+        if !syntax::is_of_kind(&h, syntax::ident_kind()) {
+            return throw_unsupported_syntax();
+        }
         let n = syntax::get_id(&h);
         return Ok(RCasesPatt::one(h, n));
     }

@@ -86,7 +86,7 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     if !is_of_kind(&tail, &cmd("macroTail")) {
         return unsupported();
     }
-    // `$cat` names no kind: a command that ends before its category has `missing` there.
+    // `$cat` names no kind: any syntax, `missing` included.
     let cat = arg(&tail, 1);
     let rhs = arg(&tail, 3);
     let r = slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(vec![

@@ -2778,7 +2778,7 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), VARIABLE.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    // `$[$_:visibility]? variable%$tk $binders*`
+    // `($[$_:visibility]? variable%$tk $binders*)`; `visibility` is a pseudo-kind, never checked.
     if opt_part(&stx, 0, 1, 0).is_err() {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }

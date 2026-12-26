@@ -13,7 +13,7 @@ use crate::tactic::syntax::arg;
 use crate::tactic_meta::grind_elab::basic::{
     get_main_goal, lift_goal_m, lift_grind_m, replace_main_goal,
 };
-use crate::tactic_meta::grind_elab::runtime::{Res, core, stx_is_none, stx_is_of_kind};
+use crate::tactic_meta::grind_elab::runtime::{Res, core, stx_is_of_kind};
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
@@ -93,15 +93,8 @@ fn cfg_and_types(stx: &Syntax) -> Option<(Syntax, Option<Syntax>)> {
     if !stx_is_of_kind(&cfg, K_OPT_CONFIG.get()) {
         return None;
     }
-    let opt = arg(stx, 2);
-    if stx_is_none(&opt) {
-        return Some((cfg, None));
-    }
-    let types = arg(&opt, 0);
-    if !stx_is_of_kind(&types, K_BV_TYPES.get()) {
-        return None;
-    }
-    Some((cfg, Some(types)))
+    let types = crate::tactic::syntax::match_optional_kind(&arg(stx, 2), K_BV_TYPES.get())?;
+    Some((cfg, types))
 }
 
 fn opt_tsyntax(s: Option<Syntax>) -> lean_types::Option<TSyntax> {

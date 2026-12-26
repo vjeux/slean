@@ -149,7 +149,7 @@ pub fn eval_sym_internalize(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     ensure_sym(t)?;
     let goal = get_main_goal(t)?;
     let opt = arg(stx, 1);
-    let num = if num_args(&opt) == 0 {
+    let num = if crate::tactic_meta::grind_elab::runtime::stx_is_none(&opt) {
         Nat::small(1)
     } else {
         slean_init::core_data::init::meta::defs::syntax_to_nat(&arg(&opt, 0))
@@ -648,6 +648,32 @@ fn grind_with_mvar_context<R>(
     x(&mut g2)
 }
 
+/// `simp $[$variantId?]? $[[ $[$extraIds],* ]]?`, or `dsimp`'s same shape, by the node's kind: the variant's name (`.anonymous`
+/// without one) and the list's elements; `None` where the pattern fails.
+pub(crate) fn match_simp(
+    stx: &Syntax,
+    kind: &Name,
+) -> Option<(
+    Name,
+    lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
+)> {
+    use crate::tactic::syntax::{get_id, is_of_kind, match_optional, match_optional_any, sep_args};
+    use lean_types::init::prelude::TSyntax;
+    if !is_of_kind(stx, kind) {
+        return None;
+    }
+    let variant = match_optional_any(&arg(stx, 1))?;
+    let list = match_optional(&arg(stx, 2), 3)?.map(|g| {
+        let xs = sep_args(&arg(&g, 1)).into_iter();
+        xs.map(|s| TSyntax::from_obj(s.into_obj()))
+            .collect::<Vec<_>>()
+    });
+    Some((
+        variant.map_or_else(Name::anonymous, |id| get_id(&id)),
+        lean_types::Option::from_option(list.map(lean_obj::LArray::from_vec)),
+    ))
+}
+
 /// `evalSymSimp`: `simp variant? [extras,*]?` in `sym =>` mode, the main goal simplified by the
 /// variant (its simp state cached per variant and extra theorems).
 #[lean_obj::builtin_grind_tactic(
@@ -668,30 +694,9 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::GoalApi;
     crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
         ensure_sym(t)?;
-        if &crate::tactic_meta::grind_elab::runtime::stx_kind(&stx) != K_SYM_SIMP.get() {
+        let Some((variant_name, extra_ids)) = match_simp(&stx, K_SYM_SIMP.get()) else {
             return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
-        }
-        // `$[$variantId?]?`
-        let variant_opt = arg(&stx, 1);
-        let variant_name = if crate::tactic_meta::grind_elab::runtime::stx_is_none(&variant_opt) {
-            Name::anonymous()
-        } else {
-            crate::tactic::syntax::get_id(&arg(&variant_opt, 0))
         };
-        // `$[[ $[$extraIds],* ]]?`
-        let extra_opt = arg(&stx, 2);
-        let extra_ids: lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>> =
-            if crate::tactic_meta::grind_elab::runtime::stx_is_none(&extra_opt) {
-                lean_types::Option::none()
-            } else {
-                let ids: Vec<lean_types::init::prelude::TSyntax> =
-                    crate::tactic::syntax::args(&arg(&extra_opt, 1))
-                        .iter()
-                        .step_by(2)
-                        .map(|s| lean_types::init::prelude::TSyntax::from_obj(s.clone().into_obj()))
-                        .collect();
-                lean_types::Option::some(lean_obj::LArray::from_vec(ids))
-            };
         let r = resolve_extra_theorems(t, &extra_ids)?;
         let (extras, thms) = (r.fst().clone(), r.snd().clone());
         let cache_key = SimpCacheKey::mk(variant_name.clone(), extras);

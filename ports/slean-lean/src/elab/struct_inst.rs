@@ -656,7 +656,7 @@ pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     boxed
 )]
 pub fn mk_sources_with_syntax(sources: &lean_obj::LArray<Syntax>) -> Syntax {
-    let r = sources.get(0).cloned().unwrap_or_else(Syntax::missing);
+    let r = crate::data::panic::elem(sources.as_slice(), 0, Syntax::missing);
     let stx = slean_init::core_data::init::meta::defs::syntax_mk_sep(
         sources,
         slean_init::core_data::init::prelude::mk_atom_from(&r, lean_obj::LString::new(", "), false),

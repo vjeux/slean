@@ -512,23 +512,9 @@ pub fn parser_of_stack_formatter(m: &mut FormatterM<'_>, offset: &Nat) -> FResul
     // its moves copy.
     let stx = {
         let t = trav(m);
-        let parent = t
-            .parents()
-            .iter()
-            .last()
-            .cloned()
-            .unwrap_or_else(Syntax::missing);
-        let idx = t
-            .idxs()
-            .iter()
-            .last()
-            .cloned()
-            .unwrap_or_else(|| Nat::small(0));
-        let i = idx
-            .to_small()
-            .unwrap_or(0)
-            .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
-        slean_init::core_data::init::prelude::syntax_get_arg(&parent, &Nat::small(i))
+        let parent = crate::data::panic::back(t.parents().as_slice(), Syntax::missing);
+        let idx = crate::data::panic::back(t.idxs().as_slice(), || Nat::small(0));
+        slean_init::core_data::init::prelude::syntax_get_arg(&parent, &idx.sub(offset))
     };
     crate::pp::for_kind::entries::formatter_for_kind_unsafe(m, kind(&stx)).map(|()| Obj::boxed(0))
 }
@@ -847,7 +833,7 @@ pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
     }
     let atom = match stx.view() {
         SyntaxView::Node { args, .. } => {
-            args.iter().next().cloned().unwrap_or_else(Syntax::missing)
+            crate::data::panic::elem(args.as_slice(), 0, Syntax::missing)
         }
         _ => stx.clone(),
     };

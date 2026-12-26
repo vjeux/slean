@@ -280,7 +280,7 @@ pub fn expand_no_kind_macro_rules_aux(
         Vec<Syntax>,
     ) -> Result<Syntax, Exception>,
 ) -> Result<Syntax, Exception> {
-    let first = alts.first().cloned().unwrap_or_else(Syntax::missing);
+    let first = crate::data::panic::elem(alts, 0, Syntax::missing);
     let mut k = infer_macro_rules_alt_kind(&first)?;
     if let NameView::Str { pre, str } = k.view() {
         if str.as_str() == "antiquot" {
@@ -407,7 +407,7 @@ pub fn check_rule_alt_kind(
     }
     let (pats, rhs) = (arg(&a1, 0), arg(alt, 3));
     let pats_v = args(&pats);
-    let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
+    let pat = crate::data::panic::elem(&pats_v, 0, Syntax::missing);
     if !crate::data::vocab::syntax::is_quot(&pat) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
@@ -1577,6 +1577,8 @@ struct SyntaxCmd {
     cat: Syntax,
 }
 
+/// `$[$x:k]?`: `Some(None)` where the optional is empty or `missing`, `None` where the pattern
+/// fails.
 pub(crate) fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
     if is_none(stx) {
         return Some(None);

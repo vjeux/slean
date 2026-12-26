@@ -64,6 +64,9 @@ pub fn init() {
     KIND_CLEAR_VALUE_HYP.set(dotted(&["Lean", "Parser", "Tactic", "clearValueHyp"]));
     KIND_TACTIC_HAVE.set(dotted(&["Lean", "Parser", "Tactic", "tacticHave__"]));
     KIND_LET_CONFIG.set(dotted(&["Lean", "Parser", "Term", "letConfig"]));
+    KIND_LET_DECL.set(dotted(&["Lean", "Parser", "Term", "letDecl"]));
+    KIND_STR.set(names::simple("str"));
+    KIND_CASE_ARG.set(dotted(&["Lean", "Parser", "Tactic", "caseArg"]));
     N_GO_EVEN_DECL.set(
         ["Lean", "Elab", "Tactic", "evalSepTactics", "goEven"]
             .iter()
@@ -539,17 +542,21 @@ pub fn eval_fail(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         return throw_unsupported_syntax();
     }
     let opt = syntax::arg(stx, 1);
-    match syntax::get_optional(&opt) {
-        None if syntax::is_none(&opt) => {
-            let msg = m!("Failed: `fail` tactic was invoked\n", goals_msg);
-            throw_error(meta(t), msg)
-        }
-        Some(s) if calls::is_str_lit_q(&s).is_some() => {
-            let text = calls::is_str_lit_q(&s).expect("a string literal");
-            let msg = m!(text, "\n", goals_msg);
-            throw_error(meta(t), msg)
-        }
-        _ => throw_unsupported_syntax(),
+    let msg = syntax::arg(&opt, 0);
+    if syntax::matches_null(&opt, 0) {
+        // `(tactic| fail)`
+        throw_error(
+            meta(t),
+            m!("Failed: `fail` tactic was invoked\n", goals_msg),
+        )
+    } else if syntax::matches_null(&opt, 1) && syntax::is_of_kind(&msg, KIND_STR.get()) {
+        // `(tactic| fail $msg:str)`, `msg.getString` in it: empty for a node without a text.
+        let text = slean_init::core_data::init::meta::defs::tsyntax_get_string(
+            &lean_types::init::prelude::TSyntax::from_obj(msg.into_obj()),
+        );
+        throw_error(meta(t), m!(text.as_str().to_owned(), "\n", goals_msg))
+    } else {
+        throw_unsupported_syntax()
     }
 }
 
@@ -689,13 +696,14 @@ fn close_using_or_admit(
     crate::tactic::elab::tactic::basic::close_using_or_admit(t, tac)
 }
 
-/// The `tag hs*` alternatives of a `case` tactic.
-fn case_args(stx: &Syntax) -> Vec<(lean_types::init::prelude::TSyntax, Syntax)> {
+/// The `$[$tag $hs*]|*` alternatives of a `case` tactic: `None`, which fails the pattern, where
+/// one is no `caseArg`.
+pub(crate) fn case_args(stx: &Syntax) -> Option<Vec<(lean_types::init::prelude::TSyntax, Syntax)>> {
     syntax::sep_args(&syntax::arg(stx, 1))
         .into_iter()
         .map(|a| {
             let tag = lean_types::init::prelude::TSyntax::from_obj(syntax::arg(&a, 0).into_obj());
-            (tag, syntax::arg(&a, 1))
+            syntax::is_of_kind(&a, KIND_CASE_ARG.get()).then(|| (tag, syntax::arg(&a, 1)))
         })
         .collect()
 }
@@ -727,9 +735,11 @@ pub fn eval_case(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     {
         return throw_unsupported_syntax();
     }
+    let Some(args) = case_args(stx) else {
+        return throw_unsupported_syntax();
+    };
     let case_tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 2);
-    let args = case_args(stx);
     crate::tactic::elab::tactic::elab_term::without_tactic_incrementality(t, args.len() > 1, |t| {
         for (tag, hs) in &args {
             let (g, gs) = case_goal(t, tag, hs)?;
@@ -764,10 +774,13 @@ pub fn eval_case_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     {
         return throw_unsupported_syntax();
     }
+    let Some(args) = case_args(stx) else {
+        return throw_unsupported_syntax();
+    };
     let case_tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 2);
     let mut acc: Vec<MVarId> = Vec::new();
-    for (tag, hs) in case_args(stx) {
+    for (tag, hs) in args {
         let (g, gs) = case_goal(t, &tag, &hs)?;
         let mvar_tag = crate::tactic::meta::tactic::util::get_tag(t.inner_mut().inner_mut(), &g)?;
         t.set_goals(List::cons(g, List::nil()));
@@ -870,13 +883,15 @@ pub fn init_intro() {
     selection = "326:47-326:56"
 )]
 pub fn eval_intro(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_INTRO.get(), 2) {
+    if !syntax::is_of_kind(stx, KIND_INTRO.get()) {
         return throw_unsupported_syntax();
     }
-    let ts: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
-    if ts.is_empty() {
+    let ts = syntax::arg(stx, 1);
+    if syntax::matches_null(&ts, 0) {
         return intro_step(t, stx, NAME_UNDERSCORE.get(), None);
     }
+    // `$ts:term*`: the arguments of whatever stands there.
+    let ts = syntax::args(&ts);
     let tk = syntax::arg(stx, 0);
     for (i, a) in ts.iter().enumerate() {
         let ctx_ref = if i == 0 {
@@ -1775,6 +1790,9 @@ static KIND_CLEAR_VALUE_STAR: LeanStatic<Name> = LeanStatic::new();
 static KIND_CLEAR_VALUE_HYP: LeanStatic<Name> = LeanStatic::new();
 static KIND_TACTIC_HAVE: LeanStatic<Name> = LeanStatic::new();
 static KIND_LET_CONFIG: LeanStatic<Name> = LeanStatic::new();
+static KIND_LET_DECL: LeanStatic<Name> = LeanStatic::new();
+static KIND_STR: LeanStatic<Name> = LeanStatic::new();
+static KIND_CASE_ARG: LeanStatic<Name> = LeanStatic::new();
 
 /// `getCaseGoals.getUserName mv`.
 pub fn case_get_user_name(t: &mut TacticM<'_>, mv: &MVarId) -> TacticResult<Name> {
@@ -2104,10 +2122,12 @@ pub fn eval_run_tac(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 )]
 pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use crate::meta::basic::LocalDeclExt;
-    if !syntax::is_node_of(stx, KIND_REPLACE.get(), 2) {
+    let decl = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(stx, KIND_REPLACE.get())
+        || !syntax::is_of_kind(&decl, KIND_LET_DECL.get())
+    {
         return throw_unsupported_syntax();
     }
-    let decl = syntax::arg(stx, 1);
     crate::tactic::elab::tactic::basic::with_main_context(t, |t| {
         let vars = crate::elab_decl::do_::legacy::get_let_decl_vars(t.inner_mut(), &decl)?;
         let orig_lctx = meta(t).lctx().clone();

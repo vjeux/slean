@@ -16,6 +16,7 @@ use lean_types::lean::expr::MVarId;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
+static KIND_TACTIC_SEQ: LeanStatic<Name> = LeanStatic::new();
 static KIND_REPEAT: LeanStatic<Name> = LeanStatic::new();
 static KIND_REPEAT_PRIME: LeanStatic<Name> = LeanStatic::new();
 static KIND_REPEAT1_PRIME: LeanStatic<Name> = LeanStatic::new();
@@ -28,6 +29,7 @@ fn dotted(parts: &[&str]) -> Name {
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
+    KIND_TACTIC_SEQ.set(dotted(&["Lean", "Parser", "Tactic", "tacticSeq"]));
     KIND_REPEAT.set(dotted(&["Lean", "Parser", "Tactic", "tacticRepeat_"]));
     KIND_REPEAT_PRIME.set(dotted(&["Lean", "Parser", "Tactic", "repeat'"]));
     KIND_REPEAT1_PRIME.set(dotted(&["Lean", "Parser", "Tactic", "repeat1'"]));
@@ -37,12 +39,17 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
     t.inner_mut().inner_mut()
 }
 
+/// `(tactic| … $tac:tacticSeq)`, a node of kind `k`: its `tac`, or `None` where the pattern fails.
+fn match_seq(stx: &Syntax, k: &Name) -> Option<Syntax> {
+    let tac = syntax::arg(stx, 1);
+    (syntax::is_of_kind(stx, k) && syntax::is_of_kind(&tac, KIND_TACTIC_SEQ.get())).then_some(tac)
+}
+
 /// `evalRepeat`: `repeat tac`, until `tac` fails (without recovery).
 pub fn eval_repeat(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_REPEAT.get(), 2) {
+    let Some(tac) = match_seq(stx, KIND_REPEAT.get()) else {
         return throw_unsupported_syntax();
-    }
-    let tac = syntax::arg(stx, 1);
+    };
     t.without_recover(|t| {
         loop {
             let ok = t.try_catch_restore(
@@ -106,22 +113,22 @@ fn repeat_core(
 
 /// `evalRepeat'`: `repeat' tac` on every goal and the goals it produces.
 pub fn eval_repeat_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_REPEAT_PRIME.get(), 2) {
+    let Some(tac) = match_seq(stx, KIND_REPEAT_PRIME.get()) else {
         return throw_unsupported_syntax();
-    }
+    };
     let goals = t.get_goals();
-    let (_, gs) = repeat_core(t, &syntax::arg(stx, 1), goals)?;
+    let (_, gs) = repeat_core(t, &tac, goals)?;
     t.set_goals(gs);
     Ok(())
 }
 
 /// `evalRepeat1'`: `repeat1' tac`, failing unless `tac` succeeds once.
 pub fn eval_repeat1_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_REPEAT1_PRIME.get(), 2) {
+    let Some(tac) = match_seq(stx, KIND_REPEAT1_PRIME.get()) else {
         return throw_unsupported_syntax();
-    }
+    };
     let goals = t.get_goals();
-    let (progress, gs) = repeat_core(t, &syntax::arg(stx, 1), goals)?;
+    let (progress, gs) = repeat_core(t, &tac, goals)?;
     if !progress {
         return throw_error(
             meta(t),

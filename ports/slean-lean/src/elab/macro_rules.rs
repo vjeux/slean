@@ -5,8 +5,8 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::macro_arg_util::command_quot;
-use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name};
-use crate::elab::syntax::expand_no_kind_macro_rules_aux;
+use crate::elab::quot::{Quot, arg, args, is_of_kind, matches_null, name};
+use crate::elab::syntax::{expand_no_kind_macro_rules_aux, opt_node};
 use lean_obj::{LArray, LString, Obj};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
@@ -234,22 +234,8 @@ fn header(stx: &Syntax) -> Option<(Option<Syntax>, Option<Vec<Syntax>>, Syntax, 
     if !is_of_kind(stx, &cmd("macro_rules")) {
         return None;
     }
-    let d = arg(stx, 0);
-    let doc = if is_none(&d) {
-        None
-    } else if matches_null(&d, 1) && is_of_kind(&arg(&d, 0), &cmd("docComment")) {
-        Some(arg(&d, 0))
-    } else {
-        return None;
-    };
-    let a = arg(stx, 1);
-    let attrs = if is_none(&a) {
-        None
-    } else if matches_null(&a, 1) && is_of_kind(&arg(&a, 0), &term("attributes")) {
-        Some(args(&arg(&arg(&a, 0), 1)))
-    } else {
-        return None;
-    };
+    let doc = opt_node(&arg(stx, 0), &cmd("docComment"))?;
+    let attrs = opt_node(&arg(stx, 1), &term("attributes"))?.map(|a| args(&arg(&a, 1)));
     let ak = arg(stx, 2);
     if !is_of_kind(&ak, &term("attrKind")) {
         return None;
@@ -312,6 +298,7 @@ pub fn expand_macro_rules(m: &mut CommandM<'_>, stx: &Syntax) -> R<(Option<Name>
             expand_no_kind_macro_rules_aux(m, &alts, "macro_rules", &mut mk_cmd).map(|c| (None, c))
         });
     }
+    // `(kind := $kind)`, whose `$kind` names no kind.
     if !matches_null(&kind_opt, 5) {
         return unsupported();
     }

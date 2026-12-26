@@ -2052,11 +2052,9 @@ fn mk_pairs_loop(
     let mut acc = Syntax::from_obj(acc.into_obj());
     while i > 0 {
         i -= 1;
-        let elem = elems
-            .iter()
-            .nth(i)
-            .map(|t| Syntax::from_obj(t.clone().into_obj()))
-            .unwrap_or_else(Syntax::missing);
+        let elem = elems.get(i).map(|t| t.raw().clone());
+        let elem = elem
+            .unwrap_or_else(|| crate::compiler_ir::array_get_bang_out_of_bounds(Syntax::missing()));
         acc = quoted_mk_app(&q, raw, parts, elem, acc);
     }
     m.finish(Ok(lean_types::init::prelude::TSyntax::from_obj(

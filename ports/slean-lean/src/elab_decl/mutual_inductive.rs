@@ -4890,6 +4890,8 @@ fn with_used_t<T>(
 
 names! {
     PARSER_CMD_DECL_MODIFIERS = "Lean.Parser.Command.declModifiers";
+    PARSER_CMD_DOC_COMMENT = "Lean.Parser.Command.docComment";
+    PARSER_TERM_ATTRIBUTES = "Lean.Parser.Term.attributes";
     PARSER_CMD_NONCOMPUTABLE = "Lean.Parser.Command.noncomputable";
     PARSER_CMD_PROTECTED = "Lean.Parser.Command.protected";
     PARSER_CMD_DECLARATION = "Lean.Parser.Command.declaration";
@@ -4928,8 +4930,13 @@ fn match_computed_field_modifiers(
             None
         }
     };
-    let doc = opt(0)?;
-    let attrs = opt(1)?;
+    // `$[$doc:docComment]? $[$attrs:attributes]? $[$vis]?`
+    let of_kind = |x: Option<Syntax>, k: &Name| match x {
+        Some(x) => is_of_kind(&x, k).then_some(Some(x)),
+        None => Some(None),
+    };
+    let doc = of_kind(opt(0)?, PARSER_CMD_DOC_COMMENT.get())?;
+    let attrs = of_kind(opt(1)?, PARSER_TERM_ATTRIBUTES.get())?;
     let vis = opt(2)?;
     let protected_tk = match opt(3)? {
         None => None,
