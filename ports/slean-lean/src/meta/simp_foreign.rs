@@ -1844,6 +1844,7 @@ fn left_binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashM
         _ => None,
     };
     let mut vars: Vec<(FVarId, ExprId)> = vars.filter_map(numbered).collect();
+    // order: a variable's number is its own
     vars.sort_unstable_by_key(|&(i, _)| i);
     vars.dedup();
     let mut left = FxHashMap::default();
@@ -1963,6 +1964,7 @@ fn exports_of(
         return None;
     }
     found.retain(|(m, ..)| order.contains_key(m));
+    // order: a metavariable's index is its own
     found.sort_by(|(a, ..), (b, ..)| order[a].cmp(&order[b]));
     // The call's local context, by code: the question's, then the binders the engine is under.
     let base: Vec<u32> = chk.ctx.arena.base_lctx.to_vec();

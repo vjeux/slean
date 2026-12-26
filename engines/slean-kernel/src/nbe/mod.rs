@@ -1466,6 +1466,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             *by.entry(key).or_default() += 1;
         }
         let mut v: Vec<_> = by.into_iter().collect();
+        // order: a map's keys
         v.sort_by_key(|&(k, c)| (std::cmp::Reverse(c), k));
         v.iter()
             .take(top)
@@ -1499,6 +1500,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("rules", map(&self.rules)),
             ("recursors", map(&self.rec_majors) + map(&self.rec_rules)),
         ];
+        // order: a report's; which of two of one size comes first says nothing
         all.sort_by_key(|&(_, b)| std::cmp::Reverse(b));
         all[..3]
             .iter()

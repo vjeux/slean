@@ -163,15 +163,15 @@ fn cost2_of(i: &Info) -> Nat {
     nat_max(i.dvd.clone(), &nat_max(i.lower.clone(), &i.upper))
 }
 
-/// `sortVars infos` (private): decreasing `cost₁`, then decreasing `cost₂`, then the original
-/// order (a total order, so any sort gives Lean's `qsort` result).
+/// `sortVars infos` (private): decreasing `cost₁`, then decreasing `cost₂`, then the original order.
 fn sort_vars(infos: &[Info]) -> Vec<usize> {
     let mut r: Vec<usize> = (0..infos.len()).collect();
-    r.sort_by(|&x, &y| {
+    slean_base::sort::qsort(&mut r, |&x, &y| {
         cost1_of(&infos[y])
             .cmp(&cost1_of(&infos[x]))
             .then_with(|| cost2_of(&infos[y]).cmp(&cost2_of(&infos[x])))
             .then(x.cmp(&y))
+            .is_lt()
     });
     r
 }

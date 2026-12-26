@@ -5,7 +5,7 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::linter::rt_helpers::{get_linter_options, log_lint, to_linter_options};
-use lean_obj::{LString, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax};
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoView};
 use lean_types::lean::exception::Exception;
@@ -43,15 +43,12 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 }
 
 /// `info.range?`: the canonical range of the info's syntax, as byte positions.
-fn info_range(stx: &Syntax) -> Option<(usize, usize)> {
+fn info_range(stx: &Syntax) -> Option<(Nat, Nat)> {
     use lean_types::init::prelude::PosRawApi as _;
     use lean_types::lean::syntax::RangeApi as _;
     let r = crate::data::vocab::syntax::get_range_q(stx, true);
     let r = r.get()?;
-    Some((
-        r.start().byte_idx().to_small()?,
-        r.stop().byte_idx().to_small()?,
-    ))
+    Some((r.start().byte_idx().clone(), r.stop().byte_idx().clone()))
 }
 
 fn is_original_head(stx: &Syntax) -> bool {
@@ -102,10 +99,10 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
         v
     });
     // `warnings` in insertion order (a range at most once), `constRanges` as a set.
-    let mut warnings: Vec<((usize, usize), Syntax, Name, Name)> = Vec::new();
-    let mut warned: std::collections::HashSet<(usize, usize)> = std::collections::HashSet::new();
-    let mut const_ranges: std::collections::HashSet<(usize, usize)> =
-        std::collections::HashSet::new();
+    let mut warnings: Vec<((Nat, Nat), Syntax, Name, Name)> = Vec::new();
+    let mut warned: std::collections::BTreeSet<(Nat, Nat)> = std::collections::BTreeSet::new();
+    let mut const_ranges: std::collections::BTreeSet<(Nat, Nat)> =
+        std::collections::BTreeSet::new();
     for tree in &trees {
         crate::elab::linter::info_util::visit_m_post(tree, None, &mut |ci, info, _| -> R<()> {
             let InfoView::OfTermInfo { i: ti } = info.view() else {
@@ -203,10 +200,11 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                             if cn.as_str() == sname {
                                 // `warnings.modify (·.insert range (info.stx, n, c))`
                                 if let Some(w) = warnings.iter_mut().find(|w| w.0 == range) {
-                                    *w = (range, stx.clone(), n.clone(), c.clone());
+                                    *w = (range.clone(), stx.clone(), n.clone(), c.clone());
                                 } else {
-                                    warnings.push((range, stx.clone(), n.clone(), c.clone()));
-                                    warned.insert(range);
+                                    let w = (range.clone(), stx.clone(), n.clone(), c.clone());
+                                    warnings.push(w);
+                                    warned.insert(range.clone());
                                 }
                             }
                         }
@@ -257,15 +255,12 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
 }
 
 /// `cmdStx.getRange?` (not canonical-only), as byte positions.
-fn info_range_any(stx: &Syntax) -> Option<(usize, usize)> {
+fn info_range_any(stx: &Syntax) -> Option<(Nat, Nat)> {
     use lean_types::init::prelude::PosRawApi as _;
     use lean_types::lean::syntax::RangeApi as _;
     let r = crate::data::vocab::syntax::get_range_q(stx, false);
     let r = r.get()?;
-    Some((
-        r.start().byte_idx().to_small()?,
-        r.stop().byte_idx().to_small()?,
-    ))
+    Some((r.start().byte_idx().clone(), r.stop().byte_idx().clone()))
 }
 
 /// Port entries of the `constructorNameAsVariable` linter.

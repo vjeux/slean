@@ -6,7 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::elab::linter::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
-use lean_obj::{LString, Obj};
+use lean_obj::{LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeView, InfoView};
@@ -160,19 +160,14 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
         v.push((r.clone(), s.clone()));
         v
     });
-    // `qsort` by `(start, -stop)`: the ranges are distinct map keys, so the order is total.
-    let pos = |r: &Range| {
-        (
-            r.start().byte_idx().to_small().unwrap_or(usize::MAX),
-            r.stop().byte_idx().to_small().unwrap_or(usize::MAX),
-        )
-    };
-    unreachable.sort_by(|a, b| {
+    // `qsort` by `(start, -stop)`
+    let pos = |r: &Range| (r.start().byte_idx().clone(), r.stop().byte_idx().clone());
+    slean_base::sort::qsort(&mut unreachable, |a, b| {
         let (sa, ea) = pos(&a.0);
         let (sb, eb) = pos(&b.0);
-        sa.cmp(&sb).then(eb.cmp(&ea))
+        sa.cmp(&sb).then(eb.cmp(&ea)).is_lt()
     });
-    let mut last = (0usize, 0usize);
+    let mut last = (Nat::small(0), Nat::small(0));
     for (r, stx) in unreachable {
         let (start, stop) = pos(&r);
         if last.0 <= start && stop <= last.1 {

@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 slean-lean = { path = "../slean-lean" }
 # The Init ports it calls directly (spec 016).

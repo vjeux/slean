@@ -19,7 +19,7 @@ A step is what a thread does with the lock held.
 | here | in the code | as read |
 |---|---|---|
 | `takes`, `ends`, `leaves`, `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `421a0735` |
-| no worker starts once the end has begun | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `f071f26d` |
+| no worker starts once the end has begun | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `1370fab6` |
 | the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `7cf733fd` |
 | the same, `spawned` being `looks + works` | `ports/slean-lake/src/build/lake_workers.rs` `worker_loop` | `34a54b24` |
 | `Over`: the end goes by it | `ports/slean-lake/src/build/lake_workers.rs` `wait_for_modules` | `2ed7dda2` |

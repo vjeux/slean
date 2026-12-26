@@ -98,8 +98,7 @@ pub fn init_fn_lam_1(s: &Obj, e: &Obj) -> u8 {
 }
 
 /// `exportEntriesFnEx? _ s _ := { exported := #[], server := #[], «private» := s.toArray.qsort
-/// decLt }` (`initFn._lam_2`): the summaries by `Name.quickLt` (distinct names, so any sort is
-/// `qsort`'s).
+/// decLt }` (`initFn._lam_2`): the summaries by `Name.quickLt`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.initFn._lam_2._@.Lean.Compiler.LCNF.ElimDeadBranches.368603888._hygCtx._hyg.2",
     boxed
@@ -111,7 +110,9 @@ pub fn init_fn_lam_2(_env: &Obj, s: &Obj, _entries: &Obj) -> Obj {
             acc.push((k.clone(), v.clone()));
             acc
         });
-    entries.sort_by(|a, b| slean_rt::containers::name::quick_cmp(&a.0, &b.0));
+    slean_base::sort::qsort(&mut entries, |a, b| {
+        slean_rt::containers::name::quick_cmp(&a.0, &b.0).is_lt()
+    });
     let sorted = LArray::from_iter(
         entries
             .into_iter()

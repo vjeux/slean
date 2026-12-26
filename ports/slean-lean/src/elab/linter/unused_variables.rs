@@ -246,7 +246,7 @@ fn collect_macro_expansions_q(
 /// range walks to the syntax's last token. Keyed by node identity, each entry holding its node
 /// (`PtrMap`), so no address can be reused while the memo lives.
 type InfoRangeMemo = std::cell::RefCell<
-    lean_obj::PtrMap<lean_types::lean::elab::info_tree::types::Info, Option<(usize, usize)>>,
+    lean_obj::PtrMap<lean_types::lean::elab::info_tree::types::Info, Option<(Nat, Nat)>>,
 >;
 
 fn collect_macro_expansions_go(
@@ -289,17 +289,17 @@ fn collect_macro_expansions_go(
                     return Some(Some(r));
                 }
                 // `i.contains range.start && i.contains (includeStop := true) range.stop`
-                let cached = memo.borrow().get(i).copied();
+                let cached = memo.borrow().get(i).cloned();
                 let info_range = cached.unwrap_or_else(|| {
                     let r = crate::elab::info_tree::util::range_q(i)
                         .get()
                         .map(range_pos);
-                    memo.borrow_mut().insert(i.clone(), r);
+                    memo.borrow_mut().insert(i.clone(), r.clone());
                     r
                 });
                 let (range_start, range_stop) = range_pos(range);
-                let contains = |pos: usize, include_stop: bool| {
-                    info_range.is_some_and(|(start, stop)| {
+                let contains = |pos: &Nat, include_stop: bool| {
+                    info_range.as_ref().is_some_and(|(start, stop)| {
                         start <= pos
                             && if include_stop {
                                 pos <= stop
@@ -308,7 +308,7 @@ fn collect_macro_expansions_go(
                             }
                     })
                 };
-                if contains(range_start, false) && contains(range_stop, true) {
+                if contains(&range_start, false) && contains(&range_stop, true) {
                     return Some(Some(mei.into_iter().collect()));
                 }
                 Some(None)
@@ -757,13 +757,10 @@ mod run_imports {
     }
 }
 
-fn range_pos(r: &Range) -> (usize, usize) {
+fn range_pos(r: &Range) -> (Nat, Nat) {
     use lean_types::init::prelude::PosRawApi as _;
     use lean_types::lean::syntax::RangeApi as _;
-    (
-        r.start().byte_idx().to_small().unwrap_or(usize::MAX),
-        r.stop().byte_idx().to_small().unwrap_or(usize::MAX),
-    )
+    (r.start().byte_idx().clone(), r.stop().byte_idx().clone())
 }
 
 /// `stx.getRange?` (not canonical-only).
@@ -780,15 +777,15 @@ fn get_range(stx: &Syntax) -> Option<Range> {
 /// Keyed by node identity, each entry holding its node (`PtrMap`), so no address can be reused
 /// while the memo lives.
 #[derive(Default)]
-struct RangeMemo(std::cell::RefCell<lean_obj::PtrMap<Syntax, Option<(usize, usize)>>>);
+struct RangeMemo(std::cell::RefCell<lean_obj::PtrMap<Syntax, Option<(Nat, Nat)>>>);
 
 impl RangeMemo {
-    fn get(&self, stx: &Syntax) -> Option<(usize, usize)> {
+    fn get(&self, stx: &Syntax) -> Option<(Nat, Nat)> {
         if let Some(r) = self.0.borrow().get(stx) {
-            return *r;
+            return r.clone();
         }
         let r = get_range(stx).map(|r| range_pos(&r));
-        self.0.borrow_mut().insert(stx.clone(), r);
+        self.0.borrow_mut().insert(stx.clone(), r.clone());
         r
     }
 }
@@ -803,7 +800,7 @@ fn find_stack(
 }
 
 /// `range₁.includes range₂`.
-fn includes(sup: (usize, usize), sub: (usize, usize)) -> bool {
+fn includes(sup: &(Nat, Nat), sub: &(Nat, Nat)) -> bool {
     sup.0 <= sub.0 && sup.1 >= sub.1
 }
 
@@ -921,10 +918,10 @@ pub fn run(
         if s.const_decls().contains(&range) {
             continue;
         }
-        let rp = range_pos(&range);
+        let rp = &range_pos(&range);
         let Some(stack) = find_stack(
             cmd_stx,
-            |stx| range_memo.get(stx).is_some_and(|r| includes(r, rp)),
+            |stx| range_memo.get(stx).is_some_and(|r| includes(&r, rp)),
             |stx| !matches!(stx.view(), SyntaxView::Node { args, .. } if args.iter().next().is_some()),
         ) else {
             continue;
@@ -959,10 +956,10 @@ pub fn run(
                 let out = exp.output().clone();
                 let found = find_stack(
                     &out,
-                    |stx| range_memo.get(stx).is_some_and(|r| includes(r, rp)),
+                    |stx| range_memo.get(stx).is_some_and(|r| includes(&r, rp)),
                     |stx| {
                         matches!(stx.view(), SyntaxView::Ident { .. })
-                            && range_memo.get(stx) == Some(rp)
+                            && range_memo.get(stx).as_ref() == Some(rp)
                     },
                 );
                 match found.as_ref().map(|l| l.view()) {
@@ -1005,8 +1002,7 @@ pub fn run(
         use lean_types::init::prelude::PosRawApi as _;
         slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
             .get()
-            .and_then(|p| p.byte_idx().to_small())
-            .unwrap_or(0)
+            .map_or(Nat::small(0), |p| p.byte_idx().clone())
     };
     slean_base::sort::qsort(&mut unused, |(a, _), (b, _)| pos(a) < pos(b));
     for (decl_stx, user_name) in unused {

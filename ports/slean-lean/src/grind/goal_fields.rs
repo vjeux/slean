@@ -341,6 +341,7 @@ impl EGraphSlot {
     /// The keys of `appMap` in the order they were met.
     fn apps_in_order(&self) -> Vec<HeadIndex> {
         let mut apps: Vec<(&HeadIndexKey, &Apps)> = self.app_map.iter().collect();
+        // order: each was met at a time of its own
         apps.sort_unstable_by_key(|(_, a)| a.nth);
         apps.into_iter().map(|(k, _)| k.key.clone()).collect()
     }
@@ -382,6 +383,7 @@ impl EGraphSlot {
         }
         let mut others = Vec::new();
         map.foldl((), |(), k, n| add(&mut others, k.expr(), Some(n)));
+        // order: a node's index is its own; two that a program gives one stand by address, in Lean's map too
         others.sort_by(|(_, a), (_, b)| a.idx().cmp(b.idx()));
         for (e, n) in &others {
             s.mk_unlisted_node(e.clone(), n);

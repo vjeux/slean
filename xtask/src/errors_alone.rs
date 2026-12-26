@@ -78,7 +78,7 @@ const ENDING: &[Ending] = &[
         name: "Overflow",
         text: "partial def deep (n : Nat) : Nat := 1 + deep (n + 1)\n#eval deep 0\n",
         stock: "deep recursion was detected",
-        slean: "tack overflow",
+        slean: "deep recursion was detected",
     },
     Ending {
         name: "Size",
@@ -606,13 +606,10 @@ mod tests {
             of(Some(1), ended),
             format!("X.{} does not say `{LAST}`", GOES_ON[0].0)
         );
-        // (slean's words for an overflow are not stock Lean's)
+        // (slean's words for a text that's no text are not stock Lean's, all others are)
         assert_eq!(
-            wrong(&right, |e| e.stock)
-                .unwrap_or_default()
-                .lines()
-                .count(),
-            2
+            wrong(&right, |e| e.stock).unwrap_or_default(),
+            "X.Text does not say \"invalid UTF-8 string\""
         );
     }
 

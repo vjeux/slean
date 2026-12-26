@@ -67,19 +67,9 @@ pub fn get_package_checks(m: &mut CoreM<'_>) -> R<Vec<NamedPackageCheck>> {
     let mut result: Vec<NamedPackageCheck> = Vec::new();
     for decl in state.iter() {
         let check = get_package_check(m, decl)?;
-        let lt = |a: &Name, b: &Name| crate::data::data::name::lt(a, b);
-        match result.binary_search_by(|x| {
-            if lt(x.decl_name(), check.decl_name()) {
-                std::cmp::Ordering::Less
-            } else if lt(check.decl_name(), x.decl_name()) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        }) {
-            Ok(i) => result[i] = check,
-            Err(i) => result.insert(i, check),
-        }
+        slean_base::sort::bin_insert(&mut result, check, |a, b| {
+            crate::data::data::name::lt(a.decl_name(), b.decl_name())
+        });
     }
     Ok(result)
 }

@@ -148,7 +148,7 @@ fn by_name_entries(es: &Obj) -> lean_obj::LArray<Obj> {
             acc.push((Name::cast_ref(k).clone(), t.clone()));
             acc
         });
-    v.sort_by(|a, b| name_cmp(&a.0, &b.0));
+    slean_base::sort::qsort(&mut v, |a, b| name_cmp(&a.0, &b.0).is_lt());
     lean_obj::LArray::from_iter(
         v.into_iter()
             .map(|(n, t)| Prod::<Name, Obj>::new(n, t).into_obj()),

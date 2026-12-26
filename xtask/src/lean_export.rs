@@ -145,6 +145,22 @@ pub(crate) fn ports_text(dir: &Path) -> std::io::Result<String> {
     expand_derived(&root_of(dir), &raw, runtime_of(dir)).map_err(std::io::Error::other)
 }
 
+/// The declarations that the crates of the tree have in Rust: what stands before the `=` of their lists.
+pub(crate) fn ported(root: &Path) -> Result<std::collections::BTreeSet<String>, String> {
+    let mut out = std::collections::BTreeSet::new();
+    for e in crate::util::read_crate_dirs(&root).map_err(|e| e.to_string())? {
+        let dir = e.map_err(|e| e.to_string())?.path();
+        if !is_attributed(&dir) {
+            continue;
+        }
+        let text = ports_text(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let entries = text.lines().filter_map(|l| l.trim().split_once(" = "));
+        let of_functions = entries.filter(|(n, what)| !n.starts_with('#') && *what != "module");
+        out.extend(of_functions.map(|(n, _)| n.to_string()));
+    }
+    Ok(out)
+}
+
 /// The repository root of crate `dir` (`crates/<name>`).
 fn root_of(dir: &Path) -> PathBuf {
     dir.parent()
@@ -2586,6 +2602,21 @@ mod tests {
             not_compiled(&crate::util::repo_root()),
             Vec::<PathBuf>::new()
         );
+    }
+
+    /// spec 040 FR126: the functions that `oracle ports` asks are those of the tree, constants and derived instances
+    /// among them.
+    #[test]
+    fn the_ported_functions_of_the_tree_are_found() {
+        let of = ported(&crate::util::repo_root()).unwrap();
+        for f in [
+            "Lean.NameMap.filter",
+            "Std.Time.PlainDate.instRepr",
+            "Lean.Data.AC.instBEqExpr",
+        ] {
+            assert!(of.contains(f), "{f}");
+        }
+        assert!(of.len() > 20_000, "{}", of.len());
     }
 
     /// spec 016 FR8: a `#[slot]` import of a symbol whose `#[lean_export]` has no `slot` is an

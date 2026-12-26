@@ -1,9 +1,9 @@
-//! Lean's two sorts, one copy each: every port that sorts as Lean does sorts here (spec 002 FR39).
+//! Lean's sorts, one copy each: every port that sorts as Lean does sorts here (spec 002 FR39).
 //!
-//! `Array.qsort` isn't stable, and both are given comparisons that say nothing of some elements (a strict one to
+//! `Array.qsort` isn't stable, and all of them are given comparisons that say nothing of some elements (a strict one to
 //! `List.mergeSort` among them). Where those end then follows from the steps alone, and is part of what a program
-//! prints and of the terms a tactic builds, so the steps are Lean's (Lean 4, Apache 2.0), the same in every version
-//! from 4.33 to 4.37.
+//! prints, of the terms a tactic builds and of what a definition computes, so the steps are Lean's (Lean 4, Apache 2.0),
+//! the same in every version from 4.33 to 4.37.
 
 /// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean).
 pub fn qsort<T>(v: &mut [T], lt: impl FnMut(&T, &T) -> bool) {
@@ -111,6 +111,58 @@ pub fn merge_sort<T>(v: Vec<T>, mut le: impl FnMut(&T, &T) -> bool) -> Vec<T> {
     go(v, &mut le)
 }
 
+/// `Array.insertionSort xs lt` (Init/Data/Array/InsertionSort.lean): each element changes places with the one before it
+/// for as long as it is less than that one.
+pub fn insertion_sort<T>(v: &mut [T], mut lt: impl FnMut(&T, &T) -> bool) {
+    for i in 1..v.len() {
+        let mut j = i;
+        while j > 0 && lt(&v[j], &v[j - 1]) {
+            v.swap(j, j - 1);
+            j -= 1;
+        }
+    }
+}
+
+/// `Array.binInsert lt xs k` (Init/Data/Array/BinSearch.lean): `k` in its place, or in the place of the one that is
+/// neither less nor greater, which is looked for first at both ends and then in the middle.
+pub fn bin_insert<T>(v: &mut Vec<T>, k: T, mut lt: impl FnMut(&T, &T) -> bool) {
+    let Some(last) = v.len().checked_sub(1) else {
+        return v.push(k);
+    };
+    if lt(&k, &v[0]) {
+        v.insert(0, k);
+    } else if !lt(&v[0], &k) {
+        v[0] = k;
+    } else if lt(&v[last], &k) {
+        v.push(k);
+    } else if !lt(&k, &v[last]) {
+        v[last] = k;
+    } else {
+        // `binInsertAux`: `v[lo]` is less than `k`
+        let (mut lo, mut hi) = (0, last);
+        loop {
+            let mid = (lo + hi) / 2;
+            if lt(&v[mid], &k) {
+                if mid == lo {
+                    return v.insert(lo + 1, k);
+                }
+                lo = mid;
+            } else if lt(&k, &v[mid]) {
+                hi = mid;
+            } else {
+                v[mid] = k;
+                return;
+            }
+        }
+    }
+}
+
+/// `Array.getMax? xs lt` (Init/Data/Array/Basic.lean): the first of those that are the greatest.
+pub fn get_max<T>(v: impl IntoIterator<Item = T>, mut lt: impl FnMut(&T, &T) -> bool) -> Option<T> {
+    v.into_iter()
+        .reduce(|best, a| if lt(&best, &a) { a } else { best })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -148,6 +200,20 @@ mod tests {
         (0..n).map(|i| (i * 7919 + n) % (n * 2 / 3 + 1)).collect()
     }
 
+    /// `(numbers n).zipIdx.map fun (x, i) => (x / 3, i)`: sorted by the first, and told apart by the second.
+    fn tagged(n: usize) -> Vec<(usize, usize)> {
+        numbers(n).into_iter().map(|x| x / 3).zip(0..).collect()
+    }
+
+    /// `let h := a.toUInt64 * 1442695040888963407 + …; ((h ^^^ (h >>> 29)) * 0xbf58476d1ce4e5b9) >>> 63 == 1`
+    fn noise(seed: usize, a: usize, b: usize) -> bool {
+        let h = (seed as u64)
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add((a as u64).wrapping_mul(1_442_695_040_888_963_407))
+            .wrapping_add((b as u64).wrapping_mul(4_354_685_564_936_845_319));
+        (h ^ (h >> 29)).wrapping_mul(0xbf58_476d_1ce4_e5b9) >> 63 == 1
+    }
+
     /// Both sorts of `v`, each mixed into its number of `h`.
     fn both<T: Clone>(
         h: &mut [u64; 2],
@@ -179,17 +245,9 @@ mod tests {
     }
 
     /// spec 002 FR39: up to 99 numbers by relations without rhyme or reason, and where equal elements end by strict
-    /// orders and others. The answers are stock Lean 4.36.0's, of the same loops: `noise` is
-    /// `let h := a.toUInt64 * 1442695040888963407 + …; ((h ^^^ (h >>> 29)) * 0xbf58476d1ce4e5b9) >>> 63 == 1`.
+    /// orders and others. The answers are stock Lean 4.36.0's, of the same loops.
     #[test]
     fn longer_lists_and_equal_elements_sort_as_in_lean() {
-        let noise = |seed: usize, a: usize, b: usize| {
-            let h = (seed as u64)
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add((a as u64).wrapping_mul(1_442_695_040_888_963_407))
-                .wrapping_add((b as u64).wrapping_mul(4_354_685_564_936_845_319));
-            (h ^ (h >> 29)).wrapping_mul(0xbf58_476d_1ce4_e5b9) >> 63 == 1
-        };
         let mut h = [START; 2];
         for n in 0..100 {
             for s in n * 100..n * 100 + 20 {
@@ -198,13 +256,10 @@ mod tests {
         }
         assert_eq!(h, [18_091_398_408_739_073_085, 7_017_691_351_289_265_405]);
 
-        // `(numbers n).zipIdx.map fun (x, i) => (x / 3, i)`, sorted by the first and told apart by the second
         let (mut strict, mut other) = ([START; 2], [START; 2]);
         for n in 0..100 {
-            let tagged: Vec<(usize, usize)> =
-                numbers(n).into_iter().map(|x| x / 3).zip(0..).collect();
-            both(&mut strict, tagged.clone(), |a, b| a.0 < b.0, |x| x.1);
-            both(&mut other, tagged, |a, b| a.0 <= b.0, |x| x.1);
+            both(&mut strict, tagged(n), |a, b| a.0 < b.0, |x| x.1);
+            both(&mut other, tagged(n), |a, b| a.0 <= b.0, |x| x.1);
         }
         assert_eq!(
             strict,
@@ -214,6 +269,61 @@ mod tests {
             other,
             [16_495_821_931_004_016_585, 9_235_705_988_153_233_015]
         );
+    }
+
+    /// spec 002 FR39: insertion, one element into a sorted array, and the greatest, by every relation there is on four numbers, by relations
+    /// without rhyme or reason, and where equal elements are told apart by another part. The answers are stock Lean 4.36.0's, of the
+    /// same loops: `(List.range 100).foldl (fun h n => mix h (((tagged n).foldl (fun as x => as.binInsert (fun a b => a.1 < b.1) x)
+    /// #[]).toList.map (·.2))) start` for the one that inserts, and so on.
+    #[test]
+    fn insertion_and_the_greatest_are_as_in_lean() {
+        let rel = |r: usize| move |a: &usize, b: &usize| r >> (a * 4 + b) & 1 == 1;
+        let (mut sorted, mut into4, mut into6, mut greatest) = (START, START, START, START);
+        for r in 0..1usize << 16 {
+            let mut v = [0, 1, 2, 3];
+            insertion_sort(&mut v, rel(r));
+            sorted = mix(sorted, v);
+            for (h, at_first) in [
+                (&mut into4, vec![0, 1, 2, 3]),
+                (&mut into6, vec![0, 1, 2, 3, 0, 1]),
+            ] {
+                let mut v = at_first;
+                bin_insert(&mut v, r % 4, rel(r));
+                *h = mix(*h, v);
+            }
+            greatest = mix(greatest, get_max([0, 1, 2, 3], rel(r)));
+        }
+        assert_eq!(sorted, 6_364_106_455_571_356_453);
+        assert_eq!(
+            [into4, into6],
+            [3_756_595_838_017_424_421, 7_016_864_496_938_270_661]
+        );
+        assert_eq!(greatest, 1_513_155_165_814_014_757);
+
+        let mut by_noise = START;
+        for n in 0..40 {
+            for s in n * 100..n * 100 + 20 {
+                let mut v = numbers(n);
+                insertion_sort(&mut v, |a, b| noise(s, *a, *b));
+                by_noise = mix(by_noise, v);
+            }
+        }
+        assert_eq!(by_noise, 14_379_804_890_501_325_345);
+
+        let (mut sorted, mut inserted, mut greatest) = (START, START, START);
+        for n in 0..100 {
+            let mut v = tagged(n);
+            let mut into = Vec::new();
+            v.iter()
+                .for_each(|x| bin_insert(&mut into, *x, |a, b| a.0 < b.0));
+            inserted = mix(inserted, into.iter().map(|x| x.1));
+            greatest = mix(greatest, get_max(&v, |a, b| a.0 < b.0).map(|x| x.1));
+            insertion_sort(&mut v, |a, b| a.0 < b.0);
+            sorted = mix(sorted, v.iter().map(|x| x.1));
+        }
+        assert_eq!(sorted, 9_235_705_988_153_233_015);
+        assert_eq!(inserted, 10_638_326_770_830_189_999);
+        assert_eq!(greatest, 8_933_965_374_881_275_100);
     }
 
     /// spec 002 FR39: many equal elements take no stack, and a comparison that fails ends the sort.

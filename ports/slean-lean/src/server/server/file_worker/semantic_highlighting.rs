@@ -194,10 +194,10 @@ fn take_best(toks: &[Tok]) -> Option<Tok> {
 #[lean_obj::lean_export("Lean.Server.FileWorker.handleOverlappingSemanticTokens")]
 pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
     let count = tokens.len();
-    // A stable sort (`List.mergeSort`): the input order is the final tiebreaker.
-    let mut sorted: Vec<Tok> = tokens.iter().cloned().collect();
-    sorted.sort_by(|a, b| {
-        cmp_pos(a.pos(), b.pos()).then_with(|| cmp_pos(a.tail_pos(), b.tail_pos()))
+    let sorted = slean_base::sort::merge_sort(tokens.iter().cloned().collect(), |a: &Tok, b| {
+        cmp_pos(a.pos(), b.pos())
+            .then_with(|| cmp_pos(a.tail_pos(), b.tail_pos()))
+            .is_le()
     });
     let mut st = State {
         non_overlapping: Vec::with_capacity(count * 11 / 10),

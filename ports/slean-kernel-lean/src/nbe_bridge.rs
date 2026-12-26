@@ -479,6 +479,7 @@ fn heartbeats_spent() -> bool {
 /// Unfolding counts by constant of `st`, with Lean's names. (They go into a map.)
 fn named_counts(st: &impl TermsMut, counts: &[(NameId, u64)]) -> Vec<(Name, u64)> {
     let mut counts = counts.to_vec();
+    // order: each constant is there once
     counts.sort_unstable_by_key(|&(n, _)| n.any_order());
     let mut enc = Enc::new(st);
     counts.into_iter().map(|(n, k)| (enc.name(n), k)).collect()
@@ -2921,6 +2922,7 @@ fn two_of_a_name(env: &Imports, is_right: impl FnOnce() -> bool) -> Option<Strin
         return None;
     }
     // Of the names that a rejected check met, one that the file has a constant of, too, or that two imports name.
+    // order: a name and its module are all that there is of each
     met.sort_by_cached_key(|m| (m.name.to_string(), m.by));
     let has = |n: &Name| env.as_lean_has(n).is_ok();
     let other = |m: &Met| met.iter().find(|o| o.name == m.name && o.by != m.by);
@@ -3797,7 +3799,7 @@ pub(crate) fn kernel_query(
     let Some(room) = room_to_check() else {
         return Ok(Err(Box::new(crate::exception::KernelError::OutOfStack)));
     };
-    let decls = query_decls(lctx, args).ok_or("a context index past 2^64")?;
+    let decls = query_decls(lctx, args);
     with_known_for(env, |known| {
         let store = thaw_for(known, env);
         let based = decode_query(env, &store, known);
@@ -3855,17 +3857,20 @@ pub(crate) fn kernel_query(
                 dec.by_id = Some(FxHashMap::default());
                 dec.own_kvs = Some((&own_kvs, true));
                 let mut terms = slean_kernel::nbe::QueryTerms::default();
-                // The context's declarations as the query's locals, in the context's order: a
-                // local's term is the free variable of its index.
-                for (i, d) in decls.iter().enumerate() {
+                // The context's declarations as the query's locals, each after those it names: a
+                // local's term is the free variable of its place among them.
+                for (i, (name, d)) in decls.iter().enumerate() {
                     let ty = dec.expr(d.get_type());
                     let value = d.get_value().map(|v| dec.expr(&v));
-                    let fv = dec.name(d.get_name());
+                    let fv = dec.name(name);
                     let i = dec.next_fvar(i);
-                    dec.m.fvars.insert(fv, i);
+                    if dec.m.fvars.insert(fv, i).is_some() {
+                        // (it was read before, as an unknown one, in a term that names it)
+                        dec.m.exprs.clear();
+                    }
                     let t = dec.b.mk_fvar(slean_term::FVarId(i));
                     terms.locals.push((t, ty, value));
-                    fvars.insert(i, d.mk_ref());
+                    fvars.insert(i, Expr::fvar(lean_obj::retype(name.clone())));
                 }
                 terms.args = args.iter().map(|a| dec.expr(a)).collect();
                 for (i, e, kind) in std::mem::take(&mut dec.outside) {
@@ -3944,59 +3949,58 @@ pub(crate) fn kernel_query(
     })
 }
 
-/// The declarations of `lctx` that `args` name, with those their types and values name, in the
-/// context's order; `None` when one is not `lctx`'s (the reference reports it).
-fn query_decls(lctx: &Obj, args: &[&Expr]) -> Option<Vec<crate::local_ctx::LocalDecl>> {
+/// The declarations of `lctx` that `args` name, with those that their types and values name, each after the ones that it names, by the name
+/// that leads to it. (Lean's kernel looks a variable up by its name alone, and in a context that a program made one can name another further
+/// down, and a name lead to a declaration of another one.) Where some of them name each other in a circle, one comes before what it names,
+/// which is an unknown variable to it.
+fn query_decls(lctx: &Obj, args: &[&Expr]) -> Vec<(Name, crate::local_ctx::LocalDecl)> {
     let l = crate::local_ctx::LocalCtx::from_obj(lctx.clone());
-    let mut found: Vec<(u64, crate::local_ctx::LocalDecl)> = Vec::new();
-    let mut names: Vec<Name> = Vec::new();
+    let mut found = Vec::new();
+    let mut names: FxHashSet<Name> = FxHashSet::default();
     let mut seen: FxHashSet<usize> = FxHashSet::default();
-    let mut todo: Vec<Expr> = args.iter().map(|a| (*a).clone()).collect();
-    while let Some(root) = todo.pop() {
-        let mut stack = vec![root];
-        while let Some(e) = stack.pop() {
-            if !e.has_fvar() || !seen.insert(e.obj().addr()) {
-                continue;
-            }
-            match e.view() {
-                LExprView::Fvar { fvar_id } => {
-                    let n = id_name(fvar_id);
-                    if names.iter().any(|m| m == n) {
-                        continue;
-                    }
-                    names.push(n.clone());
-                    // A variable the context does not declare is the checker's unknown one.
-                    let Some(d) = l.find_local_decl(n) else {
-                        continue;
-                    };
-                    let k = d.index().as_obj().unbox()?;
-                    todo.push(d.get_type().clone());
-                    if let Some(v) = d.get_value() {
-                        todo.push(v);
-                    }
-                    found.push((k as u64, d));
+    // What waits for the variables that it names, with the terms of it that are left: the query, and a declaration each.
+    let args: Vec<Expr> = args.iter().map(|a| (*a).clone()).collect();
+    let mut waiting: Vec<(Option<(Name, _)>, _)> = vec![(None, args)];
+    while let Some((_, terms)) = waiting.last_mut() {
+        let Some(e) = terms.pop() else {
+            found.extend(waiting.pop().and_then(|(d, _)| d));
+            continue;
+        };
+        if !e.has_fvar() || !seen.insert(e.obj().addr()) {
+            continue;
+        }
+        match e.view() {
+            LExprView::Fvar { fvar_id } => {
+                let n = id_name(fvar_id);
+                if !names.insert(n.clone()) {
+                    continue;
                 }
-                LExprView::App { r#fn, arg } => stack.extend([r#fn.clone(), arg.clone()]),
-                LExprView::Lam {
-                    binder_type, body, ..
+                // A variable the context does not declare is the checker's unknown one.
+                if let Some(d) = l.find_local_decl(n) {
+                    let value = d.get_value().into_iter();
+                    let terms = value.chain([d.get_type().clone()]).collect();
+                    waiting.push((Some((n.clone(), d)), terms));
                 }
-                | LExprView::ForallE {
-                    binder_type, body, ..
-                } => stack.extend([binder_type.clone(), body.clone()]),
-                LExprView::LetE {
-                    r#type,
-                    value,
-                    body,
-                    ..
-                } => stack.extend([r#type.clone(), value.clone(), body.clone()]),
-                LExprView::Mdata { expr, .. } => stack.push(expr.clone()),
-                LExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
-                _ => {}
             }
+            LExprView::App { r#fn, arg } => terms.extend([r#fn.clone(), arg.clone()]),
+            LExprView::Lam {
+                binder_type, body, ..
+            }
+            | LExprView::ForallE {
+                binder_type, body, ..
+            } => terms.extend([binder_type.clone(), body.clone()]),
+            LExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => terms.extend([r#type.clone(), value.clone(), body.clone()]),
+            LExprView::Mdata { expr, .. } => terms.push(expr.clone()),
+            LExprView::Proj { r#struct, .. } => terms.push(r#struct.clone()),
+            _ => {}
         }
     }
-    found.sort_by_key(|(k, _)| *k);
-    Some(found.into_iter().map(|(_, d)| d).collect())
+    found
 }
 
 /// What a query decodes into the store before its terms ([`bring_base`]: the constants
@@ -4095,6 +4099,7 @@ fn encode_rejection<T: TermsMut>(
         })
         .unwrap_or_default();
     let place = |n: NameId| types.iter().position(|&t| t == n).unwrap_or(usize::MAX);
+    // order: a type's place is its own, and a constructor's index within its type; recursors stay as they were declared
     declared.sort_by_key(|c| match c {
         ConstantInfo::Induct(v) => (0, place(v.cval.name), 0),
         ConstantInfo::Ctor(v) => (1, place(v.induct), v.cidx),

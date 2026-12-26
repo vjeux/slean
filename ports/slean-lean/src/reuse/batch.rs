@@ -1303,6 +1303,7 @@ impl RangeShift {
                 Some(acc)
             });
             let mut later = later.ok_or(LOST)?;
+            // order: a prefix of these is taken only where a map has the very names in it
             later.sort_by_key(|e| e.0);
             views.push(RangeView {
                 base_size: base.size().to_small().ok_or(LOST)?,

@@ -44,6 +44,8 @@ mod many_waits;
 mod names_like_files;
 mod names_of_lake;
 mod native_reads;
+#[cfg(unix)]
+mod no_answer;
 mod nobodys;
 mod one_ends;
 mod one_limit;
@@ -7912,6 +7914,21 @@ fn step_156(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 157 of [`run`].
+#[cfg(unix)]
+fn step_157(check: &Check) -> Result<(), String> {
+    // 157. Programs that are asked something and give no answer (spec 031 FR141): see [`no_answer`].
+    let dir = check.scratch.join("no-answer");
+    let wrong = no_answer::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        157,
+        "nothing is made by a guess where a compiler or git can't be asked (spec 031 FR141)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8453,6 +8470,8 @@ const STEPS: &[Step] = &[
     (154, step_154),
     #[cfg(unix)]
     (156, step_156),
+    #[cfg(unix)]
+    (157, step_157),
     (131, step_131),
     (139, step_139),
     (98, step_98),

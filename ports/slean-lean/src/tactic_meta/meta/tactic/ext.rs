@@ -54,14 +54,7 @@ pub fn get_ext_theorems(m: &mut MetaM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> 
         .filter(|thm| !erased(&ext_theorems).contains(thm.decl_name()))
         .cloned()
         .collect();
-    // `Array.insertionSort (·.priority < ·.priority)`
-    for i in 1..v.len() {
-        let mut j = i;
-        while j > 0 && v[j].priority() < v[j - 1].priority() {
-            v.swap(j, j - 1);
-            j -= 1;
-        }
-    }
+    slean_base::sort::insertion_sort(&mut v, |a, b| a.priority() < b.priority());
     v.reverse();
     Ok(LArray::from_vec(v))
 }

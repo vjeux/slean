@@ -168,17 +168,8 @@ pub fn sort_fvar_ids(m: &MetaM<'_>, fvar_ids: &LArray<FVarId>) -> Vec<FVarId> {
             }
         }
     };
-    // `Array.qsort` with a strict order on distinct ids: any sort gives the same array.
     let mut v: Vec<FVarId> = fvar_ids.iter().cloned().collect();
-    v.sort_by(|a, b| {
-        if lt(a, b) {
-            std::cmp::Ordering::Less
-        } else if lt(b, a) {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
+    slean_base::sort::qsort(&mut v, lt);
     v
 }
 

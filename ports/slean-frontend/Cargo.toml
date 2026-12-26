@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 # spec 035 FR10: Lean's C compiler and linker flags (leanc's, the one source).
 slean-ir = { path = "../../engines/slean-ir" }

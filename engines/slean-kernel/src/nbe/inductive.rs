@@ -459,6 +459,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         tc.set_ambient(&res.params);
         // One checker for all of them, in the order of Lean's `name_map` of the auxiliary types.
         let mut nested = res.aux2nested.clone();
+        // order: a map's keys
         nested.sort_by(|&(a, _), &(b, _)| quick_cmp(tc.st(), a, b));
         tc.with_one_checker(|tc| {
             for &(_, nested) in &nested {
@@ -1924,6 +1925,7 @@ fn same_block<T: Terms>(st: &T, made: &[ConstantInfo], exported: &[ConstantInfo]
             _ => (2, e),
         })
         .collect();
+    // order: what is reported; the declaration is refused whichever comes first
     differ.sort_by_key(|&(kind, e)| (kind, st.name_hash(e.name())));
     let name = |c: &ConstantInfo| st.name_to_string(c.name());
     if let Some(&(kind, e)) = differ.first() {

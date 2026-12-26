@@ -213,14 +213,14 @@ pub fn rce_add_imported_l(init: Obj, _imported: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(init))
 }
 
-/// `es` sorted by `Name.quickLt` on their first components (`Array.qsort`: the keys are distinct,
-/// so every sort gives its result).
+/// `es` sorted by `Name.quickLt` on their first components (`Array.qsort`).
 fn sorted_by_name(mut es: Vec<Obj>) -> LArray<Obj> {
-    es.sort_by(|a, b| {
+    slean_base::sort::qsort(&mut es, |a, b| {
         quick_cmp(
             Prod::<Name, Obj>::cast_ref(a).fst(),
             Prod::<Name, Obj>::cast_ref(b).fst(),
         )
+        .is_lt()
     });
     LArray::from_vec(es)
 }
