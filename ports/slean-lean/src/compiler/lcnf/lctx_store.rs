@@ -511,15 +511,33 @@ pub(crate) fn suspend<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_
     r
 }
 
+/// A run's state as it was, its local context with it.
+pub(crate) struct Before {
+    maps: Option<Maps>,
+    state: lean_types::lean::compiler::lcnf::compiler_m::State,
+}
+
+impl Before {
+    pub fn of(m: &CompilerM<'_>) -> Before {
+        Before {
+            maps: with_maps_ref(m, Maps::clone),
+            state: m.get_state(),
+        }
+    }
+
+    pub fn put_back(self, m: &mut CompilerM<'_>) {
+        m.state().set(self.state);
+        if let Some(maps) = self.maps {
+            with_maps(m, |now| *now = maps);
+        }
+    }
+}
+
 /// Runs `f` and puts the run's state back as it was before, its local context with it.
 pub(crate) fn put_back<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
-    let maps = with_maps_ref(m, Maps::clone);
-    let state = m.get_state();
+    let before = Before::of(m);
     let r = f(m);
-    m.state().set(state);
-    if let Some(maps) = maps {
-        with_maps(m, |now| *now = maps);
-    }
+    before.put_back(m);
     r
 }
 

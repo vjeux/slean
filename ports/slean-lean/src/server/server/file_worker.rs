@@ -948,6 +948,8 @@ struct Rs {
     /// Whether the fast report sent the version's references (spec 031 FR99): the reporter then
     /// sends none until its final ones.
     refs_sent: bool,
+    /// Whether the watchdog was sent some of this version's references, or told that they come.
+    refs_said: bool,
     /// Where each task the reporter has seen sits in the text, for the fast report's wait (spec
     /// 031 FR99): its range's start, else its parent's (a task reported without a range, such as a
     /// command's linters, is part of its command), by the task's address.
@@ -1001,20 +1003,27 @@ fn report_handle_tasks(
                 st.new_info_trees.clear();
             }
         }
-        // All of `ts` are (likely) in progress: report them. When none of them has a range, the
-        // client takes the file for processed: the references of the commands reported so far go
-        // out first, so that a go-to request then is not bent to the last version's references
-        // by the watchdog (the reporter sends them only after it waited once, and a run whose
-        // commands were spliced, spec 043 FR12, may wait only for tasks without a range).
+        // All of `ts` are (likely) in progress: report them, then the references of the commands reported
+        // since, which take a time that grows with the file (spec 043 FR12); where all is reported, the
+        // last ones do ([`report_snapshots_fast`]). When none of `ts` has a range, the client takes the
+        // file for processed. (Before it waited once the reporter sends none. A run whose commands were
+        // spliced may wait only for tasks without a range.)
         if !st.quiet() {
-            if !st.refs_sent
-                && ts
-                    .iter()
-                    .all(|t| !matches!(t.reporting_range().view(), ReportingRangeView::Some { .. }))
-            {
-                report_flush_info_trees(ctx, doc, st);
+            let ranged = |t: &SnapshotTask<SnapshotTree>| {
+                matches!(t.reporting_range().view(), ReportingRangeView::Some { .. })
+            };
+            let processed = !ts.iter().any(ranged);
+            let left = !st.new_info_trees.is_empty();
+            let to_come = !st.refs_sent && processed && (left || !st.refs_said);
+            if to_come {
+                report_refs_to_come(ctx, doc);
+                st.refs_said = true;
             }
             report_send_file_progress(ctx, doc, &ts);
+            let more = !st.refs_sent && left && st.has_blocked;
+            if !ts.is_empty() && (to_come || more) {
+                report_new_refs(ctx, doc, st);
+            }
         }
         // Check again before committing to waiting.
         if ts
@@ -1036,7 +1045,7 @@ fn report_handle_tasks(
         // Wait for at least one task (progress may be briefly out of date if one finished
         // in between).
         let mut tasks: Vec<lean_types::Task<Obj>> = ts.iter().map(task_obj).collect();
-        if let Some(t) = st.fast.as_ref().and_then(fast_report::Reporting::deciding) {
+        if let Some(t) = st.fast.as_ref().and_then(fast_report::Reporting::awaits) {
             tasks.push(t);
         }
         let _ = lean_types::externs::init::system::io::wait_any(&lean_types::List::from_vec(tasks));
@@ -1181,46 +1190,43 @@ fn report_handle_node(
     }
     st.has_fatal = st.has_fatal || element.is_fatal();
     if let Some(itree) = element.info_tree_q().get() {
-        let mut new_info_trees = st.new_info_trees.clone();
-        new_info_trees.push(itree.clone());
-        if st.has_blocked && !st.refs_sent {
-            let n = mk_ilean_info_update_notification(
-                doc.meta().clone(),
-                &lean_obj::LArray::from_vec(new_info_trees.clone()),
-            );
-            let msg = notification_msg(
-                &n,
-                crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
-                    .get()
-                    .clone()
-                    .into_obj(),
-            );
-            send_out(ctx, output_message_of_msg(msg));
-            new_info_trees = Vec::new();
-        }
-        st.new_info_trees = new_info_trees;
+        st.new_info_trees.push(itree.clone());
         st.all_info_trees.push(itree.clone());
     }
 }
 
+/// spec 043 FR12: tells the watchdog that this version's references follow the message that the file is processed. Collecting them takes a
+/// time that grows with the file, and nobody waits for that but who asks for places meanwhile
+/// ([`to_come`](crate::server::server::watchdog::to_come)).
+pub(crate) fn report_refs_to_come(ctx: &WorkerContext, doc: &EditableDocumentCore) {
+    let none = LeanIleanInfoParams::mk(
+        doc.meta().version().clone(),
+        slean_rt::containers::tree_map::TreeMapExt::empty(),
+        slean_rt::containers::tree_map::TreeMapExt::empty(),
+    );
+    let method = LString::new(crate::server::server::watchdog::to_come::ANNOUNCED);
+    send_out(
+        ctx,
+        output_message_of_msg(ilean_info_msg(&Notification::mk(method, none))),
+    );
+}
+
+/// A notification with references as a message.
+fn ilean_info_msg(n: &Notification<LeanIleanInfoParams>) -> Message {
+    let to_json =
+        &crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS;
+    notification_msg(n, to_json.get().clone().into_obj())
+}
+
 /// The references of the info trees reported since the last update, as an update to the
 /// watchdog's (`$/lean/ileanInfoUpdate`).
-fn report_flush_info_trees(ctx: &WorkerContext, doc: &EditableDocumentCore, st: &mut Rs) {
-    if st.new_info_trees.is_empty() {
-        return;
-    }
+fn report_new_refs(ctx: &WorkerContext, doc: &EditableDocumentCore, st: &mut Rs) {
     let n = mk_ilean_info_update_notification(
         doc.meta().clone(),
         &lean_obj::LArray::from_vec(std::mem::take(&mut st.new_info_trees)),
     );
-    let msg = notification_msg(
-        &n,
-        crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
-            .get()
-            .clone()
-            .into_obj(),
-    );
-    send_out(ctx, output_message_of_msg(msg));
+    send_out(ctx, output_message_of_msg(ilean_info_msg(&n)));
+    st.refs_said = true;
 }
 
 fn report_send_file_progress(
@@ -1337,6 +1343,7 @@ pub(crate) fn report_snapshots_fast(
             all_info_trees: Vec::new(),
             new_info_trees: Vec::new(),
             refs_sent: false,
+            refs_said: false,
             order: std::collections::HashMap::new(),
             has_fatal: false,
             fast,
@@ -1381,29 +1388,22 @@ pub(crate) fn report_snapshots_fast(
             // "Debouncing 4."
             publish_diagnostics(ctx.clone(), doc.clone());
         }
-        if !st.has_fatal {
-            fast_report::keep(
-                doc.meta().text(),
-                doc.init_snap(),
-                doc.meta().version().to_u64().unwrap_or(0),
-            );
-        }
+        let refs_of_kept = match st.has_fatal {
+            true => None,
+            false => {
+                let version = doc.meta().version().to_u64().unwrap_or(0);
+                fast_report::keep(doc.meta().text(), doc.init_snap(), version)
+            }
+        };
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(
             doc.meta().clone(),
             &lean_obj::LArray::from_vec(st.all_info_trees),
         );
-        if !st.has_fatal {
-            fast_report::keep_refs(doc.init_snap(), n.param());
+        if let Some(refs) = refs_of_kept {
+            refs.fill(n.param());
         }
-        let msg = notification_msg(
-            &n,
-            crate::lean_globals::lean::data::lsp::internal::INST_TO_JSON_LEAN_ILEAN_INFO_PARAMS
-                .get()
-                .clone()
-                .into_obj(),
-        );
-        send_out(ctx, output_message_of_msg(msg));
+        send_out(ctx, output_message_of_msg(ilean_info_msg(&n)));
         // spec 031 FR102: the version is reported; what its elaboration freed goes back to the
         // system, the C library's heap included (spec 010 FR16, FR19).
         slean_rt::task::collect_all();
@@ -2406,7 +2406,9 @@ fn notification_version(msg: &LOption<Message>) -> Option<lean_obj::Int> {
                 .get()
                 .map(lean_obj::Int::of_nat)
         }
-        "$/lean/ileanInfoUpdate" | "$/lean/ileanInfoFinal" => {
+        "$/lean/ileanInfoUpdate"
+        | "$/lean/ileanInfoFinal"
+        | crate::server::server::watchdog::to_come::ANNOUNCED => {
             let p = parse(
                 crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS
                     .get()

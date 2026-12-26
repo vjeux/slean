@@ -92,6 +92,9 @@ const MOST: usize = 8;
 /// What a file may take on a side.
 const TIME: Duration = Duration::from_secs(300);
 
+/// How often each side is asked for a file where the two differ and one of them says now this, now that.
+const ASKED: usize = 8;
+
 /// How many files are asked with fewer options where they differ. (With a slean that is broken all of them do.)
 const TRIED: usize = 60;
 
@@ -243,14 +246,23 @@ impl Answer {
     fn is(&self, other: &Answer) -> bool {
         self.exit == other.exit && normalize::same_output(&self.said, &other.said)
     }
+
+    /// Whether the process ended by a fault of its own, or for good didn't end. (One that's killed, `SIGKILL`, was so by the machine.)
+    fn is_crash(&self) -> bool {
+        match self.exit {
+            Exit::Signal(signal) => signal != 9,
+            Exit::Deadlock => true,
+            Exit::Code(_) | Exit::Timeout | Exit::Memory => false,
+        }
+    }
 }
 
 /// How a file ends on both sides, with the same options.
 enum Asked {
     /// With what both say.
     Same(Answer),
-    /// The same, after it had differed: one of the two says now this, now that.
-    SameTheSecondTime,
+    /// The same, after it had differed: what one of the two says now, the other says another time.
+    SameWhenAskedAgain,
     /// Stock Lean doesn't come to its end.
     Unanswered,
     /// Stock Lean's answer and slean's.
@@ -266,6 +278,8 @@ struct Find {
     how: String,
     /// Whether it's the same where heartbeats have no limit.
     by_heartbeats: bool,
+    /// Whether slean crashes, once at least: nothing excuses that.
+    is_crash: bool,
 }
 
 /// `options` without those that can go: what's left is needed, each of them, for `differs` to find a difference. `found`: the one with
@@ -285,6 +299,38 @@ fn fewest<T>(
         }
     }
     Ok((options, found))
+}
+
+/// What both sides say, `ask(false)` for stock Lean and `ask(true)` for slean. Some tests say what comes first, and so now this, now that: where the
+/// two differ they're asked again, and they're the same once one has said what the other has. What each side says twice, and the other doesn't, is
+/// a difference. Where one of them wavers, both are asked up to [`ASKED`] times. A crash of slean's is a difference at once, whatever comes of asking
+/// again: one that comes now and then is one all the same.
+fn ask_both(mut ask: impl FnMut(bool) -> Result<Answer, String>) -> Result<Asked, String> {
+    let (mut stock, mut slean) = (Vec::new(), Vec::new());
+    let wavers = |said: &[Answer]| said.iter().any(|a| !a.is(&said[0]));
+    loop {
+        let one = ask(false)?;
+        // (stock Lean's stack ends in some of its tests, with an option that has it do more)
+        if one.exit.limit() || matches!(one.exit, Exit::Signal(_)) {
+            return Ok(Asked::Unanswered);
+        }
+        let other = ask(true)?;
+        stock.push(one.clone());
+        slean.push(other.clone());
+        if other.is_crash() {
+            return Ok(Asked::Differs(one, other));
+        }
+        let times = stock.len();
+        if stock.iter().any(|a| slean.iter().any(|b| a.is(b))) {
+            return Ok(match times {
+                1 => Asked::Same(one),
+                _ => Asked::SameWhenAskedAgain,
+            });
+        }
+        if times >= ASKED || times >= 2 && !wavers(&stock) && !wavers(&slean) {
+            return Ok(Asked::Differs(one, other));
+        }
+    }
 }
 
 /// Lean's tests on both sides.
@@ -357,31 +403,15 @@ impl Sides<'_> {
         Ok(Answer { exit, said })
     }
 
-    /// Both sides' answers: twice, where they differ, since some tests say what comes first.
+    /// Both sides' answers: see [`ask_both`].
     fn compare(&self, file: &str, options: &[String]) -> Result<Asked, String> {
-        let mut asked = Asked::Unanswered;
-        for again in [false, true] {
-            let stock = self.ask(false, file, options)?;
-            // (stock Lean's stack ends in some of its tests, with an option that has it do more)
-            if stock.exit.limit() || matches!(stock.exit, Exit::Signal(_)) {
-                return Ok(Asked::Unanswered);
-            }
-            let slean = self.ask(true, file, options)?;
-            if stock.is(&slean) {
-                return Ok(match again {
-                    true => Asked::SameTheSecondTime,
-                    false => Asked::Same(stock),
-                });
-            }
-            asked = Asked::Differs(stock, slean);
-        }
-        Ok(asked)
+        ask_both(|of_slean| self.ask(of_slean, file, options))
     }
 
     fn differs(&self, file: &str, options: &[String]) -> Result<Option<(Answer, Answer)>, String> {
         Ok(match self.compare(file, options)? {
             Asked::Differs(stock, slean) => Some((stock, slean)),
-            Asked::Same(_) | Asked::SameTheSecondTime | Asked::Unanswered => None,
+            Asked::Same(_) | Asked::SameWhenAskedAgain | Asked::Unanswered => None,
         })
     }
 
@@ -407,12 +437,18 @@ impl Sides<'_> {
         static FINDS: AtomicUsize = AtomicUsize::new(0);
         let is_tried = FINDS.fetch_add(1, Ordering::Relaxed) < TRIED;
         let says_so = |a: &Answer| crate::deferred::involves_heartbeats(&a.said);
+        let is_crash = found.1.is_crash();
         // (first, since such a file takes a minute each time)
         let by_heartbeats = is_tried
+            && !is_crash
             && (says_so(&found.0) || says_so(&found.1))
             && self.is_same_without_limits(file, &options)?;
         let (options, (stock, slean)) = match is_tried && !by_heartbeats {
-            true => fewest(options, found, |fewer| self.differs(file, fewer))?,
+            true => fewest(options, found, |fewer| {
+                // (what's left has to show a crash where this is one, and none where it isn't)
+                let differs = self.differs(file, fewer)?;
+                Ok(differs.filter(|(_, slean)| slean.is_crash() == is_crash))
+            })?,
             false => (options, found),
         };
         let mut how = String::new();
@@ -425,6 +461,7 @@ impl Sides<'_> {
             options,
             how,
             by_heartbeats,
+            is_crash,
         })
     }
 }
@@ -448,7 +485,7 @@ fn lean_files(dir: &Path) -> Result<Vec<String>, String> {
 fn judged(finds: &[Find], list: &[Listed]) -> (usize, Vec<String>) {
     let is_known = |find: &&Find| {
         let is = |l: &Listed| l.file == find.file && l.options == find.options;
-        find.by_heartbeats || list.iter().any(is)
+        !find.is_crash && (find.by_heartbeats || list.iter().any(is))
     };
     let (known, new): (Vec<&Find>, Vec<&Find>) = finds.iter().partition(is_known);
     let new = new.into_iter().map(|find| {
@@ -577,10 +614,10 @@ pub fn check(
         let with_options = || format!("{file} {}", options.join(" "));
         Ok::<_, String>(match sides.compare(file, options)? {
             Asked::Unanswered => Became::Unanswered,
-            Asked::Same(_) | Asked::SameTheSecondTime if *why == Why::Listed => {
+            Asked::Same(_) | Asked::SameWhenAskedAgain if *why == Why::Listed => {
                 Became::Gone(with_options())
             }
-            Asked::SameTheSecondTime => Became::Wavers(with_options()),
+            Asked::SameWhenAskedAgain => Became::Wavers(with_options()),
             Asked::Same(stock) if *why == Why::Made => match stock.is(&as_it_is[file.as_str()]) {
                 true => Became::Same,
                 false => Became::Shows(options[0].split('=').next().unwrap_or_default().into()),
@@ -589,7 +626,7 @@ pub fn check(
                 Became::Changed(!stock.is(&sides.ask(false, file, &[])?))
             }
             Asked::Same(_) => Became::Same,
-            Asked::Differs(..) if *why == Why::Listed => Became::Same,
+            Asked::Differs(_, slean) if *why == Why::Listed && !slean.is_crash() => Became::Same,
             Asked::Differs(stock, slean) => {
                 Became::Found(sides.find(file, options.clone(), (stock, slean))?)
             }
@@ -618,8 +655,12 @@ pub fn check(
     // one; what's gone by then is named, as it may be one that comes and goes.)
     let mut still = Vec::new();
     for find in finds {
+        if find.is_crash {
+            still.push(find);
+            continue;
+        }
         match sides.compare(&find.file, &find.options)? {
-            Asked::Same(_) | Asked::SameTheSecondTime => {
+            Asked::Same(_) | Asked::SameWhenAskedAgain => {
                 waver.push(format!("{} {}", find.file, find.options.join(" ")));
             }
             Asked::Differs(..) | Asked::Unanswered => still.push(find),
@@ -765,6 +806,47 @@ mod tests {
         assert_eq!(fewest(words("a=1 b=1"), 2, always).unwrap(), (vec![], 0));
     }
 
+    /// spec 040 FR127: a file that says now this, now that is the same once one side has said what the other has; what each says twice, and the other
+    /// doesn't, is a difference, after two times.
+    #[test]
+    fn a_file_that_wavers_is_asked_again() {
+        // (each side's answers, one after the other and then from the first one on: how it ends, and how often it was asked)
+        let end = |stock: &[&str], slean: &[&str]| {
+            let mut n = 0;
+            let asked = ask_both(|of_slean| {
+                let of = if of_slean { slean } else { stock };
+                let said = of[n / 2 % of.len()].to_string();
+                n += 1;
+                let exit = match said.as_str() {
+                    "crash" => Exit::Signal(11),
+                    _ => Exit::Code(0),
+                };
+                Ok(Answer { exit, said })
+            });
+            let how = match asked.unwrap() {
+                Asked::Same(_) => "same",
+                Asked::SameWhenAskedAgain => "same when asked again",
+                Asked::Unanswered => "unanswered",
+                Asked::Differs(..) => "differs",
+            };
+            (how, n)
+        };
+        assert_eq!(end(&["a"], &["a"]), ("same", 2));
+        assert_eq!(end(&["a"], &["b"]), ("differs", 4));
+        assert_eq!(end(&["a", "b"], &["b", "c"]), ("same when asked again", 4));
+        assert_eq!(
+            end(&["a", "b", "c"], &["d", "e", "f", "g", "a"]),
+            ("same when asked again", 10)
+        );
+        // (as `impossibleTactic.lean` was said to differ on Dec 26 2026: another answer the second time, too)
+        assert_eq!(end(&["a"], &["b", "c", "a"]), ("same when asked again", 6));
+        assert_eq!(end(&["a"], &["b", "c"]), ("differs", 2 * ASKED));
+        assert_eq!(end(&["crash"], &["a"]), ("unanswered", 1));
+        // (a crash of slean's isn't excused by a right answer, before or behind it)
+        assert_eq!(end(&["a"], &["crash", "a"]), ("differs", 2));
+        assert_eq!(end(&["a", "b"], &["c", "crash", "a"]), ("differs", 4));
+    }
+
     /// spec 040 FR127 (positive control): a file that differs fails the run, and says with which options; one that the list has with just
     /// these doesn't, nor one that's the same where heartbeats have no limit.
     #[test]
@@ -774,12 +856,20 @@ mod tests {
             options: words(options),
             how: "- 1\n+ 2\n".into(),
             by_heartbeats,
+            is_crash: false,
         };
         let list =
             parse_list("# why\nf.lean b=1 a=2  # as DIFFERENCES.md says\n~g.lean c=1  # so\n")
                 .unwrap();
         assert_eq!(judged(&[find("a=2 b=1", false)], &list), (1, vec![]));
         assert_eq!(judged(&[find("a=2", true)], &list), (1, vec![]));
+        // (nothing excuses a crash)
+        let crash = |options, by_heartbeats| Find {
+            is_crash: true,
+            ..find(options, by_heartbeats)
+        };
+        let crashes = [crash("a=2 b=1", false), crash("a=2", true)];
+        assert_eq!(judged(&crashes, &list).1.len(), 2);
         let (known, wrong) = judged(&[find("a=2", false)], &list);
         let is = "lean -DmaxErrors=0 -Da=2 f.lean (- stock Lean, + slean):\n  - 1\n  + 2";
         assert_eq!((known, wrong), (0, vec![is.to_string()]));

@@ -17,6 +17,7 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::FromJson;
 use lean_types::lean::data::json_rpc::{Request, RequestID};
 use lean_types::lean::data::lsp::workspace::FileChangeType;
+use lean_types::lean::server::requests::RequestError;
 use lean_types::lean::server::watchdog::{FileWorker, RequestData, RequestQueueMap};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::sync::mutex::Mutex;
@@ -449,6 +450,84 @@ pub fn get_references(ctx: &ServerContext) -> Result<References, IoError> {
     }))
 }
 
+/// spec 043 FR12: what answers a question by the references of the documents that are open, or by the error that says why it can't.
+type Answer =
+    Box<dyn FnOnce(Result<&ReferenceRequestContext, &RequestError>) -> Result<(), IoError> + Send>;
+
+/// The references to come of this process's workers, and the questions that wait for them.
+static TO_COME: slean_base::sync::LazyLock<crate::sync::Mutex<to_come::ToCome<Answer>>> =
+    slean_base::sync::LazyLock::new(Default::default);
+
+/// Does `step` on [`TO_COME`], and answers the questions that it gives back, each whatever became of the others: with the error that it says, or
+/// by the references as they are before anybody else's step. (Behind that the client may have another text, and the references be of that.)
+fn step_to_come(
+    ctx: &ServerContext,
+    step: impl FnOnce(&mut to_come::ToCome<Answer>) -> (Vec<Answer>, Option<RequestError>),
+) -> Result<(), IoError> {
+    let mut all = TO_COME.lock().unwrap_or_else(|e| e.into_inner());
+    let (answers, error) = step(&mut all);
+    if answers.is_empty() {
+        return Ok(());
+    }
+    let by = match error {
+        Some(error) => Err(error),
+        None => Ok(references_now(ctx)?),
+    };
+    drop(all);
+    let done = answers.into_iter().map(|answer| answer(by.as_ref()));
+    done.fold(Ok(()), Result::and)
+}
+
+/// The client has other texts than when it asked the questions `overtaken`: it's told so, as by a file worker.
+fn file_changed(overtaken: Vec<Answer>) -> (Vec<Answer>, Option<RequestError>) {
+    let error = crate::server::server::requests::request_error_file_changed();
+    (overtaken, Some(error))
+}
+
+/// What's to be done at once of a question that was `asked`.
+fn at_once(asked: to_come::Asked<Answer>) -> (Vec<Answer>, Option<RequestError>) {
+    match asked {
+        to_come::Asked::Now(answer) => (vec![answer], None),
+        to_come::Asked::Later => (Vec::new(), None),
+        to_come::Asked::Overtaken(answer) => file_changed(vec![answer]),
+    }
+}
+
+/// What a question is answered by now: the references, and which open document is which module.
+fn references_now(ctx: &ServerContext) -> Result<ReferenceRequestContext, IoError> {
+    let files = file_workers_ref(ctx).get();
+    let modules = files.foldl(TreeMap::empty(), |m: TreeMap<LString, Name>, uri, fw| {
+        m.insert(cmp_str, uri.clone(), fw.doc().r#mod().clone())
+    });
+    Ok(ReferenceRequestContext::mk(modules, get_references(ctx)?))
+}
+
+/// What answers the request `id`: `answer`, or the error that says why there's none.
+fn respond_by(
+    id: &RequestID,
+    ctx: &ServerContext,
+    answer: impl FnOnce(&ServerContext, &ReferenceRequestContext) -> Result<(), IoError>
+    + Send
+    + 'static,
+) -> Answer {
+    let (id, ctx) = (
+        lean_obj::Shared::new(id.clone()),
+        lean_obj::Shared::new(ctx.clone()),
+    );
+    Box::new(move |by| match by {
+        Ok(now) => answer(ctx.get(), now),
+        Err(e) => {
+            let error = response_error(id.get().clone(), e.code(), e.message().clone());
+            write_message(error, ctx.get()).map(drop)
+        }
+    })
+}
+
+/// The worker of `fw`, whatever is said of its document.
+fn worker_of(fw: &FileWorker) -> to_come::Worker {
+    to_come::Worker(lean_obj::Shared::new(fw.state().as_obj().clone()))
+}
+
 /// `rd.modifyReferencesM (m := IO) f` under the reference data's mutex.
 fn modify_references_io_with(
     ctx: &ServerContext,
@@ -482,6 +561,10 @@ pub fn file_worker_exists(uri: &LString, ctx: &ServerContext) -> Result<bool, Io
 /// `Lean.Server.Watchdog.eraseFileWorker uri` (ServerM): the worker forgotten with its imports,
 /// references and pending `$/lean/waitForILeans` requests (answered `contentModified`).
 pub fn erase_file_worker(uri: LString, ctx: &ServerContext) -> Result<Obj, IoError> {
+    // (before its references go, so that nobody is answered without them who asked with them; a client that's gone needs no answer)
+    if let Some(fw) = get_file_worker_q(&uri, ctx)?.get() {
+        let _ = step_to_come(ctx, |all| file_changed(all.closed(&worker_of(fw))));
+    }
     let import_data =
         lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
             ctx.import_data().clone(),
@@ -872,10 +955,9 @@ pub fn handle_import_closure(
 pub fn find_definitions(
     fw: &FileWorker,
     p: &lean_types::lean::data::lsp::basic::TextDocumentPositionParams,
-    ctx: &ServerContext,
-) -> Result<lean_obj::LArray<lean_types::lean::data::lsp::basic::Location>, IoError> {
+    references: &References,
+) -> lean_obj::LArray<lean_types::lean::data::lsp::basic::Location> {
     let module = fw.doc().r#mod().clone();
-    let references = get_references(ctx)?;
     let mut definitions = Vec::new();
     for ident in crate::server::server::references::references_find_at(
         references.clone(),
@@ -894,7 +976,7 @@ pub fn find_definitions(
             definitions.push(info.location().clone());
         }
     }
-    Ok(lean_obj::LArray::from_vec(definitions))
+    lean_obj::LArray::from_vec(definitions)
 }
 
 /// `fromJson? j` at the instance `inst`.
@@ -978,9 +1060,8 @@ pub fn bend_location_links(
     fw: &FileWorker,
     req: Req,
     r: &lean_obj::LArray<LeanLocationLink>,
-    ctx: &ServerContext,
+    refs: &References,
 ) -> Result<Json, IoError> {
-    let refs = get_references(ctx)?;
     let r: Vec<LeanLocationLink> = r
         .iter()
         .map(|ll| {
@@ -1018,7 +1099,7 @@ pub fn bend_location_links(
             ),
             req.param().clone(),
         )?;
-        let definitions = find_definitions(fw, TextDocumentPositionParams::cast_ref(&params), ctx)?;
+        let definitions = find_definitions(fw, TextDocumentPositionParams::cast_ref(&params), refs);
         if !definitions.is_empty() {
             let to_json = Closure::from_obj(
                 crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_LOCATION
@@ -1052,16 +1133,24 @@ pub fn bend_location_links(
     Ok(Json::arr(lean_obj::LArray::from_vec(items)))
 }
 
+/// Whether the request asks where something is, which the .ilean data has a say in.
+fn is_go_to(method: &LString) -> bool {
+    matches!(
+        method.as_str(),
+        "textDocument/definition" | "textDocument/declaration" | "textDocument/typeDefinition"
+    )
+}
+
 /// `Lean.Server.Watchdog.handleResponseSpecialCases fw req resp` (ServerM): go-to responses
 /// bent to the .ilean data, the others as they are.
 pub fn handle_response_special_cases(
     fw: &FileWorker,
     req: Req,
     resp: LString,
-    ctx: &ServerContext,
+    refs: &References,
 ) -> Result<LString, IoError> {
-    match req.method().as_str() {
-        "textDocument/definition" | "textDocument/declaration" | "textDocument/typeDefinition" => {
+    match is_go_to(req.method()) {
+        true => {
             // `parseResponseResult? (Array LeanLocationLink) resp`.
             let r = match parse_message(resp.clone()) {
                 Ok(msg) => match msg.view() {
@@ -1082,7 +1171,7 @@ pub fn handle_response_special_cases(
             };
             match r {
                 Some(r) => {
-                    let result = bend_location_links(fw, req.clone(), &r, ctx)?;
+                    let result = bend_location_links(fw, req.clone(), &r, refs)?;
                     let msg = Message::response(req.id().clone(), result);
                     let to_json = Closure::from_obj(
                         crate::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
@@ -1097,7 +1186,7 @@ pub fn handle_response_special_cases(
                 None => Ok(resp),
             }
         }
-        _ => Ok(resp),
+        false => Ok(resp),
     }
 }
 
@@ -1218,8 +1307,23 @@ pub fn forward_messages_handle_message(
                 let req = erase_get_pending_request(uri, id.clone(), ctx)?;
                 // Only responses to requests still pending are emitted.
                 if let Some(req) = req.get() {
-                    let resp = handle_response_special_cases(&fw, req.clone(), msg, ctx)?;
-                    write_serialized_message(resp, ctx)?;
+                    if is_go_to(req.method()) {
+                        let (fw, of, msg) = (
+                            lean_obj::Shared::new(fw.clone()),
+                            lean_obj::Shared::new(req.clone()),
+                            lean_obj::Shared::new(msg),
+                        );
+                        let answer = respond_by(req.id(), ctx, move |ctx, now| {
+                            let (of, msg) = (of.get().clone(), msg.get().clone());
+                            let refs = now.references();
+                            let resp = handle_response_special_cases(fw.get(), of, msg, refs)?;
+                            write_serialized_message(resp, ctx).map(drop)
+                        });
+                        let id = request_id_string(req.id());
+                        step_to_come(ctx, |all| at_once(all.ask_back(&id, answer)))?;
+                    } else {
+                        write_serialized_message(msg, ctx)?;
+                    }
                 }
             }
             MessageMetaDataView::ResponseError { id, code, .. } => {
@@ -1305,21 +1409,27 @@ pub fn forward_messages_handle_message(
                     "$/lean/ileanInfoUpdate" => {
                         let inst = crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
                         if let ExceptView::Ok { a0 } = parse(inst).view() {
-                            handle_ilean_info_update(
-                                fw.clone(),
-                                LeanIleanInfoParams::cast_ref(a0).clone(),
-                                ctx,
-                            )?;
+                            let info = LeanIleanInfoParams::cast_ref(a0);
+                            let (worker, version) = (worker_of(&fw), info.version().clone());
+                            handle_ilean_info_update(fw.clone(), info.clone(), ctx)?;
+                            step_to_come(ctx, |all| (all.there(&worker, version), None))?;
                         }
                     }
                     "$/lean/ileanInfoFinal" => {
                         let inst = crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
                         if let ExceptView::Ok { a0 } = parse(inst).view() {
-                            handle_ilean_info_final(
-                                fw.clone(),
-                                LeanIleanInfoParams::cast_ref(a0).clone(),
-                                ctx,
-                            )?;
+                            let info = LeanIleanInfoParams::cast_ref(a0);
+                            let (worker, version) = (worker_of(&fw), info.version().clone());
+                            handle_ilean_info_final(fw.clone(), info.clone(), ctx)?;
+                            step_to_come(ctx, |all| (all.there(&worker, version), None))?;
+                        }
+                    }
+                    to_come::ANNOUNCED => {
+                        let inst = crate::lean_globals::lean::data::lsp::internal::INST_FROM_JSON_LEAN_ILEAN_INFO_PARAMS.get().clone().into_obj();
+                        if let ExceptView::Ok { a0 } = parse(inst).view() {
+                            let version = LeanIleanInfoParams::cast_ref(a0).version().clone();
+                            let mut all = TO_COME.lock().unwrap_or_else(|e| e.into_inner());
+                            all.announced(&worker_of(&fw), version);
                         }
                     }
                     "$/lean/importClosure" => {
@@ -1380,16 +1490,17 @@ pub fn handle_query_module(
     use lean_types::lean::data::lsp::internal::LeanIdentifier;
     use lean_types::lean::server::references::MatchedDefinition;
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
-    let refs = get_references(ctx)?;
-    let (fw, id, params, refs, tk) = (
+    let (fw, id, params, ctx, tk) = (
         lean_obj::Shared::new(fw),
         lean_obj::Shared::new(id),
         lean_obj::Shared::new(params),
-        lean_obj::Shared::new(refs),
+        lean_obj::Shared::new(ctx.clone()),
         lean_obj::Shared::new(cancel_tk.clone()),
     );
-    let act = crate::server::support::closure_fn(1, move |_| {
+    let of_server = ctx.clone();
+    let act = crate::server::support::closure_fn(2, move |_| {
         let r: Result<Obj, IoError> = (|| {
+            let refs = get_references(ctx.get())?;
             let mut query_results = Vec::new();
             for query in params.get().queries().iter() {
                 let q = lean_obj::Shared::new(query.clone());
@@ -1398,7 +1509,7 @@ pub fn handle_query_module(
                         .into_obj()
                 });
                 let symbols = crate::server::server::references::references_definitions_matching(
-                    refs.get().clone(),
+                    refs.clone(),
                     filter_map_ident.into_obj(),
                     LOption::some(tk.get().clone()),
                 );
@@ -1455,7 +1566,17 @@ pub fn handle_query_module(
         })();
         lean_obj::closure::est_out(r.map_err(Value::into_obj))
     });
-    let task = crate::server::server::server_task::io_as_task(act.into_obj());
+    let there = lean_types::externs::init::system::promise::new::<Obj>();
+    let task = slean_init::system::init::system::promise::result_bang(&there);
+    let there = lean_obj::Shared::new(there);
+    // (Which names there are, in all modules: one that an edit has overtaken is answered from what's there.)
+    let answer: Answer = Box::new(move |_| {
+        lean_types::externs::init::system::promise::resolve(Obj::boxed(0), there.get());
+        Ok(())
+    });
+    step_to_come(of_server.get(), |all| at_once(all.ask(answer)))?;
+    let task = ServerTask::from_obj(task.into_obj());
+    let task = crate::server::server::server_task::io_map_task_costly(act.into_obj(), task);
     let to_unit = crate::server::support::closure_fn(1, |_| Obj::boxed(0));
     let task = crate::server::server::server_task::map_cheap(to_unit.into_obj(), task);
     Ok(Prod::new(ServerTask::from_obj(task.into_obj()), cancel_tk))
@@ -1562,6 +1683,15 @@ pub fn start_file_worker(m: DocumentMeta, ctx: &ServerContext) -> Result<Obj, Io
         LOption::none(),
         state,
     );
+    // (before it says anything)
+    let before = get_file_worker_q(m.uri(), ctx)?;
+    step_to_come(ctx, |all| {
+        let (worker, version) = (worker_of(&fw), m.version().clone());
+        file_changed(match before.get() {
+            Some(before) => all.restarted(&worker_of(before), &worker, version),
+            None => all.changed(&worker, version),
+        })
+    })?;
     // Added without `commTask` so that `forwardMessages` can find it.
     update_file_workers(fw.clone(), ctx)?;
     let comm_task = forward_messages(fw.clone(), ctx)?;
@@ -1986,6 +2116,10 @@ pub fn handle_did_open(
         .get()
         .map(|m| m.get())
         .unwrap_or(DependencyBuildMode::Always);
+    if let Some(open) = get_file_worker_q(doc.uri(), ctx)?.get() {
+        // (no client may open a document twice; who does has another text by now)
+        step_to_come(ctx, |all| file_changed(all.closed(&worker_of(open))))?;
+    }
     start_file_worker(
         DocumentMeta::mk(doc.uri().clone(), module, doc.version().clone(), text, mode),
         ctx,
@@ -2016,7 +2150,9 @@ pub fn handle_did_change(
     let new_text =
         crate::server::server::utils::fold_document_changes(&changes, old_doc.text().clone());
     let new_doc = old_doc.with_version(new_version).with_text(new_text);
+    let (worker, version) = (worker_of(&fw), new_doc.version().clone());
     update_file_workers(fw.with_doc(new_doc), ctx)?;
+    step_to_come(ctx, |all| file_changed(all.changed(&worker, version)))?;
     let j = to_json_at(
         crate::lean_globals::lean::data::lsp::text_sync::INST_TO_JSON_DID_CHANGE_TEXT_DOCUMENT_PARAMS
             .get()
@@ -2189,6 +2325,12 @@ pub fn forward_request_to_worker(
             ctx,
         )?;
         return Ok(Obj::boxed(0));
+    }
+    if is_go_to(&method) {
+        step_to_come(ctx, |all| {
+            all.hand_on(request_id_string(&id));
+            (Vec::new(), None)
+        })?;
     }
     let r = Message::request(id, method, to_structured_q(params));
     try_write_message(file_id, r, ctx)
@@ -2549,16 +2691,15 @@ pub fn main_loop(
                                 "likely due to a stack overflow or a bug",
                             )
                         };
-                        error_pending_requests(
-                            uri.clone(),
-                            error_code,
-                            LString::new(&format!(
-                                "Server process for {} crashed, {}.",
-                                uri.as_str(),
-                                cause
-                            )),
-                            ctx,
-                        )?;
+                        let why = LString::new(&format!(
+                            "Server process for {} crashed, {}.",
+                            uri.as_str(),
+                            cause
+                        ));
+                        error_pending_requests(uri.clone(), error_code, why.clone(), ctx)?;
+                        // (what it announced won't come, and an answer without that would lack places)
+                        let error = RequestError::mk(error_code, why);
+                        step_to_come(ctx, |all| (all.ended(&worker_of(fw)), Some(error)))?;
                         let n = crate::server::server::utils::mk_file_progress_at_pos_notification(
                             doc,
                             &lean_types::init::prelude::PosRaw::mk(Nat::small(0)),
@@ -2987,60 +3128,58 @@ pub fn handle_reference_request(
     handler: Obj,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
-    let file_worker_mods = file_workers_ref(ctx)
-        .get()
-        .foldl(TreeMap::empty(), |m: TreeMap<LString, Name>, k, fw| {
-            m.insert(cmp_str, k.clone(), fw.doc().r#mod().clone())
-        });
-    let references = get_references(ctx)?;
-    let (ctx, from_json, to_json) = (
-        lean_obj::Shared::new(ctx.clone()),
+    let (from_json, to_json) = (
         lean_obj::Shared::new(from_json),
         lean_obj::Shared::new(to_json),
     );
+    let of = id.clone();
+    let of_server = ctx;
     let (id, params, handler) = (
         lean_obj::Shared::new(id),
         lean_obj::Shared::new(params),
         lean_obj::Shared::new(handler),
     );
-    let (file_worker_mods, references) = (
-        lean_obj::Shared::new(file_worker_mods),
-        lean_obj::Shared::new(references),
-    );
-    let act = crate::server::support::closure_fn(1, move |_| {
-        let (ctx, from_json, to_json) = (ctx.get(), from_json.get(), to_json.get());
-        let (id, params, handler) = (id.get(), params.get(), handler.get());
-        let (file_worker_mods, references) = (file_worker_mods.get(), references.get());
-        let r: Result<(), IoError> = (|| {
-            let p = parse_params(from_json.clone(), params.clone())?;
-            let rctx = ReferenceRequestContext::mk(file_worker_mods.clone(), references.clone());
-            let result = crate::server::support::run_io(handler, vec![p, rctx.into_obj()])
-                .map_err(IoError::from_obj)?;
-            let j = to_json_at(to_json.clone().into_obj(), result);
-            write_message(Message::response(id.clone(), j), ctx).map(|_| ())
-        })();
-        let r = match r {
-            Ok(()) => Ok(Obj::boxed(0)),
-            Err(e) => {
-                let e_s = slean_init::system::init::system::io_error::to_string(e);
-                write_message(
-                    response_error(
-                        id.clone(),
-                        ErrorCode::InternalError,
-                        LString::new(&format!(
-                            "Failed to process request {}: {}",
-                            request_id_string(id),
-                            e_s.as_str()
-                        )),
-                    ),
-                    ctx,
-                )
-                .map(|_| Obj::boxed(0))
-            }
-        };
-        lean_obj::closure::est_out(r.map_err(Value::into_obj))
+    let answer = respond_by(&of, ctx, move |ctx, now| {
+        let (ctx, now) = (
+            lean_obj::Shared::new(ctx.clone()),
+            lean_obj::Shared::new(now.clone()),
+        );
+        let act = crate::server::support::closure_fn(1, move |_| {
+            let (ctx, from_json, to_json) = (ctx.get(), from_json.get(), to_json.get());
+            let (id, params, handler) = (id.get(), params.get(), handler.get());
+            let r: Result<(), IoError> = (|| {
+                let p = parse_params(from_json.clone(), params.clone())?;
+                let now = now.get().clone();
+                let result = crate::server::support::run_io(handler, vec![p, now.into_obj()])
+                    .map_err(IoError::from_obj)?;
+                let j = to_json_at(to_json.clone().into_obj(), result);
+                write_message(Message::response(id.clone(), j), ctx).map(|_| ())
+            })();
+            let r = match r {
+                Ok(()) => Ok(Obj::boxed(0)),
+                Err(e) => {
+                    let e_s = slean_init::system::init::system::io_error::to_string(e);
+                    write_message(
+                        response_error(
+                            id.clone(),
+                            ErrorCode::InternalError,
+                            LString::new(&format!(
+                                "Failed to process request {}: {}",
+                                request_id_string(id),
+                                e_s.as_str()
+                            )),
+                        ),
+                        ctx,
+                    )
+                    .map(|_| Obj::boxed(0))
+                }
+            };
+            lean_obj::closure::est_out(r.map_err(Value::into_obj))
+        });
+        let _ = crate::server::server::server_task::io_as_task(act.into_obj());
+        Ok(())
     });
-    let _ = crate::server::server::server_task::io_as_task(act.into_obj());
+    step_to_come(of_server, |all| at_once(all.ask(answer)))?;
     Ok(Obj::boxed(0))
 }
 
@@ -4182,3 +4321,4 @@ fn kill_child(
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "watchdog/derived.rs"]
 pub mod derived;
+pub mod to_come;

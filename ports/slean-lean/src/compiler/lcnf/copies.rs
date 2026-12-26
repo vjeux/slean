@@ -28,6 +28,72 @@ use slean_base::hash::table::FxHashMap;
 
 type Res<T> = Result<T, Exception>;
 
+/// What a call gets where Lean's takes a copy that isn't right for it.
+#[derive(Clone, Copy, PartialEq)]
+enum Own {
+    /// One of its own. No run of the compiler goes on.
+    Outside,
+    /// One of its own; none has come to that in this run.
+    Copy,
+    /// One of its own, and one has.
+    Copied,
+    /// None: it stays a call of the function itself.
+    None,
+}
+
+thread_local! {
+    /// Of this thread's innermost run of the compiler.
+    static OWN: std::cell::Cell<Own> = const { std::cell::Cell::new(Own::Outside) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { own: cell(OWN) }
+}
+
+/// Whether a call gets a copy of its own where Lean's takes one that isn't right for it. It's about to, if so.
+pub(crate) fn gets_its_own() -> bool {
+    let gets = OWN.get() != Own::None;
+    if gets {
+        OWN.set(Own::Copied);
+    }
+    gets
+}
+
+/// A run of the compiler, `run`. If it ends in an error and a call got a copy of its own where Lean's takes one that isn't right for it, it's
+/// done once more from the start, and such calls stay as they are: a copy more can take more rounds, or heartbeats, than the file has, and
+/// nothing is refused for a copy that Lean doesn't make. A run within this one, for a function that it needs, takes of the same heartbeats.
+pub(crate) fn or_without<T>(
+    m: &mut CompilerM<'_>,
+    run: impl Fn(&mut CompilerM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_obj::except::LeanException as _;
+    let around = OWN.get();
+    if around == Own::None {
+        return run(m);
+    }
+    let own = slean_base::scoped::set(&OWN, Own::Copy);
+    let of_run = crate::compiler::lcnf::lctx_store::Before::of(m);
+    let before = m.inner().get_state();
+    let heartbeats = slean_leanobj::abi::heartbeats();
+    let done = match run(m) {
+        Err(e) if OWN.get() == Own::Copied && !e.is_interrupt() => {
+            OWN.set(Own::None);
+            slean_leanobj::abi::set_heartbeats(heartbeats);
+            m.inner_mut().state().set(before);
+            of_run.put_back(m);
+            run(m)
+        }
+        done => done,
+    };
+    let copied = OWN.get() == Own::Copied;
+    drop(own);
+    if copied && around != Own::Outside {
+        OWN.set(Own::Copied);
+    }
+    done
+}
+
 /// What the table has for a copy that isn't right for each call with its key, in the place of that key: a projection, which none of
 /// Lean's keys is.
 pub(crate) struct Kept {
@@ -244,7 +310,7 @@ fn can_be_a_value(m: &mut CompilerM<'_>, alt: &Expr) -> Res<bool> {
     })
 }
 
-/// The inductive type that `ty` is, applied, if it says so. Only a hypothesis makes one type of two of them.
+/// The inductive type that `ty` is, applied, if it says so; `UInt32` for a character's. Only a hypothesis makes one type of two of them.
 fn inductive(m: &CompilerM<'_>, ty: &Expr) -> Option<Name> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::declaration::ConstantInfoView;
@@ -254,7 +320,7 @@ fn inductive(m: &CompilerM<'_>, ty: &Expr) -> Option<Name> {
     };
     let info = crate::env::environment::find_q(m.inner().env(), decl_name.clone(), false);
     match info.get().map(|i| i.view()) {
-        Some(ConstantInfoView::InductInfo { .. }) => Some(decl_name.clone()),
+        Some(ConstantInfoView::InductInfo { .. }) => Some(compiled(decl_name)),
         _ => None,
     }
 }
@@ -268,8 +334,16 @@ fn constructor_of(m: &CompilerM<'_>, e: &Expr) -> Option<Name> {
     };
     let info = crate::env::environment::find_q(m.inner().env(), decl_name.clone(), false);
     match info.get().map(|i| i.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => Some(val.induct().clone()),
+        Some(ConstantInfoView::CtorInfo { val }) => Some(compiled(val.induct())),
         _ => None,
+    }
+}
+
+/// `UInt32` for a character's types, `ty` for any other.
+fn compiled(ty: &Name) -> Name {
+    match crate::compiler::lcnf::own_types::is_character(ty) {
+        true => Name::str(Name::anonymous(), lean_obj::LString::new("UInt32")),
+        false => ty.clone(),
     }
 }
 

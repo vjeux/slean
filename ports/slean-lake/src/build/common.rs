@@ -581,6 +581,25 @@ pub(crate) fn recorded_outputs(p: &std::path::Path) -> Option<Json> {
     outputs_of(data.field(1))
 }
 
+/// The hash of the inputs that the trace in the file `p` records, and that of its one output, a file (`buildArtifactUnlessUpToDate`'s).
+pub(crate) fn recorded_artifact(p: &std::path::Path) -> Option<(u64, u64)> {
+    let file = FilePath::mk(LString::new(&p.to_string_lossy()));
+    let (read, _) = read_trace(file, empty_array(), false);
+    let read = read.ctor().filter(|c| c.tag() == 0)?;
+    let saved = read.field(0).ctor().filter(|c| c.tag() == 2)?;
+    let data = saved.field(0).ctor().expect("a BuildMetadata");
+    let output = LOption::<Json>::cast_ref(data.field(1)).get()?;
+    Some((data.u64(0), recorded_hash(output)?))
+}
+
+/// The hash of the file that a trace's output `descr` names (`ArtifactDescr`).
+pub(crate) fn recorded_hash(descr: &Json) -> Option<u64> {
+    match crate::config::artifact::artifact_descr_from_json_q(descr.clone()).view() {
+        ExceptView::Ok { a0 } => Some(crate::config::artifact::descr_fields_pub(a0).0),
+        ExceptView::Error { .. } => None,
+    }
+}
+
 /// A `BuildMetadata`'s `outputs?`, where that is an object.
 fn outputs_of(outputs: &Obj) -> Option<Json> {
     let outputs = LOption::<Json>::cast_ref(outputs).get()?;

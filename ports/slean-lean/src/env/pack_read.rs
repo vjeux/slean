@@ -29,6 +29,7 @@ use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_base::names::{self, NameLit};
+use slean_base::number::{Integer, Natural};
 use slean_base::term_data::{Levels, TooBig};
 use slean_base::term_objects::Ctor;
 use slean_olean_abi::reader::Imported;
@@ -2029,12 +2030,8 @@ impl Builder<'_> {
                     _ => LScalarArray::<u8>::from_slice(row.scalars).into_obj(),
                 },
                 value_kind::NAT => {
-                    let limbs = le(row.scalars, u64::from_le_bytes);
-                    if row.tag != 0 {
-                        Int::imported(true, &limbs).into_obj()
-                    } else {
-                        Nat::imported(&limbs).into_obj()
-                    }
+                    let digits = Natural::from_limbs(le(row.scalars, u64::from_le_bytes));
+                    Nat::imported_object(&Integer::new(row.tag != 0, digits)).into_obj()
                 }
                 value_kind::THUNK => {
                     let x = fields.drain(..).next().unwrap_or_else(|| Obj::boxed(0));

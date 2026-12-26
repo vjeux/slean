@@ -4,7 +4,7 @@ How a `slean` release (`v<lean-version>-slean.<major>.<minor>.<patch>`) is cut, 
 
 **Versions (spec 035 DEC-18):** releases are continuous. Each train takes the next minor version (`1.8.0`, then `1.9.0`, `1.10.0`) and ships whatever is green on `main` when it is cut. There are no point releases (`1.7.1`): a fix rides the next train, and `cargo xtask release cut` refuses a patch version other than 0.
 
-**How long it takes:** under two hours from the cut to all Lean versions on GitHub, if every track of Stage 2 begins at the cut. 1.13.0, the first one made as this page says, took four hours and twenty minutes: its archives were made and checked on every platform after two hours, and then it waited for checks that had been started too late (Track E).
+**How long it takes:** under two hours from the cut to all Lean versions on GitHub, if every track of Stage 2 begins at the cut. 1.13.0, the first one made as this page says, took four hours and twenty minutes: its archives were made and checked on every platform after two hours, and then it waited for checks that had been started too late (Track E). 1.22.0, the first with six versions, took two hours and three quarters, with a second cut in between: three versions' commits had to be made again (Stage 1, step 1).
 
 ---
 
@@ -20,11 +20,13 @@ A release MUST NEVER be the moment broken stdlib builds, broken Windows compiles
 
 ## Stage 1 — The Cut
 
-1. **Each version's commit is fixed,** and nothing gets on it afterwards. A commit that changes costs its version everything that has been made of it. Record the **full 40-character SHA** of each: `git rev-parse`.
+1. **Each version's commit is fixed,** and nothing gets on it afterwards. A commit that changes costs its version everything that has been made of it. Record the **full 40-character SHA** of each: `git rev-parse`. So a commit gets on a version's branch only once its reader has said yes, and with its last message: one that's amended there is another commit, and all that was begun of it is for nothing.
 2. **What has to hold at these commits:**
    - The full check (Track E). For a release, `cargo xtask full-check --release` also runs fifteen checks that no landing and no round on `main` asks: memcheck and ThreadSanitizer among them, the kernel's rules broken one by one, and the papers.
    - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
    - **An upgrade needs no cleaning (spec 031 FR134):** on each version's branch, with its toolchain and the release before unpacked in `$OLDER`, `cargo xtask lake-upgrade --older "$OLDER" --lean-src <Lean's sources>` finds no difference between a project built by the release before and one built from nothing. What it does find is repaired, or the notes ask for it.
+   - **The checks that hold a number or a list of their own are right on each version's branch before its commit is fixed,** not after: `oracle lcnf --slean`, `oracle registers`, `oracle options`, `oracle depths`, `oracle meta-fuzz`, `oracle ports`, `crate-tests` and `lake-precompile-check`. What `main` changed moves them on each Lean version by another amount; one after the other they take less than an hour on one machine. In 1.22.0 they ran after the cut, and up to twelve of a version's checks count from a commit above the release's (Track E), nearly all for this.
+   - **Before the cut, the public projects that link programs, precompile or have targets of their own are built with `main`, beside the last release:** what only `main` fails stops the cut.
    - They are on GitHub: `main` and `lean-<version>` hold them before a draft can name them.
 
 ---

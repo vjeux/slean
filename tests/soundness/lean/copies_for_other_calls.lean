@@ -70,6 +70,25 @@ def ValOf (b : Bool) : Type := match b with | true => Nat | false => T (step (se
   apply (fun x => match x with | T.a => g 1 | T.b => g 2 | T.c => (hb ▸ (match s with | 0 => 7 | n+1 => n : Nat) : ValOf b)) T.c
 def namedOf : Nat := byNameOf true rfl (fun n => n)
 
+/-! The same with a character, whose number a copy's code can write down as `UInt32`. The other alternative can't be a value. -/
+inductive TC (c : Char) where
+  | a | c
+def ValC (b : Bool) : Type := match b with | true => Char | false => TC 'q'
+@[specialize, noinline] def applyC {α : Type} (f : (x : TC 'q') → x ≠ TC.a → α) (x : TC 'q') (h : x ≠ TC.a) : α := f x h
+@[noinline] def byDefaultC (b : Bool) (hb : b = false) : ValC b :=
+  let third : TC 'q' := TC.c
+  let v : ValC b := hb ▸ third
+  applyC (fun x hx => match x, hx with
+    | TC.a, hx => (False.elim (hx rfl) : TC 'q' = ValC b) ▸ (TC.a : TC 'q')
+    | _, _ => v) TC.c (by intro h; cases h)
+@[noinline] def byNameC (b : Bool) (hb : b = true) : ValC b :=
+  let n : Char := 'q'
+  let v : ValC b := hb ▸ n
+  applyC (fun x hx => match x, hx with
+    | TC.a, hx => (False.elim (hx rfl) : TC 'q' = ValC b) ▸ (TC.a : TC 'q')
+    | TC.c, _ => v) TC.c (by intro h; cases h)
+def namedC : Char := byNameC true rfl
+
 /-! A name that the key has for a `match`: a function `cases` of one's own. -/
 @[noinline] def cases (n k : Nat) : Nat := n * 100 + k
 @[specialize, noinline] def twice (f : Nat → Nat) (x : Nat) : Nat := f (f x)
@@ -87,10 +106,11 @@ theorem named_eq : named = 42 := rfl
 theorem usual_eq : usual () = 2 ^ 70 + 1 := rfl
 theorem usualMatch_eq : usualMatch () = 2 ^ 70 + 2 := rfl
 theorem namedOf_eq : namedOf = 8 := rfl
+theorem namedC_eq : namedC = 'q' := rfl
 
 def main : IO Unit := do
   IO.println s!"{given} {givenDeep} {(both (· + 1) (· + 2)).1} {(both (· + 1) (· + 2)).2 (· + 7)}"
   IO.println s!"{named} {match byDefault false rfl (fun _ => T.a) with | T.a => "a" | T.b => "b" | T.c => "c"}"
   IO.println s!"{usual ()} {byCall 2} {byMatch 9} {byMatch 1} {first [1, 2]} {second [3]}"
-  IO.println s!"{usualMatch ()} {namedOf}"
+  IO.println s!"{usualMatch ()} {namedOf} {namedC.toNat}"
 #eval main

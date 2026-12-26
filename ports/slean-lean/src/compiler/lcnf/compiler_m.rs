@@ -510,7 +510,7 @@ pub(crate) fn norm_code(
 pub fn beside_leans<T>(m: &mut CompilerM<'_>, f: impl FnOnce(&mut CompilerM<'_>) -> T) -> T {
     let before = m.inner().get_state();
     let heartbeats = slean_leanobj::abi::heartbeats();
-    let r = f(m);
+    let r = crate::compiler::lcnf::arena::steps::aside(|| f(m));
     slean_leanobj::abi::set_heartbeats(heartbeats);
     m.inner_mut().state().set(before);
     r

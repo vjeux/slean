@@ -28,9 +28,9 @@ pub const USAGE: &str =
       the file worker reports the file processed. With --compare, each version's final
       diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
       e.g. stock Lean's, implies --compare). With --hovers, each version's hovers, definitions, goals and
-      expected types at the start of every identifier must also equal the fresh server's (spec 043 FR12:
-      commands the server spliced from an earlier version answer requests at the new text's
-      positions and lines). With --messages, what else an editor shows must equal the fresh server's
+      expected types at the start of every identifier, and all uses of each name that it declares, must also equal the
+      fresh server's (spec 043 FR12: commands the server spliced from an earlier version answer requests at the new
+      text's positions and lines; and what's asked as soon as the file is processed isn't answered from the version before). With --messages, what else an editor shows must equal the fresh server's
       (spec 043 FR24): each message in its panel with all that it holds, the parts that are sent when somebody opens
       them too, so also what a click in it would write; the text's colours, folds and outline; on every line the code
       actions; at every identifier the edits of a rename. With --names (three seconds and more for each version) also
@@ -41,7 +41,8 @@ pub const USAGE: &str =
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
       `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits. A line says more of
       its version behind a comma: `spliced`, or `spliced N` with how many commands; `answered fast`; and
-      `after N ms`, sent that long after the version before, which isn't waited for. A file may start
+      `after N ms`, sent that long after the version before, which isn't waited for, or `N ms behind it`,
+      that long after the server said that nothing of the version before is left. A file may start
       with a module they import, from a line `-- lsp-edits: module NAME` to a line
       `-- lsp-edits: first version`: each server's `lean` compiles it first. (With --modules nothing else is
       done: the modules of all files are compiled, by the reference where there is one.) A file with
@@ -124,6 +125,24 @@ pub(crate) struct Lsp {
     next_id: u64,
     /// The address of the toolchain that the server is of.
     toolchain: String,
+}
+
+/// Questions that a server was asked, and what it has answered so far.
+#[derive(Default)]
+struct Asked {
+    /// Those without an answer yet, by their numbers: each one's place.
+    open: BTreeMap<u64, usize>,
+    answers: Vec<Value>,
+}
+
+impl Asked {
+    /// Takes `said` where it's the answer to one of them.
+    fn hear(&mut self, said: &Value) {
+        if let Some(k) = said["id"].as_u64().and_then(|id| self.open.remove(&id)) {
+            let answer = said.get("result").or(said.get("error"));
+            self.answers[k] = answer.cloned().unwrap_or(Value::Null);
+        }
+    }
 }
 
 impl Lsp {
@@ -329,54 +348,47 @@ impl Lsp {
         positions: &[(u64, u64)],
         timeout: Duration,
     ) -> Result<Vec<Value>, String> {
-        let mut ids = BTreeMap::new();
-        for (k, &(line, character)) in positions.iter().enumerate() {
-            for (m, (_, method)) in ASKED.into_iter().enumerate() {
-                let id = self.request(
-                    method,
-                    json!({
-                        "textDocument": {"uri": uri},
-                        "position": {"line": line, "character": character},
-                    }),
-                )?;
-                ids.insert(id, ASKED.len() * k + m);
-            }
-        }
-        let mut out = vec![Value::Null; ASKED.len() * positions.len()];
-        let deadline = Instant::now() + timeout;
-        while !ids.is_empty() {
-            let v = self.next(deadline)?;
-            if let Some(k) = v["id"].as_u64().and_then(|id| ids.remove(&id)) {
-                let said = v.get("result").or(v.get("error"));
-                out[k] = said.cloned().unwrap_or(Value::Null);
-            }
-        }
-        Ok(out)
+        let at = |&(line, character): &(u64, u64)| {
+            let position = json!({"line": line, "character": character});
+            let params = json!({"textDocument": {"uri": uri}, "position": position});
+            ASKED.map(|(_, method)| (method, params.clone()))
+        };
+        self.answers(positions.iter().flat_map(at).collect(), timeout)
     }
 
-    /// The answers to `asked` (a method and its parameters each), in order: a result, or what the server says is wrong.
+    /// The answers to `questions` (a method and its parameters each), in order: a result, or what the server says is wrong.
     fn answers(
         &mut self,
-        asked: Vec<(&str, Value)>,
+        questions: Vec<(&str, Value)>,
         timeout: Duration,
     ) -> Result<Vec<Value>, String> {
-        let mut out = vec![Value::Null; asked.len()];
-        let mut ids = BTreeMap::new();
-        for (k, (method, params)) in asked.into_iter().enumerate() {
-            ids.insert(self.request(method, params)?, k);
+        let mut asked = self.ask_all(questions)?;
+        self.answered(&mut asked, Instant::now() + timeout)
+    }
+
+    /// Asks `questions`, whose answers come later ([`Self::answered`]).
+    fn ask_all(&mut self, questions: Vec<(&str, Value)>) -> Result<Asked, String> {
+        let mut asked = Asked {
+            answers: vec![Value::Null; questions.len()],
+            ..Asked::default()
+        };
+        for (k, (method, params)) in questions.into_iter().enumerate() {
+            asked.open.insert(self.request(method, params)?, k);
         }
-        let deadline = Instant::now() + timeout;
-        while !ids.is_empty() {
-            let v = self.next(deadline)?;
-            if let Some(k) = v["id"].as_u64().and_then(|id| ids.remove(&id)) {
-                out[k] = v
-                    .get("result")
-                    .or(v.get("error"))
-                    .cloned()
-                    .unwrap_or(Value::Null);
-            }
+        Ok(asked)
+    }
+
+    /// Waits for the answers that aren't there yet: all of them, without where the server's toolchain lies.
+    fn answered(&mut self, asked: &mut Asked, deadline: Instant) -> Result<Vec<Value>, String> {
+        while !asked.open.is_empty() {
+            let said = self.next(deadline)?;
+            asked.hear(&said);
         }
-        Ok(out)
+        let mut answers = std::mem::take(&mut asked.answers);
+        for answer in &mut answers {
+            in_any_toolchain(answer, &self.toolchain);
+        }
+        Ok(answers)
     }
 
     /// Asks for the parts that `v`, the answer to a panel's question, only names ([`KEPT`]), and puts each in its place:
@@ -546,6 +558,45 @@ impl Lsp {
         }
     }
 
+    /// Waits until the file worker says that nothing of `uri` at `version` is left to process, and for nothing that comes behind that.
+    pub(crate) fn until_nothing_is_left(
+        &mut self,
+        uri: &str,
+        version: u64,
+        timeout: Duration,
+    ) -> Result<(), String> {
+        let deadline = Instant::now() + timeout;
+        while !nothing_left(&self.next(deadline)?, uri, version) {}
+        Ok(())
+    }
+
+    /// Waits until the file worker has reported `uri` at `version` to the end ([`reported`]), and asks `questions` as soon as it says that
+    /// nothing is left to process: the answers, too.
+    fn processed_and(
+        &mut self,
+        (uri, version): (&str, u64),
+        questions: Vec<(&str, Value)>,
+        since: Instant,
+        timeout: Duration,
+    ) -> Result<(Duration, Value, Vec<Value>), String> {
+        let deadline = Instant::now() + timeout;
+        let wait = json!({"uri": uri, "version": version});
+        let all = self.request("textDocument/waitForDiagnostics", wait)?;
+        let (mut questions, mut asked) = (Some(questions), Asked::default());
+        let next = || {
+            let said = self.next(deadline)?;
+            asked.hear(&said);
+            if nothing_left(&said, uri, version)
+                && let Some(questions) = questions.take()
+            {
+                asked = self.ask_all(questions)?;
+            }
+            Ok(said)
+        };
+        let (took, diagnostics) = reported(next, (uri, version, all), since)?;
+        Ok((took, diagnostics, self.answered(&mut asked, deadline)?))
+    }
+
     /// Waits until the file worker has reported `uri` at `version` to the end ([`reported`]).
     pub(crate) fn processed(
         &mut self,
@@ -554,12 +605,9 @@ impl Lsp {
         since: Instant,
         timeout: Duration,
     ) -> Result<(Duration, Value), String> {
-        let deadline = Instant::now() + timeout;
-        let all = self.request(
-            "textDocument/waitForDiagnostics",
-            json!({"uri": uri, "version": version}),
-        )?;
-        reported(|| self.next(deadline), (uri, version, all), since)
+        let (took, diagnostics, _) =
+            self.processed_and((uri, version), Vec::new(), since, timeout)?;
+        Ok((took, diagnostics))
     }
 
     /// The workers' resident, peak resident and anonymous resident memory in KiB: the server's
@@ -665,6 +713,22 @@ impl Lsp {
         self.child.id()
     }
 
+    /// Ends the server's process for the file called `name` at once, as a crash does. (On Linux: it's found by its arguments.)
+    pub(crate) fn kill_worker_of(&self, name: &str) -> Result<(), String> {
+        let has = |p: &Proc| {
+            let args = std::fs::read(format!("/proc/{}/cmdline", p.pid)).unwrap_or_default();
+            p.ppid == self.child.id() && String::from_utf8_lossy(&args).contains(name)
+        };
+        let of = proc_table().into_iter().find(has);
+        let pid = of.ok_or(format!("no process has {name}"))?.pid.to_string();
+        let killed = Command::new("kill").args(["-9", &pid]).status();
+        let killed = killed.map_err(|e| format!("kill: {e}"))?;
+        killed
+            .success()
+            .then_some(())
+            .ok_or(format!("kill: {killed}"))
+    }
+
     /// Ends the server at once, as a client that crashed leaves it.
     pub(crate) fn kill(&mut self) {
         let _ = self.child.kill();
@@ -684,6 +748,16 @@ impl Lsp {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// Whether a server says by `said` that nothing of `uri` at `version` is left to process.
+fn nothing_left(said: &Value, uri: &str, version: u64) -> bool {
+    let p = &said["params"];
+    let of = &p["textDocument"];
+    said["method"] == "$/lean/fileProgress"
+        && of["uri"] == uri
+        && of["version"].as_u64() == Some(version)
+        && p["processing"].as_array().is_some_and(Vec::is_empty)
 }
 
 /// What a server says of `uri` at `version`, message by message (`next`), up to its answer to `all`, the request
@@ -718,8 +792,7 @@ fn reported(
                 if done.is_none() && left.is_some_and(|a| a.iter().any(|r| r["kind"] == FATAL)) {
                     return Err(format!("{uri}: its worker crashed"));
                 }
-                let mine = p["textDocument"]["version"].as_u64() == Some(version);
-                if mine && left.is_some_and(|a| a.is_empty()) {
+                if nothing_left(&v, uri, version) {
                     done.get_or_insert_with(|| since.elapsed());
                 }
             }
@@ -913,6 +986,69 @@ fn words(text: &str, first: impl Fn(char) -> bool) -> Vec<(u64, u64)> {
     out
 }
 
+/// The questions for all uses in `uri` of what it declares at `positions`.
+fn uses_of(uri: &str, positions: &[(u64, u64)]) -> Vec<(&'static str, Value)> {
+    let of = |&(line, character): &(u64, u64)| {
+        let params = json!({
+            "textDocument": {"uri": uri},
+            "position": {"line": line, "character": character},
+            "context": {"includeDeclaration": true},
+        });
+        ("textDocument/references", params)
+    };
+    positions.iter().map(of).collect()
+}
+
+/// The places in `uri` of each of `answers` ([`uses_of`]), sorted: Lean gives them in the order of its table of modules.
+fn places_in(uri: &str, answers: Vec<Value>) -> Vec<Value> {
+    let of = |mut answer: Value| {
+        if let Some(places) = answer.as_array_mut() {
+            places.retain(|place| place["uri"] == uri);
+            places.sort_by_key(|place| {
+                let ends = ["start", "end"].map(|end| &place["range"][end]);
+                ends.map(|end| ["line", "character"].map(|n| end[n].as_u64()))
+            });
+        }
+        answer
+    };
+    answers.into_iter().map(of).collect()
+}
+
+/// Where `text` declares something by its name, at most 40 of them, as LSP positions.
+fn declared_positions(text: &str) -> Vec<(u64, u64)> {
+    const KEYWORDS: [&str; 9] = [
+        "theorem",
+        "def",
+        "abbrev",
+        "structure",
+        "inductive",
+        "class",
+        "instance",
+        "axiom",
+        "opaque",
+    ];
+    let lines = text.lines().enumerate();
+    let mut out: Vec<(u64, u64)> = lines
+        .filter_map(|(line, l)| {
+            let mut at = 0;
+            let mut words = l.split(' ').map(|word| {
+                let begin = at;
+                at += word.encode_utf16().count() as u64 + 1;
+                (word, begin)
+            });
+            words.find(|(word, _)| KEYWORDS.contains(word))?;
+            let (name, begin) = words.next()?;
+            let is_name = name.starts_with(char::is_alphabetic);
+            is_name.then_some((line as u64, begin))
+        })
+        .collect();
+    let n = out.len();
+    if n > 40 {
+        out = (0..40).map(|k| out[k * n / 40]).collect();
+    }
+    out
+}
+
 /// What a version's `-- lsp-edits: next version` line says of it.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub(crate) struct Marks {
@@ -921,6 +1057,9 @@ pub(crate) struct Marks {
     spliced: Option<Option<u64>>,
     /// `after N ms`: it's sent that long after the version before, which nobody waits for.
     after: Option<Duration>,
+    /// `N ms behind it`: it's sent that long after the server said of the version before that nothing is left to process, when it still
+    /// collects where that one's names are used.
+    behind: Option<Duration>,
 }
 
 /// The marks of a scenario file's versions.
@@ -935,6 +1074,9 @@ pub(crate) fn marks(text: &str) -> Vec<Marks> {
                     ["spliced"] => mark.spliced = Some(None),
                     ["spliced", n] => mark.spliced = Some(n.parse().ok()),
                     ["after", n, "ms"] => mark.after = n.parse().ok().map(Duration::from_millis),
+                    [n, "ms", "behind", "it"] => {
+                        mark.behind = n.parse().ok().map(Duration::from_millis);
+                    }
                     _ => {}
                 }
             }
@@ -1274,13 +1416,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             let version = k as u64 + 1;
             let sent = Instant::now();
             lsp.send_version(&uri, version, text)?;
-            if let Some(gap) = overlap(k) {
-                lsp.drain_for(gap)
+            let behind = marks.get(k + 1).and_then(|next| next.behind);
+            if let Some(gap) = overlap(k).or(behind) {
+                let left = match behind {
+                    Some(_) => lsp.until_nothing_is_left(&uri, version, timeout),
+                    None => Ok(()),
+                };
+                left.and_then(|()| lsp.drain_for(gap))
                     .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
                 continue;
             }
-            let (took, diagnostics) = lsp
-                .processed(&uri, version, sent, timeout)
+            // (spec 043 FR12: who asks at once gets this version's answers)
+            let uses = match hovers {
+                true => uses_of(&uri, &declared_positions(text)),
+                false => Vec::new(),
+            };
+            let (took, diagnostics, used) = lsp
+                .processed_and((&uri, version), uses, sent, timeout)
                 .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
             let asked = Instant::now();
             let hovered = if hovers {
@@ -1303,7 +1455,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 desc.clone(),
                 took,
                 diagnostics,
-                (hovered, hovers_ms),
+                (places_in(&uri, used), hovered, hovers_ms),
                 shown,
             ));
         }
@@ -1380,7 +1532,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let same_edits = original.contains("\n-- lsp-edits: after the same edits\n");
         let mut edited: Option<Lsp> = None;
         let mut given = 0;
-        for (k, kind, desc, took, diagnostics, (hovered, hovers_ms), shown) in session_versions {
+        for (k, kind, desc, took, diagnostics, asked, shown) in session_versions {
+            let (used, hovered, hovers_ms) = asked;
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
             if rapid.is_none()
                 && let Some(count) = marks.get(k).and_then(|m| m.spliced)
@@ -1431,10 +1584,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 fresh.send_version(&uri, version, &texts[k].2)?;
                 let (_, cold) = fresh.processed(&uri, version, Instant::now(), timeout)?;
                 let positions = hover_positions(&texts[k].2);
-                let cold_hovers = if hovers {
-                    fresh.hovers(&uri, &positions, timeout)?
+                let declared = declared_positions(&texts[k].2);
+                let (cold_uses, cold_hovers) = if hovers {
+                    // (Lean's server answers from the version before, or not at all, until its references are there.)
+                    let there = json!({"uri": uri, "version": version});
+                    fresh.answers(vec![("$/lean/waitForILeans", there)], timeout)?;
+                    let uses = fresh.answers(uses_of(&uri, &declared), timeout)?;
+                    let hovers = fresh.hovers(&uri, &positions, timeout)?;
+                    (places_in(&uri, uses), hovers)
                 } else {
-                    Vec::new()
+                    (Vec::new(), Vec::new())
                 };
                 let cold_shown = match messages {
                     true => fresh.shown((&uri, version, &texts[k].2), names, timeout)?,
@@ -1455,6 +1614,15 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                         let what = ASKED[k % ASKED.len()].0;
                         format!("the {what} at {}:{} is {a}, fresh {b}", l + 1, c)
                     });
+                let of_uses = used.iter().zip(&cold_uses).enumerate();
+                let other_uses =
+                    of_uses
+                        .into_iter()
+                        .find(|(_, (a, b))| a != b)
+                        .map(|(k, (a, b))| {
+                            let (l, c) = declared[k];
+                            format!("the uses of the name at {}:{c} are {a}, fresh {b}", l + 1)
+                        });
                 if sorted(&cold) != sorted(&diagnostics) {
                     Some(format!(
                         "{} diagnostics after the edits, {} fresh",
@@ -1462,7 +1630,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                         cold.as_array().map_or(0, Vec::len)
                     ))
                 } else {
-                    hover_diff.or_else(|| shown_otherwise(&shown, &cold_shown))
+                    let other = other_uses.or(hover_diff);
+                    other.or_else(|| shown_otherwise(&shown, &cold_shown))
                 }
             } else {
                 None
@@ -1662,7 +1831,7 @@ mod tests {
         assert_eq!(texts, ["a\n", "b\n", "c\n"]);
         let next = "-- lsp-edits: next version";
         let said = marks(&format!(
-            "a\n{next}\nb\n{next}, after 50 ms, spliced 7\nc\n{next}, spliced\n"
+            "a\n{next}\nb\n{next}, after 50 ms, spliced 7\nc\n{next}, spliced\nd\n{next}, 5 ms behind it\n"
         ));
         assert_eq!(said[..2], [Marks::default(), Marks::default()]);
         assert_eq!(
@@ -1670,6 +1839,8 @@ mod tests {
             (Some(Some(7)), Some(Duration::from_millis(50)))
         );
         assert_eq!((said[3].spliced, said[3].after), (Some(None), None));
+        let behind = Some(Duration::from_millis(5));
+        assert_eq!((said[4].after, said[4].behind), (None, behind));
         assert_eq!(split_module("a\n"), Ok((None, "a\n")));
         assert_eq!(
             split_module("-- lsp-edits: module M\nm\n-- lsp-edits: first version\na\n"),

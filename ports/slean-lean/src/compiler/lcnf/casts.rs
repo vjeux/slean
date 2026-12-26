@@ -8,9 +8,11 @@
 use crate::compiler::lcnf::basic::FKey;
 use crate::compiler::lcnf::depends_on::FVarSet;
 use crate::meta_match::util::ExprKey;
+use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use slean_base::hash::table::FxHashMap;
 use std::cell::RefCell;
+use std::rc::Rc;
 
 /// What casts go by.
 #[derive(Clone, Default)]
@@ -42,6 +44,8 @@ struct Table {
     pending: Casts,
     /// Those that a term handed on, for when it comes from the translation's cache.
     handed_on: FxHashMap<ExprKey, Casts>,
+    /// The functions that this run compiles.
+    group: Rc<[Name]>,
 }
 
 thread_local! {
@@ -62,6 +66,16 @@ fn with<R>(f: impl FnOnce(&mut Table) -> R) -> Option<R> {
 /// A table of its own for a run of the compiler, until the guard drops.
 pub(crate) fn of_this_run() -> impl Drop {
     slean_base::scoped::push(&TABLES, Table::default())
+}
+
+/// This run compiles the functions `group`.
+pub(crate) fn compiles(group: Rc<[Name]>) {
+    with(|t| t.group = group);
+}
+
+/// Whether this run compiles the function `name`.
+pub(crate) fn is_compiled_here(name: &Name) -> bool {
+    with(|t| t.group.contains(name)) == Some(true)
 }
 
 /// The term at hand casts by `proof`.

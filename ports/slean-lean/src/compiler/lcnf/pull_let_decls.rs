@@ -6,6 +6,7 @@ use crate::compiler::lcnf::basic::{
     FKey, alt_update_code, code_update_alts, code_update_cont, code_update_fun, map_mono_m,
 };
 use crate::compiler::lcnf::casts;
+use crate::compiler::lcnf::computing::Early;
 use crate::compiler::lcnf::depends_on::{FVarSet, code_decl_depends_on};
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
@@ -229,6 +230,7 @@ pub(crate) fn decl_pull_let_decls(
 
 /// `Decl.pullInstances decl`.
 pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
+    let early = Early::of(m, &decl);
     decl_pull_let_decls(m, decl, &|m, let_decl, candidates| {
         let erased_arg = |args: &LArray<lean_types::lean::compiler::lcnf::basic::Arg>| {
             args.iter().any(|a| matches!(a.view(), ArgView::Erased))
@@ -246,7 +248,8 @@ pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         }
 
         if crate::compiler::lcnf::types::is_class_q(m.inner_mut(), let_decl.r#type()).is_some() {
-            return Ok(true);
+            // spec 023 FR127
+            return early.may_be(m, let_decl.value());
         }
         if let LetValueView::Proj { r#struct, .. } = let_decl.value().view() {
             return Ok(candidates.contains(&FKey(r#struct.clone())));

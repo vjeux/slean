@@ -78,6 +78,34 @@ unsafe def main : IO Unit := IO.println s!"{given} {named} {usual ()} {usualTwic
 #eval main
 "#;
 
+/// Each of `n` functions calls the one before, and all are copied for what `byDefault` gives the last.
+fn a_chain(n: usize) -> String {
+    let mut text = String::from(
+        r#"
+set_option compiler.maxRecSpecialize 1000
+inductive T (n : Nat) where
+  | a | b | c
+def Val (b : Bool) : Type := match b with | true => Nat | false => T 42
+@[noinline] def same (x : T 42) : T 42 := x
+@[specialize, noinline] def f0 {α : Type} (f : T 42 → α) (x : T 42) : α := f x
+"#,
+    );
+    for i in 1..=n {
+        let before = i - 1;
+        text += &format!(
+            "@[specialize, noinline] def f{i} {{α : Type}} (f : T 42 → α) (x : T 42) : α := f{before} (fun y => f (same y)) x\n"
+        );
+    }
+    text + &format!(
+        r#"
+@[noinline] def byDefault (b : Bool) (hb : b = false) (g : Nat → Val b) : Val b :=
+  let third : T 42 := T.c
+  let v : Val b := hb ▸ third
+  f{n} (fun x => match x with | T.a => g 1 | T.b => g 2 | _ => v) T.c
+"#
+    )
+}
+
 fn run(lean: &Path, dir: &Path, args: &[&str]) -> String {
     let out = Command::new(lean)
         .args(args)
@@ -114,6 +142,126 @@ fn a_call_takes_another_modules_copy_only_if_it_is_right() {
         for taken in ["l_shared___at___00first", "l_recast___at___00firstCast"] {
             assert!(c.contains(taken), "{taken} was made again");
         }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A copy of its own can take more rounds than the file has, or more heartbeats. Lean's compiler makes none there, so that's no error: the
+/// call stays one of the function itself.
+#[test]
+fn a_call_without_room_for_its_own_copy_is_no_error() {
+    let (Some(slean), Some(stock)) = (
+        slean_test_env::slean_toolchain(),
+        slean_test_env::stock_lean(),
+    ) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-chain-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ours = slean.join("bin/lean");
+    let n = 70;
+    let chain = a_chain(n);
+    let calls = format!(
+        r#"
+@[noinline] def byName (b : Bool) (hb : b = true) (g : Nat → Val b) : Val b :=
+  let n : Nat := 42
+  let v : Val b := hb ▸ n
+  f{n} (fun x => match x with | T.a => g 1 | T.b => g 2 | T.c => v) T.c
+def named : Nat := byName true rfl (fun n => n)
+def main : IO Unit := IO.println s!"{{named}}"
+#eval main
+"#
+    );
+    let set = |rounds: usize, heartbeats: usize| {
+        format!(
+            "set_option compiler.maxRecSpecialize {rounds}\nset_option maxHeartbeats {heartbeats}\n"
+        )
+    };
+    let (few_rounds, few_heartbeats, enough) = (set(64, 0), set(1000, 400), set(1000, 0));
+    std::fs::write(dir.join("Chain.lean"), &chain).unwrap();
+    let says = |text: String, copies: bool| {
+        std::fs::write(dir.join("Calls.lean"), &text).unwrap();
+        let says = run(&ours, &dir, &["-c", "Calls.c", "Calls.lean"]);
+        assert_eq!(says, "42\n", "{text}");
+        let c = std::fs::read_to_string(dir.join("Calls.c")).unwrap();
+        assert_eq!(c.contains("byName_spec__"), copies, "{text}");
+    };
+    for makes in [&ours, &stock.join("bin/lean")] {
+        run(makes, &dir, &["-o", "Chain.olean", "Chain.lean"]);
+        for (sets, copies) in [
+            (&few_rounds, false),
+            (&few_heartbeats, false),
+            (&enough, true),
+        ] {
+            says(format!("import Chain\n{sets}{calls}"), copies);
+        }
+    }
+    // the same with a copy that this module has made
+    says(format!("{chain}{few_rounds}{calls}"), false);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Code that's put off is compiled when something needs it, within the run for that, and takes of the same heartbeats. So with more of them
+/// nothing's refused that was taken with fewer.
+#[test]
+fn a_run_within_another_leaves_it_room() {
+    let Some(slean) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-within-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ours = slean.join("bin/lean");
+    let n = 70;
+    let chain = a_chain(n).replace("def Val", "@[expose] def Val");
+    std::fs::write(
+        dir.join("Chain.lean"),
+        format!("module\npublic section\n{chain}\nend\n"),
+    )
+    .unwrap();
+    run(&ours, &dir, &["-o", "Chain.olean", "Chain.lean"]);
+    let says = |heartbeats: usize| {
+        let file = format!("Calls{heartbeats}.lean");
+        let text = format!(
+            r#"module
+public import Chain
+import all Chain
+set_option compiler.maxRecSpecialize 1000
+@[noinline] def byName (b : Bool) (hb : b = true) (g : Nat → Val b) : Val b :=
+  let n : Nat := 42
+  let v : Val b := hb ▸ n
+  f{n} (fun x => match x with | T.a => g 1 | T.b => g 2 | T.c => v) T.c
+def named : Nat := byName true rfl (fun n => n)
+set_option maxHeartbeats {heartbeats} in
+#eval (List.range 3).map fun n => (List.range n).foldl (fun a b => a * b + named) n
+"#
+        );
+        std::fs::write(dir.join(&file), text).unwrap();
+        let out = Command::new(&ours)
+            .args(["-Dcompiler.postponeCompile=true", &file])
+            .current_dir(&dir)
+            .env("LEAN_PATH", ".")
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    let limits: Vec<usize> = (40..3000).step_by(15).collect();
+    let told: Vec<String> = std::thread::scope(|s| {
+        let part = |limits: &[usize]| limits.iter().map(|n| says(*n)).collect::<Vec<_>>();
+        let parts: Vec<_> = limits
+            .chunks(limits.len().div_ceil(8))
+            .map(|limits| s.spawn(move || part(limits)))
+            .collect();
+        parts.into_iter().flat_map(|p| p.join().unwrap()).collect()
+    });
+    let is_right = |told: &String| told == "[0, 42, 84]\n";
+    assert!(!is_right(&told[0]), "40 heartbeats are enough");
+    let first = told.iter().position(is_right).expect("it's never right");
+    for (limit, told) in limits.iter().zip(&told).skip(first) {
+        assert!(
+            is_right(told),
+            "{} are enough, {limit} aren't: {told}",
+            limits[first]
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

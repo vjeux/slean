@@ -142,6 +142,10 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 1, Merge),
     ),
     (
+        "oracle goal-fuzz --strict --no-latest --slean {lean} --seed {seed}",
+        Full(Lean, 2, Cycle),
+    ),
+    (
         "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 64",
         Full(Lean, 12, Merge),
     ),
@@ -603,6 +607,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // alone ends (spec 040 FR125).
     ("mutant-fuzz", ".lean: stack overflow: "),
     ("mutant-fuzz", ".lean: INTERNAL PANIC: "),
+    // (a `sorry` for the proof that a place is in an array: the code reads behind it)
+    ("mutant-fuzz", ".lean: ended by a signal: "),
     (
         "mutant-fuzz",
         ".lean: a check of slean's own failed: libc++abi: ",
@@ -1485,7 +1491,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 37] = [
+const HOLD: [(&str, u64); 38] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1498,6 +1504,7 @@ const HOLD: [(&str, u64); 37] = [
     ),
     ("oracle elab-fuzz", 48),
     ("oracle meta-fuzz", 48),
+    ("oracle goal-fuzz", 128),
     ("oracle soundness-corpus", 20),
     ("--filter .scenario", 180),
     ("--filter (.slean,", 130),
@@ -2949,8 +2956,14 @@ mod tests {
             crashes("mutant-fuzz --slean {lean}", &format!("{at}: {how}: x\n")).len()
         };
         let abi = "a check of slean's own failed: libc++abi";
-        let ends = ["stack overflow", "INTERNAL PANIC", abi, "Rust panic"];
-        assert_eq!(ends.map(of), [0, 0, 0, 1]);
+        let ends = [
+            "stack overflow",
+            "INTERNAL PANIC",
+            abi,
+            "ended by a signal",
+            "Rust panic",
+        ];
+        assert_eq!(ends.map(of), [0, 0, 0, 0, 1]);
         let found = Found {
             right: false,
             said: "1 process(es) crashed".into(),

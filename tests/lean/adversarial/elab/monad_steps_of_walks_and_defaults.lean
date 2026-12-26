@@ -98,10 +98,11 @@ def declarations : List (String × Declaration) := [
   ("types", .inductDecl [] 0 [{ name := `T, type := others, ctors := [{ name := `T.a, type := term }, { name := `T.b, type := nat }] }, { name := `U, type := .sort 1, ctors := [] }] false)]
 
 @[noinline, nospecialize] def run (env : Environment) (l : Nat → Walks Log) : IO Unit := do
+  let first := l 0
   for n in [0, 1, 2] do
+    let w := l n
     for (what, x) in [("gives", step "x" (3, m!"m")), ("throws", ⟨"x", none⟩)] do
-      say s!"withTraceNode' {n} {what}" ((l n).traced `x x true "tag")
-  let l := l 0
+      say s!"withTraceNode' {n} {what}" (w.traced `x x true "tag")
   let x := mkNatLit 5
   let shown (r : NameSet × Expr) : String := s!"{r.1.toList} {r.2}"
   let field (n : Name) : Log (Option Expr) := match n with | `a => step "field a" (some x) | `b => step "field b" none | n => ⟨s!"field {n}", none⟩
@@ -109,12 +110,12 @@ def declarations : List (String × Declaration) := [
       (``twice, #[nat, x, x]), (``twice, #[nat, nat]), (``twice, #[nat, x, x, x]), (``Nat.add_comm, #[]), (`none, #[])] do
     for us in [none, some [], some [.zero], some [.param `u, .zero]] do
       if (env.find? fn).any fun c => us.any fun us => us.length != c.levelParams.length then continue
-      let r := l.default fn us ps field
+      let r := first.default fn us ps field
       say s!"instantiateStructDefaultValueFn? {fn} {ps} {us}" ⟨r.log, r.val.map (·.map shown)⟩
   for (what, d) in declarations do
-    say s!"forEachSorryM {what}" (((l.sorries d fun e => step s!"[{e}]" ()) >>= fun _ => step "end" "()"))
-    say s!"forEachSorryM {what}, that throws" (((l.sorries d fun e => ⟨s!"[{e}]", none⟩) >>= fun _ => step "end" "()"))
-    say s!"forExprM {what}" (((l.expressions d fun e => step s!"[{e.hash}]" ()) >>= fun _ => step "end" "()"))
+    say s!"forEachSorryM {what}" (((first.sorries d fun e => step s!"[{e}]" ()) >>= fun _ => step "end" "()"))
+    say s!"forEachSorryM {what}, that throws" (((first.sorries d fun e => ⟨s!"[{e}]", none⟩) >>= fun _ => step "end" "()"))
+    say s!"forExprM {what}" (((first.expressions d fun e => step s!"[{e.hash}]" ()) >>= fun _ => step "end" "()"))
 run_cmd do
   let env ← getEnv
   let l (n : Nat) : Walks Log := let _ := monadEnv env; let _ := lifts env; let _ := controls env; let _ := options n; inferInstance

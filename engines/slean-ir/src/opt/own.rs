@@ -11,8 +11,11 @@
 #![forbid(unsafe_code)]
 
 mod fits;
+mod inlined;
 mod same_code;
 use fits::Types;
+pub use inlined::Found;
+pub(super) use inlined::inlined;
 pub use same_code::Granted;
 pub(super) use same_code::{Meets, Part, State, compared, same_code};
 

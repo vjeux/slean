@@ -111,13 +111,30 @@ fn gen_nat_facts_case(rng: &mut Random, idx: usize) -> String {
     // spec 015 FR115: a number that `leaves_c` or another number is left of, by a literal
     let leaves_by = *rng.pick(&[3u64, 5, 6, 7, 12, 97, 100, 640, 1 << 40, (1 << 62) - 1]);
     let leaves_c = *rng.pick(&[0, 1, 2, leaves_by / 2, leaves_by - 1, leaves_by]);
+    // spec 015 FR117, FR118: literals of every size, powers of two and others
+    let any = |rng: &mut Random| match rng.below(4) {
+        0 => 1u64 << rng.below(63),
+        1 => (rng.bits() >> 1).max(1),
+        2 => 1 + rng.below(1000) as u64,
+        _ => (rng.bits() >> (1 + rng.below(60))).max(1),
+    };
+    let [by1, by2, by3, with1, with2, with3] = std::array::from_fn(|_| any(rng));
+    let (shift1, shift2) = (rng.below(66), 1 + rng.below(80));
     let iters = 32 + rng.below(120);
     let fin_n = 17 + rng.below(200);
     let fin_v = rng.below(fin_n);
     let custom_bound = 5 + rng.below(20);
     let custom_val = custom_bound + 30 + rng.below(200);
     let ops = [
-        "Nat.add", "Nat.sub", "Nat.div", "Nat.mod", "Nat.land", "Nat.lor", "Nat.xor", "Nat.gcd",
+        "Nat.add",
+        "Nat.sub",
+        "Nat.div",
+        "Nat.mod",
+        "Nat.land",
+        "Nat.lor",
+        "Nat.xor",
+        "Nat.gcd",
+        "Nat.shiftRight",
     ];
     let op1 = *rng.pick(&ops);
     let op2 = *rng.pick(&ops);
@@ -142,7 +159,10 @@ def badOfNat_{idx} : OfNat Nat {custom_bound} := ⟨{custom_val}⟩
     let s5 := {op1} ({op2} s1 s2) ({op3} s3 (y % 997))
     let s6 := (s4 % 1000003) + IrFuzzHelper.bumpSmall s5 k
     let s7 := if (x + k) % {leaves_by} == {leaves_c} then 1 else if (acc + y) % {leaves_by} = {leaves_c} then 2 else 0
-    loopNat_{idx} x y k ((acc + s6 + s7) % (1 <<< 62))
+    let t1 := ((x + k) >>> {shift1}) &&& {with1}
+    let t2 := (acc ^^^ (acc >>> 1)) ||| ({with2} >>> (k % {shift2}))
+    let t3 := acc / {by1} + acc % {by2} + (x + k) / {by3} % 1009 + (y ^^^ {with3}) % {by1} + (s5 - k).pred
+    loopNat_{idx} x y k ((acc + s6 + s7 + (t1 + t2) % 1000003 + t3 % 999983) % (1 <<< 62))
 
 @[noinline] def loopCustom_{idx}
     (r : {{ v : Nat // @LT.lt Nat revLT_{idx} v {custom_bound} }})
@@ -202,6 +222,24 @@ fn gen_int_uint_float_case(rng: &mut Random, idx: usize) -> String {
     let mant = 1 + rng.below(10000);
     let exp = 1 + rng.below(5);
     let iters = 40 + rng.below(100);
+    // spec 015 FR117
+    let int_by = *rng.pick(&[
+        "0",
+        "1",
+        "(-1)",
+        "2",
+        "(-2)",
+        "3",
+        "(-7)",
+        "8",
+        "(-8)",
+        "1000003",
+        "2147483647",
+        "(-2147483648)",
+        "2147483648",
+        "(-(1 <<< 70))",
+    ]);
+    let less = rng.below(100);
     // spec 015 FR115
     let leaves_by = *rng.pick(&[3u32, 5, 6, 7, 10, 28, 100, 127, 240, 255]);
     let leaves_c = *rng.pick(&[0, 1, 2, leaves_by / 2, leaves_by - 1]);
@@ -217,7 +255,10 @@ fn gen_int_uint_float_case(rng: &mut Random, idx: usize) -> String {
     let z := (a % 10007) * (b % 10009)
     let w := -y
     let cmp : Int := (if a < b then 1 else 0) + (if a ≤ b then 2 else 0) + (if a == b then 4 else 0)
-    let step := (x % 99991) + (w % 99989) + (z % 99971) + cmp
+    let d : Int := k - {less}
+    let q := a / {int_by} + a % {int_by} + b.tdiv {int_by} + b.tmod {int_by} + a / d + b % d + a.tdiv d + b.tmod d
+    let n := (a.natAbs + b.toNat) % 1009 + (if 0 ≤ b then a.natAbs.pred % 997 else (d * d).toNat)
+    let step := (x % 99991) + (w % 99989) + (z % 99971) + cmp + q % 99961 + n
     loopInt_{idx} b (a - 1) k (acc + step)
 
 @[noinline] def loopUInt_{idx} (a8 b8 : UInt8) (a16 b16 : UInt16) (a32 b32 : UInt32) (a64 b64 : UInt64) : Nat → UInt64 → UInt64

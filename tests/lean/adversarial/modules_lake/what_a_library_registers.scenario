@@ -185,8 +185,12 @@ open Lean.Server in
   IO.println s!"{← m.atomically get}"
   let p ← IO.Promise.new (α := Nat)
   IO.println s!"{← IO.hasFinished p.result!}"; p.resolve 4; IO.println s!"{p.result!.get}"
-  let ts ← (List.range 4).mapM fun n => IO.asTask (do IO.sleep (10 * n.toUInt32); return n)
+  let gate ← IO.Promise.new (α := Unit)
+  let ts ← (List.range 4).mapM fun n => IO.asTask do
+    if n > 0 then discard <| IO.wait gate.result!
+    return n
   let r ← match ts with | [] => pure (.ok 9) | t :: ts => IO.waitAny (t :: ts)
+  gate.resolve ()
   IO.println s!"{match r with | .ok n => toString n | .error e => toString e}"
   IO.FS.createDirAll "a/b"; IO.FS.writeFile "a/b/C.lean" ""
   IO.println s!"{← moduleNameOfFileName "a/b/C.lean" (some "a")} {decide ((← getSrcSearchPath).length > 0)}"
