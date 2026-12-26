@@ -622,8 +622,8 @@ fn add_term_info_const(m: &mut TermM<'_>, r: &Syntax, n: &Name) -> Result<(), Ex
 
 /// `addCategoryInfo ref catName`: term information for `Lean.Parser.Category.<catName>`.
 pub fn add_category_info(m: &mut TermM<'_>, r: &Syntax, cat_name: &Name) -> Result<(), Exception> {
-    let decl = slean_init::core_data::init::prelude::name_append_core(
-        &name(&["Lean", "Parser", "Category"]),
+    let decl = slean_init::core_data::init::prelude::name_append(
+        name(&["Lean", "Parser", "Category"]),
         cat_name.clone(),
     );
     if term_env_contains(m, &decl) {
@@ -1399,8 +1399,7 @@ pub(crate) fn cmd_trace(
     )
     .expect("IO.Ref");
     let inherited = r.get();
-    let opt =
-        slean_init::core_data::init::prelude::name_append_core(&name(&["trace"]), cls.clone());
+    let opt = slean_init::core_data::init::prelude::name_append(name(&["trace"]), cls.clone());
     if es_imports::check_trace_option_go(&inherited, &opts, &opt) {
         es_imports::add_trace(m, cls.clone(), msg())?;
     }

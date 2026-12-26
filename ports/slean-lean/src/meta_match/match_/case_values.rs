@@ -4,7 +4,7 @@
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta_match::util::*;
-use lean_obj::LArray;
+use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
 use lean_types::lean::meta::r#match::case_values::{CaseValuesSubgoal, CaseValuesSubgoalApi};
@@ -78,12 +78,17 @@ pub fn case_values(
         fvar_id,
         h_name_prefix,
         need_hyps,
-        1,
+        Nat::small(1),
         mvar_id.clone(),
         values,
         Vec::new(),
         Vec::new(),
     )
+}
+
+/// `n.appendIndexAfter i`
+fn after(n: &Name, i: &Nat) -> Name {
+    slean_init::core_data::init::meta::defs::name_append_index_after(n.clone(), i.clone())
 }
 
 /// `caseValues.loop i mvarId values hs subgoals`.
@@ -93,7 +98,7 @@ fn case_values_loop(
     fvar_id: &FVarId,
     h_name_prefix: &Name,
     need_hyps: bool,
-    i: usize,
+    i: Nat,
     mvar_id: MVarId,
     values: &[Expr],
     hs: Vec<FVarId>,
@@ -110,17 +115,12 @@ fn case_values_loop(
                 Some(m!("list of values must not be empty")),
             );
         };
-        let (then_mvar_id, else_mvar_id) = case_value(
-            m,
-            &mvar_id,
-            fvar_id,
-            v,
-            &append_index_after(h_name_prefix, i),
-        )?;
+        let (then_mvar_id, else_mvar_id) =
+            case_value(m, &mvar_id, fvar_id, v, &after(h_name_prefix, &i))?;
         crate::meta::tactic_util::exports::append_tag_suffix(
             m,
             then_mvar_id.clone(),
-            &append_index_after(CASE.get(), i),
+            &after(CASE.get(), &i),
         )?;
         let then_mvar_id = crate::meta::meta_tactic::clear::exports::try_clear_many(
             m,
@@ -145,7 +145,7 @@ fn case_values_loop(
             crate::meta::tactic_util::exports::append_tag_suffix(
                 m,
                 else_mvar_id.clone(),
-                &append_index_after(CASE.get(), i + 1),
+                &after(CASE.get(), &i.add(&Nat::small(1))),
             )?;
             subgoals.push(CaseValuesSubgoal::mk(
                 else_mvar_id,
@@ -154,7 +154,7 @@ fn case_values_loop(
             ));
             return Ok(subgoals);
         }
-        i += 1;
+        i = i.add(&Nat::small(1));
         mvar_id = else_mvar_id;
     }
 }
@@ -188,7 +188,7 @@ pub mod exports {
         fvar_id: FVarId,
         h_name_prefix: Name,
         need_hyps: bool,
-        i: lean_obj::Nat,
+        i: Nat,
         mvar_id: MVarId,
         values: lean_types::List<Expr>,
         hs: LArray<FVarId>,
@@ -200,7 +200,7 @@ pub mod exports {
             &fvar_id,
             &h_name_prefix,
             need_hyps,
-            i.to_u64().map_or(usize::MAX, |i| i as usize),
+            i,
             mvar_id,
             &values,
             hs.iter().cloned().collect(),
