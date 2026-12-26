@@ -1,0 +1,204 @@
+What a library registers with Lean, asked by the modules that import it: attributes (a tag, one with a parameter, a label, one that a function handles),
+extensions of the environment, options, trace classes, a linter, handlers of `deriving`, sets of simp lemmas and labels. Then what an editor's
+information says of commands, and Lean's functions for tasks, headers and an editor's requests. (spec 001 FR1)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Reg"]
+
+[[lean_lib]]
+name = "Reg"
+globs = ["Reg.+"]
+--! fails
+--! file Reg/Lib.lean
+import Lean
+open Lean Meta Elab Command Term Tactic Server
+register_option my.level : Nat := { defValue := 3, descr := "a level" }
+register_option my.name : String := { defValue := "é", descr := "a text" }
+initialize registerTraceClass `my.trace
+initialize registerTraceClass `my.trace.inner (inherited := true)
+initialize registerTraceClass `my.trace.alone
+initialize tagged : TagAttribute ← registerTagAttribute `my_tag "a tag" (validate := fun n => do if n == `bad then throwError "no {n}")
+initialize named : ParametricAttribute Name ← registerParametricAttribute { name := `my_param, descr := "with a name", getParam := fun _ stx => do let s ← Attribute.Builtin.getIdent stx; return s.getId.eraseMacroScopes, afterSet := fun n p => do if p == `no then throwError "{n} says no" }
+initialize labelled : LabelExtension ← registerLabelAttr `my_label "a label"
+initialize simple : SimplePersistentEnvExtension (Name × Nat) (Std.HashMap Name Nat) ← registerSimplePersistentEnvExtension { name := `my_simple, addEntryFn := fun m (n, k) => m.insert n k, addImportedFn := fun es => es.foldl (init := {}) fun m a => a.foldl (init := m) fun m (n, k) => m.insert n k }
+initialize scoped' : SimpleScopedEnvExtension Nat (List Nat) ← registerSimpleScopedEnvExtension { name := `my_scoped, addEntry := fun l n => n :: l, initial := [] }
+initialize mapped : MapDeclarationExtension Nat ← mkMapDeclarationExtension `my_map
+initialize tags : TagDeclarationExtension ← mkTagDeclarationExtension `my_tags
+initialize ran : IO.Ref (List String) ← IO.mkRef []
+initialize registerBuiltinAttribute { name := `my_attr, descr := "tells what it's put on", applicationTime := .afterTypeChecking, add := fun n stx k => do logInfo m!"put on {n}: {stx}, {repr (toString k)}", erase := fun n => logInfo m!"taken off {n}" }
+initialize addLinter { name := `my.lint, run := fun stx => do if stx.getKind == ``Lean.Parser.Command.declaration then logInfoAt stx[1][0] m!"lints {stx[1][1]}" }
+initialize registerDerivingHandler ``Inhabited fun ns => do
+  logInfo m!"derives {ns}"
+  return false
+class Shown (α : Type) where text : String
+initialize registerDerivingHandler ``Shown fun ns => do
+  for n in ns do elabCommand (← `(instance : Shown $(mkIdent n) := ⟨$(quote (toString n))⟩))
+  return true
+register_simp_attr my_simps
+register_label_attr my_labels
+syntax (name := tr) "trace_things" : tactic
+@[tactic tr] def trT : Tactic := fun _ => do
+  trace[my.trace] "outer"
+  trace[my.trace.inner] "inner"
+  trace[my.trace.alone] "alone"
+  withTraceNode `my.trace (fun r => return m!"{match r with | .ok _ => "ok" | .error _ => "error"}") do
+    trace[my.trace.inner] "below"
+    logInfo m!"level {my.level.get (← getOptions)} {my.name.get (← getOptions)} {← isTracingEnabledFor `my.trace.inner}"
+elab "keep " n:num : command => do
+  modifyEnv fun e => simple.addEntry e (`k, n.getNat)
+  modifyEnv fun e => scoped'.addEntry e n.getNat
+elab "scoped_keep " n:num : command => liftCoreM <| scoped'.add n.getNat .scoped
+elab "local_keep " n:num : command => liftCoreM <| scoped'.add n.getNat .local
+elab "kept" : command => do logInfo m!"{(simple.getState (← getEnv)).toList} {scoped'.getState (← getEnv)} {(simple.getEntries (← getEnv))}"
+--! file Reg/Use.lean
+import Reg.Lib
+open Lean Meta Elab Command
+/-- A doc -/ @[my_tag, my_param foo, my_label, my_attr] def a := 1
+@[my_param no] def b := 1
+@[my_tag] def bad := 1
+@[my_tag x] def c := 1
+attribute [my_attr] Nat.add
+attribute [-my_attr] Nat.add
+attribute [local my_attr] Nat.add
+attribute [-my_tag] a
+attribute [local my_tag] Nat.mul
+attribute [my_tag] Nat.mul
+@[no_such_attr] def d := 1
+#eval show CoreM Unit from do
+  let e ← getEnv
+  IO.println s!"{tagged.hasTag e `a} {tagged.hasTag e `b} {named.getParam? e `a} {named.getParam? e `b} {(labelled.getState e).toList}"
+set_option my.level 7 in
+set_option trace.my.trace true in
+example : True := by trace_things; trivial
+set_option trace.my.trace.inner true in
+set_option my.name "x" in
+example : True := by trace_things; trivial
+set_option trace.my.trace.alone true
+example : True := by trace_things; trivial
+set_option trace.my.trace.none true
+set_option my.level "x"
+set_option my.name 3
+keep 1
+kept
+section
+local_keep 2
+kept
+namespace N
+scoped_keep 3
+kept
+end N
+kept
+end
+kept
+open N in
+kept
+open N
+kept
+structure S where x : Nat deriving Inhabited, Shown, Repr
+#eval Shown.text S
+structure T where x : Nat deriving Hashable, NoSuch
+@[my_simps] theorem s1 (x : Nat) : x + 0 = x := rfl
+@[my_labels] theorem s2 : True := trivial
+example (x : Nat) : x + 0 = x := by simp only [my_simps]
+example (x : Nat) : x + 0 = x := by simp [my_simps]
+#eval show CoreM Unit from do
+  for l in [`my_labels, `my_label, `none] do
+    try IO.println s!"{← Lean.labelled l}" catch e => IO.println (← e.toMessageData.toString)
+#eval show MetaM Unit from do
+  let e ← getEnv
+  IO.println s!"{← findDocString? e `a} {← findDocString? e ``Nat.add} {← findDocString? e `none} {(← findInternalDocString? e ``Nat.succ).isSome}"
+  IO.println s!"{← getOptionDescr `my.level} {(← getOptionDefaultValue `my.name)}"
+  IO.println s!"{(← getOptionDecls).contains `my.level}"
+  try discard <| getOptionDecl `no.such catch x => IO.println (← x.toMessageData.toString)
+#eval show CoreM Unit from do
+  modifyEnv fun e => mapped.insert e `a 5
+#eval show CoreM Unit from do
+  let e ← getEnv
+  IO.println s!"{mapped.find? e `a} {mapped.contains e `a} {mapped.find? e `b} {tags.isTagged e `a}"
+#eval show CoreM Unit from do
+  modifyEnv fun e => tags.tag e `a
+  IO.println s!"{tags.isTagged (← getEnv) `a}"
+#eval show CoreM Unit from do
+  modifyEnv fun e => tags.tag e ``Nat.add
+--! file Reg/Info.lean
+import Reg.Lib
+open Lean Meta Elab Command
+/-! What the information of an elaborated command is asked for, and the server's requests -/
+elab "asks " c:command : command => do
+  let old ← get
+  modify fun s => { s with infoState := { enabled := true }, messages := {} }
+  elabCommand c
+  let trees := (← get).infoState.trees
+  let mut out := #[]
+  for t in trees do
+    let t := t.substitute (← get).infoState.assignment
+    for (ci, i) in t.deepestNodes fun ci i _ => some (ci, i) do
+      match i with
+      | .ofTermInfo ti =>
+        let s ← try ci.runMetaM ti.lctx (do return s!"{← ppExpr ti.expr} : {← ppExpr (← inferType ti.expr)}") catch e => e.toMessageData.toString
+        let r ← try ti.runMetaM ci (do return s!"{(← getLCtx).decls.size}") catch e => e.toMessageData.toString
+        out := out.push s!"{s} [{r}] {← ti.format ci}"
+        if let some f ← i.fmtHover? ci then out := out.push s!"hover {f.fmt}"
+      | .ofTacticInfo ti =>
+        out := out.push s!"goals {← ci.ppGoals ti.goalsBefore} => {← { ci with mctx := ti.mctxAfter }.ppGoals ti.goalsAfter}"
+      | .ofFieldInfo fi => out := out.push s!"field {fi.projName} {← fi.format ci}"
+      | .ofOptionInfo oi => out := out.push s!"option {oi.optionName}"
+      | i => out := out.push s!"{← i.format ci}"
+    out := out.push s!"goals at 20: {(t.goalsAt? (← getFileMap) ⟨20⟩).length}"
+  let after ← get
+  set { old with env := after.env }
+  for l in out do IO.println l
+  for m in after.messages.toList do IO.println s!"{← m.toString (includeEndPos := true)}"
+asks def f (x : Nat) : Nat := let y := x + 1; y * 2
+asks theorem g (p q : Prop) (h : p ∧ q) : q ∧ p := by
+  constructor
+  · exact h.2
+  · obtain ⟨a, b⟩ := h
+    simp_all
+structure S where x : Nat
+asks example (s : S) : s.x = s.x := by cases s; rfl
+asks set_option pp.all true in #check 1
+asks open Nat in #print Nat.add
+asks variable {α : Type} (l : List α) in example : l ++ [] = l := by induction l with | nil => rfl | cons h t ih => simp
+asks example : no_such = 1 := by exact foo
+--! file Reg/Server.lean
+import Reg.Lib
+open Lean Meta Elab Command
+open Lean.Server in
+#eval show IO Unit from do
+  let t := ServerTask.pure 5
+  IO.println s!"{t.get} {(t.mapCheap (· + 1)).get} {(t.mapCostly (· * 2)).get}"
+  let t ← ServerTask.IO.asTask (do IO.sleep 5; return 7)
+  IO.println s!"{match t.get with | .ok n => toString n | .error e => toString e}"
+  let t ← ServerTask.IO.asTask (throw (.userError "no") : IO Nat)
+  IO.println s!"{match t.get with | .ok n => toString n | .error e => toString e}"
+  let e ← RequestError.ofException (.error .missing m!"a message")
+  IO.println s!"{repr (toJson e.code).compress} {e.message}"
+  IO.println s!"{(toJson (RequestError.fileChanged).code).compress} {(RequestError.methodNotFound "m").message} {(RequestError.internalError "i").message}"
+  IO.println s!"{← existsBuiltinRpcProcedure `Lean.Widget.getInteractiveGoals} {← existsBuiltinRpcProcedure `none}"
+#eval show CoreM Unit from do
+  let tk ← IO.CancelToken.new
+  IO.println s!"{← tk.isSet}"; tk.set; IO.println s!"{← tk.isSet}"
+  let m ← Std.Mutex.new 3
+  m.atomically (modify (· + 1))
+  IO.println s!"{← m.atomically get}"
+  let p ← IO.Promise.new (α := Nat)
+  IO.println s!"{← IO.hasFinished p.result!}"; p.resolve 4; IO.println s!"{p.result!.get}"
+  let ts ← (List.range 4).mapM fun n => IO.asTask (do IO.sleep (10 * n.toUInt32); return n)
+  let r ← match ts with | [] => pure (.ok 9) | t :: ts => IO.waitAny (t :: ts)
+  IO.println s!"{match r with | .ok n => toString n | .error e => toString e}"
+  IO.FS.createDirAll "a/b"; IO.FS.writeFile "a/b/C.lean" ""
+  IO.println s!"{← moduleNameOfFileName "a/b/C.lean" (some "a")} {decide ((← getSrcSearchPath).length > 0)}"
+  try discard <| moduleNameOfFileName "x/C.lean" (some "a") catch e => IO.println (← e.toMessageData.toString)
+  for s in ["import A\nimport all B.C\npublic import D\nmeta import E\n#eval 1", "module\nprelude\nimport A", "import", "import A import", "/- x -/ import «a b».c -- c\nimport Q", ""] do
+    let r ← (do return s!"{repr (← parseImports' s "f")}" : IO String).toBaseIO
+    IO.println s!"{match r with | .ok s => s | .error e => toString e}"
+    let (is, p, ms) ← Lean.Elab.parseImports s
+    IO.println s!"{is.map fun i => (i.module, i.isMeta, i.importAll, i.isExported)} {p} {ms.toList.length}"
+#eval show CoreM Unit from do
+  modifyEnv fun e => mapped.insert e ``Nat.add 5
+--! step the library's label and option change, and with them what its users see
+--! edit Reg/Lib.lean: initialize labelled : LabelExtension ← registerLabelAttr `my_label "a label" ==> initialize labelled : LabelExtension ← registerLabelAttr `my_label "another label"
+--! edit Reg/Lib.lean: { defValue := 3, descr := "a level" } ==> { defValue := 4, descr := "a level" }
+--! fails
