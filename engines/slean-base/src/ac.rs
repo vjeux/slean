@@ -59,15 +59,28 @@ fn kmp_step<V: Eq>(p: &[V], pi: &[usize], x: &V, mut k: usize) -> usize {
 }
 
 /// Prefix function `pi[i]` = length of the longest proper prefix of `p[..=i]` that is also a
-/// suffix of `p[..=i]`.
-fn kmp_prefix<V: Eq>(p: &[V]) -> Vec<usize> {
-    let mut pi = vec![0usize; p.len()];
+/// suffix of `p[..=i]`. (`pi` has `p.len()` zeros at first.)
+fn kmp_prefix<V: Eq>(p: &[V], pi: &mut [usize]) {
     let mut k = 0usize;
     for i in 1..p.len() {
-        k = kmp_step(p, &pi, &p[i], k);
+        k = kmp_step(p, pi, &p[i], k);
         pi[i] = k;
     }
-    pi
+}
+
+/// `f` of [`kmp_prefix`] of `p`, which is on the stack where it's short: the solver's sequences have a few variables, and an
+/// allocation takes longer than a search in them.
+fn with_kmp_prefix<V: Eq, R>(p: &[V], f: impl FnOnce(&[usize]) -> R) -> R {
+    let (mut short, mut long) = ([0usize; 16], Vec::new());
+    let pi = match short.get_mut(..p.len()) {
+        Some(pi) => pi,
+        None => {
+            long.resize(p.len(), 0);
+            &mut long
+        }
+    };
+    kmp_prefix(p, pi);
+    f(pi)
 }
 
 /// First index `i` with `i + needle.len() <= hay.len()` and `hay[i..i + needle.len()] == needle`,
@@ -82,15 +95,16 @@ fn find_subslice<V: Eq>(needle: &[V], hay: &[V]) -> Option<usize> {
     if needle.len() == 1 {
         return hay.iter().position(|x| x == &needle[0]);
     }
-    let pi = kmp_prefix(needle);
-    let mut k = 0usize;
-    for (j, x) in hay.iter().enumerate() {
-        k = kmp_step(needle, &pi, x, k);
-        if k == needle.len() {
-            return Some(j + 1 - needle.len());
+    with_kmp_prefix(needle, |pi| {
+        let mut k = 0usize;
+        for (j, x) in hay.iter().enumerate() {
+            k = kmp_step(needle, pi, x, k);
+            if k == needle.len() {
+                return Some(j + 1 - needle.len());
+            }
         }
-    }
-    None
+        None
+    })
 }
 
 /// First index `i` in `1..a.len()` such that `b.starts_with(&a[i..])`, in
@@ -101,12 +115,13 @@ fn find_overlap<V: Eq>(a: &[V], b: &[V]) -> Option<usize> {
     }
     let m = b.len().min(a.len() - 1);
     let pat = &b[..m];
-    let pi = kmp_prefix(pat);
-    let mut k = 0usize;
-    for x in &a[a.len() - m..] {
-        k = kmp_step(pat, &pi, x, k);
-    }
-    (k > 0).then(|| a.len() - k)
+    with_kmp_prefix(pat, |pi| {
+        let mut k = 0usize;
+        for x in &a[a.len() - m..] {
+            k = kmp_step(pat, pi, x, k);
+        }
+        (k > 0).then(|| a.len() - k)
+    })
 }
 
 /// The sequence of `xs`, if there are any.

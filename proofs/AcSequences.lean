@@ -41,10 +41,11 @@ is written once for both.
 | `lex`, `compare_right` | `engines/slean-base/src/ac.rs` `Seq::compare` | `23cc8927` |
 | `shares` | `engines/slean-base/src/ac.rs` `Seq::shares_var` | `6375a6af` |
 | `subseq`, `findSubslice_eq` | `engines/slean-base/src/ac.rs` `Seq::subseq` | `1729fe54` |
-| `kmpStep`, `kmpStep_max` | `engines/slean-base/src/ac.rs` `kmp_step` | `42957410` |
-| `kmpPrefix`, `kmpPrefix_valid` | `engines/slean-base/src/ac.rs` `kmp_prefix` | `b833ef6d` |
-| `findSubslice`, `findSubslice_eq` | `engines/slean-base/src/ac.rs` `find_subslice` | `baf62fa0` |
-| `findOverlap`, `findOverlap_eq` | `engines/slean-base/src/ac.rs` `find_overlap` | `d2d69678` |
+| `kmpStep`, `kmpStep_max`, `MaxMatch.in_range` | `engines/slean-base/src/ac.rs` `kmp_step` | `42957410` |
+| `kmpPrefix`, `kmpPrefix_valid` | `engines/slean-base/src/ac.rs` `kmp_prefix` | `05e1db5b` |
+| `kmpPrefix`: where its table is | `engines/slean-base/src/ac.rs` `with_kmp_prefix` | `7933d580` |
+| `findSubslice`, `findSubslice_eq`, `findSubslice_one` | `engines/slean-base/src/ac.rs` `find_subslice` | `ae07a93f` |
+| `findOverlap`, `findOverlap_eq` | `engines/slean-base/src/ac.rs` `find_overlap` | `180f2dda` |
 | `subset` | `engines/slean-base/src/ac.rs` `Seq::subset` | `98ff2f1f` |
 | `superposeAc`, `three` | `engines/slean-base/src/ac.rs` `Seq::superpose_ac` | `ba3c24ac` |
 | `superpose`, `findOverlap_eq` | `engines/slean-base/src/ac.rs` `Seq::superpose` | `35934627` |
@@ -1069,6 +1070,26 @@ theorem suffix_take_iff_prefix_drop {a b : List Nat} {j : Nat}
     rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)] at htake
     exact htake
 
+/-- For a pattern of one variable `find_subslice` asks for its first place. -/
+theorem findSubslice_one (x : Nat) (b : List Nat) :
+    b.findIdx? (· == x) = (List.range (b.length + 1 - [x].length)).find? (fun i => [x] <+: b.drop i) := by
+  induction b with
+  | nil => simp
+  | cons y b ih =>
+    rw [List.findIdx?_cons, show (y :: b).length + 1 - [x].length = (b.length + 1 - [x].length) + 1 by simp, List.range_succ_eq_map]
+    by_cases h : y = x
+    · simp [h]
+    · have h' : ¬ x = y := fun e => h e.symm
+      simp only [beq_iff_eq, h, ite_false, ih, List.find?_cons, List.drop_zero, List.cons_prefix_cons, h', false_and, decide_false,
+        List.find?_map]
+      simp [Function.comp_def]
+
+/-- No more variables have matched than were read. So `p[k]` in `kmp_step` stands before the end of `p`, where `kmpStep` has `p[k]?`: the
+table's `k` is below the variable it asks for, a search stops at a whole match, and an overlap's text is as long as its pattern. -/
+theorem MaxMatch.in_range {p s : List Nat} {limit k : Nat} (h : MaxMatch p s limit k) : k ≤ s.length := by
+  have := h.2.2.1.length_le
+  rwa [List.length_take_of_le h.2.1] at this
+
 theorem range_split {n idx : Nat} (hlt : idx < n) :
     List.range n = List.range idx ++ [idx] ++ (List.range (n - idx - 1)).map (idx + 1 + ·) := by
   have h1 : n = idx + 1 + (n - idx - 1) := by omega
@@ -1377,3 +1398,5 @@ end AcSequences
 #print axioms AcSequences.kmpPrefix_valid
 #print axioms AcSequences.findSubslice_eq
 #print axioms AcSequences.findOverlap_eq
+#print axioms AcSequences.findSubslice_one
+#print axioms AcSequences.MaxMatch.in_range
