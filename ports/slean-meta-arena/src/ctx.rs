@@ -312,6 +312,13 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn called(&self, _n: crate::beats::Call) {}
 
+    /// The same for `n` terms that Lean's makes. (If the answer to a question has them, Lean's objects are made of them, which would count
+    /// again.)
+    #[inline(always)]
+    fn made(&self, n: crate::beats::Call) {
+        self.called(n);
+    }
+
     /// `checkSystem "whnf"` (`whnfImp`'s), after charging what was `spent`: the heartbeats or an interrupt may stop the
     /// reduction.
     fn check_whnf(_chk: &mut Checker<'_, Self>, _spent: Spent) -> R<()>

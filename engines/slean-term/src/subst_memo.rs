@@ -61,6 +61,8 @@ struct Entry {
     start: u32,
     len: u32,
     result: ExprId,
+    /// How many terms Lean's makes for it.
+    made: u32,
 }
 
 /// A key's 32 hash bits: each of its ids folded in, its parts' lengths between them, and the
@@ -103,14 +105,21 @@ impl Results {
         self.table.capacity() * (std::mem::size_of::<Entry>() + 1) + self.keys.capacity() * 4
     }
 
-    fn get(&self, h: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> Option<ExprId> {
+    fn get(&self, h: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> Option<(ExprId, u32)> {
         let key = |x: &Entry| &self.keys[x.start as usize..(x.start + x.len) as usize];
         let is = |x: &Entry| x.hash == h && key_eq(key(x), e, tag, a, b);
-        self.table.find(spread(h), is).map(|x| x.result)
+        self.table.find(spread(h), is).map(|x| (x.result, x.made))
     }
 
-    /// Keeps `result`; there's room for its key.
-    fn insert(&mut self, hash: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32], result: ExprId) {
+    /// Keeps a result; there's room for its key.
+    fn insert(
+        &mut self,
+        hash: u32,
+        (e, tag): (ExprId, u32),
+        a: &[u32],
+        b: &[u32],
+        (result, made): (ExprId, u32),
+    ) {
         // (No more than [`MOST_WORDS`].)
         let (start, len) = (self.keys.len() as u32, (3 + a.len() + b.len()) as u32);
         self.keys.extend([e.raw(), tag, a.len() as u32]);
@@ -121,6 +130,7 @@ impl Results {
             start,
             len,
             result,
+            made,
         };
         let of = |x: &Entry| spread(x.hash);
         self.table.insert_unique(spread(hash), entry, of);
@@ -139,8 +149,8 @@ impl SubstMemo {
     }
 
     /// The result of substitution `s` in `e` (its parts `a` and `b`: parameters and levels, or
-    /// the terms and nothing), if kept.
-    pub fn get(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<ExprId> {
+    /// the terms and nothing), if kept, and how many terms Lean's makes for it.
+    pub fn get(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<(ExprId, u32)> {
         let tag = s.tag();
         let h = key_hash(e, tag, a, b);
         self.last.get(h, e, tag, a, b).or_else(|| {
@@ -152,12 +162,12 @@ impl SubstMemo {
     }
 
     /// Keeps `result` as substitution `s` in `e` (its parts `a` and `b`), which [`SubstMemo::get`] didn't find.
-    pub fn insert(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32], result: ExprId) {
+    pub fn insert(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32], result: (ExprId, u32)) {
         let tag = s.tag();
         self.keep(key_hash(e, tag, a, b), e, tag, a, b, result);
     }
 
-    fn keep(&mut self, h: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32], result: ExprId) {
+    fn keep(&mut self, h: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32], result: (ExprId, u32)) {
         let words = 3 + a.len() + b.len();
         if words > MOST_WORDS {
             return;
@@ -166,7 +176,7 @@ impl SubstMemo {
             std::mem::swap(&mut self.last, &mut self.before);
             self.last.clear();
         }
-        self.last.insert(h, e, tag, a, b, result);
+        self.last.insert(h, (e, tag), a, b, result);
     }
 
     /// Forgets every result (the store's terms are dropped).
@@ -189,17 +199,17 @@ mod tests {
         let many = 20 * MOST as u32;
         let most =
             |m: &SubstMemo| m.bytes() <= 4 * (MOST * (size_of::<Entry>() + 1) + 4 * MOST_WORDS);
-        m.insert(always, Subst::Rev, &[1], &[], always);
+        m.insert(always, Subst::Rev, &[1], &[], (always, 3));
         for i in 0..many {
-            let (a, r) = ([i, i + 1], ExprId(i));
+            let (a, r) = ([i, i + 1], (ExprId(i), i / 2));
             assert_eq!(m.get(x, Subst::Rev, &a, &[]), None);
             m.insert(x, Subst::Rev, &a, &[], r);
             assert_eq!(m.get(x, Subst::Rev, &a, &[]), Some(r));
             // (Each time around, three are asked for: fewer than `MOST` since this one was.)
             let old = i.saturating_sub(MOST as u32 / 3);
             let got = m.get(x, Subst::Rev, &[old, old + 1], &[]);
-            assert_eq!(got, Some(ExprId(old)), "{i}");
-            assert_eq!(m.get(always, Subst::Rev, &[1], &[]), Some(always));
+            assert_eq!(got, Some((ExprId(old), old / 2)), "{i}");
+            assert_eq!(m.get(always, Subst::Rev, &[1], &[]), Some((always, 3)));
         }
         assert_eq!(m.get(x, Subst::Rev, &[0, 1], &[]), None);
         assert!(most(&m), "{} bytes", m.bytes());
@@ -207,9 +217,9 @@ mod tests {
         for (n, kept) in [(MOST_WORDS - 3, true), (MOST_WORDS - 2, false)] {
             let long = vec![5; n];
             for i in 0..10 {
-                m.insert(ExprId(i), Subst::Rev, &long, &[], x);
+                m.insert(ExprId(i), Subst::Rev, &long, &[], (x, 0));
                 let got = m.get(ExprId(i), Subst::Rev, &long, &[]);
-                assert_eq!(got, kept.then_some(x));
+                assert_eq!(got, kept.then_some((x, 0)));
             }
         }
         assert!(most(&m), "{} bytes", m.bytes());
@@ -224,11 +234,11 @@ mod tests {
             (0..).find_map(|i| Some([met.insert(key_hash(x, Subst::Rev.tag(), &[i], &[]), i)?, i]));
         let [a, b] = two.expect("32 bits are soon the same");
         let mut m = SubstMemo::default();
-        m.insert(x, Subst::Rev, &[a], &[], ExprId(1));
+        m.insert(x, Subst::Rev, &[a], &[], (ExprId(1), 0));
         assert_eq!(m.get(x, Subst::Rev, &[b], &[]), None);
-        m.insert(x, Subst::Rev, &[b], &[], ExprId(2));
+        m.insert(x, Subst::Rev, &[b], &[], (ExprId(2), 0));
         let got = [a, b].map(|i| m.get(x, Subst::Rev, &[i], &[]));
-        assert_eq!(got, [1, 2].map(|r| Some(ExprId(r))));
+        assert_eq!(got, [1, 2].map(|r| Some((ExprId(r), 0))));
     }
 
     /// spec 014 FR46: once a store's terms are gone, no result is left, neither of the last ones nor of those before them: their
@@ -239,7 +249,7 @@ mod tests {
         let x = ExprId(7);
         let all = 0..MOST as u32 + 5;
         for i in all.clone() {
-            m.insert(x, Subst::Rev, &[i], &[], ExprId(i));
+            m.insert(x, Subst::Rev, &[i], &[], (ExprId(i), 0));
         }
         let halves = [&m.before, &m.last].map(|r| r.table.len());
         assert_eq!(halves, [MOST, 5]);

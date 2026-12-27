@@ -278,7 +278,7 @@ pub(crate) fn reduce<C: ReduceCtx>(
     let mut steps = 0;
     let mut step = |chk: &Checker<'_, C>| {
         if steps > 0 {
-            chk.ctx.called(2 * crate::beats::WHNF_CORE);
+            chk.ctx.called(crate::beats::WHNF_CORE_APP);
         }
         steps += 1;
         steps < STEPS

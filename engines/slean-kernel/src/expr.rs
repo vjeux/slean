@@ -5,7 +5,7 @@
 //! skips subterms whose cached loose bound variable range or flags show that nothing
 //! changes.
 
-use crate::walk::{Memo, Seen, Walk};
+use crate::walk::{Counted, Memo, Remembers, Seen, Walk};
 use slean_base::hash::table::FxHashMap;
 use slean_term::*;
 
@@ -43,7 +43,7 @@ pub(crate) fn replace_rec<T: TermsMut>(
     e: ExprId,
     offset: u32,
     f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
-    cache: &mut Memo<(ExprId, u32)>,
+    cache: &mut impl Remembers<(ExprId, u32)>,
 ) -> ExprId {
     if let Some(r) = f(s, e, offset) {
         return r;
@@ -53,41 +53,33 @@ pub(crate) fn replace_rec<T: TermsMut>(
         return r;
     }
     let v = s.expr_view(e);
-    let r = match v {
+    let made = match v {
         ExprView::App(fun, a) => {
             let f2 = replace_rec(s, fun, offset, f, cache);
             let a2 = replace_rec(s, a, offset, f, cache);
-            if f2 == fun && a2 == a {
-                e
-            } else {
-                rebuild(s, v, &[f2, a2])
-            }
+            (f2 != fun || a2 != a).then(|| rebuild(s, v, &[f2, a2]))
         }
         ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
             let t2 = replace_rec(s, t, offset, f, cache);
             let b2 = replace_rec(s, b, offset + 1, f, cache);
-            if t2 == t && b2 == b {
-                e
-            } else {
-                rebuild(s, v, &[t2, b2])
-            }
+            (t2 != t || b2 != b).then(|| rebuild(s, v, &[t2, b2]))
         }
         ExprView::Let(_, t, val, b, _) => {
             let t2 = replace_rec(s, t, offset, f, cache);
             let v2 = replace_rec(s, val, offset, f, cache);
             let b2 = replace_rec(s, b, offset + 1, f, cache);
-            if t2 == t && v2 == val && b2 == b {
-                e
-            } else {
-                rebuild(s, v, &[t2, v2, b2])
-            }
+            (t2 != t || v2 != val || b2 != b).then(|| rebuild(s, v, &[t2, v2, b2]))
         }
         ExprView::MData(_, x) | ExprView::Proj(_, _, x) => {
             let x2 = replace_rec(s, x, offset, f, cache);
-            if x2 == x { e } else { rebuild(s, v, &[x2]) }
+            (x2 != x).then(|| rebuild(s, v, &[x2]))
         }
-        _ => e,
+        _ => None,
     };
+    if made.is_some() {
+        cache.made(key);
+    }
+    let r = made.unwrap_or(e);
     cache.insert(key, r);
     r
 }
@@ -133,48 +125,64 @@ pub fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> 
     })
 }
 
-/// Replaces loose bound variable `s + i` by `subst[i]` for `i < n`, and lowers the
-/// loose bound variables above them by `n` (Lean's `instantiate(e, s, n, subst)`).
-pub(crate) fn instantiate_from<T: TermsMut>(
+/// `e` with its loose bound variable `i` replaced by `value(i)` for `i < n`, and the loose bound variables above them lowered by
+/// `n`. The number is how many terms Lean's `instantiate` makes of `e`'s parts: one for each that has such a variable and isn't it,
+/// once at each number of binders. (A part that's there as two objects is made twice by Lean's. And what it makes to put a value
+/// under binders isn't counted.)
+fn instantiate<T: TermsMut>(
     st: &mut T,
     e: ExprId,
-    s: u32,
-    subst: &[ExprId],
-) -> ExprId {
-    let n = subst.len() as u32;
-    if n == 0 || s >= st.expr(e).loose_bvar_range() {
-        return e;
-    }
-    replace(st, e, 0, &mut |st, m, off| {
-        let s1 = s.saturating_add(off);
+    n: u32,
+    value: impl Fn(u32) -> ExprId,
+) -> (ExprId, u32) {
+    let mut parts = Counted::new();
+    let put = &mut |st: &mut T, m: ExprId, off: u32| {
         let node = st.expr(m);
-        if s1 >= node.loose_bvar_range() {
+        if off >= node.loose_bvar_range() {
             return Some(m);
         }
-        if let Shape::BVar(vidx) = node.shape()
-            && vidx >= s1
+        if let Shape::BVar(i) = node.shape()
+            && i >= off
         {
-            return Some(if vidx - s1 < n {
-                let v = subst[(vidx - s1) as usize];
-                lift_loose_bvars(st, v, 0, off)
+            return Some(if i - off < n {
+                lift_loose_bvars(st, value(i - off), 0, off)
             } else {
-                st.mk_bvar(vidx - n)
+                st.mk_bvar(i - n)
             });
         }
         None
-    })
+    };
+    let r = replace_rec(st, e, 0, put, &mut parts);
+    (r, parts.count())
 }
 
 /// `instantiate(e, v)` for a single value: bound variable 0 becomes `v`.
 pub fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> ExprId {
-    instantiate_from(st, e, 0, &[v])
+    instantiate1_counted(st, e, v).0
+}
+
+/// [`instantiate1`], and how many terms Lean's makes for it.
+pub fn instantiate1_counted<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> (ExprId, u32) {
+    if st.expr(e).loose_bvar_range() == 0 {
+        return (e, 0);
+    }
+    instantiate(st, e, 1, |_| v)
 }
 
 /// `instantiate_rev(e, subst)`: bound variable `i` becomes `subst[n - 1 - i]`.
 pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
+    instantiate_rev_counted(st, e, subst).0
+}
+
+/// [`instantiate_rev`], and how many terms Lean's makes for it.
+pub fn instantiate_rev_counted<T: TermsMut>(
+    st: &mut T,
+    e: ExprId,
+    subst: &[ExprId],
+) -> (ExprId, u32) {
     let n = subst.len() as u32;
     if n == 0 || st.expr(e).loose_bvar_range() == 0 {
-        return e;
+        return (e, 0);
     }
     // The store keeps the results: the same body is instantiated at the same terms again and
     // again (three calls in four in Mathlib's `Module.FinitePresentation`).
@@ -185,23 +193,7 @@ pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> 
     {
         return r;
     }
-    let r = replace(st, e, 0, &mut |st, m, off| {
-        let node = st.expr(m);
-        if off >= node.loose_bvar_range() {
-            return Some(m);
-        }
-        if let Shape::BVar(vidx) = node.shape()
-            && vidx >= off
-        {
-            return Some(if vidx - off < n {
-                let v = subst[(n - (vidx - off) - 1) as usize];
-                lift_loose_bvars(st, v, 0, off)
-            } else {
-                st.mk_bvar(vidx - n)
-            });
-        }
-        None
-    });
+    let r = instantiate(st, e, n, |i| subst[(n - i - 1) as usize]);
     if let Some(m) = st.subst_memo() {
         m.insert(e, slean_term::Subst::Rev, &raw, &[], r);
     }
@@ -386,6 +378,7 @@ pub fn instantiate_lparams<T: TermsMut>(
     if ps.is_empty() || !st.expr(e).has_level_param() {
         return e;
     }
+    // (Nobody asks how many terms this makes.)
     let kind = slean_term::Subst::LParams(meta);
     let ps_raw: smallvec::SmallVec<[u32; 8]> = ps.iter().map(|p| p.raw()).collect();
     let ls_raw: smallvec::SmallVec<[u32; 8]> = ls.iter().map(|l| l.raw()).collect();
@@ -393,7 +386,7 @@ pub fn instantiate_lparams<T: TermsMut>(
         .subst_memo()
         .and_then(|m| m.get(e, kind, &ps_raw, &ls_raw))
     {
-        return r;
+        return r.0;
     }
     let mut lcache: FxHashMap<u32, LevelsId> = FxHashMap::default();
     let r = replace(st, e, 0, &mut |st, m, _| {
@@ -425,7 +418,7 @@ pub fn instantiate_lparams<T: TermsMut>(
         }
     });
     if let Some(m) = st.subst_memo() {
-        m.insert(e, kind, &ps_raw, &ls_raw, r);
+        m.insert(e, kind, &ps_raw, &ls_raw, (r, 0));
     }
     r
 }
@@ -634,6 +627,66 @@ mod tests {
         let id = b.mk_lam(x, prop, bound, BinderInfo::Default);
         let e = b.mk_app(id, prop);
         assert_eq!(cheap_beta_reduce(&mut b, e), prop);
+    }
+
+    /// spec 001 FR5: the terms that putting values into a term makes, as Lean counts them, are one for each part with a variable that
+    /// is replaced, at each number of binders, and for no part twice: neither in a term of a few parts, whose walk remembers none,
+    /// nor in one of many, nor where the store has the result from before.
+    #[test]
+    fn a_part_is_made_once() {
+        use slean_base::random::Random;
+        let base = slean_term::Store::new().freeze();
+        // The parts with a variable under `off` binders that isn't one of theirs.
+        fn parts<T: Terms>(st: &T, e: ExprId, off: u32, seen: &mut FxHashMap<(ExprId, u32), ()>) {
+            let node = st.expr(e);
+            if off >= node.loose_bvar_range() || seen.contains_key(&(e, off)) {
+                return;
+            }
+            let under = match st.expr_view(e) {
+                ExprView::BVar(_) => return,
+                ExprView::App(f, a) => vec![(f, 0), (a, 0)],
+                ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => vec![(t, 0), (b, 1)],
+                ExprView::Let(_, t, v, b, _) => vec![(t, 0), (v, 0), (b, 1)],
+                ExprView::MData(_, x) | ExprView::Proj(_, _, x) => vec![(x, 0)],
+                _ => vec![],
+            };
+            seen.insert((e, off), ());
+            for (x, more) in under {
+                parts(st, x, off + more, seen);
+            }
+        }
+        let mut sizes = [0; 2];
+        for case in 0..400 {
+            let r = &mut Random::of_case(135, case);
+            let mut st = base.local();
+            let n = st.mk_name_from_dotted("x");
+            let c = st.mk_name_from_dotted("S");
+            let values: Vec<ExprId> = (0..3).map(|i| st.mk_fvar(FVarId(i))).collect();
+            let mut terms = vec![st.mk_sort(LevelId::ZERO)];
+            terms.extend((0..4).map(|i| st.mk_bvar(i)));
+            for _ in 0..r.pick(&[5, 40, 300]) + r.below(20) {
+                let mut some = || *r.pick(&terms[terms.len().saturating_sub(12)..]);
+                let (a, b, c2) = (some(), some(), some());
+                terms.push(match r.below(8u32) {
+                    0 => st.mk_lam(n, a, b, BinderInfo::Default),
+                    1 => st.mk_pi(n, a, b, BinderInfo::Implicit),
+                    2 => st.mk_let(n, a, b, c2, false),
+                    3 => st.mk_proj(c, 0, a),
+                    _ => st.mk_app(a, b),
+                });
+            }
+            let e = *terms.last().expect("there are some");
+            let mut seen = FxHashMap::default();
+            parts(&st, e, 0, &mut seen);
+            let made = seen.len() as u32;
+            sizes[usize::from(made > 64)] += 1;
+            let first = instantiate_rev_counted(&mut st, e, &values);
+            assert_eq!(first.1, made, "case {case}");
+            assert_eq!(instantiate_rev_counted(&mut st, e, &values), first);
+            let one = instantiate1_counted(&mut st, e, values[2]);
+            assert_eq!(one.1, made, "case {case}, one value");
+        }
+        assert!(sizes.iter().all(|&n| n > 100), "{sizes:?}");
     }
 
     /// spec 014 FR15: `expr_eqv` compares `MData` `KVMap` payloads (matching Lean's `expr_eq_fn`),

@@ -216,11 +216,10 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
     let mut elim = Elim {
         xs: xs.iter().filter_map(|&x| lctx_code(chk, x)).collect(),
         memo: Memo::default(),
-        visited: 0,
+        beats: 0,
     };
     let r = elim.elim(chk, e);
-    // spec 001 FR5: Lean's cache of the nodes visited, at two small objects each.
-    chk.ctx.charge_heartbeats(2 * elim.visited);
+    chk.ctx.called(elim.beats);
     r
 }
 
@@ -230,7 +229,8 @@ struct Elim {
     xs: smallvec::SmallVec<[u32; 8]>,
     /// The cache, by the terms' keys ([`crate::structural_key_of`]).
     memo: Memo<ExprId>,
-    visited: u64,
+    /// What Lean's takes (spec 001 FR5), but for `betaRev`.
+    beats: crate::beats::Call,
 }
 
 impl Elim {
@@ -240,6 +240,7 @@ impl Elim {
         }
         let key = crate::structural_key_of(chk, e);
         if let Some(r) = self.memo.get(key) {
+            self.beats += crate::beats::MET_AGAIN;
             return Ok(r);
         }
         let r = self.elim(chk, e)?;
@@ -263,8 +264,9 @@ impl Elim {
 
     /// `e` itself when nothing under it changed.
     fn elim<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-        self.visited += 1;
-        Ok(match chk.st.expr_view(e) {
+        let e_view = chk.st.expr_view(e);
+        self.beats += crate::beats::elim(e_view, chk.st.app_num_args(e));
+        Ok(match e_view {
             ExprView::App(..) | ExprView::MVar(_) => {
                 let mut args = Vec::new();
                 let f = chk.st.app_spine(e, &mut args);
@@ -389,14 +391,16 @@ impl Elim {
             };
             vars.push(x.into());
         }
+        let after = d.lctx.iter().skip_while(|k| **k != codes[0]).count();
+        self.beats += crate::beats::elim_mvar(xs.len(), after - xs.len());
         let lctx = d.lctx.without(&codes);
         let mut under = Elim {
             xs: codes,
             memo: Memo::default(),
-            visited: 0,
+            beats: 0,
         };
         let ty = under.aux_mvar_type(chk, &xs, &vars, kind, d.ty)?;
-        self.visited += under.visited;
+        self.beats += under.beats;
         // `mkMVarApp`: a `let` variable is an argument of a synthetic opaque one only.
         let applied = xs.iter().zip(&vars);
         let applied =

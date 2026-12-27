@@ -19,6 +19,8 @@ pub(crate) fn kind_in_view(env: &LeanEnvironment, name: &Name) -> Option<Constan
 pub(crate) enum CoreStep {
     /// Nothing, whatever the arguments are.
     Stays,
+    /// The same, of a definition, once it's known that it's no auxiliary one.
+    Definition,
     /// `reduceMatcher?`
     Matcher,
     /// `reduceRec`
@@ -46,13 +48,10 @@ pub(crate) fn core_step(
         Some(ConstantKind::Recursor) => CoreStep::Rec,
         Some(ConstantKind::Quot) => CoreStep::Quot,
         Some(ConstantKind::Defn) if aux_def() => CoreStep::AuxDef,
+        Some(ConstantKind::Defn) => CoreStep::Definition,
         Some(ConstantKind::Axiom) => CoreStep::Axiom,
         Some(
-            ConstantKind::Defn
-            | ConstantKind::Thm
-            | ConstantKind::Opaque
-            | ConstantKind::Induct
-            | ConstantKind::Ctor,
+            ConstantKind::Thm | ConstantKind::Opaque | ConstantKind::Induct | ConstantKind::Ctor,
         )
         | None => CoreStep::Stays,
     }
@@ -124,7 +123,7 @@ mod tests {
         let step = |kind, matcher, aux| core_step(kind, || matcher, || aux);
         let kinds = [
             (None, CoreStep::Stays),
-            (Some(ConstantKind::Defn), CoreStep::Stays),
+            (Some(ConstantKind::Defn), CoreStep::Definition),
             (Some(ConstantKind::Thm), CoreStep::Stays),
             (Some(ConstantKind::Opaque), CoreStep::Stays),
             (Some(ConstantKind::Induct), CoreStep::Stays),
