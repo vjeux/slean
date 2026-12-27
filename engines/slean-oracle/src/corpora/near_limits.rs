@@ -3,9 +3,9 @@
 //! that nobody knows, and the next project that has such a step near its limit doesn't build. With the usual limits all of Mathlib builds, and
 //! nothing says so. (Dec 27: at a quarter stock Lean refuses 67 of Mathlib's 8,713 files, slean 16 of these, and none alone.)
 //!
-//! `data/near-limits/<version>.txt` has the files that slean refuses there, too, for the Mathlib of a version of Lean: one directory for all, on
-//! each branch. One that isn't on it and that slean refuses got dearer, whatever stock Lean does with it: so a step back shows while everything still
-//! builds. (Between 1.21.0 and 1.23.0 a project's 1,708 files refused at a quarter went from 36 to 75, and no check said it.) A run writes the list
+//! `data/near-limits.txt` has the files that slean refuses there, too, a list for each version of Lean and its Mathlib, the same file on every
+//! branch. One that isn't on it and that slean refuses got dearer, whatever stock Lean does with it: so a step back shows while everything still
+//! builds. (Between 1.21.0 and 1.23.0 a project's 1,708 files refused at a quarter went from 36 to 75, and no check said it.) A run writes the file
 //! that it would have wanted, so that a new line is a look at what differs.
 //!
 //! Slean is asked first, and stock Lean only where slean refuses: what it says of the others decides nothing, and it takes longer for all of them
@@ -37,25 +37,25 @@ const MATHLIB: [&str; 3] = [
     "-DmaxSynthPendingDepth=3",
 ];
 
-/// The files that slean refuses at these limits, by the version of Lean: a module a line, behind `#` why.
-const REFUSED: [(&str, &str); 5] = [
-    ("4.33.1", include_str!("../../data/near-limits/4.33.1.txt")),
-    ("4.34.1", include_str!("../../data/near-limits/4.34.1.txt")),
-    ("4.35.0", include_str!("../../data/near-limits/4.35.0.txt")),
-    ("4.36.0", include_str!("../../data/near-limits/4.36.0.txt")),
-    ("4.37.0", include_str!("../../data/near-limits/4.37.0.txt")),
-];
+/// The files that slean refuses at these limits: under a line `== <version of Lean>` a module a line, behind `#` why.
+const REFUSED: &str = include_str!("../../data/near-limits.txt");
 
-/// This version's list.
-fn refused() -> &'static str {
+/// This version's list, with what stands before it and behind it in the whole file.
+fn own(all: &str) -> [&str; 3] {
     let version = slean_base::lean_release::ANSWERS_AS;
-    let own = REFUSED.iter().find(|(v, _)| *v == version);
-    own.map_or_else(|| panic!("no data/near-limits/{version}.txt"), |(_, l)| l)
+    let line = format!("\n== {version}\n");
+    let at = all.find(&line);
+    let from = at.unwrap_or_else(|| panic!("data/near-limits.txt has no list for {version}"));
+    let from = from + line.len();
+    let to = all[from - 1..]
+        .find("\n== ")
+        .map_or(all.len(), |i| from + i);
+    [&all[..from], &all[from..to], &all[to..]]
 }
 
 /// The first word of a list's line, if it has one.
-fn listed(list: &'static str) -> impl Iterator<Item = &'static str> {
-    let entry = |line: &'static str| line.split('#').next()?.split_whitespace().next();
+fn listed(list: &str) -> impl Iterator<Item = &str> {
+    let entry = |line| str::split(line, '#').next()?.split_whitespace().next();
     list.lines().filter_map(entry)
 }
 
@@ -69,9 +69,9 @@ fn took(end: Exit) -> Option<bool> {
 }
 
 /// What's said of a file that slean takes and that the list has, and of one that it refuses and that the list hasn't.
-const TAKES_IT: &str = "slean takes it now: take it off data/near-limits/";
+const TAKES_IT: &str = "slean takes it now: take it off data/near-limits.txt";
 const DEARER: &str = "slean took it with a quarter of the limits, and doesn't any more (stock Lean doesn't either). Where that's meant, a line of \
-                      data/near-limits/ says why";
+                      data/near-limits.txt says why";
 
 /// What an item comes to, and what's to say of it: `known` where slean refuses it and the list says so. `reference` is stock Lean's end, which is
 /// asked for only where slean refuses the file.
@@ -104,7 +104,7 @@ pub(crate) fn judge(
     slean: Exit,
     reference: impl FnOnce() -> Result<Exit, String>,
 ) -> Result<(Status, Option<&'static str>), String> {
-    judged(slean, listed(refused()).any(|m| m == id), reference)
+    judged(slean, listed(own(REFUSED)[1]).any(|m| m == id), reference)
 }
 
 /// The list with which `results` would be right but for what slean alone refuses: `list` without what slean takes now, and with what got dearer.
@@ -136,21 +136,22 @@ fn wanted(list: &str, results: &[ItemResult]) -> String {
     out
 }
 
-/// Writes the list that `results`, of this corpus, would have wanted into `reports` where that's another one, and says so.
+/// Writes `data/near-limits.txt` into `reports` as `results`, of this corpus, would have wanted it, where that's another one, and says so.
 pub(crate) fn write_wanted(
     reports: &Path,
     results: &[ItemResult],
 ) -> Result<Option<String>, String> {
-    let (list, version) = (refused(), slean_base::lean_release::ANSWERS_AS);
+    let [before, list, behind] = own(REFUSED);
     let wanted = wanted(list, results);
     if wanted == list {
         return Ok(None);
     }
-    let to = reports.join(format!("near-limits-{version}.txt"));
+    let to = reports.join("near-limits.txt");
     std::fs::create_dir_all(reports).map_err(|e| format!("{}: {e}", reports.display()))?;
-    std::fs::write(&to, wanted).map_err(|e| format!("{}: {e}", to.display()))?;
+    std::fs::write(&to, [before, &wanted, behind].concat())
+        .map_err(|e| format!("{}: {e}", to.display()))?;
     Ok(Some(format!(
-        "data/near-limits/{version}.txt as this run would have it: {}",
+        "data/near-limits.txt as this run would have it: {}",
         to.display()
     )))
 }
@@ -260,10 +261,18 @@ mod tests {
         }
         let list = "# why\nMathlib.A  # so\n\nMathlib.B\n";
         assert_eq!(listed(list).collect::<Vec<_>>(), ["Mathlib.A", "Mathlib.B"]);
-        for (_, list) in REFUSED {
-            assert!(listed(list).all(|m| m.starts_with("Mathlib.")));
+        // Each version's list is found by itself, the last one too, and holds modules alone, in their order.
+        let [before, list, behind] = own(REFUSED);
+        assert_eq!([before, list, behind].concat(), REFUSED);
+        assert!(before.starts_with("# ") && listed(list).count() > 5);
+        let lists: Vec<&str> = REFUSED.split("\n== ").skip(1).collect();
+        assert!(lists.len() >= 5);
+        for of in lists {
+            let (_, list) = of.split_once('\n').unwrap();
+            let list: Vec<&str> = listed(list).collect();
+            assert!(list.iter().all(|m| m.starts_with("Mathlib.")), "{list:?}");
+            assert!(list.is_sorted_by(|a, b| a < b), "{list:?}");
         }
-        assert!(listed(refused()).count() > 5);
     }
 
     /// spec 040 FR132: a run says which list it would have wanted: what slean takes goes, what got dearer comes, each at its place and with what was
