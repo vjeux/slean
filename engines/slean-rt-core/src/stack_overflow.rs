@@ -39,7 +39,22 @@ pub(crate) fn note_stack() {
     });
 }
 
-/// The stack that the calling thread runs on.
+/// What was noted of the calling thread's stack while it ran on that, by [`note_stack`] or by whoever started the thread. For a signal handler, which
+/// runs on a stack of its own: nothing here goes by where that one is.
+#[cfg(unix)]
+fn known_stack() -> Option<Stack> {
+    let noted = STACK.try_with(core::cell::Cell::get).ok()?;
+    if noted.low != 0 {
+        return Some(noted);
+    }
+    Some(Stack {
+        low: slean_base::stack::noted_end()?,
+        said: true,
+        first: slean_base::stack::noted_first()?,
+    })
+}
+
+/// The stack that the calling thread runs on. (Not for a signal handler: [`known_stack`].)
 #[cfg(unix)]
 pub(crate) fn noted_stack() -> Stack {
     if STACK.get().low == 0 {
@@ -150,11 +165,11 @@ const KEPT: usize = 64 * 1024;
 /// in a signal handler.
 #[cfg(target_os = "linux")]
 pub(crate) fn give_back_stack() {
-    let Ok(Stack {
+    let Some(Stack {
         low,
         first,
         said: true,
-    }) = STACK.try_with(core::cell::Cell::get)
+    }) = known_stack()
     else {
         return;
     };
@@ -316,7 +331,8 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
     // (integers, a signal mask, a handler address) is a valid value.
     unsafe {
         if let Some(low) = stack_that_ends_at((*info).si_addr().addr()) {
-            let deep = DeepRecursion::at(low, noted_stack().first);
+            // (where nobody noted the stack nobody can say how far up it may be read)
+            let deep = DeepRecursion::at(low, known_stack().map_or(low, |on| on.first));
             // spec 044 FR10: in a session, only the session ends
             let ends_alone = !crate::stop::in_system_code(stopped_at(context));
             if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {

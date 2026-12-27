@@ -42,7 +42,8 @@ pub fn exempt<R>(f: impl FnOnce() -> R) -> R {
 pub fn lent<R>(f: impl FnOnce() -> R) -> impl FnOnce() -> R {
     let ours = EXEMPT.with(|e| e.get());
     move || {
-        let _signals = slean_os::SignalStack::new();
+        // (std's own size, which these threads have: the system says where a stack ends, this is for where it doesn't)
+        let _signals = crate::stack::started_with(2 << 20);
         if ours { exempt(f) } else { f() }
     }
 }
