@@ -33,11 +33,11 @@ The functions that this is about, as they were when it was last read against the
 | `change` | `engines/slean-rt-core/src/task.rs` `State::change` | `6a8f395e` |
 | `turnOf` | `engines/slean-rt-core/src/task.rs` `OfSession::turn` | `27c6b85a` |
 | `turnOf` | `engines/slean-rt-core/src/task.rs` `OfSession::has_worker_left` | `7819f88d` |
-| `behind`, `change` | `engines/slean-rt-core/src/task.rs` `State::queue` | `b7692563` |
+| `behind`, `change` | `engines/slean-rt-core/src/task.rs` `State::queue` | `3de518f9` |
 | `change`, `forget` | `engines/slean-rt-core/src/task.rs` `State::count` | `3ea5f54c` |
-| `change` | `engines/slean-rt-core/src/task.rs` `State::take` | `20d1f43e` |
-| `change` | `engines/slean-rt-core/src/task.rs` `State::end_lines` | `dba66402` |
-| `forget` | `engines/slean-rt-core/src/task.rs` `State::session_ends` | `fc1edbb8` |
+| `change` | `engines/slean-rt-core/src/task.rs` `State::take` | `ab7f455e` |
+| `change` | `engines/slean-rt-core/src/task.rs` `State::end_lines` | `da2b2c2f` |
+| `forget`, `change` | `engines/slean-rt-core/src/task.rs` `State::session_ends` | `0069a853` |
 | `first_is_the_next` | `engines/slean-rt-core/src/task.rs` `State::first_of` | `e4186f26` |
 -/
 

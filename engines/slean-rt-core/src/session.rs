@@ -14,7 +14,7 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
-pub use crate::ended::{free_one as free_an_ended_session, on_session_end};
+pub use crate::ended::{free_elsewhere, free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
 use slean_base::file::Place;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
@@ -216,6 +216,8 @@ pub struct Session {
     files: [AtomicUsize; 3],
     /// What runs of the session's work, and whether its run is over ([`Session::end`]).
     life: Mutex<Life>,
+    /// [`Life::ended`], for whoever has the task manager's lock, with which it's written.
+    ended: AtomicBool,
     /// Signalled when none of the session's tasks is queued or runs any more.
     idle: slean_base::sync::Condvar,
     /// The references handed to the session ([`hold`]), released when it ends.
@@ -303,6 +305,7 @@ impl Session {
                 AtomicUsize::new(0),
             ],
             life: Mutex::new(Life::default()),
+            ended: AtomicBool::new(false),
             idle: slean_base::sync::Condvar::new(),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
@@ -473,6 +476,7 @@ impl Session {
         if std::mem::replace(&mut life.ended, true) {
             return None;
         }
+        self.ended.store(true, Ordering::Relaxed);
         if life.active > 0 {
             LEFT_OVER.fetch_add(1, Ordering::AcqRel);
         }
@@ -537,9 +541,9 @@ impl Session {
         life.active == 0 && !life.run && !self.stop.stuck()
     }
 
-    /// Whether the session ended ([`Session::set_ended`]).
+    /// Whether the session ended ([`Session::set_ended`]), asked with the task manager's lock held.
     pub(crate) fn has_ended(&self) -> bool {
-        lock(&self.life).ended
+        self.ended.load(Ordering::Relaxed)
     }
 
     /// Whether any of the session's tasks is queued or runs.
