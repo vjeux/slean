@@ -10,9 +10,9 @@ the cosequences of any quotients make a matrix of determinant ±1 (`start_det`),
 are computed exactly, with a carry that may be below 0 and that an `i128` holds, or said to be below 0 (`applyInto_right`); and a step is taken only
 where both numbers get smaller, the larger first, so that the loop ends (`lehmerLoop_right`). Which quotients the top limbs give, and where they
 stop, is `lehmer_simulate`'s, and isn't asked for here: `qs` stands for it (the code takes none that makes an entry `2^63` or more, `Lehmer::step`).
-Nor is the order in which the two come out: the larger is put first. A division where they give none, and the half-gcds' rounds for numbers of
-1,500 limbs and more, are taken for what they are (`gcdBy_right`'s `hgcd`: each round's matrix is a product of division steps, checked modulo a
-prime).
+Nor is the order in which the two come out: the larger is put first. A division where they give none is taken for what it is; the half-gcds'
+rounds for numbers of 1,500 limbs and more come in as `gcdBy_right`'s `hgcd`, with what `HalfGcd.lean` proves of them (`halfGcds_right`,
+`gcdMag_proved`).
 
 | here | in the code | as read |
 |---|---|---|
@@ -401,8 +401,8 @@ theorem gcdTail_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {x y : 
     show gcdTwoWords _ _ = _
     exact gcdTwoWords_right (value_lt_pow (n := 2) hx.1 (by omega)) (value_lt_pow (n := 2) hy.1 (by simp))
 
-/-- `gcd_by`: the larger one first; the half-gcds' rounds for numbers of 1,500 limbs and more (`hgcd`, taken: each round is a matrix of determinant
-±1 that's checked modulo a prime, and a division); Lehmer's steps; and what's left. -/
+/-- `gcd_by`: the larger one first; the half-gcds' rounds for numbers of 1,500 limbs and more (`hgcd`: `halfGcds` in `HalfGcd.lean`, which proves
+`gcdBy_right`'s `hh` of them); Lehmer's steps; and what's left. -/
 def gcdBy (qs : List Nat → List Nat → List Nat) (hgcd : List Nat → List Nat → List Nat × List Nat) (rest : List Nat → Nat → Nat) (a b : List Nat) :
     Nat :=
   let (x, y) := if value (2 ^ 64) b ≤ value (2 ^ 64) a then (a, b) else (b, a)
@@ -410,7 +410,8 @@ def gcdBy (qs : List Nat → List Nat → List Nat) (hgcd : List Nat → List Na
   let r := lehmerLoop qs (value (2 ^ 64) x + value (2 ^ 64) y + 1) x y
   gcdTail rest r.1 r.2
 
-/-- **`gcd_by` is `Nat.gcd`**, whatever quotients the top limbs give, with the half-gcds' rounds taken for what they are. -/
+/-- **`gcd_by` is `Nat.gcd`**, whatever quotients the top limbs give, for half-gcds' rounds that keep the gcd (`hh`; `HalfGcd.lean` proves it of
+`half_gcds`). -/
 theorem gcdBy_right (qs : List Nat → List Nat → List Nat) {hgcd : List Nat → List Nat → List Nat × List Nat} {rest : List Nat → Nat → Nat}
     (hr : Rest rest) (hh : ∀ x y, Held (2 ^ 64) x → Held (2 ^ 64) y → value (2 ^ 64) y ≤ value (2 ^ 64) x →
       Nat.gcd (value (2 ^ 64) (hgcd x y).1) (value (2 ^ 64) (hgcd x y).2) = Nat.gcd (value (2 ^ 64) x) (value (2 ^ 64) y)
