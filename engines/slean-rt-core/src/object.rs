@@ -583,8 +583,10 @@ pub unsafe extern "C-unwind" fn lean_inc_ref_huge_n(o: *mut lean_object, mut n: 
 
 /// spec 010 FR1: the release of an object's last single-threaded reference or of a
 /// multi-threaded one. A multi-threaded release that is not the last (most of them: 3.5 M of 6.5 M
-/// calls compiling `Mathlib.Algebra.Group.Basic`) returns without having saved a register: freeing,
-/// and the census, are calls of their own.
+/// calls compiling `Mathlib.Algebra.Group.Basic`) returns without having saved a register: freeing
+/// what an object alone reaches, and the census, are calls of their own. So does the release of a
+/// constructor that alone reaches nothing (FR29): a boxed number, a pair of things that others hold,
+/// too. It's freed here, without the worklist.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_dec_ref_cold(o: *mut lean_object) {
     // SAFETY: O3, O4: `o` is freed only when this release took its count to zero (exclusive, or
@@ -606,7 +608,22 @@ pub unsafe extern "C-unwind" fn lean_dec_ref_cold(o: *mut lean_object) {
         } else if crate::rc_census::on() {
             return census_release(o, None);
         }
-        del(o)
+        if lean_ptr_tag(o) > LeanMaxCtorTag {
+            return del(o);
+        }
+        let it = lean_ctor_obj_cptr(o);
+        for i in 0..lean_ctor_num_objs(o) as usize {
+            let field = *it.add(i);
+            if lean_is_scalar(field) {
+                continue;
+            }
+            match lean_internal_get_rc(field) {
+                0 => {}
+                rc if rc > 1 => lean_internal_set_rc(field, rc - 1),
+                _ => return del_from(o, i),
+            }
+        }
+        lean_free_small_object(o)
     }
 }
 
@@ -641,10 +658,37 @@ unsafe fn census_release(o: *mut lean_object, mt: Option<bool>) {
 /// # Safety
 /// `o` is dead: its last reference was released.
 #[inline(never)]
-unsafe fn del(mut o: *mut lean_object) {
-    // SAFETY: O4: `o` is dead (the caller's contract); the worklist frees what it reaches.
+unsafe fn del(o: *mut lean_object) {
+    // SAFETY: the caller's contract.
+    unsafe { del_all(o, core::ptr::null_mut()) }
+}
+
+/// [`del`] of the constructor `o`, whose first `from` objects are released.
+#[inline(never)]
+unsafe fn del_from(o: *mut lean_object, from: usize) {
+    // SAFETY: O4: `o` is dead (the caller's contract); each of its other objects is released once.
     unsafe {
         let mut todo: *mut lean_object = core::ptr::null_mut();
+        let it = lean_ctor_obj_cptr(o);
+        for i in from..lean_ctor_num_objs(o) as usize {
+            dec_todo(*it.add(i), &mut todo);
+        }
+        lean_free_small_object(o);
+        if !todo.is_null() {
+            let next = get_next(todo);
+            del_all(todo, next);
+        }
+    }
+}
+
+/// Frees `o`, what's on the worklist `todo`, and what they alone reached.
+///
+/// # Safety
+/// They are dead.
+#[inline(always)]
+unsafe fn del_all(mut o: *mut lean_object, mut todo: *mut lean_object) {
+    // SAFETY: O4: they are dead (the caller's contract); the worklist frees what they reach.
+    unsafe {
         loop {
             todo = lean_del_core(o, todo);
             if todo.is_null() {
