@@ -12,7 +12,7 @@ use lean_types::OptionApi as _;
 use lean_types::init::data::string::defs::Slice;
 use slean_base::mag::{
     add_mag_into, and_mag_into, apart, bit_length, cmp_mag, div_mag_into, div_room,
-    divrem_mag_into, exact_mag_into, gcd_mag, gcd_wide, gcd_words, in_room, log2_exact,
+    divrem_mag_into, exact_mag_into, gcd_limb, gcd_mag, gcd_wide, in_room, log2_exact,
     low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_room, rem_mag_into, shl_mag_into,
     shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal,
     try_sub_mag_into, wide_mag, xor_mag_into,
@@ -580,9 +580,15 @@ pub fn powmod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
 
 /// `Nat.gcd a b` (`lean_nat_gcd`).
 pub fn gcd(a: &Nat, b: &Nat) -> Nat {
-    if let (Some(x), Some(y)) = (a.to_small(), b.to_small()) {
-        return Nat::small(gcd_words(x as u128, y as u128) as usize);
+    match (a.to_small(), b.to_small()) {
+        (Some(x), Some(y)) => Nat::small(gcd_limb(x as u64, y as u64) as usize),
+        _ => gcd_of_long(a, b),
     }
+}
+
+/// [`gcd`] where one of the numbers is an object. (Out of line, so that two small ones have no frame of its size on the stack.)
+#[inline(never)]
+fn gcd_of_long(a: &Nat, b: &Nat) -> Nat {
     let (x, y) = (mag(a), mag(b));
     if let Some(g) = gcd_wide(&x, &y) {
         // (two words at most: no room of its own)
@@ -894,12 +900,18 @@ fn int_cmp(a: &Int, b: &Int) -> Ordering {
 
 /// `a ≤ b` when one of them is big (`lean_int_big_le`).
 pub fn int_big_le(a: &Int, b: &Int) -> bool {
-    int_cmp(a, b) != Ordering::Greater
+    match (wide(a), wide(b)) {
+        (Some(a), Some(b)) => a <= b,
+        _ => int_cmp(a, b) != Ordering::Greater,
+    }
 }
 
 /// `a < b` when one of them is big (`lean_int_big_lt`).
 pub fn int_big_lt(a: &Int, b: &Int) -> bool {
-    int_cmp(a, b) == Ordering::Less
+    match (wide(a), wide(b)) {
+        (Some(a), Some(b)) => a < b,
+        _ => int_cmp(a, b) == Ordering::Less,
+    }
 }
 
 /// `0 ≤ a` for a big `a` (`lean_int_big_nonneg`).
@@ -1450,6 +1462,15 @@ mod tests {
                     assert_eq!(Natural::from(&whole(&m, &n)), digits, "{x} {name} {y}");
                 }
             }
+            let both = wide(&a).zip(wide(&b));
+            for (name, is, whole, digits) in [
+                ("le", both.map(|(a, b)| a <= b), int_big_le(&a, &b), x <= y),
+                ("lt", both.map(|(a, b)| a < b), int_big_lt(&a, &b), x < y),
+            ] {
+                let said = is.map_or("-".into(), |is| is.to_string());
+                writeln!(trace, "{name},{},{},{said}", told(&a), told(&b)).unwrap();
+                assert_eq!(whole, digits, "{x} {name} {y}");
+            }
         }
         let (theorems, said) = slean_test_env::tied("wide-ints", &trace);
         // (none but the three, which not every one of them needs)
@@ -1459,7 +1480,7 @@ mod tests {
             axioms.all(|a| ["propext", "Classical.choice", "Quot.sound"].contains(&a))
         };
         assert!(
-            theorems.len() == 6 && theorems.iter().all(standard),
+            theorems.len() == 7 && theorems.iter().all(standard),
             "{theorems:?}"
         );
         println!("{said}without room, with it: {room:?}");
