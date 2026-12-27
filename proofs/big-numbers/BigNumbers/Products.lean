@@ -924,6 +924,7 @@ structure Limits where
   toom6 : Nat
   toom6Square : Nat
   toom42 : Nat
+  toom32 : Nat
   rows : Nat
 
 /-- `times_limb`'s loop: each limb's product with the high half of the one before; the low half is the answer's limb, the high half goes on. -/
