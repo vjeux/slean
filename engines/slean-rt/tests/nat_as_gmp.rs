@@ -24,6 +24,7 @@ struct Mpz {
 
 type Of = unsafe extern "C" fn(*mut Mpz);
 type OfTwo = unsafe extern "C" fn(*mut Mpz, *const Mpz, *const Mpz);
+type OfThree = unsafe extern "C" fn(*mut Mpz, *const Mpz, *const Mpz, *const Mpz);
 type OfWord = unsafe extern "C" fn(*mut Mpz, *const Mpz, u64);
 
 macro_rules! gmp {
@@ -67,6 +68,7 @@ gmp! {
     shl: OfWord = c"__gmpz_mul_2exp",
     shr: OfWord = c"__gmpz_tdiv_q_2exp",
     pow: OfWord = c"__gmpz_pow_ui",
+    powm: OfThree = c"__gmpz_powm",
     cmp: unsafe extern "C" fn(*const Mpz, *const Mpz) -> c_int = c"__gmpz_cmp",
     digits: unsafe extern "C" fn(*const Mpz, c_int) -> usize = c"__gmpz_sizeinbase",
     get_str: unsafe extern "C" fn(*mut c_char, c_int, *const Mpz) -> *mut c_char = c"__gmpz_get_str",
@@ -371,7 +373,37 @@ fn quotients_are_gmps() {
     }
 }
 
-/// [`numbers_are_gmps`] and [`quotients_are_gmps`] for as long as one lets it run, and longer numbers among them.
+/// A number of `n` limbs to the power of one of `k`, modulo one of `m` limbs above 0, odd or even, beside GMP.
+fn power(gmp: &Gmp, r: &mut Random, n: usize, k: usize, m: usize) {
+    let mut modulus = limbs(r, m);
+    // (mostly odd: that's where most of the ways are)
+    modulus[0] |= u64::from(r.chance(3, 4));
+    let [x, e, y] = [limbs(r, n), limbs(r, k), modulus].map(Natural::from_limbs);
+    let [a, b, c] = [&x, &e, &y].map(|x| gmp.number(&x.clone().into()));
+    // SAFETY: four numbers that `init` made, the last of them above 0.
+    let right = gmp.made(|z| unsafe { (gmp.powm)(z, &a.1, &b.1, &c.1) });
+    let [p, q, s] = [&x, &e, &y].map(Nat::from);
+    assert!(
+        Natural::from(&n::powmod(&p, &q, &s)) == right.value().to_natural(),
+        "{x:?} ^ {e:?} % {y:?}"
+    );
+}
+
+/// spec 010 FR2: powers modulo a number are GMP's, for moduli of every length to 12 limbs, where most lengths have code of their own, and of some lengths
+/// to 80.
+#[test]
+fn powers_modulo_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..12_000 {
+        let r = &mut Random::of_case(7, case);
+        let most = if r.chance(1, 20) { 80 } else { 12 };
+        let m = 1 + r.below(most);
+        let (n, k) = (1 + r.below(2 * m), 1 + r.below(3));
+        power(&gmp, r, n, k, m);
+    }
+}
+
+/// [`numbers_are_gmps`], [`quotients_are_gmps`] and [`powers_modulo_are_gmps`] for as long as one lets it run, and longer numbers among them.
 #[test]
 #[ignore = "runs until it's stopped"]
 fn numbers_are_gmps_for_long() {
@@ -390,6 +422,8 @@ fn numbers_are_gmps_for_long() {
         compare(&gmp, r, n, m);
         let (k, m) = (length(r), length(r));
         divide(&gmp, r, k.max(1), m.max(1));
+        let (n, k, m) = (length(r), 1 + r.below(3), length(r));
+        power(&gmp, r, n.max(1), k, m.max(1));
         if case % 100_000 == 0 {
             println!("{case} pairs, from {seed}: none differs");
         }
