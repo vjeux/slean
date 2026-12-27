@@ -61,8 +61,11 @@ pub fn get_ext_theorems(m: &mut MetaM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> 
 
 /// `d.eraseCore declName`: `declName` added to the erased set.
 pub fn ext_theorems_erase_core(d: ExtTheorems, decl_name: Name) -> ExtTheorems {
-    let erased = erased(&d).clone().insert(decl_name);
-    d.with_erased(erased.into_obj())
+    d.update_erased(|erased| {
+        PersistentHashSet::<Name>::from_obj(erased)
+            .insert(decl_name)
+            .into_obj()
+    })
 }
 
 /// `d.contains declName`: some `@[ext]` theorem of the tree is `declName`, and it is not erased.

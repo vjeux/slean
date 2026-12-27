@@ -21,21 +21,15 @@ static CLASS_DEFAULT: lean_obj::LeanLazy<Obj> =
 /// `ClassState.addEntry s entry`.
 #[lean_obj::lean_export("Lean.ClassState.addEntry")]
 pub fn class_state_add_entry(s: ClassState, entry: ClassEntry) -> ClassState {
-    let out = s
-        .out_param_map()
-        .clone()
-        .insert(entry.name().clone(), entry.out_params().clone());
-    let lvl = s
-        .out_level_param_map()
-        .clone()
-        .insert(entry.name().clone(), entry.out_level_params().clone());
-    s.with_out_param_map(out).with_out_level_param_map(lvl)
+    s.update_out_param_map(|map| map.insert(entry.name().clone(), entry.out_params().clone()))
+        .update_out_level_param_map(|map| {
+            map.insert(entry.name().clone(), entry.out_level_params().clone())
+        })
 }
 /// `ClassState.switch s`: both maps into their persistent stage.
 pub fn class_state_switch(s: ClassState) -> ClassState {
-    let out = s.out_param_map().clone().switch();
-    let lvl = s.out_level_param_map().clone().switch();
-    s.with_out_param_map(out).with_out_level_param_map(lvl)
+    s.update_out_param_map(SMapExt::switch)
+        .update_out_level_param_map(SMapExt::switch)
 }
 /// `classExtension.getState env`.
 fn class_state(env: &LeanEnvironment) -> ClassState {

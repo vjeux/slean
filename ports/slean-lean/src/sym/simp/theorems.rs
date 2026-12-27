@@ -318,9 +318,9 @@ pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
     use lean_types::lean::meta::sym::simp::theorems::{TheoremApi, TheoremsApi};
     let inst = lean_types::init::prelude::BEq::from_obj(inst_beq_theorem());
     let p = thm.pattern().clone();
-    let d =
-        crate::sym::simp::discr_tree::insert_pattern(inst, erase(thms.thms()), p, thm.into_obj());
-    Theorems::mk(DiscrTree::from_obj(d.into_obj()))
+    let tree = DiscrTree::<Obj>::from_obj(thms.into_thms().into_obj());
+    let tree = crate::sym::simp::discr_tree::insert_pattern(inst, tree, p, thm.into_obj());
+    Theorems::mk(DiscrTree::from_obj(tree.into_obj()))
 }
 
 /// `ext.getTheorems`: the extension's theorems in the current environment.

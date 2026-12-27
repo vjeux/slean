@@ -1182,13 +1182,14 @@ pub fn do_spec_theorems_insert(
         DO_INST_BEQ_SPEC_THEOREM_V.get().clone(),
     );
     let keys = e.keys().clone();
-    let specs = lean_obj::retype(crate::meta::discr_tree::basic::exports::insert_key_value(
-        lean_obj::retype(beq),
-        lean_obj::retype(d.specs().clone()),
-        keys,
-        lean_obj::Value::into_obj(e),
-    ));
-    d.with_specs(specs)
+    d.update_specs(|specs| {
+        lean_obj::retype(crate::meta::discr_tree::basic::exports::insert_key_value(
+            lean_obj::retype(beq),
+            lean_obj::retype(specs),
+            keys,
+            lean_obj::Value::into_obj(e),
+        ))
+    })
 }
 
 /// The legacy `SpecTheorems.isErased d thmId`: `d.erased.contains thmId`.
@@ -1209,11 +1210,12 @@ pub fn do_spec_theorems_erase(
     thm_id: DoSpecAttrSpecProof,
 ) -> DoSpecAttrSpecTheorems {
     use slean_rt::containers::phash_set::PersistentHashSetExt;
-    let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-        DoSpecAttrSpecProof,
-    >::from_obj(d.erased().clone())
-    .insert(thm_id);
-    d.with_erased(erased.into_obj())
+    d.update_erased(|erased| {
+        let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+            DoSpecAttrSpecProof,
+        >::from_obj(erased);
+        erased.insert(thm_id).into_obj()
+    })
 }
 
 /// `SpecTheorems.insert d e`: `e` under its pattern.
@@ -1222,11 +1224,14 @@ pub fn spec_theorems_insert(
     d: InternalSpecAttrSpecTheorems,
     e: InternalSpecAttrSpecTheorem,
 ) -> InternalSpecAttrSpecTheorems {
-    let specs_obj = DiscrTree::<lean_obj::Obj>::from_obj(d.specs().clone().into_obj());
     let pattern = e.pattern().clone();
     let beq = lean_types::init::prelude::BEq::<lean_obj::Obj>::from_obj(inst_beq_spec_theorem());
-    let specs = crate::sym::simp::discr_tree::insert_pattern(beq, specs_obj, pattern, e.into_obj());
-    d.with_specs(DiscrTree::from_obj(specs.into_obj()))
+    let e = e.into_obj();
+    d.update_specs(|specs| {
+        let specs = DiscrTree::<lean_obj::Obj>::from_obj(specs.into_obj());
+        let specs = crate::sym::simp::discr_tree::insert_pattern(beq, specs, pattern, e);
+        DiscrTree::from_obj(specs.into_obj())
+    })
 }
 
 /// `SpecTheorems.isErased d thmId`: `d.erased.contains thmId`.
@@ -1245,11 +1250,12 @@ pub fn spec_theorems_erase(
     thm_id: InternalSpecAttrSpecProof,
 ) -> InternalSpecAttrSpecTheorems {
     use slean_rt::containers::phash_set::PersistentHashSetExt;
-    let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-        InternalSpecAttrSpecProof,
-    >::from_obj(d.erased().clone())
-    .insert(thm_id);
-    d.with_erased(erased.into_obj())
+    d.update_erased(|erased| {
+        let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+            InternalSpecAttrSpecProof,
+        >::from_obj(erased);
+        erased.insert(thm_id).into_obj()
+    })
 }
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).

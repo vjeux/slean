@@ -136,10 +136,10 @@ pub fn se_export_entries_ex_l(zero: Obj, _env: &Obj, s: &Obj) -> Obj {
     "_private.Lean.Structure.0.Lean.initFn._lam_3._@.Lean.Structure.2533181092._hygCtx._hyg.2"
 )]
 pub fn se_add_entry_l(unit: Obj, s: Obj, e: Obj) -> Obj {
-    let s = Prod::<Obj, Obj>::from_obj(s);
+    let (_, map) = Prod::<Obj, Map>::from_obj(s).into_pair();
     let e = StructureInfo::from_obj(e);
-    let map = Map::from_obj(s.snd().clone()).insert(e.struct_name().clone(), e);
-    Prod::<Obj, Obj>::new(unit, map.into_obj()).into_obj()
+    let map = map.insert(e.struct_name().clone(), e);
+    Prod::new(unit, map).into_obj()
 }
 
 /// `mkInitial := pure ((), {})` (`_lam_4`, given the state).

@@ -1214,10 +1214,10 @@ static RPAE_EMPTY_STATE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 #[lean_obj::lean_export("Lean.registerParametricAttribute._redArg._lam_0")]
 pub fn rpae_add_entry_lam(s: Obj, p: Obj) -> Obj {
     use lean_types::ListApi;
-    let s = ParamState::from_obj(s);
-    let p = Prod::<Name, Obj>::from_obj(p);
-    let decls = lean_types::List::cons(p.fst().clone(), s.fst().clone());
-    let m = ParamMap::from_obj(s.snd().clone()).insert(quick_cmp, p.fst().clone(), p.snd().clone());
+    let (decls, m) = ParamState::from_obj(s).into_pair();
+    let (n, v) = Prod::<Name, Obj>::from_obj(p).into_pair();
+    let decls = lean_types::List::cons(n.clone(), decls);
+    let m = ParamMap::from_obj(m).insert(quick_cmp, n, v);
     ParamState::new(decls, m.into_obj()).into_obj()
 }
 
