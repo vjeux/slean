@@ -25,6 +25,16 @@ h1 strong{font-size:.41em;letter-spacing:-.04em;color:var(--orange);margin-left:
 header .url{grid-area:2/2;align-self:start;justify-self:start;font-size:calc(1.05*var(--s));line-height:1.3;padding-block:.2rem;margin-block:-.2rem}
 header p{grid-column:1/-1;font-size:clamp(1.1rem,5.7vw,1.45rem);line-height:1.17;font-weight:520;letter-spacing:-.028em;margin-top:.6rem;text-wrap:balance}
 
+/* The promise, and what a wrong proof is worth */
+.promise,.bounty{border-top:1px solid var(--rule);padding-block:.7rem .75rem}
+.bounty{border:0;padding-top:0}
+.promise h2{font-size:min(1.55rem,7.4vw);line-height:1.08;letter-spacing:-.034em;margin-bottom:.35rem}
+.bounty h2{font-size:min(1.4rem,6.6vw);margin-bottom:.25rem}
+.bounty h2 a{color:var(--orange);font-weight:inherit;text-decoration:underline 2px #cc3f0b59;text-underline-offset:.14em}
+.bounty h2 a:hover{text-decoration-color:currentcolor}
+.promise p,.bounty p{font-size:.95rem;line-height:1.35}
+.bounty p{text-wrap:balance}
+
 /* A row: a name, where it's from, a bar with both times inside, and the speedup */
 article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;align-items:baseline;padding-block:.55rem .65rem;border-top:1px solid var(--rule)}
 h3{font-size:clamp(1rem,4.4vw,1.1rem);letter-spacing:-.024em}
@@ -51,9 +61,17 @@ h2{font-size:1.75rem;letter-spacing:-.034em;margin-bottom:.65rem}
 /* (A command that is longer than its line goes on below, whole: it is there to be read and copied.) */
 .line span{display:inline-block;max-width:100%}
 .line pre{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:.7em .8em;font:600 min(1rem,3.55vw)/1.4 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.005em}
-.line button{border:0;padding:0 .7em;min-width:4.4em;background:var(--blue);color:#fff;font:690 1rem/1 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;cursor:pointer}
+.line button{border:0;padding:0 .7em;min-width:5em;background:var(--blue);color:#fff;font:690 1rem/1 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;cursor:pointer}
 .line button:hover{text-decoration:underline;text-underline-offset:.16em}
 .versions{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:.3rem;color:var(--blue);font-size:min(1.6rem,7.8vw);line-height:1.2;font-weight:660;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+/* What others measured: their number, their words, who they are */
+figure{margin:0}
+figure>p{font-weight:560;letter-spacing:-.02em;line-height:1.1}
+figure b{font-size:min(2.1rem,10vw);font-weight:700;letter-spacing:-.03em;color:var(--orange)}
+blockquote{margin:.35rem 0 .4rem;text-wrap:pretty}
+figcaption{color:var(--soft);font-size:.875rem;font-weight:540;letter-spacing:-.009em;line-height:1.3}
+figcaption a{color:inherit;font-weight:660}
+.grid>.others>*+*{margin-top:1.5rem}
 footer .url{display:block;border-top:1px solid var(--rule);padding-block:1.4rem 3rem;font-size:min(1.5rem,7.5vw)}
 
 /* From a tablet on: the speedup stands to the right of its bar. */
@@ -65,6 +83,19 @@ h1{font-size:clamp(3.4rem,8.8vw,5.6rem)}
 header .url{font-size:clamp(1.15rem,2.9vw,1.75rem)}
 header p{grid-area:1/3/3/4;font-size:clamp(1.35rem,3.5vw,2.1rem);margin:0;text-align:right}
 article{grid-template-columns:76% 1fr;padding-block:1rem 1.15rem}
+.top{display:grid;grid-template-columns:58fr 38fr;column-gap:4%}
+header,.rows{grid-column:1/-1}
+.top::after{content:"";grid-area:2/1/3/3;border-top:1px solid var(--rule);pointer-events:none}
+.promise,.bounty{border:0;padding-block:1rem 1.2rem}
+.promise{grid-area:2/1}
+.bounty{grid-area:2/2}
+.promise h2{font-size:clamp(1.8rem,4vw,2.5rem)}
+.bounty h2{font-size:clamp(1.5rem,3.3vw,2.1rem)}
+.promise p,.bounty p{font-size:clamp(1rem,2vw,1.2rem)}
+.others{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem}
+.grid>.others>*+*{margin-top:0}
+figure b{font-size:clamp(1.8rem,4.6vw,3rem)}
+figcaption{font-size:max(1rem,.8em)}
 .note{font-size:clamp(.875rem,2.5vw,1rem);padding-bottom:1.4rem}
 h3{font-size:clamp(1.4rem,3.1vw,2rem)}
 article p{grid-area:2/1;font-size:clamp(1rem,2vw,1.3rem)}
@@ -84,14 +115,22 @@ footer .url{font-size:2rem;padding-block:1.8rem 4rem}
 main,footer{--u:calc(min(100vw,100rem,182svh)/1600);padding-inline:calc(min(100vw,100rem)*.035)}
 .grid{display:grid;grid-template-columns:minmax(0,31fr) minmax(0,65fr);column-gap:4%}
 .top{padding-block:calc(22*var(--u)) calc(14*var(--u))}
-header{display:flex;flex-direction:column;align-items:flex-start;padding:0}
+header{display:flex;flex-direction:column;align-items:flex-start;padding:0;grid-area:1/1}
+.rows{grid-area:1/2}
+.bounty{grid-area:2/1}
+.promise{grid-area:2/2}
+.promise,.bounty{padding-block:calc(17*var(--u)) calc(10*var(--u))}
+.promise h2{font-size:calc(50*var(--u));line-height:1.05;margin-bottom:calc(8*var(--u))}
+.bounty h2{font-size:calc(40*var(--u));line-height:1.1;margin-bottom:calc(8*var(--u))}
+.promise p,.bounty p{font-size:max(1rem,22*var(--u))}
+figure b{font-size:clamp(2.2rem,3.4vw,3.4rem)}
 h1{font-size:calc(118*var(--u));align-self:auto;margin-left:-.02em}
 header .url{font-size:calc(35*var(--u));align-self:auto;margin-block:calc(8*var(--u)) 0;padding:0}
 header p{font-size:calc(34*var(--u));margin-top:calc(28*var(--u));text-align:left}
 header img{flex:1 1 0;min-height:0;width:100%;object-fit:contain;object-position:0 100%;margin-block:calc(34*var(--u)) calc(24*var(--u))}
-article{grid-template-columns:74.5% 1fr;column-gap:0;align-content:center;min-height:min(187*var(--u),17.7svh);padding-block:0}
+article{grid-template-columns:74.5% 1fr;column-gap:0;align-content:center;min-height:min(187*var(--u),17svh);padding-block:0}
 article:first-of-type{border:0}
-.note{font-size:max(.95rem,20*var(--u));padding:calc(4*var(--u)) 0 calc(10*var(--u))}
+.note{font-size:max(.95rem,20*var(--u));padding:calc(4*var(--u)) 0 calc(16*var(--u))}
 h3{font-size:calc(36*var(--u))}
 article p{font-size:max(.95rem,23*var(--u));margin-top:calc(2*var(--u))}
 .bar{height:calc(52*var(--u));margin-top:calc(11*var(--u));font-size:max(1rem,25*var(--u))}

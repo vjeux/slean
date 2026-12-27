@@ -38,7 +38,16 @@
 <p>A faster, drop-in Lean 4 toolchain across every version — it just works.</p>
 <img src="assets/logo.svg" alt="slean logo" width="498" height="610">
 </header>
-<section>
+<section class="promise">
+<h2>A drop-in replacement: it&nbsp;behaves the exact same way as Lean, but&nbsp;faster</h2>
+<p>What differs is <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">listed</a>, and anything else is a bug: please <a href="https://github.com/vjeux/slean/issues">report it</a>.</p>
+</section>
+<section class="bounty">
+<!-- BOUNTY.md says how many are taken. -->
+<h2><a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">$100 for every soundness bug</a></h2>
+<p>That’s a proof of something false that slean accepts and official Lean refuses. Up&nbsp;to 20&nbsp;bugs, the first 10&nbsp;are&nbsp;taken.</p>
+</section>
+<section class="rows">
 <h2 class="unseen">Benchmarks</h2>
 <article style="--times:4.89"><h3>OpenSSL Verification</h3><p><a href="https://github.com/AxiomMath/lean-openssl">AxiomMath/lean-openssl</a> · v4.35.0 · 226 modules</p><div class="bar"><b><span>slean</span> <i>1m 08s</i></b><strong><span>Lean 4</span> <i>5m 32s</i></strong></div><div class="times">4.89× <small>faster</small></div></article>
 <article style="--times:2.69"><h3>Generalized Riemann Hypothesis</h3><p><a href="https://github.com/lsernau/grh-lean">lsernau/grh-lean</a> · v4.35.0 · 477k lines</p><div class="bar"><b><span>slean</span> <i>5m 52s</i></b><strong><span>Lean 4</span> <i>15m 44s</i></strong></div><div class="times">2.69× <small>faster</small></div></article>
@@ -49,10 +58,26 @@
 </div>
 
 <section class="grid">
+<h2>Measured by others</h2>
+<div class="others">
+<figure>
+<p><b>2.25×</b> faster</p>
+<blockquote cite="https://x.com/ejc3/status/2137237738047042008">“Thanks to @Vjeux for slean. Moved all 7 of our Lean 4 projects to it, zero proof edits. Total clean build time (Arm) fell from 172s to 76s; all 26,313 declarations matched (type, def, axioms).”</blockquote>
+<figcaption>EJ Campbell, <a href="https://x.com/ejc3/status/2137237738047042008">@ejc3</a>, with&nbsp;slean&nbsp;1.23.0</figcaption>
+</figure>
+<figure>
+<p><b>1.87× to 3.77×</b> faster</p>
+<blockquote cite="https://x.com/robertpenner/status/2137109498791952639">“Thank you for slean! Results from some of my projects: … zero errors, exact CLI output parity, and 1.87x to 3.77x speedups on cold and full builds (1.14x to 1.76x on incremental edits)”</blockquote>
+<figcaption>Robert Penner, <a href="https://x.com/robertpenner/status/2137109498791952639">@robertpenner</a>, with&nbsp;slean&nbsp;1.23.0</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="grid">
 <h2>Try it</h2>
 <div>
-<div class="line"><pre tabindex="0"><code><span>elan toolchain install</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
-<div class="line"><pre tabindex="0"><code><span>elan run</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span> <span>lake build</span></code></pre></div>
+<div class="line"><pre><code><span>elan toolchain install</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
+<div class="line"><pre><code><span>elan run</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span> <span>lake build</span></code></pre></div>
 <p>Put your Lean version in place of <code>v4.36.0</code>. Your <code>lean-toolchain</code> stays as&nbsp;it&nbsp;is.</p>
 </div>
 </section>
@@ -61,7 +86,7 @@
 <h2>In your project</h2>
 <div>
 <p>To stay with slean, put this into <code>lean-toolchain</code>, with your Lean version:</p>
-<div class="line"><pre tabindex="0"><code><span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
+<div class="line"><pre><code><span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
 <p>To go back, put the old line back, and run <code>lake exe cache get</code> if you use Mathlib.</p>
 </div>
 </section>
@@ -78,9 +103,7 @@
 <section class="grid">
 <h2>What’s different</h2>
 <div>
-<p>slean is written in Rust, and meant to give the same results as official Lean: the same proofs accepted and refused, the same messages. Each release is checked against official Lean on Lean’s own tests. What differs is listed in <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">DIFFERENCES.md</a>. Anything else is a bug: please <a href="https://github.com/vjeux/slean/issues">report it</a>.</p>
-<p>slean usually takes more memory than official Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>.</p>
-<p>A proof of <code>False</code> that only slean accepts is worth <a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">$100</a>, for up to 20&nbsp;bugs.</p>
+<p>slean is written in Rust. It usually takes more memory than official Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>. Each release is checked against official Lean on Lean’s own tests.</p>
 </div>
 </section>
 
