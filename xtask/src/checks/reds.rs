@@ -45,6 +45,32 @@ impl<'a> ByHand<'a> {
     }
 }
 
+/// What `by_hand` doesn't answer of what `found` says was wrong with its random numbers on Lean `lean`: the cases, and whether there's something
+/// beside them that has no name.
+fn left<'f>(by_hand: &[ByHand], lean: &str, found: &'f Found) -> (Vec<&'f String>, bool) {
+    let is_by_hand = |case: &str| {
+        let mut lines = by_hand.iter();
+        lines.any(|l| l.lean == lean && Some(l.seed) == found.seed && is_part(l.case, case))
+    };
+    let (mut wrong, has_no_name) = found.wrong();
+    wrong.retain(|case| !is_by_hand(case));
+    (wrong, has_no_name && !is_by_hand("-"))
+}
+
+/// Whether [`BY_HAND`] answers all that `found` says was wrong with its random numbers.
+pub(super) fn is_by_hand(found: &Found) -> bool {
+    let lean = slean_base::lean_release::VERSION;
+    by_hand(BY_HAND).is_ok_and(|lines| left(&lines, lean, found) == (vec![], false))
+}
+
+/// The first case of [`BY_HAND`] that has a name, of this version of Lean: its number, and that name.
+#[cfg(test)]
+pub(super) fn one_by_hand() -> Option<(u64, &'static str)> {
+    let mut lines = by_hand(BY_HAND).unwrap().into_iter();
+    let line = lines.find(|l| l.lean == slean_base::lean_release::VERSION && l.case != "-")?;
+    Some((line.seed, line.case))
+}
+
 /// The records in the directories `dirs`. (One that nobody can read may be the one that says it.)
 fn records(dirs: &[PathBuf]) -> Result<Vec<Record>, String> {
     let mut records = vec![];
@@ -105,13 +131,7 @@ impl<'a> Run<'a> {
     /// Why nothing answers this run, one that was wrong: neither one of `right`, those that were right on the release's programs, nor a line of
     /// `by_hand`.
     fn lacks(&self, right: &[Run], by_hand: &[ByHand]) -> Option<String> {
-        let is_by_hand = |case: &str| {
-            let mut lines = by_hand.iter();
-            lines.any(|l| l.lean == self.of.lean && l.seed == self.seed && is_part(l.case, case))
-        };
-        let (wrong, has_no_name) = self.found.wrong();
-        let has_no_name = has_no_name && !is_by_hand("-");
-        let left: Vec<&String> = wrong.into_iter().filter(|case| !is_by_hand(case)).collect();
+        let (left, has_no_name) = left(by_hand, &self.of.lean, self.found);
         if left.is_empty() && !has_no_name {
             return None;
         }
@@ -362,12 +382,44 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{dir, tests as of_checks};
+    use super::super::{CRASHED, dir, tests as of_checks};
     use super::*;
     use slean_oracle::asked::Cases;
 
     const LEAN: &str = slean_base::lean_release::VERSION;
     const ROW: &str = "mutant-fuzz --seed {seed}";
+
+    /// spec 004 FR93: a line answers the case that it names, of that number, on that version of Lean: no other case beside it, and what has no name
+    /// only by a line that says so.
+    #[test]
+    fn a_line_answers_its_own_case_alone() {
+        let lines = by_hand("4.0.0 7 a.lean 12  # why\n4.0.0 8 -  # why\n").unwrap();
+        let found = |seed: u64, wrong: &[&str], said: &str| Found {
+            right: false,
+            said: said.into(),
+            secs: 1,
+            gib: 0.5,
+            beside: None,
+            seed: Some(seed),
+            cases: Some(Cases {
+                asked: "a".into(),
+                wrong: wrong.iter().map(|w| w.to_string()).collect(),
+                left_out: Default::default(),
+            }),
+        };
+        let answered = |lean: &str, found: &Found| left(&lines, lean, found) == (vec![], false);
+        assert!(answered("4.0.0", &found(7, &["a.lean 12"], "1 differs")));
+        assert!(!answered(
+            "4.0.0",
+            &found(7, &["a.lean 12", "b.lean 1"], "2 differ")
+        ));
+        assert!(!answered("4.0.0", &found(7, &["a.lean 1"], "1 differs")));
+        assert!(!answered("4.0.0", &found(9, &["a.lean 12"], "1 differs")));
+        assert!(!answered("4.0.1", &found(7, &["a.lean 12"], "1 differs")));
+        assert!(!answered("4.0.0", &found(7, &["a.lean 12"], CRASHED)));
+        assert!(!answered("4.0.0", &found(7, &[], "it ended")));
+        assert!(answered("4.0.0", &found(8, &[], "it ended")));
+    }
 
     /// The records of a test's repository.
     struct Records<'a>(&'a Path);
