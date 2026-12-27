@@ -195,6 +195,10 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.toom6Products_right
 #print axioms BigNumbers.recompose6_right
 #print axioms BigNumbers.toom6_right
+#print axioms BigNumbers.toom32Steps_right
+#print axioms BigNumbers.toom32Products_right
+#print axioms BigNumbers.recompose32_right
+#print axioms BigNumbers.toom32_right
 #print axioms BigNumbers.mulMag_toom_right
 #print axioms BigNumbers.timesLimb_right
 #print axioms BigNumbers.halves2_right
