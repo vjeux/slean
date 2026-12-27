@@ -1217,6 +1217,53 @@ pub(crate) fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Ve
 /// A release that has another's answers (spec 036 FR15) takes what was found of that one's commit, once nothing but its values is seen to
 /// differ: but for [`OF_ITS_OWN`], which have to be right on itself.
 pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, String> {
+    releasable_by(root, commit, BY_WORD)
+}
+
+/// spec 035 FR34: checks that were right beside a release and count for it alone, by somebody's word.
+const BY_WORD: &str = include_str!("../data/right-beside.txt");
+
+/// A word of [`BY_WORD`].
+struct ByWord<'a> {
+    release: &'a str,
+    /// The commit that the checks were right on.
+    at: &'a str,
+    /// Whose word it is, and why.
+    why: &'a str,
+    checks: Vec<&'a str>,
+}
+
+fn by_word(text: &str) -> Result<Vec<ByWord<'_>>, String> {
+    let is_whole = |c: &str| c.len() == 40 && c.bytes().all(|b| b.is_ascii_hexdigit());
+    let mut words: Vec<ByWord<'_>> = vec![];
+    for line in text
+        .lines()
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
+        let bad =
+            || format!("right-beside.txt: not `RELEASE COMMIT why`, nor a check below one: {line}");
+        if let Some(check) = line.strip_prefix("    ") {
+            words.last_mut().ok_or_else(bad)?.checks.push(check);
+            continue;
+        }
+        let (release, rest) = line.split_once(' ').ok_or_else(bad)?;
+        let (at, why) = rest.split_once(' ').ok_or_else(bad)?;
+        if !is_whole(release) || !is_whole(at) || why.trim().is_empty() {
+            return Err(bad());
+        }
+        words.push(ByWord {
+            release,
+            at,
+            why,
+            checks: vec![],
+        });
+    }
+    Ok(words)
+}
+
+/// [`releasable`], with `words` in [`BY_WORD`]'s place.
+fn releasable_by(root: &Path, commit: &str, words: &str) -> Result<Vec<String>, String> {
+    let words = by_word(words)?;
     let lean = slean_base::lean_release::VERSION;
     let says = format!("{commit}:engines/slean-base/src/lean_release.rs");
     let says = crate::git::out(root, &["show", &says])?;
@@ -1228,7 +1275,7 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
         ));
     }
     let there = commits_with_records(root);
-    let mut why = match whole(root, commit, &there, &|_| true) {
+    let mut why = match whole(root, commit, &there, &words, &|_| true) {
         Ok(said) => return Ok(said),
         Err(why) => why,
     };
@@ -1236,7 +1283,7 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
         *c != commit && crate::git::out(root, &["merge-base", "--is-ancestor", c, commit]).is_ok()
     };
     for c in there.iter().filter(is_below) {
-        let Ok(said) = whole(root, c, &there, &|_| true) else {
+        let Ok(said) = whole(root, c, &there, &words, &|_| true) else {
             continue;
         };
         if differs_in_words_alone(root, c, commit)? {
@@ -1248,7 +1295,7 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
         );
     }
     if slean_base::lean_release::ANSWERS_AS != lean {
-        return as_its_twin(root, commit, &there)
+        return as_its_twin(root, commit, &there, &words)
             .map_err(|twin| format!("{twin} (by itself: {why})"));
     }
     Err(why)
@@ -1272,14 +1319,19 @@ const OF_ITS_OWN: [&str; 10] = [
 
 /// [`releasable`] of a release that has the answers of another, whose commit is one of `there`, or below one of them: that one's checks
 /// were right, and [`OF_ITS_OWN`] on `commit` itself.
-fn as_its_twin(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Vec<String>, String> {
+fn as_its_twin(
+    root: &Path,
+    commit: &str,
+    there: &BTreeSet<String>,
+    words: &[ByWord<'_>],
+) -> Result<Vec<String>, String> {
     let answers = slean_base::lean_release::ANSWERS_AS;
     let twin = crate::same_but_release::twin(root, commit, answers, there).ok_or_else(|| {
         format!("no commit of Lean {answers}'s has records and differs from this one in its release's values alone (`same-but-release`)")
     })?;
     let values = crate::same_but_release::values(root, twin, commit)?;
-    let mut said = whole(root, commit, there, &|row| OF_ITS_OWN.contains(&row))?;
-    said.extend(whole(root, twin, there, &|_| true)?);
+    let mut said = whole(root, commit, there, words, &|row| OF_ITS_OWN.contains(&row))?;
+    said.extend(whole(root, twin, there, words, &|_| true)?);
     said.push(format!(
         "all others: right on {}, Lean {answers}'s, which has other values and nothing else: {}",
         &twin[..12],
@@ -1290,11 +1342,12 @@ fn as_its_twin(root: &Path, commit: &str, there: &BTreeSet<String>) -> Result<Ve
 
 /// An error unless each check that a release waits for, of those that are `asked`, was right on `commit`, or on one of `there`, the commits
 /// that have records, that comes after it and has the same programs. A line for each that was right there alone: a check's own number, list
-/// or code can be corrected above a release, and the check run again.
+/// or code can be corrected above a release, and the check run again. And one for each that never ran there and counts by one of `words`.
 fn whole(
     root: &Path,
     commit: &str,
     there: &BTreeSet<String>,
+    words: &[ByWord<'_>],
     asked: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<String>, String> {
     let above = |c: &String| Some((c.clone(), same_programs(root, commit, c)?));
@@ -1334,7 +1387,20 @@ fn whole(
             continue;
         }
         if !is_in(&row, all) {
-            missing.push(said_of(&row, found));
+            let ran = found.iter().any(|(r, _)| without_counting(r) == row);
+            let counts = |w: &&ByWord<'_>| {
+                let names_it = w.release == commit && w.checks.contains(&row.as_str());
+                names_it && !ran && is_in(&row, &were_right(&of(w.at, landings)))
+            };
+            match words.iter().find(counts) {
+                Some(w) => said.push(format!(
+                    "{row}: right on {}, which has other programs; counts for {} by {}",
+                    &w.at[..12],
+                    &commit[..12],
+                    w.why
+                )),
+                None => missing.push(said_of(&row, found)),
+            }
             continue;
         }
         let is_there = |(c, _): &&(String, Vec<String>)| {
@@ -3039,6 +3105,74 @@ mod tests {
         assert!(e.contains("it did not run") && e.contains(&asked), "{e}");
     }
 
+    /// spec 035 FR34: what was right on a commit beside a release, with other programs, counts for it where a word names both commits and the
+    /// check, and is printed with it. It counts for no other release, commit or check, and not where the release's own programs were wrong.
+    #[test]
+    fn a_word_counts_for_one_release_alone() {
+        let r = of_this_lean("word");
+        let (w, every) = (r.dir(), every_right());
+        r.commit("ports/a/src/lib.rs", "a\n", "a program");
+        let beside = head(&w);
+        r.commit("ports/a/src/lib.rs", "b\n", "another program");
+        let release = head(&w);
+        let check = asked_of_a_release(every[0].0).unwrap();
+        write_record(&w, &format!("{release}.json"), &release, false, &every[1..]);
+        write_record(&w, &format!("{beside}.json"), &beside, false, &every[..2]);
+        let word = |release: &str, at: &str, check: &str| {
+            format!("{release} {at} her word: why\n    {check}\n")
+        };
+        let by = |word: &str| releasable_by(&w, &release, word);
+        assert!(by("").unwrap_err().contains("it did not run"));
+        let line = format!(
+            "{check}: right on {}, which has other programs; counts for {} by her word: why",
+            &beside[..12],
+            &release[..12]
+        );
+        assert_eq!(by(&word(&release, &beside, &check)), Ok(vec![line]));
+        assert!(by(&word(&beside, &beside, &check)).is_err());
+        assert!(by(&word(&release, &release, &check)).is_err());
+        assert!(by(&word(&release, &beside, "spec-check")).is_err());
+        assert!(
+            by(&word(&release[..12], &beside, &check))
+                .unwrap_err()
+                .contains("right-beside.txt")
+        );
+
+        write_record(
+            &w,
+            &format!("{release}.2.json"),
+            &release,
+            false,
+            &[(every[0].0, false)],
+        );
+        assert!(
+            by(&word(&release, &beside, &check))
+                .unwrap_err()
+                .contains("too many")
+        );
+    }
+
+    /// spec 035 FR34: each word is about two commits, and names checks that a release waits for.
+    #[test]
+    fn the_words_name_checks_there_are() {
+        let asked: Vec<String> = every_right()
+            .iter()
+            .filter_map(|(r, _)| asked_of_a_release(r))
+            .collect();
+        for word in by_word(BY_WORD).unwrap() {
+            assert!(
+                word.release != word.at && !word.checks.is_empty(),
+                "{}",
+                word.release
+            );
+            let unknown = word.checks.iter().find(|c| !asked.iter().any(|a| a == *c));
+            assert!(
+                unknown.is_none_or(|c| *c == "kernel-exports"),
+                "{unknown:?}"
+            );
+        }
+    }
+
     /// spec 035 FR34: random numbers that were wrong in a landing's record of a release's commit, or of one above it with the same programs,
     /// hold the release until a record was right with them, a landing's too; those of a release's own build until such a build was. Nothing
     /// else that a landing's record says is asked, right or wrong.
@@ -3126,7 +3260,7 @@ mod tests {
         write_record(&w, &format!("{first}.json"), &first, false, &every_right());
         let second = release(&next, &format!("\"{answers}\""));
         let there = BTreeSet::from([first.clone()]);
-        let says = |commit: &str| as_its_twin(&w, commit, &there);
+        let says = |commit: &str| as_its_twin(&w, commit, &there, &[]);
         // each line of what's a release's own is one that a release waits for (a branch whose official Lean writes no exports runs none for them)
         let is_there = |row: &str| rows(|when| when != Main).any(|(_, listed, _)| listed == row);
         let (own, gone): (Vec<&str>, Vec<&str>) = OF_ITS_OWN.iter().partition(|r| is_there(r));
@@ -3150,7 +3284,7 @@ mod tests {
         let above = head(&w);
         write_record(&w, &format!("{above}.json"), &above, false, &own[1..2]);
         let with = BTreeSet::from([first.clone(), above.clone()]);
-        let said = as_its_twin(&w, &second, &with).unwrap();
+        let said = as_its_twin(&w, &second, &with, &[]).unwrap();
         assert!(said[0].contains(&above[..12]), "{said:?}");
         git(&w, &["reset", "-q", "--hard", &second]);
         write_record(&w, &format!("{second}.json"), &second, false, &own[1..]);
