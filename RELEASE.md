@@ -160,9 +160,10 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    ```
    Look at both pictures beside the last release's, then commit the changed card.
 
-   Change the website with it: in `site/index.html`, between its two comments, the version, the four rows and the numbers of builds and projects below them, and the picture for previews with `magick "slean-${REL}.png" -strip +dither -colors 64 PNG8:site/assets/card.png`. Look at the page in a narrow and in a wide window, commit it, and publish the contents of `site/` to the branch `gh-pages`, from which GitHub serves https://vjeux.github.io/slean/:
+   Change the website with it: in `site/index.html`, between its two comments, the version, the four rows, and below them how they were measured and the numbers of builds and projects; and the picture for previews with `magick "slean-${REL}.png" -strip +dither -colors 64 PNG8:site/assets/card.png`. Look at the page in a narrow and in a wide window, commit it, and publish the contents of `site/` to the branch `gh-pages`, from which GitHub serves https://vjeux.github.io/slean/:
    ```bash
    git fetch origin gh-pages
    git push origin "$(git commit-tree HEAD:site -p FETCH_HEAD -m "slean ${REL}")":refs/heads/gh-pages
    ```
+   That's one commit on top of `gh-pages`. Wait until every file is served as it lies in `site/`, which takes a minute or two, and ask each of the page's links once.
 6. **A release is finished** when its pages are public with all five platforms and none says any more that something follows, installing it was tried from outside, the README has its numbers, the image is made, and the issues it fixes are answered. Until then it stays on the list of open work.
