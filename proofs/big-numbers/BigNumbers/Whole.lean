@@ -6,10 +6,17 @@ import BigNumbers.Schonhage
 
 `product_into` with all of its ways, one in the other: the hand-written ones, the rows, Karatsuba's, Toom and Cook's in three and four pieces (`Toom.lean`),
 and from some length on Schönhage and Strassen's transform (`Schonhage.lean`), which asks for shorter products in its turn. `product_right`: for any two
-numbers, of any lengths, that's the product, whatever the limits are and however many pieces the transform takes. Nothing is taken as given but that the
-code is what the tables of these files say, and that its room is long enough, which is tested.
+numbers, of any lengths, that's the product, whatever the limits are and however many pieces the transform takes; `everyProduct_right`: with the limits and the
+lengths that the code takes. Nothing is taken as given but that the code is what the tables of these files say, and that its room is long enough, which is
+tested: a step past the end of its room ends the process, and writes nowhere else.
 
-The code has one more way, for numbers of 256,000 limbs and more: a transform modulo three primes (`mag/ntt.rs`), which is checked and not proved.
+| here | in the code | as read |
+|---|---|---|
+| `product`: `mulMag` with the transform in it | `engines/slean-base/src/mag/mul.rs` `product_into` | `ac9ad095` |
+| `product`: `mulMag` with the transform in it | `engines/slean-base/src/mag/mul.rs` `product` | `608a5a31` |
+| `Choices.code`'s `takes` | `engines/slean-base/src/mag/fft.rs` `takes` | `0c20b083` |
+| `lengthF`, with any `cost` | `engines/slean-base/src/mag/fft.rs` `length` | `a52f9737` |
+| `lengthFor`, with any `cost` | `engines/slean-base/src/mag/fft.rs` `length_for` | `a3d2d5fb` |
 -/
 
 namespace BigNumbers
@@ -94,5 +101,105 @@ theorem product_right {c : Choices} (hc : c.Good) : ∀ depth, Multiplies (2 ^ 6
     have l := n.length_le (β := 2 ^ 64) (by decide) lt
     refine ⟨?_, by simp; omega, Limbs.append.2 ⟨m, .zeros (by decide) _⟩⟩
     rw [value_append, value_zeros, v]; simp
+
+/-! ## The code's own choices -/
+
+/-- `min_by_key`: the first of those for which `cost` is the least. -/
+def cheapest (cost : Nat → Nat) : List Nat → Option Nat
+  | [] => none
+  | x :: xs => match cheapest cost xs with
+    | none => some x
+    | some y => some (if cost x ≤ cost y then x else y)
+
+theorem cheapest_mem {cost : Nat → Nat} {xs : List Nat} {x : Nat} (h : cheapest cost xs = some x) : x ∈ xs := by
+  induction xs generalizing x with
+  | nil => simp [cheapest] at h
+  | cons y ys ih =>
+    simp only [cheapest] at h
+    split at h
+    · simp only [Option.some.injEq] at h; simp [h]
+    · rename_i z e
+      simp only [Option.some.injEq] at h
+      split at h
+      · simp [h]
+      · simp [← h, ih e]
+
+/-- Whichever is the cheapest, it's one of them, or what's taken where there's none. -/
+theorem cheapest_all {cost : Nat → Nat} {xs : List Nat} {n : Nat} {p : Nat → Prop} (h : ∀ x ∈ xs, p x) (hn : p n) : p ((cheapest cost xs).getD n) := by
+  cases e : cheapest cost xs with
+  | none => exact hn
+  | some x => exact h x (cheapest_mem e)
+
+/-- `length`: of the multiples of a power of 2 from `n` to a quarter more, the one that takes the least time. -/
+def lengthF (cost : Nat → Nat) (n : Nat) : Nat :=
+  let step := 2 ^ Nat.log2 (max (n / 32) 1)
+  let n := (n + step - 1) / step * step
+  (cheapest cost ((List.range (n / 4 / step + 1)).map fun i => n + i * step)).getD n
+
+theorem lengthF_room (cost : Nat → Nat) (n : Nat) : n ≤ lengthF cost n := by
+  have s0 : 0 < 2 ^ Nat.log2 (max (n / 32) 1) := Nat.two_pow_pos _
+  simp only [lengthF]
+  generalize 2 ^ Nat.log2 (max (n / 32) 1) = step at *
+  have up : n ≤ (n + step - 1) / step * step := by
+    have := Nat.div_add_mod' (n + step - 1) step
+    have := Nat.mod_lt (n + step - 1) s0
+    omega
+  refine cheapest_all (p := fun m => n ≤ m) (fun x hx => ?_) up
+  obtain ⟨i, _, e⟩ := List.mem_map.1 hx
+  omega
+
+/-- `length_for`: the length that the products modulo `β^n − 1` have which make one of `a` limbs by `b`, by `length`'s `cost` and the `key` that its
+`min_by_key` goes by, whichever they are. -/
+def lengthFor (cost key : Nat → Nat) (a b : Nat) : Nat :=
+  let whole := lengthF cost (a + b)
+  if a < 8 * b then whole
+  else
+    let step := 2 ^ Nat.log2 (max b 1)
+    let shorter := ((List.range 13).map fun i => 4 * step + i * step).filter fun n => 4 * b ≤ n
+    (cheapest key (shorter ++ [whole])).getD whole
+
+/-- There's room for more than `b` limbs, so that each product takes some of `a`; and for all of a square. -/
+theorem lengthFor_room (cost key : Nat → Nat) {a b : Nat} (hb : 0 < b) (h : b ≤ a) : b < lengthFor cost key a b := by
+  have w := lengthF_room cost (a + b)
+  simp only [lengthFor]
+  split
+  · omega
+  refine cheapest_all (p := fun m => b < m) (fun x hx => ?_) (by omega)
+  rcases List.mem_append.1 hx with hx | hx
+  · have := of_decide_eq_true (List.mem_filter.1 hx).2; omega
+  · simp only [List.mem_singleton] at hx; omega
+
+theorem lengthFor_square (cost key : Nat → Nat) (a : Nat) : 2 * a ≤ lengthFor cost key a a := by
+  have w := lengthF_room cost (a + a)
+  simp only [lengthFor]
+  split
+  · omega
+  · omega
+
+/-- The choices that the code makes: its limits (`mul.rs`), and where the transform takes over, whether it cuts a number at all, and into how many pieces at
+the most (`fft.rs`). How long each length is reckoned to take (`cost`, and `length_for`'s `key` for each two lengths), how many pieces are taken for it
+(`pick`), and which of two numbers that are alike `ptr::eq` says are one (`same`), may be anything. -/
+def Choices.code (same : List Nat → List Nat → Bool) (cost pick : Nat → Nat) (key : Nat → Nat → Nat → Nat) : Choices where
+  same := same
+  limits :=
+    { karatsuba := 24, karatsubaSquare := 40, toom3 := 110, toom3Square := 126, toom4 := 550, toom6 := 740, toom6Square := 860, toom42 := 50
+      toom42Longer := 80, toom32 := 44, toom43 := 74, toom53 := 130, rows := 4 }
+  takes a b :=
+    if b.length < 625 then false
+    else if same a b then 1570 ≤ b.length
+    else 1980 ≤ b.length || (5 * b.length ≤ 4 * a.length && 3950 ≤ a.length + b.length)
+  pick := pick
+  fermat := 224
+  most := 13
+  halves := 320
+  len a b := lengthFor cost (key a b) a b
+
+/-- **What the code computes for a product is the product,** for any two numbers. -/
+theorem everyProduct_right {same : List Nat → List Nat → Bool} (hs : ∀ x y, same x y = true → x = y) (cost pick : Nat → Nat) (key : Nat → Nat → Nat → Nat)
+    (depth : Nat) : Multiplies (2 ^ 64) (product (.code same cost pick key) depth) :=
+  product_right
+    { same := hs, karatsuba := by simp [Choices.code], rows := by simp [Choices.code], fermat := by simp [Choices.code], most := by simp [Choices.code]
+      room := fun x y hy h => lengthFor_room cost (key x y) hy h
+      square := fun x => lengthFor_square cost (key x x) x } depth
 
 end BigNumbers

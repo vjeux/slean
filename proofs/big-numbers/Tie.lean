@@ -26,12 +26,8 @@ def signed! (s : String) : IO (Bool × List Nat) := do
 def order : Ordering → Nat
   | .lt => 0 | .eq => 1 | .gt => 2
 
-/-- The limits that the code has (`mul.rs`), and from where on the transform takes a product (`ntt.rs`). -/
-def limits : Limits := { karatsuba := 24, karatsubaSquare := 40, toom3 := 110, toom3Square := 126, toom4 := 550, toom6 := 740, toom6Square := 860, toom42 := 50, toom42Longer := 80, toom32 := 44, toom43 := 74, toom53 := 130, rows := 4 }
-def takes (a b : List Nat) : Bool :=
-  if b.length < 625 then false
-  else if a = b then 1570 ≤ b.length
-  else 1980 ≤ b.length || (5 * b.length ≤ 4 * a.length && 3950 ≤ a.length + b.length)
+/-- The choices that the code makes, as far as they're asked here: its limits, and from where on the transform takes a product. -/
+def code : Choices := .code (fun a b => a = b) (fun _ => 0) (fun _ => 0) (fun _ _ _ => 0)
 
 /-- What's taken for the product here, the transform's: Lean's own, in as many limbs as both numbers have. -/
 def given (a b : List Nat) : List Nat :=
@@ -40,7 +36,7 @@ def given (a b : List Nat) : List Nat :=
 
 /-- `mul_mag_into`, with `multiply` for the longer ones, of two numbers that are one slice or not. -/
 def productOf (same : Bool) (a b : List Nat) : List Nat :=
-  mulMag 64 limits takes given (fun s a b => multiply 64 limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) a.length s a b) same a b
+  mulMag 64 code.limits code.takes given (fun s a b => multiply 64 code.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) a.length s a b) same a b
 
 /-- An integer as `Int::from_parts` leaves it: without zeros above, and 0 without a sign. -/
 def held (n : Bool × List Nat) : Bool × List Nat :=

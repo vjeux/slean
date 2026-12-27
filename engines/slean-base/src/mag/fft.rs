@@ -499,7 +499,29 @@ fn length_for(a: usize, b: usize) -> usize {
         .unwrap_or(whole)
 }
 
-/// `r = a·b` for `r` as long as both together, `a` no shorter than `b`; the same slice twice is a square.
+/// From this many limbs on, a square is made by the transform, and a product of two numbers of about one length from this many of the shorter one.
+const SQUARE_FROM: usize = 1570;
+const PRODUCT_FROM: usize = 1980;
+
+/// A product of a number at least a quarter longer than the other one is made by the transform from this many limbs of the shorter one on, where both have as
+/// many as this together: the other ways take it in pieces, for which its length has to fit.
+const UNLIKE_FROM: usize = 625;
+const UNLIKE_BOTH: usize = 3950;
+
+/// Whether the product of `a` and a `b` no longer is made by the transform: the same slice twice is a square.
+pub(super) fn takes(a: &[u64], b: &[u64]) -> bool {
+    let (n, m) = (a.len(), b.len());
+    // (one question for the shorter ones, which most products are: it takes none below the least of the three)
+    if m < UNLIKE_FROM {
+        return false;
+    }
+    if core::ptr::eq(a, b) {
+        return m >= SQUARE_FROM;
+    }
+    m >= PRODUCT_FROM || 4 * n >= 5 * m && n + m >= UNLIKE_BOTH
+}
+
+/// `r = a·b` for `r` as long as both together, `a` no shorter than `b`, and lengths that [`takes`] says; the same slice twice is a square.
 pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
     let n = length_for(a.len(), b.len());
     let second = (!core::ptr::eq(a, b)).then_some(b);

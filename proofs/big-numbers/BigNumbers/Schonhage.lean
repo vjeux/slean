@@ -9,9 +9,9 @@ import BigNumbers.LongDivision
 `backwardF_right`); a product modulo `β^n + 1` by pieces, their transforms and their products (`fermatF_right`); one modulo `β^n − 1` from those modulo
 `β^(n/2) ± 1` (`wrappedF_right`); and the whole product as that (`productF_right`), for shapes such as `shape` makes (`shapeF_shapes`).
 
-**What's taken as it says it is, and tested:** the products (`Multiplies`; `products_are_the_schoolbooks`, `products_by_the_transform`). How many pieces
-each length takes, how much longer a product is made than it has to be, and from how many limbs on which way is taken only say how long it takes (`cost`):
-the theorems are for all of them.
+The shorter products that it asks for are taken as given here (`Multiplies`); `Whole.lean` puts all ways together, where nothing is. How many pieces each
+length takes, how much longer a product is made than it has to be, and from how many limbs on which way is taken only say how long it takes (`cost`): the
+theorems are for all of them.
 
 | here | in the code | as read |
 |---|---|---|
@@ -35,8 +35,6 @@ the theorems are for all of them.
 | `restsF` | `engines/slean-base/src/mag/fft.rs` `rests` | `d8cc9287` |
 | `wrappedF`, `foldChunks`, `halfF` | `engines/slean-base/src/mag/fft.rs` `wrapped` | `9c1e0802` |
 | `leastF` | `engines/slean-base/src/mag/fft.rs` `least` | `794afb2c` |
-| `productF`: a `len` of `x` and `y` limbs more than `y`, and no less than `2x` for `x` and `x` | `engines/slean-base/src/mag/fft.rs` `length_for` | `a3d2d5fb` |
-| `length`: no less than its `n` | `engines/slean-base/src/mag/fft.rs` `length` | `a52f9737` |
 | `productF`, `piecesF` | `engines/slean-base/src/mag/fft.rs` `product_into` | `b1287399` |
 -/
 
