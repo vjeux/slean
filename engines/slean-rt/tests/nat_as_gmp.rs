@@ -371,7 +371,51 @@ fn quotients_are_gmps() {
     }
 }
 
-/// [`numbers_are_gmps`] and [`quotients_are_gmps`] for as long as one lets it run, and longer numbers among them.
+/// A number of `n` limbs to the power of one of `k`, modulo one of `m` limbs above 0, odd or even, beside GMP.
+fn power(gmp: &Gmp, r: &mut Random, n: usize, k: usize, m: usize) {
+    let mut modulus = limbs(r, m);
+    // (mostly odd: that's where most of the ways are)
+    modulus[0] |= u64::from(r.chance(3, 4));
+    let [x, e, y] = [limbs(r, n), limbs(r, k), modulus].map(Natural::from_limbs);
+    let [a, c] = [&x, &y].map(|x| gmp.number(&x.clone().into()));
+    // (Lean's library has `mpz_powm` from 4.35 on: here it's GMP's products and remainders, from the exponent's highest bit down)
+    let one = gmp.number(&Integer::ONE);
+    let times = |x: &Z, y: &Z| {
+        // SAFETY: numbers that `init` made, the divisor above 0; GMP's results may go where an argument is.
+        gmp.made(|z| unsafe {
+            (gmp.mul)(z, &x.1, &y.1);
+            (gmp.tdiv_r)(z, z, &c.1);
+        })
+    };
+    let mut right = times(&one, &one);
+    for i in (0..e.bits()).rev() {
+        right = times(&right, &right);
+        if e.bit(i) {
+            right = times(&right, &a);
+        }
+    }
+    let [p, q, s] = [&x, &e, &y].map(Nat::from);
+    assert!(
+        Natural::from(&n::powmod(&p, &q, &s)) == right.value().to_natural(),
+        "{x:?} ^ {e:?} % {y:?}"
+    );
+}
+
+/// spec 010 FR2: powers modulo a number are GMP's, for moduli of every length to 12 limbs, where most lengths have code of their own, and of some lengths
+/// to 80.
+#[test]
+fn powers_modulo_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..12_000 {
+        let r = &mut Random::of_case(7, case);
+        let most = if r.chance(1, 20) { 80 } else { 12 };
+        let m = 1 + r.below(most);
+        let (n, k) = (1 + r.below(2 * m), 1 + r.below(3));
+        power(&gmp, r, n, k, m);
+    }
+}
+
+/// [`numbers_are_gmps`], [`quotients_are_gmps`] and [`powers_modulo_are_gmps`] for as long as one lets it run, and longer numbers among them.
 #[test]
 #[ignore = "runs until it's stopped"]
 fn numbers_are_gmps_for_long() {
@@ -390,6 +434,8 @@ fn numbers_are_gmps_for_long() {
         compare(&gmp, r, n, m);
         let (k, m) = (length(r), length(r));
         divide(&gmp, r, k.max(1), m.max(1));
+        let (n, k, m) = (length(r), 1 + r.below(3), length(r));
+        power(&gmp, r, n.max(1), k, m.max(1));
         if case % 100_000 == 0 {
             println!("{case} pairs, from {seed}: none differs");
         }

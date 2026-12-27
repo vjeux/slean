@@ -4,6 +4,7 @@ import BigNumbers.Shifts
 import BigNumbers.Signs
 import BigNumbers.Products
 import BigNumbers.Karatsuba
+import BigNumbers.OneLength
 import BigNumbers.ByOne
 import BigNumbers.ByTwo
 import BigNumbers.Division
@@ -171,3 +172,5 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.byPieces_right
 #print axioms BigNumbers.multiply_right
 #print axioms BigNumbers.mulMag_multiply_right
+#print axioms BigNumbers.squareRows_right
+#print axioms BigNumbers.ofOneLength_right

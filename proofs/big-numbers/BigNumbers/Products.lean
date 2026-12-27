@@ -26,7 +26,8 @@ parameter here, `transform`: they're taken for the products.
 | `addAt` | `engines/slean-base/src/mag.rs` `add_at` | `261b0c11` |
 | `sparseFrom`, `sparse` | `engines/slean-base/src/mag/mul.rs` `sparse` | `3a0b5085` |
 | `isSparse` | `engines/slean-base/src/mag/mul.rs` `is_sparse` | `b95be39b` |
-| `rects`, `triangles`, `restPairs`, `doubled`, `squareFours` | `engines/slean-base/src/mag/mul.rs` `square` | `950257be` |
+| `rects`, `triangles`, `restPairs`, `squareFours` | `engines/slean-base/src/mag/mul.rs` `square` | `685cf5b2` |
+| `doubled` | `engines/slean-base/src/mag/mul.rs` `doubled` | `c9543fa3` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `9450e3ad` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `5fa5e7b1` |
 | `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `e9b0a59a` |
