@@ -5,6 +5,8 @@
 //! a jump to a new join point `k (x)` whose body is the rest of the caller. The IR is explicit about
 //! reference counts, so the callee's `inc`/`dec`s keep their meaning: an owned parameter is
 //! consumed by the inlined body as by the call, a borrowed one is not.
+//!
+//! The innermost calls come first ([`innermost_first`]): what's put in the place of a call has others' code in it already.
 
 use crate::code::FxMap;
 use std::sync::Arc;
@@ -248,6 +250,61 @@ pub(super) fn size(b: &FnBody) -> usize {
     nested + term
 }
 
+/// Whether the function `d` can be put in the place of another one's call of it: it's small, and doesn't call itself. `on_words` is
+/// [`with_callees`]'.
+pub(super) fn is_put_in_place(d: &Decl, on_words: &dyn Fn(&Name) -> bool) -> bool {
+    let Decl::Fdecl { name, body, .. } = d else {
+        return false;
+    };
+    let n = size(body);
+    let most = match is_straight(body) {
+        false => MAX_CALLEE,
+        true if n > MAX_STRAIGHT && computes_words(body, on_words) => MAX_WORDS,
+        true => MAX_STRAIGHT,
+    };
+    n <= most && !calls_of(d).contains(name)
+}
+
+/// The functions that `d` calls or makes a closure of.
+pub(super) fn calls_of(d: &Decl) -> Vec<Name> {
+    let mut calls = Vec::new();
+    if let Decl::Fdecl { body, .. } = d {
+        body.callees(&mut calls);
+    }
+    calls
+}
+
+/// The places of `funcs`, that of each function behind those of the functions that it calls; of some that call each other in a ring, the
+/// first one's is the last.
+pub(super) fn innermost_first(funcs: &[&Decl]) -> Vec<usize> {
+    let at: FxMap<&Name, usize> = (funcs.iter().enumerate())
+        .map(|(i, d)| (d.name(), i))
+        .collect();
+    let calls = |i: usize| {
+        let calls = calls_of(funcs[i]).into_iter();
+        calls.filter_map(|f| at.get(&f).copied())
+    };
+    let mut order = Vec::with_capacity(funcs.len());
+    let mut seen = vec![false; funcs.len()];
+    for first in 0..funcs.len() {
+        if std::mem::replace(&mut seen[first], true) {
+            continue;
+        }
+        let mut open = vec![(first, calls(first))];
+        while let Some((i, rest)) = open.last_mut() {
+            match rest.next() {
+                Some(f) if std::mem::replace(&mut seen[f], true) => {}
+                Some(f) => open.push((f, calls(f))),
+                None => {
+                    order.push(*i);
+                    open.pop();
+                }
+            }
+        }
+    }
+    order
+}
+
 /// Whether each instruction of `b` computes a word from words: it sees no object, and is no call. (A square root is one of C's function
 /// below 0, in a block of its own.)
 fn computes_words(b: &FnBody, on_words: &dyn Fn(&Name) -> bool) -> bool {
@@ -269,10 +326,9 @@ struct Cx<'a> {
 }
 
 impl Cx<'_> {
-    /// The callee of `let _ := f args` to inline, if it qualifies: a function (not a constant) of
-    /// at most [`MAX_CALLEE`] instructions ([`MAX_STRAIGHT`], [`MAX_WORDS`]), fully applied, within the
-    /// growth budget, that does not call itself, or the caller itself (of at most [`MAX_OWN`]) where
-    /// the call is not a `tail` call. That unrolls one level of the caller's recursion, as clang does with Lean's C code (a
+    /// The callee of `let _ := f args` to inline, if it qualifies: a function (not a constant) that
+    /// [`is_put_in_place`], fully applied, within the growth budget, or the caller itself (of at most
+    /// [`MAX_OWN`]) where the call is not a `tail` call. That unrolls one level of the caller's recursion, as clang does with Lean's C code (a
     /// tree's leaves, half its nodes, then take no call): the copy's own calls stay calls, and a
     /// tail call stays the jump compiled code makes of it.
     fn inlinable(&self, f: &Name, args: &[Arg], tail: bool) -> Option<(Arc<Decl>, Given)> {
@@ -288,18 +344,11 @@ impl Cx<'_> {
             return None;
         }
         let n = size(body);
-        let most = match own {
-            true => MAX_OWN,
-            false if !is_straight(body) => MAX_CALLEE,
-            false if n > MAX_STRAIGHT && computes_words(body, self.on_words) => MAX_WORDS,
-            false => MAX_STRAIGHT,
+        let fits = match own {
+            true => n <= MAX_OWN,
+            false => is_put_in_place(&d, self.on_words),
         };
-        if n > most || self.growth + n > MAX_GROWTH {
-            return None;
-        }
-        let mut calls = Vec::new();
-        body.callees(&mut calls);
-        if !own && calls.iter().any(|c| c == f) {
+        if !fits || self.growth + n > MAX_GROWTH {
             return None;
         }
         let given = Given::args(params, args, body)?;
