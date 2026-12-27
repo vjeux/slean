@@ -1,5 +1,5 @@
 # What a `lake build` of many small modules over Mathlib takes with slean, for each number of threads: its time by
 # stock Lean's, and the GiB that its largest process holds, mapped files among them
 # (cargo xtask small-modules-over-mathlib --write; spec 004 FR91).
-32	0.84	7.4
-160	0.67	13.2
+32	0.80	8.2
+160	0.68	15.7
