@@ -163,11 +163,14 @@ impl OleanCheckTask {
     }
 
     /// spec 040 FR51: slean's own `leanchecker --fresh <root>` (its toolchain's `bin/leanchecker`),
-    /// with the reference's search path and slean's environment.
+    /// with the reference's search path and slean's environment. It asks for its toolchain by the `lean` that comes first on `PATH`, as stock Lean's
+    /// does: its own, as for the reference's.
     pub fn slean_leanchecker_spec(&self, ctx: &Ctx, sl: &Slean) -> Result<Spec, String> {
         let bin = sl.bin.with_file_name("leanchecker");
+        let path = toolchain::path_with(sl.bin.parent().unwrap_or(Path::new("")));
         Ok(sl
             .apply(toolchain::clean_env(Spec::new(&bin, &ctx.work)))
+            .env("PATH", path)
             .arg("--fresh")
             .arg(&self.root)
             .env(
