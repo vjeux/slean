@@ -102,13 +102,13 @@ fn imports_build_the_same_maps_and_start_no_thread_in_a_taken_budget() {
             .collect()
     };
     // SAFETY: as above. On the helpers the budget lends.
-    let own = unsafe { build_maps(&data, &[], None, Life::Own) }.unwrap();
+    let own = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
     // SAFETY: as above.
-    let warm = unsafe { build_maps(&data, &[], None, Life::Own) }.unwrap();
+    let warm = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
     let (kept, before, after) = budget_taken(slean_base::concurrency::budget(), || {
         let before = threads();
         // SAFETY: as above. No place left: on this thread alone.
-        let kept = unsafe { build_maps(&data, &[], None, Life::Own) }.unwrap();
+        let kept = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
         (kept, before, threads())
     });
     assert_eq!(

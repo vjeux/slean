@@ -14,7 +14,7 @@ Models and formally proves the memory-safety and isolation properties of:
   spec 010 FR53, `lean_st_ref_get`/`take`/`put`/`swap`)
 - `engines/lean-obj/src/obj.rs` (`Obj::make_mut` exclusive `-1 -> +1` demotion + Acquire fence)
 - `engines/lean-obj/src/threads.rs` (`Shared`, `Persistent`, `PersistentCell`)
-- `engines/slean-olean-abi/src/import.rs` (`Life::Shared`: the cells and arrays of an import's maps that begin with the count -1)
+- `engines/slean-olean-abi/src/import.rs` (`Life::Shared`: the cells of an import's maps that begin with the count -1, and their arrays, with -2)
 - `engines/slean-rt-core/src/session.rs` (`enable`, `freeze`, `run_pristine_tracking`, `GLOBAL_CELL`
   copy-on-write `Session::cell`, `Bound` RAII nesting, sharded `TASKS` accounting, `Session::drop`,
   spec 044 FR1–FR4, FR9–FR10, DEC-8, OQ2)
@@ -2128,8 +2128,9 @@ theorem graphInv_reachable {threads : List ThreadId} {s : GraphState}
 
 /-- An object `o` that the thread `t` makes of the shared objects `cs`, one of its references each, and that has the count -1 from its first
     moment (`build_maps` with `Life::Shared`, `engines/slean-olean-abi/src/import.rs`: a map's cell, its array of buckets, its pair of
-    size and array). The array is begun before its cells, and several threads fill it, each the buckets that are its own. Nobody looks at its count
-    until they have ended: so it's as if it were made then, of the cells that they hand over (`sendShared`). -/
+    size and array). The array is begun before its cells, and one thread puts these in, which may be another than the one that made it. Nobody looks
+    at its count until that one has ended: so it's as if it were made then, of the cells that it hands over (`sendShared`). It has the count -2, with
+    one more reference that was taken at once (`inc`): the one of the memory in which the maps lie (`MapsTogether.lean`). -/
 def gsAllocShared (t : ThreadId) (o : ObjId) (cs : List ObjId) (s : GraphState) : GraphState :=
   { gsAllocSt t o cs s with objs := upd s.objs o { mode := .mt 1, children := cs } }
 

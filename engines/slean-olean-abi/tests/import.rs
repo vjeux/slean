@@ -132,7 +132,7 @@ fn constant_maps_have_leans_layout() {
             .iter()
             .map(|m| read_module(&parts(&m.path)))
             .collect();
-        build_maps(&data, &[], None, Life::Own).unwrap()
+        build_maps(&data, &[], None, &[], Life::Own).unwrap()
     };
     let got: Vec<Vec<String>> = maps
         .constants_to_list()
@@ -209,7 +209,7 @@ fn constant_maps_never_read_persistent_constants() {
         lean_ctor_set_uint8(md, 8 * 5, 0);
         (*md).m_rc = 0;
         // As a leaked environment's maps: persistent, so nothing ever releases them.
-        let m = build_maps(&[md], &[], None, Life::Kept).unwrap();
+        let m = build_maps(&[md], &[], None, &[], Life::Kept).unwrap();
         assert_eq!(lean_unbox(lean_ctor_get(m.private, 0)), n);
         let buckets = lean_ctor_get(m.private, 1);
         let mut seen = 0usize;
@@ -257,7 +257,7 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_ctor_set_uint8(md, 8 * 5, 0);
         assert!(!lean_is_persistent(md));
         let rc = |i: usize| (*lean_array_get_core(consts, i)).m_rc;
-        let m = build_maps(&[md], &[], None, Life::Own).unwrap();
+        let m = build_maps(&[md], &[], None, &[], Life::Own).unwrap();
         assert!(
             (0..n).all(|i| rc(i) == 2),
             "the map holds a reference on each constant"
@@ -267,13 +267,13 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_dec(m.public);
         assert!((0..n).all(|i| rc(i) == 1), "and drops it with the map");
         // spec 044 FR55: these constants are the thread's alone, and so are the maps that hold them, a session's too.
-        let m = build_maps(&[md], &[], None, Life::Shared).unwrap();
+        let m = build_maps(&[md], &[], None, &[], Life::Shared).unwrap();
         let m = [m.private, m.const2mod, m.public];
-        assert!(counts_of(m).iter().all(|&rc| rc >= 0) && rc(0) == 2);
+        assert!(counts_of(m, 0).iter().all(|&rc| rc >= 0) && rc(0) == 2);
         m.into_iter().for_each(|m| lean_dec(m));
         // spec 010 FR26: a leaked environment's maps are persistent, and so is what they hold: a
         // later marking stops at their cells.
-        let m = build_maps(&[md], &[], None, Life::Kept).unwrap();
+        let m = build_maps(&[md], &[], None, &[], Life::Kept).unwrap();
         assert!(lean_is_persistent(m.private));
         assert!(
             (0..n).all(|i| rc(i) == 0),
@@ -282,14 +282,14 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
     }
 }
 
-/// The count of every object of the maps `m`, down to the names and constants, each object once.
-unsafe fn counts_of(m: [*mut lean_object; 3]) -> Vec<i32> {
+/// The count of every object of the maps `m`, down to the names and constants, each object once; those of the arrays of lists less `more`.
+unsafe fn counts_of(m: [*mut lean_object; 3], more: i32) -> Vec<i32> {
     let mut all = Vec::new();
     // SAFETY: the caller's: maps that `build_maps` made, live.
     unsafe {
         for map in m {
             let buckets = lean_ctor_get(map, 1);
-            all.extend([(*map).m_rc, (*buckets).m_rc]);
+            all.extend([(*map).m_rc, (*buckets).m_rc + more]);
             for b in 0..lean_array_size(buckets) {
                 let mut l = lean_array_get_core(buckets, b);
                 while !lean_is_scalar(l) {
@@ -306,7 +306,8 @@ unsafe fn counts_of(m: [*mut lean_object; 3]) -> Vec<i32> {
 }
 
 /// spec 044 FR55: a session's maps begin as `lean_mark_mt` would leave them, so that it finds nothing to do there: the count of each
-/// object is the one it has after a marking of the maps that a thread made for itself. Freeing them frees all but what they hold.
+/// object is the one it has after a marking of the maps that a thread made for itself. (But for one more reference to each array of lists, their
+/// memory's own: spec 012 FR18.)
 #[test]
 fn the_maps_of_a_session_are_shared_from_the_start() {
     init();
@@ -321,18 +322,18 @@ fn the_maps_of_a_session_are_shared_from_the_start() {
         let private: Vec<*mut lean_object> = parts.iter().map(|p| *p.last().unwrap()).collect();
         let public: Vec<*mut lean_object> = parts.iter().map(|p| p[0]).collect();
         let made = |life| {
-            let m = build_maps(&private, &[], Some(&public), life).unwrap();
+            let m = build_maps(&private, &[], Some(&public), &public, life).unwrap();
             [m.private, m.const2mod, m.public]
         };
         let (own, shared) = (made(Life::Own), made(Life::Shared));
-        let begins = counts_of(shared);
+        let begins = counts_of(shared, 1);
         assert!(begins.len() > 100_000 && begins.iter().all(|&rc| rc == -1 || rc == 0));
-        assert!(counts_of(own).contains(&1));
+        assert!(counts_of(own, 0).contains(&1));
         own.into_iter().for_each(|m| lean_mark_mt(m));
-        assert!(counts_of(own) == begins, "as marked");
+        assert!(counts_of(own, 0) == begins, "as marked");
         shared.into_iter().for_each(|m| lean_mark_mt(m));
-        assert!(counts_of(shared) == begins, "nothing left to mark");
-        // (each cell is freed with its map, on another thread as here)
+        assert!(counts_of(shared, 1) == begins, "nothing left to mark");
+        // (they can be let go of on another thread, as here)
         let maps = [own, shared]
             .concat()
             .into_iter()
@@ -366,7 +367,7 @@ fn public_map_of_an_importing_module() {
             .collect();
         let private: Vec<*mut lean_object> = parts.iter().map(|p| *p.last().unwrap()).collect();
         let public: Vec<*mut lean_object> = parts.iter().map(|p| p[0]).collect();
-        let m = build_maps(&private, &[], Some(&public), Life::Own).unwrap();
+        let m = build_maps(&private, &[], Some(&public), &public, Life::Own).unwrap();
         let (npriv, npub) = (
             lean_unbox(lean_ctor_get(m.private, 0)),
             lean_unbox(lean_ctor_get(m.public, 0)),
@@ -416,7 +417,7 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
         lean_ctor_set(other, 2, one(lean_array_get_core(consts, 1)));
         let off = (5 * std::mem::size_of::<*mut lean_object>()) as u32;
         lean_ctor_set_uint8(other, off, lean_ctor_get_uint8(md, off));
-        match build_maps(&[md, other], &[], None, Life::Own) {
+        match build_maps(&[md, other], &[], None, &[], Life::Own) {
             Err(e) => {
                 assert_eq!(e.module_index, 1);
                 assert_eq!(components(e.constant), components(dup));
@@ -428,14 +429,14 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
         *lean_array_cptr(data) = md;
         *lean_array_cptr(data).add(1) = other;
         let empty = lean_alloc_array(0, 0);
-        let r = slean_import_const_maps_checked(data, empty, empty, 0);
+        let r = slean_import_const_maps_checked(data, empty, empty, empty, 0);
         assert_eq!(lean_ptr_tag(r), 0, "Except.error");
         let pair = lean_ctor_get(r, 0);
         assert_eq!(lean_unbox(lean_ctor_get(pair, 0)), 1);
         assert_eq!(components(lean_ctor_get(pair, 1)), components(dup));
         lean_dec(r);
         let clean = one(md);
-        let r = slean_import_const_maps_checked(clean, empty, empty, 0);
+        let r = slean_import_const_maps_checked(clean, empty, empty, empty, 0);
         assert_eq!(lean_ptr_tag(r), 1, "Except.ok");
         lean_dec(r);
         lean_dec(clean);
@@ -465,6 +466,74 @@ fn a_name_is_noted_with_all_of_its_numbers() {
     assert_eq!(name("18446744073709551615"), of(Part::Num(u64::MAX)));
     assert_eq!(name(two_to_64), of(Part::Big(two_to_64)));
     assert_ne!(name(two_to_64), name("18446744073709551617"));
+}
+
+/// spec 012 FR17: whatever imports entered their modules before, and in whichever order, each is told the names that its own modules share, with all of
+/// their places: those that a look at every name finds. (Of sixty modules with a few names each, out of forty: some can be read at several levels, some
+/// have a name twice, and an import can have a module twice.)
+#[test]
+fn what_modules_share_is_what_a_look_at_all_names_finds() {
+    use lean_obj::{LArray, LString, Obj as Object};
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use slean_olean_abi::names::{Names, Places, Pos, Whose};
+    use std::collections::BTreeMap;
+    init();
+    let mut random = slean_base::random::Random::new(7);
+    let mut below = |n: usize| random.below(n);
+    let name = |i: &usize| -> Object {
+        Name::str(Name::anonymous(), LString::new(&format!("n{i}"))).into_obj()
+    };
+    let mut modules: Vec<Vec<(Vec<usize>, LArray<Object>)>> = Vec::new();
+    for _ in 0..60 {
+        let own: Vec<usize> = (0..below(6)).map(|_| below(40)).collect();
+        let level = |_| {
+            let mut its = own.clone();
+            match below(4) {
+                0 => its.push(below(40)),
+                1 => drop(its.pop()),
+                _ => {}
+            }
+            let array = LArray::from_vec(its.iter().map(name).collect());
+            (its, array)
+        };
+        modules.push([(); 3].into_iter().map(level).collect());
+    }
+    let names = Names::default();
+    let mut shared = 0;
+    for _ in 0..2000 {
+        // an import: its modules, at which level each is read, and how many of the names there count
+        let import: Vec<(usize, usize, usize)> = (0..1 + below(8))
+            .map(|_| {
+                let (module, level) = (below(60), below(3));
+                let many = modules[module][level].0.len();
+                (module, level, if below(5) == 0 { many / 2 } else { many })
+            })
+            .collect();
+        let arrays: Vec<_> = import
+            .iter()
+            .map(|(m, l, _)| (Whose::Constants(*m), &modules[*m][*l].1))
+            .collect();
+        let which = names.enter(&arrays);
+        let many = import.iter().map(|i| i.2);
+        let order: Vec<_> = which.into_iter().zip(many).collect();
+        let mut told = names.in_common(&order);
+        told.sort();
+        let mut all: BTreeMap<usize, Vec<Pos>> = BTreeMap::new();
+        for (place, (m, l, many)) in import.iter().enumerate() {
+            for (at, n) in modules[*m][*l].0.iter().take(*many).enumerate() {
+                all.entry(*n).or_default().push((place, at));
+            }
+        }
+        let mut found: Vec<_> = all.values().filter(|p| p.len() > 1).cloned().collect();
+        found.sort();
+        assert_eq!(told, found);
+        shared += found.len();
+        let places = Places::of(&order);
+        for n in 0..40 {
+            assert_eq!(names.first(&places, &name(&n)), all.get(&n).map(|p| p[0]));
+        }
+    }
+    assert!(shared > 2000, "{shared} names in common");
 }
 
 /// spec 015 FR73: an import notes each name of a module that `const2ModIdx` gives to an earlier one:
@@ -523,28 +592,52 @@ fn the_names_an_earlier_module_took_are_noted() {
             array(&[at(4), at(1)]),
         ]);
         let empty = lean_alloc_array(0, 0);
-        let maps = |extra| {
-            let r = slean_import_const_maps_checked(data, extra, empty, 0);
+        let taken = |data, extra, life| {
+            let r = slean_import_const_maps_checked(data, extra, empty, empty, life);
             assert_eq!(lean_ptr_tag(r), 1, "Except.ok");
-            r
-        };
-        let taken = |r| {
             let const2mod = lean_ctor_get(lean_ctor_get(r, 0), 0);
-            taken_in(const2mod as usize).map(|t| t.to_vec())
+            let taken = taken_in(const2mod as usize).map(|t| t.to_vec());
+            lean_dec(r);
+            taken
         };
         let name = |module, i, by| Taken {
             module,
             by,
             name: Borrowed::from_c(at(i)).name(),
         };
-        let r = maps(extra);
         let names = [name(1, 0, 0), name(2, 3, 0), name(2, 1, 1)];
         assert!(names.iter().all(|t| !t.name.is_anonymous()));
-        assert_eq!(taken(r), Some(names.to_vec()));
-        lean_dec(r);
-        let r = maps(array(&[empty, array(&[at(1)]), array(&[at(4)])]));
-        assert_eq!(taken(r), None);
-        lean_dec(r);
+        assert_eq!(taken(data, extra, 0), Some(names.to_vec()));
+        let own = array(&[empty, array(&[at(1)]), array(&[at(4)])]);
+        assert_eq!(taken(data, own, 0), None);
+        // spec 012 FR17: the same for a session, which finds the names there that other imports entered: here the same modules in another order,
+        // whose first one has other names of its own then, and two of them alone
+        let of = |a, i| lean_array_get_core(a, i);
+        let turned = [2, 0, 1];
+        let (data_turned, extra_turned) = (
+            array(&turned.map(|i| of(data, i))),
+            array(&turned.map(|i| of(extra, i))),
+        );
+        for a in [data, extra, own, data_turned, extra_turned] {
+            lean_mark_persistent(a);
+        }
+        let names_turned = [name(1, 3, 0), name(2, 1, 0), name(2, 1, 0), name(2, 0, 1)];
+        assert_eq!(
+            taken(data_turned, extra_turned, 2),
+            Some(names_turned.to_vec())
+        );
+        let two = [
+            array(&[of(data, 1), of(data, 2)]),
+            array(&[of(extra, 1), of(extra, 2)]),
+        ];
+        for a in two {
+            lean_mark_persistent(a);
+        }
+        assert_eq!(taken(two[0], two[1], 2), Some(vec![name(1, 1, 0)]));
+        for _ in 0..2 {
+            assert_eq!(taken(data, extra, 2), Some(names.to_vec()));
+            assert_eq!(taken(data, own, 2), None);
+        }
     }
 }
 
@@ -594,7 +687,7 @@ fn what_a_module_has_in_place_of_something_is_asked() {
         let (modules, extra) = (modules.to_vec(), extra.to_vec());
         let build = std::panic::AssertUnwindSafe(move || {
             // SAFETY: scalars and live objects.
-            let made = unsafe { build_maps(&modules, &extra, None, Life::Own) };
+            let made = unsafe { build_maps(&modules, &extra, None, &[], Life::Own) };
             made.map_err(|e| e.module_index)
         });
         std::panic::catch_unwind(build).map_err(|said| match said.downcast::<String>() {

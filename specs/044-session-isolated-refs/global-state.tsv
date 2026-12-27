@@ -2279,6 +2279,8 @@ slean-olean	valid_cache	WALKS	atomic	process	how many of the process's imports w
 slean-olean	valid_cache::append	APPEND	lock	process	serializes the validated files' log appends
 slean-olean	valid_cache::key	K	once	immutable	the cache's key, computed once from the binary
 slean-olean-abi	externs::state_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
+slean-olean-abi	import	NAMES	lazy	immutable	spec 012 FR17: the names of the modules that the process imported, by the arrays that they lie in, which stay: what an import is told of its own modules is the same whatever ran before (proofs/NamesInCommon.lean)
+slean-olean-abi	import	TOGETHER	lock	process	spec 012 FR18: the memory of the sessions' maps of constants, kept until nobody has one or an entry of one; nobody asks it for anything else
 slean-olean-abi	import::taken_in_maps	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
 slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
 slean-olean-abi	live	CLOSURE_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2452,14 +2454,9 @@ slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one,
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	process::addchdir_np	F	once	immutable	the C library's posix_spawn_file_actions_addchdir_np, looked up once
 slean-rt-core	process::win_handles	M	lock	process	process handles by pid (Windows), the process's machinery
-slean-rt-core	rc_census	ADDRS	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
-slean-rt-core	rc_census	CALLERS	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
+slean-rt-core	rc_census	SEEN	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a statistic of this thread's calls, read only for a log (the reference-count census)
-slean-rt-core	rc_census	MARKED_BY	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	ON	atomic	process	whether the reference-count census runs (read once from the process environment or configuration, before any session)
-slean-rt-core	rc_census	RELEASED_BY	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
-slean-rt-core	rc_census	SHAPES	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
-slean-rt-core	rc_census	SITES	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	TOTALS	static	process	the reference-count census's totals, read only for a log
 slean-rt-core	reporting	OF_THE_PROCESS	static	process	spec 010 FR101: which threads report what the process, but for its sessions, has to say, for whoever ends it: a session has its own (`Session::reports`)
 slean-rt-core	rc_census::Symbols::shared	S	once	process	the executable's function symbols, loaded once for the censuses' reports (SLEAN_LOG=rc-census, heap-sites), read only for a log

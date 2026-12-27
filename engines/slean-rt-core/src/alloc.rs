@@ -1635,8 +1635,8 @@ fn leave_region(t: &Tls) {
     }
 }
 
-/// Whole pages of their own for objects that are never freed, closed when they're right. Those that nobody closes stay
-/// writable.
+/// Whole pages of their own for objects of which none is freed by itself: they stay for good, closed when they're right, or go all at once
+/// ([`Pages::free`]). Those that nobody closes stay writable.
 pub struct Pages {
     start: usize,
     at: usize,
@@ -1674,6 +1674,17 @@ impl Pages {
             unsafe { slean_os::read_only(self.start as *mut u8, self.end - self.start) };
         }
     }
+
+    /// Gives them back to the system.
+    ///
+    /// # Safety
+    /// Nobody has an object in them any more, or gets one, or goes by the address of one: the system gives the same addresses to whoever asks next.
+    pub unsafe fn free(self) {
+        if self.start != self.end {
+            // SAFETY: whole pages of our own; the function's contract.
+            unsafe { os_free(self.start, self.end - self.start) };
+        }
+    }
 }
 
 /// `len` bytes of zeroed pages from the system, a multiple of a page's size and more than 0.
@@ -1707,6 +1718,25 @@ fn os_pages(len: usize) -> usize {
     }
 }
 
+/// Gives the `len` bytes at `p` back, which [`os_pages`] gave.
+///
+/// # Safety
+/// Nobody has an address there any more.
+unsafe fn os_free(p: usize, len: usize) {
+    #[cfg(unix)]
+    // SAFETY: the function's contract: a mapping of our own.
+    unsafe {
+        libc::munmap(p as *mut libc::c_void, len);
+    }
+    #[cfg(windows)]
+    // SAFETY: as above.
+    unsafe {
+        use windows_sys::Win32::System::Memory::{MEM_RELEASE, VirtualFree};
+        let _ = len;
+        VirtualFree(p as *mut core::ffi::c_void, 0, MEM_RELEASE);
+    }
+}
+
 /// The objects larger than [`MEDIUM_MAX`] that were made in [`persistent`] and aren't closed: each has [`Pages`] of its own.
 /// By its address, how many bytes they are and the thread that made it.
 static BIG: slean_base::sync::Mutex<std::collections::BTreeMap<usize, (usize, usize)>> =
@@ -1737,18 +1767,8 @@ fn free_big(p: usize) -> bool {
     };
     BIGS.store(big.len(), Ordering::Relaxed);
     drop(big);
-    #[cfg(unix)]
-    // SAFETY: the object's own mapping, which nobody has any more.
-    unsafe {
-        libc::munmap(p as *mut libc::c_void, len);
-    }
-    #[cfg(windows)]
-    // SAFETY: as above.
-    unsafe {
-        use windows_sys::Win32::System::Memory::{MEM_RELEASE, VirtualFree};
-        let _ = len;
-        VirtualFree(p as *mut core::ffi::c_void, 0, MEM_RELEASE);
-    }
+    // SAFETY: the object's own pages, which nobody has any more.
+    unsafe { os_free(p, len) };
     true
 }
 
