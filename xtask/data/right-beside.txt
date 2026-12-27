@@ -1,0 +1,30 @@
+# Checks that were right on a commit beside a release's, which has other programs, and that count for that release alone, by somebody's word
+# (`release publish --finalize` prints each; spec 035 FR34). `RELEASE COMMIT whose word, when, and why`, both commits whole; below it the checks, a
+# line each, as the table has them, without `--costs`. What ran on the release's own programs and was wrong isn't excused. Lines go with the release
+# after it.
+f96f206d9adb28623a06daa5a7e1157174ee5aba 6102c0c17ec0cba8dc9cb58279edaf65e6dc9e69 the coordinator's word, Dec 27 2026, 16:00: the only line of a program that differs is `MUCH` in mag/gcd.rs, 2 for 5: from which ratio of two words on a division comes first; the proof holds for every value of it, the tests of the numbers and `kernel-fuzz` ran on the release's commit, and Mathlib's modules on its archive with `terms-late`
+    oracle mathlib-modules --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late
+    oracle heartbeats --full --no-latest --busy-ok --slean {lean}
+    mathlib-edit-check --toolchain {toolchain}
+6229688d59df6611e46805ec359895ba111bf181 f88d2b7831ae45184572b7298e66ee7dde0886ac the coordinator's word, Dec 27 2026, 16:00: as 4.33.1's, the same six lines
+    oracle mathlib-modules --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late
+    oracle heartbeats --full --no-latest --busy-ok --slean {lean}
+    mathlib-edit-check --toolchain {toolchain}
+78d976464fc73638688c8978471724502e63375d 8a8dc2a65ae641c90aa6717e8d910423d5d2d18c the coordinator's word, Dec 27 2026, 16:00: as 4.33.1's, the same six lines
+    oracle mathlib-modules --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late
+    oracle heartbeats --full --no-latest --busy-ok --slean {lean}
+    mathlib-edit-check --toolchain {toolchain}
+    kernel-exports
+138844014d5d5e93334410f0cb1d8e32aa900c70 97202b39f6838251c2d17e49964a069bc5f2d705 the coordinator's word, Dec 27 2026, 16:00: as 4.33.1's, the same six lines
+    oracle mathlib-modules --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean}
+    oracle edits --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late
+    oracle heartbeats --full --no-latest --busy-ok --slean {lean}
+    mathlib-edit-check --toolchain {toolchain}
+    kernel-exports
