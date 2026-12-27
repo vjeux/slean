@@ -274,9 +274,14 @@ fn interpolate32(r: &mut [u64], k: usize, v1: &mut [u64], vm1: &mut [u64], below
     add_at(r, 2 * k, v1);
 }
 
+/// How much scratch [`toom43`] takes for itself, for a longer number of `n` limbs: the products at four points, and the shorter number's values.
+pub(super) fn toom43_room(n: usize) -> usize {
+    5 * (2 * n.div_ceil(4) + 2)
+}
+
 /// [`multiply`] by the products of the values at 0, 1, −1, 2, −2 and ∞ of `a`'s polynomial in four parts and `b`'s in three (Bodrato and Zanoni's
 /// Toom-3.5, the points of their section 7.3), for an `a` of more than three and at most four quarters `k` and a `b` of more than two and at most three,
-/// and scratch for the products at four points and `b`'s values (five rooms of `2k + 2` limbs: fewer than Toom-3's at the same length) and for theirs.
+/// and scratch for the products at four points, `b`'s values ([`toom43_room`]) and for theirs.
 pub(super) fn toom43(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     let k = a.len().div_ceil(4);
     let w = 2 * k + 2;
