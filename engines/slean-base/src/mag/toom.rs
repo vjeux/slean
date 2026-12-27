@@ -359,6 +359,74 @@ fn interpolate43(r: &mut [u64], k: usize, values: [&mut [u64]; 4], below: [bool;
     add_at(r, 4 * k, v2);
 }
 
+/// The five parts of `a`: four of `k` limbs and the highest, of fewer.
+fn fifths(a: &[u64], k: usize) -> [&[u64]; 5] {
+    let (a0, rest) = a.split_at(k);
+    let (a1, rest) = rest.split_at(k);
+    let (a2, rest) = rest.split_at(k);
+    let (a3, a4) = rest.split_at(k);
+    [a0, a1, a2, a3, a4]
+}
+
+/// [`multiply`] by the products of the values at 0, 1/2, −1/2, 1, −1, 2 and ∞ of `a`'s polynomial in five parts and `b`'s in three: Toom-4's points, whose
+/// steps ([`interpolate`]) find the seven coefficients of this product too (Bodrato and Zanoni, "What about Toom-Cook matrices optimality?", section 2:
+/// for five parts by three, Toom-4's matrix). For an `a` of more than four and at most five fifths `k`, a `b` of more than two and at most three, and
+/// scratch for the products at five points (fewer limbs than [`toom44_room`]'s) and for theirs.
+pub(super) fn toom53(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let k = a.len().div_ceil(5);
+    let w = 2 * k + 2;
+    let (at_2, t) = t.split_at_mut(w);
+    let (at_1, t) = t.split_at_mut(w);
+    let (at_minus_1, t) = t.split_at_mut(w);
+    let (at_half_, t) = t.split_at_mut(w);
+    let (at_minus_half, t) = t.split_at_mut(w);
+    let x = fifths(a, k);
+    let (b0, rest) = b.split_at(k);
+    let (b1, b2) = rest.split_at(k);
+    let below = {
+        // the values in the room of the result, two points at a time
+        let (one, rest) = r.split_at_mut(k + 1);
+        let (other, rest) = rest.split_at_mut(k + 1);
+        let (one_b, rest) = rest.split_at_mut(k + 1);
+        let other_b = &mut rest[..k + 1];
+        // at 1 and −1: `a`'s even parts and odd ones, their sum and difference; `b`'s as `at_one`'s with a fourth part of 0
+        horner::<0>(one, &[x[4], x[2], x[0]]);
+        horner::<0>(other, &[x[3], x[1]]);
+        let sign = pair::<0, 1, 0>(one, other);
+        let below = sign != at_one(one_b, other_b, [b0, b1, b2, &[]]);
+        multiply(at_1, one, one_b, t);
+        multiply(at_minus_1, other, other_b, t);
+        // at 1/2 and −1/2, times 16 and 4: the even parts read from the lowest up by 4s, the odd ones, and twice the odd part
+        horner::<2>(one, &[x[0], x[2], x[4]]);
+        horner::<2>(other, &[x[1], x[3]]);
+        let sign = pair::<0, 1, 1>(one, other);
+        horner::<2>(one_b, &[b0, b2]);
+        horner::<2>(other_b, &[b1]);
+        let below_half = sign != pair::<0, 1, 1>(one_b, other_b);
+        multiply(at_half_, one, one_b, t);
+        multiply(at_minus_half, other, other_b, t);
+        // at 2
+        horner::<1>(one, &[x[4], x[3], x[2], x[1], x[0]]);
+        horner::<1>(one_b, &[b2, b1, b0]);
+        multiply(at_2, one, one_b, t);
+        [below, below_half]
+    };
+    // 0 and ∞
+    let (c0, high) = r.split_at_mut(2 * k);
+    multiply(c0, x[0], b0, t);
+    let c6 = &mut high[4 * k..];
+    match x[4].len() >= b2.len() {
+        true => multiply(c6, x[4], b2, t),
+        false => multiply(c6, b2, x[4], t),
+    }
+    interpolate(
+        r,
+        k,
+        [at_2, at_1, at_minus_1, at_half_, at_minus_half],
+        below,
+    );
+}
+
 /// How much scratch [`toom44`] takes for itself, for a longer number of `n` limbs: the products at five points.
 pub(super) fn toom44_room(n: usize) -> usize {
     5 * (2 * n.div_ceil(4) + 2)
