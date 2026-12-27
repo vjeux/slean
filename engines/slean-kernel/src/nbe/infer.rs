@@ -7,7 +7,8 @@ use slean_term::*;
 use super::eval::Reads;
 use super::value::*;
 use super::{Stranger, Vk};
-use crate::error::{Detail, Kind, R, reject};
+use crate::builtins::Held;
+use crate::error::{Detail, Kind, R, decline, reject};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// A use of constant `c` at levels `ls` in a term: declared before the declaration, with
@@ -68,16 +69,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         self.const_use(c, LevelsId::EMPTY, infer_only)?;
         let b = self.builtins();
-        // spec 014 FR64: an export's string literal needs Lean's `String`; the kernel on `addDecl`
-        // types literals by `String`'s name, as Lean's kernel does.
-        let string = if L::LOADS { b.string } else { b.string_literal };
-        if !(if nat { b.nat } else { string }) {
-            return reject(format!(
+        let held = match nat {
+            true if b.nat => Held::Leans,
+            true => Held::No,
+            false => b.string_literal,
+        };
+        match held {
+            Held::Leans => Ok(if nat { self.w.nat } else { self.w.string }),
+            Held::No => reject(format!(
                 "'{}' is not the built-in type a literal needs",
-                if nat { "Nat" } else { "String" }
-            ));
+                self.name_str(c)
+            )),
+            Held::Unknown => decline(format!(
+                "a literal of '{}', which is none of a Lean release that this kernel knows",
+                self.name_str(c)
+            )),
         }
-        Ok(if nat { self.w.nat } else { self.w.string })
     }
 
     /// The type of constant `c` at levels `ls`.
