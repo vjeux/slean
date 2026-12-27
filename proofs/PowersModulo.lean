@@ -18,6 +18,9 @@ by its odd part and its power of two; and several digits of the exponent are tak
   and is put back); that it's `t/β^n` modulo `m` too, below `β^n`, and `m` at most for a `t` of `n` limbs.
 * **The digits of the exponent** (`power_right`), for any width, whatever numbers are multiplied: an odd power's place is in the table (`in_the_table`).
 * **A word** as a modulus (`word_right`), with the product that `div_2by1` is given (`word_fits`); and an even modulus (`even_right`).
+* **A power of two**, an even modulus' or by itself (`twos_right`, `twos_alone`): 0 where the twos of `b`'s lowest limb, which divide it (`lowest_twos`), make it that, the same words' way where it's
+  one limb (`word 0 b e β`: a square and a product by wrapping), and else what's below `β^n` of each product.
+* **An exponent of few digits**, by any modulus (`plain_right`): each product's remainder by a division.
 
 **What's taken as it says it is, and tested:** the longer products (`products_are_the_schoolbooks`: halves of a square, Karatsuba's, Toom's), and the
 lower half of a product and a product modulo `β^w − 1` (`Halves`; `proofs/big-numbers` proves them: `mulLow_right`, `wrappedF_right`). Divisions, those
@@ -25,7 +28,7 @@ from the lowest limb up among them (`FromBelow`: there it's `fromBelow_right`), 
 `cargo xtask proof-check` holds against the code, and by `powers_modulo_are_by_definition`, which compares it with squares and divisions, for each kind of
 modulus at each length at which another way begins.
 
-What chooses among the ways (`BY_HALVES`, `width`, the lengths that the compiler knows) can choose as it likes: `Way` has them all.
+What chooses among the ways (`BY_HALVES`, `FEW_DIGITS`, `FEW_ONES`, `width`, the lengths that the compiler knows) can choose as it likes: `Way` has them all.
 
 ## The code that it's about, as it was when it was last read against it (spec 003 FR35)
 
@@ -37,17 +40,25 @@ What chooses among the ways (`BY_HALVES`, `width`, the lengths that the compiler
 | `byHalves`, `byHalvesBack`, `byHalvesTurn` | `engines/slean-base/src/mag/pow_mod.rs` `ByHalves::reduce` | `5596dc3c` |
 | `Halves.turn`, any of at most `n` | `engines/slean-base/src/mag/pow_mod.rs` `wide` | `06fc5623` |
 | `plain` | `engines/slean-base/src/mag/pow_mod.rs` `Twos::reduce` | `57b13230` |
-| `plain`: `b % m` | `engines/slean-base/src/mag/pow_mod.rs` `rest` | `f1543e02` |
+| `plain` | `engines/slean-base/src/mag/pow_mod.rs` `Plain::reduce` | `0394bb6e` |
+| `Way.few` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_plain` | `1e13ffae` |
 | `Form.mul` | `engines/slean-base/src/mag/pow_mod.rs` `times` | `8e808a7d` |
 | `Form.mul` | `engines/slean-base/src/mag/pow_mod.rs` `product` | `6d4ad945` |
 | `Form.square` | `engines/slean-base/src/mag/pow_mod.rs` `square` | `58658d24` |
-| `scan`, `next`, `Form.odd`, `Form.loop`, `Form.power` | `engines/slean-base/src/mag/pow_mod.rs` `power` | `23bfe917` |
+| `scan`, `next` | `engines/slean-base/src/mag/pow_mod.rs` `next` | `16e98371` |
+| `Form.power`: the odd powers that its rounds take, or all that `in_the_table` allows | `engines/slean-base/src/mag/pow_mod.rs` `power` | `84f1f369` |
+| `Form.odd`, `Form.loop` | `engines/slean-base/src/mag/pow_mod.rs` `power_in` | `31634d09` |
 | `w`, any above 0 | `engines/slean-base/src/mag/pow_mod.rs` `width` | `5686f916` |
 | `down`, `word` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_word` | `cb718559` |
-| `inverse`, `halvesOf`, `reduceBy`, `odd` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_odd` | `eed0865b` |
-| `odd`: its power, and back | `engines/slean-base/src/mag/pow_mod.rs` `montgomery` | `d7273156` |
-| `even` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_even` | `aa94e505` |
-| `Way`; `pow_zero_right` | `engines/slean-base/src/mag/pow_mod.rs` `pow_mod_mag` | `a6206c2d` |
+| `word` with `s` 0 and `m` `β` | `engines/slean-base/src/mag/pow_mod.rs` `words` | `7a51cb5a` |
+| `inverse`, `halvesOf`, `reduceBy`, `odd` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_odd` | `c2931853` |
+| `odd`: its power, and back | `engines/slean-base/src/mag/pow_mod.rs` `montgomery` | `6c295e06` |
+| `even` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_even` | `65b53a5f` |
+| `twos_alone` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_two` | `c76d42dd` |
+| `twos`, `lowest_twos`; an `e` of two limbs or more is above `64·n` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_twos` | `cbbf5e0b` |
+| `Way`; `pow_zero_right` | `engines/slean-base/src/mag/pow_mod.rs` `ways` | `1fa64713` |
+| what `Way` gives, for numbers with zeros above too | `engines/slean-base/src/mag/pow_mod.rs` `pow_mod_into` | `d5274554` |
+| the same in a list of its own, without zeros above | `engines/slean-base/src/mag/pow_mod.rs` `pow_mod_mag` | `a2f82410` |
 -/
 
 namespace PowersModulo
@@ -1179,38 +1190,91 @@ theorem even_right {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) 
     omega
   rw [← same.mod_eq (Nat.mul_pos pos (Nat.two_pow_pos _)), Nat.mod_eq_of_lt small]
 
+/-- `u64::trailing_zeros` (with 64): how often two divides `x`, `k` times at most, and `k` for 0. -/
+def trailing : Nat → Nat → Nat
+  | 0, _ => 0
+  | k + 1, x => if x % 2 = 1 then 0 else trailing k (x / 2) + 1
+
+theorem trailing_dvd : ∀ k x, 2 ^ trailing k x ∣ x ∧ trailing k x ≤ k
+  | 0, x => by simp [trailing]
+  | k + 1, x => by
+    simp only [trailing]
+    split
+    · simp
+    · obtain ⟨⟨c, h⟩, le⟩ := trailing_dvd k (x / 2)
+      refine ⟨⟨c, ?_⟩, by omega⟩
+      rw [Nat.pow_succ, Nat.mul_right_comm, ← h]
+      omega
+
+/-- **The twos of the lowest limb divide the whole number.** -/
+theorem lowest_twos (b : Nat) : 2 ^ trailing 64 (b % β) ∣ b := by
+  obtain ⟨low, le⟩ := trailing_dvd 64 (b % β)
+  have high : 2 ^ trailing 64 (b % β) ∣ β := Nat.dvd_trans (Nat.pow_dvd_pow 2 le) (by rw [β_is]; exact Nat.dvd_refl _)
+  have both := Nat.dvd_add (Nat.dvd_trans high (Nat.dvd_mul_right β (b / β))) low
+  rwa [Nat.div_add_mod] at both
+
+/-- `modulo_twos`: a power modulo `β^n`, which is 0 where the twos of `b`'s lowest limb alone, for each of its `e` times, make it a multiple of `β^n`. -/
+def twos (w n b e : Nat) : Nat :=
+  let v := trailing 64 (b % β)
+  if 0 < v ∧ 64 * n ≤ e * v then 0 else if n = 1 then word 0 b e β else (plain (β ^ n)).power w (b % β ^ n) e
+
+theorem twos_right {w n b e : Nat} (hw : 1 ≤ w) (he : 0 < e) : twos w n b e = b ^ e % β ^ n := by
+  have hv := lowest_twos b
+  simp only [twos]
+  generalize trailing 64 (b % β) = v at *
+  split
+  · rename_i h
+    have d : β ^ n ∣ b ^ e := by
+      rw [β_pow]
+      refine Nat.dvd_trans (Nat.pow_dvd_pow 2 h.2) ?_
+      rw [Nat.mul_comm, Nat.pow_mul]
+      exact (Nat.pow_dvd_pow_iff (by omega)).2 hv
+    exact (Nat.mod_eq_zero_of_dvd d).symm
+  · split
+    · rename_i h
+      subst h
+      rw [word_right, Nat.pow_one]
+    · exact plain_right hw he
+
+/-- A power of two alone (`modulo_even` without an odd part): what's below it of the power modulo `β^n`. -/
+theorem twos_alone {w n b e k : Nat} (hw : 1 ≤ w) (he : 0 < e) (hk : k ≤ 64 * n) : twos w n b e % 2 ^ k = b ^ e % 2 ^ k := by
+  rw [twos_right hw he, β_pow, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 hk)]
+
 /-! ## All of it: `pow_mod_mag` -/
 
 /-- The ways among which `pow_mod_mag` chooses, for a modulus: by its length and by whether it's odd. An even one's odd part goes by one of them again. -/
 inductive Way : Nat → Type where
   | word (s m : Nat) : Way m
+  | few (m : Nat) : Way m
   | odd (m : List Nat) (limbs : Limbs β m) (isOdd : value β m % 2 = 1) (halves : Option (Halves m)) : Way (value β m)
+  | two (n k : Nat) (fits : k ≤ 64 * n) : Way (2 ^ k)
   | even (n twos : Nat) {part : Nat} (isOdd : part % 2 = 1) (fits : twos ≤ 64 * n) (way : Way part) : Way (part * 2 ^ twos)
 
 /-- What each gives, taking up to `w` digits of the exponent at once. -/
 def Way.gives {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) (w b e : Nat) : {m : Nat} → Way m → Nat
   | _, .word s m => PowersModulo.word s b e m
+  | _, .few m => (PowersModulo.plain m).power w (b % m) e
   | _, .odd _ hl ho hv => PowersModulo.odd w b e (modulus hb hl ho) hv
-  | _, .even n twos (part := part) _ _ way =>
-    PowersModulo.even below n twos part (way.gives hb w b e) ((plain (β ^ n)).power w (b % β ^ n) e)
+  | _, .two n k _ => PowersModulo.twos w n b e % 2 ^ k
+  | _, .even n twos (part := part) _ _ way => PowersModulo.even below n twos part (way.gives hb w b e) (PowersModulo.twos w n b e)
 
 /-- **Whichever way `pow_mod_mag` takes for a modulus, it gives `b ^ e % m`** (for an `e` above 0; `pow_zero_right` has the other). -/
 theorem pow_mod_right {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) {w b e m : Nat} (hw : 1 ≤ w) (he : 0 < e) (way : Way m) :
     way.gives hb w b e = b ^ e % m := by
   induction way with
   | word s m => exact word_right s b e m
+  | few m => exact plain_right hw he
   | odd m hl ho hv => exact odd_right (modulus hb hl ho) hv hw he
-  | even n twos ho fits way ih =>
-    simp only [Way.gives]
-    rw [ih, plain_right hw he, even_right hb ho fits]
+  | two n k fits => exact twos_alone hw he fits
+  | even n twos ho fits way ih => simp only [Way.gives]; rw [ih, twos_right hw he, even_right hb ho fits]
 
 /-- The exponent 0, for a modulus of two limbs or more. (A word's way takes that, too.) -/
 theorem pow_zero_right {b m : Nat} (hm : 1 < m) : b ^ 0 % m = 1 := by rw [Nat.pow_zero, Nat.mod_eq_of_lt hm]
 
 end PowersModulo
 
-/-! The functions here give numbers: an odd modulus of two limbs, `2^64·7 + 5`, from the lowest limb up and by halves; a word; and an even one of three
-limbs, `(2^64·7 + 5)·2^70`. -/
+/-! The functions here give numbers: an odd modulus of two limbs, `2^64·7 + 5`, from the lowest limb up and by halves; a word; an even one of three
+limbs, `(2^64·7 + 5)·2^70`; and `2^70` alone, of `b` and of `8·b`, whose own twos make it 0 from an exponent of 43 on. -/
 section
 open PowersModulo
 def m : List Nat := [5, 7]
@@ -1247,6 +1311,10 @@ theorem digits_below : FromBelow fun m n t => digits m t (64 * n) := by
 #guard [0, 1, 2, 3, 26, 777].all fun e => [1, 2, 4, 7].all fun w =>
   (e = 0 || (Way.odd m m_limbs m_odd none).gives digits_below w b e = b ^ e % value β m) && (Way.word 5 1000003).gives digits_below w b e = b ^ e % 1000003
     && (e = 0 || (Way.even 2 70 m_odd (by decide) (Way.odd m m_limbs m_odd none)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 70))
+    && (e = 0 || (Way.even 1 3 m_odd (by decide) (Way.odd m m_limbs m_odd none)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 3))
+    && (e = 0 || (Way.two 2 70 (by decide)).gives digits_below w b e = b ^ e % 2 ^ 70)
+    && (e = 0 || (Way.two 2 70 (by decide)).gives digits_below w (8 * b) e = (8 * b) ^ e % 2 ^ 70)
+    && (e = 0 || (Way.few (value β m * 2 ^ 70)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 70))
     && (e = 0 || (Way.odd m m_limbs m_odd (some (halvesOf digits_below m_odd (fun x y => x * y % β ^ 2) 0 (fun x y => x * y % (β ^ 2 * β ^ 0 - 1))
       (fun _ _ => rfl) (by decide) (fun _ _ => rfl)))).gives digits_below w b e = b ^ e % value β m)
     && (e = 0 || (Way.odd m m_limbs m_odd (some (halvesOf digits_below m_odd (fun x y => x * y % β ^ 2) 1 (fun x y => x * y % (β ^ 2 * β ^ 1 - 1))
@@ -1255,6 +1323,9 @@ end
 
 #print axioms PowersModulo.pow_mod_right
 #print axioms PowersModulo.pow_zero_right
+#print axioms PowersModulo.lowest_twos
+#print axioms PowersModulo.twos_right
+#print axioms PowersModulo.twos_alone
 #print axioms PowersModulo.addMul_right
 #print axioms PowersModulo.reduce_right
 #print axioms PowersModulo.byHalves_right
