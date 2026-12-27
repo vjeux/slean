@@ -435,6 +435,13 @@ fn check_one(lean: &Path, proof: &Path) -> Result<(usize, f64), String> {
     Ok((count, secs))
 }
 
+/// [`check_one`] of each proof, several at once: a landing waits for the longest one, and not for all of them after another. (Dec 27: five proofs
+/// took 203 s, of which `proofs/big-numbers` 115.) A `lean` or `lake` that checks one holds 2.4 GiB at most.
+fn check_each(lean: &Path, files: &[PathBuf]) -> Vec<Result<(usize, f64), String>> {
+    let jobs = slean_oracle::room::at_once(3 * slean_oracle::room::GIB, 12);
+    crate::util::par_map(files, jobs, |file| check_one(lean, file))
+}
+
 /// What `lake build` says of the package `proof`, built by the `lake` beside `lean` in a directory that's gone afterwards.
 fn build_package(lean: &Path, proof: &Path) -> Result<std::process::Output, String> {
     let lean = std::path::absolute(lean).map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -520,8 +527,8 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // (every proof that's wrong is said, not the first alone: one change can touch what several are about)
     let mut wrong = vec![];
-    for file in &files {
-        match check_one(&lean, file) {
+    for (file, said) in files.iter().zip(check_each(&lean, &files)) {
+        match said {
             Ok((axioms, secs)) => eprintln!(
                 "proof-check: ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
                 file.display()
@@ -563,8 +570,8 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String>
         )));
     }
     eprintln!("pre-push: proof-check (spec 003 FR24)");
-    for file in &files {
-        let (axioms, secs) = check_one(&lean, file)?;
+    for (file, said) in files.iter().zip(check_each(&lean, &files)) {
+        let (axioms, secs) = said?;
         eprintln!(
             "pre-push: proof-check ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
             file.display()
