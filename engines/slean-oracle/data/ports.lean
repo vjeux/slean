@@ -2913,6 +2913,9 @@ unsafe def timedNow (n : Nat) : Nat × Nat := unsafeBaseIO do return (n, ← IO.
 @[extern "calls_tossed"] opaque tossed (n : @& Nat) : Nat
 @[noinline] def tosses (n : Nat) : Nat := n + 1
 @[noinline] def tossesCode (n : Nat) : Nat := tossed n
+/-- The same, and the function says something beside its answer, which is one that Lean's code gives another time. -/
+@[noinline] def tossesAloud (n : Nat) : Nat := dbgTrace "aloud" fun _ => n + 1
+@[noinline] def tossesAloudCode (n : Nat) : Nat := tossed n
 /-- Found by its name in C, as Lake's are. -/
 @[noinline] def named (n : Nat) : Nat := n + 1
 @[noinline] def namedCode (n : Nat) : Nat := n
@@ -3106,7 +3109,7 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     let line : M String := return s!"{name} #{call} {" ".intercalate (← args.toList.mapM fun a => do return s!"({← text a})")}"
     let quiet := both.isSome && !(← read).whole
     let alone := (← read).alone
-    let mut answers := #[]
+    let mut answers : Array String := #[]
     let mut elsewhere : Array Any := #[]
     let asked := match both with
       | some (code, port) => [(":", code), ("<", if alone then code else port)]
@@ -3120,11 +3123,16 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     let mut varies := false
     let mut agreed := false
     let mut others : Array String := #[] -- what Lean's code said otherwise, 30 at most
+    -- What's compared from the third time on. Where the two gave two answers, what a call prints isn't part of one: Lean's code gives the function's answer
+    -- another time with words of its own. (Where they gave one, and only the prints differ, these are all there is to compare.)
+    let answerOf (a : String) : String := (a.splitOn "; it prints: ")[0]!
+    let mut compared : String → String := id
     let mut tries := 0
     let begun ← IO.monoMsNow
     for ((mark, f), k) in (asked ++ more).zipIdx do
       if k == 2 then
         if answers[0]? == answers[1]? then break
+        if answers[0]?.map answerOf != answers[1]?.map answerOf then compared := answerOf
         if quiet then out.putStrLn s!"> {call}\t{← line}\n: {call}\t{answers[0]!}\n< {call}\t{answers[1]!}"; out.flush
       if varies || k ≥ 8 && (!agreed && k ≥ 48 || (← IO.monoMsNow) > begun + 2000) then break
       atCall (2 * call + if k < 8 then k % 2 else 0)
@@ -3173,11 +3181,11 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
         | what => s!"{answer}⟪not shown: {"; ".intercalate what.toList}⟫"
       let answer := (answer.replace "\\" "\\\\").replace "\n" "\\n"
       if k ≥ 2 then
-        if k < 8 && k % 2 == 1 then agreed := agreed || some answer == answers[0]?
+        if k < 8 && k % 2 == 1 then agreed := agreed || some (compared answer) == answers[0]?.map compared
         else
           tries := tries + 1
-          varies := varies || some answer == answers[1]?
-          if some answer != answers[0]? && others.size < 30 && !others.contains answer then others := others.push answer
+          varies := varies || some (compared answer) == answers[1]?.map compared
+          if some (compared answer) != answers[0]?.map compared && others.size < 30 && !others.contains answer then others := others.push answer
       else
         answers := answers.push answer
         if quiet then

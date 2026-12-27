@@ -290,6 +290,16 @@ fn not_run(item: &corpus::Item, why: &str) -> corpus::ItemResult {
     }
 }
 
+/// spec 040 FR42: an error where none of what's there (`what`) has `filter` in its name: a run that asks nothing isn't right.
+pub fn some_are_asked(what: &str, found: usize, filter: &str) -> Result<(), String> {
+    match found {
+        0 => Err(format!(
+            "no {what} has `{filter}` in its name: nothing was compared"
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// spec 040 FR42: why a run of `corpus` selected no item, and the command that selects some.
 pub fn no_items(corpus: &str, opts: &Options, modes: &[Mode]) -> String {
     let mut why = vec![];
