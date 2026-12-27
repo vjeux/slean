@@ -1029,13 +1029,15 @@ const SECONDS: &[(&str, u64)] = &[
     ("oracle ir-ownership", 150),
     ("oracle lcnf", 30),
     ("oracle registers", 200),
-    // (of the crates that the commits change, compiled anew: a dozen of them took 236, slean-rt-core and three others 175)
-    ("crate-tests", 235),
-    ("proof-check", 120),
+    // (of six crates that the commits change, compiled while the toolchain is being built)
+    ("crate-tests", 165),
+    // (all of them: several are checked at once)
+    ("proof-check", 60),
 ];
 
-/// How many crates' tests one check of a landing has: more of them are asked in several, on several machines.
-const CRATES: usize = 12;
+/// How many crates' tests one check of a landing has: more of them are asked in several, on several machines. (Dec 27: twelve took 181 s to compile
+/// and 249 to run, where the landing's other 29 checks were through after 162.)
+const CRATES: usize = 6;
 
 /// How long a landing's checks take by the clock, at most, and on how many machines.
 const AT_MOST: u64 = 300;
@@ -3058,18 +3060,24 @@ mod tests {
             assert!(numbers.contains(&row.to_string()), "{row}: {numbers:?}");
         }
         assert!(!numbers.contains(&"lake-tests-check".into()));
-        let own = "crate-tests slean-ir slean-kernel slean-kernel-lean slean-rt slean-rt-core slean-term xtask";
+        let own = [
+            "crate-tests slean-ir slean-kernel-lean slean-rt-core xtask",
+            "crate-tests slean-kernel slean-rt slean-term",
+        ];
         let its = "proof-check --lean {stock}/bin/lean proofs/TreeMaps.lean";
-        assert_eq!(of(&[proof]), ["spec-check", "one-answer", own, its]);
+        assert_eq!(
+            of(&[proof]),
+            ["spec-check", "one-answer", own[0], own[1], its]
+        );
         let checker = of(&["proofs/lcnf/Lcnf/Sim.lean"]);
-        assert!(checker.contains(&"oracle lcnf --slean {lean}".into()) && checker.len() == 7);
+        assert!(checker.contains(&"oracle lcnf --slean {lean}".into()) && checker.len() == 8);
         // Of two places: each one's, a part of the same row as one.
         let both = of(&[mul, proof]);
         assert!(
-            both.contains(&own.replace("crate-tests", "crate-tests slean-base")),
+            both.contains(&own[1].replace("crate-tests", "crate-tests slean-base")),
             "{both:?}"
         );
-        assert!(both.len() == 19, "{both:?}");
+        assert!(both.len() == 20, "{both:?}");
         assert_eq!(
             of(&["README.md", "specs/010-runtime/spec.md"]),
             Vec::<String>::new()
