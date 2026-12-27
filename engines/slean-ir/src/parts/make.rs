@@ -303,11 +303,15 @@ fn read<'a>(name: &str, data: &'a [u8]) -> Result<Object<'a>, String> {
     let (mut symbols, mut groups, mut table) = (Vec::new(), Vec::new(), None);
     for (i, h) in headers.iter().enumerate() {
         match h.sort {
-            elf::SHT_REL => return Err("its relocations have no addends".into()),
-            elf::SHT_RELA => {
+            elf::SHT_REL | elf::SHT_RELA => {
+                // (those of what no program has as it runs say nothing: debug data's, or the counts of calls that a build with a profile
+                // leaves for the linker, `.llvm.call-graph-profile`, whose relocations have no addends)
                 let Some(of) = sections.get_mut(h.info as usize).and_then(Option::as_mut) else {
                     continue;
                 };
+                if h.sort == elf::SHT_REL {
+                    return Err("its relocations have no addends".into());
+                }
                 for at in (h.at..h.at + h.size).step_by(24) {
                     of.refs.push(Raw {
                         at: u32::try_from(file.long(at)?).map_err(|_| "a section of 4 GB")?,
