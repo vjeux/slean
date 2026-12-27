@@ -57,6 +57,19 @@ pub struct InterfaceAddress {
     pub netmask: Vec<u8>,
 }
 
+/// The priority that Windows has for `priority`: it knows six classes, for each of which libuv has one number (`uv_os_setpriority`, `uv_os_getpriority`).
+#[cfg(any(windows, test))]
+fn of_its_class(priority: i32) -> i32 {
+    match priority {
+        ..-14 => -20,
+        ..-7 => -14,
+        ..0 => -7,
+        ..10 => 0,
+        ..19 => 10,
+        _ => 19,
+    }
+}
+
 #[cfg(unix)]
 mod unix_imp {
     use super::*;
@@ -975,6 +988,15 @@ mod win_imp {
         Ok(String::from_utf16_lossy(&buf).into_bytes())
     }
 
+    /// The error of a process that `OpenProcess` gives no handle of, for `why`: there's none by that id where Windows calls its argument wrong
+    /// (`uv__get_handle`).
+    fn no_process(why: u32) -> c_int {
+        match why {
+            windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER => -libc::ESRCH,
+            _ => -win32_to_errno(why),
+        }
+    }
+
     pub fn getpriority(pid: i32) -> Result<i32, c_int> {
         use windows_sys::Win32::Foundation::{CloseHandle, GetLastError};
         use windows_sys::Win32::System::Threading::{
@@ -989,7 +1011,7 @@ mod win_imp {
             } else {
                 let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid as u32);
                 if h.is_null() {
-                    return Err(-win32_to_errno(GetLastError()));
+                    return Err(no_process(GetLastError()));
                 }
                 (h, true)
             };
@@ -1023,18 +1045,13 @@ mod win_imp {
         if !(-20..=19).contains(&priority) {
             return Err(UV_EINVAL);
         }
-        let cls = if priority < -14 {
-            REALTIME_PRIORITY_CLASS
-        } else if priority < -7 {
-            HIGH_PRIORITY_CLASS
-        } else if priority < 0 {
-            ABOVE_NORMAL_PRIORITY_CLASS
-        } else if priority == 0 {
-            NORMAL_PRIORITY_CLASS
-        } else if priority < 19 {
-            BELOW_NORMAL_PRIORITY_CLASS
-        } else {
-            IDLE_PRIORITY_CLASS
+        let cls = match super::of_its_class(priority) {
+            -20 => REALTIME_PRIORITY_CLASS,
+            -14 => HIGH_PRIORITY_CLASS,
+            -7 => ABOVE_NORMAL_PRIORITY_CLASS,
+            0 => NORMAL_PRIORITY_CLASS,
+            10 => BELOW_NORMAL_PRIORITY_CLASS,
+            _ => IDLE_PRIORITY_CLASS,
         };
         // SAFETY: updates priority class of current or opened process handle.
         unsafe {
@@ -1043,7 +1060,7 @@ mod win_imp {
             } else {
                 let h = OpenProcess(PROCESS_SET_INFORMATION, 0, pid as u32);
                 if h.is_null() {
-                    return Err(-win32_to_errno(GetLastError()));
+                    return Err(no_process(GetLastError()));
                 }
                 (h, true)
             };
@@ -1332,3 +1349,32 @@ mod win_imp {
 pub use unix_imp::*;
 #[cfg(windows)]
 pub use win_imp::*;
+
+#[cfg(test)]
+mod tests {
+    /// spec 010 FR1: Windows has six classes of priority. libuv makes one of each of Unix' forty numbers and says one number for each class (libuv 1.48.0,
+    /// `src/win/util.c`, with `UV_PRIORITY_HIGHEST` = -20, `HIGH` = -14, `ABOVE_NORMAL` = -7, `NORMAL` = 0, `BELOW_NORMAL` = 10 and `LOW` = 19).
+    #[test]
+    fn windows_has_six_priorities() {
+        let classes = [
+            (-20..=-15, -20),
+            (-14..=-8, -14),
+            (-7..=-1, -7),
+            (0..=9, 0),
+            (10..=18, 10),
+            (19..=19, 19),
+        ];
+        assert_eq!(
+            classes
+                .iter()
+                .map(|(of, _)| of.clone().count())
+                .sum::<usize>(),
+            40
+        );
+        for (of, says) in classes {
+            for priority in of {
+                assert_eq!(super::of_its_class(priority), says, "{priority}");
+            }
+        }
+    }
+}
