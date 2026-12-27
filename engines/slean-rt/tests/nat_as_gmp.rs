@@ -388,14 +388,9 @@ fn quotients_are_gmps() {
     }
 }
 
-/// A number of `n` limbs to the power of one of `k`, modulo one of `m` limbs above 0, odd or even, beside GMP.
-fn power(gmp: &Gmp, r: &mut Random, n: usize, k: usize, m: usize) {
-    let mut modulus = limbs(r, m);
-    // (mostly odd: that's where most of the ways are)
-    modulus[0] |= u64::from(r.chance(3, 4));
-    let [x, e, y] = [limbs(r, n), limbs(r, k), modulus].map(Natural::from_limbs);
-    let [a, c] = [&x, &y].map(|x| gmp.number(&x.clone().into()));
-    // (Lean's library has `mpz_powm` from 4.35 on: here it's GMP's products and remainders, from the exponent's highest bit down)
+/// `x ^ e % y` for a `y` above 0. (Lean's library has `mpz_powm` from 4.35 on: here it's GMP's products and remainders, from the exponent's highest bit down.)
+fn power_modulo<'g>(gmp: &'g Gmp, x: &Natural, e: &Natural, y: &Natural) -> Z<'g> {
+    let [a, c] = [x, y].map(|x| gmp.number(&x.clone().into()));
     let one = gmp.number(&Integer::ONE);
     let times = |x: &Z, y: &Z| {
         // SAFETY: numbers that `init` made, the divisor above 0; GMP's results may go where an argument is.
@@ -411,6 +406,16 @@ fn power(gmp: &Gmp, r: &mut Random, n: usize, k: usize, m: usize) {
             right = times(&right, &a);
         }
     }
+    right
+}
+
+/// A number of `n` limbs to the power of one of `k`, modulo one of `m` limbs above 0, odd or even, beside GMP.
+fn power(gmp: &Gmp, r: &mut Random, n: usize, k: usize, m: usize) {
+    let mut modulus = limbs(r, m);
+    // (mostly odd: that's where most of the ways are)
+    modulus[0] |= u64::from(r.chance(3, 4));
+    let [x, e, y] = [limbs(r, n), limbs(r, k), modulus].map(Natural::from_limbs);
+    let right = power_modulo(gmp, &x, &e, &y);
     let [p, q, s] = [&x, &e, &y].map(Nat::from);
     assert!(
         Natural::from(&n::powmod(&p, &q, &s)) == right.value().to_natural(),
@@ -429,6 +434,46 @@ fn powers_modulo_are_gmps() {
         let m = 1 + r.below(most);
         let (n, k) = (1 + r.below(2 * m), 1 + r.below(3));
         power(&gmp, r, n, k, m);
+    }
+}
+
+/// spec 010 FR2: powers to a short exponent are GMP's: 65537 and others of few digits 1, by moduli of 2 to 17 limbs whose top bit is set, odd ones, even
+/// ones and powers of two, of numbers one limb longer, some with twos of their own.
+#[test]
+fn short_powers_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..2_000 {
+        let r = &mut Random::of_case(12, case);
+        let m = 2 + r.below(16usize);
+        let mut modulus = limbs(r, m);
+        modulus[m - 1] |= 1 << 63;
+        let mut number = limbs(r, m + 1);
+        match r.below(4) {
+            0 => {
+                modulus = vec![0; m];
+                modulus[m - 1] = 1 << r.below(64);
+                number[0] &= u64::MAX << r.below(64);
+            }
+            1 => modulus[0] &= !1,
+            _ => {}
+        }
+        let e: &[u64] = [
+            &[65537][..],
+            &[1],
+            &[2],
+            &[3],
+            &[5],
+            &[17],
+            &[1, 1],
+            &[1 << 63],
+        ][case as usize % 8];
+        let [x, y, z] = [number, e.to_vec(), modulus].map(Natural::from_limbs);
+        let right = power_modulo(&gmp, &x, &y, &z);
+        let [p, q, s] = [&x, &y, &z].map(Nat::from);
+        assert!(
+            Natural::from(&n::powmod(&p, &q, &s)) == right.value().to_natural(),
+            "{x:?} ^ {y:?} % {z:?}"
+        );
     }
 }
 

@@ -29,7 +29,7 @@ pub use div::{
     rem_mag_into,
 };
 pub use gcd::{gcd_limb, gcd_mag_into, gcd_room, gcd_wide};
-pub use pow_mod::pow_mod_mag;
+pub use pow_mod::{pow_mod_into, pow_mod_mag};
 pub use sqrt::{sqrt_mag, sqrt_mag_into};
 
 /// Takes the leading zero limbs off.

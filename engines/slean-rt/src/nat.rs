@@ -13,9 +13,9 @@ use lean_types::init::data::string::defs::Slice;
 use slean_base::mag::{
     add_mag_into, and_mag_into, apart, bit_length, cmp_mag, div_mag_into, div_room,
     divrem_mag_into, exact_mag_into, gcd_limb, gcd_mag_into, gcd_room, gcd_wide, in_room,
-    log2_exact, low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_room, rem_mag_into,
-    shl_mag_into, shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal,
-    try_sub_mag_into, wide_mag, xor_mag_into,
+    log2_exact, low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_mod_into, pow_room,
+    rem_mag_into, shl_mag_into, shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into,
+    sub_to, to_decimal, try_sub_mag_into, wide_mag, xor_mag_into,
 };
 use slean_base::number::{Integer, Natural};
 use slean_rt_core::nat::mpz_len;
@@ -562,15 +562,19 @@ pub fn pow(a: &Nat, b: &Nat) -> Nat {
 
 /// `Nat.powMod b e m` (`lean_nat_powmod`): `b ^ e` for `m = 0`.
 pub fn powmod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
-    if m.to_small() == Some(0) {
+    let (mut v, mut w, mut u) = ([0], [0], [0]);
+    let [x, y, z] = [(b, &mut v), (e, &mut w), (m, &mut u)].map(|(n, word)| number(n, word));
+    // (by 0, or an object around 0, which `unsafe` code can make: the power)
+    if z.limbs.is_empty() {
         return pow(b, e);
     }
-    let below = b.is_below_zero();
-    let [b, e, m] = [b, e, m].map(Natural::from);
-    let r = b.pow_mod(&e, &m);
-    match below && e.bit(0) && !r.is_zero() {
-        true => Nat::from(&Natural::from_limbs(sub_mag(m.limbs(), r.limbs()))),
-        false => Nat::from(&r),
+    // (the limbs alone, each number's magnitude, are taken: the number's own, written where it's wanted)
+    let r = Nat::written(z.limbs.len(), |o| {
+        pow_mod_into(x.limbs, y.limbs, z.limbs, o)
+    });
+    match x.below_zero && y.limbs.first().is_some_and(|l| l & 1 == 1) && r.to_small() != Some(0) {
+        true => of(&sub_mag(z.limbs, &mag(&r))),
+        false => r,
     }
 }
 
@@ -1387,6 +1391,13 @@ mod tests {
                 assert_eq!(signed(&big_div(&a, &zero)), Integer::ZERO, "{n}");
                 assert_eq!(signed(&big_mod(&a, &zero)), n);
             }
+        }
+        // (a power modulo it is the power, as modulo 0)
+        for (n, e, power) in [(3, 4, 81), (0, 5, 0), (7, 0, 1)] {
+            assert_eq!(
+                powmod(&Nat::small(n), &Nat::small(e), &zero),
+                Nat::small(power)
+            );
         }
         for n in [0, 9] {
             assert_eq!(big_div(&Nat::small(n), &zero), Nat::small(0));
