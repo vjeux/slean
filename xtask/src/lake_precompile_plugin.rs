@@ -282,7 +282,14 @@ pub(crate) fn check(
     let one = |&(what, dir, builds, shared): &Package| {
         let at = |side: &str| scratch.join(format!("{dir}-{side}"));
         let mine = builds(&at("slean"), lake, env);
-        let lean = builds(&at("lean"), reference, &[]);
+        // Three tries for stock Lake, and one for slean's: stock Lake makes a plugin that several modules load in several jobs at once, one of which
+        // now and then finds a file of another's gone, so its build fails by its own fault. (No pattern for other checks: here no build is meant to
+        // fail, and one that does says nothing of slean.)
+        let lean = || {
+            let _ = std::fs::remove_dir_all(at("lean"));
+            builds(&at("lean"), reference, &[])
+        };
+        let lean = lean().or_else(|_| lean()).or_else(|_| lean());
         let made = made_in(&at("slean"));
         let said = match lean {
             Ok(lean) if mine.as_ref() == Ok(&lean) && made == shared => Ok(lean.join("; ")),
