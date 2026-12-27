@@ -135,6 +135,11 @@ pub fn reset_thread() {
     reset();
 }
 
+/// spec 044 FR58: what the kernel's checks keep on this thread for the next one.
+pub fn release_kernel_tables() {
+    slean_kernel_lean::nbe_bridge::release_thread_tables();
+}
+
 /// Resets this thread's session and releases its identity memos.
 fn reset() {
     SESSION.with(ElabSession::reset);

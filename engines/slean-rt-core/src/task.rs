@@ -272,6 +272,9 @@ enum Then {
     Runs { begun: Begun, slept: bool },
     /// It gives its memory back for [`collect_all`], and asks again.
     Sweeps,
+    /// spec 044 FR58: a run has ended that it ran something of. It lets go of what it remembers, gives its memory back if that's
+    /// [`GIVES_BACK`], and asks again.
+    Forgets(u8),
     /// Its thread ends.
     Ends,
 }
@@ -323,9 +326,11 @@ struct Own {
     /// When its task began, and the last [`COLLECT_EPOCH`] that it has seen.
     since: Cell<Instant>,
     epoch: Cell<usize>,
+    /// What it was told of a run's end while it was awake ([`FORGETS`], [`GIVES_BACK`]), and sees to before it sleeps. With the manager's lock held.
+    forgets: Cell<u8>,
 }
-// SAFETY: `since` and `epoch` are the worker's own (whoever answers it reads `epoch`, too, while it waits for that); `rank` is used with
-// the manager's lock held; `next` is written by whoever has that lock, before it says `TOLD`, and taken by the worker once it has seen
+// SAFETY: `since` and `epoch` are the worker's own (whoever answers it reads `epoch`, too, while it waits for that); `rank` and `forgets` are
+// used with the manager's lock held; `next` is written by whoever has that lock, before it says `TOLD`, and taken by the worker once it has seen
 // that, before it asks again.
 unsafe impl Sync for Own {}
 /// It's one of [`State::sleepers`].
@@ -347,6 +352,7 @@ impl Own {
             rank: Cell::new(0),
             since: Cell::new(Instant::now()),
             epoch: Cell::new(COLLECT_EPOCH.load(Ordering::Acquire)),
+            forgets: Cell::new(0),
         })
     }
     fn until(&self) -> MutexGuard<'_, Option<Instant>> {
@@ -1790,8 +1796,11 @@ impl TaskManager {
             };
             let others = self.back.load(Ordering::Relaxed);
             let is_over = st.is_over;
-            let rests =
-                asks == Asks::MayRest && others >= ENOUGH_ASK && st.crowd >= CROWDED && !is_over;
+            let rests = asks == Asks::MayRest
+                && others >= ENOUGH_ASK
+                && st.crowd >= CROWDED
+                && !is_over
+                && st.owns[w].forgets.get() == 0;
             // (nearly always it goes to who asks right away)
             let is_its =
                 st.decided.is_empty() && !rests && !matches!(asks, Asks::Sweeps | Asks::Ends);
@@ -1829,6 +1838,11 @@ impl TaskManager {
             if st.owns[w].epoch.get() != COLLECT_EPOCH.load(Ordering::Acquire) {
                 st.away += 1;
                 return Some(Then::Sweeps);
+            }
+            let told = st.owns[w].forgets.take();
+            if told != 0 {
+                st.away += 1;
+                return Some(Then::Forgets(told));
             }
             st.sleeps(w, at, SLEEPS);
             None
@@ -2130,6 +2144,15 @@ impl TaskManager {
                     collect_in = pending.then_some(purge_after);
                     // spec 010 FR37: it goes back to where it was: the worker that ran the last request's heaviest work, whose heap takes
                     // the longest to sweep, went back last, on top of every other one, or below all of them
+                    asks = Some(Asks::Back(Place::Keep));
+                }
+                Some(Then::Forgets(told)) => {
+                    // (what's due once it was idle for long stays due: it may have run something of another run since)
+                    crate::session::forget_the_ended();
+                    if told & GIVES_BACK != 0 {
+                        crate::alloc::collect_all_free();
+                        collected = Instant::now();
+                    }
                     asks = Some(Asks::Back(Place::Keep));
                 }
                 None => {
@@ -3256,6 +3279,40 @@ pub extern "C-unwind" fn lean_finalize_task_manager() {
         // Workers have exited; the manager itself stays allocated (late frees of tasks may
         // still reach `deactivate_task`, which then finds no manager).
         TASK_MANAGER.store(null_mut(), Ordering::Release);
+    }
+}
+
+/// The number of the standard worker that this thread is.
+pub(crate) fn this_worker() -> Option<usize> {
+    let w = WORKER.with(Cell::get);
+    (w != usize::MAX).then_some(w)
+}
+
+/// spec 044 FR58: the run is over.
+pub(crate) const FORGETS: u8 = 1;
+/// And what it left is freed.
+pub(crate) const GIVES_BACK: u8 = 2;
+
+/// spec 044 FR58: a run has ended, or what it left is freed, and `its` are the workers that ran something of it. Each one that sleeps wakes and lets
+/// go of what it remembers and of its free memory ([`Then::Forgets`]); one that's awake does so before it sleeps. Work goes to who slept last, so a
+/// worker of a build's busiest moment may never run anything again: it kept the environment of its last run for as long as the build took, and
+/// what others freed into its heap (a build of 124,600 modules had 126 GiB in the end, with one module at work).
+pub(crate) fn tell_workers(its: &BTreeSet<usize>, what: u8) {
+    let Some(m) = tm().filter(|_| !its.is_empty()) else {
+        return;
+    };
+    let mut lock = Lock::new(m);
+    for &w in its {
+        let st = m.locked(&mut lock);
+        let Some(own) = st.owns.get(w).cloned() else {
+            continue;
+        };
+        if st.is_up(&own) {
+            st.away += 1;
+            own.tells(&mut lock, Then::Forgets(what));
+        } else {
+            own.forgets.set(own.forgets.get() | what);
+        }
     }
 }
 

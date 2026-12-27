@@ -14,13 +14,14 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
+use crate::ended::{Left, Share};
 pub use crate::ended::{free_elsewhere, free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
 use slean_base::file::Place;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 
 /// spec 044 FR2: the bit of a reference cell's `m_other` that marks a global cell. A cell's header
@@ -250,6 +251,10 @@ pub struct Session {
     reports: crate::reporting::Reports,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
     shares: AtomicBool,
+    /// spec 044 FR58: the task manager's workers that ran something of it.
+    ran_on: Mutex<BTreeSet<usize>>,
+    /// spec 044 FR58: its own share of what it leaves, until it's over; then whether somebody still has one.
+    share: Mutex<(Option<Arc<Share>>, Weak<Share>)>,
     /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
     place: AtomicU8,
     /// What it left for.
@@ -292,6 +297,8 @@ impl Session {
     /// A new session, with the process's streams.
     pub fn new() -> Arc<Session> {
         slean_base::env::runs_have_their_own(env_var);
+        let share = Arc::new(Share::default());
+        let others = Arc::downgrade(&share);
         Arc::new(Session {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             cells: Mutex::new(HashMap::new()),
@@ -324,6 +331,8 @@ impl Session {
             asked_stack: AtomicUsize::new(0),
             reports: crate::reporting::Reports::default(),
             shares: AtomicBool::new(false),
+            ran_on: Mutex::new(BTreeSet::new()),
+            share: Mutex::new((Some(share), others)),
             place: AtomicU8::new(STAYS),
             left_for: slean_base::sync::OnceLock::new(),
             #[cfg(target_os = "linux")]
@@ -580,11 +589,22 @@ impl Session {
     pub(crate) fn release(self: &Arc<Self>) {
         if let Some(mut objects) = crate::task::abandon_tasks(self) {
             objects.extend(self.let_go());
-            crate::ended::keep(crate::ended::Left {
-                id: None,
+            let workers = lock(&self.ran_on).clone();
+            let left = Left {
                 objects,
-                locals: HashMap::new(),
-            });
+                workers: workers.clone(),
+                ..Left::default()
+            };
+            // spec 044 FR58: it's freed once its workers have let go of what they remember of it
+            let share = lock(&self.share).0.take();
+            match &share {
+                Some(share) => {
+                    share.takes(left);
+                    share.ends();
+                }
+                None => crate::ended::keep(left),
+            }
+            crate::task::tell_workers(&workers, crate::task::FORGETS);
         }
     }
 
@@ -809,7 +829,7 @@ impl Session {
     /// another session (spec 044 FR3, matching `task_enter` for reused pool threads).
     pub fn run<R>(self: &Arc<Session>, f: impl FnOnce() -> R) -> Result<R, Ended> {
         CARRY.store(true, Ordering::Relaxed);
-        switch_thread_to(self.id);
+        switch_thread_to(Some(self));
         let _bound = Bound::new(Some(self.clone()));
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
             Ok(r) => Ok(r),
@@ -847,11 +867,22 @@ impl Drop for Session {
         FREED.fetch_add(1, Ordering::Relaxed);
         // spec 044 OQ2, FR47: nothing runs its work any more (its last task ended), whatever its runner
         // waited for: what it holds goes, and what other crates keep for it
-        crate::ended::keep(crate::ended::Left {
+        let left = Left {
             id: Some(self.id),
             objects: self.let_go(),
             locals: std::mem::take(&mut *lock(&self.locals)),
-        });
+            workers: std::mem::take(&mut *lock(&self.ran_on)),
+        };
+        // (perhaps with the task manager's lock held, so nobody is told here)
+        let (own, others) = std::mem::take(&mut *lock(&self.share));
+        if let Some(own) = own {
+            own.ends();
+            crate::ended::keep(left);
+        } else if let Some(share) = others.upgrade() {
+            share.takes(left);
+        } else {
+            crate::ended::keep(left);
+        }
     }
 }
 
@@ -1280,15 +1311,28 @@ pub(crate) fn task_enter(s: Option<&Arc<Session>>) -> Option<Bound> {
     }
     // spec 044 FR3: a thread that last ran another session's work drops what it keeps for itself
     // (its caches, keyed by the objects of that session's run) before running this one's
-    if let Some(s) = s {
-        switch_thread_to(s.id);
+    if s.is_some() {
+        switch_thread_to(s);
     }
     Some(Bound::new(s.cloned()))
 }
 
-fn switch_thread_to(id: u64) {
+/// This thread runs something of `s` next, or has nothing to run.
+fn switch_thread_to(s: Option<&Arc<Session>>) {
+    let id = s.map_or(0, |s| s.id);
     let last = LAST_SESSION.with(|l| l.replace(id));
-    if last != 0 && last != id {
+    if last == id {
+        return;
+    }
+    // (dropped once this worker has let go of what it remembers of it)
+    let _share = crate::task::this_worker().and_then(|w| {
+        if let Some(s) = s {
+            lock(&s.ran_on).insert(w);
+        }
+        let next = s.and_then(|s| lock(&s.share).0.clone());
+        SHARE_OF_LAST.with(|l| l.replace(next))
+    });
+    if last != 0 {
         // spec 044 FR7, FR9: what Lean code sets of its thread, and the heartbeats it counted there
         crate::io::forget_streams();
         crate::alloc::set_heartbeats(0);
@@ -1298,9 +1342,31 @@ fn switch_thread_to(id: u64) {
     }
 }
 
+/// spec 044 FR58: this worker, which has nothing to run, lets go of what it remembers of the session whose work it last ran, if that has ended,
+/// and of what it has ready for any other, which lies between what the session made.
+pub(crate) fn forget_the_ended() {
+    if SHARE_OF_LAST.with(|l| l.borrow().as_ref().is_none_or(|s| s.is_over())) {
+        switch_thread_to(None);
+        for f in SLEEP_HOOKS.get().into_iter().flatten() {
+            f();
+        }
+    }
+}
+
 thread_local! {
     /// The session whose work this thread last ran ([`task_enter`]), 0 for none.
     static LAST_SESSION: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
+    /// spec 044 FR58: a task manager's worker's share of what that session leaves.
+    static SHARE_OF_LAST: RefCell<Option<Arc<Share>>> = const { RefCell::new(None) };
+}
+
+/// What a worker that sleeps drops besides once the last session that it ran something of has ended ([`on_sleep_after_a_session`]).
+static SLEEP_HOOKS: OnceLock<Vec<fn()>> = OnceLock::new();
+
+/// spec 044 FR58: `hooks` run on a worker that sleeps, or is about to, when the last session that it ran something of has ended: each drops what the
+/// thread keeps ready for whatever it runs next. Set once, before any session runs.
+pub fn on_sleep_after_a_session(hooks: Vec<fn()>) {
+    let _ = SLEEP_HOOKS.set(hooks);
 }
 
 /// What a thread drops when it starts running another session's work ([`on_session_switch`]).
