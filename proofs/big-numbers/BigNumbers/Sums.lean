@@ -26,7 +26,7 @@ does (`row`), so that both have one model here. `row` takes the limbs in turns o
 | `addMag` | `engines/slean-base/src/mag.rs` `add_mag_into` | `ee2c6dd7` |
 | `addMag` | `engines/slean-base/src/mag.rs` `add_mag` | `1721b3cf` |
 | `subMag` | `engines/slean-base/src/mag.rs` `sub_mag_into` | `858e6fc3` |
-| `trySubMag` | `engines/slean-base/src/mag.rs` `try_sub_mag_into` | `bbdefdbc` |
+| `trySubMag` | `engines/slean-base/src/mag.rs` `try_sub_mag_into` | `cdb58513` |
 | `subMag` | `engines/slean-base/src/mag.rs` `sub_mag` | `6b8cca54` |
 | `subTo` | `engines/slean-base/src/mag.rs` `sub_to` | `564891e0` |
 -/

@@ -24,11 +24,9 @@ def op! : String → IO Op
   | "div" => return .div | "mod" => return .mod | "ediv" => return .ediv | "emod" => return .emod
   | w => throw (.userError s!"no operation: {w}")
 
-/-- The digits of a number that isn't below 0, as `mag` has them in `nat.rs`. -/
-def digits! : Num → IO (List (BitVec 64))
-  | .small n => return if n == 0 then [] else [n]
-  | .big false ds => return ds
-  | .big true _ => throw (.userError "no digits of one below 0")
+def natOp? : String → Option NatOp
+  | "natdiv" => some .div | "natmod" => some .mod | "natsub" => some .sub
+  | _ => none
 
 def main (args : List String) : IO UInt32 := do
   let [file] := args | throw (.userError "usage: tie TRACE")
@@ -37,12 +35,10 @@ def main (args : List String) : IO UInt32 := do
     if line.isEmpty then continue
     let [what, a, b, said] := line.splitOn "," | throw (.userError s!"what is {line}?")
     let (x, y) := (← num! a, ← num! b)
-    let right ← if what == "natdiv" || what == "natmod" then do
-        let op : NatOp := if what == "natdiv" then .div else .mod
-        let (x, y) := (← digits! x, ← digits! y)
-        match inWideMag op x y with
+    let right ← if let some op := natOp? what then
+        match inWideNat op (wideNat x) (wideNat y) with
         | none => pure (said == "-")
-        | some n => pure (said == toString (magnitude n) && magnitude n == op.lean (magnitude x) (magnitude y))
+        | some n => pure (said == toString (magnitude n) && magnitude n == op.lean x.toNat y.toNat)
       else do
         let op ← op! what
         match inWide op x y with
