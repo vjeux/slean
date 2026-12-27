@@ -3,8 +3,8 @@
 //! grows a little faster than the numbers' length, and so does this one's (spec 014 FR92):
 //!
 //! - the twos are taken out of both first; two words of 64 bits or of 128 take differences and shifts
-//!   ([`gcd_words`]), and a second number of one limb one pass over the first before that
-//!   ([`gcd_by_limb`]);
+//!   ([`gcd_limb`], where one is much smaller a division before that, and [`gcd_words`]), and a second
+//!   number of one limb one pass over the first before that ([`gcd_by_limb`]);
 //! - two numbers of up to [`Limits::half_gcd`] limbs take Lehmer's algorithm, quadratic, about 64
 //!   bits of both a step ([`lehmer_simulate`]), which `proofs/big-numbers` proves (`Lehmer.lean`);
 //! - longer ones are first brought down by half-gcds ([`half_gcd`]) over [`mul_mag`]: Schönhage's
@@ -62,18 +62,14 @@ pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     }
 }
 
-/// `gcd a b` in a word or two, without room of its own, where one of them has one limb or both have two at most; `None` for longer ones. Of two single
-/// limbs a division comes first where one is more than `2^16` times the other, since the differences take one bit at a time at least.
+/// `gcd a b` in a word or two, without room of its own, where one of them has one limb or both have two at most; `None` for longer ones.
 pub fn gcd_wide(a: &[u64], b: &[u64]) -> Option<u128> {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
     Some(match (a, b) {
         (&[], []) => 0,
         (&[p], []) => p.into(),
         (&[p0, p1], []) => wide(p0, p1),
-        (&[p], &[d]) => match d < p >> 16 {
-            true => gcd_limb(d, p % d).into(),
-            false => gcd_limb(p, d).into(),
-        },
+        (&[p], &[d]) => gcd_limb(p, d).into(),
         (a, &[d]) => gcd_by_limb(a, d).into(),
         (&[p0, p1], &[q0, q1]) => gcd_words(wide(p0, p1), wide(q0, q1)),
         _ => return None,
@@ -134,8 +130,8 @@ fn of_wide(n: u128) -> Vec<u64> {
     a
 }
 
-/// `gcd u v` of words, or of two together, by differences and shifts, without a division (J. Stein's algorithm; "Binary GCD" in GMP's manual).
-pub fn gcd_words(u: u128, v: u128) -> u128 {
+/// `gcd u v` of two words together, by differences and shifts, without a division (J. Stein's algorithm; "Binary GCD" in GMP's manual).
+fn gcd_words(u: u128, v: u128) -> u128 {
     if u == 0 || v == 0 {
         return u | v;
     }
@@ -176,9 +172,18 @@ fn gcd_odd(mut u: u64, mut v: u64) -> u64 {
     v
 }
 
-fn gcd_limb(u: u64, v: u64) -> u64 {
-    if u == 0 || v == 0 {
-        return u | v;
+/// Of two words of which one is `2^MUCH` times the other or more, a division comes first ([`gcd_limb`]).
+const MUCH: u32 = 5;
+
+/// `gcd u v` of two words. Differences take off a bit or two at a time, so where one number is much smaller a division comes first ("Binary GCD" in GMP's
+/// manual), and again where it leaves a much smaller one: most `gcd`s that programs ask are of a number and a small one, as of a fraction's two parts.
+pub fn gcd_limb(u: u64, v: u64) -> u64 {
+    let (mut u, mut v) = if u < v { (v, u) } else { (u, v) };
+    while v <= u >> MUCH {
+        if v == 0 {
+            return u;
+        }
+        (u, v) = (v, u % v);
     }
     let twos = (u | v).trailing_zeros();
     gcd_odd(u >> u.trailing_zeros(), v >> v.trailing_zeros()) << twos
@@ -696,6 +701,31 @@ mod tests {
         }
         assert_eq!(gcd_words(0, 0), 0);
         assert_eq!(gcd_words(u128::MAX, u64::MAX.into()), u64::MAX.into());
+    }
+
+    /// spec 014 FR92: the `gcd` of two words by definition, the other way round too: every two numbers up to 200, and of numbers of all sizes ones as long and
+    /// much shorter, multiples of each other and powers of two among them.
+    #[test]
+    fn gcds_of_a_word_and_a_small_one() {
+        let check = |a: u64, b: u64| {
+            let (mut g, mut h) = (a, b);
+            while h > 0 {
+                (g, h) = (h, g % h);
+            }
+            assert_eq!((gcd_limb(a, b), gcd_limb(b, a)), (g, g), "{a} {b}");
+        };
+        for a in 0..=200 {
+            (0..=a).for_each(|b| check(a, b));
+        }
+        let mut rng = Random::new(0x2f6b_90c1_d2a4_77e3);
+        for i in 0..64 * 64 {
+            let (a, b) = (rng.bits() >> (i % 64), rng.bits() >> (i / 64));
+            check(a, b);
+            check(a, a.wrapping_mul(b));
+            check(a, 1 << (i % 64));
+            check(a & !(u64::MAX >> (i / 64)), b);
+            check(u64::MAX, b);
+        }
     }
 
     /// Limits at which numbers of a few hundred limbs go through the half-gcd's recursion.
