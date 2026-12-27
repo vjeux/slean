@@ -83,7 +83,7 @@ fn main() {
     let read = t.elapsed();
     let (f0, s0) = usage();
     let t = Instant::now();
-    let maps = unsafe { build_maps(&data, &[], None, Life::Own) }.unwrap();
+    let maps = unsafe { build_maps(&data, &[], None, &[], Life::Own) }.unwrap();
     let built = t.elapsed();
     let (f1, s1) = usage();
     let n = maps.constants_to_list().len();

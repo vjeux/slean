@@ -24,6 +24,8 @@ lean-obj = { path = "../lean-obj" }
 # API only: allocation goes through whichever Lean runtime the binary links.
 # The generation of unmapped regions, advanced as a region is freed (spec 003 FR17).
 slean-rt = { path = "../slean-rt" }
+# The table of the names that modules have (spec 012 FR17).
+hashbrown = { workspace = true }
 libc = { workspace = true }
 # spec 044 FR28: the threads a worker's imports build their maps on, kept for the process.
 

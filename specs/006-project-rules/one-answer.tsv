@@ -76,7 +76,6 @@ at-once	engines/slean-ir/src/main.rs	2
 at-once	engines/slean-kernel/src/kcheck/mod.rs	1
 at-once	engines/slean-kernel/src/kcheck/olean_check.rs	2
 at-once	engines/slean-kernel/src/nbe/heavy.rs	1
-at-once	engines/slean-olean-abi/src/import.rs	1
 at-once	engines/slean-olean-abi/src/reader.rs	1
 at-once	engines/slean-olean/src/archive.rs	1
 at-once	engines/slean-olean/src/decls.rs	3
@@ -173,7 +172,7 @@ timed-wait	ports/slean-lean/src/reuse/batch.rs	1
 timed-wait	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
 timed-wait	ports/slean-lean/src/server/snapshot_rpc.rs	1
 timed-wait	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	1
-kept	specs/044-session-isolated-refs/global-state.tsv	144
+kept	specs/044-session-isolated-refs/global-state.tsv	140
 process-end	engines/slean-start/src/main.rs	2
 machine-code	ports/slean-ir-capi/src/dynlib.rs	2
 closed-term	engines/slean-ir/src/jit/aot.rs	1
