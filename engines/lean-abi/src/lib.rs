@@ -87,6 +87,9 @@ pub struct ExportArgs {
     /// no load of a field tells of: the file's text or where its lines begin; a place in it, by its byte; one by its line
     /// (spec 043 FR23, FR24); what no edit is told by (FR31). Its C entries tell, and slean's own calls, which are Rust's, don't.
     pub reads: Option<String>,
+    /// `given(error = ErrorIs::Read)`: the function's last arguments, which the declaration doesn't have: its callers in Rust say them,
+    /// and its C entries give these constants.
+    pub given: Vec<(String, String)>,
     /// `ir`: typed from the declaration's IR (the derived pass's entries, ports.txt's `(ir)`).
     pub ir: bool,
 }
@@ -239,6 +242,15 @@ impl Parse for ExportArgs {
                     input.parse::<Token![=]>()?;
                     a.pending = Some(input.parse::<LitStr>()?.value());
                 }
+                "given" => {
+                    let content;
+                    parenthesized!(content in input);
+                    for g in Punctuated::<syn::ExprAssign, Token![,]>::parse_terminated(&content)? {
+                        let (x, v) = (&g.left, &g.right);
+                        let v = quote!(#v).to_string().replace(' ', "");
+                        a.given.push((quote!(#x).to_string(), v));
+                    }
+                }
                 "ir" => a.ir = true,
                 k => {
                     return Err(syn::Error::new(
@@ -338,6 +350,14 @@ impl ExportArgs {
         }
         if let Some(p) = &self.pending {
             let _ = write!(s, ", pending = {p:?}");
+        }
+        if !self.given.is_empty() {
+            let items: Vec<String> = self
+                .given
+                .iter()
+                .map(|(x, v)| format!("{x} = {v}"))
+                .collect();
+            let _ = write!(s, ", given({})", items.join(", "));
         }
         if self.ir {
             s.push_str(", ir");
@@ -567,6 +587,23 @@ fn ok_type(ty: &Type) -> Option<Type> {
     })
 }
 
+/// `sig` without the arguments that its declaration doesn't have (`given(..)`), which are its last ones.
+pub fn own_signature(args: &ExportArgs, sig: &syn::Signature) -> Result<syn::Signature, String> {
+    let mut own = sig.clone();
+    for (name, _) in args.given.iter().rev() {
+        let last = own.inputs.pop();
+        let is_it = matches!(&last, Some(syn::FnArg::Typed(p))
+            if matches!(&*p.pat, syn::Pat::Ident(i) if i.ident == name));
+        if !is_it {
+            return Err(format!(
+                "given({name} = ..): not the name of the function's last argument"
+            ));
+        }
+    }
+    own.inputs.pop_punct();
+    Ok(own)
+}
+
 /// The `export!` port block (`port "Lean.Name" = rust { fn sym(..) -> ..; boxed ..; red_arg ..; }`)
 /// the attribute `args` on a function of signature `sig` stands for, calling `rust`; `None` for a
 /// constant (no argument: its global and its initialization are its module's, spec 002 FR5).
@@ -574,12 +611,14 @@ fn ok_type(ty: &Type) -> Option<Type> {
 /// The function's arguments are the declaration's explicit arguments in order, the erased ones
 /// (`erased`) left out; a monadic declaration's first argument is its monad handle (`&mut Handle`,
 /// whose slots follow the explicit arguments in C), and its result `Result<T, _>` is the `EIO`
-/// result of `T`; an `io` declaration's world follows its arguments.
+/// result of `T`; an `io` declaration's world follows its arguments. Where the function has more arguments than the declaration
+/// (`given`), `rust` is one that gives them.
 pub fn port_block(
     args: &ExportArgs,
     sig: &syn::Signature,
     rust: &TokenStream,
 ) -> Result<Option<TokenStream>, String> {
+    let sig = &own_signature(args, sig)?;
     let generics: Vec<String> = sig
         .generics
         .params
@@ -1138,6 +1177,29 @@ mod tests {
         assert_eq!(sk.ret, "eio Expr");
         assert_eq!(sk.via.as_deref(), Some("MetaM"));
         assert_eq!(sk.boxed.as_deref(), Some("l_Lean_Meta_f___boxed"));
+    }
+
+    /// spec 016 FR6: an argument that the declaration doesn't have is no argument of its C entries, and stands last in the function's.
+    #[test]
+    fn an_argument_of_rusts_own_is_none_of_cs() {
+        let f =
+            "fn f(m: &mut MetaM<'_>, e: &Expr, n: u8, error: Is) -> MetaResult<Expr> { todo!() }";
+        let f: syn::ItemFn = syn::parse_str(f).unwrap();
+        let block = |a: &str| {
+            let a: ExportArgs = syn::parse_str(a).unwrap();
+            assert_eq!(syn::parse_str::<ExportArgs>(&a.render()).unwrap(), a);
+            port_block(&a, &f.sig, &quote!(__given)).map(|b| b.unwrap().to_string())
+        };
+        let without = "fn f(m: &mut MetaM<'_>, e: &Expr, n: u8) -> MetaResult<Expr> { todo!() }";
+        let without: syn::ItemFn = syn::parse_str(without).unwrap();
+        let plain: ExportArgs = syn::parse_str(r#""Lean.f", boxed"#).unwrap();
+        let plain = port_block(&plain, &without.sig, &quote!(__given)).unwrap();
+        let given = block(r#""Lean.f", boxed, given(error = Is::Read)"#);
+        assert_eq!(given.unwrap(), plain.unwrap().to_string());
+        for a in ["n = 1", "other = Is::Read", "error = Is::Read, n = 1"] {
+            let e = block(&format!(r#""Lean.f", given({a})"#)).unwrap_err();
+            assert!(e.contains("last argument"), "{a}: {e}");
+        }
     }
 
     /// spec 016 FR6: an argument that Lean hands over and the function borrows is C's owned one, by `lends` alone, which only a borrow can be.

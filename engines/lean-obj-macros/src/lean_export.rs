@@ -34,7 +34,11 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let a: lean_abi::ExportArgs = syn::parse2(args)?;
     let f: FnHead = syn::parse2(item.clone())?;
     let ident = &f.sig.ident;
-    let block = lean_abi::port_block(&a, &f.sig, &quote!(#ident))
+    let (given, callee) = match a.given.is_empty() {
+        true => (Tokens::new(), quote!(#ident)),
+        false => (giving(&a, &f.sig)?, quote!(__given)),
+    };
+    let block = lean_abi::port_block(&a, &f.sig, &callee)
         .map_err(|e| syn::Error::new_spanned(&f.sig, e))?;
     // A constant: its C global, defined here, stored by its module's initializer (spec 002 FR5).
     let Some(block) = block else {
@@ -71,8 +75,27 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
         #item
         #[allow(non_snake_case, clippy::too_many_arguments)]
         const _: () = {
+            #given
             #glue
         };
+    })
+}
+
+/// `__given`, the function of the declaration's own arguments that a C entry calls where `sig` has more (`given(..)`): it gives them.
+fn giving(a: &lean_abi::ExportArgs, sig: &syn::Signature) -> syn::Result<Tokens> {
+    let own = lean_abi::own_signature(a, sig).map_err(|e| syn::Error::new_spanned(sig, e))?;
+    let (f, generics, inputs, output) = (&own.ident, &own.generics, &own.inputs, &own.output);
+    let args = inputs.iter().filter_map(|x| match x {
+        syn::FnArg::Typed(p) => Some(&p.pat),
+        syn::FnArg::Receiver(_) => None,
+    });
+    let values = a.given.iter().map(|(_, v)| syn::parse_str::<syn::Expr>(v));
+    let values = values.collect::<syn::Result<Vec<_>>>()?;
+    Ok(quote! {
+        #[inline(always)]
+        fn __given #generics (#inputs) #output {
+            #f(#(#args,)* #(#values),*)
+        }
     })
 }
 
@@ -355,6 +378,24 @@ mod tests {
         assert!(!out.contains("move ||"), "{out}");
         assert!(!out.contains("slean_rt :: lean :: lean_object"), "{out}");
         assert!(out.contains("x0 : :: lean_obj :: ffi :: O"), "{out}");
+    }
+
+    /// spec 016 FR6: an argument that the declaration doesn't have is given by a function between its C entry and the port.
+    #[test]
+    fn an_argument_of_rusts_own_is_given() {
+        let f = quote!(
+            pub fn f(x: &lean_obj::Obj, error: Is) -> lean_obj::Obj {
+                x.clone()
+            }
+        );
+        let out = expand(quote!("Lean.f", boxed, given(error = Is::Read)), f)
+            .expect("expands")
+            .to_string();
+        let given = "fn __given (x : & lean_obj :: Obj) -> lean_obj :: Obj { f (x , Is :: Read) }";
+        assert!(out.contains(given), "{out}");
+        let (item, glue) = out.split_once("const _").expect("the glue");
+        assert!(item.contains("error : Is"), "{item}");
+        assert_eq!(glue.matches("Is :: Read").count(), 1, "{glue}");
     }
 
     /// spec 016 FR8: a port has a slot (its `__slot_` function, named by its entry in the link
