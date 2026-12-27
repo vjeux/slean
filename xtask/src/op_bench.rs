@@ -88,7 +88,8 @@ impl Beside {
             Beside::Untrained => {
                 "# Operations of tests/op-bench/ slower by more than a tenth in a release than in a build without a training, with the\n\
                  # one's time over the other's (cargo xtask op-bench --untrained DIR --write; spec 004 FR21). The aim is none.\n\
-                 # (An archive has Lean's library in one file, whose directory each import reads: 1.3 ms more for a small one, and less for all of Lean.)\n"
+                 # (An archive has Lean's library in one file, and each import makes room for all that it could build of that: 1 ms more for a small one, and\n\
+                 # less for all of Lean.)\n"
             }
         }
     }
@@ -102,7 +103,7 @@ const NOISE: f64 = 1.1;
 /// And by how much more than its line allows at least, in hundredths of a nanosecond: where a program's
 /// code and strings happen to lie makes a call of 15 ns one of 20.
 const FEW: f64 = 500.0;
-/// The most rounds an operation that looks too slow is measured again.
+/// The most rounds an operation that looks too slow is measured again, and how many times one that still does is asked by its middle time ([`middle`]).
 const AGAIN: usize = 8;
 
 /// How a program runs.
@@ -189,6 +190,29 @@ fn parse_list(text: &str) -> Result<BTreeMap<Op, f64>, String> {
                 .ok_or_else(bad)?;
             let ratio = ratio.parse().map_err(|_| bad())?;
             Ok(((mode, name.to_string()), ratio))
+        })
+        .collect()
+}
+
+/// The middle one of each operation's times in `runs`, on each side.
+fn middle(runs: &[BTreeMap<Op, Timed>]) -> BTreeMap<Op, Timed> {
+    let mut all: BTreeMap<Op, (Timed, [Vec<u64>; 2])> = BTreeMap::new();
+    for (op, timed) in runs.iter().flatten() {
+        let (_, times) = all
+            .entry(op.clone())
+            .or_insert_with(|| (timed.clone(), Default::default()));
+        for (times, time) in times.iter_mut().zip(timed.time) {
+            times.extend(time);
+        }
+    }
+    let of = |mut times: Vec<u64>| {
+        times.sort_unstable();
+        times.get(times.len() / 2).copied()
+    };
+    all.into_iter()
+        .map(|(op, (timed, times))| {
+            let time = times.map(of);
+            (op, Timed { time, ..timed })
         })
         .collect()
 }
@@ -467,6 +491,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         round(beside, &builds, &programs, Some(&slow), &mut times)?;
     }
+    // (The fewest of many times goes by one run that was lucky, too: in one of four `any` over a list took less than in the others, on one side, and
+    // slean looked slow for good. What's slow is so by the middle one of eight runs, too.)
+    if let Some(list) = &list {
+        let slow = too_slow(beside, &times, list);
+        let mut runs = vec![];
+        while !slow.is_empty() && runs.len() < AGAIN {
+            let mut run = BTreeMap::new();
+            round(beside, &builds, &programs, Some(&slow), &mut run)?;
+            runs.push(run);
+        }
+        let middle = middle(&runs);
+        let still = too_slow(beside, &middle, list);
+        for (op, timed) in middle.into_iter().filter(|(op, _)| !still.contains(op)) {
+            let ratio = |timed: Option<&Timed>| timed.and_then(Timed::ratio).unwrap_or(f64::NAN);
+            println!(
+                "{} ({}): {:.2} by the fewest of {} times, {:.2} by the middle one of {AGAIN} more, which counts",
+                op.1,
+                op.0.name(),
+                ratio(times.get(&op)),
+                rounds.max(1) + AGAIN,
+                ratio(Some(&timed))
+            );
+            times.insert(op, timed);
+        }
+    }
     let write_costs = args.has("write-costs");
     let counted = match write_costs || args.has("costs") {
         true => Some(count(&builds[1], &programs, &times)),
@@ -477,7 +526,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     report(beside, &times)?;
     let timed = match list {
-        Some(list) => against(beside, &times, &list),
+        Some(list) => against(beside, &times, &list, rounds.max(1) + AGAIN),
         None => std::fs::write(&list_file, render_list(beside, &times))
             .map_err(|e| format!("{}: {e}", list_file.display())),
     };
@@ -566,11 +615,12 @@ fn of_one_commit(untrained: &Path, trained: &Path) -> Result<(), String> {
 }
 
 /// The run's `times` against the `list`: prints the operations that need not be in it any more; an error
-/// for one too slow ([`too_slow`]).
+/// for one too slow ([`too_slow`]), whose time is the fewest of `runs`.
 fn against(
     beside: Beside,
     times: &BTreeMap<Op, Timed>,
     list: &BTreeMap<Op, f64>,
+    runs: usize,
 ) -> Result<(), String> {
     let named = |(mode, name): &Op| format!("{name} ({})", mode.name());
     let better: Vec<String> = list
@@ -602,7 +652,7 @@ fn against(
         format!("{} {now:.2}{was}", named(op))
     };
     Err(format!(
-        "op-bench: {} operation(s) slower against {} than {} says: {}",
+        "op-bench: {} operation(s) slower against {} than {} says: {} (each the fewest of {runs} times, and too slow by the middle one of {AGAIN} more)",
         slow.len(),
         beside.whose(),
         beside.list(),
@@ -696,6 +746,38 @@ mod tests {
         );
         assert!(too_slow(Beside::Stock, &times, &again).is_empty());
         assert!(parse_list("neither\ta\t1.2\n").is_err() && parse_list("run\ta\n").is_err());
+    }
+
+    /// spec 004 FR84: one lucky run of the other side makes nothing slow: the middle one of the runs has to say so, too.
+    #[test]
+    fn the_middle_run_is_asked_too() {
+        let run = |lean: &[u64], slean: &[u64], i: usize| -> BTreeMap<Op, Timed> {
+            [
+                (op("lucky once"), timed(lean[i], 45_000)),
+                (op("slow"), timed(44_000, slean[i])),
+            ]
+            .into()
+        };
+        let (lean, slean) = (
+            [44_000, 40_000, 44_500, 43_800, 44_100],
+            [56_000, 55_000, 90_000, 56_100, 55_800],
+        );
+        let runs: Vec<_> = (0..5).map(|i| run(&lean, &slean, i)).collect();
+        let list = BTreeMap::new();
+        let slow = |times: &BTreeMap<Op, Timed>| too_slow(Beside::Untrained, times, &list);
+        assert_eq!(slow(&runs[1]), [op("lucky once"), op("slow")].into());
+        let middle = middle(&runs);
+        assert_eq!(middle[&op("lucky once")].time, [Some(44_000), Some(45_000)]);
+        assert_eq!(middle[&op("slow")].time, [Some(44_000), Some(56_000)]);
+        assert_eq!(slow(&middle), [op("slow")].into());
+        // (one side that has none stays without one)
+        let none = Timed {
+            time: [Some(1), None],
+            ..timed(1, 1)
+        };
+        let alone = super::middle(&[[(op("a"), none.clone())].into()]);
+        assert_eq!(alone[&op("a")], none);
+        assert!(super::middle(&[]).is_empty());
     }
 
     /// spec 004 FR84: another result than Lean's fails, whatever the times.
