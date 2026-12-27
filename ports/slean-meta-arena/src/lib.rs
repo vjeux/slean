@@ -40,6 +40,7 @@ pub mod inst_testers;
 mod instantiate_mvars;
 pub mod let_to_have;
 pub mod level;
+pub mod matcher;
 pub mod mk_binding;
 pub mod offset;
 pub mod omega;
@@ -53,6 +54,9 @@ mod terms;
 pub(crate) mod test_ctx;
 pub mod trace;
 pub mod typing;
+mod unmade;
+
+pub use unmade::Below;
 
 pub use checker::{CRef, Checker, Counted, Counts, Overlay, Session};
 pub use ctx::{ReduceCtx, Setting};
@@ -2634,6 +2638,29 @@ pub trait ArenaCtx: ReduceCtx {
     ) -> R<std::rc::Rc<funinfo::FunInfo>> {
         let cfg = chk.ctx.config().with_meta_defaults();
         Self::with_config(chk, cfg, k).map(std::rc::Rc::new)
+    }
+
+    /// The matcher `c` that [`Self::keep_matcher`] was given; `reducible`: for a transparency below `default`.
+    fn known_matcher(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+        _reducible: bool,
+    ) -> Option<std::rc::Rc<matcher::Matcher>> {
+        None
+    }
+
+    /// Keeps `m` for as long as `c` is what it is, and the overlay lives.
+    fn keep_matcher(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+        _reducible: bool,
+        _m: std::rc::Rc<matcher::Matcher>,
+    ) {
+    }
+
+    /// `f` of the overlay's placeholder variables, whose declaration the context gives ([`ReduceCtx::foreign_local_decl`]).
+    fn placeholders<T>(&self, f: impl FnOnce(&mut matcher::Placeholders) -> T) -> T {
+        f(&mut Default::default())
     }
 
     /// `f` under configuration `cfg` (the checker's caches answer for the configuration they

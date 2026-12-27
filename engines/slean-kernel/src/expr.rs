@@ -27,7 +27,7 @@ fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
 /// Generic replace with an offset (number of binders crossed), memoized on
 /// `(expr, offset)` within the call. `f` returns `Some` to replace a subterm, `None`
 /// to descend.
-pub(crate) fn replace<T: TermsMut>(
+pub fn replace<T: TermsMut>(
     s: &mut T,
     e: ExprId,
     offset: u32,

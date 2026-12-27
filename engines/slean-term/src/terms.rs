@@ -202,12 +202,17 @@ pub trait Terms {
     }
 
     /// The number of arguments of an application spine.
-    fn app_num_args(&self, mut e: ExprId) -> usize {
+    fn app_num_args(&self, e: ExprId) -> usize {
+        self.app_head_and_num_args(e).1
+    }
+
+    /// The head of an application spine, and the number of its arguments.
+    fn app_head_and_num_args(&self, mut e: ExprId) -> (ExprId, usize) {
         let mut k = 0;
         loop {
             let n = self.expr(e);
             if n.kind() != ExprKind::App {
-                return k;
+                return (e, k);
             }
             k += 1;
             e = n.app_fn();

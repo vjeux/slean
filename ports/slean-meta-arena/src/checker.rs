@@ -20,6 +20,7 @@ use crate::decline;
 use crate::error::R;
 use crate::facts::{Answer, Asked, FactKey, Facts, Unkeyed};
 use crate::form::{Easy, easy_cases};
+use crate::unmade::{self, Reached};
 use slean_kernel::env::Env;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::expr::*;
@@ -205,6 +206,8 @@ pub struct Checker<'a, C> {
     /// How often a computation went by what Meta's `inferType` cache has of a type that takes names to work out
     /// ([`Checker::names_hold`]).
     pub(crate) types_asked: u64,
+    /// Moves whenever `whnf` is asked for more than `whnfEasyCases` answers.
+    pub(crate) reductions: u64,
     /// What is known of reductions, types and functions' arguments.
     pub(crate) facts: Box<Facts>,
     pub(crate) unfold_cache: FxHashMap<u32, ExprId>,
@@ -350,6 +353,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             zeta_track,
             mvar_reads: 0,
             types_asked: 0,
+            reductions: 0,
             facts: overlay.facts.take().unwrap_or_default(),
             unfold_cache: FxHashMap::default(),
             loaded: FxHashMap::default(),
@@ -546,21 +550,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.ensure(m)?;
         }
         Ok(())
-    }
-
-    /// [`Checker::ensure`] of the constant at the head of `e`'s application spine, if any.
-    pub(crate) fn ensure_head(&mut self, e: ExprId) -> R<()> {
-        if self.loader.is_none() {
-            return Ok(());
-        }
-        let mut f = e;
-        while let ExprView::App(g, _) = self.st.expr_view(f) {
-            f = g;
-        }
-        match self.st.expr_view(f) {
-            ExprView::Const(n, _) => self.ensure(n),
-            _ => Ok(()),
-        }
     }
 
     /// Lean's `is_non_rec_structure`.
@@ -934,7 +923,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// where its frames pass the limit from here (it is made again then: what Lean keeps inside it
     /// takes none).
     #[inline(always)]
-    fn fits(&mut self, frames: u32) -> bool {
+    pub(crate) fn fits(&mut self, frames: u32) -> bool {
         let deepest = self.rec_depth.saturating_add(frames);
         let fits = deepest <= self.max_rec_depth;
         if fits {
@@ -1008,7 +997,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Whether what a reduction does can be seen: `diagnostics` counts it, or a trace has the `isDefEq`s and the type class
     /// searches inside it. Then what Lean works out again is worked out here again, too.
     #[inline(always)]
-    fn shows_steps(&self) -> bool {
+    pub(crate) fn shows_steps(&self) -> bool {
         self.counts.is_some() || self.ctx.traces_anything()
     }
 
@@ -1042,7 +1031,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) => {
                 // The arguments are collected only when the head reduces: the iota and context
                 // reductions read them from `e` themselves, and most heads are left as they are.
-                let f0 = self.st.app_head(e);
+                let (f0, n) = self.st.app_head_and_num_args(e);
                 let f = self.whnf_core(f0)?;
                 if self.kind(f) == ExprKind::Lam
                     && (self.ctx.beta() || self.kind(f0) != ExprKind::Lam)
@@ -1053,6 +1042,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     while self.kind(body) == ExprKind::Lam && m < args.len() {
                         body = self.st.expr(body).binder_body();
                         m += 1;
+                    }
+                    if unmade::is_wide(self, body, n - m)
+                        && let Some(r) = self.wide_steps(f, Default::default(), &args)?
+                    {
+                        return Ok((r, true));
                     }
                     let inst = instantiate_rev(&mut self.st, body, &args[..m]);
                     let r = self.st.mk_apps(inst, &args[m..]);
@@ -1070,6 +1064,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 } else if f == f0 {
                     if !self.ctx.iota() {
                         Ok((e, false))
+                    } else if n >= unmade::WIDE
+                        && unmade::is_wide(self, f, n)
+                        && let args = self.spine(e).1
+                        && let Some(r) = self.wide_steps(f, Default::default(), &args)?
+                    {
+                        Ok((r, false))
                     } else if let Some(r) = C::reduce_app(self, e, true)? {
                         Ok((self.whnf_core(r)?, false))
                     } else {
@@ -1100,6 +1100,59 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
+    /// [`Checker::whnf_core`] of `f`, a `fun` or a constant, at `levels`, applied to `args`, by [`unmade`]'s steps, where that's a wide
+    /// application, or becomes one ([`unmade::is_wide`], [`unmade::Below::is_wide`]). `None`: they aren't for this.
+    fn wide_steps(
+        &mut self,
+        f: ExprId,
+        levels: (Vec<NameId>, Vec<LevelId>),
+        args: &[ExprId],
+    ) -> R<Option<ExprId>> {
+        if !unmade::no_loose(self, f, args) {
+            return Ok(None);
+        }
+        Ok(match unmade::reduce(self, f, levels, args)? {
+            Some(Reached::Whnf(e)) => Some(e),
+            Some(Reached::Term(e)) => Some(self.whnf_core(e)?),
+            None => None,
+        })
+    }
+
+    /// [`Checker::whnf`] of `f` at `levels` applied to `args`, which becomes a wide application ([`unmade::Below::is_wide`]): it isn't
+    /// made. It has a metavariable, so hardly anybody asks for it again, and a free variable, so `Meta`'s cache has no place for it.
+    pub(crate) fn whnf_applied(
+        &mut self,
+        f: ExprId,
+        levels: (Vec<NameId>, Vec<LevelId>),
+        args: &[ExprId],
+    ) -> R<ExprId> {
+        let depth = self.rec_depth;
+        self.inc_rec_depth()?;
+        self.ctx
+            .called(crate::beats::WHNF + 2 * crate::beats::WHNF_CORE);
+        let r = (self.check_stack())
+            .and_then(|()| C::check_whnf(self, Spent::Step))
+            .and_then(|()| self.whnf_core_applied(f, levels, args))
+            .and_then(|r| self.whnf_loop(r));
+        self.rec_depth = depth;
+        r
+    }
+
+    /// [`Checker::whnf_core`] of `f` at `levels` applied to `args`, not made where [`Checker::wide_steps`] has an answer.
+    fn whnf_core_applied(
+        &mut self,
+        f: ExprId,
+        levels: (Vec<NameId>, Vec<LevelId>),
+        args: &[ExprId],
+    ) -> R<ExprId> {
+        if let Some(r) = self.wide_steps(f, levels.clone(), args)? {
+            return Ok(r);
+        }
+        let f = self.instantiate_level_params(f, &levels.0, &levels.1);
+        let e = self.st.mk_apps(f, args);
+        self.whnf_core(e)
+    }
+
     /// Weak head normal form (`whnf`): `whnfImp`, a frame of Meta's recursion
     /// ([`Checker::with_inc_rec_depth`]) from here, though its easy cases need none of their own.
     pub fn whnf(&mut self, e: ExprId) -> R<ExprId> {
@@ -1108,6 +1161,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             Easy::Done(e) => return Ok(e),
             Easy::Hard(e) => e,
         };
+        self.reductions += 1;
         self.ctx.called(crate::beats::WHNF);
         let diag = self.shows_steps();
         let closed = self.metas_cache_takes(e);
@@ -1173,7 +1227,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let (r, frames) = self.count_frames(|c| {
             let depth = c.rec_depth;
             c.rec_depth += 1;
-            let r = C::check_whnf(c, Spent::Step).and_then(|()| c.whnf_loop(e));
+            let r = C::check_whnf(c, Spent::Step)
+                .and_then(|()| c.whnf_core(e))
+                .and_then(|r| c.whnf_loop(r));
             c.rec_depth = depth;
             r
         });
@@ -1218,14 +1274,29 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(r)
     }
 
-    fn whnf_loop(&mut self, e: ExprId) -> R<ExprId> {
-        let mut t = e;
+    /// The rest of `whnfImp`, from what `whnfCore` gives on.
+    fn whnf_loop(&mut self, mut t1: ExprId) -> R<ExprId> {
         loop {
-            let t1 = self.whnf_core(t)?;
             if let Some(v) = C::reduce_nat(self, t1)? {
                 return Ok(v);
             }
-            match C::delta(self, t1)? {
+            t1 = match C::delta(self, t1, true)? {
+                // (It's a constant's application, so none of the easy cases. A term that `Meta`'s cache has a place for is made,
+                // to be looked for there.)
+                crate::ctx::Delta::Applied(f, levels, args) => {
+                    self.ctx.called(crate::beats::UNFOLD);
+                    self.check_rec_depth()?;
+                    if self.counts.is_some()
+                        || self.ctx.meta_keeps_whnf() && unmade::closed(self, f, &args)
+                    {
+                        let f = self.instantiate_level_params(f, &levels.0, &levels.1);
+                        let next = crate::beta_rev(self, f, &args, false);
+                        return self.whnf(next);
+                    }
+                    self.whnf_again()?;
+                    self.check_stack()?;
+                    self.whnf_core_applied(f, levels, &args)?
+                }
                 crate::ctx::Delta::To(next) => {
                     self.ctx.called(crate::beats::UNFOLD);
                     // `whnfImp` of it, which begins with the easy cases: what a metavariable, a `let`'s variable or
@@ -1239,7 +1310,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         return self.whnf(next);
                     }
                     self.whnf_again()?;
-                    t = next;
+                    self.whnf_core(next)?
                 }
                 crate::ctx::Delta::Stop => return Ok(t1),
             }
@@ -1369,29 +1440,41 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ExprView::Const(c, us) = self.view(f0) else {
             return Ok(None);
         };
-        self.ensure_head(f0)?;
+        let value = self.head_value(c, us)?;
+        Ok(value.map(|(value, d)| self.value_at_levels(f0, value, &d.cval().level_params)))
+    }
+
+    /// `value`, the value of the constant that `f` is, at `f`'s levels, `ps` its universe parameters.
+    pub fn value_at_levels(&mut self, f: ExprId, value: ExprId, ps: &[NameId]) -> ExprId {
+        let ExprView::Const(_, us) = self.view(f) else {
+            return value;
+        };
+        if ps.is_empty() {
+            return value;
+        }
+        if let Some(&r) = self.unfold_cache.get(&f.raw()) {
+            return r;
+        }
+        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
+        let r = instantiate_lparams(&mut self.st, value, ps, &ls, C::META_LEVELS);
+        self.unfold_cache.insert(f.raw(), r);
+        r
+    }
+
+    /// The value of the definition `c`, and the definition, where there's one with as many universe parameters as `us` are.
+    pub fn head_value(&mut self, c: NameId, us: LevelsId) -> R<Option<(ExprId, CRef<'a>)>> {
+        self.ensure(c)?;
         let Some(d) = self.find_const(c) else {
             return Ok(None);
         };
         let ConstantInfo::Defn(v) = &*d else {
             return Ok(None);
         };
-        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
-        if ls.len() != d.cval().level_params.len() {
+        if self.st.levels(us).len() != d.cval().level_params.len() {
             return Ok(None);
         }
         let value = self.def_value(d.name(), v.value)?;
-        let f = if ls.is_empty() {
-            value
-        } else if let Some(&r) = self.unfold_cache.get(&f0.raw()) {
-            r
-        } else {
-            let ps = d.cval().level_params.clone();
-            let r = instantiate_lparams(&mut self.st, value, &ps, &ls, C::META_LEVELS);
-            self.unfold_cache.insert(f0.raw(), r);
-            r
-        };
-        Ok(Some(f))
+        Ok(Some((value, d)))
     }
 
     /// The constant `n`, loaded when the environment has it and the checker has not decoded it
