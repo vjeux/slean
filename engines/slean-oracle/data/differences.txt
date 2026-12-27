@@ -11,7 +11,6 @@
 # A module of Lean's library that slean compiles to other code on purpose (`xtask compiler-diff`) has ` | ` and all that's said of
 # how its files differ, but for their sizes, with ` & ` between two.
 lean-tests tests/elab/KyleAlg.lean  # Terms share their equal parts
-lean-tests tests/elab/3554.lean  # Heartbeats
 lean-tests tests/elab/computedFieldsCode.lean  # Code that Lean's compiler gets wrong
 lean-tests tests/pkg/lean-beam  # No stock third-party tools
 slean-tests tests/lean/tactic/try_on_a_sorry_finds_what_it_can.lean  # What `autoTry` asks has names of its own

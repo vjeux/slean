@@ -395,8 +395,16 @@ impl<C: ArenaCtx> Instantiate for Checker<'_, C> {
         crate::structural_key_of(self, e)
     }
 
+    /// (An algorithm for both forms of a term does what Lean's does, so these terms are Lean's, too.)
     fn instantiate_rev(&mut self, e: ExprId, xs: &[ExprId]) -> ExprId {
-        Checker::instantiate_rev(self, e, xs)
+        let (r, made) = slean_kernel::expr::instantiate_rev_counted(&mut self.st, e, xs);
+        self.ctx.made(made.into());
+        r
+    }
+
+    fn allocated(&mut self, terms: u64, beside: u64) {
+        self.ctx.made(terms);
+        self.ctx.called(beside);
     }
 
     fn lift_loose_bvars(&mut self, e: ExprId, d: u32) -> ExprId {

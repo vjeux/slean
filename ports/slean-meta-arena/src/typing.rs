@@ -55,7 +55,7 @@ fn infer_proj_type<F: MetaForm>(
     e: F::Expr,
     (c, i, x): (F::Name, F::Index, F::Expr),
 ) -> Result<F::Expr, F::Error> {
-    m.called(beats::INFER_PART);
+    m.called(beats::INFER_PROJ);
     let of = m.infer_type(x)?;
     let of = m.whnf(of)?;
     let failed = |m: &mut F| Err(m.throw(Throw::InvalidProjection(e, of)));
@@ -101,7 +101,7 @@ fn infer_app_type<F: MetaForm>(
     f: F::Expr,
     args: &[F::Expr],
 ) -> Result<F::Expr, F::Error> {
-    m.called(beats::INFER_PART);
+    m.called(beats::INFER_APP);
     let ty = m.infer_type(f)?;
     applied(m, f, ty, args)
 }

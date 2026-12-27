@@ -76,10 +76,6 @@ pub(crate) fn infer_const_type<C: ArenaCtx>(
     if ps.len() != us.len() {
         return crate::error::throw(chk, Throw::IncorrectLevels(e));
     }
-    if us.is_empty() {
-        return Ok(ty);
-    }
-    chk.ctx.called(crate::beats::INFER_CONST_LEVELS);
     Ok(chk.instantiate_level_params(ty, &ps, &us))
 }
 
@@ -114,6 +110,7 @@ fn check_cache_of<C: ArenaCtx>(
     e: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
 ) -> R<ExprId> {
+    chk.ctx.called(crate::beats::INFER_KEPT);
     // `cacheInferType := false`: Meta's cache is neither read nor filed, and every inference takes its names again.
     if !chk.ctx.cache_infer_type() {
         let key = FactKey::typing_anew(chk, e);
@@ -188,6 +185,7 @@ fn keep_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: &Meter, e: ExprId, ty: Ex
     let answer = chk.answer(m, ty, Effects::default(), 0, Unkeyed::All);
     let key = FactKey::typing(chk, e);
     chk.facts.keep(Asked::Type, key, answer, metas);
+    chk.kept_by_meta(m);
 }
 
 /// Whether Meta's inference of `e` opens a telescope (`inferForallType`, `inferLambdaType`, or an
@@ -220,7 +218,7 @@ pub(crate) fn matcher_alternatives<C: ArenaCtx>(
         chk.with_inc_rec_depth(|chk| {
             C::with_config(chk, cfg, |chk| {
                 chk.ctx
-                    .called(crate::beats::INFER + crate::beats::INFER_PART);
+                    .called(crate::beats::INFER + crate::beats::INFER_APP);
                 let levels = chk.st.levels(us).to_vec();
                 let ty = type_at_levels(chk, value, (params, &levels))?;
                 crate::typing::applied(chk, value, ty, prefix)

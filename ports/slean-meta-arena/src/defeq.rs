@@ -274,6 +274,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     chk.ctx.called(crate::beats::UNIFY);
     when_undef!(is_def_eq_quick(chk, t, s)?);
+    chk.ctx.called(crate::beats::QUICK_UNDECIDED);
     when_undef!(is_def_eq_proof_irrel(chk, t, s)?);
     let (t2, s2) = whnf_core_pair_at_def_eq(chk, t, s)?;
     if t2 != t || s2 != s {
@@ -332,6 +333,7 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         if permanent {
             chk.ctx.mctx_mut().def_eq_perm.insert(k, r);
         } else {
+            chk.ctx.called(crate::beats::UNIFY_FILED);
             let (t, s) = (inst(chk, t), inst(chk, s));
             let k = pair(chk, t, s);
             chk.ctx.mctx_mut().def_eq_trans.insert(k, r);
@@ -802,7 +804,7 @@ fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
 
 /// `isDefEqEtaStruct a b`: `b` a constructor application of a structure, `a` not one.
 fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
-    chk.ctx.called(crate::beats::RULE);
+    chk.ctx.called(crate::beats::ETA_STRUCT);
     let Some((cv, us)) = ctor_of(chk, chk.st.app_head(b)) else {
         return Ok(false);
     };
@@ -908,6 +910,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     if is_def_eq_proj(chk, t, s)? {
         return Ok(true);
     }
+    chk.ctx.called(crate::beats::UNIFY_ON);
     let t2 = whnf_core(chk, t)?;
     let s2 = whnf_core(chk, s)?;
     if t2 != t || s2 != s {
@@ -1283,6 +1286,7 @@ fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
             if let Some(s2) = unstuck_mvar(chk, s)? {
                 return is_expr_def_eq_aux(chk, t, s2);
             }
+            chk.ctx.called(crate::beats::HINTS);
             // `tryUnificationHints t s <||> tryUnificationHints s t`
             if try_unification_hints(chk, t, s)? {
                 return Ok(true);
@@ -1462,8 +1466,6 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     a1: &[ExprId],
     a2: &[ExprId],
 ) -> R<bool> {
-    chk.ctx
-        .called(crate::beats::ARGS + crate::beats::ARG * a1.len() as u64);
     if a1.len() != a2.len() {
         return Ok(false);
     }
@@ -1543,6 +1545,9 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
             return Ok(false);
         }
     }
+    // (Lean's builds what it says of the arguments on the way back, so where one is different, or `throw`s, there's nothing.)
+    chk.ctx
+        .called(crate::beats::ARGS + crate::beats::ARG * a1.len() as u64);
     Ok(true)
 }
 
@@ -1692,6 +1697,7 @@ fn delta_candidate<C: ArenaCtx>(
         return Ok(None);
     };
     let ConstantInfo::Defn(d) = &*info else {
+        chk.ctx.called(crate::beats::LOOK_UP);
         return Ok(None);
     };
     if !C::check_unfoldable(chk, c)? {
@@ -1944,6 +1950,7 @@ fn unfold_both_def_eq<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<LB> {
+    chk.ctx.called(crate::beats::UNFOLD_BOTH);
     let both = Class::UnfoldLeftRight;
     match (chk.st.expr_view(t), chk.st.expr_view(s)) {
         (ExprView::Const(_, l1), ExprView::Const(_, l2)) => {
@@ -2073,6 +2080,7 @@ fn unfold_reducible_def_eq<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<LB> {
+    chk.ctx.called(crate::beats::UNFOLD_REDUCIBLE);
     let other = |chk: &mut Checker<'_, C>| unfold_def_eq(chk, ti, si, t, s);
     if chk.ctx.config().transparency == Transparency::Reducible {
         return other(chk);
@@ -2123,6 +2131,7 @@ fn unfold_non_proj_fn_def_eq<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<LB> {
+    chk.ctx.called(crate::beats::UNFOLD_NON_PROJ);
     let tp = C::projection_info(chk, ti.0);
     let sp = C::projection_info(chk, si.0);
     if let Some(t) = packed_instance_of(chk, tp, t, si.0)? {
