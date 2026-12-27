@@ -28,6 +28,17 @@ pub struct Made {
     pub bytes: u64,
 }
 
+/// Whether anything in `objects` refers to `name` by a relocation.
+fn is_called(objects: &[Object<'_>], name: &str) -> bool {
+    objects.iter().any(|object| {
+        let is = |raw: &Raw| {
+            let symbol = object.symbols.get(raw.symbol);
+            symbol.is_some_and(|s| s.name == name.as_bytes())
+        };
+        (object.sections.iter().flatten()).any(|section| section.refs.iter().any(is))
+    })
+}
+
 /// One object file, read.
 struct Object<'a> {
     name: String,
@@ -473,7 +484,13 @@ impl<'a> Whole<'a> {
         };
         for (name, of) in library.instead {
             let its = place(&whole, of)?;
-            whole.defined.insert(name.as_bytes(), its);
+            let has_its_own = whole.defined.insert(name.as_bytes(), its).is_some();
+            // (With `--lto` a compiler puts one function into another. A release's programs had slean's whole set-up so, some 60 MB.)
+            if has_its_own && !is_called(objects, name) {
+                return Err(format!(
+                    "nobody calls `{name}` by its name, so a program can't have `{of}` there"
+                ));
+            }
         }
         let nothing = place(&whole, library.nothing.1)?;
         for name in library.nothing.0 {
