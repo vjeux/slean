@@ -88,22 +88,18 @@ pub const USAGE: &str =
       slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker and bin/leanir symbolic links
       to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
       vendored sources (`stdlib/`); slean's libleanshared and static runtime; and Lean's core,
-      lib/lean/core.slean with no module file beside it (spec 004 FR31): built from the vendored
-      sources by the toolchain just linked once, kept in the user's cache under a key of those
-      sources, the library build, the pack format and slean's own sources but Lake's and the
-      tools' (spec 004 FR81: a compiler that changed builds it again, about 4 min), and linked
-      from there by every later build. For `elan toolchain link slean
+      lib/lean/core.slean with no module file beside it (spec 004 FR31), linked from the user's
+      cache: the one that this compiler made, else the newest that another one made of the same
+      sources, headers and pack format, else, where the cache has none of these, one that the toolchain just
+      linked builds now. --library: this compiler's own in any case, built where the cache lacks it
+      (4 to 8 min, spec 004 FR81): for a look at what the compiler makes of Lean's library, and a check that
+      asks for it. For `elan toolchain link slean
       target/slean-toolchain`. bin/cadical is one of its links too (CaDiCaL's command-line App,
       spec 028 DEC-3). --library-from-source builds Lean's library (Init, Std, Lean, LeanExport,
       Lake, LakeMain, LeanChecker, LeanIR, Leanc) again with the toolchain just linked, in
       target/slean-library/<minor>, and installs each module's `.slean` and `.ilean` file in its
       lib/lean (`xtask release build` packs them into the release's core); --library-src DIR
       builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
-      --core-of-any-compiler (spec 004 FR53, a quick look while working) takes, when this compiler's core is not cached, the newest cached core of the same
-      sources, headers and pack format that another compiler built (else one of an
-      earlier core layout: a layout bump changes what a core holds, not whether it reads),
-      instead of building the library; the smoke check builds the exact core when it fails with
-      one.
       --library-from TOOLCHAIN installs the library another toolchain of the same sources built from source (its
       modules' `.slean` and `.ilean`, the static archives): --pgo's optimized build takes its
       instrumented build's that way, in place of building it again. It waits for a toolchain that `release every-platform` is making.
@@ -187,7 +183,7 @@ const SLEAN_SWITCHES: &[&str] = &[
     "pgo-of-other-sources",
     "debuginfo",
     "library-from-source",
-    "core-of-any-compiler",
+    "library",
     "every-platform",
     "programs-only",
 ];
@@ -733,7 +729,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             b.seconds
         );
     } else {
-        match crate::dev_core::install(&toolchain, args.has("core-of-any-compiler"))? {
+        match crate::dev_core::install(&toolchain, args.has("library"))? {
             crate::dev_core::Got::Cached(entry) => {
                 eprintln!(
                     "library: Lean's core from {} (spec 004 FR31)",
@@ -741,7 +737,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 )
             }
             crate::dev_core::Got::StandIn(entry) => eprintln!(
-                "library: Lean's core from {}, standing in: the same sources, headers and pack format, built by another compiler: no check of what this one makes of a module (--core-of-any-compiler, spec 004 FR53)",
+                "library: Lean's core from {}, which another compiler made of the same sources (this one's own: --library, spec 004 FR81)",
                 entry.display()
             ),
             crate::dev_core::Got::Built {
