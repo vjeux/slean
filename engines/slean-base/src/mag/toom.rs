@@ -213,6 +213,67 @@ pub(super) fn toom42(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     interpolate3(r, k, [v1, vm1, v2], below);
 }
 
+/// How much scratch [`toom32`] takes for itself, for a longer number of `n` limbs: the products at two points, and the shorter number's values.
+pub(super) fn toom32_room(n: usize) -> usize {
+    3 * (2 * n.div_ceil(3) + 2)
+}
+
+/// [`multiply`] by the products of the values at 0, 1, −1 and ∞ of `a`'s polynomial in three parts and `b`'s in two (GMP's manual, "Unbalanced
+/// Multiplication"), for an `a` of more than two and at most three thirds `k` and a `b` of more than one and at most two, and scratch for the products at
+/// two points, `b`'s values ([`toom32_room`]) and for theirs.
+pub(super) fn toom32(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let k = a.len().div_ceil(3);
+    let w = 2 * k + 2;
+    let (v1, t) = t.split_at_mut(w);
+    let (vm1, t) = t.split_at_mut(w);
+    let (values_b, t) = t.split_at_mut(w);
+    let (a0, rest) = a.split_at(k);
+    let (a1, a2) = rest.split_at(k);
+    let (b0, b1) = b.split_at(k);
+    let below = {
+        // `a`'s values at 1 and −1 in the room of the result (`at_one` with a fourth part of 0), `b`'s in scratch
+        let (one, rest) = r.split_at_mut(k + 1);
+        let other = &mut rest[..k + 1];
+        let sign = at_one(one, other, [a0, a1, a2, &[]]);
+        let (one_b, other_b) = values_b.split_at_mut(k + 1);
+        one_b[k] = u64::from(sum(&mut one_b[..k], b0, b1));
+        other_b[k] = 0;
+        let below = sign != distance(&mut other_b[..k], b0, b1);
+        multiply(v1, one, one_b, t);
+        multiply(vm1, other, other_b, t);
+        below
+    };
+    let (c0, high) = r.split_at_mut(2 * k);
+    let (gap, c3) = high.split_at_mut(k);
+    multiply(c0, a0, b0, t);
+    match a2.len() >= b1.len() {
+        true => multiply(c3, a2, b1, t),
+        false => multiply(c3, b1, a2, t),
+    }
+    gap.fill(0);
+    interpolate32(r, k, v1, vm1, below);
+}
+
+/// The product's coefficients `c1` and `c2` from its values at 1 and −1 (the second one's absolute value, with whether it's below 0), and those at 0 and
+/// ∞ in their places in `r` (the limbs between them 0); and `r` the product: half the difference less `c3` is `c1`, half the sum less `c0` is `c2`.
+fn interpolate32(r: &mut [u64], k: usize, v1: &mut [u64], vm1: &mut [u64], below: bool) {
+    {
+        let (c0, high) = r.split_at(2 * k);
+        let c3 = &high[k..];
+        if below {
+            add_to(vm1, v1);
+        } else {
+            combined::<0, 0, LESS>(vm1, v1);
+        }
+        exact::<1, 1>(vm1);
+        sub_from(v1, vm1);
+        sub_from(v1, c0);
+        sub_from(vm1, c3);
+    }
+    add_at(r, k, vm1);
+    add_at(r, 2 * k, v1);
+}
+
 /// How much scratch [`toom44`] takes for itself, for a longer number of `n` limbs: the products at five points.
 pub(super) fn toom44_room(n: usize) -> usize {
     5 * (2 * n.div_ceil(4) + 2)
