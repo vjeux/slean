@@ -228,7 +228,7 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
 struct Elim {
     /// `xs`, by their codes in a local context ([`lctx_code`]).
     xs: smallvec::SmallVec<[u32; 8]>,
-    /// The cache.
+    /// The cache, by the terms' keys ([`crate::structural_key_of`]).
     memo: Memo<ExprId>,
     visited: u64,
 }
@@ -238,11 +238,16 @@ impl Elim {
         if !chk.st.expr(e).has_expr_mvar() {
             return Ok(e);
         }
-        if let Some(r) = self.memo.get(e) {
+        let key = crate::structural_key_of(chk, e);
+        if let Some(r) = self.memo.get(key) {
             return Ok(r);
         }
         let r = self.elim(chk, e)?;
-        self.memo.insert(e, r);
+        match chk.st.expr(e).has_mdata() {
+            // (Another term with this key gets `r`, not what would be made of itself.)
+            true => self.memo.record(key, r),
+            false => self.memo.insert(key, r),
+        }
         Ok(r)
     }
 
@@ -327,7 +332,7 @@ impl Elim {
                 let r = chk.st.mk_apps(head2, &args);
                 if head2 != head {
                     // The same term again is this one, no other new metavariable.
-                    self.memo.record(e, r);
+                    self.memo.record(crate::structural_key_of(chk, e), r);
                 }
                 return Ok(r);
             };

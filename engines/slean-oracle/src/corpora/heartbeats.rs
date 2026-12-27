@@ -1144,6 +1144,7 @@ mod tests {
             reference_varies: None,
             limits_apart: vec![],
             known_apart: vec![],
+            wrong_questions: vec![],
         };
         let have = item("tests/elab/simpHave.lean", &more);
         let listed = more_than_a_fifth(&[item("tests/elab/b.lean", &other), have.clone()]);

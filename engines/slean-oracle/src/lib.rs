@@ -13,6 +13,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod asked;
 pub mod builds;
 pub mod c_equiv;
 pub mod cache;

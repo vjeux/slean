@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use slean_base::random::Random;
+use slean_oracle::asked::Cases;
 use slean_oracle::toolchain::users_command;
 
 /// The theorems whose exports are broken: each file holds what one of them needs, 10 to 700 declarations
@@ -765,13 +766,20 @@ pub fn run(
                         )),
                     }
                 }
-                Ok((n, its.accepts, its.wrong, case.done))
+                let text = slean_oracle::hash::bytes(case.lines.join("\n").as_bytes());
+                Ok((n, its.accepts, its.wrong, case.done, text))
             })
             .collect()
     });
     let (mut accepted, mut bad) = (0, 0);
+    let mut key = slean_oracle::hash::KeyBuilder::new("export-fuzz");
+    let mut its_wrong = vec![];
     for r in found {
-        let (n, right, wrong, done) = r?;
+        let (n, right, wrong, done, text) = r?;
+        key.hash(text);
+        if !wrong.is_empty() {
+            its_wrong.push(format!("case {n}"));
+        }
         accepted += right as u64;
         bad += !wrong.is_empty() as usize;
         if !wrong.is_empty() && bad <= SHOWN {
@@ -795,6 +803,9 @@ pub fn run(
     println!(
         "{count} exports, {accepted} accepted by stock Lean, {bad} answered otherwise by slean"
     );
+    let mut said = Cases::new(key.finish());
+    said.wrong.extend(its_wrong);
+    println!("{}", said.line());
     // A generator whose files are all refused, or all accepted, would find little.
     if count >= 100 && (accepted < count / 20 || accepted > count - count / 5) {
         return Err("export-fuzz: stock Lean gave nearly every file one verdict".into());

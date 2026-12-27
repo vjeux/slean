@@ -64,7 +64,7 @@ fn built(
         "[[require]]\nname = \"a\"\npath = \"../a\"\n[[require]]\nname = \"b\"\npath = \"../b\"\n";
     for (package, lib, requires, args) in [
         ("a", "A", "", ""),
-        ("b", "B", "", "moreLeanArgs = [\"--tstack=1048576\"]\n"),
+        ("b", "B", "", "moreLeanArgs = [\"--tstack=2097152\"]\n"),
         ("top", "T", requires, ""),
     ] {
         let ws = dir.join(package);

@@ -21,6 +21,24 @@
 //! theorem alike_2 (p q : Nat) :
 //!     ((false && costly p) && (q == p)) = ((false && (p == q)) && costly q) := rfl
 //! ```
+//!
+//! `led-to-again.ndjson.zst` is `leanexport`'s output (Lean v4.36.0), compressed with zstd, of `led_to_again` in the following, where each theorem that it
+//! names is an axiom instead: 500 terms that lead to one, `steps 500 true`, which 500 steps lead further.
+//!
+//! ```lean
+//! def steps : Nat → Bool → Bool
+//!   | 0, b => b
+//!   | n + 1, b => steps n b
+//! def asks (_ : Nat) (b : Bool) : Bool := steps 500 b
+//! def all : Nat → Bool
+//!   | 0 => true
+//!   | n + 1 => asks n true && all n
+//! set_option maxRecDepth 100000 in
+//! theorem led_to_again : all 500 = true := by decide +kernel
+//! ```
+//!
+//! `orbit-dec.ndjson.zst` is the same of `orbit_dec`, a theorem of the CFSG project's (github.com/AxiomMath/CFSG, Apache License 2.0),
+//! CFSG/Quasithin/Background/H158TLab.lean: a labelling of 24 points is worked out in 16 rounds, for each two of 16 points once, by `decide +kernel`.
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
@@ -108,6 +126,27 @@ fn beta_ladder(n: u32) -> Vec<u8> {
         r#"{{"def":{{"all":[5],"hints":"opaque","levelParams":[],"name":5,"safety":"safe","type":1,"value":{e}}}}}"#
     ));
     s.into_bytes()
+}
+
+/// spec 014 FR109: what many terms lead to is worked out once, as in Lean's kernel. The first proof took 3.5 million steps where 0.8 are enough. The
+/// second one is refused by the limit that a file has unless it says otherwise (`maxHeartbeats` = 200,000 thousand steps) if that isn't so: it took 292
+/// million, and takes 65. (Stock Lean's kernel counts between 60 and 80.)
+#[test]
+fn what_many_terms_lead_to_is_worked_out_once() {
+    for (export, steps) in [
+        (
+            &include_bytes!("data/led-to-again.ndjson.zst")[..],
+            1_600_000,
+        ),
+        (include_bytes!("data/orbit-dec.ndjson.zst"), 200_000_000),
+    ] {
+        let text = zstd::decode_all(export).expect("decompress the export");
+        let limits = slean_kernel::nbe::Limits {
+            steps: Some(steps),
+            ..Default::default()
+        };
+        assert_eq!(checked_with(&text, 512 << 20, limits), Ok(()));
+    }
 }
 
 /// spec 014 FR14: a ladder of beta redexes is checked with a linear number of inferences:

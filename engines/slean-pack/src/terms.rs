@@ -378,7 +378,7 @@ impl<E> IdMaps<'_, E> {
                                 mag: self.nat_value(mag)?,
                             },
                             DataValue::Syntax(x) => DataValue::Syntax((self.syntax)(x)?),
-                            DataValue::Kept(by, n) => DataValue::Kept(by, n),
+                            DataValue::Kept(k) => DataValue::Kept(k),
                         },
                     ))
                 })

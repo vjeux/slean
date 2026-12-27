@@ -103,6 +103,7 @@ Write down for each: wall time, processor time, the peak `Pss_Anon` and `Pss` of
 
 - What counts is the record. A check run by hand has none, and a landing's checks (`--landing`) are a quarter of them.
 - The records of several machines lie side by side in that directory, under any names that begin with the commit.
+- **What random numbers have found since the last release, on any commit of `main` or a version's branch, has to be right in this one:** with the same numbers, on the release's programs, and with the very case compared that was wrong. `cargo xtask reds --commit <release commit>` names each that has no answer yet, with the line that runs it; `--finalize` asks the same and publishes nothing before there's none. It needs a copy of the cycle's store, no older than two hours: its `state.json`, then its `records/`, in `target/full-check/cycle/`. What no run can answer gets a line in `xtask/data/answered-by-hand.txt` once somebody has looked at it.
 - **A check that's wrong by what it holds itself,** a number, a list, an expected output, while slean's answer is right, is corrected in a commit right above the release's and runs again there. It counts for the release where Git finds no file changed that an archive is built with; `--finalize` names the check, that commit and the files. That commit has to be on a branch of the repository's, `lean-<version>-slean.<X.Y>` for example, and then goes to `main` as any other.
 
 ---
@@ -129,7 +130,7 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    ```
 1b. Gate the Linux archive (Track B, step 3), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`. The checks may run side by side, on a machine that does nothing else:
    ```bash
-   for check in stock-leanchecker soundness-corpus errors-alone own-files lean-tests; do
+   for check in stock-leanchecker soundness-corpus errors-alone own-files training lean-tests; do
      cargo xtask release gate "$ARCHIVE" --checks $check --stock "$STOCK" --out target/slean-gate/$check
    done
    cargo xtask release gate --merge target/slean-gate --tag "$TAG" --commit "$(git rev-parse HEAD)"

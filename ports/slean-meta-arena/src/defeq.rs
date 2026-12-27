@@ -201,10 +201,11 @@ fn full_reduction(mut cfg: Config) -> Config {
 /// `unfoldDefinition? e`.
 pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     use crate::ctx::Delta;
-    let next = match C::delta(chk, e)? {
+    let next = match C::delta(chk, e, false)? {
         // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the
         // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).
         Delta::To(next) => Some(next),
+        Delta::Applied(..) => unreachable!("asked for the term"),
         Delta::Stop => None,
     };
     if next.is_some() {

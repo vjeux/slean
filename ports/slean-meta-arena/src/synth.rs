@@ -814,7 +814,7 @@ fn answer_nodes<C: ArenaCtx>(
 }
 
 /// The terms `e` is made of, each with how many more binders it is under.
-fn children<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> [Option<(ExprId, u32)>; 3] {
+pub(crate) fn children<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> [Option<(ExprId, u32)>; 3] {
     match chk.st.expr_view(e) {
         ExprView::App(f, a) => [Some((f, 0)), Some((a, 0)), None],
         ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [Some((t, 0)), Some((b, 1)), None],

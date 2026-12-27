@@ -6,8 +6,9 @@ name: release-gate
 # jobs check that archive in parallel:
 # - one job each for stock Lean's leanchecker on the archive's core.slean, written as .olean
 #   files, the adversarial soundness corpus (`oracle soundness-corpus`) against stock Lean, a
-#   `lake build` in which some modules end in the middle (`errors-alone`), and a look at every
-#   file that slean leaves (`own-files`). They shared a job until
+#   `lake build` in which some modules end in the middle (`errors-alone`), a look at every
+#   file that slean leaves (`own-files`), and what programs do beside a build of the same commit without
+#   a training, which that job makes (`training`). They shared a job until
 #   Dec 23, when that job lost its runner 55 minutes in and its log with it, so nobody could say
 #   which check it was in;
 # - 1/4 .. 4/4: Lean's tests (`oracle lean-tests --strict`, a quarter each:
@@ -49,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["stock-leanchecker", "soundness-corpus", "errors-alone", "own-files", "1/4", "2/4", "3/4", "4/4"]
+        part: ["stock-leanchecker", "soundness-corpus", "errors-alone", "own-files", "training", "1/4", "2/4", "3/4", "4/4"]
     runs-on: ubuntu-22.04
     timeout-minutes: 300
     steps:

@@ -3,7 +3,8 @@
 
 Lean's kernel keeps the form of each term that it comes by when it reduces one, also of a lambda applied to arguments that an unfolding, a
 recursor's rule or a step of beta made a moment ago. Nearly nobody asks for such a one again, and there are millions in a proof by `decide`. slean's
-kernel passes them: it doesn't look for their form, and keeps none. Where one comes again it takes the steps from it again.
+kernel passes them: it doesn't look for their form, and keeps none for them. Where one comes again it takes the steps from it again, up to the next term that has
+a form; and one that an application of a constant leads to, by its unfolding or by its recursor's step, has its form there: at the application.
 
 What Lean's kernel finds in its table can differ from what the steps would give now, for a comparison may have found two types equal since. This
 file proves that a check of slean's says what Lean's says all the same, for any rules, any questions, and whatever else a check knows and changes.
@@ -19,6 +20,10 @@ found equal, the variables). `Stock` has Lean's way: it asks the table first, an
 - `late`, `found`: where they lead to a step that can come out otherwise another time (`Goes.differs`), the state is asked for just before that step,
   and kept. Lean's kernel asked before the steps: so what's found counts only if nothing was put into the table since (the number is 0).
 - `miss`, `late`: an answer is kept if there's none, or the same.
+- `known`: what a program comes to is taken from elsewhere, where the table gives it already (`Re`: each of its questions has an answer there, or is a
+  state that leads to one that has). That's an application of a constant from which a state was passed before, in full: its form is kept there, for Lean
+  keeps none for it. `known_later` says that the table gives just this form from then on, and `Re.both_modes` that it's the same under `cheap_proj`.
+  Nothing is put into the table by it.
 
 In every other case slean's check stops and is made again from nothing by Lean's way (`Vk::with_lean_s_depth`): `Ours` has no rule for it, so nothing is
 claimed of such a run. The same where it comes to the limit of nested calls: it can make more of them than Lean's, never fewer.
@@ -26,7 +31,8 @@ claimed of such a run. The same where it comes to the limit of nested calls: it 
 `steady`: the steps from a state ask only for forms and types, in full, and go by nothing else: beta, a recursor that isn't K-like (its major
 premise's form and type), a quotient's eliminator, metadata, a `let`'s variable (what one stands for is given once and stays, FR85). The code sees to
 it: whoever asks for a comparison or for a form by `whnf_core` while such a step is under way makes the check be made again with everything kept
-(`Vk::asks_what_can_differ`). What a form or a type was found by isn't asked by the step itself: that answer is kept (`Vk::with_kept_answer`).
+(`Vk::asks_what_can_differ`). What a form or a type was found by isn't asked by the step itself: that answer is kept (`Vk::with_kept_answer`). The step
+of a recursor from which a form is kept (`known`) is held to the same.
 
 Taken as given: a step goes by nothing else that changes in a check. And two values are one term if they have one key, but for the names
 of bound variables, by which no step goes: where terms are shown or go into a declaration, everything is kept (`proofs/kernel-key`).
@@ -41,7 +47,7 @@ The functions that this is about, as they were when it was last read against the
 
 | here | in the code | as read |
 |---|---|---|
-| `Ours` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_core_steps` | `8a219dc0` |
+| `Ours` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_core_steps` | `e652e51a` |
 | `Ours`: where the count of nested calls is put back | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_core_from` | `dfe8cbab` |
 | what's a state | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::applied` | `6ee2c2e5` |
 | where everything is kept: `Stock` | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::keeps_all` | `8ecf9ac5` |
@@ -53,6 +59,10 @@ The functions that this is about, as they were when it was last read against the
 | `ask true`: a type | `engines/slean-kernel/src/nbe/infer.rs` `Vk::type_of` | `edb9a9a9` |
 | `keep`, and where `Ours` has no rule | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::keep` | `bcc32b16` |
 | `found`, `late`: the state's key | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::key_of_applied` | `15689bf6` |
+| `known`: what's kept for an application of a constant | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::keep_reduct_form` | `03811e9a` |
+| `known`: where it's asked for | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduct_form` | `1965d917` |
+| `known`: an unfolding that has it | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::unfold_with` | `97c67c20` |
+| `known`: a form in full, unfolding after unfolding | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::whnf_to_succ` | `4fe38481` |
 | `step`: beta | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::beta` | `64a13f5c` |
 | `step`: a recursor's rule | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_ind_rec` | `b46bdd18` |
 | `step`: a quotient's | `engines/slean-kernel/src/nbe/whnf.rs` `Vk::reduce_quot` | `16a1b715` |
@@ -136,6 +146,13 @@ inductive Stock : Table Q A × W → Prog Q A E W → Table Q A × W → Except 
       Stock (keep c T₁ q a, w₁) (k a) s r → Stock (T, w) (.ask c q k) s r
   | missFail {T w c q k s e} : T q = none → Stock (T, w) (R.body c q) s (.error e) → Stock (T, w) (.ask c q k) s (.error e)
 
+/-- What a program gives by the table alone, where the states that are passed are found by what they lead to. -/
+inductive Re (T : Table Q A) : Prog Q A E W → A → Prop
+  | done a : Re T (.done a) a
+  | hit {c q k a b} : T q = some a → Re T (k a) b → Re T (.ask c q k) b
+  | pass {c q k y p a b} : T q = none → R.isState q = true → Re T (R.step q) y → R.cont c y = some p → Re T p a →
+      Re T (k a) b → Re T (.ask c q k) b
+
 /-- slean's. The number: how many answers were put into the table. -/
 inductive Ours : Table Q A × W → Prog Q A E W → Table Q A × W → Except E A → Nat → Prop
   | done s a : Ours s (.done a) s (.ok a) 0
@@ -161,13 +178,7 @@ inductive Ours : Table Q A × W → Prog Q A E W → Table Q A × W → Except E
       Ours s (.ask c q .done) (keep c T₂ q a, w₂) (.ok a) (n + m + 1)
   | lateFail {s c q T₁ w₁ y s₂ e n m} : R.isState q = true → s.1 q = none → Ours s (R.step q) (T₁, w₁) (.ok y) n → R.cont c y = none →
       Ours (T₁, w₁) (R.rest c q y) s₂ (.error e) m → Ours s (.ask c q .done) s₂ (.error e) (n + m)
-
-/-- What a program gives by the table alone, where the states that are passed are found by what they lead to. -/
-inductive Re (T : Table Q A) : Prog Q A E W → A → Prop
-  | done a : Re T (.done a) a
-  | hit {c q k a b} : T q = some a → Re T (k a) b → Re T (.ask c q k) b
-  | pass {c q k y p a b} : T q = none → R.isState q = true → Re T (R.step q) y → R.cont c y = some p → Re T p a →
-      Re T (k a) b → Re T (.ask c q k) b
+  | known {T w p a k s r n} : Re R T p a → Ours (T, w) (k a) s r n → Ours (T, w) (p.bind k) s r n
 
 /-- What each entry for a state rests on is there. -/
 def Good (T : Table Q A) : Prop := ∀ q a, T q = some a → R.isState q = true →
@@ -231,6 +242,42 @@ theorem Re.split {T : Table Q A} {c q k b} (h : Re R T (.ask c q k) b) : ∃ a, 
   cases h with
   | hit e h => exact ⟨_, .hit e (.done _), h⟩
   | pass e s h₁ ct h₂ h₃ => exact ⟨_, .pass e s h₁ ct h₂ (.done _), h₃⟩
+
+theorem Re.bind {T : Table Q A} {p : Prog Q A E W} {k a b} (h : Re R T p a) (h' : Re R T (k a) b) : Re R T (p.bind k) b := by
+  induction h with
+  | done a => exact h'
+  | hit e _ ih => exact .hit e (ih h')
+  | pass e s h₁ ct h₂ _ _ _ ih => exact .pass e s h₁ ct h₂ (ih h')
+
+theorem Re.unbind {T : Table Q A} {p : Prog Q A E W} {k a b} (h : Re R T p a) (h' : Re R T (p.bind k) b) : Re R T (k a) b := by
+  induction h with
+  | done a => exact h'
+  | hit e _ ih =>
+    cases h' with
+    | hit e' h' => rw [e] at e'; cases e'; exact ih h'
+    | pass e' => rw [e] at e'; cases e'
+  | pass e _ h₁ ct h₂ _ _ _ ih =>
+    cases h' with
+    | hit e' => rw [e] at e'; cases e'
+    | pass _ _ h₁' ct' h₂' h' => cases h₁.det h₁'; cases ct.symm.trans ct'; cases h₂.det h₂'; exact ih h'
+
+theorem Re.steady {T : Table Q A} {p : Prog Q A E W} {k a} (h : Re R T p a) (h' : Steady (p.bind k)) : Steady (k a) := by
+  induction h with
+  | done a => exact h'
+  | hit _ _ ih => cases h' with | ask _ _ h' => exact ih (h' _)
+  | pass _ _ _ _ _ _ _ _ ih => cases h' with | ask _ _ h' => exact ih (h' _)
+
+/-- What's found in full is what's found under `cheap_proj`, for steps that lead to a state. -/
+theorem Re.both_modes {T : Table Q A} {p : Prog Q A E W} (st : Steady p) (c : Bool) {to : A → Q} {a} :
+    Re R T (p.bind fun y => .ask true (to y) .done) a → Re R T (p.bind fun y => .ask c (to y) .done) a := by
+  induction st with
+  | done y => exact fun h => h.mode c rfl
+  | fail e => intro h; cases h
+  | ask q k _ ih =>
+    intro h
+    cases h with
+    | hit e h => exact .hit e (ih _ h)
+    | pass e s h₁ ct h₂ h₃ => exact .pass e s h₁ ct h₂ (ih _ h₃)
 
 theorem Re.table {T : Table Q A} {c q a} (h : Re R T (.ask c q .done) a) (n : Kept R T q) : T q = some a := by
   cases h with
@@ -434,6 +481,14 @@ theorem Ours.leaves {s : Table Q A × W} {p s' r n} (h : Ours R s p s' r n) : Go
     exact ⟨.hit (keep_has (there rfl)) (.done _), fun e => absurd e (Nat.succ_ne_zero _)⟩
   | lateFail _ _ _ _ _ i₁ i₂ =>
     exact fun g => let ⟨g₁, m₁, _⟩ := i₁ g; let ⟨g₂, m₂, _⟩ := i₂ g₁; ⟨g₂, fun _ _ h => m₂ _ _ (m₁ _ _ h), fun _ b e => by cases e⟩
+  | known r _ ih =>
+    exact fun g => ⟨(ih g).1, (ih g).2.1, fun h b e => ⟨((ih g).2.1 _ _ r).bind ((ih g).2.2 (r.steady h) b e).1, ((ih g).2.2 (r.steady h) b e).2⟩⟩
+
+/-- **Theorem.** What a steady program ended with is what the table gives for it from then on, whatever comes after. So it may be kept elsewhere, for the
+term that the program begins at (`known`). -/
+theorem known_later {s : Table Q A × W} {p s₁ b n} (h : Ours R s p s₁ (.ok b) n) (g : Good R s.1) (st : Steady p) {p' s₂ r n'}
+    (h' : Ours R s₁ p' s₂ r n') : Re R s₂.1 p b :=
+  (h'.leaves (h.leaves g).1).2.1 _ _ ((h.leaves g).2.2 st b rfl).1
 
 /-- Where the table gives a program's answer already, a run of slean's gives that one, changes nothing but the table, and that only by what
 it gave already. -/
@@ -490,6 +545,7 @@ theorem Ours.settled {s : Table Q A × W} {p s' r n} (h : Ours R s p s' r n) : G
     obtain ⟨y', r₁⟩ := g.begins k r
     cases (ih g _ r₁).1
     exact absurd ((r.table (.inr ⟨_, r₁, cont_none.1 ct⟩)).symm.trans no) (by simp)
+  | known r₁ _ ih => exact fun g b r => ih g b (r₁.unbind r)
 
 theorem Stock.bind {s : Table Q A × W} {p : Prog Q A E W} {f s₁ o} (h : Stock R s p s₁ o) :
     ∀ y, o = .ok y → ∀ s₂ r, Stock R s₁ (f y) s₂ r → Stock R s (p.bind f) s₂ r := by
@@ -680,6 +736,11 @@ theorem Ours.right {s : Table Q A × W} {p s' r n} (h : Ours R s p s' r n) : Goo
       obtain ⟨g₁, m₁⟩ := j₁ _ rfl
       obtain ⟨T₂, r₂, _⟩ := i₂ (h₁.leaves g).1 T₁' g₁ m₁
       exact ⟨T₂, .missFail t (by rw [Rules.body_state k]; exact r₁.bind _ rfl _ _ (by rw [ct]; exact r₂)), fun _ e => by cases e⟩
+  | known r _ ih =>
+    intro g T' g' m
+    obtain ⟨T₁, r₁, g₁, _, s₁⟩ := ((m _ _).1 r).runs T' g' (fun _ _ h => h) .rfl _
+    obtain ⟨T₂, r₂, j⟩ := ih g T₁ g₁ (m.trans s₁)
+    exact ⟨T₂, r₁.bind _ rfl _ _ r₂, j⟩
 
 /-- **Theorem.** A check begins with an empty table. What slean's says then, a yes or an error, is what Lean's kernel says, which keeps
 all that it finds. -/
@@ -701,6 +762,8 @@ theorem why_one_is_kept :
   refine ⟨_, .miss rfl (.act (.act (.done _ _))) (.hit (a := 0) ?_ (.done _ _)), _, .act (.act (.done _ _))⟩
   simp [keep, entry]
 
+#print axioms known_later
+#print axioms Re.both_modes
 #print axioms Ours.right
 #print axioms as_lean_says
 #print axioms why_one_is_kept

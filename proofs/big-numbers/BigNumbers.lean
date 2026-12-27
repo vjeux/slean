@@ -10,6 +10,7 @@ import BigNumbers.LongDivision
 import BigNumbers.Quotients
 import BigNumbers.Exact
 import BigNumbers.Gcd
+import BigNumbers.Lehmer
 import BigNumbers.Powers
 import BigNumbers.Decimal
 import BigNumbers.Root
@@ -35,6 +36,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `ByTwo`: by two limbs, and which way is taken.
 * `Division`, `LongDivision`, `Quotients`: by more limbs, one after the other, by halves, and from the highest limbs alone.
 * `Exact`: quotients of multiples, from the lowest limb up.
+* `Lehmer`: Lehmer's steps of the greatest common divisor.
 * `Gcd`: the greatest common divisor's twos.
 * `Powers`: powers, and division by a power of two.
 * `Decimal`: printing and reading.
@@ -91,6 +93,10 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.exactMag_right
 #print axioms BigNumbers.int_exact_right
 #print axioms BigNumbers.gcdMag_right
+#print axioms BigNumbers.quotient_below
+#print axioms BigNumbers.gcdByLimb_right
+#print axioms BigNumbers.restByLimb_right
+#print axioms BigNumbers.trailing_wrapping
 #print axioms BigNumbers.gcd_twos
 #print axioms BigNumbers.toDecimal_right
 #print axioms BigNumbers.powers_right
@@ -151,3 +157,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.schoolFrom_right
 #print axioms BigNumbers.squareHand_right
 #print axioms BigNumbers.mulMag_right
+#print axioms BigNumbers.linComb_right
+#print axioms BigNumbers.lehmerStep_right
+#print axioms BigNumbers.gcdBy_right
+#print axioms BigNumbers.gcdMag_lehmer

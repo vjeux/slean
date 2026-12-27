@@ -82,6 +82,10 @@ impl Platform {
         matches!(self, Platform::Windows)
     }
 
+    pub const fn is_x86_64(self) -> bool {
+        matches!(self, Platform::Linux | Platform::Darwin | Platform::Windows)
+    }
+
     /// The file name of the program `name`.
     pub fn program(self, name: &str) -> String {
         format!("{name}{}", if self.is_windows() { ".exe" } else { "" })

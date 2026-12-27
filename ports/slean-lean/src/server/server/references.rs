@@ -418,6 +418,7 @@ pub fn visit_post(
 /// `Lean.Server.findReferences text trees`: the references of the original syntax in the trees.
 pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Reference> {
     let mut refs: Vec<Reference> = Vec::new();
+    let mut positions = crate::data::data::lsp_utf16::Positions::of(&text);
     for tree in trees.iter() {
         visit_post(LOption::none(), tree, &mut |ci, info| {
             let Some(r) = ident_of(ci, info.clone()).get().cloned() else {
@@ -436,7 +437,7 @@ pub fn find_references(text: FileMap, trees: &LArray<InfoTree>) -> LArray<Refere
                 refs.push(Reference::mk(
                     ident.clone(),
                     LArray::new(),
-                    crate::server::server::utils::syntax_range_to_lsp_range(text.clone(), range),
+                    positions.range(&range),
                     stx,
                     ci.clone(),
                     info.clone(),

@@ -41,8 +41,8 @@ impl Corpus for MetaFuzz {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        let root = ctx.work.join("meta-fuzz");
         let seed = opts.seed.unwrap_or(SEED);
+        let root = crate::corpus::dir_of_seed(ctx, "meta-fuzz", seed)?;
         let mut items = vec![];
         for i in 0..PROCESSES {
             let file = format!("Q{i:02}.lean");

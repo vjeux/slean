@@ -77,13 +77,21 @@ use lean_types::lean::meta::discr_tree::types::{DiscrTree, Trie};
 
 type Child = lean_types::Prod<Key, Trie<Obj>>;
 
+/// The array without elements, one for all nodes: a constant in Lean's compiled code (`createNodes`' closed term), which costs neither memory nor a
+/// heartbeat there. (An array of its own for each key was a quarter of what the trees take up to Lean 4.35, whose nodes have two arrays each.)
+static NO_ELEMENTS: lean_obj::LeanLazy<LArray<Obj>> = lean_obj::LeanLazy::new(LArray::new);
+
+fn no_elements<T: Value>() -> LArray<T> {
+    LArray::from_obj(NO_ELEMENTS.get().as_obj().clone())
+}
+
 /// `createNodes keys v i`: the nodes of `keys[i:]`, each with one child, ending in the node
 /// holding `v`.
 fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
-    let mut t = Trie::mk(LArray::from_vec(vec![v.clone()]), LArray::new());
+    let mut t = Trie::mk(LArray::from_vec(vec![v.clone()]), no_elements());
     for j in (i..keys.len()).rev() {
         let k = keys.get(j).cloned().unwrap_or_else(|| unreachable!());
-        t = Trie::mk(LArray::new(), LArray::from_vec(vec![Child::new(k, t)]));
+        t = Trie::mk(no_elements(), LArray::from_vec(vec![Child::new(k, t)]));
     }
     t
 }

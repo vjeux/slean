@@ -719,8 +719,8 @@ impl Corpus for GoalFuzz {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        let root = ctx.work.join("goal-fuzz");
         let seed = opts.seed.unwrap_or(SEED);
+        let root = crate::corpus::dir_of_seed(ctx, "goal-fuzz", seed)?;
         let mut items = vec![];
         for i in 0..FILES {
             let file = format!("G{i:03}.lean");

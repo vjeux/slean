@@ -115,8 +115,6 @@ pub struct Evaluations {
     pub evaluate: fn(&mut dyn FnMut()) -> bool,
     /// Doesn't return where it leaves the innermost evaluation.
     pub leave: fn() -> bool,
-    /// spec 010 FR103: says the error and ends the process, on the thread that runs a program's `main`; returns on any other.
-    pub end_main: fn(&str),
 }
 
 static EVALUATIONS: OnceLock<Evaluations> = OnceLock::new();
@@ -140,14 +138,11 @@ thread_local! {
 /// compiled code's frames with it (spec 015 FR90). Where that isn't safe, an unwinding build
 /// unwinds, and a release ends the process, reported.
 fn raise(msg: String, kind: ErrorKind) -> ! {
-    // A stack overflow's error passes every `catch`, up to who runs a program's `main` (C++'s `catch (throwable & ex)`), and
-    // nothing takes it elsewhere.
-    if kind == ErrorKind::Throwable
-        && let Some(evaluations) = EVALUATIONS.get()
-    {
-        (evaluations.end_main)(&msg);
-    }
-    if CATCHES.with(|c| c.get()) == 0 || cfg!(panic = "abort") && kind == ErrorKind::Throwable {
+    // A stack overflow's error passes every `catch`, up to the one of Lean's shell (C++'s `catch (throwable & ex)`), and
+    // nothing takes it on another thread (spec 010 FR112).
+    let passes_all =
+        kind == ErrorKind::Throwable && (cfg!(panic = "abort") || slean_base::panic::runs_shell());
+    if CATCHES.with(|c| c.get()) == 0 || passes_all {
         if kind == ErrorKind::Lacks {
             slean_rt_core::ending::run_exit(1, format!("error: {msg}\n").as_bytes())
         }
@@ -284,6 +279,17 @@ pub fn catch<R>(f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
             Err(e) => std::panic::resume_unwind(e),
         },
     }
+}
+
+/// Runs `f`, which may call a program's code, as an evaluation of its own: an error of class `exception` that this raises is given back
+/// ([`catch`]), and `f` stays where it is (spec 015 FR90).
+pub fn caught(f: &mut dyn FnMut()) -> Result<(), String> {
+    catch(|| {
+        evaluate(|| {
+            f();
+            Ok(())
+        })
+    })
 }
 
 /// Throwing `ir_interpreter.cpp`'s C++ exceptions from Rust, through the Itanium C++ ABI of the
@@ -2743,7 +2749,11 @@ impl Interp {
                         o as u64
                     }
                 }
-                Ex::Proj(i, x) => crate::field_reads::field(self.obj(bp, *x), *i) as u64,
+                Ex::Proj(i, x) => crate::field_reads::field(self.obj(bp, *x), *i, false) as u64,
+                Ex::ProjOpened(i, x) => {
+                    crate::field_reads::field(self.obj(bp, *x), *i, true) as u64
+                }
+                Ex::LetGo(i, x) => abi::lean_ctor_get(self.obj(bp, *x), *i) as u64,
                 Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i) as u64,
                 Ex::SProj(off, x) => {
                     let o = self.obj(bp, *x);

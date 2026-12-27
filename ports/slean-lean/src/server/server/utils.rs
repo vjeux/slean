@@ -290,10 +290,7 @@ pub fn module_from_document_uri(uri: &LString) -> Result<Name, IoError> {
 
 /// `Lean.Syntax.Range.toLspRange text r`.
 pub fn syntax_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> Range {
-    Range::mk(
-        crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), r.start()),
-        crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, r.stop()),
-    )
+    crate::data::data::lsp_utf16::Positions::of(&text).range(&r)
 }
 
 #[allow(dead_code)]

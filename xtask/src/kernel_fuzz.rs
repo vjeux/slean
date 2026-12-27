@@ -9,6 +9,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use slean_oracle::asked::Cases;
 use slean_oracle::toolchain::users_command;
 
 /// What is generated: its name, the file that makes it, and what the file is asked for
@@ -327,6 +328,13 @@ pub fn run(
         differ[f].extend(other);
         unanswered[f].extend(neither);
     }
+    let mut key = slean_oracle::hash::KeyBuilder::new("kernel-fuzz");
+    key.u64(first).u64(count);
+    for family in &families {
+        key.str(family.name).str(&family.options.join(" "));
+        key.file(&dir.join(family.file))?;
+    }
+    let mut said = Cases::new(key.finish());
     let mut bad = 0;
     for (f, (family, (accepted, differ))) in families
         .iter()
@@ -334,6 +342,10 @@ pub fn run(
         .enumerate()
     {
         let neither = &unanswered[f];
+        let name = |n: &u64| format!("{}: {n}", family.name);
+        (said.wrong).extend(differ.iter().map(|(n, ..)| name(n)));
+        let why = "neither side answers";
+        (said.left_out).extend(neither.iter().map(|n| (name(n), why.to_string())));
         if !neither.is_empty() {
             let names: Vec<String> = neither.iter().map(u64::to_string).collect();
             println!(
@@ -380,6 +392,7 @@ pub fn run(
         }
     }
     let s = t0.elapsed().as_secs_f64();
+    println!("{}", said.line());
     if bad == 0 {
         println!(
             "kernel-fuzz: OK, cases {first} to {} of {} families in {s:.1} s",

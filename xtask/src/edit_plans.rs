@@ -8,6 +8,7 @@ use crate::lsp_replay::{Lsp, file_uri, places_in, same_answer, sorted, uses_of};
 use crate::util::{Args, jobs, par_map, repo_root, stock_dir};
 use serde_json::{Value, json};
 use slean_base::random::Random;
+use slean_oracle::asked::Cases;
 use slean_oracle::fetch::remove_tree;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -837,13 +838,26 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let took = started.elapsed().as_secs();
     let (mut bad, mut undecided) = (Vec::new(), Vec::new());
+    let mut key = slean_oracle::hash::KeyBuilder::new("edit-plans");
+    key.str(KIT);
+    for i in &plans {
+        key.str(&format!("{:?}", plan(seed, *i)));
+    }
+    let mut said = Cases::new(key.finish());
     for (i, wrong) in plans.iter().zip(found) {
         match wrong {
             Ok(wrong) if wrong.is_empty() => {}
-            Ok(wrong) => bad.push((*i, wrong)),
-            Err(e) => undecided.push(format!("plan {i}: stock Lean: {e}")),
+            Ok(wrong) => {
+                bad.push((*i, wrong));
+                said.wrong.insert(format!("plan {i}"));
+            }
+            Err(e) => {
+                undecided.push(format!("plan {i}: stock Lean: {e}"));
+                (said.left_out).insert(format!("plan {i}"), format!("stock Lean: {e}"));
+            }
         }
     }
+    println!("{}", said.line());
     println!(
         "edit-plans, seed {seed}: {} files with their edits in {took} s; {} aren't as stock Lean's server says; {} it didn't answer",
         plans.len(),

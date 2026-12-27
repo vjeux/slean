@@ -103,22 +103,10 @@ pub(crate) fn internal_panic_end() -> crate::stop::Stop {
 const RELEASE_LLVM_CPP: &str =
     "/var/cache/private/github-runner/chonk-1/lean4/lean4/src/library/llvm.cpp";
 
-/// Whether the process runs Lean's command-line shell (`lean_main`, `src/util/shell.cpp`), whose
-/// thread catches a `lean::throwable`, prints it and exits with 1.
-static SHELL_CATCHES: AtomicBool = AtomicBool::new(false);
-
-/// Called before Lean's shell (`lean_main`) runs: a `lean::throwable` thrown outside a task then
-/// ends as the shell's `catch` ends it, not through `std::terminate`.
-pub fn set_shell_catches() {
-    SHELL_CATCHES.store(true, Ordering::Relaxed);
-}
-
 /// An LLVM binding (`Lean.LLVM.*`) as Lean's release builds it, without LLVM: `src/library/llvm.cpp`'s
 /// `lean_always_assert(false && "...")` at `line` reports the violation (`std::cerr`, so the C
 /// library's `stdout` is flushed first), then its `lean_unreachable()` throws `unreachable_reached`.
-/// The shell's thread catches it (`lean --run`, `lean --bc`): its message, exit code 1. Anywhere else
-/// (a task, such as an `#eval`; a compiled program's `main`) nothing does: the release's libc++
-/// reports it and aborts (`SIGABRT`). slean-compiler-ir's natives for the bindings call it.
+/// Who takes that: [`slean_base::panic::uncaught`]. slean-compiler-ir's natives for the bindings call it.
 pub fn llvm_unavailable(line: u32) -> ! {
     crate::reporting::before_the_end();
     cerr(
@@ -127,12 +115,6 @@ pub fn llvm_unavailable(line: u32) -> ! {
         )
         .as_bytes(),
     );
-    if SHELL_CATCHES.load(Ordering::Relaxed) && !crate::task::in_task() {
-        // `std::cerr << ex.what() << "\n"`, then `lean_main` returns 1.
-        cerr(b"'unreachable' code was reached\n");
-        crate::stop::stop(crate::stop::Stop::Exit(1), b"");
-        crate::ending::after_streams(1)
-    }
     slean_base::panic::uncaught(
         "lean::unreachable_reached",
         "'unreachable' code was reached",
@@ -220,6 +202,10 @@ pub extern "C-unwind" fn lean_set_exit_on_panic(flag: bool) {
 #[abi(frame)]
 pub fn lean_internal_set_exit_on_panic(exit: u8) {
     crate::observe::outside();
+    // (a panic of any run would end all that share its process)
+    if crate::runs::own_process("an exit on panic", "ends on a panic").is_err() {
+        return;
+    }
     EXIT_ON_PANIC.store(exit != 0, Ordering::Relaxed);
 }
 

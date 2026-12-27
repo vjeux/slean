@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use crate::abi;
 use crate::decode::DeclSig;
+use crate::field_reads::{Read, Reads};
 use crate::name::{Name, Owner};
 use crate::types::*;
 
@@ -1156,6 +1157,10 @@ pub enum Ex {
         args: Box<[A]>,
     },
     Proj(u32, u32),
+    /// The same of an object that may be [`Read::Opened`].
+    ProjOpened(u32, u32),
+    /// The same as [`Read::LetGo`].
+    LetGo(u32, u32),
     UProj(u32, u32),
     /// Byte offset from the start of the object fields.
     SProj(u32, u32),
@@ -1522,6 +1527,7 @@ struct Compiler<'a> {
     jps: Vec<Option<JoinPoint>>,
     scope: FxMap<JoinPointId, u32>,
     decl: &'a Name,
+    reads: Reads,
 }
 
 impl Compiler<'_> {
@@ -1690,7 +1696,14 @@ impl Compiler<'_> {
                     {
                         return Ok(self.throwing(ops, saved, INVALID.to_string()));
                     }
-                    match self.expr(e, t) {
+                    let ex = match (e, self.reads.how(*x)) {
+                        (Expr::Proj(i, y), Read::LetGo) => self.slot(*y).map(|y| Ex::LetGo(*i, y)),
+                        (Expr::Proj(i, y), Read::Opened) => {
+                            self.slot(*y).map(|y| Ex::ProjOpened(*i, y))
+                        }
+                        _ => self.expr(e, t),
+                    };
+                    match ex {
                         Ok(ex) => Op::Let(self.slot(*x)?, t, ex),
                         Err(msg) if raised_when_run(&msg) => {
                             return Ok(self.throwing(ops, saved, msg));
@@ -1880,6 +1893,7 @@ pub fn compile_body(d: &Decl, names: Option<Owner>) -> Result<Body, String> {
         jps: Vec::new(),
         scope: FxMap::default(),
         decl: name,
+        reads: Reads::of(body),
     };
     for p in ps {
         c.slot(p.x)?;

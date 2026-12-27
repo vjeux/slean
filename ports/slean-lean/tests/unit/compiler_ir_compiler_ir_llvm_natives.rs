@@ -31,10 +31,13 @@ mod tests {
         let Some(mode) = std::env::var_os(CHILD) else {
             return;
         };
-        if mode == "shell" {
-            slean_rt::object::set_shell_catches();
+        let create = || {
+            super::create_context();
+        };
+        match mode == "shell" {
+            true => slean_base::panic::in_shell(slean_rt::ending::by_the_shell, create),
+            false => create(),
         }
-        super::create_context();
         unreachable!("createContext returned");
     }
 

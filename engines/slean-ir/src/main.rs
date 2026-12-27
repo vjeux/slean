@@ -156,15 +156,16 @@ fn aot(args: &[String]) -> Result<u32, String> {
     Ok(0)
 }
 
-/// `slean-ir lower exe|lib|jit|quick ROOT [DIR]`: compiles every module of the toolchain's library whose name
-/// starts with ROOT, on one path; `quick` is the first of the two tiers just in time (spec 015 FR12). What
+/// `slean-ir lower exe|lib|jit|quick|told ROOT [DIR]`: compiles every module of the toolchain's library whose name
+/// starts with ROOT, on one path; `quick` is the first of the two tiers just in time (spec 015 FR12), and `told` the second one in a process where
+/// somebody is told of the reads of every pair's fields, and of three and four (spec 043 FR20). What
 /// `SLEAN_LOG=ir-dump` writes meanwhile is the IR that path lowers (spec 048 FR1), and `code` what it makes of it. The
 /// objects stay in DIR, if it is given.
 fn lower(args: &[String]) -> Result<(), String> {
     let (path, root, keep) = match args {
         [path, root] => (path, root, None),
         [path, root, dir] => (path, root, Some(PathBuf::from(dir))),
-        _ => return Err("usage: slean-ir lower exe|lib|jit|quick ROOT_MODULE [DIR]".into()),
+        _ => return Err("usage: slean-ir lower exe|lib|jit|quick|told ROOT_MODULE [DIR]".into()),
     };
     let lean = Toolchain::loaded()?;
     abi::load_toolchain(&lean)?;
@@ -179,7 +180,20 @@ fn lower(args: &[String]) -> Result<(), String> {
         .filter(|m| name.is_prefix_of(&m.name))
         .map(Arc::new)
         .collect();
-    if path == "jit" || path == "quick" {
+    if path == "told" {
+        use slean_ir::field_reads::{Watched, header, watch};
+        let of_shape = |objs: u8| {
+            (0..u32::from(objs)).map(move |field| Watched {
+                field,
+                header: header(0, objs, 0),
+                known_by: &[],
+                number: 0,
+            })
+        };
+        let all: Vec<_> = (2..=4).flat_map(of_shape).collect();
+        watch(&all, |_, _| ());
+    }
+    if ["jit", "quick", "told"].contains(&path.as_str()) {
         let mut n = 0;
         for m in &mods {
             for batch in m.decls.chunks(40) {
@@ -229,7 +243,7 @@ fn main() -> std::process::ExitCode {
         Some("aot") => aot(&args[1..]),
         Some("lower") => lower(&args[1..]).map(|()| 0),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | aot ... | lower exe|lib|jit|quick ROOT_MODULE [DIR]"
+            "usage: slean-ir dump FILE... | exts FILE... | aot ... | lower exe|lib|jit|quick|told ROOT_MODULE [DIR]"
                 .to_string(),
         ),
     };

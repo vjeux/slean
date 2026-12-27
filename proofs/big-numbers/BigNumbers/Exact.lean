@@ -14,9 +14,10 @@ many limbs are found from below).
 |---|---|---|
 | `oddInverse` | `engines/slean-base/src/mag/div.rs` `odd_inverse` | `8351106d` |
 | `belowRows`, `fromBelow` | `engines/slean-base/src/mag/div.rs` `from_below` | `8155610e` |
-| `belowPairs`, `belowOnes`, `belowByLimb` | `engines/slean-base/src/mag/div.rs` `from_below_by_limb` | `b9c5ea40` |
+| `belowPairs`, `belowOnes`, `aboveOnes`, `belowByLimb` | `engines/slean-base/src/mag/div.rs` `from_below_by_limb` | `d31cd78e` |
+| `exactRemLimb` | `engines/slean-base/src/mag/div.rs` `exact_rem_limb` | `ed603df3` |
 | `below`, any | `engines/slean-base/src/mag/div.rs` `below` | `5c12742a` |
-| `exactMag` | `engines/slean-base/src/mag/div.rs` `exact_mag_into` | `da7faf59` |
+| `exactMag` | `engines/slean-base/src/mag/div.rs` `exact_mag_into` | `0b77880c` |
 | `exactMag`; 0 by 0 | `engines/slean-rt/src/nat.rs` `big_div_exact` | `14714214` |
 | `exactMag`, `int_exact_right` | `engines/slean-rt/src/nat.rs` `int_big_div_exact` | `20aa514f` |
 -/
@@ -572,6 +573,100 @@ theorem belowByLimb_right {w pairs : Nat} (hw : w ≤ 96) {a : List Nat} {d : Na
     rw [Nat.mul_add, Nat.mul_add] at this
     rw [Nat.mul_assoc]; omega
   exact_mod_cast total
+
+/-! ## The exact remainder by one limb -/
+
+/-- What `from_below_by_limb`'s loop over single limbs gives back: what the quotient, times `d`, has above the limbs. -/
+def aboveOnes (β d v : Nat) : (a : List Nat) → (above : Nat) → Nat
+  | [], above => above
+  | a :: as, above =>
+    let x := (a + β - above) % β * v % β
+    let t := x * d
+    aboveOnes β d v as (t / β + (decide (a < t % β)).toNat)
+
+theorem aboveOnes_right {β d v : Nat} (hd : d < β) (hv : ∃ c : Int, (v * d : Int) = 1 + β * c) (a : List Nat) (ha : Limbs β a) (above : Nat)
+    (h : above < d) :
+    aboveOnes β d v a above < d ∧ value β (belowOnes β d v a above) * d + above = value β a + β ^ a.length * aboveOnes β d v a above := by
+  have hβ : 0 < β := by omega
+  induction a generalizing above with
+  | nil => exact ⟨h, by simp [belowOnes, aboveOnes, value]⟩
+  | cons a as ih =>
+    obtain ⟨la, las⟩ := Limbs.cons.1 ha
+    simp only [belowOnes, aboveOnes]
+    obtain ⟨c1, e1⟩ := sub_mod (n := β) (a := a) (b := above) (by omega)
+    have hx := Nat.mod_lt ((a + β - above) % β * v) hβ
+    have mx := Nat.div_add_mod ((a + β - above) % β * v) β
+    generalize (a + β - above) % β = y at *
+    generalize y * v % β = x at *
+    generalize y * v / β = qx at *
+    have mt := Nat.div_add_mod (x * d) β
+    have lt := Nat.mod_lt (x * d) hβ
+    generalize ht : x * d = t at *
+    generalize t / β = up at *
+    generalize t % β = low at *
+    have carry := carry_known lt (show above < β by omega) la (by
+      obtain ⟨c, hv⟩ := hv
+      have mx' : (β * qx + x : Int) = y * v := by exact_mod_cast mx
+      have mt' : (β * up + low : Int) = x * d := by rw [← ht] at mt; exact_mod_cast mt
+      have ex : (x : Int) = y * v - β * qx := by omega
+      refine ⟨c1 + y * c - qx * d - up, ?_⟩
+      have k : (x * d : Int) = y * (1 + β * c) - β * qx * d := by rw [ex, ← hv]; grind
+      have : (low : Int) = y * (1 + β * c) - β * qx * d - β * up := by omega
+      rw [this, e1]; grind)
+    generalize (decide (a < low)).toNat = b at *
+    have small : up + b < d := by
+      apply Nat.lt_of_mul_lt_mul_left (a := β)
+      have : x * d + d ≤ β * d := by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ hx
+      rw [ht] at this
+      rw [Nat.mul_add]; omega
+    obtain ⟨h0, h1⟩ := ih las (up + b) small
+    generalize belowOnes β d v as (up + b) = r at *
+    refine ⟨h0, ?_⟩
+    simp only [value, List.length_cons, Nat.pow_succ]
+    have : (x + β * value β r) * d + above = a + β * (value β r * d + (up + b)) := by
+      have : (x + β * value β r) * d = t + β * (value β r * d) := by rw [← ht]; grind
+      rw [this, Nat.mul_add, Nat.mul_add]; omega
+    rw [this, h1]; grind
+
+/-- `exact_rem_limb`: `from_below_by_limb` without pairs, for what it gives back. -/
+def exactRemLimb (β : Nat) (a : List Nat) (d : Nat) : Nat := aboveOnes β d (oddInverse β d) a 0
+
+/-- Of a sum that `d` divides, either part has the same divisors in common with `d`. -/
+theorem gcd_of_dvd_add {d x y : Nat} (h : d ∣ x + y) : Nat.gcd d y = Nat.gcd d x := by
+  apply Nat.dvd_antisymm
+  · have g := Nat.dvd_trans (Nat.gcd_dvd_left d y) h
+    exact Nat.dvd_gcd (Nat.gcd_dvd_left d y) ((Nat.dvd_add_left (Nat.gcd_dvd_right d y)).1 g)
+  · have g := Nat.dvd_trans (Nat.gcd_dvd_left d x) h
+    exact Nat.dvd_gcd (Nat.gcd_dvd_left d x) ((Nat.dvd_add_right (Nat.gcd_dvd_right d x)).1 g)
+
+/-- **`exact_rem_limb` is below the odd number, and has the divisors in common with it that the number has** ("Exact Remainder" in GMP's manual): it's
+`-a/β^n` modulo `d`. -/
+theorem exactRemLimb_right {w : Nat} (hw : w ≤ 96) {a : List Nat} {d : Nat} (ha : Limbs (2 ^ w) a) (hd : d < 2 ^ w) (odd : d % 2 = 1) :
+    exactRemLimb (2 ^ w) a d < d ∧ Nat.gcd d (exactRemLimb (2 ^ w) a d) = Nat.gcd d (value (2 ^ w) a) := by
+  obtain ⟨⟨c, i⟩, _⟩ := oddInverse_right hw odd hd
+  obtain ⟨lt, e⟩ := aboveOnes_right hd ⟨c, by push_cast; exact i⟩ a ha 0 (by omega)
+  refine ⟨lt, ?_⟩
+  simp only [exactRemLimb]
+  have B : Nat.Coprime d ((2 ^ w) ^ a.length) := by rw [← Nat.pow_mul]; exact coprime_two_pow _ odd
+  generalize aboveOnes (2 ^ w) d (oddInverse (2 ^ w) d) a 0 = r at *
+  generalize value (2 ^ w) (belowOnes (2 ^ w) d (oddInverse (2 ^ w) d) a 0) = q at *
+  generalize value (2 ^ w) a = A at *
+  generalize (2 ^ w) ^ a.length = P at *
+  rw [← B.symm.gcd_mul_left_cancel_right r]
+  exact gcd_of_dvd_add ⟨q, by rw [Nat.mul_comm d q]; omega⟩
+
+/-- What `gcd_by_limb` takes for what's left of a number by an odd one: the exact remainder below 24 limbs, the remainder from there on. -/
+def restByLimb (a : List Nat) (d : Nat) : Nat :=
+  if a.length < 24 then exactRemLimb (2 ^ 64) a d else value (2 ^ 64) a % d
+
+/-- **Both keep the divisors in common.** -/
+theorem restByLimb_right : Rest restByLimb := by
+  intro a d ha odd ld
+  simp only [restByLimb]
+  split
+  · exact exactRemLimb_right (by decide) ha ld odd
+  · refine ⟨Nat.mod_lt _ (by omega), ?_⟩
+    rw [Nat.gcd_rec d (value (2 ^ 64) a), Nat.gcd_comm]
 
 /-! ## The quotient of a multiple -/
 

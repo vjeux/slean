@@ -1,0 +1,5 @@
+# Numbers at random that found something since the last release, which no run can answer with the same ones (spec 004 FR93): the case is left out in
+# each run, or the check asks something else with them by now. Somebody has run the very case beside stock Lean, on the programs of that release.
+#
+# `LEAN NUMBER CASE  # what was seen, and who looked`: the Lean version, the number (`--seed`), and the case by the name that the run gave it, a
+# whole file or one place in it; `-` where a run has no name for it, as of a process that crashed. A line goes with the release after it.

@@ -32,6 +32,7 @@ use crate::in_memory::{As, Somebodys};
 use crate::open::Open;
 use crate::records::{Read, Record, changed, name_of};
 use crate::stack::room_to_check;
+use crate::unfit::made_of;
 use lean_obj::{LString, Obj, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -48,6 +49,7 @@ use lean_types::prelude::*;
 /// A Lean object the stores' threads share: multi-threaded or persistent (lean-obj's `Shared`).
 type SharedObj = lean_obj::Shared<Obj>;
 use crate::codec::{self, Carry};
+use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::{Mutex, OnceLock};
 use slean_kernel::fingerprint::{Fingerprint, Fingerprints};
@@ -558,17 +560,20 @@ fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
 // Decoding live objects into a slean-term store.
 
 /// The metadata objects of the store's and the loaded constants' terms (spec 014 FR15, FR29, FR31,
-/// FR84): each object gets a slot, one for all of equal content, and its terms a marker map
-/// `[(anonymous, slot)]`, by which the kernel tells metadata apart as Lean's does, and which [`Enc`]
-/// gives back as the object. What only a check's own terms hold is in a table of the check's
-/// ([`Reader::marker`], [`LOCAL_KV`]).
+/// FR84): each object gets a slot, one for all that nothing tells apart, and its terms a marker map
+/// ([`slean_term::Kept`]), which [`Enc`] and Meta's engine give back as the object, and by whose first one like
+/// it the kernel tells metadata apart as Lean's does. What only a check's own terms hold is in a table of the
+/// check's ([`Reader::marker`], [`LOCAL_KV`]).
 #[derive(Default)]
 struct KvTable {
     /// The fields past a store's numbers that these terms' projections name, and those of a check's own.
     fields: codec::BigFields,
-    objs: Vec<SharedObj>,
-    /// The slots of the objects of each content hash ([`kvmap_hash`]).
-    by_content: FxHashMap<u64, Vec<u64>>,
+    /// Each with the slot of the first one like it, where that was asked for ([`KvTable::first`]).
+    objs: Vec<(SharedObj, Option<u64>)>,
+    /// The slots of the objects, by what they're made of.
+    by_content: FxHashMap<Digest, u64>,
+    /// The first ones met of those that Lean's `==` takes for the same, by their hash ([`kvmap_hash`]).
+    firsts: FxHashMap<u64, Vec<u64>>,
     /// The slots by address, of the objects whose address no other object can take while this is
     /// asked: those `objs` holds, and persistent ones.
     slots: FxHashMap<usize, u64>,
@@ -628,37 +633,85 @@ fn kvmap_eq(a: &Obj, b: &Obj) -> bool {
     }
 }
 
+/// A metadata object with what a [`KvTable`] finds it by, each worked out once it's asked for.
+struct Metadata<'a> {
+    kv: &'a Obj,
+    made_of: std::cell::OnceCell<Digest>,
+    hash: std::cell::OnceCell<u64>,
+}
+
+impl<'a> Metadata<'a> {
+    fn new(kv: &'a Obj) -> Metadata<'a> {
+        Metadata {
+            kv,
+            made_of: Default::default(),
+            hash: Default::default(),
+        }
+    }
+
+    fn made_of(&self) -> Digest {
+        *self.made_of.get_or_init(|| made_of(self.kv))
+    }
+
+    fn hash(&self) -> u64 {
+        *self.hash.get_or_init(|| kvmap_hash(self.kv))
+    }
+}
+
 impl KvTable {
-    /// The canonical slot of the metadata object `kv`, deduplicated by `KVMap` content so
-    /// structurally equal `KVMap`s share one `MDataId` while distinct payloads (`@&` vs `no_index`,
-    /// etc.) remain distinct in `expr_eqv` (spec 014 FR15). An object this does not hold is found
-    /// by its content each time, never recorded by its address: once freed, another map could be
+    /// The slot of the object `m`: one for all that are made of the same (spec 014 FR15). An object this does not
+    /// hold is found by its content each time, never recorded by its address: once freed, another map could be
     /// there, and got its slot.
-    fn slot(&mut self, kv: &Obj) -> u64 {
-        let known = self.find(kv);
+    fn slot(&mut self, m: &Metadata<'_>) -> u64 {
+        if let Some(slot) = self.met(m) {
+            return slot;
+        }
+        let known = self.find(m);
         let slot = known.unwrap_or_else(|| {
             let slot = self.objs.len() as u64;
-            self.objs.push(lean_obj::Shared::new(kv.clone()));
-            self.by_content
-                .entry(kvmap_hash(kv))
-                .or_default()
-                .push(slot);
+            self.objs.push((lean_obj::Shared::new(m.kv.clone()), None));
+            self.by_content.insert(m.made_of(), slot);
             slot
         });
-        if known.is_none() || kv.rc() == 0 {
-            self.slots.insert(kv.addr(), slot);
+        if known.is_none() || m.kv.rc() == 0 {
+            self.slots.insert(m.kv.addr(), slot);
         }
         slot
     }
 
-    /// The slot of the metadata objects of `kv`'s content, if one is held.
-    fn find(&self, kv: &Obj) -> Option<u64> {
-        if let Some(&slot) = self.slots.get(&kv.addr()) {
-            return Some(slot);
+    /// The slot of `m`, if this very object is one of those whose address no other object can take.
+    fn met(&self, m: &Metadata<'_>) -> Option<u64> {
+        self.slots.get(&m.kv.addr()).copied()
+    }
+
+    /// The slot of the objects that are made of what `m` is, if one is held.
+    fn find(&self, m: &Metadata<'_>) -> Option<u64> {
+        if self.by_content.is_empty() {
+            return None;
         }
-        let same = self.by_content.get(&kvmap_hash(kv))?;
-        let equal = |&&slot: &&u64| kvmap_eq(self.objs[slot as usize].get(), kv);
-        same.iter().find(equal).copied()
+        self.by_content.get(&m.made_of()).copied()
+    }
+
+    /// The slot of the first object met that Lean's `==` takes for `m`, if one is held.
+    fn like(&self, m: &Metadata<'_>) -> Option<u64> {
+        if self.firsts.is_empty() {
+            return None;
+        }
+        let equal = |&&slot: &&u64| kvmap_eq(self.objs[slot as usize].0.get(), m.kv);
+        self.firsts.get(&m.hash())?.iter().find(equal).copied()
+    }
+
+    /// The same of `m`, whose slot is `slot`, and which is the first from now on if there was none.
+    fn first(&mut self, m: &Metadata<'_>, slot: u64) -> u64 {
+        if let Some(first) = self.objs[slot as usize].1 {
+            return first;
+        }
+        let first = self.like(m).unwrap_or_else(|| {
+            self.firsts.entry(m.hash()).or_default().push(slot);
+            slot
+        });
+        self.objs[slot as usize].1 = Some(first);
+        first
     }
 
     /// The metadata object stored at `slot`, if any.
@@ -666,7 +719,7 @@ impl KvTable {
         if slot & LOCAL_KV != 0 {
             return None;
         }
-        self.objs.get(slot as usize).map(|o| o.get().clone())
+        self.objs.get(slot as usize).map(|(o, _)| o.get().clone())
     }
 }
 
@@ -687,12 +740,11 @@ type OwnKvTable = std::cell::RefCell<KvTable>;
 /// store's.
 const LOCAL_KV: u64 = 1 << 63;
 
-/// The marker map of metadata slot `slot`.
-fn kv_marker(slot: u64) -> KVMap {
-    KVMap(vec![(
-        NameId::ANONYMOUS,
-        slean_term::DataValue::Kept(slean_term::Keeper::Declarations, slot),
-    )])
+/// The marker map of the metadata object with the slot `object`, `like` being the first one's like it.
+fn kv_marker((object, like): (u64, u64)) -> KVMap {
+    let by = slean_term::Keeper::Declarations;
+    let kept = slean_term::Kept { by, object, like };
+    KVMap(vec![(NameId::ANONYMOUS, slean_term::DataValue::Kept(kept))])
 }
 
 /// What decoding remembers from one declaration to the next: the ids of the objects decoded
@@ -910,22 +962,29 @@ struct Reader<'s> {
 }
 
 impl Reader<'_> {
-    /// spec 014 FR84: the number that stands for the metadata object `kv`: one for all of equal content,
-    /// as Lean's kernel compares metadata, whether the check's own terms hold it or a constant's.
-    fn marker(&self, kv: &Obj) -> u64 {
-        let mut held = locked(self.kvt);
+    /// spec 014 FR84: the slot of the metadata object `kv`, and that of the first one met that Lean's `==` takes
+    /// for the same: one for all of these in a check, whether its own terms hold them or a constant's.
+    fn marker(&self, kv: &Obj) -> (u64, u64) {
+        let (m, mut held) = (Metadata::new(kv), locked(self.kvt));
         let Some((own, mine)) = self.own_kvs else {
-            return held.slot(kv);
+            let slot = held.slot(&m);
+            return (slot, held.first(&m, slot));
         };
         let mut own = own.borrow_mut();
-        // A constant's, too, that the check's own terms hold: the store's table lacked it then.
-        if let Some(slot) = own.find(kv) {
-            return LOCAL_KV | slot;
-        }
-        if !mine {
-            return held.slot(kv);
-        }
-        held.find(kv).unwrap_or_else(|| LOCAL_KV | own.slot(kv))
+        let of_own = |slot| LOCAL_KV | slot;
+        let object = own.met(&m).map(of_own).or_else(|| held.met(&m));
+        // (A constant's, too, that the check's own terms hold: the store's table lacked it then.)
+        let object = object.or_else(|| own.find(&m).map(of_own));
+        let object = object.unwrap_or_else(|| match held.find(&m) {
+            None if mine => of_own(own.slot(&m)),
+            _ => held.slot(&m),
+        });
+        let like = own.like(&m).map(of_own).or_else(|| held.like(&m));
+        let like = like.unwrap_or_else(|| match object & LOCAL_KV {
+            0 => held.first(&m, object),
+            _ => of_own(own.first(&m, object & !LOCAL_KV)),
+        });
+        (object, like)
     }
 
     /// The id of the level object at `addr`, in this decoding's memo or the store's.
@@ -1596,12 +1655,10 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let local_const = !imported;
         if local_const
             && let Some((r, c)) = self.held.get(&name)
-            // (Meta's constant is known by its object. The kernel's by what it says: an object that was changed may have
-            // got into two environments, as another constant in each.)
-            && match &record {
-                Some(own) => own.fingerprint == r.fingerprint,
-                None => r.info().obj().ptr_eq(ci.obj()),
-            }
+            // (By its object: what it says of metadata is only that it's there. The kernel's by what it says, too: an
+            // object that was changed may have got into two environments, as another constant in each.)
+            && r.info().obj().ptr_eq(ci.obj())
+            && record.as_ref().is_none_or(|own| own.fingerprint == r.fingerprint)
         {
             self.note_meta_local(name, ci.obj());
             if let Some(&s) = self.serials.get(&name) {
@@ -2635,7 +2692,6 @@ fn afresh<T>(env: &Imports, f: impl FnOnce(&mut Dec<'_, slean_term::Local<'_>>) 
 /// the store can't hold is told by what its objects are made of ([`crate::unfit`]): what stands in its place in the store is
 /// what another constant says.
 fn says<B: TermsMut>(dec: &mut Dec<'_, B>, c: &LInfo) -> (Option<ConstantInfo>, Read) {
-    use crate::unfit::made_of;
     let read = |dec: &mut Dec<'_, B>, values| dec.into_store(lift::constant(c), values);
     let (held, false) = dec.noting(|dec| read(dec, [true; 3])) else {
         // (Each part by itself: after what the store can't hold, nothing is read.)
@@ -3134,12 +3190,21 @@ impl<'a, T: TermsMut> Carry<T, Objects<'a>> for Writer<'_> {
         let kv = match t.mdata(m).0.as_slice() {
             // An export's.
             [] => LKVMap::mk(List::nil()),
-            [(_, slean_term::DataValue::Kept(slean_term::Keeper::Declarations, k))] => {
+            &[
+                (
+                    _,
+                    slean_term::DataValue::Kept(slean_term::Kept {
+                        by: slean_term::Keeper::Declarations,
+                        object: k,
+                        ..
+                    }),
+                ),
+            ] => {
                 let (held, own) = self.kvs.ok_or(())?;
                 let kv = if k & LOCAL_KV != 0 {
                     own.borrow().get(k & !LOCAL_KV)
                 } else {
-                    locked(held).get(*k)
+                    locked(held).get(k)
                 };
                 lean_obj::Value::from_obj(kv.ok_or(())?)
             }
@@ -4312,23 +4377,70 @@ mod tests {
             KVMap::mk(lean_types::List::from_vec(vec![entry])).into_obj()
         };
         let mut table = KvTable::default();
+        let slot_of = |table: &mut KvTable, kv: &Obj| table.slot(&Metadata::new(kv));
         let held = map(1);
-        let one = table.slot(&held);
+        let one = slot_of(&mut table, &held);
         let mut reused = 0;
         for n in 2..40 {
             // equal to the one held, in an object of its own, freed at once
             let equal = map(1);
-            assert_eq!(table.slot(&equal), one, "one slot for equal content");
+            assert_eq!(
+                slot_of(&mut table, &equal),
+                one,
+                "one slot for equal content"
+            );
             let was = equal.addr();
             drop(equal);
             let other = map(n);
             reused += usize::from(other.addr() == was);
-            let slot = table.slot(&other);
+            let slot = slot_of(&mut table, &other);
             assert_ne!(slot, one, "{{k := {n}}} where a {{k := 1}} was");
             assert!(kvmap_eq(&table.get(slot).unwrap(), &other));
-            assert_eq!(table.slot(&other), slot);
+            assert_eq!(slot_of(&mut table, &other), slot);
         }
         assert!(reused > 0, "no address came back: nothing tested");
+    }
+
+    /// spec 014 FR84: maps that differ in a syntax's place alone have a slot each and one first one, whichever of a
+    /// check's own terms and of the constants that it loads has them, and in whichever order they come. And what's
+    /// given back at a slot is what was asked with.
+    #[test]
+    fn metadata_that_is_alike_has_one_first_one_in_a_check() {
+        use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
+        use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _, KVMap, KVMapApi as _};
+        // (`{k := «kind»[]}` where `at` is; another kind, another map)
+        let map = |kind: &str, at: u64| {
+            let place = |n: u64| lean_obj::retype(lean_obj::Nat::from_u64(n));
+            let info = SourceInfo::synthetic(place(at), place(at + 1), false);
+            let node = Syntax::node(info, mk_name(&[kind]), lean_obj::LArray::new());
+            let entry = lean_types::Prod::new(mk_name(&["k"]), DataValue::of_syntax(node));
+            KVMap::mk(List::from_vec(vec![entry])).into_obj()
+        };
+        let store = slean_term::Store::new();
+        for order in 0..64u64 {
+            let (kvt, own) = (SharedKvTable::default(), OwnKvTable::default());
+            let mut first_ones: FxHashMap<&str, u64> = FxHashMap::default();
+            for i in 0..12u64 {
+                let kind = ["a", "b"][(order >> (i % 3) & 1) as usize];
+                let mine = order >> ((i + 1) % 6) & 1 == 1;
+                let kv = map(kind, (i * 7 + order) % 4);
+                let mut b = store.builder();
+                let mut dec = Dec::new(&mut b, Memo::default(), true, &kvt);
+                dec.own_kvs = Some((&own, mine));
+                let (object, like) = dec.marker(&kv);
+                assert_eq!(dec.marker(&kv), (object, like), "{order} {i}: asked again");
+                drop(dec);
+                b.give_back();
+                assert_eq!(*first_ones.entry(kind).or_insert(like), like, "{order} {i}");
+                let back = match object & LOCAL_KV {
+                    0 => locked(&kvt).get(object),
+                    _ => own.borrow().get(object & !LOCAL_KV),
+                };
+                assert_eq!(made_of(&back.expect("it's held")), made_of(&kv));
+            }
+            let both: FxHashSet<u64> = first_ones.values().copied().collect();
+            assert_eq!(both.len(), first_ones.len(), "{order}: two kinds are two");
+        }
     }
 
     /// spec 027 FR20: `meta_kv_obj` resolves loaded-constant metadata markers
@@ -4340,8 +4452,8 @@ mod tests {
         let kvt: SharedKvTable = Default::default();
         let kv0 = Obj::boxed(11);
         let kv1 = Obj::boxed(29);
-        let slot0 = kvt.lock().unwrap().slot(&kv0);
-        let slot1 = kvt.lock().unwrap().slot(&kv1);
+        let slot0 = kvt.lock().unwrap().slot(&Metadata::new(&kv0));
+        let slot1 = kvt.lock().unwrap().slot(&Metadata::new(&kv1));
         let _guard = MetaKvtGuard::enter(kvt);
         assert_eq!(meta_kv_obj(slot0).unwrap().addr(), kv0.addr());
         assert_eq!(meta_kv_obj(slot1).unwrap().addr(), kv1.addr());

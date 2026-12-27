@@ -86,6 +86,39 @@ pub fn to_position(fmap: FileMap, p: &PosRaw) -> Position {
         Position::mk(get_last_line(&fmap), byte_idx(p).sub(byte_idx(last)))
     }
 }
+/// Where a position lies in its line: which one that is, from 0, and the bytes where it begins and where the position is.
+pub(crate) struct InLine {
+    pub line: usize,
+    pub start: usize,
+    pub at: usize,
+}
+
+/// Where `p` lies in its line, by [`to_position_loop`]'s search. None if `p` isn't in the text, if there or where the line begins no character
+/// does, or if the string is no text, which `unsafe` code can make: then a column is what the walk over its bytes says.
+pub(crate) fn in_line(fmap: &FileMap, p: &PosRaw) -> Option<InLine> {
+    if !fmap.source().is_text() {
+        return None;
+    }
+    let ps = fmap.positions();
+    let start_of = |line: usize| byte_idx(ps.get(line)?).to_u64();
+    let at = byte_idx(p).to_u64()?;
+    let (mut line, mut end) = (0, ps.len().checked_sub(1).filter(|&end| end > 0)?);
+    if at > start_of(end)? {
+        return None;
+    }
+    while end - line > 1 {
+        let m = (line + end) / 2;
+        match at.cmp(&start_of(m)?) {
+            Ordering::Equal => (line, end) = (m, m + 1),
+            Ordering::Greater => line = m,
+            Ordering::Less => end = m,
+        }
+    }
+    let bytes = fmap.source().as_bytes();
+    let (start, at) = (start_of(line)? as usize, at as usize);
+    let is_there = start <= at && is_boundary(bytes, start) && is_boundary(bytes, at);
+    is_there.then_some(InLine { line, start, at })
+}
 /// `FileMap.lineStart map line`: the start of (1-based) line `line`, else the last position.
 #[lean_obj::lean_export("Lean.FileMap.lineStart", boxed, reads = file)]
 pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {

@@ -20,7 +20,7 @@ structure Tables.HashOK (tb : Tables) (hash : V → H → Option (UInt64 × H)) 
 /-- Whether `c` is a binder's value that is a key. -/
 def Keys.Has (ks : Keys H) (c : V) : Prop := ∃ h, c ∈ ks.metBy h
 
-/-- Whether every binder in the value that isn't inside another one is a key: such a value is one, too. -/
+/-- Whether every binder in the value that isn't inside another one is a key, and every map the first one: such a value is one, too. -/
 inductive Tables.Canon (tb : Tables) (Has : V → Prop) : V → Prop
   | leaf {k l} : tb.node k = .leaf l → tb.Canon Has k
   | fvar {k i} : tb.node k = .fvar i → tb.Canon Has k
@@ -28,7 +28,7 @@ inductive Tables.Canon (tb : Tables) (Has : V → Prop) : V → Prop
   | app {k h before own n} : tb.node k = .app h before own n → tb.Canon Has (before.getD h) → (∀ a ∈ own, tb.Canon Has a) →
       tb.Canon Has k
   | proj {k s i x} : tb.node k = .proj s i x → tb.Canon Has x → tb.Canon Has k
-  | data {k m x} : tb.node k = .data m x → tb.Canon Has x → tb.Canon Has k
+  | data {k m x} : tb.node k = .data m x → tb.canon m = m → tb.Canon Has x → tb.Canon Has k
   | binder {k} : (tb.node k).isBinder = true → Has k → tb.Canon Has k
 
 theorem Tables.Canon.mono {Has Has' : V → Prop} (h : ∀ c, Has c → Has' c) {k : V} (hk : tb.Canon Has k) : tb.Canon Has' k := by
@@ -38,7 +38,7 @@ theorem Tables.Canon.mono {Has Has' : V → Prop} (h : ∀ c, Has c → Has' c) 
   | unread e => exact .unread e
   | app e _ _ ih iha => exact .app e ih iha
   | proj e _ ih => exact .proj e ih
-  | data e _ ih => exact .data e ih
+  | data e first _ ih => exact .data e first ih
   | binder e hh => exact .binder e (h _ hh)
 
 /-! ## Two keys of one term are one -/
@@ -204,7 +204,7 @@ theorem canon_unique {Has : V → Prop} (one : ∀ c c', Has c → Has c' → tb
           cases e2
           rfl
     | binder hb _ => cases hv' : tb.node k' <;> simp_all [Node.isBinder, Node.tags]
-    | leaf hv' | fvar hv' | unread hv' | proj hv' _ | data hv' _ =>
+    | leaf hv' | fvar hv' | unread hv' | proj hv' _ | data hv' _ _ =>
       simp only [hv, hv', Node.tags] at ht ht'; simp_all
   | @proj k s i x hv hx ih =>
     intro k' hk' e
@@ -215,15 +215,15 @@ theorem canon_unique {Has : V → Prop} (one : ∀ c c', Has c → Has c' → tb
       simp only [hv, hv', Tm.proj.injEq] at e
       exact ok.once.one _ _ (by simp [hv, Node.isBinder]) (by rw [hv, hv', e.1, e.2.1, ih hx' e.2.2])
     | binder hb _ => cases hv' : tb.node k' <;> simp_all [Node.isBinder, Node.tags]
-    | leaf hv' | fvar hv' | unread hv' | app hv' _ _ | data hv' _ =>
+    | leaf hv' | fvar hv' | unread hv' | app hv' _ _ | data hv' _ _ =>
       simp only [hv, hv', Node.tags] at ht ht'; simp_all
-  | @data k m x hv hx ih =>
+  | @data k m x hv first hx ih =>
     intro k' hk' e
     have ⟨t, ht, ht'⟩ := kinds e
     cases hk' with
-    | @data k' m' x' hv' hx' =>
+    | @data k' m' x' hv' first' hx' =>
       rw [ok.wf.term_eq, ok.wf.term_eq k'] at e
-      simp only [hv, hv', Tm.data.injEq] at e
+      simp only [hv, hv', first, first', Tm.data.injEq] at e
       exact ok.once.one _ _ (by simp [hv, Node.isBinder]) (by rw [hv, hv', e.1, ih hx' e.2])
     | binder hb _ => cases hv' : tb.node k' <;> simp_all [Node.isBinder, Node.tags]
     | leaf hv' | fvar hv' | unread hv' | app hv' _ _ | proj hv' _ =>
@@ -233,7 +233,7 @@ theorem canon_unique {Has : V → Prop} (one : ∀ c c', Has c → Has c' → tb
     have ⟨t, ht, ht'⟩ := kinds e
     cases hk' with
     | binder _ hh' => exact one _ _ hh hh' e
-    | leaf hv' | fvar hv' | unread hv' | app hv' _ _ | proj hv' _ | data hv' _ =>
+    | leaf hv' | fvar hv' | unread hv' | app hv' _ _ | proj hv' _ | data hv' _ _ =>
       cases hv : tb.node k <;> simp_all [Node.isBinder, Node.tags]
 
 /-! ## What the checker keeps -/
@@ -541,7 +541,7 @@ theorem closureKey_ok {key : KeyOf H} (h : tb.KeyRight HInv of key) {n : Nat} {v
       · exact .inr (Nat.lt_succ_self _)
 
 omit hh in
-/-- A value without a binder in it is its own key. -/
+/-- A value without a binder in it, and with no map but a first one, is its own key. -/
 theorem canon_plain (Has : V → Prop) (v : V) : tb.binds v = false → tb.Canon Has v := by
   induction v using Nat.strongRecOn with
   | _ v ih =>
@@ -559,7 +559,7 @@ theorem canon_plain (Has : V → Prop) (v : V) : tb.binds v = false → tb.Canon
       | none => exact hn.1
       | some b => exact hn.2.2.2.1
     | proj s i x => simp only [Tables.NodeOK, hv] at hn ho; exact .proj hv (ih x hn.1 ho)
-    | data m x => simp only [Tables.NodeOK, hv] at hn ho; exact .data hv (ih x hn.1 ho)
+    | data m x => simp only [Tables.NodeOK, hv] at hn ho; exact .data hv ho.1 (ih x hn.1 ho.2)
     | _ => simp only [hv] at ho
 
 /-- **`Vk::key` is right**, however many calls it takes inside one another. -/
@@ -613,14 +613,15 @@ theorem key_ok : ∀ (n : Nat) (v : V) (ks : Keys H) (k : V) (ks' : Keys H), tb.
           simp only [hv, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq] at hk
           obtain ⟨⟨kx, ks₁⟩, hx, k', hk', rfl, rfl⟩ := hk
           have f := ih hks hx
-          have ht : tb.term v = .data m (tb.term x) := by rw [ok.wf.term_eq]; simp only [hv]
+          have ht : tb.term v = .data (tb.canon m) (tb.term x) := by rw [ok.wf.term_eq]; simp only [hv]
+          have first := ok.wf.canon_canon m
           simp only [Tables.mkData, Option.bind_eq_some_iff] at hk'
           obtain ⟨q, _, hk'⟩ := hk'
           split at hk'
           · next hq =>
             cases hk'
             exact (Tables.Found.mk f.inv (f.grows.mono (by rw [ht]; simp only [Tm.height]; omega))
-              (by rw [ok.wf.term_eq, ht]; simp only [hq, f.term]) (.data hq f.canon)).note rfl
+              (by rw [ok.wf.term_eq, ht]; simp only [hq, f.term, first]) (.data hq first f.canon)).note rfl
           · cases hk'
         | leaf l => exact (hb.1 l hv).elim
         | fvar i => exact (hb.2.1 i hv).elim

@@ -12,6 +12,9 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crate::cycle::{Ended, Row, Said};
+use slean_oracle::asked::Cases;
+
+pub(crate) mod reds;
 
 pub const USAGE: &str = "  full-check [--landing] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
              [--toolchain PATH] [--without-toolchain] [--alone] [--row LINE [--seed N]]...
@@ -405,6 +408,11 @@ pub(crate) const TABLE: Table = &[
     ("stock-names --check --stock {stock}", Full(Code, 1, Merge)),
     ("c-functions --check --stock {stock}", Full(Code, 1, Merge)),
     ("proof-check", Full(Code, 1, Merge)),
+    // (and by stock Lean of the version that the release is for: what's said of the proofs is that Lean accepts them, not that slean does)
+    (
+        "proof-check --lean {stock}/bin/lean",
+        Full(Code, 4, Release),
+    ),
     (
         "canary --memcheck --slean {memcheck}",
         Full(Code, 13, Release),
@@ -427,7 +435,7 @@ pub(crate) const TABLE: Table = &[
     ("perf --costs --slean {lean}", Full(Alone, 4, Cycle)),
     (
         "op-bench --costs --toolchain {toolchain}",
-        Full(Alone, 4, Cycle),
+        Full(Alone, 7, Cycle),
     ),
     // What the full check does not run.
     (
@@ -528,6 +536,8 @@ pub(crate) const TABLE: Table = &[
     ("elab-prof", Tool),
     ("externs", Tool),
     ("full-check", Tool),
+    // spec 004 FR93.
+    ("reds", In("release.rs")),
     ("kbench", Tool),
     ("kbench-build", Tool),
     ("lake-smoke", Tool),
@@ -696,6 +706,39 @@ struct Found {
     /// Of a check that goes by random numbers, its seed: one that was wrong is asked again with the same.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     seed: Option<u64>,
+    /// Of such a one, what it asked with them, what of that was wrong, and what it left out (spec 004 FR93).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cases: Option<Cases>,
+}
+
+impl Found {
+    /// Why this run, a right one, says nothing of what `was` wrong with the same random numbers, if it doesn't: it left that out, or doesn't say what
+    /// it left out. `cases`: those that count of what was wrong; a wrong run without any has no name for what it found.
+    fn leaves_out(&self, was: &Found, cases: &[&String], has_no_name: bool) -> Option<String> {
+        let Some(own) = &self.cases else {
+            return Some("the run that was right doesn't say what it left out".into());
+        };
+        let by_name = cases.iter().find_map(|case| own.leaves_out(case));
+        by_name.or_else(|| has_no_name.then(|| own.leaves_out_of(&was.said))?)
+    }
+
+    /// The cases that were wrong, and whether there's something wrong beside them that has no name (a crash is noticed beside what a check says).
+    fn wrong(&self) -> (Vec<&String>, bool) {
+        let cases: Vec<&String> = self.cases.iter().flat_map(|c| &c.wrong).collect();
+        let has_no_name = cases.is_empty() || self.said.contains(CRASHED);
+        (cases, has_no_name)
+    }
+
+    /// Whether what this one says stands in the place of what `was` found: with the same random numbers, and not where that was wrong and this one,
+    /// which is right, left just that out, or doesn't say what it left out.
+    fn replaces(&self, was: &Found) -> bool {
+        let (cases, has_no_name) = was.wrong();
+        let is_open = || {
+            let is_answer = self.right && !was.right;
+            is_answer && self.leaves_out(was, &cases, has_no_name).is_some()
+        };
+        self.seed == was.seed && (self.seed.is_none() || !is_open())
+    }
 }
 
 /// What was found of a commit: `target/full-check/<commit>.json`.
@@ -716,6 +759,10 @@ struct Record {
     landing: bool,
     /// By the check's line in [`TABLE`].
     found: BTreeMap<String, Found>,
+    /// What was found with other random numbers than the last ones, which `found` has: each with its check's line. And what was wrong with the last
+    /// ones, where the run that was right with them left it out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    others: Vec<(String, Found)>,
 }
 
 pub(crate) fn dir(root: &Path) -> PathBuf {
@@ -751,7 +798,35 @@ impl Record {
                 sources: None,
                 landing,
                 found: BTreeMap::new(),
+                others: vec![],
             })
+    }
+
+    /// All that was found, with whatever random numbers.
+    fn every(&self) -> impl Iterator<Item = (&String, &Found)> {
+        self.found
+            .iter()
+            .chain(self.others.iter().map(|(row, f)| (row, f)))
+    }
+
+    /// What there's to say of `row` where it's asked with the random numbers `given`: what was found with them. Where it's asked without: what was wrong,
+    /// with whatever numbers, as it's asked with the same ones until it's right. Or else what was found last.
+    fn of(&self, row: &str, given: Option<u64>) -> Option<&Found> {
+        let every = || self.every().filter(|(r, _)| *r == row).map(|(_, f)| f);
+        let is_open = |f: &&Found| !f.right && !every().any(|o| o.right && o.seed == f.seed);
+        let first = match given {
+            Some(seed) => every().find(|f| f.seed == Some(seed)),
+            None => every().find(is_open),
+        };
+        first.or_else(|| self.found.get(row))
+    }
+
+    /// Puts down what was `found` of `row`. What there is for other random numbers stays, and so does what this run left out ([`Found::replaces`]).
+    fn put(&mut self, row: &str, found: Found) {
+        self.others.retain(|(r, f)| r != row || !found.replaces(f));
+        let was = self.found.remove(row).filter(|was| !found.replaces(was));
+        self.others.extend(was.map(|was| (row.to_string(), was)));
+        self.found.insert(row.to_string(), found);
     }
 
     /// Those of `commit` that lie here, other machines' among them, and those of a commit with the very same files: its message alone says
@@ -792,8 +867,17 @@ pub(crate) fn forget(
             asked.any(|(_, seed)| seed.is_some() || f.right || f.seed.is_none())
         };
         let all = std::mem::take(&mut record.found);
-        let (goes, stays): (Vec<_>, Vec<_>) = all.into_iter().partition(|(row, f)| goes(row, f));
+        let (mut goes, stays): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|(row, f)| goes(row, f));
         record.found = stays.into_iter().collect();
+        // (what was found with others than the last ones, only where it's asked with these)
+        let is_asked = |(row, f): &(String, Found)| {
+            let is = |(r, seed): &(String, Option<u64>)| {
+                *r == without_counting(row) && seed.is_some() && *seed == f.seed
+            };
+            rows.iter().any(is)
+        };
+        goes.extend(record.others.extract_if(.., |of| is_asked(of)));
         if !goes.is_empty() {
             record.write(root)?;
         }
@@ -808,10 +892,13 @@ impl Forgotten {
         for (landing, row, f) in self.0 {
             let mut record = Record::read(root, commit, landing);
             let is_it = |r: &String| without_counting(r) == without_counting(&row);
-            if !record.found.keys().any(is_it) {
-                record.found.insert(row, f);
-                record.write(root)?;
+            match record.found.iter().find(|(r, _)| is_it(r)) {
+                None => record.put(&row, f),
+                Some((_, now)) if now.replaces(&f) => continue,
+                // (it has been asked since, with other random numbers)
+                Some(_) => record.others.push((row, f)),
             }
+            record.write(root)?;
         }
         Ok(())
     }
@@ -823,10 +910,7 @@ pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String>
     if differs_in_words_alone(root, base, commit)? {
         return Ok(());
     }
-    let found: Vec<(String, Found)> = Record::all(root, commit)
-        .into_iter()
-        .flat_map(|r| r.found)
-        .collect();
+    let found = every(&Record::all(root, commit));
     let right = were_right(&found);
     let missing: Vec<String> = rows(|when| when == Merge)
         .filter(|(_, row, _)| !is_in(row, &right))
@@ -971,13 +1055,15 @@ pub(crate) fn needs_a_release(row: &str) -> bool {
 }
 
 /// spec 004 FR89: what `record`, a file that a full check wrote on the machine `by`, says of its commit: nothing where it's none, and of a
-/// landing's nothing that takes a release's build.
-pub(crate) fn found_in(record: &[u8], by: &str) -> Vec<(String, Said)> {
-    let Ok(record) = serde_json::from_slice::<Record>(record) else {
+/// landing's nothing that takes a release's build. Of each check what was found last, or, of another machine's, whatever `every` run found.
+pub(crate) fn found_in(record: &[u8], by: &str, every: bool) -> Vec<(String, Said)> {
+    let Ok(mut record) = serde_json::from_slice::<Record>(record) else {
         return vec![];
     };
+    let last = |row: &str| record.found.get(row).and_then(|f| f.seed);
+    (record.others).retain(|(row, f)| every && last(row) != f.seed);
     let counts = |row: &str| !record.landing || needs(row) != Needs::Release;
-    let found = record.found.iter().filter(|(row, _)| counts(row));
+    let found = record.every().filter(|(row, _)| counts(row));
     let said = |(row, f): (&String, &Found)| {
         let said = Said {
             ended: if f.right { Ended::Right } else { Ended::Wrong },
@@ -1100,6 +1186,22 @@ fn asked_of_a_release(row: &str) -> Option<String> {
     Some(without_counting(row)).filter(|row| !counts(row))
 }
 
+/// Whether what `record` says of its commit is said of the programs of `release`, a commit, too: it's that one, or has the very same files, or comes
+/// after it with the same programs. (Another machine's may be of a commit that this clone hasn't got.)
+fn has_programs_of(root: &Path, release: &str, record: &Record) -> bool {
+    let has_its_files = || files_of(root, release).is_some_and(|files| files == record.tree);
+    record.commit == release
+        || has_its_files()
+        || same_programs(root, release, &record.commit).is_some()
+}
+
+/// The commits that have records here, by the files' names.
+fn commits_with_records(root: &Path) -> BTreeSet<String> {
+    let there = std::fs::read_dir(dir(root)).into_iter().flatten().flatten();
+    let there = there.filter_map(|e| Some(e.file_name().to_str()?.get(..40)?.to_string()));
+    there.collect()
+}
+
 /// The files in which `above` is another commit than `commit`, where it comes after it and both make the same programs
 /// ([`crate::util::is_built_with`]).
 pub(crate) fn same_programs(root: &Path, commit: &str, above: &str) -> Option<Vec<String>> {
@@ -1128,9 +1230,7 @@ pub(crate) fn releasable(root: &Path, commit: &str) -> Result<Vec<String>, Strin
             &commit[..commit.len().min(12)]
         ));
     }
-    let there = std::fs::read_dir(dir(root)).into_iter().flatten().flatten();
-    let there = there.filter_map(|e| Some(e.file_name().to_str()?.get(..40)?.to_string()));
-    let there: BTreeSet<String> = there.collect();
+    let there = commits_with_records(root);
     let mut why = match whole(root, commit, &there, &|_| true) {
         Ok(said) => return Ok(said),
         Err(why) => why,
@@ -1205,9 +1305,9 @@ fn whole(
     // (A landing's record says nothing of a release's build, but for the checks whose cost isn't asked: Mathlib's needs no such build, and
     // Lean's own tests run on the archive itself in the release gate.)
     let of = |commit: &str, landings: bool| -> Vec<(String, Found)> {
-        let all = Record::all(root, commit).into_iter();
-        let all = all.filter(|r| landings || !r.landing);
-        all.flat_map(|r| r.found).collect()
+        let mut all = Record::all(root, commit);
+        all.retain(|r| landings || !r.landing);
+        every(&all)
     };
     let seen = |landings: bool| {
         let counted = |commits: &[&str]| -> Vec<(String, Found)> {
@@ -1254,6 +1354,12 @@ fn whole(
         }
     }
     all_right(commit, "a release waits for (`full-check`)", &missing).map(|()| said)
+}
+
+/// All that `records` say of any check.
+fn every(records: &[Record]) -> Vec<(String, Found)> {
+    let every = records.iter().flat_map(Record::every);
+    every.map(|(row, f)| (row.clone(), f.clone())).collect()
 }
 
 /// The lines of the checks that were right, by the records of every machine: one that was wrong is right once it was right. But
@@ -1502,10 +1608,12 @@ fn check(
             Err(why) => why.clone(),
         };
         found = Err(format!(
-            "{} process(es) crashed, or ran on another toolchain, the first: {first} ({said})",
+            "{} {CRASHED}, or ran on another toolchain, the first: {first} ({said})",
             left.len()
         ));
     }
+    let log = std::fs::read(&log).unwrap_or_default();
+    let cases = Cases::in_log(&String::from_utf8_lossy(&log));
     Found {
         right: found.is_ok(),
         said: found.unwrap_or_else(|why| why),
@@ -1513,8 +1621,12 @@ fn check(
         gib: held.get() as f64 / slean_oracle::room::GIB as f64,
         beside: None,
         seed: row.contains("{seed}").then_some(seed),
+        cases: cases.filter(|_| row.contains("{seed}")),
     }
 }
+
+/// How the full check says that a process ended in a way that nothing excuses, behind how many there were.
+const CRASHED: &str = "process(es) crashed";
 
 /// How long a check may take that takes `minutes`. (The half hour: the first run on a machine makes what the others find, stock
 /// Lean's Mathlib for one.)
@@ -1706,7 +1818,7 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 18] = [
+const WITHOUT: [&str; 19] = [
     "oracle ir-ownership",
     "oracle registers",
     "spec-check",
@@ -1722,6 +1834,7 @@ const WITHOUT: [&str; 18] = [
     "other-systems",
     "alloc-stress",
     "rt-tests",
+    "proof-check --lean",
     "grammar-gen",
     "stock-names",
     "c-functions",
@@ -1916,6 +2029,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // (what random numbers found stays until it's right with the same ones)
         let stays = |f: &Found| !f.right && f.seed.is_some();
         record.found.retain(|row, f| !asked(row) || stays(f));
+        record.others.retain(|(row, f)| !asked(row) || stays(f));
     }
     let start = Instant::now();
     println!("full-check of {commit}, Lean {}", record.lean);
@@ -1955,7 +2069,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect(),
     };
     let record = Mutex::new(record);
-    let was = |row: &str| record.lock().unwrap().found.get(row).cloned();
+    let was = |row: &str| {
+        let record = record.lock().unwrap();
+        record.of(row, places.seeds.get(row).copied()).cloned()
+    };
     let answers = |row: &str, f: &Found| answers(f, places.seeds.get(row).copied());
     let tell = |row: &str, found: Found| -> Result<(), String> {
         if let Some(Err(changed)) = files.as_ref().map(crate::tcb::Files::are_the_same) {
@@ -1969,7 +2086,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         println!("{}", line(row, &found));
         let mut record = record.lock().unwrap();
-        record.found.insert(row.to_string(), found);
+        record.put(row, found);
         record.write(&root)
     };
     let shares = shares();
@@ -2221,6 +2338,7 @@ mod tests {
             gib: 0.0,
             beside: None,
             seed: (!right).then_some(5),
+            cases: None,
         };
         let tests = "oracle lean-tests --strict --costs --no-latest --slean {lean}";
         let mut record = Record {
@@ -2233,7 +2351,7 @@ mod tests {
             .insert("oracle depths --slean {lean}".into(), found(false));
         let said = |record: &Record| {
             let text = serde_json::to_vec(record).unwrap();
-            let said = found_in(&text, "m");
+            let said = found_in(&text, "m", false);
             said.into_iter()
                 .map(|(row, s)| (row, s.ended, s.seed, s.by))
                 .collect::<Vec<_>>()
@@ -2248,7 +2366,9 @@ mod tests {
         assert_eq!(said(&record), [depths.clone(), own]);
         record.landing = true;
         assert_eq!(said(&record), [depths]);
-        assert!(found_in(b"{}", "m").is_empty() && found_in(b"no record", "m").is_empty());
+        assert!(
+            found_in(b"{}", "m", true).is_empty() && found_in(b"no record", "m", true).is_empty()
+        );
     }
 
     /// spec 004 FR82: every task xtask dispatches and every corpus of the oracle's is in the table, and
@@ -2355,6 +2475,7 @@ mod tests {
             gib: 0.5,
             beside: None,
             seed: None,
+            cases: None,
         };
         // (each may take four times its ten minutes, and half an hour)
         let found = [("a", 70 * 60), ("b", 52 * 60), ("c", 53 * 60)];
@@ -2457,6 +2578,7 @@ mod tests {
             gib: 0.5,
             beside: None,
             seed: None,
+            cases: None,
         };
         assert_eq!(line("a", &alone), "right   1:01   0.5 GiB  a: ok");
         alone.beside = Some("a timeout".into());
@@ -2502,6 +2624,7 @@ mod tests {
             gib: 0.5,
             beside: None,
             seed: None,
+            cases: None,
         };
         let write = |name: &str, of: &str, rows: &[&str], right: bool| {
             let record = Record {
@@ -2554,6 +2677,114 @@ mod tests {
         assert!(said("crate-tests", true).contains("--without-toolchain"));
     }
 
+    /// spec 004 FR82, FR93: a check that runs with other random numbers than before takes nothing away that was found with those: they stand in its
+    /// record until it was right with them, and it's asked with them again.
+    #[test]
+    fn a_number_that_was_wrong_stays_when_others_are_asked() {
+        let r = of_this_lean("kept");
+        let w = r.dir();
+        let commit = head(&w);
+        let row = "mutant-fuzz --seed {seed}";
+        let found = |seed: u64, right: bool| Found {
+            right,
+            said: "x".into(),
+            secs: 1,
+            gib: 0.5,
+            beside: None,
+            seed: Some(seed),
+            cases: None,
+        };
+        let mut record = Record::read(&w, &commit, false);
+        let now = |record: &Record, given: Option<u64>| {
+            record.of(row, given).map(|f| (f.seed.unwrap(), f.right))
+        };
+        record.put(row, found(1, false));
+        record.put(row, found(2, true));
+        assert_eq!(
+            now(&record, None),
+            Some((1, false)),
+            "what was wrong is asked again"
+        );
+        assert_eq!(now(&record, Some(2)), Some((2, true)));
+        // (asked with numbers that it hasn't had: the last ones' answer is no answer)
+        assert!(!answers(record.of(row, Some(3)).unwrap(), Some(3)));
+        let stands = |record: &Record| {
+            let every = every(std::slice::from_ref(record));
+            unanswered(&every)
+                .map(|(_, f)| f.seed.unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(stands(&record), [1]);
+        record.put(row, found(3, true));
+        record.write(&w).unwrap();
+        let mut record = Record::read(&w, &commit, false);
+        assert_eq!((record.every().count(), stands(&record)), (3, vec![1]));
+
+        // The cycle takes the answer out for the time of a run that asks the same again, and it's there again if that ended without a word.
+        for (asked, left) in [
+            (Some(1), vec![2]),
+            (Some(3), vec![1, 2]),
+            (None, vec![1, 2]),
+        ] {
+            let was = forget(&w, &commit, &[(row.into(), asked)]).unwrap();
+            let there = Record::read(&w, &commit, false);
+            let mut seeds: Vec<u64> = there.every().map(|(_, f)| f.seed.unwrap()).collect();
+            seeds.sort_unstable();
+            assert_eq!(seeds, left, "{asked:?}");
+            was.put_back(&w, &commit).unwrap();
+            let there = Record::read(&w, &commit, false);
+            assert_eq!(
+                (there.every().count(), stands(&there)),
+                (3, vec![1]),
+                "{asked:?}"
+            );
+        }
+        // (one that's right and doesn't say what it left out answers the check, and what was wrong stays beside it for `reds`)
+        let says_all = |f: Found| Found {
+            cases: Some(Cases::default()),
+            ..f
+        };
+        for (right, stays) in [(found(1, true), 4), (says_all(found(1, true)), 3)] {
+            record.put(row, right);
+            assert_eq!((record.every().count(), stands(&record)), (stays, vec![]));
+            assert_eq!(now(&record, None), Some((1, true)));
+        }
+        // (what another machine's record has of any numbers the cycle hears, and of its own what was found last)
+        let text = serde_json::to_vec(&record).unwrap();
+        assert_eq!(found_in(&text, "m", true).len(), 3);
+        assert_eq!(found_in(&text, "m", false).len(), 1);
+
+        // What was wrong with the same numbers stays where the run that's right left just that out, and only for `reds`: the check itself was right.
+        let with = |right: bool, wrong: &[&str], left_out: &[&str]| Found {
+            cases: Some(Cases {
+                asked: "x".into(),
+                wrong: wrong.iter().map(|n| n.to_string()).collect(),
+                left_out: (left_out.iter())
+                    .map(|n| (n.to_string(), "a limit".into()))
+                    .collect(),
+            }),
+            ..found(4, right)
+        };
+        for (left_out, stays) in [("a.lean 3", true), ("b.lean 3", false)] {
+            let mut record = Record::read(&w, &commit, true);
+            record.put(row, with(false, &["a.lean 3"], &[]));
+            record.put(row, with(true, &[], &[left_out]));
+            assert_eq!(record.every().count(), 1 + usize::from(stays), "{left_out}");
+            assert_eq!(
+                (stands(&record), now(&record, None)),
+                (vec![], Some((4, true)))
+            );
+            let text = serde_json::to_vec(&record).unwrap();
+            assert_eq!(
+                found_in(&text, "m", true).len(),
+                1,
+                "a wrong answer beside the right one"
+            );
+            record.put(row, with(true, &[], &[]));
+            assert_eq!(record.every().count(), 1);
+        }
+    }
+
     /// spec 004 FR79: what ran on several machines counts together, and what the whole full check found counts too.
     #[test]
     fn what_was_right_is_found_by_its_line() {
@@ -2580,6 +2811,7 @@ mod tests {
                     gib: 0.5,
                     beside: None,
                     seed,
+                    cases: None,
                 },
             )
         };
@@ -2605,7 +2837,7 @@ mod tests {
     }
 
     /// A repository whose first commit is of this Lean version, with a place for the records.
-    fn of_this_lean(name: &str) -> crate::commits::tests::Repo {
+    pub(super) fn of_this_lean(name: &str) -> crate::commits::tests::Repo {
         let r = crate::commits::tests::Repo::new(name);
         let w = r.dir();
         std::fs::write(w.join(".git/info/exclude"), "target/\n").unwrap();
@@ -2616,12 +2848,18 @@ mod tests {
         r
     }
 
-    fn head(w: &Path) -> String {
+    pub(super) fn head(w: &Path) -> String {
         crate::commits::tests::git(w, &["rev-parse", "HEAD"])
     }
 
     /// Writes a record of `commit`: how each of `rows` ended.
-    fn write_record(w: &Path, name: &str, commit: &str, landing: bool, rows: &[(&str, bool)]) {
+    pub(super) fn write_record(
+        w: &Path,
+        name: &str,
+        commit: &str,
+        landing: bool,
+        rows: &[(&str, bool)],
+    ) {
         let found = |right: bool| Found {
             right,
             said: if right { "ok" } else { "too many" }.to_string(),
@@ -2629,6 +2867,7 @@ mod tests {
             gib: 0.5,
             beside: None,
             seed: None,
+            cases: None,
         };
         let found = rows.iter().map(|(r, right)| (r.to_string(), found(*right)));
         let record = Record {
@@ -2638,6 +2877,7 @@ mod tests {
             sources: None,
             landing,
             found: found.collect(),
+            others: vec![],
         };
         std::fs::write(dir(w).join(name), serde_json::to_vec(&record).unwrap()).unwrap();
     }
@@ -3130,6 +3370,7 @@ mod tests {
             gib: 0.5,
             beside: None,
             seed: None,
+            cases: None,
         };
         r.found.insert("a".into(), found);
         r.write(&root).unwrap();

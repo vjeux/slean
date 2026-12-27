@@ -7,6 +7,7 @@
 
 use crate::util::{Args, TOOLCHAIN_FILE, jobs, par_map, repo_root, stock_dir};
 use slean_base::random::Random;
+use slean_oracle::asked::Cases;
 use slean_oracle::fetch::remove_tree;
 use slean_oracle::process::{self, Exit, Spec};
 use std::collections::BTreeMap;
@@ -450,6 +451,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     });
     let ran = ran.into_iter().collect::<Result<Vec<Run>, _>>()?;
 
+    let mut key = slean_oracle::hash::KeyBuilder::new("import-plans");
+    key.str(ANSWERS);
+    for (_, plan) in &plans {
+        key.str(&plan.join("\n"));
+    }
+    let mut said = Cases::new(key.finish());
     let (mut asked, mut unanswered, mut bad) = (0, Vec::new(), Vec::new());
     for (p, (i, _)) in plans.iter().enumerate() {
         let of_plan = || all.iter().zip(&ran).filter(move |((q, ..), _)| *q == p);
@@ -462,7 +469,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 Some(answer) => {
                     alone.insert(format!("{line}.{k}"), answer.clone());
                 }
-                None => unanswered.push(format!("plan {i}, {line}.{k}: {}", run.exit)),
+                None => {
+                    unanswered.push(format!("plan {i}, {line}.{k}: {}", run.exit));
+                    let why = format!("stock Lean has no answer: {}", run.exit);
+                    said.left_out.insert(format!("plan {i} {line}.{k}"), why);
+                }
             }
         }
         let wholes: Vec<_> = of_plan().filter(|((.., q), _)| q.is_none()).collect();
@@ -471,8 +482,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let before = bad.len();
         for ((_, side, _), run) in wholes.iter().filter(|((_, side, _), _)| !side.stock) {
             let mut of = wrong(&alone, stock, &run.answers);
+            let question = |w: &String| w.split(": ").next().unwrap_or_default().to_string();
+            (said.wrong).extend(of.iter().map(|w| format!("plan {i} {}", question(w))));
             if run.exit != Exit::Code(0) {
                 of.push(run.exit.to_string());
+                said.wrong.insert(format!("plan {i}"));
             }
             bad.extend(
                 of.into_iter()
@@ -489,6 +503,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    println!("{}", said.line());
     let took = |k: usize| ran.iter().map(|run| run.took[k]).sum::<usize>();
     let took: Vec<(&str, usize)> = (0..)
         .map(took)

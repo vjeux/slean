@@ -82,8 +82,8 @@ pub(crate) struct Node {
     pub tag: Tag,
     /// The value mentions a free variable (closures: through their environment): Lean's `has_fvar`.
     pub open: bool,
-    /// The value is a binder or a `let`, or a part of it is: another value may be the same term
-    /// ([`super::Vk::key`]).
+    /// The value is a binder or a `let`, or a part of it is, or it has metadata that isn't the first of those like
+    /// it: another value may be the same term ([`super::Vk::key`]).
     pub binds: bool,
     pub a: u32,
     pub b: u32,
@@ -135,7 +135,8 @@ pub(crate) fn mix2(x: u64, y: u64) -> u64 {
 /// Results cached on a value.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Memo {
-    /// `whnf_core`: its full form, `V::NONE` if not found.
+    /// `whnf_core`: its full form, `V::NONE` if not found. For an application of a constant, which has none in Lean's table, that of what it led to
+    /// ([`super::Vk::keep_reduct_form`]).
     pub whnf_core: V,
     /// `whnf`.
     pub whnf: V,

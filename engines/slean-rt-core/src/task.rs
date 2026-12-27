@@ -80,12 +80,6 @@ const SERVES: usize = 8;
 /// comes from the event loop or another worker within microseconds, and waking a thread takes longer. One worker at a time does.
 const LOOKS_ON: Duration = Duration::from_micros(20);
 
-/// Whether this thread is running a task's closure (a C++ exception thrown there escapes the
-/// task manager's worker: `std::terminate`).
-pub(crate) fn in_task() -> bool {
-    CURRENT_TASK.with(|c| !c.get().is_null())
-}
-
 // The `unsafe` blocks of this file rely on these invariants, cited as T1-T5, and on `lean.h`'s
 // object model (object.rs's O1-O4):
 // T1. `TaskManager::state` is read and written only while `mutex` is held: `st()`'s `&mut State`
@@ -2158,18 +2152,18 @@ impl TaskManager {
         // that thread's.
         unsafe {
             self.st().num_dedicated_workers += 1;
-            let ready = ready.clone();
+            let its = ready.clone();
             let run = move || {
-                let ready = ready;
-                self.run_task(&mut Lock::free(self), ready);
+                let its = its;
+                self.run_task(&mut Lock::free(self), its);
                 // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
                 crate::init::lean_finalize_thread();
                 let _lock = Lock::new(self);
                 self.st().num_dedicated_workers -= 1;
                 self.dedicated_finished_cv.notify_all();
             };
-            let started =
-                crate::init::spawn_or_wait(Some(DEDICATED_S_NAME), None, run, false).is_ok();
+            let of = ready.session.as_deref();
+            let started = crate::init::spawn_for_a_task_of(of, DEDICATED_S_NAME, run).is_ok();
             if !started {
                 self.st().num_dedicated_workers -= 1;
             }

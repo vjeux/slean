@@ -50,7 +50,7 @@ const EDITS: &[(&str, usize)] = &[
 
 /// The resident memory a `lake build` on every processor may take, in KiB: 128 GiB (the oracle's own limit,
 /// 16 GiB, is one `lean`'s; 192 threads took 30, Dec 21).
-const BUILD_RSS_KB: u64 = 128 << 20;
+pub(crate) const BUILD_RSS_KB: u64 = 128 << 20;
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["toolchain"])?;

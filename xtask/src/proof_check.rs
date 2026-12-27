@@ -576,6 +576,49 @@ mod tests {
         }
     }
 
+    /// spec 015 FR120: a program asks the runtime for what a function of Lean's computes where a theorem says that it's the same. Each of these has its
+    /// theorem among the proofs that this check holds to the library of the version at hand: it speaks of that function and of the model of the very one
+    /// that is called, and its axioms are asked for. (So a version that defines one of them otherwise turns `proof-check` red until somebody has looked.)
+    #[test]
+    fn what_a_program_asks_the_runtime_for_has_its_theorem() {
+        let read = |file: &str| {
+            let text = std::fs::read_to_string(crate::util::repo_root().join(file));
+            text.unwrap_or_else(|e| panic!("{file}: {e}"))
+        };
+        let axioms = read("proofs/big-numbers/BigNumbers.lean");
+        let exports = read("engines/slean-rt/src/exports.rs");
+        for c in slean_ir::jit::runtime_computes::COMPUTED {
+            let (file, name) = c.theorem.split_once(' ').unwrap();
+            let text = read(&format!("proofs/big-numbers/BigNumbers/{file}"));
+            let theorem = text.split_once(&format!("\ntheorem {name} "));
+            let says = theorem.and_then(|(_, t)| Some(t.split_once(" := ")?.0));
+            let says = says.unwrap_or_else(|| panic!("{file} has no theorem {name}"));
+            // (`s.toNat?`, of `s : String.Slice`, is `String.Slice.toNat? s`)
+            let (of, last) = c.declaration.rsplit_once('.').unwrap();
+            let of_s = [format!("(s : {of})"), format!(" s.{last}")];
+            let is_named = says.contains(c.declaration) || of_s.iter().all(|t| says.contains(t));
+            assert!(is_named, "{name} isn't about {}: {says}", c.declaration);
+            // The function that's called under that symbol, and its model, by the proof's table of the code.
+            let export = exports.split_once(&format!("native fn {}(", c.symbol));
+            let export = export.and_then(|(_, e)| e.split_once("= crate::")?.1.split_once(';'));
+            let (module, function) = export.unwrap().0.split_once("::").unwrap();
+            let code = format!("engines/slean-rt/src/{module}.rs");
+            let ties = ties(&text).unwrap();
+            let tie = ties
+                .iter()
+                .find(|t| t.file == code && t.function == function);
+            let model = tie.map(|t| t.models.as_str());
+            let model = model.unwrap_or_else(|| panic!("{file}: no row of {code} {function}"));
+            let mut words = says.split(|c: char| c.is_whitespace() || c == '(');
+            assert!(
+                words.any(|w| w == model),
+                "{name} isn't about {model}: {says}"
+            );
+            let asked = axioms.contains(&format!("\n#print axioms BigNumbers.{name}\n"));
+            assert!(asked, "nothing asks for {name}'s axioms");
+        }
+    }
+
     /// spec 003 FR35: a package of proofs with a table in one of its files is a proof of the tree: each table in it is held to the code, a
     /// `sorry` in any of its files is seen, and what a build left there isn't asked; a package without a table is another check's.
     #[test]

@@ -14,6 +14,8 @@ use std::io::Write;
 
 thread_local! {
     static CATCHING: Cell<u32> = const { Cell::new(0) };
+    /// What takes an error that nothing else took, on the thread that runs Lean's shell ([`in_shell`]).
+    static SHELL: Cell<Option<Takes>> = const { Cell::new(None) };
     /// Tests capture the report here instead of stderr.
     static SINK: std::cell::RefCell<Option<Vec<u8>>> = const { std::cell::RefCell::new(None) };
 }
@@ -86,9 +88,30 @@ pub fn abort_with(message: &str) -> ! {
     end()
 }
 
-/// Ends the process as an exception that nothing catches ends stock Lean's: [`uncaught_says`], then `SIGABRT`.
+/// How the run ends for an error that Lean's shell takes: `what` it is said, exit code 1.
+pub type Takes = fn(&str) -> !;
+
+/// spec 010 FR112: runs `f`, the work of Lean's shell. Stock Lean has it in a `catch`, which takes every error of its C++ code that
+/// comes so far on this thread; `takes` stands for that `catch` ([`uncaught`]).
+pub fn in_shell<R>(takes: Takes, f: impl FnOnce() -> R) -> R {
+    let before = SHELL.replace(Some(takes));
+    let r = f();
+    SHELL.set(before);
+    r
+}
+
+/// Whether the calling thread runs Lean's shell ([`in_shell`]). For a signal handler too.
+pub fn runs_shell() -> bool {
+    SHELL.try_with(|s| s.get().is_some()).unwrap_or(false)
+}
+
+/// spec 010 FR112: ends the run as an exception that nothing on its way catches ends stock Lean's. On the thread of Lean's shell its `catch`
+/// takes it ([`in_shell`]). On any other the process is aborted: [`uncaught_says`], then `SIGABRT`.
 #[cold]
 pub fn uncaught(class: &str, what: &str) -> ! {
+    if let Some(takes) = SHELL.get() {
+        takes(what)
+    }
     abort_with(&uncaught_says(class, what))
 }
 
