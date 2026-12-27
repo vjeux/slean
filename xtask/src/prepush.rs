@@ -176,7 +176,7 @@ fn touches_tcb(files: &[&str]) -> bool {
 /// spec 004 FR66: what a change of the kernel runs before anybody builds on it: clippy on slean-kernel, whose denied lints
 /// (spec 014 FR82: an index read from the input is checked) fail it; then, against a toolchain of these sources, its
 /// tests, its adversarial soundness suites among them, the soundness corpus, random declarations and exports (spec 040
-/// FR100, FR103: the same ones every time), and stock Lean's `Init` and `Std`.
+/// FR100: the same ones every time).
 fn tcb_checks() -> Result<(), String> {
     let root = repo_root();
     eprintln!("pre-push: the commits touch the trusted kernel (spec 004 FR66)");
@@ -189,13 +189,12 @@ fn tcb_checks() -> Result<(), String> {
     if tests == 0 {
         return Err("the kernel's checks: no test ran".into());
     }
-    // (this version's stock Lean ships no `leanexport`: no `export-fuzz`)
+    // (this version's stock Lean ships no `leanexport`: no `export-fuzz`, and nothing that has its `Init` and `Std`)
     for corpus in ["soundness-corpus", "kernel-fuzz"] {
         cargo(&["xtask", "oracle", corpus])?;
     }
-    let exports = crate::tcb::exports(&root, false)?;
     eprintln!(
-        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz; {exports}"
+        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz"
     );
     Ok(())
 }
