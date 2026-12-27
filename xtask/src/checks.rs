@@ -605,6 +605,15 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("oracle ports", "/ports/program-"),
     // Lean's own tests of `Array.markLinear` and the like.
     ("oracle lean-tests", " was used non-linearly"),
+    // Lean's own two programs with a recursion that has no end, on the first thread and on a task's.
+    (
+        "oracle lean-tests",
+        "/tests/compile: ./StackOverflow.lean.out: stack overflow: ",
+    ),
+    (
+        "oracle lean-tests",
+        "/tests/compile: ./StackOverflowTask.lean.out: stack overflow: ",
+    ),
     (
         "oracle soundness-corpus",
         " -M 1 memory_limit_child_eval.lean: ",
