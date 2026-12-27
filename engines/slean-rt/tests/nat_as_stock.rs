@@ -171,6 +171,12 @@ fn below_zero(out: &mut String) {
             let _ = writeln!(out, "{} ^ {e}: {}", signed(a), signed(&n::pow(a, &e_)));
         }
     }
+    // (`BitVec.hash` of a number that isn't of its width, too)
+    for a in &all {
+        let of = |w| slean_rt::bits::hash(&Nat::small(w), a).to_string();
+        let hashes = [0, 1, 5, 63, 64, 65, 70, 127, 128, 129, 200, 320].map(of);
+        let _ = writeln!(out, "{} hash {}", signed(a), hashes.join(","));
+    }
 }
 
 /// `n` words at random, with long runs of zeros and ones for each third number of them.
