@@ -1123,8 +1123,6 @@ impl Skeleton {
 mod tests {
     use super::*;
 
-    /// spec 016: the attribute's C symbols are Lean's `Name.mangle` (each printed by the
-    /// generated exports of v4.36.0, as abi-gen named them from the IR).
     /// spec 002 FR19: the name of a registration is the same where the attribute defines it and where the module's step has its address: a
     /// declaration of a macro's is known without the macro's scope, and its later doc string is its first one.
     #[test]
@@ -1141,6 +1139,8 @@ mod tests {
         }
     }
 
+    /// spec 016: the attribute's C symbols are Lean's `Name.mangle` (each printed by the
+    /// generated exports of v4.36.0, as abi-gen named them from the IR).
     #[test]
     fn symbols_are_leans_mangled_names() {
         for (lean, c) in [

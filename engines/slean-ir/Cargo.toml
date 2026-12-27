@@ -22,6 +22,8 @@ slean-pack = { path = "../slean-pack" }
 slean-rt-core = { path = "../slean-rt-core", default-features = false }
 slean-term = { path = "../slean-term" }
 smallvec = { workspace = true }
+# spec 035 FR51: slean's library in parts.
+zstd = { workspace = true }
 cranelift-codegen = { workspace = true }
 cranelift-frontend = { workspace = true }
 cranelift-module = { workspace = true }

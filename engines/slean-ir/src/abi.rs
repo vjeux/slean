@@ -491,7 +491,8 @@ unsafe impl Send for Given {}
 /// The runtime's functions that slean-ir calls, of a process whose program is linked with them.
 static RUNTIME: OnceLock<crate::code::FxMap<&'static str, usize>> = OnceLock::new();
 
-/// spec 002 FR22: gives slean-ir the runtime's `functions` that it calls and that compiled code calls. slean-ir-capi's `install` does, once a process.
+/// spec 035 FR51: gives slean-ir the runtime's `functions` that it calls and that compiled code calls. (A program that slean's library
+/// is linked into has no names that they could be found by.) slean-ir-capi's `install` does, once a process.
 pub fn give_the_runtime(functions: &'static [Given]) {
     let by_name = functions.iter().map(|f| (f.0, f.1.expose_provenance()));
     let _ = RUNTIME.set(by_name.collect());

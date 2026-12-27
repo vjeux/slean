@@ -115,19 +115,27 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 }
 
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
-/// before Lean runs in it (the runtime's initializer calls it through the library's export
-/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and what every process that runs
-/// Lean code sets up (FR33). Once per process, and not in slean's own binary, which exports this too: [`main`] did it all.
+/// before Lean runs in it (the runtime's initializer calls it, `slean_library_setup`): the module lookups of a natively held core, the
+/// panic hook, and what every process that runs Lean code sets up (FR33). Once per process, and not in slean's own binary, which has this
+/// too: [`main`] did it all.
 pub fn library_setup() {
-    static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
-    if SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
-        return;
+    if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
+        set_up_a_program(slean_frontend::set_up);
     }
+}
+
+/// spec 035 FR51: [`library_setup`] of a program that slean's library is linked into: nothing is referred to that it doesn't use.
+pub fn program_setup() {
+    set_up_a_program(slean_frontend::install);
+}
+
+fn set_up_a_program(frontend: fn()) {
+    static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
     ONCE.call_once(|| {
         slean_lean::env::native_slean::install_pack_hooks();
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
-        slean_frontend::set_up();
+        frontend();
         slean_base::natives::note_initializers();
         // The program's own code.
         slean_base::natives::note_foreign_code();
