@@ -1,0 +1,16 @@
+name = "tasks-as-leans"
+defaultTargets = ["TasksAsLeans", "tasks"]
+
+# The two models (`Official.lean`, `Line.lean`), what's proved of them (`Statement.lean`, `Theorem.lean`), and the proof.
+[[lean_lib]]
+name = "TasksAsLeans"
+globs = ["TasksAsLeans.+"]
+
+# All that can happen to small programs with each of the two, for whoever changes one of them (`Main.lean`).
+[[lean_lib]]
+name = "Search"
+globs = ["Search.+"]
+
+[[lean_exe]]
+name = "tasks"
+root = "Main"
