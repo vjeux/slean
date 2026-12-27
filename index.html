@@ -27,86 +27,98 @@
 </head>
 <body>
 <main>
-
 <!-- A release changes what stands from here to "End of the release", and assets/card.png (RELEASE.md, stage 3, step 5):
      the version, here and in the three lines to copy; the four rows, the fastest first (a bar's length follows from --times, its speedup);
      the numbers of builds and projects below them; and the Lean versions, once there are others. -->
-<div class="grid top">
 <header>
-<h1>slean <strong>1.24.0</strong></h1>
-<p>A faster, drop-in Lean 4 toolchain across every version — it just works.</p>
-<img src="assets/logo.svg" alt="slean logo" width="498" height="610">
+  <h1>slean <strong>1.24.0</strong></h1>
+  <p>A faster, drop-in Lean 4 toolchain across every version — it just works.</p>
+  <img src="assets/logo.svg" alt="slean logo" width="498" height="610">
 </header>
-<section>
-<h2 class="unseen">Benchmarks</h2>
-<article style="--times:4.89"><h3>OpenSSL Verification</h3><p><a href="https://github.com/AxiomMath/lean-openssl">AxiomMath/lean-openssl</a> · v4.35.0 · 226 modules</p><div class="bar"><b><span>slean</span> <i>1m 08s</i></b><strong><span>Lean 4</span> <i>5m 32s</i></strong></div><div class="times">4.89× <small>faster</small></div></article>
-<article style="--times:2.69"><h3>Generalized Riemann Hypothesis</h3><p><a href="https://github.com/lsernau/grh-lean">lsernau/grh-lean</a> · v4.35.0 · 477k lines</p><div class="bar"><b><span>slean</span> <i>5m 52s</i></b><strong><span>Lean 4</span> <i>15m 44s</i></strong></div><div class="times">2.69× <small>faster</small></div></article>
-<article style="--times:2.36"><h3>Lean 4 Benchmark Suite</h3><p><a href="https://github.com/vjeux/lean-bench">vjeux/lean-bench</a> · v4.36.0 · 67 benchmarks</p><div class="bar"><b><span>slean</span> <i>4m 01s</i></b><strong><span>Lean 4</span> <i>9m 28s</i></strong></div><div class="times">2.36× <small>faster</small></div></article>
-<article style="--times:2.27"><h3>Fermat’s Last Theorem</h3><p><a href="https://github.com/ImperialCollegeLondon/FLT">ImperialCollegeLondon/FLT</a> · v4.36.0 · 261 modules</p><div class="bar"><b><span>slean</span> <i>1m 02s</i></b><strong><span>Lean 4</span> <i>2m 21s</i></strong></div><div class="times">2.27× <small>faster</small></div></article>
-<p class="note">One run each, both on the same Linux machine. More:&nbsp;<a href="https://github.com/vjeux/slean#projects-people-talk-about">59&nbsp;builds of 42&nbsp;projects</a></p>
-</section>
-</div>
 
-<section class="grid">
-<h2>Drop-in replacement</h2>
-<div>
-<p><strong>slean behaves the exact same way as Lean, but faster.</strong> Each release is checked against official Lean on Lean’s own tests. What differs is <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">listed</a>, and anything else is a bug: please <a href="https://github.com/vjeux/slean/issues">report it</a>.</p>
-<p>It usually takes more memory than Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>.</p>
-</div>
+<section class="benchmarks">
+  <h2 class="unseen">Benchmarks</h2>
+  <article style="--times:4.89"><h3>OpenSSL Verification</h3><p><a href="https://github.com/AxiomMath/lean-openssl">AxiomMath/lean-openssl</a> · v4.35.0 · 226 modules</p><div class="bar"><b><span>slean</span> <i>1m 08s</i></b><strong><span>Lean 4</span> <i>5m 32s</i></strong></div><div class="times">4.89× <small>faster</small></div></article>
+  <article style="--times:2.69"><h3>Generalized Riemann Hypothesis</h3><p><a href="https://github.com/lsernau/grh-lean">lsernau/grh-lean</a> · v4.35.0 · 477k lines</p><div class="bar"><b><span>slean</span> <i>5m 52s</i></b><strong><span>Lean 4</span> <i>15m 44s</i></strong></div><div class="times">2.69× <small>faster</small></div></article>
+  <article style="--times:2.36"><h3>Lean 4 Benchmark Suite</h3><p><a href="https://github.com/vjeux/lean-bench">vjeux/lean-bench</a> · v4.36.0 · 67 benchmarks</p><div class="bar"><b><span>slean</span> <i>4m 01s</i></b><strong><span>Lean 4</span> <i>9m 28s</i></strong></div><div class="times">2.36× <small>faster</small></div></article>
+  <article style="--times:2.27"><h3>Fermat’s Last Theorem</h3><p><a href="https://github.com/ImperialCollegeLondon/FLT">ImperialCollegeLondon/FLT</a> · v4.36.0 · 261 modules</p><div class="bar"><b><span>slean</span> <i>1m 02s</i></b><strong><span>Lean 4</span> <i>2m 21s</i></strong></div><div class="times">2.27× <small>faster</small></div></article>
+  <p class="note">Per project: one run each on the same Linux machine. <a href="https://github.com/vjeux/slean#projects-people-talk-about">See all 59 builds of 42 projects</a></p>
 </section>
 
-<section class="grid">
-<h2>Bug bounty</h2>
-<div>
-<!-- BOUNTY.md says how many are left. -->
-<p><strong>$100 for every soundness bug:</strong> a proof of something false that slean accepts and official Lean refuses. 10&nbsp;of the 20 bounties are left. <a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">Read the rules</a>.</p>
-</div>
-</section>
+<div class="guide">
+  <section class="promise">
+    <h2>A drop-in replacement</h2>
+    <p><strong>slean behaves the exact same way as Lean, but faster.</strong> Each release is checked against official Lean using Lean’s own tests.</p>
+    <p>See the <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">known differences</a>. If anything else behaves differently, please <a href="https://github.com/vjeux/slean/issues">report it as a bug</a>.</p>
+    <p>slean usually takes more memory than Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>.</p>
+  </section>
 
-<section class="grid">
-<h2>Measured by others</h2>
-<div class="others">
-<figure>
-<figcaption><img src="assets/ejc3.jpg" alt="" width="128" height="128"><div><h3>EJ Campbell</h3><p><a href="https://x.com/ejc3/status/2137237738047042008">@ejc3</a></p></div><div class="times">2.25× <small>faster</small></div></figcaption>
-<blockquote cite="https://x.com/ejc3/status/2137237738047042008">“Thanks to @Vjeux for slean. Moved all 7 of our Lean 4 projects to it, zero proof edits. Total clean build time (Arm) fell from 172s to 76s; all 26,313 declarations matched (type, def, axioms).”</blockquote>
-</figure>
-<figure>
-<figcaption><img src="assets/robertpenner.jpg" alt="" width="128" height="128"><div><h3>Robert Penner</h3><p><a href="https://x.com/robertpenner/status/2137109498791952639">@robertpenner</a></p></div><div class="times">1.87–3.77× <small>faster</small></div></figcaption>
-<blockquote cite="https://x.com/robertpenner/status/2137109498791952639">“… zero errors, exact CLI output parity, and 1.87x to 3.77x speedups on cold and full builds (1.14x to 1.76x on incremental edits)”</blockquote>
-</figure>
-<p class="note">Both measured slean 1.23.0.</p>
-</div>
-</section>
+  <section class="try">
+    <h2>Try it in your project</h2>
+    <p>Replace <code>v4.36.0</code> with the Lean version your project uses. These commands leave <code>lean-toolchain</code> unchanged.</p>
+    <div class="line"><pre><code><span>elan toolchain install</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
+    <div class="line"><pre><code><span>elan run</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span> <span>lake build</span></code></pre></div>
+    <p>To keep using slean, put this line in <code>lean-toolchain</code> with your Lean version:</p>
+    <div class="line"><pre><code><span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
+    <p>To switch back, restore the old line. If you use Mathlib, run <code>lake exe cache get</code>.</p>
+  </section>
 
-<section class="grid">
-<h2>Try it</h2>
-<div>
-<div class="line"><pre tabindex="0"><code><span>elan toolchain install</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
-<div class="line"><pre tabindex="0"><code><span>elan run</span> <span>vjeux/slean:v4.36.0-slean.1.24.0</span> <span>lake build</span></code></pre></div>
-<p>Put your Lean version in place of <code>v4.36.0</code>. Your <code>lean-toolchain</code> stays as&nbsp;it&nbsp;is.</p>
+  <section class="bounty">
+    <h2>$100 for every soundness bug</h2>
+    <!-- BOUNTY.md says how many are left. -->
+    <p>Find a proof of something false that slean accepts and official Lean rejects. 10 of the 20 bounties are left. <a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">Read the rules</a>.</p>
+  </section>
 </div>
-</section>
 
-<section class="grid">
-<h2>In your project</h2>
-<div>
-<p>To stay with slean, put this into <code>lean-toolchain</code>, with your Lean version:</p>
-<div class="line"><pre tabindex="0"><code><span>vjeux/slean:v4.36.0-slean.1.24.0</span></code></pre></div>
-<p>To go back, put the old line back, and run <code>lake exe cache get</code> if you use Mathlib.</p>
-</div>
-</section>
-
-<section class="grid">
-<h2>Supported versions</h2>
-<div>
-<ul class="versions"><li>v4.33.1</li><li>v4.34.1</li><li>v4.35.0</li><li>v4.36.0</li><li>v4.37.0</li><li>v4.37.1</li></ul>
-<p>On Linux (x86-64, ARM64), macOS (Apple Silicon, Intel) and Windows&nbsp;(x86-64).</p>
-</div>
+<section class="support">
+  <h2>Supported Lean versions</h2>
+  <ul class="versions"><li>v4.33.1</li><li>v4.34.1</li><li>v4.35.0</li><li>v4.36.0</li><li>v4.37.0</li><li>v4.37.1</li></ul>
+  <p>Linux (x86-64, ARM64), macOS (Apple Silicon, Intel) and Windows (x86-64).</p>
 </section>
 <!-- End of the release -->
 
+<section class="others">
+  <h2>Independent results</h2>
+  <p class="note">Both measured slean 1.23.0.</p>
+  <figure>
+    <figcaption>
+      <img src="assets/ejc3.jpg" alt="" width="128" height="128">
+      <div><h3>EJ Campbell</h3><p><a href="https://x.com/ejc3/status/2137237738047042008">@ejc3</a></p></div>
+      <div class="times">2.25× <small>faster</small></div>
+    </figcaption>
+    <blockquote cite="https://x.com/ejc3/status/2137237738047042008">“Thanks to @Vjeux for slean. Moved all 7 of our Lean 4 projects to it, zero proof edits. Total clean build time (Arm) fell from 172s to 76s; all 26,313 declarations matched (type, def, axioms).”</blockquote>
+  </figure>
+  <figure>
+    <figcaption>
+      <img src="assets/robertpenner.jpg" alt="" width="128" height="128">
+      <div><h3>Robert Penner</h3><p><a href="https://x.com/robertpenner/status/2137109498791952639">@robertpenner</a></p></div>
+      <div class="times">1.87–3.77× <small>faster</small></div>
+    </figcaption>
+    <blockquote cite="https://x.com/robertpenner/status/2137109498791952639">“… zero errors, exact CLI output parity, and 1.87x to 3.77x speedups on cold and full builds (1.14x to 1.76x on incremental edits)”</blockquote>
+  </figure>
+</section>
+
+<div class="internals">
+  <section class="speed">
+    <h2>What makes slean faster</h2>
+    <ol>
+      <li><strong>One process for many files.</strong> Lean starts a process per file. On Linux, most files in a build share one process, so common imports load once.</li>
+      <li><strong>Imports on demand.</strong> On most Linux systems, slean loads types, values and proofs from Mathlib only when it needs them.</li>
+      <li><strong>A core rewritten in Rust.</strong> Type checking, instance search and tactics like <code>simp</code>, <code>grind</code> and <code>omega</code> use compact terms that store identical parts only once.</li>
+      <li><strong>Parallel proof checking.</strong> The kernel evaluates terms instead of rewriting them step by step. It can check several theorems in the same file at once.</li>
+      <li><strong>Just-in-time compilation.</strong> As your project’s tactics and macros run, slean compiles the ones you use often to machine code.</li>
+    </ol>
+  </section>
+  <section class="safety">
+    <h2>Module files are data</h2>
+    <p>slean reads compiled modules, local caches and downloaded packages as data. It never runs machine code from those files.</p>
+    <p>Lean’s <code>.olean</code> files contain raw memory addresses. slean checks their structure before using them. Its own <code>.slean</code> files contain no addresses.</p>
+    <p><strong>This isn’t a sandbox.</strong> As with Lean, building a project still runs the project’s own code with your permissions.</p>
+    <p><a href="https://github.com/vjeux/slean/blob/main/SECURITY.md">Security details</a></p>
+  </section>
+</div>
 </main>
-<footer><a class="url" href="https://github.com/vjeux/slean">github.com/vjeux/slean</a></footer>
+<footer><a href="https://github.com/vjeux/slean">github.com/vjeux/slean</a></footer>
 
 <script>
 if (navigator.clipboard) document.querySelectorAll('.line').forEach((line, i) => {
@@ -116,10 +128,18 @@ if (navigator.clipboard) document.querySelectorAll('.line').forEach((line, i) =>
   button.textContent = 'Copy';
   button.setAttribute('aria-describedby', code.id);
   button.setAttribute('aria-live', 'polite');
-  button.onclick = () => navigator.clipboard.writeText(code.textContent).then(() => {
-    button.textContent = 'Copied';
-    setTimeout(() => button.textContent = 'Copy', 2000);
-  }, () => getSelection().selectAllChildren(code));
+  let reset;
+  button.onclick = async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = 'Copied';
+    } catch {
+      getSelection().selectAllChildren(code);
+      button.textContent = 'Selected';
+    }
+    reset = setTimeout(() => button.textContent = 'Copy', 2000);
+  };
   line.append(button);
 });
 </script>
