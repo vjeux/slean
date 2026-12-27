@@ -58,6 +58,7 @@ const SWAPS: &str = "swaps.lean";
 const THEOREMS_AHEAD: &str = "theorems_ahead.lean";
 const THEOREMS_AHEAD_NATIVE: &str = "theorems_ahead_native.lean";
 const OF_NO_BINDER: &str = "what_a_block_has_of_no_binder.lean";
+const BEHIND_A_THEOREM: &str = "what_runs_behind_a_theorem.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -271,6 +272,26 @@ fn theorems_are_checked_beside_one_another_and_nothing_tells() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 014 FR107, spec 010 FR77: an elaborator that has to know what the kernel says of a theorem (`Elab.async` off) lets what's queued behind it run meanwhile,
+/// with as few threads as stock Lean does in the same run. (One that went on before its theorem's turn had come held its worker, and the task that
+/// was to end it stood in the queue.)
+#[test]
+fn what_is_queued_behind_a_theorem_runs_meanwhile() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let file = data(BEHIND_A_THEOREM);
+    for threads in ["-j1", "-j2", "-j4"] {
+        let right = run_path_with(&stock.join("bin/lean"), &file, &[threads], &[]);
+        assert_eq!(right.matches(": told").count(), 2, "{threads}: {right}");
+        assert_eq!(
+            run_path_with(&lean, &file, &[threads], &[]),
+            right,
+            "{threads}"
+        );
+    }
 }
 
 /// spec 014 FR107: where the process has a limit on its address space, checks are made one after another, and what fits so is done: 30 theorems
