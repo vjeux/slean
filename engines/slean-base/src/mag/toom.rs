@@ -8,8 +8,8 @@
 //! Every value here is a number of a fixed number of limbs; sums and differences are taken modulo that power of `β`, and a value that is below 0 for a
 //! while is above it again before it's divided or taken for a coefficient.
 
-use super::mul::{add_mul, multiply};
-use super::{add_at, add_to, negate, sub_from};
+use super::mul::{add_mul, distance, interpolate3, multiply};
+use super::{add_at, add_to, negate, sub_from, sum};
 
 /// What [`combined`] makes of `r` and `x`.
 pub(super) const PLUS: u8 = 0;
@@ -178,6 +178,45 @@ fn at_two(two: &mut [u64], a: [&[u64]; 4]) {
     for part in [a2, a1, a0] {
         combined::<1, 0, PLUS>(two, part);
     }
+}
+
+/// [`multiply`] by the products of the values at 0, 1, −1, 2 and ∞ of `a`'s polynomial in four parts and `b`'s in two (GMP's manual, "Unbalanced
+/// Multiplication"), for an `a` of more than three and at most four quarters `k` and a `b` of more than one and at most two, and scratch for the
+/// products at three points and for theirs. The product's coefficients come from these values as in Toom-3 ([`interpolate3`]).
+pub(super) fn toom42(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let k = a.len().div_ceil(4);
+    let w = 2 * k + 2;
+    let (v1, t) = t.split_at_mut(w);
+    let (vm1, t) = t.split_at_mut(w);
+    let (v2, t) = t.split_at_mut(w);
+    let x = quarters(a, k);
+    let (b0, b1) = b.split_at(k);
+    let below = {
+        // `a`'s values at 1 and −1 in the room of the result, `b`'s in that of the product at 2 until it's made
+        let (one, rest) = r.split_at_mut(k + 1);
+        let other = &mut rest[..k + 1];
+        let sign = at_one(one, other, x);
+        let (one_b, other_b) = v2.split_at_mut(k + 1);
+        one_b[k] = u64::from(sum(&mut one_b[..k], b0, b1));
+        other_b[k] = 0;
+        let below = sign != distance(&mut other_b[..k], b0, b1);
+        multiply(v1, one, one_b, t);
+        multiply(vm1, other, other_b, t);
+        // the values at 2: `b`'s is its value at 1 and `b1`
+        at_two(one, x);
+        other.copy_from_slice(one_b);
+        add_to(other, b1);
+        multiply(v2, one, other, t);
+        below
+    };
+    let (c0, high) = r.split_at_mut(2 * k);
+    let (_, c4) = high.split_at_mut(2 * k);
+    multiply(c0, x[0], b0, t);
+    match x[3].len() >= b1.len() {
+        true => multiply(c4, x[3], b1, t),
+        false => multiply(c4, b1, x[3], t),
+    }
+    interpolate3(r, k, [v1, vm1, v2], below);
 }
 
 /// How much scratch [`toom44`] takes for itself, for a longer number of `n` limbs: the products at five points.

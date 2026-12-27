@@ -18,8 +18,9 @@ at −1 and −1/2, `decide` computes that this is so (`toom3Steps_right`, `toom
 Around it: the values at the points (`values3_right`, `atOne_right`, `atHalf_right`, `atTwo_right`), the products of the values as the forms the steps
 start from (`toom3Products_right`, `toom4Products_right`), and the coefficients put where they go (`recompose3_right`, `recompose4_right`). Then
 `toom3_right` and `toom4_right` say that each way is the product of any numbers of which the shorter one has a top third, or a top quarter, given a `mul`
-that gives the products of the values. A square is the same way with `same`, and its values at −1 and −1/2 are taken as above 0. `mulMag_toom_right`
-puts it together: `mul_mag` with `multiply` and both ways is the product, whatever the limits are. Only the transform's products are taken as given.
+that gives the products of the values. Toom-4/2 (`toom42`, a number in quarters by one in halves, GMP's manual's "Unbalanced Multiplication") takes the
+same five points and Toom-3's steps (`toom42_right`). A square is the same way with `same`, and its values at −1 and −1/2 are taken as above 0. `mulMag_toom_right`
+puts it together: `mul_mag` with `multiply` and these ways is the product, for any limits. Only the transform's products are taken as given.
 
 | here | in the code | as read |
 |---|---|---|
@@ -28,7 +29,9 @@ puts it together: `mul_mag` with `multiply` and both ways is the product, whatev
 | `exact`, `D = 1` | `engines/slean-base/src/mag/toom.rs` `shifted_down` | `9e199b5b` |
 | `sign` | `engines/slean-base/src/mag/toom.rs` `sign` | `f51cec1d` |
 | `values3` | `engines/slean-base/src/mag/mul.rs` `values` | `a9397e46` |
-| `toom3Products`, `toom3Steps`, `recompose3`, `toom3` | `engines/slean-base/src/mag/mul.rs` `toom3` | `b2f2f959` |
+| `toom3Products`, `toom3` | `engines/slean-base/src/mag/mul.rs` `toom3` | `bece7aab` |
+| `toom3Steps`, `recompose3` | `engines/slean-base/src/mag/mul.rs` `interpolate3` | `f30b61cd` |
+| `halves2`, `toom42Products`, `toom42` | `engines/slean-base/src/mag/toom.rs` `toom42` | `6ac15a54` |
 | `values4` | `engines/slean-base/src/mag/toom.rs` `quarters` | `95701715` |
 | `atOne` | `engines/slean-base/src/mag/toom.rs` `at_one` | `07e996ed` |
 | `atHalf` | `engines/slean-base/src/mag/toom.rs` `at_half` | `85afcc5e` |
@@ -1983,14 +1986,301 @@ theorem toom4_right : Gives (2 ^ 64) 4 (toom4 64) := by
     push_cast at t' ⊢
     rw [cv, ← t']
 
-/-- **`mul_mag` is the product,** with `multiply` and Toom and Cook's ways in three and in four pieces for the longer numbers, whatever the limits are,
+/-! ## Toom-4/2: a number in four parts by one in two -/
+
+/-- `toom42`'s values of the shorter number from its halves, `b0` of `k` limbs and `b1`: at 1, with the carry as a limb; at −1 as its absolute value
+(`distance`) with a zero limb above it, and whether it's below 0; and at 2, the one at 1 and `b1`. -/
+def halves2 (w k : Nat) (b : List Nat) : List Nat × List Nat × Bool × List Nat :=
+  let s := sum (2 ^ w) (b.take k) (b.drop k)
+  let one := s.1 ++ [s.2.toNat]
+  let d := distance (2 ^ w) (b.take k) (b.drop k)
+  (one, d.1 ++ [0], d.2, (sum (2 ^ w) one (b.drop k)).1)
+
+/-- **`toom42`'s values of the shorter number.** -/
+theorem halves2_right {k : Nat} {b : List Nat} (hb : Limbs (2 ^ 64) b) (hk : k < b.length) (hk' : b.length ≤ 2 * k) :
+    let v := halves2 64 k b
+    let e := (value (2 ^ 64) (b.take k) : Int) - value (2 ^ 64) (b.drop k)
+    (value (2 ^ 64) v.1 : Int) = value (2 ^ 64) (b.take k) + value (2 ^ 64) (b.drop k) ∧ (value (2 ^ 64) v.2.1 : Int) = (if e < 0 then -e else e)
+      ∧ v.2.2.1 = decide (e < 0) ∧ (value (2 ^ 64) v.2.2.2 : Int) = value (2 ^ 64) (b.take k) + 2 * value (2 ^ 64) (b.drop k)
+      ∧ v.1.length = k + 1 ∧ v.2.1.length = k + 1 ∧ v.2.2.2.length = k + 1
+      ∧ Limbs (2 ^ 64) v.1 ∧ Limbs (2 ^ 64) v.2.1 ∧ Limbs (2 ^ 64) v.2.2.2 := by
+  have h1 : 1 < 2 ^ 64 := by decide
+  have l0 : (b.take k).length = k := by simp; omega
+  have l1 : (b.drop k).length ≤ k := by simp; omega
+  have L0 : Limbs (2 ^ 64) (b.take k) := hb.take k
+  have L1 : Limbs (2 ^ 64) (b.drop k) := hb.drop k
+  have b0 := part_lt L0 (by omega : (b.take k).length ≤ k)
+  have b1 := part_lt L1 l1
+  have big := room_up (w := 64) (by omega) k
+  obtain ⟨ov, ol, oL⟩ := sum_up (by omega) L0 L1 l0 l1
+  obtain ⟨dv, ds, dl, dL⟩ := distance_right h1 (by omega) L0 L1
+  simp only [halves2]
+  generalize (sum (2 ^ 64) (b.take k) (b.drop k)).1 ++ [(sum (2 ^ 64) (b.take k) (b.drop k)).2.toNat] = one at *
+  obtain ⟨tv, tl, tL⟩ := sum_right h1 (by omega) oL L1
+  rw [ol] at tv tl
+  generalize hK : (2 ^ 64) ^ k = K at *
+  generalize hN : (2 ^ 64) ^ (k + 1) = N at *
+  have two : value (2 ^ 64) (sum (2 ^ 64) one (b.drop k)).1 = value (2 ^ 64) (b.take k) + 2 * value (2 ^ 64) (b.drop k) := by
+    have : (sum (2 ^ 64) one (b.drop k)).2.toNat = 0 := by
+      apply Decidable.byContradiction; intro c
+      have : N * 1 ≤ N * (sum (2 ^ 64) one (b.drop k)).2.toNat := Nat.mul_le_mul_left _ (by omega)
+      omega
+    rw [this] at tv; omega
+  refine ⟨by rw [ov]; push_cast; rfl, ?_, ?_, by rw [two]; push_cast; rfl, ol, by simp [dl, l0], tl, oL,
+    Limbs.append.2 ⟨dL, Limbs.cons.2 ⟨by omega, .nil⟩⟩, tL⟩
+  · rw [value_append, dl, l0]; simp only [value, Nat.mul_zero, Nat.add_zero]; rw [dv]
+    generalize value (2 ^ 64) (b.take k) = B0 at *
+    generalize value (2 ^ 64) (b.drop k) = B1 at *
+    split <;> split <;> omega
+  · rw [ds]
+    generalize value (2 ^ 64) (b.take k) = B0 at *
+    generalize value (2 ^ 64) (b.drop k) = B1 at *
+    simp only [decide_eq_decide]; omega
+
+/-- `toom42`'s five products: at 1, −1 and 2 (`a`'s values by `at_one` and `at_two`, `b`'s by `halves2`), of the lowest parts and of the highest ones (the
+longer of these first); and whether the value at −1 of the product is below 0. -/
+def toom42Products (w : Nat) (mul : Bool → List Nat → List Nat → List Nat) (k : Nat) (a b : List Nat) : List (List Nat) × Bool :=
+  let a0 := a.take k
+  let a1 := (a.drop k).take k
+  let a2 := (a.drop (2 * k)).take k
+  let a3 := a.drop (3 * k)
+  let o := atOne w a0 a1 a2 a3
+  let y := halves2 w k b
+  ([mul false o.1 y.1, mul false o.2.1 y.2.1, mul false (atTwo w k a0 a1 a2 a3) y.2.2.2, mul false a0 (b.take k),
+    if (b.drop k).length ≤ a3.length then mul false a3 (b.drop k) else mul false (b.drop k) a3], o.2.2 != y.2.2.1)
+
+/-- `toom42`: the products, Toom-3's steps (`interpolate3`), and the coefficients where they go. -/
+def toom42 (w : Nat) : Way := fun mul _ a b =>
+  let k := (a.length + 3) / 4
+  let p := toom42Products w mul k a b
+  let v := exec w p.1 (toom3Steps p.2)
+  recompose3 w k (v.take 3 ++ p.1.drop 3)
+
+/-- The coefficients of the product of a number's quarters and another one's halves. -/
+def coeffs42 (β k : Nat) (a b : List Nat) : List Nat :=
+  let a0 := value β (a.take k)
+  let a1 := value β ((a.drop k).take k)
+  let a2 := value β ((a.drop (2 * k)).take k)
+  let a3 := value β (a.drop (3 * k))
+  let b0 := value β (b.take k)
+  let b1 := value β (b.drop k)
+  [a0 * b0, a0 * b1 + a1 * b0, a1 * b1 + a2 * b0, a2 * b1 + a3 * b0, a3 * b1]
+
+abbrev cs42 (A0 A1 A2 A3 B0 B1 : Nat) : List Nat := [A0 * B0, A0 * B1 + A1 * B0, A1 * B1 + A2 * B0, A2 * B1 + A3 * B0, A3 * B1]
+
+theorem form42_one (A0 A1 A2 A3 B0 B1 : Nat) :
+    ((A0 : Int) + A1 + A2 + A3) * ((B0 : Int) + B1) = Form.eval [1, 1, 1, 1, 1] (cs42 A0 A1 A2 A3 B0 B1) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form42_two (A0 A1 A2 A3 B0 B1 : Nat) :
+    ((A0 : Int) + 2 * A1 + 4 * A2 + 8 * A3) * ((B0 : Int) + 2 * B1) = Form.eval [1, 2, 4, 8, 16] (cs42 A0 A1 A2 A3 B0 B1) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form42_minus (A0 A1 A2 A3 B0 B1 : Nat) :
+    ((A0 : Int) - A1 + A2 - A3) * ((B0 : Int) - B1) = Form.eval [1, -1, 1, -1, 1] (cs42 A0 A1 A2 A3 B0 B1)
+      ∧ -(((A0 : Int) - A1 + A2 - A3) * ((B0 : Int) - B1)) = Form.eval [-1, 1, -1, 1, -1] (cs42 A0 A1 A2 A3 B0 B1) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+theorem form42_ends (A0 A1 A2 A3 B0 B1 : Nat) :
+    ((A0 * B0 : Nat) : Int) = Form.eval [1, 0, 0, 0, 0] (cs42 A0 A1 A2 A3 B0 B1)
+      ∧ ((A3 * B1 : Nat) : Int) = Form.eval [0, 0, 0, 0, 1] (cs42 A0 A1 A2 A3 B0 B1) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+/-- **`toom42`'s products are the values of the forms** that Toom-3's steps start from, at the coefficients of the product. -/
+theorem toom42Products_right {mul : Bool → List Nat → List Nat → List Nat} {k : Nat} {a b : List Nat}
+    (hm : MultipliesUpTo (2 ^ 64) mul (k + 1)) (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b)
+    (k3 : 3 * k < a.length) (k4 : a.length ≤ 4 * k) (m1 : k < b.length) (m2 : b.length ≤ 2 * k) :
+    let P := toom42Products 64 mul k a b
+    Holds 64 3 (2 * k + 2) (coeffs42 (2 ^ 64) k a b) P.1 (toom3Forms P.2)
+      ∧ (P.1.getD 3 []).length = 2 * k ∧ (P.1.getD 4 []).length = a.length + b.length - 4 * k := by
+  have no : false = true → ∀ x y : List Nat, x = y := fun h => by cases h
+  have pa0 : (a.take k).length = k := by simp; omega
+  have pb0 : (b.take k).length = k := by simp; omega
+  have pa3 : (a.drop (3 * k)).length = a.length - 3 * k := by simp
+  have pb1 : (b.drop k).length = b.length - k := by simp
+  obtain ⟨v3, l3, L3⟩ := hm false (a.take k) (b.take k) (fun h => no h _ _) (ha.take k) (hb.take k) (by omega) (by omega)
+  have c4 : let q := if (b.drop k).length ≤ (a.drop (3 * k)).length then mul false (a.drop (3 * k)) (b.drop k) else mul false (b.drop k) (a.drop (3 * k))
+      value (2 ^ 64) q = value (2 ^ 64) (a.drop (3 * k)) * value (2 ^ 64) (b.drop k) ∧ q.length = a.length + b.length - 4 * k ∧ Limbs (2 ^ 64) q := by
+    intro q
+    simp only [q]
+    split
+    · rename_i c
+      obtain ⟨v, l, L⟩ := hm false _ _ (fun h => no h _ _) (ha.drop (3 * k)) (hb.drop k) c (by omega)
+      exact ⟨v, by rw [l]; omega, L⟩
+    · rename_i c
+      obtain ⟨v, l, L⟩ := hm false _ _ (fun h => no h _ _) (hb.drop k) (ha.drop (3 * k)) (by omega) (by omega)
+      exact ⟨by rw [v, Nat.mul_comm], by rw [l]; omega, L⟩
+  have l3' : (mul false (a.take k) (b.take k)).length = 2 * k := by rw [l3, pa0, pb0]; omega
+  have l3'' : (mul false (a.take k) (b.take k)).length ≤ 2 * k + 2 := by rw [l3']; omega
+  obtain ⟨v4, l4, L4⟩ := c4
+  have l4' : (if (b.drop k).length ≤ (a.drop (3 * k)).length then mul false (a.drop (3 * k)) (b.drop k)
+      else mul false (b.drop k) (a.drop (3 * k))).length ≤ 2 * k + 2 := by rw [l4]; omega
+  have q0 : ((a.drop k).take k).length = k := by simp; omega
+  have q2 : ((a.drop (2 * k)).take k).length = k := by simp; omega
+  have q3 : (a.drop (3 * k)).length ≤ k := by simp; omega
+  clear l3 pa3 pb1
+  have xa := atOne_right (w := 64) (by omega) (ha.take k) ((ha.drop k).take k) ((ha.drop (2 * k)).take k) (ha.drop (3 * k)) pa0 q0 q2 q3
+  have x2 := atTwo_right (w := 64) (by omega) (ha.take k) ((ha.drop k).take k) ((ha.drop (2 * k)).take k) (ha.drop (3 * k)) pa0 q0 q2 q3
+  have xb := halves2_right hb m1 m2
+  simp only [toom42Products, coeffs42]
+  generalize atOne 64 (a.take k) ((a.drop k).take k) ((a.drop (2 * k)).take k) (a.drop (3 * k)) = o at *
+  generalize atTwo 64 k (a.take k) ((a.drop k).take k) ((a.drop (2 * k)).take k) (a.drop (3 * k)) = t2 at *
+  generalize halves2 64 k b = y at *
+  obtain ⟨o1, om, os, ol1, olm, oL1, oLm⟩ := xa
+  obtain ⟨t2v, t2l, t2L⟩ := x2
+  obtain ⟨y1, ym, ys, y2, yl1, ylm, yl2, yL1, yLm, yL2⟩ := xb
+  have kk : k + 1 + (k + 1) = 2 * k + 2 := by omega
+  obtain ⟨v0, l0, L0⟩ := hm false o.1 y.1 (fun h => no h _ _) oL1 yL1 (Nat.le_of_eq (by rw [ol1, yl1])) (Nat.le_of_eq ol1)
+  obtain ⟨vm, lm, Lm⟩ := hm false o.2.1 y.2.1 (fun h => no h _ _) oLm yLm (Nat.le_of_eq (by rw [olm, ylm])) (Nat.le_of_eq olm)
+  obtain ⟨v2, l2, L2⟩ := hm false t2 y.2.2.2 (fun h => no h _ _) t2L yL2 (Nat.le_of_eq (by rw [t2l, yl2])) (Nat.le_of_eq t2l)
+  rw [ol1, yl1, kk] at l0
+  rw [olm, ylm, kk] at lm
+  rw [t2l, yl2, kk] at l2
+  generalize mul false o.1 y.1 = p0 at *
+  generalize mul false o.2.1 y.2.1 = pm at *
+  generalize mul false t2 y.2.2.2 = p2 at *
+  generalize mul false (a.take k) (b.take k) = p3 at *
+  generalize (if (b.drop k).length ≤ (a.drop (3 * k)).length then mul false (a.drop (3 * k)) (b.drop k)
+    else mul false (b.drop k) (a.drop (3 * k))) = p4 at *
+  generalize value (2 ^ 64) (a.take k) = A0 at *
+  generalize value (2 ^ 64) ((a.drop k).take k) = A1 at *
+  generalize value (2 ^ 64) ((a.drop (2 * k)).take k) = A2 at *
+  generalize value (2 ^ 64) (a.drop (3 * k)) = A3 at *
+  generalize value (2 ^ 64) (b.take k) = B0 at *
+  generalize value (2 ^ 64) (b.drop k) = B1 at *
+  refine ⟨?_, l3', l4⟩
+  apply holds_five
+  · refine ⟨l0, L0, rfl, ?_⟩
+    rw [v0]; push_cast; rw [o1, y1]; exact form42_one A0 A1 A2 A3 B0 B1
+  · refine ⟨lm, Lm, by split <;> rfl, ?_⟩
+    rw [vm]; push_cast; rw [om, ym, abs_mul_abs, os, ys]
+    by_cases hc : (decide ((A0 : Int) - A1 + A2 - A3 < 0) != decide ((B0 : Int) - B1 < 0)) = true
+    · simp only [hc, ite_true]; exact (form42_minus A0 A1 A2 A3 B0 B1).2
+    · simp only [hc, Bool.false_eq_true, ite_false]; exact (form42_minus A0 A1 A2 A3 B0 B1).1
+  · refine ⟨l2, L2, rfl, ?_⟩
+    rw [v2]; push_cast; rw [t2v, y2]; exact form42_two A0 A1 A2 A3 B0 B1
+  · refine ⟨l3'', L3, rfl, ?_⟩
+    rw [v3]; exact (form42_ends A0 A1 A2 A3 B0 B1).1
+  · refine ⟨l4', L4, rfl, ?_⟩
+    rw [v4]; exact (form42_ends A0 A1 A2 A3 B0 B1).2
+
+/-- The coefficients of the product of a number's quarters and another one's halves are below three times the square of `β^k`. -/
+theorem coeffs42_lt {k : Nat} {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (ka : a.length ≤ 4 * k) (kb : b.length ≤ 2 * k) :
+    ∀ x ∈ coeffs42 (2 ^ 64) k a b, x < 3 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) := by
+  have a0 := part_lt (k := k) (ha.take k) (by simp only [List.length_take]; omega)
+  have a1 := part_lt (k := k) ((ha.drop k).take k) (by simp only [List.length_take, List.length_drop]; omega)
+  have a2 := part_lt (k := k) ((ha.drop (2 * k)).take k) (by simp only [List.length_take, List.length_drop]; omega)
+  have a3 := part_lt (k := k) (ha.drop (3 * k)) (by simp only [List.length_drop]; omega)
+  have b0 := part_lt (k := k) (hb.take k) (by simp only [List.length_take]; omega)
+  have b1 := part_lt (k := k) (hb.drop k) (by simp only [List.length_drop]; omega)
+  simp only [coeffs42]
+  generalize (2 ^ 64) ^ k = K at *
+  generalize value (2 ^ 64) (a.take k) = A0 at *
+  generalize value (2 ^ 64) ((a.drop k).take k) = A1 at *
+  generalize value (2 ^ 64) ((a.drop (2 * k)).take k) = A2 at *
+  generalize value (2 ^ 64) (a.drop (3 * k)) = A3 at *
+  generalize value (2 ^ 64) (b.take k) = B0 at *
+  generalize value (2 ^ 64) (b.drop k) = B1 at *
+  have m {x y : Nat} (hx : x < K) (hy : y < K) : x * y < K * K :=
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_left x (Nat.le_of_lt hy)) (Nat.mul_lt_mul_of_pos_right hx (by omega))
+  have := m a0 b0; have := m a0 b1; have := m a1 b0; have := m a1 b1; have := m a2 b0; have := m a2 b1; have := m a3 b0
+  have := m a3 b1
+  intro x hx
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl | rfl | rfl | rfl <;> omega
+
+/-- The product of a number in quarters and one in halves by the coefficients. -/
+theorem coeffs42_sum {β k : Nat} {a b : List Nat} (ka : 3 * k ≤ a.length) (kb : k ≤ b.length) :
+    (coeffs42 β k a b).getD 0 0 + β ^ k * (coeffs42 β k a b).getD 1 0 + (β ^ k) ^ 2 * (coeffs42 β k a b).getD 2 0
+      + (β ^ k) ^ 3 * (coeffs42 β k a b).getD 3 0 + (β ^ k) ^ 4 * (coeffs42 β k a b).getD 4 0 = value β a * value β b := by
+  have p2 : β ^ (2 * k) = (β ^ k) ^ 2 := by rw [show 2 * k = k * 2 by omega, Nat.pow_mul]
+  have p3 : β ^ (3 * k) = (β ^ k) ^ 3 := by rw [show 3 * k = k * 3 by omega, Nat.pow_mul]
+  have hb := value_take_drop (β := β) b k
+  rw [show (b.take k).length = k by simp; omega] at hb
+  rw [quarters ka, hb, p2, p3]
+  show _ = _
+  simp only [coeffs42, List.getD_cons_zero, List.getD_cons_succ]
+  generalize β ^ k = K
+  generalize value β (a.take k) = A0
+  generalize value β ((a.drop k).take k) = A1
+  generalize value β ((a.drop (2 * k)).take k) = A2
+  generalize value β (a.drop (3 * k)) = A3
+  generalize value β (b.take k) = B0
+  generalize value β (b.drop k) = B1
+  grind
+
+/-- **`toom42` is the product** of a number of more than three quarters `k` and at most four by one of more than one and at most two. -/
+theorem toom42_right : Gives42 (2 ^ 64) (toom42 64) := by
+  intro mul a b hm ha hb k3 m1 m2
+  simp only [toom42]
+  generalize hk : (a.length + 3) / 4 = k at hm k3 m1 m2 ⊢
+  have k4 : a.length ≤ 4 * k := by omega
+  have bnd := coeffs42_lt (k := k) ha hb k4 m2
+  obtain ⟨H, l3, l4⟩ := toom42Products_right hm ha hb k3 k4 m1 m2
+  have F := exec_right (by decide) bnd (room3 k) (toom3Steps (toom42Products 64 mul k a b).2) H (toom3Steps_right _)
+  generalize toom42Products 64 mul k a b = P at H F l3 l4 ⊢
+  generalize exec 64 P.1 (toom3Steps P.2) = V at F ⊢
+  obtain ⟨p0, p1, p2, p3, p4, hP⟩ := five (l := P.1) (by rw [H.len]; rfl)
+  obtain ⟨v0, v1, v2, v3, v4, hV⟩ := five (l := V) (by rw [F.len]; rfl)
+  rw [hP] at H l3 l4 ⊢
+  rw [hV] at F ⊢
+  have ev : [v0, v1, v2, v3, v4].take 3 ++ [p0, p1, p2, p3, p4].drop 3 = [v0, v1, v2, p3, p4] := rfl
+  rw [ev]
+  have cap : 3 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) ≤ (2 ^ 64) ^ (2 * k + 2) := by
+    have := room3 k
+    have : 1 ≤ (2 : Nat) ^ 128 / 4 := by decide
+    have := Nat.mul_le_mul_left (3 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k)) this
+    omega
+  have below {i : Nat} (hi : i < 5) : (coeffs42 (2 ^ 64) k a b).getD i 0 < (2 ^ 64) ^ (2 * k + 2) := by
+    have := bnd ((coeffs42 (2 ^ 64) k a b).getD i 0) (by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [coeffs42]; omega)]; exact List.getElem_mem _)
+    omega
+  obtain ⟨o0, ol0, oL0⟩ := F.out (i := 0) (by decide) (below (i := 1) (by decide)) (by simp [coeffs42, Form.eval])
+  obtain ⟨o1, ol1, oL1⟩ := F.out (i := 1) (by decide) (below (i := 2) (by decide)) (by simp [coeffs42, Form.eval])
+  obtain ⟨o2, ol2, oL2⟩ := F.out (i := 2) (by decide) (below (i := 3) (by decide)) (by simp [coeffs42, Form.eval])
+  obtain ⟨_, r3⟩ := H.read 3 (by decide) (by simp)
+  obtain ⟨_, r4⟩ := H.read 4 (by decide) (by simp)
+  have L3 := H.limbs 3 (by simp)
+  have L4 := H.limbs 4 (by simp)
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at o0 ol0 oL0 o1 ol1 oL1 o2 ol2 oL2 r3 r4 L3 L4 l3 l4
+  have v3' : value (2 ^ 64) p3 = (coeffs42 (2 ^ 64) k a b).getD 0 0 := by
+    have e : ((toom3Forms P.2).getD 3 []).eval (coeffs42 (2 ^ 64) k a b) = (((coeffs42 (2 ^ 64) k a b).getD 0 0 : Nat) : Int) := by
+      simp only [toom3Forms, coeffs42, Form.eval, List.getD_cons_zero, List.getD_cons_succ]; push_cast; omega
+    rw [e] at r3; exact_mod_cast r3
+  have v4' : value (2 ^ 64) p4 = (coeffs42 (2 ^ 64) k a b).getD 4 0 := by
+    have e : ((toom3Forms P.2).getD 4 []).eval (coeffs42 (2 ^ 64) k a b) = (((coeffs42 (2 ^ 64) k a b).getD 4 0 : Nat) : Int) := by
+      simp only [toom3Forms, coeffs42, Form.eval, List.getD_cons_zero, List.getD_cons_succ]; push_cast; omega
+    rw [e] at r4; exact_mod_cast r4
+  obtain ⟨⟨c, cv⟩, cl, cL⟩ := recompose3_right (w := 64) (k := k) (N := a.length + b.length) (v := [v0, v1, v2, p3, p4]) (by decide) (by omega)
+    ⟨ol0, oL0, o0⟩ ⟨ol1, oL1, o1⟩ ⟨ol2, oL2, o2⟩ ⟨l3, L3, v3'⟩ ⟨l4, L4, v4'⟩
+  have t := coeffs42_sum (β := 2 ^ 64) (k := k) (a := a) (b := b) (by omega) (by omega)
+  have pos : 0 < (2 ^ 64) ^ b.length := Nat.pow_pos (by decide)
+  refine ⟨exact_of_mod cL cl ?_ ⟨c, ?_⟩, cl, cL⟩
+  · rw [Nat.pow_add]
+    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.le_of_lt (value_lt hb))) (Nat.mul_lt_mul_of_pos_right (value_lt ha) pos)
+  · generalize (coeffs42 (2 ^ 64) k a b).getD 0 0 = C0 at cv t
+    generalize (coeffs42 (2 ^ 64) k a b).getD 1 0 = C1 at cv t
+    generalize (coeffs42 (2 ^ 64) k a b).getD 2 0 = C2 at cv t
+    generalize (coeffs42 (2 ^ 64) k a b).getD 3 0 = C3 at cv t
+    generalize (coeffs42 (2 ^ 64) k a b).getD 4 0 = C4 at cv t
+    generalize (2 ^ 64) ^ k = K at cv t
+    generalize value (2 ^ 64) (recompose3 64 k [v0, v1, v2, p3, p4]) = R at cv ⊢
+    generalize (2 ^ 64) ^ (a.length + b.length) = P at cv ⊢
+    generalize value (2 ^ 64) a = VA at t ⊢
+    generalize value (2 ^ 64) b = VB at t ⊢
+    have t' : ((C0 + K * C1 + K ^ 2 * C2 + K ^ 3 * C3 + K ^ 4 * C4 : Nat) : Int) = ((VA * VB : Nat) : Int) := by rw [t]
+    push_cast at t' ⊢
+    rw [cv, ← t']
+
+/-- **`mul_mag` is the product,** with `multiply` and Toom and Cook's ways (in three, in four, and in four by two pieces) for the longer numbers, for any
+limits (Toom-4/2's from 7 limbs on),
 given a transform that is. -/
-theorem mulMag_toom_right {θ : Limits} (hk : 2 ≤ θ.karatsuba) (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
+theorem mulMag_toom_right {θ : Limits} (hk : 2 ≤ θ.karatsuba) (h42' : 7 ≤ θ.toom42) (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
     {transform : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ 64) a → Limbs (2 ^ 64) b → value (2 ^ 64) (transform a b) = value (2 ^ 64) a * value (2 ^ 64) b ∧ Limbs (2 ^ 64) (transform a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ 64) xs) (hy : Limbs (2 ^ 64) ys) :
-    let m := mulMag 64 θ takes transform (fun s a b => multiply 64 θ (toom3 64) (toom4 64) a.length s a b) same xs ys
+    let m := mulMag 64 θ takes transform (fun s a b => multiply 64 θ (toom3 64) (toom4 64) (toom42 64) a.length s a b) same xs ys
     value (2 ^ 64) m = value (2 ^ 64) xs * value (2 ^ 64) ys ∧ Limbs (2 ^ 64) m ∧ Normal m :=
-  mulMag_multiply_right (by decide) hk hr toom3_right toom4_right ht hs hx hy
+  mulMag_multiply_right (by decide) hk h42' hr toom3_right toom4_right toom42_right ht hs hx hy
 
 end BigNumbers
