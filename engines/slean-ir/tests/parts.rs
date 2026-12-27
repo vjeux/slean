@@ -296,6 +296,25 @@ fn a_name_that_nobody_has_stops_the_library() {
     );
 }
 
+/// The library calls its set-up by its name, which a program has another function under. With `--lto` a compiler puts it into its caller instead,
+/// and nothing would be exchanged: then the library isn't made. (Red first: a release's programs had slean's whole set-up, 102 MB with one function
+/// of Lean's where a build without `--lto` gives them 38.)
+#[test]
+fn a_set_up_that_nobody_calls_by_its_name() {
+    let dir = Dir::new("set-up");
+    let made = |calls: &str| {
+        let text = format!(
+            "static int done;\nvoid set_up(void) {{ done = 1; }}\nvoid set_up_a_program(void) {{ done = 2; }}\n\
+             int f(int n) {{ {calls}; return n + done; }}\nvoid nothing(void) {{}}\n"
+        );
+        let object = dir.object("one.c", &text);
+        library(&dir, &[object], &["f"]).map(drop)
+    };
+    assert_eq!(made("set_up()"), Ok(()));
+    let why = made("done = 1").unwrap_err();
+    assert!(why.contains("nobody calls `set_up` by its name"), "{why}");
+}
+
 /// A build with a profile leaves a section for the linker whose relocations have no addends, and no program has it: 1.25.0's trained build stopped
 /// there. Where a function's have none, the library isn't made.
 #[test]
