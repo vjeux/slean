@@ -27,6 +27,31 @@ pub(crate) const FAMILIES: &[Family] = &[
         options: &[],
     },
     Family {
+        name: "numbers: products of 24 limbs and more",
+        file: "numbers.lean",
+        options: &["PRODUCTS"],
+    },
+    Family {
+        name: "numbers: long quotients and remainders by one limb",
+        file: "numbers.lean",
+        options: &["DIVISIONS"],
+    },
+    Family {
+        name: "numbers: greatest common divisors and fractions",
+        file: "numbers.lean",
+        options: &["GCDS"],
+    },
+    Family {
+        name: "numbers: in compiled code",
+        file: "numbers.lean",
+        options: &["COMPILED"],
+    },
+    Family {
+        name: "numbers: in Meta",
+        file: "numbers.lean",
+        options: &["META"],
+    },
+    Family {
         name: "equations",
         file: "equations.lean",
         options: &[],
