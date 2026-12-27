@@ -236,6 +236,11 @@ pub(crate) const TABLE: Table = &[
         "corpus run --tier release --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
         Full(Lean, 60, Release),
     ),
+    // The files of large projects on which stock Lean comes near a limit, or that slean once refused. (They lie beside the release tier's.)
+    (
+        "oracle hard-files --strict --no-latest --slean {lean}",
+        Full(Lean, 10, Release),
+    ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
     (
@@ -1589,7 +1594,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 40] = [
+const HOLD: [(&str, u64); 41] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1619,6 +1624,8 @@ const HOLD: [(&str, u64); 40] = [
     ("oracle lean-tests", 8),
     ("oracle mathlib-modules", 42),
     ("oracle heartbeats", 42),
+    // (one alone takes 9 with stock Lean)
+    ("oracle hard-files", 60),
     ("oracle depths", 36),
     ("oracle options", 60),
     ("oracle edits", 20),
@@ -1697,12 +1704,13 @@ const WITHOUT: [&str; 18] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 12] = [
+const AS_RELEASED: [&str; 13] = [
     "small-modules-over-mathlib",
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
     "oracle growth",
+    "oracle hard-files",
     "compiler-diff",
     "determinism",
     "own-files-check",

@@ -506,12 +506,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     let (manifest_path, m) = selection(a)?;
     let cache = match &a.cache {
         Some(c) => c.clone(),
-        None => match std::env::var_os("SLEAN_CORPUS_DIR") {
-            Some(d) => PathBuf::from(d),
-            None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
-                .join(".cache")
-                .join("slean-corpus"),
-        },
+        None => slean_oracle::corpora::corpus_dir(),
     };
     let cache = std::path::absolute(&cache).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
