@@ -47,7 +47,7 @@ fn signature(f: CFn) -> Option<(Vec<ir::Type>, ir::Type)> {
         CFn::Int(op) => match op {
             IntOp::Add | IntOp::Sub | IntOp::Mul => (vec![I64; 2], I64),
             IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod => (vec![I64; 2], I64),
-            IntOp::Neg => (vec![I64], I64),
+            IntOp::Neg | IntOp::ToNat => (vec![I64], I64),
             IntOp::DecEq | IntOp::DecLt | IntOp::DecLe => (vec![I64; 2], I8),
             IntOp::DecNonneg => (vec![I64], I8),
             // (calls)

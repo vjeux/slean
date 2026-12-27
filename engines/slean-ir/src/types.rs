@@ -757,14 +757,25 @@ pub struct Signature {
     decl: Arc<Decl>,
     /// Whether a call of it is the C function that it names ([`Signature::c_function`]).
     is_c: bool,
+    /// What compiled code runs in the place of a call of it, if it's a function that Lean's library has in Lean ([`CFn::of_library`]).
+    in_lean: Option<CFn>,
 }
 
 impl Signature {
-    /// Of the declaration `d`, where `linked` says whether stock Lean links the C function that it names, if it does
-    /// ([`crate::interp::Env::stock_links`]).
+    /// Of the declaration `d`, where `linked` says whether the module that declares it is part of stock Lean's process, so that the C
+    /// function that it names is the runtime's, if it names one ([`crate::interp::Env::stock_links`]).
     pub fn new(d: Arc<Decl>, linked: impl FnOnce(&Decl) -> bool) -> Signature {
-        let is_c = d.names_in_c().is_some() && linked(&d);
-        Signature { decl: d, is_c }
+        let names_c = d.names_in_c().is_some();
+        let has_code = d.ext().is_none();
+        // (the instructions only look at what they're given)
+        let looks = || d.params().iter().all(|p| p.borrow);
+        let in_lean = CFn::of_library(d.name()).filter(|_| has_code && looks());
+        let is_c = (names_c || in_lean.is_some()) && linked(&d);
+        Signature {
+            decl: d,
+            is_c: is_c && names_c,
+            in_lean: in_lean.filter(|_| is_c),
+        }
     }
 
     /// spec 015 FR93: the C function that a call of this extern is, by its symbol, where its module's C is part of stock
@@ -783,9 +794,14 @@ impl Signature {
         self.c_function().is_none() && self.ext().is_some_and(is_c)
     }
 
-    /// spec 015 FR100: [`Signature::c_function`], where slean knows what the function does.
+    /// spec 015 FR100: [`Signature::c_function`], where slean knows what the function does; or [`Signature::in_lean`].
     pub fn c_fn(&self) -> Option<CFn> {
-        CFn::of(self.c_function()?)
+        self.in_lean.or_else(|| CFn::of(self.c_function()?))
+    }
+
+    /// spec 015 FR122: what compiled code runs in the place of a call of this function of Lean's library, which Lean defines in Lean.
+    pub fn in_lean(&self) -> Option<CFn> {
+        self.in_lean
     }
 }
 

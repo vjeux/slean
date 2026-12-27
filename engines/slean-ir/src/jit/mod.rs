@@ -617,13 +617,16 @@ pub fn has_c_function(sym: &str) -> bool {
 /// function as Lean's C backend calls it (`emitSimpleExternalCall`: the irrelevant parameters
 /// dropped, scalars passed and returned unboxed), or to its `lean.h` lowering ([`Jit::callee`]),
 /// so it never calls itself. `None` for an extern without a C function this process has, or
-/// without a boxed version.
+/// without a boxed version. (A function of [`Signature::in_lean`]'s calls instructions the same way.)
 pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
     // spec 015 FR78: what is compiled is the function this environment gives the name, `code` itself.
     if !native::told_of(&*env, code, &code.name) {
         return None;
     }
-    native::c_function(&env.signature(&code.name)?, code.names)?;
+    let called = env.signature(&code.name)?;
+    if called.in_lean().is_none() {
+        native::c_function(&called, code.names)?;
+    }
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -1918,6 +1921,10 @@ impl Jit {
                 "(interpreter) unknown declaration '{f}'"
             )));
         };
+        // (in the library's own module, too)
+        if let Some(f) = decl.in_lean() {
+            return Ok(Callee::Inline { f, decl });
+        }
         if let Some((func, _)) = self.defined.get(&intern(f)) {
             // spec 015 FR12: quick code calls the functions of its own batch through their entry
             // slots too (filled before any of it runs), so that a recursion or loop of them already
@@ -6836,6 +6843,41 @@ mod extern_boxed_tests {
             Callee::Interp(_)
         ));
         assert!(matches!(callee(Decls::new(decls())), Callee::Direct { .. }));
+    }
+
+    /// spec 015 FR122: `Int.toNat` is instructions where it's the library's, which only looks at its number. A module's own function
+    /// of that name (a file with `prelude` may declare one) is what it says it is.
+    #[test]
+    fn a_modules_own_to_nat_is_no_instructions() {
+        let f = Name::from_dotted("Int.toNat");
+        let has_instructions = |env: fn(FxMap<Name, Arc<Decl>>) -> Decls, borrow| {
+            let ty = IrType::TObject;
+            let d = Decl::Fdecl {
+                name: f.clone(),
+                params: vec![Param {
+                    borrow,
+                    ..p(1, ty.clone())
+                }],
+                ty,
+                body: FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Ret(Arg::Var(1)),
+                },
+                info: Default::default(),
+            };
+            let env = Arc::new(env(FxMap::from_iter([(f.clone(), Arc::new(d))])));
+            let mut jit = Jit::new_tier(env.clone(), env, false).unwrap();
+            matches!(
+                jit.callee(&f, intern(&f)),
+                Ok(Callee::Inline {
+                    f: CFn::Int(crate::c_fn::IntOp::ToNat),
+                    ..
+                })
+            )
+        };
+        assert!(has_instructions(Decls::new, true));
+        assert!(!has_instructions(Decls::new, false));
+        assert!(!has_instructions(Decls::interpreted, true));
     }
 }
 

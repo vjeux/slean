@@ -7,7 +7,10 @@
 //!
 //! A function that is not in the table may do anything.
 
+use slean_base::names;
 use slean_base::sync::OnceLock;
+
+use crate::name::Name;
 
 /// A function of the runtime that runs none of Lean's code, but for what freeing an object runs (an external object's
 /// finalizer, what waits for a promise that is dropped), and sees and changes only what it gets to from its arguments:
@@ -215,6 +218,8 @@ named! {
         DecLt "int_dec_lt",
         DecLe "int_dec_le",
         DecNonneg "int_dec_nonneg",
+        /// `Int.toNat`, which Lean's library has in Lean ([`CFn::of_library`]).
+        ToNat "Int_toNat",
     }
 }
 
@@ -333,6 +338,21 @@ impl CFn {
         by_symbol.get(symbol).copied()
     }
 
+    /// The functions of Lean's library that Lean defines in Lean and compiled code has instructions for all the same (spec 015 FR122).
+    pub const IN_LEAN: [(&str, CFn); 1] = [("Int.toNat", CFn::Int(IntOp::ToNat))];
+
+    /// The function `f` of Lean's library, if it's one of [`CFn::IN_LEAN`]. Whether the name means the library's function where it's called,
+    /// [`crate::types::Signature::c_fn`] asks.
+    pub fn of_library(f: &Name) -> Option<CFn> {
+        static BY_NAME: OnceLock<crate::code::FxMap<names::Name, CFn>> = OnceLock::new();
+        let by_name = || {
+            let named = CFn::IN_LEAN.map(|(f, c)| ((*Name::from_dotted(f)).clone(), c));
+            named.into_iter().collect()
+        };
+        // (without what a name in the library's own code says of whose it is)
+        BY_NAME.get_or_init(by_name).get(&**f).copied()
+    }
+
     /// Its name in C.
     pub fn symbol(self) -> String {
         match self {
@@ -349,6 +369,7 @@ impl CFn {
             CFn::Math(Float::F64, op) => op.name().to_string(),
             CFn::Math(Float::F32, op) => format!("{}f", op.name()),
             CFn::Nat(op) => format!("lean_{}", op.name()),
+            CFn::Int(op @ IntOp::ToNat) => format!("l_{}", op.name()),
             CFn::Int(op) => format!("lean_{}", op.name()),
             CFn::Array(op) => format!("lean_{}", op.name()),
             CFn::Scalars(op) => format!("lean_{}", op.name()),
@@ -512,7 +533,8 @@ impl CFn {
                 | IntOp::Mod
                 | IntOp::EDiv
                 | IntOp::EMod
-                | IntOp::Neg => number,
+                | IntOp::Neg
+                | IntOp::ToNat => number,
                 // (takes its argument)
                 IntOp::NegSuccOfNat => Counts::Something,
             },
@@ -575,8 +597,9 @@ impl CFn {
 mod tests {
     use super::*;
 
-    /// spec 015 FR100: each function of the table is Lean's: `lean.h` has it under that name, but for one, and with the
-    /// result that the table says ([`Counts`]); no two have one name, and what is no name of theirs has no entry.
+    /// spec 015 FR100: each function of the table is Lean's: `lean.h` has it under that name, but for one and the library's own
+    /// ([`CFn::of_library`]), and with the result that the table says ([`Counts`]); no two have one name, and what is no name of theirs
+    /// has no entry.
     #[test]
     fn the_functions_of_the_table_are_the_headers() {
         let mut seen = std::collections::BTreeSet::new();
@@ -585,7 +608,8 @@ mod tests {
             assert_eq!(CFn::of(&symbol), Some(f), "{symbol}");
             assert!(seen.insert(symbol.clone()), "{symbol} twice");
             let Some(c) = crate::c_types::in_header(&symbol) else {
-                let elsewhere = matches!(f, CFn::Math(..) | CFn::String(StringOp::ExtractFast));
+                let elsewhere = matches!(f, CFn::Math(..) | CFn::String(StringOp::ExtractFast))
+                    || f == CFn::Int(IntOp::ToNat);
                 // (C has these four since v4.36.0)
                 let newer = matches!(
                     f,
