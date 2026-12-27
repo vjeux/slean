@@ -116,8 +116,9 @@ const PLANTED: [&str; 52] = [
 ];
 
 /// What the program has that can't be compared, and why: a run that compares it, or that finds another reason, has compared nothing either.
-const NOT_COMPARED: [(&str, &str); 2] = [
+const NOT_COMPARED: [(&str, &str); 3] = [
     ("Calls.Planted.tosses", EACH_TIME),
+    ("Calls.Planted.tossesAloud", EACH_TIME),
     ("Calls.Planted.lostWay", NO_TERM),
 ];
 
@@ -230,6 +231,10 @@ pub fn check_ports(
         names.retain(|n| ports.contains(n));
         all_names.push_str(&all);
         found += names.len();
+        if names.is_empty() && !opts.filter.is_empty() {
+            // (none here: nothing to ask, and the other part may have it)
+            continue;
+        }
         let own = PLANTED.into_iter().chain(NOT_COMPARED.map(|(f, _)| f));
         let own = own.chain(SLOW_ONCE);
         names.splice(0..0, own.map(String::from));
@@ -289,6 +294,11 @@ pub fn check_ports(
         }
         sum.join(part);
     }
+    crate::run::some_are_asked(
+        "function (a module's name is no part of its own)",
+        found,
+        &opts.filter,
+    )?;
     let elsewhere = not_called(&all_names, ports, found, &opts.filter);
     let Sum {
         called,
