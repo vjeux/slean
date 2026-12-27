@@ -18,13 +18,14 @@ equal: `addMag_normal` and `shlMag_normal` say so of sums and shifts to the left
 | `Held` | `engines/slean-rt/src/nat.rs` `mag` | `a77b568b` |
 | `addMag` | `engines/slean-rt/src/nat.rs` `big_add` | `ec15f95d` |
 | `addMag`: with 1 | `engines/slean-rt/src/nat.rs` `big_succ` | `b91364f7` |
-| `natSub_below`; two words or 128 bits: `WideInts.right_mag`; else `natSub` | `engines/slean-rt/src/nat.rs` `big_sub` | `18d78098` |
+| a small first number, or a longer second one (`natSub_below`): 0; two words or 128 bits: `WideInts.right_nat`, and with no difference there `WideInts.nothing_left`; else `long_sub` | `engines/slean-rt/src/nat.rs` `big_sub` | `f2f26a77` |
+| `natSub_below`; else `natSub` | `engines/slean-rt/src/nat.rs` `long_sub` | `4df08718` |
 | `mulMag` (`Products`) | `engines/slean-rt/src/nat.rs` `big_mul` | `aadd3ab3` |
 | `andMag` | `engines/slean-rt/src/nat.rs` `big_land` | `06880fbf` |
 | `orMag` | `engines/slean-rt/src/nat.rs` `big_lor` | `0285e5fa` |
 | `xorMag` | `engines/slean-rt/src/nat.rs` `big_xor` | `6ee606f1` |
 | `shlMag` | `engines/slean-rt/src/nat.rs` `shiftl` | `8df2bf9f` |
-| `shrMag` | `engines/slean-rt/src/nat.rs` `big_shiftr` | `7dc46d80` |
+| by a number that's no word: 0; else `shrMag` | `engines/slean-rt/src/nat.rs` `big_shiftr` | `7e69a105` |
 | `Held`, with a sign | `engines/slean-rt/src/nat.rs` `integer` | `c44ab4f9` |
 | `Held`, with a sign | `engines/slean-rt/src/nat.rs` `signed_mag` | `22da33da` |
 | what `write` says are the limbs | `engines/slean-base/src/number.rs` `Natural::written` | `5d862bc9` |

@@ -114,7 +114,7 @@ def Num.toNat : Num → Nat
   | .big _ digits => magnitude digits
 
 /-- The operations on `Nat`s that are computed in words and in 128 bits, as Lean defines them, and `u64`'s and `u128`'s `checked_…` for them. (A
-difference below 0 has no answer there: `big_sub` goes on by the digits.) -/
+difference below 0 has no answer there: nothing is left then, `nothing_left`.) -/
 inductive NatOp where
   | div | mod | sub
   deriving Repr, DecidableEq
@@ -415,6 +415,61 @@ theorem right_wide_nat (op : NatOp) (x y : BitVec 128) (n : List (BitVec 64)) (h
       simp only [hz, Option.bind_some, Option.pure_def, Option.some.injEq] at h
       rw [← h, digits_magnitude, op.checked_right _ _ hz]
 
+/-- Two natural numbers' difference has no answer there only where the second one is the larger one. -/
+theorem no_difference (x y : BitVec 128) (h : inWideNat .sub (some x) (some y) = none) : x.toNat < y.toNat := by
+  simp only [inWideNat, Option.bind_eq_bind, Option.bind_some, NatOp.checked] at h
+  split at h
+  · split at h
+    · rename_i less
+      have less : x.toNat % 2 ^ 64 < y.toNat % 2 ^ 64 := by simpa [BitVec.lt_def, BitVec.toNat_setWidth] using less
+      rename_i small _
+      have small : (x ||| y).toNat < 2 ^ 64 := by
+        have h := congrArg BitVec.toNat (show (x ||| y) >>> 64 = 0 by simpa using small)
+        simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] at h
+        have : (x ||| y).toNat / 2 ^ 64 = 0 := h
+        omega
+      rw [BitVec.toNat_or] at small
+      rwa [Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.left_le_or small), Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.right_le_or small)] at less
+    · cases h
+  · split at h
+    · rename_i less
+      exact BitVec.lt_def.mp less
+    · cases h
+
+theorem magnitude_pos {m : List (BitVec 64)} (ne : m ≠ []) (top : m.getLast? ≠ some 0) : 0 < magnitude m := by
+  induction m with
+  | nil => exact absurd rfl ne
+  | cons d ds ih =>
+    rw [magnitude]
+    match ds with
+    | [] =>
+      have : d.toNat ≠ 0 := fun e => top (by rw [List.getLast?_singleton, BitVec.eq_of_toNat_eq (y := 0) e])
+      simp only [magnitude]
+      omega
+    | e :: es =>
+      have := ih (by simp) (by rwa [List.getLast?_cons_cons] at top)
+      omega
+
+/-- **Where `big_sub` has a first number in 128 bits and no difference there, nothing is left** of it, if the second one is an object that isn't below zero: that
+one is the larger, by its value or by its length. (`top`: its highest limb isn't 0.) -/
+theorem nothing_left {a : Num} {x : BitVec 128} {m : List (BitVec 64)} (hx : wideNat a = some x) (top : m.getLast? ≠ some 0)
+    (h : inWideNat .sub (wideNat a) (wideNat (.big false m)) = none) : a.toNat - (Num.big false m).toNat = 0 := by
+  have less : x.toNat < magnitude m := by
+    match hy : wideNat (.big false m) with
+    | some y =>
+      rw [hx, hy] at h
+      rw [← wideMag_toNat (show wideMag m = some y from hy)]
+      exact no_difference x y h
+    | none =>
+      match m, hy with
+      | _ :: _ :: d :: ds, _ =>
+        have above := magnitude_pos (m := d :: ds) (by simp) (by simpa [List.getLast?_cons_cons] using top)
+        have := x.isLt
+        rw [magnitude, magnitude]
+        omega
+  rw [← wideNat_toNat hx]
+  exact Nat.sub_eq_zero_of_le (Nat.le_of_lt less)
+
 /-- **Two words' product has room in 128 bits** (the kernel's `Natural::times`; its `minus` and `rest` are `NatOp.sub` and `NatOp.mod`). -/
 theorem words_product (x y : BitVec 64) : magnitude (digits (x.setWidth 128 * y.setWidth 128)) = x.toNat * y.toNat := by
   have hx := x.isLt
@@ -440,7 +495,7 @@ theorem words_sum (x y : BitVec 64) :
     simp only [magnitude, BitVec.toNat_add]
     omega
 
-/-- So by the objects (`big_div`, `big_mod`), and by the limbs of a boxed or a big number alike (`big_sub`, `big_div_exact`). -/
+/-- So by the objects (`big_div`, `big_mod`, `big_sub`), and by the limbs of a boxed or a big number alike (`big_div_exact`). -/
 theorem right_nat (op : NatOp) (a b : Num) (n : List (BitVec 64)) (h : inWideNat op (wideNat a) (wideNat b) = some n) :
     magnitude n = op.lean a.toNat b.toNat := by
   match hx : wideNat a, hy : wideNat b with
@@ -464,6 +519,7 @@ theorem wide_right (op : NatOp) (a b : List (BitVec 64)) {x y z : BitVec 128} (h
 /-- (There are such numbers: `(2^64 + 5) - 6` is computed in 128 bits, and `7 - 9` has no answer there.) -/
 example : inWideNat .sub (wideNat (.big false [5, 1])) (wideNat (.small 6)) = some [18446744073709551615, 0] := by decide
 example : inWideNat .sub (wideNat (.small 7)) (wideNat (.small 9)) = none := by decide
+example : inWideNat .sub (wideNat (.big false [7, 1])) (wideNat (.big false [0, 0, 1])) = none := by decide
 
 end WideInts
 
@@ -471,5 +527,6 @@ end WideInts
 #print axioms WideInts.right_nat
 #print axioms WideInts.right_mag
 #print axioms WideInts.wide_right
+#print axioms WideInts.nothing_left
 #print axioms WideInts.words_product
 #print axioms WideInts.words_sum

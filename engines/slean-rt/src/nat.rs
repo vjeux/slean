@@ -269,45 +269,53 @@ pub fn big_add(a: &Nat, b: &Nat) -> Nat {
 
 /// `a - b`, truncated at 0 (`lean_nat_big_sub`). As Lean, a boxed number is below any big one;
 /// big numbers are normalized except ones a crafted .olean holds.
+#[inline]
 pub fn big_sub(a: &Nat, b: &Nat) -> Nat {
-    if boxed(a) {
+    let Some((below_zero, x)) = a.parts() else {
         return Nat::small(0);
-    }
-    let (mut v, mut w) = ([0], [0]);
-    let (x, y) = (number(a, &mut v), number(b, &mut w));
-    if !x.below_zero && !y.below_zero {
-        // (that `b` is the larger one its length says mostly, or its highest limb)
-        let (n, m) = (x.limbs.len(), y.limbs.len());
-        if !y.boxed && (n < m || n == m && x.limbs.last() < y.limbs.last()) {
+    };
+    if !below_zero && x.len() <= 2 {
+        // (a longer `b` is the larger one, whatever its limbs are, as in GMP: a crafted .olean may have a highest one of 0)
+        if let Some((false, y)) = b.parts()
+            && y.len() > x.len()
+        {
             return Nat::small(0);
         }
-        // (`b` is no longer than `a` here, or a boxed one)
-        if n <= 2 {
-            let (p, q) = (wide_mag(x.limbs), wide_mag(y.limbs));
-            if let Some(d) = in_wide_nat(p, q, u64::checked_sub, u128::checked_sub) {
-                return d;
-            }
-        }
-        let mut less = false;
-        let mut write = |o: &mut [u64]| {
-            let n = try_sub_mag_into(x.limbs, y.limbs, o);
-            less = n.is_none();
-            n.unwrap_or(0)
-        };
-        let d = match n <= FEW {
-            // (worked out beside, as it's often shorter: the object is as long as what's left)
-            true => {
-                let mut room = [0; FEW];
-                let k = write(&mut room[..n]);
-                Nat::from_limbs(&room[..k])
-            }
-            false => Nat::written(n, write),
-        };
-        if !less || !y.boxed {
+        let p = wide_mag(x);
+        if let Some(d) = in_wide_nat(p, wide_nat(b), u64::checked_sub, u128::checked_sub) {
             return d;
         }
+        // (`b` is the larger one then)
+        if let Some((false, _)) = b.parts() {
+            return Nat::small(0);
+        }
+    } else {
+        let mut w = [0];
+        let y = number(b, &mut w);
+        if !below_zero && !y.below_zero {
+            return long_sub(x, y.limbs);
+        }
     }
+    // (a number below zero, or an object that's less than a boxed `b`: `unsafe` code can make them)
     sub_signed(a, b)
+}
+
+/// `x - y`, truncated at 0.
+#[inline(never)]
+fn long_sub(x: &[u64], y: &[u64]) -> Nat {
+    // (that `y` is the larger one its length says mostly, or its highest limb)
+    let n = x.len();
+    if n < y.len() || n == y.len() && x.last() < y.last() {
+        return Nat::small(0);
+    }
+    let write = |o: &mut [u64]| try_sub_mag_into(x, y, o).unwrap_or(0);
+    if n > FEW {
+        return Nat::written(n, write);
+    }
+    // (worked out beside, as it's often shorter: the object is as long as what's left)
+    let mut room = [0; FEW];
+    let k = write(&mut room[..n]);
+    Nat::from_limbs(&room[..k])
 }
 
 /// Up to this many limbs, a difference is worked out on the stack.
@@ -514,20 +522,23 @@ pub fn shiftl(a: &Nat, b: &Nat) -> Nat {
 }
 
 /// `a >>> b` (`lean_nat_big_shiftr`).
+#[inline]
 pub fn big_shiftr(a: &Nat, b: &Nat) -> Nat {
     let Some(s) = b.to_small() else {
         return Nat::small(0);
     };
-    let mut v = [0];
-    let x = number(a, &mut v);
-    let m = x.limbs;
-    if s > u32::MAX as usize {
-        if !x.below_zero && bit_length(m).saturating_sub(1) >= s {
-            slean_rt_core::object::internal_panic(b"Nat.shiftr exponent is too big");
+    apart(|| {
+        let mut v = [0];
+        let x = number(a, &mut v);
+        let m = x.limbs;
+        if s > u32::MAX as usize {
+            if !x.below_zero && bit_length(m).saturating_sub(1) >= s {
+                slean_rt_core::object::internal_panic(b"Nat.shiftr exponent is too big");
+            }
+            return Nat::small(0);
         }
-        return Nat::small(0);
-    }
-    shifted(x, m.len().saturating_sub(s / 64), |o| shr_mag_into(m, s, o))
+        shifted(x, m.len().saturating_sub(s / 64), |o| shr_mag_into(m, s, o))
+    })
 }
 
 /// `a ^ b` (`lean_nat_pow`): an exponent above `u32::MAX` aborts unless `a` is 0 or 1.
@@ -1367,6 +1378,24 @@ mod tests {
         }
     }
 
+    /// spec 010 FR2: a number whose highest limb is 0, which only a crafted module file can hold, goes by its length in a difference and in a comparison: as
+    /// GMP's `mpz_sub` and `mpz_cmp` do, which compare the sizes first, and so official Lean gives 0 here (asked with such a file).
+    #[test]
+    fn a_number_with_a_highest_limb_of_zero_goes_by_its_length() {
+        let crafted = |low: u64, n: usize| {
+            Nat::written(n + 1, |limbs| {
+                limbs[0] = low;
+                n
+            })
+        };
+        for (a, n) in [(vec![3 << 62], 2), (vec![3 << 62], 5), (vec![0, 7], 3)] {
+            let (a, b) = (Nat::from_limbs(&a), crafted(0x1122_3344_5566_7788, n));
+            assert_eq!(b.limbs().map(<[u64]>::len), Some(n));
+            assert_eq!(big_sub(&a, &b), Nat::small(0));
+            assert!(big_lt(&a, &b) && !big_le(&b, &a));
+        }
+    }
+
     /// spec 010 FR87: an object around 0 (which `unsafe` code can make: a sum with an object is one) divides as 0 does. (GMP, and with it stock Lean's
     /// runtime, ends the process there.)
     #[test]
@@ -1488,7 +1517,7 @@ mod tests {
             axioms.all(|a| ["propext", "Classical.choice", "Quot.sound"].contains(&a))
         };
         assert!(
-            theorems.len() == 6 && theorems.iter().all(standard),
+            theorems.len() == 7 && theorems.iter().all(standard),
             "{theorems:?}"
         );
         println!("{said}without room, with it: {room:?}");
