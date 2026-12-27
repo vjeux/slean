@@ -228,10 +228,12 @@ mod tests {
         let more = [&all, &of(&other, "oracle")[..]].concat();
         assert_eq!((unsaid(&all).len(), unsaid(&more).len()), (1, 0));
         git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
-        r.commit_as("d.txt", "d  e\n", "another\n\nRead by oracle.");
-        assert_eq!(unsaid(&more).len(), 1);
+        for other in ["d  e\n", "d e\r\n"] {
+            r.commit_as("d.txt", other, "another\n\nRead by oracle.");
+            assert_eq!(unsaid(&more).len(), 1, "{other:?}");
+            git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
+        }
         // an approver, too; a list that says nothing of when; and readers whom nobody knows
-        git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
         r.commit_as(
             "DIFFERENCES.md",
             "a\n",
