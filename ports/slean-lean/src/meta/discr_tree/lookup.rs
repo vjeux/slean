@@ -168,6 +168,11 @@ fn node_values<V: Value>(c: &Trie<V>, result: &mut Vec<V>) {
     }
 }
 
+/// The keys `ks[i:]` of a suffix.
+pub(crate) fn rest_of_path<'k>(ks: &'k LArray<Key>, i: &Nat) -> impl Iterator<Item = &'k Key> {
+    ks.iter().skip(i.cut().min(ks.len()))
+}
+
 /// `matchesSuffix todo ks i`: whether the terms `todo` match the keys `ks[i:]`, the rest of a path that no other pattern
 /// shares. A star takes its term there without the term's key.
 fn matches_suffix<M: KeyObjects>(
@@ -176,7 +181,7 @@ fn matches_suffix<M: KeyObjects>(
     ks: &LArray<Key>,
     i: &Nat,
 ) -> Result<bool, M::Error> {
-    for key in ks.iter().skip(i.to_small().unwrap_or(usize::MAX)) {
+    for key in rest_of_path(ks, i) {
         let Some((e, rest)) = todo.pop() else {
             return Ok(false);
         };
@@ -190,6 +195,37 @@ fn matches_suffix<M: KeyObjects>(
         }
     }
     Ok(todo.0.is_none())
+}
+
+/// `processSuffix`: whether the terms `todo`, and `skip` more before them that match anything, may unify with the keys `ks[i:]`,
+/// the rest of a path that no other pattern shares.
+fn unifies_suffix<M: KeyObjects>(
+    m: &mut M,
+    mut skip: usize,
+    mut todo: Todo<M::Expr>,
+    ks: &LArray<Key>,
+    i: &Nat,
+) -> Result<bool, M::Error> {
+    for key in rest_of_path(ks, i) {
+        if skip > 0 {
+            skip = (skip - 1).saturating_add(key_arity(key));
+            continue;
+        }
+        let Some((e, rest)) = todo.pop() else {
+            return Ok(false);
+        };
+        todo = rest;
+        let (k, e) = lookup_key(m, e, false, false)?;
+        if let K::Star = k {
+            skip = key_arity(key);
+        } else if !is_star(key) {
+            if *key != key_obj(m, &k) {
+                return Ok(false);
+            }
+            todo = todo.with_args(m, &k, e);
+        }
+    }
+    Ok(skip == 0 && todo.0.is_none())
 }
 
 /// `getMatchLoop todo c result`
@@ -371,6 +407,12 @@ fn unify_loop<M: KeyObjects, V: Value>(
     c: &Trie<V>,
     result: &mut Vec<V>,
 ) -> Result<(), M::Error> {
+    if let TrieView::Suffix { keys, i, v } = discr_trie_view(c) {
+        if unifies_suffix(m, skip, todo, keys, i)? {
+            result.push(v.clone());
+        }
+        return Ok(());
+    }
     let c = discr_trie_force(c);
     let c = discr_trie_view(&c);
     // Every child, with the terms its key takes left out (`skip` of them besides).
