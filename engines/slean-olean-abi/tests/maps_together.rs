@@ -1,13 +1,13 @@
 //! spec 012 FR17, FR18: what the maps of constants of a session's import are made with stays for others, and what they lie in goes once nobody has a
-//! map or an entry any more. (Tests of a process of their own, which take turns: each import lets go what others left, and how many regions were freed
-//! is the whole process's.)
+//! map or an entry any more. (Tests of a process of their own, which take turns: who asks for maps to go asks for all of the process, and how many
+//! regions were freed is the whole process's.)
 #![cfg(unix)]
 
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, NameApi as _};
 use slean_base::buckets::Buckets;
 use slean_base::sync::Mutex;
-use slean_olean_abi::import::{ConstMaps, Life, build_maps};
+use slean_olean_abi::import::{ConstMaps, Life, build_maps, let_go_of_maps};
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
 use slean_rt::alloc::Pages;
@@ -90,11 +90,6 @@ fn import(data: &[usize]) -> [Object; 3] {
     [private, const2mod, public]
 }
 
-/// An import of nothing, which lets go what nobody has.
-fn another_import() {
-    let_go(import(&[]));
-}
-
 fn let_go(maps: [Object; 3]) {
     // SAFETY: the test's own references.
     maps.into_iter().for_each(|m| unsafe { lean_dec(m) });
@@ -135,11 +130,11 @@ fn a_sessions_maps_go_together_once_nobody_has_an_entry() {
         unsafe {
             lean_inc(maps[i]);
             let_go(maps);
-            another_import();
+            let_go_of_maps();
             assert!(is_there(at), "somebody has map {i}");
             lean_dec(maps[i]);
         }
-        another_import();
+        let_go_of_maps();
         assert!(!is_there(at), "nobody has any of it: {i}");
     }
     for i in 0..2 {
@@ -153,7 +148,7 @@ fn a_sessions_maps_go_together_once_nobody_has_an_entry() {
             let rest = lean_ctor_get(list, 2);
             lean_inc(rest);
             let_go(maps);
-            another_import();
+            let_go_of_maps();
             assert!(is_there(at), "somebody has the rest of a list of map {i}");
             let mut l = rest;
             for n in names[..MANY - 1].iter().rev() {
@@ -163,20 +158,26 @@ fn a_sessions_maps_go_together_once_nobody_has_an_entry() {
             assert!(lean_is_scalar(l));
             lean_dec(rest);
         }
-        another_import();
+        let_go_of_maps();
         assert!(!is_there(at), "nobody has any of it: a list of map {i}");
     }
+    // (who imports again asks as well, so that a file that does so time and again has one import's maps)
+    let maps = import(&[*data]);
+    let at = memory(maps);
+    let_go(maps);
+    let_go(import(&[]));
+    assert!(!is_there(at), "another import asks, too");
     let maps = import(&[*data]);
     let at = memory(maps);
     // SAFETY: the test's own reference to a live map, the one without entries.
     unsafe { lean_mark_persistent(maps[2]) };
     let_go(maps);
-    another_import();
+    let_go_of_maps();
     assert!(is_there(at), "one of them is there for good");
 }
 
-/// spec 012 FR18: whoever goes through a list while others import, with one cell at a time, finds all of them there. (Red with the cells looked at from the
-/// first one made to the last: he goes on to one that was looked at already, and has let go of his by the time that it's looked at.)
+/// spec 012 FR18: whoever goes through a list while other sessions end, with one cell at a time, finds all of them there. (Red with the cells looked at from
+/// the first one made to the last: he goes on to one that was looked at already, and has let go of his by the time that it's looked at.)
 #[test]
 fn a_list_stays_while_somebody_goes_through_it() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
@@ -193,7 +194,7 @@ fn a_list_stays_while_somebody_goes_through_it() {
         s.spawn(|| {
             lean_initialize_thread();
             while !done.load(Ordering::Relaxed) {
-                another_import();
+                let_go_of_maps();
             }
             lean_finalize_thread();
         });

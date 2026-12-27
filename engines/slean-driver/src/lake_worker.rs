@@ -65,6 +65,13 @@ pub fn main() -> i32 {
     serve_sessions(&input, &mut out, at_once())
 }
 
+/// spec 044 OQ2: what's kept beside the session `id` goes when it's freed: what the interpreter has of it, its environment too, and then the maps of
+/// its import (spec 012 FR18).
+fn forget_session(id: u64) {
+    slean_ir::interp::forget_session(id);
+    slean_olean_abi::import::let_go_of_maps();
+}
+
 /// spec 044 FR1: sets up a process whose runs are sessions (a lake worker): Lean's runtime as `lean`
 /// sets it up, the builtin initialization once, then its reference cells frozen as the global cells
 /// every session copies on first use (FR2, FR3).
@@ -73,8 +80,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
     slean_rt::own_pid::set_idle(idle_process);
-    // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
-    slean_rt::session::on_session_end(slean_ir::interp::forget_session);
+    slean_rt::session::on_session_end(forget_session);
     // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
     // each session's constants
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
@@ -418,8 +424,7 @@ pub fn prepare_in_process_sessions() {
     slean_rt::runs::set_up(slean_lake::build::lake_workers::abandon);
     // spec 044 FR17: the imports two of the build's modules made are shared, as bases
     slean_lean::env::session_base::offer_repeated_imports(LAKE_BASES);
-    // spec 044 OQ2: the interpreter forgets a session's values and environment when it is freed
-    slean_rt::session::on_session_end(slean_ir::interp::forget_session);
+    slean_rt::session::on_session_end(forget_session);
     slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
         id: slean_rt::session::bound_session_id,
         hold: slean_rt::session::hold,

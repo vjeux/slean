@@ -1849,30 +1849,47 @@ mod tests {
 
     /// spec 044 OQ2: the session end hook runs once for a session, when it is freed: not while a
     /// task still holds it (here a second reference, as a task's binding is) after its runner
-    /// dropped its own, and soon after that.
+    /// dropped its own, and soon after that. What the session kept itself is gone by then.
     #[test]
     fn a_session_s_end_hook_runs_when_it_is_freed() {
-        static ENDED: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+        /// The sessions that the hook ran with, and whether what this test's kept was gone by then.
+        static ENDED: Mutex<Vec<(u64, bool)>> = Mutex::new(Vec::new());
+        static GONE: AtomicBool = AtomicBool::new(false);
+        #[derive(Default)]
+        struct Kept;
+        impl Drop for Kept {
+            fn drop(&mut self) {
+                GONE.store(true, Ordering::SeqCst);
+            }
+        }
+        static KEPT: SessionLocal<Kept> = SessionLocal::new();
         fn record(id: u64) {
-            ENDED.lock().unwrap().push(id);
+            ENDED
+                .lock()
+                .unwrap()
+                .push((id, GONE.load(Ordering::SeqCst)));
         }
         on_session_end(record);
-        let ended = |id: u64| ENDED.lock().unwrap().iter().filter(|&&e| e == id).count();
+        let ends = |id: u64| {
+            let all = ENDED.lock().unwrap();
+            let its = all.iter().filter(|e| e.0 == id);
+            its.map(|e| e.1).collect::<Vec<bool>>()
+        };
         // (sessions are freed in the order they end)
         let pause = || std::thread::sleep(std::time::Duration::from_millis(5));
         let (s, next) = (Session::new(), Session::new());
         let (id, after) = (s.id, next.id);
         let task = s.clone();
-        s.run(|| ()).unwrap();
+        s.run(|| drop(KEPT.get())).unwrap();
         drop(s);
         pause();
-        assert_eq!(ended(id), 0, "a task still holds the session");
+        assert_eq!(ends(id), [], "a task still holds the session");
         drop(task);
         drop(next);
-        while ended(after) == 0 {
+        while ends(after).is_empty() {
             pause();
         }
-        assert_eq!(ended(id), 1, "freed once its last holder is gone");
+        assert_eq!(ends(id), [true], "once, and after what it kept is freed");
     }
 
     /// spec 044 FR8: sessions read their own environment overrides through `IO.getEnv` without
