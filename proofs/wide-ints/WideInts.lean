@@ -2,11 +2,10 @@
 # `Int`s and `Nat`s computed in 128 bits
 
 Lean's runtime has an `Int` from 2^31 on as an object with a sign and digits to the base 2^64, and a `Nat` from 2^63 on. slean-rt computes
-with two of them in 128 bits, where they and the result have room there, and by their digits otherwise (`wide` and `in_wide`, and `wide` alone for the
-order of two `Int`s; `wide_mag`, `wide_nat` and
+with two of them in 128 bits, where they and the result have room there, and by their digits otherwise (`wide` and `in_wide`; `wide_mag`, `wide_nat` and
 `in_wide_nat`, which takes two `Nat`s that fit in words as words, in `engines/slean-rt/src/nat.rs`), and so do the kernel's numbers (`Natural` in
 `engines/slean-base/src/number.rs`). This file has those functions as they stand there, on bit vectors, and proves that
-whatever they answer is what Lean's own definition of the operation gives (`WideInts.right`, `WideInts.compares`, `WideInts.right_nat`). (Everything else is computed
+whatever they answer is what Lean's own definition of the operation gives (`WideInts.right`, `WideInts.right_nat`). (Everything else is computed
 by the digits: `proofs/big-numbers`.)
 
 **What it takes for granted:** that Rust's `i128` is 128 bits in two's complement, whose `checked_…` functions are what `Op.checked` says
@@ -366,12 +365,6 @@ theorem right (op : Op) (a b n : Num) (h : inWide op a b = some n) : n.toInt = o
       simp only [hx, hy, hz, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq] at h
       rw [← h, ofWide_toInt, checked_right op x y (wide_inside hy) hz, wide_toInt hx, wide_toInt hy]
 
-/-- **And two that have room there compare as Lean's do.** -/
-theorem compares {a b : Num} {x y} (hx : wide a = some x) (hy : wide b = some y) :
-    (x.sle y ↔ a.toInt ≤ b.toInt) ∧ (x.slt y ↔ a.toInt < b.toInt) := by
-  rw [← wide_toInt hx, ← wide_toInt hy]
-  exact ⟨BitVec.sle_iff_toInt_le, BitVec.slt_iff_toInt_lt⟩
-
 /-- (There are such numbers: `-7 / (2^64 + 5)` is computed there, and is -1.) -/
 example : (inWide .ediv (.small (-7)) (.big false [5, 1])).map Num.toInt = some (-1) := by decide
 
@@ -475,7 +468,6 @@ example : inWideNat .sub (wideNat (.small 7)) (wideNat (.small 9)) = none := by 
 end WideInts
 
 #print axioms WideInts.right
-#print axioms WideInts.compares
 #print axioms WideInts.right_nat
 #print axioms WideInts.right_mag
 #print axioms WideInts.wide_right

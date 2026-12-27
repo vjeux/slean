@@ -187,7 +187,7 @@ def right (op a b r : String) : IO Bool := do
   | "int neg" => int (fun a _ => (!a.1, a.2)) (fun a _ => -a)
   | "int cmp" => do
     let (a, b, r) := (← signed! a, ← signed! b, ← nat! r)
-    return order (intCmp a b) == r && order (compare (toInt β a) (toInt β b)) == r
+    return order (intCmpByLength a b) == r && order (compare (toInt β a) (toInt β b)) == r
   | _ => do
     let w :: a := words a | throw (.userError s!"no width: {a}")
     ofBits op (← nat! w) (" ".intercalate a) b r
