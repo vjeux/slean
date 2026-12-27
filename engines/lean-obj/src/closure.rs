@@ -106,38 +106,43 @@ pub trait MonadFamily: 'static {
 
 type BoxedFn = Box<dyn Fn(Vec<Obj>) -> Obj + Send + Sync>;
 
-/// The closure class's finalizer: drops the boxed function.
+/// The finalizer of both classes of functions ([`class`]): drops the boxed one.
 unsafe extern "C-unwind" fn finalize(p: *mut c_void) {
     // SAFETY: `p` came from `Box::into_raw` in `Closure::from_boxed`; the runtime finalizes
     // each external object once.
     drop(unsafe { Box::from_raw(p as *mut BoxedFn) });
 }
 
-fn class() -> *mut lean_external_class {
+/// The class of the external object that a boxed function is: `plain` where the function holds nothing that has to be dropped, so no Lean value either.
+fn class(plain: bool) -> *mut lean_external_class {
     struct Class(*mut lean_external_class);
     // SAFETY: the class is registered once and only read afterwards.
     unsafe impl Send for Class {}
     // SAFETY: as above.
     unsafe impl Sync for Class {}
-    static CLASS: OnceLock<Class> = OnceLock::new();
+    static CLASSES: [OnceLock<Class>; 2] = [OnceLock::new(), OnceLock::new()];
     unsafe extern "C-unwind" fn foreach(_: *mut c_void, _: *mut lean_object) {}
-    CLASS
+    CLASSES[usize::from(plain)]
         .get_or_init(|| Class(lean_register_external_class(Some(finalize), Some(foreach))))
         .0
 }
 
-/// Whether `o` is the external object that holds a Rust closure's boxed function (the first fixed
-/// argument of [`Closure::from_fn_with`]'s closures): an `Fn` shared across threads, which nothing
-/// changes once made, its Lean values being the closure's other fixed arguments (spec 044 FR19: a
-/// base's walk passes over it).
+/// Whether the function `f` holds nothing that has to be dropped: a Lean value has to be, and so does what holds one.
+fn is_plain<F>(_: &F) -> bool {
+    const { !std::mem::needs_drop::<F>() }
+}
+
+/// Whether `o` is the external object of a Rust closure's boxed function (the first fixed argument of [`Closure::from_fn_with`]'s closures) that holds plain
+/// data alone, if anything: its Lean values are the closure's other fixed arguments (spec 044 FR19: a walk passes over it). A function that holds
+/// something with drop glue may hold a Lean value there that no walk sees, or a lock.
 #[inline]
-pub fn is_function_box(o: &Obj) -> bool {
+pub fn is_plain_function(o: &Obj) -> bool {
     if o.tag() != Some(slean_rt::lean::LeanExternal) {
         return false;
     }
     // SAFETY: `o` is a live external object (its tag): its class is the word after its header.
     let cls = unsafe { (*(o.addr() as *const slean_rt::lean::lean_external_object)).m_class };
-    cls == class()
+    cls == class(true)
 }
 
 /// Runs the boxed function of the closure's fixed argument `ext` on owned `args`.
@@ -374,7 +379,8 @@ impl Closure {
     /// external object owning `f`, then the captures (each taking over one owned reference), so
     /// `lean_mark_mt` and `lean_mark_persistent` reach the captures as they do a pap's (spec 003
     /// FR13). The trampoline gets the captures and then the `arity` arguments; `f` gets them all.
-    fn from_boxed(captures: Vec<Obj>, arity: usize, f: BoxedFn) -> Closure {
+    /// `plain`: `f` holds nothing that has to be dropped ([`is_plain_function`]).
+    fn from_boxed(captures: Vec<Obj>, arity: usize, plain: bool, f: BoxedFn) -> Closure {
         let fixed = captures.len();
         let fun: *const c_void = match fixed + arity {
             1 => tramp1 as *const _,
@@ -398,7 +404,7 @@ impl Closure {
         // the external object owning `f` and the captures (each moving its owned reference into
         // the closure); the trampoline takes exactly `fixed + arity + 1` arguments.
         unsafe {
-            let ext = lean_alloc_external(class(), Box::into_raw(Box::new(f)) as *mut c_void);
+            let ext = lean_alloc_external(class(plain), Box::into_raw(Box::new(f)) as *mut c_void);
             let c = lean_alloc_closure(
                 fun as *mut c_void,
                 // fits: at most 15 captures and arguments (checked above)
@@ -448,6 +454,7 @@ impl Closure {
         Closure::from_boxed(
             captures.collect(),
             arity,
+            is_plain(&f),
             Box::new(move |mut args: Vec<Obj>| {
                 let own = args.split_off(fixed);
                 f(&mut args, own)
@@ -509,6 +516,7 @@ impl Closure {
         Closure::from_boxed(
             captures.collect(),
             arity + n + 1,
+            is_plain(&f),
             Box::new(move |mut args: Vec<Obj>| {
                 let rest = args.split_off(fixed);
                 monadic_call::<M>(&f, &mut args, rest)
@@ -553,7 +561,7 @@ impl Closure {
                 move |_: &mut [Obj], args: Vec<Obj>| f(args),
             );
         }
-        Closure::from_boxed(Vec::new(), arity, Box::new(f))
+        Closure::from_boxed(Vec::new(), arity, is_plain(&f), Box::new(f))
     }
 
     /// `pap f args`: the closure compiled Lean builds for a partial application of the compiled

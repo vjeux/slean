@@ -263,7 +263,7 @@ fn kept_in(
     kept: &mut Kept,
 ) -> Option<&'static str> {
     // (what's persistent was imported, or made by an initializer)
-    let nothing = |o: &Obj| o.rc() == 0 || lean_obj::closure::is_function_box(o);
+    let nothing = |o: &Obj| o.rc() == 0 || lean_obj::closure::is_plain_function(o);
     let parts_of = match node(given) {
         Node::Closure { .. } => parts(given),
         _ => std::slice::from_ref(given),
@@ -351,7 +351,7 @@ fn is_environment(o: &Obj) -> bool {
 fn parts(o: &Obj) -> &[Obj] {
     match node(o) {
         Node::Ctor { fields, .. } | Node::Array(fields) => fields,
-        Node::Closure { fun, fixed, .. } => crate::env::session_base::received(fun, fixed),
+        Node::Closure { fun, fixed, .. } => lean_obj::states::received(fun, fixed),
         _ => &[],
     }
 }

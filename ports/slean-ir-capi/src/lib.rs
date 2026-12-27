@@ -2566,8 +2566,6 @@ pub fn install() {
     ] {
         slean_base::scoped::note_with(note);
     }
-    // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
-    slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
     // spec 015 FR86: a closure over code compiled just in time is saved as the interpreter's own
     slean_olean_abi::live::set_closure_hook(|o| {
         // SAFETY: a live closure the compactor writes; the stub made is a new reference.
@@ -2576,7 +2574,8 @@ pub fn install() {
     });
     // spec 010 FR112: a thunk that a module's file has the value of may be a program's
     slean_olean_abi::live::set_catch(interp::caught);
-    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them
+    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them. spec 044 FR19: and the walk through what several files are to see tells
+    // what a stub's code receives from what's the interpreter's own
     lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
     slean_lean::grind::goal_fields::register_states();
 }
