@@ -371,8 +371,8 @@ theorem gcdLimb_right {w much u v : Nat} (le : v ≤ u) (lu : u < 2 ^ w) : gcdLi
     obtain ⟨_, oy, ly, sy⟩ := gcd_odd_part (w := w) (d := v) (v := 1) (by omega) lv (by decide)
     rw [gcdOdd_right ox oy (by omega) (by omega) (by omega), Nat.shiftLeft_eq, Nat.mul_comm, ← gcd_twos _ _ ox oy, ← sx, ← sy]
 
-/-- `gcd_limb`: the larger number first. (`MUCH` is 5; any other would do.) -/
-def gcdWords (w u v : Nat) : Nat := if u < v then gcdLimb w 5 v u else gcdLimb w 5 u v
+/-- `gcd_limb`: the larger number first. (`MUCH` is 2; any other would do.) -/
+def gcdWords (w u v : Nat) : Nat := if u < v then gcdLimb w 2 v u else gcdLimb w 2 u v
 
 /-- **`gcd_limb` is `Nat.gcd`.** -/
 theorem gcdWords_right {w u v : Nat} (lu : u < 2 ^ w) (lv : v < 2 ^ w) : gcdWords w u v = Nat.gcd u v := by
