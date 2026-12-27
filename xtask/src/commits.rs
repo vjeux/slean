@@ -334,12 +334,17 @@ fn readers(message: &str) -> Result<Vec<&'static str>, String> {
 /// whoever lands: a line each, the commit, who, and when and where, with tabs between. A word is for its commit, and for one with the very
 /// same change ([`change`]): another message or another commit below it asks nobody again. (Dec 26 and 27, 2026: commits landed with
 /// `Read by X` by an author who thought that X had, or would.)
+///
+/// Where they land on a Lean version's branch, `main` is where `main`'s head is, and a word for a commit there counts for the one here that adds
+/// and takes out the same lines ([`lines_alone`]), whatever stands around them: it's the change that was read, and that it's right among this
+/// version's lines is what its own checks say. The second list has those, so that whoever lands sees them.
 pub(crate) fn unsaid(
     dir: &Path,
     base: &str,
     tip: &str,
     words: &str,
-) -> Result<Vec<String>, String> {
+    main: Option<&str>,
+) -> Result<(Vec<String>, Vec<String>), String> {
     let mut said: Vec<(&str, &str)> = vec![];
     for l in words
         .lines()
@@ -354,11 +359,17 @@ pub(crate) fn unsaid(
     }
     // (a commit that this clone hasn't got has no change to compare)
     let changes: Vec<Option<String>> = said.iter().map(|(c, _)| change(dir, c).ok()).collect();
+    let on_main = |c: &str| {
+        let is_there = |main| asked(dir, &["merge-base", "--is-ancestor", c, main]).is_ok();
+        main.is_some_and(is_there)
+    };
+    let lines = |(c, _): &(&str, &str)| on_main(c).then(|| lines_alone(dir, c).ok()).flatten();
+    let mains: Vec<Option<String>> = said.iter().map(lines).collect();
     let range = format!("{base}..{tip}");
-    let mut unsaid = vec![];
+    let (mut unsaid, mut by_mains) = (vec![], vec![]);
     for commit in asked(dir, &["log", "--no-merges", "--format=%H", &range])?.lines() {
         let message = asked(dir, &["log", "-1", "--format=%B", commit])?;
-        let own = change(dir, commit)?;
+        let (own, own_lines) = (change(dir, commit)?, lines_alone(dir, commit)?);
         let approved = message.lines().filter_map(|l| l.strip_prefix(APPROVED));
         let approved = approved.map(|l| {
             l.split([',', ':'])
@@ -373,22 +384,42 @@ pub(crate) fn unsaid(
             let is_theirs = |((c, w), theirs): (&(&str, &str), &Option<String>)| {
                 *w == who && (commit.starts_with(c) || theirs.as_ref() == Some(&own))
             };
-            if !said.iter().zip(&changes).any(is_theirs) {
-                let short = &commit[..12];
-                unsaid.push(format!(
+            if said.iter().zip(&changes).any(is_theirs) {
+                continue;
+            }
+            let short = &commit[..12];
+            let is_mains = |((_, w), theirs): &(&(&str, &str), &Option<String>)| {
+                *w == who && theirs.as_ref() == Some(&own_lines)
+            };
+            match said.iter().zip(&mains).find(is_mains) {
+                Some(((of, _), _)) => by_mains.push(format!(
+                    "{short}: `{who}` {what} as `main`'s {of}, with other lines around the same ones"
+                )),
+                None => unsaid.push(format!(
                     "{short} says that `{who}` {what}, and there's no word of theirs"
-                ));
+                )),
             }
         }
     }
-    Ok(unsaid)
+    Ok((unsaid, by_mains))
 }
 
 /// What `commit` changes, whatever its message says and wherever it stands: its patch without the files' hashes and the places of the lines.
 /// White space counts: in a Lean file it can be all that a test is about. (`git patch-id --verbatim` says the same, from git 2.39 on.)
 fn change(dir: &Path, commit: &str) -> Result<String, String> {
+    patch(dir, commit, &[])
+}
+
+/// The lines that `commit` adds and takes out, file by file and in their order, without those around them.
+fn lines_alone(dir: &Path, commit: &str) -> Result<String, String> {
+    patch(dir, commit, &["-U0"])
+}
+
+/// `commit`'s patch by git's options `with`, without the files' hashes and the places of the lines.
+fn patch(dir: &Path, commit: &str, with: &[&str]) -> Result<String, String> {
     // (whole, of a file that's no text, too)
-    let patch = asked(dir, &["show", "--format=", "--binary", commit])?;
+    let show = [&["show", "--format=", "--binary"], with, &[commit]].concat();
+    let patch = asked(dir, &show)?;
     // (a line of a file has a sign or a space before it, and may end in `\r`)
     let lines = patch.split('\n').map(|l| match l.starts_with("@@ ") {
         true => "@@",

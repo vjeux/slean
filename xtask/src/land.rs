@@ -16,7 +16,7 @@ pub const USAGE: &str = "  land --words FILE [--branch lean-<version>] [--checke
       from which this one differs in documentation alone.
       --words: what readers and approvers have themselves told whoever lands, a line each: the commit that they mean, who, and when and
       where, with tabs between. A commit whose message says `Read by X` or `Difference-Approved: X` lands with a line of X's for it, or for
-      one with the very same change.
+      one with the very same change; on a version's branch also for one on main that adds and takes out the same lines among others.
 ";
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -31,7 +31,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "land: --words FILE: what readers and approvers have said themselves (spec 004 FR79)",
     )?;
     let words = std::fs::read_to_string(words).map_err(|e| format!("{words}: {e}"))?;
-    let unsaid = crate::commits::unsaid(&dir, &there(branch), "HEAD", &words)?;
+    let main = there("main");
+    let main = (branch != "main").then_some(&main[..]);
+    let (unsaid, by_mains) = crate::commits::unsaid(&dir, &there(branch), "HEAD", &words, main)?;
+    for said in by_mains {
+        println!("land: {said}");
+    }
     if !unsaid.is_empty() {
         return Err(format!("land: nothing pushed: {}", unsaid.join("\n  ")));
     }
@@ -199,7 +204,10 @@ mod tests {
         let r = Repo::new("words");
         let w = r.dir();
         let base = git(&w, &["rev-parse", "HEAD"]);
-        let unsaid = |words: &str| crate::commits::unsaid(&w, &base, "HEAD", words).unwrap();
+        let unsaid = |words: &str| {
+            let (unsaid, _) = crate::commits::unsaid(&w, &base, "HEAD", words, None).unwrap();
+            unsaid
+        };
         let said = "a change that the oracle found\n\nRead by runtime (the proof;\nnot the numbers), by olean/db and tactics, who held it against 1,024.5 others: none of \\
                     the runtime's differ; and by elaborator core. Not read by frontend: `by hand`.\nBy oracle: all of it.\n\nWhat IR says of it.";
         r.commit_as("c.txt", "c\n", said);
@@ -245,16 +253,47 @@ mod tests {
             missing.len() == 1 && missing[0].contains("`coordinator` approved"),
             "{missing:?}"
         );
-        assert!(crate::commits::unsaid(&w, &base, "HEAD", "12345678 oracle\n").is_err());
+        assert!(crate::commits::unsaid(&w, &base, "HEAD", "12345678 oracle\n", None).is_err());
         for (who, says) in [
             ("somebody", "begins with nobody"),
             ("oracle and by perf-all", "`by perf-all`: nobody"),
         ] {
             git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
             r.commit_as("e.txt", "e\n", &format!("a change\n\nRead by {who}."));
-            let e = crate::commits::unsaid(&w, &base, "HEAD", &all).unwrap_err();
+            let e = crate::commits::unsaid(&w, &base, "HEAD", &all, None).unwrap_err();
             assert!(e.contains(says), "{e}");
         }
+    }
+
+    /// spec 004 FR79: on a version's branch a word for `main`'s commit counts for the one that adds and takes out the same lines among others, and is
+    /// told; not for one with another line, not on `main`, and not a word for a commit that isn't there.
+    #[test]
+    fn a_word_for_mains_commit_counts_on_a_version() {
+        let r = Repo::new("versions-words");
+        let w = r.dir();
+        let of = |around: &str, line: &str| format!("{around}\na\nb\n{line}\nc\n{around}\n");
+        let base = git(&w, &["rev-parse", "HEAD"]);
+        r.commit("f.txt", &of("main's", "old"), "the file");
+        r.commit_as("f.txt", &of("main's", "new"), "new\n\nRead by oracle.");
+        let mains = git(&w, &["rev-parse", "HEAD"]);
+        let word = format!("{mains}\toracle\tDec 27, a message\n");
+        git(&w, &["checkout", "-q", "--detach", &base]);
+        // (the version's file has another line right beside the change)
+        let here = |line: &str| of("main's", line).replace("b\n", "another\n");
+        r.commit("f.txt", &here("old"), "the version's file");
+        let base = git(&w, &["rev-parse", "HEAD"]);
+        let unsaid = |words: &str, main| crate::commits::unsaid(&w, &base, "HEAD", words, main);
+        r.commit_as("f.txt", &here("new"), "new\n\nRead by oracle.");
+        let (left, by_mains) = unsaid(&word, Some(&mains)).unwrap();
+        assert!(left.is_empty() && by_mains.len() == 1, "{left:?}");
+        assert!(by_mains[0].contains(&mains), "{by_mains:?}");
+        assert_eq!(unsaid(&word, None).unwrap().0.len(), 1);
+        assert_eq!(unsaid(&word, Some(&base)).unwrap().0.len(), 1);
+        let others = word.replace("oracle", "runtime");
+        assert_eq!(unsaid(&others, Some(&mains)).unwrap().0.len(), 1);
+        git(&w, &["reset", "-q", "--hard", &base]);
+        r.commit_as("f.txt", &here("newer"), "new\n\nRead by oracle.");
+        assert_eq!(unsaid(&word, Some(&mains)).unwrap().0.len(), 1);
     }
 
     /// spec 004 FR79: a version's branch holds `main`, so its head would be a fast-forward of `main`'s; it's another Lean's.
