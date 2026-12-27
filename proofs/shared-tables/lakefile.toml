@@ -1,0 +1,6 @@
+name = "shared-tables"
+defaultTargets = ["SharedTables"]
+
+# A file's tables of `simp`'s lemmas and of the instances, made from another file's (spec 012 FR5).
+[[lean_lib]]
+name = "SharedTables"

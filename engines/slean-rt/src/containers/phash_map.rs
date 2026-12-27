@@ -598,6 +598,188 @@ impl<K: Key> KeyOps for AllOthers<K> {
     }
 }
 
+/// Where a key stands among those that a map got: which insert was the one that it's there by ([`exchanged`]).
+pub type Turn = (u32, u32);
+
+/// What becomes of a key ([`exchanged`]).
+pub struct Change {
+    pub hash: u64,
+    pub key: Obj,
+    pub turn: Turn,
+    /// Its value, or none if the map has no such key any more.
+    pub value: Option<Obj>,
+}
+
+/// The digits of a hash, that of the first node first.
+fn digits(h: u64) -> u64 {
+    (0..MAX_DEPTH as u32).fold(0, |all, d| all << SHIFT | (h >> (SHIFT * d) & MASK))
+}
+
+/// spec 012 FR5: the map `old` with these `changes`: the one that Lean's inserts of the keys that are there then make, one after the other.
+///
+/// Where nothing is taken out, a node is what its keys say, whenever each of them came: one key is an entry; two or three are a collision
+/// node, in the order of their turns; more are a node of entries, down to the depth where nodes aren't split any more. So every node that
+/// no changed key goes through is `old`'s own. `known` says the hash and the turn of a key of `old`'s that isn't among the changes.
+pub fn exchanged(
+    old: &Obj,
+    mut changes: Vec<Change>,
+    eq: &dyn Fn(&Obj, &Obj) -> bool,
+    known: &dyn Fn(&Obj) -> (u64, Turn),
+) -> Obj {
+    if changes.is_empty() {
+        return old.clone();
+    }
+    // order: keys with the same digits are put in the order of their turns, each once
+    changes.sort_unstable_by_key(|c| digits(c.hash));
+    Exchange { eq, known }.entries(old, &changes, 1)
+}
+
+/// The empty map.
+pub fn empty_map() -> Obj {
+    shared_empty()
+}
+
+/// The value of the key with the hash `h` that `is` one of the map's.
+pub fn find_by(root: &Obj, h: u64, is: impl FnMut(&Obj) -> bool) -> Option<&Obj> {
+    find_entry_by(root, h, is).map(|(_, v)| v)
+}
+
+/// For each first two digits of a hash whether the keys with these stand in one list, in the first two nodes of the map. (Others that share a
+/// list have three digits in common, or more.)
+pub fn lists_at_the_top(root: &Obj) -> Vec<bool> {
+    let mut lists = vec![false; BRANCHING * BRANCHING];
+    let is_list = |e: &Obj| matches!(entry_ref_of(e), EntryRef::Ref(n) if n.tag() == Some(1));
+    let NodeRef::Entries(es) = node(root) else {
+        return vec![true; lists.len()];
+    };
+    for (first, e) in es.iter().enumerate() {
+        let below = match entry_ref_of(e) {
+            EntryRef::Ref(n) => match node(n) {
+                NodeRef::Entries(es) => Some(es),
+                NodeRef::Collision(..) => None,
+            },
+            _ => continue,
+        };
+        for second in 0..BRANCHING {
+            let here = below.is_none_or(|es| is_list(at(es, second)));
+            lists[second << SHIFT | first] = here;
+        }
+    }
+    lists
+}
+
+struct Exchange<'a> {
+    eq: &'a dyn Fn(&Obj, &Obj) -> bool,
+    known: &'a dyn Fn(&Obj) -> (u64, Turn),
+}
+
+impl Exchange<'_> {
+    /// The node of entries `old`, at `depth`, with these changes.
+    fn entries(&self, old: &Obj, mut changes: &[Change], depth: usize) -> Obj {
+        let NodeRef::Entries(es) = node(old) else {
+            unreachable!("a node of entries");
+        };
+        let shift = SHIFT * (depth as u32 - 1);
+        let mut slots = es.as_slice().to_vec();
+        while let Some(first) = changes.first() {
+            let j = slot(first.hash >> shift);
+            let here = |c: &&Change| slot(c.hash >> shift) == j;
+            let (its, others) = changes.split_at(changes.iter().take_while(here).count());
+            slots[j] = self.slot(&slots[j], its, depth + 1);
+            changes = others;
+        }
+        Obj::new_ctor(0, [LArray::from_vec(slots).into_obj()], 0).finish()
+    }
+
+    /// The slot `old` with these changes. A node below it is at `depth`.
+    fn slot(&self, old: &Obj, changes: &[Change], depth: usize) -> Obj {
+        let split = |n: usize| n >= MAX_COLLISIONS && depth < MAX_DEPTH;
+        let new = |c: &Change| Change {
+            hash: c.hash,
+            key: c.key.clone(),
+            turn: c.turn,
+            value: c.value.clone(),
+        };
+        let mut items: Vec<Change> = Vec::new();
+        let mut there = |k: &Obj, v: &Obj| {
+            if let Some(c) = changes.iter().find(|c| (self.eq)(&c.key, k)) {
+                return items.extend(c.value.is_some().then(|| new(c)));
+            }
+            let (hash, turn) = (self.known)(k);
+            let (key, value) = (k.clone(), Some(v.clone()));
+            items.push(Change {
+                hash,
+                key,
+                turn,
+                value,
+            });
+        };
+        match entry_ref_of(old) {
+            EntryRef::Null if split(changes.len()) && changes.iter().all(|c| c.value.is_some()) => {
+                return entry_ref(self.entries(&shared_empty(), changes, depth));
+            }
+            EntryRef::Null => {}
+            EntryRef::Entry(k, v) => there(k, v),
+            EntryRef::Ref(n) if n.tag() == Some(0) => {
+                let made = self.entries(n, changes, depth);
+                if !has_few(&made) {
+                    return entry_ref(made);
+                }
+                // (few are left, and those are a list)
+                foldl_aux(&made, (), &mut |(), k: &Obj, v: &Obj| there(k, v));
+                return self.list(items);
+            }
+            EntryRef::Ref(n) => foldl_aux(n, (), &mut |(), k: &Obj, v: &Obj| there(k, v)),
+        }
+        let is_there =
+            |c: &Change, items: &[Change]| items.iter().any(|i| (self.eq)(&i.key, &c.key));
+        for c in changes.iter().filter(|c| c.value.is_some()) {
+            if !is_there(c, &items) {
+                items.push(new(c));
+            }
+        }
+        if split(items.len()) {
+            // order: as in `exchanged`
+            items.sort_unstable_by_key(|c| digits(c.hash));
+            return entry_ref(self.entries(&shared_empty(), &items, depth));
+        }
+        self.list(items)
+    }
+
+    /// The slot with these keys alone, each with a value.
+    fn list(&self, mut items: Vec<Change>) -> Obj {
+        // order: no two keys have one turn
+        items.sort_unstable_by_key(|c| c.turn);
+        let pair = |c: Change| Some((c.key, c.value?));
+        let (mut ks, mut vs): (Vec<Obj>, Vec<Obj>) = items.into_iter().filter_map(pair).unzip();
+        match ks.len() {
+            0 => null(),
+            1 => entry(ks.swap_remove(0), vs.swap_remove(0)),
+            _ => {
+                let arrays = [ks, vs].map(|a| LArray::from_vec(a).into_obj());
+                entry_ref(Obj::new_ctor(1, arrays, 0).finish())
+            }
+        }
+    }
+}
+
+/// Whether the node of entries `n` has so few keys that Lean's inserts leave a list of them.
+fn has_few(n: &Obj) -> bool {
+    let NodeRef::Entries(es) = node(n) else {
+        return true;
+    };
+    let keys = |e: &Obj| match entry_ref_of(e) {
+        EntryRef::Null => 0,
+        EntryRef::Entry(..) => 1,
+        EntryRef::Ref(n) => match node(n) {
+            NodeRef::Collision(ks, _) => ks.len(),
+            NodeRef::Entries(_) => MAX_COLLISIONS,
+        },
+    };
+    let add = |n: usize, e: &Obj| (n + keys(e) < MAX_COLLISIONS).then(|| n + keys(e));
+    es.iter().try_fold(0, add).is_some()
+}
+
 pub(crate) fn erase_obj<K: Key>(root: Obj, k: &K) -> Obj {
     erase_aux(&Static::<K>::OPS, root, k.key_hash(), k.as_obj())
 }
@@ -759,5 +941,89 @@ pub mod raw {
     /// `foldlMAux` in `Id`: entries in slot order, children recursively, collision pairs in order.
     pub fn foldl<A>(n: &Obj, init: A, mut f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
         foldl_aux::<Obj, Obj, A>(n, init, &mut f)
+    }
+}
+
+#[cfg(test)]
+mod exchange_tests {
+    use super::*;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use slean_base::random::Random;
+
+    fn name(n: usize) -> Name {
+        Name::num(Name::anonymous(), lean_obj::Nat::small(n))
+    }
+
+    /// spec 012 FR5: whatever keys a map has, and whatever map it's made from, it's the one that Lean's inserts make one after the other, object by
+    /// object. `h` leaves few digits, so that many keys go the same way, down to where nodes aren't split any more.
+    #[test]
+    fn an_exchanged_map_is_the_one_that_inserts_make() {
+        let mut random = Random::new(3);
+        for round in 0..3000 {
+            let few = [1, 3, 7, u64::MAX][round % 4];
+            let all: Vec<(Name, u64)> = (0..60)
+                .map(|n| (name(n), name(n).key_hash() & (few << 25 | few)))
+                .collect();
+            let hash = |k: &Obj| all.iter().find(|(n, _)| n.as_obj().ptr_eq(k)).unwrap().1;
+            struct Ops<'a>(&'a dyn Fn(&Obj) -> u64);
+            impl KeyOps for Ops<'_> {
+                fn hash(&self, k: &Obj) -> u64 {
+                    (self.0)(k)
+                }
+                fn eq(&self, a: &Obj, b: &Obj) -> bool {
+                    a.ptr_eq(b)
+                }
+            }
+            let mut list = |most: usize| {
+                let mut left: Vec<usize> = (0..60).collect();
+                let n = random.below(most);
+                (0..n)
+                    .map(|_| left.swap_remove(random.below(left.len())))
+                    .collect::<Vec<_>>()
+            };
+            let (a, b) = (list(60), list([5, 60][round % 2]));
+            let value = |n: usize| Obj::boxed(n);
+            let leans = |l: &[usize]| {
+                l.iter().fold(empty_entries(), |m, &n| {
+                    let (k, h) = &all[n];
+                    insert_aux(&Ops(&hash), m, *h, 1, k.clone().into_obj(), value(n))
+                })
+            };
+            let turn = |n: usize| b.iter().position(|&m| m == n).map(|t| (t as u32, 0));
+            let number = |k: &Obj| all.iter().position(|(n, _)| n.as_obj().ptr_eq(k)).unwrap();
+            let old = leans(&a);
+            // those that only one of the two has, and those that aren't in one order with another key of the same list
+            let lists = lists_at_the_top(&old);
+            let same = |n: usize, m: usize| {
+                all[n].1 & 0x7fff == all[m].1 & 0x7fff
+                    || lists[all[n].1 as usize & 0x3ff] && all[n].1 & 0x1f == all[m].1 & 0x1f
+            };
+            let before = |l: &[usize], n: usize, m: usize| {
+                Some(l.iter().position(|x| *x == n)? < l.iter().position(|x| *x == m)?)
+            };
+            let turned = |n: usize| {
+                (0..60).any(|m| {
+                    same(n, m)
+                        && before(&a, n, m)
+                            .zip(before(&b, n, m))
+                            .is_some_and(|(x, y)| x != y)
+                })
+            };
+            let changed = (0..60)
+                .filter(|&n| a.contains(&n) != b.contains(&n) || (b.contains(&n) && turned(n)));
+            let changes = changed.map(|n| Change {
+                hash: all[n].1,
+                key: all[n].0.clone().into_obj(),
+                turn: turn(n).unwrap_or((0, 0)),
+                value: b.contains(&n).then(|| value(n)),
+            });
+            let known = |k: &Obj| (hash(k), turn(number(k)).expect("a key that stays"));
+            let made = exchanged(&old, changes.collect(), &|a, b| a.ptr_eq(b), &known);
+            let fp = |o: &Obj| lean_obj::graph::Walk::new(1 << 20).fingerprint(o);
+            assert!(
+                fp(&made).is_some() && fp(&made) == fp(&leans(&b)),
+                "round {round}: {a:?} {b:?}"
+            );
+        }
     }
 }

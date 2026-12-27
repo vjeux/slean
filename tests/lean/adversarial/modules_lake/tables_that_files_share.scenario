@@ -1,0 +1,176 @@
+Files of one build import the same modules in another order each, or some of them, so that most of their `simp` lemmas and
+instances have the same symbol and stand in another order in each file. slean makes a symbol's tree once for all files with the
+same entries for it (spec 012 FR5), and every file must have the very table that its own import makes: each symbol where a walk
+over the table finds it, each lemma where it stands in its tree, with the names, those to unfold and those that are erased. Among
+them: one lemma in two modules (the later one takes its place), a lemma `← h` in a file that has `h` too, before it or after it,
+symbols that share a slot of the table, scoped lemmas and instances, and lemmas that a file takes back.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Base"
+
+[[lean_lib]]
+name = "Lemmas"
+globs = ["Lemmas.+"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Base.lean
+import Lean
+open Lean Meta
+
+opaque f : Nat → Nat
+opaque g : Nat → Nat → Nat
+opaque k : Nat → Nat
+axiom fg (a : Nat) : f a = g a a
+axiom gk (a b : Nat) : g a b = k a
+axiom fk (a : Nat) : f a = k a
+axiom kk (a : Nat) : k (k a) = k a
+opaque p : Nat → Nat
+opaque q : Nat → Nat
+axiom pq (a : Nat) : p a = q a
+
+class Has (α : Type) where
+  n : Nat
+
+@[reducible] def low : Has Nat := ⟨1⟩
+
+/-- A thousand symbols: many of the table's slots have two of them, some three. -/
+macro "symbols% " n:num : command => do
+  let ids := (Array.range n.getNat).map fun i => mkIdent (.mkSimple s!"s{i}")
+  let axioms := ids.map fun i => mkIdent (i.getId.str "eq")
+  return ⟨mkNullNode (← (ids.zip axioms).mapM fun (i, a) => do
+    return mkNullNode #[← `(opaque $i : Nat → Nat), ← `(axiom $a (a : Nat) : $i a = k a)])⟩
+symbols% 1000
+
+/-- `attribute [simp]` for those of `lo` to `hi`, each `step`th. -/
+macro "simps% " lo:num hi:num step:num : command => do
+  let lo := lo.getNat
+  let ids := (Array.range ((hi.getNat - lo) / step.getNat)).map fun i =>
+    mkIdent ((Name.mkSimple s!"s{lo + i * step.getNat}").str "eq")
+  `(attribute [simp] $ids*)
+
+/-- A lemma as its text: its name and way, its proof and its number. -/
+def shown (t : SimpTheorem) : String :=
+  let way := match t.origin with | .decl n p i => s!"{n} {p} {i}" | o => s!"{o.key}"
+  s!"{way} {t.proof} {t.priority} {t.perm} {t.rfl}"
+
+/-- A pattern's keys as their text. -/
+def path (keys : Array DiscrTree.Key) : String := "·".intercalate (keys.toList.map fun k => toString k.format)
+
+/-- All that a walk over the two tables meets, in the order in which it does. -/
+def tables : MetaM (Array String) := do
+  let env ← getEnv
+  let s := simpExtension.getState env
+  let mut out := #[]
+  for (what, tree) in [("pre", s.pre), ("post", s.post)] do
+    out := tree.fold (init := out) fun out keys t => out.push s!"{what} {path keys}: {shown t}"
+  out := s.lemmaNames.fold (init := out) fun out o => out.push s!"name {o.key} {o.converse.map (·.key)}"
+  out := s.toUnfold.fold (init := out) fun out n => out.push s!"unfold {n}"
+  out := s.toUnfoldThms.foldl (init := out) fun out n ts => out.push s!"by {n} {ts}"
+  out := s.erased.fold (init := out) fun out o => out.push s!"erased {o.key}"
+  let i := instanceExtension.getState env
+  out := i.discrTree.fold (init := out) fun out keys e =>
+    out.push s!"instance {path keys}: {e.val} {e.priority} {e.globalName?} {e.synthOrder}"
+  out := i.instanceNames.foldl (init := out) fun out n e => out.push s!"named {n} {e.val}"
+  return i.erased.fold (init := out) fun out n => out.push s!"erased {n}"
+
+/-- What they hash to in this order and in any, how many there are, and those of this workspace's own symbols. -/
+elab "tables%" : command => Elab.Command.liftTermElabM do
+  let all ← tables
+  let sum := all.foldl (fun n s => (n + s.hash.toNat) % 2 ^ 64) 0
+  let own := all.filter fun s => ["pre f", "pre g", "pre k", "post f·", "post g·", "post k·", "post p·", "post q·", "instance Has·"].any (·.isPrefixOf s)
+  logInfo m!"{all.size} of {hash all.toList}, in any order {sum}\n{"\n".intercalate own.toList}"
+--! file Lemmas/A.lean
+import Base
+attribute [simp] fg gk
+simps% 0 400 1
+attribute [instance 200] low
+instance one : Has Nat := ⟨2⟩
+--! file Lemmas/B.lean
+import Base
+attribute [simp] fk pq
+attribute [simp high] kk
+simps% 300 900 2
+instance two : Has Nat := ⟨3⟩
+instance ofOption {α : Type} [Has α] : Has (Option α) := ⟨Has.n α + 1⟩
+--! file Lemmas/C.lean
+import Base
+attribute [simp ←] pq
+attribute [simp low] fg
+simps% 0 999 3
+@[simp] def doubled (n : Nat) : Nat := f (f n)
+@[simp] def upTo : Nat → Nat
+  | 0 => 0
+  | n + 1 => upTo n + 1
+attribute [instance] low
+--! file Lemmas/D.lean
+import Lemmas.A
+namespace Within
+attribute [scoped simp] fk
+scoped instance three : Has Nat := ⟨4⟩
+end Within
+attribute [simp ↓] gk
+simps% 500 520 1
+instance ofList {α : Type} [Has α] : Has (List α) := ⟨Has.n α + 2⟩
+--! file Adv/InOrder.lean
+import Lemmas.A
+import Lemmas.B
+import Lemmas.C
+import Lemmas.D
+tables%
+example (a : Nat) (h : p a = 0) : q a = 0 := by simp; exact h
+#eval Has.n (Option Nat)
+--! file Adv/Turned.lean
+import Lemmas.D
+import Lemmas.C
+import Lemmas.B
+import Lemmas.A
+tables%
+example (a : Nat) (h : q a = 0) : p a = 0 := by simp; exact h
+#eval Has.n (Option Nat)
+--! file Adv/OfTwo.lean
+import Lemmas.B
+import Lemmas.A
+tables%
+#eval Has.n Nat
+--! file Adv/OfTheOtherTwo.lean
+import Lemmas.C
+import Lemmas.B
+tables%
+attribute [-simp] fk
+attribute [-instance] two
+tables%
+attribute [simp] fk
+#eval Has.n Nat
+--! file Adv/Scoped.lean
+import Lemmas.B
+import Lemmas.D
+tables%
+open Within
+tables%
+#eval Has.n Nat
+--! file Adv/Again.lean
+import Lemmas.A
+import Lemmas.B
+import Lemmas.C
+import Lemmas.D
+attribute [-simp] fg gk
+tables%
+example (a : Nat) : f a = k a := by first | simp | exact fk a
+example (a : Nat) (h : p a = 0) : q a = 0 := by simp; exact h
+--! file Adv/Above.lean
+import Adv.Turned
+import Lemmas.C
+@[simp] theorem f_f (a : Nat) : f (f a) = k (k a) := by rw [fk, fk]
+tables%
+--! step one lemma less in the middle
+--! edit Lemmas/B.lean: attribute [simp] fk pq ==> attribute [simp] fg pq
+--! step another order of the first two
+--! edit Adv/InOrder.lean: import Lemmas.A\nimport Lemmas.B ==> import Lemmas.B\nimport Lemmas.A
+--! step an instance that is gone
+--! edit Lemmas/A.lean: instance one : Has Nat := ⟨2⟩ ==> def one : Has Nat := ⟨2⟩

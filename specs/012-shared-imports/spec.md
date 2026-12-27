@@ -34,7 +34,7 @@ It's built in steps (the last part of the requirements), and each step makes bui
 ### What a question gets
 
 - **FR4 — A question gets Lean's answer in Lean's order.** Whatever Lean code or slean's own asks of the environment, the answer and the order of its parts MUST be those that Lean gives for this file's import. What's made only because a command asks for it MUST NOT count into that command's heartbeats: Lean's import made it before the first command. That includes a name that several modules declare (3,324 of 1.5 million names in a sample of quantum-topology): it's settled as Lean's import settles it, by the places of the modules that hold it (spec 011 FR31).
-- **FR5 — Tables of patterns are shared.** The tables that find entries by the shape of a term (`simp` lemmas, instances and those built like them) keep their entries by the symbol that a pattern begins with, a tree for each symbol. Files whose visible entries for a symbol are the same, in the same order, MUST share that symbol's tree. The table that a file gets MUST be the very one that Lean's import makes, object for object, so that nobody who reads it has to know that it's shared: not `simp`, not a tactic of a package, not a library with machine code. An entry that takes another one out (a lemma `← h` takes out `h`), and one that replaces another it's equal to, MUST act as they do when this file's entries are put into an empty table, one after the other.
+- **FR5 — A file goes on from another file's table.** The tables that find entries by the shape of a term (`simp` lemmas, instances and those built like them) are trees of the patterns' keys and maps of names. A file MUST take the table of the running file that's most like it, and make only what's different there: the lists of entries, the names and the first keys that aren't the same in both, and the nodes above these. The table that it gets MUST be the very one that Lean's import makes, object for object, so that nobody who reads it has to know: not `simp`, not a tactic of a package, not a library with machine code. A process that has one file alone has nobody to share with, and makes its tables as Lean does. An entry that takes another one out (a lemma `← h` takes out `h`), and one that replaces another it's equal to, MUST act as they do when this file's entries are put into an empty table, one after the other.
 - **FR6 — Constants are shared.** A name MUST lead to its constant through the build's index, with no map made for a file. A file's own constants stay in a map of its own.
 - **FR17 — Which names modules share is found once.** Whether two modules have a name in common MUST be found once for a build, when the second of them is first imported, and be known by the arrays that the names lie in, never by what a module is called (FR12). An import MUST make its maps of constants with no name looked up on the way: what its own modules share is settled last, in their order, as Lean's import settles it (FR4), and the maps MUST be Lean's own, bucket for bucket and entry for entry. Once a program has freed a module (spec 003 FR17), what's known of any module's names MUST NOT be read again: each import finds out for itself. (The first part of step 4: the index that says who else has a name is the one that will lead it to its constant.)
 - **FR18 — An import's maps lie together and go together.** The maps of constants that an import makes for its session MUST lie in memory of their own, and go back to the system in one piece once nobody has a map or an entry of one any more (Lean code may keep the rest of a list that it goes through); while somebody has one, all of them MUST stay. Only the objects' own counts say so: no time, no number and no size. Nothing of them is freed by itself, and no name and no constant is read for it (FR3). (Freed cell by cell they took longer than to be made: some 250 ms of the 3.2 s that a module over Mathlib takes. Lean's own reference counts are all that's needed, since every cell and every array has one. The next import of the process looks whether there are such, so the last ones stay until the process ends.)
@@ -51,9 +51,9 @@ It's built in steps (the last part of the requirements), and each step makes bui
 
 ### Showing it
 
-- **FR14 — Each step has its proof.** Each of FR2, FR4, FR5, FR6 and FR7 MUST come with a theorem on Lean's three standard axioms, tied to the code as spec 006 FR19 asks. The one for FR5: putting all entries into an empty table in their order gives the same table as putting each symbol's entries into a tree of their own, in that order, and then the symbols into the table in the order of their last entries. (Where two symbols share a slot of the table, the one that an entry touches goes to its end.)
+- **FR14 — Each step has its proof.** Each of FR2, FR4, FR5, FR6 and FR7 MUST come with a theorem on Lean's three standard axioms, tied to the code as spec 006 FR19 asks. The one for FR5: a node of such a table goes by the entries below it alone, those with the same keys in their order, whoever put them in when; so the nodes of another file's table, with those made anew on the way to every entry that differs, are the table that Lean's import makes.
 - **FR15 — What an import costs is gated.** *(review)* `perf` MUST hold a limit for the instructions and the memory of three imports: `import Lean`, `import Mathlib`, and a file with the 29 modules of Mathlib that quantum-topology's middle module imports. (These need no other project than Mathlib on the machine that asks.) A step MUST show, on whole builds, that it makes them faster or smaller; one that a whole build doesn't show isn't kept for speed's sake.
-- **FR16 — What a build shares has a limit.** What a build keeps for its files MUST stay below a limit that goes by the machine's memory. Past it a file MUST make for itself what's missing, with the same answers.
+- **FR16 — What files share goes with them.** What a build makes for its files MUST be held by those files' sessions alone, and go when none of them has it any more. Nothing of it MAY have a limit, a time or a number that says how long it stays. What the build knows of a module's own content (which entry goes where) MAY stay as long as that module's objects. Nothing that files share MAY lead into a module that one of them doesn't import: a program may free that one and write over its file (spec 003 FR17).
 
 ### The steps
 
@@ -61,7 +61,7 @@ The samples are of 1,225 modules of quantum-topology on Lean 4.33.1 with 174 thr
 
 | Step | What changes | Requirement | Today | After |
 |---|---|---|--:|--:|
-| 1 | `simp` lemmas and instances: a tree for each symbol, shared by the files that have the same entries for it; the sets of their names made in one go | FR5, FR16 | 397 s | to be measured |
+| 1 | `simp` lemmas and instances: a file goes on from the table of the running file that's most like it | FR5, FR16 | 397 s | to be measured |
 | 2 | Each parser's, macro's and elaborator's value is made once for the build | FR8 | 144 s | 30 s |
 | 3 | Tables that nobody asks for aren't made (specializations, `grind`, part of `norm_cast`) | FR7 | 250 s | 15 s |
 | 4 | Constants from one index | FR6, FR12 | 202 s | 10 s |
@@ -71,7 +71,7 @@ The samples are of 1,225 modules of quantum-topology on Lean 4.33.1 with 174 thr
 
 Two costs have no step of their own, since they go down with the objects that aren't made any more: marking them for other threads (172 s) and freeing them (362 s). Step 1 is first because its tables are 73 of the 126 MB that an import makes.
 
-In step 1 a file still goes through its modules' symbols, about 30,000 short steps, puts finished trees into a table of its own, and makes the two sets of names (57,000 lemmas, 24,000 instances for a file there). That's more than FR1 allows, and stays until a whole build shows it (OQ5). Counted over the import graph, 5.9% of today's `simp` entries and 4.8% of the instances are still put into trees for 1,225 modules, 2.8% and 2.2% for 35,678.
+In step 1 a file still goes through all running files' sets of modules (a bit for each module with entries), and through the lists that differ from the nearest one's. That's more than FR1 allows, and stays until a whole build shows it.
 
 Until step 7 an import can't take less than the 60 ms that Mathlib's `initialize` blocks take in each session. So the first goal is 20 to 30 times less than today, and 100 times needs step 7.
 
@@ -83,7 +83,7 @@ Until step 7 an import can't take less than the 60 ms that Mathlib's `initialize
 | FR2 | TODO | unit, corpus |
 | FR3 | TODO | unit |
 | FR4 | TODO | corpus |
-| FR5 | TODO | unit, corpus |
+| FR5 | slean-tables `every_file_gets_the_table_that_inserting_one_by_one_makes` (3,000 files that begin and end while up to eight others run, most of them with nearly the modules of one that runs: each table beside the one that Lean's inserts make, object by object), `many_files_at_once_get_their_tables`, `keys_that_share_a_list_stand_in_the_files_order`, `an_entry_that_takes_out_another_is_seen`, `two_modules_with_one_array_arent_one`, `a_pattern_with_a_million_keys`; slean-rt `an_exchanged_map_is_the_one_that_inserts_make` (3,000 pairs of maps, with hashes that many keys share); `oracle slean-tests` (tests/lean/adversarial/modules_lake/tables_that_files_share.scenario: files that import the same modules in other orders, the hash of each whole table and each entry of the workspace's own, before and after three edits, beside stock Lean); `SLEAN_DEBUG=recheck` (every table made Lean's way as well: the process ends where one differs) | unit, integration, corpus |
 | FR6 | TODO | unit, corpus |
 | FR7 | TODO | unit, integration |
 | FR8 | TODO | integration |
@@ -92,9 +92,9 @@ Until step 7 an import can't take less than the 60 ms that Mathlib's `initialize
 | FR11 | TODO | unit |
 | FR12 | TODO | integration |
 | FR13 | `review: the commit that turns a step on deletes what it replaces, on every supported version` | review |
-| FR14 | TODO | integration |
+| FR14 | step 1: `xtask proof-check` (proofs/shared-tables) | proof |
 | FR15 | `review: whole builds before and after each step, on one quiet machine` | review |
-| FR16 | TODO | unit, benchmark |
+| FR16 | step 1: slean-tables `a_table_goes_with_its_file`, `a_table_leads_to_its_own_modules_alone` (nothing that files share leads into a module that one of them doesn't import), `a_table_is_forgotten_once_a_region_was_freed` (spec 003 FR17) | unit |
 | FR17 | `xtask proof-check` (proofs/NamesInCommon.lean: an import is told each name that it has more than once, whatever others entered before, and its maps are the ones that Lean's inserts make); slean-olean-abi `what_modules_share_is_what_a_look_at_all_names_finds`, `the_names_an_earlier_module_took_are_noted`, `constant_maps_have_leans_layout`, `a_freed_modules_names_arent_read` | integration, unit |
 | FR18 | `xtask proof-check` (proofs/MapsTogether.lean: once each cell was looked at, from the last one made to the first, nobody has one and nobody gets one, whatever other threads do meanwhile); slean-olean-abi `a_sessions_maps_go_together_once_nobody_has_an_entry`, `a_list_stays_while_somebody_goes_through_it`, `the_maps_of_a_session_are_shared_from_the_start` | integration, unit |
 
@@ -124,22 +124,34 @@ vjeux, Dec 26, 2026: "I feel like we are terribly inefficient in how we import t
 
 Two files that import the same modules in another order can get different answers: where two entries fit equally well, the later one is tried first. With their imports in reverse order, 571 of 600 modules of Mathlib and 393 of 400 of quantum-topology gave the same constants, none failed, and nearly all that differed were proofs. So the order seldom matters, but it does: an index that all files share knows no order of its own, and each file's places settle every tie. Dec 26, 2026.
 
-### DEC-3 — Shared trees, not one table with a filter
+### DEC-3 — Shared nodes, not one table with a filter
 
-One table for the whole build, whose answers are filtered by what a file sees, would spare a file its 30,000 steps. But every reader of a table would have to know of the filter: `simp`, instance search, a tactic of Mathlib's that reads the table itself, a library with machine code. A shared tree is the same object that Lean's import makes, so none of them can tell. Dec 26, 2026.
+One table for the whole build, whose answers are filtered by what a file sees, would spare a file its own steps. But every reader of a table would have to know of the filter: `simp`, instance search, a tactic of Mathlib's that reads the table itself, a library with machine code. A shared node is the same object that Lean's import makes, so none of them can tell. Dec 26, 2026.
 
 ### DEC-4 — Keeping whole imports isn't a step
 
 Since spec 044 a build keeps an import that two files made, and a later file with the same first modules goes on from it. Walking such an import once, so that it can be shared, is 272 s of the samples above. Without any of them the 1,225 modules took 84.2 s for 85.3 by the clock and 6,278 s for 6,192 of processor time (medians of four rounds by turns): they save what they cost, and no more. They stay as they are, and are measured again after step 1. Dec 26, 2026.
 
-### DEC-5 — No tree kept for each beginning, and none freed one by one
+### DEC-5 — Nodes from the running file that's most like it, not trees that a build remembers
 
-A symbol's tree is a function of its entries in their order. Keeping one for every beginning of such a list would be 13.9 million for `simp` alone in 35,678 modules. Kept where an import ends, they're 400,522, of which 231,247 are seen by a second import. What's kept is never freed: counting who holds a tree would be a counter that all threads write to, for each of 5,600 symbols of each import. So FR16 has the limit. Dec 26, 2026.
+Two files of a project see different sets of modules, but the one that runs beside a file has most of what it needs. Counted from every entry of `simp` and the instances, with all its keys, of Mathlib's 8,713 modules, TauCeti's 1,996 and the 356,343 of quantum-topology over their import graphs (simulated):
+
+| | Mathlib, 80 at once | TauCeti, 80 | quantum-topology, 100 |
+|---|--:|--:|--:|
+| a file's tables | 13 MiB | 21 MiB | 36 MiB |
+| whole trees by symbol, held by running files: made, of all bytes | 37% | 51% | 31% |
+| whole trees by symbol, kept until the last file that has them: made; held at the peak | 26%, 1.0 GiB | 36%, 1.4 GiB | 6%, 127 GiB |
+| nodes from the most similar running file: made; held at the peak | 6.5%, 0.13 GiB | 10%, 0.3 GiB | 6.2%, 0.27 GiB |
+
+Ten symbols have 31% of all entries, and for these nearly every file sees another set of modules: a whole tree is hardly ever the same one twice. A node further down mostly is. And with nodes nothing has to outlive the running files, so nobody has to say how much may stay, or for how long.
+
+"Most like it" is the running file with the fewest entries in modules that only one of the two has. Where two files have the same modules in another order, an entry can stand elsewhere only if a module between has moved, so only the lists that such modules have are looked at.
+
+**Rejected:** *trees by symbol, remembered by the build up to a limit* (the first form of this step, Dec 26, never landed): 4 GiB at most, those let go first that nobody had used for the longest time. It took 7% off a build of 1,225 modules, but the limit was a guess, and the largest trees are the ones that hardly any two files share. Dec 27, 2026.
 
 ## Open questions
 
 - **OQ1 — `initialize` blocks.** Which of Mathlib's hundred or so files with such blocks only register things and fill references, so that their result can be kept (FR9)? What shows it?
 - **OQ2 — What asks for everything.** Which commands of ordinary files walk over all constants or entries (FR10), and how often in Mathlib and quantum-topology?
-- **OQ3 — Memory of the index.** A build holds what any of its files imports. For the 1.5 million constants and the million trees of a large project, how much is that, and what may be let go of when no file that's left to build sees it (FR16)?
+- **OQ3 — Memory of the index.** A build holds what any of its files imports. For the 1.5 million constants of a large project, how much is that, and what may be let go of when no file that's left to build sees it (FR16)?
 - **OQ4 — Packages.** Does a package's part of the index come with its pack, or is it made on the first import of a build?
-- **OQ5 — A file's steps in step 1.** Do the 30,000 steps show in a whole build? If they do, a table's upper part can be shared as well, or a filter be put where slean's own code asks (DEC-3).

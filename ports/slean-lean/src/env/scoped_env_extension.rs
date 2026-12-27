@@ -538,16 +538,26 @@ pub fn add_imported_fn(
         }
     }
     let s = closure(descr.finalize_import()).apply1(s);
+    Ok(imported(s, scoped))
+}
+
+/// The same of a table whose trees are shared (spec 012 FR5).
+pub fn imported_with(made: slean_tables::Imported) -> Stack {
+    let mut scoped = ScopedEntries::<Obj>::mk(SMap::empty());
+    for (ns, e) in made.scoped {
+        scoped = scoped_entries_insert(scoped, ns.to_owned(), e.to_owned());
+    }
+    imported(made.state, scoped)
+}
+
+/// The state stack that an import leaves: one scope with the state `s`, and the entries `scoped` to namespaces.
+fn imported(s: Obj, scoped: ScopedEntries<Obj>) -> Stack {
     let state = lean_types::compat::scoped_state_mk(
         s,
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
         true,
     );
-    Ok(StateStack::mk(
-        List::cons(state, List::nil()),
-        scoped,
-        List::nil(),
-    ))
+    StateStack::mk(List::cons(state, List::nil()), scoped, List::nil())
 }
 
 /// spec 011 FR31: the import of the scoped extension over `ext` continued from `base`, the state stack
@@ -612,12 +622,7 @@ pub fn add_imported_continued(
             }
         }
         let s = closure(descr.finalize_import()).apply1(s.clone());
-        let state = lean_types::compat::scoped_state_mk(
-            s,
-            lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-            true,
-        );
-        Ok(Stack::mk(List::cons(state, List::nil()), scoped.clone(), List::nil()).into_obj())
+        Ok(imported(s, scoped.clone()).into_obj())
     })();
     Some(r)
 }
@@ -764,6 +769,22 @@ lean_obj::import! {
 pub fn register_simple_scoped_env_extension(
     descr: lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<Obj, Obj>,
 ) -> Result<Obj, ScopedIoError> {
+    register_scoped(descr, crate::env::parallel_import::Step::Pure)
+}
+
+/// spec 012 FR5: `registerSimpleScopedEnvExtension descr` of an extension whose state is a table of `kind`: `initial` is one with nothing
+/// in it, `addEntry` puts an entry where the kind says, and `finalizeImport` is `id`.
+pub fn register_table(
+    descr: lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<Obj, Obj>,
+    kind: &'static slean_tables::Kind,
+) -> Result<Obj, ScopedIoError> {
+    register_scoped(descr, crate::env::parallel_import::Step::Table(kind))
+}
+
+fn register_scoped(
+    descr: lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<Obj, Obj>,
+    step: crate::env::parallel_import::Step,
+) -> Result<Obj, ScopedIoError> {
     use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi;
     let d = lean_types::compat::scoped_env_ext_descr_mk::<Obj, Obj, Obj>(
         descr.name().clone(),
@@ -778,8 +799,8 @@ pub fn register_simple_scoped_env_extension(
     // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
     // parallel import may compute its imported state on a worker.
     {
-        use crate::env::parallel_import::{Step, note_step};
-        note_step(::lean_obj::retype_ref(ext.ext()), Step::Pure);
+        use crate::env::parallel_import::note_step;
+        note_step(::lean_obj::retype_ref(ext.ext()), step);
     }
     Ok(ext.into_obj())
 }

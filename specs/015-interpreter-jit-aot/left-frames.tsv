@@ -45,6 +45,7 @@ slean-base	sync	HELD	thread-local	refused	what the thread holds or lends: compar
 slean-base	sync	SCOPE_AT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	sync	SLOT	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	sync	UNSEEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
+slean-base	regions	READS	thread-local	apart	around slean's own work with what an import keeps, which runs nothing of a user's
 slean-driver	verify_batch	Place	drop	apart	around a whole run, or a wait
 slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	apart	set around slean's own work alone
 slean-init	system::lean_std::sync::channel::atomically	Unlock	drop	as-stock	the channel's own mutex, a value of Lean's, stays taken
@@ -306,3 +307,4 @@ slean-term	local	LocalParts	drop	memory	a store of terms, or a part of one
 slean-term	store	Data	drop	memory	a store of terms, or a part of one
 slean-pages	memory	Room	drop	apart	around slean's own work: making the objects of a page, which runs nothing of a user's
 slean-pages	memory	Zeros	drop	memory	plain memory, given back
+slean-tables	crate	Table	drop	memory	a cache, or what one keeps

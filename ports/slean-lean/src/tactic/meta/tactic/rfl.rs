@@ -284,7 +284,7 @@ pub mod startup {
         let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
             name,
             add_entry.into_obj(),
-            crate::meta::discr_tree::basic::empty().into_obj(),
+            crate::meta::discr_tree::basic::no_entries().into_obj(),
             finalize_import.into_obj(),
             export_entry.into_obj(),
         );

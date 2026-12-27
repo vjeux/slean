@@ -515,14 +515,8 @@ pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
                 .make_mut()
                 .unwrap_or_else(|| unreachable!("an Instances structure"));
             let tree = lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(c.take(0));
-            // `BEq InstanceEntry` is `e₁.val == e₂.val` (Expr.eqv), which compiled callers
-            // specialize: a Rust equality, with no closure call per comparison and no crossing
-            // through the export glue.
-            let eq = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
-                Entry::cast_ref(a).val() == Entry::cast_ref(b).val()
-            };
             let tree = crate::meta::discr_tree::basic::insert_key_value_with(
-                &eq,
+                &slean_tables::same_instance,
                 tree,
                 e.keys(),
                 e.clone().into_obj(),

@@ -196,7 +196,7 @@ fn empty_simprocs() -> lean_obj::Obj {
     use slean_rt::containers::PersistentHashSetExt as _;
     let tree = || {
         lean_obj::Value::from_obj(lean_obj::Value::into_obj(
-            crate::meta::discr_tree::basic::empty(),
+            crate::meta::discr_tree::basic::no_entries(),
         ))
     };
     let set = || {

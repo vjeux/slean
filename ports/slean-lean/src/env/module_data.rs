@@ -3382,9 +3382,15 @@ fn finalize_loop(
                 .to_u64()
                 .map_or(usize::MAX, |x| x as usize)
         };
-        let sequential = || {
+        let sequential = |shares: bool| {
             let whose = || format!("{}'s addImportedFn", descr.name());
             crate::env::session_base::extension_function(whose, || {
+                let entries = s.imported_entries().as_obj();
+                if shares
+                    && let Some(state) = crate::env::parallel_import::table_of(&descr, entries)
+                {
+                    return Ok(state);
+                }
                 lean_obj::closure::decode_est_out(
                     Closure::cast_ref(descr.add_imported_fn()).apply3(
                         s.imported_entries().clone().into_obj(),
@@ -3400,11 +3406,13 @@ fn finalize_loop(
             Some(r) => r?,
             None => {
                 let r = match prefetch.as_mut() {
-                    Some(p) => match p.take(&descr, &descr.name().to_string(), sequential) {
-                        Some(r) => r,
-                        None => sequential(),
-                    },
-                    None => sequential(),
+                    Some(p) => {
+                        match p.take(&descr, &descr.name().to_string(), || sequential(false)) {
+                            Some(r) => r,
+                            None => sequential(true),
+                        }
+                    }
+                    None => sequential(true),
                 };
                 let new_state = r.map_err(IoError::from_obj)?;
                 PersistentEnvExtensionState::<Obj, Obj>::mk(s.imported_entries().clone(), new_state)

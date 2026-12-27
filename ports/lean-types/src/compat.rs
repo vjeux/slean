@@ -505,6 +505,36 @@ pub fn discr_trie_view<T0: lean_obj::Value>(
     }
 }
 
+/// `DiscrTree.Trie.node vs children` (spec 036 FR4).
+#[inline]
+pub fn discr_trie_node<T0: lean_obj::Value>(
+    vs: LArray<T0>,
+    children: LArray<
+        crate::Prod<
+            crate::lean::meta::discr_tree::types::Key,
+            crate::lean::meta::discr_tree::types::Trie<T0>,
+        >,
+    >,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
+
+    Trie::mk(vs, children)
+}
+
+/// `DiscrTree.Trie.chain key child`, which is a node with one child up to v4.35 (spec 036 FR4). Its array of values is `none`, one for all of them.
+#[inline]
+pub fn discr_trie_chain<T0: lean_obj::Value>(
+    key: crate::lean::meta::discr_tree::types::Key,
+    child: crate::lean::meta::discr_tree::types::Trie<T0>,
+    none: LArray<T0>,
+) -> crate::lean::meta::discr_tree::types::Trie<T0> {
+    use crate::ProdApi as _;
+    use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
+
+    let one = crate::Prod::new(key, child);
+    Trie::mk(none, LArray::from_vec(vec![one]))
+}
+
 #[inline]
 pub fn discr_trie_force<T0: lean_obj::Value>(
     t: &crate::lean::meta::discr_tree::types::Trie<T0>,

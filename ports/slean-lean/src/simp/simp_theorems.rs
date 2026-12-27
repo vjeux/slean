@@ -1256,11 +1256,8 @@ fn insert_key_value(
     keys: &LArray<Key>,
     v: SimpTheorem,
 ) -> DiscrTree<SimpTheorem> {
-    // `BEq SimpTheorem` is `e₁.proof == e₂.proof` (Expr.eqv), compiled callers' specialization.
-    let eq =
-        |a: &Obj, b: &Obj| SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof();
     let t = crate::meta::discr_tree::basic::insert_key_value_with(
-        &eq,
+        &slean_tables::same_lemma,
         lean_obj::Value::from_obj(t.into_obj()),
         keys,
         v.into_obj(),
@@ -1671,8 +1668,9 @@ pub mod exports {
                     finalize_import_pap().into_obj(),
                     export_entry_pap().into_obj(),
                 );
-            crate::env::scoped_env_extension::register_simple_scoped_env_extension(
+            crate::env::scoped_env_extension::register_table(
                 ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),
+                &slean_tables::SIMP_LEMMAS,
             )
         }
     }

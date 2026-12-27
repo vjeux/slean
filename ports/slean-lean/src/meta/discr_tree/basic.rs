@@ -1,14 +1,14 @@
 //! Port of Lean v4.35.0's `src/Lean/Meta/DiscrTree/Basic.lean` (Copyright Amazon.com, Inc. or its
-//! affiliates, Apache 2.0) on SAFETY.md's safe API: the order of keys (`Key.lt`), the `noindex`
-//! annotation, and insertion (`empty`, `insertKeyValue` and its `createNodes`/`insertAux`/
-//! `insertVal`), which the unspecialized callers (every start-up registration) reach. Insertion
-//! updates exclusive nodes, child arrays and pairs in place, as Lean's compiled code reuses them.
-//! The formatting functions and `keysAsPattern` stay Lean's.
+//! affiliates, Apache 2.0) on SAFETY.md's safe API: the `noindex` annotation, the formatting functions and
+//! `keysAsPattern`. The order of keys (`Key.lt`) and insertion are slean-tables' ([`slean_tables::tree`]): an import's
+//! tables are made with them, too.
 
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
-use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
+use lean_obj::{LArray, Obj, Value};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
+pub use slean_tables::tree::{insert_key_value, insert_key_value_with, key_lt, no_entries};
 
 names! {
     N_NOINDEX = "noindex";
@@ -25,259 +25,6 @@ pub fn has_noindex_annotation(e: &Expr) -> bool {
     crate::data::vocab::expr3::annotation_q(N_NOINDEX.get(), e)
         .get()
         .is_some()
-}
-
-/// The constructor index of a key (`Key.ctorIdx`).
-fn key_ctor_idx(k: &Key) -> u8 {
-    match k.view() {
-        KeyView::Star => 0,
-        KeyView::Other => 1,
-        KeyView::Lit { .. } => 2,
-        KeyView::Fvar { .. } => 3,
-        KeyView::Const { .. } => 4,
-        KeyView::Arrow => 5,
-        KeyView::Proj { .. } => 6,
-        _ => unreachable!("Key: a constructor"),
-    }
-}
-
-/// `Key.lt`: the order of a node's children.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
-pub fn key_lt(a: &Key, b: &Key) -> bool {
-    match (a.view(), b.view()) {
-        (KeyView::Lit { a0: v1 }, KeyView::Lit { a0: v2 }) => lit_lt(v1, v2),
-        (KeyView::Fvar { a0: n1, a1: x1 }, KeyView::Fvar { a0: n2, a1: x2 }) => {
-            name_quick_lt(n1.name(), n2.name()) || (n1 == n2 && x1 < x2)
-        }
-        (KeyView::Const { a0: n1, a1: x1 }, KeyView::Const { a0: n2, a1: x2 }) => {
-            name_quick_lt(n1, n2) || (n1 == n2 && x1 < x2)
-        }
-        (
-            KeyView::Proj {
-                a0: s1,
-                a1: i1,
-                a2: x1,
-            },
-            KeyView::Proj {
-                a0: s2,
-                a1: i2,
-                a2: x2,
-            },
-        ) => name_quick_lt(s1, s2) || (s1 == s2 && i1 < i2) || (s1 == s2 && i1 == i2 && x1 < x2),
-        _ => key_ctor_idx(a) < key_ctor_idx(b),
-    }
-}
-
-/// `v₁ < v₂` on literals (`Literal.lt`).
-fn lit_lt(a: &Literal, b: &Literal) -> bool {
-    crate::data::vocab::expr_odb::entries::literal_lt(a, b)
-}
-
-// -------------------------------------------------------------------------------------------------
-// Insertion
-
-use lean_obj::{LArray, Obj, Value};
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Trie};
-
-type Child = lean_types::Prod<Key, Trie<Obj>>;
-
-/// The array without elements, one for all nodes: a constant in Lean's compiled code (`createNodes`' closed term), which costs neither memory nor a
-/// heartbeat there. (An array of its own for each key was a quarter of what the trees take up to Lean 4.35, whose nodes have two arrays each.)
-static NO_ELEMENTS: lean_obj::LeanLazy<LArray<Obj>> = lean_obj::LeanLazy::new(LArray::new);
-
-fn no_elements<T: Value>() -> LArray<T> {
-    LArray::from_obj(NO_ELEMENTS.get().as_obj().clone())
-}
-
-/// `createNodes keys v i`: the nodes of `keys[i:]`, each with one child, ending in the node
-/// holding `v`.
-fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
-    let mut t = Trie::mk(LArray::from_vec(vec![v.clone()]), no_elements());
-    for j in (i..keys.len()).rev() {
-        let k = keys.get(j).cloned().unwrap_or_else(|| unreachable!());
-        t = Trie::mk(no_elements(), LArray::from_vec(vec![Child::new(k, t)]));
-    }
-    t
-}
-
-/// `Name.quickLt a b`: lean-containers' `quickCmp` directly (the same function slean-data's
-/// export wraps), without an export crossing per key comparison.
-fn name_quick_lt(a: &lean_types::init::prelude::Name, b: &lean_types::init::prelude::Name) -> bool {
-    slean_rt::containers::name::quick_cmp(a, b) == std::cmp::Ordering::Less
-}
-
-/// The values' `BEq`: Lean's instance (the closure `BEq.beq`, a trivial structure) or a Rust
-/// equality with the same meaning.
-type Beq<'a> = &'a dyn Fn(&Obj, &Obj) -> bool;
-
-/// `insertVal vs v`: `v` replaces the first element `v == vs[i]`, or is pushed.
-fn insert_val(beq: Beq<'_>, vs: LArray<Obj>, v: Obj) -> LArray<Obj> {
-    for i in 0..vs.len() {
-        let e = vs.get(i).unwrap_or_else(|| unreachable!());
-        if beq(&v, e) {
-            return vs.set(i, v);
-        }
-    }
-    vs.push(v)
-}
-
-/// `as.insertIdx i v` (push, then swap down to `i`).
-fn insert_idx(arr: LArray<Child>, i: usize, v: Child) -> LArray<Child> {
-    let mut arr = arr;
-    arr.make_mut().insert(i, v);
-    arr
-}
-
-/// `as.modifyM i f`: the element taken out (exclusive while `f` runs), then put back.
-fn modify(arr: LArray<Child>, i: usize, f: impl FnOnce(Child) -> Child) -> LArray<Child> {
-    let mut arr = arr;
-    {
-        let mut m = arr.make_mut();
-        let e = m.take(i);
-        m.set(i, f(e));
-    }
-    arr
-}
-
-/// `Array.binInsertM (fun a b => a.1 < b.1) merge add as (k, _)`, at `Id`. The search compares
-/// borrowed keys (no reference-count traffic on the children it reads), then updates the array.
-fn bin_insert_m(
-    arr: LArray<Child>,
-    k: &Key,
-    merge: impl FnOnce(Child) -> Child,
-    add: impl FnOnce() -> Child,
-) -> LArray<Child> {
-    enum Act {
-        Push,
-        Insert(usize),
-        Modify(usize),
-    }
-    let act = {
-        use lean_types::ProdApi as _;
-        let key_at = |i: usize| -> &Key {
-            arr.get(i)
-                .map(|p| p.fst())
-                .unwrap_or_else(|| unreachable!())
-        };
-        let n = arr.len();
-        if n == 0 {
-            Act::Push
-        } else if key_lt(k, key_at(0)) {
-            Act::Insert(0)
-        } else if !key_lt(key_at(0), k) {
-            Act::Modify(0)
-        } else if key_lt(key_at(n - 1), k) {
-            Act::Push
-        } else if !key_lt(k, key_at(n - 1)) {
-            Act::Modify(n - 1)
-        } else {
-            // `binInsertAux`: `as[lo] < k < as[hi]`.
-            let (mut lo, mut hi) = (0usize, n - 1);
-            loop {
-                let mid = (lo + hi) / 2;
-                let mid_key = key_at(mid);
-                if key_lt(mid_key, k) {
-                    if mid == lo {
-                        break Act::Insert(lo + 1);
-                    }
-                    lo = mid;
-                } else if key_lt(k, mid_key) {
-                    hi = mid;
-                } else {
-                    break Act::Modify(mid);
-                }
-            }
-        }
-    };
-    match act {
-        Act::Push => arr.push(add()),
-        Act::Insert(i) => insert_idx(arr, i, add()),
-        Act::Modify(i) => modify(arr, i, merge),
-    }
-}
-
-/// `insertAux keys v i t`: the child for `keys[i]` merged or added, or `v` inserted at the end.
-/// An exclusive node is updated in place (its fields moved out and back), as compiled code reuses
-/// the matched constructor's memory (`reset`/`reuse`); a shared one is copied first (`make_mut`).
-fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>) -> Trie<Obj> {
-    let mut o = t.into_obj();
-    {
-        let mut c = o.make_mut().unwrap_or_else(|| unreachable!());
-        if i < keys.len() {
-            let k = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
-            let k2 = k.clone();
-            let cs = LArray::<Child>::from_obj(c.take(1));
-            let cs = bin_insert_m(
-                cs,
-                &k,
-                |p| {
-                    // `(k, insertAux keys v (i+1) s)`, the pair updated in place. It gets `k`, the
-                    // inserted path's own key object, as in Lean (equal to the old key, but
-                    // another object).
-                    let mut p = p.into_obj();
-                    {
-                        let mut pc = p.make_mut().unwrap_or_else(|| unreachable!());
-                        let s = Trie::<Obj>::from_obj(pc.take(1));
-                        pc.set(0, k2.into_obj());
-                        pc.set(1, insert_aux(beq, keys, v, i + 1, s).into_obj());
-                    }
-                    Child::from_obj(p)
-                },
-                || Child::new(k.clone(), create_nodes(keys, v, i + 1)),
-            );
-            c.set(1, cs.into_obj());
-        } else {
-            let vs = LArray::<Obj>::from_obj(c.take(0));
-            c.set(0, insert_val(beq, vs, v.clone()).into_obj());
-        }
-    }
-    Trie::from_obj(o)
-}
-
-/// `DiscrTree.empty`: `{ root := {} }`.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
-pub fn empty() -> DiscrTree<Obj> {
-    use slean_rt::containers::PersistentHashMapExt as _;
-    DiscrTree::mk(lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty())
-}
-
-/// `d.insertKeyValue keys v` with `[BEq α]` given as `beq`: the root's entry for `keys[0]`
-/// created, or the rest of the keys inserted below it. An empty key sequence panics with Lean's
-/// message and gives the empty tree (`default`).
-pub fn insert_key_value(beq: Obj, d: DiscrTree<Obj>, keys: &LArray<Key>, v: Obj) -> DiscrTree<Obj> {
-    let beq = lean_obj::closure::Closure::from_obj(beq);
-    let eq = |a: &Obj, b: &Obj| beq.apply2(a.clone(), b.clone()).unbox() == Some(1);
-    insert_key_value_with(&eq, d, keys, v)
-}
-
-/// `d.insertKeyValue keys v` with a Rust equality for the values (`BEq.beq` of the caller's
-/// instance, which compiled callers specialize).
-pub fn insert_key_value_with(
-    beq: Beq<'_>,
-    d: DiscrTree<Obj>,
-    keys: &LArray<Key>,
-    v: Obj,
-) -> DiscrTree<Obj> {
-    use slean_rt::containers::PersistentHashMapExt as _;
-    if keys.is_empty() {
-        let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
-            lean_obj::LString::new(
-                "PANIC at Lean.Meta.DiscrTree.insertKeyValue Lean.Meta.DiscrTree.Basic:166:23: invalid key sequence",
-            ),
-        );
-        return empty();
-    }
-    let k = keys.get(0).cloned().unwrap_or_else(|| unreachable!());
-    let root =
-        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::from_obj(
-            d.into_obj(),
-        );
-    let root = root.alter(k, |o| match o {
-        None => Some(create_nodes(keys, &v, 1)),
-        Some(c) => Some(insert_aux(beq, keys, &v, 1, c)),
-    });
-    DiscrTree::mk(root)
 }
 
 /// `keysAsPattern.go parenIfNonAtomic` over the remaining keys (`next?` pops the front).
@@ -497,7 +244,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabited", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn inst_inhabited() -> lean_types::init::prelude::Inhabited<DiscrTree<Obj>> {
         use lean_types::init::prelude::InhabitedApi as _;
-        lean_types::init::prelude::Inhabited::mk(super::empty())
+        lean_types::init::prelude::Inhabited::mk(super::no_entries())
     }
 
     /// `mkNoindexAnnotation e`.
@@ -505,6 +252,11 @@ pub mod exports {
         super::mk_noindex_annotation(e)
     }
 
+    /// `DiscrTree.empty` (its type argument erased).
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
+    pub fn empty() -> DiscrTree<Obj> {
+        super::no_entries()
+    }
     /// `DiscrTree.insertKeyValue d keys v` with `[BEq α]`.
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.insertKeyValue", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn insert_key_value(
@@ -518,7 +270,7 @@ pub mod exports {
     /// `createNodes keys v i`.
     #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
     pub fn create_nodes(keys: &LArray<Key>, v: Obj, i: &lean_obj::Nat) -> Trie<Obj> {
-        super::create_nodes(keys, &v, i.to_u64().map_or(usize::MAX, |n| n as usize))
+        slean_tables::tree::path(keys, &v, i.to_u64().map_or(usize::MAX, |n| n as usize))
     }
     /// `insertAux keys v i t` with `[BEq α]`.
     pub fn insert_aux(
@@ -530,7 +282,7 @@ pub mod exports {
     ) -> Trie<Obj> {
         let beq = lean_obj::closure::Closure::from_obj(beq.into_obj());
         let eq = |a: &Obj, b: &Obj| beq.apply2(a.clone(), b.clone()).unbox() == Some(1);
-        super::insert_aux(
+        slean_tables::tree::insert_into(
             &eq,
             &keys,
             &v,
@@ -539,4 +291,10 @@ pub mod exports {
         )
     }
     use super::*;
+
+    /// `Key.lt a b`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
+    pub fn lt(a: &Key, b: &Key) -> bool {
+        key_lt(a, b)
+    }
 }

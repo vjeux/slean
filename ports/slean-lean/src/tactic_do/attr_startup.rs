@@ -86,7 +86,7 @@ pub fn init_fn_do_spec_ext() -> Result<Obj, IoError> {
 /// `DiscrTree.empty`.
 fn empty_tree<T: lean_obj::Value>() -> lean_types::lean::meta::discr_tree::types::DiscrTree<T> {
     lean_obj::Value::from_obj(lean_obj::Value::into_obj(
-        crate::meta::discr_tree::basic::empty(),
+        crate::meta::discr_tree::basic::no_entries(),
     ))
 }
 
