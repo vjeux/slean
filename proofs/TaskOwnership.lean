@@ -69,18 +69,18 @@ The functions that this is about, as they were when it was last read against the
 | `pure` | `engines/slean-rt-core/src/task.rs` `alloc_task_value` | `4b585238` |
 | `promiseNew` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `88130e09` |
 | `link`, `linkLate`, `linkNested`, `linkNestedLate` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
-| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `c8f95607` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `e5217205` |
 | `handOn`: a list becomes one of those that can run | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |
-| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::places` | `3b3944e0` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::places` | `73e6464e` |
 | `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue` | `bce6fcf4` |
 | `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `81432186` |
 | `run` | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `088f435c` |
-| `run`: for a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `1bf9a7f4` |
-| `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `2637a7f1` |
+| `run`: for a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `c11c36af` |
+| `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `b534b87d` |
 | `hasBegun` | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
 | `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_with` | `b70f0add` |
 | `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_first` | `c584efe3` |
-| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `b1b37b7b` |
+| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
 | `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `c4f9eea6` |
 | `neverRuns`, `neverRunsAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::never_runs` | `e58be8cd` |
 | `consume` | `engines/slean-rt-core/src/task.rs` `take_value` | `dc62fcfc` |

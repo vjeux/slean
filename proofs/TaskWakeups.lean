@@ -35,15 +35,16 @@ manager's lock held.
 ## The workers
 
 While a thread has the manager's lock (`State.held`), it does one step here for each thing that was handed in or that it came for
-(`does`, `settle`), and one for the end of its hold (`gives_out`: `Step.ends` here). Nobody else has the lock in between, but
-workers may ask meanwhile, and the clock goes on. What's said of the workers holds whenever nobody has the lock. A worker that asks
-counts itself first, before anybody can see that its task has ended, and is off the count when it's answered; the answer to one
-that finds the lock free is the same without the count in between (`asks`, `takes` and `answers`, one after the other).
+(`does`, `settle`), one for the tasks that begin once such a thing is done (`entry_ends`, FR110: `Step.begins`), and one for the
+end of its hold (`gives_out`: `Step.ends` here). Nobody else has the lock in between, but workers may ask meanwhile, and the clock
+goes on. What's said of the workers holds whenever nobody has the lock. A worker that asks counts itself first, before anybody can
+see that its task has ended, and is off the count when it's answered; the answer to one that finds the lock free is the same
+without the count in between (`asks`, `takes` and `answers`, one after the other).
 
 What isn't said of a state, any step may choose: how many of the queued tasks may run (`State::next`, which goes by seats, modules
 and turns, FR77, FR83), which of them are dead, whether the lock is crowded or busy, whether the system gives a thread, and when
-the clock allows one more. So a theorem holds whatever `CROWDED`, `BUSY`, `MOSTLY`, `ENOUGH_ASK`, `SHORT` and `WAITS_FOR` say: they choose
-between ways that are each right.
+the clock allows one more. So a theorem holds whatever `CROWDED`, `BUSY`, `MOSTLY`, `ENOUGH_ASK`, `SHORT` and `WAITS_FOR` say: they
+choose between ways that are each right.
 
 Two things are taken as given. A worker that has asked or has been woken gets a processor some time, and a worker that has a task
 and asks after it does so once its task ends: the code between runs nothing of Lean's and frees no object. And a thread that the
@@ -65,20 +66,23 @@ The functions that this is about, as they were when it was last read against the
 | TaskLine: `gets`, `tries`: `wait` is taken back | `engines/slean-rt-core/src/task.rs` `Lock::looks_again` | `e1b20384` |
 | TaskLine: `gets`, `tries` | `engines/slean-rt-core/src/task.rs` `Lock::begins` | `01cff650` |
 | TaskLine: `tells` | `engines/slean-rt-core/src/task.rs` `Lock::others_wait` | `4e76d017` |
-| TaskLine: `finds`, `gives`, `again`, `over`, `findsLast`, `givesLast` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `d338cb64` |
-| TaskLine: `findsLast`, `goesOn` | `engines/slean-rt-core/src/task.rs` `Lock::may_sleep` | `6b3d1169` |
+| TaskLine: `finds`, `gives`, `again`, `over`, `findsLast`, `givesLast` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `d062f7e1` |
+| TaskLine: `findsLast`, `goesOn` | `engines/slean-rt-core/src/task.rs` `Lock::may_sleep` | `708ff811` |
 | TaskLine: `givesLast`, `gets` | `engines/slean-rt-core/src/task.rs` `Lock::wait` | `d5b3026d` |
 | TaskLine: `finds`, `findsLast` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes_nothing` | `8270ad90` |
-| TaskLine: `works` | `engines/slean-rt-core/src/task.rs` `TaskManager::work_off` | `c2b9b07c` |
-| `queues`, `changes`, `answers`, `news`, `here` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `b1b37b7b` |
-| `queues` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `c8f95607` |
+| TaskLine: `works` | `engines/slean-rt-core/src/task.rs` `TaskManager::work_off` | `1b34d9b8` |
+| `queues`, `changes`, `answers`, `news`, `here` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
+| `queues` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `e5217205` |
 | `changes`: a task waits | `engines/slean-rt-core/src/task.rs` `TaskManager::begins_to_wait` | `3de01634` |
-| `asks`, then `answers`; `Asks` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `2637a7f1` |
+| `asks`, then `answers`; `Asks` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `b534b87d` |
 | `Asks` | `engines/slean-rt-core/src/task.rs` `Own::asks` | `8b4dcdd2` |
-| `next` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `1bf9a7f4` |
-| `answer` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `1c9dcdab` |
-| `givesOut`, `handsOut` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `be3595f2` |
-| `settles` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `d362e5f7` |
+| `next`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `c11c36af` |
+| `answer` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `25b11f6f` |
+| `givesOut`, `handsOut` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `70d7d20e` |
+| `settles`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
+| `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `a49044cc` |
+| `queues`, `changes`: how many of them may run | `engines/slean-rt-core/src/task.rs` `State::queue` | `9239f532` |
+| `queues`, `changes`: how many of them may run | `engines/slean-rt-core/src/task.rs` `State::count` | `7331b38f` |
 | `settles`: one that looks by the clock | `engines/slean-rt-core/src/task.rs` `TaskManager::looks_again` | `1ebba64c` |
 | `handsOut`: one that looks after the row | `engines/slean-rt-core/src/task.rs` `TaskManager::looks_after_the_row` | `fa14011b` |
 | `give` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_to` | `a37a7ede` |
@@ -92,7 +96,7 @@ The functions that this is about, as they were when it was last read against the
 | `answer`: how it reaches the worker | `engines/slean-rt-core/src/task.rs` `Own::tells` | `110411ff` |
 | `answer`: how it reaches the worker | `engines/slean-rt-core/src/task.rs` `Own::told` | `aa619e62` |
 | `sits`, and who goes on | `engines/slean-rt-core/src/task.rs` `Later::before_unlock` | `e6a49a8e` |
-| `changes`: a task waits for something else, or goes on | `engines/slean-rt-core/src/task.rs` `lending` | `a374794c` |
+| `changes`: a task waits for something else, or goes on | `engines/slean-rt-core/src/task.rs` `lending` | `94bc1aaa` |
 | `changes`: a session has ended | `engines/slean-rt-core/src/task.rs` `end_session` | `67615b14` |
 | `lean` | `engines/slean-rt-core/src/task.rs` `keep_or_init_task_manager` | `a6bf62ad` |
 | `sweeps` | `engines/slean-rt-core/src/task.rs` `collect_all` | `347dadcc` |
@@ -574,6 +578,9 @@ inductive Step : Kind → State → State → Prop where
       Step .other s { s with queued := s.queued + n, may := min m (s.queued + n), due := d, timed := t }
   | changes {s} (h : s.held = true) (n m : Nat) (t d : Bool) (l : d = true → s.lean = true) :
       Step .other s { s with queued := s.queued - n, may := min m (s.queued - n), due := d, timed := t }
+  -- `entry_ends`, once one of these is done (spec 010 FR110): `n` of those that may run leave the queue for the row, or are dead (`k` live)
+  | begins {s} (h : s.held = true) (n k m : Nat) (t : Bool) (i : n ≤ s.may) (j : k ≤ n) :
+      Step .other s { s with row := s.row + k, queued := s.queued - n, may := min m (s.queued - n), due := false, timed := t }
   -- `settle` for one that has asked (its task's seat is free by then, so more may run), and for a new thread
   | answers {s} (h : s.held = true) (b : 0 < s.back) (m : Nat) (a : Asks) (o : One) :
       Step .own s (answer a o { s with back := s.back - 1, may := min m s.queued })
@@ -769,6 +776,7 @@ theorem inv {lean : Bool} {s : State} (h : Reachable lean s) : Sound s ∧ (s.he
       exact { fits := Nat.le_trans l so.fits, sleeps := so.sleeps, clocked := so.clocked, served := g.served
               looked := fun p => g.looked (Nat.lt_of_lt_of_le p l), watched := g.watched }
     | queues h _ _ _ _ l | changes h _ _ _ _ l => exact within h ⟨by simp only; omega, so.sleeps, l⟩
+    | begins h => exact within h ⟨by simp only; omega, so.sleeps, by simp⟩
     | answers h _ m a o => exact within (by rw [answer_held]; exact h) (answer_sound a o _ ⟨by simp only; omega, so.sleeps, so.clocked⟩)
     | news h _ o => exact within (by rw [answer_held]; exact h) (answer_sound .runsOn o _ ⟨so.fits, so.sleeps, so.clocked⟩)
     | here h => exact within h ⟨so.fits, so.sleeps, so.clocked⟩
@@ -938,6 +946,7 @@ theorem goes_step {k : Kind} {s s' : State} (st : Step k s s') : Goes s s' := by
     split
     · rename_i e; exact goes_give true s e.2
     · exact ⟨Nat.le_refl _, Nat.le_refl _⟩
+  | begins => exact ⟨Nat.le_refl _, by simp only; omega⟩
   | _ => exact ⟨Nat.le_refl _, Nat.le_refl _⟩
 
 theorem toGo_give (up : Bool) (s : State) : toGo (give up s) ≤ about s + 8 := by
@@ -1141,7 +1150,7 @@ theorem no_other_step_puts_it_off {lean : Bool} {s s' : State} (h : Reachable le
     have e : toGo { givesOut c s with held := false } = toGo (givesOut c s) := rfl
     rw [e]
     exact Nat.le_trans y (Nat.add_le_add_left (Nat.mul_le_mul_right _ (by decide)) _)
-  | takes | sits | allows | queues | changes => exact Nat.le_add_right _ _
+  | takes | sits | allows | queues | changes | begins => exact Nat.le_add_right _ _
   | looksByTheClock h l =>
     have e : toGo { s with looker := .none } = toGo s := by unfold toGo about comes; simp [l, toLook, Looker.isByRow]
     simp only; omega
