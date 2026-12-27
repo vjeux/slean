@@ -52,7 +52,7 @@ fn collect_if_due_gives_free_pages_back_once_due() {
         }
         // the C library unmaps the 16 MiB vector, so only the heap's pages stay counted
         drop(blocks);
-        collect_if_due();
+        collect_if_due(std::time::Instant::now());
         let kept_now = resident();
         assert!(
             kept_now > base + grown * 3 / 4,
@@ -64,7 +64,7 @@ fn collect_if_due_gives_free_pages_back_once_due() {
         std::thread::sleep(std::time::Duration::from_millis(
             700 + purge_delay_ms() as u64,
         ));
-        collect_if_due();
+        collect_if_due(std::time::Instant::now());
         let after = resident();
         assert!(
             after < base + grown / 4,

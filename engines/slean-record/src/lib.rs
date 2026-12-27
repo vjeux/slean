@@ -1030,13 +1030,16 @@ fn task_exit(token: usize) {
     }
 }
 
+/// (A worker calls it that may have its next task already, so nothing of Lean's is freed here: that can run anything.)
 fn task_release(token: usize) {
-    if let Some(slot) = TASK_FRAMES
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_mut(token - 1)
-    {
-        *slot = None;
+    let frame = {
+        let mut frames = TASK_FRAMES.lock().unwrap_or_else(|e| e.into_inner());
+        frames.get_mut(token - 1).and_then(Option::take)
+    };
+    let last = frame.and_then(|f| Arc::into_inner(f.0));
+    let state = last.map(|state| state.into_inner().unwrap_or_else(|e| e.into_inner()));
+    if let Some(linters) = state.and_then(|state| state.linters) {
+        slean_rt_core::session::free_elsewhere(Arc::new(linters));
     }
 }
 

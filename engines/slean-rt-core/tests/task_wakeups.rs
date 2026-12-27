@@ -79,7 +79,7 @@ fn number(t: Task) -> usize {
 /// spec 010 FR96: a worker that ends its task hands on two others: one that is to be queued, which it keeps, and a `sync` one, which it
 /// runs before it looks at the queue. That one waits for what the first one does: it was queued before, and another worker takes it.
 #[test]
-fn what_a_worker_kept_is_queued_before_it_does_something_else() {
+fn what_an_end_sets_free_is_queued_before_its_worker_does_something_else() {
     static RAN: AtomicBool = AtomicBool::new(false);
     static GOES_ON: AtomicBool = AtomicBool::new(false);
     extern "C" fn first(_: Object) -> Object {

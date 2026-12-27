@@ -2,8 +2,8 @@
 # What the end of a process waits for (spec 044 FR53)
 
 A process of slean's whose program has returned waits until its tasks have run, and Lake until its modules have, but not until a
-thread has freed what it holds. So nobody joins the threads any more: each says under a lock that it has left its work for good
-(the task manager's workers) or that it isn't at work (Lake's threads, which free what a module left after its end), and the end
+thread has freed what it holds. So nobody joins the threads any more: under a lock it's noted of each that it has left its work for
+good (the task manager's workers) or that it isn't at work (Lake's threads, which free what a module left after its end), and the end
 goes by those counts. This file proves for any number of threads and tasks, and any order of their steps, from the moment on that
 the end has begun, that this waits for the tasks that joining the threads waited for, and that it ends if they do:
 
@@ -14,14 +14,19 @@ the end has begun, that this waits for the tasks that joining the threads waited
 
 What's queued later, by code that goes on beside, runs if somebody is left to take it: so it was with joined threads.
 
-A step is what a thread does with the lock held. One of Lake's threads whose module the system refused a thread (spec 031 FR144) is at
-work until that module has run again: it waits for a slot meanwhile, which another one's end gives it.
+A step is what a thread does with the lock held; for one of the task manager's workers that has asked or sleeps, whoever has the lock
+does it (spec 010 FR107). A task that is settled to run next and that no worker has yet counts as queued here. One of Lake's threads
+whose module the system refused a thread (spec 031 FR144) is at work until that module has run again: it waits for a slot meanwhile,
+which another one's end gives it.
 
 | here | in the code | as read |
 |---|---|---|
-| `takes`, `ends`, `leaves`, `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `421a0735` |
-| no worker starts once the end has begun | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `1370fab6` |
-| the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `7cf733fd` |
+| `takes`, `ends`, `leaves`: what a worker that asks is told | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `1c9dcdab` |
+| `takes`, `leaves`: one that sleeps gets something to run or is let go | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `be3595f2` |
+| `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::lets_go` | `78d15c5b` |
+| a worker asks until it's told to end, and takes nothing after that | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `66ab021d` |
+| no worker starts once the end has begun | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `6f1b5280` |
+| the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `95c942df` |
 | the same, `spawned` being `looks + works` | `ports/slean-lake/src/build/lake_workers.rs` `worker_loop` | `a5860985` |
 | `Over`: the end goes by it | `ports/slean-lake/src/build/lake_workers.rs` `wait_for_modules` | `2ed7dda2` |
 -/
