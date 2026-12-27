@@ -317,7 +317,7 @@ fn arguments(f: CFn) -> Vec<Vec<Value>> {
             | NatOp::DecLe => two(nats(), nats()),
         },
         CFn::Int(op) => match op {
-            IntOp::Neg | IntOp::DecNonneg => one(ints()),
+            IntOp::Neg | IntOp::DecNonneg | IntOp::ToNat => one(ints()),
             IntOp::NegSuccOfNat => one(nats()),
             IntOp::Add
             | IntOp::Sub
@@ -679,8 +679,8 @@ fn differs(f: CFn, params: &[Param], did: &Did, alone: bool) -> Option<String> {
     wrong.map(|(name, more)| format!("{name} is held {more:+}, and it gives {}", did.result))
 }
 
-/// spec 015 FR100: every declaration of Lean's library that names a C function of the table, called through the boxed
-/// version that stock Lean compiled of it, and through the one that slean compiles of the same IR: they give the same,
+/// spec 015 FR100, FR122: every declaration of Lean's library that names a C function of the table, or is one of it, called through the
+/// boxed version that stock Lean compiled of it, and through the one that slean compiles of the same IR: they give the same,
 /// and count the same; and what stock's does is what the table says. spec 048 FR18: what the table says to be held once is.
 #[test]
 fn the_machine_code_and_the_table_do_as_stock_leans_c() {
@@ -699,9 +699,14 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     let modules = env.module_infos().expect("Init's modules");
     for n in modules.into_iter().flat_map(|m| m.decls) {
         let d = env.body(&n).expect("a declaration");
-        if d.ext().is_some()
-            && let Some(f) = d.names_in_c().and_then(CFn::of)
-        {
+        let f = match d.ext() {
+            Some(_) => d.names_in_c().and_then(CFn::of),
+            // (that the library's function is known where it's called, too)
+            None => {
+                CFn::of_library(&n).and_then(|_| env.signature(&n).expect("a signature").in_lean())
+            }
+        };
+        if let Some(f) = f {
             named.insert(n.to_string(), (n, f, d));
         }
     }
