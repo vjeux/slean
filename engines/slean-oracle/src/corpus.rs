@@ -238,6 +238,8 @@ pub enum OutputMode {
     /// A question a line, each compared by itself but for one that comes to the limit of heartbeats on one side alone, or is known to differ
     /// ([`questions_apart`]).
     Questions,
+    /// Only whether each side takes the file, by [`crate::corpora::near_limits`]: with low limits the two end at other places.
+    Room,
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -2600,7 +2602,7 @@ pub(crate) fn run_cmd_side_with(
     .u64(t.copy as u64)
     .u64(match t.output {
         OutputMode::Lake => LAKE_NORMALIZATION,
-        OutputMode::Exact | OutputMode::Questions => 0,
+        OutputMode::Exact | OutputMode::Questions | OutputMode::Room => 0,
         OutputMode::Exit => u64::MAX,
     })
     .u64(t.timeout.as_secs());
@@ -2707,7 +2709,7 @@ pub(crate) fn run_cmd_side_with(
                 exit: o.exit,
                 usage: o.usage,
                 output: match t.output {
-                    OutputMode::Exact | OutputMode::Questions => raw,
+                    OutputMode::Exact | OutputMode::Questions | OutputMode::Room => raw,
                     OutputMode::Lake => normalize_lake(&raw),
                     OutputMode::Exit => String::new(),
                 },
@@ -2852,10 +2854,23 @@ pub(crate) fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResul
             ),
         };
     }
+    if t.output == OutputMode::Room {
+        // (that stock Lean refuses a file is an answer here)
+        res.reference_ok = Some(true);
+        res.reference_detail = String::new();
+    }
     let Some(s) = slean_s else {
         return Ok(res);
     };
     res.slean_usage = whole(&s);
+    if t.output == OutputMode::Room && !s.exit.limit() && !r.exit.limit() {
+        let (status, why) = crate::corpora::near_limits::judge(&item.id, r.exit, s.exit);
+        res.status = status;
+        res.detail = why.map_or_else(String::new, |why| {
+            format!("{why}:\n{}", slean::truncate(s.output.trim(), 600))
+        });
+        return Ok(res);
+    }
     let is_known = |a: &str, b: &str| {
         crate::corpora::meta_fuzz::is_known(&item.id, a, b)
             || crate::corpora::goal_fuzz::is_known(&item.id, a, b)

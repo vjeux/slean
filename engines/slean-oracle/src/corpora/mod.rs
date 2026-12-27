@@ -15,6 +15,7 @@ pub mod lean_tests;
 pub mod mathlib;
 pub mod mathlib_slice;
 pub mod meta_fuzz;
+pub mod near_limits;
 
 use crate::corpus::{Ctx, Item};
 use std::path::PathBuf;
@@ -119,6 +120,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(elab_fuzz::ElabFuzz),
         Box::new(meta_fuzz::MetaFuzz),
         Box::new(mathlib::Mathlib),
+        Box::new(near_limits::NearLimits),
         Box::new(mathlib_slice::MathlibSlice { whole: false }),
         Box::new(mathlib_slice::MathlibSlice { whole: true }),
     ]
