@@ -33,6 +33,10 @@ const KNOWN: &[(&str, &str)] = &[(
     "stock Lean accepts a natural number literal that holds a negative number, and with it a proof of False",
 )];
 
+/// The packages whose own targets write into the build directory without asking for one, and don't say what makes it: whether another
+/// job has by then is chance, with stock Lake, too. It's there before the first build.
+const WRITES_AT_ONCE: &[&str] = &["tests/lake/tests/targets"];
+
 /// The jobs' native files of a library that Lake precompiles, which slean makes only when something needs them
 /// (spec 015 FR21).
 const PRECOMPILED: [&str; 3] = [":c.o", ":dynlib", ":shared"];
@@ -170,9 +174,12 @@ pub(crate) fn fresh(package: &Package, dir: &Path, lean: &str) -> Result<PathBuf
     let copy = dir.join("test");
     copy_tree(&package.top, &copy, &[".lake", ".git"])?;
     let ws = copy.join(&package.within);
+    let failed = |e: std::io::Error| format!("{}: {e}", ws.display());
     if !ws.join("lean-toolchain").is_file() {
-        std::fs::write(ws.join("lean-toolchain"), lean)
-            .map_err(|e| format!("{}: {e}", ws.display()))?;
+        std::fs::write(ws.join("lean-toolchain"), lean).map_err(failed)?;
+    }
+    if WRITES_AT_ONCE.contains(&package.name.as_str()) {
+        std::fs::create_dir_all(ws.join(".lake/build")).map_err(failed)?;
     }
     Ok(ws)
 }
@@ -414,6 +421,26 @@ mod tests {
             (b.exit.as_str(), b.said),
             ("Code(1)", said.map(String::from).into())
         );
+    }
+
+    /// spec 031 FR133: a package whose targets write into the build directory at once finds it there, another one doesn't.
+    #[test]
+    fn a_target_that_writes_at_once_finds_the_build_directory() {
+        let at = std::env::temp_dir().join(format!("lake-repeats-fresh-{}", std::process::id()));
+        let top = at.join("top");
+        std::fs::create_dir_all(top.join(".lake/build/old")).unwrap();
+        for (name, is_there) in [(WRITES_AT_ONCE[0], true), ("tests/lake/tests/other", false)] {
+            let package = Package {
+                name: name.into(),
+                top: top.clone(),
+                within: PathBuf::new(),
+                precompiles: false,
+            };
+            let ws = fresh(&package, &at.join("copy"), "leanprover/lean4:v4.0.0").unwrap();
+            assert_eq!(ws.join(".lake/build").is_dir(), is_there, "{name}");
+            assert!(!ws.join(".lake/build/old").exists());
+        }
+        remove_tree(&at).unwrap();
     }
 
     /// spec 031 FR133: a package that fails, or has nothing to build, is counted as such.
