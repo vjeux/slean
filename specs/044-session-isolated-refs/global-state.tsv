@@ -30,6 +30,7 @@ slean-base	crash	TO	once	process	the file for the lines of processes that crash,
 slean-base	toolchain::note_another_s	NOTED	atomic	process	whether this process has said that it runs on another toolchain (spec 004 FR88): once is enough, whichever run it was in
 slean-base	toolchain::Toolchain::sleans	SLEANS	once	immutable	which toolchain slean's code in this process is of (spec 004 FR88): where its library was loaded from, the same as long as it runs
 slean-base	stack	END	thread-local	thread	the low end of the stack this thread runs on, and whether the system said it (spec 010 FR65): the thread's own for as long as it runs, but for its second one while an evaluation runs on that (spec 015 FR90)
+slean-base	stack	FIRST	thread-local	thread	an address near the thread's first frame, where whoever started the thread said that it begins
 slean-base	stack	LOW	thread-local	thread	how far down that stack a recursion may go: to its end, or as far as the session was told that this thread works for (FR57)
 slean-base	scoped	IF_LEFT	thread-local	thread	what is to be done if the calls running on this thread are left for good, each entry gone when its call returns (spec 015 FR90): no Lean object
 slean-base	scoped	NOTERS	once	immutable	registered once at start-up, before any session: the same whatever ran before
