@@ -17,7 +17,7 @@ kernel and `Meta` compute: a table that's a number read by `x / 2 ^ (w * i) % 2 
 | `powMag` (before it, Lean before 4.35 ends for any exponent past 2^32 - 1, for 0 and 1 too) | `engines/slean-rt/src/nat.rs` `pow` | `9e5117ac` |
 | two words or 128 bits: `WideInts.right_nat`; below zero: `tdiv_right`, `by_zero`; `cmpMag`, `quotient_below`; `shr_div`; else a quotient | `engines/slean-rt/src/nat.rs` `big_div` | `7c47b0ba` |
 | `cmpMag`, `quotient_below`; 128 bits: `WideInts.wide_right`; `shr_div`, `lowMag` (`Bits`); else a quotient and a remainder | `engines/slean-base/src/number.rs` `Natural::div_rem` | `0aadd549` |
-| `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `579ac884` |
+| `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `eda89974` |
 | 128 bits: `WideInts.wide_right`; else `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::quotient` | `f2ef9f85` |
 | `low_limb_mod`; 128 bits: `WideInts.wide_right`; `byLimb_digits` (`ByOne`); else `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::rest` | `933c68dc` |
 | two words: `WideInts.words_product`; `shl_mul`; else a product | `engines/slean-base/src/number.rs` `Natural::product` | `0e3d06d6` |
