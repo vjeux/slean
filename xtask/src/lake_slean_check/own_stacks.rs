@@ -183,6 +183,22 @@ pub(super) fn wrong(
             let only = lines.iter().filter(|l| !other.contains(l) && !goes_on(l));
             wrong.extend(only.map(|l| format!("{side}, {who} only: {l}")));
         }
+        // (that's one of two things, and nothing else is let through: the module ends as in stock Lean, or it has the recursion's answer.
+        // `Sets.OfItsOwn` alone could never have it: its thread has 8 MiB, which hold some 262,000 of the 400,000 calls, at 32 bytes each. If a
+        // compiled call ever takes half of that, it's right with one line more, the 60000 of its file's head.)
+        for module in meant.iter().filter(|m| goes_on(m)) {
+            let of = |lines: &[String]| -> Vec<String> {
+                let its = |l: &&String| l.split_once(": ").is_some_and(|(of, _)| of == module);
+                lines.iter().filter(its).cloned().collect()
+            };
+            let (here, stock) = (of(&slean), of(&stock));
+            let answers = matches!(&here[..], [built, answer] if *built == format!("{module}: Built") && answer.ends_with(": 400000"));
+            if here != stock && !answers {
+                wrong.push(format!(
+                    "{side}, {module} neither ends as in stock Lean nor has its answer: {here:#?}"
+                ));
+            }
+        }
         let own = std::fs::read_to_string(&own).unwrap_or_default();
         for (library, _, needs) in LIBRARIES {
             for (module, _) in MODULES {
