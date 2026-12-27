@@ -3,9 +3,9 @@
 //!
 //! - a word: the rest of a product of two words by the word's reciprocal ([`modulo_word`]);
 //! - an odd number: P. Montgomery's ("Modular Multiplication Without Trial Division", 1985), which brings a product back to the
-//!   modulus' length by products alone, from its lowest limb up ([`Odd`]);
+//!   modulus' length by products alone, from its lowest limb up ([`Odd`]); from [`BY_HALVES`] limbs on by two products, the lower half of one
+//!   and the other modulo `β^w − 1`, `w` being `n` or one more ([`ByHalves`], "Modern Computer Arithmetic", 2.4.2).
 //! - an even number: by its odd part and by its power of two, and then the one number that is like both ([`modulo_even`]);
-//! - from [`LONG`] limbs on: a division for each product ([`Long`]), whose time grows less than Montgomery's.
 //!
 //! Everything works in room that's taken once. `proofs/PowersModulo.lean` proves that each way gives `b ^ e % m`, whatever the
 //! numbers are.
@@ -13,13 +13,15 @@
 use super::div::from_below;
 use super::mul::{add_mul, of_one_length, product_into};
 use super::{
-    add_mag, bit, bit_length, cmp_mag, div_2by1, divrem_mag, mul_mag, norm, reciprocal, rem_limb,
-    shr_mag, sub_from, sum, trim,
+    add_mag, add_to, bit, bit_length, cmp_mag, div_2by1, divrem_mag, mul_mag, norm, reciprocal,
+    rem_limb, shr_mag, sub_from, sum, trim,
 };
+use super::{fft, halves};
+use core::cell::RefCell;
 use core::cmp::Ordering::Less;
 
-/// From this many limbs of the modulus on, each product is divided by it.
-const LONG: usize = 400;
+/// From this many limbs of an odd modulus on, a product is brought back by halves.
+const BY_HALVES: usize = 96;
 
 /// `b ^ e % m`, for an `m` above 0.
 pub fn pow_mod_mag(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
@@ -27,7 +29,6 @@ pub fn pow_mod_mag(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
     let mut r = match *m {
         [m] => vec![modulo_word(b, e, m)],
         _ if e.is_empty() => vec![1],
-        _ if m.len() >= LONG => power::<0>(&Long(m), &rest(b, m), e),
         [low, ..] if low % 2 == 0 => modulo_even(b, e, m),
         // (where the compiler knows the length, a power takes down to a half of the time; those of nine limbs are P-521's)
         [_, _] => modulo_odd::<2>(b, e, m),
@@ -104,21 +105,35 @@ impl Modulo for Twos {
     }
 }
 
-/// Modulo any number: the rest of a division.
-struct Long<'a>(&'a [u64]);
-
-impl Modulo for Long<'_> {
-    fn reduce(&self, r: &mut [u64], t: &mut [u64]) {
-        r.copy_from_slice(&rest(norm(t), self.0));
-    }
-}
-
 /// Modulo an odd number `m` of `n` limbs, a number `x` as any one of `n` limbs that's `x·β^n` modulo `m`. (`N`: that length, or 0 where
 /// the compiler doesn't know it.)
 struct Odd<'a, const N: usize> {
     m: &'a [u64],
     /// `-1/m`, modulo `β^4`.
     inverse: [u64; 4],
+}
+
+/// Modulo an odd number `m` of [`BY_HALVES`] limbs or more, a number `x` as [`Odd`] has it, each product brought back by halves.
+struct ByHalves<'a> {
+    m: &'a [u64],
+    /// `-1/m`, modulo `β^n`.
+    whole: Vec<u64>,
+    /// The room that each reduction takes, as [`ByHalves::room`] says.
+    room: RefCell<Vec<u64>>,
+}
+
+impl ByHalves<'_> {
+    /// For the `n` limbs of `m`: `q`, the product modulo `β^w − 1` for [`wide`] `w` with what that takes, and the higher half of `q·m`.
+    fn room(n: usize) -> usize {
+        let w = wide(n);
+        2 * n + w + fft::wrapped_room(w, true)
+    }
+}
+
+/// The length `w` of the product modulo `β^w − 1` that the reduction by halves takes for `n` limbs: `n` itself where it's even, and one more where it
+/// isn't, as such a product halves only an even length. What's above `β^n` of the product comes back below then.
+fn wide(n: usize) -> usize {
+    n + n % 2
 }
 
 impl<const N: usize> Odd<'_, N> {
@@ -137,6 +152,46 @@ impl<const N: usize> Odd<'_, N> {
         }
         let above = add_mul(t, self.m(), &q);
         t[..W].copy_from_slice(&above);
+    }
+}
+
+impl Modulo for ByHalves<'_> {
+    /// [`Odd`]'s reduction by halves: `q = t·(−1/m)` modulo `β^n` by the lower half of that product, and then the higher half of `q·m` from that product
+    /// modulo `β^w − 1` ([`wide`]), as the lower half is `β^n` less the lower half of `t`, or 0 where that is 0. `r` is `t`'s higher half and that, and
+    /// one more where the lower half of `t` isn't 0.
+    fn reduce(&self, r: &mut [u64], t: &mut [u64]) {
+        let n = self.m.len();
+        let w = wide(n);
+        let (r, t) = (&mut r[..n], &t[..2 * n]);
+        let (low, high) = t.split_at(n);
+        let mut room = self.room.borrow_mut();
+        let (q, x) = room.split_at_mut(n);
+        let (p, x) = x.split_at_mut(w);
+        let (h, room) = x.split_at_mut(n);
+        halves::mul_low_into(q, low, &self.whole);
+        fft::wrapped(p, q, Some(self.m), room);
+        // `p − (β^n − low)` modulo `β^w − 1`, where `β^n` is `β^(n mod w)`: the higher half of `q·m`, whose `w − n` lowest limbs are above the others.
+        // (`low` first and `β^n` then: so it never comes out as all ones, which would be 0 too.)
+        let above = low.iter().any(|&x| x != 0);
+        if above {
+            if add_to(p, low) {
+                add_to(p, &[1]);
+            }
+            if sub_from(&mut p[n % w..], &[1]) {
+                sub_from(p, &[1]);
+            }
+        }
+        let (below, rest) = p.split_at(n - (w - n));
+        h[..w - n].copy_from_slice(&rest[w - n..]);
+        h[w - n..].copy_from_slice(below);
+        // (both together and the one are below `β^n + m`)
+        let mut carry = sum(r, high, h);
+        if above {
+            carry |= add_to(r, &[1]);
+        }
+        if carry {
+            sub_from(r, self.m);
+        }
     }
 }
 
@@ -168,10 +223,22 @@ impl<const N: usize> Modulo for Odd<'_, N> {
 /// [`pow_mod_mag`] for an `e` above 0 and an odd `m` of `N` limbs, or of any length where `N` is 0.
 fn modulo_odd<const N: usize>(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
     let n = m.len();
+    if N == 0 && n >= BY_HALVES {
+        let mut whole = vec![u64::MAX; n];
+        from_below(&mut whole, m);
+        let room = RefCell::new(vec![0; ByHalves::room(n)]);
+        return montgomery::<N>(&ByHalves { m, whole, room }, b, e, m);
+    }
     let mut inverse = [u64::MAX; 4];
     from_below(&mut inverse, m);
-    let by = Odd::<N> { m, inverse };
-    let mut r = power::<N>(&by, &rest(&[&vec![0; n], b].concat(), m), e);
+    montgomery::<N>(&Odd::<N> { m, inverse }, b, e, m)
+}
+
+/// [`modulo_odd`] in Montgomery's form `by`: `b` into it, its power, and back.
+#[inline(always)]
+fn montgomery<const N: usize>(by: &impl Modulo, b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
+    let n = m.len();
+    let mut r = power::<N>(by, &rest(&[&vec![0; n], b].concat(), m), e);
     let mut t = r.clone();
     t.resize(2 * n, 0);
     by.reduce(&mut r, &mut t);
@@ -307,6 +374,46 @@ mod tests {
         [odd, even, long, add_mag(&two, &[1]), less, two].into()
     }
 
+    /// spec 010 FR2: Montgomery's reduction by halves gives what the one from the lowest limb up gives, which takes the same multiple of `m`: for
+    /// products whose lower half is 0, where the higher half of `q·m` is 0 and its residue all ones, of all ones, and of any limbs; odd lengths and
+    /// even ones, short ones, and some where the product modulo `β^n − 1` is taken by halves too.
+    #[test]
+    fn reductions_by_halves() {
+        let mut rng = Random::new(0x2b99_2ddf_a232_49d6);
+        for n in [BY_HALVES, BY_HALVES + 1, 101, 320, 641] {
+            for mut m in moduli(&mut rng, n) {
+                m.resize(n, 0);
+                m[0] |= 1;
+                m[n - 1] |= 1;
+                let mut inverse = [u64::MAX; 4];
+                from_below(&mut inverse, &m);
+                let mut whole = vec![u64::MAX; n];
+                from_below(&mut whole, &m);
+                let room = RefCell::new(vec![0; ByHalves::room(n)]);
+                let (halves, rows) = (ByHalves { m: &m, whole, room }, Odd::<0> { m: &m, inverse });
+                let high = some_mag(&mut rng, n);
+                let beside = [sub_mag(&shl_mag(&[1], 64 * n), &m), vec![0; n].into()];
+                let mut ts: Vec<Vec<u64>> = beside
+                    .iter()
+                    .map(|low| [&low[..], &high[..]].concat())
+                    .collect();
+                ts.extend([
+                    vec![u64::MAX; 2 * n],
+                    vec![0; 2 * n],
+                    some_mag(&mut rng, 2 * n),
+                ]);
+                for t in ts {
+                    let mut t = t.clone();
+                    t.resize(2 * n, 0);
+                    let (mut a, mut b) = (vec![0; n], vec![0; n]);
+                    halves.reduce(&mut a, &mut t.clone());
+                    rows.reduce(&mut b, &mut t.clone());
+                    assert!(a == b, "{n} limbs");
+                }
+            }
+        }
+    }
+
     /// spec 010 FR2, spec 006 FR19: a power modulo a number is what its definition gives, by each way that there is: for moduli of every
     /// length with a way of its own, at the lengths where another way begins and where products take another one, odd ones and even ones; and
     /// for exponents on both sides of each length from which on one digit more is taken at once.
@@ -314,7 +421,22 @@ mod tests {
     fn powers_modulo_are_by_definition() {
         let mut rng = Random::new(0x082e_fa98_ec4e_6c89);
         let mut lengths: Vec<usize> = (1..=17).collect();
-        lengths.extend([27, 28, 29, 55, 56, 57, 109, 110, LONG - 1, LONG, LONG + 1]);
+        lengths.extend([
+            27,
+            28,
+            29,
+            55,
+            56,
+            57,
+            BY_HALVES - 1,
+            BY_HALVES,
+            BY_HALVES + 1,
+            109,
+            110,
+            399,
+            400,
+            641,
+        ]);
         for n in lengths {
             for m in moduli(&mut rng, n) {
                 let m = norm(&m);

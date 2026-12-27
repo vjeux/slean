@@ -370,7 +370,7 @@ fn whole(x: &mut [u64], y: Option<&[u64]>, room: &mut [u64]) {
 }
 
 /// From this many limbs on, a product modulo `β^n − 1` is made from those modulo `β^(n/2) ± 1`.
-const HALVES: usize = 320;
+const HALVES: usize = 96;
 
 /// `r = a` modulo `β^h − 1` and `x = a` modulo `β^h + 1`, for the `h` limbs of `r` and the `h + 1` of `x`, and an `a` of up to `2h` limbs.
 fn rests(r: &mut [u64], x: &mut [u64], a: &[u64]) {

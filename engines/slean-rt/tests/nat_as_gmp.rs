@@ -484,6 +484,20 @@ fn very_long_quotients_are_gmps() {
     }
 }
 
+/// spec 010 FR2: powers modulo long numbers are GMP's, where Montgomery's reduction takes the lower half of a product and a product modulo `β^n − 1`:
+/// moduli of 90 to 700 limbs, odd ones and even ones, exponents of one to three limbs, numbers of about the modulus' length.
+#[test]
+fn long_powers_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..28 {
+        let r = &mut Random::of_case(10, case);
+        let i = case as usize;
+        let m = [90, 95, 96, 97, 128, 401, 641][i % 7] + r.below(3usize);
+        let (n, k) = (m - 1 + r.below(3usize), 1 + r.below(3usize));
+        power(&gmp, r, n, k, m);
+    }
+}
+
 /// [`numbers_are_gmps`], [`quotients_are_gmps`], [`powers_modulo_are_gmps`] and [`products_are_gmps`] for as long as one lets it run, and longer numbers
 /// among them.
 #[test]
