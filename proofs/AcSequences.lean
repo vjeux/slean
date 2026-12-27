@@ -40,10 +40,14 @@ is written once for both.
 | `noDuplicates` | `engines/slean-base/src/ac.rs` `Seq::no_adjacent_duplicates` | `e1a9b7a5` |
 | `lex`, `compare_right` | `engines/slean-base/src/ac.rs` `Seq::compare` | `23cc8927` |
 | `shares` | `engines/slean-base/src/ac.rs` `Seq::shares_var` | `6375a6af` |
-| `subseq` | `engines/slean-base/src/ac.rs` `Seq::subseq` | `679c3fa4` |
+| `subseq`, `findSubslice_eq` | `engines/slean-base/src/ac.rs` `Seq::subseq` | `1729fe54` |
+| `kmpStep`, `kmpStep_max` | `engines/slean-base/src/ac.rs` `kmp_step` | `42957410` |
+| `kmpPrefix`, `kmpPrefix_valid` | `engines/slean-base/src/ac.rs` `kmp_prefix` | `b833ef6d` |
+| `findSubslice`, `findSubslice_eq` | `engines/slean-base/src/ac.rs` `find_subslice` | `baf62fa0` |
+| `findOverlap`, `findOverlap_eq` | `engines/slean-base/src/ac.rs` `find_overlap` | `d2d69678` |
 | `subset` | `engines/slean-base/src/ac.rs` `Seq::subset` | `98ff2f1f` |
 | `superposeAc`, `three` | `engines/slean-base/src/ac.rs` `Seq::superpose_ac` | `ba3c24ac` |
-| `superpose` | `engines/slean-base/src/ac.rs` `Seq::superpose` | `47c54f4f` |
+| `superpose`, `findOverlap_eq` | `engines/slean-base/src/ac.rs` `Seq::superpose` | `35934627` |
 -/
 
 
@@ -771,6 +775,583 @@ theorem compare_concat (p s t r : Seq) :
     · have := lex_append [] _ _ (block r) h; simp only [List.nil_append] at this; rw [this, cmp']
   · simp [cmp, cmp', Nat.compare_eq_gt.2 h]
 
+/-! ## Knuth-Morris-Pratt for `subseq` and `superpose` (`kmp_prefix`, `find_subslice`, `find_overlap`) -/
+
+/-- `k` is the maximum length `≤ limit` (and `≤ p.length`) such that `p.take k` is a suffix of `s`. -/
+def MaxMatch (p s : List Nat) (limit k : Nat) : Prop :=
+  k ≤ limit ∧ k ≤ p.length ∧ p.take k <:+ s ∧
+    ∀ b, b ≤ limit → b ≤ p.length → p.take b <:+ s → b ≤ k
+
+/-- `pi` is a valid KMP prefix table for `p` on its first `pi.length` positions:
+    for each `i < pi.length`, `pi[i]` is the maximum proper border length of `p.take (i + 1)`. -/
+def ValidPi (p pi : List Nat) : Prop :=
+  pi.length ≤ p.length ∧
+    ∀ (i : Nat) (hi : i < pi.length),
+      MaxMatch p ((p.take (i + 1)).drop 1) i pi[i]
+
+theorem take_suffix_of_suffix_le {p s : List Nat} {b k : Nat}
+    (hbk : b ≤ k) (hkp : k ≤ p.length) (hb : p.take b <:+ s) (hk : p.take k <:+ s) :
+    p.take b <:+ p.take k := by
+  obtain ⟨u, hu⟩ := hb
+  obtain ⟨v, hv⟩ := hk
+  have hlenb : (p.take b).length = b := List.length_take_of_le (Nat.le_trans hbk hkp)
+  have hlenk : (p.take k).length = k := List.length_take_of_le hkp
+  have h1 : u ++ p.take b = v ++ p.take k := hu.trans hv.symm
+  have hlen : u.length + b = v.length + k := by
+    have := congrArg List.length h1
+    simp only [List.length_append, hlenb, hlenk] at this
+    exact this
+  have huv : v.length ≤ u.length := by omega
+  have hdrop := congrArg (List.drop v.length) h1
+  rw [List.drop_left] at hdrop
+  rw [List.drop_append_of_le_length huv] at hdrop
+  exact ⟨u.drop v.length, hdrop⟩
+
+theorem take_succ_suffix_append_iff {p s : List Nat} {c x : Nat} (hc : c < p.length) :
+    p.take (c + 1) <:+ s ++ [x] ↔ p[c] = x ∧ p.take c <:+ s := by
+  rw [List.take_succ_eq_append_getElem hc]
+  constructor
+  · rintro ⟨u, hu⟩
+    have h1 : (u ++ p.take c) ++ [p[c]] = s ++ [x] := by simpa [List.append_assoc] using hu
+    have hrev := congrArg List.reverse h1
+    simp only [List.reverse_append, List.reverse_singleton, List.singleton_append,
+      List.cons.injEq] at hrev
+    exact ⟨hrev.1, ⟨u, List.reverse_inj.mp (by rw [List.reverse_append]; exact hrev.2)⟩⟩
+  · rintro ⟨hpx, ⟨u, hu⟩⟩
+    exact ⟨u, by rw [← List.append_assoc, hu, hpx]⟩
+
+theorem take_suffix_drop_one_iff {p : List Nat} {i b : Nat} (hb : b ≤ i) (hi : i < p.length) :
+    p.take b <:+ (p.take (i + 1)).drop 1 ↔ p.take b <:+ p.take (i + 1) := by
+  constructor
+  · intro ⟨u, hu⟩
+    have hne : p.take (i + 1) ≠ [] := by
+      intro h; have := congrArg List.length h; simp [Nat.min_eq_left (Nat.succ_le_of_lt hi)] at this
+    cases ht : p.take (i + 1) with
+    | nil => exact absurd ht hne
+    | cons a as =>
+      rw [ht, List.drop_succ_cons, List.drop_zero] at hu
+      exact ⟨a :: u, by simpa using congrArg (a :: ·) hu⟩
+  · intro ⟨u, hu⟩
+    have hlen : (p.take (i + 1)).length = i + 1 := List.length_take_of_le (Nat.succ_le_of_lt hi)
+    have hlenb : (p.take b).length = b := List.length_take_of_le (by omega)
+    have hu_len : u.length + b = i + 1 := by
+      have := congrArg List.length hu
+      rw [List.length_append, hlenb, hlen] at this
+      exact this
+    have hu_pos : 0 < u.length := by omega
+    cases u with
+    | nil => simp at hu_pos
+    | cons a us =>
+      exact ⟨us, by
+        have := congrArg (List.drop 1) hu
+        simpa using this⟩
+
+/-- One step of the KMP transition (`while k > 0 && p[k] != x { k = pi[k - 1]; } if p[k] == x { k += 1; }`). -/
+def kmpStep (p pi : List Nat) (x : Nat) (k : Nat) : Nat :=
+  if h : k > 0 ∧ p[k]? ≠ some x then
+    let k' := pi[k - 1]?.getD 0
+    if k' < k then kmpStep p pi x k' else 0
+  else
+    if p[k]? == some x then k + 1 else 0
+termination_by k
+
+/-- Core KMP invariant: if `k` is the maximum match of `p` as a suffix of `s` (capped at `limit`),
+    and `pi` is valid up to `k`, then `kmpStep p pi x k` is the maximum match of `p` as a suffix
+    of `s ++ [x]` (capped at `limit + 1`). -/
+theorem kmpStep_max {p pi s : List Nat} {limit : Nat} (x : Nat) (k : Nat)
+    (hpi : ValidPi p pi) (hk_pi : k ≤ pi.length)
+    (hmax : MaxMatch p s limit k) :
+    MaxMatch p (s ++ [x]) (limit + 1) (kmpStep p pi x k) := by
+  rcases hmax with ⟨hk_lim, hk_p, hk_suf, hk_best⟩
+  rw [kmpStep]
+  by_cases hcond : k > 0 ∧ p[k]? ≠ some x
+  · rw [dite_eq_left hcond]
+    obtain ⟨hk_pos, hne⟩ := hcond
+    have hkm1 : k - 1 < pi.length := by omega
+    have hget : pi[k - 1]?.getD 0 = pi[k - 1] := by simp [List.getElem?_eq_getElem hkm1]
+    rw [hget]
+    have hpi_k := hpi.2 (k - 1) hkm1
+    have hk_eq : k - 1 + 1 = k := by omega
+    rw [hk_eq] at hpi_k
+    rcases hpi_k with ⟨hk'_lt, hk'_p, hk'_suf_drop, hk'_best⟩
+    have hk'_lt_k : pi[k - 1] < k := by omega
+    rw [ite_eq_left hk'_lt_k]
+    have hkm1_p : k - 1 < p.length := by omega
+    have hk'_suf_pk : p.take pi[k - 1] <:+ p.take k := by
+      have h1 := (take_suffix_drop_one_iff (i := k - 1) (b := pi[k - 1]) (by omega) hkm1_p).mp
+      rw [hk_eq] at h1
+      exact h1 hk'_suf_drop
+    have hk'_suf_s : p.take pi[k - 1] <:+ s := hk'_suf_pk.trans hk_suf
+    have hmax' : MaxMatch p s (k - 1) pi[k - 1] := by
+      refine ⟨by omega, hk'_p, hk'_suf_s, ?_⟩
+      intro b hbl hbp hbs
+      have hbk : b ≤ k := by omega
+      have hb_pk : p.take b <:+ p.take k := take_suffix_of_suffix_le hbk hk_p hbs hk_suf
+      have hb_drop : p.take b <:+ (p.take k).drop 1 := by
+        have h1 := (take_suffix_drop_one_iff (i := k - 1) (b := b) hbl hkm1_p).mpr
+        rw [hk_eq] at h1
+        exact h1 hb_pk
+      exact hk'_best b hbl hbp hb_drop
+    have hres := kmpStep_max (limit := k - 1) x pi[k - 1] hpi (by omega) hmax'
+    rcases hres with ⟨hr_lim, hr_p, hr_suf, hr_best⟩
+    refine ⟨by omega, hr_p, hr_suf, ?_⟩
+    intro b hbl hbp hbs
+    cases b with
+    | zero => omega
+    | succ c =>
+      have hc_lt : c < p.length := by omega
+      have ⟨hpx, hcs⟩ := (take_succ_suffix_append_iff hc_lt).mp hbs
+      have hc_le_k : c ≤ k := hk_best c (by omega) (by omega) hcs
+      have hc_ne_k : c ≠ k := by
+        intro hck
+        subst hck
+        exact hne (by rw [List.getElem?_eq_getElem hc_lt, hpx])
+      exact hr_best (c + 1) (by omega) hbp hbs
+  · rw [dite_eq_right hcond]
+    by_cases heq : p[k]? = some x
+    · have hbeq : (p[k]? == some x) = true := by simp [heq]
+      rw [ite_eq_left hbeq]
+      have hk_lt : k < p.length := by
+        cases h : decide (k < p.length) with
+        | true => exact of_decide_eq_true h
+        | false =>
+          have hge : p.length ≤ k := by simp at h; omega
+          rw [List.getElem?_eq_none hge] at heq
+          cases heq
+      have hpk : p[k] = x := by
+        rw [List.getElem?_eq_getElem hk_lt] at heq
+        exact Option.some.inj heq
+      refine ⟨by omega, by omega, (take_succ_suffix_append_iff hk_lt).mpr ⟨hpk, hk_suf⟩, ?_⟩
+      intro b hbl hbp hbs
+      cases b with
+      | zero => omega
+      | succ c =>
+        have ⟨_, hcs⟩ := (take_succ_suffix_append_iff (by omega)).mp hbs
+        have := hk_best c (by omega) (by omega) hcs
+        omega
+    · have hbeq : (p[k]? == some x) = false := by simp [heq]
+      rw [ite_eq_right (by simp [hbeq])]
+      have hk0 : k = 0 := by
+        by_cases h : k > 0
+        · exact absurd ⟨h, heq⟩ hcond
+        · omega
+      refine ⟨by omega, by omega, by simp, ?_⟩
+      intro b hbl hbp hbs
+      cases b with
+      | zero => omega
+      | succ c =>
+        have hc_lt : c < p.length := by omega
+        have ⟨hpx, hcs⟩ := (take_succ_suffix_append_iff hc_lt).mp hbs
+        have hc_le : c ≤ 0 := hk0 ▸ hk_best c (by omega) (by omega) hcs
+        have hc0 : c = 0 := by omega
+        subst hc0; subst hk0
+        exact absurd (by rw [List.getElem?_eq_getElem hc_lt, hpx]) heq
+termination_by k
+
+/-- Building `pi` iteratively (`kmp_prefix`). -/
+def kmpPrefixAux (p : List Nat) (pi : List Nat) (k : Nat) : List Nat → List Nat
+  | [] => pi
+  | x :: rest =>
+    let k' := kmpStep p pi x k
+    kmpPrefixAux p (pi ++ [k']) k' rest
+
+def kmpPrefix (p : List Nat) : List Nat :=
+  match p with
+  | [] => []
+  | _ :: rest => kmpPrefixAux p [0] 0 rest
+
+theorem validPi_append {p pi : List Nat} {k' : Nat}
+    (hpi : ValidPi p pi) (hlen : pi.length < p.length)
+    (hmax : MaxMatch p ((p.take (pi.length + 1)).drop 1) pi.length k') :
+    ValidPi p (pi ++ [k']) := by
+  refine ⟨by simp; omega, ?_⟩
+  intro i hi
+  simp only [List.length_append, List.length_singleton] at hi
+  by_cases hlt : i < pi.length
+  · rw [List.getElem_append_left hlt]
+    exact hpi.2 i hlt
+  · have hieq : i = pi.length := by omega
+    subst hieq
+    rw [List.getElem_append_right (Nat.le_refl _)]
+    simpa using hmax
+
+theorem kmpPrefixAux_spec (p pi : List Nat) (k : Nat) (rest : List Nat)
+    (hpi : ValidPi p pi) (hpos : 0 < pi.length)
+    (hrest : rest = p.drop pi.length)
+    (hk : MaxMatch p ((p.take pi.length).drop 1) (pi.length - 1) k) :
+    ValidPi p (kmpPrefixAux p pi k rest) ∧ (kmpPrefixAux p pi k rest).length = p.length := by
+  induction rest generalizing pi k with
+  | nil =>
+    have hge : p.length ≤ pi.length := by
+      have := congrArg List.length hrest
+      simp at this; omega
+    have heq : pi.length = p.length := Nat.le_antisymm hpi.1 hge
+    exact ⟨hpi, heq⟩
+  | cons x xs ih =>
+    have hlt : pi.length < p.length := by
+      cases h : decide (pi.length < p.length) with
+      | true => exact of_decide_eq_true h
+      | false =>
+        have hge : p.length ≤ pi.length := by simp at h; omega
+        rw [List.drop_eq_nil_of_le hge] at hrest
+        cases hrest
+    have hpx : p[pi.length] = x := by
+      have := List.drop_eq_getElem_cons hlt
+      rw [← hrest] at this
+      exact (List.cons.inj this).1.symm
+    have hxs : xs = p.drop (pi.length + 1) := by
+      have := List.drop_eq_getElem_cons hlt
+      rw [← hrest] at this
+      exact (List.cons.inj this).2
+    have hdrop_succ : (p.take (pi.length + 1)).drop 1 = (p.take pi.length).drop 1 ++ [x] := by
+      rw [List.take_succ_eq_append_getElem hlt, hpx]
+      have hle : 1 ≤ (p.take pi.length).length := by
+        rw [List.length_take_of_le (Nat.le_of_lt hlt)]; omega
+      rw [List.drop_append_of_le_length hle]
+    have hstep := kmpStep_max x k hpi (by have := hk.1; omega) hk
+    rw [show pi.length - 1 + 1 = pi.length by omega, ← hdrop_succ] at hstep
+    have hpi' := validPi_append hpi hlt hstep
+    have hk' : MaxMatch p ((p.take (pi ++ [kmpStep p pi x k]).length).drop 1)
+        ((pi ++ [kmpStep p pi x k]).length - 1) (kmpStep p pi x k) := by
+      simpa using hstep
+    exact ih (pi ++ [kmpStep p pi x k]) (kmpStep p pi x k) hpi' (by simp) (by simpa using hxs) hk'
+
+/-- `kmp_prefix` produces a valid prefix table of length `p.length`. -/
+theorem kmpPrefix_valid (p : List Nat) :
+    ValidPi p (kmpPrefix p) ∧ (kmpPrefix p).length = p.length := by
+  cases p with
+  | nil => exact ⟨⟨by simp [kmpPrefix], fun _ h => by simp [kmpPrefix] at h⟩, rfl⟩
+  | cons a rest =>
+    unfold kmpPrefix
+    apply kmpPrefixAux_spec (a :: rest) [0] 0 rest
+    · refine ⟨by simp, ?_⟩
+      intro i hi
+      simp at hi; subst hi
+      exact ⟨by simp, by simp, by simp, fun b hb _ _ => by omega⟩
+    · simp
+    · simp
+    · exact ⟨by simp, by simp, by simp, fun b hb _ _ => by omega⟩
+
+/-- KMP search loop (`find_subslice`). -/
+def kmpSearchAux (needle pi : List Nat) (j k : Nat) : List Nat → Option Nat
+  | [] => none
+  | x :: rest =>
+    let k' := kmpStep needle pi x k
+    if k' == needle.length then some (j + 1 - needle.length)
+    else kmpSearchAux needle pi (j + 1) k' rest
+
+def findSubslice (needle hay : List Nat) : Option Nat :=
+  if needle.isEmpty then some 0
+  else if needle.length > hay.length then none
+  else kmpSearchAux needle (kmpPrefix needle) 0 0 hay
+
+theorem suffix_take_iff_prefix_drop {a b : List Nat} {j : Nat}
+    (hle : a.length ≤ j + 1) (hj : j < b.length) :
+    a <:+ b.take (j + 1) ↔ a <+: b.drop (j + 1 - a.length) := by
+  have hlen : (b.take (j + 1)).length = j + 1 := List.length_take_of_le (Nat.succ_le_of_lt hj)
+  constructor
+  · rintro ⟨u, hu⟩
+    have hulen : u.length = j + 1 - a.length := by
+      have := congrArg List.length hu
+      rw [List.length_append, hlen] at this; omega
+    have hsplit : b = u ++ a ++ b.drop (j + 1) := by
+      conv => lhs; rw [← List.take_append_drop (j + 1) b, ← hu]
+    refine ⟨b.drop (j + 1), ?_⟩
+    conv => rhs; rw [hsplit]
+    rw [List.append_assoc, ← hulen, List.drop_left]
+  · rintro ⟨v, hv⟩
+    have h1 : b.take (j + 1 - a.length) ++ a ++ v = b := by
+      rw [List.append_assoc, hv, List.take_append_drop]
+    refine ⟨b.take (j + 1 - a.length), ?_⟩
+    have htake := congrArg (List.take (j + 1)) h1
+    have hl1 : (b.take (j + 1 - a.length) ++ a).length = j + 1 := by
+      rw [List.length_append, List.length_take_of_le (by omega)]; omega
+    rw [List.take_append_of_le_length (by omega), List.take_of_length_le (by omega)] at htake
+    exact htake
+
+theorem range_split {n idx : Nat} (hlt : idx < n) :
+    List.range n = List.range idx ++ [idx] ++ (List.range (n - idx - 1)).map (idx + 1 + ·) := by
+  have h1 : n = idx + 1 + (n - idx - 1) := by omega
+  conv => lhs; rw [h1, List.range_add, List.range_succ]
+
+theorem kmpSearchAux_spec (needle pi hay : List Nat) (j k : Nat) (rest : List Nat)
+    (hne : needle ≠ [])
+    (hpi : ValidPi needle pi) (hpilen : pi.length = needle.length)
+    (hrest : rest = hay.drop j) (hj : j ≤ hay.length)
+    (hk : MaxMatch needle (hay.take j) needle.length k)
+    (hnone : ∀ i, i + needle.length ≤ j → ¬ needle <+: hay.drop i) :
+    kmpSearchAux needle pi j k rest =
+      (List.range (hay.length + 1 - needle.length)).find? (fun i => needle <+: hay.drop i) := by
+  induction rest generalizing j k with
+  | nil =>
+    have hge : hay.length ≤ j := by
+      have := congrArg List.length hrest
+      simp at this; omega
+    have hjeq : j = hay.length := Nat.le_antisymm hj hge
+    subst hjeq
+    unfold kmpSearchAux
+    symm
+    rw [List.find?_eq_none]
+    intro i hi
+    rw [List.mem_range] at hi
+    have hle : i + needle.length ≤ hay.length := by
+      have hpos : 0 < needle.length := List.length_pos_iff.mpr hne
+      omega
+    simp [hnone i hle]
+  | cons x xs ih =>
+    have hj_lt : j < hay.length := by
+      cases h : decide (j < hay.length) with
+      | true => exact of_decide_eq_true h
+      | false =>
+        have hge : hay.length ≤ j := by simp at h; omega
+        rw [List.drop_eq_nil_of_le hge] at hrest
+        cases hrest
+    have hx : hay[j] = x := by
+      have := List.drop_eq_getElem_cons hj_lt
+      rw [← hrest] at this
+      exact (List.cons.inj this).1.symm
+    have hxs : xs = hay.drop (j + 1) := by
+      have := List.drop_eq_getElem_cons hj_lt
+      rw [← hrest] at this
+      exact (List.cons.inj this).2
+    have htake : hay.take (j + 1) = hay.take j ++ [x] := by
+      rw [List.take_succ_eq_append_getElem hj_lt, hx]
+    have hstep := kmpStep_max x k hpi (by have := hk.2.1; omega) hk
+    rw [← htake] at hstep
+    have hstep' : MaxMatch needle (hay.take (j + 1)) needle.length (kmpStep needle pi x k) :=
+      ⟨hstep.2.1, hstep.2.1, hstep.2.2.1, fun b _ hbp hbs => hstep.2.2.2 b (by omega) hbp hbs⟩
+    unfold kmpSearchAux
+    by_cases hhit : kmpStep needle pi x k = needle.length
+    · rw [ite_eq_left (by simp [hhit])]
+      have hsuf : needle <:+ hay.take (j + 1) := by
+        have := hstep'.2.2.1
+        rw [hhit, List.take_length] at this
+        exact this
+      have hlen_le : needle.length ≤ j + 1 := by
+        have h1 := hsuf.length_le
+        rw [List.length_take_of_le (Nat.succ_le_of_lt hj_lt)] at h1
+        exact h1
+      have hpref : needle <+: hay.drop (j + 1 - needle.length) :=
+        (suffix_take_iff_prefix_drop hlen_le hj_lt).mp hsuf
+      symm
+      rw [List.find?_eq_some_iff_append]
+      have hidx_lt : j + 1 - needle.length < hay.length + 1 - needle.length := by omega
+      refine ⟨by simpa using hpref, List.range (j + 1 - needle.length),
+        (List.range (hay.length + 1 - needle.length - (j + 1 - needle.length) - 1)).map
+          (j + 1 - needle.length + 1 + ·), ?_, ?_⟩
+      · simpa [List.append_assoc] using range_split hidx_lt
+      · intro i hi
+        rw [List.mem_range] at hi
+        have hni := hnone i (by omega)
+        simp [hni]
+    · rw [ite_eq_right (by simp [hhit])]
+      apply ih (j + 1) (kmpStep needle pi x k) hxs (by omega) hstep'
+      intro i hi hpref
+      by_cases hlt : i + needle.length ≤ j
+      · exact hnone i hlt hpref
+      · have hieq : i = j + 1 - needle.length := by omega
+        have hlen_le : needle.length ≤ j + 1 := by omega
+        rw [hieq] at hpref
+        have hsuf := (suffix_take_iff_prefix_drop hlen_le hj_lt).mpr hpref
+        have hle := hstep'.2.2.2 needle.length (Nat.le_refl _) (Nat.le_refl _) (by simpa using hsuf)
+        have hle2 := hstep'.2.1
+        omega
+
+/-- `find_subslice` finds the exact same first match index as `subseq`'s reference scan. -/
+theorem findSubslice_eq (a b : List Nat) (ha : a ≠ []) :
+    findSubslice a b = (List.range (b.length + 1 - a.length)).find? (fun i => a <+: b.drop i) := by
+  unfold findSubslice
+  have hne : a.isEmpty = false := by cases a with | nil => exact absurd rfl ha | cons _ _ => rfl
+  rw [ite_eq_right (by simp [hne])]
+  by_cases hgt : a.length > b.length
+  · rw [ite_eq_left hgt]
+    have h0 : b.length + 1 - a.length = 0 := by omega
+    rw [h0]; rfl
+  · rw [ite_eq_right hgt]
+    obtain ⟨hpi, hpilen⟩ := kmpPrefix_valid a
+    apply kmpSearchAux_spec a (kmpPrefix a) b 0 0 b ha hpi hpilen rfl (Nat.zero_le _)
+    · refine ⟨Nat.zero_le _, Nat.zero_le _, by simp, ?_⟩
+      intro k _ _ hk
+      have hlen := hk.length_le
+      simp only [List.take_zero, List.length_nil] at hlen
+      cases k with
+      | zero => omega
+      | succ c =>
+        have h1 : (a.take (c + 1)).length > 0 := by
+          rw [List.length_take]; have := List.length_pos_iff.mpr ha; omega
+        omega
+    · intro i hi
+      have hpos : 0 < a.length := List.length_pos_iff.mpr ha
+      omega
+
+/-- KMP overlap loop (`find_overlap`). -/
+def kmpOverlapAux (pat pi : List Nat) (k : Nat) : List Nat → Nat
+  | [] => k
+  | x :: rest => kmpOverlapAux pat pi (kmpStep pat pi x k) rest
+
+def findOverlap (a b : List Nat) : Option Nat :=
+  if a.length ≤ 1 ∨ b.isEmpty then none
+  else
+    let m := min b.length (a.length - 1)
+    let pat := b.take m
+    let k := kmpOverlapAux pat (kmpPrefix pat) 0 (a.drop (a.length - m))
+    if k > 0 then some (a.length - k) else none
+
+theorem kmpOverlapAux_spec (pat pi text : List Nat) (j k : Nat) (rest : List Nat)
+    (hpi : ValidPi pat pi) (hpilen : pi.length = pat.length)
+    (hrest : rest = text.drop j) (hj : j ≤ text.length)
+    (hk : MaxMatch pat (text.take j) pat.length k) :
+    MaxMatch pat text pat.length (kmpOverlapAux pat pi k rest) := by
+  induction rest generalizing j k with
+  | nil =>
+    have hge : text.length ≤ j := by
+      have := congrArg List.length hrest
+      simp at this; omega
+    have hjeq : j = text.length := Nat.le_antisymm hj hge
+    subst hjeq
+    simpa [kmpOverlapAux] using hk
+  | cons x xs ih =>
+    have hj_lt : j < text.length := by
+      cases h : decide (j < text.length) with
+      | true => exact of_decide_eq_true h
+      | false =>
+        have hge : text.length ≤ j := by simp at h; omega
+        rw [List.drop_eq_nil_of_le hge] at hrest
+        cases hrest
+    have hx : text[j] = x := by
+      have := List.drop_eq_getElem_cons hj_lt
+      rw [← hrest] at this
+      exact (List.cons.inj this).1.symm
+    have hxs : xs = text.drop (j + 1) := by
+      have := List.drop_eq_getElem_cons hj_lt
+      rw [← hrest] at this
+      exact (List.cons.inj this).2
+    have htake : text.take (j + 1) = text.take j ++ [x] := by
+      rw [List.take_succ_eq_append_getElem hj_lt, hx]
+    have hstep := kmpStep_max x k hpi (by have := hk.2.1; omega) hk
+    rw [← htake] at hstep
+    have hstep' : MaxMatch pat (text.take (j + 1)) pat.length (kmpStep pat pi x k) :=
+      ⟨hstep.2.1, hstep.2.1, hstep.2.2.1, fun b _ hbp hbs => hstep.2.2.2 b (by omega) hbp hbs⟩
+    exact ih (j + 1) (kmpStep pat pi x k) hxs (by omega) hstep'
+
+theorem range'_split {start len idx : Nat} (hlt : idx < len) :
+    List.range' start len =
+      List.range' start idx ++ (start + idx) :: List.range' (start + idx + 1) (len - idx - 1) := by
+  have h1 : len = idx + (1 + (len - idx - 1)) := by omega
+  conv => lhs; rw [h1, ← List.range'_append]
+  rw [show start + 1 * idx = start + idx by omega]
+  rw [← List.range'_append]
+  simp [List.range'_succ]
+
+/-- `find_overlap` finds the exact same least overlap index `i ∈ 1..a.length` as `superpose`. -/
+theorem findOverlap_eq (a b : List Nat) :
+    findOverlap a b = (List.range' 1 (a.length - 1)).find? (fun i => a.drop i <+: b) := by
+  unfold findOverlap
+  by_cases htriv : a.length ≤ 1 ∨ b.isEmpty
+  · rw [ite_eq_left htriv]
+    symm
+    rw [List.find?_eq_none]
+    intro i hi
+    rw [List.mem_range'] at hi
+    rcases htriv with ha | hb
+    · omega
+    · have hbnil : b = [] := List.isEmpty_iff.mp hb
+      subst hbnil
+      have hne : a.drop i ≠ [] := by
+        intro h; have := congrArg List.length h; simp at this; omega
+      simp [hne]
+  · rw [ite_eq_right htriv]
+    have ha_gt : ¬ a.length ≤ 1 := fun h => htriv (.inl h)
+    have hb_ne : ¬ b.isEmpty = true := fun h => htriv (.inr h)
+    have hb_pos : 0 < b.length := by
+      cases b with | nil => simp at hb_ne | cons _ _ => simp
+    let m := min b.length (a.length - 1)
+    let pat := b.take m
+    let text := a.drop (a.length - m)
+    have hm_le_b : m ≤ b.length := Nat.min_le_left ..
+    have hm_lt_a : m < a.length := by have := Nat.min_le_right b.length (a.length - 1); omega
+    have hpat_len : pat.length = m := List.length_take_of_le hm_le_b
+    have htext_len : text.length = m := by simp [text]; omega
+    obtain ⟨hpi, hpilen⟩ := kmpPrefix_valid pat
+    have hmax := kmpOverlapAux_spec pat (kmpPrefix pat) text 0 0 text hpi hpilen rfl (Nat.zero_le _)
+      ⟨Nat.zero_le _, Nat.zero_le _, by simp, fun l _ _ hl => by
+        have hlen := hl.length_le
+        simp only [List.take_zero, List.length_nil] at hlen
+        cases l with
+        | zero => omega
+        | succ c =>
+          have : (pat.take (c + 1)).length > 0 := by rw [List.length_take]; omega
+          omega⟩
+    -- Equivalence between `pat.take l <:+ text` and `a.drop (a.length - l) <+: b` for `l ≤ m`.
+    have hequiv : ∀ l, l ≤ m → (pat.take l <:+ text ↔ a.drop (a.length - l) <+: b) := by
+      intro l hl
+      have hpt : pat.take l = b.take l := by
+        simp only [pat, List.take_take, Nat.min_eq_left hl]
+      have hadrop : text.drop (m - l) = a.drop (a.length - l) := by
+        simp only [text, List.drop_drop]
+        congr 1; omega
+      rw [hpt]
+      constructor
+      · rintro ⟨u, hu⟩
+        have hulen : u.length = m - l := by
+          have := congrArg List.length hu
+          rw [List.length_append, htext_len, List.length_take_of_le (by omega)] at this; omega
+        have hbl : a.drop (a.length - l) = b.take l := by
+          rw [← hadrop, ← hu, ← hulen, List.drop_left]
+        rw [hbl]
+        exact List.take_prefix l b
+      · intro hpref
+        have hlen_eq : (a.drop (a.length - l)).length = l := by simp; omega
+        obtain ⟨v, hv⟩ := hpref
+        have hbl : b.take l = a.drop (a.length - l) := by
+          rw [← hv]
+          simp [hlen_eq]
+        rw [hbl, ← hadrop]
+        exact ⟨text.take (m - l), List.take_append_drop (m - l) text⟩
+    let k := kmpOverlapAux pat (kmpPrefix pat) 0 text
+    change (if k > 0 then some (a.length - k) else none) = _
+    have hk_le_m : k ≤ m := by have := hmax.2.1; omega
+    by_cases hk_pos : k > 0
+    · rw [ite_eq_left hk_pos]
+      have hpref_k : a.drop (a.length - k) <+: b := (hequiv k hk_le_m).mp hmax.2.2.1
+      symm
+      rw [List.find?_eq_some_iff_append]
+      have hidx_lt : a.length - k - 1 < a.length - 1 := by omega
+      have h1 : 1 + (a.length - k - 1) = a.length - k := by omega
+      refine ⟨by simpa using hpref_k, List.range' 1 (a.length - k - 1),
+        List.range' (a.length - k + 1) (a.length - 1 - (a.length - k - 1) - 1), ?_, ?_⟩
+      · have hs := range'_split (start := 1) hidx_lt
+        rw [h1] at hs
+        exact hs
+      · intro i hi
+        rw [List.mem_range'] at hi
+        have hnot : ¬ a.drop i <+: b := by
+          intro hpref_i
+          have hlen_i : (a.drop i).length ≤ b.length := hpref_i.length_le
+          simp only [List.length_drop] at hlen_i
+          have hli_le_m : a.length - i ≤ m := by omega
+          have hi_eq : a.length - (a.length - i) = i := by omega
+          rw [← hi_eq] at hpref_i
+          have hsuf := (hequiv (a.length - i) hli_le_m).mpr hpref_i
+          have hle := hmax.2.2.2 (a.length - i) (by omega) (by omega) hsuf
+          omega
+        simp [hnot]
+    · rw [ite_eq_right hk_pos]
+      symm
+      rw [List.find?_eq_none]
+      intro i hi
+      rw [List.mem_range'] at hi
+      simp only [decide_eq_true_eq]
+      intro hpref_i
+      have hlen_i : (a.drop i).length ≤ b.length := hpref_i.length_le
+      simp only [List.length_drop] at hlen_i
+      have hli_le_m : a.length - i ≤ m := by omega
+      have hi_eq : a.length - (a.length - i) = i := by omega
+      rw [← hi_eq] at hpref_i
+      have hsuf := (hequiv (a.length - i) hli_le_m).mpr hpref_i
+      have hle := hmax.2.2.2 (a.length - i) (by omega) (by omega) hsuf
+      omega
+
 end AcSequences
 
 #print axioms AcSequences.length_right
@@ -793,3 +1374,6 @@ end AcSequences
 #print axioms AcSequences.superpose_right
 #print axioms AcSequences.compare_total
 #print axioms AcSequences.compare_concat
+#print axioms AcSequences.kmpPrefix_valid
+#print axioms AcSequences.findSubslice_eq
+#print axioms AcSequences.findOverlap_eq

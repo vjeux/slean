@@ -48,6 +48,67 @@ impl Var for Natural {
     }
 }
 
+/// Extend the longest matching prefix by one variable. The caller stops at a full
+/// match, so `k` is strictly below the pattern length on entry.
+#[inline]
+fn kmp_step<V: Eq>(p: &[V], pi: &[usize], x: &V, mut k: usize) -> usize {
+    while k > 0 && p[k] != *x {
+        k = pi[k - 1];
+    }
+    k + usize::from(p[k] == *x)
+}
+
+/// Prefix function `pi[i]` = length of the longest proper prefix of `p[..=i]` that is also a
+/// suffix of `p[..=i]`.
+fn kmp_prefix<V: Eq>(p: &[V]) -> Vec<usize> {
+    let mut pi = vec![0usize; p.len()];
+    let mut k = 0usize;
+    for i in 1..p.len() {
+        k = kmp_step(p, &pi, &p[i], k);
+        pi[i] = k;
+    }
+    pi
+}
+
+/// First index `i` with `i + needle.len() <= hay.len()` and `hay[i..i + needle.len()] == needle`,
+/// in O(`needle.len() + hay.len()`) via Knuth-Morris-Pratt (proved in `proofs/AcSequences.lean`).
+fn find_subslice<V: Eq>(needle: &[V], hay: &[V]) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    if needle.len() > hay.len() {
+        return None;
+    }
+    if needle.len() == 1 {
+        return hay.iter().position(|x| x == &needle[0]);
+    }
+    let pi = kmp_prefix(needle);
+    let mut k = 0usize;
+    for (j, x) in hay.iter().enumerate() {
+        k = kmp_step(needle, &pi, x, k);
+        if k == needle.len() {
+            return Some(j + 1 - needle.len());
+        }
+    }
+    None
+}
+
+/// First index `i` in `1..a.len()` such that `b.starts_with(&a[i..])`, in
+/// O(`min(a.len(), b.len())`) via Knuth-Morris-Pratt (proved in `proofs/AcSequences.lean`).
+fn find_overlap<V: Eq>(a: &[V], b: &[V]) -> Option<usize> {
+    if a.len() <= 1 || b.is_empty() {
+        return None;
+    }
+    let m = b.len().min(a.len() - 1);
+    let pat = &b[..m];
+    let pi = kmp_prefix(pat);
+    let mut k = 0usize;
+    for x in &a[a.len() - m..] {
+        k = kmp_step(pat, &pi, x, k);
+    }
+    (k > 0).then(|| a.len() - k)
+}
+
 /// The sequence of `xs`, if there are any.
 fn of<V: Var>(xs: &[V]) -> Option<Seq> {
     (!xs.is_empty()).then(|| Seq(V::block(xs)))
@@ -242,7 +303,7 @@ impl Seq {
     /// `s₁.subseq s₂`: whether `s₁` is a part of `s₂`, one beside the other: the first such place.
     pub fn subseq(&self, other: &Seq) -> Option<Beside> {
         with!(self, other, |a, b| {
-            let i = (0..=b.len().checked_sub(a.len())?).find(|&i| b[i..].starts_with(a))?;
+            let i = find_subslice(a, b)?;
             Some(Beside {
                 front: of(&b[..i]),
                 behind: of(&b[i + a.len()..]),
@@ -300,7 +361,7 @@ impl Seq {
     /// `s₁.superpose? s₂`: `(p, c, s)` with `s₁ = p ++ c` and `s₂ = c ++ s`, if none of them is empty: for the longest such `c`.
     pub fn superpose(&self, other: &Seq) -> Option<[Seq; 3]> {
         with!(self, other, |a, b| {
-            let i = (1..a.len()).find(|&i| b.starts_with(&a[i..]))?;
+            let i = find_overlap(a, b)?;
             // (`.exact`: Lean gives up there)
             Some([of(&a[..i])?, of(&a[i..])?, of(&b[a.len() - i..])?])
         })
@@ -397,5 +458,94 @@ mod tests {
             [&zero, &one, &zero, &big].map(Clone::clone)
         );
         assert!(a.has_neutral() && a.contains(&Seq::var(&big)) && !b.contains(&Seq::var(&big)));
+    }
+
+    /// spec 027 FR81, spec 006 FR19: KMP `subseq` and `superpose` match the naive definition
+    /// across periodic/repetitive sequences, `.exact` overlaps, and big `Natural` variables.
+    #[test]
+    fn kmp_subseq_and_superpose_match_definition() {
+        let naive_subseq = |a: &[u32], b: &[u32]| {
+            (0..=b.len().checked_sub(a.len())?).find(|&i| b[i..].starts_with(a))
+        };
+        let naive_overlap = |a: &[u32], b: &[u32]| (1..a.len()).find(|&i| b.starts_with(&a[i..]));
+
+        // `.exact` case: [1, 2, 2] and [2, 2] overlap at i = 1 with exact match, so Lean gives None
+        // (must NOT skip to i = 2).
+        assert_eq!(seq(&[1, 2, 2]).superpose(&seq(&[2, 2])), None);
+        assert_eq!(
+            seq(&[1, 2, 2]).superpose(&seq(&[2, 2, 3])),
+            Some([seq(&[1]), seq(&[2, 2]), seq(&[3])])
+        );
+        assert_eq!(seq(&[1]).superpose(&seq(&[1, 2])), None);
+        assert_eq!(seq(&[1, 2]).superpose(&seq(&[2])), None);
+
+        // Adversarial repetitive patterns.
+        let mut pat = vec![1u32; 500];
+        pat.push(2);
+        let mut hay = vec![1u32; 1000];
+        hay.push(2);
+        assert_eq!(find_subslice(&pat, &hay), Some(500));
+        assert_eq!(find_overlap(&hay, &pat), Some(500));
+        assert_eq!(seq(&hay).superpose(&seq(&pat)), None);
+        let mut pat3 = vec![1u32; 500];
+        pat3.push(3);
+        assert_eq!(find_overlap(&pat, &pat3), None);
+        assert_eq!(
+            seq(&vec![1u32; 600]).superpose(&seq(&pat3)),
+            Some([seq(&vec![1u32; 100]), seq(&vec![1u32; 500]), seq(&[3])])
+        );
+
+        // All pairs of binary words up to six letters, including the empty slices.
+        let words: Vec<Vec<u32>> = (1u32..128)
+            .map(|code| (0..code.ilog2()).map(|i| (code >> i) & 1).collect())
+            .collect();
+        for a in &words {
+            for b in &words {
+                assert_eq!(find_subslice(a, b), naive_subseq(a, b));
+                assert_eq!(find_overlap(a, b), naive_overlap(a, b));
+            }
+        }
+
+        // Longer sequences over small alphabets.
+        let mut rng = crate::random::Random::new(42);
+        for _ in 0..2000 {
+            let la = 1 + rng.below(20);
+            let lb = 1 + rng.below(24);
+            let alpha = 1 + rng.below(3);
+            let a: Vec<u32> = (0..la).map(|_| rng.below(alpha) as u32).collect();
+            let b: Vec<u32> = (0..lb).map(|_| rng.below(alpha) as u32).collect();
+            assert_eq!(
+                find_subslice(&a, &b),
+                naive_subseq(&a, &b),
+                "{a:?} in {b:?}"
+            );
+            assert_eq!(
+                find_overlap(&a, &b),
+                naive_overlap(&a, &b),
+                "{a:?} over {b:?}"
+            );
+        }
+
+        // Big `Natural` variables (`Vars::Any` path).
+        let big = &Natural::ONE << 80;
+        let big2 = &big + Natural::ONE;
+        let s1 = Seq::new(&[Natural::ZERO, big.clone(), big.clone()]).unwrap();
+        let s2 = Seq::new(&[big.clone(), big.clone(), big2.clone()]).unwrap();
+        assert_eq!(
+            s1.superpose(&s2),
+            Some([
+                Seq::var(&Natural::ZERO),
+                Seq::new(&[big.clone(), big.clone()]).unwrap(),
+                Seq::var(&big2),
+            ])
+        );
+        let s3 = Seq::new(&[big.clone(), big.clone()]).unwrap();
+        assert_eq!(
+            s3.subseq(&s2),
+            Some(Beside {
+                front: None,
+                behind: Some(Seq::var(&big2)),
+            })
+        );
     }
 }
