@@ -47,8 +47,8 @@ pub fn set_up() {
 }
 
 /// What the ports ask of a process: the IR engine's setup (spec 004 FR36: the environment factory's), the kernel's heartbeat reset (spec 014
-/// FR40).
-/// Installs only, no thread: a process running sessions (a lake worker, spec 044) calls it once for all its runs.
+/// FR40). Installs only, no thread: a process running sessions (a lake worker, spec 044) calls it once for all its runs. It's all that a
+/// program does which slean's library is linked into: that has what it uses (spec 035 FR51).
 pub fn install() {
     slean_ir_capi::install();
     slean_lean::install();

@@ -177,7 +177,6 @@ slean-cadical	open_win_temp_stream	SEQ	atomic	process	a counter naming temporary
 slean-cli	main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
 slean-cli	main::process	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
 slean-cli	main::process	C_LIBRARY_MATH	static	immutable	a reference that has the linker take the C library's math functions (spec 010 FR67): nothing reads it
-slean-driver	library_setup	ONCE	once	immutable	the library's setup, run once at start-up
 slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's imports, of headers and of pickles, in the REPL's own process
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits
 slean-driver	verify_batch	FORBID_AXIOMS	atomic	subprocess-only	`slean verify-batch --forbid-axioms`, in verify-batch's own processes
@@ -2679,6 +2678,7 @@ slean-rt-core	startup	INITIALIZER	once	immutable	registered once at start-up, be
 slean-lean	server::server::watchdog	TO_COME	lock	process	the references that the language server's workers have announced, and the questions that wait for them (spec 043 FR12): its watchdog's own state, which runs no session
 slean-lean	server::server::watchdog::ensure_frontend	STARTED	once	process	the language server's watchdog's own state (spec 031 FR124), which runs no session
 slean-driver	crate	SLEAN_BINARY	atomic	immutable	set once at the very start of slean's own `main`, before any session: whether the process is slean's binary, the same whatever ran before
+slean-driver	set_up_a_program	ONCE	once	immutable	the setup of a program that has slean's library or a part of it, run once at start-up
 slean-lean	parser::safe::lams	COLLECTED	thread-local	thread	a set of this thread, made and dropped around one collection of a parser's tokens or kinds (spec 023 FR90)
 slean-rt-core	session	ACTS	thread-local	thread	how many tasks this thread made for a session, and how often its Lean code reached outside Lean (spec 044 FR17): counts, compared around a call
 slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, and whether more may, for a native library that its own code loads (FR43)
@@ -2716,6 +2716,7 @@ slean-os	late	ALL_MADE	atomic	process	whether all that had been left for later i
 slean-os	late	NO_MORE	atomic	process	whether nothing may be left for later any more, as a library with signal handlers is in the process (spec 017 FR83): an import's result is the same either way
 slean-os	late	OURS	atomic	immutable	whether this is one of slean's own programs, said as it starts
 slean-os	late::room	LIMITED	static	immutable	whether the process has a limit of addresses, asked once: the same whatever ran before
+slean-os	older_c	slean_single_threaded	static	immutable	that a process may have several threads, for the C++ library in a program (spec 035 FR51): never written
 slean-pages	region	OPEN	atomic	process	how many ranges of pages can be read by now, which says how many pages are made at once: the same bytes either way
 slean-pages	region	OPENED	atomic	process	how many times pages were opened, which says the same thing
 slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 017 FR83), the same bytes for every session: the pack's

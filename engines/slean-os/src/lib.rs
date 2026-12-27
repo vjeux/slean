@@ -7,6 +7,8 @@
 
 pub mod late;
 pub mod objects;
+#[cfg(target_os = "linux")]
+pub mod older_c;
 
 /// Has the C library write what its `stdout` holds, and nothing else: another stream may be one that a thread waits on.
 pub fn flush_stdout() {

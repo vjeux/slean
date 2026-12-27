@@ -289,11 +289,19 @@ pub(super) fn wrong(
         let what = format!("a C compiler that's asked `{asked}`: {how}");
         wrong.extend(found.iter().map(|w| format!("{what}: {w}")));
     }
-    for (name, asked, how, says) in [
+    // (asked for a program that has a part of slean's library within it)
+    let unwinder = (
+        "leanc-unwinder",
+        "-print-file-name=libgcc_eh.a",
+        KILLED,
+        "137",
+    );
+    let unwinder = super::has_parts(sysroot.1).then_some(unwinder);
+    for (name, asked, how, says) in unwinder.into_iter().chain([
         ("leanc", "", NOT_THERE, "no C compiler `"),
         ("leanc-lld", "-Wl,--version", KILLED, "137"),
         ("leanc-linker", "-print-prog-name=ld", KILLED, "137"),
-    ] {
+    ]) {
         let found = by_leanc(&workspace(name), (asked, how), says)?;
         wrong.extend(found.iter().map(|w| format!("{name}: {how}: {w}")));
     }

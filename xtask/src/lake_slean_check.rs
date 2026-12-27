@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
+#[cfg(target_os = "linux")]
+mod alone;
 mod another_lean;
 mod another_slean;
 mod archives;
@@ -8120,6 +8122,32 @@ fn step_169(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether the toolchain at `sysroot` has slean's library in parts, of which a program takes what it uses (spec 035 FR51): one for Linux on x86-64
+/// that was built where the C++ library is an archive.
+fn has_parts(sysroot: &str) -> bool {
+    let lib = Path::new(sysroot).join("lib/lean");
+    lib.join(slean_ir::parts::FILE).is_file()
+}
+
+/// Step 170 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_170(check: &Check) -> Result<(), String> {
+    // 170. Programs that import Lean, each alone in a box without a toolchain (spec 035 FR51): see [`alone`].
+    if !has_parts(&check.sysroot) {
+        println!(" 170. not asked: this toolchain has no library in parts (spec 035 FR51)");
+        return Ok(());
+    }
+    let dir = check.scratch.join("alone");
+    let wrong = alone::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        170,
+        "a program runs on a machine without Lean, as stock Lean's does (spec 035 FR51)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8699,6 +8727,8 @@ const STEPS: &[Step] = &[
     (168, step_168),
     #[cfg(target_os = "linux")]
     (169, step_169),
+    #[cfg(target_os = "linux")]
+    (170, step_170),
     (131, step_131),
     (139, step_139),
     #[cfg(target_os = "linux")]
@@ -9992,9 +10022,13 @@ fn programs_start(
     }
     use Do::*;
     const SET: Option<&str> = Some("true");
+    /// What a program says that asks for Lean's functions by their names, and so is on slean's library.
+    const ON_THE_LIBRARY: &str = "supportInterpreter = true\n";
     /// Whether a program has its shim within it.
     const WITHIN: bool = cfg!(target_os = "linux");
-    let cases: [(&str, &str, &[Do]); 6] = [
+    // Whether one that asks for no names of Lean's has all that it uses within it.
+    let alone = has_parts(sysroot.1);
+    let cases: [(&str, &str, &[Do]); 7] = [
         (
             "neither setting",
             "",
@@ -10043,6 +10077,16 @@ fn programs_start(
                 Build("one", None, true),
                 Build("one", None, false),
                 MoveToolchain,
+                Build("one", None, !alone),
+            ],
+        ),
+        (
+            "the toolchain of a program on its library moved",
+            ON_THE_LIBRARY,
+            &[
+                Build("one", None, true),
+                Build("one", None, false),
+                MoveToolchain,
                 Build("one", None, true),
             ],
         ),
@@ -10065,10 +10109,14 @@ fn programs_start(
             let _ = std::fs::remove_dir_all(&base);
             let lake_cache = base.join("lake-cache");
             for d in ["one", "two"].map(|d| base.join(d)) {
+                let (of_all, of_it) = match setting == ON_THE_LIBRARY {
+                    true => ("", setting),
+                    false => (setting, ""),
+                };
                 write(
                     &d.join("lakefile.toml"),
                     &format!(
-                        "name = \"w\"\ndefaultTargets = [\"w\"]\n{setting}\n[[lean_lib]]\nname = \"Seen\"\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n"
+                        "name = \"w\"\ndefaultTargets = [\"w\"]\n{of_all}\n[[lean_lib]]\nname = \"Seen\"\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n{of_it}"
                     ),
                 )?;
                 write(

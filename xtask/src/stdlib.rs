@@ -761,7 +761,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         } else {
             String::new()
         };
-        crate::whole_library::complete(&library, &toolchain, host.map(Path::new), &cc)?;
+        // (a release's as its packs are, others quickly: 13 s and 2 s)
+        let level = match args.has("lto") || pgo != Pgo::Off {
+            true => slean_pack::compact::RELEASE_LEVEL,
+            false => 3,
+        };
+        crate::whole_library::complete(&library, &toolchain, host.map(Path::new), (&cc, level))?;
     }
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",

@@ -1801,7 +1801,7 @@ mod tests {
             "Step :: Builtin (unsafe { & slean_builtin_Declare_1_Lean_M__Lean_M_e })",
             "Step :: Exported (slean_force_l_Lean_M_x)",
             "Step :: Boxed { global : & raw mut l_Lean_M_c",
-            "run_steps (MODULE , __RUNTIME_STEPS",
+            "run_steps (__RUNTIME_STEPS",
             "core :: rt :: builtin :: run",
         ] {
             assert!(s.contains(present), "{present}: {s}");
