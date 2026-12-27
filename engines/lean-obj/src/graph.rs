@@ -49,25 +49,8 @@ pub enum Node<'a> {
     Opaque(u8),
 }
 
-/// The closure the thunk `o` runs once forced, while it is not computed (none once it is, or for
-/// an object of another kind): what a walk of what the thunk may compute reads (spec 044 FR19:
-/// a base's states, walked on the thread that made them, before another reads them).
-pub fn thunk_closure(o: &Obj) -> Option<&Obj> {
-    if o.tag() != Some(LeanThunk) {
-        return None;
-    }
-    // SAFETY: `o` is a live thunk (its tag): `m_closure` holds the closure it owns until a forcing
-    // takes it (then null). The caller walks `o` where no thread forces it, so the closure stays
-    // alive while it is read.
-    unsafe {
-        let t = o.addr() as *const lean_thunk_object;
-        let c = (*t).m_closure.load(Ordering::Acquire);
-        (!c.is_null()).then(|| &*(std::ptr::addr_of!((*t).m_closure) as *const Obj))
-    }
-}
-
-/// [`thunk_closure`] beside threads that may ask for the thunk's value, a reference of its own: whoever asks meanwhile
-/// waits a moment. None as well where a thread is running it, and it has no value yet ([`node`]).
+/// The closure that the thunk `o` runs when somebody asks for it, a reference of its own, also beside threads that may ask: whoever asks meanwhile
+/// waits a moment. None once it has its value, where a thread is running it just then ([`node`]), and for an object of another kind.
 pub fn thunk_closure_shared(o: &Obj) -> Option<Obj> {
     if o.tag() != Some(LeanThunk) {
         return None;

@@ -134,6 +134,19 @@ pub fn set_stub_test(f: fn(usize) -> bool) {
     let _ = STUB.set(f);
 }
 
+/// The fixed arguments of an interpreter stub's closure that are the interpreter's own: the environment and the options that it runs on, and
+/// the declaration (slean-ir's `stub_closure`).
+const STUB_CONTEXT: usize = 3;
+
+/// The fixed arguments of the closure of `fun` that its code receives: all of them, but for what's the interpreter's own ([`STUB_CONTEXT`]). The
+/// environment there is the one that the declaration is looked up in, whose extension states no Lean code reads through the closure.
+pub fn received(fun: usize, fixed: &[Obj]) -> &[Obj] {
+    match STUB.get().is_some_and(|stub| stub(fun)) {
+        true => fixed.get(STUB_CONTEXT..).unwrap_or_default(),
+        false => fixed,
+    }
+}
+
 slean_base::noted! {
     /// Whether slean's own code runs alone on this thread, noted before an evaluation
     /// (`slean_base::scoped`).

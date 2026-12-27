@@ -4,7 +4,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::graph::Node;
 use lean_obj::{LArray, Obj, Value};
-use slean_lean::env::session_base::{set_stub_test, slots_to_refresh};
+use slean_lean::env::session_base::slots_to_refresh;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -22,7 +22,7 @@ fn arr(xs: Vec<Obj>) -> Obj {
 }
 
 fn refreshed(states: &[Obj]) -> Vec<(usize, &'static str)> {
-    slots_to_refresh(states, &HashSet::new(), &[], &|_| false, false).0
+    slots_to_refresh(&[states], &[], &|_| false, false).0
 }
 
 fn slots(states: &[Obj]) -> Vec<usize> {
@@ -43,6 +43,19 @@ fn every_slot_reaching_a_cell_is_refreshed() {
     assert_eq!(slots(&states), [0, 2]);
 }
 
+/// spec 044 FR19: the public view of an import's environment has the states that the extensions began with. A cell that one of those
+/// holds is the maker's, also where the private view's state, made of the imported entries, holds none.
+#[test]
+fn a_cell_in_the_public_view_alone_is_found() {
+    let whole = |n: usize| arr(vec![Obj::boxed(n)]);
+    let private = [whole(1), arr(vec![cell(Obj::boxed(1))]), whole(3)];
+    let public = [whole(4), whole(5), arr(vec![cell(Obj::boxed(2))])];
+    let found = |views: &[&[Obj]]| slots_to_refresh(views, &[], &|_| false, false).0;
+    let is = |idx| (idx, "a reference cell");
+    assert_eq!(found(&[&private]), [is(1)]);
+    assert_eq!(found(&[&private, &public]), [is(1), is(2)]);
+}
+
 /// spec 044 FR19: a slot whose state is a cell is refreshed, and so is a slot whose state captures
 /// that same cell: refreshing the first one alone left the second one the maker's cell.
 #[test]
@@ -58,17 +71,26 @@ fn a_slot_capturing_another_slots_cell_is_refreshed() {
     );
 }
 
-/// spec 044 FR19: a thunk not computed yet is walked through the closure it runs: a cell that
-/// closure captured is the maker's.
+/// spec 044 FR19: a thunk without a value is each session's own, whatever its closure holds: its code may give the cell of an `initialize` block, of
+/// which whoever asks has his own, and hold nothing. One that has its value is as that is.
 #[test]
-fn an_uncomputed_thunk_is_walked_through_its_closure() {
+fn a_thunk_without_a_value_is_each_sessions_own() {
     let over_cell = Closure::from_fn_with(vec![cell(Obj::boxed(1))], 1, |caps, _| caps[0].clone());
     let pure = Closure::from_fn_with(vec![Obj::boxed(7)], 1, |caps, _| caps[0].clone());
-    let states = [
-        thunk_mk_boxed(Obj::boxed(0), over_cell.into_obj()),
-        thunk_mk_boxed(Obj::boxed(0), pure.into_obj()),
-    ];
-    assert_eq!(slots(&states), [0]);
+    let thunk = |c: &Closure| thunk_mk_boxed(Obj::boxed(0), c.clone().into_obj());
+    let (asked, asked_for_a_cell) = (thunk(&pure), thunk(&over_cell));
+    for t in [&asked, &asked_for_a_cell] {
+        lean_obj::LThunk::<Obj>::cast_ref(t).get();
+    }
+    let states = [thunk(&over_cell), thunk(&pure), asked, asked_for_a_cell];
+    assert_eq!(
+        refreshed(&states),
+        [
+            (0, "a thunk without a value"),
+            (1, "a thunk without a value"),
+            (3, "a reference cell")
+        ]
+    );
 }
 
 /// spec 044 FR19: an external object (a mutex's here) makes the slot reaching it refreshed; the
@@ -111,7 +133,7 @@ fn an_interpreter_stubs_context_is_not_walked() {
     };
     assert_eq!(fun(&in_context), fun(&received), "one shape");
     STUB.store(fun(&in_context), Ordering::Relaxed);
-    set_stub_test(is_stub);
+    lean_obj::states::set_stub_test(is_stub);
     let states = [
         arr(vec![in_context.into_obj()]),
         arr(vec![received.into_obj()]),

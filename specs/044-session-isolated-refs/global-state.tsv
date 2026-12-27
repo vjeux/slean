@@ -130,7 +130,7 @@ lean-obj	builtin::entries	ENTRIES	once	immutable	the binary's builtin entries, c
 lean-obj	containers::on_compiled_task_read	READ	once	immutable	registered once, the same function whatever ran before (spec 043 FR5)
 lean-obj	builtin::find_key	INDEX	once	immutable	the builtin entries' sorted keys, built once from the binary: the same whatever ran before
 lean-obj	closure	SPARE	thread-local	thread	a consumed EST.Out cell this thread's next encoded result reuses (spec 023 FR20): no value, only its memory
-lean-obj	closure::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
+lean-obj	closure::class	CLASSES	once	immutable	two external classes, each registered once: the same descriptors whatever ran before
 lean-obj	closure::unboxed_trampolines	T	once	immutable	the binary's trampolines' addresses, read once: the same whatever ran before
 lean-obj	containers::LArray::fill	ONE_AT_A_TIME	lock	immutable	guards nothing kept: one array is filled at a time (spec 017 FR72)
 lean-obj	containers::text_of	TEXTS	lock	process	the texts that strings whose bytes are no text are read as, by their bytes (spec 010 FR84): the same for whoever reads one, and few: only `unsafe` code, C code and a false axiom make such a string
@@ -2640,7 +2640,6 @@ slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, a
 slean-rt-core	session	SHARING_LESS	lock	process	wakes who waits for the runs of SHARING to end (FR43)
 slean-rt-core	startup::shell	PARSING	lock	process	serializes the shells' option parsing (the C library's parser is the process's)
 slean-lean	env::session_base	ACTED	thread-local	thread	whether a function of an extension acted in the import this thread makes (spec 044 FR17): a flag, cleared as each import begins
-slean-lean	env::session_base	STUB_TEST	once	immutable	how an interpreter stub's address is told, registered at start-up: the same function whatever ran before
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (what the last question wrote into Meta's state, which its caller files)
 slean-lean	meta::arena::def_eq_answers::Answers::keep	LAST	atomic	process	a counter numbering the kept answers of a question: no two of the process share one
 slean-lean	simp::simproc::own_simproc	OWN	once	immutable	which functions are Lean's own simprocs, by where their code is: the binary's, the same whatever ran before
