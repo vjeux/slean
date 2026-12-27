@@ -986,17 +986,19 @@ pub fn lookup_initializer(name: &str) -> *mut c_void {
 }
 
 /// Whether slean's initializer `name` is of a module that this program isn't linked with
-/// ([`slean_base::natives::note_initializers`]). (All of `Init` and `Std` is part of every program that runs Lean code: `lean_initialize` begins
-/// with them, and each of their constants has its value then, spec 035 FR50.)
+/// ([`slean_base::natives::note_initializers`]). (All of `Init` is part of a program that has initialized `Init` itself, and all of `Std`
+/// alike: `lean_initialize` begins with both, and each of their constants has its value then, spec 035 FR50. One with a `lean_initialize`
+/// of its own has what it imports.)
 fn is_of_no_module_here(name: &str) -> bool {
     slean_base::natives::is_no_part_of_the_program(|| {
         let module = initialized_by(name)?.to_string();
-        let is_of = |root: &str| {
+        let is_of = |root: &&str| {
             module
                 .strip_prefix(root)
                 .is_some_and(|m| m.is_empty() || m.starts_with('.'))
         };
-        (!is_of("Init") && !is_of("Std")).then_some(module)
+        let whole = ["Init", "Std"].into_iter().find(is_of);
+        Some(whole.map_or(module.clone(), str::to_string))
     })
 }
 

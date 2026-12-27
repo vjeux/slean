@@ -423,7 +423,7 @@ pub fn lean_module_init(input: TokenStream) -> TokenStream {
 
 /// SAFETY.md, tier 3: `#[c_entry] pub extern "C" fn slean_<name>() { … }` exports the function
 /// under its own name (`#[unsafe(no_mangle)]`) from a crate that forbids unsafe code, for a C
-/// caller that finds it by that name (slean's `lean_initialize` looks up `slean_library_setup`,
+/// caller that finds it by that name (slean's runtime looks up `slean_library_setup`,
 /// spec 035 FR10). Only a safe `extern "C"` function of no arguments that returns nothing and
 /// whose name starts with `slean_`, so that it can interpose no symbol of the C library or Lean's.
 #[proc_macro_attribute]
