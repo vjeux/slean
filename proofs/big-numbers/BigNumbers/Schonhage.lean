@@ -33,7 +33,8 @@ theorems are for all of them.
 | `addAround` | `engines/slean-base/src/mag/fft.rs` `add_around` | `20fa8ae0` |
 | `fermatF`: `subF` of the halves with a 0 above each | `engines/slean-base/src/mag/fft.rs` `whole` | `f8141961` |
 | `restsF` | `engines/slean-base/src/mag/fft.rs` `rests` | `d8cc9287` |
-| `wrappedF`, `foldChunks`, `halfF` | `engines/slean-base/src/mag/fft.rs` `wrapped` | `9c1e0802` |
+| `foldChunks` | `engines/slean-base/src/mag/fft.rs` `fold` | `abcfddd2` |
+| `wrappedF`, `halfF` | `engines/slean-base/src/mag/fft.rs` `wrapped` | `ce762ee1` |
 | `leastF` | `engines/slean-base/src/mag/fft.rs` `least` | `794afb2c` |
 | `productF`, `piecesF` | `engines/slean-base/src/mag/fft.rs` `product_into` | `b1287399` |
 -/

@@ -470,6 +470,20 @@ fn products_are_gmps() {
     }
 }
 
+/// spec 010 FR2: quotients and remainders of very long numbers are GMP's, where the divisor's inverse is found, by a division or by steps of Newton's,
+/// and takes as many limbs of the quotient at once as it has: divisors of 300 to 9,000 limbs, quotients of 2,500 to 24,000.
+#[test]
+fn very_long_quotients_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..35 {
+        let r = &mut Random::of_case(9, case);
+        let i = case as usize;
+        let m = [300, 1000, 2000, 3700, 9000][i % 5] + r.below(64usize);
+        let k = [2500, 3500, 4000, 6100, 10_100, 15_000, 24_000][i % 7] + r.below(64usize);
+        divide(&gmp, r, k, m);
+    }
+}
+
 /// [`numbers_are_gmps`], [`quotients_are_gmps`], [`powers_modulo_are_gmps`] and [`products_are_gmps`] for as long as one lets it run, and longer numbers
 /// among them.
 #[test]
