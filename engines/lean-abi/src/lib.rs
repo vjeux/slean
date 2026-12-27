@@ -474,6 +474,20 @@ pub fn mangle_boxed(lean: &str) -> String {
     slean_base::symbol::boxed(&mangle(lean))
 }
 
+/// spec 002 FR19: the C symbol of what the `ordinal`-th registration of the kind `kind` (`Declare`, `DocString`, …) in `module` registers of
+/// the declaration `decl`. Its attribute defines it and the module's step has its address. A declaration of a macro's is known by its name
+/// without the macro's scope, which is how the steps name it. A second doc string or range of a declaration is the first one again (Lean's
+/// `builtin_doc` where another attribute has registered them).
+pub fn builtin_symbol(module: &str, decl: &str, kind: &str, ordinal: u32) -> String {
+    let decl = decl.split_once("._@.").map_or(decl, |(decl, _)| decl);
+    let ordinal = match kind {
+        "DocString" | "DeclRange" => 0,
+        _ => ordinal,
+    };
+    let of = symbol(&format!("slean_builtin_{kind}_{ordinal}_"), module);
+    symbol(&format!("{of}__"), decl)
+}
+
 /// The names of module `module`'s initializers: for its run time, for its elaboration and for both
 /// (`mkModuleInitializationFunctionName`).
 pub fn module_initializers(module: &str) -> [String; 3] {
@@ -1111,6 +1125,22 @@ mod tests {
 
     /// spec 016: the attribute's C symbols are Lean's `Name.mangle` (each printed by the
     /// generated exports of v4.36.0, as abi-gen named them from the IR).
+    /// spec 002 FR19: the name of a registration is the same where the attribute defines it and where the module's step has its address: a
+    /// declaration of a macro's is known without the macro's scope, and its later doc string is its first one.
+    #[test]
+    fn a_registration_has_one_name() {
+        let first = builtin_symbol("Lean.M", "Lean.M.e", "Declare", 0);
+        assert_eq!(first, "slean_builtin_Declare_0_Lean_M__Lean_M_e");
+        let scoped = "Lean.M.e._@.Lean.M.1._hygCtx._hyg.3";
+        assert_eq!(builtin_symbol("Lean.M", scoped, "Declare", 0), first);
+        assert_ne!(builtin_symbol("Lean.M", "Lean.M.e", "Declare", 1), first);
+        for kind in ["DocString", "DeclRange"] {
+            let of = |ordinal| builtin_symbol("Lean.M", "Lean.M.e", kind, ordinal);
+            assert_eq!(of(0), of(1));
+            assert_ne!(of(0), first);
+        }
+    }
+
     #[test]
     fn symbols_are_leans_mangled_names() {
         for (lean, c) in [

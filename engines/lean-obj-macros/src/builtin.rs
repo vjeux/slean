@@ -7,7 +7,7 @@
 //! pub fn elab_as_aux_lemma(..) { .. }
 //! ```
 //!
-//! Each expands to the function and its registry entries (lean-obj's `builtin`, data only;
+//! Each expands to the function and its registrations (lean-obj's `builtin`, constants;
 //! slean-core's `rt::builtin::run` performs them): the attribute's own registration (`addBuiltin`
 //! into the attribute's table, the value the closure of the declaration's boxed entry), the doc
 //! string (`addBuiltinDocString`) when the attribute says `doc` (the function's `///` lines), and
@@ -269,7 +269,7 @@ const SIMPROC_ARITY: u32 = 9;
 const CBV_SIMPROC_ARITY: u32 = 11;
 const GRIND_PROPAGATOR_ARITY: u32 = 12;
 
-/// Whether `k` is a key of the registry's simproc form: `*`, `o` (other), `->` (arrow),
+/// Whether `k` is a simproc's key: `*`, `o` (other), `->` (arrow),
 /// `c:<name>:<arity>`, `n:<nat>`, `s:<string>` or `p:<structure>:<index>:<arity>`.
 fn simproc_key_ok(k: &str) -> bool {
     let num = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
@@ -313,6 +313,27 @@ fn simproc_keys(args: &Args, attr: &str) -> syn::Result<Vec<String>> {
     Ok(keys)
 }
 
+/// What a registration has of the declaration `lean`: its boxed entry of `arity` arguments, or with `arity` 0 its constant
+/// (lean-obj's `Declared`), by the C symbol, which this crate defines.
+fn value_of(lean: &str, arity: u32) -> Tokens {
+    if arity == 0 {
+        let global = format_ident!("{}", lean_abi::mangle(lean));
+        return quote!({
+            unsafe extern "C" {
+                static #global: *mut ::lean_obj::ffi::lean_object;
+            }
+            ::lean_obj::builtin::Declared::Constant(&raw const #global)
+        });
+    }
+    let boxed = format_ident!("{}", lean_abi::mangle_boxed(lean));
+    quote!({
+        unsafe extern "C" {
+            fn #boxed();
+        }
+        ::lean_obj::builtin::Declared::Function(#boxed, #arity)
+    })
+}
+
 /// A simproc's entries: its declaration (`registerBuiltinSimproc`/`registerBuiltinDSimproc` with
 /// its keys) and one attribute entry per simp set (`addSimprocBuiltinAttr`,
 /// `addSEvalprocBuiltinAttr`, and Lean v4.33's `bv_normalize`: `addBVNormalizeProcBuiltinAttr`).
@@ -330,15 +351,13 @@ fn simproc_entries(
             "builtin_simproc"
         },
     )?;
-    let boxed = lean_abi::mangle_boxed(decl);
-    let arity = SIMPROC_ARITY;
+    let value = value_of(decl, SIMPROC_ARITY);
     let mut out = entry(
-        "SIMPROC",
+        "SimprocDecl",
         quote!(::lean_obj::builtin::BuiltinData::SimprocDecl {
             dsimproc: #dsimproc,
             keys: &[#(#keys),*],
-            boxed: #boxed,
-            arity: #arity,
+            value: #value,
         }),
     );
     let sets = args.sets.as_ref().map_or("simp".to_string(), |s| s.value());
@@ -349,8 +368,8 @@ fn simproc_entries(
         .map_or(proc_macro2::Span::call_site(), |s| s.span());
     for set in sets.split_whitespace() {
         let (seval, suffix) = match set {
-            "simp" => (false, "SIMP"),
-            "seval" => (true, "SEVAL"),
+            "simp" => (false, "SimprocAttr"),
+            "seval" => (true, "SEvalprocAttr"),
             "bv_normalize" => {
                 if dsimproc {
                     return Err(syn::Error::new(
@@ -359,11 +378,10 @@ fn simproc_entries(
                     ));
                 }
                 out.extend(entry(
-                    "BV_NORMALIZE",
+                    "BvNormalizeProcAttr",
                     quote!(::lean_obj::builtin::BuiltinData::BvNormalizeProcAttr {
                         post: #post,
-                        boxed: #boxed,
-                        arity: #arity,
+                        value: #value,
                     }),
                 ));
                 continue;
@@ -372,7 +390,7 @@ fn simproc_entries(
                 return Err(syn::Error::new(
                     span,
                     format!(
-                        "simp set `{other}`: the registry has `simp`, `seval` and `bv_normalize`"
+                        "simp set `{other}`: there are `simp`, `seval` and `bv_normalize`"
                     ),
                 ));
             }
@@ -383,8 +401,7 @@ fn simproc_entries(
                 seval: #seval,
                 post: #post,
                 dsimproc: #dsimproc,
-                boxed: #boxed,
-                arity: #arity,
+                value: #value,
             }),
         ));
     }
@@ -416,22 +433,19 @@ fn cbv_simproc_entries(
             ));
         }
     };
-    let boxed = lean_abi::mangle_boxed(decl);
-    let arity = CBV_SIMPROC_ARITY;
+    let value = value_of(decl, CBV_SIMPROC_ARITY);
     let mut out = entry(
-        "CBV_SIMPROC",
+        "CbvSimprocDecl",
         quote!(::lean_obj::builtin::BuiltinData::CbvSimprocDecl {
             keys: &[#(#keys),*],
-            boxed: #boxed,
-            arity: #arity,
+            value: #value,
         }),
     );
     out.extend(entry(
-        "CBV_ATTR",
+        "CbvSimprocAttr",
         quote!(::lean_obj::builtin::BuiltinData::CbvSimprocAttr {
             phase: #phase,
-            boxed: #boxed,
-            arity: #arity,
+            value: #value,
         }),
     ));
     Ok(out)
@@ -459,18 +473,19 @@ fn grind_propagator_entries(
             "`#[builtin_grind_propagator(\"<function symbol>\", ..)]` needs the function symbol it propagates for (the key it is registered under)",
         )
     })?;
-    let boxed = lean_abi::mangle_boxed(decl);
-    let arity = GRIND_PROPAGATOR_ARITY;
+    let value = value_of(decl, GRIND_PROPAGATOR_ARITY);
     let mut out = Tokens::new();
-    for (up, wanted, suffix) in [(true, args.up, "UP"), (false, args.down, "DOWN")] {
+    for (up, wanted, suffix) in [
+        (true, args.up, "GrindUpPropagator"),
+        (false, args.down, "GrindDownPropagator"),
+    ] {
         if wanted {
             out.extend(entry(
                 suffix,
                 quote!(::lean_obj::builtin::BuiltinData::GrindPropagator {
                     up: #up,
                     key: #key,
-                    boxed: #boxed,
-                    arity: #arity,
+                    value: #value,
                 }),
             ));
         }
@@ -510,8 +525,6 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
         })?
         .replace('/', ".");
     let decl = args.decl.value();
-    let fn_ident = &f.sig.ident;
-    let upper = fn_ident.to_string().to_uppercase();
     let ordinal: u32 = match &args.ordinal {
         Some(o) => o
             .value()
@@ -520,21 +533,19 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
         None => 0,
     };
     // A Declare entry is the attribute's `ordinal`-th Declare step of the declaration; its doc
-    // string and ranges are the declaration's only ones (ordinal 0).
-    let entry = |suffix: &str, data: Tokens| {
-        let ord = if suffix == "DECLARE" { ordinal } else { 0 };
-        let name = if ord == 0 {
-            format_ident!("__BUILTIN_{}_{}", suffix, upper)
-        } else {
-            format_ident!("__BUILTIN_{}{}_{}", suffix, ord, upper)
-        };
+    // string and ranges are the declaration's only ones.
+    let entry = |kind: &str, data: Tokens| {
+        let ordinal = if kind == "Declare" { ordinal } else { 0 };
+        let symbol = lean_abi::builtin_symbol(&module, &decl, kind, ordinal);
+        let symbol = format_ident!("{symbol}");
         quote! {
-            ::lean_obj::builtin_entry!(#name = ::lean_obj::builtin::BuiltinEntry {
-                module: #module,
+            #[doc(hidden)]
+            #[unsafe(no_mangle)]
+            #[allow(non_upper_case_globals)]
+            pub static #symbol: ::lean_obj::builtin::BuiltinEntry = ::lean_obj::builtin::BuiltinEntry {
                 decl: #decl,
-                ordinal: #ord,
                 data: #data,
-            });
+            };
         }
     };
     let doc = if args.doc {
@@ -617,29 +628,24 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
             .value
             .as_ref()
             .map_or_else(|| decl.clone(), LitStr::value);
-        let (boxed, arity) = match &args.arity {
-            None => (String::new(), 0u32),
+        let number = |a: &LitStr, what: &str| -> syn::Result<u32> {
+            let n = a.value().parse();
+            n.map_err(|_| syn::Error::new(a.span(), format!("`{what}` is a number")))
+        };
+        let value = match &args.arity {
+            None => quote!(::std::option::Option::None),
             Some(a) => {
-                let n: u32 = a
-                    .value()
-                    .parse()
-                    .map_err(|_| syn::Error::new(a.span(), "`arity` is a number"))?;
-                if n == 0 {
-                    (lean_abi::mangle(&of), 0)
-                } else {
-                    (lean_abi::mangle_boxed(&of), n)
-                }
+                let value = value_of(&of, number(a, "arity")?);
+                quote!(::std::option::Option::Some(#value))
             }
         };
-        // A wrapper applied to the value: the wrapper's boxed entry and arity.
-        let (wrap, wrap_arity) = match (&args.wrap, &args.wrap_arity) {
-            (None, None) => (String::new(), 0u32),
-            (Some(w), Some(a)) => (
-                lean_abi::mangle_boxed(&w.value()),
-                a.value()
-                    .parse()
-                    .map_err(|_| syn::Error::new(a.span(), "`wrap_arity` is a number"))?,
-            ),
+        // A wrapper applied to the value: a function.
+        let wrap = match (&args.wrap, &args.wrap_arity) {
+            (None, None) => quote!(::std::option::Option::None),
+            (Some(w), Some(a)) => {
+                let wrap = value_of(&w.value(), number(a, "wrap_arity")?);
+                quote!(::std::option::Option::Some(#wrap))
+            }
             _ => {
                 return Err(syn::Error::new(
                     proc_macro2::Span::call_site(),
@@ -648,14 +654,12 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
             }
         };
         out.extend(entry(
-            "DECLARE",
+            "Declare",
             quote!(::lean_obj::builtin::BuiltinData::Call {
                 registrar: #registrar,
                 names: &[#(#names),*],
-                boxed: #boxed,
-                arity: #arity,
+                value: #value,
                 wrap: #wrap,
-                wrap_arity: #wrap_arity,
             }),
         ));
     }
@@ -674,18 +678,17 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
             None => 1000,
         };
         let leading = !args.trailing;
-        let global = lean_abi::mangle(
-            &args
-                .value
-                .as_ref()
-                .map_or_else(|| decl.clone(), LitStr::value),
-        );
+        let of = args
+            .value
+            .as_ref()
+            .map_or_else(|| decl.clone(), LitStr::value);
+        let value = value_of(&of, 0);
         out.extend(entry(
-            "DECLARE",
+            "Declare",
             quote!(::lean_obj::builtin::BuiltinData::Parser {
                 category: #category,
                 leading: #leading,
-                global: #global,
+                value: #value,
                 prio: #prio,
             }),
         ));
@@ -701,23 +704,18 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
         (Some((table, arity)), Some(key)) => {
             // The value's declaration: this one, or `value` when the registration passes another
             // declaration's (one body for several keys: `delabNameMkNum` registers
-            // `delabNameMkStr`'s closure). Arity 0 (a descriptor table): its global, its constant.
+            // `delabNameMkStr`'s closure). Arity 0 (a descriptor table): its constant.
             let of = args
                 .value
                 .as_ref()
                 .map_or_else(|| decl.clone(), LitStr::value);
-            let boxed = if arity == 0 {
-                lean_abi::mangle(&of)
-            } else {
-                lean_abi::mangle_boxed(&of)
-            };
+            let value = value_of(&of, arity);
             out.extend(entry(
-                "DECLARE",
+                "Declare",
                 quote!(::lean_obj::builtin::BuiltinData::Keyed {
                     table: #table,
                     key: #key,
-                    boxed: #boxed,
-                    arity: #arity,
+                    value: #value,
                 }),
             ));
         }
@@ -742,7 +740,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     }
     if let Some(doc) = doc {
         out.extend(entry(
-            "DOC",
+            "DocString",
             quote!(::lean_obj::builtin::BuiltinData::DocString { doc: #doc }),
         ));
     }
@@ -750,7 +748,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
         let r = range_data(range)?;
         let s = range_data(selection)?;
         out.extend(entry(
-            "RANGE",
+            "DeclRange",
             quote!(::lean_obj::builtin::BuiltinData::DeclRange {
                 range: #r,
                 selection: #s,
@@ -846,7 +844,7 @@ mod tests {
         assert!(missing.is_err());
     }
 
-    /// spec 002 FR19: a simproc's keys are checked at compile time against the registry's form.
+    /// spec 002 FR19: a simproc's keys are checked at compile time.
     #[test]
     fn simproc_keys_are_checked() {
         for k in [
@@ -901,11 +899,13 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(
-            out.contains("\"l_Lean_Linter_MissingDocs_checkDecl___boxed\""),
+            out.contains("Function (l_Lean_Linter_MissingDocs_checkDecl___boxed , 4u32)"),
             "{out}"
         );
         assert!(
-            out.contains("\"l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed\""),
+            out.contains(
+                "Function (l_Lean_Linter_MissingDocs_SimpleHandler_toHandler___boxed , 6u32)"
+            ),
             "{out}"
         );
         let other = quote!(
@@ -920,7 +920,7 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(
-            out.contains("\"l_Lean_Doc_assert_getArgs___boxed\""),
+            out.contains("Function (l_Lean_Doc_assert_getArgs___boxed , 9u32)"),
             "{out}"
         );
         let half = quote!(
@@ -959,14 +959,14 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(
-            own.contains("\"l_Lean_Parser_Tactic_nestedTactic\""),
+            own.contains("Constant (& raw const l_Lean_Parser_Tactic_nestedTactic)"),
             "{own}"
         );
         let aliased = expand("builtin_parser", args(true), item.clone())
             .unwrap()
             .to_string();
         assert!(
-            aliased.contains("\"l_Lean_Parser_Tactic_tacticSeqBracketed\""),
+            aliased.contains("Constant (& raw const l_Lean_Parser_Tactic_tacticSeqBracketed)"),
             "{aliased}"
         );
         let elsewhere = quote!(
@@ -985,7 +985,9 @@ mod tests {
         );
         let shared = expand("builtin_delab", shared, item).unwrap().to_string();
         assert!(
-            shared.contains("\"l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed\""),
+            shared.contains(
+                "Function (l_Lean_PrettyPrinter_Delaborator_delabNameMkStr___boxed , 7u32)"
+            ),
             "{shared}"
         );
     }

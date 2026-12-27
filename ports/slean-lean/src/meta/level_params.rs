@@ -7,7 +7,7 @@
 //! term the same way: shared nodes cached by address, children in the same order, nodes rebuilt
 //! through Lean's own `update*!` functions only when a child changed; the universe levels of
 //! `const` and `sort` nodes are substituted as `Level.substParams` does, through Lean's
-//! `Level.update*!`. The hook is an export! `hook` entry.
+//! `Level.update*!`.
 
 #![forbid(unsafe_code)]
 
@@ -15,16 +15,6 @@ use crate::core::rt::views::*;
 use lean_obj::PtrMap;
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::{List, ListApi};
-
-// Up to v4.36, `Lean.Expr.instantiateLevelParams` is exported directly via `slean-meta/ports.txt`.
-// From v4.37, Lean made `instantiateLevelParams` a native of its own
-// (`lean_expr_instantiate_level_params`, src/kernel/replace_fn.cpp).
-
-pub mod hook_entries {
-    pub fn entry_points() -> Vec<*const ()> {
-        Vec::new()
-    }
-}
 
 /// The substitution: `getParamSubst ps us`, or a Lean `Name → Option Level`.
 enum Subst<'a> {

@@ -55,6 +55,8 @@ fn test_link(root: &str) {
     {
         script.push_str(&format!("PROVIDE({s} = slean_noop_module_initializer);\n"));
     }
+    // (a test sets up what it needs itself)
+    script.push_str("PROVIDE(slean_library_setup = slean_noop_module_initializer);\n");
     for s in BINARY_ONLY {
         script.push_str(&format!("PROVIDE({s} = slean_link_trap);\n"));
     }

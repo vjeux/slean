@@ -14,7 +14,6 @@
 //! a synchronous task ran between two checks that share a token.
 
 use lean_obj::Obj;
-use slean_base::sync::OnceLock;
 use slean_kernel::Limit;
 use slean_kernel::nbe::SUCCESSOR_STACK;
 use std::cell::{Cell, RefCell};
@@ -27,30 +26,14 @@ thread_local! {
     static CANCEL_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
     /// [`give_up`]
     static GIVES_UP: Cell<bool> = const { Cell::new(false) };
-    /// The cancellation token of the last checking entry on this thread (one reference held),
-    /// without lean-patches/0060.
-    static LAST_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
 }
 
 /// `g_kernel_rec_depth_factor`.
 const KERNEL_REC_DEPTH_FACTOR: usize = 16;
 
-/// Whether the runtime resets the counter with its own ([`reset_heartbeat`], registered with
-/// `slean_rt::init::set_kernel_reset_hook` at start-up: lean-patches/0060's contract, whose
-/// marker is `slean_kernel_reset_heartbeat_hook`).
-fn runtime_resets() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| lean_obj::dynsym::dlsym_addr(c"slean_kernel_reset_heartbeat_hook") != 0)
-}
-
 /// `reset_heartbeat`.
 pub(crate) fn reset_heartbeat() {
     HEARTBEAT.with(|h| h.set(0));
-}
-
-/// A token's identity: its address (0 for none).
-fn token_addr(tk: Option<&Obj>) -> usize {
-    tk.map_or(0, Obj::addr)
 }
 
 /// The ticks counted on this thread since the last reset.
@@ -153,15 +136,6 @@ impl Scopes {
         max_rec_depth: usize,
         cancel_tk: Option<&Obj>,
     ) -> Scopes {
-        if !runtime_resets() {
-            LAST_TK.with(|last| {
-                if token_addr(last.borrow().as_ref()) != token_addr(cancel_tk) {
-                    reset_heartbeat();
-                    // Keep the token alive so that its address is not reused by a new one.
-                    last.replace(cancel_tk.cloned());
-                }
-            });
-        }
         Scopes {
             max_heartbeat: MAX_HEARTBEAT.with(|m| m.replace(max_heartbeat)),
             max_rec_depth: MAX_REC_DEPTH.with(|m| m.replace(max_rec_depth)),
