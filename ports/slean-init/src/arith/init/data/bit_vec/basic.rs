@@ -356,8 +356,8 @@ pub fn clz_fast(w: &Nat, x: &BitVec) -> BitVec {
         // `.ofNatLT w _`
         return mk(w.clone());
     }
-    // `x.toNat.log2 + 1` is the bit length of `x.toNat`.
-    mk(w.sub(&nat(v.bits())))
+    // (the logarithm's own function: it says 0 of a number that `unsafe` code made below zero)
+    mk(w.sub(&v.log2().add(&nat(1))))
 }
 
 /// `BitVec.clz.log2Aux fuel lo hi n`: the binary search for the highest set bit of `n` within
