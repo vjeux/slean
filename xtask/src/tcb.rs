@@ -355,7 +355,7 @@ struct Program {
 /// failed (one that does not find what it needs does, spec 004 FR71), tests that did not build, or a crate that has none.
 pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64, String> {
     let mut programs = all_built(root, crates)?;
-    programs.sort_by_key(|p| !is_long(p));
+    programs.sort_by_key(turn);
     let logs = root.join("target/crate-tests");
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
     let own = std::env::var_os("LD_LIBRARY_PATH").unwrap_or_default();
@@ -666,37 +666,46 @@ fn test_features(crates: &[&str]) -> String {
     of.join(",")
 }
 
-/// The programs that take the longest, a quarter of a minute and more of the two that all of them take: they begin first, or the last of them
-/// would be all that's left to wait for. (Dec 25: slean-lean's began among the last, and ran 50 s after nine tenths of the others were through.)
+/// The programs that take the longest, 20 seconds and more beside the others, the longest first: they begin in this order, before the others, or the
+/// last of them would be all that's left to wait for. (Dec 25: slean-lean's began among the last, and ran 50 s after nine tenths of the others were
+/// through. Dec 27: slean-rt's, new and not on this list, 66 s after every other.)
 const LONG: &[(&str, &str)] = &[
     ("slean-lean", "unit"),
-    ("slean-cli", "checks_alone"),
-    ("slean-kernel-lean", "fast_kernel"),
+    ("slean-rt", "slean_rt"),
     ("slean-oracle", "slean_oracle"),
-    ("slean-sat", "slean_sat"),
-    ("xtask", "xtask"),
+    ("slean-kernel-lean", "fast_kernel"),
     ("slean-kernel", "slean_kernel"),
+    ("xtask", "xtask"),
     ("slean-cli", "imports_again"),
+    ("slean-cli", "checks_alone"),
+    ("slean-rt-core", "session_stop"),
+    ("slean-rt", "nat_as_gmp"),
+    ("slean-sat", "slean_sat"),
     ("slean-olean", "slean_olean"),
-    ("slean-kernel", "recheck"),
     ("slean-olean-abi", "validation"),
     ("slean-ir", "exe_object"),
-    ("slean-kernel", "perf_shapes"),
     ("slean-ir", "slean_ir"),
-    ("slean-rt", "containers_stock"),
-    ("slean-rt-core", "heap_reuse"),
-    ("slean-kernel-lean", "slean_kernel_lean"),
     ("slean-rt-core", "runs"),
-    ("slean-rt-core", "session_stop"),
+    ("slean-kernel", "perf_shapes"),
+    ("slean-rt", "containers_stock"),
+    ("slean-kernel", "recheck"),
+    ("slean-ir", "exe_shim"),
+    ("slean-cli", "errors_the_shell_takes"),
+    ("slean-kernel-lean", "slean_kernel_lean"),
+    ("slean-cli", "copies_of_other_modules"),
+    ("slean-cli", "crashes"),
+    ("slean-cli", "snapshots_refused"),
+    ("slean-rt-core", "heap_reuse"),
 ];
 
-/// Whether `p` is one of [`LONG`], with a second feature or not: cargo names a program for its target, and what follows the last `-` for the
-/// build.
-fn is_long(p: &Program) -> bool {
+/// Where `p` stands in [`LONG`], with a second feature or not; behind all of them if it isn't there. Cargo names a program for its target, and what
+/// follows the last `-` for the build.
+fn turn(p: &Program) -> usize {
     let name = p.path.file_name().unwrap_or_default().to_string_lossy();
     let target = name.rsplit_once('-').map_or(&*name, |(target, _)| target);
     let of = p.of.split('/').next().unwrap_or_default();
-    LONG.contains(&(of, target))
+    let at = LONG.iter().position(|long| *long == (of, target));
+    at.unwrap_or(LONG.len())
 }
 
 /// All the tests of `crates`, built: those that a second feature has, too.
@@ -1394,24 +1403,25 @@ mod tests {
         assert!(found.is_empty(), "not asked of slean-test-env: {found:#?}");
     }
 
-    /// spec 004 FR74: the programs that begin first are there: a crate's own tests by its name, or a file or directory of its `tests/`.
+    /// spec 004 FR74: the programs that begin first, each in its turn, are there: a crate's own tests by its name, or a file or directory of its `tests/`.
     #[test]
     fn the_longest_programs_are_there() {
-        use super::{LONG, Program, is_long};
+        use super::{LONG, Program, turn};
         let root = crate::util::repo_root();
-        for (of, target) in LONG {
+        for (i, (of, target)) in LONG.iter().enumerate() {
             let dir = crate::util::crate_dir(&root, of).join("tests");
             let there = of.replace('-', "_") == *target
                 || dir.join(format!("{target}.rs")).is_file()
                 || dir.join(target).join("main.rs").is_file();
             assert!(there, "{of}: {target}");
-            let p = |of: &str| Program {
+            let p = |of: &str, target: &str| Program {
                 of: of.into(),
                 dir: "x".into(),
                 path: format!("target/debug/build/{of}/{target}-0123456789abcdef").into(),
             };
-            assert!(is_long(&p(of)), "{of}: {target}");
-            assert!(is_long(&p(&format!("{of}/memcheck"))), "{of}: {target}");
+            assert_eq!(turn(&p(of, target)), i, "{of}: {target}");
+            assert_eq!(turn(&p(&format!("{of}/memcheck"), target)), i);
+            assert_eq!(turn(&p(of, "another")), LONG.len());
         }
     }
 
