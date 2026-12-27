@@ -749,6 +749,14 @@ fn walk(
 ) -> Result<(), String> {
     let file = cx.file;
     for item in items {
+        // (a function's body, a method, a block in a `const`: places where nobody looks for one)
+        if let Some(hidden) = export_inside(item) {
+            let line = hidden.start().line;
+            return Err(format!(
+                "{}:{line}: #[lean_export] goes on a function of a module: here its entries would go unwritten",
+                file.display()
+            ));
+        }
         match item {
             syn::Item::Fn(f) => {
                 let name = f.sig.ident.to_string();
@@ -1039,6 +1047,42 @@ fn walk(
         }
     }
     Ok(())
+}
+
+/// Where in `item` a `#[lean_export]` stands that [`walk`] doesn't come to: anywhere but on a function itself, in a module's items or in a
+/// macro's invocation, which it reads.
+fn export_inside(item: &syn::Item) -> Option<proc_macro2::Span> {
+    let tokens = match item {
+        syn::Item::Fn(f) => f.block.to_token_stream(),
+        syn::Item::Mod(_) | syn::Item::Macro(_) => return None,
+        item => item.to_token_stream(),
+    };
+    first_export(tokens)
+}
+
+/// The first `lean_export` of an attribute in `tokens`, at any depth.
+fn first_export(tokens: proc_macro2::TokenStream) -> Option<proc_macro2::Span> {
+    use proc_macro2::{Delimiter, TokenTree};
+    let mut attribute = false;
+    for t in tokens {
+        match t {
+            TokenTree::Punct(p) => attribute = p.as_char() == '#',
+            TokenTree::Group(g) => {
+                let named = |t: TokenTree| match t {
+                    TokenTree::Ident(i) if i == "lean_export" => Some(i.span()),
+                    _ => None,
+                };
+                let is_one = attribute && g.delimiter() == Delimiter::Bracket;
+                let here = is_one.then(|| g.stream().into_iter().find_map(named));
+                if let Some(at) = here.flatten().or_else(|| first_export(g.stream())) {
+                    return Some(at);
+                }
+                attribute = false;
+            }
+            _ => attribute = false,
+        }
+    }
+    None
 }
 
 /// Whether a macro invocation's tokens carry a `#[lean_export]` (a port that must not go unread).

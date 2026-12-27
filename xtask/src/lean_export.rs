@@ -1646,6 +1646,22 @@ mod tests {
             .err()
             .expect("an unread port is an error");
         assert!(e.contains("`unknown!` carries #[lean_export]"), "{e}");
+        // An attribute where none is looked for: on a method, in a function's body, in a `const`'s block. (The macro says nothing in slean-lean.)
+        let on = "#[lean_obj::lean_export(\"A.f\")]\n    pub fn f() -> u8 { 0 }";
+        let hidden = [
+            format!("struct S;\nimpl S {{\n    {on}\n}}\n"),
+            format!("fn g() -> u8 {{\n    if true {{ return 1 }}\n    {on}\n    f()\n}}\n"),
+            format!("const _: () = {{\n    mod m {{\n    {on}\n    }}\n}};\n"),
+        ];
+        for (text, line) in hidden.iter().zip([3, 3, 3]) {
+            std::fs::write(src.join("lib.rs"), text).unwrap();
+            let e = scan(&root.join("crates/c")).err();
+            let e = e.unwrap_or_else(|| panic!("an unread port is an error: {text}"));
+            assert!(
+                e.contains(&format!("lib.rs:{line}: #[lean_export] goes on")),
+                "{e}"
+            );
+        }
         std::fs::write(
             src.join("lib.rs"),
             "#[path = \"gen/lean_globals.rs\"]\nmod lean_globals;\n",
