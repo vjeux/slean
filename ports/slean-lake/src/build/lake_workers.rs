@@ -932,7 +932,11 @@ mod muxed {
     ) -> Option<Ran> {
         // (a directory that is gone is no worker's to run in)
         let cwd = std::env::current_dir().ok()?;
-        let place = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
+        // (a worker has what all runs are given alike: spec 017 FR88's name is each run's own)
+        let is_a_run_s =
+            |(name, _): &&(String, String)| *name == slean_base::env::SLEAN_INTERNAL_MADE_AT.name;
+        let of_all: Vec<_> = env.iter().filter(|v| !is_a_run_s(v)).cloned().collect();
+        let place = checkout(lean, &of_all, slots.div_ceil(at_once).max(1), at_once)?;
         let (w, id) = (&place.worker, place.id);
         let (tx, rx) = mpsc::channel();
         let read = lock(&w.pending)

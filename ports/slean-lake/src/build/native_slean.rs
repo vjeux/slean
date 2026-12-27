@@ -137,11 +137,31 @@ pub fn say_where_the_setup_is(m: &Obj) -> std::io::Result<()> {
 /// no record (`trust` is false: `lake build --rehash`), the parts are made from the pack, and hashed. (Of a package's
 /// pack a module's record is believed by `--rehash` too: its modules are one file with one content id.)
 pub fn part_hashes(m: &Obj, held: &Held, trust: bool) -> Result<HashMap<Part, PartHash>, String> {
+    let content = |pack: &Path| slean_pack::held::part_hashes_of(pack).map(|(_, id)| id);
+    let before = match held {
+        Held::Own(pack) if !trust => content(pack),
+        _ => None,
+    };
     let recorded = match held {
         Held::Own(_) if !trust => None,
-        Held::Own(_) => slean_pack::held::part_hashes(held)
-            .map(|t| t.into_iter().map(|(p, h)| (p, PartHash::new(h))).collect()),
-        Held::Package(..) => recorded_part_hashes(&path(&md::trace_file(m.clone()))),
+        Held::Own(pack) => slean_pack::held::part_hashes_of(pack).map(|(hashes, id)| {
+            named(pack, id);
+            let of = |(p, h)| (p, PartHash::new(h));
+            hashes.into_iter().map(of).collect()
+        }),
+        Held::Package(pack, _) => {
+            // (another install may put its own there meanwhile)
+            let id = || {
+                slean_pack::install::open(pack)
+                    .ok()
+                    .map(|p| p.key().content_id())
+            };
+            let before = id();
+            let recorded = recorded_part_hashes(&path(&md::trace_file(m.clone())));
+            let one = before.filter(|before| id() == Some(*before));
+            named(pack, one.unwrap_or(NONE));
+            recorded
+        }
     };
     if let Some(recorded) = recorded {
         return Ok(recorded);
@@ -168,8 +188,100 @@ pub fn part_hashes(m: &Obj, held: &Held, trust: bool) -> Result<HashMap<Part, Pa
             slean_pack::held::record_part_hashes(pack, &now)?;
         }
     }
+    if let Held::Own(pack) = held {
+        // (the record may be another now, and with it the content id. Where another build's pack was put there meanwhile, nobody
+        // knows which of the two was hashed: then it's none that an importer can have read.)
+        let now = content(pack);
+        let is_one = before == now
+            || slean_pack::held::part_hashes(held)
+                .is_some_and(|said| said.iter().all(|(p, h)| found.get(p) == Some(h)));
+        named(pack, now.filter(|_| is_one).unwrap_or(NONE));
+    }
     let of = |(p, h)| (p, PartHash::new(h));
     Ok(found.into_iter().map(of).collect())
+}
+
+/// spec 017 FR88: of each module's own pack, by its place ([`slean_pack::made_of::place`]), the content id of the one whose hashes the traces
+/// of this build name; [`NONE`] where they name two, or `.olean` files.
+static NAMED: slean_base::sync::Mutex<
+    std::collections::BTreeMap<slean_pack::made_of::Place, [u8; 32]>,
+> = slean_base::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// No pack's content id.
+const NONE: [u8; 32] = [0; 32];
+
+/// The traces of this build name the pack `id` at `pack`. Where they have named another one there, which another build has replaced since, an
+/// importer's trace may name either: then neither is the one that it names.
+pub(crate) fn named(pack: &Path, id: [u8; 32]) {
+    let mut all = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    all.entry(slean_pack::made_of::place(pack))
+        .and_modify(|named| *named = if *named == id { id } else { NONE })
+        .or_insert(id);
+}
+
+/// The traces of this build name a module whose main file is `file`. Where that's an `.olean` file, an importer that has read a pack in its
+/// place, which another build has made since, has read something else.
+pub(crate) fn named_as_files(file: &Path) {
+    if Part::Olean.is(file) {
+        named(file, NONE);
+    }
+}
+
+/// This build has made the pack `id` at `pack`: that's the one that its traces name from now on.
+pub(crate) fn named_as_made(pack: &Path, id: [u8; 32]) {
+    let mut all = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    all.insert(slean_pack::made_of::place(pack), id);
+}
+
+/// Whether each of the packs `read` is the one that the traces of this build name, where they name any.
+pub(crate) fn are_named(read: &[(slean_pack::made_of::Place, [u8; 32])]) -> bool {
+    let all = NAMED.lock().unwrap_or_else(|e| e.into_inner());
+    read.iter()
+        .all(|(place, id)| all.get(place).is_none_or(|named| named == id))
+}
+
+/// spec 017 FR88: a module's pack in the making, under a name that nobody else has: gone with this unless it was put in its place.
+pub(crate) struct Making {
+    pub(crate) made: PathBuf,
+    pub(crate) own: PathBuf,
+    /// The digest of the setup file that `lean` is given.
+    setup: OnceLock<slean_base::hash::Digest>,
+}
+
+/// The directories in which this process has looked for what builds that were stopped have left ([`slean_pack::made_of::clear`]).
+static CLEARED: slean_base::sync::Mutex<std::collections::BTreeSet<PathBuf>> =
+    slean_base::sync::Mutex::new(std::collections::BTreeSet::new());
+
+impl Making {
+    pub(crate) fn of(m: &Obj) -> Making {
+        let own = path(&output_file(&md::olean_file(m.clone())));
+        let made = slean_base::replace::beside(&own);
+        let setup = OnceLock::new();
+        if let Some(dir) = own.parent() {
+            let mut cleared = CLEARED.lock().unwrap_or_else(|e| e.into_inner());
+            if cleared.insert(dir.to_owned()) {
+                slean_pack::made_of::clear(dir);
+            }
+        }
+        Making { made, own, setup }
+    }
+
+    /// `lean` is given a setup file with the text `setup`.
+    pub(crate) fn has_setup(&self, setup: &str) {
+        let _ = self.setup.set(slean_base::hash::digest(setup.as_bytes()));
+    }
+
+    /// What the module's `lean` is to be given: this setup file, and a source whose text has the hash `source`.
+    pub(crate) fn is_given(&self, source: u64) -> Option<slean_pack::made_of::Given> {
+        let setup = *self.setup.get()?;
+        Some(slean_pack::made_of::Given { source, setup })
+    }
+}
+
+impl Drop for Making {
+    fn drop(&mut self) {
+        slean_pack::made_of::remove(&self.made);
+    }
 }
 
 /// The hashes of a module's parts as the trace in the file `trace` records them, among its outputs (`o`, `rs`, `r`).
@@ -205,6 +317,33 @@ pub fn held_file(held: &Held) -> FilePath {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 017 FR88: a module was made of what its trace names if it has read the pack that this build's traces name at each place. Where
+    /// they have named two, another build's among them, it's neither, until this build makes one itself.
+    #[test]
+    fn a_pack_that_two_builds_made_is_none_that_a_trace_names() {
+        let at = |m: &str| PathBuf::from(format!("/slean-named-{}/{m}.slean", std::process::id()));
+        let read = |m: &str, id: u8| (slean_pack::made_of::place(&at(m)), [id; 32]);
+        named(&at("A"), [1; 32]);
+        named(&at("A"), [1; 32]);
+        named(&at("B"), [2; 32]);
+        assert!(are_named(&[read("A", 1), read("B", 2)]));
+        assert!(!are_named(&[read("A", 1), read("B", 1)]));
+        assert!(are_named(&[read("C", 7)]), "no trace names one there");
+        named_as_files(&at("D").with_extension("olean"));
+        assert!(!are_named(&[read("D", 4)]), "they name `.olean` files");
+        named_as_files(&at("B"));
+        assert!(are_named(&[read("B", 2)]), "a pack is no such file");
+        named(&at("A"), [3; 32]);
+        assert!(!are_named(&[read("A", 1)]) && !are_named(&[read("A", 3)]));
+        named(&at("A"), [3; 32]);
+        assert!(
+            !are_named(&[read("A", 3)]),
+            "an importer may have the other one"
+        );
+        named_as_made(&at("A"), [4; 32]);
+        assert!(are_named(&[read("A", 4)]));
+    }
 
     /// spec 031 FR60: two versions of a module with one public part and other private parts are two
     /// files of the artifact cache: named by the `.olean` part alone, the second was never saved and

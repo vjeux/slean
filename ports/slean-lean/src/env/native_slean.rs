@@ -202,6 +202,26 @@ pub(crate) fn c_in_slean() -> bool {
     set.is_some_and(|v| !v.is_empty())
 }
 
+/// spec 017 FR88: what the run was given to make its module of.
+static GIVEN: lean_obj::session::SessionLocal<
+    crate::sync::Mutex<Option<slean_pack::made_of::Given>>,
+> = lean_obj::session::SessionLocal::new();
+
+/// The run makes its module of `given`.
+pub(crate) fn is_given(given: slean_pack::made_of::Given) {
+    *GIVEN.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(given);
+}
+
+/// spec 017 FR88: where the module that's to stand at `target` is written, if Lake puts it there itself, and what it's made of. (What the
+/// user's code writes in the same run has another name.)
+pub(crate) fn made_at(target: &Path) -> Option<(PathBuf, slean_pack::made_of::Given)> {
+    let at = PathBuf::from(slean_base::env::SLEAN_INTERNAL_MADE_AT.get()?);
+    let given = *GIVEN.get().lock().unwrap_or_else(|e| e.into_inner());
+    given
+        .filter(|_| slean_base::replace::is_beside(&at, target))
+        .map(|given| (at, given))
+}
+
 /// Which text of its own a module written as a `.slean` keeps there ([`put_text`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum ModuleText {

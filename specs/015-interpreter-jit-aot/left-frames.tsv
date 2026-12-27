@@ -115,6 +115,7 @@ slean-lake	build::lake_workers::machine_lanes	Lane	drop	apart	Lake's own work ar
 slean-lake	build::lake_workers::muxed	Place	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::lake_workers::schedule::with_priority	Restore	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	build::module_imports	Lent	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
+slean-lake	build::native_slean	Making	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Filling	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn	Prefetching	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's
 slean-lake	cdn::prefetch	Undecided	drop	apart	Lake's own work around a build's jobs, in none of which stock Lean catches an error of the interpreter's

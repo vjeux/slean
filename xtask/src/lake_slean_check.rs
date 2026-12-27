@@ -84,6 +84,8 @@ mod taken_over;
 mod traces;
 mod unsafe_code;
 mod walk_below;
+#[cfg(target_os = "linux")]
+mod what_was_read;
 mod which_lean;
 
 /// How many characters the name of a module may have that isn't a `module`, for stock Lake to build it on a disk whose names have up to
@@ -8085,6 +8087,22 @@ fn step_165(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 168 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_168(check: &Check) -> Result<(), String> {
+    // 168. Two builds of one workspace and a save between them, held where one could read what the other wrote (spec 017 FR88): see
+    // [`what_was_read`].
+    let dir = check.scratch.join("what-was-read");
+    let wrong = what_was_read::wrong(&dir, &check.lake, &check.sysroot)?;
+    check.step(
+        168,
+        "a module's trace says what its `lean` has read, whatever another build changes meanwhile (spec 017 FR88)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8660,6 +8678,8 @@ const STEPS: &[Step] = &[
     #[cfg(target_os = "linux")]
     (165, step_165),
     (166, step_166),
+    #[cfg(target_os = "linux")]
+    (168, step_168),
     (131, step_131),
     (139, step_139),
     #[cfg(target_os = "linux")]

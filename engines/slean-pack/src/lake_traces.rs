@@ -807,7 +807,17 @@ pub fn copy_with(
     let mut copy = std::fs::File::create_new(to)?;
     std::io::copy(&mut slean_base::observe::open(from)?, &mut copy)?;
     drop(copy);
-    let Some(mut now) = read_pack(to) else {
+    fill_new(to, records, without)
+}
+
+/// Gives the module's pack `pack`, which nobody else has yet, `records` as Lake's, each by its path and what it says, and none of
+/// those at `without`. (Nothing where it has no slot.)
+pub fn fill_new(
+    pack: &Path,
+    records: &[(PathBuf, String)],
+    without: &[PathBuf],
+) -> std::io::Result<()> {
+    let Some(mut now) = read_pack(pack) else {
         return Ok(());
     };
     for key in without.iter().filter_map(|path| own_key(path)) {
@@ -818,7 +828,7 @@ pub fn copy_with(
         let data = says.clone().into_bytes();
         now.extend(own_key(path).map(|key| (key, Record { data, mtime })));
     }
-    fill_pack(to, &now).map_err(std::io::Error::other)
+    fill_pack(pack, &now).map_err(std::io::Error::other)
 }
 
 /// spec 031 FR139: whether the module's own pack `own` is what [`copy_with`] makes of `from` with `records`: the same bytes but for Lake's
