@@ -272,7 +272,20 @@ impl FullCheck {
         let xtask = root.join("target/xtask/xtask");
         self.call(root, &xtask.to_string_lossy(), args)
     }
+
+    /// Builds the commit's toolchain, by `args`, with a library that its own compiler makes. A commit from before that had to be asked for (spec 004
+    /// FR81) doesn't know the word for it, and does it.
+    fn slean(&self, root: &Path, args: &[&str]) -> Result<(), String> {
+        let built = self.xtask(root, &[args, &[OWN_LIBRARY]].concat());
+        match built {
+            Err(e) if e.contains(&format!("unknown flag {OWN_LIBRARY}")) => self.xtask(root, args),
+            built => built,
+        }
+    }
 }
+
+/// Asks `xtask slean` for a library that the commit's own compiler makes.
+const OWN_LIBRARY: &str = "--library";
 
 /// What the last build said.
 const LOG: &str = "target/cycle.log";
@@ -292,10 +305,10 @@ impl Checks for FullCheck {
         let there = root.join("target/slean-toolchain");
         match toolchain {
             Some(Built::Released) if crate::checks::is_a_release_s(&there, root).is_err() => {
-                self.xtask(root, &["slean", "--lto", "--library"])
+                self.slean(root, &["slean", "--lto"])
             }
             Some(Built::Quickly) if crate::tcb::made_of(&there, root, false).is_err() => {
-                self.xtask(root, &["slean", "--library"])
+                self.slean(root, &["slean"])
             }
             _ => Ok(()),
         }
@@ -1128,6 +1141,30 @@ mod tests {
         // (with none given, `full-check` takes new ones itself)
         let none = [row(fuzz, None), row(options, None)];
         assert_eq!(read(&none), none);
+    }
+
+    /// spec 004 FR81, FR89: a commit from before `slean` had `--library` builds as well, without it, and one that doesn't build says why. (Dec 27, 2026: no commit
+    /// older than an hour could be built, so two searches ended without an answer, and their machines rested.)
+    #[test]
+    #[cfg(unix)]
+    fn an_older_commit_is_built_in_its_own_words() {
+        let m = Machines::new("cycle-older");
+        let (dir, bin) = (&m.dir, m.dir.join("target/xtask"));
+        std::fs::create_dir_all(&bin).unwrap();
+        let asked = || std::fs::read_to_string(dir.join("asked")).unwrap_or_default();
+        let builds = |does: &str| {
+            let _ = std::fs::remove_file(dir.join("asked"));
+            program(&bin.join("xtask"), &format!("echo \"$*\" >> asked\n{does}"));
+            FullCheck.slean(dir, &["slean", "--lto"])
+        };
+        let old = "case \"$*\" in *--library*) echo 'error: unknown flag --library (known: lto)'; exit 1;; esac";
+        assert_eq!(builds(old), Ok(()));
+        assert_eq!(asked(), "slean --lto --library\nslean --lto\n");
+        assert_eq!(builds("exit 0"), Ok(()));
+        assert_eq!(asked(), "slean --lto --library\n");
+        let why = builds("echo 'error: a letter too many'; exit 1").unwrap_err();
+        assert!(why.contains("a letter too many"), "{why}");
+        assert_eq!(asked(), "slean --lto --library\n");
     }
 
     /// spec 004 FR89: a check whose runs end without a word the second time on one commit isn't what it was the first time.
