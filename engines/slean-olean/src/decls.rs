@@ -489,8 +489,11 @@ pub fn order_decls(
                     }
                     outside_refs(mi, ci, &mut refs);
                     own.insert(kernel[ci].name());
-                    // Members of an unsafe or partial mutual block see each other.
-                    if let decl::ConstantInfo::Defn(d) = &kernel[ci] {
+                    // Members of an unsafe or partial mutual block see each other. (A safe definition's `all` says nothing of what
+                    // it may name: a program writes there what it likes.)
+                    if let decl::ConstantInfo::Defn(d) = &kernel[ci]
+                        && d.safety != decl::DefinitionSafety::Safe
+                    {
                         own.extend(d.all.iter().copied());
                     }
                 }
@@ -652,5 +655,37 @@ mod tests {
                 "{e}"
             );
         }
+    }
+
+    /// spec 014 FR16: a circle is found whatever a safe definition says of its block: `d := p` with `p := d` is one, also where
+    /// `d` has `p` in its `all`. The members of an unsafe block may name one another.
+    #[test]
+    fn a_safe_definition_has_no_block() {
+        use slean_term::TermsMut;
+        let store = Store::new();
+        let mut b = store.builder();
+        let ty = b.mk_sort(slean_term::LevelId::ZERO);
+        let [d, p] = ["d", "p"].map(|n| b.mk_name_from_dotted(n));
+        let [is_d, is_p] = [d, p].map(|n| b.mk_const(n, slean_term::LevelsId::EMPTY));
+        let defn = |name, value, safety| {
+            decl::ConstantInfo::Defn(decl::DefinitionVal {
+                cval: decl::ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                },
+                value,
+                hints: decl::ReducibilityHints::Opaque,
+                safety,
+                all: vec![d, p],
+            })
+        };
+        let store = store.freeze();
+        let is_right = |safety| {
+            let module = [vec![defn(d, is_p, safety), defn(p, is_d, safety)]];
+            order_decls(&store, &module, &|_, _, _| {}).is_ok()
+        };
+        assert!(!is_right(decl::DefinitionSafety::Safe));
+        assert!(is_right(decl::DefinitionSafety::Unsafe));
     }
 }
