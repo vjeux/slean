@@ -5,7 +5,8 @@
 
 * **The shutdown isn't in it**: what becomes of tasks that are queued or made once `main` has ended.
 * **The bound of `each_gets_its_turn` goes up by a few steps each time that workers give their memory back**: once for each
-  `collect_all`, and once for each time that a worker was idle for long (`Kind.sweep`). Nothing else puts a settled task off.
+  `collect_all`, once for each time that a worker was idle for long, and once for each worker that a run's end wakes (`Kind.sweep`).
+  Nothing else puts a settled task off.
 
 A thread that ends a task, starts one or begins to wait doesn't stand at the task manager's lock for that: it writes down what's to
 be done, in the line (`TaskManager::line`), and whoever has the lock does it. And a worker sleeps, or rests, though something is
@@ -78,7 +79,7 @@ The functions that this is about, as they were when it was last read against the
 | `asks`, then `answers`; `Asks` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `b534b87d` |
 | `Asks` | `engines/slean-rt-core/src/task.rs` `Own::asks` | `8b4dcdd2` |
 | `next`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
-| `answer` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `efa11c76` |
+| `answer` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `263ea014` |
 | `givesOut`, `handsOut` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `c5d2cf08` |
 | `settles`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
 | `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
@@ -93,8 +94,9 @@ The functions that this is about, as they were when it was last read against the
 | `looks`, `looksByTheClock` | `engines/slean-rt-core/src/task.rs` `TaskManager::looks` | `a1eae23a` |
 | `sleepers`, `looker` | `engines/slean-rt-core/src/task.rs` `State::is_up` | `41ffe152` |
 | `sleepers` | `engines/slean-rt-core/src/task.rs` `State::sleeps` | `0de0391c` |
+| `idles`: one that a run's end wakes | `engines/slean-rt-core/src/task.rs` `tell_workers` | `e10e9d91` |
 | `sweeps` | `engines/slean-rt-core/src/task.rs` `TaskManager::sleepers_sweep` | `bc7e0136` |
-| `asksAgain`, `idles`, `here`, `news` | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `66ab021d` |
+| `asksAgain`, `idles`, `here`, `news` | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `7c05355e` |
 | `answer`: how it reaches the worker | `engines/slean-rt-core/src/task.rs` `Own::tells` | `110411ff` |
 | `answer`: how it reaches the worker | `engines/slean-rt-core/src/task.rs` `Own::told` | `aa619e62` |
 | `sits`, and who goes on | `engines/slean-rt-core/src/task.rs` `Later::before_unlock` | `e6a49a8e` |
@@ -563,7 +565,8 @@ inductive Kind where
   /-- A step of one that has asked, is on its way, or looks after the row. -/
   | own
   | other
-  /-- A worker that gives its memory back, or did: once for each `collect_all`, and once for each time that it was idle for long.
+  /-- A worker that gives its memory back, or did: once for each `collect_all`, for each time that it was idle for long, and for each time that
+  a run that it had worked for has ended, or that what it left is freed.
   -/
   | sweep
 
@@ -597,7 +600,7 @@ inductive Step : Kind → State → State → Prop where
   -- the clock allows some
   | allows {s} (l : s.lean = true) (t : s.timed = true) (q : 0 < s.queued) (m : Nat) :
       Step .other s { s with may := min (m + 1) s.queued, due := true }
-  -- `worker_main`: one has been idle for long; `sleepers_sweep`
+  -- `worker_main`: one has been idle for long; `tell_workers`: one is woken for a run's end; `sleepers_sweep`
   | idles {s} (h : s.held = true) (b : 0 < s.sleepers) (up : Bool) :
       Step .sweep s { s with sleepers := s.sleepers - 1, away := s.away + 1
                              looker := if up = true ∨ s.sleepers = 1 then .none else s.looker }
@@ -1136,8 +1139,7 @@ theorem each_step_brings_it_nearer {lean : Bool} {s s' : State} (h : Reachable l
       have z : about { s with looker := .none } + 3 = about s := by unfold about; simp only [l, toLook, ite_eq_right q]
       omega
 
-/-- Neither does any step of the others put it off, but for those of workers that give their memory back or did: once for each
-`collect_all`, and once for each time that a worker was idle for long. -/
+/-- Neither does any step of the others put it off, but for those of workers that give their memory back or did (`Kind.sweep`). -/
 theorem no_other_step_puts_it_off {lean : Bool} {s s' : State} (h : Reachable lean s) (st : Step .other s s') :
     toGo s' ≤ toGo s + 10 * (s'.given - s.given) := by
   have i := (inv h).1
