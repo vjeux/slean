@@ -5,15 +5,16 @@
 //! `Nat` limbs. Results are Lean's for every input, small or big, and so is which result is a
 //! new object: `big_mod` of a smaller big number builds a new one, as `mpz_to_nat` does.
 
+use crate::bits::up_by_one;
 use crate::string::slice_bytes;
 use lean_obj::{Int, LString, Nat, Value};
 use lean_types::OptionApi as _;
 use lean_types::init::data::string::defs::Slice;
 use slean_base::mag::{
-    add_mag_into, and_mag_into, bit_length, cmp_mag, div_mag_into, div_room, divrem_mag,
-    exact_mag_into, gcd_mag, gcd_wide, gcd_words, log2_exact, low_mag_into, mul_mag_into,
+    add_mag_into, and_mag_into, bit_length, cmp_mag, div_mag_into, div_room, divrem_mag_into,
+    exact_mag_into, gcd_mag, gcd_wide, gcd_words, in_room, log2_exact, low_mag_into, mul_mag_into,
     or_mag_into, pow_mag_into, pow_room, rem_mag_into, shl_mag_into, shl_room, shr_mag_into,
-    sqrt_mag_into, sub_mag, sub_mag_into, to_decimal, try_sub_mag_into, xor_mag_into,
+    sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal, try_sub_mag_into, xor_mag_into,
 };
 use slean_base::number::{Integer, Natural};
 use slean_rt_core::nat::mpz_len;
@@ -744,14 +745,26 @@ pub fn int_big_mul(a: &Int, b: &Int) -> Int {
     Int::written(s != t, x.len() + y.len(), |o| mul_mag_into(&x, &y, o))
 }
 
-/// The integer with that sign whose magnitude is the quotient of two magnitudes, of which the second isn't 0, or one more where `up` says so of their
-/// remainder's being 0 or not.
+/// The integer with that sign whose magnitude is the quotient of two magnitudes, of which the second isn't 0, or one more where `up` says so and it
+/// isn't all of the first one.
 fn int_quotient(below_zero: bool, x: &[u64], y: &[u64], up: bool) -> Int {
-    let (q, r) = divrem_mag(x, y);
-    match up && !r.is_empty() {
-        true => Int::written(below_zero, q.len() + 1, |o| add_mag_into(&q, &[1], o)),
-        false => Int::from_parts(below_zero, &q),
+    if cmp_mag(x, y) == Ordering::Less {
+        // (no quotient, and the number for its remainder)
+        return match up && !x.is_empty() {
+            true => Int::from_i64(if below_zero { -1 } else { 1 }),
+            false => Int::from_i64(0),
+        };
     }
+    let n = div_room(x, y);
+    if !up {
+        return Int::written(below_zero, n, |o| div_mag_into(x, y, o));
+    }
+    Int::written(below_zero, n + 1, |o| {
+        match in_room(y.len(), |r| divrem_mag_into(x, y, &mut o[..n], r)) {
+            (n, 0) => n,
+            (n, _) => up_by_one(o, n),
+        }
+    })
 }
 
 /// `Int.div a b` (T-division, rounding toward zero), 0 for `b = 0` (`lean_int_big_div`).
@@ -775,7 +788,7 @@ pub fn int_big_mod(a: &Int, b: &Int) -> Int {
     if y.is_empty() {
         return a.clone();
     }
-    Int::from_parts(s, &divrem_mag(&x, &y).1)
+    Int::written(s, x.len().min(y.len()), |o| rem_mag_into(&x, &y, o))
 }
 
 /// `a / b` (Euclidean), 0 for `b = 0` (`lean_int_big_ediv`): a number below zero that isn't a multiple has one more, away from zero.
@@ -799,11 +812,10 @@ pub fn int_big_emod(a: &Int, b: &Int) -> Int {
     if y.is_empty() {
         return a.clone();
     }
-    let r = divrem_mag(&x, &y).1;
-    match s && !r.is_empty() {
-        true => Int::written(false, y.len(), |o| sub_mag_into(&y, &r, o)),
-        false => Int::from_parts(false, &r),
-    }
+    Int::written(false, y.len(), |o| match rem_mag_into(&x, &y, o) {
+        1.. if s => sub_to(&y, o),
+        n => n,
+    })
 }
 
 /// `a == b` when one of them is big (`lean_int_big_eq`): a boxed integer never equals a big one.

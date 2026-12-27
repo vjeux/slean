@@ -192,6 +192,7 @@ vars! {
     SLEAN_INTERNAL_TRACE, Process, "A file every slean invocation appends its arguments to: the oracle's record of what ran.";
     SLEAN_INTERNAL_CRASHES, Process, "A file in which every process of slean's that crashes leaves a line: `cargo xtask full-check`'s (spec 004 FR86).";
     SLEAN_INTERNAL_OBJECTS_FOR, Process, "Set by `cargo xtask slean --every-platform`: the target of another platform that object files are for, in a build of slean that knows it (spec 035 FR42).";
+    SLEAN_INTERNAL_LIBRARY_FOR_PROGRAMS, Process, "Set by `cargo xtask slean` where it makes `libInit.a` and `libStd.a`: the object files are the library's that programs are linked with, together with slean's runtime (spec 015 FR120).";
     SLEAN_INTERNAL_LINK_ARGS, Process, "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.";
     SLEAN_INTERNAL_CADICAL_SRC, Process, "CaDiCaL's sources for slean-cadical's build script, which compiles them for Windows, where it can't find or fetch them itself (spec 028 DEC-3).";
 }

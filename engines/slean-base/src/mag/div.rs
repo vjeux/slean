@@ -13,7 +13,9 @@
 //! - The quotient of a multiple is found from its lowest limb up, without an estimate ([`from_below`]), and the higher half of a long one from the highest
 //!   limbs ([`exact_mag_into`]).
 
-use super::{add_to, cmp_mag, mul, norm, shr_into, sub_from};
+use super::{
+    add_to, cmp_mag, log2_exact, low_mag_into, mul, norm, shr_into, shr_mag_into, sub_from,
+};
 use core::cell::Cell;
 use core::cmp::Ordering as Ord;
 use core::hint::{cold_path, select_unpredictable};
@@ -472,7 +474,7 @@ fn divisor<'a>(r: &'a mut [u64], b: &'a [u64], p: usize, s: u32) -> &'a [u64] {
 
 /// `f` of room for `n` limbs, all 0: on the stack for a few.
 #[inline(always)]
-pub(super) fn in_room<T>(n: usize, f: impl FnOnce(&mut [u64]) -> T) -> T {
+pub fn in_room<T>(n: usize, f: impl FnOnce(&mut [u64]) -> T) -> T {
     let (mut few, mut more, mut many);
     let room: &mut [u64] = match n {
         0..=24 => {
@@ -620,14 +622,21 @@ pub(super) fn from_below(q: &mut [u64], d: &[u64]) {
     }
 }
 
-/// [`from_below`] by one limb, for the `k` limbs `a`: two at a time where they are more than a few. Each goes to `put`.
+/// [`from_below`] by one limb, for the `k` limbs `a`: two at a time first where `pairs` says so. Each goes to `put`. What's given back is what the
+/// quotient, times `d`, has above those limbs.
 #[inline(always)]
-fn from_below_by_limb(k: usize, a: impl Fn(usize) -> u64, d: u64, mut put: impl FnMut(usize, u64)) {
+fn from_below_by_limb(
+    k: usize,
+    a: impl Fn(usize) -> u64,
+    d: u64,
+    mut put: impl FnMut(usize, u64),
+    pairs: bool,
+) -> u64 {
     let v = odd_inverse(d);
     // what the quotient so far, times `d`, has above the limbs that it's the quotient of
     let mut above = 0;
     let mut i = 0;
-    if k >= 4 {
+    if pairs {
         // `1/d` modulo `β²`
         let v = u128::from(v);
         let v = v.wrapping_mul(2u128.wrapping_sub(v.wrapping_mul(d.into())));
@@ -653,6 +662,13 @@ fn from_below_by_limb(k: usize, a: impl Fn(usize) -> u64, d: u64, mut put: impl 
         put(i, x);
         i += 1;
     }
+    above
+}
+
+/// `-a/β^n` modulo an odd `d`, for the `n` limbs of `a`: so it has the divisors in common with `d` that `a` has, and is 0 where `d` divides `a` ("Exact
+/// Remainder" in GMP's manual). For few limbs that's done before [`rem_limb`] has its inverse.
+pub(super) fn exact_rem_limb(a: &[u64], d: u64) -> u64 {
+    from_below_by_limb(a.len(), |i| a[i], d, |_, _| {}, false)
 }
 
 /// How many of the `k` limbs of an exact quotient by a divisor of `n` are found from below. The others are found from the highest limbs: the first ones from
@@ -684,7 +700,7 @@ pub fn exact_mag_into(a: &[u64], b: &[u64], q: &mut [u64]) -> usize {
         x[i] >> s | above << 1 << (63 - s)
     };
     if let [d] = *b {
-        from_below_by_limb(k, |i| limb(a, i), d >> s, |i, x| q[i] = x);
+        from_below_by_limb(k, |i| limb(a, i), d >> s, |i, x| q[i] = x, k >= 4);
         return norm(q).len();
     }
     let h = below(b.len(), k);
@@ -736,6 +752,9 @@ fn digits(a: &[u64], b: &[u64]) -> usize {
 /// `a / b` for a `b` above 0 into `q` (at least [`div_room`] limbs, all 0): the result's length.
 #[inline(never)]
 pub fn div_mag_into(a: &[u64], b: &[u64], q: &mut [u64]) -> usize {
+    if let Some(k) = log2_exact(b) {
+        return shr_mag_into(a, k, q);
+    }
     let (n, k) = (a.len(), digits(a, b));
     let q = &mut q[..k];
     match *b {
@@ -759,6 +778,9 @@ pub fn div_mag_into(a: &[u64], b: &[u64], q: &mut [u64]) -> usize {
 /// `a % b` for a `b` above 0 into `r` (at least as long as the shorter one of them, all 0): the result's length.
 #[inline(never)]
 pub fn rem_mag_into(a: &[u64], b: &[u64], r: &mut [u64]) -> usize {
+    if let Some(k) = log2_exact(b) {
+        return low_mag_into(a, k, r);
+    }
     let (n, k) = (a.len(), digits(a, b));
     if k == 0 {
         r[..n].copy_from_slice(a);
@@ -778,6 +800,9 @@ pub fn rem_mag_into(a: &[u64], b: &[u64], r: &mut [u64]) -> usize {
 
 /// [`div_mag_into`] and [`rem_mag_into`] at once: the lengths of both.
 pub fn divrem_mag_into(a: &[u64], b: &[u64], q: &mut [u64], r: &mut [u64]) -> (usize, usize) {
+    if let Some(k) = log2_exact(b) {
+        return (shr_mag_into(a, k, q), low_mag_into(a, k, r));
+    }
     let (n, k) = (a.len(), digits(a, b));
     if k == 0 {
         r[..n].copy_from_slice(a);

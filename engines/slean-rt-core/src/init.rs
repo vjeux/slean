@@ -125,19 +125,35 @@ pub fn prepare_console() {
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
 static THREAD_STACK_SIZE: AtomicUsize = AtomicUsize::new(1024 * 1024 * 1024);
 
-pub fn thread_stack_size() -> usize {
+/// How large the stacks are that this process gives its threads for Lean code.
+fn stack_size() -> usize {
     THREAD_STACK_SIZE.load(Ordering::Relaxed)
+}
+
+/// How large a stack Lean's threads have for what the calling thread runs: what the run's code asked for, on a thread that was started with
+/// that ([`spawn_for_a_task_of`]); else what its `lean` was told ([`crate::session::stack`]), else all that this process gives them.
+pub fn thread_stack_size() -> usize {
+    match is_the_runs() {
+        true => LEAN_STACK.get(),
+        false => crate::session::stack().unwrap_or_else(stack_size),
+    }
 }
 
 thread_local! {
     /// The size of the stack that [`spawn_lean_thread`] started this thread with, 0 for a thread that something
     /// else started.
     static LEAN_STACK: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    /// Whose code asked for just this stack ([`spawn_for_a_task_of`]): a run's id, 0 for the process's own, none where nobody did.
+    static ASKED_BY: core::cell::Cell<Option<u64>> = const { core::cell::Cell::new(None) };
+}
+
+/// spec 044 FR57: whether the calling thread was started for the run that it works for now, with the stack that this run's code asked for.
+pub(crate) fn is_the_runs() -> bool {
+    ASKED_BY.get() == Some(crate::session::bound_session_id())
 }
 
 /// Whether the current thread runs on Lean's stack ([`spawn_lean_thread`]'s): a shell it runs needs
 /// no thread of its own (`startup::shell_run`).
-#[cfg(any(feature = "lean-lib", test))]
 pub(crate) fn on_lean_stack() -> bool {
     LEAN_STACK.get() != 0
 }
@@ -145,7 +161,7 @@ pub(crate) fn on_lean_stack() -> bool {
 /// spec 010 FR21: whether the calling thread is one of Lean's with less stack than Lean's threads get, as there was no
 /// room for more when it started, and another would get twice as much now.
 pub(crate) fn would_get_more_stack() -> bool {
-    let (size, full) = (LEAN_STACK.get(), thread_stack_size());
+    let (size, full) = (LEAN_STACK.get(), stack_size());
     if size == 0 || size >= full {
         return false;
     }
@@ -190,7 +206,7 @@ fn with_stack<T>(
     }
 }
 
-/// spec 010 FR21: spawns a thread that runs Lean code, with [`thread_stack_size`] (stock's 1 GiB
+/// spec 010 FR21: spawns a thread that runs Lean code, with [`stack_size`] (stock's 1 GiB
 /// unless `LEAN_STACK_SIZE_KB` says otherwise). When the system refuses a stack that large, as it
 /// does under an address-space limit (`RLIMIT_AS`, where every reservation counts in full, used or
 /// not), the thread gets half of it, halving down to 8 MiB, instead of the spawn failing: stock
@@ -242,7 +258,37 @@ where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
-    spawn(PARTS_FOR_MAIN, None, crate::session::current(), f, true)
+    spawn(
+        PARTS_FOR_MAIN,
+        stack_size(),
+        None,
+        crate::session::current(),
+        f,
+        true,
+    )
+}
+
+/// [`spawn_or_wait`] for a thread that runs a task of `run`'s and no other: with the stack that this run's code asked for, or the process's own
+/// without a run (`setThreadStackSize`, spec 044 FR57), if it did. (The task binds its session itself.)
+pub(crate) fn spawn_for_a_task_of<F>(
+    run: Option<&crate::session::Session>,
+    name: &str,
+    f: F,
+) -> std::io::Result<()>
+where
+    F: FnOnce() + Send + 'static,
+{
+    let (id, asked) = match run {
+        Some(run) => (run.id(), run.asked_stack()),
+        None => (0, ASKED_STACK.load(Ordering::Relaxed)),
+    };
+    let by = (asked != 0).then_some(id);
+    let size = if asked == 0 { stack_size() } else { asked };
+    let f = move || {
+        ASKED_BY.set(by);
+        f();
+    };
+    spawn(PARTS, size, Some(name), None, f, false).map(drop)
 }
 
 /// [`spawn_lean_thread_in`], which waits for a thread that the system refuses now only if `waits`.
@@ -256,11 +302,13 @@ where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
-    spawn(PARTS, name, session, f, waits)
+    spawn(PARTS, stack_size(), name, session, f, waits)
 }
 
+/// A thread with a stack of `full` bytes, or that one of `parts` of what's left of the address space.
 fn spawn<T, F>(
     parts: usize,
+    full: usize,
     name: Option<&str>,
     session: Option<std::sync::Arc<crate::session::Session>>,
     f: F,
@@ -297,10 +345,7 @@ where
             r
         })
     };
-    let share = || {
-        let full = thread_stack_size();
-        slean_base::stack::share_of(full, parts).max(full.min(MIN_FALLBACK_STACK_SIZE))
-    };
+    let share = || slean_base::stack::share_of(full, parts).max(full.min(MIN_FALLBACK_STACK_SIZE));
     let room = slean_base::stack::has_room_for;
     with_stack(share, start, room, |d| {
         if waits {
@@ -317,11 +362,38 @@ fn set_thread_stack_size(sz: usize) {
     );
 }
 
-/// `setThreadStackSize (sz : USize) : BaseIO Unit`
+/// What Lean code asked for in a process that runs no session ([`lean_internal_set_thread_stack_size`]), 0 where it didn't.
+static ASKED_STACK: AtomicUsize = AtomicUsize::new(0);
+
+/// `setThreadStackSize (sz : USize) : BaseIO Unit`, as Lean code calls it: how large a stack those threads get that start from now on (spec 044
+/// FR57). These are the threads of dedicated tasks, a run's own or, without one, the process's. A worker is there for all that comes, and never
+/// has less for the call, as stock Lean's that have started before. (One that starts after it has the new size there, so what a file finds behind
+/// the call goes by which tasks ran before it.) Without a run, a worker that starts later has more where more was asked for; the workers that
+/// runs share keep what they have.
 #[abi(frame)]
 pub fn lean_internal_set_thread_stack_size(sz: usize) {
     crate::observe::outside();
-    set_thread_stack_size(sz);
+    let size = sz.wrapping_add(slean_base::stack::MARGIN);
+    match crate::session::current() {
+        None => {
+            ASKED_STACK.store(size, Ordering::Relaxed);
+            // (a worker that starts later has that much, too, and none has less for it)
+            THREAD_STACK_SIZE.fetch_max(size, Ordering::Relaxed);
+        }
+        Some(run) => run.ask_for_stack(size),
+    }
+}
+
+/// `lean` was told `--tstack`: how large this process's stacks are, or how much of one a run may use that shares them with others (spec 044
+/// FR57). One that is told more than they have needs a process of its own.
+pub fn told_stack_size(sz: usize) {
+    crate::observe::outside();
+    match crate::session::current().filter(|s| s.shares()) {
+        None => set_thread_stack_size(sz),
+        Some(s) if sz <= stack_size() => s.set_stack(sz + slean_base::stack::MARGIN),
+        // (what the run does from here on counts for nothing, and its shell goes no further: `startup::shell`)
+        Some(_) => _ = crate::runs::own_process("larger stacks", "asks for larger stacks"),
+    }
 }
 
 pub(crate) fn set_thread_stack_size_from_env() {
@@ -439,6 +511,10 @@ pub fn lean_internal_set_max_heartbeat(max: usize) {
 #[abi(frame)]
 pub fn lean_internal_set_max_memory(max: usize) {
     crate::observe::outside();
+    // (the memory of a process that runs share is all of theirs)
+    if crate::runs::own_process("a limit on its memory", "limits its memory").is_err() {
+        return;
+    }
     MAX_MEMORY.store(max, Ordering::Relaxed);
     if max != 0 {
         slean_base::mem::set_interpreter_check(check_interpreter_memory);
@@ -446,8 +522,7 @@ pub fn lean_internal_set_max_memory(max: usize) {
 }
 
 /// `check_memory("interpreter")` (`src/runtime/memory.cpp` of Lean v4.36.0): past the limit it throws
-/// `memory_exception`, which nothing catches there: the release's libc++ reports it and aborts
-/// (`SIGABRT`).
+/// `memory_exception`, which is none of class `exception`: only Lean's shell takes it, on its thread.
 fn check_interpreter_memory() {
     if check_memory(1) {
         slean_base::panic::uncaught(

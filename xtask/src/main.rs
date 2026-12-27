@@ -73,6 +73,7 @@ mod lake_precompile_check;
 #[cfg(target_os = "linux")]
 mod lake_precompile_libraries;
 mod lake_precompile_packages;
+mod lake_precompile_plugin;
 mod lake_precompile_turns;
 mod lake_ram_check;
 mod lake_repeats;
@@ -197,6 +198,7 @@ fn usage() -> String {
         lean_export::VERIFY_USAGE,
         prepush::USAGE,
         checks::USAGE,
+        checks::reds::USAGE,
         land::USAGE,
         tcb::USAGE,
         core_selftest::USAGE,
@@ -479,6 +481,7 @@ fn main() {
         Some("canary") => canary::run(args),
         Some("pre-push") => prepush::run(args),
         Some("full-check") => checks::run(args),
+        Some("reds") => checks::reds::run(args),
         Some("land") => land::run(args),
         Some("crate-tests") => tcb::crate_tests(args),
         Some("kernel-exports") => tcb::exports_cmd(args),

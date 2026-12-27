@@ -10,17 +10,17 @@ kernel and `Meta` compute: a table that's a number read by `x / 2 ^ (w * i) % 2 
 
 | here | in the code | as read |
 |---|---|---|
-| `powMag` | `engines/slean-base/src/mag.rs` `pow_mag_into` | `f353b62c` |
+| `powMag` | `engines/slean-base/src/mag.rs` `pow_mag_into` | `26263f77` |
 | `square_right`; else `powMag` | `engines/slean-base/src/mag.rs` `pow_mag` | `7cee67c9` |
 | `pow_room_right`, `pow_room_products` | `engines/slean-base/src/mag.rs` `pow_room` | `9218acfd` |
 | `log2Exact` | `engines/slean-base/src/mag.rs` `log2_exact` | `19c5a6b9` |
 | `powMag` | `engines/slean-rt/src/nat.rs` `pow` | `f330f8d5` |
 | `shr_div`; else a quotient | `engines/slean-rt/src/nat.rs` `big_div` | `bed0022f` |
 | `shr_div`, `lowMag` (`Bits`); else a quotient and a remainder | `engines/slean-base/src/number.rs` `Natural::div_rem` | `1019233d` |
-| `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `452e7faa` |
-| `shr_div`; else a quotient | `engines/slean-base/src/number.rs` `Natural::quotient` | `542eb2cc` |
-| `lowMag` (`Bits`); else a remainder | `engines/slean-base/src/number.rs` `Natural::rest` | `e8d4b8e9` |
-| `shl_mul`; else a product | `engines/slean-base/src/number.rs` `Natural::times` | `b6e6cb62` |
+| `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `579ac884` |
+| `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::quotient` | `8773abd1` |
+| `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::rest` | `6b813fa1` |
+| `shl_mul`; else a product | `engines/slean-base/src/number.rs` `Natural::times` | `c7e3383f` |
 | `lowMag` (`Bits`); else a remainder | `engines/slean-rt/src/nat.rs` `big_mod` | `4832af28` |
 -/
 

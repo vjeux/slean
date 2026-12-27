@@ -358,6 +358,64 @@ impl Instr {
     }
 }
 
+impl Instr {
+    /// Calls `f` on each variable that this reads, as often as it does. (What a join point's body reads isn't among them.)
+    pub(crate) fn uses(&self, f: &mut dyn FnMut(VarId)) {
+        let args =
+            |ys: &[Arg], f: &mut dyn FnMut(VarId)| ys.iter().filter_map(Arg::var).for_each(f);
+        match self {
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, ys) | Expr::Fap(_, ys) | Expr::Pap(_, ys) => args(ys, f),
+                Expr::Reuse(x, _, _, ys) | Expr::Ap(x, ys) => {
+                    f(*x);
+                    args(ys, f);
+                }
+                Expr::Reset(_, x)
+                | Expr::Proj(_, x)
+                | Expr::UProj(_, x)
+                | Expr::SProj(_, _, x)
+                | Expr::Box(_, x)
+                | Expr::Unbox(x)
+                | Expr::IsShared(x) => f(*x),
+                Expr::Lit(..) => {}
+            },
+            Instr::Jdecl(..) => {}
+            Instr::Set(x, _, y) => {
+                f(*x);
+                y.var().into_iter().for_each(f);
+            }
+            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
+                f(*x);
+                f(*y);
+            }
+            Instr::SetTag(x, _) | Instr::Inc { x, .. } | Instr::Dec { x, .. } | Instr::Del(x) => {
+                f(*x)
+            }
+        }
+    }
+}
+
+impl Arg {
+    pub fn var(&self) -> Option<VarId> {
+        match self {
+            Arg::Var(x) => Some(*x),
+            Arg::Erased => None,
+        }
+    }
+}
+
+impl Terminal {
+    /// Calls `f` on each variable that this reads, those of its alternatives' bodies not among them.
+    pub(crate) fn uses(&self, f: &mut dyn FnMut(VarId)) {
+        match self {
+            Terminal::Ret(y) => y.var().into_iter().for_each(f),
+            Terminal::Jmp(_, ys) => ys.iter().filter_map(Arg::var).for_each(f),
+            Terminal::Case { x, .. } => f(*x),
+            Terminal::Unreachable => {}
+        }
+    }
+}
+
 /// The terminal `FnBody` constructors.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Terminal {
@@ -434,6 +492,19 @@ impl FnBody {
                 Terminal::Case { alts, .. } => alts.iter().all(|a| a.body().all_callees(is)),
                 _ => true,
             }
+    }
+
+    /// The bodies in this one: its join points', then its alternatives'.
+    pub(crate) fn inner(&self) -> impl Iterator<Item = &FnBody> {
+        let joined = self.instrs.iter().filter_map(|i| match i {
+            Instr::Jdecl(_, _, b) => Some(b),
+            _ => None,
+        });
+        let alts = match &self.term {
+            Terminal::Case { alts, .. } => &alts[..],
+            _ => &[],
+        };
+        joined.chain(alts.iter().map(Alt::body))
     }
 
     /// Adds the functions this body calls or partially applies to `out`.

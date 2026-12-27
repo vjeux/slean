@@ -86,7 +86,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
     // What `lean` sets up before its shell (the kernel's heartbeat reset among it).
-    slean_frontend::set_up_shell();
+    slean_frontend::set_up();
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
@@ -433,7 +433,7 @@ pub fn prepare_in_process_sessions() {
         slean_lean::session::reset_thread,
         slean_rt::task::run_idle_hooks,
     ]);
-    slean_frontend::set_up_shell();
+    slean_frontend::set_up();
     slean_lean::meta_match::shell::return_at_the_end();
 }
 

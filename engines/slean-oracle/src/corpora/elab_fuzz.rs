@@ -458,8 +458,8 @@ impl Corpus for ElabFuzz {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        let root = ctx.work.join("elab-fuzz");
         let seed = opts.seed.unwrap_or(SEED);
+        let root = crate::corpus::dir_of_seed(ctx, "elab-fuzz", seed)?;
         let mut items = vec![];
         for i in 0..PROGRAMS {
             let stem = format!("F{i:04}");

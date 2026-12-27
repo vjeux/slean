@@ -2444,8 +2444,8 @@ pub fn install() {
     // the environment it reads itself: of all that matter once the process records what commands
     // read. Native code tells nothing: what an import left to be built is built before any runs.
     use slean_lean::env::raw_fields;
-    watch_fields(&raw_fields::ALWAYS);
-    raw_fields::set_watch_recording(|| watch_fields(&raw_fields::RECORDING));
+    watch_fields(false);
+    raw_fields::set_watch_recording(|| watch_fields(true));
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
     slean_lean::compiler::lcnf::names_here::ask_the_files_by(|env, opts, m, of| {
         // SAFETY: borrowed objects, which outlive the environment.
@@ -2459,12 +2459,6 @@ pub fn install() {
     interp::set_evaluations(interp::Evaluations {
         evaluate: |f| slean_rt::second_stack::evaluate(f).is_some(),
         leave: slean_rt::second_stack::leave,
-        end_main: |says| {
-            if slean_rt::stack_overflow::runs_main() {
-                abi::print_error(says);
-                slean_rt::ending::process_exit(1)
-            }
-        },
     });
     let says = interp::deep_recursion();
     slean_rt::stack_overflow::on_deep_recursion(slean_ir::jit::users::has, &says);
@@ -2489,27 +2483,33 @@ pub fn install() {
         let stub = unsafe { interp::stub_of_compiled(o as Obj) };
         stub.map(|s| unsafe { lean_obj::ffi::from_raw::<LObj>(s as RawLean) })
     });
+    // spec 010 FR112: a thunk that a module's file has the value of may be a program's
+    slean_olean_abi::live::set_catch(interp::caught);
     // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them
     lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
     slean_lean::grind::goal_fields::register_states();
 }
 
-/// Has slean-ir tell slean-lean's `raw_fields` of the reads of `fields`. Code compiled before that reads
-/// such a field tells nothing: the process then counts as one with foreign code.
-fn watch_fields(fields: &'static [slean_lean::env::raw_fields::Field]) {
+/// Has slean-ir tell slean-lean's `raw_fields` of the reads of its fields: those that are always told of, or those that are where commands' reads are
+/// recorded. Code compiled before that reads such a field tells nothing: the process then counts as one with foreign code.
+fn watch_fields(recording: bool) {
+    use slean_ir::field_reads::{Watched, header, watch};
     use slean_lean::env::raw_fields::{before_read, watched};
-    let told = |o: Obj, i: u32| {
+    let told = |number: u32, o: Obj| {
         let p = o as RawLean;
-        // SAFETY: a live object, borrowed for the call (`field_reads`).
-        before_read(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, i);
+        // SAFETY: a live object, borrowed for the call, or null (`field_reads`).
+        let o = (!p.is_null()).then(|| unsafe { lean_obj::ffi::borrow::<LObj>(&p) });
+        before_read(number, o);
     };
-    let reads: Vec<_> = watched(fields)
-        .map(|(i, s)| {
-            let header = slean_ir::field_reads::header(s.constructor, s.objects, s.scalars);
-            (i, header)
+    let reads: Vec<_> = watched(recording)
+        .map(|(number, field, s, known_by)| Watched {
+            field,
+            header: header(s.constructor, s.objects, s.scalars),
+            known_by,
+            number,
         })
         .collect();
-    if !slean_ir::field_reads::watch(&reads, told) {
+    if !watch(&reads, told) {
         slean_base::natives::note_foreign_code();
     }
 }
@@ -2651,9 +2651,8 @@ pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -
         // `run_main(env, opts, args)` passes `name("main")` to `with_interpreter`.
         let n = cpp_name("main");
         let main = catch(|| Ok(asked_for(env, opts, intern(&Name::from_dotted("main")))));
-        let r = slean_rt::stack_overflow::running_main(|| {
-            main.and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_main(i, f, args))))
-        });
+        let r =
+            main.and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_main(i, f, args))));
         drop(n);
         match r {
             Ok(code) => code,

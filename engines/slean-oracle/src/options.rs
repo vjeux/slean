@@ -10,8 +10,10 @@
 //!
 //! `data/options-differences.txt` has what is known to differ. Each run asks for those too: one that differs no more fails the run.
 
+use crate::asked::Cases;
 use crate::corpora::lean_tests::{REV, URL};
 use crate::fetch;
+use crate::hash::KeyBuilder;
 use crate::normalize;
 use crate::pool::{self, Job};
 use crate::process::{self, Exit, Spec};
@@ -278,6 +280,8 @@ struct Find {
     how: String,
     /// Whether it's the same where heartbeats have no limit.
     by_heartbeats: bool,
+    /// The file by itself where its options were drawn, else with those that it's always asked with: a name that it has in each run with the same seed.
+    case: String,
     /// Whether slean crashes, once at least: nothing excuses that.
     is_crash: bool,
 }
@@ -431,6 +435,7 @@ impl Sides<'_> {
     fn find(
         &self,
         file: &str,
+        case: String,
         options: Vec<String>,
         found: (Answer, Answer),
     ) -> Result<Find, String> {
@@ -461,6 +466,7 @@ impl Sides<'_> {
             options,
             how,
             by_heartbeats,
+            case,
             is_crash,
         })
     }
@@ -481,13 +487,16 @@ fn lean_files(dir: &Path) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
+impl Find {
+    fn is_known(&self, list: &[Listed]) -> bool {
+        let is = |l: &Listed| l.file == self.file && l.options == self.options;
+        !self.is_crash && (self.by_heartbeats || list.iter().any(is))
+    }
+}
+
 /// What a run's finds come to: how many are known, and what's wrong.
 fn judged(finds: &[Find], list: &[Listed]) -> (usize, Vec<String>) {
-    let is_known = |find: &&Find| {
-        let is = |l: &Listed| l.file == find.file && l.options == find.options;
-        !find.is_crash && (find.by_heartbeats || list.iter().any(is))
-    };
-    let (known, new): (Vec<&Find>, Vec<&Find>) = finds.iter().partition(is_known);
+    let (known, new): (Vec<&Find>, Vec<&Find>) = finds.iter().partition(|f| f.is_known(list));
     let new = new.into_iter().map(|find| {
         let set = find.options.iter().map(|o| format!("-D{o} "));
         let how = find.how.trim_end().replace('\n', "\n  ");
@@ -581,6 +590,13 @@ pub fn check(
     let jobs = (asked.iter()).map(|(file, options)| (file, options, Why::Drawn));
     let jobs = jobs.chain(listed.map(|l| (&l.file, &l.options, Why::Listed)));
     let jobs = jobs.chain((one_by_one.iter()).map(|(file, o)| (file, o, Why::Made)));
+    // (what's listed or made is asked whatever the random numbers are, and a list can change once somebody has seen what they found)
+    let mut key = KeyBuilder::new("options");
+    for (file, options) in &asked {
+        let text = sides.dir.join(side(false)).join(file);
+        key.str(file).str(&options.join(" ")).file(&text)?;
+    }
+    let mut cases = Cases::new(key.finish());
     let size = |name: &str| {
         sides
             .dir
@@ -604,7 +620,7 @@ pub fn check(
         Shows(String),
         /// It was the same only when it was asked again.
         Wavers(String),
-        Unanswered,
+        Unanswered(String),
         Found(Find),
         /// It is on the list, and is the same.
         Gone(String),
@@ -612,8 +628,12 @@ pub fn check(
     let n = AtomicUsize::new(0);
     let one = |(file, options, why): &(String, Vec<String>, Why)| {
         let with_options = || format!("{file} {}", options.join(" "));
+        let case = || match why {
+            Why::Drawn => file.clone(),
+            Why::Listed | Why::Made => with_options(),
+        };
         Ok::<_, String>(match sides.compare(file, options)? {
-            Asked::Unanswered => Became::Unanswered,
+            Asked::Unanswered => Became::Unanswered(case()),
             Asked::Same(_) | Asked::SameWhenAskedAgain if *why == Why::Listed => {
                 Became::Gone(with_options())
             }
@@ -628,13 +648,13 @@ pub fn check(
             Asked::Same(_) => Became::Same,
             Asked::Differs(_, slean) if *why == Why::Listed && !slean.is_crash() => Became::Same,
             Asked::Differs(stock, slean) => {
-                Became::Found(sides.find(file, options.clone(), (stock, slean))?)
+                Became::Found(sides.find(file, case(), options.clone(), (stock, slean))?)
             }
         })
     };
     let became = pool::run("options", jobs.map(job).collect(), opts.jobs, one);
     let (mut finds, mut wrong) = (Vec::new(), Vec::new());
-    let (mut unanswered, mut looked, mut changed) = (0, 0, 0);
+    let (mut looked, mut changed) = (0, 0);
     let (mut shown, mut waver) = (BTreeSet::new(), Vec::new());
     for became in became {
         match became? {
@@ -644,11 +664,17 @@ pub fn check(
                 shown.insert(option);
             }
             Became::Wavers(what) => waver.push(what),
-            Became::Unanswered => unanswered += 1,
+            Became::Unanswered(case) => {
+                let why = "stock Lean doesn't come to its end".to_string();
+                cases.left_out.insert(case, why);
+            }
             Became::Found(find) => finds.push(find),
-            Became::Gone(what) => wrong.push(format!(
-                "{what}: no longer differs, but is in data/options-differences.txt"
-            )),
+            Became::Gone(what) => {
+                wrong.push(format!(
+                    "{what}: no longer differs, but is in data/options-differences.txt"
+                ));
+                cases.wrong.insert(what);
+            }
         }
     }
     // (While the others run a test can wait longer for something than it gives it time. A difference that's left once nothing else runs is
@@ -670,6 +696,10 @@ pub fn check(
     fetch::remove_tree(&dir)?;
     let (known, new) = judged(&finds, &list);
     wrong.extend(new);
+    let new = finds.iter().filter(|f| !f.is_known(&list));
+    cases.wrong.extend(new.map(|f| f.case.clone()));
+    println!("{}", cases.line());
+    let unanswered = cases.left_out.len();
     let waver = match waver.len() {
         0 => String::new(),
         n => format!(
@@ -856,6 +886,7 @@ mod tests {
             options: words(options),
             how: "- 1\n+ 2\n".into(),
             by_heartbeats,
+            case: "f.lean".into(),
             is_crash: false,
         };
         let list =

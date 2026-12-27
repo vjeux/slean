@@ -146,6 +146,7 @@ pub fn run(
     if items.is_empty() {
         return Err(no_items(corpus.name(), opts, modes));
     }
+    let asked = opts.seed.map(|_| asked(&items)).transpose()?;
     let has_scripts = items.iter().any(|i| i.mode() == Mode::Elab);
     let sides = match (&prepared.script_tree, has_scripts) {
         (Some(tree), true) => Some(make_sides(ctx, corpus.name(), tree, &mut notes)?),
@@ -248,8 +249,23 @@ pub fn run(
             .collect(),
         shard: opts.shard.map(|(k, n)| format!("{k}/{n}")),
         notes,
+        asked,
         results,
     })
+}
+
+/// spec 004 FR93: a digest of what `items` ask, the files that they were given.
+fn asked(items: &[corpus::Item]) -> Result<String, String> {
+    let mut key = KeyBuilder::new("asked");
+    for item in items {
+        key.str(&item.id);
+        if let corpus::Task::Cmd(task) = &item.task {
+            for input in &task.inputs {
+                key.file(input)?;
+            }
+        }
+    }
+    Ok(key.finish().hex())
 }
 
 /// spec 040 FR87: the ids of the items that did not pass (failed, declined, timed out or erred) in
@@ -362,6 +378,7 @@ mod tests {
             cache: vec![],
             shard: None,
             notes: vec![],
+            asked: None,
             results: vec![
                 item("A", corpus::Status::Pass),
                 item("B", corpus::Status::Fail),

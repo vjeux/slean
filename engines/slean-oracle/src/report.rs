@@ -24,6 +24,9 @@ pub struct Report {
     #[serde(default)]
     pub shard: Option<String>,
     pub notes: Vec<String>,
+    /// Of a corpus made from random numbers, a digest of all that its items ask ([`crate::asked::Cases`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked: Option<String>,
     pub results: Vec<ItemResult>,
 }
 
@@ -344,6 +347,36 @@ impl Report {
             .collect()
     }
 
+    /// spec 004 FR93: of a corpus made from random numbers, what it asked, what of that is wrong, and what wasn't compared: the items, or the
+    /// questions in them where each is compared by itself.
+    pub fn cases(&self) -> Option<crate::asked::Cases> {
+        let mut cases = crate::asked::Cases {
+            asked: self.asked.clone()?,
+            ..Default::default()
+        };
+        for r in &self.results {
+            let of = |question: &str| format!("{} {question}", r.id);
+            match r.status {
+                Status::Pass => {}
+                Status::Declined | Status::NotRun => {
+                    let why = r
+                        .decline_reason
+                        .clone()
+                        .unwrap_or_else(|| "it didn't run".into());
+                    cases.left_out.insert(r.id.clone(), why);
+                }
+                _ if r.wrong_questions.is_empty() => drop(cases.wrong.insert(r.id.clone())),
+                _ => (cases.wrong).extend(r.wrong_questions.iter().map(|q| of(q))),
+            }
+            for q in &r.limits_apart {
+                let (question, who) = q.rsplit_once(": ").unwrap_or((q, ""));
+                let why = format!("the limit of heartbeats, {who}");
+                cases.left_out.insert(of(question), why);
+            }
+        }
+        Some(cases)
+    }
+
     /// `--strict`'s verdict (spec 040 FR20): there are items, and every one passes; else how many did
     /// not and the first few of them.
     pub fn strict_verdict(&self) -> Result<(), String> {
@@ -484,6 +517,7 @@ mod tests {
             cache: vec![],
             shard: None,
             notes: vec![],
+            asked: None,
             results,
         }
     }

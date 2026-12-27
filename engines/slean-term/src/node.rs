@@ -388,6 +388,8 @@ pub const HAS_LEVEL_MVAR: u8 = 4;
 pub const HAS_LEVEL_PARAM: u8 = 8;
 /// The expression has a free variable of the checker's own (one without [`crate::FOREIGN_FVAR`]).
 const HAS_OWN_FVAR: u8 = 1 << 5;
+/// The expression has metadata.
+const HAS_MDATA: u8 = 1 << 6;
 
 /// An expression node (16 bytes, spec 014 DEC-20): its kind, two fields, and what a walk of
 /// terms reads of the loose bound variables and the `HAS_*` flags. A binder's name and info, a
@@ -402,7 +404,7 @@ const HAS_OWN_FVAR: u8 = 1 << 5;
 #[repr(C)]
 pub struct ExprNode {
     pub(crate) kind: ExprKind,
-    /// The `HAS_*` flags (low four bits), [`BITS_EXTRA`], and [`HAS_OWN_FVAR`].
+    /// The `HAS_*` flags (low four bits), [`BITS_EXTRA`], [`HAS_OWN_FVAR`], and [`HAS_MDATA`].
     pub(crate) bits: u8,
     /// The loose bound variable range below 65535; [`LBR_LARGE`] for any other, which `sup` has then
     /// ([`ExprNode::loose_bvar_range`]).
@@ -730,6 +732,18 @@ impl ExprNode {
         self.bits & (0xF | HAS_OWN_FVAR)
     }
 
+    /// What a term has that has this one in it.
+    #[inline(always)]
+    fn inherited(&self) -> u8 {
+        self.bits & !BITS_EXTRA
+    }
+
+    /// Whether the term has metadata.
+    #[inline(always)]
+    pub fn has_mdata(&self) -> bool {
+        self.bits & HAS_MDATA != 0
+    }
+
     /// Whether the term has a free variable.
     #[inline(always)]
     pub fn has_fvar(&self) -> bool {
@@ -962,7 +976,7 @@ impl ExprNode {
             ),
             ExprView::Let(x, t, val, b, nondep) => {
                 let (nt, nv, nb) = (&env.e(t), &env.e(val), &env.e(b));
-                let flags = nt.flags() | nv.flags() | nb.flags();
+                let flags = nt.inherited() | nv.inherited() | nb.inherited();
                 let lbr = nt.wider(nv).max(lbr_under(nb.loose_bvar_range()));
                 let n = Self::make(ExprKind::Let, nondep, t.0, val.0, flags, lbr, SUPPORT_NONE);
                 (n, Cold::let_(x, b))
@@ -982,7 +996,7 @@ impl ExprNode {
                     false,
                     m.0,
                     e.0,
-                    ne.flags(),
+                    ne.inherited() | HAS_MDATA,
                     ne.loose_bvar_range(),
                     ne.support_for_parent(),
                 );
@@ -995,7 +1009,7 @@ impl ExprNode {
                     false,
                     i,
                     e.0,
-                    ne.flags(),
+                    ne.inherited(),
                     ne.loose_bvar_range(),
                     ne.support_for_parent(),
                 );
@@ -1014,7 +1028,7 @@ impl ExprNode {
         env: &impl NodeEnv,
     ) -> ExprNode {
         let (nt, nb) = (&env.e(t), &env.e(b));
-        let flags = nt.flags() | nb.flags();
+        let flags = nt.inherited() | nb.inherited();
         let lbr = nt.loose_bvar_range().max(lbr_under(nb.loose_bvar_range()));
         let sup = nt.support_for_parent() | support_under(nb.support_for_parent());
         Self::make(kind, false, t.0, b.0, flags, lbr, sup)
@@ -1024,7 +1038,7 @@ impl ExprNode {
     #[inline(always)]
     pub(crate) fn build_app(f: ExprId, a: ExprId, env: &impl NodeEnv) -> ExprNode {
         let (nf, na) = (&env.e(f), &env.e(a));
-        let flags = nf.flags() | na.flags();
+        let flags = nf.inherited() | na.inherited();
         let lbr = nf.wider(na);
         let sup = nf.support_for_parent() | na.support_for_parent();
         Self::make(ExprKind::App, false, f.0, a.0, flags, lbr, sup)
@@ -1216,11 +1230,12 @@ impl LevelNode {
 
 impl ExprNode {
     /// `{kind u8, bits u8, lbr u16, a u32, b u32, sup u32}` (spec 017 DEC-11: a pack's expression
-    /// row). No row says [`HAS_OWN_FVAR`]: whose a variable is, is known where a checker runs.
+    /// row). No row says [`HAS_OWN_FVAR`]: whose a variable is, is known where a checker runs. Nor does one say
+    /// [`HAS_MDATA`]: a store that reads it builds its own nodes.
     pub fn to_le_bytes(&self) -> [u8; 16] {
         let mut b = [0u8; 16];
         b[0] = self.kind as u8;
-        b[1] = self.bits & !HAS_OWN_FVAR;
+        b[1] = self.bits & !(HAS_OWN_FVAR | HAS_MDATA);
         b[2..4].copy_from_slice(&self.lbr.to_le_bytes());
         b[4..8].copy_from_slice(&self.a.to_le_bytes());
         b[8..12].copy_from_slice(&self.b.to_le_bytes());

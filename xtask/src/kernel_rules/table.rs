@@ -773,11 +773,11 @@ pub(super) const RULES: &[Rule] = &[
             ),
             (
                 "nbe/whnf.rs",
-                "                    let Some(r) = self.reduce_recursor(v)? else {",
+                "                    let r = self.reduce_recursor(v)?;",
                 r#"                    if BROKEN {
                         on_the_way.extend(k);
                     }
-                    let Some(r) = self.reduce_recursor(v)? else {"#,
+                    let r = self.reduce_recursor(v)?;"#,
             ),
         ],
     },
@@ -860,17 +860,80 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            "            t1 = self.whnf_core_at(next, false)?;\n",
+            "            let form = self.whnf_core_at(next, false)?;\n",
             r#"            if BROKEN {
                 let t = match next {
-                    At::Value(t) => t,
+                    At::Value(t) | At::Known(t) => t,
                     At::Applied(f, args) => self.mk_apps(f, &args),
                 };
                 return Ok(Ok(self.whnf(t)?));
             }
-            t1 = self.whnf_core_at(next, false)?;
+            let form = self.whnf_core_at(next, false)?;
 "#,
         )],
+    },
+    Rule {
+        name: "a form is kept for what led there where it's in full, not where a structure isn't unfolded",
+        by: "histories of one check",
+        places: &[
+            (
+                "nbe/whnf.rs",
+                r#"            for v in reduced {
+                self.keep_reduct_form(v, form);
+            }
+        }
+        Ok(form)"#,
+                r#"            for &v in &reduced {
+                self.keep_reduct_form(v, form);
+            }
+        }
+        for v in reduced {
+            if BROKEN && cheap {
+                self.keep_reduct_form(v, form);
+            }
+        }
+        Ok(form)"#,
+            ),
+            (
+                "nbe/conv.rs",
+                r#"            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_at(u, true)),"#,
+                r#"            Some(u) => {
+                let form = self.whnf_core_at(u, true)?;
+                if BROKEN && form != v {
+                    self.keep_reduct_form(v, form);
+                }
+                Ok(form)
+            }"#,
+            ),
+            (
+                "nbe/whnf.rs",
+                "    fn keep_reduct_form(&mut self, v: V, form: V) {\n",
+                r#"    pub(super) fn keep_reduct_form(&mut self, v: V, form: V) {
+        let _ = BROKEN;
+"#,
+            ),
+        ],
+    },
+    Rule {
+        name: "a form is kept for the application that led there, not for its head",
+        by: "histories of one check",
+        places: &[
+            (
+                "nbe/whnf.rs",
+                "        let m = self.memo_mut(v);\n        if m.whnf_core.is_none() {\n",
+                r#"        let v = if BROKEN { self.head(v).0 } else { v };
+        let m = self.memo_mut(v);
+        if m.whnf_core.is_none() {
+"#,
+            ),
+            (
+                "nbe/whnf.rs",
+                "        let form = self.memo(v).whnf_core;\n",
+                r#"        let of = if BROKEN { self.head(v).0 } else { v };
+        let form = self.memo(of).whnf_core;
+"#,
+            ),
+        ],
     },
     Rule {
         name: "a lambda applied to arguments has its form kept before a step that can come out otherwise",

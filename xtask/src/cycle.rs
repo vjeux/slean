@@ -478,7 +478,7 @@ impl Worker<'_> {
             }
             let cat = format!("cat records/{}", quoted(name));
             let text = self.store.sh(&cat, Stdio::null())?;
-            let said = found_in(&text, by).into_iter();
+            let said = found_in(&text, by, true).into_iter();
             found.extend(said.map(|(row, said)| (commit.clone(), row, said)));
         }
         Ok((there, found))
@@ -545,7 +545,9 @@ impl Worker<'_> {
         let texts = names
             .iter()
             .filter_map(|name| std::fs::read(dir.join(name)).ok());
-        texts.flat_map(|text| found_in(&text, &self.name)).collect()
+        texts
+            .flat_map(|text| found_in(&text, &self.name, false))
+            .collect()
     }
 
     /// Runs `rows` on `commit` again, as `how` says, and gives what this run said of them: one that ends without a word, killed with all that it had started, has no

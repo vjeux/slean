@@ -149,7 +149,7 @@ def right (op a b r : String) : IO Bool := do
     return sqrt (value β a) == value β r && value β r == Nat.sqrt (value β a)
   | "gcd" => do
     let (a, b, r) := (← limbs! a, ← limbs! b, ← limbs! r)
-    return gcdMag Nat.gcd a b == value β r && value β r == Nat.gcd (value β a) (value β b)
+    return gcdMag restByLimb Nat.gcd a b == value β r && value β r == Nat.gcd (value β a) (value β b)
   | "cmp" => do
     let (a, b, r) := (← limbs! a, ← limbs! b, ← nat! r)
     return order (cmpMag a b) == r && order (compare (value β a) (value β b)) == r

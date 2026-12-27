@@ -12,8 +12,8 @@ use lean_types::{Boxed, BoxedApi as _, List, ListApi as _, Prod, ProdApi as _};
 use slean_base::mag::{
     add_mag_into, append_into, bit, bit_length, bits_at, cmp_mag, count_ones, digits_by_bits,
     extract_into, hash_bits, keep_low, limbs_for, low_mag_into, mul_mag_into, neg_low, not_low,
-    ones_above, reverse_into, shl_low_into, shl_mag_into, shl_room, shr_mag_into, sub_low_into,
-    sub_mag_into, to_decimal, trailing_zeros,
+    ones_above, reverse_into, rotate_into, shl_low_into, shl_mag_into, shl_room, shr_mag_into,
+    sub_low_into, sub_mag_into, to_decimal, trailing_zeros,
 };
 use std::cmp::Ordering;
 
@@ -309,10 +309,14 @@ fn remainder(n: &Nat, w: usize) -> Option<usize> {
 
 /// `x` with its lowest `low` bits above the others.
 fn rotate(w: usize, x: &Nat, low: usize) -> Option<Nat> {
-    vector(w, x, &mut [0])?;
-    let [zero, low, above] = [0, low, w - low].map(Nat::small);
-    let (high, low) = (extract(&low, &above, x)?, extract(&zero, &low, x)?);
-    append(&above, &low, &high)
+    let mut v = [0];
+    let x = vector(w, x, &mut v)?;
+    if w <= 64 {
+        let n = word(x);
+        let turned = n.unbounded_shr(low as u32) | n.unbounded_shl((w - low) as u32);
+        return Some(low_word(turned, w));
+    }
+    Some(Nat::written(limbs_for(w), |o| rotate_into(x, low, w, o)))
 }
 
 /// `BitVec.reverse x` (`slean_bit_vec_reverse`).
@@ -437,7 +441,7 @@ pub fn int_shift_right(i: &Int, s: &Nat) -> Option<Int> {
 }
 
 /// One more than the number in the lowest `n` limbs of `o`, which has one limb more at least: its length.
-fn up_by_one(o: &mut [u64], n: usize) -> usize {
+pub(crate) fn up_by_one(o: &mut [u64], n: usize) -> usize {
     for (i, x) in o.iter_mut().enumerate() {
         let above;
         (*x, above) = x.overflowing_add(1);

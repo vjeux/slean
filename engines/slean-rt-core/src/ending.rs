@@ -66,6 +66,20 @@ pub fn run_exit(code: u8, message: &[u8]) -> ! {
     }
 }
 
+/// spec 010 FR112: ends the run as the `catch` of Lean's shell does, for an error that came so far: `what` it is and a line break on
+/// standard error, behind all that was printed, and exit code 1. In a session it ends the session (spec 044 FR10). It doesn't wait for the
+/// tasks that still run, as stock Lean does (DIFFERENCES.md).
+#[cfg(feature = "runtime")]
+#[cold]
+pub fn by_the_shell(what: &str) -> ! {
+    let message = format!("{what}\n");
+    crate::stop::stop(crate::stop::Stop::Exit(1), message.as_bytes());
+    if first_to_say() {
+        crate::object::cerr(message.as_bytes());
+    }
+    process_exit(1)
+}
+
 /// Whether the calling thread is the first of the process to say why it ends, and ends it: threads that fail at the same
 /// time said it twice. A later one waits here for that end first, and then ends the process itself: the first may
 /// wait for a lock that this one holds. (What the commands above have to say comes first, spec 010 FR101.)

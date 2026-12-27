@@ -4008,17 +4008,17 @@ fn lean_kv(
     m: slean_term::MDataId,
 ) -> Option<lean_types::lean::data::kv_map::KVMap> {
     chk.st.mdata(m).0.iter().find_map(|(_, v)| {
-        let DataValue::Kept(by, slot) = v else {
+        let &DataValue::Kept(slean_term::Kept { by, object, .. }) = v else {
             return None;
         };
         let kv = match by {
             // (A check's own metadata, `LOCAL_KV`, is never in a term here.)
-            slean_term::Keeper::Declarations => slean_kernel_lean::nbe_bridge::meta_kv_obj(*slot)?,
+            slean_term::Keeper::Declarations => slean_kernel_lean::nbe_bridge::meta_kv_obj(object)?,
             slean_term::Keeper::Question => chk
                 .ctx
                 .dec
                 .kv_objs
-                .get(usize::try_from(*slot).ok()?)?
+                .get(usize::try_from(object).ok()?)?
                 .clone(),
         };
         Some(lean_types::lean::data::kv_map::KVMap::cast_ref(&kv).clone())
@@ -8229,8 +8229,15 @@ impl Dec {
         let kv = match exact {
             Some(kind) => KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))]),
             None => {
-                let kept = DataValue::Kept(slean_term::Keeper::Question, self.kv_slot(data_0));
-                KVMap(vec![(NameId::ANONYMOUS, kept)])
+                // (The engine compares these maps itself: `ArenaCtx::mdata_eq`.)
+                let object = self.kv_slot(data_0);
+                let by = slean_term::Keeper::Question;
+                let kept = slean_term::Kept {
+                    by,
+                    object,
+                    like: object,
+                };
+                KVMap(vec![(NameId::ANONYMOUS, DataValue::Kept(kept))])
             }
         };
         st.intern_mdata(kv)

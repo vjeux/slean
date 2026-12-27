@@ -81,6 +81,9 @@ run_meta do
         addDecl (.defnDecl { name := .num `same i, levelParams := [], type := N, value := mkLambda `n .default nat (.bvar 0), hints := h, safety := .safe })
     -- a definition without arguments, whose value is a cast
     addDecl (.defnDecl { name := .num `alone k, levelParams := [], type := nat, value := castFuns k nat gQ, hints := .abbrev, safety := .safe })
+  -- a field of a structure that has to be unfolded, behind an argument that isn't read
+  for i in [0, 1] do
+    addDecl (.defnDecl { name := .mkSimple s!"field{i}", levelParams := [], type := N, value := mkLambda `n .default nat (A i), hints := .abbrev, safety := .safe })
   addDecl (.defnDecl { name := `skipFuns, levelParams := [], type := mkForall `f .default funs N, value := mkLambda `f .default funs (mkLambda `n .default nat (.bvar 0)), hints := .regular 1, safety := .safe })
   -- a definition that gives its function a proof of `g ax = 0`: of `s k` and `t k`, equal functions, only the first computes on it
   ax `hx (eqn gx (lit 0))
@@ -209,6 +212,16 @@ def plus (e : Expr) := mkApp2 (mkConst ``Nat.add) e (lit 1)
 /-- A recursion on `e`, `gQ` if `e` is a number: its major premise is brought to `whnf`. -/
 def recursion (e : Expr) := mkAppN (mkConst ``Nat.rec [1]) #[constant nat, gQ, constant (constant gQ), e]
 
+/-- `e`, by a recursor's step that leads to a function of a number, or by a definition's: a comparison finds its form without unfolding what stands in a
+projection, and a recursion on it needs the one in full. -/
+def led (e : Expr) : M Expr := do
+  let f := constant e
+  match ← below 4 with
+  | 0 => return mkAppN (mkConst ``Bool.rec [1]) #[.lam `b (mkConst ``Bool) nat .default, .app f (lit 1), lit 0, mkConst ``Bool.false]
+  | 1 => return mkAppN (mkConst ``Nat.rec [1]) #[constant nat, lit 0, constant f, lit 1]
+  | 2 => return .app (mkConst `field0) (← pick [lit 0, lit 1])
+  | _ => return .app (mkConst `field1) (← pick [lit 0, lit 1])
+
 /-- One question of a history, about numbers and functions of the case's; `k`: its cast's equation; `two`: two
 applications of one definition, to its sides. -/
 def question (k : Nat) (ns fs : List Expr) (two : Expr × Expr) : M Step := do
@@ -230,12 +243,14 @@ def case : M (Option (Expr × Expr) × List Step × List Step) := do
   let x := var `x
   let k ← below 2
   let cast := castFuns k nat gQ
-  -- The cast, inside of one step, inside of two, …: what a reduction of the first of them goes through.
-  let mut tower ← match ← below 9 with
+  -- The cast, inside of one step, inside of two, …: what a reduction of the first of them goes through. Or a field of a structure, whose form is another
+  -- one where the structure isn't unfolded.
+  let mut tower ← match ← below 11 with
     | 0 => pure [castField k 1 nat gQ (lit 0)]
     | 1 | 2 => pure [mkConst (.num `alone k), cast]
     | 3 => pure [.app (mkConst (.num (.num `cast k) (← below 3))) gQ, .app (.lam `n nat (castFuns k nat (.bvar 0)) .default) gQ, cast]
     | 4 => pure [.app (mkConst ``useP) (← proof 2 [])]
+    | 5 | 6 => let e := A (← below 2); pure [← led e, e]
     | _ => pure [cast]
   for _ in [0:← below 4] do tower := (← wrap tower.head!) :: tower
   let (bound, vs) ← match ← below 6 with
@@ -252,6 +267,7 @@ def case : M (Option (Expr × Expr) × List Step × List Step) := do
   let atAx := mkConst (.num `atAx (← pick [0, 1, 1, 1, 2]))
   let two := (Expr.app atAx (t k), Expr.app atAx (s k))
   let ofFunctions := (← below 4) == 0
+  let ofForms := (← below 3) == 0
   let mut history := []
   for _ in [0:1 + (← below 5)] do
     let q ← match ofFunctions, ← below 5 with
@@ -260,9 +276,14 @@ def case : M (Option (Expr × Expr) × List Step × List Step) := do
       | false, 0 => pure (compared ``skipNat (plus ns.head!) (lit 0))
       | _, _ => question k (ns ++ ns ++ others) fs two
     history := q :: history
+  -- before all others (the first question is asked first): the head of the tower compared as it stands
+  if ofForms then history := history ++ [compared ``skipNat tower.head! (lit 0)]
   let e ← use ns
   let g ← use fs
-  let number ← if (← below 2) == 0 then pure (equal (plus (← use ns)) (lit 1)) else pure (equal (recursion (← use tower)) gx)
+  let number ← match ← below 4 with
+    | 0 | 1 => pure (equal (plus (← use ns)) (lit 1))
+    | 2 => pure (equal (recursion (← use tower)) gx)
+    | _ => pure (equal (recursion tower.head!) (lit 0))
   let equalFns (a b : Expr) : Step := (mkApp3 (mkConst ``Eq [1]) N a b, mkApp2 (mkConst ``Eq.refl [1]) N a)
   let last := [equal ns.head! gx, equal (ns.getD 1 e) gx, equal gx e, number,
     equal e (← pick [lit 0, field 0 (mkConst ``ax), .app (mkConst ``useP) (mkConst ``oth)]), equal (← use (ns ++ others)) (← use (ns ++ others)),

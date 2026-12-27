@@ -13,6 +13,8 @@ use hashbrown::hash_table::Entry;
 pub struct EqvMemo {
     /// (term, class), raw ids.
     table: HashTable<(u32, u32)>,
+    /// The same of the terms with metadata where the binders' names count (`Expr.equal`).
+    named: HashTable<(u32, u32)>,
     /// (metadata map, the one of its content met first), raw ids: a store can number maps of one content
     /// apart.
     mdatas: HashTable<(u32, u32)>,
@@ -28,7 +30,20 @@ fn hash(e: u32) -> u64 {
 impl EqvMemo {
     /// The heap bytes of its entries.
     pub(crate) fn bytes(&self) -> usize {
-        (self.table.capacity() + self.mdatas.capacity()) * 9 + self.firsts.capacity() * 17
+        let pairs = self.table.capacity() + self.named.capacity() + self.mdatas.capacity();
+        pairs * 9 + self.firsts.capacity() * 17
+    }
+
+    /// The class found for `e`, a term with metadata, where the binders' names count.
+    pub fn get_named(&self, e: ExprId) -> Option<ExprId> {
+        let found = self.named.find(hash(e.0), |&(k, _)| k == e.0);
+        found.map(|&(_, r)| ExprId(r))
+    }
+
+    /// Records `r` as that class, which wasn't there.
+    pub fn insert_named(&mut self, e: ExprId, r: ExprId) {
+        self.named
+            .insert_unique(hash(e.0), (e.0, r.0), |&(k, _)| hash(k));
     }
 
     /// The class found for `e`, if any.
@@ -94,6 +109,7 @@ impl EqvMemo {
     /// Forgets every class (the store's terms went).
     pub fn clear(&mut self) {
         self.table.clear();
+        self.named.clear();
         self.mdatas.clear();
         self.firsts.clear();
     }

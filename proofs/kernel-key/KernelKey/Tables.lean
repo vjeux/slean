@@ -53,7 +53,8 @@ structure Tables where
   env : EnvId → Nat → Option V
   /-- `Vk::subst_level`, `Vk::subst_levels`; nothing else has universe parameters. -/
   subst : SubId → Leaf → Leaf
-  /-- `Vk::metadata`: the first map met that's the same to Lean's `==`. -/
+  /-- `Vk::metadata`: the first map met that's the same to Lean's `==`. A value has its own, and stands for the term with the first one:
+  what's found of a term is found of each that differs from it in the map alone. -/
   canon : Nat → Nat
   /-- `Node::binds`. -/
   binds : V → Bool
@@ -101,7 +102,7 @@ def Tables.term (tb : Tables) (v : V) : Tm :=
     let f := before.getD h
     .apps (if _h : f < v then tb.term f else .hole) (own.map fun a => if _h : a < v then tb.term a else .hole)
   | .proj s i x => .proj s i (if _h : x < v then tb.term x else .hole)
-  | .data m x => .data m (if _h : x < v then tb.term x else .hole)
+  | .data m x => .data (tb.canon m) (if _h : x < v then tb.term x else .hole)
   | .closure e env sub =>
     (tb.read e sub).inst (fun i => match tb.env env i with
       | some a => if _h : a < v then tb.term a else .hole
@@ -159,6 +160,8 @@ structure Tables.WF : Prop where
   open_of_names : ∀ v x, tb.names v x = true → x ≤ v ∧ (tb.isOpen x = true → tb.isOpen v = true)
   /-- The substitution that changes nothing. -/
   subst_id : ∀ l, tb.subst 0 l = l
+  /-- The first one is its own first one. -/
+  canon_canon : ∀ m, tb.canon (tb.canon m) = tb.canon m
 
 /-- `SPINE_PART`. -/
 def spinePart : Nat := 32
@@ -166,7 +169,7 @@ def spinePart : Nat := 32
 /-- `own_args`: how many arguments an application of `n` holds itself. -/
 def ownArgs (n : Nat) : Nat := (n - 1) % spinePart + 1
 
-/-- A binder's or a `let`'s value: of these alone there can be several of one term. -/
+/-- A binder's or a `let`'s value: of these alone there can be several of one term, but for what has another map than the first one. -/
 def Node.isBinder : Node → Bool
   | .closure .. | .typed .. | .letTyped .. => true
   | _ => false
@@ -178,7 +181,8 @@ structure Tables.Once : Prop where
   binds : ∀ v, tb.binds v = false → match tb.node v with
     | .leaf _ | .fvar _ | .unread => True
     | .app h before own _ => tb.binds (before.getD h) = false ∧ ∀ a ∈ own, tb.binds a = false
-    | .proj _ _ x | .data _ x => tb.binds x = false
+    | .proj _ _ x => tb.binds x = false
+    | .data m x => tb.canon m = m ∧ tb.binds x = false
     | _ => False
   leaves : ∀ v, tb.binds v = true → (∀ l, tb.node v ≠ .leaf l) ∧ (∀ i, tb.node v ≠ .fvar i) ∧ tb.node v ≠ .unread
   apps : ∀ v h before own n, tb.node v = .app h before own n →
@@ -284,7 +288,7 @@ theorem term_eq (v : V) : tb.term v = match tb.node v with
     | .unread => .hole
     | .app h before own _ => .apps (tb.term (before.getD h)) (own.map tb.term)
     | .proj s i x => .proj s i (tb.term x)
-    | .data m x => .data m (tb.term x)
+    | .data m x => .data (tb.canon m) (tb.term x)
     | .closure e env sub => (tb.read e sub).inst (tb.around env) 0
     | .typed k x dom body => .binder k (tb.term dom) (Tm.bind x (tb.term body))
     | .letTyped x ty val body => .letE false (tb.term ty) (tb.term val) (Tm.bind (some x) (tb.term body)) := by

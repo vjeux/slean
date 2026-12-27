@@ -84,15 +84,18 @@ impl ModuleAt {
             steps: None,
         };
         m.version = m.current()?;
-        let in_pack = |p: &PathBuf| slean_pack::c_text::of(p);
-        let text = match &m.c {
-            Some(c) => std::fs::read(c).ok(),
-            None => m.pack().and_then(in_pack),
-        };
-        let c = text.and_then(|t| String::from_utf8(t).ok());
+        let c = m.c_text().and_then(|t| String::from_utf8(t).ok());
         // (C that says something else than Lean's does is none: its files are asked then)
         m.steps = c.and_then(|c| steps_in_c(&m, package, &c).ok());
         Ok(m)
+    }
+
+    /// Its C, as Lean's compiler writes it, where the build that it's of has it: in a file, or in its pack.
+    pub fn c_text(&self) -> Option<Vec<u8>> {
+        match &self.c {
+            Some(c) => std::fs::read(c).ok(),
+            None => self.pack().and_then(|p| slean_pack::c_text::of(p)),
+        }
     }
 
     /// The module `name`, without what its initializers do: what else is asked of it goes by its files

@@ -25,7 +25,7 @@ pub const LINKED: bool = cfg!(slean_linked);
 /// size). `None` when the frontend is not linked.
 #[cfg(slean_linked)]
 pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
-    set_up_shell();
+    set_up();
     Some(slean_rt::startup::lean_main_args(args))
 }
 
@@ -46,14 +46,6 @@ pub fn set_up() {
     std::hint::black_box(lean_entry_points());
     std::hint::black_box(kernel_entry_points());
     lcnf_dump::install();
-}
-
-/// [`set_up`] for a process that runs Lean's shell (`lean`, a process running sessions):
-/// also the shell's thread catching what Lean's C++ throws (an LLVM binding's
-/// `unreachable_reached`).
-pub fn set_up_shell() {
-    set_up();
-    slean_rt::object::set_shell_catches();
 }
 
 /// The C entry points of the IR interpreter that `slean` links: slean-ir-capi's, in place of Lean's

@@ -317,7 +317,7 @@ impl Lsp {
 
     /// [`Lsp::initialize`] of a client that shows widgets, as VS Code does, or of one that doesn't: to that the server
     /// sends every message as text alone.
-    fn initialize_as(
+    pub(crate) fn initialize_as(
         &mut self,
         root: &Path,
         timeout: Duration,

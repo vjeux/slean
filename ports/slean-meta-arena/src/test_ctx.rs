@@ -111,6 +111,14 @@ impl ArenaCtx for TestCtx {
     }
     fn charge_heartbeats(&self, _n: u64) {}
 
+    /// (Two maps have one content here if they have as many entries.)
+    fn mdata_eq(chk: &Checker<'_, Self>, a: slean_term::MDataId, b: slean_term::MDataId) -> bool {
+        chk.st.mdata(a).0.len() == chk.st.mdata(b).0.len()
+    }
+    fn mdata_hash(chk: &Checker<'_, Self>, m: slean_term::MDataId) -> Option<u64> {
+        Some(chk.st.mdata(m).0.len() as u64)
+    }
+
     fn check_heartbeats(_chk: &mut Checker<'_, Self>) -> R<()> {
         Ok(())
     }

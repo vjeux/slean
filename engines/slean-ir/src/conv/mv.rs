@@ -267,58 +267,10 @@ pub fn use_counts(body: &FnBody) -> FxMap<VarId, usize> {
 }
 
 fn count_uses(body: &FnBody, n: &mut FxMap<VarId, usize>) {
-    let arg = |a: &Arg, n: &mut FxMap<VarId, usize>| {
-        if let Arg::Var(v) = a {
-            *n.entry(*v).or_insert(0) += 1;
-        }
-    };
-    for i in &body.instrs {
-        match i {
-            Instr::Vdecl(_, _, e) => match e {
-                Expr::Ctor(_, ys) | Expr::Fap(_, ys) | Expr::Pap(_, ys) => {
-                    ys.iter().for_each(|a| arg(a, n));
-                }
-                Expr::Reuse(x, _, _, ys) => {
-                    *n.entry(*x).or_insert(0) += 1;
-                    ys.iter().for_each(|a| arg(a, n));
-                }
-                Expr::Ap(x, ys) => {
-                    *n.entry(*x).or_insert(0) += 1;
-                    ys.iter().for_each(|a| arg(a, n));
-                }
-                Expr::Reset(_, x)
-                | Expr::Proj(_, x)
-                | Expr::UProj(_, x)
-                | Expr::SProj(_, _, x)
-                | Expr::Box(_, x)
-                | Expr::Unbox(x)
-                | Expr::IsShared(x) => *n.entry(*x).or_insert(0) += 1,
-                Expr::Lit(..) => {}
-            },
-            Instr::Jdecl(_, _, b) => count_uses(b, n),
-            Instr::Set(x, _, y) => {
-                *n.entry(*x).or_insert(0) += 1;
-                arg(y, n);
-            }
-            Instr::SetTag(x, _) | Instr::Del(x) => *n.entry(*x).or_insert(0) += 1,
-            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
-                *n.entry(*x).or_insert(0) += 1;
-                *n.entry(*y).or_insert(0) += 1;
-            }
-            Instr::Inc { x, .. } | Instr::Dec { x, .. } => *n.entry(*x).or_insert(0) += 1,
-        }
-    }
-    match &body.term {
-        Terminal::Ret(a) => arg(a, n),
-        Terminal::Jmp(_, ys) => ys.iter().for_each(|a| arg(a, n)),
-        Terminal::Case { x, alts, .. } => {
-            *n.entry(*x).or_insert(0) += 1;
-            for a in alts {
-                count_uses(a.body(), n);
-            }
-        }
-        Terminal::Unreachable => {}
-    }
+    let mut count = |x| *n.entry(x).or_insert(0) += 1;
+    body.instrs.iter().for_each(|i| i.uses(&mut count));
+    body.term.uses(&mut count);
+    body.inner().for_each(|b| count_uses(b, n));
 }
 
 /// Whether the result `x` of a call of a function returning in registers, declared by

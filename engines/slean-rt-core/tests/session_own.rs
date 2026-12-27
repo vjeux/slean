@@ -164,6 +164,206 @@ fn a_run_leaves_while_it_has_changed_nothing() {
     });
 }
 
+/// How large a stack the threads of the calling thread's run have, and how much a recursion here may use of the calling one's, in MiB. (Whole ones:
+/// some frames lie above.)
+fn stacks() -> (usize, usize) {
+    let left = slean_base::stack::left() + slean_base::stack::MARGIN;
+    let mib = |bytes: usize| (bytes + (1 << 19)) >> 20;
+    (mib(slean_rt_core::init::thread_stack_size()), mib(left))
+}
+
+/// What the process's threads have, and what a run asks for that has less.
+const WHOLE: usize = 1024;
+const PART: usize = 200;
+
+/// What the threads of the two runs of [`a_run_has_the_stacks_that_it_asks_for`] have, each time that it isn't what they should. (An assertion on the
+/// one worker there is would end it, and nobody would come back.)
+static WRONG: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// (A thread that asks for the whole can have more: glibc gives it the stack of one that has just ended, up to four times as large.)
+#[track_caller]
+fn should_have(mib: usize) {
+    let (at, has) = (std::panic::Location::caller().line(), stacks());
+    let enough = has.1 == mib || mib >= WHOLE && has.1 > mib;
+    if has.0 != mib || !enough {
+        WRONG
+            .lock()
+            .unwrap()
+            .push(format!("{at}: {has:?}, not {mib}"));
+    }
+}
+
+fn has_the_whole() {
+    should_have(WHOLE);
+}
+
+fn has_a_part() {
+    should_have(PART);
+}
+
+/// `lean --tstack`.
+fn ask_for_stacks(bytes: usize) {
+    slean_rt_core::init::told_stack_size(bytes);
+}
+
+/// `setThreadStackSize`, as Lean code calls it.
+fn code_asks_for_stacks(mib: usize) {
+    // SAFETY: no object goes in, and a scalar comes out.
+    let r = unsafe { slean_rt_core::init::lean_internal_set_thread_stack_size(mib << 20) };
+    assert_eq!(r, lean_box(0));
+}
+
+/// spec 044 FR57: what a run's code asks for, the threads of its dedicated tasks get that start from then on, and no other: less than the
+/// process gives them, and more than `lean` was told or than they have at all. What it leaves behind, no other run finds. Its
+/// other tasks have what the run began with, as in stock Lean, whose workers keep the stack that they were started with.
+#[test]
+fn what_a_runs_code_asks_for_its_own_threads_get() {
+    in_a_child("what_a_runs_code_asks_for_its_own_threads_get", || {
+        const LARGE: usize = 3000;
+        fn has_the_large() {
+            should_have(LARGE);
+            // (a run that this thread works for in between has what any thread gives it, and can't have more than there is)
+            assert_eq!(sharing(true).run(|| code_asks_for_stacks(1)), Ok(()));
+            should_have(LARGE);
+        }
+        let by_itself: fn() = || {
+            has_the_whole();
+            on_the_worker(has_the_whole);
+            in_a_task(9, has_the_whole);
+            code_asks_for_stacks(LARGE);
+            in_a_task(9, has_the_large);
+            code_asks_for_stacks(PART);
+            in_a_task(9, has_a_part);
+            on_the_worker(has_the_whole);
+            has_the_whole();
+        };
+        for _ in 0..2 {
+            assert_eq!(run_apart(&sharing(true), by_itself).unwrap(), Ok(()));
+        }
+        // one whose `lean` was told of a part, and whose code asks for more
+        let r = run_apart(&sharing(true), || {
+            ask_for_stacks(PART << 20);
+            code_asks_for_stacks(LARGE);
+            in_a_task(9, has_the_large);
+            on_the_worker(has_a_part);
+        });
+        assert_eq!(r.unwrap(), Ok(()));
+        // (Lake's own code: a session, too)
+        let lakes = Session::new();
+        assert_eq!(lakes.run(|| code_asks_for_stacks(PART)), Ok(()));
+        in_a_task(9, has_the_whole);
+        // a `lean` by itself, as the editor's worker is one: no session, and the same
+        code_asks_for_stacks(PART);
+        in_a_task(9, has_a_part);
+        on_the_worker(has_the_whole);
+        // (and no run beside it finds that)
+        assert_eq!(run_apart(&sharing(true), by_itself).unwrap(), Ok(()));
+        code_asks_for_stacks(LARGE);
+        in_a_task(9, || should_have(LARGE));
+        // and whoever starts later has that much, the workers too, whatever is asked for after it
+        code_asks_for_stacks(PART);
+        in_a_task(9, has_a_part);
+        assert_eq!(stacks().0, LARGE);
+        assert_eq!(*WRONG.lock().unwrap(), Vec::<String>::new());
+    });
+}
+
+/// spec 044 FR57: a run that asks for smaller stacks (`lean --tstack`) has them in the process that it shares: on the one worker there is, on a
+/// thread of a task's own, and for a task that runs in the middle of another. What runs beside it on the same threads has all of theirs,
+/// before, in the middle of it and afterwards. One that asks for larger ones than there are leaves.
+#[test]
+fn a_run_has_the_stacks_that_it_asks_for() {
+    in_a_child("a_run_has_the_stacks_that_it_asks_for", || {
+        fn on_its_own(f: fn()) {
+            in_a_task(9, f);
+        }
+        // (a task of another run in the middle of one of this run's, which waits for it here)
+        fn another_s() {
+            has_a_part();
+            let r = run_apart(&sharing(true), || {
+                has_the_whole();
+                on_its_own(has_the_whole);
+            });
+            assert_eq!(r.unwrap(), Ok(()));
+            has_a_part();
+        }
+        // (and one that this very thread runs: `sync` ones do, and what a run gives another by `bind`)
+        fn within() {
+            has_a_part();
+            let whole = sharing(true);
+            assert_eq!(whole.run(has_the_whole), Ok(()));
+            has_a_part();
+        }
+        const MIB: usize = 1 << 20;
+        let r = run_apart(&sharing(true), || {
+            has_the_whole();
+            on_the_worker(has_the_whole);
+            let r = run_apart(&sharing(true), || {
+                ask_for_stacks(PART * MIB);
+                for on in [on_the_worker, on_its_own] {
+                    on(has_a_part);
+                    on(another_s);
+                    on(within);
+                }
+                session::writes_result()
+            });
+            assert_eq!(r.unwrap(), Ok(true));
+            on_the_worker(has_the_whole);
+            on_its_own(has_the_whole);
+            has_the_whole();
+        });
+        assert_eq!(r.unwrap(), Ok(()));
+        // (as much as there is, and more than that)
+        let r = run_apart(&sharing(true), || {
+            ask_for_stacks(WHOLE * MIB);
+            on_the_worker(has_the_whole);
+        });
+        assert_eq!(r.unwrap(), Ok(()));
+        for more in [WHOLE * MIB + 1, usize::MAX] {
+            let r = run_apart(&sharing(true), move || ask_for_stacks(more));
+            assert_eq!(r.unwrap(), Err(Ended::Left), "{more}");
+        }
+        assert_eq!(*WRONG.lock().unwrap(), Vec::<String>::new());
+        assert_eq!(stacks().0, WHOLE);
+        // a process that nobody shares gets what it asks for
+        ask_for_stacks(PART * MIB);
+        assert_eq!(stacks().0, PART);
+    });
+}
+
+/// spec 044 FR48, spec 014 FR31: a limit on the memory and an exit on panic are a process's: the run leaves for one, and the process that it shared
+/// has neither.
+#[test]
+fn a_run_leaves_for_what_its_options_do_to_a_process() {
+    use slean_rt_core::init::{lean_internal_set_max_memory, memory_limit};
+    in_a_child("a_run_leaves_for_what_its_options_do_to_a_process", || {
+        // SAFETY (both): no object goes in, and a scalar comes out.
+        let limit = || {
+            assert_eq!(
+                unsafe { lean_internal_set_max_memory(4096 << 20) },
+                lean_box(0)
+            )
+        };
+        let exit = || {
+            let r = unsafe { slean_rt_core::object::lean_internal_set_exit_on_panic(1) };
+            assert_eq!(r, lean_box(0));
+        };
+        let r = run_apart(&sharing(true), limit);
+        assert_eq!(r.unwrap(), Err(Ended::Left));
+        let r = run_apart(&sharing(true), exit);
+        assert_eq!(r.unwrap(), Err(Ended::Left));
+        assert_eq!(memory_limit(), None);
+        // (an exit on panic would end the process here)
+        let r = run_apart(&sharing(true), || {
+            // SAFETY: a static message.
+            unsafe { slean_rt_core::object::lean_panic(c"a panic".as_ptr(), false) };
+        });
+        assert_eq!(r.unwrap(), Ok(()));
+        limit();
+        assert_eq!(memory_limit(), Some(4096 << 20));
+    });
+}
+
 fn process_id() -> u32 {
     // SAFETY: no argument.
     unsafe { io::lean_io_process_get_pid() }
@@ -306,9 +506,14 @@ fn closure(f: fn()) -> *mut lean_object {
 
 /// Runs `f` as a task of the bound session, on the one worker there is, and waits for it.
 fn on_the_worker(f: fn()) {
+    in_a_task(0, f);
+}
+
+/// As [`on_the_worker`], in a task of priority `prio`: with 9 it has a thread of its own.
+fn in_a_task(prio: u32, f: fn()) {
     // SAFETY: an owned closure; the task's value is read once it is there, and the task released.
     unsafe {
-        let t = slean_rt_core::task::lean_task_spawn_core(closure(f), 0, false);
+        let t = slean_rt_core::task::lean_task_spawn_core(closure(f), prio, false);
         slean_rt_core::task::lean_task_get(t);
         lean_dec(t);
     }

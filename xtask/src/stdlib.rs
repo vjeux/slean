@@ -1456,16 +1456,31 @@ enum Pgo {
 }
 
 impl Pgo {
-    /// Its rustc flags, for every crate of a build. (Without the last one LLVM makes small whatever isn't among the hottest: of a program as
-    /// large as slean everything but a twentieth of what its training counts, so also what other work than the training's runs all the time.)
+    /// Its rustc flags, for every crate of a build. What the training hardly ran stays as quick as without one (spec 004 FR21).
     fn rustflags(&self) -> Vec<String> {
+        let use_flags = |p: &Path| {
+            let mut flags = vec![
+                format!("-Cprofile-use={}", p.display()),
+                // (LLVM would make small whatever isn't among the hottest: of a program as large as slean everything but a twentieth of what its
+                // training counts, so also what other work than the training's runs all the time)
+                "-Cllvm-args=-pgso=false".to_string(),
+                // (and it compiles a call that the training hardly came to into its caller only if that's next to nothing: at 45, where a call
+                // that no profile has counts for has 250, LLVM's own number at `-O3`. `x :: xs` was a call then, and took 1.4 times as long)
+                "-Cllvm-args=-inline-cold-callsite-threshold=250".to_string(),
+            ];
+            // (Where a loop lies goes by all that's linked before it. One of 18 bytes over an array's elements takes twice as long across a border of
+            // 64 bytes; at a multiple of 32 none of 32 bytes or less lies across one)
+            if made_for().is_x86_64() {
+                flags.push(
+                    "-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5".to_string(),
+                );
+            }
+            flags
+        };
         match self {
             Pgo::Off => vec![],
             Pgo::Generate => vec!["-Cprofile-generate".to_string()],
-            Pgo::Use(p) => vec![
-                format!("-Cprofile-use={}", p.display()),
-                "-Cllvm-args=-pgso=false".to_string(),
-            ],
+            Pgo::Use(p) => use_flags(p),
         }
     }
 }
@@ -2531,10 +2546,22 @@ mod tests {
             generate[..]
         );
         let p = std::path::PathBuf::from("/t/slean.profdata");
+        let mut trained = vec![
+            "-Cprofile-use=/t/slean.profdata",
+            "-Cllvm-args=-pgso=false",
+            "-Cllvm-args=-inline-cold-callsite-threshold=250",
+        ];
+        if super::made_for().is_x86_64() {
+            trained.push("-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5");
+        }
+        let p = Pgo::Use(p);
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Use(p), false)[static_reloc.len()..],
-            ["-Cprofile-use=/t/slean.profdata", "-Cllvm-args=-pgso=false"]
+            binary_rustflags("release", false, &p, false)[static_reloc.len()..],
+            trained[..]
         );
+        // (the library that programs load is a build of its own)
+        let library = super::library_rustflags(&p);
+        assert_eq!(library[library.len() - trained.len()..], trained[..]);
     }
 
     /// spec 004 FR18: the gate build's symbol scan builds the libraries under the binaries' own

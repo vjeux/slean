@@ -5,7 +5,7 @@ import BigNumbers.Limbs
 
 | here | in the code | as read |
 |---|---|---|
-| `shl` | `engines/slean-base/src/mag.rs` `shl_into` | `36dfdbbe` |
+| `shl` | `engines/slean-base/src/mag.rs` `shl_into` | `d8841f38` |
 | `shr` | `engines/slean-base/src/mag.rs` `shr_into` | `5de5a7da` |
 | `shlMag` | `engines/slean-base/src/mag.rs` `shl_mag_into` | `770b8f95` |
 | `shlMag` | `engines/slean-base/src/mag.rs` `shl_mag` | `75587490` |

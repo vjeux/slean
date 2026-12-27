@@ -18,8 +18,8 @@ Longer products (Karatsuba's, Toom and Cook's, a transform's) and squares of mor
 | `addRow` | `engines/slean-base/src/mag/mul.rs` `add_row` | `497e198d` |
 | `squareHand` | `engines/slean-base/src/mag/mul.rs` `few_squared` | `8d533e49` |
 | `squareHand` | `engines/slean-base/src/mag/mul.rs` `some_squared` | `1247d6aa` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `a8eac79e` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `9f81d002` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `3bb95520` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `5fa5e7b1` |
 | `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `e9b0a59a` |
 -/
 

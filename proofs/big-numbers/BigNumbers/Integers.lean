@@ -10,7 +10,7 @@ What Lean defines on `Int` by its two constructors is here by the sign and the m
 |---|---|---|
 | `intShl` | `engines/slean-rt/src/bits.rs` `int_shift_left` | `31f236f8` |
 | `intShr` | `engines/slean-rt/src/bits.rs` `int_shift_right` | `024f03ba` |
-| one more | `engines/slean-rt/src/bits.rs` `up_by_one` | `78bc210e` |
+| one more | `engines/slean-rt/src/bits.rs` `up_by_one` | `bc118705` |
 | `intNot` | `engines/slean-rt/src/bits.rs` `int_not` | `718ec997` |
 | `intSign` | `engines/slean-rt/src/bits.rs` `int_sign` | `0c4f860e` |
 | `intZeros` | `engines/slean-rt/src/bits.rs` `int_trailing_zeros` | `e7acf193` |

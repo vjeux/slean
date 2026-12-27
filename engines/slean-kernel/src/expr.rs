@@ -12,7 +12,7 @@ use slean_term::*;
 use crate::level::LevelOps;
 
 /// Rebuilds an expression node with new children (same kind and payload).
-fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
+pub fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
     match v {
         ExprView::App(..) => s.mk_app(kids[0], kids[1]),
         ExprView::Lam(n, _, _, bi) => s.mk_lam(n, kids[0], kids[1], bi),
@@ -607,6 +607,7 @@ pub(crate) fn mdata_eqv<T: Terms>(st: &T, a: MDataId, b: MDataId) -> bool {
             n == m
                 && match (x, y) {
                     (&DataValue::Syntax(x), &DataValue::Syntax(y)) => same(st, x, y),
+                    (DataValue::Kept(x), DataValue::Kept(y)) => x.first() == y.first(),
                     _ => x == y,
                 }
         })

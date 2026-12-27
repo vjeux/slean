@@ -134,9 +134,8 @@ slean_base::session_cache! {
 pub fn add_alias_entry(s: AliasState, e: Prod<Name, Name>) -> AliasState {
     let (a, target) = (e.fst(), e.snd());
     match s.find(a) {
-        None => s
-            .clone()
-            .insert(a.clone(), List::from_vec(vec![target.clone()])),
+        // (`s` itself: a copy held beside it would make the insert copy the whole table)
+        None => s.insert(a.clone(), List::from_vec(vec![target.clone()])),
         Some(es) if es.iter().any(|x| x == target) => s,
         Some(es) => {
             let es = List::cons(target.clone(), es.clone());
