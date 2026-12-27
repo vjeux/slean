@@ -39,6 +39,31 @@ const MODULES: &[(&str, &str)] = &[
     ),
 ];
 
+/// Modules whose tasks add theorems for ever and have to know what the kernel says of each (`Elab.async` off), which another one before it keeps from having
+/// its turn: in stock Lean whoever waits for one lets another task run. Each such module (`NAME`) leaves four of them.
+const THEOREMS: [&str; 3] = ["Theorems", "MoreTheorems", "StillMoreTheorems"];
+const ADDS_THEOREMS: &str = "\
+import Lean
+namespace L.NAME
+open Lean Meta Elab
+set_option maxRecDepth 100000
+def work (seed : Nat) : Nat → Bool
+  | 0 => true
+  | n + 1 => ((seed + n) * (seed + n) % 7 != 9) && work seed n
+def add (name : Name) (seed : Nat) (wait : Bool) : MetaM Unit := do
+  let type ← mkEq (mkApp2 (mkConst ``work) (mkNatLit seed) (mkNatLit 100)) (mkConst ``Bool.true)
+  let value ← mkDecideProof type
+  withOptions (Elab.async.set · !wait) do addDecl <| .thmDecl { name, levelParams := [], type, value }
+run_meta do
+  let task ← Core.wrapAsync (cancelTk? := none) fun (i : Nat) => do
+    (do let mut k := 0
+        while true do
+          k := k + 1
+          add (.num (.num `queued i) k) k (wait := false)
+          add (.num (.num `waits i) k) (k + 1) (wait := true) : MetaM Unit).run'
+  for i in [0:4] do discard <| (task i).asTask
+";
+
 /// Modules that leave a task waiting for a promise: forgotten with the promise, waited for in a thread
 /// of its own, or let run, by the promise's value or its end; and what each does before it ends: it waits
 /// for the file of a task that runs, or gives one that must not a moment to show itself.
@@ -198,6 +223,13 @@ pub(super) fn wrong(
                     super::write(&ws.join(format!("L/{name}.lean")), &body)?;
                     names.push(name);
                 }
+            }
+            for name in THEOREMS {
+                super::write(
+                    &ws.join(format!("L/{name}.lean")),
+                    &ADDS_THEOREMS.replace("NAME", name),
+                )?;
+                names.push(name.to_string());
             }
             for (name, body, end) in PROMISES {
                 let body = text(&format!("#eval show IO Unit from do\n{body}#eval {end}\n"));
