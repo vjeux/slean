@@ -988,7 +988,7 @@ const SECONDS: &[(&str, u64)] = &[
     ("lints", 145),
     ("rt-tests", 85),
     ("oracle meta-fuzz", 74),
-    ("byname-check", 50),
+    ("byname-check", 9),
     ("lake-tests-check", 60),
     ("own-files-check", 40),
     ("incr-check --edits", 40),
@@ -1014,7 +1014,7 @@ const SECONDS: &[(&str, u64)] = &[
     ("c-functions", 1),
     // (this branch's own)
     ("panic-positions", 7),
-    ("proof-check --ties", 8),
+    ("proof-check --ties", 4),
     // (where numbers change; 75 for the five families of numbers alone)
     ("oracle kernel-fuzz", 90),
     ("oracle export-fuzz", 30),
