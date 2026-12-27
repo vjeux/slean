@@ -24,7 +24,7 @@ const LIBRARIES: [(&str, &str, bool); 10] = [
 /// The library whose files say themselves how large a stack threads get from then on (`setThreadStackSize`), as AxiomMath/CFSG's do.
 const SETS: &str = "Sets";
 /// What each of its files begins with: a thread of its own gets 256 MiB for one task, and 8 MiB are left behind.
-const SETS_BEGIN: &str = "module\nimport all Lean.Shell\nimport Lean\nmeta def f : Nat → Nat\n  | 0 => 0\n  | n + 1 => f n + 1\nrun_cmd\n  Lean.Internal.setThreadStackSize (USize.ofNat (256 * 1024 * 1024))\n  let t ← IO.asTask (prio := .dedicated) (return f 60000)\n  Lean.logInfo m!\"{(← IO.ofExcept (← IO.wait t) : Nat)}\"\n  Lean.Internal.setThreadStackSize (USize.ofNat (8 * 1024 * 1024))\n";
+const SETS_BEGIN: &str = "module\npublic import Lean\nimport all Lean.Shell\nmeta def f : Nat → Nat\n  | 0 => 0\n  | n + 1 => f n + 1\nrun_cmd\n  Lean.Internal.setThreadStackSize (USize.ofNat (256 * 1024 * 1024))\n  let t ← IO.asTask (prio := .dedicated) (return f 60000)\n  Lean.logInfo m!\"{(← IO.ofExcept (← IO.wait t) : Nat)}\"\n  Lean.Internal.setThreadStackSize (USize.ofNat (8 * 1024 * 1024))\n";
 
 /// What a module of each has: recursions of the interpreter's, in a command, in a task and in one with a thread of its own, that 8 MiB don't hold and
 /// 1 GiB do; one that holds everywhere; and many tasks, for the threads to go from one module's to another's.
@@ -55,6 +55,20 @@ fn ends(library: &str, module: &str) -> bool {
     let small = ["Equals", "Joined", "Apart", "Weak"].contains(&library);
     small && ["Deep", "InATask", "OfItsOwn"].contains(&module)
 }
+
+/// The module whose answer stock Lean has by chance: the worker that takes its task has 8 MiB where it starts after the file's call, which it does now
+/// and then on a machine that has much else to do (DIFFERENCES.md). So stock Lean isn't asked about it.
+const BY_CHANCE: &str = "Sets.InATask: ";
+/// And what slean says of it, each time, its lines in their order as text: no worker of its has less for the call.
+const HOLDS: [&str; 3] = [
+    "Sets.InATask: Built",
+    "Sets.InATask: info: Sets/InATask.lean:12:0: 400000",
+    "Sets.InATask: info: Sets/InATask.lean:7:0: 60000",
+];
+
+/// How `lean` ends there.
+const DEEP_RECURSION: &str =
+    "libc++abi: terminating due to uncaught exception of type lean::throwable: deep recursion";
 
 /// In these two libraries there's one more module: a recursion that no stack holds.
 const ENDLESS: &str = "partial def f (n : Nat) : Nat := 1 + f (n + 1)\n#eval f 0\n";
@@ -119,12 +133,31 @@ pub(super) fn wrong(
         lines.sort();
         Ok(lines)
     };
-    let stock = said("stock", &[REFERENCE, sysroot])?;
-    // (else this says nothing)
+    let mut stock = said("stock", &[REFERENCE, sysroot])?;
+    stock.retain(|l| !l.starts_with(BY_CHANCE));
+    // What stock Lean refuses is what's meant to end there, module by module, and for the reason that it's meant to: where both sides refuse one in
+    // the same words, this step would show nothing of it.
+    let meant = LIBRARIES.iter().flat_map(|&(library, ..)| {
+        let ends = MODULES.iter().filter(move |(m, _)| ends(library, m));
+        let endless = WITH_ENDLESS.contains(&library).then_some("Endless");
+        ends.map(|&(m, _)| m)
+            .chain(endless)
+            .map(move |m| format!("{library}.{m}"))
+    });
+    let mut meant: Vec<String> = meant.collect();
+    meant.sort();
+    let of = |what: &str| -> Vec<&str> {
+        let said = stock.iter().filter_map(|l| l.split_once(": "));
+        said.filter_map(|(module, says)| says.starts_with(what).then_some(module))
+            .collect()
+    };
+    let (refused, ended) = (of("Building"), of(DEEP_RECURSION));
+    // (and one that it takes says what 1 GiB holds)
     let holds = "Plain.Deep: info: Plain/Deep.lean:5:0: 400000".to_string();
-    let ended = stock.iter().filter(|l| l.contains("deep recursion"));
-    if ended.count() != 4 * 3 + 1 + WITH_ENDLESS.len() || !stock.contains(&holds) {
-        return Err(format!("stock Lake says {stock:#?}"));
+    if refused != meant || ended != meant || !stock.contains(&holds) {
+        return Err(format!(
+            "stock Lake should end {meant:?} for their stacks, and says {stock:#?}"
+        ));
     }
     let mut wrong: Vec<String> = Vec::new();
     // Interpreted, a recursion ends where it's told to; compiled just in time it may go as far as the thread's own stack (DIFFERENCES.md): then
@@ -134,6 +167,13 @@ pub(super) fn wrong(
         let log = format!("own-process={}", own.display());
         let tune = format!("jit-threshold={threshold}");
         let slean = said(side, &[sysroot, ("SLEAN_LOG", &log), ("SLEAN_TUNE", &tune)])?;
+        let (by_itself, slean): (Vec<String>, Vec<String>) =
+            slean.into_iter().partition(|l| l.starts_with(BY_CHANCE));
+        if by_itself != HOLDS {
+            wrong.push(format!(
+                "{side}, slean says {by_itself:#?}, and not {HOLDS:#?}"
+            ));
+        }
         let goes_on = |l: &str| {
             let of = l.split(": ").next().unwrap_or_default();
             let (library, module) = of.split_once('.').unwrap_or_default();
