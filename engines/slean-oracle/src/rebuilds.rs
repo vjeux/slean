@@ -1219,7 +1219,8 @@ fn build_messages(out: &str) -> String {
 
 /// A text of the editor's, of the build that readied a file's imports: without its jobs' numbers and
 /// times (`✖ [4/8] Building Adv.B (1.2s)` as `✖ Building Adv.B`; each side runs, and so counts, its
-/// own) and the commands of those that failed, as [`build_messages`] leaves them out.
+/// own) and the commands of those that failed, as [`build_messages`] leaves them out. Jobs that end one behind the other come in the order of their
+/// names, each with what it says, and so do those that the build lists at its end as failed: two that fail at once end in either order.
 fn setup_messages(text: &str) -> String {
     let job = |l: &str| -> Option<String> {
         let (glyph, rest) = l.split_once(" [")?;
@@ -1237,12 +1238,39 @@ fn setup_messages(text: &str) -> String {
         };
         Some(format!("{glyph} {rest}"))
     };
-    text.split('\n')
-        .filter(|l| !l.starts_with("trace: .> "))
-        .map(|l| job(l).unwrap_or_else(|| l.to_string()))
-        .collect::<Vec<_>>()
-        .join("\n")
+    let (mut out, mut jobs): (Vec<String>, Vec<Vec<String>>) = (vec![], vec![]);
+    for l in text.split('\n').filter(|l| !l.starts_with("trace: .> ")) {
+        match job(l) {
+            Some(job) => jobs.push(vec![job]),
+            None => match jobs.last_mut() {
+                // (what a build says at its end is no job's)
+                Some(of) if !ENDS_THE_JOBS.iter().any(|e| l.starts_with(e)) => {
+                    of.push(l.to_string());
+                }
+                _ => {
+                    jobs.sort();
+                    out.extend(std::mem::take(&mut jobs).concat());
+                    out.push(l.to_string());
+                }
+            },
+        }
+    }
+    jobs.sort();
+    out.extend(jobs.concat());
+    if let Some(at) = out.iter().position(|l| l == ENDS_THE_JOBS[0]) {
+        let failed = &mut out[at + 1..];
+        let many = failed.iter().take_while(|l| l.starts_with("- ")).count();
+        failed[..many].sort();
+    }
+    out.join("\n")
 }
+
+/// How the first line behind a build's last job begins.
+const ENDS_THE_JOBS: [&str; 3] = [
+    "Some required targets logged failures:",
+    "Build completed successfully",
+    "Failed to build module dependencies.",
+];
 
 /// The messages of `lean --json`, one `severity: text` each; lines that are no message as they are.
 fn json_messages(out: &str) -> String {
@@ -2056,6 +2084,44 @@ mod tests {
             ),
             "`lake setup-file` failed:\n✖ Building Adv.B\nerror: [1/2] x (2s)"
         );
+    }
+
+    /// spec 040 FR93: nor on which of two jobs that fail at once ends first (`versions_switched`, Dec 27, 2026: the module that isn't there any
+    /// more, and the file that imports it). What a job says stays behind it, and what the build says at its end stays there.
+    #[test]
+    fn an_editors_messages_don_t_say_which_job_was_first() {
+        let own = "✖ [2/3] Running setup-file <dir>/Probe_Adv_Extra.lean (3ms)\nerror: <dir>/Probe_Adv_Extra.lean: bad import 'Adv.Extra'\n";
+        let module = "✖ [3/3] Running Adv.Extra (4ms)\nerror: no such file or directory\n  file: <dir>/Adv/Extra.lean\n";
+        // (Lake lists what failed as it ended, too)
+        let says = |jobs: [&str; 2]| {
+            let failed = jobs.iter().filter_map(|j| {
+                let caption = j.split_once("Running ")?.1.split_once(" (")?.0;
+                Some(format!("- {caption}\n"))
+            });
+            let (failed, jobs) = (failed.collect::<String>(), jobs.concat());
+            format!(
+                "`lake setup-file` failed:\n\nstderr:\n{jobs}Some required targets logged failures:\n{failed}Failed to build module dependencies.\n"
+            )
+        };
+        let one = setup_messages(&says([module, own]));
+        assert_eq!(one, setup_messages(&says([own, module])));
+        let lines: Vec<&str> = one.lines().collect();
+        assert_eq!(lines[3], "✖ Running Adv.Extra");
+        assert_eq!(lines[5], "  file: <dir>/Adv/Extra.lean");
+        assert_eq!(lines[6], "✖ Running setup-file <dir>/Probe_Adv_Extra.lean");
+        assert_eq!(
+            lines[8..],
+            [
+                "Some required targets logged failures:",
+                "- Adv.Extra",
+                "- setup-file <dir>/Probe_Adv_Extra.lean",
+                "Failed to build module dependencies."
+            ]
+        );
+        // another message, or a job more, is still another text
+        let other = module.replace("no such file", "no file");
+        assert_ne!(one, setup_messages(&says([&other, own])));
+        assert_ne!(one, setup_messages(&says([module, ""])));
     }
 
     /// spec 040 FR93: a module is named from its package's directory, whichever it lies in.
