@@ -2161,24 +2161,17 @@ fn held_string(data: &[u8], at: usize) -> &[u8] {
 
 /// Whether `s` is one of the stock toolchain's paths (`lean_paths`), allowing other bytes packed
 /// directly against a stock path in `.rodata`, where literals have no separating NUL: a non-path
-/// message (aarch64 Linux packed `.../src/library/llvm.cpp'unreachable' code was reached`), or a
-/// run of path characters that no path continues, ended by a byte no path holds (x86_64 Linux on
-/// Ubuntu 22.04 packed `.../src/library/llvm.cppV\xef\xbf..\x01`, Dec 21). A longer path, a run
-/// holding `/`, is not the stock one.
+/// message (aarch64 Linux packed `.../src/library/llvm.cpp'unreachable' code was reached`), or path
+/// characters of the next literal, whatever ends them (x86_64 Linux on Ubuntu 22.04 packed
+/// `.../src/library/llvm.cppV\xef\xbf..\x01`, Dec 21; aarch64 Linux
+/// `.../src/library/llvm.cpplean::unreachable_reached'unreachable' code was reached`, Dec 27). A
+/// longer path, a run holding `/`, is not the stock one.
 fn is_stock_path(s: &[u8], lean_paths: &BTreeSet<Vec<u8>>) -> bool {
-    let path_char = |b: &u8| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.');
-    lean_paths.contains(s)
-        || lean_paths.iter().any(|p| {
-            let Some(rest) = s.strip_prefix(p.as_slice()) else {
-                return false;
-            };
-            let run = rest.iter().take_while(|b| path_char(b)).count();
-            match rest.get(run) {
-                _ if run == 0 => !rest.is_empty(),
-                Some(b) => !rest[..run].contains(&b'/') && !(0x20..0x7f).contains(b),
-                None => false,
-            }
-        })
+    let path_char = |b: &&u8| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'_' | b'-' | b'.');
+    lean_paths.iter().any(|p| {
+        s.strip_prefix(p.as_slice())
+            .is_some_and(|rest| rest.iter().take_while(path_char).all(|b| *b != b'/'))
+    })
 }
 
 /// spec 035 FR4: the first path into one of `needles` (this machine's directories) that `data`
@@ -4949,6 +4942,9 @@ mod tests {
         // Ubuntu 22.04, Dec 21: `llvm.cppV\xef\xbf\xbd\x01`): still Lean's path.
         let packed = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cppV\xef\xbf\xbd\x01\0";
         assert_eq!(machine_path(packed, &needles, &paths), None);
+        // Two literals packed after it, the first of path characters (aarch64 Linux, Dec 27).
+        let named = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cpplean::unreachable_reached'unreachable' code was reached\0";
+        assert_eq!(machine_path(named, &needles, &paths), None);
         // Positive control: a longer path extending a stock path is still rejected.
         let extended = b"\x7fELF\0/u/runner/work/lean4/lean4/src/library/llvm.cpp/extra\0";
         assert!(machine_path(extended, &needles, &paths).is_some());
@@ -4966,6 +4962,7 @@ mod tests {
         assert_eq!(machine_path(&held, &needles, &release), None);
         assert_eq!(machine_path(jammed, &needles, &release), None);
         assert_eq!(machine_path(packed, &needles, &release), None);
+        assert_eq!(machine_path(named, &needles, &release), None);
         assert!(machine_path(extended, &needles, &release).is_some());
         assert!(machine_path(&ours, &needles, &release).is_some());
         // ir_interpreter.cpp's banner, held whole (the v4.35.0 Linux release of Dec 18 refused
