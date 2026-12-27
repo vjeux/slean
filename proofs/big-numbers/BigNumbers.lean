@@ -65,6 +65,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.xorMag_right
 #print axioms BigNumbers.cmpMag_right
 #print axioms BigNumbers.natSub_right
+#print axioms BigNumbers.natSub_below
 #print axioms BigNumbers.intSum_right
 #print axioms BigNumbers.intNeg_right
 #print axioms BigNumbers.intMul_right
@@ -117,6 +118,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.pow_room_right
 #print axioms BigNumbers.log2Exact_right
 #print axioms BigNumbers.shr_div
+#print axioms BigNumbers.low_limb_mod
 #print axioms BigNumbers.shl_mul
 #print axioms BigNumbers.rootStep_right
 #print axioms BigNumbers.root_right

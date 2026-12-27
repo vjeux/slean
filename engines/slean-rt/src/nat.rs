@@ -11,10 +11,11 @@ use lean_obj::{Int, LString, Nat, Value};
 use lean_types::OptionApi as _;
 use lean_types::init::data::string::defs::Slice;
 use slean_base::mag::{
-    add_mag_into, and_mag_into, bit_length, cmp_mag, div_mag_into, div_room, divrem_mag_into,
-    exact_mag_into, gcd_mag, gcd_wide, gcd_words, in_room, log2_exact, low_mag_into, mul_mag_into,
-    or_mag_into, pow_mag_into, pow_room, rem_mag_into, shl_mag_into, shl_room, shr_mag_into,
-    sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal, try_sub_mag_into, xor_mag_into,
+    add_mag_into, and_mag_into, apart, bit_length, cmp_mag, div_mag_into, div_room,
+    divrem_mag_into, exact_mag_into, gcd_mag, gcd_wide, gcd_words, in_room, log2_exact,
+    low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_room, rem_mag_into, shl_mag_into,
+    shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal,
+    try_sub_mag_into, wide_mag, xor_mag_into,
 };
 use slean_base::number::{Integer, Natural};
 use slean_rt_core::nat::mpz_len;
@@ -102,25 +103,43 @@ pub(crate) fn mag(n: &Nat) -> Mag<'_> {
     }
 }
 
-/// The number with these digits in 128 bits, where there are at most two of them. A `Nat` is an object from 2^63 on and an `Int` from 2^31
-/// on (a count of nanoseconds, a sum of money), and nearly all of these are that small: what's computed of them needs no digits in memory
-/// of their own. The same comes out as by their digits (spec 010 FR2, `proofs/wide-ints`).
-fn wide_mag(m: &[u64]) -> Option<u128> {
-    Some(match *m {
-        [] => 0,
-        [n] => n.into(),
-        [low, high] => u128::from(high) << 64 | u128::from(low),
-        _ => return None,
-    })
-}
-
 fn digits(n: u128) -> [u64; 2] {
     [n as u64, (n >> 64) as u64]
 }
 
-/// What `f` makes of `x` and `y` in 128 bits ([`wide_mag`]), where they and the result have room there.
-fn in_wide_mag(x: &[u64], y: &[u64], f: impl FnOnce(u128, u128) -> Option<u128>) -> Option<Nat> {
-    f(wide_mag(x)?, wide_mag(y)?).map(|n| of(&digits(n)))
+/// [`wide_mag`] of a number that isn't below zero, a boxed one's without limbs in memory.
+#[inline(always)]
+fn wide_nat(n: &Nat) -> Option<u128> {
+    match n.parts() {
+        None => Some(n.low_u64().into()),
+        Some((false, m)) => wide_mag(m),
+        Some((true, _)) => None,
+    }
+}
+
+/// The number `n`, [`digits`] of it where it doesn't fit a word.
+#[inline(always)]
+fn of_wide_nat(n: u128) -> Nat {
+    match u64::try_from(n) {
+        Ok(n) => Nat::from_u64(n),
+        Err(_) => of(&digits(n)),
+    }
+}
+
+/// What `f` makes of `x` and `y` in 128 bits ([`wide_nat`], [`wide_mag`]), where they have room there and it has an answer; of two that fit in words, what
+/// `word` makes of them, which is the same operation.
+#[inline(always)]
+fn in_wide_nat(
+    x: Option<u128>,
+    y: Option<u128>,
+    word: impl FnOnce(u64, u64) -> Option<u64>,
+    f: impl FnOnce(u128, u128) -> Option<u128>,
+) -> Option<Nat> {
+    let (x, y) = (x?, y?);
+    match (x | y) >> 64 {
+        0 => word(x as u64, y as u64).map(Nat::from_u64),
+        _ => f(x, y).map(of_wide_nat),
+    }
 }
 
 /// Whether `n` is boxed (a scalar), not a big number object.
@@ -251,30 +270,39 @@ pub fn big_add(a: &Nat, b: &Nat) -> Nat {
 /// `a - b`, truncated at 0 (`lean_nat_big_sub`). As Lean, a boxed number is below any big one;
 /// big numbers are normalized except ones a crafted .olean holds.
 pub fn big_sub(a: &Nat, b: &Nat) -> Nat {
-    let (mut v, mut w) = ([0], [0]);
-    let (x, y) = (number(a, &mut v), number(b, &mut w));
-    if x.boxed {
+    if boxed(a) {
         return Nat::small(0);
     }
+    let (mut v, mut w) = ([0], [0]);
+    let (x, y) = (number(a, &mut v), number(b, &mut w));
     if !x.below_zero && !y.below_zero {
-        // (where the highest limbs are alike the difference is mostly small: worked out beside, it needs no object of its own)
-        if let ([.., p], [.., q]) = (x.limbs, y.limbs)
-            && x.limbs.len() == y.limbs.len()
-            && x.limbs.len() <= ALIKE
-            && p.wrapping_sub(*q) <= 1
-        {
-            let mut room = [0; ALIKE];
-            if let Some(k) = try_sub_mag_into(x.limbs, y.limbs, &mut room) {
-                return Nat::from_limbs(&room[..k]);
+        // (that `b` is the larger one its length says mostly, or its highest limb)
+        let (n, m) = (x.limbs.len(), y.limbs.len());
+        if !y.boxed && (n < m || n == m && x.limbs.last() < y.limbs.last()) {
+            return Nat::small(0);
+        }
+        // (`b` is no longer than `a` here, or a boxed one)
+        if n <= 2 {
+            let (p, q) = (wide_mag(x.limbs), wide_mag(y.limbs));
+            if let Some(d) = in_wide_nat(p, q, u64::checked_sub, u128::checked_sub) {
+                return d;
             }
         }
-        // (one way over the limbs: that `b` is the larger one shows at the end of them)
         let mut less = false;
-        let d = Nat::written(x.limbs.len(), |o| {
+        let mut write = |o: &mut [u64]| {
             let n = try_sub_mag_into(x.limbs, y.limbs, o);
             less = n.is_none();
             n.unwrap_or(0)
-        });
+        };
+        let d = match n <= FEW {
+            // (worked out beside, as it's often shorter: the object is as long as what's left)
+            true => {
+                let mut room = [0; FEW];
+                let k = write(&mut room[..n]);
+                Nat::from_limbs(&room[..k])
+            }
+            false => Nat::written(n, write),
+        };
         if !less || !y.boxed {
             return d;
         }
@@ -282,8 +310,8 @@ pub fn big_sub(a: &Nat, b: &Nat) -> Nat {
     sub_signed(a, b)
 }
 
-/// Up to this many limbs, a difference of two numbers whose highest limbs are alike is worked out on the stack.
-const ALIKE: usize = 8;
+/// Up to this many limbs, a difference is worked out on the stack.
+const FEW: usize = 8;
 
 /// `a - b` for a number below zero, or for an object that's less than a boxed `b`, which `unsafe` code can make.
 #[cold]
@@ -339,41 +367,63 @@ pub fn overflow_mul(a: usize, b: usize) -> Nat {
 }
 
 /// `a / b`, 0 for `b = 0` (`lean_nat_big_div`). As Lean, a boxed number is below any big one.
+#[inline]
 pub fn big_div(a: &Nat, b: &Nat) -> Nat {
-    if boxed(a) && !boxed(b) || mag(b).is_empty() {
+    if boxed(a) && !boxed(b) || b.to_small() == Some(0) {
         return Nat::small(0);
     }
-    if let Some(n) = by_signs(a, b, |a, b| a.tdiv_tmod(b).0) {
+    let (p, q) = (wide_nat(a), wide_nat(b));
+    if let Some(n) = in_wide_nat(p, q, u64::checked_div, u128::checked_div) {
         return n;
     }
-    let (x, y) = (mag(a), mag(b));
-    if let Some(k) = log2_exact(&y) {
-        let n = x.len().saturating_sub(k / 64);
-        return Nat::written(n, |o| shr_mag_into(&x, k, o));
-    }
-    if let Some(n) = in_wide_mag(&x, &y, u128::checked_div) {
-        return n;
-    }
-    Nat::written(div_room(&x, &y), |o| div_mag_into(&x, &y, o))
+    apart(|| {
+        let (mut v, mut w) = ([0], [0]);
+        let (x, y) = (number(a, &mut v), number(b, &mut w));
+        if x.below_zero || y.below_zero {
+            return signs(a, b, |a, b| a.tdiv_tmod(b).0);
+        }
+        let (x, y) = (x.limbs, y.limbs);
+        if x.len() <= y.len() && cmp_mag(x, y) == Ordering::Less {
+            return Nat::small(0);
+        }
+        if let Some(k) = log2_exact(y) {
+            let n = x.len().saturating_sub(k / 64);
+            return Nat::written(n, |o| shr_mag_into(x, k, o));
+        }
+        Nat::written(div_room(x, y), |o| div_mag_into(x, y, o))
+    })
 }
 
 /// `a % b`, `a` for `b = 0` (`lean_nat_big_mod`).
+#[inline]
 pub fn big_mod(a: &Nat, b: &Nat) -> Nat {
-    if boxed(a) || mag(b).is_empty() {
+    if boxed(a) || b.to_small() == Some(0) {
         return a.clone();
     }
-    if let Some(n) = by_signs(a, b, |a, b| a.tdiv_tmod(b).1) {
+    let (p, q) = (wide_nat(a), wide_nat(b));
+    if let Some(n) = in_wide_nat(p, q, u64::checked_rem, u128::checked_rem) {
         return n;
     }
-    let (x, y) = (mag(a), mag(b));
-    // (Where `a` is less than `b`, too: a new number, on purpose, not `a` itself, as `mpz_to_nat(a % b)` makes.)
-    if let Some(k) = log2_exact(&y) {
-        return Nat::written(x.len().min(y.len()), |o| low_mag_into(&x, k, o));
-    }
-    if let Some(n) = in_wide_mag(&x, &y, u128::checked_rem) {
-        return n;
-    }
-    Nat::written(x.len().min(y.len()), |o| rem_mag_into(&x, &y, o))
+    apart(|| {
+        let (mut v, mut w) = ([0], [0]);
+        let (x, y) = (number(a, &mut v), number(b, &mut w));
+        // (an object around 0, which `unsafe` code can make)
+        if y.limbs.is_empty() {
+            return a.clone();
+        }
+        if x.below_zero || y.below_zero {
+            return signs(a, b, |a, b| a.tdiv_tmod(b).1);
+        }
+        let (x, y) = (x.limbs, y.limbs);
+        // (Where `a` is less than `b`, too: a new number, on purpose, not `a` itself, as `mpz_to_nat(a % b)` makes.)
+        if x.len() <= y.len() && cmp_mag(x, y) == Ordering::Less {
+            return of(x);
+        }
+        if let Some(k) = log2_exact(y) {
+            return Nat::written(x.len().min(y.len()), |o| low_mag_into(x, k, o));
+        }
+        Nat::written(x.len().min(y.len()), |o| rem_mag_into(x, y, o))
+    })
 }
 
 /// `a == b` when one of them is big (`lean_nat_big_eq`). (By their signs too: unsafe code can cast an `Int` to `Nat`.)
@@ -382,21 +432,23 @@ pub fn big_eq(a: &Nat, b: &Nat) -> bool {
 }
 
 /// `a ≤ b` when one of them is big (`lean_nat_big_le`): a boxed number is below a big one.
+#[inline]
 pub fn big_le(a: &Nat, b: &Nat) -> bool {
     match (a.parts(), b.parts()) {
-        (Some((false, x)), Some((false, y))) => cmp_mag(x, y) != Ordering::Greater,
         (None, _) => true,
         (_, None) => false,
+        (Some((false, x)), Some((false, y))) => cmp_mag(x, y) != Ordering::Greater,
         _ => cmp_signs(a, b) != Ordering::Greater,
     }
 }
 
 /// `a < b` when one of them is big (`lean_nat_big_lt`).
+#[inline]
 pub fn big_lt(a: &Nat, b: &Nat) -> bool {
     match (a.parts(), b.parts()) {
-        (Some((false, x)), Some((false, y))) => cmp_mag(x, y) == Ordering::Less,
         (None, _) => true,
         (_, None) => false,
+        (Some((false, x)), Some((false, y))) => cmp_mag(x, y) == Ordering::Less,
         _ => cmp_signs(a, b) == Ordering::Less,
     }
 }
@@ -671,6 +723,7 @@ fn of_wide(n: i128) -> Int {
 }
 
 /// What `f` makes of `a` and `b` in 128 bits ([`wide`]), where they and the result have room there.
+#[inline(always)]
 fn in_wide(a: &Int, b: &Int, f: impl FnOnce(i128, i128) -> Option<i128>) -> Option<Int> {
     f(wide(a)?, wide(b)?).map(of_wide)
 }
@@ -700,10 +753,7 @@ pub(crate) fn signed_mag(a: &Int) -> (bool, Mag<'_>) {
 pub fn int_big_neg(a: &Int) -> Int {
     let mut v = [0];
     let (below_zero, m) = integer(a, &mut v);
-    Int::written(!below_zero, m.len(), |o| {
-        o.copy_from_slice(m);
-        m.len()
-    })
+    Int::from_parts(!below_zero, m)
 }
 
 /// `a + b`, or `a - b` where `minus` says so, by the magnitudes: their sum where the signs are the same, else the difference with the sign of the
@@ -768,11 +818,13 @@ pub fn int_big_div(a: &Int, b: &Int) -> Int {
     if let Some(n) = in_wide(a, b, i128::checked_div) {
         return n;
     }
-    let ((s, x), (t, y)) = (signed_mag(a), signed_mag(b));
-    if y.is_empty() {
-        return Int::from_i64(0);
-    }
-    int_quotient(s != t, &x, &y, false)
+    apart(|| {
+        let ((s, x), (t, y)) = (signed_mag(a), signed_mag(b));
+        if y.is_empty() {
+            return Int::from_i64(0);
+        }
+        int_quotient(s != t, &x, &y, false)
+    })
 }
 
 /// `Int.mod a b` (T-rounding), `a` itself for `b = 0` (`lean_int_big_mod`).
@@ -780,11 +832,13 @@ pub fn int_big_mod(a: &Int, b: &Int) -> Int {
     if let Some(n) = in_wide(a, b, i128::checked_rem) {
         return n;
     }
-    let ((s, x), (_, y)) = (signed_mag(a), signed_mag(b));
-    if y.is_empty() {
-        return a.clone();
-    }
-    Int::written(s, x.len().min(y.len()), |o| rem_mag_into(&x, &y, o))
+    apart(|| {
+        let ((s, x), (_, y)) = (signed_mag(a), signed_mag(b));
+        if y.is_empty() {
+            return a.clone();
+        }
+        Int::written(s, x.len().min(y.len()), |o| rem_mag_into(&x, &y, o))
+    })
 }
 
 /// `a / b` (Euclidean), 0 for `b = 0` (`lean_int_big_ediv`): a number below zero that isn't a multiple has one more, away from zero.
@@ -792,11 +846,13 @@ pub fn int_big_ediv(a: &Int, b: &Int) -> Int {
     if let Some(n) = in_wide(a, b, i128::checked_div_euclid) {
         return n;
     }
-    let ((s, x), (t, y)) = (signed_mag(a), signed_mag(b));
-    if y.is_empty() {
-        return Int::from_i64(0);
-    }
-    int_quotient(s != t, &x, &y, s)
+    apart(|| {
+        let ((s, x), (t, y)) = (signed_mag(a), signed_mag(b));
+        if y.is_empty() {
+            return Int::from_i64(0);
+        }
+        int_quotient(s != t, &x, &y, s)
+    })
 }
 
 /// `a % b` (Euclidean), `a` itself for `b = 0` (`lean_int_big_emod`): never below zero.
@@ -804,13 +860,15 @@ pub fn int_big_emod(a: &Int, b: &Int) -> Int {
     if let Some(n) = in_wide(a, b, i128::checked_rem_euclid) {
         return n;
     }
-    let ((s, x), (_, y)) = (signed_mag(a), signed_mag(b));
-    if y.is_empty() {
-        return a.clone();
-    }
-    Int::written(false, y.len(), |o| match rem_mag_into(&x, &y, o) {
-        1.. if s => sub_to(&y, o),
-        n => n,
+    apart(|| {
+        let ((s, x), (_, y)) = (signed_mag(a), signed_mag(b));
+        if y.is_empty() {
+            return a.clone();
+        }
+        Int::written(false, y.len(), |o| match rem_mag_into(&x, &y, o) {
+            1.. if s => sub_to(&y, o),
+            n => n,
+        })
     })
 }
 
@@ -880,7 +938,8 @@ pub fn big_div_exact(a: &Nat, b: &Nat) -> Nat {
         return n;
     }
     let (x, y) = (mag(a), mag(b));
-    if let Some(n) = in_wide_mag(&x, &y, u128::checked_div) {
+    let (p, q) = (wide_mag(&x), wide_mag(&y));
+    if let Some(n) = in_wide_nat(p, q, u64::checked_div, u128::checked_div) {
         return n;
     }
     Nat::written(div_room(&x, &y), |o| exact_mag_into(&x, &y, o))
@@ -1284,6 +1343,28 @@ mod tests {
         }
     }
 
+    /// spec 010 FR87: an object around 0 (which `unsafe` code can make: a sum with an object is one) divides as 0 does. (GMP, and with it stock Lean's
+    /// runtime, ends the process there.)
+    #[test]
+    fn an_object_around_zero_divides_as_zero() {
+        let zero = Nat::object_of(&Integer::ZERO);
+        assert!(!boxed(&zero));
+        for limbs in [1, 2, 3, 9, 40] {
+            for (below_zero, low) in [(false, 5), (true, 5), (false, 0)] {
+                let mut m = vec![7; limbs];
+                (m[0], m[limbs - 1]) = (low, 1 << 63);
+                let n = Integer::new(below_zero, Natural::from_limbs(m));
+                let a = Nat::object_of(&n);
+                assert_eq!(signed(&big_div(&a, &zero)), Integer::ZERO, "{n}");
+                assert_eq!(signed(&big_mod(&a, &zero)), n);
+            }
+        }
+        for n in [0, 9] {
+            assert_eq!(big_div(&Nat::small(n), &zero), Nat::small(0));
+            assert_eq!(big_mod(&Nat::small(n), &zero), Nat::small(n));
+        }
+    }
+
     /// spec 010 FR2: what's computed of two `Int`s or `Nat`s in 128 bits is what the functions give that `proofs/wide-ints/WideInts.lean`
     /// proves to be Lean's own, for numbers on both sides of each place where one of them has no room; and the digits give the same.
     #[test]
@@ -1308,12 +1389,35 @@ mod tests {
             }),
         ];
         let mut trace = String::new();
+        type Word = fn(u64, u64) -> Option<u64>;
         type NatWay = fn(u128, u128) -> Option<u128>;
-        let nat_ways: [(&str, NatWay, fn(&Nat, &Nat) -> Nat); 2] = [
-            ("natdiv", u128::checked_div, big_div),
-            ("natmod", u128::checked_rem, big_mod),
+        type NatDigits = fn(&Natural, &Natural) -> Natural;
+        let nat_ways: [(&str, Word, NatWay, fn(&Nat, &Nat) -> Nat, NatDigits); 3] = [
+            (
+                "natdiv",
+                u64::checked_div,
+                u128::checked_div,
+                big_div,
+                |a, b| a.div_rem(b).0,
+            ),
+            (
+                "natmod",
+                u64::checked_rem,
+                u128::checked_rem,
+                big_mod,
+                |a, b| a.div_rem(b).1,
+            ),
+            (
+                "natsub",
+                u64::checked_sub,
+                u128::checked_sub,
+                big_sub,
+                |a, b| {
+                    if a < b { Natural::ZERO } else { a - b }
+                },
+            ),
         ];
-        let mut room = [[0; 2]; 9];
+        let mut room = [[0; 2]; 10];
         for case in 0..2500 {
             let r = &mut Random::of_case(2, case);
             let (a, b) = (number(r), number(r));
@@ -1330,14 +1434,13 @@ mod tests {
                 );
             }
             let (m, n) = (Nat::from(x.magnitude()), Nat::from(y.magnitude()));
-            for (i, (name, way, whole)) in nat_ways.into_iter().enumerate() {
-                let said = in_wide_mag(&mag(&m), &mag(&n), way);
+            for (i, (name, word, way, whole, digits)) in nat_ways.into_iter().enumerate() {
+                let said = in_wide_nat(wide_nat(&m), wide_nat(&n), word, way);
                 room[7 + i][usize::from(said.is_some())] += 1;
                 let said = said.map_or("-".into(), |n| Natural::from(&n).to_string());
                 let [p, q] = [&x, &y].map(|x| told(&Int::from(&x.magnitude().clone().into())));
                 writeln!(trace, "{name},{p},{q},{said}").unwrap();
-                let (quotient, rest) = x.magnitude().div_rem(y.magnitude());
-                let digits = if i == 0 { quotient } else { rest };
+                let digits = digits(x.magnitude(), y.magnitude());
                 // (`lean.h` computes with two small ones itself, and asks only where one is an object.)
                 if !(boxed(&m) && boxed(&n)) {
                     assert_eq!(Natural::from(&whole(&m, &n)), digits, "{x} {name} {y}");
@@ -1345,11 +1448,14 @@ mod tests {
             }
         }
         let (theorems, said) = slean_test_env::tied("wide-ints", &trace);
+        // (none but the three, which not every one of them needs)
+        let standard = |t: &String| {
+            let (_, axioms) = t.rsplit_once(": [").expect("axioms");
+            let mut axioms = axioms.trim_end_matches(']').split(", ");
+            axioms.all(|a| ["propext", "Classical.choice", "Quot.sound"].contains(&a))
+        };
         assert!(
-            theorems.len() == 2
-                && theorems
-                    .iter()
-                    .all(|t| t.ends_with(slean_test_env::STANDARD_AXIOMS)),
+            theorems.len() == 6 && theorems.iter().all(standard),
             "{theorems:?}"
         );
         println!("{said}without room, with it: {room:?}");
