@@ -71,6 +71,23 @@ fn cached(s: &AuxLemmas, key: &AuxLemmaKey, level_params: &List<Name>) -> Option
     names_beq(&lps, level_params).then_some(name)
 }
 
+/// `fun ⟨lemmas⟩ => ⟨lemmas.insert key (name, levelParams)⟩`, which `auxLemmasExt`'s state is changed by. It holds them where whoever asks what a command
+/// keeps finds them (spec 043 FR28).
+pub fn adds(key: AuxLemmaKey, name: Name, level_params: List<Name>) -> Obj {
+    let held = (key, name, level_params);
+    let f = lean_obj::closure::Closure::over(held, 1, |(key, name, level_params), mut args| {
+        use slean_rt::containers::PersistentHashMapExt as _;
+        let s = AuxLemmas::from_obj(args.pop().expect("one argument"));
+        let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            AuxLemmaKey,
+            Prod<Name, List<Name>>,
+        >::from_obj(s.lemmas().clone())
+        .insert(key, Prod::new(name, level_params));
+        AuxLemmas::mk(lemmas.into_obj()).into_obj()
+    });
+    f.into_obj()
+}
+
 /// `mkAuxLemma levelParams type value kind? cache inferRfl forceExpose defeq`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Meta.mkAuxLemma", boxed)]
@@ -152,26 +169,8 @@ pub fn mk_aux_lemma(
         crate::meta::def_eq_attrib::infer_def_eq_attr(m, aux_name.clone())?;
     }
     // `modifyEnv fun env => auxLemmasExt.modifyState env fun ⟨lemmas⟩ => ⟨lemmas.insert key …⟩`
-    // (`MonadEnv MetaM`: the core and `MetaM` caches reset). The extension may apply the
-    // function on another thread: its captures are shared.
-    let captured = lean_obj::Shared::new(
-        Prod::<AuxLemmaKey, Prod<Name, List<Name>>>::new(
-            key,
-            Prod::new(aux_name.clone(), level_params),
-        )
-        .into_obj(),
-    );
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
-        let s = AuxLemmas::from_obj(args.pop().expect("one argument"));
-        let p = Prod::<AuxLemmaKey, Prod<Name, List<Name>>>::from_obj(captured.get().clone());
-        use slean_rt::containers::PersistentHashMapExt as _;
-        let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            AuxLemmaKey,
-            Prod<Name, List<Name>>,
-        >::from_obj(s.lemmas().clone())
-        .insert(p.fst().clone(), p.snd().clone());
-        AuxLemmas::mk(lemmas.into_obj()).into_obj()
-    });
+    // (`MonadEnv MetaM`: the core and `MetaM` caches reset).
+    let f = adds(key, aux_name.clone(), level_params);
     let ext = crate::lean_globals::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
         .get()
         .clone();
@@ -181,7 +180,7 @@ pub fn mk_aux_lemma(
         crate::env::environment::env_ext_modify_state(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
             env,
-            f.into_obj(),
+            f,
             &async_mode,
             Name::anonymous(),
             true,
