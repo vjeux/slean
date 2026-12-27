@@ -661,6 +661,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("lake-slean-check", ": 'unreachable' code was reached"),
     // The builds that are told by variables to take stock Lean's toolchain.
     ("lake-slean-check", "/which-lean/"),
+    // Step 167's recursions that 8 MiB don't hold: stock Lean's processes end there, too, and what both say of each module is compared.
+    ("lake-slean-check", "/own-stacks/"),
     // It compares the programs, on one library.
     ("export-diff", "/leanexport "),
     // The files with a mistake that end stock Lean's process so, too: the check has no answer there, and says that they differ where slean's
