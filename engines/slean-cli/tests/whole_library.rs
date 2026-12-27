@@ -130,42 +130,55 @@ fn every_constant_of_the_library_has_its_value() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 035 FR10: a program that slean 1.22.0 or an older one linked can have constants of `Init` and `Std` in its shim, which this library
-/// wouldn't compute. So it doesn't start, and says which name it lacks: that by which such a shim tells of itself. Here a program that does
-/// so runs with a library that has the name, as the one had that it was linked with, and then with slean's.
+/// spec 035 FR10: a program that an older slean linked can have constants in its shim which this library wouldn't compute: up to 1.22.0
+/// those of `Init` and `Std`, and up to 1.24.0 some of `Lean`'s. So it doesn't start, and says which name the library lacks: that by which
+/// such a shim tells of itself. Here a program that does so runs with a library that has the name, as the one had that it was linked with,
+/// and then with slean's.
 #[test]
 fn a_program_with_an_older_shim_says_so() {
-    const PROGRAM: &str = "extern void slean_note_shim(void *, void *);\n\
-        __attribute__((constructor)) static void tells(void) { slean_note_shim(0, 0); }\n\
-        int main(void) { return 0; }\n";
-    const LIBRARY: &str =
-        "void slean_note_shim(void *lends, void *early) { (void)lends; (void)early; }\n";
     let Some(slean) = slean_test_env::slean_toolchain() else {
         return;
     };
     let dir = std::env::temp_dir().join(format!("slean-older-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("library.c"), LIBRARY).unwrap();
-    std::fs::write(dir.join("program.c"), PROGRAM).unwrap();
-    let library = "libleanshared.so";
-    let named = format!("-Wl,-soname,{library}");
-    cc(
-        &dir,
-        &["-shared", "-fPIC", &named, "-o", library, "library.c"],
-    );
-    cc(&dir, &["-o", "program", "program.c", library]);
-    let with = |lib: &Path| {
-        let mut program = Command::new("./program");
-        let ran = program.current_dir(&dir).env("LD_LIBRARY_PATH", lib);
-        ran.output().unwrap()
-    };
-    let ran = with(&dir);
-    assert!(ran.status.success(), "{ran:?}");
-    let ran = with(&slean.join("lib/lean"));
-    let words = String::from_utf8_lossy(&ran.stderr);
-    assert!(
-        ran.status.code() == Some(127) && words.contains("undefined symbol: slean_note_shim"),
-        "{ran:?}"
-    );
+    for (name, parameters) in [
+        ("slean_note_shim", "void *lends, void *early"),
+        ("slean_note_shim_within", "void *initializer"),
+    ] {
+        let zeros = parameters.split(',').map(|_| "0").collect::<Vec<_>>();
+        let program = format!(
+            "extern void {name}({parameters});\n\
+             __attribute__((constructor)) static void tells(void) {{ {name}({}); }}\n\
+             int main(void) {{ return 0; }}\n",
+            zeros.join(", ")
+        );
+        std::fs::write(
+            dir.join("library.c"),
+            format!("void {name}({parameters}) {{}}\n"),
+        )
+        .unwrap();
+        std::fs::write(dir.join("program.c"), program).unwrap();
+        let library = "libleanshared.so";
+        let named = format!("-Wl,-soname,{library}");
+        cc(
+            &dir,
+            &["-shared", "-fPIC", &named, "-o", library, "library.c"],
+        );
+        cc(&dir, &["-o", "program", "program.c", library]);
+        let with = |lib: &Path| {
+            let mut program = Command::new("./program");
+            let ran = program.current_dir(&dir).env("LD_LIBRARY_PATH", lib);
+            ran.output().unwrap()
+        };
+        let ran = with(&dir);
+        assert!(ran.status.success(), "{ran:?}");
+        let ran = with(&slean.join("lib/lean"));
+        let words = String::from_utf8_lossy(&ran.stderr);
+        let lacks = format!("undefined symbol: {name}\n");
+        assert!(
+            ran.status.code() == Some(127) && words.contains(&lacks),
+            "{ran:?}"
+        );
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
