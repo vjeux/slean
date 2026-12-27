@@ -2767,7 +2767,48 @@ fn the_answer(first: CmdRun, again: CmdRun) -> CmdRun {
     if again.exit.limit() { first } else { again }
 }
 
+/// spec 040 FR132: whether slean takes the file ([`OutputMode::Room`]), and stock Lean where that decides something.
+fn check_room(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
+    // (that stock Lean refuses a file is an answer here)
+    let mut res = ItemResult {
+        reference_ok: Some(true),
+        ..ItemResult::new(&item.id, Mode::Elab)
+    };
+    if ctx.slean.is_none() {
+        return Ok(res);
+    }
+    let mut reference = None;
+    let mut answer = |s: &CmdRun| {
+        crate::corpora::near_limits::judge(&item.id, s.exit, || {
+            let r = run_cmd_side_with(ctx, item, t, false, false)?.0;
+            reference = whole(&r);
+            Ok(r.exit)
+        })
+    };
+    let (mut s, kept) = run_cmd_side_with(ctx, item, t, true, false)?;
+    let mut said = answer(&s)?;
+    // (as of every other item: a kept answer that's wrong counts only if it's so again)
+    if kept && said.0 != Status::Pass {
+        s = run_cmd_side_with(ctx, item, t, true, true)?.0;
+        said = answer(&s)?;
+    }
+    (res.slean_usage, res.reference_usage) = (whole(&s), reference);
+    let (status, why) = said;
+    res.status = if s.exit.limit() {
+        Status::Timeout
+    } else {
+        status
+    };
+    res.detail = why.map_or_else(String::new, |why| {
+        format!("{why}:\n{}", slean::truncate(s.output.trim(), 600))
+    });
+    Ok(res)
+}
+
 pub(crate) fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
+    if t.output == OutputMode::Room {
+        return check_room(ctx, item, t);
+    }
     let (mut r, kept) = run_cmd_side_with(ctx, item, t, false, false)?;
     let mut slean_s = None;
     let mut varies = None;
@@ -2814,23 +2855,10 @@ pub(crate) fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResul
             ),
         };
     }
-    if t.output == OutputMode::Room {
-        // (that stock Lean refuses a file is an answer here)
-        res.reference_ok = Some(true);
-        res.reference_detail = String::new();
-    }
     let Some(s) = slean_s else {
         return Ok(res);
     };
     res.slean_usage = whole(&s);
-    if t.output == OutputMode::Room && !s.exit.limit() && !r.exit.limit() {
-        let (status, why) = crate::corpora::near_limits::judge(&item.id, r.exit, s.exit);
-        res.status = status;
-        res.detail = why.map_or_else(String::new, |why| {
-            format!("{why}:\n{}", slean::truncate(s.output.trim(), 600))
-        });
-        return Ok(res);
-    }
     let is_known = |a: &str, b: &str| crate::corpora::goal_fuzz::is_known(&item.id, a, b);
     let declined = decline_marker(&s.output);
     res.status = if s.exit.limit() {
