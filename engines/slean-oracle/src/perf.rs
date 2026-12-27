@@ -281,7 +281,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             };
             Ok((vec![], spec, 0))
         }
-        Task::Cmd(t) => {
+        Task::Cmd(t) | Task::Late(t) => {
             let (bin, _) = corpus::cmd_side(ctx, slean_side)?;
             let dir = corpus::cmd_dir(ctx, item, t, slean_side)?;
             // The environment the oracle's check gives each side (corpus::run_cmd_side): slean's
@@ -319,7 +319,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
 fn measurable(item: &Item) -> bool {
     matches!(
         item.task,
-        Task::Kernel(_) | Task::Cmd(_) | Task::OleanCheck(_) | Task::Module(_)
+        Task::Kernel(_) | Task::Cmd(_) | Task::Late(_) | Task::OleanCheck(_) | Task::Module(_)
     )
 }
 

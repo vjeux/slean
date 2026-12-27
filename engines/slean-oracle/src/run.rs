@@ -259,7 +259,7 @@ fn asked(items: &[corpus::Item]) -> Result<String, String> {
     let mut key = KeyBuilder::new("asked");
     for item in items {
         key.str(&item.id);
-        if let corpus::Task::Cmd(task) = &item.task {
+        if let corpus::Task::Cmd(task) | corpus::Task::Late(task) = &item.task {
             for input in &task.inputs {
                 key.file(input)?;
             }
