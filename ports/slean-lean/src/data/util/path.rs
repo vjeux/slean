@@ -645,6 +645,31 @@ fn files_in(p: &FilePath) -> Result<lean_obj::LArray<FilePath>, IoError> {
     slean_init::system::init::system::io::walk_dir(p.clone(), enter.into_obj())
 }
 
+/// [`files_in`] of the disk alone, pushed onto `found`: of Lean's own library it's what's in the pack's directory, and not
+/// what the pack stands for (spec 017 FR45), 15,000 names that a language server would wait for when it begins.
+fn walk_disk(dir: &FilePath, found: &mut Vec<FilePath>) -> Result<(), IoError> {
+    use lean_types::externs::init::system::io;
+    let on_disk = |p: &FilePath| {
+        let path = p.to_string();
+        crate::env::fs_view::resolve_path(path.as_str().as_ref()).into_owned()
+    };
+    // (an error is Lean's)
+    let Ok(entries) = std::fs::read_dir(on_disk(dir)) else {
+        return io::read_dir(dir).map(drop);
+    };
+    for entry in entries.filter_map(Result::ok) {
+        let name = entry.file_name();
+        let path = fp(&join(dir.to_string().as_str(), &name.to_string_lossy()));
+        found.push(path.clone());
+        match std::fs::metadata(on_disk(&path)) {
+            Ok(is) if is.is_dir() => walk_disk(&path, found)?,
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => io::metadata(&path).map(drop)?,
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// `f.extension == some ext`.
 fn has_extension(f: &FilePath, ext: &str) -> bool {
     let of = slean_init::system::init::system::file_path::extension(f.clone());
@@ -660,7 +685,9 @@ pub fn find_ileans(sp: &List<FilePath>) -> Result<Vec<FilePath>, IoError> {
         if !slean_init::system::init::system::io::is_dir(p) {
             continue;
         }
-        for f in files_in(p)?.iter() {
+        let mut found = Vec::new();
+        walk_disk(p, &mut found)?;
+        for f in found.iter() {
             if has_extension(f, Part::Ilean.ext()) {
                 paths.push(f.clone());
             } else if has_extension(f, Part::Slean.ext()) {

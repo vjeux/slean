@@ -694,7 +694,9 @@ pub fn of_buffer(r: Obj) -> Stream {
 
 /// `walkDir.go p` (private): `p`'s entries pushed onto `acc` when `enter p` holds, each
 /// directory's own entries after it (a symlink to a directory followed, when `enter p` holds again
-/// for the parent `p`, as Lean writes it); an entry that vanished is skipped.
+/// for the parent `p`, as Lean writes it); an entry that vanished is skipped. What slean serves in `p` and the disk
+/// lacks (Lean's own library, spec 017 FR45) is told by the names there: `metadata` has a file's size, too, for which
+/// some would have to be made.
 fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResult<()> {
     let call_enter = |q: &FilePath| -> IoResult<bool> {
         io(enter.apply2(q.clone().into_obj(), Obj::boxed(0))).map(|b| b.unbox() == Some(1))
@@ -702,9 +704,22 @@ fn walk_dir_go(p: FilePath, enter: &Closure, acc: &mut Vec<FilePath>) -> IoResul
     if !call_enter(&p)? {
         return Ok(());
     }
+    use slean_rt_core::io::{path_exists_on_disk, served_in};
+    let served: std::collections::HashMap<String, bool> = served_in(p.to_string().as_bytes())
+        .unwrap_or_default()
+        .into_iter()
+        .collect();
     for d in lean_types::externs::init::system::io::read_dir(&p)?.iter() {
         let path = super::file_path::join(d.root().clone(), FilePath::mk(d.file_name().clone()));
         acc.push(path.clone());
+        if let Some(is_directory) = served.get(d.file_name().as_str())
+            && !path_exists_on_disk(path.to_string().as_bytes())
+        {
+            if *is_directory {
+                walk_dir_go(path, enter, acc)?;
+            }
+            continue;
+        }
         match lean_types::externs::init::system::io::metadata(&path) {
             Ok(m) if m.r#type() == FileType::Symlink => {
                 let target = lean_types::externs::init::system::io::real_path(path)?;

@@ -306,6 +306,65 @@ fn walks_visit_the_directories_enter_accepts() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// spec 017 FR45: `walkDir` finds what slean serves in a directory, one that's there or one that's only served, by the names in it: it asks of no
+/// file what it is, since a file's metadata has its size, too, for which some would have to be made. A file on the disk stays what it is there. And an
+/// entry that says no more than an error ends the walk with it (a link that leads to itself), as Lean's does.
+#[cfg(unix)]
+#[test]
+fn a_walk_goes_by_the_names_that_are_served() {
+    use lean_obj::Obj;
+    use lean_obj::closure::{Closure, est_out};
+    use slean_rt_core::io::{VirtualFile, set_virtual_file_hook, set_virtual_names_hook};
+    static ASKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let d = scratch("served");
+    std::fs::create_dir_all(d.join("Served")).unwrap();
+    std::fs::write(d.join("Served/there"), "").unwrap();
+    set_virtual_names_hook(|path| {
+        let served = |names: &[(&str, bool)]| {
+            let own = names.iter().map(|(name, is)| (name.to_string(), *is));
+            Some(own.collect())
+        };
+        // (what's on the disk is a file, whatever is served by its name)
+        match path {
+            path if path.ends_with(b"/Served") => {
+                served(&[("Below", true), ("Module.olean", false), ("there", true)])
+            }
+            path if path.ends_with(b"/Served/Below") => served(&[("Deep.olean", false)]),
+            _ => None,
+        }
+    });
+    set_virtual_file_hook(|path, _| {
+        let path = String::from_utf8_lossy(path).into_owned();
+        if path.contains("/Served/") {
+            ASKED.lock().unwrap().push(path);
+        }
+        None::<VirtualFile>
+    });
+    let walk = || {
+        let all = Closure::from_fn_with(vec![], 2, |_, _| est_out(Ok(Obj::boxed(1)))).into_obj();
+        let mut got: Vec<String> = io::walk_dir(path(&d), all)
+            .map_err(|e| io_error::to_string(e).as_str().to_owned())?
+            .iter()
+            .map(|p| p.to_string().as_str().replace(d.to_str().unwrap(), ""))
+            .collect();
+        got.sort();
+        Ok::<_, String>(got)
+    };
+    let want = [
+        "/Served",
+        "/Served/Below",
+        "/Served/Below/Deep.olean",
+        "/Served/Module.olean",
+        "/Served/there",
+    ];
+    assert_eq!(walk().unwrap(), want);
+    assert_eq!(*ASKED.lock().unwrap(), Vec::<String>::new());
+    std::os::unix::fs::symlink("loop", d.join("loop")).unwrap();
+    let e = walk().unwrap_err();
+    assert!(e.contains("too many"), "{e}");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 /// spec 002 FR29: `ST.Prim.Ref.set`, `modifyUnsafe` and `modifyGetUnsafe` (over the runtime's
 /// `take`, `put` and `swap`), `IO.TaskState.toString` and `IO.FS.DirEntry.path`.
 #[test]

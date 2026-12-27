@@ -185,6 +185,22 @@
       "pinned_toolchain": "leanprover/lean4:v4.35.0",
       "max_rss_gb": 64,
       "notes": "`simp only` on nested `if`s"
+    },
+    {
+      "name": "leanprover-community/import-graph",
+      "url": "https://github.com/leanprover-community/import-graph",
+      "rev": "8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0",
+      "category": "tooling",
+      "targets": [
+        "ImportGraphTest.FindHome.Viewpoint",
+        "ImportGraphTest.Imports",
+        "ImportGraphTest.Shake.Workspace"
+      ],
+      "env": [
+        "LAKE_NO_CACHE=true"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "notes": "those of its own tests that look for Lean's libraries by the folders of lib/lean (Dot and Html start two lakes at once)"
     }
   ]
 }

@@ -1752,12 +1752,13 @@ fn parent_of(path: &std::path::Path) -> Option<&std::path::Path> {
 
 /// spec 017 FR45: a file the file system lacks that slean serves (a store-only release's Lean core:
 /// the module part files `findOLean` names, which user code passes to `realPath` and `pathExists`):
-/// its size and modification time.
+/// its size and modification time. Or a directory that would hold such files, `size` 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VirtualFile {
     pub size: u64,
     pub mtime_sec: i64,
     pub mtime_nsec: u32,
+    pub is_dir: bool,
 }
 
 /// Whether slean serves `path` (its bytes) as a file the file system lacks ([`VirtualFile`]):
@@ -1775,6 +1776,24 @@ pub fn set_virtual_file_hook(hook: VirtualFileHook) {
 
 fn virtual_file(path: &[u8], need_size: bool) -> Option<VirtualFile> {
     VIRTUAL_FILE_HOOK.get()?(path, need_size)
+}
+
+/// The names of what slean serves in the directory at `path`, one that the file system has or a
+/// [`VirtualFile`], and whether each is a directory: `None` where it serves nothing.
+pub type VirtualNamesHook = fn(path: &[u8]) -> Option<Vec<(String, bool)>>;
+
+static VIRTUAL_NAMES_HOOK: slean_base::sync::OnceLock<VirtualNamesHook> =
+    slean_base::sync::OnceLock::new();
+
+/// Sets the hook `readDir` asks about every directory (set once at startup, as
+/// [`set_virtual_file_hook`]).
+pub fn set_virtual_names_hook(hook: VirtualNamesHook) {
+    let _ = VIRTUAL_NAMES_HOOK.set(hook);
+}
+
+/// What slean serves in the directory at `path` ([`VirtualNamesHook`]).
+pub fn served_in(path: &[u8]) -> Option<Vec<(String, bool)>> {
+    VIRTUAL_NAMES_HOOK.get()?(path)
 }
 
 /// The bytes of a file slean serves ([`VirtualFile`]), when it can be read: `None` for one whose
@@ -1914,57 +1933,67 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
     }
 }
 
-/// `readDir : @& FilePath → IO (Array DirEntry)` with `DirEntry = {root, filename}`.
+/// `readDir : @& FilePath → IO (Array DirEntry)` with `DirEntry = {root, filename}`. What slean serves in the directory
+/// (spec 017 FR45, [`VirtualNamesHook`]) comes after what's there.
 #[abi(frame)]
 pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
     let path = match fs_path(dirname) {
         Ok(path) => path,
         Err(e) => return e,
     };
-    let seen = crate::observe::open_read(dirname.str_bytes().unwrap_or_default());
-    let observing = slean_base::observe::on();
-    if observing {
+    let of = dirname.str_bytes().unwrap_or_default();
+    let seen = crate::observe::open_read(of);
+    if slean_base::observe::on() {
         // Lean code gets the entries in the directory's order, which an entry removed and made again
         // changes, and the names alone do not tell: the directory's stamp does.
         let stamp = std::fs::metadata(path.as_ref()).ok();
         let stamp = stamp.as_ref().map(FileId::of);
         slean_base::observe::emit(&Event::Stat {
-            path: dirname.str_bytes().unwrap_or_default(),
+            path: of,
             follow: true,
             stamp,
         });
     }
+    let served = served_in(of);
     // `opendir`/`readdir` on Unix, without `.` and `..` (std's `read_dir`)
     let rd = match std::fs::read_dir(path.as_ref()) {
-        Ok(rd) => rd,
+        Ok(rd) => Some(rd),
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            return Owned::io_os_error(errno_of(&e), Some(&dirname));
+        }
+        Err(_) if served.is_some() => None,
+        // a file slean serves is no directory
+        Err(_) if virtual_file(of, false).is_some() => {
+            return Owned::io_os_error(libc::ENOTDIR, Some(&dirname));
+        }
         Err(e) => {
-            if e.kind() == std::io::ErrorKind::NotFound {
-                seen.is(|| Event::List {
-                    path: dirname.str_bytes().unwrap_or_default(),
-                    names: None,
-                });
-            }
+            seen.is(|| Event::List {
+                path: of,
+                names: None,
+            });
             return Owned::io_os_error(errno_of(&e), Some(&dirname));
         }
     };
-    let mut names: Vec<Vec<u8>> = Vec::new();
-    let entries = rd
-        // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
-        .filter_map(Result::ok)
-        .map(|entry| {
-            if observing {
-                names.push(entry.file_name().as_encoded_bytes().to_vec());
-            }
-            // `IO.FS.DirEntry`: the directory (a new reference to the name) and the entry's name
-            let name = Owned::string(entry.file_name().as_encoded_bytes());
-            Owned::ctor(0, vec![dirname.to_owned(), name], &[])
-        })
+    // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
+    let there = rd.into_iter().flatten().filter_map(Result::ok);
+    let mut names: Vec<Vec<u8>> = there
+        .map(|entry| entry.file_name().as_encoded_bytes().to_vec())
         .collect();
-    seen.is(|| Event::List {
-        path: dirname.str_bytes().unwrap_or_default(),
-        names: Some(&names),
-    });
-    Owned::io_ok(Owned::array(entries))
+    match served {
+        None => seen.is(|| Event::List {
+            path: of,
+            names: Some(&names),
+        }),
+        // (`seen` says nothing: what's served is no file's)
+        Some(served) => {
+            let on_disk: std::collections::HashSet<Vec<u8>> = names.iter().cloned().collect();
+            let served = served.into_iter().map(|(name, _)| name.into_bytes());
+            names.extend(served.filter(|name| !on_disk.contains(name)));
+        }
+    }
+    // `IO.FS.DirEntry`: the directory (a new reference to the name) and the entry's name
+    let entry = |name: &Vec<u8>| Owned::ctor(0, vec![dirname.to_owned(), Owned::string(name)], &[]);
+    Owned::io_ok(Owned::array(names.iter().map(entry).collect()))
 }
 
 #[cfg(windows)]
@@ -2074,14 +2103,15 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
             (a, m, md.len(), nlink, ty)
         }
         Err(e) => {
-            // spec 017 FR45: a file slean serves, the file system lacking it: a regular file (of
+            // spec 017 FR45: a file slean serves, the file system lacking it: a regular file, or a directory of such files (of
             // which no stamp of the file system's says anything).
             let absent = e.kind() == std::io::ErrorKind::NotFound;
             let v = absent.then(|| virtual_file(name, true)).flatten();
             match v {
                 Some(v) => {
                     let t = (v.mtime_sec, i64::from(v.mtime_nsec));
-                    (t, t, v.size, 1, 1)
+                    let (nlink, ty) = if v.is_dir { (2, 0) } else { (1, 1) };
+                    (t, t, v.size, nlink, ty)
                 }
                 None => {
                     if absent {
