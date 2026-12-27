@@ -275,7 +275,7 @@ footer a:hover { text-decoration: underline; }
   main { padding-top: 2.25rem; }
   .support, .guide, .others { grid-column: 1 / -1; }
   header { display: flex; flex-direction: column; align-items: start; gap: 0; padding-block: 1.1rem 3.5rem; }
-  h1 { font-size: 4.25rem; }
+  h1 { font-size: min(6.8vw, 4.25rem); }
   header p { text-align: left; font-size: 1.3125rem; margin-top: 1.3rem; max-width: 12em; }
   header > img { width: min(16rem, 100%); flex: 1 1 0; min-height: 0; object-fit: contain; margin-top: 2rem; }
   article { padding-block: .875rem; column-gap: 1.75rem; }
