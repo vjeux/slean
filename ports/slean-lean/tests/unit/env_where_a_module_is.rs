@@ -566,3 +566,43 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
     });
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// spec 017 FR73: whoever looks for an import's modules ahead of it records that a module's trace names no other slean, by the version of the file: the import takes
+/// that, and reads the trace of none. One that's another version since is read.
+#[test]
+fn a_trace_read_ahead_of_an_import_is_not_read_again() {
+    let lib = library(&std::env::temp_dir().join(format!("slean-ahead-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&lib);
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let (olean, trace) = (lib.join("P/M.olean"), lib.join("P/M.trace"));
+    std::fs::write(&olean, b"").unwrap();
+    let ours = slean_base::made::signed("{\"depHash\": \"0\"}");
+    let another = ours.replace(&slean_base::made::hex(), &"0".repeat(32));
+    assert_eq!(ours.len(), another.len());
+    std::fs::write(&trace, &ours).unwrap();
+    // (a file's identity tells of its later changes once it's been left alone for a while)
+    std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
+    let m = &name!("P.M").into();
+    let recorded = || {
+        let id = slean_base::file::FileId::at(&trace, true).unwrap();
+        use slean_olean_abi::valid_cache::{Policy, known};
+        known(&id, Policy::NOT_ANOTHER_S)
+    };
+    crate::env_fs_view::in_session(|| {
+        begin_import_in(vec![lib.clone()]);
+        assert!(!recorded());
+        let there = Some(Found::Files(olean.clone()));
+        assert_eq!(module_in(&Now, &lib, m).unwrap(), there);
+        assert!(recorded(), "for the import, and for the next process");
+        assert_eq!(module_in(&Import, &lib, m).unwrap(), there);
+        // another slean's by now, of the same length
+        std::fs::write(&trace, &another).unwrap();
+        begin_import_in(vec![lib.clone()]);
+        assert!(!recorded());
+        let other = Some(Found::Other(olean.clone()));
+        assert_eq!(module_in(&Now, &lib, m).unwrap(), other);
+        assert_eq!(module_in(&Import, &lib, m).unwrap(), other);
+        assert!(!recorded(), "what refuses a module is asked each time");
+    });
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
+}
