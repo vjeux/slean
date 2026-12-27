@@ -1,0 +1,36 @@
+# The files of this version's Mathlib that slean refuses with a quarter of the usual limits of heartbeats (`cargo xtask oracle near-limits`, spec 040 FR132):
+# one module a line, and behind `#` why, for one that came later. Stock Lean refuses each of them there, too.
+Mathlib.Algebra.Category.CommHopfAlgCat
+Mathlib.AlgebraicGeometry.EllipticCurve.Projective.Formula
+Mathlib.AlgebraicGeometry.Group.Abelian
+Mathlib.AlgebraicGeometry.Group.Affine
+Mathlib.AlgebraicGeometry.Modules.Sheaf
+Mathlib.AlgebraicGeometry.Normalization
+Mathlib.AlgebraicGeometry.StructureSheaf
+Mathlib.AlgebraicTopology.SimplicialSet.HoFunctorMonoidal
+Mathlib.Analysis.CStarAlgebra.Commutative.PosPart
+Mathlib.Analysis.Distribution.SchwartzSpace.Basic
+Mathlib.Analysis.InnerProductSpace.OfNorm
+Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.IntegralRepresentation
+Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.RingInverseOrder
+Mathlib.CategoryTheory.Abelian.GrothendieckCategory.EnoughInjectives
+Mathlib.CategoryTheory.Abelian.GrothendieckCategory.Subobject
+Mathlib.Geometry.Convex.ConvexSpace.Module
+Mathlib.MeasureTheory.Measure.HasOuterApproxClosedProd
+Mathlib.NumberTheory.Harmonic.ZetaAsymp
+Mathlib.NumberTheory.ModularForms.EisensteinSeries.E2.Summable
+Mathlib.NumberTheory.ModularForms.EisensteinSeries.QExpansion
+Mathlib.NumberTheory.NumberField.Units.Basic
+Mathlib.RingTheory.FormalGroup.Basic
+Mathlib.RingTheory.HahnSeries.Cardinal
+Mathlib.RingTheory.Invariant.Profinite
+Mathlib.RingTheory.PicardGroup
+Mathlib.RingTheory.Smooth.NoetherianDescent
+Mathlib.RingTheory.Unramified.LocalStructure
+Mathlib.RingTheory.ZariskisMainTheorem
+Mathlib.Tactic.Inclusion.Extension.Interval
+Mathlib.Topology.Algebra.InfiniteSum.Constructions
+Mathlib.Topology.Algebra.InfiniteSum.ENNReal
+Mathlib.Topology.Algebra.ValuativeRel.Completion
+Mathlib.Topology.ContinuousMap.Periodic
+Mathlib.Topology.Order.AtTopBotIxx
