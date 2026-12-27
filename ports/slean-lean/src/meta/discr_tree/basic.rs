@@ -76,6 +76,7 @@ fn lit_lt(a: &Literal, b: &Literal) -> bool {
 
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Trie};
+use slean_base::hash::table::FxHashMap;
 
 type Child = lean_types::Prod<Key, Trie<Obj>>;
 
@@ -83,6 +84,23 @@ type Child = lean_types::Prod<Key, Trie<Obj>>;
 fn key_beq(a: &Key, b: &Key) -> bool {
     use slean_rt::containers::Key as _;
     a.key_eq(b)
+}
+
+/// A key in one of Rust's tables, as it's in one of Lean's: by Lean's instances.
+#[derive(Eq)]
+struct ByKey(Key);
+
+impl PartialEq for ByKey {
+    fn eq(&self, other: &Self) -> bool {
+        key_beq(&self.0, &other.0)
+    }
+}
+
+impl std::hash::Hash for ByKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        use slean_rt::containers::Key as _;
+        h.write_u64(self.0.key_hash());
+    }
 }
 
 /// `createNodes keys v i`: the chain of `keys[i:]` ending in the node holding `v`.
@@ -378,17 +396,15 @@ pub fn module_roots_of(beq: &ValueBeq, entries: &[(LArray<Key>, Obj)]) -> LArray
     let eq = |a: &Obj, b: &Obj| beq.eq(a, b);
     let mut d = empty();
     // `last`: each root key and the index of its last insertion.
-    let mut last: Vec<(Key, usize)> = Vec::new();
+    let mut last: FxHashMap<ByKey, usize> = FxHashMap::default();
     for (i, (ks, v)) in entries.iter().enumerate() {
         if let Some(k) = ks.get(0) {
-            match last.iter_mut().find(|(k2, _)| key_beq(k2, k)) {
-                Some(e) => e.1 = i,
-                None => last.push((k.clone(), i)),
-            }
+            last.insert(ByKey(k.clone()), i);
         }
         d = insert_key_value_with(&eq, d, ks, v.clone());
     }
-    slean_base::sort::qsort(&mut last, |a, b| a.1 < b.1);
+    let mut last: Vec<(Key, usize)> = last.into_iter().map(|(k, i)| (k.0, i)).collect();
+    last.sort_unstable_by_key(|(_, i)| *i);
     let root =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::from_obj(
             d.into_obj(),
@@ -406,27 +422,20 @@ pub fn module_roots_of(beq: &ValueBeq, entries: &[(LArray<Key>, Obj)]) -> LArray
 }
 
 /// `groupByKey ts`: the tries grouped by key, each group in the given order, the groups in the
-/// order in which their keys are last encountered.
+/// order in which their keys are last encountered. (An import of all of Mathlib has 33,277 roots of
+/// 10,176 keys in its `simp` set alone, so the groups stand in a table, as in Lean.)
 fn group_by_key(ts: &[LArray<Child>]) -> Vec<(Key, Vec<Trie<Obj>>)> {
     use lean_types::ProdApi as _;
     // Each group with the position of its last trie.
-    let mut groups: Vec<(Key, Vec<Trie<Obj>>, usize)> = Vec::new();
-    let mut pos = 0;
-    for cs in ts {
-        for p in cs.iter() {
-            let (k, c) = (p.fst(), p.snd());
-            match groups.iter_mut().find(|(k2, _, _)| key_beq(k, k2)) {
-                Some(g) => {
-                    g.1.push(c.clone());
-                    g.2 = pos;
-                }
-                None => groups.push((k.clone(), vec![c.clone()], pos)),
-            }
-            pos += 1;
-        }
+    let mut groups: FxHashMap<ByKey, (Vec<Trie<Obj>>, usize)> = FxHashMap::default();
+    for (pos, p) in ts.iter().flat_map(LArray::iter).enumerate() {
+        let g = groups.entry(ByKey(p.fst().clone())).or_default();
+        g.0.push(p.snd().clone());
+        g.1 = pos;
     }
-    slean_base::sort::qsort(&mut groups, |a, b| a.2 < b.2);
-    groups.into_iter().map(|(k, g, _)| (k, g)).collect()
+    let mut groups: Vec<_> = groups.into_iter().collect();
+    groups.sort_unstable_by_key(|(_, (_, last))| *last);
+    groups.into_iter().map(|(k, (g, _))| (k.0, g)).collect()
 }
 
 /// `Trie.unfold t`: the values and children of `t`, the first key of a `suffix` unfolded. A `lazy`
