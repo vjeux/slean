@@ -856,11 +856,11 @@ def about (s : State) : Nat := 3 * s.atWork + 3 * s.back + 3 * s.woken + s.start
 /-- How many steps those that come take at most until one of them takes the first of the row. -/
 def toGo (s : State) : Nat := about s + if comes s ∨ s.looker.isByRow = true then 0 else 2
 
-theorem toGo_comes {s : State} (k : comes s) : toGo s = about s := by unfold toGo; rw [ite_eq_left (.inl k)]; rfl
+theorem toGo_comes {s : State} (k : comes s) : toGo s = about s := by unfold toGo; rw [if_pos (.inl k)]; rfl
 theorem toGo_most (s : State) : toGo s ≤ about s + 2 := by unfold toGo; split <;> omega
 theorem toGo_least (s : State) : about s ≤ toGo s := by unfold toGo; omega
 theorem toGo_nobody {s : State} (k : ¬ comes s) (l : s.looker.isByRow = false) : toGo s = about s + 2 := by
-  unfold toGo; rw [ite_eq_right (by simp [k, l])]
+  unfold toGo; rw [if_neg (by simp [k, l])]
 
 /-- Tasks leave the row at its front only, and are counted then. -/
 def Goes (s s' : State) : Prop := s.given ≤ s'.given ∧ s.row + s.given ≤ s'.row + s'.given
@@ -978,11 +978,11 @@ theorem toGo_givesOut (c : Choice) (s : State) (h : Sound s) : toGo (givesOut c 
           (settles c { s with refused := false }).given = s.given := by
         unfold settles; split
         · exact ⟨rfl, rfl, rfl⟩
-        · simp only; rw [ite_eq_right (by simp [x])]; exact ⟨rfl, rfl, rfl⟩
+        · simp only; rw [if_neg (by simp [x])]; exact ⟨rfl, rfl, rfl⟩
       obtain ⟨a, lo, g⟩ := same
       have p : 0 < (settles c { s with refused := false }).sleepers := by rw [sl]; exact h.sleeps x
       generalize settles c { s with refused := false } = t at a lo g p
-      have tt : toGo t = about s := by unfold toGo; rw [ite_eq_left (.inr (by rw [lo]; exact l))]; omega
+      have tt : toGo t = about s := by unfold toGo; rw [if_pos (.inr (by rw [lo]; exact l))]; omega
       unfold handsOut
       split
       · omega
@@ -1044,7 +1044,7 @@ theorem toGo_givesOut (c : Choice) (s : State) (h : Sound s) : toGo (givesOut c 
             · rename_i p
               have a : about t = about s := by rcases a with a | ⟨_, _, z⟩ <;> omega
               have : toGo { t with looker := .byRow t.given } = about t + 1 := by
-                unfold toGo; rw [ite_eq_left (.inr rfl)]
+                unfold toGo; rw [if_pos (.inr rfl)]
                 unfold about; simp only [toLook, ite_true]
               omega
             · omega
@@ -1092,7 +1092,7 @@ theorem toGo_told (a : Asks) (o : One) (n : State) (got : Bool) (h : Sound n) (r
 
 theorem toGo_answer (a : Asks) (o : One) (s : State) (h : Sound s) (r : 0 < s.row) : toGo (answer a o s) ≤ toGo s + 8 * ((answer a o s).given - s.given) := by
   have ⟨g, r', l, w, b, k, st⟩ := next_same o s
-  have e : toGo (next o s).1 = toGo s := by unfold toGo about comes; simp only [g, l, w, b, k, st]
+  have e : toGo (next o s).1 = toGo s := by unfold toGo about comes; simp only [g, l, w, b, k, st] <;> rfl
   have := toGo_told a o (next o s).1 (next o s).2 (next_sound o s h) (by omega)
   rw [e, g] at this; exact this
 
@@ -1115,7 +1115,7 @@ theorem each_step_brings_it_nearer {lean : Bool} {s s' : State} (h : Reachable l
     have e : (answer .runsOn o { s with starting := s.starting - 1 }).given = s.given + 1 := by
       have ⟨g, r', _⟩ := next_same o { s with starting := s.starting - 1 }
       unfold answer told runs; simp only at r' g ⊢
-      rw [ite_eq_left (by omega)]; simp only; omega
+      rw [if_pos (by omega)]; simp only; omega
     have x := toGo_answer .runsOn o _ so r
     have most := toGo_most { s with starting := s.starting - 1 }
     have z : about { s with starting := s.starting - 1 } + 1 = about s := by unfold about; simp only; omega
@@ -1132,7 +1132,7 @@ theorem each_step_brings_it_nearer {lean : Bool} {s s' : State} (h : Reachable l
     · rename_i e
       have q : g ≠ s.given := fun q => e ⟨.inl q.symm, r⟩
       have most := toGo_most { s with looker := .none }
-      have z : about { s with looker := .none } + 3 = about s := by unfold about; simp only [l, toLook, ite_eq_right q]
+      have z : about { s with looker := .none } + 3 = about s := by unfold about; simp only [l, toLook, if_neg q]
       omega
 
 /-- Neither does any step of the others put it off, but for those of workers that give their memory back or did: once for each

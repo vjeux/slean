@@ -117,10 +117,10 @@ theorem inv {s₀ s : State} (b : Start s₀) (h : Reachable s₀ s) : Inv s₀ 
       refine ⟨threads, served, fun p => ?_, fun z => ?_⟩
       · show (if s.leans = 0 then s.late + 1 else s.late) = 0
         have p : 0 < s.leans := p
-        rw [ite_eq_right (Nat.ne_of_gt p)]; exact none_late p
+        rw [if_neg (Nat.ne_of_gt p)]; exact none_late p
       · show s.queued + 1 = if s.leans = 0 then s.late + 1 else s.late
         have z : s.leans = 0 := z
-        rw [ite_eq_left z, all_late z]
+        rw [if_pos z, all_late z]
     | own t =>
       cases t <;> constructor <;> simp only [State.threads, State.leans] at * <;> omega
 

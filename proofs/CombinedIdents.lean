@@ -559,13 +559,13 @@ theorem lean_as_best (isConst : α → Bool) {l : List (α × α)} {m : HashMap 
         rw [mem_all] at this
         exact this.elim (fun h => (mem_its.1 h).2) fun h => absurd h (by simp)
   have last : r[best isConst m f x]? = none := by
-    rw [is, ite_eq_left (same _ _ in_class).symm]
+    rw [is, if_pos (same _ _ in_class).symm]
   simp only [lean, built, Option.bind_eq_bind, Option.bind_some, e]
   by_cases h : x = best isConst m f x
-  · rw [ite_eq_left h] at at_x
+  · rw [if_pos h] at at_x
     have : r.contains x = false := by rw [HashMap.contains_eq_isSome_getElem?, at_x]; rfl
     simp [this, ← h]
-  · rw [ite_eq_right h] at at_x
+  · rw [if_neg h] at at_x
     have : r.contains x = true := by rw [HashMap.contains_eq_isSome_getElem?, at_x]; rfl
     have c : canon r x = some (best isConst m f x) := (Chain.step at_x (.stop last)).canon
     simp [this, c, Ne.symm h]
