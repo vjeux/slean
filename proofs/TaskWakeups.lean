@@ -1092,7 +1092,7 @@ theorem toGo_told (a : Asks) (o : One) (n : State) (got : Bool) (h : Sound n) (r
 
 theorem toGo_answer (a : Asks) (o : One) (s : State) (h : Sound s) (r : 0 < s.row) : toGo (answer a o s) ≤ toGo s + 8 * ((answer a o s).given - s.given) := by
   have ⟨g, r', l, w, b, k, st⟩ := next_same o s
-  have e : toGo (next o s).1 = toGo s := by unfold toGo about comes; simp only [g, l, w, b, k, st]
+  have e : toGo (next o s).1 = toGo s := by unfold toGo about comes; simp only [g, l, w, b, k, st] <;> rfl
   have := toGo_told a o (next o s).1 (next o s).2 (next_sound o s h) (by omega)
   rw [e, g] at this; exact this
 
