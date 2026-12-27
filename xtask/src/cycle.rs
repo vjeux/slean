@@ -25,7 +25,8 @@ pub const USAGE: &str = "  cycle work --store DIR --clone URL [--by COMMAND] [--
       find since when it's wrong; or, when nothing is lacking, those that go by random numbers again, with new ones. The store is the
       directory DIR, here or where COMMAND, with a program and its arguments behind it, runs that; `main` is that of the clone at URL, one for all machines.
       What it has to say goes to `--tell`, a program that gets the commits it's about as its arguments and the text on its input: each wrong
-      answer at once, whatever has landed since, and later the commit that made it so. What that program fails to send is tried again. A
+      answer of the newest commit at once, one of an older commit once the newest one has said the same, and later the commit that made it so. With
+      `--gone` before the commits it's a wrong answer that `main` hasn't got any more. What that program fails to send is tried again. A
       file `stop` in the store ends every machine after its job, `stop.NAME` one.
   cycle now --store DIR [--by COMMAND]
       What the cycle knows: `main`'s newest commit and what it lacks, who does what, what's looked for, and what was found.
@@ -492,7 +493,8 @@ impl Worker<'_> {
             if let Some(program) = &self.tell {
                 let mut words = program.split(' ');
                 let mut c = Command::new(words.next().unwrap_or_default());
-                c.args(words).args(&tell.about).current_dir(&self.root);
+                c.args(words).args(tell.gone.then_some("--gone"));
+                c.args(&tell.about).current_dir(&self.root);
                 let sent = c.stdin(as_input(tell.text.as_bytes())?).status();
                 if !sent.is_ok_and(|s| s.success()) {
                     self.say("nobody was told of that: it's tried again in a while");
