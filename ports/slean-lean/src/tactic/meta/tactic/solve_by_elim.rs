@@ -332,10 +332,7 @@ pub fn apply_tactics(
                 for g in goals.iter() {
                     let r = lean_obj::except::try_catch(
                         m,
-                        |m| {
-                            crate::tactic::meta::tactic::util::exports::infer_instance(m, g.clone())
-                                .map(|_| false)
-                        },
+                        |m| crate::meta::tactic_util::infer_instance(m, &g).map(|_| false),
                         |_, _| Ok(true),
                     )?;
                     if r {
@@ -552,8 +549,7 @@ pub fn solve_by_elim(
                         ))
                     },
                     |m| {
-                        let g =
-                            crate::tactic::meta::tactic::apply::exports::exfalso(m, gv[0].clone())?;
+                        let g = crate::meta::meta_tactic::apply::exfalso(m, &gv[0])?;
                         run(m, &cfg, &lemmas, &ctx, List::cons(g, List::nil()))
                     },
                     true,
@@ -639,9 +635,9 @@ fn elab_thunk(t: lean_types::init::prelude::Syntax) -> Obj {
 /// `liftM (mkConstWithFreshMVarLevels n)` as a `TermElabM Expr` thunk.
 fn const_thunk(n: Name) -> Obj {
     Closure::from_monadic_fn_with::<TermFamily>(vec![n.into_obj()], 0, |m, caps, _args| {
-        crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
+        crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(
             m.inner_mut(),
-            Name::from_obj(caps[0].take()),
+            &Name::from_obj(caps[0].take()),
         )
         .map(|e| e.into_obj())
         .map_err(|ex| ex.into_obj())

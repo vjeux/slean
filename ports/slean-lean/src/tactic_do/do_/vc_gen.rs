@@ -498,7 +498,7 @@ pub fn on_split(
         let res = crate::simp::types::exports::mk_congr_arg(meta(v), context, res)?;
         return crate::simp::types::exports::result_mk_eq_mpr_e(meta(v), res, prf);
     }
-    let rm = crate::meta::whnf::exports::reduce_matcher_q(meta(v), &e)?;
+    let rm = crate::meta::whnf::reduce_matcher_q(meta(v), &e)?;
     if let ReduceMatcherResultView::Reduced { val } = rm.view() {
         basic::burn_one(v);
         return on_wp_app(v, &mgoal_with_new_prog(goal, val), name);
@@ -1588,7 +1588,7 @@ pub fn elab_invariants(
                             "No invariant with label ",
                             crate::data::vocab::message_format::of_syntax(tag.clone()),
                             " ",
-                            crate::data::vocab::message::message_of_format(repr),
+                            crate::data::vocab::message::of_format(repr),
                             "."
                         ),
                     )?;

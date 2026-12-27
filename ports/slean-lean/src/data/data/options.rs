@@ -595,7 +595,9 @@ pub mod for_in {
         fn for_in_step(inst: Obj, f: Obj, init: Obj, t: Obj) -> Obj = "l_Std_DTreeMap_Internal_Impl_forInStep___redArg";
     }
 
-    fn for_in(inst_monad: Monad<Obj>, opts: &Options, init: Obj, f: Obj) -> Obj {
+    /// The instance's `forIn` (the private `_private_1`).
+    #[lean_obj::lean_export("Lean.Options.instForInProdNameDataValueOfMonad._private_1", erased = [0, 2], lends = [3], red_arg(x1, x3, x4, x5))]
+    pub fn for_in(inst_monad: Monad<Obj>, opts: &Options, init: Obj, f: Obj) -> Obj {
         let p = inst_monad.to_applicative().to_pure().pure().clone();
         let b = inst_monad.to_bind().bind().clone();
         let r = for_in_step(
@@ -611,11 +613,6 @@ pub mod for_in {
     #[lean_obj::lean_export("Lean.Options.instForInProdNameDataValueOfMonad", erased = [0], red_arg(x1))]
     pub fn inst_for_in(inst_monad: Monad<Obj>) -> lean_types::init::core::ForIn<Obj, Options> {
         Value::from_obj(lam_2_pap(inst_monad.into_obj()).into_obj())
-    }
-    /// The instance's `forIn` (the private `_private_1`).
-    #[lean_obj::lean_export("Lean.Options.instForInProdNameDataValueOfMonad._private_1", erased = [0, 2], red_arg(x1, x3, x4, x5))]
-    pub fn for_in_private_1(inst_monad: Monad<Obj>, opts: Options, init: Obj, f: Obj) -> Obj {
-        for_in(inst_monad, &opts, init, f)
     }
     /// The lambdas.
     pub mod lambdas {

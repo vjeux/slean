@@ -85,6 +85,7 @@ pub fn erase_code(pu: Purity, code: &Code, lctx: LCtx) -> LCtx {
 
 /// `LCtx.toLocalContext lctx pu`: params, then let declarations, then local functions, each map
 /// in its iteration order.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.toLocalContext", boxed, repr(x1 = u8))]
 pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
     let (params, lets, funs) = match pu {
         Purity::Pure => (
@@ -138,15 +139,4 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
         );
         crate::data::vocab::local_context::add_decl(r, ld)
     })
-}
-
-/// Port entries of `Lean.Compiler.LCNF.LCtx`.
-pub mod entries {
-    use super::*;
-
-    /// `LCtx.toLocalContext`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.toLocalContext", boxed, repr(x1 = u8))]
-    pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
-        super::to_local_context(lctx, pu)
-    }
 }

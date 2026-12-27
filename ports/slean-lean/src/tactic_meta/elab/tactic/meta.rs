@@ -15,6 +15,7 @@ type Res<T> = Result<T, Exception>;
 /// `runTactic mvarId tacticCode ctx s`: `tacticCode` run on `mvarId` (then the solved goals
 /// pruned) in `TermElabM` from `ctx` and `s`, synthesizing what it postpones; the goals left and
 /// the final term state.
+#[lean_obj::lean_export("Lean.Elab.runTactic", lends = [0, 1], boxed)]
 pub fn run_tactic(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -69,20 +70,4 @@ pub fn run_tactic(
         ctx,
         s,
     ))
-}
-
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Elab.runTactic", boxed)]
-    pub fn run_tactic(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        tactic_code: Syntax,
-        ctx: TermContext,
-        s: TermState,
-    ) -> Res<Prod<List<MVarId>, TermState>> {
-        super::run_tactic(m, &mvar_id, &tactic_code, ctx, s)
-    }
 }

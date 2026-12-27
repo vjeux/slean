@@ -424,7 +424,7 @@ fn mk_ne(g: &mut GoalM<'_>, a: &Expr, b: &Expr, a_ctor: &Expr, b_ctor: &Expr) ->
             };
             let false_expr = crate::sym::sym_m::get_false_expr(sym(g))?;
             let hf = crate::meta::app_builder::exports::mk_no_confusion(meta(g), false_expr, hf)?;
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 meta(g),
                 &LArray::from_vec(vec![hab]),
                 hf,

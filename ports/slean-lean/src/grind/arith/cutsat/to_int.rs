@@ -810,7 +810,7 @@ fn has_numeric_lo_hi(m: &mut ToIntM<'_, '_>) -> Res<bool> {
 /// symbolic cases).
 fn preprocess_wrapped(m: &mut ToIntM<'_, '_>, b: &Expr, b2: Expr, h: Expr) -> Res<(Expr, Expr)> {
     let r = crate::grind::simp::preprocess_impl(m.g, b2)?;
-    let proof = crate::simp::types::exports::result_get_proof(meta(m.g), r.clone())?;
+    let proof = crate::simp::types::result_get_proof(meta(m.g), &r)?;
     let h = crate::meta::app_builder::exports::mk_eq_trans(meta(m.g), h, proof)?;
     let b2 = r.expr().clone();
     let generation = crate::grind::goal_types::get_generation(m.g, b)?;
@@ -1126,6 +1126,7 @@ pub fn to_int_q(g: &mut GoalM<'_>, a: &Expr, ty: &Expr) -> Res<Option<(Expr, Exp
 }
 
 /// `isSupportedType type`: `Nat`, `Int`, and the types with a `ToInt` instance.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isSupportedType", lends = [0], boxed)]
 pub fn is_supported_type(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
     if lean_glue::instances::lean_expr_eqv(ty.obj(), nat_type().obj())
         || lean_glue::instances::lean_expr_eqv(ty.obj(), int_type().obj())
@@ -1198,11 +1199,6 @@ pub fn assert_to_int_bounds(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
     })
 }
 
-/// `isSupportedType`'s C entry signature (also `Arith.isSupportedType`'s callee).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isSupportedType", boxed)]
-pub fn entry_is_supported_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
-    is_supported_type(g, &ty)
-}
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

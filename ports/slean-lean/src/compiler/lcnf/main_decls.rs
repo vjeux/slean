@@ -79,16 +79,10 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     {
         return Ok(false);
     }
-    if crate::meta_match::match_::matcher_info::exports::is_matcher_core(
-        env.clone(),
-        decl_name.clone(),
-    ) {
+    if crate::meta_match::match_::matcher_info::is_matcher_core(&env, &decl_name) {
         return Ok(false);
     }
-    if crate::meta_match::match_::matcher_info::env_entries::is_matcher_like_core(
-        env.clone(),
-        decl_name.clone(),
-    ) {
+    if crate::meta_match::match_::matcher_info::is_matcher_like_core(&env, &decl_name) {
         return Ok(false);
     }
     if crate::core::aux_recursor::is_cases_on_like(env, decl_name.clone()) {
@@ -230,26 +224,6 @@ pub mod driver_entries {
     ) -> Res<()> {
         super::pass_manager_run(m, decl_names, base_opts)
     }
-
-    /// `main`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.main", boxed)]
-    pub fn main(
-        m: &mut CoreM<'_>,
-        decl_names: lean_obj::LArray<Name>,
-        base_opts: lean_types::lean::data::options::Options,
-    ) -> Res<()> {
-        super::main(m, decl_names, base_opts)
-    }
-
-    /// `resumeCompilation`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.resumeCompilation", boxed)]
-    pub fn resume_compilation(
-        m: &mut CoreM<'_>,
-        decl_name: Name,
-        base_opts: lean_types::lean::data::options::Options,
-    ) -> Res<()> {
-        super::resume_compilation(m, decl_name, base_opts)
-    }
 }
 
 lean_obj::import! {
@@ -260,6 +234,7 @@ lean_obj::import! {
 /// containing `declName` taken out of `postponedCompileDeclsExt` and compiled under its recorded
 /// options (`baseOpts` winning, `compiler.postponeCompile` off), its error prefixed with
 /// ``Failed to compile `declName` ``.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.resumeCompilation", boxed)]
 pub fn resume_compilation(
     m: &mut CoreM<'_>,
     decl_name: Name,
@@ -285,12 +260,12 @@ pub fn resume_compilation(
         let mode = to_env_ext.ctor().expect("EnvExtension").field(2).clone();
         lean_types::lean::environment::AsyncMode::from_obj(mode)
     };
-    let st: Obj = crate::env::env_extension::simple_get_state(
+    let st: Obj = crate::env::env_extension::simple_state_ref(
         lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(1)),
         ext,
-        m.env(),
+        &m.env(),
         &mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     );
     let map = TreeMap::<Name, PostponedCompileDecls>::from_obj(st);
     let Some(decls) = map.get(quick_cmp, &decl_name).cloned() else {
@@ -380,6 +355,7 @@ pub fn compiler_m_run<T>(
 
 /// `main declNames baseOpts` (src/Lean/Compiler/LCNF/Main.lean): `PassManager.run` in
 /// `CompilerM`, under a `Compiler` trace node `compiling: {declNames}`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.main", boxed)]
 pub fn main(
     m: &mut CoreM<'_>,
     decl_names: lean_obj::LArray<Name>,
@@ -513,7 +489,7 @@ fn profileit_compiler<T: lean_obj::Value>(
     use lean_obj::closure::Closure;
     use lean_types::monad::CompilerFamily;
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    if !crate::data::util::profile::get_profiler(opts.clone()) {
+    if !crate::data::util::profile::is_on(&opts) {
         return x(m);
     }
     let depth = PROFILE_ACTIONS_COMPILER.with(|s| {
@@ -823,8 +799,8 @@ fn run_body(
             continue;
         }
         resume_compilation(m.inner_mut(), fn_name.clone(), base_opts.clone())?;
-        if crate::compiler_ir::compiler::lcnf::public_decls_ext::entries::is_decl_public(
-            m.inner().env(),
+        if crate::compiler_ir::compiler::lcnf::public_decls_ext::is_decl_public(
+            &m.inner().env(),
             &fn_name,
         ) {
             continue;

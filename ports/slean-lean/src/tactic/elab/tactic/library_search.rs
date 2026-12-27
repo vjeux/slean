@@ -51,7 +51,7 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 
 /// `(e.instantiateMVars).headBeta` for the goal's value.
 fn mvar_value(m: &mut MetaM<'_>, mvar: &MVarId) -> Expr {
-    crate::data::vocab::expr2::head_beta(m.instantiate_mvars(Expr::mvar(mvar.clone())))
+    crate::data::vocab::expr2::head_beta(&m.instantiate_mvars(Expr::mvar(mvar.clone())))
 }
 
 fn with_mctx<T>(

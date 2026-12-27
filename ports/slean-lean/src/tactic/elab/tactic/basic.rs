@@ -111,6 +111,7 @@ pub fn throw_abort_tactic<T>() -> TacticResult<T> {
 }
 
 /// `done`: reports the unsolved goals (admitting them) and aborts when there are any.
+#[lean_obj::lean_export("Lean.Elab.Tactic.done", boxed)]
 pub fn done(t: &mut TacticM<'_>) -> TacticResult<()> {
     let gs = get_unsolved_goals(t);
     if matches!(gs.view(), ListView::Nil) {
@@ -644,7 +645,7 @@ fn profileit_tactic(
 ) -> TacticResult<()> {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
-    if !crate::data::util::profile::get_profiler(opts.clone()) {
+    if !crate::data::util::profile::is_on(&opts) {
         return x(t, &caps);
     }
     let action = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
@@ -1852,11 +1853,6 @@ pub mod exports {
     pub fn throw_no_goals_to_be_solved(t: &mut TacticM<'_>) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         super::throw_no_goals_to_be_solved(t)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.done", boxed)]
-    pub fn done(t: &mut TacticM<'_>) -> TacticResult<()> {
-        super::done(t)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.focus", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]

@@ -34,6 +34,7 @@ lean_obj::global! {
 
 /// `evalBoolItem item`: the item's cached boolean (with term information), else its value
 /// evaluated as a `Bool`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.evalBoolItem", lends = [0], boxed)]
 pub fn eval_bool_item(m: &mut TermM<'_>, item: &ConfigItem) -> R<bool> {
     if let Some(b) = item.bool_q().get().map(|b| {
         use lean_types::BoxedApi as _;
@@ -67,6 +68,7 @@ pub fn eval_bool_item(m: &mut TermM<'_>, item: &ConfigItem) -> R<bool> {
 
 /// `addConstInfo' ref projFn`: constant information for `projFn` when info trees are on and it
 /// exists.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.addConstInfo'", lends = [0, 1], boxed)]
 pub fn add_const_info_prime(m: &mut TermM<'_>, r: &Syntax, proj_fn: &Name) -> R<()> {
     use lean_types::lean::core_m::StateApi as _;
     if info_enabled(m) {
@@ -81,22 +83,6 @@ pub fn add_const_info_prime(m: &mut TermM<'_>, r: &Syntax, proj_fn: &Name) -> R<
         }
     }
     Ok(())
-}
-
-/// Port entries of the derived setters' helpers.
-pub mod entries {
-    use super::*;
-
-    /// `evalBoolItem`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.evalBoolItem", boxed)]
-    pub fn eval_bool_item(m: &mut TermM<'_>, item: ConfigItem) -> R<bool> {
-        super::eval_bool_item(m, &item)
-    }
-    /// `addConstInfo'`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.addConstInfo'", boxed)]
-    pub fn add_const_info_prime(m: &mut TermM<'_>, r: Syntax, proj_fn: Name) -> R<()> {
-        super::add_const_info_prime(m, &r, &proj_fn)
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -180,6 +166,9 @@ fn empty_trie() -> HandlerTrie {
 }
 
 /// `HandlerTrie.insert trie h key`: the handler installed at `key` (replacing one there).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insert"
+)]
 pub fn handler_trie_insert(trie: HandlerTrie, h: EvalConfigItemHandler, key: Name) -> HandlerTrie {
     let root = get_root(&key);
     if matches!(root.view(), NameView::Anonymous) {
@@ -210,6 +199,9 @@ pub fn handler_trie_insert(trie: HandlerTrie, h: EvalConfigItemHandler, key: Nam
 }
 
 /// `HandlerTrie.insertStruct trie key struct`: the structure for field completion at `key`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insertStruct"
+)]
 pub fn handler_trie_insert_struct(trie: HandlerTrie, key: Name, st: Name) -> HandlerTrie {
     let root = get_root(&key);
     if matches!(root.view(), NameView::Anonymous) {
@@ -475,7 +467,7 @@ fn trace(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
 
 fn bool_text(b: bool) -> MessageData {
     use lean_types::init::data::format::basic::Format;
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(if b {
+    crate::data::vocab::message::of_format(Format::text(LString::new(if b {
         "true"
     } else {
         "false"
@@ -591,7 +583,7 @@ fn visit_struct_body(
                 })?;
                 continue;
             }
-            let field_ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), proj)?;
+            let field_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), proj)?;
             let exact_handler_q = handler_trie_find_q(&trie, &key, Kind::Exact);
             let mut has_exact = exact_handler_q.as_ref().is_some_and(|(k2, _)| key == *k2);
             let has_wildcard = handler_trie_find_q(&trie, &key, Kind::Wildcard).is_some();
@@ -650,7 +642,7 @@ fn visit_struct_body(
                     use crate::meta::basic::MetaOps as _;
                     let ft = field_ty.clone();
                     m.inner_mut().with_reducible(|mm| {
-                        crate::meta::meta_basic::exports::is_expr_def_eq(mm, ft, bool_ty)
+                        crate::meta::meta_basic::is_expr_def_eq(mm, ft, bool_ty)
                     })?
                 };
                 if is_bool {
@@ -1565,24 +1557,6 @@ pub mod entries2 {
             Some((k, h)) => lean_types::Option::some(lean_types::Prod::new(k, h)),
             None => lean_types::Option::none(),
         }
-    }
-    /// `HandlerTrie.insert`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insert"
-    )]
-    pub fn handler_trie_insert(
-        trie: HandlerTrie,
-        h: EvalConfigItemHandler,
-        key: Name,
-    ) -> HandlerTrie {
-        super::handler_trie_insert(trie, h, key)
-    }
-    /// `HandlerTrie.insertStruct`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie.insertStruct"
-    )]
-    pub fn handler_trie_insert_struct(trie: HandlerTrie, key: Name, st: Name) -> HandlerTrie {
-        super::handler_trie_insert_struct(trie, key, st)
     }
     /// `defEvalConfigItem.checkStruct`.
     #[lean_obj::lean_export(

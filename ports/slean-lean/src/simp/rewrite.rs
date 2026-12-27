@@ -313,11 +313,8 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
                 .clone(),
         );
     }
-    let mvar = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-        m,
-        e,
-        Name::anonymous(),
-    )?;
+    let mvar =
+        crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(m, e, Name::anonymous())?;
     let ctx = crate::core::rt::core_m::copy_of(m.context());
     let keyed =
         crate::meta::imports::config_with_key_with_can_unfold_at_matcher_pred(ctx.keyed_config());
@@ -354,6 +351,7 @@ lean_obj::import! {
 
 /// `mkMethods s discharge? wellBehavedDischarge`: the default pre/post/dpre/dpost steps over the
 /// simprocs `s` (`pap`s of the compiled entries, as Lean builds them).
+#[lean_obj::lean_export("Lean.Meta.Simp.mkMethods", boxed)]
 pub fn mk_methods(
     s: SimprocsArray,
     discharge_q: Obj,
@@ -380,6 +378,7 @@ fn methods_of(
 }
 
 /// `mkDefaultMethodsCore simprocs`: `dischargeDefault?`, well behaved.
+#[lean_obj::lean_export("Lean.Meta.Simp.mkDefaultMethodsCore")]
 pub fn mk_default_methods_core(
     simprocs: SimprocsArray,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
@@ -388,6 +387,7 @@ pub fn mk_default_methods_core(
 
 /// `mkDefaultMethods`: the default methods over the `simp` simprocs, none when the `simprocs`
 /// option is off.
+#[lean_obj::lean_export("Lean.Meta.Simp.mkDefaultMethods", boxed)]
 pub fn mk_default_methods(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
 ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
@@ -521,26 +521,6 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Simp.mkMethods", boxed)]
-    pub fn mk_methods(
-        s: SimprocsArray,
-        discharge_q: Obj,
-        well_behaved_discharge: bool,
-    ) -> lean_types::lean::meta::tactic::simp::types::Methods {
-        super::mk_methods(s, discharge_q, well_behaved_discharge)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.mkDefaultMethodsCore")]
-    pub fn mk_default_methods_core(
-        simprocs: SimprocsArray,
-    ) -> lean_types::lean::meta::tactic::simp::types::Methods {
-        super::mk_default_methods_core(simprocs)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.mkDefaultMethods", boxed)]
-    pub fn mk_default_methods(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-    ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {
-        super::mk_default_methods(m)
-    }
     pub fn mk_seval_methods(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
     ) -> R<lean_types::lean::meta::tactic::simp::types::Methods> {

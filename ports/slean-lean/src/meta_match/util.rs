@@ -457,7 +457,7 @@ pub fn is_def_eq_guarded(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> R<bool> {
 
 /// `getLevel type`.
 pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
-    crate::meta::infer_type::exports::get_level(m, ty.clone())
+    crate::meta::infer_type::get_level(m, &ty)
 }
 
 /// `dependsOn e fvarId`.
@@ -509,7 +509,7 @@ pub fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
     if xs.is_empty() {
         return Ok(e);
     }
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         &larray(xs),
         e,
@@ -526,7 +526,7 @@ pub fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
     if xs.is_empty() {
         return Ok(e);
     }
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &larray(xs),
         e,
@@ -633,7 +633,7 @@ pub fn with_local_decl_d<T>(
 
 /// `s.apply e` for a free-variable substitution (`FVarSubst.apply`).
 pub fn subst_apply(s: &FVarSubst, e: &Expr) -> Expr {
-    crate::meta::meta_tactic::fvar_subst::exports::apply(s.clone(), e)
+    crate::meta::meta_tactic::fvar_subst::apply(&s, e)
 }
 
 /// `s.find? fvarId`.
@@ -645,7 +645,7 @@ pub fn subst_find(s: &FVarSubst, id: &FVarId) -> Option<Expr> {
 
 /// `s.get fvarId`.
 pub fn subst_get(s: &FVarSubst, id: &FVarId) -> Expr {
-    crate::meta::meta_tactic::fvar_subst::exports::get(s, id.clone())
+    crate::meta::meta_tactic::fvar_subst::get(s, &id)
 }
 
 /// `s.insert fvarId v`.
@@ -676,11 +676,7 @@ pub fn replace_fvar_id(e: &Expr, id: &FVarId, v: &Expr) -> Expr {
 
 /// `localDecl.replaceFVarId fvarId e`.
 pub fn local_decl_replace_fvar_id(d: &LocalDecl, id: &FVarId, v: &Expr) -> LocalDecl {
-    crate::data::vocab::local_context::odb_entries::local_decl_replace_fvar_id(
-        id.clone(),
-        v,
-        d.clone(),
-    )
+    crate::data::vocab::local_context::local_decl_replace_fvar_id(&id, v, d.clone())
 }
 
 /// `MessageData.ofConstName c`.

@@ -52,7 +52,7 @@ fn cat(
 
 fn nil() -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::nil())
+    crate::data::vocab::message::of_format(Format::nil())
 }
 
 /// `traceHint`: `.ofLazyM`, the hint to turn `trace.split.failure` on when it is off.
@@ -79,7 +79,7 @@ pub fn trace_hint() -> lean_types::lean::message::MessageData {
             Ok(r.into_obj())
         },
     );
-    crate::meta::basic_misc::exports::message_data_of_lazy_m(f.into_obj(), LArray::new())
+    crate::meta::basic_misc::message_data_of_lazy_m(f.into_obj(), LArray::new())
 }
 
 /// `mkCasesHint type`: `.ofLazyM`, the hint to use `cases` on a conjunction, pair or structure.
@@ -120,7 +120,7 @@ pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::mes
             Ok(r.into_obj())
         },
     );
-    crate::meta::basic_misc::exports::message_data_of_lazy_m(f.into_obj(), LArray::new())
+    crate::meta::basic_misc::message_data_of_lazy_m(f.into_obj(), LArray::new())
 }
 
 /// `throwCouldNotSplitGoal mvarId`.

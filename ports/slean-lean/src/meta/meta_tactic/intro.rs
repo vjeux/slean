@@ -197,6 +197,7 @@ pub fn mk_fresh_binder_name_for_tactic_core(
 }
 
 /// `mkFreshBinderNameForTactic binderName`.
+#[lean_obj::lean_export("Lean.Meta.mkFreshBinderNameForTactic", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn mk_fresh_binder_name_for_tactic(m: &mut MetaM<'_>, binder_name: Name) -> MetaResult<Name> {
     let hygienic = hygienic(m);
     let lctx = m.lctx().clone();
@@ -487,13 +488,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.MVarId.intros", boxed)]
     pub fn intros(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
         Ok(pair(super::intros(m, &mvar_id)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkFreshBinderNameForTactic", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn mk_fresh_binder_name_for_tactic(
-        m: &mut MetaM<'_>,
-        binder_name: Name,
-    ) -> MetaResult<Name> {
-        super::mk_fresh_binder_name_for_tactic(m, binder_name)
     }
 }

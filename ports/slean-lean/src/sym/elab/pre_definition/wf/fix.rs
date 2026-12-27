@@ -59,6 +59,10 @@ fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
 }
 
 /// `getLCtxId`: the last declaration of the local context.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId",
+    boxed
+)]
 pub fn get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
     let lctx = m.lctx().clone();
     if crate::data::vocab::local_context::is_empty(&lctx) {
@@ -411,7 +415,7 @@ impl Rec<'_> {
                 let ma2 = ma
                     .with_alts(LArray::from_vec(alts_new))
                     .with_discrs(LArray::from_vec(discrs_new));
-                Ok(crate::meta_match::match_::matcher_app::basic::exports::to_expr(ma2))
+                Ok(crate::meta_match::match_::matcher_app::basic::to_expr(&ma2))
             }
             _ => {
                 crate::elab::pre_definition::basic::ensure_no_rec_fn(
@@ -469,14 +473,11 @@ pub fn assign_subsumed(m: &mut MetaM<'_>, mvars: &[MVarId]) -> Res<Vec<MVarId>> 
             use lean_types::lean::metavar_context::MetavarDeclApi;
             let (keepi, keepj) = if eqv(d1.r#type(), d2.r#type()) {
                 let empty = LArray::from_vec(Vec::new());
-                if crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
-                    d1.lctx(),
-                    d2.lctx(),
-                    &empty,
-                ) {
+                if crate::data::vocab::local_context::is_sub_prefix_of(d1.lctx(), d2.lctx(), &empty)
+                {
                     crate::meta::imports::mvar_id_assign(m, mv2.clone(), Expr::mvar(mv1.clone()))?;
                     (true, false)
-                } else if crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
+                } else if crate::data::vocab::local_context::is_sub_prefix_of(
                     d2.lctx(),
                     d1.lctx(),
                     &empty,
@@ -642,15 +643,6 @@ pub fn lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> bool {
     crate::data::vocab::local_context::contains(&lctx, id)
 }
 
-/// `getLCtxId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.getLCtxId",
-    boxed
-)]
-pub fn entry_get_lctx_id(m: &mut MetaM<'_>) -> Res<FVarId> {
-    get_lctx_id(m)
-}
-
 /// `LCtxId.isValid lctxid`.
 #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.WF.Fix.0.Lean.Elab.WF.LCtxId.isValid", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_lctx_id_is_valid(m: &mut MetaM<'_>, id: &FVarId) -> Res<bool> {
@@ -695,7 +687,7 @@ fn refine_motive(
             let d = crate::data::vocab::expr2::replace_fvar(f_type, x.clone(), &get_bang(xs, 0));
             let ty = crate::env::core_m_ops::mk_arrow(m.inner_mut(), d, ty)?;
             let lam = mk_lambda_fvars(m, xs, ty.clone())?;
-            let lvl = crate::meta::infer_type::exports::get_level(m, ty)?;
+            let lvl = crate::meta::infer_type::get_level(m, &ty)?;
             Ok((lam, lvl))
         },
     )
@@ -753,8 +745,8 @@ pub fn process_sum_cases_on(
     };
     let minor_left = mk_minor_new(m, PSUM_INL.get(), get_bang(&args, 4))?;
     let minor_right = mk_minor_new(m, PSUM_INR.get(), get_bang(&args, 5))?;
-    let lu = crate::meta::infer_type::exports::get_level(m, alpha.clone())?;
-    let lv = crate::meta::infer_type::exports::get_level(m, beta.clone())?;
+    let lu = crate::meta::infer_type::get_level(m, &alpha)?;
+    let lv = crate::meta::infer_type::get_level(m, &beta)?;
     let c = Expr::r#const(
         PSUM_CASES_ON.get().clone(),
         lean_types::List::from_vec(vec![u, lu, lv]),
@@ -881,8 +873,8 @@ pub fn mk_fix(
                 &crate::sym::elab::pre_definition::util::get_fvar_local_decl(m, &x)?,
             );
             let alpha = m.infer_type(x.clone())?;
-            let u = crate::meta::infer_type::exports::get_level(m, alpha.clone())?;
-            let v = crate::meta::infer_type::exports::get_level(m, ty.clone())?;
+            let u = crate::meta::infer_type::get_level(m, &alpha)?;
+            let v = crate::meta::infer_type::get_level(m, &ty)?;
             let motive = mk_lambda_fvars(m, &[x], ty)?;
             let levels = lean_types::List::from_vec(vec![u, v]);
             if let Some(measure) = is_nat_lt_wf(m, &wf_rel)? {
@@ -1206,6 +1198,7 @@ fn solve_decreasing_goals_fn(
 /// recursive calls in `value` (its unassigned metavariables, the subsumed ones assigned), solved
 /// per function by its `decreasing_by` or the default `decreasing_tactic`, under
 /// `withoutExporting`.
+#[lean_obj::lean_export("Lean.Elab.WF.solveDecreasingGoals", boxed)]
 pub fn solve_decreasing_goals(
     m: &mut MetaM<'_>,
     fun_names: LArray<Name>,
@@ -1257,18 +1250,4 @@ pub fn solve_decreasing_goals(
         }
         Ok(m.instantiate_mvars(value.clone()))
     })
-}
-
-/// `solveDecreasingGoals`'s entry.
-#[lean_obj::lean_export("Lean.Elab.WF.solveDecreasingGoals", boxed)]
-pub fn entry_solve_decreasing_goals(
-    m: &mut MetaM<'_>,
-    fun_names: LArray<Name>,
-    args_packer: lean_types::lean::meta::args_packer::basic::ArgsPacker,
-    decr_tactics: LArray<
-        lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>,
-    >,
-    value: Expr,
-) -> Res<Expr> {
-    solve_decreasing_goals(m, fun_names, args_packer, decr_tactics, value)
 }

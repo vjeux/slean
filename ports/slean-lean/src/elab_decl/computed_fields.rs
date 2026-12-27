@@ -64,13 +64,13 @@ pub fn validate_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let ctx = m.ctx().clone();
     let val_id = crate::data::vocab::expr::fvar_id_bang(ctx.val());
     for cf in ctx.comp_field_vars().iter() {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), cf.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), cf.clone())?;
         if crate::data::vocab::expr2::contains_fvar(&ty, &val_id) {
             let msg = crate::m!(
                 "computed field ",
                 cf.clone(),
                 "'s type must not depend on value",
-                crate::data::vocab::message_format::indent_expr_port(ty)
+                crate::data::vocab::message_format::indent_expr(&ty)
             );
             return throw_error(m, msg);
         }
@@ -84,7 +84,7 @@ pub fn validate_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 "computed field ",
                 cf.clone(),
                 "'s type must not depend on indices",
-                crate::data::vocab::message_format::indent_expr_port(ty)
+                crate::data::vocab::message_format::indent_expr(&ty)
             );
             return throw_error(m, msg);
         }
@@ -140,14 +140,14 @@ pub fn get_computed_field_value(
     let val = match wf.get() {
         Some(wf_eqn) => {
             let f = crate::data::vocab::expr::get_app_fn(&val);
-            let value = crate::meta::level_params::exports::instantiate_level_params(
+            let value = crate::meta::level_params::instantiate(
                 wf_eqn.value(),
                 wf_eqn.level_params().clone(),
                 crate::data::vocab::expr::const_levels_bang(&f),
             );
             crate::data::vocab::expr::mk_app_n(value, &crate::data::vocab::expr::get_app_args(val))
         }
-        None => crate::meta::whnf::exports::unfold_definition(m, val)?,
+        None => crate::meta::whnf::unfold_definition(m, &val)?,
     };
     let ct = ctor_term.clone();
     let (pred, _scope_pred) = crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::MetaFamily>(
@@ -196,7 +196,7 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
     let mut ctors = Vec::new();
     for ctor in ind.ctors().iter() {
         let mm = m.inner_mut();
-        let ty = crate::meta::infer_type::exports::infer_type_imp(
+        let ty = crate::meta::infer_type::infer_type_imp(
             mm,
             crate::data::vocab::expr::mk_app_n(
                 crate::data::vocab::expr::mk_const(ctor.clone(), lparams.clone()),
@@ -222,7 +222,7 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
                 xs.extend(cfv.iter().cloned());
             }
             xs.extend(fields.iter().cloned());
-            crate::meta::binding::exports::mk_forall_fvars(
+            crate::meta::binding::mk_forall_fvars(
                 mm,
                 &LArray::from_vec(xs),
                 ret_ty,
@@ -274,7 +274,7 @@ fn set_implemented_by(m: &mut MetaM<'_>, decl_name: Name, imp_name: Name) -> R<(
         }
         ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
+            let msg = crate::data::vocab::message::of_format(Format::text(a0.clone()));
             throw_error(m, msg)
         }
         _ => unreachable!(),
@@ -321,7 +321,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let comp_fields = ctx.comp_fields().clone();
     for ctor in ind.ctors().iter() {
         let mm = m.inner_mut();
-        let ty = crate::meta::infer_type::exports::infer_type_imp(
+        let ty = crate::meta::infer_type::infer_type_imp(
             mm,
             crate::data::vocab::expr::mk_app_n(
                 crate::data::vocab::expr::mk_const(ctor.clone(), lparams.clone()),
@@ -354,7 +354,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 Ok(out)
             })?;
             let name = suffix(&ctor2, OVERRIDE_SUFFIX.get());
-            let ty = crate::meta::infer_type::exports::infer_type_imp(
+            let ty = crate::meta::infer_type::infer_type_imp(
                 mm,
                 crate::data::vocab::expr::mk_const(ctor2.clone(), lp.clone()),
             )?;
@@ -369,7 +369,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 &LArray::from_vec(impl_args),
             );
             let cast = mk_unsafe_cast_to(mm, ret_ty, impl_app)?;
-            let value = crate::meta::binding::exports::mk_lambda_fvars(
+            let value = crate::meta::binding::mk_lambda_fvars(
                 mm,
                 &LArray::from_vec(all_args),
                 cast,
@@ -408,7 +408,7 @@ names! {
 }
 
 fn lambda_f_vars(m: &mut MetaM<'_>, xs: Vec<Expr>, e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &LArray::from_vec(xs),
         e,
@@ -444,10 +444,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(name.clone());
     let cases_on = get_const_info_defn(m, cases_on_name.clone())?;
     let impl_name = suffix(&name, IMPL.get());
-    crate::meta_match::constructions::cases_on::exports::mk_cases_on(
-        m.inner_mut(),
-        impl_name.clone(),
-    )?;
+    crate::meta_match::constructions::cases_on::mk_cases_on(m.inner_mut(), &impl_name)?;
     let mm = m.inner_mut();
     let ty = crate::meta::basic_misc::exports::instantiate_forall(
         mm,
@@ -486,7 +483,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         )?;
         let (cm, ind2) = (const_motive.clone(), indices.clone());
         let motive = mm.with_ctx(&actx, move |mm| -> R<Expr> {
-            let mty = crate::meta::infer_type::exports::infer_type_imp(mm, cm.clone())?;
+            let mty = crate::meta::infer_type::infer_type_imp(mm, cm.clone())?;
             let (lctx2, mv) = crate::elab_decl::term::let_decl_ctx(
                 mm,
                 M_NAME.get().clone(),
@@ -505,7 +502,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
         let major_cast = mk_unsafe_cast_to(mm, major_impl_ty, major)?;
         let mut minors2 = Vec::new();
         for (minor, ctor) in minors.iter().zip(ctors.iter()) {
-            let mty = crate::meta::infer_type::exports::infer_type_imp(mm, minor.clone())?;
+            let mty = crate::meta::infer_type::infer_type_imp(mm, minor.clone())?;
             let (mctx, margs, _) = crate::elab_decl::term::forall_telescope_ctx(mm, mty, false)?;
             let (minor, ctor, cfv, cm) = (
                 minor.clone(),
@@ -636,7 +633,7 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
             let cases: Vec<Expr> = with_exporting_meta(mm, false, move |mm| {
                 let mut out = Vec::new();
                 for ctor in ctors2.iter() {
-                    let ty = crate::meta::infer_type::exports::infer_type_imp(
+                    let ty = crate::meta::infer_type::infer_type_imp(
                         mm,
                         crate::data::vocab::expr::mk_app_n(
                             crate::data::vocab::expr::mk_const(ctor.clone(), lp.clone()),
@@ -680,8 +677,8 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 .chain(indices.iter().cloned())
                 .chain(std::iter::once(val.clone()))
                 .collect();
-            let cf_ty = crate::meta::infer_type::exports::infer_type_imp(mm, cf.clone())?;
-            let ty = crate::meta::binding::exports::mk_forall_fvars(
+            let cf_ty = crate::meta::infer_type::infer_type_imp(mm, cf.clone())?;
+            let ty = crate::meta::binding::mk_forall_fvars(
                 mm,
                 &LArray::from_vec(piv.clone()),
                 cf_ty,
@@ -690,11 +687,11 @@ pub fn override_computed_fields(m: &mut ComputedFieldsM<'_>) -> R<()> {
                 true,
                 lean_types::lean::expr::BinderInfo::Implicit,
             )?;
-            let cf_ty = crate::meta::infer_type::exports::infer_type_imp(mm, cf.clone())?;
+            let cf_ty = crate::meta::infer_type::infer_type_imp(mm, cf.clone())?;
             let mut ix: Vec<Expr> = indices.iter().cloned().collect();
             ix.push(x_impl.clone());
             let motive = lambda_f_vars(mm, ix, cf_ty)?;
-            let x_ty = crate::meta::infer_type::exports::infer_type_imp(mm, x_impl.clone())?;
+            let x_ty = crate::meta::infer_type::infer_type_imp(mm, x_impl.clone())?;
             let cast = mk_unsafe_cast_to(mm, x_ty, val.clone())?;
             let mut opt_args: Vec<Expr> = params.iter().cloned().collect();
             opt_args.push(motive);
@@ -861,7 +858,7 @@ fn with_comp_field_vars(
     };
     let app =
         crate::meta::app_builder::exports::mk_app_m(m, field, LArray::from_vec(args.to_vec()))?;
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, app)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, app)?;
     let (ctx, x) = crate::elab_decl::term::local_decl_ctx(
         m,
         n,

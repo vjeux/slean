@@ -375,7 +375,7 @@ fn check_ambiguous_open<'a, M: OpenDeclM<'a>>(
     use lean_types::lean::data::open_decl::OpenDeclView;
     let opt = ambiguous_open::LINTER_AMBIGUOUS_OPEN.get();
     let lo = get_linter_options(m);
-    if !crate::elab::linter::entries::get_linter_value(opt, &lo) {
+    if !crate::elab::linter::init::get_linter_value(opt, &lo) {
         return Ok(());
     }
     let SyntaxView::Ident {

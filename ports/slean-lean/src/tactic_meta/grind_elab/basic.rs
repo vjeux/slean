@@ -98,6 +98,7 @@ pub fn save_state(t: &mut GrindTacticM<'_>) -> Res<SavedState> {
 }
 
 /// `SavedState.restore b restoreInfo`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.SavedState.restore", lends = [0], boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn saved_state_restore(
     t: &mut GrindTacticM<'_>,
     b: &SavedState,
@@ -106,16 +107,6 @@ pub fn saved_state_restore(
     TermOps::restore(term(t), b.term(), restore_info)?;
     set(t, b.tactic().clone());
     Ok(())
-}
-
-/// The export of `SavedState.restore` (the saved state owned).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.SavedState.restore", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_saved_state_restore(
-    t: &mut GrindTacticM<'_>,
-    b: SavedState,
-    restore_info: bool,
-) -> Res<()> {
-    saved_state_restore(t, &b, restore_info)
 }
 
 /// `mkTacticInfo mctxBefore goalsBefore stx`.
@@ -180,7 +171,7 @@ fn profileit(
     stx: Syntax,
     x: fn(&mut GrindTacticM<'_>, &Syntax) -> Res<()>,
 ) -> Res<()> {
-    if !crate::data::util::profile::get_profiler(opts.clone()) {
+    if !crate::data::util::profile::is_on(&opts) {
         return x(t, &stx);
     }
     let action = Closure::from_monadic_fn_with::<lean_types::monad::GrindTacticFamily>(
@@ -639,9 +630,9 @@ fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) ->
     if m.transparency() == mode {
         return k(g);
     }
-    let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let keyed = crate::meta::basic_state::config_with_key_set_transparency(
         lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
-        m.ctx().keyed_config().clone(),
+        &m.ctx().keyed_config(),
     );
     let ctx = m.ctx().clone().with_keyed_config(keyed);
     let mut g2 = g.map_inner(|gl| gl.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));

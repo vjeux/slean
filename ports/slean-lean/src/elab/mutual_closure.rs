@@ -233,9 +233,8 @@ pub fn pick_max_fvar_q(
     fvar_ids: &LArray<FVarId>,
 ) -> LOption<FVarId> {
     let index = |x: &FVarId| {
-        crate::data::vocab::local_context::index(&crate::data::vocab::local_context::get_bang(
-            lctx.clone(),
-            x.clone(),
+        crate::data::vocab::local_context::index(&crate::data::vocab::local_context::get_ref(
+            &lctx, &x,
         ))
     };
     // (each comparison asks for both, as Lean's does: one that isn't there is reported each time)
@@ -248,9 +247,9 @@ pub fn pick_max_fvar_q(
 #[lean_obj::lean_export("_private.Lean.Elab.MutualDef.0.Lean.Elab.Term.MutualClosure.preprocess", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn preprocess(m: &mut TermM<'_>, e: Expr) -> R<Expr> {
     let e = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m.inner_mut(), e)?;
-    crate::meta::check::exports::check(
+    crate::meta::check::check(
         m.inner_mut(),
-        e.clone(),
+        &e,
         lean_types::init::meta_types::TransparencyMode::from_repr(0),
     )?;
     Ok(e)
@@ -347,8 +346,7 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
             v.remove(i);
         }
         to_process = LArray::from_vec(v);
-        let local_decl =
-            crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id.clone())?;
+        let local_decl = crate::meta::meta_basic::fvar_id_get_decl(m.inner_mut(), &fvar_id)?;
         match local_decl.view() {
             LocalDeclView::Cdecl {
                 user_name,
@@ -408,10 +406,8 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
                         .new_local_decls
                         .drain(..)
                         .map(|d| {
-                            crate::data::vocab::local_context::odb_entries::local_decl_replace_fvar_id(
-                                fvar_id.clone(),
-                                &val,
-                                d,
+                            crate::data::vocab::local_context::local_decl_replace_fvar_id(
+                                &fvar_id, &val, d,
                             )
                         })
                         .collect();
@@ -419,10 +415,8 @@ fn mk_closure_for_aux(m: &mut TermM<'_>, st: &mut ClosureSt, to_process: LArray<
                         .local_decls
                         .drain(..)
                         .map(|d| {
-                            crate::data::vocab::local_context::odb_entries::local_decl_replace_fvar_id(
-                                fvar_id.clone(),
-                                &val,
-                                d,
+                            crate::data::vocab::local_context::local_decl_replace_fvar_id(
+                                &fvar_id, &val, d,
                             )
                         })
                         .collect();
@@ -499,9 +493,9 @@ pub fn mk_let_rec_closure_for(
             let decls: Vec<LocalDecl> = xs
                 .iter()
                 .map(|x| {
-                    crate::data::vocab::local_context::get_bang(
-                        lctx.clone(),
-                        crate::data::vocab::expr::fvar_id_bang(x),
+                    crate::data::vocab::local_context::get_ref(
+                        &lctx,
+                        &crate::data::vocab::expr::fvar_id_bang(x),
                     )
                 })
                 .collect();
@@ -738,7 +732,7 @@ pub fn push_let_recs(
             );
             let t = to_lift.r#type().clone();
             m.with_ctx(&ctx, move |m| {
-                let s = crate::meta::infer_type::exports::infer_type_imp(m, t)?;
+                let s = crate::meta::infer_type::infer_type_imp(m, t)?;
                 Ok(crate::data::vocab::expr::is_prop(&s))
             })
         };
@@ -845,14 +839,14 @@ pub fn main(
                 m,
                 &ctx,
                 move |m| {
-                    crate::meta::check::exports::check(
+                    crate::meta::check::check(
                         m.inner_mut(),
-                        t.r#type().clone(),
+                        &t.r#type(),
                         lean_types::init::meta_types::TransparencyMode::from_repr(0),
                     )?;
-                    crate::meta::check::exports::check(
+                    crate::meta::check::check(
                         m.inner_mut(),
-                        t.val().clone(),
+                        &t.val(),
                         lean_types::init::meta_types::TransparencyMode::from_repr(0),
                     )?;
                     let val = crate::meta::basic_misc::exports::instantiate_mvars_profiling(

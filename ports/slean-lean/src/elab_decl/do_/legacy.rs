@@ -243,7 +243,7 @@ pub fn extract_bind(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> R<Extr
             m,
             dm::msg(vec![
                 text("invalid `do` notation, expected type is not a monad application"),
-                crate::data::vocab::message_format::indent_expr_port(expected_type),
+                crate::data::vocab::message_format::indent_expr(&expected_type),
                 text(
                     "\nYou can use the `do` notation in pure code by writing `Id.run do` instead of `do`, where `Id` is the identity monad.",
                 ),
@@ -318,7 +318,7 @@ fn extract_bind_extract_q_r(
         if r.is_some() {
             return Ok(r);
         }
-        let type_new = crate::meta::whnf::exports::whnf_core(m, ty.clone())?;
+        let type_new = crate::meta::whnf::whnf_core(m, ty.clone())?;
         if !slean_leanobj::expr_eq::expr_eqv(&type_new, &ty) {
             ty = type_new;
             continue;
@@ -1294,7 +1294,7 @@ fn term_or_else<T>(
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,
     y: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
-    let s = crate::meta::basic_state::exports::save_state(m.inner_mut())?;
+    let s = crate::meta::basic_state::save_state(m.inner_mut())?;
     match x(m) {
         Ok(v) => Ok(v),
         Err(ex) => {
@@ -1303,7 +1303,7 @@ fn term_or_else<T>(
             {
                 Err(ex)
             } else {
-                crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), &s)?;
+                crate::meta::basic_state::saved_state_restore(m.inner_mut(), &s)?;
                 y(m)
             }
         }

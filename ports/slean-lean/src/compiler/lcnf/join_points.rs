@@ -1274,11 +1274,17 @@ pub mod finder_entries {
     }
 
     /// `removeCandidatesInArg a`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.removeCandidatesInArg", lends = [0], boxed
+    )]
     pub fn remove_candidates_in_arg(f: &mut JpFindM<'_>, a: &Arg) -> Res<()> {
         arg_for_fvar(a, &mut |x| erase_candidate(f, x.clone()))
     }
 
     /// `removeCandidatesInLetValue e`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.removeCandidatesInLetValue", lends = [0], boxed
+    )]
     pub fn remove_candidates_in_let_value(f: &mut JpFindM<'_>, e: &LetValue) -> Res<()> {
         let_value_for_fvar(e, &mut |x| erase_candidate(f, x.clone()))
     }
@@ -1290,24 +1296,6 @@ pub mod finder_entries {
     )]
     pub fn erase_candidate_entry(f: &mut JpFindM<'_>, fvar_id: &FVarId) -> Res<()> {
         erase_candidate(f, fvar_id.clone())
-    }
-
-    /// `removeCandidatesInArg a` (the export: owned).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.removeCandidatesInArg",
-        boxed
-    )]
-    pub fn remove_candidates_in_arg_entry(f: &mut JpFindM<'_>, a: Arg) -> Res<()> {
-        remove_candidates_in_arg(f, &a)
-    }
-
-    /// `removeCandidatesInLetValue e` (the export: owned).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointFinder.removeCandidatesInLetValue",
-        boxed
-    )]
-    pub fn remove_candidates_in_let_value_entry(f: &mut JpFindM<'_>, e: LetValue) -> Res<()> {
-        remove_candidates_in_let_value(f, &e)
     }
 
     /// `replace.go code`: this module's walk over the reader's map.
@@ -1452,6 +1440,9 @@ pub mod extender_entries {
     }
 
     /// `extendByIfNecessary fvar`.
+    #[lean_obj::lean_export(
+        "Lean.Compiler.LCNF.JoinPointContextExtender.extendByIfNecessary", lends = [0], boxed
+    )]
     pub fn extend_by_if_necessary(e: &mut JpExtendM<'_>, fvar: &FVarId) -> Res<()> {
         let Some(jp) = e.ctx().current_jp_q().get().cloned() else {
             return Ok(());
@@ -1474,16 +1465,11 @@ pub mod extender_entries {
         Ok(())
     }
 
-    /// `extendByIfNecessary fvar` (the export: the variable owned).
+    /// `mergeJpContextIfNecessary jp`.
     #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.JoinPointContextExtender.extendByIfNecessary",
+        "Lean.Compiler.LCNF.JoinPointContextExtender.mergeJpContextIfNecessary",
         boxed
     )]
-    pub fn extend_by_if_necessary_entry(e: &mut JpExtendM<'_>, fvar: FVarId) -> Res<()> {
-        extend_by_if_necessary(e, &fvar)
-    }
-
-    /// `mergeJpContextIfNecessary jp`.
     pub fn merge_jp_context_if_necessary(e: &mut JpExtendM<'_>, jp: &FVarId) -> Res<()> {
         if e.ctx().current_jp_q().get().is_none() {
             return Ok(());
@@ -1496,15 +1482,6 @@ pub mod extender_entries {
             extend_by_if_necessary(e, &f)?;
         }
         Ok(())
-    }
-
-    /// `mergeJpContextIfNecessary jp` (the export).
-    #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.JoinPointContextExtender.mergeJpContextIfNecessary",
-        boxed
-    )]
-    pub fn merge_jp_context_if_necessary_entry(e: &mut JpExtendM<'_>, jp: &FVarId) -> Res<()> {
-        merge_jp_context_if_necessary(e, jp)
     }
 
     fn fun_scope<R>(e: &mut JpExtendM<'_>, x: impl FnOnce(&mut JpExtendM<'_>) -> Res<R>) -> Res<R> {
@@ -1728,6 +1705,9 @@ pub mod common_args_entries {
     }
 
     /// `reduce.goAnalyzeFunDecl fn`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointCommonArgs.reduce.goAnalyzeFunDecl", lends = [0], boxed
+    )]
     pub fn go_analyze_fun_decl(a: &mut JpReduceAnalysisM<'_>, decl: &FunDecl) -> Res<()> {
         with_new_scope(a, |a| {
             for p in decl.params().iter() {
@@ -1735,15 +1715,6 @@ pub mod common_args_entries {
             }
             go_analyze(a, decl.value().clone())
         })
-    }
-
-    /// `reduce.goAnalyzeFunDecl fn` (the export: owned).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.JoinPoints.0.Lean.Compiler.LCNF.JoinPointCommonArgs.reduce.goAnalyzeFunDecl",
-        boxed
-    )]
-    pub fn go_analyze_fun_decl_entry(a: &mut JpReduceAnalysisM<'_>, decl: FunDecl) -> Res<()> {
-        go_analyze_fun_decl(a, &decl)
     }
 
     /// `reduce.goAnalyze code`.

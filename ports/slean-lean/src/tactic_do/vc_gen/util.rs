@@ -46,6 +46,7 @@ names! {
 
 /// `goal.replaceTargetDefEqFast targetNew`: `goal` assigned `@id goalType ?new`, `?new` a fresh
 /// synthetic opaque goal for the definitionally equal `targetNew` (as `Sym.Simp` updates a goal).
+#[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEqFast", lends = [0, 1], boxed)]
 pub fn replace_target_def_eq_fast(
     m: &mut MetaM<'_>,
     goal: &MVarId,
@@ -75,6 +76,7 @@ pub fn replace_target_def_eq_fast(
 }
 
 /// `rule.shareCommon`: the rule's pattern internalized into the `SymM` share table.
+#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.shareCommon", lends = [0], boxed)]
 pub fn backward_rule_share_common(
     s: &mut SymM<'_>,
     rule: &BackwardRule,
@@ -110,7 +112,7 @@ pub fn backward_rule_apply_checked(
         return Ok(r);
     }
     let original_type = get_type(meta_v(v), goal)?;
-    let normalized = crate::sym::sym_m::entry_unfold_reducible(meta_v(v), original_type.clone())?;
+    let normalized = crate::sym::sym_m::unfold_reducible(meta_v(v), original_type.clone())?;
     if calls::expr_eqv(&normalized, &original_type) {
         return Ok(r);
     }
@@ -195,10 +197,7 @@ pub fn intros_hygienic(
         for (i, nm) in binder_names.into_iter().enumerate() {
             let nm = overrides.get(i).cloned().unwrap_or(nm);
             names.push(
-                crate::tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
-                    meta_v(v),
-                    nm,
-                )?,
+                crate::meta::meta_tactic::intro::mk_fresh_binder_name_for_tactic(meta_v(v), nm)?,
             );
         }
         let r = crate::sym::intro::intros(sym_v(v), goal.clone(), &LArray::from_vec(names), true)?;
@@ -448,22 +447,6 @@ pub mod exports {
     ) -> MetaResult<lean_types::lean::meta::sym::simp::goal::SimpGoalResult> {
         crate::tactic_do::util::init();
         super::simp_goal_telescope(v, &goal)
-    }
-    #[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEqFast", boxed)]
-    pub fn replace_target_def_eq_fast(
-        m: &mut MetaM<'_>,
-        goal: MVarId,
-        target_new: Expr,
-    ) -> MetaResult<MVarId> {
-        super::replace_target_def_eq_fast(m, &goal, &target_new)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.shareCommon", boxed)]
-    pub fn backward_rule_share_common(
-        s: &mut SymM<'_>,
-        rule: BackwardRule,
-    ) -> MetaResult<BackwardRule> {
-        super::backward_rule_share_common(s, &rule)
     }
 
     #[lean_obj::lean_export(

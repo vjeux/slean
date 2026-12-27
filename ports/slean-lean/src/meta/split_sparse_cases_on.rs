@@ -33,7 +33,7 @@ fn usize_of(n: &Nat) -> usize {
 
 /// `rewriteGoalUsingEq goal eq symm`.
 pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: &MVarId, eq: &Expr, symm: bool) -> R<MVarId> {
-    let ty = crate::meta::tactic_util::exports::get_type(m, goal.clone())?;
+    let ty = crate::meta::tactic_util::get_type(m, &goal)?;
     let cfg = RewriteConfig::mk(
         TransparencyMode::Reducible,
         true,
@@ -48,9 +48,9 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: &MVarId, eq: &Expr, symm: 
         symm,
         cfg,
     )?;
-    crate::meta::meta_tactic::replace::exports::replace_target_eq(
+    crate::meta::meta_tactic::replace::replace_target_eq(
         m,
-        goal.clone(),
+        &goal,
         r.e_new().clone(),
         r.eq_proof().clone(),
     )
@@ -60,7 +60,7 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: &MVarId, eq: &Expr, symm: 
 fn unfold_target_lhs(m: &mut MetaM<'_>, goal: &MVarId) -> R<MVarId> {
     let f = Closure::from_monadic_fn::<MetaFamily>(1, |m, args| {
         let lhs = Expr::from_obj(args[0].clone());
-        crate::meta::whnf::exports::unfold_definition(m, lhs)
+        crate::meta::whnf::unfold_definition(m, &lhs)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     });
@@ -77,7 +77,7 @@ fn goal_sparse_cases_on(
     lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfo,
     Vec<Expr>,
 )> {
-    let ty = crate::meta::tactic_util::exports::get_type(m, goal.clone())?;
+    let ty = crate::meta::tactic_util::get_type(m, &goal)?;
     let Some(p) = crate::meta::match_util::exports::match_eq_heq_lhs_q(m, ty)?
         .get()
         .cloned()
@@ -105,11 +105,10 @@ fn goal_sparse_cases_on(
 
 /// The theorem `sparseCasesOn.else_eq` applied to `lhs`'s first `arity` arguments.
 fn else_eq_proof(m: &mut MetaM<'_>, match_decl_name: &Name, lhs: &Expr, arity: usize) -> R<Expr> {
-    let eq_name =
-        crate::meta_match::constructions::sparse_cases_on_eq::exports::get_sparse_cases_on_eq(
-            m,
-            match_decl_name.clone(),
-        )?;
+    let eq_name = crate::meta_match::constructions::sparse_cases_on_eq::get_sparse_cases_on_eq(
+        m,
+        &match_decl_name,
+    )?;
     let us = match lhs.get_app_fn().view() {
         ExprView::Const { us, .. } => us.clone(),
         _ => List::nil(),
@@ -214,7 +213,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                     );
                 };
                 let fvar_id = fvar_id.clone();
-                let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+                let subgoals = crate::tactic::meta::tactic::cases::exports::cases(
                     m,
                     mvar_id.clone(),
                     fvar_id,
@@ -236,7 +235,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                                 );
                                 return throw(m, msg);
                             }
-                            let ty = crate::meta::tactic_util::exports::get_type(m, g.clone())?;
+                            let ty = crate::meta::tactic_util::get_type(m, &g)?;
                             let Some(p) =
                                 crate::meta::match_util::exports::match_eq_heq_lhs_q(m, ty)?
                                     .get()

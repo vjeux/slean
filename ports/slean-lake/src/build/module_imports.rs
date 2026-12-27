@@ -2009,7 +2009,7 @@ fn ill_formed(
     e: &LString,
 ) -> crate::util::elog::Failed {
     let fmt = slean_lean::data::data::json::render(
-        lean_types::lean::data::json::basic::Json::cast_ref(data).clone(),
+        &lean_types::lean::data::json::basic::Json::cast_ref(data),
     );
     let text = slean_init::core_data::init::data::format::basic::pretty(
         fmt,

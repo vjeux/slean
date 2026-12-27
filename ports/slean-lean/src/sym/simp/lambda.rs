@@ -40,7 +40,7 @@ const IMPLICIT: u8 = 1;
 
 /// `mkForallFVars xs e` with its defaults.
 pub(crate) fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> Res<Expr> {
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         xs,
         e,
@@ -53,7 +53,7 @@ pub(crate) fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> 
 
 /// `mkLambdaFVars xs e` with its defaults.
 pub(crate) fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> Res<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         xs,
         e,
@@ -72,6 +72,9 @@ fn lam(n: &lean_types::init::prelude::Name, t: &Expr, b: Expr) -> Expr {
 
 /// `mkFunextFor xs β` (private): for `xs` the free variables `(x₁ : α₁) … (xₙ : αₙ)` and `β`
 /// over them, `∀ f g, (∀ x₁ … xₙ, f x₁ … xₙ = g x₁ … xₙ) → f = g` with its proof (by `Quot`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Lambda.0.Lean.Meta.Sym.Simp.mkFunextFor", lends = [0, 1], boxed
+)]
 pub fn mk_funext_for(m: &mut MetaM<'_>, xs: &LArray<Expr>, beta: &Expr) -> Res<Expr> {
     let ty = mk_forall_fvars(m, xs, beta.clone())?;
     let v = crate::meta::infer_type::get_level(m, beta)?;
@@ -245,15 +248,6 @@ fn get_funext(d: &mut SimpM<'_>, e: &Expr, xs: &LArray<Expr>, b: &Expr) -> Res<E
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpLambda", boxed)]
 pub fn simp_lambda(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_lambda_prime(d, &mut |d, b| simp(d, b), &e)
-}
-
-/// `mkFunextFor xs β` (the compiled signature's argument forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Lambda.0.Lean.Meta.Sym.Simp.mkFunextFor",
-    boxed
-)]
-pub fn entry_mk_funext_for(m: &mut MetaM<'_>, xs: LArray<Expr>, beta: Expr) -> Res<Expr> {
-    mk_funext_for(m, &xs, &beta)
 }
 
 /// `simpLambda' simpBody e` for a compiled `simpBody`.

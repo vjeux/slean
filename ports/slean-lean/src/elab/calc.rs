@@ -54,18 +54,18 @@ fn calc_relation(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 /// `getRelUniv r`: the universe of the relation's codomain sort.
 #[lean_obj::lean_export("_private.Lean.Elab.Calc.0.Lean.Elab.Term.getRelUniv", boxed)]
 pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::level::Level> {
-    let r_type = crate::meta::infer_type::exports::infer_type_imp(m, r)?;
+    let r_type = crate::meta::infer_type::infer_type_imp(m, r)?;
     let r_type2 = r_type.clone();
     // `forallTelescopeReducing rType fun _ sort => …` (MetaM's telescope).
     use crate::meta::basic::MetaOps as _;
     m.forall_telescope_reducing(r_type, false, false, move |m, _, sort| {
-        let s = crate::meta::whnf::exports::whnf_imp(m, sort)?;
+        let s = crate::meta::whnf::whnf_imp(m, sort)?;
         match s.view() {
             ExprView::Sort { u } => Ok(u.clone()),
             _ => {
                 let msg = MessageData::compose(
                     text("unexpected relation type"),
-                    crate::data::vocab::message_format::indent_expr_port(r_type2.clone()),
+                    crate::data::vocab::message_format::indent_expr(&r_type2),
                 );
                 crate::core::rt::monad_env::throw_error(m, msg)
             }
@@ -114,12 +114,12 @@ pub fn mk_calc_trans(
     };
     let u = get_rel_univ(m, r.clone())?;
     let v = get_rel_univ(m, s.clone())?;
-    let alpha = crate::meta::infer_type::exports::infer_type_imp(m, a.clone())?;
-    let beta = crate::meta::infer_type::exports::infer_type_imp(m, b.clone())?;
-    let gamma = crate::meta::infer_type::exports::infer_type_imp(m, c.clone())?;
-    let u1 = crate::meta::infer_type::exports::get_level(m, alpha.clone())?;
-    let u2 = crate::meta::infer_type::exports::get_level(m, beta.clone())?;
-    let u3 = crate::meta::infer_type::exports::get_level(m, gamma.clone())?;
+    let alpha = crate::meta::infer_type::infer_type_imp(m, a.clone())?;
+    let beta = crate::meta::infer_type::infer_type_imp(m, b.clone())?;
+    let gamma = crate::meta::infer_type::infer_type_imp(m, c.clone())?;
+    let u1 = crate::meta::infer_type::get_level(m, &alpha)?;
+    let u2 = crate::meta::infer_type::get_level(m, &beta)?;
+    let u3 = crate::meta::infer_type::get_level(m, &gamma)?;
     let w = crate::meta::meta_basic::exports::mk_fresh_level_mvar(m)?;
     let sort_w = crate::data::vocab::expr::mk_sort(w.clone());
     let arr = crate::env::core_m_ops::mk_arrow(m.inner_mut(), gamma.clone(), sort_w)?;
@@ -170,13 +170,13 @@ pub fn mk_calc_trans(
                     step,
                 ]),
             );
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m, result.clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m, result.clone())?;
             let ty = ::lean_obj::retype(crate::elab::app::instantiate_mvars_meta_spec(m, ty)?);
-            let result_type = crate::data::vocab::expr2::head_beta(ty);
+            let result_type = crate::data::vocab::expr2::head_beta(&ty);
             if calc_relation(&result_type).is_none() {
                 let msg = MessageData::compose(
                     text("invalid 'calc' step, step result is not a relation"),
-                    crate::data::vocab::message_format::indent_expr_port(result_type),
+                    crate::data::vocab::message_format::indent_expr(&result_type),
                 );
                 crate::core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
                 unreachable!("throwError returns no value");
@@ -186,7 +186,7 @@ pub fn mk_calc_trans(
         _ => {
             let msg = compose_all([
                 text("invalid 'calc' step, failed to synthesize `Trans` instance"),
-                crate::data::vocab::message_format::indent_expr_port(self_type),
+                crate::data::vocab::message_format::indent_expr(&self_type),
                 crate::lean_globals::lean::core_m::USE_DIAGNOSTIC_MSG
                     .get()
                     .clone(),
@@ -199,7 +199,7 @@ pub fn mk_calc_trans(
 
 /// `m!"{e} : {← inferType e}"` under `indentD`.
 fn typed_expr_msg(m: &mut MetaM<'_>, e: &Expr) -> Result<MessageData> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
     Ok(crate::data::vocab::message::indent_d(compose_all([
         crate::data::vocab::message_format::of_expr_port(e.clone()),
         text(" : "),
@@ -219,10 +219,7 @@ pub fn elab_calc_steps(
         let term_stx: Syntax = step.term().raw().clone();
         let stx = match &prev_rhs_q {
             Some(prev_rhs) => {
-                let ty = crate::meta::infer_type::exports::infer_type_imp(
-                    m.inner_mut(),
-                    prev_rhs.clone(),
-                )?;
+                let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), prev_rhs.clone())?;
                 annotate_first_hole_with_type(m, step.term().clone(), ty)?
                     .raw()
                     .clone()
@@ -233,13 +230,13 @@ pub fn elab_calc_steps(
         let Some((_, lhs, rhs)) = calc_relation(&ty) else {
             let msg = MessageData::compose(
                 text("invalid 'calc' step, relation expected"),
-                crate::data::vocab::message_format::indent_expr_port(ty),
+                crate::data::vocab::message_format::indent_expr(&ty),
             );
             crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, &term_stx, msg)?;
             unreachable!("throwErrorAt returns no value");
         };
         if let Some(prev_rhs) = &prev_rhs_q {
-            if !crate::meta::meta_basic::exports::is_expr_def_eq_guarded(
+            if !crate::meta::meta_basic::is_expr_def_eq_guarded(
                 m.inner_mut(),
                 lhs.clone(),
                 prev_rhs.clone(),
@@ -315,9 +312,9 @@ pub fn throw_calc_failure(
     expected_type: Expr,
     result: Expr,
 ) -> Result<Obj> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, result.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, result.clone())?;
     let ty = ::lean_obj::retype(crate::elab::app::instantiate_mvars_meta_spec(m, ty)?);
-    let result_type = crate::data::vocab::expr2::head_beta(ty);
+    let result_type = crate::data::vocab::expr2::head_beta(&ty);
     let Some((r, lhs, rhs)) = calc_relation(&result_type) else {
         return crate::core::rt::monad_env::panic_throw_default(unreachable_msg(
             "Lean.Elab.Term.throwCalcFailure",
@@ -326,21 +323,17 @@ pub fn throw_calc_failure(
         ));
     };
     if let Some((er, elhs, erhs)) = calc_relation(&expected_type) {
-        if crate::meta::meta_basic::exports::is_expr_def_eq_guarded(m, r, er)? {
+        if crate::meta::meta_basic::is_expr_def_eq_guarded(m, r, er)? {
             let mut failed = false;
             let ends = [(lhs, elhs, true), (rhs, erhs, false)];
             for (x, ex, is_left) in ends {
-                if crate::meta::meta_basic::exports::is_expr_def_eq_guarded(
-                    m,
-                    x.clone(),
-                    ex.clone(),
-                )? {
+                if crate::meta::meta_basic::is_expr_def_eq_guarded(m, x.clone(), ex.clone())? {
                     continue;
                 }
                 let p = crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, x, ex)?;
                 let (x, ex) = (p.fst().clone(), p.snd().clone());
-                let xt = crate::meta::infer_type::exports::infer_type_imp(m, x.clone())?;
-                let ext = crate::meta::infer_type::exports::infer_type_imp(m, ex.clone())?;
+                let xt = crate::meta::infer_type::infer_type_imp(m, x.clone())?;
+                let ext = crate::meta::infer_type::infer_type_imp(m, ex.clone())?;
                 let p = crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, xt, ext)?;
                 let (xt, ext) = (p.fst().clone(), p.snd().clone());
                 let side = if is_left {

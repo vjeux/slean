@@ -41,7 +41,7 @@ fn get_param_types(mut ty: &Expr) -> Vec<Expr> {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    crate::data::vocab::expr2::head_beta(e.clone())
+    crate::data::vocab::expr2::head_beta(&e)
 }
 
 fn instantiate1(e: &Expr, v: &Expr) -> Expr {
@@ -134,9 +134,9 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
             .get()
             .cloned()
     {
-        let ctor_type = crate::compiler::lcnf::base_types::entries::get_other_decl_base_type(
+        let ctor_type = crate::compiler::lcnf::base_types::get_other_decl_base_type(
             m,
-            info.ctor_name().clone(),
+            &info.ctor_name(),
             List::nil(),
         )?;
         let num_params = info
@@ -153,11 +153,8 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
         return to_mono_type(m, &field_ty);
     }
     let mut result = Expr::r#const(decl_name.clone(), List::nil());
-    let mut ty = crate::compiler::lcnf::base_types::entries::get_other_decl_base_type(
-        m,
-        decl_name.clone(),
-        us.clone(),
-    )?;
+    let mut ty =
+        crate::compiler::lcnf::base_types::get_other_decl_base_type(m, &decl_name, us.clone())?;
     if is_const_of(&ty, "lcErased") {
         return Ok(
             crate::lean_globals::lean::compiler::lcnf::types::ERASED_EXPR

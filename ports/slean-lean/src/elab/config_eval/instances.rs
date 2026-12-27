@@ -583,6 +583,7 @@ pub fn eval_bool_expr_core(e: &Expr) -> R<bool> {
 }
 
 /// `evalBoolExpr e`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalBoolExpr", lends = [0], boxed)]
 pub fn eval_bool_expr(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     with_whnf(m, e, of_type_msg(&["Bool"]), |_, e| eval_bool_expr_core(&e))
 }
@@ -604,11 +605,13 @@ pub fn eval_nat_expr_core(e: &Expr) -> R<Nat> {
 }
 
 /// `evalNatExpr e`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalNatExpr", lends = [0], boxed)]
 pub fn eval_nat_expr(m: &mut MetaM<'_>, e: &Expr) -> R<Nat> {
     with_whnf(m, e, of_type_msg(&["Nat"]), |_, e| eval_nat_expr_core(&e))
 }
 
 /// `evalIntExprCore e`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalIntExprCore", lends = [0], boxed)]
 pub fn eval_int_expr_core(m: &mut MetaM<'_>, e: &Expr) -> R<lean_obj::Int> {
     or_else_meta(
         m,
@@ -640,6 +643,7 @@ pub fn eval_int_expr_core(m: &mut MetaM<'_>, e: &Expr) -> R<lean_obj::Int> {
 }
 
 /// `evalIntExpr e`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalIntExpr", lends = [0], boxed)]
 pub fn eval_int_expr(m: &mut MetaM<'_>, e: &Expr) -> R<lean_obj::Int> {
     with_whnf(m, e, of_type_msg(&["Int"]), |m, e| {
         eval_int_expr_core(m, &e)
@@ -658,6 +662,7 @@ pub fn eval_string_expr_core(e: &Expr) -> R<LString> {
 }
 
 /// `evalStringExpr e`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalStringExpr", lends = [0], boxed)]
 pub fn eval_string_expr(m: &mut MetaM<'_>, e: &Expr) -> R<LString> {
     with_whnf(m, e, of_type_msg(&["String"]), |_, e| {
         eval_string_expr_core(&e)
@@ -673,6 +678,7 @@ pub fn eval_name_expr_core(e: &Expr) -> R<Name> {
 }
 
 /// `evalNameExpr e`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalNameExpr", lends = [0], boxed)]
 pub fn eval_name_expr(m: &mut MetaM<'_>, e: &Expr) -> R<Name> {
     with_whnf(m, e, of_type_msg(&["Lean", "Name"]), |_, e| {
         eval_name_expr_core(&e)
@@ -725,7 +731,7 @@ pub fn eval_list_expr(m: &mut MetaM<'_>, ev: &Obj, e: &Expr, did_whnf: bool) -> 
         if did_whnf {
             let msg = [
                 msg_str("Could not evaluate the expression"),
-                crate::data::vocab::message_format::indent_expr_port(e.clone()),
+                crate::data::vocab::message_format::indent_expr(&e),
                 of_type_msg(&["List"]),
             ]
             .into_iter()
@@ -733,7 +739,7 @@ pub fn eval_list_expr(m: &mut MetaM<'_>, ev: &Obj, e: &Expr, did_whnf: bool) -> 
             .unwrap();
             return crate::core::rt::monad_env::throw_error(m, msg);
         }
-        e = crate::meta::whnf::exports::whnf_imp(m, e)?;
+        e = crate::meta::whnf::whnf_imp(m, e)?;
         did_whnf = true;
     }
 }
@@ -825,11 +831,6 @@ pub mod expr_entries {
     pub fn eval_bool_expr_core(_m: &mut MetaM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<bool> {
         super::eval_bool_expr_core(e.borrow())
     }
-    /// `EvalExpr.evalBoolExpr`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalBoolExpr", boxed)]
-    pub fn eval_bool_expr(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::eval_bool_expr(m, &e)
-    }
     /// `EvalExpr.evalNatExprCore`.
     #[lean_obj::lean_export(
         "Lean.Elab.ConfigEval.EvalExpr.evalNatExprCore",
@@ -839,21 +840,6 @@ pub mod expr_entries {
     )]
     pub fn eval_nat_expr_core(_m: &mut MetaM<'_>, e: Expr) -> R<Nat> {
         super::eval_nat_expr_core(&e)
-    }
-    /// `EvalExpr.evalNatExpr`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalNatExpr", boxed)]
-    pub fn eval_nat_expr(m: &mut MetaM<'_>, e: Expr) -> R<Nat> {
-        super::eval_nat_expr(m, &e)
-    }
-    /// `EvalExpr.evalIntExprCore`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalIntExprCore", boxed)]
-    pub fn eval_int_expr_core(m: &mut MetaM<'_>, e: Expr) -> R<lean_obj::Int> {
-        super::eval_int_expr_core(m, &e)
-    }
-    /// `EvalExpr.evalIntExpr`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalIntExpr", boxed)]
-    pub fn eval_int_expr(m: &mut MetaM<'_>, e: Expr) -> R<lean_obj::Int> {
-        super::eval_int_expr(m, &e)
     }
     /// `EvalExpr.evalStringExprCore`.
     #[lean_obj::lean_export(
@@ -865,11 +851,6 @@ pub mod expr_entries {
     pub fn eval_string_expr_core(_m: &mut MetaM<'_>, e: Expr) -> R<LString> {
         super::eval_string_expr_core(&e)
     }
-    /// `EvalExpr.evalStringExpr`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalStringExpr", boxed)]
-    pub fn eval_string_expr(m: &mut MetaM<'_>, e: Expr) -> R<LString> {
-        super::eval_string_expr(m, &e)
-    }
     /// `EvalExpr.evalNameExprCore`.
     #[lean_obj::lean_export(
         "Lean.Elab.ConfigEval.EvalExpr.evalNameExprCore",
@@ -879,11 +860,6 @@ pub mod expr_entries {
     )]
     pub fn eval_name_expr_core(_m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name_expr_core(&e)
-    }
-    /// `EvalExpr.evalNameExpr`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalNameExpr", boxed)]
-    pub fn eval_name_expr(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
-        super::eval_name_expr(m, &e)
     }
     /// `EvalExpr.evalOptionExprCore` (`e` borrowed from v4.37, spec 036 FR4).
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalOptionExprCore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(x2 = "lean_types::lean::expr::Expr"))]
@@ -1037,6 +1013,10 @@ mod inst_values {
     }
 
     /// `instance : EvalTerm Bool`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalTerm.instBool",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn term_bool() -> EvalTerm<Obj> {
         term_inst(
             |m, s| eval_bool_stx(m, s).map(|(b, e)| (lean_types::Boxed::new(b).into_obj(), e)),
@@ -1044,6 +1024,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalTerm Nat`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalTerm.instNat",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn term_nat() -> EvalTerm<Obj> {
         term_inst(
             |m, s| eval_nat_stx(m, s).map(|(n, e)| (n.into_obj(), e)),
@@ -1051,6 +1035,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalTerm Int`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalTerm.instInt",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn term_int() -> EvalTerm<Obj> {
         term_inst(
             |m, s| eval_int_stx(m, s).map(|(n, e)| (n.into_obj(), e)),
@@ -1058,6 +1046,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalTerm String`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalTerm.instString",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn term_string() -> EvalTerm<Obj> {
         term_inst(
             |m, s| eval_string_stx(m, s).map(|(v, e)| (v.into_obj(), e)),
@@ -1065,6 +1057,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalTerm Name`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalTerm.instName",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn term_name() -> EvalTerm<Obj> {
         term_inst(
             |m, s| name_stx(m, s).map(|(n, e)| (n.into_obj(), e)),
@@ -1072,6 +1068,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalTerm DataValue`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalTerm.instDataValue",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn term_data_value() -> EvalTerm<Obj> {
         term_inst(
             eval_data_value_stx,
@@ -1097,18 +1097,22 @@ mod inst_values {
         EvalTerm::<Obj>::mk(ev.into_obj(), app0(c, ty))
     }
     /// `instance [EvalTerm α] : EvalTerm (Option α)`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instOption", erased = [0], red_arg(x1))]
     pub fn term_option(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
         term_container(inst, "Option", eval_option_stx)
     }
     /// `instance [EvalTerm α] : EvalTerm (List α)`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instList", erased = [0], red_arg(x1))]
     pub fn term_list(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
         term_container(inst, "List", eval_list_stx)
     }
     /// `instance [EvalTerm α] : EvalTerm (Array α)`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instArray", erased = [0], red_arg(x1))]
     pub fn term_array(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
         term_container(inst, "Array", eval_array_stx)
     }
     /// `instance [EvalTerm α] [EvalTerm α'] : EvalTerm (α × α')`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instProd", erased = [0, 1], red_arg(x2, x3))]
     pub fn term_prod(a: EvalTerm<Obj>, b: EvalTerm<Obj>) -> EvalTerm<Obj> {
         let (ta, tb) = (a.type_expr().clone(), b.type_expr().clone());
         let caps = vec![
@@ -1142,6 +1146,10 @@ mod inst_values {
     }
 
     /// `instance : EvalExpr Bool`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalExpr.instBool",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn expr_bool() -> EvalExpr<Obj> {
         expr_inst(
             |m, e| eval_bool_expr(m, e).map(|b| lean_types::Boxed::new(b).into_obj()),
@@ -1149,6 +1157,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalExpr Nat`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalExpr.instNat",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn expr_nat() -> EvalExpr<Obj> {
         expr_inst(
             |m, e| eval_nat_expr(m, e).map(|n| n.into_obj()),
@@ -1156,6 +1168,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalExpr Int`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalExpr.instInt",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn expr_int() -> EvalExpr<Obj> {
         expr_inst(
             |m, e| eval_int_expr(m, e).map(|n| n.into_obj()),
@@ -1163,6 +1179,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalExpr String`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalExpr.instString",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn expr_string() -> EvalExpr<Obj> {
         expr_inst(
             |m, e| eval_string_expr(m, e).map(|s| s.into_obj()),
@@ -1170,6 +1190,10 @@ mod inst_values {
         )
     }
     /// `instance : EvalExpr Name`.
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalExpr.instName",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn expr_name() -> EvalExpr<Obj> {
         expr_inst(
             |m, e| eval_name_expr(m, e).map(|n| n.into_obj()),
@@ -1180,10 +1204,15 @@ mod inst_values {
         )
     }
     /// `instance : EvalExpr DataValue` (no expected type: numerals would fail to elaborate).
+    #[lean_obj::lean_export(
+        "Lean.Elab.ConfigEval.EvalExpr.instDataValue",
+        module = "Lean.Elab.ConfigEval.Instances"
+    )]
     pub fn expr_data_value() -> EvalExpr<Obj> {
         expr_inst(eval_data_value_expr, lean_types::Option::none())
     }
     /// `instance [EvalExpr α] : EvalExpr (Array α)`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.instArray", erased = [0], red_arg(x1))]
     pub fn expr_array(inst: EvalExpr<Obj>) -> EvalExpr<Obj> {
         let caps = vec![inst.eval_expr().clone()];
         let ev = Closure::from_monadic_fn_with::<MetaFamily>(caps, 1, |m, caps, mut args| {
@@ -1201,114 +1230,9 @@ mod inst_values {
 
 /// Entries for the generated exports (`ports.txt`) of the instances above.
 pub mod inst_entries {
-    use super::inst_values as v;
-    use super::*;
-    use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalTerm};
 
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalTerm.instBool",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn term_bool() -> EvalTerm<Obj> {
-        v::term_bool()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalTerm.instNat",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn term_nat() -> EvalTerm<Obj> {
-        v::term_nat()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalTerm.instInt",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn term_int() -> EvalTerm<Obj> {
-        v::term_int()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalTerm.instString",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn term_string() -> EvalTerm<Obj> {
-        v::term_string()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalTerm.instName",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn term_name() -> EvalTerm<Obj> {
-        v::term_name()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalTerm.instDataValue",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn term_data_value() -> EvalTerm<Obj> {
-        v::term_data_value()
-    }
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instOption", erased = [0], red_arg(x1))]
-    pub fn term_option(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
-        v::term_option(inst)
-    }
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instList", erased = [0], red_arg(x1))]
-    pub fn term_list(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
-        v::term_list(inst)
-    }
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instArray", erased = [0], red_arg(x1))]
-    pub fn term_array(inst: EvalTerm<Obj>) -> EvalTerm<Obj> {
-        v::term_array(inst)
-    }
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.instProd", erased = [0, 1], red_arg(x2, x3))]
-    pub fn term_prod(a: EvalTerm<Obj>, b: EvalTerm<Obj>) -> EvalTerm<Obj> {
-        v::term_prod(a, b)
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalExpr.instBool",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn expr_bool() -> EvalExpr<Obj> {
-        v::expr_bool()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalExpr.instNat",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn expr_nat() -> EvalExpr<Obj> {
-        v::expr_nat()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalExpr.instInt",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn expr_int() -> EvalExpr<Obj> {
-        v::expr_int()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalExpr.instString",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn expr_string() -> EvalExpr<Obj> {
-        v::expr_string()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalExpr.instName",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn expr_name() -> EvalExpr<Obj> {
-        v::expr_name()
-    }
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalExpr.instDataValue",
-        module = "Lean.Elab.ConfigEval.Instances"
-    )]
-    pub fn expr_data_value() -> EvalExpr<Obj> {
-        v::expr_data_value()
-    }
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.instArray", erased = [0], red_arg(x1))]
-    pub fn expr_array(inst: EvalExpr<Obj>) -> EvalExpr<Obj> {
-        v::expr_array(inst)
-    }
+    use super::*;
+
     /// `EvalTerm.evalNameStx stx`.
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.evalNameStx", boxed)]
     pub fn eval_name_stx(

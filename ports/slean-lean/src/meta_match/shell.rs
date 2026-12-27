@@ -67,12 +67,14 @@ fn eprint(s: LString) -> IoResult<Obj> {
 // ----- the shell's defaults -----
 
 /// `defaultTrustLevel`: `Internal.getBelieverTrustLevel () + 1`.
-fn default_trust_level() -> u32 {
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultTrustLevel", module = "Lean.Shell")]
+pub fn default_trust_level() -> u32 {
     sh::get_believer_trust_level(unit()).wrapping_add(1)
 }
 
 /// `defaultNumThreads`: the hardware's concurrency if Lean is multithreaded, else `0`.
-fn default_num_threads() -> u32 {
+#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultNumThreads", module = "Lean.Shell")]
+pub fn default_num_threads() -> u32 {
     if sh::is_multi_thread(unit()) {
         lean_types::externs::init::system::platform::get_hardware_concurrency(unit())
     } else {
@@ -1135,18 +1137,6 @@ pub fn features_string() -> LString {
             "[]"
         },
     )
-}
-
-/// `defaultTrustLevel` (Shell.lean:207), as the module's constant.
-#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultTrustLevel", module = "Lean.Shell")]
-pub fn default_trust_level_const() -> u32 {
-    default_trust_level()
-}
-
-/// `defaultNumThreads` (Shell.lean:211), as the module's constant.
-#[lean_obj::lean_export("_private.Lean.Shell.0.Lean.defaultNumThreads", module = "Lean.Shell")]
-pub fn default_num_threads_const() -> u32 {
-    default_num_threads()
 }
 
 // ----- The module's option registrations (Shell.lean:184-191), whose defaults come from the

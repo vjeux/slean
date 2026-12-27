@@ -48,7 +48,7 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn get_dec_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
-    crate::meta::dec_level::exports::get_dec_level(m, ty.clone())
+    crate::meta::dec_level::get_dec_level(m, &ty)
 }
 
 /// `(mkLevelMax u u').normalize`.

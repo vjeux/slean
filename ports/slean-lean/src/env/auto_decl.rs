@@ -30,7 +30,7 @@ fn is_auto(env: &LeanEnvironment, decl: &Name) -> bool {
     {
         return true;
     }
-    if is_reserved_name(env.clone(), decl.clone()) {
+    if is_reserved_name(&env, &decl) {
         return true;
     }
     let NameView::Str { pre: n, str: s } = decl.view() else {

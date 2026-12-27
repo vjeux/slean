@@ -85,11 +85,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("declModifiers")),
         AliasValue::r#const(lean_parser_command_decl_modifiers_f_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("declModifiers")),
         AliasValue::r#const(
             lean_parser_command_decl_modifiers_f_parenthesizer_closure().into_obj(),
@@ -110,11 +110,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("nestedDeclModifiers")),
         AliasValue::r#const(lean_parser_command_decl_modifiers_t_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("nestedDeclModifiers")),
         AliasValue::r#const(
             lean_parser_command_decl_modifiers_t_parenthesizer_closure().into_obj(),
@@ -135,11 +135,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("declId")),
         AliasValue::r#const(lean_parser_command_decl_id_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("declId")),
         AliasValue::r#const(lean_parser_command_decl_id_parenthesizer_closure().into_obj()),
     )?;
@@ -158,11 +158,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("declSig")),
         AliasValue::r#const(lean_parser_command_decl_sig_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("declSig")),
         AliasValue::r#const(lean_parser_command_decl_sig_parenthesizer_closure().into_obj()),
     )?;
@@ -181,11 +181,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("declVal")),
         AliasValue::r#const(lean_parser_command_decl_val_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("declVal")),
         AliasValue::r#const(lean_parser_command_decl_val_parenthesizer_closure().into_obj()),
     )?;
@@ -204,11 +204,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("optDeclSig")),
         AliasValue::r#const(lean_parser_command_opt_decl_sig_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("optDeclSig")),
         AliasValue::r#const(lean_parser_command_opt_decl_sig_parenthesizer_closure().into_obj()),
     )?;
@@ -227,11 +227,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("openDecl")),
         AliasValue::r#const(lean_parser_command_open_decl_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("openDecl")),
         AliasValue::r#const(lean_parser_command_open_decl_parenthesizer_closure().into_obj()),
     )?;
@@ -250,11 +250,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("docComment")),
         AliasValue::r#const(lean_parser_command_doc_comment_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("docComment")),
         AliasValue::r#const(lean_parser_command_doc_comment_parenthesizer_closure().into_obj()),
     )?;
@@ -273,11 +273,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("plainDocComment")),
         AliasValue::r#const(lean_parser_command_plain_doc_comment_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("plainDocComment")),
         AliasValue::r#const(
             lean_parser_command_plain_doc_comment_parenthesizer_closure().into_obj(),
@@ -298,11 +298,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("visibility")),
         AliasValue::r#const(lean_parser_command_visibility_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("visibility")),
         AliasValue::r#const(lean_parser_command_visibility_parenthesizer_closure().into_obj()),
     )?;
@@ -321,11 +321,11 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("optionValue")),
         AliasValue::r#const(lean_parser_command_option_value_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("optionValue")),
         AliasValue::r#const(lean_parser_command_option_value_parenthesizer_closure().into_obj()),
     )?;

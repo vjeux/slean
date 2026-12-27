@@ -234,6 +234,7 @@ pub(crate) fn decl_pull_let_decls(
 }
 
 /// `Decl.pullInstances decl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.pullInstances", boxed)]
 pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let early = Early::of(m, &decl);
     decl_pull_let_decls(m, decl, &|m, let_decl, candidates| {
@@ -285,12 +286,6 @@ pub fn pull_instances() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
 /// Port entries of `Lean.Compiler.LCNF.PullLetDecls`.
 pub mod entries {
     use super::*;
-
-    /// `Decl.pullInstances`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.pullInstances", boxed)]
-    pub fn decl_pull_instances(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
-        super::decl_pull_instances(m, decl)
-    }
 
     fn fcmp(
         a: &lean_types::lean::expr::FVarId,

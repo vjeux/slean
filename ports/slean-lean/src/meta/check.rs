@@ -35,6 +35,7 @@ fn get_function_domain(
 }
 
 /// `checkApp f a`.
+#[lean_obj::lean_export("Lean.Meta.checkApp", lends = [0, 1], boxed)]
 pub fn check_app(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<()> {
     let e = Expr::app(f.clone(), a.clone());
     let mut kept = Kept::default();
@@ -51,6 +52,7 @@ pub fn check_proj(m: &mut MetaM<'_>, struct_name: &Name, idx: &Nat, e: &Expr) ->
 }
 
 /// `check e transparency`.
+#[lean_obj::lean_export("Lean.Meta.check", lends = [0], boxed, repr(x1 = u8))]
 pub fn check(m: &mut MetaM<'_>, e: &Expr, transparency: TransparencyMode) -> MetaResult<()> {
     let cls = C_CHECK.get().clone();
     let e2 = e.clone();
@@ -108,13 +110,13 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
     let arg_desc = if is_last {
         crate::m!(
             "last",
-            crate::data::vocab::message_format::indent_expr_port(a.clone()),
+            crate::data::vocab::message_format::indent_expr(&a),
             "\nargument "
         )
     } else {
         crate::m!(
             "argument",
-            crate::data::vocab::message_format::indent_expr_port(a.clone()),
+            crate::data::vocab::message_format::indent_expr(&a),
             "\n"
         )
     };
@@ -133,7 +135,7 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
             let a_type = m.infer_type(a.clone())?;
             let trailing = crate::m!(
                 "in the application",
-                crate::data::vocab::message_format::indent_expr_port(e.clone())
+                crate::data::vocab::message_format::indent_expr(&e)
             );
             let has_type_but_is_expected = mk_has_type_but_is_expected_msg(
                 m,
@@ -154,7 +156,7 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
                 "Application type mismatch: The ",
                 arg_desc2,
                 "is not of the expected type in the application",
-                crate::data::vocab::message_format::indent_expr_port(e)
+                crate::data::vocab::message_format::indent_expr(&e)
             ))
         },
     )?;
@@ -193,13 +195,10 @@ fn has_type_simple_msg(
     };
     let msg = compose(
         s2m("has type"),
-        crate::data::vocab::message_format::indent_expr_port(g.clone()),
+        crate::data::vocab::message_format::indent_expr(&g),
     );
     let msg = compose(msg, s2m("\nbut is expected to have type"));
-    let msg = compose(
-        msg,
-        crate::data::vocab::message_format::indent_expr_port(e.clone()),
-    );
+    let msg = compose(msg, crate::data::vocab::message_format::indent_expr(&e));
     compose(msg, trailing)
 }
 
@@ -207,6 +206,7 @@ fn has_type_simple_msg(
 /// When the types' types are defeq (guarded), the exposed types follow "has type"/"but is expected
 /// to have type"; otherwise their sorts follow too. Any non-runtime exception falls back to the
 /// first form. Then the unfolded-axioms note.
+#[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg._redArg._lam_0", via = "Lean.Meta.MetaM", owned_slots = [0, 1, 2, 3], boxed)]
 pub fn mk_has_type_lam_0(
     m: &mut MetaM<'_>,
     given: lean_obj::Obj,
@@ -243,12 +243,12 @@ pub fn mk_has_type_lam_0(
                 };
                 let msg = compose(
                     s2m("has type"),
-                    crate::data::vocab::message_format::indent_expr_port(g),
+                    crate::data::vocab::message_format::indent_expr(&g),
                 );
                 let msg = compose(msg, s2m("\nof sort"));
                 let msg = compose(msg, crate::data::vocab::message_inline::inline_expr(gt));
                 let msg = compose(msg, s2m("but is expected to have type"));
-                let msg = compose(msg, crate::data::vocab::message_format::indent_expr_port(e));
+                let msg = compose(msg, crate::data::vocab::message_format::indent_expr(&e));
                 let msg = compose(msg, s2m("\nof sort"));
                 Ok(compose(msg, tr))
             },
@@ -265,6 +265,7 @@ pub fn mk_has_type_lam_0(
 /// `mkHasTypeButIsExpectedMsg givenType expectedType trailing? trailingExprs`: a
 /// `MessageData.ofLazyM` over the expressions and the body above (`pap` of its boxed form, as the
 /// compiled code builds it).
+#[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg", boxed, red_arg(x0, x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn mk_has_type_but_is_expected_msg(
     m: &mut MetaM<'_>,
     given: Expr,
@@ -363,7 +364,7 @@ pub fn mk_unfold_axioms_note(
         if blocked.is_empty() {
             return Ok(None);
         }
-        let line = crate::data::vocab::message::message_of_format(
+        let line = crate::data::vocab::message::of_format(
             <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line(),
         );
         let joined = crate::data::vocab::message::message_join_sep(
@@ -441,7 +442,7 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
         (ExprView::Mdata { expr: a1, .. }, _) => {
             let (a1, b) = expose_diff_visit(m, a1.clone(), b.clone())?;
             Ok((
-                crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(a.clone(), a1),
+                crate::data::vocab::expr_odb::update_mdata_bang_impl(a.clone(), a1),
                 b,
             ))
         }
@@ -449,7 +450,7 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
             let (a, b1) = expose_diff_visit(m, a.clone(), b1.clone())?;
             Ok((
                 a,
-                crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(b.clone(), b1),
+                crate::data::vocab::expr_odb::update_mdata_bang_impl(b.clone(), b1),
             ))
         }
         (ExprView::Const { decl_name: nm, .. }, ExprView::Const { decl_name: nm2, .. }) => {
@@ -479,8 +480,8 @@ fn expose_diff_visit_core(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Ex
             }
             let (a1, b1) = expose_diff_visit(m, a1.clone(), b1.clone())?;
             Ok((
-                crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(a.clone(), a1),
-                crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(b.clone(), b1),
+                crate::data::vocab::expr_odb::update_proj_bang_impl(a.clone(), a1),
+                crate::data::vocab::expr_odb::update_proj_bang_impl(b.clone(), b1),
             ))
         }
         (ExprView::App { .. }, ExprView::App { .. }) => expose_diff_app(m, a.clone(), b.clone()),
@@ -718,6 +719,7 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
 /// current environment and local context; a kernel error is thrown with its message.
 /// (`instantiateExprMVars` and `instantiateMVars` run the same `lean_instantiate_expr_mvars`;
 /// the latter only skips it for a term without metavariables, which it returns unchanged.)
+#[lean_obj::lean_export("Lean.Meta.checkWithKernel", boxed)]
 pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
     let e = m.instantiate_mvars(e);
     let lctx = m.lctx().clone();
@@ -775,32 +777,6 @@ pub fn throw_let_type_mismatch<T>(
 /// The compiled entries.
 pub mod exports {
 
-    /// `checkWithKernel e`.
-    #[lean_obj::lean_export("Lean.Meta.checkWithKernel", boxed)]
-    pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
-        super::check_with_kernel(m, e)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg._redArg._lam_0", via = "Lean.Meta.MetaM", owned_slots = [0, 1, 2, 3], boxed)]
-    pub fn mk_has_type_lam_0(
-        m: &mut MetaM<'_>,
-        given: lean_obj::Obj,
-        expected: lean_obj::Obj,
-        trailing: &lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::mk_has_type_lam_0(m, given, expected, trailing)
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkHasTypeButIsExpectedMsg", boxed, red_arg(x0, x1, x2, x3 borrowed, void), red_arg_boxed)]
-    pub fn mk_has_type_but_is_expected_msg(
-        m: &mut MetaM<'_>,
-        given: Expr,
-        expected: Expr,
-        trailing: lean_types::Option<crate::core::rt::message::MessageData>,
-        trailing_exprs: &lean_obj::LArray<Expr>,
-    ) -> MetaResult<crate::core::rt::message::MessageData> {
-        super::mk_has_type_but_is_expected_msg(m, given, expected, trailing, trailing_exprs)
-    }
-
     pub fn add_pp_explicit_to_expose_diff(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -820,21 +796,9 @@ pub mod exports {
 
     use super::*;
 
-    /// `Lean.Meta.check`.
-    #[lean_obj::lean_export("Lean.Meta.check", boxed, repr(x1 = u8))]
-    pub fn check(m: &mut MetaM<'_>, e: Expr, transparency: TransparencyMode) -> MetaResult<()> {
-        super::check(m, &e, transparency)
-    }
-
     /// `Lean.Meta.isTypeCorrect`.
     pub fn is_type_correct(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_type_correct(m, &e)
-    }
-
-    /// `Lean.Meta.checkApp`.
-    #[lean_obj::lean_export("Lean.Meta.checkApp", boxed)]
-    pub fn check_app(m: &mut MetaM<'_>, f: Expr, a: Expr) -> MetaResult<()> {
-        super::check_app(m, &f, &a)
     }
 
     /// `Lean.Meta.checkProj`.

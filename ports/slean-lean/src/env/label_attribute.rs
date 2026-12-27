@@ -129,7 +129,7 @@ pub fn mk_label_attr_lam_2(
     let ext = ScopedExt::from_obj(ext);
     let env = m.with_state(|s| s.env().clone());
     let mode = async_mode(&ext);
-    let s = sx::get_state(Inhabited::<Obj>::cast_ref(inst), &ext, env, &mode);
+    let s = sx::state_ref(Inhabited::<Obj>::cast_ref(inst), &ext, &env, &mode);
     let f = mk_label_attr_lam_1_pap(s, decl_name).into_obj();
     m.modify_env(|env| sx::modify_state(ext, env, f));
     Ok(Obj::boxed(0))
@@ -232,10 +232,10 @@ pub fn labelled(m: &mut CoreM<'_>, attr_name: Name) -> Result<LArray<Name>, Exce
     };
     let ext = ScopedExt::from_obj(ext);
     let mode = async_mode(&ext);
-    Ok(LArray::from_obj(sx::get_state(
+    Ok(LArray::from_obj(sx::state_ref(
         &inhabited_array(),
         &ext,
-        env,
+        &env,
         &mode,
     )))
 }

@@ -195,17 +195,6 @@ pub fn simple_get_entries(
     s.fst().clone()
 }
 
-/// `SimplePersistentEnvExtension.getState ext env asyncMode asyncDecl`.
-#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.getState", erased = [0, 1], boxed, red_arg(x2, x3 borrowed, x4, x5 borrowed, x6), red_arg_boxed)]
-pub fn simple_get_state(
-    inst: Inhabited<Obj>,
-    ext: &Obj,
-    environment: LeanEnvironment,
-    mode: &AsyncMode,
-    decl: Name,
-) -> Obj {
-    simple_state_ref(inst, ext, &environment, mode, &decl)
-}
 /// spec 031 FR99: `SimplePersistentEnvExtension.getState` for a caller that reads the state at the
 /// declaration `decl` only (a map keyed by declaration names, as `Match.Extension.getMatcherInfo?`
 /// reads it): recorded as a read of that key, not of the whole state.
@@ -223,7 +212,8 @@ pub fn simple_get_state_keyed(
 }
 /// `SimplePersistentEnvExtension.getState` on a borrowed environment (see
 /// `environment::persistent_state_ref`).
-pub(crate) fn simple_state_ref(
+#[lean_obj::lean_export("Lean.SimplePersistentEnvExtension.getState", erased = [0, 1], lends = [4, 6], boxed, red_arg(x2, x3 borrowed, x4, x5 borrowed, x6), red_arg_boxed)]
+pub fn simple_state_ref(
     inst: Inhabited<Obj>,
     ext: &Obj,
     environment: &LeanEnvironment,

@@ -1772,7 +1772,7 @@ pub fn resolve_artifact_output(
             resolve_artifact_in(&mut m, a0.clone(), &service, &scope, exe)
         }
         ExceptView::Error { a0 } => {
-            let fmt = slean_lean::data::data::json::render(data);
+            let fmt = slean_lean::data::data::json::render(&data);
             let text = slean_init::core_data::init::data::format::basic::pretty(
                 fmt,
                 &Nat::from_u64(80),

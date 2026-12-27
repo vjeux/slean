@@ -117,10 +117,12 @@ pub fn update_let_e_bang(e: Expr, t: Expr, v: Expr, b: Expr) -> Expr {
         _ => expr_panic("Lean.Expr.updateLetE!", 1964, 27, "let expression expected"),
     }
 }
-fn update_fn_u(e: &Expr, g: &Expr) -> Expr {
+/// `Expr.updateFn e g`: the head of the application replaced by `g`.
+#[lean_obj::lean_export("Lean.Expr.updateFn", lends = [0], boxed)]
+pub fn update_fn(e: &Expr, g: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, arg } => {
-            let f2 = update_fn_u(r#fn, g);
+            let f2 = update_fn(r#fn, g);
             if same(r#fn, &f2) {
                 e.clone()
             } else {
@@ -130,12 +132,9 @@ fn update_fn_u(e: &Expr, g: &Expr) -> Expr {
         _ => g.clone(),
     }
 }
-/// `Expr.updateFn e g`: the head of the application replaced by `g`.
-#[lean_obj::lean_export("Lean.Expr.updateFn", boxed)]
-pub fn update_fn(e: Expr, g: &Expr) -> Expr {
-    update_fn_u(&e, g)
-}
-fn eta_u(e: &Expr) -> Expr {
+/// `Expr.eta e`: `fun x => f x` to `f`, recursively in the body.
+#[lean_obj::lean_export("Lean.Expr.eta", lends = [0])]
+pub fn eta(e: &Expr) -> Expr {
     match e.view() {
         ExprView::Lam {
             binder_type,
@@ -143,7 +142,7 @@ fn eta_u(e: &Expr) -> Expr {
             binder_info,
             ..
         } => {
-            let b2 = eta_u(body);
+            let b2 = eta(body);
             if let ExprView::App { r#fn, arg } = b2.view() {
                 if matches!(arg.view(), ExprView::Bvar { de_bruijn_index } if de_bruijn_index.is_zero())
                     && !slean_leanobj::loose_bvars::has_loose_bvar_at(r#fn, &nat(0))
@@ -155,11 +154,6 @@ fn eta_u(e: &Expr) -> Expr {
         }
         _ => e.clone(),
     }
-}
-/// `Expr.eta e`: `fun x => f x` to `f`, recursively in the body.
-#[lean_obj::lean_export("Lean.Expr.eta")]
-pub fn eta(e: Expr) -> Expr {
-    eta_u(&e)
 }
 /// `Expr.sizeWithoutSharing e`.
 #[lean_obj::lean_export("Lean.Expr.sizeWithoutSharing", boxed)]

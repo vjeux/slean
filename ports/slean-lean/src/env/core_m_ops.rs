@@ -411,7 +411,7 @@ pub fn mk_snapshot_q(
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
         let pos = crate::data::data::position::to_position(cold.file_map().clone(), &p);
-        let data = crate::data::vocab::message::message_of_format(Format::text(output));
+        let data = crate::data::vocab::message::of_format(Format::text(output));
         let msg = BaseMessage::mk(
             cold.file_name().clone(),
             pos,
@@ -804,10 +804,8 @@ pub fn wrap_async(
 pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Exception> {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     Ok(
-        crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::from_obj(
-            desc,
-        )))
-        .into_obj(),
+        crate::data::vocab::message::of_format(Format::text(lean_obj::LString::from_obj(desc)))
+            .into_obj(),
     )
 }
 
@@ -1246,9 +1244,9 @@ pub fn throw_max_heartbeat(
         String::new()
     };
     let c = MessageData::compose;
-    let limit = crate::data::vocab::message::message_of_format(Format::text(
-        lean_obj::LString::new(&max.div(&Nat::small(1000)).to_string()),
-    ));
+    let limit = crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(
+        &max.div(&Nat::small(1000)).to_string(),
+    )));
     let set_option = c(
         c(
             s("Use `set_option "),

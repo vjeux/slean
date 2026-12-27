@@ -226,7 +226,7 @@ impl Places {
             return Ok(());
         }
         let ty = crate::compiler::lcnf::infer_type::infer_const_type(m, ctor, &List::nil())?;
-        let given = crate::data::vocab::expr::get_app_args(head_beta(of.clone()));
+        let given = crate::data::vocab::expr::get_app_args(head_beta(&of));
         let args = given
             .iter()
             .map(|a| Arg::r#type(a.clone()))
@@ -300,7 +300,7 @@ impl Places {
         args: &LArray<Arg>,
     ) -> Res<()> {
         for arg in args.iter() {
-            ty = head_beta(ty);
+            ty = head_beta(&ty);
             let ExprView::ForallE {
                 binder_type, body, ..
             } = ty.view()
@@ -334,7 +334,7 @@ fn type_of(m: &mut CompilerM<'_>, x: &FVarId) -> Res<Expr> {
 
 /// Whether `ty` is the type `name`, applied.
 fn is_of(ty: &Expr, name: &Name) -> bool {
-    let ty = head_beta(ty.clone());
+    let ty = head_beta(&ty);
     let f = crate::data::vocab::expr::get_app_fn(&ty);
     matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == name)
 }
@@ -352,7 +352,7 @@ fn follows(ty: &Expr, own: &Expr) -> bool {
     if eqv_types(ty, own) {
         return true;
     }
-    let (ty, own) = (head_beta(ty.clone()), head_beta(own.clone()));
+    let (ty, own) = (head_beta(&ty), head_beta(&own));
     match (ty.view(), own.view()) {
         _ if is_any(&ty) => !is_erased(&own),
         (ExprView::Const { decl_name: a, .. }, ExprView::Const { decl_name: b, .. }) => {

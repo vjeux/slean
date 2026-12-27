@@ -51,7 +51,10 @@ fn mk_aux_decl(m: &mut MetaM<'_>, name: &Name, value: Expr, ty: Expr) -> Res<()>
 names! { COMPILER_EXTRACT_CLOSED = "compiler.extract_closed"; }
 
 /// `mkAuxDecl name value type` in `CoreM`.
-fn mk_aux_decl_core(
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl", lends = [0], boxed
+)]
+pub fn mk_aux_decl_core(
     c: &mut lean_types::monad::CoreM<'_>,
     name: &Name,
     value: Expr,
@@ -81,23 +84,12 @@ fn mk_aux_decl_core(
     )
 }
 
-/// `mkAuxDecl name value type`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl",
-    boxed
-)]
-pub fn entry_mk_aux_decl(
-    c: &mut lean_types::monad::CoreM<'_>,
-    name: Name,
-    value: Expr,
-    ty: Expr,
-) -> Res<()> {
-    mk_aux_decl_core(c, &name, value, ty)
-}
-
 /// `LratCert.toReflectionProof cert ctx reflectionResult` (private): the expression and the
 /// certificate as auxiliary definitions, and `unsat_of_verifyBVExpr_eq_true` over the native
 /// evaluation of `verifyBVExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof", lends = [0, 1, 2], boxed
+)]
 pub fn to_reflection_proof(
     m: &mut MetaM<'_>,
     cert: &LString,
@@ -207,20 +199,6 @@ pub fn lrat_checker(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `LratCert.toReflectionProof cert ctx reflectionResult`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof",
-    boxed
-)]
-pub fn entry_to_reflection_proof(
-    m: &mut MetaM<'_>,
-    cert: LString,
-    ctx: TacticContext,
-    rr: ReflectionResult,
-) -> Res<Expr> {
-    to_reflection_proof(m, &cert, &ctx, &rr)
-}
-
 /// `lratChecker ctx goal reflectionResult atomsAssignment`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratChecker", boxed, red_arg(x0, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_lrat_checker(
@@ -301,6 +279,7 @@ fn flat_dimacs(aig: &impl slean_sat::aig::Nodes, out: slean_sat::aig::Fanin) -> 
 ///
 /// The AIG and the CNF are slean-sat's (spec 028 FR9), node for node and clause for clause Std's. Lean's
 /// own AIG is built only to be drawn (`graphviz`).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratBitblaster", lends = [0, 1, 2], boxed)]
 pub fn lrat_bitblaster(
     m: &mut MetaM<'_>,
     ctx: &TacticContext,
@@ -419,16 +398,4 @@ fn lift_io<T>(
         let s = slean_init::system::init::system::io_error::to_string(e);
         Exception::error(m.inner_mut().ref_(), of_text(s.as_str()))
     })
-}
-
-/// `lratBitblaster ctx goal reflectionResult atomsAssignment`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratBitblaster", boxed)]
-pub fn entry_lrat_bitblaster(
-    m: &mut MetaM<'_>,
-    ctx: TacticContext,
-    goal: MVarId,
-    rr: ReflectionResult,
-    atoms: &AtomsAssignment,
-) -> Res<Except<CounterExample, Obj>> {
-    lrat_bitblaster(m, &ctx, &goal, &rr, atoms)
 }

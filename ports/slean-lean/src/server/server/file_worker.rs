@@ -416,7 +416,7 @@ pub fn handle_stale_dependency(
         Range::mk(pos(0, 0), pos(1, 0)),
         LOption::some(Range::mk(
             pos(0, 0),
-            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &end),
+            crate::data::data::lsp_utf16::utf8_to_lsp(&text, &end),
         )),
         LOption::some(lean_types::Boxed::new(DiagnosticSeverity::Information)),
         LOption::none(),
@@ -2209,7 +2209,7 @@ pub fn init_and_run_worker_write_error_diag(
         Range::mk(pos(0, 0), pos(1, 0)),
         LOption::some(Range::mk(
             pos(0, 0),
-            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, &end),
+            crate::data::data::lsp_utf16::utf8_to_lsp(&text, &end),
         )),
         LOption::some(lean_types::Boxed::new(DiagnosticSeverity::Error)),
         LOption::none(),
@@ -2793,7 +2793,7 @@ pub mod setup {
             let end = lean_types::init::prelude::PosRaw::mk(Nat::small(
                 text_source(&text).as_str().len(),
             ));
-            let end_pos = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, &end);
+            let end_pos = crate::data::data::lsp_utf16::utf8_to_lsp(&text, &end);
             let zero = Position::mk(Nat::small(0), Nat::small(0));
             let d = DiagnosticWith::mk(
                 Range::mk(zero.clone(), Position::mk(Nat::small(1), Nat::small(0))),

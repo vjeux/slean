@@ -43,6 +43,7 @@ fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod
 }
 
 /// `getAllLints env`: each imported module with the lints its build recorded.
+#[lean_obj::lean_export("Lean.Linter.getAllLints", boxed)]
 pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
     all_module_entries(env, LINT_LOG_EXT.get())
 }
@@ -50,6 +51,7 @@ pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntr
 /// `recordLints fileMap env commandLints`: each command's linter messages (those whose data
 /// `isLinterMessage` with a non-anonymous kind), serialized and added to `lintLogExt` with the
 /// position of the command's declaration range (tactic-meta track).
+#[lean_obj::lean_export("Lean.Linter.recordLints", world, boxed, reads = file)]
 pub fn record_lints(
     file_map: &lean_types::lean::data::position::FileMap,
     env: LeanEnvironment,
@@ -89,7 +91,7 @@ pub fn record_lints(
             v
         });
         for m in msgs.iter() {
-            if !crate::elab::linter::init::tag_entries::is_linter_message(m.data().clone()) {
+            if !crate::elab::linter::init::is_linter_message(&m.data()) {
                 continue;
             }
             let kind = crate::data::vocab::message::kind(m.data());
@@ -114,32 +116,6 @@ pub fn record_lints(
         }
     }
     env
-}
-
-/// Port entries of `Lean.Linter.PersistentLintLog`.
-pub mod entries {
-    use super::*;
-
-    /// `recordLints fileMap env commandLints` (`BaseIO`).
-    #[lean_obj::lean_export("Lean.Linter.recordLints", world, boxed, reads = file)]
-    pub fn record_lints(
-        file_map: &lean_types::lean::data::position::FileMap,
-        env: LeanEnvironment,
-        command_lints: &LArray<
-            Prod<
-                lean_types::Option<lean_types::init::prelude::Syntax>,
-                lean_types::lean::message::MessageLog,
-            >,
-        >,
-    ) -> LeanEnvironment {
-        super::record_lints(file_map, env, command_lints)
-    }
-
-    /// `getAllLints`.
-    #[lean_obj::lean_export("Lean.Linter.getAllLints", boxed)]
-    pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
-        super::get_all_lints(env)
-    }
 }
 
 /// The descriptor both extensions of the module register (`registerPersistentEnvExtension

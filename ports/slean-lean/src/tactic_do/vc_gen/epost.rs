@@ -223,9 +223,9 @@ pub fn replace_epost_head_bot_q(
             acc,
         ],
     );
-    let g = crate::tactic::meta::tactic::replace::exports::replace_target_eq(
+    let g = crate::meta::meta_tactic::replace::replace_target_eq(
         s.inner_mut(),
-        goal.clone(),
+        &goal,
         Expr::app(rel_pre, cur_bot),
         eq_proof,
     )?;

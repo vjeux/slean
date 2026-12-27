@@ -39,6 +39,7 @@ pub fn mon_shares_var(mut m1: &Mon, mut m2: &Mon) -> bool {
 }
 
 /// `Mon.lcm m₁ m₂`: the least common multiple.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.lcm", lends = [0, 1])]
 pub fn mon_lcm(m1: &Mon, m2: &Mon) -> Mon {
     match (m1.view(), m2.view()) {
         (MonView::Unit, _) => m2.clone(),
@@ -80,6 +81,7 @@ pub fn mon_divides(mut m1: &Mon, mut m2: &Mon) -> bool {
 }
 
 /// `Mon.div m₁ m₂`: `m₁ / m₂`, given that `m₂` divides `m₁`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.div", lends = [0, 1])]
 pub fn mon_div(m1: &Mon, m2: &Mon) -> Mon {
     match (m1.view(), m2.view()) {
         (_, MonView::Unit) => m1.clone(),
@@ -119,6 +121,7 @@ pub fn mon_coprime(mut m1: &Mon, mut m2: &Mon) -> bool {
 }
 
 /// `Poly.mulConst' p k char?`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConst'", lends = [2], boxed)]
 pub fn poly_mul_const_c(p: Poly, k: &Int, char: &LOption<Nat>) -> Poly {
     match char.get() {
         Some(c) => {
@@ -129,6 +132,7 @@ pub fn poly_mul_const_c(p: Poly, k: &Int, char: &LOption<Nat>) -> Poly {
 }
 
 /// `Poly.mulMon' p k m char?`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMon'", lends = [3], boxed)]
 pub fn poly_mul_mon_c(p: Poly, k: &Int, m: Mon, char: &LOption<Nat>) -> Poly {
     match char.get() {
         Some(c) => {
@@ -139,6 +143,7 @@ pub fn poly_mul_mon_c(p: Poly, k: &Int, m: Mon, char: &LOption<Nat>) -> Poly {
 }
 
 /// `Poly.combine' p₁ p₂ char?`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine'", lends = [2])]
 pub fn poly_combine_c(p1: Poly, p2: Poly, char: &LOption<Nat>) -> Poly {
     match char.get() {
         Some(c) => {
@@ -149,6 +154,7 @@ pub fn poly_combine_c(p1: Poly, p2: Poly, char: &LOption<Nat>) -> Poly {
 }
 
 /// `Poly.spol p₁ p₂ char?`: the S-polynomial of `p₁` and `p₂` and the factors applied to them.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.spol", lends = [0, 1, 2])]
 pub fn poly_spol(p1: &Poly, p2: &Poly, char: &LOption<Nat>) -> SPolResult {
     let (
         PolyView::Add {
@@ -356,6 +362,7 @@ pub fn poly_max_degree_of_go(x: &Nat, p: &Poly, max: Nat) -> Nat {
 }
 
 /// `Power.toExpr pw`: `x` or `x ^ k`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.toExpr", lends = [0])]
 pub fn power_to_expr(pw: &Power) -> Expr {
     let var = Expr::var(pw.x().clone());
     if *pw.k() == nat(1) {
@@ -366,6 +373,7 @@ pub fn power_to_expr(pw: &Power) -> Expr {
 }
 
 /// `Mon.toExpr m`: the product of the powers, left-nested, or `1`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.toExpr", lends = [0])]
 pub fn mon_to_expr(m: &Mon) -> Expr {
     let MonView::Mult { p: pw, mut m } = m.view() else {
         return Expr::num(int(1));
@@ -379,7 +387,9 @@ pub fn mon_to_expr(m: &Mon) -> Expr {
 }
 
 /// `Poly.toExpr.goTerm k m`: `m` or `k * m`.
-fn term_to_expr(k: &Int, m: &Mon) -> Expr {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.goTerm", lends = [0, 1])]
+pub fn term_to_expr(k: &Int, m: &Mon) -> Expr {
     if *k == int(1) {
         mon_to_expr(m)
     } else {
@@ -388,6 +398,7 @@ fn term_to_expr(k: &Int, m: &Mon) -> Expr {
 }
 
 /// `Poly.toExpr p`: the sum of the terms, left-nested, the constant last unless it is `0`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr", lends = [0])]
 pub fn poly_to_expr(p: &Poly) -> Expr {
     let (ts, c) = terms(p);
     let Some(((k, m), rest)) = ts.split_first() else {
@@ -402,53 +413,6 @@ pub fn poly_to_expr(p: &Poly) -> Expr {
     } else {
         Expr::add(acc, Expr::num(c.clone()))
     }
-}
-
-// ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value.
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.lcm")]
-pub fn entry_mon_lcm(m1: Mon, m2: Mon) -> Mon {
-    mon_lcm(&m1, &m2)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.div")]
-pub fn entry_mon_div(m1: Mon, m2: Mon) -> Mon {
-    mon_div(&m1, &m2)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulConst'", boxed)]
-pub fn entry_poly_mul_const_c(p: Poly, k: &Int, char: LOption<Nat>) -> Poly {
-    poly_mul_const_c(p, k, &char)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.mulMon'", boxed)]
-pub fn entry_poly_mul_mon_c(p: Poly, k: &Int, m: Mon, char: LOption<Nat>) -> Poly {
-    poly_mul_mon_c(p, k, m, &char)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.combine'")]
-pub fn entry_poly_combine_c(p1: Poly, p2: Poly, char: LOption<Nat>) -> Poly {
-    poly_combine_c(p1, p2, &char)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.spol")]
-pub fn entry_poly_spol(p1: Poly, p2: Poly, char: LOption<Nat>) -> SPolResult {
-    poly_spol(&p1, &p2, &char)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Power.toExpr")]
-pub fn entry_power_to_expr(pw: Power) -> Expr {
-    power_to_expr(&pw)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.toExpr")]
-pub fn entry_mon_to_expr(m: Mon) -> Expr {
-    mon_to_expr(&m)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toExpr")]
-pub fn entry_poly_to_expr(p: Poly) -> Expr {
-    poly_to_expr(&p)
 }
 
 // ----- The `where` helpers' entries.
@@ -478,14 +442,6 @@ pub fn mon_to_expr_go(m: Mon, acc: Expr) -> Expr {
         };
         m = next;
     }
-}
-
-/// `Poly.toExpr.goTerm k m`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.goTerm"
-)]
-pub fn poly_to_expr_go_term(k: Int, m: Mon) -> Expr {
-    term_to_expr(&k, &m)
 }
 
 /// `Poly.toExpr.go p acc`: `acc` plus the terms of `p`, left-nested, the constant last unless it

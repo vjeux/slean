@@ -105,7 +105,7 @@ pub fn mk_cbv_theorem_from_const(
             let app = crate::meta::imports::mk_app_n(val.clone(), &LArray::from_vec(xs.to_vec()));
             let symm = calls::mk_eq_symm(m, app)?;
             let inv_val = calls::mk_lambda_fvars(m, xs, symm)?;
-            thm_decl_name = crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
+            thm_decl_name = crate::tactic_meta::meta::tactic::aux_lemma::mk_aux_lemma(
                 m,
                 level_params.clone(),
                 inv_type,

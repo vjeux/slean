@@ -39,6 +39,7 @@ pub fn init() {
 }
 
 /// `mvarId.assert name type val`: `Ctx ⊢ target` to `Ctx ⊢ type → target` (`val : type`).
+#[lean_obj::lean_export("Lean.MVarId.assert", lends = [0], boxed)]
 pub fn assert(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -74,6 +75,7 @@ pub fn note(
 }
 
 /// `mvarId.define name type val`: `Ctx ⊢ target` to `Ctx ⊢ let name : type := val; target`.
+#[lean_obj::lean_export("Lean.MVarId.define", lends = [0], boxed)]
 pub fn define(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -329,17 +331,6 @@ pub mod exports {
         Ok(Prod::new(LArray::from_vec(fvars), g))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.assert", boxed)]
-    pub fn assert(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        name: Name,
-        ty: Expr,
-        val: Expr,
-    ) -> MetaResult<MVarId> {
-        super::assert(m, &mvar_id, name, ty, val)
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.note", boxed)]
     pub fn note(
         m: &mut MetaM<'_>,
@@ -350,17 +341,6 @@ pub mod exports {
     ) -> MetaResult<Prod<FVarId, MVarId>> {
         let (f, g) = super::note(m, &g, h, v, t.get().cloned())?;
         Ok(Prod::new(f, g))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.define", boxed)]
-    pub fn define(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        name: Name,
-        ty: Expr,
-        val: Expr,
-    ) -> MetaResult<MVarId> {
-        super::define(m, &mvar_id, name, ty, val)
     }
 
     pub fn assert_ext(

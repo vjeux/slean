@@ -230,7 +230,7 @@ fn elab_wf_rel_body(
     use lean_types::lean::expr::ExprApi;
     use lean_types::lean::meta::args_packer::basic::ArgsPackerApi;
     let alpha = arg_type.clone();
-    let u = crate::meta::infer_type::exports::get_level(m.inner_mut(), alpha.clone())?;
+    let u = crate::meta::infer_type::get_level(m.inner_mut(), &alpha)?;
     let names: Vec<Name> = decl_names.iter().cloned().collect();
     let var_namess: Vec<Vec<Name>> = args_packer
         .var_namess()
@@ -250,7 +250,7 @@ fn elab_wf_rel_body(
         &arities,
         &tms,
     )?;
-    let v = crate::meta::infer_type::exports::get_level(m.inner_mut(), beta.clone())?;
+    let v = crate::meta::infer_type::get_level(m.inner_mut(), &beta)?;
     let perms: Vec<LArray<lean_types::Option<Nat>>> =
         fixed_param_perms.perms().iter().cloned().collect();
     let mut fns = Vec::with_capacity(tms.len());

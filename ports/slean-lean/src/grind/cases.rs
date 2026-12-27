@@ -169,7 +169,7 @@ fn is_simple_fvar(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     let ExprView::Fvar { fvar_id } = e.view() else {
         return Ok(false);
     };
-    let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id.clone())?;
+    let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)?;
     // `LocalContext.numIndices` is `decls.size`; Nat subtraction saturates.
     let num_indices = slean_rt::containers::PersistentArrayExt::size(m.lctx().decls());
     if crate::data::vocab::local_context::index(&decl) == num_indices.sub(&Nat::small(1)) {
@@ -216,7 +216,7 @@ fn cases_k(
     );
     let mut recursor_type = infer_type(m, recursor.clone())?;
     let mut mvar_ids_new = Vec::new();
-    let n_minors = crate::meta::recursor_info::exports::num_minors(info)
+    let n_minors = crate::meta::recursor_info::num_minors(info)
         .to_small()
         .unwrap_or(0);
     for idx in 1..=n_minors {
@@ -263,7 +263,7 @@ fn cases_k(
 pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        let tag = crate::meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
+        let tag = crate::meta::tactic_util::get_tag(m, &mvar_id)?;
         let t = infer_type(m, e.clone())?;
         let ty = whnf(m, t)?;
         let throw_inductive_expected = |m: &mut MetaM<'_>| -> Res<List<MVarId>> {
@@ -293,7 +293,7 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
         let cases_on = Name::str(decl_name, lean_obj::LString::new("casesOn"));
         let info =
             crate::meta::recursor_info::exports::mk_recursor_info(m, cases_on, LOption::none())?;
-        if crate::meta::recursor_info::exports::num_indices(&info) > Nat::small(0) {
+        if crate::meta::recursor_info::num_indices(&info) > Nat::small(0) {
             let s = crate::tactic::meta::tactic::cases::exports::generalize_indices_prime(
                 m,
                 mvar_id.clone(),
@@ -312,13 +312,7 @@ pub fn cases(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<List<MVarId>> {
         }
         let x = crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), X.get().clone())?;
         let new_id = if is_proof(m, e.clone())? {
-            crate::meta::meta_tactic::assert::exports::assert(
-                m,
-                mvar_id.clone(),
-                x,
-                ty.clone(),
-                e.clone(),
-            )?
+            crate::meta::meta_tactic::assert::assert(m, &mvar_id, x, ty.clone(), e.clone())?
         } else {
             crate::meta::meta_tactic::assert::exports::assert_ext(
                 m,

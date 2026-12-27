@@ -85,6 +85,7 @@ pub fn pick_unused_value(goal: &Goal, a: &Model, e: &Expr, next: Int, already_us
 }
 
 /// `assignEqc goal e v a`: `e' := v` for each `e'` of `e`'s equivalence class.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.assignEqc", lends = [1, 2], boxed)]
 pub fn assign_eqc(goal: &Goal, e: &Expr, v: &Rat, a: Model) -> Model {
     let mut a = a;
     for x in crate::grind::split_info::goal_get_eqc(goal, e, false).iter() {
@@ -180,12 +181,6 @@ pub fn entry_pick_unused_value(
             v
         });
     pick_unused_value(goal, a, e, next, &used)
-}
-
-/// `assignEqc`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.assignEqc", boxed)]
-pub fn entry_assign_eqc(goal: &Goal, e: Expr, v: Rat, a: Model) -> Model {
-    assign_eqc(goal, &e, &v, a)
 }
 
 /// `finalizeModel`'s C entry signature.

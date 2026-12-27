@@ -139,7 +139,10 @@ fn name_eq_closure(n: &Name) -> Obj {
 }
 
 /// `unfoldElimOffset mvarId`.
-fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.unfoldElimOffset", lends = [0], boxed
+    )]
+pub fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
     let target = get_mvar_type(m, mvar_id)?;
     let p = Closure::from_fn(1, |mut args: Vec<Obj>| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
@@ -181,7 +184,7 @@ fn or_else<T>(
 fn whnf_core_closure() -> Obj {
     Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(1, |m, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
-        crate::meta::whnf::exports::whnf_core(m, e)
+        crate::meta::whnf::whnf_core(m, e)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     })
@@ -201,7 +204,7 @@ fn prove_cond_eq_thm_go(
         let mv = &mvar_id;
         let subgoals: Vec<MVarId> = or_else(
             m,
-            |m| crate::meta::meta_tactic::refl::exports::refl(m, mv.clone(), true).map(|_| Vec::new()),
+            |m| crate::meta::meta_tactic::refl::refl(m, &mv, true).map(|_| Vec::new()),
             |m| {
                 or_else(
                     m,
@@ -357,14 +360,14 @@ pub fn prove_cond_eq_thm(
             let mv = mvar_id.clone();
             lean_obj::except::try_catch(
                 m,
-                |m| crate::meta::meta_tactic::refl::exports::refl(m, mv.clone(), true).map(drop),
+                |m| crate::meta::meta_tactic::refl::refl(m, &mv, true).map(drop),
                 |m, _| {
                     let mvar_id = crate::meta::meta_tactic::delta::exports::delta_target(
                         m,
                         mv.clone(),
                         name_eq_closure(match_decl_name),
                     )?;
-                    let mvar_id = crate::meta::meta_tactic::refl::exports::heq_of_eq(m, mvar_id)?;
+                    let mvar_id = crate::meta::meta_tactic::refl::heq_of_eq(m, &mvar_id)?;
                     prove_cond_eq_thm_go(m, match_decl_name, mvar_id, 0)
                 },
             )?;
@@ -509,6 +512,7 @@ fn concat(parts: &[&[Expr]]) -> Vec<Expr> {
 
 /// `getEquationsForImpl.go matchDeclName baseName splitterName`: the equation theorems and the
 /// splitter of `matchDeclName`, registered in `matchEqnsExt`.
+#[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go", owned_slots = [0], lends = [0, 1, 2], boxed)]
 pub fn get_equations_for_impl_go(
     m: &mut MetaM<'_>,
     match_decl_name: &Name,
@@ -682,6 +686,7 @@ pub fn get_equations_for_impl_go(
 }
 
 /// `genMatchCongrEqnsImpl.go matchDeclName`: the generalized (congruence) equation theorems.
+#[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.genMatchCongrEqnsImpl.go", owned_slots = [0], lends = [0], boxed)]
 pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<()> {
     let cfg = eta_none_config(m);
     crate::meta::imports::with_config(m, cfg, |m| {
@@ -839,6 +844,7 @@ pub fn splitter_name(base_name: &Name) -> Name {
 
 /// `getEquationsForImpl matchDeclName` (`@[export lean_get_match_equations_for]`): realizes the
 /// equations and splitter of `matchDeclName` and reads them back from `matchEqnsExt`.
+#[lean_obj::lean_export("Lean.Meta.Match.getEquationsForImpl", symbol = "lean_get_match_equations_for", owned_slots = [0, 1, 2, 3], lends = [0], boxed)]
 pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<MatchEqns> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
@@ -956,26 +962,6 @@ pub mod exports {
         super::prove_cond_eq_thm(m, &match_decl_name, &ty, &heq_pos, small(&heq_num))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go", owned_slots = [0], boxed)]
-    pub fn get_equations_for_impl_go(
-        m: &mut MetaM<'_>,
-        match_decl_name: Name,
-        base_name: Name,
-        splitter_name: Name,
-    ) -> R<()> {
-        super::get_equations_for_impl_go(m, &match_decl_name, &base_name, &splitter_name)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.genMatchCongrEqnsImpl.go", owned_slots = [0], boxed)]
-    pub fn gen_match_congr_eqns_impl_go(m: &mut MetaM<'_>, match_decl_name: Name) -> R<()> {
-        super::gen_match_congr_eqns_impl_go(m, &match_decl_name)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Match.getEquationsForImpl", symbol = "lean_get_match_equations_for", owned_slots = [0, 1, 2, 3], boxed)]
-    pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<MatchEqns> {
-        super::get_equations_for_impl(m, &match_decl_name)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.Match.genMatchCongrEqnsImpl", symbol = "lean_get_congr_match_equations_for", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn gen_match_congr_eqns_impl(m: &mut MetaM<'_>, match_decl_name: Name) -> R<LArray<Name>> {
         Ok(LArray::from_vec(super::gen_match_congr_eqns_impl(
@@ -1066,14 +1052,6 @@ pub mod private_entries {
     )]
     pub fn subst_some_var(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::subst_some_var(m, &mvar_id)?))
-    }
-    /// `unfoldElimOffset mvarId`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.unfoldElimOffset",
-        boxed
-    )]
-    pub fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<MVarId> {
-        super::unfold_elim_offset(m, &mvar_id)
     }
     /// `proveCondEqThm.go matchDeclName mvarId depth`.
     #[lean_obj::lean_export(

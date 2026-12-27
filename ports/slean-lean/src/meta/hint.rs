@@ -329,7 +329,7 @@ fn widget_message(
 /// `MessageData.ofFormat (Format.text s)`: a string as a widget's alternative text.
 fn of_text(s: LString) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(s))
+    crate::data::vocab::message::of_format(Format::text(s))
 }
 
 /// `(key, v)` of a `json%` object.

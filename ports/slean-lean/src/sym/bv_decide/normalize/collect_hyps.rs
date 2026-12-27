@@ -330,6 +330,10 @@ fn target_hyps(m: &mut PreProcessM<'_>) -> Res<Vec<Hyp>> {
 }
 
 /// `PreProcessM.collectTargetHyps`: the target's hypotheses as the ones the pipeline works on.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.collectTargetHyps",
+    boxed
+)]
 pub fn collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<()> {
     let hypotheses = target_hyps(m)?;
     let hs = hypotheses.clone();
@@ -351,15 +355,6 @@ pub fn collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<()> {
     let arr = LArray::from_vec(hypotheses);
     m.state().update(|s| s.with_hypotheses(arr));
     Ok(())
-}
-
-/// `PreProcessM.collectTargetHyps`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.collectTargetHyps",
-    boxed
-)]
-pub fn entry_collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<()> {
-    collect_target_hyps(m)
 }
 
 /// `collectGoalHyps`.

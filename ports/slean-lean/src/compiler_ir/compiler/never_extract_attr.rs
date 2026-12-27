@@ -11,7 +11,8 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 
 /// `Lean.hasNeverExtractAttribute.visit`: the declaration or, for internal names, a prefix.
-fn has_never_extract_attribute_visit(env: &LeanEnvironment, n: &Name) -> bool {
+#[lean_obj::lean_export("Lean.hasNeverExtractAttribute", lends = [0, 1], boxed)]
+pub fn has_never_extract_attribute(env: &LeanEnvironment, n: &Name) -> bool {
     let mut n = n;
     loop {
         if crate::env::attributes::has_tag(
@@ -29,12 +30,6 @@ fn has_never_extract_attribute_visit(env: &LeanEnvironment, n: &Name) -> bool {
             _ => return false,
         };
     }
-}
-
-/// `Lean.hasNeverExtractAttribute`.
-#[lean_obj::lean_export("Lean.hasNeverExtractAttribute", boxed)]
-pub fn has_never_extract_attribute(env: LeanEnvironment, n: Name) -> bool {
-    has_never_extract_attribute_visit(&env, &n)
 }
 
 names! {

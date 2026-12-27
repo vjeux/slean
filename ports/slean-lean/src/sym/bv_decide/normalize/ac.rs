@@ -54,16 +54,19 @@ fn compose(a: MessageData, b: MessageData) -> MessageData {
 }
 
 /// `BitVec.mkType w`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType", lends = [0])]
 pub fn mk_type(w: &Expr) -> Expr {
     Expr::app(c(BITVEC.get()), w.clone())
 }
 
 /// `BitVec.mkInstMul w`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstMul", lends = [0])]
 pub fn mk_inst_mul(w: &Expr) -> Expr {
     Expr::app(c(BITVEC_INST_MUL.get()), w.clone())
 }
 
 /// `BitVec.mkInstHMul w`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstHMul", lends = [0])]
 pub fn mk_inst_hmul(w: &Expr) -> Expr {
     app(
         cl(INST_HMUL.get(), &[Level::zero()]),
@@ -72,6 +75,7 @@ pub fn mk_inst_hmul(w: &Expr) -> Expr {
 }
 
 /// `mkBitVecLit w n`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecLit", lends = [0, 1])]
 pub fn mk_bit_vec_lit(w: &Expr, n: &Nat) -> Expr {
     app(
         c(BITVEC_OF_NAT.get()),
@@ -258,6 +262,7 @@ fn merge(op: &Op, a: Option<Expr>, b: Option<Expr>) -> Option<Expr> {
 }
 
 /// `proveEqualityByAC x y`: `x = y` by `ac_rfl`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.proveEqualityByAC", lends = [0, 1], boxed)]
 pub fn prove_equality_by_ac(m: &mut MetaM<'_>, x: &Expr, y: &Expr) -> Res<Expr> {
     use crate::meta::basic::MetaOps;
     let expected = crate::meta::app_builder::exports::mk_eq(m, x.clone(), y.clone())?;
@@ -273,6 +278,7 @@ pub fn prove_equality_by_ac(m: &mut MetaM<'_>, x: &Expr, y: &Expr) -> Res<Expr> 
 }
 
 /// `canonicalizeWithSharing P lhs rhs`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.canonicalizeWithSharing", lends = [0, 1, 2], boxed)]
 pub fn canonicalize_with_sharing(d: &mut SimpM<'_>, p: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     let (p, lhs, rhs) = (p.clone(), lhs.clone(), rhs.clone());
     with_trace_node(
@@ -350,6 +356,7 @@ fn canonicalize_body(d: &mut SimpM<'_>, p: &Expr, lhs: &Expr, rhs: &Expr) -> Res
 }
 
 /// `bvAcNfpost e`: canonicalize both sides of a `==` or `=`, every result done.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvAcNfpost", lends = [0], boxed)]
 pub fn bv_ac_nfpost(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     Ok(super::basic::with_done_result(bv_ac_nfpost_core(d, e)?))
 }
@@ -370,7 +377,7 @@ fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         trace(d, META_TACTIC_BV.get(), || {
             of_str("bv_ac_nf ✅️ found `BEq.beq`.")
         })?;
-        let u = crate::meta::dec_level::exports::get_dec_level(d.meta_m_mut(), ty.clone())?;
+        let u = crate::meta::dec_level::get_dec_level(d.meta_m_mut(), &ty)?;
         let p = app(cl(BEQ_BEQ.get(), &[u]), &[&ty, &inst]);
         return canonicalize_with_sharing(d, &p, &lhs, &rhs);
     }
@@ -379,55 +386,11 @@ fn bv_ac_nfpost_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         trace(d, META_TACTIC_BV.get(), || {
             of_str("bv_ac_nf ✅️ found `Eq`.")
         })?;
-        let u = crate::meta::infer_type::exports::get_level(d.meta_m_mut(), ty.clone())?;
+        let u = crate::meta::infer_type::get_level(d.meta_m_mut(), &ty)?;
         let p = Expr::app(cl(EQ.get(), &[u]), ty);
         return canonicalize_with_sharing(d, &p, &lhs, &rhs);
     }
     Ok(R::rfl(false, false))
-}
-
-// ----- C entries (the compiled signatures' argument forms)
-
-/// `BitVec.mkType w`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkType")]
-pub fn entry_mk_type(w: Expr) -> Expr {
-    mk_type(&w)
-}
-
-/// `BitVec.mkInstMul w`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstMul")]
-pub fn entry_mk_inst_mul(w: Expr) -> Expr {
-    mk_inst_mul(&w)
-}
-
-/// `BitVec.mkInstHMul w`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkInstHMul")]
-pub fn entry_mk_inst_hmul(w: Expr) -> Expr {
-    mk_inst_hmul(&w)
-}
-
-/// `mkBitVecLit w n`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecLit")]
-pub fn entry_mk_bit_vec_lit(w: Expr, n: Nat) -> Expr {
-    mk_bit_vec_lit(&w, &n)
-}
-
-/// `proveEqualityByAC x y`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.proveEqualityByAC", boxed)]
-pub fn entry_prove_equality_by_ac(m: &mut MetaM<'_>, x: Expr, y: Expr) -> Res<Expr> {
-    prove_equality_by_ac(m, &x, &y)
-}
-
-/// `canonicalizeWithSharing P lhs rhs`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.canonicalizeWithSharing", boxed)]
-pub fn entry_canonicalize_with_sharing(d: &mut SimpM<'_>, p: Expr, lhs: Expr, rhs: Expr) -> Res<R> {
-    canonicalize_with_sharing(d, &p, &lhs, &rhs)
-}
-
-/// `bvAcNfpost e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvAcNfpost", boxed)]
-pub fn entry_bv_ac_nfpost(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
-    bv_ac_nfpost(d, &e)
 }
 
 // ----- `Op`'s entries (its runtime form is the width: a one-field constructor)

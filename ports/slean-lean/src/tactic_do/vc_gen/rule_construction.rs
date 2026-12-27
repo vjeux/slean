@@ -91,11 +91,7 @@ pub fn mk_backward_rule_from_expr(
         .iter()
         .map(|n| lean_types::lean::level::Level::param(n.clone()))
         .collect();
-    let e2 = crate::meta::level_params::exports::instantiate_level_params(
-        e,
-        level_params.clone(),
-        List::from_vec(us),
-    );
+    let e2 = crate::meta::level_params::instantiate(e, level_params.clone(), List::from_vec(us));
     let mut rp = List::nil();
     for p in result_pos.into_iter().rev() {
         rp = List::cons(Nat::small(p), rp);
@@ -377,7 +373,7 @@ pub fn mk_spec_backward_proof(
         PARTIAL_ORDER_REL_TRANS.get(),
         &[spec_abstract, spec_applied],
     )?;
-    crate::meta::abstract_mvars::exports::abstract_mvars(m, spec_applied, true)
+    crate::meta::abstract_mvars::abstract_mvars(m, spec_applied, true)
 }
 
 /// `eqSpecToWp? info eqPrf eqType`: an instantiated equality spec normalized to
@@ -558,6 +554,7 @@ pub fn analyze_frame_rule(
 /// `mkFrameBackwardRule fp info`: the frame backward rule for `fp`'s operator, from the
 /// frame spec `WP.Frames.op_wp_upperAdjoint_le_wp` with the program type and the operator pinned:
 /// `tryMkBackwardRuleFromSpec` turns its unassigned metavariables into rule parameters.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkFrameBackwardRule", lends = [0, 1], boxed)]
 pub fn mk_frame_backward_rule(
     m: &mut MetaM<'_>,
     fp: &FrameProc,
@@ -674,10 +671,10 @@ fn split_rule_body(
             let alts: Vec<Expr> = matcher_app
                 .alts()
                 .iter()
-                .map(|x| crate::data::vocab::expr3::eta(x.clone()))
+                .map(|x| crate::data::vocab::expr3::eta(&x))
                 .collect();
-            crate::meta_match::match_::matcher_app::basic::exports::to_expr(
-                matcher_app.clone().with_alts(LArray::from_vec(alts)),
+            crate::meta_match::match_::matcher_app::basic::to_expr(
+                &matcher_app.clone().with_alts(LArray::from_vec(alts)),
             )
         }
         _ => unreachable!(),
@@ -787,12 +784,12 @@ fn split_alt(
     use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
     // The program from `bodyType` (the substituted alt goal type): for matchers the discriminant is
     // replaced by the constructor pattern, which `rwMatcher` needs.
-    let arg3 = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
+    let arg3 = crate::data::vocab::expr_odb::get_arg_bang(
         body_type,
         &Nat::small(3),
         &crate::data::vocab::expr::get_app_num_args(body_type),
     );
-    let prog = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
+    let prog = crate::data::vocab::expr_odb::get_arg_bang(
         &arg3,
         &Nat::small(7),
         &crate::data::vocab::expr::get_app_num_args(&arg3),
@@ -961,14 +958,5 @@ pub mod exports {
             &op_head,
             num_excess.to_small().unwrap_or(usize::MAX),
         )
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkFrameBackwardRule", boxed)]
-    pub fn mk_frame_backward_rule(
-        m: &mut MetaM<'_>,
-        fp: FrameProc,
-        info: WPApp,
-    ) -> MetaResult<FrameBackwardRule> {
-        super::mk_frame_backward_rule(m, &fp, &info)
     }
 }

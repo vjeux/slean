@@ -26,7 +26,7 @@ pub fn beta(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
         return Ok(DResult::rfl(false));
     }
     let f = e.get_app_fn().clone();
-    if !crate::data::vocab::expr2::is_head_beta_target_fn(false, &f) {
+    if !crate::data::vocab::expr2::head_beta_target_fn(false, &f) {
         return Ok(DResult::rfl(false));
     }
     let rev = crate::data::vocab::expr::get_app_rev_args(e.clone());
@@ -60,7 +60,7 @@ pub fn zeta_delta_all(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 /// `zetaDelta`'s and `zetaDeltaAll`'s common tail: `fvarId.getDecl`'s `value?` (a `have`'s
 /// value is not visible).
 fn zeta_delta_fvar(d: &mut DSimpM<'_>, fvar_id: FVarId) -> Res<DResult> {
-    let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(meta(d), fvar_id)?;
+    let decl = crate::meta::meta_basic::fvar_id_get_decl(meta(d), &fvar_id)?;
     match crate::data::vocab::local_context::value_q(&decl, false).get() {
         Some(value) => Ok(DResult::step(value.clone(), false)),
         None => Ok(DResult::rfl(false)),
@@ -145,6 +145,6 @@ pub fn dsimp_match(d: &mut DSimpM<'_>, e: &Expr) -> Res<DResult> {
     else {
         return Ok(DResult::rfl(false));
     };
-    let e2 = crate::sym::sym_m::entry_fold_projs(meta(d), e2)?;
+    let e2 = crate::sym::sym_m::fold_projs(meta(d), e2)?;
     Ok(DResult::step(share(sym(d), e2)?, false))
 }

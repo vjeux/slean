@@ -12,6 +12,7 @@ use lean_obj::{LArray, Nat};
 names! { N_BINDER_NAME_HINT = "binderNameHint"; }
 
 /// `e.hasBinderNameHint`: whether the constant `binderNameHint` occurs in `e`.
+#[lean_obj::lean_export("Lean.Expr.hasBinderNameHint", boxed)]
 pub fn has_binder_name_hint(e: &Expr) -> bool {
     let is_hint = |e: &Expr| crate::data::vocab::expr::is_const_of(e, N_BINDER_NAME_HINT.get());
     slean_leanobj::for_each::find(e, is_hint).is_some()
@@ -77,7 +78,7 @@ impl Resolver {
             } = v.view()
             {
                 let bidx = idx.to_u64().unwrap_or(u64::MAX) as usize;
-                match crate::data::vocab::expr2::head_beta(b.clone()).view() {
+                match crate::data::vocab::expr2::head_beta(&b).view() {
                     ExprView::Lam { binder_name, .. } | ExprView::ForallE { binder_name, .. } => {
                         self.remember_name(bidx, binder_name.clone());
                     }
@@ -166,10 +167,6 @@ pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr>
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Expr.hasBinderNameHint", boxed)]
-    pub fn has_binder_name_hint(e: &Expr) -> bool {
-        super::has_binder_name_hint(e)
-    }
     pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
         super::resolve_binder_name_hint(m, &e)
     }

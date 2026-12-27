@@ -205,7 +205,7 @@ pub mod search {
                     let delab = crate::server::support::closure_monadic_fn::<
                         lean_types::monad::DelabFamily,
                     >(0, |m, _| {
-                        crate::pp::delab_builtins::entries23::delab_forall_with_signature(m)
+                        crate::pp::delab_builtins::delab_forall_with_signature(m)
                             .map(Value::into_obj)
                             .map_err(Value::into_obj)
                     });

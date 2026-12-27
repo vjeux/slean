@@ -1030,7 +1030,7 @@ pub fn elab_check_core(
                             crate::elab::log::log_info_at(
                                 m,
                                 &tk,
-                                crate::pp::pretty_printer::entries5::signature(c),
+                                crate::pp::pretty_printer::signature(c),
                             )?;
                             return Ok(true);
                         }
@@ -1062,9 +1062,9 @@ pub fn elab_check_core(
                 let tk2 = tk.clone();
                 let e2 = e.clone();
                 crate::elab::term::term_elab_m::with_ref(m, &tk2, move |m| {
-                    crate::meta::check::exports::check(
+                    crate::meta::check::check(
                         m.inner_mut(),
-                        e2,
+                        &e2,
                         lean_types::init::meta_types::TransparencyMode::from_repr(0),
                     )
                     .map(|_| ())
@@ -1079,8 +1079,7 @@ pub fn elab_check_core(
                 if crate::data::util::sorry::is_synthetic_sorry(&e) {
                     return Ok(());
                 }
-                let ty =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+                let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
                 let msg = MessageData::compose(
                     MessageData::compose(
                         crate::data::vocab::message_format::of_expr_port(e),
@@ -1799,7 +1798,7 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
                         use lean_types::init::data::format::basic::FormatApi as _;
                         use lean_types::lean::elab::command::ContextApi as _;
                         let r = m.ctx().r#ref().clone();
-                        let msg = crate::data::vocab::message::message_of_format(
+                        let msg = crate::data::vocab::message::of_format(
                             lean_types::init::data::format::basic::Format::text(
                                 slean_init::system::init::system::io_error::to_string(e),
                             ),
@@ -2012,7 +2011,7 @@ pub(crate) fn io_error_exception(
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::exception::ExceptionApi as _;
     let r = m.ctx().r#ref().clone();
-    let msg = crate::data::vocab::message::message_of_format(
+    let msg = crate::data::vocab::message::of_format(
         lean_types::init::data::format::basic::Format::text(
             slean_init::system::init::system::io_error::to_string(e),
         ),
@@ -2125,7 +2124,7 @@ pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> Comm
     }
     let text = parts.join("\n");
     use lean_types::init::data::format::basic::FormatApi as _;
-    let msg = crate::data::vocab::message::message_of_format(
+    let msg = crate::data::vocab::message::of_format(
         lean_types::init::data::format::basic::Format::text(LString::new(&text)),
     );
     crate::elab::log::log_info(m, msg)?;
@@ -2138,9 +2137,9 @@ static DEPRECATED_MODULE: LeanLazy<Name> =
 /// A `String` coerced to `MessageData` (`ofFormat (text s)`), as `logWarning "…"` does.
 fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::FormatApi as _;
-    crate::data::vocab::message::message_of_format(
-        lean_types::init::data::format::basic::Format::text(LString::new(s)),
-    )
+    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(s),
+    ))
 }
 
 /// Elaborate `deprecated_module`, marking the current module as deprecated.
@@ -3108,16 +3107,14 @@ fn mk_ident_raw(n: Name) -> Syntax {
 
 /// A coerced string's message (`ofFormat (text s)`).
 fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message::message_of_format(
-        lean_types::init::data::format::basic::Format::text(LString::new(s)),
-    )
+    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(s),
+    ))
 }
 
 /// `ofFormat (text s)` of an owned string.
 fn fmt_msg_owned(s: LString) -> lean_types::lean::message::MessageData {
-    crate::data::vocab::message::message_of_format(
-        lean_types::init::data::format::basic::Format::text(s),
-    )
+    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(s))
 }
 
 /// `elabWhere`: logs the commands that recreate the current scope (its section header, namespace,
@@ -3542,9 +3539,9 @@ fn elab_reduce_go(
                             ctx.with_ref(r)
                         },
                         move |t| {
-                            crate::meta::check::exports::check(
+                            crate::meta::check::check(
                                 t.inner_mut(),
-                                e,
+                                &e,
                                 lean_types::init::meta_types::TransparencyMode::from_repr(0),
                             )
                             .map(drop)
@@ -3572,9 +3569,9 @@ fn elab_reduce_go(
                     },
                     move |t| -> CommandResult<()> {
                         let e = t.inner_mut().with_transparency(cfg.transparency(), |m| {
-                            crate::meta::reduce::exports::reduce(
+                            crate::meta::reduce::reduce(
                                 m,
-                                e,
+                                &e,
                                 !cfg.implicits(),
                                 !cfg.types(),
                                 !cfg.proofs(),
@@ -3616,6 +3613,7 @@ use lean_types::init::meta_types::ReduceConfig;
 /// `elabReduceConfig cfg init logExceptions` (`declare_command_config_elab elabReduceConfig
 /// Command.ReduceConfig`, src/Lean/Elab/ConfigEval/Builtins.lean): `#reduce`'s configuration
 /// elaborated by the shared configuration engine under `Command.liftTermElabM`.
+#[lean_obj::lean_export("Lean.Elab.Command.elabReduceConfig", boxed)]
 pub fn elab_reduce_config(
     m: &mut CommandM<'_>,
     cfg: Syntax,
@@ -3640,17 +3638,6 @@ pub fn elab_reduce_config(
         },
     );
     crate::elab::command::lift_term_elab_m(m, x.into_obj()).map(ReduceConfig::from_obj)
-}
-
-/// `elabReduceConfig`.
-#[lean_obj::lean_export("Lean.Elab.Command.elabReduceConfig", boxed)]
-pub fn entry_elab_reduce_config(
-    m: &mut CommandM<'_>,
-    cfg: Syntax,
-    init: ReduceConfig,
-    log_exceptions: bool,
-) -> CommandResult<ReduceConfig> {
-    elab_reduce_config(m, cfg, init, log_exceptions)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

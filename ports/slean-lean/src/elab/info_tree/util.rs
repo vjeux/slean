@@ -675,15 +675,15 @@ pub fn type_q(m: &mut MetaM<'_>, i: Info) -> Result<LOption<Expr>, Exception> {
         _ => return Ok(LOption::none()),
     };
     drop(i);
-    Ok(LOption::some(
-        crate::meta::infer_type::exports::infer_type_imp(m, e)?,
-    ))
+    Ok(LOption::some(crate::meta::infer_type::infer_type_imp(
+        m, e,
+    )?))
 }
 
 /// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes `Exception.error ref (toString e)`.
 fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> Result<T, Exception> {
     r.map_err(|e| {
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
+        let msg = crate::data::vocab::message::of_format(Format::text(
             slean_init::system::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().ctx().r#ref().clone(), msg)
@@ -890,15 +890,14 @@ pub fn fmt_term_and_module_q(
             if matches!(e.view(), ExprView::Sort { .. }) {
                 return Ok(none());
             }
-            let tp = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+            let tp = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
             let tp = {
                 use crate::meta::basic::MetaOps as _;
                 m.instantiate_mvars(tp)
             };
             let tp_fmt = crate::meta::basic_misc::exports::pp_expr(m, tp)?;
             if let ExprView::Const { decl_name, .. } = e.view() {
-                let e_fmt =
-                    crate::pp::pretty_printer::entries3::pp_signature(m, decl_name.clone())?;
+                let e_fmt = crate::pp::pretty_printer::pp_signature(m, decl_name.clone())?;
                 let module = fmt_module_q(m, decl_name.clone())?;
                 let fmt = lean_block(e_fmt.fmt_().clone());
                 let f = FormatWithInfos::mk(fmt, e_fmt.infos().clone());
@@ -926,7 +925,7 @@ pub fn fmt_term_and_module_q(
             Ok(Prod::new(LOption::some(f), LOption::none()))
         }
         InfoView::OfFieldInfo { i: fi } => {
-            let tp = crate::meta::infer_type::exports::infer_type_imp(m, fi.val().clone())?;
+            let tp = crate::meta::infer_type::infer_type_imp(m, fi.val().clone())?;
             let tp_fmt = crate::meta::basic_misc::exports::pp_expr(m, tp)?;
             let name = slean_init::core_data::init::data::to_string::name::name_to_string(
                 fi.field_name().clone(),

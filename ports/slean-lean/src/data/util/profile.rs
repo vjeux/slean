@@ -54,19 +54,12 @@ pub fn profileit_io_unsafe(
     }
 }
 
-/// `get_profiler o` (private, `@[export lean_get_profiler]`): the `profiler` option (default
-/// `false`), which the runtime's timing of `profileit` reads.
+/// `profiler.get opts`.
 #[lean_obj::lean_export(
     "_private.Lean.Util.Profile.0.Lean.get_profiler",
-    symbol = "lean_get_profiler",
-    boxed,
+    symbol = "lean_get_profiler", lends = [0], boxed,
     slot
 )]
-pub fn get_profiler(o: Options) -> bool {
-    is_on(&o)
-}
-
-/// `profiler.get opts`.
 pub fn is_on(opts: &Options) -> bool {
     crate::data::data::options::get(
         opts,

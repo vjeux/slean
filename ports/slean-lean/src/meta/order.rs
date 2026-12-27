@@ -81,6 +81,7 @@ pub fn mk_inst_pi_of_insts_forall(m: &mut MetaM<'_>, xs: &[Expr], inst: &Expr) -
 }
 
 /// `mkFixOfMonFun packedType packedInst hmono`.
+#[lean_obj::lean_export("Lean.Meta.mkFixOfMonFun", lends = [0, 1, 2], boxed)]
 pub fn mk_fix_of_mon_fun(
     m: &mut MetaM<'_>,
     packed_type: &Expr,
@@ -203,10 +204,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.mkInstPiOfInstsForall", boxed)]
     pub fn mk_inst_pi_of_insts_forall(m: &mut MetaM<'_>, xs: LArray<Expr>, inst: Expr) -> R<Expr> {
         super::mk_inst_pi_of_insts_forall(m, &v(&xs), &inst)
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkFixOfMonFun", boxed)]
-    pub fn mk_fix_of_mon_fun(m: &mut MetaM<'_>, t: Expr, inst: Expr, hmono: Expr) -> R<Expr> {
-        super::mk_fix_of_mon_fun(m, &t, &inst, &hmono)
     }
     #[lean_obj::lean_export("Lean.Meta.toPartialOrder", boxed)]
     pub fn to_partial_order(

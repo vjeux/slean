@@ -174,14 +174,9 @@ pub fn saturate_lattice_op(
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
                 });
-                crate::sym::simp::rewrite::entry_theorems_rewrite(
-                    d,
-                    &thms3,
-                    discharge.into_obj(),
-                    cur.clone(),
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
+                crate::sym::simp::rewrite::theorems_rewrite(d, &thms3, &discharge.into_obj(), &cur)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
             },
         )
     };
@@ -203,7 +198,7 @@ pub fn saturate_lattice_op(
                 super::handles::meta_s(s),
                 m!(
                     "lattice saturation did not terminate; the rewrite set is likely non-terminating on",
-                    crate::data::vocab::message_format::indent_expr_port(cur)
+                    crate::data::vocab::message_format::indent_expr(&cur)
                 ),
             );
         }

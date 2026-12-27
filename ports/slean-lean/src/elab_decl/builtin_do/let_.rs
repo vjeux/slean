@@ -409,10 +409,10 @@ pub fn elab_do_let_or_reassign(
             crate::data::vocab::local_context::set_type(decl, ty).into_obj()
         });
         let lctx_p = fvars.iter().fold(dm::term_lctx(m), |lctx, fvar| {
-            crate::data::vocab::local_context::odb_entries::modify_local_decl(
+            crate::data::vocab::local_context::modify_local_decl(
                 lctx,
-                crate::elab_decl::do_::basic::fvar_id_bang(fvar),
-                set_type.clone().into_obj(),
+                &crate::elab_decl::do_::basic::fvar_id_bang(fvar),
+                &set_type.clone().into_obj(),
             )
         });
         let vs = value_stx.clone();
@@ -425,7 +425,7 @@ pub fn elab_do_let_or_reassign(
                 true,
                 LOption::none(),
             )?;
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 m.inner_mut(),
                 &fvars,
                 val,
@@ -436,7 +436,7 @@ pub fn elab_do_let_or_reassign(
                 lean_types::lean::expr::BinderInfo::from_repr(1),
             )
         })?;
-        let ty = crate::meta::binding::exports::mk_forall_fvars(
+        let ty = crate::meta::binding::mk_forall_fvars(
             m.inner_mut(),
             &fvars,
             ty,
@@ -979,8 +979,7 @@ pub fn push_type_into_reassignment(
             LOption::none(),
         )?;
         let id = slean_init::core_data::init::prelude::syntax_get_id(&x);
-        let ld =
-            crate::meta::basic_misc::exports::get_local_decl_from_user_name(m.inner_mut(), id)?;
+        let ld = crate::meta::basic_misc::get_local_decl_from_user_name(m.inner_mut(), &id)?;
         let ty = crate::data::vocab::local_context::ty(&ld);
         let x_type =
             Syntax::from_obj(crate::elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());
@@ -1009,7 +1008,7 @@ pub fn push_type_into_reassignment(
         let e = m.with_ctx(&ctx, |m| {
             crate::elab::term::term_elab_m::elab_term(m, p2, LOption::none(), true, true)
         })?;
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e)?;
         let pat_type =
             Syntax::from_obj(crate::elab::term::term_elab_m::expr_to_syntax(m, ty)?.into_obj());
         let q = Q::of_core(m.inner().inner().ctx());

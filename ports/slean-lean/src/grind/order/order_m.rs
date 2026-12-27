@@ -297,6 +297,7 @@ pub fn weight_le(a: &Weight, b: &Weight) -> bool {
 }
 
 /// `Weight.add a b`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.add", lends = [1], boxed)]
 pub fn weight_add(a: &Weight, b: &Weight) -> Weight {
     let k = match (int_i128(a.k()), int_i128(b.k())) {
         (Some(x), Some(y)) => int_of_i128(x + y),
@@ -344,12 +345,6 @@ pub fn entry_weight_compare(a: &Weight, b: &Weight) -> u8 {
         std::cmp::Ordering::Equal => 1,
         std::cmp::Ordering::Greater => 2,
     }
-}
-
-/// `Weight.add`'s C entry signature (`b` owned).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.add", boxed)]
-pub fn entry_weight_add(a: &Weight, b: Weight) -> Weight {
-    weight_add(a, &b)
 }
 
 /// `toString` of a `Weight`: `k`, or `k-ε` when strict.

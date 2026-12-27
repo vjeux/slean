@@ -92,13 +92,13 @@ pub fn init_fn_1911936479_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("sepByIndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by_indent_semicolon_formatter_closure().into_obj(),
         ),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("sepByIndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by_indent_semicolon_parenthesizer_closure().into_obj(),
@@ -115,13 +115,13 @@ pub fn init_fn_1911936479_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("sepBy1IndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by1_indent_semicolon_formatter_closure().into_obj(),
         ),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("sepBy1IndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by1_indent_semicolon_parenthesizer_closure().into_obj(),

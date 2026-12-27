@@ -129,6 +129,7 @@ fn check_struct_invs(m: &mut ACM<'_>) -> Res<()> {
 }
 
 /// `checkInvariants`: with `grind.debug`, every AC structure's invariants.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.checkInvariants", boxed)]
 pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     if !crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {
         return Ok(());
@@ -138,10 +139,4 @@ pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
         super::util::run(g, Nat::small(op_id), check_struct_invs)?;
     }
     Ok(())
-}
-
-/// `checkInvariants`' C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.checkInvariants", boxed)]
-pub fn entry_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
-    check_invariants(g)
 }

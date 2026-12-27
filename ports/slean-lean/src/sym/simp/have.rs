@@ -303,12 +303,7 @@ fn to_have_go(
         // v4.35.0 applies `ys` as reversed arguments (`args[i].betaRev ys`).
         let val = share(
             s,
-            crate::data::vocab::expr2::beta_rev(
-                args[i].clone(),
-                &LArray::from_vec(ys),
-                false,
-                false,
-            ),
+            crate::data::vocab::expr2::beta_rev(&args[i], &LArray::from_vec(ys), false, false),
         )?;
         return with_let_decl_sym(s, n, ty, val, true, |s, x| {
             let x = share(s, x)?;

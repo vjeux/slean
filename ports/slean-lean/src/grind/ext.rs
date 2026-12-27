@@ -53,6 +53,7 @@ fn match_term(g: &mut GoalM<'_>, p: &Expr, e: &Expr) -> Res<bool> {
 
 /// `instantiateExtTheorem thm e`: the instance of `thm` whose conclusion matches `e : lhs = rhs`,
 /// added as a fact through `e = False`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instantiateExtTheorem", lends = [0], boxed)]
 pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> Res<()> {
     with_new_mctx_depth(g, false, |g| {
         let generation = crate::grind::goal_types::get_generation(g, &e)?;
@@ -65,10 +66,7 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
         };
         let (alpha, lhs, rhs) = (alpha.clone(), lhs.clone(), rhs.clone());
         let decl_name = thm.decl_name().clone();
-        let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
-            meta(g),
-            decl_name.clone(),
-        )?;
+        let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(meta(g), &decl_name)?;
         let c_ty = infer_type(meta(g), c.clone())?;
         let r = meta(g).with_transparency(TransparencyMode::Default, |m| {
             crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
@@ -127,7 +125,7 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
                 unassigned.push(mvar.clone());
             }
         }
-        let lam = crate::meta::binding::exports::mk_lambda_fvars(
+        let lam = crate::meta::binding::mk_lambda_fvars(
             meta(g),
             &LArray::from_vec(unassigned),
             proof,
@@ -163,10 +161,4 @@ pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> 
         )?;
         Ok(())
     })
-}
-
-/// `instantiateExtTheorem`'s C entry signature (`thm` owned).
-#[lean_obj::lean_export("Lean.Meta.Grind.instantiateExtTheorem", boxed)]
-pub fn entry_instantiate_ext_theorem(g: &mut GoalM<'_>, thm: ExtTheorem, e: Expr) -> Res<()> {
-    instantiate_ext_theorem(g, &thm, e)
 }

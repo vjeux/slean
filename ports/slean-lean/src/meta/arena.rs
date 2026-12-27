@@ -319,7 +319,7 @@ pub(crate) fn throw_meta<T>(
             return crate::meta::check::throw_let_type_mismatch(m, v, ty, nondep);
         }
         Throw::InvalidLet(v, v_ty, ty) => {
-            use crate::meta::check::exports::mk_has_type_but_is_expected_msg;
+            use crate::meta::check::mk_has_type_but_is_expected_msg;
             let none = lean_types::Option::none();
             let why = mk_has_type_but_is_expected_msg(m, v_ty, ty, none, &lean_obj::LArray::new())?;
             crate::m!("invalid let declaration, term", indent_expr(&v), why)
@@ -1502,7 +1502,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             return b;
         }
         let n = chk.ctx.name_obj(&chk.st, c);
-        let b = crate::env::class::is_class(chk.ctx.env.clone(), &n);
+        let b = crate::env::class::is_class(&chk.ctx.env, &n);
         chk.ctx.tables().classes.borrow_mut().insert(c, b);
         b
     }
@@ -4428,6 +4428,7 @@ pub fn unfold_proj_inst_native(
 /// spec 027 FR42: Meta's `MVarId.checkedAssign id val` (`checkedAssignImpl`,
 /// `@[export lean_checked_assign]`) answered natively: `val`, as `checkAssignment` fixes it,
 /// assigned to `id` when the check succeeds.
+#[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", owned_slots = [0, 1, 2, 3], lends = [0, 1], boxed)]
 pub fn checked_assign_native(
     m: &mut MetaM<'_>,
     id: &MVarId,
@@ -8370,12 +8371,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.isExprDefEqAuxImpl", symbol = "lean_is_expr_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         super::is_def_eq_native(m, super::DefEq::Aux, t, s)
-    }
-
-    /// `checkedAssignImpl mvarId val` (`@[export lean_checked_assign]`, spec 027 FR42).
-    #[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", owned_slots = [0, 1, 2, 3], boxed)]
-    pub fn checked_assign_impl(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResult<bool> {
-        super::checked_assign_native(m, &id, &val)
     }
 }
 

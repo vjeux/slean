@@ -66,6 +66,10 @@ names! {
 }
 
 /// `isDuplicable e` (`Solve`'s copy).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.isDuplicable",
+    boxed
+)]
 pub fn is_duplicable(e: &Expr) -> bool {
     match e.view() {
         ExprView::Bvar { .. }
@@ -99,6 +103,7 @@ pub fn consume_mdata_q(
 }
 
 /// `throwIfUnsupportedJP name val`.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.throwIfUnsupportedJP", lends = [0], boxed, red_arg(x0, x1 borrowed, x2 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn throw_if_unsupported_jp(v: &mut VCGenM<'_>, name: &Name, val: &Expr) -> MetaResult<()> {
     if v.ctx().use_jp()
         && crate::tactic_do::do_::vc_gen::basic::is_jp(name)
@@ -518,6 +523,9 @@ fn args_with_prog(info: &WPApp, prog: Expr) -> Vec<Expr> {
 
 /// `replaceProgDefEq goal info prog`: the program in the target replaced by the definitionally
 /// equal `prog`.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.replaceProgDefEq", lends = [0, 1, 2], boxed
+    )]
 pub fn replace_prog_def_eq(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
@@ -664,7 +672,7 @@ pub fn wp_head_reduce_q(
     let Some(f2) = r.get().cloned() else {
         return Ok(None);
     };
-    let f2 = crate::sym::sym_m::entry_unfold_reducible(meta_v(v), f2)?;
+    let f2 = crate::sym::sym_m::unfold_reducible(meta_v(v), f2)?;
     let f2 = share_common(sym_v(v), f2)?;
     let prog2 = beta_rev_s(sym_v(v), &f2, &LArray::from_vec(get_app_rev_args(&prog)))?;
     Ok(Some(replace_prog_def_eq(v, goal, info, &prog2)?))
@@ -714,6 +722,7 @@ pub fn stop_or_error_on_missing_spec(
 }
 
 /// `matchesUntilPattern prog`: whether the program matches the `until` pattern.
+#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.matchesUntilPattern", lends = [0], boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn matches_until_pattern(v: &mut VCGenM<'_>, prog: &Expr) -> MetaResult<bool> {
     let Some(pat) = v.ctx().until_pat_q().get().cloned() else {
         return Ok(false);
@@ -947,6 +956,9 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
 /// `isFramedPost post`: whether `post` is the post a frame residual leaves,
 /// `fun a => PreservesSup.upperAdjoint (op frame) (Q a)`; such a program is already framed and is
 /// not framed again.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.isFramedPost", lends = [0], boxed
+    )]
 pub fn is_framed_post(post: &Expr) -> bool {
     let body = match post.view() {
         ExprView::Lam { body, .. } => body.clone(),
@@ -966,7 +978,7 @@ pub fn apply_frame_rule(
     fp: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
     split: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameSplit,
 ) -> MetaResult<List<MVarId>> {
-    use crate::data::vocab::message_format::indent_expr_port;
+    use crate::data::vocab::message_format::indent_expr;
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
         FrameBackwardRuleApi, FrameSplitApi,
     };
@@ -976,12 +988,12 @@ pub fn apply_frame_rule(
         v,
         frule.rule(),
         goal,
-        Some(m!("frame rule for", indent_expr_port(prog.clone()))),
+        Some(m!("frame rule for", indent_expr(&prog))),
     )?;
     let ApplyResultView::Goals { mvar_ids } = r.view() else {
         return throw_error(
             meta_v(v),
-            m!("frame: failed to apply rule for", indent_expr_port(prog)),
+            m!("frame: failed to apply rule for", indent_expr(&prog)),
         );
     };
     let goals: Vec<MVarId> = mvar_ids.iter().cloned().collect();
@@ -1000,7 +1012,7 @@ pub fn apply_frame_rule(
             meta_v(v),
             m!(
                 "frame: split VC is not an entailment",
-                indent_expr_port(vc_type)
+                indent_expr(&vc_type)
             ),
         );
     };
@@ -1133,9 +1145,9 @@ pub fn elab_frame(
     }
     // `Meta.withDefault`
     let mctx = meta_v(v).ctx().clone();
-    let cfg = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let cfg = crate::meta::basic_state::config_with_key_set_transparency(
         lean_types::init::meta_types::TransparencyMode::Default,
-        mctx.keyed_config().clone(),
+        &mctx.keyed_config(),
     );
     let mctx = mctx.with_keyed_config(cfg);
     let frame_stx = entry.frame_stx().clone();
@@ -1176,7 +1188,7 @@ pub fn match_frame_q(
     fp: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
     info: &WPApp,
 ) -> MetaResult<Option<Expr>> {
-    use crate::data::vocab::message_format::indent_expr_port;
+    use crate::data::vocab::message_format::indent_expr;
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
         FrameDBApi, FrameEntry, FrameEntryApi, StateApi as VStateApi,
     };
@@ -1246,7 +1258,7 @@ pub fn match_frame_q(
             "`frames` matched ",
             prog.clone(),
             "; frame:",
-            indent_expr_port(frame.clone())
+            indent_expr(&frame)
         )
     })?;
     Ok(Some(frame))
@@ -1278,7 +1290,7 @@ pub fn apply_spec(
     info: &WPApp,
     thm: &lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem,
 ) -> MetaResult<Option<SolveResult>> {
-    use crate::data::vocab::message_format::indent_expr_port;
+    use crate::data::vocab::message_format::indent_expr;
     use lean_obj::Value;
     use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheoremApi;
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::ContextApi as VContextApi;
@@ -1306,13 +1318,13 @@ pub fn apply_spec(
                         "Failed to construct rule ",
                         spec_proof_msg(thm.proof()),
                         " for ",
-                        indent_expr_port(prog.clone()),
+                        indent_expr(&prog),
                         "\nerror: ",
                         crate::env::exception::to_message_data(ex),
                         "\ntarget:",
-                        indent_expr_port(target),
+                        indent_expr(&target),
                         "\nPred:",
-                        indent_expr_port(super::wp_app::pred(info)),
+                        indent_expr(&super::wp_app::pred(info)),
                         "\nexcessArgs: ",
                         exprs_msg(info.excess_args())
                     ),
@@ -1365,7 +1377,7 @@ pub fn apply_spec(
                     "`@[frameproc]` matched ",
                     prog.clone(),
                     "; frame:",
-                    indent_expr_port(split.frame().clone())
+                    indent_expr(&split.frame())
                 )
             })?;
             let split = super::frame_proc::frame_split_instantiate_mvars_s(sym_v(v), &split)?;
@@ -1387,7 +1399,7 @@ pub fn apply_spec(
         v,
         &spec_rule,
         goal,
-        Some(m!("spec rule for", indent_expr_port(prog))),
+        Some(m!("spec rule for", indent_expr(&prog))),
     )?;
     match r.view() {
         ApplyResultView::Goals { mvar_ids } => {
@@ -1431,14 +1443,6 @@ pub fn apply_specs(
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.isFramedPost",
-        boxed
-    )]
-    pub fn is_framed_post(post: Expr) -> bool {
-        super::is_framed_post(&post)
-    }
 
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.applyFrameRule",
@@ -1542,14 +1546,6 @@ pub mod exports {
     }
     use lean_types::Prod;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.isDuplicable",
-        boxed
-    )]
-    pub fn is_duplicable(e: &Expr) -> bool {
-        super::is_duplicable(e)
-    }
-
     #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.consumeMData?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn consume_mdata_q(
         v: &mut VCGenM<'_>,
@@ -1559,11 +1555,6 @@ pub mod exports {
         Ok(LOption::from_option(super::consume_mdata_q(
             v, &goal, target,
         )?))
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.throwIfUnsupportedJP", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-    pub fn throw_if_unsupported_jp(v: &mut VCGenM<'_>, name: Name, val: &Expr) -> MetaResult<()> {
-        super::throw_if_unsupported_jp(v, &name, val)
     }
 
     #[lean_obj::lean_export(
@@ -1782,19 +1773,6 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.replaceProgDefEq",
-        boxed
-    )]
-    pub fn replace_prog_def_eq(
-        v: &mut VCGenM<'_>,
-        goal: MVarId,
-        info: WPApp,
-        prog: Expr,
-    ) -> MetaResult<MVarId> {
-        super::replace_prog_def_eq(v, &goal, &info, &prog)
-    }
-
-    #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.wpConsumeMData?",
         boxed
     )]
@@ -1854,11 +1832,6 @@ pub mod exports {
     ) -> MetaResult<SolveResult> {
         let thms: Vec<InternalSpecAttrSpecTheorem> = thms.iter().cloned().collect();
         super::stop_or_error_on_missing_spec(v, &prog, &monad, &thms)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.matchesUntilPattern", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-    pub fn matches_until_pattern(v: &mut VCGenM<'_>, prog: Expr) -> MetaResult<bool> {
-        super::matches_until_pattern(v, &prog)
     }
 
     #[lean_obj::lean_export(

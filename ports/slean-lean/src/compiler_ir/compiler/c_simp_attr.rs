@@ -24,7 +24,7 @@ fn state(env: LeanEnvironment) -> State {
         crate::lean_globals::lean::compiler::c_simp_attr::EXT.get(),
     );
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    let s = crate::env::scoped_env_extension::get_state(
+    let s = crate::env::scoped_env_extension::state_ref(
         &Inhabited::mk(
             crate::lean_globals::lean::compiler::c_simp_attr::INST_INHABITED_STATE_DEFAULT
                 .get()
@@ -32,7 +32,7 @@ fn state(env: LeanEnvironment) -> State {
                 .into_obj(),
         ),
         ext,
-        env,
+        &env,
         &mode,
     );
     State::from_obj(s)

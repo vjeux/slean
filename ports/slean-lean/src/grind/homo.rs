@@ -94,6 +94,7 @@ VH_NOT = "Not";}
 /// `validateHomoTheorem declName` (`Homo.lean`): every non-instance parameter of a `[grind hom]`
 /// theorem is determined by its left-hand side (occurs in it, or in the type of a parameter that
 /// does), else the rule is rejected.
+#[lean_obj::lean_export("Lean.Meta.Grind.validateHomoTheorem", lends = [0], boxed)]
 pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &Name) -> Res<()> {
     use crate::core::rt::trace::TraceM;
     use crate::meta::basic::MetaOps;
@@ -175,15 +176,6 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
     })
 }
 
-/// `validateHomoTheorem`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.validateHomoTheorem", boxed)]
-pub fn entry_validate_homo_theorem(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: Name,
-) -> Res<()> {
-    validate_homo_theorem(m, &decl_name)
-}
-
 /// `checkEqInjection? declName` (private, `Homo.lean`): for an `=`-injection rule (left-hand side
 /// `Eq τ _ _`), the head constant of its source type `τ` (else the not-headed-by-a-constant error).
 pub fn check_eq_injection_q(
@@ -255,10 +247,10 @@ fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     // `Std.DTreeMap.Internal.Impl.leaf`, the empty tree.
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
-    crate::env::scoped_env_extension::get_state(
+    crate::env::scoped_env_extension::state_ref(
         &inst,
         &ext,
-        crate::core::rt::core_m::CoreOps::env(m),
+        &crate::core::rt::core_m::CoreOps::env(m),
         &async_mode,
     )
 }

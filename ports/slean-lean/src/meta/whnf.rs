@@ -265,6 +265,7 @@ pub(crate) const LOOSE_BVAR: &str =
 // Matchers.
 
 /// `reduceMatcher? e`.
+#[lean_obj::lean_export("Lean.Meta.reduceMatcher?", boxed)]
 pub fn reduce_matcher_q(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -431,7 +432,7 @@ fn beta_step(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<Option<Expr>
     if !m.config_ref().beta() || core && is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
         return Ok(None);
     }
-    let made = crate::data::vocab::expr2::head_beta(e.clone());
+    let made = crate::data::vocab::expr2::head_beta(&e);
     let mut kept = Kept::default();
     let (x, hard) = match form::easy_cases(&mut MetaObjects::new(&mut kept, m), Term(&made))? {
         Easy::Done(x) => (x.0.clone(), false),
@@ -459,6 +460,7 @@ fn stands_for_itself(m: &mut MetaM<'_>, head: &Expr) -> MetaResult<bool> {
 }
 
 /// `whnfCore e`: the easy cases, then the engine's, unless the head says that nothing happens ([`head_stays`]).
+#[lean_obj::lean_export("Lean.Meta.whnfCore", boxed)]
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     whnf_easy_cases(m, e, &mut |m, e| {
         if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
@@ -505,6 +507,7 @@ fn head_stays_folded(m: &MetaM<'_>, e: &Expr, ignoring: bool) -> bool {
 }
 
 /// `unfoldDefinition e`.
+#[lean_obj::lean_export("Lean.Meta.unfoldDefinition", lends = [0], boxed)]
 pub fn unfold_definition(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
     match unfold_definition_q(m, e, false)? {
         Some(e) => Ok(e),
@@ -593,6 +596,7 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 /// `whnf_imp_go` engine and `whnf_memo` are deleted (spec 006 FR11, spec 027). A term whose head never
 /// reduces asks no engine ([`is_trivially_whnf_after_easy`]), but looks at the limits and is kept in
 /// the cache as any other.
+#[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed, slot)]
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     m.with_inc_rec_depth(|m| {
         whnf_easy_cases(m, e, &mut |m, e| {
@@ -718,18 +722,6 @@ pub mod exports {
         lean_types::Option::from_option(o)
     }
 
-    /// `whnfImp e` (`@[export lean_whnf]`).
-    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed, slot)]
-    pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::whnf_imp(m, e)
-    }
-
-    /// `whnfCore e`.
-    #[lean_obj::lean_export("Lean.Meta.whnfCore", boxed)]
-    pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::whnf_core(m, e)
-    }
-
     /// `unfoldDefinition? e ignoreTransparency`.
     #[lean_obj::lean_export("Lean.Meta.unfoldDefinition?", boxed)]
     pub fn unfold_definition_q(
@@ -738,21 +730,6 @@ pub mod exports {
         ignore: bool,
     ) -> MetaResult<lean_types::Option<Expr>> {
         super::unfold_definition_q(m, &e, ignore).map(opt)
-    }
-
-    /// `unfoldDefinition e`.
-    #[lean_obj::lean_export("Lean.Meta.unfoldDefinition", boxed)]
-    pub fn unfold_definition(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::unfold_definition(m, &e)
-    }
-
-    /// `reduceMatcher? e`.
-    #[lean_obj::lean_export("Lean.Meta.reduceMatcher?", boxed)]
-    pub fn reduce_matcher_q(
-        m: &mut MetaM<'_>,
-        e: &Expr,
-    ) -> MetaResult<lean_types::lean::meta::whnf::ReduceMatcherResult> {
-        super::reduce_matcher_q(m, e)
     }
 
     /// `unfoldProjInst? e`.

@@ -409,6 +409,7 @@ pub fn subst_eq(
 }
 
 /// `subst mvarId h`: `h` an equation (or `HEq`) to eliminate by, or a variable to eliminate.
+#[lean_obj::lean_export("Lean.Meta.subst", lends = [0, 1], boxed)]
 pub fn subst(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &FVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
         let ty = decl_type(&m.get_fvar_decl(h)?);
@@ -652,11 +653,6 @@ pub mod exports {
         fvar_subst: FVarSubst,
     ) -> MetaResult<Prod<FVarSubst, MVarId>> {
         super::subst_eq(m, &mvar_id, &h_fvar_id, fvar_subst).map(pair)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.subst", boxed)]
-    pub fn subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
-        super::subst(m, &mvar_id, &h)
     }
 
     pub fn intro_subst_eq(

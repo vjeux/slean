@@ -10,11 +10,13 @@ use lean_types::prelude::*;
 names! { NAMED_PATTERN = "namedPattern"; }
 
 /// `mkNamedPattern x h p`.
+#[lean_obj::lean_export("Lean.Meta.Match.mkNamedPattern", boxed)]
 pub fn mk_named_pattern(m: &mut MetaM<'_>, x: Expr, h: Expr, p: Expr) -> R<Expr> {
     mk_app_m(m, NAMED_PATTERN.get(), &[x, p, h])
 }
 
 /// `isNamedPattern e`.
+#[lean_obj::lean_export("Lean.Meta.Match.isNamedPattern", boxed)]
 pub fn is_named_pattern(e: &Expr) -> bool {
     let e = consume_mdata(e);
     get_app_num_args(e) == 4 && is_const_of(consume_mdata(get_app_fn(e)), NAMED_PATTERN.get())
@@ -31,6 +33,7 @@ pub fn is_named_pattern_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `unfoldNamedPattern e`.
+#[lean_obj::lean_export("Lean.Meta.Match.unfoldNamedPattern", lends = [0], boxed)]
 pub fn unfold_named_pattern(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
     let mut visit = |m: &mut MetaM<'_>, e: &Expr| -> R<Step> {
         if let Some(e) = is_named_pattern_q(e)
@@ -47,23 +50,8 @@ pub fn unfold_named_pattern(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.Match.mkNamedPattern", boxed)]
-    pub fn mk_named_pattern(m: &mut MetaM<'_>, x: Expr, h: Expr, p: Expr) -> R<Expr> {
-        super::mk_named_pattern(m, x, h, p)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Match.isNamedPattern", boxed)]
-    pub fn is_named_pattern(e: &Expr) -> bool {
-        super::is_named_pattern(e)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.Match.isNamedPattern?", boxed)]
     pub fn is_named_pattern_q(e: &Expr) -> lean_types::Option<Expr> {
         lean_types::Option::from_option(super::is_named_pattern_q(e))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Match.unfoldNamedPattern", boxed)]
-    pub fn unfold_named_pattern(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::unfold_named_pattern(m, &e)
     }
 }

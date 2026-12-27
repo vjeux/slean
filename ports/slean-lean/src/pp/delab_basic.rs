@@ -90,11 +90,13 @@ pub fn expr_kind(e: &Expr) -> Name {
 }
 
 /// `getExprKind`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getExprKind", boxed)]
 pub fn get_expr_kind(m: &mut DelabM<'_>) -> Result<Name, Exception> {
     Ok(expr_kind(&get_expr(m)))
 }
 
 /// `getOptionsAtCurrPos`: the options, overridden by those set for the current position.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getOptionsAtCurrPos", boxed)]
 pub fn get_options_at_curr_pos(m: &mut DelabM<'_>) -> Result<Options, Exception> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_rt::containers::TreeMapExt;
@@ -124,6 +126,7 @@ pub fn annotate_pos(pos: &Nat, stx: &Syntax) -> Syntax {
 }
 
 /// `annotateCurPos stx`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateCurPos", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn annotate_cur_pos(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
     Ok(TSyntax::mk(annotate_pos(&get_pos(m), stx.raw())))
 }
@@ -140,6 +143,7 @@ pub fn omission_reason_to_string(r: &OmissionReason) -> String {
 
 /// `isShallowExpression threshold e`: the expression's approximate depth is at most the threshold
 /// (capped at 254, below the depth field's saturation).
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isShallowExpression", boxed)]
 pub fn is_shallow_expression(threshold: &Nat, e: &Expr) -> bool {
     let t = threshold.to_u64().unwrap_or(u64::MAX).min(254);
     u64::from(crate::data::vocab::expr::approx_depth(e)) <= t
@@ -160,6 +164,7 @@ fn is_atomic(e: &Expr) -> bool {
 
 /// `shouldOmitExpr e`: past `pp.deepTerms.threshold`, terms deeper than the shrinking threshold are
 /// omitted.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldOmitExpr", boxed)]
 pub fn should_omit_expr(m: &mut DelabM<'_>, e: &Expr) -> Result<bool, Exception> {
     if is_atomic(e) {
         return Ok(false);
@@ -193,40 +198,15 @@ pub mod entries {
     use super::*;
     use lean_types::lean::pretty_printer::delaborator::sub_expr::{HoleIterator, HoleIteratorApi};
 
-    /// `getExprKind`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getExprKind", boxed)]
-    pub fn get_expr_kind(m: &mut DelabM<'_>) -> Result<Name, Exception> {
-        super::get_expr_kind(m)
-    }
-    /// `getOptionsAtCurrPos`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getOptionsAtCurrPos", boxed)]
-    pub fn get_options_at_curr_pos(m: &mut DelabM<'_>) -> Result<Options, Exception> {
-        super::get_options_at_curr_pos(m)
-    }
     /// `annotatePos`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotatePos")]
     pub fn annotate_pos(pos: Nat, stx: TSyntax) -> TSyntax {
         TSyntax::mk(super::annotate_pos(&pos, stx.raw()))
     }
-    /// `annotateCurPos`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateCurPos", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-    pub fn annotate_cur_pos(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
-        super::annotate_cur_pos(m, stx)
-    }
     /// `OmissionReason.toString`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.OmissionReason.toString", boxed)]
     pub fn omission_reason_to_string(r: &OmissionReason) -> LString {
         LString::new(&super::omission_reason_to_string(r))
-    }
-    /// `isShallowExpression`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isShallowExpression", boxed)]
-    pub fn is_shallow_expression(threshold: &Nat, e: &Expr) -> bool {
-        super::is_shallow_expression(threshold, e)
-    }
-    /// `shouldOmitExpr`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldOmitExpr", boxed)]
-    pub fn should_omit_expr(m: &mut DelabM<'_>, e: &Expr) -> Result<bool, Exception> {
-        super::should_omit_expr(m, e)
     }
     /// `SubExpr.HoleIterator.next`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.next")]
@@ -262,6 +242,7 @@ pub fn add_omission_info(
 }
 
 /// `omission reason`: `⋯`, annotated at the current position with the reason.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.omission", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, Exception> {
     use lean_types::init::prelude::SyntaxApi;
     use lean_types::lean::core_m::ContextApi as _;
@@ -284,11 +265,6 @@ pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, 
 pub mod entries2 {
     use super::*;
 
-    /// `omission`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.omission", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn omission(m: &mut DelabM<'_>, reason: &OmissionReason) -> Result<TSyntax, Exception> {
-        super::omission(m, reason)
-    }
     /// `addOmissionInfo`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.addOmissionInfo", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
     pub fn add_omission_info(
@@ -394,6 +370,7 @@ pub fn add_delab_term_info(
 }
 
 /// `annotateTermInfo stx`: annotated at the current position, with its term information.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateTermInfo", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn annotate_term_info(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
     let stx = annotate_cur_pos(m, stx)?;
     let pos = get_pos(m);
@@ -403,6 +380,7 @@ pub fn annotate_term_info(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, E
 }
 
 /// `annotateTermInfoUnlessAnnotated stx`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateTermInfoUnlessAnnotated", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn annotate_term_info_unless_annotated(
     m: &mut DelabM<'_>,
     stx: TSyntax,
@@ -490,19 +468,6 @@ pub mod entries3 {
         );
         Ok(Obj::boxed(0))
     }
-    /// `annotateTermInfo`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateTermInfo", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn annotate_term_info(m: &mut DelabM<'_>, stx: TSyntax) -> Result<TSyntax, Exception> {
-        super::annotate_term_info(m, stx)
-    }
-    /// `annotateTermInfoUnlessAnnotated`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.annotateTermInfoUnlessAnnotated", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn annotate_term_info_unless_annotated(
-        m: &mut DelabM<'_>,
-        stx: TSyntax,
-    ) -> Result<TSyntax, Exception> {
-        super::annotate_term_info_unless_annotated(m, stx)
-    }
     /// `withAnnotateTermInfo`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withAnnotateTermInfo", boxed)]
     pub fn with_annotate_term_info(m: &mut DelabM<'_>, d: Obj) -> Result<TSyntax, Exception> {
@@ -582,7 +547,7 @@ pub fn descend<T>(
 /// `withType x`: `x` on the type of the current subexpression, at its phantom type position.
 pub fn with_type<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
     let e = get_expr(m);
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e)?;
     descend(m, ty, 3, x)
 }
 
@@ -595,6 +560,7 @@ pub fn with_inc_depth<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> 
 }
 
 /// `shouldOmitProof e`: a proof that is not shallow, unless `pp.proofs`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldOmitProof", lends = [0], boxed)]
 pub fn should_omit_proof(m: &mut DelabM<'_>, e: &Expr) -> R<bool> {
     if crate::data::vocab::expr2::is_atomic(e) {
         return Ok(false);
@@ -624,6 +590,7 @@ pub fn env(m: &DelabM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 }
 
 /// `delabFor k`: the delaborators registered for `k`, then for its root.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabFor", lends = [0], boxed)]
 pub fn delab_for(m: &mut DelabM<'_>, k: &Name) -> R<TSyntax> {
     if crate::data::data::name::is_anonymous(k) {
         return failure(m);
@@ -756,6 +723,7 @@ fn throw_dont_know<T>(m: &mut DelabM<'_>, k: &Name) -> R<T> {
 }
 
 /// `delab`: the delaborator's main loop.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delab", boxed)]
 pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
     crate::env::core_m_ops::check_system(m.inner_mut().inner_mut(), LString::new("delab"))?;
     let steps = m.with_state(|s| s.steps().clone());
@@ -801,31 +769,11 @@ pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
     }
 }
 
-/// Port entries of the main loop.
-pub mod entries4 {
-    use super::*;
-
-    /// `delab`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delab", boxed)]
-    pub fn delab(m: &mut DelabM<'_>) -> R<TSyntax> {
-        super::delab(m)
-    }
-    /// `delabFor`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabFor", boxed)]
-    pub fn delab_for(m: &mut DelabM<'_>, k: Name) -> R<TSyntax> {
-        super::delab_for(m, &k)
-    }
-    /// `shouldOmitProof`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldOmitProof", boxed)]
-    pub fn should_omit_proof(m: &mut DelabM<'_>, e: Expr) -> R<bool> {
-        super::should_omit_proof(m, &e)
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Names, options and levels
 
 /// `getUnusedName suggestion body preserveName avoid`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getUnusedName", boxed)]
 pub fn get_unused_name(
     m: &mut DelabM<'_>,
     suggestion: &Name,
@@ -867,7 +815,10 @@ pub fn get_unused_name(
     {
         return Ok(suggestion);
     }
-    Ok(crate::data::vocab::local_context::odb_entries::get_unused_name(&l, &suggestion))
+    Ok(crate::data::vocab::local_context::get_unused_name(
+        &l,
+        &suggestion,
+    ))
 }
 
 /// `getUnusedName.bodyUsesSuggestion lctx suggestion'`: a free variable of `body` has that name.
@@ -894,6 +845,7 @@ fn body_uses_suggestion(
 }
 
 /// `mkAnnotatedIdent n e`: an identifier at the next extra position, with its term information.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent", boxed)]
 pub fn mk_annotated_ident(m: &mut DelabM<'_>, n: Name, e: Expr) -> R<TSyntax> {
     let pos = next_extra_pos(m);
     let stx = annotate_pos(
@@ -932,6 +884,7 @@ pub fn with_option_at_curr_pos(
 }
 
 /// `delabLevel l prec` in `DelabM`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabLevel", boxed)]
 pub fn delab_level(
     m: &mut DelabM<'_>,
     l: lean_types::lean::level::Level,
@@ -956,22 +909,6 @@ lean_obj::import! {
 pub mod entries5 {
     use super::*;
 
-    /// `getUnusedName`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getUnusedName", boxed)]
-    pub fn get_unused_name(
-        m: &mut DelabM<'_>,
-        suggestion: &Name,
-        body: &Expr,
-        preserve_name: bool,
-        avoid: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
-    ) -> R<Name> {
-        super::get_unused_name(m, suggestion, body, preserve_name, avoid)
-    }
-    /// `mkAnnotatedIdent`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.mkAnnotatedIdent", boxed)]
-    pub fn mk_annotated_ident(m: &mut DelabM<'_>, n: Name, e: Expr) -> R<TSyntax> {
-        super::mk_annotated_ident(m, n, e)
-    }
     /// `withOptionAtCurrPos`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withOptionAtCurrPos", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn with_option_at_curr_pos(
@@ -1014,15 +951,6 @@ pub mod entries5 {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.withIncDepth", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_inc_depth(m: &mut DelabM<'_>, act: Obj) -> R<Obj> {
         super::with_inc_depth(m, |m| run_closure(m, &act))
-    }
-    /// `delabLevel` (`DelabM`).
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabLevel", boxed)]
-    pub fn delab_level(
-        m: &mut DelabM<'_>,
-        l: lean_types::lean::level::Level,
-        prec: &Nat,
-    ) -> R<TSyntax> {
-        super::delab_level(m, l, prec)
     }
 }
 
@@ -1444,7 +1372,7 @@ pub fn delab_core<T>(
                 e = m.instantiate_mvars(e);
             }
             if crate::pp::delab_options::get_pp_beta(&opts) {
-                e = crate::meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
+                e = crate::meta::transform::beta_reduce(m.inner_mut(), &e)?;
             }
             let options_per_pos = if !crate::pp::delab_options::get_pp_all(&opts)
                 && crate::pp::delab_options::get_pp_analyze(&opts)
@@ -1508,6 +1436,7 @@ pub fn delab_core<T>(
 }
 
 /// `delab e optionsPerPos` at `MetaM`: `delabCore` with the main delaborator.
+#[lean_obj::lean_export("Lean.PrettyPrinter.delab", boxed)]
 pub fn delab_meta(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -1531,15 +1460,6 @@ pub mod entries7 {
         use lean_types::ProdApi;
         let (r, infos) = super::delab_core(m, e, options_per_pos, move |dm| run_closure(dm, &d))?;
         Ok(lean_types::Prod::new(r, infos))
-    }
-    /// `delab` (at `MetaM`).
-    #[lean_obj::lean_export("Lean.PrettyPrinter.delab", boxed)]
-    pub fn delab_at_meta(
-        m: &mut lean_types::monad::MetaM<'_>,
-        e: Expr,
-        options_per_pos: TreeMap<Nat, Options>,
-    ) -> R<TSyntax> {
-        super::delab_meta(m, e, options_per_pos)
     }
 }
 

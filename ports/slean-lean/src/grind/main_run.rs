@@ -531,7 +531,7 @@ pub fn grind_m_run<R>(
         SplitSourceApi as _,
     };
     let config = params.config().clone();
-    let simp_methods = crate::simp::rewrite::exports::mk_methods(
+    let simp_methods = crate::simp::rewrite::mk_methods(
         params.norm_procs().clone(),
         discharge_q_closure().into_obj(),
         true,

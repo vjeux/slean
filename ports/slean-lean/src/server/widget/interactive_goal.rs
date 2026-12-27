@@ -540,7 +540,7 @@ pub fn with_goal_ctx_generic(
                     ),
                     crate::data::vocab::message::message_of_name(goal.name().clone()),
                 );
-                crate::env::exception::throw_error(
+                crate::env::exception::throw_with_context(
                     Value::from_obj(c[0].clone()),
                     Value::from_obj(c[2].take()),
                     msg,

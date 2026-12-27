@@ -156,10 +156,7 @@ pub(crate) fn remove_m_data_go(e: &Expr, s: State) -> (Expr, State) {
         ExprView::Proj { r#struct, .. } => {
             let (x, s) = remove_m_data_go(r#struct, s);
             (
-                slean_lean::data::vocab::expr_odb::more_entries::update_proj_bang_impl(
-                    e.clone(),
-                    x,
-                ),
+                slean_lean::data::vocab::expr_odb::update_proj_bang_impl(e.clone(), x),
                 s,
             )
         }

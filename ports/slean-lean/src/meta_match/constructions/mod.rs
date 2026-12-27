@@ -181,6 +181,7 @@ pub fn with_empty_lctx<T>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> R
 }
 
 /// `mkCtorIdxName indName` (`Lean/Meta/Constructions/CtorIdx.lean`).
+#[lean_obj::lean_export("Lean.mkCtorIdxName", lends = [0])]
 pub fn ctor_idx_name(ind_name: &Name) -> Name {
     Name::str(ind_name.clone(), lean_obj::LString::new("ctorIdx"))
 }

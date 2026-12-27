@@ -611,9 +611,7 @@ fn induction_cases_on(
             );
             let has_ctor_idx = crate::env::environment::contains(
                 env,
-                crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(
-                    ind_name.clone(),
-                ),
+                crate::meta_match::constructions::ctor_idx_name(&ind_name),
                 true,
             );
             if has_ne && has_ctor_idx && !interesting.is_empty() && interesting.len() < ctors.len()
@@ -889,6 +887,7 @@ pub mod exports {
         Ok(lopt(r.map(|(g, s)| Prod::new(g, s))))
     }
 
+    #[lean_obj::lean_export("Lean.MVarId.cases", boxed)]
     pub fn cases(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -910,25 +909,6 @@ pub mod exports {
             interesting.as_deref(),
         )?;
         Ok(LArray::from_vec(r))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.cases", boxed)]
-    pub fn mvar_cases(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        major_fvar_id: FVarId,
-        given_names: LArray<AltVarNames>,
-        use_nat_cases_aux_on: bool,
-        interesting_ctors: LOption<LArray<Name>>,
-    ) -> MetaResult<LArray<CasesSubgoal>> {
-        cases(
-            m,
-            mvar_id,
-            major_fvar_id,
-            given_names,
-            use_nat_cases_aux_on,
-            interesting_ctors,
-        )
     }
 
     #[lean_obj::lean_export("Lean.MVarId.casesRec", boxed)]

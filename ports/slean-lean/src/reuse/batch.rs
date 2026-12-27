@@ -1135,7 +1135,7 @@ fn strip_positions(s: &str) -> String {
 /// Whether a node of the tree `t` (its children included) holds a linter message.
 fn has_linter_message(t: &SnapshotTree) -> bool {
     any_message(t, &|m| {
-        crate::elab::linter::init::tag_entries::is_linter_message(m.data().clone())
+        crate::elab::linter::init::is_linter_message(&m.data())
     })
 }
 

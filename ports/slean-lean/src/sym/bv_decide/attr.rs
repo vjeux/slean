@@ -65,11 +65,19 @@ fn is_enum_type(m: &mut CoreM<'_>, n: Name) -> Result<bool, Exception> {
 }
 
 /// `symIntToBitVecName`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.symIntToBitVecName",
+    module = "Lean.Meta.Tactic.BVDecide.Attr"
+)]
 pub fn sym_int_to_bit_vec_name() -> Name {
     SYM_INT_TO_BIT_VEC.get().clone()
 }
 
 /// `metaIntToBitVecName`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.metaIntToBitVecName",
+    module = "Lean.Meta.Tactic.BVDecide.Attr"
+)]
 pub fn meta_int_to_bit_vec_name() -> Name {
     META_INT_TO_BIT_VEC.get().clone()
 }
@@ -84,6 +92,7 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> Res<T> 
 }
 
 /// `isPotentialTypeAnalysisType declName`: an enum inductive or a non-recursive structure.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType", lends = [0], boxed)]
 pub fn is_potential_type_analysis_type(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
@@ -165,12 +174,6 @@ pub fn elab_bv_decide_config(
     .map(lean_obj::Value::from_obj)
 }
 
-/// `isPotentialTypeAnalysisType declName`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType", boxed)]
-pub fn entry_is_potential_type_analysis_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
-    is_potential_type_analysis_type(m, &decl_name)
-}
-
 /// `elabBVDecideTypes stx?`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.elabBVDecideTypes", boxed)]
 pub fn entry_elab_bv_decide_types(
@@ -184,22 +187,4 @@ pub fn entry_elab_bv_decide_types(
         Some(t) => lean_types::Option::some(LArray::from_vec(t)),
         None => lean_types::Option::none(),
     })
-}
-
-/// `symIntToBitVecName`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.symIntToBitVecName",
-    module = "Lean.Meta.Tactic.BVDecide.Attr"
-)]
-pub fn entry_sym_int_to_bit_vec_name() -> Name {
-    sym_int_to_bit_vec_name()
-}
-
-/// `metaIntToBitVecName`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.metaIntToBitVecName",
-    module = "Lean.Meta.Tactic.BVDecide.Attr"
-)]
-pub fn entry_meta_int_to_bit_vec_name() -> Name {
-    meta_int_to_bit_vec_name()
 }

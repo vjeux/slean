@@ -138,6 +138,10 @@ pub fn mk_ground_pattern(e: Expr) -> Expr {
 /// `canonLit e` (private): a `BitVec` or `Fin` literal spelled `BitVec.ofNat`/`Fin.mk` put in
 /// `grind`'s `OfNat.ofNat` normal form, as the E-graph's interpreted nodes are (ground patterns are
 /// internalized without full normalization).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.canonLit",
+    boxed
+)]
 pub fn canon_lit(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -162,18 +166,6 @@ pub fn canon_lit(
         return crate::meta::app_builder::mk_numeral(m, lit_type(CANON_FIN.get(), n), v);
     }
     Ok(e)
-}
-
-/// `canonLit`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.canonLit",
-    boxed
-)]
-pub fn entry_canon_lit(
-    m: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-) -> crate::grind::handles::Res<Expr> {
-    canon_lit(m, e)
 }
 
 /// `groundPattern? e`.

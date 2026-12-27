@@ -7,7 +7,7 @@
 //!
 //! Who edits a version before it's said to be processed knows that it isn't, and gets what there is, as in Lean.
 
-use crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos;
+use crate::data::data::lsp_utf16::lsp_to_utf8;
 use crate::data::derive_rt::Rt;
 use crate::server::snapshot_rpc::protocol;
 use lean_obj::LString;
@@ -90,7 +90,7 @@ impl Question {
         // text's end itself: who types there has his completions though the next letter comes)
         let last = text.source().as_bytes().len().saturating_sub(1);
         let to = |place: Result<Position, LString>| {
-            let place = place.map(|place| lsp_pos_to_utf8_pos(text, place));
+            let place = place.map(|place| lsp_to_utf8(text, &place));
             place.map_or(By::Any, |place| By::To(place.byte_idx().cut().min(last)))
         };
         let position = |of: &Json| to(get_obj_val_as::<Rt, _>(of, "position"));

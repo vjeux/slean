@@ -36,6 +36,9 @@ fn app_opt(m: &mut MetaM<'_>, n: &Name, args: Vec<Option<Expr>>) -> Res<Expr> {
 }
 
 /// `mkAdmAnd α instα adm₁ adm₂`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmAnd", lends = [0, 1, 2, 3], boxed
+)]
 pub fn mk_adm_and(
     m: &mut MetaM<'_>,
     alpha: &Expr,
@@ -59,6 +62,9 @@ pub fn mk_adm_and(
 
 /// `mkAdmProj packedInst i e`: the admissibility proof `e` of the `i`-th component lifted to the
 /// packed (`PProd`) order.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj", lends = [0, 2], boxed
+)]
 pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, i: &Nat, e: &Expr) -> Res<Expr> {
     let found =
         crate::meta::whnf::exports::whnf_until(m, packed_inst.clone(), INST_CCPO_PPROD.get())?;
@@ -110,6 +116,9 @@ pub fn mk_adm_proj(m: &mut MetaM<'_>, packed_inst: &Expr, i: &Nat, e: &Expr) -> 
 }
 
 /// `CCPOProdProjs n inst`: the component instances of a packed `CCPO` instance.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs", lends = [1], boxed
+)]
 pub fn ccpo_prod_projs(n: &Nat, inst: &Expr) -> LArray<Expr> {
     let n = n
         .to_u64()
@@ -187,6 +196,9 @@ pub fn number_names(n: &Nat, base: &str) -> LArray<Name> {
 }
 
 /// `mkOptionAdm motive`: `admissible (fun f => ∀ x y r, f x y = r → motive x y r)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkOptionAdm", lends = [0], boxed
+)]
 pub fn mk_option_adm(m: &mut MetaM<'_>, motive: &Expr) -> Res<Expr> {
     let ty = m.infer_type(motive.clone())?;
     m.forall_telescope(ty, false, |m, ysr, _| {
@@ -222,39 +234,6 @@ pub fn mk_option_adm(m: &mut MetaM<'_>, motive: &Expr) -> Res<Expr> {
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `mkAdmAnd α instα adm₁ adm₂`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmAnd",
-    boxed
-)]
-pub fn entry_mk_adm_and(
-    m: &mut MetaM<'_>,
-    alpha: Expr,
-    inst: Expr,
-    adm1: Expr,
-    adm2: Expr,
-) -> Res<Expr> {
-    mk_adm_and(m, &alpha, &inst, &adm1, &adm2)
-}
-
-/// `mkAdmProj packedInst i e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkAdmProj",
-    boxed
-)]
-pub fn entry_mk_adm_proj(m: &mut MetaM<'_>, packed_inst: Expr, i: &Nat, e: Expr) -> Res<Expr> {
-    mk_adm_proj(m, &packed_inst, i, &e)
-}
-
-/// `CCPOProdProjs n inst`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.CCPOProdProjs",
-    boxed
-)]
-pub fn entry_ccpo_prod_projs(n: &Nat, inst: Expr) -> LArray<Expr> {
-    ccpo_prod_projs(n, &inst)
-}
-
 /// `unfoldPredRel predType lhs rhs fixpointType reducePremise`.
 #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.unfoldPredRel", boxed, repr(x3 = u8))]
 pub fn entry_unfold_pred_rel(
@@ -283,15 +262,6 @@ pub fn entry_number_names(n: Nat, base: lean_obj::LString) -> LArray<Name> {
     number_names(&n, base.as_str())
 }
 
-/// `mkOptionAdm motive`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.mkOptionAdm",
-    boxed
-)]
-pub fn entry_mk_option_adm(m: &mut MetaM<'_>, motive: Expr) -> Res<Expr> {
-    mk_option_adm(m, &motive)
-}
-
 names! {
     FIXPOINT_INDUCT = "fixpoint_induct";
     INDUCT = "induct";
@@ -301,6 +271,9 @@ names! {
 }
 
 /// `getInductionPrinciplePostfix name isMutual`: the suffix of the induction principle.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.getInductionPrinciplePostfix", lends = [0], boxed
+)]
 pub fn get_induction_principle_postfix(
     m: &mut MetaM<'_>,
     name: &Name,
@@ -349,19 +322,6 @@ pub fn get_induction_principle_postfix(
     Ok(n.clone())
 }
 
-/// `getInductionPrinciplePostfix name isMutual`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.getInductionPrinciplePostfix",
-    boxed
-)]
-pub fn entry_get_induction_principle_postfix(
-    m: &mut MetaM<'_>,
-    name: Name,
-    is_mutual: bool,
-) -> Res<Name> {
-    get_induction_principle_postfix(m, &name, is_mutual)
-}
-
 /// `eqnInfo.fixpointType[idx]!` (`PartialFixpointType`: 0 = partial, 1 = coinductive, 2 = inductive).
 fn fixpoint_type_at(
     info: &lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
@@ -392,6 +352,9 @@ fn first_decl_name(
 }
 
 /// `isInductName env name`: a reserved name of a (co)induction principle of a fixpoint.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isInductName", lends = [0, 1], boxed
+)]
 pub fn is_induct_name(env: &lean_types::lean::environment::LeanEnvironment, name: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi;
@@ -427,18 +390,6 @@ pub fn is_induct_name(env: &lean_types::lean::environment::LeanEnvironment, name
     }
 }
 
-/// `isInductName env name`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isInductName",
-    boxed
-)]
-pub fn entry_is_induct_name(
-    env: lean_types::lean::environment::LeanEnvironment,
-    name: Name,
-) -> bool {
-    is_induct_name(&env, &name)
-}
-
 names! {
     LEAN_ORDER_FIX = "Lean.Order.fix";
     INST_CCPO_PI = "Lean.Order.instCCPOPi";
@@ -449,6 +400,9 @@ const IS_OPTION_FIXPOINT: &str = "_private.Lean.Elab.PreDefinition.PartialFixpoi
 
 /// `isOptionFixpoint env name`: `name` is the first of its group, defined by `partial_fixpoint`
 /// with `Option`'s `CCPO` instance for every function.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isOptionFixpoint", lends = [0, 1], boxed
+)]
 pub fn is_option_fixpoint(
     env: &lean_types::lean::environment::LeanEnvironment,
     name: &Name,
@@ -512,6 +466,9 @@ pub fn is_option_fixpoint(
 }
 
 /// `isPartialCorrectnessName env name`: a reserved name of a partial-correctness theorem.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isPartialCorrectnessName", lends = [0, 1], boxed
+)]
 pub fn is_partial_correctness_name(
     env: &lean_types::lean::environment::LeanEnvironment,
     name: &Name,
@@ -539,30 +496,6 @@ pub fn is_partial_correctness_name(
         }
         _ => false,
     }
-}
-
-/// `isOptionFixpoint env name`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isOptionFixpoint",
-    boxed
-)]
-pub fn entry_is_option_fixpoint(
-    env: lean_types::lean::environment::LeanEnvironment,
-    name: Name,
-) -> bool {
-    is_option_fixpoint(&env, &name)
-}
-
-/// `isPartialCorrectnessName env name`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isPartialCorrectnessName",
-    boxed
-)]
-pub fn entry_is_partial_correctness_name(
-    env: lean_types::lean::environment::LeanEnvironment,
-    name: Name,
-) -> bool {
-    is_partial_correctness_name(&env, &name)
 }
 
 names! {
@@ -598,6 +531,9 @@ fn get_const_info_defn(
 
 /// `unfoldPredRelMutual eqnInfo body reduceConclusion`: the order `body` between tuples of
 /// predicates, unfolded component by component.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.unfoldPredRelMutual", lends = [0, 1], boxed
+)]
 pub fn unfold_pred_rel_mutual(
     m: &mut MetaM<'_>,
     info: &lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
@@ -658,20 +594,6 @@ pub fn unfold_pred_rel_mutual(
         )?);
     }
     Ok(LArray::from_vec(out))
-}
-
-/// `unfoldPredRelMutual eqnInfo body reduceConclusion`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.unfoldPredRelMutual",
-    boxed
-)]
-pub fn entry_unfold_pred_rel_mutual(
-    m: &mut MetaM<'_>,
-    info: lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo,
-    body: Expr,
-    reduce_conclusion: bool,
-) -> Res<LArray<Expr>> {
-    unfold_pred_rel_mutual(m, &info, &body, reduce_conclusion)
 }
 
 // ------------------------------------------------------------------ partial correctness
@@ -957,7 +879,7 @@ fn derive_partial_correctness_body(
             }
             let e = mk_app_n(e, &adms);
             let e = mk_lambda_fvars(m, motives, e)?;
-            let e = crate::meta::binding::exports::mk_lambda_fvars(
+            let e = crate::meta::binding::mk_lambda_fvars(
                 m,
                 &xs,
                 e,
@@ -979,8 +901,8 @@ fn derive_partial_correctness_body(
         })
     })?;
     let e_typ = m.infer_type(e2.clone())?;
-    let e_typ = crate::meta::injective::exports::elim_opt_param(m.inner_mut(), e_typ)?;
-    let e_typ = crate::meta::transform::exports::beta_reduce(m.inner_mut(), e_typ)?;
+    let e_typ = crate::meta::injective::elim_opt_param(m.inner_mut(), &e_typ)?;
+    let e_typ = crate::meta::transform::beta_reduce(m.inner_mut(), &e_typ)?;
     let empty = crate::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()
@@ -1225,7 +1147,7 @@ fn derive_induction_body(
         for bs in binders {
             e = mk_lambda_fvars(m, bs, e)?;
         }
-        let e = crate::meta::binding::exports::mk_lambda_fvars(
+        let e = crate::meta::binding::mk_lambda_fvars(
             m,
             &xs,
             e,
@@ -1257,9 +1179,8 @@ fn derive_induction_body(
             info0_value.clone(),
             xs.clone(),
         )?;
-        let body2 = crate::meta::prod_n::exports::strip_projs(&crate::data::vocab::expr3::eta(
-            body.clone(),
-        ));
+        let body2 =
+            crate::meta::prod_n::exports::strip_projs(&crate::data::vocab::expr3::eta(&body));
         let f_insts = |m: &mut MetaM<'_>| -> Res<Vec<Expr>> {
             let mut out = Vec::with_capacity(n_infos);
             for (i, info) in infos.iter().enumerate() {
@@ -1271,7 +1192,7 @@ fn derive_induction_body(
                     f_eta,
                     xs.clone(),
                 )?;
-                out.push(crate::data::vocab::expr3::eta(f_inst));
+                out.push(crate::data::vocab::expr3::eta(&f_inst));
             }
             Ok(out)
         };
@@ -1720,7 +1641,7 @@ fn derive_induction_body(
                             )?;
                             concls.push(mk_app_n(
                                 motive.clone(),
-                                &[crate::data::vocab::expr3::eta(f_inst)],
+                                &[crate::data::vocab::expr3::eta(&f_inst)],
                             ));
                         }
                         let packed_conclusion = crate::meta::prod_n::exports::pack(
@@ -1760,7 +1681,7 @@ fn derive_induction_body(
     crate::core::rt::trace::trace(m, TRACE_PF_INDUCTION.get(), || {
         c(of_str("eTyp last: "), of_expr(&et))
     })?;
-    let e_typ = crate::meta::injective::exports::elim_opt_param(m.inner_mut(), e_typ)?;
+    let e_typ = crate::meta::injective::elim_opt_param(m.inner_mut(), &e_typ)?;
     let empty = crate::lean_globals::lean::util::collect_level_params::INST_INHABITED_STATE
         .get()
         .default()

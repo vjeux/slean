@@ -350,16 +350,16 @@ pub fn find_rec_arg_candidates(
     {
         let flat2 = flat.clone();
         trace(m, ELAB_DEFINITION_STRUCTURAL.get(), || {
-            use crate::data::vocab::message::{message_join_sep, message_of_format};
+            use crate::data::vocab::message::{message_join_sep, of_format};
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let shown = flat2.iter().map(|r| {
-                message_of_format(::lean_types::lean::elab::pre_definition::structural::rec_arg_info::lean_elab_structural_inst_repr_rec_arg_info_repr::<crate::data::derive_rt::Rt>(
+                of_format(::lean_types::lean::elab::pre_definition::structural::rec_arg_info::lean_elab_structural_inst_repr_rec_arg_info_repr::<crate::data::derive_rt::Rt>(
                     r.clone(),
                     &Nat::small(0),
                 ))
             });
             let shown = lean_types::List::from_vec(shown.collect());
-            let shown = message_join_sep(shown, message_of_format(Format::line()));
+            let shown = message_join_sep(shown, of_format(Format::line()));
             c(of_str("recArgInfos:"), indent_d(shown))
         })?;
     }

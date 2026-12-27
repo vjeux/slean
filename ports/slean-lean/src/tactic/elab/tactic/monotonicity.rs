@@ -61,7 +61,7 @@ fn is_lambda(e: &Expr) -> bool {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    crate::data::vocab::expr2::head_beta(e.clone())
+    crate::data::vocab::expr2::head_beta(&e)
 }
 
 /// `headBetaUnderLambda f`.
@@ -176,7 +176,7 @@ fn apply_const(m: &mut MetaM<'_>, goal: &MVarId, name: &Name) -> MetaResult<List
         ":"
     );
     prepend_error(m, prefix, |m| {
-        let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, name.clone())?;
+        let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &name)?;
         crate::tactic::meta::tactic::apply::apply(m, goal, c, &cfg, None)
     })
 }

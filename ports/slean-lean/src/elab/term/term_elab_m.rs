@@ -47,7 +47,7 @@ pub fn get_let_recs_to_lift(m: &mut TermM<'_>) -> TermResult<List<LetRecToLift>>
 #[lean_obj::lean_export("Lean.Elab.Term.getMVarDecl", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
 pub fn get_mvar_decl(m: &mut TermM<'_>, mvar_id: MVarId) -> TermResult<MetavarDecl> {
     Ok(m.inner()
-        .with_state(|s| crate::data::vocab::metavar_context::mctx_get_decl(s.mctx(), mvar_id)))
+        .with_state(|s| crate::data::vocab::metavar_context::get_decl(s.mctx(), &mvar_id)))
 }
 
 /// `setLevelNames levelNames`.
@@ -466,10 +466,10 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
     if crate::meta::infer_type::exports::is_type(m.inner_mut(), e.clone())? {
         return Ok(e);
     }
-    let e_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+    let e_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
     let u = crate::meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
     let sort = crate::data::vocab::expr::mk_sort(u);
-    if crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), e_type.clone(), sort)? {
+    if crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), e_type.clone(), sort)? {
         return Ok(e);
     }
     if let Some(coerced) = crate::meta::coe::exports::coerce_to_sort_q(m.inner_mut(), e.clone())?
@@ -828,7 +828,7 @@ pub(crate) fn with_mvar_context<T>(
 ) -> TermResult<T> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut(), mvar_id.clone())?;
+    let decl = crate::meta::meta_basic::mvar_id_get_decl(m.inner_mut(), &mvar_id)?;
     let meta_ctx = MetaContextApi::with_local_instances(
         MetaContextApi::with_lctx(m.inner().ctx().clone(), decl.lctx().clone()),
         decl.local_instances().clone(),
@@ -1674,7 +1674,7 @@ pub fn use_implicit_lambda(
         .get()
         .cloned()
     {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), x)?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), x)?;
         if is_mvar_app(m, ty)? {
             return Ok(R::postpone());
         }
@@ -1796,7 +1796,7 @@ pub fn postpone_elab_term(
 #[lean_obj::lean_export("Lean.Elab.Term.checkDeprecatedCore", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn check_deprecated_core(m: &mut TermM<'_>, const_name: Name) -> TermResult<()> {
     if m.ctx().check_deprecated() {
-        crate::elab::linter::deprecated::entries::check_deprecated(m.inner_mut(), const_name)?;
+        crate::elab::linter::deprecated::check_deprecated(m.inner_mut(), const_name)?;
     }
     Ok(())
 }
@@ -2139,7 +2139,7 @@ pub fn resolve_name_prime(
 #[lean_obj::lean_export("Lean.Elab.Term.universeConstraintsCheckpoint", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn universe_constraints_checkpoint(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
     let a = run(m, x)?;
-    crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
+    crate::meta::meta_basic::process_postponed(m.inner_mut(), true, true)?;
     Ok(a)
 }
 
@@ -2191,12 +2191,12 @@ pub fn mk_type_mismatch_error(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                     "Type mismatch",
                 )),
-                crate::data::vocab::message_format::indent_expr_port(e),
+                crate::data::vocab::message_format::indent_expr(&e),
             ),
             crate::data::vocab::message_format::string_to_message_data_port(LString::new("\n")),
         ),
     };
-    let msg = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+    let msg = crate::meta::check::mk_has_type_but_is_expected_msg(
         m,
         e_type,
         expected_type,
@@ -2223,7 +2223,7 @@ pub fn throw_type_mismatch_error(
             let msg = mk_type_mismatch_error(m, header_q, e, e_type, expected_type)?;
             let msg = MessageData::compose(
                 msg,
-                crate::data::vocab::message::message_of_format(
+                crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::nil(),
                 ),
             );
@@ -2253,7 +2253,7 @@ fn text_md(s: &str) -> MessageData {
 
 fn line_md() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::line())
+    crate::data::vocab::message::of_format(Format::line())
 }
 
 static ELAB_SYNTH_PLACEHOLDER: LeanLazy<Name> =
@@ -2319,8 +2319,8 @@ pub fn mvar_error_info_log_error(
                 );
                 let msg = MessageData::compose(
                     msg,
-                    crate::data::vocab::message_format::indent_expr_port(
-                        crate::data::vocab::expr3::set_app_pp_explicit_for_exposing_mvars(app),
+                    crate::data::vocab::message_format::indent_expr(
+                        &crate::data::vocab::expr3::set_app_pp_explicit_for_exposing_mvars(app),
                     ),
                 );
                 term_log_error_at(m, &r, append_extra(context(msg)))?;
@@ -2411,10 +2411,7 @@ pub fn level_mvar_error_info_log_error(
             Some(msg) => msg.clone(),
             None => text_md("don't know how to synthesize universe level metavariables"),
         };
-        let msg = MessageData::compose(
-            msg,
-            crate::data::vocab::message_format::indent_expr_port(e2),
-        );
+        let msg = MessageData::compose(msg, crate::data::vocab::message_format::indent_expr(&e2));
         crate::core::rt::log::log_error_at(m, info.r#ref(), msg)?;
         Ok(())
     })
@@ -2629,8 +2626,8 @@ pub fn ensure_has_type(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return Ok(e);
     };
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
-    if crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), ty, expected_type.clone())? {
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
+    if crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), ty, expected_type.clone())? {
         return Ok(e);
     }
     crate::elab::term::term_elab_m::mk_coe(
@@ -2696,7 +2693,7 @@ pub fn elab_implicit_lambda_aux(
             LOption::none(),
             LOption::none(),
         )?;
-        let r = crate::meta::binding::exports::mk_lambda_fvars(
+        let r = crate::meta::binding::mk_lambda_fvars(
             m.inner_mut(),
             imp_fvars,
             body,
@@ -2818,7 +2815,7 @@ pub fn save_state(
     m: &mut TermM<'_>,
 ) -> TermResult<lean_types::lean::elab::term::term_elab_m::TermSavedState> {
     use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi};
-    let meta = crate::meta::basic_state::exports::save_state(m.inner_mut())?;
+    let meta = crate::meta::basic_state::save_state(m.inner_mut())?;
     let elab = m.with_state(|s| s.clone());
     Ok(TermSavedState::mk(meta, elab))
 }
@@ -2837,7 +2834,7 @@ pub fn saved_state_restore(
         .inner()
         .inner()
         .with_state(|st| (st.trace_state().clone(), st.info_state().clone()));
-    crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), s.meta())?;
+    crate::meta::basic_state::saved_state_restore(m.inner_mut(), s.meta())?;
     m.state().set(s.elab().clone());
     m.inner_mut()
         .inner_mut()
@@ -2887,7 +2884,7 @@ pub fn synthesize_inst_mvar_core(
             let mvar = Expr::mvar(inst_mvar.clone());
             if crate::elab::term::term_elab_m::mvar_id_is_assigned_typed(m, &inst_mvar)? {
                 let old_val = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, mvar)?;
-                if !crate::meta::meta_basic::exports::is_expr_def_eq(
+                if !crate::meta::meta_basic::is_expr_def_eq(
                     m.inner_mut(),
                     old_val.clone(),
                     val.clone(),
@@ -2902,15 +2899,13 @@ pub fn synthesize_inst_mvar_core(
                         return Ok(false);
                     }
                     use lean_types::ProdApi;
-                    let old_val_type = crate::meta::infer_type::exports::infer_type_imp(
+                    let old_val_type = crate::meta::infer_type::infer_type_imp(
                         m.inner_mut(),
                         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(old_val.clone())),
                     )?;
-                    let val_type = crate::meta::infer_type::exports::infer_type_imp(
-                        m.inner_mut(),
-                        val.clone(),
-                    )?;
-                    if !crate::meta::meta_basic::exports::is_expr_def_eq(
+                    let val_type =
+                        crate::meta::infer_type::infer_type_imp(m.inner_mut(), val.clone())?;
+                    if !crate::meta::meta_basic::is_expr_def_eq(
                         m.inner_mut(),
                         old_val_type.clone(),
                         val_type.clone(),
@@ -2925,11 +2920,11 @@ pub fn synthesize_inst_mvar_core(
                             text(
                                 "synthesized type class instance type is not definitionally equal to expected type, synthesized",
                             ),
-                            crate::data::vocab::message_format::indent_expr_port(val),
+                            crate::data::vocab::message_format::indent_expr(&val),
                             text("\nhas type"),
-                            crate::data::vocab::message_format::indent_expr_port(val_type),
+                            crate::data::vocab::message_format::indent_expr(&val_type),
                             text("\nexpected"),
-                            crate::data::vocab::message_format::indent_expr_port(old_val_type),
+                            crate::data::vocab::message_format::indent_expr(&old_val_type),
                             extra_error_msg,
                         ];
                         return throw(
@@ -2950,9 +2945,9 @@ pub fn synthesize_inst_mvar_core(
                         text(
                             "synthesized type class instance is not definitionally equal to expression inferred by typing rules, synthesized",
                         ),
-                        crate::data::vocab::message_format::indent_expr_port(val),
+                        crate::data::vocab::message_format::indent_expr(&val),
                         text("\ninferred"),
-                        crate::data::vocab::message_format::indent_expr_port(old_val),
+                        crate::data::vocab::message_format::indent_expr(&old_val),
                         extra_error_msg,
                     ];
                     return throw(
@@ -2963,14 +2958,10 @@ pub fn synthesize_inst_mvar_core(
                             .expect("nonempty"),
                     );
                 }
-            } else if !crate::meta::meta_basic::exports::is_expr_def_eq(
-                m.inner_mut(),
-                mvar,
-                val.clone(),
-            )? {
+            } else if !crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), mvar, val.clone())? {
                 let parts = [
                     text("failed to assign synthesized type class instance"),
-                    crate::data::vocab::message_format::indent_expr_port(val),
+                    crate::data::vocab::message_format::indent_expr(&val),
                     extra_error_msg,
                 ];
                 return throw(
@@ -3025,7 +3016,7 @@ pub fn synthesize_inst_mvar_core(
             };
             let parts = [
                 text("failed to synthesize instance of type class"),
-                crate::data::vocab::message_format::indent_expr_port(ty),
+                crate::data::vocab::message_format::indent_expr(&ty),
                 msg,
             ];
             return throw_named_error(
@@ -3068,7 +3059,7 @@ pub fn expr_to_syntax(m: &mut TermM<'_>, e: Expr) -> TermResult<Syntax> {
             atom,
             ident,
         );
-        let e_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+        let e_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
         let mvar = elab_term(m, result.clone(), LOption::some(e_type), true, true)?;
         crate::elab::builtin_term::mvar_id_assign_spec(
             m,
@@ -3116,8 +3107,8 @@ pub fn ensure_has_type_with_error_msgs(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return Ok(e);
     };
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
-    if crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), ty, expected_type.clone())? {
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
+    if crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), ty, expected_type.clone())? {
         return Ok(e);
     }
     mk_coe_with_error_msgs(m, expected_type, e, mk_immed_error_msg, mk_error_msg)
@@ -3149,7 +3140,7 @@ pub fn decorate_error_message_with_lambda_implicit_vars(
         )),
     );
     for fvar in imp_fvars.iter() {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), fvar.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), fvar.clone())?;
         let aux = MessageData::compose(
             MessageData::compose(
                 crate::data::vocab::message_format::of_expr_port(fvar.clone()),
@@ -3242,7 +3233,7 @@ pub fn postpone_elab_term_core(
         use lean_types::init::data::format::basic::{Format, FormatApi};
         let et = match et2.get() {
             Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
-            None => crate::data::vocab::message::message_of_format(Format::text(LString::new(
+            None => crate::data::vocab::message::of_format(Format::text(LString::new(
                 "<not-available>",
             ))),
         };
@@ -3368,7 +3359,7 @@ pub fn add_auto_bound_implicits_go(
     use lean_types::OptionApi;
     let mut autos = autos;
     for auto in todo.iter() {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), auto.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), auto.clone())?;
         let except = Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj();
         autos = crate::elab::term::term_elab_m::collect_unassigned_mvars(m, ty, autos, except)?;
         autos = autos.push(auto.clone());
@@ -3384,9 +3375,9 @@ pub fn add_auto_bound_implicits_go(
         if !crate::data::vocab::expr::is_fvar(auto) {
             continue;
         }
-        let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+        let decl = crate::meta::meta_basic::fvar_id_get_decl(
             m.inner_mut(),
-            crate::data::vocab::expr::fvar_id_bang(auto),
+            &crate::data::vocab::expr::fvar_id_bang(auto),
         )?;
         for x in xs.iter() {
             if local_decl_depends_on(
@@ -3763,7 +3754,7 @@ fn contains_pending_mvar_visit(
         ExprView::Mdata { expr, .. } => contains_pending_mvar_visit(m, expr, cache)?,
         ExprView::Proj { r#struct, .. } => contains_pending_mvar_visit(m, r#struct, cache)?,
         ExprView::Fvar { fvar_id } => {
-            let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id.clone())?;
+            let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)?;
             match decl.view() {
                 LocalDeclView::Ldecl { value, .. } => {
                     let v = value.clone();
@@ -3909,7 +3900,7 @@ pub fn add_auto_bound_implicits_prime(
             .map_err(Exception::from_obj);
     }
     let n = xs.len() as u64;
-    let e = crate::meta::binding::exports::mk_forall_fvars(
+    let e = crate::meta::binding::mk_forall_fvars(
         m.inner_mut(),
         &xs,
         ty,
@@ -4310,7 +4301,7 @@ pub fn mk_coe(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let (et, e1) = (expected_type.clone(), e.clone());
     let msg = move |m: &mut TermM<'_>, _r: &TermResult<Expr>| -> TermResult<MessageData> {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e1.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e1.clone())?;
         Ok([
             crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                 "adding coercion for ",
@@ -4417,9 +4408,9 @@ pub fn mk_coe(
         );
         let r = without_macro_stack_at_err(m, x.into_obj());
         let header = |h: &LOption<LString>| match h.get() {
-            Some(s) => LOption::some(crate::data::vocab::message::message_of_format(
-                Format::text(s.clone()),
-            )),
+            Some(s) => LOption::some(crate::data::vocab::message::of_format(Format::text(
+                s.clone(),
+            ))),
             None => LOption::none(),
         };
         match r {
@@ -4448,8 +4439,7 @@ pub fn mk_coe(
                         .map_err(Exception::from_obj)?;
                     return crate::core::rt::monad_env::throw_error(m, MessageData::from_obj(r));
                 }
-                let ety =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+                let ety = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
                 crate::elab::term::term_elab_m::throw_type_mismatch_error(
                     m.inner_mut(),
                     &header(&error_msg_header_q),
@@ -4638,7 +4628,7 @@ fn run_attribute(
         match crate::env::attributes::get_attribute_impl(env, attr.name().clone()).view() {
             ExceptView::Error { a0 } => {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
-                let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
+                let msg = crate::data::vocab::message::of_format(Format::text(a0.clone()));
                 return crate::core::rt::monad_env::throw_error(m, msg);
             }
             ExceptView::Ok { a0 } => a0.clone(),
@@ -4730,7 +4720,7 @@ pub fn add_auto_bound_implicits_inlay_hint_deferred(
             crate::data::vocab::expr::fvar_id_bang(a),
         )?;
         let name = n.to_string();
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m, a.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m, a.clone())?;
         let ty = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m, ty)?;
         let fmt = crate::meta::basic_misc::exports::pp_expr(m, ty)?;
         let s = slean_init::core_data::init::data::format::basic::pretty(
@@ -5184,7 +5174,7 @@ pub fn mvar_error_info_log_error_add_arg_name(
         |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let msg = MessageData::compose(
         msg,
-        crate::data::vocab::message::message_of_format(
+        crate::data::vocab::message::of_format(
             lean_types::init::data::format::basic::Format::text(extra),
         ),
     );
@@ -5257,7 +5247,7 @@ pub fn pp_goal(
     m: &mut TermM<'_>,
     mvar_id: &MVarId,
 ) -> TermResult<lean_types::init::data::format::basic::Format> {
-    crate::meta::pp_goal::exports::pp_goal(m.inner_mut(), mvar_id)
+    crate::meta::pp_goal::pp_goal(m.inner_mut(), mvar_id)
 }
 
 type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
@@ -5348,7 +5338,7 @@ pub fn elab_fixed_term_elab(
         };
         let num = |n: &lean_obj::Nat| {
             use lean_types::init::data::format::basic::FormatApi as _;
-            crate::data::vocab::message::message_of_format(
+            crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(&n.to_string())),
             )
         };
@@ -6108,7 +6098,7 @@ pub fn nested_exception_to_message_data(m: &mut TermM<'_>, ex: &Exception) -> Me
             let position = crate::data::data::position::to_position(fm, p);
             let text = |s: &str| {
                 use lean_types::init::data::format::basic::FormatApi as _;
-                crate::data::vocab::message::message_of_format(
+                crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::text(LString::new(s)),
                 )
             };
@@ -6786,7 +6776,7 @@ pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
         "Type class instance resolution failures can be inspected with the `set_option {} true` command.",
         trace.name()
     );
-    let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(&s)));
+    let msg = crate::data::vocab::message::of_format(Format::text(LString::new(&s)));
     crate::data::vocab::message::message_hint_prime(msg).into_obj()
 }
 
@@ -6801,7 +6791,7 @@ pub fn use_trace_synth_msg_lam_1(_mctx: &Obj) -> u8 {
 #[lean_obj::lean_export("Lean.Elab.Term.useTraceSynthMsg._lam_0", world, boxed)]
 pub fn use_trace_synth_msg_lam_0(_unit: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(
+    crate::data::vocab::message::of_format(Format::text(LString::new(
         "(invalid MessageData.lazy, missing context)",
     )))
     .into_obj()

@@ -234,9 +234,8 @@ pub fn process_id(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             match info.get().map(|i| i.view()) {
                 Some(ConstantInfoView::CtorInfo { .. }) => process_ctor(m, stx),
                 Some(_) => {
-                    if crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
-                        env,
-                        decl_name.clone(),
+                    if crate::meta_match::match_::match_pattern_attr::has_match_pattern_attribute(
+                        &env, &decl_name,
                     ) {
                         process_ctor(m, stx)
                     } else {
@@ -375,8 +374,8 @@ pub fn process_ctor_app_core(
         }
         _ => {
             let env = m.inner().inner().inner().with_state(|s| s.env().clone());
-            if crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
-                env, f_name,
+            if crate::meta_match::match_::match_pattern_attr::has_match_pattern_attribute(
+                &env, &f_name,
             ) {
                 let ctx = mk(LOption::none());
                 process_ctor_app_context(m, ctx)
@@ -698,8 +697,8 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
             use crate::core::rt::CoreOps;
             m.inner().inner().inner().env()
         };
-        if !crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
-            env, f_name,
+        if !crate::meta_match::match_::match_pattern_attr::has_match_pattern_attribute(
+            &env, &f_name,
         ) {
             return throw_ctor_expected_t(m, LOption::none());
         }
@@ -1078,7 +1077,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
         use slean_rt::containers::hash_map::HashMapExt;
         use slean_rt::containers::phash_map::PersistentHashMapExt;
         let message = || {
-            crate::data::vocab::message::message_of_format(Format::text(LString::new(
+            crate::data::vocab::message::of_format(Format::text(LString::new(
                 "Invalid pattern: Expected a constructor or constant marked with `[match_pattern]`",
             )))
         };
@@ -1101,13 +1100,12 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
                 return;
             }
             if crate::env::environment::is_constructor(env.clone(), c.clone())
-            || crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
-                env.clone(),
-                c.clone(),
-            )
-        {
-            candidates.push(c.clone());
-        }
+                || crate::meta_match::match_::match_pattern_attr::has_match_pattern_attribute(
+                    &env, &c,
+                )
+            {
+                candidates.push(c.clone());
+            }
         };
         consts.map1().fold((), |(), c, _| visit(c));
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<

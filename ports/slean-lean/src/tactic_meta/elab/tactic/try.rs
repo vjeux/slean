@@ -947,7 +947,7 @@ pub(crate) fn with_original_heartbeats<R>(
         t.with_core_ctx_tactic(&c, x)
     });
     match r {
-        Err(ex) if crate::env::core_m::is_max_heartbeat(ex.clone()) => {
+        Err(ex) if crate::env::core_m::is_max_heartbeat(&ex) => {
             crate::tactic::meta::tactic::util::throw_error(
                 meta(t),
                 crate::core::rt::message::of_str("tactic exceeded heartbeat limit"),
@@ -1317,9 +1317,9 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
         }
         let proof =
             crate::meta::basic::MetaOps::instantiate_mvars(meta(t), Expr::mvar(mvar_id.clone()));
-        let proof = crate::data::vocab::expr2::head_beta(proof);
+        let proof = crate::data::vocab::expr2::head_beta(&proof);
         let tac = if is_expr_accessible(meta(t), &proof)? {
-            let stx = crate::pp::delab_basic::entries7::delab_at_meta(meta(t), proof, {
+            let stx = crate::pp::delab_basic::delab_meta(meta(t), proof, {
                 use slean_rt::containers::TreeMapExt;
                 lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
             })?;
@@ -1331,7 +1331,7 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
             ))
         } else {
             crate::tactic_meta::meta::tactic::try_this::with_exposed_names(meta(t), |m| {
-                let stx = crate::pp::delab_basic::entries7::delab_at_meta(m, proof, {
+                let stx = crate::pp::delab_basic::delab_meta(m, proof, {
                     use slean_rt::containers::TreeMapExt;
                     lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
                 })?;
@@ -2214,7 +2214,7 @@ fn mk_fun_ind_stx(
     }
     let is_accessible = is_expr_accessible(m, expr)?;
     crate::tactic_meta::meta::tactic::try_this::with_exposed_names(m, |m| {
-        let stx = crate::pp::delab_basic::entries7::delab_at_meta(m, expr.clone(), {
+        let stx = crate::pp::delab_basic::delab_meta(m, expr.clone(), {
             use slean_rt::containers::TreeMapExt;
             lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
         })?;
@@ -2255,7 +2255,7 @@ fn mk_ind_stx(
     let fvar = Expr::fvar(cand.fvar_id().clone());
     let is_accessible = is_expr_accessible(m, &fvar)?;
     crate::tactic_meta::meta::tactic::try_this::with_exposed_names(m, |m| {
-        let stx = crate::pp::delab_basic::entries7::delab_at_meta(m, fvar.clone(), {
+        let stx = crate::pp::delab_basic::delab_meta(m, fvar.clone(), {
             use slean_rt::containers::TreeMapExt;
             lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
         })?;
@@ -2398,11 +2398,11 @@ fn expand_user_tactic(
                                     }
                                     SuggestionTextView::String { a0 } => {
                                         if let lean_types::init::prelude::ExceptView::Ok { a0: stx } =
-                                            crate::parser::safe::extension::ext_entries3::run_parser_category(
-                                                env.clone(),
-                                                N_TACTIC_CAT.get().clone(),
-                                                a0.clone(),
-                                                lean_obj::LString::new("<input>"),
+                                            crate::parser::safe::extension::run_parser_category(
+                                                &env,
+                                                &N_TACTIC_CAT.get(),
+                                                &a0,
+                                                &lean_obj::LString::new("<input>"),
                                             )
                                             .view()
                                         {

@@ -40,10 +40,7 @@ pub fn ematch_theorem_get_proof_with_fresh_mvar_levels(
             if info.level_params().is_nil() {
                 return Ok(proof);
             }
-            return crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
-                m,
-                decl_name.clone(),
-            );
+            return crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &decl_name);
         }
     }
     if us.is_empty() {
@@ -190,11 +187,13 @@ pub fn is_match_congr_eq_decl_name(m: &mut CoreM<'_>, decl_name: &Name) -> Res<b
         return Ok(false);
     }
     let env = crate::core::rt::core_m::CoreOps::env(m);
-    if crate::meta_match::match_::matcher_info::exports::is_matcher_core(env.clone(), pre.clone()) {
+    if crate::meta_match::match_::matcher_info::is_matcher_core(&env, &pre) {
         return Ok(true);
     }
     let user = crate::core::private_name::private_to_user_name(pre.clone());
-    Ok(crate::meta_match::match_::matcher_info::exports::is_matcher_core(env, user))
+    Ok(crate::meta_match::match_::matcher_info::is_matcher_core(
+        &env, &user,
+    ))
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).

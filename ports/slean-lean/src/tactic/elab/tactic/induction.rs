@@ -253,10 +253,7 @@ pub fn mk_elim_app(
                         t.inner_mut(),
                         expected,
                         MetavarKind::Synthetic,
-                        crate::tactic::meta::tactic::util::exports::append_tag(
-                            tag.clone(),
-                            &binder_name,
-                        ),
+                        crate::meta::tactic_util::append_tag(&tag, &binder_name),
                     )?;
                     insts.push(mvar_id_of(&mv));
                     mv
@@ -266,10 +263,7 @@ pub fn mk_elim_app(
                         crate::tactic::meta::tactic::util::mk_fresh_expr_synthetic_opaque_mvar(
                             t.inner_mut(),
                             expected,
-                            crate::tactic::meta::tactic::util::exports::append_tag(
-                                tag.clone(),
-                                &binder_name,
-                            ),
+                            crate::meta::tactic_util::append_tag(&tag, &binder_name),
                         )?;
                     let info = crate::data::panic::elem(&alts_info, alts.len(), || {
                         use lean_types::lean::meta::tactic::elim_info::ElimAltInfo;
@@ -399,11 +393,11 @@ pub fn set_motive_arg(
         })?;
         let complex_type = m.infer_type(complex_arg.clone())?;
         if m.is_def_eq(complex_type.clone(), expt_type.clone())? {
-            let abs = crate::meta::kabstract::exports::kabstract(
+            let abs = crate::meta::kabstract::kabstract(
                 m,
-                abs_type.clone(),
-                complex_arg.clone(),
-                lean_types::init::meta_types::OccurrencesApi::all(),
+                &abs_type,
+                &complex_arg,
+                &lean_types::init::meta_types::OccurrencesApi::all(),
             )?;
             let x = calls::mk_fresh_user_name(m, NAME_X.get().clone())?;
             let abs2 = Expr::lam(x, complex_type.clone(), abs, BinderInfo::Default);
@@ -440,7 +434,7 @@ pub fn set_motive_arg(
     let motive = calls::mk_lambda_fvars(m, &target_exprs, abs_type)?;
     let inferred = m.infer_type(motive.clone())?;
     if !calls::is_def_eq_guarded(m, inferred.clone(), motive_type.clone())? {
-        let expected = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+        let expected = crate::meta::check::mk_has_type_but_is_expected_msg(
             m,
             inferred,
             motive_type,
@@ -698,10 +692,10 @@ pub fn elab_term_for_elim(t: &mut TermM<'_>, stx: &Syntax) -> MetaResult<Expr> {
             true,
         )?;
         let e = t.inner_mut().instantiate_mvars(e);
-        let e = crate::data::vocab::expr3::eta(e);
+        let e = crate::data::vocab::expr3::eta(&e);
         use crate::core::rt::views::ExprExt;
         if e.has_mvar() {
-            let r = crate::meta::abstract_mvars::exports::abstract_mvars(t.inner_mut(), e, false)?;
+            let r = crate::meta::abstract_mvars::abstract_mvars(t.inner_mut(), e, false)?;
             use lean_types::lean::meta::basic::AbstractMVarsResultApi;
             Ok(r.expr().clone())
         } else {

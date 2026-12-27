@@ -79,6 +79,10 @@ fn is_structure(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) 
 }
 
 /// `typeAnalysisPass.seedRestrictedTypes types`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.seedRestrictedTypes",
+    boxed
+)]
 pub fn seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> Res<()> {
     for ty in types.iter() {
         if is_enum_type(m.meta_m_mut(), ty)? {
@@ -119,6 +123,9 @@ fn mark(
 
 /// `typeAnalysisPass.analyzeConst n`: whether `n` should be revealed by case splitting on the
 /// structures that contain it, recording the verdict.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeConst", lends = [0], boxed
+)]
 pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
     if is_built_in(n) {
         return Ok(true);
@@ -188,6 +195,9 @@ pub fn analyze_const(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
 }
 
 /// `typeAnalysisPass.analyzeStructure n`: a non-recursive structure with a field of interest.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeStructure", lends = [0], boxed
+)]
 pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
     use lean_types::lean::declaration::{ConstructorValApi, InductiveValApi};
     let val = crate::core::rt::monad_env::get_const_info_induct(m.meta_m_mut(), n.clone())?;
@@ -243,6 +253,10 @@ pub fn analyze_structure(m: &mut AnalysisM<'_>, n: &Name) -> Res<bool> {
 }
 
 /// `typeAnalysisPass.typeCasesRelevant expr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.typeCasesRelevant",
+    boxed
+)]
 pub fn type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
     let f = crate::data::vocab::expr::get_app_fn(e);
     let ExprView::Const { decl_name, .. } = f.view() else {
@@ -254,42 +268,6 @@ pub fn type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `typeAnalysisPass.seedRestrictedTypes types`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.seedRestrictedTypes",
-    boxed
-)]
-pub fn entry_seed_restricted_types(m: &mut PreProcessM<'_>, types: &LArray<Name>) -> Res<()> {
-    seed_restricted_types(m, types)
-}
-
-/// `typeAnalysisPass.analyzeConst n`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeConst",
-    boxed
-)]
-pub fn entry_analyze_const(m: &mut AnalysisM<'_>, n: Name) -> Res<bool> {
-    analyze_const(m, &n)
-}
-
-/// `typeAnalysisPass.analyzeStructure n`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.analyzeStructure",
-    boxed
-)]
-pub fn entry_analyze_structure(m: &mut AnalysisM<'_>, n: Name) -> Res<bool> {
-    analyze_structure(m, &n)
-}
-
-/// `typeAnalysisPass.typeCasesRelevant expr`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis.0.Lean.Meta.Tactic.BVDecide.Normalize.typeAnalysisPass.typeCasesRelevant",
-    boxed
-)]
-pub fn entry_type_cases_relevant(m: &mut AnalysisM<'_>, e: &Expr) -> Res<bool> {
-    type_cases_relevant(m, e)
-}
-
 names! {
     DITE_EQ_ITE = "dite_eq_ite";
     GET_ELEM_EQ_GET_LSBD = "Std.Tactic.BVDecide.Normalize.BitVec.getElem_eq_getLsbD";
@@ -297,6 +275,10 @@ names! {
 
 /// `addDefaultTypeAnalysisLemmas methods`: `dite_eq_ite` and `getElem_eq_getLsbD` rewritten
 /// after the methods' `pre`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.addDefaultTypeAnalysisLemmas",
+    boxed
+)]
 pub fn add_default_type_analysis_lemmas(
     m: &mut PreProcessM<'_>,
     methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
@@ -304,8 +286,7 @@ pub fn add_default_type_analysis_lemmas(
     use lean_types::lean::meta::sym::simp::simp_m::MethodsApi;
     let mut lemmas = super::basic::empty_theorems();
     for name in [DITE_EQ_ITE.get(), GET_ELEM_EQ_GET_LSBD.get()] {
-        let thm =
-            crate::sym::simp::theorems::entry_mk_theorem_from_decl(m.meta_m_mut(), name.clone())?;
+        let thm = crate::sym::simp::theorems::mk_theorem_from_decl(m.meta_m_mut(), &name)?;
         lemmas = crate::sym::simp::theorems::theorems_insert(lemmas, thm);
     }
     let pre = super::basic::simproc_and_then(
@@ -313,18 +294,6 @@ pub fn add_default_type_analysis_lemmas(
         super::basic::theorems_rewrite_simproc(lemmas),
     );
     Ok(methods.with_pre(pre))
-}
-
-/// `addDefaultTypeAnalysisLemmas methods`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.addDefaultTypeAnalysisLemmas",
-    boxed
-)]
-pub fn entry_add_default_type_analysis_lemmas(
-    m: &mut PreProcessM<'_>,
-    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
-) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
-    add_default_type_analysis_lemmas(m, methods)
 }
 
 // `typeAnalysisPass.run'` and its `checkContext`/`analyzeType` (src/Lean/Meta/Tactic/BVDecide/

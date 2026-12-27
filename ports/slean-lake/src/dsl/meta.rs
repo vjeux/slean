@@ -118,7 +118,7 @@ fn text_msg(s: lean_obj::LString) -> lean_types::lean::message::MessageData {
     let fmt = lean_types::init::data::format::basic::Format::from_obj(
         Obj::new_ctor(3, [s.into_obj()], 0).finish(),
     );
-    slean_lean::data::vocab::message::message_of_format(fmt)
+    slean_lean::data::vocab::message::of_format(fmt)
 }
 
 /// `_private.Lake.DSL.Meta.0.Lake.DSL.elabRunIO` (`@[builtin_term_elab runIO]`): `run_io $t`

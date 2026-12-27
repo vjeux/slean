@@ -327,10 +327,10 @@ pub fn poly_derivation_simplify_with(
     d: PolyDerivation,
     c: EqCnstr,
 ) -> Res<PolyDerivation> {
-    let Some(r) = crate::grind::arith::comm_ring::safe_poly::entry_poly_simp_m_q(
+    let Some(r) = crate::grind::arith::comm_ring::safe_poly::poly_simp_m_q(
         m,
-        poly_derivation_p(&d),
-        c.p().clone(),
+        &poly_derivation_p(&d),
+        &c.p(),
     )?
     .get()
     .cloned() else {
@@ -386,13 +386,10 @@ pub fn poly_derivation_simplify(m: &mut RingM<'_>, d: PolyDerivation) -> Res<Pol
 
 /// `EqCnstr.simplifyWithCore c₁ c₂`: `c₁` simplified by `c₂`, if `c₂` applies.
 pub fn simplify_with_core(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<LOption<EqCnstr>> {
-    let Some(r) = crate::grind::arith::comm_ring::safe_poly::entry_poly_simp_m_q(
-        m,
-        c1.p().clone(),
-        c2.p().clone(),
-    )?
-    .get()
-    .cloned() else {
+    let Some(r) = crate::grind::arith::comm_ring::safe_poly::poly_simp_m_q(m, &c1.p(), &c2.p())?
+        .get()
+        .cloned()
+    else {
         return Ok(LOption::none());
     };
     let h = EqCnstrProof::simp(
@@ -611,11 +608,7 @@ pub fn superpose_with(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
             _ => continue,
         };
         if shares {
-            let r = crate::grind::arith::comm_ring::safe_poly::entry_poly_spol_m(
-                m,
-                c.p().clone(),
-                c2.p().clone(),
-            )?;
+            let r = crate::grind::arith::comm_ring::safe_poly::poly_spol_m(m, &c.p(), &c2.p())?;
             trace_goal_lazy!(
                 goal(m),
                 CLS_SUPERPOSE.get(),

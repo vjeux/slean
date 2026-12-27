@@ -1539,7 +1539,7 @@ fn find_async_const_rest<'a>(
     if let Some(c) = async_consts_find_rec(ac, n) {
         return Some(Found::AsyncOwned(c));
     }
-    if !skip_realize && crate::env::resolve_name::reserved(env, n) {
+    if !skip_realize && crate::env::resolve_name::is_reserved_name(env, n) {
         let all = NameMapOf::<AsyncConst>::cast_ref(env.all_realizations().get());
         if let Some(c) = all.get(quick_cmp, n) {
             return Some(Found::Async(c));
@@ -1602,7 +1602,8 @@ pub fn all_imported_module_names(env: &LeanEnvironment) -> LArray<Name> {
 /// (spec 036 FR4). A [`Kept`](slean_rt::containers::regions::Kept): the names may lie in the imports'
 /// regions, which `freeRegions` unmaps (spec 003 FR17).
 #[allow(dead_code)]
-fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
+#[lean_obj::lean_export("Lean.EnvironmentHeader.moduleNames", lends = [0])]
+pub fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static MEMO: std::cell::RefCell<slean_rt::containers::regions::Kept<(lean_obj::Obj, LArray<Name>)>> =
@@ -1621,13 +1622,6 @@ fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
         drop(old);
         names
     })
-}
-/// `EnvironmentHeader.moduleNames header`, for compiled code that asks for it once for each constant it looks at
-/// (`getModuleIdxFor?` and then `moduleNames[idx]?`, as v4.36 reads a field; spec 036 FR4): lean-openssl's `SpecChecks`
-/// spent four fifths of its time making this array. The header comes owned, as Lean's own code takes it.
-#[lean_obj::lean_export("Lean.EnvironmentHeader.moduleNames")]
-pub fn header_module_names(header: EnvironmentHeader) -> LArray<Name> {
-    module_names_memo(&header)
 }
 /// `Environment.toKernelEnv env` (`lean_elab_environment_to_kernel_env`): `checked.get`, for
 /// compiled code: a read of every constant, whole, since the code's own lookups in it are not
@@ -1845,7 +1839,7 @@ fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
 /// `Expr.instantiateLevelParams e ps us` through Lean's compiled function, which borrows the
 /// lists from v4.37 (where it calls the native `lean_expr_instantiate_level_params`).
 pub fn instantiate_level_params_call(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
-    crate::meta::level_params::exports::instantiate_level_params(e, ps.clone(), us.clone())
+    crate::meta::level_params::instantiate(e, ps.clone(), us.clone())
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
 #[lean_obj::lean_export(
@@ -1913,11 +1907,8 @@ fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
 /// `getMaxHeight env e`: the largest height among the definitions `e` mentions, an override
 /// first, through `foldConsts` (each subterm and each constant visited once; the maximum does not
 /// depend on the order).
-#[lean_obj::lean_export("Lean.getMaxHeight", boxed)]
-pub fn get_max_height(env: LeanEnvironment, e: Expr) -> u32 {
-    max_height(&env, &e)
-}
-fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
+#[lean_obj::lean_export("Lean.getMaxHeight", lends = [0, 1], boxed)]
+pub fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
     use lean_types::lean::expr::ExprView;
     let ext = crate::lean_globals::lean::environment::DEF_HEIGHT_OVERRIDE_EXT.get();
     let mode = ext.async_mode().clone();

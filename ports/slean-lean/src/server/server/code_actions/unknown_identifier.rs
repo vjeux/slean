@@ -727,7 +727,7 @@ fn import_insertion_range(doc: &EditableDocument) -> lean_types::lean::data::lsp
     .get()
     {
         Some(tail) => {
-            let p = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text, tail);
+            let p = crate::data::data::lsp_utf16::utf8_to_lsp(&text, tail);
             Position::mk(
                 p.line().add(&lean_obj::Nat::small(1)),
                 lean_obj::Nat::small(0),

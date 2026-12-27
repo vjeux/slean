@@ -233,16 +233,16 @@ pub(crate) mod typed {
             ext_obj,
         );
         let am = ext.to_env_extension().async_mode().clone();
-        ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+        ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
             ::lean_obj::retype(
                 crate::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
                     .get()
                     .clone(),
             ),
             ext_obj,
-            env.clone(),
+            &env,
             &am,
-            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
+            &<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
         ))
     }
 
@@ -677,8 +677,7 @@ pub fn synthesize_using_default_prio(
 ) -> TermResult<bool> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
     crate::elab::term::term_elab_m::with_mvar_context(m, &mvar_id.clone(), |m| {
-        let decl =
-            crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut(), mvar_id.clone())?;
+        let decl = crate::meta::meta_basic::mvar_id_get_decl(m.inner_mut(), &mvar_id)?;
         let class =
             crate::meta::basic_misc::exports::is_class_q(m.inner_mut(), decl.r#type().clone())?;
         let Some(class_name) = class.get().cloned() else {
@@ -951,7 +950,7 @@ fn without_postponing_r<T>(
     boxed
 )]
 pub fn process_postponed_universe_constraints(m: &mut TermM<'_>) -> TermResult<()> {
-    if !crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), false, true)? {
+    if !crate::meta::meta_basic::process_postponed(m.inner_mut(), false, true)? {
         crate::elab::synthetic_m_vars::throw_stuck_at_universe_cnstr(m)?;
     }
     Ok(())
@@ -1090,7 +1089,7 @@ static ELAB_POSTPONE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 
 fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 /// `synthesizeSyntheticMVarsStep postponeOnError runTactics`: one pass over the pending synthetic
@@ -1236,8 +1235,8 @@ pub fn synthesize_synthetic_mvar(
                     m.inner_mut(),
                     lean_types::init::meta_types::TransparencyMode::Default,
                     |m| {
-                        let ty = crate::meta::infer_type::exports::infer_type_imp(m, e2)?;
-                        crate::meta::meta_basic::exports::is_expr_def_eq(m, ty, et2)
+                        let ty = crate::meta::infer_type::infer_type_imp(m, e2)?;
+                        crate::meta::meta_basic::is_expr_def_eq(m, ty, et2)
                     },
                 )?;
                 if defeq && typed::occurs_check(m, &mvar_id, &e) {
@@ -1296,8 +1295,7 @@ pub fn synthesize_synthetic_mvar(
                 return Ok(false);
             }
             if delay_on_m_vars {
-                let ty =
-                    crate::meta::tactic_util::exports::get_type(m.inner_mut(), mvar_id.clone())?;
+                let ty = crate::meta::tactic_util::get_type(m.inner_mut(), &mvar_id)?;
                 let ty = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
                 if crate::data::vocab::expr::has_expr_mvar_ex(ty) {
                     return Ok(false);
@@ -1354,14 +1352,14 @@ pub fn report_stuck_synthetic_mvar(
                         text(
                             "typeclass instance problem is stuck, it is often due to metavariables",
                         ),
-                        crate::data::vocab::message_format::indent_expr_port(ty),
+                        crate::data::vocab::message_format::indent_expr(&ty),
                         extra,
                     ]
                     .into_iter()
                     .reduce(MessageData::compose),
                     Some(note) => [
                         text("typeclass instance problem is stuck"),
-                        crate::data::vocab::message_format::indent_expr_port(ty),
+                        crate::data::vocab::message_format::indent_expr(&ty),
                         note,
                         extra,
                     ]
@@ -1407,13 +1405,12 @@ pub fn report_stuck_synthetic_mvar(
                 }
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let header = match header_q.get() {
-                    Some(h) => lean_types::Option::some(
-                        crate::data::vocab::message::message_of_format(Format::text(h.clone())),
-                    ),
+                    Some(h) => lean_types::Option::some(crate::data::vocab::message::of_format(
+                        Format::text(h.clone()),
+                    )),
                     None => lean_types::Option::none(),
                 };
-                let ety =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+                let ety = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
                 crate::elab::term::term_elab_m::throw_type_mismatch_error(
                     m.inner_mut(),
                     &header,
@@ -1435,7 +1432,7 @@ pub fn report_stuck_synthetic_mvar(
                 let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, mvar_id.clone())?;
                 let msg = MessageData::compose(
                     text("tactic execution is stuck, goal contains metavariables"),
-                    crate::data::vocab::message_format::indent_expr_port(decl.r#type().clone()),
+                    crate::data::vocab::message_format::indent_expr(&decl.r#type()),
                 );
                 crate::core::rt::monad_env::throw_error(m, msg)
             })
@@ -1679,12 +1676,11 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let cls = crate::elab::options::name_of(&["Elab", "defaultInstance"]);
     crate::elab::term::term_elab_m::commit_when(m, |m| {
-        let candidate = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
+        let candidate = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(
             m.inner_mut(),
-            default_instance.clone(),
+            &default_instance,
         )?;
-        let cty =
-            crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), candidate.clone())?;
+        let cty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), candidate.clone())?;
         // `MetavarKind.natural` = 0.
         let tele = crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
             m.inner_mut(),
@@ -1700,10 +1696,8 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
             if !crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
                 return Ok(());
             }
-            let mv_ty =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv.clone())?;
-            let c_ty =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), candidate.clone())?;
+            let mv_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), mv.clone())?;
+            let c_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), candidate.clone())?;
             let text = |s: &str| {
                 crate::data::vocab::message_format::string_to_message_data_port(
                     lean_obj::LString::new(s),
@@ -1751,7 +1745,7 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         };
         let (mv2, c2) = (mv.clone(), candidate.clone());
         let ok = m.inner_mut().with_ctx(&cfg, |m| {
-            crate::meta::meta_basic::exports::is_expr_def_eq_guarded(m, mv2, c2)
+            crate::meta::meta_basic::is_expr_def_eq_guarded(m, mv2, c2)
         })?;
         if !ok {
             return Ok(false);
@@ -1861,7 +1855,7 @@ fn run_tactic_core(
         && {
             let mv = mvar_id.clone();
             crate::elab::term::term_elab_m::with_mvar_context(m, &mvar_id, move |m| {
-                let ty = crate::meta::tactic_util::exports::get_type(m.inner_mut(), mv.clone())?;
+                let ty = crate::meta::tactic_util::get_type(m.inner_mut(), &mv)?;
                 crate::meta::infer_type::exports::is_prop(m.inner_mut(), ty)
             })?
         };
@@ -1972,15 +1966,12 @@ fn run_tactic_exporting(
                     // Like `abstractProof`, but with the expected rather than the given type,
                     // which might not make sense outside the module (#11672).
                     let abstracted = |m: &mut TermM<'_>| {
-                        let ty = crate::meta::tactic_util::exports::get_type(
-                            m.inner_mut(),
-                            mvar_id.clone(),
-                        )?;
+                        let ty = crate::meta::tactic_util::get_type(m.inner_mut(), &mvar_id)?;
                         let cache = !crate::data::util::sorry::has_sorry(&e);
-                        crate::meta::closure::exports::mk_aux_theorem(
+                        crate::meta::closure::mk_aux_theorem(
                             m.inner_mut(),
-                            ty,
-                            e.clone(),
+                            &ty,
+                            &e,
                             true,
                             lean_types::Option::none(),
                             cache,
@@ -2004,7 +1995,7 @@ fn run_tactic_exporting(
                     crate::data::vocab::expr::mk_mvar(mvar_id2.clone()),
                 )?;
                 for mv in mvars.iter() {
-                    crate::meta::tactic_util::exports::admit(m.inner_mut(), mv.clone(), true)?;
+                    crate::meta::tactic_util::admit(m.inner_mut(), &mv, true)?;
                 }
                 crate::core::rt::log::log_exception(m, &ex)?;
                 Ok(())

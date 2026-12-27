@@ -190,13 +190,14 @@ pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `isNonlinearTerm e` (private): a multiplication, division or modulo by a non-literal.
-fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm", lends = [0], boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     let (head, args) = spine(e);
     if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
         let (a, b) = (a.clone(), b.clone());
         // `getIntValue? a <|> getIntValue? b` is `Meta.orElse`: `b` only when `a`'s call throws (the
         // state restored first; interrupts and runtime exceptions rethrown), not when it is `none`.
-        let saved = crate::meta::basic_state::exports::save_state(meta(g))?;
+        let saved = crate::meta::basic_state::save_state(meta(g))?;
         let r = match crate::meta::lit_values::exports::get_int_value_q(meta(g), a) {
             Ok(r) => r,
             Err(ex)
@@ -206,7 +207,7 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
                 return Err(ex);
             }
             Err(_) => {
-                crate::meta::basic_state::exports::saved_state_restore(meta(g), &saved)?;
+                crate::meta::basic_state::saved_state_restore(meta(g), &saved)?;
                 crate::meta::lit_values::exports::get_int_value_q(meta(g), b)?
             }
         };
@@ -270,6 +271,7 @@ names! { CLS_LIA_MODEL = "grind.lia.model"; }
 
 /// `mkModel goal`: a model of cutsat's constraints (the assignment over the roots of `Int` / `Nat`
 /// type, then the `natCast` and `toInt` terms), finalized and traced.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkModel", boxed)]
 pub fn mk_model(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -311,18 +313,14 @@ pub fn mk_model(
     Ok(r)
 }
 
-/// `mkModel`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkModel", boxed)]
-pub fn entry_mk_model(
-    m: &mut MetaM<'_>,
-    goal: &Goal,
-) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Rat>>> {
-    mk_model(m, goal)
-}
-
 /// `getCutsatAssignment? goal node` (private): cutsat's assignment of the root `node`'s term
 /// (the solver state read from the goal, `getStateCore`).
-fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment?",
+    io,
+    boxed
+)]
+pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
     use lean_types::lean::meta::tactic::grind::types::{
         GoalApi, GoalStateApi, SolverExtension, SolverExtensionApi,
@@ -373,16 +371,6 @@ fn default_error() -> IoError {
     error.default().clone()
 }
 
-/// `getCutsatAssignment?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment?",
-    io,
-    boxed
-)]
-pub fn entry_get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
-    get_cutsat_assignment_q(goal, node)
-}
-
 /// `getAssignmentExt?`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.getAssignmentExt?",
@@ -390,10 +378,4 @@ pub fn entry_get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOptio
 )]
 pub fn entry_get_assignment_ext_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
     Ok(LOption::from_option(get_assignment_ext_q(g, &e)?))
-}
-
-/// `isNonlinearTerm`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_is_nonlinear_term(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_nonlinear_term(g, &e)
 }

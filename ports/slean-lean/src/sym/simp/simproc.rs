@@ -27,6 +27,7 @@ fn after_rfl(cd1: bool, r2: SResult) -> SResult {
 }
 
 /// `Simproc.andThen f g e₁`: `f`, then `g` on its result unless `f` is done.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.andThen", lends = [0, 1], boxed)]
 pub fn and_then(d: &mut SimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<SResult> {
     let r = call_simproc(d, f, e1.clone())?;
     match r.view() {
@@ -53,6 +54,7 @@ pub fn and_then(d: &mut SimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<SResult> {
 }
 
 /// `Simproc.orElse f g e₁`: `f`, or `g` when `f` did not rewrite and is not done.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.orElse", lends = [0, 1], boxed)]
 pub fn or_else(d: &mut SimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<SResult> {
     let r = call_simproc(d, f, e1.clone())?;
     match r.view() {
@@ -70,6 +72,7 @@ pub fn or_else(d: &mut SimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<SResult> {
 
 /// `Simproc.tryCatch f e`: `f e`, or `.rfl` when it throws (interrupts and runtime
 /// exceptions, which `tryCatch` does not catch, propagate).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.tryCatch", lends = [0], boxed)]
 pub fn try_catch(d: &mut SimpM<'_>, f: &Obj, e: Expr) -> Res<SResult> {
     match call_simproc(d, f, e) {
         Ok(r) => Ok(r),
@@ -81,26 +84,6 @@ pub fn try_catch(d: &mut SimpM<'_>, f: &Obj, e: Expr) -> Res<SResult> {
             }
         }
     }
-}
-
-// ----- entries (the compiled signatures' argument forms)
-
-/// `Simproc.andThen f g e₁`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.andThen", boxed)]
-pub fn entry_and_then(d: &mut SimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<SResult> {
-    and_then(d, &f, &g, e1)
-}
-
-/// `Simproc.orElse f g e₁`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.orElse", boxed)]
-pub fn entry_or_else(d: &mut SimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<SResult> {
-    or_else(d, &f, &g, e1)
-}
-
-/// `Simproc.tryCatch f e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Simproc.tryCatch", boxed)]
-pub fn entry_try_catch(d: &mut SimpM<'_>, f: Obj, e: Expr) -> Res<SResult> {
-    try_catch(d, &f, e)
 }
 
 // ----- `instAndThenSimproc`, `instOrElseSimproc`: `⟨fun f g => f.andThen (g ())⟩` and its

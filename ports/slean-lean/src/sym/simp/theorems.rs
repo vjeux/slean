@@ -283,6 +283,7 @@ fn mk_rhs_var_mask(num_vars: usize, rhs: &Expr) -> Nat {
 }
 
 /// `mkTheoremFromDecl declName`: the rewrite theorem of the declaration.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromDecl", lends = [0], boxed)]
 pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem> {
     let (pattern, (rhs, adaptation)) =
         mk_pattern_from_decl_with_key(m, decl_name, select_eq_key, true)?;
@@ -299,6 +300,7 @@ pub fn mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Theorem>
 }
 
 /// `mkTheoremFromExpr e`: the rewrite theorem of the proof `e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromExpr", lends = [0], boxed)]
 pub fn mk_theorem_from_expr(m: &mut MetaM<'_>, e: &Expr) -> Res<Theorem> {
     let (pattern, (rhs, adaptation)) =
         mk_pattern_from_expr_with_key(m, e, &lean_types::List::nil(), select_eq_key, true)?;
@@ -319,18 +321,6 @@ pub fn entry_is_perm(num_vars: Nat, lhs: &Expr, rhs: &Expr) -> bool {
         lhs,
         rhs,
     )
-}
-
-/// `mkTheoremFromDecl declName`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromDecl", boxed)]
-pub fn entry_mk_theorem_from_decl(m: &mut MetaM<'_>, decl_name: Name) -> Res<Theorem> {
-    mk_theorem_from_decl(m, &decl_name)
-}
-
-/// `mkTheoremFromExpr e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkTheoremFromExpr", boxed)]
-pub fn entry_mk_theorem_from_expr(m: &mut MetaM<'_>, e: Expr) -> Res<Theorem> {
-    mk_theorem_from_expr(m, &e)
 }
 
 // ----- `instBEqTheorem`: `⟨fun thm₁ thm₂ => thm₁.expr == thm₂.expr⟩`, a closure of its exported
@@ -478,6 +468,7 @@ pub fn entry_mk_sym_simp_ext_lam_1(s: &Obj) -> Obj {
 
 /// `mkSymSimpExt name`: the simple scoped extension of `Sym.simp` theorems named `name`
 /// (`Theorems.insert` adding, `{}` initially, private theorems exported privately).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt", io, boxed)]
 pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
     // spec 036 FR4: `mkSymSimpExt` and its lambdas are held on v4.37, whose lambdas changed their C
     // signatures: Rust callers reach v4.37's compiled original.
@@ -496,10 +487,4 @@ pub fn mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_e
         );
         crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)
     }
-}
-
-/// `mkSymSimpExt name`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkSymSimpExt", io, boxed)]
-pub fn entry_mk_sym_simp_ext(name: Name) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    mk_sym_simp_ext(name)
 }

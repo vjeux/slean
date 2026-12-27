@@ -1454,8 +1454,7 @@ mod process {
                 let d = mk_thm_or_unsafe_def(&env, thm);
                 add_decl(m.inner_mut().inner_mut(), d, false)?;
             } else {
-                let height =
-                    crate::env::environment::get_max_height(env.clone(), result.value.clone());
+                let height = crate::env::environment::max_height(&env, &result.value);
                 let hints = ReducibilityHints::regular(height.wrapping_add(1));
                 let unsafe_ = crate::env::environment::has_unsafe(env.clone(), &result.r#type)
                     || crate::env::environment::has_unsafe(env.clone(), &result.value);

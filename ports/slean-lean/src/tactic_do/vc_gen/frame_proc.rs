@@ -31,6 +31,9 @@ names! {
 }
 
 /// `FrameSplit.instantiateMVarsS split`: its frame and split VC proof instantiated (and reshared).
+#[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameSplit.instantiateMVarsS", lends = [0], boxed
+    )]
 pub fn frame_split_instantiate_mvars_s(
     s: &mut SymM<'_>,
     split: &FrameSplit,
@@ -47,12 +50,22 @@ fn goal_type(s: &mut SymM<'_>, i: &FrameInferenceInfo) -> MetaResult<Expr> {
 }
 
 /// `FrameInferenceInfo.le i`: the goal's entailment relation `PartialOrder.rel α inst`.
+#[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.le", lends = [0], boxed,
+        red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
+        red_arg_boxed
+    )]
 pub fn frame_inference_info_le(s: &mut SymM<'_>, i: &FrameInferenceInfo) -> MetaResult<Expr> {
     let ty = goal_type(s, i)?;
     Ok(super::wp_app::strip_args_n(&ty, 2))
 }
 
 /// `FrameInferenceInfo.pre i`: the left-hand side of the goal entailment.
+#[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.pre", lends = [0], boxed,
+        red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
+        red_arg_boxed
+    )]
 pub fn frame_inference_info_pre(s: &mut SymM<'_>, i: &FrameInferenceInfo) -> MetaResult<Expr> {
     let ty = goal_type(s, i)?;
     Ok(crate::data::vocab::expr::app_arg_bang(
@@ -62,6 +75,12 @@ pub fn frame_inference_info_pre(s: &mut SymM<'_>, i: &FrameInferenceInfo) -> Met
 
 /// `FrameInferenceInfo.mkResidualPre i`: a fresh synthetic opaque residual-precondition
 /// metavariable of the assertion type.
+#[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.mkResidualPre",
+        boxed,
+        red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
+        red_arg_boxed
+    )]
 pub fn frame_inference_info_mk_residual_pre(
     s: &mut SymM<'_>,
     i: &FrameInferenceInfo,
@@ -130,6 +149,9 @@ fn mk_op_app(s: &mut SymM<'_>, i: &FrameInferenceInfo) -> MetaResult<Expr> {
 
 /// `FrameInferenceInfo.mkSplitVCS i frame footprint`: the split VC `pre ⊑ (op frame footprint) s⃗`,
 /// hash-consed (`frame` and `footprint` must be).
+#[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.mkSplitVCS", lends = [0, 1, 2], boxed
+    )]
 pub fn frame_inference_info_mk_split_vcs(
     s: &mut SymM<'_>,
     i: &FrameInferenceInfo,
@@ -155,6 +177,9 @@ pub fn frame_inference_info_mk_split_vcs(
 
 /// `FrameSplit.withDeferredSplitVC i frame`: framing `frame`, the split VC
 /// `pre ⊑ (op frame residualPre) s⃗` left as one fresh subgoal for the meet decomposition.
+#[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameSplit.withDeferredSplitVC", lends = [0, 1], boxed
+    )]
 pub fn frame_split_with_deferred_split_vc(
     s: &mut SymM<'_>,
     i: &FrameInferenceInfo,
@@ -189,6 +214,10 @@ pub fn default_frame_inference_proc(
 }
 
 /// `meetOp info`: the lattice meet operator over the goal's assertion type.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc.0.Lean.Elab.Tactic.Do.Internal.meetOp",
+    boxed
+)]
 pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
     crate::meta::app_builder::exports::mk_app_opt_m(
         m,
@@ -275,50 +304,6 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameSplit.instantiateMVarsS",
-        boxed
-    )]
-    pub fn frame_split_instantiate_mvars_s(
-        s: &mut SymM<'_>,
-        split: FrameSplit,
-    ) -> MetaResult<FrameSplit> {
-        super::frame_split_instantiate_mvars_s(s, &split)
-    }
-
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.le",
-        boxed,
-        red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
-        red_arg_boxed
-    )]
-    pub fn frame_inference_info_le(s: &mut SymM<'_>, i: FrameInferenceInfo) -> MetaResult<Expr> {
-        super::frame_inference_info_le(s, &i)
-    }
-
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.pre",
-        boxed,
-        red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
-        red_arg_boxed
-    )]
-    pub fn frame_inference_info_pre(s: &mut SymM<'_>, i: FrameInferenceInfo) -> MetaResult<Expr> {
-        super::frame_inference_info_pre(s, &i)
-    }
-
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.mkResidualPre",
-        boxed,
-        red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
-        red_arg_boxed
-    )]
-    pub fn frame_inference_info_mk_residual_pre(
-        s: &mut SymM<'_>,
-        i: &FrameInferenceInfo,
-    ) -> MetaResult<MVarId> {
-        super::frame_inference_info_mk_residual_pre(s, i)
-    }
-
-    #[lean_obj::lean_export(
         "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.specPre?",
         boxed
     )]
@@ -330,31 +315,6 @@ pub mod exports {
         Ok(LOption::from_option(
             super::frame_inference_info_spec_pre_q(s, &i)?,
         ))
-    }
-
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.mkSplitVCS",
-        boxed
-    )]
-    pub fn frame_inference_info_mk_split_vcs(
-        s: &mut SymM<'_>,
-        i: FrameInferenceInfo,
-        frame: Expr,
-        footprint: Expr,
-    ) -> MetaResult<Expr> {
-        super::frame_inference_info_mk_split_vcs(s, &i, &frame, &footprint)
-    }
-
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.Internal.VCGen.FrameSplit.withDeferredSplitVC",
-        boxed
-    )]
-    pub fn frame_split_with_deferred_split_vc(
-        s: &mut SymM<'_>,
-        i: FrameInferenceInfo,
-        frame: Expr,
-    ) -> MetaResult<FrameSplit> {
-        super::frame_split_with_deferred_split_vc(s, &i, &frame)
     }
 
     /// `FrameSplit.withDischargedSplitVC frame residualPre splitVCProof subgoals`.
@@ -377,13 +337,5 @@ pub mod exports {
         Ok(LOption::from_option(super::default_frame_inference_proc(
             s, &i,
         )?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc.0.Lean.Elab.Tactic.Do.Internal.meetOp",
-        boxed
-    )]
-    pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
-        super::meet_op(m, info)
     }
 }

@@ -125,9 +125,9 @@ fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exc
                     let r: MetaResult<MessageData> = lean_obj::except::try_catch(
                         m,
                         |m| {
-                            crate::meta::check::exports::check(
+                            crate::meta::check::check(
                                 m,
-                                e2.clone(),
+                                &e2,
                                 lean_types::init::meta_types::TransparencyMode::Implicit,
                             )?;
                             Ok(crate::lean_globals::lean::message::NIL.get().clone())
@@ -145,7 +145,7 @@ fn type_check_note(m: &mut MetaM<'_>, e: &Expr, ex: Exception) -> MetaResult<Exc
                         .map_err(|e: Exception| e.into_obj())
                 },
             );
-            let note = crate::meta::basic_misc::exports::message_data_of_lazy_m(
+            let note = crate::meta::basic_misc::message_data_of_lazy_m(
                 lazy.into_obj(),
                 LArray::from_vec(vec![e.clone()]),
             );

@@ -69,6 +69,10 @@ pub fn pass_pipeline(m: &mut PreProcessM<'_>) -> lean_types::List<Pass> {
 /// `setupTarget`: an `MVarId` target turned into `False` (`falseOrByContra`, classically) and
 /// preprocessed (`Sym.preprocessMVar`); a grind target's hypotheses introduced and asserted
 /// (`Grind.Action.intros 0 >> Grind.Action.assertAll`). `true` when that closed the goal.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.setupTarget",
+    boxed
+)]
 pub fn setup_target(m: &mut PreProcessM<'_>) -> Res<bool> {
     let target = m.with_state(|s| s.target().clone());
     match target.view() {
@@ -124,6 +128,7 @@ pub fn setup_target(m: &mut PreProcessM<'_>) -> Res<bool> {
 
 /// `bvNormalize`: the hypotheses collected from the target run through the preprocessing
 /// pipeline; `true` when a pass closed the goal.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize", boxed)]
 pub fn bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
     crate::core::rt::trace::with_trace_node(
         m,
@@ -189,19 +194,4 @@ pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.passPipeline", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_pass_pipeline(m: &mut PreProcessM<'_>) -> Res<lean_types::List<Pass>> {
     Ok(pass_pipeline(m))
-}
-
-/// `bvNormalize`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize", boxed)]
-pub fn entry_bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
-    bv_normalize(m)
-}
-
-/// `setupTarget`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.setupTarget",
-    boxed
-)]
-pub fn entry_setup_target(m: &mut PreProcessM<'_>) -> Res<bool> {
-    setup_target(m)
 }

@@ -26,7 +26,9 @@ const MAX_CHILDREN: usize = 4;
 fn four() -> Nat {
     Nat::small(MAX_CHILDREN)
 }
-fn is_root_u(p: &Nat) -> bool {
+/// `SubExpr.Pos.isRoot p`.
+#[lean_obj::lean_export("Lean.SubExpr.Pos.isRoot", boxed)]
+pub fn is_root(p: &Nat) -> bool {
     *p < four()
 }
 /// `p.head` on a non-root position.
@@ -41,7 +43,7 @@ fn tail_u(p: &Nat) -> Nat {
 fn coords(p: &Nat) -> Vec<Nat> {
     let mut v = Vec::new();
     let mut p = p.clone();
-    while !is_root_u(&p) {
+    while !is_root(&p) {
         v.push(head_u(&p));
         p = tail_u(&p);
     }
@@ -62,15 +64,10 @@ pub fn as_nat(p: &Nat) -> Nat {
 pub fn root() -> Nat {
     Nat::small(1)
 }
-/// `SubExpr.Pos.isRoot p`.
-#[lean_obj::lean_export("Lean.SubExpr.Pos.isRoot", boxed)]
-pub fn is_root(p: &Nat) -> bool {
-    is_root_u(p)
-}
 /// `SubExpr.Pos.head p`; the root panics as the original does.
 #[lean_obj::lean_export("Lean.SubExpr.Pos.head", boxed)]
 pub fn head(p: &Nat) -> Nat {
-    if is_root_u(p) {
+    if is_root(p) {
         panic_at(
             Nat::small(0),
             "Lean.SubExpr.Pos.head",
@@ -85,7 +82,7 @@ pub fn head(p: &Nat) -> Nat {
 /// `SubExpr.Pos.tail p`; the root panics as the original does.
 #[lean_obj::lean_export("Lean.SubExpr.Pos.tail", boxed)]
 pub fn tail(p: &Nat) -> Nat {
-    if is_root_u(p) {
+    if is_root(p) {
         panic_at(root(), "Lean.SubExpr.Pos.tail", 50, 19, "already at top")
     } else {
         tail_u(p)
@@ -208,7 +205,7 @@ pub fn mk_root(e: Expr) -> SubExpr {
 /// `SubExpr.isRoot s`.
 #[lean_obj::lean_export("Lean.SubExpr.isRoot", boxed)]
 pub fn sub_expr_is_root(s: &SubExpr) -> bool {
-    is_root_u(s.pos())
+    is_root(s.pos())
 }
 /// `SubExpr.bindingBody! s`; a non-binder panics as the original does.
 #[lean_obj::lean_export("Lean.SubExpr.bindingBody!")]

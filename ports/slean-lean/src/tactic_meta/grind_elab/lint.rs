@@ -389,7 +389,7 @@ pub fn thms_to_message_data(m: &mut MetaM<'_>, thms: &Obj) -> Res<MessageData> {
     for (decl_name, counter) in data {
         let e = crate::core::rt::monad_env::mk_const_with_level_params(m.inner_mut(), &decl_name)?;
         let msg = m!(
-            crate::pp::pretty_printer::entries5::of_const(e),
+            crate::pp::pretty_printer::of_const(e),
             " ↦ ",
             crate::core::rt::message::of_text(&counter.to_string())
         );
@@ -738,7 +738,7 @@ pub fn elab_grind_lint_check(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                 }
             }
             if !problematic.is_empty() {
-                let check_cmd = crate::pp::pretty_printer::entries2::pp_category(
+                let check_cmd = crate::pp::pretty_printer::pp_category(
                     m.inner_mut().inner_mut(),
                     CAT_COMMAND.get().clone(),
                     stx.clone(),

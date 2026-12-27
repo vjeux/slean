@@ -26,7 +26,7 @@ pub(crate) fn text(s: &str) -> MessageData {
 /// A `String` literal coerced to `MessageData` (`ofFormat (Format.text s)`).
 pub(crate) fn coerced_text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(LString::new(s)))
 }
 
 /// The Meta context and variable a compiled one-variable binder (`run`, given its continuation)
@@ -73,14 +73,14 @@ pub(crate) fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     if crate::meta::basic_state::exports::context_config(&ctx).transparency()
         == TransparencyMode::All
     {
-        return crate::meta::whnf::exports::whnf_imp(m, e);
+        return crate::meta::whnf::whnf_imp(m, e);
     }
-    let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let keyed = crate::meta::basic_state::config_with_key_set_transparency(
         TransparencyMode::All,
-        ctx.keyed_config().clone(),
+        &ctx.keyed_config(),
     );
     let ctx = MetaContextApi::with_keyed_config(ctx, keyed);
-    m.with_ctx(&ctx, move |m| crate::meta::whnf::exports::whnf_imp(m, e))
+    m.with_ctx(&ctx, move |m| crate::meta::whnf::whnf_imp(m, e))
 }
 
 /// The Meta context, free variables and body a compiled telescope gives its continuation: `run`
@@ -293,7 +293,7 @@ pub(crate) fn io_err_t(
 ) -> lean_types::lean::exception::Exception {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::ContextApi as _;
-    let msg = crate::data::vocab::message::message_of_format(Format::text(
+    let msg = crate::data::vocab::message::of_format(Format::text(
         slean_init::system::init::system::io_error::to_string(e),
     ));
     lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)

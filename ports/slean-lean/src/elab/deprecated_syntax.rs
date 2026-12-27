@@ -101,12 +101,12 @@ fn state(env: LeanEnvironment) -> Obj {
         .to_env_extension()
         .async_mode()
         .clone();
-    crate::env::env_extension::simple_get_state(
+    crate::env::env_extension::simple_state_ref(
         Inhabited::mk(empty()),
         ext,
-        env,
+        &env,
         &mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     )
 }
 

@@ -123,6 +123,7 @@ fn env_of(m: &mut CommandM<'_>) -> LeanEnvironment {
 }
 
 /// `addAssertExistsEntry isDecl declName mod`: the assertion recorded in `assertExistsExt`.
+#[lean_obj::lean_export("Lean.Elab.Command.addAssertExistsEntry", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed)]
 pub fn add_assert_exists_entry(
     m: &mut CommandM<'_>,
     is_decl: bool,
@@ -392,17 +393,6 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
 }
 
 // ----- Entries
-
-/// `addAssertExistsEntry isDecl declName mod`.
-#[lean_obj::lean_export("Lean.Elab.Command.addAssertExistsEntry", boxed, red_arg(x0, x1, x2, x4 borrowed, void), red_arg_boxed)]
-pub fn entry_add_assert_exists_entry(
-    m: &mut CommandM<'_>,
-    is_decl: bool,
-    decl_name: Name,
-    module: Name,
-) -> CommandResult<()> {
-    add_assert_exists_entry(m, is_decl, decl_name, module)
-}
 
 /// `getSortedAssertExists env`.
 #[lean_obj::lean_export("Lean.Elab.Command.getSortedAssertExists")]

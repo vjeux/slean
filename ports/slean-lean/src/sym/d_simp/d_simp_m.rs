@@ -283,6 +283,7 @@ pub fn d_simp_m_run_prime<R>(
 
 /// `Sym.dsimp e methods config`: `e` simplified in a fresh `DSimpM` run (`e` itself when it is
 /// unchanged).
+#[lean_obj::lean_export("Lean.Meta.Sym.dsimp", lends = [1], boxed)]
 pub fn sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: &Methods, config: Config) -> Res<Expr> {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::ResultView;
     let r = d_simp_m_run_prime(s, methods, config, |d| {
@@ -324,31 +325,20 @@ pub fn entry_d_simp_m_run_prime(
     })
 }
 
-/// `Sym.dsimp e methods config`.
-#[lean_obj::lean_export("Lean.Meta.Sym.dsimp", boxed)]
-pub fn entry_sym_dsimp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Config) -> Res<Expr> {
-    sym_dsimp(s, e, &methods, config)
-}
-
 /// `instance : Inhabited (DSimpM α) where default := throwError "<default>"`
 /// (`Lean/Meta/Sym/DSimp/DSimpM.lean`): the action that throws it.
-fn inst_inhabited_d_simp_m_default() -> lean_obj::Obj {
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instInhabitedDSimpM", erased = [0])]
+pub fn inst_inhabited_d_simp_m() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::DSimpFamily>(vec![], 0, |d, _, _| {
         crate::sym::sym_m::throw_error::<lean_obj::Obj>(
             d.inner_mut().inner_mut(),
-            crate::data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_obj::LString::new(
+            crate::data::vocab::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_obj::LString::new(
                 "<default>",
             ))),
         )
         .map_err(lean_obj::Value::into_obj)
     })
     .into_obj()
-}
-
-/// `instInhabitedDSimpM α`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.instInhabitedDSimpM", erased = [0])]
-pub fn inst_inhabited_d_simp_m() -> lean_obj::Obj {
-    inst_inhabited_d_simp_m_default()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

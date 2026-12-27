@@ -37,6 +37,7 @@ pub fn mk_eq_trans(
 
 /// `mkEqTransResult e₁ e₂ h₁ r₂ cd₁`: the step `e₁ = e₂` by `h₁` followed by `r₂` (on `e₂`);
 /// context-dependent if either is.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkEqTransResult", lends = [0, 3], boxed)]
 pub fn mk_eq_trans_result(
     s: &mut SymM<'_>,
     e1: &Expr,
@@ -88,17 +89,4 @@ pub fn result_get_result_expr(e: &Expr, r: &SResult) -> Expr {
         ResultView::Step { e_prime, .. } => e_prime.clone(),
         ResultView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `mkEqTransResult e₁ e₂ h₁ r₂ cd₁` (the compiled signature's argument forms).
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkEqTransResult", boxed)]
-pub fn entry_mk_eq_trans_result(
-    s: &mut SymM<'_>,
-    e1: Expr,
-    e2: Expr,
-    h1: Expr,
-    r2: SResult,
-    cd1: bool,
-) -> Res<SResult> {
-    mk_eq_trans_result(s, &e1, e2, h1, &r2, cd1)
 }

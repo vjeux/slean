@@ -146,6 +146,7 @@ impl Reducer {
 }
 
 /// `reduce e explicitOnly skipTypes skipProofs`.
+#[lean_obj::lean_export("Lean.Meta.reduce", lends = [0], boxed)]
 pub fn reduce(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -166,16 +167,6 @@ pub fn reduce(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.reduce", boxed)]
-    pub fn reduce(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        explicit_only: bool,
-        skip_types: bool,
-        skip_proofs: bool,
-    ) -> R<Expr> {
-        super::reduce(m, &e, explicit_only, skip_types, skip_proofs)
-    }
     pub fn reduce_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::reduce(m, &e, false, false, false)
     }

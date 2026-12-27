@@ -27,6 +27,8 @@ fn is_true(e: &Expr) -> bool {
 }
 
 /// `resultToDischargeResult e result` (private): solved when `e` simplified to `True`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Discharger.0.Lean.Meta.Sym.Simp.resultToDischargeResult", lends = [0, 1])]
 pub fn result_to_discharge_result(e: &Expr, r: &SResult) -> DischargeResult {
     match r.view() {
         ResultView::Rfl {
@@ -119,14 +121,6 @@ pub fn discharge_assumption(d: &mut SimpM<'_>, e: Expr) -> Res<DischargeResult> 
         }
     }
     Ok(DischargeResult::failed(true))
-}
-
-/// `resultToDischargeResult e result` (the compiled signature's argument forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Discharger.0.Lean.Meta.Sym.Simp.resultToDischargeResult"
-)]
-pub fn entry_result_to_discharge_result(e: Expr, r: SResult) -> DischargeResult {
-    result_to_discharge_result(&e, &r)
 }
 
 /// `mkDischargerFromSimproc p e`: `p e` as a discharge result.

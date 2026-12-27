@@ -111,7 +111,7 @@ fn find_go(m: &mut MetaM<'_>, e: &Expr, k: &mut FindK<'_>) -> Res<(Expr, Expr)> 
 /// `deltaRHS? mvarId declName`: the goal with its right side's `declName` unfolded once.
 pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res<Option<MVarId>> {
     with_context(m, mvar_id, |m| {
-        let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return Ok(None);
         };
@@ -137,16 +137,15 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
         };
         let eq = crate::meta::app_builder::exports::mk_eq(m, lhs, rhs)?;
         Ok(Some(
-            crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
-                m,
-                mvar_id.clone(),
-                eq,
-            )?,
+            crate::meta::meta_tactic::replace::replace_target_def_eq(m, &mvar_id, eq)?,
         ))
     })
 }
 
 /// `mkProof declName type`: the proof of the unfolding equation `type`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof", lends = [0, 1], boxed
+)]
 pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
     let ty2 = ty.clone();
     with_trace_node(
@@ -187,7 +186,10 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
 
 /// `mkProof.goUnfold mvarId`: the `.brecOn` unrolled once with `.brecOn.eq`, its recursive
 /// argument let-bound.
-fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof.goUnfold", lends = [0, 1], boxed
+)]
+pub fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
     let g = mvar_id.clone();
     with_trace_node(
         m,
@@ -269,9 +271,9 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                     })?;
                 }
                 let rt = m.infer_type(rec_arg.clone())?;
-                let mvar_id2 = crate::meta::meta_tactic::assert::exports::define(
+                let mvar_id2 = crate::meta::meta_tactic::assert::define(
                     m,
-                    mvar_id.clone(),
+                    &mvar_id,
                     R.get().clone(),
                     rt,
                     rec_arg,
@@ -289,9 +291,9 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                         context.clone(),
                         thm_app,
                     )?;
-                    crate::meta::meta_tactic::replace::exports::replace_target_eq(
+                    crate::meta::meta_tactic::replace::replace_target_eq(
                         m,
-                        mvar_id3.clone(),
+                        &mvar_id3,
                         Expr::app(context.clone(), goal2),
                         h,
                     )
@@ -450,26 +452,9 @@ pub fn entry_delta_rhs_q(
     )?))
 }
 
-/// `mkProof declName type`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof",
-    boxed
-)]
-pub fn entry_mk_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
-    mk_proof(m, &decl_name, &ty)
-}
-
-/// `mkProof.goUnfold declName mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.mkProof.goUnfold",
-    boxed
-)]
-pub fn entry_go_unfold(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
-    go_unfold(m, &decl_name, &mvar_id)
-}
-
 /// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`: the equation information of
 /// `preDef` recorded in `eqnInfoExt`.
+#[lean_obj::lean_export("Lean.Elab.Structural.registerEqnsInfo", lends = [0, 1, 2, 3], boxed)]
 pub fn register_eqns_info(
     m: &mut lean_types::monad::CoreM<'_>,
     pre_def: &lean_types::lean::elab::pre_definition::basic::PreDefinition,
@@ -499,18 +484,6 @@ pub fn register_eqns_info(
     let n = pre_def.decl_name().clone();
     m.modify_env(move |env| crate::core::rt::compat::map_ext_insert(ext, env, n, info));
     Ok(())
-}
-
-/// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`.
-#[lean_obj::lean_export("Lean.Elab.Structural.registerEqnsInfo", boxed)]
-pub fn entry_register_eqns_info(
-    m: &mut lean_types::monad::CoreM<'_>,
-    pre_def: lean_types::lean::elab::pre_definition::basic::PreDefinition,
-    decl_names: LArray<Name>,
-    rec_arg_pos: Nat,
-    fixed_param_perms: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
-) -> Res<()> {
-    register_eqns_info(m, &pre_def, &decl_names, &rec_arg_pos, &fixed_param_perms)
 }
 
 /// `eqnInfoExt.find? env declName`.

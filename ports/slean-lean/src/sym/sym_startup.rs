@@ -71,7 +71,7 @@ fn empty_arith_state() -> Obj {
 )]
 pub fn init_fn_arith_ext() -> Result<Obj, IoError> {
     let mk_initial = arith_ext_mk_initial(Shared::new(empty_arith_state()).into_inner());
-    crate::sym::sym_m::entry_register_sym_extension(Shared::new(mk_initial.into_obj()).into_inner())
+    crate::sym::sym_m::register_sym_extension(Shared::new(mk_initial.into_obj()).into_inner())
         .map(|e| e.into_obj())
 }
 
@@ -126,7 +126,7 @@ pub fn init_fn_simp_main() -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_sym_simp_extension() -> Result<Obj, IoError> {
-    crate::sym::simp::attr::entry_register_sym_simp_attr(
+    crate::sym::simp::attr::register_sym_simp_attr(
         Shared::new(SYM_SIMP.get().clone()).into_inner(),
         Shared::new(lean_obj::LString::new("Sym.simp theorem")).into_inner(),
         Shared::new(SYM_SIMP_EXTENSION.get().clone()).into_inner(),
@@ -229,7 +229,10 @@ fn uniform_some(a: Obj) -> Obj {
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
 /// `map.insert entry.name entry.variant` (the variants' `initFn._lam_1`).
-fn insert_variant(map: Obj, entry: Obj) -> Obj {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_1._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2"
+)]
+pub fn insert_variant(map: Obj, entry: Obj) -> Obj {
     use slean_rt::containers::HashMapExt as _;
     let fields = entry.ctor().expect("a variant entry is a constructor");
     let name = Name::cast_ref(fields.field(0)).clone();
@@ -251,14 +254,6 @@ pub fn init_fn_dsimp_variant_extension_lam_0(_env: &Obj, a: Obj) -> Obj {
 }
 
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
-
-/// `symDSimpVariantExtension`'s `addEntry` (`initFn._lam_1`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_1._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2"
-)]
-pub fn init_fn_dsimp_variant_extension_lam_1(map: Obj, entry: Obj) -> Obj {
-    insert_variant(map, entry)
-}
 
 // spec 036 FR4: held on v4.37 (ports-compat.txt), where the compiled initFn builds the extension.
 
