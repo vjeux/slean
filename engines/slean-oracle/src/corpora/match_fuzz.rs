@@ -441,6 +441,29 @@ impl Gen {
             };
             self.commands.push(Command::Asks(ask));
         }
+        // (a matcher's levels show only in what a stuck `match` leaves: asked for at one level and at another, one right behind the other)
+        if said.len() > 1 {
+            let of = match self.types[t].has_param {
+                true => format!("T{t} Nat"),
+                false => ty,
+            };
+            let asked =
+                (0..5).map(|_| format!("← `(fun (x : {of}) => g{} x)", self.rng.pick(&said)));
+            let asked = asked.collect::<Vec<_>>().join(", ");
+            self.commands.push(Command::Asks(format!(
+                "set_option pp.universes true in
+run_elab do
+  for stx in [{asked}] do
+    let e ← Term.elabTerm stx none
+    Term.synthesizeSyntheticMVarsNoPostponing
+    lambdaTelescope (← instantiateMVars e) fun _ b => do
+      let some u ← delta? b | logInfo \"no value\"
+      match ← reduceMatcher? u.headBeta with
+      | .stuck t => logInfo m!\"stuck {{t}}\"
+      | .reduced t => logInfo m!\"{{t}}\"
+      | _ => logInfo \"neither\""
+            )));
+        }
     }
 
     /// A call of the function `f` on closed values, or, if `is_open`, on the variables `x` and `k` in places.
