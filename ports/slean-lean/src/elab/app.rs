@@ -3864,6 +3864,7 @@ pub fn elab_app_aux(
 /// s.meta.core.env do addMessageContext m!"{e} : {← inferType e}"`).
 fn ambiguous_candidate_msg(m: &mut TermM<'_>, success: &Obj) -> Result<MessageData> {
     use crate::core::rt::core_m::CoreOps as _;
+    use crate::elab::port_util::meta_modify_env;
     use crate::meta::basic::MetaOps as _;
     use lean_types::init::prelude::ResultView;
     use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
@@ -3880,7 +3881,7 @@ fn ambiguous_candidate_msg(m: &mut TermM<'_>, success: &Obj) -> Result<MessageDa
     let env = s.meta().core().to_state().env().clone();
     m.inner_mut().with_mctx(mctx, |meta| {
         let saved = meta.inner().env().clone();
-        meta.inner_mut().modify_env(|_| env);
+        meta_modify_env(meta, |_| env);
         let r = (|| -> Result<MessageData> {
             let ty = crate::meta::infer_type::infer_type_imp(meta, e.clone())?;
             let msg = MessageData::compose(
@@ -3896,7 +3897,7 @@ fn ambiguous_candidate_msg(m: &mut TermM<'_>, success: &Obj) -> Result<MessageDa
                 meta, msg,
             ))
         })();
-        meta.inner_mut().modify_env(|_| saved);
+        meta_modify_env(meta, |_| saved);
         r
     })
 }
