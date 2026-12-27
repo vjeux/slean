@@ -405,19 +405,10 @@ fn app_fn_args(e: &Expr) -> (Expr, Vec<Expr>) {
     (f, args)
 }
 
-/// `a[i]!`: the element, or `default` (after Lean's panic message) when out of range.
+/// `a[i]!`
 fn get_bang(a: &[Expr], i: usize) -> Expr {
-    match a.get(i) {
-        Some(e) => e.clone(),
-        None => {
-            let inst = crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-                .get()
-                .clone();
-            let msg =
-                lean_obj::LString::new("PANIC at Array.get! Init.GetElem: index out of bounds");
-            lean_types::externs::init::prelude::panic_core(&inst, msg)
-        }
-    }
+    let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
+    crate::data::panic::elem(a, i, default)
 }
 
 fn mk_app_n(f: &Expr, args: &[Expr]) -> Expr {
