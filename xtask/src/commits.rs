@@ -384,29 +384,21 @@ pub(crate) fn unsaid(
     Ok(unsaid)
 }
 
-/// What `commit` changes, whatever its message says and wherever it stands (`git patch-id`). White space counts: in a Lean file it can be all
-/// that a test is about.
+/// What `commit` changes, whatever its message says and wherever it stands: its patch without the files' hashes and the places of the lines.
+/// White space counts: in a Lean file it can be all that a test is about. (`git patch-id --verbatim` says the same, from git 2.39 on.)
 fn change(dir: &Path, commit: &str) -> Result<String, String> {
-    let patch = asked(dir, &["show", "--format=", commit])?;
-    let mut git = std::process::Command::new("git");
-    git.args(["patch-id", "--verbatim"]).current_dir(dir);
-    let failed = |e: String| format!("git patch-id: {e}");
-    let mut git = git
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| failed(e.to_string()))?;
-    let mut to = git.stdin.take().ok_or_else(|| failed("no input".into()))?;
-    let sent = std::io::Write::write_all(&mut to, patch.as_bytes());
-    drop(to);
-    let out = git.wait_with_output().map_err(|e| failed(e.to_string()))?;
-    sent.map_err(|e| failed(e.to_string()))?;
-    let id = String::from_utf8_lossy(&out.stdout);
-    let id = id.split(' ').next().unwrap_or_default();
-    match out.status.success() && !id.is_empty() {
-        true => Ok(id.to_string()),
-        // (one that changes no file)
-        false => Err(failed(format!("nothing of {commit}"))),
+    // (whole, of a file that's no text, too)
+    let patch = asked(dir, &["show", "--format=", "--binary", commit])?;
+    // (a line of a file has a sign or a space before it)
+    let lines = patch.lines().map(|l| match l.starts_with("@@ ") {
+        true => "@@",
+        false => l,
+    });
+    let of = lines.filter(|l| !l.starts_with("index "));
+    let of = of.collect::<Vec<_>>().join("\n");
+    match of.is_empty() {
+        true => Err(format!("{commit} changes no file")),
+        false => Ok(of),
     }
 }
 
