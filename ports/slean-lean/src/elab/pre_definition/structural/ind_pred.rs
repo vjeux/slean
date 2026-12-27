@@ -4,6 +4,7 @@
 //! `mkIndPredBRecOnF`), `withFunTypes` and `mkIndPredBRecOnMotive`.
 
 use crate::core::rt::monad_env::throw_error;
+use crate::data::panic;
 use crate::elab::options::name_of;
 use lean_obj::{LeanLazy, Nat};
 use lean_types::init::prelude::Name;
@@ -177,15 +178,6 @@ fn msg_str(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
-/// `xs[i]!`'s panic (the caller then uses the default value).
-fn panic_out_of_bounds() {
-    let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let _ = slean_init::core_data::init::prelude::panic(
-        &none,
-        lean_obj::LString::new("index out of bounds"),
-    );
-}
-
 fn nat_usize(n: &Nat) -> Option<usize> {
     n.to_u64().and_then(|v| usize::try_from(v).ok())
 }
@@ -240,13 +232,7 @@ pub fn replace_ind_pred_rec_app(
         &crate::data::vocab::expr::get_app_args(rec_arg),
     );
     // `positions[motiveIdx]!`
-    let pos_arr = match nat_usize(&motive_idx).and_then(|i| positions.get(i)) {
-        Some(a) => a.clone(),
-        None => {
-            panic_out_of_bounds();
-            LArray::new()
-        }
-    };
+    let pos_arr = panic::elem(positions.as_slice(), motive_idx.cut(), LArray::new);
     let Some(pos) = pos_arr.iter().position(|n| n == fidx) else {
         return fail(m, e);
     };
@@ -647,10 +633,11 @@ pub fn mk_ind_pred_b_rec_on_f(
                 &indices_major_args,
             )?;
             m.forall_telescope_reducing_aux(f_type, Some(1), false, false, |m, below, _| {
-                let below = below.first().cloned().unwrap_or_else(|| {
-                    panic_out_of_bounds();
-                    crate::data::vocab::expr_consts::inst_inhabited_expr()
-                });
+                let below = panic::elem(
+                    &below,
+                    0,
+                    crate::data::vocab::expr_consts::inst_inhabited_expr,
+                );
                 let below_ty = m.infer_type(below.clone())?;
                 let below_name = crate::data::vocab::expr::const_name_bang(
                     &crate::data::vocab::expr::get_app_fn(
