@@ -1,3 +1,5 @@
+import Std.Sync
+
 /-! spec 010 FR110: how many workers Lean's runtime has made decides which tasks run at once. It makes one for a queued task only if none
 of those it has is idle at that moment, and one that was woken counts as idle until it has the lock. So where one end sets several tasks
 free, some may stay queued though more workers may run, until another task ends; and a program can go by that. When `main` ends, no worker is
@@ -108,6 +110,31 @@ def syncKeepsItsPlace : IO Unit := do
   for t in all do discard <| IO.wait t
   IO.println s!"{beside} run beside a `sync` one that waits, which gets {← IO.ofExcept (← IO.wait waits)}"
 
+/-- The same as a program may have it. Four may run, and all four workers are there. One waits for four consumers, which one end sets free; each sleeps while there's no job, and keeps its
+worker (`Condvar`). So the fourth stays queued, and the producer, started last and of the highest priority, gets the worker that's made for it. -/
+def consumers : IO Unit := do
+  warm 4
+  let jobs ← Std.Mutex.new (#[] : Array Nat)
+  let more ← Std.Condvar.new
+  let load ← IO.asTask (prio := .dedicated) (IO.sleep 100)
+  let total ← IO.asTask do
+    let all ← (List.range 4).mapM fun _ => IO.mapTask (t := load) fun _ =>
+      jobs.atomicallyOnce more (do return !(← get).isEmpty) (modifyGet fun a => (a.back!, a.pop))
+    let mut n := 0
+    for t in all do n := n + (← IO.ofExcept (← IO.wait t))
+    return n
+  IO.sleep 600
+  let _producer ← IO.asTask (prio := .max) do
+    for i in [0:4] do
+      jobs.atomically (modify (·.push i))
+      more.notifyAll
+  if ← comes (IO.hasFinished total) 5000 then
+    IO.println s!"four consumers and a producer that comes last end with {← IO.ofExcept (← IO.wait total)}"
+  else
+    IO.println "four consumers and a producer that comes last HANG"
+  (← IO.getStdout).flush
+  IO.Process.exit 0
+
 /-- `main` ends while as many tasks as may run at once wait until all of them have begun, and nobody has seen them begin. -/
 def meetAtTheEnd (n : Nat) : IO Unit := do
   let met ← IO.mkRef 0
@@ -141,7 +168,7 @@ def heldBackUntilTheEnd : IO Unit := do
 
 def cases : List (Nat × IO Unit) :=
   (List.range 5).map (fun n => (4, readyBefore n)) ++
-    [(3, higherGetsThePlace), (2, whoWaitsMakesRoom), (1, syncKeepsItsPlace), (3, syncKeepsItsPlace), (2, meetAtTheEnd 2),
+    [(3, higherGetsThePlace), (2, whoWaitsMakesRoom), (4, consumers), (1, syncKeepsItsPlace), (3, syncKeepsItsPlace), (2, meetAtTheEnd 2),
       (8, meetAtTheEnd 8), (1, heldBackUntilTheEnd)]
 
 def main (args : List String) : IO UInt32 := do
