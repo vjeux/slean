@@ -39,6 +39,8 @@
 //!
 //! `orbit-dec.ndjson.zst` is the same of `orbit_dec`, a theorem of the CFSG project's (github.com/AxiomMath/CFSG, Apache License 2.0),
 //! CFSG/Quasithin/Background/H158TLab.lean: a labelling of 24 points is worked out in 16 rounds, for each two of 16 points once, by `decide +kernel`.
+//! Of the two definitions with a string literal in them, which `getElem!` says at an index out of bounds, only the types are there: a literal of a
+//! `String` made over axioms gets no verdict (spec 014 FR64).
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
