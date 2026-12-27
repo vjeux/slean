@@ -578,18 +578,21 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
                 }
                 self.child(curr_a, curr_b)
             }
+            // The binder's name first: a hash doesn't tell it, so a cache whose keys are compared so has all terms that differ
+            // in names alone in one list (`fun x✝ => …`, with another macro scope each time a term is elaborated), and goes
+            // through it. (The C++ asks for the name last.)
             ExprKind::Lambda | ExprKind::Pi => {
-                self.child(na.expr(1), nb.expr(1))
-                    && self.child(na.expr(2), nb.expr(2))
-                    && (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
+                (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
                     && (!COMPARE_BINDER_INFO || a.binding_info() == b.binding_info())
+                    && self.child(na.expr(1), nb.expr(1))
+                    && self.child(na.expr(2), nb.expr(2))
             }
             ExprKind::Let => {
-                self.child(na.expr(1), nb.expr(1))
+                (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
+                    && a.let_nondep() == b.let_nondep()
+                    && self.child(na.expr(1), nb.expr(1))
                     && self.child(na.expr(2), nb.expr(2))
                     && self.child(na.expr(3), nb.expr(3))
-                    && a.let_nondep() == b.let_nondep()
-                    && (!COMPARE_BINDER_INFO || name_eq(&fa[0], &fb[0]))
             }
         }
     }
