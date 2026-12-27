@@ -3095,7 +3095,7 @@ mod tmpdir_tests {
     }
 
     /// spec 010 FR1: `IO.FS.createTempFile` and `createTempDir` ask libuv for the directory with a buffer of `PATH_MAX`
-    /// bytes, and give its error `UV_ENOBUFS` for a longer name (the system's own `ENAMETOOLONG` before).
+    /// bytes (4096 on Linux, 1024 on macOS), and give its error `UV_ENOBUFS` for a longer name (the system's own `ENAMETOOLONG` before).
     #[test]
     fn a_temporary_directory_with_too_long_a_name_is_libuv_s_error() {
         let asked = |len: usize| {
@@ -3103,8 +3103,9 @@ mod tmpdir_tests {
             s.set_env([("TMPDIR".to_string(), format!("/{}", "a".repeat(len - 1)))]);
             s.run(|| super::temp_template().map(|t| t.len())).unwrap()
         };
-        assert_eq!(asked(4000), Ok(4000 + "/tmp.XXXXXXXX".len() + 1));
-        assert_eq!(asked(4096), Err(-libc::ENOBUFS));
+        let room = libc::PATH_MAX as usize;
+        assert_eq!(asked(room - 1), Ok(room + "/tmp.XXXXXXXX".len()));
+        assert_eq!(asked(room), Err(-libc::ENOBUFS));
     }
 }
 
