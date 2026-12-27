@@ -18,7 +18,7 @@ many limbs are found from below).
 | `exactRemLimb` | `engines/slean-base/src/mag/div.rs` `exact_rem_limb` | `ed603df3` |
 | `below`, any | `engines/slean-base/src/mag/div.rs` `below` | `5c12742a` |
 | `exactMag` | `engines/slean-base/src/mag/div.rs` `exact_mag_into` | `0b77880c` |
-| `exactMag`; 0 by 0 | `engines/slean-rt/src/nat.rs` `big_div_exact` | `14714214` |
+| two words or 128 bits: `WideInts.right_mag`; else `exactMag`; 0 by 0 | `engines/slean-rt/src/nat.rs` `big_div_exact` | `34e8013c` |
 | `exactMag`, `int_exact_right` | `engines/slean-rt/src/nat.rs` `int_big_div_exact` | `20aa514f` |
 -/
 

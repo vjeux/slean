@@ -749,7 +749,7 @@ fn digits(a: &[u64], b: &[u64]) -> usize {
     }
 }
 
-/// `a / b` for a `b` above 0 into `q` (at least [`div_room`] limbs, all 0): the result's length.
+/// `a / b` into `q` (at least [`div_room`] limbs, all 0): the result's length. For a `b` without limbs it's 0, as in Lean.
 #[inline(never)]
 pub fn div_mag_into(a: &[u64], b: &[u64], q: &mut [u64]) -> usize {
     if let Some(k) = log2_exact(b) {

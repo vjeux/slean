@@ -15,13 +15,14 @@ kernel and `Meta` compute: a table that's a number read by `x / 2 ^ (w * i) % 2 
 | `pow_room_right`, `pow_room_products` | `engines/slean-base/src/mag.rs` `pow_room` | `9218acfd` |
 | `log2Exact` | `engines/slean-base/src/mag.rs` `log2_exact` | `19c5a6b9` |
 | `powMag` (before it, Lean before 4.35 ends for any exponent past 2^32 - 1, for 0 and 1 too) | `engines/slean-rt/src/nat.rs` `pow` | `9e5117ac` |
-| `shr_div`; else a quotient | `engines/slean-rt/src/nat.rs` `big_div` | `bed0022f` |
-| `shr_div`, `lowMag` (`Bits`); else a quotient and a remainder | `engines/slean-base/src/number.rs` `Natural::div_rem` | `1019233d` |
+| two words or 128 bits: `WideInts.right_nat`; below zero: `tdiv_right`, `by_zero`; `cmpMag`, `quotient_below`; `shr_div`; else a quotient | `engines/slean-rt/src/nat.rs` `big_div` | `7c47b0ba` |
+| `cmpMag`, `quotient_below`; 128 bits: `WideInts.wide_right`; `shr_div`, `lowMag` (`Bits`); else a quotient and a remainder | `engines/slean-base/src/number.rs` `Natural::div_rem` | `0aadd549` |
 | `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `579ac884` |
-| `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::quotient` | `8773abd1` |
-| `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::rest` | `6b813fa1` |
-| `shl_mul`; else a product | `engines/slean-base/src/number.rs` `Natural::times` | `c7e3383f` |
-| `lowMag` (`Bits`); else a remainder | `engines/slean-rt/src/nat.rs` `big_mod` | `4832af28` |
+| 128 bits: `WideInts.wide_right`; else `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::quotient` | `f2ef9f85` |
+| `low_limb_mod`; 128 bits: `WideInts.wide_right`; `byLimb_digits` (`ByOne`); else `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::rest` | `933c68dc` |
+| two words: `WideInts.words_product`; `shl_mul`; else a product | `engines/slean-base/src/number.rs` `Natural::product` | `0e3d06d6` |
+| `Natural::product` | `engines/slean-base/src/number.rs` `Natural::times` | `9c4afc45` |
+| two words or 128 bits: `WideInts.right_nat`; by 0 the number itself; below zero: `tdiv_right`; `cmpMag`, `quotient_below`; `lowMag` (`Bits`); else a remainder | `engines/slean-rt/src/nat.rs` `big_mod` | `c8f89a39` |
 -/
 
 namespace BigNumbers
@@ -156,6 +157,11 @@ theorem log2Exact_right {w : Nat} {xs : List Nat} {k : Nat} (h : log2Exact w xs 
 theorem shr_div {w : Nat} (hw : 0 < w) {xs ys : List Nat} (hx : Limbs (2 ^ w) xs) {k : Nat} (h : log2Exact w ys = some k) :
     value (2 ^ w) (shrMag w xs k) = value (2 ^ w) xs / value (2 ^ w) ys := by
   rw [(shrMag_right hw hx k).1, log2Exact_right h, Nat.shiftRight_eq_div_pow]
+
+/-- **A remainder by a power of two that a limb holds** is the bits of the lowest limb below it, however many limbs stand above. -/
+theorem low_limb_mod {w k x : Nat} (hk : k ≤ w) (xs : List Nat) : value (2 ^ w) (x :: xs) % 2 ^ k = x &&& (2 ^ k - 1) := by
+  have h : 2 ^ w = 2 ^ k * 2 ^ (w - k) := by rw [← Nat.pow_add]; congr 1; omega
+  rw [Nat.and_two_pow_sub_one_eq_mod, value, h, Nat.mul_assoc, Nat.add_mul_mod_self_left]
 
 /-- **A product by a power of two is a shift.** -/
 theorem shl_mul {w : Nat} (hw : 0 < w) {xs ys : List Nat} (hx : Limbs (2 ^ w) xs) {k : Nat} (h : log2Exact w ys = some k) :

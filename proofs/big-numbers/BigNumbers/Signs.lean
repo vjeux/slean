@@ -18,7 +18,7 @@ equal: `addMag_normal` and `shlMag_normal` say so of sums and shifts to the left
 | `Held` | `engines/slean-rt/src/nat.rs` `mag` | `a77b568b` |
 | `addMag` | `engines/slean-rt/src/nat.rs` `big_add` | `ec15f95d` |
 | `addMag`: with 1 | `engines/slean-rt/src/nat.rs` `big_succ` | `b91364f7` |
-| `natSub` | `engines/slean-rt/src/nat.rs` `big_sub` | `754eb473` |
+| `natSub_below`; two words or 128 bits: `WideInts.right_mag`; else `natSub` | `engines/slean-rt/src/nat.rs` `big_sub` | `18d78098` |
 | `mulMag` (`Products`) | `engines/slean-rt/src/nat.rs` `big_mul` | `aadd3ab3` |
 | `andMag` | `engines/slean-rt/src/nat.rs` `big_land` | `06880fbf` |
 | `orMag` | `engines/slean-rt/src/nat.rs` `big_lor` | `0285e5fa` |
@@ -27,21 +27,28 @@ equal: `addMag_normal` and `shlMag_normal` say so of sums and shifts to the left
 | `shrMag` | `engines/slean-rt/src/nat.rs` `big_shiftr` | `7dc46d80` |
 | `Held`, with a sign | `engines/slean-rt/src/nat.rs` `integer` | `c44ab4f9` |
 | `Held`, with a sign | `engines/slean-rt/src/nat.rs` `signed_mag` | `22da33da` |
-| what `write` says are the limbs | `engines/slean-base/src/number.rs` `Natural::written` | `052a6684` |
-| `addMag` | `engines/slean-base/src/number.rs` `Natural::plus` | `ed71f290` |
-| `natSub` | `engines/slean-base/src/number.rs` `Natural::minus` | `c0e009b3` |
-| `andMag` | `engines/slean-base/src/number.rs` `Natural::and` | `616f6557` |
-| `orMag` | `engines/slean-base/src/number.rs` `Natural::or` | `3e49c3bb` |
-| `xorMag` | `engines/slean-base/src/number.rs` `Natural::xor` | `b966222d` |
-| `intNeg_right` | `engines/slean-rt/src/nat.rs` `int_big_neg` | `fe45f830` |
+| what `write` says are the limbs | `engines/slean-base/src/number.rs` `Natural::written` | `5d862bc9` |
+| two words: `WideInts.words_sum`; else `addMag` | `engines/slean-base/src/number.rs` `Natural::sum` | `b901e7f1` |
+| `Natural::sum` | `engines/slean-base/src/number.rs` `Natural::plus` | `f7caf103` |
+| 128 bits: `WideInts.wide_right`; else `subMag_right` | `engines/slean-base/src/number.rs` `Natural::difference` | `4808d3a5` |
+| `cmpMag`; else `Natural::difference` | `engines/slean-base/src/number.rs` `Natural::minus` | `8ec8fab6` |
+| `andMag` | `engines/slean-base/src/number.rs` `Natural::and` | `f98fa0ee` |
+| `orMag` | `engines/slean-base/src/number.rs` `Natural::or` | `75b12fc1` |
+| `xorMag` | `engines/slean-base/src/number.rs` `Natural::xor` | `7046da4d` |
+| `intSum` | `engines/slean-base/src/number.rs` `Integer::sum` | `cd7abc88` |
+| `intMul_right` | `engines/slean-base/src/number.rs` `Integer::times` | `7fb36fe8` |
+| `tdiv_right` | `engines/slean-base/src/number.rs` `Integer::tdiv_tmod` | `7fea1742` |
+| `ediv_right`, `by_zero`: one more, or one less, by the divisor's sign | `engines/slean-base/src/number.rs` `Integer::ediv_emod` | `cf2b844d` |
+| `intCmp` | `engines/slean-base/src/number.rs` `Integer::cmp` | `9180112b` |
+| `intNeg_right` | `engines/slean-rt/src/nat.rs` `int_big_neg` | `ca303b36` |
 | `intSum` | `engines/slean-rt/src/nat.rs` `int_sum` | `8c3a70be` |
 | `intSum` | `engines/slean-rt/src/nat.rs` `int_big_add` | `a21609de` |
 | `intSum` | `engines/slean-rt/src/nat.rs` `int_big_sub` | `a80b5694` |
 | `tdiv_right`, `ediv_right`, `quotient_below`, `cmpMag` | `engines/slean-rt/src/nat.rs` `int_quotient` | `08796796` |
-| `tdiv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_div` | `6e0bb12c` |
-| `tdiv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_mod` | `0b4942b0` |
-| `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_ediv` | `a02e7fac` |
-| `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_emod` | `ed9e3413` |
+| `tdiv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_div` | `bfba188d` |
+| `tdiv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_mod` | `51199d76` |
+| `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_ediv` | `9d25dafb` |
+| `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_emod` | `7704b286` |
 | `intMul_right` | `engines/slean-rt/src/nat.rs` `int_big_mul` | `ab63b319` |
 | `intCmp`: not above | `engines/slean-rt/src/nat.rs` `int_big_le` | `b925ed73` |
 | `intCmp`: below | `engines/slean-rt/src/nat.rs` `int_big_lt` | `474730d6` |
@@ -133,6 +140,37 @@ theorem natSub_right {β : Nat} (hβ : 1 < β) {a b : List Nat} (ha : Held β a)
       intro l
       exact h.2 ((difference_borrow hβ (by omega) ha.1 hb.1).2 l)
     exact subMag_right hβ (by omega) le ha.1 hb.1
+
+/-- **What `big_sub` asks first:** where the second number is the longer one, or as long with a larger highest limb, it's the larger one, and nothing is left. -/
+theorem natSub_below {β : Nat} (hβ : 1 < β) {a b : List Nat} (ha : Held β a) (hb : Held β b)
+    (h : a.length < b.length ∨ a.length = b.length ∧ a.getLastD 0 < b.getLastD 0) : value β a < value β b ∧ natSub β a b = [] := by
+  have h0 : 0 < β := by omega
+  have less : value β a < value β b := by
+    rcases h with h | ⟨e, h⟩
+    · apply Nat.lt_of_not_le
+      intro le
+      have := length_le h0 ha hb le
+      omega
+    · rcases List.eq_nil_or_concat a with rfl | ⟨as, x, rfl⟩
+      · have : b = [] := List.eq_nil_of_length_eq_zero (by simpa using e.symm)
+        subst this
+        simp at h
+      · rcases List.eq_nil_or_concat b with rfl | ⟨bs, y, rfl⟩
+        · simp at e
+        · simp only [List.concat_eq_append, List.length_append, List.length_cons, List.length_nil, Nat.zero_add, Nat.add_right_cancel_iff,
+            List.getLastD_concat] at *
+          have low := value_lt (β := β) (xs := as) (fun z hz => ha.1 z (by simp [hz]))
+          have up : β ^ as.length * (x + 1) ≤ β ^ as.length * y := Nat.mul_le_mul_left _ h
+          simp only [value_append, value, Nat.mul_zero, Nat.add_zero, ← e]
+          rw [Nat.mul_succ] at up
+          omega
+  obtain ⟨v, n⟩ := natSub_right hβ ha hb
+  refine ⟨less, ?_⟩
+  apply Decidable.byContradiction
+  intro ne
+  have := n.2.le_value (β := β) ne
+  have := Nat.pow_pos (n := (natSub β a b).length - 1) h0
+  omega
 
 /-- **`int_sum` is the sum, and the difference.** -/
 theorem intSum_right {β : Nat} (hβ : 1 < β) {a b : Bool × List Nat} (ha : Held β a.2) (hb : Held β b.2) (minus : Bool) :

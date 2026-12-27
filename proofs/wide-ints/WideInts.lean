@@ -2,15 +2,28 @@
 # `Int`s and `Nat`s computed in 128 bits
 
 Lean's runtime has an `Int` from 2^31 on as an object with a sign and digits to the base 2^64, and a `Nat` from 2^63 on. slean-rt computes
-with two of them in 128 bits, where they and the result have room there, and by their digits otherwise (`wide` and `in_wide`, `wide_mag` and
-`in_wide_mag` in `engines/slean-rt/src/nat.rs`). This file has those functions as they stand there, on bit vectors, and proves that
+with two of them in 128 bits, where they and the result have room there, and by their digits otherwise (`wide` and `in_wide`; `wide_mag`, `wide_nat` and
+`in_wide_nat`, which takes two `Nat`s that fit in words as words, in `engines/slean-rt/src/nat.rs`), and so do the kernel's numbers (`Natural` in
+`engines/slean-base/src/number.rs`). This file has those functions as they stand there, on bit vectors, and proves that
 whatever they answer is what Lean's own definition of the operation gives (`WideInts.right`, `WideInts.right_nat`). (Everything else is computed
 by the digits: `proofs/big-numbers`.)
 
 **What it takes for granted:** that Rust's `i128` is 128 bits in two's complement, whose `checked_…` functions are what `Op.checked` says
-(the library's own text, `core/src/num/int_macros.rs`, as it stands in Rust 1.100.1: whoever takes a newer Rust reads it again), that `u128`
-is 128 bits, and that `Int::from_parts` and `Nat::from_limbs` make the object by the sign and the number that the digits stand for alone, as
-they do for the numbers that are computed by digits.
+(the library's own text, `core/src/num/int_macros.rs`, as it stands in Rust 1.100.1: whoever takes a newer Rust reads it again), that `u64` and `u128`
+are 64 and 128 bits, whose `checked_…` functions are what `NatOp.checked` says, and that `Int::from_parts`, `Nat::from_limbs` and `Nat::from_u64` make the
+object by the sign and the number that the digits stand for alone, as they do for the numbers that are computed by digits.
+
+| here | in the code | as read |
+|---|---|---|
+| `withSign`, `wide` | `engines/slean-rt/src/nat.rs` `wide` | `8b90aced` |
+| `ofWide` | `engines/slean-rt/src/nat.rs` `of_wide` | `e4ac876e` |
+| `inWide` | `engines/slean-rt/src/nat.rs` `in_wide` | `acefe098` |
+| `wideMag` | `engines/slean-base/src/mag.rs` `wide_mag` | `dace2e8a` |
+| `wideNat` | `engines/slean-rt/src/nat.rs` `wide_nat` | `858365bc` |
+| `digits` | `engines/slean-rt/src/nat.rs` `digits` | `5e881faf` |
+| `digits`; a word where one is enough | `engines/slean-rt/src/nat.rs` `of_wide_nat` | `7074dd18` |
+| `inWideNat` | `engines/slean-rt/src/nat.rs` `in_wide_nat` | `d15faefa` |
+| `digits`; a word where one is enough | `engines/slean-base/src/number.rs` `Natural::of_wide` | `804c700e` |
 -/
 
 namespace WideInts
@@ -89,21 +102,39 @@ def Op.checked (op : Op) (x y : I128) : Option I128 :=
 def inWide (op : Op) (a b : Num) : Option Num := do
   return ofWide (← op.checked (← wide a) (← wide b))
 
-/-- The two operations on `Nat`s that are computed in 128 bits, as Lean defines them, and `u128`'s `checked_…` for them. -/
+/-- `wide_nat`: a boxed number's word, or the digits of one that isn't below 0 (which `unsafe` code can make). -/
+def wideNat : Num → Option (BitVec 128)
+  | .small n => some (n.setWidth 128)
+  | .big false m => wideMag m
+  | .big true _ => none
+
+/-- The natural number that it stands for. -/
+def Num.toNat : Num → Nat
+  | .small n => n.toNat
+  | .big _ digits => magnitude digits
+
+/-- The operations on `Nat`s that are computed in words and in 128 bits, as Lean defines them, and `u64`'s and `u128`'s `checked_…` for them. (A
+difference below 0 has no answer there: `big_sub` goes on by the digits.) -/
 inductive NatOp where
-  | div | mod
+  | div | mod | sub
   deriving Repr, DecidableEq
 
 def NatOp.lean : NatOp → Nat → Nat → Nat
   | .div, a, b => a / b
   | .mod, a, b => a % b
+  | .sub, a, b => a - b
 
-def NatOp.checked (op : NatOp) (x y : BitVec 128) : Option (BitVec 128) :=
-  if y == 0 then none else some (match op with | .div => x.udiv y | .mod => x.umod y)
+def NatOp.checked {w : Nat} (op : NatOp) (x y : BitVec w) : Option (BitVec w) :=
+  match op with
+  | .div => if y == 0 then none else some (x.udiv y)
+  | .mod => if y == 0 then none else some (x.umod y)
+  | .sub => if x < y then none else some (x - y)
 
-/-- `in_wide_mag`: the digits that it answers with -/
-def inWideMag (op : NatOp) (a b : List (BitVec 64)) : Option (List (BitVec 64)) := do
-  return digits (← op.checked (← wideMag a) (← wideMag b))
+/-- `in_wide_nat`: the digits that it answers with. -/
+def inWideNat (op : NatOp) (a b : Option (BitVec 128)) : Option (List (BitVec 64)) := do
+  let x ← a
+  let y ← b
+  if (x ||| y) >>> 64 == 0 then return [← op.checked (x.setWidth 64) (y.setWidth 64)] else return digits (← op.checked x y)
 
 /-! ## The proof -/
 
@@ -337,28 +368,108 @@ theorem right (op : Op) (a b n : Num) (h : inWide op a b = some n) : n.toInt = o
 /-- (There are such numbers: `-7 / (2^64 + 5)` is computed there, and is -1.) -/
 example : (inWide .ediv (.small (-7)) (.big false [5, 1])).map Num.toInt = some (-1) := by decide
 
-/-- **Whatever is computed of two `Nat`s in 128 bits is what Lean defines**, too. -/
-theorem right_nat (op : NatOp) (a b n : List (BitVec 64)) (h : inWideMag op a b = some n) :
-    magnitude n = op.lean (magnitude a) (magnitude b) := by
-  unfold inWideMag at h
-  match hx : wideMag a, hy : wideMag b with
-  | none, _ => simp [hx] at h
-  | some x, none => simp [hx, hy] at h
-  | some x, some y =>
-    match hz : op.checked x y with
-    | none => simp [hx, hy, hz] at h
+/-- What `checked` answers is the operation's own value, of any width. -/
+theorem NatOp.checked_right {w : Nat} (op : NatOp) (x y : BitVec w) {z} (h : op.checked x y = some z) : z.toNat = op.lean x.toNat y.toNat := by
+  cases op <;> simp only [NatOp.checked] at h <;> split at h <;> cases h
+  · exact BitVec.toNat_udiv
+  · exact BitVec.toNat_umod
+  · rename_i ge
+    exact BitVec.toNat_sub_of_le (BitVec.not_lt.mp ge)
+
+theorem wideNat_toNat {a x} (h : wideNat a = some x) : x.toNat = a.toNat := by
+  match a, h with
+  | .small n, h =>
+    cases h
+    have := n.isLt
+    simp [Num.toNat, BitVec.toNat_setWidth, Nat.mod_eq_of_lt (show n.toNat < 2 ^ 128 by omega)]
+  | .big false _, h => exact wideMag_toNat h
+
+/-- **Whatever is computed of two `Nat`s in words or in 128 bits is what Lean defines**, too. -/
+theorem right_wide_nat (op : NatOp) (x y : BitVec 128) (n : List (BitVec 64)) (h : inWideNat op (some x) (some y) = some n) :
+    magnitude n = op.lean x.toNat y.toNat := by
+  simp only [inWideNat, Option.bind_eq_bind, Option.bind_some] at h
+  split at h
+  · rename_i small
+    -- both fit in words
+    have small : (x ||| y).toNat < 2 ^ 64 := by
+      have h := congrArg BitVec.toNat (show (x ||| y) >>> 64 = 0 by simpa using small)
+      simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] at h
+      have : (x ||| y).toNat / 2 ^ 64 = 0 := h
+      omega
+    rw [BitVec.toNat_or] at small
+    have hx : (x.setWidth 64).toNat = x.toNat := by
+      rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.left_le_or small)]
+    have hy : (y.setWidth 64).toNat = y.toNat := by
+      rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt Nat.right_le_or small)]
+    match hz : op.checked (x.setWidth 64) (y.setWidth 64) with
+    | none => simp [hz] at h
     | some z =>
-      simp only [hx, hy, hz, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.some.injEq] at h
-      rw [← h, digits_magnitude, ← wideMag_toNat hx, ← wideMag_toNat hy]
-      unfold NatOp.checked at hz
-      split at hz
-      · cases hz
-      · cases hz
-        cases op
-        · exact BitVec.toNat_udiv
-        · exact BitVec.toNat_umod
+      simp only [hz, Option.bind_some, Option.pure_def, Option.some.injEq] at h
+      have right := op.checked_right _ _ hz
+      rw [hx, hy] at right
+      rw [← h, ← right]
+      simp [magnitude]
+  · match hz : op.checked x y with
+    | none => simp [hz] at h
+    | some z =>
+      simp only [hz, Option.bind_some, Option.pure_def, Option.some.injEq] at h
+      rw [← h, digits_magnitude, op.checked_right _ _ hz]
+
+/-- **Two words' product has room in 128 bits** (the kernel's `Natural::times`; its `minus` and `rest` are `NatOp.sub` and `NatOp.mod`). -/
+theorem words_product (x y : BitVec 64) : magnitude (digits (x.setWidth 128 * y.setWidth 128)) = x.toNat * y.toNat := by
+  have hx := x.isLt
+  have hy := y.isLt
+  have p : x.toNat * y.toNat < 2 ^ 64 * 2 ^ 64 := Nat.mul_lt_mul'' hx hy
+  have wx : (x.setWidth 128).toNat = x.toNat := by rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (by omega)]
+  have wy : (y.setWidth 128).toNat = y.toNat := by rw [BitVec.toNat_setWidth, Nat.mod_eq_of_lt (by omega)]
+  rw [digits_magnitude, BitVec.toNat_mul, wx, wy]
+  exact Nat.mod_eq_of_lt (by omega)
+
+/-- **Two words' sum** is what `overflowing_add` gives, with a 1 above it where it says that there was a carry (the kernel's `Natural::plus`). -/
+theorem words_sum (x y : BitVec 64) :
+    magnitude (if BitVec.uaddOverflow x y then [x + y, 1] else [x + y]) = x.toNat + y.toNat := by
+  have hx := x.isLt
+  have hy := y.isLt
+  split
+  · rename_i h
+    have : 2 ^ 64 ≤ x.toNat + y.toNat := by simpa [BitVec.uaddOverflow] using h
+    simp only [magnitude, BitVec.toNat_add, show (1 : BitVec 64).toNat = 1 by decide]
+    omega
+  · rename_i h
+    have : x.toNat + y.toNat < 2 ^ 64 := by simpa [BitVec.uaddOverflow] using h
+    simp only [magnitude, BitVec.toNat_add]
+    omega
+
+/-- So by the objects (`big_div`, `big_mod`), and by the limbs of a boxed or a big number alike (`big_sub`, `big_div_exact`). -/
+theorem right_nat (op : NatOp) (a b : Num) (n : List (BitVec 64)) (h : inWideNat op (wideNat a) (wideNat b) = some n) :
+    magnitude n = op.lean a.toNat b.toNat := by
+  match hx : wideNat a, hy : wideNat b with
+  | none, _ => simp [inWideNat, hx] at h
+  | some x, none => simp [inWideNat, hx, hy] at h
+  | some x, some y => rw [hx, hy] at h; rw [right_wide_nat op x y n h, wideNat_toNat hx, wideNat_toNat hy]
+
+theorem right_mag (op : NatOp) (a b n : List (BitVec 64)) (h : inWideNat op (wideMag a) (wideMag b) = some n) :
+    magnitude n = op.lean (magnitude a) (magnitude b) := by
+  match hx : wideMag a, hy : wideMag b with
+  | none, _ => simp [inWideNat, hx] at h
+  | some x, none => simp [inWideNat, hx, hy] at h
+  | some x, some y => rw [hx, hy] at h; rw [right_wide_nat op x y n h, wideMag_toNat hx, wideMag_toNat hy]
+
+/-- **What the kernel's numbers compute in 128 bits** (`Natural::difference`, `quotient`, `rest` and `div_rem`, which don't ask first whether two words are enough)
+is what Lean defines, too. -/
+theorem wide_right (op : NatOp) (a b : List (BitVec 64)) {x y z : BitVec 128} (hx : wideMag a = some x) (hy : wideMag b = some y)
+    (h : op.checked x y = some z) : magnitude (digits z) = op.lean (magnitude a) (magnitude b) := by
+  rw [digits_magnitude, op.checked_right _ _ h, wideMag_toNat hx, wideMag_toNat hy]
+
+/-- (There are such numbers: `(2^64 + 5) - 6` is computed in 128 bits, and `7 - 9` has no answer there.) -/
+example : inWideNat .sub (wideNat (.big false [5, 1])) (wideNat (.small 6)) = some [18446744073709551615, 0] := by decide
+example : inWideNat .sub (wideNat (.small 7)) (wideNat (.small 9)) = none := by decide
 
 end WideInts
 
 #print axioms WideInts.right
 #print axioms WideInts.right_nat
+#print axioms WideInts.right_mag
+#print axioms WideInts.wide_right
+#print axioms WideInts.words_product
+#print axioms WideInts.words_sum
