@@ -105,7 +105,7 @@
     <h2>What makes slean faster</h2>
     <ol>
       <li><strong>One process for many files.</strong> Lean starts a process per file. On Linux, most files in a build share one process, so common imports load once.</li>
-      <li><strong>Imports on demand.</strong> On x86-64 Linux with ext4, XFS or btrfs, slean loads types, values and proofs from Mathlib only when it needs them.</li>
+      <li><strong>Imports on demand.</strong> On x86-64 Linux with ext4, XFS or btrfs, slean loads types, values and proofs from the prebuilt Mathlib only when it needs them.</li>
       <li><strong>A core rewritten in Rust.</strong> Type checking, instance search and tactics like <code>simp</code>, <code>grind</code> and <code>omega</code> use compact terms that store identical parts only once.</li>
       <li><strong>Parallel proof checking.</strong> The kernel evaluates terms instead of rewriting them step by step. It can check several theorems in the same file at once.</li>
       <li><strong>Just-in-time compilation.</strong> As your project’s tactics and macros run, slean compiles the ones you use often to machine code.</li>
