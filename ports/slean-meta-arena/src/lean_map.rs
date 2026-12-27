@@ -1,0 +1,109 @@
+//! `Std.HashMap` with its entries in Lean's order (Lean v4.36.0's `src/Std/Data/DHashMap/Internal/{Index,Defs}.lean`), for a map whose order
+//! somebody can see: which variable `omega` eliminates first, or which `let` of a proof by `grind` is `s_1`.
+
+use slean_base::buckets::Buckets;
+use slean_base::hash::mix_hash;
+
+/// A key, with the hash that Lean's `Hashable` instance of its type gives.
+pub trait Key: PartialEq {
+    /// `hash k`
+    fn hash(&self) -> u64;
+}
+
+/// The hash of a constructor's application: `mixHash` from the constructor's number on, over the hashes of its fields.
+pub fn hash_of(ctor: u64, fields: impl IntoIterator<Item = u64>) -> u64 {
+    fields.into_iter().fold(ctor, mix_hash)
+}
+
+/// The end of a bucket's entries.
+const END: u32 = u32::MAX;
+
+/// The map. Nothing leaves it.
+#[derive(Clone, Debug)]
+pub struct Map<K, V> {
+    /// The first entry of each bucket.
+    heads: Vec<u32>,
+    /// The next in its bucket, the hash, the key and the value.
+    entries: Vec<(u32, u64, K, V)>,
+}
+
+impl<K, V> Default for Map<K, V> {
+    fn default() -> Self {
+        Map {
+            heads: vec![END; Buckets::DEFAULT.count()],
+            entries: Vec::new(),
+        }
+    }
+}
+
+impl<K: Key, V> Map<K, V> {
+    fn buckets(&self) -> Buckets {
+        Buckets::of(self.heads.len())
+    }
+
+    fn find(&self, h: u64, k: &K) -> Option<usize> {
+        let mut i = self.heads[self.buckets().index(h)];
+        while i != END {
+            let e = &self.entries[i as usize];
+            if e.1 == h && e.2 == *k {
+                return Some(i as usize);
+            }
+            i = e.0;
+        }
+        None
+    }
+
+    /// `isEmpty`
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// The value of `k`.
+    pub fn get(&self, k: &K) -> Option<&V> {
+        self.find(k.hash(), k).map(|i| &self.entries[i].3)
+    }
+
+    /// An entry that's there gets the new value in its place; another comes first in its bucket.
+    pub fn insert(&mut self, k: K, v: V) {
+        let h = k.hash();
+        if let Some(i) = self.find(h, &k) {
+            (self.entries[i].2, self.entries[i].3) = (k, v);
+            return;
+        }
+        let i = u32::try_from(self.entries.len()).expect("fewer than 2^32 entries");
+        let b = self.buckets().index(h);
+        let next = std::mem::replace(&mut self.heads[b], i);
+        self.entries.push((next, h, k, v));
+        if !self.buckets().hold(self.entries.len()) {
+            self.expand();
+        }
+    }
+
+    /// `expand`: the old buckets in order, each from its first entry, which comes first in its new one until the next does.
+    fn expand(&mut self) {
+        let buckets = self.buckets().doubled();
+        let old = std::mem::replace(&mut self.heads, vec![END; buckets.count()]);
+        for mut i in old {
+            while i != END {
+                let e = &mut self.entries[i as usize];
+                let head = &mut self.heads[buckets.index(e.1)];
+                let next = std::mem::replace(&mut e.0, *head);
+                *head = i;
+                i = next;
+            }
+        }
+    }
+
+    /// The entries as `fold`, `toList` and `for` give them: by buckets, each from its first.
+    pub fn iter(&self) -> impl Iterator<Item = (&K, &V)> {
+        let next = |i: &u32| Some(self.entries[*i as usize].0).filter(|i| *i != END);
+        self.heads
+            .iter()
+            .filter(|i| **i != END)
+            .flat_map(move |i| std::iter::successors(Some(*i), next))
+            .map(|i| {
+                let e = &self.entries[i as usize];
+                (&e.2, &e.3)
+            })
+    }
+}

@@ -56,7 +56,7 @@ pub fn reify(m: &mut ACM<'_>, e: Expr) -> Res<AcExpr> {
 /// `AC.Expr.denoteExpr e` over the structure's variables and operator.
 fn denote(s: &Struct, e: &AcExpr) -> Res<Expr> {
     match e.view() {
-        AcExprView::Var { x } => Ok(super::eq::struct_var(s, x)),
+        AcExprView::Var { x } => Ok(super::store::denote_var(s, &x.into())),
         AcExprView::Op { lhs, rhs } => {
             let l = denote(s, lhs)?;
             let r = denote(s, rhs)?;

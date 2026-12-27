@@ -89,11 +89,7 @@ pub(crate) fn goal_synth_instance_q(g: &mut GoalM<'_>, ty: Expr) -> Res<Option<E
 
 /// `vars[x]!` (Lean's out-of-bounds panic, then `default`).
 pub(crate) fn vars_get_bang(vars: &PersistentArray<Expr>, x: &Nat) -> Expr {
-    crate::data::panic::persistent_elem(
-        vars,
-        x,
-        crate::data::vocab::expr_consts::inst_inhabited_expr,
-    )
+    crate::data::panic::persistent_expr(vars, x)
 }
 
 /// `RingM`'s instances: `MonadCanon`, `MonadCommRing` (and `MonadRing` from it),

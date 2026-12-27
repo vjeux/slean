@@ -8,6 +8,8 @@
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+/// spec 027 FR81: the sequences of variables of `grind`'s solver for associative operators.
+pub mod ac;
 /// spec 031 FR141: what another program answers that slean asks something.
 pub mod asked;
 /// spec 002 FR40: where Lean's `Std.HashMap` keeps an entry.

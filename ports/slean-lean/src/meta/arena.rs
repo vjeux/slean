@@ -145,10 +145,10 @@ enum NoAnswer {
 
 /// Nothing counts as heartbeats (spec 001 FR5) until this is dropped, but for what's done in [`OffTheCount::but_for`]: what
 /// slean makes there is in Lean before, or never.
-struct OffTheCount(Cell<u64>);
+pub(crate) struct OffTheCount(Cell<u64>);
 
 impl OffTheCount {
-    fn from_here() -> OffTheCount {
+    pub(crate) fn from_here() -> OffTheCount {
         OffTheCount(Cell::new(slean_leanobj::abi::heartbeats()))
     }
 
