@@ -3,6 +3,8 @@
 //! the abi module.
 
 use crate::abi::types::TypeDb;
+use rayon::prelude::*;
+use slean_base::sync::{Mutex, MutexGuard};
 use slean_term::{ExprId, ExprView, Terms};
 use std::path::PathBuf;
 
@@ -269,14 +271,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
         let lean_types_only = args.iter().any(|a| a == "--lean-types-only");
-        let keep_going = args.iter().any(|a| a == "--keep-going");
-        if !lean_types_only {
-            module_tables(&args, &sysroot)?;
-        }
-        if args.iter().any(|a| a == "--verify") {
-            verify_lean_types(&sysroot, keep_going)?;
-        }
-        return Ok(());
+        let verify = args.iter().any(|a| a == "--verify");
+        // (neither needs the other's answer, and each has something to say)
+        let (tables, types) = crate::util::deep(|| {
+            rayon::join(
+                || (!lean_types_only).then(|| module_tables(&args, &sysroot)),
+                || verify.then(|| verify_lean_types(&sysroot)),
+            )
+        });
+        let wrong = [tables, types]
+            .into_iter()
+            .flatten()
+            .filter_map(Result::err);
+        let wrong: Vec<String> = wrong.collect();
+        return match wrong.is_empty() {
+            true => Ok(()),
+            false => Err(wrong.join("\n")),
+        };
     }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -804,7 +815,15 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         }
     }
     crates.sort();
-    crate::lean_export::check_derived_unique(std::path::Path::new("."))?;
+    // Every crate's sources, read once: the checks that follow ask for `slean-lean`'s 1,700 files four times.
+    let (mut all_read, mut unread) = (Vec::new(), std::collections::HashMap::new());
+    for (dir, read) in crate::lean_export::all_scanned(std::path::Path::new("."))? {
+        match read {
+            Ok(src) => all_read.push((dir, src)),
+            Err(e) => drop(unread.insert(dir, e)),
+        }
+    }
+    crate::lean_export::check_derived_unique(&all_read)?;
     if !only.is_empty() {
         crates.retain(|d| d.file_name().is_some_and(|n| only.iter().any(|c| c == n)));
         if crates.is_empty() {
@@ -886,7 +905,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     stamp("referenced_symbols", t1);
     // spec 002 FR29: the release's objects of Init and Std, read once a crate swaps one of their
     // modules.
-    let mut init_std_objs: Option<InitStdObjects> = None;
+    let init_std_objs: std::sync::OnceLock<Result<InitStdObjects, String>> = Default::default();
     if !module_init {
         // spec 016: a file that nothing compiles has no port, but it reads as if it had.
         let dead = crate::lean_export::not_compiled(std::path::Path::new("."));
@@ -899,8 +918,9 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             ));
         }
         // spec 016: every import!'s ownership annotations against the IR.
-        let (n, errors) =
-            crate::lean_export::check_imports(std::path::Path::new("."), &env, &search)?;
+        let (sites, unread) = crate::lean_export::import_sites(std::path::Path::new("."))?;
+        let (n, mut errors) = crate::lean_export::check_imports(&sites, &env, &search)?;
+        errors.splice(0..0, unread);
         if !errors.is_empty() {
             return Err(format!(
                 "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016):\n  {}",
@@ -910,7 +930,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         }
         eprintln!("abi-verify: {n} import! items match the IR");
         // spec 016 FR8: a `#[slot]` import's export has its slot entry.
-        let slots = crate::lean_export::check_slots(std::path::Path::new("."))?;
+        let slots = crate::lean_export::check_slots(&sites, &all_read);
         if !slots.is_empty() {
             return Err(format!(
                 "abi-verify: {} #[slot] import(s) of an export without a slot entry (spec 016 FR8):\n  {}",
@@ -932,12 +952,17 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             continue;
         }
         let tc = std::time::Instant::now();
-        let text = crate::lean_export::ports_text(&dir).map_err(|e| e.to_string())?;
         // spec 016: the crate's ports are its functions' #[lean_export] attributes, each
         // checked here against the IR.
-        let src = crate::lean_export::scan(&dir)?;
+        if let Some(e) = unread.remove(&dir) {
+            return Err(e);
+        }
+        let read = all_read.iter().find(|(d, _)| *d == dir);
+        let src = &read.ok_or("a crate without sources")?.1;
+        let text = crate::lean_export::ports_text_of(&dir, src)?;
         // spec 016 FR15: a table mark one of the crate's attributes contradicts.
-        let stale = crate::lean_export::stale_marks(&src);
+        let stale = crate::lean_export::stale_marks(src);
+        let exports = crate::lean_export::Exports::of(src);
         if !stale.is_empty() {
             return Err(format!(
                 "{mode}: {}: {} lean_ports! mark(s) contradict an attribute (spec 016 FR15):\n  {}",
@@ -952,7 +977,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             .exports()
             .filter(|f| {
                 let a = f.args();
-                f.sig.inputs.is_empty() && a.erased.is_empty() && !a.io && !a.world
+                f.sig().inputs.is_empty() && a.erased.is_empty() && !a.io && !a.world
             })
             .map(|f| f.args().symbol())
             .collect();
@@ -1019,7 +1044,11 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         let mut out = String::new();
         // spec 016: compiler-made functions slean's Rust names that no port provides.
         let mut unported: Vec<String> = Vec::new();
-        for (module, ports) in &by_module {
+        // One module by itself: what it adds to the crate's tables, what's wrong with its attributes, and what of its nobody ported.
+        let of_module = |(module, ports): (&String, &Vec<crate::abi::calls::exports::Port>)| {
+            let mut st = slean_term::Local::new(tdb.db.terms());
+            let mut check = crate::lean_export::Check::default();
+            let (mut out, mut unported) = (String::new(), Vec::new());
             let ir = crate::abi::calls::module_ir(&search, module)?;
             let sched = crate::abi::calls::init_schedule(&search, module)?;
             // Each port's C symbols, and whether a port is not an `@[extern]` declaration's.
@@ -1055,7 +1084,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 // spec 016: the `@[extern]` declarations Rust defines are their attributes'
                 // glue (`symbol = "<C symbol>"`), checked here; the module tables have no place for
                 // any other.
-                let natives = crate::lean_export::check_natives(&pi.natives, &src, &mut check);
+                let natives = crate::lean_export::check_natives(&pi.natives, &exports, &mut check);
                 if !natives.is_empty() {
                     return Err(format!(
                         "{mode}: {}: {module}: `@[extern]` declaration(s) Rust defines without their #[lean_export(.., symbol = \"<C symbol>\")] attribute (spec 016):\n{natives}",
@@ -1066,7 +1095,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             let (items, symbols) = (pi.code, pi.symbols);
             if items.is_empty() && !module_only.contains(module) && !had_non_native_ports {
                 // Every port is an `@[extern]`: the module itself is not swapped.
-                continue;
+                return Ok((String::new(), check, unported));
             }
             let mut skip: BTreeSet<String> = symbols.iter().cloned().collect();
             skip.extend(all_module_symbols.iter().cloned());
@@ -1078,10 +1107,8 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             // block forwards every required symbol to it, required as the release's own objects
             // say (its member of `lib/lean/libInit.a` or `libStd.a`).
             let parts = if let Some(pkg) = init_std_package(module) {
-                if init_std_objs.is_none() {
-                    init_std_objs = Some(init_std_objects(&stock)?);
-                }
-                let objs = init_std_objs.as_ref().expect("just set");
+                let objs = init_std_objs.get_or_init(|| init_std_objects(&stock));
+                let objs = objs.as_ref().map_err(String::clone)?;
                 crate::ir_skeleton::skeleton_parts(
                     module,
                     &ir,
@@ -1387,7 +1414,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 }
             }
             out.push_str(&crate::lean_export::check_items(
-                &items, &src, module, &mut check,
+                &items, &exports, module, &mut check,
             ));
             let _ = writeln!(out, "}}\n");
             // spec 016: a compiler-made function slean's Rust names is a hand-written port
@@ -1407,6 +1434,16 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                     }
                 }
             }
+            Ok::<_, String>((out, check, unported))
+        };
+        let parts: Vec<_> = by_module.par_iter().map(of_module).collect();
+        for part in parts {
+            let (text, of, names) = part?;
+            out.push_str(&text);
+            unported.extend(names);
+            check.fixes.extend(of.fixes);
+            check.errors.extend(of.errors);
+            check.native_keep.extend(of.native_keep);
         }
         if !unported.is_empty() {
             return Err(format!(
@@ -1421,7 +1458,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             let pi = crate::abi::calls::exports::port_items(
                 &tdb, &env, &mut st, module, &ir.decls, ports,
             )?;
-            crate::lean_export::check_items(&pi.code, &src, module, &mut check);
+            crate::lean_export::check_items(&pi.code, &exports, module, &mut check);
         }
         // spec 016: a generated function's attribute follows its IR; a hand-written one that
         // does not is an error.
@@ -1870,7 +1907,7 @@ pub fn registrations_report(
 /// `#[lean_struct]`/`#[lean_enum]` items in `ports/lean-types/src/<module path>.rs` against the
 /// module's view from its .olean (nothing regenerates them; lean-types' prelude and lean-glue are
 /// hand-maintained too, the compiler checking them).
-fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), String> {
+fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
     let lib = sysroot.join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib)?;
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
@@ -1930,39 +1967,25 @@ fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), 
             "/// The kind markers of this module's types (`lean_obj::Kind`).\npub mod kinds {{\n{k}}}\n"
         ));
     }
-    let mut checked = 0;
-    let mut errors: Vec<String> = Vec::new();
-    for m in &tdb.modules {
-        let res = match crate::lean_types_check::migrated_file(m) {
-            Some(_) => {
-                checked += 1;
-                crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))
-            }
-            None if code.get(m).is_some_and(|c| {
-                c.contains("lean_structure!")
-                    || c.contains("lean_inductive!")
-                    || c.contains("lean_enum!")
-            }) =>
-            {
-                Err(format!(
-                    "abi-verify: {m} has types but no file in ports/lean-types/src"
-                ))
-            }
-            None => Ok(()),
-        };
-        if let Err(e) = res {
-            if keep_going {
-                eprintln!("{e}");
-                errors.push(e);
-            } else {
-                return Err(e);
-            }
+    let of_module = |m: &String| {
+        let code = code.get(m).map_or("", String::as_str);
+        let views = ["lean_structure!", "lean_inductive!", "lean_enum!"];
+        match crate::lean_types_check::migrated_file(m) {
+            Some(_) => Some(crate::lean_types_check::verify(m, code)),
+            None if views.iter().any(|v| code.contains(v)) => Some(Err(format!(
+                "abi-verify: {m} has types but no file in ports/lean-types/src"
+            ))),
+            None => None,
         }
-    }
+    };
+    let read: Vec<_> = tdb.modules.par_iter().filter_map(of_module).collect();
+    let checked = read.len();
+    let errors: Vec<String> = read.into_iter().filter_map(Result::err).collect();
     if !errors.is_empty() {
         return Err(format!(
-            "abi-verify: ports/lean-types: {} module(s) mismatched the IR",
-            errors.len()
+            "abi-verify: ports/lean-types: {} module(s) mismatched the IR:\n{}",
+            errors.len(),
+            errors.join("\n")
         ));
     }
     eprintln!("abi-verify: ports/lean-types: {checked} modules' items match the IR");
@@ -2274,9 +2297,13 @@ struct InitChains {
     search: Vec<PathBuf>,
     /// the C symbols of Lean globals Rust code reads (`static X: T = "l_x";`, in every crate)
     rust_read: std::collections::HashSet<String>,
-    work: std::cell::RefCell<std::collections::HashMap<String, bool>>,
-    reach_memo:
-        std::cell::RefCell<std::collections::HashMap<String, std::collections::BTreeSet<String>>>,
+    work: Mutex<std::collections::HashMap<String, bool>>,
+    reach_memo: Mutex<std::collections::HashMap<String, std::collections::BTreeSet<String>>>,
+}
+
+/// What `m` holds, whatever a thread that held it did.
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 impl InitChains {
@@ -2321,7 +2348,7 @@ impl InitChains {
     /// Whether `module`'s compiled initializer has steps of its own (`init_schedule`); an
     /// unreadable schedule counts as steps.
     fn has_steps(&self, module: &str) -> bool {
-        if let Some(&w) = self.work.borrow().get(module) {
+        if let Some(&w) = locked(&self.work).get(module) {
             return w;
         }
         // Steps of its own (`[init]`, computed constants), or a global Rust reads: a closed term
@@ -2340,7 +2367,7 @@ impl InitChains {
                     })
                 })
                 .unwrap_or(true);
-        self.work.borrow_mut().insert(module.to_string(), w);
+        locked(&self.work).insert(module.to_string(), w);
         w
     }
 
@@ -2482,7 +2509,7 @@ impl InitChains {
     /// non-`meta` imports only, as `runtime_initialize` runs).
     fn reach(&self, stem: &str, runtime: bool) -> std::collections::BTreeSet<String> {
         let key = format!("{runtime}:{stem}");
-        if let Some(r) = self.reach_memo.borrow().get(&key) {
+        if let Some(r) = locked(&self.reach_memo).get(&key) {
             return r.clone();
         }
         let mut out = std::collections::BTreeSet::new();
@@ -2500,7 +2527,7 @@ impl InitChains {
                 }
             }
         }
-        self.reach_memo.borrow_mut().insert(key, out.clone());
+        locked(&self.reach_memo).insert(key, out.clone());
         out
     }
 
@@ -2574,7 +2601,7 @@ mod tests {
             rust: std::collections::BTreeSet::new(),
             rust_read: Default::default(),
             search: vec![],
-            work: std::cell::RefCell::new(
+            work: super::Mutex::new(
                 [
                     ("Init.A", false),
                     ("Init.B", false),
@@ -2813,21 +2840,24 @@ mod tests {
 fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeSet<String> {
     let mut files = Vec::new();
     crate::util::walk(crates, &mut files);
-    let mut out = std::collections::BTreeSet::new();
     // Hand-written code only: not generated files (`src/gen/`): this generator's own output
     // (gen/constants.rs, whose callees it closes over in the same run) and the export blocks.
-    for f in files.iter().filter(|f| {
+    files.retain(|f| {
         f.extension().is_some_and(|e| e == "rs") && !f.components().any(|c| c.as_os_str() == "gen")
-    }) {
-        let Ok(text) = std::fs::read_to_string(f) else {
-            continue;
-        };
-        let Ok(tokens) = text.parse::<proc_macro2::TokenStream>() else {
-            continue;
-        };
-        symbol_literals(tokens, &mut out);
-    }
-    out
+    });
+    let of_file = |f: &PathBuf| {
+        let mut out = std::collections::BTreeSet::new();
+        // (one that has none needn't be read as Rust)
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        if text.contains("\"l_")
+            && let Ok(tokens) = text.parse::<proc_macro2::TokenStream>()
+        {
+            symbol_literals(tokens, &mut out);
+        }
+        out
+    };
+    let all: Vec<_> = crate::util::deep(|| files.par_iter().map(of_file).collect());
+    all.into_iter().flatten().collect()
 }
 
 /// The `"l_…"` symbol literals of `tokens`.

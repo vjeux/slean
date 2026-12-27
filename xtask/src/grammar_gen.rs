@@ -1320,7 +1320,7 @@ fn callees_table(root: &Path, out_crate: &str) -> Result<BTreeMap<String, Callee
             if let Some(b) = base(&home) {
                 out.insert(
                     decl.clone(),
-                    port_callee(format!("{b}::{}", f.rust), &f.sig, f.args().monad.clone()),
+                    port_callee(format!("{b}::{}", f.rust), &f.sig(), f.args().monad.clone()),
                 );
             }
         }
@@ -1382,7 +1382,7 @@ fn ports_by_doc(
         if said.get(decl).is_some_and(|(had, _)| *had || !entry) {
             continue;
         }
-        let callee = port_callee(format!("{base}::{}", f.rust), &f.sig, None);
+        let callee = port_callee(format!("{base}::{}", f.rust), &f.sig(), None);
         said.insert(decl.to_string(), (entry, callee));
     }
 }

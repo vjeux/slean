@@ -4,6 +4,7 @@
 //! (`propext`, `Classical.choice`, `Quot.sound`). A proof is a file of its own, or a package of Lake's in a
 //! directory of its own, whose files have tables of the code too (spec 003 FR35).
 
+use rayon::prelude::*;
 use slean_base::lean_text::{self, Kind};
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
@@ -399,6 +400,16 @@ fn check_all_ties(root: &Path, proof: &Path) -> Result<usize, String> {
     }
 }
 
+/// An error with each of the proofs `files` that the code no longer fits ([`check_all_ties`]).
+fn all_tied(root: &Path, files: &[PathBuf]) -> Result<(), String> {
+    let untied = files.par_iter().map(|f| check_all_ties(root, f).err());
+    let untied: Vec<String> = untied.collect::<Vec<_>>().into_iter().flatten().collect();
+    match untied.is_empty() {
+        true => Ok(()),
+        false => Err(untied.join("\n")),
+    }
+}
+
 /// The static check of each of a proof's files ([`check_source_clean`]).
 fn check_all_clean(proof: &Path) -> Result<(), String> {
     let mut files = sources(proof)?.into_iter();
@@ -486,11 +497,7 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             "--lean" => lean = PathBuf::from(args.next().ok_or("--lean: a path")?),
             "--ties" => {
                 let files = proof_files(&root)?;
-                let untied = files.iter().filter_map(|f| check_all_ties(&root, f).err());
-                let untied: Vec<String> = untied.collect();
-                if !untied.is_empty() {
-                    return Err(untied.join("\n"));
-                }
+                all_tied(&root, &files)?;
                 println!(
                     "proof-check: ok: the code is as {} proofs were read against",
                     files.len()
@@ -542,47 +549,85 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
 }
 
-/// pre-push hook (spec 003 FR24): when commits touch `proofs/`, always run the static source check
-/// and also run `slean` over every proof file whenever `target/slean-toolchain/bin/lean` exists. What did
-/// not run and why, when it doesn't.
+/// spec 003 FR24, FR35: `pre-push`'s part: that the code is what each proof was read against, and each proof that the commits change, by the toolchain's Lean.
+/// Every one that's wrong is said. What did not run and why, where there's no toolchain.
 pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String> {
     let files = proof_files(root)?;
     // spec 003 FR35: a change of the code that a proof is about makes it red, whatever else the push touches
-    let untied: Vec<String> = files
-        .iter()
-        .filter_map(|f| check_all_ties(root, f).err())
-        .collect();
-    if !untied.is_empty() {
-        return Err(untied.join("\n"));
-    }
-    if !changed.iter().any(|f| f.starts_with("proofs/")) {
+    all_tied(root, &files)?;
+    let files = changed_of(root, files, changed);
+    if files.is_empty() {
         return Ok(None);
     }
+    // (Lean is asked for those whose sources are clean)
+    let (mut clean, mut wrong) = (Vec::new(), Vec::new());
     for file in &files {
-        check_all_clean(file)?;
+        match check_all_clean(file) {
+            Ok(()) => clean.push(file.clone()),
+            Err(why) => wrong.push(why),
+        }
     }
     let lean = root.join("target/slean-toolchain/bin/lean");
+    let mut left = None;
     if !lean.is_file() {
-        return Ok(Some(format!(
-            "proof-check, but for its scan of the {} sources: there is no {} (`cargo xtask slean`, then `cargo xtask proof-check`)",
+        left = Some(format!(
+            "proof-check, but for its scan of the sources of {} proofs: there is no {} (`cargo xtask slean`, then `cargo xtask proof-check`)",
             files.len(),
             lean.display()
-        )));
+        ));
+    } else {
+        eprintln!("pre-push: proof-check (spec 003 FR24)");
+        for (file, said) in clean.iter().zip(check_each(&lean, &clean)) {
+            match said {
+                Ok((axioms, secs)) => eprintln!(
+                    "pre-push: proof-check ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
+                    file.display()
+                ),
+                Err(e) => wrong.push(e),
+            }
+        }
     }
-    eprintln!("pre-push: proof-check (spec 003 FR24)");
-    for (file, said) in files.iter().zip(check_each(&lean, &files)) {
-        let (axioms, secs) = said?;
-        eprintln!(
-            "pre-push: proof-check ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
-            file.display()
-        );
+    match wrong.is_empty() {
+        true => Ok(left),
+        false => Err(wrong.join("\n")),
     }
-    Ok(None)
+}
+
+/// Those of the proofs `files` that `changed` is about: a proof's own file, or one in its package.
+fn changed_of(root: &Path, mut files: Vec<PathBuf>, changed: &[&str]) -> Vec<PathBuf> {
+    files.retain(|f| changed.iter().any(|c| root.join(c).starts_with(f)));
+    files
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 003 FR24: a push asks Lean for the proofs that it changes, by a file of theirs, and for no other. None of the proofs reads another one's file.
+    #[test]
+    fn a_push_asks_for_the_proofs_that_it_changes() {
+        let root = crate::util::repo_root();
+        let files = proof_files(&root).unwrap();
+        let of = |changed: &[&str]| changed_of(&root, files.clone(), changed);
+        assert_eq!(
+            of(&["proofs/TreeMaps.lean", "engines/slean-base/src/ac.rs"]),
+            [root.join("proofs/TreeMaps.lean")]
+        );
+        let package = root.join("proofs/big-numbers");
+        assert_eq!(of(&["proofs/big-numbers/BigNumbers/Gcd.lean"]), [package]);
+        assert!(of(&["README.md"]).is_empty());
+        for f in &files {
+            let imports = sources(f).unwrap();
+            let imports = imports.iter().flat_map(|(_, text)| text.lines());
+            let imports = imports.filter_map(|l| l.strip_prefix("import "));
+            let imports = imports.map(|i| i.trim_start_matches("all "));
+            for i in imports.map(|i| i.split('.').next().unwrap()) {
+                let own = f.join(i).is_dir() || f.join(format!("{i}.lean")).is_file();
+                let leans = ["Init", "Std", "Lean", "Lake"].contains(&i);
+                assert!(own || leans, "{} imports {i}", f.display());
+            }
+        }
+    }
 
     /// spec 003 FR35: the proofs without a table are proofs of the tree, so that the list only gets shorter: one that's gone leaves it.
     #[test]
