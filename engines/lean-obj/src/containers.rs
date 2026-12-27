@@ -276,11 +276,12 @@ impl LArray<Obj> {
         }
     }
 
-    /// Whether the array may be one of [`LArray::to_fill`] whose elements aren't there yet: it has room, and
-    /// nothing in it. Hardly any other empty array has room, so nobody has to look for those in a table.
+    /// Whether the array may be one of [`LArray::to_fill`] whose elements aren't there yet. Hardly any other empty array has room, so
+    /// nobody has to look for those in a table.
     pub fn may_wait(&self) -> bool {
-        // SAFETY: an array object (`filled` checks it), whose capacity is written as it's made and never again.
-        !self.filled() && unsafe { lean_array_capacity(self.obj.as_raw()) } != 0
+        self.check();
+        // SAFETY: an array object (checked).
+        unsafe { slean_rt::object::may_wait(self.obj.as_raw()) }
     }
 
     /// Whether the array has elements, on a thread that may see [`LArray::fill`] at work on another:

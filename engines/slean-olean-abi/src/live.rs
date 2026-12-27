@@ -56,16 +56,6 @@ pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
 pub type Replacements =
     std::cell::RefCell<slean_base::hash::table::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
 
-/// spec 017 FR59: what gives an empty array about to be written the elements it stands for, in place,
-/// if it stands for any: the entries a pack-held module's import deferred (slean-lean's `pack_read`),
-/// by the array's address.
-static EMPTY_ARRAY_HOOK: slean_base::sync::OnceLock<fn(usize)> = slean_base::sync::OnceLock::new();
-
-/// Sets the hook a compactor calls with each empty array it writes ([`EMPTY_ARRAY_HOOK`]).
-pub fn set_empty_array_hook(hook: fn(usize)) {
-    let _ = EMPTY_ARRAY_HOOK.set(hook);
-}
-
 /// spec 015 FR86: what a closure is written as, if not as it is, by its address: slean-ir's over code
 /// compiled just in time, whose address says nothing to the process that reads the file, is written as the
 /// interpreter's own over the same function.
@@ -136,7 +126,7 @@ impl LiveGraph<'_> {
 
     /// The child at `o`, an external object with a replacement (`lean_obj::external`) being
     /// that replacement, written in the external's place; an empty array that stands for
-    /// deferred entries ([`EMPTY_ARRAY_HOOK`]), with those entries.
+    /// deferred entries ([`with_entries`](slean_rt::object::with_entries)), with those entries.
     fn child(&self, o: *mut lean_object) -> Child<usize> {
         if lean_is_scalar(o) {
             return Child::Scalar(o as usize as u64);
@@ -151,10 +141,9 @@ impl LiveGraph<'_> {
             // spec 017 FR54: an empty array a snapshot refers to (a module's deferred entries, by
             // their row) is written as that reference ([`LiveGraph::external`]), its entries
             // never built.
-            if !PACK_REF_HOOK.get().is_some_and(|h| h(o as usize).is_some())
-                && let Some(give) = EMPTY_ARRAY_HOOK.get()
-            {
-                give(o as usize);
+            if !PACK_REF_HOOK.get().is_some_and(|h| h(o as usize).is_some()) {
+                // SAFETY: a live array.
+                unsafe { slean_rt::object::with_entries(o) };
             }
         }
         if tag == LeanClosure {
@@ -304,10 +293,8 @@ impl Shared for SeenByAll {
             // SAFETY: what a live object holds is live; its header, and an array's size, are written by nobody.
             let left = unsafe {
                 match lean_ptr_tag(c) {
-                    // (one that waits for its entries: persistent, and with room for them, `LArray::to_fill`)
-                    LeanArray => {
-                        array_size(c) == 0 && lean_is_persistent(c) && lean_array_capacity(c) != 0
-                    }
+                    // (one that waits for its entries: `LArray::to_fill`)
+                    LeanArray => slean_rt::object::may_wait(c),
                     LeanClosure | LeanExternal => true,
                     _ => false,
                 }
