@@ -1125,7 +1125,7 @@ theorem divideByAll_right {β : Nat} (hβ : 20 ≤ β) (rows : Nat → Nat → B
 but the room. -/
 theorem divisions_right {ways : Ways} (hc : 2 ≤ ways.cuts) (rows : Nat → Nat → Bool) {long alone : Nat → Nat → Bool} (hl : Enough long) (hal : Enough alone)
     {newton : Nat} (hn : 3 ≤ newton) {same : List Nat → List Nat → Bool} (hs : ∀ x y, same x y = true → x = y) (cost pick : Nat → Nat)
-    (key : Nat → Nat → Nat → Nat) (pdepth depth fuel levels : Nat) (apart : Bool) {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b)
+    (key : Nat → Nat → Nat → Nat) (fours sixes wide pdepth depth fuel levels : Nat) (apart : Bool) {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b)
     (nb : Normal b) (b0 : b ≠ []) (room : 2 * digits a b < 2 ^ 64) :
     let mul := product (.code same cost pick key) pdepth
     let right := putRight (2 ^ 64) (fun a b m => wrappedF 64 96 (shapeF pick 224 13) mul (m + 1) m a (some b)) (lengthF cost) 8
@@ -1133,14 +1133,14 @@ theorem divisions_right {ways : Ways} (hc : 2 ≤ ways.cuts) (rows : Nat → Nat
     let f := fun u d => divideBy (2 ^ 64) rows long (byInverse (2 ^ 64) inv right mul) mul (inverse (2 ^ 64) d) depth u d
     let g := fun u d => quotientBy (2 ^ 64) ways.cuts alone (quotientByInverse (2 ^ 64) inv right mul) f u d (inverse (2 ^ 64) d)
     let byWays := fun a b => (if apart then quotient 64 ways g mul a b else (both 64 ways f g mul a b).2, (both 64 ways f g mul a b).1)
-    value (2 ^ 64) (divMag 64 byWays a b).1 = value (2 ^ 64) a / value (2 ^ 64) b
-      ∧ value (2 ^ 64) (divMag 64 byWays a b).2 = value (2 ^ 64) a % value (2 ^ 64) b := by
+    value (2 ^ 64) (divMag 64 (remLimb 64 fours sixes wide) byWays a b).1 = value (2 ^ 64) a / value (2 ^ 64) b
+      ∧ value (2 ^ 64) (divMag 64 (remLimb 64 fours sixes wide) byWays a b).2 = value (2 ^ 64) a % value (2 ^ 64) b := by
   have hm := everyProduct_right hs cost pick key pdepth
   have hr : PutsRight (2 ^ 64) (putRight (2 ^ 64) (fun a b m => wrappedF 64 96 (shapeF pick 224 13) (product (.code same cost pick key) pdepth) (m + 1) m a (some b))
       (lengthF cost) 8) :=
     put_right_puts_right (by decide) (wrappedF_wraps (shapeF_shapes (by decide) (by decide)) hm) (lengthF_room cost) (Nat.le_refl _)
   have hi := fun d (hd : Shifted (2 ^ 64) d) => invert_right (by decide) hn (divideByAll_right (by decide) rows hl hn hr hm depth fuel levels) hr hm fuel hd
-  exact quotients_and_remainders (by decide) hc rows long alone (byInverse_right (by decide) hl hi hr hm)
+  exact quotients_and_remainders (by decide) (fun a d ha hd lt => remLimb_right (by decide) ha hd lt) hc rows long alone (byInverse_right (by decide) hl hi hr hm)
     (fun u d g hd hu h => quotientByInverse_right (by decide) hal hi hr hm g hd hu h) depth hm apart ha hb nb b0 room
 
 end BigNumbers

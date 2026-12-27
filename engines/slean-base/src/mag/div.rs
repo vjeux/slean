@@ -4,6 +4,7 @@
 //!
 //! - By one limb and by two, each limb of the quotient is found by two products with an inverse of the divisor instead of the processor's division (N. Möller
 //!   and T. Granlund, "Improved division by invariant integers", IEEE Transactions on Computers 60, 2011).
+//! - The remainder of a longer number by one limb is that of a sum of its limbs times what the powers of `β` leave ([`folded`]).
 //! - By more limbs, each of the quotient's is that of the three highest limbs by the two highest of the divisor, or one less ([`by_digits`]).
 //! - A long quotient by a long divisor is found by halves ([`divide_by`]): the higher half by the higher half of the divisor alone, and one product for the
 //!   lower half.
@@ -144,9 +145,80 @@ pub(super) fn div_limb(a: &mut [u64], d: u64) -> u64 {
     r
 }
 
+/// The remainder alone, of a number of this many limbs or more by one limb, is found from four of them at a time, or from six: for a divisor that's small
+/// enough for the sum, and from the last one of these on for any.
+const FOURS: usize = 14;
+const SIXES: usize = 64;
+const WIDE: usize = 22;
+
 /// `a mod d`, for a `d` above 0.
 pub fn rem_limb(a: &[u64], d: u64) -> u64 {
-    by_limb(|i| a[i], a.len(), digits(a, &[d]), d, |_, _| {})
+    rest_by_limb(a, digits(a, &[d]), d)
+}
+
+/// [`rem_limb`] for a quotient of `k` limbs, as [`digits`] says.
+#[inline(always)]
+fn rest_by_limb(a: &[u64], k: usize, d: u64) -> u64 {
+    let n = a.len();
+    // (one question for the short ones)
+    if n >= FOURS && (n >= WIDE || d <= u64::MAX / 5) {
+        return rest_of_many(a, d);
+    }
+    by_limb(|i| a[i], n, k, d, |_, _| {})
+}
+
+/// [`rest_by_limb`] for many limbs. (A function of its own, so that a few take no longer.)
+#[inline(never)]
+fn rest_of_many(a: &[u64], d: u64) -> u64 {
+    match a.len() {
+        SIXES.. if d <= u64::MAX / 7 => folded::<6, 2>(a, d),
+        _ if d <= u64::MAX / 5 => folded::<4, 2>(a, d),
+        _ => folded::<4, 3>(a, d),
+    }
+}
+
+/// `a mod d`, for a `d` above 0: `N` limbs at a time, from the highest ones on, and above them the `K` limbs that those before have become, are as much
+/// modulo `d` as the sum of each times what `β^i` leaves in its place `i`; that's how GMP's `mpn_mod_1s_4p` does it. Only `K` of the products wait for the sum
+/// before, where in a division each limb of the quotient waits for what the one above has left. The sum has `K` limbs again where `(N + K − 1)·(d − 1)`
+/// is below `β^(K−1)`.
+#[inline(always)]
+fn folded<const N: usize, const K: usize>(a: &[u64], d: u64) -> u64 {
+    let mut left = [0; 7];
+    left_by(d, &mut left[..N + K - 1]);
+    let sum = |part: &[u64], above: [u64; K]| {
+        let mut r = [0; K];
+        if let [x, more @ ..] = part {
+            r[0] = *x;
+            for (x, y) in more.iter().zip(&left) {
+                add_to(&mut r, &<[u64; 2]>::from(x.carrying_mul(*y, 0)));
+            }
+        }
+        // (last, as they are known last)
+        for (x, y) in above.iter().zip(&left[N - 1..]) {
+            add_to(&mut r, &<[u64; 2]>::from(x.carrying_mul(*y, 0)));
+        }
+        r
+    };
+    let (parts, highest) = a.as_chunks::<N>();
+    let mut r = sum(highest, [0; K]);
+    for part in parts.iter().rev() {
+        r = sum(part, r);
+    }
+    by_limb(|i| r[i], K, K, d, |_, _| {})
+}
+
+/// `β^i mod d` for each `i` from 1 on.
+#[inline(always)]
+fn left_by(d: u64, left: &mut [u64]) {
+    let s = d.leading_zeros();
+    // (`1 mod d`, shifted as `d` is)
+    let mut x = u64::from(d > 1) << s;
+    let d = d << s;
+    let v = reciprocal(d);
+    for y in left {
+        x = div_2by1(x, 0, d, v).1;
+        *y = x >> s;
+    }
 }
 
 // ----- By two limbs and more -----
@@ -916,7 +988,7 @@ pub fn rem_mag_into(a: &[u64], b: &[u64], r: &mut [u64]) -> usize {
     }
     let r = &mut r[..b.len()];
     match *b {
-        [d] => r[0] = by_limb(|i| a[i], n, k, d, |_, _| {}),
+        [d] => r[0] = rest_by_limb(a, k, d),
         [d0, d1] => {
             let rest = by_two(|i| a[i], n, k, two(d1, d0), |_, _| {});
             (r[0], r[1]) = (rest as u64, (rest >> 64) as u64);
@@ -1006,19 +1078,28 @@ mod tests {
     }
 
     /// spec 010 FR2, spec 014 FR92: the quotient and the remainder by one limb are those of the compiler's 128-bit division, a limb after the other: for
-    /// numbers of no limb up to some more than from how many on two are taken at once, and divisors with any number of zeros above, powers of two and
-    /// numbers beside them, and the largest ones.
+    /// numbers of no limb up to some more than from how many on six are taken at once, and divisors with any number of zeros above, powers of two and
+    /// numbers beside them, the largest ones, and the largest ones that four or six limbs at once are for.
     #[test]
     fn remainders_by_a_limb() {
         let mut rng = Random::new(0x3f84d5b5b5470917);
-        for i in 0..40_000 {
-            let n = rng.below(PAIRS + 6);
-            let a = some_mag(&mut rng, n);
-            let d = match i % 5 {
+        for i in 0..60_000 {
+            let n = match i % 4 {
+                0 => rng.below(SIXES + 20),
+                1 => rng.below(WIDE + 6),
+                _ => rng.below(PAIRS + 6),
+            };
+            let mut a = some_mag(&mut rng, n);
+            if i % 7 == 0 {
+                a.fill(u64::MAX);
+            }
+            let d = match rng.below(7) {
                 0 => u64::MAX - rng.below(3),
                 1 => 1 << rng.below(64),
                 2 => (1 << rng.below(64)) + 1,
                 3 => u64::MAX >> rng.below(64),
+                4 => u64::MAX / 5 + 2 - rng.below(4),
+                5 => u64::MAX / 7 + 2 - rng.below(4),
                 _ => (rng.bits() >> rng.below(64)).max(1),
             };
             let (mut q, mut rest) = (a.clone(), 0);
