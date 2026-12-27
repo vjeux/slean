@@ -12,6 +12,10 @@ import BigNumbers.Division
 import BigNumbers.LongDivision
 import BigNumbers.Quotients
 import BigNumbers.Exact
+import BigNumbers.Fermat
+import BigNumbers.Transform
+import BigNumbers.Schonhage
+import BigNumbers.Whole
 import BigNumbers.Gcd
 import BigNumbers.Lehmer
 import BigNumbers.Powers
@@ -37,6 +41,8 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `Products`: products by hand, and squares.
 * `Karatsuba`: Karatsuba's product, a longer number by pieces, and which way a product takes.
 * `Toom`: Toom and Cook's products in three and in four pieces, and their squares.
+* `Fermat`, `Transform`, `Schonhage`: Schönhage and Strassen's transform, from the numbers modulo `β^n + 1` to the product.
+* `Whole`: every product, with all of these ways one in the other.
 * `ByOne`: quotients and remainders by one limb.
 * `ByTwo`: by two limbs, and which way is taken.
 * `Division`, `LongDivision`, `Quotients`: by more limbs, one after the other, by halves, and from the highest limbs alone.
@@ -98,6 +104,25 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.belowByLimb_right
 #print axioms BigNumbers.exactMag_right
 #print axioms BigNumbers.int_exact_right
+#print axioms BigNumbers.settle_right
+#print axioms BigNumbers.negateF_right
+#print axioms BigNumbers.addF_right
+#print axioms BigNumbers.subF_right
+#print axioms BigNumbers.shiftF_right
+#print axioms BigNumbers.fold_sum
+#print axioms BigNumbers.fold_difference
+#print axioms BigNumbers.twist_right
+#print axioms BigNumbers.transforms_convolve
+#print axioms BigNumbers.negacyclic_product
+#print axioms BigNumbers.forwardF_right
+#print axioms BigNumbers.backwardF_right
+#print axioms BigNumbers.fftF_right
+#print axioms BigNumbers.fermatF_right
+#print axioms BigNumbers.wrappedF_right
+#print axioms BigNumbers.productF_right
+#print axioms BigNumbers.shapeF_shapes
+#print axioms BigNumbers.piecesF_right
+#print axioms BigNumbers.product_right
 #print axioms BigNumbers.gcdMag_right
 #print axioms BigNumbers.quotient_below
 #print axioms BigNumbers.gcdByLimb_right

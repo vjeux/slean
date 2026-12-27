@@ -322,6 +322,23 @@ fn numbers_are_gmps() {
     }
 }
 
+/// spec 010 FR2: products and squares of long numbers are GMP's, random and awkward ones: of 800 to 25,600 limbs, as many of each number of digits, and
+/// one of more than 50,000.
+#[test]
+fn long_products_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..24 {
+        let r = &mut Random::of_case(11, case);
+        let length = |r: &mut Random| {
+            let least = 800 << if case == 0 { 6 } else { r.below(5) };
+            least + r.below(least)
+        };
+        let n = length(r);
+        let m = if r.chance(1, 2) { n } else { length(r) };
+        product(&gmp, r, n, m);
+    }
+}
+
 /// The quotient and the remainder of a number by one of `m` limbs, with a quotient of about `k`, beside GMP: of a random or an awkward number, or of a
 /// multiple of the divisor, one less than that, one more, or as much more as a remainder can be, where the estimates of a quotient's digits are too large
 /// by the least that there is.

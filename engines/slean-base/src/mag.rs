@@ -8,6 +8,7 @@ use core::cmp::Ordering as Ord;
 mod bits;
 mod decimal;
 mod div;
+mod fft;
 mod gcd;
 mod mul;
 mod ntt;
