@@ -388,6 +388,7 @@ pub fn handle_wait_for_diagnostics(
 pub mod handlers {
     //! Completion, hover, definition, goal, signature help, highlight and symbol requests.
     use crate::server::server::file_worker::signature_help::search::find_signature_help_q;
+    use slean_init::core_data::init::meta::defs::syntax_is_none as is_none;
 
     pub(crate) use crate::data::data::lsp_utf16 as utf16;
     pub(crate) use crate::server::server::requests;
@@ -1748,9 +1749,6 @@ pub mod handlers {
         let arg = |s: &Syntax, i: usize| {
             slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
         };
-        let is_none = |s: &Syntax| {
-            slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(0))
-        };
         let (mut stxs, mut syms, mut stack) = (stxs, syms, stack);
         loop {
             requests::request_m_check_cancelled(rc)?;
@@ -1923,9 +1921,6 @@ pub mod handlers {
     pub(crate) fn decl_name_and_selection(stx: &Syntax) -> (LString, Syntax) {
         let arg = |s: &Syntax, i: usize| {
             slean_init::core_data::init::prelude::syntax_get_arg(s, &Nat::small(i))
-        };
-        let is_none = |s: &Syntax| {
-            slean_init::core_data::init::prelude::syntax_matches_null(s.clone(), &Nat::small(0))
         };
         let id_to_string = |id: &Syntax| {
             slean_init::core_data::init::data::to_string::name::name_to_string(
