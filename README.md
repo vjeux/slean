@@ -79,15 +79,15 @@ Pre-built toolchains for Linux (`x86_64`, `aarch64`), macOS (`darwin_aarch64`, `
 ### With `elan` (recommended)
 
 ```bash
-elan toolchain install vjeux/slean:v4.36.0-slean.1.23.0
+elan toolchain install vjeux/slean:v4.36.0-slean.1.24.0
 ```
 
 ### Standalone bootstrapper (without `elan`)
 
-Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.23.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.23.0) and run:
+Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.24.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.24.0) and run:
 
 ```bash
-./slean-install-linux --tag v4.36.0-slean.1.23.0
+./slean-install-linux --tag v4.36.0-slean.1.24.0
 ```
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
@@ -112,16 +112,16 @@ Run `lean --stdin < /dev/null` once after `elan toolchain install`: slean expand
 
 - **Run one command without touching your project:**
   ```bash
-  elan run vjeux/slean:v4.36.0-slean.1.23.0 lake build
+  elan run vjeux/slean:v4.36.0-slean.1.24.0 lake build
   ```
 - **Set a local directory override (does not edit `lean-toolchain`):**
   ```bash
-  elan override set vjeux/slean:v4.36.0-slean.1.23.0
+  elan override set vjeux/slean:v4.36.0-slean.1.24.0
   lake build
   ```
 - **Or pin directly in `lean-toolchain`:**
   ```text
-  vjeux/slean:v4.36.0-slean.1.23.0
+  vjeux/slean:v4.36.0-slean.1.24.0
   ```
 - **Verify `slean` is active:**
   ```bash
@@ -144,28 +144,39 @@ Run `lean --stdin < /dev/null` once after `elan toolchain install`: slean expand
 
 ## Benchmarks
 
-**slean 1.23.0** against stock Lean, one run each on Linux `x86_64` with `SLEAN_CDN=0`. The machines (AMD EPYC 9D64, `174` to `176` CPUs, files on btrfs) were shared with other work, so go by the ratios.
+**slean 1.24.0** against stock Lean, one run each on Linux `x86_64` with `SLEAN_CDN=0`. The machines were shared with other work, which kept `1` to `7` CPUs busy during the first four and about `20` during the rest, so go by the ratios: AMD EPYC 9D64 with `174` to `176` CPUs for lean-bench, FLT and grh-lean, 9D25 with `160` for the others, files on btrfs.
 
-- **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`1m 32s` vs `7m 28s` (`4.88×` faster)**. The build's processes together take `19.8 GiB` of memory at most, stock Lean's `37.2 GiB`.
-- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`5m 10s` vs `12m 06s` (`2.34×` faster sum / `1.81×` geomean)**, `1.97×` less CPU. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.23.0).
-- **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 03s` vs `2m 22s` (`2.24×` faster)**, `11.2 GiB` vs `7.0 GiB`.
-- **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules, `-j 64`): **`5m 35s` vs `11m 59s` (`2.14×` faster)**, `45.0 GiB` vs `24.2 GiB`.
-- **A CI job from nothing,** with `v4.36.0`: download at `100 MB/s` (calculated: `241 MB` vs `594 MB`), unpack, and the first `lake build` of `40` small modules. With `LEAN_NUM_THREADS=2` `11.4s` vs `18.1s`, with `4` `8.4s` vs `14.7s`, with all threads `5.8s` vs `11.9s`. Of it `2` to `3s` are slean expanding its library, once. So a job that takes its toolchain from a cache saved before the first start is slower: with `2` threads `8.3s` vs `7.9s`.
+- **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`1m 08s` vs `5m 32s` (`4.89×` faster)**. The build's processes together take `18.5 GiB` of memory at most, stock Lean's `36.4 GiB`. slean 1.23.0 beside it: `1m 11s`, `18.7 GiB`.
+- **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules, `-j 64`): **`5m 52s` vs `15m 44s` (`2.69×` faster)**, `32.0 GiB` vs `24.5 GiB`. slean 1.23.0: `6m 40s`, `45.3 GiB`.
+- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`4m 01s` vs `9m 28s` (`2.36×` faster sum / `1.86×` geomean)**, `2.04×` less CPU. slean 1.23.0: `3m 59s`. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.24.0).
+- **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 02s` vs `2m 21s` (`2.27×` faster)**, `11.4 GiB` vs `6.9 GiB`. slean 1.23.0: `1m 05s`, `11.3 GiB`.
+- **A CI job from nothing,** with `v4.36.0`: download at `100 MB/s` (calculated: `250 MB` vs `594 MB`), unpack, and the first `lake build` of `40` small modules. With `LEAN_NUM_THREADS=2` `9.6s` vs `14.6s`, with `4` `7.6s` vs `12.3s`, with all threads `5.6s` vs `11.0s`. Of it `1.7` to `3.1s` are slean expanding its library, once. A job that takes its toolchain from a cache saved after the first start doesn't pay for that.
 - **Projects that compile a program** (measured with slean 1.18.0): [`emberian/graphplay`](https://github.com/emberian/graphplay) `47.5s` vs `1m 42s` (`2.14×` faster), [`evengrey/canadian-tax-lean`](https://github.com/evengrey/canadian-tax-lean) `15.7s` vs `32.9s` (`2.10×`), [`knowsys/CertifyingDatalog`](https://github.com/knowsys/CertifyingDatalog) `14.3s` vs `23.9s` (`1.67×`).
-- **Projects about law:** [`slj1618/lean_law`](https://github.com/slj1618/lean_law) (`v4.35.0`) `9.5s` vs `36.2s` (`3.8×` faster; slean 1.22.0 `9.4s`); [`gdavidss/direito-em-lean`](https://github.com/gdavidss/direito-em-lean) (`v4.36.0`) `2.5s` vs `9.1s` (`3.6×` faster; slean 1.22.0 `2.3s`); [`dtsbourg/fr-law-formal`](https://github.com/dtsbourg/fr-law-formal) (`v4.36.0`) `1m 07s` vs `3m 29s` (`3.1×` faster; slean 1.22.0 `1m 08s`). Medians of three.
-- **Single files** (medians of nine):
-  - `omega` on [`core/Omega.lean`](https://github.com/vjeux/lean-bench/blob/1b6cab2/core/Omega.lean): `3.3s` vs `20.0s` (`6.1×` faster; slean 1.22.0 `3.4s`).
-  - `grind` on the file of [#50](https://github.com/vjeux/slean/issues/50): `2.3s` vs `4.6s` (`2.0×` faster; slean 1.22.0 `2.7s`), with `558 MB` vs `594 MB`; with one thread `2.4s` vs `4.5s` (`1.9×` faster; slean 1.22.0 `2.8s`).
-  - The `24` proofs by `decide` of [#37](https://github.com/vjeux/slean/issues/37)'s larger file: `0.97s` vs `9.4s` (`9.7×` faster; slean 1.22.0 `0.99s`); by `decide +kernel` `2.1s` vs `8.1s` (`3.8×` faster; slean 1.22.0 `2.2s`; medians of seven).
-  - `20,000` theorems made by one command: `0.98s` vs `10.4s` (`10.6×` faster; slean 1.22.0 `0.97s`; medians of three).
-  - An empty file: `0.17s` vs `0.17s`, with `0.43s` of CPU time vs `0.17s` (slean 1.22.0 `0.42s`). `import Lean`: `0.36s` vs `0.66s`, `1.8s` of CPU time vs `0.7s` (`1.7s`).
-  - `import Mathlib` from stock Lean's `.olean` files: `2.5s` vs `2.9s`; the very first time, when slean checks each of them once, `3.3s` vs `2.9s` (medians of nine). With `4.8s` of CPU time vs `2.9s`, the first time `15s`. From slean's own package (measured with slean 1.21.0): `1.35s` vs `2.3s`, with `4.8s` of CPU time. **Memory of its own** where the files lie on ext4, XFS or btrfs: `1.4 GiB` from `.olean` files and `2.9 GiB` from slean's package vs `0.4 GiB`; on overlayfs, as in many containers, `2.1 GiB` and `6.9 GiB`.
-- **Against slean 1.22.0,** each beside it on the same machine: [the benchmark suite](https://github.com/vjeux/lean-bench/blob/main/results/v4.36.0-slean.1.23.0/README.md#against-1220) `314.2s` to `310.4s`, OpenSSL `96.5s` to `91.7s`, FLT `66.1s` to `63.5s`, grh-lean `338.2s` to `335.4s`. `grind` on the file of #50 takes `17%` less, lean-bench's `cb-select` `4%`. One of lean-bench's programs is slower: `prog-cedar-authorize` by `10%` (`5.8s` to `6.4s`, best of three by turns).
-- **Slower than stock Lean:** `8` of lean-bench's `67`, by up to `30%` in one run each, and two kinds of project:
-  - A project with many small modules, on a machine with many CPUs: [`nomystria-polskie-prawo-lean`](https://github.com/michalasobczak/nomystria-polskie-prawo-lean) (`2,283` modules, all `176` CPUs) takes `51.0s` vs `44.3s`, with `0.49×` the CPU time (slean 1.22.0 `50.9s`). `300` small modules take `2.9s` vs `3.1s`, and beside other work that keeps every CPU busy `8.6s` vs `6.6s`.
-  - A project whose files load a plugin, as [`pyca/verified-garbage`](https://github.com/pyca/verified-garbage) does: each file has a process of its own then. All `18,318` modules take `13m 23s` vs `9m 10s` with all `176` CPUs (slean 1.22.0 `13m 31s` on another machine) and `10m 57s` vs `10m 11s` with `64` threads.
-  - The first `import Mathlib` from its `.olean` files in an empty home, as lean-bench has it for each run: `4.0s` and `3.9s` vs `3.4s` and `3.0s`, and `100` short proofs behind it `4.2s` vs `3.6s`.
-  - Compiled programs: `cb-select` takes `7%` longer, `cb-const-fold` `5%`, `cb-rbmap-checkpoint` `5%`, `cb-phashmap` `4%` and `cb-treemap` `4%` (medians of ten to forty runs by turns).
+- **Projects about law:** [`slj1618/lean_law`](https://github.com/slj1618/lean_law) (`v4.35.0`) `6.4s` vs `24.1s` (`3.8×` faster; slean 1.23.0 `8.5s`); [`gdavidss/direito-em-lean`](https://github.com/gdavidss/direito-em-lean) (`v4.36.0`) `1.57s` vs `5.4s` (`3.5×` faster; slean 1.23.0 `1.63s`); [`dtsbourg/fr-law-formal`](https://github.com/dtsbourg/fr-law-formal) (`v4.36.0`) `50.5s` vs `1m 58s` (`2.3×` faster; slean 1.23.0 `50.7s`). Medians of three.
+- **Single files, and many small ones** (`v4.36.0`, medians of five, the last of three, by turns):
+  - `omega` on [`core/Omega.lean`](https://github.com/vjeux/lean-bench/blob/1b6cab2/core/Omega.lean): `2.3s` vs `14.9s` (`6.5×` faster; slean 1.23.0 `2.3s`).
+  - `grind` on the file of [#50](https://github.com/vjeux/slean/issues/50): `1.68s` vs `3.2s` (`1.9×` faster; slean 1.23.0 `1.67s`), with `549 MB` vs `588 MB`; with one thread `1.73s` vs `3.3s` (`1.9×` faster; slean 1.23.0 `1.74s`).
+  - The `24` proofs by `decide` of [#37](https://github.com/vjeux/slean/issues/37)'s larger file: `0.69s` vs `7.0s` (`10.1×` faster; slean 1.23.0 `0.73s`); by `decide +kernel` `1.60s` vs `5.9s` (`3.7×` faster; slean 1.23.0 `1.71s`).
+  - `20,000` theorems made by one command: `0.71s` vs `5.5s` (`7.7×` faster; slean 1.23.0 `0.69s`).
+  - `300` small modules that import nothing of each other, by `lake build`: `2.6s` vs `3.3s` (`1.3×` faster; slean 1.23.0 `2.9s`); beside other work that keeps every CPU busy `7.6s` vs `7.6s` (as fast; slean 1.23.0 `8.6s`).
+  - An empty file: `0.13s` vs `0.14s`, with `0.28s` of CPU time vs `0.14s`. `import Lean`: `0.28s` vs `0.56s`, `1.4s` of CPU time vs `0.6s`.
+- **`import Mathlib`** from stock Lean's `.olean` files (medians of nine, by turns). Lean `4.37` reads them faster than `4.36` did, so it depends on the version:
+
+  | | stock Lean | slean 1.24.0 | slean 1.23.0 |
+  |---|--:|--:|--:|
+  | `v4.36.0`, later runs | `2.31s` | `1.87s` | `1.80s` |
+  | `v4.36.0`, the very first, when slean checks each file | `2.35s` | `2.56s` | `2.37s` |
+  | `v4.36.0`, with one thread | `2.33s` | `2.55s` | `2.58s` |
+  | `v4.37.0`, later runs | `1.70s` | `1.97s` | `2.37s` |
+  | `v4.37.0`, the very first, when slean checks each file | `1.68s` | `3.25s` | `3.61s` |
+  | `v4.37.0`, with one thread | `1.71s` | `2.70s` | `3.33s` |
+
+  With `3.7s` of CPU time vs `2.3s` on `v4.36.0` and `3.4s` vs `1.7s` on `v4.37.0`, the first time `11s`. From slean's own package (measured with slean 1.21.0): `1.35s` vs `2.3s`, with `4.8s` of CPU time. **Memory of its own** (measured with slean 1.23.0) where the files lie on ext4, XFS or btrfs: `1.4 GiB` from `.olean` files and `2.9 GiB` from slean's package vs `0.4 GiB`; on overlayfs, as in many containers, `2.1 GiB` and `6.9 GiB`.
+- **Against slean 1.23.0,** each beside it on the same machine: grh-lean `6m 40s` to `5m 52s` with `32.0 GiB` of memory where it was `45.3 GiB`, `lean_law` `8.5s` to `6.4s`, [`nomystria-polskie-prawo-lean`](https://github.com/michalasobczak/nomystria-polskie-prawo-lean) with its `2,283` small modules `50.6s` to `45.1s` (stock Lean `44.7s`, with `1.6×` the CPU time), OpenSSL `1m 11s` to `1m 08s`, FLT `1m 05s` to `1m 02s`, [the benchmark suite](https://github.com/vjeux/lean-bench/blob/main/results/v4.36.0-slean.1.24.0/README.md#against-1230) `239.4s` to `241.2s`. **Six of the suite's `67` are slower** (three rounds each, by turns, medians): `import-mathlib-first` by `12%`, `dsp-portfolio` by `11%`, `cb-channel` by `8%`, `library-search` by `6%`, `startup-tactics` by `3%`, `lsp-soak` by `3%`. All but the first are still faster than stock Lean.
+- **Slower than stock Lean:** `8` of lean-bench's `67`, by up to `21%` in one run each, and:
+  - `import Mathlib` from stock Lean's `.olean` files on `v4.37.0`: see above. In an empty home, as lean-bench has it for each run, also on `v4.36.0`: `3.2s` vs `2.5s`, and `100` short proofs behind it `3.3s` vs `3.2s`.
+  - A project whose files load a plugin, as [`pyca/verified-garbage`](https://github.com/pyca/verified-garbage) does (measured with slean 1.23.0): each file has a process of its own then. All `18,318` modules take `13m 23s` vs `9m 10s` with all `176` CPUs and `10m 57s` vs `10m 11s` with `64` threads.
+  - Compiled programs: `cb-rbmap-checkpoint` takes `10%` longer, `cb-phashmap` `6%`, `cb-select` `5%`, `cb-const-fold` `5%` and `cb-treemap` `5%` (medians of ten to forty runs by turns).
 - **Slower than slean 1.12.0** (measured with 1.16.0, not again since): eight that we know of took `2%` to `14%` longer, among them those for `simp`, `grind`, structures and recursive functions.
 - **How to run them:** the exact commits and commands are in [the report on 1.7.0](https://gist.github.com/vjeux/0243701854a690a087515732e89ea5a2).
 - **Full toolchain benchmark suite:** runner, benchmark definitions, and comparison tooling live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).
