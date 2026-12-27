@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>slean: a faster, drop-in Lean 4 toolchain</title>
+<meta name="description" content="A faster, drop-in Lean 4 toolchain for Linux, macOS and Windows. It takes the place of lean and lake in your project, and elan installs it.">
+<link rel="canonical" href="https://vjeux.github.io/slean/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vjeux.github.io/slean/">
+<meta property="og:title" content="slean">
+<meta property="og:description" content="A faster, drop-in Lean 4 toolchain across every version — it just works.">
+<meta property="og:image" content="https://vjeux.github.io/slean/assets/card.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="slean and Lean 4 on four benchmarks, with the time of each and how much faster slean is">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="slean">
+<meta name="twitter:description" content="A faster, drop-in Lean 4 toolchain across every version — it just works.">
+<meta name="twitter:image" content="https://vjeux.github.io/slean/assets/card.png">
+<meta name="theme-color" content="#fcf5e5">
+<link rel="icon" href="assets/apple-touch-icon.png" type="image/png" sizes="180x180">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/RedHatText.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+
+<!-- A release changes what stands from here to "End of the release", and assets/card.png (RELEASE.md, stage 3, step 5):
+     the version, here and in the three lines to copy; the four rows, the fastest first (a bar's length follows from --times, its speedup);
+     the numbers of builds and projects below them; and the Lean versions, once there are others. -->
+<div class="grid top">
+<header>
+<h1>slean <strong>1.24.0</strong></h1>
+<a class="url" href="https://github.com/vjeux/slean">github.com/vjeux/slean</a>
+<p>A faster, drop-in Lean 4 toolchain across every version — it just works.</p>
+<img src="assets/logo.svg" alt="slean logo" width="498" height="610">
+</header>
+<section>
+<h2 class="unseen">Benchmarks</h2>
+<article style="--times:4.89"><h3>OpenSSL Verification</h3><p><a href="https://github.com/AxiomMath/lean-openssl">AxiomMath/lean-openssl</a> · v4.35.0 · 226 modules</p><div class="bar"><b><span>slean</span> <i>1m 08s</i></b><strong><span>Lean 4</span> <i>5m 32s</i></strong></div><div class="times">4.89× <small>faster</small></div></article>
+<article style="--times:2.69"><h3>Generalized Riemann Hypothesis</h3><p><a href="https://github.com/lsernau/grh-lean">lsernau/grh-lean</a> · v4.35.0 · 477k lines</p><div class="bar"><b><span>slean</span> <i>5m 52s</i></b><strong><span>Lean 4</span> <i>15m 44s</i></strong></div><div class="times">2.69× <small>faster</small></div></article>
+<article style="--times:2.36"><h3>Lean 4 Benchmark Suite</h3><p><a href="https://github.com/vjeux/lean-bench">vjeux/lean-bench</a> · v4.36.0 · 67 benchmarks</p><div class="bar"><b><span>slean</span> <i>4m 01s</i></b><strong><span>Lean 4</span> <i>9m 28s</i></strong></div><div class="times">2.36× <small>faster</small></div></article>
+<article style="--times:2.27"><h3>Fermat’s Last Theorem</h3><p><a href="https://github.com/ImperialCollegeLondon/FLT">ImperialCollegeLondon/FLT</a> · v4.36.0 · 261 modules</p><div class="bar"><b><span>slean</span> <i>1m 02s</i></b><strong><span>Lean 4</span> <i>2m 21s</i></strong></div><div class="times">2.27× <small>faster</small></div></article>
+<p class="note">One run each, both on the same Linux machine. More:&nbsp;<a href="https://github.com/vjeux/slean#projects-people-talk-about">59&nbsp;builds of 42&nbsp;projects</a></p>
+</section>
+</div>
+
+<section class="grid">
+<h2>Try it</h2>
+<div>
+<div class="line"><pre tabindex="0"><code>elan toolchain install vjeux/slean:v4.36.0-slean.1.24.0</code></pre></div>
+<div class="line"><pre tabindex="0"><code>elan run vjeux/slean:v4.36.0-slean.1.24.0 lake build</code></pre></div>
+<p>Put your Lean version in place of <code>v4.36.0</code>. Your <code>lean-toolchain</code> stays as&nbsp;it&nbsp;is.</p>
+</div>
+</section>
+
+<section class="grid">
+<h2>In your project</h2>
+<div>
+<p>To stay with slean, put this into <code>lean-toolchain</code>, with your Lean version:</p>
+<div class="line"><pre tabindex="0"><code>vjeux/slean:v4.36.0-slean.1.24.0</code></pre></div>
+<p>To go back, put the old line back, and run <code>lake exe cache get</code> if you use Mathlib.</p>
+</div>
+</section>
+
+<section class="grid">
+<h2>Supported versions</h2>
+<div>
+<ul class="versions"><li>v4.33.1</li><li>v4.34.1</li><li>v4.35.0</li><li>v4.36.0</li><li>v4.37.0</li><li>v4.37.1</li></ul>
+<p>On Linux (x86-64, ARM64), macOS (Apple Silicon, Intel) and Windows&nbsp;(x86-64).</p>
+</div>
+</section>
+<!-- End of the release -->
+
+<section class="grid">
+<h2>What’s different</h2>
+<div>
+<p>slean is written in Rust, and meant to give the same results as official Lean: the same proofs accepted and refused, the same messages. Each release is checked against official Lean on Lean’s own tests. What differs is listed in <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">DIFFERENCES.md</a>. Anything else is a bug: please <a href="https://github.com/vjeux/slean/issues">report it</a>.</p>
+<p>slean usually takes more memory than official Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>.</p>
+<p>A proof of <code>False</code> that only slean accepts is worth <a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">$100</a>, for up to 20&nbsp;bugs.</p>
+</div>
+</section>
+
+</main>
+<footer><a class="url" href="https://github.com/vjeux/slean">github.com/vjeux/slean</a></footer>
+
+<script>
+if (navigator.clipboard) document.querySelectorAll('.line').forEach((line, i) => {
+  const code = line.querySelector('code'), button = document.createElement('button');
+  code.id = 'line' + i;
+  button.type = 'button';
+  button.textContent = 'Copy';
+  button.setAttribute('aria-describedby', code.id);
+  button.setAttribute('aria-live', 'polite');
+  button.onclick = () => navigator.clipboard.writeText(code.textContent).then(() => {
+    button.textContent = 'Copied';
+    setTimeout(() => button.textContent = 'Copy', 2000);
+  }, () => getSelection().selectAllChildren(code));
+  line.append(button);
+});
+</script>
+</body>
+</html>
