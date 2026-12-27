@@ -54,3 +54,55 @@ fn a_thread_shared_object_is_freed_by_its_last_release() {
         );
     }
 }
+
+/// spec 010 FR29: whatever the objects of a constructor that dies are, each gives one reference back, and those that nobody else holds die
+/// with it: numbers, persistent ones, and those of one thread or of several that somebody else holds, too, or nobody, in each order of up to
+/// four.
+#[test]
+fn a_dead_constructor_releases_each_of_its_objects_once() {
+    use slean_rt_core::alloc::heap_stats;
+    let live = || {
+        let mine = heap_stats().heaps.into_iter().find(|h| h.mine);
+        mine.map_or(0, |h| h.usage.live)
+    };
+    const KINDS: usize = 6;
+    // SAFETY: objects built and owned here, each reference released once.
+    unsafe {
+        lean_dec(ctor(&[]));
+        for fields in 0..=4 {
+            for mut mix in 0..KINDS.pow(fields) {
+                let before = live();
+                // those that are there afterwards, with their counts then
+                let mut stay = Vec::new();
+                let mut any = || {
+                    let kind = mix % KINDS;
+                    mix /= KINDS;
+                    if kind == 0 {
+                        return lean_box(7);
+                    }
+                    let o = ctor(&[lean_box(8)]);
+                    match kind {
+                        1 => lean_mark_persistent(o),
+                        2 | 3 => {}
+                        _ => lean_mark_mt(o),
+                    }
+                    match kind {
+                        1 => stay.push((o, 0)),
+                        2 | 4 => {
+                            lean_inc(o);
+                            stay.push((o, if kind == 2 { 1 } else { -1 }));
+                        }
+                        _ => {}
+                    }
+                    o
+                };
+                let of: Vec<_> = (0..fields).map(|_| any()).collect();
+                lean_dec(ctor(&of));
+                let counts = stay.iter().map(|&(o, _)| lean_internal_get_rc(o));
+                assert!(counts.eq(stay.iter().map(|&(_, count)| count)), "{of:?}");
+                assert_eq!(live(), before + 16 * stay.len(), "{stay:?} of {of:?}");
+                stay.into_iter().for_each(|(o, _)| lean_dec(o));
+            }
+        }
+    }
+}
