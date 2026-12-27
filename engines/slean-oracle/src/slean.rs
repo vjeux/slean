@@ -46,11 +46,16 @@ pub struct Slean {
 pub const DECLINED: i32 = 2;
 
 /// The SLEAN_* variables of the oracle's own environment that configure slean: all of them
-/// but the oracle's own (`SLEAN_ORACLE_DIR`), the one it sets per process (`SLEAN_INTERNAL_TRACE`) and [`CRASHES`].
+/// but the oracle's own (`SLEAN_ORACLE_DIR`, `SLEAN_CORPUS_DIR`), the one it sets per process (`SLEAN_INTERNAL_TRACE`) and [`CRASHES`].
 pub fn inherited_slean_vars() -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = std::env::vars()
         .filter(|(k, _)| {
-            let own = ["SLEAN_ORACLE_DIR", "SLEAN_INTERNAL_TRACE", CRASHES];
+            let own = [
+                "SLEAN_ORACLE_DIR",
+                "SLEAN_CORPUS_DIR",
+                "SLEAN_INTERNAL_TRACE",
+                CRASHES,
+            ];
             k.starts_with("SLEAN_") && !own.contains(&&**k)
         })
         .collect();
