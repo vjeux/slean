@@ -79,7 +79,11 @@ fn words(w: Word) -> Vec<Value> {
         top - 1,
         top,
     ];
-    edges.map(|n| Value::Word(w, n)).to_vec()
+    // (where a word of 64 bits is divided as one of 32)
+    let middle = [u64::from(u32::MAX), 1 << 32, (1 << 32) + 1];
+    let middle = middle.into_iter().filter(|_| bits == 64);
+    let all = edges.into_iter().chain(middle);
+    all.map(|n| Value::Word(w, n)).collect()
 }
 
 fn floats(f: Float) -> Vec<Value> {
