@@ -144,18 +144,7 @@ pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     })
 }
 
-/// [`closure_infos`] with every theorem's proof left out of the store ([`ClosureInfos::proofs`]),
-/// but those of the theorems whose name several constants of the closure declare: their copies
-/// keep their proofs, so that a caller can compare them.
-pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
-    let store = Store::new();
-    store.reserve_exprs(lazy_exprs_estimate(closure));
-    closure_infos_lazy_in(store, closure, &FxHashSet::default())
-}
-
-/// What [`closure_infos_lazy`] reserves for the expressions of `closure` (as in
-/// `closure_infos`: an over-estimate, now without most proofs), for a caller of
-/// [`closure_infos_lazy_in`].
+/// How many expressions [`closure_infos_lazy`] makes room for at the most: an over-estimate, as in `closure_infos`, now without most proofs.
 pub fn lazy_exprs_estimate(closure: &[ClosureModule]) -> u32 {
     let bytes: usize = closure
         .iter()
@@ -165,15 +154,12 @@ pub fn lazy_exprs_estimate(closure: &[ClosureModule]) -> u32 {
     u32::try_from(bytes / 32).unwrap_or(u32::MAX)
 }
 
-/// [`closure_infos_lazy`] into `store`, which may hold terms already (spec 014 FR16: the
-/// constants of a package pack's modules of the same closure, decoded first, leanchecker's fast
-/// path); `declared_elsewhere` names the constants declared outside `closure`, whose copies here
-/// keep their proofs as those of a name several modules of `closure` declare.
-pub fn closure_infos_lazy_in(
-    store: Store,
-    closure: &[ClosureModule],
-    declared_elsewhere: &FxHashSet<NameId>,
-) -> Result<ClosureInfos> {
+/// [`closure_infos`] with every theorem's proof left out of the store ([`ClosureInfos::proofs`]),
+/// but those of the theorems whose name several constants of the closure declare: their copies
+/// keep their proofs, so that a caller can compare them.
+pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
+    let store = Store::new();
+    store.reserve_exprs(lazy_exprs_estimate(closure));
     /// A module's constants, and the proofs left out: the constant's place among them and where its proof lies.
     type Lazy = (Vec<decl::ConstantInfo>, Vec<(u32, Ptr)>);
     // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
@@ -210,7 +196,7 @@ pub fn closure_infos_lazy_in(
     }
     let shared: FxHashSet<NameId> = seen
         .into_iter()
-        .filter(|&(n, k)| k > 1 || declared_elsewhere.contains(&n))
+        .filter(|&(_, k)| k > 1)
         .map(|(n, _)| n)
         .collect();
     // The shared names' copies get their proofs; the other proofs, the constants they refer to

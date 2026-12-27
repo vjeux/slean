@@ -94,7 +94,6 @@ at-once	engines/slean-rt-core/src/uv/sys.rs	1
 at-once	engines/slean-term/src/chunked.rs	1
 at-once	ports/slean-frontend/src/leanchecker/driver.rs	2
 at-once	ports/slean-frontend/src/leanchecker/fast.rs	4
-at-once	ports/slean-frontend/src/leanchecker/pack.rs	1
 at-once	ports/slean-kernel-lean/src/ahead.rs	4
 at-once	ports/slean-kernel-lean/src/exported_env.rs	1
 at-once	ports/slean-lake/src/build/lake_workers.rs	7

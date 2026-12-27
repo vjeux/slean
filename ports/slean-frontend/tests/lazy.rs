@@ -177,6 +177,10 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
             from_packs.records, from_files.records,
             "fresh {fresh}: {from_packs:?}"
         );
+        assert_eq!(
+            from_packs.decoded, from_files.decoded,
+            "fresh {fresh}: {from_packs:?}"
+        );
     }
     let _ = std::fs::remove_dir_all(&scratch);
 }
@@ -230,6 +234,10 @@ fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
         );
         assert_eq!(
             from_packs.records, from_files.records,
+            "fresh {fresh}: {from_packs:?}"
+        );
+        assert_eq!(
+            from_packs.decoded, from_files.decoded,
             "fresh {fresh}: {from_packs:?}"
         );
     }
@@ -423,8 +431,7 @@ impl Made {
         (out.status.success(), said)
     }
 
-    /// What slean's fast check says of `targets`, by the three ways to hold the library; `None`: it leaves the answer to the replay (of what
-    /// a pack holds it looks at every constant, of what's in files at those that a check names).
+    /// What slean's fast check says of `targets`, by the three ways to hold the library; `None`: it leaves the answer to the replay.
     fn says(&self, targets: &[&str], fresh: bool) -> [Option<bool>; 3] {
         use slean_frontend::leanchecker::fast::{No, check};
         for m in targets {
@@ -554,7 +561,7 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
     // Each by itself, and with all that it imports.
     let [wrong, left] = made.refused(&all, false);
     assert_eq!(wrong, ["R2", "Q2", "S2", "D2", "N0", "X1", "K1"]);
-    assert_eq!(left, ["X1", "X3"]);
+    assert_eq!(left, ["X1"]);
     let [with_all, left] = made.refused(&all, true);
     assert_eq!(
         with_all,
@@ -623,11 +630,11 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
             }
         }
     }
-    // (Of a name that's two things there's no one environment to check in: that run is the replay's before any check. A module's own file that has a
-    // name twice is refused for that.)
+    // (Of a name that's two things there's no one environment to check in: that run is the replay's before any check. A module that has a name twice is
+    // refused for that.)
     assert_eq!(made.says(&["A1", "A2"], false), [None; 3]);
     assert_eq!(made.says(&["Forge", "A1", "A2"], false), [None; 3]);
-    assert_eq!(made.says(&["Dup"], false), [Some(false), None, None]);
+    assert_eq!(made.says(&["Dup"], false), [Some(false); 3]);
     assert!(
         refused > 40 && refused < 75,
         "{refused} of 80 have a wrong one"
@@ -663,4 +670,65 @@ fn a_type_has_no_constructor_that_its_module_lacks() {
         let said = made.says(&company, false);
         assert!(!said.contains(&Some(true)), "{company:?}: {said:?}");
     }
+}
+
+/// A program's end ([`MAKE`]): `T` rests on what `A` says of `used`, and neither on that one's proof nor on what else `A` has.
+const NEEDED: &str = r#"
+  let nat (n : Nat) := mkRawNatLit n
+  let refl (n : Nat) := mkApp2 (mkConst ``rfl [1]) (c ``Nat) (nat n)
+  let is (n : Nat) := mkApp3 (mkConst ``Eq [1]) (c ``Nat) (nat n) (nat n)
+  let by_ (n : Nat) := .letE `h (is n) (refl n) (.bvar 0) false
+  make `A [] [thm `used (by_ 7001) (is 7001), thm `other (by_ 7002) (is 7002)]
+  make `T [`A] [thm `t (c `used) (is 7001)]
+"#;
+
+/// spec 014 FR16: of the pack of a module that isn't checked only what a check needs is read, and no yes rests on a row that says nothing right. Each
+/// of its terms is made wrong by itself, the pack's ids right again, as only somebody can who means to (chance damage is found when the pack is
+/// opened, spec 017 FR74): where the check needs the term, the answer isn't yes; else it's as before.
+#[test]
+fn no_yes_rests_on_a_wrong_row_of_an_import() {
+    use slean_pack::format::SectionKind;
+    use slean_pack::terms::TermTables;
+    use std::collections::BTreeSet;
+    let Some(made) = Made::by(NEEDED, &["A", "T"]) else {
+        return;
+    };
+    assert_eq!(made.official("leanchecker", &["T"]), (true, String::new()));
+    let own = &made.held[1];
+    let target = [Made::name(&"T")];
+    let says = || slean_frontend::leanchecker::fast::check(own, &target, false, 4);
+    says().expect("accepted");
+    let at = own[0].join("A.slean");
+    let whole = std::fs::read(&at).expect("the import's pack");
+    let pack = slean_pack::raw::Pack::of_bytes(whole.clone()).expect("a pack");
+    let (tt, consts) = (TermTables::of(&pack).unwrap(), pack.consts().unwrap());
+    // The rows that a constant's type is made of, or its proof.
+    let of = |name: &str, proof: bool| {
+        let named = |c: &u32| tt.is_name(consts.get(*c).unwrap().name, &Made::name(&name));
+        let c = (0..consts.len()).rev().find(|c| named(c).unwrap());
+        let c = consts.get(c.expect("the constant")).unwrap();
+        let (mut rows, mut left) = (BTreeSet::new(), vec![if proof { c.value } else { c.ty }]);
+        while let Some(e) = left.pop() {
+            if rows.insert(e) {
+                let parts = tt.expr(e).unwrap().subterms();
+                left.extend(parts.into_iter().flatten().map(|e| e.0));
+            }
+        }
+        rows
+    };
+    let needed = of("used", false);
+    assert!(needed.len() > 3 && needed.is_subset(&of("used", true)));
+    let (rows, n) = pack.section(SectionKind::Expr).unwrap();
+    let first = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
+    let mut not_needed = 0;
+    for row in 0..n as u32 {
+        let mut wrong = whole.clone();
+        // (a kind that no term has)
+        wrong[first + row as usize * slean_term::rows::ROW] = 0xff;
+        std::fs::write(&at, slean_pack::write::sealed_again(wrong)).expect("the wrong pack");
+        let said = says();
+        assert_eq!(said.is_ok(), !needed.contains(&row), "row {row}: {said:?}");
+        not_needed += usize::from(said.is_ok());
+    }
+    assert!(not_needed > 5, "{not_needed} of {n}");
 }
