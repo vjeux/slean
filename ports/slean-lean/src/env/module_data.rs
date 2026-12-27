@@ -374,6 +374,10 @@ fn write_module_slean(
     let main_name = crate::env::environment::header_ref(&env)
         .main_module()
         .clone();
+    let made_at = crate::env::native_slean::made_at(target);
+    let imported = made_at
+        .is_some()
+        .then(|| crate::elab::import::regions_of(&env));
     // The path the parts would have as `.olean` files (their package and search-path entry come
     // from it).
     let olean = Part::Olean.beside(target).to_string_lossy().into_owned();
@@ -386,7 +390,18 @@ fn write_module_slean(
     let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
     let (stem, _) = Part::split(&olean).ok_or_else(|| at(&"no module's file"))?;
     let bytes = pack_bytes(&main_name, stem, saved, &at)?;
-    slean_base::replace::replace_file(target, &bytes).map_err(|e| at(&e))?;
+    let Some(((made_at, given), imported)) = made_at.zip(imported) else {
+        slean_base::replace::replace_file(target, &bytes).map_err(|e| at(&e))?;
+        return Ok(Obj::boxed(0));
+    };
+    // (Lake puts it in its place, with what this says of it. An importer that's told of a module's `.olean` files has them made of the
+    // pack that's in their place by then.)
+    let packs = imported.iter().filter_map(|(path, root, pack)| {
+        let pack = pack.or_else(|| slean_olean_abi::reader::pack_of(*root));
+        Some((path.as_str(), pack?))
+    });
+    slean_pack::made_of::write(&made_at, given, packs).map_err(|e| at(&e))?;
+    std::fs::write(&made_at, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
 
