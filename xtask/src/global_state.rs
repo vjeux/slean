@@ -111,7 +111,7 @@ pub const USAGE: &str = "  global-state [--write]
 ";
 
 /// The allowlists, under the repository root.
-const GLOBALS_TSV: &str = "specs/044-session-isolated-refs/global-state.tsv";
+pub(crate) const GLOBALS_TSV: &str = "specs/044-session-isolated-refs/global-state.tsv";
 const OS_TSV: &str = "specs/044-session-isolated-refs/os-surface.tsv";
 
 /// spec 015 FR90's list, and the crates it leaves out: no evaluation runs in them.
