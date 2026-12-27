@@ -61,11 +61,12 @@ const STRUCTURES: usize = 12;
 /// The fields, a bit each, that code compiled so far reads.
 static COMPILED: AtomicU32 = AtomicU32::new(0);
 
-/// Who is told: which field that's watched ([`Watched::number`]), and the object, borrowed, or null where nobody may look into it, and it may be another
-/// structure's.
+/// Who is told: which field that's watched ([`Watched::number`]); the object, borrowed, or null where nobody may look into it, and it
+/// may be another structure's; and what the field holds, borrowed. The code goes on with that, so it's whole in either case, and whoever
+/// is told may look into it.
 static TOLD: OnceLock<Told> = OnceLock::new();
 
-pub type Told = fn(u32, Obj);
+pub type Told = fn(u32, Obj, Obj);
 
 /// The second half of the header of an object of the constructor `cidx` of its type (a structure's is 0), with `objs` object
 /// fields and `scalars` bytes of others.
@@ -133,11 +134,18 @@ pub(crate) extern "C-unwind" fn tell(o: Obj, i: u32) {
     let Some(told) = TOLD.get() else {
         return;
     };
-    for w in watched(i & !OPENED) {
+    let i = i & !OPENED;
+    for w in watched(i) {
         // SAFETY: a live object; and what the fields hold that are asked is live, all of them or the one that is read ([`Watched::asked`]).
         if unsafe { header_at(o) == w.header && w.asked(how).all(|h| h.is_in(o)) } {
             let looked_into = how == Read::Whole;
-            told(w.number, if looked_into { o } else { std::ptr::null_mut() });
+            // SAFETY: it has the header of a constructor's object with that field.
+            let value = unsafe { abi::lean_ctor_get(o, i) };
+            told(
+                w.number,
+                if looked_into { o } else { std::ptr::null_mut() },
+                value,
+            );
         }
     }
 }
