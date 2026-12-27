@@ -8,7 +8,7 @@
 
 `slean-rt` and `slean-rt-core` are Lean v4.36.0's runtime (`src/runtime`) in Rust: objects and reference counting, the allocator, closures, thunks, tasks, bignums, strings, arrays and IO. They are binary-compatible with Lean's `lean.h`, so the code Lean's compiler builds (Mathlib's native code, packages, plugins, slean-ir's just-in-time and object code) runs on them, and C and Rust share one heap. Compiled Lean code can't tell the difference: arithmetic, printing and allocation behave as in Lean, and heartbeats follow spec 001 FR5. Only SAFETY.md's tier-1 core (allocator, headers, layouts, closure application, thunks, tasks, libuv edges) is `unsafe`; the rest is written on lean-obj's safe API ([plan.md](plan.md)).
 
-The runtime has a debug mode (`cargo xtask slean --memcheck`) that turns memory errors into reports: use-after-free, double frees and writes after free, in Lean objects and in Rust's own heap blocks. This is the check spec 003 FR10 runs on every landed batch.
+The runtime has a debug mode (`cargo xtask slean --memcheck`) that turns memory errors into reports: use-after-free, double frees and writes after free, in Lean objects and in Rust's own heap blocks. This is the check that spec 003 FR10 asks before a release.
 
 A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frames (the runtime then dies with `failed to initiate panic, error 5` and the message is lost), so every panic is reported with what is needed to route the bug, then ends the process deliberately; only code that catches panics on purpose sees them unwind.
 

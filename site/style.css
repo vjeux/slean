@@ -1,0 +1,104 @@
+/* The colors, the font and the proportions are those of the release's picture and of the picture of the projects. */
+@font-face{font-family:"Red Hat Text";src:url(assets/RedHatText.woff2) format("woff2");font-weight:300 700;font-display:swap}
+:root{color-scheme:only light;--paper:#fcf5e5;--ink:#061f3d;--soft:#344965;--blue:#005eaf;--orange:#cc3f0b;--gray:#cbd2d8;--rule:#132d4824}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{background:var(--paper) url(assets/paper.png) 0 0/1600px 54px;color:var(--ink);font:480 1.125rem/1.45 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.012em;overflow-wrap:break-word;text-rendering:geometricPrecision;-webkit-font-smoothing:antialiased}
+main,footer{max-width:100rem;margin:auto;padding-inline:min(1.25rem,6.25vw)}
+h1,h2,h3{font-weight:700;line-height:1.05;text-wrap:balance}
+p{text-wrap:pretty}
+a{color:var(--blue);font-weight:620;text-decoration-thickness:1px;text-underline-offset:.16em}
+a:hover{text-decoration-thickness:2px}
+code{font:inherit;font-weight:660}
+p code{white-space:nowrap}
+@media (max-width:19.9em){p code{white-space:normal}}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.unseen,.times small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* The name and the main line. What has to stay on one line is at most as large as the window allows, also where somebody has set a large font. */
+header{--s:min(1rem,5vw);display:grid;grid-template-columns:auto 1fr;column-gap:var(--s);align-items:center;padding-block:.9rem .8rem}
+header img{grid-area:1/1/3/2;width:calc(3.1*var(--s));height:auto}
+h1{grid-area:1/2;align-self:end;font-size:calc(3*var(--s));letter-spacing:-.058em;line-height:1;white-space:nowrap}
+h1 strong{font-size:.41em;letter-spacing:-.04em;color:var(--orange);margin-left:.14em}
+.url{font-weight:660;letter-spacing:-.026em;text-decoration:none}
+.url:hover{text-decoration:underline}
+header .url{grid-area:2/2;align-self:start;justify-self:start;font-size:calc(1.05*var(--s));line-height:1.3;padding-block:.2rem;margin-block:-.2rem}
+header p{grid-column:1/-1;font-size:clamp(1.1rem,5.7vw,1.45rem);line-height:1.17;font-weight:520;letter-spacing:-.028em;margin-top:.6rem;text-wrap:balance}
+
+/* A row: a name, where it's from, a bar with both times inside, and the speedup */
+article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;align-items:baseline;padding-block:.55rem .65rem;border-top:1px solid var(--rule)}
+h3{font-size:clamp(1rem,4.4vw,1.1rem);letter-spacing:-.024em}
+article p{grid-area:2/1/3/3;font-size:clamp(.75rem,3.75vw,.875rem);font-weight:540;letter-spacing:-.009em;line-height:1.25;color:var(--soft)}
+.note{color:var(--soft);font-size:.875rem;font-weight:540;letter-spacing:-.009em;line-height:1.3;padding-bottom:.8rem}
+article a,.note a{color:inherit;font-weight:inherit;text-decoration-color:#34496559}
+article a:hover,.note a:hover{text-decoration-color:currentcolor}
+.times{grid-area:1/2;font-size:min(1.55rem,7.8vw);font-weight:700;line-height:1;letter-spacing:-.023em;color:var(--orange)}
+.bar{grid-area:3/1/4/3;display:flex;align-items:center;justify-content:space-between;height:1.9rem;margin-top:.35rem;background:var(--gray);color:#112c46;font-size:min(.95rem,4.9vw);font-weight:510;letter-spacing:-.025em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar span{margin-inline:.58em .38em}
+.bar i{font-style:normal;font-weight:690;margin-right:.58em}
+.bar strong{font-weight:inherit}
+.bar b{container-type:inline-size;display:flex;align-items:center;width:calc(100%/var(--times));height:100%;background:var(--blue);color:#fff;font-weight:inherit}
+/* Text that is longer than the blue part gets smaller, so that it ends inside; where that isn't enough, the time stands there alone. */
+.bar b>*{font-size:min(1em,14.4cqi)}
+@container (max-width:5.7em){.bar b>span{position:absolute;clip-path:inset(50%)}.bar b>i{font-size:min(1em,25cqi);margin-left:.5em}}
+
+/* Below it: a heading, and what it says */
+main>section{border-top:1px solid var(--rule);padding-block:1.2rem 1.8rem}
+h2{font-size:1.75rem;letter-spacing:-.034em;margin-bottom:.65rem}
+.grid>div>*+*{margin-top:.8rem}
+.line{display:flex;background:var(--ink);color:#fff}
+.line+.line{margin-top:.4rem!important}
+.line pre{flex:1;min-width:0;overflow-x:auto;padding:.7em .9em;scrollbar-width:thin;scrollbar-color:#fff6 transparent;font:600 1rem/1.35 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.005em}
+.line button{border:0;padding:0 .8em;min-width:5em;background:var(--blue);color:#fff;font:690 1rem/1 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;cursor:pointer}
+.line button:hover{text-decoration:underline;text-underline-offset:.16em}
+.versions{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:.3rem;color:var(--blue);font-size:min(1.6rem,7.8vw);line-height:1.2;font-weight:660;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+footer .url{display:block;border-top:1px solid var(--rule);padding-block:1.4rem 3rem;font-size:min(1.5rem,7.5vw)}
+
+/* From a tablet on: the speedup stands to the right of its bar. */
+@media (min-width:37.5em){
+main,footer{padding-inline:3.5vw}
+header{grid-template-columns:auto auto 1fr;column-gap:1.25rem;padding-block:1.75rem 1.5rem}
+header img{width:auto;height:clamp(5rem,14vw,8rem)}
+h1{font-size:clamp(3.4rem,8.8vw,5.6rem)}
+header .url{font-size:clamp(1.15rem,2.9vw,1.75rem)}
+header p{grid-area:1/3/3/4;font-size:clamp(1.35rem,3.5vw,2.1rem);margin:0;text-align:right}
+article{grid-template-columns:76% 1fr;padding-block:1rem 1.15rem}
+.note{font-size:clamp(.875rem,2.5vw,1rem);padding-bottom:1.4rem}
+h3{font-size:clamp(1.4rem,3.1vw,2rem)}
+article p{grid-area:2/1;font-size:clamp(1rem,2vw,1.3rem)}
+.bar{grid-area:3/1;height:2.6rem;margin-top:.55rem;font-size:clamp(1rem,2.2vw,1.4rem)}
+.times{grid-area:1/2/4/3;align-self:end;text-align:right;font-size:clamp(2.7rem,6.4vw,4.3rem)}
+.times small{position:static;display:block;width:auto;height:auto;clip-path:none;margin-top:.3rem;font-size:clamp(1.05rem,2.2vw,1.4rem);font-weight:560;letter-spacing:-.02em;line-height:2.6rem;color:var(--ink)}
+main>section{padding-block:2rem 2.4rem}
+h2{font-size:2.25rem}
+.grid>div{font-size:1.3rem}
+footer .url{font-size:2rem;padding-block:1.8rem 4rem}
+.line pre,.line button{font-size:clamp(1rem,2.75vw,1.2rem)}
+.versions{display:flex;flex-wrap:wrap;font-size:clamp(1.5rem,3.4vw,2.25rem)}
+}
+
+/* On a desktop: the release's picture. --u is one of its 1600 pixels, and smaller where the window is low. */
+@media (min-width:60em){
+main,footer{--u:calc(min(100vw,100rem,182svh)/1600);padding-inline:calc(min(100vw,100rem)*.035)}
+.grid{display:grid;grid-template-columns:minmax(0,31fr) minmax(0,65fr);column-gap:4%}
+.top{padding-block:calc(22*var(--u)) calc(14*var(--u))}
+header{display:flex;flex-direction:column;align-items:flex-start;padding:0}
+h1{font-size:calc(118*var(--u));align-self:auto;margin-left:-.02em}
+header .url{font-size:calc(35*var(--u));align-self:auto;margin-block:calc(8*var(--u)) 0;padding:0}
+header p{font-size:calc(34*var(--u));margin-top:calc(28*var(--u));text-align:left}
+header img{flex:1 1 0;min-height:0;width:100%;object-fit:contain;object-position:0 100%;margin-block:calc(34*var(--u)) calc(24*var(--u))}
+article{grid-template-columns:74.5% 1fr;column-gap:0;align-content:center;min-height:min(187*var(--u),17.7svh);padding-block:0}
+article:first-of-type{border:0}
+.note{font-size:max(.95rem,20*var(--u));padding:calc(4*var(--u)) 0 calc(10*var(--u))}
+h3{font-size:calc(36*var(--u))}
+article p{font-size:max(.95rem,23*var(--u));margin-top:calc(2*var(--u))}
+.bar{height:calc(52*var(--u));margin-top:calc(11*var(--u));font-size:max(1rem,25*var(--u))}
+.times{font-size:calc(74*var(--u))}
+.times small{font-size:calc(24*var(--u));line-height:calc(52*var(--u));margin-top:calc(4*var(--u))}
+main>section{padding-block:clamp(1.6rem,3.4svh,3rem)}
+.grid>div{font-size:clamp(1.25rem,1.6vw,1.6rem);line-height:1.42}
+h2{font-size:clamp(1.9rem,2.9vw,2.9rem);margin:0}
+footer .url{font-size:clamp(1.9rem,2.9vw,2.9rem)}
+.versions{justify-content:flex-start;font-size:min(2.2vw,2.2rem)}
+.versions li+li::before{content:"·";color:var(--orange);font-weight:730;margin-inline:.5em}
+}

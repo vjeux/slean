@@ -112,7 +112,7 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
 ## Quick checks and variants
 
 - `lean-tests-smoke`: every 15th test of Lean's suite (305 of 4563, from every directory), about
-  four minutes on 40 cores; the full `lean-tests` stays the landing bar.
+  four minutes on 40 cores; the full `lean-tests` runs on `main` all the time, and a release waits for it (spec 004 FR82).
 - `--variant KEY=VALUE` (repeatable) with `--variant-base KEY=VALUE`: runs the corpus with the
   base environment and with the variant (both fresh), compares each with the reference, and
   fails on the variant's regressions against the base; `--variant-log jit` /

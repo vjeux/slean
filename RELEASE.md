@@ -159,4 +159,10 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
      --screenshot="slean-${REL}@2x.png" "file://$PWD/assets/release-card/card.html"    # 3200x1800
    ```
    Look at both pictures beside the last release's, then commit the changed card.
+
+   Change the website with it: in `site/index.html`, between its two comments, the version, the four rows and the numbers of builds and projects below them, and the picture for previews with `magick "slean-${REL}.png" -strip +dither -colors 64 PNG8:site/assets/card.png`. Look at the page in a narrow and in a wide window, commit it, and publish the contents of `site/` to the branch `gh-pages`, from which GitHub serves https://vjeux.github.io/slean/:
+   ```bash
+   git fetch origin gh-pages
+   git push origin "$(git commit-tree HEAD:site -p FETCH_HEAD -m "slean ${REL}")":refs/heads/gh-pages
+   ```
 6. **A release is finished** when its pages are public with all five platforms and none says any more that something follows, installing it was tried from outside, the README has its numbers, the image is made, and the issues it fixes are answered. Until then it stays on the list of open work.

@@ -1,6 +1,6 @@
 # Differences from Lean 4
 
-slean is a drop-in replacement for Lean `v4.36.0`. On valid Lean programs it is meant to give the same results as stock Lean: the same accepted and rejected declarations, the same messages and the same build outputs. An oracle checks this against stock Lean on every change, over Lean's own test suite, benchmarks and all of Mathlib. It is not true yet of every declaration: [slean's kernel still gives some declarations another verdict](#kernel) than stock Lean's.
+slean is a drop-in replacement for Lean `v4.36.0`. On valid Lean programs it is meant to give the same results as stock Lean: the same accepted and rejected declarations, the same messages and the same build outputs. An oracle checks this against stock Lean. A change of slean's code lands when one short list of checks was right on it; a release waits for many more, over Lean's own test suite, benchmarks and all of Mathlib. It is not true yet of every declaration: [slean's kernel still gives some declarations another verdict](#kernel) than stock Lean's.
 
 This page lists every intentional difference, and the bugs known to break the rule above. Any other difference from stock Lean is a bug: please [report it](https://github.com/vjeux/slean/issues).
 
