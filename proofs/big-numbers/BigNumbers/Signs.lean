@@ -50,10 +50,10 @@ equal: `addMag_normal` and `shlMag_normal` say so of sums and shifts to the left
 | `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_ediv` | `9d25dafb` |
 | `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_emod` | `7704b286` |
 | `intMul_right` | `engines/slean-rt/src/nat.rs` `int_big_mul` | `ab63b319` |
-| `WideInts.compares`; else `intCmp`: not above | `engines/slean-rt/src/nat.rs` `int_big_le` | `d7dbde38` |
-| `WideInts.compares`; else `intCmp`: below | `engines/slean-rt/src/nat.rs` `int_big_lt` | `c722e498` |
+| `intCmpByLength_right`: not above | `engines/slean-rt/src/nat.rs` `int_big_le` | `7bc55195` |
+| `intCmpByLength_right`: below | `engines/slean-rt/src/nat.rs` `int_big_lt` | `448537a8` |
 | the same signs and limbs | `engines/slean-rt/src/nat.rs` `int_big_eq` | `c0690fcc` |
-| `intCmp` | `engines/slean-rt/src/nat.rs` `int_cmp` | `b81c22ce` |
+| `intCmpByLength` | `engines/slean-rt/src/nat.rs` `int_cmp` | `add82ed3` |
 -/
 
 namespace BigNumbers
@@ -254,7 +254,7 @@ theorem ediv_right (s t : Bool) (m n : Nat) (hn : 0 < n) :
   · rw [show signed true n = -(n : Int) from rfl, Int.ediv_neg, Int.emod_neg, ← pos.1, ← pos.2]
     refine ⟨?_, rfl⟩
     cases s <;> simp [signed]
-/-- `int_cmp`. -/
+/-- `Integer::cmp`. -/
 def intCmp (a b : Bool × List Nat) : Ordering :=
   match a.1, b.1 with
   | false, false => cmpMag a.2 b.2
@@ -262,7 +262,7 @@ def intCmp (a b : Bool × List Nat) : Ordering :=
   | true, false => .lt
   | false, true => .gt
 
-/-- **`int_cmp` is the order,** where 0 has no sign (which `Int::from_parts` sees to). -/
+/-- **`Integer::cmp` is the order,** where 0 has no sign (which `Int::from_parts` sees to). -/
 theorem intCmp_right {β : Nat} (hβ : 0 < β) {a b : Bool × List Nat} (ha : Held β a.2) (hb : Held β b.2)
     (za : a.1 = true → value β a.2 ≠ 0) (zb : b.1 = true → value β b.2 ≠ 0) : intCmp a b = compare (toInt β a) (toInt β b) := by
   obtain ⟨s, x⟩ := a
@@ -285,5 +285,44 @@ theorem intCmp_right {β : Nat} (hβ : 0 < β) {a b : Bool × List Nat} (ha : He
   · have := za rfl
     exact (Int.compare_eq_lt.2 (by omega)).symm
   · rw [cmpMag_right hβ hb.1 ha.1 hb.2 ha.2, flip]
+
+/-- The number of limbs, below zero for a number that is: `length` in `int_cmp`. -/
+def signedLength (a : Bool × List Nat) : Int := if a.1 then -(a.2.length : Int) else a.2.length
+
+/-- `int_cmp`: by the lengths with their signs, and by the limbs where these are the same. -/
+def intCmpByLength (a b : Bool × List Nat) : Ordering :=
+  match compare (signedLength a) (signedLength b) with
+  | .eq => if a.1 then cmpMag b.2 a.2 else cmpMag a.2 b.2
+  | order => order
+
+/-- **`int_cmp` asks what `Integer::cmp` asks,** where a number below zero has a limb. -/
+theorem intCmpByLength_eq (a b : Bool × List Nat) (za : a.1 = true → a.2 ≠ []) (zb : b.1 = true → b.2 ≠ []) : intCmpByLength a b = intCmp a b := by
+  obtain ⟨s, x⟩ := a
+  obtain ⟨t, y⟩ := b
+  have hx : s = true → 0 < x.length := fun h => List.length_pos_iff.2 (za h)
+  have hy : t = true → 0 < y.length := fun h => List.length_pos_iff.2 (zb h)
+  unfold intCmpByLength intCmp signedLength
+  cases s <;> cases t <;> simp only [Bool.false_eq_true, ite_true, ite_false] at *
+  · rcases Nat.lt_trichotomy x.length y.length with l | e | g
+    · rw [Int.compare_eq_lt.2 (by omega)]
+      simp [cmpMag, Nat.ne_of_lt l, Nat.compare_eq_lt.2 l]
+    · rw [Int.compare_eq_eq.2 (by omega)]
+    · rw [Int.compare_eq_gt.2 (by omega)]
+      simp [cmpMag, Nat.ne_of_gt g, Nat.compare_eq_gt.2 g]
+  · have := hy trivial
+    rw [Int.compare_eq_gt.2 (by omega)]
+  · have := hx trivial
+    rw [Int.compare_eq_lt.2 (by omega)]
+  · rcases Nat.lt_trichotomy x.length y.length with l | e | g
+    · rw [Int.compare_eq_gt.2 (by omega)]
+      simp [cmpMag, Nat.ne_of_gt l, Nat.compare_eq_gt.2 l]
+    · rw [Int.compare_eq_eq.2 (by omega)]
+    · rw [Int.compare_eq_lt.2 (by omega)]
+      simp [cmpMag, Nat.ne_of_lt g, Nat.compare_eq_lt.2 g]
+
+/-- **`int_cmp` is the order of the two integers,** of any lengths and signs, where 0 has no sign: so `<` and `≤` of `Int`s are Lean's. -/
+theorem intCmpByLength_right {β : Nat} (hβ : 0 < β) {a b : Bool × List Nat} (ha : Held β a.2) (hb : Held β b.2)
+    (za : a.1 = true → value β a.2 ≠ 0) (zb : b.1 = true → value β b.2 ≠ 0) : intCmpByLength a b = compare (toInt β a) (toInt β b) := by
+  rw [intCmpByLength_eq a b (fun h e => za h (by rw [e]; rfl)) (fun h e => zb h (by rw [e]; rfl)), intCmp_right hβ ha hb za zb]
 
 end BigNumbers
