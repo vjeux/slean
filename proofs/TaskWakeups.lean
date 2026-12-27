@@ -70,7 +70,8 @@ The functions that this is about, as they were when it was last read against the
 | TaskLine: `looksLast`, `goesOn` | `engines/slean-rt-core/src/task.rs` `Lock::may_sleep` | `53358978` |
 | TaskLine: `givesLast`, `gets` | `engines/slean-rt-core/src/task.rs` `Lock::wait` | `d5b3026d` |
 | TaskLine: `finds`, `looksLast` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes_nothing` | `8270ad90` |
-| TaskLine: `works` | `engines/slean-rt-core/src/task.rs` `TaskManager::work_off` | `1b34d9b8` |
+| TaskLine: `works` | `engines/slean-rt-core/src/task.rs` `TaskManager::work_off` | `9127241d` |
+| TaskLine: `works`, also as the process's end begins | `engines/slean-rt-core/src/task.rs` `TaskManager::empties_the_line` | `93201482` |
 | `queues`, `changes`, `answers`, `news`, `here` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
 | `queues` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `e5217205` |
 | `changes`: a task waits | `engines/slean-rt-core/src/task.rs` `TaskManager::begins_to_wait` | `3de01634` |
