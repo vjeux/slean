@@ -141,6 +141,10 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 1, Merge),
     ),
     (
+        "oracle match-fuzz --strict --no-latest --slean {lean} --seed {seed}",
+        Full(Lean, 2, Cycle),
+    ),
+    (
         "oracle meta-fuzz --strict --no-latest --slean {lean} --seed {seed}",
         Full(Lean, 1, Merge),
     ),
@@ -2077,7 +2081,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 42] = [
+const HOLD: [(&str, u64); 43] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2089,6 +2093,7 @@ const HOLD: [(&str, u64); 42] = [
         128,
     ),
     ("oracle elab-fuzz", 48),
+    ("oracle match-fuzz", 128),
     ("oracle meta-fuzz", 48),
     ("oracle goal-fuzz", 128),
     ("oracle soundness-corpus", 20),
