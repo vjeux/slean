@@ -1589,11 +1589,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Counts a copy of `bytes`: the next poll comes sooner, so that what a check adds between two
-    /// is bounded.
+    /// is bounded, and a bounded computation ([`Vk::probe`]) has as many steps less.
     fn copies(&mut self, bytes: usize) {
-        let sooner = (bytes / STEP_BYTES).min(self.poll_left as usize - 1) as u32;
+        let steps = bytes / STEP_BYTES;
+        let sooner = steps.min(self.poll_left as usize - 1) as u32;
         self.poll_left -= sooner;
         self.poll_interval -= sooner;
+        if self.budget != u64::MAX {
+            self.budget = self.budget.saturating_sub(steps as u64);
+        }
     }
 
     /// Why the check stops now, if it does ([`Limits::stop`]).
