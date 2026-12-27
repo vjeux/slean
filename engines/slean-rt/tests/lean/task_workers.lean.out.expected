@@ -7,3 +7,6 @@
 2 may run: 1 of two run beside one that waits, and with the higher one they end
 1 may run: 0 run beside a `sync` one that waits, which gets 5
 3 may run: 2 run beside a `sync` one that waits, which gets 5
+2 may run: `main` ended, and all 2 tasks met
+8 may run: `main` ended, and all 8 tasks met
+1 may run: `main` ended, and the task that waited ends
