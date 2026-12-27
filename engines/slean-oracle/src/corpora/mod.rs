@@ -7,6 +7,7 @@ pub mod elab_fuzz;
 pub mod goal_fuzz;
 pub mod grh;
 pub mod growth;
+pub mod hard_files;
 pub mod heartbeats;
 pub mod lean_bench;
 pub mod lean_core;
@@ -65,6 +66,16 @@ pub fn parse_shard(s: &str) -> Result<(usize, usize), String> {
     Ok((i, n))
 }
 
+/// The work directory of `xtask corpus run`, with what the tiers keep there: `$SLEAN_CORPUS_DIR`, else `~/.cache/slean-corpus`.
+pub fn corpus_dir() -> PathBuf {
+    match std::env::var_os("SLEAN_CORPUS_DIR") {
+        Some(d) => PathBuf::from(d),
+        None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+            .join(".cache")
+            .join("slean-corpus"),
+    }
+}
+
 /// A tree that script items run in: each side gets a fresh copy of these subdirectories of
 /// `src`.
 pub struct ScriptTree {
@@ -97,6 +108,7 @@ pub fn all() -> Vec<Box<dyn Corpus>> {
         Box::new(grh::Grh),
         Box::new(goal_fuzz::GoalFuzz),
         Box::new(growth::Growth),
+        Box::new(hard_files::HardFiles),
         Box::new(heartbeats::Heartbeats),
         Box::new(lean_bench::LeanBench),
         Box::new(lean_core::LeanCore),
