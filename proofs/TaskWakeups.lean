@@ -66,28 +66,29 @@ The functions that this is about, as they were when it was last read against the
 | TaskLine: `gets`, `tries`: `wait` is taken back | `engines/slean-rt-core/src/task.rs` `Lock::looks_again` | `e1b20384` |
 | TaskLine: `gets`, `tries` | `engines/slean-rt-core/src/task.rs` `Lock::begins` | `01cff650` |
 | TaskLine: `tells` | `engines/slean-rt-core/src/task.rs` `Lock::others_wait` | `4e76d017` |
-| TaskLine: `finds`, `gives`, `again`, `over`, `findsLast`, `givesLast` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `d062f7e1` |
-| TaskLine: `findsLast`, `goesOn` | `engines/slean-rt-core/src/task.rs` `Lock::may_sleep` | `708ff811` |
+| TaskLine: `finds`, `gives`, `again`, `over`, `looksLast`, `givesLast` | `engines/slean-rt-core/src/task.rs` `Lock::unlock` | `31043644` |
+| TaskLine: `looksLast`, `goesOn` | `engines/slean-rt-core/src/task.rs` `Lock::may_sleep` | `53358978` |
 | TaskLine: `givesLast`, `gets` | `engines/slean-rt-core/src/task.rs` `Lock::wait` | `d5b3026d` |
-| TaskLine: `finds`, `findsLast` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes_nothing` | `8270ad90` |
+| TaskLine: `finds`, `looksLast` | `engines/slean-rt-core/src/task.rs` `TaskManager::owes_nothing` | `8270ad90` |
 | TaskLine: `works` | `engines/slean-rt-core/src/task.rs` `TaskManager::work_off` | `1b34d9b8` |
 | `queues`, `changes`, `answers`, `news`, `here` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
 | `queues` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `e5217205` |
 | `changes`: a task waits | `engines/slean-rt-core/src/task.rs` `TaskManager::begins_to_wait` | `3de01634` |
 | `asks`, then `answers`; `Asks` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `b534b87d` |
 | `Asks` | `engines/slean-rt-core/src/task.rs` `Own::asks` | `8b4dcdd2` |
-| `next`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `c11c36af` |
-| `answer` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `25b11f6f` |
-| `givesOut`, `handsOut` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `70d7d20e` |
+| `next`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
+| `answer` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `efa11c76` |
+| `givesOut`, `handsOut` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `c5d2cf08` |
 | `settles`, `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
-| `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `a49044cc` |
+| `begins` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
 | `queues`, `changes`: how many of them may run | `engines/slean-rt-core/src/task.rs` `State::queue` | `9239f532` |
 | `queues`, `changes`: how many of them may run | `engines/slean-rt-core/src/task.rs` `State::count` | `7331b38f` |
 | `settles`: one that looks by the clock | `engines/slean-rt-core/src/task.rs` `TaskManager::looks_again` | `1ebba64c` |
 | `handsOut`: one that looks after the row | `engines/slean-rt-core/src/task.rs` `TaskManager::looks_after_the_row` | `fa14011b` |
 | `give` | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_to` | `a37a7ede` |
 | `give`, `runs`: `given` | `engines/slean-rt-core/src/task.rs` `State::first_settled` | `5e6267e7` |
-| `spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `6f1b5280` |
+| `spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `60759cbf` |
+| `spawn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts_worker` | `9e2299db` |
 | `looks`, `looksByTheClock` | `engines/slean-rt-core/src/task.rs` `TaskManager::looks` | `a1eae23a` |
 | `sleepers`, `looker` | `engines/slean-rt-core/src/task.rs` `State::is_up` | `41ffe152` |
 | `sleepers` | `engines/slean-rt-core/src/task.rs` `State::sleeps` | `0de0391c` |
@@ -120,10 +121,10 @@ inductive Pc where
   | empty
   /-- It has given the lock back, and looks at the line once more. -/
   | looks
-  /-- It has the lock, has told the others to wait (`they_wait`), and looks at the line for the last time. -/
+  /-- It has the lock, has told the others to wait (`they_wait`), and looks at the line for the last time next. -/
   | last
-  /-- It has the lock and has found the line empty for the last time: it gives the lock back, and doesn't look any more. -/
-  | lastEmpty
+  /-- It has the lock and has looked there for the last time: it does what it has found, gives the lock back, and doesn't look any more. -/
+  | lastLooked
 deriving DecidableEq
 
 structure State where
@@ -154,18 +155,19 @@ inductive Step : State → State → Prop where
   | gets {s} (i) (h : s.pc i = .waits) (f : s.owner = none) :
       Step s { s with owner := some i, wait := false, pc := goes s i .has }
   -- `work_off`: it does what stands there
-  | works {s} (i) (h : s.pc i = .has ∨ s.pc i = .last) : Step s { s with line := 0 }
+  | works {s} (i) (h : s.pc i = .has) : Step s { s with line := 0 }
   -- `unlock`: it finds nothing there (`owes_nothing`), gives the lock back, and looks once more
   | finds {s} (i) (h : s.pc i = .has) (e : s.line = 0) : Step s { s with pc := goes s i .empty }
   | gives {s} (i) (h : s.pc i = .empty) : Step s { s with owner := none, pc := goes s i .looks }
   | again {s} (i) (h : s.pc i = .looks) (o : 0 < s.line) : Step s { s with pc := goes s i .tries }
   | over {s} (i) (h : s.pc i = .looks) (o : s.line = 0) : Step s { s with pc := goes s i .out }
-  -- `others_wait`: it won't look again, since it has done so for long or is about to sleep (`may_sleep`), and says so first
+  -- `others_wait`: it won't look again but for once, since it has done so for long or is about to sleep (`may_sleep`), and says so first
   | tells {s} (i) (h : s.pc i = .has) : Step s { s with wait := true, pc := goes s i .last }
-  | findsLast {s} (i) (h : s.pc i = .last) (e : s.line = 0) : Step s { s with pc := goes s i .lastEmpty }
-  -- (`may_sleep`, where something stands there: it goes on as if it had just got the lock)
-  | goesOn {s} (i) (h : s.pc i = .last) : Step s { s with wait := false, pc := goes s i .has }
-  | givesLast {s} (i) (h : s.pc i = .lastEmpty) : Step s { s with owner := none, pc := goes s i .out }
+  -- it takes out what stands there by then; what's handed in after that is for who hands it in, however much that is
+  | looksLast {s} (i) (h : s.pc i = .last) : Step s { s with line := 0, pc := goes s i .lastLooked }
+  -- (`may_sleep`, where something stands there: it doesn't sleep, and is done with the lock as it would be otherwise)
+  | goesOn {s} (i) (h : s.pc i = .last) : Step s { s with pc := goes s i .has }
+  | givesLast {s} (i) (h : s.pc i = .lastLooked) : Step s { s with owner := none, pc := goes s i .out }
 
 inductive Reachable : State → Prop where
   | init : Reachable {}
@@ -173,19 +175,19 @@ inductive Reachable : State → Prop where
 
 /-- The thread has the lock. -/
 def Pc.holds : Pc → Prop
-  | .has | .empty | .last | .lastEmpty => True
+  | .has | .empty | .last | .lastLooked => True
   | _ => False
 
 /-- The thread looks at the line, or gets the lock and looks there then, before it does anything else. -/
 def Pc.isAtIt : Pc → Prop
-  | .out | .lastEmpty => False
+  | .out | .lastLooked => False
   | _ => True
 
 structure Inv (s : State) : Prop where
   own : ∀ i, (s.pc i).holds ↔ s.owner = some i
-  told : ∀ i, s.pc i = .last ∨ s.pc i = .lastEmpty → s.wait = true
+  told : ∀ i, s.pc i = .last ∨ s.pc i = .lastLooked → s.wait = true
   /-- What was handed in after the last look is its thread's, which waits for the lock. -/
-  late : ∀ i, s.pc i = .lastEmpty → 0 < s.line → ∃ k, s.pc k = .pushed ∨ s.pc k = .waits
+  late : ∀ i, s.pc i = .lastLooked → 0 < s.line → ∃ k, s.pc k = .pushed ∨ s.pc k = .waits
   seen : 0 < s.line → ∃ k, (s.pc k).isAtIt
 
 theorem goes_self (s : State) (i : Nat) (p : Pc) : goes s i p i = p := by simp [goes]
@@ -227,7 +229,7 @@ theorem inv {s : State} (h : Reachable s) : Inv s := by
         · subst e; simp [goes]
         · simpa [goes, e] using told j
       · -- nobody has told him to wait, so nobody has looked for the last time
-        have e' : s.pc j = .lastEmpty := by
+        have e' : s.pc j = .lastLooked := by
           by_cases x : j = i
           · subst x; simp [goes] at e
           · simpa [goes, x] using e
@@ -262,7 +264,7 @@ theorem inv {s : State} (h : Reachable s) : Inv s := by
         · obtain ⟨k, hk⟩ := late j (by simpa [goes, x] using e) l
           exact ⟨k, by simp only; rw [stays (by rcases hk with hk | hk <;> simp [hk])]; exact hk⟩
       · -- whoever has the lock looks there, or has looked for the last time: then somebody waits for the lock
-        by_cases x : s.pc o = .lastEmpty
+        by_cases x : s.pc o = .lastLooked
         · obtain ⟨k, hk⟩ := late o x l
           exact ⟨k, by simp only; rw [stays (by rcases hk with hk | hk <;> simp [hk])]; rcases hk with hk | hk <;> simp [hk, Pc.isAtIt]⟩
         · refine ⟨o, ?_⟩
@@ -279,7 +281,7 @@ theorem inv {s : State} (h : Reachable s) : Inv s := by
     | works i h => exact ⟨own, told, by simp, by simp⟩
     | pushHas i h =>
       refine ⟨own, told, fun j e _ => ?_, fun _ => ⟨i, by simp [h, Pc.isAtIt]⟩⟩
-      have e : s.pc j = .lastEmpty := e
+      have e : s.pc j = .lastLooked := e
       have x : j = i := one (by simp [e, Pc.holds]) (by simp [h, Pc.holds])
       subst x; rw [h] at e; cases e
     | finds i h e =>
@@ -334,8 +336,8 @@ theorem inv {s : State} (h : Reachable s) : Inv s := by
       · by_cases x : j = i
         · subst x; simp [goes] at e
         · exact absurd (one (by simp only [goes, x, ite_false] at e; simp [e, Pc.holds]) hi) x
-    | findsLast i h e =>
-      refine ⟨fun j => ?_, fun j a => ?_, fun j _ l => absurd l (by simp [e]), fun l => absurd l (by simp [e])⟩
+    | looksLast i h =>
+      refine ⟨fun j => ?_, fun j a => ?_, fun j _ l => absurd l (by simp), fun l => absurd l (by simp)⟩
       · by_cases x : j = i
         · subst x; have := own j; simp_all [goes, Pc.holds]
         · simpa [goes, x] using own j
@@ -355,7 +357,7 @@ theorem inv {s : State} (h : Reachable s) : Inv s := by
         · exact absurd (one (by simp only [goes, x, ite_false] at e; simp [e, Pc.holds]) hi) x
     | givesLast i h =>
       have hi : (s.pc i).holds := by simp [h, Pc.holds]
-      have stays {k : Nat} (n : s.pc k ≠ .lastEmpty) : goes s i .out k = s.pc k := goes_other s _ (other h n)
+      have stays {k : Nat} (n : s.pc k ≠ .lastLooked) : goes s i .out k = s.pc k := goes_other s _ (other h n)
       refine ⟨fun j => ?_, fun j => ?_, fun j e _ => ?_, fun l => ?_⟩
       · by_cases x : j = i
         · subst x; simp [goes, Pc.holds]
@@ -389,14 +391,14 @@ theorem on {s s' : State} (h : Reachable s) (st : Step s s') : Reachable s' := h
 /-- **Control.** If whoever won't look again didn't say so before he looks for the last time (`others_wait`), an entry would be
 left: it's handed in after that look, and its thread finds the lock taken and leaves it to the one who has it. -/
 theorem bug_one_falls_asleep_without_a_word :
-    ∃ s, Reachable s ∧ s.pc 0 = .lastEmpty ∧ s.pc 1 = .pushed ∧ s.owner = some 0 ∧
+    ∃ s, Reachable s ∧ s.pc 0 = .lastLooked ∧ s.pc 1 = .pushed ∧ s.owner = some 0 ∧
       -- without the word, `s.wait` would be false, and thread 1 would go on so:
       Left { s with owner := none, pc := fun _ => .out } := by
   have h : Reachable _ := .init
   have h := on h (.comes 0 rfl)
   have h := on h (.gets 0 rfl rfl)
   have h := on h (.tells 0 rfl)
-  have h := on h (.findsLast 0 rfl rfl)
+  have h := on h (.looksLast 0 rfl)
   have h := on h (.push 1 rfl)
   exact ⟨_, h, rfl, rfl, rfl, by decide, fun i => by simp [Pc.isAtIt]⟩
 

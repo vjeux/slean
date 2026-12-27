@@ -8,6 +8,7 @@ use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::lean::*;
 use crate::session::Session;
 use core::cell::{Cell, UnsafeCell};
+use core::cmp::Reverse;
 use core::ffi::c_void;
 use core::ptr::{NonNull, null_mut};
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU32, Ordering, fence};
@@ -201,6 +202,8 @@ enum Stop {
     Owes,
     /// A thread is among those that wait for a task, and nobody knows yet that it gives up its seat.
     Waits,
+    /// A task's last reference is gone, and its closure is about to be taken, with its lock held.
+    Dies,
 }
 
 /// spec 010 FR107: what a `sync` task has for its closure from when it's taken until the value of the task before it is stored: who asks
@@ -884,6 +887,32 @@ impl State {
         (0..self.turns.len()).rev().find_map(first_at)
     }
 
+    /// [`State::first`] as the process ends, when Lean's runtime holds no worker back any more: each that has nothing to do takes what's
+    /// queued, however many run by then.
+    fn first_at_the_end(&self) -> Option<Next> {
+        let its = self.of_sessions.iter();
+        let its = its.filter(|(_, its)| its.busy < its.made);
+        let lines =
+            its.flat_map(|(&session, its)| its.lines.iter().map(move |l| (session, its, l)));
+        let (session, _, l) = lines.min_by_key(|(_, its, l)| {
+            let first = &l.tasks[0];
+            (Reverse(l.prio), its.compute, first.round, first.number)
+        })?;
+        let (prio, workers) = (l.prio, l.workers);
+        Some(Next {
+            prio,
+            whose: Whose { session, workers },
+        })
+    }
+
+    /// The process ends, and those of the workers of Lean's runtime that have found nothing queued have left for good.
+    fn idle_ones_leave(&mut self) {
+        let all: Vec<u64> = self.of_sessions.keys().copied().collect();
+        for session in all {
+            self.change(session, |its| its.made = its.busy);
+        }
+    }
+
     /// spec 010 FR77: the task that a standard worker runs now. If none, how long it waits before it asks again
     /// (none: until something changes). As many run at once as there are seats, besides those that
     /// wait. But a module's task may never end, and what is queued has to run all the same: when none was
@@ -1268,23 +1297,21 @@ impl Lock {
         self.g.is_some()
     }
     /// Gives it back. Those who hand something in don't wait for the lock where somebody has it, so that one does it for them: before he
-    /// gives it back, and if somebody came in between, after that. (Not without an end: after [`SERVES`] times they wait, as before one who
-    /// sleeps.)
+    /// gives it back, and if somebody came in between, after that. (Not without an end, though what he does may start threads that hand in
+    /// more: after [`SERVES`] looks at the line they wait for the lock, he looks once more, and what comes after that is theirs to do.)
     fn unlock(&mut self) {
-        let mut served = 0;
+        let mut looked = 0;
         while self.is_held() {
             self.m.entry_ends(self);
-            let mut is_last = served >= SERVES;
+            while looked < SERVES && !self.m.owes_nothing() {
+                self.m.work_off(self, false);
+                looked += 1;
+            }
+            let is_last = looked >= SERVES;
             if is_last {
                 self.others_wait();
-            }
-            while !self.m.owes_nothing() {
                 self.m.work_off(self, false);
-                served += 1;
-                if served == SERVES {
-                    is_last = true;
-                    self.others_wait();
-                }
+                self.m.owes_nothing();
             }
             self.m.gives_out(self);
             let is_later = !self.later.is_empty();
@@ -1308,6 +1335,7 @@ impl Lock {
             }
             fence(Ordering::SeqCst);
             if self.m.more.load(Ordering::Relaxed) {
+                looked += 1;
                 self.tries(false);
             }
         }
@@ -1321,7 +1349,7 @@ impl Lock {
         self.begins(false);
     }
     /// Whoever hands something in from now on waits for the lock, unless the calling thread, which has it, finds that when it looks at the
-    /// line next: it doesn't look again once it has given the lock back.
+    /// line next: that's the last time, and it doesn't look again once it has given the lock back.
     fn others_wait(&self) {
         self.m.they_wait.store(true, Ordering::Relaxed);
         fence(Ordering::SeqCst);
@@ -1388,16 +1416,15 @@ impl Lock {
         self.m.entry_ends(self);
         self.m.gives_out(self);
         self.m.locked(self).entry += 1;
-        if !self.later.is_empty() {
-            self.unlock();
-            self.lock();
-            return false;
+        if self.later.is_empty() {
+            self.others_wait();
+            if self.m.owes_nothing() {
+                return true;
+            }
         }
-        self.others_wait();
-        if self.m.owes_nothing() {
-            return true;
-        }
-        self.begins(false);
+        // (others get the lock in between, so each hold of it ends)
+        self.unlock();
+        self.lock();
         false
     }
     /// Waits for `cv`, or returns at once if there was something to do without the lock: whoever calls it looks again.
@@ -1629,14 +1656,16 @@ impl TaskManager {
 
     /// The unfinished task `t`, whose lock `its` holds, is dead: it gives up its closure, the caller's to release, and its
     /// dependents, and is marked for the thread that runs it, or whoever has the list or the queue it is in.
-    unsafe fn deactivate_task_core(its: TaskLock, t: *mut lean_task_object) -> *mut lean_object {
+    unsafe fn deactivate_task_core(
+        its: TaskLock,
+        t: *mut lean_task_object,
+        c: *mut lean_object,
+    ) -> *mut lean_object {
         // SAFETY: T3: the imp is read and written with the lock held; the closure and the list are this thread's then. `t`
         // isn't touched once the lock is given back, unless nobody else has it (`UNLINKED`). Each dependent is
         // looked at with its own lock held.
         unsafe {
             let imp = imp_of(t);
-            let c = (*imp).m_closure.swap(null_mut(), Ordering::AcqRel);
-            let c = if c == BEGINS { null_mut() } else { c };
             let mut it = core::mem::replace(&mut (*imp).m_head_dep, null_mut());
             let unlinked = (*imp).m_deleted == UNLINKED;
             (*imp).m_deleted = DELETED;
@@ -1673,9 +1702,12 @@ impl TaskManager {
 
     /// A new standard worker comes and asks for a task, unless the system refuses the thread, or none starts any more. Whether one does.
     unsafe fn spawn_worker(&'static self) -> bool {
-        if self.shutting_down.load(Ordering::Relaxed) {
-            return false;
-        }
+        // SAFETY: the caller's contract.
+        !self.shutting_down.load(Ordering::Relaxed) && unsafe { self.starts_worker() }
+    }
+
+    /// [`TaskManager::spawn_worker`], also for the hold of the lock in which the end of the process begins.
+    unsafe fn starts_worker(&'static self) -> bool {
         // SAFETY: T1: called with the lock held.
         let st = unsafe { self.st() };
         let me = st.running.len();
@@ -1716,9 +1748,8 @@ impl TaskManager {
         unsafe {
             loop {
                 let st = self.st();
-                // (at shutdown whoever is there runs what is left)
-                let next = match self.shutting_down.load(Ordering::Relaxed) {
-                    true => st.first().ok_or(None)?,
+                let next = match st.is_over {
+                    true => st.first_at_the_end().ok_or(None)?,
                     false => st.next()?,
                 };
                 let ready = st.take(&next, now);
@@ -1766,7 +1797,7 @@ impl TaskManager {
                 }
             };
             let others = self.back.load(Ordering::Relaxed);
-            let is_over = self.shutting_down.load(Ordering::Relaxed);
+            let is_over = st.is_over;
             let rests =
                 asks == Asks::MayRest && others >= ENOUGH_ASK && st.crowd >= CROWDED && !is_over;
             // (nearly always it goes to who asks right away)
@@ -1777,7 +1808,7 @@ impl TaskManager {
             if !is_its {
                 st.decided.extend(settled.take());
             }
-            if asks == Asks::Sweeps {
+            if asks == Asks::Sweeps && !is_over {
                 self.st().away += 1;
                 return Some(Then::Sweeps);
             }
@@ -1832,14 +1863,12 @@ impl TaskManager {
         unsafe {
             loop {
                 let st = self.st();
-                if self.shutting_down.load(Ordering::Relaxed) {
+                if st.is_over {
+                    // (what may begin has: [`TaskManager::entry_ends`]. What's settled is for those that sleep, and for the threads that
+                    // [`TaskManager::shutdown`] has started for the rest)
                     let Some(own) = st.sleepers.back().cloned() else {
                         return;
                     };
-                    if st.decided.is_empty() {
-                        let next = self.settles_next(lock, Instant::now());
-                        self.st().decided.extend(next.ok());
-                    }
                     if !self.gives_to(lock, &own) {
                         self.st().is_up(&own);
                         let ends = self.lets_go();
@@ -1897,11 +1926,15 @@ impl TaskManager {
     fn entry_ends(&'static self, lock: &mut Lock) {
         let st = self.locked(lock);
         // (where all seats are taken, only the clock may allow one: [`TaskManager::gives_out`])
-        if st.queues_size > 0 && st.seats_taken < st.seats && !st.is_over {
+        if st.queues_size > 0 && (st.seats_taken < st.seats || st.is_over) {
             // SAFETY: T1: with the lock held.
             unsafe { self.settles_all(lock) };
         }
-        self.locked(lock).entry += 1;
+        let st = self.locked(lock);
+        if st.is_over {
+            st.idle_ones_leave();
+        }
+        st.entry += 1;
     }
 
     /// The time of the standard worker `own`, which sleeps, is over: it looks. (What the clock allows now is given out at the end of this
@@ -3005,18 +3038,31 @@ impl TaskManager {
             if v.is_null() {
                 // spec 010 FR107: one that hasn't begun may have, by an end that can be seen, and it runs then all the same. (The question
                 // for that comes first: once nothing is owed, the closure says whether it has.)
-                let owes = self.owes();
-                let mut its = lock_of(t);
-                v = (*t).m_value.load(Ordering::Acquire);
-                if owes && v.is_null() && !(*imp_of(t)).m_closure.load(Ordering::Acquire).is_null()
-                {
-                    drop(its);
-                    self.see_ends_through();
-                    its = lock_of(t);
+                let mut owes = self.owes();
+                let mut waits = slean_base::sync::Spinning::new();
+                loop {
+                    let its = lock_of(t);
                     v = (*t).m_value.load(Ordering::Acquire);
-                }
-                if v.is_null() {
-                    return Self::deactivate_task_core(its, t);
+                    if !v.is_null() {
+                        break;
+                    }
+                    let closure = &raw const (*imp_of(t)).m_closure;
+                    if core::mem::take(&mut owes) && !(*closure).load(Ordering::Acquire).is_null() {
+                        drop(its);
+                        self.see_ends_through();
+                        continue;
+                    }
+                    at(Stop::Dies);
+                    // Who begins it doesn't take its lock, so whether it does is asked in the step that takes the closure. This thread can tell
+                    // that the task before it has no value yet, and in Lean's runtime one that dies then never runs: so it goes on once that
+                    // one has its value.
+                    let takes = |c| (c != BEGINS).then_some(null_mut());
+                    let (ok, no) = (Ordering::AcqRel, Ordering::Acquire);
+                    if let Ok(c) = (*closure).try_update(ok, no, takes) {
+                        return Self::deactivate_task_core(its, t, c);
+                    }
+                    drop(its);
+                    waits.pause();
                 }
             }
             free_task(t);
@@ -3041,24 +3087,23 @@ impl TaskManager {
     }
 
     unsafe fn get_task_state(&'static self, t: *mut lean_task_object) -> u8 {
-        let mut waits = slean_base::sync::Spinning::new();
-        let mut state = || {
+        // SAFETY: a live task (the caller's); as `cancel`; the imp is there while the lock is held and the task has no value (T3).
+        let state = || unsafe {
+            let mut waits = slean_base::sync::Spinning::new();
             loop {
-                let closure = {
-                    let _its = lock_of(t);
-                    // SAFETY: as `cancel`; the imp is there while the lock is held and the task has no value (T3).
-                    let imp = unsafe { imp_of(t).as_ref() };
-                    match imp {
-                        None => return LEAN_TASK_STATE_FINISHED,
-                        Some(imp) => imp.m_closure.load(Ordering::Acquire),
-                    }
-                };
-                if closure.is_null() {
+                let its = lock_of(t);
+                let imp = imp_of(t);
+                if imp.is_null() {
+                    return LEAN_TASK_STATE_FINISHED;
+                }
+                let c = (*imp).m_closure.load(Ordering::Acquire);
+                if c.is_null() {
                     return LEAN_TASK_STATE_RUNNING;
                 }
-                if closure != BEGINS {
+                if c != BEGINS {
                     return LEAN_TASK_STATE_WAITING;
                 }
+                drop(its);
                 waits.pause();
             }
         };
@@ -3078,10 +3123,17 @@ impl TaskManager {
     /// waits for those, and the process's end ends them, as it ends a `lean` process's.
     fn shutdown(&'static self) -> bool {
         {
-            // (the end of this hold lets those go that sleep: [`TaskManager::gives_out`])
             let mut lock = Lock::new(self);
             self.shutting_down.store(true, Ordering::Relaxed);
             self.locked(&mut lock).is_over = true;
+            // spec 010 FR110: what the workers of Lean's runtime take now begins, and each of these tasks gets its thread, too: one that
+            // sleeps, at the end of this hold ([`TaskManager::gives_out`], which lets the others go), or a new one. None starts after that,
+            // and otherwise they come one after the other.
+            self.entry_ends(&mut lock);
+            let st = self.locked(&mut lock);
+            let missing = st.decided.len().saturating_sub(st.sleepers.len());
+            // SAFETY: T1: with the lock held.
+            (0..missing).all(|_| unsafe { self.starts_worker() });
         }
         if crate::session::left_over() {
             return false;
@@ -4250,40 +4302,54 @@ mod tests {
     use super::*;
     use slean_base::random::Random;
 
-    /// Where a thread is to be held up next ([`at`]), and whether one is.
-    static STOPS: Mutex<(Option<Stop>, bool)> = Mutex::new((None, false));
+    /// Where a thread is to be held up ([`at`]), and where one is.
+    static STOPS: Mutex<[Vec<Stop>; 2]> = Mutex::new([Vec::new(), Vec::new()]);
     static CHANGED: Condvar = Condvar::new();
 
     pub(super) fn held_up(place: Stop) {
         let mut stops = STOPS.lock().unwrap();
-        if stops.0 != Some(place) {
-            return;
+        if stops[0].contains(&place) {
+            stops[1].push(place);
+            CHANGED.notify_all();
+            while stops[0].contains(&place) {
+                stops = CHANGED.wait(stops).unwrap();
+            }
+            stops[1].retain(|&s| s != place);
         }
-        stops.1 = true;
-        CHANGED.notify_all();
-        while stops.0 == Some(place) {
-            stops = CHANGED.wait(stops).unwrap();
-        }
-        stops.1 = false;
     }
 
-    /// `meanwhile` runs while a thread is held up at `place`, which `gets_there` brings about; none is after it.
+    /// A thread is held up at this place, until it's dropped.
+    struct HeldUp(Stop);
+
+    impl HeldUp {
+        /// `gets_there` brings about that one comes there; none is there before.
+        fn at(place: Stop, gets_there: impl FnOnce()) -> HeldUp {
+            STOPS.lock().unwrap()[0].push(place);
+            let held = HeldUp(place);
+            gets_there();
+            let mut stops = STOPS.lock().unwrap();
+            while !stops[1].contains(&place) {
+                stops = CHANGED.wait(stops).unwrap();
+            }
+            held
+        }
+    }
+
+    impl Drop for HeldUp {
+        fn drop(&mut self) {
+            STOPS.lock().unwrap()[0].retain(|&s| s != self.0);
+            CHANGED.notify_all();
+        }
+    }
+
+    /// `meanwhile` runs while a thread is held up at `place`, which `gets_there` brings about.
     fn while_one_is_at<R>(
         place: Stop,
         gets_there: impl FnOnce(),
         meanwhile: impl FnOnce() -> R,
     ) -> R {
-        STOPS.lock().unwrap().0 = Some(place);
-        gets_there();
-        let mut stops = STOPS.lock().unwrap();
-        while !stops.1 {
-            stops = CHANGED.wait(stops).unwrap();
-        }
-        drop(stops);
-        let r = meanwhile();
-        STOPS.lock().unwrap().0 = None;
-        CHANGED.notify_all();
-        r
+        let _held = HeldUp::at(place, gets_there);
+        meanwhile()
     }
 
     /// Runs `body` as the test `name` alone in a process of its own: the task manager is the process's.
@@ -4568,6 +4634,74 @@ mod tests {
                     lean_dec(t);
                 }
                 assert_eq!(*ORDER.lock().unwrap(), ['a', 'b']);
+            },
+        );
+    }
+
+    /// spec 010 FR107: `t` is about to end, and `s`, a `sync` one after it, is about to begin with that, but `t` has no value yet. Whoever drops
+    /// `s` now drops it once `t` has ended, so `s` runs; or, as in Lean's runtime, before that, and then it never does. Not in between: `t` had
+    /// no value after the drop, and `s` ran. (It begins before anybody drops it, or while who does is about to take its closure.)
+    #[test]
+    fn who_drops_a_sync_task_that_begins_finds_the_one_before_it_ended() {
+        static GO: AtomicBool = AtomicBool::new(false);
+        static S_RAN: AtomicBool = AtomicBool::new(false);
+        alone(
+            "who_drops_a_sync_task_that_begins_finds_the_one_before_it_ended",
+            || {
+                lean_init_task_manager_using(1);
+                for begins_first in [true, false] {
+                    GO.store(false, Ordering::Release);
+                    S_RAN.store(false, Ordering::Release);
+                    let t = a_task(|| {
+                        until("it may end", || GO.load(Ordering::Acquire));
+                        1
+                    });
+                    let s = loop {
+                        let s = closure(|| {
+                            S_RAN.store(true, Ordering::Release);
+                            2
+                        });
+                        // SAFETY: a live task, used once more; the closure is taken; and the last reference to `s`, which never runs then.
+                        unsafe {
+                            lean_inc(t);
+                            let s = lean_task_map_core(s, t, 0, true, false);
+                            // (one that has the lock of `t` for its own, too, would hold that one up)
+                            if lock_index(lean_to_task(s)) != lock_index(lean_to_task(t)) {
+                                break s as usize;
+                            }
+                            lean_dec(s);
+                        }
+                    };
+                    let of_t = t as usize;
+                    // Whether `t` had its value by then.
+                    let drops = move || {
+                        // SAFETY: the last reference to `s`, and a live task `t`.
+                        unsafe {
+                            lean_dec(s as *mut lean_object);
+                            let v = &(*lean_to_task(of_t as *mut lean_object)).m_value;
+                            !v.load(Ordering::Acquire).is_null()
+                        }
+                    };
+                    let ends = || GO.store(true, Ordering::Release);
+                    let mut dropper = None;
+                    let mut starts = || dropper = Some(slean_base::thread::spawn(drops));
+                    let begins = if begins_first {
+                        let begins = HeldUp::at(Stop::Begins, ends);
+                        starts();
+                        begins
+                    } else {
+                        let _dies = HeldUp::at(Stop::Dies, starts);
+                        HeldUp::at(Stop::Begins, ends)
+                    };
+                    // (time to come to an end, for who wouldn't wait)
+                    std::thread::sleep(Duration::from_millis(100));
+                    drop(begins);
+                    let had_ended = dropper.expect("begun").join().unwrap();
+                    // SAFETY: an owned task.
+                    assert_eq!(lean_unbox(unsafe { lean_task_get_own(t) }), 1);
+                    std::thread::sleep(Duration::from_millis(50));
+                    assert_eq!(had_ended, S_RAN.load(Ordering::Acquire));
+                }
             },
         );
     }
