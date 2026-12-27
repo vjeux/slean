@@ -213,7 +213,7 @@ pub fn is_unfold_reducible_candidate_ref(env: &LeanEnvironment, decl_name: &Name
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible", lends = [0, 1], boxed
 )]
-pub(crate) fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
+pub fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
     ctx.check_reducible() && is_unfold_reducible_candidate_ref(ctx.env(), decl_name)
 }
 

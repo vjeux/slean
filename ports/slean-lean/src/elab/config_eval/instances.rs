@@ -961,7 +961,7 @@ pub fn inst_list(
 // runtime): their evaluators the Rust ones above, in closures that capture at most the
 // element instances' Lean values.
 
-mod inst_values {
+pub mod inst_values {
     use super::*;
     use lean_obj::closure::Closure;
     use lean_types::lean::elab::config_eval::types::{EvalExpr, EvalTerm};

@@ -81,7 +81,7 @@ fn discharge(d: &mut SimpM<'_>, dis: &Obj, e: Expr) -> Res<DischargeResult> {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm", lends = [1, 2], boxed
 )]
-fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<bool> {
+pub fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<bool> {
     if !perm {
         return Ok(true);
     }

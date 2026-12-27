@@ -33,5 +33,7 @@ slean-test-env = { path = "../../engines/slean-test-env" }
 # (`lean_cadical_solver_*`), which the binary links from slean-driver's slean-cadical.
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 slean-cadical = { path = "../../engines/slean-cadical" }
+# The C entries of slean-lean's ports, which its modules' initializers call (spec 016 FR7).
+slean-lean-capi = { path = "../slean-lean-capi" }
 # spec 015 FR73: a pack of core modules, read beside the lookups that tell their versions apart.
 slean-olean = { path = "../../engines/slean-olean" }

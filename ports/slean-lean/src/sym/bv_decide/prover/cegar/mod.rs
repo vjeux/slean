@@ -78,7 +78,7 @@ pub fn cegar_m_run<R>(
     "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.checkTermination",
     boxed
 )]
-fn check_termination(d: &mut CegarM<'_>) -> Res<()> {
+pub fn check_termination(d: &mut CegarM<'_>) -> Res<()> {
     use crate::core::rt::trace::MetaStack;
     crate::env::core_m_ops::check_system(d.meta_m_mut().inner_mut(), LString::new("bv_decide"))?;
     if basic::get_rounds(d).is_zero() {
@@ -108,7 +108,7 @@ fn configure_solver(d: &mut CegarM<'_>) {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.0.Lean.Meta.Tactic.BVDecide.cegarBlaster.cegarLoop", lends = [0], boxed
 )]
-fn cegar_loop(
+pub fn cegar_loop(
     l: &mut LemmaM<'_>,
     ctx: &TacticContext,
     goal: MVarId,

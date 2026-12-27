@@ -48,6 +48,7 @@ pub(crate) const SECOND_FEATURES: &[(&str, &str)] = &[("slean-rt-core", "memchec
 /// The crates that have no test (slean-start's is for Windows alone): a run of any other's that finds none fails.
 const NO_TESTS: &[&str] = &[
     "lean-glue",
+    "slean-lean-capi",
     "slean-leanexport",
     "slean-rt-static",
     "slean-shared",

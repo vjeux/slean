@@ -1898,7 +1898,7 @@ pub fn import_env_q(env: LeanEnvironment) -> LOption<LeanEnvironment> {
 /// `withoutModifyingEnv` alone, as in Lean: [`crate::env::monad_env::without_modifying_env`], which
 /// every port of one calls.
 #[lean_obj::lean_export("Lean.Environment.unlockAsync")]
-pub(in crate::env) fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
+pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
     env.with_async_ctx_q(LOption::from_option(None))
 }
 /// `Environment.constants env`: the kernel's (blocks on `checked`), for compiled code: a read of

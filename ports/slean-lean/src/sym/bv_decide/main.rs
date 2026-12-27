@@ -50,7 +50,7 @@ lean_obj::import! {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat", lends = [0, 1, 2], boxed
 )]
-fn bv_unsat(
+pub fn bv_unsat(
     gm: &mut GrindM<'_>,
     goal: &MVarId,
     hypotheses: &LArray<Hyp>,

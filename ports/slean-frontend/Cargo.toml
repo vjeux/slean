@@ -17,6 +17,8 @@ slean-ir = { path = "../../engines/slean-ir" }
 slean-ir-capi = { path = "../slean-ir-capi" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-lean = { path = "../slean-lean" }
+# Its ports' C entries (spec 016 FR8).
+slean-lean-capi = { path = "../slean-lean-capi" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 # perf-sat: Std code replaced by slean-sat (spec 002 DEC-14, spec 028).
 slean-sat-lean = { path = "../slean-sat-lean" }

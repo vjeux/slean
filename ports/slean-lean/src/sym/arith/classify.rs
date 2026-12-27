@@ -553,7 +553,7 @@ pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
 #[lean_obj::lean_export(
         "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go", lends = [0], boxed
     )]
-fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
+pub fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
     Ok(if let Some(id) = try_comm_ring_q(s, ty)? {
         ClassifyResult::comm_ring(id)
     } else if let Some(id) = try_non_comm_ring_q(s, ty)? {
@@ -572,7 +572,7 @@ fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
     "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.canonFn",
     boxed
 )]
-fn canon_fn(s: &mut SymM<'_>, f: Expr) -> Res<Expr> {
+pub fn canon_fn(s: &mut SymM<'_>, f: Expr) -> Res<Expr> {
     let f = crate::sym::canon::sym_canon(s, f)?;
     share_common(s, f)
 }

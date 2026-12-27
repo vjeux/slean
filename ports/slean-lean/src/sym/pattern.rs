@@ -1922,7 +1922,7 @@ pub fn mk_check_type_mask(pattern: &Expr, num_pattern_vars: usize) -> Vec<bool> 
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkProofInstInfoMapFor", lends = [0], boxed
 )]
-fn mk_proof_inst_info_map_for(
+pub fn mk_proof_inst_info_map_for(
     m: &mut MetaM<'_>,
     pattern: &Expr,
 ) -> Res<AssocList<Name, ProofInstInfo>> {

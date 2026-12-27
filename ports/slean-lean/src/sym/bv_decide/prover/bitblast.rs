@@ -48,7 +48,7 @@ names! {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl", lends = [0], boxed
 )]
-fn mk_aux_decl_core(
+pub fn mk_aux_decl_core(
     c: &mut lean_types::monad::CoreM<'_>,
     name: &Name,
     value: Expr,

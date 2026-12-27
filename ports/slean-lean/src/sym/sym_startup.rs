@@ -238,7 +238,7 @@ fn uniform_some(a: Obj) -> Obj {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.DSimp.Variant.0.Lean.Meta.Sym.DSimp.initFn._lam_1._@.Lean.Meta.Sym.DSimp.Variant.3815569538._hygCtx._hyg.2"
 )]
-fn insert_variant(map: Obj, entry: Obj) -> Obj {
+pub fn insert_variant(map: Obj, entry: Obj) -> Obj {
     use slean_rt::containers::HashMapExt as _;
     let fields = entry.ctor().expect("a variant entry is a constructor");
     let name = Name::cast_ref(fields.field(0)).clone();

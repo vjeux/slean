@@ -2,9 +2,9 @@
 # crate<TAB>path<TAB>name<TAB>kind<TAB>class<TAB>reason (xtask/src/global_state.rs says how items are found and keyed).
 # A key field may use `*` (any run of characters) to class a family; an exact line wins over a pattern.
 # class: immutable, session-scoped or subprocess-only, with a reason; TODO lines are still to class.
-lean-obj-macros	export::expand_module	__META_STEPS	static	immutable	a module's meta initializer's steps (spec 002 FR5), a constant table the macro expands into the binary
-lean-obj-macros	export::expand_module	__RUNTIME_STEPS	static	immutable	a module's runtime initializer's steps (spec 002 FR5), a constant table the macro expands into the binary
-lean-obj-macros	export::expand_module	module_init!	static	immutable	a module initializer's flag the macro expands into the binary, set by the pristine phase's initialization
+lean-abi	export::expand_module	__META_STEPS	static	immutable	a module's meta initializer's steps (spec 002 FR5), a constant table the macro expands into the binary
+lean-abi	export::expand_module	__RUNTIME_STEPS	static	immutable	a module's runtime initializer's steps (spec 002 FR5), a constant table the macro expands into the binary
+lean-abi	export::expand_module	module_init!	static	immutable	a module initializer's flag the macro expands into the binary, set by the pristine phase's initialization
 slean-base	fsgate	CLOSED	atomic	process	the install's file gate (spec 035), the process's machinery
 slean-base	fsgate	DIRS	lock	process	the directories the install's file gate holds, the process's machinery
 slean-base	fsgate	OPENED	lock	process	signals the install's file gate opening
@@ -146,23 +146,26 @@ lean-obj	states	OWN	thread-local	thread	whether slean's own code runs alone in t
 lean-obj	states	STUB	once	immutable	how an interpreter stub's address is told, registered at start-up: the same function whatever ran before
 lean-obj-macros	builtin::expand	#symbol	static	immutable	template: a BuiltinEntry, a constant
 lean-obj-macros	builtin::value_of	#global	static	immutable	template: the global of a constant of Lean's, which its module's initializer stores once, in the pristine phase
-lean-obj-macros	export::expand_module	#builtins	static	immutable	template: a BuiltinEntry, a constant
+lean-abi	export::expand_module	#builtins	static	immutable	template: a BuiltinEntry, a constant
 lean-obj-macros	derive::lean_config	DESC	static	immutable	derive template: a constant config descriptor
 lean-obj-macros	derive::lean_config	IND	static	immutable	derive template: a constant config descriptor
 lean-obj-macros	derive::lean_config_trivial	DESC	once	immutable	derive template: a config descriptor built once from constants
 lean-obj-macros	derive::lean_config_trivial	IND	static	immutable	derive template: a constant config descriptor
 lean-obj-macros	derive::to_expr::to_expr	C	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 lean-obj-macros	expand	__SLOT	static	immutable	a slot the macro expands into the binary (spec 016), filled once at start-up: the same whatever ran before
-lean-obj-macros	export::expand	__SLOT_TABLE	static	immutable	export! template: an empty constant table
-lean-obj-macros	export::expand	__SLOT_TABLES	static	immutable	export! template: a constant table of the modules' slot tables
-lean-obj-macros	export::expand_module	#globals	static-mut	immutable	lean_module_init!/export! template: the C slots of builtin modules' globals, stored by their initializers in the pristine phase (a cell one holds is FR3's)
-lean-obj-macros	export::expand_module	#scalar_names	static-mut	immutable	lean_module_init!/export! template: builtin modules' scalar globals, stored by their initializers in the pristine phase
-lean-obj-macros	export::expand_module	__SLOT_TABLE	static	immutable	export! template: an empty constant table
-lean-obj-macros	lean_export::expand	lean_export_entry!	static	immutable	template: a link-section ExportEntry, a constant
-lean-obj-macros	lean_export::expand_constant	#symbol	static-mut	immutable	#[lean_export] template: a builtin constant's C global, stored once by its forcer during its module's initialization
-lean-obj-macros	lean_export::expand_constant	__GLOBAL	static	immutable	#[lean_export] template: a constant descriptor (symbol, module, slot, forcer)
-lean-obj-macros	lean_export::expand_constant	__SAVED	static-mut	immutable	#[lean_export] template: the forcer's computed constant, stored once during its module's initialization
-lean-obj-macros	lean_export::expand_constant	lean_export_entry!	static	immutable	template: a link-section ExportEntry, a constant
+lean-abi	export::expand	__SLOT_TABLE	static	immutable	export! template: an empty constant table
+lean-abi	export::expand	__SLOT_TABLES	static	immutable	export! template: a constant table of the modules' slot tables
+lean-abi	export::expand_module	#globals	static-mut	immutable	lean_module_init!/export! template: the C slots of builtin modules' globals, stored by their initializers in the pristine phase (a cell one holds is FR3's)
+lean-abi	export::expand_module	#scalar_names	static-mut	immutable	lean_module_init!/export! template: builtin modules' scalar globals, stored by their initializers in the pristine phase
+lean-abi	export::expand_module	__SLOT_TABLE	static	immutable	export! template: an empty constant table
+lean-abi	lean_export::glue	lean_export_entry!	static	immutable	template: a link-section ExportEntry, a constant
+lean-abi	lean_export::constant	#symbol	static-mut	immutable	#[lean_export] template: a builtin constant's C global, stored once by its forcer during its module's initialization
+lean-abi	lean_export::constant	__GLOBAL	static	immutable	#[lean_export] template: a constant descriptor (symbol, module, slot, forcer)
+lean-abi	lean_export::constant	__SAVED	static-mut	immutable	#[lean_export] template: the forcer's computed constant, stored once during its module's initialization
+lean-abi	lean_export::constant	lean_export_entry!	static	immutable	template: a link-section ExportEntry, a constant
+lean-abi	scan	CRATE_MACROS	lock	subprocess-only	while slean is built, never in slean (xtask, a build script): in which file a crate has each of its macros
+lean-abi	scan	MACROS_OF_FILE	thread-local	thread	while slean is built, never in slean: the macros that this thread has parsed, by their file
+lean-abi	scan::deep	POOL	once	subprocess-only	while slean is built, never in slean: threads with a deep stack
 lean-types	derive_expr::LString::to_type_expr	TYPE	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 lean-types	derive_via	INSTS	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the type parameters' instances of the derived calls
 lean-types	init::tactics::ConstructorConfigCfg::config_desc	DESC	static	immutable	a link-section marker, entry or descriptor: a constant

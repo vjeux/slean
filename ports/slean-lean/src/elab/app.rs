@@ -2338,7 +2338,7 @@ pub fn annotate_if_rec(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result<Expr> 
     range = "1492:25-1495:90",
     selection = "1492:29-1492:36"
 )]
-#[lean_obj::lean_export("Lean.Elab.Term.elabApp", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("Lean.Elab.Term.elabApp", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_app(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2362,7 +2362,7 @@ pub fn elab_app(
 
 /// `elabAtom`: an identifier, field access, dotted identifier, ... as an application without
 /// arguments.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAtom", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAtom", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_atom(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2543,7 +2543,7 @@ pub fn consume_implicits(
 
 /// `resolveLValLoop lval e eType hasArgs`: the field resolved on `e`'s type, unfolding the type's
 /// head definition while resolution fails.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValLoop", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValLoop", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resolve_lval_loop(
     m: &mut TermM<'_>,
     lval: LVal,
@@ -2594,7 +2594,7 @@ pub fn resolve_lval_loop(
 }
 
 /// `resolveLVal e lval hasArgs`.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLVal", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLVal", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resolve_lval(
     m: &mut TermM<'_>,
     e: Expr,
@@ -2706,7 +2706,7 @@ fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result
 /// `elabAppLValsAux.loop namedArgs args expectedType? explicit ellipsis f lvals`: the field
 /// accesses applied one by one, then the arguments.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux.loop", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLValsAux.loop", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_app_lvals_aux_loop(
     m: &mut TermM<'_>,
     named_args: LArray<NamedArg>,
@@ -2989,7 +2989,7 @@ pub fn elab_app_lvals_aux(
 
 /// `elabAppLVals f lvals namedArgs args expectedType? explicit ellipsis`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLVals", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppLVals", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_app_lvals(
     m: &mut TermM<'_>,
     f: Expr,
@@ -3034,7 +3034,7 @@ pub fn elab_explicit_univs(
 /// acc forceTermInfo`: one `observing` candidate per resolution of the function's name, its
 /// trailing name components turned into field accesses.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_app_fn_resolutions(
     m: &mut TermM<'_>,
     f_ref: Syntax,
@@ -3258,7 +3258,7 @@ fn is_mvar_expr(e: &Expr) -> bool {
 /// `elabAppFnId fIdent fExplicitUnivs lvals namedArgs args expectedType? explicit ellipsis
 /// overloaded acc`: the candidates for an identifier in function position, one per resolution.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_app_fn_id(
     m: &mut TermM<'_>,
     f_ident: Syntax,
@@ -3404,7 +3404,7 @@ pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Ob
     range = "1511:30-1517:50",
     selection = "1511:34-1511:46"
 )]
-#[lean_obj::lean_export("Lean.Elab.Term.elabExplicit", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("Lean.Elab.Term.elabExplicit", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_explicit(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -3825,7 +3825,7 @@ pub fn add_lval_arg_throw_unusable_parameter(
 /// `elabAppAux f namedArgs args ellipsis expectedType?` (private in Lean): the application
 /// elaborated; with several successful interpretations, an ambiguity error (their info trees kept
 /// under a choice node), with none, the merged failures.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppAux", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppAux", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_app_aux(
     m: &mut TermM<'_>,
     f: lean_types::init::prelude::Syntax,
@@ -4234,7 +4234,7 @@ pub fn elab_app_args_elab_as_elim_q(
 /// `resolveLValAux e eType lval` (private in Lean): how the field notation `lval` applies to `e
 /// : eType` (a projection function or index, a namespace function, or a local recursive
 /// call), or the error explaining why it does not.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resolve_lval_aux(
     m: &mut TermM<'_>,
     e: Expr,
@@ -4780,7 +4780,7 @@ pub fn synthesize_pending_and_normalize_fun_type(m: &mut ElabAppArgsM<'_>) -> Re
     range = "1504:30-1509:34",
     selection = "1504:34-1504:46"
 )]
-#[lean_obj::lean_export("Lean.Elab.Term.elabPipeProj", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("Lean.Elab.Term.elabPipeProj", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_pipe_proj(
     m: &mut TermM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -5206,7 +5206,7 @@ pub fn throw_invalid_named_arg(
 
 /// `resolveDottedIdentFn.throwNoExpectedType id` (private in Lean): the "expected type of `.id`
 /// could not be determined" error, with the constants named `id` as suggestions.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType", erased = [1], boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType", erased = [1], boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resolve_dotted_ident_fn_throw_no_expected_type(
     m: &mut TermM<'_>,
     id: Name,
@@ -5597,7 +5597,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
 /// `resolveDottedIdentFn idRef id explicitUnivs expectedType?` (private in Lean): the candidates
 /// for `.id`, resolved in the namespace of the expected type's head (under its binders; the
 /// resolution loop `go` stays compiled), with deprecation checks left to the caller.
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resolve_dotted_ident_fn(
     m: &mut TermM<'_>,
     id_ref: lean_types::init::prelude::Syntax,
@@ -5883,7 +5883,7 @@ pub fn add_lval_arg(
 /// type, unfolding that type while resolution fails (the earlier failures logged when none is
 /// left).
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.go", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.go", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resolve_dotted_ident_fn_go(
     m: &mut TermM<'_>,
     id: Name,
@@ -6619,7 +6619,7 @@ fn elab_app_fn_case(f: &Syntax) -> AppFnCase {
 /// Lean): the candidates for the function `f` (one per alternative of a choice node and per
 /// resolution of a name), each an `observing` result pushed on `acc`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn elab_app_fn(
     m: &mut TermM<'_>,
     f: Syntax,

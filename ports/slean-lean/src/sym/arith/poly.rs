@@ -326,7 +326,7 @@ pub fn mon_to_expr(m: &Mon) -> Expr {
 /// `Poly.toExpr.goTerm k m`: `m` or `k * m`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Arith.Poly.0.Lean.Grind.CommRing.Poly.toExpr.goTerm", lends = [0, 1])]
-fn term_to_expr(k: &Int, m: &Mon) -> Expr {
+pub fn term_to_expr(k: &Int, m: &Mon) -> Expr {
     if *k == int(1) {
         mon_to_expr(m)
     } else {

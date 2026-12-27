@@ -435,7 +435,7 @@ pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.isUnfoldEqn", lends = [0, 1], boxed
 )]
-fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
+pub fn is_unfold_eqn(m: &mut MetaM<'_>, decl_name: &Name, eqn: &Name) -> Res<bool> {
     let info = crate::core::rt::monad_env::get_const_info(m, eqn.clone())?;
     let ty = crate::data::vocab::declaration::to_constant_val(&info)
         .r#type()

@@ -20,8 +20,8 @@ use lean_types::prelude::*;
 use slean_rt::containers::key::Key;
 
 pub(crate) mod fun_decl_info;
-pub(crate) mod lean_api;
-mod main;
+pub mod lean_api;
+pub mod main;
 pub use main::decl_simp;
 
 type Res<T> = Result<T, Exception>;

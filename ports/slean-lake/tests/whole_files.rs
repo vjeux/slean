@@ -1,8 +1,9 @@
 //! spec 017 FR77: what slean's Lake writes into its cache, and restores from it, is there whole or not at all. On slean-rt
 //! alone.
 
-// The C entries of Lean's CaDiCaL bindings, which the binary links from slean-cadical.
+// The C entries of Lean's CaDiCaL bindings, which the binary links from slean-cadical, and those of slean-lean's functions.
 use slean_cadical as _;
+use slean_lean_capi as _;
 
 use lean_obj::{LByteArray, LString, Value as _};
 use lean_types::ByteArray;

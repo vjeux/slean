@@ -53,4 +53,5 @@ lean-types = { path = "../../ports/lean-types" }
 slean-term = { path = "../slean-term" }
 # The Expr data test checks slean-lean's computed-field overrides (tests/expr_data.rs).
 slean-lean = { path = "../../ports/slean-lean" }
+slean-lean-capi = { path = "../../ports/slean-lean-capi" }
 slean-leanobj = { path = "../../ports/slean-leanobj" }

@@ -96,7 +96,6 @@ mod lsp_replay;
 mod lsp_wait;
 mod macho;
 mod mathlib_edits;
-mod mbe;
 mod merge_lines;
 mod module_ab;
 mod module_init;

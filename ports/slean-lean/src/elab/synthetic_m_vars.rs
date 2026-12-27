@@ -540,7 +540,7 @@ pub fn synthesize_using_default(m: &mut TermM<'_>) -> TermResult<bool> {
 
 /// `resumeElabTerm stx expectedType? errToSorry`: `stx` elaborated again (without catching
 /// postponement), turning errors into `sorry` only if both the context and `errToSorry` allow it.
-#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm", boxed, given(error = ErrorIs::Read))]
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm", boxed, given(error = slean_lean::elab::term::term_elab_m::ErrorIs::Read))]
 pub fn resume_elab_term(
     m: &mut TermM<'_>,
     stx: Syntax,

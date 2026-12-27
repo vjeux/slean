@@ -55,7 +55,7 @@ Every export needs one unsafe frame, where C hands Rust raw pointers. That frame
 
 ### Tier-1 crates
 
-These are the only crates that may hold `unsafe` code. Every other crate says `#![forbid(unsafe_code)]` at its root, except the generated glue crate (`lean-glue`), whose files only invoke tier-1 macros. The list lives in `TIER1` (xtask/src/unsafe_report.rs), and a crate joins it by review; counts of `unsafe` blocks are reported (`cargo xtask unsafe-report`), not capped (spec 003 DEC-7). `cargo xtask unsafe-report --check` runs in CI and enforces two things: every block has a `SAFETY:` comment, and this list names exactly the crates of `TIER1`.
+These are the only crates that may hold `unsafe` code. Every other crate says `#![forbid(unsafe_code)]` at its root, except the glue crates: `lean-glue`, whose files only invoke tier-1 macros, and `slean-lean-capi`, whose C entries are written by what expands `#[lean_export]`, from slean-lean's attributes (spec 016 FR19). The list lives in `TIER1` (xtask/src/unsafe_report.rs), and a crate joins it by review; counts of `unsafe` blocks are reported (`cargo xtask unsafe-report`), not capped (spec 003 DEC-7). `cargo xtask unsafe-report --check` runs in CI and enforces two things: every block has a `SAFETY:` comment, and this list names exactly the crates of `TIER1`.
 
 <!-- tier1-crates:begin -->
 | Crate | Its `unsafe` |

@@ -66,7 +66,7 @@ pub fn get_bool_q(o: &Options, k: &Name) -> Option<bool> {
 /// `Options.getBool o k defVal`: a set Boolean option, else `defVal`. For compiled code, which calls it by name: a port
 /// reads an option with [`get`].
 #[lean_obj::lean_export("Lean.Options.getBool", boxed)]
-fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
+pub fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {
         Some(DataValueView::OfBool { v }) => v,
         _ => def_val,
@@ -148,7 +148,7 @@ pub fn option_get_obj(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Ob
 /// `Option.get opts opt`, over any view of the value (spec 016: callers hold typed views,
 /// the export glue instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.Option.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed, types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "&lean_types::lean::data::options::Option<lean_obj::Obj>"))]
-fn option_get<T: Value>(
+pub fn option_get<T: Value>(
     inst: lean_types::lean::data::kv_map::Value<T>,
     opts: &Options,
     opt: &LeanOption<T>,
@@ -478,7 +478,7 @@ pub fn option_register(
     symbol = "lean_options_get_bool",
     boxed
 )]
-fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
+pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
     get_bool(&opts, &name, def_value)
 }
 /// `Option.updateBool opts name val` (exported to C).

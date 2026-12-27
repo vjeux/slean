@@ -189,7 +189,7 @@ pub fn mk_congr_arg(s: &mut SymM<'_>, e: &Expr, f: &Expr, a: &Expr, ar: &SResult
 /// `mkCongrFun e f a f' hf done contextDependent` (private, `e = f a`): `congrFun hf a`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.mkCongrFun", erased = [5], lends = [0, 1, 2, 3, 4], boxed, red_arg(x0, x1, x2, x3, x4, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-fn mk_congr_fun(
+pub fn mk_congr_fun(
     s: &mut SymM<'_>,
     e: &Expr,
     f: &Expr,
@@ -324,7 +324,7 @@ pub fn propagate_over_applied(
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.whnfToForall", lends = [0], boxed
 )]
-fn whnf_to_forall(s: &mut SymM<'_>, ty: &Expr) -> Res<Expr> {
+pub fn whnf_to_forall(s: &mut SymM<'_>, ty: &Expr) -> Res<Expr> {
     if ty.is_forall() {
         return Ok(ty.clone());
     }
@@ -604,7 +604,7 @@ fn arg_kind(kinds: &LArray<Boxed<CongrArgKind>>, i: usize) -> CongrArgKind {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm", lends = [0, 1], boxed
 )]
-fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<SResult> {
+pub fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<SResult> {
     let arg_kinds = thm.arg_kinds().clone();
     let n = arg_kinds.len();
     let num_args = e.get_app_num_args();

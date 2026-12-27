@@ -24,7 +24,7 @@ names! {
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
 /// running binary when it exists, else `cadical` from the `PATH`.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.TacticContext.0.Lean.Meta.Tactic.BVDecide.TacticContext.new.determineSolver", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
+pub fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
     let opts = crate::env::core_m_ops::checked_options(c.ctx());
     let solver = crate::lean_globals::lean::meta::tactic::bv_decide::attr::SOLVER.get();
     let option = crate::data::data::options::get(&opts, solver);

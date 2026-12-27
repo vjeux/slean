@@ -46,7 +46,7 @@ fn is_nat_add_succ_q(e: &Expr) -> Option<(Expr, Nat)> {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero", lends = [0], boxed
 )]
-fn is_nat_zero(e: &Expr) -> bool {
+pub fn is_nat_zero(e: &Expr) -> bool {
     get_nat_value(e).is_some_and(|n| n.is_zero())
 }
 

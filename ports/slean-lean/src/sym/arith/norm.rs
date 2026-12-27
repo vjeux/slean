@@ -1428,7 +1428,7 @@ pub fn mk_inv_atoms_ok(
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.renameMon", lends = [0], boxed
 )]
-fn rename_mon(
+pub fn rename_mon(
     m: &Mon,
     f: &lean_types::lean::meta::tactic::grind::var_rename::VarRename,
     commutative: bool,

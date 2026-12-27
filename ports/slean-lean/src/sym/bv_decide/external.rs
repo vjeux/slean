@@ -623,7 +623,7 @@ pub fn entry_run_interruptible_lam_1(h: &lean_obj::Obj) -> lean_obj::Obj {
     world,
     boxed
 )]
-fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
+pub fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::prelude::{Except, ExceptApi};
     // `(child.stdout.readToEnd).toBaseIO`: the read's outcome as an `Except`, returned as is (a
     // `BaseIO` action returns its value, no `EST.Out`; what `IO.asTask` hands `BaseIO.asTask`).
