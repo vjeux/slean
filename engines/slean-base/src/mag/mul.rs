@@ -72,6 +72,8 @@ fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
 #[inline(always)]
 pub(super) fn of_one_length(r: &mut [u64], a: &[u64], b: &[u64]) {
     match core::ptr::eq(a, b) {
+        // (up to twelve limbs by hand, as `write_short_product` has them)
+        true if few_squared(r, a) => {}
         true => square(r, a),
         false => school(r, a, b),
     }
