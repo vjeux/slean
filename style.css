@@ -48,8 +48,10 @@ h2{font-size:1.75rem;letter-spacing:-.034em;margin-bottom:.65rem}
 .grid>div>*+*{margin-top:.8rem}
 .line{display:flex;background:var(--ink);color:#fff}
 .line+.line{margin-top:.4rem!important}
-.line pre{flex:1;min-width:0;overflow-x:auto;padding:.7em .9em;scrollbar-width:thin;scrollbar-color:#fff6 transparent;font:600 1rem/1.35 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.005em}
-.line button{border:0;padding:0 .8em;min-width:5em;background:var(--blue);color:#fff;font:690 1rem/1 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;cursor:pointer}
+/* (A command that is longer than its line goes on below, whole: it is there to be read and copied.) */
+.line span{display:inline-block;max-width:100%}
+.line pre{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:.7em .8em;font:600 min(1rem,3.55vw)/1.4 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.005em}
+.line button{border:0;padding:0 .7em;min-width:4.4em;background:var(--blue);color:#fff;font:690 1rem/1 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;cursor:pointer}
 .line button:hover{text-decoration:underline;text-underline-offset:.16em}
 .versions{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:.3rem;color:var(--blue);font-size:min(1.6rem,7.8vw);line-height:1.2;font-weight:660;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 footer .url{display:block;border-top:1px solid var(--rule);padding-block:1.4rem 3rem;font-size:min(1.5rem,7.5vw)}
