@@ -13,8 +13,8 @@
 //! A product takes its room once: each step works in the result and in scratch that its caller gives.
 
 use super::toom::{
-    LESS, MINUS, combined, exact, sign, toom32, toom32_room, toom42, toom44, toom44_room, toom66,
-    toom66_room,
+    LESS, MINUS, combined, exact, sign, toom32, toom32_room, toom42, toom43, toom44, toom44_room,
+    toom66, toom66_room,
 };
 use super::{add_at, add_to, difference, ntt, sub_from, sum};
 
@@ -35,12 +35,21 @@ const TOOM4: usize = 220;
 const TOOM4_SQUARE: usize = 350;
 
 /// From this many limbs of the shorter number on, a product of a number in three parts by one in two ([`toom32`]) is taken where the shorter one has at least
-/// 58% of the longer one's limbs and at most two of its thirds (measured: from 58% on Toom-3/2 takes 0.3 to 13% less time than Karatsuba's way at every
+/// 58% of the longer one's limbs and at most two of its thirds (measured: from 58% on Toom-3/2 takes 0.2 to 13% less time than Karatsuba's way at every
 /// length from here; at 51 to 56%, at 100 to 120 limbs, up to 4% more).
 const TOOM32: usize = 40;
 
+/// From this many limbs of the shorter number on, a product of a number in four parts by one in three ([`toom43`]) is taken where the shorter one has more
+/// than two of the longer one's thirds and at most three of its quarters (measured: from here on Toom-4/3 takes 1 to 18% less time than Toom-3 at every
+/// length tried, to 1,400; below 200 limbs of the longer number Toom-3 is up to 2% faster at some lengths).
+const TOOM43: usize = 140;
+
+// (Toom-4/3's room, five products of a quarter's length and one more, is less than Toom-3's, which `scratch` counts from Toom-3's limit on: so that
+// it does for Toom-4/3 too, its limit is not below it)
+const _: () = assert!(TOOM43 >= TOOM3);
+
 /// From this many limbs of the shorter number on, a product is Toom and Cook's in six pieces ([`toom66`]), and a square (measured: below, Toom-4 is up to
-/// 5% faster; from here on Toom-6 is 2 to 7% faster for products, and as fast for squares).
+/// 5% faster; from here on Toom-6 is 2 to 6% faster for products, and as fast for squares, Toom-6 against Toom-4 called directly).
 const TOOM6: usize = 900;
 const TOOM6_SQUARE: usize = 900;
 
@@ -458,6 +467,8 @@ pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
         }
     } else if m >= TOOM32 && 50 * m >= 29 * n && m <= 2 * n.div_ceil(3) {
         toom32(r, a, b, t);
+    } else if m >= TOOM43 && m > 2 * n.div_ceil(3) && m <= 3 * n.div_ceil(4) {
+        toom43(r, a, b, t);
     } else if m < if same { TOOM3_SQUARE } else { TOOM3 } || m <= 2 * n.div_ceil(3) {
         karatsuba(r, a, b, t);
     } else if m < if same { TOOM4_SQUARE } else { TOOM4 } || m <= 3 * n.div_ceil(4) {
@@ -680,6 +691,8 @@ mod tests {
             6 * TOOM6 / 5,
             TOOM32,
             2 * TOOM32,
+            TOOM43,
+            3 * TOOM43 / 2,
         ];
         let mut lengths: Vec<usize> = (1..=8).chain([13, 350, 694, 1000]).collect();
         lengths.extend(edges.iter().flat_map(|&n| n - 2..=n + 2));
@@ -691,6 +704,8 @@ mod tests {
                 (5 * n.div_ceil(6)).min(n),
                 (29 * n).div_ceil(50),
                 (29 * n).div_ceil(50) - 1,
+                (3 * n.div_ceil(4)).min(n),
+                (2 * n.div_ceil(3) + 1).min(n),
                 (3 * n.div_ceil(4) + 1).min(n),
                 (3 * n.div_ceil(4)).min(n),
                 (2 * n.div_ceil(3) + 1).min(n),
@@ -742,11 +757,14 @@ mod tests {
 
     /// spec 010 FR2: a product is right over room that held other numbers, as it is inside another product: each way writes every limb of it, beside
     /// the shapes where the way changes (Toom-6 for a shorter number of more than five sixths, Toom-4 of more than three quarters, Toom-3 of more than two
-    /// thirds, Toom-3/2 from 58% to two thirds, Toom-4/2 from its limit on), and squares.
+    /// thirds, Toom-4/3 to three quarters, Toom-3/2 from 58% to two thirds, Toom-4/2 from its limit on), and squares.
     #[test]
     fn products_over_room_that_held_numbers() {
         let mut rng = Random::new(0x6c1b_9f02_77d4_3a85);
         let mut shapes = vec![
+            (200, 3 * 200usize.div_ceil(4)),
+            (210, TOOM43),
+            (210, 2 * 210usize.div_ceil(3) + 1),
             (100, 58),
             (100, 57),
             (150, 2 * 150usize.div_ceil(3)),

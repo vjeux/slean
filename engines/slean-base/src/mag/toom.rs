@@ -274,6 +274,91 @@ fn interpolate32(r: &mut [u64], k: usize, v1: &mut [u64], vm1: &mut [u64], below
     add_at(r, 2 * k, v1);
 }
 
+/// [`multiply`] by the products of the values at 0, 1, −1, 2, −2 and ∞ of `a`'s polynomial in four parts and `b`'s in three (Bodrato and Zanoni's
+/// Toom-3.5, the points of their section 7.3), for an `a` of more than three and at most four quarters `k` and a `b` of more than two and at most three,
+/// and scratch for the products at four points and `b`'s values (five rooms of `2k + 2` limbs: fewer than Toom-3's at the same length) and for theirs.
+pub(super) fn toom43(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let k = a.len().div_ceil(4);
+    let w = 2 * k + 2;
+    let (v2, t) = t.split_at_mut(w);
+    let (vm2, t) = t.split_at_mut(w);
+    let (v1, t) = t.split_at_mut(w);
+    let (vm1, t) = t.split_at_mut(w);
+    let (values_b, t) = t.split_at_mut(w);
+    let x = quarters(a, k);
+    let (b0, rest) = b.split_at(k);
+    let (b1, b2) = rest.split_at(k);
+    let below = {
+        // `a`'s values in the room of the result, `b`'s in scratch, two points at a time
+        let (one, rest) = r.split_at_mut(k + 1);
+        let other = &mut rest[..k + 1];
+        let (one_b, other_b) = values_b.split_at_mut(k + 1);
+        let sign = at_one(one, other, x);
+        let below1 = sign != at_one(one_b, other_b, [b0, b1, b2, &[]]);
+        multiply(v1, one, one_b, t);
+        multiply(vm1, other, other_b, t);
+        // at 2 and −2: the even parts at 4, and the odd ones, then their sum and difference
+        horner::<2>(one, &[x[2], x[0]]);
+        horner::<2>(other, &[x[3], x[1]]);
+        let sign = pair::<0, 1, 1>(one, other);
+        horner::<2>(one_b, &[b2, b0]);
+        horner::<2>(other_b, &[b1]);
+        let below2 = sign != pair::<0, 1, 1>(one_b, other_b);
+        multiply(v2, one, one_b, t);
+        multiply(vm2, other, other_b, t);
+        [below2, below1]
+    };
+    let (c0, high) = r.split_at_mut(2 * k);
+    let (gap, c5) = high.split_at_mut(3 * k);
+    multiply(c0, x[0], b0, t);
+    match x[3].len() >= b2.len() {
+        true => multiply(c5, x[3], b2, t),
+        false => multiply(c5, b2, x[3], t),
+    }
+    gap.fill(0);
+    interpolate43(r, k, [v2, vm2, v1, vm1], below);
+}
+
+/// The product's coefficients `c1` to `c4` from its values at 2, −2, 1 and −1 (at the negative points their absolute values, with whether they're below
+/// 0), and those at 0 and ∞ in their places in `r` (the limbs between them 0); and `r` the product. Bodrato and Zanoni's sequence for Toom-3.5 (their
+/// section 7.3), in an order that keeps every value that is halved or divided above 0.
+fn interpolate43(r: &mut [u64], k: usize, values: [&mut [u64]; 4], below: [bool; 2]) {
+    let [v2, vm2, v1, vm1] = values;
+    {
+        let (c0, high) = r.split_at(2 * k);
+        let c5 = &high[3 * k..];
+        // the differences of the pairs, twice the odd parts
+        if below[0] {
+            add_to(vm2, v2);
+        } else {
+            combined::<0, 0, LESS>(vm2, v2);
+        }
+        if below[1] {
+            add_to(vm1, v1);
+        } else {
+            combined::<0, 0, LESS>(vm1, v1);
+        }
+        sub_from(v2, c0);
+        exact::<1, 1>(vm2);
+        sub_from(v2, vm2);
+        sub_from(v1, c0);
+        exact::<1, 1>(vm1);
+        combined::<0, 1, MINUS>(vm2, vm1);
+        exact::<1, 3>(vm2);
+        sub_from(v1, vm1);
+        combined::<0, 2, MINUS>(vm2, c5);
+        combined::<0, 2, MINUS>(v2, v1);
+        exact::<2, 3>(v2);
+        sub_from(vm1, vm2);
+        sub_from(vm2, c5);
+        sub_from(v1, v2);
+    }
+    add_at(r, k, vm1);
+    add_at(r, 2 * k, v1);
+    add_at(r, 3 * k, vm2);
+    add_at(r, 4 * k, v2);
+}
+
 /// How much scratch [`toom44`] takes for itself, for a longer number of `n` limbs: the products at five points.
 pub(super) fn toom44_room(n: usize) -> usize {
     5 * (2 * n.div_ceil(4) + 2)
