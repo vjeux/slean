@@ -31,7 +31,10 @@
      the version, here and in the three lines to copy; the four rows, the fastest first (a bar's length follows from --times, its speedup);
      the numbers of builds and projects below them; and the Lean versions, once there are others. -->
 <header>
-  <h1>slean <strong>1.24.0</strong></h1>
+  <div class="lockup">
+    <h1>slean <strong>1.24.0</strong></h1>
+    <a class="github" href="https://github.com/vjeux/slean" aria-label="slean on GitHub" title="slean on GitHub"><img src="assets/github-mark.svg" width="24" height="24" alt=""></a>
+  </div>
   <p>A faster, drop-in Lean 4 toolchain across every version — it just works.</p>
   <img src="assets/logo.svg" alt="slean logo" width="498" height="610">
 </header>
@@ -50,7 +53,6 @@
     <h2>A drop-in replacement</h2>
     <p><strong>slean behaves the exact same way as Lean, but faster.</strong> Each release is checked against official Lean using Lean’s own tests.</p>
     <p>See the <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">known differences</a>. If anything else behaves differently, please <a href="https://github.com/vjeux/slean/issues">report it as a bug</a>.</p>
-    <p>slean usually takes more memory than Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>.</p>
   </section>
 
   <section class="try">
@@ -103,7 +105,7 @@
     <h2>What makes slean faster</h2>
     <ol>
       <li><strong>One process for many files.</strong> Lean starts a process per file. On Linux, most files in a build share one process, so common imports load once.</li>
-      <li><strong>Imports on demand.</strong> On most Linux systems, slean loads types, values and proofs from Mathlib only when it needs them.</li>
+      <li><strong>Imports on demand.</strong> On x86-64 Linux with ext4, XFS or btrfs, slean loads types, values and proofs from Mathlib only when it needs them.</li>
       <li><strong>A core rewritten in Rust.</strong> Type checking, instance search and tactics like <code>simp</code>, <code>grind</code> and <code>omega</code> use compact terms that store identical parts only once.</li>
       <li><strong>Parallel proof checking.</strong> The kernel evaluates terms instead of rewriting them step by step. It can check several theorems in the same file at once.</li>
       <li><strong>Just-in-time compilation.</strong> As your project’s tactics and macros run, slean compiles the ones you use often to machine code.</li>
@@ -111,7 +113,7 @@
   </section>
   <section class="safety">
     <h2>Module files are data</h2>
-    <p>slean reads compiled modules, local caches and downloaded packages as data. It never runs machine code from those files.</p>
+    <p>slean reads compiled modules, its own caches and the prebuilt Mathlib it downloads as data. It never runs machine code from those files.</p>
     <p>Lean’s <code>.olean</code> files contain raw memory addresses. slean checks their structure before using them. Its own <code>.slean</code> files contain no addresses.</p>
     <p><strong>This isn’t a sandbox.</strong> As with Lean, building a project still runs the project’s own code with your permissions.</p>
     <p><a href="https://github.com/vjeux/slean/blob/main/SECURITY.md">Security details</a></p>
