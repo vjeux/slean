@@ -8,7 +8,7 @@ use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use slean_rt::containers::{HashMapExt, HashSetExt, PersistentHashMapExt, PersistentHashSetExt};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
@@ -120,6 +120,33 @@ fn persistent_hash_map_matches_a_model() {
         }
         let emptied = want.iter().fold(m, |m, (k, _)| m.erase(&key(*k)));
         assert!(emptied.is_empty());
+    }
+}
+
+/// spec 027 FR78: a key that a map doesn't have, put in without a comparison, gives the map that `insert` gives, node for node: with keys
+/// whose hashes agree and tries that are deep, in a map that's shared and in one that isn't.
+#[test]
+fn a_new_key_goes_in_as_insert_puts_it() {
+    for seed in 0..20 {
+        let mut m = PersistentHashMap::<K, LString>::empty();
+        let mut n = PersistentHashMap::<K, LString>::empty();
+        let mut there = BTreeSet::new();
+        for (insert, k, v) in ops(seed, 600, 400) {
+            if !insert {
+                (m, n) = (m.erase(&key(k)), n.erase(&key(k)));
+                there.remove(&k);
+                continue;
+            }
+            if !there.insert(k) {
+                continue;
+            }
+            let shared = (v % 3 == 0).then(|| n.clone());
+            (m, n) = (m.insert(key(k), val(v)), n.insert_new(key(k), val(v)));
+            let same = lean_obj::graph::Walk::new(1 << 20).same(m.as_obj(), n.as_obj());
+            assert!(same, "seed {seed}: {k} with {} others", there.len() - 1);
+            drop(shared);
+        }
+        assert_eq!(phash_contents(&m), phash_contents(&n));
     }
 }
 
