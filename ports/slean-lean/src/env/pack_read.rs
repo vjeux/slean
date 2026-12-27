@@ -351,7 +351,7 @@ impl Drop for Reading {
 
 /// The deferred entries whose array is `entries`, not built yet; `None` for any other array.
 fn unbuilt(entries: &LArray<Obj>) -> Option<Arc<Deferred>> {
-    if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) || entries.filled() {
+    if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) || !entries.may_wait() {
         return None;
     }
     deferred_at(entries.as_obj().addr())
