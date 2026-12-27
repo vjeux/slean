@@ -463,7 +463,7 @@ struct Ended {
     waits: Option<Arc<Waiter>>,
     /// Those that waited for it and have a seat to get back.
     waiters: Vec<Arc<Waiter>>,
-    beside: Option<Box<(u64, Beside)>>,
+    rare: Option<Box<Rare>>,
 }
 
 impl Ended {
@@ -474,7 +474,7 @@ impl Ended {
             is_here: false,
             waits: None,
             waiters: Vec::new(),
-            beside: None,
+            rare: None,
         }
     }
 }
@@ -485,6 +485,15 @@ impl Ended {
 struct HandedIn {
     ended: Vec<Ended>,
     waited: Vec<Arc<Waiter>>,
+}
+
+/// What an [`Ended`] seldom has, one of these at most.
+enum Rare {
+    /// The rest of a `bind` whose inner task ended just before it waited for that. Lean's runtime queues it without asking whether it's
+    /// dead by now, so a worker may be made for it (spec 010 FR110), and it stands before those of `ready`.
+    Late(Ready),
+    /// What the event loop's thread has for the session of this number.
+    Beside(u64, Beside),
 }
 
 /// spec 044 FR44: a `sync` task that the event loop's thread would run ([`TaskManager::run_beside_the_loop`]), and those that can run
@@ -525,6 +534,10 @@ struct State {
     long: u32,
     /// How many tasks were ever queued.
     queued: u64,
+    /// spec 010 FR110: which entry of the line is being done, or what else is done with the lock held ([`TaskManager::entry_ends`]).
+    entry: u64,
+    /// Whether Lean's runtime makes no more workers: the process ends.
+    is_over: bool,
     /// spec 010 FR83: the round of the task taken last.
     round: u64,
     /// What the tasks of each session do that has any running or queued, by its number.
@@ -613,7 +626,10 @@ enum Seat {
     Taken,
     /// It waits for another task (`Task.get`): stock Lean has one more worker for that time.
     Gets,
-    /// It waits for something else ([`waiting`], [`blocking`]).
+    /// Code of slean's own waits in it ([`blocking`]), which there's nothing like in stock Lean: what it waits for may need a queued task,
+    /// so there's one more worker for that time, too.
+    Lends,
+    /// It waits for something else ([`waiting`]).
     Waits,
     /// spec 010 FR77: it held back the queued ones for too long ([`State::next`]).
     Long,
@@ -624,10 +640,21 @@ enum Seat {
 /// What a session's tasks do, on standard workers and in the queues. (Changed by [`State::change`].)
 #[derive(Default)]
 struct OfSession {
-    /// Those that run and that stock Lean counts against the session's workers: all but those that wait for another task.
+    /// Those that run and don't wait for another task.
     workers: u32,
     /// Those that compute: they have a seat, or none as they took too long.
     compute: u32,
+    /// spec 010 FR110: the workers that Lean's runtime would have made for these tasks by now. It never goes down.
+    made: u32,
+    /// Those that have one of them: all that have begun and haven't ended.
+    busy: u32,
+    /// Those of them for each of which there's room for one worker more ([`Seat::Gets`], [`Seat::Lends`]).
+    raises: u32,
+    /// How many are queued.
+    queued: u32,
+    /// How many of those `made` had nothing to do when the entry of this number began ([`State::entry`]).
+    idle: u32,
+    of_entry: u64,
     /// The first round that none of its queued tasks has.
     next_round: u64,
     /// Since when none of a module's tasks computes, which one did before ([`KEPT_FOR`]).
@@ -637,10 +664,23 @@ struct OfSession {
 }
 
 impl OfSession {
-    /// spec 010 FR77: whether stock Lean, which has `workers` for these tasks, would have one for one more of them.
+    /// spec 010 FR77, FR110: whether Lean's runtime, which makes `workers` at most for these tasks, or `seats`, would have one for one more
+    /// of them.
     fn has_worker_left(&self, workers: Option<u32>) -> bool {
         // (the worker that asks runs none)
-        workers.is_none_or(|n| self.workers < n)
+        workers.is_none_or(|n| self.busy - self.raises < n) && self.busy < self.made
+    }
+
+    /// spec 010 FR110: the entry number `entry` is about to change something of these tasks, for which Lean's runtime makes `limit` workers
+    /// at most: how many of those that it has made have nothing to do is asked before that.
+    fn looks(&mut self, entry: u64, limit: u32) {
+        if self.of_entry != entry {
+            // (modules share their seats: a queued task that lacks only that has its worker in Lean's runtime)
+            let places = (limit + self.raises).saturating_sub(self.busy);
+            let free = self.made.saturating_sub(self.busy);
+            self.idle = free.saturating_sub(self.queued.min(places));
+            self.of_entry = entry;
+        }
     }
 
     /// When it's the turn of its line `l`, if one more of that may run.
@@ -713,6 +753,8 @@ impl State {
             seated: Default::default(),
             long: 0,
             queued: 0,
+            entry: 0,
+            is_over: false,
             round: 0,
             of_sessions: hashbrown::HashMap::new(),
             looker: None,
@@ -764,6 +806,14 @@ impl State {
         };
         self.queued += 1;
         self.queues_size += 1;
+        // spec 010 FR110
+        let limit = workers.unwrap_or(self.seats);
+        its.looks(self.entry, limit);
+        its.queued += 1;
+        if its.idle == 0 && its.made < limit + its.raises && !self.is_over {
+            self.change(session, |its| its.made += 1);
+        }
+        let its = self.of_sessions.get_mut(&session).expect("made above");
         let is_its = |l: &&mut Line| l.prio == prio && l.workers == workers;
         match its.lines.iter_mut().find(is_its) {
             // (the line's turn goes by its first)
@@ -878,6 +928,7 @@ impl State {
             if its.lines[at].tasks.is_empty() {
                 its.lines.swap_remove(at);
             }
+            its.queued -= 1;
             first.expect("a queued task")
         };
         let queued = self.count(whose, None, Some(Seat::Taken), first);
@@ -919,8 +970,17 @@ impl State {
         change(&mut self.seats_taken, takes(from), takes(to));
         let long = |s: Option<Seat>| s == Some(Seat::Long) && whose.workers.is_some();
         change(&mut self.long, long(from), long(to));
-        let round = self.round;
+        let (round, entry, is_over) = (self.round, self.entry, self.is_over);
+        let limit = whose.workers.unwrap_or(self.seats);
+        let raises = |s: Option<Seat>| matches!(s, Some(Seat::Gets | Seat::Lends));
         let (r, over) = self.change(whose.session, |its| {
+            // spec 010 FR110
+            its.looks(entry, limit);
+            if raises(to) && !raises(from) && its.idle == 0 && !is_over {
+                its.made += 1;
+            }
+            change(&mut its.raises, raises(from), raises(to));
+            change(&mut its.busy, from.is_some(), to.is_some());
             let works = |s: Option<Seat>| s.is_some_and(|s| s != Seat::Gets);
             change(&mut its.workers, works(from), works(to));
             let computes = |s: Option<Seat>| matches!(s, Some(Seat::Taken | Seat::Long));
@@ -937,7 +997,8 @@ impl State {
             if is_new {
                 its.next_round = 0;
             }
-            (f(its), is_new && its.lines.is_empty())
+            // (what Lean's runtime has made stays as long as the session, or the process)
+            (f(its), is_new && its.lines.is_empty() && its.made == 0)
         });
         if over {
             self.of_sessions.remove(&whose.session);
@@ -1054,7 +1115,10 @@ impl State {
 
     /// spec 044 FR39: takes out what is queued of the session `id`, which has ended: its tasks, by priority and in order.
     fn end_lines(&mut self, id: u64) -> Vec<Ready> {
-        let mut lines = self.change(id, |its| core::mem::take(&mut its.lines));
+        let mut lines = self.change(id, |its| {
+            its.queued = 0;
+            core::mem::take(&mut its.lines)
+        });
         lines.sort_by_key(|l| l.prio);
         let tasks = lines.into_iter().flat_map(|l| l.tasks);
         let tasks: Vec<_> = tasks.map(|q| q.ready).collect();
@@ -1066,8 +1130,9 @@ impl State {
     /// spec 044 FR39: the session `id` ended, and has none queued: its tasks go on without seats.
     fn session_ends(&mut self, id: u64) {
         if let Some(its) = self.of_sessions.get_mut(&id) {
-            (its.next_round, its.idle_since) = (0, None);
-            if its.workers == 0 {
+            // (nothing of it is queued any more, so it needs none of Lean's workers)
+            (its.next_round, its.idle_since, its.made) = (0, None, 0);
+            if its.busy == 0 {
                 self.of_sessions.remove(&id);
             }
         }
@@ -1208,6 +1273,7 @@ impl Lock {
     fn unlock(&mut self) {
         let mut served = 0;
         while self.is_held() {
+            self.m.entry_ends(self);
             let mut is_last = served >= SERVES;
             if is_last {
                 self.others_wait();
@@ -1223,11 +1289,12 @@ impl Lock {
             self.m.gives_out(self);
             let is_later = !self.later.is_empty();
             if is_later {
-                for it in &self.later {
-                    // SAFETY: T1: the lock is held.
-                    it.before_unlock(unsafe { self.m.st() });
-                }
+                // SAFETY: T1: the lock is held.
+                let st = unsafe { self.m.st() };
+                self.later.iter().for_each(|it| it.before_unlock(st));
             }
+            // (what the next one does with the lock is another entry)
+            self.m.locked(self).entry += 1;
             self.g = None;
             in_order(MANAGER_S, false);
             // (who waited goes on now, and the rest may take longer)
@@ -1318,7 +1385,9 @@ impl Lock {
     /// Whether nothing is left to do for the calling thread, which gives the lock back by going to sleep. If something was, it's done, and
     /// whoever calls this looks again.
     fn may_sleep(&mut self) -> bool {
+        self.m.entry_ends(self);
         self.m.gives_out(self);
+        self.m.locked(self).entry += 1;
         if !self.later.is_empty() {
             self.unlock();
             self.lock();
@@ -1477,7 +1546,7 @@ impl TaskManager {
                     in_order(MANAGER_S, true);
                     lock.begins(false);
                     self.st().finds_it(false);
-                    self.places([ready]);
+                    self.places(&mut lock, [ready], true);
                 } else {
                     let waiting = self.hands_in(Ended::of(Some(ready).into()));
                     lock.sees_to(waiting);
@@ -1632,19 +1701,23 @@ impl TaskManager {
         }
     }
 
-    /// The queued task that comes next, if one may run now: it leaves the queue with its seat, and has begun by that. Its place is behind
-    /// those that are settled already ([`State::decided`]).
+    /// The queued task that comes next, if one may run now, else as [`State::next`]: it leaves the queue with its seat, and has begun by
+    /// that. Its place is behind those that are settled already ([`State::decided`]).
     #[inline(always)]
-    unsafe fn settles_next(&'static self, lock: &mut Lock, now: Instant) -> Option<Decided> {
+    unsafe fn settles_next(
+        &'static self,
+        lock: &mut Lock,
+        now: Instant,
+    ) -> Result<Decided, Option<Duration>> {
         // SAFETY: T1: called with the lock held.
         unsafe {
             loop {
                 let st = self.st();
                 // (at shutdown whoever is there runs what is left)
                 let next = match self.shutting_down.load(Ordering::Relaxed) {
-                    true => st.first(),
-                    false => st.next().ok(),
-                }?;
+                    true => st.first().ok_or(None)?,
+                    false => st.next()?,
+                };
                 let ready = st.take(&next, now);
                 let running = Running {
                     whose: next.whose,
@@ -1652,19 +1725,10 @@ impl TaskManager {
                     since: now,
                 };
                 match Self::begin(lock, ready) {
-                    Some(begun) => return Some(Decided { begun, running }),
+                    Some(begun) => return Ok(Decided { begun, running }),
                     None => self.st().never_begins(running),
                 }
             }
-        }
-    }
-
-    /// [`TaskManager::settles_next`], for a worker that comes: the task goes behind those that are settled.
-    unsafe fn settles_one_more(&'static self, lock: &mut Lock, now: Instant) {
-        // SAFETY: T1: called with the lock held.
-        unsafe {
-            let next = self.settles_next(lock, now);
-            self.st().decided.extend(next);
         }
     }
 
@@ -1705,7 +1769,7 @@ impl TaskManager {
             // (nearly always it goes to who asks right away)
             let is_its =
                 st.decided.is_empty() && !rests && !matches!(asks, Asks::Sweeps | Asks::Ends);
-            let mut settled = self.settles_next(lock, now);
+            let mut settled = self.settles_next(lock, now).ok();
             let st = self.st();
             if !is_its {
                 st.decided.extend(settled.take());
@@ -1770,7 +1834,8 @@ impl TaskManager {
                         return;
                     };
                     if st.decided.is_empty() {
-                        self.settles_one_more(lock, Instant::now());
+                        let next = self.settles_next(lock, Instant::now());
+                        self.st().decided.extend(next.ok());
                     }
                     if !self.gives_to(lock, &own) {
                         self.st().is_up(&own);
@@ -1811,18 +1876,29 @@ impl TaskManager {
         }
     }
 
-    /// Each queued task that may run now is settled. If the clock may allow one more later on, in how long.
+    /// Each queued task that may run now is settled, behind those that are. If the clock may allow one more later on, in how long.
     unsafe fn settles_all(&'static self, lock: &mut Lock) -> Option<Duration> {
         let now = Instant::now();
-        // SAFETY: T1: called with the lock held.
-        unsafe {
-            loop {
-                match self.st().next() {
-                    Ok(_) => self.settles_one_more(lock, now),
-                    Err(left) => return left,
-                }
+        loop {
+            // SAFETY: T1: called with the lock held.
+            match unsafe { self.settles_next(lock, now) } {
+                Ok(next) => self.locked(lock).decided.push_back(next),
+                Err(left) => return left,
             }
         }
+    }
+
+    /// spec 010 FR110: what Lean's runtime does in one hold of its lock is over, an entry of the line or what the calling thread has done
+    /// itself: those of its workers that have nothing to do take what's queued, in its order, as many of them as may run. So that has begun
+    /// before anything else is done.
+    fn entry_ends(&'static self, lock: &mut Lock) {
+        let st = self.locked(lock);
+        // (where all seats are taken, only the clock may allow one: [`TaskManager::gives_out`])
+        if st.queues_size > 0 && st.seats_taken < st.seats && !st.is_over {
+            // SAFETY: T1: with the lock held.
+            unsafe { self.settles_all(lock) };
+        }
+        self.locked(lock).entry += 1;
     }
 
     /// The time of the standard worker `own`, which sleeps, is over: it looks. (What the clock allows now is given out at the end of this
@@ -2304,7 +2380,7 @@ impl TaskManager {
             // `t`'s last writes come before its value: a finished task is its last owner's to free without its lock
             // (`deactivate_task`), and its memory may be another task's as soon as that is there.
             let mut waiters = Vec::new();
-            let mut list = List::from(ready);
+            let mut list = List::default();
             if let (Some((t, _)), Some(its)) = (to_end, its.as_mut()) {
                 let imp = (*t).m_imp.load(Ordering::Relaxed);
                 (*t).m_imp.store(null_mut(), Ordering::Relaxed);
@@ -2324,6 +2400,13 @@ impl TaskManager {
             }
             // What comes before the `sync` one that begins now: of `t`'s list, and of those around that are over by that.
             let mut ended = Ended::of(List::default());
+            // (without `ends` it's a new one, which lives, or the rest of a `bind`)
+            if let Some(it) = ready {
+                match it.prio() == LEAN_SYNC_PRIO {
+                    true => list.push(it),
+                    false => ended.rare = Some(Box::new(Rare::Late(it))),
+                }
+            }
             let mut never = Vec::new();
             let mut next = None;
             let mut begun = None;
@@ -2372,10 +2455,10 @@ impl TaskManager {
             }
             if crate::session::enabled() && crate::uv::event_loop::here() {
                 let rest = core::mem::take(&mut lock.rest);
-                ended.beside = next.take().map(|begun| {
+                if let Some(begun) = next.take() {
                     let id = begun.0.session.as_ref().map_or(0, |s| s.id());
-                    Box::new((id, Beside { begun, rest }))
-                });
+                    ended.rare = Some(Box::new(Rare::Beside(id, Beside { begun, rest })));
+                }
             }
             // Those without a seat go on once the value is there: nobody can tell them from one that asks for it a moment later. The others
             // give their workers' places back when this end is through, and until then what `t` set free may need those.
@@ -2400,7 +2483,7 @@ impl TaskManager {
             };
             let to_do = !ended.ready.is_empty()
                 || asks.is_some()
-                || ended.beside.is_some()
+                || ended.rare.is_some()
                 || !ended.waiters.is_empty();
             if begun.is_some() {
                 at(Stop::Begins);
@@ -2652,6 +2735,7 @@ impl TaskManager {
             self.locked(lock).finds_it(!core::mem::take(&mut is_free));
             // SAFETY: they were taken out of the line, with the lock held, the first to end first.
             unsafe { self.does(lock, &mut ended) };
+            self.entry_ends(lock);
         }
         self.locked(lock).done = all;
     }
@@ -2662,8 +2746,14 @@ impl TaskManager {
         // SAFETY: T1: with the lock held. T3: the lists, their links and the tasks in them are this thread's; each is looked at with its
         // own lock held.
         unsafe {
-            self.places(&mut ended.ready);
-            if let Some((id, beside)) = ended.beside.take().map(|b| *b)
+            let mut beside = None;
+            match ended.rare.take().map(|rare| *rare) {
+                Some(Rare::Late(it)) => self.places(lock, [it], false),
+                Some(Rare::Beside(id, its)) => beside = Some((id, its)),
+                None => {}
+            }
+            self.places(lock, &mut ended.ready, true);
+            if let Some((id, beside)) = beside
                 && let Some(Beside { begun, rest }) = self.run_beside_the_loop(id, beside)
             {
                 // spec 010 FR91: where the system refuses that thread, it takes its turn before the others, and so do those after it.
@@ -2672,8 +2762,8 @@ impl TaskManager {
                 (*imp_of(ready.task()))
                     .m_closure
                     .store(closure, Ordering::Release);
-                self.places([ready]);
-                self.places(rest.into_iter().rev().flatten());
+                self.places(lock, [ready], true);
+                self.places(lock, rest.into_iter().rev().flatten(), true);
             }
             if let Some(waiter) = &ended.waits {
                 self.begins_to_wait(waiter);
@@ -2701,13 +2791,25 @@ impl TaskManager {
         waiter.before.set(waiter.worker.and_then(|w| st.gets(w)));
     }
 
-    /// Each task of `all`, which its session counts as queued, gets a thread of its own or its place in the queue. (One that has died by
-    /// now is found when its turn comes.)
-    unsafe fn places(&'static self, all: impl IntoIterator<Item = Ready>) {
+    /// Each task of `all`, which its session counts as queued, gets a thread of its own or its place in the queue. One that has died is
+    /// freed, and no worker is made for it, where Lean's runtime asks for that (`is_asked`): of what an end sets free. The rest of a `bind`
+    /// that comes late is queued there all the same, and found dead when its turn comes ([`Rare::Late`]).
+    unsafe fn places(
+        &'static self,
+        lock: &mut Lock,
+        all: impl IntoIterator<Item = Ready>,
+        is_asked: bool,
+    ) {
         for ready in all {
-            // SAFETY: T1: with the lock held. T3: the tasks are this thread's, and their priorities never change.
+            // SAFETY: T1: with the lock held. T3: the tasks are this thread's.
             unsafe {
-                let prio = ready.prio();
+                let (t, prio) = (ready.task(), ready.prio());
+                let is_dead = (*imp_of(t)).m_closure.load(Ordering::Relaxed).is_null();
+                if is_dead && (is_asked || prio > LEAN_MAX_PRIO) {
+                    Self::never_runs(t);
+                    Self::task_ran(lock, ready.session);
+                    continue;
+                }
                 // (spec 010 FR91: where the system refuses that thread, the task takes its turn before the others)
                 let has_its_own = prio > LEAN_MAX_PRIO && prio != LEAN_SYNC_PRIO;
                 if has_its_own && self.spawn_dedicated_worker(&ready) {
@@ -2782,7 +2884,8 @@ impl TaskManager {
             }
             // see `Task.get`
             let cur = CURRENT_TASK.with(|c| c.get());
-            if !cur.is_null() && (*imp_of(cur)).m_prio == LEAN_SYNC_PRIO {
+            let prio = (!cur.is_null()).then(|| (*imp_of(cur)).m_prio);
+            if prio == Some(LEAN_SYNC_PRIO) {
                 crate::object::lean_panic(
                     c"`Task.get` called from a `(sync := true)` task".as_ptr(),
                     false,
@@ -2794,7 +2897,8 @@ impl TaskManager {
             let w = WORKER.with(Cell::get);
             let me = Arc::new(Waiter {
                 thread: std::thread::current(),
-                worker: (w != usize::MAX).then_some(w),
+                // (one that runs a `sync` task keeps its seat, as in Lean's runtime)
+                worker: Some(w).filter(|&w| w != usize::MAX && prio != Some(LEAN_SYNC_PRIO)),
                 before: Cell::new(None),
                 over: AtomicBool::new(false),
             });
@@ -2972,8 +3076,9 @@ impl TaskManager {
     fn shutdown(&'static self) -> bool {
         {
             // (the end of this hold lets those go that sleep: [`TaskManager::gives_out`])
-            let _lock = Lock::new(self);
+            let mut lock = Lock::new(self);
             self.shutting_down.store(true, Ordering::Relaxed);
+            self.locked(&mut lock).is_over = true;
         }
         if crate::session::left_over() {
             return false;
@@ -3630,7 +3735,11 @@ fn lending<R>(lends: Lends, f: impl FnOnce(bool) -> R) -> R {
             Lends::Modules => r.whose.workers.is_some(),
             Lends::Always => true,
         };
-        let left = st.running[me].as_ref().is_some_and(its) && st.leave_seat(me, Seat::Waits);
+        let to = match lends {
+            Lends::Modules => Seat::Waits,
+            Lends::Some | Lends::Always => Seat::Lends,
+        };
+        let left = st.running[me].as_ref().is_some_and(its) && st.leave_seat(me, to);
         let lent = u32::from(left && lends != Lends::Modules);
         st.lent += lent;
         let holds = st.running[me]
@@ -4268,6 +4377,74 @@ mod tests {
         });
     }
 
+    /// spec 010 FR110: a `bind` dies, and its inner task ends, just before it waits for that one. Lean's runtime queues the rest of it
+    /// without asking whether it's dead (`add_dep`, `enqueue_core`), and makes a second worker for that, since the one that's there is
+    /// busy. So of three tasks that one end sets free later, two run at once, and the third stays queued: a worker is idle as they're
+    /// queued.
+    #[test]
+    fn a_dead_bind_that_comes_late_has_a_worker_made_for_it() {
+        static INNER: AtomicPtr<lean_object> = AtomicPtr::new(null_mut());
+        static GATE: AtomicBool = AtomicBool::new(false);
+        static OVER: AtomicBool = AtomicBool::new(false);
+        static RUN: AtomicU32 = AtomicU32::new(0);
+        extern "C" fn inner(_: *mut lean_object) -> *mut lean_object {
+            INNER.swap(null_mut(), Ordering::AcqRel)
+        }
+        fn waits(until: &AtomicBool) -> usize {
+            while !until.load(Ordering::Acquire) {
+                std::thread::yield_now();
+            }
+            1
+        }
+        alone(
+            "a_dead_bind_that_comes_late_has_a_worker_made_for_it",
+            || {
+                lean_init_task_manager_using(3);
+                // SAFETY: a fresh promise and its task, resolved once; owned tasks, released once.
+                unsafe {
+                    let promise = lean_io_promise_new();
+                    lean_mark_mt(promise);
+                    INNER.store(lean_io_promise_result_opt(promise), Ordering::Release);
+                    let makes = lean_alloc_closure(inner as *mut c_void, 1, 0);
+                    // (one worker is made for this one, and idle when the `bind` is queued)
+                    let ended = a_task(|| 1);
+                    lean_task_get(ended);
+                    let b = Cell::new(null_mut());
+                    while_one_is_at(
+                        Stop::Nests,
+                        || b.set(lean_task_bind_core(ended, makes, 0, false, false)),
+                        || {
+                            lean_dec(b.get());
+                            lean_dec(lean_io_promise_resolve(lean_box(7), promise));
+                            lean_dec(promise);
+                        },
+                    );
+                    // (its worker has asked for the next one by then)
+                    std::thread::sleep(Duration::from_millis(100));
+                    let first = a_task(|| waits(&GATE));
+                    lean_inc_n(first, 2);
+                    let of_first = || {
+                        let runs = closure(|| {
+                            RUN.fetch_add(1, Ordering::AcqRel);
+                            waits(&OVER)
+                        });
+                        lean_task_map_core(runs, first, 0, false, false)
+                    };
+                    let three = [of_first(), of_first(), of_first()];
+                    GATE.store(true, Ordering::Release);
+                    until("they run", || RUN.load(Ordering::Acquire) >= 2);
+                    std::thread::sleep(Duration::from_millis(300));
+                    assert_eq!(RUN.load(Ordering::Acquire), 2, "one stays queued");
+                    OVER.store(true, Ordering::Release);
+                    for t in three {
+                        assert_eq!(lean_unbox(lean_task_get_own(t)), 1);
+                    }
+                    assert_eq!(RUN.load(Ordering::Acquire), 3);
+                }
+            },
+        );
+    }
+
     /// spec 010 FR107: the task that runs waits for `t`, and that one is ended by another thread just then. By the time that its end is
     /// through the first has given up its seat, and has it back: what's queued after that waits until it ends, as with official Lean's one
     /// worker.
@@ -4632,7 +4809,13 @@ mod tests {
                     Whose { session, workers }
                 };
                 let w = random.below(WORKERS);
-                let seats = [Seat::Gets, Seat::Waits, Seat::Long, Seat::Taken];
+                let seats = [
+                    Seat::Gets,
+                    Seat::Lends,
+                    Seat::Waits,
+                    Seat::Long,
+                    Seat::Taken,
+                ];
                 match random.below(16) {
                     0..5 => {
                         let prio = [0, 0, 0, 1, 8][random.below(5)];
@@ -4664,7 +4847,7 @@ mod tests {
                     }
                     11..13 => {
                         if st.seat(w).is_some_and(|s| s != Seat::Over) {
-                            st.sits(w, seats[random.below(4)]);
+                            st.sits(w, seats[random.below(5)]);
                         }
                     }
                     13..15 => {
