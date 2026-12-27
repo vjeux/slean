@@ -305,6 +305,8 @@ pub(crate) const TABLE: Table = &[
     ("lake-tests-check", Full(Lake, 4, Merge)),
     ("ide-smoke --slean {lean}", Full(Lake, 1, Cycle)),
     ("incr-check", Full(Lake, 4, Cycle)),
+    // (an edit in a proof had the editor do every later command again, twice in the week of Dec 27)
+    ("incr-check --edits", Full(Lake, 1, Merge)),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
     (
@@ -995,6 +997,7 @@ const SECONDS: &[(&str, u64)] = &[
     ("byname-check", 50),
     ("lake-tests-check", 60),
     ("own-files-check", 40),
+    ("incr-check --edits", 40),
     ("oracle elab-fuzz", 26),
     ("grammar-gen", 23),
     ("oracle soundness-corpus --filter tests/soundness/lean/", 20),
@@ -2992,7 +2995,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (31, 14), "{list:?}");
+        assert_eq!((list.len(), without), (32, 14), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in ["lints", "lake-tests-check", "oracle soundness-fuzz"] {
             assert!(list.contains(&row), "{row}: {list:?}");
