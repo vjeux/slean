@@ -2259,10 +2259,14 @@ mod tests {
 /// toolchain's own `ld.lld` (beside its C compiler `cc`) runs it, as its clang runs it on Linux
 /// (what `clang -###` prints): a position-independent executable over the sysroot's C start files
 /// (`Scrt1.o`, `crti.o`, `crtn.o`) and the compiler runtime's (`crtbegin`, `crtend`, builtins),
-/// all the toolchain's. `None` for a link it does not know (another system or architecture, a
-/// shared library, a flag outside these, no `--sysroot`, a toolchain without `ld.lld` or those
-/// files), which the C compiler links.
-pub fn lld_link(cc: &Path, args: &[String]) -> Option<Vec<String>> {
+/// all the toolchain's; and `env`'s `LIBRARY_PATH`. `None` for a link it does not know (another
+/// system or architecture, a shared library, a flag outside these, no `--sysroot`, a toolchain
+/// without `ld.lld` or those files), which the C compiler links.
+pub fn lld_link(
+    cc: &Path,
+    args: &[String],
+    env: &dyn Fn(&str) -> Option<String>,
+) -> Option<Vec<String>> {
     let (emulation, loader) = match (std::env::consts::OS, std::env::consts::ARCH) {
         ("linux", "x86_64") => ("elf_x86_64", "/lib64/ld-linux-x86-64.so.2"),
         ("linux", "aarch64") => ("aarch64linux", "/lib/ld-linux-aarch64.so.1"),
@@ -2340,6 +2344,13 @@ pub fn lld_link(cc: &Path, args: &[String]) -> Option<Vec<String>> {
     argv.extend(dirs.iter().map(|d| format!("-L{d}")));
     argv.push(format!("-L{}", s(&rt)));
     argv.push(format!("-L{}", s(&lib)));
+    // The user's own directories come last, an empty one of a list being the link's.
+    if let Some(theirs) = env("LIBRARY_PATH").filter(|dirs| !dirs.is_empty()) {
+        let dirs = theirs
+            .split(':')
+            .map(|d| if d.is_empty() { "." } else { d });
+        argv.extend(dirs.map(|d| format!("-L{d}")));
+    }
     argv.extend(inputs);
     argv.push(builtins.clone());
     if pthread {
