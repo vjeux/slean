@@ -6,18 +6,26 @@
 //! Apache 2.0: `tests/bad-prelude/nat-add-native` and the `forged-nat-*` and `str-*-lit` of its
 //! pull request #510), lean4export 3.2.0 exports of Lean v4.38.0-rc1 brought to 3.1.0's format
 //! (the five inductive flags dropped, `isReflexive` as Lean's kernel computes it):
-//! - `nat-add-native`, `forged-nat-{sub,div,shiftleft,beq,mul,gcd}-false`: a `Nat` operation of
-//!   the built-in's type whose definition is not Lean's (`Nat.add n m := 0`), and `False` from its
-//!   native value on literals;
+//! - `nat-add-native`, `forged-nat-{sub,div,shiftleft,beq,mul,gcd,mod,land,xor,pow}-false`: a `Nat`
+//!   operation of the built-in's type whose definition is not Lean's (`Nat.add n m := 0`), and `False`
+//!   from its native value on literals;
+//! - `nat-lor-sampled`: a `Nat.lor` that has Lean's values at some arguments, and others elsewhere;
 //! - `str-empty-type-lit`, `str-wrong-ctor-lit`: a `String` without constructors, or with one
 //!   without fields, inhabited by a string literal.
+//!
+//! Three more are slean's, exports of the preludes beside them (`leanexport DivElsewhere -- bad`):
+//! - `forged-nat-div-elsewhere` (`DivElsewhere.lean`): a `Nat.div` with Lean's values at some arguments;
+//! - `str-of-an-empty-array` (`EmptyString.lean`): a `String` of Lean's shape that has no value, as there's
+//!   no `Array`;
+//! - `str-longer-than-itself` (`LongerString.lean`): a `String.ofList` with a literal in it, by which that
+//!   literal is longer than itself.
 //!
 //! `nat-native.ndjson.zst` is `NatNative.lean`'s theorems, exported by Lean v4.36.0's `leanexport`
 //! (`leanexport NatNative -- add_big … str_lit`): every native operation on numerals that
 //! unfolding never reaches (`2^60 * 2^60 = 2^120 := rfl`), and a string literal.
 
-use slean_kernel::CheckOptions;
 use slean_kernel::nbe::check_export_nbe;
+use slean_kernel::{CheckOptions, Failure};
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -31,8 +39,8 @@ macro_rules! export {
 }
 
 /// The kernel's verdict on `text` with `threads` workers, in at most 60 seconds: `Ok` accepted,
-/// `Err` the failure's message.
-fn verdict(text: Vec<u8>, threads: usize) -> Result<(), String> {
+/// `Err` the failure's message, and whether it's refused or not decided.
+fn verdict(text: Vec<u8>, threads: usize) -> Result<(), (Failure, String)> {
     let (tx, rx) = mpsc::channel();
     std::thread::Builder::new()
         .stack_size(64 << 20)
@@ -43,7 +51,8 @@ fn verdict(text: Vec<u8>, threads: usize) -> Result<(), String> {
                 ..CheckOptions::default()
             };
             let r = check_export_nbe(&ex.store, &ex.decls, &opts).result;
-            tx.send(r.map_err(|e| e.to_string())).ok();
+            tx.send(r.map_err(|e| (e.error.failure(), e.to_string())))
+                .ok();
         })
         .expect("spawn");
     rx.recv_timeout(Duration::from_secs(60))
@@ -62,6 +71,12 @@ fn forged_builtins_are_rejected() {
         export!("forged-nat-beq-false"),
         export!("forged-nat-mul-false"),
         export!("forged-nat-gcd-false"),
+        export!("forged-nat-mod-false"),
+        export!("forged-nat-land-false"),
+        export!("forged-nat-xor-false"),
+        export!("forged-nat-pow-false"),
+        export!("nat-lor-sampled"),
+        export!("forged-nat-div-elsewhere"),
         export!("str-empty-type-lit"),
         export!("str-wrong-ctor-lit"),
     ];
@@ -69,9 +84,31 @@ fn forged_builtins_are_rejected() {
         for threads in [1, 4] {
             match verdict(text.to_vec(), threads) {
                 Ok(()) => panic!("{name} (-j {threads}) is accepted"),
-                Err(e) => assert!(
-                    e.contains("TypeMismatch") || e.contains("not the built-in type"),
+                Err((failure, e)) => assert!(
+                    failure == Failure::Reject
+                        && (e.contains("TypeMismatch") || e.contains("not the built-in type")),
                     "{name} (-j {threads}) is rejected for another reason: {e}"
+                ),
+            }
+        }
+    }
+}
+
+/// spec 014 FR64: a string literal needs the `String` of a Lean release, not only one of its shape, and is taken apart only by a release's own
+/// `String.ofList` and `Char.ofNat`. Another one may be a later release's, so there's no verdict.
+#[test]
+fn a_string_of_no_release_is_not_decided() {
+    let bad = [
+        export!("str-of-an-empty-array"),
+        export!("str-longer-than-itself"),
+    ];
+    for (name, text) in bad {
+        for threads in [1, 4] {
+            match verdict(text.to_vec(), threads) {
+                Ok(()) => panic!("{name} (-j {threads}) is accepted"),
+                Err((failure, e)) => assert!(
+                    failure == Failure::Decline && e.contains("none of a Lean release"),
+                    "{name} (-j {threads}): {e}"
                 ),
             }
         }
@@ -86,7 +123,7 @@ fn leans_prelude_stays_native() {
     let text = zstd::decode_all(z.as_slice()).expect("decompress the export");
     for threads in [1, 4] {
         if let Err(e) = verdict(text.clone(), threads) {
-            panic!("nat-native (-j {threads}) is not accepted: {e}");
+            panic!("nat-native (-j {threads}) is not accepted: {}", e.1);
         }
     }
 }

@@ -13,26 +13,33 @@ use crate::names::Names;
 use slean_term::decl::{ConstantInfo, QuotKind};
 use slean_term::*;
 
-/// Which built-ins an environment holds with their shapes.
+/// Whether a type's literals stand for what they are in Lean.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Held {
+    /// No: the type isn't there, or it has another shape. Such a literal is wrong.
+    #[default]
+    No,
+    /// The type has the shape, but is no Lean release's own that this kernel knows. Perhaps it's a later one's: such a literal isn't decided.
+    Unknown,
+    /// Yes.
+    Leans,
+}
+
+/// Which built-ins an environment holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Builtins {
     /// `Nat : Type`, an inductive type without universe parameters, parameters or indices, whose
     /// constructors are `Nat.zero : Nat` and `Nat.succ : Nat → Nat`, in that order: a `Nat`
     /// literal's type, and what the kernel's `Nat` rules read.
     pub nat: bool,
-    /// `String : Type`, an inductive type without universe parameters, parameters or indices: a
-    /// string literal's type for Meta's checker (slean-meta-arena), which types literals by
-    /// `String`'s name as Lean's Meta does.
-    pub string: bool,
-    /// Besides `string`: `String` is the structure `String.ofByteArray (b : ByteArray) (h :
-    /// ByteArray.IsValidUTF8 b)` over the built-in `ByteArray` and `ByteArray.IsValidUTF8` (spec
-    /// 014 FR64): the kernel types a string literal only then.
-    pub string_literal: bool,
-    /// Besides `nat` and `string`: `Char : Type` likewise, `String.ofList : List.{0} Char →
+    /// `String`, for its literals: in an export, Lean's own (`nbe/prelude.rs`, spec 014 FR64); else an inductive `String : Type` without
+    /// universe parameters, parameters or indices, as Lean's kernel types literals by `String`'s name.
+    pub string_literal: Held,
+    /// `Nat`, `String` and `Char` likewise, `String.ofList : List.{0} Char →
     /// String`, `Char.ofNat : Nat → Char`, and `List.nil` and `List.cons` constructors of `List`
-    /// (one universe parameter): what a string literal stands for.
+    /// (one universe parameter): what a string literal stands for. In an export, `String.ofList` and `Char.ofNat` are Lean's own.
     pub string_expand: bool,
-    /// The `Nat` operations the kernel computes, by [`NAT_OPS`] position: with `nat`, the
+    /// The `Nat` operations the kernel computes, by [`nat_ops`] position: with `nat`, the
     /// built-in's type (`Nat → Nat → Nat`; `Nat → Nat → Bool` for `beq` and `ble`, with `Bool`
     /// an inductive `Bool : Type` whose constructors are `Bool.false` and `Bool.true`) and no
     /// universe parameters.
@@ -67,7 +74,8 @@ impl Builtins {
         self.nat_ops & (1 << i) != 0
     }
 
-    /// The built-ins of an environment, `get` its constants by name (whatever their order).
+    /// The built-ins of an environment, `get` its constants by name (whatever their order): by their shapes, as if each that has its shape were
+    /// Lean's.
     pub fn of<T: Terms>(
         st: &T,
         n: &Names,
@@ -115,7 +123,6 @@ impl Builtins {
             && ctor(n.nat_zero, nat, &is_nat)
             && ctor(n.nat_succ, nat, &|t| is_arrow(t, &is_nat, &is_nat));
         let string_ok = plain_type(n.string).is_some();
-        let string_literal = string_ok && string_shape(st, n, get);
         let (string, ch) = (n.string, n.char_);
         let is_list_char = |t: ExprId| {
             matches!(view(t), ExprView::App(f, a)
@@ -158,8 +165,7 @@ impl Builtins {
         }
         Builtins {
             nat: nat_ok,
-            string: string_ok,
-            string_literal,
+            string_literal: if string_ok { Held::Leans } else { Held::No },
             string_expand,
             nat_ops: ops,
         }
@@ -173,7 +179,11 @@ impl Builtins {
 /// v4.36.0's `Init/Prelude.lean`): a string literal is that structure's value at its UTF-8 bytes,
 /// so a `String` without such a value (no constructor, or one without these fields: the arena's
 /// `str-empty-type-lit`, `str-wrong-ctor-lit`) has no literals.
-fn string_shape<T: Terms>(st: &T, n: &Names, get: &dyn Fn(NameId) -> Option<ConstantInfo>) -> bool {
+pub(crate) fn string_shape<T: Terms>(
+    st: &T,
+    n: &Names,
+    get: &dyn Fn(NameId) -> Option<ConstantInfo>,
+) -> bool {
     let view = |mut t: ExprId| loop {
         match st.expr_view(t) {
             ExprView::MData(_, x) => t = x,
