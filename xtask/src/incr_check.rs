@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 
-pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or dir>...
+pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] [--edits] <file or dir>...
       spec 043's cut-off against a run without a snapshot, over the scenario files given (each
       `.lean` file of a directory; default tests/incr-edits, tests/incr-reads): their versions,
       between
@@ -39,6 +39,7 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or d
       the time, they give the messages of a run without one. And over two modules of one package pack
       that each package has by a name of its own: its rows are gone through once, and a load ends with an
       error once either name is another pack's.
+      --edits: tests/incr-edits (or the files given) alone, without these last three, which a landing asks.
       --lake: `lake build` after an edit instead (spec 043 FR17), over the workspace scenarios
       given (default tests/incr-lake): their files after `-- incr-lake: <path>` lines, their
       edits after `-- incr-lake: edit <path>` lines (the other files an edit writes after
@@ -84,7 +85,7 @@ pub fn versions(text: &str) -> Result<(String, Vec<(String, Expect)>), String> {
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["slean"])?;
-    args.check(&["slean", "keep", "lake"])?;
+    args.check(&["slean", "keep", "lake", "edits"])?;
     let root = repo_root();
     let bin = args
         .value("slean")
@@ -98,8 +99,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         return crate::incr_lake::run(&bin.with_file_name("lake"), &inputs, args.has("keep"));
     }
+    let edits_alone = args.has("edits");
     let inputs: Vec<PathBuf> = if args.positional.is_empty() {
-        vec![root.join("tests/incr-edits"), root.join("tests/incr-reads")]
+        let of = ["tests/incr-edits", "tests/incr-reads"];
+        of[..2 - usize::from(edits_alone)]
+            .iter()
+            .map(|d| root.join(d))
+            .collect()
     } else {
         args.positional.iter().map(PathBuf::from).collect()
     };
@@ -122,54 +128,45 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
     let mut failures = Vec::new();
     let mut texts = Vec::new();
-    for f in &files {
+    // (each has a directory of its own, and its programs run one after the other)
+    let at_once = slean_oracle::room::at_once(2 * slean_oracle::room::GIB, 16);
+    let one = |f: &PathBuf| -> Result<(String, String, bool, Result<String, String>), String> {
         let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let name = f
             .file_stem()
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default();
-        let claims = match read_claims(&text) {
-            Ok(c) => c,
-            Err(e) => {
-                println!("{name}: FAILED: {e}");
-                failures.push(name);
-                continue;
+        let dir = scratch.join(&name);
+        let (reads, said) = match read_claims(&text) {
+            Err(e) => (true, Err(e)),
+            Ok(claims) if claims.is_empty() => {
+                let said = scenario(&bin, &dir, &text);
+                let same = |n| format!("{n} versions, every output the same as without a snapshot");
+                (false, said.map(same))
+            }
+            Ok(claims) => {
+                let said = reads_pass(&bin, &dir, &text, &claims);
+                let hold = |()| format!("{} recordings hold what they must", claims.len());
+                (true, said.map(hold))
             }
         };
-        if !claims.is_empty() {
-            match reads_pass(&bin, &scratch.join(&name), &text, &claims) {
-                Ok(()) => println!("{name}: {} recordings hold what they must", claims.len()),
-                Err(e) => {
-                    println!("{name}: FAILED: {e}");
-                    failures.push(name);
-                }
-            }
-            continue;
-        }
-        match scenario(&bin, &scratch.join(&name), &text) {
-            Ok(n) => println!("{name}: {n} versions, every output the same as without a snapshot"),
+        Ok((name, text, reads, said))
+    };
+    for ran in crate::util::par_map(&files, at_once, one) {
+        let (name, text, reads, said) = ran?;
+        match said {
+            Ok(said) => println!("{name}: {said}"),
             Err(e) => {
                 println!("{name}: FAILED: {e}");
                 failures.push(name.clone());
             }
         }
-        texts.push((name, text));
-    }
-    match modules_pass(&bin, &scratch.join("modules")) {
-        Ok(n) => println!("modules: {n} snapshots read or refused as they must be"),
-        Err(e) => {
-            println!("modules: FAILED: {e}");
-            failures.push("modules".into());
+        if !reads {
+            texts.push((name, text));
         }
     }
-    match sessions_pass(&bin, &scratch.join("sessions"), &texts) {
-        Ok(n) => println!(
-            "sessions: {n} snapshot loads at once in one worker, every output the same as without a snapshot"
-        ),
-        Err(e) => {
-            println!("sessions: FAILED: {e}");
-            failures.push("sessions".into());
-        }
+    if !edits_alone {
+        beside(&bin, &scratch, &texts, &mut failures);
     }
     if !args.has("keep") {
         let _ = std::fs::remove_dir_all(&scratch);
@@ -182,6 +179,26 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             failures.len(),
             failures.join(", ")
         ))
+    }
+}
+
+/// What's asked besides the scenarios: snapshots over a module, and all scenarios' second versions at once in one worker.
+fn beside(bin: &Path, scratch: &Path, texts: &[(String, String)], failures: &mut Vec<String>) {
+    match modules_pass(bin, &scratch.join("modules")) {
+        Ok(n) => println!("modules: {n} snapshots read or refused as they must be"),
+        Err(e) => {
+            println!("modules: FAILED: {e}");
+            failures.push("modules".into());
+        }
+    }
+    match sessions_pass(bin, &scratch.join("sessions"), texts) {
+        Ok(n) => println!(
+            "sessions: {n} snapshot loads at once in one worker, every output the same as without a snapshot"
+        ),
+        Err(e) => {
+            println!("sessions: FAILED: {e}");
+            failures.push("sessions".into());
+        }
     }
 }
 
