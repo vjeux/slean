@@ -17,7 +17,41 @@ pub mod take;
 pub const FILE: &str = "lean.parts";
 
 /// How the file begins, with the number of its form.
-const MAGIC: &[u8; 16] = b"slean's parts 1\n";
+const MAGIC: &[u8; 16] = b"slean's parts 2\n";
+
+/// How far an ARM processor's call goes, in bytes.
+const A_CALL: u64 = 1 << 27;
+
+/// Whose instructions the parts have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Processor {
+    X86,
+    Arm,
+}
+
+impl Processor {
+    fn of(number: u16) -> Option<Processor> {
+        [Processor::X86, Processor::Arm]
+            .into_iter()
+            .find(|p| p.number() == number)
+    }
+
+    /// ELF's number for it.
+    fn number(self) -> u16 {
+        match self {
+            Processor::X86 => elf::EM_X86_64,
+            Processor::Arm => elf::EM_AARCH64,
+        }
+    }
+
+    /// What's between two functions, where no processor goes on: instructions that end the process.
+    fn between(self) -> u8 {
+        match self {
+            Processor::X86 => 0xcc,
+            Processor::Arm => 0,
+        }
+    }
+}
 
 /// What of an object file a part goes into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,6 +117,12 @@ impl Kind {
 
     /// The kind of a section by that name that lists functions which run as a program starts.
     fn of_an_init(name: &[u8]) -> Option<Kind> {
+        // (a linker goes by the number: Rust's `compiler_builtins` asks so which instructions an ARM processor has)
+        let name = if name == b".init_array.90" {
+            b".init_array.00090"
+        } else {
+            name
+        };
         let mut inits = KINDS.into_iter().filter(|k| k.runs_first());
         inits.find(|k| k.section().0.as_bytes() == name)
     }
@@ -149,6 +189,27 @@ mod elf {
     pub const R_X86_64_TLSDESC_CALL: u32 = 35;
     pub const R_X86_64_GOTPCRELX: u32 = 41;
     pub const R_X86_64_REX_GOTPCRELX: u32 = 42;
+    pub const EM_AARCH64: u16 = 183;
+    pub const R_AARCH64_ABS64: u32 = 257;
+    pub const R_AARCH64_PREL64: u32 = 260;
+    pub const R_AARCH64_PREL32: u32 = 261;
+    pub const R_AARCH64_ADR_PREL_PG_HI21: u32 = 275;
+    pub const R_AARCH64_ADD_ABS_LO12_NC: u32 = 277;
+    pub const R_AARCH64_LDST8_ABS_LO12_NC: u32 = 278;
+    pub const R_AARCH64_JUMP26: u32 = 282;
+    pub const R_AARCH64_CALL26: u32 = 283;
+    pub const R_AARCH64_LDST16_ABS_LO12_NC: u32 = 284;
+    pub const R_AARCH64_LDST32_ABS_LO12_NC: u32 = 285;
+    pub const R_AARCH64_LDST64_ABS_LO12_NC: u32 = 286;
+    pub const R_AARCH64_LDST128_ABS_LO12_NC: u32 = 299;
+    pub const R_AARCH64_ADR_GOT_PAGE: u32 = 311;
+    pub const R_AARCH64_LD64_GOT_LO12_NC: u32 = 312;
+    pub const R_AARCH64_TLSIE_ADR_GOTTPREL_PAGE21: u32 = 541;
+    pub const R_AARCH64_TLSIE_LD64_GOTTPREL_LO12_NC: u32 = 542;
+    pub const R_AARCH64_TLSDESC_ADR_PAGE21: u32 = 562;
+    pub const R_AARCH64_TLSDESC_LD64_LO12: u32 = 563;
+    pub const R_AARCH64_TLSDESC_ADD_LO12: u32 = 564;
+    pub const R_AARCH64_TLSDESC_CALL: u32 = 569;
 }
 
 /// What a reference is to. Its number in the file: the parts', then the other names', then each kind's begin and end.
