@@ -943,7 +943,7 @@ fn elab_frame_db_body(
     };
     use lean_types::lean::meta::sym::pattern::PatternApi;
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let mut tree = ::lean_obj::retype(crate::meta::discr_tree::basic::empty());
+    let mut tree = ::lean_obj::retype(crate::meta::discr_tree::basic::no_entries());
     let mut entries: Vec<FrameEntry> = Vec::new();
     for (i, alt) in alts.iter().enumerate() {
         let head = crate::tactic_do::util::arg(alt, 1);
@@ -1117,7 +1117,7 @@ pub fn parse_args(
             let frame_db = if slean_init::core_data::init::meta::defs::syntax_is_none(&a4) {
                 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{FrameDB, FrameDBApi};
                 FrameDB::mk(
-                    ::lean_obj::retype(crate::meta::discr_tree::basic::empty()),
+                    ::lean_obj::retype(crate::meta::discr_tree::basic::no_entries()),
                     lean_obj::LArray::new(),
                 )
             } else {

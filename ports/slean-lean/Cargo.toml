@@ -38,6 +38,8 @@ slean-olean-abi = { path = "../../engines/slean-olean-abi" }
 slean-record = { path = "../../engines/slean-record", features = ["keyed"] }
 slean-sat = { path = "../../engines/slean-sat" }
 slean-sat-lean = { path = "../slean-sat-lean" }
+# spec 012 FR5: the tables whose trees all files of a build share.
+slean-tables = { path = "../slean-tables" }
 slean-term = { path = "../../engines/slean-term" }
 smallvec = { workspace = true }
 

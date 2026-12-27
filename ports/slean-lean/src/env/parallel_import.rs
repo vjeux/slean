@@ -56,6 +56,8 @@ pub fn mode() -> Mode {
 pub enum Step {
     /// A pure function of the entries: a thread of its own may run it.
     Pure,
+    /// spec 012 FR5: a pure one that makes a table whose trees are shared.
+    Table(&'static slean_tables::Kind),
     /// spec 011 FR31: a scoped extension's, a fold of its entries from what these references hold, tables of Lean's own that
     /// initializers fill (`mkInitial`); `finalizeImport` is `id`, and `ofOLeanEntry` reads only the state and evaluates its
     /// entry's declaration. An extended import continues it from the base's state while they hold the same ([`Tables`]).
@@ -99,7 +101,7 @@ fn step_of<R>(ext: &Ext, f: impl FnOnce(&Step) -> R) -> Option<R> {
 fn tables_of(ext: &Ext) -> Option<Vec<Shared<Obj>>> {
     let tables = step_of(ext, |step| match step {
         Step::Fold(tables) => Some(tables.iter().map(|t| t.get().clone()).collect::<Vec<_>>()),
-        Step::Pure => None,
+        Step::Pure | Step::Table(_) => None,
     })??;
     let held = |t: &Obj| {
         crate::env::keyed_decls_attribute::flush_pending(t);
@@ -241,9 +243,35 @@ lean_obj::import! {
     fn thunk_get_boxed(alpha: Obj, t: Obj) -> Obj = "l_Thunk_get___boxed";
 }
 
+/// spec 012 FR5: the imported state of `ext`, whose modules' entries are `entries`, where it's a table that's made from another file's.
+/// Under `SLEAN_DEBUG=recheck` it's made by its `addImportedFn` as well, and the process ends where the two aren't the same.
+pub fn table_of(ext: &Ext, entries: &Obj) -> Option<Obj> {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    // (A process that isn't a build has one file. What's known of its modules' entries would be made for nobody else: `import Mathlib` took
+    // 70 ms and 100 MiB more by it.)
+    if !lean_obj::session::bound() {
+        return None;
+    }
+    let kind = step_of(ext, |step| match step {
+        Step::Table(kind) => Some(*kind),
+        _ => None,
+    })??;
+    let made = kind.import(index_of(ext)? as u64, LArray::cast_ref(entries))?;
+    let state = crate::env::scoped_env_extension::imported_with(made).into_obj();
+    if slean_base::rechecking() {
+        let f = Closure::cast_ref(ext.add_imported_fn());
+        let args = (entries.clone(), dummy_import_ctx(), Obj::boxed(0));
+        let leans = decode_est_out(f.apply3(args.0, args.1, args.2));
+        let differ = leans.map_or(Some("Lean's fails".into()), |l| graph_diff(&state, &l));
+        assert_eq!(differ, None, "slean recheck (spec 012 FR5): {}", ext.name());
+    }
+    Some(state)
+}
+
 /// Runs `f` (an `addImportedFn`, its `ImportM` context unread) on `entries` on this thread, with
 /// what it prints captured.
-fn run(f: &Obj, entries: Obj) -> Done {
+fn run(ext: &Ext, entries: Obj) -> Done {
+    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     let (out_ref, err_ref) = (buffer_ref(), buffer_ref());
     let old_out = lean_types::externs::init::system::io::set_stdout(
         slean_init::system::init::system::io::of_buffer(out_ref.clone()),
@@ -252,7 +280,11 @@ fn run(f: &Obj, entries: Obj) -> Done {
         slean_init::system::init::system::io::of_buffer(err_ref.clone()),
     );
     let (r, acted) = crate::env::session_base::acting(|| {
-        decode_est_out(Closure::cast_ref(f).apply3(entries, dummy_import_ctx(), Obj::boxed(0)))
+        let f = Closure::cast_ref(ext.add_imported_fn());
+        match table_of(ext, &entries) {
+            Some(state) => Ok(state),
+            None => decode_est_out(f.apply3(entries, dummy_import_ctx(), Obj::boxed(0))),
+        }
     });
     lean_types::externs::init::system::io::set_stdout(old_out);
     lean_types::externs::init::system::io::set_stderr(old_err);
@@ -276,7 +308,6 @@ pub fn start(
     descrs: &LArray<Ext>,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
 ) -> Option<Prefetch> {
-    use lean_types::lean::environment::PersistentEnvExtensionApi as _;
     // The workers use idle cores only (`check` runs every one, to compare them all).
     let cap = match mode() {
         Mode::Check => usize::MAX,
@@ -287,7 +318,7 @@ pub fn start(
     }
     let mut candidates = vec![];
     for (i, d) in descrs.iter().enumerate() {
-        if step_of(d, |s| matches!(s, Step::Pure)) != Some(true) {
+        if step_of(d, |s| matches!(s, Step::Pure | Step::Table(_))) != Some(true) {
             continue;
         }
         let es = entries(i);
@@ -311,11 +342,11 @@ pub fn start(
     let mut jobs = FxHashMap::default();
     for (_, i, es) in candidates {
         let d = descrs.get(i).expect("an extension");
-        let f = Shared::new(d.add_imported_fn().clone());
+        let ext = Shared::new(d.clone());
         let es = Shared::new(es.into_obj());
         // spec 044 FR4: in the importing thread's session (the extensions' functions read its global
         // cells and its `[init]` values)
-        let import = lean_obj::session::carry(move || run(f.get(), es.into_inner()));
+        let import = lean_obj::session::carry(move || run(ext.get(), es.into_inner()));
         const STACK: usize = 256 << 20;
         let started = slean_base::thread::Builder::new()
             .name("slean-import-ext".into())

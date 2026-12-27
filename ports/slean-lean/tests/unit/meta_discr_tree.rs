@@ -3,7 +3,7 @@
 use lean_obj::graph::{Node, node};
 use lean_obj::{LArray, Nat, Obj, Value as _};
 use lean_types::lean::meta::discr_tree::types::{Key, KeyApi as _};
-use slean_lean::meta::discr_tree::basic::{empty, insert_key_value_with};
+use slean_lean::meta::discr_tree::basic::{insert_key_value_with, no_entries};
 
 /// The addresses of the arrays without elements that `o` is made of.
 fn arrays_without_elements(o: &Obj, found: &mut std::collections::BTreeSet<usize>) {
@@ -23,7 +23,7 @@ fn arrays_without_elements(o: &Obj, found: &mut std::collections::BTreeSet<usize
 #[test]
 fn the_nodes_of_a_tree_share_the_array_without_elements() {
     let key = |n: &str| Key::r#const(lean_types::names::printed(n), Nat::small(2));
-    let mut tree = empty();
+    let mut tree = no_entries();
     let paths = [
         vec![key("f"), key("g"), Key::star(), key("a")],
         vec![key("f"), key("g"), Key::star(), key("b")],

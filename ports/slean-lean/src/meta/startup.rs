@@ -93,6 +93,33 @@ pub fn register_simple_scoped_env_extension(
     finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
     export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let descr = simple_descr(name, add_entry, initial, finalize_import, export_entry);
+    crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)
+        .map(lean_obj::Value::from_obj)
+}
+
+/// The same of an extension whose state is a table of `kind` (spec 012 FR5), with `finalizeImport := id`.
+pub fn register_table(
+    name: lean_types::init::prelude::Name,
+    add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    initial: lean_obj::Obj,
+    export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    kind: &'static slean_tables::Kind,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let descr = simple_descr(name, add_entry, initial, |s| s, export_entry);
+    crate::env::scoped_env_extension::register_table(descr, kind).map(lean_obj::Value::from_obj)
+}
+
+fn simple_descr(
+    name: lean_types::init::prelude::Name,
+    add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    initial: lean_obj::Obj,
+    finalize_import: impl Fn(lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+    export_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
+) -> lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr<
+    lean_obj::Obj,
+    lean_obj::Obj,
+> {
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
 
@@ -118,10 +145,7 @@ pub fn register_simple_scoped_env_extension(
         fin.into_obj(),
         export.into_obj(),
     );
-    crate::env::scoped_env_extension::register_simple_scoped_env_extension(lean_obj::retype(
-        lean_obj::Shared::new(descr).into_inner(),
-    ))
-    .map(lean_obj::Value::from_obj)
+    lean_obj::retype(lean_obj::Shared::new(descr).into_inner())
 }
 
 /// `exportEntry?`'s default, `fun _ a => .uniform (some a)`.
