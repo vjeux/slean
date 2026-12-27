@@ -1087,6 +1087,7 @@ slean-lean	env::resolve_name::global	INST_VALUE_BOOL	static	immutable	global! re
 slean-lean	env::resolve_name::global	PRIVATE_IN_PUBLIC_WARN	static	immutable	global! reader of l_Lean_ResolveName_backward_privateInPublic_warn: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::scoped_env_extension::derived	G_L_INSTINHABITEDERROR	static	immutable	global! reader of l_instInhabitedError: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ac::denote_expr	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	grind::ac::store::store_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	grind::arith::cutsat::util	CUTSAT_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::bv_decide::types	BV_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_BVDecide_bvExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)

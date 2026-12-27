@@ -375,11 +375,7 @@ pub fn reset_assignment_from(m: &mut LinearM<'_>, x: &Nat) -> Res<()> {
 pub fn get_var(m: &mut LinearM<'_>, x: &Nat) -> Res<Expr> {
     let s = get_struct(m)?;
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
-    Ok(persistent_elem(
-        vars,
-        x,
-        crate::data::vocab::expr_consts::inst_inhabited_expr,
-    ))
+    Ok(crate::data::panic::persistent_expr(vars, x))
 }
 
 /// `inconsistent`: the goal or the structure has a conflict.

@@ -19,6 +19,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{
     ENode, Goal, GoalState, GoalStateApi, ParentSet, SplitInfo, SplitInfoView,
 };
+use slean_base::number::Cut;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::node_flag;
 
@@ -244,15 +245,17 @@ pub(crate) fn modify_ematch_field<R>(
 /// goal's state, so `f` updates an exclusive state in place.
 pub(crate) fn modify_solver_state(
     g: &mut GoalM<'_>,
-    id: usize,
+    id: impl Into<Cut>,
     f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
 ) {
+    let id = id.into();
     modify_goal_state(g, |gs| {
         gs.modify_field(
             gs_field::SSTATES,
             |s: &GoalState| s.sstates().as_obj(),
             |a| {
                 let mut a = lean_obj::LArray::<lean_obj::Obj>::from_obj(a);
+                let id = id.min(a.len());
                 if id < a.len() {
                     let mut m = a.make_mut();
                     let x = m.take(id);

@@ -1,6 +1,7 @@
 //! `grind`'s E-graph on flat tables (spec 027 FR26): nothing here knows Lean's `Obj`
 //! representation, and equivalence-class nodes are dense `NodeId(u32)` indices.
 
+pub mod ac;
 pub mod egraph;
 
 pub mod shared;
