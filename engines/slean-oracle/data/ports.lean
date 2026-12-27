@@ -1613,6 +1613,10 @@ unsafe def commandText (s old : Command.State) : String := Id.run do
 /-- What has a hash by its address, or by those of its parts. -/
 def byAddress : List Name := [`Lean.Meta.Sym.ExprPtr, `Lean.Meta.Grind.ExprPtr, `Lean.Meta.Sym.AlphaKey, `Lean.Meta.Grind.CongrKey,
   `Lean.Meta.Grind.CongrTheoremCacheKey, `Lean.Meta.Grind.EMatchTheoremPtr, `Lean.Meta.Grind.PreInstance, `Lean.Meta.Sym.LiftLet.EnvPtr]
+/-- Whether an address says where a key of type `t` stands in a table. -/
+def goesByAddress (t : Expr) : Bool := (t.find? fun t => t.constName?.any fun n => byAddress.contains (privateToUserName n)).isSome
+/-- `n` places without anything in them, of the type `a` of a map's node's places (`PersistentHashMap.Entry`). -/
+def free (a : Expr) (n : Nat) : Array Expr := .replicate n (mkAppN (mkConst ``PersistentHashMap.Entry.null a.getAppFn.constLevels!) a.getAppArgs)
 
 elab "solvers%" : term => do
   let all := (← getEnv).constants.map₁.fold (init := #[]) fun out n c => if c.type.isAppOfArity ``Grind.SolverExtension 1 then out.push n else out
@@ -1861,8 +1865,7 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
     notShown "what is shared"
     return "what is shared"
   -- (their order comes from addresses: what's in them, in the order of its text)
-  if [``PersistentHashMap, ``PersistentHashSet, ``Std.HashMap, ``Std.HashSet].any type.getAppFn.isConstOf
-      && (type.getAppArgs[0]!.find? fun t => t.constName?.any fun n => byAddress.contains (privateToUserName n)).isSome then
+  if [``PersistentHashMap, ``PersistentHashSet, ``Std.HashMap, ``Std.HashSet].any type.getAppFn.isConstOf && goesByAddress type.getAppArgs[0]! then
     let pairs : Array (Any × Any) := match type.getAppFn.constName! with
       | ``PersistentHashMap => (unsafeCast x : PersistentHashMap Any Any).foldl (fun out a b => out.push (a, b)) #[]
       | ``PersistentHashSet => (unsafeCast x : PersistentHashSet Any).fold (fun out a => out.push (a, 0)) #[]
@@ -2467,14 +2470,18 @@ unsafe def byHand (t : Expr) (seed : UInt64) (depth : Nat := 3) (tries? : Option
     if let some vs ← listed? t then return one vs
   match head, t.getAppArgs with
   | ``List, #[a] | ``Array, #[a] =>
-    -- (a node of a persistent map has 32 places)
+    -- (a node of a persistent map has 32 places. Lean's code prints "index out of bounds" where a key comes to one that the node doesn't have; if
+    -- it's an address that says which place, that's now so and now so, and such a map's nodes have all of them)
+    let node := a.getAppFn.isConstOf ``PersistentHashMap.Entry
+    let whole := node && goesByAddress a.getAppArgs[0]!
     -- (and a search among pairs shows its steps only where there are more than a few, in no order)
-    let n := if depth == 0 then 0 else if a.getAppFn.isConstOf ``PersistentHashMap.Entry && draw 4 1 != 0 then 32 else if close && a.isAppOfArity ``Prod 2 then draw 10 2 else draw 5 2
+    let n := if depth == 0 then 0 else if whole || node && draw 4 1 != 0 then 32 else if close && a.isAppOfArity ``Prod 2 then draw 10 2 else draw 5 2
     let mut es := #[]
     for i in [:n] do
       let some e ← byHand a (mixHash seed (hash (i + 100))) (depth - 1) | break
       es := es.push e
     if draw 2 105 == 0 then es ← withTies es seed
+    if whole then es := es ++ free a (32 - es.size)
     let l ← mkListLit a es.toList
     return some (← if head == ``List then pure l else mkAppM ``List.toArray #[l])
   | ``Option, #[_] => if depth == 0 then return some (← mkAppOptM ``none #[some t.appArg!])
