@@ -426,6 +426,11 @@ impl Owed {
         args.splice(at..at, self.more.iter().cloned());
     }
 
+    /// Whether some of that is a library, which can be a shared one that calls an unwinder.
+    pub fn has_a_library(&self) -> bool {
+        self.more.iter().any(|a| a.starts_with("-l"))
+    }
+
     /// What's to be said besides when the link doesn't end well.
     pub fn when_it_fails(&self) -> Option<&str> {
         self.no_library.as_deref()

@@ -136,8 +136,8 @@ const SOME_MODULES: [(&str, &str); 4] = [
     ),
 ];
 
-/// Lean's library, as a program names it that's linked to it.
-const LIBRARY: &str = "libleanshared.so";
+/// A function that every program with a part of Lean in it has a name for: within it, or asked of `libleanshared` (spec 035 FR10, FR51).
+const LEANS: &str = "initialize_Lean";
 
 /// A program whose macros need Lean, and nothing else of it does.
 const OF_A_MACRO: &str = "module
@@ -268,8 +268,7 @@ pub(super) fn wrong(
             ));
         }
     }
-    // spec 035 FR10: programs with `meta import Lean`, of which one's macros alone need it, and another's own code does. (The library is
-    // named in a program that needs it.)
+    // spec 035 FR10: programs with `meta import Lean`, of which one's macros alone need it, and another's own code does.
     for (compiler, name) in [(&new, "lld"), (&script, "its own linker")] {
         for (needs, main) in [(false, OF_A_MACRO), (true, OF_LEAN)] {
             let made = |lake: &Path, whose: &str, env: &[(&str, &str)]| {
@@ -278,14 +277,14 @@ pub(super) fn wrong(
                 write(&d.join("p.lean"), main)?;
                 let (says, _) = links(lake, &["build", "p"], &d, env)?;
                 let program = std::fs::read(d.join(".lake/build/bin/p")).unwrap_or_default();
-                let named = (program.windows(LIBRARY.len())).any(|w| w == LIBRARY.as_bytes());
+                let named = (program.windows(LEANS.len())).any(|w| w == LEANS.as_bytes());
                 Ok::<_, String>((says, named))
             };
             let (says, named) = made(lake, "ours", &[sysroot, ("CC", compiler)])?;
             let (should, _) = made(&stocks, "stock", &[])?;
             if says != should || named != needs {
                 wrong.push(format!(
-                    "a program with `meta import Lean`, by {name}: {says}, linked to `{LIBRARY}`: {named}\n  it should be: {should}, {needs}"
+                    "a program with `meta import Lean`, by {name}: {says}, with `{LEANS}` in it: {named}\n  it should be: {should}, {needs}"
                 ));
             }
         }

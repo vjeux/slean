@@ -1,6 +1,9 @@
 //! spec 035 FR45: the library that unwinds the stack. Stock Lean's link lines have LLVM's (`-lunwind`); slean's static runtime calls one
 //! too, for all that a release unwinds nothing. gcc names its own for every link, and so does a clang that's built to do so. But one whose
 //! runtime library is LLVM's, as the clang of official Lean's releases is, names none for C.
+//!
+//! spec 035 FR51: a program that needs no library but C's gets the archive with it where the compiler has one, so that it starts on a
+//! machine without gcc's shared one, as stock Lean's does. (With another shared library in the process there's to be one unwinder.)
 
 use super::{Command, Link, Loaded, Made, STATIC_MARK, Symbols, link_inputs};
 use crate::code::FxMap;
@@ -30,7 +33,7 @@ fn is_one(word: &str) -> bool {
 const WAYS: [&[&str]; 4] = [
     &["-Wl,--as-needed", "-lgcc_s", "-Wl,--no-as-needed"],
     &["-Wl,--as-needed", "-l:libgcc_s.so.1", "-Wl,--no-as-needed"],
-    &["-Wl,--start-group", "-lgcc_eh", "-lc", "-Wl,--end-group"],
+    &WITHIN,
     &["-lunwind"],
 ];
 
@@ -41,7 +44,16 @@ pub(super) struct Own {
     calls: bool,
     /// An archive of the package's that has one.
     archive: Option<String>,
+    /// Whether the files of the link need no shared library but C's.
+    alone: bool,
+    /// Whether slean's code is linked into a program, which calls one: its static runtime, or a part of its library.
+    of_sleans: bool,
+    /// Whether that program gets one within it.
+    within: bool,
 }
+
+/// What goes into a program that needs no library but C's.
+const WITHIN: [&str; 4] = ["-Wl,--start-group", "-lgcc_eh", "-lc", "-Wl,--end-group"];
 
 impl Own {
     pub fn of(link: &Link, loaded: &[Loaded], all: &Symbols) -> Own {
@@ -56,19 +68,34 @@ impl Own {
         let archive = files.find(|(_, file)| has_one(file));
         Own {
             calls: all.undefined.iter().any(calls),
+            of_sleans: false,
+            within: false,
+            alone: !loaded
+                .iter()
+                .any(|f| matches!(f, Loaded::Shared(..) | Loaded::Other))
+                && link.elsewhere.iter().all(|l| super::is_of_c(&l.name)),
             archive: archive.map(|(input, _)| input.path.display().to_string()),
         }
+    }
+
+    /// The link by `cc` makes a program that has slean's code. With no shared library but C's it gets an unwinder within it, where `cc` has
+    /// one in an archive: gcc's. `owed`: whether a library besides the package's own is in the link. An error where `cc` can't be asked.
+    pub fn with_sleans(&mut self, cc: &str, owed: bool) -> Result<(), String> {
+        self.of_sleans = true;
+        let may = cfg!(target_os = "linux") && self.alone && !owed && self.archive.is_none();
+        self.within = may && super::found(cc, &[], "libgcc_eh.a")?.is_some();
+        Ok(())
     }
 }
 
 /// What the link `args` by the C compiler `cc` says at its end so that what it links finds an unwinder: nothing where `cc` or `args` name
-/// one, where `args` say that they name every library, and where nothing calls one: neither slean's static runtime is in the link, nor
-/// does its `own` code. Where an archive of its own has one, that one once more, whoever links it: a linker that searches it where it
+/// one, where `args` say that they name every library, and where nothing calls one: neither slean's static runtime nor a part of its
+/// library is in the link, nor does its `own` code. Where an archive of its own has one, that one once more, whoever links it: a linker that searches it where it
 /// stands alone would take some of these functions from it and others, for the runtime, from gcc's library, and they don't work
 /// together. An error where `cc` finds none on this host: what's to be said when the link fails.
 pub(super) fn missing(cc: &str, args: &[String], own: &Own) -> Result<Vec<String>, String> {
-    let on_the_runtime = args.iter().any(|a| a == STATIC_MARK);
-    if !cfg!(target_os = "linux") || !(own.calls || on_the_runtime) {
+    let of_sleans = own.of_sleans || args.iter().any(|a| a == STATIC_MARK);
+    if !cfg!(target_os = "linux") || !(own.calls || of_sleans) {
         return Ok(Vec::new());
     }
     if let Some(archive) = &own.archive {
@@ -79,6 +106,9 @@ pub(super) fn missing(cc: &str, args: &[String], own: &Own) -> Result<Vec<String
     let named = link_inputs(args, Path::new(""), false).libraries;
     if args.iter().any(says_it) || named.iter().any(|l| is_one(&format!("-l{l}"))) {
         return Ok(Vec::new());
+    }
+    if own.within {
+        return Ok(WITHIN.map(String::from).to_vec());
     }
     /// By the compiler and the options of the link, one after the other.
     static FOUND: Mutex<Option<FxMap<Vec<String>, Option<&'static [&'static str]>>>> =
@@ -185,7 +215,12 @@ mod tests {
         let strings = |args: &[&str]| args.iter().map(|a| a.to_string()).collect::<Vec<_>>();
         let asked = |cc: &str, args: &[&str], calls: bool| {
             let archive = None;
-            missing(cc, &strings(args), &Own { calls, archive })
+            let own = Own {
+                calls,
+                archive,
+                ..Own::default()
+            };
+            missing(cc, &strings(args), &own)
         };
         let way = |i: usize| Ok(strings(WAYS[i]));
         let nothing: Result<Vec<String>, String> = Ok(Vec::new());
