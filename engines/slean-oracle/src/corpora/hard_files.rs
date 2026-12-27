@@ -6,6 +6,8 @@
 //! They're kept beside what the release tier needs, in `release/hard-files` of the corpus's work directory: `cases.json` and, for each case,
 //! a directory with its file and `lib/`, the `.olean` files of the modules that aren't Mathlib's. Mathlib is the workspace that the tier
 //! keeps for the version. A case for other versions of Lean than the branch's is left out, and said.
+//!
+//! Each is asked by itself and, for slean, once more in a process that others run in ([`crate::late`], FR133).
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{CmdTask, Ctx, Item, OutputMode, Program, Step, Task, Tool};
@@ -103,7 +105,7 @@ impl Corpus for HardFiles {
             lean_path.extend(mathlib.iter().filter(|_| c.mathlib).cloned());
             items.push(Item {
                 id: c.name.clone(),
-                task: Task::Cmd(CmdTask {
+                task: Task::Late(CmdTask {
                     dir,
                     copy: false,
                     lean_path,
