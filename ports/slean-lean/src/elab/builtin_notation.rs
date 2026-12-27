@@ -95,7 +95,7 @@ pub fn elab_coe_fun_notation(
             m,
             MessageData::compose(
                 text("cannot coerce to function"),
-                crate::data::vocab::message_format::indent_expr_port(x),
+                crate::data::vocab::message_format::indent_expr(&x),
             ),
         ),
     }
@@ -122,7 +122,7 @@ pub fn elab_coe_sort_notation(
             m,
             MessageData::compose(
                 text("cannot coerce to sort"),
-                crate::data::vocab::message_format::indent_expr_port(x),
+                crate::data::vocab::message_format::indent_expr(&x),
             ),
         ),
     }
@@ -201,6 +201,7 @@ pub fn is_cdot_for_info(s: Syntax, hygiene_info_q: &LOption<Name>) -> bool {
 }
 
 /// `hasCDot s info?`: whether `s` holds a matching cdot, not looking inside cdot binders.
+#[lean_obj::lean_export("Lean.Elab.Term.hasCDot", lends = [0], boxed)]
 pub fn has_cdot(s: &Syntax, info_q: &LOption<Name>) -> bool {
     match s.view() {
         SyntaxView::Node { kind, args, .. } => {
@@ -214,12 +215,6 @@ pub fn has_cdot(s: &Syntax, info_q: &LOption<Name>) -> bool {
         }
         _ => false,
     }
-}
-
-/// `hasCDot`'s entry.
-#[lean_obj::lean_export("Lean.Elab.Term.hasCDot", boxed)]
-pub fn has_cdot_entry(s: Syntax, info_q: &LOption<Name>) -> bool {
-    has_cdot(&s, info_q)
 }
 
 /// `elabStateRefT`: `StateRefT σ m`, as `StateRefT' ω σ m` for a world `ω` with `STWorld ω m`.
@@ -503,7 +498,7 @@ pub fn elab_anonymous_ctor(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return throw(m, text(unknown));
     };
-    let expected_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), expected_type)?;
+    let expected_type = crate::meta::whnf::whnf_imp(m.inner_mut(), expected_type)?;
     let head = crate::data::vocab::expr::get_app_fn(&expected_type);
     if crate::data::vocab::expr::is_mvar(&head) {
         return throw(m, text(unknown));
@@ -723,7 +718,7 @@ pub fn with_local_ident_for(
                 let r = lean_obj::closure::Closure::cast_ref(&k)
                     .call(m, vec![ident.into_obj()])
                     .map_err(Exception::from_obj)?;
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(vec![x]),
                     Expr::from_obj(r),
@@ -738,7 +733,7 @@ pub fn with_local_ident_for(
             .map_err(|e| e.into_obj())
         },
     );
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
     let aux = with_local_decl_d_term(m, id, ty, body.into_obj())?;
     Ok(Expr::app(Expr::from_obj(aux), e))
 }
@@ -906,7 +901,7 @@ pub fn elab_show(
             (|| -> TermResult<Expr> {
                 let ty = elab_type(m, type_stx.clone())?;
                 if let Some(e) = et.get().cloned() {
-                    crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), e, ty.clone())?;
+                    crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), e, ty.clone())?;
                 }
                 Ok(ty)
             })()
@@ -1067,14 +1062,8 @@ pub fn elab_unsafe(
         return Err(crate::elab::exception::abort_term_exception());
     }
     let aux = crate::elab::term::term_elab_m::mk_aux_name(m, name_of(&["unsafe"]))?;
-    let t = crate::meta::closure::exports::mk_aux_definition_for(
-        m.inner_mut(),
-        aux,
-        t,
-        false,
-        false,
-        true,
-    )?;
+    let t =
+        crate::meta::closure::mk_aux_definition_for(m.inner_mut(), &aux, &t, false, false, true)?;
     let panic_at = |_m: &mut TermM<'_>, line: u64, col: u64| -> TermResult<Expr> {
         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.BuiltinNotation"),
@@ -1200,7 +1189,7 @@ fn elab_subst_mk_motive(
                 >((t2, x2), 1, move |m, (t2, x2), args| {
                     let h = Expr::from_obj(args[0].clone());
                     let body = slean_leanobj::instantiate::instantiate1(&t2, &x2);
-                    crate::meta::binding::exports::mk_lambda_fvars(
+                    crate::meta::binding::mk_lambda_fvars(
                         m.inner_mut(),
                         &LArray::from_vec(vec![x2.clone(), h]),
                         body,
@@ -1323,7 +1312,7 @@ pub fn elab_subst(
         elab_heq.into_obj(),
         PostponeBehavior::No,
     )?);
-    let heq_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), heq.clone())?;
+    let heq_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), heq.clone())?;
     let heq_type = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, heq_type)?;
     let Some(eq) = crate::meta::match_util::exports::match_eq_q(m.inner_mut(), heq_type.clone())?
         .get()
@@ -1338,9 +1327,9 @@ pub fn elab_subst(
             m,
             cat(vec![
                 text("invalid `▸` notation, argument"),
-                crate::data::vocab::message_format::indent_expr_port(heq),
+                crate::data::vocab::message_format::indent_expr(&heq),
                 text("\nhas type"),
-                crate::data::vocab::message_format::indent_expr_port(heq_type),
+                crate::data::vocab::message_format::indent_expr(&heq_type),
                 text("\nequality expected"),
                 hint,
             ]),
@@ -1353,30 +1342,21 @@ pub fn elab_subst(
     let has_loose = |e: &Expr| crate::data::vocab::expr::has_loose_bvars(e);
     let Some(expected_type) = expected_type_q.get().cloned() else {
         let h = elab_term(m, h_stx, LOption::none(), true, true)?;
-        let h_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), h.clone())?;
-        let mut h_type_abst = crate::meta::kabstract::exports::kabstract(
-            m.inner_mut(),
-            h_type.clone(),
-            lhs.clone(),
-            all(),
-        )?;
+        let h_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), h.clone())?;
+        let mut h_type_abst =
+            crate::meta::kabstract::kabstract(m.inner_mut(), &h_type, &lhs, &all())?;
         if !has_loose(&h_type_abst) {
-            h_type_abst = crate::meta::kabstract::exports::kabstract(
-                m.inner_mut(),
-                h_type.clone(),
-                rhs.clone(),
-                all(),
-            )?;
+            h_type_abst = crate::meta::kabstract::kabstract(m.inner_mut(), &h_type, &rhs, &all())?;
             if !has_loose(&h_type_abst) {
                 return throw(
                     m,
                     cat(vec![
                         text("invalid `▸` notation, the equality"),
-                        crate::data::vocab::message_format::indent_expr_port(heq),
+                        crate::data::vocab::message_format::indent_expr(&heq),
                         text("\nhas type "),
-                        crate::data::vocab::message_format::indent_expr_port(heq_type),
+                        crate::data::vocab::message_format::indent_expr(&heq_type),
                         text("\nbut neither side of the equality is mentioned in the type"),
-                        crate::data::vocab::message_format::indent_expr_port(h_type),
+                        crate::data::vocab::message_format::indent_expr(&h_type),
                     ]),
                 );
             }
@@ -1392,29 +1372,21 @@ pub fn elab_subst(
         }
         return crate::meta::app_builder::exports::mk_eq_rec(m.inner_mut(), motive, h, heq);
     };
-    let mut expected_abst = crate::meta::kabstract::exports::kabstract(
-        m.inner_mut(),
-        expected_type.clone(),
-        rhs.clone(),
-        all(),
-    )?;
+    let mut expected_abst =
+        crate::meta::kabstract::kabstract(m.inner_mut(), &expected_type, &rhs, &all())?;
     if !has_loose(&expected_abst) {
-        expected_abst = crate::meta::kabstract::exports::kabstract(
-            m.inner_mut(),
-            expected_type.clone(),
-            lhs.clone(),
-            all(),
-        )?;
+        expected_abst =
+            crate::meta::kabstract::kabstract(m.inner_mut(), &expected_type, &lhs, &all())?;
         if !has_loose(&expected_abst) {
             return throw(
                 m,
                 cat(vec![
                     text("invalid `▸` notation, expected result type of cast is "),
-                    crate::data::vocab::message_format::indent_expr_port(expected_type),
+                    crate::data::vocab::message_format::indent_expr(&expected_type),
                     text("\nhowever, the equality "),
-                    crate::data::vocab::message_format::indent_expr_port(heq),
+                    crate::data::vocab::message_format::indent_expr(&heq),
                     text("\nof type "),
-                    crate::data::vocab::message_format::indent_expr_port(heq_type),
+                    crate::data::vocab::message_format::indent_expr(&heq_type),
                     text(
                         "\ndoes not contain the expected result type on either the left or the right hand side",
                     ),
@@ -1453,19 +1425,14 @@ pub fn elab_subst(
                     Err(ex)
                 }
                 Err(ex) => {
-                    let h_type =
-                        crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), h.clone())?;
-                    let h_type_abst = crate::meta::kabstract::exports::kabstract(
-                        m.inner_mut(),
-                        h_type,
-                        rhs2.clone(),
-                        all(),
-                    )?;
+                    let h_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), h.clone())?;
+                    let h_type_abst =
+                        crate::meta::kabstract::kabstract(m.inner_mut(), &h_type, &rhs2, &all())?;
                     if !has_loose(&h_type_abst) {
                         return Err(ex);
                     }
                     let h_type_new = slean_leanobj::instantiate::instantiate1(&h_type_abst, &lhs2);
-                    if !crate::meta::meta_basic::exports::is_expr_def_eq(
+                    if !crate::meta::meta_basic::is_expr_def_eq(
                         m.inner_mut(),
                         het.clone(),
                         h_type_new,

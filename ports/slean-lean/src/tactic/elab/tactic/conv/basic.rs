@@ -83,7 +83,7 @@ fn close_by_refl_or_instance(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<()> {
             let g2 = g.clone();
             lean_obj::except::try_catch(
                 m,
-                |m| crate::tactic::meta::tactic::util::exports::infer_instance(m, g2).map(drop),
+                |m| crate::meta::tactic_util::infer_instance(m, &g2).map(drop),
                 |m, _| {
                     m.restore(&s2)?;
                     Ok(())
@@ -224,7 +224,7 @@ pub fn eval_whnf(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub fn eval_reduce(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
-        let e = crate::meta::reduce::exports::reduce(meta(t), lhs, true, true, true)?;
+        let e = crate::meta::reduce::reduce(meta(t), &lhs, true, true, true)?;
         change_lhs(t, e)
     })
 }
@@ -240,7 +240,7 @@ pub fn eval_reduce(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 pub fn eval_zeta(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
-        let e = crate::meta::transform::exports::zeta_reduce(meta(t), lhs, true, true, true)?;
+        let e = crate::meta::transform::zeta_reduce(meta(t), &lhs, true, true, true)?;
         change_lhs(t, e)
     })
 }

@@ -72,6 +72,10 @@ static MK_BEQ_NAT_INSTANCE: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|
 
 /// `mkBEqNatInstance`: `mkAppN (mkConst ``instBEqOfDecidableEq [0]) #[Nat, instDecidableEqNat]`,
 /// the shared closed term (also the module's global, `exports::mk_beq_nat_instance`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.mkBEqNatInstance",
+    module = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat"
+)]
 pub fn mk_beq_nat_instance() -> Expr {
     MK_BEQ_NAT_INSTANCE.get().clone()
 }
@@ -79,14 +83,6 @@ pub fn mk_beq_nat_instance() -> Expr {
 /// The compiled entries: each simproc as the IR has it (`Expr → SimpM Step` / `SimpM DStep`).
 pub mod exports {
 
-    /// `Nat.mkBEqNatInstance` (private), the module's global.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.mkBEqNatInstance",
-        module = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat"
-    )]
-    pub fn mk_beq_nat_instance() -> Expr {
-        super::mk_beq_nat_instance()
-    }
     use super::*;
 
     #[lean_obj::builtin_dsimproc(

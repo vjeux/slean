@@ -107,6 +107,9 @@ fn expr_default() -> Expr {
 
 /// `shortCircuitProc e`: `(a * b == a * c) = !(!(b == c) && !(a * b == a * c))` and its mirror,
 /// every result marked done (`withDoneResult`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit.0.Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitProc", lends = [0], boxed
+)]
 pub fn short_circuit_proc(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     Ok(super::basic::with_done_result(short_circuit_core(d, e)?))
 }
@@ -167,6 +170,7 @@ fn short_circuit_core(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
 // ----- IntToBitVec.lean
 
 /// `toBitVecOfNatProc e`: `T.toBitVec (OfNat n)` as the bitvector literal.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.toBitVecOfNatProc", lends = [0], boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn to_bit_vec_of_nat_proc(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     let t = match_discr(d.meta_m_mut(), e);
     let plain: [(&Name, u64, &Name); 8] = [
@@ -312,11 +316,13 @@ fn apply_control_flow(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr, it
 }
 
 /// `applyIteSimproc headSyms e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc", lends = [1], boxed)]
 pub fn apply_ite_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr) -> Res<R> {
     apply_control_flow(d, head_syms, e, true)
 }
 
 /// `applyCondSimproc headSyms e`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc", lends = [1], boxed)]
 pub fn apply_cond_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr) -> Res<R> {
     apply_control_flow(d, head_syms, e, false)
 }
@@ -324,6 +330,9 @@ pub fn apply_cond_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: &Expr
 // ----- Structures.lean
 
 /// `projCtorProc projFns ctors e`: a projection of a full constructor application, reduced.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.projCtorProc", lends = [2], boxed
+)]
 pub fn proj_ctor_proc(
     d: &mut SimpM<'_>,
     proj_fns: &HashMap<
@@ -579,50 +588,6 @@ pub fn is_supported_match(
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `shortCircuitProc e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit.0.Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitProc",
-    boxed
-)]
-pub fn entry_short_circuit_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
-    short_circuit_proc(d, &e)
-}
-
-/// `toBitVecOfNatProc e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.toBitVecOfNatProc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_to_bit_vec_of_nat_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
-    to_bit_vec_of_nat_proc(d, &e)
-}
-
-/// `applyIteSimproc headSyms e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc", boxed)]
-pub fn entry_apply_ite_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: Expr) -> Res<R> {
-    apply_ite_simproc(d, head_syms, &e)
-}
-
-/// `applyCondSimproc headSyms e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc", boxed)]
-pub fn entry_apply_cond_simproc(d: &mut SimpM<'_>, head_syms: &HashSet<Name>, e: Expr) -> Res<R> {
-    apply_cond_simproc(d, head_syms, &e)
-}
-
-/// `projCtorProc projFns ctors e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.projCtorProc",
-    boxed
-)]
-pub fn entry_proj_ctor_proc(
-    d: &mut SimpM<'_>,
-    proj_fns: &HashMap<
-        Name,
-        lean_types::lean::meta::tactic::bv_decide::normalize::structures::ProjInfo,
-    >,
-    ctors: &HashMap<Name, Nat>,
-    e: Expr,
-) -> Res<R> {
-    proj_ctor_proc(d, proj_fns, ctors, &e)
-}
 
 /// `isSupportedMatch declName`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.isSupportedMatch", boxed)]

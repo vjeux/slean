@@ -303,7 +303,7 @@ fn with_new_fvar_t<T>(
         return k(m, fvar);
     };
     let fvar_id = crate::data::vocab::expr::fvar_id_bang(&fvar);
-    let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id)?;
+    let decl = crate::meta::meta_basic::fvar_id_get_decl(m.inner_mut(), &fvar_id)?;
     if crate::data::vocab::local_context::is_implementation_detail(&decl) {
         return k(m, fvar);
     }
@@ -416,7 +416,7 @@ pub fn elab_discrs_with_match_type(
     let mut is_dep = false;
     for discr_stx in discr_stxs.iter() {
         i += 1;
-        match_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), match_type)?;
+        match_type = crate::meta::whnf::whnf_imp(m.inner_mut(), match_type)?;
         match match_type.view() {
             ExprView::ForallE {
                 binder_type, body, ..
@@ -511,16 +511,16 @@ pub fn elab_discrs(
     let discrs = discrs.push(Discr::mk(discr.clone(), h_q));
     let next = Nat::from_u64(idx as u64 + 1);
     let mut result = elab_discrs(m, discr_stxs, match_alt_views, expected_type, &next, discrs)?;
-    let match_type_body = crate::meta::kabstract::exports::kabstract(
+    let match_type_body = crate::meta::kabstract::kabstract(
         m.inner_mut(),
-        result.match_type().clone(),
-        discr.clone(),
-        lean_types::init::meta_types::Occurrences::all(),
+        &result.match_type(),
+        &discr,
+        &lean_types::init::meta_types::Occurrences::all(),
     )?;
     if has_loose_bvars(&match_type_body) {
         result = mark_is_dep(result);
     }
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), discr)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), discr)?;
     let ty = instantiate_mvars_meta(m.inner_mut(), ty);
     let discr_type = transform_used_let_only(m, ty)?;
     let match_type = crate::data::vocab::expr::mk_forall(
@@ -655,7 +655,7 @@ pub fn find_discr_refinement_path(
     pattern: Expr,
     expected: Expr,
 ) -> Result<LOption<LList<Nat>>> {
-    let t = crate::meta::infer_type::exports::infer_type_imp(m, pattern)?;
+    let t = crate::meta::infer_type::infer_type_imp(m, pattern)?;
     let t = instantiate_mvars_meta(m, t);
     go_type(m, t, expected)
 }
@@ -682,7 +682,7 @@ pub fn check_compatible_apps(m: &mut MetaM<'_>, t: &Expr, d: &Expr) -> Result<LO
     {
         return Ok(LOption::none());
     }
-    if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_fn, d_fn)? {
+    if !crate::meta::meta_basic::is_expr_def_eq(m, t_fn, d_fn)? {
         return Ok(LOption::none());
     }
     Ok(LOption::some(Obj::boxed(0)))
@@ -698,8 +698,8 @@ fn nat_list_cons(i: usize, rest: LList<Nat>) -> LList<Nat> {
     boxed
 )]
 pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>>> {
-    let t = crate::meta::whnf::exports::whnf_imp(m, t)?;
-    let d = crate::meta::whnf::exports::whnf_imp(m, d)?;
+    let t = crate::meta::whnf::whnf_imp(m, t)?;
+    let d = crate::meta::whnf::whnf_imp(m, d)?;
     if check_compatible_apps(m, &t, &d)?.get().is_none() {
         return Ok(LOption::none());
     }
@@ -717,7 +717,7 @@ pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>
     for i in 0..num_params {
         let t_arg = elem(&t_args, i);
         let d_arg = elem(&d_args, i);
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
+        if !crate::meta::meta_basic::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_type(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
                 None => LOption::none(),
@@ -727,7 +727,7 @@ pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>
     for i in num_params..t_args.len() {
         let t_arg = t_args[i].clone();
         let d_arg = elem(&d_args, i);
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
+        if !crate::meta::meta_basic::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_index(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
                 None => LOption::none(),
@@ -765,14 +765,14 @@ pub fn go_index(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat
     for i in 0..num_params {
         let t_arg = elem(&t_args, i);
         let d_arg = elem(&d_args, i);
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg, d_arg)? {
+        if !crate::meta::meta_basic::is_expr_def_eq(m, t_arg, d_arg)? {
             return Ok(LOption::none());
         }
     }
     for i in num_params..t_args.len() {
         let t_arg = elem(&t_args, i);
         let d_arg = elem(&d_args, i);
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
+        if !crate::meta::meta_basic::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_index(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
                 None => LOption::none(),
@@ -799,7 +799,7 @@ pub fn erase_indices(m: &mut MetaM<'_>, ty: Expr) -> Result<Expr> {
     }
     let f = crate::data::vocab::expr::get_app_fn(&ty2);
     let result = crate::data::vocab::expr::mk_app_n(f, &LArray::from_vec(params));
-    let result_type = crate::meta::infer_type::exports::infer_type_imp(m, result.clone())?;
+    let result_type = crate::meta::infer_type::infer_type_imp(m, result.clone())?;
     let n_indices = args.len().saturating_sub(num_params);
     let r = crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
         m,
@@ -857,7 +857,7 @@ fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FV
 pub fn throw_invalid_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Obj> {
     let msg = mcat(
         mtext("Invalid pattern"),
-        crate::data::vocab::message_format::indent_expr_port(e),
+        crate::data::vocab::message_format::indent_expr(&e),
     );
     crate::core::rt::monad_env::throw_error(m, msg)
 }
@@ -901,7 +901,7 @@ fn with_mvar_core<T>(
         use lean_types::lean::meta::basic::StateApi as _;
         s.mctx().clone()
     });
-    let decl = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, mvar_id);
+    let decl = crate::data::vocab::metavar_context::get_decl(&mctx, &mvar_id);
     let user_name = decl.user_name().clone();
     if !is_anon(&user_name) && is_anon(m.ctx().user_name()) {
         let ctx = m.ctx().clone().with_user_name(user_name);
@@ -943,7 +943,7 @@ pub fn apply_ref_map(e: &Expr, map: Obj) -> Expr {
     boxed
 )]
 pub fn whnf_preserving_pattern_ref(m: &mut MetaM<'_>, e: Expr) -> Result<Expr> {
-    let e_new = crate::meta::whnf::exports::whnf_imp(m, e.clone())?;
+    let e_new = crate::meta::whnf::whnf_imp(m, e.clone())?;
     if crate::meta::dec_level::exports::is_constructor_app(m, e_new.clone())? {
         Ok(e_new)
     } else {
@@ -1014,10 +1014,7 @@ pub fn normalize(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
         );
         return Ok(r);
     }
-    if crate::meta_match::match_::value::exports::is_match_value(
-        m.inner_mut().inner_mut(),
-        e.clone(),
-    )? {
+    if crate::meta_match::match_::value::is_match_value(m.inner_mut().inner_mut(), &e)? {
         return Ok(e);
     }
     if is_fvar(&e) {
@@ -1242,7 +1239,7 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
             ),
         };
     }
-    if crate::meta_match::match_::value::exports::is_match_value(m, e.clone())? {
+    if crate::meta_match::match_::value::is_match_value(m, &e)? {
         let v = crate::meta::lit_values::exports::norm_lit_value(m, e)?;
         return Ok(Pattern::val(v));
     }
@@ -1452,9 +1449,9 @@ pub fn main(
     let packed2 = packed.clone();
     trace_match(m, move || crate::m!("packed: ", packed2))?;
     with_erased_fvars(m, explicit_pattern_vars, |m| {
-        crate::meta::check::exports::check(
+        crate::meta::check::check(
             m.inner_mut(),
-            packed.clone(),
+            &packed,
             lean_types::init::meta_types::TransparencyMode::All,
         )?;
         unpack_core(
@@ -1464,9 +1461,9 @@ pub fn main(
             &mut |m, pattern_vars, patterns, match_type| {
                 let mut local_decls = Vec::with_capacity(pattern_vars.len());
                 for x in pattern_vars.iter() {
-                    local_decls.push(crate::meta::meta_basic::exports::fvar_id_get_decl(
+                    local_decls.push(crate::meta::meta_basic::fvar_id_get_decl(
                         m.inner_mut(),
-                        crate::data::vocab::expr::fvar_id_bang(x),
+                        &crate::data::vocab::expr::fvar_id_bang(x),
                     )?);
                 }
                 let (pv2, mt2) = (pattern_vars.clone(), match_type.clone());
@@ -1771,8 +1768,7 @@ pub fn with_eqs_go(
     };
     let next = Nat::from_u64(idx as u64 + 1);
     if let Some(h) = discr.h_q().get().cloned() {
-        let p_expr =
-            crate::meta_match::match_::basic::exports::pattern_to_expr(m.inner_mut(), p, false)?;
+        let p_expr = crate::meta_match::match_::basic::pattern_to_expr(m.inner_mut(), &p, false)?;
         let ty = crate::meta::app_builder::exports::mk_eq_heq(
             m.inner_mut(),
             discr.expr().clone(),
@@ -1811,7 +1807,7 @@ pub fn get_index_to_include_q(
     discr: Expr,
     path_to_index: &LList<Nat>,
 ) -> Result<LOption<Expr>> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), discr)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), discr)?;
     get_index_to_include_go(m.inner_mut(), ty, path_to_index)
 }
 
@@ -1894,7 +1890,7 @@ pub fn generalize(
         )
     })?;
     let match_type2 = m.inner_mut().with_ctx(&ctx, |mm| -> Result<Expr> {
-        let ty = crate::meta::binding::exports::mk_forall_fvars(
+        let ty = crate::meta::binding::mk_forall_fvars(
             mm,
             &ys,
             ty,
@@ -1915,7 +1911,7 @@ pub fn generalize(
             &LArray::from_vec(discrs2),
             &LArray::from_vec(ds2),
         );
-        crate::meta::binding::exports::mk_forall_fvars(
+        crate::meta::binding::mk_forall_fvars(
             mm,
             &ds,
             ty,
@@ -1937,9 +1933,9 @@ pub fn generalize(
         // `ys.foldrM (init := #[])`: from the last variable to the first.
         let mut ys_user_names: Vec<Name> = Vec::new();
         for y in ys.iter().collect::<Vec<_>>().into_iter().rev() {
-            let y_decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+            let y_decl = crate::meta::meta_basic::fvar_id_get_decl(
                 m.inner_mut(),
-                crate::data::vocab::expr::fvar_id_bang(y),
+                &crate::data::vocab::expr::fvar_id_bang(y),
             )?;
             let mut y_user_name = crate::data::vocab::local_context::user_name(&y_decl);
             if ys_user_names.iter().any(|n| *n == y_user_name) {
@@ -2063,7 +2059,7 @@ pub fn collect_deps(
     use slean_rt::containers::TreeSetExt;
     let mut s: CollectState = crate::meta::imports::collect_fvars_state_default();
     for discr in discrs.iter() {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), discr.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), discr.clone())?;
         let ty = instantiate_mvars_meta(m.inner_mut(), ty);
         s = crate::data::util::collect_fvars::collect_fvars(s, ty);
     }
@@ -2081,8 +2077,7 @@ pub fn collect_deps(
         });
     for fvar_id in fvar_set.iter() {
         if !(contains_fvar(discrs, fvar_id) || contains_fvar(indices, fvar_id)) {
-            let local_decl =
-                crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id.clone())?;
+            let local_decl = crate::meta::meta_basic::fvar_id_get_decl(m.inner_mut(), &fvar_id)?;
             for index_fvar_id in indices_fvar.iter() {
                 if local_decl_depends_on_t(m, local_decl.clone(), index_fvar_id.clone(), true)? {
                     to_add.push(fvar_id.clone());
@@ -2115,13 +2110,12 @@ pub fn update_match_type(
 ) -> Result<Expr> {
     let mut match_type = match_type;
     for index in indices.iter().collect::<Vec<_>>().into_iter().rev() {
-        let index_type =
-            crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), index.clone())?;
-        let match_type_body = crate::meta::kabstract::exports::kabstract(
+        let index_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), index.clone())?;
+        let match_type_body = crate::meta::kabstract::kabstract(
             m.inner_mut(),
-            match_type,
-            index.clone(),
-            lean_types::init::meta_types::Occurrences::all(),
+            &match_type,
+            &index,
+            &lean_types::init::meta_types::Occurrences::all(),
         )?;
         let user_name = mk_user_name_for(m, index.clone())?;
         match_type = crate::data::vocab::expr::mk_forall(
@@ -2131,9 +2125,9 @@ pub fn update_match_type(
             match_type_body,
         );
     }
-    crate::meta::check::exports::check(
+    crate::meta::check::check(
         m.inner_mut(),
-        match_type.clone(),
+        &match_type,
         lean_types::init::meta_types::TransparencyMode::All,
     )?;
     Ok(match_type)
@@ -2145,7 +2139,7 @@ pub fn mk_matcher(
     m: &mut TermM<'_>,
     input: lean_types::lean::meta::r#match::r#match::MkMatcherInput,
 ) -> Result<lean_types::lean::meta::r#match::basic::MatcherResult> {
-    crate::meta_match::match_::match_::exports::mk_matcher(m.inner_mut(), input)
+    crate::meta_match::match_::match_::mk_matcher(m.inner_mut(), &input)
 }
 
 /// `mkRedundantAlternativeMsg altName? altMsg?`.
@@ -2189,10 +2183,8 @@ pub fn mk_redundant_alternative_msg(
 pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<LList<AltLHS>> {
     let mut out = Vec::with_capacity(lhss.len());
     for alt_lhs in lhss.iter() {
-        let alt_lhs = crate::meta_match::match_::basic::exports::instantiate_alt_lhs_mvars(
-            m.inner_mut(),
-            alt_lhs.clone(),
-        )?;
+        let alt_lhs =
+            crate::meta_match::match_::basic::instantiate_alt_lhs_mvars(m.inner_mut(), &alt_lhs)?;
         let r = alt_lhs.r#ref().clone();
         let a2 = alt_lhs.clone();
         tem::with_ref(m, &r, move |m| -> Result<()> {
@@ -2216,7 +2208,7 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
                                     crate::data::vocab::local_context::to_expr(d.clone()),
                                     "' contains metavariables:"
                                 ),
-                                crate::data::vocab::message_format::indent_expr_port(ty),
+                                crate::data::vocab::message_format::indent_expr(&ty),
                             );
                             return tem::throw_mvar_error(m, msg).map_err(|e| e.into_obj());
                         }
@@ -2226,25 +2218,23 @@ pub fn instantiate_alt_lhss(m: &mut TermM<'_>, lhss: LArray<AltLHS>) -> Result<L
                 }
             }
             for p in a2.patterns().iter() {
-                let pi = crate::meta_match::match_::basic::exports::instantiate_pattern_mvars(
-                    m.inner_mut(),
-                    p.clone(),
-                )?;
-                if crate::meta_match::match_::basic::exports::pattern_has_expr_mvar(&pi) {
+                let pi =
+                    crate::meta_match::match_::basic::instantiate_pattern_mvars(m.inner_mut(), &p)?;
+                if crate::meta_match::match_::basic::pattern_has_expr_mvar(&pi) {
                     tem::try_postpone(m)?;
                     let p = p.clone();
                     let (k, _scope_k) = crate::elab::scoped::scoped_monadic_fn::<
                         lean_types::monad::TermFamily,
                     >(0, move |m, _| {
-                        let e = crate::meta_match::match_::basic::exports::pattern_to_expr(
+                        let e = crate::meta_match::match_::basic::pattern_to_expr(
                             m.inner_mut(),
-                            p.clone(),
+                            &p,
                             false,
                         )
                         .map_err(|e| e.into_obj())?;
                         let msg = mcat(
                             mtext("Invalid match expression: This pattern contains metavariables:"),
-                            crate::data::vocab::message_format::indent_expr_port(e),
+                            crate::data::vocab::message_format::indent_expr(&e),
                         );
                         tem::throw_mvar_error(m, msg).map_err(|e| e.into_obj())
                     });
@@ -2362,7 +2352,7 @@ pub fn elab_match_aux(
             )
         })?;
         let motive = m.inner_mut().with_ctx(&ctx, |mm| {
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 mm,
                 &xs,
                 body,
@@ -2476,8 +2466,7 @@ pub fn try_postpone_if_discr_type_is_mvar(m: &mut TermM<'_>, match_stx: &Syntax)
         for discr in discrs.iter() {
             let term = arg(discr, 1);
             let d = tem::elab_term(m, term, LOption::none(), true, true)?;
-            let d_type =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), d.clone())?;
+            let d_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), d.clone())?;
             let dt2 = d_type.clone();
             if crate::core::rt::trace::is_tracing_enabled_for(
                 crate::core::rt::trace::TraceM::trace_core(m),
@@ -2554,9 +2543,9 @@ pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
                         crate::env::environment::find_q(env.clone(), decl_name.clone(), false);
                     match info.get().map(|i| i.view()) {
                     Some(ConstantInfoView::CtorInfo { .. }) => Ok(false),
-                    Some(_) => Ok(!crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
-                        env.clone(),
-                        decl_name.clone(),
+                    Some(_) => Ok(!crate::meta_match::match_::match_pattern_attr::has_match_pattern_attribute(
+                        &env,
+                        &decl_name,
                     )),
                     None => Ok(is_atomic_ident(&stx)),
                 }
@@ -2809,7 +2798,7 @@ pub fn elab_patterns(
         let pattern_stxs =
             crate::elab::match_elab::check_num_patterns(m, num_discrs, pattern_stxs)?;
         for (idx, pattern_stx) in pattern_stxs.iter().enumerate() {
-            match_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), match_type)?;
+            match_type = crate::meta::whnf::whnf_imp(m.inner_mut(), match_type)?;
             let ExprView::ForallE {
                 binder_type, body, ..
             } = match_type.view()
@@ -3222,10 +3211,10 @@ fn elab_alt_rhs_body(
     )?;
     let (a, b) = (match_type2.clone(), match_type.clone());
     let ok = full_approx_def_eq_t(m, move |m| {
-        crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), a, b)
+        crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), a, b)
     })?;
     if !ok {
-        let msg = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+        let msg = crate::meta::check::mk_has_type_but_is_expected_msg(
             m.inner_mut(),
             match_type2.clone(),
             match_type.clone(),
@@ -3246,7 +3235,7 @@ fn elab_alt_rhs_body(
     let rhs = if xs.is_empty() {
         crate::data::vocab::expr::mk_simple_thunk(rhs)
     } else {
-        crate::meta::binding::exports::mk_lambda_fvars(
+        crate::meta::binding::mk_lambda_fvars(
             m.inner_mut(),
             &LArray::from_vec(xs),
             rhs,
@@ -3288,7 +3277,7 @@ pub fn report_matcher_result_errors(
         };
         let mut msg = mcat(
             mtext("Missing cases:\n"),
-            crate::meta_match::match_::basic::exports::counter_examples_to_message_data(shown),
+            crate::meta_match::match_::basic::counter_examples_to_message_data(&shown),
         );
         if truncated {
             msg = mcat(
@@ -3333,9 +3322,9 @@ pub fn report_matcher_result_errors(
                         >(0, move |m, _| {
                             let mut pats = Vec::new();
                             for p in alt2.patterns().iter() {
-                                let e = crate::meta_match::match_::basic::exports::pattern_to_expr(
+                                let e = crate::meta_match::match_::basic::pattern_to_expr(
                                     m.inner_mut(),
-                                    p.clone(),
+                                    &p,
                                     false,
                                 )
                                 .map_err(|e| e.into_obj())?;
@@ -3473,7 +3462,7 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
                     slean_leanobj::instantiate::instantiate1(&b, &x),
                     inaccessible,
                 )?;
-                crate::meta::binding::exports::mk_forall_fvars(
+                crate::meta::binding::mk_forall_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(vec![x]),
                     body,
@@ -3498,7 +3487,7 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
                     slean_leanobj::instantiate::instantiate1(&b, &x),
                     inaccessible,
                 )?;
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     m.inner_mut(),
                     &LArray::from_vec(vec![x]),
                     body,
@@ -3544,7 +3533,10 @@ fn save_pattern_info_go(m: &mut TermM<'_>, p: Expr, inaccessible: bool) -> Resul
         }
         ExprView::Proj { r#struct: expr, .. } => {
             let b = save_pattern_info_go(m, expr.clone(), inaccessible)?;
-            Ok(crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(p.clone(), b))
+            Ok(crate::data::vocab::expr_odb::update_proj_bang_impl(
+                p.clone(),
+                b,
+            ))
         }
         ExprView::Mdata { data_0: data, expr } => {
             let (k, b) = (data.clone(), expr.clone());
@@ -3935,8 +3927,7 @@ pub fn elab_no_match(
         let expected_type = wait_expected_type(m, expected_type_q)?;
         for discr in &discrs {
             let d = tem::elab_term(m, discr.clone(), LOption::none(), true, true)?;
-            let d_type =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), d.clone())?;
+            let d_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), d.clone())?;
             if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), ELAB_MATCH.get()) {
                 let t = instantiate_mvars_meta(m.inner_mut(), d_type.clone());
                 crate::core::rt::trace::add_trace(
@@ -4208,11 +4199,8 @@ pub fn elab_match_alt_views_loop(
     let i2 = index.clone();
     trace_match(m, move || crate::m!("index to include: ", i2))?;
     for d in discrs.iter() {
-        if crate::meta::meta_basic::exports::is_expr_def_eq(
-            m.inner_mut(),
-            d.expr().clone(),
-            index.clone(),
-        )? {
+        if crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), d.expr().clone(), index.clone())?
+        {
             let first = update_first(m, first_q, ex)?;
             throw_ex(m, first)?;
             unreachable!("throwEx throws");
@@ -4258,8 +4246,7 @@ pub fn elab_match_alt_views_loop(
     let mut wildcards: Vec<Syntax> = Vec::with_capacity(indices.len());
     for index in indices.iter() {
         if let ExprView::Fvar { fvar_id } = index.view() {
-            let local_decl =
-                crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id.clone())?;
+            let local_decl = crate::meta::meta_basic::fvar_id_get_decl(m.inner_mut(), &fvar_id)?;
             let user_name = crate::data::vocab::local_context::user_name(&local_decl);
             if slean_init::core_data::init::prelude::name_has_macro_scopes(&user_name) {
                 wildcards.push(mk_hole(&r));
@@ -4360,7 +4347,7 @@ pub fn main_pack(
             mvar_ids.extend(ids.iter().cloned());
         }
         let body = pack_match_type_patterns(m, match_type, &ps)?;
-        crate::meta::binding::exports::mk_lambda_fvars(
+        crate::meta::binding::mk_lambda_fvars(
             m,
             &pattern_vars,
             body,
@@ -4517,7 +4504,7 @@ pub fn precheck_match(
         alts.push((get_even_elems(&get_args(&arg(&pats, 0))), arg(alt, 3)));
     }
     for d in discrs {
-        crate::elab::quotation::precheck::entries::precheck(m, d)?;
+        crate::elab::quotation::precheck::precheck(m, &d)?;
     }
     for (pats, rhs) in alts {
         let vars = match crate::elab_decl::pattern_var::get_patterns_vars(
@@ -4538,7 +4525,7 @@ pub fn precheck_match(
         let (k, _scope_k) = crate::elab::scoped::scoped_monadic_fn::<
             lean_types::monad::PrecheckFamily,
         >(0, move |m, _| {
-            crate::elab::quotation::precheck::entries::precheck(m, rhs.clone())
+            crate::elab::quotation::precheck::precheck(m, &rhs)
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -4552,7 +4539,7 @@ pub fn precheck_match(
 pub fn mk_matcher_red_arg(m: &mut lean_types::monad::MetaM<'_>, input: Obj) -> Result<Obj> {
     use lean_obj::Value;
     let input = lean_types::lean::meta::r#match::r#match::MkMatcherInput::from_obj(input);
-    crate::meta_match::match_::match_::exports::mk_matcher(m, input).map(Value::into_obj)
+    crate::meta_match::match_::match_::mk_matcher(m, &input).map(Value::into_obj)
 }
 
 /// `withDepElimPatterns._redArg`: `withDepElimPatterns` without its erased result type.

@@ -154,6 +154,7 @@ pub fn mk_info_cache_key(
 use lean_types::lean::meta::basic::SavedState;
 
 /// `saveState`: `{ core := ← Core.saveState, meta := ← get }`.
+#[lean_obj::lean_export("Lean.Meta.saveState", boxed, red_arg(x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
     let core = crate::env::core_m_ops::save_state(m.core_mut())?;
     let meta = m.with_state(|s: &State| s.clone());
@@ -162,6 +163,7 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
 
 /// `SavedState.restore b`: the core state, then the metavariable context, zeta-delta set and
 /// postponed constraints. The cache stays.
+#[lean_obj::lean_export("Lean.Meta.SavedState.restore", boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> {
     crate::env::core_m_ops::saved_state_restore(m.core_mut(), b.core())?;
     let bm = b.meta().clone();
@@ -180,6 +182,7 @@ use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::meta::basic::{Config, ConfigWithKey};
 
 /// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
+#[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey", boxed)]
 pub fn config_to_key(c: &Config) -> u64 {
     let b = |v: bool| v as u64;
     let key = (c.transparency() as u64)
@@ -207,6 +210,7 @@ pub fn config_to_key(c: &Config) -> u64 {
 }
 
 /// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.
+#[lean_obj::lean_export("Lean.Meta.ConfigWithKey.setTransparency", lends = [1], boxed, repr(x0 = u8))]
 pub fn config_with_key_set_transparency(
     transparency: TransparencyMode,
     c: &ConfigWithKey,
@@ -224,31 +228,11 @@ pub mod exports {
         super::record_synth_pending_failure(m, ty.clone(), &ty)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.saveState", boxed, red_arg(x1 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
-        super::save_state(m)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SavedState.restore", boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> {
-        super::saved_state_restore(m, b)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey", boxed)]
-    pub fn config_to_key(c: &Config) -> u64 {
-        super::config_to_key(c)
-    }
     /// `{ config := c }`, the key its default `c.toKey`.
     #[lean_obj::lean_export("Lean.Meta.Config.toConfigWithKey")]
     pub fn config_to_config_with_key(c: Config) -> ConfigWithKey {
         let k = super::config_to_key(&c);
         ConfigWithKey::mk(c, k)
-    }
-    #[lean_obj::lean_export("Lean.Meta.ConfigWithKey.setTransparency", boxed, repr(x0 = u8))]
-    pub fn config_with_key_set_transparency(
-        transparency: TransparencyMode,
-        c: ConfigWithKey,
-    ) -> ConfigWithKey {
-        super::config_with_key_set_transparency(transparency, &c)
     }
     #[lean_obj::lean_export("Lean.Meta.Context.config", boxed)]
     pub fn context_config(c: &lean_types::lean::meta::basic::Context) -> Config {

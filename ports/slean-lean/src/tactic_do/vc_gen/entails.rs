@@ -385,9 +385,9 @@ pub fn reduce_top_applied_pre_q(
         rel_fn,
         &[alpha.clone(), inst.clone(), cur_bare, rhs.clone()],
     );
-    let g = crate::tactic::meta::tactic::replace::exports::replace_target_eq(
+    let g = crate::meta::meta_tactic::replace::replace_target_eq(
         s.inner_mut(),
-        goal.clone(),
+        &goal,
         new_target,
         eq_proof,
     )?;
@@ -395,6 +395,7 @@ pub fn reduce_top_applied_pre_q(
 }
 
 /// `elimTopPre goal`: a `Prop`-lattice goal `(⊤ : Prop) ⊑ φ` reduced to `φ`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elimTopPre", lends = [0], boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
     let ty = get_type(meta_v(v), goal)?;
     let args = get_app_args(&ty);
@@ -507,10 +508,5 @@ pub mod exports {
         Ok(LOption::from_option(super::reduce_top_applied_pre_q(
             s, &goal, &target, &pre,
         )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elimTopPre", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-    pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
-        super::elim_top_pre(v, &goal)
     }
 }

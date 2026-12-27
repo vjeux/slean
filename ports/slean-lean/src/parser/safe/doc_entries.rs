@@ -6,10 +6,9 @@
 use super::doc as d;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{PosRaw, SourceInfo};
-use lean_types::lean::data::position::FileMap;
+use lean_types::init::prelude::SourceInfo;
 use lean_types::lean::doc_string::parser::{BlockCtxt, InlineCtxt};
-use lean_types::lean::parser::types::{Parser, ParserContext, ParserState};
+use lean_types::lean::parser::types::{ParserContext, ParserState};
 use lean_types::prelude::*;
 
 fn cl(o: &Obj) -> Closure {
@@ -72,12 +71,6 @@ pub fn recover_block(p: Obj, fin: Obj, c: ParserContext, s: ParserState) -> Pars
         &c,
         s,
     )
-}
-
-/// `inlineTextChar`.
-#[lean_obj::lean_export("Lean.Doc.Parser.inlineTextChar", boxed)]
-pub fn inline_text_char(c: &ParserContext, s: ParserState) -> ParserState {
-    d::inline_text_char(c, s)
 }
 
 macro_rules! plain_entries {
@@ -225,40 +218,16 @@ pub fn lookahead_unordered_list_indicator(
     )
 }
 
-/// `BlockCtxt.forDocString text startPos endPos`.
-#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", reads = file)]
-pub fn block_ctxt_for_doc_string(text: FileMap, start: PosRaw, end: PosRaw) -> BlockCtxt {
-    d::block_ctxt_for_doc_string(&text, &start, &end)
-}
-
 /// `ifVersoFn ifVerso ifNotVerso`.
 #[lean_obj::lean_export("Lean.Doc.Parser.ifVersoFn")]
 pub fn if_verso_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState) -> ParserState {
     d::if_verso_fn(&cl(&a), &cl(&b), &c, s)
 }
 
-/// `ifVerso ifVerso ifNotVerso`.
-#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso")]
-pub fn if_verso(a: Parser, b: Parser) -> Parser {
-    d::if_verso(&a, &b)
-}
-
 /// `ifVersoModuleDocsFn ifVerso ifNotVerso`.
 #[lean_obj::lean_export("Lean.Doc.Parser.ifVersoModuleDocsFn")]
 pub fn if_verso_module_docs_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState) -> ParserState {
     d::if_verso_module_docs_fn(&cl(&a), &cl(&b), &c, s)
-}
-
-/// `ifVersoModuleDocs ifVerso ifNotVerso`.
-#[lean_obj::lean_export("Lean.Doc.Parser.ifVersoModuleDocs")]
-pub fn if_verso_module_docs(a: Parser, b: Parser) -> Parser {
-    d::if_verso_module_docs(&a, &b)
-}
-
-/// `withoutVersoSyntax p`.
-#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax")]
-pub fn without_verso_syntax(p: Parser) -> Parser {
-    d::without_verso_syntax(&p)
 }
 
 #[path = "doc_entries/derived.rs"]

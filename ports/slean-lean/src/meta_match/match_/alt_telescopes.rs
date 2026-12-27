@@ -50,7 +50,10 @@ pub fn with_replace_fvar_id<T>(
 }
 
 /// `forallAltVarsTelescope.isNamedPatternProof type h`.
-fn is_named_pattern_proof(ty: &Expr, h: &Expr) -> bool {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltVarsTelescope.isNamedPatternProof", lends = [1], boxed
+    )]
+pub fn is_named_pattern_proof(ty: &Expr, h: &Expr) -> bool {
     // `h` is the closure's capture (spec 003 FR13).
     let p = Closure::from_fn_with(vec![h.clone().into_obj()], 1, |caps, mut args: Vec<Obj>| {
         let h = Expr::cast_ref(&caps[0]);
@@ -368,15 +371,6 @@ pub mod exports {
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },
         )
-    }
-
-    /// `forallAltVarsTelescope.isNamedPatternProof type h`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Match.AltTelescopes.0.Lean.Meta.Match.forallAltVarsTelescope.isNamedPatternProof",
-        boxed
-    )]
-    pub fn is_named_pattern_proof(ty: &Expr, h: Expr) -> bool {
-        super::is_named_pattern_proof(ty, &h)
     }
 
     /// `forallAltTelescope.go altType numDiscrEqs k ys eqs args mask i type`.

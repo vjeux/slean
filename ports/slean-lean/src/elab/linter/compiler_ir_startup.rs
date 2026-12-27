@@ -425,7 +425,7 @@ pub fn missing_docs_handler_attr_add(
             use lean_types::init::data::format::basic::FormatApi as _;
             use lean_types::lean::exception::ExceptionApi as _;
             let s = slean_init::system::init::system::io_error::to_string(e);
-            let msg = crate::data::vocab::message::message_of_format(
+            let msg = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(s),
             );
             return Err(lean_types::lean::exception::Exception::error(m.ref_(), msg));

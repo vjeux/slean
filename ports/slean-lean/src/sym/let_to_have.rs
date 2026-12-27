@@ -549,7 +549,7 @@ fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr>
             let i = de_bruijn_index;
             let x = crate::data::panic::elem_from_the_end(&ctx.xs, i, inst_inhabited_expr);
             let id = crate::sym::sym_m::fvar_id_bang(&x);
-            let decl = crate::data::vocab::local_context::get_bang(meta(s).lctx().clone(), id);
+            let decl = crate::data::vocab::local_context::get_ref(&meta(s).lctx(), &id);
             crate::meta::basic::LocalDeclExt::type_(&decl).clone()
         }
         ExprView::Mdata { expr: b, .. } => infer_type_o(s, ctx, st, b)?,

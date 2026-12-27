@@ -34,7 +34,7 @@ pub fn mk_context(
     zero: &Expr,
     vars: &[Expr],
 ) -> Result<Expr, lean_types::lean::exception::Exception> {
-    let u = crate::meta::dec_level::exports::get_dec_level(m, ty.clone())?;
+    let u = crate::meta::dec_level::get_dec_level(m, &ty)?;
     let leaf = Expr::r#const(RARRAY_LEAF.get().clone(), List::from_vec(vec![u.clone()]));
     let branch = Expr::r#const(RARRAY_BRANCH.get().clone(), List::from_vec(vec![u]));
     fn go(leaf: &Expr, branch: &Expr, ty: &Expr, vars: &[Expr], lb: usize, ub: usize) -> Expr {
@@ -108,12 +108,8 @@ pub fn of_power(p: Power) -> Expr {
 }
 
 /// `ofMon m`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofMon")]
-pub fn of_mon(m: Mon) -> Expr {
-    mon_expr(&m)
-}
-
-fn mon_expr(m: &Mon) -> Expr {
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofMon", lends = [0])]
+pub fn mon_expr(m: &Mon) -> Expr {
     match m.view() {
         MonView::Unit => konst(MON_UNIT.get()),
         MonView::Mult { p, m } => apps(konst(MON_MULT.get()), [of_power(p.clone()), mon_expr(m)]),
@@ -121,14 +117,8 @@ fn mon_expr(m: &Mon) -> Expr {
 }
 
 /// `ofPoly p`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofPoly")]
-pub fn of_poly(p: Poly) -> Expr {
-    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
-    // (`if_else_ge_4_37!`).
-    poly_expr(&p)
-}
-
-fn poly_expr(p: &Poly) -> Expr {
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofPoly", lends = [0])]
+pub fn poly_expr(p: &Poly) -> Expr {
     match p.view() {
         PolyView::Num { k } => apps(konst(POLY_NUM.get()), [coeff_expr(k)]),
         PolyView::Add { k, v, p } => apps(
@@ -139,14 +129,8 @@ fn poly_expr(p: &Poly) -> Expr {
 }
 
 /// `ofRingExpr e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofRingExpr")]
-pub fn of_ring_expr(e: RExpr) -> Expr {
-    // v4.37's raw literals (`mkIntLitK`, `mkRawNatLit`) come from `coeff_expr` and `nat_arg_expr`
-    // (`if_else_ge_4_37!`).
-    ring_expr(&e)
-}
-
-fn ring_expr(e: &RExpr) -> Expr {
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofRingExpr", lends = [0])]
+pub fn ring_expr(e: &RExpr) -> Expr {
     let un = |c: &Name, a: Expr| apps(konst(c), [a]);
     let bin = |c: &Name, a: &RExpr, b: &RExpr| apps(konst(c), [ring_expr(a), ring_expr(b)]);
     match e.view() {

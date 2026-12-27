@@ -68,6 +68,7 @@ fn run_model_parser(bytes: &[u8]) -> Result<LArray<Prod<Boxed<bool>, Nat>>, Stri
 /// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`: the external
 /// solver's verdict on the DIMACS problem, its LRAT proof written to `proofOutput`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.satQuery", lends = [0, 1, 2], boxed, repr(x5 = u8))]
 pub fn sat_query(
     m: &mut CoreM<'_>,
     solver_path: &lean_types::init::system::file_path::FilePath,
@@ -200,29 +201,6 @@ fn sat_query_external(
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.satQuery", boxed, repr(x5 = u8))]
-pub fn entry_sat_query(
-    m: &mut CoreM<'_>,
-    solver_path: lean_types::init::system::file_path::FilePath,
-    problem_path: lean_types::init::system::file_path::FilePath,
-    proof_output: lean_types::init::system::file_path::FilePath,
-    timeout: &Nat,
-    binary_proofs: bool,
-    mode: SolverMode,
-) -> Res<SolverResult> {
-    sat_query(
-        m,
-        &solver_path,
-        &problem_path,
-        &proof_output,
-        timeout,
-        binary_proofs,
-        mode,
-    )
-}
 
 /// Port of `ModelParser` (`External.lean`): the SAT solver's witness, `s SATISFIABLE\n` then
 /// `v` lines of literals, the last ending in ` 0`, parsed with `Std.Internal.Parsec.ByteArray`'s
@@ -511,16 +489,6 @@ lean_obj::import! {
         "l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed" / 2;
 }
 
-/// `runInterruptible._lam_0 stderr`: the handle read to its end.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0",
-    world,
-    boxed
-)]
-pub fn entry_run_interruptible_lam_0(h: &lean_obj::Obj) -> lean_obj::Obj {
-    entry_run_interruptible_read(h)
-}
-
 /// `runInterruptible._lam_1 stdout`: the handle read to its end.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1",
@@ -532,7 +500,12 @@ pub fn entry_run_interruptible_lam_1(h: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// A handle read to its end, as a `BaseIO (Except IO.Error String)` result.
-fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0",
+    world,
+    boxed
+)]
+pub fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::prelude::{Except, ExceptApi};
     // `(child.stdout.readToEnd).toBaseIO`: the read's outcome as an `Except`, returned as is (a
     // `BaseIO` action returns its value, no `EST.Out`; what `IO.asTask` hands `BaseIO.asTask`).
@@ -559,6 +532,7 @@ fn kill_and_wait(
 /// and waited for when `timeout` seconds pass (`.timeout`) or the cancellation token is set (an
 /// interrupt exception). Its `go`, `killAndWait`, `withTimeoutCheck` and `withInterruptCheck` are
 /// this loop.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.runInterruptible", boxed)]
 pub fn run_interruptible(
     m: &mut CoreM<'_>,
     timeout: &lean_obj::Nat,
@@ -649,18 +623,4 @@ pub fn run_interruptible(
             }
         }
     }
-}
-
-/// `runInterruptible timeout args`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.runInterruptible", boxed)]
-pub fn entry_run_interruptible(
-    m: &mut CoreM<'_>,
-    timeout: &lean_obj::Nat,
-    args: lean_types::init::system::io::SpawnArgs,
-) -> Res<
-    lean_types::lean::meta::tactic::bv_decide::external::TimedOut<
-        lean_types::init::system::io::Output,
-    >,
-> {
-    run_interruptible(m, timeout, args)
 }

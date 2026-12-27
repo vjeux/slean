@@ -30,11 +30,7 @@ pub fn case_value(
 ) -> R<(MVarId, MVarId)> {
     m.with_mvar_context(mvar_id, |m| {
         let tag = get_tag(m, mvar_id)?;
-        crate::meta::tactic_util::exports::check_not_assigned(
-            m,
-            mvar_id.clone(),
-            CASE_VALUE.get().clone(),
-        )?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &CASE_VALUE.get())?;
         let target = get_mvar_type(m, mvar_id)?;
         let v = crate::meta::lit_values::exports::norm_lit_value(m, value.clone())?;
         let x_eq_value = mk_eq(m, mk_fvar(fvar_id), v)?;

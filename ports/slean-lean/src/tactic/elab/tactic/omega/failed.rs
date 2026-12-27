@@ -30,7 +30,7 @@ pub(crate) fn failed(atoms: &Expr, mut left: Constraints) -> MessageData {
                 .map_err(Value::into_obj)
         };
         let says = Closure::monadic_over::<MetaFamily, _>(atoms.clone(), 0, says);
-        crate::meta::basic_misc::exports::message_data_of_lazy_m(says.into_obj(), atoms)
+        crate::meta::basic_misc::message_data_of_lazy_m(says.into_obj(), atoms)
     };
     m!("omega could not prove the goal:\n", why)
 }

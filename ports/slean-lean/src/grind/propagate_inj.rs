@@ -172,7 +172,7 @@ pub fn propagate_inj(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !crate::grind::goal_types::entry_is_eq_true(g, e.clone())? {
         return Ok(());
     }
-    let f2 = crate::data::vocab::expr3::eta(f.clone());
+    let f2 = crate::data::vocab::expr3::eta(&f);
     let f = if f.ptr_eq(&f2) {
         f
     } else {

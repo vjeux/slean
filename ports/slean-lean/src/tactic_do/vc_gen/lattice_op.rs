@@ -29,6 +29,9 @@ names! {
 
 /// `projectsBotOrTop rhs` (v4.35.0): whether a projection application `@Prod.fst/snd eh et epost
 /// x₁ … xₙ` projects a `⊥`/`⊤` tuple, the only operand the `fst`/`snd` rewrites reduce.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsBotOrTop", lends = [0], boxed
+    )]
 pub fn projects_bot_or_top(rhs: &Expr) -> bool {
     get_app_args(rhs)
         .get(2)
@@ -184,14 +187,9 @@ pub fn saturate_lattice_op(
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
                 });
-                crate::sym::simp::rewrite::entry_theorems_rewrite(
-                    d,
-                    &thms3,
-                    discharge.into_obj(),
-                    cur.clone(),
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
+                crate::sym::simp::rewrite::theorems_rewrite(d, &thms3, &discharge.into_obj(), &cur)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
             },
         )
     };
@@ -213,7 +211,7 @@ pub fn saturate_lattice_op(
                 super::handles::meta_s(s),
                 m!(
                     "lattice saturation did not terminate; the rewrite set is likely non-terminating on",
-                    crate::data::vocab::message_format::indent_expr_port(cur)
+                    crate::data::vocab::message_format::indent_expr(&cur)
                 ),
             );
         }
@@ -552,19 +550,10 @@ pub fn lattice_ops() -> lean_types::lean_std::data::hash_map::basic::HashMap<Nam
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
-    use super::*;
 
     /// `LatticeOp.meet._lam_0`: `fun _ => true`.
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.LatticeOp.meet._lam_0", boxed)]
     pub fn applies_always(_rhs: &lean_obj::Obj) -> u8 {
         1
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsBotOrTop",
-        boxed
-    )]
-    pub fn projects_bot_or_top(rhs: Expr) -> bool {
-        super::projects_bot_or_top(&rhs)
     }
 }

@@ -9,6 +9,7 @@ use lean_types::prelude::*;
 
 /// `isMatchValue e`: whether `e` is a term that the `match` compiler processes with
 /// `caseValues`.
+#[lean_obj::lean_export("Lean.Meta.isMatchValue", lends = [0], boxed)]
 pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     let e = instantiate_mvars(m, e.clone());
     if lv::get_nat_value_q(m, &e)?.is_some() {
@@ -54,14 +55,4 @@ pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         return Ok(true);
     }
     Ok(false)
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.isMatchValue", boxed)]
-    pub fn is_match_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_match_value(m, &e)
-    }
 }

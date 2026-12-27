@@ -25,13 +25,16 @@ fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 
 /// `unfoldLHS declName mvarId`: the goal's left side unfolded once, with the unfolding lemma
 /// when there is one, else by delta.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS", lends = [0, 1], boxed
+)]
 pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<MVarId> {
     with_context(m, mvar_id, |m| {
         let thm = crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), false)?;
         let Some(unfold_thm) = thm.get().cloned() else {
             return crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id.clone());
         };
-        let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return throw(
                 m,
@@ -71,6 +74,9 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
 
 /// `lhsDependsOn type fvarId`: whether the equation's left side (or the type, when it is no
 /// equation) depends on `fvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn", lends = [0, 1], boxed
+)]
 pub fn lhs_depends_on(m: &mut MetaM<'_>, ty: &Expr, fvar_id: &FVarId) -> Res<bool> {
     m.forall_telescope(ty.clone(), false, |m, _, ty| {
         let e = match crate::meta::match_util::exports::match_eq_q(m, ty.clone())?
@@ -104,7 +110,7 @@ pub fn expand(progress: bool, e: &Expr) -> (bool, Expr) {
 
 /// `expandRHS? mvarId`: the goal with `expand` applied to its right side, when it changes.
 pub fn expand_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> {
-    let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+    let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
     let Some((_, lhs, rhs)) = eq_q(&target) else {
         return Ok(None);
     };
@@ -113,7 +119,7 @@ pub fn expand_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> 
     };
     let eq = crate::meta::app_builder::exports::mk_eq(m, lhs, rhs2)?;
     Ok(Some(
-        crate::meta::meta_tactic::replace::exports::replace_target_def_eq(m, mvar_id.clone(), eq)?,
+        crate::meta::meta_tactic::replace::replace_target_def_eq(m, &mvar_id, eq)?,
     ))
 }
 
@@ -204,24 +210,6 @@ pub fn remove_unused_eqn_hypotheses(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `unfoldLHS declName mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS",
-    boxed
-)]
-pub fn entry_unfold_lhs(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<MVarId> {
-    unfold_lhs(m, &decl_name, &mvar_id)
-}
-
-/// `lhsDependsOn type fvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn",
-    boxed
-)]
-pub fn entry_lhs_depends_on(m: &mut MetaM<'_>, ty: Expr, fvar_id: FVarId) -> Res<bool> {
-    lhs_depends_on(m, &ty, &fvar_id)
-}
-
 /// `expand progress e`.
 #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.expand", boxed)]
 pub fn entry_expand(progress: bool, e: Expr) -> lean_types::Prod<lean_types::Boxed<bool>, Expr> {
@@ -254,6 +242,9 @@ pub fn entry_remove_unused_eqn_hypotheses(
 
 /// `unfoldThmType declName`: the type of the unfold theorem, or `∀ xs, f xs = body` from the
 /// definition's value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType", lends = [0], boxed
+)]
 pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::declaration::{ConstantValApi, DefinitionValApi};
@@ -301,15 +292,6 @@ pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     )
 }
 
-/// `unfoldThmType declName`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType",
-    boxed
-)]
-pub fn entry_unfold_thm_type(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
-    unfold_thm_type(m, &decl_name)
-}
-
 use crate::core::rt::views::ExprExt;
 use crate::sym::elab::pre_definition::util::NatExt;
 use slean_rt::containers::Key;
@@ -345,6 +327,9 @@ fn nat_usize(n: &lean_obj::Nat) -> usize {
 
 /// `shouldUseSimpMatch e`: some matcher application in `e` has a constructor application as a
 /// discriminant.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.shouldUseSimpMatch", lends = [0], boxed
+)]
 pub fn should_use_simp_match(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
@@ -500,15 +485,6 @@ names! {
     WELL_FOUNDED_FIX = "WellFounded.fix";
 }
 
-/// `shouldUseSimpMatch e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.shouldUseSimpMatch",
-    boxed
-)]
-pub fn entry_should_use_simp_match(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    should_use_simp_match(m, &e)
-}
-
 /// `findMatchToSplit? deepRecursiveSplit env e declNames exceptionSet`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.findMatchToSplit?",
@@ -558,6 +534,9 @@ fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
 }
 
 /// `simpEqnType eqnType`: `namedPattern`s and trivial hypotheses eliminated from an equation.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType", lends = [0], boxed
+)]
 pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
     let ty0 = m.instantiate_mvars(eqn_type.clone());
     let eqn_type = eqn_type.clone();
@@ -567,8 +546,7 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
         crate::core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
             c(of_str("simpEqnType type: "), of_expr(&t0))
         })?;
-        let mut ty =
-            crate::meta_match::match_::named_patterns::exports::unfold_named_pattern(m, ty)?;
+        let mut ty = crate::meta_match::match_::named_patterns::unfold_named_pattern(m, &ty)?;
         let mut eliminated: Vec<FVarId> = Vec::new();
         for y in ys.iter().rev() {
             crate::core::rt::trace::trace_m(m, ELAB_DEFINITION.get(), |m| {
@@ -636,15 +614,6 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
         }
         Ok(ty)
     })
-}
-
-/// `simpEqnType eqnType`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType",
-    boxed
-)]
-pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
-    simp_eqn_type(m, &eqn_type)
 }
 
 type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
@@ -880,23 +849,13 @@ fn mk_eqn_types_go(
 }
 
 /// `mkEqnTypes declNames mvarId`: the equation types of the goal's cases.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes", lends = [0], boxed
+)]
 pub fn mk_eqn_types(m: &mut MetaM<'_>, decl_names: &LArray<Name>, g: MVarId) -> Res<LArray<Expr>> {
     let mut out = Vec::new();
     mk_eqn_types_go(m, decl_names, g, &mut out)?;
     Ok(LArray::from_vec(out))
-}
-
-/// `mkEqnTypes declNames mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnTypes",
-    boxed
-)]
-pub fn entry_mk_eqn_types(
-    m: &mut MetaM<'_>,
-    decl_names: LArray<Name>,
-    g: MVarId,
-) -> Res<LArray<Expr>> {
-    mk_eqn_types(m, &decl_names, g)
 }
 
 use lean_obj::Value as _;
@@ -990,7 +949,7 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: Name, decl_names: LArray<Name>) -> 
         let target = unfold_thm_type(m, &decl_name)?;
         let eqn_types = m.with_new_mctx_depth(false, |m| {
             m.forall_telescope(target, true, |m, _, target| {
-                let goal = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                let goal = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
                     m,
                     target,
                     Name::anonymous(),
@@ -1196,6 +1155,9 @@ pub fn split_match_q(
 /// `mkEqnProof declName type`: `type` proved, under a fresh metavariable-context depth, by `rfl`
 /// directly or, after the left-hand side is unfolded (`unfoldLHS`), by the `go` loop; traced
 /// under `Elab.definition.eqns`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof", lends = [0, 1], boxed
+)]
 pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
     use crate::meta::basic::MetaOps as _;
     let ty_msg = ty.clone();
@@ -1206,7 +1168,7 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
         move |_, _| {
             Ok(c(
                 of_str("proving:"),
-                crate::data::vocab::message_format::indent_expr_port(ty_msg),
+                crate::data::vocab::message_format::indent_expr(&ty_msg),
             ))
         },
         |m| {
@@ -1242,6 +1204,9 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
 /// `mkEqnProof.go mvarId`: the equation's goal closed by `rfl`, contradiction, splitting the
 /// `match`es and `if`s of its left-hand side, `whnfR`, `simp` (without `dsimp`), `cases` on a
 /// stuck left-hand side or splitting the target, each new goal in turn.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go", lends = [0, 1], boxed
+)]
 pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
     use lean_types::lean::message::MessageDataApi as _;
     use lean_types::lean::meta::tactic::util::TacticResultCNMView;
@@ -1365,26 +1330,6 @@ pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
         false,
         "",
     )
-}
-
-/// `mkEqnProof`, as exported.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof",
-    boxed
-)]
-pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
-    // v4.37 holds this port together with its Rust callers (`realizeEqn`, `mkEqns`), so it is not
-    // reached there and needs no `if_ge_4_37!` dispatch.
-    mk_eqn_proof(m, &decl_name, &ty)
-}
-
-/// `mkEqnProof.go`, as exported.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go",
-    boxed
-)]
-pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
-    mk_eqn_proof_go(m, &decl_name, &mvar_id)
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

@@ -259,7 +259,7 @@ pub fn is_dot_completion_method(
     m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
         for x in xs {
             let fvar_id = crate::data::vocab::expr::fvar_id_bang(x);
-            let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
+            let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)?;
             let ty = crate::data::vocab::expr::consume_mdata(
                 &crate::data::vocab::local_context::ty(&decl),
             );
@@ -1102,7 +1102,7 @@ pub fn id_completion_core(
         && let NameView::Str { pre, str: s } = id.view()
         && matches!(pre.view(), NameView::Anonymous)
     {
-        let keywords = crate::parser::safe::entries2::get_token_table(env.clone());
+        let keywords = crate::parser::safe::extension::get_token_table(&env);
         for keyword in trie_find_prefix(&keywords, s).iter() {
             tri!(add_keyword_completion_item(m, keyword.clone()));
         }
@@ -1313,8 +1313,8 @@ fn trailing_dot_completion<T>(
                 r.stop().clone()
             };
             let range = LspRange::mk(
-                crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(file_map.clone(), r.start()),
-                crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(file_map.clone(), &stop),
+                crate::data::data::lsp_utf16::utf8_to_lsp(&file_map, r.start()),
+                crate::data::data::lsp_utf16::utf8_to_lsp(&file_map, &stop),
             );
             Some(InsertReplaceEdit::mk(
                 name_str.clone(),
@@ -1379,7 +1379,7 @@ pub fn option_completion(
             let env = m.inner().env();
             let decls = crate::data::data::options::option_decls(Some(&env)).map_err(|e| {
                 // `liftM` from IO into MetaM: `Exception.error ref (toString e)`.
-                let msg = crate::data::vocab::message::message_of_format(
+                let msg = crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::text(
                         slean_init::system::init::system::io_error::to_string(e),
                     ),

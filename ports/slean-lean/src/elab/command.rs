@@ -1284,7 +1284,7 @@ pub fn lift_io(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
         let text = slean_init::system::init::system::io_error::to_string(
             lean_types::init::system::io_error::Error::from_obj(e),
         );
-        let msg = crate::data::vocab::message::message_of_format(
+        let msg = crate::data::vocab::message::of_format(
             lean_types::init::data::format::basic::Format::text(text),
         );
         Exception::error(m.ctx().r#ref().clone(), msg)
@@ -2277,7 +2277,7 @@ pub fn wrap_async_as_snapshot_desc_msg(
 ) -> CommandResult<Obj> {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     let fmt = Format::text(lean_obj::LString::from_obj(desc));
-    Ok(crate::data::vocab::message::message_of_format(fmt).into_obj())
+    Ok(crate::data::vocab::message::of_format(fmt).into_obj())
 }
 
 mod wrap_async_as_snapshot_paps {
@@ -2510,7 +2510,7 @@ pub fn wrap_async_as_snapshot_run(f: Obj, desc: Obj, ctx: &Obj, a: Obj) -> Obj {
                 MessageSeverity::Information,
                 false,
                 lean_obj::LString::new(""),
-                crate::data::vocab::message::message_of_format(
+                crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::text(output),
                 ),
             );
@@ -2810,8 +2810,8 @@ fn elab_command_top_level_body(
     // `withLogging do runLintersAsync stx cmds; runStatefulLintersAsync stx` (`Command.tryCatch`:
     // interrupts are not caught).
     let linters = (|| {
-        crate::elab::command_linters::entries::run_linters_async(m, stx.clone(), cmds.clone())?;
-        crate::elab::command_linters::entries::run_stateful_linters_async(m, stx.clone())?;
+        crate::elab::command_linters::run_linters_async(m, stx.clone(), cmds.clone())?;
+        crate::elab::command_linters::run_stateful_linters_async(m, stx.clone())?;
         Ok(())
     })();
     if let Err(ex) = linters {

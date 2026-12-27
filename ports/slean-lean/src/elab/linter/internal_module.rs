@@ -23,6 +23,7 @@ lean_obj::global! {
 }
 
 /// `hasInternalNameComponent n`: a component of `n` is `Internal`.
+#[lean_obj::lean_export("Lean.Linter.InternalModule.hasInternalNameComponent", boxed)]
 pub fn has_internal_name_component(n: &Name) -> bool {
     match n.view() {
         NameView::Str { pre, str } => {
@@ -34,6 +35,7 @@ pub fn has_internal_name_component(n: &Name) -> bool {
 }
 
 /// `isInternalModule mod`.
+#[lean_obj::lean_export("Lean.Linter.InternalModule.isInternalModule", boxed)]
 pub fn is_internal_module(module: &Name) -> bool {
     let prefixes = [
         name(&["Init", "Omega"]),
@@ -49,6 +51,7 @@ pub fn is_internal_module(module: &Name) -> bool {
 }
 
 /// `isInternalDecl declName`.
+#[lean_obj::lean_export("Lean.Linter.InternalModule.isInternalDecl", boxed)]
 pub fn is_internal_decl(decl_name: &Name) -> bool {
     crate::core::private_name::is_private_name(decl_name)
         || [name(&["Lean"]), name(&["Lake"])]
@@ -119,21 +122,6 @@ pub fn run(m: &mut CommandM<'_>) -> Result<(), Exception> {
 pub mod entries {
     use super::*;
 
-    /// `InternalModule.hasInternalNameComponent`.
-    #[lean_obj::lean_export("Lean.Linter.InternalModule.hasInternalNameComponent", boxed)]
-    pub fn has_internal_name_component(n: &Name) -> bool {
-        super::has_internal_name_component(n)
-    }
-    /// `InternalModule.isInternalModule`.
-    #[lean_obj::lean_export("Lean.Linter.InternalModule.isInternalModule", boxed)]
-    pub fn is_internal_module(module: &Name) -> bool {
-        super::is_internal_module(module)
-    }
-    /// `InternalModule.isInternalDecl`.
-    #[lean_obj::lean_export("Lean.Linter.InternalModule.isInternalDecl", boxed)]
-    pub fn is_internal_decl(decl_name: &Name) -> bool {
-        super::is_internal_decl(decl_name)
-    }
     /// `internalModuleLinter._lam_0` (`run`'s body under `withSetOptionIn`).
     #[lean_obj::lean_export(
         "Lean.Linter.InternalModule.internalModuleLinter._lam_0",

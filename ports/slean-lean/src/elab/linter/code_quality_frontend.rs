@@ -34,6 +34,7 @@ fn dotted(parts: &[&str]) -> Name {
 
 /// `getPackageCheck declName`: `declName`'s value as a `PackageCheck` (`evalConstCheck`, an
 /// error at `CoreM` when it is not one), with its name.
+#[lean_obj::lean_export("Lean.Linter.CodeQuality.getPackageCheck", lends = [0], boxed)]
 pub fn get_package_check(m: &mut CoreM<'_>, decl: &Name) -> R<NamedPackageCheck> {
     let type_name = dotted(&["Lean", "Linter", "CodeQuality", "PackageCheck"]);
     let check = crate::core::rt::monad_env::eval_const_check(m, type_name, decl)?;
@@ -57,12 +58,12 @@ pub fn get_package_checks(m: &mut CoreM<'_>) -> R<Vec<NamedPackageCheck>> {
     .async_mode()
     .clone();
     let inh = lean_types::init::prelude::Inhabited::from_obj(LArray::<Name>::new().into_obj());
-    let state: LArray<Name> = ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+    let state: LArray<Name> = ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
         inh,
         ext,
-        core_env(m),
+        &core_env(m),
         &mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     ));
     let mut result: Vec<NamedPackageCheck> = Vec::new();
     for decl in state.iter() {
@@ -77,6 +78,7 @@ pub fn get_package_checks(m: &mut CoreM<'_>) -> R<Vec<NamedPackageCheck>> {
 /// `runPackageChecks checks ctx`: each check in its own task (`Core.wrapAsync` over `MetaM.run'`
 /// with the command's meta context, then `EIO.asTask`), the entries concatenated in order and a
 /// failing check's exception reported as `<declName> has failed: <error>`.
+#[lean_obj::lean_export("Lean.Linter.CodeQuality.runPackageChecks", lends = [0, 1], boxed, slot)]
 pub fn run_package_checks(
     m: &mut CoreM<'_>,
     checks: &LArray<NamedPackageCheck>,
@@ -139,24 +141,10 @@ pub fn run_package_checks(
 pub mod entries {
     use super::*;
 
-    /// `getPackageCheck declName`.
-    #[lean_obj::lean_export("Lean.Linter.CodeQuality.getPackageCheck", boxed)]
-    pub fn get_package_check(m: &mut CoreM<'_>, decl: Name) -> R<NamedPackageCheck> {
-        super::get_package_check(m, &decl)
-    }
     /// `getPackageChecks`.
     #[lean_obj::lean_export("Lean.Linter.CodeQuality.getPackageChecks", boxed, slot)]
     pub fn get_package_checks(m: &mut CoreM<'_>) -> R<LArray<NamedPackageCheck>> {
         super::get_package_checks(m).map(LArray::from_vec)
-    }
-    /// `runPackageChecks checks ctx`.
-    #[lean_obj::lean_export("Lean.Linter.CodeQuality.runPackageChecks", boxed, slot)]
-    pub fn run_package_checks(
-        m: &mut CoreM<'_>,
-        checks: LArray<NamedPackageCheck>,
-        ctx: PackageCheckContext,
-    ) -> R<CheckResult> {
-        super::run_package_checks(m, &checks, &ctx)
     }
 }
 

@@ -102,6 +102,7 @@ pub fn normalize_ids_norm_jp(x: &JoinPointId, m: &Renaming) -> JoinPointId {
 }
 
 /// `Lean.IR.NormalizeIds.normArg`.
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normArg", lends = [0], boxed)]
 pub fn normalize_ids_norm_arg(a: &Arg, m: &Renaming) -> Arg {
     match a.view() {
         ArgView::Var { id } => Arg::var(normalize_ids_norm_var(id, m)),
@@ -110,20 +111,9 @@ pub fn normalize_ids_norm_arg(a: &Arg, m: &Renaming) -> Arg {
 }
 
 /// `Lean.IR.NormalizeIds.normArgs`.
+#[lean_obj::lean_export("Lean.IR.NormalizeIds.normArgs", lends = [0], boxed)]
 pub fn normalize_ids_norm_args(as_: &LArray<Arg>, m: &Renaming) -> LArray<Arg> {
     LArray::from_vec(as_.iter().map(|a| normalize_ids_norm_arg(a, m)).collect())
-}
-
-/// `Lean.IR.NormalizeIds.normArg` (owned argument).
-#[lean_obj::lean_export("Lean.IR.NormalizeIds.normArg", boxed)]
-pub fn normalize_ids_norm_arg_entry(a: Arg, m: &Renaming) -> Arg {
-    normalize_ids_norm_arg(&a, m)
-}
-
-/// `Lean.IR.NormalizeIds.normArgs` (owned arguments).
-#[lean_obj::lean_export("Lean.IR.NormalizeIds.normArgs", boxed)]
-pub fn normalize_ids_norm_args_entry(as_: LArray<Arg>, m: &Renaming) -> LArray<Arg> {
-    normalize_ids_norm_args(&as_, m)
 }
 
 /// `Lean.IR.NormalizeIds.normExpr`.

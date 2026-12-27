@@ -219,7 +219,7 @@ pub fn message_data_of_list(l: List<MessageData>) -> MessageData {
 
 /// `Lean.indentExpr e`.
 pub fn indent_expr(e: Expr) -> MessageData {
-    crate::data::vocab::message_format::indent_expr_port(e)
+    crate::data::vocab::message_format::indent_expr(&e)
 }
 
 /// `Lean.indentD msg`.
@@ -271,7 +271,7 @@ pub fn persistent_array_empty<T: Value>() -> PersistentArray<T> {
 
 /// `Lean.MessageData.ofFormat f`.
 pub fn message_data_of_format(f: Format) -> MessageData {
-    crate::data::vocab::message::message_of_format(f)
+    crate::data::vocab::message::of_format(f)
 }
 
 /// `Lean.Environment.setRecordingDeps env recording` (no-op in <= v4.35; spec 036 FR4).

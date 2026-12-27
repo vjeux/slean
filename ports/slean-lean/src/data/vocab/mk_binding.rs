@@ -387,7 +387,7 @@ fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
     match mctx.decls().find(m) {
         Some(d) => d.clone(),
         // `getDecl`'s panic, with its message.
-        None => crate::data::vocab::metavar_context::mctx_get_decl(mctx, m.clone()),
+        None => crate::data::vocab::metavar_context::get_decl(mctx, &m),
     }
 }
 fn get_fvar(lctx: &LocalContext, x: &Expr) -> LocalDecl {
@@ -735,7 +735,7 @@ impl Mk<'_> {
         Ok(match e.view() {
             ExprView::Proj { r#struct, .. } => {
                 let s = self.visit(xs, r#struct)?;
-                crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), s)
+                crate::data::vocab::expr_odb::update_proj_bang_impl(e.clone(), s)
             }
             ExprView::ForallE {
                 binder_type, body, ..
@@ -764,7 +764,7 @@ impl Mk<'_> {
             }
             ExprView::Mdata { expr, .. } => {
                 let b = self.visit(xs, expr)?;
-                crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
+                crate::data::vocab::expr_odb::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::App { .. } => {
                 let f = get_app_fn(e);
@@ -809,7 +809,7 @@ impl Mk<'_> {
                         bi,
                         ..
                     } => {
-                        let ty = head_beta(r#type.clone());
+                        let ty = head_beta(&r#type);
                         let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                         Expr::forall_e(user_name.clone(), ty, e, bi)
                     }
@@ -819,7 +819,7 @@ impl Mk<'_> {
                         nondep: true,
                         ..
                     } => {
-                        let ty = head_beta(r#type.clone());
+                        let ty = head_beta(&r#type);
                         let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                         Expr::forall_e(user_name.clone(), ty, e, BinderInfo::Default)
                     }
@@ -832,7 +832,7 @@ impl Mk<'_> {
                         if !used_let_only
                             || slean_leanobj::loose_bvars::has_loose_bvar_at(&e, &nat(0))
                         {
-                            let ty = head_beta(r#type.clone());
+                            let ty = head_beta(&r#type);
                             let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                             let v = self.abstract_range_aux_arr(xs, &arr, i, value)?;
                             let e2 = Expr::let_e(user_name.clone(), ty.clone(), v, e, false);
@@ -847,7 +847,7 @@ impl Mk<'_> {
                         } else {
                             match kind {
                                 MetavarKind::SyntheticOpaque => {
-                                    let ty = head_beta(r#type.clone());
+                                    let ty = head_beta(&r#type);
                                     let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                                     Expr::forall_e(user_name.clone(), ty, e, BinderInfo::Default)
                                 }
@@ -860,7 +860,7 @@ impl Mk<'_> {
             } else {
                 let m = mvar_id_bang(x);
                 let mdecl = get_decl(&self.st.mctx, &m);
-                let ty = head_beta(mdecl.r#type().clone());
+                let ty = head_beta(&mdecl.r#type());
                 let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                 let id = if is_anonymous(mdecl.user_name()) {
                     self.mk_fresh_binder_name()
@@ -960,7 +960,7 @@ impl Mk<'_> {
                         if matches!(new_f.view(), ExprView::Lam { .. }) {
                             let args = self.visit_args(xs, &args)?;
                             let rev: Vec<Expr> = args.into_iter().rev().collect();
-                            let b = beta_rev(new_f, &LArray::from_vec(rev), false, false);
+                            let b = beta_rev(&new_f, &LArray::from_vec(rev), false, false);
                             self.elim(xs, &b)
                         } else {
                             self.elim_app(xs, new_f, args)
@@ -1037,7 +1037,7 @@ impl Mk<'_> {
                     |this: &mut Self, e: Expr, n: &Name, ty: &Expr, bi: BinderInfo| -> R<Expr> {
                         if !used_only || slean_leanobj::loose_bvars::has_loose_bvar_at(&e, &nat(0))
                         {
-                            let ty = head_beta(ty.clone());
+                            let ty = head_beta(&ty);
                             let ty = this.abstract_range_arr(xs, &arr, i, &ty)?;
                             Ok(if is_lambda {
                                 mk_lambda_prime(n.clone(), bi, ty, e, eta_reduce)
@@ -1079,7 +1079,7 @@ impl Mk<'_> {
             } else {
                 let m = mvar_id_bang(x);
                 let mdecl = get_decl(&self.st.mctx, &m);
-                let ty = head_beta(mdecl.r#type().clone());
+                let ty = head_beta(&mdecl.r#type());
                 let ty = self.abstract_range_arr(xs, &arr, i, &ty)?;
                 let id = if is_anonymous(mdecl.user_name()) {
                     self.mk_fresh_binder_name()

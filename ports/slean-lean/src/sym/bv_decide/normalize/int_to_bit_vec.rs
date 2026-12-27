@@ -148,6 +148,7 @@ fn num_bits_discharger(
 
 /// `addIntToBitVecLemmas goal methods`: the `int_toBitVec` lemmas (with the `numBits` hypothesis
 /// as discharger) then `toBitVecOfNatProc`, after the methods' `pre`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas", lends = [0], boxed)]
 pub fn add_int_to_bit_vec_lemmas(
     m: &mut PreProcessM<'_>,
     goal: &lean_types::lean::expr::MVarId,
@@ -179,11 +180,11 @@ pub fn add_int_to_bit_vec_lemmas(
         |d, caps, mut args| {
             let discharge = caps[1].take();
             let e = Expr::from_obj(args.pop().expect("one argument"));
-            crate::sym::simp::rewrite::entry_theorems_rewrite(
+            crate::sym::simp::rewrite::theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
-                discharge,
-                e,
+                &discharge,
+                &e,
             )
             .map(|r| r.into_obj())
             .map_err(|e| e.into_obj())
@@ -201,16 +202,6 @@ pub fn add_int_to_bit_vec_lemmas(
         super::basic::simproc_and_then(rewrite.into_obj(), of_nat.into_obj()),
     );
     Ok(methods.with_pre(pre))
-}
-
-/// `addIntToBitVecLemmas goal methods`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.addIntToBitVecLemmas", boxed)]
-pub fn entry_add_int_to_bit_vec_lemmas(
-    m: &mut PreProcessM<'_>,
-    goal: lean_types::lean::expr::MVarId,
-    methods: Methods,
-) -> Res<Methods> {
-    add_int_to_bit_vec_lemmas(m, &goal, methods)
 }
 
 /// `intToBitVecPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.

@@ -425,7 +425,7 @@ pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
     for t in ts {
         let bs = binders_rs(&t, &|_| true).map_err(|e| {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = crate::data::vocab::message::message_of_format(Format::text(
+            let msg = crate::data::vocab::message::of_format(Format::text(
                 slean_init::system::init::system::io_error::to_string(e),
             ));
             Exception::error(m.ctx().r#ref().clone(), msg)

@@ -150,6 +150,7 @@ pub fn entry_lam_6(
 /// `Action.mkFinish maxIterations`: `checkTactic (warnOnly := true) >> intros 0 >> assertAll >>
 /// (solvers <|> instantiate <|> splitNext <|> mbtc).loop maxIterations`, the closures built as
 /// Lean's compiled code builds them.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkFinish", io, boxed)]
 pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::io_error::Error> {
     let solvers = solvers_mk_action()?;
     let split_or_mbtc = lam_0(mbtc().into_obj()).into_obj();
@@ -190,14 +191,6 @@ fn lift_io<T>(
         );
         lean_types::lean::exception::Exception::error(r, msg)
     })
-}
-
-/// `Action.mkFinish`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkFinish", io, boxed)]
-pub fn entry_mk_finish(
-    max_iterations: Nat,
-) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    mk_finish(max_iterations)
 }
 
 lean_obj::import! {

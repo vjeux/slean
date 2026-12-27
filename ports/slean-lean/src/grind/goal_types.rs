@@ -747,7 +747,7 @@ pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
     }
     if crate::grind::handles::is_tracing_enabled(g, CLS_GRIND.get()) {
         let goal = get_goal(g);
-        let tag = crate::meta::tactic_util::exports::get_tag(meta(g), goal.mvar_id().clone())?;
+        let tag = crate::meta::tactic_util::get_tag(meta(g), &goal.mvar_id())?;
         trace(g, CLS_GRIND.get(), |_| {
             Ok(m!("closed `", crate::core::rt::message::of_name(&tag), "`"))
         })?;

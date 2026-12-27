@@ -9,6 +9,7 @@ use lean_types::lean::message::{MessageData, MessageDataApi, MessageDataView};
 
 /// `noContext msg` (private): `msg` without its `withContext` wrappers, kept below the other
 /// structural constructors.
+#[lean_obj::lean_export("_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.noContext", lends = [0])]
 pub fn no_context(msg: &MessageData) -> MessageData {
     match msg.view() {
         MessageDataView::WithContext { a1, .. } => no_context(a1),
@@ -31,17 +32,6 @@ pub fn no_context(msg: &MessageData) -> MessageData {
     }
 }
 
-/// Port entries of `Lean.PrettyPrinter`, with abi-gen's signatures.
-pub mod entries {
-    use super::*;
-
-    /// `noContext` (private).
-    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.noContext")]
-    pub fn no_context(msg: MessageData) -> MessageData {
-        super::no_context(&msg)
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // `ppCategory` and the category printers
 
@@ -61,6 +51,7 @@ fn cat(parts: &[&str]) -> Name {
 }
 
 /// `ppCategory cat stx`: sanitized, parenthesized, formatted.
+#[lean_obj::lean_export("Lean.PrettyPrinter.ppCategory", boxed)]
 pub fn pp_category(m: &mut CoreM<'_>, cat_name: Name, stx: Syntax) -> Result<Format, Exception> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use slean_rt::containers::tree_map::raw;
@@ -81,15 +72,6 @@ pub fn pp_category(m: &mut CoreM<'_>, cat_name: Name, stx: Syntax) -> Result<For
 pub mod entries2 {
     use super::*;
 
-    /// `ppCategory`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.ppCategory", boxed)]
-    pub fn pp_category(
-        m: &mut CoreM<'_>,
-        cat_name: Name,
-        stx: Syntax,
-    ) -> Result<Format, Exception> {
-        super::pp_category(m, cat_name, stx)
-    }
     /// `ppTerm`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.ppTerm", boxed)]
     pub fn pp_term(m: &mut CoreM<'_>, stx: TSyntax) -> Result<Format, Exception> {
@@ -172,6 +154,7 @@ pub fn pp_using(
 }
 
 /// `ppExpr e`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.ppExpr", boxed)]
 pub fn pp_expr(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> Result<Format, Exception> {
     use slean_rt::containers::TreeMapExt;
     let f = pp_using(m, e.clone(), |m, e| {
@@ -199,6 +182,7 @@ pub fn pp_expr_with_infos(
 
 /// `ppConstNameWithInfos constName`: the constant (tagged), or its sanitized identifier when the
 /// environment has no such constant.
+#[lean_obj::lean_export("Lean.PrettyPrinter.ppConstNameWithInfos", boxed)]
 pub fn pp_const_name_with_infos(
     m: &mut lean_types::monad::MetaM<'_>,
     const_name: Name,
@@ -243,6 +227,7 @@ pub fn pp_const_name_with_infos(
 }
 
 /// `ppSignature c`: `c.{u} params : type`, or the raw expressions under `pp.raw`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.ppSignature", boxed)]
 pub fn pp_signature(
     m: &mut lean_types::monad::MetaM<'_>,
     c: Name,
@@ -301,11 +286,6 @@ pub mod entries3 {
             },
         )
     }
-    /// `ppExpr`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.ppExpr", boxed)]
-    pub fn pp_expr(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> Result<Format, Exception> {
-        super::pp_expr(m, e)
-    }
     /// `ppExprWithInfos` (`delab` a compiled `Delab` closure).
     #[lean_obj::lean_export("Lean.PrettyPrinter.ppExprWithInfos", boxed)]
     pub fn pp_expr_with_infos(
@@ -321,22 +301,6 @@ pub mod entries3 {
             }
         })
     }
-    /// `ppConstNameWithInfos`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.ppConstNameWithInfos", boxed)]
-    pub fn pp_const_name_with_infos(
-        m: &mut lean_types::monad::MetaM<'_>,
-        const_name: Name,
-    ) -> Result<lean_types::lean::util::pp_ext::FormatWithInfos, Exception> {
-        super::pp_const_name_with_infos(m, const_name)
-    }
-    /// `ppSignature`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.ppSignature", boxed)]
-    pub fn pp_signature(
-        m: &mut lean_types::monad::MetaM<'_>,
-        c: Name,
-    ) -> Result<lean_types::lean::util::pp_ext::FormatWithInfos, Exception> {
-        super::pp_signature(m, c)
-    }
 }
 
 mod level_imports {
@@ -348,6 +312,7 @@ mod level_imports {
 }
 
 /// `ppLevel l`: the level delaborated at precedence 0, then printed as a `level`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.ppLevel", boxed)]
 pub fn pp_level(
     m: &mut lean_types::monad::MetaM<'_>,
     l: lean_types::lean::level::Level,
@@ -358,20 +323,6 @@ pub fn pp_level(
         Name::str(Name::anonymous(), lean_obj::LString::new("level")),
         stx,
     )
-}
-
-/// Port entry of `ppLevel`.
-pub mod entries4 {
-    use super::*;
-
-    /// `PrettyPrinter.ppLevel`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.ppLevel", boxed)]
-    pub fn pp_level(
-        m: &mut lean_types::monad::MetaM<'_>,
-        l: lean_types::lean::level::Level,
-    ) -> Result<Format, Exception> {
-        super::pp_level(m, l)
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -409,6 +360,7 @@ lean_obj::import! {
 
 /// `maybePrependExprSizes e f` (private): under `pp.exprSizes`, `f` prefixed with the expression's
 /// size without sharing, its object count, and its object count after sharing common subterms.
+#[lean_obj::lean_export("_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.maybePrependExprSizes", boxed, red_arg(x0, x1, x4 borrowed, void), red_arg_boxed)]
 pub fn maybe_prepend_expr_sizes_native(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -449,6 +401,7 @@ pub fn maybe_prepend_expr_sizes_native(
 }
 
 /// `ppModule stx`: the module parenthesized, then formatted.
+#[lean_obj::lean_export("Lean.PrettyPrinter.ppModule", boxed)]
 pub fn pp_module(m: &mut CoreM<'_>, stx: TSyntax) -> Result<Format, Exception> {
     let p = lean_obj::Value::into_obj(module_parenthesizer());
     let stx = crate::pp::parenthesizer::parenthesize(m, &p, stx.raw().clone())?;
@@ -457,6 +410,7 @@ pub fn pp_module(m: &mut CoreM<'_>, stx: TSyntax) -> Result<Format, Exception> {
 }
 
 /// `MessageData.ofFormatWithInfosM fmt`: a lazy message running `fmt` when rendered.
+#[lean_obj::lean_export("Lean.MessageData.ofFormatWithInfosM")]
 pub fn of_format_with_infos_m(fmt: Obj) -> MessageData {
     use lean_obj::Value as _;
     crate::data::vocab::message_format::message_lazy(
@@ -468,6 +422,7 @@ pub fn of_format_with_infos_m(fmt: Obj) -> MessageData {
 
 /// `MessageData.ofConst e`: a constant printed with `delabConst` (function names tagged), or a
 /// panic for any other expression.
+#[lean_obj::lean_export("Lean.MessageData.ofConst")]
 pub fn of_const(e: Expr) -> MessageData {
     use lean_obj::Value as _;
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
@@ -477,7 +432,7 @@ pub fn of_const(e: Expr) -> MessageData {
             crate::data::vocab::message_format::string_to_message_data_port(
                 lean_obj::LString::new("[Error pretty printing: expression not a constant]"),
             ),
-            crate::data::vocab::message::message_of_format(Format::line()),
+            crate::data::vocab::message::of_format(Format::line()),
         );
         let default =
             MessageData::compose(header, crate::data::vocab::message_format::of_expr_port(e));
@@ -504,6 +459,7 @@ pub fn of_const(e: Expr) -> MessageData {
 }
 
 /// `MessageData.signature c`: a lazy message rendering `ppSignature c`.
+#[lean_obj::lean_export("Lean.MessageData.signature")]
 pub fn signature(c: Name) -> MessageData {
     use lean_obj::Value as _;
     crate::data::vocab::message_format::message_lazy(
@@ -511,41 +467,6 @@ pub fn signature(c: Name) -> MessageData {
         of_format_with_infos_m_lam_1().into_obj(),
         of_format_with_infos_m_lam_2().into_obj(),
     )
-}
-
-/// Port entries of the rest of `Lean.PrettyPrinter`.
-pub mod entries5 {
-    use super::*;
-
-    /// `maybePrependExprSizes` (private).
-    #[lean_obj::lean_export("_private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.maybePrependExprSizes", boxed, red_arg(x0, x1, x4 borrowed, void), red_arg_boxed)]
-    pub fn maybe_prepend_expr_sizes(
-        m: &mut lean_types::monad::MetaM<'_>,
-        e: Expr,
-        f: Format,
-    ) -> Result<Format, Exception> {
-        super::maybe_prepend_expr_sizes_native(m, e, f)
-    }
-    /// `PrettyPrinter.ppModule`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.ppModule", boxed)]
-    pub fn pp_module(m: &mut CoreM<'_>, stx: TSyntax) -> Result<Format, Exception> {
-        super::pp_module(m, stx)
-    }
-    /// `MessageData.ofFormatWithInfosM`.
-    #[lean_obj::lean_export("Lean.MessageData.ofFormatWithInfosM")]
-    pub fn of_format_with_infos_m(fmt: Obj) -> MessageData {
-        super::of_format_with_infos_m(fmt)
-    }
-    /// `MessageData.ofConst`.
-    #[lean_obj::lean_export("Lean.MessageData.ofConst")]
-    pub fn of_const(e: Expr) -> MessageData {
-        super::of_const(e)
-    }
-    /// `MessageData.signature`.
-    #[lean_obj::lean_export("Lean.MessageData.signature")]
-    pub fn signature(c: Name) -> MessageData {
-        super::signature(c)
-    }
 }
 
 /// Port entry of `runForNodeKind` (Lean source: src/Lean/PrettyPrinter/Basic.lean; elab-decl: the
@@ -661,7 +582,7 @@ pub mod lazy_lams {
 
     /// `toMessageData (ex : IO.Error)`: `MessageData.ofFormat (format ex)`, its `toString` as text.
     fn io_error_msg(e: lean_types::init::system::io_error::Error) -> MessageData {
-        crate::data::vocab::message::message_of_format(Format::text(
+        crate::data::vocab::message::of_format(Format::text(
             slean_init::system::init::system::io_error::to_string(e),
         ))
     }
@@ -695,7 +616,7 @@ pub mod lazy_lams {
     /// pure (.ofFormat "(invalid MessageData.lazy, missing context)")`.
     #[lean_obj::lean_export("Lean.MessageData.ofFormatWithInfosM._lam_2", world, boxed)]
     pub fn of_format_with_infos_m_lam_2(_x: Obj) -> Obj {
-        crate::data::vocab::message::message_of_format(Format::text(LString::new(
+        crate::data::vocab::message::of_format(Format::text(LString::new(
             "(invalid MessageData.lazy, missing context)",
         )))
         .into_obj()
@@ -723,7 +644,7 @@ pub mod lazy_lams {
                             ),
                             str_msg("]"),
                         ),
-                        crate::data::vocab::message::message_of_format(Format::line()),
+                        crate::data::vocab::message::of_format(Format::line()),
                     ),
                     crate::data::vocab::message::message_of_name(
                         lean_types::init::prelude::Name::from_obj(c),

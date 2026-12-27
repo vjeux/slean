@@ -552,7 +552,9 @@ fn lit_value(lit: &LitValue) -> Format {
 }
 
 /// `formatCtorInfo info`.
-fn ctor_info(info: &CtorInfo) -> Format {
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.formatCtorInfo", lends = [0])]
+pub fn ctor_info(info: &CtorInfo) -> Format {
     let mut r = cat([text("ctor_"), fmt_nat(info.cidx())]);
     if *info.usize() > Nat::small(0) || *info.ssize() > Nat::small(0) {
         r = cat([
@@ -720,14 +722,6 @@ pub fn pp_decl_prime(
 }
 
 // ----- `PP.M` (`ReaderT LocalContext CompilerM`, lean-types' `LcnfPPM`) entries
-
-/// `PP.formatCtorInfo info`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.formatCtorInfo"
-)]
-pub fn format_ctor_info_entry(info: CtorInfo) -> Format {
-    ctor_info(&info)
-}
 
 /// `instToFormatCtorInfo._private_1 info` (`formatCtorInfo` as the instance's function).
 #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.instToFormatCtorInfo._private_1")]

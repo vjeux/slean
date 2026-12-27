@@ -65,10 +65,10 @@ pub fn sym_init(
         &opts,
         crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
     );
-    let r = crate::sym::grind::entry_goal_intros(
+    let r = crate::sym::grind::goal_intros(
         g.inner_mut().inner_mut(),
-        goal.clone(),
-        lean_obj::LArray::new(),
+        &goal,
+        &lean_obj::LArray::new(),
         hygienic,
     )?;
     if let IntrosResultView::Goal { goal: goal_new, .. } = r.view() {
@@ -90,7 +90,7 @@ pub fn sym_init(
         let mvar_id = if crate::meta::infer_type::exports::is_prop(meta, target)? {
             goal.mvar_id().clone()
         } else {
-            crate::tactic::meta::tactic::apply::exports::exfalso(meta, goal.mvar_id().clone())?
+            crate::meta::meta_tactic::apply::exfalso(meta, &goal.mvar_id())?
         };
         if let Some(mvar_id) = crate::grind::util::mvar_id_by_contra_q(meta, mvar_id)?
             .get()
@@ -160,7 +160,7 @@ pub fn eval_finish_trace(
         let ps_obj = ps.clone().into_obj();
         crate::tactic_meta::grind_elab::param::with_params(t, params, &ps_obj, only, move |t| {
             // `Action.mkFinish` (an `IO` action lifted into the tactic monad)
-            let a = match crate::grind::finish::entry_mk_finish(
+            let a = match crate::grind::finish::mk_finish(
                 crate::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
                     .get()
                     .clone(),

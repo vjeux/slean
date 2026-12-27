@@ -656,7 +656,7 @@ pub(super) fn ported(
                 let r =
                     crate::grind::arith::field_norm_num::norm_field_expr_q(m, eo, f[0].clone())?;
                 if let Some(p) = r.get() {
-                    crate::meta::check::exports::check_with_kernel(m, p.snd().clone())?;
+                    crate::meta::check::check_with_kernel(m, p.snd().clone())?;
                 }
                 r.get().cloned()
             }

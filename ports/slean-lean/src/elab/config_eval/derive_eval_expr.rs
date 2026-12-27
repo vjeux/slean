@@ -110,7 +110,7 @@ pub fn eval_meta_eval(
     let e_type = m.infer_type(e.clone())?;
     let c = Expr::r#const(type_name.clone(), lean_types::List::nil());
     if !crate::meta::meta_basic::is_expr_def_eq_guarded(m, c.clone(), e_type.clone())? {
-        let has = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+        let has = crate::meta::check::mk_has_type_but_is_expected_msg(
             m,
             e_type,
             c,
@@ -608,7 +608,7 @@ fn eval_expr_cmds(
         if !super::derive_helpers::use_ctor(&ival, ctor_name) {
             continue;
         }
-        let ct = crate::meta::infer_type::exports::infer_type_imp(
+        let ct = crate::meta::infer_type::infer_type_imp(
             t.inner_mut(),
             Expr::r#const(ctor_name.clone(), lean_types::List::nil()),
         )?;
@@ -644,7 +644,7 @@ fn eval_expr_cmds(
         );
         let mut rec_args = Vec::with_capacity(xs.len());
         for x in &xs {
-            let x_ty = crate::meta::infer_type::exports::infer_type_imp(t.inner_mut(), x.clone())?;
+            let x_ty = crate::meta::infer_type::infer_type_imp(t.inner_mut(), x.clone())?;
             let x_ty = ::lean_obj::retype(crate::elab::term::term_elab_m::instantiate_mvars_spec(
                 t, x_ty,
             )?);

@@ -273,9 +273,9 @@ fn at_target(
     if let Some(r) = results.first() {
         meta(t).set_mctx(r.mctx().clone());
         state = t.save_state()?;
-        let g = crate::tactic::meta::tactic::replace::exports::replace_target_eq(
+        let g = crate::meta::meta_tactic::replace::replace_target_eq(
             meta(t),
-            goal.clone(),
+            &goal,
             r.result().e_new().clone(),
             r.result().eq_proof().clone(),
         )?;

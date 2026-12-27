@@ -47,7 +47,10 @@ fn grind_with_mvar_context<R>(
 }
 
 /// `bvUnsat g hypotheses ctx`: the reflected goal handed to the LRAT bitblaster.
-fn bv_unsat(
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat", lends = [0, 1, 2], boxed
+)]
+pub fn bv_unsat(
     s: &mut SymM<'_>,
     goal: &MVarId,
     hypotheses: &LArray<Hyp>,
@@ -63,6 +66,7 @@ fn bv_unsat(
 
 /// `bvDecide' target ctx`: the target closed by the preprocessing alone (no certificate), or by an
 /// LRAT certificate, or a counterexample.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide'", lends = [1], boxed)]
 pub fn bv_decide_prime(
     gm: &mut GrindM<'_>,
     target: Target,
@@ -90,6 +94,7 @@ pub fn bv_decide_prime(
 }
 
 /// `bvDecide target ctx`: `bvDecide'`, a counterexample thrown as an error explaining it.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide", lends = [1], boxed)]
 pub fn bv_decide(gm: &mut GrindM<'_>, target: Target, ctx: &TacticContext) -> Res<BVDecideResult> {
     match bv_decide_prime(gm, target, ctx)?.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -107,38 +112,4 @@ pub fn bv_decide(gm: &mut GrindM<'_>, target: Target, ctx: &TacticContext) -> Re
         }
         ExceptView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `bvUnsat g hypotheses ctx`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat",
-    boxed
-)]
-pub fn entry_bv_unsat(
-    s: &mut SymM<'_>,
-    g: MVarId,
-    hypotheses: LArray<Hyp>,
-    ctx: TacticContext,
-) -> Res<Except<CounterExample, LString>> {
-    bv_unsat(s, &g, &hypotheses, &ctx)
-}
-
-/// `bvDecide' target ctx`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide'", boxed)]
-pub fn entry_bv_decide_prime(
-    gm: &mut GrindM<'_>,
-    target: Target,
-    ctx: TacticContext,
-) -> Res<Except<CounterExample, BVDecideResult>> {
-    bv_decide_prime(gm, target, &ctx)
-}
-
-/// `bvDecide target ctx`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide", boxed)]
-pub fn entry_bv_decide(
-    gm: &mut GrindM<'_>,
-    target: Target,
-    ctx: TacticContext,
-) -> Res<BVDecideResult> {
-    bv_decide(gm, target, &ctx)
 }

@@ -118,6 +118,7 @@ fn synthetic_hole(info: &SourceInfo, arg: Syntax) -> Syntax {
 }
 
 /// `delabMVarAux m`: `?_`, `?n`, or `?n` with a macro scope when `n` is unreachable.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabMVarAux", lends = [0], boxed)]
 pub fn delab_mvar_aux(m: &mut DelabM<'_>, mvar: &MVarId) -> R<TSyntax> {
     let opts = crate::pp::delab_basic::get_options_at_curr_pos(m)?;
     let pp_mvars = crate::pp::delab_options::get_pp_mvars(&opts);
@@ -173,6 +174,7 @@ fn mk_fvar(id: &FVarId) -> Expr {
 
 /// `checkDelayedMVarAssignment e decl`: `e` applies the pending metavariable to distinct free
 /// variables in place of its context's non-let variables.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.checkDelayedMVarAssignment", lends = [0, 1], boxed)]
 pub fn check_delayed_mvar_assignment(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -212,6 +214,7 @@ pub fn check_delayed_mvar_assignment(
 
 /// `getDelayedMVarIdPending mvarIdPending`: follows delayed assignments to the metavariable that
 /// stands for the pending one.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getDelayedMVarIdPending", boxed)]
 pub fn get_delayed_mvar_id_pending(m: &mut MetaM<'_>, pending: MVarId) -> R<MVarId> {
     let Some(e) = get_assignment(m, &pending) else {
         return Ok(pending);
@@ -345,12 +348,8 @@ fn collect_awaiting(m: &mut MetaM<'_>, e: Expr) -> R<String> {
     let l = lctx(m);
     let mut filtered = Vec::new();
     for mv in &awaiting {
-        let md = crate::meta::meta_basic::exports::mvar_id_get_decl(m, mv.clone())?;
-        if !crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
-            md.lctx(),
-            &l,
-            &LArray::new(),
-        ) {
+        let md = crate::meta::meta_basic::mvar_id_get_decl(m, &mv)?;
+        if !crate::data::vocab::local_context::is_sub_prefix_of(md.lctx(), &l, &LArray::new()) {
             filtered.push(mv.clone());
         }
     }
@@ -429,7 +428,7 @@ pub fn describe_mvar(
         msg.push_str(DELAYED_EXPL);
     }
     if from_delayed
-        && !crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
+        && !crate::data::vocab::local_context::is_sub_prefix_of(
             decl.lctx(),
             &lctx(m),
             &LArray::new(),
@@ -449,6 +448,7 @@ lean_obj::import! {
 }
 
 /// `mkDescribeMVar mvarId fromDelayed`: the description, computed when the hover asks for it.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.mkDescribeMVar", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
 pub fn mk_describe_mvar(m: &mut DelabM<'_>, mvar: MVarId, from_delayed: bool) -> R<Obj> {
     use lean_types::lean::pretty_printer::delaborator::basic::ContextApi as _;
     let init = m.ctx().lctx_init_indices().clone();
@@ -464,30 +464,6 @@ pub fn mk_describe_mvar(m: &mut DelabM<'_>, mvar: MVarId, from_delayed: bool) ->
 pub mod entries {
     use super::*;
 
-    /// `delabMVarAux`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabMVarAux", boxed)]
-    pub fn delab_mvar_aux(m: &mut DelabM<'_>, mvar: MVarId) -> R<TSyntax> {
-        super::delab_mvar_aux(m, &mvar)
-    }
-    /// `checkDelayedMVarAssignment`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.checkDelayedMVarAssignment", boxed)]
-    pub fn check_delayed_mvar_assignment(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        decl: lean_types::lean::metavar_context::DelayedMetavarAssignment,
-    ) -> R<bool> {
-        super::check_delayed_mvar_assignment(m, &e, &decl)
-    }
-    /// `getDelayedMVarIdPending`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.getDelayedMVarIdPending", boxed)]
-    pub fn get_delayed_mvar_id_pending(m: &mut MetaM<'_>, pending: MVarId) -> R<MVarId> {
-        super::get_delayed_mvar_id_pending(m, pending)
-    }
-    /// `mkDescribeMVar`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.mkDescribeMVar", boxed, red_arg(x0, x1, x2 borrowed, void), red_arg_boxed)]
-    pub fn mk_describe_mvar(m: &mut DelabM<'_>, mvar: MVarId, from_delayed: bool) -> R<Obj> {
-        super::mk_describe_mvar(m, mvar, from_delayed)
-    }
     /// `delabMVarAsStr` (private).
     #[lean_obj::lean_export(
         "_private.Lean.PrettyPrinter.Delaborator.Metavariable.0.Lean.PrettyPrinter.Delaborator.delabMVarAsStr",

@@ -83,7 +83,7 @@ fn snapshot_info_tree_raw(s: Snapshot) -> InfoTree {
 /// `Lean.Server.Snapshots.Snapshot.isAtEnd s`: `Parser.isTerminalCommand s.stx`.
 #[lean_obj::lean_export("Lean.Server.Snapshots.Snapshot.isAtEnd", boxed)]
 pub fn snapshot_is_at_end(s: Snapshot) -> bool {
-    crate::parser::safe::entries2::is_terminal_command(s.stx().clone())
+    crate::parser::safe::module::is_terminal_command(&s.stx())
 }
 
 /// `Lean.Server.Snapshots.Snapshot.runCommandElabM snap doc c` (EIO Exception): `c` with the

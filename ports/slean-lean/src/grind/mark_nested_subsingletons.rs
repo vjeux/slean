@@ -84,7 +84,7 @@ pub fn is_marked_subsingleton_app(e: &Expr) -> bool {
 
 /// `isDecidable e` (private): `some p` when `whnfCore e` is `Decidable p`.
 fn is_decidable(m: &mut MetaM<'_>, e: Expr) -> Res<Option<Expr>> {
-    let e = crate::meta::whnf::exports::whnf_core(m, e)?;
+    let e = crate::meta::whnf::whnf_core(m, e)?;
     let (head, args) = spine(&e);
     Ok(app_of(&head, &args, DECIDABLE.get(), 1).map(|a| a[0].clone()))
 }
@@ -378,7 +378,7 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
                 let e2 = visit(m, cache, &e)?;
                 if modified || !e.ptr_eq(&e2) {
                     if lam {
-                        crate::meta::binding::exports::mk_lambda_fvars(
+                        crate::meta::binding::mk_lambda_fvars(
                             m,
                             &xs,
                             e2,
@@ -389,7 +389,7 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
                             BinderInfo::Implicit,
                         )
                     } else {
-                        crate::meta::binding::exports::mk_forall_fvars(
+                        crate::meta::binding::mk_forall_fvars(
                             m,
                             &xs,
                             e2,
@@ -412,12 +412,12 @@ fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -
 /// grind's preprocessor does, its own nested proofs marked.
 fn preprocess(m: &mut MetaM<'_>, cache: &mut Cache, e: Expr) -> Res<Expr> {
     let e = m.instantiate_mvars(e);
-    let e = crate::meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
-    let e = crate::sym::sym_m::entry_unfold_reducible(m, e)?;
+    let e = crate::meta::transform::beta_reduce(m.inner_mut(), &e)?;
+    let e = crate::sym::sym_m::unfold_reducible(m, e)?;
     let e = visit(m, cache, &e)?;
     let e = crate::grind::util::entry_erase_irrelevant_mdata(m.inner_mut(), e)?;
     let e = crate::grind::util::fold_projs(m, e)?;
-    crate::sym::util::entry_normalize_levels(m.inner_mut(), e)
+    crate::sym::util::normalize_levels(m.inner_mut(), e)
 }
 
 /// `markNestedSubsingletons e`: the nested proofs and `Decidable` instances of `e` marked, under

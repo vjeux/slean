@@ -64,11 +64,8 @@ fn rev_args(e: &Expr) -> Vec<Expr> {
 }
 
 /// `Expr.hasLooseBVarInExplicitDomain e bvarIdx considerRange`.
-#[lean_obj::lean_export("Lean.Expr.hasLooseBVarInExplicitDomain", boxed)]
-pub fn has_loose_bvar_in_explicit_domain(e: &Expr, bvar_idx: Nat, consider_range: bool) -> bool {
-    explicit_domain(e, &bvar_idx, consider_range)
-}
-fn explicit_domain(e: &Expr, bvar_idx: &Nat, consider_range: bool) -> bool {
+#[lean_obj::lean_export("Lean.Expr.hasLooseBVarInExplicitDomain", lends = [1], boxed)]
+pub fn explicit_domain(e: &Expr, bvar_idx: &Nat, consider_range: bool) -> bool {
     match e.view() {
         ExprView::ForallE {
             binder_type,
@@ -248,7 +245,10 @@ pub fn mk_app_rev_range(f: Expr, begin: &Nat, end: Nat, rev_args: &LArray<Expr>)
     }
     b
 }
-fn beta_rev_u(f: &Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
+/// `Expr.betaRev f revArgs useZeta preserveMData`: `f` applied to the arguments (reversed),
+/// beta-reducing its head lambdas (and lets, with `useZeta`).
+#[lean_obj::lean_export("Lean.Expr.betaRev", lends = [0], boxed)]
+pub fn beta_rev(f: &Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
     let sz = rev_args.len();
     if sz == 0 {
         return f.clone();
@@ -284,18 +284,12 @@ fn beta_rev_u(f: &Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata:
         e = next;
     }
 }
-/// `Expr.betaRev f revArgs useZeta preserveMData`: `f` applied to the arguments (reversed),
-/// beta-reducing its head lambdas (and lets, with `useZeta`).
-#[lean_obj::lean_export("Lean.Expr.betaRev", boxed)]
-pub fn beta_rev(f: Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
-    beta_rev_u(&f, rev_args, use_zeta, preserve_mdata)
-}
 /// `Expr.beta f args`.
 #[lean_obj::lean_export("Lean.Expr.beta")]
 pub fn beta(f: Expr, args: LArray<Expr>) -> Expr {
     let mut v: Vec<Expr> = args.iter().cloned().collect();
     v.reverse();
-    beta_rev_u(&f, &LArray::from_vec(v), false, false)
+    beta_rev(&f, &LArray::from_vec(v), false, false)
 }
 /// `Expr.getNumHeadLambdas e`.
 #[lean_obj::lean_export("Lean.Expr.getNumHeadLambdas", boxed)]
@@ -329,7 +323,9 @@ pub fn get_lambda_body(e: &Expr) -> Expr {
         }
     }
 }
-fn head_beta_target_fn(use_zeta: bool, e: &Expr) -> bool {
+/// `Expr.isHeadBetaTargetFn useZeta e`.
+#[lean_obj::lean_export("Lean.Expr.isHeadBetaTargetFn", boxed)]
+pub fn head_beta_target_fn(use_zeta: bool, e: &Expr) -> bool {
     match e.view() {
         ExprView::Lam { .. } => true,
         ExprView::LetE { body, .. } => use_zeta && head_beta_target_fn(use_zeta, body),
@@ -337,31 +333,20 @@ fn head_beta_target_fn(use_zeta: bool, e: &Expr) -> bool {
         _ => false,
     }
 }
-/// `Expr.isHeadBetaTargetFn useZeta e`.
-#[lean_obj::lean_export("Lean.Expr.isHeadBetaTargetFn", boxed)]
-pub fn is_head_beta_target_fn(use_zeta: bool, e: &Expr) -> bool {
-    head_beta_target_fn(use_zeta, e)
-}
-fn head_beta_u(e: &Expr) -> Expr {
+/// `Expr.headBeta e`.
+#[lean_obj::lean_export("Lean.Expr.headBeta", lends = [0])]
+pub fn head_beta(e: &Expr) -> Expr {
     let f = app_fn(e);
     if head_beta_target_fn(false, f) {
-        beta_rev_u(f, &LArray::from_vec(rev_args(e)), false, false)
+        beta_rev(f, &LArray::from_vec(rev_args(e)), false, false)
     } else {
         e.clone()
     }
 }
-/// `Expr.headBeta e`.
-#[lean_obj::lean_export("Lean.Expr.headBeta")]
-pub fn head_beta(e: Expr) -> Expr {
-    head_beta_u(&e)
-}
-fn is_head_beta_target_u(e: &Expr, use_zeta: bool) -> bool {
-    matches!(e.view(), ExprView::App { .. }) && head_beta_target_fn(use_zeta, app_fn(e))
-}
 /// `Expr.isHeadBetaTarget e useZeta`.
 #[lean_obj::lean_export("Lean.Expr.isHeadBetaTarget", boxed)]
 pub fn is_head_beta_target(e: &Expr, use_zeta: bool) -> bool {
-    is_head_beta_target_u(e, use_zeta)
+    matches!(e.view(), ExprView::App { .. }) && head_beta_target_fn(use_zeta, app_fn(e))
 }
 /// `etaExpandedBody e n i`.
 fn eta_expanded_body(e: &Expr, n: u64, i: u64) -> Option<Expr> {
@@ -589,8 +574,8 @@ pub fn get_forall_arity(e: Expr) -> Nat {
                 e = body.clone();
             }
             _ => {
-                if is_head_beta_target_u(&e, false) {
-                    e = head_beta_u(&e);
+                if is_head_beta_target(&e, false) {
+                    e = head_beta(&e);
                 } else {
                     let e2 = cleanup_annotations_u(&e);
                     if slean_leanobj::expr_eq::expr_eqv(&e, &e2) {

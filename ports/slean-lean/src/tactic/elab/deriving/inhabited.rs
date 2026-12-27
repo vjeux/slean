@@ -155,9 +155,9 @@ impl Using {
                     N_INHABITED.get().clone(),
                     LArray::from_vec(vec![x.clone()]),
                 )?;
-                crate::meta::check::exports::check(
+                crate::meta::check::check(
                     meta(t),
-                    inst_type.clone(),
+                    &inst_type,
                     lean_types::init::meta_types::TransparencyMode::from_repr(0),
                 )?;
                 let n = crate::env::core_m_ops::mk_fresh_user_name(
@@ -561,7 +561,7 @@ impl Using {
         } else {
             DefinitionSafety::Safe
         };
-        let height = crate::env::environment::get_max_height(env, aux_val.clone());
+        let height = crate::env::environment::max_height(&env, &aux_val);
         let level_params = ind_val.to_constant_val().level_params().clone();
         let cval =
             <ConstantVal as ConstantValApi>::mk(aux_fun_name.clone(), level_params, aux_type);

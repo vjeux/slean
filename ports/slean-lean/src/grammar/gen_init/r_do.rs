@@ -67,11 +67,11 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("doSeq")),
         AliasValue::r#const(lean_parser_term_do_seq_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("doSeq")),
         AliasValue::r#const(lean_parser_term_do_seq_parenthesizer_closure().into_obj()),
     )?;
@@ -90,11 +90,11 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("termBeforeDo")),
         AliasValue::r#const(lean_parser_term_term_before_do_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("termBeforeDo")),
         AliasValue::r#const(lean_parser_term_term_before_do_parenthesizer_closure().into_obj()),
     )?;

@@ -167,7 +167,7 @@ pub fn snapshot_env_linter_options(
         |snap, opt| {
             let opt =
                 lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(opt);
-            let v = crate::elab::linter::entries::get_linter_value(opt, &linter_options);
+            let v = crate::elab::linter::init::get_linter_value(opt, &linter_options);
             snap.insert(
                 slean_rt::containers::name::quick_cmp,
                 opt.name().clone(),

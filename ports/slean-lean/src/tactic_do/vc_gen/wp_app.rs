@@ -18,11 +18,13 @@ fn arg(info: &WPApp, i: usize) -> Expr {
 }
 
 /// `WPApp.Prog info`: the program type argument of `wp`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.Prog", boxed)]
 pub fn prog_ty(info: &WPApp) -> Expr {
     arg(info, 0)
 }
 
 /// `WPApp.M info`: the monad of an `m α`-shaped program type (the type itself otherwise).
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.M", boxed)]
 pub fn m(info: &WPApp) -> Expr {
     let a = arg(info, 0);
     match a.view() {
@@ -32,31 +34,37 @@ pub fn m(info: &WPApp) -> Expr {
 }
 
 /// `WPApp.Value info`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.Value", boxed)]
 pub fn value(info: &WPApp) -> Expr {
     arg(info, 1)
 }
 
 /// `WPApp.Pred info`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.Pred", boxed)]
 pub fn pred(info: &WPApp) -> Expr {
     arg(info, 2)
 }
 
 /// `WPApp.EPred info` (the exception postcondition type).
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.EPred", boxed)]
 pub fn e_pred(info: &WPApp) -> Expr {
     arg(info, 3)
 }
 
 /// `WPApp.instWP info`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.instWP", boxed)]
 pub fn inst_wp(info: &WPApp) -> Expr {
     arg(info, 6)
 }
 
 /// `WPApp.prog info`: the program expression.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.prog", boxed)]
 pub fn prog(info: &WPApp) -> Expr {
     arg(info, 7)
 }
 
 /// `WPApp.post info`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.post", boxed)]
 pub fn post(info: &WPApp) -> Expr {
     arg(info, 8)
 }
@@ -74,6 +82,7 @@ pub fn strip_args_n(e: &Expr, n: usize) -> Expr {
 }
 
 /// `WPApp.wp info`: the `wp` application before the excess state arguments.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.wp", boxed)]
 pub fn wp(info: &WPApp) -> Expr {
     strip_args_n(info.expr(), info.excess_args().len())
 }
@@ -98,51 +107,6 @@ pub fn is_wp_app_q(rhs: &Expr) -> Option<WPApp> {
 pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.Prog", boxed)]
-    pub fn prog_ty(info: &WPApp) -> Expr {
-        super::prog_ty(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.M", boxed)]
-    pub fn m(info: &WPApp) -> Expr {
-        super::m(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.Value", boxed)]
-    pub fn value(info: &WPApp) -> Expr {
-        super::value(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.Pred", boxed)]
-    pub fn pred(info: &WPApp) -> Expr {
-        super::pred(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.EPred", boxed)]
-    pub fn e_pred(info: &WPApp) -> Expr {
-        super::e_pred(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.instWP", boxed)]
-    pub fn inst_wp(info: &WPApp) -> Expr {
-        super::inst_wp(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.prog", boxed)]
-    pub fn prog(info: &WPApp) -> Expr {
-        super::prog(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.post", boxed)]
-    pub fn post(info: &WPApp) -> Expr {
-        super::post(info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.wp", boxed)]
-    pub fn wp(info: &WPApp) -> Expr {
-        super::wp(info)
-    }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.isWPApp?")]
     pub fn is_wp_app_q(rhs: Expr) -> LOption<WPApp> {

@@ -129,10 +129,10 @@ pub fn scoped_ext_get_state<A: Value, B: Value, S: Value>(
     env: LeanEnvironment,
     async_mode: &AsyncMode,
 ) -> S {
-    ::lean_obj::retype(crate::env::scoped_env_extension::get_state(
+    ::lean_obj::retype(crate::env::scoped_env_extension::state_ref(
         ::lean_obj::retype_ref(inst),
         ::lean_obj::retype_ref(ext),
-        env,
+        &env,
         async_mode,
     ))
 }

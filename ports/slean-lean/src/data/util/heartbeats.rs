@@ -59,7 +59,7 @@ pub fn report_out_of_heartbeats(
         "`{}` stopped because it was running out of time.\nYou may get better results using `set_option maxHeartbeats 0`.",
         tac
     );
-    let msg: MessageData = crate::data::vocab::message::message_of_format(
+    let msg: MessageData = crate::data::vocab::message::of_format(
         lean_types::init::data::format::basic::Format::text(LString::new(&text)),
     );
     // `logInfoAt stx msg`: severity `information`, not silent.

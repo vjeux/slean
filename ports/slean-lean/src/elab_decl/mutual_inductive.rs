@@ -252,7 +252,7 @@ pub fn check_params_and_result_type(
                     let ty = crate::meta::meta_basic::exports::whnf_d(m.inner_mut(), ty)?;
                     match ty.view() {
                         ExprView::Sort { .. } => {
-                            if !crate::meta::meta_basic::exports::is_expr_def_eq(
+                            if !crate::meta::meta_basic::is_expr_def_eq(
                                 m.inner_mut(),
                                 first_type.clone(),
                                 ty.clone(),
@@ -262,11 +262,11 @@ pub fn check_params_and_result_type(
                                         cat(
                                             cat(
                                                 text("The resulting type of this declaration"),
-                                                crate::data::vocab::message_format::indent_expr_port(ty),
+                                                crate::data::vocab::message_format::indent_expr(&ty),
                                             ),
                                             text("\ndiffers from a preceding one"),
                                         ),
-                                        crate::data::vocab::message_format::indent_expr_port(first_type),
+                                        crate::data::vocab::message_format::indent_expr(&first_type),
                                     ),
                                     note(crate::data::vocab::message_format::string_to_message_data_port(
                                         LString::new(
@@ -568,7 +568,7 @@ pub fn get_resulting_universe(m: &mut TermM<'_>, ind_types: LList<InductiveType>
             _ => {
                 let msg = cat(
                     text("Unexpected inductive type resulting type"),
-                    crate::data::vocab::message_format::indent_expr_port(r),
+                    crate::data::vocab::message_format::indent_expr(&r),
                 );
                 throw_error(m, msg)
             }
@@ -633,7 +633,7 @@ pub fn reset_mask_at(
 pub fn is_domain_def_eq(m: &mut MetaM<'_>, arrow_type: &Expr, ty: Expr) -> R<bool> {
     match arrow_type.view() {
         ExprView::ForallE { binder_type, .. } => {
-            crate::meta::meta_basic::exports::is_expr_def_eq(m, binder_type.clone(), ty)
+            crate::meta::meta_basic::is_expr_def_eq(m, binder_type.clone(), ty)
         }
         _ => Ok(false),
     }
@@ -832,7 +832,7 @@ pub fn throw_cannot_infer_resulting_universe(
         crate::m!(
             "Cannot infer resulting universe level of inductive datatype: ",
             reason,
-            crate::data::vocab::message_format::indent_expr_port(mk_sort(u))
+            crate::data::vocab::message_format::indent_expr(&mk_sort(u))
         ),
         crate::data::vocab::message::message_hint_prime(text(
             "Provide the uninferred universe explicitly",
@@ -926,8 +926,7 @@ pub fn is_prop_candidate(
             let fields = m.with_ctx(&ctx, |m| -> R<Vec<bool>> {
                 let mut out = Vec::new();
                 for field in ctor_params.iter().skip(np) {
-                    let field_ty =
-                        crate::meta::infer_type::exports::infer_type_imp(m, field.clone())?;
+                    let field_ty = crate::meta::infer_type::infer_type_imp(m, field.clone())?;
                     let field_ty = term::instantiate_mvars(m, field_ty);
                     let ok = if crate::meta::infer_type::exports::is_proof(m, field.clone())? {
                         let fvars = ind_f_vars.clone();
@@ -1175,12 +1174,12 @@ pub fn infer_resulting_universe(
 /// `toMessageData (k : Int)` (`ofFormat (format k)`).
 fn int_msg(k: &lean_obj::Int) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(&k.to_string())))
+    crate::data::vocab::message::of_format(Format::text(LString::new(&k.to_string())))
 }
 
 fn of_format_line() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::line())
+    crate::data::vocab::message::of_format(Format::line())
 }
 
 /// `u.replace fun v => if v == r then some s else none`.
@@ -1250,9 +1249,8 @@ pub fn propagate_universes_to_constructors(
                 term::forall_telescope_reducing_ctx(mm, ctor.r#type().clone(), false, false)?;
             mm.with_ctx(&ctx, |mm| -> R<()> {
                 for ctor_arg in ctor_args.iter().skip(np) {
-                    let ty =
-                        crate::meta::infer_type::exports::infer_type_imp(mm, ctor_arg.clone())?;
-                    let l = crate::meta::infer_type::exports::get_level(mm, ty)?;
+                    let ty = crate::meta::infer_type::infer_type_imp(mm, ctor_arg.clone())?;
+                    let l = crate::meta::infer_type::get_level(mm, &ty)?;
                     let v = term::instantiate_level_mvars(mm, l);
                     let v = crate::data::vocab::level::normalize(&v);
                     extract_constraints(&mut acc, &mut los, &v, &r, k.clone(), 1);
@@ -1563,11 +1561,9 @@ pub fn check_resulting_universes(
             )?;
             with_meta_ctx(m, &ctx, |m| -> R<()> {
                 for ctor_arg in ctor_args.iter().skip(np) {
-                    let ty = crate::meta::infer_type::exports::infer_type_imp(
-                        m.inner_mut(),
-                        ctor_arg.clone(),
-                    )?;
-                    let l = crate::meta::infer_type::exports::get_level(m.inner_mut(), ty.clone())?;
+                    let ty =
+                        crate::meta::infer_type::infer_type_imp(m.inner_mut(), ctor_arg.clone())?;
+                    let l = crate::meta::infer_type::get_level(m.inner_mut(), &ty)?;
                     let v = term::instantiate_level_mvars(m.inner_mut(), l);
                     let v = crate::data::vocab::level::normalize(&v);
                     if !crate::data::vocab::level::geq(&u, &v) {
@@ -1588,7 +1584,7 @@ pub fn check_resulting_universes(
                             msg,
                             crate::m!(
                                 " has type",
-                                crate::data::vocab::message_format::indent_expr_port(ty),
+                                crate::data::vocab::message_format::indent_expr(&ty),
                                 "\nat universe level",
                                 crate::data::vocab::message::indent_d(
                                     crate::data::vocab::message_format::of_level(v)
@@ -1646,7 +1642,7 @@ pub fn update_params(
 
 /// `mkForallFVars xs e` with its defaults.
 fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         xs,
         e,
@@ -1852,10 +1848,10 @@ pub fn build_finalize_context(
                 slean_init::core_data::init::prelude::name_append(IND_FVAR_PREFIX.get().clone(), n);
             crate::data::vocab::local_context::set_user_name(decl, n).into_obj()
         });
-        lctx = crate::data::vocab::local_context::odb_entries::modify_local_decl(
+        lctx = crate::data::vocab::local_context::modify_local_decl(
             lctx,
-            crate::data::vocab::expr::fvar_id_bang(r.ind_f_var()),
-            f.into_obj(),
+            &crate::data::vocab::expr::fvar_id_bang(r.ind_f_var()),
+            &f.into_obj(),
         );
     }
     let all_params: Vec<Expr> = vars.iter().chain(params.iter()).cloned().collect();
@@ -2358,7 +2354,7 @@ fn with_used_body(
     match r.view() {
         ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
+            let msg = crate::data::vocab::message::of_format(Format::text(a0.clone()));
             throw_error_at_t(m, view0.decl_id(), msg)
         }
         ExceptView::Ok { a0 } => {
@@ -2517,33 +2513,27 @@ fn mk_aux_constructions_with(
         // (Lean/Elab/MutualInductive.lean).
 
         if has_unit {
-            crate::meta_match::constructions::cases_on::exports::mk_cases_on(mm, n.clone())?;
+            crate::meta_match::constructions::cases_on::mk_cases_on(mm, &n)?;
         }
 
-        crate::meta_match::constructions::rec_on::exports::mk_rec_on(mm, n.clone())?;
+        crate::meta_match::constructions::rec_on::mk_rec_on(mm, &n)?;
 
         if has_nat {
-            crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx(mm, n.clone())?;
+            crate::meta_match::constructions::ctor_idx::mk_ctor_idx(mm, &n)?;
         }
         if has_nat {
             crate::meta_match::constructions::ctor_elim::mk_ctor_elim(mm, n, code(n))?;
         }
         if has_unit && has_eq && has_heq {
-            crate::meta_match::constructions::no_confusion::exports::mk_no_confusion(
-                mm,
-                n.clone(),
-            )?;
+            crate::meta_match::constructions::no_confusion::mk_no_confusion(mm, &n)?;
         }
         if has_unit && has_prod {
-            crate::meta_match::constructions::b_rec_on::exports::mk_below(mm, n.clone())?;
+            crate::meta_match::constructions::b_rec_on::mk_below(mm, &n)?;
         }
     }
     for n in decl_names.iter() {
         if has_unit && has_prod {
-            crate::meta_match::constructions::b_rec_on::exports::mk_b_rec_on(
-                m.inner_mut(),
-                n.clone(),
-            )?;
+            crate::meta_match::constructions::b_rec_on::mk_b_rec_on(m.inner_mut(), &n)?;
         }
     }
     Ok(())
@@ -2607,13 +2597,13 @@ pub fn elab_inductive_views(
                     };
                     mk_aux_constructions_with(m, &names2, &code)?;
                     if !v0.is_class() {
-                        crate::meta_match::size_of::exports::mk_size_of_instances(
+                        crate::meta_match::size_of::mk_size_of_instances(
                             m.inner_mut(),
-                            v0.decl_name().clone(),
+                            &v0.decl_name(),
                         )?;
-                        crate::meta_match::ind_pred_below::exports::mk_below(
+                        crate::meta_match::ind_pred_below::mk_below(
                             m.inner_mut(),
-                            v0.decl_name().clone(),
+                            &v0.decl_name(),
                         )?;
                         for e in es.iter() {
                             crate::meta::injective::exports::mk_injective_theorems(
@@ -2663,11 +2653,11 @@ fn throw_at_exposed_level_mvars(
                 cat(
                     cat(
                         head.clone(),
-                        crate::data::vocab::message_format::indent_expr_port(e2),
+                        crate::data::vocab::message_format::indent_expr(&e2),
                     ),
                     text(tail),
                 ),
-                crate::data::vocab::message_format::indent_expr_port(exposed),
+                crate::data::vocab::message_format::indent_expr(&exposed),
             );
             throw_error::<_, Obj>(m, msg).map_err(|e| e.into_obj())
         },
@@ -2742,7 +2732,7 @@ pub fn ensure_no_unassigned_level_m_vars_at_inductives(
                     let (ctx, args, ctype) = term::forall_telescope_ctx(m.inner_mut(), ct, false)?;
                     term::with_meta_ctx(m, &ctx, |m| {
                         for arg in args.iter() {
-                            let arg_ty = crate::meta::infer_type::exports::infer_type_imp(
+                            let arg_ty = crate::meta::infer_type::infer_type_imp(
                                 m.inner_mut(),
                                 arg.clone(),
                             )?;
@@ -3269,7 +3259,7 @@ fn elab_header_params(
         )
     })?;
     let level_names = crate::elab::term::term_elab_m::get_level_names(m)?;
-    let ty = crate::meta::binding::exports::mk_forall_fvars(
+    let ty = crate::meta::binding::mk_forall_fvars(
         m.inner_mut(),
         &params,
         ty,
@@ -3326,7 +3316,7 @@ fn elab_header_type(m: &mut TermM<'_>, view: &InductiveView) -> R<(Expr, usize)>
             }
         };
     let indices = crate::elab::term::term_elab_m::add_auto_bound_implicits(m, &LArray::new(), pos)?;
-    let ty = crate::meta::binding::exports::mk_forall_fvars(
+    let ty = crate::meta::binding::mk_forall_fvars(
         m.inner_mut(),
         &indices,
         ty,
@@ -3499,7 +3489,7 @@ pub fn compute_fixed_index_bit_mask(
                 }
             }
             for x in xs.iter().skip(np) {
-                let x_type = crate::meta::infer_type::exports::infer_type_imp(m, x.clone())?;
+                let x_type = crate::meta::infer_type::infer_type_imp(m, x.clone())?;
                 let ifv = ind_fvars.clone();
                 let cond = move |e: &Expr| {
                     let head = crate::data::vocab::expr::get_app_fn(e);
@@ -3838,11 +3828,11 @@ fn no_header_parameter() -> MessageData {
         text(
             "Only parameters appearing in the declaration header may have their binders kinds be overridden",
         ),
-        crate::data::vocab::message::message_hint_prime(
-            crate::data::vocab::message::message_of_format(Format::text(LString::new(
+        crate::data::vocab::message::message_hint_prime(crate::data::vocab::message::of_format(
+            Format::text(LString::new(
                 "If this is not intended to be an override, use a binder with a type: for example, `(x : _)`",
-            ))),
-        ),
+            )),
+        )),
     )
 }
 
@@ -3975,8 +3965,8 @@ pub fn acc_level_at_ctor(
     type_lmvar_ids: &LArray<lean_types::lean::level::LevelMVarId>,
     s: AccLevelState,
 ) -> R<Prod<Obj, AccLevelState>> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), ctor_param.clone())?;
-    let l = crate::meta::infer_type::exports::get_level(m.inner_mut(), ty)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), ctor_param.clone())?;
+    let l = crate::meta::infer_type::get_level(m.inner_mut(), &ty)?;
     let u = term::instantiate_level_mvars(m.inner_mut(), l);
     let mut acc = s;
     match acc_level(&u, &r, &r_offset, &type_lmvar_ids, &mut acc) {
@@ -4152,7 +4142,7 @@ pub fn mk_flat_inductive(
             let (ip, body) = (ind_type_params.clone(), ind_type_body.clone());
             with_local_decls_dnd(mm, &applied, Vec::new(), &mut |mm, new_params| {
                 let xs: Vec<Expr> = ip.iter().cloned().chain(new_params).collect();
-                crate::meta::binding::exports::mk_forall_fvars(
+                crate::meta::binding::mk_forall_fvars(
                     mm,
                     &LArray::from_vec(xs),
                     body.clone(),
@@ -4273,7 +4263,7 @@ fn mk_flat_inductive_body(
                 let head = get_bang(&nifv, idx, default_expr);
                 let args: Vec<Expr> = nps.iter().cloned().chain(body_args).collect();
                 let body = crate::data::vocab::expr::mk_app_n(head, &LArray::from_vec(args));
-                crate::meta::binding::exports::mk_forall_fvars(
+                crate::meta::binding::mk_forall_fvars(
                     m.inner_mut(),
                     &ctor_args,
                     body,
@@ -4289,7 +4279,7 @@ fn mk_flat_inductive_body(
                 &calls,
                 &updated,
             );
-            let updated = crate::meta::binding::exports::mk_forall_fvars(
+            let updated = crate::meta::binding::mk_forall_fvars(
                 m.inner_mut(),
                 &new_params,
                 updated,
@@ -4634,7 +4624,7 @@ names! {
 fn lift_io_error(m: &mut TermM<'_>, err: lean_types::init::system::io_error::Error) -> Exception {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let rf = m.inner().inner().ctx().r#ref().clone();
-    let msg = crate::data::vocab::message::message_of_format(Format::text(
+    let msg = crate::data::vocab::message::of_format(Format::text(
         slean_init::system::init::system::io_error::to_string(err),
     ));
     Exception::error(rf, msg)
@@ -5062,9 +5052,9 @@ pub fn apply_computed_fields(
                 }
                 None => {
                     use lean_types::init::data::format::basic::{Format, FormatApi};
-                    let msg = crate::data::vocab::message::message_of_format(Format::text(
-                        LString::new("Unsupported modifiers for computed field"),
-                    ));
+                    let msg = crate::data::vocab::message::of_format(Format::text(LString::new(
+                        "Unsupported modifiers for computed field",
+                    )));
                     crate::core::rt::log::log_at(
                         m,
                         &modifiers,
@@ -5314,7 +5304,8 @@ fn throw_checks(
     };
     let msg =
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(checks[i].1));
-    let thrown = crate::env::exception::throw_error(inst_monad.clone(), inst_error.clone(), msg);
+    let thrown =
+        crate::env::exception::throw_with_context(inst_monad.clone(), inst_error.clone(), msg);
     if i + 1 == checks.len() {
         return thrown;
     }

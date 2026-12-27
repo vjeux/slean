@@ -21,7 +21,7 @@ pub fn is_class(env: LeanEnvironment, ty: &Expr) -> LOption<Name> {
             ExprView::Mdata { expr, .. } => e = expr,
             ExprView::App { r#fn, .. } => e = r#fn,
             ExprView::Const { decl_name, .. } => {
-                return if crate::env::class::is_class(env, decl_name) {
+                return if crate::env::class::is_class(&env, decl_name) {
                     LOption::some(decl_name.clone())
                 } else {
                     LOption::none()

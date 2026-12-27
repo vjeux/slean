@@ -63,9 +63,7 @@ pub fn mk_eq_refl(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     boxed
 )]
 pub fn infer_type_without_cache(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    without_cache(m, |m| {
-        crate::meta::infer_type::exports::infer_type_imp(m, e)
-    })
+    without_cache(m, |m| crate::meta::infer_type::infer_type_imp(m, e))
 }
 
 /// `getLevelWithoutCache type`: `Meta.getLevel type` without `MetaM`'s type cache.
@@ -74,5 +72,5 @@ pub fn infer_type_without_cache(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     boxed
 )]
 pub fn get_level_without_cache(m: &mut MetaM<'_>, ty: Expr) -> Res<Level> {
-    without_cache(m, |m| crate::meta::infer_type::exports::get_level(m, ty))
+    without_cache(m, |m| crate::meta::infer_type::get_level(m, &ty))
 }

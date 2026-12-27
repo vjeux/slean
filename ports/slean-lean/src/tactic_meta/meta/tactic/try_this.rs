@@ -265,7 +265,7 @@ pub fn delab_to_refinable_syntax(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<TSyn
         |c| c.rebind(&ctx),
         |m| {
             use slean_rt::containers::TreeMapExt;
-            crate::pp::delab_basic::entries7::delab_at_meta(
+            crate::pp::delab_basic::delab_meta(
                 m,
                 e,
                 lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
@@ -406,9 +406,7 @@ fn add_exact_suggestion_core(
             for g in mvars.iter() {
                 let ty = crate::tactic::meta::tactic::util::get_type(meta(t), g)?;
                 let ty = crate::meta::basic::MetaOps::instantiate_mvars(meta(t), ty);
-                let e = with_exposed_names(meta(t), |m| {
-                    crate::pp::pretty_printer::entries3::pp_expr(m, ty)
-                })?;
+                let e = with_exposed_names(meta(t), |m| crate::pp::pretty_printer::pp_expr(m, ty))?;
                 let f = Format::append(Format::text(LString::new("\n-- ⊢ ")), e);
                 let p = slean_init::core_data::init::data::format::basic::pretty(
                     f,
@@ -676,7 +674,7 @@ pub fn add_rewrite_suggestion(
         );
         let loc = match loc_q {
             Some(loc) => {
-                let d = crate::pp::delab_basic::entries7::delab_at_meta(m, loc.clone(), {
+                let d = crate::pp::delab_basic::delab_meta(m, loc.clone(), {
                     use slean_rt::containers::TreeMapExt;
                     lean_types::lean_std::data::tree_map::basic::TreeMap::empty()
                 })?;
@@ -712,7 +710,7 @@ pub fn add_rewrite_suggestion(
         // The message is rebuilt with the rules' `Expr`s embedded, for the hovers.
         let to_message_data = |e: &Expr| {
             if matches!(e.view(), lean_types::lean::expr::ExprView::Const { .. }) {
-                crate::pp::pretty_printer::entries5::of_const(e.clone())
+                crate::pp::pretty_printer::of_const(e.clone())
             } else {
                 crate::core::rt::message::of_expr(e)
             }

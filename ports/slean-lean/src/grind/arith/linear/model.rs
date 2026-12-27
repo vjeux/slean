@@ -50,6 +50,7 @@ names! {
 }
 
 /// `getAssignment? s e`: the value of `e`'s variable in `s`'s assignment.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getAssignment?", boxed)]
 pub fn get_assignment_q(s: &Struct, e: &Expr) -> LOption<Rat> {
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map());
     let Some(x) = map.find(&ExprPtr::mk(e.clone())) else {
@@ -64,12 +65,6 @@ pub fn get_assignment_q(s: &Struct, e: &Expr) -> LOption<Rat> {
     LOption::some(crate::data::data::persistent_array::get_elem_bang(
         &default, a, x,
     ))
-}
-
-/// `getAssignment?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getAssignment?", boxed)]
-pub fn entry_get_assignment_q(s: &Struct, e: &Expr) -> LOption<Rat> {
-    get_assignment_q(s, e)
 }
 
 /// `hasType type n` (private): `n`'s term has type `type` (at default transparency).
@@ -190,6 +185,9 @@ fn eval_go(
 }
 
 /// `evalTermAt? e s model` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.evalTermAt?", lends = [0], boxed
+)]
 pub fn eval_term_at_q(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -343,20 +341,6 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
     )
 }
 
-/// `evalTermAt?`'s C entry signature (`e` owned).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.evalTermAt?",
-    boxed
-)]
-pub fn entry_eval_term_at_q(
-    m: &mut MetaM<'_>,
-    e: Expr,
-    s: &Struct,
-    model: &HashMap<Expr, Rat>,
-) -> Res<LOption<Rat>> {
-    eval_term_at_q(m, &e, s, model)
-}
-
 names! {
     CLS_LINARITH_MODEL = "grind.linarith.model";
 }
@@ -364,6 +348,7 @@ names! {
 /// `mkModel goal structId`: a model of the structure's constraints (its variables' assignment over
 /// the roots of its type, the terms used only as markers, the `toQ a` terms), finalized over the
 /// structure's type and traced.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkModel", boxed)]
 pub fn mk_model(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -407,14 +392,4 @@ pub fn mk_model(
     let r = crate::grind::arith::model_util::finalize_model(m, goal, &mut is_target, model)?;
     crate::grind::arith::model_util::trace_model(m, CLS_LINARITH_MODEL.get(), &r)?;
     Ok(r)
-}
-
-/// `mkModel`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkModel", boxed)]
-pub fn entry_mk_model(
-    m: &mut MetaM<'_>,
-    goal: &Goal,
-    struct_id: &Nat,
-) -> Res<lean_obj::LArray<Prod<Expr, Rat>>> {
-    mk_model(m, goal, struct_id)
 }

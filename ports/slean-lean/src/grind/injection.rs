@@ -37,7 +37,7 @@ pub fn injection_q(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> Res<L
         if ac.to_constant_val().name() != bc.to_constant_val().name() {
             return Ok(LOption::none());
         }
-        let target = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type(m, &mvar_id)?;
         let val = crate::meta::app_builder::exports::mk_no_confusion(
             m,
             target,
@@ -52,23 +52,18 @@ pub fn injection_q(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> Res<L
         else {
             return Ok(LOption::none());
         };
-        let target_new = crate::data::vocab::expr2::head_beta(target_new.clone());
-        let tag = crate::meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
-        let mvar_new = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-            m, target_new, tag,
-        )?;
+        let target_new = crate::data::vocab::expr2::head_beta(&target_new);
+        let tag = crate::meta::tactic_util::get_tag(m, &mvar_id)?;
+        let mvar_new =
+            crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
         let assigned = Expr::app(val, mvar_new.clone());
         let id = mvar_id.clone();
         m.modify_mctx(|mctx| crate::data::vocab::metavar_context::assign_exp(mctx, id, assigned));
         let ExprView::Mvar { mvar_id: new_id } = mvar_new.view() else {
             unreachable!("mkFreshExprSyntheticOpaqueMVar returns a metavariable");
         };
-        Ok(LOption::some(
-            crate::meta::meta_tactic::clear::exports::try_clear(
-                m,
-                new_id.clone(),
-                fvar_id.clone(),
-            )?,
-        ))
+        Ok(LOption::some(crate::meta::meta_tactic::clear::try_clear(
+            m, &new_id, &fvar_id,
+        )?))
     })
 }

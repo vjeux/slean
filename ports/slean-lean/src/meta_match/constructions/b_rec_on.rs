@@ -196,6 +196,7 @@ pub fn mk_below_from_rec(
 }
 
 /// `mkBelow indName`: declares `indName.below` (and those of the nested types).
+#[lean_obj::lean_export("Lean.mkBelow", lends = [0], boxed)]
 pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let msg_name = ind_name.clone();
     with_trace_node(
@@ -511,7 +512,7 @@ pub fn mk_b_rec_on_from_rec(
                 crate::meta_match::names::anonymous(),
             )?;
             let mvar = mvar_id_of(&thm_val);
-            let cases = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+            let cases = crate::tactic::meta::tactic::cases::exports::cases(
                 m,
                 mvar,
                 fvar_id_of(&p.major),
@@ -523,7 +524,7 @@ pub fn mk_b_rec_on_from_rec(
                 use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
                 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
                 let mv = case.to_induction_subgoal().mvar_id().clone();
-                crate::meta::meta_tactic::refl::exports::refl(m, mv, false)?;
+                crate::meta::meta_tactic::refl::refl(m, &mv, false)?;
             }
             let thm_val = instantiate_mvars(m, thm_val);
             let thm_type = mk_forall_fvars(m, &below_params, thm_type)?;
@@ -542,6 +543,7 @@ pub fn mk_b_rec_on_from_rec(
 }
 
 /// `mkBRecOn indName`: declares `indName.brecOn` (and those of the nested types).
+#[lean_obj::lean_export("Lean.mkBRecOn", lends = [0], boxed)]
 pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let msg_name = ind_name.clone();
     with_trace_node(
@@ -580,21 +582,6 @@ pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         true,
         "",
     )
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.mkBelow", boxed)]
-    pub fn mk_below(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_below(m, &ind_name)
-    }
-
-    #[lean_obj::lean_export("Lean.mkBRecOn", boxed)]
-    pub fn mk_b_rec_on(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_b_rec_on(m, &ind_name)
-    }
 }
 
 /// The private helpers' compiled entries (Lean/Meta/Constructions/BRecOn.lean).

@@ -483,6 +483,7 @@ pub fn simp_m_run_prime<R>(
 }
 
 /// `Sym.simp e methods config`: `e` simplified in a fresh `SimpM` run.
+#[lean_obj::lean_export("Lean.Meta.Sym.simp", lends = [1], boxed)]
 pub fn sym_simp(s: &mut SymM<'_>, e: Expr, methods: &Methods, config: Config) -> Res<SResult> {
     simp_m_run_prime(s, methods, config, |d| {
         crate::sym::simp::main::simp_impl(d, e)
@@ -519,12 +520,6 @@ pub fn entry_simp_m_run_prime(
     })
 }
 
-/// `Sym.simp e methods config`.
-#[lean_obj::lean_export("Lean.Meta.Sym.simp", boxed)]
-pub fn entry_sym_simp(s: &mut SymM<'_>, e: Expr, methods: Methods, config: Config) -> Res<SResult> {
-    sym_simp(s, e, &methods, config)
-}
-
 /// `withoutModifyingCache k` for a compiled `k`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.withoutModifyingCache", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_without_modifying_cache(d: &mut SimpM<'_>, k: lean_obj::Obj) -> Res<lean_obj::Obj> {
@@ -546,7 +541,7 @@ pub fn inst_inhabited_simp_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(vec![], 0, |d, _, _| {
         crate::sym::sym_m::throw_error::<lean_obj::Obj>(
             d.inner_mut().inner_mut(),
-            crate::data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_obj::LString::new(
+            crate::data::vocab::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(lean_obj::LString::new(
                 "<default>",
             ))),
         )

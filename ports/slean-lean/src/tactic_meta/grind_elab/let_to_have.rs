@@ -34,9 +34,9 @@ pub fn eval_sym_let_to_have(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> 
         if target.ptr_eq(&target_new) {
             return throw_error(t, m!("`let_to_have` made no progress"));
         }
-        let mvar_id = crate::tactic::meta::tactic::replace::exports::replace_target_def_eq(
+        let mvar_id = crate::meta::meta_tactic::replace::replace_target_def_eq(
             meta(t),
-            goal.mvar_id().clone(),
+            &goal.mvar_id(),
             target_new,
         )?;
         replace_main_goal(t, List::cons(goal.with_mvar_id(mvar_id), List::nil()))

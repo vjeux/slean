@@ -132,7 +132,7 @@ pub fn partial_fixpoint_monotone_add(
             return partial_fixpoint_monotone_not_monotone(mm, lean.clone(), Obj::boxed(0))
                 .map(|_| ());
         }
-        let f = crate::data::vocab::expr2::head_beta(f.expect("five arguments"));
+        let f = crate::data::vocab::expr2::head_beta(&f.expect("five arguments"));
         let f = if matches!(f.view(), ExprView::Lam { .. }) {
             f
         } else {
@@ -150,9 +150,8 @@ pub fn partial_fixpoint_monotone_add(
             false,
             |mm, _xs, e| {
                 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-                let key = mm.with_reducible(|mm| {
-                    crate::meta::discr_tree::main::exports::mk_path(mm, e, false)
-                })?;
+                let key =
+                    mm.with_reducible(|mm| crate::meta::discr_tree::main::mk_path(mm, e, false))?;
                 let ext: lean_types::lean::scoped_env_extension::ScopedEnvExtension<Obj, Obj, Obj> =
                     lean_obj::Value::from_obj(
                         crate::lean_globals::lean::elab::tactic::monotonicity::MONOTONE_EXT

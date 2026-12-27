@@ -18,6 +18,7 @@ names! {
 }
 
 /// `getSparseCasesOnEq sparseCasesOnName`: the name of the realized `else_eq` theorem.
+#[lean_obj::lean_export("Lean.Meta.getSparseCasesOnEq", lends = [0], boxed)]
 pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: &Name) -> R<Name> {
     use lean_obj::Value;
     let thm_name = Name::str(
@@ -46,6 +47,9 @@ pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: &Name) ->
 }
 
 /// `getSparseCasesOnEq.realize sparseCasesOnName thmName`: proves and declares the theorem.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.getSparseCasesOnEq.realize", lends = [0, 1], boxed
+    )]
 pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) -> R<()> {
     let info_q =
         crate::meta_match::constructions::sparse_cases_on::queries::get_sparse_cases_on_info(
@@ -135,7 +139,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                     .get(small(cases_on_info.major_pos()))
                     .cloned()
                     .unwrap_or_else(default_expr);
-                let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+                let subgoals = crate::tactic::meta::tactic::cases::exports::cases(
                     m,
                     mvar_id,
                     fvar_id_of(&major),
@@ -193,8 +197,7 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
                                 Ok(())
                             })
                         } else {
-                            crate::meta::meta_tactic::refl::exports::refl(m, s_mvar.clone(), true)
-                                .map(drop)
+                            crate::meta::meta_tactic::refl::refl(m, &s_mvar, true).map(drop)
                         }
                     })?;
                 }
@@ -220,14 +223,6 @@ pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: &Name, thm_name: &Name) 
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.getSparseCasesOnEq.realize",
-        boxed
-    )]
-    pub fn realize(m: &mut MetaM<'_>, sparse_cases_on_name: Name, thm_name: Name) -> R<()> {
-        super::realize(m, &sparse_cases_on_name, &thm_name)
-    }
-
     /// `isName env n`: `n` is `p ++ else_eq` for a sparse `casesOn` `p` (the reserved-name
     /// predicate of the `else_eq` theorems).
     #[lean_obj::lean_export(
@@ -245,10 +240,5 @@ pub mod exports {
             }
             _ => false,
         }
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.getSparseCasesOnEq", boxed)]
-    pub fn get_sparse_cases_on_eq(m: &mut MetaM<'_>, sparse_cases_on_name: Name) -> R<Name> {
-        super::get_sparse_cases_on_eq(m, &sparse_cases_on_name)
     }
 }

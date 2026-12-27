@@ -51,14 +51,9 @@ static PREAMBLE_KINDS: LeanLazy<LArray<Name>> = LeanLazy::new(|| {
 
 /// `isNamedDecl stx`: a declaration that always has a name.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isNamedDecl",
-    boxed
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isNamedDecl", lends = [0], boxed
 )]
-pub fn is_named_decl(stx: Syntax) -> bool {
-    is_named_decl_ref(&stx)
-}
-
-fn is_named_decl_ref(stx: &Syntax) -> bool {
+pub fn is_named_decl(stx: &Syntax) -> bool {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), DECLARATION.get()) {
         return false;
     }
@@ -68,14 +63,9 @@ fn is_named_decl_ref(stx: &Syntax) -> bool {
 
 /// `isInstanceDecl stx`: an `instance` declaration.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isInstanceDecl",
-    boxed
+    "_private.Lean.Elab.Declaration.0.Lean.Elab.Command.isInstanceDecl", lends = [0], boxed
 )]
-pub fn is_instance_decl(stx: Syntax) -> bool {
-    is_instance_decl_ref(&stx)
-}
-
-fn is_instance_decl_ref(stx: &Syntax) -> bool {
+pub fn is_instance_decl(stx: &Syntax) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), DECLARATION.get())
         && kind(&arg(stx, 1)) == *INSTANCE.get()
 }
@@ -84,10 +74,10 @@ fn is_instance_decl_ref(stx: &Syntax) -> bool {
 #[lean_obj::lean_export("_private.Lean.Elab.Declaration.0.Lean.Elab.Command.getDeclName?")]
 pub fn get_decl_name_q(stx: Syntax) -> LOption<Name> {
     let stx = &stx;
-    if is_named_decl_ref(stx) {
+    if is_named_decl(stx) {
         let r = crate::elab::decl_modifiers::expand_decl_id_core(&arg(&arg(stx, 1), 1));
         LOption::some(r.fst().clone())
-    } else if is_instance_decl_ref(stx) {
+    } else if is_instance_decl(stx) {
         let opt_decl_id = arg(&arg(stx, 1), 3);
         if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_decl_id) {
             LOption::none()
@@ -262,14 +252,14 @@ pub fn set_decl_id_name(decl_id: Syntax, name_new: Name) -> Syntax {
 pub fn set_decl_name(stx: Syntax, name: Name) -> Syntax {
     use slean_init::core_data::init::syntax::syntax_set_arg as set_arg;
     let n = |i: u64| Nat::from_u64(i);
-    if is_named_decl(stx.clone()) {
+    if is_named_decl(&stx) {
         let s1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
         let id = set_decl_id_name(
             slean_init::core_data::init::prelude::syntax_get_arg(&s1, &n(1)),
             name,
         );
         slean_init::core_data::init::syntax::syntax_set_arg(stx, &n(1), set_arg(s1, &n(1), id))
-    } else if is_instance_decl(stx.clone()) {
+    } else if is_instance_decl(&stx) {
         let s1 = slean_init::core_data::init::prelude::syntax_get_arg(&stx, &n(1));
         let s13 = slean_init::core_data::init::prelude::syntax_get_arg(&s1, &n(3));
         if slean_init::core_data::init::meta::defs::syntax_is_none(&s13) {
@@ -512,7 +502,7 @@ fn elab_axiom_main(
     let tail = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&ax.decl_id, true);
     let xs = crate::elab::term::term_elab_m::add_auto_bound_implicits(m, &xs, tail)?;
     let ty = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
-    let ty = crate::meta::binding::exports::mk_forall_fvars(
+    let ty = crate::meta::binding::mk_forall_fvars(
         m.inner_mut(),
         &xs,
         ty,
@@ -521,7 +511,7 @@ fn elab_axiom_main(
         true,
         lean_types::lean::expr::BinderInfo::from_repr(1),
     )?;
-    let ty = crate::meta::binding::exports::mk_forall_fvars(
+    let ty = crate::meta::binding::mk_forall_fvars(
         m.inner_mut(),
         &ax.vars,
         ty,
@@ -552,7 +542,7 @@ fn elab_axiom_main(
     {
         lean_types::init::prelude::ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
+            let msg = crate::data::vocab::message::of_format(Format::text(a0.clone()));
             crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, &ax.stx, msg)?;
             return Ok(());
         }
@@ -1846,7 +1836,7 @@ fn elab_initialize_unnamed(
     // version-diff 4.33..4.34 (V4_34): the warning arrived in v4.34.
 
     if let Some(vis) = &mods.vis_q {
-        let msg = crate::data::vocab::message::message_of_format(
+        let msg = crate::data::vocab::message::of_format(
             lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
                 "visibility modifiers have no effect on unnamed initialize blocks",
             )),

@@ -230,9 +230,8 @@ pub fn check_resulting_universes_for_fields(
 ) -> R<()> {
     let u = &u;
     for info in field_infos.iter() {
-        let ty =
-            crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), info.fvar().clone())?;
-        let l = crate::meta::infer_type::exports::get_level(m.inner_mut(), ty.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), info.fvar().clone())?;
+        let l = crate::meta::infer_type::get_level(m.inner_mut(), &ty)?;
         let v = term::instantiate_level_mvars(m.inner_mut(), l);
         let v = crate::data::vocab::level::normalize(&v);
         if !crate::data::vocab::level::geq(u, &v) {
@@ -240,7 +239,7 @@ pub fn check_resulting_universes_for_fields(
                 "Invalid universe level for field `",
                 info.name().clone(),
                 "`: Field has type",
-                crate::data::vocab::message_format::indent_expr_port(ty),
+                crate::data::vocab::message_format::indent_expr(&ty),
                 "\nat universe level",
                 crate::data::vocab::message::indent_d(
                     crate::data::vocab::message_format::of_level(v)
@@ -377,7 +376,7 @@ pub fn add_projections(
         if let Some((rf, p)) = bad {
             let msg = cat(
                 text("Invalid parameter binder update: Not a parameter:"),
-                crate::data::vocab::message_format::indent_expr_port(p),
+                crate::data::vocab::message_format::indent_expr(&p),
             );
             return throw_error_at(m, &rf, msg);
         }
@@ -552,7 +551,7 @@ pub fn add_parent_instances(
     let env = m.inner().env();
     let inst_parents: Vec<lean_types::lean::structure::StructureParentInfo> = parents
         .iter()
-        .filter(|p| crate::env::class::is_class(env.clone(), p.struct_name()))
+        .filter(|p| crate::env::class::is_class(&env, p.struct_name()))
         .cloned()
         .collect();
     let mut res_orders: Vec<LArray<Name>> = Vec::new();
@@ -806,8 +805,7 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
             if crate::elab::term::term_elab_m::mvar_id_is_assigned_typed(m, mvar)? {
                 continue;
             }
-            let decl =
-                crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut(), mvar.clone())?;
+            let decl = crate::meta::meta_basic::mvar_id_get_decl(m.inner_mut(), &mvar)?;
             if decl.kind() as u8 != MetavarKind::Natural as u8 {
                 continue;
             }
@@ -818,7 +816,7 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
             let (mv, ty) = (mvar.clone(), decl.r#type().clone());
             let s2 = s.clone();
             term::with_meta_ctx(m, &ctx, move |m| -> R<()> {
-                let t = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), ty)?;
+                let t = crate::meta::whnf::whnf_imp(m.inner_mut(), ty)?;
                 let head = crate::data::vocab::expr::get_app_fn(&t);
                 let ExprView::Const { decl_name, .. } = head.view() else {
                     return Ok(());
@@ -830,15 +828,12 @@ pub fn solve_parent_m_vars(m: &mut TermM<'_>, e: Expr, s: StructState) -> Struct
                     return Ok(());
                 };
                 let parent_info = field_at(&s2, &idx);
-                let mty = crate::tactic::meta::tactic::util::exports::get_type(
-                    m.inner_mut(),
-                    mv.clone(),
-                )?;
-                let pty = crate::meta::infer_type::exports::infer_type_imp(
+                let mty = crate::meta::tactic_util::get_type(m.inner_mut(), &mv)?;
+                let pty = crate::meta::infer_type::infer_type_imp(
                     m.inner_mut(),
                     parent_info.fvar().clone(),
                 )?;
-                if crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), mty, pty)? {
+                if crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), mty, pty)? {
                     crate::meta::arena::checked_assign(
                         m.inner_mut(),
                         mv,
@@ -989,7 +984,7 @@ fn elab_field_type_body(
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
     let pos = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(view.name_id(), true);
     let params = crate::elab::term::term_elab_m::add_auto_bound_implicits(m, &params, pos)?;
-    let ty = crate::meta::binding::exports::mk_forall_fvars(
+    let ty = crate::meta::binding::mk_forall_fvars(
         m.inner_mut(),
         &params,
         ty,
@@ -1231,18 +1226,15 @@ pub fn mk_ctor_l_ctx(
                 };
                 r.into_obj()
             });
-            lctx = crate::data::vocab::local_context::odb_entries::modify_local_decl(
-                lctx,
-                fvar_id.clone(),
-                f.into_obj(),
-            );
+            lctx =
+                crate::data::vocab::local_context::modify_local_decl(lctx, &fvar_id, &f.into_obj());
             if let Some(d) = field.resolved_default_q().get() {
                 if let StructFieldDefaultView::AutoParam { tactic } = d.view() {
-                    let fty = crate::meta::infer_type::exports::infer_type_imp(
+                    let fty = crate::meta::infer_type::infer_type_imp(
                         m.inner_mut(),
                         field.fvar().clone(),
                     )?;
-                    let u = crate::meta::infer_type::exports::get_level(m.inner_mut(), fty)?;
+                    let u = crate::meta::infer_type::get_level(m.inner_mut(), &fty)?;
                     let tactic = tactic.clone();
                     let (g, _scope_g) = crate::elab::scoped::scoped_fn(1, move |args| {
                         let decl =
@@ -1255,10 +1247,10 @@ pub fn mk_ctor_l_ctx(
                         let ty = crate::data::vocab::expr::mk_app2(c, ty, tactic.clone());
                         crate::data::vocab::local_context::set_type(decl, ty).into_obj()
                     });
-                    lctx = crate::data::vocab::local_context::odb_entries::modify_local_decl(
+                    lctx = crate::data::vocab::local_context::modify_local_decl(
                         lctx,
-                        fvar_id,
-                        g.into_obj(),
+                        &fvar_id,
+                        &g.into_obj(),
                     );
                 }
             }
@@ -1379,7 +1371,7 @@ fn mk_ctor_core(
             trace(m, ELAB_STRUCTURE.get(), move || {
                 cat(
                     text("constructor type before reductions:"),
-                    crate::data::vocab::message_format::indent_expr_port(t2),
+                    crate::data::vocab::message_format::indent_expr(&t2),
                 )
             })?;
             let r = field_normalize_expr(m, ty, true, s2)?;
@@ -1388,10 +1380,10 @@ fn mk_ctor_core(
             trace(m, ELAB_STRUCTURE.get(), move || {
                 cat(
                     text("constructor type after reductions:"),
-                    crate::data::vocab::message_format::indent_expr_port(t2),
+                    crate::data::vocab::message_format::indent_expr(&t2),
                 )
             })?;
-            let ty = crate::meta::binding::exports::mk_forall_fvars(
+            let ty = crate::meta::binding::mk_forall_fvars(
                 m.inner_mut(),
                 &params,
                 ty,
@@ -1427,7 +1419,7 @@ fn mk_ctor_core(
             trace(m, ELAB_STRUCTURE.get(), move || {
                 cat(
                     text("full constructor type:"),
-                    crate::data::vocab::message_format::indent_expr_port(t2),
+                    crate::data::vocab::message_format::indent_expr(&t2),
                 )
             })?;
             Ok(ty)
@@ -1491,9 +1483,9 @@ pub fn mk_flat_ctor_expr(
         .cloned()
         .collect();
     for fi in fields2.iter().rev() {
-        let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+        let decl = crate::meta::meta_basic::fvar_id_get_decl(
             m.inner_mut(),
-            crate::data::vocab::expr::fvar_id_bang(fi.fvar()),
+            &crate::data::vocab::expr::fvar_id_bang(fi.fvar()),
         )?;
         let dty = crate::data::vocab::local_context::ty(&decl);
         let ty = match fi.resolved_default_q().get().map(|d| d.view()) {
@@ -1524,7 +1516,7 @@ pub fn mk_flat_ctor_expr(
             body,
         );
     }
-    val = crate::meta::binding::exports::mk_lambda_fvars(
+    val = crate::meta::binding::mk_lambda_fvars(
         m.inner_mut(),
         &params,
         val,
@@ -1588,13 +1580,13 @@ pub fn mk_flat_ctor(
             trace(m, ELAB_STRUCTURE.get(), move || {
                 cat(
                     text("created flat constructor:"),
-                    crate::data::vocab::message_format::indent_expr_port(v2),
+                    crate::data::vocab::message_format::indent_expr(&v2),
                 )
             })
         })?;
         let flat_ctor_name =
             crate::env::structure::mk_flat_ctor_of_struct_ctor_name(ctor_name.clone());
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), val.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), val.clone())?;
         let ty = term::instantiate_mvars(m.inner_mut(), ty);
         let r = Closure::from_obj(replace_ind_f_vars.clone())
             .into_call(m.inner_mut(), vec![ty.into_obj()])
@@ -1764,9 +1756,9 @@ fn add_default(
         parent_fvar_ids.clone(),
     )?;
     for fi in fields.iter().rev() {
-        let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+        let decl = crate::meta::meta_basic::fvar_id_get_decl(
             m.inner_mut(),
-            crate::data::vocab::expr::fvar_id_bang(fi.fvar()),
+            &crate::data::vocab::expr::fvar_id_bang(fi.fvar()),
         )?;
         let ty = crate::meta::transform::exports::zeta_delta_fvars(
             m.inner_mut(),
@@ -1784,7 +1776,7 @@ fn add_default(
             );
         }
     }
-    let value = crate::meta::binding::exports::mk_lambda_fvars(
+    let value = crate::meta::binding::mk_lambda_fvars(
         m.inner_mut(),
         params,
         value,
@@ -1815,7 +1807,7 @@ fn add_default(
         trace(m, ELAB_STRUCTURE.get(), move || {
             cat(
                 text("default value after abstraction:"),
-                crate::data::vocab::message_format::indent_expr_port(v2),
+                crate::data::vocab::message_format::indent_expr(&v2),
             )
         })
     })?;
@@ -1832,7 +1824,7 @@ fn add_default(
             Ok(())
         })?;
     }
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), value.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), value.clone())?;
     let env = m.inner().inner().env();
     let unsafe_ = crate::env::environment::has_unsafe(env.clone(), &ty)
         || crate::env::environment::has_unsafe(env, &value);
@@ -1884,8 +1876,8 @@ pub fn mk_coercion_to_copied_parent(
     let iv = view.to_inductive_view().clone();
     let is_prop = crate::meta::infer_type::exports::is_prop(m, parent_type.clone())?;
     let env = m.inner().env();
-    let class_parent = iv.is_class() && crate::env::class::is_class(env, parent.struct_name());
-    let inner = crate::meta::binding::exports::mk_forall_fvars(
+    let class_parent = iv.is_class() && crate::env::class::is_class(&env, parent.struct_name());
+    let inner = crate::meta::binding::mk_forall_fvars(
         m,
         &LArray::from_vec(vec![source.clone()]),
         parent_type.clone(),
@@ -1894,7 +1886,7 @@ pub fn mk_coercion_to_copied_parent(
         true,
         lean_types::lean::expr::BinderInfo::Implicit,
     )?;
-    let outer = crate::meta::binding::exports::mk_forall_fvars(
+    let outer = crate::meta::binding::mk_forall_fvars(
         m,
         &params,
         inner,
@@ -1912,7 +1904,7 @@ pub fn mk_coercion_to_copied_parent(
         &lean_obj::Nat::from_u64(params.len() as u64),
         true,
     );
-    let inner = crate::meta::binding::exports::mk_lambda_fvars(
+    let inner = crate::meta::binding::mk_lambda_fvars(
         m,
         &LArray::from_vec(vec![source]),
         parent_val,
@@ -1922,7 +1914,7 @@ pub fn mk_coercion_to_copied_parent(
         true,
         lean_types::lean::expr::BinderInfo::Implicit,
     )?;
-    let outer = crate::meta::binding::exports::mk_lambda_fvars(
+    let outer = crate::meta::binding::mk_lambda_fvars(
         m,
         &params,
         inner,
@@ -1988,7 +1980,7 @@ pub fn mk_coercion_to_copied_parent(
         iv.is_class(),
     );
     term::meta_modify_env(m, move |env| {
-        let from_class = ic && crate::env::class::is_class(env.clone(), &sn);
+        let from_class = ic && crate::env::class::is_class(&env, &sn);
         crate::core::proj_fns::add_aux_parent_projection_info(
             env,
             dn,
@@ -2121,7 +2113,7 @@ pub fn mk_remaining_projections(
                         info.decl_name().clone(),
                     ));
                 } else {
-                    let ty = crate::meta::infer_type::exports::infer_type_imp(
+                    let ty = crate::meta::infer_type::infer_type_imp(
                         m.inner_mut(),
                         parent.fvar().clone(),
                     )?;
@@ -2205,8 +2197,8 @@ fn instantiate_struct_default_value_fn_q(
             return Ok(None);
         };
         let (t, b) = (binder_type.clone(), body.clone());
-        let pty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), param.clone())?;
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), pty, t)? {
+        let pty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), param.clone())?;
+        if !crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), pty, t)? {
             return Ok(None);
         }
         val = slean_leanobj::instantiate::instantiate1(&b, param);
@@ -2224,9 +2216,8 @@ fn instantiate_struct_default_value_fn_q(
                 let Some(v) = field_val_q(&n) else {
                     return Ok(None);
                 };
-                let vty =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), v.clone())?;
-                if !crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), vty, d)? {
+                let vty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), v.clone())?;
+                if !crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), vty, d)? {
                     return Ok(None);
                 }
                 val = slean_leanobj::instantiate::instantiate1(&b, &v);
@@ -2319,7 +2310,7 @@ pub fn get_field_default_q(
                 "' from '",
                 crate::data::vocab::message_format::of_const_name_port(sn2, false),
                 "'",
-                crate::data::vocab::message_format::indent_expr_port(v2)
+                crate::data::vocab::message_format::indent_expr(&v2)
             )
         })?;
         return Ok(Prod::new(
@@ -2777,9 +2768,9 @@ pub fn expand_fields(
         } else {
             "structure"
         };
-        let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(
-            &format!("`{cmd} ... :=` has been deprecated in favor of `{cmd} ... where`."),
-        )));
+        let msg = crate::data::vocab::message::of_format(Format::text(LString::new(&format!(
+            "`{cmd} ... :=` has been deprecated in favor of `{cmd} ... where`."
+        ))));
         let tk = arg(&arg(&struct_stx, 4), 0);
         term::with_ref(m, &arg(&struct_stx, 0), move |m| {
             log_lint_if(
@@ -3023,15 +3014,15 @@ pub fn structure_syntax_to_view(
         let exts = arg(&stx, 3);
         let note = || {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            crate::data::vocab::message::message_note(
-                crate::data::vocab::message::message_of_format(Format::text(LString::new(
+            crate::data::vocab::message::message_note(crate::data::vocab::message::of_format(
+                Format::text(LString::new(
                     "The purpose of this change is to accommodate `structure S extends toP : P` syntax for naming parent projections.",
-                ))),
-            )
+                )),
+            ))
         };
         let fmt = |s: &str| {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            crate::data::vocab::message::message_of_format(Format::text(LString::new(s)))
+            crate::data::vocab::message::of_format(Format::text(LString::new(s)))
         };
         let ext_type = || arg(&arg(&exts, 0), 2);
         let type_q = if type_q.get().is_none() && !is_none(&exts) && !is_none(&ext_type()) {
@@ -3254,16 +3245,14 @@ fn with_struct_field_k(
             );
             crate::core::rt::log::log_warning(m, msg)?;
         }
-        let existing_type = crate::meta::infer_type::exports::infer_type_imp(
-            m.inner_mut(),
-            existing.fvar().clone(),
-        )?;
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(
+        let existing_type =
+            crate::meta::infer_type::infer_type_imp(m.inner_mut(), existing.fvar().clone())?;
+        if !crate::meta::meta_basic::is_expr_def_eq(
             m.inner_mut(),
             field_type.clone(),
             existing_type.clone(),
         )? {
-            let detail = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+            let detail = crate::meta::check::mk_has_type_but_is_expected_msg(
                 m.inner_mut(),
                 field_type,
                 existing_type,
@@ -3399,7 +3388,7 @@ fn assign_mvar(m: &mut MetaM<'_>, mvar_id: lean_types::lean::expr::MVarId, val: 
 /// `.hint' "The \`toParent : P\` syntax ..."` of `withStruct`.
 fn to_parent_hint() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_hint_prime(crate::data::vocab::message::message_of_format(
+    crate::data::vocab::message::message_hint_prime(crate::data::vocab::message::of_format(
         Format::text(LString::new(
             "The `toParent : P` syntax can be used to adjust the name for the parent projection",
         )),
@@ -3460,7 +3449,7 @@ fn with_struct_k(
     };
     use slean_rt::containers::tree_map::TreeMapExt;
     let env = m.inner().inner().env();
-    let w = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), struct_type)?;
+    let w = crate::meta::whnf::whnf_imp(m.inner_mut(), struct_type)?;
     let r = reduce_field_projs(m, w, true, s)?;
     let (struct_type, s) = (r.fst().clone(), r.snd().clone());
     let struct_name =
@@ -3481,18 +3470,16 @@ fn with_struct_k(
         .map(|idx| field_at(&s, idx))
     {
         if struct_field_kind_is_parent(info.kind()) {
-            let info_type = crate::meta::infer_type::exports::infer_type_imp(
-                m.inner_mut(),
-                info.fvar().clone(),
-            )?;
-            if crate::meta::meta_basic::exports::is_expr_def_eq(
+            let info_type =
+                crate::meta::infer_type::infer_type_imp(m.inner_mut(), info.fvar().clone())?;
+            if crate::meta::meta_basic::is_expr_def_eq(
                 m.inner_mut(),
                 info_type.clone(),
                 struct_type.clone(),
             )? {
                 return k(m, info, s);
             }
-            let detail = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+            let detail = crate::meta::check::mk_has_type_but_is_expected_msg(
                 m.inner_mut(),
                 struct_type,
                 info_type,
@@ -3755,7 +3742,7 @@ fn with_struct_fields_k(
         crate::data::vocab::expr::mk_const(ctor_val.to_constant_val().name().clone(), us.clone()),
         &params,
     );
-    let ctor_ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), ctor.clone())?;
+    let ctor_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), ctor.clone())?;
     let tele = crate::meta::meta_telescope::exports::forall_meta_telescope(
         m.inner_mut(),
         ctor_ty,
@@ -3825,8 +3812,7 @@ fn with_struct_fields_go_fields(
             .default()
             .clone()
     });
-    let field_type =
-        crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), field_mvar.clone())?;
+    let field_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), field_mvar.clone())?;
     let c2 = c.clone();
     let kk: StructK<Expr> = std::rc::Rc::new(move |m, field_fvar: Expr, s| {
         assign_mvar(
@@ -3875,7 +3861,7 @@ fn with_struct_fields_go_parents(
         ),
         sv.clone(),
     );
-    let field_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), proj)?;
+    let field_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), proj)?;
     let names = lean_types::ListApi::cons(c.struct_name.clone(), c.source_struct_names.clone());
     let (c2, sv2) = (c.clone(), sv.clone());
     let kk: StructK<StructFieldInfo> = std::rc::Rc::new(move |m, _info, s| {
@@ -3937,11 +3923,11 @@ fn with_parent_k(
     use lean_types::lean::elab::mutual_inductive::InductiveViewApi;
     use lean_types::lean::elab::structure::StructViewApi;
     let env = m.inner().inner().env();
-    let struct_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), struct_type)?;
+    let struct_type = crate::meta::whnf::whnf_imp(m.inner_mut(), struct_type)?;
     let struct_name =
         crate::meta::structure::exports::get_structure_name(m.inner_mut(), &struct_type)?;
     let binfo =
-        if view.to_inductive_view().is_class() && crate::env::class::is_class(env, &struct_name) {
+        if view.to_inductive_view().is_class() && crate::env::class::is_class(&env, &struct_name) {
             lean_types::lean::expr::BinderInfo::InstImplicit
         } else {
             lean_types::lean::expr::BinderInfo::Default
@@ -3952,7 +3938,7 @@ fn with_parent_k(
             "binfo for ",
             sfn,
             " is ",
-            crate::data::vocab::message::message_of_format(
+            crate::data::vocab::message::of_format(
                 ::lean_types::lean::expr::lean_inst_repr_binder_info_repr::<
                     crate::data::derive_rt::Rt,
                 >(
@@ -4042,12 +4028,12 @@ fn with_parents_go(
             crate::elab::term::term_elab_m::without_auto_bound_implicit(m, elab.into_obj())?,
         );
         crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(m, false)?;
-        let parent_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), parent_type)?;
+        let parent_type = crate::meta::whnf::whnf_imp(m.inner_mut(), parent_type)?;
         let head = crate::data::vocab::expr::get_app_fn(&parent_type);
         if slean_leanobj::expr_eq::expr_eqv(&head, ind_fvar) {
             let msg = {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
-                crate::data::vocab::message::message_of_format(Format::text(LString::new(
+                crate::data::vocab::message::of_format(Format::text(LString::new(
                     "Structure extends itself; skipping",
                 )))
             };
@@ -4076,7 +4062,7 @@ fn with_parents_go(
                 }
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let hint = crate::data::vocab::message::message_hint_prime(
-                    crate::data::vocab::message::message_of_format(Format::text(LString::new(
+                    crate::data::vocab::message::of_format(Format::text(LString::new(
                         "This error is possibly due to a change in the `structure` syntax. Now the syntax is `structure S : Type extends P` rather than `structure S extends P : Type`.\n\nThe purpose of the change is to accommodate `structure S extends toP : P` syntax for naming parent projections.",
                     ))),
                 );
@@ -4398,9 +4384,9 @@ fn with_fields_step(
                             lean_types::ListApi::from_vec(items),
                             {
                                 use lean_types::init::data::format::basic::{Format, FormatApi};
-                                crate::data::vocab::message::message_of_format(Format::text(
-                                    LString::new(", "),
-                                ))
+                                crate::data::vocab::message::of_format(Format::text(LString::new(
+                                    ", ",
+                                )))
                             },
                         );
                         let msg = crate::m!(
@@ -4590,11 +4576,8 @@ fn elab_struct_field_default(
     match default.view() {
         StructFieldViewDefaultView::OptParam { value: val_stx } => {
             let val_stx = val_stx.clone();
-            let ty = crate::meta::infer_type::exports::infer_type_imp(
-                m.inner_mut(),
-                info.fvar().clone(),
-            )?;
-            let deps = crate::meta::binding::exports::collect_forward_deps(
+            let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), info.fvar().clone())?;
+            let deps = crate::meta::binding::collect_forward_deps(
                 m.inner_mut(),
                 LArray::from_vec(vec![info.fvar().clone()]),
                 false,
@@ -4663,7 +4646,7 @@ fn elab_struct_field_default(
                             true,
                             lean_types::Option::none(),
                         )?;
-                        crate::meta::binding::exports::mk_lambda_fvars(
+                        crate::meta::binding::mk_lambda_fvars(
                             m.inner_mut(),
                             &xs,
                             value,
@@ -4761,7 +4744,7 @@ pub fn resolve_field_defaults(
                     "inherited defaults for '",
                     n2,
                     "' are ",
-                    crate::data::vocab::message::message_of_format(
+                    crate::data::vocab::message::of_format(
                         // `repr inheritedDefaults` (`Array.repr` on the pairs' `Repr`)
                         slean_init::core_data::init::data::array::basic::array_repr(
                             ::lean_obj::retype(slean_init::core_data::init::data::repr::inst_repr_prod_of_repr_tuple(
@@ -4827,7 +4810,7 @@ pub fn collect_used_f_vars(
     );
     m.with_ctx(&ctx, move |m| {
         for info in field_infos.iter() {
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m, info.fvar().clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m, info.fvar().clone())?;
             collect_fvars_ref(m, &r, ty);
             if let Some(StructFieldDefaultView::OptParam { value }) =
                 info.default_q().get().map(|d| d.view())
@@ -4853,7 +4836,7 @@ pub fn collect_extra_header_l_m_vars(
     use lean_types::lean::elab::structure::StructFieldInfoApi;
     for info in field_infos.iter() {
         if struct_field_kind_is_parent(info.kind()) {
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m, info.fvar().clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m, info.fvar().clone())?;
             let parent_type = term::instantiate_mvars(m, ty);
             let cell = lean_obj::monad::LeanRef::<
                 lean_types::lean::util::collect_level_m_vars::State,
@@ -5289,7 +5272,7 @@ fn structure_finalize(
         for fi in field_infos.iter() {
             if let StructFieldKindView::Subobject { struct_name } = fi.kind().view() {
                 let env = m.inner().inner().env().clone();
-                if crate::env::class::is_class(env, struct_name) {
+                if crate::env::class::is_class(&env, struct_name) {
                     set_reducibility_status(
                         m.inner_mut(),
                         fi.decl_name().clone(),

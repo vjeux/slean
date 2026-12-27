@@ -55,7 +55,7 @@ fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
         return Ok(((), st));
     }
     let nat_msg = |n: &Nat| {
-        crate::data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
+        crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
     };
     let msg = MessageData::compose(
         MessageData::compose(

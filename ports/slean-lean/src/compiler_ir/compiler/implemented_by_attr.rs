@@ -205,11 +205,11 @@ pub fn init_fn_lam_1(m: &mut CoreM<'_>, decl_name: Obj, stx: Obj) -> Result<Obj,
                 "`: `",
                 fn_name.clone(),
                 "` has type",
-                crate::data::vocab::message_format::indent_expr_port(fn_type),
+                crate::data::vocab::message_format::indent_expr(&fn_type),
                 "\nbut `",
                 crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` has type",
-                crate::data::vocab::message_format::indent_expr_port(decl_type)
+                crate::data::vocab::message_format::indent_expr(&decl_type)
             );
             return crate::compiler_ir::throw_error(m, msg);
         }

@@ -126,7 +126,7 @@ pub fn has_bad_index_dep_q(
     indices: &LArray<Expr>,
 ) -> MetaResult<LOption<Prod<Expr, Expr>>> {
     for index in indices.iter() {
-        let index_type = crate::meta::infer_type::exports::infer_type_imp(m, index.clone())?;
+        let index_type = crate::meta::infer_type::infer_type_imp(m, index.clone())?;
         for y in ys.iter() {
             // (Lean asks for each `y`, and one that isn't a free variable is reported)
             let depends = crate::meta::depends_on::expr_depends_on(m, &index_type, &fvar_id(y))?;
@@ -306,9 +306,9 @@ fn get_rec_arg_infos_body(
                 move |m, _| {
                     (|| -> MetaResult<Obj> {
                     let args = crate::elab::pre_definition::fixed_params::perm_build_args(fpp.clone(), ::lean_obj::retype_ref(&xs), ::lean_obj::retype(ys.clone()));
-                    let i = crate::sym::elab::pre_definition::termination_measure::entry_structural_arg(
+                    let i = crate::sym::elab::pre_definition::termination_measure::structural_arg(
                         m,
-                        term_measure.clone(),
+                        &term_measure,
                     )?;
                     Ok(crate::elab::pre_definition::structural::find_rec_arg::get_rec_arg_info(m, fn_name.clone(), fpp.clone(), ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(&args)), i)?.into_obj())
                 })()
@@ -324,7 +324,7 @@ fn get_rec_arg_infos_body(
                 )
                 .into_obj()
             });
-            crate::meta::scoped::exports::map_error_imp(m, x.into_obj(), f.into_obj())
+            crate::meta::scoped::map_error_imp(m, x.into_obj(), f.into_obj())
                 .map(RecArgInfo::from_obj)
         })?;
         return Ok(Prod::new(LArray::from_vec(vec![rec_arg_info]), text("")));
@@ -438,7 +438,7 @@ fn args_in_group_body(
     let start = info.all().len();
     let end = idx(&crate::elab::pre_definition::structural::ind_group_info::num_motives(info));
     for (nested_type_former, ind_idx) in nested_type_formers.iter().zip(start..end.max(start)) {
-        let x_type = crate::meta::infer_type::exports::infer_type_imp(
+        let x_type = crate::meta::infer_type::infer_type_imp(
             m,
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(x.clone())),
         )?;

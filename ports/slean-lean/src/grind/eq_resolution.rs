@@ -211,7 +211,7 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
             return Ok(None);
         };
         let xs = LArray::from_vec(sorted);
-        let prop2 = crate::meta::binding::exports::mk_forall_fvars(
+        let prop2 = crate::meta::binding::mk_forall_fvars(
             m,
             &xs,
             prop2,
@@ -220,7 +220,7 @@ fn eq_res_core(m: &mut MetaM<'_>, prop: Expr, proof: Expr) -> Res<Option<(Expr, 
             true,
             BinderInfo::Default,
         )?;
-        let proof2 = crate::meta::binding::exports::mk_lambda_fvars(
+        let proof2 = crate::meta::binding::mk_lambda_fvars(
             m,
             &xs,
             proof2,
@@ -245,7 +245,7 @@ pub fn eq_resolution(m: &mut MetaM<'_>, prop: Expr) -> Res<LOption<Prod<Expr, Ex
             let Some((prop2, proof2)) = eq_res_core(m, prop, h.clone())? else {
                 return Ok(LOption::none());
             };
-            let proof2 = crate::meta::binding::exports::mk_lambda_fvars(
+            let proof2 = crate::meta::binding::mk_lambda_fvars(
                 m,
                 &LArray::from_vec(vec![h]),
                 proof2,

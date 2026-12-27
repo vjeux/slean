@@ -171,12 +171,8 @@ fn of_message_data_go(wrap: Option<Obj>, m: MessageData) -> TraceTree {
 
 /// `TraceTree.toMessageData`: a node's `wrap` around `.trace data msg` of its reassembled
 /// children; a leaf's message.
-#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.toMessageData")]
-pub fn to_message_data(t: TraceTree) -> MessageData {
-    to_message_data_ref(&t)
-}
-
-fn to_message_data_ref(t: &TraceTree) -> MessageData {
+#[lean_obj::lean_export("Lean.PostprocessTraces.TraceTree.toMessageData", lends = [0])]
+pub fn to_message_data(t: &TraceTree) -> MessageData {
     match t.view() {
         TraceTreeView::Node {
             data,
@@ -184,7 +180,7 @@ fn to_message_data_ref(t: &TraceTree) -> MessageData {
             children,
             wrap,
         } => {
-            let kids: Vec<MessageData> = children.iter().map(to_message_data_ref).collect();
+            let kids: Vec<MessageData> = children.iter().map(to_message_data).collect();
             let node = MessageData::trace(data.clone(), msg.clone(), LArray::from_vec(kids));
             MessageData::from_obj(Closure::cast_ref(wrap).apply1(node.into_obj()))
         }
@@ -330,7 +326,7 @@ pub fn postprocess_message(
     if roots.is_empty() {
         return Ok(lean_types::Option::none());
     }
-    let msgs: Vec<MessageData> = roots.iter().map(to_message_data_ref).collect();
+    let msgs: Vec<MessageData> = roots.iter().map(to_message_data).collect();
     let data = Closure::from_obj(rebuild).into_apply1(LArray::from_vec(msgs).into_obj());
     Ok(lean_types::Option::some(
         msg.with_data(MessageData::from_obj(data)),

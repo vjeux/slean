@@ -37,6 +37,7 @@ type Assignment = PersistentHashMap<MVarId, Expr>;
 // getLinterUnusedVariablesPatternVars)
 
 /// `getLinterUnusedVariables o`: `linter.unusedVariables` (default `true`).
+#[lean_obj::lean_export("Lean.Linter.getLinterUnusedVariables", boxed)]
 pub fn get_linter_unused_variables(o: &LinterOptions) -> bool {
     crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::linter::unused_variables::LINTER_UNUSED_VARIABLES.get(),
@@ -45,6 +46,7 @@ pub fn get_linter_unused_variables(o: &LinterOptions) -> bool {
 }
 
 /// `getLinterUnusedVariablesFunArgs o`.
+#[lean_obj::lean_export("Lean.Linter.getLinterUnusedVariablesFunArgs", boxed)]
 pub fn get_linter_unused_variables_fun_args(o: &LinterOptions) -> bool {
     let def = get_linter_unused_variables(o);
     let opt =
@@ -53,6 +55,7 @@ pub fn get_linter_unused_variables_fun_args(o: &LinterOptions) -> bool {
 }
 
 /// `getLinterUnusedVariablesPatternVars o`.
+#[lean_obj::lean_export("Lean.Linter.getLinterUnusedVariablesPatternVars", boxed)]
 pub fn get_linter_unused_variables_pattern_vars(o: &LinterOptions) -> bool {
     let def = get_linter_unused_variables(o);
     let opt =
@@ -70,6 +73,7 @@ lean_obj::global! {
 }
 
 /// `addBuiltinUnusedVariablesIgnoreFn h`.
+#[lean_obj::lean_export("Lean.Linter.addBuiltinUnusedVariablesIgnoreFn", io, boxed)]
 pub fn add_builtin_unused_variables_ignore_fn(h: Obj) -> IoResult<()> {
     match lean_obj::monad::LeanRef::<LArray<Obj>>::new(BUILTIN_IGNORE_FNS_REF.get().clone()) {
         Some(r) => {
@@ -86,6 +90,7 @@ pub fn add_builtin_unused_variables_ignore_fn(h: Obj) -> IoResult<()> {
 // followAliases, hasSorry
 
 /// `followAliases aliases x`: the end of `x`'s alias chain.
+#[lean_obj::lean_export("Lean.Linter.UnusedVariables.followAliases", boxed)]
 pub fn follow_aliases(aliases: &HashMap<FVarId, FVarId>, x: FVarId) -> FVarId {
     let mut x = x;
     while let Some(y) = aliases.get(&x) {
@@ -95,6 +100,9 @@ pub fn follow_aliases(aliases: &HashMap<FVarId, FVarId>, x: FVarId) -> FVarId {
 }
 
 /// `hasSorry stx`: whether `stx` contains a `sorry` term or a `sorry`/`admit` tactic.
+#[lean_obj::lean_export(
+        "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.hasSorry", lends = [0], boxed
+    )]
 pub fn has_sorry(stx: &Syntax) -> bool {
     let kinds = [
         name(&["Lean", "Parser", "Term", "sorry"]),
@@ -652,6 +660,7 @@ pub fn message_has_tag(
 }
 
 /// `MessageData.isUnusedVariableWarning msg`: tagged with `linter.unusedVariables`.
+#[lean_obj::lean_export("Lean.MessageData.isUnusedVariableWarning", lends = [0], boxed)]
 pub fn is_unused_variable_warning(msg: &lean_types::lean::message::MessageData) -> bool {
     let tag = name(&["linter", "unusedVariables"]);
     message_has_tag(msg, &|n| *n == tag)
@@ -661,44 +670,6 @@ pub fn is_unused_variable_warning(msg: &lean_types::lean::message::MessageData) 
 pub mod entries {
     use super::*;
 
-    /// `getLinterUnusedVariables`.
-    #[lean_obj::lean_export("Lean.Linter.getLinterUnusedVariables", boxed)]
-    pub fn get_linter_unused_variables(o: &LinterOptions) -> bool {
-        super::get_linter_unused_variables(o)
-    }
-    /// `getLinterUnusedVariablesFunArgs`.
-    #[lean_obj::lean_export("Lean.Linter.getLinterUnusedVariablesFunArgs", boxed)]
-    pub fn get_linter_unused_variables_fun_args(o: &LinterOptions) -> bool {
-        super::get_linter_unused_variables_fun_args(o)
-    }
-    /// `getLinterUnusedVariablesPatternVars`.
-    #[lean_obj::lean_export("Lean.Linter.getLinterUnusedVariablesPatternVars", boxed)]
-    pub fn get_linter_unused_variables_pattern_vars(o: &LinterOptions) -> bool {
-        super::get_linter_unused_variables_pattern_vars(o)
-    }
-    /// `addBuiltinUnusedVariablesIgnoreFn`.
-    #[lean_obj::lean_export("Lean.Linter.addBuiltinUnusedVariablesIgnoreFn", io, boxed)]
-    pub fn add_builtin_unused_variables_ignore_fn(h: Obj) -> IoResult<()> {
-        super::add_builtin_unused_variables_ignore_fn(h)
-    }
-    /// `UnusedVariables.followAliases`.
-    #[lean_obj::lean_export("Lean.Linter.UnusedVariables.followAliases", boxed)]
-    pub fn follow_aliases(aliases: &HashMap<FVarId, FVarId>, x: FVarId) -> FVarId {
-        super::follow_aliases(aliases, x)
-    }
-    /// `MessageData.isUnusedVariableWarning`.
-    #[lean_obj::lean_export("Lean.MessageData.isUnusedVariableWarning", boxed)]
-    pub fn is_unused_variable_warning(msg: lean_types::lean::message::MessageData) -> bool {
-        super::is_unused_variable_warning(&msg)
-    }
-    /// `hasSorry` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.hasSorry",
-        boxed
-    )]
-    pub fn has_sorry(stx: Syntax) -> bool {
-        super::has_sorry(&stx)
-    }
     /// `UnusedVariables.collectReferences` (`state`: the `StateRefT References IO` reference).
     #[lean_obj::lean_export("Lean.Linter.UnusedVariables.collectReferences", io, boxed, reads = place)]
     pub fn collect_references(
@@ -1108,6 +1079,7 @@ pub fn get_unused_variables_ignore_fns(
 
 /// `mkIgnoreFnImpl constName` (`ImportM`, the implementation of the opaque `mkIgnoreFn`): the
 /// value of the constant, which must have type `Lean.Linter.IgnoreFunction`.
+#[lean_obj::lean_export("Lean.Linter.mkIgnoreFnImpl", io, boxed)]
 pub fn mk_ignore_fn_impl(
     const_name: Name,
     ctx: &lean_types::lean::environment::Context,
@@ -1150,13 +1122,4 @@ pub fn mk_ignore_fn_impl(
         )),
         ExceptView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `mkIgnoreFnImpl constName`.
-#[lean_obj::lean_export("Lean.Linter.mkIgnoreFnImpl", io, boxed)]
-pub fn entry_mk_ignore_fn_impl(
-    const_name: Name,
-    ctx: &lean_types::lean::environment::Context,
-) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    mk_ignore_fn_impl(const_name, ctx)
 }

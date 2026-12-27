@@ -71,7 +71,7 @@ pub fn goal_m_run<R>(
 /// `Grind.saveState`: the meta state and the grind state.
 #[lean_obj::lean_export("Lean.Meta.Grind.saveState", boxed, red_arg(x2 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn save_state(m: &mut GrindM<'_>) -> Res<SavedState> {
-    let meta = crate::meta::basic_state::exports::save_state(grind_meta(m))?;
+    let meta = crate::meta::basic_state::save_state(grind_meta(m))?;
     let grind = m.inner().with_state(|s| s.clone());
     Ok(SavedState::mk(meta, grind))
 }
@@ -281,6 +281,7 @@ fn mbtc_syntax(m: &mut GrindM<'_>) -> TSyntax {
 
 /// `Action.mbtc goal kna kp`: model-based theory combination; when tracing, `mbtc` joins the
 /// script only if the script does not close the goal without it.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.mbtc", lends = [1, 2], boxed)]
 pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionResult> {
     let saved = save_state_if_tracing(m)?;
     let saved_goal = saved.is_some().then(|| goal.clone());
@@ -319,13 +320,6 @@ pub fn entry_solver_action(
 ) -> Res<ActionResult> {
     // v4.37's change is gated in `solver_action` (`if_else_ge_4_37!`).
     solver_action(m, check, &mk_tac, goal, &kna, &kp)
-}
-
-/// `Action.mbtc`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.mbtc", boxed)]
-pub fn entry_mbtc(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
-    // v4.37's `recordIfNeeded` is the match `mbtc` makes (no `if_ge_4_37!` needed).
-    mbtc(m, goal, &kna, &kp)
 }
 
 // The tactic-script builders (`mkGrindStep`, `mkGrindSeq`, `mkGrindNext`, `mkGrindParen`): plain
@@ -644,7 +638,7 @@ pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> R
     };
     match r {
         Err(ex)
-            if crate::env::core_m::is_max_heartbeat(ex.clone())
+            if crate::env::core_m::is_max_heartbeat(&ex)
                 || crate::env::exception::is_max_rec_depth(ex.clone()) =>
         {
             let msg = crate::env::exception::to_message_data(ex);
@@ -670,7 +664,7 @@ pub fn action_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> 
         }
         let cfg = crate::grind::grind_m::get_config(m)?;
         if cfg.trace() && cfg.use_sorry() {
-            crate::meta::tactic_util::exports::admit(grind_meta(m), goal.mvar_id().clone(), true)?;
+            crate::meta::tactic_util::admit(grind_meta(m), &goal.mvar_id(), true)?;
             let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
             let info = core_ref_info(core);
             let tac = quoted(&info, K_SORRY.get(), vec![atom(&info, "sorry")]);
@@ -756,7 +750,7 @@ pub fn entry_assert_all(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> 
 /// `SavedState.restore b` (`Types.lean`): the meta state restored and the grind state set back.
 pub fn saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::SavedStateApi;
-    crate::meta::basic_state::exports::saved_state_restore(grind_meta(m), b.meta())?;
+    crate::meta::basic_state::saved_state_restore(grind_meta(m), b.meta())?;
     m.inner_mut().state().set(b.grind().clone());
     Ok(())
 }

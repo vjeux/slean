@@ -2198,7 +2198,7 @@ impl<O: Objects> Env for LeanEnv<O> {
     fn time_interpretation(&self, decl: Option<FnId>, f: &mut dyn FnMut()) {
         // `time_task t("interpretation", opts, fn)` in `with_interpreter`: nothing to time with the
         // profiler off.
-        if !slean_lean::data::util::profile::get_profiler(self.opts().clone()) {
+        if !slean_lean::data::util::profile::is_on(&self.opts()) {
             return f();
         }
         /// The `Unit → α` closure `profileit` applies once: its fixed argument boxes the address

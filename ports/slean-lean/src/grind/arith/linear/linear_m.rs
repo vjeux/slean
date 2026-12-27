@@ -307,6 +307,7 @@ fn assignment(s: &Struct) -> &PersistentArray<Rat> {
 }
 
 /// `Poly.eval? p`: `p`'s value under the candidate assignment, `none` past its end.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.eval?", lends = [0], boxed)]
 pub fn poly_eval_q(m: &mut LinearM<'_>, p: &Poly) -> Res<LOption<Rat>> {
     let s = get_struct(m)?;
     let a = assignment(&s);
@@ -335,6 +336,7 @@ fn to_lbool(b: bool) -> LBool {
 }
 
 /// `IneqCnstr.satisfied c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.satisfied", lends = [0], boxed, ret_repr = u8)]
 pub fn ineq_cnstr_satisfied(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(m, c.p())?.get().cloned() else {
         return Ok(LBool::Undef);
@@ -348,6 +350,7 @@ pub fn ineq_cnstr_satisfied(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<LBool> {
 }
 
 /// `DiseqCnstr.satisfied c`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.satisfied", lends = [0], boxed, ret_repr = u8)]
 pub fn diseq_cnstr_satisfied(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<LBool> {
     let Some(v) = poly_eval_q(m, c.p())?.get().cloned() else {
         return Ok(LBool::Undef);
@@ -360,6 +363,7 @@ pub fn diseq_cnstr_satisfied(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<LBool> 
 }
 
 /// `resetAssignmentFrom x`: the assignment shrunk to its first `x` values.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.resetAssignmentFrom", lends = [0], boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn reset_assignment_from(m: &mut LinearM<'_>, x: &Nat) -> Res<()> {
     let n = x.clone();
     modify_struct_with(m, move |s| {
@@ -408,6 +412,7 @@ fn nat_cmp(a: &Nat, b: &Nat) -> std::cmp::Ordering {
 }
 
 /// `addOcc x y`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.addOcc", lends = [0, 1], boxed)]
 pub fn add_occ(m: &mut LinearM<'_>, x: &Nat, y: &Nat) -> Res<()> {
     if get_occurs_of(m, x)?.contains(nat_cmp, y) {
         return Ok(());
@@ -422,6 +427,7 @@ pub fn add_occ(m: &mut LinearM<'_>, x: &Nat, y: &Nat) -> Res<()> {
 }
 
 /// `Poly.updateOccs p`: every other variable of `p` records an occurrence of its leading one.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.updateOccs", lends = [0], boxed)]
 pub fn poly_update_occs(m: &mut LinearM<'_>, p: &Poly) -> Res<()> {
     let PolyView::Add { v: y, p: rest, .. } = p.view() else {
         return throw_error(
@@ -486,6 +492,7 @@ pub fn poly_gcd_coeffs(p: &Poly) -> Nat {
 }
 
 /// `Poly.div p k`: each coefficient divided by `k` (`Int.div`, rounding toward zero).
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.div", lends = [0], boxed)]
 pub fn poly_div(p: &Poly, k: &Int) -> Poly {
     match p.view() {
         // `/` on `Int` is `Int.ediv`.
@@ -495,6 +502,7 @@ pub fn poly_div(p: &Poly, k: &Int) -> Poly {
 }
 
 /// `Poly.pickVarToElim? p`: a unit-coefficient variable, else one with the smallest coefficient.
+#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.pickVarToElim?", lends = [0])]
 pub fn poly_pick_var_to_elim_q(p: &Poly) -> LOption<Prod<Int, Nat>> {
     match p.view() {
         PolyView::Add { k, v: x, p: q } => {
@@ -523,54 +531,6 @@ fn pick_go(k: Int, x: Nat, p: &Poly) -> (Int, Nat) {
             _ => return (k, x),
         }
     }
-}
-
-/// `IneqCnstr.satisfied`'s C entry signature (`c` owned).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.satisfied", boxed, ret_repr = u8)]
-pub fn entry_ineq_cnstr_satisfied(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<LBool> {
-    ineq_cnstr_satisfied(m, &c)
-}
-
-/// `DiseqCnstr.satisfied`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.DiseqCnstr.satisfied", boxed, ret_repr = u8)]
-pub fn entry_diseq_cnstr_satisfied(m: &mut LinearM<'_>, c: DiseqCnstr) -> Res<LBool> {
-    diseq_cnstr_satisfied(m, &c)
-}
-
-/// `resetAssignmentFrom`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.resetAssignmentFrom", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_reset_assignment_from(m: &mut LinearM<'_>, x: Nat) -> Res<()> {
-    reset_assignment_from(m, &x)
-}
-
-/// `addOcc`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.addOcc", boxed)]
-pub fn entry_add_occ(m: &mut LinearM<'_>, x: Nat, y: Nat) -> Res<()> {
-    add_occ(m, &x, &y)
-}
-
-/// `Poly.eval?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.eval?", boxed)]
-pub fn entry_poly_eval_q(m: &mut LinearM<'_>, p: Poly) -> Res<LOption<Rat>> {
-    poly_eval_q(m, &p)
-}
-
-/// `Poly.updateOccs`'s C entry signature.
-#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.updateOccs", boxed)]
-pub fn entry_poly_update_occs(m: &mut LinearM<'_>, p: Poly) -> Res<()> {
-    poly_update_occs(m, &p)
-}
-
-/// `Poly.div`'s C entry signature.
-#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.div", boxed)]
-pub fn entry_poly_div(p: Poly, k: &Int) -> Poly {
-    poly_div(&p, k)
-}
-
-/// `Poly.pickVarToElim?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Grind.Linarith.Poly.pickVarToElim?")]
-pub fn entry_poly_pick_var_to_elim_q(p: Poly) -> LOption<Prod<Int, Nat>> {
-    poly_pick_var_to_elim_q(&p)
 }
 
 /// `getRingCore? ringId?`: the ring record of `ringId?` (`RingM.run ringId Sym.Arith.getRing`).

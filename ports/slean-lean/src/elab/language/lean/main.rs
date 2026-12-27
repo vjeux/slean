@@ -605,7 +605,7 @@ fn do_elab(
             MessageSeverity::Information,
             false,
             LString::new(""),
-            crate::data::vocab::message::message_of_format(
+            crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(output),
             ),
         );
@@ -862,7 +862,7 @@ pub fn process_parse_cmd(
     let msg_log = r.snd().snd().clone();
     // semi-fast path
     if let Some(old) = &old_q {
-        if crate::data::vocab::syntax::eq_with_info(stx.clone(), old.stx().clone()) {
+        if crate::data::vocab::syntax::eq_with_info(&stx, &old.stx()) {
             // Here we must make sure to pass the *new* parser state; see NOTE in `unchanged`
             return parse_cmd_unchanged(old.clone(), parser_state, &prom, sync, &cmds, ctx);
         }
@@ -1044,7 +1044,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
         a.scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || crate::reuse::batch::minimal_snapshots();
-    let is_terminal = crate::parser::safe::entries2::is_terminal_command(a.stx.clone());
+    let is_terminal = crate::parser::safe::module::is_terminal_command(&a.stx);
     let (stx2, parser_state2) = if cmdline_snapshots && !is_terminal {
         (
             Syntax::missing(),
@@ -1184,7 +1184,7 @@ fn elab_and_report(
         e.scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || crate::reuse::batch::minimal_snapshots())
-        && !crate::parser::safe::entries2::is_terminal_command(e.stx.clone());
+        && !crate::parser::safe::module::is_terminal_command(&e.stx);
     if cmdline {
         // discard all metadata apart from the environment; see `internal.cmdlineSnapshots`
         reported_cmd_state = crate::elab::command::mk_state(
@@ -1256,9 +1256,7 @@ fn elab_and_report(
                                     LString::new(""),
                                 ),
                                 crate::lean_globals::lean::message::NIL.get().clone(),
-                                LArray::from_vec(vec![
-                                    crate::data::vocab::message::message_of_format(msg),
-                                ]),
+                                LArray::from_vec(vec![crate::data::vocab::message::of_format(msg)]),
                             ),
                         );
                         msg_log = crate::data::vocab::message::add(
@@ -1552,7 +1550,7 @@ fn parse_cmd_trace_task(
             let core_ctx = core_context_of(&ictx, Options::cast_ref(&caps[2]));
             let st = core_state_of(Value::from_obj(caps[3].take()));
             let (r, s) = lean_obj::monad::Layer::run_io(&core_ctx, st, |m| {
-                crate::elab::language::util::entries::trace(m, tree)
+                crate::elab::language::util::snapshot_tree_trace(m, tree)
             });
             // `let .ok (_, s) ← EIO.toBaseIO .. | ..`: Lean catches every exception here.
             if r.is_err() {
@@ -1762,7 +1760,7 @@ fn process_header_body(
                     true,
                     LString::new(""),
                 ),
-                crate::data::vocab::message::message_of_format(
+                crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::text(LString::new("importing")),
                 ),
                 LArray::new(),
@@ -2065,8 +2063,8 @@ pub fn process_parse_header(
         // semi-fast path: go to next snapshot if syntax tree is unchanged
         if let Some(old) = &old_q {
             if crate::data::vocab::syntax::eq_with_info(
-                trimmed_stx.clone(),
-                slean_init::core_data::init::meta::defs::syntax_unset_trailing(old.stx().clone()),
+                &trimmed_stx,
+                &slean_init::core_data::init::meta::defs::syntax_unset_trailing(old.stx().clone()),
             ) {
                 // Here we must make sure to pass the *new* syntax and parser state
                 return Ok(parse_header_unchanged(

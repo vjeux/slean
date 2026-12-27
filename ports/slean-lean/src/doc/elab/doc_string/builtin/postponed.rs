@@ -142,13 +142,7 @@ pub fn run(
             .async_mode()
             .clone();
         let inh = Inhabited::<Obj>::from_obj(slean_rt::containers::tree_map::raw::empty());
-        crate::env::env_extension::simple_get_state(
-            inh,
-            ext,
-            env.clone(),
-            &async_mode,
-            Name::anonymous(),
-        )
+        crate::env::env_extension::simple_state_ref(inh, ext, &env, &async_mode, &Name::anonymous())
     };
     let builtins = lean_obj::monad::LeanRef::<Obj>::new(
         crate::lean_globals::lean::elab::doc_string::builtin::postponed::BUILTIN_HANDLERS

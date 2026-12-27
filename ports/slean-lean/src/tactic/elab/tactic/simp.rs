@@ -292,7 +292,7 @@ pub fn apply_star_arg(m: &mut MetaM<'_>, ctx: SimpContext) -> MetaResult<SimpCon
             // `LocalDecl.toExpr` is the free variable itself.
             crate::meta::basic::MetaOps::get_fvar_local_decl(m, &fv)?;
             let e = fv;
-            thms = crate::simp::simp_theorems::exports::simp_theorems_array_add_theorem(
+            thms = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
                 m,
                 thms,
                 origin,
@@ -314,7 +314,7 @@ pub(crate) fn mk_simp_context(
     kind: SimpKind,
 ) -> TacticResult<MkSimpContextResult> {
     let get_thms = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |m, _| {
-        crate::simp::attr::exports::get_simp_theorems(m)
+        crate::simp::attr::get_simp_theorems(m)
             .map(|v| v.into_obj())
             .map_err(|e| e.into_obj())
     });
@@ -675,48 +675,47 @@ fn resolve_simp_id_theorem_q(
     // original.
 
     use lean_types::lean::elab::tactic::simp::{ResolveSimpIdResult, ResolveSimpIdResultApi as _};
-    let resolve_ext = |m: &mut lean_types::monad::TermM<'_>,
-                       n: Name|
-     -> TacticResult<ResolveSimpIdResult> {
-        let ext1 = crate::simp::simp_theorems::exports::get_simp_extension_q(
-            m.inner_mut().inner_mut(),
-            &n,
-        )?;
-        // spec 011 FR32: the simproc sets of the environment's imports only (the attribute
-        // registered with each, `n` or the simproc attribute a simp attribute implies)
-        let of_env = {
-            use crate::core::rt::core_m::CoreOps as _;
-            let env = m.inner().inner().env();
-            crate::env::attributes::attribute_of_env(&env, &n)
-                || crate::env::attributes::attribute_of_env(
-                    &env,
-                    &crate::simp::simproc::exports::simp_attr_name_to_simproc_attr_name(n.clone()),
-                )
-        };
-        let ext2 = match crate::simp::simproc::entry_get_simproc_extension_q(n) {
-            Ok(_) if !of_env => lean_types::Option::none(),
-            Ok(v) => v,
-            Err(err) => {
-                // `liftIOCore`: the error at the current ref.
+    let resolve_ext =
+        |m: &mut lean_types::monad::TermM<'_>, n: Name| -> TacticResult<ResolveSimpIdResult> {
+            let ext1 = crate::simp::simp_theorems::exports::get_simp_extension_q(
+                m.inner_mut().inner_mut(),
+                &n,
+            )?;
+            // spec 011 FR32: the simproc sets of the environment's imports only (the attribute
+            // registered with each, `n` or the simproc attribute a simp attribute implies)
+            let of_env = {
                 use crate::core::rt::core_m::CoreOps as _;
-                use lean_types::lean::exception::{Exception, ExceptionApi as _};
-                let r#ref = m.inner().inner().ref_();
-                let s = slean_init::system::init::system::io_error::to_string(err);
-                return Err(Exception::error(
-                    r#ref,
-                    crate::core::rt::message::of_str(s.as_str()),
-                ));
+                let env = m.inner().inner().env();
+                crate::env::attributes::attribute_of_env(&env, &n)
+                    || crate::env::attributes::attribute_of_env(
+                        &env,
+                        &crate::simp::simproc::simp_attr_name_to_simproc_attr_name(n.clone()),
+                    )
+            };
+            let ext2 = match crate::simp::simproc::get_simproc_extension_q(&n) {
+                Ok(_) if !of_env => lean_types::Option::none(),
+                Ok(v) => v,
+                Err(err) => {
+                    // `liftIOCore`: the error at the current ref.
+                    use crate::core::rt::core_m::CoreOps as _;
+                    use lean_types::lean::exception::{Exception, ExceptionApi as _};
+                    let r#ref = m.inner().inner().ref_();
+                    let s = slean_init::system::init::system::io_error::to_string(err);
+                    return Err(Exception::error(
+                        r#ref,
+                        crate::core::rt::message::of_str(s.as_str()),
+                    ));
+                }
+            };
+            if ext1.get().is_some() || ext2.get().is_some() {
+                Ok(ResolveSimpIdResult::ext(
+                    ext1,
+                    lean_types::Option::from_obj(ext2.into_obj()),
+                ))
+            } else {
+                Ok(ResolveSimpIdResult::none())
             }
         };
-        if ext1.get().is_some() || ext2.get().is_some() {
-            Ok(ResolveSimpIdResult::ext(
-                ext1,
-                lean_types::Option::from_obj(ext2.into_obj()),
-            ))
-        } else {
-            Ok(ResolveSimpIdResult::none())
-        }
-    };
     if syntax::is_ident(simp_arg_term) {
         // `try ... catch _ =>` at `TermElabM`: no backtracking; runtime exceptions propagate.
         let r = (|m: &mut lean_types::monad::TermM<'_>| -> TacticResult<ResolveSimpIdResult> {
@@ -845,7 +844,7 @@ fn elab_decl_to_unfold_or_theorem(
         }
         ExprView::Fvar { fvar_id } => {
             let fvar_id = fvar_id.clone();
-            let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id.clone())?;
+            let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)?;
             if crate::tactic::calls::is_prop(
                 m,
                 crate::meta::basic::LocalDeclExt::type_(&decl).clone(),
@@ -926,10 +925,10 @@ fn elab_simp_theorem(
                 if crate::data::util::sorry::has_synthetic_sorry(&e) {
                     return Ok(lean_types::Option::none());
                 }
-                let e = crate::data::vocab::expr3::eta(e);
+                let e = crate::data::vocab::expr3::eta(&e);
                 if crate::data::vocab::expr::has_mvar(&e) {
                     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
-                    let r = crate::meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
+                    let r = crate::meta::abstract_mvars::abstract_mvars(m.inner_mut(), e, true)?;
                     Ok(lean_types::Option::some(lean_types::Prod::new(r.param_names().clone(), r.expr().clone())))
                 } else {
                     Ok(lean_types::Option::some(lean_types::Prod::new(LArray::new(), e)))
@@ -1164,14 +1163,11 @@ fn elab_simp_args_body(
             V::AddEntries { entries } => {
                 for entry in entries.iter() {
                     thms = crate::simp::simp_theorems::exports::unerase_simp_entry(thms, entry);
-                    thms = crate::simp::simp_theorems::exports::add_simp_entry(thms, entry.clone());
+                    thms = crate::simp::simp_theorems::add_simp_entry(thms, &entry);
                 }
             }
             V::AddLetToUnfold { fvar_id } => {
-                thms = crate::simp::simp_theorems::exports::add_let_decl_to_unfold(
-                    thms,
-                    fvar_id.clone(),
-                );
+                thms = crate::simp::simp_theorems::add_let_decl_to_unfold(thms, &fvar_id);
             }
             V::AddSimproc { simproc, post } => {
                 simprocs = crate::simp::simproc::simprocs_array_add(
@@ -1184,7 +1180,7 @@ fn elab_simp_args_body(
             V::Erase { to_erase } => {
                 if matches!(to_erase.view(), OriginView::Fvar { .. }) || ctx.config().auto_unfold()
                 {
-                    thms = crate::simp::simp_theorems::exports::erase_core(thms, to_erase.clone());
+                    thms = crate::simp::simp_theorems::erase_core(thms, &to_erase);
                 } else {
                     let (th, er) = (thms.clone(), to_erase.clone());
                     // `SimpTheorems.erase` at `TacticM` (its `logWarning` is MetaM's, under the same ref).
@@ -1272,10 +1268,7 @@ fn elab_simp_args_to_zeta_delta_set(
                     if let ExprView::Fvar { fvar_id } = e.view() {
                         let fvar_id = fvar_id.clone();
                         if crate::data::vocab::local_context::is_let(
-                            &crate::meta::meta_basic::exports::fvar_id_get_decl(
-                                meta(t),
-                                fvar_id.clone(),
-                            )?,
+                            &crate::meta::meta_basic::fvar_id_get_decl(meta(t), &fvar_id)?,
                             false,
                         ) {
                             s = s.insert(
@@ -1343,7 +1336,7 @@ pub fn elab_simp_locals(
                         crate::simp::simp_theorems::exports::mk_simp_entry_of_decl_to_unfold(m, name.clone())?;
                     let mut th = thms.clone();
                     for entry in entries.iter() {
-                        th = crate::simp::simp_theorems::exports::add_simp_entry(th, entry.clone());
+                        th = crate::simp::simp_theorems::add_simp_entry(th, &entry);
                     }
                     Ok(th)
                 }
@@ -1401,10 +1394,10 @@ pub fn mk_simp_context_full(
     let mut simp_theorems = if simp_only {
         let mut s = crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone();
         for n in simp_only_builtins() {
-            s = crate::simp::simp_theorems::exports::add_const(
+            s = crate::simp::simp_theorems::add_const(
                 meta(t),
                 s,
-                n,
+                &n,
                 true,
                 false,
                 lean_obj::Nat::small(1000),
@@ -1463,6 +1456,7 @@ pub fn mk_simp_context_full(
 
 /// `mkSimpOnly stx usedSimps`: the `simp only [...]` call equivalent to `stx` given the theorems
 /// it used.
+#[lean_obj::lean_export("Lean.Elab.Tactic.mkSimpOnly", lends = [0], boxed)]
 pub fn mk_simp_only(
     m: &mut MetaM<'_>,
     stx: &Syntax,
@@ -1498,9 +1492,8 @@ pub fn mk_simp_only(
                 let (decl_name, post, inv) = (decl_name.clone(), post, inv);
                 if crate::env::environment::contains(env.clone(), decl_name.clone(), false)
                     && (inv || !builtins.contains(&decl_name))
-                    && !crate::meta_match::match_::match_eqs_ext::exports::is_match_eqn_theorem(
-                        env.clone(),
-                        decl_name.clone(),
+                    && !crate::meta_match::match_::match_eqs_ext::is_match_eqn_theorem(
+                        &env, &decl_name,
                     )
                 {
                     let n =
@@ -1805,7 +1798,7 @@ pub fn eval_simp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         with_simp_diagnostics(t, move |t| {
             use lean_types::init::meta_types::SimpConfigApi as _;
             let get_thms = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |m, _| {
-                crate::simp::attr::exports::get_simp_theorems(m)
+                crate::simp::attr::get_simp_theorems(m)
                     .map(|v| v.into_obj())
                     .map_err(|e| e.into_obj())
             });
@@ -1855,7 +1848,7 @@ fn after_simp(
         let core = meta(t).inner();
         crate::elab::linter::sets::to_linter_options(&core.env(), core.options().clone())
     };
-    if crate::elab::linter::entries::get_linter_value(
+    if crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::elab::tactic::simp::UNUSED_SIMP_ARGS.get(),
         &lopts,
     ) {
@@ -1876,7 +1869,7 @@ pub fn eval_simp_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             super::rewrite::with_instances_type_check_note_tactic(t, &target, |t| {
                 let get_thms =
                     Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |m, _| {
-                        crate::simp::attr::exports::get_simp_theorems(m)
+                        crate::simp::attr::get_simp_theorems(m)
                             .map(|v| v.into_obj())
                             .map_err(|e| e.into_obj())
                     });
@@ -2071,15 +2064,6 @@ pub mod exports {
     ) -> TacticResult<MkSimpContextResult> {
         super::mk_simp_context_full(t, stx, erase_local, kind, ignore_star_arg, &simp_theorems)
             .map(|(r, _)| r)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.mkSimpOnly", boxed)]
-    pub fn mk_simp_only(
-        m: &mut MetaM<'_>,
-        stx: Syntax,
-        used_simps: &lean_types::lean::meta::tactic::simp::types::UsedSimps,
-    ) -> MetaResult<Syntax> {
-        super::mk_simp_only(m, &stx, used_simps)
     }
 
     pub fn trace_simp_call(

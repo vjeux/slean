@@ -239,25 +239,26 @@ fn unreachable_panic() -> TResult<Obj> {
 
 // ----- The module's `meta initialize` references, as their `initFn`s (spec 002 FR24) -----
 
-fn ref_none() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    Ok(LeanRef::<Obj>::alloc(LOption::<Obj>::none().into_obj())
-        .as_obj()
-        .clone())
-}
-
-/// The empty map (`{}`: `emptyWithCapacity 8`), in a new reference.
-fn ref_empty_map() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    Ok(LeanRef::<Obj>::alloc(hm::empty(8)).as_obj().clone())
-}
-
 /// `meta initialize onceRef : IO.Ref (Option (Task Unit)) ← IO.mkRef none`: its `initFn`.
 #[lean_obj::lean_export(
     "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.3167384629._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_once_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    ref_none()
+pub fn ref_none() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    Ok(LeanRef::<Obj>::alloc(LOption::<Obj>::none().into_obj())
+        .as_obj()
+        .clone())
+}
+
+/// The empty map (`{}`: `emptyWithCapacity 8`), in a new reference.
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.651650561._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn ref_empty_map() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    Ok(LeanRef::<Obj>::alloc(hm::empty(8)).as_obj().clone())
 }
 
 /// `meta initialize unblockedCancelTkRef : IO.Ref (Option IO.CancelToken) ← IO.mkRef none`.
@@ -278,17 +279,6 @@ pub fn init_fn_unblocked_cancel_tk_ref() -> Result<Obj, lean_types::init::system
 )]
 pub fn init_fn_cmd_once_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
     ref_none()
-}
-
-/// `meta initialize testTasksRef : IO.Ref (Std.HashMap String (Task (Option Unit))) ← IO.mkRef
-/// {}`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.Test.Cancel.0.Lean.Server.Test.Cancel.initFn._@.Lean.Server.Test.Cancel.651650561._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_test_tasks_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    ref_empty_map()
 }
 
 /// `meta initialize syncPromisesRef : IO.Ref (Std.HashMap String (IO.Promise Unit)) ← IO.mkRef

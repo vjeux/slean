@@ -19,24 +19,17 @@ crate::builtin_options! {
 }
 
 /// A reference to the empty `NameMap` (a tree map's leaf, `box(1)`).
-fn empty_name_map_ref() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    Ok(
-        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(lean_obj::Obj::boxed(1))
-            .as_obj()
-            .clone(),
-    )
-}
-
-/// `private builtin_initialize builtinDocStrings : IO.Ref (NameMap String) ← IO.mkRef {}`
-/// (src/Lean/DocString/Extension.lean:126): its `initFn`.
 #[lean_obj::lean_export(
     "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1174734686._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_builtin_doc_strings()
--> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    empty_name_map_ref()
+pub fn empty_name_map_ref() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    Ok(
+        lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(lean_obj::Obj::boxed(1))
+            .as_obj()
+            .clone(),
+    )
 }
 
 /// `private builtin_initialize builtinVersoDocStrings : IO.Ref (NameMap VersoDocString) ← IO.mkRef
@@ -73,21 +66,14 @@ pub fn init_fn_builtin_token_table()
 }
 
 /// The empty persistent hash map (an entries node of nulls).
-fn empty_persistent_hash_map_ref()
--> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    mk_ref(slean_rt::containers::phash_map::raw::mk_empty_entries())
-}
-
-/// `builtin_initialize builtinSyntaxNodeKindSetRef : IO.Ref SyntaxNodeKindSet ← IO.mkRef {}` (line
-/// 23).
 #[lean_obj::lean_export(
     "_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.848551512._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_builtin_syntax_node_kind_set_ref()
+pub fn empty_persistent_hash_map_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    empty_persistent_hash_map_ref()
+    mk_ref(slean_rt::containers::phash_map::raw::mk_empty_entries())
 }
 
 /// `builtin_initialize builtinParserCategoriesRef : IO.Ref ParserCategories ← IO.mkRef {}` (line 40).

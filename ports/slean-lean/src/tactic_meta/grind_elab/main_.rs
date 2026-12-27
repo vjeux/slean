@@ -37,11 +37,7 @@ pub fn check_terminal_as_sorry(t: &mut TacticM<'_>, mvar_id: MVarId) -> Res<bool
         &opts,
         crate::lean_globals::lean::meta::tactic::util::DEBUG_TERMINAL_TACTICS_AS_SORRY.get(),
     ) {
-        crate::tactic::meta::tactic::util::exports::admit(
-            t.inner_mut().inner_mut(),
-            mvar_id,
-            true,
-        )?;
+        crate::meta::tactic_util::admit(t.inner_mut().inner_mut(), &mvar_id, true)?;
         crate::tactic::elab::tactic::basic::exports::replace_main_goal(t, lean_types::List::nil())?;
         return Ok(true);
     }
@@ -1329,7 +1325,7 @@ fn grind_trace_script(
 ) -> Res<LArray<TSyntax>> {
     use lean_types::lean::meta::tactic::grind::types::ActionResultView;
     // `let finish ← Grind.Action.mkFinish`
-    let finish = match crate::grind::finish::entry_mk_finish(
+    let finish = match crate::grind::finish::mk_finish(
         crate::lean_globals::lean::meta::tactic::grind::finish::MAX_ITERATIONS_DEFAULT
             .get()
             .clone(),
@@ -1556,8 +1552,7 @@ pub fn elab_grind_pattern_find_lhs(
             // `x.fvarId!` on a non-variable panics; the telescope's binders are variables.
             unreachable!("a telescope binder")
         };
-        let decl =
-            crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id.clone())?;
+        let decl = crate::meta::meta_basic::fvar_id_get_decl(m.inner_mut(), &fvar_id)?;
         if crate::data::vocab::local_context::user_name(&decl) == lhs_id {
             return Ok((decl, Nat::small(xs.len() - i - 1)));
         }
@@ -1603,8 +1598,8 @@ pub fn elab_grind_pattern_elab_cnstr_rhs(
             crate::m!("invalid constraint, rhs contains a synthetic `sorry`"),
         );
     }
-    let e = crate::data::vocab::expr3::eta(e);
-    let r = crate::meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
+    let e = crate::data::vocab::expr3::eta(&e);
+    let r = crate::meta::abstract_mvars::abstract_mvars(m.inner_mut(), e, true)?;
     let num_mvars = Nat::small(r.mvars().len());
     let rhs = slean_leanobj::abstract_::abstract_(r.expr(), xs);
     Ok(CnstrRHS::mk(r.param_names().clone(), num_mvars, rhs))

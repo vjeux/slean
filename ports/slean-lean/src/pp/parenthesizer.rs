@@ -286,8 +286,7 @@ pub fn parser_of_stack_parenthesizer(m: &mut ParenthesizerM<'_>, offset: &Nat) -
         let idx = crate::data::panic::back(t.idxs().as_slice(), || Nat::small(0));
         slean_init::core_data::init::prelude::syntax_get_arg(&parent, &idx.sub(offset))
     };
-    crate::pp::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind(&stx))
-        .map(|()| Obj::boxed(0))
+    crate::pp::for_kind::parenthesizer_for_kind_unsafe(m, kind(&stx)).map(|()| Obj::boxed(0))
 }
 
 /// The parenthesizers that do nothing: `pure ()`.
@@ -752,7 +751,7 @@ pub fn parenthesize_category_core(
             let p = parenthesizer_for_kind_pap(kind(&stx).into_obj());
             orelse_parenthesizer(m, anti.into_obj(), p.into_obj())?;
         } else {
-            crate::pp::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind(&stx))?;
+            crate::pp::for_kind::parenthesizer_for_kind_unsafe(m, kind(&stx))?;
         }
         let cat2 = cat.clone();
         m.state().update(|s| s.with_cont_cat(cat2));
@@ -1127,6 +1126,7 @@ fn backtrack_idx() -> usize {
 
 /// `parenthesize parenthesizer stx`: runs the parenthesizer (a compiled `Parenthesizer` closure)
 /// over `stx`, with `pp.parens` as `forceParens`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.parenthesize", lends = [0], boxed)]
 pub fn parenthesize(
     m: &mut lean_types::monad::CoreM<'_>,
     parenthesizer: &Obj,
@@ -1178,21 +1178,6 @@ pub fn parenthesize(
     )
 }
 
-/// Port entries of `parenthesize`.
-pub mod entries4 {
-    use super::*;
-
-    /// `parenthesize`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesize", boxed)]
-    pub fn parenthesize(
-        m: &mut lean_types::monad::CoreM<'_>,
-        parenthesizer: Obj,
-        stx: Syntax,
-    ) -> PResult<Syntax> {
-        super::parenthesize(m, &parenthesizer, stx)
-    }
-}
-
 mod paren_paps {
     lean_obj::import! {
         /// `categoryParser.parenthesizer cat prec`, as a `Parenthesizer` closure.
@@ -1202,6 +1187,7 @@ mod paren_paps {
 }
 
 /// `parenthesizeCategory cat stx`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.parenthesizeCategory", boxed)]
 pub fn parenthesize_category(
     m: &mut lean_types::monad::CoreM<'_>,
     cat: Name,
@@ -1215,15 +1201,6 @@ pub fn parenthesize_category(
 pub mod entries5 {
     use super::*;
 
-    /// `parenthesizeCategory`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesizeCategory", boxed)]
-    pub fn parenthesize_category(
-        m: &mut lean_types::monad::CoreM<'_>,
-        cat: Name,
-        stx: Syntax,
-    ) -> PResult<Syntax> {
-        super::parenthesize_category(m, cat, stx)
-    }
     /// `parenthesizeTerm`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.parenthesizeTerm", boxed)]
     pub fn parenthesize_term(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> PResult<Syntax> {
@@ -1249,6 +1226,7 @@ pub mod entries5 {
 
 /// `Parenthesizer.registerAlias aliasName v`: `Parser.registerAliasCore parenthesizerAliasesRef
 /// aliasName v`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.registerAlias", io, boxed)]
 pub fn register_alias(
     alias_name: Name,
     v: lean_types::lean::parser::extension::AliasValue<Obj>,
@@ -1259,20 +1237,6 @@ pub fn register_alias(
         v,
     )
     .map(|_| ())
-}
-
-/// Port entries of `registerAlias`.
-pub mod entries6 {
-    use super::*;
-
-    /// `Parenthesizer.registerAlias`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.registerAlias", io, boxed)]
-    pub fn register_alias(
-        alias_name: Name,
-        v: lean_types::lean::parser::extension::AliasValue<Obj>,
-    ) -> Result<(), lean_types::init::system::io_error::Error> {
-        super::register_alias(alias_name, v)
-    }
 }
 
 /// Port entries of `ParenthesizerM.orElse`, its `OrElse` instance and `liftCoreM` (Lean source:

@@ -41,21 +41,10 @@ pub(crate) fn pos_map_get<'a>(infos: &'a Obj, n: &Nat) -> Option<&'a Obj> {
     .map(|(_, v)| v)
 }
 
-/// `Lean.Widget.tagCodeInfos ctx infos tt` (BaseIO): `tt`'s tags replaced by the infos the
-/// delaborator recorded at their positions (each behind a fresh RPC reference), tags without
-/// one dropped.
-#[lean_obj::lean_export("Lean.Widget.tagCodeInfos", world, boxed)]
-pub fn tag_code_infos(
-    ctx: ContextInfo,
-    infos: Obj,
-    tt: TaggedText<Prod<Nat, Nat>>,
-) -> TaggedText<SubexprInfo> {
-    tag_code_infos_go(ctx, infos, tt)
-}
-
 /// `Lean.Widget.tagCodeInfos.go` (BaseIO): `tt.rewriteM` in `BaseIO`, a tag's reference made
 /// before its subtree is visited.
-pub fn tag_code_infos_go(
+#[lean_obj::lean_export("Lean.Widget.tagCodeInfos", world, boxed)]
+pub fn tag_code_infos(
     ctx: ContextInfo,
     infos: Obj,
     tt: TaggedText<Prod<Nat, Nat>>,

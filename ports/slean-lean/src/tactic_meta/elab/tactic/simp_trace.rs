@@ -102,7 +102,7 @@ pub fn mk_simp_call_stx(
     used_simps: &UsedSimps,
 ) -> MetaResult<TSyntax> {
     let stx = slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx.clone());
-    crate::tactic::elab::tactic::simp::exports::mk_simp_only(m, stx, used_simps)
+    crate::tactic::elab::tactic::simp::mk_simp_only(m, &stx, used_simps)
         .map(|s| TSyntax::from_obj(lean_obj::Value::into_obj(s)))
 }
 

@@ -909,7 +909,7 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         Nat::small(0),
         lean_types::Option::none(),
     )?;
-    let dom = crate::data::vocab::expr2::head_beta(app_n(
+    let dom = crate::data::vocab::expr2::head_beta(&app_n(
         valid.clone(),
         &[x_root.clone(), i_root.clone()],
     ));

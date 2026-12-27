@@ -59,7 +59,7 @@ fn go(m: &mut MetaM<'_>, seen: &mut FxHashSet<ExprKey>, ty: &Expr) -> R<bool> {
                 return Ok(false);
             };
             let cv = ctor.to_constant_val();
-            let of = crate::meta::level_params::exports::instantiate_level_params(
+            let of = crate::meta::level_params::instantiate(
                 cv.r#type(),
                 cv.level_params().clone(),
                 us.clone(),

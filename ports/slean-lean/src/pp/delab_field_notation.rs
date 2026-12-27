@@ -47,7 +47,7 @@ pub fn proj_info(m: &mut MetaM<'_>, c: &Name) -> R<Option<ProjInfo>> {
     else {
         return Ok(None);
     };
-    let is_from_class = crate::env::class::is_class(env.clone(), &s);
+    let is_from_class = crate::env::class::is_class(&env, &s);
     // `getConstInfoInduct s`: a structure is an inductive type
     let num_params = match crate::env::environment::find_q(env.clone(), s.clone(), false)
         .get()
@@ -82,6 +82,10 @@ pub fn proj_info(m: &mut MetaM<'_>, c: &Name) -> R<Option<ProjInfo>> {
 }
 
 /// `testAppOf e c`: `e` is an application of `c`, possibly after `whnfD`.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delaborator.testAppOf",
+    boxed
+)]
 pub fn test_app_of(m: &mut MetaM<'_>, e: Expr, c: &Name) -> R<bool> {
     if crate::data::vocab::expr::is_app_of(&e, c) {
         return Ok(true);
@@ -141,14 +145,6 @@ pub mod entries {
             )),
             None => lean_types::Option::none(),
         })
-    }
-    /// `testAppOf`.
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.FieldNotation.0.Lean.PrettyPrinter.Delaborator.testAppOf",
-        boxed
-    )]
-    pub fn test_app_of(m: &mut MetaM<'_>, e: Expr, c: &Name) -> R<bool> {
-        super::test_app_of(m, e, c)
     }
     /// `parentProj?`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.parentProj?", boxed)]
@@ -212,7 +208,7 @@ fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> R<bo
         if is_app_of_base_name(m, &ty, base_name)? {
             return Ok(true);
         }
-        let ty = crate::meta::whnf::exports::whnf_core(m, ty)?;
+        let ty = crate::meta::whnf::whnf_core(m, ty)?;
         if is_app_of_base_name(m, &ty, base_name)? {
             return Ok(true);
         }
@@ -256,7 +252,7 @@ fn generalized_field_info(m: &mut MetaM<'_>, c: &Name, args: &[Expr]) -> R<Optio
                 if !explicit {
                     return Ok(None);
                 }
-                let arg_ty = crate::meta::infer_type::exports::infer_type_imp(m, args[i].clone())?;
+                let arg_ty = crate::meta::infer_type::infer_type_imp(m, args[i].clone())?;
                 let arg_ty = m.instantiate_mvars(arg_ty);
                 if !is_app_of_base_name(m, &arg_ty, &base_name)? {
                     return Ok(None);
@@ -303,7 +299,7 @@ pub fn field_notation_candidate_q(
         if np >= args.len() {
             return Ok(None);
         }
-        let t = crate::meta::infer_type::exports::infer_type_imp(m, args[np].clone())?;
+        let t = crate::meta::infer_type::infer_type_imp(m, args[np].clone())?;
         if !test_app_of(m, t, &prefix)? {
             return Ok(None);
         }

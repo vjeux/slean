@@ -147,7 +147,7 @@ pub fn elab_change_with(
                 r.map(|msg: MessageData| msg.into_obj())
                     .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
             });
-            let msg = crate::meta::basic_misc::exports::message_data_of_lazy_m(
+            let msg = crate::meta::basic_misc::message_data_of_lazy_m(
                 lazy.into_obj(),
                 LArray::from_vec(vec![p.clone(), e.clone()]),
             );

@@ -265,9 +265,9 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
             crate::tactic_meta::grind_elab::runtime::core(t),
             name,
         )?;
-        let new = crate::sym::simp::theorems::entry_mk_theorems_from_decl(
+        let new = crate::sym::simp::theorems::mk_theorems_from_decl(
             crate::tactic_meta::grind_elab::runtime::meta(t),
-            decl_name,
+            &decl_name,
         )?;
         for thm in new.iter() {
             thms = crate::sym::simp::theorems::theorems_insert(thms, thm.clone());
@@ -398,6 +398,6 @@ pub fn elab_disch_grind(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     }
     let goal = crate::tactic_meta::grind_elab::basic::get_main_goal(t)?;
     crate::tactic_meta::grind_elab::basic::lift_grind_m(t, move |g| {
-        crate::sym::grind::entry_goal_mk_sym_simp_discharger(g, goal)
+        crate::sym::grind::goal_mk_sym_simp_discharger(g, goal)
     })
 }

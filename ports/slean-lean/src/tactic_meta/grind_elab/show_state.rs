@@ -94,7 +94,7 @@ pub fn pp_asserted_q(
         let facts = PersistentArray::<Expr>::from_obj(goal.to_goal_state().facts().clone());
         let mut kept = Vec::new();
         for e in facts.elems() {
-            if crate::grind::filter::entry_filter_eval(g, filter.clone(), e.clone())? {
+            if crate::grind::filter::filter_eval(g, &filter, e.clone())? {
                 kept.push(e);
             }
         }
@@ -153,7 +153,7 @@ pub fn pp_props_q(
         let eqc = crate::grind::split_info::entry_get_eqc(g, e, false)?;
         let mut kept = Vec::new();
         for e in eqc.iter() {
-            let keep = crate::grind::filter::entry_filter_eval(g, filter.clone(), e.clone())?;
+            let keep = crate::grind::filter::filter_eval(g, &filter, e.clone())?;
             if keep && !is_const_of(e, TRUE.get()) && !is_const_of(e, FALSE.get()) {
                 kept.push(e.clone());
             }
@@ -264,7 +264,7 @@ pub fn pp_eqcs_q(
             }
             let mut any = false;
             for e in &es {
-                if crate::grind::filter::entry_filter_eval(g, filter.clone(), e.clone())? {
+                if crate::grind::filter::filter_eval(g, &filter, e.clone())? {
                     any = true;
                     break;
                 }
@@ -275,7 +275,7 @@ pub fn pp_eqcs_q(
             let mut main = Vec::new();
             for e in &es {
                 let m = crate::grind::handles::meta(g);
-                if !crate::grind::pp::entry_is_support_app(m, e.clone())? {
+                if !crate::grind::pp::is_support_app(m, &e)? {
                     main.push(e.clone());
                 }
             }
@@ -285,7 +285,7 @@ pub fn pp_eqcs_q(
                 let mut support = Vec::new();
                 for e in &es {
                     let m = crate::grind::handles::meta(g);
-                    if crate::grind::pp::entry_is_support_app(m, e.clone())? {
+                    if crate::grind::pp::is_support_app(m, &e)? {
                         support.push(e.clone());
                     }
                 }
@@ -461,7 +461,7 @@ pub fn eval_show_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                             &caps[0],
                         );
                     let e = Expr::from_obj(args.remove(0));
-                    crate::grind::filter::entry_filter_eval(g, f.clone(), e)
+                    crate::grind::filter::filter_eval(g, &f, e)
                         .map(|b| lean_obj::Obj::boxed(usize::from(b)))
                         .map_err(|e| e.into_obj())
                 },

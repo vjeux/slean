@@ -200,10 +200,10 @@ fn run_check_tactic(
     tac: Syntax,
 ) -> TermResult<lean_types::List<lean_types::lean::expr::MVarId>> {
     use lean_types::ProdApi as _;
-    let r = crate::tactic_meta::elab::tactic::meta::exports::run_tactic(
+    let r = crate::tactic_meta::elab::tactic::meta::run_tactic(
         m.inner_mut(),
-        mvar_id,
-        tac,
+        &mvar_id,
+        &tac,
         crate::elab::term::term_elab_m::default_term_context(),
         default_term_state(),
     )?;
@@ -244,7 +244,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                 },
                 1,
             )?;
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), u.clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), u.clone())?;
             let mvar_id = mk_check_goal(m, u, ty.clone())?;
             let exp_term = crate::elab::term::term_elab_m::elab_term(
                 m,
@@ -263,22 +263,17 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                     msg(vec![
                         of_tac(),
                         text(" closed goal, but is expected to reduce to "),
-                        crate::data::vocab::message_format::indent_expr_port(exp_term),
+                        crate::data::vocab::message_format::indent_expr(&exp_term),
                         text("."),
                     ]),
                 ),
                 [next] => {
-                    let goal_ty =
-                        crate::meta::tactic_util::exports::get_type(m.inner_mut(), next.clone())?;
+                    let goal_ty = crate::meta::tactic_util::get_type(m.inner_mut(), &next)?;
                     let p =
                         check_goal_imports::match_check_goal_type(m.inner_mut(), &stx, goal_ty)?;
                     let val = p.fst().clone();
                     let eq = m.inner_mut().with_reducible(|mm| {
-                        crate::meta::meta_basic::exports::is_expr_def_eq(
-                            mm,
-                            val.clone(),
-                            exp_term.clone(),
-                        )
+                        crate::meta::meta_basic::is_expr_def_eq(mm, val.clone(), exp_term.clone())
                     })?;
                     if !eq {
                         let p = crate::meta::check::exports::add_pp_explicit_to_expose_diff(
@@ -292,9 +287,9 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                             &stx,
                             msg(vec![
                                 text("Term reduces to"),
-                                crate::data::vocab::message_format::indent_expr_port(val),
+                                crate::data::vocab::message_format::indent_expr(&val),
                                 text("\nbut is expected to reduce to "),
-                                crate::data::vocab::message_format::indent_expr_port(exp_term),
+                                crate::data::vocab::message_format::indent_expr(&exp_term),
                             ]),
                         );
                     }
@@ -306,7 +301,7 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
                     msg(vec![
                         of_tac(),
                         text(" produced multiple goals, but is expected to reduce to "),
-                        crate::data::vocab::message_format::indent_expr_port(exp_term),
+                        crate::data::vocab::message_format::indent_expr(&exp_term),
                         text("."),
                     ]),
                 ),
@@ -345,7 +340,7 @@ pub fn elab_check_tactic_failure(
                 true,
                 true,
             )?;
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), val.clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), val.clone())?;
             let mvar_id = mk_check_goal(m, val, ty)?;
             // `try (Term.withoutErrToSorry (some <$> act)) catch _ => pure none`
             let gls = lean_obj::except::try_catch(
@@ -366,12 +361,9 @@ pub fn elab_check_tactic_failure(
             let pp_goal = |m: &mut lean_types::monad::TermM<'_>,
                            g: &lean_types::lean::expr::MVarId|
              -> TermResult<MessageData> {
-                let goal_ty =
-                    crate::meta::tactic_util::exports::get_type(m.inner_mut(), g.clone())?;
+                let goal_ty = crate::meta::tactic_util::get_type(m.inner_mut(), &g)?;
                 let p = check_goal_imports::match_check_goal_type(m.inner_mut(), &stx, goal_ty)?;
-                Ok(crate::data::vocab::message_format::indent_expr_port(
-                    p.fst().clone(),
-                ))
+                Ok(crate::data::vocab::message_format::indent_expr(&p.fst()))
             };
             let head = |s: &str| {
                 msg(vec![

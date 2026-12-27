@@ -123,6 +123,7 @@ impl<'a> canonicalizer::State<MetaObjects<'a, '_, '_>> for InPlace {
 }
 
 /// `canon e`.
+#[lean_obj::lean_export("Lean.Meta.Canonicalizer.canon", lends = [0], boxed)]
 pub fn canon(m: &mut MetaCanonM<'_>, e: &Expr) -> R<Expr> {
     let t = crate::meta::arena::to_arena_transparency(TransparencyMode::from_repr(m.val()));
     let mut s = InPlace(m.inner().state_ref());
@@ -220,9 +221,4 @@ pub mod exports {
         super::canon_m_run_prime(m, x, transparency as u8, s.into_obj())
     }
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.canon", boxed)]
-    pub fn canon(m: &mut MetaCanonM<'_>, e: Expr) -> R<Expr> {
-        super::canon(m, &e)
-    }
 }

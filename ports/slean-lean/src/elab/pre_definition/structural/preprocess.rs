@@ -54,7 +54,7 @@ pub fn preprocess(
     use crate::meta::transform::Step;
     let mut pre = move |_m: &mut CoreM<'_>, e: &Expr| {
         Ok(if should_beta_reduce(e, rec_fn_names.clone()) {
-            Step::Visit(crate::data::vocab::expr2::head_beta(e.clone()))
+            Step::Visit(crate::data::vocab::expr2::head_beta(&e))
         } else {
             Step::Continue(None)
         })

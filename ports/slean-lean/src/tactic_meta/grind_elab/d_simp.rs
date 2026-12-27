@@ -233,9 +233,9 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                         .with_local_instances(d.local_instances().clone());
                     let mut g2 =
                         g.map_inner(|l| l.map_inner(|s| s.map_inner(|meta| meta.rebind(&ctx))));
-                    let target = crate::tactic::meta::tactic::util::exports::get_type(
+                    let target = crate::meta::tactic_util::get_type(
                         g2.inner_mut().inner_mut().inner_mut(),
-                        mv.clone(),
+                        &mv,
                     )?;
                     crate::sym::d_simp::d_simp_m::entry_d_simp_m_run(
                         g2.inner_mut().inner_mut(),

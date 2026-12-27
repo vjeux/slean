@@ -22,6 +22,7 @@ use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::hash_map::HashMapExt;
 
 /// `isLinterEnabledFor env linter decl`: the linter's snapshot entry for `decl`, `false` if none.
+#[lean_obj::lean_export("Lean.Linter.EnvLinter.isLinterEnabledFor", boxed)]
 pub fn is_linter_enabled_for(env: LeanEnvironment, linter: &NamedEnvLinter, decl: Name) -> bool {
     crate::elab::linter::init::get_env_linter_snapshot_entry_q(env, decl, linter.opt_name())
         .get()
@@ -109,7 +110,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 
 /// `toMessageData n` for a `Nat`: its decimal text.
 fn nat_msg(n: &Nat) -> MessageData {
-    crate::data::vocab::message::message_of_format(Format::text(
+    crate::data::vocab::message::of_format(Format::text(
         slean_init::core_data::init::data::repr::nat_repr_fast(n.clone()),
     ))
 }
@@ -266,9 +267,8 @@ pub fn print_warning(
             crate::env::raw_fields::wrote_its_line();
             let pos = range.range().pos().clone();
             let e = crate::core::rt::monad_env::mk_const_with_level_params(m, decl)?;
-            let fp = crate::data::vocab::message::message_of_format(Format::text(
-                file_path.to_string().clone(),
-            ));
+            let fp =
+                crate::data::vocab::message::of_format(Format::text(file_path.to_string().clone()));
             let col = pos.column().clone().add(&Nat::small(1));
             let text = cat(vec![
                 fp,
@@ -314,7 +314,7 @@ pub fn print_warnings(
     }
     Ok(crate::data::vocab::message::message_join_sep(
         lean_types::List::from_vec(out),
-        crate::data::vocab::message::message_of_format(Format::line()),
+        crate::data::vocab::message::of_format(Format::line()),
     ))
 }
 
@@ -385,10 +385,7 @@ pub fn grouped_by_filename(
     }
     Ok(crate::data::vocab::message::message_join_sep(
         lean_types::List::from_vec(out),
-        crate::data::vocab::message::message_of_format(Format::append(
-            Format::line(),
-            Format::line(),
-        )),
+        crate::data::vocab::message::of_format(Format::append(Format::line(), Format::line())),
     ))
 }
 
@@ -426,7 +423,7 @@ pub fn format_linter_results(
     }
     let s = crate::data::vocab::message::message_join_sep(
         lean_types::List::from_vec(formatted),
-        crate::data::vocab::message::message_of_format(Format::line()),
+        crate::data::vocab::message::of_format(Format::line()),
     );
     let mut num_auto = 0u64;
     for d in decls.iter() {
@@ -487,12 +484,12 @@ pub fn get_env_linters(
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::empty().into_obj(),
     );
     let state: lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name> =
-        ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+        ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
             inh,
             ext,
-            core_env(m),
+            &core_env(m),
             &mode,
-            Name::anonymous(),
+            &Name::anonymous(),
         ));
     let entries: Vec<(Name, Name)> = state.foldl(Vec::new(), |mut v, k, d| {
         v.push((k.clone(), d.clone()));
@@ -501,7 +498,7 @@ pub fn get_env_linters(
     let mut result: Vec<NamedEnvLinter> = Vec::new();
     for (opt_name, decl) in entries {
         let enabled = match opts_q {
-            Some(o) => crate::elab::linter::entries::is_linter_enabled_by_options(&opt_name, o),
+            Some(o) => crate::elab::linter::init::is_linter_enabled_by_options(&opt_name, o),
             None => true,
         };
         if !enabled {
@@ -690,15 +687,6 @@ pub mod entries {
         super::get_env_linter(m, &opt_name, &decl)
     }
 
-    /// `isLinterEnabledFor`.
-    #[lean_obj::lean_export("Lean.Linter.EnvLinter.isLinterEnabledFor", boxed)]
-    pub fn is_linter_enabled_for(
-        env: LeanEnvironment,
-        linter: &NamedEnvLinter,
-        decl: Name,
-    ) -> bool {
-        super::is_linter_enabled_for(env, linter, decl)
-    }
     /// `getDeclsInCurrModule`.
     #[lean_obj::lean_export("Lean.Linter.EnvLinter.getDeclsInCurrModule", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
@@ -977,12 +965,12 @@ pub mod builtin_env_linter_attr {
             super::basic_startup::NameMapPub::empty().into_obj(),
         );
         let map: super::basic_startup::NameMapPub =
-            ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+            ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
                 inh,
                 ext.as_obj(),
-                env.clone(),
+                &env,
                 &mode,
-                Name::anonymous(),
+                &Name::anonymous(),
             ));
         if let Some(decl_name) = map
             .get(slean_rt::containers::name::quick_cmp, &opt_name)

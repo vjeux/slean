@@ -191,7 +191,9 @@ fn set_arg(stx: Syntax, i: usize, v: Syntax) -> Syntax {
     }
     Syntax::from_obj(o)
 }
-fn null_node(args: LArray<Syntax>) -> Syntax {
+/// `mkListNode args`: a null node.
+#[lean_obj::lean_export("Lean.mkListNode")]
+pub fn null_node(args: LArray<Syntax>) -> Syntax {
     Syntax::node(SourceInfo::none(), NULL_KIND.get().clone(), args)
 }
 /// `Syntax.getAtomVal stx`: `""` off an atom.
@@ -223,11 +225,6 @@ pub fn has_ident(id: &Name, stx: &Syntax) -> bool {
         SyntaxView::Node { args, .. } => args.iter().any(|a| has_ident(id, a)),
         _ => false,
     }
-}
-/// `mkListNode args`: a null node.
-#[lean_obj::lean_export("Lean.mkListNode")]
-pub fn mk_list_node(args: LArray<Syntax>) -> Syntax {
-    null_node(args)
 }
 /// `Syntax.ofRange range canonical`: an empty synthetic atom.
 #[lean_obj::lean_export("Lean.Syntax.ofRange", boxed)]
@@ -645,11 +642,8 @@ fn preresolved_eq(a: &List<Preresolved>, b: &List<Preresolved>) -> bool {
             })
 }
 /// `Syntax.structRangeEq a b`: the same trees and position ranges, whitespace aside.
-#[lean_obj::lean_export("Lean.Syntax.structRangeEq", reads = place, boxed)]
-pub fn struct_range_eq(a: Syntax, b: Syntax) -> bool {
-    struct_range_eq_u(&a, &b)
-}
-fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
+#[lean_obj::lean_export("Lean.Syntax.structRangeEq", lends = [0, 1], reads = place, boxed)]
+pub fn struct_range_eq(a: &Syntax, b: &Syntax) -> bool {
     match (a.view(), b.view()) {
         (SyntaxView::Missing, SyntaxView::Missing) => true,
         (
@@ -667,10 +661,7 @@ fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
             same_range(i1, i2)
                 && k1 == k2
                 && a1.len() == a2.len()
-                && a1
-                    .iter()
-                    .zip(a2.iter())
-                    .all(|(x, y)| struct_range_eq_u(x, y))
+                && a1.iter().zip(a2.iter()).all(|(x, y)| struct_range_eq(x, y))
         }
         (SyntaxView::Atom { info: i1, val: v1 }, SyntaxView::Atom { info: i2, val: v2 }) => {
             same_range(i1, i2) && v1.as_bytes() == v2.as_bytes()
@@ -695,11 +686,8 @@ fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
     }
 }
 /// `Syntax.eqWithInfo a b`: the same trees and source infos.
-#[lean_obj::lean_export("Lean.Syntax.eqWithInfo", reads = place, boxed)]
-pub fn eq_with_info(a: Syntax, b: Syntax) -> bool {
-    eq_with_info_u(&a, &b)
-}
-fn eq_with_info_u(a: &Syntax, b: &Syntax) -> bool {
+#[lean_obj::lean_export("Lean.Syntax.eqWithInfo", lends = [0, 1], reads = place, boxed)]
+pub fn eq_with_info(a: &Syntax, b: &Syntax) -> bool {
     match (a.view(), b.view()) {
         (SyntaxView::Missing, SyntaxView::Missing) => true,
         (
@@ -717,7 +705,7 @@ fn eq_with_info_u(a: &Syntax, b: &Syntax) -> bool {
             source_info_eq(i1, i2)
                 && k1 == k2
                 && a1.len() == a2.len()
-                && a1.iter().zip(a2.iter()).all(|(x, y)| eq_with_info_u(x, y))
+                && a1.iter().zip(a2.iter()).all(|(x, y)| eq_with_info(x, y))
         }
         (SyntaxView::Atom { info: i1, val: v1 }, SyntaxView::Atom { info: i2, val: v2 }) => {
             source_info_eq(i1, i2) && v1.as_bytes() == v2.as_bytes()
@@ -1192,7 +1180,7 @@ pub fn eq_with_info_and_trace_reuse(
     a: Syntax,
     b: Syntax,
 ) -> bool {
-    if eq_with_info_u(&a, &b) {
+    if eq_with_info(&a, &b) {
         return true;
     }
     if crate::data::data::options::is_on(opts, &crate::data::data::options::marks::TRACE_ELAB_REUSE)
@@ -1208,7 +1196,7 @@ pub fn struct_range_eq_with_trace_reuse(
     a: Syntax,
     b: Syntax,
 ) -> bool {
-    if struct_range_eq_u(&a, &b) {
+    if struct_range_eq(&a, &b) {
         return true;
     }
     if crate::data::data::options::is_on(opts, &crate::data::data::options::marks::TRACE_ELAB_REUSE)

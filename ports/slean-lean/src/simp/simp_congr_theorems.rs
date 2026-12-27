@@ -15,6 +15,7 @@ use lean_types::lean::meta::tactic::simp::simp_congr_theorems::{
 use slean_rt::containers::SMapExt as _;
 
 /// `SimpCongrTheorems.get d declName`.
+#[lean_obj::lean_export("Lean.Meta.SimpCongrTheorems.get", boxed)]
 pub fn get(d: &SimpCongrTheorems, decl_name: &Name) -> List<SimpCongrTheorem> {
     match d.lemmas().find(decl_name) {
         None => List::nil(),
@@ -236,11 +237,6 @@ pub mod exports {
         ))
     }
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.SimpCongrTheorems.get", boxed)]
-    pub fn get(d: &SimpCongrTheorems, n: &Name) -> List<SimpCongrTheorem> {
-        super::get(d, n)
-    }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

@@ -80,7 +80,7 @@ pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> Cor
         return Ok(true);
     }
     let o = crate::core::rt::log::get_linter_options(m);
-    Ok(crate::elab::linter::entries::get_linter_value(
+    Ok(crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS.get(),
         &o,
     ))

@@ -15,7 +15,6 @@ use lean_types::lean::data::trie::Trie;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::message::MessageLog;
 use lean_types::lean::parser::basic::{LeadingIdentBehavior, ParserCategory};
-use lean_types::lean::parser::extension::{Entry, State};
 use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
@@ -58,12 +57,6 @@ pub fn interpolated_str(x0: Parser) -> Parser {
 
 // Lean.Parser.Module
 
-/// `Lean.Parser.isTerminalCommand`.
-#[lean_obj::lean_export("Lean.Parser.isTerminalCommand", boxed)]
-pub fn is_terminal_command(x0: Syntax) -> bool {
-    m::is_terminal_command(&x0)
-}
-
 /// `Lean.Parser.parseCommand`.
 pub fn parse_command(
     x0: InputContext,
@@ -82,12 +75,6 @@ pub fn add_parser_tokens(x0: Trie<LString>, x1: ParserInfo) -> Except<LString, T
     x::add_parser_tokens(x0, &x1)
 }
 
-/// `Lean.Parser.ParserExtension.addEntryImpl`.
-#[lean_obj::lean_export("Lean.Parser.ParserExtension.addEntryImpl")]
-pub fn parser_extension_add_entry_impl(x0: State, x1: Entry) -> State {
-    x::add_entry_impl(x0, &x1)
-}
-
 /// `Lean.Parser.getParserCategory?`.
 pub fn get_parser_category(x0: LeanEnvironment, x1: &Name) -> LOption<ParserCategory> {
     x::get_parser_category_env(&x0, x1)
@@ -96,24 +83,6 @@ pub fn get_parser_category(x0: LeanEnvironment, x1: &Name) -> LOption<ParserCate
 /// `Lean.Parser.leadingIdentBehavior`.
 pub fn leading_ident_behavior(x0: LeanEnvironment, x1: &Name) -> LeadingIdentBehavior {
     x::leading_ident_behavior_env(&x0, x1)
-}
-
-/// `Lean.Parser.getTokenTable`.
-#[lean_obj::lean_export("Lean.Parser.getTokenTable")]
-pub fn get_token_table(x0: LeanEnvironment) -> Trie<LString> {
-    x::get_token_table(&x0)
-}
-
-/// `Lean.Parser.mkParserState`.
-#[lean_obj::lean_export("Lean.Parser.mkParserState", boxed)]
-pub fn mk_parser_state(x0: &LString) -> ParserState {
-    x::mk_parser_state(x0)
-}
-
-/// `Lean.Parser.categoryParserFnImpl`.
-#[lean_obj::lean_export("Lean.Parser.categoryParserFnImpl")]
-pub fn category_parser_fn_impl(x0: Name, x1: ParserContext, x2: ParserState) -> ParserState {
-    x::category_parser_fn_impl(&x0, &x1, x2)
 }
 
 // ----- Lean.Parser.Basic's isQuotableCharDefault and addQuotDepth, Lean.Parser.Types'

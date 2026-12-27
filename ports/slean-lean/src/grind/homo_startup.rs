@@ -32,7 +32,7 @@ lean_obj::import! {
     boxed
 )]
 pub fn init_fn_homo_ext() -> IoResult<Obj> {
-    crate::sym::simp::theorems::entry_mk_sym_simp_ext(name(&["Lean", "Meta", "Grind", "homoExt"]))
+    crate::sym::simp::theorems::mk_sym_simp_ext(name(&["Lean", "Meta", "Grind", "homoExt"]))
 }
 
 /// `registerSimpleScopedEnvExtension { name := decl_name%, addEntry, initial }`: the descriptor's

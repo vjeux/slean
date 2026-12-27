@@ -702,7 +702,7 @@ impl ASimp {
                 continue;
             }
             let t = slean_leanobj::instantiate::instantiate_rev(&ty, &LArray::from_vec(xs.clone()));
-            let t2 = crate::data::vocab::expr2::head_beta(t.clone());
+            let t2 = crate::data::vocab::expr2::head_beta(&t);
             if !t2.key_eq(&t) {
                 ty = t2;
                 xs.clear();

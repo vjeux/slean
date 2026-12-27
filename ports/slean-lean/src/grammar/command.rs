@@ -2042,9 +2042,9 @@ pub fn command_module_doc() -> Parser {
         name(&["Lean", "Parser", "Command", "moduleDoc"]), true, false), crate::parser::safe::entries::leading_node(name(
         &["Lean", "Parser", "Command", "moduleDoc"]), Nat::small(1024), crate::grammar::extra::pp_dedent_entry(
         &crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("/-!")),
-        crate::parser::safe::entries::andthen(crate::parser::safe::doc_entries::if_verso_module_docs(
-        crate::lean_globals::lean::parser::term::VERSO_COMMENT_BODY.get().clone(),
-        crate::lean_globals::lean::parser::term::COMMENT_BODY.get().clone()),
+        crate::parser::safe::entries::andthen(crate::parser::safe::doc::if_verso_module_docs(
+        &crate::lean_globals::lean::parser::term::VERSO_COMMENT_BODY.get().clone(),
+        &crate::lean_globals::lean::parser::term::COMMENT_BODY.get().clone()),
         crate::lean_globals::lean::parser::extra::PP_LINE.get().clone()))))))
 }
 

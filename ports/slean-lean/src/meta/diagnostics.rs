@@ -142,7 +142,7 @@ pub fn mk_diag_summary(
     for (decl_name, counter) in &entries {
         let c = crate::core::rt::monad_env::mk_const_with_level_params(m, decl_name)?;
         let msg = m!(
-            crate::pp::pretty_printer::entries5::of_const(c),
+            crate::pp::pretty_printer::of_const(c),
             " ↦ ",
             counter.to_string()
         );
@@ -173,9 +173,7 @@ pub fn mk_diag_summary_for_unfolded(
         move |caps, n| {
             let env = Environment::cast_ref(&caps[0]);
             // `ReducibilityStatus.semireducible` is 1.
-            (crate::env::reducibility_attrs::get_reducibility_status_core_ex(env.clone(), n.clone())
-                as u8)
-                == 1
+            (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &n) as u8) == 1
                 && crate::meta::instances::exports::is_instance_core(env.clone(), n) == instances
         },
     )
@@ -190,9 +188,7 @@ pub fn mk_diag_summary_for_unfolded_reducible(
     mk_diag_summary(m, C_REDUCTION.get(), c, vec![env.into_obj()], |caps, n| {
         let env = Environment::cast_ref(&caps[0]);
         // `ReducibilityStatus.reducible` is 0.
-        (crate::env::reducibility_attrs::get_reducibility_status_core_ex(env.clone(), n.clone())
-            as u8)
-            == 0
+        (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &n) as u8) == 0
     })
 }
 

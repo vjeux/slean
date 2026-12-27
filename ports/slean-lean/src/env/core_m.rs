@@ -116,7 +116,9 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
     drop(dropped);
     flags
 }
-fn is_max_heartbeat_u(ex: &Exception) -> bool {
+/// `Exception.isMaxHeartbeat ex`: an error tagged `runtime.maxHeartbeats`.
+#[lean_obj::lean_export("Lean.Exception.isMaxHeartbeat", lends = [0], boxed)]
+pub fn is_max_heartbeat(ex: &Exception) -> bool {
     match ex.view() {
         ExceptionView::Error { msg, .. } => {
             crate::data::vocab::message::kind(&crate::data::vocab::message::strip_nested_tags(
@@ -126,15 +128,10 @@ fn is_max_heartbeat_u(ex: &Exception) -> bool {
         _ => false,
     }
 }
-/// `Exception.isMaxHeartbeat ex`: an error tagged `runtime.maxHeartbeats`.
-#[lean_obj::lean_export("Lean.Exception.isMaxHeartbeat", boxed)]
-pub fn is_max_heartbeat(ex: Exception) -> bool {
-    is_max_heartbeat_u(&ex)
-}
 /// `Exception.isRuntime ex`: a heartbeat or recursion-depth limit.
 #[lean_obj::lean_export("Lean.Exception.isRuntime", boxed)]
 pub fn is_runtime(ex: Exception) -> bool {
-    is_max_heartbeat_u(&ex) || crate::env::exception::is_max_rec_depth(ex)
+    is_max_heartbeat(&ex) || crate::env::exception::is_max_rec_depth(ex)
 }
 
 // ----- `OptionFlags`' accessors (Lean source: src/Lean/CoreM.lean): one bit each of `bits` -----

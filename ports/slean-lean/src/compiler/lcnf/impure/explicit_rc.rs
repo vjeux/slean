@@ -399,14 +399,9 @@ fn is_borrow_param_aux(arg: &FVarId, args: &LArray<Arg>, consume: &dyn Fn(usize)
 
 /// `isBorrowParam arg args ps`: `arg` is also passed to a borrowed parameter of `ps`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam",
-    boxed
+    "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam", lends = [2], boxed
 )]
-pub fn is_borrow_param(arg: &FVarId, args: &LArray<Arg>, ps: LArray<Param>) -> bool {
-    is_borrow_param_ref(arg, args, &ps)
-}
-
-fn is_borrow_param_ref(arg: &FVarId, args: &LArray<Arg>, ps: &LArray<Param>) -> bool {
+pub fn is_borrow_param(arg: &FVarId, args: &LArray<Arg>, ps: &LArray<Param>) -> bool {
     is_borrow_param_aux(arg, args, &|i| !param_borrow_bang(ps, i))
 }
 
@@ -681,7 +676,7 @@ impl Rc<'_, '_> {
             let info = self.var_info(fvar_id);
             if info.is_possible_ref
                 && is_first_occ_at(args, i)
-                && is_borrow_param_ref(fvar_id, args, ps)
+                && is_borrow_param(fvar_id, args, ps)
                 && !self.is_live(fvar_id)
                 && !self.is_borrowed(fvar_id)
             {

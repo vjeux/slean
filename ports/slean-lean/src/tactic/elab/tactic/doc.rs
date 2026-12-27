@@ -316,9 +316,7 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
 }
 
 fn line() -> MessageData {
-    crate::data::vocab::message::message_of_format(
-        lean_types::init::data::format::basic::Format::line(),
-    )
+    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::line())
 }
 
 fn text(s: &str) -> MessageData {
@@ -551,7 +549,7 @@ pub fn all_tactic_docs(
         ) {
             Ok(d) => d,
             Err(e) => {
-                let msg = crate::data::vocab::message::message_of_format(
+                let msg = crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::text(
                         slean_init::system::init::system::io_error::to_string(e),
                     ),

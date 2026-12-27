@@ -175,6 +175,7 @@ fn mk_aux(ma: &MatcherApp, matcher_levels: &LArray<Level>, motive: Expr) -> Expr
 
 /// `matcherApp.addArg e`: the matcher application with `e` passed through it as an extra
 /// argument whose type each alternative refines.
+#[lean_obj::lean_export("Lean.Meta.MatcherApp.addArg", lends = [0, 1], boxed)]
 pub fn add_arg(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<MatcherApp> {
     let motive0 = ma.motive().clone();
     lambda_telescope(m, &motive0, |m, motive_args, motive_body| {
@@ -309,7 +310,7 @@ pub fn refine_through(m: &mut MetaM<'_>, ma: &MatcherApp, e: &Expr) -> R<Vec<Exp
                             ),
                         );
                     }
-                    let body = crate::data::vocab::expr_odb::more_entries::get_arg_bang(&body, &Nat::small(2), &nat(get_app_num_args(&body)));
+                    let body = crate::data::vocab::expr_odb::get_arg_bang(&body, &Nat::small(2), &nat(get_app_num_args(&body)));
                     mk_lambda_fvars(m, fvs, body)
                 })?);
             }
@@ -803,6 +804,7 @@ pub fn transform(
 /// `inferMatchType matcherApp`: the motive replaced with one inferred from the alternatives'
 /// types (through the splitter, each alternative's type equation closed by
 /// `Split.simpMatchTarget` and `refl`, or admitted with a message).
+#[lean_obj::lean_export("Lean.Meta.MatcherApp.inferMatchType", lends = [0], boxed)]
 pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
     let n_extra = ma.remaining().len();
     let on_motive = |m: &mut MetaM<'_>, motive_args: &[Expr], body: &Expr| -> R<Expr> {
@@ -879,13 +881,13 @@ pub fn infer_match_type(m: &mut MetaM<'_>, ma: &MatcherApp) -> R<MatcherApp> {
             let goal = crate::tactic::meta::tactic::split::exports::simp_match_target(m, goal)?;
             lean_obj::except::try_catch(
                 m,
-                |m| crate::meta::meta_tactic::refl::exports::refl(m, goal.clone(), true).map(drop),
+                |m| crate::meta::meta_tactic::refl::refl(m, &goal, true).map(drop),
                 |m, _| {
                     crate::core::rt::log::log_info(
                         m,
                         m!("Cannot close goal after splitting: ", of_goal(&goal)),
                     )?;
-                    crate::meta::tactic_util::exports::admit(m, goal.clone(), true).map(drop)
+                    crate::meta::tactic_util::admit(m, &goal, true).map(drop)
                 },
             )?;
             crate::meta::app_builder::exports::mk_eq_mpr(m, proof, alt.clone())
@@ -996,11 +998,6 @@ pub mod exports {
         LArray::from_vec(super::transform_alt_fvars_all(&fvars))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.MatcherApp.addArg", boxed)]
-    pub fn add_arg(m: &mut MetaM<'_>, ma: MatcherApp, e: Expr) -> R<MatcherApp> {
-        super::add_arg(m, &ma, &e)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.MatcherApp.addArg?", boxed)]
     pub fn add_arg_q(
         m: &mut MetaM<'_>,
@@ -1015,11 +1012,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.MatcherApp.refineThrough", boxed)]
     pub fn refine_through(m: &mut MetaM<'_>, ma: MatcherApp, e: Expr) -> R<LArray<Expr>> {
         Ok(LArray::from_vec(super::refine_through(m, &ma, &e)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.MatcherApp.inferMatchType", boxed)]
-    pub fn infer_match_type(m: &mut MetaM<'_>, ma: MatcherApp) -> R<MatcherApp> {
-        super::infer_match_type(m, &ma)
     }
 
     #[lean_obj::lean_export("Lean.Meta.MatcherApp.refineThrough?", boxed)]

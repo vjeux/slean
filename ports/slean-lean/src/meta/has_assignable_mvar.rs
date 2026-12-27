@@ -19,14 +19,14 @@ fn level_has_mvar(l: &Level) -> bool {
 /// `isLevelMVarAssignable mvarId`.
 fn is_level_mvar_assignable(m: &mut MetaM<'_>, id: &lean_types::lean::level::LevelMVarId) -> bool {
     let mctx = m.mctx();
-    let decl = crate::data::vocab::metavar_context::get_level_decl(&mctx, id.clone());
+    let decl = crate::data::vocab::metavar_context::get_level_decl(&mctx, &id);
     decl.depth() >= mctx.level_assign_depth()
 }
 
 /// `mvarId.isAssignable`.
 fn is_assignable(m: &mut MetaM<'_>, id: &MVarId) -> bool {
     let mctx = m.mctx();
-    let decl = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, id.clone());
+    let decl = crate::data::vocab::metavar_context::get_decl(&mctx, &id);
     decl.depth() == mctx.depth()
 }
 
@@ -102,6 +102,7 @@ impl Visitor {
 }
 
 /// `hasAssignableMVar e`.
+#[lean_obj::lean_export("Lean.Meta.hasAssignableMVar", lends = [0], boxed)]
 pub fn has_assignable_mvar(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     if !e.has_mvar() {
         return Ok(false);
@@ -110,14 +111,4 @@ pub fn has_assignable_mvar(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         seen: FxHashSet::default(),
     }
     .go(m, e)
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.hasAssignableMVar", boxed)]
-    pub fn has_assignable_mvar(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::has_assignable_mvar(m, &e)
-    }
 }

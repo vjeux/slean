@@ -31,10 +31,8 @@ fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 /// `processHypotheses.go` (the `ExceptT Unit` interruption is an early return that skips the
 /// final `setNextDeclToEnd`).
 fn go(g: &mut GoalM<'_>, goal: &Goal, num: &Option<Nat>) -> Res<()> {
-    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(
-        crate::grind::handles::meta(g),
-        goal.mvar_id().clone(),
-    )?;
+    let decl =
+        crate::meta::meta_basic::mvar_id_get_decl(crate::grind::handles::meta(g), &goal.mvar_id())?;
     let decls: PersistentArray<LOption<LocalDecl>> = decl.lctx().decls().clone();
     let next = goal.to_goal_state().next_decl_idx().clone();
     // `mvarDecl.lctx.forM (start := next)`
@@ -155,7 +153,7 @@ pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOp
     if let Some(p) = crate::simp::rewrite::exports::discharge_rfl(m, r.expr().clone())?.get() {
         let p = p.clone();
         let meta = m.inner_mut().inner_mut();
-        let h = crate::simp::types::exports::result_get_proof(meta, r.clone())?;
+        let h = crate::simp::types::result_get_proof(meta, &r)?;
         let c = Expr::r#const(EQ_MPR.get().clone(), List::from_vec(vec![Level::zero()]));
         return Ok(LOption::some(
             [e, r.expr().clone(), h, p].into_iter().fold(c, Expr::app),
@@ -163,7 +161,7 @@ pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOp
     }
     if crate::data::vocab::expr2::is_true(r.expr().clone()) {
         let meta = m.inner_mut().inner_mut();
-        let h = crate::simp::types::exports::result_get_proof(meta, r)?;
+        let h = crate::simp::types::result_get_proof(meta, &r)?;
         return Ok(LOption::some(
             crate::meta::app_builder::exports::mk_of_eq_true(meta, h)?,
         ));
@@ -231,7 +229,7 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
         crate::grind::mark_accessible::mvar_id_mark_accessible(grind_meta(m), mvar_id)?
     };
     let mvar_id = if config.revert() {
-        crate::meta::meta_tactic::revert::exports::revert_all(grind_meta(m), mvar_id)?
+        crate::meta::meta_tactic::revert::revert_all(grind_meta(m), &mvar_id)?
     } else {
         mvar_id
     };
@@ -339,14 +337,7 @@ pub fn with_protected_mctx_finalize(
         return Ok(val);
     }
     if crate::grind::meta_calls::is_prop(m, ty.clone())? {
-        crate::meta::closure::exports::mk_aux_theorem(
-            m,
-            ty,
-            val,
-            true,
-            lean_types::Option::none(),
-            true,
-        )
+        crate::meta::closure::mk_aux_theorem(m, &ty, &val, true, lean_types::Option::none(), true)
     } else {
         // `mkAuxDeclName `grind` (its compiled `MetaM` specialization).
         let name = crate::meta::imports::mk_aux_decl_name(m, N_GRIND_AUX.get().clone())?;

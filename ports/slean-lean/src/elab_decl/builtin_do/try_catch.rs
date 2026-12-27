@@ -101,7 +101,7 @@ pub fn elab_do_catch(
         move |m, (mi, catch_seq, lifter, body), args| {
             let x = Expr::from_obj(args[0].clone());
             let eps = infer_type(m, x.clone())?;
-            let u_eps = crate::meta::dec_level::exports::get_dec_level(dm::meta(m), eps.clone())?;
+            let u_eps = crate::meta::dec_level::get_dec_level(dm::meta(m), &eps)?;
             let us = vec![u_eps, mi.u().clone(), mi.v().clone()];
             // First thing we do is try and resolve the instance. This might instantiate `ε` and
             // enables use of dot notation in `catch | .error .. => ..`.

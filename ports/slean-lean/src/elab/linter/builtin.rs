@@ -20,6 +20,7 @@ lean_obj::global! {
 }
 
 /// `getLinterSuspiciousUnexpanderPatterns o` (default on).
+#[lean_obj::lean_export("Lean.Linter.getLinterSuspiciousUnexpanderPatterns", boxed)]
 pub fn get_linter_suspicious_unexpander_patterns(o: &LinterOptions) -> bool {
     crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::linter::builtin::LINTER_SUSPICIOUS_UNEXPANDER_PATTERNS.get(),
@@ -176,7 +177,7 @@ pub fn run(m: &mut CommandM<'_>, cmd: &Syntax) -> R<()> {
             continue;
         };
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(
+        let msg = crate::data::vocab::message::of_format(Format::text(LString::new(
             "Unexpanders should match the function name against an antiquotation `$_` so as to be independent of the specific pretty printing of the name.",
         )));
         log_lint(
@@ -193,11 +194,6 @@ pub fn run(m: &mut CommandM<'_>, cmd: &Syntax) -> R<()> {
 pub mod entries {
     use super::*;
 
-    /// `getLinterSuspiciousUnexpanderPatterns`.
-    #[lean_obj::lean_export("Lean.Linter.getLinterSuspiciousUnexpanderPatterns", boxed)]
-    pub fn get_linter_suspicious_unexpander_patterns(o: &LinterOptions) -> bool {
-        super::get_linter_suspicious_unexpander_patterns(o)
-    }
     /// `suspiciousUnexpanderPatterns._lam_0` (the linter's `run`).
     #[lean_obj::lean_export(
         "Lean.Linter.suspiciousUnexpanderPatterns._lam_0",

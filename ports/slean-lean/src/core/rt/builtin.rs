@@ -375,7 +375,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                     crate::elab::term::elab_term::add_builtin_incremental_elab(n(0)).map(drop)
                 }
                 "Lean.Linter.MissingDocs.addBuiltinHandler" => {
-                    crate::elab::linter::missing_docs::entries::add_builtin_handler(
+                    crate::elab::linter::missing_docs::add_builtin_handler(
                         n(0),
                         lean_obj::Value::from_obj(value()),
                     )
@@ -433,7 +433,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                     .map(drop)
                 }
                 "Lean.Widget.addBuiltinModule" => {
-                    crate::server::widget::user_widget::exports::add_builtin_module(
+                    crate::server::widget::user_widget::add_builtin_module(
                         n(0),
                         lean_obj::Value::from_obj(value()),
                     )

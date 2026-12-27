@@ -138,7 +138,7 @@ pub(crate) fn get_fvar_local_decl(m: &mut MetaM<'_>, x: &Expr) -> R<LocalDecl> {
 
 /// `fvarId.getDecl`.
 pub(crate) fn get_local_decl(m: &mut MetaM<'_>, fvar_id: FVarId) -> R<LocalDecl> {
-    crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)
+    crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)
 }
 
 /// `withNewFVar fvar fvarType k` (`Lean/Meta/Basic.lean`): `k` with the variable registered as a

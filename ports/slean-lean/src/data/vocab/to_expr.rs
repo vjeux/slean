@@ -28,7 +28,8 @@ fn is_simple(n: &Name, sz: usize) -> bool {
     }
 }
 /// `Name.toExprAux.go`.
-fn go(n: &Name) -> Expr {
+#[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux.go", lends = [0])]
+pub fn go(n: &Name) -> Expr {
     match n.view() {
         NameView::Str { pre, str } => {
             mk_app2(NAME_STR.get().clone(), go(pre), mk_str_lit(str.clone()))
@@ -75,11 +76,6 @@ pub mod aux_entries {
             Some(s) if s <= 8 => is_simple(n, s as usize),
             _ => false,
         }
-    }
-    /// `Name.toExprAux.go n`.
-    #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux.go")]
-    pub fn go_e(n: Name) -> Expr {
-        go(&n)
     }
     /// `Name.toExprAux.mkStr n sz args`.
     #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr")]
@@ -229,6 +225,7 @@ pub mod instances {
     }
 
     /// `List.toExprAux nilFn consFn as` (private): `consFn (toExpr a) (…)` over the list.
+    #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.List.toExprAux", erased = [0], lends = [1, 3, 4], boxed, red_arg(x1, x2 borrowed, x3, x4), red_arg_boxed)]
     pub fn list_to_expr_aux(
         inst: &ToExpr<Obj>,
         nil_fn: &Expr,
@@ -382,6 +379,7 @@ pub mod instances {
     }
 
     /// `instToExprRat.mkInt i`.
+    #[lean_obj::lean_export("Lean.instToExprRat.mkInt", boxed)]
     pub fn rat_mk_int(i: &Int) -> Expr {
         if Int::from_i64(0) <= *i {
             rat_mk_nat(i.to_nat())
@@ -414,28 +412,6 @@ pub mod instances {
     #[lean_obj::lean_export("Lean.instToExprInt64.mkNat")]
     pub fn int64_mk_nat(n: Nat) -> Expr {
         of_nat_lit(C_INT64.get(), INT64_INST_OF_NAT.get(), n)
-    }
-}
-
-/// The entries of the private helper.
-pub mod to_expr_entries {
-    use super::*;
-    use lean_obj::Obj;
-    use lean_types::lean::to_expr::ToExpr;
-
-    #[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.List.toExprAux", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4), red_arg_boxed)]
-    pub fn list_to_expr_aux(
-        inst: ToExpr<Obj>,
-        nil_fn: &Expr,
-        cons_fn: Expr,
-        xs: List<Obj>,
-    ) -> Expr {
-        super::instances::list_to_expr_aux(&inst, nil_fn, &cons_fn, &xs)
-    }
-
-    #[lean_obj::lean_export("Lean.instToExprRat.mkInt", boxed)]
-    pub fn rat_mk_int(i: &lean_obj::Int) -> Expr {
-        super::instances::rat_mk_int(i)
     }
 }
 

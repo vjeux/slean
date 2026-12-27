@@ -139,6 +139,7 @@ pub fn mk_fresh_level_mvars_for(m: &mut MetaM<'_>, info: &ConstantInfo) -> List<
 }
 
 /// `mkConstWithFreshMVarLevels declName`.
+#[lean_obj::lean_export("Lean.Meta.mkConstWithFreshMVarLevels", lends = [0], boxed)]
 pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Expr> {
     use lean_types::lean::declaration::ConstantValApi as _;
     let Some(cval) =
@@ -157,6 +158,7 @@ pub fn mvar_id_find_decl_q(m: &MetaM<'_>, id: &MVarId) -> Option<MetavarDecl> {
 }
 
 /// `MVarId.getDecl mvarId`.
+#[lean_obj::lean_export("Lean.MVarId.getDecl", lends = [0], boxed)]
 pub fn mvar_id_get_decl(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<MetavarDecl> {
     match mvar_id_find_decl_q(m, id) {
         Some(d) => Ok(d),
@@ -165,6 +167,7 @@ pub fn mvar_id_get_decl(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<MetavarDec
 }
 
 /// `MVarId.getKind mvarId`.
+#[lean_obj::lean_export("Lean.MVarId.getKind", lends = [0], boxed, ret_repr = u8)]
 pub fn mvar_id_get_kind(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<u8> {
     Ok(mvar_id_get_decl(m, id)?.kind() as u8)
 }
@@ -250,6 +253,7 @@ pub fn fvar_id_find_decl_q(m: &MetaM<'_>, id: &FVarId) -> Option<LocalDecl> {
 }
 
 /// `FVarId.getDecl fvarId`.
+#[lean_obj::lean_export("Lean.FVarId.getDecl", lends = [0], boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn fvar_id_get_decl(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<LocalDecl> {
     match fvar_id_find_decl_q(m, id) {
         Some(d) => Ok(d),
@@ -263,7 +267,7 @@ pub fn use_eta_struct(m: &MetaM<'_>, induct_name: &Name) -> bool {
     match m.config_ref().eta_struct() {
         EtaStructMode::None => false,
         EtaStructMode::All => true,
-        EtaStructMode::NotClasses => !crate::env::class::is_class(m.env(), induct_name),
+        EtaStructMode::NotClasses => !crate::env::class::is_class(&m.env(), induct_name),
     }
 }
 
@@ -336,6 +340,7 @@ fn process_postponed_step(m: &mut MetaM<'_>, exception_on_failure: bool) -> Meta
 }
 
 /// `processPostponed mayPostpone exceptionOnFailure`.
+#[lean_obj::lean_export("Lean.Meta.processPostponed", boxed)]
 pub fn process_postponed(
     m: &mut MetaM<'_>,
     may_postpone: bool,
@@ -441,6 +446,7 @@ pub fn checkpoint_def_eq(
 }
 
 /// `isLevelDefEq u v`.
+#[lean_obj::lean_export("Lean.Meta.isLevelDefEq", boxed)]
 pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
     checkpoint_def_eq(m, true, |m| {
         crate::meta::level_def_eq::is_level_def_eq_aux_impl(m, u, v)
@@ -449,12 +455,14 @@ pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool
 
 /// `isExprDefEq t s` (`Lean.Meta.isExprDefEq`): routed directly through native
 /// `slean-meta-arena::defeq` (spec 027 FR20, spec 006 FR11).
+#[lean_obj::lean_export("Lean.Meta.isExprDefEq", boxed)]
 pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
     use crate::meta::arena::{DefEq, is_def_eq_native};
     is_def_eq_native(m, DefEq::Whole, t, s)
 }
 
 /// `isExprDefEqGuarded a b`.
+#[lean_obj::lean_export("Lean.Meta.isExprDefEqGuarded", boxed)]
 pub fn is_expr_def_eq_guarded(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
     match is_expr_def_eq(m, a, b) {
         Err(ex) if caught(&ex) => Ok(false),
@@ -788,30 +796,12 @@ pub mod exports {
         Ok(super::mk_fresh_level_mvars_for(m, info))
     }
 
-    /// `mkConstWithFreshMVarLevels declName`.
-    #[lean_obj::lean_export("Lean.Meta.mkConstWithFreshMVarLevels", boxed)]
-    pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<Expr> {
-        super::mk_const_with_fresh_mvar_levels(m, &decl_name)
-    }
-
     /// `MVarId.findDecl? mvarId`.
     pub fn mvar_id_find_decl_q(
         m: &mut MetaM<'_>,
         id: &MVarId,
     ) -> MetaResult<lean_types::Option<MetavarDecl>> {
         Ok(opt(super::mvar_id_find_decl_q(m, id)))
-    }
-
-    /// `MVarId.getDecl mvarId`.
-    #[lean_obj::lean_export("Lean.MVarId.getDecl", boxed)]
-    pub fn mvar_id_get_decl(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<MetavarDecl> {
-        super::mvar_id_get_decl(m, &id)
-    }
-
-    /// `MVarId.getKind mvarId`.
-    #[lean_obj::lean_export("Lean.MVarId.getKind", boxed, ret_repr = u8)]
-    pub fn mvar_id_get_kind(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<u8> {
-        super::mvar_id_get_kind(m, &id)
     }
 
     /// `MVarId.setKind mvarId kind`.
@@ -864,12 +854,6 @@ pub mod exports {
         id: FVarId,
     ) -> MetaResult<lean_types::Option<LocalDecl>> {
         Ok(opt(super::fvar_id_find_decl_q(m, &id)))
-    }
-
-    /// `FVarId.getDecl fvarId`.
-    #[lean_obj::lean_export("Lean.FVarId.getDecl", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn fvar_id_get_decl(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<LocalDecl> {
-        super::fvar_id_get_decl(m, &id)
     }
 
     /// `FVarId.getType fvarId`.
@@ -953,24 +937,6 @@ pub mod exports {
         Ok(crate::data::vocab::level::normalize(&u))
     }
 
-    /// `isExprDefEq t s`.
-    #[lean_obj::lean_export("Lean.Meta.isExprDefEq", boxed)]
-    pub fn is_expr_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-        super::is_expr_def_eq(m, t, s)
-    }
-
-    /// `isExprDefEqGuarded a b`.
-    #[lean_obj::lean_export("Lean.Meta.isExprDefEqGuarded", boxed)]
-    pub fn is_expr_def_eq_guarded(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
-        super::is_expr_def_eq_guarded(m, a, b)
-    }
-
-    /// `isLevelDefEq u v`.
-    #[lean_obj::lean_export("Lean.Meta.isLevelDefEq", boxed)]
-    pub fn is_level_def_eq(m: &mut MetaM<'_>, u: Level, v: Level) -> MetaResult<bool> {
-        super::is_level_def_eq(m, u, v)
-    }
-
     /// `isDefEqD t s`.
     pub fn is_def_eq_d(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         m.with_transparency(TransparencyMode::Default, |m| {
@@ -984,16 +950,6 @@ pub mod exports {
         m.with_transparency(TransparencyMode::Instances, |m| {
             super::is_expr_def_eq(m, t, s)
         })
-    }
-
-    /// `processPostponed mayPostpone exceptionOnFailure`.
-    #[lean_obj::lean_export("Lean.Meta.processPostponed", boxed)]
-    pub fn process_postponed(
-        m: &mut MetaM<'_>,
-        may_postpone: bool,
-        exception_on_failure: bool,
-    ) -> MetaResult<bool> {
-        super::process_postponed(m, may_postpone, exception_on_failure)
     }
 
     /// `getResetPostponed`.

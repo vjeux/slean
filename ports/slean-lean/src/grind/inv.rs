@@ -320,9 +320,9 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
                     let (a2, b2) = (a.clone(), b.clone());
                     trace_goal(g, CLS_DEBUG_PROOFS.get(), |_| Ok(m!(a2, " = ", b2)))?;
                 }
-                crate::meta::check::exports::check(
+                crate::meta::check::check(
                     meta(g),
-                    p.clone(),
+                    &p,
                     lean_types::init::meta_types::TransparencyMode::from_repr(0),
                 )?;
                 if crate::grind::handles::is_tracing_enabled(g, CLS_DEBUG_PROOFS.get()) {
@@ -339,6 +339,7 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
 /// numerals and every class (all pairs of terms distinct and the solvers' invariants when
 /// `expensive`); with `grind.debug.proofs` too, the class proofs. (v4.36.0 checks the congruence
 /// table too, whose stale entries v4.35.0 has.)
+#[lean_obj::lean_export("Lean.Meta.Grind.checkInvariants", boxed)]
 pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     if crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {
         for e in crate::grind::goal_types::get_exprs(g) {
@@ -372,10 +373,4 @@ pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
         }
     }
     Ok(())
-}
-
-/// `checkInvariants`' C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkInvariants", boxed)]
-pub fn entry_check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
-    check_invariants(g, expensive)
 }

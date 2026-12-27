@@ -195,9 +195,9 @@ fn msg(s: &str) -> MessageData {
 fn str_msg(s: LString) -> MessageData {
     {
         use lean_types::init::data::format::basic::FormatApi as _;
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(s),
-        )
+        crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+            s,
+        ))
     }
 }
 
@@ -239,7 +239,7 @@ fn run_parser<M: ParseM>(m: &M, p: &Obj, ictx: &InputContext, s: ParserState) ->
         Name::anonymous(),
         lean_types::List::nil(),
     );
-    let tokens = crate::parser::safe::entries2::get_token_table(env);
+    let tokens = crate::parser::safe::extension::get_token_table(&env);
     crate::parser::safe::entries::parser_fn_run(p.clone(), ictx.clone(), pmctx, tokens, s)
 }
 
@@ -290,19 +290,14 @@ fn finish_parse_prime<M: ParseM>(
 /// `mkInputContext input fileName` with its defaults (line endings normalized, the whole input).
 fn input_context<M: ParseM>(m: &M, input: &LString) -> InputContext {
     let end = PosRaw::mk(Nat::from_u64(input.as_str().len() as u64));
-    crate::parser::safe::extension::ext_entries3::mk_input_context(
-        input.clone(),
-        m.pm_file_name(),
-        true,
-        end,
-    )
+    crate::parser::safe::extension::mk_input_context(&input, &m.pm_file_name(), true, &end)
 }
 
 /// `parseFromContents p contents`: the literal's decoded value parsed on its own (no source
 /// position, as in a docstring from a macro).
 fn parse_from_contents<M: ParseM>(m: &mut M, p: &Obj, contents: &LString) -> R<Syntax> {
     let ictx = input_context(m, contents);
-    let s = crate::parser::safe::entries2::mk_parser_state(contents);
+    let s = crate::parser::safe::extension::mk_parser_state(contents);
     let s = run_parser(m, p, &ictx, s);
     finish_parse(m, &ictx, s)
 }
@@ -318,11 +313,11 @@ fn file_input<M: ParseM>(m: &M, end_pos: PosRaw) -> (LString, InputContext) {
     } else {
         PosRaw::mk(raw_end)
     };
-    let ictx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-        source.clone(),
-        m.pm_file_name(),
+    let ictx = crate::parser::safe::extension::mk_input_context(
+        &source,
+        &m.pm_file_name(),
         true,
-        end_pos,
+        &end_pos,
     );
     (source, ictx)
 }
@@ -340,7 +335,7 @@ pub fn parse_str_lit<M: ParseM>(m: &mut M, p: &Obj, s: &TSyntax) -> R<Syntax> {
     }
     let (pos, end_pos) = str_lit_range(raw);
     let (source, ictx) = file_input(m, end_pos);
-    let st = crate::parser::safe::entries2::mk_parser_state(&source);
+    let st = crate::parser::safe::extension::mk_parser_state(&source);
     let st = crate::parser::safe::entries::parser_state_set_pos(st, pos);
     let st = run_parser(m, p, &ictx, st);
     finish_parse(m, &ictx, st)
@@ -375,7 +370,7 @@ pub fn parse_quoted_str_lit<M: ParseM>(m: &mut M, p: &Obj, str_lit: &TSyntax) ->
     };
     let str = slean_init::core_data::init::meta::defs::tsyntax_get_string(str_lit);
     let ictx = input_context(m, &str);
-    let s = crate::parser::safe::entries2::mk_parser_state(&str);
+    let s = crate::parser::safe::extension::mk_parser_state(&str);
     let s = run_parser(m, p, &ictx, s);
     if !crate::parser::safe::entries::parser_state_all_errors(s.clone()).is_empty() {
         let s = reposition_state(&text, &pos, &str, s);
@@ -438,7 +433,7 @@ pub fn parse_str_lit_prime<M: ParseM>(
     {
         let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(s);
         let ictx = input_context(m, &contents);
-        let st = crate::parser::safe::entries2::mk_parser_state(&contents);
+        let st = crate::parser::safe::extension::mk_parser_state(&contents);
         let st = run_parser(m, p, &ictx, st);
         return finish_parse_prime(m, &ictx, st);
     }
@@ -449,7 +444,7 @@ pub fn parse_str_lit_prime<M: ParseM>(
     let start = get_bang(slean_init::core_data::init::prelude::syntax_get_pos_q(
         raw, true,
     ));
-    let st = crate::parser::safe::entries2::mk_parser_state(&source);
+    let st = crate::parser::safe::extension::mk_parser_state(&source);
     let st = crate::parser::safe::entries::parser_state_set_pos(st, start);
     let st = run_parser(m, p, &ictx, st);
     finish_parse_prime(m, &ictx, st)

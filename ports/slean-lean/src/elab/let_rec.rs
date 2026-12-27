@@ -166,7 +166,7 @@ pub fn elab_let_rec(
             )?;
             register_let_recs_to_lift(m, decls.clone(), &fvars, &values)?;
             let mvars: Vec<Expr> = decls.iter().map(|d| d.mvar().clone()).collect();
-            let lam = crate::meta::binding::exports::mk_lambda_fvars(
+            let lam = crate::meta::binding::mk_lambda_fvars(
                 m.inner_mut(),
                 &fvars,
                 body,
@@ -292,7 +292,7 @@ pub fn mk_let_rec_decl_view(
                     )?;
                     let binder_ids: Vec<Syntax> = xs.iter().map(|p| p.fst().clone()).collect();
                     let fvars: Vec<Expr> = xs.iter().map(|p| p.snd().clone()).collect();
-                    let ty = crate::meta::binding::exports::mk_forall_fvars(
+                    let ty = crate::meta::binding::mk_forall_fvars(
                         m.inner_mut(),
                         &LArray::from_vec(fvars),
                         ty,
@@ -405,7 +405,7 @@ pub fn elab_let_rec_decl_values(
                                         true,
                                         LOption::none(),
                                     )?;
-                                crate::meta::binding::exports::mk_lambda_fvars(
+                                crate::meta::binding::mk_lambda_fvars(
                                     m.inner_mut(),
                                     &xs4,
                                     value,

@@ -278,9 +278,8 @@ impl Cl {
         }
         let lctx = m.lctx().clone();
         let index = |id: &FVarId| -> Nat {
-            crate::data::vocab::local_context::index(&crate::data::vocab::local_context::get_bang(
-                lctx.clone(),
-                id.clone(),
+            crate::data::vocab::local_context::index(&crate::data::vocab::local_context::get_ref(
+                &lctx, &id,
             ))
         };
         let mut elem = self.s.to_process.pop().expect("nonempty");
@@ -690,6 +689,7 @@ pub fn mk_value_type_closure(
 }
 
 /// `mkAuxTheorem type value zetaDelta kind? cache`.
+#[lean_obj::lean_export("Lean.Meta.mkAuxTheorem", lends = [0, 1], boxed)]
 pub fn mk_aux_theorem(
     m: &mut MetaM<'_>,
     ty: &Expr,
@@ -699,7 +699,7 @@ pub fn mk_aux_theorem(
     cache: bool,
 ) -> MetaResult<Expr> {
     let r = mk_value_type_closure(m, ty, value, zeta_delta)?;
-    let name = crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
+    let name = crate::tactic_meta::meta::tactic::aux_lemma::mk_aux_lemma(
         m,
         List::from_vec(r.level_params),
         r.r#type,
@@ -716,6 +716,7 @@ pub fn mk_aux_theorem(
 
 /// `mkAuxDefinitionFor name value zetaDelta compile logCompileErrors`: `mkAuxDefinition` at the
 /// value's inferred type, head-beta reduced.
+#[lean_obj::lean_export("Lean.Meta.mkAuxDefinitionFor", lends = [0, 1], boxed)]
 pub fn mk_aux_definition_for(
     m: &mut MetaM<'_>,
     name: &Name,
@@ -725,7 +726,7 @@ pub fn mk_aux_definition_for(
     log_compile_errors: bool,
 ) -> MetaResult<Expr> {
     let ty = m.infer_type(value.clone())?;
-    let ty = crate::data::vocab::expr2::head_beta(ty);
+    let ty = crate::data::vocab::expr2::head_beta(&ty);
     mk_aux_definition(m, name, &ty, value, zeta_delta, compile, log_compile_errors)
 }
 
@@ -745,8 +746,7 @@ pub fn mk_aux_definition(
     };
     let r = mk_value_type_closure(m, ty, value, zeta_delta)?;
     let env = m.env();
-    let height =
-        crate::env::environment::get_max_height(env.clone(), r.value.clone()).wrapping_add(1);
+    let height = crate::env::environment::max_height(&env, &r.value).wrapping_add(1);
     let hints = ReducibilityHints::regular(height);
     // `mkDefinitionValInferringUnsafe name levelParams type value hints`.
     let safety = if crate::env::environment::has_unsafe(env.clone(), &r.r#type)
@@ -778,19 +778,6 @@ pub fn mk_aux_definition(
 
 /// The compiled entries.
 pub mod exports {
-
-    /// `Lean.Meta.mkAuxDefinitionFor`.
-    #[lean_obj::lean_export("Lean.Meta.mkAuxDefinitionFor", boxed)]
-    pub fn mk_aux_definition_for(
-        m: &mut MetaM<'_>,
-        name: Name,
-        value: Expr,
-        zeta_delta: bool,
-        compile: bool,
-        log_compile_errors: bool,
-    ) -> MetaResult<Expr> {
-        super::mk_aux_definition_for(m, &name, &value, zeta_delta, compile, log_compile_errors)
-    }
 
     /// `Closure.mkBinding isLambda decls b`.
     pub fn mk_binding_e(
@@ -857,18 +844,5 @@ pub mod exports {
             compile,
             log_compile_errors,
         )
-    }
-
-    /// `Lean.Meta.mkAuxTheorem`.
-    #[lean_obj::lean_export("Lean.Meta.mkAuxTheorem", boxed)]
-    pub fn mk_aux_theorem(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-        value: Expr,
-        zeta_delta: bool,
-        kind: lean_types::Option<Name>,
-        cache: bool,
-    ) -> MetaResult<Expr> {
-        super::mk_aux_theorem(m, &ty, &value, zeta_delta, kind, cache)
     }
 }

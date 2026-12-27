@@ -162,8 +162,7 @@ pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>)
         LArray::from_vec(v)
     };
     if crate::compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
-        env,
-        decl_name.clone(),
+        &env, &decl_name,
     ) {
         m.state().update(|s| s.with_should_cache(false));
     }
@@ -347,7 +346,7 @@ fn with_expected_type<R>(
 fn infer_type(m: &mut ToLcnfM<'_>, e: &Expr) -> Res<Expr> {
     let e = e.clone();
     lift_meta(m, move |meta| {
-        crate::meta::infer_type::exports::infer_type_imp(meta, e.clone())
+        crate::meta::infer_type::infer_type_imp(meta, e.clone())
     })
 }
 
@@ -495,7 +494,7 @@ pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
         return Ok(e);
     }
     ::lean_obj::retype_result(lift_meta(m, |meta| {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(meta, e.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(meta, e.clone())?;
         let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
             vec![e.into_obj()],
             2,
@@ -504,7 +503,7 @@ pub fn eta_expand_n(m: &mut ToLcnfM<'_>, e: Expr, n: Nat) -> Res<Expr> {
                 let body = mk_app_n(Expr::cast_ref(&caps[0]).clone(), &xs);
                 // `mkLambdaFVars xs body`'s defaults: usedOnly false, usedLetOnly true,
                 // etaReduce false, generalizeNondepLet true, binderInfoForMVars implicit.
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     meta,
                     &xs,
                     body,
@@ -777,7 +776,7 @@ pub fn mk_proof_over_app_go(
 )]
 pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) -> Res<Expr> {
     use crate::meta::basic::MetaOps as _;
-    let mut ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+    let mut ty = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
     let k = n.to_u64().unwrap_or(u64::MAX);
     if get_num_head_foralls(&ty) < k {
         let max = usize::try_from(k).unwrap_or(usize::MAX);
@@ -880,10 +879,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
                 "` not supported by code generator; consider marking definition as `noncomputable`",
             ),
         );
-        return throw_depends_on_noncomputable(
-            m,
-            crate::data::vocab::message::message_of_format(f),
-        );
+        return throw_depends_on_noncomputable(m, crate::data::vocab::message::of_format(f));
     }
     Ok(())
 }
@@ -1662,8 +1658,7 @@ pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
                 LArray::from_vec(v)
             };
             if crate::compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
-                env,
-                decl_name.clone(),
+                &env, &decl_name,
             ) {
                 m.state().update(|s| s.with_should_cache(false));
             }
@@ -2248,11 +2243,7 @@ fn bind_go(
                 && let LetValueView::Fvar { fvar_id: f, args } = decl.value().view()
             {
                 let (f, args) = (f.clone(), args.clone());
-                let binder_name =
-                    crate::compiler::lcnf::compiler_m_ports::entries::get_binder_name(
-                        m,
-                        f.clone(),
-                    )?;
+                let binder_name = crate::compiler::lcnf::compiler_m_ports::get_binder_name(m, &f)?;
                 if crate::data::data::name::get_prefix(&binder_name)
                     == crate::compiler::closed!(
                         Name,
@@ -2624,7 +2615,7 @@ pub fn seq_to_code_go(
                         c
                     }
                 } else if matches!(
-                    crate::data::vocab::expr2::head_beta(p.r#type().clone()).view(),
+                    crate::data::vocab::expr2::head_beta(&p.r#type()).view(),
                     ExprView::ForallE { .. }
                 ) {
                     // `cases` produces a function: a local function holds the result instead of a
@@ -2835,10 +2826,10 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                 NoConfusionInfoView::Regular { lhs, rhs, .. } => {
                     let (lhs, rhs) = (at(&args, idx(lhs)), at(&args, idx(rhs)));
                     let lhs = lift_meta(m, move |meta| {
-                        crate::meta::whnf::exports::whnf_imp(meta, lhs.clone())
+                        crate::meta::whnf::whnf_imp(meta, lhs.clone())
                     })?;
                     let rhs = lift_meta(m, move |meta| {
-                        crate::meta::whnf::exports::whnf_imp(meta, rhs.clone())
+                        crate::meta::whnf::whnf_imp(meta, rhs.clone())
                     })?;
                     let lhs = lift_meta(m, move |meta| {
                         crate::meta::whnf::to_ctor_if_lit(meta, lhs.clone())

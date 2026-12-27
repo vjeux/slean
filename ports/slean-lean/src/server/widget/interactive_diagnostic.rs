@@ -359,7 +359,7 @@ fn msg_to_interactive_aux_chop_up_children(
         let f = Format::append(Format::text(LString::new(&rest)), text(" more entries..."));
         out.push(MessageData::trace(
             data,
-            crate::data::vocab::message::message_of_format(f),
+            crate::data::vocab::message::of_format(f),
             LArray::from_vec(more),
         ));
         out
@@ -536,11 +536,10 @@ pub fn msg_to_interactive_diagnostic(
     has_widgets: bool,
 ) -> DiagnosticWith<InteractiveMessage> {
     let text = &text;
-    let low: LspPosition =
-        crate::data::data::lsp_utf16::lean_pos_to_lsp_pos(text.clone(), m.pos().clone());
-    let full_high = crate::data::data::lsp_utf16::lean_pos_to_lsp_pos(
-        text.clone(),
-        m.end_pos()
+    let low: LspPosition = crate::data::data::lsp_utf16::lean_to_lsp(&text, &m.pos());
+    let full_high = crate::data::data::lsp_utf16::lean_to_lsp(
+        &text,
+        &m.end_pos()
             .get()
             .cloned()
             .unwrap_or_else(|| m.pos().clone()),
@@ -554,7 +553,7 @@ pub fn msg_to_interactive_diagnostic(
             } else {
                 end_pos.clone()
             };
-            crate::data::data::lsp_utf16::lean_pos_to_lsp_pos(text.clone(), end_pos)
+            crate::data::data::lsp_utf16::lean_to_lsp(&text, &end_pos)
         }
         None => low.clone(),
     };
@@ -571,14 +570,11 @@ pub fn msg_to_interactive_diagnostic(
         LOption::none()
     };
     static SOURCE: LeanLazy<LString> = LeanLazy::new(|| LString::new("Lean 4"));
-    let tags = if crate::elab::linter::deprecated::entries::is_deprecation_warning(m.data().clone())
-    {
+    let tags = if crate::elab::linter::deprecated::is_deprecation_warning(&m.data()) {
         LOption::some(LArray::from_vec(vec![Boxed::new(
             DiagnosticTag::Deprecated,
         )]))
-    } else if crate::elab::linter::unused_variables::entries::is_unused_variable_warning(
-        m.data().clone(),
-    ) {
+    } else if crate::elab::linter::unused_variables::is_unused_variable_warning(&m.data()) {
         LOption::some(LArray::from_vec(vec![Boxed::new(
             DiagnosticTag::Unnecessary,
         )]))

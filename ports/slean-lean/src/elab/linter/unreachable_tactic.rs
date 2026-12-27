@@ -35,6 +35,7 @@ lean_obj::global! {
 }
 
 /// `isIgnoreTacticKind ignoreTacticKinds k`: a quotation, or a kind of the set.
+#[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.isIgnoreTacticKind", boxed)]
 pub fn is_ignore_tactic_kind(ignore: &HashSet<Name>, k: &Name) -> bool {
     match k.view() {
         NameView::Str { str, .. } if str.as_str() == "quot" => true,
@@ -43,6 +44,7 @@ pub fn is_ignore_tactic_kind(ignore: &HashSet<Name>, k: &Name) -> bool {
 }
 
 /// `addIgnoreTacticKind kind`.
+#[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.addIgnoreTacticKind", io, boxed)]
 pub fn add_ignore_tactic_kind(kind: Name) -> IoResult<()> {
     let r = lean_obj::monad::LeanRef::<HashSet<Name>>::new(IGNORE_TACTIC_KINDS_REF.get().clone())
         .ok_or_else(|| {
@@ -186,16 +188,6 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
 pub mod entries {
     use super::*;
 
-    /// `UnreachableTactic.isIgnoreTacticKind`.
-    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.isIgnoreTacticKind", boxed)]
-    pub fn is_ignore_tactic_kind(ignore: &HashSet<Name>, k: &Name) -> bool {
-        super::is_ignore_tactic_kind(ignore, k)
-    }
-    /// `UnreachableTactic.addIgnoreTacticKind`.
-    #[lean_obj::lean_export("Lean.Linter.Extra.UnreachableTactic.addIgnoreTacticKind", io, boxed)]
-    pub fn add_ignore_tactic_kind(kind: Name) -> IoResult<()> {
-        super::add_ignore_tactic_kind(kind)
-    }
     /// `unreachableTacticLinter._lam_0` (`run`'s body under `withSetOptionIn`, given the parser
     /// extension's `Inhabited` state).
     #[lean_obj::lean_export(

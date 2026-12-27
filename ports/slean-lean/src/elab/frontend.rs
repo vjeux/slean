@@ -162,9 +162,8 @@ pub fn process(
         .cloned()
         .unwrap_or_else(|| LString::new("<input>"));
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
-    let input_ctx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-        input, file_name, true, end_pos,
-    );
+    let input_ctx =
+        crate::parser::safe::extension::mk_input_context(&input, &file_name, true, &end_pos);
     let s = io_process_commands(
         input_ctx,
         lean_types::compat::module_parser_state_mk(
@@ -900,12 +899,8 @@ pub(crate) fn run_frontend_with_c(
         n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
     };
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
-    let input_ctx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-        input,
-        file_name.clone(),
-        true,
-        end_pos,
-    );
+    let input_ctx =
+        crate::parser::safe::extension::mk_input_context(&input, &file_name, true, &end_pos);
     let bool_value = || {
         crate::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
             .get()
@@ -1283,7 +1278,7 @@ pub(crate) fn run_frontend_with_c(
                 let env = Value::from_obj(caps[2].take());
                 let command_lints =
                     LArray::<Prod<LOption<Syntax>, MessageLog>>::cast_ref(&caps[0]).clone();
-                let env = crate::elab::linter::persistent_lint_log::entries::record_lints(
+                let env = crate::elab::linter::persistent_lint_log::record_lints(
                     lean_types::lean::data::position::FileMap::cast_ref(&caps[1]),
                     env,
                     &command_lints,
@@ -1526,7 +1521,7 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
     frontend_set_parser_state(m, ps)?;
     frontend_set_messages(m, messages)?;
     frontend_elab_command_at_frontend(m, cmd.clone())?;
-    Ok(crate::parser::safe::entries2::is_terminal_command(cmd))
+    Ok(crate::parser::safe::module::is_terminal_command(&cmd))
 }
 
 /// `Frontend.processCommands`: commands processed until the terminal one.

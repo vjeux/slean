@@ -16,7 +16,7 @@ use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprExt;
 pub use crate::data::vocab::expr::fvar_id_bang;
 use crate::sym::alpha_share_common_safe::{
-    is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
+    is_unfold_reducible_candidate_ref, share_common_alpha, share_common_alpha_inc,
 };
 use lean_obj::{Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult, ResultView};
@@ -73,7 +73,7 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => return Ok(TransformStep::r#continue(lean_types::Option::none())),
     };
-    if !is_unfold_reducible_candidate(m.inner().env(), decl_name) {
+    if !is_unfold_reducible_candidate_ref(&m.inner().env(), &decl_name) {
         return Ok(TransformStep::r#continue(lean_types::Option::none()));
     }
     match crate::meta::whnf::exports::unfold_definition_q(m, e, false)?.get() {
@@ -87,9 +87,7 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
 pub fn is_unfold_reducible_target(c: &mut CoreM<'_>, e: &Expr) -> Res<bool> {
     let env = c.env();
     let is_candidate = |e: &Expr| match e.view() {
-        ExprView::Const { decl_name, .. } => {
-            is_unfold_reducible_candidate(env.clone(), decl_name.clone())
-        }
+        ExprView::Const { decl_name, .. } => is_unfold_reducible_candidate_ref(&env, &decl_name),
         _ => false,
     };
     Ok(slean_leanobj::for_each::find(e, is_candidate).is_some())
@@ -655,6 +653,7 @@ pub fn inst_inhabited_sym_extension_state() -> lean_obj::Obj {
 
 /// `SymExtensions.mkInitialStates`: the initial state of every registered extension, each
 /// extension's `mkInitial` run in order.
+#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensions.mkInitialStates", io, boxed)]
 pub fn sym_extensions_mk_initial_states()
 -> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::sym::sym_m::{SymExtension, SymExtensionApi};
@@ -737,13 +736,6 @@ pub fn entry_sym_m_run(m: &mut MetaM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj
     })
 }
 
-/// `SymExtensions.mkInitialStates`.
-#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensions.mkInitialStates", io, boxed)]
-pub fn entry_sym_extensions_mk_initial_states()
--> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
-    sym_extensions_mk_initial_states()
-}
-
 // ----- `unfoldReducible` and `foldProjs`: `Meta.transform` with Rust steps.
 
 /// A `TransformStep` as slean-meta's transform step.
@@ -760,6 +752,7 @@ fn transform_step(t: TransformStep) -> crate::meta::transform::Step {
 
 /// `unfoldReducible e`: every unfold-reducible constant of `e` unfolded (`Meta.transform` with
 /// `unfoldReducibleStep` before visiting each subterm).
+#[lean_obj::lean_export("Lean.Meta.Sym.unfoldReducible", boxed)]
 pub fn unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     if !is_unfold_reducible_target(m.inner_mut(), &e)? {
         return Ok(e);
@@ -778,6 +771,7 @@ pub fn unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 /// function (`mkProjection` at default transparency, visited again since it may build new kernel
 /// projections); one of a non-structure, or with an invalid field index, is left as is and
 /// traced under `sym.issues`.
+#[lean_obj::lean_export("Lean.Meta.Sym.foldProjs", boxed)]
 pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     use crate::core::rt::message::{indent_expr, of_name, of_text};
     use crate::meta::basic::MetaOps;
@@ -843,18 +837,6 @@ pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
         false,
         false,
     )
-}
-
-/// `unfoldReducible e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.unfoldReducible", boxed)]
-pub fn entry_unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    unfold_reducible(m, e)
-}
-
-/// `foldProjs e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.foldProjs", boxed)]
-pub fn entry_fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    fold_projs(m, e)
 }
 
 // ----- The extension states, `withNewIssueContext` and `runShareCommonM`.
@@ -1013,6 +995,7 @@ pub fn entry_run_share_common_m(
 
 /// `registerSymExtension mkInitial`: a new extension, its index the number registered so far
 /// (only during initialization).
+#[lean_obj::lean_export("Lean.Meta.Sym.registerSymExtension", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn register_sym_extension(
     mk_initial: lean_obj::Obj,
 ) -> Result<
@@ -1035,17 +1018,6 @@ pub fn register_sym_extension(
     let exts = lean_types::externs::init::system::st::r_ref_take(r);
     let _ = lean_types::externs::init::system::st::r_ref_put_(r, exts.push(ext.clone().into_obj()));
     Ok(ext)
-}
-
-/// `registerSymExtension mkInitial`.
-#[lean_obj::lean_export("Lean.Meta.Sym.registerSymExtension", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
-pub fn entry_register_sym_extension(
-    mk_initial: lean_obj::Obj,
-) -> Result<
-    lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
-    lean_types::init::system::io_error::Error,
-> {
-    register_sym_extension(mk_initial)
 }
 
 /// `registerSymExtension`'s `unsafe unsafeCast ext` (private): the extension itself.
@@ -1137,7 +1109,7 @@ pub fn without_share_common_checks(
 #[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymM._redArg", world, boxed)]
 pub fn inst_inhabited_sym_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SymFamily>(vec![], 0, |s, _, _| {
-        throw_error::<lean_obj::Obj>(s, crate::data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
+        throw_error::<lean_obj::Obj>(s, crate::data::vocab::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
             lean_obj::LString::new("<SymM default value>"),
         )))
         .map_err(lean_obj::Value::into_obj)

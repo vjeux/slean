@@ -968,7 +968,7 @@ pub fn doc_m_exec_build_context(
             i += 1;
         }
         ty = with_lctx(t, lctx.clone(), local_instances.clone(), |t| {
-            crate::meta::whnf::exports::whnf_imp(t.inner_mut(), ty)
+            crate::meta::whnf::whnf_imp(t.inner_mut(), ty)
         })?;
         match ty.view() {
             ExprView::ForallE {
@@ -2803,7 +2803,7 @@ pub fn gen_wrapper(
             for arg in params {
                 let fvar_id = crate::data::vocab::expr::fvar_id_bang(&arg);
                 let local_decl =
-                    crate::meta::meta_basic::exports::fvar_id_get_decl(t.inner_mut(), fvar_id)?;
+                    crate::meta::meta_basic::fvar_id_get_decl(t.inner_mut(), &fvar_id)?;
                 let name = crate::data::vocab::local_context::user_name(&local_decl);
                 let arg_ty = crate::data::vocab::local_context::ty(&local_decl);
                 let arity = |n: &Name, k: usize| {
@@ -2811,16 +2811,10 @@ pub fn gen_wrapper(
                 };
                 if arity(OPT_PARAM.get(), 2) {
                     let n2 = Nat::small(2);
-                    let ty0 = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
-                        &arg_ty,
-                        &Nat::small(0),
-                        &n2,
-                    );
-                    let def0 = crate::data::vocab::expr_odb::more_entries::get_arg_bang(
-                        &arg_ty,
-                        &Nat::small(1),
-                        &n2,
-                    );
+                    let ty0 =
+                        crate::data::vocab::expr_odb::get_arg_bang(&arg_ty, &Nat::small(0), &n2);
+                    let def0 =
+                        crate::data::vocab::expr_odb::get_arg_bang(&arg_ty, &Nat::small(1), &n2);
                     arg_spec.push(ArgSpec::named(name, ty0, def0));
                 } else if arity(MANY_NAME.get(), 1) {
                     let ty0 = crate::data::vocab::expr::get_arg_bang_prime(
@@ -2835,7 +2829,7 @@ pub fn gen_wrapper(
                         &Nat::small(0),
                         &Nat::small(1),
                     );
-                    let e = crate::meta::whnf::exports::whnf_imp(t.inner_mut(), d)?;
+                    let e = crate::meta::whnf::whnf_imp(t.inner_mut(), d)?;
                     // `match_expr e with | true | false`.
                     let e2 = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(
                         t.inner_mut(),
@@ -2865,9 +2859,9 @@ pub fn gen_wrapper(
                 let fin = args.get(args.len() - 1).expect("a last parameter").clone();
                 let fvar_id = crate::data::vocab::expr::fvar_id_bang(&fin);
                 let local_decl =
-                    crate::meta::meta_basic::exports::fvar_id_get_decl(t.inner_mut(), fvar_id)?;
+                    crate::meta::meta_basic::fvar_id_get_decl(t.inner_mut(), &fvar_id)?;
                 let ty = crate::data::vocab::local_context::ty(&local_decl);
-                if !crate::meta::meta_basic::exports::is_expr_def_eq(
+                if !crate::meta::meta_basic::is_expr_def_eq(
                     t.inner_mut(),
                     ty.clone(),
                     expected.clone(),
@@ -2889,7 +2883,7 @@ pub fn gen_wrapper(
                 DOC_M_NAME.get().clone(),
                 LArray::from_vec(vec![ret_type.clone()]),
             )?;
-            if !crate::meta::meta_basic::exports::is_expr_def_eq(
+            if !crate::meta::meta_basic::is_expr_def_eq(
                 t.inner_mut(),
                 ret.clone(),
                 expected.clone(),
@@ -2936,8 +2930,7 @@ pub fn gen_wrapper(
         }
         None => gen_wrapper_build(t.inner_mut(), &decl_name, 0, &arg_spec, Vec::new(), None)?,
     };
-    let parser_ty =
-        crate::meta::infer_type::exports::infer_type_imp(t.inner_mut(), parser.clone())?;
+    let parser_ty = crate::meta::infer_type::infer_type_imp(t.inner_mut(), parser.clone())?;
     // `mkFreshUserName (declName ++ `getArgs)`, its name unused.
     crate::env::core_m_ops::mk_fresh_user_name(
         t.inner_mut().inner_mut(),
@@ -3953,7 +3946,7 @@ pub fn mk_md_renderer_wrapper(
     else {
         let msg = m!(
             "the custom element type",
-            crate::data::vocab::message_format::indent_expr_port(elem_ty.clone()),
+            crate::data::vocab::message_format::indent_expr(&elem_ty),
             "\nof `",
             crate::data::vocab::message_format::of_const_name_port(decl.clone(), false),
             "` must be a named type"
@@ -3971,7 +3964,7 @@ pub fn mk_md_renderer_wrapper(
             let msg = MessageData::compose(
                 m!(
                     "the custom element type",
-                    crate::data::vocab::message_format::indent_expr_port(elem_ty.clone()),
+                    crate::data::vocab::message_format::indent_expr(&elem_ty),
                     "\nof `",
                     crate::data::vocab::message_format::of_const_name_port(decl.clone(), false),
                     "` needs a `TypeName` instance."

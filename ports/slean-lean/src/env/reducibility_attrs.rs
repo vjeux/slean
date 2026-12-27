@@ -106,6 +106,7 @@ fn bin_search<'a>(es: &'a LArray<Obj>, k: &Name) -> Option<&'a Obj> {
 /// ([`slean_record::reader`]). Every unfolding attempt (`getUnfoldableConst?`'s `canUnfold`) and
 /// discrimination-tree key under `isDefEqStuckEx` reads it: an extension-state lookup, the module
 /// index, then a binary search of the module's entries.
+#[lean_obj::lean_export("Lean.getReducibilityStatusCore", lends = [0, 1], boxed, ret_repr = u8)]
 pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
     use crate::env::environment::{IdMemo, id_memoized_read};
     use std::cell::{Cell, RefCell};
@@ -177,11 +178,6 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
                 .unwrap_or(ReducibilityStatus::Semireducible)
         }
     }
-}
-/// `getReducibilityStatusCore env declName` (`@[export]`ed for its compiled callers).
-#[lean_obj::lean_export("Lean.getReducibilityStatusCore", boxed, ret_repr = u8)]
-pub fn get_reducibility_status_core_ex(env: LeanEnvironment, n: Name) -> ReducibilityStatus {
-    get_reducibility_status_core(&env, &n)
 }
 /// `isInstanceReducibleCore env declName`.
 pub fn is_instance_reducible_core(env: LeanEnvironment, n: Name) -> bool {

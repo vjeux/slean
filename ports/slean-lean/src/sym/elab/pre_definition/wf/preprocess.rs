@@ -25,6 +25,7 @@ pub fn is_wf_param_q(e: &Expr) -> Option<Expr> {
 }
 
 /// `mkWfParam e`: `wfParam e`.
+#[lean_obj::lean_export("Lean.Elab.WF.mkWfParam", lends = [0], boxed)]
 pub fn mk_wf_param(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
     crate::meta::app_builder::exports::mk_app_m(
         m,
@@ -34,6 +35,10 @@ pub fn mk_wf_param(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
 }
 
 /// `anyLetValueIsWfParam e`: whether a value of `e`'s leading `let`s is a `wfParam`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.anyLetValueIsWfParam",
+    boxed
+)]
 pub fn any_let_value_is_wf_param(e: &Expr) -> bool {
     let mut e = e.clone();
     loop {
@@ -49,6 +54,9 @@ pub fn any_let_value_is_wf_param(e: &Expr) -> bool {
 }
 
 /// `numLetsWithValueNotIsWfParam e acc`: the leading `let`s before the first `wfParam` value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.numLetsWithValueNotIsWfParam", lends = [1], boxed
+)]
 pub fn num_lets_with_value_not_is_wf_param(e: &Expr, acc: &Nat) -> Nat {
     let mut acc = acc.clone();
     let mut e = e.clone();
@@ -67,6 +75,9 @@ pub fn num_lets_with_value_not_is_wf_param(e: &Expr, acc: &Nat) -> Nat {
 
 /// `processParamLet e`: `let x : T := wfParam v; b[x]` becomes `let x : T := v; b[wfParam x]`
 /// (`b[x]` when `T` is a proposition), along `e`'s let telescope.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet", lends = [0], boxed
+)]
 pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
     let ExprView::LetE {
         r#type,
@@ -83,7 +94,7 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
             let e2 = crate::data::vocab::expr3::update_let_e_bang(e.clone(), t, v2, b);
             return process_param_let(m, &e2);
         }
-        let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
+        let u = crate::meta::infer_type::get_level(m, &t)?;
         let wf = Expr::app(
             Expr::app(
                 Expr::r#const(
@@ -133,39 +144,6 @@ pub fn process_param_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
 #[lean_obj::lean_export("Lean.Elab.WF.isWfParam?", boxed)]
 pub fn entry_is_wf_param_q(e: &Expr) -> lean_types::Option<Expr> {
     lean_types::Option::from_option(is_wf_param_q(e))
-}
-
-/// `mkWfParam e`.
-#[lean_obj::lean_export("Lean.Elab.WF.mkWfParam", boxed)]
-pub fn entry_mk_wf_param(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    mk_wf_param(m, &e)
-}
-
-/// `anyLetValueIsWfParam e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.anyLetValueIsWfParam",
-    boxed
-)]
-pub fn entry_any_let_value_is_wf_param(e: &Expr) -> bool {
-    any_let_value_is_wf_param(e)
-}
-
-/// `numLetsWithValueNotIsWfParam e acc`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.numLetsWithValueNotIsWfParam",
-    boxed
-)]
-pub fn entry_num_lets_with_value_not_is_wf_param(e: &Expr, acc: Nat) -> Nat {
-    num_lets_with_value_not_is_wf_param(e, &acc)
-}
-
-/// `processParamLet e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet",
-    boxed
-)]
-pub fn entry_process_param_let(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    process_param_let(m, &e)
 }
 
 /// `getSimpContext`: the `wf_preprocess` simp set's theorems, no congruence theorems, and
@@ -494,7 +472,7 @@ pub mod simprocs {
         let ma2 = ma
             .with_discrs(LArray::from_vec(discrs2))
             .with_alts(LArray::from_vec(alts2));
-        let e2 = crate::meta_match::match_::matcher_app::basic::exports::to_expr(ma2);
+        let e2 = crate::meta_match::match_::matcher_app::basic::to_expr(&ma2);
         Ok(TransformStep::r#continue(lean_types::Option::some(e2)))
     }
 

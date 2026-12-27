@@ -111,6 +111,7 @@ pub fn add_decl_to_unfold(
 
 /// The compiled entries.
 /// `getSimpTheorems`.
+#[lean_obj::lean_export("Lean.Meta.getSimpTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_simp_theorems(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
 ) -> crate::core::rt::core_m::CoreResult<
@@ -137,6 +138,7 @@ pub fn get_s_eval_theorems(
 }
 
 /// `Simp.Context.mkDefault`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Context.mkDefault", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn context_mk_default(
     m: &mut MetaM<'_>,
 ) -> crate::meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Context> {
@@ -238,10 +240,9 @@ pub mod exports {
                 let stx = lean_types::init::prelude::Syntax::cast_ref(&caps[3]);
                 let attr_kind = caps[4].unbox().unwrap_or(0) as u8;
                 if is_any_simproc(core, decl_name)? {
-                    let simproc_attr =
-                        crate::simp::simproc::exports::simp_attr_name_to_simproc_attr_name(
-                            attr_name.clone(),
-                        );
+                    let simproc_attr = crate::simp::simproc::simp_attr_name_to_simproc_attr_name(
+                        attr_name.clone(),
+                    );
                     crate::env::attributes::attribute_add(
                         core,
                         decl_name.clone(),
@@ -383,10 +384,9 @@ pub mod exports {
                 let attr_name = Name::cast_ref(&caps[0]);
                 let decl_name = Name::cast_ref(&caps[3]);
                 if is_any_simproc(core, decl_name)? {
-                    let simproc_attr =
-                        crate::simp::simproc::exports::simp_attr_name_to_simproc_attr_name(
-                            attr_name.clone(),
-                        );
+                    let simproc_attr = crate::simp::simproc::simp_attr_name_to_simproc_attr_name(
+                        attr_name.clone(),
+                    );
                     crate::env::attributes::attribute_erase(core, decl_name.clone(), simproc_attr)?;
                     return Ok(());
                 }
@@ -473,21 +473,6 @@ pub mod exports {
         Ok(ext)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.getSimpTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn get_simp_theorems(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-    ) -> crate::core::rt::core_m::CoreResult<
-        lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-    > {
-        super::get_simp_theorems(m)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.Context.mkDefault", boxed, red_arg(x0 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn context_mk_default(
-        m: &mut MetaM<'_>,
-    ) -> crate::meta::imports::MetaResult<lean_types::lean::meta::tactic::simp::types::Context>
-    {
-        super::context_mk_default(m)
-    }
     use super::*;
 
     pub fn add_decl_to_unfold(

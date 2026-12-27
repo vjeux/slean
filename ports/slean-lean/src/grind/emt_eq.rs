@@ -590,7 +590,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
             }
             Some((
                 fvar_id.clone(),
-                crate::meta::meta_tactic::fvar_subst::exports::apply(s.clone(), rhs),
+                crate::meta::meta_tactic::fvar_subst::apply(&s, rhs),
             ))
         };
         // `{}`: the empty association list.
@@ -633,7 +633,7 @@ pub fn detect_generalized_patterns_q(m: &mut MetaM<'_>, ty: Expr) -> Res<Expr> {
         if crate::meta::meta_tactic::fvar_subst::exports::is_empty(&s) {
             return Ok(ty0);
         }
-        let result_type2 = crate::meta::meta_tactic::fvar_subst::exports::apply(s, &result_type);
+        let result_type2 = crate::meta::meta_tactic::fvar_subst::apply(&s, &result_type);
         if slean_leanobj::expr_eq::expr_eqv(&result_type2, &result_type) {
             return Ok(ty0);
         }

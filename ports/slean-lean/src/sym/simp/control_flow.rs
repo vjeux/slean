@@ -70,7 +70,7 @@ fn rfl() -> SResult {
 
 /// `a.betaRev #[x]`.
 fn beta_rev1(a: &Expr, x: Expr) -> Expr {
-    crate::data::vocab::expr2::beta_rev(a.clone(), &LArray::from_vec(vec![x]), false, false)
+    crate::data::vocab::expr2::beta_rev(&a, &LArray::from_vec(vec![x]), false, false)
 }
 
 /// `mkAppS e' a₁ … aₙ` (`mkAppS₃`, `mkAppS₄`).
@@ -391,6 +391,9 @@ pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `simpMatch declName e` (private): a reducible `match` reduced, otherwise its discriminants
 /// simplified.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpMatch", lends = [0], boxed
+)]
 pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> {
     if let Some(e2) = crate::meta::whnf::exports::reduce_rec_matcher_q(meta(d), &e)?
         .get()
@@ -398,7 +401,7 @@ pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> 
     {
         // Iota-reduction may expose kernel `Expr.proj` terms via struct-eta, which the
         // structural simplifier cannot consume directly.
-        let e2 = crate::sym::sym_m::entry_fold_projs(meta(d), e2)?;
+        let e2 = crate::sym::sym_m::fold_projs(meta(d), e2)?;
         let e2 = share(sym(d), e2)?;
         let h = mk_eq_refl(sym(d), e2.clone())?;
         return Ok(SResult::step(e2, h, false, false));
@@ -443,13 +446,4 @@ pub fn simp_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     } else {
         simp_match(d, &decl_name, e)
     }
-}
-
-/// `simpMatch declName e` (the compiled signature's argument forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpMatch",
-    boxed
-)]
-pub fn entry_simp_match(d: &mut SimpM<'_>, decl_name: Name, e: Expr) -> Res<SResult> {
-    simp_match(d, &decl_name, e)
 }

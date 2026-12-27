@@ -83,11 +83,13 @@ pub fn erase(s: &FVarSubst, fvar_id: &FVarId) -> FVarSubst {
 }
 
 /// `s.get fvarId`: the replacement of `fvarId`, itself when it has none.
+#[lean_obj::lean_export("Lean.Meta.FVarSubst.get", lends = [1], boxed)]
 pub fn get(s: &FVarSubst, fvar_id: &FVarId) -> Expr {
     find(s, fvar_id).unwrap_or_else(|| Expr::fvar(fvar_id.clone()))
 }
 
 /// `s.apply e`: every free variable of `e` with an entry replaced by its value.
+#[lean_obj::lean_export("Lean.Meta.FVarSubst.apply", lends = [0], boxed)]
 pub fn apply(s: &FVarSubst, e: &Expr) -> Expr {
     if is_empty(s) || !e.has_fvar() {
         return e.clone();
@@ -192,16 +194,6 @@ pub mod exports {
             Some(e) => lean_types::Option::some(e),
             None => lean_types::Option::none(),
         }
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.FVarSubst.get", boxed)]
-    pub fn get(s: &FVarSubst, fvar_id: FVarId) -> Expr {
-        super::get(s, &fvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.FVarSubst.apply", boxed)]
-    pub fn apply(s: FVarSubst, e: &Expr) -> Expr {
-        super::apply(&s, e)
     }
 
     pub fn domain(s: &FVarSubst) -> List<FVarId> {

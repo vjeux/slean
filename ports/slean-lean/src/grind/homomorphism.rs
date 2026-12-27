@@ -158,6 +158,7 @@ fn is_forbidden(e: &Expr) -> bool {
 
 /// `internalize e parent?`: `e` rewritten by the homomorphism theorems (the result asserted equal
 /// to it), or the predicate theorems fired on it.
+#[lean_obj::lean_export("Lean.Meta.Grind.Homo.internalize", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr>) -> Res<()> {
     if !crate::grind::handles::config(g).hom() {
         return Ok(());
@@ -175,10 +176,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
         use lean_types::lean::meta::tactic::simp::types::ResultApi;
         let (e1, h1) = (p.fst().clone(), p.snd().clone());
         let r = crate::grind::simp::preprocess_impl(g, e1)?;
-        let rp = crate::simp::types::exports::result_get_proof(
-            crate::grind::handles::meta(g),
-            r.clone(),
-        )?;
+        let rp = crate::simp::types::result_get_proof(crate::grind::handles::meta(g), &r)?;
         let h =
             crate::meta::app_builder::exports::mk_eq_trans(crate::grind::handles::meta(g), h1, rp)?;
         let rexpr = r.expr().clone();
@@ -271,12 +269,6 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         SplitSource::input(),
         EMatchDiagSource::other(),
     )
-}
-
-/// `internalize`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Homo.internalize", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_internalize(g: &mut GoalM<'_>, e: Expr, parent: &lean_types::Option<Expr>) -> Res<()> {
-    internalize(g, e, parent)
 }
 
 /// `mkHomoPredInstances e` (`Homo.lean`): the `[grind hom_pred]` theorems of `e`'s head, each
@@ -483,10 +475,10 @@ fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     // `Std.DTreeMap.Internal.Impl.leaf`, the empty tree.
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
-    crate::env::scoped_env_extension::get_state(
+    crate::env::scoped_env_extension::state_ref(
         &inst,
         &ext,
-        crate::core::rt::core_m::CoreOps::env(m),
+        &crate::core::rt::core_m::CoreOps::env(m),
         &async_mode,
     )
 }

@@ -56,7 +56,7 @@ pub fn to_expr(
 ) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
     use crate::data::vocab::expr::mk_const;
     use lean_types::ListApi;
-    let u = crate::meta::dec_level::exports::get_dec_level(m, ty.clone())?;
+    let u = crate::meta::dec_level::get_dec_level(m, &ty)?;
     let us = || lean_types::List::from_vec(vec![u.clone()]);
     static N_LEAF: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
         lean_obj::LeanLazy::new(|| lean_name!("Lean.RArray.leaf"));

@@ -33,18 +33,16 @@ pub fn mk_impossible_neg_type(
 ) -> Res<Prod<Expr, LArray<Name>>> {
     m.with_mvar_context(main_goal, |m| {
         use lean_types::lean::metavar_context::MetavarDeclApi as _;
-        let dummy =
-            crate::tactic::meta::tactic::util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-                m,
-                goal_type,
-                Name::anonymous(),
-            )?;
+        let dummy = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
+            m,
+            goal_type,
+            Name::anonymous(),
+        )?;
         let ExprView::Mvar { mvar_id } = dummy.view() else {
             unreachable!("mkFreshExprSyntheticOpaqueMVar: a metavariable")
         };
-        let reverted =
-            crate::tactic::meta::tactic::revert::exports::revert_all(m, mvar_id.clone())?;
-        let reverted_type = crate::tactic::meta::tactic::util::exports::get_type(m, reverted)?;
+        let reverted = crate::meta::meta_tactic::revert::revert_all(m, &mvar_id)?;
+        let reverted_type = crate::meta::tactic_util::get_type(m, &reverted)?;
         let true_c = Expr::r#const(N_TRUE.get().clone(), List::nil());
         let r =
             crate::meta::closure::exports::mk_value_type_closure(m, reverted_type, true_c, false)?;
@@ -71,7 +69,7 @@ pub fn mk_impossible_neg_type(
                     let false_c = Expr::r#const(N_FALSE.get().clone(), List::nil());
                     crate::env::core_m_ops::mk_arrow(m.inner_mut(), rev_body, false_c)?
                 };
-                crate::meta::binding::exports::mk_forall_fvars(
+                crate::meta::binding::mk_forall_fvars(
                     m,
                     &LArray::from_vec(ms.to_vec()),
                     neg_body,
@@ -87,7 +85,7 @@ pub fn mk_impossible_neg_type(
                 names.push(N_X.get().clone());
                 continue;
             };
-            let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, mvar_id.clone())?;
+            let decl = crate::meta::meta_basic::mvar_id_get_decl(m, &mvar_id)?;
             let n = decl.user_name().clone();
             names.push(
                 if matches!(n.view(), lean_types::init::prelude::NameView::Anonymous) {

@@ -53,6 +53,9 @@ fn levels_of_head(e: &Expr) -> lean_types::List<lean_types::lean::level::Level> 
 
 /// `deltaLHSUntilFix declName declNameNonRec mvarId`: the left side's `declName` and
 /// `declNameNonRec` unfolded.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.deltaLHSUntilFix", lends = [0, 1, 2], boxed
+)]
 pub fn delta_lhs_until_fix(
     m: &mut MetaM<'_>,
     decl_name: &Name,
@@ -60,7 +63,7 @@ pub fn delta_lhs_until_fix(
     mvar_id: &MVarId,
 ) -> Res<MVarId> {
     ::lean_obj::retype_result(with_context(m, mvar_id, |m| {
-        let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             let msg = lean_types::Option::some(of_str("equality expected"));
             return crate::meta::tactic_util::exports::throw_tactic_ex(
@@ -88,12 +91,15 @@ pub fn delta_lhs_until_fix(
             false,
         )?;
         let eq = crate::meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
-        crate::meta::meta_tactic::replace::exports::replace_target_def_eq(m, mvar_id.clone(), eq)
+        crate::meta::meta_tactic::replace::replace_target_def_eq(m, &mvar_id, eq)
     }))
 }
 
 /// `rwFixUnder lhs`: the fixpoint equation of the `Order.fix`/`lfp_monotone` application under
 /// `lhs`'s applications and projections.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixUnder", lends = [0], boxed
+)]
 pub fn rw_fix_under(m: &mut MetaM<'_>, lhs: &Expr) -> Res<Expr> {
     if crate::data::vocab::expr::is_app_of_arity(lhs, ORDER_FIX.get(), Nat::small(4)) {
         return Ok(mk_app_n(
@@ -120,7 +126,7 @@ pub fn rw_fix_under(m: &mut MetaM<'_>, lhs: &Expr) -> Res<Expr> {
         ExprView::Proj { r#struct, .. } => {
             let s = r#struct.clone();
             let st = m.infer_type(s.clone())?;
-            let body = crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(
+            let body = crate::data::vocab::expr_odb::update_proj_bang_impl(
                 lhs.clone(),
                 Expr::bvar(Nat::small(0)),
             );
@@ -140,11 +146,14 @@ pub fn rw_fix_under(m: &mut MetaM<'_>, lhs: &Expr) -> Res<Expr> {
 }
 
 /// `rwFixEq mvarId`: the goal's left side unrolled once with the fixpoint equation.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq", lends = [0], boxed
+)]
 pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
     const DECL: &str =
         "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq";
     with_context(m, mvar_id, |m| {
-        let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return unreachable_at(DECL, "70:41");
         };
@@ -167,38 +176,6 @@ pub fn rw_fix_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `deltaLHSUntilFix declName declNameNonRec mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.deltaLHSUntilFix",
-    boxed
-)]
-pub fn entry_delta_lhs_until_fix(
-    m: &mut MetaM<'_>,
-    decl_name: Name,
-    decl_name_non_rec: Name,
-    mvar_id: MVarId,
-) -> Res<MVarId> {
-    delta_lhs_until_fix(m, &decl_name, &decl_name_non_rec, &mvar_id)
-}
-
-/// `rwFixUnder lhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixUnder",
-    boxed
-)]
-pub fn entry_rw_fix_under(m: &mut MetaM<'_>, lhs: Expr) -> Res<Expr> {
-    rw_fix_under(m, &lhs)
-}
-
-/// `rwFixEq mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.rwFixEq",
-    boxed
-)]
-pub fn entry_rw_fix_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
-    rw_fix_eq(m, &mvar_id)
-}
 
 type PfEqnInfo = lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo;
 type PreDef = lean_types::lean::elab::pre_definition::basic::PreDefinition;
@@ -370,12 +347,11 @@ fn mk_unfold_eq_do_realize(
                 let ty = crate::meta::app_builder::exports::mk_eq(m, lhs, body)?;
                 let goal = m.with_new_mctx_depth(false, |m| {
                     let r = (|| -> Res<Expr> {
-                        let goal =
-                            crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-                                m,
-                                ty.clone(),
-                                Name::anonymous(),
-                            )?;
+                        let goal = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
+                            m,
+                            ty.clone(),
+                            Name::anonymous(),
+                        )?;
                         let mvar_id = crate::data::vocab::expr::mvar_id_bang(&goal);
                         let g = mvar_id.clone();
                         trace_pf(m, || {
@@ -408,13 +384,7 @@ fn mk_unfold_eq_do_realize(
                                             false,
                                         )
                                     },
-                                    &|m| {
-                                        crate::meta::meta_tactic::refl::exports::refl(
-                                            m,
-                                            mvar_id.clone(),
-                                            true,
-                                        )
-                                    },
+                                    &|m| crate::meta::meta_tactic::refl::refl(m, &mvar_id, true),
                                 )
                             },
                         )?;

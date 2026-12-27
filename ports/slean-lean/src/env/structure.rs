@@ -770,7 +770,7 @@ pub mod set_parents {
                         crate::data::vocab::message::message_of_name(n),
                     );
                     let m = MessageData::compose(m, MSG_POST.get().clone());
-                    crate::env::exception::throw_error(
+                    crate::env::exception::throw_with_context(
                         Value::from_obj(inst_monad),
                         MonadError::from_obj(inst_error),
                         m,

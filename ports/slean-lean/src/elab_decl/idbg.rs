@@ -446,7 +446,7 @@ fn io_err(
 ) -> lean_types::lean::exception::Exception {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::ContextApi as _;
-    let msg = crate::data::vocab::message::message_of_format(Format::text(
+    let msg = crate::data::vocab::message::of_format(Format::text(
         slean_init::system::init::system::io_error::to_string(e),
     ));
     lean_types::lean::exception::Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
@@ -525,7 +525,7 @@ pub fn elab_do_idbg(
         let dec = crate::elab_decl::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
         crate::elab_decl::do_::basic::do_elab_to_syntax_r(
             m,
-            crate::data::vocab::message::message_of_format(
+            crate::data::vocab::message::of_format(
                 <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
                     LString::new("idbg body"),
                 ),
@@ -618,17 +618,17 @@ pub fn elab_idbg_core(
     });
     let mut lctx2 = m.inner().ctx().lctx().clone();
     for d in local_decls.iter() {
-        lctx2 = crate::data::vocab::local_context::odb_entries::modify_local_decl(
+        lctx2 = crate::data::vocab::local_context::modify_local_decl(
             lctx2,
-            crate::data::vocab::local_context::fvar_id(d),
-            set_nondep.clone().into_obj(),
+            &crate::data::vocab::local_context::fvar_id(d),
+            &set_nondep.clone().into_obj(),
         );
     }
     let (abstracted_value, abstracted_type) = {
         let ctx = m.inner().ctx().clone().with_lctx(lctx2);
         crate::elab_decl::term::with_meta_ctx(m, &ctx, |m| -> R<(Expr, Expr)> {
             let mm = m.inner_mut();
-            let v = crate::meta::binding::exports::mk_lambda_fvars(
+            let v = crate::meta::binding::mk_lambda_fvars(
                 mm,
                 &LArray::from_vec(local_fvars.clone()),
                 repr_str,
@@ -638,7 +638,7 @@ pub fn elab_idbg_core(
                 true,
                 BinderInfo::Implicit,
             )?;
-            let t = crate::meta::infer_type::exports::infer_type_imp(mm, v.clone())?;
+            let t = crate::meta::infer_type::infer_type_imp(mm, v.clone())?;
             Ok((
                 crate::elab_decl::term::instantiate_mvars(mm, v),
                 crate::elab_decl::term::instantiate_mvars(mm, t),
@@ -678,7 +678,7 @@ pub fn elab_idbg_core(
                 let res = idbg_server(site_sh.get(), json_sh.get().clone()).map_err(|e| {
                     lean_types::lean::exception::Exception::error(
                         core_ref,
-                        crate::data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(slean_init::system::init::system::io_error::to_string(e))),
+                        crate::data::vocab::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(slean_init::system::init::system::io_error::to_string(e))),
                     )
                 })?;
                 if let Some(result) = res.get() {
@@ -740,7 +740,7 @@ pub fn elab_idbg_core(
             let app_body = local_fvars
                 .iter()
                 .fold(f_var.clone(), |f, x| Expr::app(f, x.clone()));
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 m.inner_mut(),
                 &LArray::from_vec(vec![f_var]),
                 app_body,

@@ -232,22 +232,16 @@ pub fn is_non_trivial_is_char_inst(c: &LOption<Prod<Expr, Nat>>) -> bool {
 }
 
 /// `isCutsatType type` (private): cutsat is on (`lia`) and supports `type`, so it handles it.
-fn is_cutsat_type(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.isCutsatType", lends = [0], boxed,
+    red_arg(x0, x3 borrowed, x8 borrowed, void),
+    red_arg_boxed
+)]
+pub fn is_cutsat_type(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
     if config(g).lia() && crate::grind::arith::cutsat::util::is_supported_type(g, ty.clone())? {
         return Ok(true);
     }
     Ok(false)
-}
-
-/// `isCutsatType`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.isCutsatType",
-    boxed,
-    red_arg(x0, x3 borrowed, x8 borrowed, void),
-    red_arg_boxed
-)]
-pub fn entry_is_cutsat_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
-    is_cutsat_type(g, &ty)
 }
 
 /// `getCommRingInst? ringId?` (private).
@@ -1309,7 +1303,7 @@ pub fn mk_nat_module_inst_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOptio
     boxed
 )]
 pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
-    let u = crate::meta::dec_level::exports::get_dec_level(meta(g), ty.clone())?;
+    let u = crate::meta::dec_level::get_dec_level(meta(g), &ty)?;
     let Some(nat_module_inst) = mk_nat_module_inst_q(g, u.clone(), ty.clone())?
         .get()
         .cloned()

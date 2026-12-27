@@ -186,8 +186,7 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     }
 
     fn head_beta(&mut self, e: Term<'a>) -> Term<'a> {
-        self.terms
-            .term(crate::data::vocab::expr2::head_beta(e.0.clone()))
+        self.terms.term(crate::data::vocab::expr2::head_beta(&e.0))
     }
 
     fn whnf(&mut self, e: Term<'a>) -> MetaResult<Term<'a>> {

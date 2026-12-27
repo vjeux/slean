@@ -131,14 +131,14 @@ pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     with_temp_file(t, move |t, _handle, lrat_file| {
         let (g, cfg, types) = (g.clone(), cfg.clone(), types.clone());
         let r: Res<()> = (|| {
-            let ctx = crate::sym::bv_decide::tactic_context::entry_tactic_context_new(
+            let ctx = crate::sym::bv_decide::tactic_context::tactic_context_new(
                 crate::tactic_meta::grind_elab::runtime::term(t),
                 lrat_file,
                 cfg,
                 types,
             )?;
             lift_grind_m(t, move |gm| {
-                crate::sym::bv_decide::main::entry_bv_decide(gm, Target::grind_target(g), ctx)
+                crate::sym::bv_decide::main::bv_decide(gm, Target::grind_target(g), &ctx)
             })?;
             replace_main_goal(t, List::nil())
         })();
@@ -157,7 +157,7 @@ fn lift_io<T>(
         let rf = crate::tactic_meta::grind_elab::runtime::core_ctx(t)
             .r#ref()
             .clone();
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
+        let msg = crate::data::vocab::message::of_format(Format::text(
             slean_init::system::init::system::io_error::to_string(err),
         ));
         lean_types::lean::exception::Exception::error(rf, msg)
@@ -230,18 +230,16 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     )?;
     let types =
         crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
-    let ctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
-        Mode::solve(types),
-        cfg,
-    );
+    let ctx =
+        crate::sym::bv_decide::normalize::basic::pre_process_context_new(&Mode::solve(types), &cfg);
     let state = lift_grind_m(t, move |gm| {
         let s0 = initial_state(Target::grind_target(g));
         let (r, s) = Layer::run(&ctx, s0, gm.reborrow(), |p| {
-            crate::sym::bv_decide::normalize::entry_bv_normalize(&mut p.reborrow())
+            crate::sym::bv_decide::normalize::bv_normalize(&mut p.reborrow())
         });
         r.map(|_| s)
     })?;
-    let mvar_id = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(state.target());
+    let mvar_id = crate::sym::bv_decide::normalize::basic::target_mvar_id(state.target());
     if crate::tactic_meta::grind_elab::rewrite::is_assigned(t, &mvar_id) {
         replace_main_goal(t, List::nil())
     } else {
@@ -277,13 +275,11 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     )?;
     lift_goal_m(t, move |gm| {
         let g = crate::grind::handles::get_goal(gm);
-        let ctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
-            Mode::push(),
-            cfg,
-        );
+        let ctx =
+            crate::sym::bv_decide::normalize::basic::pre_process_context_new(&Mode::push(), &cfg);
         let s0 = initial_state(Target::grind_target(g));
         let (r, state) = Layer::run(&ctx, s0, gm.inner_mut().reborrow(), |p| {
-            crate::sym::bv_decide::normalize::entry_bv_normalize(&mut p.reborrow())
+            crate::sym::bv_decide::normalize::bv_normalize(&mut p.reborrow())
         });
         r?;
         match state.target().view() {

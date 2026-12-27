@@ -32,11 +32,13 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 // Configuration items (Basic.lean: ConfigItem.isAnonymous … ConfigItem.addCompletionInfo)
 
 /// `ConfigItem.isAnonymous item`: no option components left.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.isAnonymous", boxed)]
 pub fn is_anonymous(item: &ConfigItem) -> bool {
     item.option_comps().iter().next().is_none()
 }
 
 /// `ConfigItem.root item`: the first option component, or `.missing`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.root", boxed)]
 pub fn root(item: &ConfigItem) -> Syntax {
     item.option_comps()
         .iter()
@@ -46,6 +48,7 @@ pub fn root(item: &ConfigItem) -> Syntax {
 }
 
 /// `ConfigItem.getRootStr item`: the root's last string component, or `""`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.getRootStr", boxed)]
 pub fn get_root_str(item: &ConfigItem) -> LString {
     match slean_init::core_data::init::prelude::syntax_get_id(&root(item)).view() {
         NameView::Str { str, .. } => str.clone(),
@@ -59,11 +62,13 @@ pub fn prev_root_q(item: &ConfigItem) -> Option<Syntax> {
 }
 
 /// `ConfigItem.prevRoot item`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.prevRoot", boxed)]
 pub fn prev_root(item: &ConfigItem) -> Syntax {
     prev_root_q(item).unwrap_or_else(Syntax::missing)
 }
 
 /// `ConfigItem.getCurrOptionName item`: the remaining components' names, appended.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.getCurrOptionName", lends = [0])]
 pub fn get_curr_option_name(item: &ConfigItem) -> Name {
     item.option_comps()
         .iter()
@@ -76,6 +81,7 @@ pub fn get_curr_option_name(item: &ConfigItem) -> Name {
 }
 
 /// `ConfigItem.shift item`: the first component moved to the front of `prevOptionComps`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.shift")]
 pub fn shift(item: ConfigItem) -> ConfigItem {
     let r = root(&item);
     let tail = match item
@@ -92,6 +98,7 @@ pub fn shift(item: ConfigItem) -> ConfigItem {
 }
 
 /// `ConfigItem.checkNotBool item`.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.checkNotBool", lends = [0], boxed)]
 pub fn check_not_bool(m: &mut TermM<'_>, item: &ConfigItem) -> R<()> {
     if item.bool_q().get().is_some() {
         let msg = cat(vec![
@@ -172,6 +179,7 @@ fn env_contains(m: &TermM<'_>, n: &Name) -> bool {
 }
 
 /// `ConfigItem.addConstInfo item projFn`: hover information for the root (when `projFn` exists).
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.addConstInfo", lends = [1], boxed)]
 pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: &Name) -> R<()> {
     // Held on v4.37 (it reports deprecated fields there): Rust callers reach the compiled original.
     {
@@ -188,6 +196,7 @@ pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: &Name) -> R
 }
 
 /// `ConfigItem.addCompletionInfo item structName`: field completion at the root.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.addCompletionInfo", lends = [1], boxed)]
 pub fn add_completion_info(m: &mut TermM<'_>, item: &ConfigItem, struct_name: &Name) -> R<()> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi as _};
     if info_enabled(m) && env_contains(m, struct_name) {
@@ -279,13 +288,13 @@ pub fn with_whnf<T>(
                 m,
                 id,
                 |m| {
-                    let w = crate::meta::whnf::exports::whnf_imp(m, e.clone())?;
+                    let w = crate::meta::whnf::whnf_imp(m, e.clone())?;
                     f(m, w)
                 },
                 |m, _| {
                     let msg = cat(vec![
                         s("Could not evaluate the expression:"),
-                        crate::data::vocab::message_format::indent_expr_port(e.clone()),
+                        crate::data::vocab::message_format::indent_expr(&e),
                         err_msg,
                     ]);
                     throw_error::<_, lean_obj::Obj>(m, msg)?;
@@ -298,6 +307,7 @@ pub fn with_whnf<T>(
 
 /// `throwUnsupportedExpr` at a monad given by its `MonadExceptOf Exception` instance (Types.lean):
 /// the instance's `throw` applied to the internal exception.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.throwUnsupportedExpr", erased = [0, 1], red_arg(x2))]
 pub fn throw_unsupported_expr_inst(
     inst: lean_types::init::prelude::MonadExceptOf<lean_obj::Obj>,
 ) -> lean_obj::Obj {
@@ -315,19 +325,6 @@ pub fn throw_unsupported_expr_inst(
 pub mod entries {
     use super::*;
 
-    /// `foldConfigM init cfg k onErr` (`[Monad m] [MonadRef m]`).
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.foldConfigM", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
-    pub fn fold_config_m(
-        monad: lean_types::init::prelude::Monad<Obj>,
-        mref: lean_types::init::prelude::MonadRef<Obj>,
-        init: Obj,
-        cfg: Syntax,
-        k: Obj,
-        on_err: Obj,
-    ) -> Obj {
-        super::fold_config_m_generic(&monad, &mref, init, &cfg, &k, &on_err)
-    }
-
     /// `foldConfigsM init cfgs k onErr` (`[Monad m] [MonadRef m]`).
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.foldConfigsM", erased = [0, 1], red_arg(x2, x3, x4, x5, x6, x7))]
     pub fn fold_configs_m(
@@ -343,50 +340,10 @@ pub mod entries {
     }
     use lean_obj::Obj;
 
-    /// `ConfigEval.throwUnsupportedExpr`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.throwUnsupportedExpr", erased = [0, 1], red_arg(x2))]
-    pub fn throw_unsupported_expr(inst: lean_types::init::prelude::MonadExceptOf<Obj>) -> Obj {
-        super::throw_unsupported_expr_inst(inst)
-    }
-    /// `ConfigItem.isAnonymous`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.isAnonymous", boxed)]
-    pub fn is_anonymous(item: &ConfigItem) -> bool {
-        super::is_anonymous(item)
-    }
-    /// `ConfigItem.root`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.root", boxed)]
-    pub fn root(item: &ConfigItem) -> Syntax {
-        super::root(item)
-    }
-    /// `ConfigItem.getRootStr`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.getRootStr", boxed)]
-    pub fn get_root_str(item: &ConfigItem) -> LString {
-        super::get_root_str(item)
-    }
     /// `ConfigItem.prevRoot?`.
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.prevRoot?", boxed)]
     pub fn prev_root_q(item: &ConfigItem) -> lean_types::Option<Syntax> {
         lean_types::Option::from_option(super::prev_root_q(item))
-    }
-    /// `ConfigItem.prevRoot`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.prevRoot", boxed)]
-    pub fn prev_root(item: &ConfigItem) -> Syntax {
-        super::prev_root(item)
-    }
-    /// `ConfigItem.getCurrOptionName`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.getCurrOptionName")]
-    pub fn get_curr_option_name(item: ConfigItem) -> Name {
-        super::get_curr_option_name(&item)
-    }
-    /// `ConfigItem.shift`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.shift")]
-    pub fn shift(item: ConfigItem) -> ConfigItem {
-        super::shift(item)
-    }
-    /// `ConfigItem.checkNotBool`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.checkNotBool", boxed)]
-    pub fn check_not_bool(m: &mut TermM<'_>, item: ConfigItem) -> R<()> {
-        super::check_not_bool(m, &item)
     }
     /// `ConfigItem.throwInvalidOption`.
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.throwInvalidOption", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
@@ -405,16 +362,6 @@ pub mod entries {
         struct_name: lean_types::Option<Name>,
     ) -> R<Obj> {
         super::throw_cannot_set_option(m, &item, struct_name.get())
-    }
-    /// `ConfigItem.addConstInfo`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.addConstInfo", boxed)]
-    pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: Name) -> R<()> {
-        super::add_const_info(m, item, &proj_fn)
-    }
-    /// `ConfigItem.addCompletionInfo`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.ConfigItem.addCompletionInfo", boxed)]
-    pub fn add_completion_info(m: &mut TermM<'_>, item: &ConfigItem, struct_name: Name) -> R<()> {
-        super::add_completion_info(m, item, &struct_name)
     }
     /// `stripParens` (private).
     #[lean_obj::lean_export(
@@ -585,6 +532,7 @@ pub fn fold_config(
 /// `foldConfigM init cfg k onErr` at a generic monad (`[Monad m] [MonadRef m]`): the same
 /// interpretation as [`fold_config`], building the action through the dictionaries (`k` and
 /// `onErr` are the caller's closures, `onErr` under `withRef cfg`).
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.foldConfigM", erased = [0, 1], lends = [2, 3, 5, 6, 7], red_arg(x2, x3, x4, x5, x6, x7))]
 pub fn fold_config_m_generic(
     monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
     mref: &lean_types::init::prelude::MonadRef<lean_obj::Obj>,
@@ -969,7 +917,7 @@ pub fn eval_expr_with_elab(
             }
             let msg = cat(vec![
                 s("Expression contains `sorry`:"),
-                crate::data::vocab::message_format::indent_expr_port(e.clone()),
+                crate::data::vocab::message_format::indent_expr(&e),
             ]);
             return throw_error(m, msg);
         }
@@ -1003,7 +951,7 @@ pub fn eval_expr_with_elab(
                 };
                 let msg = cat(vec![
                     s("Could not evaluate the expression"),
-                    crate::data::vocab::message_format::indent_expr_port(e2),
+                    crate::data::vocab::message_format::indent_expr(&e2),
                     extra,
                 ]);
                 throw_error(m, msg)

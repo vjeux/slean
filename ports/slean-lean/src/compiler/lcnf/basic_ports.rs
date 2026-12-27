@@ -19,8 +19,6 @@ pub mod entries {
     use lean_types::prelude::*;
     use slean_rt::containers::key::Key;
 
-    use crate::compiler::lcnf::basic::FVarIdHashSet;
-
     /// The `default` of a derived `Inhabited` instance (Lean represents `Inhabited` by its field).
     fn inhabited<T: lean_obj::Value>(inst: Obj) -> T {
         T::from_obj(inst)
@@ -923,12 +921,6 @@ pub mod entries {
         }
         Ok(decl_inlineable(pu, &d)
             || crate::compiler_ir::compiler::specialize::has_specialize_attribute(env, name))
-    }
-
-    /// `collectType` (lines 1118–1129).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType")]
-    pub fn collect_type(e: Expr, s: FVarIdHashSet) -> FVarIdHashSet {
-        crate::compiler::lcnf::basic::collect_type(&e, s)
     }
 
     /// `.const n []` for a constant name of one string component: the module's closed term.

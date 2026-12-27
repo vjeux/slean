@@ -34,6 +34,7 @@ pub fn mk_rec_on_via_cases_on_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option
 }
 
 /// `mkRecOn n`: declares `n.recOn`.
+#[lean_obj::lean_export("Lean.mkRecOn", lends = [0], boxed)]
 pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
     let rec_name = crate::data::vocab::declaration::mk_rec_name(n.clone());
     let c = crate::core::rt::monad_env::get_const_info(m, (&rec_name).clone())?;
@@ -97,10 +98,5 @@ pub mod exports {
         Ok(lean_types::Option::from_option(
             super::mk_rec_on_via_cases_on_q(m, &decl_name)?,
         ))
-    }
-
-    #[lean_obj::lean_export("Lean.mkRecOn", boxed)]
-    pub fn mk_rec_on(m: &mut MetaM<'_>, n: Name) -> R<()> {
-        super::mk_rec_on(m, &n)
     }
 }

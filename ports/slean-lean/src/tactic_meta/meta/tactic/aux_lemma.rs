@@ -71,6 +71,7 @@ fn cached(s: &AuxLemmas, key: &AuxLemmaKey, level_params: &List<Name>) -> Option
 
 /// `mkAuxLemma levelParams type value kind? cache inferRfl forceExpose defeq`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.mkAuxLemma", boxed)]
 pub fn mk_aux_lemma(
     m: &mut MetaM<'_>,
     level_params: List<Name>,
@@ -191,35 +192,4 @@ pub fn mk_aux_lemma(
         )
     });
     Ok(aux_name)
-}
-
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Meta.mkAuxLemma", boxed)]
-    pub fn mk_aux_lemma(
-        m: &mut MetaM<'_>,
-        level_params: List<Name>,
-        ty: Expr,
-        value: Expr,
-        kind_q: LOption<Name>,
-        cache: bool,
-        infer_rfl: bool,
-        force_expose: bool,
-        defeq: bool,
-    ) -> Res<Name> {
-        super::mk_aux_lemma(
-            m,
-            level_params,
-            ty,
-            value,
-            kind_q,
-            cache,
-            infer_rfl,
-            force_expose,
-            defeq,
-        )
-    }
 }

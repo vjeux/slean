@@ -32,18 +32,15 @@ fn of_data_value(v: &DataValue) -> Option<LeanOptionValue> {
 pub fn of_data_value_q(v: DataValue) -> LOption<LeanOptionValue> {
     LOption::from_option(of_data_value(&v))
 }
-fn to_data_value_u(v: &LeanOptionValue) -> DataValue {
+/// `LeanOptionValue.toDataValue v`.
+#[lean_obj::lean_export("Lean.LeanOptionValue.toDataValue", lends = [0])]
+pub fn to_data_value(v: &LeanOptionValue) -> DataValue {
     match v.view() {
         LeanOptionValueView::OfString { s } => DataValue::of_string(s.clone()),
         LeanOptionValueView::OfBool { b } => DataValue::of_bool(b),
         LeanOptionValueView::OfNat { n } => DataValue::of_nat(n.clone()),
         _ => unreachable!("LeanOptionValue has three constructors"),
     }
-}
-/// `LeanOptionValue.toDataValue v`.
-#[lean_obj::lean_export("Lean.LeanOptionValue.toDataValue")]
-pub fn to_data_value(v: LeanOptionValue) -> DataValue {
-    to_data_value_u(&v)
 }
 fn cli_flag_value(v: &LeanOptionValue) -> String {
     match v.view() {
@@ -99,7 +96,7 @@ pub fn append_array(this: LeanOptions, new: &LArray<LeanOption>) -> LeanOptions 
 #[lean_obj::lean_export("Lean.LeanOptions.toOptions")]
 pub fn to_options(o: LeanOptions) -> Options {
     values(&o).foldl(options_empty(), |opts, k, v| {
-        options_insert(opts, k.clone(), to_data_value_u(v))
+        options_insert(opts, k.clone(), to_data_value(v))
     })
 }
 /// `LeanOptions.fromOptions? o`: `none` if a value is not a string, Boolean or natural number.

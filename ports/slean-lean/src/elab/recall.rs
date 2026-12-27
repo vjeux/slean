@@ -275,11 +275,7 @@ fn check_recalled_value(
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
     let info_ty = crate::data::vocab::declaration::ci_type(info);
     let new_ty = crate::data::vocab::declaration::ci_type(new_info);
-    let new_type = crate::meta::level_params::exports::instantiate_level_params(
-        &new_ty,
-        ps.clone(),
-        mvs.clone(),
-    );
+    let new_type = crate::meta::level_params::instantiate(&new_ty, ps.clone(), mvs.clone());
     if !crate::meta::basic_misc::exports::is_def_eq(tm.inner_mut(), info_ty.clone(), new_type)? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),
@@ -307,7 +303,7 @@ fn check_recalled_value(
             ),
         ),
     };
-    let new_val = crate::meta::level_params::exports::instantiate_level_params(&new_val, ps, mvs);
+    let new_val = crate::meta::level_params::instantiate(&new_val, ps, mvs);
     if !crate::meta::basic_misc::exports::is_def_eq(
         tm.inner_mut(),
         info_val.clone(),
@@ -319,15 +315,15 @@ fn check_recalled_value(
                     MessageData::compose(
                         MessageData::compose(
                             text("value mismatch"),
-                            crate::data::vocab::message_format::indent_expr_port(decl_const),
+                            crate::data::vocab::message_format::indent_expr(&decl_const),
                         ),
                         text("\nhas value"),
                     ),
-                    crate::data::vocab::message_format::indent_expr_port(new_val),
+                    crate::data::vocab::message_format::indent_expr(&new_val),
                 ),
                 text("\nbut is expected to have value"),
             ),
-            crate::data::vocab::message_format::indent_expr_port(info_val),
+            crate::data::vocab::message_format::indent_expr(&info_val),
         );
         let val = val.clone();
         crate::elab::term::term_elab_m::with_ref(tm, &val, |tm| {
@@ -380,7 +376,7 @@ fn check_recalled_type(
     let ps = crate::data::vocab::declaration::level_params(info);
     let mvs = fresh_level_mvars(tm.inner_mut(), &ps);
     let info_ty = crate::data::vocab::declaration::ci_type(info);
-    let info_type = crate::meta::level_params::exports::instantiate_level_params(&info_ty, ps, mvs);
+    let info_type = crate::meta::level_params::instantiate(&info_ty, ps, mvs);
     if !crate::meta::basic_misc::exports::is_def_eq(tm.inner_mut(), info_type, ty.clone())? {
         suggest_and_throw_mismatch(
             tm.inner_mut(),

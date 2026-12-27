@@ -106,6 +106,7 @@ pub fn get_fun_names_to_match(alts: &List<Alt>) -> Vec<TSyntax> {
 }
 
 /// `shouldSaveActual alts`: whether an alternative's next pattern variable is not `_`.
+#[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.shouldSaveActual", boxed)]
 pub fn should_save_actual(alts: &List<Alt>) -> bool {
     alts.iter()
         .any(|alt| alt.pvars().iter().next().is_some_and(|p| p.get().is_some()))
@@ -524,12 +525,6 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.getFunNamesToMatch", boxed)]
     pub fn get_fun_names_to_match(alts: &List<Alt>) -> List<TSyntax> {
         List::from_vec(super::get_fun_names_to_match(alts))
-    }
-
-    /// `shouldSaveActual`.
-    #[lean_obj::lean_export("Lean.Elab.Term.MatchExpr.shouldSaveActual", boxed)]
-    pub fn should_save_actual(alts: &List<Alt>) -> bool {
-        super::should_save_actual(alts)
     }
 
     /// `getAltFor?`.

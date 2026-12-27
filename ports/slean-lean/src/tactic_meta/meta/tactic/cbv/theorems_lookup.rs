@@ -120,10 +120,7 @@ pub fn get_match_theorems(m: &mut MetaM<'_>, matcher_name: &Name) -> MetaResult<
     if let Some(thms) = matches.find(matcher_name) {
         return Ok(thms.clone());
     }
-    let eqns = crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
-        m,
-        matcher_name.clone(),
-    )?;
+    let eqns = crate::meta_match::match_::match_eqs::get_equations_for_impl(m, &matcher_name)?;
     let mut ts = Vec::with_capacity(eqns.eqn_names().len());
     for n in eqns.eqn_names().iter() {
         ts.push(mk_theorem_from_decl(m, n)?);

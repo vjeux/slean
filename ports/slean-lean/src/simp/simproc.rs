@@ -233,6 +233,7 @@ fn name_set(o: &Obj) -> PersistentHashSet<Name> {
 }
 
 /// `Simprocs.erase s declName`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.erase", lends = [1])]
 pub fn simprocs_erase(s: Simprocs, decl_name: &Name) -> Simprocs {
     let erased = name_set(s.erased()).insert(decl_name.clone());
     let names = name_set(s.simproc_names()).erase(decl_name);
@@ -269,6 +270,7 @@ fn scoped_state(
 }
 
 /// `simpAttrNameToSimprocAttrName attrName`.
+#[lean_obj::lean_export("Lean.Meta.Simp.simpAttrNameToSimprocAttrName")]
 pub fn simp_attr_name_to_simproc_attr_name(attr_name: Name) -> Name {
     names! {
         N_SIMP = "simp";
@@ -318,10 +320,6 @@ pub mod exports {
 
     // The simproc sets' accessors.
 
-    #[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.erase")]
-    pub fn simprocs_erase(s: super::Simprocs, decl_name: Name) -> super::Simprocs {
-        super::simprocs_erase(s, &decl_name)
-    }
     pub fn simprocs_array_erase(
         ss: LArray<super::Simprocs>,
         decl_name: Name,
@@ -353,10 +351,6 @@ pub mod exports {
     ) -> R<super::Simprocs> {
         use crate::core::rt::core_m::CoreOps as _;
         Ok(super::scoped_state(ext, m.env()))
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.simpAttrNameToSimprocAttrName")]
-    pub fn simp_attr_name_to_simproc_attr_name(attr_name: Name) -> Name {
-        super::simp_attr_name_to_simproc_attr_name(attr_name)
     }
     pub fn is_builtin_simproc(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
@@ -879,7 +873,7 @@ pub fn simprocs_add(
             } else {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let r = c.ctx().r#ref().clone();
-                let msg = crate::data::vocab::message::message_of_format(Format::text(
+                let msg = crate::data::vocab::message::of_format(Format::text(
                     slean_init::system::init::system::io_error::to_string(err),
                 ));
                 return Err(lean_types::lean::exception::Exception::error(r, msg));
@@ -903,7 +897,7 @@ pub fn simprocs_add(
 pub fn simprocs_empty() -> Simprocs {
     let empty_tree = || {
         lean_obj::retype::<_, lean_types::lean::meta::discr_tree::types::DiscrTree<SimprocEntry>>(
-            crate::meta::discr_tree::basic::exports::empty(),
+            crate::meta::discr_tree::basic::empty(),
         )
     };
     let empty_set = || PersistentHashSet::<Name>::empty().into_obj();
@@ -954,14 +948,13 @@ pub fn get_simproc_extension_core_q(
 
 /// `getSimprocExtension? name`: the extension of a simproc attribute name, or of the simproc
 /// attribute a `simp` attribute name implies.
+#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocExtension?", io, lends = [0], boxed)]
 pub fn get_simproc_extension_q(n: &Name) -> IoRes<lean_types::Option<SimprocExtension>> {
     let r = get_simproc_extension_core_q(n)?;
     if r.get().is_some() {
         return Ok(r);
     }
-    get_simproc_extension_core_q(
-        &crate::simp::simproc::exports::simp_attr_name_to_simproc_attr_name(n.clone()),
-    )
+    get_simproc_extension_core_q(&simp_attr_name_to_simproc_attr_name(n.clone()))
 }
 
 /// The export of `getSimprocDeclKeys?` (the name owned).
@@ -970,12 +963,6 @@ pub fn entry_get_simproc_decl_keys_q(
     decl_name: Name,
 ) -> R<lean_types::Option<LArray<lean_types::lean::meta::discr_tree::types::Key>>> {
     get_simproc_decl_keys_q(c, &decl_name)
-}
-
-/// The export of `getSimprocExtension?` (the name owned).
-#[lean_obj::lean_export("Lean.Meta.Simp.getSimprocExtension?", io, boxed)]
-pub fn entry_get_simproc_extension_q(n: Name) -> IoRes<lean_types::Option<SimprocExtension>> {
-    get_simproc_extension_q(&n)
 }
 
 names! {
@@ -1007,11 +994,8 @@ fn ext_state(
     .async_mode()
     .clone();
     let inst = lean_types::init::prelude::Inhabited::mk(simprocs_empty().into_obj());
-    Value::from_obj(crate::env::scoped_env_extension::get_state(
-        &inst,
-        e,
-        env.clone(),
-        &mode,
+    Value::from_obj(crate::env::scoped_env_extension::state_ref(
+        &inst, e, &env, &mode,
     ))
 }
 
@@ -1075,7 +1059,7 @@ pub fn add_simproc_attr_core(
         Err(err) => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             let r = c.ctx().r#ref().clone();
-            let msg = crate::data::vocab::message::message_of_format(Format::text(
+            let msg = crate::data::vocab::message::of_format(Format::text(
                 slean_init::system::init::system::io_error::to_string(err),
             ));
             return Err(lean_types::lean::exception::Exception::error(r, msg));

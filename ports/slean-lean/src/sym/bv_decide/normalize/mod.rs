@@ -100,6 +100,7 @@ pub fn with_caches<R>(
 
 /// `bvNormalize`: the hypotheses collected from the target run through the preprocessing
 /// pipeline; `true` when a pass closed the goal.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize", boxed)]
 pub fn bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
     crate::core::rt::trace::with_trace_node(
         m,
@@ -119,6 +120,10 @@ pub fn bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
 
 /// `bvNormalize.runPipeline`: every pass on the hypotheses collected from the target; `true` when
 /// a pass closed the goal.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline",
+    boxed
+)]
 pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
     crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
         crate::core::rt::message::of_str("Running preprocessing pipeline")
@@ -164,21 +169,6 @@ pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.passPipeline", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_pass_pipeline(m: &mut PreProcessM<'_>) -> Res<lean_types::List<Pass>> {
     Ok(pass_pipeline(m))
-}
-
-/// `bvNormalize`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize", boxed)]
-pub fn entry_bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
-    bv_normalize(m)
-}
-
-/// `bvNormalize.runPipeline`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline",
-    boxed
-)]
-pub fn entry_run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
-    run_pipeline(m)
 }
 
 /// `withCaches x`.

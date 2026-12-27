@@ -128,6 +128,7 @@ fn with_mvar_context<R>(
 
 /// `rule.apply mvarId`: `mvarId` closed by the rule when its type unifies with the rule's
 /// pattern, the new goals returned.
+#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.apply", lends = [0, 1], boxed)]
 pub fn backward_rule_apply(
     s: &mut SymM<'_>,
     mvar_id: &MVarId,
@@ -172,6 +173,7 @@ pub fn backward_rule_apply(
 }
 
 /// `rule.apply' mvarId`: `apply`, failing with an error when the rule does not apply.
+#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.apply'", lends = [0, 1], boxed)]
 pub fn backward_rule_apply_prime(
     s: &mut SymM<'_>,
     mvar_id: &MVarId,
@@ -203,26 +205,6 @@ pub fn entry_mk_result_pos(pattern: Pattern) -> lean_types::List<Nat> {
         l = lean_types::List::cons(Nat::from_u64(i as u64), l);
     }
     l
-}
-
-/// `rule.apply mvarId`.
-#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.apply", boxed)]
-pub fn entry_backward_rule_apply(
-    s: &mut SymM<'_>,
-    mvar_id: MVarId,
-    rule: BackwardRule,
-) -> Res<ApplyResult> {
-    backward_rule_apply(s, &mvar_id, &rule)
-}
-
-/// `rule.apply' mvarId`.
-#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.apply'", boxed)]
-pub fn entry_backward_rule_apply_prime(
-    s: &mut SymM<'_>,
-    mvar_id: MVarId,
-    rule: BackwardRule,
-) -> Res<lean_types::List<MVarId>> {
-    backward_rule_apply_prime(s, &mvar_id, &rule)
 }
 
 /// `num?` as the binder bound `mkPatternFrom*` take (a bound past `usize` binds everything).

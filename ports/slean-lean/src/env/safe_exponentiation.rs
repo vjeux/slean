@@ -45,7 +45,7 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
                 "exponent {n} does not fit in 32 bits, exponentiation operation was not evaluated"
             )
         };
-        let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(&s)));
+        let msg = crate::data::vocab::message::of_format(Format::text(LString::new(&s)));
         crate::core::rt::log::log_warning(m, msg)?;
     }
     Ok(false)
