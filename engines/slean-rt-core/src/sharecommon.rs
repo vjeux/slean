@@ -278,6 +278,7 @@ impl ShareCommonFn {
     /// `a` is a live array object reached from the argument being shared (borrowed).
     unsafe fn visit_array(&mut self, a: b_lean_obj_arg) {
         unsafe {
+            crate::object::with_entries(a);
             self.children.clear();
             let sz = lean_array_size(a);
             let mut missing = false;
@@ -551,6 +552,7 @@ impl ShareCommonQuick {
                 return Some(r);
             }
             let (children, count) = if tag == LeanArray {
+                crate::object::with_entries(a);
                 (lean_array_cptr(a), lean_array_size(a))
             } else {
                 (lean_ctor_obj_cptr(a), crate::object::own_fields(a) as usize)

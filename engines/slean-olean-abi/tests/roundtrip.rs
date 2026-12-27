@@ -434,7 +434,7 @@ fn objects_in_memory_in_pieces_are_the_same_file() {
         // it is for all threads
         type Waits = Vec<(usize, Option<std::thread::ThreadId>)>;
         static WAITS: std::sync::Mutex<Waits> = std::sync::Mutex::new(Vec::new());
-        slean_olean_abi::live::set_empty_array_hook(|addr| {
+        slean_rt::object::set_entries_of(|addr| {
             let mut waits = WAITS.lock().unwrap();
             for (_, asked_by) in waits.iter_mut().filter(|w| w.0 == addr) {
                 *asked_by = Some(std::thread::current().id());
