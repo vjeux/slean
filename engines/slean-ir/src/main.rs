@@ -191,7 +191,7 @@ fn lower(args: &[String]) -> Result<(), String> {
             })
         };
         let all: Vec<_> = (2..=4).flat_map(of_shape).collect();
-        watch(&all, |_, _| ());
+        watch(&all, |_, _, _| ());
     }
     if ["jit", "quick", "told"].contains(&path.as_str()) {
         let mut n = 0;
