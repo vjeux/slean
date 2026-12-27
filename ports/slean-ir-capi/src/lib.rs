@@ -11,6 +11,7 @@
 //! raw boundary with the interpreter core (the entry points' arguments and results, closure
 //! contexts and stub declarations) is the few audited blocks left.
 pub mod dynlib;
+mod runtime;
 
 use slean_base::code_exts::CodeExt;
 use slean_base::sync::{Arc, OnceLock, RwLock};
@@ -2524,9 +2525,9 @@ fn init() {
 /// spec 004 FR36: registers what slean-ir asks of these entry points, which live in this crate so
 /// that slean-ir never depends on the Lean crate (slean-frontend's `set_up` calls this before any Lean code
 /// runs): the setup a stub closure over one of Lean's
-/// environments runs first when no entry point did yet (spec 015 FR28), and whether the executable's own symbol table,
-/// or a native object's (spec 015 FR65), surely lacks a symbol (lean-obj's `dynsym`).
+/// environments runs first when no entry point did yet (spec 015 FR28).
 pub fn install() {
+    abi::give_the_runtime(runtime::RUNTIME);
     interp::set_lean_env_factory_init(init);
     // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
     slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);

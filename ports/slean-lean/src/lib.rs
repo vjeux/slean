@@ -55,18 +55,19 @@ pub mod tactic;
 pub mod tactic_do;
 pub mod tactic_meta;
 
-/// Every port's exported symbols, referenced from the binary so the linker keeps them (with them,
-/// their Rust entries for `import!` sites: static link-section data, spec 016), and the
-/// start-up registration that must run before Lean's initializers: the configuration engine of
+/// The start-up registration that must run before Lean's initializers: the configuration engine of
 /// the `declare_config_elab` ports, before `Lean.Elab.ConfigEval.Types`' initializer port (the
-/// other registration) runs. One call per binary: the ported crates are one crate (spec 002 FR32),
+/// other registration) runs.
+pub fn install() {
+    crate::core::config_elab::register(crate::elab::config_eval::engine::elab_config_plain);
+}
+
+/// Every port's exported symbols, referenced from the binary so the linker keeps them (with them,
+/// their Rust entries for `import!` sites: static link-section data, spec 016). One call per binary: the ported crates are one crate (spec 002 FR32),
 /// whose 20 former crates' `entry_points()` each called this crate's whole list (and registered
 /// its 17,000 slots again) after the merge.
 pub fn entry_points() -> Vec<*const ()> {
-    crate::core::config_elab::register(crate::elab::config_eval::engine::elab_config_plain);
-    let mut v = crate::module_init::entry_points();
-    v.extend(crate::meta::level_params::hook_entries::entry_points());
-    v
+    crate::module_init::entry_points()
 }
 
 pub mod lean_globals;

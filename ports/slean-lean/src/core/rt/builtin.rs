@@ -1,4 +1,4 @@
-//! spec 002 FR19: performs a registration of the builtin registry (lean-obj's `builtin`, filled by
+//! spec 002 FR19: performs a registration of a builtin attribute (lean-obj's `builtin`, defined by
 //! `#[builtin_term_elab]`, `#[builtin_tactic]`, `#[builtin_doc]` and the like) when a module's
 //! `init!` step reaches it, in place of the original's `_regBuiltin…` init entry.
 
@@ -6,7 +6,7 @@ use crate::elab::term::term_elab_m::{DirectElab, DirectTermElab};
 use crate::env::declaration_range::add_builtin_declaration_ranges;
 use crate::env::keyed_decls_attribute::add_builtin;
 use crate::parser::safe::doc_extension::rest::add_builtin_doc_string;
-use lean_obj::builtin::{BuiltinData, BuiltinEntry, BuiltinPos, BuiltinTable};
+use lean_obj::builtin::{BuiltinData, BuiltinEntry, BuiltinPos, BuiltinTable, Declared};
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::lean::data::declaration_range::{
     DeclarationRange, DeclarationRangeApi, DeclarationRanges, DeclarationRangesApi,
@@ -91,7 +91,7 @@ fn shared<T: Value>(v: T) -> T {
     lean_obj::Shared::new(v).into_inner()
 }
 
-/// A simproc key of the registry's form (lean-obj's `BuiltinData::SimprocDecl`) as a
+/// A simproc's key as its registration has it (lean-obj's `BuiltinData::SimprocDecl`) as a
 /// `DiscrTree.Key`.
 fn simproc_key(k: &str) -> lean_types::lean::meta::discr_tree::types::Key {
     use lean_types::lean::expr::{Literal, LiteralApi as _};
@@ -229,22 +229,25 @@ fn direct_term_elab_for(decl: &str) -> Option<DirectTermElab> {
     })
 }
 
+/// The built-in simprocs that are registered, as their modules are initialized: each declaration and its function.
+static SIMPROCS: slean_base::sync::Mutex<Vec<(&str, Declared)>> =
+    slean_base::sync::Mutex::new(Vec::new());
+
+/// [`SIMPROCS`].
+pub(crate) fn simprocs() -> impl Iterator<Item = (&'static str, Declared)> {
+    SIMPROCS.lock().unwrap().clone().into_iter()
+}
+
 /// Performs the entry's registration (`Err`: the `IO.Error`).
-pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
+pub fn run(e: &'static BuiltinEntry) -> Result<(), Obj> {
     let decl = shared(lean_types::names::printed(e.decl));
     let r = match &e.data {
         BuiltinData::Keyed {
             table: t,
             key,
-            boxed,
-            arity,
+            value,
         } => {
-            // Arity 0: a descriptor table's value, the declaration's constant (its global).
-            let value = if *arity == 0 {
-                shared(lean_obj::builtin::decl_global(boxed))
-            } else {
-                shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
-            };
+            let value = shared(value.value());
             if matches!(t, BuiltinTable::TermElab)
                 && let Some(f) = direct_elab_for(e.decl)
             {
@@ -272,11 +275,11 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
         BuiltinData::SimprocDecl {
             dsimproc,
             keys,
-            boxed,
-            arity,
+            value,
         } => {
+            SIMPROCS.lock().unwrap().push((e.decl, *value));
             let keys = simproc_keys(keys);
-            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            let proc = shared(value.value());
             if *dsimproc {
                 crate::simp::simproc::register_builtin_dsimproc(decl, keys, proc).map(drop)
             } else {
@@ -287,11 +290,10 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             seval,
             post,
             dsimproc,
-            boxed,
-            arity,
+            value,
         } => {
             use lean_types::init::core::{Sum, SumApi as _};
-            let f = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            let f = shared(value.value());
             let proc = shared(if *dsimproc { Sum::inr(f) } else { Sum::inl(f) });
             if *seval {
                 crate::simp::simproc::add_seval_proc_builtin_attr(decl, *post, proc).map(drop)
@@ -299,17 +301,13 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 crate::simp::simproc::add_simproc_builtin_attr(decl, *post, proc).map(drop)
             }
         }
-        BuiltinData::CbvSimprocDecl { keys, boxed, arity } => {
+        BuiltinData::CbvSimprocDecl { keys, value } => {
             let keys = simproc_keys(keys);
-            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            let proc = shared(value.value());
             crate::tactic_meta::meta::tactic::cbv::cbv_simproc::exports::register_builtin_cbv_simproc(decl, keys, proc).map(drop)
         }
-        BuiltinData::CbvSimprocAttr {
-            phase,
-            boxed,
-            arity,
-        } => {
-            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+        BuiltinData::CbvSimprocAttr { phase, value } => {
+            let proc = shared(value.value());
             crate::tactic_meta::meta::tactic::cbv::cbv_simproc::exports::add_cbv_simproc_builtin_attr(
                 decl,
                 lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase::from_repr(*phase),
@@ -317,15 +315,10 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             )
             .map(drop)
         }
-        BuiltinData::GrindPropagator {
-            up,
-            key,
-            boxed,
-            arity,
-        } => {
+        BuiltinData::GrindPropagator { up, key, value } => {
             // Lean's key is the function symbol the propagator handles, not its own name.
             let key = shared(lean_types::names::printed(key));
-            let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            let proc = shared(value.value());
             if *up {
                 crate::grind::propagator_attr::register_builtin_upward_propagator(key, proc)
                     .map(drop)
@@ -337,12 +330,12 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
         BuiltinData::Parser {
             category,
             leading,
-            global,
+            value,
             prio,
         } => {
             use lean_types::lean::parser::types::Parser;
-            // The parser constant: its global, which the module's initializer set.
-            let p = Parser::from_obj(lean_obj::builtin::decl_global(global));
+            // The parser constant, which the module's initializer set.
+            let p = Parser::from_obj(value.value());
             let cat = shared(lean_types::names::printed(category));
             let prio = lean_obj::Nat::from_u64(u64::from(*prio));
             if *leading {
@@ -360,25 +353,18 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
         BuiltinData::Call {
             registrar,
             names,
-            boxed,
-            arity,
+            value: declared,
             wrap,
-            wrap_arity,
         } => {
             use lean_obj::Value as _;
             let n = |i: usize| shared(lean_types::names::printed(names[i]));
-            // The declaration's value: its constant (arity 0) or its closure, in its wrapper's
-            // closure when it has one (`SimpleHandler.toHandler D`).
+            // The declaration's value, in its wrapper's closure when it has one (`SimpleHandler.toHandler D`).
             let value = || {
-                let v = if *arity == 0 {
-                    shared(lean_obj::builtin::decl_global(boxed))
-                } else {
-                    shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
-                };
-                if wrap.is_empty() {
-                    v
-                } else {
-                    shared(lean_obj::builtin::decl_pap(wrap, *wrap_arity, vec![v])).into_obj()
+                let declared = declared.expect("a registrar that takes a value is given one");
+                let v = shared(declared.value());
+                match wrap {
+                    None => v,
+                    Some(wrap) => shared(wrap.closure_with(vec![v])).into_obj(),
                 }
             };
             match *registrar {

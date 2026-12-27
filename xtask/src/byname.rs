@@ -4,17 +4,12 @@
 //! FR37; the coordinator, Dec 12: one exhaustive list of the calls from the all-Rust binary into
 //! compiled Lean, "stop the whack-a-mole").
 //!
-//! Two kinds of sites:
-//! - direct calls of a by-name API in hand-written code: `dlsym`, `dlopen`, lean-obj's
-//!   `dynsym::{lookup, find, dlsym_addr}`, slean-leanobj's `port::{resolve,
-//!   register_init_constant, local_symbols}`, slean-ir's
-//!   `lookup_symbol`, and the builtin attributes' registrations. A site whose name argument is a
+//! The sites are direct calls of a by-name API in hand-written code: `dlsym`, `dlopen`, slean-leanobj's `port::{register_init_constant,
+//!   local_symbols}`, slean-ir's `lookup_symbol`. (What a module's initializer does stands in its table by addresses: spec 002 FR19, FR22.)
+//!   A site whose name argument is a
 //!   literal is enumerated; one whose name is computed is listed apart, with its expression,
 //!   unless it is a reviewed site of [`DYNAMIC`] (the wrappers whose names come from their
 //!   callers, the IR interpreter and JIT, user dynlibs);
-//! - the names the glue passes to those APIs, read from the module-initializer tables (spec 016
-//!   FR67, [`scan_module_init`]): each init step's function and each builtin step's registration
-//!   (`resolve`).
 //!
 //! The templates the APIs are called from in macros (lean-obj-macros' `export!`, slean-leanobj's
 //! `macro_rules!`) take their names from the invocations, enumerated as above.
@@ -23,9 +18,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  byname-check [--root DIR] [--tsv FILE] [--dynamic FILE] [--check]
-      Every run-time by-name lookup site in crates/ (dlsym, dlopen, lean_obj::dynsym, the port
-      machinery's resolve, the module tables' names, the IR interpreter's
-      native lookups, the builtin registrations) with each name it can reach, as TSV
+      Every run-time by-name lookup site in crates/ (dlsym, dlopen, the IR interpreter's
+      native lookups) with each name it can reach, as TSV
       rows crate<TAB>file:line<TAB>api<TAB>symbol (--tsv, default stdout); the sites whose names
       are computed, with their expressions (--dynamic, default stderr). --check: fail on a
       computed-name site that is not one of the reviewed ones (spec 040 FR40).
@@ -56,14 +50,11 @@ pub struct Dynamic {
 const CALLS: &[(&str, usize)] = &[
     ("dlsym", 1),
     ("dlopen", 0),
-    ("dlsym_addr", 0),
-    ("dynsym::lookup", 0),
     ("objects::symbol", 0),
     ("objects::symbol_of_others", 0),
     ("lookup_symbol", 0),
     ("lookup_native", 0),
     ("lookup_declared", 0),
-    ("port::resolve", 0),
     ("register_init_constant", 1),
     ("local_symbols", 1),
 ];
@@ -82,11 +73,6 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "the loader's own lookups and loads (`dlsym`, `dlopen` on Unix; on Windows `slean_win_symtab_lookup`, `GetProcAddress`, `LoadLibraryW`, spec 035 FR11): names come from their callers",
     ),
     (
-        "engines/slean-rt-core/src/startup.rs",
-        "dlsym",
-        "spec 035 FR33: the setup of a program on slean's libleanshared, which the library exports as `slean_library_setup`, a literal",
-    ),
-    (
         "engines/slean-rt/tests/nat_as_gmp.rs",
         "dlopen",
         "stock Lean's shared library, out of which the test takes GMP's functions, by the literals of its table, to compare slean's with them",
@@ -95,11 +81,6 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "ports/slean-leanobj/src/port.rs",
         "*",
         "the port machinery's own wrappers: the name is their caller's (export! glue, macros), enumerated at the call sites",
-    ),
-    (
-        "engines/lean-obj/src/dynsym.rs",
-        "*",
-        "lean-obj's dynsym wrappers: the name is their caller's",
     ),
     (
         "engines/slean-ir/src/abi.rs",
@@ -177,19 +158,9 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "Lean's loadDynlib / Symbol.runAsInit: user dynlibs and the init symbols Lean's code names",
     ),
     (
-        "engines/lean-obj/src/builtin.rs",
-        "*",
-        "the builtin registry's fallback: the init function or global of a registered declaration (from its registry entry)",
-    ),
-    (
         "ports/slean-kernel-lean/tests/libstdcxx_rehash_policy.rs",
         "dlsym",
         "libstdc++'s rehash-policy symbols (C++ runtime, not Lean), compared with the kernel's port",
-    ),
-    (
-        "engines/lean-obj/tests/dynsym.rs",
-        "dlsym_addr",
-        "lean-obj's dynsym test: symbols of its own test binary",
     ),
     (
         "engines/slean-ir/src/facts.rs",
@@ -435,13 +406,7 @@ pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), Str
             .unwrap_or("")
             .to_string();
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{rel}: {e}"))?;
-        // spec 016: a crate's module-initializer table, the generated glue's module tables.
-        if rel.ends_with(&format!("/{}", crate::module_init::FILE)) {
-            scan_module_init(&krate, &rel, &text, &mut rows);
-            continue;
-        }
-        // Proc-macro templates take their names from the macro inputs (the module tables read
-        // above), and so do macro_rules! templates (`stringify!($x)`): both skipped.
+        // (Proc-macro templates take their names from the macro inputs, and so do macro_rules! templates, `stringify!($x)`: both skipped.)
         if krate == "lean-obj-macros" {
             continue;
         }
@@ -708,68 +673,6 @@ fn scan_code(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>, dynamic: &
             push_site(krate, rel, &loc, &api, arg, rows, dynamic);
         }
     }
-    // The builtin attributes: the registry resolves the registered value by name at startup
-    // (`lean_obj::builtin::decl_closure`/`decl_pap` of its boxed entry, `decl_global` of its global).
-    let mut from = 0;
-    while let Some(k) = code[from..].find("#[lean_obj::builtin_") {
-        let at = from + k;
-        from = at + 1;
-        let name_start = at + "#[lean_obj::".len();
-        let name_end = code[name_start..]
-            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-            .map(|e| name_start + e)
-            .unwrap_or(name_start);
-        let kind = &code[name_start..name_end];
-        if kind == "builtin_doc" || b.get(name_end) != Some(&b'(') {
-            continue;
-        }
-        let args = call_args(&code, name_end);
-        let named = |key: &str| {
-            args.iter().find_map(|a| {
-                let (k, v) = a.split_once('=')?;
-                (k.trim() == key).then(|| literal(v.trim())).flatten()
-            })
-        };
-        let Some(of) = named("value").or_else(|| named("decl")) else {
-            continue;
-        };
-        let loc = format!("{rel}:{}", line_of(&code, at));
-        // Which form the registry resolves (lean-obj-macros' builtin.rs `expand`): a parser's or
-        // a descriptor's global, or the boxed entry of a closure; a registrar's per its `arity`.
-        let form = match kind {
-            "builtin_parser" | "builtin_inductive_elab" => Some(false),
-            "builtin_registrar" => named("arity").map(|a| a != "0"),
-            "builtin_simproc"
-            | "builtin_dsimproc"
-            | "builtin_cbv_simproc"
-            | "builtin_grind_propagator" => Some(true),
-            _ => Some(true),
-        };
-        let decl_for = |boxed: bool| {
-            if boxed {
-                (lean_abi::mangle_boxed(&of), "decl_closure: the boxed entry")
-            } else {
-                (lean_abi::mangle(&of), "decl_global: the constant's global")
-            }
-        };
-        if let Some(boxed) = form {
-            let (s, what) = decl_for(boxed);
-            rows.push(Row {
-                krate: krate.to_string(),
-                loc: loc.clone(),
-                api: format!("#[{kind}] (builtin registry, {what})"),
-                symbol: s,
-            });
-        }
-        if let Some(w) = named("wrap") {
-            rows.push(Row {
-                krate: krate.to_string(),
-                loc: loc.clone(),
-                api: format!("#[{kind}] wrap (builtin registry: decl_pap of the wrapper)"),
-                symbol: lean_abi::mangle_boxed(&w),
-            });
-        }
-    }
 }
 
 fn is_use_line(code: &str, at: usize) -> bool {
@@ -812,45 +715,6 @@ fn push_site(
     });
 }
 
-/// spec 016: the names a crate's module-initializer table hands to the by-name APIs: its init
-/// steps' functions (`resolve`) and its builtin steps' registrations the registry lacks
-/// (`resolve`). Its initializers, globals, boxed forms and constants (Rust values or boxed
-/// literals, spec 002 FR5) are linked statics, reached by no name.
-fn scan_module_init(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
-    let Ok(entries) = crate::module_init::parse(text) else {
-        return;
-    };
-    let line_of = |needle: &str| {
-        text.lines()
-            .position(|l| l.contains(needle))
-            .map_or(0, |i| i + 1)
-    };
-    let mut push = |needle: &str, api: &str, symbol: &str| {
-        rows.push(Row {
-            krate: krate.to_string(),
-            loc: format!("{rel}:{}", line_of(needle)),
-            api: api.to_string(),
-            symbol: symbol.to_string(),
-        });
-    };
-    for e in &entries {
-        for item in e.steps.iter().chain(&e.meta_steps) {
-            let toks: Vec<&str> = item.split_whitespace().collect();
-            match (toks.first().copied(), toks.get(1), toks.get(2)) {
-                (Some("init"), Some(sym), _) => {
-                    push(item, "init step (resolve: the init entry's function)", sym);
-                }
-                (Some("builtin"), Some(sym), _) => push(
-                    item,
-                    "builtin step (resolve: a registration the builtin registry lacks)",
-                    sym,
-                ),
-                _ => {}
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -865,10 +729,10 @@ mod tests {
 fn f(name: &str) {
     // dlsym(h, "commented_out");
     let p = unsafe { libc::dlsym(libc::RTLD_DEFAULT, c"slean_kernel_reset_heartbeat".as_ptr()) };
-    let q = unsafe { slean_leanobj::port::resolve::<F>("l_Lean_foo") };
-    let r = unsafe { slean_leanobj::port::resolve::<F>(&format!("l_{name}")) };
+    let q = slean_leanobj::port::eval_constant("Lean.M", "l_Lean_foo");
+    let r = slean_leanobj::port::eval_constant("Lean.M", &format!("l_{name}"));
 }
-macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
+macro_rules! m { ($g:ident) => { $crate::port::eval_constant(MODULE, stringify!($g)) } }
 "#;
         scan_code("x", "crates/x/src/a.rs", text, &mut rows, &mut dynamic);
         let names: Vec<&str> = rows.iter().map(|r| r.symbol.as_str()).collect();
@@ -905,30 +769,6 @@ macro_rules! m { ($g:ident) => { $crate::port::resolve::<F>(stringify!($g)) } }
         assert_eq!(rec[0].port, "vocab::foo_bang");
         assert_eq!(rec[0].symbol, "l_Lean_Expr_foo_x21");
         assert_eq!(rec[0].kind, KIND_SELF);
-    }
-
-    /// spec 040 FR40: a module-initializer table's names are its init steps' functions and builtin
-    /// steps' registrations (`resolve`); its initializers, globals, boxed forms and boxed-literal
-    /// constants are linked statics, reached by no name.
-    #[test]
-    fn module_init_names() {
-        let text = r#"lean_obj::lean_module_init! {
-    "Lean.M" {
-        imports ["Init.Prelude"];
-        globals [l_Lean_M_glob];
-        scalar_globals [l_Lean_M_sc: u8];
-        steps [init l_Lean_M_init -> l_Lean_M_ext, constant l_Lean_M_c "Lean.M.c" box u32 3, builtin l_reg "Lean.M.elab" TermElab];
-    }
-}
-"#;
-        let mut rows = Vec::new();
-        scan_module_init("c", "crates/c/src/module_init.rs", text, &mut rows);
-        let names: BTreeSet<&str> = rows.iter().map(|r| r.symbol.as_str()).collect();
-        assert_eq!(
-            names,
-            BTreeSet::from(["l_Lean_M_init", "l_reg"]),
-            "{names:?}"
-        );
     }
 }
 

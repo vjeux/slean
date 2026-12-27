@@ -2,39 +2,12 @@
 //! switch and the cross-checks against the compiled originals were deleted with the hybrid build,
 //! PLAN Phase 1 #4, Dec 13), and no build links a compiled original (spec 002 FR30).
 //!
-//! A module's initializers ([`module_init!`]) run its init steps, which reach their init
-//! functions by C symbol ([`resolve`], spec 002 FR22): the ports' `#[lean_export]` entries, which
-//! any crate of the binary can define.
+//! A module's initializers ([`module_init!`]) run its init steps, whose table has their init
+//! functions: the ports' `#[lean_export]` entries (spec 002 FR22).
 
 use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
-use std::ffi::{CString, c_void};
 use std::sync::atomic::Ordering;
-
-/// The address of the executable's symbol `name` (spec 002 FR22): its GNU hash table's, else
-/// `dlsym`'s; null when neither has it.
-fn find_symbol(name: &[u8]) -> *mut c_void {
-    if let Some(a) = lean_obj::dynsym::lookup(name) {
-        return a as *mut c_void;
-    }
-    // RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
-    lean_obj::dynsym::dlsym_addr(&CString::new(name).unwrap()) as *mut c_void
-}
-
-/// The function `name` of the running executable, by its exact symbol. Aborts when the binary
-/// lacks it.
-///
-/// # Safety
-/// `F` must be the `extern "C"` function pointer type of the symbol.
-pub unsafe fn resolve<F: Copy>(name: &str) -> F {
-    assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
-    let p = find_symbol(name.as_bytes());
-    if p.is_null() {
-        slean_base::panic::abort_with(&format!("slean: {name} is not linked"));
-    }
-    // SAFETY: a found symbol is a function of type `F` (the caller's contract).
-    unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
-}
 
 /// The three initializers of a ported module, as Lean's compiler emits them:
 /// `runtime_initialize_<M>` (once: the runtime module, the imports' runtime initializers, then
@@ -335,18 +308,13 @@ pub enum Lit {
 /// rather than code per step (each step's code was a body of its module's initializer: 7,200 of
 /// them in slean-lean).
 pub enum Step {
-    /// The init entry `sym` (`IO` of the global's value), its value stored.
-    Init { sym: &'static str, store: Store },
-    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`): the registry's entry
-    /// for the declaration and kind (lean-obj's `builtin`, `key` its [`lean_obj::builtin::key`]),
-    /// run by the binary's runner, else the init entry `sym`.
-    Builtin {
-        sym: &'static str,
-        decl: &'static str,
-        kind: lean_obj::builtin::BuiltinKind,
-        ordinal: u32,
-        key: u64,
+    /// The init entry `run` (`IO` of the global's value), its value stored.
+    Init {
+        run: unsafe extern "C" fn() -> *mut lean_object,
+        store: Store,
     },
+    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`), which the binary's runner performs.
+    Builtin(&'static lean_obj::builtin::BuiltinEntry),
     /// spec 002 FR5: a constant whose `#[lean_export]` defines its global, forced at its place.
     Exported(unsafe extern "C" fn()),
     /// An eager constant boxed natively from the integer literal its body boxes.
@@ -360,26 +328,21 @@ pub enum Step {
 // on the one thread initializers run on (as Lean's).
 unsafe impl Sync for Step {}
 
-/// The binary's runner of a builtin registry entry (slean-lean's `core::rt::builtin::run`).
+/// The binary's runner of a builtin attribute's registration (slean-lean's `core::rt::builtin::run`).
 pub type BuiltinRun = fn(&'static lean_obj::builtin::BuiltinEntry) -> Result<(), lean_obj::Obj>;
 
-/// Runs `steps`, one of `module`'s initializer lists, in order (spec 002 FR5): the first failing
-/// step's IO result, else `None`. `builtin` runs a [`Step::Builtin`]'s registry entry.
+/// Runs `steps`, one of a module's initializer lists, in order (spec 002 FR5): the first failing
+/// step's IO result, else `None`. `builtin` performs a [`Step::Builtin`]'s registration.
 ///
 /// # Safety
-/// Each step's symbol is an init entry (`IO` of its store's type), its store a global of that type.
-pub unsafe fn run_steps(
-    module: &'static str,
-    steps: &[Step],
-    builtin: Option<BuiltinRun>,
-) -> Option<*mut lean_object> {
-    type F = unsafe extern "C" fn() -> *mut lean_object;
+/// Each step's function is an init entry (`IO` of its store's type), its store a global of that type.
+pub unsafe fn run_steps(steps: &[Step], builtin: Option<BuiltinRun>) -> Option<*mut lean_object> {
     for s in steps {
         match *s {
-            // SAFETY: `sym` is an init entry and `store` a global of its value's type (the
+            // SAFETY: `run` is an init entry and `store` a global of its value's type (the
             // caller's contract); the result is an IO result, which the step consumes.
-            Step::Init { sym, store } => unsafe {
-                let res = resolve::<F>(sym)();
+            Step::Init { run, store } => unsafe {
+                let res = run();
                 if lean_io_result_is_error(res) {
                     return Some(res);
                 }
@@ -400,31 +363,13 @@ pub unsafe fn run_steps(
                 }
                 lean_dec_ref(res);
             },
-            Step::Builtin {
-                sym,
-                decl,
-                kind,
-                ordinal,
-                key,
-            } => match lean_obj::builtin::find_key(key, module, decl, kind, ordinal) {
-                Some(e) => {
-                    let run = builtin.expect("a module with builtin steps passes its runner");
-                    if let Err(err) = run(e) {
-                        // SAFETY: `err` is an owned object, the error's value.
-                        return Some(unsafe {
-                            lean_io_result_mk_error(lean_obj::ffi::into_raw(err))
-                        });
-                    }
+            Step::Builtin(e) => {
+                let run = builtin.expect("a module with builtin steps passes its runner");
+                if let Err(err) = run(e) {
+                    // SAFETY: `err` is an owned object, the error's value.
+                    return Some(unsafe { lean_io_result_mk_error(lean_obj::ffi::into_raw(err)) });
                 }
-                // SAFETY: `sym` is the registration's init entry (an `IO Unit`).
-                None => unsafe {
-                    let res = resolve::<F>(sym)();
-                    if lean_io_result_is_error(res) {
-                        return Some(res);
-                    }
-                    lean_dec_ref(res);
-                },
-            },
+            }
             // SAFETY: a forcer takes nothing and stores its constant's global.
             Step::Exported(force) => unsafe { force() },
             Step::Boxed { global, value } => {

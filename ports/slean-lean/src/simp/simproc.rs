@@ -419,7 +419,7 @@ fn user_error<T>(msg: String) -> IoRes<T> {
 /// ones: by that function, not by the entry's name, which can be put on any procedure
 /// (`Simprocs.addCore`; spec 002 FR38).
 pub(crate) fn own_simproc(proc: &Proc) -> Option<slean_meta_arena::simp::simproc::OwnSimproc> {
-    use lean_obj::builtin::{BuiltinData, decl_closure, entries};
+    use lean_obj::builtin::Declared;
     use lean_obj::graph::{Node, node};
     use slean_meta_arena::simp::simproc::OwnSimproc;
     static OWN: crate::sync::OnceLock<slean_base::hash::table::FxHashMap<usize, OwnSimproc>> =
@@ -429,14 +429,13 @@ pub(crate) fn own_simproc(proc: &Proc) -> Option<slean_meta_arena::simp::simproc
         _ => None,
     };
     let own = OWN.get_or_init(|| {
-        let of = |e: &lean_obj::builtin::BuiltinEntry| match &e.data {
-            BuiltinData::SimprocDecl { boxed, arity, .. } => {
-                let own = OwnSimproc::of(e.decl)?;
-                Some((function(decl_closure(boxed, *arity).as_obj())?, own))
-            }
-            _ => None,
+        let of = |(decl, value): (&str, Declared)| {
+            let own = OwnSimproc::of(decl)?;
+            Some((function(&value.value())?, own))
         };
-        entries().iter().filter_map(of).collect()
+        crate::core::rt::builtin::simprocs()
+            .filter_map(of)
+            .collect()
     });
     own.get(&function(proc.as_obj().ctor()?.field(0))?).copied()
 }
