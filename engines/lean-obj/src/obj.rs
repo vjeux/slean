@@ -443,6 +443,7 @@ impl Obj {
     /// `i` is `f(i, field i)`, computed in order (C++'s `lean_alloc_ctor` then `lean_ctor_set`
     /// of each new field): the copy holds no reference to the old fields while `f` runs, so
     /// their reference counts stay as they were. `None` for a non-constructor.
+    #[inline]
     pub fn copy_ctor_map(&self, mut f: impl FnMut(usize, &Obj) -> Obj) -> Option<Obj> {
         let c = self.ctor()?;
         let (tag, num_objs, scalar_size) = (c.tag, c.num_objs, c.scalar_size);

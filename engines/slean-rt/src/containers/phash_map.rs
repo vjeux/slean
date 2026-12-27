@@ -656,6 +656,7 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     fn find(&self, k: &K) -> Option<&V> {
         find_entry_obj(self.obj(), k).map(|(_, v)| V::cast_ref(v))
     }
+    #[inline]
     fn find_by(&self, h: u64, mut is: impl FnMut(&K) -> bool) -> Option<&V> {
         let found = find_entry_by(self.obj(), h, |k| is(K::cast_ref(k)));
         found.map(|(_, v)| V::cast_ref(v))
@@ -683,12 +684,15 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     fn erase(self, k: &K) -> Self {
         Self::from_obj(erase_obj(self.into_obj(), k))
     }
+    #[inline]
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
         foldl_obj(self.obj(), init, f)
     }
+    #[inline]
     fn added_since(&self, old: &Self, mut f: impl FnMut(&K, &V)) {
         added_aux(old.obj(), self.obj(), &mut f)
     }
+    #[inline]
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self {
         Self::from_obj(alter_obj(self.into_obj(), k, |o: Option<Obj>| {
             f(o.map(V::from_obj)).map(V::into_obj)

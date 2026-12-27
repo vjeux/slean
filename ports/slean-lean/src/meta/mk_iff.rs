@@ -13,6 +13,7 @@ use crate::core::rt::views::*;
 use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
+use crate::meta::args_packer::{forall_fvars, lambda_fvars};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
@@ -73,37 +74,6 @@ fn sort_level(e: &Expr) -> Level {
         ExprView::Sort { u } => u.clone(),
         _ => crate::data::vocab::expr::sort_level_bang(e),
     }
-}
-
-fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
-    if xs.is_empty() {
-        return Ok(b);
-    }
-    crate::meta::imports::mk_forall_fvars(
-        m,
-        &LArray::from_vec(xs.to_vec()),
-        b,
-        false,
-        true,
-        true,
-        BinderInfo::Implicit,
-    )
-}
-
-fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
-    if xs.is_empty() {
-        return Ok(b);
-    }
-    crate::meta::imports::mk_lambda_fvars(
-        m,
-        &LArray::from_vec(xs.to_vec()),
-        b,
-        false,
-        true,
-        false,
-        true,
-        BinderInfo::Implicit,
-    )
 }
 
 /// `getConstInfo n`.

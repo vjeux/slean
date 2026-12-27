@@ -2,14 +2,11 @@
 //! 2.0): declaration signatures and universe-parameter order. `forallTelescopeCompatible`
 //! (`[MonadControlT MetaM m]`-generic, with a continuation) stays compiled.
 
+use super::binders_util::arg;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{Except, Name, Syntax};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
-
-fn arg(stx: &Syntax, i: u64) -> Syntax {
-    slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
 
 /// `expandOptDeclSig stx`: the binders and the optional type.
 #[lean_obj::lean_export("Lean.Elab.expandOptDeclSig", boxed)]

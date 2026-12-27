@@ -22,7 +22,7 @@ and take addresses that are free, so that it holds in any order.
 |---|---|---|
 | `own` | `engines/lean-obj/src/obj.rs` `Obj::own_copy` | `bdbf578b` |
 | `own`: the copy | `engines/lean-obj/src/obj.rs` `Obj::copy_ctor` | `26738e6a` |
-| `own`: the copy | `engines/lean-obj/src/obj.rs` `Obj::copy_ctor_map` | `1a0d92d4` |
+| `own`: the copy | `engines/lean-obj/src/obj.rs` `Obj::copy_ctor_map` | `d67a6f1c` |
 | `ownAll` | `ports/slean-lean/src/env/session_base.rs` `refreshed_states` | `d20c8578` |
 | who holds what: the session's environment | `ports/slean-lean/src/env/session_base.rs` `refreshed` | `53f9da71` |
 -/

@@ -36,6 +36,7 @@ impl<'a, T: TraceM<'a>> InfoTreeM for T {
     fn get_info_state(&self) -> InfoState {
         self.trace_core().with_state(|s| s.info_state().clone())
     }
+    #[inline]
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
         // The info state taken out of the state, so `f` updates it in place (a push onto its
         // trees copies nothing).
@@ -50,6 +51,7 @@ impl InfoTreeM for CommandM<'_> {
     fn get_info_state(&self) -> InfoState {
         self.with_state(|s| s.info_state().clone())
     }
+    #[inline]
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
         self.state().update(|s| s.update_info_state(f))
     }

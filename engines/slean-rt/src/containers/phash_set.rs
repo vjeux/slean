@@ -45,6 +45,7 @@ impl<K: Key> PersistentHashSetExt<K> for PersistentHashSet<K> {
     fn erase(self, k: &K) -> Self {
         Self::from_obj(erase_obj(self.into_obj(), k))
     }
+    #[inline]
     fn fold<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
         foldl_obj::<K, Obj, A>(self.obj(), init, |acc, k, _| f(acc, k))
     }

@@ -324,6 +324,7 @@ impl<V: Value> PersistentArrayExt<V> for PersistentArray<V> {
     fn pop(self) -> Self {
         Self::from_obj(pop_obj(self.into_obj()))
     }
+    #[inline]
     fn foldl<A>(&self, init: A, mut f: impl FnMut(A, &V) -> A) -> A {
         let (root, tail, ..) = fields(self.obj());
         let acc = foldl_node(root, init, &mut f);

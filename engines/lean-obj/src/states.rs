@@ -55,12 +55,14 @@ pub fn register_state<F: StateForm>() {
 
 /// The state `s` with its Lean fields filled, for a value Lean's code gets other than by its cell (an
 /// argument of its function, a result of slean's).
+#[inline]
 pub fn fill_state<S: Value>(s: S) -> S {
     // SAFETY: an owned state goes in and one comes back ([`states::Form`]).
     S::from_obj(unsafe { Obj::from_raw(states::fill(S::STATE, s.into_obj().into_raw())) })
 }
 
 /// The state `s`, which Lean's code may have changed, in slean's form.
+#[inline]
 pub fn take_up_state<S: Value>(s: S) -> S {
     // SAFETY: an owned state goes in and one comes back ([`states::Form`]).
     S::from_obj(unsafe { Obj::from_raw(states::take_up(S::STATE, s.into_obj().into_raw())) })

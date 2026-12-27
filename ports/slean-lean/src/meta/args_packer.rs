@@ -61,7 +61,8 @@ fn beta(f: &Expr, args: &[Expr]) -> Expr {
     crate::data::vocab::expr2::beta(f.clone(), LArray::from_vec(args.to_vec()))
 }
 
-fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
+/// `mkLambdaFVars xs b`.
+pub(super) fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
     if xs.is_empty() {
         return Ok(b);
     }
@@ -77,7 +78,8 @@ fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
     )
 }
 
-fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
+/// `mkForallFVars xs b`.
+pub(super) fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
     if xs.is_empty() {
         return Ok(b);
     }
