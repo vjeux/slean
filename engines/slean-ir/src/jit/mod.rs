@@ -1240,6 +1240,8 @@ pub struct Jit {
     inline_rc: bool,
     /// spec 015 FR66: whether the machine can choose by a subtraction's borrow ([`chooses_by_borrow`]).
     by_borrow: bool,
+    /// spec 015 FR123: whether short numbers are divided apart from long ones ([`divides_short_apart`]).
+    short_apart: bool,
     /// Whether each function counts its runs, and has its batch compiled again thoroughly once it
     /// ran [`tier2_runs`] times (spec 015 FR12's first tier, compiled quickly).
     counts_runs: bool,
@@ -1515,6 +1517,12 @@ fn chooses_by_borrow(isa: &dyn cranelift_codegen::isa::TargetIsa) -> bool {
     isa.name() == "x64"
 }
 
+/// spec 015 FR123: whether a division of 64 bits takes the machine longer than one of 32, also where the numbers are short: so it is on many
+/// CPUs that have x86-64's instructions, and on none with ARM's.
+fn divides_short_apart(isa: &dyn cranelift_codegen::isa::TargetIsa) -> bool {
+    isa.name() == "x64"
+}
+
 /// spec 015 FR12: the runs (calls and loop iterations) of a function compiled with the quick
 /// register allocator ([`jit_isa`]) before its batch is compiled again with the thorough one
 /// (`SLEAN_TUNE=jit-tier2=<runs>`, default 16384; 0 compiles thoroughly from the start, in one
@@ -1770,6 +1778,7 @@ impl Jit {
             consts: Default::default(),
         }));
         let by_borrow = chooses_by_borrow(module.isa());
+        let short_apart = divides_short_apart(module.isa());
         let mut jit = Jit {
             ctx: module.make_context(),
             backend: Backend::Jit {
@@ -1788,6 +1797,7 @@ impl Jit {
             caller: None,
             inline_rc: true,
             by_borrow,
+            short_apart,
             counts_runs: quick,
             counter: None,
             hb_helper: None,

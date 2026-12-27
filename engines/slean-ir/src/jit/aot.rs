@@ -944,6 +944,7 @@ fn compile_module(
     builder.per_data_object_section(apart);
     let module = ObjectModule::new(builder);
     let by_borrow = super::chooses_by_borrow(module.isa());
+    let short_apart = super::divides_short_apart(module.isa());
     let mut jit = Jit {
         ctx: module.make_context(),
         backend: Backend::Aot(Box::new(Unit {
@@ -973,6 +974,7 @@ fn compile_module(
         caller: None,
         inline_rc: true,
         by_borrow,
+        short_apart,
         counts_runs: false,
         counter: None,
         hb_helper: None,
