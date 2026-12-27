@@ -845,7 +845,7 @@ pub fn to_flat(d: &ImportData, tree: PreDiscrTree<Obj>) -> InitResults<Obj> {
 
 /// `{ env, cache, ngen : Core.State }`, every other field its declared default (Lean/CoreM.lean):
 /// those, as Lean's closed terms, are built once.
-fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreState {
+pub(crate) fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreState {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
     use slean_rt::containers::PersistentHashMapExt as _;
