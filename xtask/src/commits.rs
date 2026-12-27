@@ -8,17 +8,12 @@ use std::process::Command;
 
 use crate::git::run as git;
 
-/// What is wrong with the commits `base..tip`, the first of it: a difference from stock Lean that nobody approved (spec 004
+/// What is wrong with the commits `base..tip`, all of it: a difference from stock Lean that nobody approved (spec 004
 /// FR80), a limit of `perf/` raised without a cause (spec 040 FR130), a bug's fix without a `Sweep:` line (spec 006 FR14), one of the kernel's that doesn't say whether it fixes
 /// soundness (spec 035 FR35), a file that a build left (spec 004 FR83), a name that the public repository must not have
 /// (FR72). A machine without a list of those can't look for them, and says so: `land` has to have one.
 pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
-    if let Some(why) = unapproved(dir, base, tip) {
-        return Err(why);
-    }
-    if let Some(why) = crate::limits::raised_without_a_word(dir, base, tip) {
-        return Err(why);
-    }
+    let mut wrong: Vec<String> = Vec::new();
     let range = format!("{base}..{tip}");
     let log = asked(
         dir,
@@ -42,7 +37,7 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     }
     let missing = missing_sweep_commits(&commits);
     if !missing.is_empty() {
-        return Err(format!(
+        wrong.push(format!(
             "a bug's fix without a `Sweep: <the other places looked at>` line in its message (spec 006 FR14):\n  {}",
             missing.join("\n  ")
         ));
@@ -53,7 +48,7 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
         .map(|(sha, line)| format!("{sha}: {line}"))
         .collect();
     if !unread.is_empty() {
-        return Err(format!(
+        wrong.push(format!(
             "a `Soundness-Fix:` line that names no fix: its first word is `none`, an issue (`#12`) or a key of letters, digits and `-`, without \
              a sign behind it, and what else there's to say stands in a sentence before (spec 035 FR35):\n  {}",
             unread.join("\n  ")
@@ -61,43 +56,53 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     }
     let missing = missing_soundness_commits(&of_the_kernel);
     if !missing.is_empty() {
-        return Err(format!(
+        wrong.push(format!(
             "a bug's fix in the kernel without a `Soundness-Fix: #<issue>` or `Soundness-Fix: none` line in its message (spec 035 FR35):\n  {}",
             missing.join("\n  ")
         ));
     }
     match refused_terms() {
-        Ok(_) => refuse(dir, base, tip),
+        Ok(_) => wrong.extend(refuse(dir, base, tip).err()),
         Err(why) => {
             eprintln!(
                 "NOT CHECKED for names that the public repository must not have: {why}. `land` looks for them."
             );
-            outputs(dir, base, tip)?.map_or(Ok(()), Err)
+            wrong.extend(but_for_the_names(dir, base, tip)?);
         }
     }
+    all_of(wrong)
+}
+
+/// An error with everything that's `wrong`.
+fn all_of(wrong: Vec<String>) -> Result<(), String> {
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(wrong.join("\n")),
+    }
+}
+
+/// What the commits `base..tip` must not have, whatever names are refused: a difference that nobody approved, a limit raised without a cause,
+/// a file that a build left.
+fn but_for_the_names(dir: &Path, base: &str, tip: &str) -> Result<Vec<String>, String> {
+    let mut wrong: Vec<String> = unapproved(dir, base, tip).into_iter().collect();
+    wrong.extend(crate::limits::raised_without_a_word(dir, base, tip));
+    wrong.extend(outputs(dir, base, tip)?);
+    Ok(wrong)
 }
 
 /// Refuses the commits `base..tip` when they add a refused name, by its places, a file that a build left, or a difference
 /// that nobody approved, or raise a limit without a cause, and when this machine has no list of the names.
 pub(crate) fn refuse(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     let terms = refused_terms()?;
-    if let Some(why) = unapproved(dir, base, tip) {
-        return Err(why);
-    }
-    if let Some(why) = crate::limits::raised_without_a_word(dir, base, tip) {
-        return Err(why);
-    }
-    if let Some(why) = outputs(dir, base, tip)? {
-        return Err(why);
-    }
+    let mut wrong = but_for_the_names(dir, base, tip)?;
     let at = range_deny_hits(dir, base, tip, &[], &terms)?;
-    if at.is_empty() {
-        return Ok(());
+    if !at.is_empty() {
+        wrong.push(format!(
+            "the commits hold names that the public repository must not have (spec 004 FR72; edit the line, or the message, a cherry-picked one's too), at:\n  {}",
+            at.join("\n  ")
+        ));
     }
-    Err(format!(
-        "the commits hold names that the public repository must not have (spec 004 FR72; edit the line, or the message, a cherry-picked one's too), at:\n  {}",
-        at.join("\n  ")
-    ))
+    all_of(wrong)
 }
 
 /// spec 004 FR83: what is wrong with the files the commits `base..tip` add, when a build or a test's run
