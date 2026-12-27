@@ -90,8 +90,7 @@ impl Place {
         let data = match &self.data {
             Some(Found::Files(olean)) => Olean::Path(olean.clone()),
             Some(Found::Held(held)) => Olean::Pack(open(held.path())?, held.row()),
-            // (its reading says what it is)
-            Some(Found::Other(pack)) => Olean::Pack(open(pack)?, 0),
+            Some(Found::Other(own)) => return Err(slean_pack::held::made_by_another(own)),
             None => Olean::Missing,
         };
         let code = match (&self.ir, &data) {
@@ -182,8 +181,8 @@ impl OnDisk {
                 files.extend(parts.map(|part| (part.beside(olean), None)));
             }
             Some(Found::Held(held)) => files.push((held.path().to_path_buf(), pack)),
-            Some(Found::Other(own)) => files.push((own.clone(), pack)),
-            None => {}
+            // (it wasn't read: [`Place::read`])
+            Some(Found::Other(_)) | None => {}
         }
         let name = m.clone();
         Ok(OnDisk {

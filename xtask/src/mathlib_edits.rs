@@ -64,9 +64,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let _ = std::fs::remove_dir_all(&scratch);
     let work = crate::oracle::work_dir(None);
     let (sources, built) = (work.join("src/mathlib4"), work.join("mathlib-modules"));
+    // (the third is a link to the first, by its whole path. In a copy from another machine it leads nowhere, and stock Lake finds that out once
+    // slean has built all of Mathlib: Dec 26.)
     for (dir, what) in [
         (sources.join(".lake/packages"), "packages"),
         (built.join(".lake/build"), "stock build"),
+        (built.join(".lake/packages"), "packages of the stock build"),
     ] {
         if !dir.is_dir() {
             return Err(format!(
@@ -75,6 +78,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             ));
         }
     }
+    let at = |p: std::fs::DirEntry| p.path().join(".lake/build/lib/lean");
+    let packages = std::fs::read_dir(sources.join(".lake/packages"));
+    let packages: Vec<PathBuf> = packages.into_iter().flatten().flatten().map(at).collect();
+    slean_oracle::modules::holds_none_of_sleans(&packages)?;
     // slean's side: the sources alone, and the packages with what Mathlib's cache holds of them.
     let own = scratch.join("mathlib4");
     copy(&sources, &own, &[".git", ".lake"])?;
@@ -514,27 +521,40 @@ impl Check {
     }
 }
 
-/// Writes at `ws` a workspace of `n` modules that import all of the Mathlib at `mathlib`, whose packages it
-/// shares: no network is asked for one.
+/// Writes the file `name` of the workspace at `ws`.
+fn write(ws: &Path, name: &str, text: &str) -> Result<(), String> {
+    let file = ws.join(name);
+    std::fs::create_dir_all(file.parent().unwrap_or(ws))
+        .and_then(|()| std::fs::write(&file, text))
+        .map_err(|e| at(&file, e))
+}
+
+/// Writes at `ws` a workspace of `n` modules that import all of the Mathlib at `mathlib` ([`write_workspace`]).
 fn write_project(ws: &Path, mathlib: &Path, n: usize) -> Result<(), String> {
-    let write = |name: &str, text: &str| {
-        let file = ws.join(name);
-        std::fs::create_dir_all(file.parent().unwrap_or(ws))
-            .and_then(|()| std::fs::write(&file, text))
-            .map_err(|e| at(&file, e))
-    };
+    write_workspace(ws, mathlib, "P")?;
+    for i in 0..n {
+        let import = ["import Mathlib", "module\n\npublic import Mathlib"][i % 2];
+        let text = format!(
+            "{import}\n\ntheorem a{i} (x : ℝ) (h : 0 < x) : 0 < x ^ 2 + {i} := by positivity\nexample : (2 : ℕ) ^ {i} * 3 < 5 ^ {i} * 4 := by norm_num\n"
+        );
+        write(ws, &format!("P/A{i}.lean"), &text)?;
+    }
+    Ok(())
+}
+
+/// Writes at `ws` a workspace whose library `library` has the modules in its directory of that name, still empty, over the Mathlib at
+/// `mathlib`, whose packages it shares: no network is asked for one.
+pub(crate) fn write_workspace(ws: &Path, mathlib: &Path, library: &str) -> Result<(), String> {
     let read = |name: &str| {
         let file = mathlib.join(name);
         std::fs::read_to_string(&file).map_err(|e| at(&file, e))
     };
     let dir = mathlib.display();
-    write("lean-toolchain", &read("lean-toolchain")?)?;
-    write(
-        "lakefile.toml",
-        &format!(
-            "name = \"project\"\n\n[[require]]\nname = \"mathlib\"\npath = \"{dir}\"\n\n[[lean_lib]]\nname = \"P\"\nglobs = [\"P.+\"]\n"
-        ),
-    )?;
+    write(ws, "lean-toolchain", &read("lean-toolchain")?)?;
+    let config = format!(
+        "name = \"project\"\n\n[[require]]\nname = \"mathlib\"\npath = \"{dir}\"\n\n[[lean_lib]]\nname = \"{library}\"\nglobs = [\"{library}.+\"]\n"
+    );
+    write(ws, "lakefile.toml", &config)?;
     let mut manifest: serde_json::Value = serde_json::from_str(&read("lake-manifest.json")?)
         .map_err(|e| format!("{dir}/lake-manifest.json: {e}"))?;
     let packages = manifest["packages"]
@@ -554,17 +574,9 @@ fn write_project(ws: &Path, mathlib: &Path, n: usize) -> Result<(), String> {
     }));
     manifest["name"] = "project".into();
     manifest["packagesDir"] = format!("{dir}/.lake/packages").into();
-    write("lake-manifest.json", &manifest.to_string())?;
-    for i in 0..n {
-        let import = ["import Mathlib", "module\n\npublic import Mathlib"][i % 2];
-        write(
-            &format!("P/A{i}.lean"),
-            &format!(
-                "{import}\n\ntheorem a{i} (x : ℝ) (h : 0 < x) : 0 < x ^ 2 + {i} := by positivity\nexample : (2 : ℕ) ^ {i} * 3 < 5 ^ {i} * 4 := by norm_num\n"
-            ),
-        )?;
-    }
-    Ok(())
+    write(ws, "lake-manifest.json", &manifest.to_string())?;
+    let modules = ws.join(library);
+    std::fs::create_dir_all(&modules).map_err(|e| at(&modules, e))
 }
 
 fn at(p: &Path, e: std::io::Error) -> String {
@@ -605,7 +617,7 @@ fn modules_in(lib: &Path, name: &str) -> Result<Vec<Name>, String> {
 }
 
 /// The modules a `lake build` says it built, in the order it did.
-fn built(said: &str) -> Vec<Name> {
+pub(crate) fn built(said: &str) -> Vec<Name> {
     said.lines()
         .filter_map(|l| l.split_once("] Built ")?.1.split_whitespace().next())
         .filter(|m| !m.contains(':'))

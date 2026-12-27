@@ -219,6 +219,16 @@ impl View for Asked {
         }
         start
     }
+    fn says_another(&self, path: &Path) -> Option<bool> {
+        if !self.is_file(path) {
+            return None;
+        }
+        let says = Now.says_another(path);
+        if says.is_none() {
+            self.note_unread(path);
+        }
+        says
+    }
 }
 
 impl Default for Modules {

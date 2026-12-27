@@ -93,13 +93,13 @@ def two : Nat := 2
   set (numbers 2 v) 3
 theorem three : two = 3 := rfl
 
-/-! 3. What the kernel made of an inductive type: a constructor, and a recursor that it is asked about. -/
-
+/-! 3. What the kernel made of an inductive type: a constructor, and a recursor that it is asked about. (271 and 272: a small number can be
+one object with that of a function of this file, which is changed with it then.) -/
 inductive Sure : Nat → Prop where
-  | mk : Sure 1
-theorem notTwo : ¬ Sure 2 := nofun
+  | mk : Sure 271
+theorem notTwo : ¬ Sure 272 := nofun
 #eval! show MetaM Unit from do
-  set (numbers 1 (← info ``Sure.mk).type) 2
+  set (numbers 271 (← info ``Sure.mk).type) 272
   says "a changed constructor" (← add (falseBy `boom3 (mkApp (mkConst ``notTwo) (mkConst ``Sure.mk))))
 #eval! show MetaM Unit from do
   set (literals (← info ``Sure.rec).type) 3
@@ -129,9 +129,11 @@ def held : MetaM ConstantInfo := withoutModifyingEnv do
   let there ← held
   addDecl (.defnDecl { name := `Holds, levelParams := [], type := mkSort 0, value := mkConst ``False, hints := .abbrev, safety := .safe })
   addDecl (.thmDecl { name := `holds, levelParams := [], type := mkConst ``True, value := mkConst ``trivial })
+  let accepted ← info `holds
   turn `holds there
   logInfo m!"in Lean's map, `holds` is a proof of {(← info `holds).type}, which is `False` here"
   says "a constant of another environment" (← add (falseBy `boom5 (mkConst `holds)))
+  turn `holds accepted
 
 /-! 5. What was added without a check has a record as well. -/
 

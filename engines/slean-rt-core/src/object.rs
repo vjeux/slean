@@ -497,7 +497,6 @@ unsafe fn lean_del_core_other(
             }
             LeanScalarArray => crate::alloc::dealloc(o, lean_sarray_byte_size(o)),
             LeanString => crate::alloc::dealloc(o, lean_string_byte_size(o)),
-            LeanMPZ => crate::nat::free_mpz(o),
             LeanThunk => {
                 let t = lean_to_thunk(o);
                 let c = (*t).m_closure.load(Ordering::Relaxed);
@@ -542,7 +541,7 @@ unsafe fn lean_del_core_other(
 #[inline(always)]
 unsafe fn lean_del_core(o: *mut lean_object, mut todo: *mut lean_object) -> *mut lean_object {
     // SAFETY: O1, O4: `o` is dead: a constructor's object fields go to the worklist and its small
-    // block back to the heap; other kinds go to `lean_del_core_other`.
+    // block back to the heap, and so does a big number's; other kinds go to `lean_del_core_other`.
     unsafe {
         let tag = lean_ptr_tag(o);
         if tag <= LeanMaxCtorTag {
@@ -551,6 +550,9 @@ unsafe fn lean_del_core(o: *mut lean_object, mut todo: *mut lean_object) -> *mut
                 dec_todo(*it.add(i), &mut todo);
             }
             lean_free_small_object(o);
+            todo
+        } else if tag == LeanMPZ {
+            crate::nat::free_mpz(o);
             todo
         } else {
             lean_del_core_other(o, tag, todo)
@@ -1409,15 +1411,35 @@ static ONCE_WAITERS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU
 static ONCE_LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
 static ONCE_FREE: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
 
+/// The next thread's number.
+static NEXT_THREAD: core::sync::atomic::AtomicI32 = core::sync::atomic::AtomicI32::new(1);
+
+std::thread_local! {
+    /// This thread's number among those that came for a once cell, 0 before that.
+    static THREAD: core::cell::Cell<i32> = const { core::cell::Cell::new(0) };
+}
+
+/// A number that no other thread has, and not 0. (After 2^32 threads two can have one: one of them computes a value for itself then.)
+fn this_thread() -> i32 {
+    let mut n = THREAD.get();
+    while n == 0 {
+        n = NEXT_THREAD.fetch_add(1, Ordering::Relaxed);
+        THREAD.set(n);
+    }
+    n
+}
+
+/// Takes the lock of a once cell: its word has the number of the thread that has it. (Compiled code reads `state` alone.)
 unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
     // SAFETY: `tok` is a once-cell token of compiled code, live for the process (the callers'
     // contract); only its atomic lock word is touched.
     let lock = unsafe { &(*tok).lock };
+    let me = this_thread();
     // spec 010 FR69: the swap is tried only when the lock reads free
     let takes = || {
         lock.load(Ordering::SeqCst) == 0
             && lock
-                .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
+                .compare_exchange(0, me, Ordering::Acquire, Ordering::Relaxed)
                 .is_ok()
     };
     let mut spinning = slean_base::sync::Spinning::new();
@@ -1447,6 +1469,15 @@ unsafe fn unlock_simple_atomic(tok: *mut lean_once_cell_t) {
     }
 }
 
+/// spec 010 FR109: whether this thread has the lock of `tok`: it asks for a value while it computes that. The definition goes on for ever
+/// then, so it's computed again, as an interpreter does, until the stack is at its end. (To wait for the lock would be to wait for oneself.)
+#[inline]
+unsafe fn asks_for_itself(tok: *mut lean_once_cell_t) -> bool {
+    // SAFETY: `tok` is a once-cell token of compiled code, live for the process (the callers' contract).
+    let who = unsafe { (*tok).lock.load(Ordering::Relaxed) };
+    who != 0 && who == this_thread()
+}
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_obj_once_cold(
     loc: *mut *mut lean_object,
@@ -1457,6 +1488,11 @@ pub unsafe extern "C-unwind" fn lean_obj_once_cold(
     // (compiled code's contract); under the token's lock one thread runs `init`, makes its result
     // persistent and publishes it (Release) before any reader sees the state (Acquire).
     unsafe {
+        if asks_for_itself(tok) {
+            let again = init();
+            lean_mark_persistent(again);
+            return again;
+        }
         lock_simple_atomic(tok);
         if (*tok).state.load(Ordering::Acquire) != 1 {
             *loc = init();
@@ -1474,6 +1510,9 @@ macro_rules! once_cold {
         pub unsafe extern "C-unwind" fn $name(loc: *mut $t, tok: *mut lean_once_cell_t, init: unsafe extern "C-unwind" fn() -> $t) -> $t {
             // SAFETY: as `lean_obj_once_cold`, for a scalar closed term.
             unsafe {
+                if asks_for_itself(tok) {
+                    return init();
+                }
                 lock_simple_atomic(tok);
                 if (*tok).state.load(Ordering::Acquire) != 1 {
                     *loc = init();

@@ -237,8 +237,6 @@ fn modules(
     let again = built(&[])?;
     must("this slean's, built", again.replace("W W.B", ""), "");
     must("this slean's, read", side.read()?, "2");
-    // (an `.olean` file has no place for the number: only Lake knows)
-    let read = if pack { REFUSED } else { "2" };
     let mut cases = vec![
         (By::Another, &[][..]),
         (By::Another, &["--old"]),
@@ -257,7 +255,8 @@ fn modules(
         side.built(&[])?;
         put_module(&side, &kept, by)?;
         let case = format!("{by:?} slean's, `lake build {}`", args.join(" "));
-        must(&format!("{case}: before"), side.read()?, read);
+        // (an `.olean` file has no place for the number, but its trace does)
+        must(&format!("{case}: before"), side.read()?, REFUSED);
         let o = side.run(&[&["build", "--no-build"], args].concat())?;
         must(&format!("{case}: --no-build"), o.code.to_string(), "3");
         must(&case, built(args)?, "W.A");

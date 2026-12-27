@@ -13,6 +13,10 @@ use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::computed as
 const DRIVER: &str = r#"import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 open Std.Tactic.BVDecide
 
+axiom ax : False
+/-- A `BitVec w` around a number that's too long for it (as `sorry` or `unsafe` code can make one). -/
+@[noinline] def mkBV (w v : Nat) : BitVec w := ⟨⟨v, ax.elim⟩⟩
+
 def v8 (i : Nat) : BVExpr 8 := .var i
 def v4 (i : Nat) : BVExpr 4 := .var i
 
@@ -23,6 +27,8 @@ def exprs : List (Σ w, BVExpr w) := [
   ⟨64, .const (BitVec.ofNat 64 (2^63 + 17))⟩,
   ⟨70, .const (BitVec.ofNat 70 (2^69 + 5))⟩,
   ⟨130, .const (BitVec.ofNat 130 (2^129 + 2^70 + 3))⟩,
+  ⟨8, .const (mkBV 8 300)⟩,
+  ⟨130, .const (mkBV 130 (2^200 + 2^129 + 2^70 + 3))⟩,
   ⟨4, .extract 2 4 (v8 1)⟩,
   ⟨8, .bin (v8 1) .and (.const 3#8)⟩,
   ⟨8, .bin (v8 1) .or (v8 2)⟩,
@@ -93,6 +99,11 @@ fn exprs() -> Vec<BVExpr> {
         c::const_override(n(64), bv(pow2(63).add(&n(17)))),
         c::const_override(n(70), bv(pow2(69).add(&n(5)))),
         c::const_override(n(130), bv(pow2(129).add(&pow2(70)).add(&n(3)))),
+        c::const_override(n(8), bv(n(300))),
+        c::const_override(
+            n(130),
+            bv(pow2(200).add(&pow2(129)).add(&pow2(70)).add(&n(3))),
+        ),
         c::extract_override(n(8), n(2), n(4), v8(1)),
         bin(v8(1), 0, c::const_override(n(8), bv(n(3)))),
         bin(v8(1), 1, v8(2)),

@@ -12,18 +12,9 @@ fn shl(n: &Int, d: &Nat) -> Int {
 }
 
 /// `Int.trailingZeros i`: the number of trailing zero bits of `i` (0 for 0).
-fn trailing_zeros(i: &Int) -> Nat {
-    let zero = Int::from_i64(0);
-    let two = Int::from_i64(2);
-    if *i == zero {
-        return Nat::small(0);
-    }
-    let (mut i, mut acc) = (i.clone(), 0usize);
-    while i.emod(&two) == zero {
-        i = i.ediv(&two);
-        acc += 1;
-    }
-    Nat::small(acc)
+#[lean_obj::lean_export("Int.trailingZeros")]
+pub fn trailing_zeros(i: Int) -> Nat {
+    slean_rt::bits::int_trailing_zeros(&i)
 }
 
 /// `.ofOdd n k`.
@@ -45,7 +36,7 @@ pub fn dyadic_of_int_with_prec(i: Int, prec: &Int) -> Dyadic {
     if i == Int::from_i64(0) {
         return Dyadic::zero();
     }
-    let tz = trailing_zeros(&i);
+    let tz = slean_rt::bits::int_trailing_zeros(&i);
     let n = i.ediv(&Int::of_nat(&Nat::small(1).shiftl(&tz)));
     of_odd(n, prec.sub(&Int::of_nat(&tz)))
 }

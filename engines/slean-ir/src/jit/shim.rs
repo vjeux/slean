@@ -452,19 +452,16 @@ fn lacked(
 /// Where a shim's code is.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Place {
-    /// In slean's `libleanshared`: the toolchain's bundled programs'.
-    InTheLibrary,
     /// In a library that the program needs beside it.
     BesideAProgram,
-    /// In the program, which tells `libleanshared` of it as it starts (`slean_note_shim`).
+    /// In the program, which tells `libleanshared` of it as it starts (`slean_note_shim_within`).
     WithinAProgram,
 }
 
 /// The object files, in `dir`, of the shim module `name` of the imports `undefined` that a process
 /// with the symbols `has` accepts lacks: each lacked function and its callees the process lacks
 /// compiled from the IR on `search_path`, and each module whose initializer it lacks compiled
-/// whole (spec 035 FR10, which links them into slean's `libleanshared` too for the toolchain's
-/// bundled programs).
+/// whole (spec 035 FR10).
 pub fn compile_objects(
     undefined: &[String],
     what: &str,
@@ -499,7 +496,6 @@ pub fn compile_objects(
         ));
     }
     let within = place == Place::WithinAProgram;
-    let early = within.then(|| early_constants(&env, &decls));
     let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {
         name: name.clone(),
@@ -514,24 +510,8 @@ pub fn compile_objects(
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = slean_base::concurrency::budget();
-    let compiled = super::aot::compile_modules(env, &mods, dir, jobs, early.as_deref());
+    let compiled = super::aot::compile_modules(env, &mods, dir, jobs, within);
     compiled.map(|(objs, _)| objs)
-}
-
-/// Those of a shim's declarations `decls` that are constants of a module of `Init` or `Std`. (A program that imports nothing of `Lean`
-/// initializes these two alone. A closed term is computed where it's used first.)
-fn early_constants(env: &FileEnv, decls: &[Name]) -> Vec<Name> {
-    let of_init_or_std = |f: &Name| {
-        let module = env.declared_by(f);
-        let package = module.and_then(|m| m.parts().next()?.as_str().map(str::to_string));
-        package.is_some_and(|p| p == "Init" || p == "Std")
-    };
-    let is_constant = |f: &Name| {
-        let d = JitEnv::signature(env, f);
-        d.is_some_and(|d| d.params().is_empty()) && !JitEnv::is_closed_term(env, f)
-    };
-    let early = decls.iter().filter(|f| is_constant(f) && of_init_or_std(f));
-    early.cloned().collect()
 }
 
 /// spec 035 FR10, on Linux: the object files, in `dir`, of the shim of a program whose objects import the symbols `undefined` (`what`

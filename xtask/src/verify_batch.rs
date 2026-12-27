@@ -82,13 +82,13 @@ pub(crate) fn run_batch(
 }
 
 /// [`run_batch`] with these environment variables set.
-fn run_batch_env(
+pub(crate) fn run_batch_env(
     slean: &Path,
     dir: &Path,
     files: &[(String, String)],
     extra: &[&str],
     lean_path: Option<&str>,
-    env: &[(&str, String)],
+    env: &[(String, String)],
 ) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = format!(
@@ -711,11 +711,14 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     let pc_log = cdir.join("outcomes.log");
     let pc_env = [
         (
-            "SLEAN_PROOF_CACHE",
+            "SLEAN_PROOF_CACHE".to_string(),
             cdir.join("entries").to_string_lossy().into_owned(),
         ),
-        ("SLEAN_TUNE", "proof-cache-min-ms=0".to_string()),
-        ("SLEAN_LOG", format!("proof-cache={}", pc_log.display())),
+        ("SLEAN_TUNE".to_string(), "proof-cache-min-ms=0".to_string()),
+        (
+            "SLEAN_LOG".to_string(),
+            format!("proof-cache={}", pc_log.display()),
+        ),
     ];
     let (c1, _, _) = run_batch_env(&slean, &cdir, &cached, &[], None, &pc_env)?;
     let (c2, _, _) = run_batch_env(&slean, &cdir, &cached, &[], None, &pc_env)?;

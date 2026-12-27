@@ -49,7 +49,6 @@ number-cut	ports/slean-lake/src/config/cache.rs	3
 number-cut	ports/slean-lake/src/toml/grammar.rs	24
 number-cut	ports/slean-lake/src/toml/load.rs	1
 number-cut	ports/slean-lake/src/toml/parser_util.rs	4
-number-cut	ports/slean-lake/src/util/cli.rs	1
 number-cut	ports/slean-lake/src/util/file_path.rs	1
 number-cut	ports/slean-lake/src/util/log.rs	1
 number-cut	ports/slean-lean/src/compiler/lcnf/alpha_eqv.rs	1
@@ -371,7 +370,7 @@ number-zero	ports/slean-lake/src/build/run.rs	2
 number-zero	ports/slean-lake/src/cli/shake.rs	4
 number-zero	ports/slean-lake/src/config/cache.rs	1
 number-zero	ports/slean-lake/src/load/resolve.rs	2
-number-zero	ports/slean-lake/src/util/cli.rs	2
+number-zero	ports/slean-lake/src/util/cli.rs	1
 number-zero	ports/slean-lake/src/util/elog.rs	1
 number-zero	ports/slean-lake/src/util/version.rs	2
 number-zero	ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	1
@@ -408,7 +407,7 @@ number-zero	ports/slean-lean/src/reuse/lean.rs	8
 number-zero	ports/slean-lean/src/reuse/rebase.rs	1
 number-zero	ports/slean-lean/src/server/server/async_list.rs	1
 number-zero	ports/slean-lean/src/server/server/file_worker.rs	3
-number-zero	ports/slean-lean/src/server/server/file_worker/fast_report.rs	2
+number-zero	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1
 number-zero	ports/slean-lean/src/server/server/file_worker/inlay_hints.rs	2
 number-zero	ports/slean-lean/src/server/server/file_worker/request_handling.rs	1
 number-zero	ports/slean-lean/src/server/snapshot_rpc/proof_state.rs	3

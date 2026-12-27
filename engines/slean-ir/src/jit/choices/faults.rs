@@ -25,7 +25,8 @@ struct Run {
     world: u64,
 }
 
-fn mixed(all: impl IntoIterator<Item = u64>) -> u64 {
+/// A number made of all of these, another one for others.
+pub(in crate::jit) fn mixed(all: impl IntoIterator<Item = u64>) -> u64 {
     let mix = |h: u64, x: u64| {
         let h = (h ^ x).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         h ^ (h >> 29)
@@ -235,22 +236,68 @@ fn with(kind: &str, old: &Func, new: &Func, any: &mut Random) -> Option<Func> {
     Some(bad)
 }
 
+/// Two functions and the block that the first begins with, as numbers, for a check in Lean: each instruction as `inst` says it.
+pub(in crate::jit) fn in_numbers(
+    [old, new]: [&Func; 2],
+    put: &mut dyn FnMut(u128),
+    inst: &mut dyn FnMut(&Inst, &mut dyn FnMut(u128)),
+) {
+    let edge = |e: &Edge, put: &mut dyn FnMut(u128)| {
+        put(e.to.index() as u128);
+        list(&e.gives, put);
+    };
+    put(old.entry.index() as u128);
+    for f in [old, new] {
+        put(f.blocks.len() as u128);
+        for b in &f.blocks {
+            let Some(b) = b else {
+                put(0);
+                continue;
+            };
+            put(1);
+            list(&b.params, put);
+            put(b.insts.len() as u128);
+            b.insts.iter().for_each(|i| inst(i, put));
+            match &b.last {
+                Last::Jump(e) => {
+                    put(0);
+                    edge(e, put);
+                }
+                Last::Branch(c, yes, no) => {
+                    put(1);
+                    put(c.index() as u128);
+                    edge(yes, put);
+                    edge(no, put);
+                }
+                Last::Ret(vs) => {
+                    put(2);
+                    list(vs, put);
+                }
+                Last::Other(i, next) => {
+                    put(3);
+                    inst(i, put);
+                    put(next.len() as u128);
+                    next.iter().for_each(|e| edge(e, put));
+                }
+            }
+        }
+    }
+}
+
+/// How many values these are, and which.
+pub(in crate::jit) fn list(vs: &[Value], put: &mut dyn FnMut(u128)) {
+    put(vs.len() as u128);
+    vs.iter().for_each(|v| put(v.index() as u128));
+}
+
 /// `old`, `new` and the block they begin with as numbers, for the check in Lean (`proofs/choices/Tie.lean`).
 fn numbers(old: &Func, new: &Func) -> String {
     // (what two instructions say, if it's the same, is one number)
     let mut said = HashMap::new();
     let mut out = String::new();
-    let mut put = |n: usize| write!(out, " {n}").unwrap_or_default();
-    let list = |vs: &[Value], put: &mut dyn FnMut(usize)| {
-        put(vs.len());
-        vs.iter().for_each(|v| put(v.index()));
-    };
-    let edge = |e: &Edge, put: &mut dyn FnMut(usize)| {
-        put(e.to.index());
-        list(&e.gives, put);
-    };
-    let mut inst = |i: &Inst, put: &mut dyn FnMut(usize)| {
-        let next = said.len();
+    let mut put = |n: u128| write!(out, " {n}").unwrap_or_default();
+    in_numbers([old, new], &mut put, &mut |i, put| {
+        let next = said.len() as u128;
         put(*said.entry(i.id).or_insert(next));
         put(match i.kind {
             Kind::Other => 0,
@@ -259,43 +306,7 @@ fn numbers(old: &Func, new: &Func) -> String {
         });
         list(&i.reads, put);
         list(&i.writes, put);
-    };
-    put(old.entry.index());
-    for f in [old, new] {
-        put(f.blocks.len());
-        for b in &f.blocks {
-            let Some(b) = b else {
-                put(0);
-                continue;
-            };
-            put(1);
-            list(&b.params, &mut put);
-            put(b.insts.len());
-            b.insts.iter().for_each(|i| inst(i, &mut put));
-            match &b.last {
-                Last::Jump(e) => {
-                    put(0);
-                    edge(e, &mut put);
-                }
-                Last::Branch(c, yes, no) => {
-                    put(1);
-                    put(c.index());
-                    edge(yes, &mut put);
-                    edge(no, &mut put);
-                }
-                Last::Ret(vs) => {
-                    put(2);
-                    list(vs, &mut put);
-                }
-                Last::Other(i, next) => {
-                    put(3);
-                    inst(i, &mut put);
-                    put(next.len());
-                    next.iter().for_each(|e| edge(e, &mut put));
-                }
-            }
-        }
-    }
+    });
     out
 }
 
@@ -304,29 +315,39 @@ pub(super) fn unread(old: &Func) -> String {
     format!("none right no{}\n", numbers(old, old))
 }
 
-/// A line for a function with choices, `new`, beside `old`, the function before them, and one for each copy with a fault planted: its kind
-/// (`none` for the function itself), whether a run did otherwise than `old`'s, what the check says, and both functions in numbers.
-pub(super) fn lines(old: &Func, new: &Func) -> String {
+/// The lines of the log of a check: one for a function that was made, `new` beside `old`, and one for each copy with a fault of these kinds planted.
+/// Each says the fault's kind (`none` for the function itself), whether a run did otherwise than `old`, what the check says, and all of it in numbers.
+/// `of` gives these three, of the function itself (`None`) or of a copy with such a fault, if there's a place for one.
+pub(in crate::jit) fn judged(
+    [old, new]: [&Func; 2],
+    kinds: &[&str],
+    mut of: impl FnMut(Option<&str>, &mut Random) -> Option<(bool, bool, String)>,
+) -> String {
     let insts = |f: &Func| {
-        f.blocks
-            .iter()
-            .flatten()
-            .map(|b| b.insts.len())
-            .sum::<usize>() as u64
+        let all = f.blocks.iter().flatten().map(|b| b.insts.len());
+        all.sum::<usize>() as u64
     };
     let mut any = Random::of_case(insts(old), insts(new));
     let mut out = String::new();
-    let mut line = |kind: &str, new: &Func| {
-        let stray = !(0..RUNS).all(|seed| alike(old, new, seed));
-        let judge = if stray { "stray" } else { "right" };
-        let says = if check(old, new) { "yes" } else { "no" };
-        writeln!(out, "{kind} {judge} {says}{}", numbers(old, new)).unwrap_or_default();
-    };
-    line("none", new);
-    for kind in KINDS {
-        if let Some(bad) = with(kind, old, new, &mut any) {
-            line(kind, &bad);
+    for kind in std::iter::once(None).chain(kinds.iter().copied().map(Some)) {
+        if let Some((stray, accepted, numbers)) = of(kind, &mut any) {
+            let judge = if stray { "stray" } else { "right" };
+            let says = if accepted { "yes" } else { "no" };
+            let kind = kind.unwrap_or("none");
+            writeln!(out, "{kind} {judge} {says}{numbers}").unwrap_or_default();
         }
     }
     out
+}
+
+/// [`judged`] of a function with choices, `new`, beside `old`, the function before them.
+pub(super) fn lines(old: &Func, new: &Func) -> String {
+    judged([old, new], &KINDS, |kind, any| {
+        let bad = match kind {
+            Some(kind) => with(kind, old, new, any)?,
+            None => new.clone(),
+        };
+        let stray = !(0..RUNS).all(|seed| alike(old, &bad, seed));
+        Some((stray, check(old, &bad), numbers(old, &bad)))
+    })
 }

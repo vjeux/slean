@@ -169,12 +169,12 @@ fn run_package(
     let after = work.join("after");
     let edits = after.is_dir().then(|| dir.join("after"));
     let _ = std::fs::remove_dir_all(&after);
-    let mut asked = ours.map_or(Vec::new(), |way| way.env().to_vec());
+    let mut asked = ours.map_or(Vec::new(), |way| tc.with_env(way.env()));
     // (On v4.33.1 stock's Lake doesn't have `lean` load Lake's library before one that was linked with it, as v4.34.1's does, and the
     // system's loader doesn't find it by itself: `lake build` ends there. `lake env` says where it is, by this variable.)
     let libraries = tc.lib_dir.as_ref().map(|dir| dir.display().to_string());
-    if let Some(dir) = libraries.as_deref().filter(|_| ours.is_none()) {
-        asked.push(("LD_LIBRARY_PATH", dir));
+    if let Some(dir) = libraries.filter(|_| ours.is_none()) {
+        asked.push(("LD_LIBRARY_PATH".to_string(), dir));
     }
     let env = Environment::new(tc, work, &asked)?;
     let lake = |args: &[&str]| env.lake(work, args);
@@ -343,7 +343,11 @@ struct Environment {
 }
 
 impl Environment {
-    fn new(tc: &ToolchainBins, work: &Path, asked: &[(&str, &str)]) -> Result<Environment, String> {
+    fn new(
+        tc: &ToolchainBins,
+        work: &Path,
+        asked: &[(String, String)],
+    ) -> Result<Environment, String> {
         let bin = tc
             .lean
             .parent()
@@ -355,9 +359,8 @@ impl Environment {
             ("PATH", format!("{}:{path}", bin.display())),
             ("XDG_CACHE_HOME", work.join(".xdg").display().to_string()),
         ];
-        let asked = asked.iter().map(|(k, v)| (*k, v.to_string()));
-        let vars = own.into_iter().chain(asked);
-        let vars = vars.map(|(k, v)| (k.to_string(), v)).collect();
+        let own = own.map(|(k, v)| (k.to_string(), v));
+        let vars = own.into_iter().chain(asked.iter().cloned()).collect();
         Ok(Environment { bin, vars })
     }
 

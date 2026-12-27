@@ -18,7 +18,7 @@ pub fn next_power_of_two_go(n: &Nat, power: Nat) -> Nat {
 /// `Nat.nextPowerOfTwo n`: `go 1`, the least power of two at least `n` (1 for 0).
 #[lean_obj::lean_export("Nat.nextPowerOfTwo", boxed)]
 pub fn next_power_of_two(n: &Nat) -> Nat {
-    next_power_of_two_go(n, nat(1))
+    slean_rt::bits::next_power_of_two(n).unwrap_or_else(|| next_power_of_two_go(n, nat(1)))
 }
 
 #[cfg(test)]

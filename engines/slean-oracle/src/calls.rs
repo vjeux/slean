@@ -34,11 +34,12 @@ pub use ports::check_ports;
 const PROGRAM: Program<'_> = Program {
     files: &[("Calls.lean", include_str!("../data/calls.lean"))],
     steps: &[&["lean", "Calls.lean", "-o", "Calls.olean"]],
+    run: "run_cmd Calls.run\n",
 };
 
 /// What runs it, in an environment with `modules` in it: the program is compiled once a side, not at
 /// each start.
-fn main_file(modules: &str) -> String {
+fn main_file(modules: &str, run: &str) -> String {
     let mut roots: Vec<&str> = modules
         .split(',')
         .filter_map(|m| m.split('.').next())
@@ -48,7 +49,7 @@ fn main_file(modules: &str) -> String {
     roots.dedup();
     let more: String = roots.iter().map(|r| format!("import {r}\n")).collect();
     format!(
-        "import Calls\n{more}set_option maxHeartbeats 0\nset_option synthInstance.maxHeartbeats 0\nset_option maxRecDepth 4096\nopen Lean Std\nrun_cmd Calls.run\n"
+        "import Calls\n{more}set_option maxHeartbeats 0\nset_option synthInstance.maxHeartbeats 0\nset_option maxRecDepth 4096\nopen Lean Std\n{run}"
     )
 }
 
@@ -161,6 +162,8 @@ enum Line<'a> {
     Varies(usize, &'a str),
     /// Something in an answer isn't shown.
     InPart(&'a str),
+    /// The function is called by a way that's written down for it.
+    ByAWay,
     End,
 }
 
@@ -179,6 +182,7 @@ fn parse(l: &str) -> Option<Line<'_>> {
         "+ " => Some(Line::Same),
         "* " => Some(Line::Varies(n, rest)),
         "? " => Some(Line::InPart(rest)),
+        "$ " => Some(Line::ByAWay),
         "@ " => Some(Line::Planned(n)),
         _ => None,
     }
@@ -190,12 +194,16 @@ struct Reader {
     side: Side,
     /// Where both sides are asked by one program (`oracle ports`): what Lean's code of the functions says.
     code: Side,
+    /// And what it said first of a call that it says something else of the next time.
+    said_first: BTreeMap<(String, usize), String>,
     /// How many calls of a function have two answers that are the same and weren't written.
     same: BTreeMap<String, usize>,
     /// How many calls a function with parameters is to get.
     planned: BTreeMap<String, usize>,
     /// What of a function's answers isn't shown.
     in_part: BTreeMap<String, BTreeSet<String>>,
+    /// The functions that are called by ways that are written down for them.
+    by_a_way: BTreeSet<String>,
     /// The function it is at: its index in the list and its name.
     at: Option<(usize, String)>,
     /// The call it has begun.
@@ -244,8 +252,16 @@ impl Reader {
             }
             Some(Line::Varies(c, args)) => {
                 if let Some((_, f)) = &self.at {
-                    let said = (args.to_string(), Said::Varies);
-                    self.code.calls.insert((f.clone(), c), said);
+                    let (call, said) = ((f.clone(), c), (args.to_string(), Said::Varies));
+                    let before = self.code.calls.insert(call.clone(), said);
+                    if let Some((_, Said::Answer(a))) = before {
+                        self.said_first.insert(call, a);
+                    }
+                }
+            }
+            Some(Line::ByAWay) => {
+                if let Some((_, f)) = &self.at {
+                    self.by_a_way.insert(f.clone());
                 }
             }
             Some(Line::InPart(what)) => {
@@ -265,6 +281,21 @@ impl Reader {
             None => {}
         }
         false
+    }
+
+    /// What another program said of other functions, too.
+    fn join(&mut self, other: Reader) {
+        for (mine, its) in [(&mut self.side, other.side), (&mut self.code, other.code)] {
+            mine.calls.extend(its.calls);
+            mine.left_out.extend(its.left_out);
+        }
+        for (f, n) in other.same {
+            *self.same.entry(f).or_default() += n;
+        }
+        for (what, of) in other.in_part {
+            self.in_part.entry(what).or_default().extend(of);
+        }
+        self.by_a_way.extend(other.by_a_way);
     }
 
     /// `f` isn't called, or not any more.
@@ -290,6 +321,8 @@ impl Reader {
 struct Program<'a> {
     files: &'a [(&'a str, &'a str)],
     steps: &'a [&'a [&'a str]],
+    /// The end of the file that runs it.
+    run: &'a str,
 }
 
 impl Program<'_> {
@@ -311,7 +344,7 @@ fn compiled(
     modules: &str,
 ) -> Result<Spec, String> {
     let mut key = KeyBuilder::new("calls-program");
-    let main = main_file(modules);
+    let main = main_file(modules, program.run);
     program.key(&mut key);
     let own = key.str(&main).str(id).finish().hex()[..24].to_string();
     let own = dir.join(format!("program-{own}"));
@@ -350,17 +383,38 @@ fn own_memory_kb(pid: u32) -> Option<u64> {
     line.split_whitespace().next()?.parse().ok()
 }
 
-/// The functions `names` called on one side; `skip`: the calls not to make, by the function's index.
-/// `program`: the command that runs the side's program.
+/// What a program is to do with its functions: `how` (`run`: the calls of its own side; `whole`: those of both sides, `ports.rs`), for which type, how many calls of
+/// each, and by which seed.
+#[derive(Clone, Copy)]
+struct Asked<'a> {
+    how: &'a str,
+    ty: &'a str,
+    calls: usize,
+    seed: u64,
+}
+
+/// Which calls to make, each named by its function's index and its number.
+#[derive(Clone, Copy)]
+enum Calls<'a> {
+    But(&'a BTreeSet<(usize, usize)>),
+    Only(&'a BTreeSet<(usize, usize)>),
+}
+
+/// A program that didn't get to its end: the index of the function that it was at, the call (none: between two), and how: it `ended`, or it was `late` or took too
+/// much `memory`.
+type Cut = (usize, Option<usize>, &'static str);
+
+/// The functions `names` called, by one program after the other: behind a call that a program ended in, or was late with, the next one goes on. `calls`: which ones to
+/// make. `program`: the command that runs a program.
 fn call(
     program: &Spec,
     dir: &Path,
     stem: &str,
+    asked: Asked<'_>,
     names: &[String],
-    (ty, opts): (&str, &Options),
-    skip: &BTreeSet<(usize, usize)>,
+    calls: Calls<'_>,
     limits: Limits,
-) -> Result<Side, String> {
+) -> Result<(Reader, Vec<Cut>), String> {
     let write = |ext: &str, text: String| -> Result<std::path::PathBuf, String> {
         let p = dir.join(format!("{stem}.{ext}"));
         std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -369,15 +423,26 @@ fn call(
     let list = write("names", names.join("\n") + "\n")?;
     let skip = write(
         "skip",
-        skip.iter().map(|(i, c)| format!("{i} {c}\n")).collect(),
+        match calls {
+            Calls::But(these) => these.iter().map(|(i, c)| format!("{i} {c}\n")).collect(),
+            Calls::Only(these) => these
+                .iter()
+                .map(|(i, c)| format!("only {i} {c}\n"))
+                .collect(),
+        },
     )?;
     let mut reader = Reader::default();
-    let mut ends: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut cuts: Vec<Cut> = Vec::new();
     let (mut first, mut from) = (0, 0);
     loop {
         let (list, skip) = (list.display(), skip.display());
-        let (calls, seed) = (opts.calls, opts.seed);
-        let what = format!("run\t{list}\t{ty}\t{calls}\t{seed}\t{first}\t{from}\t{skip}");
+        let Asked {
+            how,
+            ty,
+            calls,
+            seed,
+        } = asked;
+        let what = format!("{how}\t{list}\t{ty}\t{calls}\t{seed}\t{first}\t{from}\t{skip}");
         let spec = program.clone().env("CALLS", what);
         let mut child = process::spawn_piped(&spec)?;
         let out = child.stdout.take().ok_or("no standard output")?;
@@ -401,34 +466,33 @@ fn call(
                 Ok(_) => until = Instant::now() + limits.time,
                 Err(RecvTimeoutError::Timeout) if Instant::now() > until => {
                     grace = Duration::ZERO;
-                    break Some(Said::Silent);
+                    break Some((Said::Silent, "late"));
                 }
                 Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => break Some(Said::Ended),
+                Err(RecvTimeoutError::Disconnected) => break Some((Said::Ended, "ended")),
             }
             if looked.elapsed() >= LOOK {
                 looked = Instant::now();
                 if own_memory_kb(child.id()).is_some_and(|kb| kb > limits.memory_kb) {
                     // (as it would end when there is none left)
                     grace = Duration::ZERO;
-                    break Some(Said::Ended);
+                    break Some((Said::Ended, "memory"));
                 }
             }
         };
         process::end_piped(&mut child, grace);
         let _ = reading.join();
-        let Some(ended) = ended else {
-            return Ok(reader.side);
+        let Some((ended, how)) = ended else {
+            return Ok((reader, cuts));
         };
         let Some((i, f)) = reader.at.clone() else {
             return Err(format!("{}: ended before its first call", spec.display()));
         };
-        let n = ends.entry(i).or_default();
-        *n += 1;
+        cuts.push((i, reader.open, how));
         (first, from) = match reader.open {
             Some(c) => {
                 reader.ended(&f, c, &ended);
-                if *n < ENDS {
+                if cuts.iter().filter(|(of, ..)| *of == i).count() < ENDS {
                     (i, c + 1)
                 } else {
                     let why = format!(
@@ -446,7 +510,7 @@ fn call(
             }
         };
         if first >= names.len() {
-            return Ok(reader.side);
+            return Ok((reader, cuts));
         }
     }
 }
@@ -789,11 +853,11 @@ fn sleans(slean: &Slean, tool: &str, dir: &Path) -> Spec {
     quiet(slean.apply(toolchain::clean_env(Spec::new(bin, dir))))
 }
 
-/// What `program` lists of the library's definitions, kept in `list`.
-fn listed(program: &Spec, list: &Path, opts: &Options) -> Result<String, String> {
-    if !list.is_file() || opts.rerun {
+/// What `program` lists of the definitions below `modules`, kept in `list`.
+fn listed(program: &Spec, list: &Path, modules: &str, rerun: bool) -> Result<String, String> {
+    if !list.is_file() || rerun {
         let part = list.with_extension("part");
-        let spec = (program.clone()).env("CALLS", format!("list\t{}", opts.modules));
+        let spec = (program.clone()).env("CALLS", format!("list\t{modules}"));
         let o = process::run_split(&spec, &part, &list.with_extension("err"))?;
         if o.exit.code() != Some(0) {
             return Err(format!(
@@ -843,7 +907,7 @@ pub fn check(
         k.finish().hex()[..24].to_string()
     };
     let list = dir.join(format!("names-{}.txt", key("calls-list", &[])));
-    let listed = listed(&stock_program, &list, opts)?;
+    let listed = listed(&stock_program, &list, modules, opts.rerun)?;
     let (names, not_called) = parse_names(&listed, &opts.filter);
 
     let jobs: Vec<Job<(&str, &[String])>> = opts
@@ -878,30 +942,23 @@ pub fn check(
                 .filter_map(|((f, c), _)| Some((index(f)?, *c)))
                 .collect()
         };
-        let ask_stock = |skip: &BTreeSet<_>| {
-            let stem = stem("stock");
-            call(
-                &stock_program,
-                &dir,
-                &stem,
-                names,
-                (ty, opts),
-                skip,
-                PATIENCE,
+        let asked = Asked {
+            how: "run",
+            ty,
+            calls: opts.calls,
+            seed: opts.seed,
+        };
+        let ask = |program, side, skip: &BTreeSet<_>, limits| -> Result<Side, String> {
+            let calls = Calls::But(skip);
+            Ok(
+                call(program, &dir, &stem(side), asked, names, calls, limits)?
+                    .0
+                    .side,
             )
         };
-        let ask_slean = |stock: &Side, limits: Limits| {
-            let (stem, skip) = (stem("slean"), unanswered(stock));
-            call(
-                &slean_program,
-                &dir,
-                &stem,
-                names,
-                (ty, opts),
-                &skip,
-                limits,
-            )
-        };
+        let ask_stock = |skip: &BTreeSet<_>| ask(&stock_program, "stock", skip, PATIENCE);
+        let ask_slean =
+            |stock: &Side, limits| ask(&slean_program, "slean", &unanswered(stock), limits);
         let kept_side = std::fs::read_to_string(&kept)
             .ok()
             .and_then(|t| of_text(&t));
@@ -1352,20 +1409,29 @@ if [ "$first" = 0 ]; then printf '= 0\tf\n'; for c in 0 1 2 3 4; do [ $c -lt $fr
 if [ "$first" -le 1 ]; then printf '= 1\tg\n'; printf '> %s\tg\n' $from; exit 1; fi
 printf '= 2\th\n> 0\th\n< 0\tok\n.\n'"#;
         let lean = Spec::new("/bin/sh", &dir).args(["-c", sh, "sh"]);
-        let opts = Options {
-            modules: String::new(),
-            filter: String::new(),
-            types: vec![],
+        let asked = Asked {
+            how: "run",
+            ty: "Nat",
             calls: 5,
             seed: 0,
-            jobs: crate::room::AtOnce::Asked(1),
-            rerun: false,
-            whole: false,
         };
         let names: Vec<String> = ["f", "g", "h"].map(str::to_string).to_vec();
         let skip = BTreeSet::from([(0, 7), (2, 1)]);
-        let s = call(&lean, &dir, "t", &names, ("Nat", &opts), &skip, PATIENCE).unwrap();
+        let (ran, cuts) =
+            call(&lean, &dir, "t", asked, &names, Calls::But(&skip), PATIENCE).unwrap();
+        let s = ran.side;
         let _ = std::fs::remove_dir_all(&dir);
+        let at: Vec<(usize, Option<usize>)> = cuts.iter().map(|(i, c, _)| (*i, *c)).collect();
+        assert_eq!(
+            at,
+            [
+                (0, Some(1)),
+                (0, Some(3)),
+                (1, Some(0)),
+                (1, Some(1)),
+                (1, Some(2))
+            ]
+        );
         let of = |f: &str| -> Vec<(usize, Said)> {
             let it = s.calls.iter().filter(|((g, _), _)| g == f);
             it.map(|((_, c), (_, said))| (*c, said.clone())).collect()

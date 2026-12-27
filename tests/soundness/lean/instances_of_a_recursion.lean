@@ -62,6 +62,15 @@ instance ofForever (a : Nat) : Num (At a) := ⟨(forever a).n⟩
 @[noinline] def renamed (a : Nat) (k : Bool) : Nat :=
   let other := @forever
   if k then (if a = 0 then (other a).n else 1) else (if a = 0 then (other a).n else 2)
+/-- By a name that a function has together with its first argument: it's the second one that never ends, and only that is called. -/
+@[reducible] def second (_ h : Unit → Num Nat) : Num Nat := h ()
+@[noinline] def inOrder (n : Nat) : Nat :=
+  let ofOne := second fun _ => ⟨n⟩
+  let h : Unit → Num Nat := fun _ => ⟨(forever n).n⟩
+  match n with
+  | 0 => (ofOne h).n
+  | 1 => (ofOne h).n + 2
+  | _ => 5
 @[noinline] def locally (a : Nat) (k : Bool) : Nat :=
   let f := fun n : Nat => (⟨(forever (n * a)).n⟩ : Num Nat)
   if k then (if a = 0 then (f a).n else 1) else (if a = 0 then (f a).n else 2)
@@ -121,7 +130,7 @@ def main : IO Unit := do
   IO.println s!"{(swap 1 2 true).n} {(swap 1 2 false).n} {(swap 2 1 true).n} {(down 5 true).n} {(down 3 false).n}"
   IO.println s!"{(even 4 true).n} {(odd 4 false).n} {(within 1 2 true).n} {(within 1 2 false).n} {(within 2 1 true).n}"
   IO.println s!"{(handed 1 2 true).n} {(handed 1 2 false).n} {(called 2 true).n} {(called 2 false).n}"
-  IO.println s!"{byName 1 true} {byName 1 false} {asked forever 1 true} {found 1 false} {renamed 1 true} {locally 1 false}"
+  IO.println s!"{byName 1 true} {byName 1 false} {asked forever 1 true} {found 1 false} {renamed 1 true} {locally 1 false} {inOrder 3}"
   IO.println s!"{(List.range 7).map (ways 1)} {both 1 3 0} {both 1 3 1} {both 1 3 2} {both 7 3 0} {both 7 3 1}"
   let (one, two) := (Tree.node 1 [.node 2 []], Tree.node 0 [.node 2 []])
   IO.println s!"{(unchecked 1 2 true).n} {one.eq one} {two.eq (.node 0 [])}"

@@ -142,7 +142,7 @@ pub fn native_eq_true(
             );
             return throw(m, msg);
         }
-        match crate::meta::imports::eval_const_meta(m, aux_decl_name, true) {
+        match crate::core::rt::monad_env::eval_const(m, &aux_decl_name, true) {
             Ok(b) => Ok(b.unbox() == Some(1)),
             Err(ex) => {
                 if !crate::meta::meta_basic::caught(&ex) {

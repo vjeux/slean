@@ -55,8 +55,8 @@ theorem St.untouched_setObj (p : St) {s} {o : Obj} (h : o.untouched = (p.get s).
 theorem St.once_setObj (p : St) {s} {o : Obj} (h : o.once = true → (p.get s).once = true ∧ (p.get s).own ≤ o.own) (t)
     (ht : ((p.setObj s o).get t).once = true) : (p.get t).once = true ∧ (p.get t).own ≤ ((p.setObj s o).get t).own := by
   rw [St.get_setObj] at ht ⊢; split at ht
-  · rename_i h1; rw [if_pos h1, h1.1]; exact h ht
-  · rename_i h1; rw [if_neg h1]; exact ⟨ht, Nat.le_refl _⟩
+  · rename_i h1; simp only [h1, and_self, ↓reduceIte]; exact h ht
+  · rename_i h1; simp only [h1, ↓reduceIte]; exact ⟨ht, Nat.le_refl _⟩
 
 /-- Nothing makes one forget that something is an object, or a number's cell. -/
 theorem St.asked_setObj (p : St) {s} {o : Obj} (h : o.asked = (p.get s).asked ∧ o.boxed = (p.get s).boxed) (t) :

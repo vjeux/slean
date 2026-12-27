@@ -503,6 +503,53 @@ fn a_build_that_starts_over_waits_for_what_goes_to_its_end() {
     wait();
 }
 
+/// spec 044 FR51: the programs that ended with the process before are none of the new one's any more: each that nobody collects is one of the processes
+/// that the system allows its user (spec 031 FR144). One that goes on, goes on.
+#[test]
+fn a_build_that_starts_over_has_no_ended_program_left() {
+    let test = "a_build_that_starts_over_has_no_ended_program_left";
+    let Some(file) = case() else {
+        let file = std::env::temp_dir().join(format!("slean-left-{}", std::process::id()));
+        let out = child(test, file.to_str().unwrap(), None);
+        std::fs::remove_file(&file).unwrap();
+        assert!(out.contains("goes on here: 0 left, one goes on\n"), "{out}");
+        assert!(out.ends_with("exit status: 0"), "{out}");
+        return;
+    };
+    let file = PathBuf::from(file);
+    runs::read_environment();
+    // The child of this process that has ended, if there's one (`Some(0)`: others go on). None without any.
+    // SAFETY: `waitpid` writes nothing.
+    let next = || match unsafe { libc::waitpid(-1, std::ptr::null_mut(), libc::WNOHANG) } {
+        -1 => None,
+        pid => Some(pid),
+    };
+    if file.exists() {
+        let left = std::iter::from_fn(|| next().filter(|&pid| pid > 0)).count();
+        let goes_on = next() == Some(0);
+        println!(
+            "goes on here: {left} left, {}",
+            if goes_on {
+                "one goes on"
+            } else {
+                "none goes on"
+            }
+        );
+        start();
+        slean_rt_core::ending::process_exit(0)
+    }
+    start();
+    runs::set_up(|| ());
+    write_to(&file);
+    // (their output is read, so they end with the build; the last one's isn't)
+    for _ in 0..5 {
+        shell("exec sleep 600", true);
+    }
+    shell("exec sleep 5", false);
+    let _ = module("a", segfault).join();
+    wait();
+}
+
 /// Resolves a promise that a task waits for, which writes to `file` and runs on this thread (`sync := true`).
 fn resolve_for(file: &Path) {
     extern "C" fn write_it(file: *mut lean_object, _value: *mut lean_object) -> *mut lean_object {

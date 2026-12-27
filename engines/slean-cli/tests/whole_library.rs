@@ -1,0 +1,171 @@
+//! spec 035 FR50: slean's `libleanshared` has all of Lean's `Init` and `Std`, as stock Lean's has: for programs that nobody links with slean's
+//! flags, as a C or Rust program is that a Lean library is linked into.
+#![cfg(target_os = "linux")]
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::Command;
+
+/// The names that the static `archives` of `lib` define, a line each: with `=` before a constant that is an object, `-` before all else.
+fn of_the_archives(lib: &Path, archives: &[&str]) -> BTreeSet<String> {
+    let archives = archives.iter().map(|a| lib.join(a));
+    let said = Command::new("nm")
+        .args(["--defined-only", "--print-size"])
+        .args(archives)
+        .output();
+    let said = String::from_utf8(said.expect("nm").stdout).unwrap();
+    let line = |l: &str| {
+        let (kind, name, size) = match l.split_whitespace().collect::<Vec<_>>()[..] {
+            [_, size, kind, name] => (kind, name, usize::from_str_radix(size, 16).unwrap()),
+            [_, kind, name] => (kind, name, 0),
+            _ => return None,
+        };
+        // (one of fewer bytes is a number, and may be 0)
+        let mark = if matches!(kind, "B" | "D") && size == size_of::<usize>() {
+            '='
+        } else {
+            '-'
+        };
+        let is_global = kind.chars().all(char::is_uppercase);
+        is_global.then(|| format!("{mark}{name}\n"))
+    };
+    said.lines().filter_map(line).collect()
+}
+
+/// Prints each name of the file `names` that the library doesn't have, and each object there that is none once the library is initialized: `Init`
+/// and `Std` alone, as a program's own modules begin with, or with an argument all of `Lean`.
+const ASKS: &str = r#"
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdio.h>
+#include <string.h>
+#include <lean/lean.h>
+extern void lean_initialize(void);
+extern void lean_initialize_runtime_module(void);
+extern lean_object *initialize_Init(uint8_t);
+extern lean_object *initialize_Std(uint8_t);
+int main(int argc, char **argv) {
+  static char line[1 << 16];
+  FILE *names = fopen("names", "r");
+  if (argc > 1) lean_initialize();
+  else {
+    lean_initialize_runtime_module();
+    if (lean_io_result_is_error(initialize_Init(1)) || lean_io_result_is_error(initialize_Std(1))) return 1;
+  }
+  while (fgets(line, sizeof line, names)) {
+    line[strcspn(line, "\n")] = 0;
+    void **at = dlsym(RTLD_DEFAULT, line + 1);
+    if (!at) printf("%s isn't there\n", line + 1);
+    else if (line[0] == '=' && !*at) printf("%s has no value\n", line + 1);
+  }
+  return 0;
+}
+"#;
+
+/// The machine's own C compiler with these arguments, in `dir`.
+fn cc(dir: &Path, args: &[&str]) {
+    let made = Command::new("cc").current_dir(dir).args(args).output();
+    let made = made.expect("cc");
+    let words = String::from_utf8_lossy(&made.stderr);
+    assert!(made.status.success(), "{args:?}: {words}");
+}
+
+/// What [`ASKS`] prints in `dir`, given `args`, with the library of the toolchain at `root`.
+fn said(root: &Path, dir: &Path, args: &[&str]) -> BTreeSet<String> {
+    let lib = root.join("lib/lean").display().to_string();
+    let include = root.join("include").display().to_string();
+    let rpath = format!("-Wl,-rpath,{lib}");
+    std::fs::write(dir.join("asks.c"), ASKS).unwrap();
+    let of = ["-o", "asks", "asks.c", "-I", &include, "-L", &lib];
+    cc(dir, &[&of[..], &["-lleanshared", "-ldl", &rpath]].concat());
+    let program = Command::new("./asks").args(args).current_dir(dir).output();
+    let ran = program.unwrap();
+    assert!(ran.status.success(), "{}: {ran:?}", root.display());
+    let said = String::from_utf8(ran.stdout).unwrap();
+    said.lines().map(str::to_string).collect()
+}
+
+/// spec 035 FR50: every function and constant of `Init` and `Std` that the static archives have is in the library, and each object has its value
+/// once they're initialized, by themselves or as a part of all of `Lean`, but for one that has none in stock Lean's library either. Of `Lean`'s own
+/// the same is asked of those that slean's library has.
+#[test]
+fn every_constant_of_the_library_has_its_value() {
+    let (Some(slean), Some(stock)) = (
+        slean_test_env::slean_toolchain(),
+        slean_test_env::stock_lean(),
+    ) else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-whole-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    // (slean's archives have the names of stock Lean's)
+    let lib = stock.join("lib/lean");
+    let names = of_the_archives(&lib, &["libInit.a", "libStd.a"]);
+    let is_object = |n: &&String| n.starts_with('=');
+    let objects = names.iter().filter(is_object).count();
+    assert!(
+        names.len() > 40_000 && objects > 3_000,
+        "{} names, {objects} objects",
+        names.len()
+    );
+    let leans = of_the_archives(&lib, &["libLean.a"]);
+    let leans: BTreeSet<String> = leans.iter().filter(is_object).cloned().collect();
+    for (names, args) in [(&names, &[][..]), (&names, &["Lean"]), (&leans, &["Lean"])] {
+        let lines: String = names.iter().map(String::as_str).collect();
+        std::fs::write(dir.join("names"), lines).unwrap();
+        let (ours, theirs) = (said(&slean, &dir, args), said(&stock, &dir, args));
+        let of_leans = std::ptr::eq(names, &leans);
+        let more: Vec<_> = ours
+            .difference(&theirs)
+            .filter(|said| !of_leans || said.ends_with("has no value"))
+            .collect();
+        let first = &more[..more.len().min(10)];
+        assert!(
+            more.is_empty(),
+            "{args:?}, {} of {}: {first:?}",
+            more.len(),
+            names.len()
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 035 FR10: a program that slean 1.22.0 or an older one linked can have constants of `Init` and `Std` in its shim, which this library
+/// wouldn't compute. So it doesn't start, and says which name it lacks: that by which such a shim tells of itself. Here a program that does
+/// so runs with a library that has the name, as the one had that it was linked with, and then with slean's.
+#[test]
+fn a_program_with_an_older_shim_says_so() {
+    const PROGRAM: &str = "extern void slean_note_shim(void *, void *);\n\
+        __attribute__((constructor)) static void tells(void) { slean_note_shim(0, 0); }\n\
+        int main(void) { return 0; }\n";
+    const LIBRARY: &str =
+        "void slean_note_shim(void *lends, void *early) { (void)lends; (void)early; }\n";
+    let Some(slean) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-older-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("library.c"), LIBRARY).unwrap();
+    std::fs::write(dir.join("program.c"), PROGRAM).unwrap();
+    let library = "libleanshared.so";
+    let named = format!("-Wl,-soname,{library}");
+    cc(
+        &dir,
+        &["-shared", "-fPIC", &named, "-o", library, "library.c"],
+    );
+    cc(&dir, &["-o", "program", "program.c", library]);
+    let with = |lib: &Path| {
+        let mut program = Command::new("./program");
+        let ran = program.current_dir(&dir).env("LD_LIBRARY_PATH", lib);
+        ran.output().unwrap()
+    };
+    let ran = with(&dir);
+    assert!(ran.status.success(), "{ran:?}");
+    let ran = with(&slean.join("lib/lean"));
+    let words = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        ran.status.code() == Some(127) && words.contains("undefined symbol: slean_note_shim"),
+        "{ran:?}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

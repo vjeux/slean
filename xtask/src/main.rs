@@ -141,6 +141,7 @@ mod send_sync_check;
 mod session_stress;
 mod shared_lib;
 mod slean_format;
+mod small_modules;
 mod snapshot;
 mod soundness_corpus;
 mod soundness_packages;
@@ -156,12 +157,14 @@ mod symbols;
 mod sync_engines;
 mod tactic_prof;
 mod tcb;
+mod terms_check;
 mod training;
 mod undone;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
 mod verify_batch;
+mod whole_library;
 mod win_dll;
 
 /// Each task's own usage text, concatenated: a list rather than a format string with one
@@ -241,8 +244,10 @@ fn usage() -> String {
         stale_code_check::USAGE,
         own_files::USAGE,
         new_toolchain::USAGE,
+        terms_check::USAGE,
         stale_native::USAGE,
         mathlib_edits::USAGE,
+        small_modules::USAGE,
         lake_tests::USAGE,
         errors_alone::USAGE,
         lake_smoke::USAGE,
@@ -297,6 +302,7 @@ const ACTING: &[&str] = &[
     "lake-smoke",
     "land",
     "mathlib-edit-check",
+    "small-modules-over-mathlib",
     "module-ab",
     "parallel-places",
     "pre-push",
@@ -520,8 +526,10 @@ fn main() {
         Some("stale-code-check") => stale_code_check::run_cmd(args),
         Some("own-files-check") => own_files::run_cmd(args),
         Some("new-toolchain-check") => new_toolchain::run_cmd(args),
+        Some("terms-check") => terms_check::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
+        Some("small-modules-over-mathlib") => small_modules::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),

@@ -3,16 +3,20 @@
 
 use crate::arith::num::{int, is_neg, of_nat};
 use lean_obj::{Int, Nat};
+use slean_rt::bits;
 
 /// `Int.not a`: `ofNat n ↦ negSucc n`, `negSucc n ↦ ofNat n`, that is `-a - 1`.
 #[lean_obj::lean_export("Int.not", boxed)]
 pub fn not(a: &Int) -> Int {
-    a.neg().sub(&int(1))
+    bits::int_not(a)
 }
 
 /// `Int.shiftRight a s`: `ofNat n ↦ ofNat (n >>> s)`, `negSucc n ↦ negSucc (n >>> s)`.
 #[lean_obj::lean_export("Int.shiftRight", boxed)]
 pub fn shift_right(a: &Int, s: &Nat) -> Int {
+    if let Some(shifted) = bits::int_shift_right(a, s) {
+        return shifted;
+    }
     if is_neg(a) {
         // `a = negSucc n` with `n = -a - 1`.
         let n = a.neg().sub(&int(1)).to_nat();
@@ -26,6 +30,9 @@ pub fn shift_right(a: &Int, s: &Nat) -> Int {
 /// that is `a * 2 ^ s`.
 #[lean_obj::lean_export("Int.shiftLeft", boxed)]
 pub fn shift_left(a: &Int, s: &Nat) -> Int {
+    if let Some(shifted) = bits::int_shift_left(a, s) {
+        return shifted;
+    }
     if is_neg(a) {
         of_nat(&a.nat_abs().shiftl(s)).neg()
     } else {

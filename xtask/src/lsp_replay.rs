@@ -28,7 +28,7 @@ pub const USAGE: &str =
       the file worker reports the file processed. With --compare, each version's final
       diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
       e.g. stock Lean's, implies --compare). With --hovers, each version's hovers, definitions, goals and
-      expected types at the start of every identifier, and all uses of each name that it declares, must also equal the
+      expected types at the start of every identifier, and all uses of what's named there, must also equal the
       fresh server's (spec 043 FR12: commands the server spliced from an earlier version answer requests at the new
       text's positions and lines; and what's asked as soon as the file is processed isn't answered from the version before). With --messages, what else an editor shows must equal the fresh server's
       (spec 043 FR24): each message in its panel with all that it holds, the parts that are sent when somebody opens
@@ -362,7 +362,7 @@ impl Lsp {
     }
 
     /// The answers to `questions` (a method and its parameters each), in order: a result, or what the server says is wrong.
-    fn answers(
+    pub(crate) fn answers(
         &mut self,
         questions: Vec<(&str, Value)>,
         timeout: Duration,
@@ -576,7 +576,7 @@ impl Lsp {
 
     /// Waits until the file worker has reported `uri` at `version` to the end ([`reported`]), and asks `questions` as soon as it says that
     /// nothing is left to process: the answers, too.
-    fn processed_and(
+    pub(crate) fn processed_and(
         &mut self,
         (uri, version): (&str, u64),
         questions: Vec<(&str, Value)>,
@@ -1040,8 +1040,8 @@ fn words(text: &str, first: impl Fn(char) -> bool) -> Vec<(u64, u64)> {
     out
 }
 
-/// The questions for all uses in `uri` of what it declares at `positions`.
-fn uses_of(uri: &str, positions: &[(u64, u64)]) -> Vec<(&'static str, Value)> {
+/// The questions for all uses in `uri` of what's named at `positions`.
+pub(crate) fn uses_of(uri: &str, positions: &[(u64, u64)]) -> Vec<(&'static str, Value)> {
     let of = |&(line, character): &(u64, u64)| {
         let params = json!({
             "textDocument": {"uri": uri},
@@ -1054,7 +1054,7 @@ fn uses_of(uri: &str, positions: &[(u64, u64)]) -> Vec<(&'static str, Value)> {
 }
 
 /// The places in `uri` of each of `answers` ([`uses_of`]), sorted: Lean gives them in the order of its table of modules.
-fn places_in(uri: &str, answers: Vec<Value>) -> Vec<Value> {
+pub(crate) fn places_in(uri: &str, answers: Vec<Value>) -> Vec<Value> {
     let of = |mut answer: Value| {
         if let Some(places) = answer.as_array_mut() {
             places.retain(|place| place["uri"] == uri);
@@ -1066,41 +1066,6 @@ fn places_in(uri: &str, answers: Vec<Value>) -> Vec<Value> {
         answer
     };
     answers.into_iter().map(of).collect()
-}
-
-/// Where `text` declares something by its name, at most 40 of them, as LSP positions.
-fn declared_positions(text: &str) -> Vec<(u64, u64)> {
-    const KEYWORDS: [&str; 9] = [
-        "theorem",
-        "def",
-        "abbrev",
-        "structure",
-        "inductive",
-        "class",
-        "instance",
-        "axiom",
-        "opaque",
-    ];
-    let lines = text.lines().enumerate();
-    let mut out: Vec<(u64, u64)> = lines
-        .filter_map(|(line, l)| {
-            let mut at = 0;
-            let mut words = l.split(' ').map(|word| {
-                let begin = at;
-                at += word.encode_utf16().count() as u64 + 1;
-                (word, begin)
-            });
-            words.find(|(word, _)| KEYWORDS.contains(word))?;
-            let (name, begin) = words.next()?;
-            let is_name = name.starts_with(char::is_alphabetic);
-            is_name.then_some((line as u64, begin))
-        })
-        .collect();
-    let n = out.len();
-    if n > 40 {
-        out = (0..40).map(|k| out[k * n / 40]).collect();
-    }
-    out
 }
 
 /// What a version's `-- lsp-edits: next version` line says of it.
@@ -1482,7 +1447,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             // (spec 043 FR12: who asks at once gets this version's answers)
             let uses = match hovers {
-                true => uses_of(&uri, &declared_positions(text)),
+                true => uses_of(&uri, &hover_positions(text)),
                 false => Vec::new(),
             };
             let (took, diagnostics, used) = lsp
@@ -1638,12 +1603,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 fresh.send_version(&uri, version, &texts[k].2)?;
                 let (_, cold) = fresh.processed(&uri, version, Instant::now(), timeout)?;
                 let positions = hover_positions(&texts[k].2);
-                let declared = declared_positions(&texts[k].2);
                 let (cold_uses, cold_hovers) = if hovers {
                     // (Lean's server answers from the version before, or not at all, until its references are there.)
                     let there = json!({"uri": uri, "version": version});
                     fresh.answers(vec![("$/lean/waitForILeans", there)], timeout)?;
-                    let uses = fresh.answers(uses_of(&uri, &declared), timeout)?;
+                    let uses = fresh.answers(uses_of(&uri, &positions), timeout)?;
                     let hovers = fresh.hovers(&uri, &positions, timeout)?;
                     (places_in(&uri, uses), hovers)
                 } else {
@@ -1674,7 +1638,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                         .into_iter()
                         .find(|(_, (a, b))| a != b)
                         .map(|(k, (a, b))| {
-                            let (l, c) = declared[k];
+                            let (l, c) = positions[k];
                             format!("the uses of the name at {}:{c} are {a}, fresh {b}", l + 1)
                         });
                 if sorted(&cold) != sorted(&diagnostics) {

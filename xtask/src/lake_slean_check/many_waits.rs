@@ -13,8 +13,9 @@ const THEOREMS: usize = 250;
 /// How many modules are built at once, whatever the machine has.
 const AT_ONCE: (&str, &str) = ("LEAN_NUM_THREADS", "44");
 /// spec 010 FR93: as if the system allowed a process this many mappings: the build's process has more than half of them in
-/// use soon, and what it says of the modules that it gives another process then.
-const FEW_MAPPINGS: (&str, &str) = ("SLEAN_TUNE", "mappings-allowed=20000");
+/// use soon, wherever it runs, and what it says of the modules that it gives another process then. (Its threads have 22,000 on a machine
+/// with 174 processors, and had 1,300 to 1,500 on another, where 20,000 were allowed and all modules stayed.)
+const FEW_MAPPINGS: (&str, &str) = ("SLEAN_TUNE", "mappings-allowed=2000");
 const SAYS_SO: (&str, &str) = ("SLEAN_LOG", "lake-worker");
 const APART: &str = "few mappings are left to the process";
 

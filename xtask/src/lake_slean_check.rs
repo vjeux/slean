@@ -16,6 +16,7 @@ mod boxed_names;
 mod bundled_libraries;
 #[cfg(target_os = "linux")]
 mod by_lld;
+mod by_their_names;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
@@ -7915,6 +7916,20 @@ fn step_152(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 166 of [`run`].
+fn step_166(check: &Check) -> Result<(), String> {
+    // 166. Lake's functions that a lakefile asks for by their names (spec 040 FR126): see [`by_their_names`].
+    let dir = check.scratch.join("by-their-names");
+    let wrong = by_their_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        166,
+        "Lake's functions say by their names what stock Lake's say (spec 040 FR126)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 153 of [`run`].
 fn step_153(check: &Check) -> Result<(), String> {
     // 153. Objects that are made of modules read once for all of them (spec 015 FR107): see [`read_together`].
@@ -8652,6 +8667,7 @@ const STEPS: &[Step] = &[
     (162, step_162),
     #[cfg(target_os = "linux")]
     (165, step_165),
+    (166, step_166),
     (131, step_131),
     (139, step_139),
     #[cfg(target_os = "linux")]

@@ -2284,6 +2284,15 @@ fn a_chain_of_successors_without_an_end_ends() {
     output_is_lean_s("endless_successors.lean");
 }
 
+/// spec 014 FR101: a comparison in which a definition unfolds to itself, by itself or through another one, ends as in Lean's kernel: where the heartbeats are
+/// used up, and where it's cancelled. (Without the step that each unfolding counts, this test would not end, so it's stopped after a minute.)
+#[test]
+fn a_definition_that_unfolds_to_itself_ends() {
+    let Some(lean) = lean() else { return };
+    let file = "endless_unfolding.lean";
+    assert_eq!(run_within(&lean, file, 60, 4), expected(file), "{file}");
+}
+
 /// spec 014 FR87: two terms that end in one part are one, as in Lean's kernel: a constant that isn't there is the same twice,
 /// 30,000 terms deep as well, and another number is another one.
 #[test]

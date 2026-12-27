@@ -139,7 +139,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
     );
     let env: Arc<dyn slean_ir::jit::JitEnv> = Arc::new(env);
     let t1 = std::time::Instant::now();
-    let (objs, stats) = slean_ir::jit::aot::compile_modules(env, &mods, &out, jobs, None)?;
+    let (objs, stats) = slean_ir::jit::aot::compile_modules(env, &mods, &out, jobs, false)?;
     eprintln!(
         "aot: {} functions and {} constants compiled ({:.1} s)",
         stats.functions,
@@ -206,7 +206,7 @@ fn lower(args: &[String]) -> Result<(), String> {
             });
             results.into_iter().sum::<Result<usize, String>>()
         }
-        "lib" => compile_modules(env, &mods, dir, slean_base::concurrency::budget(), None)
+        "lib" => compile_modules(env, &mods, dir, slean_base::concurrency::budget(), false)
             .map(|(_, stats)| stats.functions),
         _ => Err(format!("unknown path {path}")),
     };

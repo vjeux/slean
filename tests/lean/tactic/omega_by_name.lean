@@ -139,6 +139,22 @@ set_option trace.omega true in
   IO.println s!"{List.nonzeroMinimum [0, 4, 2, 0, 3]} {List.nonzeroMinimum []} {List.minNatAbs [0, -4, 3, -2]}"
   IO.println s!"{List.maxNatAbs [1, -(2 ^ 70), 5]} {List.maxNatAbs []}"
 
+-- The text of a problem names each constraint by the coefficients that it's found by, also where a program put a fact of others there.
+-- (Asked by the instance as a value that comes from somewhere: where it's known, the compiler puts its code in the call's place.)
+#eval show IO Unit from do
+  let text ← IO.mkRef (inferInstance : ToString Omega.Problem)
+  let fact (xs : List Int) (s : Constraint) : Fact :=
+    { coeffs := .ofList xs, constraint := s, justification := .assumption s (.ofList xs) 0 }
+  let problem (facts : List (List Int × Fact)) : Omega.Problem :=
+    { constraints := .ofList (facts.map fun (xs, f) => (.ofList xs, f)) }
+  let far : Constraint := { lowerBound := some 9223372036854775807, upperBound := some 9223372036854775808 }
+  for p in [problem [([1, 2], fact [2, 4] { lowerBound := some 1, upperBound := none })],
+      problem [([], fact [0, 1] { lowerBound := none, upperBound := some (-3) }), ([0, -1], fact [] { lowerBound := some 5, upperBound := some 5 })],
+      problem [([-9223372036854775808, 1], fact [18446744073709551616] far)],
+      problem ((List.range 20).map fun (n : Nat) => ([(n : Int), 1 - n], fact [n] { lowerBound := some n, upperBound := some (n * n) })),
+      { problem [([1, 2], fact [2, 4] far)] with possible := false, proveFalse? := some (pure default), proveFalse?_spec := rfl }] do
+    IO.println ((← text.get).toString p)
+
 -- `omega` as a function: facts that are no hypotheses, none, one that isn't a proof, and a goal in another context.
 #eval show MetaM Unit from do
   let go (facts : List Expr) (cfg : Meta.Omega.OmegaConfig := {}) : MetaM Unit := tried do

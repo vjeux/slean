@@ -72,6 +72,11 @@ const BY_PROCESSORS: &[(&str, usize, &str)] = &[
         1,
         "a verdict says which machine it was reached on",
     ),
+    (
+        "xtask/src/small_modules.rs",
+        1,
+        "whether one `lake build` has the processors for the threads it's measured with",
+    ),
     ("xtask/src/tcb.rs", 1, "threads of one `slean-kcheck`"),
     (
         "xtask/src/training.rs",
