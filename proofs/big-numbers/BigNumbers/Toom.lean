@@ -49,6 +49,8 @@ puts it together: `mul_mag` with `multiply` and these ways is the product, for a
 | `toom6Steps`, `recompose6` | `engines/slean-base/src/mag/toom.rs` `interpolate6` | `f2e90960` |
 | `toom32Products`, `toom32` | `engines/slean-base/src/mag/toom.rs` `toom32` | `65cf074b` |
 | `toom32Steps`, `recompose32` | `engines/slean-base/src/mag/toom.rs` `interpolate32` | `271b2467` |
+| `toom43Products`, `toom43` | `engines/slean-base/src/mag/toom.rs` `toom43` | `6febc98b` |
+| `toom43Steps`, `recompose43` | `engines/slean-base/src/mag/toom.rs` `interpolate43` | `26acc708` |
 | `Step.odd`, `belowByLimb` | `engines/slean-base/src/mag/toom.rs` `exact_odd` | `fe1d3ca8` |
 -/
 
@@ -3722,15 +3724,465 @@ theorem toom32_right : Gives32 (2 ^ 64) (toom32 64) := by
     push_cast at t' ⊢
     rw [cv, ← t']
 
-/-- **`mul_mag` is the product,** with `multiply` and Toom and Cook's ways (in three, in four, and in four by two pieces) for the longer numbers, for any
-limits (Toom-4/2's from 7 limbs on),
-given a transform that is. -/
-theorem mulMag_toom_right {θ : Limits} (hk : 2 ≤ θ.karatsuba) (h42' : 7 ≤ θ.toom42) (h32' : 7 ≤ θ.toom32) (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
+/-! ## Toom-4/3: a number in four parts by one in three -/
+
+/-- A pair of values from even and odd parts read from the top by `horner` with `2^S`, as `evenOdd` makes them, where the sum fits: the general case of
+`pointOf_right`. -/
+theorem evenOddOf_right {w k S A B : Nat} (hS : S < w) (hA : A + 1 < w) (hB : B < w) {p : List Nat} {ps : List (List Nat)}
+    {q : List Nat} {qs : List (List Nat)} (Lp : Limbs (2 ^ w) p) (lp : p.length ≤ k) (Lq : Limbs (2 ^ w) q) (lq : q.length ≤ k)
+    (hps : ∀ x ∈ ps, Limbs (2 ^ w) x ∧ x.length ≤ k + 1) (hqs : ∀ x ∈ qs, Limbs (2 ^ w) x ∧ x.length ≤ k + 1) {E O : Nat}
+    (hE : hornerSum S (value (2 ^ w) p) (ps.map (fun x => (value (2 ^ w) x : Int))) = (E : Int))
+    (hO : hornerSum S (value (2 ^ w) q) (qs.map (fun x => (value (2 ^ w) x : Int))) = (O : Int))
+    (fits : 2 * (2 ^ A * E + 2 ^ B * O) < (2 ^ w) ^ (k + 1)) :
+    let v := evenOdd w A (A + 1) B (horner w S k (p :: ps)) (horner w S k (q :: qs))
+    let d := 2 ^ A * (E : Int) - 2 ^ B * O
+    (value (2 ^ w) v.1 : Int) = 2 ^ A * (E : Int) + 2 ^ B * O ∧ (value (2 ^ w) v.2.1 : Int) = (if d < 0 then -d else d) ∧ v.2.2 = decide (d < 0)
+      ∧ v.1.length = k + 1 ∧ v.2.1.length = k + 1 ∧ Limbs (2 ^ w) v.1 ∧ Limbs (2 ^ w) v.2.1 := by
+  have pA : E ≤ 2 ^ A * E := Nat.le_mul_of_pos_left E (Nat.two_pow_pos A)
+  have pB : O ≤ 2 ^ B * O := Nat.le_mul_of_pos_left O (Nat.two_pow_pos B)
+  obtain ⟨ev, el, eL⟩ := horner_right hS Lp lp hps (by rw [hE]; exact_mod_cast (show E < (2 ^ w) ^ (k + 1) by omega)) (by rw [hE]; omega)
+  obtain ⟨ov, ol, oL⟩ := horner_right hS Lq lq hqs (by rw [hO]; exact_mod_cast (show O < (2 ^ w) ^ (k + 1) by omega)) (by rw [hO]; omega)
+  rw [hE] at ev
+  rw [hO] at ov
+  exact evenOdd_right hA hB eL oL el ol (by exact_mod_cast ev) (by exact_mod_cast ov) fits
+
+/-- `interpolate43`'s steps on the products at 2, −2, 1 and −1 (numbers 0 to 3) and those at 0 and ∞ (4 and 5), for the signs of the values at −2 and
+−1: `c4`, `c3`, `c2`, `c1` come out in 0 to 3. -/
+def toom43Steps (below2 below1 : Bool) : List Step :=
+  [if below2 then .add 1 0 else .comb 1 0 0 0 .less, if below1 then .add 3 2 else .comb 3 2 0 0 .less, .sub 0 4, .exact 1 1 1, .sub 0 1,
+    .sub 2 4, .exact 3 1 1, .comb 1 3 0 1 .minus, .exact 1 1 3, .sub 2 3, .comb 1 5 0 2 .minus, .comb 0 2 0 2 .minus, .exact 0 2 3, .sub 3 1,
+    .sub 1 5, .sub 2 0]
+
+/-- The values of the product at 2, −2 (or its negation), 1 and −1 (or its negation), and at 0 and ∞, as forms in its coefficients `c0, …, c5`. -/
+def toom43Forms (below2 below1 : Bool) : List Form :=
+  [[1, 2, 4, 8, 16, 32], if below2 then [-1, 2, -4, 8, -16, 32] else [1, -2, 4, -8, 16, -32], [1, 1, 1, 1, 1, 1],
+    if below1 then [-1, 1, -1, 1, -1, 1] else [1, -1, 1, -1, 1, -1], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1]]
+
+/-- `interpolate43`'s steps give the coefficients, whatever the signs of the values at −2 and −1. -/
+theorem toom43Steps_right (below2 below1 : Bool) :
+    run 64 4 (2 ^ 128 / 4) (toom43Forms below2 below1) (toom43Steps below2 below1)
+      = some [[0, 0, 0, 0, 1, 0], [0, 0, 0, 1, 0, 0], [0, 0, 1, 0, 0, 0], [0, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1]] := by
+  cases below2 <;> cases below1 <;> decide
+
+/-- What's said of six numbers, four working ones and two read, given what's said of each. -/
+theorem holds_six {w L : Nat} {c : List Nat} {p0 p1 p2 p3 p4 p5 : List Nat} {f0 f1 f2 f3 f4 f5 : Form}
+    (h0 : p0.length = L ∧ Limbs (2 ^ w) p0 ∧ f0.length = c.length ∧ (value (2 ^ w) p0 : Int) = f0.eval c)
+    (h1 : p1.length = L ∧ Limbs (2 ^ w) p1 ∧ f1.length = c.length ∧ (value (2 ^ w) p1 : Int) = f1.eval c)
+    (h2 : p2.length = L ∧ Limbs (2 ^ w) p2 ∧ f2.length = c.length ∧ (value (2 ^ w) p2 : Int) = f2.eval c)
+    (h3 : p3.length = L ∧ Limbs (2 ^ w) p3 ∧ f3.length = c.length ∧ (value (2 ^ w) p3 : Int) = f3.eval c)
+    (h4 : p4.length ≤ L ∧ Limbs (2 ^ w) p4 ∧ f4.length = c.length ∧ (value (2 ^ w) p4 : Int) = f4.eval c)
+    (h5 : p5.length ≤ L ∧ Limbs (2 ^ w) p5 ∧ f5.length = c.length ∧ (value (2 ^ w) p5 : Int) = f5.eval c) :
+    Holds w 4 L c [p0, p1, p2, p3, p4, p5] [f0, f1, f2, f3, f4, f5] := by
+  refine ⟨rfl, by simp, ?_, ?_, ?_, ?_⟩
+  · intro i hi
+    simp only [List.length_cons, List.length_nil] at hi
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5) with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact h0.2.2.1
+    · exact h1.2.2.1
+    · exact h2.2.2.1
+    · exact h3.2.2.1
+    · exact h4.2.2.1
+    · exact h5.2.2.1
+  · intro i hi
+    simp only [List.length_cons, List.length_nil] at hi
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5) with rfl | rfl | rfl | rfl | rfl | rfl
+    · exact h0.2.1
+    · exact h1.2.1
+    · exact h2.2.1
+    · exact h3.2.1
+    · exact h4.2.1
+    · exact h5.2.1
+  · intro i hi
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3) with rfl | rfl | rfl | rfl
+    · exact ⟨h0.1, 0, by show (value (2 ^ w) p0 : Int) = f0.eval c + 0 * _; rw [h0.2.2.2]; simp⟩
+    · exact ⟨h1.1, 0, by show (value (2 ^ w) p1 : Int) = f1.eval c + 0 * _; rw [h1.2.2.2]; simp⟩
+    · exact ⟨h2.1, 0, by show (value (2 ^ w) p2 : Int) = f2.eval c + 0 * _; rw [h2.2.2.2]; simp⟩
+    · exact ⟨h3.1, 0, by show (value (2 ^ w) p3 : Int) = f3.eval c + 0 * _; rw [h3.2.2.2]; simp⟩
+  · intro i hi hb
+    simp only [List.length_cons, List.length_nil] at hb
+    rcases (by omega : i = 4 ∨ i = 5) with rfl | rfl
+    · exact ⟨h4.1, h4.2.2.2⟩
+    · exact ⟨h5.1, h5.2.2.2⟩
+
+/-- `toom43`'s products: at 2, −2, 1 and −1 (`interpolate43`'s order), and those of the lowest parts and of the highest; and whether the values at −2 and
+−1 of the product are below 0. -/
+def toom43Products (w : Nat) (mul : Bool → List Nat → List Nat → List Nat) (k : Nat) (a b : List Nat) : List (List Nat) × Bool × Bool :=
+  let a0 := a.take k
+  let a1 := (a.drop k).take k
+  let a2 := (a.drop (2 * k)).take k
+  let a3 := a.drop (3 * k)
+  let b0 := b.take k
+  let b1 := (b.drop k).take k
+  let b2 := b.drop (2 * k)
+  let o := atOne w a0 a1 a2 a3
+  let ob := atOne w b0 b1 b2 []
+  let t := evenOdd w 0 1 1 (horner w 2 k [a2, a0]) (horner w 2 k [a3, a1])
+  let tb := evenOdd w 0 1 1 (horner w 2 k [b2, b0]) (horner w 2 k [b1])
+  ([mul false t.1 tb.1, mul false t.2.1 tb.2.1, mul false o.1 ob.1, mul false o.2.1 ob.2.1, mul false a0 b0,
+    if b2.length ≤ a3.length then mul false a3 b2 else mul false b2 a3], t.2.2 != tb.2.2, o.2.2 != ob.2.2)
+
+/-- `interpolate43`'s last lines: the products at 0 and ∞ where they go with `3k` zeros between them, then `c1` to `c4` added. -/
+def recompose43 (w k : Nat) (v : List (List Nat)) : List Nat :=
+  let r := v.getD 4 [] ++ List.replicate (3 * k) 0 ++ v.getD 5 []
+  addAt (2 ^ w) (addAt (2 ^ w) (addAt (2 ^ w) (addAt (2 ^ w) r k (v.getD 3 [])) (2 * k) (v.getD 2 [])) (3 * k) (v.getD 1 [])) (4 * k)
+    (v.getD 0 [])
+
+/-- `toom43`: the products, the steps that find `c1` to `c4` from them (`interpolate43`), and the coefficients where they go. -/
+def toom43 (w : Nat) : Way := fun mul _ a b =>
+  let k := (a.length + 3) / 4
+  let p := toom43Products w mul k a b
+  let v := exec w p.1 (toom43Steps p.2.1 p.2.2)
+  recompose43 w k (v.take 4 ++ p.1.drop 4)
+
+/-- The coefficients of the product of a number's quarters and another one's thirds. -/
+def coeffs43 (β k : Nat) (a b : List Nat) : List Nat :=
+  let a0 := value β (a.take k)
+  let a1 := value β ((a.drop k).take k)
+  let a2 := value β ((a.drop (2 * k)).take k)
+  let a3 := value β (a.drop (3 * k))
+  let b0 := value β (b.take k)
+  let b1 := value β ((b.drop k).take k)
+  let b2 := value β (b.drop (2 * k))
+  [a0 * b0, a0 * b1 + a1 * b0, a0 * b2 + a1 * b1 + a2 * b0, a1 * b2 + a2 * b1 + a3 * b0, a2 * b2 + a3 * b1, a3 * b2]
+
+abbrev cs43 (A0 A1 A2 A3 B0 B1 B2 : Nat) : List Nat :=
+  [A0 * B0, A0 * B1 + A1 * B0, A0 * B2 + A1 * B1 + A2 * B0, A1 * B2 + A2 * B1 + A3 * B0, A2 * B2 + A3 * B1, A3 * B2]
+
+theorem form43_two (A0 A1 A2 A3 B0 B1 B2 : Nat) :
+    ((4 * (A2 : Int) + A0) + 2 * (4 * A3 + A1)) * ((4 * (B2 : Int) + B0) + 2 * B1) = Form.eval [1, 2, 4, 8, 16, 32] (cs43 A0 A1 A2 A3 B0 B1 B2) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form43_minusTwo (A0 A1 A2 A3 B0 B1 B2 : Nat) :
+    ((4 * (A2 : Int) + A0) - 2 * (4 * A3 + A1)) * ((4 * (B2 : Int) + B0) - 2 * B1) = Form.eval [1, -2, 4, -8, 16, -32] (cs43 A0 A1 A2 A3 B0 B1 B2)
+      ∧ -(((4 * (A2 : Int) + A0) - 2 * (4 * A3 + A1)) * ((4 * (B2 : Int) + B0) - 2 * B1))
+        = Form.eval [-1, 2, -4, 8, -16, 32] (cs43 A0 A1 A2 A3 B0 B1 B2) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+theorem form43_one (A0 A1 A2 A3 B0 B1 B2 : Nat) :
+    ((A0 : Int) + A1 + A2 + A3) * ((B0 : Int) + B1 + B2) = Form.eval [1, 1, 1, 1, 1, 1] (cs43 A0 A1 A2 A3 B0 B1 B2) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form43_minusOne (A0 A1 A2 A3 B0 B1 B2 : Nat) :
+    ((A0 : Int) - A1 + A2 - A3) * ((B0 : Int) - B1 + B2) = Form.eval [1, -1, 1, -1, 1, -1] (cs43 A0 A1 A2 A3 B0 B1 B2)
+      ∧ -(((A0 : Int) - A1 + A2 - A3) * ((B0 : Int) - B1 + B2)) = Form.eval [-1, 1, -1, 1, -1, 1] (cs43 A0 A1 A2 A3 B0 B1 B2) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+theorem form43_ends (A0 A1 A2 A3 B0 B1 B2 : Nat) :
+    ((A0 * B0 : Nat) : Int) = Form.eval [1, 0, 0, 0, 0, 0] (cs43 A0 A1 A2 A3 B0 B1 B2)
+      ∧ ((A3 * B2 : Nat) : Int) = Form.eval [0, 0, 0, 0, 0, 1] (cs43 A0 A1 A2 A3 B0 B1 B2) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+/-- **`toom43`'s products are the values of the forms** that its steps start from, at the coefficients of the product. -/
+theorem toom43Products_right {mul : Bool → List Nat → List Nat → List Nat} {k : Nat} {a b : List Nat}
+    (hm : MultipliesUpTo (2 ^ 64) mul (k + 1)) (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b)
+    (k3 : 3 * k < a.length) (k4 : a.length ≤ 4 * k) (m2 : 2 * k < b.length) (m3 : b.length ≤ 3 * k) :
+    let P := toom43Products 64 mul k a b
+    Holds 64 4 (2 * k + 2) (coeffs43 (2 ^ 64) k a b) P.1 (toom43Forms P.2.1 P.2.2)
+      ∧ (P.1.getD 4 []).length = 2 * k ∧ (P.1.getD 5 []).length = a.length + b.length - 5 * k := by
+  have no : false = true → ∀ x y : List Nat, x = y := fun h => by cases h
+  have pa0 : (a.take k).length = k := by simp; omega
+  have pb0 : (b.take k).length = k := by simp; omega
+  have pa3 : (a.drop (3 * k)).length = a.length - 3 * k := by simp
+  have pb2 : (b.drop (2 * k)).length = b.length - 2 * k := by simp
+  obtain ⟨v4, l4, L4⟩ := hm false (a.take k) (b.take k) (fun h => no h _ _) (ha.take k) (hb.take k) (by omega) (by omega)
+  have c5 : let q := if (b.drop (2 * k)).length ≤ (a.drop (3 * k)).length then mul false (a.drop (3 * k)) (b.drop (2 * k))
+        else mul false (b.drop (2 * k)) (a.drop (3 * k))
+      value (2 ^ 64) q = value (2 ^ 64) (a.drop (3 * k)) * value (2 ^ 64) (b.drop (2 * k)) ∧ q.length = a.length + b.length - 5 * k
+        ∧ Limbs (2 ^ 64) q := by
+    intro q
+    simp only [q]
+    split
+    · rename_i c
+      obtain ⟨v, l, L⟩ := hm false _ _ (fun h => no h _ _) (ha.drop (3 * k)) (hb.drop (2 * k)) c (by omega)
+      exact ⟨v, by rw [l]; omega, L⟩
+    · rename_i c
+      obtain ⟨v, l, L⟩ := hm false _ _ (fun h => no h _ _) (hb.drop (2 * k)) (ha.drop (3 * k)) (by omega) (by omega)
+      exact ⟨by rw [v, Nat.mul_comm], by rw [l]; omega, L⟩
+  have l4' : (mul false (a.take k) (b.take k)).length = 2 * k := by rw [l4, pa0, pb0]; omega
+  have l4'' : (mul false (a.take k) (b.take k)).length ≤ 2 * k + 2 := by rw [l4']; omega
+  obtain ⟨v5, l5, L5⟩ := c5
+  have l5' : (if (b.drop (2 * k)).length ≤ (a.drop (3 * k)).length then mul false (a.drop (3 * k)) (b.drop (2 * k))
+      else mul false (b.drop (2 * k)) (a.drop (3 * k))).length ≤ 2 * k + 2 := by rw [l5]; omega
+  have q1 : ((a.drop k).take k).length = k := by simp; omega
+  have q2 : ((a.drop (2 * k)).take k).length = k := by simp; omega
+  have q3 : (a.drop (3 * k)).length ≤ k := by simp; omega
+  have r1 : ((b.drop k).take k).length = k := by simp; omega
+  have r2 : (b.drop (2 * k)).length ≤ k := by simp; omega
+  clear l4 pa3 pb2
+  have K := fun {x : List Nat} (hx : Limbs (2 ^ 64) x) (lx : x.length ≤ k) => part_lt (k := k) hx lx
+  have bA0 := K (ha.take k) (by omega); have bA1 := K ((ha.drop k).take k) (by omega); have bA2 := K ((ha.drop (2 * k)).take k) (by omega)
+  have bA3 := K (ha.drop (3 * k)) q3; have bB0 := K (hb.take k) (by omega); have bB1 := K ((hb.drop k).take k) (by omega)
+  have bB2 := K (hb.drop (2 * k)) r2
+  have hN : (2 ^ 64) ^ (k + 1) = 2 ^ 64 * (2 ^ 64) ^ k := by rw [Nat.pow_succ, Nat.mul_comm]
+  have xa := atOne_right (w := 64) (by omega) (ha.take k) ((ha.drop k).take k) ((ha.drop (2 * k)).take k) (ha.drop (3 * k)) pa0 q1 (by omega) q3
+  have xb := atOne_right (w := 64) (k := k) (by omega) (hb.take k) ((hb.drop k).take k) (hb.drop (2 * k)) (Limbs.nil) pb0 r1 r2 (by simp)
+  have parts1 : ∀ x ∈ [a.take k], Limbs (2 ^ 64) x ∧ x.length ≤ k + 1 := by intro x hx; simp at hx; subst hx; exact ⟨ha.take k, by omega⟩
+  have parts1' : ∀ x ∈ [(a.drop k).take k], Limbs (2 ^ 64) x ∧ x.length ≤ k + 1 := by intro x hx; simp at hx; subst hx; exact ⟨(ha.drop k).take k, by omega⟩
+  have parts2 : ∀ x ∈ [b.take k], Limbs (2 ^ 64) x ∧ x.length ≤ k + 1 := by intro x hx; simp at hx; subst hx; exact ⟨hb.take k, by omega⟩
+  have none : ∀ x ∈ ([] : List (List Nat)), Limbs (2 ^ 64) x ∧ x.length ≤ k + 1 := by intro x hx; simp at hx
+  generalize hK : (2 ^ 64) ^ k = KK at *
+  have x2 := evenOddOf_right (w := 64) (k := k) (S := 2) (A := 0) (B := 1) (by omega) (by omega) (by omega) ((ha.drop (2 * k)).take k) (by omega)
+    (ha.drop (3 * k)) q3 parts1 parts1'
+    (E := 4 * value (2 ^ 64) ((a.drop (2 * k)).take k) + value (2 ^ 64) (a.take k))
+    (O := 4 * value (2 ^ 64) (a.drop (3 * k)) + value (2 ^ 64) ((a.drop k).take k))
+    (by simp only [hornerSum, List.map]; push_cast; omega) (by simp only [hornerSum, List.map]; push_cast; omega)
+    (by rw [hN]; have : 65536 * KK ≤ 2 ^ 64 * KK := Nat.mul_le_mul_right _ (by decide); simp only [Nat.pow_zero, Nat.pow_one]; omega)
+  have y2 := evenOddOf_right (w := 64) (k := k) (S := 2) (A := 0) (B := 1) (by omega) (by omega) (by omega) (hb.drop (2 * k)) r2
+    ((hb.drop k).take k) (by omega) parts2 none
+    (E := 4 * value (2 ^ 64) (b.drop (2 * k)) + value (2 ^ 64) (b.take k)) (O := value (2 ^ 64) ((b.drop k).take k))
+    (by simp only [hornerSum, List.map]; push_cast; omega) (by simp only [hornerSum, List.map])
+    (by rw [hN]; have : 65536 * KK ≤ 2 ^ 64 * KK := Nat.mul_le_mul_right _ (by decide); simp only [Nat.pow_zero, Nat.pow_one]; omega)
+  simp only [toom43Products, coeffs43]
+  generalize atOne 64 (a.take k) ((a.drop k).take k) ((a.drop (2 * k)).take k) (a.drop (3 * k)) = o at *
+  generalize atOne 64 (b.take k) ((b.drop k).take k) (b.drop (2 * k)) [] = ob at *
+  generalize evenOdd 64 0 (0 + 1) 1 (horner 64 2 k [(a.drop (2 * k)).take k, a.take k]) (horner 64 2 k [a.drop (3 * k), (a.drop k).take k]) = t at *
+  generalize evenOdd 64 0 (0 + 1) 1 (horner 64 2 k [b.drop (2 * k), b.take k]) (horner 64 2 k [(b.drop k).take k]) = tb at *
+  obtain ⟨o1, om, os, ol1, olm, oL1, oLm⟩ := xa
+  obtain ⟨ob1, obm, obs, obl1, oblm, obL1, obLm⟩ := xb
+  obtain ⟨t1, tm, ts, tl1, tlm, tL1, tLm⟩ := x2
+  obtain ⟨tb1, tbm, tbs, tbl1, tblm, tbL1, tbLm⟩ := y2
+  have kk : k + 1 + (k + 1) = 2 * k + 2 := by omega
+  obtain ⟨v0, l0, L0⟩ := hm false t.1 tb.1 (fun h => no h _ _) tL1 tbL1 (Nat.le_of_eq (by rw [tl1, tbl1])) (Nat.le_of_eq tl1)
+  obtain ⟨v1, l1, L1⟩ := hm false t.2.1 tb.2.1 (fun h => no h _ _) tLm tbLm (Nat.le_of_eq (by rw [tlm, tblm])) (Nat.le_of_eq tlm)
+  obtain ⟨v2, l2, L2⟩ := hm false o.1 ob.1 (fun h => no h _ _) oL1 obL1 (Nat.le_of_eq (by rw [ol1, obl1])) (Nat.le_of_eq ol1)
+  obtain ⟨v3, l3, L3⟩ := hm false o.2.1 ob.2.1 (fun h => no h _ _) oLm obLm (Nat.le_of_eq (by rw [olm, oblm])) (Nat.le_of_eq olm)
+  rw [tl1, tbl1, kk] at l0
+  rw [tlm, tblm, kk] at l1
+  rw [ol1, obl1, kk] at l2
+  rw [olm, oblm, kk] at l3
+  generalize mul false t.1 tb.1 = p0 at *
+  generalize mul false t.2.1 tb.2.1 = p1 at *
+  generalize mul false o.1 ob.1 = p2 at *
+  generalize mul false o.2.1 ob.2.1 = p3 at *
+  generalize mul false (a.take k) (b.take k) = p4 at *
+  generalize (if (b.drop (2 * k)).length ≤ (a.drop (3 * k)).length then mul false (a.drop (3 * k)) (b.drop (2 * k))
+    else mul false (b.drop (2 * k)) (a.drop (3 * k))) = p5 at *
+  simp only [value] at ob1 obm obs
+  push_cast at ob1 obm obs
+  simp only [Int.add_zero, Int.sub_zero] at ob1 obm obs
+  simp only [Int.pow_zero, Int.pow_one, Int.one_mul] at t1 tm ts tb1 tbm tbs
+  push_cast at t1 tm ts tb1 tbm tbs
+  generalize value (2 ^ 64) (a.take k) = A0 at *
+  generalize value (2 ^ 64) ((a.drop k).take k) = A1 at *
+  generalize value (2 ^ 64) ((a.drop (2 * k)).take k) = A2 at *
+  generalize value (2 ^ 64) (a.drop (3 * k)) = A3 at *
+  generalize value (2 ^ 64) (b.take k) = B0 at *
+  generalize value (2 ^ 64) ((b.drop k).take k) = B1 at *
+  generalize value (2 ^ 64) (b.drop (2 * k)) = B2 at *
+  refine ⟨?_, l4', l5⟩
+  apply holds_six
+  · refine ⟨l0, L0, rfl, ?_⟩
+    rw [v0]; push_cast; rw [t1, tb1]; exact form43_two A0 A1 A2 A3 B0 B1 B2
+  · refine ⟨l1, L1, by split <;> rfl, ?_⟩
+    rw [v1]; push_cast; rw [tm, tbm, abs_mul_abs, ts, tbs]
+    by_cases hc : (decide ((4 * (A2 : Int) + A0) - 2 * (4 * A3 + A1) < 0) != decide ((4 * (B2 : Int) + B0) - 2 * B1 < 0)) = true
+    · simp only [hc, ite_true]; exact (form43_minusTwo A0 A1 A2 A3 B0 B1 B2).2
+    · simp only [hc, Bool.false_eq_true, ite_false]; exact (form43_minusTwo A0 A1 A2 A3 B0 B1 B2).1
+  · refine ⟨l2, L2, rfl, ?_⟩
+    rw [v2]; push_cast; rw [o1, ob1]; exact form43_one A0 A1 A2 A3 B0 B1 B2
+  · refine ⟨l3, L3, by split <;> rfl, ?_⟩
+    rw [v3]; push_cast; rw [om, obm, abs_mul_abs, os, obs]
+    by_cases hc : (decide ((A0 : Int) - A1 + A2 - A3 < 0) != decide ((B0 : Int) - B1 + B2 < 0)) = true
+    · simp only [hc, ite_true]; exact (form43_minusOne A0 A1 A2 A3 B0 B1 B2).2
+    · simp only [hc, Bool.false_eq_true, ite_false]; exact (form43_minusOne A0 A1 A2 A3 B0 B1 B2).1
+  · refine ⟨l4'', L4, rfl, ?_⟩
+    rw [v4]; exact (form43_ends A0 A1 A2 A3 B0 B1 B2).1
+  · refine ⟨l5', L5, rfl, ?_⟩
+    rw [v5]; exact (form43_ends A0 A1 A2 A3 B0 B1 B2).2
+
+/-- **`interpolate43`'s last lines give the product** from its coefficients, modulo `β^N`. -/
+theorem recompose43_right {w k N : Nat} (hw : 0 < w) {v : List (List Nat)} {C0 C1 C2 C3 C4 C5 : Nat} (hN : 5 * k ≤ N)
+    (e0 : (v.getD 0 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 0 []) ∧ value (2 ^ w) (v.getD 0 []) = C4)
+    (e1 : (v.getD 1 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 1 []) ∧ value (2 ^ w) (v.getD 1 []) = C3)
+    (e2 : (v.getD 2 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 2 []) ∧ value (2 ^ w) (v.getD 2 []) = C2)
+    (e3 : (v.getD 3 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 3 []) ∧ value (2 ^ w) (v.getD 3 []) = C1)
+    (e4 : (v.getD 4 []).length = 2 * k ∧ Limbs (2 ^ w) (v.getD 4 []) ∧ value (2 ^ w) (v.getD 4 []) = C0)
+    (e5 : (v.getD 5 []).length = N - 5 * k ∧ Limbs (2 ^ w) (v.getD 5 []) ∧ value (2 ^ w) (v.getD 5 []) = C5) :
+    (∃ c : Int, (value (2 ^ w) (recompose43 w k v) : Int)
+        = C0 + ((2 ^ w) ^ k : Nat) * C1 + ((2 ^ w) ^ k : Nat) ^ 2 * C2 + ((2 ^ w) ^ k : Nat) ^ 3 * C3 + ((2 ^ w) ^ k : Nat) ^ 4 * C4
+          + ((2 ^ w) ^ k : Nat) ^ 5 * C5 + c * ((2 ^ w) ^ N : Nat))
+      ∧ (recompose43 w k v).length = N ∧ Limbs (2 ^ w) (recompose43 w k v) := by
+  have h1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  simp only [recompose43]
+  generalize v.getD 0 [] = u0 at *
+  generalize v.getD 1 [] = u1 at *
+  generalize v.getD 2 [] = u2 at *
+  generalize v.getD 3 [] = u3 at *
+  generalize v.getD 4 [] = u4 at *
+  generalize v.getD 5 [] = u5 at *
+  obtain ⟨l0, L0, v0⟩ := e0
+  obtain ⟨l1, L1, v1⟩ := e1
+  obtain ⟨l2, L2, v2⟩ := e2
+  obtain ⟨l3, L3, v3⟩ := e3
+  obtain ⟨l4, L4, v4⟩ := e4
+  obtain ⟨l5, L5, v5⟩ := e5
+  have rl : (u4 ++ List.replicate (3 * k) 0 ++ u5).length = N := by simp only [List.length_append, List.length_replicate, l4, l5]; omega
+  have rL : Limbs (2 ^ w) (u4 ++ List.replicate (3 * k) 0 ++ u5) := Limbs.append.2 ⟨Limbs.append.2 ⟨L4, Limbs.zeros (by omega) _⟩, L5⟩
+  have rv : value (2 ^ w) (u4 ++ List.replicate (3 * k) 0 ++ u5) = value (2 ^ w) u4 + (2 ^ w) ^ (5 * k) * value (2 ^ w) u5 := by
+    rw [value_append, value_append, value_zeros]
+    simp only [List.length_append, List.length_replicate, l4]
+    rw [show 2 * k + 3 * k = 5 * k by omega]; omega
+  generalize u4 ++ List.replicate (3 * k) 0 ++ u5 = r at *
+  obtain ⟨⟨c1, a1⟩, al1, aL1⟩ := addAt_mod h1 rL L3 (by omega : k ≤ r.length)
+  generalize addAt (2 ^ w) r k u3 = r1 at *
+  obtain ⟨⟨c2, a2⟩, al2, aL2⟩ := addAt_mod h1 aL1 L2 (by omega : 2 * k ≤ r1.length)
+  generalize addAt (2 ^ w) r1 (2 * k) u2 = r2 at *
+  obtain ⟨⟨c3, a3⟩, al3, aL3⟩ := addAt_mod h1 aL2 L1 (by omega : 3 * k ≤ r2.length)
+  generalize addAt (2 ^ w) r2 (3 * k) u1 = r3 at *
+  obtain ⟨⟨c4, a4⟩, al4, aL4⟩ := addAt_mod h1 aL3 L0 (by omega : 4 * k ≤ r3.length)
+  refine ⟨⟨c1 + c2 + c3 + c4, ?_⟩, by omega, aL4⟩
+  rw [al3, al2, al1, rl] at a4
+  rw [al2, al1, rl] at a3
+  rw [al1, rl] at a2
+  rw [rl] at a1
+  have pw : ∀ j, (2 ^ w) ^ (j * k) = ((2 ^ w) ^ k) ^ j := fun j => by rw [Nat.mul_comm, Nat.pow_mul]
+  rw [pw 5] at rv
+  rw [pw 2] at a2
+  rw [pw 3] at a3
+  rw [pw 4] at a4
+  generalize (2 ^ w) ^ k = K at *
+  generalize (2 ^ w) ^ N = P at *
+  have rv' : (value (2 ^ w) r : Int) = value (2 ^ w) u4 + (K : Int) ^ 5 * value (2 ^ w) u5 := by exact_mod_cast rv
+  push_cast at a1 a2 a3 a4 ⊢
+  rw [← v0, ← v1, ← v2, ← v3, ← v4, ← v5, a4, a3, a2, a1, rv']
+  grind
+
+/-- Six numbers as a list of them. -/
+theorem sixOf {α : Type} {l : List α} (h : l.length = 6) : ∃ x0 x1 x2 x3 x4 x5, l = [x0, x1, x2, x3, x4, x5] := by
+  match l, h with
+  | [x0, x1, x2, x3, x4, x5], _ => exact ⟨x0, x1, x2, x3, x4, x5, rfl⟩
+
+/-- The coefficients of the product of a number's quarters and another one's thirds are below three times the square of `β^k`. -/
+theorem coeffs43_lt {k : Nat} {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (ka : a.length ≤ 4 * k) (kb : b.length ≤ 3 * k) :
+    ∀ x ∈ coeffs43 (2 ^ 64) k a b, x < 3 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) := by
+  have a0 := part_lt (k := k) (ha.take k) (by simp only [List.length_take]; omega)
+  have a1 := part_lt (k := k) ((ha.drop k).take k) (by simp only [List.length_take, List.length_drop]; omega)
+  have a2 := part_lt (k := k) ((ha.drop (2 * k)).take k) (by simp only [List.length_take, List.length_drop]; omega)
+  have a3 := part_lt (k := k) (ha.drop (3 * k)) (by simp only [List.length_drop]; omega)
+  have b0 := part_lt (k := k) (hb.take k) (by simp only [List.length_take]; omega)
+  have b1 := part_lt (k := k) ((hb.drop k).take k) (by simp only [List.length_take, List.length_drop]; omega)
+  have b2 := part_lt (k := k) (hb.drop (2 * k)) (by simp only [List.length_drop]; omega)
+  simp only [coeffs43]
+  generalize (2 ^ 64) ^ k = K at *
+  generalize value (2 ^ 64) (a.take k) = A0 at *
+  generalize value (2 ^ 64) ((a.drop k).take k) = A1 at *
+  generalize value (2 ^ 64) ((a.drop (2 * k)).take k) = A2 at *
+  generalize value (2 ^ 64) (a.drop (3 * k)) = A3 at *
+  generalize value (2 ^ 64) (b.take k) = B0 at *
+  generalize value (2 ^ 64) ((b.drop k).take k) = B1 at *
+  generalize value (2 ^ 64) (b.drop (2 * k)) = B2 at *
+  have m {x y : Nat} (hx : x < K) (hy : y < K) : x * y < K * K :=
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_left x (Nat.le_of_lt hy)) (Nat.mul_lt_mul_of_pos_right hx (by omega))
+  have := m a0 b0; have := m a0 b1; have := m a1 b0; have := m a0 b2; have := m a1 b1; have := m a2 b0; have := m a1 b2
+  have := m a2 b1; have := m a3 b0; have := m a2 b2; have := m a3 b1; have := m a3 b2
+  intro x hx
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> omega
+
+/-- Room for Toom-4/3's exact divisions. -/
+theorem room43 (k : Nat) : 3 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) * (2 ^ 128 / 4) ≤ (2 ^ 64) ^ (2 * k + 2) := by
+  rw [show 2 * k + 2 = k + k + 2 by omega, Nat.pow_add, Nat.pow_add, show ((2 : Nat) ^ 64) ^ 2 = 2 ^ 128 by decide,
+    show (2 : Nat) ^ 128 / 4 = 2 ^ 126 by decide]
+  generalize (2 ^ 64) ^ k = K
+  have h : 3 * 2 ^ 126 ≤ (2 : Nat) ^ 128 := by decide
+  have := Nat.mul_le_mul_left (K * K) h
+  rw [Nat.mul_comm 3 (K * K), Nat.mul_assoc]
+  exact this
+
+/-- The product of a number in quarters and one in thirds by the coefficients. -/
+theorem coeffs43_sum {β k : Nat} {a b : List Nat} (ka : 3 * k ≤ a.length) (kb : 2 * k ≤ b.length) :
+    (coeffs43 β k a b).getD 0 0 + β ^ k * (coeffs43 β k a b).getD 1 0 + (β ^ k) ^ 2 * (coeffs43 β k a b).getD 2 0
+      + (β ^ k) ^ 3 * (coeffs43 β k a b).getD 3 0 + (β ^ k) ^ 4 * (coeffs43 β k a b).getD 4 0 + (β ^ k) ^ 5 * (coeffs43 β k a b).getD 5 0
+      = value β a * value β b := by
+  have p2 : β ^ (2 * k) = (β ^ k) ^ 2 := by rw [show 2 * k = k * 2 by omega, Nat.pow_mul]
+  have p3 : β ^ (3 * k) = (β ^ k) ^ 3 := by rw [show 3 * k = k * 3 by omega, Nat.pow_mul]
+  rw [quarters ka, thirds kb, p2, p3]
+  show _ = _
+  simp only [coeffs43, List.getD_cons_zero, List.getD_cons_succ]
+  generalize β ^ k = K
+  generalize value β (a.take k) = A0
+  generalize value β ((a.drop k).take k) = A1
+  generalize value β ((a.drop (2 * k)).take k) = A2
+  generalize value β (a.drop (3 * k)) = A3
+  generalize value β (b.take k) = B0
+  generalize value β ((b.drop k).take k) = B1
+  generalize value β (b.drop (2 * k)) = B2
+  grind
+
+/-- **`toom43` is the product,** for a number of more than three quarters `k` and at most four, and one of more than `2k` limbs and at most `3k`. -/
+theorem toom43_right : Gives43 (2 ^ 64) (toom43 64) := by
+  intro mul a b hm ha hb big m2 m3
+  simp only [toom43]
+  generalize hk : (a.length + 3) / 4 = k at hm big m2 m3 ⊢
+  have k4 : a.length ≤ 4 * k := by omega
+  have bnd := coeffs43_lt (k := k) ha hb k4 m3
+  obtain ⟨H, l4, l5⟩ := toom43Products_right hm ha hb big k4 m2 m3
+  have F := exec_right (by decide) (by decide) bnd (room43 k)
+    (toom43Steps (toom43Products 64 mul k a b).2.1 (toom43Products 64 mul k a b).2.2) H (toom43Steps_right _ _)
+  generalize toom43Products 64 mul k a b = P at H F l4 l5 ⊢
+  generalize exec 64 P.1 (toom43Steps P.2.1 P.2.2) = V at F ⊢
+  obtain ⟨p0, p1, p2, p3, p4, p5, hP⟩ := sixOf (l := P.1) (by rw [H.len]; rfl)
+  obtain ⟨v0, v1, v2, v3, v4, v5, hV⟩ := sixOf (l := V) (by rw [F.len]; rfl)
+  rw [hP] at H l4 l5 ⊢
+  rw [hV] at F ⊢
+  have ev : [v0, v1, v2, v3, v4, v5].take 4 ++ [p0, p1, p2, p3, p4, p5].drop 4 = [v0, v1, v2, v3, p4, p5] := rfl
+  rw [ev]
+  have cap : 3 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) ≤ (2 ^ 64) ^ (2 * k + 2) := by
+    have := room43 k
+    have : 1 ≤ (2 : Nat) ^ 128 / 4 := by decide
+    have := Nat.mul_le_mul_left (3 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k)) this
+    omega
+  have below {i : Nat} (hi : i < 6) : (coeffs43 (2 ^ 64) k a b).getD i 0 < (2 ^ 64) ^ (2 * k + 2) := by
+    have := bnd ((coeffs43 (2 ^ 64) k a b).getD i 0) (by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [coeffs43]; omega)]; exact List.getElem_mem _)
+    omega
+  obtain ⟨o0, ol0, oL0⟩ := F.out (i := 0) (by decide) (below (i := 4) (by decide)) (by simp [coeffs43, Form.eval])
+  obtain ⟨o1, ol1, oL1⟩ := F.out (i := 1) (by decide) (below (i := 3) (by decide)) (by simp [coeffs43, Form.eval])
+  obtain ⟨o2, ol2, oL2⟩ := F.out (i := 2) (by decide) (below (i := 2) (by decide)) (by simp [coeffs43, Form.eval])
+  obtain ⟨o3, ol3, oL3⟩ := F.out (i := 3) (by decide) (below (i := 1) (by decide)) (by simp [coeffs43, Form.eval])
+  obtain ⟨_, r4⟩ := H.read 4 (by decide) (by simp)
+  obtain ⟨_, r5⟩ := H.read 5 (by decide) (by simp)
+  have L4 := H.limbs 4 (by simp)
+  have L5 := H.limbs 5 (by simp)
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at o0 ol0 oL0 o1 ol1 oL1 o2 ol2 oL2 o3 ol3 oL3 r4 r5 L4 L5 l4 l5
+  have v4' : value (2 ^ 64) p4 = (coeffs43 (2 ^ 64) k a b).getD 0 0 := by
+    have e : ((toom43Forms P.2.1 P.2.2).getD 4 []).eval (coeffs43 (2 ^ 64) k a b) = (((coeffs43 (2 ^ 64) k a b).getD 0 0 : Nat) : Int) := by
+      simp only [toom43Forms, coeffs43, Form.eval, List.getD_cons_zero, List.getD_cons_succ]; push_cast; omega
+    rw [e] at r4; exact_mod_cast r4
+  have v5' : value (2 ^ 64) p5 = (coeffs43 (2 ^ 64) k a b).getD 5 0 := by
+    have e : ((toom43Forms P.2.1 P.2.2).getD 5 []).eval (coeffs43 (2 ^ 64) k a b) = (((coeffs43 (2 ^ 64) k a b).getD 5 0 : Nat) : Int) := by
+      simp only [toom43Forms, coeffs43, Form.eval, List.getD_cons_zero, List.getD_cons_succ]; push_cast; omega
+    rw [e] at r5; exact_mod_cast r5
+  obtain ⟨⟨c, cv⟩, cl, cL⟩ := recompose43_right (w := 64) (k := k) (N := a.length + b.length) (v := [v0, v1, v2, v3, p4, p5]) (by decide)
+    (by omega) ⟨ol0, oL0, o0⟩ ⟨ol1, oL1, o1⟩ ⟨ol2, oL2, o2⟩ ⟨ol3, oL3, o3⟩ ⟨l4, L4, v4'⟩ ⟨l5, L5, v5'⟩
+  have t := coeffs43_sum (β := 2 ^ 64) (k := k) (a := a) (b := b) (by omega) (by omega)
+  have pos : 0 < (2 ^ 64) ^ b.length := Nat.pow_pos (by decide)
+  refine ⟨exact_of_mod cL cl ?_ ⟨c, ?_⟩, cl, cL⟩
+  · rw [Nat.pow_add]
+    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.le_of_lt (value_lt hb))) (Nat.mul_lt_mul_of_pos_right (value_lt ha) pos)
+  · generalize (coeffs43 (2 ^ 64) k a b).getD 0 0 = C0 at cv t
+    generalize (coeffs43 (2 ^ 64) k a b).getD 1 0 = C1 at cv t
+    generalize (coeffs43 (2 ^ 64) k a b).getD 2 0 = C2 at cv t
+    generalize (coeffs43 (2 ^ 64) k a b).getD 3 0 = C3 at cv t
+    generalize (coeffs43 (2 ^ 64) k a b).getD 4 0 = C4 at cv t
+    generalize (coeffs43 (2 ^ 64) k a b).getD 5 0 = C5 at cv t
+    generalize (2 ^ 64) ^ k = K at cv t
+    generalize value (2 ^ 64) (recompose43 64 k [v0, v1, v2, v3, p4, p5]) = R at cv ⊢
+    generalize (2 ^ 64) ^ (a.length + b.length) = P at cv ⊢
+    generalize value (2 ^ 64) a = VA at t ⊢
+    generalize value (2 ^ 64) b = VB at t ⊢
+    have t' : ((C0 + K * C1 + K ^ 2 * C2 + K ^ 3 * C3 + K ^ 4 * C4 + K ^ 5 * C5 : Nat) : Int) = ((VA * VB : Nat) : Int) := by rw [t]
+    push_cast at t' ⊢
+    rw [cv, ← t']
+
+/-- **`mul_mag` is the product,** with `multiply` and Toom and Cook's ways for the longer numbers (in three, four and six pieces, and in four by two,
+three by two and four by three), for any limits (Toom-4/2's and Toom-3/2's from 7 limbs on, Toom-4/3's from 10), given a transform that is. -/
+theorem mulMag_toom_right {θ : Limits} (hk : 2 ≤ θ.karatsuba) (h42' : 7 ≤ θ.toom42) (h32' : 7 ≤ θ.toom32) (h43' : 10 ≤ θ.toom43) (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
     {transform : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ 64) a → Limbs (2 ^ 64) b → value (2 ^ 64) (transform a b) = value (2 ^ 64) a * value (2 ^ 64) b ∧ Limbs (2 ^ 64) (transform a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ 64) xs) (hy : Limbs (2 ^ 64) ys) :
-    let m := mulMag 64 θ takes transform (fun s a b => multiply 64 θ (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) a.length s a b) same xs ys
+    let m := mulMag 64 θ takes transform (fun s a b => multiply 64 θ (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) a.length s a b) same xs ys
     value (2 ^ 64) m = value (2 ^ 64) xs * value (2 ^ 64) ys ∧ Limbs (2 ^ 64) m ∧ Normal m :=
-  mulMag_multiply_right (by decide) hk h42' h32' hr toom3_right toom4_right toom6_right toom42_right toom32_right ht hs hx hy
+  mulMag_multiply_right (by decide) hk h42' h32' h43' hr toom3_right toom4_right toom6_right toom42_right toom32_right toom43_right ht hs hx hy
 
 end BigNumbers
