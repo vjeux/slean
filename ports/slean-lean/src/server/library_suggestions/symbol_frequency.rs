@@ -15,6 +15,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::TreeMapExt as _;
 
 type R<T> = Result<T, Exception>;
@@ -199,42 +200,13 @@ fn run_context() -> lean_types::lean::core_m::Context {
 
 /// `Core.State` of `unsafeRunMetaM`: `{ env }`, every other field its default.
 fn run_state(env: LeanEnvironment) -> lean_types::lean::core_m::State {
-    use lean_types::lean::core_m::{
-        Cache, CacheApi as _, DeclNameGeneratorApi as _, StateApi as _,
-    };
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    use lean_types::lean::core_m::{Cache, CacheApi as _};
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
-    use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
     use slean_rt::containers::PersistentHashMapExt as _;
-    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    lean_types::lean::core_m::State::mk(
-        env,
-        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
-            .get()
-            .add(&Nat::small(1)),
-        lean_types::init::meta_types::NameGenerator::mk(
-            Name::str(Name::anonymous(), lean_obj::LString::new("_uniq")),
-            Nat::small(1),
-        ),
-        lean_types::lean::core_m::DeclNameGenerator::mk(
-            Name::anonymous(),
-            Nat::small(1),
-            lean_types::List::nil(),
-        ),
-        TraceState::mk(
-            0,
-            lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
-        crate::lean_globals::lean::message::EMPTY.get().clone(),
-        InfoState::mk(
-            true,
-            PersistentHashMap::empty(),
-            PersistentHashMap::empty(),
-            lean_types::lean::data::persistent_array::PersistentArray::empty(),
-        ),
-        LArray::new(),
-    )
+    let uniq = Name::str(Name::anonymous(), lean_obj::LString::new("_uniq"));
+    let cache = Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty());
+    crate::meta::lazy_discr_tree::core_state(env, cache, NameGenerator::mk(uniq, Nat::small(1)))
 }
 
 /// `Meta.MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
@@ -468,6 +440,10 @@ pub fn inst_zero_name_map_nat() -> FrequencyMap {
 
 /// `Lean.LibrarySuggestions.symbolFrequencyMap`: the sum of the imported modules' maps (`x + y`
 /// adds `y`'s counts into `x`, in `y`'s order), computed on first use and then cached.
+///
+/// Lean puts every module's count of a name into the tree, one after the other (`import Mathlib`: 352,000 of 43,000 names). One of a name that's there
+/// moves nothing in the tree, so each name goes in once here, with all of its count, in the order in which they first come up: the same tree
+/// (`proofs/SumOfCounts.lean`).
 #[lean_obj::lean_export(
     "Lean.LibrarySuggestions.symbolFrequencyMap",
     boxed,
@@ -482,14 +458,26 @@ pub fn symbol_frequency_map(c: &mut CoreM<'_>) -> R<FrequencyMap> {
     if let Some(map) = cached(r) {
         return Ok(map);
     }
-    let mut acc = FrequencyMap::empty();
+    let mut sums: Vec<(Name, Nat)> = Vec::new();
+    let mut places: FxHashMap<Name, usize> = FxHashMap::default();
     for maps in imported_maps(&c.env()).iter() {
         for map in maps.iter() {
-            acc = map.foldl(acc, |acc, n, count| add_count(acc, n, count));
+            map.foldl((), |(), n, count| match places.get(n) {
+                Some(&at) => sums[at].1 = sums[at].1.add(count),
+                None => {
+                    places.insert(n.clone(), sums.len());
+                    sums.push((n.clone(), count.clone()));
+                }
+            });
         }
     }
-    cache(r, &acc);
-    Ok(acc)
+    let sum = sums
+        .into_iter()
+        .fold(FrequencyMap::empty(), |sum, (n, count)| {
+            sum.insert(quick, n, count)
+        });
+    cache(r, &sum);
+    Ok(sum)
 }
 
 /// `Lean.LibrarySuggestions.symbolFrequency n`: `n`'s count in [`symbol_frequency_map`], else 0.
