@@ -4,7 +4,7 @@
 //! matching `_regBuiltin…` init entry, so the registrations keep Lean's order, and a step without its entry doesn't link.
 //!
 //! An entry holds the address of what it registers, too ([`Declared`]). So nothing is looked up by its name as a process starts, and a
-//! program that has a part of slean's library has what its modules register, and no more (spec 002 FR22). The code performing a
+//! program that slean's library is linked into has what its modules register, and no more (spec 035 FR51). The code performing a
 //! registration (slean-lean's `rt::builtin::run`) is reached from the steps alone.
 
 use crate::Obj;

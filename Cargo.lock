@@ -1184,6 +1184,7 @@ dependencies = [
  "slean-test-env",
  "smallvec",
  "windows-sys 0.61.2",
+ "zstd",
 ]
 
 [[package]]

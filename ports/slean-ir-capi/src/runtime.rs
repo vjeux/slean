@@ -1,5 +1,5 @@
-//! spec 002 FR22: the runtime's functions that slean-ir calls, and that the code which it compiles calls, by their addresses. slean-ir is linked
-//! with no runtime (its tests run on stock Lean's); this crate is, so nobody has to look them up by their names.
+//! spec 035 FR51: the runtime's functions that slean-ir calls, and that the code which it compiles calls, by their addresses. slean-ir is linked
+//! with no runtime (its tests run on stock Lean's); this crate is, so nobody has to look them up in a program that has no names.
 
 use slean_ir::abi::Given;
 
@@ -7,7 +7,7 @@ macro_rules! given {
     ($($name:ident,)*) => {
         // (each has its own type; none is called from here)
         #[allow(clashing_extern_declarations)]
-        unsafe extern "C" {
+        unsafe extern "C-unwind" {
             $(fn $name();)*
             #[link_name = "_ZN4lean18get_num_heartbeatsEv"]
             fn get_num_heartbeats();
@@ -125,7 +125,7 @@ given! {
 mod tests {
     use super::*;
 
-    /// spec 002 FR22: every function of the runtime that slean-ir calls, or code that it compiles, is given.
+    /// spec 035 FR51: every function of the runtime that slean-ir calls, or code that it compiles, is given.
     #[test]
     fn the_runtime_that_slean_ir_calls_is_given() {
         // (the last is what an object file calls that initializes a module; nothing that runs here does)

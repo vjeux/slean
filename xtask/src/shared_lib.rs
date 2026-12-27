@@ -483,7 +483,6 @@ pub fn lacks(lib: &Path, bin: &Path) -> Result<Vec<String>, String> {
 
 /// The names of Lean's and slean's that the shared library or program at `path` exports.
 pub fn exported(path: &Path) -> Result<BTreeSet<String>, String> {
-    use object::read::{Object, ObjectSymbol};
     // (the rest are Rust's, C++'s and the C libraries' in the binary: nobody's to call)
     const OURS: [&str; 8] = [
         "l_",
@@ -495,11 +494,19 @@ pub fn exported(path: &Path) -> Result<BTreeSet<String>, String> {
         "lake_",
         "llvm_",
     ];
+    // (nor what cxx has between Rust and C++, though a crate of slean's own may have such a bridge)
+    let is_ours = |n: &String| OURS.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
+    Ok(all_exported(path)?.into_iter().filter(is_ours).collect())
+}
+
+/// The names that the shared library or program at `path` exports.
+pub fn all_exported(path: &Path) -> Result<Vec<String>, String> {
+    use object::read::{Object, ObjectSymbol};
     let failed = |e: String| format!("{}: {e}", path.display());
     let file = std::fs::File::open(path).map_err(|e| failed(e.to_string()))?;
     let cache = object::read::ReadCache::new(file);
     let f = object::File::parse(&cache).map_err(|e| failed(e.to_string()))?;
-    let names: Vec<String> = match f.format() {
+    Ok(match f.format() {
         // (a DLL's are in its export table, and a Mac's in its symbol table, with an underscore before each)
         object::BinaryFormat::Pe => {
             let exports = f.exports().map_err(|e| failed(e.to_string()))?;
@@ -520,10 +527,7 @@ pub fn exported(path: &Path) -> Result<BTreeSet<String>, String> {
             .filter(|s| s.is_definition())
             .filter_map(|s| s.name().ok().map(str::to_string))
             .collect(),
-    };
-    // (nor what cxx has between Rust and C++, though a crate of slean's own may have such a bridge)
-    let is_ours = |n: &String| OURS.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
-    Ok(names.into_iter().filter(is_ours).collect())
+    })
 }
 
 /// Whether the shared library `path` is slean's (it exports the binary's entry point, [`ENTRY`]),

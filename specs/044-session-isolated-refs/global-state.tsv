@@ -178,7 +178,7 @@ slean-cadical	open_win_temp_stream	SEQ	atomic	process	a counter naming temporary
 slean-cli	main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
 slean-cli	main::process	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
 slean-cli	main::process	C_LIBRARY_MATH	static	immutable	a reference that has the linker take the C library's math functions (spec 010 FR67): nothing reads it
-slean-driver	library_setup	ONCE	once	immutable	the library's setup, run once at start-up
+slean-driver	set_up_a_program	ONCE	once	immutable	the setup of a program that has slean's library or a part of it, run once at start-up
 slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's imports, of headers and of pickles, in the REPL's own process
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits
 slean-driver	verify_batch	FORBID_AXIOMS	atomic	subprocess-only	`slean verify-batch --forbid-axioms`, in verify-batch's own processes
@@ -274,6 +274,7 @@ slean-os	objects::changes_so_far	LOADED	atomic	process	how many libraries the lo
 slean-os	objects::changes_so_far	UNLOADED	atomic	process	how many libraries the loader has unloaded (macOS), as it counts itself on Linux
 slean-os	objects::is_own_code	CODE	static	immutable	where slean's own code is loaded, read once: the same whatever ran before
 slean-os	objects::pe::own_table	TABLE	static	immutable	the executable's symbol table (Windows), read once
+slean-os	older_c	slean_single_threaded	static	immutable	that a process may have several threads, for the C++ library in a program (spec 035 FR51): never written
 slean-ir	abi::registered_symbols	S	lock	process	the symbols the binary and its libraries registered (no session loads native code: FR12)
 slean-ir	abi::stock_names	NAMES	once	immutable	the lines of a list compiled in
 slean-ir	c_types::in_header	FUNCTIONS	once	immutable	the functions of lean.h, part of the binary: the same whatever ran before

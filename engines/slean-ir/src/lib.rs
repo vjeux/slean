@@ -27,6 +27,7 @@ pub mod name;
 pub mod native;
 pub mod opt;
 pub mod packobj;
+pub mod parts;
 pub mod precompile;
 pub mod probe;
 mod rename;
