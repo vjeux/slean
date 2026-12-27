@@ -1395,6 +1395,47 @@ pub fn keep_behind(class: *mut lean_external_class) {
     all.push(class as usize);
 }
 
+/// spec 017 FR59: gives an array that stands for a module's entries these, by its address, if it stands for any
+/// ([`with_entries`]).
+static ENTRIES: slean_base::sync::OnceLock<fn(usize)> = slean_base::sync::OnceLock::new();
+
+/// Sets what [`with_entries`] asks (slean-lean's `pack_read`).
+pub fn set_entries_of(give: fn(usize)) {
+    let _ = ENTRIES.set(give);
+}
+
+/// spec 017 FR72: whether the array `o` may be one that an import left empty until somebody reads it: persistent, with
+/// room, and nothing in it.
+///
+/// # Safety
+/// `o` is a live array.
+pub unsafe fn may_wait(o: *mut lean_object) -> bool {
+    // SAFETY: a live array's words. Another thread may give it its elements meanwhile, once, by an atomic store of the size.
+    unsafe {
+        let size = core::ptr::addr_of_mut!((*lean_to_array(o)).m_size);
+        let size = core::sync::atomic::AtomicUsize::from_ptr(size);
+        size.load(core::sync::atomic::Ordering::Acquire) == 0
+            && lean_is_persistent(o)
+            && lean_array_capacity(o) != 0
+    }
+}
+
+/// spec 017 FR72: the array `o` has all its elements once this returns, also where an import left them until somebody
+/// reads them. Lean's code is told when it reads a field that may lead to such an array. A function that goes through
+/// objects whatever they are, and copies them or writes them into a file, asks here for each array that it meets.
+///
+/// # Safety
+/// `o` is a live array.
+#[inline(always)]
+pub unsafe fn with_entries(o: *mut lean_object) {
+    // SAFETY: the caller's.
+    if unsafe { may_wait(o) }
+        && let Some(give) = ENTRIES.get()
+    {
+        give(o as usize);
+    }
+}
+
 /// spec 016 FR18: how many object fields the constructor `o` has for Lean: all but a last one in which slean keeps a value of its own,
 /// behind those of the object's type. It's no part of what the object says, and stays there when Lean's code writes another value into
 /// the object's memory. Who copies an object, or compares it field by field, asks here.

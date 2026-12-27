@@ -299,8 +299,8 @@ fn defer(path: &Path, pack: &Arc<Pack>, rows: &[(u32, usize)]) -> Vec<LArray<Obj
         .iter()
         .map(|&(_, len)| slean_rt::alloc::not_persistent(|| LArray::<Obj>::to_fill(len)));
     let arrays: Vec<_> = arrays.collect();
-    // A compactor writing an array (an `--incr-save` snapshot) writes the entries.
-    slean_olean_abi::live::set_empty_array_hook(build_at);
+    // Who copies an array without knowing what it is, or writes it into a file (an `--incr-save` snapshot), has the entries.
+    slean_rt::object::set_entries_of(build_at);
     // (`SeqCst`, as `foreign_code`'s: this sees the code, or the code's note sees this)
     WAITING.fetch_add(arrays.len(), std::sync::atomic::Ordering::SeqCst);
     let deferred = Deferred::record(path, pack, arrays.iter().zip(rows), false);
@@ -395,9 +395,9 @@ pub fn built(entries: LArray<Obj>) -> LArray<Obj> {
     entries
 }
 
-/// [`build`] of the array at `addr`, for a compactor writing it
-/// (`slean_olean_abi::live::set_empty_array_hook`): a snapshot of the environment holds the
-/// entries, not an empty array that no later process knows stands for them.
+/// [`build`] of the array at `addr`, for whoever copies it, or writes it into a file
+/// (`slean_rt::object::with_entries`): a snapshot of the environment holds the entries, not an empty array that no later
+/// process knows stands for them, and so does the copy that `shareCommon` makes.
 fn build_at(addr: usize) {
     if let Some(d) = deferred_at(addr) {
         // The packs' memos are kept for the next array: a compactor builds every module's in a row.

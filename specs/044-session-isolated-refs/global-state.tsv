@@ -2286,7 +2286,6 @@ slean-olean	valid_cache::append	APPEND	lock	process	serializes the validated fil
 slean-olean	valid_cache::key	K	once	immutable	the cache's key, computed once from the binary
 slean-olean-abi	externs::state_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-olean-abi	import::taken_in_maps	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
-slean-olean-abi	live	EMPTY_ARRAY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
 slean-olean-abi	live	CLOSURE_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	live	CATCH	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2438,6 +2437,7 @@ slean-rt-core	mutex::Made::class	C	once	immutable	an external class, registered 
 slean-rt-core	mutex::thread_token	NEXT	atomic	process	a counter giving each thread its token, which only needs to be unique
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	this thread's token for the runtime's reentrant mutexes: the runtime's machinery
 slean-rt-core	object	BACKTRACE_DEMANGLER	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-rt-core	object	ENTRIES	once	immutable	what gives a waiting array its entries: one function of slean-lean's, registered by the first import that leaves any, the same whatever ran before
 slean-rt-core	object	EXIT_ON_PANIC	atomic	process	the shell's exit on panic, the process's (a session told `-e` leaves for one of its own: FR57)
 slean-rt-core	object	KEPT_BEHIND	lock	process	the classes of slean's own values, registered once per type: no session observes it
 slean-rt-core	object	NEXT_THREAD	atomic	process	the next number of a thread that comes for a once cell (spec 010 FR109): the runtime's machinery
