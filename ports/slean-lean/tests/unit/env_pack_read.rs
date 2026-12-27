@@ -636,12 +636,14 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
 }
 
 /// spec 017 FR58: a module in a pack that an import comes to behind one in `.olean` files is built with all that it imports
-/// there, on as many threads as a header's own imports, not one by one as the import comes to them; and nothing else is.
+/// there, on as many threads as a header's own imports, not one by one as the import comes to them; and nothing else is. What the import
+/// has gone through it doesn't go through again: that it isn't built yet means that another import builds it. (Of 96 modules built at
+/// once each asked for all of Lean's library again at every module of it that another one was building.)
 #[test]
 fn a_module_behind_olean_files_is_built_with_what_it_imports() {
     use lean_types::lean::environment::OLeanLevel::Private;
     use slean_lean::env::import_needs::{Asks, Takes};
-    use slean_lean::env::pack_read::{build_ahead, build_from, release_open};
+    use slean_lean::env::pack_read::{Gone, build_ahead, build_from, release_open};
     let _turn = WALKS.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("slean-pack-behind-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -667,14 +669,27 @@ fn a_module_behind_olean_files_is_built_with_what_it_imports() {
         signatures: false,
     };
     let all = Takes::at_first(false);
-    if let Err(e) = build_from(&held("Init.Notation"), all, asks, &find) {
-        let said = slean_init::system::init::system::io_error::to_string(e);
-        panic!("not built: {}", said.as_str());
-    }
-    // (how many parts are left to build)
-    let left =
-        |(m, _): (&str, &str)| build_ahead(&path, held(m).row(), [usize::MAX; 2]).unwrap()[0];
-    assert_eq!(modules.map(left), [0, 0, 0, 3, 3]);
+    let gone = Gone::default();
+    let build = |m: &str, takes| {
+        if let Err(e) = build_from(&module(m), &held(m), takes, asks, &find, &gone) {
+            let said = slean_init::system::init::system::io_error::to_string(e);
+            panic!("{m} isn't built: {}", said.as_str());
+        }
+    };
+    // (how many parts are left to build, which it does)
+    let left = |m: &str| build_ahead(&path, held(m).row(), [usize::MAX; 2]).unwrap()[0];
+    build("Init.Notation", all);
+    assert_eq!(
+        ["Init.Prelude", "Init.Coe", "Init.Notation"].map(left),
+        [0; 3]
+    );
+    let less = Takes { all: false, ..all };
+    let through = ["Init.Tactics", "Init.SizeOf"].map(|m| (module(m), less));
+    gone.borrow_mut().extend(through);
+    build("Init.Tactics", less);
+    assert_eq!(left("Init.Tactics"), 3);
+    build("Init.SizeOf", all);
+    assert_eq!(left("Init.SizeOf"), 0, "it takes more of it than before");
     release_open();
     let _ = std::fs::remove_dir_all(&dir);
 }
