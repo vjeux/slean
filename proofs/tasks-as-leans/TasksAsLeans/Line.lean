@@ -52,7 +52,7 @@ The functions that this is about, as they were when it was last read against the
 | `starts`, `allLeave` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
 | `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_all` | `2a14f8c4` |
 | `starts` | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
-| `starts`, for an entry with `settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `efa11c76` |
+| `starts`, for an entry with `settle` | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `263ea014` |
 | `starts`: `room`, `first` | `engines/slean-rt-core/src/task.rs` `State::next` | `96277380` |
 | `room` | `engines/slean-rt-core/src/task.rs` `State::has_seat` | `1ed31fcf` |
 | `idle` | `engines/slean-rt-core/src/task.rs` `OfSession::has_worker_left` | `6d52ea0f` |

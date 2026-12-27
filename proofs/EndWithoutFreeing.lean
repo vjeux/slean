@@ -34,14 +34,14 @@ ended), and that all of Lean's workers have a task if any is still queued, since
 
 | here | in the code | as read |
 |---|---|---|
-| `Workers.takes`, `leaves`: what a thread that asks is told | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `efa11c76` |
+| `Workers.takes`, `leaves`: what a thread that asks is told | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `263ea014` |
 | `Workers.takes`, `leaves`: one that sleeps gets a settled task or is let go | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `c5d2cf08` |
 | `Workers.ends`: the worker of Lean's whose task has ended takes a queued one | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
 | `Workers.ends`: for whom queued tasks are | `engines/slean-rt-core/src/task.rs` `State::first_at_the_end` | `95b0e0fe` |
 | `Workers.State.leans`: whoever has no task has left | `engines/slean-rt-core/src/task.rs` `State::idle_ones_leave` | `6c5f3f40` |
 | `Workers.Start.busy` | `engines/slean-rt-core/src/task.rs` `TaskManager::entry_ends` | `9c749459` |
 | `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::lets_go` | `78d15c5b` |
-| a thread asks until it's told to end, and takes nothing after that | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `66ab021d` |
+| a thread asks until it's told to end, and takes nothing after that | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `7c05355e` |
 | no thread starts once the end has begun, | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `60759cbf` |
 | but in the hold of the lock in which it does: these are among the threads here | `engines/slean-rt-core/src/task.rs` `TaskManager::starts_worker` | `9e2299db` |
 | `Workers.Start.threads`; the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `c103253e` |

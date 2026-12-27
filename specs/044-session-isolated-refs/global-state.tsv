@@ -2471,6 +2471,7 @@ slean-rt-core	session	LEFT_OVER	atomic	process	how many sessions ended with task
 slean-rt-core	session	NEXT_ID	atomic	process	a counter giving each session its id, which is never reused
 slean-rt-core	session	PRISTINE	lock	immutable	the global cells the pristine phase created (spec 044 FR2), fixed once it ends
 slean-rt-core	session	PRISTINE_TRACK_LOCK	lock	process	serializes the pristine phase's tracking
+slean-rt-core	session	SLEEP_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	session	SWITCH_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	session	TASKS	lock	process	each task's session, by task: the binding itself
 slean-rt-core	session	TRACKING	atomic	process	whether cells created now are global (from enable to freeze), the pristine phase's machinery
@@ -2610,6 +2611,7 @@ slean-base	symbol	PLAIN	static	immutable	constant data, no interior mutability
 slean-base	mem::few_mappings_left	LAST	lock	process	when the process's mappings were last counted, and whether few are left: a number of the process's, which says only where a module runs (spec 010 FR93)
 slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thread: the binding itself (spec 044)
 slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task this thread ran last, which decides when the session-switch hooks run (spec 044 FR3): the runtime's machinery
+slean-rt-core	session	SHARE_OF_LAST	thread-local	thread	the share of what the run leaves whose task this worker ran last (spec 044 FR58), given up as it goes on to another one or once that run is over: the runtime's machinery
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before
 slean-rt-core	session	THREAD_TRACKING	thread-local	thread	a flag of this thread, set and cleared around its own work: the pristine phase's tracking of new cells
 slean-ir	field_reads	COMPILED	atomic	process	the fields that code compiled so far reads: compiled code is the process's (spec 043 FR20)
