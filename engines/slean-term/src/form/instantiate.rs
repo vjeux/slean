@@ -11,7 +11,7 @@ pub trait Instantiate: Form {
     type Structural: Eq + Hash;
 
     /// `e` as an `ExprStructEq`.
-    fn structural(&self, e: Self::Expr) -> Self::Structural;
+    fn structural(&mut self, e: Self::Expr) -> Self::Structural;
     /// `e.instantiateRev xs`
     fn instantiate_rev(&mut self, e: Self::Expr, xs: &[Self::Expr]) -> Self::Expr;
     /// `e.liftLooseBVars 0 d`

@@ -50,6 +50,9 @@ def Dump.node (v : V) : Node := (d.nodes[v]?).getD (.fvar (beyond + v))
 
 def Dump.entry (e : ExprId) : Entry := (d.exprs[e]?).getD ⟨.leaf (.nat 0), 0, false⟩
 
+/-- The first map met that's like the map `m`. -/
+def Dump.first (m : Nat) : Nat := (d.canon[m]?).getD m
+
 def Aid.of (v : V) : List V := (a.names[v]?).getD []
 
 /-- Whether `v` may name `x`. -/
@@ -64,7 +67,7 @@ def Dump.tables : Tables where
   params e := (d.entry e).params
   env i j := ((d.envs[i]?).bind (·[j]?)).join
   subst s l := if s = 0 then l else (d.substs[(s, l)]?).getD l
-  canon m := (d.canon[m]?).getD m
+  canon := d.first
   binds v := (d.binds[v]?).getD false
   bigHash i := (d.big[i]?).getD 0
   keepsFrom := d.keepsFrom
@@ -176,7 +179,8 @@ def Dump.valueOK (v : V) : Bool :=
       match before with
       | none => decide (n ≤ spinePart) && n == own.length && has h
       | some b => !decide (n ≤ spinePart) && decide (own.length < n) && has b && d.isAppOf b h (n - own.length)
-  | .proj _ _ x | .data _ x => has x && (d.isBinds v || !d.isBinds x)
+  | .proj _ _ x => has x && (d.isBinds v || !d.isBinds x)
+  | .data m x => has x && (d.isBinds v || d.first m == m && !d.isBinds x)
   | .closure e env _ => d.isBinds v && d.isBinder e && (List.range (d.entry e).range).all fun i => match d.around env i with
       | some x => has x
       | none => true
@@ -184,6 +188,9 @@ def Dump.valueOK (v : V) : Bool :=
       | some x => a.within body v (some x) && d.isVar x
       | none => a.within body v none
   | .letTyped x ty val body => d.isBinds v && has ty && has val && decide (body < v) && a.within body v (some x) && d.isVar x
+
+/-- Whether each map's first one is its own first one. -/
+def Dump.firstsOK : Bool := d.canon.toList.all fun (_, n) => d.first n == n
 
 def Dump.valuesOK : Bool := (List.range d.nodes.size).all (d.valueOK a)
 
@@ -214,7 +221,7 @@ def Dump.highOK : Bool :=
   (d.exprs.toList.all fun (e, n) => a.exprHigh e n) && (List.range d.nodes.size).all (d.valueHigh a)
 
 /-- **All that is asked of a session's tables.** -/
-def Dump.check : Bool := d.exprsOK && d.valuesOK a && d.binds.size == d.nodes.size && d.highOK a
+def Dump.check : Bool := d.exprsOK && d.valuesOK a && d.firstsOK && d.binds.size == d.nodes.size && d.highOK a
 
 variable {d a}
 
@@ -325,7 +332,18 @@ theorem Dump.nodes_ok (h : d.valuesOK a = true) (v : V) : (d.tables a).NodeOK v 
     obtain ⟨⟨⟨⟨⟨-, h1⟩, h2⟩, h3⟩, h4⟩, h5⟩ := key
     exact ⟨h1.1, h2.1, h3, part h1.1 h1.2, part h2.1 h2.2, but h3 h4, Dump.isVar_ok h5⟩
 
-theorem Dump.wf_ok (he : d.exprsOK = true) (h : d.valuesOK a = true) : (d.tables a).WF where
+theorem Dump.first_ok (h : d.firstsOK = true) (m : Nat) : d.first (d.first m) = d.first m := by
+  cases hm : d.canon[m]? with
+  | none => have : d.first m = m := by simp [Dump.first, hm]
+            rw [this, this]
+  | some n =>
+    have hn : d.first m = n := by simp [Dump.first, hm]
+    have := (List.all_eq_true.1 h) (m, n) (Std.HashMap.mem_toList_iff_getElem?_eq_some.2 hm)
+    rw [hn]
+    simpa using this
+
+theorem Dump.wf_ok (he : d.exprsOK = true) (h : d.valuesOK a = true) (hf : d.firstsOK = true) : (d.tables a).WF where
+  canon_canon := Dump.first_ok hf
   shapes := d.exprsOK_ok a he
   nodes := Dump.nodes_ok h
   open_of_names v x hx := by
@@ -358,7 +376,7 @@ theorem Dump.once_of (h : d.valuesOK a = true) (hb : d.binds.size = d.nodes.size
       exact key.1.2
     · simp only [Bool.and_eq_true, hbi, Bool.false_or, Bool.not_eq_true'] at key
       exact key.2
-    · simp only [Bool.and_eq_true, hbi, Bool.false_or, Bool.not_eq_true'] at key
+    · simp only [Bool.and_eq_true, hbi, Bool.false_or, Bool.not_eq_true', beq_iff_eq] at key
       exact key.2
     all_goals simp [hbi] at key
   leaves v hbi := by
@@ -579,8 +597,8 @@ theorem Dump.value_high (wf : (d.tables a).WF) (h : d.highOK a = true) (v : V) :
 /-- **A yes is what the proof asks.** -/
 theorem Dump.check_right (h : d.check a = true) : (d.tables a).Right := by
   simp only [Dump.check, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
-  have wf := Dump.wf_ok h1 h2
+  obtain ⟨⟨⟨⟨h1, h2⟩, hf⟩, h3⟩, h4⟩ := h
+  have wf := Dump.wf_ok h1 h2 hf
   refine ⟨wf, Dump.once_of h2 h3, fun v => ?_⟩
   have := Dump.value_high wf h4 v
   by_cases hv : v < d.nodes.size

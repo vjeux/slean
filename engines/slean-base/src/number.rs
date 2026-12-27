@@ -44,6 +44,34 @@ impl Natural {
         }
     }
 
+    /// The number of at most `n` limbs that `write` puts, little-endian, into the room it's given, which has only zeros, and of which it says how many limbs
+    /// it takes, the last one not 0.
+    #[inline(always)]
+    fn written(n: usize, write: impl FnOnce(&mut [u64]) -> usize) -> Natural {
+        if n <= 2 {
+            // (mostly a word: no room to take and give back)
+            let mut few = [0; 2];
+            return match write(&mut few[..n]) {
+                0 => Self::ZERO,
+                1 => Natural(Word(few[0])),
+                _ => Natural(Long(few.to_vec())),
+            };
+        }
+        let mut limbs = vec![0; n];
+        match write(&mut limbs) {
+            0 => Self::ZERO,
+            1 => Natural(Word(limbs[0])),
+            k => {
+                limbs.truncate(k);
+                // (a remainder comes with the room its division took)
+                if k < n / 4 * 3 {
+                    limbs.shrink_to_fit();
+                }
+                Natural(Long(limbs))
+            }
+        }
+    }
+
     /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
     #[inline]
     pub fn from_decimal(digits: &[u8]) -> Option<Natural> {
@@ -143,15 +171,18 @@ impl Natural {
     /// `self % 2^k`: the bits below the bit `k`, which are as many limbs as `k` needs, however long `self` is.
     fn below(&self, k: usize) -> Natural {
         let a = self.limbs();
-        let mut r = vec![0; a.len().min(k / 64 + 1)];
-        let n = mag::low_mag_into(a, k, &mut r);
-        r.truncate(n);
-        Self::from_limbs(r)
+        Self::written(a.len().min(k / 64 + 1), |o| mag::low_mag_into(a, k, o))
     }
 
     /// `Nat.gcd`
     pub fn gcd(&self, b: &Natural) -> Natural {
-        Self::from_limbs(mag::gcd_mag(self.limbs(), b.limbs()))
+        match mag::gcd_wide(self.limbs(), b.limbs()) {
+            Some(g) => Self::written(2, |o| {
+                (o[0], o[1]) = (g as u64, (g >> 64) as u64);
+                2 - usize::from(o[1] == 0) - usize::from(g == 0)
+            }),
+            None => Self::from_limbs(mag::gcd_mag(self.limbs(), b.limbs())),
+        }
     }
 
     /// `Nat.pow`
@@ -182,14 +213,16 @@ impl Natural {
         {
             return Natural(Word(n));
         }
-        Self::from_limbs(mag::add_mag(self.limbs(), b.limbs()))
+        let (a, b) = (self.limbs(), b.limbs());
+        Self::written(a.len().max(b.len()) + 1, |o| mag::add_mag_into(a, b, o))
     }
 
     fn minus(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (Word(a), Word(b)) => Natural(Word(a.saturating_sub(*b))),
-            _ if *self <= *b => Self::ZERO,
-            _ => Self::from_limbs(mag::sub_mag(self.limbs(), b.limbs())),
+            _ => Self::written(self.limbs().len(), |o| {
+                mag::try_sub_mag_into(self.limbs(), b.limbs(), o).unwrap_or(0)
+            }),
         }
     }
 
@@ -203,43 +236,61 @@ impl Natural {
         match (mag::log2_exact(b.limbs()), mag::log2_exact(self.limbs())) {
             (Some(k), _) => self << k,
             (_, Some(k)) => b << k,
-            _ => Self::from_limbs(mag::mul_mag(self.limbs(), b.limbs())),
+            _ => {
+                let (a, b) = (self.limbs(), b.limbs());
+                Self::written(a.len() + b.len(), |o| mag::mul_mag_into(a, b, o))
+            }
         }
     }
 
     fn quotient(&self, b: &Natural) -> Natural {
-        match (&b.0, mag::log2_exact(b.limbs())) {
-            (Long(_), Some(k)) => self >> k,
-            _ => self.div_rem(b).0,
+        match (&self.0, &b.0) {
+            (_, Word(0)) => Self::ZERO,
+            (Word(a), Word(b)) => Natural(Word(a / b)),
+            _ => {
+                let (a, b) = (self.limbs(), b.limbs());
+                Self::written(mag::div_room(a, b), |o| mag::div_mag_into(a, b, o))
+            }
         }
     }
 
     fn rest(&self, b: &Natural) -> Natural {
-        match (&self.0, &b.0, mag::log2_exact(b.limbs())) {
-            (Long(_), _, Some(k)) | (_, Long(_), Some(k)) => self.below(k),
-            (Long(a), Word(b), _) if *b > 0 => Natural(Word(mag::rem_limb(a, *b))),
-            _ => self.div_rem(b).1,
+        match (&self.0, &b.0) {
+            (_, Word(0)) => self.clone(),
+            (Word(a), Word(b)) => Natural(Word(a % b)),
+            _ => {
+                let (a, b) = (self.limbs(), b.limbs());
+                Self::written(a.len().min(b.len()), |o| mag::rem_mag_into(a, b, o))
+            }
         }
     }
 
     fn and(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (Word(_), _) | (_, Word(_)) => Natural(Word(self.low_u64() & b.low_u64())),
-            _ => Self::from_limbs(mag::and_mag(self.limbs(), b.limbs())),
+            (Long(a), Long(b)) => {
+                Self::written(a.len().min(b.len()), |o| mag::and_mag_into(a, b, o))
+            }
         }
     }
 
     fn or(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (Word(a), Word(b)) => Natural(Word(a | b)),
-            _ => Self::from_limbs(mag::or_mag(self.limbs(), b.limbs())),
+            _ => {
+                let (a, b) = (self.limbs(), b.limbs());
+                Self::written(a.len().max(b.len()), |o| mag::or_mag_into(a, b, o))
+            }
         }
     }
 
     fn xor(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (Word(a), Word(b)) => Natural(Word(a ^ b)),
-            _ => Self::from_limbs(mag::xor_mag(self.limbs(), b.limbs())),
+            _ => {
+                let (a, b) = (self.limbs(), b.limbs());
+                Self::written(a.len().max(b.len()), |o| mag::xor_mag_into(a, b, o))
+            }
         }
     }
 }
@@ -346,7 +397,9 @@ impl Shl<usize> for &Natural {
     fn shl(self, k: usize) -> Natural {
         match self.0 {
             Word(n) if k < 64 && n >> (63 - k) <= 1 => Natural(Word(n << k)),
-            _ => Natural::from_limbs(mag::shl_mag(self.limbs(), k)),
+            _ => Natural::written(mag::shl_room(self.limbs(), k), |o| {
+                mag::shl_mag_into(self.limbs(), k, o)
+            }),
         }
     }
 }
@@ -361,7 +414,9 @@ impl Shr<usize> for &Natural {
             let two = u128::from(limb(k / 64 + 1)) << 64 | u128::from(limb(k / 64));
             return Natural(Word((two >> (k % 64)) as u64));
         }
-        Natural::from_limbs(mag::shr_mag(self.limbs(), k))
+        Natural::written(self.limbs().len() - k / 64, |o| {
+            mag::shr_mag_into(self.limbs(), k, o)
+        })
     }
 }
 

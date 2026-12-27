@@ -3,6 +3,7 @@
 //! their importers as Lake's precompiled build runs it (spec 015 FR21, DEC-3).
 
 use crate::lake_precompile_c as in_c;
+use crate::lake_precompile_plugin as plugin;
 use crate::util::{Args, repo_root};
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
@@ -32,7 +33,8 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       Aesop), and one importing a dependency with C code, must build with both lakes; a precompiled library mixing `builtin_initialize` and
       `initialize` must give both the same values: in an importer, in an executable, and loaded with
       `lean --load-dynlib` and `--plugin`; and so must one that has Lean only through another, also
-      with no home or one that cannot be made (spec 007 FR11). BIN is a slean toolchain's lake (default
+      with no home or one that cannot be made (spec 007 FR11). A lakefile's plugins of Lean code alone
+      run in memory, with no shared library, and say what stock Lake's say. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
@@ -45,6 +47,7 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
 /// neither can build and checked nothing.
 const TARGETS: &[&str] = &["Downstream", "LakeTest", "Foo"];
 
+#[derive(Clone)]
 pub(crate) struct Outcome {
     pub code: i32,
     pub out: String,
@@ -824,6 +827,17 @@ pub fn run(args: &Args) -> Result<(), String> {
             if !same {
                 failures.push(format!("{what}, after stock Lake's build:\n{mine:?}"));
             }
+        }
+    }
+    // spec 015 FR77: the lakefile's plugins that are Lean code alone, in memory, and those that aren't.
+    for (what, said) in plugin::check(&scratch, &lake, &slean_env, &reference) {
+        let shown = match &said {
+            Ok(said) => format!("as Lean's ({said})"),
+            Err(_) => "DIFFERENT".to_string(),
+        };
+        println!(" 0. {what:<22} {shown}");
+        if let Err(why) = said {
+            failures.push(format!("{what}:\n{why}"));
         }
     }
     // spec 015 FR18: a slean whose library somebody changed, and the one that it's a copy of.

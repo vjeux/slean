@@ -2821,6 +2821,8 @@ pub fn run_ir_fuzz(
     let active_seed = seed.unwrap_or(0x51ea_1a00_2026_1221u64 ^ (num_cases as u64));
     let mut rng = Random::new(active_seed);
     let mut failures = 0;
+    let mut key = slean_oracle::hash::KeyBuilder::new("ir-fuzz");
+    let mut its_wrong = std::collections::BTreeSet::new();
     for round in rounds(num_cases) {
         let of = format!("programs {}..{}", round.start, round.end);
         let dir = std::env::temp_dir().join(format!(
@@ -2829,8 +2831,16 @@ pub fn run_ir_fuzz(
             round.start
         ));
         // What keeps a whole package from running is a finding too, and the others run all the same.
-        let found = run_round(&slean, &stock, jobs, &mut rng, round, family, &dir)
-            .unwrap_or_else(|e| vec![e]);
+        let first = round.start;
+        let found = run_round(
+            &slean, &stock, jobs, &mut rng, round, family, &dir, &mut key,
+        );
+        let found = found.unwrap_or_else(|e| vec![e]);
+        its_wrong.extend(
+            found
+                .iter()
+                .map(|f| program_of(f, first).unwrap_or(of.clone())),
+        );
         if found.is_empty() {
             let _ = std::fs::remove_dir_all(&dir);
         } else {
@@ -2845,6 +2855,9 @@ pub fn run_ir_fuzz(
         }
     }
 
+    let mut said = slean_oracle::asked::Cases::new(key.finish());
+    said.wrong = its_wrong;
+    println!("{}", said.line());
     let elapsed = t0.elapsed().as_secs_f64();
     if failures > 0 {
         return Err(format!(
@@ -2855,6 +2868,12 @@ pub fn run_ir_fuzz(
         "ir-fuzz: OK (seed={active_seed}) — {num_cases}/{num_cases} random programs print what stock Lean's do, in slean's interpreter, just-in-time compiler, executables and libraries, in {elapsed:.1}s"
     );
     Ok(())
+}
+
+/// What `found`, a line about a program of a round whose first one is `first`, calls that program: by its number in the whole run.
+fn program_of(found: &str, first: usize) -> Option<String> {
+    let idx = found.strip_prefix("Case")?.split([' ', ':']).next()?;
+    Some(format!("program {}", first + idx.parse::<usize>().ok()?))
 }
 
 /// How many programs a package holds: Lake reads it whole, and builds it in one directory.
@@ -2877,6 +2896,7 @@ fn run_round(
     round: std::ops::Range<usize>,
     family: Option<usize>,
     tmp_root: &Path,
+    key: &mut slean_oracle::hash::KeyBuilder,
 ) -> Result<Vec<String>, String> {
     let (first, num_cases) = (round.start, round.len());
     let _ = std::fs::remove_dir_all(tmp_root);
@@ -2918,6 +2938,7 @@ fn run_round(
             "\n[[lean_lib]]\nname = \"Lib{mod_name}\"\nroots = [{roots}]\n{PRECOMPILED}"
         ));
         write(&mod_name, &src)?;
+        key.str(&src);
         default_targets.push(format!("\"{exe_name}\""));
         // What `lean` runs of the program's library (engine 5): its `main`, but for a program that has
         // something else for `lean`.
@@ -3239,6 +3260,21 @@ fn run_round(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 004 FR93: a program is called by its number in the run, whichever package it's in; what's said of a whole package is no program's.
+    #[test]
+    fn a_program_is_called_by_its_number_in_the_run() {
+        let of = |found: &str| program_of(found, 600);
+        assert_eq!(
+            of("Case012: stock exited 1").as_deref(),
+            Some("program 612")
+        );
+        assert_eq!(
+            of("Case012 [LIBRARY MISMATCH]: x").as_deref(),
+            Some("program 612")
+        );
+        assert_eq!(of("lake build: no space"), None);
+    }
 
     /// spec 040 FR98: a seed names its programs: the same ones each time, other ones for another
     /// seed, each a file with a `main`.

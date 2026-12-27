@@ -6,7 +6,7 @@
 //! - Toom and Cook's ([`toom3`]) from [`TOOM3`] on: five of a third of the length (the points and the
 //!   order of the last steps are M. Bodrato's, "Towards Optimal Toom-Cook Multiplication for
 //!   Univariate and Multivariate Polynomials in Characteristic 2 and 0", 2007);
-//! - a number-theoretic transform's ([`ntt`]) from [`NTT`] on;
+//! - a transform's ([`ntt`]), from the length that [`ntt::takes`] says on;
 //! - the schoolbook's by a longer number that is mostly zeros, for its other limbs only ([`sparse`]).
 //!
 //! A product takes its room once: each step works in the result and in scratch that its caller gives.
@@ -19,9 +19,6 @@ const KARATSUBA_SQUARE: usize = 56;
 
 /// From this many limbs of the shorter number on, a product is Toom and Cook's.
 const TOOM3: usize = 110;
-
-/// From this many limbs of the shorter number on, a product is made by a transform.
-const NTT: usize = 3000;
 
 /// Up to this many limbs of the shorter number, zeros in the longer one are looked for.
 const SPARSE: usize = 32;
@@ -156,8 +153,11 @@ fn scratch(mut n: usize) -> usize {
 /// `a·b`, neither empty.
 pub(super) fn product(a: &[u64], b: &[u64]) -> Vec<u64> {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
-    if b.len() >= NTT {
-        return ntt::product(a, b);
+    if ntt::takes(a, b) {
+        let mut r = vec![0; a.len() + b.len()];
+        ntt::product_into(&mut r, a, b);
+        super::trim(&mut r);
+        return r;
     }
     short_product(a, b)
 }
@@ -303,17 +303,14 @@ fn some_squared(r: &mut [u64], a: &[u64]) -> bool {
 
 /// `r = a·b` for `r` as long as both together, and `a` no shorter than `b`.
 pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
-    if b.len() >= NTT {
-        let product = ntt::product(a, b);
-        let (r, zeros) = r.split_at_mut(product.len());
-        r.copy_from_slice(&product);
-        return zeros.fill(0);
+    if ntt::takes(a, b) {
+        return ntt::product_into(r, a, b);
     }
     write_short_product(r, a, b);
 }
 
 /// [`product_into`] without a transform.
-fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
+pub(super) fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
     let square = core::ptr::eq(a, b);
     if square && few_squared(r, a) {
         return;

@@ -670,7 +670,7 @@ pub(crate) struct Vk<
     /// Whether two values are one term ([`Vk::same_term`]), by the pair.
     /// One value of each binder's and `let`'s term, by the term's hash ([`Vk::key`]).
     keys: HashTable<(u64, V)>,
-    /// The session's metadata that holds syntax, each with the first met of its content ([`Vk::metadata`]).
+    /// The session's metadata that has a syntax in it, each with the first met of those like it ([`Vk::metadata`]).
     syntax_data: Vec<(MDataId, MDataId)>,
     term_hashes: MemoMap<(u32, u32), u64>,
     /// Where theorem values left out of the store come from, and those loaded into the
@@ -2178,8 +2178,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The value of a term with metadata `m` around it, whose value is `x`.
     fn mk_mdata(&mut self, m: MDataId, x: V) -> V {
+        let binds = self.node(x).binds || self.metadata(m) != m;
         let n = self.node(x);
-        self.intern(Node::new(Tag::MData, n.open, m.0, 0, x.0, 0).with_binds(n.binds))
+        self.intern(Node::new(Tag::MData, n.open, m.0, 0, x.0, 0).with_binds(binds))
     }
 
     /// `v` without the metadata around it, as Lean's `whnf_core` and `whnf` start.

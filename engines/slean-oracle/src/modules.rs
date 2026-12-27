@@ -1016,14 +1016,12 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_module_that_the_reference_writes_in_two_ways_is_found() {
-        use std::os::unix::fs::PermissionsExt as _;
         let base = std::env::temp_dir().join(format!("slean-oracle-ways-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let lean = base.join("lean");
         let script = "#!/bin/sh\ncase \"$1\" in -j2) w=two; shift;; -*=*|-j*) w=one; shift;; *) w=one;; esac\necho $w > \"$3\"\n";
-        std::fs::write(&lean, script).unwrap();
-        std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).unwrap();
+        slean_test_env::script(&lean, script);
         let t = ModuleTask {
             module: "A".into(),
             lean_path: String::new(),

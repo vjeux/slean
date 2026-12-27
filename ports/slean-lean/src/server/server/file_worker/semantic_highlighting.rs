@@ -58,6 +58,7 @@ pub fn compute_absolute_lsp_semantic_tokens(
     tokens: &LArray<LeanSemanticToken>,
 ) -> LArray<Tok> {
     let mut out = Vec::new();
+    let mut positions = crate::data::data::lsp_utf16::Positions::of(&text);
     for tok in tokens.iter() {
         let stx = tok.stx();
         let (Some(pos), Some(tail_pos)) = (
@@ -74,9 +75,7 @@ pub fn compute_absolute_lsp_semantic_tokens(
         {
             continue;
         }
-        let lsp_pos = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &pos);
-        let lsp_tail_pos =
-            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &tail_pos);
+        let (lsp_pos, lsp_tail_pos) = (positions.at(&pos), positions.at(&tail_pos));
         out.push(Tok::mk(
             lsp_pos,
             lsp_tail_pos,

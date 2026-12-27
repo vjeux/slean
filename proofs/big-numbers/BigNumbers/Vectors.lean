@@ -35,7 +35,8 @@ does: `any_bits_are_as_in_stock_lean`, slean-init.)
 | `extractLsb` | `engines/slean-rt/src/bits.rs` `extract` | `122c5b56` |
 | `appendTo` | `engines/slean-rt/src/bits.rs` `append` | `7dfe6378` |
 | `signExtend` | `engines/slean-rt/src/bits.rs` `sign_extend` | `d5f7b5c3` |
-| `rotate` | `engines/slean-rt/src/bits.rs` `rotate` | `22497509` |
+| `rotate` | `engines/slean-base/src/mag/bits.rs` `rotate_into` | `0cdd6604` |
+| `rotate` | `engines/slean-rt/src/bits.rs` `rotate` | `ef65335b` |
 | `n % w` | `engines/slean-rt/src/bits.rs` `remainder` | `8d0adef9` |
 | `rotateLeft` | `engines/slean-rt/src/bits.rs` `rotate_left` | `96586792` |
 | `rotateRight` | `engines/slean-rt/src/bits.rs` `rotate_right` | `bcefb878` |
@@ -612,29 +613,33 @@ theorem sshift_right_right {w : Nat} (x : BitVec w) (s : Nat) {r : Nat} (h : ssh
 
 /-! ## Rotations -/
 
-/-- `rotate`: the lowest `low` bits above the others. -/
-def rotate (w x low : Nat) : Option Nat := do
-  let high ← extractLsb low (w - low) x
-  let below ← extractLsb 0 low x
-  appendTo (w - low) below high
+/-- `rotate`: the lowest `low` bits above the others: in a word, or `rotate_into`'s two shifts, which lie in one room there. -/
+def rotate (w x low : Nat) : Nat :=
+  if w ≤ 64 then lowWord (word (limbs x) >>> low ||| word (limbs x) <<< (w - low) % 2 ^ 64) w
+  else value (2 ^ 64) (orMag (shrMag 64 (limbs x) low) (shlLow 64 (limbs x) (w - low) w))
 
-theorem rotate_value {w x low r : Nat} (lt : x < 2 ^ w) (le : low ≤ w) (h : rotate w x low = some r) : r = x <<< (w - low) % 2 ^ w ||| x >>> low := by
-  simp only [rotate, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-  obtain ⟨high, h1, below, h2, h3⟩ := h
-  rw [appendTo_value h3, extractLsb_value h1, extractLsb_value h2, Nat.shiftRight_zero, Nat.shiftLeft_eq, Nat.shiftLeft_eq]
-  congr 1
-  · rw [show 2 ^ w = 2 ^ low * 2 ^ (w - low) by rw [← Nat.pow_add]; congr 1; omega, Nat.mul_mod_mul_right]
-  · apply Nat.mod_eq_of_lt
-    rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add, show w - low + low = w by omega]
-    exact lt
+theorem rotate_value {w x low : Nat} (lt : x < 2 ^ w) : rotate w x low = x <<< (w - low) % 2 ^ w ||| x >>> low := by
+  obtain ⟨v, l, _⟩ := limbs_right x
+  have high : x >>> low < 2 ^ w := by
+    rw [Nat.shiftRight_eq_div_pow]; exact Nat.lt_of_le_of_lt (Nat.div_le_self _ _) lt
+  rw [rotate]
+  split
+  · rename_i h
+    have le : 2 ^ w ≤ 2 ^ 64 := Nat.pow_le_pow_right (by decide) h
+    rw [word_limbs, Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le lt le), lowWord, Nat.or_mod_two_pow, Nat.mod_eq_of_lt high, Nat.or_comm,
+      Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 h)]
+  · have s := shrMag_right (w := 64) (by decide) l low
+    have t := l.take (limbsFor 64 (w - (w - low)))
+    have b : Limbs (2 ^ 64) (shlLow 64 (limbs x) (w - low) w) := (keepLow_right (by decide) (shlMag_right (by decide) t (w - low)).2 w).2.1.norm
+    rw [(orMag_right (by decide) s.2.1 b).1, s.1, shlLow_right (by decide) l, v, Nat.or_comm]
 
 /-- `rotate_left` and `rotate_right`: none for no bits at all, and for a count that's an object. -/
 def rotateLeft (w x n : Nat) : Option Nat := do
   let w ← width w
-  if n < 2 ^ 63 ∧ w ≠ 0 then rotate w x (w - n % w) else none
+  if n < 2 ^ 63 ∧ w ≠ 0 then some (rotate w x (w - n % w)) else none
 def rotateRight (w x n : Nat) : Option Nat := do
   let w ← width w
-  if n < 2 ^ 63 ∧ w ≠ 0 then rotate w x (n % w) else none
+  if n < 2 ^ 63 ∧ w ≠ 0 then some (rotate w x (n % w)) else none
 
 /-- **`BitVec.rotateLeft`.** -/
 theorem rotate_left_right {w : Nat} (x : BitVec w) (n : Nat) {r : Nat} (h : rotateLeft w x.toNat n = some r) : (BitVec.rotateLeft x n).toNat = r := by
@@ -644,7 +649,8 @@ theorem rotate_left_right {w : Nat} (x : BitVec w) (n : Nat) {r : Nat} (h : rota
     split at h
     · rename_i c
       have m := Nat.mod_lt n (Nat.pos_of_ne_zero c.2)
-      rw [rotate_value x.isLt (by omega) h, show w - (w - n % w) = n % w by omega]
+      cases h
+      rw [rotate_value x.isLt, show w - (w - n % w) = n % w by omega]
       rfl
     · cases h
   · simp at h
@@ -657,7 +663,8 @@ theorem rotate_right_right {w : Nat} (x : BitVec w) (n : Nat) {r : Nat} (h : rot
     split at h
     · rename_i c
       have m := Nat.mod_lt n (Nat.pos_of_ne_zero c.2)
-      rw [rotate_value x.isLt (by omega) h, Nat.or_comm]
+      cases h
+      rw [rotate_value x.isLt, Nat.or_comm]
       rfl
     · cases h
   · simp at h
@@ -729,7 +736,8 @@ def ctz (w x : Nat) : Option Nat := do
 
 /-- **`BitVec.ctz`.** -/
 theorem ctz_right {w : Nat} (x : BitVec w) {r : Nat} (h : ctz w x.toNat = some r) : (BitVec.ctz x).toNat = r := by
-  rw [BitVec.ctz, clz_value]
+  -- (Lean 4.37 defines `ctz` by `Nat.trailingZeros`, and has this as a theorem, as 4.36 has)
+  rw [show BitVec.ctz x = (BitVec.reverse x).clz by first | exact BitVec.ctz_eq_reverse_clz | rfl, clz_value]
   have turn (i : Nat) : (BitVec.reverse x).toNat.testBit i = (decide (i < w) && x.toNat.testBit (w - 1 - i)) := by
     rw [BitVec.testBit_toNat, BitVec.getLsbD_reverse, BitVec.getMsbD_eq_getLsbD]
     rfl

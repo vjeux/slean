@@ -304,13 +304,14 @@ fn build(ws: &Path, toolchain: &Path, run: &str, threads: usize) -> Result<Usage
         std::fs::write(&file, module(i, run)).map_err(|e| format!("{}: {e}", file.display()))?;
     }
     let bin = toolchain.join("bin");
-    let lake = clean_env(Spec::new(bin.join("lake"), ws))
+    let mut lake = clean_env(Spec::new(bin.join("lake"), ws))
         .args(["build", "W"])
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("SLEAN_CDN", "0")
         .env("LAKE_ARTIFACT_CACHE", "false")
         .env("XDG_CACHE_HOME", ws.with_file_name("cache"))
         .env("LEAN_NUM_THREADS", threads.to_string());
+    lake.max_rss_kb = crate::mathlib_edits::BUILD_RSS_KB;
     let log = ws.with_file_name(format!("{run}.log"));
     let ran = process::run(&lake, &log)?;
     let said = std::fs::read_to_string(&log).unwrap_or_default();

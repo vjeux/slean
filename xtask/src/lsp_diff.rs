@@ -19,6 +19,7 @@ use crate::lsp_replay::{Lsp, hover_positions};
 use crate::mutant_fuzz::Names;
 use crate::util::{Args, jobs, par_map, repo_root};
 use serde_json::{Value, json};
+use slean_oracle::asked::Cases;
 use std::collections::BTreeMap;
 use std::hash::{Hash as _, Hasher as _};
 use std::path::{Path, PathBuf};
@@ -344,8 +345,17 @@ struct Unmatched {
     references: usize,
 }
 
+impl Unmatched {
+    /// What it's called in each run that asks its file (spec 004 FR93).
+    fn name(&self) -> String {
+        format!("{} {} {}", self.file, self.method, self.at)
+            .trim()
+            .to_string()
+    }
+}
+
 /// A file's requests by method, counted by verdict, and those slean's answer matched no
-/// reference's.
+/// reference's, or that nobody answered.
 type FileResult = (BTreeMap<String, [usize; VERDICTS]>, Vec<Unmatched>);
 
 struct Options {
@@ -430,11 +440,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut methods: BTreeMap<String, [usize; VERDICTS]> = BTreeMap::new();
     let mut unmatched = Vec::new();
     let (mut unasked, mut endless) = (Vec::new(), 0);
+    let mut said = asked(&files, options.positions)?;
     for (file, r) in files.iter().zip(results) {
         let (m, u) = match r {
             Ok(Some(r)) => r,
             Ok(None) => {
                 endless += 1;
+                let why = "neither the reference nor slean comes to its end";
+                said.left_out.insert(name_of(file), why.into());
                 continue;
             }
             Err(e) => {
@@ -458,6 +471,15 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("| {k} | {} |", n.map(|n| n.to_string()).join(" | "));
         (0..VERDICTS).for_each(|i| total[i] += n[i]);
     }
+    for u in &unmatched {
+        let why = match u.verdict {
+            Verdict::Unanswered => "nobody answered in time",
+            Verdict::Beside => "the reference says something else each time",
+            _ => continue,
+        };
+        said.left_out.insert(u.name(), why.into());
+    }
+    unmatched.retain(|u| u.verdict != Verdict::Unanswered);
     unmatched.sort_by_key(|u| std::cmp::Reverse(u.verdict));
     for u in unmatched.iter().take(show) {
         let (r, s) = excerpts(&u.reference, &u.slean);
@@ -473,6 +495,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let [same, late, among, beside, order, known, different] = total;
     let lists = methods.get(IN_ANY_ORDER).map_or(0, |n| n.iter().sum());
+    let differ = unmatched.iter().filter(|u| u.verdict == Verdict::Different);
+    said.wrong.extend(differ.clone().map(Unmatched::name));
+    said.wrong.extend(unasked.iter().cloned());
+    println!("{}", said.line());
     println!(
         "lsp-diff: {} files, {} requests: {same} the same, {different} different; the reference \
          disagrees with itself on {}, slean's answer among its answers on {among} of them; {order} \
@@ -494,20 +520,27 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         return crate::mutant_fuzz::enough(told, all, "answers")
             .map_err(|e| format!("lsp-diff: {e}"));
     }
-    let differ = unmatched
-        .iter()
-        .filter(|u| u.verdict == Verdict::Different)
-        .map(|u| {
-            format!("{} {} {}", u.file, u.method, u.at)
-                .trim()
-                .to_string()
-        });
+    let differ = differ.map(Unmatched::name);
     let differ = differ.chain(unasked.iter().map(|f| format!("{f} (not asked)")));
     Err(format!(
         "lsp-diff: {different} answer(s) differ from the reference's, {} file(s) not asked: {}",
         unasked.len(),
         differ.collect::<Vec<_>>().join(", ")
     ))
+}
+
+/// What the servers are asked about `files`.
+fn asked(files: &[PathBuf], positions: usize) -> Result<Cases, String> {
+    let mut key = slean_oracle::hash::KeyBuilder::new("lsp-diff");
+    for file in files {
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
+        let text = slean_oracle::differences::without_what_it_shows(&name_of(file), &text);
+        key.str(&name_of(file)).str(&text);
+        for q in questions(Path::new(&name_of(file)), &text, positions) {
+            key.str(&q.method).str(&q.at);
+        }
+    }
+    Ok(Cases::new(key.finish()))
 }
 
 /// `n` of `files`, those that `seed` picks, in their order.
@@ -632,7 +665,7 @@ fn diff_file(file: &Path, o: &Options) -> Result<Option<FileResult>, String> {
                 v => v,
             };
             methods.entry(method.clone()).or_default()[v as usize] += 1;
-            if matches!(v, Verdict::Beside | Verdict::Known | Verdict::Different) {
+            if !matches!(v, Verdict::Same | Verdict::Among | Verdict::Order) {
                 unmatched.push(Unmatched {
                     verdict: v,
                     file: name_of(file),

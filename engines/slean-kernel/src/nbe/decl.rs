@@ -1004,6 +1004,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.keeps_all = true;
     }
 
+    /// The steps that this worker's checks took so far, about: they're counted at each poll.
+    pub(super) fn steps_taken(&self) -> u64 {
+        self.vk.steps
+    }
+
     /// What the check that just ended knows. (Nothing where a term is too deep to be read for that.)
     pub(super) fn knows(&mut self) -> super::both::Knows {
         self.vk.knows().unwrap_or_default()

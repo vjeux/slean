@@ -388,11 +388,11 @@ impl<C: ReduceCtx> Values for Checker<'_, C> {
     }
 }
 
-impl<C: ReduceCtx> Instantiate for Checker<'_, C> {
+impl<C: ArenaCtx> Instantiate for Checker<'_, C> {
     type Structural = ExprId;
 
-    fn structural(&self, e: ExprId) -> ExprId {
-        e
+    fn structural(&mut self, e: ExprId) -> ExprId {
+        crate::structural_key_of(self, e)
     }
 
     fn instantiate_rev(&mut self, e: ExprId, xs: &[ExprId]) -> ExprId {

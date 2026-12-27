@@ -1,6 +1,7 @@
 //! spec 004 FR59: `cargo xtask determinism`: a module's files are the same bytes each time the toolchain writes them.
 //! (Dec 19: two files of Lean's library came out differently from one run to the next.)
 
+use slean_oracle::asked::Cases;
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -126,6 +127,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
+    let mut key = slean_oracle::hash::KeyBuilder::new("determinism");
+    for file in &files {
+        key.str(file);
+    }
+    let mut said = Cases::new(key.finish());
+    let file = |wrong: &String| wrong.split(' ').next().unwrap_or_default().to_string();
+    said.wrong.extend(wrong.iter().map(file));
+    println!("{}", said.line());
     if wrong.is_empty() {
         println!(
             "determinism: ok: {} files, each the same bytes twice",

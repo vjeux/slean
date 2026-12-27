@@ -182,6 +182,15 @@ pub(crate) fn library_of(key: &Obj, default_pkg: &Obj, ws: &Obj) -> Option<(Obj,
     Some((field(module, 0).clone(), Some(module.clone())))
 }
 
+/// The library whose shared library the target `key` of the package `default_pkg`'s lakefile is (`Foo:shared`).
+pub(crate) fn shared_library_of(key: &Obj, default_pkg: &Obj, ws: &Obj) -> Option<Obj> {
+    use lean_types::init::prelude::NameView;
+    let k = key.ctor().filter(|k| k.tag() == 4)?;
+    let is_shared = matches!(Name::cast_ref(k.field(1)).view(), NameView::Str { str, .. } if str.as_str() == "shared");
+    let of = library_of(k.field(0), default_pkg, ws).filter(|_| is_shared)?;
+    of.1.is_none().then_some(of.0)
+}
+
 /// [`package_named`], or Lake's error.
 fn resolve_package(c: &Cx<'_>, default_pkg: &Obj, root: &str, n: &Obj, log: Obj) -> Res<Obj> {
     match package_named(c.ws(), default_pkg, n) {

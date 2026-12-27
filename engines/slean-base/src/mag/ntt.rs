@@ -10,7 +10,7 @@
 //! [`product`] checks each result modulo another prime, one pass over the three numbers: a wrong
 //! product would leave the transform's code only with a chance of 2^-61.
 
-use super::{mul, trim};
+use super::mul;
 
 /// Arithmetic modulo `P`, a prime below `2^60` whose predecessor `3·2^36` divides and that has `G` as a
 /// generator, on numbers below `2^64` of which only the remainder counts. A number `x` stands for `x/β`
@@ -375,8 +375,8 @@ fn length(n: usize) -> usize {
 }
 
 /// The number with the coefficients that have these remainders by the three primes, each below their
-/// product, at its limbs' places.
-fn number(ones: &[u64], twos: &[u64], threes: &[u64]) -> Vec<u64> {
+/// product, at its limbs' places: into `out`, as long as they are many, and what's above.
+fn number(out: &mut [u64], ones: &[u64], twos: &[u64], threes: &[u64]) -> [u64; 2] {
     // `1/P1` by the second prime, and `P1` and `1/(P1·P2)` by the third, for numbers that are plain
     const PART: u64 = Two::power(Two::least(Two::times(P1, Two::ENTER)), Two::P - 2);
     const FIRST: u64 = Three::least(Three::times(P1, Three::ENTER));
@@ -384,9 +384,8 @@ fn number(ones: &[u64], twos: &[u64], threes: &[u64]) -> Vec<u64> {
         let second = Three::least(Three::times(Two::P, Three::ENTER));
         Three::power(Three::least(Three::times(FIRST, second)), Three::P - 2)
     };
-    let mut out = Vec::with_capacity(ones.len());
     let mut above = (0u64, 0u64);
-    for ((&x, &y), &z) in ones.iter().zip(twos).zip(threes) {
+    for (((out, &x), &y), &z) in out.iter_mut().zip(ones).zip(twos).zip(threes) {
         // the coefficient is `x + y·P1 + z·P1·P2` (Garner)
         let y = Two::least(Two::times(y + 2 * Two::P - x, PART));
         let z = z + 4 * Three::P - x - Three::times(y, FIRST);
@@ -395,17 +394,12 @@ fn number(ones: &[u64], twos: &[u64], threes: &[u64]) -> Vec<u64> {
         let low = u128::from(z) * u128::from(P12 as u64);
         let high = u128::from(z) * (P12 >> 64);
         let sum = u128::from(xy as u64) + u128::from(low as u64) + u128::from(above.0);
-        out.push(sum as u64);
+        *out = sum as u64;
         let sum = (sum >> 64) + (xy >> 64) + (low >> 64) + u128::from(high as u64);
         let sum = sum + u128::from(above.1);
         above = (sum as u64, ((sum >> 64) + (high >> 64)) as u64);
     }
-    debug_assert!(
-        above == (0, 0),
-        "a product is as long as its factors together"
-    );
-    trim(&mut out);
-    out
+    [above.0, above.1]
 }
 
 /// The prime that long computations are checked by.
@@ -435,29 +429,48 @@ fn agrees(a: &[u64], b: &[u64], r: &[u64]) -> bool {
     mul_check(rest(a), rest(b)) == rest(r)
 }
 
-/// `a·b`, unchecked.
-fn transformed(a: &[u64], b: &[u64]) -> Vec<u64> {
+/// `r = a·b`, unchecked, for `r` as long as both together.
+fn transformed(r: &mut [u64], a: &[u64], b: &[u64]) {
     let n = length(a.len() + b.len());
-    number(
+    let above = number(
+        r,
         &One::product(a, b, n),
         &Two::product(a, b, n),
         &Three::product(a, b, n),
-    )
+    );
+    debug_assert!(
+        above == [0, 0],
+        "a product is as long as its factors together"
+    );
 }
 
-/// `a·b` for long `a` and `b`.
-pub(super) fn product(a: &[u64], b: &[u64]) -> Vec<u64> {
-    let r = transformed(a, b);
-    if agrees(a, b, &r) {
-        return r;
+/// From this many limbs of the shorter number on, a product is made here, and a square from this many.
+const PRODUCT_FROM: usize = 3000;
+const SQUARE_FROM: usize = 3000;
+
+/// Whether the product of `a` and a `b` no longer is made here: the same slice twice is a square.
+pub(super) fn takes(a: &[u64], b: &[u64]) -> bool {
+    let from = if core::ptr::eq(a, b) {
+        SQUARE_FROM
+    } else {
+        PRODUCT_FROM
+    };
+    b.len() >= from
+}
+
+/// `r = a·b` for `r` as long as both together, `a` no shorter than `b`, and lengths that [`takes`] says; the same slice twice is a square.
+pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
+    transformed(r, a, b);
+    if agrees(a, b, r) {
+        return;
     }
     debug_assert!(false, "a transform's product is the product");
-    mul::short_product(a, b)
+    mul::write_short_product(r, a, b);
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::{add_mag, mul::by_school, shl_mag, sub_mag};
+    use super::super::{add_mag, mul::by_school, shl_mag, sub_mag, trim};
     use super::*;
     use crate::random::Random;
 
@@ -616,9 +629,23 @@ mod tests {
             (6000, 5000),
             (9000, 9000),
         ] {
+            // (the product into room of both lengths, the longer one first)
+            let product = |a: &[u64], b: &[u64]| {
+                let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+                let mut r = vec![0; a.len() + b.len()];
+                product_into(&mut r, a, b);
+                trim(&mut r);
+                r
+            };
+            let unchecked = |a: &[u64], b: &[u64]| {
+                let mut r = vec![0; a.len() + b.len()];
+                transformed(&mut r, a, b);
+                trim(&mut r);
+                r
+            };
             for _ in 0..3 {
                 let (a, b) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
-                let r = transformed(&a, &b);
+                let r = unchecked(&a, &b);
                 assert!(r == by_school(&a, &b), "{n} and {m} limbs");
                 assert!(agrees(&a, &b, &r));
                 assert!(product(&b, &a) == r);
@@ -635,7 +662,7 @@ mod tests {
             let mut whole = add_mag(&shl_mag(&[1], 64 * (n + m)), &[1]);
             whole = sub_mag(&whole, &shl_mag(&[1], 64 * n));
             whole = sub_mag(&whole, &shl_mag(&[1], 64 * m));
-            assert!(transformed(&a, &b) == whole);
+            assert!(unchecked(&a, &b) == whole);
         }
     }
 

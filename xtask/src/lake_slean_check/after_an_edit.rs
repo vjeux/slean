@@ -26,6 +26,9 @@ struct Workspace {
     links: &'static [(&'static str, &'static str, bool)],
     /// Files made before the build of this number (from 0).
     later: &'static [(usize, &'static str)],
+    /// The jobs of stock Lake's that slean has none for: the shared library of a plugin of Lean code alone, which slean loads in
+    /// memory (spec 015 FR77).
+    in_memory: &'static [&'static str],
 }
 
 const NUMBERS: [Option<&str>; 6] = [
@@ -61,6 +64,15 @@ const fn plain(
         env: &[],
         links: &[],
         later: &[],
+        in_memory: &[],
+    }
+}
+
+/// One whose plugin slean loads in memory.
+const fn in_memory(jobs: &'static [&'static str], of: Workspace) -> Workspace {
+    Workspace {
+        in_memory: jobs,
+        ..of
     }
 }
 
@@ -111,13 +123,27 @@ const READS_OUT: (&str, &str) = (
 
 const WORKSPACES: &[Workspace] = &[
     // What a library or an executable names without an import.
+    in_memory(
+        &["W:shared"],
+        proofs(
+            "a library with the edited one as its plugin",
+            &[],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\nlean_lib W\n@[default_target] lean_lib G where\n  plugins := #[`@/W:shared]\n",
+                ),
+                T,
+            ],
+        ),
+    ),
     proofs(
-        "a library with the edited one as its plugin",
+        "a library with the edited one, linked with one of C's, as its plugin",
         &[],
         &[
             (
                 "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W\n@[default_target] lean_lib G where\n  plugins := #[`@/W:shared]\n",
+                "$HEAD\npackage w\nlean_lib W where\n  moreLinkArgs := #[\"-lm\"]\n@[default_target] lean_lib G where\n  plugins := #[`@/W:shared]\n",
             ),
             T,
         ],
@@ -180,13 +206,27 @@ const WORKSPACES: &[Workspace] = &[
             G,
         ],
     ),
+    in_memory(
+        &["W:shared"],
+        plain(
+            "a library with the edited one as its plugin, right",
+            &["G"],
+            &[
+                (
+                    "lakefile.lean",
+                    "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  plugins := #[`@/W:shared]\n",
+                ),
+                G,
+            ],
+        ),
+    ),
     plain(
-        "a library with the edited one as its plugin, right",
+        "a library with the edited one, linked with one of C's, as its plugin, right",
         &["G"],
         &[
             (
                 "lakefile.lean",
-                "$HEAD\npackage w\nlean_lib W\nlean_lib G where\n  plugins := #[`@/W:shared]\n",
+                "$HEAD\npackage w\nlean_lib W where\n  moreLinkArgs := #[\"-lm\"]\nlean_lib G where\n  plugins := #[`@/W:shared]\n",
             ),
             G,
         ],
@@ -801,6 +841,14 @@ pub(super) fn without_total(l: &str) -> String {
     }
 }
 
+/// What the build `b` says, but for the lines of `jobs`, and where there are any for how many jobs there were.
+fn without((code, lines): &(i32, Vec<String>), jobs: &[&str]) -> (i32, Vec<String>) {
+    let is_one = |l: &str| jobs.iter().any(|j| l.ends_with(&format!(" Built {j}")));
+    let counts = |l: &str| l.starts_with("Build completed successfully (");
+    let of = |l: &&String| !is_one(l) && (jobs.is_empty() || !counts(l));
+    (*code, lines.iter().filter(of).cloned().collect())
+}
+
 /// What slean's builds of [`WORKSPACES`] say that stock Lake's do not.
 pub(super) fn wrong(
     root: &Path,
@@ -827,7 +875,7 @@ pub(super) fn wrong(
             wrong.push(format!("{name}: stock Lake's builds: {right:?}"));
         }
         for (i, (a, b)) in right.iter().zip(&ours).enumerate() {
-            if a != b {
+            if without(a, workspace.in_memory) != without(b, workspace.in_memory) {
                 wrong.push(format!(
                     "{name}: build {}: slean {b:?}, stock Lake {a:?}",
                     i + 1

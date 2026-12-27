@@ -161,6 +161,11 @@ fn fail(how: &str) {
         "abort" => slean_base::panic::abort(),
         "abort-with" => slean_base::panic::abort_with("a check failed"),
         "panic" => panic!("a Rust panic"),
+        // spec 010 FR112: what nothing catches, on the thread of Lean's shell and on another
+        "shell" => slean_base::panic::in_shell(slean_rt_core::ending::by_the_shell, || {
+            slean_base::panic::uncaught("lean::exception", "unreachable code")
+        }),
+        "uncaught" => slean_base::panic::uncaught("lean::exception", "unreachable code"),
         how => unreachable!("{how}"),
     }
 }
@@ -183,8 +188,8 @@ fn end() -> ! {
 }
 
 /// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 16 GiB the system
-/// refuses, a number that is no size, a Rust panic and a failed check each end their session alone,
-/// as they would end its process: with status 1 and the output it had printed, or killed by SIGABRT
+/// refuses, a number that is no size, a Rust panic, a failed check and an error that nothing catches (spec 010 FR112: Lean's shell takes it, on
+/// its thread) each end their session alone, as they would end its process: with status 1 and the output it had printed, or killed by SIGABRT
 /// and without what was not written yet, their message on its standard error. The process runs the next session, and a
 /// session beside them ends as ever; the exit of the process does not wait for the threads left
 /// behind.
@@ -200,6 +205,8 @@ fn what_ends_a_process_ends_only_its_session() {
             "abort",
             "abort-with",
             "panic",
+            "shell",
+            "uncaught",
         ] {
             let start = Instant::now();
             let out = child("what_ends_a_process_ends_only_its_session", how);
@@ -239,6 +246,12 @@ fn what_ends_a_process_ends_only_its_session() {
             }
             "abort" => (ABORTED, "", false),
             "abort-with" => (ABORTED, "a check failed\n", false),
+            "shell" => (Stop::Exit(1), "unreachable code\n", true),
+            "uncaught" => (
+                ABORTED,
+                "libc++abi: terminating due to uncaught exception of type lean::exception: unreachable code\n",
+                false,
+            ),
             _ => (ABORTED, "a Rust panic", false),
         };
         assert_eq!(r, Err(Ended::Stopped(stop)), "{how} {round}");

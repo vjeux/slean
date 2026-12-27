@@ -11,6 +11,8 @@ pub enum Error {
     Header(PathBuf, Wrong),
     /// The object graph is malformed; the message says where.
     Corrupt(String),
+    /// A program's code, asked for a value that the file is to have, raised this error.
+    Raised(String),
     /// An error with the file it happened in.
     In(PathBuf, Box<Error>),
 }
@@ -23,6 +25,7 @@ impl fmt::Display for Error {
             Error::Io(p, e) => write!(f, "{}: {e}", p.display()),
             Error::Header(p, wrong) => write!(f, "{}", wrong.at(p.display())),
             Error::Corrupt(msg) => write!(f, "corrupt olean: {msg}"),
+            Error::Raised(msg) => write!(f, "{msg}"),
             Error::In(p, e) => write!(f, "{}: {e}", p.display()),
         }
     }

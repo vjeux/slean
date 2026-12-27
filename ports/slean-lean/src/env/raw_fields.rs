@@ -6,7 +6,9 @@
 //! in it: a syntax's bytes, a message's lines, a declaration's.
 //!
 //! **Who tells:** the interpreter and just-in-time code (slean-ir's `field_reads`), before the read. A
-//! field here costs a comparison at every read of a field at its position, in every process.
+//! field here costs a comparison at every read of a field at its position, in every process. What tells its
+//! structure from others of one shape ([`Field::known_by`]) is asked there too: the state of a program's
+//! loop is a pair, or three or four values, and is asked at every turn.
 //!
 //! **What nobody tells of:** reads that native code makes, compiled from C or from its IR: a compiled
 //! program's own, a plugin's, a `precompileModules` library's. Whether there is such code in the process, or is about to be, `slean_base::natives` knows:
@@ -22,6 +24,7 @@
 use lean_obj::{Kind, LArray, Nat, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
+use slean_rt::lean::{Held, LeanArray, LeanClosure, LeanMaxCtorTag, LeanString, LeanTask};
 
 /// The constructor that an object is of: which of its type's (a structure has the one, 0), how many object fields it has, and
 /// how many bytes the others take.
@@ -37,14 +40,44 @@ pub struct Field {
     shape: Shape,
     /// Which of the object fields it is, in the structure's order.
     field: u32,
+    /// What some fields of each such structure hold, for whoever asks to go on where they hold something else. `before_read` asks the rest.
+    known_by: &'static [Held],
     /// Called with the object, on the thread that reads: once it returns, the field holds what Lean code
     /// should find there. Another structure of the same shape comes here too: it looks at the object
     /// first.
     before_read: fn(&Obj),
 }
 
-/// The object field `field` of the structure `K`.
-const fn of<K: Kind>(field: u32, before_read: fn(&Obj)) -> Field {
+/// The field `field` holds an object of the runtime's with this tag.
+const fn an(field: u8, tag: u8) -> Held {
+    Held {
+        field,
+        first: tag,
+        last: tag,
+        zero: false,
+    }
+}
+
+/// It holds a constructor's object.
+const fn a_constructor(field: u8) -> Held {
+    Held {
+        field,
+        first: 0,
+        last: LeanMaxCtorTag,
+        zero: false,
+    }
+}
+
+/// It holds a constructor's object, or the first constructor of its type, which has no fields (`none`, an anonymous name).
+const fn that_or_none(field: u8) -> Held {
+    Held {
+        zero: true,
+        ..a_constructor(field)
+    }
+}
+
+/// The object field `field` of the structure `K`, known by its shape and by what it holds.
+const fn of<K: Kind>(field: u32, before_read: fn(&Obj), known_by: &'static [Held]) -> Field {
     let (objects, scalars) = K::STRUCTURE;
     let shape = Shape {
         constructor: 0,
@@ -54,6 +87,7 @@ const fn of<K: Kind>(field: u32, before_read: fn(&Obj)) -> Field {
     Field {
         shape,
         field,
+        known_by,
         before_read,
     }
 }
@@ -87,83 +121,119 @@ const METADATA: Shape = Shape {
 };
 
 /// The object field `field` of a constructor of `SourceInfo`'s.
-const fn of_source_info(shape: Shape, field: u32) -> Field {
+const fn of_source_info(shape: Shape, field: u32, known_by: &'static [Held]) -> Field {
     Field {
         shape,
         field,
+        known_by,
         before_read: source_info,
     }
 }
 
+// What the structures below are known by: nothing that their `before_read` doesn't ask itself, or a read would be missed.
+const ORIGINALS: &[Held] = &[a_constructor(0), a_constructor(2)];
+const KERNEL_ENVIRONMENTS: &[Held] = &[a_constructor(0)];
+const ENVIRONMENTS: &[Held] = &[a_constructor(0)];
+const ASYNC_CONSTS: &[Held] = &[a_constructor(0)];
+const MODULES: &[Held] = &[an(4, LeanArray)];
+const FILE_MAPS: &[Held] = &[an(0, LeanString), an(1, LeanArray)];
+const INPUTS: &[Held] = &[an(0, LeanString), an(1, LeanString), a_constructor(2)];
+const PIECES: &[Held] = &[an(0, LeanString)];
+const PARSER_STATES: &[Held] = &[a_constructor(0), an(5, LeanArray)];
+const COMMANDS: &[Held] = &[an(0, LeanString), a_constructor(1)];
+const MESSAGES: &[Held] = &[an(0, LeanString), a_constructor(1), an(3, LeanString)];
+const RANGES: &[Held] = &[a_constructor(0), a_constructor(2)];
+const WIDGETS: &[Held] = &[that_or_none(0), an(1, LeanClosure)];
+const PARSER_CONTEXTS: &[Held] = &[a_constructor(2), an(3, LeanArray)];
+const TOKENS: &[Held] = &[a_constructor(2)];
+const KEPT_QUESTIONS: &[Held] = &[a_constructor(0), that_or_none(1)];
+const KEPT_ANSWERS: &[Held] = &[that_or_none(0), that_or_none(3)];
+const SNAPSHOTS: &[Held] = &[a_constructor(1), an(3, LeanTask)];
+const ANY: &[Held] = &[];
+
 /// The fields told of in every process.
 pub static ALWAYS: [Field; 5] = [
     // `extensions` and `irBaseExts`: the imported entries an import left to be built
-    of::<kinds::KernelEnvironment>(3, kernel_environment_states),
-    of::<kinds::KernelEnvironment>(4, kernel_environment_ir_states),
+    of::<kinds::KernelEnvironment>(3, kernel_environment_states, KERNEL_ENVIRONMENTS),
+    of::<kinds::KernelEnvironment>(4, kernel_environment_ir_states, KERNEL_ENVIRONMENTS),
     // `serverBaseExts`: the same
-    of::<kinds::LeanEnvironment>(1, environment_server_states),
+    of::<kinds::LeanEnvironment>(1, environment_server_states, ENVIRONMENTS),
     // `exts?`: the states a constant elaborated beside the file's commands left, the imported ones too
-    of::<kinds::AsyncConst>(1, async_const_states),
+    of::<kinds::AsyncConst>(1, async_const_states, ASYNC_CONSTS),
     // `entries`: this module's
-    of::<kinds::ModuleData>(4, module_entries),
+    of::<kinds::ModuleData>(4, module_entries, MODULES),
 ];
 
 /// The fields told of besides in a process that records what commands read.
 pub static RECORDING: [Field; 31] = [
     // `constants`
-    of::<kinds::KernelEnvironment>(0, kernel_environment_constants),
+    of::<kinds::KernelEnvironment>(0, kernel_environment_constants, KERNEL_ENVIRONMENTS),
     // `asyncConstsMap`, `localRealizationCtxMap` and `allRealizations`: a program that Lean specializes a function of its library for
     // (`realizeValue`) reads these itself
-    of::<kinds::LeanEnvironment>(3, environment_parts),
-    of::<kinds::LeanEnvironment>(6, environment_parts),
-    of::<kinds::LeanEnvironment>(7, environment_parts),
+    of::<kinds::LeanEnvironment>(3, environment_parts, ENVIRONMENTS),
+    of::<kinds::LeanEnvironment>(6, environment_parts, ENVIRONMENTS),
+    of::<kinds::LeanEnvironment>(7, environment_parts, ENVIRONMENTS),
     // `source` and `positions`
-    of::<lean_types::lean::data::position::kinds::FileMap>(0, file_map),
-    of::<lean_types::lean::data::position::kinds::FileMap>(1, file_map),
+    of::<lean_types::lean::data::position::kinds::FileMap>(0, file_map, FILE_MAPS),
+    of::<lean_types::lean::data::position::kinds::FileMap>(1, file_map, FILE_MAPS),
     // `inputString` and `endPos`: a parser has the whole text beside its file map
-    of::<lean_types::lean::parser::types::kinds::InputContext>(0, input_context),
-    of::<lean_types::lean::parser::types::kinds::InputContext>(3, input_context),
+    of::<lean_types::lean::parser::types::kinds::InputContext>(0, input_context, INPUTS),
+    of::<lean_types::lean::parser::types::kinds::InputContext>(3, input_context, INPUTS),
     // Where a syntax stands (what's before and behind it is a piece of the text, looked at by the piece's own fields)
-    of_source_info(ORIGINAL, 1),
-    of_source_info(ORIGINAL, 3),
-    of_source_info(SYNTHETIC, 0),
-    of_source_info(SYNTHETIC, 1),
+    of_source_info(ORIGINAL, 1, ORIGINALS),
+    of_source_info(ORIGINAL, 3, ORIGINALS),
+    of_source_info(SYNTHETIC, 0, ANY),
+    of_source_info(SYNTHETIC, 1, ANY),
     // What the pretty printer tags its output with: where the syntax that it was given stands
     Field {
         shape: TAG,
         field: 0,
+        known_by: ANY,
         before_read: tagged_format,
     },
     // `str`, which is the whole text, `startPos` and `stopPos`
-    of::<lean_types::init::prelude::kinds::SubstringRaw>(0, whole_text),
-    of::<lean_types::init::prelude::kinds::SubstringRaw>(1, piece_of_text),
-    of::<lean_types::init::prelude::kinds::SubstringRaw>(2, piece_of_text),
+    of::<lean_types::init::prelude::kinds::SubstringRaw>(0, whole_text, PIECES),
+    of::<lean_types::init::prelude::kinds::SubstringRaw>(1, piece_of_text, PIECES),
+    of::<lean_types::init::prelude::kinds::SubstringRaw>(2, piece_of_text, PIECES),
     // `pos`: where a parser is, and where the command begins (`cmdPos`)
-    of::<lean_types::lean::parser::types::kinds::ParserState>(2, parser_state),
-    of::<lean_types::lean::elab::command::kinds::Context>(3, command_context),
+    of::<lean_types::lean::parser::types::kinds::ParserState>(2, parser_state, PARSER_STATES),
+    of::<lean_types::lean::elab::command::kinds::Context>(3, command_context, COMMANDS),
     // `pos` and `endPos`: a message's, and a declaration's
-    of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(1, message),
-    of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(2, message),
-    of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(0, declaration_range),
-    of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(2, declaration_range),
+    of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(1, message, MESSAGES),
+    of::<lean_types::lean::message::kinds::BaseMessage<Obj>>(2, message, MESSAGES),
+    of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(
+        0,
+        declaration_range,
+        RANGES,
+    ),
+    of::<lean_types::lean::data::declaration_range::kinds::DeclarationRange>(
+        2,
+        declaration_range,
+        RANGES,
+    ),
     // `props`: what a widget is given, a suggestion's range among it
-    of::<lean_types::lean::widget::types::kinds::WidgetInstance>(1, widget),
+    of::<lean_types::lean::widget::types::kinds::WidgetInstance>(1, widget, WIDGETS),
     // `savedPos?`: where a parser noted that it was
-    of::<lean_types::lean::parser::types::kinds::CacheableParserContext>(2, parser_context),
+    of::<lean_types::lean::parser::types::kinds::CacheableParserContext>(
+        2,
+        parser_context,
+        PARSER_CONTEXTS,
+    ),
     // `startPos` and `stopPos`: the token that a parser read last
-    of::<lean_types::lean::parser::types::kinds::TokenCacheEntry>(0, token),
-    of::<lean_types::lean::parser::types::kinds::TokenCacheEntry>(1, token),
+    of::<lean_types::lean::parser::types::kinds::TokenCacheEntry>(0, token, TOKENS),
+    of::<lean_types::lean::parser::types::kinds::TokenCacheEntry>(1, token, TOKENS),
     // `pos` and `newPos`: from where to where a parser that keeps its answers read
-    of::<lean_types::lean::parser::types::kinds::ParserCacheKey>(2, kept_question),
-    of::<lean_types::lean::parser::types::kinds::ParserCacheEntry>(2, kept_answer),
+    of::<lean_types::lean::parser::types::kinds::ParserCacheKey>(2, kept_question, KEPT_QUESTIONS),
+    of::<lean_types::lean::parser::types::kinds::ParserCacheEntry>(2, kept_answer, KEPT_ANSWERS),
     // `recoveredErrors`: each with its byte
-    of::<lean_types::lean::parser::types::kinds::ParserState>(5, recovered_errors),
+    of::<lean_types::lean::parser::types::kinds::ParserState>(5, recovered_errors, PARSER_STATES),
     // `reportingRange`: where the editor shows that a task still runs
-    of::<lean_types::lean::language::basic::kinds::SnapshotTask<Obj>>(1, snapshot_task),
+    of::<lean_types::lean::language::basic::kinds::SnapshotTask<Obj>>(1, snapshot_task, SNAPSHOTS),
     // `data`: a term's metadata, a syntax or a recursive call's byte in it
     Field {
         shape: METADATA,
         field: 0,
+        known_by: ANY,
         before_read: metadata,
     },
 ];
@@ -608,24 +678,31 @@ pub(crate) fn labeled_a_sorry() {
     }
 }
 
-/// Lean code is about to read the object field `i` of `o`, which has the shape of a structure here with
-/// that field.
-pub fn before_read(o: &Obj, i: u32) {
-    for f in ALWAYS.iter().chain(&RECORDING) {
-        let Shape {
-            constructor,
-            objects,
-            scalars,
-        } = f.shape;
-        if f.field == i && o.is_exactly(constructor, objects, scalars) {
-            (f.before_read)(o);
+/// Lean code is about to read the field `number` ([`watched`]) of `o`, which has its structure's shape and what that is known by; or, for `None`, of
+/// an object that may have lost some of its parts, so that nobody can say if it's one.
+pub fn before_read(number: u32, o: Option<&Obj>) {
+    let n = number as usize;
+    match o {
+        Some(o) => (ALWAYS
+            .get(n)
+            .unwrap_or_else(|| &RECORDING[n - ALWAYS.len()])
+            .before_read)(o),
+        None => {
+            // (what a pack left to be built stands in the fields that are always told of)
+            if n < ALWAYS.len() {
+                crate::env::pack_read::build_all();
+            }
+            read_of_the_file(Reads::Unseen);
         }
     }
 }
 
-/// The position and the shape of each of `fields`: what the interpreter's crate has slean-ir watch.
-pub fn watched(fields: &'static [Field]) -> impl Iterator<Item = (u32, Shape)> {
-    fields.iter().map(|f| (f.field, f.shape))
+/// Each of [`ALWAYS`]' fields, or of [`RECORDING`]'s: its number, its position, the shape of its structure and what that is known by. What the
+/// interpreter's crate has slean-ir watch.
+pub fn watched(recording: bool) -> impl Iterator<Item = (u32, u32, Shape, &'static [Held])> {
+    let all = (0..).zip(ALWAYS.iter().chain(&RECORDING));
+    let these = all.filter(move |(n, _)| (*n as usize >= ALWAYS.len()) == recording);
+    these.map(|(n, f)| (n, f.field, f.shape, f.known_by))
 }
 
 /// Has the interpreter and just-in-time code tell of [`RECORDING`] too: set by the interpreter's crate,

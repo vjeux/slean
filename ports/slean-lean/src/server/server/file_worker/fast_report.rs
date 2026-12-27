@@ -9,6 +9,7 @@
 //! final diagnostics are published when it ends, and a difference from the fast report turns the
 //! fast path off for the worker's life. The decisions are slean-reuse's.
 
+use super::early::Version;
 use crate::reuse::batch::{Recordings, settle};
 use crate::reuse::shift::{Said, Shift, line_of};
 use crate::reuse::{fast, lean as rl};
@@ -64,6 +65,8 @@ struct Fast {
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
     kept: Mutex<Option<Arc<Kept>>>,
+    /// The latest version, as its client sees it.
+    version: Mutex<Arc<Version>>,
     /// The latest version the worker started, and its text.
     latest: std::sync::atomic::AtomicU64,
     text: Mutex<String>,
@@ -75,6 +78,17 @@ static FAST: lean_obj::session::SessionLocal<Fast> = lean_obj::session::SessionL
 
 fn lock<T>(m: &Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The version that the worker has now, as its client sees it.
+pub(crate) fn version() -> Arc<Version> {
+    lock(&FAST.get().version).clone()
+}
+
+/// The client has edited the version that the worker has: the next one begins. The edit interrupts nothing until this returns.
+pub(crate) fn next_version() {
+    let before = std::mem::take(&mut *lock(&FAST.get().version));
+    before.is_edited();
 }
 
 /// Starts recording every command's reads, its tasks' included, when the worker opens its file
@@ -334,6 +348,8 @@ impl OfBoth {
 pub(crate) struct Pending {
     slot: Arc<Mutex<Option<Outcome>>>,
     _task: Shared<lean_types::lean::server::server_task::ServerTask<Obj>>,
+    /// The version it's about.
+    version: Arc<Version>,
     /// When the decision started, and how long it took (once made).
     started: Instant,
     decided_in: Arc<Mutex<Option<Duration>>>,
@@ -400,6 +416,7 @@ pub(crate) fn start(
     Some(Pending {
         slot,
         _task: Shared::new(task),
+        version: version(),
         started,
         decided_in,
     })
@@ -516,7 +533,7 @@ fn decide(
         }
     }
     // The later commands' messages, for what the checks look for in them.
-    // (what's beside the text doesn't go out with this report: an editor asks for that when the full run is done)
+    // (there's nothing beside the text before the full run is done: [`text_alone`])
     let looked = rl::Looked {
         moved: changed.moved,
         silent: true,
@@ -603,6 +620,14 @@ pub(crate) fn memorized(
     })
 }
 
+/// `d` with its message's text alone, for an infoview that asks before the full run is done. What a message of the kept version holds beside
+/// that, a suggestion that a click writes or what a name in it leads to, knows the places of that version's text.
+fn text_alone(d: &InteractiveDiagnostic) -> InteractiveDiagnostic {
+    use crate::server::widget::interactive_diagnostic as shown;
+    let text = shown::interactive_diagnostic_to_diagnostic_pretty_tt(d.message().clone());
+    d.clone().with_message(TaggedText::text(text))
+}
+
 /// The diagnostics of the later command `t`, the nodes under it included, in reporting order, moved as `said` says;
 /// those of a node the reporter did not memorize decline, and one outside the command's own lines, above the edit too:
 /// a later command's diagnostics are told from the others' by their lines ([`Reporting::poll`]).
@@ -625,7 +650,7 @@ fn moved_diagnostics(
                 Some(r) => LOption::some(moved(r)?),
                 None => LOption::none(),
             };
-            out.push(d.clone().with_range(range).with_full_range_q(full));
+            out.push(text_alone(d).with_range(range).with_full_range_q(full));
         }
     }
     for c in t.children().iter() {
@@ -644,33 +669,15 @@ fn log(doc: &EditableDocumentCore, what: &str) {
     }
 }
 
-/// The document's diagnostics so far: the sticky ones, then those its reporter appended.
-fn doc_diagnostics(doc: &EditableDocumentCore) -> Vec<InteractiveDiagnostic> {
-    use lean_types::lean::data::persistent_array::PersistentArray;
-    use slean_rt::containers::PersistentArrayExt;
-    super::utils::atomically(doc.diagnostics_mutex(), |r| {
-        let ds = r.get();
-        let sticky =
-            LeanRef::<PersistentArray<InteractiveDiagnostic>>::new(ds.sticky_diags_ref().clone())
-                .expect("an IO.Ref")
-                .get();
-        let out = sticky.foldl(Vec::new(), |mut acc, d| {
-            acc.push(d.clone());
-            acc
-        });
-        ds.diags().foldl(out, |mut acc, d| {
-            acc.push(d.clone());
-            acc
-        })
-    })
-}
-
 /// The diagnostics as the client receives them, one JSON string each, sorted (the reporter
 /// appends a version's diagnostics in the order its tasks finish).
-fn json_set(meta: &DocumentMeta, diags: &[DiagnosticWith<LString>]) -> Vec<String> {
+fn json_set(meta: &DocumentMeta, diags: &[InteractiveDiagnostic]) -> Vec<String> {
+    use crate::server::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic;
+    let plain = diags.iter().cloned();
+    let plain = plain.map(interactive_diagnostic_to_diagnostic);
     let n = crate::server::server::utils::mk_publish_diagnostics_notification(
         meta.clone(),
-        LArray::from_vec(diags.to_vec()),
+        LArray::from_vec(plain.collect()),
         LOption::none(),
     );
     let to_json =
@@ -694,19 +701,12 @@ fn json_set(meta: &DocumentMeta, diags: &[DiagnosticWith<LString>]) -> Vec<Strin
     out
 }
 
-fn plain(diags: Vec<InteractiveDiagnostic>) -> Vec<DiagnosticWith<LString>> {
-    diags
-        .into_iter()
-        .map(crate::server::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic)
-        .collect()
-}
-
 /// The reporter's side of a version's fast decision.
 pub(crate) struct Reporting {
     pending: Pending,
     outcome: Option<Outcome>,
-    /// What the fast report published (see [`json_set`]).
-    published: Option<Vec<String>>,
+    /// The full run's own messages, once the fast report has gone out: until this run ends, the document has those that the report told.
+    pub(super) own: Option<Vec<InteractiveDiagnostic>>,
     done: bool,
 }
 
@@ -715,7 +715,7 @@ impl Reporting {
         Reporting {
             pending,
             outcome: None,
-            published: None,
+            own: None,
             done: false,
         }
     }
@@ -728,7 +728,7 @@ impl Reporting {
     /// Whether the fast report went out: the reporter then publishes nothing and reports no
     /// progress until the full run ends.
     pub(crate) fn quiet(&self) -> bool {
-        self.published.is_some()
+        self.own.is_some()
     }
 
     /// Publishes the fast report, with the file processed, once the decision allows it and the
@@ -768,40 +768,18 @@ impl Reporting {
         if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
             return;
         }
-        let mut diags: Vec<InteractiveDiagnostic> = doc_diagnostics(doc)
-            .into_iter()
-            .filter(|d| {
-                d.range()
-                    .start()
-                    .line()
-                    .to_u64()
-                    .is_some_and(|l| l < cut_line)
-            })
-            .collect();
-        diags.extend(later.get().iter().cloned());
-        let diags = plain(diags);
-        let incremental = crate::data::data::lsp::incremental_diagnostic_support(
-            ctx.init_params().capabilities(),
-        );
-        let n = crate::server::server::utils::mk_publish_diagnostics_notification(
-            doc.meta().clone(),
-            LArray::from_vec(diags.clone()),
-            if incremental {
-                LOption::some(lean_types::Boxed::new(false))
-            } else {
-                LOption::none()
-            },
-        );
-        super::send_out(
-            ctx,
-            super::output_message_of_msg(super::notification_msg(
-                &n,
-                crate::lean_globals::lean::data::lsp::diagnostics::INST_TO_JSON_PUBLISH_DIAGNOSTICS_PARAMS
-                    .get()
-                    .clone()
-                    .into_obj(),
-            )),
-        );
+        self.pending.version.is_said_to_be_done(cut);
+        // (those of the later commands that the full run has said by now are among the kept ones)
+        let above = |d: &&InteractiveDiagnostic| {
+            let line = d.range().start().line().to_u64();
+            line.is_some_and(|line| line < cut_line)
+        };
+        let told = |own: &[InteractiveDiagnostic]| {
+            let above = own.iter().filter(above);
+            above.chain(later.get().iter()).cloned().collect()
+        };
+        self.own = Some(super::utils::replace_diagnostics(doc, told));
+        super::publish_diagnostics(ctx.clone(), doc.clone());
         // Making the references takes a time that grows with the file: they're announced, and who asks for places meanwhile waits for them.
         super::report_refs_to_come(ctx, doc);
         let done = crate::server::server::utils::mk_file_progress_done_notification(doc.meta());
@@ -815,7 +793,6 @@ impl Reporting {
                     .into_obj(),
             )),
         );
-        self.published = Some(json_set(doc.meta(), &diags));
         self.done = true;
         let decided = self
             .pending
@@ -854,7 +831,8 @@ impl Reporting {
     /// counted in the document's incremental state), and a difference between the full run's
     /// diagnostics and the fast report's turns the fast path off.
     pub(crate) fn finish(&self, doc: &EditableDocumentCore) {
-        let Some(fast) = &self.published else {
+        self.pending.version.is_done();
+        let Some(own) = &self.own else {
             match &self.outcome {
                 None => log(doc, "the full run ended before the decision"),
                 Some(Outcome::Splice { .. }) => log(
@@ -865,11 +843,9 @@ impl Reporting {
             }
             return;
         };
-        super::utils::atomically(doc.diagnostics_mutex(), |r| {
-            r.modify(|ds| ds.with_is_incremental(false))
-        });
-        let full = json_set(doc.meta(), &plain(doc_diagnostics(doc)));
-        if &full != fast {
+        let told = super::utils::replace_diagnostics(doc, |_| own.clone());
+        let [fast, full] = [&told, own].map(|diags| json_set(doc.meta(), diags));
+        if full != fast {
             // The first diagnostics only one side has, to tell the contradiction apart.
             let only = |a: &[String], b: &[String]| -> String {
                 a.iter()
@@ -884,8 +860,8 @@ impl Reporting {
                 doc.meta().version(),
                 fast.len(),
                 full.len(),
-                only(fast, &full),
-                only(&full, fast),
+                only(&fast, &full),
+                only(&full, &fast),
             ));
         } else {
             log(doc, "the full run confirmed the fast report");

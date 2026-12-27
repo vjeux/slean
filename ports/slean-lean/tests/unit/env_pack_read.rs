@@ -1049,6 +1049,7 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
 fn another_structure_of_an_environment_s_shape_has_no_entry_built() {
     use lean_obj::{Kind as _, Obj};
     use lean_types::lean::environment::{ModuleDataApi as _, kinds::LeanEnvironment};
+    use slean_lean::env::raw_fields;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-shape-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -1066,9 +1067,14 @@ fn another_structure_of_an_environment_s_shape_has_no_entry_built() {
     let (objects, bytes) = LeanEnvironment::STRUCTURE;
     let scalars = vec![0; bytes.next_multiple_of(8)];
     let other = Obj::new_ctor_from(0, (0..objects).map(|_| Obj::boxed(0)), &scalars);
-    for i in 0..u32::from(objects) {
-        slean_lean::env::raw_fields::before_read(&other, i);
+    let fields = [false, true].into_iter().flat_map(raw_fields::watched);
+    let mut of_the_shape = 0;
+    for (n, _, s, _) in fields.filter(|(_, _, s, _)| (s.objects, s.scalars) == (objects, bytes)) {
+        assert_eq!(s.constructor, 0);
+        raw_fields::before_read(n, Some(&other));
+        of_the_shape += 1;
     }
+    assert_eq!(of_the_shape, 4);
     assert_eq!(deferred(), 1, "and still wait");
     let _ = std::fs::remove_dir_all(&dir);
 }

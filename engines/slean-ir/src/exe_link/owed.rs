@@ -718,8 +718,7 @@ mod tests {
         assert_eq!(maths.wrong(), Ok(None));
         // (a compiler that doesn't get to say where such a library is: nobody knows whether this one is right)
         let killed = files.at("killed");
-        std::fs::write(&killed, "#!/bin/sh\nkill -9 $$\n").unwrap();
-        files.run("chmod", &["755", &killed]);
+        slean_test_env::script(Path::new(&killed), "#!/bin/sh\nkill -9 $$\n");
         maths.cc = killed;
         let says = maths.made().unwrap_err();
         assert!(

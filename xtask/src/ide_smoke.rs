@@ -32,6 +32,7 @@ use crate::lsp_replay::Lsp;
 use crate::util::{Args, repo_root};
 use serde_json::{Value, json};
 use slean_oracle::toolchain::users_command;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -680,7 +681,9 @@ fn waiting_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         if !out.status.success() {
             return Err(String::from_utf8_lossy(&out.stdout).into_owned());
         }
-        let env = [("LEAN_PATH".to_string(), dir.display().to_string())];
+        // (the sources beside the modules, so that the server knows who imports a file that's saved)
+        let env = ["LEAN_PATH", "LEAN_SRC_PATH"];
+        let env = env.map(|name| (name.to_string(), dir.display().to_string()));
         let args = ["-Dserver.reportDelayMs=0".to_string()];
         let mut lsp = Lsp::start(bin, &args, dir, &env, Some(&dir.join("server.log")))?;
         lsp.initialize(dir, timeout)?;
@@ -769,10 +772,258 @@ fn waiting_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         }
         Err("each time only once the last command had ended".into())
     });
+    step(&mut steps, "lsp: a file that's processed", || {
+        let lsp = server.as_mut().ok_or("no server")?;
+        processed_and_still_running(lsp, dir, timeout)
+    });
     if let Some(lsp) = &mut server {
         lsp.kill();
     }
+    step(&mut steps, "lsp: a suggestion below an edit", || {
+        a_suggestion_below_an_edit(bin, dir, timeout)
+    });
     steps
+}
+
+/// An open file whose last command takes two seconds, `text` being its versions'. The server says that it's processed long before that where it
+/// knows the messages of what's below an edit.
+struct Slow<'a> {
+    uri: String,
+    text: &'a dyn Fn(u64) -> String,
+    version: u64,
+    timeout: Duration,
+}
+
+impl<'a> Slow<'a> {
+    fn open(
+        lsp: &mut Lsp,
+        file: &Path,
+        text: &'a dyn Fn(u64) -> String,
+        timeout: Duration,
+    ) -> Result<Slow<'a>, String> {
+        let (uri, version) = (format!("file://{}", file.display()), 1);
+        let open =
+            json!({"uri": uri, "languageId": "lean4", "version": version, "text": text(version)});
+        lsp.notify("textDocument/didOpen", json!({"textDocument": open}))?;
+        lsp.until_nothing_is_left(&uri, version, timeout)?;
+        Ok(Slow {
+            uri,
+            text,
+            version,
+            timeout,
+        })
+    }
+
+    /// The answer to a request.
+    fn ask(&self, lsp: &mut Lsp, method: &str, params: Value) -> Result<Value, String> {
+        let id = lsp.request(method, params)?;
+        let deadline = Instant::now() + self.timeout;
+        answer(lsp, id, "", deadline, &mut Vec::new())
+    }
+
+    /// Waits until all commands of this version have ended. (Its references are the last that a version's report sends; the next one's goes by
+    /// what this one said.)
+    fn has_ended(&self, lsp: &mut Lsp) -> Result<(), String> {
+        let version = json!({"uri": self.uri, "version": self.version});
+        self.ask(lsp, "$/lean/waitForILeans", version).map(drop)
+    }
+
+    fn change(&mut self, lsp: &mut Lsp) -> Result<(), String> {
+        self.version += 1;
+        let document = json!({"uri": self.uri, "version": self.version});
+        let changes = json!([{"text": (self.text)(self.version)}]);
+        let change = json!({"textDocument": document, "contentChanges": changes});
+        lsp.notify("textDocument/didChange", change)
+    }
+
+    /// Edits it, until the server says that it's processed before the last command has ended. (A busy machine may need more than one edit.)
+    fn edit(&mut self, lsp: &mut Lsp) -> Result<(), String> {
+        for _ in 0..4 {
+            self.has_ended(lsp)?;
+            let sent = Instant::now();
+            self.change(lsp)?;
+            lsp.until_nothing_is_left(&self.uri, self.version, self.timeout)?;
+            if sent.elapsed() < Duration::from_millis(1900) {
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "version {}: processed only once the last command had ended",
+            self.version
+        ))
+    }
+
+    fn at(&self, line: usize, character: usize) -> Value {
+        json!({"textDocument": {"uri": self.uri}, "position": {"line": line, "character": character}})
+    }
+
+    /// What the infoview asks for: the messages with all that they hold.
+    fn messages(&self, lsp: &mut Lsp) -> Result<Value, String> {
+        let session = self.ask(lsp, "$/lean/rpc/connect", json!({"uri": self.uri}))?;
+        let mut messages = self.at(0, 0);
+        messages["sessionId"] = session["result"]["sessionId"].clone();
+        messages["method"] = json!("Lean.Widget.getInteractiveDiagnostics");
+        messages["params"] = json!({});
+        Ok(messages)
+    }
+}
+
+/// spec 043 FR12: what's asked about a version that the server said is processed, while the commands below its edit run once more: with nothing
+/// behind it, whole answers; with an edit behind it, which interrupts these commands, "File changed." or whole ones; and about a place above them
+/// the answer at once. And a notice that an import was saved, which comes meanwhile, stands beside the messages that the client was told. (All of
+/// them wrong once: hover, goal and marks of a name empty, 13 of 62 symbols, "go to definition" nowhere or to `elabDeclaration`, and the notice
+/// alone, behind which no edit of the file was reported early any more.)
+fn processed_and_still_running(
+    lsp: &mut Lsp,
+    dir: &Path,
+    timeout: Duration,
+) -> Result<String, String> {
+    const LAST: &str = "#eval do IO.sleep 2000; return small + small";
+    let text = |n: u64| {
+        let theorem =
+            |i| format!("theorem t{i} (a b c : Nat) (h : a < b) (g : b < c) : a < c := by omega\n");
+        let between: String = (0..60).map(theorem).collect();
+        let first = format!("theorem first (n : Nat) : n + {n} = {n} + n := by omega\n");
+        let above = format!("import LongToCollect\ndef small : Nat := 1\n{first}");
+        format!("{above}{between}set_option linter.all false in\n{LAST}\n")
+    };
+    let file = &mut Slow::open(lsp, &dir.join("Early.lean"), &text, timeout)?;
+    let last = text(1).lines().position(|l| l == LAST);
+    let small = file.at(
+        last.expect("it's there"),
+        LAST.find("small").expect("it's there"),
+    );
+    let whole = json!({"textDocument": {"uri": file.uri}});
+    // (each with how much a whole answer has)
+    let questions = [
+        ("textDocument/definition", small.clone(), 1),
+        ("textDocument/hover", small.clone(), 1),
+        ("$/lean/plainTermGoal", small, 1),
+        ("textDocument/documentHighlight", file.at(1, 5), 3),
+        ("textDocument/documentSymbol", whole.clone(), 62),
+        ("textDocument/semanticTokens/full", whole, 854 * 5),
+        ("$/lean/rpc/call", file.messages(lsp)?, 1),
+    ];
+    let above = ("textDocument/hover", file.at(2, 9), 1);
+    let size = |v: &Value| match v {
+        Value::Array(all) => all.len(),
+        Value::Object(of) => of.get("data").and_then(Value::as_array).map_or(1, Vec::len),
+        _ => 0,
+    };
+    let mut refused = 0;
+    for behind in [None, Some(5), Some(50)] {
+        file.edit(lsp)?;
+        let mut asked = HashMap::new();
+        for question in std::iter::once(&above).chain(&questions) {
+            let (method, params, _) = question;
+            asked.insert(lsp.request(method, params.clone())?, question);
+        }
+        if let Some(ms) = behind {
+            std::thread::sleep(Duration::from_millis(ms));
+            file.change(lsp)?;
+        }
+        let deadline = Instant::now() + timeout;
+        while !asked.is_empty() {
+            let v = lsp.next(deadline)?;
+            let id = v.get("id").filter(|_| v.get("method").is_none());
+            let Some(question) = id.and_then(Value::as_u64).and_then(|id| asked.remove(&id)) else {
+                continue;
+            };
+            let may_be_refused = behind.is_some() && !std::ptr::eq(question, &above);
+            let is_refused = may_be_refused && v["error"]["message"] == "File changed.";
+            let (method, _, expected) = question;
+            if size(&v["result"]) != *expected && !is_refused {
+                return Err(format!("{method}, an edit {behind:?} ms behind it: {v}"));
+            }
+            refused += usize::from(is_refused);
+        }
+    }
+    let answered = 3 * questions.len() - refused;
+
+    file.edit(lsp)?;
+    let module = format!("file://{}", dir.join("LongToCollect.lean").display());
+    lsp.notify(
+        "textDocument/didSave",
+        json!({"textDocument": {"uri": module}}),
+    )?;
+    let deadline = Instant::now() + timeout;
+    let shown = loop {
+        let v = lsp.next(deadline)?;
+        let of = &v["params"];
+        if v["method"] == "textDocument/publishDiagnostics" && of["uri"] == file.uri.as_str() {
+            break of["diagnostics"].to_string();
+        }
+    };
+    if !shown.contains("Imports are out of date") || !shown.contains("\"message\":\"2\"") {
+        return Err(format!("an import was saved meanwhile: {shown}"));
+    }
+    file.edit(lsp)?;
+    Ok(format!(
+        "{answered} whole answers, {refused} times \"File changed.\""
+    ))
+}
+
+/// The lines where places in `v` begin.
+fn lines_in(v: &Value) -> Vec<Value> {
+    let below: Vec<&Value> = match v {
+        Value::Array(all) => all.iter().collect(),
+        Value::Object(of) => of.values().collect(),
+        _ => Vec::new(),
+    };
+    let own = v["range"]["start"].get("line").cloned();
+    own.into_iter()
+        .chain(below.into_iter().flat_map(lines_in))
+        .collect()
+}
+
+/// spec 043 FR12: a suggestion below an edit that adds a line. What a click on it in the infoview would write goes to its own line, or there's nothing
+/// to click on yet, as soon as the server says that the file is processed, and once the last command has ended.
+fn a_suggestion_below_an_edit(bin: &Path, dir: &Path, timeout: Duration) -> Result<String, String> {
+    let args = ["-Dserver.reportDelayMs=0".to_string()];
+    let mut lsp = Lsp::start(bin, &args, dir, &[], None)?;
+    lsp.initialize_as(dir, timeout, true)?;
+    let text = |n: u64| {
+        let more = "  skip\n".repeat(n as usize);
+        let above = format!("theorem first (n : Nat) : n + 1 = 1 + n := by\n{more}  omega\n");
+        let suggests = "example (a : Nat) : a + 0 = a := by simp?\n";
+        format!("{above}{suggests}set_option linter.all false in\n#eval IO.sleep 2000\n")
+    };
+    let file = &mut Slow::open(&mut lsp, &dir.join("Suggests.lean"), &text, timeout)?;
+    let messages = file.messages(&mut lsp)?;
+    let mut said = Vec::new();
+    for has_ended in [true, false, true, false, true] {
+        match has_ended {
+            true => file.has_ended(&mut lsp)?,
+            false => file.edit(&mut lsp)?,
+        }
+        let v = file.ask(&mut lsp, "$/lean/rpc/call", messages.clone())?;
+        // (beside the suggestion there are the silent ones, that a proof is done)
+        let all = v["result"].as_array().ok_or(format!("no messages: {v}"))?;
+        let below = json!(file.version + 2);
+        let of = |message: &&Value| message["range"]["start"]["line"] == below;
+        let places: Vec<Value> = all
+            .iter()
+            .filter(of)
+            .flat_map(|m| lines_in(&m["message"]))
+            .collect();
+        let suggests = all
+            .iter()
+            .filter(of)
+            .any(|m| m["message"].to_string().contains("simp only"));
+        if !suggests
+            || places.iter().any(|place| *place != below)
+            || (has_ended && places.is_empty())
+        {
+            return Err(format!(
+                "version {}, its last command {}: the messages on line {below} lead to {places:?}: {v}",
+                file.version,
+                if has_ended { "ended" } else { "still running" }
+            ));
+        }
+        said.push(places.len());
+    }
+    lsp.shutdown(timeout)?;
+    Ok(format!("{said:?} places in it"))
 }
 
 /// The symbols that the server `bin --server`, run in `dir`, finds for `query` (`workspace/symbol`) with no file open: each

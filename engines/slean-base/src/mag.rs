@@ -16,14 +16,15 @@ mod sqrt;
 
 pub use bits::{
     append_into, bits_at, count_ones, digits_by_bits, extract_into, hash_bits, keep_low, limbs_for,
-    low_mag_into, neg_low, not_low, ones_above, reverse_into, shl_low_into, sub_low_into,
-    trailing_zeros,
+    low_mag_into, neg_low, not_low, ones_above, reverse_into, rotate_into, shl_low_into,
+    sub_low_into, trailing_zeros,
 };
 use div::{div_2by1, div_limb, reciprocal};
 
 pub use decimal::{decimal_room, from_decimal, from_decimal_into, to_decimal, word_from_decimal};
 pub use div::{
-    div_mag_into, div_room, divrem_mag, divrem_mag_into, exact_mag_into, rem_limb, rem_mag_into,
+    div_mag_into, div_room, divrem_mag, divrem_mag_into, exact_mag_into, in_room, rem_limb,
+    rem_mag_into,
 };
 pub use gcd::{gcd_mag, gcd_wide, gcd_words};
 pub use pow_mod::pow_mod_mag;
@@ -241,6 +242,14 @@ fn difference(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     row_up(r_high, a_high, borrow, u64::overflowing_sub)
 }
 
+/// `r = a - r` for an `r` as long as `a` that is no greater: the result's length, without leading zeros.
+pub fn sub_to(a: &[u64], r: &mut [u64]) -> usize {
+    let r = &mut r[..a.len()];
+    let borrow = row_to(r, a, |r, a, borrow| a.borrowing_sub(r, borrow));
+    debug_assert!(!borrow);
+    norm(r).len()
+}
+
 /// `r = -r`, modulo a power of `β`.
 fn negate(r: &mut [u64]) {
     let mut carry = true;
@@ -278,7 +287,9 @@ pub fn mul_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     mul::product(a, b)
 }
 
-/// `r = a·2^k` for `k < 64` and an `r` as long as `a`: the bits that go above it.
+/// `r = a·2^k` for `k < 64` and an `r` as long as `a`: the bits that go above it. (Inlined into each caller: its loop is short, and a call costs a tenth
+/// of it on a few limbs.)
+#[inline(always)]
 fn shl_into(r: &mut [u64], a: &[u64], k: u32) -> u64 {
     let (Some((&first, high)), Some(&last)) = (a.split_first(), a.last()) else {
         return 0;
@@ -440,9 +451,14 @@ pub fn pow_mag_into(base: &[u64], e: usize, out: &mut [u64]) -> usize {
         k if e == 2 => k / 64 * 64,
         k => k,
     };
-    let moved;
-    let odd = match twos % 64 {
-        0 => &base[twos / 64..],
+    let (word, moved);
+    let odd = match (twos % 64, base) {
+        (0, _) => &base[twos / 64..],
+        // (a word's odd part in a word)
+        (k, &[x]) => {
+            word = [x >> k];
+            &word[..]
+        }
         _ => {
             moved = shr_mag(base, twos);
             &moved[..]
@@ -477,7 +493,7 @@ pub fn pow_mag_into(base: &[u64], e: usize, out: &mut [u64]) -> usize {
     }
     // (a power of the odd part, and a product of two that's to be one of them, whose lengths make at most two limbs more than it has)
     let room = bit_length(odd) * e / 64 + 3;
-    div::in_room(2 * room, |both| {
+    in_room(2 * room, |both| {
         let (mut r, mut next) = both.split_at_mut(room);
         // `r`'s limbs, none before the first product
         let mut n = 0;

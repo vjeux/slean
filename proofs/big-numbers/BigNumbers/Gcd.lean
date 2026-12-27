@@ -4,17 +4,20 @@ import BigNumbers.Shifts
 # The greatest common divisor
 
 `gcd_mag` takes the twos out of both numbers first, as GMP does, and gives the smaller power of two back at the end. Two words, or two pairs of them,
-take differences and shifts. What it asks for longer odd numbers, `gcd_by`, is taken here for their `Nat.gcd` (Lehmer's steps and half-gcds are each a
-matrix of determinant ±1, as `mag/gcd.rs` says), and `rem_limb` for the remainder by one limb.
+take differences and shifts, and a number and one limb what's left of the number by the limb's odd part, the remainder or the exact remainder
+(`Rest`, which `restByLimb_right` in `Exact.lean` proves of them). What it asks for longer odd numbers, `gcd_by`, is taken here for their `Nat.gcd`,
+and `Lehmer.lean` proves it (`gcdMag_lehmer`, with the half-gcds' rounds taken there).
 
 | here | in the code | as read |
 |---|---|---|
-| `gcdWide2` | `engines/slean-base/src/mag/gcd.rs` `gcd_wide` | `1d9ebdf0` |
-| `gcdMag` | `engines/slean-base/src/mag/gcd.rs` `gcd_mag` | `47695bf1` |
+| `gcdByLimb`, `restByLimb` (`Exact.lean`) | `engines/slean-base/src/mag/gcd.rs` `gcd_by_limb` | `dd13751b` |
+| `gcdWide2` | `engines/slean-base/src/mag/gcd.rs` `gcd_wide` | `7a81056f` |
+| `gcdWide2`, else `gcdMag` | `engines/slean-base/src/number.rs` `Natural::gcd` | `7d09d7cb` |
+| `gcdMag` | `engines/slean-base/src/mag/gcd.rs` `gcd_mag` | `f595b44f` |
 | `twos` | `engines/slean-base/src/mag.rs` `twos` | `9d198636` |
-| `gcdOdd` | `engines/slean-base/src/mag/gcd.rs` `gcd_odd` | `f0d2b803` |
+| `gcdOdd` | `engines/slean-base/src/mag/gcd.rs` `gcd_odd` | `19181f7b` |
 | `gcdWords`: of 64 bits | `engines/slean-base/src/mag/gcd.rs` `gcd_limb` | `0dda9b1c` |
-| `gcdTwoWords`, `gcdWide` | `engines/slean-base/src/mag/gcd.rs` `gcd_words` | `1e910c4f` |
+| `gcdTwoWords`, `gcdWide` | `engines/slean-base/src/mag/gcd.rs` `gcd_words` | `cccb5cca` |
 -/
 
 namespace BigNumbers
@@ -190,13 +193,44 @@ theorem trailing_high {w x : Nat} (h : x % 2 ^ 64 = 0) (pos : 0 < x) (lt : x < 2
     omega
   rw [t, Nat.shiftRight_add]
 
-/-- `gcd_odd`, on words of `w` bits: the smaller one of two odd numbers, and the odd part of their difference, whose twos are those of `u ^^^ v`
-(`trailing_xor`): so they're found beside the difference, not after it. (`fuel` is more than there are steps.) -/
+/-- What `v - u` modulo `2^w` is divided by, `u ^^^ v` is. -/
+theorem dvd_wrapping {w j u v : Nat} (lu : u < 2 ^ w) (le : j ≤ w) : 2 ^ j ∣ v + 2 ^ w - u ↔ 2 ^ j ∣ u ^^^ v := by
+  have p : 2 ^ j ∣ 2 ^ w := Nat.pow_dvd_pow 2 le
+  by_cases h : u ≤ v
+  · rw [show v + 2 ^ w - u = 2 ^ w + (v - u) by omega, Nat.dvd_add_right p, dvd_sub_xor h, Nat.xor_comm]
+  · rw [show v + 2 ^ w - u = 2 ^ w - (u - v) by omega, ← dvd_sub_xor (show v ≤ u by omega)]
+    constructor
+    · intro d
+      have := Nat.dvd_sub p d
+      rwa [show 2 ^ w - (2 ^ w - (u - v)) = u - v by omega] at this
+    · exact Nat.dvd_sub p
+
+/-- The twos of `v - u` modulo `2^w`, what `wrapping_sub` gives, are those of `u ^^^ v`. -/
+theorem trailing_wrapping {w u v : Nat} (ne : u ≠ v) (lu : u < 2 ^ w) (lv : v < 2 ^ w) :
+    trailing w ((v + 2 ^ w - u) % 2 ^ w) = trailing w (u ^^^ v) := by
+  have lx : u ^^^ v < 2 ^ w := Nat.xor_lt_two_pow lu lv
+  have px : 0 < u ^^^ v := Nat.pos_of_ne_zero (fun h => ne (xor_eq_zero_iff.1 h))
+  have lw := Nat.mod_lt (v + 2 ^ w - u) (Nat.two_pow_pos w)
+  have pw : 0 < (v + 2 ^ w - u) % 2 ^ w := by
+    by_cases h : u < v
+    · rw [show v + 2 ^ w - u = v - u + 2 ^ w * 1 by omega, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]; omega
+    · rw [Nat.mod_eq_of_lt (by omega)]; omega
+  apply trailing_eq pw px lw lx
+  intro j
+  by_cases le : j ≤ w
+  · rw [Nat.dvd_mod_iff (Nat.pow_dvd_pow 2 le), dvd_wrapping lu le]
+  · have big : 2 ^ w < 2 ^ j := Nat.pow_lt_pow_right (by decide) (by omega)
+    constructor
+    · intro d; have := Nat.le_of_dvd pw d; omega
+    · intro d; have := Nat.le_of_dvd px d; omega
+
+/-- `gcd_odd`, on words of `w` bits: the smaller one of two odd numbers, and the odd part of their difference, whose twos are those of `v - u` modulo
+`2^w`, which is there either way (`trailing_wrapping`): so they're found beside the difference, not after it. (`fuel` is more than there are steps.) -/
 def gcdOdd (w : Nat) : (fuel : Nat) → (u v : Nat) → Nat
   | 0, u, _ => u
   | fuel + 1, u, v => if u = v then u else
     let d := if u < v then v - u else u - v
-    gcdOdd w fuel (d >>> trailing w (u ^^^ v)) (if u < v then u else v)
+    gcdOdd w fuel (d >>> trailing w ((v + 2 ^ w - u) % 2 ^ w)) (if u < v then u else v)
 
 theorem gcdOdd_right {w fuel u v : Nat} (hu : u % 2 = 1) (hv : v % 2 = 1) (lu : u < 2 ^ w) (lv : v < 2 ^ w) (enough : u + v ≤ fuel) :
     gcdOdd w fuel u v = Nat.gcd u v := by
@@ -207,7 +241,7 @@ theorem gcdOdd_right {w fuel u v : Nat} (hu : u % 2 = 1) (hv : v % 2 = 1) (lu : 
     split
     · rename_i e; rw [e, Nat.gcd_self]
     · rename_i ne
-      rw [trailing_xor ne lu lv]
+      rw [trailing_wrapping ne lu lv, trailing_xor ne lu lv]
       by_cases h : u < v
       · obtain ⟨g, odd, le, _⟩ := gcd_odd_part (w := w) (d := v - u) (by omega) (by omega) hu
         simp only [h, ite_true]
@@ -217,14 +251,15 @@ theorem gcdOdd_right {w fuel u v : Nat} (hu : u % 2 = 1) (hv : v % 2 = 1) (lu : 
         rw [ih odd hv (by omega) lv (by omega), g, Nat.gcd_comm, Nat.gcd_sub_self_right (by omega), Nat.gcd_comm]
 
 /-- `gcd_words`' loop on two words, while one of the two numbers has a high word: the odd part of the difference, by the twos of the low word of
-`u ^^^ v`, or where that's 0, of the difference's high word; then `gcd_odd`. -/
+`v - u` modulo `2^128`, or where that's 0, of the difference's high word; then `gcd_odd`. -/
 def gcdWide : (fuel : Nat) → (u v : Nat) → Nat
   | 0, u, _ => u
   | fuel + 1, u, v =>
     if u < 2 ^ 64 ∧ v < 2 ^ 64 then gcdOdd 64 (u + v) u v else
     if u = v then u else
     let d := if u < v then v - u else u - v
-    let next := if (u ^^^ v) % 2 ^ 64 = 0 then (d >>> 64) >>> trailing 64 (d >>> 64) else d >>> trailing 64 ((u ^^^ v) % 2 ^ 64)
+    let low := (v + 2 ^ 128 - u) % 2 ^ 64
+    let next := if low = 0 then (d >>> 64) >>> trailing 64 (d >>> 64) else d >>> trailing 64 low
     gcdWide fuel next (if u < v then u else v)
 
 theorem gcdWide_right {fuel u v : Nat} (hu : u % 2 = 1) (hv : v % 2 = 1) (lu : u < 2 ^ 128) (lv : v < 2 ^ 128) (enough : u + v ≤ fuel) :
@@ -239,10 +274,28 @@ theorem gcdWide_right {fuel u v : Nat} (hu : u % 2 = 1) (hv : v % 2 = 1) (lu : u
     · split
       · rename_i e; rw [e, Nat.gcd_self]
       · rename_i ne
+        -- the low word of the difference modulo `2^128` is 0 where that of `u ^^^ v` is, and has its twos
+        have l1 : (v + 2 ^ 128 - u) % 2 ^ 64 = 0 ↔ (u ^^^ v) % 2 ^ 64 = 0 := by
+          rw [← Nat.dvd_iff_mod_eq_zero, ← Nat.dvd_iff_mod_eq_zero, dvd_wrapping lu (by decide)]
+        have l2 : (v + 2 ^ 128 - u) % 2 ^ 64 ≠ 0 → trailing 64 ((v + 2 ^ 128 - u) % 2 ^ 64) = trailing 64 ((u ^^^ v) % 2 ^ 64) := by
+          intro z
+          have p1 : 0 < (v + 2 ^ 128 - u) % 2 ^ 64 := Nat.pos_of_ne_zero z
+          have p2 : 0 < (u ^^^ v) % 2 ^ 64 := Nat.pos_of_ne_zero (fun h => z (l1.2 h))
+          have m1 := Nat.mod_lt (v + 2 ^ 128 - u) (Nat.two_pow_pos 64)
+          have m2 := Nat.mod_lt (u ^^^ v) (Nat.two_pow_pos 64)
+          apply trailing_eq p1 p2 m1 m2
+          intro j
+          by_cases le : j ≤ 64
+          · rw [Nat.dvd_mod_iff (Nat.pow_dvd_pow 2 le), Nat.dvd_mod_iff (Nat.pow_dvd_pow 2 le), dvd_wrapping lu (by omega)]
+          · have big : 2 ^ 64 < 2 ^ j := Nat.pow_lt_pow_right (by decide) (by omega)
+            constructor
+            · intro d; have := Nat.le_of_dvd p1 d; omega
+            · intro d; have := Nat.le_of_dvd p2 d; omega
         -- the odd part of the difference, either way
         have odd_part : ∀ d, 0 < d → d < 2 ^ 128 →
-            ((u ^^^ v) % 2 ^ 64 = 0 → d % 2 ^ 64 = 0) → d = (if u < v then v - u else u - v) →
-            (if (u ^^^ v) % 2 ^ 64 = 0 then (d >>> 64) >>> trailing 64 (d >>> 64) else d >>> trailing 64 ((u ^^^ v) % 2 ^ 64)) = d >>> trailing 128 d := by
+            ((v + 2 ^ 128 - u) % 2 ^ 64 = 0 → d % 2 ^ 64 = 0) → d = (if u < v then v - u else u - v) →
+            (if (v + 2 ^ 128 - u) % 2 ^ 64 = 0 then (d >>> 64) >>> trailing 64 (d >>> 64) else d >>> trailing 64 ((v + 2 ^ 128 - u) % 2 ^ 64))
+              = d >>> trailing 128 d := by
           intro d pd ld low _
           have lh : d >>> 64 < 2 ^ 64 := by
             rw [Nat.shiftRight_eq_div_pow, Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← Nat.pow_add]; exact ld
@@ -251,9 +304,10 @@ theorem gcdWide_right {fuel u v : Nat} (hu : u % 2 = 1) (hv : v % 2 = 1) (lu : u
           · rename_i z
             have lx : u ^^^ v < 2 ^ 128 := Nat.xor_lt_two_pow lu lv
             rename_i e
-            rw [e, ← trailing_xor ne lu lv, trailing_low z lx]
-        have dd : ∀ d, d = (if u < v then v - u else u - v) → (u ^^^ v) % 2 ^ 64 = 0 → d % 2 ^ 64 = 0 := by
+            rw [l2 z, e, ← trailing_xor ne lu lv, trailing_low (fun h => z (l1.2 h)) lx]
+        have dd : ∀ d, d = (if u < v then v - u else u - v) → (v + 2 ^ 128 - u) % 2 ^ 64 = 0 → d % 2 ^ 64 = 0 := by
           intro d e z
+          have z := l1.1 z
           rw [Nat.xor_mod_two_pow, xor_eq_zero_iff] at z
           rw [e]
           split
@@ -301,26 +355,88 @@ theorem gcdWords_right {w u v : Nat} (lu : u < 2 ^ w) (lv : v < 2 ^ w) : gcdWord
     obtain ⟨_, oy, ly, sy⟩ := gcd_odd_part (w := w) (d := v) (v := 1) (by omega) lv (by decide)
     rw [gcdOdd_right ox oy (by omega) (by omega) (by omega), Nat.shiftLeft_eq, Nat.mul_comm, ← gcd_twos _ _ ox oy, ← sx, ← sy]
 
-/-- `gcd_wide`: of numbers of two limbs at most, in a word or two. Of two single ones a division first where one is more than `2^16` times the other, since
-the differences take one bit at a time, at least. -/
-def gcdWide2 (a b : List Nat) : Option Nat :=
+/-- A power of two has no divisor but 1 in common with an odd number. -/
+theorem coprime_two_pow {x : Nat} (k : Nat) (hx : x % 2 = 1) : Nat.Coprime x (2 ^ k) := by
+  apply Nat.Coprime.pow_right
+  rw [Nat.coprime_comm, Nat.Coprime, Nat.gcd_rec, hx]
+  rfl
+
+/-- The twos of `x ||| y` are the fewer of theirs. -/
+theorem trailing_or {w x y : Nat} (hx : 0 < x) (hy : 0 < y) (lx : x < 2 ^ w) (ly : y < 2 ^ w) :
+    trailing w (x ||| y) = min (trailing w x) (trailing w y) := by
+  have lz : x ||| y < 2 ^ w := Nat.or_lt_two_pow lx ly
+  have pz : 0 < x ||| y := by
+    apply Nat.pos_of_ne_zero; intro h; rw [Nat.or_eq_zero_iff] at h; omega
+  have both (j : Nat) : j ≤ trailing w (x ||| y) ↔ j ≤ trailing w x ∧ j ≤ trailing w y := by
+    rw [← trailing_dvd pz lz j, ← trailing_dvd hx lx j, ← trailing_dvd hy ly j, Nat.dvd_iff_mod_eq_zero, Nat.dvd_iff_mod_eq_zero,
+      Nat.dvd_iff_mod_eq_zero, Nat.or_mod_two_pow, Nat.or_eq_zero_iff]
+  have := (both _).1 (Nat.le_refl _)
+  have := (both (min (trailing w x) (trailing w y))).2 ⟨Nat.min_le_left _ _, Nat.min_le_right _ _⟩
+  omega
+
+/-- What `rest` gives of a number by an odd one of a limb: one below it, with the same divisors in common with it, as the remainder and the exact
+remainder do (`restByLimb_right` in `Exact.lean`). -/
+def Rest (rest : List Nat → Nat → Nat) : Prop :=
+  ∀ a d, Limbs (2 ^ 64) a → d % 2 = 1 → d < 2 ^ 64 → rest a d < d ∧ Nat.gcd d (rest a d) = Nat.gcd d (value (2 ^ 64) a)
+
+/-- `gcd_by_limb`: of the odd part of `d` and what `rest` leaves of the number by it, in a word, with the twos that both have, those of `d` or of the
+number's lowest limb. -/
+def gcdByLimb (rest : List Nat → Nat → Nat) (a : List Nat) (d : Nat) : Nat :=
+  let odd := d >>> trailing 64 d
+  (gcdWords 64 odd (rest a odd) <<< trailing 64 (d ||| a.headD 0)) % 2 ^ 64
+
+/-- **`gcd_by_limb` is `Nat.gcd`.** -/
+theorem gcdByLimb_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {a : List Nat} {d : Nat} (ha : Limbs (2 ^ 64) a) (na : Normal a)
+    (a0 : a ≠ []) (hd : 0 < d) (ld : d < 2 ^ 64) : gcdByLimb rest a d = Nat.gcd (value (2 ^ 64) a) d := by
+  obtain ⟨_, odd, le, ed⟩ := gcd_odd_part (w := 64) (v := 1) hd ld (by decide)
+  have lo : d >>> trailing 64 d < 2 ^ 64 := by omega
+  obtain ⟨r1, r2⟩ := hr a _ ha odd lo
+  have pa : 0 < value (2 ^ 64) a := by
+    have := na.le_value (β := 2 ^ 64) a0
+    have : 0 < (2 ^ 64) ^ (a.length - 1) := Nat.pow_pos (Nat.two_pow_pos _)
+    omega
+  obtain ⟨y, ey, hy⟩ := twos_right ha pa
+  have small : trailing 64 d < 64 := by
+    have : 2 ^ trailing 64 d * 1 ≤ 2 ^ trailing 64 d * (d >>> trailing 64 d) := Nat.mul_le_mul_left _ (by omega)
+    exact (Nat.pow_lt_pow_iff_right (by decide)).1 (show 2 ^ trailing 64 d < 2 ^ 64 by omega)
+  have t : trailing 64 (d ||| a.headD 0) = min (twos 64 a) (trailing 64 d) := by
+    match a, ha, a0 with
+    | [], _, a0 => exact absurd rfl a0
+    | x :: xs, ha, _ =>
+      simp only [List.headD_cons, twos]
+      by_cases z : x = 0
+      · subst z
+        simp only [Nat.or_zero, ite_true]
+        omega
+      · simp only [z, ite_false]
+        rw [trailing_or hd (Nat.pos_of_ne_zero z) ld (Limbs.cons.1 ha).1, Nat.min_comm]
+  have g : Nat.gcd (value (2 ^ 64) a) d = 2 ^ min (twos 64 a) (trailing 64 d) * Nat.gcd y (d >>> trailing 64 d) := by
+    conv => lhs; rw [ey, ed]
+    exact gcd_twos _ _ hy odd
+  have e2 : Nat.gcd (d >>> trailing 64 d) (value (2 ^ 64) a) * 2 ^ min (twos 64 a) (trailing 64 d) = Nat.gcd (value (2 ^ 64) a) d := by
+    rw [g, ey, (coprime_two_pow (twos 64 a) odd).symm.gcd_mul_left_cancel_right, Nat.gcd_comm, Nat.mul_comm]
+  simp only [gcdByLimb]
+  rw [gcdWords_right lo (by omega), r2, Nat.shiftLeft_eq, t, e2, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.gcd_le_right _ hd) ld)]
+
+/-- `gcd_wide`: where one of the numbers has a limb, or both two at most, in a word or two. Of two single ones a division first where one is more than
+`2^16` times the other, since the differences take one bit at a time, at least. -/
+def gcdWide2 (rest : List Nat → Nat → Nat) (a b : List Nat) : Option Nat :=
   let (a, b) := if b.length ≤ a.length then (a, b) else (b, a)
   match a, b with
   | _, [] => if a.length ≤ 2 then some (value (2 ^ 64) a) else none
   | [p], [d] => some (if d < p >>> 16 then gcdWords 64 d (p % d) else gcdWords 64 p d)
-  | [_, _], [d] => some (gcdWords 64 d (value (2 ^ 64) a % d))
+  | _, [d] => some (gcdByLimb rest a d)
   | [_, _], [_, _] => some (gcdTwoWords (value (2 ^ 64) a) (value (2 ^ 64) b))
   | _, _ => none
 
 /-- `gcd_mag`. `gcd` is what `gcd_by` gives for two numbers that aren't 0. -/
-def gcdMag (gcd : Nat → Nat → Nat) (a b : List Nat) : Nat :=
-  match gcdWide2 a b with
+def gcdMag (rest : List Nat → Nat → Nat) (gcd : Nat → Nat → Nat) (a b : List Nat) : Nat :=
+  match gcdWide2 rest a b with
   | some g => g
   | none =>
   let (a, b) := if b.length ≤ a.length then (a, b) else (b, a)
   match b with
   | [] => value (2 ^ 64) a
-  | [d] => gcdWords 64 d (value (2 ^ 64) a % d)
   | _ =>
     let (i, j) := (twos 64 a, twos 64 b)
     gcd (value (2 ^ 64) (shrMag 64 a i)) (value (2 ^ 64) (shrMag 64 b j)) <<< min i j
@@ -333,14 +449,14 @@ theorem value_lt_pow {a : List Nat} (ha : Limbs (2 ^ 64) a) {n : Nat} (h : a.len
   omega
 
 /-- **`gcd_wide` is `Nat.gcd`** where it has an answer. -/
-theorem gcdWide2_right {a b : List Nat} {g : Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (nb : Normal b) (na : Normal a)
-    (h : gcdWide2 a b = some g) : g = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
+theorem gcdWide2_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {a b : List Nat} {g : Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b)
+    (nb : Normal b) (na : Normal a) (h : gcdWide2 rest a b = some g) : g = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
   have pos {a : List Nat} (na : Normal a) (h : a ≠ []) : 0 < value (2 ^ 64) a := by
     have := na.le_value (β := 2 ^ 64) h
     have : 0 < (2 ^ 64) ^ (a.length - 1) := Nat.pow_pos (Nat.two_pow_pos _)
     omega
   have one {a b : List Nat} (h : b.length ≤ a.length) (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (na : Normal a) (nb : Normal b) {g : Nat}
-      (e : gcdWide2 a b = some g) : g = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
+      (e : gcdWide2 rest a b = some g) : g = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
     simp only [gcdWide2, h, ite_true] at e
     split at e
     · split at e
@@ -355,32 +471,31 @@ theorem gcdWide2_right {a b : List Nat} {g : Nat} (ha : Limbs (2 ^ 64) a) (hb : 
       split
       · rw [gcdWords_right ld (Nat.lt_trans (Nat.mod_lt _ hd) ld), Nat.gcd_comm, ← Nat.gcd_rec, Nat.gcd_comm]
       · exact gcdWords_right lp ld
-    · rename_i x y d
+    · rename_i d _
       cases e
       have ld := (Limbs.cons.1 hb).1
       have hd : 0 < d := by have := pos nb (by simp); simpa [value] using this
-      rw [gcdWords_right ld (Nat.lt_trans (Nat.mod_lt _ hd) ld)]
-      show _ = Nat.gcd _ (d + 2 ^ 64 * 0)
-      rw [Nat.mul_zero, Nat.add_zero, Nat.gcd_comm, ← Nat.gcd_rec, Nat.gcd_comm]
+      rw [gcdByLimb_right hr ha na (by intro z; subst z; simp at h) hd ld]
+      simp [value]
     · cases e
       exact gcdTwoWords_right (value_lt_pow (n := 2) ha (by simp)) (value_lt_pow (n := 2) hb (by simp))
     · cases e
   by_cases l : b.length ≤ a.length
   · exact one l ha hb na nb h
-  · have e : gcdWide2 a b = gcdWide2 b a := by
+  · have e : gcdWide2 rest a b = gcdWide2 rest b a := by
       simp only [gcdWide2, l, ite_false, show a.length ≤ b.length by omega, ite_true]
     rw [e] at h
     rw [one (by omega) hb ha nb na h, Nat.gcd_comm]
 
 /-- **`gcd_mag` is `Nat.gcd`.** -/
-theorem gcdMag_right {gcd : Nat → Nat → Nat} (hg : ∀ x y, 0 < x → 0 < y → gcd x y = Nat.gcd x y)
+theorem gcdMag_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {gcd : Nat → Nat → Nat} (hg : ∀ x y, 0 < x → 0 < y → gcd x y = Nat.gcd x y)
     {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (na : Normal a) (nb : Normal b) :
-    gcdMag gcd a b = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
+    gcdMag rest gcd a b = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
   have hw : 0 < 64 := by decide
   rw [gcdMag]
   split
   · rename_i g e
-    exact gcdWide2_right ha hb nb na e
+    exact gcdWide2_right hr ha hb nb na e
   have pos {a : List Nat} (na : Normal a) (h : a ≠ []) : 0 < value (2 ^ 64) a := by
     have := na.le_value (β := 2 ^ 64) h
     have : 0 < (2 ^ 64) ^ (a.length - 1) := Nat.pow_pos (Nat.two_pow_pos _)
@@ -389,25 +504,19 @@ theorem gcdMag_right {gcd : Nat → Nat → Nat} (hg : ∀ x y, 0 < x → 0 < y 
       (let (a, b) := if b.length ≤ a.length then (a, b) else (b, a)
        match b with
        | [] => value (2 ^ 64) a
-       | [d] => gcdWords 64 d (value (2 ^ 64) a % d)
        | _ =>
          let (i, j) := (twos 64 a, twos 64 b)
          gcd (value (2 ^ 64) (shrMag 64 a i)) (value (2 ^ 64) (shrMag 64 b j)) <<< min i j) = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
     simp only [h, ite_true]
     match b, hb, nb, h with
     | [], _, _, _ => simp [value]
-    | [d], hb, nb, h =>
-      have ld := (Limbs.cons.1 hb).1
-      have hd : 0 < d := by have := pos nb (by simp); simpa [value] using this
-      show gcdWords 64 d (value (2 ^ 64) a % d) = _
-      rw [gcdWords_right ld (Nat.lt_trans (Nat.mod_lt _ hd) ld), value, value, Nat.mul_zero, Nat.add_zero, Nat.gcd_comm, ← Nat.gcd_rec, Nat.gcd_comm]
-    | x :: y :: b, hb, nb, h =>
+    | x :: b, hb, nb, h =>
       have ea : a ≠ [] := by intro e; subst e; simp at h
       obtain ⟨p, ep, hp⟩ := twos_right ha (pos na ea)
       obtain ⟨q, eq, hq⟩ := twos_right hb (pos nb (by simp))
-      show gcd (value (2 ^ 64) (shrMag 64 a (twos 64 a))) (value (2 ^ 64) (shrMag 64 (x :: y :: b) (twos 64 (x :: y :: b)))) <<<
-        min (twos 64 a) (twos 64 (x :: y :: b)) = _
-      generalize x :: y :: b = b at *
+      show gcd (value (2 ^ 64) (shrMag 64 a (twos 64 a))) (value (2 ^ 64) (shrMag 64 (x :: b) (twos 64 (x :: b)))) <<<
+        min (twos 64 a) (twos 64 (x :: b)) = _
+      generalize x :: b = b at *
       rw [(shrMag_right hw ha _).1, (shrMag_right hw hb _).1]
       generalize twos 64 a = i at *
       generalize twos 64 b = j at *

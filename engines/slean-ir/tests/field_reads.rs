@@ -6,14 +6,14 @@ use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use slean_ir::abi::{self, Obj};
+use slean_ir::abi::{self, Held, Obj};
 use slean_ir::code::{Code, FnId, intern, name_of};
-use slean_ir::field_reads::{header, watch};
+use slean_ir::field_reads::{Watched, header, watch};
 use slean_ir::interp::{Env, run_boxed, with_interpreter};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
 use slean_ir::types::{
-    Alt, Arg, CtorInfo, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Param, Terminal,
+    Alt, Arg, CtorInfo, Decl, DeclInfo, Expr, FnBody, Instr, IrType, LitVal, Nat, Param, Terminal,
 };
 
 struct Decls(HashMap<Name, Arc<Decl>>);
@@ -66,12 +66,69 @@ const MATCHED: u32 = 100;
 /// The same with the alternatives the other way round: they share one block (spec 046 FR12).
 const MATCHED_BACK: u32 = 101;
 
-/// `Test.field<i> (x_1 : @& obj) : tobj := proj[i] x_1`, for fields that hold scalars; and
+/// The number of [`decls`]' function that lets go of field 1 and gives field 0 back, of an object that it has alone.
+const TAKEN_APART: u32 = 102;
+
+/// The same that lets go of both, as the last of them of an object that others don't have either.
+const LET_GO: u32 = 103;
+
+/// The same that reads field 0 before it asks whether something else holds the object, as Lean's compiler has it.
+const READ_BEFORE: u32 = 104;
+
+fn read(x: u32, i: u32) -> Instr {
+    Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1))
+}
+
+fn inc(x: u32) -> Instr {
+    Instr::Inc {
+        x,
+        n: 1,
+        check: true,
+        persistent: false,
+    }
+}
+
+fn dec(x: u32) -> Instr {
+    Instr::Dec {
+        x,
+        n: 1,
+        check: true,
+        persistent: false,
+    }
+}
+
+/// `Test.field102 (x_1 : obj) : tobj` and its kind, which take their object: `before`, and then, where nothing else holds the object, `alone`, and else
+/// `shared`; each of them returns what its variable has.
+fn taken_apart(before: Vec<Instr>, alone: (Vec<Instr>, u32), shared: (Vec<Instr>, u32)) -> FnBody {
+    let alt = |cidx, (instrs, x)| {
+        let bit = CtorInfo {
+            name: Name::from_dotted("Bool"),
+            cidx,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let term = Terminal::Ret(Arg::Var(x));
+        Alt::Ctor(bit, FnBody { instrs, term })
+    };
+    let asked = Instr::Vdecl(5, IrType::UInt8, Expr::IsShared(1));
+    FnBody {
+        instrs: before.into_iter().chain([asked]).collect(),
+        term: Terminal::Case {
+            tid: Name::from_dotted("Bool").into(),
+            x: 5,
+            x_ty: IrType::UInt8,
+            alts: vec![alt(0, alone), alt(1, shared)],
+        },
+    }
+}
+
+/// `Test.field<i> (x_1 : @& obj) : tobj := proj[i] x_1`; and
 /// `Test.field100`, `proj[3] x_1` in each alternative of a `case` on `x_1`, whose constructors have 8
-/// fields and a byte; `Test.field101`, the same with the alternatives the other way round.
+/// fields and a byte; `Test.field101`, the same with the alternatives the other way round; and [`taken_apart`]'s, which take their object.
 fn decls() -> Arc<Decls> {
     let read = |i, x| FnBody {
-        instrs: vec![Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1))],
+        instrs: vec![self::read(x, i), inc(x)],
         term: Terminal::Ret(Arg::Var(x)),
     };
     let alt = |cidx| {
@@ -98,15 +155,36 @@ fn decls() -> Arc<Decls> {
         (MATCHED, matched(vec![alt(0), alt(1)])),
         (MATCHED_BACK, matched(vec![alt(1), alt(0)])),
     ];
+    let zero = Instr::Vdecl(
+        2,
+        IrType::TObject,
+        Expr::Lit(LitVal::Num(Nat::from_limbs(vec![100])), Default::default()),
+    );
+    // (from the last field to the first, as Lean's compiler has it)
+    let r = self::read;
+    let lost = || vec![r(4, 1), dec(4)];
+    let shared = || (vec![r(6, 0), inc(6), dec(1)], 6);
+    let taken = [lost(), vec![r(2, 0), Instr::Del(1)]].concat();
+    let let_go = [lost(), vec![r(3, 0), dec(3), Instr::Del(1), zero]].concat();
+    let read_before = [lost(), vec![Instr::Del(1)]].concat();
+    let apart = [
+        (TAKEN_APART, taken_apart(vec![], (taken, 2), shared())),
+        (LET_GO, taken_apart(vec![], (let_go, 2), shared())),
+        (
+            READ_BEFORE,
+            taken_apart(vec![r(2, 0)], (read_before, 2), (vec![inc(2), dec(1)], 2)),
+        ),
+    ];
     Arc::new(Decls(
         bodies
             .chain(matched)
+            .chain(apart)
             .map(|(i, body)| {
                 let d = Decl::Fdecl {
                     name: field(i),
                     params: vec![Param {
                         x: 1,
-                        borrow: true,
+                        borrow: ![TAKEN_APART, LET_GO, READ_BEFORE].contains(&i),
                         ty: IrType::Object,
                     }],
                     ty: IrType::TObject,
@@ -114,7 +192,7 @@ fn decls() -> Arc<Decls> {
                     info: DeclInfo {
                         sorry_dep: None,
                         max_jp: 0,
-                        max_var: 3,
+                        max_var: 6,
                     },
                 };
                 (field(i), Arc::new(d))
@@ -123,26 +201,57 @@ fn decls() -> Arc<Decls> {
     ))
 }
 
+/// Who was told of a read: the object, 0 for one that nobody may look into, and the number of the field that's watched.
 static TOLD: Mutex<Vec<(usize, u32)>> = Mutex::new(Vec::new());
 
 fn told() -> Vec<(usize, u32)> {
     std::mem::take(&mut TOLD.lock().unwrap())
 }
 
-fn tell(o: Obj, i: u32) {
-    TOLD.lock().unwrap().push((o as usize, i));
+fn tell(number: u32, o: Obj) {
+    TOLD.lock().unwrap().push((o as usize, number));
 }
 
 /// A constructor object with fields 100, 101, … and `scalars` bytes of others.
 fn object(tag: u32, fields: u32, scalars: u32) -> Obj {
+    of(
+        tag,
+        &(100..)
+            .map(abi::lean_box)
+            .take(fields as usize)
+            .collect::<Vec<_>>(),
+        scalars,
+    )
+}
+
+/// The constructor object `tag` with these fields, which it takes, and `scalars` bytes of others.
+fn of(tag: u32, fields: &[Obj], scalars: u32) -> Obj {
     // SAFETY: a fresh object, each of its fields set.
     unsafe {
-        let o = abi::lean_alloc_ctor(tag, fields, scalars);
-        for i in 0..fields {
-            abi::lean_ctor_set(o, i, abi::lean_box(100 + i as usize));
+        let o = abi::lean_alloc_ctor(tag, fields.len() as u32, scalars);
+        for (i, x) in (0..).zip(fields) {
+            abi::lean_ctor_set(o, i, *x);
         }
         o
     }
+}
+
+/// A new array without elements.
+fn array() -> Obj {
+    // SAFETY: a fresh object of this size, its header written, its length and room 0.
+    unsafe {
+        let o = abi::lean_alloc_object(std::mem::size_of::<abi::lean_array_object>());
+        abi::lean_set_st_header(o, abi::LeanArray.into(), 0);
+        let a = o.cast::<abi::lean_array_object>();
+        ((*a).m_size, (*a).m_capacity) = (0, 0);
+        o
+    }
+}
+
+/// A new text.
+fn text() -> Obj {
+    // SAFETY: a string with its NUL behind it.
+    unsafe { abi::lean_mk_string_unchecked(c"text".as_ptr(), 4, 4) }
 }
 
 #[test]
@@ -169,15 +278,21 @@ fn reads_of_a_watched_field_are_told() {
     // Others that differ from the first in the tag alone, in the number of fields, in the size.
     let others = [object(1, 8, 1), object(0, 9, 1), object(0, 8, 0)];
 
+    // (known by nothing but its header)
+    let by_header = |field, header| Watched {
+        field,
+        header,
+        known_by: &[],
+        number: field,
+    };
     // Compiled before anyone watched, and run after.
     let before = compile(5);
     let (h8, h7) = (header(0, 8, 1), header(0, 7, 2));
     // (of the second constructor of a type)
     let h6 = header(1, 6, 0);
-    assert!(
-        watch(&[(0, h8), (3, h8), (3, h7), (3, h6)], tell),
-        "no code reads fields 0 and 3"
-    );
+    let alone = [(0, h8), (3, h8), (3, h7), (3, h6)].map(|(i, h)| by_header(i, h));
+    assert!(watch(&alone, tell), "no code reads fields 0 and 3");
+    assert!(watch(&pairs(), tell), "nor in a pair");
     assert_eq!(abi::lean_unbox(before(eight)), 105);
     assert_eq!(told(), []);
 
@@ -222,10 +337,192 @@ fn reads_of_a_watched_field_are_told() {
         }
     }
 
+    told_by_what_it_holds(&env);
+    nobody_looks_into_what_lost_a_part(&env);
+
     // Watched again: nothing new.
-    assert!(watch(&[(0, h8), (3, h7)], tell));
+    assert!(watch(&[by_header(0, h8), by_header(3, h7)], tell));
     // A field that code compiled before reads untold, of this shape or at all: whoever watches it now is
     // told so.
-    assert!(!watch(&[(0, h7)], tell));
-    assert!(!watch(&[(5, h8)], tell));
+    assert!(!watch(&[by_header(0, h7)], tell));
+    assert!(!watch(&[by_header(5, h8)], tell));
+}
+
+/// The numbers under which a file's map is watched, by its text and by its array; a pair of two constructors' objects, the second of which may be `box(0)`,
+/// by its first; and three such fields, whose code is too large to ask in place.
+const MAPS_TEXT: u32 = 20;
+const MAPS_ARRAY: u32 = 21;
+const TWO: u32 = 22;
+const SIX: u32 = 23;
+
+const fn holds(field: u8, first: u8, last: u8, zero: bool) -> Held {
+    Held {
+        field,
+        first,
+        last,
+        zero,
+    }
+}
+
+static MAP: [Held; 2] = [
+    holds(0, abi::LeanString, abi::LeanString, false),
+    holds(1, abi::LeanArray, abi::LeanArray, false),
+];
+static CONSTRUCTORS: [Held; 2] = [
+    holds(0, 0, abi::LeanMaxCtorTag, false),
+    holds(1, 0, abi::LeanMaxCtorTag, true),
+];
+
+/// Two structures of one shape, a pair, and one of six fields.
+fn pairs() -> [Watched; 4] {
+    let known = |field, objs, known_by, number| Watched {
+        field,
+        header: header(0, objs, 0),
+        known_by,
+        number,
+    };
+    [
+        known(0, 2, &MAP, MAPS_TEXT),
+        known(1, 2, &MAP, MAPS_ARRAY),
+        known(0, 2, &CONSTRUCTORS, TWO),
+        known(0, 6, &CONSTRUCTORS, SIX),
+    ]
+}
+
+/// The function `Test.field<i>` in code compiled just in time (`quick`: the first tier's), and in the interpreter: each is given its object, which it
+/// borrows or takes, and gives what it returns.
+fn ways(env: &Arc<Decls>, i: u32) -> Vec<(&'static str, Box<dyn Fn(Obj) -> Obj>)> {
+    let f = field(i);
+    let _ = intern(&f);
+    let compiled = |quick| {
+        let mut jit = Jit::new_tier(env.clone(), env.clone(), quick).expect("a JIT");
+        let compiled = jit.compile_unregistered(std::slice::from_ref(&f));
+        let addr = compiled.expect("compiled")[0].1;
+        // (its memory is the process's)
+        std::mem::forget(jit);
+        // SAFETY: the function takes one object and gives one.
+        let f: extern "C" fn(Obj) -> Obj = unsafe { std::mem::transmute(addr) };
+        Box::new(move |o| f(o)) as Box<dyn Fn(Obj) -> Obj>
+    };
+    let env = env.clone();
+    let interpreted = move |o| {
+        with_interpreter(env.clone(), None, |interp| {
+            run_boxed(interp, intern(&field(i)), &mut [o]).expect("it runs")
+        })
+    };
+    vec![
+        ("compiled", compiled(false)),
+        ("compiled quickly", compiled(true)),
+        ("interpreted", Box::new(interpreted)),
+    ]
+}
+
+/// spec 043 FR20: of objects of one shape only those are told of whose fields hold what the structure is known by. The state of a loop is a pair wherever it's
+/// two numbers, and nobody is called for it.
+fn told_by_what_it_holds(env: &Arc<Decls>) {
+    let (some, none) = (object(1, 1, 0), abi::lean_box(0));
+    let numbers = [abi::lean_box(7), abi::lean_box(8)];
+    let (text, array) = (text(), array());
+    // (what is told of when the first field is read, and when the second is)
+    let cases: [([Obj; 2], [&[u32]; 2]); 9] = [
+        ([text, array], [&[MAPS_TEXT], &[MAPS_ARRAY]]),
+        ([some, some], [&[TWO], &[]]),
+        ([some, none], [&[TWO], &[]]),
+        ([none, some], [&[], &[]]),
+        ([some, numbers[0]], [&[], &[]]),
+        ([array, text], [&[], &[]]),
+        ([text, none], [&[], &[]]),
+        ([numbers[0], array], [&[], &[]]),
+        (numbers, [&[], &[]]),
+    ];
+    for i in [0, 1] {
+        for (how, run) in ways(env, i) {
+            for (fields, expected) in &cases {
+                let o = of(0, fields, 0);
+                assert_eq!(run(o), fields[i as usize]);
+                let expected: Vec<_> = (expected[i as usize].iter())
+                    .map(|n| (o as usize, *n))
+                    .collect();
+                assert_eq!(told(), expected, "field {i} of {fields:?}, {how}");
+            }
+        }
+    }
+    // An object whose shape no code asks about in place: who's called asks.
+    let rest = [numbers[0]; 4];
+    for (how, run) in ways(env, 0) {
+        for (second, tells) in [
+            (none, true),
+            (some, true),
+            (text, false),
+            (numbers[0], false),
+        ] {
+            let o = of(0, &[&[some, second], &rest[..]].concat(), 0);
+            assert_eq!(run(o), some);
+            let expected = if tells {
+                vec![(o as usize, SIX)]
+            } else {
+                vec![]
+            };
+            assert_eq!(told(), expected, "{second:?}, {how}");
+        }
+    }
+}
+
+/// spec 043 FR20: a function that alone holds a pair lets go of its array. The array is gone then, and its memory may be, so nobody may look at it: the read of
+/// the text behind that is told without the object. What is read only to be let go of isn't told. And what is read before the function asks whether something
+/// else holds the pair, is told with it.
+fn nobody_looks_into_what_lost_a_part(env: &Arc<Decls>) {
+    let count = |o: Obj| {
+        // SAFETY: a live object.
+        unsafe { (*o).m_rc }
+    };
+    // (whether the object is told where nothing else holds it, and where something does)
+    for (i, alone, shared) in [
+        (TAKEN_APART, Some(false), false),
+        (LET_GO, None, false),
+        (READ_BEFORE, Some(true), true),
+    ] {
+        for (how, run) in ways(env, i) {
+            let told_of = |o: Obj, seen: bool| (if seen { o as usize } else { 0 }, MAPS_TEXT);
+            let (text, array) = (text(), array());
+            // (counted once more, so that whoever looks finds an array that lives)
+            // SAFETY: live objects.
+            unsafe { abi::lean_inc(array) };
+            let o = of(0, &[text, array], 0);
+            let r = run(o);
+            let expected: Vec<_> = alone.map(|seen| told_of(o, seen)).into_iter().collect();
+            assert_eq!(told(), expected, "Test.field{i}, {how}");
+            assert_eq!(
+                r,
+                if i == LET_GO {
+                    abi::lean_box(100)
+                } else {
+                    text
+                }
+            );
+            assert_eq!(count(array), 1, "let go of once");
+            // of a pair with a number where a map has its array: what it lost isn't asked, so it may be one
+            let o = of(0, &[self::text(), abi::lean_box(7)], 0);
+            let _ = run(o);
+            let expected: Vec<_> = (alone == Some(false))
+                .then_some((0, MAPS_TEXT))
+                .into_iter()
+                .collect();
+            assert_eq!(
+                told(),
+                expected,
+                "Test.field{i} of a text and a number, {how}"
+            );
+            let o = of(0, &[self::text(), array], 0);
+            // SAFETY: a live object.
+            unsafe { abi::lean_inc(o) };
+            let _ = run(o);
+            assert_eq!(
+                told(),
+                [told_of(o, shared)],
+                "Test.field{i} of a shared one, {how}"
+            );
+            assert_eq!(count(o), 1);
+        }
+    }
 }

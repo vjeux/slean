@@ -4,9 +4,9 @@
 //!
 //! - the twos are taken out of both first; two words of 64 bits or of 128 take differences and shifts
 //!   ([`gcd_words`]), and a second number of one limb one pass over the first before that
-//!   ([`rem_limb`]);
+//!   ([`gcd_by_limb`]);
 //! - two numbers of up to [`Limits::half_gcd`] limbs take Lehmer's algorithm, quadratic, about 64
-//!   bits of both a step ([`lehmer_simulate`]);
+//!   bits of both a step ([`lehmer_simulate`]), which `proofs/big-numbers` proves (`Lehmer.lean`);
 //! - longer ones are first brought down by half-gcds ([`half_gcd`]) over [`mul_mag`]: Schönhage's
 //!   algorithm (N. Möller, "On Schönhage's algorithm and subquadratic integer GCD computation",
 //!   Mathematics of Computation 77, 2008).
@@ -20,6 +20,7 @@
 //! shrinks in each. A half-gcd's matrix and numbers are besides checked modulo a prime of 61 bits
 //! ([`Cofactors::take`]), and thrown away if they don't agree.
 
+use super::div::exact_rem_limb;
 use super::ntt::{CHECK, mul_check, rest};
 use super::{
     add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, shl_mag, shr_mag, sub_mag, trim, twos,
@@ -50,8 +51,6 @@ pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
     match b {
         [] => a.to_vec(),
-        // `gcd a d = gcd d (a mod d)`
-        &[d] => vec![gcd_limb(d, rem_limb(a, d))],
         _ => {
             let (i, j) = (twos(a), twos(b));
             let odd = gcd_by(shr_mag(a, i), shr_mag(b, j), LIMITS);
@@ -63,8 +62,8 @@ pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
     }
 }
 
-/// `gcd a b` of numbers of two limbs at most, in a word or two, without room of its own; `None` for longer ones. Of two single limbs a division
-/// comes first where one is more than `2^16` times the other, since the differences take one bit at a time at least.
+/// `gcd a b` in a word or two, without room of its own, where one of them has one limb or both have two at most; `None` for longer ones. Of two single
+/// limbs a division comes first where one is more than `2^16` times the other, since the differences take one bit at a time at least.
 pub fn gcd_wide(a: &[u64], b: &[u64]) -> Option<u128> {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
     Some(match (a, b) {
@@ -75,10 +74,20 @@ pub fn gcd_wide(a: &[u64], b: &[u64]) -> Option<u128> {
             true => gcd_limb(d, p % d).into(),
             false => gcd_limb(p, d).into(),
         },
-        (&[_, _], &[d]) => gcd_limb(d, rem_limb(a, d)).into(),
+        (a, &[d]) => gcd_by_limb(a, d).into(),
         (&[p0, p1], &[q0, q1]) => gcd_words(wide(p0, p1), wide(q0, q1)),
         _ => return None,
     })
+}
+
+/// `gcd a d` for a `d` above 0: of its odd part and what's left of `a` by that, and the twos that both have.
+fn gcd_by_limb(a: &[u64], d: u64) -> u64 {
+    let odd = d >> d.trailing_zeros();
+    let rest = match a.len() {
+        ..24 => exact_rem_limb(a, odd),
+        _ => rem_limb(a, odd),
+    };
+    gcd_limb(odd, rest) << (d | a[0]).trailing_zeros()
 }
 
 /// `gcd a b` of two numbers that aren't 0.
@@ -109,7 +118,7 @@ fn gcd_by(a: Vec<u64>, b: Vec<u64>, limits: Limits) -> Vec<u64> {
     }
     match (&x[..], &y[..]) {
         (_, []) => x,
-        (x, &[d]) => vec![gcd_limb(d, rem_limb(x, d))],
+        (x, &[d]) => vec![gcd_by_limb(x, d)],
         (&[x0, x1], &[y0, y1]) => of_wide(gcd_words(wide(x0, x1), wide(y0, y1))),
         _ => unreachable!("the larger one has two limbs at most, or the smaller one has one"),
     }
@@ -132,12 +141,13 @@ pub fn gcd_words(u: u128, v: u128) -> u128 {
     }
     let twos = (u | v).trailing_zeros();
     let (mut u, mut v) = (u >> u.trailing_zeros(), v >> v.trailing_zeros());
-    // (of two odd numbers: the smaller one, and the odd part of their difference, whose twos are those of `u ^ v`'s low word; where that's 0, those
-    // of the difference's high word)
+    // (of two odd numbers: the smaller one, and the odd part of their difference, whose twos are those of its low word; where that's 0, those of the
+    // high one)
     while (u | v) >> 64 != 0 {
-        let low = u as u64 ^ v as u64;
+        let d = v.wrapping_sub(u);
+        let low = d as u64;
         if low == 0 {
-            if u == v {
+            if d == 0 {
                 return u << twos;
             }
             let high = (u.abs_diff(v) >> 64) as u64;
@@ -145,26 +155,25 @@ pub fn gcd_words(u: u128, v: u128) -> u128 {
             u = u128::from(high >> high.trailing_zeros());
             continue;
         }
-        let (d, below) = u.overflowing_sub(v);
-        let e = v.wrapping_sub(u);
+        let (e, below) = u.overflowing_sub(v);
         v = if below { u } else { v };
-        u = (if below { e } else { d }) >> low.trailing_zeros();
+        u = (if below { d } else { e }) >> low.trailing_zeros();
     }
     u128::from(gcd_odd(u as u64, v as u64)) << twos
 }
 
-/// [`gcd_words`] of two odd words: the twos of the difference are those of `u ^ v`, which is there beside it, not after it.
+/// [`gcd_words`] of two odd words: the difference that's left is there beside its twos, not after them.
+#[inline(always)]
 fn gcd_odd(mut u: u64, mut v: u64) -> u64 {
-    loop {
-        let x = u ^ v;
-        if x == 0 {
-            return v;
-        }
-        let (d, below) = u.overflowing_sub(v);
-        let e = v.wrapping_sub(u);
+    let mut d = v.wrapping_sub(u);
+    while d != 0 {
+        let twos = d.trailing_zeros();
+        let (e, below) = u.overflowing_sub(v);
         v = if below { u } else { v };
-        u = (if below { e } else { d }) >> x.trailing_zeros();
+        u = (if below { d } else { e }) >> twos;
+        d = v.wrapping_sub(u);
     }
+    v
 }
 
 fn gcd_limb(u: u64, v: u64) -> u64 {
@@ -208,9 +217,13 @@ fn lehmer_step(
     } else {
         lin_comb_into(y, v0, x, u0, nx) && lin_comb_into(x, u1, y, v1, ny)
     };
-    // Collins' condition makes them two remainders in a row. Were it wrong, a full division
-    // would be made instead.
-    if !whole || cmp_mag(nx, ny) == Ord::Less {
+    // Collins' condition makes them two remainders in a row, each smaller than the one it takes the place of. Were it wrong, a full division
+    // would be made instead (and the loop of `gcd_by` ends, as both numbers get smaller in every step).
+    if !whole
+        || cmp_mag(nx, ny) == Ord::Less
+        || cmp_mag(nx, x) != Ord::Less
+        || cmp_mag(ny, y) != Ord::Less
+    {
         debug_assert!(false, "Lehmer's steps are remainders, the larger first");
         return None;
     }

@@ -301,6 +301,14 @@ fn quoting_matches_lean() {
         assert_eq!(nat_to_superscript_string(n.clone()).as_str(), sup);
         assert_eq!(nat_repr_fast(n).as_str(), dec);
     }
+    // the table's, those beside its end and beside each power of ten, and the last ones that are no objects
+    let ends = (1..19).map(|k| 10usize.pow(k)).chain([128, 1 << 63]);
+    for n in (0..300).chain(ends.flat_map(|n| [n - 1, n, n + 1])) {
+        assert_eq!(
+            nat_repr_fast(Nat::from_u64(n as u64)).as_str(),
+            n.to_string()
+        );
+    }
 }
 
 #[test]

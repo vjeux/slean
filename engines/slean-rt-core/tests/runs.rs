@@ -128,6 +128,7 @@ fn a_run_that_breaks_the_process_ends_the_build_by_name() {
             ("deep-in-c", "6", "error: a: "),
             ("machine", "6", "error: "),
             ("held", "6", "error: "),
+            ("exit", "6", "error: a: "),
             ("two-at-once", "", "error: a: "),
             ("before-breaks", "11", "error: a: "),
         ] {
@@ -221,6 +222,15 @@ fn breaks(how: &str) {
             let _held = HELD.lock().unwrap();
             slean_base::panic::abort()
         }
+        // (an exit with a status, by a thread that can't stop: it holds what others wait for unseen)
+        "exit" => {
+            let _held = slean_base::sync::unseen();
+            slean_rt_core::ending::run_exit(1, b"the module's own error\n")
+        }
+        "shell" => {
+            let _held = slean_base::sync::unseen();
+            slean_rt_core::ending::by_the_shell("the module's own error")
+        }
         how => unreachable!("{how}"),
     }
 }
@@ -242,6 +252,8 @@ fn a_build_that_a_run_breaks_starts_over() {
             ("deep-in-c", "6", "slean: a: ", "Some(Crashed(6))"),
             ("machine", "6", "slean: ", "Some(Changed)"),
             ("held", "6", "slean: ", "Some(Changed)"),
+            ("exit", "6", "slean: a: ", "Some(Crashed(6))"),
+            ("shell", "6", "slean: a: ", "Some(Crashed(6))"),
         ] {
             std::fs::create_dir(&dir).unwrap();
             let out = child(test, &format!("{how} {}", dir.display()), None);
