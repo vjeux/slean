@@ -123,6 +123,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.shapeF_shapes
 #print axioms BigNumbers.piecesF_right
 #print axioms BigNumbers.product_right
+#print axioms BigNumbers.everyProduct_right
 #print axioms BigNumbers.gcdMag_right
 #print axioms BigNumbers.quotient_below
 #print axioms BigNumbers.gcdByLimb_right

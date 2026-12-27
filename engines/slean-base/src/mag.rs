@@ -11,7 +11,6 @@ mod div;
 mod fft;
 mod gcd;
 mod mul;
-mod ntt;
 mod pow_mod;
 mod sqrt;
 mod toom;

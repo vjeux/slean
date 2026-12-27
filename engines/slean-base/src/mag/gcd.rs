@@ -21,7 +21,6 @@
 //! ([`Cofactors::take`]), and thrown away if they don't agree.
 
 use super::div::exact_rem_limb;
-use super::ntt::{CHECK, mul_check, rest};
 use super::{
     add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, shl_mag, shr_mag, sub_mag, trim, twos,
 };
@@ -392,6 +391,28 @@ impl Signed {
     fn negate(&mut self) {
         self.neg = !self.neg && !self.mag.is_empty();
     }
+}
+
+/// The prime that a half-gcd is checked by.
+const CHECK: u64 = (1 << 61) - 1;
+
+/// `a` modulo [`CHECK`]: `β` is 8 there, and four limbs at a time a number of 74 bits.
+fn rest(a: &[u64]) -> u64 {
+    // (below `2^75` to below `2^61 + 2^14`)
+    let fold = |x: u128| (x as u64 & CHECK) + (x >> 61) as u64;
+    let (fours, ones) = a.as_chunks();
+    let high = ones.iter().rev().fold(0, |r, &x| (r << 3) + u128::from(x));
+    let r = fours.iter().rev().fold(fold(high), |r, x: &[u64; 4]| {
+        let [x0, x1, x2, x3] = x.map(u128::from);
+        fold((u128::from(r) << 12) + x0 + (x1 << 3) + (x2 << 6) + (x3 << 9))
+    });
+    let r = fold(u128::from(r));
+    if r >= CHECK { r - CHECK } else { r }
+}
+
+/// `a·b` modulo [`CHECK`].
+fn mul_check(a: u64, b: u64) -> u64 {
+    (u128::from(a) * u128::from(b) % u128::from(CHECK)) as u64
 }
 
 /// An integer matrix of determinant ±1 by its rows: what takes `(x, y)` to `(x', y')` in a
@@ -873,5 +894,22 @@ mod tests {
                 assert!(!wrong.take((&x, &y), (&nx, &ny)));
             }
         }
+    }
+
+    /// spec 014 FR92: the remainder that a half-gcd is checked by, against division.
+    #[test]
+    fn remainders_that_check() {
+        let mut rng = Random::new(0x3f84_d5b5_b547_0917);
+        for n in 0..200 {
+            let mut a = some_mag(&mut rng, n % 40);
+            if n % 5 == 0 {
+                a.fill(u64::MAX);
+            }
+            assert_eq!(rest(&a), super::super::rem_limb(&a, CHECK));
+        }
+        assert_eq!(
+            [&[CHECK][..], &[2 * CHECK], &[CHECK + 1]].map(rest),
+            [0, 0, 1]
+        );
     }
 }

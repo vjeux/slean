@@ -10,7 +10,7 @@
 //!   and in six ([`toom66`]) from [`TOOM6`] on: eleven of a sixth;
 //! - for numbers of unlike lengths, Toom and Cook's with the longer one in more pieces than the shorter one:
 //!   three by two ([`toom32`]), four by two ([`toom42`]), four by three ([`toom43`]) and five by three ([`toom53`]);
-//! - a transform's ([`ntt`]), from the length that [`ntt::takes`] says on;
+//! - Schönhage and Strassen's transform's ([`fft`]), from the length that [`fft::takes`] says on;
 //! - the schoolbook's by a longer number that is mostly zeros, for its other limbs only ([`sparse`]).
 //!
 //! A product takes its room once: each step works in the result and in scratch that its caller gives.
@@ -19,7 +19,7 @@ use super::toom::{
     LESS, MINUS, combined, exact, sign, toom32, toom32_room, toom42, toom43, toom43_room, toom44,
     toom44_room, toom53, toom66, toom66_room,
 };
-use super::{add_at, add_to, difference, ntt, sub_from, sum};
+use super::{add_at, add_to, difference, fft, sub_from, sum};
 
 // The limits are set by measuring, as GMP's `tuneup` sets its own: the time of every way that can take a pair of lengths, for each length to 440 limbs and
 // for lengths 1% apart from there to 3,400, with the shorter number of each hundredth of the longer one's length that can matter; then the limits whose choices
@@ -272,9 +272,9 @@ fn scratch(mut n: usize) -> usize {
 /// `a·b`, neither empty.
 pub(super) fn product(a: &[u64], b: &[u64]) -> Vec<u64> {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
-    if ntt::takes(a, b) {
+    if fft::takes(a, b) {
         let mut r = vec![0; a.len() + b.len()];
-        ntt::product_into(&mut r, a, b);
+        fft::product_into(&mut r, a, b);
         super::trim(&mut r);
         return r;
     }
@@ -422,15 +422,15 @@ fn some_squared(r: &mut [u64], a: &[u64]) -> bool {
 
 /// `r = a·b` for `r` as long as both together, and `a` no shorter than `b`.
 pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
-    if ntt::takes(a, b) {
-        return ntt::product_into(r, a, b);
+    if fft::takes(a, b) {
+        return fft::product_into(r, a, b);
     }
     write_short_product(r, a, b);
 }
 
 /// [`product_into`] without a transform.
 #[inline]
-pub(super) fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
+fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
     match *b {
         [y] => times_limb(r, a, y),
         _ => write_by_length(r, a, b),

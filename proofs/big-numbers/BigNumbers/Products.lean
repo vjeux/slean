@@ -29,9 +29,9 @@ parameter here, `transform`: they're taken for the products.
 | `rects`, `triangles`, `restPairs`, `squareFours` | `engines/slean-base/src/mag/mul.rs` `square` | `685cf5b2` |
 | `doubled` | `engines/slean-base/src/mag/mul.rs` `doubled` | `c9543fa3` |
 | `timesRow`, `timesLimb` | `engines/slean-base/src/mag/mul.rs` `times_limb` | `889ab2ac` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `3ed32542` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `570a9b59` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_by_length` | `2d12f24b` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `5fa5e7b1` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `ac9ad095` |
 | `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `295ec03a` |
 -/
 
