@@ -58,6 +58,8 @@ const NO_TESTS: &[&str] = &[
 pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();
     let (switches, mut crates): (Vec<String>, Vec<String>) = args.partition(|a| a == "--no-run");
+    // (some crates' are asked before a landing, on the library that's there: spec 004 FR79)
+    let any_library = !crates.is_empty();
     if crates.is_empty() {
         crates = members(&root)?;
     }
@@ -70,7 +72,7 @@ pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         return Ok(());
     }
-    toolchain(&root, false)?;
+    toolchain(&root, any_library)?;
     // (a quarter of a minute on one processor)
     let (formatted, passed) = slean_base::sync::scope(|s| {
         let formatted = s.spawn(|| cargo(&root, &["fmt", "--all", "--check"]));
