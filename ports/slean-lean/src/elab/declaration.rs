@@ -1234,11 +1234,7 @@ pub fn elab_attr(
             if crate::env::attributes::is_attribute(env, &attr_name) {
                 to_erase.push(attr_name);
             } else {
-                let s = |t: &str| {
-                    crate::data::vocab::message_format::string_to_message_data_port(
-                        lean_obj::LString::new(t),
-                    )
-                };
+                use crate::elab::port_util::text as s;
                 let msg = lean_types::lean::message::MessageData::compose(
                     lean_types::lean::message::MessageData::compose(
                         s("unknown attribute ["),

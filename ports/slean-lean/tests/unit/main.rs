@@ -25,6 +25,7 @@ mod data_names;
 mod data_specializations;
 mod data_util_collect_fvars;
 mod data_util_profiler_server;
+mod elab_error_nobody_reads;
 mod elab_error_utils;
 mod elab_guard_msgs;
 mod elab_import;

@@ -1463,9 +1463,6 @@ pub fn check_match_alt_pattern_counts(
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::match_alt_view::MatchAltViewApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let text = |s: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-    };
     let sep_pats = |pats: &lean_obj::LArray<lean_types::init::prelude::Syntax>| {
         crate::data::vocab::message::message_join_sep(
             lean_types::List::from_vec(
@@ -2781,8 +2778,6 @@ pub fn quote_auto_tactic(
 ) -> core::result::Result<Expr, lean_types::lean::exception::Exception> {
     use lean_types::init::prelude::SyntaxView;
     let k: Vec<Expr> = QAT_CONSTS.get().iter().cloned().collect();
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     match stx.view() {
         SyntaxView::Ident {
             val, preresolved, ..

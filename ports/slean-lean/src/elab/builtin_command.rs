@@ -6,6 +6,7 @@
 use crate::core::rt::monad_env::{throw_error, throw_error_at};
 use crate::elab::command::{get_scope, run};
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use lean_obj::{LString, LeanLazy, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, TSyntax};
 use lean_types::lean::elab::command::StateApi;
@@ -773,8 +774,6 @@ pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 )]
 pub fn throw_no_scope(m: &mut CommandM<'_>) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let msg = MessageData::compose(
         text("Invalid `end`: There is no current scope to end"),
         crate::data::vocab::message::message_note(text(
@@ -867,9 +866,6 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
                     .unwrap_or_else(|| <Name as NameApi>::anonymous()),
             ),
             None => {
-                let text = |s: &str| {
-                    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-                };
                 let msg = [
                     text("invalid 'include', variable `"),
                     crate::data::vocab::message_format::of_syntax(id.clone()),

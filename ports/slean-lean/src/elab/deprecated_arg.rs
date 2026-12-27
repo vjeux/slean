@@ -58,9 +58,7 @@ pub fn find_deprecated_arg_q(
 /// replacement and the text when the entry has them).
 #[lean_obj::lean_export("Lean.Elab.formatDeprecatedArgMsg")]
 pub fn format_deprecated_arg_msg(entry: DeprecatedArgEntry) -> MessageData {
-    let s = |t: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
-    };
+    use crate::elab::port_util::text as s;
     let c = MessageData::compose;
     let base = c(
         c(

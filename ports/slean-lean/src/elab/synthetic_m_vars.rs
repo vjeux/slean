@@ -2,6 +2,8 @@
 //! Apache 2.0): the drivers around `synthesizeSyntheticMVars` (which, with the synthesis loop's
 //! mutual block, stays compiled for now).
 
+use crate::elab::port_util::text;
+use crate::elab::term::term_elab_m::{ErrorIs, elab_term_aux, with_ref};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Syntax;
@@ -639,21 +641,22 @@ pub fn synthesize_using_default(m: &mut TermM<'_>) -> TermResult<bool> {
 
 /// `resumeElabTerm stx expectedType? errToSorry`: `stx` elaborated again (without catching
 /// postponement), turning errors into `sorry` only if both the context and `errToSorry` allow it.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm",
-    boxed
-)]
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm", boxed, given(error = ErrorIs::Read))]
 pub fn resume_elab_term(
     m: &mut TermM<'_>,
     stx: Syntax,
     expected_type_q: lean_types::Option<Expr>,
     err_to_sorry: bool,
+    error: ErrorIs,
 ) -> TermResult<Expr> {
     let ctx = m.ctx().clone();
     let e2s = ctx.err_to_sorry() && err_to_sorry;
     let ctx = ctx.with_err_to_sorry(e2s);
+    let r = stx.clone();
     m.with_ctx(&ctx, |m| {
-        crate::elab::term::term_elab_m::elab_term(m, stx, expected_type_q, false, true)
+        with_ref(m, &r, |m| {
+            elab_term_aux(m, expected_type_q, false, true, stx, error)
+        })
     })
 }
 
@@ -813,9 +816,6 @@ pub fn tactic_mvar_kind_log_error(
 ) -> TermResult<()> {
     use lean_types::lean::elab::term::term_elab_m::TacticMVarKindView;
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let text = |s: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-    };
     let msg = match kind.view() {
         TacticMVarKindView::AutoParam { arg_name } => MessageData::compose(
             MessageData::compose(
@@ -982,9 +982,6 @@ pub fn explain_stuck_typeclass_problem(
             oxford(&ords),
             plural("argument", "arguments")
         )
-    };
-    let text = |s: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
     };
     let c = MessageData::compose;
     let body = c(
@@ -1209,11 +1206,6 @@ pub fn synthesize_synthetic_mvars_step(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let may_postpone = m.ctx().may_postpone();
     let msg = Closure::from_fn(1, move |_args| {
-        let text = |s: &str| {
-            crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
-                s,
-            ))
-        };
         let b = |v: bool| fmt_msg(if v { "true" } else { "false" });
         MessageData::compose(
             MessageData::compose(
@@ -1426,8 +1418,6 @@ pub fn report_stuck_synthetic_mvar(
     use lean_types::lean::elab::term::term_elab_m::SyntheticMVarDeclApi;
     use lean_types::lean::message::MessageData;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let stx = mvar_decl.stx().clone();
     let kind = mvar_decl.kind().clone();
     crate::elab::term::term_elab_m::with_ref(m, &stx, move |m| match kind.view() {
@@ -1656,8 +1646,14 @@ pub fn resume_postponed(
                     decl.r#type().clone(),
                 )?;
                 let expected = || lean_types::Option::some(expected_type.clone());
+                // An error that's postponed is dropped below, and the whole state is put back.
+                let error = match postpone_on_error {
+                    true => ErrorIs::Dropped,
+                    false => ErrorIs::Read,
+                };
                 let elab = |m: &mut TermM<'_>| {
-                    let result = resume_elab_term(m, stx.clone(), expected(), !postpone_on_error)?;
+                    let to_sorry = !postpone_on_error;
+                    let result = resume_elab_term(m, stx.clone(), expected(), to_sorry, error)?;
                     crate::elab::term::term_elab_m::with_ref(m, &stx, |m| {
                         crate::elab::term::term_elab_m::ensure_has_type(
                             m,
@@ -1803,11 +1799,6 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
             }
             let mv_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), mv.clone())?;
             let c_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), candidate.clone())?;
-            let text = |s: &str| {
-                crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new(s),
-                )
-            };
             let mut parts = head;
             parts.extend([
                 crate::data::vocab::message_format::of_expr_port(mv.clone()),

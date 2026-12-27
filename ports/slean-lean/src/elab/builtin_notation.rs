@@ -464,8 +464,6 @@ pub fn elab_anonymous_ctor(
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::message::MessageDataApi;
     use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let cat = |parts: Vec<MessageData>| {
         parts
             .into_iter()
@@ -1275,8 +1273,6 @@ pub fn elab_subst(
     use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
     use lean_types::lean::elab::synthetic_m_vars::PostponeBehavior;
     use lean_types::{OptionApi, ProdApi};
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let cat = |parts: Vec<MessageData>| {
         parts
             .into_iter()

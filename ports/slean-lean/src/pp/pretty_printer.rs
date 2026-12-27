@@ -35,7 +35,8 @@ pub fn no_context(msg: &MessageData) -> MessageData {
 // ---------------------------------------------------------------------------------------------
 // `ppCategory` and the category printers
 
-use lean_obj::Obj;
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value as _, graph};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Name, NameApi, Syntax, TSyntax};
 use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi};
@@ -66,6 +67,32 @@ pub fn pp_category(m: &mut CoreM<'_>, cat_name: Name, stx: Syntax) -> Result<For
     );
     let stx = crate::pp::parenthesizer::parenthesize_category(m, cat_name.clone(), stx)?;
     crate::pp::formatter::format_category(m, cat_name, stx)
+}
+
+lean_obj::import! {
+    pap fn ident_formatter() -> Closure = "l_Lean_PrettyPrinter_Formatter_ident_formatter___boxed" / 5;
+    pap fn ident_parenthesizer() -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_ident_parenthesizer___boxed" / 5;
+}
+
+/// Whether nobody can tell that [`pp_category`] printed an identifier: no trace is on, and all that prints it is Lean's own, by
+/// its function. (A package can put its own into Lean's table, and an entry's `isBuiltin` is true for this file's, too.)
+pub fn prints_unseen(m: &CoreM<'_>) -> bool {
+    use crate::core::rt::core_m::CoreOps as _;
+    use crate::lean_globals::lean::pretty_printer::{formatter, parenthesizer};
+    let function = |o: &Obj| match graph::node(o) {
+        graph::Node::Closure { fun, fixed: [], .. } => fun,
+        _ => 0,
+    };
+    let of_ident = |attr| {
+        let all = crate::env::keyed_decls_attribute::get_values(attr, m.env(), &cat(&["ident"]));
+        all.iter().next().map(function)
+    };
+    !m.options().has_trace()
+        && of_ident(formatter::FORMATTER_ATTRIBUTE.get())
+            == Some(function(ident_formatter().as_obj()))
+        && of_ident(parenthesizer::PARENTHESIZER_ATTRIBUTE.get())
+            == Some(function(ident_parenthesizer().as_obj()))
+        && of_ident(parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE.get()).is_none()
 }
 
 /// Port entries of the category printers.
@@ -540,11 +567,7 @@ pub mod entries_basic {
                 .field(1)
                 .clone(),
         );
-        let s = |t: &str| {
-            crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
-                t,
-            ))
-        };
+        use crate::elab::port_util::text as s;
         let msg = MessageData::compose(
             MessageData::compose(
                 MessageData::compose(

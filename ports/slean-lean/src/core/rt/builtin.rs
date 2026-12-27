@@ -2,6 +2,7 @@
 //! `#[builtin_term_elab]`, `#[builtin_tactic]`, `#[builtin_doc]` and the like) when a module's
 //! `init!` step reaches it, in place of the original's `_regBuiltin…` init entry.
 
+use crate::elab::term::term_elab_m::{DirectElab, DirectTermElab};
 use crate::env::declaration_range::add_builtin_declaration_ranges;
 use crate::env::keyed_decls_attribute::add_builtin;
 use crate::parser::safe::doc_extension::rest::add_builtin_doc_string;
@@ -128,18 +129,24 @@ fn simproc_keys(keys: &[&str]) -> lean_obj::LArray<lean_types::lean::meta::discr
 
 /// Maps a built-in `TermElab` declaration name to its direct Rust function so
 /// `elab_using_elab_fns_aux` can call it without packing monad args through `Closure::call`.
-fn direct_term_elab_for(decl: &str) -> Option<crate::elab::term::term_elab_m::DirectTermElab> {
-    use crate::elab::term::term_elab_m::DirectTermElab;
+fn direct_elab_for(decl: &str) -> Option<DirectElab> {
     Some(match decl {
-        "Lean.Elab.Term.elabApp" => crate::elab::app::elab_app as DirectTermElab,
-        "Lean.Elab.Term.elabIdent" => crate::elab::app::elab_ident as DirectTermElab,
-        "Lean.Elab.Term.elabNamedPattern" => crate::elab::app::elab_named_pattern as DirectTermElab,
-        "Lean.Elab.Term.elabDotIdent" => crate::elab::app::elab_dot_ident as DirectTermElab,
-        "Lean.Elab.Term.elabExplicitUniv" => crate::elab::app::elab_explicit_univ as DirectTermElab,
-        "Lean.Elab.Term.elabChoice" => crate::elab::app::elab_choice as DirectTermElab,
-        "Lean.Elab.Term.elabProj" => crate::elab::app::elab_proj as DirectTermElab,
-        "Lean.Elab.Term.elabExplicit" => crate::elab::app::elab_explicit as DirectTermElab,
-        "Lean.Elab.Term.elabPipeProj" => crate::elab::app::elab_pipe_proj as DirectTermElab,
+        "Lean.Elab.Term.elabApp" => DirectElab::App(crate::elab::app::elab_app),
+        "Lean.Elab.Term.elabIdent"
+        | "Lean.Elab.Term.elabNamedPattern"
+        | "Lean.Elab.Term.elabDotIdent"
+        | "Lean.Elab.Term.elabExplicitUniv"
+        | "Lean.Elab.Term.elabChoice"
+        | "Lean.Elab.Term.elabProj" => DirectElab::App(crate::elab::app::elab_atom),
+        "Lean.Elab.Term.elabExplicit" => DirectElab::App(crate::elab::app::elab_explicit),
+        "Lean.Elab.Term.elabPipeProj" => DirectElab::App(crate::elab::app::elab_pipe_proj),
+        _ => DirectElab::Term(direct_term_elab_for(decl)?),
+    })
+}
+
+/// [`direct_elab_for`]'s, but the applications'.
+fn direct_term_elab_for(decl: &str) -> Option<DirectTermElab> {
+    Some(match decl {
         "Lean.Elab.Term.elabFun" => crate::elab::binders::elab_fun as DirectTermElab,
         "Lean.Elab.Term.elabArrow" => {
             (|m, s, e| crate::elab::binders::elab_arrow(m, s, &e)) as DirectTermElab
@@ -239,7 +246,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
             };
             if matches!(t, BuiltinTable::TermElab)
-                && let Some(f) = direct_term_elab_for(e.decl)
+                && let Some(f) = direct_elab_for(e.decl)
             {
                 crate::elab::term::term_elab_m::register_direct_term_elab(value.addr(), f);
             }
