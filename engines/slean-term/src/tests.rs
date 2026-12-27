@@ -537,22 +537,25 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     let (ps, ls) = ([u.raw()], [one.raw()]);
     let k = Subst::LParams(false);
     assert_eq!(memo(&mut l).get(s, k, &ps, &ls), None);
-    memo(&mut l).insert(s, k, &ps, &ls, r);
-    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some(r));
+    memo(&mut l).insert(s, k, &ps, &ls, (r, 0));
+    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some((r, 0)));
     // Another kind, other levels, other parameters: none kept.
     assert_eq!(memo(&mut l).get(s, Subst::LParams(true), &ps, &ls), None);
     assert_eq!(memo(&mut l).get(s, k, &ps, &[LevelId::ZERO.raw()]), None);
     assert_eq!(memo(&mut l).get(s, k, &[], &ls), None);
     // A term's bound variables by terms, apart from the levels.
     let b0 = l.mk_bvar(0);
-    memo(&mut l).insert(b0, Subst::Rev, &[r.raw()], &[], r);
-    assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), Some(r));
+    memo(&mut l).insert(b0, Subst::Rev, &[r.raw()], &[], (r, 1));
+    assert_eq!(
+        memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]),
+        Some((r, 1))
+    );
     assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[s.raw()], &[]), None);
     // Kept with the overlay's parts for its next session.
     let mut parts = crate::LocalParts::default();
     l.leave(&mut parts);
     let mut l = Local::from_parts(&base, &mut parts);
-    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some(r));
+    assert_eq!(memo(&mut l).get(s, k, &ps, &ls), Some((r, 0)));
     // Its terms cleared, the results (which may be its terms) go with them.
     l.clear_terms();
     assert_eq!(memo(&mut l).get(s, k, &ps, &ls), None);

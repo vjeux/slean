@@ -364,8 +364,8 @@ pub fn head_stays(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<bool> {
     }
     let kind = m.with_env_ref(|env| heads::kind_in_view(env, decl_name));
     let matcher = || m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_some());
-    let stays =
-        alone || heads::core_step(kind, matcher, || is_aux_def(m, decl_name)) == CoreStep::Stays;
+    let step = || heads::core_step(kind, matcher, || is_aux_def(m, decl_name));
+    let stays = alone || matches!(step(), CoreStep::Stays | CoreStep::Definition);
     if core || !stays {
         return Ok(stays);
     }

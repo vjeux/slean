@@ -36,7 +36,7 @@ is made for it. slean stops where the application isn't wide any more, or after 
 
 | here | in the code | as read |
 |---|---|---|
-| `At.Goes`, one move after the other | `ports/slean-meta-arena/src/unmade.rs` `reduce` | `4d5be4f6` |
+| `At.Goes`, one move after the other | `ports/slean-meta-arena/src/unmade.rs` `reduce` | `ac52dda1` |
 | `At.Goes.take` | `ports/slean-meta-arena/src/unmade.rs` `Machine::take` | `63ed47d0` |
 | `At.Goes.make`, `Part.of` of what's made | `ports/slean-meta-arena/src/unmade.rs` `Machine::make` | `ab730e14` |
 | `σ[i]?` | `ports/slean-meta-arena/src/unmade.rs` `Machine::lookup` | `40db60a0` |
@@ -49,7 +49,7 @@ is made for it. slean stops where the application isn't wide any more, or after 
 | `begins`: that `beta` and `iota` are on | `ports/slean-meta-arena/src/unmade.rs` `reduces` | `9a45930f` |
 | `W`: `whnfCore`, which goes on from where the moves end | `ports/slean-meta-arena/src/checker.rs` `Checker::wide_steps` | `2b0b5722` |
 | the same for an application that nobody made | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf_core_applied` | `f9a8f435` |
-| the same in `whnf` | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf_applied` | `374e5c71` |
+| the same in `whnf` | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf_applied` | `a3929f9e` |
 | `Rules`: a recursor's | `ports/slean-lean/src/meta/arena.rs` `rec_rule` | `08aa516e` |
 | `Step.rule` for a recursor | `ports/slean-lean/src/meta/arena.rs` `reduce_rec` | `dc5582f4` |
 | `Rules`: whether there's one, and a value | `ports/slean-lean/src/meta/arena.rs` `MetaCtx::head_step` | `6362ddcc` |
@@ -59,7 +59,7 @@ is made for it. slean stops where the application isn't wide any more, or after 
 | `Tm.unfold` | `ports/slean-meta-arena/src/matcher.rs` `unfold_nested_dite` | `66ade61f` |
 | `Tm.Plain`, `Lvl.Plain` | `ports/slean-meta-arena/src/infer.rs` `has_plain_levels` | `92a00195` |
 | `type_once` | `ports/slean-meta-arena/src/infer.rs` `type_at_levels` | `9475378d` |
-| `Prog` has no other step: that the inference reduced nothing | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf` | `c7234c6f` |
+| `Prog` has no other step: that the inference reduced nothing | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf` | `4cec921c` |
 | `no_two`, and that they're names | `ports/slean-meta-arena/src/infer.rs` `at_new_levels` | `23832056` |
 -/
 

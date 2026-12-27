@@ -936,7 +936,8 @@ pub(super) fn encode_value(
     v: ExprId,
 ) -> Option<Expr> {
     if chk.ctx.arena.is_made_anew(m) {
-        return out(chk, v, Fresh::Named, Of::Anew(v, FxHashMap::default()));
+        let anew = Of::Anew(v, FxHashMap::default());
+        return counted_once(chk, || out(chk, v, Fresh::Named, anew));
     }
     // (The question's own, and only one was met: that's what stands there.)
     if chk.ctx.dec.is_met_twice(v) {
@@ -1259,16 +1260,37 @@ pub(super) fn encode_made_of(
         fresh: Fresh::Named,
         of: Of::Made(&mut Own::of(asked, once)),
     };
-    let mut kept = Kept::default();
-    let x = codec::expr(&chk.st, &mut Objects::new(&mut kept), e, &mut out);
-    x.ok().map(|x| x.0.clone())
+    counted_once(chk, || {
+        let mut kept = Kept::default();
+        let x = codec::expr(&chk.st, &mut Objects::new(&mut kept), e, &mut out);
+        x.ok().map(|x| x.0.clone())
+    })
+}
+
+/// A term of Lean's that `make` makes for a question's answer. The question was charged for the terms that it made (spec 001 FR5), so
+/// as many of these objects don't count.
+fn counted_once(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    make: impl FnOnce() -> Option<Expr>,
+) -> Option<Expr> {
+    use slean_leanobj::abi::{heartbeats, set_heartbeats};
+    let before = heartbeats();
+    let r = make();
+    let objects = heartbeats().saturating_sub(before);
+    let counted = chk.ctx.terms_counted.get();
+    let again = counted.min(objects);
+    if again > 0 {
+        chk.ctx.terms_counted.set(counted - again);
+        set_heartbeats(before + objects - again);
+    }
+    r
 }
 
 /// Lean's term for `e`: the object that the question's answer has for it ([`Asked`]), else built
 /// from its parts (a free variable of the question's by its object, a metavariable by its
 /// name). `None`: a variable of the checker's, or metadata the decoder did not keep whole.
 pub(super) fn encode(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> Option<Expr> {
-    out(chk, e, Fresh::Named, Of::Question)
+    counted_once(chk, || out(chk, e, Fresh::Named, Of::Question))
 }
 
 /// Lean's term for `e`, to look it up by, among keys that are compared by what they say: the parts can be other questions' objects.
