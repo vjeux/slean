@@ -13,6 +13,7 @@ use crate::grind::theorems::{
     pp as origin_pp,
 };
 use crate::m;
+use crate::sym::sym_m::Repaired;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -117,7 +118,17 @@ pub fn preprocess_theorem(
     thm: EMatchTheorem,
     generation: Nat,
 ) -> Res<EMatchTheorem> {
-    let proof = crate::sym::sym_m::share_common(sym(g), thm.proof().clone())?;
+    preprocess_theorem_again(g, thm, generation, &mut Repaired::default())
+}
+
+/// [`preprocess_theorem`], for theorems with one proof.
+fn preprocess_theorem_again(
+    g: &mut GoalM<'_>,
+    thm: EMatchTheorem,
+    generation: Nat,
+    last: &mut Repaired,
+) -> Res<EMatchTheorem> {
+    let proof = crate::sym::sym_m::share_common_again(sym(g), thm.proof().clone(), last)?;
     let origin = thm.origin().clone();
     let pats: Vec<Expr> = thm.patterns().iter().cloned().collect();
     let mut out = Vec::with_capacity(pats.len());
@@ -130,7 +141,17 @@ pub fn preprocess_theorem(
 /// `activateTheorem thm generation`: the theorem preprocessed and queued as new.
 #[lean_obj::lean_export("Lean.Meta.Grind.activateTheorem", boxed)]
 pub fn activate_theorem(g: &mut GoalM<'_>, thm: EMatchTheorem, generation: Nat) -> Res<()> {
-    let thm = preprocess_theorem(g, thm, generation)?;
+    activate_theorem_again(g, thm, generation, &mut Repaired::default())
+}
+
+/// [`activate_theorem`], for theorems with one proof, `last` its repair.
+pub(crate) fn activate_theorem_again(
+    g: &mut GoalM<'_>,
+    thm: EMatchTheorem,
+    generation: Nat,
+    last: &mut Repaired,
+) -> Res<()> {
+    let thm = preprocess_theorem_again(g, thm, generation, last)?;
     {
         let (o, pats) = (origin_pp(thm.origin().clone()), thm.patterns().clone());
         trace_goal(g, CLS_EMATCH.get(), |_| {
