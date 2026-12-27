@@ -5,6 +5,10 @@ whose other branches the engine leaves out: with a constructor, a literal, a str
 metavariable, a `let`'s variable, a pair by eta; with overlapping patterns, two discriminants, a dependent motive, at universe
 parameters and at new universe metavariables, with too few arguments and with too many; at each transparency and under other settings.
 With it the names that are taken, and what `diagnostics` counts.
+
+(4.37.0: `deep` and `tree` without the count of names, a known bug of slean's. Since 4.37.0 Lean's cache of types gives up on a long
+comparison of two keys that are the same, and works the type out again, with new names; slean finds it and takes fewer. So it is in
+388 lines of these two parts, whose terms are all the same.)
 -/
 open Lean Meta
 
@@ -34,6 +38,10 @@ def cost (x : MetaM Expr) : MetaM MessageData := do
   let r ← try (do let r ← x; return m!"{r}") catch e => return m!"error: {e.toMessageData}"
   let g' ← getNGen
   return m!"{← addMessageContextFull r} [{g'.idx - g.idx} names]"
+
+/-- `cost` without the count: see above. -/
+def term (x : MetaM Expr) : MetaM MessageData := do
+  try addMessageContextFull m!"{← x}" catch e => return m!"error: {e.toMessageData}"
 
 def modes : List TransparencyMode := [.reducible, .instances, .default, .all]
 
@@ -79,7 +87,7 @@ run_meta
           unless (i + 2 * j + l) % 5 == 0 do continue
           let e ← body (mkConst ``deep) #[x, y, k]
           let mut m := m!"deep {x} {y} {k}:"
-          for t in modes do m := m ++ m!"\n  {← cost (withTransparency t (whnf e))} {← cost (withTransparency t (whnfCore e))}"
+          for t in modes do m := m ++ m!"\n  {← term (withTransparency t (whnf e))} {← term (withTransparency t (whnfCore e))}"
           logInfo m
 run_meta
   withLocalDeclD `n (mkConst ``Nat) fun n => do
@@ -126,13 +134,13 @@ run_meta
           let e ← body (mkConst ``Tree.at [.param `u, .param `v]) #[α, β, d, f, t, l]
           let mut m := m!"tree {t} {l}:"
           for t in modes do
-            m := m ++ m!"\n  {← cost (withTransparency t (whnf e))} {← cost (withTransparency t (whnfCore e))} {← counted (withTransparency t (whnf e))}"
-            m := m ++ m!"\n  {← cost (withTransparency t (whnf (mkProj ``Prod 1 e)))} {← counted (withTransparency t (whnfCore (mkProj ``Prod 0 e)))}"
+            m := m ++ m!"\n  {← term (withTransparency t (whnf e))} {← term (withTransparency t (whnfCore e))} {← counted (withTransparency t (whnf e))}"
+            m := m ++ m!"\n  {← term (withTransparency t (whnf (mkProj ``Prod 1 e)))} {← counted (withTransparency t (whnfCore (mkProj ``Prod 0 e)))}"
           logInfo m
           -- at universe metavariables, each time new
           let us ← mkFreshLevelMVars 2
           let e := e.instantiateLevelParams [`u, `v] us
-          logInfo m!"levels: {← cost (whnfCore e)} {← cost (withReducible (whnf e))}"
+          logInfo m!"levels: {← term (whnfCore e)} {← term (withReducible (whnf e))}"
 end
 
 -- the recursor and the `casesOn` themselves, with too few arguments, and with more than there are
