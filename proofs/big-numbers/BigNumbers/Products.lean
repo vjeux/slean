@@ -32,7 +32,7 @@ parameter here, `transform`: they're taken for the products.
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `3ed32542` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_by_length` | `2d12f24b` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `5fa5e7b1` |
-| `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `e9b0a59a` |
+| `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `295ec03a` |
 -/
 
 namespace BigNumbers
