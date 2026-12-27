@@ -811,9 +811,7 @@ fn untrained(root: &Path, args: &Args) -> Result<PathBuf, String> {
     }
     let mut slean = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
     run_check({
-        slean
-            .args(["slean", "--core-of-any-compiler"])
-            .current_dir(root);
+        slean.arg("slean").current_dir(root);
         slean
     })?;
     Ok(root.join("target/slean-toolchain"))

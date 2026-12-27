@@ -1,9 +1,9 @@
 //! spec 004 FR31, spec 035 FR8: the Lean core of a `cargo xtask slean` toolchain, `lib/lean/core.slean`
-//! with no module file beside it (a release's layout), built from the vendored sources by a toolchain
-//! of this tree once and taken from the user's cache after that. A cached core is keyed by what it is
-//! built from: Lean's sources, the Lean version, the library build's definition, the pack format and the
-//! sources of the compiler that built it (spec 004 FR81: every crate of slean's a module's build runs), so
-//! a toolchain never gets another compiler's library but where its caller asks for a stand-in.
+//! with no module file beside it (a release's layout), taken from the user's cache. A cached core is keyed by
+//! what it is built from: Lean's sources, the Lean version, the library build's definition, the pack format and
+//! the sources of the compiler that built it (spec 004 FR81: every crate of slean's a module's build runs). A
+//! toolchain gets its own compiler's, or the newest that another one made of the same sources. The library is
+//! built where its caller asks for its own compiler's, or where there is none to take.
 
 use std::path::{Path, PathBuf};
 
@@ -15,10 +15,9 @@ const PACK: &str = slean_pack::install::CORE;
 pub(crate) enum Got {
     /// Linked from the cache entry.
     Cached(PathBuf),
-    /// Linked from a cache entry standing in for a missing one (spec 004 FR53: the smoke check's
-    /// toolchain): the newest one of the same sources, headers and pack format, of its own core
-    /// layout and library build if there is one (another compiler of the archives' objects built
-    /// it), else of an earlier one.
+    /// Linked from the cache entry that another compiler made (spec 004 FR81): the newest one of the same
+    /// sources, headers and pack format, of its own core layout and library build if there is one, else of an
+    /// earlier one.
     StandIn(PathBuf),
     /// Built from the sources by the toolchain, then kept in the cache entry.
     Built {
@@ -57,7 +56,7 @@ fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
     format!("{h:016x}")
 }
 
-/// spec 004 FR53: what a core shares with every toolchain that reads it: the Lean version, the
+/// spec 004 FR81: what a core shares with every toolchain that reads it: the Lean version, the
 /// vendored sources' and headers' digests, the pack format, the CDN's revision and the number of what a
 /// slean writes (spec 017 FR73). [`key_of`] adds
 /// what changes what a core holds but not whether it reads: the compiler of the archives' objects,
@@ -113,16 +112,15 @@ fn keys(toolchain: &Path) -> Result<(String, String, String), String> {
     ))
 }
 
-/// The file of a cache entry naming its key without the compiler ([`keys`]): a smoke check's
-/// toolchain takes the newest entry of its sources, headers and layout when its own compiler has
-/// none.
+/// The file of a cache entry naming its key without the compiler ([`keys`]): a toolchain takes the
+/// newest entry of its sources, headers and layout when its own compiler has none.
 const BASE: &str = "base-key";
 
-/// The file of a cache entry naming [`sources_of`] its sources and headers ([`keys`]): a smoke
-/// check's toolchain takes the newest entry of them when its layout has none.
+/// The file of a cache entry naming [`sources_of`] its sources and headers ([`keys`]): a toolchain
+/// takes the newest entry of them when its layout has none.
 const SOURCES: &str = "sources-key";
 
-/// spec 004 FR53: the entry standing in for a missing one in `cache`: the newest whose key without
+/// spec 004 FR81: the entry standing in for a missing one in `cache`: the newest whose key without
 /// the compiler is `base` (another compiler built it from the same sources
 /// and headers, in the same pack format and layout), else the newest of the same `sources`, pack
 /// format and CDN revision (an earlier core layout or library build: a core reads the same; what
@@ -134,8 +132,8 @@ fn stand_in(cache: &Path, base: &str, sources: &str) -> Option<PathBuf> {
 }
 
 /// Records `sources` in `entry` (its [`SOURCES`] file) when it has none: an entry kept before that
-/// file existed, whose key (its own or its [`BASE`]) implies them, serves a later layout's smoke
-/// check then (best effort: a cache another user owns stays as it is).
+/// file existed, whose key (its own or its [`BASE`]) implies them, serves a later layout then
+/// (best effort: a cache another user owns stays as it is).
 fn keep_sources(entry: &Path, sources: &str) {
     if !entry.join(SOURCES).exists() {
         let _ = std::fs::write(entry.join(SOURCES), sources);
@@ -291,21 +289,20 @@ fn prune(cache: &Path, new: &Path) {
 }
 
 /// Installs the Lean core in `toolchain`'s `lib/lean`: from the user's cache when an entry of its key
-/// is there, else built from the vendored sources with the toolchain (in `target/slean-library`),
-/// packed into one raw pack in place of the modules' `.slean` files, and kept in the cache, published
-/// whole (a temporary directory renamed into place: concurrent builds of one key keep the first).
-/// With `any_compiler` (spec 004 FR53, the smoke check's toolchain), an entry of the same sources,
-/// headers and pack format ([`stand_in`]) stands in for a missing one before any build, which
-/// [`stood_in`] then names.
-pub(crate) fn install(toolchain: &Path, any_compiler: bool) -> Result<Got, String> {
+/// is there; else, unless its caller wants its `own` compiler's, the newest entry of the same sources,
+/// headers and pack format ([`stand_in`]), which [`stood_in`] then names; else built from the vendored
+/// sources with the toolchain (in `target/slean-library`), packed into one raw pack in place of the
+/// modules' `.slean` files, and kept in the cache, published whole (a temporary directory renamed into
+/// place: concurrent builds of one key keep the first).
+pub(crate) fn install(toolchain: &Path, own: bool) -> Result<Got, String> {
     let cache = slean_base::Cache::DevCores
         .dir()
         .ok_or("no cache directory for the toolchain's core (XDG_CACHE_HOME, HOME)")?;
-    install_in(toolchain, &cache, any_compiler)
+    install_in(toolchain, &cache, own)
 }
 
-/// The file beside `toolchain` naming the entry standing in for its core ([`install`]'s
-/// `any_compiler`); none when its core is its own.
+/// The file beside `toolchain` naming the entry standing in for its core ([`install`]); none when its core
+/// is its own compiler's.
 fn stand_in_file(toolchain: &Path) -> PathBuf {
     let name = toolchain
         .file_name()
@@ -314,15 +311,15 @@ fn stand_in_file(toolchain: &Path) -> PathBuf {
     toolchain.with_file_name(format!("{name}.core-stand-in"))
 }
 
-/// spec 004 FR53: the entry standing in for `toolchain`'s core, if one does: its smoke check builds
-/// the exact core when it fails with one.
+/// spec 004 FR81: the entry standing in for `toolchain`'s core, if one does: a check that wants what this
+/// compiler makes of Lean's library doesn't take such a toolchain.
 pub(crate) fn stood_in(toolchain: &Path) -> Option<PathBuf> {
     std::fs::read_to_string(stand_in_file(toolchain))
         .ok()
         .map(|p| PathBuf::from(p.trim()))
 }
 
-fn install_in(toolchain: &Path, cache: &Path, any_compiler: bool) -> Result<Got, String> {
+fn install_in(toolchain: &Path, cache: &Path, own: bool) -> Result<Got, String> {
     let (key, base, sources) = keys(toolchain)?;
     let entry = entry(cache, &key);
     let lib = toolchain.join("lib/lean");
@@ -334,7 +331,7 @@ fn install_in(toolchain: &Path, cache: &Path, any_compiler: bool) -> Result<Got,
         keep_sources(&entry, &sources);
         return Ok(Got::Cached(entry));
     }
-    if any_compiler && let Some(other) = stand_in(cache, &base, &sources) {
+    if !own && let Some(other) = stand_in(cache, &base, &sources) {
         transfer(&other, &lib, true)?;
         std::fs::write(&marker, other.to_string_lossy().as_bytes())
             .map_err(|e| format!("{}: {e}", marker.display()))?;
@@ -584,14 +581,14 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 004 FR53: a smoke check's toolchain whose own core is not cached takes, before any build,
-    /// the newest entry of its sources, headers and layout built by another compiler of the archives'
-    /// objects (`base-key`), else the newest of its sources and headers of an earlier layout
+    /// spec 004 FR81: a toolchain whose own core is not cached takes, before any build,
+    /// the newest entry of its sources, headers and layout built by another compiler
+    /// (`base-key`), else the newest of its sources and headers of an earlier layout
     /// (`sources-key`); the entry standing in is named beside the toolchain (`stood_in`), and an
     /// entry of other headers is never taken (positive controls: other sources find none, and its
     /// own cached core leaves no stand-in named).
     #[test]
-    fn a_smoke_check_takes_a_core_of_the_same_sources() {
+    fn a_toolchain_takes_the_newest_core_of_the_same_sources() {
         let d = std::env::temp_dir().join(format!("slean-dev-core-other-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let (cache, tc) = (d.join("cache"), d.join("tc"));
@@ -636,7 +633,7 @@ mod tests {
             super::stand_in(&cache, "no such base", "no such sources"),
             None
         );
-        let got = super::install_in(&tc, &cache, true).unwrap();
+        let got = super::install_in(&tc, &cache, false).unwrap();
         assert!(matches!(got, super::Got::StandIn(ref e) if *e == earlier));
         let lib = tc.join("lib/lean");
         assert_eq!(
@@ -652,7 +649,7 @@ mod tests {
             &[(super::BASE, &base)],
             "older compiler's pack",
         );
-        let got = super::install_in(&tc, &cache, true).unwrap();
+        let got = super::install_in(&tc, &cache, false).unwrap();
         assert!(matches!(got, super::Got::StandIn(ref e) if *e == other));
         assert_eq!(super::stood_in(&tc), Some(other.clone()));
         assert_eq!(
@@ -661,6 +658,9 @@ mod tests {
         );
         // The markers are the entries', never the toolchain's.
         assert!(!lib.join(super::BASE).exists() && !lib.join(super::SOURCES).exists());
+        // Who wants the compiler's own gets no other one's: it would be built (this toolchain has no `lake`).
+        assert!(super::install_in(&tc, &cache, true).is_err());
+        assert_eq!(super::stood_in(&tc), None);
         // Its own core cached: no stand-in.
         entry_of(
             &key,
@@ -668,7 +668,7 @@ mod tests {
             "own pack",
         );
         assert!(matches!(
-            super::install_in(&tc, &cache, true).unwrap(),
+            super::install_in(&tc, &cache, false).unwrap(),
             super::Got::Cached(_)
         ));
         assert_eq!(super::stood_in(&tc), None);

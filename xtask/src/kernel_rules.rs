@@ -92,7 +92,7 @@ fn broken(k: u32) -> bool {{
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     // The kernel's verdicts are read, not what a module's build makes (spec 004 FR81).
     let built = Command::new(cargo)
-        .args(["xtask", "slean", "--core-of-any-compiler"])
+        .args(["xtask", "slean"])
         .current_dir(tree)
         .env("CARGO_TARGET_DIR", tree.join("target"))
         .status()

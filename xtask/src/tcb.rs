@@ -135,8 +135,8 @@ pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, Strin
     bring_toolchain(root, None, &|dir| made_of(dir, root, any_library))?;
     if let Err(why) = fit() {
         eprintln!("building the toolchain the checks run: {why}");
-        let any = any_library.then_some("--core-of-any-compiler");
-        let args: Vec<&str> = ["xtask", "slean"].into_iter().chain(any).collect();
+        let own = (!any_library).then_some("--library");
+        let args: Vec<&str> = ["xtask", "slean"].into_iter().chain(own).collect();
         cargo(root, &args)?;
     }
     fit()?;

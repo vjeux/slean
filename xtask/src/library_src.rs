@@ -472,7 +472,7 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
 /// spec 040 FR97: that `toolchain`'s core library is its own compiler's: its `lean` built it from the
 /// sources ([`FROM_SOURCE`], which names that `lean`), or a `lean` of the same sources did (spec 004
 /// FR81: the build stamp says so), or it's a release, whose packing took it from such a toolchain. The
-/// core of a check's toolchain can be another compiler's (`--core-of-any-compiler`).
+/// core of a check's toolchain can be another compiler's (`xtask slean` without `--library`).
 pub(crate) fn built_by_its_lean(toolchain: &Path) -> Result<(), String> {
     if toolchain.join(crate::release::MANIFEST).is_file() {
         return Ok(());
@@ -489,7 +489,7 @@ pub(crate) fn built_by_its_lean(toolchain: &Path) -> Result<(), String> {
     }
     Err(format!(
         "{}: its core library is another compiler's, or of unknown origin: build the toolchain with \
-         `cargo xtask slean`",
+         `cargo xtask slean --library`",
         toolchain.display()
     ))
 }

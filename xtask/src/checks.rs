@@ -1714,7 +1714,7 @@ fn toolchain(root: &Path) -> Result<PathBuf, String> {
     if is_a_release_s(&there, root).is_err() {
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
         let built = Command::new(own)
-            .args(["slean", "--lto"])
+            .args(["slean", "--lto", "--library"])
             .current_dir(root)
             .status()
             .map_err(|e| format!("xtask slean --lto: {e}"))?;
@@ -1823,7 +1823,7 @@ fn holds(row: &str) -> u64 {
 enum Needs {
     /// None: it looks at sources, or compiles what it looks at.
     None,
-    /// Any, the quickest too, with a core library that another compiler made (`xtask slean --core-of-any-compiler`).
+    /// Any, the quickest too, with a core library that another compiler made (`xtask slean`).
     Any,
     /// One built as a release is, with a core library of its own.
     Release,
