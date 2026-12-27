@@ -108,6 +108,7 @@ impl LevelBridge {
 }
 
 /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
+#[lean_obj::lean_export("Lean.Meta.isLevelDefEqAuxImpl", symbol = "lean_is_level_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
 pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<bool> {
     let traced = traced::asked(m);
     if !traced.any() && level::get_level_offset(&lhs) == level::get_level_offset(&rhs) {
@@ -256,16 +257,5 @@ fn is_level_def_eq_on(
             crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| false)
         }
         Err(why) => unreachable!("a level question that ends with {why:?}"),
-    }
-}
-
-/// The compiled entry (`@[export lean_is_level_def_eq]`).
-pub mod exports {
-    use super::*;
-
-    /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
-    #[lean_obj::lean_export("Lean.Meta.isLevelDefEqAuxImpl", symbol = "lean_is_level_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
-    pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<bool> {
-        super::is_level_def_eq_aux_impl(m, lhs, rhs)
     }
 }

@@ -16,8 +16,7 @@ pub fn rec_arg_has_loose_bvars_at(rec_fn_name: Name, rec_arg_pos: Nat, e: &Expr)
         }
         let n = crate::data::vocab::expr::get_app_num_args(e);
         n > rec_arg_pos
-            && crate::data::vocab::expr_odb::more_entries::get_arg_bang(e, &rec_arg_pos, &n)
-                .loose_bvar_range()
+            && crate::data::vocab::expr_odb::get_arg_bang(e, &rec_arg_pos, &n).loose_bvar_range()
                 > 0
     };
     slean_leanobj::for_each::find(e, p).is_some()

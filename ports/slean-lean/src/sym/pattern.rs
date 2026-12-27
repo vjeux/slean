@@ -57,6 +57,7 @@ fn meta<'b, 'a>(s: &'b mut SymM<'a>) -> &'b mut MetaM<'a> {
 }
 
 /// `isDefEqTypes α β`: `isDefEq` at reducible transparency.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes", boxed)]
 pub fn is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
     m.with_reducible(|m| crate::meta::imports::is_expr_def_eq(m, a, b))
 }
@@ -114,7 +115,7 @@ fn level_mvar_is_assigned(m: &mut MetaM<'_>, id: &LevelMVarId) -> bool {
 /// `isLevelMVarAssignable mvarId`: its depth is at least the context's level-assignment depth.
 fn is_level_mvar_assignable(m: &mut MetaM<'_>, id: &LevelMVarId) -> bool {
     let mctx = m.mctx();
-    let decl = crate::data::vocab::metavar_context::get_level_decl(&mctx, id.clone());
+    let decl = crate::data::vocab::metavar_context::get_level_decl(&mctx, &id);
     decl.depth() >= mctx.level_assign_depth()
 }
 
@@ -1695,12 +1696,6 @@ pub fn entry_is_def_eq_s(
     )
 }
 
-/// `isDefEqTypes α β`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes", boxed)]
-pub fn entry_is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    is_def_eq_types(m, a, b)
-}
-
 // ----- Building patterns (`mkPatternFrom*`)
 
 /// `uvarPrefix`'s `i`th universe variable, `_uvar.i`.
@@ -1736,7 +1731,7 @@ pub fn preprocess_decl_pattern(
     );
     let ty = crate::meta::imports::instantiate_type_level_params(m, cv, us)?;
     let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only)?;
-    let ty = crate::sym::util::entry_normalize_levels(m.inner_mut(), ty)?;
+    let ty = crate::sym::util::normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }
 
@@ -1758,7 +1753,7 @@ pub fn preprocess_expr_pattern(
     );
     let ty = crate::meta::imports::expr_instantiate_level_params(&ty, level_params0, &us);
     let ty = crate::sym::proof_inst_info::preprocess_type(m, ty, zeta_reduce_lhs_only)?;
-    let ty = crate::sym::util::entry_normalize_levels(m.inner_mut(), ty)?;
+    let ty = crate::sym::util::normalize_levels(m.inner_mut(), ty)?;
     Ok((level_params, ty))
 }
 
@@ -1809,7 +1804,10 @@ pub fn mk_check_type_mask(pattern: &Expr, num_pattern_vars: usize) -> Vec<bool> 
 
 /// `mkProofInstInfoMapFor pattern`: the proof/instance information of the functions of the
 /// pattern that have a proof or instance argument.
-fn mk_proof_inst_info_map_for(
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkProofInstInfoMapFor", lends = [0], boxed
+)]
+pub fn mk_proof_inst_info_map_for(
     m: &mut MetaM<'_>,
     pattern: &Expr,
 ) -> Res<AssocList<Name, ProofInstInfo>> {
@@ -2132,18 +2130,6 @@ pub fn entry_mk_pattern_core(
 ) -> Res<Pattern> {
     let ps: Vec<Name> = level_params.iter().cloned().collect();
     mk_pattern_core(m, &ty, &ps, var_types.iter().cloned().collect(), pattern)
-}
-
-/// `mkProofInstInfoMapFor pattern` (the compiled signature's forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkProofInstInfoMapFor",
-    boxed
-)]
-pub fn entry_mk_proof_inst_info_map_for(
-    m: &mut MetaM<'_>,
-    pattern: Expr,
-) -> Res<AssocList<Name, ProofInstInfo>> {
-    mk_proof_inst_info_map_for(m, &pattern)
 }
 
 /// `mkPatternFromType levelParams type num?` (the compiled signature's forms).

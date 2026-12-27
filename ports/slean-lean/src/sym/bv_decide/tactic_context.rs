@@ -22,7 +22,8 @@ names! {
 
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
 /// running binary when it exists, else `cadical` from the `PATH`.
-fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.TacticContext.0.Lean.Meta.Tactic.BVDecide.TacticContext.new.determineSolver", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
+pub fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
     let opts = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         c.ctx().to_cold().options().clone()
@@ -68,6 +69,7 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
 
 /// `TacticContext.new lratPath config`: fresh auxiliary names for the reflected expression, the
 /// certificate and the reflection proof, and the SAT solver to run.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.TacticContext.new", boxed)]
 pub fn tactic_context_new(
     t: &mut TermM<'_>,
     lrat_path: FilePath,
@@ -99,20 +101,4 @@ pub fn tactic_context_new(
         lrat_path,
         config,
     ))
-}
-
-/// `TacticContext.new lratPath config`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.TacticContext.new", boxed)]
-pub fn entry_tactic_context_new(
-    t: &mut TermM<'_>,
-    lrat_path: FilePath,
-    config: BVDecideConfig,
-) -> Res<TacticContext> {
-    tactic_context_new(t, lrat_path, config)
-}
-
-/// `TacticContext.new.determineSolver`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.TacticContext.0.Lean.Meta.Tactic.BVDecide.TacticContext.new.determineSolver", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-pub fn entry_determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
-    determine_solver(c)
 }

@@ -310,6 +310,7 @@ pub fn get_local_theorem_anchors(
 }
 
 /// `getNumDigitsForLocalTheoremAnchors goal`.
+#[lean_obj::lean_export("Lean.Meta.Grind.getNumDigitsForLocalTheoremAnchors", boxed)]
 pub fn get_num_digits_for_local_theorem_anchors(
     m: &mut lean_types::monad::GrindM<'_>,
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,
@@ -329,15 +330,6 @@ pub fn entry_get_local_theorem_anchors(
     goal: &lean_types::lean::meta::tactic::grind::types::Goal,
 ) -> Res<LArray<lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchor>> {
     Ok(LArray::from_vec(get_local_theorem_anchors(m, goal)?))
-}
-
-/// `getNumDigitsForLocalTheoremAnchors`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.getNumDigitsForLocalTheoremAnchors", boxed)]
-pub fn entry_get_num_digits_for_local_theorem_anchors(
-    m: &mut lean_types::monad::GrindM<'_>,
-    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
-) -> Res<Nat> {
-    get_num_digits_for_local_theorem_anchors(m, goal)
 }
 
 /// `getNumDigitsForAnchors es` at a `HasAnchor` instance (the one-field class is its

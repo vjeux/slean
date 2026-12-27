@@ -18,7 +18,7 @@ fn beq(a: &Expr, b: &Expr) -> bool {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    crate::data::vocab::expr2::head_beta(e.clone())
+    crate::data::vocab::expr2::head_beta(&e)
 }
 
 fn levels_eqv(us: &lean_types::List<Level>, vs: &lean_types::List<Level>) -> bool {

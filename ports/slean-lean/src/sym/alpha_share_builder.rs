@@ -633,20 +633,11 @@ pub fn inst_monad_share_common_of_monad_lift(
 }
 
 /// `_lam_0 share1 lift e` / `_lam_1 assertShared lift e`: the operation on `e`, lifted.
-fn lifted_op(op: lean_obj::Obj, lift: lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_0")]
+pub fn lifted_op(op: lean_obj::Obj, lift: lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
     let op: lean_obj::closure::Closure = Value::from_obj(op);
     let lift: lean_obj::closure::Closure = Value::from_obj(lift);
     lift.apply2(lean_obj::Obj::boxed(0), op.apply1(e))
-}
-
-/// `instMonadShareCommonOfMonadLift._redArg._lam_0 share1 lift e`: `liftM (share1 e)`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Internal.instMonadShareCommonOfMonadLift._redArg._lam_0")]
-pub fn inst_monad_share_common_of_monad_lift_lam_0(
-    share1: lean_obj::Obj,
-    lift: lean_obj::Obj,
-    e: lean_obj::Obj,
-) -> lean_obj::Obj {
-    lifted_op(share1, lift, e)
 }
 
 /// `instMonadShareCommonOfMonadLift._redArg._lam_1 assertShared lift e`: `liftM (assertShared e)`.

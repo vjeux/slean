@@ -252,11 +252,11 @@ pub fn extension_state_array_find(
 )]
 pub fn parse_modifier(c: &mut CoreM<'_>, s: LString) -> Res<AttrKind> {
     let env = c.env();
-    let stx = crate::parser::safe::extension::ext_entries3::run_parser_category(
-        env,
-        GRIND_MOD.get().clone(),
-        s.clone(),
-        LString::new("<input>"),
+    let stx = crate::parser::safe::extension::run_parser_category(
+        &env,
+        &GRIND_MOD.get(),
+        &s,
+        &LString::new("<input>"),
     );
     match stx.view() {
         ExceptView::Ok { a0 } => {
@@ -395,10 +395,8 @@ pub fn add_e_match_theorem(
         }
         ConstantKind::Defn => {
             let env = m.inner().env();
-            if (crate::env::reducibility_attrs::get_reducibility_status_core_ex(
-                env,
-                decl_name.clone(),
-            ) as u8)
+            if (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &decl_name)
+                as u8)
                 == 0
             {
                 return throw_error(
@@ -676,10 +674,10 @@ pub fn process_param(
                 >::from_obj(ext);
                 let async_mode = sext.ext().to_env_extension().async_mode().clone();
                 let st: ExtensionState =
-                    ::lean_obj::retype(crate::env::scoped_env_extension::get_state(
+                    ::lean_obj::retype(crate::env::scoped_env_extension::state_ref(
                         ::lean_obj::retype_ref(&crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_EXTENSION_STATE.get().clone()),
                         ::lean_obj::retype_ref(&sext),
-                        env,
+                        &env,
                         &async_mode,
                     ))
                 ;
@@ -1242,13 +1240,10 @@ pub fn process_term_param(
                     if crate::data::util::sorry::has_synthetic_sorry(&e) {
                         return Ok(None);
                     }
-                    let e = crate::data::vocab::expr3::eta(e);
+                    let e = crate::data::vocab::expr3::eta(&e);
                     if crate::core::rt::views::ExprExt::has_mvar(&e) {
-                        let r = crate::meta::abstract_mvars::exports::abstract_mvars(
-                            m.inner_mut(),
-                            e,
-                            true,
-                        )?;
+                        let r =
+                            crate::meta::abstract_mvars::abstract_mvars(m.inner_mut(), e, true)?;
                         Ok(Some((r.param_names().clone(), r.expr().clone())))
                     } else {
                         Ok(Some((LArray::new(), e)))
@@ -1281,7 +1276,7 @@ pub fn process_term_param(
         let Some((level_params, proof)) = thm else {
             return Ok(params);
         };
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), proof.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), proof.clone())?;
         if !crate::meta::infer_type::exports::is_prop(m.inner_mut(), ty.clone())? {
             return throw_error(m, m!("invalid `grind` parameter, proof term expected"));
         }

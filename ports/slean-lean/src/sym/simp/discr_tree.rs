@@ -91,7 +91,7 @@ fn push_args(
     todo: &mut Vec<Expr>,
     e: &Expr,
 ) -> Key {
-    if crate::meta::discr_tree::basic::exports::has_noindex_annotation(e) {
+    if crate::meta::discr_tree::basic::has_noindex_annotation(e) {
         return Key::star();
     }
     let f = get_app_fn(e);
@@ -167,9 +167,9 @@ fn find_key<'a>(cs: &'a LArray<Prod<Key, Trie<Obj>>>, k: &Key) -> Option<&'a Pro
     while lo <= hi {
         let m = (lo + hi) / 2;
         let a = cs.get(m)?;
-        if crate::meta::discr_tree::basic::exports::lt(a.fst(), k) {
+        if crate::meta::discr_tree::basic::key_lt(a.fst(), k) {
             lo = m + 1;
-        } else if crate::meta::discr_tree::basic::exports::lt(k, a.fst()) {
+        } else if crate::meta::discr_tree::basic::key_lt(k, a.fst()) {
             if m == 0 {
                 return None;
             }

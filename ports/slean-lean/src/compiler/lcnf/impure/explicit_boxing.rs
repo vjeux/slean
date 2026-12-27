@@ -65,6 +65,9 @@ pub fn requires_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.mkBoxedVersion`: the `_boxed` declaration of `sig`, saved.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion", lends = [0], boxed
+)]
 pub fn mk_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> Res<Decl> {
     let mut new_params = Vec::with_capacity(sig.params().len());
     for p in sig.params().iter() {
@@ -778,15 +781,6 @@ pub fn run(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
 #[allow(dead_code)]
 fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
-}
-
-/// `Lean.Compiler.LCNF.mkBoxedVersion` (private; owned signature).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion",
-    boxed
-)]
-pub fn mk_boxed_version_entry(m: &mut CompilerM<'_>, sig: Signature) -> Res<Decl> {
-    mk_boxed_version(m, &sig)
 }
 
 /// `Lean.Compiler.LCNF.run` (private, `ExplicitBoxing`; borrowed declarations).

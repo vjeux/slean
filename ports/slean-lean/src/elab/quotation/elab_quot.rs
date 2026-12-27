@@ -19,6 +19,10 @@ lean_obj::import! {
 
 /// `elabQuot stx expectedType?`: `adaptExpander stxQuot.expand`, the quotation expanded, then
 /// elaborated under `withMacroExpansion`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.3282600398._hygCtx._hyg.3",
+    boxed
+)]
 pub fn elab_quot(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -30,19 +34,6 @@ pub fn elab_quot(
         stx,
         expected_type_q,
     )
-}
-
-/// `elabQuot` of `Term.quot` (`` `(…) ``).
-#[lean_obj::lean_export(
-    "Lean.Elab.Term.Quotation.elabQuot._@.Lean.Elab.Quotation.3282600398._hygCtx._hyg.3",
-    boxed
-)]
-pub fn elab_quot_term(
-    m: &mut TermM<'_>,
-    stx: Syntax,
-    expected_type_q: LOption<Expr>,
-) -> Result<Expr, Exception> {
-    elab_quot(m, stx, expected_type_q)
 }
 
 /// `elabQuot` of `Tactic.quot` (`` `(tactic| …) ``).

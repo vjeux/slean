@@ -99,6 +99,7 @@ fn load_into(
 }
 
 /// `LratCert.load lratPath trimProofs`: the certificate's steps.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.load", boxed)]
 pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LArray<IntAction>> {
     let mut actions = Actions::default();
     load_into(m, lrat_path, trim_proofs, &mut actions)?;
@@ -107,28 +108,11 @@ pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<L
 
 /// `LratCert.ofFile lratPath trimProofs`: the loaded certificate, printed. (As it is trimmed: there is no trimmed proof
 /// in between.)
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.ofFile", boxed)]
 pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LString> {
     let mut text = Text::default();
     load_into(m, lrat_path, trim_proofs, &mut text)?;
     Ok(LString::new(&text.into_string()))
-}
-
-// ----- C entries (the compiled signatures' argument forms)
-
-/// `LratCert.load lratPath trimProofs`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.load", boxed)]
-pub fn entry_load(
-    m: &mut CoreM<'_>,
-    lrat_path: &FilePath,
-    trim_proofs: bool,
-) -> Res<LArray<IntAction>> {
-    load(m, lrat_path, trim_proofs)
-}
-
-/// `LratCert.ofFile lratPath trimProofs`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.LratCert.ofFile", boxed)]
-pub fn entry_of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LString> {
-    of_file(m, lrat_path, trim_proofs)
 }
 
 // ----- `instance : ToExpr LRAT.IntAction` (private): the action as the expression of its

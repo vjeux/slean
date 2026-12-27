@@ -5,7 +5,7 @@
 //! stay Lean's.
 
 use crate::compiler_ir::compiler::ir::basic::decl_name_ref;
-use crate::compiler_ir::compiler::ir::format::{format_decl_ref, pretty};
+use crate::compiler_ir::compiler::ir::format::{format_decl, pretty};
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -39,7 +39,8 @@ fn async_mode(ext: &Ext) -> lean_types::lean::environment::AsyncMode {
 }
 
 /// `Lean.IR.LogEntry.fmt`.
-pub fn log_entry_fmt_ref(e: &LogEntry) -> Format {
+#[lean_obj::lean_export("Lean.IR.LogEntry.fmt", lends = [0])]
+pub fn log_entry_fmt(e: &LogEntry) -> Format {
     match e.view() {
         LogEntryView::Step { cls, decls } => {
             let head = slean_init::core_data::init::data::format::basic::bracket(
@@ -55,7 +56,7 @@ pub fn log_entry_fmt_ref(e: &LogEntry) -> Format {
             let body = decls.iter().fold(Format::nil(), |fmt, d| {
                 Format::append(
                     Format::append(fmt, Format::line()),
-                    format_decl_ref(d, &Nat::small(2)),
+                    format_decl(d, &Nat::small(2)),
                 )
             });
             Format::append(head, body)
@@ -65,20 +66,11 @@ pub fn log_entry_fmt_ref(e: &LogEntry) -> Format {
     }
 }
 
-/// `Lean.IR.LogEntry.fmt`.
-#[lean_obj::lean_export("Lean.IR.LogEntry.fmt")]
-pub fn log_entry_fmt(e: LogEntry) -> Format {
-    log_entry_fmt_ref(&e)
-}
-
 /// `Lean.IR.Log.format`: the entries, each on a new line.
 #[lean_obj::lean_export("Lean.IR.Log.format", boxed)]
 pub fn log_format(log: &LArray<LogEntry>) -> Format {
     log.iter().fold(Format::nil(), |fmt, entry| {
-        Format::append(
-            Format::append(fmt, Format::line()),
-            log_entry_fmt_ref(entry),
-        )
+        Format::append(Format::append(fmt, Format::line()), log_entry_fmt(entry))
     })
 }
 
@@ -93,7 +85,7 @@ names! { COMPILER_IR = "Compiler.IR"; }
 /// `Lean.IR.log`: `addTrace `Compiler.IR m!"{entry}"`.
 #[lean_obj::lean_export("Lean.IR.log", boxed, types(ret = "()"))]
 pub fn log(m: &mut CoreM<'_>, entry: LogEntry) -> Res<Obj> {
-    let msg = crate::core::rt::message::of_format(log_entry_fmt_ref(&entry));
+    let msg = crate::core::rt::message::of_format(log_entry_fmt(&entry));
     crate::core::rt::trace::add_trace(m, COMPILER_IR.get(), msg)?;
     Ok(Obj::boxed(0))
 }
@@ -590,9 +582,8 @@ pub fn get_ir_extra_const_names(
             .filter(|n| {
                 (include_decls || !crate::env::environment::contains(env.clone(), n.clone(), true))
                     && (level == OLeanLevel::Private
-                        || crate::compiler_ir::compiler::lcnf::public_decls_ext::entries::is_decl_public(
-                            env.clone(),
-                            n,
+                        || crate::compiler_ir::compiler::lcnf::public_decls_ext::is_decl_public(
+                            &env, n,
                         )
                         || crate::compiler_ir::compiler::meta_attr::is_decl_meta(env.clone(), n))
             })
@@ -710,9 +701,8 @@ pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
                 if crate::compiler_ir::compiler::meta_attr::is_decl_meta(env.clone(), &name) {
                     return Some(d);
                 }
-                if !crate::compiler_ir::compiler::lcnf::public_decls_ext::entries::is_decl_public(
-                    env.clone(),
-                    &name,
+                if !crate::compiler_ir::compiler::lcnf::public_decls_ext::is_decl_public(
+                    &env, &name,
                 ) {
                     return None;
                 }

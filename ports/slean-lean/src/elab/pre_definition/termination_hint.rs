@@ -70,9 +70,9 @@ pub fn termination_hints_ensure_none(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let msg = |what: &str| {
         MessageData::compose(
-            crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(
-                &format!("unused {what}, function is "),
-            ))),
+            crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(&format!(
+                "unused {what}, function is "
+            )))),
             crate::data::vocab::message_format::string_to_message_data_port(reason.clone()),
         )
     };
@@ -161,9 +161,8 @@ fn elab_termination_hints_core(
             &Nat::from_u64(n as u64),
         )
     };
-    let text = |s: &str| {
-        crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
-    };
+    let text =
+        |s: &str| crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)));
     let tsyntax = |s: Syntax| lean_types::init::prelude::TSyntax::from_obj(s.into_obj());
     if matches!(stx.view(), SyntaxView::Missing) {
         return Ok(TerminationHints::mk(
@@ -435,9 +434,8 @@ pub fn termination_by_check_vars(
     let s = |t: &str| {
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
     };
-    let fmt = |t: &str| {
-        crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(t)))
-    };
+    let fmt =
+        |t: &str| crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(t)));
     // `parameters n`
     let parameters = |n: &Nat| {
         if *n == Nat::from_u64(1) {

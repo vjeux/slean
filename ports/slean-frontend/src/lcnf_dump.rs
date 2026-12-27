@@ -175,24 +175,25 @@ fn arrows(ty: &Expr) -> usize {
     use slean_lean::data::vocab::expr::consume_mdata;
     use slean_lean::data::vocab::expr2::head_beta;
     let mut n = 0;
-    let mut ty = head_beta(consume_mdata(ty));
+    let mut ty = head_beta(&consume_mdata(ty));
     while let ExprView::ForallE { body, .. } = ty.view() {
         n += 1;
-        ty = head_beta(consume_mdata(body));
+        ty = head_beta(&consume_mdata(body));
     }
     n
 }
 
 fn is_instance(env: &LeanEnvironment, ty: &Expr) -> bool {
     let f = slean_lean::data::vocab::expr::get_app_fn(ty);
-    matches!(f.view(), ExprView::Const { decl_name, .. } if slean_lean::env::class::is_class(env.clone(), decl_name))
+    matches!(f.view(), ExprView::Const { decl_name, .. } if slean_lean::env::class::is_class(&env, decl_name))
 }
 
 /// The constructor of the type `ty`, if it has exactly one.
 fn only_ctor(env: &LeanEnvironment, ty: &Expr) -> Option<Name> {
     use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
-    let ty =
-        slean_lean::data::vocab::expr2::head_beta(slean_lean::data::vocab::expr::consume_mdata(ty));
+    let ty = slean_lean::data::vocab::expr2::head_beta(
+        &slean_lean::data::vocab::expr::consume_mdata(ty),
+    );
     let f = slean_lean::data::vocab::expr::get_app_fn(&ty);
     let ExprView::Const { decl_name, .. } = f.view() else {
         return None;
@@ -220,7 +221,7 @@ impl Reader<'_> {
     /// The type `ty` without its universes and its binders' names, its variables as the lines have them.
     fn type_text(&mut self, ty: &Expr, text: &mut String) {
         use slean_lean::data::vocab::expr2::head_beta;
-        let ty = head_beta(slean_lean::data::vocab::expr::consume_mdata(ty));
+        let ty = head_beta(&slean_lean::data::vocab::expr::consume_mdata(ty));
         let mut two = |r: &mut Self, open: &str, a: &Expr, b: &Expr| {
             text.push_str(open);
             r.type_text(a, text);

@@ -110,12 +110,20 @@ fn with_goal_context<R>(
 }
 
 /// `andFlatteningPass.processGoal goal`: every propositional hypothesis of the goal processed.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.processGoal", lends = [0], boxed
+)]
 pub fn and_flattening_pass_process_goal(m: &mut AndFlattenM<'_>, goal: &MVarId) -> Res<()> {
     with_goal_context(m, goal, and_flattening_pass_process_goal_lam_0)
 }
 
 /// `andFlatteningPass.processGoal`'s body in the goal's context (`_lam_0`).
-fn and_flattening_pass_process_goal_lam_0(m: &mut AndFlattenM<'_>) -> Res<()> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.processGoal._lam_0",
+    via = "StateRefT _private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.AndFlattenState Lean.Meta.MetaM",
+    boxed
+)]
+pub fn and_flattening_pass_process_goal_lam_0(m: &mut AndFlattenM<'_>) -> Res<()> {
     let hyps = crate::meta::tactic_util::get_prop_hyps(m.inner_mut())?;
     for fvar in hyps {
         and_flattening_pass_process_fvar(m, fvar)?;
@@ -125,6 +133,12 @@ fn and_flattening_pass_process_goal_lam_0(m: &mut AndFlattenM<'_>) -> Res<()> {
 
 /// `andFlatteningPass.processFVar fvar`: a hypothesis whose type was seen is deleted; a
 /// conjunction is deleted and split.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.processFVar",
+    boxed,
+    red_arg(x0, x1 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, void),
+    red_arg_boxed
+)]
 pub fn and_flattening_pass_process_fvar(m: &mut AndFlattenM<'_>, fvar: FVarId) -> Res<()> {
     let ty = crate::meta::meta_basic::exports::fvar_id_get_type(m.inner_mut(), fvar.clone())?;
     if m.with_state(|s| s.cache().contains(&ty)) {
@@ -154,6 +168,12 @@ pub fn and_flattening_pass_process_fvar(m: &mut AndFlattenM<'_>, fvar: FVarId) -
 
 /// `andFlatteningPass.splitAnds fvar worklist`: each hypothesis of the worklist split again,
 /// or recorded to be added.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.splitAnds",
+    boxed,
+    red_arg(x1, x2 borrowed, void),
+    red_arg_boxed
+)]
 pub fn and_flattening_pass_split_ands(
     m: &mut AndFlattenM<'_>,
     _fvar: &FVarId,
@@ -176,7 +196,10 @@ pub fn and_flattening_pass_split_ands(
 }
 
 /// `andFlatteningPass.trySplit`'s `mkEqTrue lhs` (`trySplit._redArg._lam_0`): `lhs = true`.
-fn and_flattening_pass_try_split_mk_eq_true(lhs: Expr) -> Expr {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.trySplit._redArg._lam_0"
+)]
+pub fn and_flattening_pass_try_split_mk_eq_true(lhs: Expr) -> Expr {
     crate::data::vocab::expr::mk_app3(
         EQ_1.get().clone(),
         BOOL.get().clone(),
@@ -253,51 +276,6 @@ pub fn entry_and_flattening_pass_lam_0(
     )?))
 }
 
-/// `andFlatteningPass.processGoal goal`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.processGoal",
-    boxed
-)]
-pub fn entry_and_flattening_pass_process_goal(m: &mut AndFlattenM<'_>, goal: MVarId) -> Res<()> {
-    and_flattening_pass_process_goal(m, &goal)
-}
-
-/// `andFlatteningPass.processGoal._lam_0`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.processGoal._lam_0",
-    via = "StateRefT _private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.AndFlattenState Lean.Meta.MetaM",
-    boxed
-)]
-pub fn entry_and_flattening_pass_process_goal_lam_0(m: &mut AndFlattenM<'_>) -> Res<()> {
-    and_flattening_pass_process_goal_lam_0(m)
-}
-
-/// `andFlatteningPass.processFVar fvar`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.processFVar",
-    boxed,
-    red_arg(x0, x1 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, void),
-    red_arg_boxed
-)]
-pub fn entry_and_flattening_pass_process_fvar(m: &mut AndFlattenM<'_>, fvar: FVarId) -> Res<()> {
-    and_flattening_pass_process_fvar(m, fvar)
-}
-
-/// `andFlatteningPass.splitAnds fvar worklist`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.splitAnds",
-    boxed,
-    red_arg(x1, x2 borrowed, void),
-    red_arg_boxed
-)]
-pub fn entry_and_flattening_pass_split_ands(
-    m: &mut AndFlattenM<'_>,
-    fvar: &FVarId,
-    worklist: List<AndHyp>,
-) -> Res<()> {
-    and_flattening_pass_split_ands(m, fvar, worklist)
-}
-
 /// `andFlatteningPass.trySplit hyp`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.trySplit",
@@ -313,14 +291,6 @@ pub fn entry_and_flattening_pass_try_split(
     Ok(lean_types::Option::from_option(
         r.map(|(l, r)| Prod::new(l, r)),
     ))
-}
-
-/// `andFlatteningPass.trySplit._redArg._lam_0 lhs`: `mkEqTrue lhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.andFlatteningPass.trySplit._redArg._lam_0"
-)]
-pub fn entry_and_flattening_pass_try_split_lam_0(lhs: Expr) -> Expr {
-    and_flattening_pass_try_split_mk_eq_true(lhs)
 }
 
 lean_obj::import! {

@@ -25,7 +25,7 @@ use slean_rt::containers::key::Key;
 
 /// Whether `ty` is a function's type.
 fn is_function(ty: &lean_types::lean::expr::Expr) -> bool {
-    let ty = crate::data::vocab::expr2::head_beta(ty.clone());
+    let ty = crate::data::vocab::expr2::head_beta(&ty);
     matches!(ty.view(), ExprView::ForallE { .. })
 }
 

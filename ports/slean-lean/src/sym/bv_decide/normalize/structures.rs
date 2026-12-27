@@ -170,8 +170,12 @@ fn find_ext_iff(m: &mut MetaM<'_>, info: &InductiveVal) -> Res<Option<Name>> {
 
 /// `addStructureSimpLemmas.mkConstAppWithMVars declName`: `declName ?m.1 ?m.2 ...`, a synthetic
 /// discrimination tree pattern for the ext theorems of `declName`.
-fn mk_const_app_with_mvars(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
-    let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, decl_name)?;
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.addStructureSimpLemmas.mkConstAppWithMVars",
+    boxed
+)]
+pub fn mk_const_app_with_mvars(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
+    let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &decl_name)?;
     let ty = m.infer_type(c.clone())?;
     let r = crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
         m,
@@ -360,15 +364,6 @@ pub fn entry_add_structure_simp_lemmas(
 )]
 pub fn entry_find_ext_iff(m: &mut MetaM<'_>, info: InductiveVal) -> Res<lean_types::Option<Name>> {
     Ok(lean_types::Option::from_option(find_ext_iff(m, &info)?))
-}
-
-/// `addStructureSimpLemmas.mkConstAppWithMVars declName`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.addStructureSimpLemmas.mkConstAppWithMVars",
-    boxed
-)]
-pub fn entry_mk_const_app_with_mvars(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
-    mk_const_app_with_mvars(m, decl_name)
 }
 
 /// `structuresPass._lam_1`: `structuresPass.run'`, the function its constant's closure runs.

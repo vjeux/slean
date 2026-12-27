@@ -36,6 +36,7 @@ fn phm_empty<K: Value + slean_rt::containers::Key, V: Value>()
 /// command state takes back the environment, generators, macro scope, traces (their references
 /// replaced by the command's), snapshot tasks and lazy assignments, and appends the info trees and
 /// messages; an exception leaves the command state as it was.
+#[lean_obj::lean_export("_private.Lean.Elab.Command.0.Lean.Elab.Command.runCore", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
     // version-diff 4.36..4.37 (V4_37): the Core context gets v4.37 `checkDeprecated` where it is built
     // (`if_else_ge_4_37!`).
@@ -159,6 +160,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
 /// trees). Core's state takes back the environment, generators and macro scope and appends the
 /// traces; with `throwOnError`, the first error message is thrown (the info trees and messages not
 /// carried over); otherwise the info trees and messages are appended.
+#[lean_obj::lean_export("_private.Lean.Elab.Command.0.Lean.liftCommandElabMCore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool) -> R<Obj> {
     use lean_types::lean::core_m::ColdApi as _;
     let s = core.get_state();
@@ -274,6 +276,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
 /// `liftCommandElabM cmd throwOnError`: `cmd` under `observing` (so its state is threaded back to
 /// `CoreM` even when it throws; `Command.tryCatch` lets an interrupt through), its exception
 /// rethrown after.
+#[lean_obj::lean_export("Lean.liftCommandElabM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn lift_command_elab_m(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool) -> R<Obj> {
     use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
     let obs = Closure::from_monadic_fn_with::<lean_types::monad::CommandFamily>(
@@ -296,27 +299,5 @@ pub fn lift_command_elab_m(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool)
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => Err(a0.clone()),
         _ => unreachable!("Except has two constructors"),
-    }
-}
-
-/// The entries at their compiled signatures.
-pub mod entries {
-    use super::*;
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Command.0.Lean.Elab.Command.runCore", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
-        super::run_core(m, x)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Command.0.Lean.liftCommandElabMCore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn lift_command_elab_m_core(
-        core: &mut CoreM<'_>,
-        cmd: Obj,
-        throw_on_error: bool,
-    ) -> R<Obj> {
-        super::lift_command_elab_m_core(core, cmd, throw_on_error)
-    }
-    #[lean_obj::lean_export("Lean.liftCommandElabM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn lift_command_elab_m(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: bool) -> R<Obj> {
-        super::lift_command_elab_m(core, cmd, throw_on_error)
     }
 }

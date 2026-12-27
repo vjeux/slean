@@ -32,6 +32,7 @@ lean_obj::import! {
 
 /// `mkSimprocFor declNames d`: the simproc rewriting with the declarations' theorems, `d`
 /// discharging their hypotheses.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkSimprocFor", boxed)]
 pub fn mk_simproc_for(m: &mut MetaM<'_>, decl_names: &LArray<Name>, d: Obj) -> Res<Obj> {
     let mut thms: Theorems =
         crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
@@ -45,21 +46,10 @@ pub fn mk_simproc_for(m: &mut MetaM<'_>, decl_names: &LArray<Name>, d: Obj) -> R
 
 /// `mkMethods declNames`: `{ post := ← mkSimprocFor declNames }` (`pre` its default, `dischargeNone`
 /// the discharger).
+#[lean_obj::lean_export("Lean.Meta.Sym.mkMethods", boxed)]
 pub fn mk_methods(m: &mut MetaM<'_>, decl_names: &LArray<Name>) -> Res<Methods> {
     let post = mk_simproc_for(m, decl_names, discharge_none_pap().into_obj())?;
     Ok(Methods::mk(rfl_simproc_pap().into_obj(), post))
-}
-
-/// `mkSimprocFor declNames d`.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkSimprocFor", boxed)]
-pub fn entry_mk_simproc_for(m: &mut MetaM<'_>, decl_names: &LArray<Name>, d: Obj) -> Res<Obj> {
-    mk_simproc_for(m, decl_names, d)
-}
-
-/// `mkMethods declNames`.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkMethods", boxed)]
-pub fn entry_mk_methods(m: &mut MetaM<'_>, decl_names: &LArray<Name>) -> Res<Methods> {
-    mk_methods(m, decl_names)
 }
 
 /// `mkMethods._lam_0 e`: `return .rfl` (the default `pre`), as the `SimpM` action's result.

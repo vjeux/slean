@@ -86,15 +86,13 @@ pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
             false,
         )
     };
-    with_options_meta(
-        m,
-        set,
-        |m| match crate::meta::meta_tactic::refl::exports::refl(m, mvar_id, true) {
+    with_options_meta(m, set, |m| {
+        match crate::meta::meta_tactic::refl::refl(m, &mvar_id, true) {
             Ok(_) => Ok(true),
             Err(e) if !crate::core::rt::trace::is_uncatchable(&e) => Ok(false),
             Err(e) => Err(e),
-        },
-    )
+        }
+    })
 }
 
 /// `target.eq?`'s sides.
@@ -132,7 +130,7 @@ fn throw_tactic_ex<T: Value>(
 pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
     use crate::meta::basic::MetaOps;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
         let Some((lhs, rhs)) = eq_sides(&target) else {
             return throw_tactic_ex(m, mvar_id, "deltaLHS", "equality expected");
         };
@@ -147,7 +145,7 @@ pub fn delta_lhs(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
             return throw_tactic_ex(m, mvar_id, "deltaLHS", "failed to delta reduce lhs");
         };
         let eq = crate::meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
-        crate::meta::meta_tactic::replace::exports::replace_target_def_eq(m, mvar_id.clone(), eq)
+        crate::meta::meta_tactic::replace::replace_target_def_eq(m, &mvar_id, eq)
     })
 }
 
@@ -162,8 +160,7 @@ fn whnf_aux(
     match f.view() {
         ExprView::Proj { r#struct: s, .. } => {
             let s = whnf_aux(m, s.clone())?;
-            let f2 =
-                crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(f.clone(), s);
+            let f2 = crate::data::vocab::expr_odb::update_proj_bang_impl(f.clone(), s);
             Ok(crate::data::vocab::expr::mk_app_n(
                 f2,
                 &crate::data::vocab::expr::get_app_args(e),
@@ -179,7 +176,7 @@ fn whnf_aux(
 pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
     use crate::meta::basic::MetaOps;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
         let Some((lhs, rhs)) = eq_sides(&target) else {
             return Ok(LOption::none());
         };
@@ -189,11 +186,7 @@ pub fn whnf_reducible_lhs_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LO
         }
         let eq = crate::meta::app_builder::exports::mk_eq(m, lhs2, rhs)?;
         Ok(LOption::some(
-            crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
-                m,
-                mvar_id.clone(),
-                eq,
-            )?,
+            crate::meta::meta_tactic::replace::replace_target_def_eq(m, &mvar_id, eq)?,
         ))
     })
 }

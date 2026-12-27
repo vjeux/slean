@@ -240,16 +240,14 @@ impl ExprUpdate for Expr {
         match self.view() {
             ExprView::Mdata { expr, .. } if expr.ptr_eq(&b) => self.clone(),
             ExprView::Mdata { data_0, .. } => Expr::mdata(data_0.clone(), b),
-            _ => {
-                crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(self.clone(), b)
-            }
+            _ => crate::data::vocab::expr_odb::update_mdata_bang_impl(self.clone(), b),
         }
     }
     fn update_proj(&self, b: Expr) -> Expr {
         match self.view() {
             ExprView::Proj { r#struct, .. } if r#struct.ptr_eq(&b) => self.clone(),
             ExprView::Proj { type_name, idx, .. } => Expr::proj(type_name.clone(), idx.clone(), b),
-            _ => crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(self.clone(), b),
+            _ => crate::data::vocab::expr_odb::update_proj_bang_impl(self.clone(), b),
         }
     }
     fn update_forall(&self, d: Expr, b: Expr) -> Expr {

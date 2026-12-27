@@ -498,7 +498,7 @@ pub fn rewrite_unnormalized(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<M
     let ty = crate::tactic::meta::tactic::util::get_type(m, mvar_id)?;
     let tgt = m.instantiate_mvars(ty);
     let res = simp_post(m, tgt.clone())?;
-    crate::simp::main::exports::apply_simp_result_to_target(m, mvar_id.clone(), &tgt, res)
+    crate::simp::main::apply_simp_result_to_target(m, mvar_id.clone(), &tgt, &res)
 }
 
 /// `rewriteUnnormalizedRefl goal`.

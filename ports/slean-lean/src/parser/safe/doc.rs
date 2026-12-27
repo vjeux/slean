@@ -728,6 +728,7 @@ fn numbering(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `inlineTextChar`: one character of inline text, with escapes and the lookahead for
 /// characters that begin other inlines.
+#[lean_obj::lean_export("Lean.Doc.Parser.inlineTextChar", boxed)]
 pub fn inline_text_char(c: &ParserContext, s: ParserState) -> ParserState {
     let i = state_pos(&s);
     if at_end(c, i) {
@@ -2183,6 +2184,7 @@ pub fn min_content_indent(text: &FileMap, start: &PosRaw, end: &PosRaw, init: Na
 
 /// `BlockCtxt.forDocString text startPos endPos`: the opening `/--` or `/-!` is the 3 bytes before
 /// `startPos`.
+#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", lends = [0, 1, 2], reads = file)]
 pub fn block_ctxt_for_doc_string(text: &FileMap, start: &PosRaw, end: &PosRaw) -> BlockCtxt {
     let open = PosRaw::mk(start.byte_idx().sub(&Nat::small(3)));
     // (a position past the text's lines has the distance to the last one for its column, however large)
@@ -3588,6 +3590,7 @@ pub fn if_verso_module_docs_fn(
 }
 
 /// `ifVerso ifVerso ifNotVerso`.
+#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso", lends = [0, 1])]
 pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
     // the default (empty) info
     let info: ParserInfo = b::info_default();
@@ -3598,6 +3601,7 @@ pub fn if_verso(a: &Parser, b2: &Parser) -> Parser {
 }
 
 /// `ifVersoModuleDocs ifVerso ifNotVerso`.
+#[lean_obj::lean_export("Lean.Doc.Parser.ifVersoModuleDocs", lends = [0, 1])]
 pub fn if_verso_module_docs(a: &Parser, b2: &Parser) -> Parser {
     // the default (empty) info
     let info: ParserInfo = b::info_default();
@@ -3608,6 +3612,7 @@ pub fn if_verso_module_docs(a: &Parser, b2: &Parser) -> Parser {
 }
 
 /// `withoutVersoSyntax p`: `p` with `doc.verso` off.
+#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax", lends = [0])]
 pub fn without_verso_syntax(p: &Parser) -> Parser {
     let f = super::imports::without_verso_lam_pap();
     b::mk_parser(

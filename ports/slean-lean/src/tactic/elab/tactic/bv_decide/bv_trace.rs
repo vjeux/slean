@@ -16,6 +16,7 @@ use lean_types::prelude::*;
 
 /// `BVTrace.getLratFileName`: `<file>-<declaration>-<line>-<column>.lrat` for the current
 /// reference.
+#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName", boxed)]
 pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     use lean_types::lean::data::position::PositionApi;
@@ -136,12 +137,6 @@ pub fn eval_bv_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         ],
     );
     Ok(add_tactic_suggestion(core(t), &tk, check_stx, ref_)?)
-}
-
-/// `BVTrace.getLratFileName`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVTrace.getLratFileName", boxed)]
-pub fn entry_get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
-    get_lrat_file_name(m)
 }
 
 /// `BVTrace.evalBvTrace`.

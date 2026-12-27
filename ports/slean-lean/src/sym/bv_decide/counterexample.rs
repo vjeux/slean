@@ -80,6 +80,7 @@ fn atom_entry(atoms: &AtomsAssignment, k: &Nat) -> (Nat, Expr, bool) {
 /// nodes (a bit past the assignment's end true, as CaDiCaL sets it). `var2Cnf` is the
 /// `Std.HashMap BVBit Nat` of `relabelNat'`: `filter`, which turns each bucket's entries around, then
 /// `toArray`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reconstructCounterExample", boxed)]
 pub fn reconstruct_counter_example(
     var2cnf: Obj,
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
@@ -423,6 +424,7 @@ fn explain(header: &str, items: Vec<Expr>) -> Option<MessageData> {
 /// `explainCounterExampleQuality counterExample`: the counterexample's message, its
 /// assignment preceded by what makes it spurious, if anything (`explainers` =
 /// `uninterpretedExplainer` and `unusedRelevantHypothesesExplainer`, inline).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality", lends = [0], boxed)]
 pub fn explain_counter_example_quality(
     m: &mut MetaM<'_>,
     cex: &CounterExample,
@@ -482,26 +484,4 @@ pub fn explain_counter_example_quality(
         err = MessageData::compose(err, eq);
     }
     Ok(err)
-}
-
-// ----- C entries (the compiled signatures' argument forms)
-
-/// `reconstructCounterExample var2Cnf assignment aigSize atomsAssignment`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reconstructCounterExample", boxed)]
-pub fn entry_reconstruct_counter_example(
-    var2cnf: Obj,
-    assignment: &LArray<Prod<Boxed<bool>, Nat>>,
-    aig_size: &Nat,
-    atoms: &AtomsAssignment,
-) -> LArray<Prod<Expr, PackedBitVec>> {
-    reconstruct_counter_example(var2cnf, assignment, aig_size, atoms)
-}
-
-/// `explainCounterExampleQuality counterExample`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality", boxed)]
-pub fn entry_explain_counter_example_quality(
-    m: &mut MetaM<'_>,
-    cex: CounterExample,
-) -> Res<MessageData> {
-    explain_counter_example_quality(m, &cex)
 }

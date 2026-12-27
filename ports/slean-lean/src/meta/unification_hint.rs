@@ -163,12 +163,12 @@ pub(crate) fn recorded_hints_tree(
     );
     let env_ext = ext.ext().to_env_extension().clone();
     use lean_obj::Value as _;
-    let st = crate::env::scoped_env_extension::get_state(
+    let st = crate::env::scoped_env_extension::state_ref(
         lean_types::init::prelude::Inhabited::<lean_obj::Obj>::cast_ref(
             INST_INHABITED_UNIFICATION_HINTS.get().as_obj(),
         ),
         ScopedEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext.as_obj()),
-        env.clone(),
+        &env,
         env_ext.async_mode(),
     );
     let hints: lean_types::lean::meta::unification_hint::UnificationHints =

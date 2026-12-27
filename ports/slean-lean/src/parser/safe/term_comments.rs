@@ -30,6 +30,7 @@ fn closer_fn(c: &ParserContext, s: ParserState) -> ParserState {
 /// text is one atom under `Lean.Doc.Syntax.parseFailure` and the recovered errors are cleared: the
 /// errors are reported when the docstring is parsed again. Then the closer, as a raw token with
 /// its trailing whitespace.
+#[lean_obj::lean_export("Lean.Parser.Command.versoCommentBodyFn", lends = [0])]
 pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let ic = input_of(c);
     let start_pos = s.pos().clone();
@@ -73,10 +74,4 @@ pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
         .into_obj()
     });
     super::basic::raw_fn(&closer, true, c, s)
-}
-
-/// `versoCommentBodyFn`, as exported.
-#[lean_obj::lean_export("Lean.Parser.Command.versoCommentBodyFn")]
-pub fn verso_comment_body_fn_entry(c: ParserContext, s: ParserState) -> ParserState {
-    verso_comment_body_fn(&c, s)
 }

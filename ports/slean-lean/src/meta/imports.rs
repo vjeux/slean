@@ -60,12 +60,12 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<MetaSavedState> {
 
 /// `Lean.FVarId.getDecl id`.
 pub fn fvar_id_get_decl(m: &mut MetaM<'_>, id: FVarId) -> MetaResult<LocalDecl> {
-    crate::meta::meta_basic::exports::fvar_id_get_decl(m, id)
+    crate::meta::meta_basic::fvar_id_get_decl(m, &id)
 }
 
 /// `Lean.MVarId.getDecl id`.
 pub fn mvar_id_get_decl(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<MetavarDecl> {
-    crate::meta::meta_basic::exports::mvar_id_get_decl(m, id)
+    crate::meta::meta_basic::mvar_id_get_decl(m, &id)
 }
 
 /// `isClassQuickConst? n` (private in Lean/Meta/Basic.lean).
@@ -143,7 +143,7 @@ pub fn local_context_add_decl(lctx: LocalContext, d: LocalDecl) -> LocalContext 
 
 /// `Lean.isClass env n`.
 pub fn is_class(env: &Environment, n: &Name) -> bool {
-    crate::env::class::is_class(env.clone(), n)
+    crate::env::class::is_class(&env, n)
 }
 
 /// `Lean.Meta.ConfigWithKey.setTransparency mode cfg`.
@@ -255,7 +255,7 @@ pub fn mk_forall_fvars(
     generalize_nondep_let: bool,
     binder_info_for_mvars: BinderInfo,
 ) -> MetaResult<Expr> {
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         xs,
         e,
@@ -279,7 +279,7 @@ pub fn mk_lambda_fvars(
     generalize_nondep_let: bool,
     binder_info_for_mvars: BinderInfo,
 ) -> MetaResult<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         xs,
         e,
@@ -357,7 +357,7 @@ pub fn name_set_contains(set: &Obj, n: &Name) -> bool {
 
 /// `Lean.getProfiler opts` (`profiler` option).
 pub fn get_profiler(opts: &Options) -> bool {
-    crate::data::util::profile::get_profiler(opts.clone())
+    crate::data::util::profile::is_on(&opts)
 }
 
 thread_local! {
@@ -900,8 +900,7 @@ pub fn get_matcher_info_q(
 
 /// `isMatcherCore env declName`.
 pub fn is_matcher_core(env: &Environment, n: &Name) -> bool {
-    may_be_matcher_name(n)
-        && crate::meta_match::match_::matcher_info::exports::is_matcher_core(env.clone(), n.clone())
+    may_be_matcher_name(n) && crate::meta_match::match_::matcher_info::is_matcher_core(&env, &n)
 }
 
 /// `modifyEnv f` in `MetaM`: the Core and Meta caches are reset, as `MonadEnv MetaM` does.

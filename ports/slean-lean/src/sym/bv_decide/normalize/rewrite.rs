@@ -32,12 +32,20 @@ pub fn rewrite_rules_pass() -> Pass {
 }
 
 /// `rewriteRulesPass.getHyps goal`: the goal's propositions not yet rewritten.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Rewrite.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass.getHyps", lends = [0], boxed
+)]
 pub fn get_hyps(m: &mut PreProcessM<'_>, goal: &MVarId) -> Res<LArray<FVarId>> {
     with_mvar_context(m, goal, get_hyps_lam_0)
 }
 
 /// `getHyps._lam_0`, under the goal's context: `(← getPropHyps).filterM (!checkRewritten ·)`.
-fn get_hyps_lam_0(m: &mut PreProcessM<'_>) -> Res<LArray<FVarId>> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Rewrite.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass.getHyps._lam_0",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
+pub fn get_hyps_lam_0(m: &mut PreProcessM<'_>) -> Res<LArray<FVarId>> {
     let hyps = crate::meta::tactic_util::get_prop_hyps(meta(m))?;
     Ok(LArray::from_vec(
         hyps.into_iter()
@@ -48,7 +56,12 @@ fn get_hyps_lam_0(m: &mut PreProcessM<'_>) -> Res<LArray<FVarId>> {
 
 /// `rewriteRulesPass._lam_0 start`, under the new goal's context: every proposition marked
 /// rewritten (`(← getPropHyps).forM PreProcessM.rewriteFinished`).
-fn rewrite_rules_lam_0(m: &mut PreProcessM<'_>, start: &Nat) -> Res<()> {
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
+pub fn rewrite_rules_lam_0(m: &mut PreProcessM<'_>, start: &Nat) -> Res<()> {
     let hyps = crate::meta::tactic_util::get_prop_hyps(meta(m))?;
     if *start < Nat::small(hyps.len()) {
         for hyp in hyps {
@@ -115,16 +128,6 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<Option<MV
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `rewriteRulesPass._lam_0 start`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0",
-    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
-    boxed
-)]
-pub fn entry_rewrite_rules_lam_0(m: &mut PreProcessM<'_>, start: &Nat) -> Res<()> {
-    rewrite_rules_lam_0(m, start)
-}
-
 /// `rewriteRulesPass._lam_1 goal`: the pass's `run'`.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_1",
@@ -136,23 +139,4 @@ pub fn entry_rewrite_rules_run(
     goal: MVarId,
 ) -> Res<lean_types::Option<MVarId>> {
     rewrite_rules_run(m, goal).map(lean_types::Option::from_option)
-}
-
-/// `rewriteRulesPass.getHyps goal`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Rewrite.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass.getHyps",
-    boxed
-)]
-pub fn entry_get_hyps(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<LArray<FVarId>> {
-    get_hyps(m, &goal)
-}
-
-/// `rewriteRulesPass.getHyps._lam_0`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Rewrite.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass.getHyps._lam_0",
-    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
-    boxed
-)]
-pub fn entry_get_hyps_lam_0(m: &mut PreProcessM<'_>) -> Res<LArray<FVarId>> {
-    get_hyps_lam_0(m)
 }

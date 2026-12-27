@@ -42,7 +42,7 @@ pub fn parse_token(
         lean_types::Option::none(),
     );
     let c = ParserContext::mk(ParserContextCore::mk(ictx, pmctx, cc, tokens));
-    let st = crate::parser::safe::entries2::mk_parser_state(&s);
+    let st = crate::parser::safe::extension::mk_parser_state(&s);
     // `andthenFn whitespace (tokenFn [])`
     let st = crate::parser::safe::entries::whitespace(c.clone(), st);
     if st.error_msg().get().is_some() {

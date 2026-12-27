@@ -49,6 +49,7 @@ fn pair(o: &Obj) -> (Obj, Obj) {
 }
 
 /// `CoreM.asTask t`.
+#[lean_obj::lean_export("Lean.Core.CoreM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let cancel_token = slean_init::system::init::system::cancel_token::new();
     // `fun () => do let a ← t; let s ← get; return (a, s)`.
@@ -113,6 +114,7 @@ fn snd(p: Prod<Obj, Task<Obj>>) -> Task<Obj> {
 
 /// `MetaM.asTask t`: `(t.run (← read) (← get)).asTask`, the task's `CoreM (α × Meta.State)`
 /// mapped to a `MetaM` action setting the state.
+#[lean_obj::lean_export("Lean.Meta.MetaM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn meta_as_task(m: &mut MetaM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let run = Closure::from_monadic_fn_with::<CoreFamily>(
         vec![t, m.ctx().clone().into_obj(), m.get_state().into_obj()],
@@ -147,6 +149,7 @@ pub fn meta_as_task(m: &mut MetaM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
 
 /// `TermElabM.asTask t`: `(t.run (← read) (← get)).asTask`, the task's `MetaM (α × Term.State)`
 /// mapped to a `TermElabM` action setting the state.
+#[lean_obj::lean_export("Lean.Elab.Term.TermElabM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn term_as_task(m: &mut TermM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let run = Closure::from_monadic_fn_with::<MetaFamily>(
         vec![t, m.ctx().clone().into_obj(), m.get_state().into_obj()],
@@ -190,6 +193,7 @@ pub fn term_as_task(m: &mut TermM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
 /// `TacticM.asTask t`: `(t (← read) |>.run (← get)).asTask`, the task's
 /// `TermElabM (α × Tactic.State)` mapped (at `Task.Priority.max`, not synchronously) to a
 /// `TacticM` action setting the state.
+#[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn tactic_as_task(m: &mut TacticM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     let run = Closure::from_monadic_fn_with::<TermFamily>(
         vec![t, m.ctx().clone().into_obj(), m.get_state().into_obj()],
@@ -234,33 +238,17 @@ pub fn tactic_as_task(m: &mut TacticM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
 pub mod entries {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Core.CoreM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-    pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
-        super::core_as_task(m, t)
-    }
     #[lean_obj::lean_export("Lean.Core.CoreM.asTask'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
     pub fn core_as_task_prime(m: &mut CoreM<'_>, t: Obj) -> R<Task<Obj>> {
         super::core_as_task(m, t).map(snd)
-    }
-    #[lean_obj::lean_export("Lean.Meta.MetaM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn meta_as_task(m: &mut MetaM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
-        super::meta_as_task(m, t)
     }
     #[lean_obj::lean_export("Lean.Meta.MetaM.asTask'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn meta_as_task_prime(m: &mut MetaM<'_>, t: Obj) -> R<Task<Obj>> {
         super::meta_as_task(m, t).map(snd)
     }
-    #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn term_as_task(m: &mut TermM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
-        super::term_as_task(m, t)
-    }
     #[lean_obj::lean_export("Lean.Elab.Term.TermElabM.asTask'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn term_as_task_prime(m: &mut TermM<'_>, t: Obj) -> R<Task<Obj>> {
         super::term_as_task(m, t).map(snd)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.asTask", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn tactic_as_task(m: &mut TacticM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
-        super::tactic_as_task(m, t)
     }
     #[lean_obj::lean_export("Lean.Elab.Tactic.TacticM.asTask'", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn tactic_as_task_prime(m: &mut TacticM<'_>, t: Obj) -> R<Task<Obj>> {

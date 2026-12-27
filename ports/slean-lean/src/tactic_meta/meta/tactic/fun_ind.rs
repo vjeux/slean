@@ -131,7 +131,7 @@ fn mk_lambda_fvars_with(
     if xs.is_empty() {
         return Ok(e);
     }
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &larray(xs),
         e,
@@ -548,11 +548,11 @@ fn fold_and_collect_core(
                         Some(x) => x.clone(),
                         None => crate::tactic::calls::default_expr(),
                     };
-                    let a = crate::meta::kabstract::exports::kabstract(
+                    let a = crate::meta::kabstract::kabstract(
                         m,
-                        abst,
-                        discrs.as_slice()[i].clone(),
-                        occurrences_all(),
+                        &abst,
+                        &discrs.as_slice()[i],
+                        &occurrences_all(),
                     )?;
                     abst = slean_leanobj::instantiate::instantiate1(&a, &motive_arg);
                 }
@@ -603,13 +603,13 @@ fn fold_and_collect_core(
                 &on_remaining,
             )?;
             let ih_matcher_app =
-                crate::meta_match::match_::matcher_app::transform::exports::infer_match_type(
+                crate::meta_match::match_::matcher_app::transform::infer_match_type(
                     m,
-                    ih_matcher_app,
+                    &ih_matcher_app,
                 )?;
-            ihs.push(
-                crate::meta_match::match_::matcher_app::basic::exports::to_expr(ih_matcher_app),
-            );
+            ihs.push(crate::meta_match::match_::matcher_app::basic::to_expr(
+                &ih_matcher_app,
+            ));
 
             // When folding the calls, keep the extra argument the translation added to the matcher.
             let held = (old_ih.clone(), new_ih.clone(), is_rec_call.clone());
@@ -645,9 +645,9 @@ fn fold_and_collect_core(
                 &on_alt,
                 &on_remaining,
             )?;
-            return Ok(
-                crate::meta_match::match_::matcher_app::basic::exports::to_expr(matcher_app2),
-            );
+            return Ok(crate::meta_match::match_::matcher_app::basic::to_expr(
+                &matcher_app2,
+            ));
         }
     }
 
@@ -670,7 +670,7 @@ fn fold_and_collect_core(
                     let mut rev = args.clone();
                     rev.reverse();
                     let e2 = crate::data::vocab::expr2::beta_rev(
-                        val,
+                        &val,
                         &LArray::from_vec(rev),
                         false,
                         false,
@@ -837,8 +837,7 @@ pub fn assert_ihs(m: &mut MetaM<'_>, vals: &[Expr], mvarid: &MVarId) -> MetaResu
     for (i, v) in vals.iter().rev().enumerate() {
         let ty = m.infer_type(v.clone())?;
         let name = crate::tactic::names::simple(&format!("ih{}", i + 1));
-        mvarid =
-            crate::tactic::meta::tactic::assert::exports::assert(m, mvarid, name, ty, v.clone())?;
+        mvarid = crate::meta::meta_tactic::assert::assert(m, &mvarid, name, ty, v.clone())?;
     }
     Ok(mvarid)
 }
@@ -929,9 +928,9 @@ fn cleanup_after_q(
                         }
                     }
                     let g = mvar_id.clone();
-                    if let Some(g2) = observing_q(m, |m| {
-                        crate::tactic::meta::tactic::clear::exports::clear(m, g, fvar)
-                    })? {
+                    if let Some(g2) =
+                        observing_q(m, |m| crate::meta::meta_tactic::clear::clear(m, &g, &fvar))?
+                    {
                         return Ok(Some(g2));
                     }
                 }
@@ -1191,7 +1190,7 @@ pub fn rw_fun(m: &mut MetaM<'_>, names: &[Name], e: &Expr) -> MetaResult<SimpRes
 
 /// `rwIfWith h` and `rwMatcher altIdx` (compiled, Lean.Meta.Match.Rewrite).
 fn rw_if_with(m: &mut MetaM<'_>, h: &Expr, e: &Expr) -> MetaResult<SimpResult> {
-    crate::meta_match::match_::rewrite::exports::rw_if_with(m, h.clone(), e.clone())
+    crate::meta_match::match_::rewrite::rw_if_with(m, &h, &e)
 }
 
 fn rw_matcher(m: &mut MetaM<'_>, alt_idx: &Nat, e: &Expr) -> MetaResult<SimpResult> {
@@ -1544,7 +1543,7 @@ fn build_induction_body_core(
                 &on_alt,
                 &on_remaining,
             )?;
-            return Ok(crate::meta_match::match_::matcher_app::basic::exports::to_expr(r));
+            return Ok(crate::meta_match::match_::matcher_app::basic::to_expr(&r));
         }
 
         // A match not refining the parameter, still split into separate cases.
@@ -1586,7 +1585,7 @@ fn build_induction_body_core(
                 &on_alt,
                 &on_remaining,
             )?;
-            return Ok(crate::meta_match::match_::matcher_app::basic::exports::to_expr(r));
+            return Ok(crate::meta_match::match_::matcher_app::basic::to_expr(&r));
         }
     }
 
@@ -1597,9 +1596,10 @@ fn build_induction_body_core(
             with_rewritten_motive_arg(m, st, goal, &|_, g| Ok(rw_m_data(g)), |m, st, goal2| {
                 recurse(m, st, &goal2, &inner)
             })?;
-        return Ok(
-            crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b),
-        );
+        return Ok(crate::data::vocab::expr_odb::update_mdata_bang_impl(
+            e.clone(),
+            b,
+        ));
     }
 
     if let ExprView::LetE {
@@ -2530,7 +2530,7 @@ fn unpack_mutual_induction_do_realize(
             .map(Expr::from_obj)
         })?;
         let ty = m.infer_type(value.clone())?;
-        let ty = crate::meta::injective::exports::elim_opt_param(m.inner_mut(), ty)?;
+        let ty = crate::meta::injective::elim_opt_param(m.inner_mut(), &ty)?;
         let ty = crate::tactic::calls::let_to_have(m, ty)?;
         add_thm_decl(m, induct_name, us.clone(), ty, value)?;
         if crate::meta::args_packer::exports::num_funcs(eqn_info.args_packer()).to_small()
@@ -2773,7 +2773,7 @@ fn derive_induction_structural_body(
         info0.value().clone(),
         larray(xs),
     )?;
-    let body = crate::data::vocab::expr3::eta(body);
+    let body = crate::data::vocab::expr3::eta(&body);
     lambda_telescope(m, body, |m, ys, body| {
         // The body is (brecOn …).2.2.1 extra1 extra2 etc; the projection is ignored here.
         let f2 = body.get_app_fn().clone();

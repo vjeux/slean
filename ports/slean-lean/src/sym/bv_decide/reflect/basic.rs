@@ -204,6 +204,7 @@ pub fn to_expr_gate(g: Gate) -> Expr {
 }
 
 /// `instToExprBVPred.go x`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVPred.go", lends = [0])]
 pub fn bv_pred_go(x: &BVPred) -> Expr {
     match x.view() {
         BVPredView::Bin { w, lhs, op, rhs } => app(
@@ -231,12 +232,6 @@ pub fn entry_bv_expr_go(_w: Nat, x: BVExpr) -> Expr {
     bv_expr_go(&x)
 }
 
-/// `instToExprBVPred.go x`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVPred.go")]
-pub fn entry_bv_pred_go(x: BVPred) -> Expr {
-    bv_pred_go(&x)
-}
-
 /// The `MetaM` under `M` (`StateRefT State MetaM`).
 pub(crate) fn reify_meta<'b, 'a>(m: &'b mut ReifyM<'a>) -> &'b mut MetaM<'a> {
     m.inner_mut()
@@ -254,6 +249,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use slean_rt::containers::HashMapExt;
 
 /// `M.lookup e width synthetic`: the atom's number, registering a new atom.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.M.lookup", lends = [0, 1], boxed)]
 pub fn lookup(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res<Nat> {
     let key = e.clone();
     if let Some(atom) = m.with_state(|s| s.atoms().get(&key).cloned()) {
@@ -309,12 +305,6 @@ pub fn atoms(m: &mut ReifyM<'_>) -> Vec<(Nat, Expr)> {
     // `qsort (·.2.atomNumber < ·.2.atomNumber)`
     slean_base::sort::qsort(&mut v, |a, b| a.0 < b.0);
     v.into_iter().map(|(_, w, e)| (w, e)).collect()
-}
-
-/// `M.lookup e width synthetic`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.M.lookup", boxed)]
-pub fn entry_lookup(m: &mut ReifyM<'_>, e: Expr, width: Nat, synthetic: bool) -> Res<Nat> {
-    lookup(m, &e, &width, synthetic)
 }
 
 /// `M.atoms`.
@@ -387,6 +377,7 @@ pub fn lemma_m_run<R>(
 
 /// `M.atomsAssignment`: the atoms as an `RArray` of `PackedBitVec`s, cached until the next
 /// atom.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.M.atomsAssignment", boxed)]
 pub fn atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::StateApi;
     let cached = m.with_state(|s| s.atoms_assignment_cache().get().cloned());
@@ -467,12 +458,6 @@ pub fn entry_lemma_m_run(
             .map_err(Exception::from_obj)
     })?;
     Ok(lean_types::Prod::new(r, lemmas))
-}
-
-/// `M.atomsAssignment`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.M.atomsAssignment", boxed)]
-pub fn entry_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
-    atoms_assignment(m)
 }
 
 // ---------------------------------------------------------------------------------------------

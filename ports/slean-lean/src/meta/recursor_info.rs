@@ -435,12 +435,14 @@ pub fn mk_recursor_info(
 // RecursorInfo's accessors (Nat subtraction truncates, as in Lean)
 
 /// `info.numParams`: `info.paramsPos.length`.
+#[lean_obj::lean_export("Lean.Meta.RecursorInfo.numParams", boxed)]
 pub fn num_params(info: &RecursorInfo) -> Nat {
     use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
     Nat::small(info.params_pos().len())
 }
 
 /// `info.numIndices`: `info.indicesPos.length`.
+#[lean_obj::lean_export("Lean.Meta.RecursorInfo.numIndices", boxed)]
 pub fn num_indices(info: &RecursorInfo) -> Nat {
     use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
     Nat::small(info.indices_pos().len())
@@ -458,6 +460,7 @@ pub fn first_index_pos(info: &RecursorInfo) -> Nat {
 }
 
 /// `info.numMinors`: `numArgs - motivePos - 1 - (majorPos + 1 - firstIndexPos)`.
+#[lean_obj::lean_export("Lean.Meta.RecursorInfo.numMinors", boxed)]
 pub fn num_minors(info: &RecursorInfo) -> Nat {
     use lean_types::lean::meta::recursor_info::RecursorInfoApi as _;
     let r = info.num_args().sub(&motive_pos(info)).sub(&Nat::small(1));
@@ -529,20 +532,8 @@ pub fn attribute_recursor_get_major_pos(
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.numParams", boxed)]
-    pub fn num_params(info: &RecursorInfo) -> Nat {
-        super::num_params(info)
-    }
-    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.numIndices", boxed)]
-    pub fn num_indices(info: &RecursorInfo) -> Nat {
-        super::num_indices(info)
-    }
     pub fn motive_pos(info: &RecursorInfo) -> Nat {
         super::motive_pos(info)
-    }
-    #[lean_obj::lean_export("Lean.Meta.RecursorInfo.numMinors", boxed)]
-    pub fn num_minors(info: &RecursorInfo) -> Nat {
-        super::num_minors(info)
     }
     pub fn get_major_pos_q(env: Environment, decl_name: Name) -> lean_types::Option<Nat> {
         lean_types::Option::from_option(super::get_major_pos_q(env, decl_name))

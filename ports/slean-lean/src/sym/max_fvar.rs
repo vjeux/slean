@@ -25,8 +25,8 @@ fn max(m: &mut MetaM<'_>, a: LOption<FVarId>, b: LOption<FVarId>) -> Res<LOption
     if x == y {
         return Ok(a);
     }
-    let d1 = crate::meta::meta_basic::exports::fvar_id_get_decl(m, x.clone())?;
-    let d2 = crate::meta::meta_basic::exports::fvar_id_get_decl(m, y.clone())?;
+    let d1 = crate::meta::meta_basic::fvar_id_get_decl(m, &x)?;
+    let d2 = crate::meta::meta_basic::fvar_id_get_decl(m, &y)?;
     Ok(
         if crate::data::vocab::local_context::index(&d1)
             > crate::data::vocab::local_context::index(&d2)
@@ -102,8 +102,7 @@ pub fn get_max_fvar(e: &Expr, s: &mut SymM<'_>) -> Res<LOption<FVarId>> {
         // `.mdata _ e => check e do getMaxFVar? e`: the pattern's `e` is the annotated term.
         ExprView::Mdata { expr, .. } => check(s, expr, |s| get_max_fvar(expr, s)),
         ExprView::Mvar { mvar_id } => check(s, e, |s| {
-            let decl =
-                crate::meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+            let decl = crate::meta::meta_basic::mvar_id_get_decl(s.inner_mut(), &mvar_id)?;
             let lctx = decl.lctx();
             if lctx.decls().size().is_zero() {
                 return Ok(LOption::none());

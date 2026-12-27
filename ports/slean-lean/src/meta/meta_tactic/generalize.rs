@@ -35,7 +35,7 @@ pub fn init() {
 /// `kabstract type e` (all occurrences) at transparency `t`.
 fn kabstract_at(m: &mut MetaM<'_>, t: TransparencyMode, ty: Expr, e: Expr) -> MetaResult<Expr> {
     m.with_transparency(t, |m| {
-        crate::meta::kabstract::exports::kabstract(m, ty, e, Occurrences::all())
+        crate::meta::kabstract::kabstract(m, &ty, &e, &Occurrences::all())
     })
 }
 

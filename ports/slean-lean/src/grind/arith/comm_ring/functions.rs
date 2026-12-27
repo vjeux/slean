@@ -71,6 +71,7 @@ fn nat_ty() -> Expr {
 
 /// `checkInst declName inst inst'`: an error unless the instances are definitionally equal when
 /// only reducible definitions and instances are unfolded (`isDefEqI`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.checkInst", lends = [0, 1, 2], boxed)]
 pub fn check_inst(m: &mut MetaM<'_>, decl_name: &Name, inst: &Expr, inst2: &Expr) -> Res<()> {
     let ok = m.with_transparency(
         lean_types::init::meta_types::TransparencyMode::Instances,
@@ -90,12 +91,6 @@ pub fn check_inst(m: &mut MetaM<'_>, decl_name: &Name, inst: &Expr, inst2: &Expr
         return crate::meta::imports::throw_error_meta(m, msg);
     }
     Ok(())
-}
-
-/// `checkInst`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.checkInst", boxed)]
-pub fn entry_check_inst(m: &mut MetaM<'_>, decl_name: Name, inst: Expr, inst2: Expr) -> Res<()> {
-    check_inst(m, &decl_name, &inst, &inst2)
 }
 
 /// `MonadCanon.synthInstance type`: the instance, or an error.

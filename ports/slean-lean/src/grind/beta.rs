@@ -77,6 +77,7 @@ pub fn get_fn_roots(g: &mut GoalM<'_>, e: Expr) -> Res<LArray<Expr>> {
 
 /// `propagateBetaEqs lams f args`: `f args = lam args` for each `lam` (stopping at the
 /// generation bound).
+#[lean_obj::lean_export("Lean.Meta.Grind.propagateBetaEqs", lends = [2], boxed)]
 pub fn propagate_beta_eqs(
     g: &mut GoalM<'_>,
     lams: &LArray<Expr>,
@@ -173,15 +174,4 @@ pub fn propagate_beta_for_new_app(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         e = f;
         args.push(a);
     }
-}
-
-/// `propagateBetaEqs`'s C entry signature (`args` owned).
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateBetaEqs", boxed)]
-pub fn entry_propagate_beta_eqs(
-    g: &mut GoalM<'_>,
-    lams: &LArray<Expr>,
-    f: Expr,
-    args: LArray<Expr>,
-) -> Res<()> {
-    propagate_beta_eqs(g, lams, f, &args)
 }

@@ -21,6 +21,9 @@ names! { MATCH_EQS = "Meta.Match.matchEqs"; }
 
 /// `mvarId.contradictionQuick`: closes the goal when hypotheses `h₁ : p` and `h₂ : ¬ p` with
 /// structurally equal `p`s are found (not quadratic, unlike `contradiction`).
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SolveOverlap.0.Lean.MVarId.contradictionQuick", lends = [0], boxed
+    )]
 pub fn contradiction_quick(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
     m.with_mvar_context(mvar_id, |m| {
         let mut pos_map: HashMap<ExprKey, FVarId> = HashMap::new();
@@ -151,6 +154,7 @@ fn injection_any(
 }
 
 /// `solveOverlap mvarId`: solves the overlap assumptions a splitter's alternative expects.
+#[lean_obj::lean_export("Lean.Meta.Match.solveOverlap", lends = [0], boxed)]
 pub fn solve_overlap(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<()> {
     trace_m(m, MATCH_EQS.get(), |m| {
         let kind = m.get_mvar_decl(mvar_id)?.kind();
@@ -177,7 +181,11 @@ pub fn solve_overlap(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<()> {
 }
 
 /// `solveOverlap.loop mvarId forbidden`.
-fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet<FVarId>) -> R<()> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.solveOverlap.loop",
+    boxed
+)]
+pub fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet<FVarId>) -> R<()> {
     let mut mvar_id = mvar_id;
     let mut forbidden = forbidden;
     loop {
@@ -223,19 +231,6 @@ fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet<FVa
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Match.SolveOverlap.0.Lean.MVarId.contradictionQuick",
-        boxed
-    )]
-    pub fn contradiction_quick(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
-        super::contradiction_quick(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Match.solveOverlap", boxed)]
-    pub fn solve_overlap(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<()> {
-        super::solve_overlap(m, &mvar_id)
-    }
-
     /// `injectionAnyCandidate? type`.
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAnyCandidate?",
@@ -268,17 +263,5 @@ pub mod exports {
             InjectionAnyResult::Failed => L::failed(),
             InjectionAnyResult::Subgoal(f, g) => L::subgoal(f, g),
         })
-    }
-    /// `solveOverlap.loop mvarId forbidden`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.solveOverlap.loop",
-        boxed
-    )]
-    pub fn solve_overlap_loop_e(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        forbidden: TreeSet<FVarId>,
-    ) -> R<()> {
-        super::solve_overlap_loop(m, mvar_id, forbidden)
     }
 }

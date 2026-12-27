@@ -116,9 +116,9 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         defs.push(return_var);
     }
     for x in &l.loop_mut_vars {
-        let defn = crate::meta::basic_misc::exports::get_local_decl_from_user_name(
+        let defn = crate::meta::basic_misc::get_local_decl_from_user_name(
             m.inner_mut(),
-            mut_var_get_id(x),
+            &mut_var_get_id(x),
         )?;
         let v = crate::elab_decl::do_::basic::decl_to_expr(&defn);
         crate::elab::term::term_elab_m::add_term_info_prime(
@@ -137,11 +137,11 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         // It's important we do this as a separate isLevelDefEq check on the decremented level
         // because otherwise (`ensureHasType (mkSort mi.u.succ)`) we are stuck on constraints like
         //   `max (?u+1) (?v+1) =?= ?u+1`
-        let u = crate::meta::dec_level::exports::get_dec_level(
+        let u = crate::meta::dec_level::get_dec_level(
             m.inner_mut(),
-            crate::elab_decl::do_::basic::decl_type(&defn),
+            &crate::elab_decl::do_::basic::decl_type(&defn),
         )?;
-        crate::meta::meta_basic::exports::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
+        crate::meta::meta_basic::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
         defs.push(v);
     }
     if l.info.returns_early() && l.loop_mut_vars.is_empty() {

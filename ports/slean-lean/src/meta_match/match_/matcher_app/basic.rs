@@ -137,6 +137,7 @@ pub fn alt_num_params(ma: &MatcherApp) -> Vec<usize> {
 }
 
 /// `matcherApp.toExpr`.
+#[lean_obj::lean_export("Lean.Meta.MatcherApp.toExpr", lends = [0])]
 pub fn to_expr(ma: &MatcherApp) -> Expr {
     let us = list(ma.matcher_levels().iter().cloned().collect());
     let result = mk_app_n(
@@ -158,11 +159,6 @@ pub mod exports {
         crate::meta_match::match_::matcher_info::exports::alt_num_params(
             ma.to_matcher_info().clone(),
         )
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.MatcherApp.toExpr")]
-    pub fn to_expr(ma: MatcherApp) -> Expr {
-        super::to_expr(&ma)
     }
 }
 

@@ -365,6 +365,7 @@ pub fn apply(
 }
 
 /// `mvar.applyConst c cfg`.
+#[lean_obj::lean_export("Lean.MVarId.applyConst", lends = [0, 1, 2], boxed)]
 pub fn apply_const(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -456,6 +457,7 @@ fn split_go(m: &mut MetaM<'_>, tag: &Name, ty: Expr, goals: &mut Vec<MVarId>) ->
 }
 
 /// `mvarId.exfalso`: the goal `False`.
+#[lean_obj::lean_export("Lean.MVarId.exfalso", lends = [0], boxed)]
 pub fn exfalso(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_EXFALSO.get())?;
@@ -534,6 +536,7 @@ fn observing<T>(
 }
 
 /// `mvarId.iffOfEq`: `iff_of_eq` applied when it gives exactly one goal, else the goal unchanged.
+#[lean_obj::lean_export("Lean.MVarId.iffOfEq", lends = [0], boxed)]
 pub fn iff_of_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     let r = observing(m, |m| {
         let c = Expr::r#const(NAME_IFF_OF_EQ.get().clone(), List::nil());
@@ -553,6 +556,7 @@ fn single_or_failure(m: &mut MetaM<'_>, gs: List<MVarId>) -> MetaResult<Option<M
 }
 
 /// `mvarId.propext`: `propext` applied to an equality of propositions, else the goal unchanged.
+#[lean_obj::lean_export("Lean.MVarId.propext", lends = [0], boxed)]
 pub fn propext(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     let r = observing(m, |m| {
         let tgt = m.with_reducible(|m| get_type_prime(m, mvar_id))?;
@@ -571,6 +575,7 @@ pub fn propext(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
 
 /// `mvarId.proofIrrelHeq`: whether `proof_irrel_heq` closed the goal (without assigning
 /// metavariables: `mkAppM` works at a new depth).
+#[lean_obj::lean_export("Lean.MVarId.proofIrrelHeq", lends = [0], boxed)]
 pub fn proof_irrel_heq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> {
     m.with_mvar_context(mvar_id, |m| {
         let r = observing(m, |m| {
@@ -589,6 +594,7 @@ pub fn proof_irrel_heq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> 
 
 /// `mvarId.subsingletonElim`: whether `Subsingleton.elim` closed the goal (without assigning
 /// metavariables).
+#[lean_obj::lean_export("Lean.MVarId.subsingletonElim", lends = [0], boxed)]
 pub fn subsingleton_elim(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> {
     m.with_mvar_context(mvar_id, |m| {
         let r = observing(m, |m| {
@@ -710,7 +716,7 @@ pub fn throw_apply_error<T>(
                 .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
         },
     );
-    let msg = crate::meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), es);
+    let msg = crate::meta::basic_misc::message_data_of_lazy_m(lazy.into_obj(), es);
     crate::meta::tactic_util::throw_tactic_ex(m, NAME_APPLY.get(), mvar_id, Some(&msg))
 }
 
@@ -784,16 +790,6 @@ pub mod exports {
         super::apply(m, &mvar_id, e, &cfg, term.get().cloned())
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.applyConst", boxed)]
-    pub fn apply_const(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        c: Name,
-        cfg: ApplyConfig,
-    ) -> MetaResult<List<MVarId>> {
-        super::apply_const(m, &mvar_id, &c, &cfg)
-    }
-
     pub fn apply_n(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -812,11 +808,6 @@ pub mod exports {
         super::split_and_core(m, &mvar_id)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.exfalso", boxed)]
-    pub fn exfalso(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::exfalso(m, &mvar_id)
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.nthConstructor", boxed)]
     pub fn nth_constructor(
         m: &mut MetaM<'_>,
@@ -826,25 +817,5 @@ pub mod exports {
         goal: MVarId,
     ) -> MetaResult<List<MVarId>> {
         super::nth_constructor(m, &name, &idx, expected.get(), &goal)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.iffOfEq", boxed)]
-    pub fn iff_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::iff_of_eq(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.propext", boxed)]
-    pub fn propext(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::propext(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.proofIrrelHeq", boxed)]
-    pub fn proof_irrel_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        super::proof_irrel_heq(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.subsingletonElim", boxed)]
-    pub fn subsingleton_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        super::subsingleton_elim(m, &mvar_id)
     }
 }

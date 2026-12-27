@@ -31,12 +31,12 @@ fn s(text: &str) -> MessageData {
 
 /// `MessageData.ofFormat (.text t)`.
 fn text(t: &str) -> MessageData {
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(t)))
+    crate::data::vocab::message::of_format(Format::text(LString::new(t)))
 }
 
 /// `Format.line` as a message.
 fn line() -> MessageData {
-    crate::data::vocab::message::message_of_format(Format::line())
+    crate::data::vocab::message::of_format(Format::line())
 }
 
 pub(crate) fn cat(parts: Vec<MessageData>) -> MessageData {
@@ -100,6 +100,8 @@ pub fn throw_unknown_id<T>(m: &mut CommandM<'_>, id: &Name) -> R<T> {
 }
 
 /// `levelParamsToMessageData levelParams` (private): `.{u, v}`, or nothing.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Print.0.Lean.Elab.Command.levelParamsToMessageData", lends = [0])]
 pub fn level_params_to_message_data(level_params: &List<Name>) -> MessageData {
     let mut it = level_params.iter();
     let Some(u) = it.next() else {
@@ -134,9 +136,7 @@ pub fn mk_header(
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let mut attrs: Vec<MessageData> = Vec::new();
     let e = env(m);
-    match crate::env::reducibility_attrs::get_reducibility_status_core_ex(e.clone(), id.clone())
-        as u8
-    {
+    match crate::env::reducibility_attrs::get_reducibility_status_core(&e, &id) as u8 {
         0 => attrs.push(s("reducible")),
         2 => attrs.push(s("irreducible")),
         3 => attrs.push(s("implicit_reducible")),
@@ -215,6 +215,7 @@ pub fn mk_header(
 }
 
 /// `mkOmittedMsg value?` (private): the value, or `<not imported>`.
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.mkOmittedMsg", lends = [0])]
 pub fn mk_omitted_msg(value_q: &lean_types::Option<Expr>) -> MessageData {
     match value_q.get() {
         Some(e) => of_expr(e),
@@ -256,6 +257,7 @@ pub fn print_def_like(
 }
 
 /// `printQuot id levelParams type` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printQuot", lends = [0, 1, 2], boxed)]
 pub fn print_quot(m: &mut CommandM<'_>, id: &Name, level_params: &List<Name>, ty: &Expr) -> R<()> {
     print_axiom_like(
         m,
@@ -276,6 +278,7 @@ fn safety_of(is_unsafe: bool) -> DefinitionSafety {
 }
 
 /// `printInduct id levelParams numParams type ctors isUnsafe` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printInduct", lends = [0, 1, 2, 3], boxed)]
 pub fn print_induct(
     m: &mut CommandM<'_>,
     id: &Name,
@@ -320,6 +323,7 @@ lean_obj::import! {
 }
 
 /// `printIdCore sigOnly id` (private): the declaration `id` printed by its kind.
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printIdCore", lends = [1], boxed)]
 pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
     // version-diff 4.34..4.35 (V4_35): v4.34 prints recursors in full (`if_lt_4_35!` in
     // print_recursor).
@@ -478,11 +482,13 @@ fn print_id_with(m: &mut CommandM<'_>, id: &Syntax, sig_only: bool) -> R<()> {
 }
 
 /// `printId id` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printId", lends = [0], boxed)]
 pub fn print_id(m: &mut CommandM<'_>, id: &Syntax) -> R<()> {
     print_id_with(m, id, false)
 }
 
 /// `printIdSig id` (private).
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printIdSig", lends = [0], boxed)]
 pub fn print_id_sig(m: &mut CommandM<'_>, id: &Syntax) -> R<()> {
     print_id_with(m, id, true)
 }
@@ -527,6 +533,7 @@ pub fn elab_print_sig(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 }
 
 /// `printAxiomsOf constName` (private): the axioms `constName` depends on, sorted.
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printAxiomsOf", lends = [0], boxed)]
 pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
     let axioms = crate::env::collect_axioms::reported(&env(m), const_name);
     let msg = if axioms.is_empty() {
@@ -569,6 +576,7 @@ pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 }
 
 /// `printEqnsOf constName` (private): the equation theorems of `constName`.
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printEqnsOf", lends = [0], boxed)]
 pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
     let n = const_name.clone();
     let x = lean_obj::closure::Closure::monadic_over::<lean_types::monad::TermFamily, _>(
@@ -618,6 +626,7 @@ fn nat_msg(n: &Nat) -> MessageData {
 }
 
 /// `printRecursor recInfo` (private): the recursor's header, its argument counts and its rules.
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor", lends = [0], boxed)]
 pub fn print_recursor(m: &mut CommandM<'_>, rec_info: &RecursorVal) -> R<()> {
     use lean_types::lean::declaration::{
         ConstantValApi as _, RecursorRuleApi as _, RecursorValApi as _,
@@ -660,6 +669,7 @@ pub fn print_recursor(m: &mut CommandM<'_>, rec_info: &RecursorVal) -> R<()> {
 
 /// `getFieldOrigin structName field` (private): the field's information at the structure that
 /// introduces it (the first parent providing it, recursively).
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.getFieldOrigin", lends = [0, 1], boxed)]
 pub fn get_field_origin(
     m: &mut lean_types::monad::MetaM<'_>,
     struct_name: &Name,
@@ -700,12 +710,6 @@ pub mod entries {
     pub fn throw_unknown_id(m: &mut CommandM<'_>, id: Name) -> R<()> {
         super::throw_unknown_id(m, &id)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Print.0.Lean.Elab.Command.levelParamsToMessageData"
-    )]
-    pub fn level_params_to_message_data(level_params: List<Name>) -> MessageData {
-        super::level_params_to_message_data(&level_params)
-    }
     #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.mkHeader", boxed, repr(x4 = u8))]
     pub fn mk_header(
         m: &mut CommandM<'_>,
@@ -717,10 +721,6 @@ pub mod entries {
         sig: bool,
     ) -> R<MessageData> {
         super::mk_header(m, kind.as_str(), &id, &level_params, &ty, safety, sig)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.mkOmittedMsg")]
-    pub fn mk_omitted_msg(value_q: lean_types::Option<Expr>) -> MessageData {
-        super::mk_omitted_msg(&value_q)
     }
     #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printAxiomLike", boxed, repr(x4 = u8))]
     pub fn print_axiom_like(
@@ -756,42 +756,6 @@ pub mod entries {
             safety,
         )
     }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printQuot", boxed)]
-    pub fn print_quot(m: &mut CommandM<'_>, id: Name, level_params: List<Name>, ty: Expr) -> R<()> {
-        super::print_quot(m, &id, &level_params, &ty)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printInduct", boxed)]
-    pub fn print_induct(
-        m: &mut CommandM<'_>,
-        id: Name,
-        level_params: List<Name>,
-        num_params: Nat,
-        ty: Expr,
-        ctors: &List<Name>,
-        is_unsafe: bool,
-    ) -> R<()> {
-        super::print_induct(m, &id, &level_params, &num_params, &ty, ctors, is_unsafe)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor", boxed)]
-    pub fn print_recursor(m: &mut CommandM<'_>, rec_info: RecursorVal) -> R<()> {
-        super::print_recursor(m, &rec_info)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.getFieldOrigin", boxed)]
-    pub fn get_field_origin(
-        m: &mut lean_types::monad::MetaM<'_>,
-        struct_name: Name,
-        field: Name,
-    ) -> R<lean_types::lean::structure::StructureFieldInfo> {
-        super::get_field_origin(m, &struct_name, &field)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printIdCore", boxed)]
-    pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: Name) -> R<()> {
-        super::print_id_core(m, sig_only, &id)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printId", boxed)]
-    pub fn print_id(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
-        super::print_id(m, &id)
-    }
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.print",
         decl = "Lean.Elab.Command.elabPrint",
@@ -803,10 +767,6 @@ pub mod entries {
     pub fn elab_print(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_print(m, &stx)
     }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printIdSig", boxed)]
-    pub fn print_id_sig(m: &mut CommandM<'_>, id: Syntax) -> R<()> {
-        super::print_id_sig(m, &id)
-    }
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.printSig",
         decl = "Lean.Elab.Command.elabPrintSig",
@@ -815,10 +775,6 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Elab.Command.elabPrintSig", boxed)]
     pub fn elab_print_sig(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         super::elab_print_sig(m, stx)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printAxiomsOf", boxed)]
-    pub fn print_axioms_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
-        super::print_axioms_of(m, &const_name)
     }
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.printAxioms",
@@ -830,23 +786,6 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Elab.Command.elabPrintAxioms", boxed)]
     pub fn elab_print_axioms(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_print_axioms(m, &stx)
-    }
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure", boxed)]
-    pub fn print_structure(
-        m: &mut CommandM<'_>,
-        id: Name,
-        level_params: List<Name>,
-        num_params: Nat,
-        ty: Expr,
-        ctor: Name,
-        is_unsafe: bool,
-    ) -> R<()> {
-        super::print_structure(m, &id, &level_params, &num_params, &ty, &ctor, is_unsafe)
-    }
-    #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printEqnsOf", boxed)]
-    pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: Name) -> R<()> {
-        super::print_eqns_of(m, &const_name)
     }
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.printEqns",
@@ -1001,6 +940,7 @@ fn print_structure_signature(s: Expr) -> lean_obj::closure::Closure {
 /// `printStructure id levelParams numParams type ctor isUnsafe` (private): the structure's
 /// signature, parents, fields (their origins, auto-params and defaults), constructor and field
 /// resolution order.
+#[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure", lends = [0, 1, 2, 3, 4], boxed)]
 pub fn print_structure(
     m: &mut CommandM<'_>,
     id: &Name,
@@ -1012,7 +952,7 @@ pub fn print_structure(
 ) -> R<()> {
     use lean_types::lean::level::{Level, LevelApi as _};
     let e = env(m);
-    let kind = if crate::env::class::is_class(e.clone(), id) {
+    let kind = if crate::env::class::is_class(&e, id) {
         "class"
     } else {
         "structure"
@@ -1070,7 +1010,7 @@ fn print_structure_body(
             msg = cat(vec![
                 msg,
                 s(" "),
-                crate::pp::pretty_printer::entries5::of_format_with_infos_m(sig.into_obj()),
+                crate::pp::pretty_printer::of_format_with_infos_m(sig.into_obj()),
             ]);
             msg = cat(vec![
                 msg,
@@ -1218,7 +1158,7 @@ fn print_structure_body(
                         )? {
                             Some(v) => MessageData::compose(
                                 s(" :="),
-                                crate::data::vocab::message_format::indent_expr_port(v),
+                                crate::data::vocab::message_format::indent_expr(&v),
                             ),
                             None => s(" := <error>"),
                         }
@@ -1258,7 +1198,7 @@ fn print_structure_body(
                 s("constructor:"),
                 indent_d(MessageData::compose(
                     s(ctor_modifier),
-                    crate::pp::pretty_printer::entries5::signature(cname),
+                    crate::pp::pretty_printer::signature(cname),
                 )),
             ]);
             // Resolution order

@@ -241,6 +241,7 @@ fn cnst(n: &Name) -> Expr {
 
 /// `litToCtor e`: a `Nat`, `Int` or `Fin` literal as its constructor application, the proof of
 /// `Fin.mk`'s bound built by hand (`of_decide_eq_true` over `Nat.decLt` and `eagerReflBoolTrue`).
+#[lean_obj::lean_export("Lean.Meta.litToCtor", boxed)]
 pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     let e = m.instantiate_mvars(e);
     if let Some(n) = get_nat_value_q(m, &e)? {
@@ -622,10 +623,6 @@ pub mod exports {
         e: Expr,
     ) -> R<lean_types::Option<lean_types::init::core::Sigma<Nat, lean_obj::Obj>>> {
         Ok(sigma(super::get_bit_vec_value_q(m, &e)?))
-    }
-    #[lean_obj::lean_export("Lean.Meta.litToCtor", boxed)]
-    pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::lit_to_ctor(m, e)
     }
     use super::*;
     type R<T> = MetaResult<T>;

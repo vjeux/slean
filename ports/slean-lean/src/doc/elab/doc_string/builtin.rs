@@ -262,7 +262,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: &Obj) ->
             if let Some(p) = local.get() {
                 let (e, fields) = (p.fst().clone(), p.snd().clone());
                 let ty = ds::lift(m, |t| {
-                    crate::meta::infer_type::exports::infer_type_imp(t.inner_mut(), e.clone())
+                    crate::meta::infer_type::infer_type_imp(t.inner_mut(), e.clone())
                 })?;
                 if fields.is_nil() {
                     let lctx = ds::get_state(m).lctx().clone();
@@ -2730,10 +2730,7 @@ pub fn option(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
                                 let sig = {
                                     let n = const_name.clone();
                                     ds::lift(m, |t| {
-                                        crate::pp::pretty_printer::entries3::pp_signature(
-                                            t.inner_mut(),
-                                            n,
-                                        )
+                                        crate::pp::pretty_printer::pp_signature(t.inner_mut(), n)
                                     })?
                                 };
                                 DocHighlight::r#const(const_name, sig.fmt_().clone())
@@ -3034,15 +3031,13 @@ pub fn assert(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
                 without_err_to_sorry(t, |t| crate::elab::term::term_elab_m::elab_type(t, stx))
             })?
         };
-        let e = ds::lift(m, |t| {
-            crate::meta::whnf::exports::whnf_imp(t.inner_mut(), ty)
-        })?;
+        let e = ds::lift(m, |t| crate::meta::whnf::whnf_imp(t.inner_mut(), ty))?;
         match ds::lift(m, |t| match_eq(t.inner_mut(), e))? {
             Some((lhs, rhs)) => {
                 let eq = {
                     let (l, r) = (lhs.clone(), rhs.clone());
                     ds::lift(m, |t| {
-                        crate::meta::meta_basic::exports::is_expr_def_eq(t.inner_mut(), l, r)
+                        crate::meta::meta_basic::is_expr_def_eq(t.inner_mut(), l, r)
                     })?
                 };
                 if !eq {
@@ -3148,22 +3143,18 @@ pub fn assert_prime(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
             ds::lift(m, |t| {
                 t.inner_mut()
                     .with_transparency(lean_types::init::meta_types::TransparencyMode::All, |mm| {
-                        crate::meta::meta_basic::exports::is_expr_def_eq(mm, l, r)
+                        crate::meta::meta_basic::is_expr_def_eq(mm, l, r)
                     })
             })?
         };
         if !eq {
             let wl = {
                 let l = lhs.clone();
-                ds::lift(m, |t| {
-                    crate::meta::whnf::exports::whnf_imp(t.inner_mut(), l)
-                })?
+                ds::lift(m, |t| crate::meta::whnf::whnf_imp(t.inner_mut(), l))?
             };
             let wr = {
                 let r = rhs.clone();
-                ds::lift(m, |t| {
-                    crate::meta::whnf::exports::whnf_imp(t.inner_mut(), r)
-                })?
+                ds::lift(m, |t| crate::meta::whnf::whnf_imp(t.inner_mut(), r))?
             };
             let rl = {
                 let l = lhs.clone();
@@ -3353,7 +3344,7 @@ pub fn lean_run_command(
     if trim_ascii(output.as_str()).is_empty() {
         return Ok(cmd_state);
     }
-    let out_msg = crate::data::vocab::message::message_of_format(
+    let out_msg = crate::data::vocab::message::of_format(
         lean_types::init::data::format::basic::Format::text(output),
     );
     let tok = first_token_q(stx.clone());
@@ -3416,23 +3407,16 @@ pub fn lean(
                 } else {
                     src_end
                 };
-                let ictx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-                    source,
-                    file_name.clone(),
-                    true,
-                    end_pos,
+                let ictx = crate::parser::safe::extension::mk_input_context(
+                    &source, &file_name, true, &end_pos,
                 );
                 (text, ictx, pos)
             }
             None => {
                 let s = get_string(code);
                 let end = PosRaw::mk(Nat::small(s.as_str().len()));
-                let ictx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-                    s,
-                    file_name.clone(),
-                    true,
-                    end,
-                );
+                let ictx =
+                    crate::parser::safe::extension::mk_input_context(&s, &file_name, true, &end);
                 (ictx.file_map().clone(), ictx, PosRaw::mk(Nat::small(0)))
             }
         };
@@ -3489,7 +3473,7 @@ pub fn lean(
             cmd_state = cmd_state.with_messages(r.snd().snd().clone());
             let act = lean_paps::elab_command(cmd.clone().into_obj());
             cmd_state = lean_run_command(m, act.into_obj(), &cmd, cctx.clone(), cmd_state)?;
-            if crate::parser::safe::entries2::is_terminal_command(cmd) {
+            if crate::parser::safe::module::is_terminal_command(&cmd) {
                 break;
             }
         }
@@ -3793,7 +3777,7 @@ fn validate_option_value(
             .as_obj(),
     )
     .apply1(val.into_obj());
-    let found = crate::data::vocab::message::message_of_format(
+    let found = crate::data::vocab::message::of_format(
         lean_types::init::data::format::basic::Format::from_obj(fmt),
     );
     crate::doc::log::throw_error(
@@ -3808,7 +3792,7 @@ fn validate_option_value(
             s("\nbut the option `"),
             crate::data::vocab::message::message_of_name(option_name),
             s("` expects a value of type"),
-            crate::data::vocab::message_format::indent_expr_port(def_ty),
+            crate::data::vocab::message_format::indent_expr(&def_ty),
         ]),
     )
 }

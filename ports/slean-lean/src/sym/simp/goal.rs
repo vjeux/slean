@@ -23,6 +23,7 @@ names! {
 }
 
 /// `r.toOption`: the new goal, `none` when closed; an error when `simp` made no progress.
+#[lean_obj::lean_export("Lean.Meta.Sym.SimpGoalResult.toOption", lends = [0], boxed)]
 pub fn simp_goal_result_to_option(c: &mut CoreM<'_>, r: &SimpGoalResult) -> Res<LOption<MVarId>> {
     match r.view() {
         SimpGoalResultView::NoProgress => {
@@ -53,6 +54,7 @@ fn is_true(e: &Expr) -> bool {
 
 /// `result.toSimpGoalResult mvarId`: the goal replaced by the simplified one (closed when it
 /// is `True`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.toSimpGoalResult", lends = [0, 1], boxed)]
 pub fn result_to_simp_goal_result(
     s: &mut SymM<'_>,
     result: &SResult,
@@ -66,7 +68,7 @@ pub fn result_to_simp_goal_result(
             proof: h,
             ..
         } => {
-            let mvar_new = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+            let mvar_new = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
                 s.inner_mut(),
                 target2.clone(),
                 decl.user_name().clone(),
@@ -99,25 +101,6 @@ pub fn result_to_simp_goal_result(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `r.toOption`.
-#[lean_obj::lean_export("Lean.Meta.Sym.SimpGoalResult.toOption", boxed)]
-pub fn entry_simp_goal_result_to_option(
-    c: &mut CoreM<'_>,
-    r: SimpGoalResult,
-) -> Res<LOption<MVarId>> {
-    simp_goal_result_to_option(c, &r)
-}
-
-/// `result.toSimpGoalResult mvarId`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.toSimpGoalResult", boxed)]
-pub fn entry_result_to_simp_goal_result(
-    s: &mut SymM<'_>,
-    result: SResult,
-    mvar_id: MVarId,
-) -> Res<SimpGoalResult> {
-    result_to_simp_goal_result(s, &result, &mvar_id)
-}
-
 /// `mvarId.withContext x` in `SymM`: `x` with the goal's local context and local instances.
 fn with_mvar_context_sym<R>(
     s: &mut SymM<'_>,
@@ -135,6 +118,7 @@ fn with_mvar_context_sym<R>(
 
 /// `simpGoal mvarId methods config`: the goal's target simplified by `Sym.simp`: `.closed` when
 /// it becomes `True`, `.goal mvarId'` when it changes, `.noProgress` otherwise.
+#[lean_obj::lean_export("Lean.Meta.Sym.simpGoal", lends = [0, 1], boxed)]
 pub fn simp_goal(
     s: &mut SymM<'_>,
     mvar_id: &MVarId,
@@ -151,6 +135,7 @@ pub fn simp_goal(
 
 /// `simpGoalIgnoringNoProgress mvarId methods config`: `simpGoal`, with `.goal mvarId` when it
 /// makes no progress.
+#[lean_obj::lean_export("Lean.Meta.Sym.simpGoalIgnoringNoProgress", lends = [0, 1], boxed)]
 pub fn simp_goal_ignoring_no_progress(
     s: &mut SymM<'_>,
     mvar_id: &MVarId,
@@ -162,26 +147,4 @@ pub fn simp_goal_ignoring_no_progress(
         SimpGoalResultView::NoProgress => SimpGoalResult::goal(mvar_id.clone()),
         _ => r,
     })
-}
-
-/// `simpGoal mvarId methods config`.
-#[lean_obj::lean_export("Lean.Meta.Sym.simpGoal", boxed)]
-pub fn entry_simp_goal(
-    s: &mut SymM<'_>,
-    mvar_id: MVarId,
-    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
-    config: lean_types::lean::meta::sym::simp::simp_m::Config,
-) -> Res<SimpGoalResult> {
-    simp_goal(s, &mvar_id, &methods, config)
-}
-
-/// `simpGoalIgnoringNoProgress mvarId methods config`.
-#[lean_obj::lean_export("Lean.Meta.Sym.simpGoalIgnoringNoProgress", boxed)]
-pub fn entry_simp_goal_ignoring_no_progress(
-    s: &mut SymM<'_>,
-    mvar_id: MVarId,
-    methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
-    config: lean_types::lean::meta::sym::simp::simp_m::Config,
-) -> Res<SimpGoalResult> {
-    simp_goal_ignoring_no_progress(s, &mvar_id, &methods, config)
 }

@@ -28,7 +28,7 @@ pub fn reduce_proj_and_unfold_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Optio
     if is_same_expr(s, &s2) {
         Ok(Some(f))
     } else {
-        Ok(Some(crate::sym::sym_m::entry_unfold_reducible(m, f)?))
+        Ok(Some(crate::sym::sym_m::unfold_reducible(m, f)?))
     }
 }
 
@@ -142,6 +142,7 @@ fn slean_meta_unfold_definition_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Opti
 }
 
 /// `reduceHead e`: `e` with its head redexes reduced.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceHead", lends = [0], boxed)]
 pub fn reduce_head(s: &mut SymM<'_>, e: &Expr) -> MetaResult<Expr> {
     Ok(reduce_head_q(s, e)?.unwrap_or_else(|| e.clone()))
 }
@@ -164,10 +165,5 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceHead?", boxed)]
     pub fn reduce_head_q(s: &mut SymM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::reduce_head_q(s, &e)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceHead", boxed)]
-    pub fn reduce_head(s: &mut SymM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::reduce_head(s, &e)
     }
 }

@@ -428,7 +428,7 @@ pub fn kda_erase_lam(
     let ext_t = ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let env = m.with_state(|s| s.env().clone());
     let mode = ext_t.ext().to_env_extension().async_mode().clone();
-    let s = scoped::get_state(&Inhabited::mk(inh.clone()), &ext_t, env, &mode);
+    let s = scoped::state_ref(&Inhabited::mk(inh.clone()), &ext_t, &env, &mode);
     let s = extension_state_erase(
         m,
         ExtensionState::from_obj(s),

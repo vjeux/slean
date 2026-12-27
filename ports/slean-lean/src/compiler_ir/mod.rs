@@ -244,6 +244,7 @@ pub(crate) fn recast_ref<A: lean_obj::Value, B: lean_obj::Value>(a: &A) -> &B {
 
 /// `by exact decl_name%`, the tactic block of a `(ref : Name := by exact decl_name%)`
 /// auto-parameter (slean-core's shared constant).
-pub(crate) fn decl_name_auto_param() -> lean_types::init::prelude::Syntax {
+#[lean_obj::lean_export("Lean.registerInitAttr._auto_1", module = "Lean.Compiler.InitAttr")]
+pub fn decl_name_auto_param() -> lean_types::init::prelude::Syntax {
     crate::core::rt::names::decl_name_auto_param()
 }

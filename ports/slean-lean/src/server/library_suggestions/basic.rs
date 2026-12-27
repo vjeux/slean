@@ -330,12 +330,12 @@ pub(super) fn simple_ext_state<T: Value>(
         .async_mode()
         .clone();
     let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(default.into_obj());
-    T::from_obj(crate::env::env_extension::simple_get_state(
+    T::from_obj(crate::env::env_extension::simple_state_ref(
         inh,
         ext,
-        env.clone(),
+        &env,
         &async_mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     ))
 }
 
@@ -398,7 +398,7 @@ pub fn is_denied_premise(
     if crate::env::reducibility_attrs::is_instance_reducible_core(env.clone(), name.clone()) {
         return true;
     }
-    if crate::elab::linter::deprecated::entries::is_deprecated(env.clone(), name.clone()) {
+    if crate::elab::linter::deprecated::is_deprecated(&env, &name) {
         return true;
     }
     let names = denied::<LString>(

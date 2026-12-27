@@ -456,7 +456,7 @@ pub fn mvar_with_context<T>(
     k: impl FnOnce(&mut DoElabM<'_>) -> R<T>,
 ) -> R<T> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(meta(m), mvar_id.clone())?;
+    let decl = crate::meta::meta_basic::mvar_id_get_decl(meta(m), &mvar_id)?;
     with_lctx(m, decl.lctx().clone(), decl.local_instances().clone(), k)
 }
 

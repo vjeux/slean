@@ -252,6 +252,7 @@ fn unit(_: &mut CommandM<'_>) -> R<Obj> {
 }
 
 /// `runLinters stx` (v4.33.1).
+#[lean_obj::lean_export("Lean.Elab.Command.runLinters", boxed)]
 pub fn run_linters(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     profileit(m, "linting", move |m| {
         let stx = stx.clone();
@@ -353,6 +354,7 @@ pub fn run_linters(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 }
 
 /// `runModuleLinters cmds`.
+#[lean_obj::lean_export("Lean.Elab.Command.runModuleLinters", boxed)]
 pub fn run_module_linters(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
     profileit(m, "module linting", move |m| {
         let cmds = cmds.clone();
@@ -575,9 +577,10 @@ pub(crate) fn before_linters(s: &State, from: &(dyn std::any::Any + Send + Sync)
 /// module linters on `cmds` (the module's commands), synchronously when `Elab.async` is off (the
 /// environment kept), else as a snapshot task once the command's info trees and snapshots are
 /// complete.
+#[lean_obj::lean_export("Lean.Elab.Command.runLintersAsync", boxed)]
 pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runLintersAsync";
-    let module = crate::parser::safe::entries2::is_terminal_command(stx.clone()).then_some(cmds);
+    let module = crate::parser::safe::module::is_terminal_command(&stx).then_some(cmds);
     if !elab_async(m)? {
         crate::env::monad_env::without_modifying_env(m, |m| {
             run_linters(m, stx.clone())?;
@@ -654,22 +657,4 @@ pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>
         m,
         snapshot_task(lean_types::Option::some(cancel_tk), task),
     )
-}
-
-/// The entries at their compiled signatures.
-pub mod entries {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Elab.Command.runLinters", boxed)]
-    pub fn run_linters(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
-        super::run_linters(m, stx)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Command.runModuleLinters", boxed)]
-    pub fn run_module_linters(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
-        super::run_module_linters(m, cmds)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Command.runLintersAsync", boxed)]
-    pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
-        super::run_linters_async(m, stx, cmds)
-    }
 }

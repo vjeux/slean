@@ -123,8 +123,8 @@ pub fn nth_constructor(
     goal: &MVarId,
 ) -> R<Vec<MVarId>> {
     m.with_mvar_context(goal, |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(m, goal.clone(), name.clone())?;
-        let ty = crate::meta::tactic_util::exports::get_type_prime(m, goal.clone())?;
+        crate::meta::tactic_util::check_not_assigned(m, &goal, &name)?;
+        let ty = crate::meta::tactic_util::get_type_prime(m, &goal)?;
         let f = ty.get_app_fn().clone();
         let ival = match f.view() {
             ExprView::Const { decl_name, us } => {
@@ -418,7 +418,7 @@ pub fn constr_to_prop(
 pub fn to_cases(m: &mut MetaM<'_>, mvar: &MVarId, shape: &[Shape]) -> R<()> {
     let r = crate::meta::meta_tactic::intro::exports::intro1(m, mvar.clone())?;
     let (h, mvar2) = (r.fst().clone(), r.snd().clone());
-    let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+    let subgoals = crate::tactic::meta::tactic::cases::exports::cases(
         m,
         mvar2,
         h,
@@ -475,7 +475,7 @@ pub fn n_cases_sum(
     if n == 0 {
         return Ok(vec![(h.clone(), mvar.clone())]);
     }
-    let sgs = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+    let sgs = crate::tactic::meta::tactic::cases::exports::cases(
         m,
         mvar.clone(),
         h.clone(),
@@ -532,7 +532,7 @@ pub fn n_cases_prod(
     if n == 0 {
         return Ok((mvar.clone(), vec![h.clone()]));
     }
-    let sgs = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+    let sgs = crate::tactic::meta::tactic::cases::exports::cases(
         m,
         mvar.clone(),
         h.clone(),
@@ -591,7 +591,7 @@ pub fn to_inductive(
     h: &FVarId,
 ) -> R<()> {
     if s.is_empty() {
-        crate::tactic::meta::tactic::cases::exports::mvar_cases(
+        crate::tactic::meta::tactic::cases::exports::cases(
             m,
             mvar.clone(),
             h.clone(),
@@ -614,7 +614,7 @@ pub fn to_inductive(
                         Nat::small(0),
                     ))
                 });
-                let mv3 = crate::meta::meta_tactic::clear::exports::try_clear(m, mv2, last)?;
+                let mv3 = crate::meta::meta_tactic::clear::try_clear(m, &mv2, &last)?;
                 (mv3, fvars)
             }
             Some(e) => {
@@ -636,7 +636,7 @@ pub fn to_inductive(
                 for _ in &fvars2 {
                     let r = crate::meta::meta_tactic::intro::exports::intro1(m, mv4)?;
                     let (fv, mv5) = (r.fst().clone(), r.snd().clone());
-                    let sgs = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+                    let sgs = crate::tactic::meta::tactic::cases::exports::cases(
                         m,
                         mv5,
                         fv,
@@ -680,7 +680,7 @@ pub fn to_inductive(
             let c = crate::core::rt::monad_env::mk_const_with_level_params(m, constr_name)?;
             let e = app_n(c, &args);
             let t = m.infer_type(e.clone())?;
-            let mt = crate::meta::tactic_util::exports::get_type(m, mvar2.clone())?;
+            let mt = crate::meta::tactic_util::get_type(m, &mvar2)?;
             m.is_def_eq(t, mt)?;
             crate::meta::imports::mvar_id_assign(m, mvar2.clone(), e)
         })?;

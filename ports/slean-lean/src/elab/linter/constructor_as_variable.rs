@@ -64,7 +64,7 @@ fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
         // `↑(toString e) : MessageData` is `ofFormat (format _)`
         let msg = {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            crate::data::vocab::message::message_of_format(Format::text(
+            crate::data::vocab::message::of_format(Format::text(
                 slean_init::system::init::system::io_error::to_string(e),
             ))
         };

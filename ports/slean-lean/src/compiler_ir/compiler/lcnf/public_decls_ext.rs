@@ -157,6 +157,7 @@ pub fn decl_set_insert(env: LeanEnvironment, e: &EnvExtension<Obj>, n: Name) -> 
 }
 
 /// `isDeclPublic env declName`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.isDeclPublic", lends = [0], boxed)]
 pub fn is_decl_public(env: &LeanEnvironment, decl_name: &Name) -> bool {
     if !crate::env::environment::header(env).is_module() {
         return true;
@@ -170,27 +171,12 @@ pub fn is_decl_public(env: &LeanEnvironment, decl_name: &Name) -> bool {
 }
 
 /// `setDeclPublic env declName`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.setDeclPublic")]
 pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
     if is_decl_public(&env, &decl_name) {
         return env;
     }
     decl_set_insert(env, &ext(), decl_name)
-}
-
-/// Port entries of `Lean.Compiler.LCNF.PublicDeclsExt`.
-pub mod entries {
-    use super::*;
-
-    /// `isDeclPublic`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isDeclPublic", boxed)]
-    pub fn is_decl_public(env: LeanEnvironment, decl_name: &Name) -> bool {
-        super::is_decl_public(&env, decl_name)
-    }
-    /// `setDeclPublic`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.setDeclPublic")]
-    pub fn set_decl_public(env: LeanEnvironment, decl_name: Name) -> LeanEnvironment {
-        super::set_decl_public(env, decl_name)
-    }
 }
 
 /// `builtin_initialize publicDeclsExt : EnvExtension (List Name × NameSet) ← mkOrderedDeclSetExt`:

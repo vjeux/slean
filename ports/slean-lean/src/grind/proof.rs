@@ -319,12 +319,11 @@ fn mk_hcongr_proof_prime(
     }
     let x_name = crate::env::core_m_ops::mk_fresh_user_name(core(g), X.get().clone())?;
     let f_ty = infer_type(meta(g), f.clone())?;
-    let rhs_args =
-        crate::data::vocab::expr_odb::entries::get_app_args_n(rhs.clone(), Nat::small(num_args));
+    let rhs_args = crate::data::vocab::expr_odb::get_app_args_n(rhs.clone(), Nat::small(num_args));
     let motive = meta(g).with_local_decl(x_name, BinderInfo::Default, f_ty, |m, x| {
         let gx = apps(x.clone(), rhs_args.iter().cloned());
         let body = build::mk_heq(m, lhs.clone(), gx)?;
-        crate::meta::binding::exports::mk_lambda_fvars(
+        crate::meta::binding::mk_lambda_fvars(
             m,
             &LArray::from_vec(vec![x]),
             body,

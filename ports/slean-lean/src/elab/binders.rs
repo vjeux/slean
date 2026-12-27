@@ -227,7 +227,7 @@ fn forall_over(term: Syntax) -> Closure {
         let xs = LArray::<Expr>::cast_ref(&args[0]).clone();
         (|| -> TermResult<Obj> {
             let e = elab_type(m, term.clone())?;
-            let r = crate::meta::binding::exports::mk_forall_fvars(
+            let r = crate::meta::binding::mk_forall_fvars(
                 m.inner_mut(),
                 &xs,
                 e,
@@ -460,7 +460,7 @@ pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<Bind
 )]
 pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermResult<()> {
     use lean_types::lean::expr::{BinderInfo, ExprView};
-    let w = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), r#type)?;
+    let w = crate::meta::whnf::whnf_imp(m.inner_mut(), r#type)?;
     let ExprView::ForallE {
         binder_name,
         binder_type,
@@ -476,7 +476,7 @@ pub fn check_local_instance_parameters(m: &mut TermM<'_>, r#type: Expr) -> TermR
         let msg = MessageData::compose(
             MessageData::compose(
                 text("invalid parametric local instance, parameter with type"),
-                crate::data::vocab::message_format::indent_expr_port(binder_type.clone()),
+                crate::data::vocab::message_format::indent_expr(&binder_type),
             ),
             text(
                 "\ndoes not have forward dependencies, type class resolution cannot use this kind of local instance because it will not be able to infer a value for this parameter.",
@@ -539,7 +539,7 @@ pub fn elab_binder_views_loop(
                 let msg = MessageData::compose(
                     MessageData::compose(
                         text("invalid binder annotation, type is not a class instance"),
-                        crate::data::vocab::message_format::indent_expr_port(r#type.clone()),
+                        crate::data::vocab::message_format::indent_expr(&r#type),
                     ),
                     crate::data::vocab::message::message_note(text(
                         "Use the command `set_option checkBinderAnnotations false` to disable the check",
@@ -646,7 +646,7 @@ pub fn elab_binders_ex(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> Te
     } else {
         elab_binders_aux(m, binders, k)?
     };
-    crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
+    crate::meta::meta_basic::process_postponed(m.inner_mut(), true, true)?;
     Ok(a)
 }
 
@@ -715,7 +715,7 @@ pub fn fun_binders_propagate_expected_type(
             binder_type, body, ..
         } => {
             let d = crate::data::vocab::expr2::cleanup_annotations(binder_type.clone());
-            crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), fvar_type, d)?;
+            crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), fvar_type, d)?;
             let b = slean_leanobj::instantiate::instantiate1(body, fvar);
             Ok(s.with_expected_type_q(LOption::some(b)))
         }
@@ -912,7 +912,7 @@ pub fn elab_let_decl_aux(
                 let lctx = m.inner().ctx().lctx().clone();
                 register_let_type_infos(m, r#type.clone(), type_stx.clone(), nondep, lctx)?;
                 let (r#type, val) = if postpone_value {
-                    let t = crate::meta::binding::exports::mk_forall_fvars(
+                    let t = crate::meta::binding::mk_forall_fvars(
                         m.inner_mut(),
                         &fvars,
                         r#type,
@@ -940,10 +940,10 @@ pub fn elab_let_decl_aux(
                             );
                             crate::data::vocab::local_context::set_type(decl, t).into_obj()
                         });
-                        lctx = crate::data::vocab::local_context::odb_entries::modify_local_decl(
+                        lctx = crate::data::vocab::local_context::modify_local_decl(
                             lctx,
-                            fvar_id_of_expr(fvar),
-                            f.into_obj(),
+                            &fvar_id_of_expr(fvar),
+                            &f.into_obj(),
                         );
                     }
                     let (t2, fv2, vs) = (r#type.clone(), fvars.clone(), val_stx.clone());
@@ -956,7 +956,7 @@ pub fn elab_let_decl_aux(
                             true,
                             LOption::none(),
                         )?;
-                        crate::meta::binding::exports::mk_lambda_fvars(
+                        crate::meta::binding::mk_lambda_fvars(
                             m.inner_mut(),
                             &fv2,
                             val,
@@ -967,7 +967,7 @@ pub fn elab_let_decl_aux(
                             lean_types::lean::expr::BinderInfo::from_repr(1),
                         )
                     })?;
-                    let t = crate::meta::binding::exports::mk_forall_fvars(
+                    let t = crate::meta::binding::mk_forall_fvars(
                         m.inner_mut(),
                         &fvars,
                         r#type,
@@ -1049,7 +1049,7 @@ pub fn elab_let_decl_aux(
                     true,
                     LOption::none(),
                 )?;
-                let v = crate::meta::binding::exports::mk_lambda_fvars(
+                let v = crate::meta::binding::mk_lambda_fvars(
                     m.inner_mut(),
                     &xs,
                     v,
@@ -1059,11 +1059,7 @@ pub fn elab_let_decl_aux(
                     true,
                     lean_types::lean::expr::BinderInfo::from_repr(1),
                 )?;
-                if !crate::meta::meta_basic::exports::is_expr_def_eq(
-                    m.inner_mut(),
-                    val3.clone(),
-                    v,
-                )? {
+                if !crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), val3.clone(), v)? {
                     return crate::core::rt::monad_env::throw_error(
                         m,
                         text("unexpected error when elaborating 'let'"),
@@ -1105,11 +1101,11 @@ fn let_elab_body(
         }
         let v = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, val.clone())?;
         use lean_types::init::meta_types::{Occurrences, OccurrencesApi};
-        let motive_body = crate::meta::kabstract::exports::kabstract(
+        let motive_body = crate::meta::kabstract::kabstract(
             m.inner_mut(),
-            expected_type,
-            v,
-            Occurrences::all(),
+            &expected_type,
+            &v,
+            &Occurrences::all(),
         )?;
         let motive = slean_leanobj::instantiate::instantiate1(&motive_body, x);
         if config.nondep()
@@ -1196,7 +1192,7 @@ fn let_decl_body(
                     &LArray::from_vec(vec![val2.clone(), refl_val]),
                 )
             } else if config2.nondep() {
-                let f = crate::meta::binding::exports::mk_lambda_fvars(
+                let f = crate::meta::binding::mk_lambda_fvars(
                     m.inner_mut(),
                     &xs,
                     body,
@@ -1288,7 +1284,7 @@ pub fn elab_let_fun_decl(
     let kw =
         slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::from_u64(0));
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(
+    let msg = crate::data::vocab::message::of_format(Format::text(LString::new(
         "`let_fun` has been deprecated in favor of `have`",
     )));
     let opt = crate::lean_globals::lean::linter::deprecated::DEPRECATED
@@ -1440,7 +1436,7 @@ pub fn mk_let_config(
             ) {
                 lean_types::init::prelude::TSyntax::from_obj(b.into_obj())
             } else {
-                let h = crate::meta::meta_tactic::intro::exports::mk_fresh_binder_name_for_tactic(
+                let h = crate::meta::meta_tactic::intro::mk_fresh_binder_name_for_tactic(
                     m.inner_mut(),
                     crate::elab::options::name_of(&["h"]),
                 )?;
@@ -1532,7 +1528,7 @@ pub fn check_match_alt_pattern_counts(
             let msg = if max == 0 {
                 cat(vec![
                     text("Cannot define a value of type"),
-                    crate::data::vocab::message_format::indent_expr_port(expected_type),
+                    crate::data::vocab::message_format::indent_expr(&expected_type),
                     text("\nby pattern matching because it is not a function type"),
                 ])
             } else {
@@ -1540,7 +1536,7 @@ pub fn check_match_alt_pattern_counts(
                     text("Too many patterns in match alternative: At most "),
                     num_patterns(max),
                     text(" expected in a definition of type "),
-                    crate::data::vocab::message_format::indent_expr_port(expected_type),
+                    crate::data::vocab::message_format::indent_expr(&expected_type),
                     text("\nbut found "),
                     nat(n_discrs),
                     text(":"),
@@ -2479,7 +2475,7 @@ pub fn elab_fun(
                 LOption::none(),
             )?;
             // `BinderInfo.implicit` = 1 for metavariables.
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 m.inner_mut(),
                 &xs,
                 e,
@@ -2672,8 +2668,8 @@ pub fn precheck_arrow(
     if !is_of_kind(&stx, &mt_term_kind("arrow")) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    crate::elab::quotation::precheck::entries::precheck(m, arg(&stx, 0))?;
-    crate::elab::quotation::precheck::entries::precheck(m, arg(&stx, 2))?;
+    crate::elab::quotation::precheck::precheck(m, &arg(&stx, 0))?;
+    crate::elab::quotation::precheck::precheck(m, &arg(&stx, 2))?;
     Ok(())
 }
 
@@ -2730,7 +2726,7 @@ pub fn precheck_fun(
                 ty,
                 0,
                 move |m, ty, _| {
-                    crate::elab::quotation::precheck::entries::precheck(m, ty.clone())
+                    crate::elab::quotation::precheck::precheck(m, &ty)
                         .map(|()| lean_obj::Obj::boxed(0))
                         .map_err(|e| e.into_obj())
                 },
@@ -2743,7 +2739,7 @@ pub fn precheck_fun(
         body,
         0,
         move |m, body, _| {
-            crate::elab::quotation::precheck::entries::precheck(m, body.clone())
+            crate::elab::quotation::precheck::precheck(m, &body)
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         },
@@ -2797,15 +2793,15 @@ pub fn quote_auto_tactic(
                 true,
             );
             // `toExpr preresolved` (`instToExprList`: `List.toExprAux` over `instToExprPreresolved`).
-            let pre = crate::data::vocab::to_expr::to_expr_entries::list_to_expr_aux(
-                ::lean_obj::retype(
+            let pre = crate::data::vocab::to_expr::instances::list_to_expr_aux(
+                &::lean_obj::retype(
                     crate::lean_globals::lean::to_expr::INST_TO_EXPR_PRERESOLVED
                         .get()
                         .clone(),
                 ),
                 &k[7],
-                k[8].clone(),
-                ::lean_obj::retype(preresolved.clone()),
+                &k[8],
+                &::lean_obj::retype(preresolved.clone()),
             );
             Ok(crate::data::vocab::expr::mk_app4(
                 k[0].clone(),

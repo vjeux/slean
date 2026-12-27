@@ -805,6 +805,7 @@ pub fn eval_mul(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
 }
 
 /// `evalDiv e α a b` (a `Rat` quotient that is `e` itself is `.rfl`).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv", lends = [1, 2, 3], boxed, red_arg(x0 borrowed, x1, x2, x3, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn eval_div(d: &mut DSimpM<'_>, e: &Expr, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DResult> {
     if ty_of(alpha) == Some(Rat) {
         let r = eval_bin(d, &[Rat], alpha, BinOp::Div, a, b)?;
@@ -888,6 +889,7 @@ pub fn eval_xor(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
 
 /// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),
 /// `evalPowInt` for an `Int` one (a `Rat` base), both only up to `maxExponent`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow", lends = [1, 2, 3, 4], boxed, red_arg(x0 borrowed, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn eval_pow(
     d: &mut DSimpM<'_>,
     max_exponent: &Nat,
@@ -936,6 +938,7 @@ pub fn eval_pow(
 }
 
 /// `evalShift left α β a b`, its operation `shift left` (`<<<` or `>>>`).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift", lends = [1, 2, 3, 4], boxed, red_arg(x0, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn eval_shift(
     d: &mut DSimpM<'_>,
     left: bool,
@@ -1101,6 +1104,7 @@ fn args_of<const N: usize>(f: &Expr, args: &[Expr], name: &Name) -> Option<[Expr
 }
 
 /// `evalGround config e`: one operation of a builtin type on literals, evaluated.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.evalGround", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn eval_ground(
     d: &mut DSimpM<'_>,
     config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
@@ -1167,16 +1171,6 @@ pub fn eval_ground(
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `evalGround config e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.evalGround", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_ground(
-    d: &mut DSimpM<'_>,
-    config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
-    e: Expr,
-) -> Res<DResult> {
-    eval_ground(d, config, e)
-}
 
 /// `skipIfUnchanged e result`.
 #[lean_obj::lean_export(
@@ -1278,34 +1272,3 @@ entry2!(
     entry_eval_int_bdiv,
     eval_int_bdiv
 );
-/// `evalDiv e α a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv", boxed, red_arg(x0 borrowed, x1, x2, x3, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_div(d: &mut DSimpM<'_>, e: &Expr, alpha: Expr, a: Expr, b: Expr) -> Res<DResult> {
-    eval_div(d, e, &alpha, &a, &b)
-}
-
-/// `evalPow maxExponent α β a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow", boxed, red_arg(x0 borrowed, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_pow(
-    d: &mut DSimpM<'_>,
-    max_exponent: &Nat,
-    alpha: Expr,
-    beta: Expr,
-    a: Expr,
-    b: Expr,
-) -> Res<DResult> {
-    eval_pow(d, max_exponent, &alpha, &beta, &a, &b)
-}
-
-/// `evalShift left α β a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift", boxed, red_arg(x0, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_shift(
-    d: &mut DSimpM<'_>,
-    left: bool,
-    alpha: Expr,
-    beta: Expr,
-    a: Expr,
-    b: Expr,
-) -> Res<DResult> {
-    eval_shift(d, left, &alpha, &beta, &a, &b)
-}

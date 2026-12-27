@@ -54,21 +54,14 @@ pub fn init_fn_imports_loaded_ref()
 }
 
 /// The empty persistent hash map (an entries node of nulls).
-fn empty_persistent_hash_map_ref()
--> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    mk_ref(slean_rt::containers::phash_map::raw::mk_empty_entries())
-}
-
-/// `builtin_initialize requestHandlers : IO.Ref (PersistentHashMap String RequestHandler) ←
-/// IO.mkRef {}` (src/Lean/Server/Requests.lean:292).
 #[lean_obj::lean_export(
     "_private.Lean.Server.Requests.0.Lean.Server.initFn._@.Lean.Server.Requests.3846811639._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_request_handlers() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
-{
-    empty_persistent_hash_map_ref()
+pub fn empty_persistent_hash_map_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    mk_ref(slean_rt::containers::phash_map::raw::mk_empty_entries())
 }
 
 /// `builtin_initialize statefulRequestHandlers : IO.Ref (PersistentHashMap String

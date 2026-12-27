@@ -83,7 +83,7 @@ pub(crate) fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
         ExprView::App { r#fn, arg } => {
             let f = norm_expr_go_app(s, r#fn, translator);
             let a = norm_expr_go(s, arg, translator);
-            crate::data::vocab::expr2::head_beta(e.update_app(f, a))
+            crate::data::vocab::expr2::head_beta(&e.update_app(f, a))
         }
         ExprView::Mdata { expr, .. } => e.update_mdata(norm_expr_go(s, expr, translator)),
         ExprView::Proj { r#struct, .. } => e.update_proj(norm_expr_go(s, r#struct, translator)),
@@ -646,7 +646,7 @@ impl<'a> TraceM<'a> for CompilerTrace<'_, 'a> {
     fn add_message_context(&mut self, msg: MessageData) -> Result<MessageData, Exception> {
         let env = self.0.inner().with_state(|s| s.env().clone());
         let pu = get_purity(self.0);
-        let lctx = crate::compiler::lcnf::l_ctx::entries::to_local_context(
+        let lctx = crate::compiler::lcnf::l_ctx::to_local_context(
             &crate::compiler::lcnf::lctx_store::lctx(self.0),
             pu,
         );

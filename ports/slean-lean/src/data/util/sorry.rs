@@ -9,7 +9,8 @@ use slean_base::hash::table::FxHashSet as HashSet;
 
 /// `e.isAppOf ``sorryAx` (`e.getAppFn.isConstOf`), read in place: the searches below test it on
 /// every subterm.
-fn is_sorry_app(e: &Expr) -> bool {
+#[lean_obj::lean_export("Lean.Expr.isSorry", boxed)]
+pub fn is_sorry(e: &Expr) -> bool {
     let mut f = e;
     while let ExprView::App { r#fn, .. } = f.view() {
         f = r#fn;
@@ -19,22 +20,17 @@ fn is_sorry_app(e: &Expr) -> bool {
 
 /// `sorryAx _ b ..` with `b` the constant `c`.
 fn is_sorry_with(e: &Expr, c: &'static lean_obj::LeanLazy<Name>) -> bool {
-    if !is_sorry_app(e) {
+    if !is_sorry(e) {
         return false;
     }
     let n = crate::data::vocab::expr::get_app_num_args(e);
     n >= Nat::from_u64(2)
         && crate::data::vocab::expr::is_const_of(
-            &crate::data::vocab::expr_odb::more_entries::get_arg_bang(e, &Nat::from_u64(1), &n),
+            &crate::data::vocab::expr_odb::get_arg_bang(e, &Nat::from_u64(1), &n),
             c.get(),
         )
 }
 
-/// `Expr.isSorry e`.
-#[lean_obj::lean_export("Lean.Expr.isSorry", boxed)]
-pub fn is_sorry(e: &Expr) -> bool {
-    is_sorry_app(e)
-}
 /// `Expr.isSyntheticSorry e`.
 #[lean_obj::lean_export("Lean.Expr.isSyntheticSorry", boxed)]
 pub fn is_synthetic_sorry(e: &Expr) -> bool {
@@ -73,7 +69,7 @@ fn any_sorry_with(e: &Expr, c: &'static lean_obj::LeanLazy<Name>) -> bool {
         match v {
             ExprView::App { r#fn, arg } => {
                 // the spine's head, read once from its top
-                let sorry_head = head_is_sorry.unwrap_or_else(|| is_sorry_app(e));
+                let sorry_head = head_is_sorry.unwrap_or_else(|| is_sorry(e));
                 if sorry_head && is_sorry_with(e, c) {
                     return true;
                 }

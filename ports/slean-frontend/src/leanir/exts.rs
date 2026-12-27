@@ -166,7 +166,7 @@ pub(crate) fn add_extern_sigs(env: Environment, mod_idx: &Nat) -> Environment {
         );
     }
     for d in &decls {
-        env = slean_lean::compiler_ir::compiler::lcnf::public_decls_ext::entries::set_decl_public(
+        env = slean_lean::compiler_ir::compiler::lcnf::public_decls_ext::set_decl_public(
             env,
             d.name().clone(),
         );

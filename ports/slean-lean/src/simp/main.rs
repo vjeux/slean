@@ -162,6 +162,7 @@ fn is_false(e: &Expr) -> bool {
 
 /// `applySimpResultToTarget mvarId target r`: the goal with its target replaced by `r.expr`,
 /// through `r.proof?` or definitionally, or the goal itself when nothing changed.
+#[lean_obj::lean_export("Lean.Meta.applySimpResultToTarget", lends = [2], boxed)]
 pub fn apply_simp_result_to_target(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -169,17 +170,17 @@ pub fn apply_simp_result_to_target(
     r: &SimpResult,
 ) -> R<MVarId> {
     match r.proof_q().get() {
-        Some(proof) => crate::meta::meta_tactic::replace::exports::replace_target_eq(
+        Some(proof) => crate::meta::meta_tactic::replace::replace_target_eq(
             m,
-            mvar_id,
+            &mvar_id,
             r.expr().clone(),
             proof.clone(),
         ),
         None => {
             if target != r.expr() {
-                crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
+                crate::meta::meta_tactic::replace::replace_target_def_eq(
                     m,
-                    mvar_id,
+                    &mvar_id,
                     r.expr().clone(),
                 )
             } else {
@@ -284,14 +285,9 @@ pub fn apply_simp_result_to_local_decl_core(
     let decl = crate::meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
     if *decl.type_() != type_new {
         let user_name = crate::data::vocab::local_context::user_name(&decl);
-        let mvar_id = crate::meta::meta_tactic::assert::exports::assert(
-            m, mvar_id, user_name, type_new, value,
-        )?;
-        let mvar_id = crate::meta::meta_tactic::clear::exports::try_clear(
-            m,
-            mvar_id,
-            decl.fvar_id().clone(),
-        )?;
+        let mvar_id =
+            crate::meta::meta_tactic::assert::assert(m, &mvar_id, user_name, type_new, value)?;
+        let mvar_id = crate::meta::meta_tactic::clear::try_clear(m, &mvar_id, &decl.fvar_id())?;
         let p = crate::meta::meta_tactic::intro::exports::intro1p(m, mvar_id)?;
         use lean_types::ProdApi as _;
         Ok(Some((p.fst().clone(), p.snd().clone())))
@@ -311,10 +307,10 @@ pub fn apply_simp_result_to_local_decl(
     may_close_goal: bool,
 ) -> R<Option<(FVarId, MVarId)>> {
     if r.proof_q().get().is_none() {
-        let mvar_id = crate::meta::meta_tactic::replace::exports::replace_local_decl_def_eq(
+        let mvar_id = crate::meta::meta_tactic::replace::replace_local_decl_def_eq(
             m,
-            mvar_id,
-            fvar_id.clone(),
+            &mvar_id,
+            &fvar_id,
             r.expr().clone(),
         )?;
         if may_close_goal && is_false(r.expr()) {
@@ -600,11 +596,7 @@ pub fn simp_target(
     stats: Stats,
 ) -> R<(Option<MVarId>, Stats)> {
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(
-            m,
-            mvar_id.clone(),
-            N_SIMP_TACTIC.get().clone(),
-        )?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &N_SIMP_TACTIC.get())?;
         simp_target_core(
             m,
             mvar_id,
@@ -649,11 +641,7 @@ pub fn simp_local_decl(
 ) -> R<(Option<(FVarId, MVarId)>, Stats)> {
     use crate::meta::basic::LocalDeclExt as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(
-            m,
-            mvar_id.clone(),
-            N_SIMP_TACTIC.get().clone(),
-        )?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &N_SIMP_TACTIC.get())?;
         let decl = crate::meta::imports::fvar_id_get_decl(m, fvar_id.clone())?;
         let ty = m.instantiate_mvars(decl.type_().clone());
         let (r, stats) = meta_simp_step(
@@ -691,11 +679,7 @@ pub fn simp_goal(
     use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(
-            m,
-            mvar_id.clone(),
-            N_SIMP_TACTIC.get().clone(),
-        )?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &N_SIMP_TACTIC.get())?;
         let mut mvar_id_new = mvar_id.clone();
         let mut to_assert: Vec<lean_types::lean::meta::tactic::assert::Hypothesis> = Vec::new();
         let mut replaced: Vec<FVarId> = Vec::new();
@@ -752,13 +736,12 @@ pub fn simp_goal(
                         crate::meta::imports::mvar_id_assign(m, mvar_id_new, pf)?;
                         return Ok((None, stats));
                     }
-                    mvar_id_new =
-                        crate::meta::meta_tactic::replace::exports::replace_local_decl_def_eq(
-                            m,
-                            mvar_id_new,
-                            fvar_id.clone(),
-                            r.expr().clone(),
-                        )?;
+                    mvar_id_new = crate::meta::meta_tactic::replace::replace_local_decl_def_eq(
+                        m,
+                        &mvar_id_new,
+                        &fvar_id,
+                        r.expr().clone(),
+                    )?;
                     replaced.push(fvar_id.clone());
                 }
             }
@@ -875,11 +858,7 @@ pub fn dsimp_goal(
     use lean_types::init::meta_types::SimpConfigApi as _;
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     m.with_mvar_context(&mvar_id.clone(), |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(
-            m,
-            mvar_id.clone(),
-            N_SIMP_TACTIC.get().clone(),
-        )?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &N_SIMP_TACTIC.get())?;
         let mut mvar_id_new = mvar_id.clone();
         let mut stats = stats;
         for fvar_id in fvar_ids_to_simp.iter() {
@@ -903,13 +882,12 @@ pub fn dsimp_goal(
                 return Ok((None, stats));
             }
             if type_new != ty {
-                mvar_id_new =
-                    crate::meta::meta_tactic::replace::exports::replace_local_decl_def_eq(
-                        m,
-                        mvar_id_new,
-                        fvar_id.clone(),
-                        type_new,
-                    )?;
+                mvar_id_new = crate::meta::meta_tactic::replace::replace_local_decl_def_eq(
+                    m,
+                    &mvar_id_new,
+                    &fvar_id,
+                    type_new,
+                )?;
             }
         }
         if simplify_target {
@@ -948,9 +926,9 @@ pub fn dsimp_goal(
                 }
             }
             if target != target_new {
-                mvar_id_new = crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
+                mvar_id_new = crate::meta::meta_tactic::replace::replace_target_def_eq(
                     m,
-                    mvar_id_new,
+                    &mvar_id_new,
                     target_new,
                 )?;
             }
@@ -1195,15 +1173,6 @@ pub mod exports {
         o: Option<(FVarId, MVarId)>,
     ) -> lean_types::Option<lean_types::Prod<FVarId, MVarId>> {
         lean_types::Option::from_option(o.map(|(a, b)| lean_types::Prod::new(a, b)))
-    }
-    #[lean_obj::lean_export("Lean.Meta.applySimpResultToTarget", boxed)]
-    pub fn apply_simp_result_to_target(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        target: &Expr,
-        r: SimpResult,
-    ) -> R<MVarId> {
-        super::apply_simp_result_to_target(m, mvar_id, target, &r)
     }
     #[lean_obj::lean_export("Lean.Meta.applySimpResultToLocalDecl", boxed)]
     pub fn apply_simp_result_to_local_decl(

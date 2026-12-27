@@ -216,7 +216,7 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
             crate::data::vocab::message_format::string_to_message_data_port(
                 lean_obj::LString::new("failed to compile expression, it contains metavariables"),
             ),
-            crate::data::vocab::message_format::indent_expr_port(wi_expr.clone()),
+            crate::data::vocab::message_format::indent_expr(&wi_expr),
         );
         return crate::elab::log::throw_error(m, msg);
     }

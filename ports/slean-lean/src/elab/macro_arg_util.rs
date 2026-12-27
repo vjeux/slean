@@ -176,7 +176,7 @@ fn io_to_exception<'a>(
     move |e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         use lean_types::lean::elab::command::ContextApi as _;
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
+        let msg = crate::data::vocab::message::of_format(Format::text(
             slean_init::system::init::system::io_error::to_string(e),
         ));
         Exception::error(m.ctx().r#ref().clone(), msg)

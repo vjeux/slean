@@ -138,7 +138,7 @@ fn explanation(lhs: Expr, rhs: Expr) -> MessageData {
             .map_err(|e| e.into_obj())
         },
     );
-    crate::meta::basic_misc::exports::message_data_of_lazy_m(f.into_obj(), es)
+    crate::meta::basic_misc::message_data_of_lazy_m(f.into_obj(), es)
 }
 
 /// `validateDefEqAttr declName`: `declName`'s type must be an equality whose sides are

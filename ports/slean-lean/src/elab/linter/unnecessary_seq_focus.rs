@@ -25,16 +25,10 @@ type R<T> = Result<T, Exception>;
 
 /// `getLinterOptions` at `CommandElabM`.
 fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
-    let act = crate::elab::linter::init::generic_entries::get_linter_options(
-        crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
-            .get()
-            .clone(),
-        crate::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
-            .get()
-            .clone(),
-        crate::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
-            .get()
-            .clone(),
+    let act = crate::elab::linter::init::get_linter_options_generic(
+        &crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M.get(),
+        &crate::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get(),
+        &crate::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M.get(),
     );
     run_command_action(m, act)
 }
@@ -54,7 +48,7 @@ fn get_info_trees(m: &mut CommandM<'_>) -> R<PersistentArray<InfoTree>> {
 
 /// `logLintIf linterOption stx msg` at `CommandElabM`.
 fn log_lint_if(m: &mut CommandM<'_>, opt: Obj, stx: Syntax, msg: MessageData) -> R<Obj> {
-    let act = crate::elab::linter::init::generic_entries::log_lint_if(
+    let act = crate::elab::linter::init::log_lint_if_generic(
         crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
             .get()
             .clone(),
@@ -106,6 +100,7 @@ pub fn add_builtin_multigoal_kinds(ks: &[Name]) {
 }
 
 /// `isMultigoalKind k`.
+#[lean_obj::lean_export("Lean.Linter.Extra.UnnecessarySeqFocus.isMultigoalKind", world, boxed)]
 pub fn is_multigoal_kind(k: &Name) -> bool {
     kinds_ref()
         .get()
@@ -121,6 +116,7 @@ fn conv_seq_focus() -> Name {
 }
 
 /// `isSeqFocus k`: a `<;>` node of the `tactic` or `conv` category.
+#[lean_obj::lean_export("Lean.Linter.Extra.UnnecessarySeqFocus.isSeqFocus", boxed)]
 pub fn is_seq_focus(k: &Name) -> bool {
     *k == tactic_seq_focus() || *k == conv_seq_focus()
 }
@@ -317,16 +313,6 @@ pub mod entries {
     ) -> Result<(), lean_types::init::system::io_error::Error> {
         super::add_builtin_multigoal_kinds(&ks.iter().cloned().collect::<Vec<_>>());
         Ok(())
-    }
-    /// `isMultigoalKind` (BaseIO).
-    #[lean_obj::lean_export("Lean.Linter.Extra.UnnecessarySeqFocus.isMultigoalKind", world, boxed)]
-    pub fn is_multigoal_kind(k: &Name) -> bool {
-        super::is_multigoal_kind(k)
-    }
-    /// `isSeqFocus`.
-    #[lean_obj::lean_export("Lean.Linter.Extra.UnnecessarySeqFocus.isSeqFocus", boxed)]
-    pub fn is_seq_focus(k: &Name) -> bool {
-        super::is_seq_focus(k)
     }
     /// `unnecessarySeqFocusLinter._lam_1` (the linter body under `withSetOptionIn`).
     #[lean_obj::lean_export(

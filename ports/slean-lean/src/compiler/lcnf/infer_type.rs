@@ -64,7 +64,7 @@ fn impure_unimplemented(decl: &str, line: u64) -> Expr {
 }
 
 fn head_beta(e: Expr) -> Expr {
-    crate::data::vocab::expr2::head_beta(e)
+    crate::data::vocab::expr2::head_beta(&e)
 }
 
 fn lctx_find(
@@ -80,9 +80,7 @@ fn lctx_find(
 fn get_binder_name(m: &mut CompilerM<'_>, lctx: &LocalContext, fvar_id: &FVarId) -> Res<Name> {
     match lctx_find(lctx, fvar_id) {
         Some(d) => Ok(crate::data::vocab::local_context::user_name(&d)),
-        None => {
-            crate::compiler::lcnf::compiler_m_ports::entries::get_binder_name(m, fvar_id.clone())
-        }
+        None => crate::compiler::lcnf::compiler_m_ports::get_binder_name(m, &fvar_id),
     }
 }
 
@@ -360,7 +358,7 @@ pub(crate) fn infer_proj_type_of(
             crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                 "invalid projection",
             )),
-            crate::data::vocab::message_format::indent_expr_port(p),
+            crate::data::vocab::message_format::indent_expr(&p),
         );
         match crate::compiler::lcnf::compiler_m::throw_error::<()>(m, msg) {
             Err(e) => e,
@@ -915,6 +913,10 @@ pub mod entries {
         Ok(result_type)
     }
     /// `isErasedCompatible`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.isErasedCompatible.go",
+        boxed
+    )]
     pub fn is_erased_compatible(
         m: &mut CompilerM<'_>,
         ty: Expr,
@@ -922,18 +924,6 @@ pub mod entries {
     ) -> Res<bool> {
         use lean_types::BoxedApi as _;
         super::is_erased_compatible(m, &ty, pred_vars.iter().map(|b| b.get()).collect())
-    }
-    /// `isErasedCompatible.go type predVars` (the same walk).
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.InferType.0.Lean.Compiler.LCNF.isErasedCompatible.go",
-        boxed
-    )]
-    pub fn is_erased_compatible_go(
-        m: &mut CompilerM<'_>,
-        ty: Expr,
-        pred_vars: LArray<lean_types::Boxed<bool>>,
-    ) -> Res<bool> {
-        is_erased_compatible(m, ty, pred_vars)
     }
 }
 

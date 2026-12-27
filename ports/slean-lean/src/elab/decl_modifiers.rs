@@ -549,7 +549,7 @@ pub fn term_log_lint_if(
     let core = m.inner().inner();
     let opts = core.ctx().to_cold().options().clone();
     let o = crate::elab::log::linter_options_of(core.env(), opts);
-    if crate::elab::linter::entries::get_linter_value(opt, &o) {
+    if crate::elab::linter::init::get_linter_value(opt, &o) {
         crate::core::rt::log::log_warning_at(
             m,
             stx,

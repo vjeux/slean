@@ -169,7 +169,7 @@ pub fn has_macro_scopes(n: &Name) -> bool {
 
 /// `f.betaRev revArgs` (`useZeta := false`, `preserveMData := false`).
 pub fn beta_rev(f: Expr, rev_args: &[Expr]) -> Expr {
-    crate::data::vocab::expr2::beta_rev(f, &LArray::from_vec(rev_args.to_vec()), false, false)
+    crate::data::vocab::expr2::beta_rev(&f, &LArray::from_vec(rev_args.to_vec()), false, false)
 }
 
 /// `f.beta args`.

@@ -65,9 +65,9 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
                 m,
                 |m| {
                     m.with_new_mctx_depth(false, |m| -> MetaResult<()> {
-                        let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
+                        let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(
                             m,
-                            decl_name.clone(),
+                            &decl_name,
                         )?;
                         let c_ty = m.infer_type(c)?;
                         let r = m.with_transparency(TransparencyMode::Default, |m| {
@@ -85,9 +85,9 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
                         }
                         Ok(())
                     })?;
-                    let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
+                    let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(
                         m,
-                        decl_name.clone(),
+                        &decl_name,
                     )?;
                     let cfg = ApplyConfig::mk(ApplyNewGoals::All, true, false, true);
                     apply(m, goal, c, &cfg, None).map(Some)
@@ -441,7 +441,7 @@ pub fn mk_ext_type(
             let mut xs: Vec<Expr> = params.to_vec();
             xs.push(x);
             xs.push(y);
-            crate::meta::binding::exports::mk_forall_fvars(
+            crate::meta::binding::mk_forall_fvars(
                 m,
                 &LArray::from_vec(xs),
                 ty,
@@ -559,7 +559,7 @@ pub fn mk_ext_iff_type(
             let prefix = LArray::from_vec(args[..start_idx].to_vec());
             let body = crate::data::vocab::expr3::mk_iff(ty.clone(), conj);
             m.with_lctx(lctx, move |m| {
-                crate::meta::binding::exports::mk_forall_fvars(m, &prefix, body, false, true, true, lean_types::lean::expr::BinderInfo::from_repr(1))
+                crate::meta::binding::mk_forall_fvars(m, &prefix, body, false, true, true, lean_types::lean::expr::BinderInfo::from_repr(1))
             })
         })
     })

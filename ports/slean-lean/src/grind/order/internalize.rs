@@ -330,9 +330,9 @@ pub fn internalize_cnstr(
         && let Some(h) = c.h_q().get()
     {
         // `check h` (`transparency := .all`, `TransparencyMode.all` = 0).
-        crate::meta::check::exports::check(
+        crate::meta::check::check(
             meta(m.inner_mut()),
-            h.clone(),
+            &h,
             lean_types::init::meta_types::TransparencyMode::from_repr(0),
         )?;
     }

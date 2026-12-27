@@ -56,7 +56,7 @@ pub fn delta_q(
         )?;
         let rev_args = crate::data::vocab::expr::get_app_rev_args(e.clone());
         Ok(Some(crate::data::vocab::expr2::beta_rev(
-            fv, &rev_args, true, false,
+            &fv, &rev_args, true, false,
         )))
     } else {
         Ok(None)

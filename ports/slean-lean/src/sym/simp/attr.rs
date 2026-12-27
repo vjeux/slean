@@ -227,6 +227,7 @@ pub fn entry_mk_sym_simp_attr(
 
 /// `registerSymSimpAttr attrName attrDescr ref`: the set's extension (`mkSymSimpExt`), its
 /// attribute (`mkSymSimpAttr`), and the extension recorded under the attribute's name.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.registerSymSimpAttr", io, boxed)]
 pub fn register_sym_simp_attr(
     attr_name: Name,
     attr_descr: lean_obj::LString,
@@ -245,14 +246,4 @@ pub fn register_sym_simp_attr(
     let _ =
         lean_types::externs::init::system::st::r_ref_put_(cell, map.insert(attr_name, ext.clone()));
     Ok(ext)
-}
-
-/// `registerSymSimpAttr attrName attrDescr ref`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.registerSymSimpAttr", io, boxed)]
-pub fn entry_register_sym_simp_attr(
-    attr_name: Name,
-    attr_descr: lean_obj::LString,
-    r: Name,
-) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    register_sym_simp_attr(attr_name, attr_descr, r)
 }

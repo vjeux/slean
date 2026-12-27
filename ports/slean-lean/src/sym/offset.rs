@@ -20,6 +20,7 @@ names! {
 }
 
 /// `Offset.inc o k'`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Offset.inc", lends = [0], boxed)]
 pub fn inc(o: &Offset, k: &Nat) -> Offset {
     match o.view() {
         OffsetView::Num { k: k0 } => Offset::num(k0.add(k)),
@@ -61,6 +62,7 @@ pub fn is_offset_opt2(decl_name: &Name, p: &Expr) -> Option<Offset> {
 }
 
 /// `isOffset e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset", lends = [0], boxed)]
 pub fn is_offset(e: &Expr) -> bool {
     let (head, args) = spine(e);
     if app_of(&head, &args, NAT_SUCC.get(), 1).is_some() {
@@ -79,11 +81,13 @@ pub fn is_offset(e: &Expr) -> bool {
 }
 
 /// `isOffset' declName p`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset'", lends = [1], boxed)]
 pub fn is_offset2(decl_name: &Name, p: &Expr) -> bool {
     is_succ_or_add(decl_name) && is_offset(p)
 }
 
 /// `toOffset e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.toOffset", lends = [0])]
 pub fn to_offset(e: &Expr) -> Offset {
     let (head, args) = spine(e);
     if let Some([a]) = app_of(&head, &args, NAT_SUCC.get(), 1) {
@@ -107,11 +111,6 @@ pub fn to_offset(e: &Expr) -> Offset {
 // ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value, and the
 // results whose Lean type the generator leaves as `Obj`.
 
-#[lean_obj::lean_export("Lean.Meta.Sym.Offset.inc", boxed)]
-pub fn entry_inc(o: Offset, k: &Nat) -> Offset {
-    inc(&o, k)
-}
-
 #[lean_obj::lean_export("Lean.Meta.Sym.isOffset?")]
 pub fn entry_is_offset_opt(e: Expr) -> Obj {
     LOption::from_option(is_offset_opt(&e)).into_obj()
@@ -120,19 +119,4 @@ pub fn entry_is_offset_opt(e: Expr) -> Obj {
 #[lean_obj::lean_export("Lean.Meta.Sym.isOffset?'", boxed)]
 pub fn entry_is_offset_opt2(decl_name: &Name, p: Expr) -> Obj {
     LOption::from_option(is_offset_opt2(decl_name, &p)).into_obj()
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.isOffset", boxed)]
-pub fn entry_is_offset(e: Expr) -> bool {
-    is_offset(&e)
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.isOffset'", boxed)]
-pub fn entry_is_offset2(decl_name: &Name, p: Expr) -> bool {
-    is_offset2(decl_name, &p)
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.toOffset")]
-pub fn entry_to_offset(e: Expr) -> Offset {
-    to_offset(&e)
 }

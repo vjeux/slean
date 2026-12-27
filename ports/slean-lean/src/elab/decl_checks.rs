@@ -60,9 +60,9 @@ fn check_not_already_declared_body<'a, H: TraceM<'a>>(
     }
     let private = crate::core::modifiers::mk_private_name(env, decl_name.clone());
     if crate::env::resolve_name::is_reserved_name(
-        env.clone(),
-        crate::core::private_name::private_to_user_name(decl_name.clone()),
-    ) || crate::env::resolve_name::is_reserved_name(env.clone(), private.clone())
+        &env,
+        &crate::core::private_name::private_to_user_name(decl_name.clone()),
+    ) || crate::env::resolve_name::is_reserved_name(&env, &private)
     {
         let msg = crate::m!("`", of_const_name(decl_name, false), "` is a reserved name");
         return throw_error(h, msg);

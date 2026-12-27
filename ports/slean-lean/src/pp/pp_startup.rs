@@ -12,7 +12,12 @@ use lean_types::init::system::io_error::Error as IoError;
 
 /// `IO.mkRef {}` for a `NameMap`: a fresh reference holding the empty tree map
 /// (`Std.DTreeMap.Internal.Impl.leaf`, the scalar constructor 1).
-fn mk_empty_name_map_ref() -> Result<Obj, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.initFn._@.Lean.PrettyPrinter.Formatter.4236035296._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn mk_empty_name_map_ref() -> Result<Obj, IoError> {
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(1))
         .as_obj()
         .clone())
@@ -64,17 +69,6 @@ pub fn init_fn_trace_parenthesizer_2865724961() -> Result<Obj, IoError> {
             2,
         ),
     )
-}
-
-/// Formatter.lean:585, `builtin_initialize formatterAliasesRef : IO.Ref (NameMap
-/// FormatterAliasValue) ← IO.mkRef {}`: its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.initFn._@.Lean.PrettyPrinter.Formatter.4236035296._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_formatter_aliases_ref() -> Result<Obj, IoError> {
-    mk_empty_name_map_ref()
 }
 
 /// Parenthesizer.lean:581, `builtin_initialize parenthesizerAliasesRef : IO.Ref (NameMap

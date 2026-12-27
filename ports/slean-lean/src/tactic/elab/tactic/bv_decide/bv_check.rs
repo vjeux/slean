@@ -16,6 +16,7 @@ use lean_types::monad::{MetaM, TacticM, TermM};
 use lean_types::prelude::*;
 
 /// `BVCheck.getSrcDir`: the directory of the file being elaborated.
+#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.getSrcDir", boxed)]
 pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let file_name = m.inner().inner().ctx().to_cold().file_name().clone();
@@ -41,6 +42,7 @@ pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
 
 /// `BVCheck.mkContext lratPath cfg`: the tactic context with the LRAT path relative to the file's
 /// directory.
+#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.mkContext", boxed)]
 pub fn mk_context(
     m: &mut TermM<'_>,
     lrat_path: FilePath,
@@ -51,6 +53,7 @@ pub fn mk_context(
 }
 
 /// `BVCheck.bvCheck g ctx`: `discard <| closeWithBVReflection g (lratChecker ctx)`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck", lends = [0, 1], boxed)]
 pub fn bv_check(m: &mut MetaM<'_>, g: &MVarId, ctx: &TacticContext) -> TacticResult<()> {
     crate::sym::bv_decide::prover::basic::close_with_bv_reflection(m, g, |m, _, rr, _| {
         crate::sym::bv_decide::prover::bitblast::lrat_checker(m, ctx, rr)
@@ -105,28 +108,6 @@ pub fn eval_bv_check(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             None => suggest_bv_normalize(m, &tk, &cfg_stx),
         }
     })
-}
-
-/// `BVCheck.getSrcDir`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.getSrcDir", boxed)]
-pub fn entry_get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
-    get_src_dir(m)
-}
-
-/// `BVCheck.mkContext lratPath cfg`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.mkContext", boxed)]
-pub fn entry_mk_context(
-    m: &mut TermM<'_>,
-    lrat_path: FilePath,
-    cfg: BVDecideConfig,
-) -> TacticResult<TacticContext> {
-    mk_context(m, lrat_path, cfg)
-}
-
-/// `BVCheck.bvCheck g ctx`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck", boxed)]
-pub fn entry_bv_check(m: &mut MetaM<'_>, g: MVarId, ctx: TacticContext) -> TacticResult<()> {
-    bv_check(m, &g, &ctx)
 }
 
 /// `BVCheck.evalBvCheck`.

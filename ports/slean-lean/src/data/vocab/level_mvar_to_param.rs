@@ -93,7 +93,7 @@ impl M<'_> {
         let v = match e.view() {
             ExprView::Proj { r#struct, .. } => {
                 let s = self.main(r#struct);
-                crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), s)
+                crate::data::vocab::expr_odb::update_proj_bang_impl(e.clone(), s)
             }
             ExprView::ForallE {
                 binder_type, body, ..
@@ -127,7 +127,7 @@ impl M<'_> {
             }
             ExprView::Mdata { expr, .. } => {
                 let b = self.main(expr);
-                crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
+                crate::data::vocab::expr_odb::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::Const { us, .. } => {
                 let us: Vec<Level> = us.iter().map(|u| self.visit_level(u)).collect();
@@ -149,7 +149,7 @@ impl M<'_> {
     fn visit_app(&mut self, f: Expr, args: &[Expr]) -> Expr {
         match f.view() {
             ExprView::Mvar { mvar_id } => match self.mctx.e_assignment().find(mvar_id).cloned() {
-                Some(v) => head_beta(self.visit_app(v, args)),
+                Some(v) => head_beta(&self.visit_app(v, args)),
                 None => {
                     let args: Vec<Expr> = args.iter().map(|a| self.main(a)).collect();
                     mk_app_n(f, &LArray::from_vec(args))

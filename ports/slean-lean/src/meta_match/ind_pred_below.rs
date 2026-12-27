@@ -127,7 +127,8 @@ fn ih_type_to_below_type(e: &Expr, cx: &Ctx) -> Expr {
 }
 
 /// `toImplicit e`: every binder but the last made implicit.
-fn to_implicit(e: &Expr) -> Expr {
+#[lean_obj::lean_export("_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.toImplicit", lends = [0])]
+pub fn to_implicit(e: &Expr) -> Expr {
     match e.view() {
         ExprView::ForallE {
             binder_type, body, ..
@@ -253,7 +254,7 @@ fn with_b_rec_on_args_go2(
             return with_local_decl_d(m, n, ih_type_to_below_type(&ty, cx), |m, new_ih| {
                 let proof = m.forall_telescope(ty.clone(), false, |m, args, body| {
                     let minor = elem(new_minors, i2, default_expr);
-                    let f = crate::data::vocab::expr3::update_fn(body.clone(), &minor);
+                    let f = crate::data::vocab::expr3::update_fn(&body, &minor);
                     let proof = Expr::app(f, mk_app_n(new_ih.clone(), args));
                     mk_lambda_fvars(m, args, proof)
                 })?;
@@ -430,6 +431,7 @@ fn suffixed(all: &[Name], num_nested: usize, suffix: &Name) -> Vec<Name> {
 }
 
 /// `mkBelow indName`: the `below` predicates and `brecOn` theorems of an inductive predicate.
+#[lean_obj::lean_export("Lean.Meta.IndPredBelow.mkBelow", lends = [0], boxed)]
 pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let msg_name = ind_name.clone();
     with_trace_node(
@@ -450,7 +452,7 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
             let large_elim = rec_val.to_constant_val().level_params().len() > level_params.len();
             let t = if large_elim {
                 let c = rec_val.to_constant_val();
-                crate::meta::level_params::exports::instantiate_level_params(
+                crate::meta::level_params::instantiate(
                     c.r#type(),
                     c.level_params().clone(),
                     List::cons(Level::zero(), List::nil()),
@@ -661,7 +663,7 @@ fn convert_to_below(
                         &name_append(below_ind_name, &short_ctor_name),
                     )?;
                     let bc = below_ctor.to_constant_val().clone();
-                    let ty = crate::meta::level_params::exports::instantiate_level_params(
+                    let ty = crate::meta::level_params::instantiate(
                         bc.r#type(),
                         bc.level_params().clone(),
                         us.clone(),
@@ -939,7 +941,7 @@ pub fn mk_below_matcher(
                 old_var_counts.iter().map(|_| Vec::new()).collect();
             while i > 0 {
                 i -= 1;
-                let discr = crate::meta::whnf::exports::whnf_core(m, discrs[i].clone())?;
+                let discr = crate::meta::whnf::whnf_core(m, discrs[i].clone())?;
                 let ExprView::Fvar { fvar_id: var } = get_app_fn(&discr).view() else {
                     continue;
                 };
@@ -1000,9 +1002,9 @@ pub fn mk_below_matcher(
             lean_obj::closure::Closure::from_obj(res.add_matcher().clone())
                 .into_call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
-            crate::meta::check::exports::check(
+            crate::meta::check::check(
                 m,
-                res.matcher().clone(),
+                &res.matcher(),
                 lean_types::init::meta_types::TransparencyMode::from_repr(0),
             )?;
             let has_eqns = input
@@ -1028,7 +1030,7 @@ pub fn mk_below_matcher(
                     let t = crate::data::vocab::expr2::beta(alt.clone(), larray(&old_vars));
                     let t = if old_count == 0 && !has_eqns && !fvars.is_empty() {
                         crate::data::vocab::expr2::beta_rev(
-                            t,
+                            &t,
                             &larray(&[mk_const0(UNIT_UNIT.get())]),
                             false,
                             false,
@@ -1086,11 +1088,6 @@ pub fn mk_below_matcher(
 /// The compiled entries.
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.IndPredBelow.mkBelow", boxed)]
-    pub fn mk_below(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_below(m, &ind_name)
-    }
 
     #[lean_obj::lean_export("Lean.Meta.IndPredBelow.mkBelowMatcher", boxed)]
     pub fn mk_below_matcher(
@@ -1223,11 +1220,6 @@ pub mod private_entries {
     )]
     pub fn ih_type_to_below_type_e(e: Expr, c: Context) -> Expr {
         super::ih_type_to_below_type(&e, &Ctx::from_lean(&c))
-    }
-    /// `toImplicit e`.
-    #[lean_obj::lean_export("_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.toImplicit")]
-    pub fn to_implicit_e(e: Expr) -> Expr {
-        super::to_implicit(&e)
     }
     /// `NewDecl.getDecl d`.
     #[lean_obj::lean_export(

@@ -151,18 +151,12 @@ pub fn local_symbol_frequency(m: &mut MetaM<'_>, n: &Name) -> R<Nat> {
     Ok(get_d(&cached_local_symbol_frequency_map(m)?, n))
 }
 
-/// `(← cachedLocalSymbolFrequencyMap).getD n 0`'s lookup, specialized in `localSymbolFrequency`
-/// (`SineQuaNon` calls it too): `m`'s value at `k` (`Name.quickCmp`), else `default`.
+/// `m.getD k default` on a `NameMap`.
 #[lean_obj::lean_export(
     "Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.localSymbolFrequency.spec_0._redArg",
     boxed
 )]
-pub fn local_frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
-    frequency_get_d(m, k, default)
-}
-
-/// `m.getD k default` on a `NameMap`.
-fn frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
+pub fn frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
     let cmp = |a: &Obj, b: &Obj| quick(Name::cast_ref(a), Name::cast_ref(b));
     slean_rt::containers::tree_map::raw::get_entry(&cmp, m, k)
         .map_or_else(|| default.clone(), |(_, v)| v.clone())

@@ -13,7 +13,7 @@ fn m(s: &str) -> lean_types::lean::message::MessageData {
 /// A plain string as a message (`MessageData.ofFormat (.text s)`, a string literal's coercion).
 fn t(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(LString::new(s)))
 }
 
 /// The messages composed left to right (`m!` interpolation, `++`).

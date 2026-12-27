@@ -66,7 +66,7 @@ fn go(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr, lhs: &Expr, rhs: &Expr) -> 
                 .get()
                 .clone()
                 .with_arith(true);
-            let simp_theorems = crate::simp::attr::exports::get_simp_theorems(m.inner_mut())?;
+            let simp_theorems = crate::simp::attr::get_simp_theorems(m.inner_mut())?;
             let ctx = crate::simp::types::exports::mk_context(
                 m,
                 config,

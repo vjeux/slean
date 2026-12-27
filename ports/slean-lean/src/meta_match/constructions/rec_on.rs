@@ -5,6 +5,7 @@ use super::*;
 use lean_types::lean::declaration::{ConstantValApi, RecursorValApi};
 
 /// `mkRecOn n`: declares `n.recOn`.
+#[lean_obj::lean_export("Lean.mkRecOn", lends = [0], boxed)]
 pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
     let rec_name = crate::data::vocab::declaration::mk_rec_name(n.clone());
     let c = crate::core::rt::monad_env::get_const_info(m, (&rec_name).clone())?;
@@ -51,14 +52,4 @@ pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
     mark_aux_recursor(m, &name);
     add_protected(m, &name);
     Ok(())
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.mkRecOn", boxed)]
-    pub fn mk_rec_on(m: &mut MetaM<'_>, n: Name) -> R<()> {
-        super::mk_rec_on(m, &n)
-    }
 }

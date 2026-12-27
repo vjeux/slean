@@ -216,7 +216,11 @@ pub fn deny_to_array(es: Obj) -> Obj {
 
 /// `mkStateFromImportedEntries (·.cons) init as`: every imported entry consed onto `init`, module
 /// by module, in order.
-fn cons_imported(init: Obj, entries: &Obj) -> Obj {
+#[lean_obj::lean_export(
+    "Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2.spec_0",
+    boxed
+)]
+pub fn cons_imported(init: Obj, entries: &Obj) -> Obj {
     let mut r = init;
     for es in LArray::<Obj>::cast_ref(entries).iter() {
         for e in LArray::<Obj>::cast_ref(es).iter() {
@@ -224,15 +228,6 @@ fn cons_imported(init: Obj, entries: &Obj) -> Obj {
         }
     }
     r
-}
-
-/// `moduleDenyListExt`'s `addImportedFn` (`mkStateFromImportedEntries`'s specialization).
-#[lean_obj::lean_export(
-    "Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.Basic.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.Basic.2108197918._hygCtx._hyg.2.spec_0",
-    boxed
-)]
-pub fn deny_add_imported(init: Obj, entries: &Obj) -> Obj {
-    cons_imported(init, entries)
 }
 
 /// `typePrefixDenyListExt`'s `addEntryFn` (`(·.cons)`, `_lam_0`).

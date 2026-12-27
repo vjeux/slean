@@ -699,11 +699,11 @@ struct Split {
 }
 
 fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
-    let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
-        LString::new(code),
-        LString::new(file_name),
+    let input_ctx = slean_lean::parser::safe::extension::mk_input_context(
+        &LString::new(code),
+        &LString::new(file_name),
         true,
-        PosRaw::mk(Nat::small(code.len())),
+        &PosRaw::mk(Nat::small(code.len())),
     );
     let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone())
         .map(

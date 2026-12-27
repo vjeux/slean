@@ -29,6 +29,7 @@ fn enable_info_tree(m: &mut CommandM<'_>, flag: bool) {
 
 /// `withSetOptionIn cmd stx`: for `set_option o v in cmd'`, `cmd'` checked (recursively) under the
 /// option, set with info trees disabled and errors ignored; otherwise `cmd stx`.
+#[lean_obj::lean_export("Lean.withSetOptionIn", lends = [0], boxed)]
 pub fn with_set_option_in(m: &mut CommandM<'_>, cmd: &Obj, stx: Syntax) -> Result<(), Exception> {
     let set_option = kind(&stx) == name(&["Lean", "Parser", "Command", "in"])
         && kind(&arg(&stx, 0)) == name(&["Lean", "Parser", "Command", "set_option"]);
@@ -103,19 +104,4 @@ pub fn with_set_option_scope(
             Ok(())
         },
     )
-}
-
-/// Port entry of `withSetOptionIn`.
-pub mod entries {
-    use super::*;
-
-    /// `Lean.withSetOptionIn` (v4.33.1: `CommandElab → CommandElab`, non-polymorphic).
-    #[lean_obj::lean_export("Lean.withSetOptionIn", boxed)]
-    pub fn with_set_option_in(
-        m: &mut CommandM<'_>,
-        cmd: Obj,
-        stx: Syntax,
-    ) -> Result<(), Exception> {
-        super::with_set_option_in(m, &cmd, stx)
-    }
 }

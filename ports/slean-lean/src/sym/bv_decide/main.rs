@@ -22,7 +22,10 @@ type Res<T> = Result<T, Exception>;
 
 /// `bvUnsat g ctx`: the goal reflected and handed to the LRAT bitblaster (`closeWithBVReflection`
 /// lifted into an `M.run`).
-fn bv_unsat(
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat", lends = [0, 1], boxed
+)]
+pub fn bv_unsat(
     m: &mut MetaM<'_>,
     goal: &MVarId,
     ctx: &TacticContext,
@@ -37,6 +40,7 @@ fn bv_unsat(
 
 /// `bvDecide' g ctx`: `g` closed by the preprocessing alone (no certificate), or by an LRAT
 /// certificate, or a counterexample.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide'", lends = [0, 1], boxed)]
 pub fn bv_decide_prime(
     m: &mut MetaM<'_>,
     g: &MVarId,
@@ -58,6 +62,7 @@ pub fn bv_decide_prime(
 }
 
 /// `bvDecide g ctx`: `bvDecide'`, a counterexample thrown as an error explaining it.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide", lends = [0, 1], boxed)]
 pub fn bv_decide(m: &mut MetaM<'_>, g: &MVarId, ctx: &TacticContext) -> Res<BVDecideResult> {
     match bv_decide_prime(m, g, ctx)?.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -74,33 +79,4 @@ pub fn bv_decide(m: &mut MetaM<'_>, g: &MVarId, ctx: &TacticContext) -> Res<BVDe
         }
         ExceptView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `bvUnsat g ctx`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Main.0.Lean.Meta.Tactic.BVDecide.bvUnsat",
-    boxed
-)]
-pub fn entry_bv_unsat(
-    m: &mut MetaM<'_>,
-    g: MVarId,
-    ctx: TacticContext,
-) -> Res<Except<CounterExample, LString>> {
-    bv_unsat(m, &g, &ctx)
-}
-
-/// `bvDecide' g ctx`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide'", boxed)]
-pub fn entry_bv_decide_prime(
-    m: &mut MetaM<'_>,
-    g: MVarId,
-    ctx: TacticContext,
-) -> Res<Except<CounterExample, BVDecideResult>> {
-    bv_decide_prime(m, &g, &ctx)
-}
-
-/// `bvDecide g ctx`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.bvDecide", boxed)]
-pub fn entry_bv_decide(m: &mut MetaM<'_>, g: MVarId, ctx: TacticContext) -> Res<BVDecideResult> {
-    bv_decide(m, &g, &ctx)
 }

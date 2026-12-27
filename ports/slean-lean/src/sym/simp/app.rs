@@ -63,6 +63,7 @@ fn rfl() -> SResult {
 
 /// `mkCongr e f a fr ar` (`e = f a`): the congruence result from those of `f` and `a`
 /// (`congrFun'`, `congrArg` or `congr`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkCongr", erased = [5], lends = [0, 1, 2, 3, 4], boxed, red_arg(x0, x1, x2, x3, x4, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn mk_congr(
     s: &mut SymM<'_>,
     e: &Expr,
@@ -159,7 +160,8 @@ pub fn mk_congr(
 
 /// `mkCongrFun e f a f' hf done contextDependent` (private, `e = f a`): `congrFun hf a`.
 #[allow(clippy::too_many_arguments)]
-fn mk_congr_fun(
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.mkCongrFun", erased = [5], lends = [0, 1, 2, 3, 4], boxed, red_arg(x0, x1, x2, x3, x4, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
+pub fn mk_congr_fun(
     s: &mut SymM<'_>,
     e: &Expr,
     f: &Expr,
@@ -290,7 +292,10 @@ pub fn propagate_over_applied(
 }
 
 /// `whnfToForall type` (private): `type` in weak head normal form, a `∀`, shared.
-fn whnf_to_forall(s: &mut SymM<'_>, ty: &Expr) -> Res<Expr> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.whnfToForall", lends = [0], boxed
+)]
+pub fn whnf_to_forall(s: &mut SymM<'_>, ty: &Expr) -> Res<Expr> {
     if ty.is_forall() {
         return Ok(ty.clone());
     }
@@ -476,6 +481,7 @@ fn fixed_prefix_go(d: &mut SimpM<'_>, i: usize, e: &Expr) -> Res<(SResult, Expr)
 
 /// `simpInterlaced e rewritable`: the arguments marked rewritable simplified, the others
 /// propagated by `congrFun`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpInterlaced", lends = [0, 1], boxed)]
 pub fn simp_interlaced(
     d: &mut SimpM<'_>,
     e: &Expr,
@@ -566,7 +572,10 @@ fn arg_kind(kinds: &LArray<Boxed<CongrArgKind>>, i: usize) -> CongrArgKind {
 
 /// `simpUsingCongrThm e thm` (private): the `.eq` arguments simplified, the proof by the
 /// congruence theorem, the subsingleton instances re-synthesized when their types changed.
-fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<SResult> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm", lends = [0, 1], boxed
+)]
+pub fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<SResult> {
     let arg_kinds = thm.arg_kinds().clone();
     let n = arg_kinds.len();
     let num_args = e.get_app_num_args();
@@ -754,6 +763,7 @@ fn mk_non_rfl_result(
 }
 
 /// `simpAppArgs e`: the arguments of `e` simplified by its function's `CongrInfo`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpAppArgs", lends = [0], boxed)]
 pub fn simp_app_args(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let f = e.get_app_fn().clone();
     // v4.37 first replaces an assigned metavariable head (spec 036 FR4).
@@ -850,44 +860,6 @@ fn arg_range_visit(d: &mut SimpM<'_>, e: &Expr, i: usize, stop: usize) -> Res<SR
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `mkCongr e f a fr ar h`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkCongr", erased = [5], boxed, red_arg(x0, x1, x2, x3, x4, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_congr(
-    s: &mut SymM<'_>,
-    e: Expr,
-    f: Expr,
-    a: Expr,
-    fr: SResult,
-    ar: SResult,
-) -> Res<SResult> {
-    mk_congr(s, &e, &f, &a, &fr, &ar)
-}
-
-/// `mkCongrFun e f a f' hf h done contextDependent`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.mkCongrFun", erased = [5], boxed, red_arg(x0, x1, x2, x3, x4, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_congr_fun(
-    s: &mut SymM<'_>,
-    e: Expr,
-    f: Expr,
-    a: Expr,
-    f2: Expr,
-    hf: Expr,
-    done: bool,
-    context_dependent: bool,
-) -> Res<SResult> {
-    mk_congr_fun(s, &e, &f, &a, &f2, &hf, done, context_dependent)
-}
-
-/// `whnfToForall type`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.whnfToForall",
-    boxed
-)]
-pub fn entry_whnf_to_forall(s: &mut SymM<'_>, ty: Expr) -> Res<Expr> {
-    whnf_to_forall(s, &ty)
-}
-
 /// `getFnType e n`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.getFnType",
@@ -906,31 +878,6 @@ pub fn entry_simp_fixed_prefix(
     suffix_size: Nat,
 ) -> Res<SResult> {
     simp_fixed_prefix(d, &e, nat_usize(prefix_size), nat_usize(&suffix_size))
-}
-
-/// `simpInterlaced e rewritable`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpInterlaced", boxed)]
-pub fn entry_simp_interlaced(
-    d: &mut SimpM<'_>,
-    e: Expr,
-    rewritable: LArray<Boxed<bool>>,
-) -> Res<SResult> {
-    simp_interlaced(d, &e, &rewritable)
-}
-
-/// `simpUsingCongrThm e thm`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpUsingCongrThm",
-    boxed
-)]
-pub fn entry_simp_using_congr_thm(d: &mut SimpM<'_>, e: Expr, thm: CongrTheorem) -> Res<SResult> {
-    simp_using_congr_thm(d, &e, &thm)
-}
-
-/// `simpAppArgs e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpAppArgs", boxed)]
-pub fn entry_simp_app_args(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    simp_app_args(d, &e)
 }
 
 /// `simpAppArgRange e start stop`.

@@ -253,10 +253,7 @@ pub(crate) fn mk_forall_params(
     let mut b = slean_leanobj::abstract_::abstract_range(&ty, &n, &xs);
     let ps: Vec<Param> = params.iter().cloned().collect();
     for (i, p) in ps.iter().enumerate().rev() {
-        let name = crate::compiler::lcnf::compiler_m_ports::entries::get_binder_name(
-            m,
-            p.fvar_id().clone(),
-        )?;
+        let name = crate::compiler::lcnf::compiler_m_ports::get_binder_name(m, &p.fvar_id())?;
         let t = crate::compiler::lcnf::compiler_m_ports::entries::get_type(m, p.fvar_id().clone())?;
         let t = slean_leanobj::abstract_::abstract_range(&t, &Nat::from_u64(i as u64), &xs);
         b = Expr::forall_e(name, t, b, BinderInfo::Default);

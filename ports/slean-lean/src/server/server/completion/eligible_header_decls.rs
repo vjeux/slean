@@ -86,7 +86,7 @@ fn kind_as_it_stands(
     if is_ctor(info) {
         Some(CompletionItemKind::Constructor)
     } else if is_inductive(info) {
-        crate::env::class::is_class_ref(env, name).then_some(CompletionItemKind::Class)
+        crate::env::class::is_class(env, name).then_some(CompletionItemKind::Class)
     } else if crate::core::original_const_kind::was_originally_theorem(env.clone(), name.clone()) {
         Some(CompletionItemKind::Event)
     } else if is_projection_fn(env.clone(), name) {

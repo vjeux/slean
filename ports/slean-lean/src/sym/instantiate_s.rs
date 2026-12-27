@@ -105,6 +105,7 @@ pub fn instantiate_rev_range_s(
 }
 
 /// `instantiateRevS e subst`.
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevS", lends = [0, 1], boxed)]
 pub fn instantiate_rev_s(s: &mut SymM<'_>, e: &Expr, subst: &LArray<Expr>) -> Res<Expr> {
     instantiate_rev_range_s(s, e, 0, subst.len(), subst)
 }
@@ -165,6 +166,7 @@ pub fn instantiate_s_prime<B: ShareCommon>(
 }
 
 /// `instantiateS e subst`: like `Expr.instantiate`, on maximally shared terms.
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateS", lends = [0, 1], boxed)]
 pub fn instantiate_s(s: &mut SymM<'_>, e: &Expr, subst: &LArray<Expr>) -> Res<Expr> {
     lift_builder(s, |b| instantiate_s_prime(b, e, subst))
 }
@@ -400,6 +402,7 @@ pub fn instantiate_rev_beta_s_prime<B: ShareCommon>(
 
 /// `instantiateRevBetaS e subst`: `instantiateRevS`, beta-reducing the applications whose
 /// function becomes a lambda.
+#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevBetaS", lends = [0, 1], boxed)]
 pub fn instantiate_rev_beta_s(s: &mut SymM<'_>, e: &Expr, subst: &LArray<Expr>) -> Res<Expr> {
     if e.loose_bvar_range() == 0 || subst.is_empty() {
         return Ok(e.clone());
@@ -408,11 +411,13 @@ pub fn instantiate_rev_beta_s(s: &mut SymM<'_>, e: &Expr, subst: &LArray<Expr>) 
 }
 
 /// `betaRevS f revArgs`: the beta-normal form of `f` applied to the reversed `revArgs`.
+#[lean_obj::lean_export("Lean.Meta.Sym.betaRevS", lends = [0, 1], boxed)]
 pub fn beta_rev_s(s: &mut SymM<'_>, f: &Expr, rev_args: &LArray<Expr>) -> Res<Expr> {
     lift_builder(s, |b| beta_rev_s_prime(b, f, rev_args))
 }
 
 /// `betaS f args`.
+#[lean_obj::lean_export("Lean.Meta.Sym.betaS", lends = [0, 1], boxed)]
 pub fn beta_s(s: &mut SymM<'_>, f: &Expr, args: &LArray<Expr>) -> Res<Expr> {
     let mut rev: Vec<Expr> = args.iter().cloned().collect();
     rev.reverse();
@@ -431,36 +436,6 @@ pub fn entry_instantiate_rev_range_s(
     subst: LArray<Expr>,
 ) -> Res<Expr> {
     instantiate_rev_range_s(s, &e, small(&begin_idx), small(end_idx), &subst)
-}
-
-/// `instantiateRevS e subst` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevS", boxed)]
-pub fn entry_instantiate_rev_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
-    instantiate_rev_s(s, &e, &subst)
-}
-
-/// `instantiateS e subst` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.instantiateS", boxed)]
-pub fn entry_instantiate_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
-    instantiate_s(s, &e, &subst)
-}
-
-/// `instantiateRevBetaS e subst` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.instantiateRevBetaS", boxed)]
-pub fn entry_instantiate_rev_beta_s(s: &mut SymM<'_>, e: Expr, subst: LArray<Expr>) -> Res<Expr> {
-    instantiate_rev_beta_s(s, &e, &subst)
-}
-
-/// `betaRevS f revArgs` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.betaRevS", boxed)]
-pub fn entry_beta_rev_s(s: &mut SymM<'_>, f: Expr, rev_args: LArray<Expr>) -> Res<Expr> {
-    beta_rev_s(s, &f, &rev_args)
-}
-
-/// `betaS f args` (`SymM`).
-#[lean_obj::lean_export("Lean.Meta.Sym.betaS", boxed)]
-pub fn entry_beta_s(s: &mut SymM<'_>, f: Expr, args: LArray<Expr>) -> Res<Expr> {
-    beta_s(s, &f, &args)
 }
 
 /// `instantiateRangeS' e beginIdx endIdx subst` (`AlphaShareBuilderM`).

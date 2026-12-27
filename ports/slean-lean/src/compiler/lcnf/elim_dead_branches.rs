@@ -69,7 +69,8 @@ fn is_top(v: &Value) -> bool {
 }
 
 /// `Value.beq`.
-fn beq(a: &Value, b: &Value) -> bool {
+#[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.beq", boxed)]
+pub fn beq(a: &Value, b: &Value) -> bool {
     if a.obj().ptr_eq(b.obj()) {
         return true;
     }
@@ -138,7 +139,9 @@ fn nat(n: &Nat) -> usize {
 }
 
 /// `merge.cleanup vs`: `top` for every constructor of a type, with nothing known of their fields.
-fn cleanup(env: &LeanEnvironment, vs: &List<Value>) -> Value {
+#[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.cleanup", lends = [0, 1])]
+pub fn cleanup(env: &LeanEnvironment, vs: &List<Value>) -> Value {
     if vs.iter().all(eligible) {
         let head = crate::data::panic::head(vs, bot);
         let ValueView::Ctor { i, .. } = head.view() else {
@@ -166,7 +169,8 @@ fn zip_merge(env: &LeanEnvironment, vs1: &LArray<Value>, vs2: &LArray<Value>) ->
 }
 
 /// `addChoice`: fuses `v` into `vs`, merging it into a choice of the same constructor.
-fn add_choice(env: &LeanEnvironment, vs: &List<Value>, v: &Value) -> List<Value> {
+#[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.addChoice", lends = [0, 1, 2])]
+pub fn add_choice(env: &LeanEnvironment, vs: &List<Value>, v: &Value) -> List<Value> {
     let lean_types::containers::ListView::Cons { head: v1, tail: cs } = vs.view() else {
         return List::cons(v.clone(), List::nil());
     };
@@ -211,7 +215,10 @@ fn repr_list(vs: &List<Value>) -> String {
 }
 
 /// `merge.eligible`: a constructor all of whose arguments are `top`.
-fn eligible(v: &Value) -> bool {
+#[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.eligible", lends = [0], boxed
+    )]
+pub fn eligible(v: &Value) -> bool {
     match v.view() {
         ValueView::Ctor { vs, .. } => vs.iter().all(is_top),
         _ => false,
@@ -1644,7 +1651,7 @@ fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String
     } else {
         let mut items = Vec::new();
         for (x, v) in entries {
-            let name = crate::compiler::lcnf::compiler_m_ports::entries::get_binder_name(m, x)?;
+            let name = crate::compiler::lcnf::compiler_m_ports::get_binder_name(m, &x)?;
             let s = LString::new(&name.to_string());
             let quoted = Format::text(slean_init::core_data::init::data::repr::string_quote(s));
             let pair = join(vec![quoted, entries::value_to_format(v)]);
@@ -1744,10 +1751,8 @@ fn process_alt(
         } => {
             if !contains_ctor(discr_val, ctor_name) {
                 if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), &cls()) {
-                    let discr = crate::compiler::lcnf::compiler_m_ports::entries::get_binder_name(
-                        m,
-                        discr_fvar.clone(),
-                    )?;
+                    let discr =
+                        crate::compiler::lcnf::compiler_m_ports::get_binder_name(m, &discr_fvar)?;
                     let msg = format!("Threw away cases {} branch {}", discr, ctor_name);
                     crate::core::rt::trace::add_trace(
                         &mut CompilerTrace(m),
@@ -1996,12 +2001,6 @@ pub mod entries {
         value_to_format(Value::from_obj(v)).into_obj()
     }
 
-    /// `Value.beq`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.beq", boxed)]
-    pub fn value_beq(a: &Value, b: &Value) -> bool {
-        beq(a, b)
-    }
-
     /// `Value.toFormat`.
     pub fn value_to_format(v: Value) -> Format {
         match v.view() {
@@ -2048,29 +2047,6 @@ pub mod entries {
         Format::from_obj(
             lean_obj::closure::Closure::cast_ref(inst.format()).apply1(n.clone().into_obj()),
         )
-    }
-
-    /// `Value.addChoice env vs v`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.addChoice")]
-    pub fn add_choice(env: LeanEnvironment, vs: List<Value>, v: Value) -> List<Value> {
-        super::add_choice(&env, &vs, &v)
-    }
-
-    /// `Value.merge.cleanup env vs`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.cleanup"
-    )]
-    pub fn merge_cleanup(env: LeanEnvironment, vs: List<Value>) -> Value {
-        super::cleanup(&env, &vs)
-    }
-
-    /// `Value.merge.eligible value`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.eligible",
-        boxed
-    )]
-    pub fn merge_eligible(v: Value) -> bool {
-        eligible(&v)
     }
 
     /// `Value.merge.inductHasNumCtors ctorName env n`.

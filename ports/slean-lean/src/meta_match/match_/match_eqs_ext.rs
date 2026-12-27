@@ -30,6 +30,7 @@ pub fn match_eqns_size(e: &MatchEqns) -> usize {
 }
 
 /// `isMatchEqnTheorem env declName`.
+#[lean_obj::lean_export("Lean.Meta.Match.isMatchEqnTheorem", lends = [0, 1], boxed)]
 pub fn is_match_eqn_theorem(env: &LeanEnvironment, decl_name: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     let n = erase_macro_scopes(decl_name);
@@ -94,11 +95,6 @@ pub mod exports {
             )
         });
         Ok(())
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Match.isMatchEqnTheorem", boxed)]
-    pub fn is_match_eqn_theorem(env: LeanEnvironment, decl_name: Name) -> bool {
-        super::is_match_eqn_theorem(&env, &decl_name)
     }
 }
 

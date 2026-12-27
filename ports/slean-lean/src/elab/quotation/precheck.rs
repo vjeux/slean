@@ -61,7 +61,7 @@ fn log_lint_if(
 ) -> Result<Obj, Exception> {
     let opt = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::from_obj(opt);
     let lo = crate::elab::log::linter_options_of(env(m), options(m));
-    if crate::elab::linter::entries::get_linter_value(&opt, &lo) {
+    if crate::elab::linter::init::get_linter_value(&opt, &lo) {
         let msg = crate::elab::log::lint_message(&opt, &stx, msg);
         crate::core::rt::log::log_warning_at(m, &stx, msg)?;
     }
@@ -123,6 +123,9 @@ pub fn entry_with_new_locals(m: &mut PrecheckM<'_>, ls: &LArray<Name>, x: Obj) -
 
 /// `precheck.hasQuotedIdent stx` (private): an identifier occurs in `stx`, outside
 /// antiquotations and hygiene information.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheck.hasQuotedIdent", lends = [0], boxed
+    )]
 pub fn has_quoted_ident(stx: &Syntax) -> bool {
     if let SyntaxView::Ident { .. } = stx.view() {
         return true;
@@ -162,6 +165,7 @@ fn run_hook(m: &mut PrecheckM<'_>, p: &Obj, stx: &Syntax) -> R<bool> {
 
 /// `precheck stx`: an unbound identifier of the quotation `stx` reported now (deprecated syntax
 /// kinds linted), by the first `[quot_precheck]` hook of its kind, else by its macro expansion.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.precheck", lends = [0], boxed)]
 pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
@@ -182,12 +186,12 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
                 .async_mode()
                 .clone()
             };
-            let state: Obj = crate::env::env_extension::simple_get_state(
+            let state: Obj = crate::env::env_extension::simple_state_ref(
                 lean_types::init::prelude::Inhabited::mk(Obj::boxed(1)),
                 ext,
-                env(m),
+                &env(m),
                 &mode,
-                Name::anonymous(),
+                &Name::anonymous(),
             );
             let state =
                 lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::cast_ref(&state);
@@ -253,6 +257,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 
 /// `runPrecheck stx`: `precheck stx` from no quotation locals, when `quotPrecheck` and `hygiene`
 /// are on.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.runPrecheck", lends = [0], boxed)]
 pub fn run_precheck(m: &mut TermM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
@@ -512,21 +517,6 @@ pub fn elab_prechecked_quot(
 pub mod entries {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.precheck", boxed)]
-    pub fn precheck(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
-        super::precheck(m, &stx)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheck.hasQuotedIdent",
-        boxed
-    )]
-    pub fn has_quoted_ident(stx: Syntax) -> bool {
-        super::has_quoted_ident(&stx)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.runPrecheck", boxed)]
-    pub fn run_precheck(m: &mut TermM<'_>, stx: Syntax) -> R<()> {
-        super::run_precheck(m, &stx)
-    }
     #[lean_obj::lean_export("_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isSectionVariable", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn is_section_variable(m: &mut TermM<'_>, e: &Expr) -> R<bool> {
         Ok(super::is_section_variable(m, e))

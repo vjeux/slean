@@ -89,10 +89,7 @@ pub fn can_unfold_name_env(
     if default || !at_matcher {
         return default;
     }
-    if crate::meta_match::match_::match_pattern_attr::exports::has_match_pattern_attribute(
-        env.clone(),
-        n.clone(),
-    ) {
+    if crate::meta_match::match_::match_pattern_attr::has_match_pattern_attribute(&env, &n) {
         return true;
     }
     [

@@ -66,7 +66,8 @@ pub fn trace_result_to_emoji(r: TraceResult) -> LString {
     .clone()
 }
 /// `MessageData.ofFormat fmt`: no infos.
-fn of_format(fmt: Format) -> MessageData {
+#[lean_obj::lean_export("Lean.MessageData.ofFormat")]
+pub fn of_format(fmt: Format) -> MessageData {
     let infos = TreeMap::empty();
     MessageData::of_format_with_infos(FormatWithInfos::mk(fmt, infos))
 }
@@ -97,7 +98,9 @@ fn has_tag_u(p: &dyn Fn(&Name) -> bool, msg: &MessageData) -> bool {
         _ => false,
     }
 }
-fn kind_u(msg: &MessageData) -> Name {
+/// `MessageData.kind msg`: the top-level tag, `anonymous` if none.
+#[lean_obj::lean_export("Lean.MessageData.kind", boxed)]
+pub fn kind(msg: &MessageData) -> Name {
     let mut m = msg;
     loop {
         match m.view() {
@@ -110,11 +113,6 @@ fn kind_u(msg: &MessageData) -> Name {
         }
     }
 }
-/// `MessageData.kind msg`: the top-level tag, `anonymous` if none.
-#[lean_obj::lean_export("Lean.MessageData.kind", boxed)]
-pub fn kind(msg: &MessageData) -> Name {
-    kind_u(msg)
-}
 /// `MessageData.originatingSyntax? msg`.
 #[lean_obj::lean_export("Lean.MessageData.originatingSyntax?")]
 pub fn originating_syntax_q(msg: MessageData) -> Prod<LOption<Syntax>, MessageData> {
@@ -125,7 +123,9 @@ pub fn originating_syntax_q(msg: MessageData) -> Prod<LOption<Syntax>, MessageDa
         _ => Prod::new(LOption::from_option(None), msg),
     }
 }
-fn is_trace_u(msg: &MessageData) -> bool {
+/// `MessageData.isTrace msg`.
+#[lean_obj::lean_export("Lean.MessageData.isTrace", boxed)]
+pub fn is_trace(msg: &MessageData) -> bool {
     let mut m = msg;
     loop {
         match m.view() {
@@ -137,11 +137,6 @@ fn is_trace_u(msg: &MessageData) -> bool {
             _ => return false,
         }
     }
-}
-/// `MessageData.isTrace msg`.
-#[lean_obj::lean_export("Lean.MessageData.isTrace", boxed)]
-pub fn is_trace(msg: &MessageData) -> bool {
-    is_trace_u(msg)
 }
 /// `MessageData.composePreservingKind msg msg'`: `msg'` appended inside `msg`'s tag.
 #[lean_obj::lean_export("Lean.MessageData.composePreservingKind")]
@@ -177,7 +172,9 @@ pub fn tag_with_error_name(msg: MessageData, name: Name) -> MessageData {
     MessageData::tagged(kind_of_error_name(name), msg)
 }
 /// `stripNestedTags.stripNestedNamePrefix n`: `nested` right after the root dropped.
-fn strip_nested_name_prefix(n: &Name) -> Name {
+#[lean_obj::lean_export(
+    "_private.Lean.Message.0.Lean.MessageData.stripNestedTags.stripNestedNamePrefix", lends = [0])]
+pub fn strip_nested_name_prefix(n: &Name) -> Name {
     match n.view() {
         NameView::Str { pre, str } => {
             let p = strip_nested_name_prefix(pre);
@@ -190,13 +187,6 @@ fn strip_nested_name_prefix(n: &Name) -> Name {
         NameView::Num { pre, i } => Name::num(strip_nested_name_prefix(pre), i.clone()),
         _ => Name::anonymous(),
     }
-}
-/// `stripNestedTags.stripNestedNamePrefix n` (private), its compiled entry.
-#[lean_obj::lean_export(
-    "_private.Lean.Message.0.Lean.MessageData.stripNestedTags.stripNestedNamePrefix"
-)]
-pub fn strip_nested_name_prefix_e(n: Name) -> Name {
-    strip_nested_name_prefix(&n)
 }
 trait AnonymousTest {
     fn view_is_anonymous(&self) -> bool;
@@ -239,17 +229,17 @@ pub fn error_name_of_kind_q(n: &Name) -> LOption<Name> {
 /// `MessageData.errorName? msg`.
 #[lean_obj::lean_export("Lean.MessageData.errorName?", boxed)]
 pub fn message_data_error_name_q(msg: &MessageData) -> LOption<Name> {
-    LOption::from_option(error_name_of_kind(&kind_u(msg)))
+    LOption::from_option(error_name_of_kind(&kind(msg)))
 }
 /// `Message.errorName? msg`.
 #[lean_obj::lean_export("Lean.Message.errorName?", boxed)]
 pub fn message_error_name_q(msg: &Message) -> LOption<Name> {
-    LOption::from_option(error_name_of_kind(&kind_u(msg.data())))
+    LOption::from_option(error_name_of_kind(&kind(msg.data())))
 }
 /// `Message.isTrace msg`.
 #[lean_obj::lean_export("Lean.Message.isTrace", boxed)]
 pub fn message_is_trace(msg: &Message) -> bool {
-    is_trace_u(msg.data())
+    is_trace(msg.data())
 }
 
 // ----- MessageLog -----
@@ -370,11 +360,6 @@ fn s(text: &str) -> MessageData {
 }
 fn cat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
-}
-/// `MessageData.ofFormat fmt`.
-#[lean_obj::lean_export("Lean.MessageData.ofFormat")]
-pub fn message_of_format(fmt: Format) -> MessageData {
-    of_format(fmt)
 }
 /// `MessageData.ofName n`: `format n`.
 #[lean_obj::lean_export("Lean.MessageData.ofName")]

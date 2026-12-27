@@ -185,8 +185,7 @@ pub fn check_expected_number_of_arguments(
     }
     let s =
         |t: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(t));
-    let nat =
-        |n: String| crate::data::vocab::message::message_of_format(Format::text(LString::new(&n)));
+    let nat = |n: String| crate::data::vocab::message::of_format(Format::text(LString::new(&n)));
     let msg = [
         s("unexpected number of arguments, `"),
         crate::data::vocab::message_format::of_const_name_port(ctor.clone(), false),
@@ -371,7 +370,7 @@ fn ctor_case(
     eval_term_def: &Syntax,
     ctor: &Name,
 ) -> R<(LString, Syntax)> {
-    let ct = crate::meta::infer_type::exports::infer_type_imp(
+    let ct = crate::meta::infer_type::infer_type_imp(
         m.inner_mut(),
         Expr::r#const(ctor.clone(), lean_types::List::nil()),
     )?;
@@ -467,7 +466,7 @@ fn ctor_case(
     let mut val = app(&q, pure, vec![tuple]);
     let mut rec_args = Vec::new();
     for x in &xs {
-        let t = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), x.clone())?;
+        let t = crate::meta::infer_type::infer_type_imp(m.inner_mut(), x.clone())?;
         let t = ::lean_obj::retype(crate::elab::term::term_elab_m::instantiate_mvars_spec(
             m, t,
         )?);

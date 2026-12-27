@@ -53,6 +53,7 @@ const OPENS: &[&[&str]] = &[
     range = "14:50-44:31",
     selection = "14:54-14:63"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabMacro", lends = [0], boxed)]
 pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     if !is_of_kind(stx, &cmd("macro")) {
         return unsupported();
@@ -227,11 +228,6 @@ pub fn elab_macro(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 pub mod entries {
     use super::*;
 
-    /// `elabMacro` (a `CommandElab`).
-    #[lean_obj::lean_export("Lean.Elab.Command.elabMacro", boxed)]
-    pub fn elab_macro(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
-        super::elab_macro(m, &stx)
-    }
     #[allow(dead_code)]
     fn _o(o: Obj) -> Obj {
         o

@@ -274,6 +274,7 @@ fn throw<T>(m: &mut CompilerM<'_>, msg: lean_types::lean::message::MessageData) 
 
 /// `toDecl declName`. On Lean v4.33 and v4.34 Lean's compiled `toDecl` runs: its value
 /// preprocessing and its `toLCNF` (whose module is held there) differ from v4.35's (spec 036 FR4).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toDecl", boxed)]
 pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     to_decl_port(m, decl_name)
 }
@@ -361,7 +362,7 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
             |mm, xs, body| {
                 let body = crate::meta::basic_misc::exports::eta_expand(mm, body)?;
                 let xs = LArray::from_vec(xs.to_vec());
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     mm,
                     &xs,
                     body,
@@ -449,6 +450,7 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
 
 /// `Lean.Compiler.LCNF.macroInline e` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.34.1): inline
 /// constants tagged with `[macro_inline]` occurring in `e`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.macroInline", boxed)]
 pub fn macro_inline(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
     use crate::meta::transform::{Step, core_done, core_transform};
     let mut pre = |m: &mut CoreM<'_>, e: &Expr| -> Res<Step> {
@@ -589,6 +591,7 @@ fn inline_matcher_aux(
 }
 
 /// `Lean.Compiler.LCNF.inlineMatchers e` (src/Lean/Compiler/LCNF/ToDecl.lean, v4.34.1).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.inlineMatchers", boxed)]
 pub fn inline_matchers(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
     use crate::meta::basic::MetaOps;
     use crate::meta::transform::{Step, meta_done, transform};
@@ -677,16 +680,6 @@ fn replace_unsafe_rec_names(m: &mut CoreM<'_>, value: Expr) -> Res<Expr> {
 pub mod entries {
     use super::*;
 
-    /// `macroInline`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.macroInline", boxed)]
-    pub fn macro_inline(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
-        super::macro_inline(m, e)
-    }
-    /// `inlineMatchers`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.inlineMatchers", boxed)]
-    pub fn inline_matchers(m: &mut CoreM<'_>, e: Expr) -> Res<Expr> {
-        super::inline_matchers(m, e)
-    }
     /// `getDeclInfo?`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.getDeclInfo?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn get_decl_info_q(
@@ -702,10 +695,5 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.declIsNotUnsafe", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn decl_is_not_unsafe(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         Ok(super::decl_is_not_unsafe(m, &decl_name))
-    }
-    /// `toDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.toDecl", boxed)]
-    pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
-        super::to_decl(m, decl_name)
     }
 }

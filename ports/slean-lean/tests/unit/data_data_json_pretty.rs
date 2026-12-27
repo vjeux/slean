@@ -90,7 +90,7 @@ fn parsed(text: &str) -> Json {
 
 fn format_pretty(j: &Json, w: u64) -> String {
     slean_init::core_data::init::data::format::basic::pretty(
-        render(j.clone()),
+        render(&j),
         &Nat::from_u64(w),
         Nat::small(0),
         Nat::small(0),

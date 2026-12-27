@@ -231,14 +231,9 @@ pub fn from_json_resolvable_completion_item_data(_inhabited: &Obj, j: Obj) -> Ob
 }
 
 /// `toJson` of the numbered enumerations (`1`, `2`, ...).
-fn enum_to_json(a: u8) -> Obj {
-    json_nat(a as u64 + 1).into_obj()
-}
-
-/// `Lean.Lsp.instToJsonDocumentHighlightKind._lam_0`: `1`, `2`, `3`.
 #[lean_obj::lean_export("Lean.Lsp.instToJsonDocumentHighlightKind._lam_0", boxed)]
-pub fn to_json_document_highlight_kind(a: u8) -> Obj {
-    enum_to_json(a)
+pub fn enum_to_json(a: u8) -> Obj {
+    json_nat(a as u64 + 1).into_obj()
 }
 
 /// `Lean.Lsp.instToJsonSymbolKind._lam_0`: `1` to `26`.

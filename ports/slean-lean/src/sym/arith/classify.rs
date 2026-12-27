@@ -312,6 +312,7 @@ fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
 }
 
 /// `classify? type`: the algebraic structure of `type`, cached (failures as `.none`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.classify?", lends = [0], boxed)]
 pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
     if let Some(r) = cached_classify(s, ty)? {
         return Ok(r);
@@ -322,7 +323,10 @@ pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
 }
 
 /// `classify?.go`: the strongest structure first (CommRing > Ring > CommSemiring > Semiring).
-fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go", lends = [0], boxed
+    )]
+pub fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
     Ok(if let Some(id) = try_comm_ring_q(s, ty)? {
         ClassifyResult::comm_ring(id)
     } else if let Some(id) = try_non_comm_ring_q(s, ty)? {
@@ -337,12 +341,6 @@ fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `classify? type`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.classify?", boxed)]
-pub fn entry_classify_q(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
-    classify_q(s, &ty)
-}
 
 /// The private helpers' entries: the all-Rust link needs them from Rust.
 pub mod helper_entries {
@@ -411,14 +409,5 @@ pub mod helper_entries {
     #[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommSemiring?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_non_comm_semiring_q(s, &ty)?))
-    }
-
-    /// `classify?.go` (over `classify?`'s `type`).
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go",
-        boxed
-    )]
-    pub fn classify_go(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
-        super::classify_go(s, &ty)
     }
 }

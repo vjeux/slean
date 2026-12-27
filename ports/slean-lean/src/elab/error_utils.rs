@@ -111,9 +111,9 @@ pub fn inst_has_oxford_strings_string() -> HasOxfordStrings<LString> {
 pub fn inst_has_oxford_strings_message_data() -> HasOxfordStrings<MessageData> {
     use lean_types::lean::elab::error_utils::HasOxfordStringsApi;
     let m = |s: &str| {
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(LString::new(s)),
-        )
+        crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+            LString::new(s),
+        ))
     };
     HasOxfordStrings::mk(m(""), m(" and "), m(", "), m(", and "))
 }

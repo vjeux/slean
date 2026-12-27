@@ -17,6 +17,7 @@ use slean_rt::containers::PersistentHashMapExt as _;
 type T = Trie<Obj>;
 
 /// `Trie.size t`.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
         t.children()
@@ -61,6 +62,7 @@ pub fn fold_values(f: &dyn Fn(Obj, &Obj) -> Obj, init: Obj, d: &DiscrTree<Obj>) 
 }
 
 /// `DiscrTree.values t`.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.values", erased = [0], lends = [1], red_arg(x1))]
 pub fn values(d: &DiscrTree<Obj>) -> LArray<Obj> {
     let r = fold_values(
         &|acc, a| LArray::<Obj>::from_obj(acc).push(a.clone()).into_obj(),
@@ -71,6 +73,7 @@ pub fn values(d: &DiscrTree<Obj>) -> LArray<Obj> {
 }
 
 /// `DiscrTree.toArray t`.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.toArray", erased = [0], lends = [1], red_arg(x1))]
 pub fn to_array(d: &DiscrTree<Obj>) -> LArray<Prod<LArray<Key>, Obj>> {
     let r = fold(
         &|acc, keys, a| {
@@ -85,6 +88,7 @@ pub fn to_array(d: &DiscrTree<Obj>) -> LArray<Prod<LArray<Key>, Obj>> {
 }
 
 /// `DiscrTree.size t`.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.size", erased = [0], lends = [1], red_arg(x1))]
 pub fn size(d: &DiscrTree<Obj>) -> Nat {
     d.root()
         .foldl(Nat::small(0), |n, _k: &Key, t: &T| n.add(&trie_size(t)))
@@ -102,10 +106,6 @@ fn call2(f: &Obj, a: Obj, b: Obj) -> Obj {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn trie_size(t: &T) -> Nat {
-        super::trie_size(t)
-    }
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.fold", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn trie_fold(keys: LArray<Key>, f: Obj, init: Obj, t: T) -> Obj {
         super::trie_fold(
@@ -143,17 +143,5 @@ pub mod exports {
             &d,
         );
         r.unbox() == Some(1)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.values", erased = [0], red_arg(x1))]
-    pub fn values(d: DiscrTree<Obj>) -> LArray<Obj> {
-        super::values(&d)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.toArray", erased = [0], red_arg(x1))]
-    pub fn to_array(d: DiscrTree<Obj>) -> LArray<Prod<LArray<Key>, Obj>> {
-        super::to_array(&d)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.size", erased = [0], red_arg(x1))]
-    pub fn size(d: DiscrTree<Obj>) -> Nat {
-        super::size(&d)
     }
 }

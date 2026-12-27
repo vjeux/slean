@@ -139,11 +139,11 @@ pub fn try_unfold(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let result = simproc_try_catch(d, e, |d, e| {
-        crate::sym::simp::rewrite::entry_theorem_rewrite(
+        crate::sym::simp::rewrite::theorem_rewrite(
             d,
-            thm.clone(),
-            e.clone(),
-            super::control_flow::discharge_none_pap().into_obj(),
+            &thm,
+            &e,
+            &super::control_flow::discharge_none_pap().into_obj(),
         )
     })?;
     if let ResultView::Step { e_prime, .. } = result.view() {
@@ -526,7 +526,7 @@ pub fn handle_const(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         lvls,
         false,
     )?;
-    let f_body = crate::sym::sym_m::entry_unfold_reducible(meta(d), f_body)?;
+    let f_body = crate::sym::sym_m::unfold_reducible(meta(d), f_body)?;
     let e_new = share(sym(d), f_body)?;
     trace(d, TRACE_UNFOLD.get(), || {
         m!(
@@ -689,7 +689,7 @@ pub fn cbv_entry(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SResult> {
             let simprocs = get_cbv_simprocs(m.inner_mut())?;
             let config = simp_config(max_steps(m));
             let methods = mk_cbv_methods(&simprocs);
-            let e = crate::sym::sym_m::entry_unfold_reducible(m, e.clone())?;
+            let e = crate::sym::sym_m::unfold_reducible(m, e.clone())?;
             sym_m_run(m, move |s| {
                 without_share_common_checks(s, |s| {
                     let e = crate::sym::sym_m::share_common(s, e.clone())?;

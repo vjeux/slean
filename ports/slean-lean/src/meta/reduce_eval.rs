@@ -71,6 +71,7 @@ fn app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
 }
 
 /// `instReduceEvalNat`'s body.
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalNat._private_1", lends = [0], boxed)]
 pub fn eval_nat_body(m: &mut MetaM<'_>, e: &Expr) -> R<Nat> {
     let e = m.whnf(e.clone())?;
     match crate::meta::offset::eval_nat(m, &e)? {
@@ -80,6 +81,7 @@ pub fn eval_nat_body(m: &mut MetaM<'_>, e: &Expr) -> R<Nat> {
 }
 
 /// `instReduceEvalString`'s body.
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalString._private_1", lends = [0], boxed)]
 pub fn eval_string_body(m: &mut MetaM<'_>, e: &Expr) -> R<LString> {
     let w = m.whnf(e.clone())?;
     match w.view() {
@@ -92,6 +94,7 @@ pub fn eval_string_body(m: &mut MetaM<'_>, e: &Expr) -> R<LString> {
 }
 
 /// `evalName e`.
+#[lean_obj::lean_export("_private.Lean.Meta.ReduceEval.0.Lean.Meta.evalName", lends = [0], boxed)]
 pub fn eval_name(m: &mut MetaM<'_>, e: &Expr) -> R<Name> {
     let e = m.whnf(e.clone())?;
     let ExprView::Const { decl_name: c, .. } = e.get_app_fn().view() else {
@@ -134,6 +137,7 @@ pub fn eval_list(m: &mut MetaM<'_>, inst: &Obj, e: &Expr) -> R<List<Obj>> {
 }
 
 /// `instReduceEvalBool`'s body.
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalBool._private_1", lends = [0], boxed)]
 pub fn eval_bool_body(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     let e = m.whnf(e.clone())?;
     let head = match e.get_app_fn().view() {
@@ -150,6 +154,7 @@ pub fn eval_bool_body(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 }
 
 /// `instReduceEvalBinderInfo`'s body.
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalBinderInfo._private_1", lends = [0], boxed, ret_repr = u8)]
 pub fn eval_binder_info_body(m: &mut MetaM<'_>, e: &Expr) -> R<BinderInfo> {
     let w = m.whnf(e.clone())?;
     let c = match w.view() {
@@ -166,6 +171,7 @@ pub fn eval_binder_info_body(m: &mut MetaM<'_>, e: &Expr) -> R<BinderInfo> {
 }
 
 /// `instReduceEvalLiteral`'s body.
+#[lean_obj::lean_export("Lean.Meta.instReduceEvalLiteral._private_1", lends = [0], boxed)]
 pub fn eval_literal_body(m: &mut MetaM<'_>, e: &Expr) -> R<Literal> {
     let e = m.whnf(e.clone())?;
     if app_of_arity(&e, N_LIT_NAT.get(), 1) {
@@ -204,36 +210,12 @@ pub mod exports {
     pub fn reduce_eval(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<Obj> {
         super::reduce_eval_inst(m, inst.as_obj(), &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalNat._private_1", boxed)]
-    pub fn nat_body(m: &mut MetaM<'_>, e: Expr) -> R<Nat> {
-        super::eval_nat_body(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalString._private_1", boxed)]
-    pub fn string_body(m: &mut MetaM<'_>, e: Expr) -> R<LString> {
-        super::eval_string_body(m, &e)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.ReduceEval.0.Lean.Meta.evalName", boxed)]
-    pub fn eval_name(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
-        super::eval_name(m, &e)
-    }
     pub fn eval_list(m: &mut MetaM<'_>, inst: Inst, e: Expr) -> R<List<Obj>> {
         super::eval_list(m, inst.as_obj(), &e)
     }
     #[lean_obj::lean_export("Lean.Meta.instReduceEvalName._private_1", boxed)]
     pub fn name_body(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalBool._private_1", boxed)]
-    pub fn bool_body(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::eval_bool_body(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalBinderInfo._private_1", boxed, ret_repr = u8)]
-    pub fn binder_info_body(m: &mut MetaM<'_>, e: Expr) -> R<BinderInfo> {
-        super::eval_binder_info_body(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.instReduceEvalLiteral._private_1", boxed)]
-    pub fn literal_body(m: &mut MetaM<'_>, e: Expr) -> R<Literal> {
-        super::eval_literal_body(m, &e)
     }
     #[lean_obj::lean_export("Lean.Meta.instReduceEvalMVarId._private_1", boxed)]
     pub fn mvar_id_body(m: &mut MetaM<'_>, e: Expr) -> R<MVarId> {

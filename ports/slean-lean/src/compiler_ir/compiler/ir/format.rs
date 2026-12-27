@@ -58,18 +58,13 @@ fn format_name(n: &Name) -> Format {
 }
 
 /// `Lean.IR.formatArg` (private).
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg", lends = [0])]
 pub fn format_arg(a: &Arg) -> Format {
     match a.view() {
         ArgView::Var { id } => format_var_id(id),
         ArgView::Erased => text("◾"),
         ArgView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `Lean.IR.formatArg` (owned argument).
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg")]
-pub fn format_arg_entry(a: Arg) -> Format {
-    format_arg(&a)
 }
 
 /// `Lean.IR.formatArray` at `Arg`: ` a₁ a₂ ...`.
@@ -79,6 +74,7 @@ pub fn format_args(args: &LArray<Arg>) -> Format {
 }
 
 /// `Lean.IR.formatLitVal` (private).
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatLitVal", lends = [0])]
 pub fn format_lit_val(v: &LitVal) -> Format {
     match v.view() {
         LitValView::Num { v } => format_nat(v),
@@ -89,13 +85,8 @@ pub fn format_lit_val(v: &LitVal) -> Format {
     }
 }
 
-/// `Lean.IR.formatLitVal` (owned value).
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatLitVal")]
-pub fn format_lit_val_entry(v: LitVal) -> Format {
-    format_lit_val(&v)
-}
-
 /// `Lean.IR.formatCtorInfo` (private): `ctor_<cidx>[.<usize>.<ssize>][[<name>]]`.
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatCtorInfo", lends = [0])]
 pub fn format_ctor_info(info: &CtorInfo) -> Format {
     let v = info.view();
     let mut r = app(text("ctor_"), format_nat(v.cidx));
@@ -114,13 +105,8 @@ pub fn format_ctor_info(info: &CtorInfo) -> Format {
     r
 }
 
-/// `Lean.IR.formatCtorInfo` (owned value).
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatCtorInfo")]
-pub fn format_ctor_info_entry(info: CtorInfo) -> Format {
-    format_ctor_info(&info)
-}
-
 /// `Lean.IR.formatExpr` (private).
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr", lends = [0])]
 pub fn format_expr(e: &Expr) -> Format {
     match e.view() {
         ExprView::Ctor { i, ys } => app(format_ctor_info(i), format_args(ys)),
@@ -166,12 +152,6 @@ pub fn format_expr(e: &Expr) -> Format {
     }
 }
 
-/// `Lean.IR.formatExpr` (owned expression).
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr")]
-pub fn format_expr_entry(e: Expr) -> Format {
-    format_expr(&e)
-}
-
 /// `Format.joinSep tys.toList ", "` at `IRType` (a left fold: `a₁ ++ sep ++ a₂ ++ ...`).
 fn join_sep_types(tys: &LArray<IRType>) -> Format {
     let mut r: Option<Format> = None;
@@ -185,6 +165,7 @@ fn join_sep_types(tys: &LArray<IRType>) -> Format {
 }
 
 /// `Lean.IR.formatIRType` (private).
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType", lends = [0])]
 pub fn format_ir_type(t: &IRType) -> Format {
     match t.view() {
         IRTypeView::Float => text("float"),
@@ -219,13 +200,8 @@ pub fn format_ir_type(t: &IRType) -> Format {
     }
 }
 
-/// `Lean.IR.formatIRType` (owned type).
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType")]
-pub fn format_ir_type_entry(t: IRType) -> Format {
-    format_ir_type(&t)
-}
-
 /// `Lean.IR.formatParam` (private): `(x : [@& ]ty)`.
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatParam", lends = [0])]
 pub fn format_param(p: &Param) -> Format {
     let v = p.view();
     cat([
@@ -236,12 +212,6 @@ pub fn format_param(p: &Param) -> Format {
         format_ir_type(v.ty),
         text(")"),
     ])
-}
-
-/// `Lean.IR.formatParam` (owned parameter).
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatParam")]
-pub fn format_param_entry(p: Param) -> Format {
-    format_param(&p)
 }
 
 /// `Lean.IR.formatAlt` with a Rust body formatter.
@@ -287,6 +257,7 @@ fn rc_head(op: &str, n: &Nat) -> Format {
 }
 
 /// `Lean.IR.formatFnBodyHead`: the instruction alone.
+#[lean_obj::lean_export("Lean.IR.formatFnBodyHead", lends = [0])]
 pub fn format_fn_body_head(b: &FnBody) -> Format {
     match b.view() {
         FnBodyView::Vdecl { x, ty, e, .. } => cat([
@@ -350,12 +321,6 @@ pub fn format_fn_body_head(b: &FnBody) -> Format {
     }
 }
 
-/// `Lean.IR.formatFnBodyHead` (owned body).
-#[lean_obj::lean_export("Lean.IR.formatFnBodyHead")]
-pub fn format_fn_body_head_entry(b: FnBody) -> Format {
-    format_fn_body_head(&b)
-}
-
 /// `Format.pretty f` with its defaults (width 120, no indentation, column 0).
 pub fn pretty(f: Format) -> LString {
     slean_init::core_data::init::data::format::basic::pretty(
@@ -377,7 +342,8 @@ pub fn format_fn_body_head_prime(b: FnBody) -> LString {
 
 /// `Lean.IR.formatFnBody.loop`: an instruction's format and its continuation's, as
 /// `prefix ++ loop b`; built from the terminal back, so long bodies do not recurse.
-fn format_fn_body_loop(indent: &Nat, b: &FnBody) -> Format {
+#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBody.loop", lends = [0, 1])]
+pub fn format_fn_body_loop(indent: &Nat, b: &FnBody) -> Format {
     let mut prefixes: Vec<Format> = Vec::new();
     let mut b = b;
     let term = loop {
@@ -508,14 +474,9 @@ pub fn format_fn_body(fn_body: FnBody, indent: Nat) -> Format {
     format_fn_body_loop(&indent, &fn_body)
 }
 
-/// `Lean.IR.formatFnBody.loop` (private).
-#[lean_obj::lean_export("_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBody.loop")]
-pub fn format_fn_body_loop_entry(indent: Nat, b: FnBody) -> Format {
-    format_fn_body_loop(&indent, &b)
-}
-
 /// `Lean.IR.formatDecl`.
-pub fn format_decl_ref(decl: &Decl, indent: &Nat) -> Format {
+#[lean_obj::lean_export("Lean.IR.formatDecl", lends = [0, 1])]
+pub fn format_decl(decl: &Decl, indent: &Nat) -> Format {
     match decl.view() {
         DeclView::Fdecl {
             f,
@@ -546,16 +507,10 @@ pub fn format_decl_ref(decl: &Decl, indent: &Nat) -> Format {
     }
 }
 
-/// `Lean.IR.formatDecl`.
-#[lean_obj::lean_export("Lean.IR.formatDecl")]
-pub fn format_decl(decl: Decl, indent: Nat) -> Format {
-    format_decl_ref(&decl, &indent)
-}
-
 /// `Lean.IR.declToString`: `(format d).pretty`.
 #[lean_obj::lean_export("Lean.IR.declToString")]
 pub fn decl_to_string(d: Decl) -> LString {
-    pretty(format_decl_ref(&d, &Nat::small(2)))
+    pretty(format_decl(&d, &Nat::small(2)))
 }
 
 #[allow(dead_code)]
@@ -567,43 +522,43 @@ fn _int(_: Int) {}
 /// `instance : ToFormat Arg := ⟨private_decl% formatArg⟩`: its function.
 #[lean_obj::lean_export("Lean.IR.instToFormatArg._private_1")]
 pub fn inst_to_format_arg_private_1(a: Arg) -> Format {
-    format_arg_entry(a)
+    format_arg(&a)
 }
 
 /// `instance : ToFormat LitVal := ⟨private_decl% formatLitVal⟩`: its function.
 #[lean_obj::lean_export("Lean.IR.instToFormatLitVal._private_1")]
 pub fn inst_to_format_lit_val_private_1(v: LitVal) -> Format {
-    format_lit_val_entry(v)
+    format_lit_val(&v)
 }
 
 /// `instance : ToFormat CtorInfo := ⟨private_decl% formatCtorInfo⟩`: its function.
 #[lean_obj::lean_export("Lean.IR.instToFormatCtorInfo._private_1")]
 pub fn inst_to_format_ctor_info_private_1(info: CtorInfo) -> Format {
-    format_ctor_info_entry(info)
+    format_ctor_info(&info)
 }
 
 /// `instance : ToFormat Expr := ⟨private_decl% formatExpr⟩`: its function.
 #[lean_obj::lean_export("Lean.IR.instToFormatExpr._private_1")]
 pub fn inst_to_format_expr_private_1(e: Expr) -> Format {
-    format_expr_entry(e)
+    format_expr(&e)
 }
 
 /// `instance : ToFormat IRType := ⟨private_decl% formatIRType⟩`: its function.
 #[lean_obj::lean_export("Lean.IR.instToFormatIRType._private_1")]
 pub fn inst_to_format_ir_type_private_1(t: IRType) -> Format {
-    format_ir_type_entry(t)
+    format_ir_type(&t)
 }
 
 /// `instance : ToFormat Param := ⟨private_decl% formatParam⟩`: its function.
 #[lean_obj::lean_export("Lean.IR.instToFormatParam._private_1")]
 pub fn inst_to_format_param_private_1(p: Param) -> Format {
-    format_param_entry(p)
+    format_param(&p)
 }
 
 /// `instance : ToString Expr := ⟨fun e => Format.pretty (format e)⟩`: its function.
 #[lean_obj::lean_export("Lean.IR.instToStringExpr._lam_0")]
 pub fn inst_to_string_expr_lam_0(e: Obj) -> Obj {
-    pretty(format_expr_entry(Expr::from_obj(e))).into_obj()
+    pretty(format_expr(&Expr::from_obj(e))).into_obj()
 }
 
 /// `instance : ToString IRType := ⟨toString ∘ format⟩`: its `toString` (the composition's first
@@ -628,7 +583,7 @@ pub fn inst_to_string_fn_body_lam_0(b: Obj) -> Obj {
 /// `instance : ToFormat Decl := ⟨formatDecl⟩` (`indent := 2`): its function.
 #[lean_obj::lean_export("Lean.IR.instToFormatDecl._lam_0")]
 pub fn inst_to_format_decl_lam_0(d: Obj) -> Obj {
-    format_decl(Decl::from_obj(d), Nat::from_u64(2)).into_obj()
+    format_decl(&Decl::from_obj(d), &Nat::from_u64(2)).into_obj()
 }
 
 lean_obj::import! {

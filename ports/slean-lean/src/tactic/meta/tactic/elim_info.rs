@@ -179,8 +179,7 @@ pub fn get_elim_info(
     elim_name: &Name,
     base_decl_name: Option<&Name>,
 ) -> MetaResult<ElimInfo> {
-    let e =
-        crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, elim_name.clone())?;
+    let e = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &elim_name)?;
     get_elim_expr_info(m, e, base_decl_name)
 }
 
@@ -229,7 +228,7 @@ pub fn add_implicit_targets(
                 let target = targets[target_idx].clone();
                 let target_type = m.infer_type(target.clone())?;
                 if !m.is_def_eq(binder_type.clone(), target_type.clone())? {
-                    let expected = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+                    let expected = crate::meta::check::mk_has_type_but_is_expected_msg(
                         m,
                         target_type,
                         binder_type.clone(),
@@ -432,7 +431,7 @@ pub fn get_custom_eliminator_q(
     let mut key = Vec::new();
     for target in targets {
         let ty = m.infer_type(target.clone())?;
-        let ty = crate::data::vocab::expr2::head_beta(m.instantiate_mvars(ty));
+        let ty = crate::data::vocab::expr2::head_beta(&m.instantiate_mvars(ty));
         let lean_types::lean::expr::ExprView::Const { decl_name, .. } = ty.get_app_fn().view()
         else {
             return Ok(None);
@@ -510,10 +509,10 @@ fn custom_eliminators_state(env: lean_obj::Obj) -> lean_obj::Obj {
         .clone()
         .into_obj();
     // The Rust port itself, not its C entry: the signature is checked here.
-    crate::env::scoped_env_extension::get_state(
+    crate::env::scoped_env_extension::state_ref(
         lean_types::init::prelude::Inhabited::cast_ref(&inst),
         lean_types::lean::scoped_env_extension::ScopedEnvExtension::cast_ref(&ext),
-        lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        &lean_types::lean::environment::LeanEnvironment::from_obj(env),
         lean_types::lean::environment::AsyncMode::cast_ref(&async_mode),
     )
 }

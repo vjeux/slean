@@ -102,7 +102,7 @@ pub fn expand_coe_ported(m: &mut MetaM<'_>, e: Expr) -> R<(Expr, List<Name>)> {
                             }
                         }
                         return Ok(crate::meta::transform::Step::Visit(
-                            crate::data::vocab::expr2::head_beta(e2),
+                            crate::data::vocab::expr2::head_beta(&e2),
                         ));
                     }
                 }
@@ -378,7 +378,7 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
             };
             let u = crate::meta::dec_level::exports::dec_level(m, um1)?;
             let du = crate::meta::dec_level::exports::dec_level(m, un1)?;
-            if !crate::meta::meta_basic::exports::is_level_def_eq(m, u.clone(), du)? {
+            if !crate::meta::meta_basic::is_level_def_eq(m, u.clone(), du)? {
                 return Ok(None);
             }
             let v = crate::meta::dec_level::exports::dec_level(m, um2)?;
@@ -392,9 +392,9 @@ pub fn coerce_monad_lift_q(m: &mut MetaM<'_>, e: &Expr, expected_type: &Expr) ->
             else {
                 return Ok(None);
             };
-            let u1 = crate::meta::dec_level::exports::get_dec_level(m, alpha.clone())?;
-            let u2 = crate::meta::dec_level::exports::get_dec_level(m, e_type.clone())?;
-            let u3 = crate::meta::dec_level::exports::get_dec_level(m, expected_type.clone())?;
+            let u1 = crate::meta::dec_level::get_dec_level(m, &alpha)?;
+            let u2 = crate::meta::dec_level::get_dec_level(m, &e_type)?;
+            let u3 = crate::meta::dec_level::get_dec_level(m, &expected_type)?;
             let e_new = app_n(
                 mk_const(N_LIFT_M.get(), &[u1.clone(), u2.clone(), u3.clone()]),
                 &[

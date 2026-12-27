@@ -367,7 +367,7 @@ pub fn add(
             crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                 "Invalid `[suggest_for]` attribute syntax ",
             )),
-            crate::data::vocab::message::message_of_format(repr),
+            crate::data::vocab::message::of_format(repr),
         );
         return crate::core::rt::monad_env::throw_error(m, msg);
     };
@@ -505,6 +505,7 @@ fn ticked_const(n: Name) -> lean_types::lean::message::MessageData {
 /// identifier error, with a hint suggesting the identifiers whose `suggest_for` names `constName`
 /// (each given the path structure of the written identifier when that resolves unambiguously).
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.throwUnknownNameWithSuggestions", erased = [0], boxed)]
 pub fn throw_unknown_name_with_suggestions_typed(
     m: &mut lean_types::monad::TermM<'_>,
     const_name: Name,
@@ -706,7 +707,7 @@ pub fn hint_auto_implicit_failure(
         v
     });
     let line2 = || {
-        let line = crate::data::vocab::message::message_of_format(
+        let line = crate::data::vocab::message::of_format(
             <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line(),
         );
         compose(line.clone(), line)
@@ -767,28 +768,6 @@ pub fn hint_auto_implicit_failure(
     Ok(crate::data::vocab::message::message_hint_prime(compose(
         base, extra,
     )))
-}
-
-/// `throwUnknownNameWithSuggestions` (the declaration itself; its `_redArg` is
-/// [`throw_unknown_name_with_suggestions`]).
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.throwUnknownNameWithSuggestions", erased = [0], boxed)]
-pub fn throw_unknown_name_with_suggestions_entry(
-    m: &mut lean_types::monad::TermM<'_>,
-    const_name: Name,
-    id_or_const: LString,
-    decl_hint: Name,
-    ref_q: lean_types::Option<Syntax>,
-    extra_msg: lean_types::lean::message::MessageData,
-) -> Result<Obj, Exception> {
-    throw_unknown_name_with_suggestions_typed(
-        m,
-        const_name,
-        id_or_const,
-        decl_hint,
-        ref_q,
-        extra_msg,
-    )
 }
 
 /// `throwUnknownNameWithSuggestions._redArg` (its arguments raw): [`throw_unknown_name_with_suggestions_typed`].

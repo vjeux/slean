@@ -30,6 +30,9 @@ use slean_rt::containers::PersistentHashMapExt;
 
 /// `mkValue expr pattern us args` (private): the proof of a rewriting step, `expr` at the
 /// levels `us` applied to `args` (a constant without levels needs no `instantiateLevelParams`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.mkValue", lends = [0, 1, 2], boxed
+)]
 pub fn mk_value(
     expr: &Expr,
     pattern: &Pattern,
@@ -75,7 +78,10 @@ fn discharge(d: &mut SimpM<'_>, dis: &Obj, e: Expr) -> Res<DischargeResult> {
 
 /// `Theorem.rewrite.checkPerm perm e result` (private): a permutation theorem's result must be
 /// smaller than `e` in the AC order.
-fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<bool> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm", lends = [1, 2], boxed
+)]
+pub fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<bool> {
     if !perm {
         return Ok(true);
     }
@@ -90,6 +96,7 @@ fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<boo
 /// `thm.rewrite e d`: `e` rewritten by `thm` when its pattern matches and the discharger `d`
 /// solves the hypotheses the pattern leaves; the result is context dependent when a discharger
 /// answer was.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorem.rewrite", lends = [0, 1, 2], boxed)]
 pub fn theorem_rewrite(d: &mut SimpM<'_>, thm: &Theorem, e: &Expr, dis: &Obj) -> Res<SResult> {
     with_new_mctx_depth(d, |d| {
         let Some(result) = pattern_match_q(sym(d), thm.pattern(), e, true)? else {
@@ -170,6 +177,7 @@ fn is_rfl(r: &SResult) -> bool {
 /// dependency of every attempted theorem is tracked: if theorem A fails context-dependently and
 /// theorem B succeeds, the result is still context-dependent (in another context A might
 /// succeed with a higher priority and produce a different result).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.rewrite", lends = [1, 2], boxed)]
 pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr) -> Res<SResult> {
     let mut any_cd = false;
     let candidates = crate::sym::simp::theorems::theorems_get_match_with_extra(thms, e);
@@ -196,46 +204,4 @@ pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr)
         }
     }
     Ok(mk_rfl_result_cd(any_cd))
-}
-
-// ----- entries (the compiled signatures' argument forms)
-
-/// `mkValue expr pattern us args`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.mkValue",
-    boxed
-)]
-pub fn entry_mk_value(
-    expr: Expr,
-    pattern: Pattern,
-    us: lean_types::List<Level>,
-    args: &LArray<Expr>,
-) -> Expr {
-    mk_value(&expr, &pattern, &us, args)
-}
-
-/// `Theorem.rewrite thm e d`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorem.rewrite", boxed)]
-pub fn entry_theorem_rewrite(d: &mut SimpM<'_>, thm: Theorem, e: Expr, dis: Obj) -> Res<SResult> {
-    theorem_rewrite(d, &thm, &e, &dis)
-}
-
-/// `Theorem.rewrite.checkPerm perm e result`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.Theorem.rewrite.checkPerm",
-    boxed
-)]
-pub fn entry_check_perm(m: &mut MetaM<'_>, perm: bool, e: Expr, result: Expr) -> Res<bool> {
-    check_perm(m, perm, &e, &result)
-}
-
-/// `Theorems.rewrite thms d e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.Theorems.rewrite", boxed)]
-pub fn entry_theorems_rewrite(
-    d: &mut SimpM<'_>,
-    thms: &Theorems,
-    dis: Obj,
-    e: Expr,
-) -> Res<SResult> {
-    theorems_rewrite(d, thms, &dis, &e)
 }

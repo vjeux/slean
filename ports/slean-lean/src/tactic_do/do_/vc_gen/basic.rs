@@ -457,7 +457,7 @@ pub fn mk_spec_context(
             }
             let term = crate::tactic_do::util::arg(a, 2);
             // `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`
-            let saved = crate::meta::basic_state::exports::save_state(meta_t(t))?;
+            let saved = crate::meta::basic_state::save_state(meta_t(t))?;
             let resolved = match crate::elab::term::term_elab_m::resolve_id_q(
                 term_t(t),
                 term.clone(),
@@ -471,7 +471,7 @@ pub fn mk_spec_context(
                     {
                         return Err(e);
                     }
-                    crate::meta::basic_state::exports::saved_state_restore(meta_t(t), &saved)?;
+                    crate::meta::basic_state::saved_state_restore(meta_t(t), &saved)?;
                     crate::elab::builtin_notation::elab_cdot_function_alias_q(
                         term_t(t),
                         TSyntax::mk(term.clone()),
@@ -665,7 +665,7 @@ pub fn lift_simp_m(
     let simp_ctx = v.ctx().simp_ctx().clone();
     let simprocs = v.ctx().simprocs().clone();
     let s0 = v.with_state(|s| s.simp_state().clone());
-    let methods = crate::simp::rewrite::exports::mk_default_methods_core(simprocs);
+    let methods = crate::simp::rewrite::mk_default_methods_core(simprocs);
     let m: &mut MetaM<'_> = v.inner_mut();
     let (r, s1) = lean_obj::monad::Layer::run(&simp_ctx, s0, m.reborrow(), |layer| {
         let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());

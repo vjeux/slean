@@ -26,6 +26,7 @@ pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 }
 
 /// `mkCasesOn declName`: declares `declName.casesOn`.
+#[lean_obj::lean_export("Lean.mkCasesOn", lends = [0], boxed)]
 pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     let msg_name = decl_name.clone();
     with_trace_node(
@@ -48,14 +49,4 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
         true,
         "",
     )
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.mkCasesOn", boxed)]
-    pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::mk_cases_on(m, &decl_name)
-    }
 }

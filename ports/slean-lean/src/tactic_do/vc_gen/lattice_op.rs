@@ -142,7 +142,7 @@ pub fn saturate_lattice_op(
             m,
             m!(
                 "lattice saturation did not terminate; a registered `@[frameproc]` rewrite set is likely non-terminating on",
-                crate::data::vocab::message_format::indent_expr_port(e)
+                crate::data::vocab::message_format::indent_expr(&e)
             ),
         );
     }

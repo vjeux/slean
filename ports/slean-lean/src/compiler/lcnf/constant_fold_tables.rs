@@ -954,18 +954,15 @@ pub mod auto_entries {
         node(tactic("tacticSeq"), vec![seq1])
     });
 
-    fn by_simp() -> Syntax {
-        BY_SIMP.get().clone()
-    }
-
     /// `Folder.leftNeutral._auto_1`.
     #[lean_obj::lean_export(
         "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1",
         module = "Lean.Compiler.LCNF.Simp.ConstantFold"
     )]
-    pub fn left_neutral_auto_1() -> Syntax {
-        by_simp()
+    pub fn by_simp() -> Syntax {
+        BY_SIMP.get().clone()
     }
+
     /// `Folder.rightNeutral._auto_1`.
     #[lean_obj::lean_export(
         "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1",

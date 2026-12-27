@@ -87,7 +87,7 @@ pub fn split_core(
             crate::grind::split::cases_with_trace(g, mvar_id.clone(), em)?
         } else if {
             let env = crate::core::rt::core_m::CoreOps::env(crate::grind::handles::core(g));
-            crate::meta_match::match_::matcher_info::exports::is_matcher_app_core(env, &c_expr)
+            crate::meta_match::match_::matcher_info::is_matcher_app_core(&env, &c_expr)
         } {
             lean_types::List::from_vec(crate::grind::cases_match::cases_match(
                 meta(g),
@@ -158,7 +158,7 @@ pub fn split_core(
         }
     }
     let gid = goal.mvar_id().clone();
-    let ty = crate::meta::tactic_util::exports::get_type(grind_meta(m), gid.clone())?;
+    let ty = crate::meta::tactic_util::get_type(grind_meta(m), &gid)?;
     let v = crate::meta::basic::MetaOps::instantiate_mvars(grind_meta(m), Expr::mvar(mvar_id));
     let v = if crate::data::vocab::expr2::is_false(ty) {
         crate::grind::meta_calls::mk_expected_prop_hint(
@@ -217,6 +217,7 @@ pub fn entry_split_core(
 /// `Action.splitNext stopAtFirstFailure compress goal kna kp`: the next case split selected and
 /// performed, each subgoal's new hypotheses introduced and its queued facts asserted
 /// (`splitCore … >> intros genNew >> assertAll`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.splitNext", lends = [4], boxed)]
 pub fn split_next(
     m: &mut GrindM<'_>,
     stop_at_first_failure: bool,
@@ -282,17 +283,4 @@ pub fn split_next(
         goal,
         after_split,
     )
-}
-
-/// `Action.splitNext`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.splitNext", boxed)]
-pub fn entry_split_next(
-    m: &mut GrindM<'_>,
-    stop_at_first_failure: bool,
-    compress: bool,
-    goal: Goal,
-    kna: Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
-    split_next(m, stop_at_first_failure, compress, goal, kna, &kp)
 }

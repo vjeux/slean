@@ -68,6 +68,7 @@ pub(crate) fn empty_lemma_state() -> LemmaState {
 
 /// `reflectBV g`: the conjunction of the reflections (with their lemmas) of `g`'s propositional
 /// hypotheses, its `proveFalse` and expression, and the hypotheses outside the fragment.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reflectBV", lends = [0], boxed)]
 pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
     with_mvar_context(m, g, |m| {
         let hyps: Vec<FVarId> = crate::meta::tactic_util::get_prop_hyps(reify_meta(m))?;
@@ -104,12 +105,6 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
         let prove_false = prove_false_pap(sat).into_obj();
         Ok(ReflectionResult::mk(shared, prove_false, unused, expr))
     })
-}
-
-/// `reflectBV g`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reflectBV", boxed)]
-pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> {
-    reflect_bv(m, &g)
 }
 
 // ----- `closeWithBVReflection`.

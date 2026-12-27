@@ -52,6 +52,7 @@ fn mk_not(c: &Expr) -> Expr {
 
 /// `rwIfWith hc e`: `e` (an `ite`, `dite` or `cond`) rewritten with the hypothesis `hc`, or `e`
 /// unchanged without a proof.
+#[lean_obj::lean_export("Lean.Meta.rwIfWith", lends = [0, 1], boxed)]
 pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
     let e2 = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(m, e.clone())?;
     let (head, args) = spine(&e2);
@@ -241,30 +242,17 @@ fn rw_matcher_core(
                 if crate::simp::rewrite::exports::is_eqn_thm_hypothesis(h_type.clone()) {
                     or_else(
                         m,
-                        |m| {
-                            crate::meta::meta_tactic::assumption::exports::assumption(m, h.clone())
-                                .map(drop)
-                        },
+                        |m| crate::meta::meta_tactic::assumption::assumption(m, &h).map(drop),
                         |m| throw_error(m, m!("Failed to discharge `", of_goal(h), "`")),
                     )?;
                 } else if crate::data::util::recognizers::is_eq(&h_type) {
                     or_else(
                         m,
-                        |m| {
-                            crate::meta::meta_tactic::assumption::exports::assumption(m, h.clone())
-                                .map(drop)
-                        },
+                        |m| crate::meta::meta_tactic::assumption::assumption(m, &h).map(drop),
                         |m| {
                             or_else(
                                 m,
-                                |m| {
-                                    crate::meta::meta_tactic::refl::exports::refl(
-                                        m,
-                                        h.clone(),
-                                        true,
-                                    )
-                                    .map(drop)
-                                },
+                                |m| crate::meta::meta_tactic::refl::refl(m, &h, true).map(drop),
                                 |m| throw_error(m, m!("Failed to resolve `", of_goal(h), "`")),
                             )
                         },
@@ -272,17 +260,11 @@ fn rw_matcher_core(
                 } else if crate::data::util::recognizers::is_heq(&h_type) {
                     or_else(
                         m,
-                        |m| {
-                            crate::meta::meta_tactic::assumption::exports::assumption(m, h.clone())
-                                .map(drop)
-                        },
+                        |m| crate::meta::meta_tactic::assumption::assumption(m, &h).map(drop),
                         |m| {
                             or_else(
                                 m,
-                                |m| {
-                                    crate::meta::meta_tactic::refl::exports::hrefl(m, h.clone())
-                                        .map(drop)
-                                },
+                                |m| crate::meta::meta_tactic::refl::hrefl(m, &h).map(drop),
                                 |m| throw_error(m, m!("Failed to resolve `", of_goal(h), "`")),
                             )
                         },
@@ -346,9 +328,9 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
             let mut e = e.clone();
             loop {
                 if let Some(e2) = crate::meta::whnf::exports::reduce_rec_matcher_q(m, &e)?.get() {
-                    e = crate::data::vocab::expr2::head_beta(e2.clone());
+                    e = crate::data::vocab::expr2::head_beta(&e2);
                 } else {
-                    let e2 = crate::data::vocab::expr2::head_beta(e.clone());
+                    let e2 = crate::data::vocab::expr2::head_beta(&e);
                     if e != e2 {
                         e = e2;
                     } else {
@@ -405,11 +387,6 @@ pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: usize, e: &Expr) -> R<SimpResult> 
 /// The compiled entries.
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.rwIfWith", boxed)]
-    pub fn rw_if_with(m: &mut MetaM<'_>, hc: Expr, e: Expr) -> R<SimpResult> {
-        super::rw_if_with(m, &hc, &e)
-    }
 
     #[lean_obj::lean_export("Lean.Meta.rwMatcher", boxed)]
     pub fn rw_matcher(m: &mut MetaM<'_>, alt_idx: lean_obj::Nat, e: Expr) -> R<SimpResult> {

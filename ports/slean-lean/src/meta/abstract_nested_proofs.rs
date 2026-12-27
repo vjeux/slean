@@ -137,11 +137,7 @@ fn replace_local_decl(lctx: LocalContext, fvar_id: &FVarId, decl: LocalDecl) -> 
     let f = lean_obj::closure::Closure::from_fn_with(vec![decl.into_obj()], 1, |caps, _| {
         caps[0].take()
     });
-    crate::data::vocab::local_context::odb_entries::modify_local_decl(
-        lctx,
-        fvar_id.clone(),
-        f.into_obj(),
-    )
+    crate::data::vocab::local_context::modify_local_decl(lctx, &fvar_id, &f.into_obj())
 }
 
 /// `lambdaLetTelescope e k` (`lambdaTelescopeImp e true true true false none k`).
@@ -310,6 +306,7 @@ impl Visitor {
 }
 
 /// `abstractNestedProofs e cache`.
+#[lean_obj::lean_export("Lean.Meta.abstractNestedProofs", lends = [0], boxed)]
 pub fn abstract_nested_proofs(m: &mut MetaM<'_>, e: &Expr, cache: bool) -> MetaResult<Expr> {
     if crate::meta::infer_type::is_proof(m, e)? {
         return Ok(e.clone());
@@ -319,15 +316,4 @@ pub fn abstract_nested_proofs(m: &mut MetaM<'_>, e: &Expr, cache: bool) -> MetaR
         cache: FxHashMap::default(),
     };
     v.visit(m, e)
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    /// `Lean.Meta.abstractNestedProofs`.
-    #[lean_obj::lean_export("Lean.Meta.abstractNestedProofs", boxed)]
-    pub fn abstract_nested_proofs(m: &mut MetaM<'_>, e: Expr, cache: bool) -> MetaResult<Expr> {
-        super::abstract_nested_proofs(m, &e, cache)
-    }
 }

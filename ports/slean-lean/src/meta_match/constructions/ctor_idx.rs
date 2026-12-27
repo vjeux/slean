@@ -87,6 +87,7 @@ fn mark_meta_like(m: &mut MetaM<'_>, ind_name: &Name, decl_name: &Name) {
 }
 
 /// `mkToCtorIdxName indName`: the name of the deprecated `toCtorIdx` alias of an enumeration type.
+#[lean_obj::lean_export("Lean.mkToCtorIdxName", lends = [0])]
 pub fn to_ctor_idx_name(ind_name: &Name) -> Name {
     Name::str(ind_name.clone(), lean_obj::LString::new("toCtorIdx"))
 }
@@ -116,7 +117,7 @@ fn set_deprecated(
         }
         ExceptView::Error { a0 } => {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
+            let msg = crate::data::vocab::message::of_format(Format::text(a0.clone()));
             throw_error(m, msg)
         }
     }
@@ -124,6 +125,7 @@ fn set_deprecated(
 
 /// `mkCtorIdx indName`: declares `indName.ctorIdx` (and, for an enumeration type, its deprecated
 /// `toCtorIdx` alias).
+#[lean_obj::lean_export("Lean.mkCtorIdx", lends = [0], boxed)]
 pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let exporting = !is_private_name(ind_name);
     with_exporting(m, exporting, |m| {
@@ -237,8 +239,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                         xx.push(x);
                         mk_lambda_fvars(m, &xx, value)
                     })?;
-                let h =
-                    crate::env::environment::get_max_height(m.env().clone(), decl_value.clone());
+                let h = crate::env::environment::max_height(&m.env(), &decl_value);
                 let hints = ReducibilityHints::regular(h.wrapping_add(1));
                 let decl = Declaration::defn_decl(mk_definition_val_inferring_unsafe(
                     m,
@@ -304,16 +305,6 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.mkCtorIdxName")]
-    pub fn mk_ctor_idx_name(ind_name: Name) -> Name {
-        crate::meta_match::constructions::ctor_idx_name(&ind_name)
-    }
-
-    #[lean_obj::lean_export("Lean.mkToCtorIdxName")]
-    pub fn mk_to_ctor_idx_name(ind_name: Name) -> Name {
-        super::to_ctor_idx_name(&ind_name)
-    }
-
     #[lean_obj::lean_export("Lean.isCtorIdx?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn is_ctor_idx_q(
         m: &mut MetaM<'_>,
@@ -330,10 +321,5 @@ pub mod exports {
         decl_name: Name,
     ) -> lean_types::Option<InductiveVal> {
         lean_types::Option::from_option(super::is_ctor_idx_core_q(&env, &decl_name))
-    }
-
-    #[lean_obj::lean_export("Lean.mkCtorIdx", boxed)]
-    pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_ctor_idx(m, &ind_name)
     }
 }

@@ -809,7 +809,7 @@ pub(super) fn norm_expr_with(
         },
         ExprView::App { .. } => {
             let f = norm_app_with(e, s, translator);
-            crate::data::vocab::expr2::head_beta(f)
+            crate::data::vocab::expr2::head_beta(&f)
         }
         ExprView::Mdata { expr, .. } => e.update_mdata(norm_expr_with(expr, s, translator)),
         ExprView::Proj { r#struct, .. } => e.update_proj(norm_expr_with(r#struct, s, translator)),

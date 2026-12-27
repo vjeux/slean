@@ -1,9 +1,7 @@
 //! Lean/Data/NameTrie.lean: a `PrefixTree` keyed by a name's parts (`NamePart.str s` is
 //! constructor 0, `NamePart.num n` constructor 1), ordered by `NamePart.cmp`.
 
-use super::prefix_tree::{
-    Cmp, empty_obj, find_longest_prefix_by, find_obj, fold_matching_obj, ignore_acc,
-};
+use super::prefix_tree::{Cmp, find_longest_prefix_by, find_obj, fold_matching_obj, ignore_acc};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::ord::basic::Ordering as LOrdering;
@@ -99,11 +97,6 @@ pub fn insert(t: Obj, n: &Name, b: Obj) -> Obj {
     let ks = to_key(n);
     let list = lean_types::List::from_vec(ks);
     super::prefix_tree::insert_obj(&cmp(), t, &list, b)
-}
-/// `NameTrie.empty`.
-#[lean_obj::lean_export("Lean.NameTrie.empty", erased = [0])]
-pub fn empty() -> Obj {
-    empty_obj()
 }
 /// `NameTrie.find? t k`.
 #[lean_obj::lean_export("Lean.NameTrie.find?", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]

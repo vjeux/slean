@@ -407,9 +407,9 @@ pub fn deprecated_arg_add(
         meta.forall_telescope_reducing(ty, false, false, |meta, xs, _| {
             let mut v = Vec::with_capacity(xs.len());
             for x in xs {
-                let d = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                let d = crate::meta::meta_basic::fvar_id_get_decl(
                     meta,
-                    crate::data::vocab::expr::fvar_id_bang(x),
+                    &crate::data::vocab::expr::fvar_id_bang(x),
                 )?;
                 v.push(crate::data::vocab::local_context::user_name(&d));
             }
@@ -462,7 +462,7 @@ pub fn deprecated_arg_add(
         use lean_types::init::data::format::basic::{Format, FormatApi as _};
         crate::core::rt::log::log_warning(
             m,
-            crate::data::vocab::message::message_of_format(Format::text(LString::new(
+            crate::data::vocab::message::of_format(Format::text(LString::new(
                 "`[deprecated_arg]` attribute should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
             ))),
         )?;

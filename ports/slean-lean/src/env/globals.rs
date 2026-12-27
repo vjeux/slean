@@ -206,6 +206,7 @@ static G_BY_EXACT_DECL_NAME_TO_STRING: lean_obj::LeanLazy<Obj> = lean_obj::LeanL
 
 /// `by exact decl_name%`: the `(ref : Name := by exact decl_name%)` default of a registration
 /// function, for the other crates' `_auto_N` constants (one shared closed `Syntax`).
+#[lean_obj::lean_export("Lean.Linter.registerSet._auto_1", module = "Lean.Linter.Sets")]
 pub fn by_exact_decl_name() -> Obj {
     G_BY_EXACT_DECL_NAME.get().clone()
 }
@@ -547,7 +548,7 @@ pub fn use_diagnostic_msg_lam_1(_mctx: &Obj) -> u8 {
 #[lean_obj::lean_export("Lean.useDiagnosticMsg._lam_0", world, boxed)]
 pub fn use_diagnostic_msg_lam_0(_u: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(
+    crate::data::vocab::message::of_format(Format::text(LString::new(
         "(invalid MessageData.lazy, missing context)",
     )))
     .into_obj()

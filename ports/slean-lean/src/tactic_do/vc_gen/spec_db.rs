@@ -26,6 +26,7 @@ use lean_types::prelude::*;
 names! { EQ = "Eq"; }
 
 /// `Pattern.shareCommon p`: the pattern's expressions internalized into the `SymM` share table.
+#[lean_obj::lean_export("Lean.Meta.Sym.Pattern.shareCommon", lends = [0], boxed)]
 pub fn pattern_share_common(s: &mut SymM<'_>, p: &Pattern) -> MetaResult<Pattern> {
     let pattern = share_common(s, p.pattern().clone())?;
     let mut var_types = Vec::with_capacity(p.var_types().len());
@@ -307,11 +308,6 @@ pub mod exports {
         Ok(super::is_shared(s, e))
     }
     use lean_types::{Boxed, Option as LOption, Prod};
-
-    #[lean_obj::lean_export("Lean.Meta.Sym.Pattern.shareCommon", boxed)]
-    pub fn pattern_share_common(s: &mut SymM<'_>, p: Pattern) -> MetaResult<Pattern> {
-        super::pattern_share_common(s, &p)
-    }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorem.instantiate", boxed)]
     pub fn spec_theorem_instantiate(

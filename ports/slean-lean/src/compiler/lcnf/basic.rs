@@ -709,7 +709,8 @@ pub(crate) fn type_fvars(mut e: &Expr, k: &mut dyn UsedSink) {
 }
 
 /// `collectType e s`.
-pub(crate) fn collect_type(e: &Expr, s: FVarIdHashSet) -> FVarIdHashSet {
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType", lends = [0])]
+pub fn collect_type(e: &Expr, s: FVarIdHashSet) -> FVarIdHashSet {
     lean_used(s, |k| type_fvars(e, k))
 }
 

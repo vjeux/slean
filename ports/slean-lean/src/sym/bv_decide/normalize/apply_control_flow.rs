@@ -44,6 +44,10 @@ fn split_last_arg(e: &Expr) -> Option<(Expr, Expr)> {
 }
 
 /// `applyIteSimproc e`: `f (ite c t e)` to `ite c (f t) (f e)`, by `apply_ite`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc",
+    monad = MetaSimpM, lends = [0], boxed
+)]
 pub fn apply_ite_simproc(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
     let Some((fn_app, last)) = split_last_arg(e) else {
         return Ok(step_continue());
@@ -87,6 +91,10 @@ pub fn apply_ite_simproc(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
 }
 
 /// `applyCondSimproc e`: `f (cond c t e)` to `cond c (f t) (f e)`, by `Bool.apply_cond`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc",
+    monad = MetaSimpM, lends = [0], boxed
+)]
 pub fn apply_cond_simproc(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
     let Some((fn_app, last)) = split_last_arg(e) else {
         return Ok(step_continue());
@@ -131,6 +139,7 @@ fn star_count(type_params: &Nat, control_flow_params: &Nat) -> Nat {
 
 /// `mkApplyProjControlDiscrPath struct structParams projIdx controlFlow controlFlowParams`: for
 /// `Prod.fst` and `ite`, the path `Prod.fst (ite (Prod _ _) _ _ _ _)`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkApplyProjControlDiscrPath")]
 pub fn mk_apply_proj_control_discr_path(
     r#struct: Name,
     struct_params: Nat,
@@ -151,6 +160,7 @@ pub fn mk_apply_proj_control_discr_path(
 
 /// `mkApplyUnaryControlDiscrPath type typeParams constName controlFlow controlFlowParams`: for
 /// `f`, `SomeType α β` and `ite`, the path `f (ite (SomeType _ _) _ _ _ _)`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkApplyUnaryControlDiscrPath")]
 pub fn mk_apply_unary_control_discr_path(
     r#type: Name,
     type_params: Nat,
@@ -166,63 +176,5 @@ pub fn mk_apply_unary_control_discr_path(
             Key::r#const(r#type, type_params),
         ],
         &stars,
-    )
-}
-
-// ----- C entries (the compiled signatures' argument forms)
-
-/// `applyIteSimproc e`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc",
-    monad = MetaSimpM,
-    boxed
-)]
-pub fn entry_apply_ite_simproc(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
-    apply_ite_simproc(m, &e)
-}
-
-/// `applyCondSimproc e`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc",
-    monad = MetaSimpM,
-    boxed
-)]
-pub fn entry_apply_cond_simproc(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
-    apply_cond_simproc(m, &e)
-}
-
-/// `mkApplyProjControlDiscrPath struct structParams projIdx controlFlow controlFlowParams`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkApplyProjControlDiscrPath")]
-pub fn entry_mk_apply_proj_control_discr_path(
-    r#struct: Name,
-    struct_params: Nat,
-    proj_idx: Nat,
-    control_flow: Name,
-    control_flow_params: Nat,
-) -> LArray<Key> {
-    mk_apply_proj_control_discr_path(
-        r#struct,
-        struct_params,
-        proj_idx,
-        control_flow,
-        control_flow_params,
-    )
-}
-
-/// `mkApplyUnaryControlDiscrPath type typeParams constName controlFlow controlFlowParams`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.mkApplyUnaryControlDiscrPath")]
-pub fn entry_mk_apply_unary_control_discr_path(
-    r#type: Name,
-    type_params: Nat,
-    const_name: Name,
-    control_flow: Name,
-    control_flow_params: Nat,
-) -> LArray<Key> {
-    mk_apply_unary_control_discr_path(
-        r#type,
-        type_params,
-        const_name,
-        control_flow,
-        control_flow_params,
     )
 }

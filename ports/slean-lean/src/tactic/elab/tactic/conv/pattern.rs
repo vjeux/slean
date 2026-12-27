@@ -225,11 +225,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                                     )
                                 },
                             )?;
-                            crate::meta::abstract_mvars::exports::abstract_mvars(
-                                t.inner_mut(),
-                                e,
-                                true,
-                            )
+                            crate::meta::abstract_mvars::abstract_mvars(t.inner_mut(), e, true)
                         })();
                         r.map(|a| a.into_obj()).map_err(|e| e.into_obj())
                     },
@@ -330,7 +326,7 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let rhs = get_rhs(t)?;
         let m = t.inner_mut().inner_mut();
         calls::assign(m, rhs.mvar_id(), result.expr().clone());
-        let proof = crate::simp::types::exports::result_get_proof(m, result)?;
+        let proof = crate::simp::types::result_get_proof(m, &result)?;
         let g = get_main_goal(t)?;
         calls::assign(t.inner_mut().inner_mut(), &g, proof);
         replace_main_goal(t, &List::from_vec(subgoals))

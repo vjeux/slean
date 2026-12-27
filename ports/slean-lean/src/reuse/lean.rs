@@ -210,7 +210,7 @@ pub fn scope_syntax_moved(
     use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let moved = |(a, b): (&TSyntax, &TSyntax)| {
-        !crate::data::vocab::syntax::struct_range_eq(a.raw().clone(), b.raw().clone())
+        !crate::data::vocab::syntax::struct_range_eq(&a.raw(), &b.raw())
     };
     let mut both = a.iter().zip(b.iter());
     !a.as_obj().ptr_eq(b.as_obj())
@@ -802,9 +802,9 @@ impl<'a> Report<'a> {
                     "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
                 );
                 msg = msg
-                    .with_data(crate::data::vocab::message::message_of_format(
-                        Format::text(LString::new(&text)),
-                    ))
+                    .with_data(crate::data::vocab::message::of_format(Format::text(
+                        LString::new(&text),
+                    )))
                     .with_severity(MessageSeverity::Error);
             }
             // (an editor gets the silent ones too: they're looked through for places, and are no part of the report)

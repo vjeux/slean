@@ -39,7 +39,7 @@ fn none() -> Obj {
 /// `IO.Ref` shared by every copy of the iterator. The saved state and the reference are the
 /// closure's captures (spec 003 FR13).
 pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
-    let s = crate::meta::basic_state::exports::save_state(m)?;
+    let s = crate::meta::basic_state::save_state(m)?;
     let r: lean_types::init::system::st::Ref<Obj, lean_types::List<Obj>> =
         lean_types::externs::init::system::st::prim_mk_ref(lean_types::List::from_vec(l));
     let next = Closure::from_monadic_fn_with::<MetaFamily>(
@@ -47,10 +47,7 @@ pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
         0,
         |m, caps, _| {
             let run = |m: &mut MetaM<'_>| -> R<Obj> {
-                crate::meta::basic_state::exports::saved_state_restore(
-                    m,
-                    SavedState::cast_ref(&caps[0]),
-                )?;
+                crate::meta::basic_state::saved_state_restore(m, SavedState::cast_ref(&caps[0]))?;
                 let r = lean_types::init::system::st::Ref::<Obj, lean_types::List<Obj>>::cast_ref(
                     &caps[1],
                 );
@@ -60,7 +57,7 @@ pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
                     lean_types::containers::ListView::Cons { head, tail } => {
                         let (head, tail) = (head.clone(), tail.clone());
                         let _ = lean_types::externs::init::system::st::r_ref_put_(r, tail);
-                        let s2 = crate::meta::basic_state::exports::save_state(m)?;
+                        let s2 = crate::meta::basic_state::save_state(m)?;
                         Ok(some_pair(head, s2))
                     }
                 }
@@ -87,14 +84,14 @@ pub fn filter_map_m_next(m: &mut MetaM<'_>, f: &Obj, l: &Obj) -> R<Obj> {
         let Some((v, s)) = next(m, l)? else {
             return Ok(none());
         };
-        crate::meta::basic_state::exports::saved_state_restore(m, &s)?;
+        crate::meta::basic_state::saved_state_restore(m, &s)?;
         let r = Closure::cast_ref(f)
             .clone()
             .call(m, vec![v])
             .map_err(Exception::from_obj)?;
         let r: lean_types::Option<Obj> = Value::from_obj(r);
         if let Some(r) = r.get().cloned() {
-            let s2 = crate::meta::basic_state::exports::save_state(m)?;
+            let s2 = crate::meta::basic_state::save_state(m)?;
             return Ok(some_pair(r, s2));
         }
     }
@@ -105,7 +102,7 @@ pub fn head(m: &mut MetaM<'_>, l: &Obj) -> R<Obj> {
     match next(m, l)? {
         None => crate::meta::imports::throw_error_meta(m, crate::m!("failed")),
         Some((x, s)) => {
-            crate::meta::basic_state::exports::saved_state_restore(m, &s)?;
+            crate::meta::basic_state::saved_state_restore(m, &s)?;
             Ok(x)
         }
     }

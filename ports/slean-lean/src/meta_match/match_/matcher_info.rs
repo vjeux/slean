@@ -27,11 +27,13 @@ fn nat_cmp(a: &Nat, b: &Nat) -> Ordering {
 // ----- Overlaps -----
 
 /// `o.isEmpty`.
+#[lean_obj::lean_export("Lean.Meta.Match.Overlaps.isEmpty", boxed)]
 pub fn overlaps_is_empty(o: &Overlaps) -> bool {
     o.map().is_empty()
 }
 
 /// `o.insert overlapping overlapped`: records that `overlapping` overlaps `overlapped`.
+#[lean_obj::lean_export("Lean.Meta.Match.Overlaps.insert")]
 pub fn overlaps_insert(o: Overlaps, overlapping: Nat, overlapped: Nat) -> Overlaps {
     // `o.map.alter overlapped fun s? => some ((s?.getD {}).insert overlapping)`.
     let map: HashMap<Nat, TreeSet<Nat>> = HashMap::from_obj(o.into_obj());
@@ -114,12 +116,14 @@ pub fn alt_num_params(info: &MatcherInfo) -> Vec<usize> {
 // ----- Extension -----
 
 /// `Extension.State.addEntry s e`.
+#[lean_obj::lean_export("Lean.Meta.Match.Extension.State.addEntry", lends = [1])]
 pub fn state_add_entry(s: State, e: &Entry) -> State {
     let map: SMap<Name, MatcherInfo> = SMap::from_obj(s.into_obj());
     State::mk(map.insert(e.name().clone(), e.info().clone()))
 }
 
 /// `Extension.State.switch s`.
+#[lean_obj::lean_export("Lean.Meta.Match.Extension.State.switch")]
 pub fn state_switch(s: State) -> State {
     let map: SMap<Name, MatcherInfo> = SMap::from_obj(s.into_obj());
     State::mk(map.switch())
@@ -171,6 +175,7 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
 
 /// `Extension.addMatcherInfo env matcherName info`: the entry added for `matcherName` (its async
 /// declaration).
+#[lean_obj::lean_export("Lean.Meta.Match.Extension.addMatcherInfo", lends = [1])]
 pub fn extension_add_matcher_info(
     env: Environment,
     matcher_name: &Name,
@@ -194,6 +199,7 @@ pub fn get_matcher_info_core_q(env: &Environment, decl_name: &Name) -> Option<Ma
 }
 
 /// `markMatcherLike env declName`: `matcherLikeExt.tag env declName`.
+#[lean_obj::lean_export("Lean.Meta.markMatcherLike", lends = [1])]
 pub fn mark_matcher_like(env: Environment, decl_name: &Name) -> Environment {
     crate::env::env_extension::tag(
         crate::lean_globals::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT
@@ -206,6 +212,7 @@ pub fn mark_matcher_like(env: Environment, decl_name: &Name) -> Environment {
 
 /// `isMatcherLikeCore env declName`: `matcherLikeExt.isTagged env declName` (at the extension's
 /// async mode).
+#[lean_obj::lean_export("Lean.Meta.isMatcherLikeCore", lends = [0, 1], boxed)]
 pub fn is_matcher_like_core(env: &Environment, decl_name: &Name) -> bool {
     let ext = crate::lean_globals::lean::meta::r#match::matcher_info::MATCHER_LIKE_EXT.get();
     let async_mode = ext_async_mode(ext);
@@ -213,6 +220,7 @@ pub fn is_matcher_like_core(env: &Environment, decl_name: &Name) -> bool {
 }
 
 /// `isMatcherCore env declName`.
+#[lean_obj::lean_export("Lean.Meta.isMatcherCore", lends = [0, 1], boxed)]
 pub fn is_matcher_core(env: &Environment, decl_name: &Name) -> bool {
     get_matcher_info_core_q(env, decl_name).is_some()
 }
@@ -230,6 +238,7 @@ pub fn is_matcher_app_core_q(env: &Environment, e: &Expr) -> Option<MatcherInfo>
 }
 
 /// `isMatcherAppCore env e`.
+#[lean_obj::lean_export("Lean.Meta.isMatcherAppCore", lends = [0], boxed)]
 pub fn is_matcher_app_core(env: &Environment, e: &Expr) -> bool {
     is_matcher_app_core_q(env, e).is_some()
 }
@@ -237,16 +246,6 @@ pub fn is_matcher_app_core(env: &Environment, e: &Expr) -> bool {
 /// The compiled entries.
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.Match.Overlaps.isEmpty", boxed)]
-    pub fn overlaps_is_empty(o: &Overlaps) -> bool {
-        super::overlaps_is_empty(o)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Match.Overlaps.insert")]
-    pub fn overlaps_insert(o: Overlaps, overlapping: Nat, overlapped: Nat) -> Overlaps {
-        super::overlaps_insert(o, overlapping, overlapped)
-    }
 
     #[lean_obj::lean_export("Lean.Meta.Match.Overlaps.overlapping", boxed)]
     pub fn overlaps_overlapping(o: &Overlaps, overlapped: &Nat) -> LArray<Nat> {
@@ -298,29 +297,9 @@ pub mod exports {
         LArray::from_vec(info.alt_infos().iter().map(params).collect())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Match.Extension.State.addEntry")]
-    pub fn state_add_entry(s: State, e: Entry) -> State {
-        super::state_add_entry(s, &e)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Match.Extension.State.switch")]
-    pub fn state_switch(s: State) -> State {
-        super::state_switch(s)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.isMatcherCore", boxed)]
-    pub fn is_matcher_core(env: Environment, decl_name: Name) -> bool {
-        super::is_matcher_core(&env, &decl_name)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.isMatcherAppCore?", boxed)]
     pub fn is_matcher_app_core_q(env: Environment, e: &Expr) -> lean_types::Option<MatcherInfo> {
         lean_types::Option::from_option(super::is_matcher_app_core_q(&env, e))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.isMatcherAppCore", boxed)]
-    pub fn is_matcher_app_core(env: Environment, e: &Expr) -> bool {
-        super::is_matcher_app_core(&env, e)
     }
 }
 
@@ -478,31 +457,12 @@ pub mod env_entries {
         lean_types::Option::from_option(super::extension_get_matcher_info_q(&env, &decl_name))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Match.Extension.addMatcherInfo")]
-    pub fn extension_add_matcher_info(
-        env: Environment,
-        matcher_name: Name,
-        info: MatcherInfo,
-    ) -> Environment {
-        super::extension_add_matcher_info(env, &matcher_name, info)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.getMatcherInfoCore?")]
     pub fn get_matcher_info_core_q(
         env: Environment,
         decl_name: Name,
     ) -> lean_types::Option<MatcherInfo> {
         lean_types::Option::from_option(super::get_matcher_info_core_q(&env, &decl_name))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.markMatcherLike")]
-    pub fn mark_matcher_like(env: Environment, decl_name: Name) -> Environment {
-        super::mark_matcher_like(env, &decl_name)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.isMatcherLikeCore", boxed)]
-    pub fn is_matcher_like_core(env: Environment, decl_name: Name) -> bool {
-        super::is_matcher_like_core(&env, &decl_name)
     }
 }
 

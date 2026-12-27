@@ -477,8 +477,7 @@ pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 
 /// `share (f.betaRev #[h])`.
 fn beta_share(d: &mut SimpM<'_>, f: &Expr, h: Expr) -> Res<Expr> {
-    let e =
-        crate::data::vocab::expr2::beta_rev(f.clone(), &LArray::from_vec(vec![h]), false, false);
+    let e = crate::data::vocab::expr2::beta_rev(&f, &LArray::from_vec(vec![h]), false, false);
     share(sym(d), e)
 }
 
@@ -718,7 +717,7 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                                     &[cb2.clone(), c2b.clone(), h.clone(), bv0.clone()],
                                 );
                                 let a_body = crate::data::vocab::expr2::beta_rev(
-                                    ab2.clone(),
+                                    &ab2,
                                     &LArray::from_vec(vec![ha]),
                                     false,
                                     false,
@@ -737,7 +736,7 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                                     &[cb2.clone(), c2b.clone(), h.clone(), bv0],
                                 );
                                 let b_body = crate::data::vocab::expr2::beta_rev(
-                                    bb2.clone(),
+                                    &bb2,
                                     &LArray::from_vec(vec![hnb]),
                                     false,
                                     false,
@@ -1066,12 +1065,7 @@ pub fn theorems_rewrite_discharge_none(
     thms: &lean_types::lean::meta::sym::simp::theorems::Theorems,
     e: &Expr,
 ) -> Res<SResult> {
-    crate::sym::simp::rewrite::entry_theorems_rewrite(
-        d,
-        thms,
-        discharge_none_pap().into_obj(),
-        e.clone(),
-    )
+    crate::sym::simp::rewrite::theorems_rewrite(d, thms, &discharge_none_pap().into_obj(), &e)
 }
 
 /// `tryMatchEquations appFn e`: the match equations of `appFn` rewriting `e`.

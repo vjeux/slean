@@ -70,7 +70,7 @@ pub fn cases_on_stuck_lhs(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Vec
         let lhs = p.snd().clone();
         if let Some(fvar_id) = find_fvar(m, &lhs)? {
             // `MVarId.cases` through its export.
-            let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(
+            let subgoals = crate::tactic::meta::tactic::cases::exports::cases(
                 m,
                 mvar_id.clone(),
                 fvar_id,

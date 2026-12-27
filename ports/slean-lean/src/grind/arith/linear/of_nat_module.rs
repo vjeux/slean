@@ -374,8 +374,8 @@ pub fn norm_nat_module_diseq(m: &mut OfNatModuleM<'_>, a: Expr, b: Expr) -> Res<
             ns.r#type().clone(),
             ns.nat_module_inst().clone(),
             ctx,
-            super::to_expr::of_lin_expr(ea),
-            super::to_expr::of_lin_expr(eb),
+            super::to_expr::lin_expr(&ea),
+            super::to_expr::lin_expr(&eb),
             Expr::cast_ref(lean_glue::globals::EAGER_REFL_BOOL_TRUE.get()).clone(),
         ],
     );

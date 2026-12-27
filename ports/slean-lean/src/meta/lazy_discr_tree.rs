@@ -25,6 +25,7 @@ fn nat_hash(n: &Nat) -> u64 {
 }
 
 /// `Key.hash k`.
+#[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Key.hash", boxed)]
 pub fn key_hash(k: &Key) -> u64 {
     match k.view() {
         KeyView::Const { a0, a1 } => mix_hash(
@@ -70,7 +71,7 @@ fn elim_loose_bvars_by_beta(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
         if !crate::data::vocab::expr::has_loose_bvars(e) {
             Ok(Step::Done(e.clone()))
         } else if crate::data::vocab::expr2::is_head_beta_target(e, false) {
-            Ok(Step::Visit(crate::data::vocab::expr2::head_beta(e.clone())))
+            Ok(Step::Visit(crate::data::vocab::expr2::head_beta(&e)))
         } else {
             Ok(Step::Continue(None))
         }
@@ -1455,10 +1456,6 @@ pub mod exports {
         Prod::new(r.0, LArray::from_vec(r.1))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.Key.hash", boxed)]
-    pub fn key_hash(k: &Key) -> u64 {
-        super::key_hash(k)
-    }
     #[lean_obj::lean_export("Lean.Meta.LazyDiscrTree.MatchClone.toNatLit?")]
     pub fn to_nat_lit_q(e: Expr) -> lean_types::Option<Literal> {
         lean_types::Option::from_option(crate::meta::discr_tree::lookup::nat_literal(&e))

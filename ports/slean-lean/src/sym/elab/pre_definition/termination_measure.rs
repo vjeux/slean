@@ -17,6 +17,7 @@ use lean_types::prelude::*;
 const DECL: &str = "PANIC at Lean.Elab.TerminationMeasure.structuralArg Lean.Elab.PreDefinition.TerminationMeasure";
 
 /// `measure.structuralArg`: the index of the parameter the measure's body is.
+#[lean_obj::lean_export("Lean.Elab.TerminationMeasure.structuralArg", lends = [0], boxed)]
 pub fn structural_arg(m: &mut MetaM<'_>, measure: &TerminationMeasure) -> Res<Nat> {
     if !measure.structural() {
         return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&format!(
@@ -42,12 +43,6 @@ pub fn structural_arg(m: &mut MetaM<'_>, measure: &TerminationMeasure) -> Res<Na
             }
         }
     })
-}
-
-/// `measure.structuralArg`.
-#[lean_obj::lean_export("Lean.Elab.TerminationMeasure.structuralArg", boxed)]
-pub fn entry_structural_arg(m: &mut MetaM<'_>, measure: TerminationMeasure) -> Res<Nat> {
-    structural_arg(m, &measure)
 }
 
 type TermM<'a> = lean_types::monad::TermM<'a>;
@@ -122,7 +117,7 @@ fn parameters(n: usize) -> MessageData {
         of_str("one parameter")
     } else {
         cat(
-            crate::data::vocab::message::message_of_format(
+            crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
                     &n.to_string(),
                 )),
@@ -247,9 +242,9 @@ fn elab_core(
         m,
         x.into_obj(),
     )?);
-    crate::meta::check::exports::check(
+    crate::meta::check::check(
         m.inner_mut(),
-        r.clone(),
+        &r,
         lean_types::init::meta_types::TransparencyMode::from_repr(0),
     )?;
     Ok(TerminationMeasure::mk(
@@ -377,7 +372,7 @@ fn binders_body(
     let (ctx, zs, _) = forall_bounded_telescope_ctx(m.inner_mut(), ty, rest, false)?;
     with_meta_ctx(m, &ctx, |m| {
         all.extend(zs.iter().cloned());
-        crate::meta::binding::exports::mk_lambda_fvars(
+        crate::meta::binding::mk_lambda_fvars(
             m.inner_mut(),
             &LArray::from_vec(all),
             body,
@@ -409,6 +404,7 @@ fn node(info: &lean_types::init::prelude::SourceInfo, kind: &Name, args: Vec<Syn
 
 /// `TerminationMeasure.delab arity extraParams measure`: the `termination_by` clause of the
 /// measure (for `termination_by?`), its variables named after the binders after the colon.
+#[lean_obj::lean_export("Lean.Elab.TerminationMeasure.delab", boxed)]
 pub fn delab(
     m: &mut MetaM<'_>,
     arity: &Nat,
@@ -434,17 +430,6 @@ pub fn delab(
             },
         ),
     )
-}
-
-/// `TerminationMeasure.delab arity extraParams measure` as an entry.
-#[lean_obj::lean_export("Lean.Elab.TerminationMeasure.delab", boxed)]
-pub fn entry_delab(
-    m: &mut MetaM<'_>,
-    arity: &Nat,
-    extra_params: Nat,
-    measure: TerminationMeasure,
-) -> Res<Syntax> {
-    delab(m, arity, extra_params, measure)
 }
 
 /// `delab.go measure n vars` (private) as a `DelabM` action.
@@ -513,7 +498,7 @@ fn go(
 fn go_zero(m: &mut DelabM<'_>, measure: &TerminationMeasure, vars: LArray<Syntax>) -> Res<Syntax> {
     use crate::core::rt::CoreOps;
     use crate::core::rt::trace::TraceM;
-    let body = crate::pp::delab_basic::entries4::delab(m)?;
+    let body = crate::pp::delab_basic::delab(m)?;
     let body = Syntax::from_obj(body.into_obj());
     let r = m.trace_core().ref_();
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, false);

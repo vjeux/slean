@@ -421,7 +421,7 @@ impl State {
             return *b;
         }
         let b = slean_lean::env::environment::contains(self.env.clone(), c.clone(), false)
-            && slean_lean::env::resolve_name::is_reserved_name(self.env.clone(), c.clone());
+            && slean_lean::env::resolve_name::is_reserved_name(&self.env, &c);
         self.reserved.borrow_mut().insert(key, b);
         b
     }
@@ -751,11 +751,11 @@ fn user_error<T>(msg: &str) -> Result<T, IoError> {
 /// where to insert imports; a file with parse errors prints them and fails.
 pub fn parse_header_from_string(text: LString, path: LString) -> Result<ParsedHeader, IoError> {
     let len = text.as_str().len();
-    let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
-        text,
-        path.clone(),
+    let input_ctx = slean_lean::parser::safe::extension::mk_input_context(
+        &text,
+        &path,
         true,
-        lean_types::init::prelude::PosRaw::from_obj(Nat::from_u64(len as u64).into_obj()),
+        &lean_types::init::prelude::PosRaw::from_obj(Nat::from_u64(len as u64).into_obj()),
     );
     let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone())?;
     let header = r.fst().as_obj().clone();

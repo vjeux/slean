@@ -307,9 +307,9 @@ pub fn report_messages(
                 "maximum number of errors ({max_errors}; from option `maxErrors`) reached, exiting"
             );
             msg = msg
-                .with_data(crate::data::vocab::message::message_of_format(
-                    Format::text(LString::new(&text)),
-                ))
+                .with_data(crate::data::vocab::message::of_format(Format::text(
+                    LString::new(&text),
+                )))
                 .with_severity(MessageSeverity::Error);
         }
         if !is_silent {
@@ -453,7 +453,7 @@ pub fn diagnostics_of_header_error(msg: LString, ctx: &ProcessingContext) -> Dia
         MessageSeverity::Error,
         false,
         LString::new(""),
-        crate::data::vocab::message::message_of_format(Format::text(msg)),
+        crate::data::vocab::message::of_format(Format::text(msg)),
     );
     of_message_log(crate::data::vocab::message::add(
         msg,
@@ -751,6 +751,7 @@ fn trace_state_default() -> TraceState {
 }
 
 /// `instance : Inhabited Snapshot`: no description, the default diagnostics.
+#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshot", module = "Lean.Language.Basic")]
 pub fn inst_inhabited_snapshot() -> Snapshot {
     Snapshot::mk(
         LString::new(""),
@@ -762,12 +763,20 @@ pub fn inst_inhabited_snapshot() -> Snapshot {
 }
 
 /// `instance : Inhabited SnapshotLeaf` (a leaf is its snapshot).
+#[lean_obj::lean_export(
+    "Lean.Language.instInhabitedSnapshotLeaf",
+    module = "Lean.Language.Basic"
+)]
 pub fn inst_inhabited_snapshot_leaf() -> Snapshot {
     inst_inhabited_snapshot()
 }
 
 /// `instance : Inhabited DynamicSnapshot`: an empty leaf, described by the instance's name (the
 /// `desc` auto-param).
+#[lean_obj::lean_export(
+    "Lean.Language.instInhabitedDynamicSnapshot",
+    module = "Lean.Language.Basic"
+)]
 pub fn inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::DynamicSnapshot {
     let n = ["Lean", "Language", "instInhabitedDynamicSnapshot"]
         .iter()
@@ -794,6 +803,7 @@ pub fn inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::D
 }
 
 /// `instance [Inhabited α] : Inhabited (TransformedSnap α)`: the default value, untransformed.
+#[lean_obj::lean_export("Lean.Language.instInhabitedTransformedSnap._redArg")]
 pub fn inst_inhabited_transformed_snap(inst: Obj) -> Obj {
     use lean_types::lean::language::basic::{TransformedSnap, TransformedSnapApi};
     TransformedSnap::<Obj>::mk(inst, DEFAULT_TRANSFORM.get().clone()).into_obj()
@@ -907,37 +917,6 @@ pub fn snapshot_tree_fold_m(inst: Obj, s: SnapshotTree, f: Obj, init: Obj) -> Ob
 }
 
 // ----- The leftovers' entries
-
-/// `instInhabitedSnapshot`.
-#[lean_obj::lean_export("Lean.Language.instInhabitedSnapshot", module = "Lean.Language.Basic")]
-pub fn entry_inst_inhabited_snapshot() -> Snapshot {
-    inst_inhabited_snapshot()
-}
-
-/// `instInhabitedSnapshotLeaf`.
-#[lean_obj::lean_export(
-    "Lean.Language.instInhabitedSnapshotLeaf",
-    module = "Lean.Language.Basic"
-)]
-pub fn entry_inst_inhabited_snapshot_leaf() -> Snapshot {
-    inst_inhabited_snapshot_leaf()
-}
-
-/// `instInhabitedDynamicSnapshot`.
-#[lean_obj::lean_export(
-    "Lean.Language.instInhabitedDynamicSnapshot",
-    module = "Lean.Language.Basic"
-)]
-pub fn entry_inst_inhabited_dynamic_snapshot() -> lean_types::lean::language::basic::DynamicSnapshot
-{
-    inst_inhabited_dynamic_snapshot()
-}
-
-/// `instInhabitedTransformedSnap` (`α` erased).
-#[lean_obj::lean_export("Lean.Language.instInhabitedTransformedSnap._redArg")]
-pub fn entry_inst_inhabited_transformed_snap(inst: Obj) -> Obj {
-    inst_inhabited_transformed_snap(inst)
-}
 
 /// `instToSnapshotTreeTransformedSnap` (`α` erased).
 #[lean_obj::lean_export("Lean.Language.instToSnapshotTreeTransformedSnap", erased = [0], red_arg(x1))]

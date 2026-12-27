@@ -199,10 +199,7 @@ fn pp_goal(
 ) -> Result<String, lean_types::lean::exception::Exception> {
     lean_obj::except::try_catch(
         m,
-        |m| {
-            crate::meta::pp_goal::exports::pp_goal(m, g)
-                .map(|f| format_to_string(f).as_str().to_string())
-        },
+        |m| crate::meta::pp_goal::pp_goal(m, g).map(|f| format_to_string(f).as_str().to_string()),
         |_, e| {
             Ok(format!(
                 "<goal could not be printed: {}>",
@@ -234,7 +231,7 @@ pub fn capture(
     let text = meta.text().clone();
     let version = meta.version().to_small().map_or(0, |v| v as i64);
     let lsp_pos = LspPosition::mk(Nat::small(line as usize), Nat::small(character as usize));
-    let pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, lsp_pos);
+    let pos = crate::data::data::lsp_utf16::lsp_to_utf8(&text, &lsp_pos);
     let at = format!("{}:{}", line, character);
     // A term-mode `sorry` at the position (`:= sorry`, or `exact f sorry` inside a tactic
     // block), else the tactic goals there (spec 032 FR2): a candidate replaces the `sorry` as a
@@ -549,11 +546,11 @@ struct ParsedCandidate {
 /// instead of continuing the term of the line above.
 fn parse_tactic(env: &LeanEnvironment, candidate: &str) -> Result<ParsedCandidate, String> {
     let parse = |category: &str, s: &str| {
-        crate::parser::safe::extension::ext_entries3::run_parser_category(
-            env.clone(),
-            crate::server::support::name(&[category]),
-            LString::new(s),
-            LString::new("<candidate>"),
+        crate::parser::safe::extension::run_parser_category(
+            &env,
+            &crate::server::support::name(&[category]),
+            &LString::new(s),
+            &LString::new("<candidate>"),
         )
     };
     let ok = |e: Except<LString, lean_types::init::prelude::Syntax>| match e.view() {
@@ -630,7 +627,7 @@ fn kernel_check(
     let r = m.with_lctx(
         lctx,
         |m| -> Result<_, lean_types::lean::exception::Exception> {
-            let ty = crate::meta::binding::exports::mk_forall_fvars(
+            let ty = crate::meta::binding::mk_forall_fvars(
                 m,
                 &xs,
                 target,
@@ -639,7 +636,7 @@ fn kernel_check(
                 true,
                 lean_types::lean::expr::BinderInfo::from_repr(IMPLICIT),
             )?;
-            let val = crate::meta::binding::exports::mk_lambda_fvars(
+            let val = crate::meta::binding::mk_lambda_fvars(
                 m,
                 &xs,
                 proof,

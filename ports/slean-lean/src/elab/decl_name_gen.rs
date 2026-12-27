@@ -327,7 +327,7 @@ fn winnow_visit_core(
             }
             let f = crate::data::vocab::expr::get_app_fn(e);
             let args = crate::data::vocab::expr::get_app_args(e.clone());
-            let mut fty = crate::meta::infer_type::exports::infer_type_imp(m, f.clone())?;
+            let mut fty = crate::meta::infer_type::infer_type_imp(m, f.clone())?;
             let mut j: u64 = 0;
             let mut e2 = winnow_visit(m, cache, &f)?;
             for (i, arg) in args.iter().enumerate() {
@@ -354,7 +354,7 @@ fn winnow_visit_core(
                 fty = body;
                 let relevant = bi == BinderInfo::Default
                     || (!matches!(arg.view(), ExprView::Sort { .. })
-                        && crate::meta::infer_type::exports::is_type_former(m, arg.clone())?);
+                        && crate::meta::infer_type::is_type_former(m, &arg)?);
                 if relevant && !crate::meta::infer_type::exports::is_proof(m, arg.clone())? {
                     let a = winnow_visit(m, cache, arg)?;
                     e2 = crate::data::vocab::expr::mk_app(e2, a);
@@ -475,7 +475,7 @@ pub fn mk_base_name_with_suffix_prime(
                         let (pre4, ty4) = (pre3.clone(), ty3.clone());
                         m.with_ctx(&ctx, move |m| {
                             let t = crate::elab::term::term_elab_m::elab_type(m, ty4)?;
-                            let fty = crate::meta::binding::exports::mk_forall_fvars(
+                            let fty = crate::meta::binding::mk_forall_fvars(
                                 m.inner_mut(),
                                 &binds,
                                 t,

@@ -412,7 +412,7 @@ fn theorems_rewrite_simproc(
                 .map_err(Value::into_obj)
             },
         );
-        crate::sym::simp::rewrite::entry_theorems_rewrite(d, &thms, discharge.into_obj(), e)
+        crate::sym::simp::rewrite::theorems_rewrite(d, &thms, &discharge.into_obj(), &e)
     })
 }
 
@@ -723,7 +723,7 @@ pub fn mk_context(
             }
             let term = crate::tactic_do::util::arg(a, 2);
             // `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`
-            let saved = crate::meta::basic_state::exports::save_state(m.inner_mut())?;
+            let saved = crate::meta::basic_state::save_state(m.inner_mut())?;
             let resolved = match crate::elab::term::term_elab_m::resolve_id_q(
                 m,
                 term.clone(),
@@ -735,7 +735,7 @@ pub fn mk_context(
                     if is_runtime_like(&e) {
                         return Err(e);
                     }
-                    crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), &saved)?;
+                    crate::meta::basic_state::saved_state_restore(m.inner_mut(), &saved)?;
                     crate::elab::builtin_notation::elab_cdot_function_alias_q(
                         m,
                         TSyntax::mk(term.clone()),
@@ -943,7 +943,7 @@ fn elab_frame_db_body(
     };
     use lean_types::lean::meta::sym::pattern::PatternApi;
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let mut tree = ::lean_obj::retype(crate::meta::discr_tree::basic::exports::empty());
+    let mut tree = ::lean_obj::retype(crate::meta::discr_tree::basic::empty());
     let mut entries: Vec<FrameEntry> = Vec::new();
     for (i, alt) in alts.iter().enumerate() {
         let head = crate::tactic_do::util::arg(alt, 1);
@@ -1117,7 +1117,7 @@ pub fn parse_args(
             let frame_db = if slean_init::core_data::init::meta::defs::syntax_is_none(&a4) {
                 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{FrameDB, FrameDBApi};
                 FrameDB::mk(
-                    ::lean_obj::retype(crate::meta::discr_tree::basic::exports::empty()),
+                    ::lean_obj::retype(crate::meta::discr_tree::basic::empty()),
                     lean_obj::LArray::new(),
                 )
             } else {

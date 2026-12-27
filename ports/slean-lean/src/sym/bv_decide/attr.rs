@@ -31,11 +31,19 @@ fn get_const_info(
 }
 
 /// `symIntToBitVecName`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.symIntToBitVecName",
+    module = "Lean.Meta.Tactic.BVDecide.Attr"
+)]
 pub fn sym_int_to_bit_vec_name() -> Name {
     SYM_INT_TO_BIT_VEC.get().clone()
 }
 
 /// `metaIntToBitVecName`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.metaIntToBitVecName",
+    module = "Lean.Meta.Tactic.BVDecide.Attr"
+)]
 pub fn meta_int_to_bit_vec_name() -> Name {
     META_INT_TO_BIT_VEC.get().clone()
 }
@@ -112,22 +120,4 @@ pub fn elab_bv_decide_config(
         log,
     )
     .map(lean_obj::Value::from_obj)
-}
-
-/// `symIntToBitVecName`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.symIntToBitVecName",
-    module = "Lean.Meta.Tactic.BVDecide.Attr"
-)]
-pub fn entry_sym_int_to_bit_vec_name() -> Name {
-    sym_int_to_bit_vec_name()
-}
-
-/// `metaIntToBitVecName`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.metaIntToBitVecName",
-    module = "Lean.Meta.Tactic.BVDecide.Attr"
-)]
-pub fn entry_meta_int_to_bit_vec_name() -> Name {
-    meta_int_to_bit_vec_name()
 }

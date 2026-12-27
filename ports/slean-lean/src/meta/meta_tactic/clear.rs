@@ -24,6 +24,7 @@ fn is_fvar_of(e: &Expr, id: &FVarId) -> bool {
 }
 
 /// `mvarId.clear fvarId`: the goal without `fvarId`, which nothing else may depend on.
+#[lean_obj::lean_export("Lean.MVarId.clear", lends = [0, 1], boxed)]
 pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResult<MVarId> {
     let clear = NAME_CLEAR.get();
     m.with_mvar_context(mvar_id, |m| {
@@ -80,6 +81,7 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
 
 /// `mvarId.tryClear fvarId`: `clear`, or the goal unchanged when it fails (`<|>` in `MetaM`:
 /// the state saved before is restored; interrupts and runtime errors pass).
+#[lean_obj::lean_export("Lean.MVarId.tryClear", lends = [0, 1], boxed)]
 pub fn try_clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResult<MVarId> {
     let s = m.save_state()?;
     lean_obj::except::try_catch(
@@ -135,16 +137,6 @@ pub mod exports {
     use lean_types::Prod;
     #[allow(unused_imports)]
     use lean_types::prelude::*;
-
-    #[lean_obj::lean_export("Lean.MVarId.clear", boxed)]
-    pub fn clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
-        super::clear(m, &mvar_id, &fvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.tryClear", boxed)]
-    pub fn try_clear(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {
-        super::try_clear(m, &mvar_id, &fvar_id)
-    }
 
     #[lean_obj::lean_export("Lean.MVarId.tryClearMany", boxed)]
     pub fn try_clear_many(

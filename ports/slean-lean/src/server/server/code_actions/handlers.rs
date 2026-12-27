@@ -53,7 +53,7 @@ fn utf8_pos(
     use lean_types::lean::server::file_worker::utils::EditableDocumentCoreApi as _;
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let text = rc.doc().to_editable_document_core().meta().text().clone();
-    crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, pos)
+    crate::data::data::lsp_utf16::lsp_to_utf8(&text, &pos)
 }
 
 /// `fun s => s.endPos ≥ pos`.
@@ -150,12 +150,12 @@ fn code_action_provider_names(env: lean_types::lean::environment::LeanEnvironmen
         PersistentEnvExtension::from_obj(ext_obj.clone());
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(TreeSet::<Name>::empty());
-    let set: TreeSet<Name> = ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+    let set: TreeSet<Name> = ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
         ::lean_obj::retype(inh),
         &ext_obj,
-        env,
+        &env,
         &mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     ));
     set.foldl(Vec::new(), |mut v, n| {
         v.push(n.clone());
@@ -164,6 +164,7 @@ fn code_action_provider_names(env: lean_types::lean::environment::LeanEnvironmen
 }
 
 /// `handleCodeAction params`.
+#[lean_obj::lean_export("Lean.Server.handleCodeAction", io, boxed)]
 pub fn handle_code_action(
     params: CodeActionParams,
     rc: &RequestContext,
@@ -201,6 +202,7 @@ pub fn handle_code_action(
 }
 
 /// `handleCodeActionResolve param`.
+#[lean_obj::lean_export("Lean.Server.handleCodeActionResolve", io, boxed)]
 pub fn handle_code_action_resolve(
     param: CodeAction,
     rc: &RequestContext,
@@ -286,25 +288,4 @@ use lean_types::lean::data::json::basic::Json;
 /// (derived instances come from lean-derive, never hand ports).
 pub fn code_action_resolve_data_to_json(x: &CodeActionResolveData) -> Json {
     ::lean_types::lean::server::code_actions::basic::lean_server_inst_to_json_code_action_resolve_data_to_json::<crate::data::derive_rt::Rt>(x.clone())
-}
-
-/// The compiled entries.
-pub mod exports {
-
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Server.handleCodeAction", io, boxed)]
-    pub fn handle_code_action(
-        params: CodeActionParams,
-        rc: &RequestContext,
-    ) -> Result<Obj, RequestError> {
-        super::handle_code_action(params, rc)
-    }
-    #[lean_obj::lean_export("Lean.Server.handleCodeActionResolve", io, boxed)]
-    pub fn handle_code_action_resolve(
-        param: CodeAction,
-        rc: &RequestContext,
-    ) -> Result<Obj, RequestError> {
-        super::handle_code_action_resolve(param, rc)
-    }
 }

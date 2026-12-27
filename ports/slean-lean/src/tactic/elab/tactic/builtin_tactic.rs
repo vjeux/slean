@@ -1050,7 +1050,7 @@ pub fn intro_step(
                 false,
             )?;
             if !calls::is_def_eq_guarded(meta(t), ty.clone(), fvar_type.clone())? {
-                let tail = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+                let tail = crate::meta::check::mk_has_type_but_is_expected_msg(
                     meta(t),
                     fvar_type.clone(),
                     ty.clone(),
@@ -1861,9 +1861,9 @@ pub fn comma_list(
 ) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let line = || crate::data::vocab::message::message_of_format(Format::line());
+    let line = || crate::data::vocab::message::of_format(Format::line());
     let sep = MessageData::compose(
-        crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(","))),
+        crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(","))),
         line(),
     );
     let body = MessageData::compose(

@@ -627,7 +627,7 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
             );
         };
         let class_name = class_name.clone();
-        if !crate::env::class::is_class(m.env(), &class_name) {
+        if !crate::env::class::is_class(&m.env(), &class_name) {
             return crate::meta::imports::throw_error_meta(
                 m,
                 m!(
