@@ -631,6 +631,7 @@ mod tests {
             slean: None,
             cache: vec![],
             notes: vec![],
+            asked: None,
             results: vec![item("A", Status::Pass), explained],
         };
         let s = r.summary(10);
