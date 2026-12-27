@@ -204,6 +204,8 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.toom43Products_right
 #print axioms BigNumbers.recompose43_right
 #print axioms BigNumbers.toom43_right
+#print axioms BigNumbers.toom53Products_right
+#print axioms BigNumbers.toom53_right
 #print axioms BigNumbers.mulMag_toom_right
 #print axioms BigNumbers.timesLimb_right
 #print axioms BigNumbers.halves2_right
