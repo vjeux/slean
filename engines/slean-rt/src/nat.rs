@@ -888,31 +888,32 @@ pub fn int_big_eq(a: &Int, b: &Int) -> bool {
     a.parts().is_some_and(|a| b.parts() == Some(a))
 }
 
-/// The order of `a` and `b`: by their signs, and by their magnitudes where these are the same.
+/// The order of `a` and `b`: by their lengths, below 0 for a number that is, and by their limbs where these are the same.
+#[inline(always)]
 fn int_cmp(a: &Int, b: &Int) -> Ordering {
-    let ((s, x), (t, y)) = (signed_mag(a), signed_mag(b));
-    match (s, t) {
-        (false, false) => cmp_mag(&x, &y),
-        (true, true) => cmp_mag(&y, &x),
-        (true, false) => Ordering::Less,
-        (false, true) => Ordering::Greater,
+    let (mut v, mut w) = ([0], [0]);
+    let ((s, x), (t, y)) = (integer(a, &mut v), integer(b, &mut w));
+    let length = |below_zero: bool, x: &[u64]| match below_zero {
+        true => -(x.len() as isize),
+        false => x.len() as isize,
+    };
+    match length(s, x).cmp(&length(t, y)) {
+        Ordering::Equal if s => cmp_mag(y, x),
+        Ordering::Equal => cmp_mag(x, y),
+        order => order,
     }
 }
 
 /// `a ≤ b` when one of them is big (`lean_int_big_le`).
+#[inline]
 pub fn int_big_le(a: &Int, b: &Int) -> bool {
-    match (wide(a), wide(b)) {
-        (Some(a), Some(b)) => a <= b,
-        _ => int_cmp(a, b) != Ordering::Greater,
-    }
+    int_cmp(a, b) != Ordering::Greater
 }
 
 /// `a < b` when one of them is big (`lean_int_big_lt`).
+#[inline]
 pub fn int_big_lt(a: &Int, b: &Int) -> bool {
-    match (wide(a), wide(b)) {
-        (Some(a), Some(b)) => a < b,
-        _ => int_cmp(a, b) == Ordering::Less,
-    }
+    int_cmp(a, b) == Ordering::Less
 }
 
 /// `0 ≤ a` for a big `a` (`lean_int_big_nonneg`).
@@ -1295,7 +1296,18 @@ mod tests {
                 tell("int exact", int(&multiple), int(&d), int(&exact));
             }
             tell("int neg", int(&i), int(&j), int(&int_big_neg(&i)));
-            tell("int cmp", int(&i), int(&j), order(int_cmp(&i, &j)));
+            // (another one, `i` itself, `-i`, the one below and the one above it, and a small one)
+            let one = Int::from_i64(1);
+            let small = Int::from_i64(r.bits() as i32 as i64);
+            let near = [&j, &i.clone(), &int_big_neg(&i), &small].map(Int::clone);
+            for j in near
+                .into_iter()
+                .chain([int_big_sub(&i, &one), int_big_add(&i, &one)])
+            {
+                for (i, j) in [(&i, &j), (&j, &i)] {
+                    tell("int cmp", int(i), int(j), order(int_cmp(i, j)));
+                }
+            }
         }
         let stock = |n: Option<Nat>| n.map_or("none".into(), |n| n.to_string());
         for case in 0..400 {
@@ -1454,15 +1466,8 @@ mod tests {
                     assert_eq!(Natural::from(&whole(&m, &n)), digits, "{x} {name} {y}");
                 }
             }
-            let both = wide(&a).zip(wide(&b));
-            for (name, is, whole, digits) in [
-                ("le", both.map(|(a, b)| a <= b), int_big_le(&a, &b), x <= y),
-                ("lt", both.map(|(a, b)| a < b), int_big_lt(&a, &b), x < y),
-            ] {
-                let said = is.map_or("-".into(), |is| is.to_string());
-                writeln!(trace, "{name},{},{},{said}", told(&a), told(&b)).unwrap();
-                assert_eq!(whole, digits, "{x} {name} {y}");
-            }
+            assert_eq!(int_big_le(&a, &b), x <= y, "{x} ≤ {y}");
+            assert_eq!(int_big_lt(&a, &b), x < y, "{x} < {y}");
         }
         let (theorems, said) = slean_test_env::tied("wide-ints", &trace);
         // (none but the three, which not every one of them needs)
@@ -1472,7 +1477,7 @@ mod tests {
             axioms.all(|a| ["propext", "Classical.choice", "Quot.sound"].contains(&a))
         };
         assert!(
-            theorems.len() == 7 && theorems.iter().all(standard),
+            theorems.len() == 6 && theorems.iter().all(standard),
             "{theorems:?}"
         );
         println!("{said}without room, with it: {room:?}");
