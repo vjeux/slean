@@ -2,6 +2,7 @@
 //! Apache 2.0): the term elaborator's monad, its state accessors and the metavariable error
 //! registry. The rest of the module stays compiled for now.
 
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
@@ -1434,28 +1435,45 @@ type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj
 /// Direct Rust entry signature of a built-in `TermElab` registered via `#[builtin_term_elab]`.
 pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
 
+/// What becomes of the error that a computation may end with, said beforehand by who catches it (spec 023 FR135).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ErrorIs {
+    /// Read by somebody, or nobody knows: it says all that Lean's says.
+    Read,
+    /// Dropped unread, with the state that it was thrown in: a hint that's dear to make is left out.
+    Dropped,
+}
+
+type DirectAppElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>, ErrorIs) -> TermResult<Expr>;
+/// A [`DirectTermElab`], or an application's, which is told what becomes of its error.
+#[derive(Clone, Copy)]
+pub(crate) enum DirectElab {
+    Term(DirectTermElab),
+    App(DirectAppElab),
+}
+
 static DIRECT_TERM_ELABS: crate::sync::RwLock<
-    slean_base::hash::table::FxHashMap<usize, DirectTermElab>,
+    slean_base::hash::table::FxHashMap<usize, DirectElab>,
 > = crate::sync::RwLock::new(slean_base::hash::table::FxHashMap::with_hasher(
     slean_base::hash::table::FxBuildHasher,
 ));
 static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 std::thread_local! {
-    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, slean_base::hash::table::FxHashMap<usize, DirectTermElab>)> =
+    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, slean_base::hash::table::FxHashMap<usize, DirectElab>)> =
         std::cell::RefCell::new((0, slean_base::hash::table::FxHashMap::default()));
 }
 
 /// Records the exact `Shared` closure object address of a built-in Rust `TermElab` so
 /// `elab_using_elab_fns_aux` can call it directly without packing monad args through `Closure::call`.
-pub(crate) fn register_direct_term_elab(closure_addr: usize, f: DirectTermElab) {
+pub(crate) fn register_direct_term_elab(closure_addr: usize, f: DirectElab) {
     let mut map = DIRECT_TERM_ELABS.write().unwrap_or_else(|e| e.into_inner());
     map.insert(closure_addr, f);
     DIRECT_TERM_ELABS_GEN.fetch_add(1, std::sync::atomic::Ordering::Release);
 }
 
 #[inline]
-fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectTermElab> {
+fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectElab> {
     let ver = DIRECT_TERM_ELABS_GEN.load(std::sync::atomic::Ordering::Acquire);
     TLS_DIRECT_TERM_ELABS.with(|cell| {
         let mut guard = cell.borrow_mut();
@@ -1468,10 +1486,7 @@ fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectTermElab> {
     })
 }
 
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabUsingElabFnsAux",
-    boxed
-)]
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabUsingElabFnsAux", boxed, given(error = ErrorIs::Read))]
 pub fn elab_using_elab_fns_aux(
     m: &mut TermM<'_>,
     s: lean_types::lean::elab::term::term_elab_m::TermSavedState,
@@ -1479,6 +1494,7 @@ pub fn elab_using_elab_fns_aux(
     expected_type_q: LOption<Expr>,
     catch_ex_postpone: bool,
     elab_fns: List<TermElabEntry>,
+    error: ErrorIs,
 ) -> TermResult<Expr> {
     use lean_types::lean::exception::ExceptionView;
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
@@ -1487,16 +1503,14 @@ pub fn elab_using_elab_fns_aux(
         let value = elab_fn.value().clone();
         let direct = lookup_direct_term_elab(value.addr());
         let r = with_term_info_context_r(m, decl_name, stx.clone(), expected_type_q.clone(), |m| {
-            let r = if let Some(f) = direct {
-                f(m, stx.clone(), expected_type_q.clone())
-            } else {
-                Closure::from_obj(value)
-                    .into_call(
-                        m,
-                        vec![stx.clone().into_obj(), expected_type_q.clone().into_obj()],
-                    )
+            let (stx1, ty) = (stx.clone(), expected_type_q.clone());
+            let r = match direct {
+                Some(DirectElab::Term(f)) => f(m, stx1, ty),
+                Some(DirectElab::App(f)) => f(m, stx1, ty, error),
+                None => Closure::from_obj(value)
+                    .into_call(m, vec![stx1.into_obj(), ty.into_obj()])
                     .map(Expr::from_obj)
-                    .map_err(Exception::from_obj)
+                    .map_err(Exception::from_obj),
             };
             let ex = match r {
                 Ok(e) => return Ok(e),
@@ -1569,7 +1583,8 @@ pub fn elab_using_elab_fns(
     catch_ex_postpone: bool,
 ) -> TermResult<Expr> {
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    elab_using_elab_fns_with_kind(m, stx, &k, expected_type_q, catch_ex_postpone)
+    let error = ErrorIs::Read;
+    elab_using_elab_fns_with_kind(m, stx, &k, expected_type_q, catch_ex_postpone, error)
 }
 
 pub(crate) fn elab_using_elab_fns_with_kind(
@@ -1578,6 +1593,7 @@ pub(crate) fn elab_using_elab_fns_with_kind(
     k: &Name,
     expected_type_q: LOption<Expr>,
     catch_ex_postpone: bool,
+    error: ErrorIs,
 ) -> TermResult<Expr> {
     use lean_types::lean::core_m::StateApi as _;
     let s = crate::elab::term::term_elab_m::save_state(m)?;
@@ -1603,7 +1619,15 @@ pub(crate) fn elab_using_elab_fns_with_kind(
         );
         return crate::core::rt::monad_env::throw_error(m, msg);
     }
-    elab_using_elab_fns_aux(m, s, stx, expected_type_q, catch_ex_postpone, elab_fns)
+    elab_using_elab_fns_aux(
+        m,
+        s,
+        stx,
+        expected_type_q,
+        catch_ex_postpone,
+        elab_fns,
+        error,
+    )
 }
 
 /// `withTermInfoContext' elaborator stx x expectedType?` for a Rust action `x`.
@@ -1692,8 +1716,16 @@ pub fn elab_term(
     catch_ex_postpone: bool,
     implicit_lambda: bool,
 ) -> TermResult<Expr> {
+    let error = ErrorIs::Read;
     with_ref(m, &stx.clone(), |m| {
-        elab_term_aux(m, expected_type_q, catch_ex_postpone, implicit_lambda, stx)
+        elab_term_aux(
+            m,
+            expected_type_q,
+            catch_ex_postpone,
+            implicit_lambda,
+            stx,
+            error,
+        )
     })
 }
 
@@ -2247,10 +2279,6 @@ fn with_lctx_no_insts<T>(
     with_meta_ctx(m, &meta_ctx, x)
 }
 
-fn text_md(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn line_md() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::of_format(Format::line())
@@ -2285,13 +2313,13 @@ pub fn mvar_error_info_log_error(
                     msg
                 } else {
                     MessageData::compose(
-                        MessageData::compose(msg, text_md(extra)),
+                        MessageData::compose(msg, text(extra)),
                         MessageData::compose(
                             MessageData::compose(
-                                text_md(" `"),
+                                text(" `"),
                                 crate::data::vocab::message::message_of_name(arg_name),
                             ),
-                            text_md("`"),
+                            text("`"),
                         ),
                     )
                 }
@@ -2301,7 +2329,7 @@ pub fn mvar_error_info_log_error(
     let context = |msg: MessageData| {
         MessageData::compose(
             MessageData::compose(
-                MessageData::compose(MessageData::compose(msg, line_md()), text_md("context:")),
+                MessageData::compose(MessageData::compose(msg, line_md()), text("context:")),
                 line_md(),
             ),
             MessageData::of_goal(mvar_id.clone()),
@@ -2314,7 +2342,7 @@ pub fn mvar_error_info_log_error(
                 let app = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, app)?;
                 let msg = add_arg_name(
                     m,
-                    text_md("don't know how to synthesize implicit argument"),
+                    text("don't know how to synthesize implicit argument"),
                     "",
                 );
                 let msg = MessageData::compose(
@@ -2330,7 +2358,7 @@ pub fn mvar_error_info_log_error(
         MVarErrorKindView::Hole => {
             let msg = add_arg_name(
                 m,
-                text_md("don't know how to synthesize placeholder"),
+                text("don't know how to synthesize placeholder"),
                 " for argument",
             );
             let msg = MessageData::tagged(
@@ -2409,7 +2437,7 @@ pub fn level_mvar_error_info_log_error(
         let e2 = crate::elab::term::term_elab_m::expose_level_mvars(m.inner_mut(), e)?;
         let msg = match info.msg_data_q().get() {
             Some(msg) => msg.clone(),
-            None => text_md("don't know how to synthesize universe level metavariables"),
+            None => text("don't know how to synthesize universe level metavariables"),
         };
         let msg = MessageData::compose(msg, crate::data::vocab::message_format::indent_expr(&e2));
         crate::core::rt::log::log_error_at(m, info.r#ref(), msg)?;
@@ -2865,8 +2893,6 @@ pub fn synthesize_inst_mvar_core(
     use lean_types::lean::data::l_option::LOptionView;
     use lean_types::lean::message::MessageDataApi as _;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let extra_error_msg = crate::elab::term::term_elab_m::extra_msg_to_msg(extra_error_msg_q);
     let decl = get_mvar_decl(m, inst_mvar.clone())?;
     let ty = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, decl.r#type().clone())?;
@@ -4895,16 +4921,14 @@ static ELABORATOR_STR: lean_obj::LeanLazy<LString> =
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux",
-    boxed
-)]
+#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux", boxed, given(error = ErrorIs::Read))]
 pub fn elab_term_aux(
     m: &mut TermM<'_>,
     expected_type_q: LOption<Expr>,
     catch_ex_postpone: bool,
     implicit_lambda: bool,
     stx: Syntax,
+    error: ErrorIs,
 ) -> TermResult<Expr> {
     // version-diff 4.33..4.34 (V4_34): before v4.34 `checkDeprecated` cannot be false, so the check
     // always runs, as there.
@@ -4966,6 +4990,7 @@ pub fn elab_term_aux(
                                             catch_ex_postpone,
                                             implicit_lambda,
                                             stx_new.clone(),
+                                            error,
                                         )
                                     })
                                 })
@@ -5010,6 +5035,7 @@ pub fn elab_term_aux(
                                             &kind,
                                             expected_type_q.clone(),
                                             catch_ex_postpone,
+                                            error,
                                         )?
                                     }
                                 }
@@ -5019,6 +5045,7 @@ pub fn elab_term_aux(
                                     &kind,
                                     expected_type_q.clone(),
                                     catch_ex_postpone,
+                                    error,
                                 )?,
                             }
                         }
@@ -5170,8 +5197,6 @@ pub fn mvar_error_info_log_error_add_arg_name(
         return Ok(msg);
     }
     use lean_types::init::data::format::basic::FormatApi as _;
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let msg = MessageData::compose(
         msg,
         crate::data::vocab::message::of_format(
@@ -5333,9 +5358,6 @@ pub fn elab_fixed_term_elab(
     };
     let elabs = m.ctx().fixed_term_elabs().clone();
     let Some(fe) = idx.to_u64().and_then(|i| elabs.get(i as usize)).cloned() else {
-        let text = |s: &str| {
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-        };
         let num = |n: &lean_obj::Nat| {
             use lean_types::init::data::format::basic::FormatApi as _;
             crate::data::vocab::message::of_format(

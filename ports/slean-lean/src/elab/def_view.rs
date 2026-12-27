@@ -417,11 +417,9 @@ fn generated_msg(
     id: &Name,
     decl_id: Option<&Syntax>,
 ) -> CommandResult<lean_types::lean::message::MessageData> {
+    use crate::elab::port_util::text as s;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let s = |t: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
-    };
     let ns = crate::elab::command::get_scope(m)?.curr_namespace().clone();
     let full = slean_init::core_data::init::prelude::name_append(ns, id.clone());
     let msg = MessageData::compose(
