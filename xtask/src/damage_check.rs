@@ -996,6 +996,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         ("snapshot", Check::snapshot),
         ("read-only", Check::read_only),
     ];
+    let names = groups.map(|(name, _)| name);
+    if let Some(other) = args
+        .value("only")
+        .and_then(|o| o.split(',').find(|g| !names.contains(g)))
+    {
+        return Err(format!("--only {other}: there are {}", names.join(", ")));
+    }
     for (name, group) in groups {
         if args
             .value("only")

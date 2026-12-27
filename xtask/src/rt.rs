@@ -457,7 +457,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         timeout: Duration::from_secs(600),
         update_expected,
     };
-    let mut files: Vec<String> = if let Some(d) = &dir {
+    let files: Vec<String> = if let Some(d) = &dir {
         std::fs::read_dir(d)
             .map_err(|e| format!("{}: {e}", d.display()))?
             .flatten()
@@ -484,8 +484,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .filter(|n| n.ends_with(".lean") && !n.contains('/'))
             .collect()
     };
-    files.retain(|n| args.value("filter").is_none_or(|f| n.contains(f)));
-    files.sort();
+    let files = crate::util::filtered(&args, "test", files)?;
     let results = par_map(
         &files,
         crate::util::jobs(&args, 128 * slean_oracle::room::MIB),
@@ -673,14 +672,13 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
         timeout: Duration::from_secs(1800),
         update_expected: false,
     };
-    let mut files: Vec<String> = std::fs::read_dir(&ctx.pile)
+    let files: Vec<String> = std::fs::read_dir(&ctx.pile)
         .map_err(|e| e.to_string())?
         .flatten()
         .filter_map(|e| e.file_name().into_string().ok())
         .filter(|n| n.ends_with(".lean") && !n.starts_with("_tmp"))
-        .filter(|n| args.value("filter").is_none_or(|f| n.contains(f)))
         .collect();
-    files.sort();
+    let files = crate::util::filtered(&args, "program", files)?;
     let mut ratios = Vec::new();
     println!(
         "{:<28} {:>12} {:>12} {:>8}",
