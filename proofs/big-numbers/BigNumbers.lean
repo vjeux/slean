@@ -21,6 +21,7 @@ import BigNumbers.Inverse
 import BigNumbers.Halves
 import BigNumbers.Gcd
 import BigNumbers.Lehmer
+import BigNumbers.HalfGcd
 import BigNumbers.Powers
 import BigNumbers.Decimal
 import BigNumbers.Root
@@ -53,6 +54,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `Division`, `LongDivision`, `Quotients`: by more limbs, one after the other, by halves, and from the highest limbs alone.
 * `Exact`: quotients of multiples, from the lowest limb up.
 * `Lehmer`: Lehmer's steps of the greatest common divisor.
+* `HalfGcd`: its half-gcds, for long numbers.
 * `Gcd`: the greatest common divisor's twos.
 * `Powers`: powers, and division by a power of two.
 * `Decimal`: printing and reading.
@@ -265,3 +267,8 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.halves2_right
 #print axioms BigNumbers.toom42Products_right
 #print axioms BigNumbers.toom42_right
+#print axioms BigNumbers.reduceByTop_takes
+#print axioms BigNumbers.halfGcd_right
+#print axioms BigNumbers.halfGcds_right
+#print axioms BigNumbers.sumOf_right
+#print axioms BigNumbers.gcdMag_proved
