@@ -1358,7 +1358,7 @@ fn were_right(found: &[(String, Found)]) -> BTreeSet<String> {
     right.map(|(row, _)| row.clone()).collect()
 }
 
-/// What random numbers found that no run of the same check was right with.
+/// What random numbers found that no run of the same check was right with, and that nobody has answered by hand ([`reds::is_by_hand`]).
 fn unanswered(found: &[(String, Found)]) -> impl Iterator<Item = &(String, Found)> {
     let answers = |row: &str, seed: Option<u64>| {
         let of = |(r, f): &(String, Found)| r == row && f.right && f.seed == seed;
@@ -1367,6 +1367,7 @@ fn unanswered(found: &[(String, Found)]) -> impl Iterator<Item = &(String, Found
     found
         .iter()
         .filter(move |(row, f)| !f.right && f.seed.is_some() && !answers(row, f.seed))
+        .filter(|(_, f)| !reds::is_by_hand(f))
 }
 
 /// Why `row` was not right.
@@ -3083,6 +3084,30 @@ mod tests {
         assert!(holds());
         on(&above, false, random, true, Some(8));
         assert_eq!(releasable(&w, &release).unwrap().len(), 1);
+    }
+
+    /// spec 004 FR93: what random numbers found and somebody has answered by hand is no longer in a release's way.
+    #[test]
+    fn a_case_answered_by_hand_holds_no_release() {
+        let Some((seed, case)) = reds::one_by_hand() else {
+            return;
+        };
+        let of = |cases: &[&str]| Found {
+            right: false,
+            said: "1 differs".into(),
+            secs: 1,
+            gib: 0.5,
+            beside: None,
+            seed: Some(seed),
+            cases: Some(slean_oracle::asked::Cases {
+                asked: "a".into(),
+                wrong: cases.iter().map(|c| c.to_string()).collect(),
+                left_out: Default::default(),
+            }),
+        };
+        let stands = |cases: &[&str]| unanswered(&[("a row".into(), of(cases))]).count();
+        assert_eq!(stands(&[case]), 0);
+        assert_eq!(stands(&[case, "another.lean 1"]), 1);
     }
 
     /// spec 035 FR34, spec 036 FR15: a release that has another's answers takes what was found of that one's commit, where nothing but its values
