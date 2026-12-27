@@ -124,9 +124,10 @@ fn holds(o: &Obj, h: &Held) -> bool {
     }
 }
 
-/// Whether anything is noted when the field `number` of `o` is read.
-fn is_noted(number: u32, o: &Obj) -> bool {
-    let ((), noted) = slean_record::recording(|| before_read(number, Some(o)));
+/// Whether anything is noted when `field` of `o` is read, which is watched as `number`.
+fn is_noted((number, field): (u32, u32), o: &Obj) -> bool {
+    let value = o.ctor().expect("a structure").field(field as usize);
+    let ((), noted) = slean_record::recording(|| before_read(number, Some(o), value));
     !noted.reads.is_empty()
 }
 
@@ -151,7 +152,8 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
             let is_entries = known_by.len() == 1 && u32::from(known_by[0].field) == *field;
             assert!(all.iter().any(|w| same(&w)) || is_entries, "field {n}");
         } else if !known_by.is_empty() {
-            assert!(of_shape().any(|o| is_noted(*n, o)), "field {n}: no example");
+            let any = of_shape().any(|o| is_noted((*n, *field), o));
+            assert!(any, "field {n}: no example");
         }
         for o in of_shape() {
             let fields = o.ctor().expect("a structure").fields();
@@ -161,12 +163,13 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
                 let changed = made(shape.constructor, &changed, shape.scalars);
                 for o in [o, &changed] {
                     let known = known_by.iter().all(|h| holds(o, h));
-                    assert!(known || !is_noted(*n, o), "field {n}, with {x:?} in {i}");
+                    let noted = is_noted((*n, *field), o);
+                    assert!(known || !noted, "field {n}, with {x:?} in {i}");
                 }
             }
         }
         // where nobody may look at the object it's any of them: the command isn't given back
-        let ((), noted) = slean_record::recording(|| before_read(*n, None));
+        let ((), noted) = slean_record::recording(|| before_read(*n, None, &number(0)));
         assert!(noted.is_volatile(), "field {n}");
     }
 }

@@ -201,15 +201,22 @@ fn decls() -> Arc<Decls> {
     ))
 }
 
-/// Who was told of a read: the object, 0 for one that nobody may look into, and the number of the field that's watched.
-static TOLD: Mutex<Vec<(usize, u32)>> = Mutex::new(Vec::new());
+/// Who was told of a read: the object, 0 for one that nobody may look into, the number of the field that's watched, and what that field holds.
+static TOLD: Mutex<Vec<(usize, u32, usize)>> = Mutex::new(Vec::new());
 
-fn told() -> Vec<(usize, u32)> {
-    std::mem::take(&mut TOLD.lock().unwrap())
+/// The objects and the fields' numbers, each told with `value`: what the function has read.
+fn told_with(value: Obj) -> Vec<(usize, u32)> {
+    let told = std::mem::take(&mut *TOLD.lock().unwrap()).into_iter();
+    told.map(|(o, number, v)| {
+        assert_eq!(v, value as usize, "what the field {number} holds");
+        (o, number)
+    })
+    .collect()
 }
 
-fn tell(number: u32, o: Obj) {
-    TOLD.lock().unwrap().push((o as usize, number));
+fn tell(number: u32, o: Obj, value: Obj) {
+    let told = (o as usize, number, value as usize);
+    TOLD.lock().unwrap().push(told);
 }
 
 /// A constructor object with fields 100, 101, … and `scalars` bytes of others.
@@ -294,7 +301,7 @@ fn reads_of_a_watched_field_are_told() {
     assert!(watch(&alone, tell), "no code reads fields 0 and 3");
     assert!(watch(&pairs(), tell), "nor in a pair");
     assert_eq!(abi::lean_unbox(before(eight)), 105);
-    assert_eq!(told(), []);
+    assert_eq!(told_with(abi::lean_box(105)), []);
 
     // Just-in-time code and the interpreter alike.
     let compiled = [0, 1, 3, 6, MATCHED, MATCHED_BACK].map(|i| (i, compile(i)));
@@ -312,10 +319,11 @@ fn reads_of_a_watched_field_are_told() {
     for run in runs {
         for i in [0, 1, 3, 6] {
             for o in [eight, seven].into_iter().chain(others) {
-                assert_eq!(abi::lean_unbox(run(i, o)), 100 + i as usize);
+                let value = run(i, o);
+                assert_eq!(abi::lean_unbox(value), 100 + i as usize);
                 let tells = i == 3 && (o == eight || o == seven) || i == 0 && o == eight;
                 let expected = if tells { vec![(o as usize, i)] } else { vec![] };
-                assert_eq!(told(), expected, "field {i}");
+                assert_eq!(told_with(value), expected, "field {i}");
             }
         }
         // Where the code knows the constructor: told of the watched one's, and not of the other's, which
@@ -323,7 +331,8 @@ fn reads_of_a_watched_field_are_told() {
         for f in [MATCHED, MATCHED_BACK] {
             for (o, expected) in [(eight, vec![(eight as usize, 3)]), (others[0], vec![])] {
                 assert_eq!(abi::lean_unbox(run(f, o)), 103);
-                assert_eq!(told(), expected, "under a case ({f})");
+                let told = told_with(abi::lean_box(103));
+                assert_eq!(told, expected, "under a case ({f})");
             }
         }
     }
@@ -333,7 +342,8 @@ fn reads_of_a_watched_field_are_told() {
     for run in runs {
         for (o, expected) in [(second, vec![(second as usize, 3)]), (first, vec![])] {
             assert_eq!(abi::lean_unbox(run(3, o)), 103);
-            assert_eq!(told(), expected, "by its constructor");
+            let told = told_with(abi::lean_box(103));
+            assert_eq!(told, expected, "by its constructor");
         }
     }
 
@@ -443,7 +453,8 @@ fn told_by_what_it_holds(env: &Arc<Decls>) {
                 let expected: Vec<_> = (expected[i as usize].iter())
                     .map(|n| (o as usize, *n))
                     .collect();
-                assert_eq!(told(), expected, "field {i} of {fields:?}, {how}");
+                let told = told_with(fields[i as usize]);
+                assert_eq!(told, expected, "field {i} of {fields:?}, {how}");
             }
         }
     }
@@ -463,7 +474,7 @@ fn told_by_what_it_holds(env: &Arc<Decls>) {
             } else {
                 vec![]
             };
-            assert_eq!(told(), expected, "{second:?}, {how}");
+            assert_eq!(told_with(some), expected, "{second:?}, {how}");
         }
     }
 }
@@ -491,7 +502,7 @@ fn nobody_looks_into_what_lost_a_part(env: &Arc<Decls>) {
             let o = of(0, &[text, array], 0);
             let r = run(o);
             let expected: Vec<_> = alone.map(|seen| told_of(o, seen)).into_iter().collect();
-            assert_eq!(told(), expected, "Test.field{i}, {how}");
+            assert_eq!(told_with(text), expected, "Test.field{i}, {how}");
             assert_eq!(
                 r,
                 if i == LET_GO {
@@ -502,23 +513,25 @@ fn nobody_looks_into_what_lost_a_part(env: &Arc<Decls>) {
             );
             assert_eq!(count(array), 1, "let go of once");
             // of a pair with a number where a map has its array: what it lost isn't asked, so it may be one
-            let o = of(0, &[self::text(), abi::lean_box(7)], 0);
+            let other = self::text();
+            let o = of(0, &[other, abi::lean_box(7)], 0);
             let _ = run(o);
             let expected: Vec<_> = (alone == Some(false))
                 .then_some((0, MAPS_TEXT))
                 .into_iter()
                 .collect();
             assert_eq!(
-                told(),
+                told_with(other),
                 expected,
                 "Test.field{i} of a text and a number, {how}"
             );
-            let o = of(0, &[self::text(), array], 0);
+            let other = self::text();
+            let o = of(0, &[other, array], 0);
             // SAFETY: a live object.
             unsafe { abi::lean_inc(o) };
             let _ = run(o);
             assert_eq!(
-                told(),
+                told_with(other),
                 [told_of(o, shared)],
                 "Test.field{i} of a shared one, {how}"
             );
