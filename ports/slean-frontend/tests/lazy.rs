@@ -333,3 +333,163 @@ fn what_is_wrong_with_a_target_is_never_left_to_the_replay() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A program that writes the modules of a small library with constants that no kernel has seen, all in `False` and each beside
+/// others of the same names (it imports none of them: a directory of theirs is its search path).
+const CIRCLES: &str = r#"module
+meta import all Lean.Environment
+meta import Lean
+open Lean
+meta section
+
+def false_ : Expr := mkConst ``False
+def sorry_ : Expr := mkApp2 (mkConst ``sorryAx [0]) false_ (mkConst ``Bool.false)
+def thm (n : Name) (value : Expr) : ConstantInfo :=
+  .thmInfo { name := n, levelParams := [], type := false_, value, all := [n] }
+def defn (n : Name) (value : Expr) (all : List Name) : ConstantInfo :=
+  .defnInfo { name := n, levelParams := [], type := false_, value, hints := .opaque, safety := .safe, all }
+
+def make (m : Name) (imports : List Name) (cs : List ConstantInfo) : CoreM Unit := do
+  let env ← importModules ((`Init.Prelude :: imports).map ({ module := · })).toArray {}
+  let k := cs.foldl Lean.Kernel.Environment.add (env.setMainModule m).toKernelEnv
+  writeModule (Lean.Environment.setCheckedSync env k |>.setMainModule m) (m.toString ++ ".olean")
+
+run_cmd Elab.Command.liftCoreM do
+  searchPathRef.modify fun p => (("./" : System.FilePath) :: p : List System.FilePath)
+  let c (n : Name) := mkConst n
+  make `R1 [] [thm `p sorry_, thm `q (c `p)]
+  make `R2 [] [thm `p (c `q), thm `q (c `p)]
+  make `R3 [`R1, `R2] [thm `bad (c `q)]
+  -- one of the two in this module alone
+  make `Q2 [] [thm `p (c `s), thm `s (c `p)]
+  -- a circle of three
+  make `S1 [] [thm `u sorry_, thm `v (c `u), thm `w (c `v)]
+  make `S2 [] [thm `u (c `w), thm `v (c `u), thm `w (c `v)]
+  -- one through a definition, which says that `p` is of its block
+  make `D2 [] [defn `d (c `p) [`d, `p], thm `p (c `d)]
+  make `D3 [`R1, `D2] [thm `bad (c `d)]
+  -- one through two modules: only where all are added to one environment (`--fresh`)
+  make `M0 [] [thm `p sorry_]
+  make `M1 [] [thm `q sorry_, thm `p (c `q)]
+  make `M2 [`M0] [thm `q (c `p)]
+  make `M3 [`M0, `M1, `M2] [thm `bad (c `q)]
+  -- none: other steps, and a theorem that an import has, too (`Replay` passes over it, whatever its proof is; but with
+  -- `--fresh` it's the last copy, and rests on itself)
+  make `T1 [] [thm `p sorry_, thm `r (c `p), thm `q (c `r)]
+  make `T2 [`R1] [thm `p (c `s), thm `s (c `p)]
+"#;
+
+/// spec 014 FR16: no proof rests on itself by way of another module's copy, whether the modules are held in `.olean` files, each
+/// in a pack of its own, or all in one. Two modules may have the same theorems; and where one of them proves `p` by `q` and `q`
+/// by `p`, each of the two is right by the other module's. Official Lean adds a module's constants one after the other to those
+/// that its imports have, and refuses such a module in any company; with `--fresh` it adds those of all modules, of each
+/// theorem the last copy.
+#[test]
+fn no_proof_rests_on_itself_by_another_modules_copy() {
+    use slean_test_env::tools::users_command;
+    let Some(stock) = slean_test_env::stock_lean() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-lchk-circles-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the directory");
+    let run = |tool: &str, args: &[&str]| {
+        let mut c = users_command(stock.join("bin").join(tool));
+        let out = c
+            .args(args)
+            .env("LEAN_PATH", &dir)
+            .current_dir(&dir)
+            .output();
+        let out = out.expect("run official Lean");
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        (
+            out.status.success(),
+            said + &String::from_utf8_lossy(&out.stderr),
+        )
+    };
+    std::fs::write(dir.join("Circles.lean"), CIRCLES).expect("the program");
+    let made = run("lean", &["Circles.lean"]);
+    assert!(made.0, "{}", made.1);
+    let all = [
+        "R1", "R2", "R3", "Q2", "S1", "S2", "D2", "D3", "M0", "M1", "M2", "M3", "T1", "T2",
+    ];
+    let name = |t: &&str| slean_base::names::printed(t).collect::<Name>();
+    // The same modules as slean's own builds hold them: each in its own pack, and all in one.
+    let lib = stock.join("lib/lean");
+    let [here, there] = [&dir, &lib].map(|d| slean_olean::closure::in_library(d));
+    let closure = slean_olean::closure::open_closure(
+        &|m| here(m).or_else(|| there(m)),
+        &all.each_ref().map(name),
+    )
+    .expect("the modules");
+    let [own, one] = ["own", "one"].map(|d| dir.join(d));
+    std::fs::create_dir_all(&own).expect("the packs' directory");
+    for m in closure.iter().filter(|m| here(&m.name).is_some()) {
+        let pack = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new());
+        let at = slean_base::modname::path(&own, &m.name, slean_base::part::Part::Slean);
+        std::fs::write(at, pack.expect("a module's pack")).expect("the module's own pack");
+    }
+    std::fs::create_dir_all(one.join("Init")).expect("the pack's directory");
+    let packs = module_packs(&closure, |_| true);
+    let package = slean_pack::merge::package_of(packs.iter()).expect("one pack of all");
+    std::fs::write(one.join("core.slean"), package).expect("one pack of all");
+    let held = [vec![dir.clone(), lib.clone()], vec![own, lib], vec![one]];
+    let accepts = |targets: &[&str], fresh: bool| {
+        let names: Vec<Name> = targets.iter().map(name).collect();
+        let said = held
+            .each_ref()
+            .map(|search| slean_frontend::leanchecker::fast::check(search, &names, fresh, 4));
+        let yes = said.each_ref().map(Result::is_ok);
+        assert!(
+            yes == [true; 3] || yes == [false; 3],
+            "{targets:?}: {said:?}"
+        );
+        yes[0]
+    };
+    // Each by itself, and with all that it imports.
+    let mut wrong = [Vec::new(), Vec::new()];
+    for m in all {
+        for (fresh, args) in [(false, &[m][..]), (true, &["--fresh", m])] {
+            let right = run("leanchecker", args).0;
+            assert_eq!(accepts(&[m], fresh), right, "{args:?}");
+            if !right {
+                wrong[usize::from(fresh)].push(m);
+            }
+        }
+    }
+    let alone = ["R2", "Q2", "S2", "D2"];
+    assert_eq!(wrong[0], alone, "what official Lean refuses");
+    let with_all = ["R2", "R3", "Q2", "S2", "D2", "D3", "M3", "T2"];
+    assert_eq!(wrong[1], with_all, "what it refuses with `--fresh`");
+    // Several at once, in any order: official Lean checks each by itself.
+    let right = |targets: &[&str]| !targets.iter().any(|m| wrong[0].contains(m));
+    let sets: [&[&str]; 6] = [
+        &["R1", "R2"],
+        &["R1", "R2", "R3"],
+        &["R1", "Q2"],
+        &["S1", "S2"],
+        &["R1", "D2", "D3"],
+        &["R1", "T1", "T2"],
+    ];
+    for set in sets {
+        for by in 0..set.len() {
+            let mut some = set.to_vec();
+            some.rotate_left(by);
+            for _ in 0..2 {
+                some.reverse();
+                assert_eq!(accepts(&some, false), right(&some), "{some:?}");
+            }
+        }
+    }
+    let mut random = slean_base::random::Random::new(16);
+    let mut refused = 0;
+    for _ in 0..80 {
+        let mut some: Vec<&str> = all.into_iter().filter(|_| random.chance(1, 3)).collect();
+        random.shuffle(&mut some);
+        if !some.is_empty() && !right(&some) {
+            refused += 1;
+            assert!(!accepts(&some, false), "{some:?}");
+        }
+    }
+    assert!(refused > 40, "{refused} of 80 have a wrong one");
+    let _ = std::fs::remove_dir_all(&dir);
+}
