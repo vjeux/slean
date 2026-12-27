@@ -184,6 +184,7 @@ vars! {
     SLEAN_INTERNAL_STARTED_OVER, Process, "`<descriptor>:<times>`: the shared memory with the runs of the process whose `lake build` this one goes on with, and how often that build has started over (spec 044 FR51).";
     SLEAN_INTERNAL_RUNS, Process, "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
+    SLEAN_INTERNAL_MADE_AT, Run, "Set by Lake for a module's `lean -o M.slean`: the name beside it under which the file is written, for Lake to put it in place once it has the module's trace (spec 017 FR88).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
     SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test runs that is about what a process shares: the panic hook, the waiting threads, the task manager (spec 003 FR9, spec 044 FR38, spec 010 FR107).";
     SLEAN_INTERNAL_NATIVE_OBJECT_CHILD, Process, "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).";
@@ -192,6 +193,7 @@ vars! {
     SLEAN_INTERNAL_TRACE, Process, "A file every slean invocation appends its arguments to: the oracle's record of what ran.";
     SLEAN_INTERNAL_CRASHES, Process, "A file in which every process of slean's that crashes leaves a line: `cargo xtask full-check`'s (spec 004 FR86).";
     SLEAN_INTERNAL_OBJECTS_FOR, Process, "Set by `cargo xtask slean --every-platform`: the target of another platform that object files are for, in a build of slean that knows it (spec 035 FR42).";
+    SLEAN_INTERNAL_LIBRARY_FOR_PROGRAMS, Process, "Set by `cargo xtask slean` where it makes `libInit.a` and `libStd.a`: the object files are the library's that programs are linked with, together with slean's runtime (spec 015 FR120).";
     SLEAN_INTERNAL_LINK_ARGS, Process, "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.";
     SLEAN_INTERNAL_CADICAL_SRC, Process, "CaDiCaL's sources for slean-cadical's build script, which compiles them for Windows, where it can't find or fetch them itself (spec 028 DEC-3).";
 }

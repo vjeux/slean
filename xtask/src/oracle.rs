@@ -998,6 +998,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if !a.no_latest {
         println!("report: {}", latest.display());
     }
+    if let Some(cases) = report.cases() {
+        println!("{}", cases.line());
+    }
     println!("{}", report.in_a_line());
     let growth = match corpus.name() {
         "growth" => growth(&report, |files| {

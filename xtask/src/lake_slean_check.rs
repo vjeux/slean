@@ -65,6 +65,7 @@ mod one_limit;
 mod own_directories;
 mod own_libraries;
 mod own_process;
+mod own_stacks;
 mod read_together;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
@@ -83,6 +84,8 @@ mod taken_over;
 mod traces;
 mod unsafe_code;
 mod walk_below;
+#[cfg(target_os = "linux")]
+mod what_was_read;
 mod which_lean;
 
 /// How many characters the name of a module may have that isn't a `module`, for stock Lake to build it on a disk whose names have up to
@@ -4681,7 +4684,7 @@ fn step_65(check: &Check) -> Result<(), String> {
         .into_iter()
         .find(|p| Path::new(p).is_file())
         .ok_or("no echo to stand in for lean")?;
-    crate::util::copy_program(Path::new(echo), &ov_sys.join("bin/lean"))
+    slean_test_env::copy_program(Path::new(echo), &ov_sys.join("bin/lean"))
         .map_err(|e| e.to_string())?;
     let ov_ws = ov.join("ws");
     self::write(&ov_ws.join("lakefile.toml"), "name = \"ov\"\n")?;
@@ -7980,6 +7983,20 @@ fn step_157(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 167 of [`run`].
+fn step_167(check: &Check) -> Result<(), String> {
+    // 167. Modules whose threads have smaller stacks than the build's (spec 044 FR57): see [`own_stacks`].
+    let dir = check.scratch.join("own-stacks");
+    let wrong = own_stacks::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        167,
+        "a module's `lean` has the stacks that it's told, and nobody else has (spec 044 FR57)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 158 of [`run`].
 #[cfg(unix)]
 fn step_158(check: &Check) -> Result<(), String> {
@@ -8064,6 +8081,22 @@ fn step_165(check: &Check) -> Result<(), String> {
     check.step(
         165,
         "a module that the system refuses a thread or a process runs again beside fewer others (spec 031 FR144)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 168 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_168(check: &Check) -> Result<(), String> {
+    // 168. Two builds of one workspace and a save between them, held where one could read what the other wrote (spec 017 FR88): see
+    // [`what_was_read`].
+    let dir = check.scratch.join("what-was-read");
+    let wrong = what_was_read::wrong(&dir, &check.lake, &check.sysroot)?;
+    check.step(
+        168,
+        "a module's trace says what its `lean` has read, whatever another build changes meanwhile (spec 017 FR88)",
         wrong.is_empty(),
         wrong.join("\n"),
     );
@@ -8609,6 +8642,7 @@ const STEPS: &[Step] = &[
     (140, step_140),
     (141, step_141),
     (142, step_142),
+    (167, step_167),
     #[cfg(unix)]
     (143, step_143),
     (145, step_145),
@@ -8644,6 +8678,8 @@ const STEPS: &[Step] = &[
     #[cfg(target_os = "linux")]
     (165, step_165),
     (166, step_166),
+    #[cfg(target_os = "linux")]
+    (168, step_168),
     (131, step_131),
     (139, step_139),
     #[cfg(target_os = "linux")]
@@ -9900,7 +9936,7 @@ fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
         } else {
             // (No hard link: that changes when `from`'s program was last changed, by which slean tells whether it's still the
             // same one, and what an earlier run of it kept is another program's for the steps beside.)
-            crate::util::copy_program(&e.path(), &program)?;
+            slean_test_env::copy_program(&e.path(), &program)?;
         }
     }
     Ok(())
@@ -10084,7 +10120,7 @@ fn programs_start(
                     let _ = std::fs::remove_dir_all(&alone);
                     std::fs::create_dir_all(&alone).map_err(io)?;
                     let copy = alone.join("copy");
-                    crate::util::copy_program(&program, &copy).map_err(io)?;
+                    slean_test_env::copy_program(&program, &copy).map_err(io)?;
                     std::fs::rename(&its, &away).map_err(io)?;
                     let copied = prints(&copy);
                     std::fs::rename(&away, &its).map_err(io)?;

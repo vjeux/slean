@@ -22,6 +22,7 @@ pub mod ilean;
 pub mod index;
 pub mod install;
 pub mod lake_traces;
+pub mod made_of;
 pub mod merge;
 pub mod raw;
 pub mod records;

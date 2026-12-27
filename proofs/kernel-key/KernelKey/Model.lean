@@ -187,7 +187,7 @@ def Tables.view (x : At) (s : Side) (depth : Nat) : Option (View × Side) :=
     | .fvar i => some (.leaf (.fvar i), s)
     | .unread => none
     | .proj p i y => some (.proj p i (.value y 0), s)
-    | .data m y => some (.data m (.value y 0), s)
+    | .data m y => some (.data (tb.canon m) (.value y 0), s)
     | .typed k y dom body => some (.binder k (.value dom 0) (.value body 0) y, s)
     | .letTyped y ty val body => some (.letE false (.value ty 0) (.value val 0) (.value body 0) (some y), s)
     | .closure e env sub =>
@@ -262,7 +262,7 @@ def Tables.eval (tb : Tables) (sub : SubId) (e : ExprId) (args : List V) : Optio
   | .leaf l => (tb.mkLeaf (tb.subst sub l)).bind fun f => tb.mkSpine f args
   | .binder .. | .letE .. => (tb.mkClosure e sub).bind fun f => tb.mkSpine f args
   | .proj s i x => if _h : x < e then ((tb.eval sub x []).bind (tb.mkProj s i)).bind fun f => tb.mkSpine f args else none
-  | .data m x => if _h : x < e then ((tb.eval sub x []).bind (tb.mkData (tb.canon m))).bind fun f => tb.mkSpine f args else none
+  | .data m x => if _h : x < e then ((tb.eval sub x []).bind (tb.mkData m)).bind fun f => tb.mkSpine f args else none
 termination_by e
 decreasing_by
   · exact And.right (by assumption)
@@ -439,7 +439,7 @@ def Tables.key (tb : Tables) (hash : V → H → Option (UInt64 × H)) : Nat →
         (if f = h ∧ args = own then some v else tb.mkApps f args).map fun k => (k, ks.note v k)
       | .proj s i x =>
         (key x ks).bind fun (k, ks) => (if k = x then some v else tb.mkProj s i k).map fun k => (k, ks.note v k)
-      | .data m x => (key x ks).bind fun (k, ks) => (tb.mkData m k).map fun k => (k, ks.note v k)
+      | .data m x => (key x ks).bind fun (k, ks) => (tb.mkData (tb.canon m) k).map fun k => (k, ks.note v k)
       | _ => (closureKey hash (tb.sameTerm key n) v ks).map fun (k, ks) => (k, ks.note v k)
 
 end Key

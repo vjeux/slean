@@ -16,3 +16,5 @@ plain_then_plain_ctor: accept
 eager_then_eager_ctor: reject
 plain_then_eager_ctor: accept
 eager_then_plain_ctor: reject
+passed_by_a_recursor: accept
+passed_by_an_unfolding: accept

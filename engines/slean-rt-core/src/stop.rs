@@ -191,7 +191,8 @@ pub fn any() -> bool {
 /// written to its standard error, and never returns. Returns when no session is bound that can end
 /// alone (the process's own command, a session its caller's thread runs), or the thread holds a lock
 /// of the allocator's, which every other thread comes for, or one whose waits [`watch`] can't see
-/// ([`slean_base::sync::unseen`]): the process ends then.
+/// ([`slean_base::sync::unseen`]): the process ends then. Where that's a build's, with other modules' runs in it, it goes on in a new process
+/// (spec 044 FR51), whatever way this one would have ended: an exit with a status would end them all.
 ///
 /// The thread may have been stopped at any instruction, the allocator's among them, and this may
 /// run in a signal handler: it allocates and frees nothing and takes no lock.
@@ -201,13 +202,15 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
             && !crate::alloc::locked_here()
             && !slean_base::sync::holds_unseen()
     };
-    let Some(s) = session_here().filter(ends_alone) else {
+    let Some((s, runner)) = session_here().and_then(|s| Some((s, s.stop().runner.get()?))) else {
         return;
     };
+    if !ends_alone(&s) {
+        // (it returns where no build goes on)
+        crate::runs::fatal(6, true);
+        return;
+    }
     let state = s.stop();
-    let Some(runner) = state.runner.get() else {
-        return;
-    };
     if matches!(how, Stop::Exit(_)) && !state.gone() {
         crate::reporting::before_the_end();
     }

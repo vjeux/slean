@@ -429,6 +429,9 @@ fn verdicts_agree(first: Said, again: Said) -> bool {
     first == again || first == Said::Nothing || again == Said::Nothing
 }
 
+/// The steps by which a worker's first check finds whether `Nat`'s operations are Lean's, and some: its second one doesn't take them again.
+const MADE_ONCE: u64 = 1 << 17;
+
 /// spec 014 FR81: under `SLEAN_DEBUG=recheck`, each declaration the run gave a verdict (up to the
 /// first wrong one) is checked again by a worker of its own, which has checked no other. A
 /// different verdict panics, naming the declaration and both verdicts; a check that reaches a limit
@@ -461,9 +464,9 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
                 Worker::<OVERLAY, FLAT, L>::with_loader(run.store, run.env, buffers, &loading);
             w.set_theorem_values(run.opts.theorem_values.clone());
             w.set_stack_room(crate::limits::STACK_SIZE);
-            let (r, knows) = (w.check(run.decls, k), w.knows());
+            let (r, steps, knows) = (w.check(run.decls, k), w.steps_taken(), w.knows());
             w.keep_all();
-            let (as_lean, lean_knows) = (w.check(run.decls, k), w.knows());
+            let (as_lean, both, lean_knows) = (w.check(run.decls, k), w.steps_taken(), w.knows());
             // spec 014 FR109: both ways come to one answer, and know the same by then. (One that came to a limit says nothing.)
             let decided =
                 |r: &super::R<()>| !matches!(r, Err(e) if e.failure() == Failure::Decline);
@@ -474,6 +477,14 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
                     let name = run.name(k);
                     panic!("slean recheck (spec 014 FR109): #{k} {name}: {why}");
                 }
+                // What isn't kept isn't worked out again either, but for a few steps. (Three right theorems took four to five times as many once, more than a
+                // file's `maxHeartbeats` lets them. One that's refused is checked a second time, and its steps are counted anew.)
+                let all = both.saturating_sub(steps);
+                assert!(
+                    r.is_err() || steps <= all.saturating_add(all / 4).saturating_add(MADE_ONCE),
+                    "slean recheck (spec 014 FR109): #{k} {}: {steps} steps, and {all} where all is kept",
+                    run.name(k)
+                );
             }
             let (again, why) = match r {
                 Ok(()) => (Said::Accept, String::new()),

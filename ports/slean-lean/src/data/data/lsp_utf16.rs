@@ -4,7 +4,7 @@
 //! Positions are raw byte offsets walked as `String.Pos.Raw.get`/`next` do: the character
 //! starting there, else the default `'A'` (one byte, one UTF-16 unit), past the end too.
 
-use super::position::{byte_idx, text_index, to_position};
+use super::position::{InLine, byte_idx, in_line, text_index, to_position};
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRangeApi};
@@ -14,7 +14,7 @@ use lean_types::lean::data::lsp::basic_aux::{
 };
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
 use lean_types::lean::syntax::{Range as SyntaxRange, RangeApi as SyntaxRangeApi};
-use slean_base::utf16::{char_at, columns, columns_of};
+use slean_base::utf16::{char_at, columns, columns_of, columns_of_bytes};
 
 fn nat(n: u64) -> Nat {
     Nat::from_u64(n)
@@ -133,8 +133,52 @@ fn lean_to_lsp(text: &FileMap, p: &Position) -> LspPosition {
 pub fn lean_pos_to_lsp_pos(text: FileMap, p: Position) -> LspPosition {
     lean_to_lsp(&text, &p)
 }
+/// Positions of a text for an editor, each found from the one before it, if that's nearer than where the line begins: a line can be very long,
+/// and very much can be asked about in it (spec 023 FR2).
+pub struct Positions<'a> {
+    text: &'a FileMap,
+    /// Where the last one's line begins, the last one, and its column there.
+    start: usize,
+    at: usize,
+    column: u64,
+}
+
+impl<'a> Positions<'a> {
+    pub fn of(text: &'a FileMap) -> Positions<'a> {
+        Positions {
+            text,
+            start: 0,
+            at: 0,
+            column: 0,
+        }
+    }
+
+    /// `FileMap.utf8PosToLspPos text p`.
+    pub fn at(&mut self, p: &PosRaw) -> LspPosition {
+        let Some(InLine { line, start, at }) = in_line(self.text, p) else {
+            return lean_to_lsp(self.text, &to_position(self.text.clone(), p));
+        };
+        if start != self.start || at - start < at.abs_diff(self.at) {
+            (self.at, self.column) = (start, 0);
+        }
+        let bytes = self.text.source().as_bytes();
+        let column = match at >= self.at {
+            true => self.column + columns_of_bytes(&bytes[self.at..at]),
+            false => self.column - columns_of_bytes(&bytes[at..self.at]),
+        };
+        (self.start, self.at, self.column) = (start, at, column);
+        LspPosition::mk(nat(line as u64), nat(column))
+    }
+
+    /// Both ends of `r`.
+    pub fn range(&mut self, r: &SyntaxRange) -> LspRange {
+        let start = self.at(r.start());
+        LspRange::mk(start, self.at(r.stop()))
+    }
+}
+
 fn utf8_to_lsp(text: &FileMap, p: &PosRaw) -> LspPosition {
-    lean_to_lsp(text, &to_position(text.clone(), p))
+    Positions::of(text).at(p)
 }
 /// `FileMap.utf8PosToLspPos text pos`.
 #[lean_obj::lean_export("Lean.FileMap.utf8PosToLspPos", boxed, reads = file)]
@@ -144,7 +188,7 @@ pub fn utf8_pos_to_lsp_pos(text: FileMap, p: &PosRaw) -> LspPosition {
 /// `FileMap.utf8RangeToLspRange text range`.
 #[lean_obj::lean_export("Lean.FileMap.utf8RangeToLspRange", reads = file)]
 pub fn utf8_range_to_lsp_range(text: FileMap, r: SyntaxRange) -> LspRange {
-    LspRange::mk(utf8_to_lsp(&text, r.start()), utf8_to_lsp(&text, r.stop()))
+    Positions::of(&text).range(&r)
 }
 /// `FileMap.lspRangeToUtf8Range text range`.
 #[lean_obj::lean_export("Lean.FileMap.lspRangeToUtf8Range", boxed, reads = file)]

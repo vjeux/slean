@@ -118,6 +118,14 @@ impl FactKey {
         }
     }
 
+    /// The key of the type of the closed `e` where its universe parameters are metavariables: `Meta` infers it anew each time.
+    pub(crate) fn typing_at_levels<C: ReduceCtx>(chk: &Checker<'_, C>, e: ExprId) -> FactKey {
+        FactKey {
+            context: !Self::OPEN - 1,
+            ..Self::reduction(chk, e)
+        }
+    }
+
     /// The same as Meta's caches have it, whatever the settings.
     #[inline]
     pub(crate) fn of_metas(self) -> FactKey {
@@ -256,6 +264,14 @@ impl<V> Answer<V> {
     /// `value` as Meta's caches have it: found once under who knows which options.
     pub(crate) fn of_metas_cache(value: V) -> Answer<V> {
         Answer::Read(Read(value, Took::FROM_META))
+    }
+
+    /// The same with `f` of the value.
+    pub(crate) fn map<T>(self, f: impl FnOnce(V) -> T) -> Answer<T> {
+        match self {
+            Answer::Fact(Fact(value, took)) => Answer::Fact(Fact(f(value), took)),
+            Answer::Read(Read(value, took)) => Answer::Read(Read(f(value), took)),
+        }
     }
 
     fn apart(self) -> (V, Took) {
@@ -431,12 +447,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// What `k` answers where nothing is known, the first time that `what` is asked: `None` later, and where it
-    /// gets to no answer. Whoever counts anything doesn't see that it was asked.
+    /// gets to no answer.
     #[cold]
     fn from_nothing<T>(&mut self, what: Rechecked, k: impl FnOnce(&mut Self) -> R<T>) -> Option<T> {
         if !self.facts.rechecked.as_mut()?.insert(what) {
             return None;
         }
+        self.knowing_nothing(k).ok()
+    }
+
+    /// What `k` answers where nothing is known, and nothing of it is known afterwards. Whoever counts anything doesn't see that
+    /// it was asked.
+    pub(crate) fn knowing_nothing<T>(&mut self, k: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
         let nothing = Facts {
             rechecked: None,
             ..Facts::default()
@@ -453,7 +475,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.counts = counts;
         self.unfold_cache = unfolded;
         self.facts = known;
-        again.ok()
+        again
     }
 }
 

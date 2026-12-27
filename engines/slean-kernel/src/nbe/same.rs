@@ -112,7 +112,7 @@ fn leaf(tag: u32, a: u64, b: u64) -> u64 {
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// The one value of the term `v` stands for that what is found about the term is kept under. A
-    /// value without a binder or a `let` in it is the only one of its term.
+    /// value without a binder or a `let` in it is the only one of its term, but for its metadata.
     #[inline(always)]
     pub(super) fn key(&mut self, v: V) -> R<V> {
         if !self.node(v).binds {
@@ -155,7 +155,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::MData => {
                 let k = self.key(V::of_field(n.c))?;
-                self.mk_mdata(MDataId(n.a), k)
+                let first = self.metadata(MDataId(n.a));
+                self.mk_mdata(first, k)
             }
             _ => self.closure_key(v)?,
         };
@@ -225,12 +226,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(v)
     }
 
-    /// The metadata `m`, or the first met this session that is the same to Lean's `==`
-    /// ([`crate::expr::mdata_eqv`]): the store has one of each content already, but for syntax, whose
-    /// place in the source does not count.
+    /// The metadata `m`, or the first met that is the same to Lean's `==` ([`crate::expr::mdata_eqv`]): the store has
+    /// one of each content already, but for a syntax's place in the source, which doesn't count. Two terms that differ
+    /// in that alone have one key, and each value has its own metadata, which is what's given back of it.
     pub(super) fn metadata(&mut self, m: MDataId) -> MDataId {
+        let kv = &self.st.mdata(m).0;
+        // (by the reader of Lean's objects, which knows the first one)
+        if let [(n, DataValue::Kept(k))] = kv[..] {
+            return match k.first() {
+                first if first == k => m,
+                first => self
+                    .st
+                    .intern_mdata(slean_term::KVMap(vec![(n, DataValue::Kept(first))])),
+            };
+        }
         let syntax = |(_, v): &(NameId, DataValue)| matches!(v, DataValue::Syntax(_));
-        if !self.st.mdata(m).0.iter().any(syntax) {
+        if !kv.iter().any(syntax) {
             return m;
         }
         if let Some(&(_, n)) = self.syntax_data.iter().find(|&&(k, _)| k == m) {
@@ -291,8 +302,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 mix(PROJ, leaf(PROJ, na, nb), x)
             }
             Tag::MData => {
+                let first = self.metadata(MDataId(n.a));
                 let x = self.hash_value(V::of_field(n.c), b, depth)?;
-                mix(DATA, leaf(DATA, na, 0), x)
+                mix(DATA, leaf(DATA, u64::from(first.0), 0), x)
             }
             Tag::Lam | Tag::Pi | Tag::Let => {
                 let mut w = Walk {
@@ -791,7 +803,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Tag::Str => return Ok(View::Leaf(Leaf::Str(n.a))),
                     Tag::Unread => return Self::no_term(),
                     Tag::Proj => return Ok(View::Proj(NameId(n.a), n.b, part(n.c))),
-                    Tag::MData => return Ok(View::Data(MDataId(n.a), part(n.c))),
+                    Tag::MData => {
+                        return Ok(View::Data(self.metadata(MDataId(n.a)), part(n.c)));
+                    }
                     Tag::PiTyped | Tag::Expansion => {
                         let kind = if n.tag == Tag::PiTyped { PI } else { LAM };
                         return Ok(View::Binder(kind, part(n.d), part(n.c), V::of_field(n.b)));
@@ -1014,7 +1028,8 @@ mod tests {
     }
 
     /// spec 014 FR84: metadata is told apart by its content, a piece of syntax by what it says and not by
-    /// where it stands: a term has one value under two maps that Lean's `==` finds equal, two under others.
+    /// where it stands: a term has one key under two maps that Lean's `==` finds equal, two under others. A map that a
+    /// reader of Lean's objects keeps has the first one like it with it. And each value has its own map.
     #[test]
     fn metadata_is_one_for_one_content() {
         with(
@@ -1060,6 +1075,15 @@ mod tests {
                     vec![said(0, 9, y, true)],
                 ];
                 let mut plain = |v| b.intern_mdata(KVMap(vec![(k, v)]));
+                let kept = |object, like| {
+                    let by = slean_term::Keeper::Declarations;
+                    DataValue::Kept(slean_term::Kept { by, object, like })
+                };
+                // (one that's met before its first one, too)
+                for (first, others) in [(3, [5, 4]), (7, [6, 9])] {
+                    let all = [others[0], first, others[1]].map(|k| plain(kept(k, first)));
+                    maps.push(all.to_vec());
+                }
                 maps.push(vec![
                     plain(DataValue::Bool(true)),
                     plain(DataValue::Bool(true)),
@@ -1075,13 +1099,16 @@ mod tests {
             |w, terms| {
                 let mut seen = Vec::new();
                 for same in terms {
-                    let v: Vec<V> = same
-                        .iter()
-                        .map(|&e| w.eval(e, EnvId::EMPTY, Sub::ID).expect("a value"))
-                        .collect();
-                    assert!(v.iter().all(|&x| x == v[0]));
-                    assert!(!seen.contains(&v[0]));
-                    seen.push(v[0]);
+                    let keys = same.iter().map(|&e| {
+                        let v = w.eval(e, EnvId::EMPTY, Sub::ID).expect("a value");
+                        let back = w.term_of(v, &mut ReadBack::new(Default::default()));
+                        assert_eq!(back.expect("a term"), e, "its own metadata");
+                        w.key(v).expect("a key")
+                    });
+                    let keys: Vec<V> = keys.collect();
+                    assert!(keys.iter().all(|&k| k == keys[0]));
+                    assert!(!seen.contains(&keys[0]));
+                    seen.push(keys[0]);
                 }
             },
         );
@@ -1419,17 +1446,24 @@ mod tests {
         pairs: Vec<[ExprId; 2]>,
         lam: ExprId,
         dependent: ExprId,
-        data: [MDataId; 2],
+        /// [`metadata`]
+        data: [[MDataId; 2]; 2],
         /// In which order the binders of two variables come at each place that has them, a bit for each place.
         orders: std::cell::Cell<u64>,
         /// Terms `e` with one variable around them, each with `∀ x : Prop, c (∀ y : Prop, e y) (e x)`.
         twice: Vec<(ExprId, ExprId)>,
     }
 
-    /// Two that aren't one to Lean.
-    fn metadata(b: &mut slean_term::Builder<'_>) -> [MDataId; 2] {
-        let c = b.mk_name_str(NameId::ANONYMOUS, "c");
-        [false, true].map(|v| b.intern_mdata(KVMap(vec![(c, DataValue::Bool(v))])))
+    /// Two pairs: those of a pair are one to Lean and two objects, and those of two pairs aren't one.
+    fn metadata(b: &mut slean_term::Builder<'_>) -> [[MDataId; 2]; 2] {
+        let by = slean_term::Keeper::Declarations;
+        [[4, 2], [7, 9]].map(|pair| {
+            let like = pair[1];
+            pair.map(|object| {
+                let kept = DataValue::Kept(slean_term::Kept { by, object, like });
+                b.intern_mdata(KVMap(vec![(NameId::ANONYMOUS, kept)]))
+            })
+        })
     }
 
     /// A term with [`ENV`] variables around it, and `under` binders of its own.
@@ -1478,7 +1512,8 @@ mod tests {
                 b.mk_proj(n, r.below(2), x)
             }
             9 => {
-                let (m, x) = (metadata(b)[r.below(2usize)], part(b, r, under));
+                let m = metadata(b)[r.below(2usize)][r.below(2usize)];
+                let x = part(b, r, under);
                 b.mk_mdata(m, x)
             }
             _ => {
@@ -1544,7 +1579,7 @@ mod tests {
             }
             ExprView::MData(m, x) if at == 0 => {
                 let of = metadata(b);
-                b.mk_mdata(of[usize::from(m == of[0])], x)
+                b.mk_mdata(of[usize::from(of[0].contains(&m))][r.below(2usize)], x)
             }
             ExprView::MData(m, x) => {
                 let x = other(b, x);
@@ -1598,7 +1633,7 @@ mod tests {
             5 => {
                 let x = random_value(w, p, r, size, scope)?;
                 if r.below(2u32) == 0 {
-                    return Ok(w.mk_mdata(p.data[r.below(2usize)], x));
+                    return Ok(w.mk_mdata(p.data[r.below(2usize)][r.below(2usize)], x));
                 }
                 Ok(w.mk_proj(NameId::ANONYMOUS, r.below(2), x))
             }
@@ -1688,7 +1723,8 @@ mod tests {
         let pairs = [
             [0, 1].map(|i| b.mk_proj(s, i, x)),
             [s, t].map(|s| b.mk_proj(s, 0, x)),
-            data.map(|m| b.mk_mdata(m, x)),
+            data.map(|of| b.mk_mdata(of[0], x)),
+            data[1].map(|m| b.mk_mdata(m, x)),
             [b.mk_lam(n, x, y, d), b.mk_pi(n, x, y, d)],
             [false, true].map(|dependent| b.mk_let(n, x, y, x, dependent)),
             [s, t].map(|c| b.mk_const(c, levels[0])),
@@ -1841,7 +1877,10 @@ mod tests {
                     format!("app {a} {before} {c}{}", own.collect::<String>())
                 }
                 Tag::Proj => format!("proj {a} {b} {c}"),
-                Tag::MData => format!("data {a} {c}"),
+                Tag::MData => {
+                    let _ = writeln!(out, "canon {a} {}", w.metadata(MDataId(a)).0);
+                    format!("data {a} {c}")
+                }
                 Tag::Lam | Tag::Pi | Tag::Let => format!("closure {a} {b} {c}"),
                 Tag::PiTyped => format!("typed pi {} {d} {c}", or_none(V::of_field(b))),
                 Tag::Expansion => format!("typed lam {} {d} {c}", or_none(V::of_field(b))),
@@ -1991,8 +2030,7 @@ mod tests {
             with_store(
                 |b| parts(b, case, 4),
                 |w, p| {
-                    let mut key_of: FxHashMap<ExprId, V> = Default::default();
-                    let mut term_of: FxHashMap<V, ExprId> = Default::default();
+                    let mut met: Vec<(ExprId, V)> = Vec::new();
                     let mut read = ReadBack::new(Default::default());
                     for i in 0..12 {
                         let seed = Random::of_case(case, i).bits();
@@ -2006,18 +2044,11 @@ mod tests {
                         let written = w.eval(term, EnvId::EMPTY, Sub::ID).expect("a value");
                         for v in [first, again, written] {
                             let k = w.key(v).expect("a key");
-                            assert_eq!(
-                                *key_of.entry(term).or_insert(k),
-                                k,
-                                "{case} {i}: {}",
-                                w.pp(v, 9)
-                            );
-                            assert_eq!(
-                                *term_of.entry(k).or_insert(term),
-                                term,
-                                "{case} {i}: {}",
-                                w.pp(v, 9)
-                            );
+                            met.push((term, k));
+                            for &(other, l) in &met {
+                                let one = crate::expr::expr_eqv(&w.st, term, other);
+                                assert_eq!(one, k == l, "{case} {i}: {}", w.pp(v, 9));
+                            }
                         }
                     }
                 },

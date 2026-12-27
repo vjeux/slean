@@ -1,4 +1,4 @@
-before	806cc21adffd02434e864782bffded11ca4638e9
+before	e25156c3aa673f29e90f8d93ef2d95dab8d94e36
 ports/slean-init/src/noop_chains.rs	-	e4cdc64125a2	meant: the initializers of modules without code are Lean's own, compiled with the rest of `Init` and `Std` into `libleanshared`; nothing makes them up any more (spec 035 FR50)
 engines/slean-cli/build.rs	pure_rust_link	676a3b985230	meant: the initializers of modules without code are Lean's own, compiled with the rest of `Init` and `Std` into `libleanshared`; nothing makes them up any more (spec 035 FR50)
 engines/slean-ir/src/fileenv.rs	ModuleInfo	b650622681e5	meant: an executable has no table of the library's constants any more: `libleanshared` has all of `Init` and `Std`, whose own initializers compute them (spec 035 FR50)
@@ -10,6 +10,7 @@ engines/slean-ir/src/jit/shim.rs	EXE_SHIM_INIT	adf4b050a451	meant: an executable
 engines/slean-ir/src/jit/shim.rs	compile_objects	0442894f50c6	meant: an executable has no table of the library's constants any more: `libleanshared` has all of `Init` and `Std`, whose own initializers compute them (spec 035 FR50)
 engines/slean-ir/src/jit/shim.rs	compile_objects	674709a748a8	meant: an executable has no table of the library's constants any more: `libleanshared` has all of `Init` and `Std`, whose own initializers compute them (spec 035 FR50)
 engines/slean-ir/src/jit/shim.rs	within_a_program	1084dc5d4938	meant: an executable has no table of the library's constants any more: `libleanshared` has all of `Init` and `Std`, whose own initializers compute them (spec 035 FR50)
+ports/slean-init/src/arith/init/data/bit_vec/basic.rs	replicate	dc45a49f3ea0	meant: `BitVec.clzFast` counts over the limbs, as `main`'s does; the answer is the same (spec 010 FR2)
 ports/slean-init/src/lib.rs	-	c4f7df316b9d	meant: the initializers of modules without code are Lean's own, compiled with the rest of `Init` and `Std` into `libleanshared`; nothing makes them up any more (spec 035 FR50)
 ports/slean-lake/src/build/fetch.rs	is_lakes_own	204d27ddd362	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)
 ports/slean-lake/src/build/module_imports.rs	-	a00e1ed27b58	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)

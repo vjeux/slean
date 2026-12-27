@@ -1,7 +1,7 @@
 //! Numbers of `w` bits, as `BitVec w` has them, and what's asked for bit by bit: what stays of a number below a bit, complements, bits turned round or
 //! counted, digits that are bits. Each goes over the limbs once; `proofs/big-numbers` proves what comes out.
 
-use super::{bit_length, norm, shl_mag_into, shr_mag_into, sub_from, sub_mag_into};
+use super::{bit_length, norm, shl_into, shl_mag_into, shr_mag_into, sub_from, sub_mag_into};
 use super::{cmp_mag, twos};
 use core::cmp::Ordering;
 
@@ -73,6 +73,22 @@ pub fn append_into(x: &[u64], y: &[u64], s: usize, out: &mut [u64]) -> usize {
         *out |= y;
     }
     n
+}
+
+/// The bits of `x` from the bit `low` on, and above them, at the bit `w - low`, its lowest `low`, into `out` ([`limbs_for`] of `w`, all 0), for an `x`
+/// below `2^w`: its length. ([`super::shr_mag_into`] and [`shl_low_into`] in one room: they meet in one limb at most.)
+pub fn rotate_into(x: &[u64], low: usize, w: usize, out: &mut [u64]) -> usize {
+    shr_mag_into(x, low, out);
+    let (at, n) = ((w - low) / 64, x.len().min(limbs_for(low)));
+    if n > 0 {
+        let below = out[at];
+        let above = shl_into(&mut out[at..at + n], &x[..n], ((w - low) % 64) as u32);
+        out[at] |= below;
+        if let Some(out) = out.get_mut(at + n) {
+            *out = above;
+        }
+    }
+    keep_low(out, w)
 }
 
 /// `x mod 2^w` with 1 in the bits from there to the bit `v`, in the place of `x` (at least [`limbs_for`] of `v`): its length. (What a number below zero

@@ -76,6 +76,17 @@ impl ModuleHash {
             && (!is_module || (parts[1].is_some() && parts[2].is_some()));
         all.then_some(Self(parts))
     }
+
+    /// Whether the pack whose parts have the hashes `parts`, and its `.ilean` the hash `ilean`, has each part of the module.
+    pub fn is_of(&self, parts: &[(Part, u64)], ilean: u64) -> bool {
+        let has = |part| match part {
+            Part::Ilean => Some(ilean),
+            _ => parts.iter().find(|(p, _)| *p == part).map(|(_, h)| *h),
+        };
+        let its = Self::PARTS.iter().zip(&self.0);
+        its.filter_map(|(part, hash)| Some((*part, (*hash)?)))
+            .all(|(part, hash)| has(part) == Some(hash.lake()))
+    }
 }
 
 /// Each part's hash as Lake writes it, `0` for a part the module does not have, joined by `-`.
@@ -99,6 +110,23 @@ mod tests {
     /// The hash of the module that Lake recorded as `outputs`.
     fn of(outputs: &str) -> Option<ModuleHash> {
         ModuleHash::of_outputs(&crate::build::common::json_of(outputs)?)
+    }
+
+    /// spec 017 FR88: what a build saves in the artifact cache under a module's hash has each of its parts, and no other one.
+    #[test]
+    fn a_pack_is_the_module_only_with_each_of_its_parts() {
+        let module = r#"{"m":true,"o":["0000000000000001.olean","0000000000000002.olean.server","0000000000000003.olean.private"],"rs":"0000000000000004.ir.sig","r":"0000000000000005.ir","i":"0000000000000006.ilean"}"#;
+        let module = of(module).unwrap();
+        let parts: Vec<(Part, u64)> = Part::LEVELS.into_iter().zip(1..).collect();
+        assert!(module.is_of(&parts, 6));
+        assert!(!module.is_of(&parts, 7), "another .ilean");
+        for i in 0..parts.len() {
+            let mut other = parts.clone();
+            other[i].1 = 9;
+            assert!(!module.is_of(&other, 6), "another {:?}", parts[i].0);
+            other.remove(i);
+            assert!(!module.is_of(&other, 6), "no {:?}", parts[i].0);
+        }
     }
 
     /// spec 031 FR60: a module's hash is every part's and its `.ilean`'s: a version that differs in

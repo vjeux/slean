@@ -644,6 +644,11 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             win_rest_storage.1.as_ptr() as *mut *mut c_char,
         );
         drop(parsing);
+        if crate::session::over() {
+            // spec 044 FR48: an option asked for a process of its own, in which the run begins again
+            lean_dec(shell_opts);
+            return 1;
+        }
         crate::io::lean_io_mark_end_initialization();
         lean_inc(shell_opts);
         if lean_shell_options_get_profiler(shell_opts) != 0 {
@@ -662,7 +667,8 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
         let run = move || {
             let ((argc, argv), opts) = job.into_inner();
             lean_inc(opts);
-            run_shell_main(argc, argv, opts)
+            let shell = || run_shell_main(argc, argv, opts);
+            slean_base::panic::in_shell(crate::ending::by_the_shell, shell)
         };
         let shell_rc = if !crate::init::main_uses_a_thread() {
             run()
@@ -672,6 +678,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             // itself as the shell's own thread did at its end: a thread started for each module
             // paid its stack's mapping and unmapping (which interrupts every core the process runs
             // on) and an allocator heap swept, purged and abandoned at its end
+            crate::session::shell_begins();
             let rc = run();
             crate::init::run_thread_finalizers();
             rc

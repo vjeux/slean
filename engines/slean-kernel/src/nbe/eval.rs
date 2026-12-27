@@ -213,7 +213,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.mk_str(s)
             }
             Shape::MData(m, x) => {
-                let (m, v) = (self.metadata(m), self.eval(x, env, sub)?);
+                let v = self.eval(x, env, sub)?;
                 self.mk_mdata(m, v)
             }
             Shape::Proj(i, x) => {

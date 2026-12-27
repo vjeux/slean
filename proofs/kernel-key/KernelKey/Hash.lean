@@ -198,7 +198,7 @@ def Tables.hashOfParts (value : HashValue) (term : HashTerm) (n : Nat) : HashVal
     tb.hashParts m value v depth parts h st
   | .app hd none own _ => (value hd depth st).bind fun (h, st) => hashArgs m value depth own h st
   | .proj s i x => (value x depth st).map fun (h, st) => (m.node 8 (m.leaf 8 (word s) (word i)) h, st)
-  | .data d x => (value x depth st).map fun (h, st) => (m.node 12 (m.leaf 12 (word d) 0) h, st)
+  | .data d x => (value x depth st).map fun (h, st) => (m.node 12 (m.leaf 12 (word (tb.canon d)) 0) h, st)
   | .closure e env sub => (term e 0 { env, sub, depth } st).map fun (h, _, st) => (h, st)
   | .typed k x dom body => (value dom depth st).bind fun (d, st) =>
     (hashUnder value x body depth st).map fun (t, st) => (m.node k.tag d t, st)

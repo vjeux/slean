@@ -143,7 +143,7 @@ impl<'a> Objects<'a> {
 impl<'a> Instantiate for Objects<'a> {
     type Structural = StructEq<'a>;
 
-    fn structural(&self, e: Term<'a>) -> StructEq<'a> {
+    fn structural(&mut self, e: Term<'a>) -> StructEq<'a> {
         StructEq(e)
     }
 

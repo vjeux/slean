@@ -242,6 +242,10 @@ pub struct Session {
     workers: AtomicI64,
     /// spec 010 FR58: how many threads its `lean` was told to use (`-j`), 0 where it wasn't.
     threads: AtomicUsize,
+    /// spec 044 FR57: how much of a stack its `lean` was told to use (`--tstack`), 0 where it wasn't.
+    stack: AtomicUsize,
+    /// spec 044 FR57: how large a stack its code asked for (`setThreadStackSize`), for the threads of its dedicated tasks; 0 where it didn't.
+    asked_stack: AtomicUsize,
     /// spec 010 FR101: who says what it has to say.
     reports: crate::reporting::Reports,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
@@ -316,6 +320,8 @@ impl Session {
             stop: crate::stop::State::new(),
             workers: AtomicI64::new(-1),
             threads: AtomicUsize::new(0),
+            stack: AtomicUsize::new(0),
+            asked_stack: AtomicUsize::new(0),
             reports: crate::reporting::Reports::default(),
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
@@ -353,6 +359,22 @@ impl Session {
     pub(crate) fn set_threads(&self, n: usize) {
         self.threads.store(n, Ordering::Relaxed);
         slean_base::concurrency::keep_to(n);
+    }
+
+    /// spec 044 FR57: the session's `lean` was given `--tstack`: a thread of Lean's that begins to work for it from now on uses `size` bytes of its
+    /// stack at most.
+    pub(crate) fn set_stack(&self, size: usize) {
+        self.stack.store(size, Ordering::Relaxed);
+    }
+
+    /// spec 044 FR57: the session's code asks for a stack of `size` bytes for each thread that starts from now on.
+    pub(crate) fn ask_for_stack(&self, size: usize) {
+        self.asked_stack.store(size, Ordering::Relaxed);
+    }
+
+    /// What it asked for last ([`Session::ask_for_stack`]), 0 where it didn't.
+    pub(crate) fn asked_stack(&self) -> usize {
+        self.asked_stack.load(Ordering::Relaxed)
     }
 
     /// spec 010 FR77: the session is a module's, whose `lean` has `n` workers in stock Lean.
@@ -833,13 +855,44 @@ impl Drop for Session {
     }
 }
 
-/// A binding of a session (or of none) to the calling thread, undone when dropped.
-pub(crate) struct Bound(Option<Arc<Session>>);
+/// A binding of a session (or of none) to the calling thread, undone when dropped, and how much of its stack the thread had before.
+pub(crate) struct Bound(Option<Arc<Session>>, Option<slean_base::stack::Before>);
 
 impl Bound {
     fn new(s: Option<Arc<Session>>) -> Bound {
-        Bound(rebind(s))
+        let its = s.as_ref().map(|s| (s.id, s.stack.load(Ordering::Relaxed)));
+        let old = rebind(s);
+        let before = match its {
+            // (what goes on for the same session has what is left of its own, and what no session's is, of whatever is there)
+            Some((id, size)) if old.as_ref().is_none_or(|old| old.id != id) => begin_on(size),
+            _ => None,
+        };
+        Bound(old, before)
     }
+}
+
+/// spec 044 FR57: the calling thread begins to work for a session whose `lean` was told to use `size` bytes of stack (0: it wasn't). A thread
+/// of Lean's has that much from here on, as one has there that is started for this. Any other has a stack for what it does, there too.
+fn begin_on(size: usize) -> Option<slean_base::stack::Before> {
+    // (all that there is, too, on a thread that has just what the session's code asked for)
+    let whole = size == 0 || crate::init::is_the_runs();
+    let most = if whole { usize::MAX } else { size };
+    crate::init::on_lean_stack().then(|| slean_base::stack::keep_to(most))
+}
+
+/// spec 044 FR57: the bound session has read its command line, and its shell begins here, on a thread of Lean's that was bound to it before
+/// ([`Bound`] gives the thread its stack back).
+#[cfg(feature = "lean-lib")]
+pub(crate) fn shell_begins() {
+    if let Some(size) = stack() {
+        let _ = begin_on(size);
+    }
+}
+
+/// spec 044 FR57: how much of a stack the bound session's `lean` was told to use, if it was.
+pub(crate) fn stack() -> Option<usize> {
+    let size = CURRENT.with(|c| Some(c.borrow().as_ref()?.stack.load(Ordering::Relaxed)))?;
+    (size != 0).then_some(size)
 }
 
 /// Binds `s`, or no session, to the calling thread: the binding it replaces.
@@ -858,6 +911,9 @@ fn rebind(s: Option<Arc<Session>>) -> Option<Arc<Session>> {
 
 impl Drop for Bound {
     fn drop(&mut self) {
+        if let Some(before) = self.1 {
+            slean_base::stack::back(before);
+        }
         drop(rebind(self.0.take()));
     }
 }

@@ -33,8 +33,8 @@ thread_local! {
 pub(crate) fn note_stack() {
     let here = 0u8;
     STACK.set(Stack {
-        low: slean_base::stack::low(),
-        said: slean_base::stack::noted_low().is_some(),
+        low: slean_base::stack::end(),
+        said: slean_base::stack::noted_end().is_some(),
         first: (&raw const here).addr().max(STACK.get().first),
     });
 }
@@ -78,6 +78,11 @@ pub fn on_deep_recursion(interprets: fn(usize) -> bool, says: &str) {
 }
 
 impl DeepRecursion {
+    /// The error without what's said before it where nothing catches it.
+    fn itself(&self) -> &[u8] {
+        &self.uncaught.as_bytes()[self.before..]
+    }
+
     /// The recursion that has used up the stack whose lowest address is `low`, if it's one that Lean would interpret: if such
     /// code has a call in the last [`slean_base::stack::MARGIN`] bytes, which Lean's interpreter leaves free. (A return address that an
     /// earlier call left in a frame counts too: then a recursion of Lean's own is taken for the user's.)
@@ -94,29 +99,11 @@ impl DeepRecursion {
     }
 }
 
-thread_local! {
-    /// Whether this thread runs a program's `main` for `lean --run` ([`running_main`]).
-    static MAIN: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
-}
-
-/// Runs `f`, a program's `main` for `lean --run`: Lean's shell takes the error of a deep recursion there, which passes every handler
-/// of the program's, says it and ends with 1. Anywhere else nothing takes it, and the process is aborted.
-pub fn running_main<R>(f: impl FnOnce() -> R) -> R {
-    let before = MAIN.replace(true);
-    let r = f();
-    MAIN.set(before);
-    r
-}
-
-/// Whether the calling thread is in [`running_main`].
-pub fn runs_main() -> bool {
-    MAIN.try_with(core::cell::Cell::get).unwrap_or(false)
-}
-
-/// The end of `lean --run` after a deep recursion, in the handler: what the program has written goes out first, to its files too.
-/// Another thread may hold a stream for good, so nobody waits longer than two seconds.
-fn end_main(deep: &DeepRecursion) -> ! {
-    say(&deep.uncaught.as_bytes()[deep.before..]);
+/// spec 010 FR112: the end of the process after a deep recursion on the thread of Lean's shell, which takes that error: in the handler, `says` it
+/// first. What a program has written goes out, to its files too. Another thread may hold a stream for good, so nobody waits longer than two
+/// seconds.
+fn end_shell(says: &[u8]) -> ! {
+    say(says);
     // SAFETY: a handler and a thread that only end the process; with no stream named, all that are open are written.
     unsafe {
         #[cfg(unix)]
@@ -195,8 +182,8 @@ fn stack_that_ends_at(addr: usize) -> Option<usize> {
         Ok(on) if on.low != 0 => (on.low, on.said),
         // (a thread that nobody noted: asked for it now, the system may allocate, and it is all there is)
         _ => {
-            let low = slean_base::stack::low();
-            (low, slean_base::stack::noted_low().is_some())
+            let low = slean_base::stack::end();
+            (low, slean_base::stack::noted_end().is_some())
         }
     };
     // (Where nobody said it, the end is some frames above what is taken for it, and nothing but the guard faults between
@@ -330,13 +317,18 @@ fn crashed(signum: i32, info: *mut libc::siginfo_t, context: *mut c_void) {
     unsafe {
         if let Some(low) = stack_that_ends_at((*info).si_addr().addr()) {
             let deep = DeepRecursion::at(low, noted_stack().first);
-            if let Some(deep) = deep.filter(|_| runs_main()) {
-                end_main(deep)
+            // spec 044 FR10: in a session, only the session ends
+            let ends_alone = !crate::stop::in_system_code(stopped_at(context));
+            if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
+                let says = says.itself();
+                if ends_alone {
+                    crate::stop::stop(crate::stop::Stop::Exit(1), says);
+                }
+                end_shell(says)
             }
             slean_base::crash::note("stack overflow", b"");
             let msg = deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes();
-            // spec 044 FR10: in a session, only the session ends
-            if !crate::stop::in_system_code(stopped_at(context)) {
+            if ends_alone {
                 crate::stop::stop(crate::stop::ABORTED, msg);
             }
             say(msg);
@@ -375,8 +367,8 @@ unsafe extern "system" fn veh_handler(
             let low = (*(*info).ContextRecord).Rsp as usize;
             let top = slean_os::stack().map_or(low, |(low, size)| low + size);
             let deep = DeepRecursion::at(low, top);
-            if let Some(deep) = deep.filter(|_| runs_main()) {
-                end_main(deep)
+            if let Some(says) = deep.filter(|_| slean_base::panic::runs_shell()) {
+                end_shell(says.itself())
             }
             say(deep.map_or(OVERFLOW, |deep| &deep.uncaught).as_bytes());
             libc::abort();

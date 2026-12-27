@@ -4,11 +4,11 @@
 use crate::defeq::{is_def_eq, restore_state, save_state};
 use crate::infer::infer_type;
 use crate::synth::SynthHost;
-use crate::{ArenaCtx, Checker, FxHashMap, R, Transparency};
+use crate::{ArenaCtx, Checker, FxHashMap, R, Transparency, structural_key_of};
 use slean_base::name;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
-/// The subterms visited, each at `_a`'s variable.
+/// The subterms visited, each by [`structural_key_of`] (Lean's go by `ExprStructEq`), at `_a`'s variable.
 type Seen = FxHashMap<ExprId, ExprId>;
 
 /// `checkMotive? α eAbst`: whether `fun _a : alpha => e_abst` is type correct, given that the subterms of `e_abst`
@@ -74,7 +74,8 @@ fn visit<C: ArenaCtx>(
     if !is_open(chk, e) {
         return Ok(Some(e));
     }
-    if let Some(&r) = seen.get(&e) {
+    let key = structural_key_of(chk, e);
+    if let Some(&r) = seen.get(&key) {
         return Ok(Some(r));
     }
     let r = match chk.st.expr_view(e) {
@@ -111,7 +112,7 @@ fn visit<C: ArenaCtx>(
         }
         _ => return Ok(None),
     };
-    seen.insert(e, r);
+    seen.insert(key, r);
     Ok(Some(r))
 }
 

@@ -3,7 +3,7 @@
 
 use crate::core_data::init::data::format::basic::paren;
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::data::repr::{Repr, ReprApi};
 use lean_types::{Boxed, BoxedApi as _, List, ListApi as _};
@@ -21,10 +21,19 @@ pub fn string_quote(s: LString) -> LString {
     LString::new(&quote::string(s.as_str()))
 }
 
-/// `Nat.reprFast n`: the decimal digits of `n`.
+/// `Nat.reprFast n`: the decimal digits of `n`, those of 0 to 127 from Lean's own table of them.
 #[lean_obj::lean_export("Nat.reprFast")]
 pub fn nat_repr_fast(n: Nat) -> LString {
-    slean_rt::nat::repr(&n).unwrap_or_else(|| LString::new(&n.to_string()))
+    match n.to_small() {
+        Some(n) => {
+            let table = lean_consts::c_l_private_init_data_repr_0_nat_reprarray();
+            match LArray::<LString>::cast_ref(&table).get(n) {
+                Some(digits) => digits.clone(),
+                None => slean_rt::string::of_usize(n),
+            }
+        }
+        None => slean_rt::nat::repr(&n).unwrap_or_else(|| LString::new(&n.to_string())),
+    }
 }
 
 /// `Nat.toDigits base n`: the digits of `n`, the highest one first; `*` for one of more than 15.

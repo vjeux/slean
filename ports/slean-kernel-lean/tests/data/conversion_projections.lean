@@ -24,6 +24,8 @@ def h1 (p : Acc R ()) : F := Acc.rec (motive := fun _ _ => F) (fun _ _ _ => ⟨f
 structure Outer where
   inner : S
 def o1 (p : Acc R ()) : Outer := Acc.rec (motive := fun _ _ => Outer) (fun _ _ _ => ⟨⟨0, 0⟩⟩) p
+def pair : Nat × Nat := (3, 4)
+def ofPair (_ : Nat) : Nat := pair.1
 end
 
 def probe (env : Environment) (label : String) (type value : Expr) : CoreM Unit := do
@@ -79,3 +81,14 @@ run_meta do
   bothC "eager_then_eager_ctor" (eager (eqTy t t) (refl t)) (eager (eqTy t t) (refl t))
   bothC "plain_then_eager_ctor" (refl t) (eager (eqTy t t) (refl t))
   bothC "eager_then_plain_ctor" (eager (eqTy t t) (refl t)) (refl t)
+  -- what a recursor or an unfolding leads to, `(fun _ => pair.1) 0`, has one form where `pair` isn't unfolded, `pair.1`, and another in full, 3:
+  -- the first comparison finds that one, and the second needs this one
+  let passed (label : String) (v : Expr) :=
+    let pred := mkApp4 (mkConst ``Nat.rec [1]) (mkLambda `x .default nat nat) (mkNatLit 0)
+      (mkLambda `x .default nat (mkLambda `y .default nat (mkNatLit 1))) v
+    let (one, two) := (eqTy v (mkNatLit 3), eqTy pred (mkNatLit 1))
+    probe env label (mkApp2 (mkConst ``And) one two) (mkApp4 (mkConst ``And.intro) one two (refl (mkNatLit 3)) (refl (mkNatLit 1)))
+  let field := mkLambda `x .default nat (.proj ``Prod 0 (mkConst ``pair))
+  passed "passed_by_a_recursor" (mkApp4 (mkConst ``Bool.rec [1]) (mkLambda `x .default (mkConst ``Bool) nat)
+    (mkApp field (mkNatLit 0)) (mkNatLit 5) (mkConst ``false))
+  passed "passed_by_an_unfolding" (mkApp (mkConst ``ofPair) (mkNatLit 0))

@@ -40,6 +40,7 @@ pub mod inst_testers;
 mod instantiate_mvars;
 pub mod let_to_have;
 pub mod level;
+pub mod matcher;
 pub mod mk_binding;
 pub mod offset;
 pub mod omega;
@@ -53,6 +54,9 @@ mod terms;
 pub(crate) mod test_ctx;
 pub mod trace;
 pub mod typing;
+mod unmade;
+
+pub use unmade::Below;
 
 pub use checker::{CRef, Checker, Counted, Counts, Overlay, Session};
 pub use ctx::{ReduceCtx, Setting};
@@ -2636,6 +2640,29 @@ pub trait ArenaCtx: ReduceCtx {
         Self::with_config(chk, cfg, k).map(std::rc::Rc::new)
     }
 
+    /// The matcher `c` that [`Self::keep_matcher`] was given; `reducible`: for a transparency below `default`.
+    fn known_matcher(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+        _reducible: bool,
+    ) -> Option<std::rc::Rc<matcher::Matcher>> {
+        None
+    }
+
+    /// Keeps `m` for as long as `c` is what it is, and the overlay lives.
+    fn keep_matcher(
+        _chk: &mut Checker<'_, Self>,
+        _c: NameId,
+        _reducible: bool,
+        _m: std::rc::Rc<matcher::Matcher>,
+    ) {
+    }
+
+    /// `f` of the overlay's placeholder variables, whose declaration the context gives ([`ReduceCtx::foreign_local_decl`]).
+    fn placeholders<T>(&self, f: impl FnOnce(&mut matcher::Placeholders) -> T) -> T {
+        f(&mut Default::default())
+    }
+
     /// `f` under configuration `cfg` (the checker's caches answer for the configuration they
     /// were filled under: they are cleared when it changes).
     fn with_config<'c, T>(
@@ -3090,13 +3117,7 @@ pub(crate) fn eqv_key<C: ArenaCtx>(
             }
         }
         ExprView::MData(m, x) => {
-            let x2 = eqv_key(chk, memo, x);
-            let m2 = memo
-                .mdata(m)
-                .unwrap_or_else(|| match C::mdata_hash(chk, m) {
-                    Some(content) => memo.insert_mdata(m, content, |f| C::mdata_eq(chk, f, m)),
-                    None => m,
-                });
+            let (m2, x2) = (first_of_content(chk, memo, m), eqv_key(chk, memo, x));
             if (m2, x2) == (m, x) {
                 e
             } else {
@@ -3120,6 +3141,53 @@ pub(crate) fn eqv_key<C: ArenaCtx>(
 pub fn eqv_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let mut memo = std::mem::take(chk.st.eqv_memo());
     let k = eqv_key(chk, &mut memo, e);
+    *chk.st.eqv_memo() = memo;
+    k
+}
+
+/// The first metadata map met of all those of `m`'s content ([`ArenaCtx::mdata_eq`]).
+fn first_of_content<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    memo: &mut slean_term::EqvMemo,
+    m: slean_term::MDataId,
+) -> slean_term::MDataId {
+    memo.mdata(m)
+        .unwrap_or_else(|| match C::mdata_hash(chk, m) {
+            Some(content) => memo.insert_mdata(m, content, |f| C::mdata_eq(chk, f, m)),
+            None => m,
+        })
+}
+
+/// `e`'s key in a table of Lean's by `ExprStructEq` (`Expr.equal`), where the binders' names count and where a syntax in the
+/// metadata stands in the source doesn't: `e` with [`first_of_content`] of each metadata map. So of two terms that differ in
+/// that alone the second one finds the first one's entry, as in Lean.
+pub fn structural_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    fn go<C: ArenaCtx>(
+        chk: &mut Checker<'_, C>,
+        memo: &mut slean_term::EqvMemo,
+        e: ExprId,
+    ) -> ExprId {
+        if !chk.st.expr(e).has_mdata() {
+            return e;
+        }
+        if let Some(r) = memo.get_named(e) {
+            return r;
+        }
+        let mut node = chk.st.expr_view(e);
+        if let ExprView::MData(m, _) = &mut node {
+            *m = first_of_content(chk, memo, *m);
+        }
+        let parts = synth::children(chk, e).into_iter().flatten();
+        let parts: smallvec::SmallVec<[_; 3]> = parts.map(|(x, _)| go(chk, memo, x)).collect();
+        let r = slean_kernel::expr::rebuild(&mut chk.st, node, &parts);
+        memo.insert_named(e, r);
+        r
+    }
+    if !chk.st.expr(e).has_mdata() {
+        return e;
+    }
+    let mut memo = std::mem::take(chk.st.eqv_memo());
+    let k = go(chk, &mut memo, e);
     *chk.st.eqv_memo() = memo;
     k
 }
@@ -3370,6 +3438,46 @@ mod tests {
         assert_eq!(chk.st.eqv_memo().len(), 2);
         chk.st.clear_terms();
         assert!(chk.st.eqv_memo().is_empty());
+    }
+
+    /// spec 027 FR77: `Expr.equal`'s key: one metadata map for all of one content, and the binders' names as they are. A term
+    /// without metadata is its own.
+    #[test]
+    fn a_structural_key_has_one_map_for_each_content_and_the_binders_names() {
+        use slean_term::{DataValue, KVMap};
+        crate::test_ctx::with_test_checker(|chk| {
+            let [x, y] = ["x", "y"].map(|n| chk.st.mk_name_from_dotted(n));
+            let bi = slean_term::BinderInfo::Default;
+            let ty = chk.st.mk_sort(LevelId::ZERO);
+            let b0 = chk.st.mk_bvar(0);
+            // (Those of as many entries have one content, in the test's checker.)
+            let maps = [(1, x), (1, y), (2, x), (1, NameId::ANONYMOUS)].map(|(entries, k)| {
+                let kv = vec![(k, DataValue::Bool(true)); entries];
+                chk.st.intern_mdata(KVMap(kv))
+            });
+            let at = |chk: &mut Checker<'_, crate::test_ctx::TestCtx>, m: usize, n| {
+                let b = chk.st.mk_mdata(maps[m], b0);
+                let f = chk.st.mk_lam(n, ty, b, bi);
+                let l = chk.st.mk_let(n, ty, f, b, false);
+                let p = chk.st.mk_proj(x, 0, l);
+                chk.st.mk_app(f, p)
+            };
+            let first = at(chk, 0, x);
+            assert_eq!(structural_key_of(chk, first), first);
+            for m in [1, 3] {
+                let other = at(chk, m, x);
+                assert_ne!(other, first);
+                assert_eq!(structural_key_of(chk, other), first);
+            }
+            for (m, n) in [(2, x), (0, y)] {
+                let other = at(chk, m, n);
+                assert_eq!(structural_key_of(chk, other), other);
+            }
+            // One without metadata is its own.
+            let plain = chk.st.mk_lam(x, ty, b0, bi);
+            assert!(!chk.st.expr(plain).has_mdata() && chk.st.expr(first).has_mdata());
+            assert_eq!(structural_key_of(chk, plain), plain);
+        });
     }
 
     /// spec 027 FR20: a failed `checkpointDefEq` restores the metavariable context it saved,

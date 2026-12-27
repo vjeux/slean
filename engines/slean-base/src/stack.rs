@@ -6,6 +6,9 @@
 //! The system doesn't always say. glibc asks for the thread's processors too, and gives no answer at all where a
 //! sandbox refuses `sched_getaffinity`; for a process's first thread it reads `/proc`. Then what counts is the size
 //! that the thread was started with ([`started_with`]), as in stock Lean, which never asks for more.
+//!
+//! A thread that works for one run after another may be kept to a part of its stack for one of them ([`keep_to`]): to what
+//! `lean --tstack` asks for, where a run shares its threads with others.
 
 use std::cell::Cell;
 
@@ -18,7 +21,9 @@ const LEAST: usize = 8 << 20;
 
 thread_local! {
     /// The lowest address of this thread's stack, 0 until somebody asked, and whether the system said it.
-    static LOW: Cell<(usize, bool)> = const { Cell::new((0, false)) };
+    static END: Cell<(usize, bool)> = const { Cell::new((0, false)) };
+    /// How far down a recursion may go: to [`END`], or not that far ([`keep_to`]).
+    static LOW: Cell<usize> = const { Cell::new(0) };
 }
 
 /// An address on the calling thread's stack, near its end that is in use.
@@ -34,7 +39,8 @@ pub fn here() -> usize {
 #[cold]
 fn note(said: Option<usize>, size: usize) -> usize {
     let low = said.unwrap_or_else(|| here().saturating_sub(size)).max(1);
-    LOW.set((low, said.is_some()));
+    END.set((low, said.is_some()));
+    LOW.set(low);
     low
 }
 
@@ -56,36 +62,63 @@ pub fn started_with(size: usize) -> slean_os::SignalStack {
 /// spec 010 FR65: the system is asked once a thread, as glibc allocates and makes a system call for the answer. A
 /// thread's stack stays where it is until the thread ends, and the answer is the thread's own: work that moves to
 /// another thread asks there.
-#[inline]
-pub fn low() -> usize {
-    match LOW.get() {
+pub fn end() -> usize {
+    match END.get() {
         (0, _) => ask(LEAST),
-        (low, _) => low,
+        (end, _) => end,
     }
 }
 
-/// [`low`], if this thread asked for it before and the system said it: for a signal handler, where the system can't be
+/// The address that a recursion of the calling thread's may go down to: the [`end`] of its stack, or not that far, where the thread
+/// is kept to a part of it ([`keep_to`]).
+#[inline]
+pub fn low() -> usize {
+    match LOW.get() {
+        0 => ask(LEAST),
+        low => low,
+    }
+}
+
+/// [`end`], if this thread asked for it before and the system said it: for a signal handler, where the system can't be
 /// asked, as its answer may allocate, and for whoever gives memory back by it, which nobody's word but the system's is
 /// good enough for.
-pub fn noted_low() -> Option<usize> {
-    let (low, said) = LOW.try_with(Cell::get).ok()?;
-    said.then_some(low)
+pub fn noted_end() -> Option<usize> {
+    let (end, said) = END.try_with(Cell::get).ok()?;
+    said.then_some(end)
 }
 
-/// What [`low`] says of a stack, kept while its thread runs on another one ([`moved`]).
+/// What [`end`] and [`low`] say, kept while the thread runs on another stack ([`moved`]) or on a part of this one ([`keep_to`]).
 #[derive(Clone, Copy, Debug)]
-pub struct Before(usize, bool);
+pub struct Before((usize, bool), usize);
 
-/// The calling thread goes on on another stack, which a recursion may use down to `to` (the second one that an
-/// evaluation runs on, spec 015 FR90): what [`low`] says from now on, until the thread is [`back`].
-pub fn moved(to: usize) -> Before {
-    let (low, said) = LOW.replace((to, true));
-    Before(low, said)
+fn now() -> Before {
+    let low = low();
+    Before(END.get(), low)
 }
 
-/// The calling thread goes on on the stack that it ran on before.
+/// The calling thread, at `here` on its stack, goes on at `top` of another one, on which a recursion may go as far as it might have gone
+/// here (the second one that an evaluation runs on, spec 015 FR90): what [`end`] and [`low`] say from now on, until the thread
+/// is [`back`].
+pub fn moved(here: usize, top: usize) -> Before {
+    let before = now();
+    let there = |low: usize| top - here.saturating_sub(low);
+    END.set((there(before.0.0), true));
+    LOW.set(there(before.1));
+    before
+}
+
+/// spec 044 FR57: a recursion of the calling thread's may use `most` bytes of its stack from here on, [`MARGIN`] among them, as on a
+/// thread that's started here with a stack of that size; or all that there is, where that's less. Until the thread is [`back`].
+pub fn keep_to(most: usize) -> Before {
+    let before = now();
+    LOW.set(before.0.0.max(here().saturating_sub(most)));
+    before
+}
+
+/// The calling thread goes on on the stack that it ran on before, with as much of it as it had.
 pub fn back(before: Before) {
-    LOW.set((before.0, before.1));
+    END.set(before.0);
+    LOW.set(before.1);
 }
 
 /// The bytes of stack that a recursion may still use here: what is left above [`MARGIN`].
@@ -160,11 +193,52 @@ mod tests {
     fn where_the_system_does_not_say_the_size_at_the_start_does() {
         const SIZE: usize = 96 << 20;
         let run = || {
-            let (end, _) = slean_os::stack().expect("the system says here");
+            let (said, _) = slean_os::stack().expect("the system says here");
             let low = note(None, SIZE);
-            assert!(low <= end && end - low < MARGIN, "{low:#x} for {end:#x}");
-            assert_eq!((super::low(), noted_low()), (low, None));
+            assert!(low <= said && said - low < MARGIN, "{low:#x} for {said:#x}");
+            assert_eq!((end(), super::low(), noted_end()), (low, low, None));
             assert!((SIZE - 2 * MARGIN..SIZE).contains(&left()), "{}", left());
+        };
+        let thread = crate::thread::Builder::new().stack_size(SIZE);
+        thread.spawn(run).unwrap().join().unwrap();
+    }
+
+    /// spec 044 FR57: a thread that's kept to a part of its stack has that much from where it stands, and never more than there is; kept
+    /// to another size in the middle of that, it has that; and afterwards it has what it had. Where the stack ends stays the same,
+    /// and on another stack as much is left.
+    #[test]
+    fn a_thread_is_kept_to_a_part_of_its_stack() {
+        const SIZE: usize = 64 << 20;
+        /// `much` is left, but for some frames.
+        fn left_is(much: usize) {
+            assert!(left().abs_diff(much) < 4096, "{} of {much}", left());
+        }
+        let run = || {
+            let _signals = started_with(SIZE);
+            let (at, whole) = (end(), left());
+            assert_eq!(low(), at);
+            let first = keep_to((8 << 20) + MARGIN);
+            left_is(8 << 20);
+            let second = keep_to((32 << 20) + MARGIN);
+            left_is(32 << 20);
+            let third = keep_to(usize::MAX);
+            left_is(whole);
+            back(third);
+            back(second);
+            left_is(8 << 20);
+            assert_eq!((end(), noted_end()), (at, Some(at)));
+            // (another stack, a tebibyte above this one)
+            let top = here() + (1 << 40);
+            let there = moved(here(), top);
+            let (its_end, its_low) = (end(), low());
+            back(there);
+            for (goes_to, much) in [(its_low, 8 << 20), (its_end, whole)] {
+                let there = top - goes_to - MARGIN;
+                assert!(there.abs_diff(much) < 4096, "{there} of {much}");
+            }
+            back(first);
+            left_is(whole);
+            assert_eq!((end(), low()), (at, at));
         };
         let thread = crate::thread::Builder::new().stack_size(SIZE);
         thread.spawn(run).unwrap().join().unwrap();

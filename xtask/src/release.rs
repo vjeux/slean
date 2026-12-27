@@ -4564,6 +4564,7 @@ fn publish(args: &Args) -> Result<(), String> {
         let said = crate::checks::releasable(&root, &r.target)
             .map_err(|e| format!("{}: {e} (the records lie in target/full-check)", tag.name()))?;
         said.iter().for_each(|line| println!("{line}"));
+        println!("{}", crate::checks::reds::answered(&root, &r.target)?);
         // The gate checks the Linux archive, and the one it checked is the one that ships.
         let ships = shipped_linux_archive(r, &tag)?;
         let here = args.value("gate").map(Path::new);
@@ -4676,7 +4677,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 35] = [
+const FLAGS: [&str; 36] = [
     "tag",
     "main",
     "repair",
@@ -4702,6 +4703,7 @@ const FLAGS: [&str; 35] = [
     "notes",
     "checks",
     "shard",
+    "untrained",
     "merge",
     "published",
     "starter-test",

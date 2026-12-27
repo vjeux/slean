@@ -48,6 +48,29 @@ pub fn is_part(name: &str) -> bool {
     name.ends_with(".part")
 }
 
+/// The start of the name `part`, up to the dot before what [`beside`] draws, if it's one that [`beside`] gives: the name of the file that it's for,
+/// or how that one starts when it's a long one.
+pub fn is_for(part: &str) -> Option<&str> {
+    let (start, drawn) = part
+        .strip_suffix(".part")?
+        .split_at_checked(part.len().checked_sub(255 - KEPT)?)?;
+    let drawn = drawn.strip_prefix('.')?;
+    let is_drawn = drawn
+        .bytes()
+        .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    is_drawn.then_some(start)
+}
+
+/// Whether `part` is a name that [`beside`] gives for `path`.
+pub fn is_beside(part: &Path, path: &Path) -> bool {
+    let name = part.file_name().unwrap_or_default().as_encoded_bytes();
+    let ends = |rest: &[u8]| rest.len() == 255 - KEPT && rest.ends_with(b".part");
+    part.parent() == path.parent()
+        && name
+            .strip_prefix(start(path).as_encoded_bytes())
+            .is_some_and(ends)
+}
+
 /// Puts at `path` what was made whole under another name on the same file system: a file or a link in place of the one
 /// there, or a directory where there's none, or an empty one.
 pub fn place(made: &Path, path: &Path) -> io::Result<()> {
@@ -224,6 +247,41 @@ pub fn replace_with(path: &Path, write: impl FnOnce(&Path) -> io::Result<()>) ->
 
 #[cfg(test)]
 mod tests {
+    /// spec 017 FR88: a name that's given for one write of a file is that file's, whatever its length, and no other's.
+    #[test]
+    fn a_name_beside_a_file_is_that_file_s() {
+        use std::path::Path;
+        for name in ["M.slean".to_string(), "a".repeat(255), "é".repeat(127)] {
+            let file = Path::new("/lib").join(&name);
+            assert!(super::is_beside(&super::beside(&file), &file), "{name}");
+            assert!(!super::is_beside(&file, &file), "{name}");
+            let part = super::beside(&file);
+            let part = part.file_name().unwrap().to_str().unwrap();
+            let start = super::is_for(part).unwrap();
+            assert!(name.starts_with(start) && start.len() + 22 == part.len());
+            assert_eq!(super::is_for(&name), None);
+        }
+        for no_such in [
+            "M.part",
+            ".part",
+            "M.slean.0123456789abcdeg.part",
+            "M.slean-0123456789abcdef.part",
+        ] {
+            assert_eq!(super::is_for(no_such), None, "{no_such}");
+        }
+        let file = Path::new("/lib/M.slean");
+        let part = super::beside(file);
+        for other in [
+            "/lib/N.slean",
+            "/lib/M",
+            "/lib/M.olean",
+            "/lib/A/M.slean",
+            "/lib/M.slea",
+        ] {
+            assert!(!super::is_beside(&part, Path::new(other)), "{other}");
+        }
+    }
+
     /// spec 035 FR10: a file stays the one that it is where one with the same bytes is to take its place, and goes where another is.
     #[test]
     fn a_file_with_the_same_bytes_stays() {

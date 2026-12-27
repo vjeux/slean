@@ -64,7 +64,7 @@ have changed hasn't said that this version is processed, for it ends before the 
 | `Step.say`: a piece | `ports/slean-lean/src/server/server/file_worker.rs` `report_new_refs` | `7e22d9d6` |
 | `Step.say`: all that there are | `ports/slean-lean/src/server/server/file_worker.rs` `report_whole_refs` | `70a8f502` |
 | `Step.say`: the last ones | `ports/slean-lean/src/server/server/file_worker.rs` `report_snapshots_fast` | `a2449fe8` |
-| `Step.say`: a fast report | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::poll` | `b7b79c82` |
+| `Step.say`: a fast report | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::poll` | `7a69ab5d` |
 | `Step.say`: a fast report's references | `ports/slean-lean/src/server/server/file_worker/fast_report.rs` `Reporting::send_refs` | `4648e9db` |
 -/
 

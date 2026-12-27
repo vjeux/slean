@@ -1706,6 +1706,19 @@ pub mod handlers {
             }
             Ok(LArray::<DocumentHighlight>::new().into_obj())
         });
+        // (spec 043 FR12: the marks are those in the commands that have ended. In Lean these are all if the client takes the version for processed.)
+        if super::super::fast_report::version().may_still_run() {
+            let commands = doc.to_editable_document_core().cmd_snaps().clone();
+            let commands = Value::from_obj(commands.into_obj());
+            let all = crate::server::server::async_list::wait_all(commands);
+            let (doc, of) = (Shared::new(doc), [pred.into_obj(), not_found, x]);
+            let of = of.map(Shared::new);
+            let find = request_cont1(move |_, rc| {
+                let [pred, not_found, x] = of.each_ref().map(|of| of.get().clone());
+                requests::request_m_with_wait_find_snap(doc.get().clone(), pred, not_found, x, rc)
+            });
+            return requests::request_m_bind_task_cheap(all, find, rc);
+        }
         requests::request_m_with_wait_find_snap(doc, pred.into_obj(), not_found, x, rc)
     }
 

@@ -102,7 +102,18 @@ fn infer_app_type<F: MetaForm>(
     args: &[F::Expr],
 ) -> Result<F::Expr, F::Error> {
     m.called(beats::INFER_PART);
-    let (mut ty, mut j) = (m.infer_type(f)?, 0);
+    let ty = m.infer_type(f)?;
+    applied(m, f, ty, args)
+}
+
+/// The type of `f` applied to `args`, `ty` the type of `f`.
+pub(crate) fn applied<F: MetaForm>(
+    m: &mut F,
+    f: F::Expr,
+    ty: F::Expr,
+    args: &[F::Expr],
+) -> Result<F::Expr, F::Error> {
+    let (mut ty, mut j) = (ty, 0);
     for i in 0..args.len() {
         if let View::Pi(_, _, b, _) = m.view(ty) {
             ty = b;

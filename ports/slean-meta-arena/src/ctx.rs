@@ -20,12 +20,44 @@ use slean_kernel::error::LocalDecl;
 
 /// What a context decides about unfolding the head of a term `whnf` reached
 /// ([`ReduceCtx::delta`]).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Delta {
     /// The term unfolds to this one, which `whnf` goes on reducing.
     To(ExprId),
+    /// The same, not made: to a wide application of a recursor or an auxiliary definition, which this `fun` becomes, with these
+    /// levels in the places of its universe parameters, on these arguments.
+    Applied(
+        ExprId,
+        (Vec<slean_term::NameId>, Vec<slean_term::LevelId>),
+        Vec<ExprId>,
+    ),
     /// The term does not unfold: it is the weak head normal form.
     Stop,
+}
+
+/// What `whnfCore` does with a constant at the head of an application ([`ReduceCtx::head_step`]).
+pub enum Head {
+    /// Something else, or nothing.
+    Other,
+    /// Nothing: it's a recursor whose major premise reduces to no constructor's application.
+    Stuck,
+    /// It's an auxiliary definition, with this value, these its universe parameters.
+    Unfolds(ExprId, Vec<slean_term::NameId>),
+    /// It's a recursor: the rule for its major premise, and the recursor's universe parameters, which the rule names.
+    Rule(Rule, Vec<slean_term::NameId>),
+}
+
+/// What an application of a recursor becomes: `rhs`, applied to the first `before` arguments, to `fields`, and to those behind the
+/// major premise, the argument `major`.
+pub struct Rule {
+    /// The rule's right side.
+    pub rhs: ExprId,
+    /// How many parameters, motives and minor premises there are.
+    pub before: usize,
+    /// The constructor's fields.
+    pub fields: Vec<ExprId>,
+    /// The major premise's place.
+    pub major: usize,
 }
 
 /// What a reduction has spent where it asks whether it may go on ([`ReduceCtx::check_whnf`]).
@@ -432,11 +464,30 @@ pub trait ReduceCtx: Sized {
         Ok(None)
     }
 
+    /// Whether [`Self::head_step`] has more for `_c` than [`Head::Other`]: whether it's a recursor or an auxiliary definition.
+    #[inline(always)]
+    fn takes_cases(_chk: &Checker<'_, Self>, _c: slean_term::NameId) -> bool {
+        false
+    }
+
+    /// The same as [`Self::reduce_app`] in `whnfCore`, for an application of `c`, at the levels `_ls`, to `_n` arguments, which
+    /// `_arg` makes ([`crate::unmade`]): the step alone, not what it comes to.
+    #[inline(always)]
+    fn head_step<'a>(
+        _chk: &mut Checker<'a, Self>,
+        _c: slean_term::NameId,
+        _ls: slean_term::LevelsId,
+        _n: usize,
+        _arg: &mut dyn FnMut(&mut Checker<'a, Self>, usize) -> ExprId,
+    ) -> R<Head> {
+        Ok(Head::Other)
+    }
+
     /// How `whnf` unfolds `e`, the weak head normal form of `whnf_core` that no natural number
     /// operation reduced: Meta's `unfoldDefinition?` (smart unfolding, which unfolds only when
     /// the marked matches of the `_sunfold` body reduce; a matcher, which delta never unfolds). By
     /// default, the definition at the head by its value.
-    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Delta> {
+    fn delta(chk: &mut Checker<'_, Self>, e: ExprId, _applied: bool) -> R<Delta> {
         let mut args = Vec::new();
         Ok(match chk.unfold_head_value(e, &mut args)? {
             Some(v) => Delta::To(chk.st.mk_apps(v, &args)),

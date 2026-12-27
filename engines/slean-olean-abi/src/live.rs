@@ -77,6 +77,35 @@ pub fn set_closure_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
     let _ = CLOSURE_HOOK.set(hook);
 }
 
+/// Runs what may call a program's code, and gives back the error that this raises.
+type Catch = fn(&mut dyn FnMut()) -> Result<(), String>;
+
+/// spec 010 FR112: how a thunk without a value gets one ([`thunk_value`]), in a process that runs Lean code: stock Lean writes a file in a
+/// `catch`, so an error that the thunk's code raises is the file's.
+static CATCH: slean_base::sync::OnceLock<Catch> = slean_base::sync::OnceLock::new();
+
+/// Sets [`CATCH`].
+pub fn set_catch(catch: Catch) {
+    let _ = CATCH.set(catch);
+}
+
+/// The value of the thunk `o`, which is made now if there's none yet.
+///
+/// # Safety
+/// `o` is a live thunk.
+unsafe fn thunk_value(o: *mut lean_object) -> Result<*mut lean_object> {
+    // SAFETY: the caller's.
+    let value = unsafe { (*lean_to_thunk(o)).m_value.load(Ordering::Acquire) };
+    let Some(catch) = CATCH.get().filter(|_| value.is_null()) else {
+        // SAFETY: the caller's.
+        return Ok(unsafe { lean_thunk_get(o) });
+    };
+    let mut value = std::ptr::null_mut();
+    // SAFETY: the caller's.
+    catch(&mut || value = unsafe { lean_thunk_get(o) }).map_err(Error::Raised)?;
+    Ok(value)
+}
+
 impl LiveGraph<'_> {
     /// The object being compacted as the graph's root.
     ///
@@ -330,7 +359,7 @@ impl ObjGraph for LiveGraph<'_> {
             }
             Ok(match tag {
                 // Compacting a thunk forces it, and a task waits for it, as in Lean.
-                LeanThunk => Node::Thunk(self.child(lean_thunk_get(o))),
+                LeanThunk => Node::Thunk(self.child(thunk_value(o)?)),
                 LeanTask => Node::Task(self.child(slean_rt::task::task_value(o))),
                 LeanPromise => {
                     Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))

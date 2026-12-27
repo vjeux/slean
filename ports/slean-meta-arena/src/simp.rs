@@ -590,7 +590,7 @@ pub struct Simp {
     /// since code of Lean's ran last ([`Simp::tell`]). The rest is asked for there ([`SimpHost::simp_cached`]).
     cache: Cache,
     dsimp_cache: DsimpCache,
-    /// With what was asked for since then, too.
+    /// With what was asked for since then, too, by the functions' keys ([`crate::eqv_key_of`]).
     congr_cache: FxHashMap<ExprId, Option<std::rc::Rc<CongrTheorem>>>,
     congr_new: Vec<(ExprId, Option<std::rc::Rc<CongrTheorem>>)>,
     /// `numSteps`
@@ -678,18 +678,13 @@ impl Cache {
     }
 }
 
-/// The terms that `dsimp` visited, each with its result, and these in their order.
+/// The terms that `dsimp` visited, each with its result.
 #[derive(Default)]
 struct DsimpCache {
+    /// By the terms' keys ([`crate::structural_key_of`]).
     results: FxHashMap<ExprId, ExprId>,
+    /// In the order in which they came.
     order: Vec<(ExprId, ExprId)>,
-}
-
-impl DsimpCache {
-    fn insert(&mut self, e: ExprId, r: ExprId) {
-        self.results.insert(e, r);
-        self.order.push((e, r));
-    }
 }
 
 impl Simp {
@@ -1446,7 +1441,8 @@ pub(crate) fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
 /// `transformWithCache`'s `visit` (Lean/Meta/Transform.lean): the cache, `withIncRecDepth`,
 /// `checkSystem`, `pre`, the term's parts (`skipInstances := !cfg.instances`), `post`.
 fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
-    if let Some(&r) = s.dsimp_work.last().and_then(|c| c.results.get(&e)) {
+    let key = crate::structural_key_of(chk, e);
+    if let Some(&r) = s.dsimp_work.last().and_then(|c| c.results.get(&key)) {
         return Ok(r);
     }
     if let Some(r) = C::dsimp_cached(chk, e) {
@@ -1501,7 +1497,8 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         }
     })?;
     if let Some(c) = s.dsimp_work.last_mut() {
-        c.insert(e, r);
+        c.results.insert(key, r);
+        c.order.push((e, r));
     }
     Ok(r)
 }
@@ -2305,7 +2302,8 @@ fn mk_congr_simp<C: SimpHost>(
     {
         return Ok(None);
     }
-    if let Some(t) = s.congr_cache.get(&f) {
+    let key = crate::eqv_key_of(chk, f);
+    if let Some(t) = s.congr_cache.get(&key) {
         return Ok(t.clone());
     }
     let t = match C::simp_congr_cached(chk, f) {
@@ -2316,7 +2314,7 @@ fn mk_congr_simp<C: SimpHost>(
             t
         }
     };
-    s.congr_cache.insert(f, t.clone());
+    s.congr_cache.insert(key, t.clone());
     Ok(t)
 }
 

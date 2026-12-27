@@ -43,7 +43,7 @@ fn refuse_affinity() {
 #[test]
 fn a_thread_knows_the_stack_that_it_was_started_with() {
     refuse_affinity();
-    let asked = || (slean_base::stack::left(), slean_base::stack::noted_low());
+    let asked = || (slean_base::stack::left(), slean_base::stack::noted_end());
     let thread = slean_rt_core::init::spawn_lean_thread(None, asked).expect("a thread");
     let (left, said) = thread.join().expect("no panic");
     let size = slean_rt_core::init::thread_stack_size();

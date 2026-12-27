@@ -7,6 +7,7 @@
 use crate::format::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_olean::file::Opened;
+use slean_olean::image::{TAG_TASK, TAG_THUNK};
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -47,7 +48,8 @@ pub enum Error {
     /// A row's ranges run past their section or backwards.
     Range { table: SectionKind, id: u64 },
     /// A row that is no object Lean can hold: a constructor of a tag past Lean's last, of 256
-    /// fields or more, or of a scalar area of 4096 bytes or more.
+    /// fields or more, or of a scalar area of 4096 bytes or more; or a cell or a promise, which is
+    /// no data, or a thunk or a task without its value.
     Shape { table: SectionKind, id: u64 },
     /// spec 017 FR71: a table to be written needs a number the pack's own cannot hold (they stay
     /// below `most`).
@@ -759,6 +761,15 @@ impl<'a> Values<'a> {
                 id: id as u64,
             });
         }
+        // A thunk or a finished task is built as one that has its value.
+        if r[0] == crate::format::value_kind::THUNK
+            && !(matches!(r[1], TAG_THUNK | TAG_TASK) && refs.len() == 4)
+        {
+            return Err(Error::Shape {
+                table,
+                id: id as u64,
+            });
+        }
         Ok(ValueView {
             id,
             kind: r[0],
@@ -1126,6 +1137,29 @@ mod tests {
         let vs = p.values().unwrap();
         assert!(vs.get(fits).is_ok());
         for id in [tag, fields, scalars] {
+            assert!(matches!(vs.get(id), Err(Error::Shape { .. })), "row {id}");
+        }
+    }
+
+    /// spec 017 FR51: a value row is a thunk or a finished task that has its value, or it's refused: one of a cell, a promise, a closure or an
+    /// external object, and one without its value.
+    #[test]
+    fn a_row_of_what_is_no_data_is_refused() {
+        use slean_olean::image::{TAG_CLOSURE, TAG_EXTERNAL, TAG_PROMISE, TAG_REF};
+        let mut v = ValueTable::default();
+        let mut row = |tag, refs: &[Ref]| v.intern(value_kind::THUNK, tag, refs, &[]).unwrap();
+        let one = [Ref::Scalar(1)];
+        let good = [TAG_THUNK, TAG_TASK].map(|tag| row(tag, &one));
+        let mut bad: Vec<u32> = [TAG_REF, TAG_PROMISE, TAG_CLOSURE, TAG_EXTERNAL, 0]
+            .map(|tag| row(tag, &one))
+            .into();
+        bad.extend([row(TAG_THUNK, &[]), row(TAG_TASK, &[one[0], one[0]])]);
+        let sections: Vec<write::Section> =
+            write::value_sections(&v).unwrap().into_iter().collect();
+        let p = open(write::to_bytes(Profile::Module, "test", &sections).0).unwrap();
+        let vs = p.values().unwrap();
+        assert!(good.iter().all(|&id| vs.get(id).is_ok()));
+        for id in bad {
             assert!(matches!(vs.get(id), Err(Error::Shape { .. })), "row {id}");
         }
     }
