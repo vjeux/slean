@@ -75,7 +75,7 @@ The functions that this is about, as they were when it was last read against the
 | `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue` | `bce6fcf4` |
 | `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `81432186` |
 | `run` | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `088f435c` |
-| `run`: for a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `c11c36af` |
+| `run`: for a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `9043f210` |
 | `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `b534b87d` |
 | `hasBegun` | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
 | `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_with` | `b70f0add` |
@@ -87,8 +87,8 @@ The functions that this is about, as they were when it was last read against the
 | `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `26a7782a` |
 | `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `6cf6b807` |
 | `promiseGone`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
-| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `870f791a` |
-| `dieDead`, `dieUnlinked`, `bury`, `buryAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `de7ff564` |
+| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `a4ab5826` |
+| `dieDead`, `dieUnlinked`, `bury`, `buryAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `41ab2d81` |
 | `abandon`, `release` | `engines/slean-rt-core/src/task.rs` `abandon_tasks` | `d20cc9a5` |
 | `freed` | `engines/slean-rt-core/src/task.rs` `free_dead` | `fbdde803` |
 | `freed` | `engines/slean-rt-core/src/task.rs` `free_task` | `e425ee97` |
@@ -260,11 +260,12 @@ inductive Step (m : Mode) : State → State → Prop where
       Step m s (set s t { s t with gone := true, dying := true })
   | dieDone (t : Id) {s} (h : (s t).dying = true) (hv : (s t).value = true) :
       Step m s (set s t { s t with dying := false, freed := (s t).freed + 1 })
-  | dieDead (t : Id) {s} (h : (s t).dying = true) (hv : (s t).value = false) (hm : (s t).mark ≠ .unlinked) :
+  /-- (It waits while the task is about to begin: that's asked in the step that takes the closure, in `deactivate_task`.) -/
+  | dieDead (t : Id) {s} (h : (s t).dying = true) (hv : (s t).value = false) (hm : (s t).mark ≠ .unlinked) (hb : (s t).code ≠ .begins) :
       Step m s (leave s t
         { s t with
           dying := false, mark := .dead
-          code := if (s t).code = .imp then .loose else if (s t).code = .begins then .run else (s t).code
+          code := if (s t).code = .imp then .loose else (s t).code
           freed := if m.leavesTheDead then (s t).freed else (s t).freed + 1 } .buried)
   | dieUnlinked (t : Id) {s} (h : (s t).dying = true) (hv : (s t).value = false) (hm : (s t).mark = .unlinked) :
       Step m s (leave s t { s t with dying := false, mark := .dead, freed := (s t).freed + 1 } .buried)
@@ -477,7 +478,7 @@ theorem Own.by_dieDone {x : Task} (o : Own x) (h : x.dying = true) (hv : x.value
   each_of o by simp_all
 
 theorem Own.by_dieDead {x : Task} (o : Own x) (h : x.dying = true) (hv : x.value = false) (hm : x.mark ≠ .unlinked) :
-    Own { x with dying := false, mark := .dead, code := if x.code = .imp then .loose else if x.code = .begins then .run else x.code } := by
+    Own { x with dying := false, mark := .dead, code := if x.code = .imp then .loose else x.code } := by
   each_of o by grind
 
 theorem Own.by_dieUnlinked {x : Task} (o : Own x) (h : x.dying = true) (hm : x.mark = .unlinked) :
@@ -747,13 +748,13 @@ theorem bug_the_nested_task_isn't_held :
   have h := h.step (.dies 0
     ⟨rfl, rfl, rfl, nofun, fun c => by by_cases h0 : c = 0 <;> by_cases h1 : c = 1 <;> simp [set, less, State.init, h0, h1], nofun⟩
     nofun rfl)
-  have h := h.step (.dieDead 0 rfl rfl nofun)
+  have h := h.step (.dieDead 0 rfl rfl nofun nofun)
   have h := h.step (.release 0 rfl)
   have h := h.step (.dies 1
     ⟨rfl, rfl, rfl, nofun,
       fun c => by by_cases h0 : c = 0 <;> by_cases h1 : c = 1 <;> simp [set, leave, less, State.init, h0, h1], nofun⟩
     nofun rfl)
-  have h := h.step (.dieDead 1 rfl rfl nofun)
+  have h := h.step (.dieDead 1 rfl rfl nofun nofun)
   have h := h.step (.neverRuns 1 (.inl rfl) nofun rfl)
   exact ⟨_, h, rfl, rfl⟩
 
@@ -767,7 +768,7 @@ theorem bug_a_dead_task_is_freed_at_once :
     ⟨rfl, rfl, rfl, nofun, fun c => by by_cases h0 : c = 0 <;> simp [set, less, State.init, h0],
       fun _ c => by by_cases h0 : c = 0 <;> simp [set, less, State.init, h0]⟩
     nofun rfl)
-  have h := h.step (.dieDead 0 rfl rfl nofun)
+  have h := h.step (.dieDead 0 rfl rfl nofun nofun)
   have h := h.step (.neverRuns 0 (.inl rfl) nofun rfl)
   exact ⟨_, h, rfl⟩
 

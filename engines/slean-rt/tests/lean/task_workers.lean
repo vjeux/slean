@@ -1,6 +1,7 @@
 /-! spec 010 FR110: how many workers Lean's runtime has made decides which tasks run at once. It makes one for a queued task only if none
 of those it has is idle at that moment, and one that was woken counts as idle until it has the lock. So where one end sets several tasks
-free, some may stay queued though more workers may run, until another task ends; and a program can go by that.
+free, some may stay queued though more workers may run, until another task ends; and a program can go by that. When `main` ends, no worker is
+held back any more.
 
 Each case is a process of its own, since the workers that were made stay. What's printed is what the case shows, and stays the same however
 slow the machine is: what must happen is waited for, up to a minute. -/
@@ -107,9 +108,41 @@ def syncKeepsItsPlace : IO Unit := do
   for t in all do discard <| IO.wait t
   IO.println s!"{beside} run beside a `sync` one that waits, which gets {← IO.ofExcept (← IO.wait waits)}"
 
+/-- `main` ends while as many tasks as may run at once wait until all of them have begun, and nobody has seen them begin. -/
+def meetAtTheEnd (n : Nat) : IO Unit := do
+  let met ← IO.mkRef 0
+  for _ in [0:n] do
+    let _ ← IO.asTask do
+      let its ← met.modifyGet fun m => (m + 1, m + 1)
+      let all ← comes (return (← met.get) ≥ n) 5000
+      if its == n then
+        IO.println s!"`main` ended, and all {n} tasks {if all then "met" else "DIDN'T MEET"}"
+        (← IO.getStdout).flush
+
+/-- One may run. `a` has waited for a task, so Lean's runtime has two workers, and goes on: the other one, `c`, stays queued. Once `main` ends no worker
+is held back any more: `c` runs, and `a`, which waits for what it does, ends. -/
+def heldBackUntilTheEnd : IO Unit := do
+  let p ← IO.Promise.new (α := Unit)
+  let (starts, goesOn, flag) := (← IO.mkRef false, ← IO.mkRef false, ← IO.mkRef false)
+  let _a ← IO.asTask do
+    says starts
+    discard <| IO.wait p.result?
+    says goesOn
+    let ends ← comes flag.get 5000
+    IO.println s!"`main` ended, and the task that waited {if ends then "ends" else "HANGS"}"
+    (← IO.getStdout).flush
+  discard <| comes starts.get
+  IO.sleep 300
+  p.resolve ()
+  discard <| comes goesOn.get
+  let _c ← IO.asTask (says flag)
+  IO.sleep 300
+  if ← flag.get then IO.println "it ran before that"
+
 def cases : List (Nat × IO Unit) :=
   (List.range 5).map (fun n => (4, readyBefore n)) ++
-    [(3, higherGetsThePlace), (2, whoWaitsMakesRoom), (1, syncKeepsItsPlace), (3, syncKeepsItsPlace)]
+    [(3, higherGetsThePlace), (2, whoWaitsMakesRoom), (1, syncKeepsItsPlace), (3, syncKeepsItsPlace), (2, meetAtTheEnd 2),
+      (8, meetAtTheEnd 8), (1, heldBackUntilTheEnd)]
 
 def main (args : List String) : IO UInt32 := do
   if let some n := args.head? then
