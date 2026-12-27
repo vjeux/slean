@@ -262,7 +262,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR130 | `a_raised_limit_says_why`, `a_limit_is_a_number_and_stays` (the ways around it that adversarial-tests found), `what_was_raised_is_raised_still` (xtask limits) | unit |
 | FR131 | `xtask oracle hard-files --strict` (the full check's row for a release); `a_case_says_what_it_is_for`, `a_workspace_s_libraries_are_its_own_and_its_packages` (slean-oracle hard_files) | corpus, unit |
 | FR133 | `xtask oracle hard-files --strict` (the full check's row for a release; positive control: slean 1.23.0 is wrong on the table of cosets of AxiomMath/CFSG in 8 of 8 late sessions); `a_file_that_changes_something_ends_as_it_says`, `each_of_them_ends_as_it_says_by_itself_too` (stock Lean), `the_file_that_looks_notices_what_each_of_the_others_changes`, `a_late_session_that_says_something_else_is_wrong` (slean-oracle late) | corpus, unit |
-| FR132 | `xtask oracle near-limits --strict` (the full check's row for a release); `a_file_gets_a_quarter_of_each_limit`, `a_file_that_got_dearer_is_wrong_whatever_stock_lean_does` (slean-oracle near_limits) | corpus, unit |
+| FR132 | `xtask oracle near-limits --strict` (the full check's row for a release); `a_file_gets_a_quarter_of_each_limit`, `a_file_that_got_dearer_is_wrong_whatever_stock_lean_does` (slean-oracle near_limits); `the_toolchains_library_is_no_package_of_a_project` | corpus, unit |
 
 ## Decision log
 
