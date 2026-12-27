@@ -13,7 +13,7 @@ These rules apply to every contributor, human or agent. The specs in [specs/](sp
 5. **An optimization lands only with a proof** (spec 006 FR19; vjeux, Dec 24: "Make sure going forward all the optimizations are guaranteed to be correct"). Lean proves that what it gives is right for every input, something ties that proof to the code that runs, and the commit's message names both. What can't be proved stays out, however fast it is; tests and stock Lean beside it come on top. A limit or heuristic that only chooses between ways that are each right needs numbers, not a proof. What counts as a proof, by kind, is in the spec.
 6. **No dual-path drift; every Lean version alike.** A native path turns on only after shadow validation shows 0 differences, and the flip deletes the old path so two copies never coexist. Every soundness fix is backported to every version branch (4.33.1 to 4.37.1), and release notes are checked against each branch's exact commit before publishing.
 
-**Only what its checks were right on, and somebody other than its author has read, lands (spec 006 FR17, spec 004 FR79).** Say in your commit's message, or to the oracle, what ran on exactly that commit, what didn't, and who read it.
+**Only what its checks were right on, and somebody other than its author has read, lands (spec 006 FR17, spec 004 FR79).** Say in your commit's message, or to the oracle, what ran on exactly that commit, what didn't, and who read it. The reader tells whoever lands it themselves, with the commit's hash, what they looked at and what they didn't: `Read by X` in a message is X's word, never the author's for X.
 
 ## The other rules
 
