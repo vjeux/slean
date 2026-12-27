@@ -26,7 +26,6 @@ number-cut	ports/slean-lean/src/grind/hoist.rs	4
 number-cut	ports/slean-lean/src/grind/split_core.rs	1
 number-cut	ports/slean-lean/src/meta/arena.rs	1
 number-cut	ports/slean-lean/src/meta/basic_state.rs	1
-number-cut	ports/slean-lean/src/meta/discr_tree/lookup.rs	1
 number-cut	ports/slean-lean/src/meta_match/match_/match_eqs.rs	8
 number-cut	ports/slean-lean/src/pp/pp_hand.rs	1
 number-cut	ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	2

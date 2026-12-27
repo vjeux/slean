@@ -116,7 +116,7 @@ order, so somebody else can read one page of a range while another one is still 
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `4d2fd7cb` |
+| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `084d4b65` |
 | `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `47382a93` |
 | `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `f0bdc694` |
 | `World.wider` | `engines/slean-pages/src/region.rs` `Region::together` | `94617cb5` |

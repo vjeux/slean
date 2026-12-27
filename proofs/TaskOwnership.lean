@@ -81,7 +81,7 @@ The functions that this is about, as they were when it was last read against the
 | `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_with` | `b70f0add` |
 | `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_first` | `c584efe3` |
 | `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `666484be` |
-| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `c4f9eea6` |
+| `givesBack` (Lean 4.37's event loop: the thread says before each task which ends of processes the callbacks know of, two numbers of its own) | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `287846cc` |
 | `neverRuns`, `neverRunsAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::never_runs` | `e58be8cd` |
 | `consume` | `engines/slean-rt-core/src/task.rs` `take_value` | `dc62fcfc` |
 | `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `26a7782a` |

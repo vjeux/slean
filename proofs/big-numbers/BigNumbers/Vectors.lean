@@ -729,7 +729,8 @@ def ctz (w x : Nat) : Option Nat := do
 
 /-- **`BitVec.ctz`.** -/
 theorem ctz_right {w : Nat} (x : BitVec w) {r : Nat} (h : ctz w x.toNat = some r) : (BitVec.ctz x).toNat = r := by
-  rw [BitVec.ctz, clz_value]
+  -- (Lean 4.37 defines `ctz` by `Nat.trailingZeros`, and has this as a theorem, as 4.36 has)
+  rw [show BitVec.ctz x = (BitVec.reverse x).clz by first | exact BitVec.ctz_eq_reverse_clz | rfl, clz_value]
   have turn (i : Nat) : (BitVec.reverse x).toNat.testBit i = (decide (i < w) && x.toNat.testBit (w - 1 - i)) := by
     rw [BitVec.testBit_toNat, BitVec.getLsbD_reverse, BitVec.getMsbD_eq_getLsbD]
     rfl
