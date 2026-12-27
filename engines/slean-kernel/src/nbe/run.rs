@@ -224,54 +224,63 @@ impl<'a> Run<'a> {
     fn work<const OVERLAY: bool, const FLAT: bool, L: EnvLoader>(
         &self,
         i: usize,
-        loader: L,
+        make: &(impl Fn() -> L + Sync),
         stats: &Mutex<super::Stats>,
     ) -> Vec<(f64, usize)> {
         let (at, began) = &self.checking[i];
-        // A loader of the thread's own (when the environment does not hold every constant), which
-        // holds what its inductive blocks generate, and sessions sized to its share (spec 014 FR17).
-        let loading = Loading::new(loader);
-        let buffers =
+        // (sessions sized to its share, spec 014 FR17)
+        let mut buffers =
             super::Buffers::for_workers_within(self.checking.len(), self.opts.session_budget);
         let give_up = || (self.after_wrong(at.load(Relaxed))).then_some(Limit::Cancelled);
-        let mut w =
-            Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers, &loading);
-        w.set_theorem_values(self.opts.theorem_values.clone());
-        w.set_stack_room(crate::limits::STACK_SIZE);
-        w.set_limits(super::Limits {
-            stop: Some(&give_up),
-            ..Default::default()
-        });
-        w.set_heavy_gate(self.gate.clone());
         let mut slowest: Vec<(f64, usize)> = Vec::new();
-        while let Some((k, reserved)) = self.take() {
-            let t = (self.opts.slowest > 0).then(Instant::now);
-            began.store(self.start.elapsed().as_millis() as u64, Relaxed);
-            at.store(k, SeqCst);
-            let checking = Checking(self, i, k);
-            let r = w.check_in_run(self.decls, k, reserved);
-            if let Err(e) = r {
-                match w.take_put_off() {
-                    Some(bytes) => {
-                        lock(&self.put_off).insert(k, bytes);
-                        continue;
+        loop {
+            // A loader of the thread's own (when the environment does not hold every constant), which
+            // holds what its inductive blocks generate.
+            let loading = Loading::new(make());
+            let mut w =
+                Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers, &loading);
+            w.set_theorem_values(self.opts.theorem_values.clone());
+            w.set_stack_room(crate::limits::STACK_SIZE);
+            w.set_limits(super::Limits {
+                stop: Some(&give_up),
+                ..Default::default()
+            });
+            w.set_heavy_gate(self.gate.clone());
+            // What a check loaded stays as long as its worker. So it's the worker's last one: another one, with the buffers, goes on.
+            let has_loaded = || L::LOADS && loading.loaded() > 0;
+            while !has_loaded() {
+                let Some((k, reserved)) = self.take() else {
+                    lock(stats).add(w.stats());
+                    return slowest;
+                };
+                let t = (self.opts.slowest > 0).then(Instant::now);
+                began.store(self.start.elapsed().as_millis() as u64, Relaxed);
+                at.store(k, SeqCst);
+                let checking = Checking(self, i, k);
+                let r = w.check_in_run(self.decls, k, reserved);
+                if let Err(e) = r {
+                    match w.take_put_off() {
+                        Some(bytes) => {
+                            lock(&self.put_off).insert(k, bytes);
+                            continue;
+                        }
+                        None => self.failed(k, *e),
                     }
-                    None => self.failed(k, *e),
+                }
+                drop(checking);
+                self.checked.fetch_add(1, Relaxed);
+                w.log_heavy(|| format!("{} (#{k})", self.name(k)));
+                w.end_large_sessions();
+                if let Some(t) = t {
+                    slowest.push((t.elapsed().as_secs_f64(), k));
+                    if slowest.len() >= 4 * self.opts.slowest + 64 {
+                        crate::keep_slowest(&mut slowest, self.opts.slowest);
+                    }
                 }
             }
-            drop(checking);
-            self.checked.fetch_add(1, Relaxed);
-            w.log_heavy(|| format!("{} (#{k})", self.name(k)));
-            w.end_large_sessions();
-            if let Some(t) = t {
-                slowest.push((t.elapsed().as_secs_f64(), k));
-                if slowest.len() >= 4 * self.opts.slowest + 64 {
-                    crate::keep_slowest(&mut slowest, self.opts.slowest);
-                }
-            }
+            lock(stats).add(w.stats());
+            buffers = w.into_buffers();
         }
-        lock(stats).add(w.stats());
-        slowest
     }
 
     /// Prints what is being checked every `every` seconds until `finished`.
@@ -365,7 +374,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
             let thread = slean_base::thread::Builder::new()
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::limits::STACK_SIZE)
-                .spawn_scoped(s, move || run.work::<OVERLAY, FLAT, L>(i, make(), stats));
+                .spawn_scoped(s, move || run.work::<OVERLAY, FLAT, L>(i, make, stats));
             match thread {
                 Ok(h) => handles.push(h),
                 // The system gives no more: those there are check every declaration (and with none,

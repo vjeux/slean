@@ -1434,3 +1434,94 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
         );
     }
 }
+
+/// Gives the two constants `T : Prop` and `t : T`, and says at its end how many it gave.
+struct Counting<'c> {
+    constants: [ConstantInfo; 2],
+    gave: std::cell::Cell<usize>,
+    said: &'c std::sync::Mutex<Vec<usize>>,
+}
+
+impl EnvLoader for Counting<'_> {
+    fn load(&self, name: NameId, _: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
+        let c = self.constants.iter().find(|c| c.name() == name).cloned();
+        self.gave.set(self.gave.get() + usize::from(c.is_some()));
+        Ok(c)
+    }
+}
+
+impl Drop for Counting<'_> {
+    fn drop(&mut self) {
+        self.said.lock().unwrap().push(self.gave.get());
+    }
+}
+
+/// spec 014 FR15, FR17: what a check loads goes with it, however many checks a run's worker has before it: no loader gives
+/// constants to two of them. And every check is made once.
+#[test]
+fn what_a_check_loads_goes_with_it() {
+    use slean_term::decl::{AxiomVal, ConstantVal, TheoremVal};
+    let store = slean_term::Store::new();
+    let mut b = store.builder();
+    let prop = b.mk_sort(slean_term::LevelId::ZERO);
+    let [of_t, t, wrong] = ["T", "t", "wrong"].map(|n| b.mk_name_from_dotted(n));
+    let [ty, value] = [of_t, t].map(|n| b.mk_const(n, slean_term::LevelsId::EMPTY));
+    let axiom = |name, ty| {
+        ConstantInfo::Axiom(AxiomVal {
+            cval: ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            },
+            is_unsafe: false,
+        })
+    };
+    let constants = [axiom(of_t, prop), axiom(t, ty)];
+    const CHECKS: usize = 300;
+    let mut decls: Vec<ExportDecl> = (0..CHECKS)
+        .map(|i| {
+            let name = b.mk_name_from_dotted(&format!("T.x{i}"));
+            ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: vec![],
+                    ty,
+                },
+                value,
+                all: vec![name],
+            }))
+        })
+        .collect();
+    // (the last one says that `T` is in `T`, and names nothing else)
+    if let Some(ExportDecl::Constant(ConstantInfo::Thm(last))) = decls.last_mut() {
+        (last.cval.name, last.value) = (wrong, ty);
+    }
+    let store = store.freeze();
+    for threads in [1, 3] {
+        let said = std::sync::Mutex::new(Vec::new());
+        let make = || Counting {
+            constants: constants.clone(),
+            gave: 0.into(),
+            said: &said,
+        };
+        let none = Default::default();
+        let errors = slean_kernel::kcheck::olean_check::check_records_loading(
+            &store,
+            &decls,
+            (0..CHECKS).collect(),
+            threads,
+            &none,
+            None,
+            Some(&make),
+        );
+        let errors = errors.expect("the environment");
+        let wrong: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(wrong, ["wrong"]);
+        let mut said = said.into_inner().unwrap();
+        said.sort_unstable();
+        // (a thread's last loader is there when no check is left)
+        said.retain(|&n| n > 0);
+        assert_eq!(said.len(), CHECKS);
+        assert_eq!((said[0], said[1], said[CHECKS - 1]), (1, 2, 2), "{said:?}");
+    }
+}
