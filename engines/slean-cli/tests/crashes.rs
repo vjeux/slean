@@ -1,6 +1,6 @@
 //! spec 004 FR86, FR88: a process of slean's that crashes, or runs on another toolchain's library, leaves a line in the file that
 //! `SLEAN_INTERNAL_CRASHES` names; and one that writes into what an import built crashes (spec 003 FR33). And what an import leaves to be made
-//! isn't made for a file that doesn't read it (spec 017 FR59). On slean's toolchain.
+//! isn't made for a file that doesn't read it (spec 017 FR59, FR72). On slean's toolchain.
 
 use std::path::{Path, PathBuf};
 
@@ -325,6 +325,81 @@ fn a_process_on_another_toolchains_library_leaves_a_line() {
         left("lean", &["A.lean"], &[("LEAN_SYSROOT", &stock)]),
         Vec::<String>::new()
     );
+}
+
+/// spec 017 FR72: a program that keeps a structure of its own in a loop and changes it, field by field, has nothing made that the import
+/// left, however many fields the structure has and whatever they hold. (On Dec 26 a read of a field with a place among an environment's
+/// was taken for one of an environment's, once the function might have let go of another part of the object: all 31,832 arrays of entries
+/// of an `import Lean` were made for a structure of three, five or eight fields and a flag. Under `import Mathlib` that's 10 s of
+/// processor time and 1.6 GB.) Reads of a real environment that has just been changed: tests/lean/env's
+/// `imported_entries_in_a_changed_environment.lean`.
+#[test]
+fn a_program_s_own_structures_have_no_entries_made() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    // What a field may hold, with a value and a step from one to the next (`i`: which one it is).
+    let kinds = r#"
+        Nat | 0 | x + i
+        Name | `a | x.num i
+        List Nat | [] | i :: x
+        Option Nat | some 1 | x.map (· + i)
+        Option (Array Nat) | some #[1] | x.map (·.push i)
+        Option (Task Nat) | some (.pure 1) | x.map fun t => .pure (t.get + i)
+        String | "" | if i % 7 == 0 then x ++ "a" else x
+        Array Nat | .replicate 400 1 | x.push i
+        Array (Array Nat × Nat) | .replicate 400 (#[1], 2) | x.push (#[i], i)
+        Array (Array (Array Nat) × Nat) | .replicate 400 (#[#[], #[]], 2) | x.push (#[#[i]], i)
+        Array (Nat × Array Nat) | .replicate 400 (1, #[2]) | x.push (i, #[i])
+        Nat → Nat | id | fun n => x (n + i % 2)
+    "#;
+    let kinds = kinds.lines().map(|l| l.split(" | ").map(str::trim));
+    let kinds: Vec<Vec<_>> = kinds.map(Iterator::collect).collect();
+    let mut text = String::from("import Lean\nopen Lean\n");
+    // (each kind in each place of structures of so many fields)
+    for (k, kind) in kinds.iter().filter(|k| k.len() == 3).enumerate() {
+        for objects in [3, 5, 6, 8, 13] {
+            for at in 0..objects {
+                let s = format!("S{k}_{objects}_{at}");
+                let its = |i: usize| i == at;
+                let of = |i| if its(i) { kind[0] } else { "Array Nat" };
+                let fields: Vec<_> = (0..objects).map(|i| format!("x{i} : {}", of(i))).collect();
+                let first = (0..objects).map(|i| if its(i) { kind[1] } else { "#[1]" });
+                let first: Vec<_> = first.collect();
+                let (a, b) = ((at + 1) % objects, (at + 2) % objects);
+                text += &format!(
+                    "structure {s} where\n  {}\n  d : Bool\n\
+                     @[noinline] def {s}.next (x : {}) (i : Nat) : {} := {}\n\
+                     @[noinline] def {s}.step (s : {s}) (i : Nat) : {s} :=\n\
+                     \x20 let s := if i % 2 == 0 then {{ s with x{a} := s.x{a}.push i }} else s\n\
+                     \x20 let s := if i % 3 == 0 then {{ s with x{b} := s.x{b}.push i }} else s\n\
+                     \x20 if i % 5 == 0 then {{ s with x{at} := {s}.next s.x{at} i }} else {{ s with d := !s.d }}\n\
+                     #guard ((List.range 30).foldl {s}.step ⟨{}, false⟩).x{a}.size == 16\n",
+                    fields.join("\n  "),
+                    kind[0],
+                    kind[0],
+                    kind[2],
+                    first.join(", ")
+                );
+            }
+        }
+    }
+    assert_eq!(text.matches("structure ").count(), 420);
+    let dir = std::env::temp_dir().join(format!("slean-own-structures-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let dir = Dir(dir);
+    let log = dir.0.join("made");
+    std::fs::write(dir.0.join("A.lean"), text).unwrap();
+    let ran = slean_test_env::slean_tool(&toolchain, "lean")
+        .arg("A.lean")
+        .current_dir(&dir.0)
+        .env("SLEAN_LOG", format!("deferred-entries={}", log.display()))
+        .output()
+        .unwrap();
+    assert!(ran.status.success() && ran.stdout.is_empty(), "{ran:?}");
+    let made = std::fs::read_to_string(&log).unwrap_or_default();
+    assert_eq!(made, "", "what was made whole");
 }
 
 /// spec 017 FR59: an import leaves entries of its modules to be made by whoever reads them, and a file that reads none of them makes none, nor

@@ -1100,14 +1100,19 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 017 FR72: an object of an `Environment`'s shape that isn't one has no deferred entry built when Lean code reads its fields.
-/// (Up to v4.35.0 `RecursorInfo` has that shape: with the first tactic of its own that split a hypothesis, each file built all
-/// 30,963 arrays of entries that `import Lean` defers, 3 s of processor time.)
+/// spec 017 FR72: whoever reads a field where an environment has the states of its extensions, a constant those that its elaboration left,
+/// or a module its entries, has what waits there built, and it's the value that says so. Any other value is another structure's of that
+/// shape, and has nothing built, whether the object can be looked at or may have lost some of its parts. (Up to v4.35.0 `RecursorInfo` has
+/// an `Environment`'s shape: with the first tactic of its own that split a hypothesis, each file built all 30,963 arrays of entries that
+/// `import Lean` defers, 3 s of processor time. And from Dec 26 on every read of a field of an object that may have lost a part did so: a
+/// loop over a structure of three values and a flag.) An array where states should be is asked at the extensions' indices, which only a
+/// process with extensions has: slean-cli's `a_program_s_own_structures_have_no_entries_made`.
 #[test]
-fn another_structure_of_an_environment_s_shape_has_no_entry_built() {
-    use lean_obj::{Kind as _, Obj};
-    use lean_types::lean::environment::{ModuleDataApi as _, kinds::LeanEnvironment};
-    use slean_lean::env::raw_fields;
+fn what_waits_is_built_by_the_value_that_is_read() {
+    use lean_obj::{LArray, LTask, Obj, Value as _};
+    use lean_types::lean::environment::ModuleDataApi as _;
+    use slean_lean::env::pack_read::{built, entries_wait_in, is_deferred_marker};
+    use slean_lean::env::raw_fields::{ALWAYS, before_read};
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-shape-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -1115,26 +1120,151 @@ fn another_structure_of_an_environment_s_shape_has_no_entry_built() {
         return;
     }
     let ir = read_in(&dir, "Init.Prelude", true, 2);
-    let entries = ir.iter().last().expect("stock Lean's IR parts").fst();
+    let its = ir.iter().last().expect("stock Lean's IR parts").fst();
+    let entries = its.entries();
     let deferred = || {
-        let entries = entries.entries().iter();
-        let of = entries.filter(|e| slean_lean::env::pack_read::is_deferred_marker(e.snd()));
-        of.count()
+        let of = entries.iter().filter(|e| is_deferred_marker(e.snd()));
+        of.map(|e| e.snd().as_obj().clone()).collect::<Vec<_>>()
     };
-    assert_eq!(deferred(), 1, "the IR declarations wait");
-    let (objects, bytes) = LeanEnvironment::STRUCTURE;
-    let scalars = vec![0; bytes.next_multiple_of(8)];
-    let other = Obj::new_ctor_from(0, (0..objects).map(|_| Obj::boxed(0)), &scalars);
-    let fields = [false, true].into_iter().flat_map(raw_fields::watched);
-    let mut of_the_shape = 0;
-    for (n, _, s, _) in fields.filter(|(_, _, s, _)| (s.objects, s.scalars) == (objects, bytes)) {
-        assert_eq!(s.constructor, 0);
-        raw_fields::before_read(n, Some(&other));
-        of_the_shape += 1;
+    let [waits] = &deferred()[..] else {
+        panic!("the IR declarations wait")
+    };
+
+    let number = Obj::boxed;
+    let array = |of: &[Obj]| LArray::from_slice(of).into_obj();
+    let pair = |a, b| Obj::new_ctor_from(0, [a, b], &[]);
+    let some = |x| Obj::new_ctor_from(1, [x], &[]);
+    let state = |imported: &[Obj]| pair(array(imported), number(0));
+    let name = || Name::str(Name::anonymous(), LString::new("a")).into_obj();
+    let text = || LString::new("a text").into_obj();
+    let room = || LArray::<Obj>::with_capacity(4).into_obj();
+    // Nine states, the one with the index 5 having what waits, behind a module without entries and one with some.
+    let mut states = vec![state(&[array(&[])]); 9];
+    states[5] = state(&[array(&[]), array(&[number(7)]), waits.clone()]);
+    let states = array(&states);
+    assert!(entries_wait_in(&states, || &[2, 5]));
+    assert!(entries_wait_in(&states, || &[5, 40]));
+    assert!(!entries_wait_in(&states, || &[2, 4, 6, 40]));
+    // (its parts by themselves, and other values with arrays in the places where a state has them)
+    let nine = |x: Obj| array(&vec![x; 9]);
+    for other in [
+        number(0),
+        number(7),
+        name(),
+        state(&[waits.clone()]),
+        waits.clone(),
+        nine(number(7)),
+        nine(array(&[waits.clone()])),
+        nine(pair(number(7), array(&[waits.clone()]))),
+        nine(pair(waits.clone(), number(7))),
+        nine(state(&[number(7), waits.clone()])),
+        nine(state(&[array(&[]), room(), array(&[number(7)])])),
+        nine(Obj::new_ctor_from(0, [array(&[waits.clone()])], &[])),
+    ] {
+        assert!(!entries_wait_in(&other, || &[2, 5]), "{other:?}");
     }
-    assert_eq!(of_the_shape, 8);
-    assert_eq!(deferred(), 1, "and still wait");
+
+    // Each field that's told of in every process: another structure's value has nothing built, whether somebody may look at the object or
+    // not.
+    let task = |x| some(LTask::pure(x).into_obj());
+    let others = [
+        number(0),
+        number(7),
+        name(),
+        text(),
+        some(number(7)),
+        some(array(&[number(7)])),
+        task(number(7)),
+        pair(number(7), array(&[number(7)])),
+    ];
+    // (`entries` is the last of them, and arrays are asked by what's in them)
+    let last = ALWAYS.len() as u32 - 1;
+    let arrays = [
+        nine(number(7)),
+        nine(array(&[number(7)])),
+        nine(pair(number(7), array(&[number(7)]))),
+        nine(pair(name(), array(&[number(7)]))),
+        nine(pair(number(7), waits.clone())),
+        nine(state(&[array(&[]), room()])),
+    ];
+    let of_all = (0..=last).flat_map(|n| others.iter().map(move |x| (n, x)));
+    for (n, value) in of_all.chain(arrays.iter().map(|x| (last, x))) {
+        let whole = pair(value.clone(), number(0));
+        for o in [None, Some(&whole)] {
+            before_read(n, o, value);
+            assert_eq!(deferred().len(), 1, "field {n}: {value:?}");
+        }
+    }
+    before_read(last, None, entries.as_obj());
+    assert_eq!(deferred().len(), 0);
+    assert!(built(LArray::from_obj(waits.clone())).len() > 1000);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 017 FR72: the states that a constant's elaboration leaves are a task's, and nobody can look at them before that has ended: all that
+/// waits is built then, where the object is such a constant, or may be one as nobody may look at it. A structure of its shape that has
+/// another task there has nothing built. (In a process of its own: it's all that waits in the process.)
+#[test]
+fn what_waits_is_built_where_a_constant_s_states_are_not_there_yet() {
+    use lean_obj::{LTask, Obj, Value as _};
+    use lean_types::externs::init::system::promise;
+    use lean_types::lean::environment::{ModuleDataApi as _, kinds::AsyncConst};
+    use slean_lean::env::pack_read::is_deferred_marker;
+    use slean_lean::env::raw_fields::{before_read, watched};
+    let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
+    if !alone.is_set() {
+        let test = "env_pack_read::what_waits_is_built_where_a_constant_s_states_are_not_there_yet";
+        let ran = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env(alone.name, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&ran.stdout);
+        assert!(ran.status.success() && said.contains("1 passed"), "{ran:?}");
+        return;
+    }
+    let number = Obj::boxed;
+    let made = |fields: Vec<Obj>, bytes| Obj::new_ctor_from(0, fields, &vec![0; bytes]);
+    let done = || LTask::pure(number(0)).into_obj();
+    let name = || Name::str(Name::anonymous(), LString::new("a")).into_obj();
+    let info = |signature| made(vec![name(), signature, done()], 1);
+    slean_rt::task::keep_or_init_task_manager(1, true);
+    let promise = promise::new::<Obj>();
+    let running = Obj::new_ctor_from(1, [promise::result_q(&promise).into_obj()], &[]);
+    let constant = |info| made(vec![info, running.clone(), done()], 1);
+    // (the field `exts?`, and that it's the constant's as Lean has it)
+    let (objects, bytes) = <AsyncConst as lean_obj::Kind>::STRUCTURE;
+    assert_eq!((objects, bytes), (3, 1));
+    let is_its = |(_, field, s, _): &(_, u32, slean_lean::env::raw_fields::Shape, _)| {
+        (*field, s.objects, s.scalars) == (1, objects, bytes)
+    };
+    let (exts, ..) = watched(false).find(is_its).expect("it's told of");
+    // (each time with entries that wait)
+    let builds = |modules: (&str, &str), o: Option<&Obj>| {
+        let dir = format!("slean-pack-exts-{}-{}", modules.0, std::process::id());
+        let dir = std::env::temp_dir().join(dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        prelude_pack(&dir, modules)?;
+        let ir = read_in(&dir, modules.0, true, 2);
+        let its = ir.iter().last().expect("stock Lean's IR parts").fst();
+        let waits = || its.entries().iter().any(|e| is_deferred_marker(e.snd()));
+        assert!(waits(), "{modules:?}");
+        before_read(exts, o, &running);
+        let built = !waits();
+        let _ = std::fs::remove_dir_all(&dir);
+        Some(built)
+    };
+    let other = constant(info(number(7)));
+    let first = ("Init.Core", "Init/Core");
+    let Some(built) = builds(first, Some(&other)) else {
+        return;
+    };
+    assert!(!built, "another structure's");
+    assert_eq!(builds(first, Some(&constant(info(done())))), Some(true));
+    let second = ("Init.Coe", "Init/Coe");
+    assert_eq!(builds(second, None), Some(true));
+    promise::resolve(number(0), &promise);
 }
 
 /// spec 017 FR59: a lookup of a pack-held module's declaration by its name builds none of the pack's

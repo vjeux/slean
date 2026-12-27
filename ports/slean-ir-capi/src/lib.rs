@@ -2495,11 +2495,13 @@ pub fn install() {
 fn watch_fields(recording: bool) {
     use slean_ir::field_reads::{Watched, header, watch};
     use slean_lean::env::raw_fields::{before_read, watched};
-    let told = |number: u32, o: Obj| {
-        let p = o as RawLean;
+    let told = |number: u32, o: Obj, value: Obj| {
+        let (p, value) = (o as RawLean, value as RawLean);
         // SAFETY: a live object, borrowed for the call, or null (`field_reads`).
         let o = (!p.is_null()).then(|| unsafe { lean_obj::ffi::borrow::<LObj>(&p) });
-        before_read(number, o);
+        // SAFETY: what its field holds, which lives for the call.
+        let value = unsafe { lean_obj::ffi::borrow::<LObj>(&value) };
+        before_read(number, o, value);
     };
     let reads: Vec<_> = watched(recording)
         .map(|(number, field, s, known_by)| Watched {

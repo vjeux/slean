@@ -21,7 +21,8 @@
 //! constructor's number (spec 016 FR18), isn't known by that. A program makes such an object itself, of a place that it has read
 //! before: that was told of.
 
-use lean_obj::{Kind, LArray, Nat, Obj, Reads, Value as _};
+use crate::env::pack_read;
+use lean_obj::{Kind, LArray, LTask, Nat, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
 use slean_rt::lean::{Held, LeanArray, LeanClosure, LeanMaxCtorTag, LeanString, LeanTask};
@@ -35,18 +36,22 @@ pub struct Shape {
     pub scalars: usize,
 }
 
-/// A field, and what to do before Lean code reads it itself.
+/// A field, and what to note where Lean code reads it itself.
 pub struct Field {
     shape: Shape,
     /// Which of the object fields it is, in the structure's order.
     field: u32,
     /// What some fields of each such structure hold, for whoever asks to go on where they hold something else. `before_read` asks the rest.
     known_by: &'static [Held],
-    /// Called with the object, on the thread that reads: once it returns, the field holds what Lean code
-    /// should find there. Another structure of the same shape comes here too: it looks at the object
-    /// first.
+    /// Called with the object, on the thread that reads, before the read. Another structure of the same shape comes here too: it looks at
+    /// the object first.
     before_read: fn(&Obj),
 }
+
+/// Makes what an import left to be made in a field, given what the field holds: once it returns, Lean code finds there what it should.
+/// The field may be another structure's of the same shape, in which nothing was left: that's asked of the value, not of the object. Who
+/// can't tell by the value alone looks at the object as well, if anybody may (it may have lost some of its parts).
+type Makes = fn(&Obj, Option<&Obj>);
 
 /// The field `field` holds an object of the runtime's with this tag.
 const fn an(field: u8, tag: u8) -> Held {
@@ -151,17 +156,32 @@ const KEPT_ANSWERS: &[Held] = &[that_or_none(0), that_or_none(3)];
 const SNAPSHOTS: &[Held] = &[a_constructor(1), an(3, LeanTask)];
 const ANY: &[Held] = &[];
 
-/// The fields told of in every process.
-pub static ALWAYS: [Field; 5] = [
+/// The fields told of in every process, each with what makes what's left to be made in it.
+pub static ALWAYS: [(Field, Makes); 5] = [
     // `extensions` and `irBaseExts`: the imported entries an import left to be built
-    of::<kinds::KernelEnvironment>(3, kernel_environment_states, KERNEL_ENVIRONMENTS),
-    of::<kinds::KernelEnvironment>(4, kernel_environment_ir_states, KERNEL_ENVIRONMENTS),
+    (
+        of::<kinds::KernelEnvironment>(3, kernel_environment_states, KERNEL_ENVIRONMENTS),
+        make_states,
+    ),
+    (
+        of::<kinds::KernelEnvironment>(4, never_changes, KERNEL_ENVIRONMENTS),
+        make_states,
+    ),
     // `serverBaseExts`: the same
-    of::<kinds::LeanEnvironment>(1, environment_server_states, ENVIRONMENTS),
+    (
+        of::<kinds::LeanEnvironment>(1, never_changes, ENVIRONMENTS),
+        make_states,
+    ),
     // `exts?`: the states a constant elaborated beside the file's commands left, the imported ones too
-    of::<kinds::AsyncConst>(1, async_const_states, ASYNC_CONSTS),
+    (
+        of::<kinds::AsyncConst>(1, async_const_states, ASYNC_CONSTS),
+        make_states_of_a_task,
+    ),
     // `entries`: this module's
-    of::<kinds::ModuleData>(4, module_entries, MODULES),
+    (
+        of::<kinds::ModuleData>(4, never_changes, MODULES),
+        make_module_entries,
+    ),
 ];
 
 /// The fields told of besides in a process that records what commands read.
@@ -245,28 +265,40 @@ pub static RECORDING: [Field; 37] = [
     },
 ];
 
-/// An extension's state may be read from the array: every deferred entry is built, and nothing says
-/// which state a command read.
+/// An extension's state may be read from the array, and nothing says which one a command read.
 fn kernel_environment_states(o: &Obj) {
-    if crate::env::environment::is_kernel_env(o) {
-        crate::env::pack_read::build_all();
-        if slean_record::active() {
-            slean_record::record(slean_record::Read::Volatile, 0);
-        }
+    if slean_record::active() && crate::env::environment::is_kernel_env(o) {
+        slean_record::record(slean_record::Read::Volatile, 0);
     }
 }
 
 /// (Imported entries only, which no edit changes.)
-fn kernel_environment_ir_states(o: &Obj) {
-    if crate::env::environment::is_kernel_env(o) {
-        crate::env::pack_read::build_all();
+fn never_changes(_: &Obj) {}
+
+fn make_states(states: &Obj, _: Option<&Obj>) {
+    pack_read::build_in_states(states);
+}
+
+/// The states that `exts?` has are a task's, which are there once the constant is elaborated. Until then only the object says whether it's
+/// a constant's; and where nobody may look at that, it may be.
+fn make_states_of_a_task(exts: &Obj, o: Option<&Obj>) {
+    let some = exts.ctor().filter(|c| c.has_shape(1, 0));
+    let Some(task) = some.map(|c| c.field(0)).filter(|t| is_task(t)) else {
+        return;
+    };
+    match LTask::<Obj>::cast_ref(task).try_get() {
+        Some(states) => pack_read::build_in_states(states),
+        None if o.is_none_or(is_async_const) => pack_read::build_all(),
+        None => {}
     }
 }
 
-fn environment_server_states(o: &Obj) {
-    if crate::env::environment::is_env(o) {
-        crate::env::pack_read::build_all();
-    }
+fn make_module_entries(entries: &Obj, _: Option<&Obj>) {
+    pack_read::build_module_entries(entries);
+}
+
+fn is_task(o: &Obj) -> bool {
+    o.tag() == Some(LeanTask)
 }
 
 /// What Lean counts in the environment ([`left`](crate::reuse::left)): a declaration more or less moves nearly all of it,
@@ -291,21 +323,15 @@ fn environment_parts(o: &Obj) {
     }
 }
 
-/// (Told from other structures of its shape by the constant beside, whose signature and value are tasks.)
-fn async_const_states(o: &Obj) {
-    let is_task = |x: &Obj| x.tag() == Some(slean_rt::lean::LeanTask as u8);
+/// Whether `o`, which has the shape, is a constant elaborated beside the file's commands: its info's signature and value are tasks.
+fn is_async_const(o: &Obj) -> bool {
     let info = o.ctor().and_then(|c| c.field(0).ctor());
-    if info.is_some_and(|i| i.has_shape(3, 1) && is_task(i.field(1)) && is_task(i.field(2))) {
-        crate::env::pack_read::build_all();
-        if slean_record::active() {
-            slean_record::record(slean_record::Read::Volatile, 0);
-        }
-    }
+    info.is_some_and(|i| i.has_shape(3, 1) && is_task(i.field(1)) && is_task(i.field(2)))
 }
 
-fn module_entries(o: &Obj) {
-    if let Some(c) = o.ctor() {
-        crate::env::pack_read::build_module_entries(c.field(4));
+fn async_const_states(o: &Obj) {
+    if slean_record::active() && is_async_const(o) {
+        slean_record::record(slean_record::Read::Volatile, 0);
     }
 }
 
@@ -701,28 +727,28 @@ pub(crate) fn labeled_a_sorry() {
 }
 
 /// Lean code is about to read the field `number` ([`watched`]) of `o`, which has its structure's shape and what that is known by; or, for `None`, of
-/// an object that may have lost some of its parts, so that nobody can say if it's one.
-pub fn before_read(number: u32, o: Option<&Obj>) {
+/// an object that may have lost some of its parts, so that nobody can say if it's one. The field holds `value`, which is whole in either
+/// case.
+pub fn before_read(number: u32, o: Option<&Obj>, value: &Obj) {
     let n = number as usize;
-    match o {
-        Some(o) => (ALWAYS
-            .get(n)
-            .unwrap_or_else(|| &RECORDING[n - ALWAYS.len()])
-            .before_read)(o),
-        None => {
-            // (what a pack left to be built stands in the fields that are always told of)
-            if n < ALWAYS.len() {
-                crate::env::pack_read::build_all();
-            }
-            read_of_the_file(Reads::Unseen);
+    let field = match ALWAYS.get(n) {
+        Some((field, make)) => {
+            make(value, o);
+            field
         }
+        None => &RECORDING[n - ALWAYS.len()],
+    };
+    match o {
+        Some(o) => (field.before_read)(o),
+        None => read_of_the_file(Reads::Unseen),
     }
 }
 
 /// Each of [`ALWAYS`]' fields, or of [`RECORDING`]'s: its number, its position, the shape of its structure and what that is known by. What the
 /// interpreter's crate has slean-ir watch.
 pub fn watched(recording: bool) -> impl Iterator<Item = (u32, u32, Shape, &'static [Held])> {
-    let all = (0..).zip(ALWAYS.iter().chain(&RECORDING));
+    let always = ALWAYS.iter().map(|(field, _)| field);
+    let all = (0..).zip(always.chain(&RECORDING));
     let these = all.filter(move |(n, _)| (*n as usize >= ALWAYS.len()) == recording);
     these.map(|(n, f)| (n, f.field, f.shape, f.known_by))
 }
