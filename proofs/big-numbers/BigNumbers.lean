@@ -189,3 +189,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.toom3_right
 #print axioms BigNumbers.toom4_right
 #print axioms BigNumbers.mulMag_toom_right
+#print axioms BigNumbers.timesLimb_right
+#print axioms BigNumbers.halves2_right
+#print axioms BigNumbers.toom42Products_right
+#print axioms BigNumbers.toom42_right
