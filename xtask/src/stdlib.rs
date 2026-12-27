@@ -1611,6 +1611,12 @@ fn out_dir(args: &Args) -> PathBuf {
     })
 }
 
+/// Whether cargo made `file` for the platform `to`. A build on another one, `host`, also compiles what procedural macros use, for `host`:
+/// `slean-os`, which has names on Linux that it hasn't on Windows.
+fn is_made_for(file: &str, host: Option<Platform>, to: Platform) -> bool {
+    host == Some(to) || file.split(['/', '\\']).any(|dir| dir == to.triple())
+}
+
 /// The C symbols defined by the workspace rlibs a `cargo build --message-format=json` reported
 /// (`stdout`): the Rust crates' definitions that replace Lean's C++ ones. The scan sees exactly
 /// what is compiled (macros and cfg included). Lake's ports live in `slean-lake`, which only
@@ -1637,7 +1643,9 @@ fn rlib_symbols(stdout: &[u8], root: &Path) -> Result<BTreeSet<String>, String> 
             continue;
         }
         for f in msg["filenames"].as_array().into_iter().flatten() {
-            if let Some(f) = f.as_str().filter(|f| f.ends_with(".rlib")) {
+            let is_its =
+                |f: &&str| f.ends_with(".rlib") && is_made_for(f, Platform::host(), made_for());
+            if let Some(f) = f.as_str().filter(is_its) {
                 symbols.extend(crate::symbols::Library::read_lenient(Path::new(f))?.defined());
             }
         }
@@ -1884,6 +1892,24 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR11, FR42: Windows' table of names, made on Linux, has none that slean's crates have on Linux alone. (1.25.0's first archive for
+    /// Windows didn't link for four of them.)
+    #[test]
+    fn the_names_are_of_the_platform_that_a_build_is_for() {
+        use super::{Platform, is_made_for};
+        let (linux, windows) = (Some(Platform::Linux), Platform::Windows);
+        let at = "/work/slean/target/elsewhere-windows";
+        let its = format!("{at}/x86_64-pc-windows-gnullvm/gate/libslean_os.rlib");
+        assert!(is_made_for(&its, linux, windows));
+        for profile in ["gate", "release"] {
+            let of_linux = format!("{at}/{profile}/build/slean-os/a3dec/out/libslean_os.rlib");
+            assert!(!is_made_for(&of_linux, linux, windows), "{of_linux}");
+        }
+        let on_itself = r"D:\slean\target\gate\libslean_os.rlib";
+        assert!(is_made_for(on_itself, Some(windows), windows));
+        assert!(!is_made_for(on_itself, None, windows));
+    }
+
     /// spec 003 FR18: what slean-pack has for tests alone (its feature `testing`) is in none of the packages that a toolchain is built from. (A
     /// build of the whole workspace would have it in all: a toolchain's is one of these packages alone.)
     #[test]

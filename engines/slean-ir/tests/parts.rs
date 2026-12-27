@@ -296,6 +296,52 @@ fn a_name_that_nobody_has_stops_the_library() {
     );
 }
 
+/// A build with a profile leaves a section for the linker whose relocations have no addends, and no program has it: 1.25.0's trained build stopped
+/// there. Where a function's have none, the library isn't made.
+#[test]
+fn relocations_without_addends() {
+    let dir = Dir::new("rel");
+    let text = r#"
+__asm__(".section .llvm.call-graph-profile,\"e\",@progbits\n.quad f\n.text\n");
+int called(int n) { return n * 3; }
+int f(int n) { return called(n) + 1; }
+void nothing(void) {}
+void set_up_a_program(void) {}
+"#;
+    let made = |of: &str| {
+        let object = dir.object("one.c", text);
+        let mut bytes = std::fs::read(&object).unwrap();
+        without_addends(&mut bytes, of);
+        std::fs::write(&object, bytes).unwrap();
+        library(&dir, &[object], &["f"]).map(drop)
+    };
+    assert_eq!(made(".llvm.call-graph-profile"), Ok(()));
+    let why = made(".text.f").unwrap_err();
+    assert!(why.ends_with("its relocations have no addends"), "{why}");
+}
+
+/// Has the relocations of the section `of` in the object file `bytes` be of the kind without addends.
+fn without_addends(bytes: &mut [u8], of: &str) {
+    let number = |bytes: &[u8], at: usize, len: usize| {
+        let its = bytes[at..at + len].iter().rev();
+        its.fold(0usize, |n, b| n << 8 | usize::from(*b))
+    };
+    let (table, count) = (number(bytes, 0x28, 8), number(bytes, 0x3c, 2));
+    let header = |i: usize| table + 64 * i;
+    let names = number(bytes, header(number(bytes, 0x3e, 2)) + 24, 8);
+    let name = |i: usize| {
+        let its = &bytes[names + number(bytes, header(i), 4)..];
+        its.split(|b| *b == 0).next().unwrap()
+    };
+    let (sht_rela, sht_rel) = (4, 9);
+    let is_its = |i: &usize| {
+        let info = number(bytes, header(*i) + 44, 4);
+        number(bytes, header(*i) + 4, 4) == sht_rela && name(info) == of.as_bytes()
+    };
+    let at = header((0..count).find(is_its).expect("relocations"));
+    bytes[at + 4] = sht_rel;
+}
+
 /// A part without a byte, the last of its section and the first of its megabyte: the space before it is in the file, too.
 #[test]
 fn a_part_without_a_byte() {
