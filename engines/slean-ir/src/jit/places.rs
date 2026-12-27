@@ -1,7 +1,9 @@
 //! spec 015 FR113: where a function's loops lie in the program. A CPU takes instructions by pieces of 64 bytes, and one and the same loop
 //! takes up to 40% longer where it lies across one border more between two of them. Where a function begins was the linker's doing alone,
 //! so a program could get slower by a change of a function far from its loops, or by another version of the library. Now an object says of
-//! a function with loops where it has to begin for these to cross as few borders as they can ([`of`]), and so it does in every program.
+//! a function with loops where it has to begin for these to cross as few borders as they can ([`of`]), and so it does in every program. A piece of
+//! which a turn runs only the last few bytes counts like a border: where a jump lands there, or a call returns to there. (Some loops are slower in such
+//! places, measured on one AMD CPU. That the piece brings it an instruction or two only is a guess at why.)
 //!
 //! No code can be wrong by this: a function's bytes stay as they are, and begin a few bytes further on.
 #![forbid(unsafe_code)]
@@ -17,6 +19,9 @@ const PIECE: u32 = 64;
 
 /// The longest loop that has a say: what a border costs a longer one is little beside its turn.
 const LONGEST: u32 = 512;
+
+/// So near the end of a piece it isn't worth its price where a jump lands or a call returns, if the loop goes on behind it.
+const FEW: u32 = 16;
 
 /// Where a function begins: `behind` a multiple of `align`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -71,10 +76,11 @@ pub(super) fn matter(isa: &dyn TargetIsa) -> bool {
     isa.name() == "x64" && isa.flags().is_pic() && !for_a_mac
 }
 
-/// Where the function of the machine code `code` (x86-64), whose blocks begin at `starts`, has to begin, a multiple of `least` anyway.
-/// `None`: at any such one.
-pub(super) fn of(code: &[u8], starts: &[u32], least: u32) -> Option<Place> {
-    let loops = loops(code.len() as u32, starts, &ways(code, starts));
+/// Where the function of the machine code `code` (x86-64), whose blocks begin at `starts` and whose calls return to `returns`, has to begin, a
+/// multiple of `least` anyway. `None`: at any such one.
+pub(super) fn of(code: &[u8], starts: &[u32], returns: &[u32], least: u32) -> Option<Place> {
+    let mut loops = loops(code.len() as u32, starts, &ways(code, starts));
+    loops.iter_mut().for_each(|l| l.land(returns));
     if loops.is_empty() {
         return None;
     }
@@ -100,6 +106,8 @@ struct Loop {
     from: u32,
     to: u32,
     blocks: Vec<Block>,
+    /// Where a turn goes on from somewhere else: where a jump lands or a call returns, and how often on [`ONCE`] turns.
+    lands: Vec<(u32, u64)>,
 }
 
 /// A block of a loop, how often it's run on [`ONCE`] turns, and how often that is by going on from the block before it.
@@ -114,6 +122,18 @@ struct Block {
 const ONCE: u64 = 1 << 16;
 
 impl Loop {
+    /// Finds out where a turn lands. `returns`: where the function's calls return to.
+    fn land(&mut self, returns: &[u32]) {
+        for b in &self.blocks {
+            // (what isn't gone on to from the block before it)
+            let jumped = b.runs.saturating_sub(b.goes_on);
+            let its = returns.iter().filter(|r| (b.from..b.to).contains(r));
+            self.lands.push((b.from, jumped));
+            self.lands.extend(its.map(|r| (*r, b.runs)));
+        }
+        self.lands.retain(|l| l.1 > 0);
+    }
+
     /// What the borders cost that it crosses on a turn where the function begins at `begin`: one of them as much as the loop is short.
     fn cost(&self, begin: u32) -> u64 {
         let piece = |at: u32| (begin + at) / PIECE;
@@ -121,7 +141,13 @@ impl Loop {
             let is_new = (begin + b.from).is_multiple_of(PIECE);
             b.runs * u64::from(piece(b.to - 1) - piece(b.from)) + u64::from(is_new) * b.goes_on
         };
-        let crossed: u64 = self.blocks.iter().map(crossed).sum();
+        // (of a piece that the loop goes on from into the next one)
+        let few = |(at, _): &&(u32, u64)| {
+            let left = PIECE - (begin + at) % PIECE;
+            left < FEW && at + left < self.to
+        };
+        let landed = self.lands.iter().filter(few).map(|l| l.1).sum::<u64>();
+        let crossed = self.blocks.iter().map(crossed).sum::<u64>() + landed;
         crossed * u64::from(LONGEST) / u64::from(self.to - self.from)
     }
 }
@@ -177,6 +203,7 @@ fn loops(size: u32, starts: &[u32], ways: &[Way]) -> Vec<Loop> {
                 from: head,
                 to,
                 blocks,
+                lands: Vec::new(),
             });
         }
     }
@@ -360,7 +387,7 @@ mod tests {
     fn a_function_begins_where_its_loop_lies_well() {
         let place = |blocks: &[(usize, End)], least: u32| {
             let (code, starts) = code(blocks);
-            of(&code, &starts, least).map(|p| (p.align, p.behind))
+            of(&code, &starts, &[], least).map(|p| (p.align, p.behind))
         };
         let crossed = |from: u32, len: u32, (align, behind): (u32, u32)| {
             let begins = (behind..PIECE).step_by(align as usize);
@@ -393,6 +420,31 @@ mod tests {
         );
     }
 
+    /// spec 015 FR113: of the places where a loop crosses as few borders one is taken where no jump lands and no call returns right before a
+    /// border.
+    #[test]
+    fn a_turn_begins_nothing_right_before_a_border() {
+        for (from, len) in [(20, 100), (41, 113), (54, 100), (7, 70)] {
+            // a loop with a call in it that returns to any place
+            let blocks = [(from as usize, Next), (len as usize, Or(1)), (9, Return)];
+            let (code, starts) = code(&blocks);
+            let begins = |p: Place| (p.behind..PIECE).step_by(p.align as usize);
+            let borders = |begin: u32| (begin + from + len - 1) / PIECE - (begin + from) / PIECE;
+            let few = (0..PIECE).map(borders).min();
+            for back in from + 1..from + len - 6 {
+                let p = of(&code, &starts, &[back], 1).unwrap();
+                for begin in begins(p) {
+                    assert_eq!(Some(borders(begin)), few, "{from} {len} {back}: {p:?}");
+                    for at in [from, back] {
+                        let left = PIECE - (begin + at) % PIECE;
+                        let is_last = at + left >= from + len;
+                        assert!(left >= FEW || is_last, "{from} {len} {back}: {p:?}");
+                    }
+                }
+            }
+        }
+    }
+
     /// Of a loop's blocks one that every turn runs counts for more than one that every other does.
     #[test]
     fn what_runs_more_often_counts_for_more() {
@@ -412,7 +464,7 @@ mod tests {
         let goes_on: Vec<u64> = all[0].blocks.iter().map(|b| b.goes_on).collect();
         assert_eq!(goes_on, [0, ONCE / 2, 0, ONCE / 2]);
         // 80 bytes in two pieces: the border lies where only half the turns come by
-        let place = of(&code, &starts, 1).unwrap();
+        let place = of(&code, &starts, &[], 1).unwrap();
         let border = PIECE - (place.behind + 3) % PIECE;
         assert_eq!(place.align, PIECE);
         assert!((30..=70).contains(&border), "{place:?}: {border}");

@@ -677,6 +677,36 @@ fn program(seed: u64, i: usize) -> String {
     format!("{ABOUT}{goals}")
 }
 
+/// A goal of which slean is known to take another count of names than stock Lean: how its lines go on behind its number, up to what the tactic
+/// says; how they end, and the two counts there.
+///
+/// Difference-Approved: coordinator, Dec 26 2026. `grind` gives up on both sides, with the same goals left, by their length and hash. Why it takes two
+/// names more isn't known (1.22.0 does so, too), and the entry goes with the repair.
+const KNOWN: &[(&str, &str, u64, u64)] = &[(
+    "theorem T (h0 : (pr (A2 i k) ∧ (match i with | 0 => (0 : Int) | 1 => (A0 i) | _ => (1 : Int)) < ((a : Int) - (A0 i)))) (h1 : (Q ∨ q 5)) : ¬¬((pr (A2 i k) ∧ (match i with | 0 => (0 : Int) | 1 => (A0 i) | _ => (1 : Int)) < ((a : Int) - (A0 i)))) := by grind -ring",
+    "(54848 characters, 13416659837257754966",
+    5841,
+    5843,
+)];
+
+/// Whether stock Lean's line and slean's of a goal differ in the count of names that is [`KNOWN`] of it and in nothing else.
+pub fn is_known(id: &str, theirs: &str, ours: &str) -> bool {
+    KNOWN.iter().any(|(goal, end, stock, slean)| {
+        let rest = |line: &str, names: u64| {
+            let (before, _) = line.split_once(": ")?;
+            before.parse::<usize>().ok()?;
+            let of_goal = line[before.len() + 2..].strip_prefix(goal)?;
+            of_goal.starts_with(" says ").then_some(())?;
+            Some(
+                line.strip_suffix(&format!(" {end}, ({names}, 3) names)"))?
+                    .to_string(),
+            )
+        };
+        let (a, b) = (rest(theirs, *stock), rest(ours, *slean));
+        id.starts_with("goal-fuzz/G") && a.is_some() && a == b
+    })
+}
+
 pub struct GoalFuzz;
 
 impl Corpus for GoalFuzz {
@@ -738,6 +768,43 @@ impl Corpus for GoalFuzz {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 027 FR72: a known count of names excuses itself alone: that goal's, with these two counts, and all else the same.
+    #[test]
+    fn a_known_count_of_names_excuses_itself_alone() {
+        let id = "goal-fuzz/G026.lean";
+        for (goal, end, stock, slean) in KNOWN {
+            let line = |goal: &str, says: &str, end: &str, names: u64| {
+                format!("9: {goal} says {says} {end}, ({names}, 3) names)")
+            };
+            let a = line(goal, "`grind` failed", end, *stock);
+            assert!(is_known(id, &a, &line(goal, "`grind` failed", end, *slean)));
+            for b in [
+                line(goal, "`grind` failed", end, slean + 1),
+                line(goal, "`grind` failed", end, *stock),
+                line(goal, "`grind` has failed", end, *slean),
+                line(goal, "`grind` failed", "(54848 characters, 1", *slean),
+                line(
+                    "theorem T : 1 = 1 := by grind",
+                    "`grind` failed",
+                    end,
+                    *slean,
+                ),
+                line(goal, "`grind` failed", end, *slean).replacen("9: ", "8: ", 1),
+                line(goal, "`grind` failed", end, *slean).replace(", 3)", ", 4)"),
+                format!("9: {goal} comes to the limit of heartbeats"),
+            ] {
+                assert!(!is_known(id, &a, &b), "{b}");
+            }
+            assert!(!is_known(
+                id,
+                &line(goal, "`grind` failed", end, *slean),
+                &a
+            ));
+            let b = line(goal, "`grind` failed", end, *slean);
+            assert!(!is_known("meta-fuzz/Q26.lean", &a, &b));
+        }
+    }
 
     /// spec 027 FR72: a seed's goals are the same on every run, and others than another file's and another seed's; each is a line of its own
     /// with nothing left to be filled in; and there are some of each family, for many tactics.

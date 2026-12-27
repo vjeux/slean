@@ -14,7 +14,7 @@ a constant of another environment: (kernel) declaration type mismatch, 'boom5' h
   True
 but it is expected to have type
   False
-what_got_in.lean:143:8: error: (kernel) 'four' was changed after it was added to the environment
+what_got_in.lean:145:8: error: (kernel) 'four' was changed after it was added to the environment
 it is a proof of True, and there it was one of Means
 what it was elsewhere: (kernel) declaration type mismatch, 'boom6' has type
   True
@@ -32,7 +32,6 @@ from another environment: (kernel) 'ten' was changed after it was added to the e
 (kernel) 'Sure.recOn' was changed after it was added to the environment
 (kernel) 'five' was changed after it was added to the environment
 (kernel) 'four' was changed after it was added to the environment
-(kernel) 'holds' was changed after it was added to the environment
 (kernel) 'nine' was changed after it was added to the environment
 (kernel) 'notTwo.match_1_1' was changed after it was added to the environment
 (kernel) 'two' was changed after it was added to the environment

@@ -1,0 +1,12 @@
+name = "bignumbers"
+defaultTargets = ["BigNumbers", "tie"]
+
+# Arithmetic on numbers of any length (spec 010 FR2, spec 014 FR92): the steps of `engines/slean-base/src/mag`, and the proof that they give what
+# Lean's definitions give.
+[[lean_lib]]
+name = "BigNumbers"
+
+# Whether what the code computed is what the proof is about.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

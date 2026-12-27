@@ -30,8 +30,9 @@ fn kind(s: &str) -> Name {
     Name::str(Name::str(lake, LString::new("Toml")), LString::new(s))
 }
 
+/// A text as `throwErrorAt` gets it: coerced, one piece whatever its lines.
 fn msg(s: &str) -> MessageData {
-    slean_lean::data::vocab::message_format::string_to_message_data_port(LString::new(s))
+    slean_lean::core::rt::message::of_text(s)
 }
 
 fn is_of_kind(x: &Syntax, k: &str) -> bool {

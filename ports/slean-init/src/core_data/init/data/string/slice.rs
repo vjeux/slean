@@ -34,29 +34,25 @@ pub(super) fn bytes(s: &Slice) -> &[u8] {
 /// `s.toNat?` of a string or a slice: digits, with `_` only right after a digit, ending in a digit; a
 /// number of any size.
 pub fn str_to_nat_q(s: &str) -> Option<Nat> {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if !c.is_ascii_digit() && !(c == '_' && last_was_digit) {
-            return None;
-        }
-        last_was_digit = c != '_';
-    }
-    if !last_was_digit {
-        return None;
-    }
-    Nat::from_decimal(s.replace('_', "").as_bytes())
+    slean_rt::nat::str_to_nat(s.as_bytes())
 }
 
 /// `String.Slice.isNat s`.
 #[lean_obj::lean_export("String.Slice.isNat", boxed)]
 pub fn slice_is_nat(s: &Slice) -> bool {
-    str_to_nat_q(text(s)).is_some()
+    slean_rt::nat::is_nat(bytes(s))
+}
+
+/// `String.Slice.toNat? s`.
+#[lean_obj::lean_export("String.Slice.toNat?", boxed)]
+pub fn slice_to_nat_q(s: &Slice) -> lean_types::Option<Nat> {
+    slean_rt::nat::slice_to_nat_opt(s)
 }
 
 /// `String.Slice.toNat! s`: the decimal number (`_` ignored), else the panic `Nat expected` and 0.
 #[lean_obj::lean_export("String.Slice.toNat!", boxed)]
 pub fn slice_to_nat_bang(s: &Slice) -> Nat {
-    str_to_nat_q(text(s)).unwrap_or_else(|| {
+    slean_rt::nat::slice_to_nat(s).unwrap_or_else(|| {
         panic_message("PANIC at String.Slice.toNat! Init.Data.String.Slice:1040:4: Nat expected");
         Nat::small(0)
     })

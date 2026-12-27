@@ -33,7 +33,7 @@ def asObject (n : Nat) : Nat := below (2 ^ 70) + (2 ^ 70 + n)
 def belowZero : IO Unit := do
   let numbers := [5, 7, 2 ^ 63 - 1].map asObject ++ [2 ^ 31 + 5, 2 ^ 63, 2 ^ 63 + 1, 2 ^ 64, 2 ^ 70 + 3, 2 ^ 128 - 1, ofWords [9, 8, 7, 6, 5]].map below
   for a in numbers do
-    IO.println s!"{signed a}: succ {signed (a + 1)} log2 {a.log2} repr {a} digits {String.ofList (Nat.toDigits 10 a)} {String.ofList (Nat.toDigits 16 a)} u8 {a.toUInt8} u64 {a.toUInt64} usize {a.toUSize}"
+    IO.println s!"{signed a}: succ {signed (a + 1)} log2 {a.log2} sqrt {signed a.sqrt} bits {",".intercalate ([0, 2, 31, 63, 64, 65].map fun i => toString (a.testBit i))} repr {a} digits {String.ofList (Nat.toDigits 10 a)} {String.ofList (Nat.toDigits 16 a)} u8 {a.toUInt8} u64 {a.toUInt64} usize {a.toUSize}"
     for b in numbers ++ values do
       for (x, y) in [(a, b), (b, a)] do
         IO.println s!"{signed x} {signed y}: add {signed (x + y)} mul {signed (x * y)} div {signed (x / y)} mod {signed (x % y)} land {signed (x &&& y)} lor {signed (x ||| y)} xor {signed (x ^^^ y)} gcd {signed (x.gcd y)} eq {x == y} le {decide (x ≤ y)} lt {decide (x < y)} sub {if boxed x then "-" else signed (x - y)}"

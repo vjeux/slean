@@ -87,7 +87,7 @@ theorem Alike.refl {R : T → T → Prop} (h : ∀ a, R a a) {v} (hv : frame P v
   · exact .fn hf hf fun _ _ => h _
 
 theorem Le.refl (a : T) : Le P a a :=
-  ⟨(· = ·), fun a b e v hv => ⟨v, e ▸ hv, .refl (fun _ => rfl) hv.done⟩, rfl⟩
+  ⟨(· = ·), fun _ _ e v hv => ⟨v, e ▸ hv, .refl (fun _ => rfl) hv.done⟩, rfl⟩
 
 theorem Alike.trans {R S : T → T → Prop} {u v w} (h : Alike P R u v) (k : Alike P S v w) : Alike P (fun a c => ∃ b, R a b ∧ S b c) u w := by
   cases h with
@@ -338,7 +338,7 @@ structure Both (N : Prog) (K : Copied → Prop) (v w : T) : Prop where
   /-- Given alike arguments they do alike. -/
   apply {n as bs} : (∀ i, i < n → Up N K (as i) (bs i)) → (∀ i, i < n → Has N (bs i)) → Up N K (Lcnf.apply N v n as) (Lcnf.apply N w n bs)
 
-theorem isFun_frame {v} (h : isFun P v) (r : frame P v = .done) : frame P v = .done := r
+theorem isFun_frame {v} (_ : isFun P v) (r : frame P v = .done) : frame P v = .done := r
 
 theorem app_gives {t n as v} : Gives P (.app t n as) v ↔ (∀ i, i < n → Has P (as i)) ∧ ∃ u, Gives P t u ∧ Gives P (apply P u n as) v :=
   gives_iff

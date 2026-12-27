@@ -16,6 +16,8 @@ use cranelift_codegen::ir::{
     Opcode as O, Value,
 };
 
+use smallvec::SmallVec;
+
 use crate::code::FxSet;
 
 /// The most instructions that both ways have together: what LLVM computes for nothing (`TwoEntryPHINodeFoldingThreshold`); and the most
@@ -33,25 +35,36 @@ pub(super) fn make(f: &mut Function) -> Result<(), String> {
         if choices.is_empty() {
             return Ok(());
         }
-        let (before, old) = (f.clone(), read(f)?);
-        propose(f, choices);
-        let new = read(f);
-        if let Some(log) = slean_base::log("choices") {
-            log.write(&match &new {
-                Ok(new) => faults::lines(&old, new),
-                Err(_) => faults::unread(&old),
-            });
-        }
-        let is_right = new.and_then(|new| match check(&old, &new) {
-            true => Ok(()),
-            false => Err("they differ".into()),
-        });
-        if is_right.is_err() {
-            *f = before;
-            return is_right;
-        }
+        let old = read(f)?;
+        or_as_it_was(f, |f, _| {
+            propose(f, choices);
+            let new = read(f);
+            if let Some(log) = slean_base::log("choices") {
+                log.write(&match &new {
+                    Ok(new) => faults::lines(&old, new),
+                    Err(_) => faults::unread(&old),
+                });
+            }
+            match check(&old, &new?) {
+                true => Ok(()),
+                false => Err("they differ".into()),
+            }
+        })?;
     }
     Ok(())
+}
+
+/// What `change` makes of `f`, which it's given as it was, too. `Err`: it's refused, and `f` is that again.
+pub(super) fn or_as_it_was<T>(
+    f: &mut Function,
+    change: impl FnOnce(&mut Function, &Function) -> Result<T, String>,
+) -> Result<T, String> {
+    let before = f.clone();
+    let made = change(f, &before);
+    if made.is_err() {
+        *f = before;
+    }
+    made
 }
 
 /// What is known of an instruction by its name (`Choices.Kind`): it computes words from words, and can neither raise nor do anything
@@ -73,14 +86,17 @@ fn kind(op: O) -> Kind {
     }
 }
 
-/// An instruction: what Cranelift says of it, with the type of what it gives (`Choices.Inst.id`: two that say the same do the same with the
-/// same values), and the values that it reads and writes.
+/// The values that an instruction reads or writes. (Few have more than three.)
+type Values = SmallVec<[Value; 4]>;
+
+/// An instruction: what Cranelift says of it but for the values that it reads and the blocks that it goes on to, with the type of what it
+/// gives (`Choices.Inst.id`: two that say the same do the same with the same values), and the values that it reads and writes.
 #[derive(Clone, PartialEq, Debug)]
 pub(super) struct Inst {
     pub id: (I, ir::Type),
     pub kind: Kind,
-    pub reads: Vec<Value>,
-    pub writes: Vec<Value>,
+    pub reads: Values,
+    pub writes: Values,
 }
 
 /// A way to a block, whose parameters get these values.
@@ -115,7 +131,7 @@ pub(super) struct Func {
 }
 
 impl Func {
-    fn block(&self, b: Block) -> Option<&Body> {
+    pub fn block(&self, b: Block) -> Option<&Body> {
         self.blocks.get(b.index())?.as_ref()
     }
 }
@@ -132,38 +148,57 @@ fn edge(f: &Function, call: &BlockCall) -> Result<Edge, String> {
     })
 }
 
+/// What `i` says but for its values and its ways, which stand elsewhere.
+fn says(mut i: I) -> I {
+    let none = Value::new(0);
+    match &mut i {
+        I::Call { args, .. }
+        | I::CallIndirect { args, .. }
+        | I::TryCall { args, .. }
+        | I::TryCallIndirect { args, .. }
+        | I::MultiAry { args, .. } => *args = ir::ValueList::new(),
+        I::BranchTable { arg, table, .. } => (*arg, *table) = (none, ir::JumpTable::new(0)),
+        // (the lists that it takes are its values)
+        i => (i.arguments_mut(&mut ir::ValueListPool::new())).fill(none),
+    }
+    i
+}
+
 /// `f` as the check reads it.
-fn read(f: &Function) -> Result<Func, String> {
+pub(super) fn read(f: &Function) -> Result<Func, String> {
     let mut blocks = vec![None; f.dfg.num_blocks()];
     let of = |v: &Value| f.dfg.resolve_aliases(*v);
     for b in f.layout.blocks() {
         let mut insts: Vec<Inst> = (f.layout.block_insts(b))
             .map(|i| Inst {
-                id: (f.dfg.insts[i], f.dfg.ctrl_typevar(i)),
+                id: (says(f.dfg.insts[i]), f.dfg.ctrl_typevar(i)),
                 kind: kind(f.dfg.insts[i].opcode()),
                 reads: f.dfg.inst_args(i).iter().map(of).collect(),
-                writes: f.dfg.inst_results(i).to_vec(),
+                writes: f.dfg.inst_results(i).into(),
             })
             .collect();
         let end = insts.pop().ok_or(format!("{b} is empty"))?;
-        let ways = |f: &Function| -> Result<Vec<Edge>, String> {
-            let to = (end.id.0).branch_destination(&f.dfg.jump_tables, &f.dfg.exception_tables);
-            to.iter().map(|call| edge(f, call)).collect()
+        let ends = f.layout.last_inst(b).map(|i| &f.dfg.insts[i]);
+        let ways = || -> Result<Vec<Edge>, String> {
+            let to =
+                ends.map(|i| i.branch_destination(&f.dfg.jump_tables, &f.dfg.exception_tables));
+            { to }
+                .into_iter()
+                .flatten()
+                .map(|call| edge(f, call))
+                .collect()
         };
-        let last = match end.id.0 {
-            I::Jump { destination, .. } => Last::Jump(edge(f, &destination)?),
-            I::Brif {
+        let last = match ends {
+            Some(I::Jump { destination, .. }) => Last::Jump(edge(f, destination)?),
+            Some(I::Brif {
                 arg,
                 blocks: [yes, no],
                 ..
-            } => Last::Branch(of(&arg), edge(f, &yes)?, edge(f, &no)?),
-            I::MultiAry {
+            }) => Last::Branch(of(arg), edge(f, yes)?, edge(f, no)?),
+            Some(I::MultiAry {
                 opcode: O::Return, ..
-            } => Last::Ret(end.reads),
-            _ => {
-                let ways = ways(f)?;
-                Last::Other(end, ways)
-            }
+            }) => Last::Ret(end.reads.into_vec()),
+            _ => Last::Other(end, ways()?),
         };
         blocks[b.index()] = Some(Body {
             params: f.dfg.block_params(b).to_vec(),

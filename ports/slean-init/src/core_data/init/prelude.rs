@@ -5,12 +5,12 @@
 
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{
-    ApplicativeApi, BindApi, BitVec, BitVecApi, Context as MacroContext, ContextApi,
-    Exception as MacroException, ExceptionApi, Fin, FinApi, Inhabited, InhabitedApi,
-    MacroScopesView, MacroScopesViewApi, Methods, MethodsApi, Monad, MonadApi, MonadRef,
-    MonadRefApi, Name, NameApi, NameView, PosRaw, PosRawApi, PureApi, Result as EStateResult,
-    ResultApi, SourceInfo, SourceInfoApi, SourceInfoView, State as MacroState, SubstringRaw,
-    SubstringRawApi, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
+    ApplicativeApi, BindApi, BitVec, Context as MacroContext, ContextApi,
+    Exception as MacroException, ExceptionApi, Inhabited, InhabitedApi, MacroScopesView,
+    MacroScopesViewApi, Methods, MethodsApi, Monad, MonadApi, MonadRef, MonadRefApi, Name, NameApi,
+    NameView, PosRaw, PosRawApi, PureApi, Result as EStateResult, ResultApi, SourceInfo,
+    SourceInfoApi, SourceInfoView, State as MacroState, SubstringRaw, SubstringRawApi, Syntax,
+    SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
 };
 use lean_types::prelude::*;
 use lean_types::{List, ListApi};
@@ -105,8 +105,7 @@ pub fn inst_decidable_eq_nat(a: &Nat, b: &Nat) -> bool {
 /// `BitVec.ofNat n i`: `i` modulo `2 ^ n` (a `BitVec` is its `Fin`, a `Fin` its value).
 #[lean_obj::lean_export("BitVec.ofNat", boxed)]
 pub fn bit_vec_of_nat(n: &Nat, i: &Nat) -> BitVec {
-    let m = Nat::small(2).pow(n);
-    BitVec::mk(Fin::mk(i.modulo(&m)))
+    crate::arith::init::data::bit_vec::basic::of_nat(n, i)
 }
 
 /// `Char.ofNat n`: the character `n` when it is a Unicode scalar value, else `'\0'`.

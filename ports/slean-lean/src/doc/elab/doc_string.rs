@@ -14,6 +14,7 @@
 //! patterns do.
 
 use crate::core::rt::message as msg;
+use crate::core::rt::monad_env::eval_const;
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::except::try_catch;
@@ -4358,38 +4359,11 @@ pub(crate) fn get_declaration_range_q(
     ))
 }
 
-/// `evalConst _ n` (Lean/MonadEnv.lean) at `TermElabM`: an abort when the constant failed to
-/// compile, else the environment's `evalConst` (meta checked), its error thrown (`ofExcept`).
-fn term_eval_const(t: &mut TermM<'_>, n: &Name) -> R<Obj> {
-    use lean_types::init::prelude::ExceptView;
-    use lean_types::lean::exception::ExceptionApi as _;
-    let env = term_env(t);
-    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(env.clone(), n.clone()) {
-        // `Elab.throwAbortCommand`.
-        return Err(Exception::internal(
-            crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
-                .get()
-                .clone(),
-            lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
-        ));
-    }
-    // `getOptions` (CoreM's: checked inside a computation recording its dependencies).
-    let opts = crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
-    match crate::env::environment::eval_const(&env, &opts, n, true).view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => crate::doc::log::throw_error(
-            t,
-            crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
-        ),
-        _ => unreachable!("an Except is an error or a value"),
-    }
-}
-
 /// `names.mapM (evalConst _)` at `TermElabM`.
 fn term_eval_consts(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Obj>> {
     let mut out = Vec::with_capacity(names.len());
     for n in names.iter() {
-        out.push(term_eval_const(t, n)?);
+        out.push(eval_const(t, n, true)?);
     }
     Ok(LArray::from_vec(out))
 }
@@ -4398,7 +4372,7 @@ fn term_eval_consts(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Obj>> {
 fn term_eval_const_pairs(t: &mut TermM<'_>, names: &LArray<Name>) -> R<LArray<Prod<Name, Obj>>> {
     let mut out = Vec::with_capacity(names.len());
     for n in names.iter() {
-        let v = term_eval_const(t, n)?;
+        let v = eval_const(t, n, true)?;
         out.push(Prod::new(n.clone(), v));
     }
     Ok(LArray::from_vec(out))

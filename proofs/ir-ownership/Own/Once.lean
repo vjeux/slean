@@ -496,7 +496,7 @@ theorem world_ok (g) : WorldOk (program g) := by
   obtain ⟨rfl, rfl⟩ := hx
   have hne : h ≠ "f" := fun e => by simp [program, e] at hf
   have hp : ∃ q, (program g).sig h = ⟨[{ one with held := q }], true, q⟩ := by
-    simp only [program, world, hne, if_false]; split
+    simp only [program, world, hne, ↓reduceIte]; split
     · exact ⟨true, rfl⟩
     · exact ⟨false, rfl⟩
   obtain ⟨q, hq⟩ := hp

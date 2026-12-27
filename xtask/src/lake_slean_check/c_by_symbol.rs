@@ -8,7 +8,8 @@ use std::process::Command;
 
 /// Functions of Lean's modules: a name for each, what C declares and what it calls. slean's `libleanshared` has the
 /// first; the second is one that only Lean's compiler makes code for. The C of the last initializes Lean as the program or the library
-/// is loaded, before `main`, and reads two constants that only Lean's compiler makes, there and later.
+/// is loaded, before `main`, and reads two constants that only Lean's compiler makes, there and later: one of `Init`'s, which is compiled
+/// into slean's library (spec 035 FR50), and one of `Lean`'s, which the program's shim has.
 const FUNCTIONS: [(&str, &str, &str); 3] = [
     (
         "has",
@@ -32,9 +33,9 @@ const FUNCTIONS: [(&str, &str, &str); 3] = [
     ),
 ];
 
-/// What each program reads itself: an instance of `Init`'s that slean's library doesn't have, a constant. (A program that imports
-/// nothing of `Lean` never has all of it initialized. On macOS and Windows nobody computes the constant there: it isn't asked, nor is
-/// what a library reads as it's loaded.)
+/// What each program reads itself: an instance of `Init`'s that slean itself needs nothing of, a constant. (A program that imports nothing of
+/// `Lean` never has all of it initialized. On macOS and Windows a shim is loaded with `Lean`, so what a library reads as it's loaded isn't
+/// asked there.)
 const SUM: &str = "@[noinline] def rings (n : Nat) : List (Lean.Grind.CommRing UInt8) := if n = 5 then [] else [inferInstance]
 @[noinline] def sum : List (Lean.Grind.CommRing UInt8) → UInt8\n  | r :: _ => r.toSemiring.toAdd.add 3 254\n  | [] => 0\n";
 
@@ -88,12 +89,6 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
             let imports = [("", ""), ("_lean", "import Lean\n")];
             let imports = imports.into_iter().take(if f == "loads" { 1 } else { 2 });
             for (suffix, import) in imports {
-                let reads = cfg!(target_os = "linux") || !import.is_empty();
-                let sum = if reads {
-                    "sum (rings args.length)"
-                } else {
-                    "1"
-                };
                 let program = format!("{place}_{f}{suffix}");
                 lakefile += &format!(
                     "\n@[default_target]\nlean_exe {program} where\n  root := `Root_{program}\n  {}\n",
@@ -102,7 +97,7 @@ fn package(ws: &Path) -> Result<Vec<String>, String> {
                 write(
                     &ws.join(format!("Root_{program}.lean")),
                     &format!(
-                        "{import}@[extern \"{f}_answer\"] opaque answer : Unit → UInt32\n{SUM}def main (args : List String) : IO Unit := IO.println s!\"{program} {{answer ()}} {{{sum}}}\"\n"
+                        "{import}@[extern \"{f}_answer\"] opaque answer : Unit → UInt32\n{SUM}def main (args : List String) : IO Unit := IO.println s!\"{program} {{answer ()}} {{sum (rings args.length)}}\"\n"
                     ),
                 )?;
                 programs.push(program);

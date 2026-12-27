@@ -134,38 +134,16 @@ pub fn library_setup() {
     });
 }
 
-/// `--slean-shim-objects DIR PREFIX LIB SEARCH FILE...` (spec 035 FR10): see [`main`].
-fn shim_objects(args: &[String]) -> Result<(), String> {
-    let [dir, prefix, lib, search, files @ ..] = args else {
-        return Err("usage: --slean-shim-objects DIR PREFIX LIB SEARCH FILE...".into());
+/// `--slean-library-objects DIR THERE SEARCH` (spec 035 FR50): see [`main`].
+fn library_objects(args: &[String]) -> Result<(), String> {
+    let [dir, there, search] = args else {
+        return Err("usage: --slean-library-objects DIR THERE SEARCH".into());
     };
-    let mut undefined = std::collections::BTreeSet::new();
-    for f in files {
-        undefined.extend(slean_ir::jit::shim::undefined_symbols(
-            std::path::Path::new(f),
-        )?);
-    }
-    let undefined: Vec<String> = undefined.into_iter().collect();
-    let has = slean_ir::exe_link::library_symbols(std::path::Path::new(lib))?;
-    let has = |s: &str| has.contains(s);
-    let search = vec![std::path::PathBuf::from(search)];
-    let Some(name) = slean_ir::jit::shim::shim_name(&undefined, &search, &has, prefix)? else {
-        return Ok(());
-    };
-    let what = format!("the programs {}", files.join(", "));
-    let objs = slean_ir::jit::shim::compile_objects(
-        &undefined,
-        &what,
-        &search,
-        &has,
-        &name,
-        std::path::Path::new(dir),
-        slean_ir::jit::shim::Place::InTheLibrary,
-    )?;
-    let init = slean_ir::name::module_init_fn_name(&name, None, slean_ir::name::IrPhases::All);
-    println!("init {init}");
-    for o in objs {
-        println!("{}", o.display());
+    let there = std::fs::read_to_string(there).map_err(|e| format!("{there}: {e}"))?;
+    let there = there.lines().map(str::to_string).collect();
+    let search = [std::path::PathBuf::from(search)];
+    for object in slean_ir::jit::rest::objects(&there, &search, std::path::Path::new(dir))? {
+        println!("{}", object.display());
     }
     Ok(())
 }
@@ -307,17 +285,15 @@ fn run() -> i32 {
                 .collect();
             return verify_batch::main(&rest);
         }
-        Some("--slean-shim-objects") => {
-            // spec 035 FR10 (`cargo xtask slean`'s linker wrapper): `--slean-shim-objects DIR PREFIX
-            // LIB SEARCH FILE...`, the objects in DIR of the shim of the Lean functions and module
-            // initializers the programs FILE import that the shared library LIB lacks, compiled
-            // from the IR in SEARCH: `init <symbol>` then one object path per line; nothing when
-            // nothing is lacked.
+        Some("--slean-library-objects") => {
+            // spec 035 FR50 (`cargo xtask slean`): `--slean-library-objects DIR THERE SEARCH`, the objects in DIR of what
+            // `libleanshared` lacks in Rust of `Init` and `Std`, compiled from the IR in SEARCH, one path per line. THERE: a file with
+            // the symbols that Rust defines, a line each.
             let rest: Vec<String> = args[2..]
                 .iter()
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
-            return match shim_objects(&rest) {
+            return match library_objects(&rest) {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("slean: {e}");

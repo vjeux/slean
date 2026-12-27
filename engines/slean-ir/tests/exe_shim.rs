@@ -125,7 +125,7 @@ fn closure_calls_use_lean_apply_n_direct() {
         .find(|m| m.name == name)
         .expect("Ap");
     let (objs, _) =
-        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1, None).unwrap();
+        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1, false).unwrap();
     let (_, imported) = object_symbols(&objs[0]);
     assert!(imported.contains("lean_apply_1"), "{imported:?}");
     assert!(!imported.contains("lean_apply_n"), "{imported:?}");
@@ -153,7 +153,7 @@ fn a_shim_takes_only_the_toolchains_modules() {
             &has,
             &name,
             &dir,
-            shim::Place::InTheLibrary,
+            shim::Place::BesideAProgram,
         )
     };
     let why = compile(&users).unwrap_err();
@@ -207,8 +207,7 @@ fn a_shims_name_changes_with_the_ir_it_is_compiled_from() {
 }
 
 /// spec 035 FR10: the shim of a program that has it within it is one of its objects, which has the function that tells slean's library of
-/// it called as the program starts, before any other of the program's, and says which of its constants a program needs that initializes
-/// `Init` and `Std` alone. Each link makes the same bytes.
+/// it called as the program starts, before any other of the program's. Each link makes the same bytes.
 #[test]
 fn a_shim_within_a_program_says_so_as_it_starts() {
     use cranelift_object::object::read::{Object, ObjectSection};
@@ -230,25 +229,57 @@ fn a_shim_within_a_program_says_so_as_it_starts() {
     };
     let ((defined, imported), bytes) = make("one", "l_Lean_Grind_instCommRingUInt8");
     assert!(defined.contains("l_Lean_Grind_instCommRingUInt8"));
-    assert!(imported.contains("slean_note_shim"), "{imported:?}");
+    assert!(imported.contains("slean_note_shim_within"), "{imported:?}");
     let file = cranelift_object::object::File::parse(&*bytes).unwrap();
     let starts = file.section_by_name(".preinit_array").expect("a start");
     assert_eq!((starts.size(), starts.relocations().count()), (8, 1));
     assert!(bytes == make("two", "l_Lean_Grind_instCommRingUInt8").1);
-    let names = |bytes: &[u8]| {
-        use cranelift_object::object::read::ObjectSymbol;
-        let file = cranelift_object::object::File::parse(bytes).unwrap();
-        let names = file
-            .symbols()
-            .filter_map(|s| s.name().ok().map(str::to_string));
-        names.collect::<HashSet<_>>()
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 035 FR10: what Rust lacks of `Init` and `Std` is in an object for each module: the functions, and the constants. Where Rust has the
+/// module's initializers, each constant has its value from the start, and the object initializes nothing. None defines what Rust has.
+#[test]
+fn the_rest_of_a_module_has_nothing_of_rusts() {
+    use cranelift_object::object::read::{Object, ObjectSection, ObjectSymbol};
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let toolchain = slean_base::toolchain::Toolchain::at(&sysroot);
+    slean_ir::abi::load_toolchain(&toolchain).expect("load libleanshared");
+    let dir = std::env::temp_dir().join(format!("slean-rest-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let there = [
+        "runtime_initialize_Init_Conv",
+        "l_Lean_Parser_Tactic_Conv_conv",
+    ];
+    let there = there.map(str::to_string).into_iter().collect();
+    let search = [sysroot.join("lib/lean")];
+    let made = slean_ir::jit::rest::objects(&there, &search, &dir).unwrap();
+    let of = |module: &str| {
+        let file = dir.join(format!("{module}.o"));
+        assert!(made.contains(&file));
+        (object_symbols(&file).0, std::fs::read(&file).unwrap())
     };
-    assert!(names(&bytes).contains("_slean_early_constants"));
-    // (a function, and a constant of `Lean`'s, which `lean_initialize` initializes with the rest)
-    for lacks in ["l_List_reverse___redArg", "l_Lean_Json_json_x7b___x7d"] {
-        let ((defined, _), bytes) = make("other", lacks);
-        assert!(defined.contains(lacks));
-        assert!(!names(&bytes).contains("_slean_early_constants"), "{lacks}");
-    }
+    let (defined, bytes) = of("Init.Conv");
+    assert!(
+        !defined
+            .iter()
+            .any(|s| there.contains(s) || s.contains("initialize_"))
+    );
+    let file = cranelift_object::object::File::parse(&*bytes).unwrap();
+    let conv = "l_Lean_Parser_Tactic_Conv_convSeq";
+    let symbol = file.symbols().find(|s| s.name() == Ok(conv)).expect(conv);
+    let section = file.section_by_index(symbol.section_index().unwrap());
+    assert_eq!(
+        section.unwrap().kind(),
+        cranelift_object::object::SectionKind::Data
+    );
+    let (defined, _) = of("Init.Data.Array.Basic");
+    let whole = [
+        "l_Array_range",
+        "initialize_Init_Data_Array_Basic",
+        "runtime_initialize_Init_Data_Array_Basic",
+        "meta_initialize_Init_Data_Array_Basic",
+    ];
+    assert!(whole.iter().all(|s| defined.contains(*s)));
     let _ = std::fs::remove_dir_all(&dir);
 }

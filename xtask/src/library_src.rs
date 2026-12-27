@@ -430,7 +430,7 @@ fn archives_for_others(toolchain: &Path, out: &Path) -> Result<(), String> {
 }
 
 /// `platform` as Cranelift calls it.
-fn objects_target(platform: Platform) -> &'static str {
+pub(crate) fn objects_target(platform: Platform) -> &'static str {
     match platform {
         // (it has no other name for Windows without Microsoft's compiler)
         Platform::Windows => "x86_64-pc-windows-gnu",

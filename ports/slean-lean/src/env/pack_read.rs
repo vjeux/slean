@@ -1127,8 +1127,7 @@ fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
 
 /// Stock Lean's error for a module file that another version wrote.
 pub(crate) fn made_by_another(path: &Path) -> IoError {
-    let e = Error::Made;
-    crate::env::module_data::user_error(&format!("failed to read file '{}', {e}", path.display()))
+    crate::env::module_data::user_error(&slean_pack::held::made_by_another(path))
 }
 
 /// spec 017 FR73: the error for a module of the search-path directory `dir` that no file this slean reads
@@ -2335,8 +2334,7 @@ pub fn preload_imports(imports: &[Imported], asks: Asks) -> Result<usize, IoErro
 pub(crate) fn in_a_pack(m: &Name) -> Result<Option<(PathBuf, u32)>, IoError> {
     Ok(match find(m)?.1 {
         Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
-        // (its reading says so)
-        Some(Found::Other(own)) => Some((own, 0)),
+        Some(Found::Other(own)) => return Err(made_by_another(&own)),
         Some(Found::Files(_)) | None => None,
     })
 }

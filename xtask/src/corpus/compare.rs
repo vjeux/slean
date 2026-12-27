@@ -381,22 +381,46 @@ impl Verdict {
     }
 }
 
-/// Whether Lake says this line of a package's `lakefile`. It does so on its standard error, which a log has behind everything else (or among it, as
-/// it comes): in no module's messages, whichever module's come last.
-fn is_of_a_lakefile(l: &str) -> bool {
+/// Whether Lake begins with this line to say something of the workspace: of a `lakefile`, of the manifest, of a package's repository, or that there's
+/// nothing to build. It does so on its standard error, which a log has behind everything else (or among it, as it comes): in no module's messages,
+/// whichever module's come last.
+fn is_of_the_workspace(l: &str) -> bool {
+    let said = |mark: &&str| l.strip_prefix(*mark);
+    let lakefile = |s: &str| {
+        s.split_once(':').is_some_and(|(file, _)| {
+            file.ends_with("lakefile.lean") || file.ends_with("lakefile.toml")
+        })
+    };
+    // (`batteries: repository has local changes:`, its directory in the next line; until Lean 4.34.1 `batteries: repository '<dir>' has local changes`)
+    // (and no `A.lean:1:0: repository has local changes`, which a module may say: a package's name has no `:`)
+    let repository = |s: &str| {
+        s.split_once(": repository ")
+            .is_some_and(|(name, s)| !name.contains([' ', ':']) && s.contains("has local changes"))
+    };
     ["warning: ", "error: ", "info: "]
         .iter()
-        .filter_map(|mark| l.strip_prefix(mark)?.split_once(':'))
-        .any(|(file, _)| file.ends_with("lakefile.lean") || file.ends_with("lakefile.toml"))
+        .filter_map(said)
+        .any(|s| {
+            lakefile(s)
+                || repository(s)
+                || s.starts_with("manifest out of date: ")
+                || s.starts_with("no targets specified and no default targets configured")
+        })
 }
 
-/// The lines of a log in which Lake says something of a `lakefile`, sorted.
-fn said_of_lakefiles(log: &NormalizedLog) -> Vec<String> {
-    let lines = log.blocks.iter().flat_map(|b| b.lines());
-    let mut all: Vec<String> = lines
-        .filter(|l| is_of_a_lakefile(l))
-        .map(str::to_string)
-        .collect();
+/// A block's lines: those of its job, and those in which Lake says something of the workspace, each with the indented ones behind it.
+fn split_block(block: &str) -> (Vec<&str>, Vec<&str>) {
+    let mut of_the_workspace = false;
+    block.lines().partition(|l| {
+        of_the_workspace = is_of_the_workspace(l) || of_the_workspace && l.starts_with("  ");
+        !of_the_workspace
+    })
+}
+
+/// The lines of a log in which Lake says something of the workspace, sorted.
+fn said_of_the_workspace(log: &NormalizedLog) -> Vec<String> {
+    let lines = log.blocks.iter().flat_map(|b| split_block(b).1);
+    let mut all: Vec<String> = lines.map(str::to_string).collect();
     all.sort();
     all
 }
@@ -406,7 +430,7 @@ fn said_of_lakefiles(log: &NormalizedLog) -> Vec<String> {
 /// panic's message; none for a block that succeeded without messages (a build step, a fetch, a facet).
 pub fn lean_result(block: &str) -> Option<String> {
     let block = without_backtraces(block);
-    let mut lines = block.lines();
+    let mut lines = split_block(&block).0.into_iter();
     let head = lines.next()?;
     let mark = head.chars().next()?;
     let target = head
@@ -416,8 +440,7 @@ pub fn lean_result(block: &str) -> Option<String> {
         .split_once(' ')
         .map(|(_, t)| t)
         .unwrap_or("");
-    let own = |l: &&str| !l.starts_with("trace: ") && !is_of_a_lakefile(l);
-    let messages: Vec<&str> = lines.filter(own).collect();
+    let messages: Vec<&str> = lines.filter(|l| !l.starts_with("trace: ")).collect();
     if mark == '✔' && messages.is_empty() {
         return None;
     }
@@ -580,10 +603,10 @@ fn lean_results(r: &Side, s: &Side) -> (Verdict, Vec<String>) {
     let (br, bs) = (only(&rr, &sr), only(&sr, &rr));
     let who = ("the reference's Lean reported", "slean's Lean reported");
     problems.extend(one_sided(&br, &bs, who, result_target));
-    let (rl, sl) = (said_of_lakefiles(r.log), said_of_lakefiles(s.log));
+    let (rl, sl) = (said_of_the_workspace(r.log), said_of_the_workspace(s.log));
     if rl != sl {
         problems.push(format!(
-            "Lake says something else of a lakefile: reference {:?}, slean {:?}",
+            "Lake says something else of the workspace: reference {:?}, slean {:?}",
             only(&rl, &sl),
             only(&sl, &rl)
         ));
@@ -1246,11 +1269,10 @@ mod tests {
         assert_eq!(heartbeat_only_blocks(&h1, &h1), 0);
     }
 
-    /// spec 040 FR78: what Lake says of a `lakefile` on its standard error is no message of the module that happened to be built last, and a line that
-    /// one side alone has of it is a difference.
+    /// spec 040 FR78: what Lake says of the workspace on its standard error (a `lakefile`, the manifest, a package's repository, that nothing is to be
+    /// built) is no message of the module that happened to be built last, and a line that one side alone has of it is a difference.
     #[test]
-    fn what_is_said_of_a_lakefile_is_in_no_module() {
-        let said = "warning: <work>/.lake/packages/p/lakefile.lean:274:19: `f` has been deprecated";
+    fn what_is_said_of_the_workspace_is_in_no_module() {
         let built = |first: &str, last: &str, behind: &str| {
             let done = "Build completed successfully (2 jobs).";
             normalize_log(
@@ -1268,24 +1290,60 @@ mod tests {
             };
             compare_lean_results(&side(a), &side(b))
         };
-        let (a, b) = (built("A", "B", said), built("B", "A", said));
-        assert_ne!(a.blocks, b.blocks);
-        assert_eq!(verdict(&a, &b), (Verdict::LeanMatch, vec![]));
-        let (v, p) = verdict(&a, &built("A", "B", ""));
-        assert_eq!(v, Verdict::LeanDiffers);
-        assert!(p[0].contains("lakefile.lean:274:19"), "{p:?}");
-        // (a module's own warning stays the module's)
-        let own = "warning: A.lean:1:0: unused variable `x`";
-        assert_eq!(
-            verdict(&built("A", "B", own), &built("B", "A", own)).0,
-            Verdict::LeanDiffers
-        );
+        for (said, part) in [
+            (
+                "warning: <work>/.lake/packages/p/lakefile.lean:274:19: `f` has been deprecated",
+                "lakefile.lean:274:19",
+            ),
+            (
+                "warning: manifest out of date: git revision of dependency 'mathlib' changed; use `lake update mathlib` to update it",
+                "manifest out of date",
+            ),
+            (
+                "warning: batteries: repository has local changes:\n  <work>/.lake/packages/batteries",
+                "<work>/.lake/packages/batteries",
+            ),
+            (
+                "warning: heights: repository '<work>/.lake/packages/heights' has local changes",
+                "heights: repository",
+            ),
+            (
+                "warning: no targets specified and no default targets configured\n  Note: This will be an error in a future version of Lake.",
+                "Note: This will be",
+            ),
+        ] {
+            let (a, b) = (built("A", "B", said), built("B", "A", said));
+            assert_ne!(a.blocks, b.blocks);
+            assert_eq!(verdict(&a, &b), (Verdict::LeanMatch, vec![]), "{said}");
+            let (v, p) = verdict(&a, &built("A", "B", ""));
+            assert_eq!(v, Verdict::LeanDiffers, "{said}");
+            assert!(p[0].contains(part), "{p:?}");
+        }
+        // (a module's own warning stays the module's, with its indented lines)
+        for own in [
+            "warning: A.lean:1:0: unused variable `x`",
+            "warning: A.lean:1:0: x\n  y",
+            "info: A.lean:1:0: a: repository has local changes",
+            "info: A.lean:1:0: repository has local changes",
+        ] {
+            assert_eq!(
+                verdict(&built("A", "B", own), &built("B", "A", own)).0,
+                Verdict::LeanDiffers,
+                "{own}"
+            );
+            assert_eq!(
+                said_of_the_workspace(&built("A", "B", own)),
+                Vec::<String>::new()
+            );
+        }
         for other in [
             "warning: lakefile.leaner: x",
             "warning: a lakefile.lean",
             "lakefile.lean:1:0: x",
+            "manifest out of date: x",
+            "warning: a b: repository has local changes:",
         ] {
-            assert!(!is_of_a_lakefile(other), "{other}");
+            assert!(!is_of_the_workspace(other), "{other}");
         }
     }
 

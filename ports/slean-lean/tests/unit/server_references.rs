@@ -149,3 +149,187 @@ fn check(i: &lean_types::lean::server::references::Ilean) {
         .collect();
     assert_eq!(decls, ["Lib.A.f", "Lib.A.g"]);
 }
+
+/// spec 043 FR12: which identifiers become one, and which of a class, is as in Lean, for random lists of pairs: long chains, classes that join,
+/// pairs that come again, and classes with several constants, where the order of Lean's hash set says which one. (The proof,
+/// proofs/CombinedIdents.lean, takes Lean's maps as given; this asks official Lean's.)
+#[test]
+fn identifiers_become_one_as_in_lean() {
+    use lean_types::lean::data::lsp::internal::{RefIdent, RefIdentApi, RefIdentView};
+    use slean_lean::server::server::references::classes::Classes;
+    use std::io::Write as _;
+    let Some(stock) = slean_test_env::stock_lean() else {
+        return;
+    };
+    let mut random = slean_base::random::Random::new(20_261_226);
+    let mut lists: Vec<Vec<String>> = Vec::new();
+    for _ in 0..4_000 {
+        let (pairs, names) = (1 + random.below(60_usize), 1 + random.below(40_usize));
+        let constants = random.below(5_u64);
+        let mut last = "v0".to_string();
+        let list = (0..pairs).flat_map(|_| {
+            let mut name = || {
+                let kind = if random.chance(constants, 12) {
+                    'c'
+                } else {
+                    'v'
+                };
+                format!("{kind}{}", random.below(names))
+            };
+            let (a, b) = (name(), name());
+            // (a chain, as each step of a long proof makes one)
+            let a = match a.len() % 2 == 0 {
+                true => std::mem::replace(&mut last, b.clone()),
+                false => a,
+            };
+            [a, b]
+        });
+        lists.push(list.collect());
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/unit");
+    let mut lean = std::process::Command::new(stock.join("bin/lean"))
+        .args(["--run", "server_references_classes.lean"])
+        .current_dir(dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("official Lean runs");
+    let text: String = lists.iter().map(|l| l.join(" ") + "\n").collect();
+    let mut to = lean.stdin.take().unwrap();
+    let writes = slean_base::thread::spawn(move || to.write_all(text.as_bytes()).unwrap());
+    let out = lean.wait_with_output().unwrap();
+    writes.join().unwrap();
+    assert!(out.status.success());
+    let said = String::from_utf8(out.stdout).unwrap();
+    let said: Vec<&str> = said.lines().collect();
+    assert_eq!(said.len(), lists.len());
+    let ident = |name: &String| {
+        let (m, n) = (LString::new("M"), LString::new(name));
+        match name.starts_with('c') {
+            true => RefIdent::r#const(m, n),
+            false => RefIdent::fvar(m, n),
+        }
+    };
+    let (mut other, mut constants) = (0, 0);
+    for (list, said) in lists.iter().zip(said) {
+        let mut classes = Classes::default();
+        for pair in list.chunks(2) {
+            let (a, b) = (
+                classes.number(&ident(&pair[0])),
+                classes.number(&ident(&pair[1])),
+            );
+            classes.join(a, b);
+        }
+        let becomes = |name: &String| {
+            let id = classes.number(&ident(name));
+            let Some(best) = classes.best(id) else {
+                return "-".to_string();
+            };
+            match best.view() {
+                RefIdentView::Const { ident_name, .. } => ident_name.as_str().to_string(),
+                RefIdentView::Fvar { id, .. } => id.as_str().to_string(),
+                _ => unreachable!(),
+            }
+        };
+        let ours: Vec<String> = list.iter().map(becomes).collect();
+        assert_eq!(ours.join(" "), said, "{list:?}");
+        other += ours.iter().filter(|b| *b != "-").count();
+        let several = ours
+            .iter()
+            .zip(list)
+            .filter(|(b, x)| b.starts_with('c') && x.starts_with('c'));
+        constants += several.count();
+    }
+    assert!(
+        other > 20_000 && constants > 2_000,
+        "{other} become another one, {constants} of them constants"
+    );
+}
+
+/// spec 043 FR12, spec 010 FR84: identifiers are told apart by their bytes, as Lean compares strings, also where these are no UTF-8 and two read as
+/// the same text. And what's said of a class holds until another one joins it.
+#[test]
+fn identifiers_that_read_alike_stay_two() {
+    use lean_types::lean::data::lsp::internal::{RefIdent, RefIdentApi};
+    use slean_lean::server::server::references::classes::Classes;
+    let fvar = |id: &[u8]| RefIdent::fvar(LString::new("M"), LString::from_bytes(id));
+    let constant = |id: &str| RefIdent::r#const(LString::new("M"), LString::new(id));
+    let (a, b) = (fvar(b"x\xff"), fvar(b"x\xfe"));
+    assert_eq!(
+        LString::from_bytes(b"x\xff").as_str(),
+        LString::from_bytes(b"x\xfe").as_str()
+    );
+    let mut classes = Classes::default();
+    let [a, b, c, d, v, w] = [a, b, constant("c"), constant("d"), fvar(b"v"), fvar(b"w")]
+        .map(|ident| classes.number(&ident));
+    assert_ne!(a, b);
+    // `c` and `d` mean `v`: Lean's set of the class has them in one order, whatever is asked first.
+    classes.join(c, v);
+    classes.join(d, v);
+    let of = |best: Option<&RefIdent>| best.map(|i| i.as_obj().addr());
+    let all = [c, d, v].map(|x| of(classes.best(x)));
+    assert_eq!(all, [c, d, v].map(|x| of(classes.best(x))));
+    assert_eq!(all.iter().flatten().count(), 2, "one of `c` and `d` stays");
+    // Then `v` means `w`, and `w` the constant `e`, which all of them become.
+    let e = classes.number(&constant("e"));
+    classes.join(v, w);
+    classes.join(w, e);
+    let e_itself = of(classes.best(c));
+    assert_eq!([c, d, v, w].map(|x| of(classes.best(x))), [e_itself; 4]);
+    assert!(e_itself.is_some() && classes.best(e).is_none());
+}
+
+/// spec 043 FR12: a command below an edit counts its variables on from where the edited commands stop now. Those of the commands above are as
+/// they were, and nobody knows what became of those of the edited commands. A number is one of any size (spec 002 FR35).
+#[test]
+fn variables_below_an_edit_have_other_numbers() {
+    use lean_obj::Nat;
+    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use slean_lean::server::server::references::moved::Numbers;
+    let generator = |prefix: &str, idx: &str| {
+        let prefix = Name::str(Name::anonymous(), LString::new(prefix));
+        NameGenerator::mk(prefix, Nat::from_decimal(idx.as_bytes()).unwrap())
+    };
+    let numbers = |of: [&str; 3]| {
+        let of = of.map(|idx| generator("_uniq", idx));
+        Numbers::new(of.each_ref()).unwrap()
+    };
+    let is = |numbers: &Numbers, id: &str, now: Option<&str>| {
+        let said = numbers.now(&LString::new(id));
+        assert_eq!(said.as_ref().map(LString::as_str), now, "{id}");
+    };
+    // The edited commands had the numbers 10 to 19, and have 10 to 24 now.
+    let more = numbers(["10", "20", "25"]);
+    for (id, now) in [
+        ("_uniq.9", Some("_uniq.9")),
+        ("_uniq.10", None),
+        ("_uniq.19", None),
+        ("_uniq.20", Some("_uniq.25")),
+        ("_uniq.123", Some("_uniq.128")),
+        // A theorem's proof that's elaborated beside the rest counts below a number of its command's.
+        ("_uniq.20.3", Some("_uniq.25.3")),
+        ("_uniq.19.20", None),
+        ("_uniq.9.20", Some("_uniq.9.20")),
+        // One that a program named itself.
+        ("mine.20", Some("mine.20")),
+        ("_uniq.x", Some("_uniq.x")),
+        ("_uniq", Some("_uniq")),
+        ("_uniqs.20", Some("_uniqs.20")),
+        (
+            "_uniq.18446744073709551616",
+            Some("_uniq.18446744073709551621"),
+        ),
+    ] {
+        is(&more, id, now);
+    }
+    let fewer = numbers(["10", "20", "10"]);
+    is(&fewer, "_uniq.20", Some("_uniq.10"));
+    is(&fewer, "_uniq.31.7", Some("_uniq.21.7"));
+    // Commands that don't count alike.
+    let [a, b] = ["_uniq", "mine"].map(|prefix| generator(prefix, "10"));
+    assert!(Numbers::new([&a, &a, &b]).is_none() && Numbers::new([&a, &b, &a]).is_none());
+    // One that a program among the edited ones has set back, then or now.
+    let less = generator("_uniq", "9");
+    assert!(Numbers::new([&a, &less, &a]).is_none() && Numbers::new([&a, &a, &less]).is_none());
+}

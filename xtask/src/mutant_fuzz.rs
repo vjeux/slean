@@ -933,27 +933,66 @@ fn again(
 /// How a process of either side ends that finds no memory.
 const OUT_OF_MEMORY: &str = "INTERNAL PANIC: out of memory";
 
-/// An exception that ends slean's process and is known, by the test's file: what it says, which is a line of the reference's messages. Any other
-/// file is not excused, nor any other exception in this one, nor an end in which slean says anything else.
-const KNOWN: &[(&str, &str)] = &[
+/// What slean does otherwise on a test's file and is known.
+enum Known {
+    /// It ends by this exception, which is a line of the reference's messages, and says nothing else.
+    Ends(&'static str),
+    /// It lacks these lines of the reference's, each there once, and says all others as it does.
+    Lacks(&'static [&'static str]),
+    /// It doesn't come to the end of this one mistake in five times the time in which the reference does.
+    Slow(&'static str),
+}
+
+/// What is known, by the test's file. Any other file is not excused, nor anything else that slean does with this one.
+const KNOWN: &[(&str, Known)] = &[
     // Difference-Approved: coordinator, Dec 26 2026. An unexpander whose pattern is broken (`| => …`) runs into `unreachable!`. Lean's shell catches
     // that on its main thread: it prints the messages from before, says so and ends with exit code 1. Here nothing catches it, and those messages are
     // lost (as in 1.19.0). The entry goes with the repair.
-    ("unexpander.lean", "unreachable code"),
+    ("unexpander.lean", Known::Ends("unreachable code")),
+    // Difference-Approved: coordinator, Dec 26 2026. An exponent that's too large is said in a warning, and here it isn't where an instance's
+    // search meets it (as in 1.22.0). Stock Lean finds fault with itself there, on standard error. The entry goes with the repair.
+    (
+        "foldLits.lean",
+        Known::Lacks(&[
+            "foldLits.lean:24:2: warning: exponent 4294967296 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold",
+            "PANIC at Lean.Core.instMonadOptionsCoreM.checkedOptions Lean.CoreM:409:6: `getOptions` called inside a computation recording its dependencies; use `Lean.getRecordedOption` for reads that can influence the result and `getOptionsUnrestricted` for all others",
+        ]),
+    ),
+    // Difference-Approved: coordinator, Dec 26 2026. 2^32 steps in an `#eval`: as a file 18 s where stock Lean takes 13, but in the editor's server
+    // many times that (as in 1.22.0). The entry goes with the repair.
+    (
+        "string_imp.lean",
+        Known::Slow("4294967296 written for 10 at 114"),
+    ),
 ];
 
 /// How the C++ runtime says that nothing caught an exception of Lean's, in front of what it says.
 const UNCAUGHT: &str = "libc++abi: terminating due to uncaught exception of type lean::exception: ";
 
-/// Whether slean ended on `file` by the exception that is [`KNOWN`] of it, which the reference reports, and said nothing else.
-fn is_known(file: &str, reference: &Ran, slean: &Ran) -> bool {
-    KNOWN.iter().any(|(f, says)| {
-        *f == file
-            && reference.0 == End::Code(1)
-            && reference.1.lines().any(|l| l == *says)
-            && slean.0 == End::Crash
-            && slean.1.trim().strip_prefix(UNCAUGHT) == Some(*says)
-    })
+/// Whether slean's answer to the mistake `edit` in `file` differs from the reference's in what is [`KNOWN`] of the file, and in nothing else.
+fn is_known(file: &str, edit: &str, reference: &Ran, slean: &Ran) -> bool {
+    KNOWN
+        .iter()
+        .filter(|(f, _)| *f == file)
+        .any(|(_, known)| match known {
+            Known::Ends(says) => {
+                reference.0 == End::Code(1)
+                    && reference.1.lines().any(|l| l == *says)
+                    && slean.0 == End::Crash
+                    && slean.1.trim().strip_prefix(UNCAUGHT) == Some(*says)
+            }
+            Known::Lacks(lines) => {
+                let once = |line: &&str| reference.1.lines().filter(|l| l == line).count() == 1;
+                let rest = reference.1.lines().filter(|l| !lines.contains(l));
+                matches!(reference.0, End::Code(_))
+                    && reference.0 == slean.0
+                    && lines.iter().all(once)
+                    && rest.eq(slean.1.lines())
+            }
+            Known::Slow(of) => {
+                edit == *of && matches!(reference.0, End::Code(_)) && *slean == never()
+            }
+        })
 }
 
 /// The verdict on a case that `reference` and `slean` run for so long at most. What the reference finishes slean has to finish: with five
@@ -1014,6 +1053,36 @@ struct Case {
     edit: String,
     /// Whether an editor's server is done with the test before the mistake comes.
     waits: bool,
+}
+
+/// Whether something in `text` sleeps, so that what's said may go by who wakes first. (Lean's `task_test_io.lean` has three tasks that sleep one,
+/// two and three milliseconds, and says which was first. Dec 26: beside 170 others stock Lean itself named another one in 5 runs of 200,
+/// and slean in 40.) Such a case is asked again where the two differ, five times in all.
+fn goes_by_the_clock(text: &str) -> bool {
+    ["dbgSleep", "IO.sleep"].iter().any(|s| text.contains(s))
+}
+
+/// `first`, what comparing the two on `text` came to; but where they said something else, both to their end, and it may go by the clock, they're
+/// asked again, up to four times, until they agree. (Nothing excuses a crash of slean's, nor that it doesn't come to an end: one that comes now
+/// and then is one all the same.)
+fn again_by_the_clock(
+    text: &str,
+    first: Verdict,
+    ask: impl Fn() -> Result<Verdict, String>,
+) -> Result<Verdict, String> {
+    let mut answer = first;
+    for _ in 0..4 {
+        let both_ended =
+            matches!(&answer, Verdict::Different { slean, .. } if matches!(slean.0, End::Code(_)));
+        if !both_ended || !goes_by_the_clock(text) {
+            break;
+        }
+        answer = match ask()? {
+            Verdict::Same => Verdict::Varies,
+            other => other,
+        };
+    }
+    Ok(answer)
 }
 
 /// Case `k` of `seed`.
@@ -1124,8 +1193,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             true => side.typed(&dir, &c.file, &[&c.text, &c.mutant, &c.text], c.waits, t),
             false => side.run(&dir, &c.file, t),
         };
-        let verdict = match compare(timeout, |t| says(&sides[0], t), |t| says(&sides[1], t))? {
-            Verdict::Different { reference, slean } if is_known(&c.file, &reference, &slean) => {
+        let ask = || compare(timeout, |t| says(&sides[0], t), |t| says(&sides[1], t));
+        let verdict = match again_by_the_clock(&c.mutant, ask()?, ask)? {
+            Verdict::Different { reference, slean }
+                if is_known(&c.file, &c.edit, &reference, &slean) =>
+            {
                 Verdict::Known
             }
             v => v,
@@ -1160,12 +1232,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             Verdict::Same | Verdict::Different { .. } => continue,
             Verdict::Unfinished => "the reference did not finish it",
             Verdict::Crashed(last) => &format!("the reference crashed: {last}"),
-            Verdict::Varies => "the reference says something else each time",
+            Verdict::Varies => {
+                "the reference says something else each time, or who comes first goes by the clock"
+            }
             Verdict::Heartbeats { only_slean: true } => "only slean comes to a limit of heartbeats",
             Verdict::Heartbeats { .. } => "a limit of heartbeats is reached elsewhere",
-            Verdict::Known => {
-                "slean ends by an exception that the reference reports, which is known of this file"
-            }
+            Verdict::Known => "slean does something else, which is known of this file (`KNOWN`)",
         };
         println!("not compared: case {k}, {}, {}: {why}", c.file, c.edit);
     }
@@ -1354,6 +1426,7 @@ mod tests {
         let reference = says(1, "f.lean:13:49: error: unexpected token\nunreachable code");
         let ended = |what: &str| (End::Crash, format!("{UNCAUGHT}{what}\n"));
         let file = "unexpander.lean";
+        let is_known = |file: &str, a: &Ran, b: &Ran| is_known(file, "a word deleted", a, b);
         assert!(is_known(file, &reference, &ended("unreachable code")));
         assert!(!is_known(
             "coe.lean",
@@ -1379,6 +1452,69 @@ mod tests {
         );
         assert!(!is_known(file, &reference, &panics));
         assert!(differs(told(reference, ended("unreachable code"))));
+    }
+
+    /// spec 040 FR125: a line that slean is known to lack excuses its lack alone: another one that's missing, one that slean has more, another place,
+    /// another end and another file are differences.
+    #[test]
+    fn a_known_lack_excuses_itself_alone() {
+        let file = "foldLits.lean";
+        let lines = KNOWN.iter().find_map(|(f, k)| match k {
+            Known::Lacks(lines) if *f == file => Some(*lines),
+            _ => None,
+        });
+        let [warning, panic] = lines.expect("it's listed") else {
+            panic!("two lines")
+        };
+        let (above, error) = (
+            "foldLits.lean:3:0: warning: a",
+            "foldLits.lean:24:2: error: b",
+        );
+        let all = [above, warning, error, panic];
+        let said = |lines: &[&str]| says(1, &lines.join("\n"));
+        let is = |a: &Ran, b: &Ran| is_known(file, "line 39 deleted", a, b);
+        let (theirs, ours) = (said(&all), said(&[above, error]));
+        assert!(is(&theirs, &ours));
+        for other in [
+            &[above][..],
+            &[error],
+            &[error, above],
+            &[above, error, "more"],
+            &[above, warning, error],
+            &[above, error, panic],
+        ] {
+            assert!(!is(&theirs, &said(other)), "{other:?}");
+        }
+        assert!(!is(&ours, &theirs) && !is(&ours, &ours));
+        assert!(!is(&said(&[above, warning, warning, error, panic]), &ours));
+        assert!(!is(&theirs, &says(0, &ours.1)));
+        assert!(!is(&theirs, &never()) && !is(&(End::Crash, theirs.1.clone()), &ours));
+        assert!(!is_known(
+            "foldLits2.lean",
+            "line 39 deleted",
+            &theirs,
+            &ours
+        ));
+        assert!(differs(told(theirs, ours)));
+    }
+
+    /// spec 040 FR125: a mistake that slean is known not to come to the end of is that one alone, in that file, and only where the reference does.
+    #[test]
+    fn a_known_slow_mistake_excuses_itself_alone() {
+        let (file, edit) = ("string_imp.lean", "4294967296 written for 10 at 114");
+        let done = says(0, "version 1:");
+        assert!(is_known(file, edit, &done, &never()));
+        assert!(!is_known(
+            file,
+            "4294967296 written for 2 at 63",
+            &done,
+            &never()
+        ));
+        assert!(!is_known("string_imp2.lean", edit, &done, &never()));
+        assert!(!is_known(file, edit, &done, &too_much()));
+        assert!(!is_known(file, edit, &done, &says(0, "version 2:")));
+        assert!(!is_known(file, edit, &done, &(End::Crash, String::new())));
+        assert!(!is_known(file, edit, &never(), &never()));
     }
 
     /// spec 040 FR125: a limit of heartbeats that is reached elsewhere is no difference, and what differs above it is one.
@@ -1510,6 +1646,43 @@ mod tests {
     }
 
     const TEXT: &str = "import Lean\n/-! text\nin two lines -/\ntheorem t : 1 = 1 := by\n  rfl\n\ndef f (α : Type) : Nat → Nat\n  | 0 => 12\n  | n + 1 => f α n\n#eval f Nat 3\n";
+
+    /// spec 040 FR125: what goes by who wakes first is asked again; nothing else is.
+    #[test]
+    fn what_sleeps_goes_by_the_clock() {
+        let race = "#eval IO.waitAny [Task.spawn fun _ => dbgSleep 1 fun _ => \"C\"]";
+        assert!(super::goes_by_the_clock(race));
+        assert!(super::goes_by_the_clock("#eval IO.sleep 10"));
+        assert!(!super::goes_by_the_clock("theorem sleep : True := trivial"));
+        let apart = |slean: Ran| Verdict::Different {
+            reference: says(0, "C"),
+            slean,
+        };
+        let asked = std::cell::Cell::new(0);
+        let then = |answers: &'static [bool]| {
+            asked.set(0);
+            let asked = &asked;
+            move || {
+                asked.set(asked.get() + 1);
+                Ok(match answers[asked.get() - 1] {
+                    true => Verdict::Same,
+                    false => apart(says(0, "B")),
+                })
+            }
+        };
+        let again = |text, first, answers| again_by_the_clock(text, first, then(answers)).unwrap();
+        let late = again(race, apart(says(0, "B")), &[false, false, true]);
+        assert_eq!((late, asked.get()), (Verdict::Varies, 3));
+        assert!(differs(again(race, apart(says(0, "B")), &[false; 4])));
+        assert_eq!(asked.get(), 4);
+        // (a crash, or a run without an end, is one however often the next is right; and so is what nothing sleeps in)
+        for ended in [(End::Crash, "x".to_string()), never()] {
+            assert!(differs(again(race, apart(ended), &[true; 4])));
+            assert_eq!(asked.get(), 0);
+        }
+        assert!(differs(again("#eval 1", apart(says(0, "B")), &[true; 4])));
+        assert_eq!(asked.get(), 0);
+    }
 
     /// spec 040 FR125: case `k` of a seed is always the same edit, and each kind of edit is made.
     #[test]

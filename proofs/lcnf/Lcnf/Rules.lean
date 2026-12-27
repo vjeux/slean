@@ -790,7 +790,7 @@ theorem fn_le (fair : Fair P) {r a w} (ta : Takes P r a) (hw : Wants P r w)
     old := fun u hu => ta 0 (fun _ => .none) u hw.self.2.2 (fun _ h => absurd h (Nat.not_lt_zero _)) (app_none.mpr hu)
     mid := fun n as u _ hn r hu => ta n as u hn r hu
     new := ⟨w, hw.self.1, hw.self.2.1⟩
-    few := fun n as _ hn r => (hw.few hn r).imp fun _ e => ⟨e.1, e.2.self.2.1⟩
+    few := fun _ _ _ hn r => (hw.few hn r).imp fun _ e => ⟨e.1, e.2.self.2.1⟩
     all }
 
 /-! ### More of the old side's steps -/

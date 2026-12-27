@@ -20,7 +20,7 @@ def num! (w : String) : IO Num := do
   | _ => throw (.userError s!"no number: {w}")
 
 def op! : String → IO Op
-  | "neg" => return .neg | "add" => return .add | "sub" => return .sub | "mul" => return .mul
+  | "add" => return .add | "sub" => return .sub | "mul" => return .mul
   | "div" => return .div | "mod" => return .mod | "ediv" => return .ediv | "emod" => return .emod
   | w => throw (.userError s!"no operation: {w}")
 
@@ -30,11 +30,6 @@ def digits! : Num → IO (List (BitVec 64))
   | .big false ds => return ds
   | .big true _ => throw (.userError "no digits of one below 0")
 
-/-- `le` and `lt` of two that have room -/
-def comparison (what : String) (a b : Num) : Option Bool := do
-  let (x, y) := (← wide a, ← wide b)
-  return if what == "le" then x.sle y else x.slt y
-
 def main (args : List String) : IO UInt32 := do
   let [file] := args | throw (.userError "usage: tie TRACE")
   let mut (steps, room, wrong) := (0, 0, 0)
@@ -42,12 +37,7 @@ def main (args : List String) : IO UInt32 := do
     if line.isEmpty then continue
     let [what, a, b, said] := line.splitOn "," | throw (.userError s!"what is {line}?")
     let (x, y) := (← num! a, ← num! b)
-    let right ← if what == "le" || what == "lt" then
-        let value : Bool := if what == "le" then x.toInt ≤ y.toInt else x.toInt < y.toInt
-        match comparison what x y with
-        | none => pure (said == "-")
-        | some r => pure (said == toString r && r == value)
-      else if what == "natdiv" || what == "natmod" then do
+    let right ← if what == "natdiv" || what == "natmod" then do
         let op : NatOp := if what == "natdiv" then .div else .mod
         let (x, y) := (← digits! x, ← digits! y)
         match inWideMag op x y with

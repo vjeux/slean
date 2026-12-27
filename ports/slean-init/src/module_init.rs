@@ -23,6 +23,7 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Fold",
             "Init.Data.String.Basic",
             "Init.Data.String.Length",
+            "Init.Data.Nat.Sqrt.Basic",
             "Init.Data.Int.DivMod",
             "Init.Data.Char.Ordinal",
             "Init.Data.String.Extra",
@@ -92,6 +93,7 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Fold",
             "Init.Data.String.Basic",
             "Init.Data.String.Length",
+            "Init.Data.Nat.Sqrt.Basic",
             "Init.Data.Int.DivMod",
             "Init.Data.Char.Ordinal",
             "Init.Data.String.Extra",
@@ -578,6 +580,7 @@ lean_obj::lean_module_init! {
     "Init.Data.Float.Model.Unpacked.Operations" {
         imports [
             "Init.Data.Float.Model.Unpacked.Round",
+            "Init.Data.Nat.Sqrt.Basic",
             "Init.Data.Float.Model.Unpacked.Operations.OfNat",
         ];
     }
@@ -925,6 +928,9 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.MinMax",
             "Init.Omega",
         ];
+    }
+    "Init.Data.Nat.Sqrt.Basic" {
+        imports ["Init.Prelude", "Init.Data.Nat.Log2"];
     }
     "Init.Data.OfScientific" {
         imports ["Init.Prelude", "Init.Data.Float.Float32"];

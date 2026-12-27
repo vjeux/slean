@@ -102,7 +102,7 @@ def here (tb : Tables) (Γ : Known) (s : S) : Option (Yes (Here tb Γ s)) :=
     else match s with
     | .lit _ => some ⟨.lit⟩
     | .erased => some ⟨.erased⟩
-    | .clo d σ ps b => if h : d.bound = σ.bound then some ⟨.clo h⟩ else Option.none
+    | .clo d σ _ _ => if h : d.bound = σ.bound then some ⟨.clo h⟩ else Option.none
     | .const d f as =>
       if h : d.bound = as.bound then
         match hc : tb.ctor[f]? with
@@ -117,7 +117,7 @@ def here (tb : Tables) (Γ : Known) (s : S) : Option (Yes (Here tb Γ s)) :=
             else Option.none
           | Option.none => match as with
             -- the number after one
-            | .cons d' x s .nil => if hf : tb.succ = some f ∧ d'.bound = max s.bound Ss.nil.bound then
+            | .cons d' _ s .nil => if hf : tb.succ = some f ∧ d'.bound = max s.bound Ss.nil.bound then
                 (number tb Γ s).map fun ⟨hn⟩ => ⟨.next h hf.2 hf.1 hn⟩ else Option.none
             | _ => Option.none
       else Option.none
@@ -125,7 +125,7 @@ def here (tb : Tables) (Γ : Known) (s : S) : Option (Yes (Here tb Γ s)) :=
       if h : d.bound = t.bound then
         match ht : (Γ.info t).is with
         | some c => match hc : tb.ctor[c]? with
-          | some (p, k) => if hi : i < k then some ⟨.proj h ht hc hi⟩ else Option.none
+          | some (_, k) => if hi : i < k then some ⟨.proj h ht hc hi⟩ else Option.none
           | Option.none => if hs : tb.succ = some c ∧ i = 0 then some ⟨hs.2 ▸ .pred h ht hs.1⟩ else Option.none
         | Option.none => Option.none
       else Option.none
@@ -198,7 +198,7 @@ def maker (tb : Tables) (Γ : Known) (s : S) : Option { c : Glob // Made tb Γ s
     | .lit (.nat 0) => match hz : tb.zero with
       | some c => some ⟨c, .zero hz⟩
       | Option.none => Option.none
-    | .lit (.nat (n + 1)) => match hz : tb.succ with
+    | .lit (.nat (_ + 1)) => match hz : tb.succ with
       | some c => some ⟨c, .succ hz⟩
       | Option.none => Option.none
     | .const d c as =>

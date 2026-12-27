@@ -118,10 +118,14 @@ fn below_zero(out: &mut String) {
     for a in &numbers {
         let _ = writeln!(
             out,
-            "{}: succ {} log2 {} repr {a} digits {} {a:x} u8 {} u64 {} usize {}",
+            "{}: succ {} log2 {} sqrt {} bits {} repr {a} digits {} {a:x} u8 {} u64 {} usize {}",
             signed(a),
             signed(&n::big_succ(a)),
             n::log2(a),
+            signed(&n::sqrt(a)),
+            [0, 2, 31, 63, 64, 65]
+                .map(|i| n::test_bit(a, &Nat::small(i)).to_string())
+                .join(","),
             a.to_digits(),
             n::uint8_of_big_nat(a),
             n::uint64_of_big_nat(a),

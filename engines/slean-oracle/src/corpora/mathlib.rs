@@ -70,7 +70,9 @@ pub fn prepare_mathlib(ctx: &Ctx) -> Result<(PathBuf, Vec<PathBuf>), String> {
         ));
     }
     let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    Ok((dir, s.split(':').map(PathBuf::from).collect()))
+    let lean_path: Vec<PathBuf> = s.split(':').map(PathBuf::from).collect();
+    crate::modules::holds_none_of_sleans(&lean_path)?;
+    Ok((dir, lean_path))
 }
 
 fn export_mathlib(ctx: &Ctx, dir: &Path, lean_path: &[PathBuf]) -> Result<PathBuf, String> {

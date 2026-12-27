@@ -870,7 +870,7 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
         open,
         Syntax::from_obj(
             package_config_mk_command(
-                Name::cast_ref(c.field(4)),
+                Name::cast_ref(c.field(2)),
                 Name::cast_ref(c.field(3)).clone(),
                 pkg_config,
             )

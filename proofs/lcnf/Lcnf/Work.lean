@@ -78,7 +78,7 @@ def failed (Γ : Known) (a b : S) : M tb Bool := do
   | Option.none => return false
 
 /-- They don't compare, by what's known now. -/
-def fails (Γ : Known) (a b : S) : M tb Unit := modify fun st => { st with no := st.no.insert (a, b) (Γ.index.now, Γ.named tb [a, b]) }
+def fails (Γ : Known) (a b : S) : M tb Unit := modify fun st => { st with no := st.no.insert (a, b) (Γ.index.now, Γ.named [a, b]) }
 
 /-- For something to be tried: what it gives, or nothing. -/
 def attempt {α : Type} (m : M tb α) : M tb (Option α) := do
