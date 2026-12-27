@@ -19,7 +19,8 @@ pub const USAGE: &str = "  lake-tests-check [--toolchain DIR] [--filter TEXT]
       Builds Lean's own tests/elab files that need nothing beside them (3,525) as the modules of one
       package with the slean toolchain's `lake build` (default target/slean-toolchain), and compares what
       it says of each with stock Lean's `lake build` of the same package, kept from run to run. Fails when
-      a module's messages or outcome are not stock's, or when the build does not end (spec 004 FR78).
+      a module's messages or outcome are not stock's, when the build does not end, or when slean makes all the entries at once
+      that imports leave for later, in the middle of a file (spec 004 FR78).
       A test whose own `unsafe` code breaks memory is built after the others, in a process of its own.
       --filter builds only the files whose names hold TEXT.
 ";
@@ -203,6 +204,22 @@ struct Said {
     text: String,
 }
 
+/// How often slean's build of these files makes every array of entries that its imports left for later (spec 017 FR59) at once, at most: for
+/// `stored_traces` alone, on some versions of Lean, whose native code may read any of them. Whatever else a file does at that moment waits for it, some hundred
+/// milliseconds, and most tests don't notice. (Dec 27: on 4.35.0 every file whose program asks for an environment's extensions made them all, a
+/// hundred times in one build. What showed it was Lean's test of an HTTP server, which gives a request 100 ms, and only on a busy machine.)
+const ALL_ENTRIES: usize = 1;
+
+/// The area of slean's log that says so.
+const ENTRIES: &str = "deferred-entries";
+
+/// How often `log`, slean's own of its deferred entries (`SLEAN_LOG=deferred-entries=FILE`), says that all of them were made.
+fn all_entries_made(log: &str) -> usize {
+    let says =
+        |l: &&str| l.contains("slean: all ") && l.contains(" deferred arrays of entries built");
+    log.lines().filter(says).count()
+}
+
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &["toolchain", "filter"])?;
     let root = repo_root();
@@ -264,10 +281,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     clear(&package)?;
     let bin = toolchain.join("bin");
     let log = scratch.join("slean.log");
+    let entries = scratch.join("deferred-entries.log");
+    let _ = std::fs::remove_file(&entries);
     let slean = |target: Option<&str>, log: &Path, limit: u64| {
         build(
             clean_env(Spec::new(bin.join("lake"), &package))
                 .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+                .env("SLEAN_LOG", format!("{ENTRIES}={}", entries.display()))
                 .env("SLEAN_CDN", "0"),
             target,
             &scratch,
@@ -330,8 +350,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             kept.join("first.log").display()
         ));
     }
+    let made = all_entries_made(&std::fs::read_to_string(&entries).unwrap_or_default());
+    if made > ALL_ENTRIES {
+        return Err(format!(
+            "slean made all the entries that its imports leave for later {made} times in this build, where one file at most asks for them \
+             (spec 017 FR59): a test that counts on a moment's time fails by that on a busy machine ({})",
+            entries.display()
+        ));
+    }
     println!(
-        "lake-tests-check: ok: {} modules, every message stock Lean's",
+        "lake-tests-check: ok: {} modules, every message stock Lean's; all deferred entries made {made} time(s)",
         files.len()
     );
     Ok(())
@@ -623,6 +651,22 @@ mod tests {
             Vec::<String>::new()
         );
         assert_eq!(differ(others), ["refused"]);
+    }
+
+    /// spec 004 FR78: a build that makes all deferred entries at once is counted by slean's own log; one module's by themselves aren't.
+    #[test]
+    fn a_build_that_makes_all_entries_at_once_is_counted() {
+        let one = "slean: a module's 12 deferred entries (row 3 of /a/b.slean) built whole\n";
+        let all = "slean: all 214 deferred arrays of entries built\n";
+        assert_eq!(super::all_entries_made(""), 0);
+        assert_eq!(super::all_entries_made(&one.repeat(5)), 0);
+        let log = format!("{all}{one}{all}{}", one.repeat(3));
+        assert_eq!(super::all_entries_made(&log), 2);
+        // (slean's line is still this one, and the check asks for it by a word that slean knows: else it would count none for ever)
+        let knows = |area: &slean_base::env::Entry| area.name == ENTRIES;
+        assert!(slean_base::env::LOG_AREAS.iter().any(knows));
+        let its = include_str!("../../ports/slean-lean/src/env/pack_read.rs");
+        assert!(its.contains("\"slean: all {} deferred arrays of entries built\""));
     }
 
     /// spec 004 FR78: a test that counts on milliseconds gets more of them, on both sides, and one that has changed is looked at
