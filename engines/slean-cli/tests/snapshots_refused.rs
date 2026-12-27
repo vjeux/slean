@@ -178,9 +178,9 @@ fn a_snapshot_that_cannot_be_read_ends_the_run() {
         lean.copy("whole", |_, bytes| Some(bytes));
         assert_eq!(lean.load("whole"), says_one(), "a copy");
     }
-    let link = slean
-        .lean
-        .with_file_name(format!("lean-{}", std::process::id()));
+    // (beside the toolchain, not in it: another check may be looking at that moment whether a file of it is new)
+    let beside = slean.lean.ancestors().nth(3).expect("<toolchain>/bin/lean");
+    let link = beside.join(format!("lean-{}", std::process::id()));
     std::fs::hard_link(&slean.lean, &link).unwrap();
     let end = slean.load("F");
     std::fs::remove_file(&link).unwrap();
