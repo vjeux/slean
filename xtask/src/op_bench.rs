@@ -360,16 +360,15 @@ fn build(
     beside: Beside,
     other: Option<PathBuf>,
     slean: PathBuf,
-    filter: &str,
+    args: &Args,
 ) -> Result<([Build; 2], Vec<Program>), String> {
     let dir = repo_root().join("tests").join("op-bench");
-    let mut stems: Vec<String> = std::fs::read_dir(&dir)
+    let stems: Vec<String> = std::fs::read_dir(&dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?
         .flatten()
         .filter_map(|e| Some(e.file_name().to_str()?.strip_suffix(".lean")?.to_string()))
-        .filter(|s| s.contains(filter))
         .collect();
-    stems.sort();
+    let stems = crate::util::filtered(args, "program of tests/op-bench", stems)?;
     let other = match other {
         Some(untrained) => ("untrained", untrained, true),
         None => ("lean", toolchain_dir()?, false),
@@ -473,8 +472,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             &std::fs::read_to_string(&list_file).unwrap_or_default(),
         )?),
     };
-    let filter = args.value("filter").unwrap_or("");
-    let (builds, programs) = build(&work, beside, untrained, slean, filter)?;
+    let (builds, programs) = build(&work, beside, untrained, slean, &args)?;
     let mut times = BTreeMap::new();
     for _ in 0..rounds.max(1) {
         round(beside, &builds, &programs, None, &mut times)?;
