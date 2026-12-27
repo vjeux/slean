@@ -15,7 +15,7 @@ tested: a step past the end of its room ends the process, and writes nowhere els
 | `product`: `mulMag` with the transform in it | `engines/slean-base/src/mag/mul.rs` `product_into` | `ac9ad095` |
 | `product`: `mulMag` with the transform in it | `engines/slean-base/src/mag/mul.rs` `product` | `608a5a31` |
 | `Choices.code`'s `takes` | `engines/slean-base/src/mag/fft.rs` `takes` | `0c20b083` |
-| `lengthF`, with any `cost` | `engines/slean-base/src/mag/fft.rs` `length` | `a52f9737` |
+| `lengthF`, with any `cost` | `engines/slean-base/src/mag/fft.rs` `length` | `d257a97a` |
 | `lengthFor`, with any `cost` | `engines/slean-base/src/mag/fft.rs` `length_for` | `a3d2d5fb` |
 -/
 
