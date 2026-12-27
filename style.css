@@ -15,17 +15,14 @@ p code{white-space:nowrap}
 :focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 .unseen,.times small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* The name, what it is, and where to go on: one color, links in blue. Orange is for speedups alone. */
-header{--s:min(1rem,5vw);display:grid;grid-template-columns:auto 1fr;column-gap:calc(.75*var(--s));align-items:center;padding-block:1.1rem 1.25rem}
-header img{width:calc(2.5*var(--s));height:auto}
-h1{font-size:calc(3*var(--s));letter-spacing:-.058em;line-height:1;white-space:nowrap}
-h1 small{font-size:1.125rem;font-weight:480;letter-spacing:-.012em;color:var(--soft);margin-left:.35rem}
-header p{grid-column:1/-1}
-.lead{font-size:min(1.45rem,6vw);font-weight:620;line-height:1.24;letter-spacing:-.026em;margin-top:.7rem;text-wrap:balance}
-.lead a{font-weight:inherit}
-header p:last-child{margin-top:.7rem}
+/* The name and the main line. What has to stay on one line is at most as large as the window allows, also where somebody has set a large font. */
+header{--s:min(1rem,5vw);display:grid;grid-template-columns:auto 1fr;column-gap:var(--s);align-items:center;padding-block:.9rem .8rem}
+header img{grid-area:1/1;width:calc(2.6*var(--s));height:auto}
+h1{grid-area:1/2;font-size:calc(3*var(--s));letter-spacing:-.058em;line-height:1;white-space:nowrap}
+h1 strong{font-size:.41em;letter-spacing:-.04em;color:var(--orange);margin-left:.14em}
 .url{font-weight:660;letter-spacing:-.026em;text-decoration:none}
 .url:hover{text-decoration:underline}
+header p{grid-column:1/-1;font-size:clamp(1.1rem,5.7vw,1.45rem);line-height:1.17;font-weight:520;letter-spacing:-.028em;margin-top:.6rem;text-wrap:balance}
 
 /* A row: a name, where it's from, a bar with both times inside, and the speedup */
 article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:.5rem;align-items:baseline;padding-block:.55rem .65rem;border-top:1px solid var(--rule)}
@@ -56,40 +53,42 @@ h2{font-size:1.75rem;letter-spacing:-.034em;margin-bottom:.65rem}
 .line pre{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:.7em .8em;font:600 min(1rem,3.55vw)/1.4 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.005em}
 .line button{border:0;padding:0 .7em;min-width:5em;background:var(--blue);color:#fff;font:690 1rem/1 "Red Hat Text",system-ui,sans-serif;letter-spacing:-.02em;cursor:pointer}
 .line button:hover{text-decoration:underline;text-underline-offset:.16em}
-.versions{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:.3rem;font-size:min(1.6rem,7.8vw);line-height:1.2;font-weight:660;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-/* What others measured: a row as above, with their picture, and their words in place of the bar */
-figure{margin:0}
-figcaption{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:.65rem;align-items:center}
-figcaption img{width:2.75rem;height:2.75rem;border-radius:50%}
-figcaption .times{grid-area:auto}
-blockquote{margin-top:.55rem;text-wrap:pretty}
+.versions{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:.3rem;color:var(--blue);font-size:min(1.6rem,7.8vw);line-height:1.2;font-weight:660;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+p strong{font-weight:700}
+/* What others measured: a row as above with their picture, and their words in place of the bar */
+/* (Side by side where each has room for its row, else one below the other; and the number below the handle where a large font leaves no room beside it.) */
+.others{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:1.6rem 2.5rem}
+figure{margin:0;container-type:inline-size}
+figcaption{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:min(.65rem,2.7vw);align-items:center}
+figcaption img{width:min(2.75rem,11.5vw);height:auto;border-radius:50%}
 figcaption h3{white-space:nowrap}
-.grid>.others>*+*{margin-top:1.6rem}
-.grid>.others>.note{margin-top:.9rem;padding:0}
+figcaption .times{grid-area:auto;font-size:min(1.55rem,6.9vw)}
+@container (max-width:14em){figcaption .times{grid-column:2}}
+blockquote{margin-top:.55rem;text-wrap:pretty}
+.grid>.others>*+*{margin-top:0}
+.grid>.others>.note{grid-column:1/-1;margin-top:-.7rem;padding:0}
 footer .url{display:block;border-top:1px solid var(--rule);padding-block:1.4rem 3rem;font-size:min(1.5rem,7.5vw)}
 
 /* From a tablet on: the speedup stands to the right of its bar. */
 @media (min-width:37.5em){
 main,footer{padding-inline:3.5vw}
-header{--s:1.7rem;padding-block:1.75rem 1.9rem}
-h1 small,header p{font-size:1.3rem}
-.lead{font-size:clamp(1.8rem,4.2vw,2.3rem);margin-top:1rem}
-header p:last-child{margin-top:1rem}
+header{grid-template-columns:auto auto 1fr;column-gap:1.25rem;padding-block:1.75rem 1.5rem}
+header img{width:auto;height:clamp(5rem,14vw,8rem)}
+h1{font-size:clamp(3.4rem,8.8vw,5.6rem)}
+header p{grid-area:1/3;font-size:clamp(1.35rem,3.5vw,2.1rem);margin:0;text-align:right}
 article{grid-template-columns:76% 1fr;padding-block:1rem 1.15rem}
-.others{display:grid;grid-template-columns:1fr 1fr;gap:.5rem 2.5rem}
-.others>.note{grid-column:1/-1}
-.grid>.others>*+*{margin-top:0}
-figcaption img{width:3.5rem;height:3.5rem}
-figcaption .times{font-size:clamp(1.6rem,3.6vw,2.2rem)}
-figcaption .times small{position:absolute;clip-path:inset(50%)}
-figcaption h3{font-size:1.4rem}
-figcaption p{font-size:1.05rem}
 .note{font-size:clamp(.875rem,2.5vw,1rem);padding-bottom:1.4rem}
+figcaption img{width:3.5rem}
 h3{font-size:clamp(1.4rem,3.1vw,2rem)}
 article p{grid-area:2/1;font-size:clamp(1rem,2vw,1.3rem)}
 .bar{grid-area:3/1;height:2.6rem;margin-top:.55rem;font-size:clamp(1rem,2.2vw,1.4rem)}
 .times{grid-area:1/2/4/3;align-self:end;text-align:right;font-size:clamp(2.7rem,6.4vw,4.3rem)}
 .times small{position:static;display:block;width:auto;height:auto;clip-path:none;margin-top:.3rem;font-size:clamp(1.05rem,2.2vw,1.4rem);font-weight:560;letter-spacing:-.02em;line-height:2.6rem;color:var(--ink)}
+figcaption h3{font-size:1em}
+figcaption p{font-size:clamp(.875rem,2.5vw,1rem)}
+figcaption .times{grid-area:auto;align-self:center;font-size:clamp(1.5rem,20cqi - 2.9rem,2.2rem)}
+@container (max-width:14em){figcaption .times{grid-column:2;text-align:left}}
+figcaption .times small{position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 main>section{padding-block:2rem 2.4rem}
 h2{font-size:2.25rem}
 .grid>div{font-size:1.3rem}
@@ -103,17 +102,13 @@ footer .url{font-size:2rem;padding-block:1.8rem 4rem}
 main,footer{--u:calc(min(100vw,100rem,182svh)/1600);padding-inline:calc(min(100vw,100rem)*.035)}
 .grid{display:grid;grid-template-columns:minmax(0,31fr) minmax(0,65fr);column-gap:4%}
 .top{padding-block:calc(22*var(--u)) calc(14*var(--u))}
-header{--s:calc(34*var(--u));align-content:start;padding:0}
-header img{width:calc(76*var(--u))}
-h1{font-size:calc(108*var(--u))}
-h1 small,header p{font-size:max(1.05rem,25*var(--u))}
-.lead{font-size:calc(36*var(--u));line-height:1.24;margin-top:calc(30*var(--u))}
-.lead+.lead{margin-top:calc(16*var(--u))}
-header p:last-child{margin-top:calc(26*var(--u))}
-figcaption .times{font-size:calc(40*var(--u))}
-article{grid-template-columns:74.5% 1fr;column-gap:0;align-content:center;min-height:min(187*var(--u),17svh);padding-block:0}
+header{display:flex;flex-direction:column;align-items:flex-start;padding:0}
+h1{font-size:calc(118*var(--u));align-self:auto;margin-left:-.02em}
+header p{font-size:calc(34*var(--u));margin-top:calc(28*var(--u));text-align:left}
+header img{flex:1 1 0;min-height:0;width:100%;object-fit:contain;object-position:0 100%;margin-block:calc(34*var(--u)) calc(24*var(--u))}
+article{grid-template-columns:74.5% 1fr;column-gap:0;align-content:center;min-height:min(187*var(--u),17.7svh);padding-block:0}
 article:first-of-type{border:0}
-.note{font-size:max(.95rem,20*var(--u));padding:calc(4*var(--u)) 0 calc(16*var(--u))}
+.note{font-size:max(.95rem,20*var(--u));padding:calc(4*var(--u)) 0 calc(10*var(--u))}
 h3{font-size:calc(36*var(--u))}
 article p{font-size:max(.95rem,23*var(--u));margin-top:calc(2*var(--u))}
 .bar{height:calc(52*var(--u));margin-top:calc(11*var(--u));font-size:max(1rem,25*var(--u))}
@@ -124,5 +119,5 @@ main>section{padding-block:clamp(1.6rem,3.4svh,3rem)}
 h2{font-size:clamp(1.9rem,2.9vw,2.9rem);margin:0}
 footer .url{font-size:clamp(1.9rem,2.9vw,2.9rem)}
 .versions{justify-content:flex-start;font-size:min(2.2vw,2.2rem)}
-.versions li+li::before{content:"·";color:var(--soft);margin-inline:.5em}
+.versions li+li::before{content:"·";color:var(--orange);font-weight:730;margin-inline:.5em}
 }
