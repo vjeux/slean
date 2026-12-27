@@ -867,3 +867,54 @@ fn platform_version_and_io_error_entries_answer() {
         }
     }
 }
+
+/// spec 017 FR72: an array that an import left empty until somebody reads it is copied with its elements, by each function that copies
+/// objects whatever they are; an empty array that waits for nothing stays empty, and nobody is asked about it.
+#[test]
+fn an_array_that_waits_is_copied_with_its_elements() {
+    use slean_rt_core::sharecommon::lean_sharecommon_quick;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static ASKED: AtomicUsize = AtomicUsize::new(0);
+    slean_rt_core::object::set_entries_of(|addr| {
+        ASKED.fetch_add(1, Ordering::SeqCst);
+        let a = addr as *mut lean_object;
+        // SAFETY: the array of `waits`, whose two slots nobody reads before its size says that they're there.
+        unsafe {
+            for (i, n) in [7, 8].into_iter().enumerate() {
+                *lean_array_cptr(a).add(i) = lean_box(n);
+            }
+            (*lean_to_array(a)).m_size = 2;
+        }
+    });
+    // SAFETY: a fresh array, which is never freed.
+    let waits = || unsafe {
+        let a = lean_alloc_array(0, 2);
+        slean_rt_core::object::lean_mark_persistent(a);
+        a
+    };
+    // SAFETY: each borrows the live object that it's given; the second gives the copy as an `IO` result.
+    let shared = |o: *mut lean_object| unsafe { lean_sharecommon_quick(o) };
+    let deep = |o: *mut lean_object| unsafe {
+        let done = deep_copy(o);
+        let c = lean_io_result_get_value(done);
+        lean_inc(c);
+        lean_dec(done);
+        c
+    };
+    for (i, copy) in [&shared as &dyn Fn(_) -> _, &deep].into_iter().enumerate() {
+        // SAFETY: a pair of the two arrays; the copy is owned, and what it was made of is borrowed.
+        unsafe {
+            let o = lean_alloc_ctor(0, 2, 0);
+            lean_ctor_set(o, 0, waits());
+            lean_ctor_set(o, 1, lean_mk_empty_array());
+            let c = copy(o);
+            let (its, other) = (lean_ctor_get(c, 0), lean_ctor_get(c, 1));
+            assert_eq!((lean_array_size(its), lean_array_size(other)), (2, 0));
+            assert_eq!(lean_array_get_core(its, 1), lean_box(8));
+            assert_eq!(lean_array_size(lean_ctor_get(o, 0)), 2);
+            assert_eq!(ASKED.load(Ordering::SeqCst), i + 1);
+            lean_dec(c);
+            lean_dec(o);
+        }
+    }
+}
