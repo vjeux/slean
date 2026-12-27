@@ -13,7 +13,7 @@ use crate::tactic::elab::tactic::elab_term::{
 use crate::tactic::elab::tactic::location::{match_opt_location, with_location};
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Value};
@@ -37,10 +37,6 @@ pub fn init() {
             }),
     );
     NAME_CHANGE.set(names::simple("change"));
-}
-
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
 }
 
 /// The error a failed `elabChange` reports, given the pattern and target with their differences

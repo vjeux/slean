@@ -262,6 +262,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn env(&self) -> Environment {
         self.inner().env()
     }
+    #[inline]
     fn with_env_ref<R>(&self, f: impl FnOnce(&Environment) -> R) -> R {
         use crate::core::rt::core_m::CoreOps;
         self.inner().with_env_ref(f)
@@ -287,12 +288,14 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn mctx(&self) -> MetavarContext {
         self.with_state(|s| s.mctx().clone())
     }
+    #[inline]
     fn with_mctx_ref<R>(&self, f: impl FnOnce(&MetavarContext) -> R) -> R {
         self.with_state(|s| f(s.mctx()))
     }
     fn set_mctx(&mut self, mctx: MetavarContext) {
         self.state().update(|s| s.with_mctx(mctx));
     }
+    #[inline]
     fn modify_mctx(&mut self, f: impl FnOnce(MetavarContext) -> MetavarContext) {
         // `modify fun s => { s with mctx := f s.mctx }`: the context moved out of the state (field
         // 0), so that `f` updates it in place when nothing else holds it (spec 023 FR20).
@@ -306,13 +309,16 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             lean_types::lean::meta::basic::State::from_obj(o)
         });
     }
+    #[inline]
     fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
         self.with_ctx(ctx, f)
     }
+    #[inline]
     fn with_lctx<R>(&mut self, lctx: LocalContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
         let ctx = crate::core::rt::core_m::copy_of(self.ctx()).with_lctx(lctx);
         self.with_ctx(&ctx, f)
     }
+    #[inline]
     fn with_local_context<R>(
         &mut self,
         lctx: LocalContext,
@@ -324,6 +330,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             .with_local_instances(local_insts);
         self.with_ctx(&ctx, f)
     }
+    #[inline]
     fn with_transparency<R>(
         &mut self,
         mode: TransparencyMode,
@@ -346,9 +353,11 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             f,
         )
     }
+    #[inline]
     fn with_reducible<R>(&mut self, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
         self.with_transparency(TRANSPARENCY_REDUCIBLE, f)
     }
+    #[inline]
     fn with_inc_rec_depth<R>(
         &mut self,
         f: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
@@ -367,6 +376,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn check_system(&mut self, module: &str) -> MetaResult<()> {
         self.inner_mut().check_system(module)
     }
+    #[inline]
     fn with_mctx<R>(&mut self, mctx: MetavarContext, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
         let saved = self.mctx();
         self.set_mctx(mctx);
@@ -374,6 +384,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         self.set_mctx(saved);
         r
     }
+    #[inline]
     fn with_new_mctx_depth<R>(
         &mut self,
         allow_level_assignments: bool,
@@ -476,6 +487,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn get_mvar_decl(&mut self, id: &MVarId) -> MetaResult<MetavarDecl> {
         crate::meta::meta_basic::mvar_id_get_decl(&mut self.reborrow(), id)
     }
+    #[inline]
     fn with_mvar_context<R>(
         &mut self,
         id: &MVarId,
@@ -531,6 +543,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             _ => Ok(LOption::None),
         }
     }
+    #[inline]
     fn with_new_local_instance<R>(
         &mut self,
         class_name: Name,
@@ -548,6 +561,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         let ctx = crate::core::rt::core_m::copy_of(self.ctx()).with_local_instances(insts);
         self.with_ctx(&ctx, k)
     }
+    #[inline]
     fn with_new_local_instances<R>(
         &mut self,
         fvars: &[Expr],
@@ -570,6 +584,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
                 .with_new_local_instance(c, fvar, |m| m.with_new_local_instances(fvars, i + 1, k)),
         }
     }
+    #[inline]
     fn forall_telescope_aux_aux<R>(
         &mut self,
         reducing: bool,
@@ -588,6 +603,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         let lctx = self.lctx().clone();
         t.process(&mut self.reborrow(), lctx, Vec::new(), 0, ty, Box::new(k))
     }
+    #[inline]
     fn forall_telescope_reducing_aux<R>(
         &mut self,
         ty: Expr,
@@ -610,6 +626,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             k(&mut self.reborrow(), &[], ty)
         }
     }
+    #[inline]
     fn forall_telescope_reducing<R>(
         &mut self,
         ty: Expr,
@@ -619,6 +636,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     ) -> MetaResult<R> {
         self.forall_telescope_reducing_aux(ty, None::<Cut>, cleanup, whnf_type, k)
     }
+    #[inline]
     fn forall_telescope<R>(
         &mut self,
         ty: Expr,
@@ -650,6 +668,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
     fn is_class(&mut self, ty: Expr) -> MetaResult<Option<Name>> {
         try_catch(self, |m| m.is_class_imp(ty), |_, _| Ok(None))
     }
+    #[inline]
     fn with_local_decl<R>(
         &mut self,
         n: Name,
@@ -672,6 +691,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             None => k(m, fvar),
         })
     }
+    #[inline]
     fn with_let_decl<R>(
         &mut self,
         n: Name,
@@ -697,6 +717,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             None => k(m, fvar),
         })
     }
+    #[inline]
     fn with_local_instances<R>(
         &mut self,
         decls: &[LocalDecl],
@@ -722,6 +743,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         let ctx = crate::core::rt::core_m::copy_of(self.ctx()).with_local_instances(insts);
         self.with_ctx(&ctx, k)
     }
+    #[inline]
     fn with_existing_local_decls<R>(
         &mut self,
         decls: &[LocalDecl],

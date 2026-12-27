@@ -53,12 +53,15 @@ impl<'a> SimpOps<'a> for SimpM<'a> {
     fn meta_m(&mut self) -> &mut MetaM<'a> {
         self.inner_mut().inner_mut()
     }
+    #[inline]
     fn with_simp_state<R>(&self, f: impl FnOnce(&State) -> R) -> R {
         self.inner().with_state(f)
     }
+    #[inline]
     fn modify_simp_state(&mut self, f: impl FnOnce(State) -> State) {
         self.inner_mut().state().update(f)
     }
+    #[inline]
     fn with_simp_ctx<R>(&mut self, ctx: &Context, f: impl FnOnce(&mut SimpM<'_>) -> R) -> R {
         use lean_obj::monad::MonadHandle;
         let methods = self.ctx();
@@ -66,11 +69,13 @@ impl<'a> SimpOps<'a> for SimpM<'a> {
         let mut m = lean_obj::monad::ReaderLayer::new(methods, layer.reborrow());
         f(&mut m)
     }
+    #[inline]
     fn with_methods<R>(&mut self, methods: &Methods, f: impl FnOnce(&mut SimpM<'_>) -> R) -> R {
         use lean_obj::monad::MonadHandle;
         let mut m = lean_obj::monad::ReaderLayer::new(methods, self.inner_mut().reborrow());
         f(&mut m)
     }
+    #[inline]
     fn with_inc_rec_depth<T>(
         &mut self,
         f: impl FnOnce(&mut SimpM<'_>) -> MetaResult<T>,
@@ -80,6 +85,7 @@ impl<'a> SimpOps<'a> for SimpM<'a> {
             self.map_inner(|sl| sl.map_inner(|meta| meta.map_inner(|core| core.rebind(&new_ctx))));
         f(&mut m)
     }
+    #[inline]
     fn with_new_mctx_depth<T>(
         &mut self,
         allow_level_assignments: bool,

@@ -6,7 +6,7 @@
 //! frontend (slean-sym) is called directly. Safe code over lean-types handles; C entries from
 //! the generated exports (`ports.txt`).
 
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -73,10 +73,6 @@ fn initial_state(target: Target) -> PreProcessState {
 
 fn core<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut CoreM<'b> {
     t.inner_mut().inner_mut().inner_mut()
-}
-
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
 }
 
 /// `ensureBvDecide`: an error unless `Std.Tactic.BVDecide` is imported.

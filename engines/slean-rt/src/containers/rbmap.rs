@@ -272,6 +272,7 @@ pub trait RBMapExt<K: Value, V: Value>: Sized {
     /// `m.find? k`.
     fn find(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&V>;
     /// `m.contains k`.
+    #[inline]
     fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool {
         self.find(cmp, k).is_some()
     }
@@ -297,6 +298,7 @@ impl<K: Value, V: Value> RBMapExt<K, V> for RBNode<K, V> {
     fn empty() -> Self {
         Self::from_obj(leaf())
     }
+    #[inline]
     fn find(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&V> {
         let mut t = self.obj();
         while !is_leaf(t) {
@@ -309,15 +311,18 @@ impl<K: Value, V: Value> RBMapExt<K, V> for RBNode<K, V> {
         }
         None
     }
+    #[inline]
     fn insert(self, cmp: impl Fn(&K, &K) -> Ordering, k: K, v: V) -> Self {
         let t = self.into_obj();
         let red = is_red(&t);
         let t = ins(&cmp, t, k.into_obj(), v.into_obj());
         Self::from_obj(if red { set_color(t, BLACK) } else { t })
     }
+    #[inline]
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self {
         Self::from_obj(set_color(del(&cmp, k, self.into_obj()), BLACK))
     }
+    #[inline]
     fn fold<A>(&self, init: A, mut f: impl FnMut(A, &K, &V) -> A) -> A {
         fold_node(self.obj(), init, &mut f)
     }

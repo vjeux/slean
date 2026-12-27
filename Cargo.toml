@@ -82,19 +82,41 @@ debug = 0
 [profile.dev.build-override]
 opt-level = 3
 
-# A build for a look while working (`cargo xtask slean`, spec 004 FR18, DEC-5): no
-# cross-crate LTO and no debug info; 256 codegen units and incremental compilation, so a one-crate
-# change recompiles that crate's changed codegen units (1m20s instead of 6m11s for slean-elab,
-# Dec 11), with thin LTO across a crate's own units (`lto = false`), which keeps most of the
-# inlining (startup 0.573 G instructions against 0.638 G without it; 0.534 G for the old profile).
-# The full check's toolchain, and any number cited, is `release`'s (`cargo xtask slean --lto`).
+# A build for a look while working (`cargo xtask slean`, spec 004 FR18, DEC-5): no debug info, and an edit has the code units that
+# it changes compiled anew and no other. So there's no LTO, not even thin LTO across a crate's own units, which is what `false` would
+# say here: one changed unit then had nearly all of slean-lean's optimized again, 90 s after every edit. The full check's toolchain, and
+# any number cited, is `release`'s (`cargo xtask slean --lto`).
 [profile.gate]
 inherits = "release"
-lto = false
+lto = "off"
 debug = 0
 codegen-units = 256
 incremental = true
 panic = "unwind"
+
+[profile.gate.package]
+# (a unit for each module: put together to 256, an edit has its neighbours compiled, too)
+slean-lean = { codegen-units = 4096 }
+# What `lean` spends its time in and an edit of slean-lean's doesn't touch: one unit each, which keeps what they inline.
+lean-obj = { codegen-units = 1, incremental = false }
+slean-base = { codegen-units = 1, incremental = false }
+slean-cadical = { codegen-units = 1, incremental = false }
+slean-ir = { codegen-units = 1, incremental = false }
+slean-kernel = { codegen-units = 1, incremental = false }
+slean-kernel-lean = { codegen-units = 1, incremental = false }
+slean-leanobj = { codegen-units = 1, incremental = false }
+slean-meta-arena = { codegen-units = 1, incremental = false }
+slean-olean = { codegen-units = 1, incremental = false }
+slean-olean-abi = { codegen-units = 1, incremental = false }
+slean-os = { codegen-units = 1, incremental = false }
+slean-pack = { codegen-units = 1, incremental = false }
+slean-pages = { codegen-units = 1, incremental = false }
+slean-record = { codegen-units = 1, incremental = false }
+slean-rt = { codegen-units = 1, incremental = false }
+slean-rt-core = { codegen-units = 1, incremental = false }
+slean-sat = { codegen-units = 1, incremental = false }
+slean-sat-lean = { codegen-units = 1, incremental = false }
+slean-term = { codegen-units = 1, incremental = false }
 
 # The xtask tools (`cargo xtask`, .cargo/config.toml): optimized (the oracle parses
 # multi-gigabyte exports and runs thousands of processes) but without LTO or debug info, so an edit

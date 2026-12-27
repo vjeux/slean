@@ -72,6 +72,7 @@ impl ConstMapExt for KernelConstants {
         crate::containers::smap::SMapExt::contains(self, n)
     }
 
+    #[inline]
     fn fold<S>(&self, init: S, mut f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S {
         crate::containers::smap::SMapExt::fold(self, init, |s, n, c| f(s, n, c))
     }
