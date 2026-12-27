@@ -81,8 +81,15 @@ pub fn plugin_from_json_q(data: Json) -> Except<LString, Plugin> {
 }
 /// `ModuleSetup.load path`: the JSON file parsed as a `ModuleSetup`.
 pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
+    module_setup_load_as_read(path).map(|(setup, _)| setup)
+}
+
+/// [`module_setup_load`], and the text that was read.
+pub(crate) fn module_setup_load_as_read(
+    path: &FilePath,
+) -> Result<(ModuleSetup, LString), IoError> {
     let contents = slean_init::system::init::system::io::read_file(path)?;
-    let parsed = crate::data::data::json_parse::parse(contents);
+    let parsed = crate::data::data::json_parse::parse(contents.clone());
     let r = match parsed.view() {
         lean_types::init::prelude::ExceptView::Ok { a0 } => {
             ::lean_types::lean::setup::lean_inst_from_json_module_setup_from_json::<
@@ -93,7 +100,7 @@ pub fn module_setup_load(path: &FilePath) -> Result<ModuleSetup, IoError> {
         _ => unreachable!(),
     };
     match r.view() {
-        lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
+        lean_types::init::prelude::ExceptView::Ok { a0 } => Ok((a0.clone(), contents)),
         lean_types::init::prelude::ExceptView::Error { a0 } => {
             Err(IoError::user_error(LString::new(&format!(
                 "failed to load header from {}: {}",

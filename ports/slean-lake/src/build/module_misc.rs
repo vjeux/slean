@@ -40,6 +40,10 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
         // spec 017 FR46: `leanir`'s files, of a module whose code generation is postponed
         // (`module_imports::native_artifacts_in`): its `.slean` has no IR.
         let postponed = || {
+            // (of its own pack the parts are asked and no hash, which a trace would name: `--rehash` may write others there)
+            if let slean_pack::held::Held::Own(own) = &held {
+                return is_module && crate::build::module_imports::code_apart(own);
+            }
             let parts = crate::build::native_slean::part_hashes(&m, &held, true);
             is_module && parts.is_ok_and(|p| !p.contains_key(&Part::IrSig))
         };

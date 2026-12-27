@@ -599,19 +599,19 @@ lean_obj::import! {
     fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
 }
 
-/// The module setup `setup` written to `file`, as `lean` and `leanir` read it.
+/// The module setup `setup` written to `file`, as `lean` and `leanir` read it: what was written.
 pub(crate) fn write_setup(
     file: &FilePath,
     setup: &Obj,
     for_a_pack: bool,
-) -> Result<(), lean_types::init::system::io_error::Error> {
+) -> Result<LString, lean_types::init::system::io_error::Error> {
     let json = module_setup_to_json(setup.clone());
     let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
     let text = match for_a_pack {
         true => LString::new(&slean_base::made::signed(text.as_str())),
         false => text,
     };
-    slean_init::system::init::system::io::write_file(file, &text).map(|_| ())
+    slean_init::system::init::system::io::write_file(file, &text).map(|_| text)
 }
 
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
@@ -632,6 +632,24 @@ pub fn compile_lean_module(
     lean_path: List<FilePath>,
     lean: FilePath,
     leanir: FilePath,
+    log: Obj,
+) -> Obj {
+    let of = (lean_file, rel_lean_file, setup, setup_file, arts);
+    compile_lean_module_at(of, lean_args, (lean_path, lean, leanir), None, log)
+}
+
+/// [`compile_lean_module`]; spec 017 FR88: a module's pack is written as `making` says, if that's given, and the caller puts it in place.
+pub(crate) fn compile_lean_module_at(
+    (lean_file, rel_lean_file, setup, setup_file, arts): (
+        FilePath,
+        FilePath,
+        lean_types::lean::setup::ModuleSetup,
+        FilePath,
+        lean_types::lean::setup::ModuleArtifacts,
+    ),
+    lean_args: LArray<LString>,
+    (lean_path, lean, leanir): (List<FilePath>, FilePath, FilePath),
+    making: Option<&crate::build::native_slean::Making>,
     log: Obj,
 ) -> Obj {
     run(log, |log| {
@@ -696,7 +714,10 @@ pub fn compile_lean_module(
         create_parent_dirs(log, &setup_file)?;
         // (a run for the C alone, too, whose module may be in a pack: the module stays slean's)
         let signed = native || (art(1).is_none() && crate::build::native_slean::enabled());
-        log.io(write_setup(&setup_file, setup.as_obj(), signed))?;
+        let wrote = log.io(write_setup(&setup_file, setup.as_obj(), signed))?;
+        if let Some(making) = making {
+            making.has_setup(wrote.as_str());
+        }
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());
@@ -704,6 +725,9 @@ pub fn compile_lean_module(
             let mut env = vec![("LEAN_PATH", search_path_string(&lean_path))];
             if native {
                 env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
+            }
+            if let Some(at) = making.and_then(|making| making.made.to_str()) {
+                env.push((slean_base::env::SLEAN_INTERNAL_MADE_AT.name, at.into()));
             }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
@@ -790,6 +814,13 @@ pub fn compile_lean_module(
             }
             // v4.33.1 runs `leanir` here (from v4.35.0, `compileLeanIR` does).
             if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
+                // (it finds the module by its name)
+                if let Some(making) = making {
+                    let own = making.own.display().to_string();
+                    making
+                        .is_seen()
+                        .map_err(|e| log.error(&format!("{own}: {e}")))?;
+                }
                 create_parent_dirs(log, &ir_file)?;
                 create_parent_dirs(log, &c_file)?;
                 let ir_args = spawn(

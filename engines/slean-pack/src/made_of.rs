@@ -1,0 +1,202 @@
+//! spec 017 FR88: what a module's `lean` made it of, told to the Lake that runs it, in a file beside the module's new pack: the text of
+//! its source, its setup file, and the packs that it imported. Another `lake build`, or an editor, may put others in their places at any
+//! time.
+
+use crate::raw::Key;
+use slean_base::hash::Digest;
+use std::path::{Path, PathBuf};
+
+/// What stands for a pack's path in the list: a package has thousands of modules, and each says all that it read.
+pub type Place = [u8; 16];
+
+/// What stands for the module whose pack is at `path`, however its parts are separated (a package may say `lib/lean/`). An importer that's
+/// told of its `.olean` files, and finds the pack in their place, says their path. (Its code may be in packs of its own beside it, which
+/// `leanir` writes: each of these has its own place.)
+pub fn place(path: &Path) -> Place {
+    use slean_base::part::Part;
+    let text = path.to_string_lossy();
+    let module = match Part::split(&text) {
+        Some((module, part)) if !Part::CODE.contains(&part) => module,
+        _ => &*text,
+    };
+    let parts: PathBuf = Path::new(module).components().collect();
+    let digest = slean_base::hash::digest(parts.as_os_str().as_encoded_bytes());
+    *digest.first_chunk().expect("a digest is longer")
+}
+
+/// The files that `lean` was given, as it read them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Given {
+    /// Lake's hash of the source's text ([`text_hash`]).
+    pub source: u64,
+    /// The digest of the setup file.
+    pub setup: Digest,
+}
+
+/// Lake's hash of the text of a file (`Hash.ofText`).
+pub fn text_hash(text: &str) -> u64 {
+    crate::records::lake_hash(text.replace("\r\n", "\n").as_bytes())
+}
+
+/// What a module was made of.
+pub struct MadeOf {
+    pub given: Given,
+    /// Each pack that was imported: what stands for its path, and its content id.
+    pub packs: Vec<(Place, [u8; 32])>,
+}
+
+/// The ending of the file that says it, in the place of the pack's `.part`.
+const OF: &str = ".of";
+
+/// Where that's said of the pack `made`, a name that `slean_base::replace::beside` gave: as long as that one.
+pub fn beside(made: &Path) -> PathBuf {
+    made.with_extension(&OF[1..])
+}
+
+/// Says of the pack `made` that its module is made of `given`, and has imported `packs`, each by its path and which it is.
+pub fn write<'a>(
+    made: &Path,
+    given: Given,
+    packs: impl Iterator<Item = (&'a str, Key)>,
+) -> std::io::Result<()> {
+    let mut all = given.source.to_le_bytes().to_vec();
+    all.extend(given.setup);
+    // (a pack has several regions, a package's one for each of its modules)
+    let mut seen = slean_base::hash::table::FxHashSet::default();
+    for (path, key) in packs.filter(|(_, key)| seen.insert(*key)) {
+        all.extend(place(path.as_ref()));
+        all.extend(key.content_id());
+    }
+    std::fs::write(beside(made), all)
+}
+
+/// What's said of the pack `made`. An error where nothing is.
+pub fn read(made: &Path) -> std::io::Result<MadeOf> {
+    let bytes = std::fs::read(beside(made))?;
+    let bad = || std::io::Error::from(std::io::ErrorKind::InvalidData);
+    let (source, rest) = bytes.split_first_chunk::<8>().ok_or_else(bad)?;
+    let (setup, rest) = rest.split_first_chunk::<32>().ok_or_else(bad)?;
+    let (rows, []) = rest.as_chunks::<48>() else {
+        return Err(bad());
+    };
+    let row = |row: &[u8; 48]| {
+        let (place, id) = (row.first_chunk(), row.last_chunk());
+        (*place.expect("48 bytes"), *id.expect("48 bytes"))
+    };
+    let (source, setup) = (u64::from_le_bytes(*source), *setup);
+    let given = Given { source, setup };
+    let packs = rows.iter().map(row).collect();
+    Ok(MadeOf { given, packs })
+}
+
+/// Removes the pack `made` and what's said of it, where they are there still.
+pub fn remove(made: &Path) {
+    let _ = std::fs::remove_file(beside(made));
+    let _ = std::fs::remove_file(made);
+}
+
+/// How old a file under such a name must be to be one that a build left which was stopped: a pack is written once it's all there, and put
+/// in its place at once.
+const LEFT: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// Whether `name` is one that a pack, or what's said of it, has only while it's made.
+fn is_in_the_making(name: &str) -> bool {
+    let of = name.strip_suffix(OF).map(|start| format!("{start}.part"));
+    let of_pack = slean_base::replace::is_for(of.as_deref().unwrap_or(name));
+    of_pack.is_some_and(|file| slean_base::part::Part::Slean.is(file.as_ref()))
+}
+
+/// Removes what builds that were stopped have left of packs in the making in the directory `dir`.
+pub fn clear(dir: &Path) {
+    for file in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let old = || {
+            let written = slean_base::file::written(&file.metadata().ok()?).ok()?;
+            written.elapsed().ok().filter(|age| *age > LEFT)
+        };
+        if is_in_the_making(&file.file_name().to_string_lossy()) && old().is_some() {
+            let _ = std::fs::remove_file(file.path());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 017 FR88: a module has one place, whichever of its files is named, and no other module has it.
+    #[test]
+    fn a_module_s_files_are_one_place() {
+        let at = |path: &str| place(Path::new(path));
+        for file in ["M.olean", "M.olean.server", "M.olean.private", "M.slean"] {
+            assert_eq!(
+                at(&format!("/p/lib//lean/{file}")),
+                at("/p/lib/lean/M.slean")
+            );
+        }
+        for other in [
+            "/p/lib/lean/N.slean",
+            "/p/lib/lean/A/M.slean",
+            "/q/lib/lean/M.slean",
+            "/p/lib/lean/M.ir",
+            "/p/lib/lean/M.ir.sig",
+        ] {
+            assert_ne!(at(other), at("/p/lib/lean/M.slean"));
+        }
+    }
+
+    /// spec 017 FR88: what a build that was stopped has left goes after an hour, and nothing else does.
+    #[test]
+    fn what_a_stopped_build_left_goes_and_nothing_else() {
+        let dir = std::env::temp_dir().join(format!("slean-made-of-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let made = slean_base::replace::beside(&dir.join("M.slean"));
+        let left = [made.clone(), beside(&made)];
+        let stay = [
+            "M.slean",
+            "M.part",
+            "M.olean.0123456789abcdef.part",
+            "M.slean.of",
+            "M.of",
+        ];
+        let stay = stay.map(|name| dir.join(name));
+        for file in left.iter().chain(&stay) {
+            std::fs::write(file, "").unwrap();
+        }
+        clear(&dir);
+        assert!(left.iter().chain(&stay).all(|file| file.is_file()));
+        for file in left.iter().chain(&stay) {
+            let long_ago = std::time::SystemTime::now() - 2 * LEFT;
+            let file = std::fs::File::options().write(true).open(file).unwrap();
+            file.set_modified(long_ago).unwrap();
+        }
+        clear(&dir);
+        assert!(stay.iter().all(|file| file.is_file()));
+        assert!(!left.iter().any(|file| file.exists()));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 017 FR88: Lake reads what `lean` said, and an error where it said nothing, or a part of it.
+    #[test]
+    fn what_is_said_is_read_again() {
+        let dir = std::env::temp_dir().join(format!("slean-made-of-said-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let made = slean_base::replace::beside(&dir.join("M.slean"));
+        assert!(read(&made).is_err());
+        let given = Given {
+            source: text_hash("a\r\nb"),
+            setup: [7; 32],
+        };
+        assert_eq!(given.source, text_hash("a\nb"));
+        write(&made, given, std::iter::empty()).unwrap();
+        let said = read(&made).unwrap();
+        assert!(said.given == given && said.packs.is_empty());
+        let all = std::fs::read(beside(&made)).unwrap();
+        std::fs::write(beside(&made), &all[..39]).unwrap();
+        assert!(read(&made).is_err());
+        remove(&made);
+        assert!(!beside(&made).exists());
+        let same = ["/a/lib/lean/M.slean", "/a/lib//lean/./M.slean"].map(|p| place(p.as_ref()));
+        assert_eq!(same[0], same[1]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

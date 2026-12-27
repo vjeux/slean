@@ -735,9 +735,15 @@ pub fn part_hashes(held: &Held) -> Option<Vec<(Part, u64)>> {
     let Held::Own(p) = held else {
         return None;
     };
-    let pack = install::open(p).ok()?;
+    part_hashes_of(p).map(|(hashes, _)| hashes)
+}
+
+/// The [`part_hashes`] of the module's own pack at `path`, and that pack's content id.
+pub fn part_hashes_of(path: &Path) -> Option<(Vec<(Part, u64)>, [u8; 32])> {
+    let pack = install::open(path).ok()?;
     let own = pack.profile == crate::format::Profile::Module as u8;
-    own.then(|| adapter::part_hashes(&pack))?
+    let hashes = own.then(|| adapter::part_hashes(&pack))??;
+    Some((hashes, pack.key().content_id()))
 }
 
 /// spec 017 FR50: a module's own pack at `path` that records `hashes` of its parts from now on: they are what its parts
