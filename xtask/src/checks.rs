@@ -650,6 +650,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // session alone has set (its `names_of_lake`).
     ("lake-slean-check", "/one-ends/"),
     ("lake-slean-check", "/unsafe-code/"),
+    // Step 167's recursions that 8 MiB don't hold: stock Lean's processes end there, too, and what both say of each module is compared.
+    ("lake-slean-check", "/own-stacks/"),
     ("lake-slean-check", "cannot evaluate 'Lake.targetAttr'"),
     ("lake-slean-check", ".Lake.importEnvCache'"),
     // The builds that are told by variables to take stock Lean's toolchain.

@@ -198,6 +198,8 @@ enum Stop {
     Waits,
     /// A task's last reference is gone, and its closure is about to be taken, with its lock held.
     Dies,
+    /// The process ends, and the thread that ends it has the manager's lock and has looked at the line.
+    Shuts,
 }
 
 /// spec 010 FR107: what a `sync` task has for its closure from when it's taken until the value of the task before it is stored: who asks
@@ -1181,8 +1183,7 @@ impl State {
 pub(crate) struct TaskManager {
     mutex: Mutex<()>,
     state: UnsafeCell<State>,
-    /// Set under the lock at shutdown; read anywhere (`IO.checkCanceled` reads it without the
-    /// lock).
+    /// Set at shutdown with the lock and that of the line held; read anywhere (`IO.checkCanceled` reads it without them).
     shutting_down: AtomicBool,
     /// spec 010 FR77: whether a `lean` runs here, a module's or a plain one, whose tasks give up their seats.
     lean_runs: AtomicBool,
@@ -1201,7 +1202,7 @@ pub(crate) struct TaskManager {
     /// Whether anything stands in the line, set and cleared with its lock held.
     more: AtomicBool,
     /// Whether the one that has the manager's lock is doing what an end that can be seen owes. Only that one writes it: it's set before the
-    /// entry leaves the line, or before the value can be seen that never had one there ([`TaskManager::ends_first`]).
+    /// entry leaves the line, or before the value can be seen that never had one there ([`TaskManager::ends_first`]), or the process's end.
     doing: AtomicBool,
     /// Whether whoever has the manager's lock doesn't look at the line once more after he has given it back ([`Lock::others_wait`]): then
     /// whoever hands something in waits for the lock himself ([`Lock::sees_to`]).
@@ -2748,9 +2749,14 @@ impl TaskManager {
     /// Does what has been handed in, with the lock held. `one_is_ours`: the calling thread handed in one of them, and found the lock free.
     fn work_off(&'static self, lock: &mut Lock, one_is_ours: bool) {
         // (whoever has seen a value has seen this before it)
-        if !self.more.load(Ordering::Acquire) {
-            return;
+        if self.more.load(Ordering::Acquire) {
+            self.empties_the_line(lock, one_is_ours, || ());
         }
+    }
+
+    /// [`TaskManager::work_off`], and `with_it` is done in the step in which all that stands in the line leaves it: whoever has handed something
+    /// in by then has done so before that, and whoever does later finds what `with_it` has written.
+    fn empties_the_line(&'static self, lock: &mut Lock, one_is_ours: bool, with_it: impl FnOnce()) {
         self.doing.store(true, Ordering::Relaxed);
         in_order(LINE_S, true);
         let mut all = core::mem::take(&mut self.locked(lock).done);
@@ -2758,6 +2764,7 @@ impl TaskManager {
             let mut line = self.line.lock().unwrap_or_else(PoisonError::into_inner);
             core::mem::swap(&mut line.ended, &mut all);
             self.more.store(false, Ordering::Release);
+            with_it();
         }
         in_order(LINE_S, false);
         let mut is_free = one_is_ours;
@@ -3076,8 +3083,9 @@ impl TaskManager {
         }
     }
 
+    /// Whether the process ends. Whoever finds that, and then asks for a task, finds what the end has let begin ([`TaskManager::owes`]).
     fn shutting_down(&self) -> bool {
-        self.shutting_down.load(Ordering::Relaxed)
+        self.shutting_down.load(Ordering::Acquire)
     }
 
     unsafe fn get_task_state(&'static self, t: *mut lean_task_object) -> u8 {
@@ -3118,7 +3126,11 @@ impl TaskManager {
     fn shutdown(&'static self) -> bool {
         {
             let mut lock = Lock::new(self);
-            self.shutting_down.store(true, Ordering::Relaxed);
+            at(Stop::Shuts);
+            // In one step for everybody else, as in Lean's runtime: what has been handed in by now comes before the end, and whoever hands
+            // something in later finds that it has begun (`IO.checkCanceled`).
+            let begins = || self.shutting_down.store(true, Ordering::Release);
+            self.empties_the_line(&mut lock, false, begins);
             self.locked(&mut lock).is_over = true;
             // spec 010 FR110: what the workers of Lean's runtime take now begins, and each of these tasks gets its thread, too: one that
             // sleeps, at the end of this hold ([`TaskManager::gives_out`], which lets the others go), or a new one. None starts after that,
@@ -4506,6 +4518,35 @@ mod tests {
                 }
             },
         );
+    }
+
+    /// spec 010 FR110: a task is queued as the process's end begins: the thread that ends it has the lock, and has looked at the line. Whoever
+    /// has queued it finds that the process doesn't end yet (`IO.checkCanceled`): so it was before the end, and runs, as with official Lean.
+    #[test]
+    fn what_is_queued_before_the_end_runs() {
+        alone("what_is_queued_before_the_end_runs", || {
+            lean_init_task_manager_using(1);
+            let mut ends = None;
+            let x = while_one_is_at(
+                Stop::Shuts,
+                || ends = Some(slean_base::thread::spawn(|| lean_finalize_task_manager())),
+                || {
+                    let x = a_task(|| {
+                        X_RAN.store(true, Ordering::Release);
+                        2
+                    });
+                    assert!(!tm().unwrap().shutting_down(), "it doesn't end yet");
+                    x
+                },
+            );
+            ends.unwrap().join().unwrap();
+            assert!(
+                X_RAN.load(Ordering::Acquire),
+                "it was queued before the end"
+            );
+            // SAFETY: an owned task, which has its value.
+            unsafe { lean_dec(x) };
+        });
     }
 
     /// spec 010 FR107: the task that runs waits for `t`, and that one is ended by another thread just then. By the time that its end is

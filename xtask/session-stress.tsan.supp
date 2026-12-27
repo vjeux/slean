@@ -12,7 +12,7 @@ race:crossbeam_deque::deque::Buffer
 # and nothing else, whole (`^`, `$`; the second line is its name where LLVM has given it a number): a thread
 # that one of them starts has that function in its closures' names, and stays an error if nobody joins it.
 # Such a line silences that one kind of report, and never a race.
-thread:^<slean_rt_core::task::TaskManager>::spawn_worker$
-thread:^<slean_rt_core::task::TaskManager>::spawn_worker (.llvm.*)$
+thread:^<slean_rt_core::task::TaskManager>::starts_worker$
+thread:^<slean_rt_core::task::TaskManager>::starts_worker (.llvm.*)$
 thread:^slean_rt_core::init::spawn_lean_thread_unbound::<(), slean_lake::build::lake_workers::lean_runner::worker_loop>$
 thread:^slean_rt_core::init::spawn_lean_thread_unbound::<(), slean_lake::build::lake_workers::lean_runner::worker_loop> (.llvm.*)$
