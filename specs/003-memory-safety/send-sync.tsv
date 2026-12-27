@@ -2,7 +2,10 @@
 # file<TAB>type<TAB>trait<TAB>class<TAB>reason. class: core, static-object, no-lean-object, runtime, or TODO (holds counted Lean objects: still to move onto Shared/Persistent).
 engines/slean-os/src/objects.rs	Table	Send	no-lean-object	addresses in slean's own object, which is never unloaded: its symbol table
 engines/slean-os/src/objects.rs	Table	Sync	no-lean-object	addresses in slean's own object, which is never unloaded: its symbol table, only read
-engines/lean-obj/src/builtin.rs	BuiltinEntryPtr	Sync	no-lean-object	a pointer to an immutable 'static builtin registration entry (Windows link-section slot)
+engines/lean-obj/src/builtin.rs	Declared	Sync	no-lean-object	a function's address, or that of the global that its module's initializer writes, on the one thread that initializers run on
+engines/lean-obj/src/builtin.rs	Declared	Send	no-lean-object	as its Sync: addresses
+engines/slean-ir/src/abi.rs	Given	Sync	no-lean-object	a function's name and address, which nothing here writes to or reads from
+engines/slean-ir/src/abi.rs	Given	Send	no-lean-object	as its Sync: a name and an address
 engines/lean-obj/src/closure.rs	Class	Send	no-lean-object	an external class descriptor: finalizer and foreach code addresses
 engines/lean-obj/src/closure.rs	Class	Sync	no-lean-object	an external class descriptor: finalizer and foreach code addresses
 engines/lean-obj/src/lean_export.rs	GlobalSlot	Sync	no-lean-object	the address of a 'static C global, only compared and read through its forcer

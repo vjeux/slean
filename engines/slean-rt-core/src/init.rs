@@ -604,14 +604,6 @@ pub fn set_kernel_reset_hook(f: fn()) {
     let _ = KERNEL_RESET.set(f);
 }
 
-/// Tells slean-kernel-lean that this runtime resets its counter with the task manager's
-/// ([`set_kernel_reset_hook`]; it looks the marker up with `dlsym`; without it the kernel resets
-/// its counter on cancel-token changes).
-#[cfg(feature = "abi")]
-#[unsafe(no_mangle)]
-#[allow(non_upper_case_globals)]
-pub static slean_kernel_reset_heartbeat_hook: i32 = 1;
-
 pub fn inc_heartbeat() {
     INTERRUPT_HEARTBEAT.with(|h| h.set(h.get() + 1));
 }

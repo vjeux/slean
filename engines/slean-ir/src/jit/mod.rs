@@ -1654,7 +1654,7 @@ const AT: char = '\0';
 fn build_rc_helpers() -> Result<RcHelpers, String> {
     let mut builder = JITBuilder::with_isa(host_isa(false)?, default_libcall_names());
     builder.symbol_lookup_fn(Box::new(|name| {
-        let p = abi::lookup_symbol(name);
+        let p = abi::of_the_runtime(name);
         (!p.is_null()).then_some(p as *const u8)
     }));
     let mut module = JITModule::new(builder);
@@ -1760,12 +1760,14 @@ impl Jit {
         for (name, p) in rt::symbols() {
             builder.symbol(name, p);
         }
+        let heartbeats = interp::slean_ir_add_heartbeats as *const u8;
+        builder.symbol("slean_ir_add_heartbeats", heartbeats);
         builder.symbol_lookup_fn(Box::new(|name| {
             let p = match name.split_once(AT) {
                 Some((_, at)) => {
                     std::ptr::with_exposed_provenance_mut(usize::from_str_radix(at, 16).ok()?)
                 }
-                None => abi::lookup_symbol(name),
+                None => abi::of_the_runtime(name),
             };
             (!p.is_null()).then_some(p as *const u8)
         }));

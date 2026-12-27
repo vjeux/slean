@@ -148,14 +148,13 @@ unsafe fn register_interpreter_prefer_native() {
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 
 /// spec 035 FR33: in a program linked against slean's libleanshared, the setup that slean's `main` does (module lookups of a store-held
-/// core, the interpreter for `init!` constants), which the library exports as `slean_library_setup` (absent from every other process).
+/// core, the interpreter for `init!` constants), which slean's package that is linked defines as `slean_library_setup`.
 /// The runtime's initializer does it: every module's calls that, also in a program that has a `lean_initialize` of its own.
 pub(crate) fn set_up_a_program() {
-    let setup = slean_os::objects::symbol(c"slean_library_setup");
-    if !setup.is_null() {
-        // SAFETY: the function that the library exports by this name.
-        unsafe { std::mem::transmute::<*mut core::ffi::c_void, extern "C" fn()>(setup)() };
+    unsafe extern "C" {
+        safe fn slean_library_setup();
     }
+    slean_library_setup();
 }
 
 /// `initialize_impl`

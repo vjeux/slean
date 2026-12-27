@@ -86,7 +86,6 @@ slean-kernel-lean	ahead	SINCE	thread-local	noted	put back
 slean-kernel-lean	interrupt	CANCEL_TK	thread-local	noted	put back
 slean-kernel-lean	interrupt	GIVES_UP	thread-local	noted	put back
 slean-kernel-lean	interrupt	HEARTBEAT	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-kernel-lean	interrupt	LAST_TK	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-kernel-lean	interrupt	MAX_HEARTBEAT	thread-local	noted	put back
 slean-kernel-lean	interrupt	MAX_REC_DEPTH	thread-local	noted	put back
 slean-kernel-lean	interrupt	REC_DEPTH	thread-local	noted	put back

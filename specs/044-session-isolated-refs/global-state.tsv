@@ -49,6 +49,7 @@ slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-ir	initialized::ran	R	lock	session-scoped	the initializers that ran for [init] constants without native code, each with what it gave, by session, module and constant (spec 015 FR101, spec 044 FR5): a session reads its own, else those outside any
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
+slean-ir-capi	runtime	RUNTIME	static	immutable	the addresses of the runtime's functions, a constant
 slean-ir-capi	name_obj	C	static	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
 slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
 slean-lake	build::lake_workers	ENDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -119,16 +120,7 @@ lean-abi	handles	H	once	immutable	the handle table built once from the binary's 
 lean-glue	globals	EAGER_REFL_BOOL_TRUE	static	immutable	global! reader of l_Lean_eagerReflBoolTrue: a builtin global its module initializer stores once, in the pristine phase
 lean-glue	globals	INTERRUPT_EXCEPTION_ID	static	immutable	global! reader of l_Lean_interruptExceptionId: a builtin global its module initializer stores once, in the pristine phase
 lean-glue	globals	LOCAL_CONTEXT_EMPTY	static	immutable	global! reader of l_Lean_LocalContext_empty: a builtin global its module initializer stores once, in the pristine phase
-lean-obj	builtin	SENTINEL	static	immutable	a link-section marker, entry or descriptor: a constant
-lean-obj	builtin	SLEAN_BUILTINS_START	static	immutable	a link-section marker, entry or descriptor: a constant
-lean-obj	builtin	SLEAN_BUILTINS_STOP	static	immutable	a link-section marker, entry or descriptor: a constant
-lean-obj	builtin	__start_slean_builtins	static	immutable	a link-section marker, entry or descriptor: a constant
-lean-obj	builtin	__stop_slean_builtins	static	immutable	a link-section marker, entry or descriptor: a constant
-lean-obj	builtin::_	ENTRY	static	immutable	a link-section marker, entry or descriptor: a constant
-lean-obj	builtin::_	SENTINEL	static	immutable	a link-section marker, entry or descriptor: a constant
-lean-obj	builtin::entries	ENTRIES	once	immutable	the binary's builtin entries, collected once: the same whatever ran before
 lean-obj	containers::on_compiled_task_read	READ	once	immutable	registered once, the same function whatever ran before (spec 043 FR5)
-lean-obj	builtin::find_key	INDEX	once	immutable	the builtin entries' sorted keys, built once from the binary: the same whatever ran before
 lean-obj	closure	SPARE	thread-local	thread	a consumed EST.Out cell this thread's next encoded result reuses (spec 023 FR20): no value, only its memory
 lean-obj	closure::class	CLASSES	once	immutable	two external classes, each registered once: the same descriptors whatever ran before
 lean-obj	closure::unboxed_trampolines	T	once	immutable	the binary's trampolines' addresses, read once: the same whatever ran before
@@ -151,7 +143,9 @@ lean-obj	states	ALWAYS	atomic	immutable	set at start-up from `SLEAN_DEBUG=grind-
 lean-obj	states	KIND_OF	once	immutable	how a state is told by its shape, registered at start-up: the same function whatever ran before
 lean-obj	states	OWN	thread-local	thread	whether slean's own code runs alone in this call, put back on return and unwinding: no more than the call stack's
 lean-obj	states	STUB	once	immutable	how an interpreter stub's address is told, registered at start-up: the same function whatever ran before
-lean-obj-macros	builtin::expand	builtin_entry!	static	immutable	template: a link-section BuiltinEntry, a constant
+lean-obj-macros	builtin::expand	#symbol	static	immutable	template: a BuiltinEntry, a constant
+lean-obj-macros	builtin::value_of	#global	static	immutable	template: the global of a constant of Lean's, which its module's initializer stores once, in the pristine phase
+lean-obj-macros	export::expand_module	#builtins	static	immutable	template: a BuiltinEntry, a constant
 lean-obj-macros	derive::lean_config	DESC	static	immutable	derive template: a constant config descriptor
 lean-obj-macros	derive::lean_config	IND	static	immutable	derive template: a constant config descriptor
 lean-obj-macros	derive::lean_config_trivial	DESC	once	immutable	derive template: a config descriptor built once from constants
@@ -264,6 +258,7 @@ slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_CDOTTK	st
 slean-ir	c_fn::CFn::of	BY_SYMBOL	once	immutable	the table of the runtime's C functions by their names, constants of the program (spec 015 FR100)
 slean-ir	c_fn::CFn::of_library	BY_NAME	once	immutable	the table of the functions that Lean's library has in Lean and compiled code has instructions for, by their names, constants of the program (spec 015 FR122)
 slean-ir	abi	FNS	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
+slean-ir	abi	RUNTIME	once	immutable	the addresses of the runtime's functions that this program is linked with, given once at start-up: the same whatever ran before
 slean-ir	abi	HIDDEN	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	REVEALED	lock	process	the packages whose symbols the multi-call binary revealed, the process's (no session loads native code: FR12)
 slean-ir	abi	FROM_RUNS	once	immutable	which packages' compiled code a module's run doesn't see (spec 044 FR45), set once at start-up, before any session
@@ -375,11 +370,9 @@ slean-kernel-lean	initialize	INIT	once	immutable	the kernel's setup, run once at
 slean-kernel-lean	interrupt	CANCEL_TK	thread-local	thread	the running check's cancellation token for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	GIVES_UP	thread-local	thread	the state of the call running on this thread, set by a check that is made ahead of its turn and cleared when that ends (it can't be made yet, spec 014 FR107)
 slean-kernel-lean	interrupt	HEARTBEAT	thread-local	thread	the kernel's heartbeat count for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
-slean-kernel-lean	interrupt	LAST_TK	thread-local	thread	the cancellation token of the last checking entry on this thread, which only decides whether the next entry resets the heartbeat count (without lean-patches/0060), as Lean's C++ does per thread
 slean-kernel-lean	interrupt	MAX_HEARTBEAT	thread-local	thread	the kernel's heartbeat limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	MAX_REC_DEPTH	thread-local	thread	the kernel's recursion depth limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	REC_DEPTH	thread-local	thread	the kernel's recursion depth for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
-slean-kernel-lean	interrupt::runtime_resets	ON	once	immutable	whether the runtime resets the kernel's heartbeat (a symbol of the binary), read once
 slean-kernel-lean	nbe_bridge	DECODE_PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	FINGERPRINTS	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (what a constant's fingerprint is written with, emptied when it is taken)
 slean-kernel-lean	nbe_bridge	HELD	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
@@ -2432,7 +2425,6 @@ slean-rt-core	init	MAX_HEARTBEAT	atomic	process	written by a run's `--timeout` (
 slean-rt-core	init	MAX_MEMORY	atomic	process	the limit of the process's memory (`--memory`, Lean.Internal.setMaxMemory; a session told one leaves for a process of its own: FR57)
 slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	this thread's finalizers (g_finalizers in thread.cpp): the runtime's machinery
 slean-rt-core	init	THREAD_STACK_SIZE	atomic	immutable	the threads' stack size, read from the environment at initialization (a session's `--tstack` is its own, and what its code asks for, too: FR57)
-slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	immutable	a constant marker symbol (lean-patches/0060's contract)
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	this thread's calls of `check_memory` since it last asked for the process's memory, as Lean's C++ keeps them thread_local (g_counter in memory.cpp)
 slean-rt-core	init_watch	CELLS	lock	session-scoped	a SessionLocal: the reference cells that initializers made, by address, each with the number of the one that made it, and which had another one write into theirs (spec 015 FR101)
 slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 015 FR101: the registries' cells, registered by the pristine phase
@@ -2670,6 +2662,7 @@ slean-rt-core	startup::shell	PARSING	lock	process	serializes the shells' option 
 slean-lean	env::session_base	ACTED	thread-local	thread	whether a function of an extension acted in the import this thread makes (spec 044 FR17): a flag, cleared as each import begins
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (what the last question wrote into Meta's state, which its caller files)
 slean-lean	meta::arena::def_eq_answers::Answers::keep	LAST	atomic	process	a counter numbering the kept answers of a question: no two of the process share one
+slean-lean	core::rt::builtin	SIMPROCS	lock	immutable	the registrations of Lean's built-in simprocs, noted as their modules' initializers run, in the pristine phase: the binary's, the same whatever ran before
 slean-lean	simp::simproc::own_simproc	OWN	once	immutable	which functions are Lean's own simprocs, by where their code is: the binary's, the same whatever ran before
 slean-lean	env::ext_names	PLAIN	static	immutable	a constant table: the names of the extensions that Lean registers without one (before Lean v4.36.0)
 slean-lean	env::ext_names::globals	AUX_DECL_CACHE	static	immutable	one of Lean's own extensions, a constant of the library set by its initializer, read for its place
