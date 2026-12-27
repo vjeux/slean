@@ -3,7 +3,7 @@
 //! root takes a division, a square and a root of half the length. `proofs/big-numbers` proves that what comes out is Lean's `Nat.sqrt`.
 
 use super::gcd::wide;
-use super::{add_to, bit_length, div_2by1, divrem_mag, made, mul, norm, reciprocal, sub_from};
+use super::{add_to, bit_length, div_2by1, made, mul, reciprocal, sub_from};
 use super::{shl_mag_into, shr_mag_into};
 
 /// `⌊√a⌋`.
@@ -31,23 +31,24 @@ pub fn sqrt_mag_into(a: &[u64], out: &mut [u64]) -> usize {
     let (mut few, mut more);
     let room = match n {
         0..=16 => {
-            few = [0; 48];
-            &mut few[..3 * n]
+            few = [0; 64];
+            &mut few[..4 * n]
         }
         _ => {
-            more = vec![0; 3 * n];
+            more = vec![0; 4 * n];
             &mut more[..]
         }
     };
-    let (m, s) = room.split_at_mut(2 * n);
+    let (m, rest) = room.split_at_mut(2 * n);
+    let (s, t) = rest.split_at_mut(n);
     shl_mag_into(a, 2 * c, m);
-    root(s, m);
+    root(s, m, t);
     shr_mag_into(s, c, out)
 }
 
 /// The root of `m`, twice as long as `s`, one of whose top two bits is set, into `s`. What's left takes the place of the lower half of `m`; it's at most
 /// twice the root, so it can have a bit more: whether that's 1.
-fn root(s: &mut [u64], m: &mut [u64]) -> bool {
+fn root(s: &mut [u64], m: &mut [u64], t: &mut [u64]) -> bool {
     let n = s.len();
     if let ([s], [m0, m1]) = (&mut *s, &mut *m) {
         let x = wide(*m0, *m1);
@@ -60,13 +61,13 @@ fn root(s: &mut [u64], m: &mut [u64]) -> bool {
     let h = n - l;
     // `m = ((s1² + r1)·B + a1)·B + a0` for `B = β^l`
     let (q, s1) = s.split_at_mut(l);
-    let one = root(s1, &mut m[2 * l..]);
+    let one = root(s1, &mut m[2 * l..], t);
     // `r1·B + a1` by `2·s1`: by `s1`, whose top bit is set, and then by 2
     let x = &mut m[l..l + n];
     if one {
         sub_from(&mut x[l..], s1);
     }
-    let twos = u64::from(one) + u64::from(divide(q, x, s1));
+    let twos = u64::from(one) + u64::from(divide(q, x, s1, t));
     let odd = q[0] & 1 == 1;
     halve(q, twos);
     let mut above = i32::from(odd && add_to(&mut x[..h], s1));
@@ -100,21 +101,18 @@ fn halve(q: &mut [u64], above: u64) {
     }
 }
 
-/// The quotient of `u` by `d`, whose top bit is set, into `q`, and the remainder in the lowest limbs of `u`: whether the quotient has a 1 above `q`.
-fn divide(q: &mut [u64], u: &mut [u64], d: &[u64]) -> bool {
+/// The quotient of `u` by `d`, whose top bit is set, into `q`, as long as `u` is longer than `d`, and the remainder in the lowest limbs of `u`: whether
+/// the quotient has a 1 above `q`. (The division in place, `div::divide`, leaves the quotient above the remainder, whence it's copied; `t` is its room.)
+fn divide(q: &mut [u64], u: &mut [u64], d: &[u64], t: &mut [u64]) -> bool {
     if let ([q], [u0, u1], [d]) = (&mut *q, &mut *u, d) {
         let one = *u1 >= *d;
         let u1 = if one { *u1 - d } else { *u1 };
         (*q, *u0) = div_2by1(u1, *u0, *d, reciprocal(*d));
         return one;
     }
-    let (quotient, rest) = divrem_mag(norm(u), d);
-    let (low, high) = quotient.split_at(quotient.len().min(q.len()));
-    q[..low.len()].copy_from_slice(low);
-    q[low.len()..].fill(0);
-    u[..rest.len()].copy_from_slice(&rest);
-    u[rest.len()..].fill(0);
-    !high.is_empty()
+    let one = super::div::divide(u, d, &mut t[..super::div::scratch(d.len(), q.len())]);
+    q.copy_from_slice(&u[d.len()..]);
+    one
 }
 
 #[cfg(test)]
