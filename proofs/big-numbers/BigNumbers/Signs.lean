@@ -50,8 +50,8 @@ equal: `addMag_normal` and `shlMag_normal` say so of sums and shifts to the left
 | `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_ediv` | `9d25dafb` |
 | `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_emod` | `7704b286` |
 | `intMul_right` | `engines/slean-rt/src/nat.rs` `int_big_mul` | `ab63b319` |
-| `intCmp`: not above | `engines/slean-rt/src/nat.rs` `int_big_le` | `b925ed73` |
-| `intCmp`: below | `engines/slean-rt/src/nat.rs` `int_big_lt` | `474730d6` |
+| `WideInts.compares`; else `intCmp`: not above | `engines/slean-rt/src/nat.rs` `int_big_le` | `d7dbde38` |
+| `WideInts.compares`; else `intCmp`: below | `engines/slean-rt/src/nat.rs` `int_big_lt` | `c722e498` |
 | the same signs and limbs | `engines/slean-rt/src/nat.rs` `int_big_eq` | `c0690fcc` |
 | `intCmp` | `engines/slean-rt/src/nat.rs` `int_cmp` | `b81c22ce` |
 -/

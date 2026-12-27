@@ -4,20 +4,23 @@ import BigNumbers.Shifts
 # The greatest common divisor
 
 `gcd_mag` takes the twos out of both numbers first, as GMP does, and gives the smaller power of two back at the end. Two words, or two pairs of them,
-take differences and shifts, and a number and one limb what's left of the number by the limb's odd part, the remainder or the exact remainder
+take differences and shifts, after a division where one word is much smaller than the other (how much is chosen by time alone: `gcdLimb_right` has it for
+any), and a number and one limb what's left of the number by the limb's odd part, the remainder or the exact remainder
 (`Rest`, which `restByLimb_right` in `Exact.lean` proves of them). What it asks for longer odd numbers, `gcd_by`, is taken here for their `Nat.gcd`,
 and `Lehmer.lean` proves it (`gcdMag_lehmer`, with the half-gcds' rounds taken there).
 
 | here | in the code | as read |
 |---|---|---|
 | `gcdByLimb`, `restByLimb` (`Exact.lean`) | `engines/slean-base/src/mag/gcd.rs` `gcd_by_limb` | `dd13751b` |
-| `gcdWide2` | `engines/slean-base/src/mag/gcd.rs` `gcd_wide` | `7a81056f` |
+| `gcdWide2` | `engines/slean-base/src/mag/gcd.rs` `gcd_wide` | `6fb15d03` |
 | `gcdWide2`, else `gcdMag` | `engines/slean-base/src/number.rs` `Natural::gcd` | `3d23bc8f` |
 | `gcdMag` | `engines/slean-base/src/mag/gcd.rs` `gcd_mag` | `f595b44f` |
 | `twos` | `engines/slean-base/src/mag.rs` `twos` | `9d198636` |
 | `gcdOdd` | `engines/slean-base/src/mag/gcd.rs` `gcd_odd` | `19181f7b` |
-| `gcdWords`: of 64 bits | `engines/slean-base/src/mag/gcd.rs` `gcd_limb` | `0dda9b1c` |
-| `gcdTwoWords`, `gcdWide` | `engines/slean-base/src/mag/gcd.rs` `gcd_words` | `cccb5cca` |
+| `gcdWords`: of 64 bits | `engines/slean-base/src/mag/gcd.rs` `gcd_limb` | `ebf35d56` |
+| `gcdWords`: of two small numbers | `engines/slean-rt/src/nat.rs` `gcd` | `0c214002` |
+| `gcdWide2`, else `gcdMag` | `engines/slean-rt/src/nat.rs` `gcd_of_long` | `77bdd86c` |
+| `gcdTwoWords`, `gcdWide` | `engines/slean-base/src/mag/gcd.rs` `gcd_words` | `e342972e` |
 -/
 
 namespace BigNumbers
@@ -338,22 +341,45 @@ theorem gcdTwoWords_right {u v : Nat} (lu : u < 2 ^ 128) (lv : v < 2 ^ 128) : gc
     obtain ⟨_, oy, ly, sy⟩ := gcd_odd_part (w := 128) (d := v) (v := 1) (by omega) lv (by decide)
     rw [gcdWide_right ox oy (by omega) (by omega) (by omega), Nat.shiftLeft_eq, Nat.mul_comm, ← gcd_twos _ _ ox oy, ← sx, ← sy]
 
-/-- `gcd_limb`, for words of `w` bits: `u | v` has the twos of both. -/
-def gcdWords (w u v : Nat) : Nat :=
-  if u = 0 ∨ v = 0 then u ||| v else
-  gcdOdd w (u + v) (u >>> trailing w u) (v >>> trailing w v) <<< min (trailing w u) (trailing w v)
+/-- `gcd_limb` once the numbers are in order, for words of `w` bits: divisions for as long as `v` is `2^much` times smaller than `u` or more, then differences
+and shifts; `u | v` has the twos of both. -/
+def gcdLimb (w much u v : Nat) : Nat :=
+  if v ≤ u >>> much then
+    if _h : v = 0 then u else gcdLimb w much v (u % v)
+  else gcdOdd w (u + v) (u >>> trailing w u) (v >>> trailing w v) <<< min (trailing w u) (trailing w v)
+termination_by v
+decreasing_by exact Nat.mod_lt _ (Nat.pos_of_ne_zero (by assumption))
 
-/-- **`gcd_words` is `Nat.gcd`.** -/
-theorem gcdWords_right {w u v : Nat} (lu : u < 2 ^ w) (lv : v < 2 ^ w) : gcdWords w u v = Nat.gcd u v := by
-  rw [gcdWords]
+/-- **It's `Nat.gcd`, whenever it divides.** -/
+theorem gcdLimb_right {w much u v : Nat} (le : v ≤ u) (lu : u < 2 ^ w) : gcdLimb w much u v = Nat.gcd u v := by
+  induction v using Nat.strongRecOn generalizing u with
+  | ind v ih =>
+  have lv : v < 2 ^ w := by omega
+  rw [gcdLimb]
   split
-  · rename_i h
-    rcases h with h | h <;> simp [h]
-  · obtain ⟨x, ex, hx⟩ := trailing_right (w := w) (x := u) (by omega) lu
+  · split
+    · rename_i h; subst h; simp
+    · rename_i h
+      have less := Nat.mod_lt u (Nat.pos_of_ne_zero h)
+      rw [ih _ less (Nat.le_of_lt less) lv, Nat.gcd_comm, ← Nat.gcd_rec, Nat.gcd_comm]
+  · rename_i more
+    have v0 : 0 < v := Nat.lt_of_le_of_lt (Nat.zero_le _) (Nat.lt_of_not_le more)
+    clear more
+    obtain ⟨x, ex, hx⟩ := trailing_right (w := w) (x := u) (by omega) lu
     obtain ⟨y, ey, hy⟩ := trailing_right (w := w) (x := v) (by omega) lv
     obtain ⟨_, ox, lx, sx⟩ := gcd_odd_part (w := w) (d := u) (v := 1) (by omega) lu (by decide)
     obtain ⟨_, oy, ly, sy⟩ := gcd_odd_part (w := w) (d := v) (v := 1) (by omega) lv (by decide)
     rw [gcdOdd_right ox oy (by omega) (by omega) (by omega), Nat.shiftLeft_eq, Nat.mul_comm, ← gcd_twos _ _ ox oy, ← sx, ← sy]
+
+/-- `gcd_limb`: the larger number first. (`MUCH` is 5; any other would do.) -/
+def gcdWords (w u v : Nat) : Nat := if u < v then gcdLimb w 5 v u else gcdLimb w 5 u v
+
+/-- **`gcd_limb` is `Nat.gcd`.** -/
+theorem gcdWords_right {w u v : Nat} (lu : u < 2 ^ w) (lv : v < 2 ^ w) : gcdWords w u v = Nat.gcd u v := by
+  rw [gcdWords]
+  split
+  · rw [gcdLimb_right (by omega) lv, Nat.gcd_comm]
+  · exact gcdLimb_right (by omega) lu
 
 /-- A power of two has no divisor but 1 in common with an odd number. -/
 theorem coprime_two_pow {x : Nat} (k : Nat) (hx : x % 2 = 1) : Nat.Coprime x (2 ^ k) := by
@@ -418,13 +444,12 @@ theorem gcdByLimb_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {a : 
   simp only [gcdByLimb]
   rw [gcdWords_right lo (by omega), r2, Nat.shiftLeft_eq, t, e2, Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (Nat.gcd_le_right _ hd) ld)]
 
-/-- `gcd_wide`: where one of the numbers has a limb, or both two at most, in a word or two. Of two single ones a division first where one is more than
-`2^16` times the other, since the differences take one bit at a time, at least. -/
+/-- `gcd_wide`: where one of the numbers has a limb, or both two at most, in a word or two. -/
 def gcdWide2 (rest : List Nat → Nat → Nat) (a b : List Nat) : Option Nat :=
   let (a, b) := if b.length ≤ a.length then (a, b) else (b, a)
   match a, b with
   | _, [] => if a.length ≤ 2 then some (value (2 ^ 64) a) else none
-  | [p], [d] => some (if d < p >>> 16 then gcdWords 64 d (p % d) else gcdWords 64 p d)
+  | [p], [d] => some (gcdWords 64 p d)
   | _, [d] => some (gcdByLimb rest a d)
   | [_, _], [_, _] => some (gcdTwoWords (value (2 ^ 64) a) (value (2 ^ 64) b))
   | _, _ => none
@@ -466,11 +491,8 @@ theorem gcdWide2_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {a b :
       cases e
       have lp := (Limbs.cons.1 ha).1
       have ld := (Limbs.cons.1 hb).1
-      have hd : 0 < d := by have := pos nb (by simp); simpa [value] using this
       simp only [value, Nat.mul_zero, Nat.add_zero]
-      split
-      · rw [gcdWords_right ld (Nat.lt_trans (Nat.mod_lt _ hd) ld), Nat.gcd_comm, ← Nat.gcd_rec, Nat.gcd_comm]
-      · exact gcdWords_right lp ld
+      exact gcdWords_right lp ld
     · rename_i d _
       cases e
       have ld := (Limbs.cons.1 hb).1
