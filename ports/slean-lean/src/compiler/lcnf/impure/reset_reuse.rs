@@ -4,6 +4,7 @@
 //! the pass structure stays Lean's.
 
 use crate::compiler::lcnf::basic::FKey;
+use crate::compiler::lcnf::impure::explicit_rc::default_impure_code;
 use crate::compiler::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, let_decl_update,
     map_alts_code,
@@ -313,13 +314,6 @@ fn d_go(
             Ok((default_impure_code(), false))
         }
     }
-}
-
-/// `Code .impure`'s `default`.
-fn default_impure_code() -> Code {
-    crate::compiler::lcnf::basic_ports::entries::default_code(
-        lean_types::lean::compiler::lcnf::basic::Purity::Impure,
-    )
 }
 
 /// `Lean.Compiler.LCNF.Code.insertResetReuse` (`R`).

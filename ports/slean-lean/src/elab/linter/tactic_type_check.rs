@@ -5,6 +5,7 @@
 //! `@[implicit_reducible]`.
 
 use crate::core::rt::names::name;
+use crate::meta::eqns::with_options_meta;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
@@ -97,23 +98,6 @@ fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
         };
         Exception::error(m.ctx().r#ref().clone(), msg)
     })
-}
-
-/// `withOptions f x` at `MetaM` (`CoreM`'s instance lifted: inside a computation recording its
-/// dependencies `f` is the instance's `reportViolation`).
-fn with_options_meta<T>(
-    m: &mut MetaM<'_>,
-    f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
-    k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
-) -> R<T> {
-    if lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx()) {
-        return crate::meta::synth_instance::with_options_unrestricted_meta(
-            m,
-            crate::core::rt::compat::report_violation,
-            k,
-        );
-    }
-    crate::meta::synth_instance::with_options_unrestricted_meta(m, f, k)
 }
 
 /// `try x catch _ => …` at `MetaM` (`Core.tryCatch`: interrupts and runtime exceptions

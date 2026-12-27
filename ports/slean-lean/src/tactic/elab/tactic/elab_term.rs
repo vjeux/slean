@@ -9,6 +9,7 @@
 use crate::core::rt::message::indent_expr;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
+use crate::meta::meta_tactic::apply::occurs_mvar;
 use crate::tactic::calls;
 use crate::tactic::elab::tactic::basic::{
     eval_tactic, get_main_goal, get_main_tag, get_main_target, pop_main_goal, push_goal,
@@ -382,32 +383,6 @@ pub fn elab_term_with_holes(
         tag_suffix,
         allow_natural_holes,
     )
-}
-
-/// Whether the metavariable `id` occurs in `e`.
-fn occurs_mvar(e: &Expr, id: &MVarId) -> bool {
-    if !e.has_expr_mvar() {
-        return false;
-    }
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id == id,
-        ExprView::App { r#fn, arg } => occurs_mvar(r#fn, id) || occurs_mvar(arg, id),
-        ExprView::Lam {
-            binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => occurs_mvar(binder_type, id) || occurs_mvar(body, id),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => occurs_mvar(r#type, id) || occurs_mvar(value, id) || occurs_mvar(body, id),
-        ExprView::Mdata { expr, .. } => occurs_mvar(expr, id),
-        ExprView::Proj { r#struct, .. } => occurs_mvar(r#struct, id),
-        _ => false,
-    }
 }
 
 /// `refineCore stx tagSuffix allowNaturalHoles`.

@@ -9,6 +9,7 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
+use crate::meta::native::with_bool_option;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::declaration::{ConstantVal, Declaration, DefinitionVal, ReducibilityHints};
 
@@ -19,28 +20,6 @@ names! {
     O_ELAB_ASYNC = "Elab.async";
     O_POSTPONE_COMPILE = "compiler.postponeCompile";
     O_RELAXED_META_CHECK = "compiler.relaxedMetaCheck";
-}
-
-/// `withOptions (·.setBool name v) k` in `MetaM` (see `native::with_bool_option`).
-fn with_bool_option<T>(
-    m: &mut MetaM<'_>,
-    name: &Name,
-    v: bool,
-    k: &dyn Fn(&mut MetaM<'_>) -> R<T>,
-) -> R<T> {
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
-    let name = name.clone();
-    crate::meta::synth_instance::with_options_unrestricted_meta(
-        m,
-        move |o| {
-            if recording {
-                crate::env::globals::core_report_violation(o)
-            } else {
-                crate::data::data::options::set_bool(o, name, v)
-            }
-        },
-        k,
-    )
 }
 
 /// `evalExprCore α value checkType safety checkMeta`: the evaluated value, boxed.

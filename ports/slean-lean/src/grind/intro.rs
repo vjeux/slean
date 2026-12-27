@@ -5,6 +5,7 @@
 //! Safe code over the `GoalM` handle, lean-types views and lean-containers; entries from export!.
 
 use crate::grind::handles::{Res, config, meta, throw_error};
+use crate::grind::util::apps;
 use crate::m;
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::config::ConfigApi;
@@ -201,10 +202,6 @@ fn set_mvar_id(
     id: lean_types::lean::expr::MVarId,
 ) -> lean_types::lean::meta::tactic::grind::types::Goal {
     get_goal(g).with_mvar_id(id)
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `mvarIdNew.withContext do let h ← mkLambdaFVars #[fvar] mvarNew; mvarId.assign (mk h)`.

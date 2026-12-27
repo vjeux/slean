@@ -37,7 +37,7 @@ fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
 
 /// `withOptions (·.setBool name v) k` in `MetaM` (CoreM's `MonadWithOptions`: the options stay
 /// unchanged, after `reportViolation`'s panic, inside a computation recording its dependencies).
-fn with_bool_option<T>(
+pub(crate) fn with_bool_option<T>(
     m: &mut MetaM<'_>,
     name: &Name,
     v: bool,

@@ -219,7 +219,7 @@ pub fn postprocess_app_mvars(
 }
 
 /// Whether the metavariable `id` occurs in `e` (`e.findMVar? (· == id)`).
-fn occurs_mvar(e: &Expr, id: &MVarId) -> bool {
+pub(crate) fn occurs_mvar(e: &Expr, id: &MVarId) -> bool {
     if !e.has_expr_mvar() {
         return false;
     }

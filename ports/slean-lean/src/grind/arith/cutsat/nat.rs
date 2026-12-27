@@ -8,6 +8,7 @@
 
 use super::util::{get, modify};
 use crate::grind::handles::{Res, meta, sym};
+use crate::grind::util::apps;
 use crate::meta::inst_testers::{self, LibInst};
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{Int, Nat, Value};
@@ -56,10 +57,6 @@ type NatToIntMap = PersistentHashMap<ExprPtr, Prod<Expr, Expr>>;
 
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `Int.mkType`.

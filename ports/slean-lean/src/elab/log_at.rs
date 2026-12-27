@@ -12,38 +12,16 @@
 #![forbid(unsafe_code)]
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
+use crate::data::vocab::message::has_tag_u as has_tag;
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi, MessageData, MessageDataView, MessageSeverity, NamingContext,
-    NamingContextApi,
+    BaseMessage, BaseMessageApi, MessageData, MessageSeverity, NamingContext, NamingContextApi,
 };
 use lean_types::prelude::*;
 
 fn tag(parts: &[&str]) -> Name {
     crate::elab::quot::name(parts)
-}
-
-/// `MessageData.hasTag p msg`.
-fn has_tag(p: &impl Fn(&Name) -> bool, msg: &MessageData) -> bool {
-    match msg.view() {
-        MessageDataView::WithContext { a1, .. }
-        | MessageDataView::WithNamingContext { a1, .. }
-        | MessageDataView::Nest { a1, .. }
-        | MessageDataView::OfOriginatingSyntax { a1, .. } => has_tag(p, a1),
-        MessageDataView::Group { a0 } => has_tag(p, a0),
-        MessageDataView::Compose { a0, a1 } => has_tag(p, a0) || has_tag(p, a1),
-        MessageDataView::Tagged { a0, a1 } => p(a0) || has_tag(p, a1),
-        MessageDataView::Trace {
-            data,
-            msg,
-            children,
-        } => {
-            use lean_types::lean::message::TraceDataApi;
-            p(data.cls()) || has_tag(p, msg) || children.iter().any(|c| has_tag(p, c))
-        }
-        _ => false,
-    }
 }
 
 /// The `CoreM`-stack half: runtime's shared `Lean.Log` port (`crate::core::rt::log`, the one Rust

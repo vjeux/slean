@@ -2,6 +2,7 @@
 //! `cond` with a hypothesis, and a matcher application with its congruence equation.
 
 use crate::meta::basic::MetaM;
+use crate::meta_match::match_::match_eqs::or_else;
 use crate::meta_match::util::*;
 #[allow(unused_imports)] // MVarId: the v4.36 rwMatcher body
 use lean_types::lean::expr::{Expr, MVarId};
@@ -149,23 +150,6 @@ pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
         }
     }
     Ok(result(e.clone(), None))
-}
-
-/// `x <|> y` in `MetaM` (`Meta.orElse`).
-fn or_else<T>(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> R<T>,
-    y: impl FnOnce(&mut MetaM<'_>) -> R<T>,
-) -> R<T> {
-    let s = m.save_state()?;
-    let r = lean_obj::except::try_catch(m, |m| x(m).map(Ok), |_, ex| Ok(Err(ex)))?;
-    match r {
-        Ok(v) => Ok(v),
-        Err(_) => {
-            m.restore(&s)?;
-            y(m)
-        }
-    }
 }
 
 fn goals_msg(hs: &[MVarId]) -> lean_types::lean::message::MessageData {

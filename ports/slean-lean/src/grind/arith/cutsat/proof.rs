@@ -17,6 +17,7 @@ use super::util::{
 };
 use crate::grind::handles::{Res, meta, report_panic, throw_error, trace};
 use crate::grind::meta_calls::mk_eq_refl;
+use crate::grind::util::apps;
 use crate::meta::inst_testers;
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -75,10 +76,6 @@ fn lin(s: &str) -> Expr {
         Name::str(LINEAR.get().clone(), LString::new(s)),
         List::nil(),
     )
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn refl_true() -> Expr {

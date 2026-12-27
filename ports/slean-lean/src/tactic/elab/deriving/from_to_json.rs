@@ -10,13 +10,14 @@ use super::util::{K_TERMINATION_SUFFIX, K_TYPE_SPEC};
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
+use crate::tactic::elab::deriving::util::ctor_info;
 use crate::tactic::quote::{Q, decl, mk_ident, separated};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanStatic, Nat, Value};
 use lean_types::init::prelude::{Name, NameView, Preresolved, PreresolvedApi, SourceInfo};
 use lean_types::init::prelude::{SourceInfoApi, Syntax, SyntaxApi};
 use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
+    ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
 };
 use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
 use lean_types::lean::expr::{Expr, ExprView};
@@ -242,24 +243,6 @@ fn hole(m: &MetaM<'_>) -> Syntax {
 
 fn nat(n: &Nat) -> usize {
     crate::tactic::calls::nat_to_usize(n)
-}
-
-fn ctor_info(
-    m: &mut MetaM<'_>,
-    ctor_name: &Name,
-) -> MetaResult<lean_types::lean::declaration::ConstructorVal> {
-    let info = crate::env::environment::find_q(m.env(), ctor_name.clone(), false);
-    match info.get().map(|i| i.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => Ok(val.clone()),
-        _ => crate::tactic::meta::tactic::util::throw_error(
-            m,
-            crate::m!(
-                "`",
-                crate::data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
-                "` is not a constructor"
-            ),
-        ),
-    }
 }
 
 fn is_app_of(e: &Expr, n: &Name) -> bool {

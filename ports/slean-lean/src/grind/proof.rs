@@ -11,6 +11,7 @@ use crate::grind::goal_types::known;
 use crate::grind::handles::{Res, core, grind, meta, panic_goal, throw_error, with_inc_rec_depth};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::types_misc::mk_hcongr_with_arity;
+use crate::grind::util::apps;
 use crate::m;
 use crate::meta::app_builder as build;
 use crate::meta::basic::{MetaOps, TransparencyMode};
@@ -43,10 +44,6 @@ names! {
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Proof";
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
-}
 
 fn app_parts(e: &Expr) -> Option<(&Expr, &Expr)> {
     match e.view() {

@@ -11,6 +11,7 @@
 //! Safe code over lean-types handles and lean-containers; entries from export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::app_fn;
 use crate::grind::core::add_congr_table_port as add_congr_table;
 use crate::grind::goal_types::{
     already_internalized, mk_enode, mk_enode_core, push_eq, push_eq_true, push_heq,
@@ -27,6 +28,8 @@ use crate::grind::meta_calls::{infer_type, is_def_eq_d, whnf};
 use crate::grind::split_info::{add_lookahead_candidate, add_split_candidate};
 use crate::grind::types_solvers::solvers_internalize;
 use crate::m;
+use crate::meta_match::util::get_app_args as app_args;
+use crate::meta_match::util::is_app_of_arity;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -85,35 +88,6 @@ impl KeyOps for HeadIndexOps {
             HeadIndex::cast_ref(b),
         )
     }
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
-}
-
-fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
-    let mut f = e;
-    let mut k = 0;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-        k += 1;
-    }
-    k == arity && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 fn is_const_of(e: &Expr, n: &Name) -> bool {

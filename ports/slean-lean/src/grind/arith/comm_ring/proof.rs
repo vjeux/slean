@@ -24,6 +24,7 @@ use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::arith::linear::proof::vars_at;
 use crate::grind::handles::{Res, meta, report_panic, throw_error};
+use crate::grind::util::apps;
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
 use crate::m;
 use crate::sym::arith::to_expr::{int_to_expr, mon_expr, nat_to_expr, poly_expr, ring_expr};
@@ -115,10 +116,6 @@ fn ring_of<'b, 'a>(pm: &'b mut PM<'a>) -> &'b mut RingM<'a> {
 
 fn goal_of<'b, 'a>(pm: &'b mut PM<'a>) -> &'b mut GoalM<'a> {
     pm.inner_mut().inner_mut().inner_mut()
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn cnst(n: &Name, u: &Level) -> Expr {

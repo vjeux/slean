@@ -51,7 +51,6 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
 names! {
-    OF_NAT_OF_NAT = "OfNat.ofNat";
     PROD = "Prod";
     PROD_MK = "Prod.mk";
     PROD_FORALL = "Prod.forall";
@@ -70,6 +69,7 @@ names! {
     A = "a";
     pub(crate) B = "b";
     P = "p";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
     TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
 }
 

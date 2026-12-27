@@ -81,7 +81,7 @@ pub fn has_tag(p: Obj, msg: MessageData) -> bool {
         &msg,
     )
 }
-fn has_tag_u(p: &dyn Fn(&Name) -> bool, msg: &MessageData) -> bool {
+pub(crate) fn has_tag_u(p: &dyn Fn(&Name) -> bool, msg: &MessageData) -> bool {
     match msg.view() {
         MessageDataView::WithContext { a1, .. }
         | MessageDataView::WithNamingContext { a1, .. }

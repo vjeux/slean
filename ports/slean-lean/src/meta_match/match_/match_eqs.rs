@@ -165,7 +165,7 @@ pub fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
 }
 
 /// `x <|> y` in `MetaM` (`Meta.orElse`): `y` from the state before `x` when `x` throws.
-fn or_else<T>(
+pub(crate) fn or_else<T>(
     m: &mut MetaM<'_>,
     x: impl FnOnce(&mut MetaM<'_>) -> R<T>,
     y: impl FnOnce(&mut MetaM<'_>) -> R<T>,

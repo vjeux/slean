@@ -521,7 +521,7 @@ names! {
 
 /// `withOptions f x` in `MetaM` (the `CoreM` instance lifted): inside a computation recording
 /// its dependencies `f` is the instance's `reportViolation` (a panic, the options unchanged).
-fn with_options_meta<T>(
+pub(crate) fn with_options_meta<T>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     k: &dyn Fn(&mut MetaM<'_>) -> R<T>,

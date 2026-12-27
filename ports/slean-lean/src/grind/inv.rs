@@ -8,12 +8,14 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::app_fn;
 use crate::grind::goal_types::{
     get_congr_root, get_next, get_parents, get_root, get_root_q, has_same_type, is_congr_root,
     is_root, use_fun_cc,
 };
 use crate::grind::handles::{Res, meta, panic_goal, throw_error, trace_goal};
 use crate::m;
+use crate::meta_match::util::get_app_args as app_args;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -42,25 +44,6 @@ fn check(g: &mut GoalM<'_>, cond: bool, decl: &str, line: u32, col: u32, text: &
 
 fn is_app(e: &Expr) -> bool {
     matches!(e.view(), ExprView::App { .. })
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
 }
 
 /// `checkEqc root`: every member of `root`'s class has it as root, is its congruence root (or

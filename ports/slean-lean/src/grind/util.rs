@@ -46,6 +46,11 @@ fn assign(m: &mut MetaM<'_>, id: &MVarId, val: Expr) {
     m.modify_mctx(|mctx| crate::data::vocab::metavar_context::assign_exp(mctx, id, val));
 }
 
+/// `f` applied to `args`.
+pub(crate) fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
+    args.into_iter().fold(f, Expr::app)
+}
+
 /// `mvarId.transformTarget f` with a Rust `f`.
 fn transform_target_with(
     m: &mut MetaM<'_>,

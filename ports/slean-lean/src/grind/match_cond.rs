@@ -8,6 +8,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::data::panic::elem;
+use crate::data::vocab::expr::app_fn;
 use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::grind::handles::{
     Res, forall_telescope_reducing_goal, meta, report_issue, sym, trace_goal, with_local_decl_goal,
@@ -17,6 +18,7 @@ use crate::grind::meta_calls::mk_eq;
 use crate::grind::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
 use crate::m;
 use crate::meta::basic::MetaOps;
+use crate::meta_match::util::get_app_args as app_args;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
@@ -38,25 +40,6 @@ names! {
 
 pub(crate) fn has_loose_bvars(e: &Expr) -> bool {
     e.loose_bvar_range() > 0
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 /// `isEqHEq? e` (private): `(none, lhs, rhs)` of `lhs = rhs`, `(some α, lhs, rhs)` of

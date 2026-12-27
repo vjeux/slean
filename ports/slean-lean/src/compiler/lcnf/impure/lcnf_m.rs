@@ -3,25 +3,17 @@
 //! CompilerM.lean`) and the impure types' predicates (`src/Lean/Compiler/LCNF/Types.lean`), on
 //! the safe API.
 
+use crate::compiler::lcnf::compiler_m::get_purity;
 use crate::compiler::to_ir_type::{ImpureType, impure_type};
 use crate::core::rt::trace::TraceM;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{FunDecl, LetDecl, Param, Purity};
-use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
-
-/// `getPurity`: the purity of the current phase.
-pub(crate) fn get_purity(m: &CompilerM<'_>) -> Purity {
-    match m.ctx().phase() {
-        Phase::Base | Phase::Mono => Purity::Pure,
-        Phase::Impure => Purity::Impure,
-    }
-}
 
 /// `findParam?`.
 pub(crate) fn find_param(m: &CompilerM<'_>, pu: Purity, fvar_id: &FVarId) -> Option<Param> {

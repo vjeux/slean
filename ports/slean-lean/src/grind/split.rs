@@ -8,6 +8,7 @@
 //! export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::app_fn;
 use crate::data::vocab::expr_odb::get_arg;
 use crate::grind::anchor::{anchor_ref_matches, split_info_get_anchor};
 use crate::grind::goal_types::{entry_is_eq_false as is_eq_false, entry_is_eq_true as is_eq_true};
@@ -218,14 +219,6 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
         ));
     }
     Ok(SplitStatus::not_ready())
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 fn app_num_args(e: &Expr) -> usize {

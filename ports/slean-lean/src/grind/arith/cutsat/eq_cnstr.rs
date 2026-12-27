@@ -22,6 +22,7 @@ use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{
     Res, config, meta, panic_goal, report_issue, sym, throw_error, trace, with_inc_rec_depth,
 };
+use crate::grind::util::apps;
 use crate::m;
 use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
@@ -119,10 +120,6 @@ fn int(n: i64) -> Int {
 
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
-}
-
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn eager_refl_bool_true() -> Expr {
