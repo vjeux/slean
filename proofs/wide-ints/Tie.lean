@@ -28,6 +28,11 @@ def natOp? : String → Option NatOp
   | "natdiv" => some .div | "natmod" => some .mod | "natsub" => some .sub
   | _ => none
 
+/-- `le` and `lt` of two that have room -/
+def comparison (what : String) (a b : Num) : Option Bool := do
+  let (x, y) := (← wide a, ← wide b)
+  return if what == "le" then x.sle y else x.slt y
+
 def main (args : List String) : IO UInt32 := do
   let [file] := args | throw (.userError "usage: tie TRACE")
   let mut (steps, room, wrong) := (0, 0, 0)
@@ -35,7 +40,12 @@ def main (args : List String) : IO UInt32 := do
     if line.isEmpty then continue
     let [what, a, b, said] := line.splitOn "," | throw (.userError s!"what is {line}?")
     let (x, y) := (← num! a, ← num! b)
-    let right ← if let some op := natOp? what then
+    let right ← if what == "le" || what == "lt" then
+        let value : Bool := if what == "le" then x.toInt ≤ y.toInt else x.toInt < y.toInt
+        match comparison what x y with
+        | none => pure (said == "-")
+        | some r => pure (said == toString r && r == value)
+      else if let some op := natOp? what then
         match inWideNat op (wideNat x) (wideNat y) with
         | none => pure (said == "-")
         | some n => pure (said == toString (magnitude n) && magnitude n == op.lean x.toNat y.toNat)
