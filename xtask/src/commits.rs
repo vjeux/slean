@@ -389,8 +389,8 @@ pub(crate) fn unsaid(
 fn change(dir: &Path, commit: &str) -> Result<String, String> {
     // (whole, of a file that's no text, too)
     let patch = asked(dir, &["show", "--format=", "--binary", commit])?;
-    // (a line of a file has a sign or a space before it)
-    let lines = patch.lines().map(|l| match l.starts_with("@@ ") {
+    // (a line of a file has a sign or a space before it, and may end in `\r`)
+    let lines = patch.split('\n').map(|l| match l.starts_with("@@ ") {
         true => "@@",
         false => l,
     });
