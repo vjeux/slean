@@ -930,12 +930,25 @@ pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String>
     let files = changed(root, base, commit)?;
     let found = every(&Record::all(root, commit));
     let right = were_right(&found);
-    // (`crate-tests` of some crates, by a run of all of them)
+    // (`crate-tests` of some crates and `proof-check` of some proofs, by whichever runs were right of each: what another landing changes in between
+    // makes other lists of them. A proof by stock Lean's yes alone: slean's own takes what the proof is there to hold it to.)
     let is_right = |row: &str| {
-        let whole = row.split(' ').next().unwrap_or(row);
-        is_in(row, &right) || is_in(whole, &right)
+        let Some((of, each)) = parted(row) else {
+            return is_in(row, &right);
+        };
+        let names: BTreeSet<&str> = right
+            .iter()
+            .filter_map(|r| parted(r))
+            .filter(|(o, _)| *o == of)
+            .flat_map(|(_, e)| e)
+            .collect();
+        (of == CRATE_TESTS && is_in(of, &right)) || each.iter().all(|e| names.contains(e))
     };
-    let missing: Vec<String> = of_a_landing(files.lines())
+    let there = |path: &str| {
+        let at = format!("{commit}:{path}");
+        crate::git::out(root, &["cat-file", "-e", &at]).is_ok()
+    };
+    let missing: Vec<String> = of_a_landing(files.lines(), there)
         .iter()
         .filter(|(_, row, _)| !is_right(row))
         .map(|(_, row, _)| said_of(row, &found))
@@ -945,6 +958,19 @@ pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String>
         "its landing waits for (`full-check --landing --on <branch>`)",
         &missing,
     )
+}
+
+/// The checks that a landing asks of some crates or proofs alone.
+const CRATE_TESTS: &str = "crate-tests";
+const PROOF_CHECK: &str = "proof-check --lean {stock}/bin/lean";
+
+/// `row`, one of these, and the crates or proofs that it names.
+fn parted(row: &str) -> Option<(&'static str, Vec<&str>)> {
+    let of = [PROOF_CHECK, CRATE_TESTS]
+        .into_iter()
+        .find(|of| begins(row, of))?;
+    let each: Vec<&str> = row[of.len()..].split_whitespace().collect();
+    (!each.is_empty()).then_some((of, each))
 }
 
 /// The files that differ between two commits, a line each: of one that moved, the place where it was, too.
@@ -985,9 +1011,13 @@ const SECONDS: &[(&str, u64)] = &[
     ("one-answer", 1),
     ("stock-names", 1),
     ("c-functions", 1),
+    // (this branch's own)
+    ("panic-positions", 7),
+    ("builtin-attrs", 4),
+    ("const-check", 9),
     ("proof-check --ties", 8),
-    // (where numbers change)
-    ("oracle kernel-fuzz", 150),
+    // (where numbers change; 75 for the five families of numbers alone)
+    ("oracle kernel-fuzz", 90),
     ("oracle export-fuzz", 30),
     // (where a proof changes that these are built from)
     ("oracle ir-ownership", 150),
@@ -1029,17 +1059,21 @@ const CAN_TURN_RED: &[Place] = &[
         ],
         asks: &[
             Asks::Rows(&SOURCES),
-            // (the last three other landings leave to the cycle)
+            // (the last two other landings leave to the cycle)
             Asks::Rows(&[
                 "rt-tests",
                 "oracle soundness-corpus --filter tests/soundness/lean/",
                 "oracle soundness-corpus --exclude tests/",
-                "oracle kernel-fuzz",
                 "oracle export-fuzz",
             ]),
-            Asks::Part("crate-tests", &["slean-base", "slean-rt", "xtask"]),
+            // (the five families that ask random numbers at every length where slean takes another way: the other sixteen are the cycle's)
             Asks::Part(
-                "proof-check",
+                "oracle kernel-fuzz --seed {seed} --cases 4000 --filter",
+                &["numbers:"],
+            ),
+            Asks::Part(CRATE_TESTS, &["slean-base", "slean-rt", "xtask"]),
+            Asks::Part(
+                PROOF_CHECK,
                 &[
                     "proofs/PowersModulo.lean",
                     "proofs/big-numbers",
@@ -1073,22 +1107,11 @@ const CAN_TURN_RED: &[Place] = &[
         within: &["corpus/"],
         asks: &[
             Asks::Rows(&["spec-check"]),
-            Asks::Part("crate-tests", &["xtask"]),
+            Asks::Part(CRATE_TESTS, &["xtask"]),
         ],
     },
-    // What runs the checks: no program of slean's is built with it, so what one answers stays. (Slean's tests show that the harness still asks.)
-    Place {
-        within: &["xtask/", "engines/slean-oracle/"],
-        asks: &[
-            Asks::Rows(&SOURCES),
-            Asks::Rows(&[
-                "oracle slean-tests",
-                "oracle soundness-corpus --filter tests/soundness/lean/",
-                "selftests",
-            ]),
-            Asks::Part("crate-tests", &["xtask"]),
-        ],
-    },
+    // (xtask and the oracle have no place here: the checks are made of them, so a mistake there is red in the next landing, whosever that is, and xtask
+    // builds slean, too.)
 ];
 
 /// What every proof can turn red, beside itself.
@@ -1096,7 +1119,7 @@ const PROOFS: Asks = Asks::Rows(&["spec-check", "one-answer"]);
 
 /// The crates whose tests read a proof, or have stock Lean build it and hold it against what the code did (`slean_test_env::tied`).
 const READ_PROOFS: Asks = Asks::Part(
-    "crate-tests",
+    CRATE_TESTS,
     &[
         "slean-ir",
         "slean-kernel",
@@ -1136,28 +1159,47 @@ struct Place {
 enum Asks {
     /// The rows that begin with each of these words: the landing's, or where it has none, the cycle's.
     Rows(&'static [&'static str]),
-    /// This row, of these crates or files alone.
+    /// This row, of these crates, files or families alone.
     Part(&'static str, &'static [&'static str]),
 }
 
+/// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't.
+const IN_THE_PROGRAM: [&str; 4] = ["lean-obj", "slean-ir", "slean-lean", "slean-rt-core"];
+
 /// spec 004 FR79: the checks that a landing waits for whose commits change `files`, each with its lane and seconds: those of the files' places, or
-/// the whole list where one is in no place; the tests of each crate that they change, and the proofs. Documentation asks for none.
-fn of_a_landing<'a>(files: impl Iterator<Item = &'a str>) -> Vec<(Lane, String, u64)> {
+/// the whole list where one is in no place; the tests of each crate that they change, and the proofs, of those that are still there (`is_there`).
+/// Documentation asks for none.
+fn of_a_landing<'a>(
+    files: impl Iterator<Item = &'a str>,
+    is_there: impl Fn(&str) -> bool,
+) -> Vec<(Lane, String, u64)> {
     let (mut whole, mut parts) = (BTreeSet::new(), BTreeMap::<&str, BTreeSet<&str>>::new());
     for file in files.filter(|f| !crate::commits::is_doc_path(f)) {
-        let own = match file.split('/').collect::<Vec<_>>()[..] {
-            ["engines" | "ports" | "crates", krate, _, ..] => Some(("crate-tests", krate)),
-            ["proofs", proof] => Some(("proof-check", &file[..7 + proof.len()])),
-            ["proofs", proof, ..] => Some(("proof-check", &file[..7 + proof.len()])),
-            _ => None,
+        let (own, path) = match file.split('/').collect::<Vec<_>>()[..] {
+            // (another project's, as it is, with a manifest that cargo finds beside its own copy of it: slean-ir's tests are its test here)
+            ["crates", "regalloc2", ..] => (Some((CRATE_TESTS, "slean-ir")), String::new()),
+            [root @ ("engines" | "ports" | "crates"), krate, _, ..] => {
+                let manifest = format!("{root}/{krate}/Cargo.toml");
+                (Some((CRATE_TESTS, krate)), manifest)
+            }
+            ["proofs", proof, ..] => {
+                let proof = &file[..7 + proof.len()];
+                (Some((PROOF_CHECK, proof)), proof.to_string())
+            }
+            _ => (None, String::new()),
         };
-        if let Some((row, of)) = own {
-            parts.entry(row).or_default().insert(of);
+        // (what a commit deletes has no tests any more, and what it renames has them under its new name)
+        if let Some((row, of)) = own.filter(|_| path.is_empty() || is_there(&path)) {
+            let of_it = parts.entry(row).or_default();
+            of_it.insert(of);
+            if IN_THE_PROGRAM.contains(&of) {
+                of_it.insert("slean-cli");
+            }
         }
         let is_in = |p: &&Place| p.within.iter().any(|w| file.starts_with(w));
         let Some(place) = CAN_TURN_RED.iter().find(is_in) else {
             whole.extend(rows(|when| when == Merge).map(|(_, row, _)| row));
-            parts.entry("crate-tests").or_default().insert("xtask");
+            parts.entry(CRATE_TESTS).or_default().insert("xtask");
             continue;
         };
         for asks in place.asks {
@@ -1173,15 +1215,13 @@ fn of_a_landing<'a>(files: impl Iterator<Item = &'a str>) -> Vec<(Lane, String, 
         .collect();
     for (row, of) in parts {
         let of: Vec<&str> = of.into_iter().collect();
-        // (by stock Lean: what's asked is whether it accepts the proof, and that needs no build)
-        let (row, most) = match row {
-            "proof-check" => ("proof-check --lean {stock}/bin/lean", of.len()),
-            _ => (row, CRATES),
-        };
+        let most = if row == CRATE_TESTS { CRATES } else { of.len() };
         let several = of.len().div_ceil(most);
+        let whole = rows(|_| true).find(|(_, listed, _)| row.starts_with(listed));
+        let lane = whole.map_or(Code, |(lane, ..)| lane);
         for i in 0..several {
             let own: Vec<&str> = of.iter().skip(i).step_by(several).copied().collect();
-            asked.push((Code, format!("{row} {}", own.join(" ")), seconds(row)));
+            asked.push((lane, format!("{row} {}", own.join(" ")), seconds(row)));
         }
     }
     asked
@@ -2273,7 +2313,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "full-check: --landing goes by what the commits change: --on says which branch they land on, and goes with it alone\n{USAGE}"
         ));
     }
-    let of_these = |on| changed(&root, on, "HEAD").map(|files| of_a_landing(files.lines()));
+    let of_these = |on| {
+        // (another list than the one that `land` asks for: of commits that aren't on the branch, or that are no part of the landing)
+        let git = |args: &[&str]| crate::git::out(&root, args);
+        if git(&["merge-base", "--is-ancestor", on, "HEAD"]).is_err() {
+            return Err(format!(
+                "full-check: the commit checked out doesn't stand on {on}"
+            ));
+        }
+        let there = |path: &str| root.join(path).exists();
+        changed(&root, on, "HEAD").map(|files| of_a_landing(files.lines(), there))
+    };
     let landings = on.map(of_these).transpose()?;
     let asked_for = |when| match when {
         Merge => true,
@@ -2934,8 +2984,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (28, 14), "{list:?}");
-        assert_eq!((list.len(), without), (34, 14), "{list:?}");
+        assert_eq!((list.len(), without), (31, 14), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in ["lints", "lake-tests-check", "oracle soundness-fuzz"] {
             assert!(list.contains(&row), "{row}: {list:?}");
@@ -2951,7 +3000,7 @@ mod tests {
         of_a_kind.push(vec!["ports/slean-lean/src/a.rs".into()]);
         of_a_kind.push(of_a_kind.concat());
         for files in of_a_kind {
-            let asked = super::of_a_landing(files.iter().map(String::as_str));
+            let asked = super::of_a_landing(files.iter().map(String::as_str), |_| true);
             assert!(!asked.is_empty(), "{files:?}");
             let machines = super::planned(&asked, super::MACHINES);
             assert_eq!(machines.len(), super::MACHINES);
@@ -2983,7 +3032,7 @@ mod tests {
     #[test]
     fn a_landing_asks_what_its_files_can_turn_red() {
         let of = |files: &[&str]| -> Vec<String> {
-            let asked = super::of_a_landing(files.iter().copied());
+            let asked = super::of_a_landing(files.iter().copied(), |path| !path.contains("gone"));
             asked.into_iter().map(|(_, row, _)| row).collect()
         };
         let whole: Vec<String> = rows(|w| w == Merge).map(|(_, r, _)| r.into()).collect();
@@ -2996,7 +3045,7 @@ mod tests {
         assert_eq!(numbers.len(), 20, "{numbers:?}");
         for row in [
             "crate-tests slean-base slean-rt xtask",
-            "oracle kernel-fuzz --seed {seed} --cases 4000",
+            "oracle kernel-fuzz --seed {seed} --cases 4000 --filter numbers:",
             "proof-check --lean {stock}/bin/lean proofs/PowersModulo.lean proofs/big-numbers proofs/wide-ints",
         ] {
             assert!(numbers.contains(&row.to_string()), "{row}: {numbers:?}");
@@ -3039,6 +3088,38 @@ mod tests {
             );
         }
         assert_eq!(of(&["ports/slean-lake/src/a.rs"]).len(), whole.len() + 1);
+        // What runs the checks asks for all of them: a mistake there would be red in somebody else's landing.
+        assert_eq!(of(&["xtask/src/lake_tests.rs"]).len(), whole.len() + 1);
+        // The program's own tests beside those of the crates that it's made of; a crate or a proof that's gone, or that isn't the
+        // workspace's, by the others alone.
+        let crates = |files: &[&str]| {
+            let asked = of(files);
+            let tests = asked.iter().find_map(|r| r.strip_prefix("crate-tests "));
+            tests.unwrap_or_default().to_string()
+        };
+        assert_eq!(
+            crates(&["engines/slean-ir/src/a.rs"]),
+            "slean-cli slean-ir xtask"
+        );
+        assert_eq!(
+            crates(&["ports/gone/src/a.rs", "ports/slean-lake/Cargo.toml"]),
+            "slean-lake xtask"
+        );
+        let its = "slean-cli slean-ir xtask";
+        assert_eq!(crates(&["crates/regalloc2/src/lib.rs"]), its);
+        let gone = of(&[
+            "proofs/gone/A.lean",
+            "proofs/Gone.lean",
+            "proofs/TreeMaps.lean",
+        ]);
+        let proofs: Vec<&String> = gone
+            .iter()
+            .filter(|r| r.starts_with("proof-check --lean"))
+            .collect();
+        assert_eq!(
+            proofs,
+            ["proof-check --lean {stock}/bin/lean proofs/Gone.lean proofs/TreeMaps.lean"]
+        );
         // Every word in the table of places is a row's, and each row that a place asks reads as one.
         for place in super::CAN_TURN_RED {
             assert!(!place.within.is_empty());
@@ -3050,8 +3131,10 @@ mod tests {
                         }
                     }
                     super::Asks::Part(row, of) => {
-                        assert!(["crate-tests", "proof-check"].contains(row) && !of.is_empty());
-                        assert!(rows(|_| true).any(|(_, listed, _)| listed == *row), "{row}");
+                        assert!(!of.is_empty(), "{row}");
+                        let listed = |l: &str| super::begins(l, row) || super::begins(row, l);
+                        let whole = rows(|_| true).any(|(_, l, _)| listed(l) || row.starts_with(l));
+                        assert!(whole, "{row}");
                     }
                 }
             }
@@ -3116,6 +3199,7 @@ mod tests {
         let r = crate::commits::tests::Repo::new("right");
         let w = r.dir();
         r.commit(".gitignore", "target\n", "what isn't a commit's");
+        r.commit("ports/slean-lake/Cargo.toml", "[package]\n", "a crate");
         let base = r.at("main");
         r.commit("ports/slean-lake/src/a.rs", "a\n", "a change");
         let commit = crate::commits::tests::git(&w, &["rev-parse", "HEAD"]);
@@ -3141,7 +3225,7 @@ mod tests {
         };
         let e = right(&w, &base, &commit).unwrap_err();
         assert!(e.contains("it did not run"), "{e}");
-        let rows = super::of_a_landing(["ports/slean-lake/src/a.rs"].into_iter());
+        let rows = super::of_a_landing(["ports/slean-lake/src/a.rs"].into_iter(), |_| true);
         let rows: Vec<&str> = rows.iter().map(|(_, row, _)| row.as_str()).collect();
         let (some, last) = rows.split_at(rows.len() - 1);
         write(&format!("{commit}.landing.json"), &commit, some, true);
@@ -3155,6 +3239,40 @@ mod tests {
         assert_eq!(right(&w, &commit, &commit), Ok(()), "it changes nothing");
         r.commit("notes.md", "a word\n", "a word");
         assert_eq!(right(&w, &commit, &head(&w)), Ok(()), "but documentation");
+        // Each crate and each proof by a run that names it, whatever others it names: another landing in between makes other lists of them. A
+        // proof by stock Lean's yes: slean's own, which the full check asks, is no such one.
+        let from = head(&w);
+        r.commit("proofs/B.lean", "b\n", "a proof");
+        r.commit("proofs/A.lean", "a\n", "and another one");
+        let two = head(&w);
+        let whole = ["spec-check", "one-answer", "crate-tests", "proof-check"];
+        write(&format!("{two}.json"), &two, &whole, true);
+        let e = right(&w, &from, &two).unwrap_err();
+        assert!(
+            e.contains("1 place(s)") && e.contains("proofs/A.lean proofs/B.lean"),
+            "{e}"
+        );
+        let of = |proof: &str| format!("proof-check --lean {{stock}}/bin/lean {proof}");
+        write(
+            &format!("{two}.a.json"),
+            &two,
+            &[&of("proofs/A.lean")],
+            true,
+        );
+        write(
+            &format!("{two}.b.json"),
+            &two,
+            &[&of("proofs/B.lean")],
+            false,
+        );
+        assert!(right(&w, &from, &two).is_err(), "one of them");
+        write(
+            &format!("{two}.b.json"),
+            &two,
+            &[&of("proofs/B.lean proofs/C.lean")],
+            true,
+        );
+        assert_eq!(right(&w, &from, &two), Ok(()));
         r.commit("NOTICE", "a word\n", "a file that's none");
         assert!(right(&w, &commit, &head(&w)).is_err());
     }
