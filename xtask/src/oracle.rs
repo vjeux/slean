@@ -1215,8 +1215,11 @@ mod tests {
         let line =
             "4242 (xtask (a b)) S 1 4242 4242 0 -1 4194304 100 0 0 0 5 1 0 0 20 10 3 0 77 1 2";
         assert_eq!(niceness_of(line), Some(10));
-        let own = std::fs::read_to_string("/proc/self/stat").unwrap();
-        assert!(niceness_of(&own).is_some());
+        #[cfg(target_os = "linux")]
+        {
+            let own = std::fs::read_to_string("/proc/self/stat").unwrap();
+            assert!(niceness_of(&own).is_some());
+        }
     }
 
     /// would wait, and the lock goes with the run.

@@ -1199,7 +1199,13 @@ pub(crate) mod tests {
             git(&d, &["init", "-q", "-b", "main", "w"]);
             let r = Repo(d);
             let w = r.dir();
-            for (k, v) in [("user.name", "t"), ("user.email", "t@example.com")] {
+            // (nobody's key is asked for, whatever whoever runs the tests signs)
+            for (k, v) in [
+                ("user.name", "t"),
+                ("user.email", "t@example.com"),
+                ("commit.gpgSign", "false"),
+                ("tag.gpgSign", "false"),
+            ] {
                 git(&w, &["config", k, v]);
             }
             let origin = r.0.join("origin.git");
