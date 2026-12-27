@@ -16,8 +16,8 @@
 //! A product takes its room once: each step works in the result and in scratch that its caller gives.
 
 use super::toom::{
-    LESS, MINUS, combined, exact, sign, toom32, toom32_room, toom42, toom43, toom43_room, toom44,
-    toom44_room, toom53, toom66, toom66_room,
+    LESS, MINUS, combined, exact, sign, toom8_room, toom32, toom32_room, toom42, toom43,
+    toom43_room, toom44, toom44_room, toom53, toom54, toom63, toom66, toom66_room,
 };
 use super::{add_at, add_to, difference, fft, sub_from, sum};
 
@@ -62,6 +62,20 @@ const TOOM53: usize = 130;
 // (Toom-5/3's room, five products of a fifth's length and one more, is less than Toom-3's, which `scratch` counts from Toom-3's limit on: so that it
 // does for Toom-5/3 too, its limit is not below it)
 const _: () = assert!(TOOM53 >= TOOM3);
+
+/// From this many limbs of the shorter number on, a product of a longer number in six parts and this one in three ([`toom63`]) is taken where the shorter
+/// one has more than two of the longer one's sixths and at most half of its limbs: where Toom-4/2 can't take it; from so many on where Toom-4/2 can
+/// (below, Toom-6/3 is up to 7% slower than Toom-4/2 at some lengths); and from so many on where the shorter one has less than 37% of the longer one's
+/// limbs (below, pieces are up to 3% faster at some lengths).
+const TOOM63: usize = 124;
+const TOOM63_OVER_42: usize = 300;
+const TOOM63_NEAR_A_THIRD: usize = 200;
+
+/// From this many limbs of the shorter number on, a product of a longer number in five parts and this one in four ([`toom54`]) is taken where the shorter
+/// one has more than three quarters of the longer one's limbs and at most four of its fifths; from so many on where it has more than three fifths (below,
+/// Toom-4/3 and Toom-3/2 are up to 2% faster at some lengths).
+const TOOM54: usize = 148;
+const TOOM54_BELOW: usize = 540;
 
 /// Up to this many limbs of the shorter number, zeros in the longer one are looked for.
 const SPARSE: usize = 32;
@@ -258,6 +272,10 @@ fn scratch(mut n: usize) -> usize {
         }
         if n >= TOOM43 {
             step = step.max(toom43_room(n));
+        }
+        if n >= 2 * TOOM63.min(TOOM54) {
+            // (Toom-6/3 at `n` twice the shorter number, whose parts are shorter than a quarter of `n`; Toom-5/4 at the longer one, its parts a fifth)
+            step = step.max(toom8_room(n.div_ceil(4)));
         }
         if n >= 2 * TOOM42 - 1 {
             // (`toom42`'s three products, of a quarter of the longer number and one more, which is less than the shorter one, half of `n`)
@@ -492,7 +510,15 @@ pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
 fn in_parts(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     let (n, m) = (a.len(), b.len());
     let same = core::ptr::eq(a, b);
-    if m > 3 * n.div_ceil(4) {
+    let fifth = n.div_ceil(5);
+    if m >= TOOM54
+        && m > 3 * fifth
+        && m <= 4 * fifth
+        && 4 * fifth < n
+        && (m > 3 * n.div_ceil(4) || m >= TOOM54_BELOW)
+    {
+        toom54(r, a, b, t);
+    } else if m > 3 * n.div_ceil(4) {
         // about one length, most often: as many parts of the one as of the other
         if m < if same { TOOM3_SQUARE } else { TOOM3 } {
             karatsuba(r, a, b, t);
@@ -510,9 +536,19 @@ fn in_parts(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
         } else {
             TOOM42_LONGER
         };
-        match m >= from && 5 * m >= 2 * n {
-            true => toom42(r, a, b, t),
-            false => by_pieces(r, a, b, t),
+        let toom42_fits = m >= from && 5 * m >= 2 * n;
+        let sixth = n.div_ceil(6);
+        let from63 = if toom42_fits { TOOM63_OVER_42 } else { TOOM63 };
+        if m >= from63
+            && m > 2 * sixth
+            && 5 * sixth < n
+            && (100 * m >= 37 * n || m >= TOOM63_NEAR_A_THIRD)
+        {
+            toom63(r, a, b, t);
+        } else if toom42_fits {
+            toom42(r, a, b, t);
+        } else {
+            by_pieces(r, a, b, t);
         }
     } else if m >= TOOM53 && 2 * m >= n + 14 && m <= 3 * n.div_ceil(5) {
         toom53(r, a, b, t);
@@ -744,6 +780,12 @@ mod tests {
             3 * TOOM43 / 2,
             2 * TOOM53 - 14,
             5 * TOOM53 / 3,
+            2 * TOOM63,
+            3 * TOOM63,
+            100 * TOOM63_NEAR_A_THIRD / 37,
+            2 * TOOM63_OVER_42,
+            5 * TOOM54 / 4,
+            5 * TOOM54_BELOW / 3,
         ];
         let mut lengths: Vec<usize> = (1..=8).chain([13, 200, 350, 694, 1000]).collect();
         lengths.extend(edges.iter().flat_map(|&n| n - 2..=n + 2));
@@ -765,6 +807,12 @@ mod tests {
                 n.div_ceil(2),
                 (9 * n).div_ceil(20),
                 (9 * n).div_ceil(20) - 1,
+                (37 * n).div_ceil(100),
+                (37 * n).div_ceil(100) - 1,
+                2 * n.div_ceil(6) + 1,
+                2 * n.div_ceil(6),
+                4 * n.div_ceil(5),
+                4 * n.div_ceil(5) + 1,
                 (2 * n).div_ceil(5),
                 (2 * n).div_ceil(5) - 1,
                 n.div_ceil(3),
@@ -809,7 +857,8 @@ mod tests {
     }
 
     /// spec 010 FR2: a product is right over room that held other numbers, as it is inside another product, and with the scratch that a caller gives: each
-    /// way writes every limb of it. At the least and at the most lengths that each way takes, beside them where another one does, and squares.
+    /// way writes every limb of it. At the least and at the most lengths that each way takes, beside them where another one does, and squares (spec 014
+    /// FR92 for the ways' proofs).
     #[test]
     fn products_over_room_that_held_numbers() {
         let mut rng = Random::new(0x6c1b_9f02_77d4_3a85);
@@ -832,6 +881,23 @@ mod tests {
             // Toom-4/3 and Karatsuba
             (4 * TOOM43 / 3, TOOM43),
             (4 * TOOM43 / 3, TOOM43 - 1),
+            // Toom-6/3 at half and near a third, and the ways beside it
+            (2 * TOOM63, TOOM63),
+            (2 * TOOM63, TOOM63 - 1),
+            (100 * TOOM63_NEAR_A_THIRD / 37, TOOM63_NEAR_A_THIRD),
+            (100 * TOOM63_NEAR_A_THIRD / 37, TOOM63_NEAR_A_THIRD - 1),
+            (3 * TOOM63 - 6, TOOM63),
+            (2 * TOOM63_OVER_42, TOOM63_OVER_42),
+            (2 * TOOM63_OVER_42, TOOM63_OVER_42 - 1),
+            // (and at two of the longer number's sixths exactly, where Toom-6/3 may not go: its shorter number would have no third part)
+            (3 * TOOM63_NEAR_A_THIRD, TOOM63_NEAR_A_THIRD),
+            (3 * TOOM63_NEAR_A_THIRD, TOOM63_NEAR_A_THIRD + 1),
+            (3 * TOOM63_NEAR_A_THIRD + 6, TOOM63_NEAR_A_THIRD + 2),
+            // Toom-5/4 at four fifths, above three quarters and below
+            (5 * TOOM54 / 4, TOOM54),
+            (5 * TOOM54 / 4, TOOM54 - 1),
+            (5 * TOOM54_BELOW / 3 - 4, TOOM54_BELOW),
+            (5 * TOOM54_BELOW / 3 - 4, TOOM54_BELOW - 1),
         ];
         for n in [100, 150, 300, TOOM4 + 20, 4 * TOOM4 / 3] {
             shapes.extend([

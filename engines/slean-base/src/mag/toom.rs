@@ -432,6 +432,197 @@ pub(super) fn toom53(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     );
 }
 
+/// How much scratch [`toom63`] and [`toom54`] take for themselves, for parts of `k` limbs: the products at six points.
+pub(super) fn toom8_room(k: usize) -> usize {
+    6 * (2 * k + 2)
+}
+
+/// [`multiply`] by the products of the values at 0, 1, −1, 2, −2, 1/2, −1/2 and ∞ of `a`'s polynomial in six parts and `b`'s in three (GMP's
+/// Toom-6/3: Bodrato and Zanoni, "What about Toom-Cook matrices optimality?", section 2: a product of eight coefficients, as Toom-5/4's), for an `a` of
+/// more than five and at most six sixths `k`, a `b` of more than two and at most three, and scratch for the products at six points
+/// ([`toom8_room`]) and for theirs.
+pub(super) fn toom63(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let k = a.len().div_ceil(6);
+    let x = sixths(a, k);
+    let (b0, rest) = b.split_at(k);
+    let (b1, b2) = rest.split_at(k);
+    let (values, t) = t.split_at_mut(toom8_room(k));
+    let below = {
+        // the values in the room of the result, two points at a time
+        let (one, rest) = r.split_at_mut(k + 1);
+        let (other, rest) = rest.split_at_mut(k + 1);
+        let (one_b, rest) = rest.split_at_mut(k + 1);
+        let other_b = &mut rest[..k + 1];
+        let mut products = values.chunks_exact_mut(2 * k + 2);
+        let mut below = [false; 3];
+        for (point, below) in [0, 1, 3].into_iter().zip(&mut below) {
+            let sign = at_pair(one, other, x, point);
+            // `b`'s: at 1, as `at_one`'s with a fourth part of 0; at 2 and at 1/2 (times 4), the even parts by 4s and twice the odd one
+            *below = sign
+                != match point {
+                    0 => at_one(one_b, other_b, [b0, b1, b2, &[]]),
+                    1 => {
+                        horner::<2>(one_b, &[b2, b0]);
+                        horner::<2>(other_b, &[b1]);
+                        pair::<0, 1, 1>(one_b, other_b)
+                    }
+                    _ => {
+                        horner::<2>(one_b, &[b0, b2]);
+                        horner::<2>(other_b, &[b1]);
+                        pair::<0, 1, 1>(one_b, other_b)
+                    }
+                };
+            multiply(products.next().unwrap(), one, one_b, t);
+            multiply(products.next().unwrap(), other, other_b, t);
+        }
+        below
+    };
+    ends8(r, k, x[0], b0, x[5], b2, t);
+    let [v1, vm1, v2, vm2, vh, vmh] = values
+        .chunks_exact_mut(2 * k + 2)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    interpolate8(r, k, [v1, vm1, v2, vm2, vh, vmh], below);
+}
+
+/// [`multiply`] by the products of the values at 0, 1, −1, 2, −2, 1/2, −1/2 and ∞ of `a`'s polynomial in five parts and `b`'s in four (Bodrato and
+/// Zanoni's Toom-4.5, at the points of [`toom63`], whose steps it shares), for an `a` of more than four and at most five fifths `k`, a `b` of more than
+/// three and at most four, and scratch for the products at six points ([`toom8_room`]) and for theirs.
+pub(super) fn toom54(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let k = a.len().div_ceil(5);
+    let x = fifths(a, k);
+    let y = quarters(b, k);
+    let (values, t) = t.split_at_mut(toom8_room(k));
+    let below = {
+        let (one, rest) = r.split_at_mut(k + 1);
+        let (other, rest) = rest.split_at_mut(k + 1);
+        let (one_b, rest) = rest.split_at_mut(k + 1);
+        let other_b = &mut rest[..k + 1];
+        let mut products = values.chunks_exact_mut(2 * k + 2);
+        let mut below = [false; 3];
+        // at 1, at 2, and at 1/2 (times 16 and 8): the even parts and the odd ones, as `toom53`'s and `toom44`'s
+        horner::<0>(one, &[x[4], x[2], x[0]]);
+        horner::<0>(other, &[x[3], x[1]]);
+        let sign = pair::<0, 1, 0>(one, other);
+        below[0] = sign != at_one(one_b, other_b, y);
+        multiply(products.next().unwrap(), one, one_b, t);
+        multiply(products.next().unwrap(), other, other_b, t);
+        horner::<2>(one, &[x[4], x[2], x[0]]);
+        horner::<2>(other, &[x[3], x[1]]);
+        let sign = pair::<0, 1, 1>(one, other);
+        horner::<2>(one_b, &[y[2], y[0]]);
+        horner::<2>(other_b, &[y[3], y[1]]);
+        below[1] = sign != pair::<0, 1, 1>(one_b, other_b);
+        multiply(products.next().unwrap(), one, one_b, t);
+        multiply(products.next().unwrap(), other, other_b, t);
+        horner::<2>(one, &[x[0], x[2], x[4]]);
+        horner::<2>(other, &[x[1], x[3]]);
+        let sign = pair::<0, 1, 1>(one, other);
+        horner::<2>(one_b, &[y[0], y[2]]);
+        horner::<2>(other_b, &[y[1], y[3]]);
+        below[2] = sign != pair::<1, 2, 0>(one_b, other_b);
+        multiply(products.next().unwrap(), one, one_b, t);
+        multiply(products.next().unwrap(), other, other_b, t);
+        below
+    };
+    ends8(r, k, x[0], y[0], x[4], y[3], t);
+    let [v1, vm1, v2, vm2, vh, vmh] = values
+        .chunks_exact_mut(2 * k + 2)
+        .collect::<Vec<_>>()
+        .try_into()
+        .unwrap();
+    interpolate8(r, k, [v1, vm1, v2, vm2, vh, vmh], below);
+}
+
+/// The products at 0 and ∞ of a product of eight coefficients where they go, `c0 = a0·b0` and `c7` of the highest parts, the longer one first, and the
+/// limbs between them 0.
+fn ends8(
+    r: &mut [u64],
+    k: usize,
+    a0: &[u64],
+    b0: &[u64],
+    a_high: &[u64],
+    b_high: &[u64],
+    t: &mut [u64],
+) {
+    let (c0, high) = r.split_at_mut(2 * k);
+    multiply(c0, a0, b0, t);
+    let (gap, c7) = high.split_at_mut(5 * k);
+    match a_high.len() >= b_high.len() {
+        true => multiply(c7, a_high, b_high, t),
+        false => multiply(c7, b_high, a_high, t),
+    }
+    gap.fill(0);
+}
+
+/// The product's coefficients `c1` to `c6` from its values at 1, −1, 2, −2, 1/2 and −1/2 (the last two times 2^7; at the negative points their absolute
+/// values, with whether they're below 0), and those at 0 and ∞ in their places in `r`; and `r` the product. By the even and the odd parts of each pair
+/// of values (GMP's manual, "Other Multiplication"): with `c0` and `c7` taken out, the even coefficients and the odd ones each satisfy the same three
+/// equations, and the same steps solve both.
+fn interpolate8(r: &mut [u64], k: usize, values: [&mut [u64]; 6], below: [bool; 3]) {
+    let [v1, vm1, v2, vm2, vh, vmh] = values;
+    {
+        let (c0, high) = r.split_at(2 * k);
+        let c7 = &high[5 * k..];
+        // each pair: the difference shifted is the odd part's value, and the value less it the even part's
+        for (v, vm, below, odd, back) in [
+            (&mut *v1, &mut *vm1, below[0], 1, 0),
+            (&mut *v2, &mut *vm2, below[1], 2, 1),
+            (&mut *vh, &mut *vmh, below[2], 1, 0),
+        ] {
+            if below {
+                add_to(vm, v);
+            } else {
+                combined::<0, 0, LESS>(vm, v);
+            }
+            match odd {
+                1 => exact::<1, 1>(vm),
+                _ => exact::<2, 1>(vm),
+            }
+            match back {
+                0 => {
+                    sub_from(v, vm);
+                }
+                _ => combined::<0, 1, MINUS>(v, vm),
+            }
+        }
+        // without c0 and c7: e1 = c2 + c4 + c6, e2 = c2 + 4·c4 + 16·c6, eh = 16·c2 + 4·c4 + c6, and so for the odd ones
+        sub_from(v1, c0);
+        sub_from(v2, c0);
+        exact::<2, 1>(v2);
+        combined::<0, 7, MINUS>(vh, c0);
+        exact::<1, 1>(vh);
+        sub_from(vm1, c7);
+        combined::<0, 6, MINUS>(vm2, c7);
+        sub_from(vmh, c7);
+        exact::<2, 1>(vmh);
+    }
+    for (y1, y2, yh) in [
+        (&mut *v1, &mut *v2, &mut *vh),
+        (&mut *vm1, &mut *vm2, &mut *vmh),
+    ] {
+        // f = (y2 − y1)/3, g = (16·y1 − yh)/3, x4 = (g − f)/3, x6 = (f − x4)/5, x2 = y1 − x4 − x6
+        sub_from(y2, y1);
+        exact::<0, 3>(y2);
+        combined::<0, 4, LESS>(yh, y1);
+        exact::<0, 3>(yh);
+        sub_from(yh, y2);
+        exact::<0, 3>(yh);
+        sub_from(y2, yh);
+        exact::<0, 5>(y2);
+        sub_from(y1, yh);
+        sub_from(y1, y2);
+    }
+    // c2, c4, c6 in v1, vh, v2; c1, c3, c5 in vm1, vmh, vm2
+    add_at(r, k, vm1);
+    add_at(r, 2 * k, v1);
+    add_at(r, 3 * k, vmh);
+    add_at(r, 4 * k, vh);
+    add_at(r, 5 * k, vm2);
+    add_at(r, 6 * k, v2);
+}
+
 /// How much scratch [`toom44`] takes for itself, for a longer number of `n` limbs: the products at five points.
 pub(super) fn toom44_room(n: usize) -> usize {
     5 * (2 * n.div_ceil(4) + 2)
