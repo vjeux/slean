@@ -158,14 +158,14 @@ theorem fill_fill {σ : List (Tm L X)} (closed : ∀ s ∈ σ, s.closed 0) (a : 
   | bvar i =>
     simp only [fill]
     by_cases h : i < k + 1
-    · rw [ite_eq_left h]
+    · rw [if_pos h]
       by_cases h' : i < k
       · simp [fill, h']
       · have : i - k = 0 := by omega
         simp [fill, h', this]
     · have h' : ¬ i < k := by omega
       have at_ : i - k = (i - (k + 1)) + 1 := by omega
-      rw [ite_eq_right h, ite_eq_right h', at_, List.getElem?_cons_succ]
+      rw [if_neg h, if_neg h', at_, List.getElem?_cons_succ]
       cases found : σ[i - (k + 1)]? with
       | none =>
         have : i - k ≠ 0 := by omega
