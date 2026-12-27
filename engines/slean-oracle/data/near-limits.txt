@@ -1,0 +1,18 @@
+# The files of this version's Mathlib that slean refuses with a quarter of the usual limits of heartbeats (`cargo xtask oracle near-limits`, spec 040 FR132):
+# one module a line, and behind `#` why, for one that came later. Stock Lean refuses each of them there, too.
+Mathlib.Algebra.Order.Ring.StandardPart
+Mathlib.AlgebraicGeometry.EllipticCurve.Projective.Formula
+Mathlib.AlgebraicGeometry.Group.Abelian
+Mathlib.AlgebraicGeometry.Group.Affine
+Mathlib.AlgebraicGeometry.Modules.Sheaf
+Mathlib.AlgebraicGeometry.StructureSheaf
+Mathlib.Analysis.CStarAlgebra.Commutative.PosPart
+Mathlib.Analysis.Distribution.SchwartzSpace.Basic
+Mathlib.Analysis.InnerProductSpace.OfNorm
+Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.IntegralRepresentation
+Mathlib.CategoryTheory.Abelian.GrothendieckCategory.EnoughInjectives
+Mathlib.CategoryTheory.Abelian.GrothendieckCategory.Subobject
+Mathlib.LinearAlgebra.Semisimple
+Mathlib.NumberTheory.Harmonic.ZetaAsymp
+Mathlib.RingTheory.Invariant.Profinite
+Mathlib.RingTheory.Unramified.LocalStructure
