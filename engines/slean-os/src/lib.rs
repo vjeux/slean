@@ -450,6 +450,23 @@ pub(crate) unsafe fn writable(at: *mut u8, len: usize) -> bool {
     unsafe { libc::mprotect(at.cast(), len, libc::PROT_READ | libc::PROT_WRITE) == 0 }
 }
 
+/// Has the processor fetch what lies at `at` into its cache, to be written soon. It reads nothing and never faults, whatever the address: nobody sees
+/// a difference but in time.
+#[inline(always)]
+pub fn fetch_to_write<T>(at: *const T) {
+    #[cfg(target_arch = "x86_64")]
+    // SAFETY: a hint for the processor.
+    unsafe {
+        use core::arch::x86_64::{_MM_HINT_ET0, _mm_prefetch};
+        _mm_prefetch::<_MM_HINT_ET0>(at.cast());
+    }
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: as above.
+    unsafe {
+        core::arch::asm!("prfm pstl1keep, [{}]", in(reg) at, options(nostack, preserves_flags));
+    }
+}
+
 /// The size of a page of memory, in bytes.
 pub fn page_size() -> usize {
     #[cfg(unix)]

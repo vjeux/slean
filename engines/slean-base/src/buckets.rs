@@ -43,6 +43,20 @@ impl Buckets {
         scrambled as usize & self.0.wrapping_sub(1)
     }
 
+    /// What says of a hash in which bucket its key is, in every map with up to 2^32 ([`Buckets::of_short`]).
+    #[inline]
+    pub const fn short(hash: u64) -> u32 {
+        // (all of the lower half)
+        Buckets(1 << 32).index(hash) as u32
+    }
+
+    /// [`Buckets::index`] of a hash of which `short` says it.
+    #[inline]
+    pub const fn of_short(self, short: u32) -> usize {
+        assert!(self.0 <= 1 << 32, "at most 2^32 buckets");
+        short as usize & self.0.wrapping_sub(1)
+    }
+
     /// Whether a map of `size` entries has enough of them: `numBucketsForCapacity size ≤ buckets`. `expandIfNecessary`
     /// doubles them where it has not.
     #[inline]

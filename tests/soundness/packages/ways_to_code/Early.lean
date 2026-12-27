@@ -1,4 +1,4 @@
-@[noinline, export slean_import_const_maps] def Early.exported (a b : Nat) : Nat := a + b + 100
+@[noinline, export slean_import_const_maps_checked] def Early.exported (a b : Nat) : Nat := a + b + 100
 @[implemented_by Early.exported] def Early.implemented (a b : Nat) : Nat := a + b + 100
 @[noinline] def Early.slow (a b : Nat) : Nat := b + a + 100
 @[csimp] theorem Early.slow_eq : @Early.slow = @Early.exported := by

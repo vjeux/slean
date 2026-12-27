@@ -19,6 +19,7 @@ pub mod externs;
 pub mod import;
 pub mod libs;
 pub mod live;
+pub mod names;
 pub mod reader;
 /// spec 017 FR22's record of validated region files: slean-olean's, so that whoever writes the
 /// compactor's output records it.

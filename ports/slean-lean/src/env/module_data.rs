@@ -2228,11 +2228,16 @@ lean_obj::import! {
 }
 
 lean_obj::import! {
-    /// `importConstMaps moduleData extraConstNames publicData leakEnv` as an
+    /// `importConstMaps moduleData extraConstNames publicData firstParts life` as an
     /// `Except (Nat × Name) maps` (slean-olean-abi's native maps): the error is the constant two
     /// modules define differently and the index of the module importing it second.
-    fn fi_import_const_maps_checked(md: &Obj, extra: &Obj, public: &Obj, life: u8) -> Obj =
-        "slean_import_const_maps_checked";
+    fn fi_import_const_maps_checked(
+        md: &Obj,
+        extra: &Obj,
+        public: &Obj,
+        first_parts: &Obj,
+        life: u8,
+    ) -> Obj = "slean_import_const_maps_checked";
 }
 
 /// `const2ModIdx` as `finalizeImport`'s loop has built it when module `mod_idx` fails on
@@ -2541,31 +2546,18 @@ fn import_parts(
         .iter()
         .filter_map(|n| s.module_name_map().get(n).cloned())
         .collect();
-    let mod_name = |m: &ImportedModule| m.to_effective_import().to_import().module().clone();
-    let mut module_data: Vec<ModuleData> = Vec::with_capacity(modules.len());
-    for m in &modules {
-        match main_module(m) {
-            Some(d) => module_data.push(d),
-            None => {
-                return Err(user_error(&format!(
-                    "missing data file for module {}",
-                    mod_name(m)
-                )));
-            }
-        }
-    }
-    let mut ir_data: Vec<ModuleData> = Vec::with_capacity(modules.len());
-    for m in &modules {
-        match ir_data_q(m, load_ir_sig).get() {
-            Some(d) => ir_data.push(d.clone()),
-            None => {
-                return Err(user_error(&format!(
-                    "missing IR data file for module {}",
-                    mod_name(m)
-                )));
-            }
-        }
-    }
+    let missing = |what: &str, m: &ImportedModule| {
+        let name = m.to_effective_import().to_import().module().clone();
+        user_error(&format!("missing {what} for module {name}"))
+    };
+    let main = |m| main_module(m).ok_or_else(|| missing("data file", m));
+    let module_data = modules.iter().map(main).collect::<Result<_, _>>()?;
+    let ir = |m| {
+        let its = ir_data_q(m, load_ir_sig);
+        let its = its.get().cloned();
+        its.ok_or_else(|| missing("IR data file", m))
+    };
+    let ir_data = modules.iter().map(ir).collect::<Result<_, _>>()?;
     let is_exported = |m: &ImportedModule| m.to_effective_import().to_import().is_exported();
     let public_data: Vec<ModuleData> = if is_module {
         modules
@@ -2592,12 +2584,16 @@ fn cold_const_maps(
     leak_env: bool,
 ) -> Result<ConstMaps, IoError> {
     let ImportParts {
+        modules,
         module_data,
         ir_data,
         public_data,
-        ..
     } = parts;
     let md_arr = LArray::from_vec(module_data.clone());
+    let first_part = |(m, main): (&ImportedModule, &ModuleData)| {
+        public_module(m).unwrap_or_else(|| main.clone())
+    };
+    let first_parts = modules.iter().zip(module_data).map(first_part).collect();
     let extra = LArray::from_vec(
         ir_data
             .iter()
@@ -2613,6 +2609,7 @@ fn cold_const_maps(
             md_arr.as_obj(),
             extra.as_obj(),
             LArray::from_vec(public_data.clone()).as_obj(),
+            LArray::from_vec(first_parts).as_obj(),
             // (a session's threads share its import: `slean_olean_abi::import::Life`)
             match leak_env {
                 true => 1,
