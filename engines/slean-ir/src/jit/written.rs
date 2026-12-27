@@ -347,7 +347,11 @@ impl Told {
 
 /// The definition of `f` in Lean, where this is `told`, for the machine that `jit` compiles for.
 fn lean_name(jit: &Jit, f: CFn, told: Told) -> String {
-    let of = if jit.by_borrow { "" } else { "noBorrow." };
+    let of = match (jit.by_borrow, jit.short_apart) {
+        (true, true) => "",
+        (false, _) => "noBorrow.",
+        (_, false) => "whole.",
+    };
     format!("{of}{}{}", told.name(), f.symbol())
 }
 
@@ -717,13 +721,19 @@ fn written() -> String {
     for f in CFn::all() {
         let Some(sig) = signature(f) else { continue };
         // (whatever machine this is: the instructions for each)
-        let machines: &[bool] = match f {
-            CFn::Nat(NatOp::Sub | NatOp::Pred) => &[true, false],
-            _ => &[true],
+        let machines: &[[bool; 2]] = match f {
+            CFn::Nat(NatOp::Sub | NatOp::Pred) => &[[true, true], [false, true]],
+            CFn::Nat(NatOp::Div | NatOp::Mod) => &[[true, true], [true, false]],
+            CFn::Word(w, WordOp::Div | WordOp::Mod) if ops::word(w) == ir::types::I64 => {
+                &[[true, true], [true, false]]
+            }
+            _ => &[[true, true]],
         };
-        for &by_borrow in machines {
-            jit.by_borrow = by_borrow;
-            for told in Told::of(f) {
+        for &[by_borrow, short_apart] in machines {
+            (jit.by_borrow, jit.short_apart) = (by_borrow, short_apart);
+            // (by a literal nothing is divided)
+            let literal = |t: &&Told| matches!(t, Told::Literal | Told::By(..) | Told::Leaves(_));
+            for told in Told::of(f).iter().filter(|t| short_apart || !literal(t)) {
                 let (takes, gives) = sig.clone();
                 // (a comparison's answer)
                 let gives = match told {
