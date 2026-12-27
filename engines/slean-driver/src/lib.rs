@@ -284,6 +284,8 @@ fn run() -> i32 {
                 let when =
                     when.unwrap_or_else(|| "Lean's library is in `.olean` files".to_string());
                 println!("types and values in imported modules: {when}");
+                // spec 004 FR94: of two programs that are timed beside each other
+                println!("built: {}", env!("HOW_IT_IS_BUILT"));
             }
             return 0;
         }
@@ -446,6 +448,33 @@ fn version_named(release: Option<&str>, build: Option<&str>, crate_version: &str
 
 #[cfg(test)]
 mod version_tests {
+    /// spec 004 FR94: the profile that the program is of, by its own name (cargo tells a build script `release` for all that are built on it), what that
+    /// has, the features and the compiler. (This test's own: `cargo test` builds with `dev`, whose directory is `debug`.)
+    #[test]
+    fn the_program_says_how_it_was_built() {
+        let says = env!("HOW_IT_IS_BUILT");
+        let [profile, options, features, rustc] = says.split("; ").collect::<Vec<_>>()[..] else {
+            panic!("{says}");
+        };
+        let exe = std::env::current_exe().unwrap();
+        let profile = profile.strip_prefix("profile ").expect(says);
+        let (named, has) = profile.split_once(' ').expect(says);
+        assert!(exe.iter().any(|dir| dir == named), "{says}: {exe:?}");
+        // (after it, what the environment sets for the profile)
+        let digest = has.split(' ').next().unwrap();
+        assert_eq!(digest.len(), 8, "{says}");
+        assert!(u32::from_str_radix(digest, 16).is_ok(), "{says}");
+        let runtime = features.contains("slean_runtime");
+        assert!(features.starts_with("features "), "{says}");
+        assert_eq!(runtime, cfg!(feature = "slean-runtime"), "{says}");
+        assert!(options.starts_with("options "), "{says}");
+        assert!(
+            !says.contains('/') && !options.contains("slean_no_crosscheck"),
+            "{says}"
+        );
+        assert!(rustc.starts_with("rustc "), "{says}");
+    }
+
     /// spec 035 FR32: `--slean-version` names the release (GitHub #5: `slean 0.0.0`), a checkout's
     /// build its commit, and the crate's version only when the toolchain says nothing.
     #[test]

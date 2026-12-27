@@ -2,6 +2,7 @@
 
 mod abi;
 mod abi_gen;
+mod alike;
 mod alloc_stress;
 mod any_cpu;
 mod aot_bench;
@@ -238,6 +239,7 @@ fn usage() -> String {
         incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
+        alike::USAGE,
         lsp_replay::OPEN_USAGE,
         lsp_wait::USAGE,
         record_report::USAGE,
@@ -314,6 +316,7 @@ const ACTING: &[&str] = &[
     "import-doors",
     "small-modules-over-mathlib",
     "module-ab",
+    "alike",
     "parallel-places",
     "pre-push",
     "undone",
@@ -519,6 +522,7 @@ fn main() {
         Some("mutant-fuzz") => mutant_fuzz::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
+        Some("alike") => alike::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
         Some("lsp-wait") => lsp_wait::run_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),

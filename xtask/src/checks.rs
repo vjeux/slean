@@ -537,6 +537,7 @@ pub(crate) const TABLE: Table = &[
     ),
     // What makes, measures or pushes something.
     ("abi-gen", Tool),
+    ("alike", Tool),
     ("cdn", Tool),
     ("canary", Tool),
     ("coverage", Tool),

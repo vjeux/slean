@@ -326,6 +326,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("runs")
         .map_or(Ok(0), |v| v.parse().map_err(|_| format!("--runs: {v}")))?;
     if runs > 0 {
+        // spec 004 FR94: (stock Lean's isn't compared)
+        let programs: Vec<PathBuf> = tcs.iter().map(|t| t.bin.clone()).collect();
+        crate::alike::check(&programs)?;
         let timed = match args.value("timed") {
             Some(f) => read_list(f)?,
             None => modules.clone(),

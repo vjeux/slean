@@ -44,8 +44,9 @@ pub const USAGE: &str =
       file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
       `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list, and
-      `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command by turns: each round a run
-      of each toolchain, from a new copy of it, the order turned by one, and what each takes by the first one's time.
+      `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command by turns (with --from-nothing a whole
+      build): each round a run of each toolchain, from a new copy of it, the order turned by one, and what each takes by the first one's
+      time. The toolchains have to be built alike (`xtask alike`).
       `cargo xtask corpus --help` lists the options.
 ";
 
@@ -99,6 +100,9 @@ struct CorpusArgs {
     /// user-space instructions and cycles (FR19), which a loaded shared machine does not skew.
     #[arg(long)]
     instructions: bool,
+    /// `bench`: each run is a build from nothing: TREE's `.lake/build` goes before it (what's built of its packages stays).
+    #[arg(long)]
+    from_nothing: bool,
     /// `bench`: the command to time, after `--` (its program is the toolchain's).
     #[arg(last = true)]
     command_args: Vec<String>,
@@ -393,6 +397,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 &env,
                 &a.command_args,
                 a.instructions,
+                a.from_nothing,
             )
         }
         "closure" => closure::run(&a.files, &a.module, a.prefix.as_deref(), a.min, a.max),

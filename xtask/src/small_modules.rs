@@ -218,6 +218,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let reference = Reference::locate(None, false, &scratch)?;
     reference.check_project(&mathlib)?;
     let older = given("older")?;
+    if let Some(older) = &older {
+        // spec 004 FR94
+        crate::alike::check(&[toolchain.join("bin/lean"), older.join("bin/lean")])?;
+    }
     let copies = crate::terms_check::disk_that_tells(None).unwrap_or(scratch.clone());
     let copies = crate::terms_check::own_directory(&copies, "small-modules");
     let slean = as_users_have_it(toolchain, &copies.join("toolchain"));
