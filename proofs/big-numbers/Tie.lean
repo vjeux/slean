@@ -28,7 +28,10 @@ def order : Ordering → Nat
 
 /-- The limits that the code has (`mul.rs`), and from where on the transform takes a product (`ntt.rs`). -/
 def limits : Limits := { karatsuba := 24, karatsubaSquare := 40, toom3 := 110, toom3Square := 126, toom4 := 550, toom6 := 740, toom6Square := 860, toom42 := 50, toom42Longer := 80, toom32 := 44, toom43 := 74, toom53 := 130, rows := 4 }
-def takes (_ b : List Nat) : Bool := 3000 ≤ b.length
+def takes (a b : List Nat) : Bool :=
+  if b.length < 625 then false
+  else if a = b then 1570 ≤ b.length
+  else 1980 ≤ b.length || (5 * b.length ≤ 4 * a.length && 3950 ≤ a.length + b.length)
 
 /-- What's taken for the product here, the transform's: Lean's own, in as many limbs as both numbers have. -/
 def given (a b : List Nat) : List Nat :=

@@ -1,6 +1,6 @@
 //! Products of long magnitudes by number-theoretic transforms, exact (no floating point), in a time
-//! that grows little faster than the numbers' length; GMP multiplies long numbers by such a transform
-//! too (Schönhage and Strassen's).
+//! that grows little faster than the numbers' length: by Schönhage and Strassen's, as GMP ([`fft`]), and
+//! for the longest ones by that of three primes, which is faster there.
 //!
 //! The numbers' limbs are the coefficients of two polynomials. A coefficient of their product is a sum
 //! of fewer than `2^48` products of two limbs, so it lies below the product of three primes that are
@@ -10,7 +10,7 @@
 //! [`product`] checks each result modulo another prime, one pass over the three numbers: a wrong
 //! product would leave the transform's code only with a chance of 2^-61.
 
-use super::mul;
+use super::{fft, mul};
 
 /// Arithmetic modulo `P`, a prime below `2^60` whose predecessor `3·2^36` divides and that has `G` as a
 /// generator, on numbers below `2^64` of which only the remainder counts. A number `x` stands for `x/β`
@@ -444,22 +444,35 @@ fn transformed(r: &mut [u64], a: &[u64], b: &[u64]) {
     );
 }
 
-/// From this many limbs of the shorter number on, a product is made here, and a square from this many.
-const PRODUCT_FROM: usize = 3000;
-const SQUARE_FROM: usize = 3000;
+/// From this many limbs on, a square is made by a transform, and a product of two numbers of about one length from this many of the shorter one: by
+/// Schönhage and Strassen's ([`fft`]), and from [`PRIMES`] on by that of the three primes.
+const SQUARE_FROM: usize = 1570;
+const PRODUCT_FROM: usize = 1980;
+const PRIMES: usize = 256_000;
 
-/// Whether the product of `a` and a `b` no longer is made here: the same slice twice is a square.
+/// A product of a number at least a quarter longer than the other one is made by a transform from this many limbs of the shorter one on, where both have as
+/// many as this together: the other ways take it in pieces, for which its length has to fit.
+const UNLIKE_FROM: usize = 625;
+const UNLIKE_BOTH: usize = 3950;
+
+/// Whether the product of `a` and a `b` no longer is made by a transform: the same slice twice is a square.
 pub(super) fn takes(a: &[u64], b: &[u64]) -> bool {
-    let from = if core::ptr::eq(a, b) {
-        SQUARE_FROM
-    } else {
-        PRODUCT_FROM
-    };
-    b.len() >= from
+    let (n, m) = (a.len(), b.len());
+    // (one question for the shorter ones, which most products are: it takes none below the least of the three)
+    if m < UNLIKE_FROM {
+        return false;
+    }
+    if core::ptr::eq(a, b) {
+        return m >= SQUARE_FROM;
+    }
+    m >= PRODUCT_FROM || 4 * n >= 5 * m && n + m >= UNLIKE_BOTH
 }
 
 /// `r = a·b` for `r` as long as both together, `a` no shorter than `b`, and lengths that [`takes`] says; the same slice twice is a square.
 pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
+    if b.len() < PRIMES {
+        return fft::product_into(r, a, b);
+    }
     transformed(r, a, b);
     if agrees(a, b, r) {
         return;
