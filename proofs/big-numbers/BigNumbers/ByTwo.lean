@@ -1,4 +1,4 @@
-import BigNumbers.ByOne
+import BigNumbers.Folded
 import BigNumbers.Bits
 
 /-!
@@ -14,7 +14,7 @@ Computers 60, 2011, Algorithms 5 and 6), by which every limb of a longer divisio
 | `div3by2` | `engines/slean-base/src/mag/div.rs` `div_3by2` | `1d7c7254` |
 | `twoLoop`, `byTwo` | `engines/slean-base/src/mag/div.rs` `by_two` | `2b1bcf69` |
 | `divMag` | `engines/slean-base/src/mag/div.rs` `div_mag_into` | `00b088d3` |
-| `divMag` | `engines/slean-base/src/mag/div.rs` `rem_mag_into` | `e14cff50` |
+| `divMag` | `engines/slean-base/src/mag/div.rs` `rem_mag_into` | `99e1c49f` |
 | `divMag` | `engines/slean-base/src/mag/div.rs` `divrem_mag_into` | `459986f8` |
 | `divMag` | `engines/slean-base/src/mag/div.rs` `divrem_mag` | `dd3912fc` |
 -/
@@ -554,19 +554,29 @@ theorem byTwo_right {w : Nat} {a : List Nat} {k d1 d0 : Nat} (ha : Limbs (2 ^ w)
 /-! ## By any number of limbs -/
 
 /-- `div_mag_into`, `rem_mag_into` and `divrem_mag_into` past their first question ([`divMag`]): a number whose quotient has no limbs
-is what's left; the others are divided by one limb (two of the quotient's at a time from eight on), by two, or by more, as `long` does. -/
-def divLimbs (w : Nat) (long : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × List Nat :=
+is what's left; the others are divided by one limb (two of the quotient's at a time from eight on), by two, or by more, as `long` does. The remainder by
+one limb is `one`'s: where it's asked for alone that's `remLimb`. -/
+def divLimbs (w : Nat) (one : List Nat → Nat → Nat) (long : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × List Nat :=
   let k := digits a b
   if k = 0 then ([], a) else
   match b with
-  | [d] => let r := byLimb w (if k < 8 then 0 else k / 2) a k d; (norm r.1, norm [r.2])
+  | [d] => let r := byLimb w (if k < 8 then 0 else k / 2) a k d; (norm r.1, norm [one a d])
   | [d0, d1] => let r := byTwo w a k d1 d0; (norm r.1, norm [r.2 % 2 ^ w, r.2 / 2 ^ w])
   | _ => let r := long a b; (norm r.1, norm r.2)
 
-theorem divLimbs_right {w : Nat} {long : List Nat → List Nat → List Nat × List Nat} {a b : List Nat} (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b)
-    (nb : Normal b) (b0 : b ≠ [])
+/-- What's asked of `one`; `remLimb_right` has it, and so does what `byLimb` leaves (`byLimb_rest`). -/
+def LeavesByOne (w : Nat) (one : List Nat → Nat → Nat) : Prop := ∀ a d, Limbs (2 ^ w) a → 0 < d → d < 2 ^ w → one a d = value (2 ^ w) a % d
+
+theorem byLimb_rest {w : Nat} (pairs : Nat → Nat) : LeavesByOne w fun a d => (byLimb w (pairs (digits a [d])) a (digits a [d]) d).2 := by
+  intro a d ha hd lt
+  obtain ⟨room, hk, _⟩ := byLimb_digits ha hd lt
+  exact (byLimb_right _ ha hd lt hk room).2.1
+
+theorem divLimbs_right {w : Nat} {one : List Nat → Nat → Nat} (ho : LeavesByOne w one) {long : List Nat → List Nat → List Nat × List Nat} {a b : List Nat}
+    (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b) (nb : Normal b) (b0 : b ≠ [])
     (hl : 2 < b.length → 0 < digits a b → value (2 ^ w) (long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (long a b).2 = value (2 ^ w) a % value (2 ^ w) b) :
-    value (2 ^ w) (divLimbs w long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (divLimbs w long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
+    value (2 ^ w) (divLimbs w one long a b).1 = value (2 ^ w) a / value (2 ^ w) b
+      ∧ value (2 ^ w) (divLimbs w one long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
   obtain ⟨room, hk⟩ := digits_right ha hb nb b0
   simp only [divLimbs]
   generalize digits a b = k at *
@@ -583,8 +593,8 @@ theorem divLimbs_right {w : Nat} {long : List Nat → List Nat → List Nat × L
       have d0 : 0 < d := by have : d ≠ 0 := by simpa [Normal] using nb
                             omega
       simp only [value, Nat.mul_zero, Nat.add_zero, List.length_singleton] at room hk ⊢
-      obtain ⟨q, r, _⟩ := byLimb_right (if k < 8 then 0 else k / 2) ha d0 hd (by omega) room
-      rw [value_norm, value_norm, q, r]
+      obtain ⟨q, _⟩ := byLimb_right (if k < 8 then 0 else k / 2) ha d0 hd (by omega) room
+      rw [value_norm, value_norm, q, ho a d ha d0 hd]
       simp [value]
     · rename_i d0 d1
       obtain ⟨h0, hd⟩ := Limbs.cons.1 hb
@@ -609,16 +619,17 @@ theorem divLimbs_right {w : Nat} {long : List Nat → List Nat → List Nat × L
 
 /-- `div_mag_into`, `rem_mag_into` and `divrem_mag_into`, which give the quotient alone, the remainder alone and both: by a power of two a shift and the
 bits below it. -/
-def divMag (w : Nat) (long : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × List Nat :=
+def divMag (w : Nat) (one : List Nat → Nat → Nat) (long : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × List Nat :=
   match log2Exact w b with
   | some k => (shrMag w a k, lowMag w a k)
-  | none => divLimbs w long a b
+  | none => divLimbs w one long a b
 
 /-- **The quotient and the remainder are Lean's,** for any numbers, where `long` is right for divisors of three limbs or more. -/
-theorem divMag_right {w : Nat} {long : List Nat → List Nat → List Nat × List Nat} {a b : List Nat} (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b)
-    (nb : Normal b) (b0 : b ≠ [])
+theorem divMag_right {w : Nat} {one : List Nat → Nat → Nat} (ho : LeavesByOne w one) {long : List Nat → List Nat → List Nat × List Nat} {a b : List Nat}
+    (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b) (nb : Normal b) (b0 : b ≠ [])
     (hl : 2 < b.length → 0 < digits a b → value (2 ^ w) (long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (long a b).2 = value (2 ^ w) a % value (2 ^ w) b) :
-    value (2 ^ w) (divMag w long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (divMag w long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
+    value (2 ^ w) (divMag w one long a b).1 = value (2 ^ w) a / value (2 ^ w) b
+      ∧ value (2 ^ w) (divMag w one long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
   have hw : 0 < w := by
     rcases Nat.eq_zero_or_pos w with rfl | h
     · -- (a limb below 1 is 0, and the highest one isn't)
@@ -633,11 +644,11 @@ theorem divMag_right {w : Nat} {long : List Nat → List Nat → List Nat × Lis
   split
   · rename_i k h
     exact ⟨shr_div hw ha h, by rw [(lowMag_right hw ha k).1, log2Exact_right h]⟩
-  · exact divLimbs_right ha hb nb b0 hl
+  · exact divLimbs_right ho ha hb nb b0 hl
 
 /-- And without zeros above them, where the number has none. -/
-theorem divMag_normal {w : Nat} (long : List Nat → List Nat → List Nat × List Nat) {a : List Nat} (b : List Nat) (na : Normal a) :
-    Normal (divMag w long a b).1 ∧ Normal (divMag w long a b).2 := by
+theorem divMag_normal {w : Nat} (one : List Nat → Nat → Nat) (long : List Nat → List Nat → List Nat × List Nat) {a : List Nat} (b : List Nat)
+    (na : Normal a) : Normal (divMag w one long a b).1 ∧ Normal (divMag w one long a b).2 := by
   rw [divMag]
   split
   · exact ⟨norm_normal _, norm_normal _⟩

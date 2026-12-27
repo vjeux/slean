@@ -648,8 +648,9 @@ theorem both_right {w : Nat} (hw : 0 < w) {ways : Ways} {f g : List Nat → List
 
 /-- **Quotients and remainders of any two numbers are Lean's,** as `div_mag_into`, `rem_mag_into`, `divrem_mag_into` and `divrem_mag` find them, whatever the
 lengths are at which another way begins, for right products, and where very long numbers take another way (`far`, `farAlone`), if that's right. (`apart` says
-whether the quotient is asked for alone.) -/
-theorem quotients_and_remainders {w : Nat} (hw : 0 < w) {ways : Ways} (hc : 2 ≤ ways.cuts) (rows long alone : Nat → Nat → Bool)
+whether the quotient is asked for alone, and `one` finds a remainder by one limb.) -/
+theorem quotients_and_remainders {w : Nat} (hw : 0 < w) {one : List Nat → Nat → Nat} (ho : LeavesByOne w one) {ways : Ways} (hc : 2 ≤ ways.cuts)
+    (rows long alone : Nat → Nat → Bool)
     {far farAlone : List Nat → List Nat → List Nat × List Nat} (hfar : RightFor (2 ^ w) long far)
     (hfarAlone : ∀ u d, alone d.length (u.length - d.length) = true → Shifted (2 ^ w) d → Limbs (2 ^ w) u → d.length ≤ u.length →
       Finds (2 ^ w) u d (farAlone u d))
@@ -658,13 +659,14 @@ theorem quotients_and_remainders {w : Nat} (hw : 0 < w) {ways : Ways} (hc : 2 �
     let f := fun u d => divideBy (2 ^ w) rows long far mul (inverse (2 ^ w) d) depth u d
     let g := fun u d => quotientBy (2 ^ w) ways.cuts alone farAlone f u d (inverse (2 ^ w) d)
     let byWays := fun a b => (if apart then quotient w ways g mul a b else (both w ways f g mul a b).2, (both w ways f g mul a b).1)
-    value (2 ^ w) (divMag w byWays a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (divMag w byWays a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
+    value (2 ^ w) (divMag w one byWays a b).1 = value (2 ^ w) a / value (2 ^ w) b
+      ∧ value (2 ^ w) (divMag w one byWays a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
   have hf : Right (2 ^ w) fun u d => divideBy (2 ^ w) rows long far mul (inverse (2 ^ w) d) depth u d :=
     fun u d hd hu h lt => divideBy_right rows long hfar hm depth hd hu h lt
   have hg : FindsAll (2 ^ w) fun u d => quotientBy (2 ^ w) ways.cuts alone farAlone (fun u d => divideBy (2 ^ w) rows long far mul (inverse (2 ^ w) d) depth u d)
       u d (inverse (2 ^ w) d) :=
     fun u d hd hu h => quotientBy_right hc hf hd hu h (hfarAlone u d · hd hu h)
-  refine divMag_right ha hb nb b0 fun h2 hk => ?_
+  refine divMag_right ho ha hb nb b0 fun h2 hk => ?_
   have h : Long w a b := ⟨ha, hb, nb, by omega, hk, room⟩
   have both := both_right (ways := ways) hw hf hg hm h
   refine ⟨?_, both.1⟩

@@ -1239,6 +1239,10 @@ mod tests {
                 let exact = big_div_exact(&multiple, &c);
                 tell("exact", nat(&multiple), nat(&c), nat(&exact));
             }
+            let limb = Nat::from_limbs(&[(r.bits() >> r.below(64)).max(1)]);
+            if !boxed(&a) {
+                tell("mod", nat(&a), nat(&limb), nat(&big_mod(&a, &limb)));
+            }
             // (the kernel's and `Meta`'s numbers the same way, a power of two among them on either side)
             if !mag(&c).is_empty() {
                 let (p, q) = (Natural::from(&a), Natural::from(&c));
