@@ -37,6 +37,7 @@ use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
+use slean_rt::turns::{Gate, Turn, Turns};
 use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
 use slean_term::{ExprId, LevelId, LevelsId, MDataId, NameId, NameNumber, NatId, StrId, decl};
 use std::path::{Path, PathBuf};
@@ -2520,74 +2521,39 @@ fn walked_of(
 }
 
 type PartKey = (Key, u32, bool);
-type FlightGate = Arc<(crate::sync::Mutex<bool>, slean_base::sync::Condvar)>;
 
-/// spec 017 FR54, FR58: per-module single-flight registry preventing concurrent sessions from
-/// duplicate-building (and leaking duplicate persistent copies of) the same module's parts when
-/// many imports start simultaneously over the same package pack.
-fn in_flight() -> &'static crate::sync::Mutex<HashMap<PartKey, FlightGate>> {
-    static F: crate::sync::OnceLock<crate::sync::Mutex<HashMap<PartKey, FlightGate>>> =
-        crate::sync::OnceLock::new();
-    F.get_or_init(Default::default)
-}
-
-struct FlightGuard {
-    key: PartKey,
-    gate: FlightGate,
-}
-
-impl Drop for FlightGuard {
-    fn drop(&mut self) {
-        in_flight()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .remove(&self.key);
-        let (lock, cv) = &*self.gate;
-        *lock.lock().unwrap_or_else(|e| e.into_inner()) = true;
-        cv.notify_all();
-    }
-}
+/// spec 017 FR54, FR58: whose turn it is to build a module's parts, so that many imports that start at once over the same package pack
+/// don't build them twice (and keep two of each).
+static BUILDING: Turns<PartKey> = Turns::new();
 
 /// Who builds a module's parts ([`claim`]).
 enum Claim {
     /// They're built.
     Built(Parts),
     /// Another thread, which opens this gate at its end.
-    Another(FlightGate),
+    Another(Arc<Gate>),
     /// The caller, as long as it holds this.
-    Mine(FlightGuard),
+    Mine(Turn<PartKey>),
 }
 
 /// Whose turn it is to build the first `need` parts of `key`. (A chain kept only in part, by an import that read less of the module, is
 /// claimed again, to be extended.)
 fn claim(key: PartKey, need: usize) -> Claim {
     let built = || preloaded_parts(key.0, key.1, key.2, need).map(Claim::Built);
-    let or_not = || {
-        let mut map = in_flight().lock().unwrap_or_else(|e| e.into_inner());
-        // (whoever had them in the map may have kept them since)
-        built().unwrap_or_else(|| match map.get(&key) {
-            Some(gate) => Claim::Another(gate.clone()),
-            None => {
-                let gate = FlightGate::default();
-                map.insert(key, gate.clone());
-                Claim::Mine(FlightGuard { key, gate })
-            }
-        })
-    };
-    built().unwrap_or_else(or_not)
+    built().unwrap_or_else(|| match BUILDING.begin(key) {
+        // (whoever had the turn before may have kept them since)
+        Ok(turn) => built().unwrap_or(Claim::Mine(turn)),
+        Err(another) => Claim::Another(another),
+    })
 }
 
 /// The parts of `key` for a read of the first `limit`, waited for where another thread builds them; else whose turn it is, the caller's.
-fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, FlightGuard> {
+fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, Turn<PartKey>> {
     loop {
         match claim(key, limit) {
             Claim::Built(parts) => return Ok(parts),
-            Claim::Mine(flight) => return Err(flight),
-            Claim::Another(gate) => {
-                let (lock, cv) = &*gate;
-                let done = lock.lock().unwrap_or_else(|e| e.into_inner());
-                drop(crate::sync::wait_until(cv, done, |done| *done));
-            }
+            Claim::Mine(turn) => return Err(turn),
+            Claim::Another(gate) => gate.wait(None),
         }
     }
 }

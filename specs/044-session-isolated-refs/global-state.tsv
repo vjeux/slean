@@ -94,7 +94,7 @@ slean-lean	env::fs_view	NO_IMPORT	thread-local	thread	whether the thread's quest
 slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
 slean-lean	env::pack_read	PRELOADED	lock	process	the headers whose imports the process built ahead, by header (spec 017 FR58)
-slean-lean	env::pack_read::in_flight	F	lock	process	pack parts being built, by part key: concurrent builds of one part wait for each other
+slean-lean	env::pack_read	BUILDING	static	process	whose turn it is to build the parts of a pack's module (spec 044 FR56): the others wait for it, and find what it built
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
 slean-lean	env::pack_read::single_table	T	lock	immutable	IR declarations built alone from a pack's deferred entries, by marker and position (spec 017 FR59), persistent: the same declaration whatever ran before
 slean-lean	env::pack_read::walked	W	lock	immutable	the modules earlier walks found in packs, by name, each with its pack's key (FR74), checked at each use (spec 017 FR58): what is built ahead, never what an import gives
@@ -954,7 +954,7 @@ slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the proces
 slean-lean	env::session_base	TICK	atomic	immutable	spec 044 FR17: the clock of the bases' recency (which one goes first past the bound), never observed by a module
 slean-lean	env::session_base	REPEATED_ONLY	atomic	process	spec 044 FR17: whether the process offers only imports two of its sessions made, set by Lake before its sessions
 slean-lean	env::session_base	SEEN	lock	immutable	spec 044 FR17: how many sessions made each import, by key: which import is offered as a base, a cache whose every observable result is the same whatever ran before (a session taking a base runs its initializers itself, FR18)
-slean-lean	env::session_base	IN_FLIGHT	lock	immutable	spec 044 FR17: the imports sessions are making now, by key, which a session making the same import waits for and then takes as a base: every observable result the same whatever ran before (the import a session takes is the one it would make, FR18)
+slean-lean	env::session_base	IN_FLIGHT	static	immutable	spec 044 FR17: the imports sessions are making now, by key, which a session making the same import waits for and then takes as a base: every observable result the same whatever ran before (the import a session takes is the one it would make, FR18)
 slean-lean	elab::import	FROZEN	lock	immutable	the process's kept imports (spec 011 FR32 tier 1), each found by its import key and its files' identities: the same environment whatever ran before
 slean-lean	elab::import	IMPORT_BODY	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the body of import_modules_kept_core under the profiler)
 slean-lean	elab::import	SEARCHED	lock	process	the search path that the process's first import went by, and whether a later one had another or was given files (spec 014 FR104): where that is so, whoever writes an environment's module compares its files, whichever session asks
@@ -2324,6 +2324,7 @@ slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	DEP_VIEWS_BUILT	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	FROM_PACKS	lock	immutable	the packs that regions were made from whose paths name no file, by the regions' roots, which stay: the same pack whatever ran before
+slean-olean-abi	reader	READING	static	process	whose turn it is to read a file as data (spec 044 FR56): the others wait for it, and find the region that it made
 slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log
 slean-olean-abi	reader	SHARED_READS	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	SHARING	atomic	immutable	set once before a process's first import (spec 011 FR32)
