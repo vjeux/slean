@@ -220,7 +220,7 @@ pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_
             )
             .into_obj()
         },
-        lean_obj::Value::into_obj(crate::meta::discr_tree::basic::empty()),
+        lean_obj::Value::into_obj(crate::meta::discr_tree::basic::no_entries()),
         |s| s,
         export_uniform,
     )
@@ -254,7 +254,7 @@ pub fn init_fn_monotone_ext() -> Result<lean_obj::Obj, lean_types::init::system:
             )
             .into_obj()
         },
-        lean_obj::Value::into_obj(crate::meta::discr_tree::basic::empty()),
+        lean_obj::Value::into_obj(crate::meta::discr_tree::basic::no_entries()),
         |s| s,
         export_uniform,
     )

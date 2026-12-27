@@ -146,7 +146,7 @@ static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
 > = lean_obj::LeanLazy::new(|| {
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{FrameDB, FrameDBApi};
     FrameDB::mk(
-        ::lean_obj::retype(crate::meta::discr_tree::basic::empty()),
+        ::lean_obj::retype(crate::meta::discr_tree::basic::no_entries()),
         lean_obj::LArray::new(),
     )
 });

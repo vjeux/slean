@@ -930,7 +930,7 @@ pub fn simprocs_add(
 pub fn simprocs_empty() -> Simprocs {
     let empty_tree = || {
         lean_obj::retype::<_, lean_types::lean::meta::discr_tree::types::DiscrTree<SimprocEntry>>(
-            crate::meta::discr_tree::basic::empty(),
+            crate::meta::discr_tree::basic::no_entries(),
         )
     };
     let empty_set = || PersistentHashSet::<Name>::empty().into_obj();

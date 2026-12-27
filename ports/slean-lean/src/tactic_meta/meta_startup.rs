@@ -75,7 +75,7 @@ pub fn init_fn_ext_extension() -> Result<lean_obj::Obj, lean_types::init::system
     };
     use slean_rt::containers::PersistentHashSetExt as _;
     let initial = ExtTheorems::mk(
-        lean_obj::Value::from_obj(crate::meta::discr_tree::basic::empty().into_obj()),
+        lean_obj::Value::from_obj(crate::meta::discr_tree::basic::no_entries().into_obj()),
         lean_obj::Value::from_obj(
             lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
                 lean_types::init::prelude::Name,
@@ -547,7 +547,7 @@ fn empty_cbv_simprocs() -> lean_types::lean::meta::tactic::cbv::cbv_simproc::Cbv
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{CbvSimprocs, CbvSimprocsApi as _};
     let tree = || {
         lean_obj::Value::from_obj(lean_obj::Value::into_obj(
-            crate::meta::discr_tree::basic::empty(),
+            crate::meta::discr_tree::basic::no_entries(),
         ))
     };
     let set = || {
