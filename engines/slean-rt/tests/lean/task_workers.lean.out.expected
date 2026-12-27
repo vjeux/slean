@@ -5,6 +5,7 @@
 4 may run: 4 workers before, four set free: 4 run at once
 3 may run: 2 of three run, and with the higher one they end
 2 may run: 1 of two run beside one that waits, and with the higher one they end
+4 may run: four consumers and a producer that comes last end with 6
 1 may run: 0 run beside a `sync` one that waits, which gets 5
 3 may run: 2 run beside a `sync` one that waits, which gets 5
 2 may run: `main` ended, and all 2 tasks met
