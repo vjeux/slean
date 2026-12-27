@@ -60,7 +60,7 @@ def product (c : Choices) : (depth : Nat) → List Nat → List Nat → List Nat
       if 0 < y.length ∧ y.length ≤ x.length then
         productF 64 c.halves (shapeF c.pick c.fermat c.most) (product c depth) c.len x (if c.same x y then none else some y)
       else product c depth x y
-    let p := mulMag 64 c.limits c.takes transform (fun s x y => multiply 64 c.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) x.length s x y) (c.same a b) a b
+    let p := mulMag 64 c.limits c.takes transform (fun s x y => multiply 64 c.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) (toom63 64) (toom54 64) x.length s x y) (c.same a b) a b
     p ++ List.replicate (a.length + b.length - p.length) 0
 
 /-- **Every product is the product,** whatever the choices are. -/
@@ -183,7 +183,8 @@ def Choices.code (same : List Nat → List Nat → Bool) (cost pick : Nat → Na
   same := same
   limits :=
     { karatsuba := 24, karatsubaSquare := 40, toom3 := 110, toom3Square := 126, toom4 := 550, toom6 := 740, toom6Square := 860, toom42 := 50
-      toom42Longer := 80, toom32 := 44, toom43 := 74, toom53 := 130, rows := 4 }
+      toom42Longer := 80, toom32 := 44, toom43 := 74, toom53 := 130, toom63 := 124, toom63Over42 := 300, toom63NearAThird := 200, toom54 := 148
+      toom54Below := 540, rows := 4 }
   takes a b :=
     if b.length < 625 then false
     else if same a b then 1570 ≤ b.length
