@@ -10,9 +10,10 @@
 //! process), and [`crate::pp::formatter::run`] and [`crate::pp::parenthesizer::run`] call the function
 //! directly with their own handle. The result is the same: the function is the closure's body.
 
-use lean_obj::Obj;
+use lean_obj::closure::{Closure, Held};
+use lean_obj::{Obj, Value};
 use lean_types::lean::exception::Exception;
-use lean_types::monad::{FormatterM, ParenthesizerM};
+use lean_types::monad::{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM};
 use slean_base::hash::table::FxHashMap;
 use slean_base::sync::{OnceLock, RwLock};
 
@@ -91,4 +92,64 @@ pub fn parenthesizer(c: &Obj) -> Option<DirectParenthesizer> {
         .copied()?;
     SEEN.with(|s| s.borrow_mut().insert(k, f));
     Some(f)
+}
+
+/// A formatter over the Lean values `held`.
+pub fn fclo<H: Held>(held: H, f: fn(&mut FormatterM<'_>, H) -> Result<(), Exception>) -> Obj {
+    Closure::monadic_over::<FormatterFamily, _>(held, 0, move |m, held, _| {
+        f(m, held).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// Runs the formatter `p`.
+pub fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
+    if let Some(d) = formatter(p) {
+        return d(m);
+    }
+    Closure::from_obj(p.clone())
+        .into_call(m, Vec::new())
+        .map(drop)
+        .map_err(Exception::from_obj)
+}
+
+/// A parenthesizer over the Lean values `held`.
+pub fn pclo<H: Held>(held: H, f: fn(&mut ParenthesizerM<'_>, H) -> Result<(), Exception>) -> Obj {
+    Closure::monadic_over::<ParenthesizerFamily, _>(held, 0, move |m, held, _| {
+        f(m, held).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj()
+}
+
+/// Runs the parenthesizer `p`.
+pub fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
+    if let Some(d) = parenthesizer(p) {
+        return d(m);
+    }
+    Closure::from_obj(p.clone())
+        .into_call(m, Vec::new())
+        .map(drop)
+        .map_err(Exception::from_obj)
+}
+
+/// A formatter that captures nothing, as a generated module's persistent static `PP_C*` holds it: built once and
+/// shared by every thread, like the closed term compiled Lean makes of it; registered here, so that running it
+/// calls `f` without a closure application.
+pub fn fclo_static(f: DirectFormatter) -> Obj {
+    let c = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    register_formatter(&c, f);
+    c
+}
+
+/// A parenthesizer that captures nothing, as [`fclo_static`].
+pub fn pclo_static(f: DirectParenthesizer) -> Obj {
+    let c = Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
+        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
+    })
+    .into_obj();
+    register_parenthesizer(&c, f);
+    c
 }

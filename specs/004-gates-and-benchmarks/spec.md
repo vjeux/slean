@@ -98,7 +98,7 @@ totals computed from committed raw data.
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `xtask pre-push`; `the_runtime_archive_is_checked_with_its_own_features`; `direct_formatters_follow_the_output_crate`; `rt_core_changes_get_the_heap_only_check` | unit, every push |
+| FR1 | `xtask pre-push`; `the_runtime_archive_is_checked_with_its_own_features`; `rt_core_changes_get_the_heap_only_check` | unit, every push |
 | FR2 | `an_outlier_count_is_measured_again`; `an_import_regression_fails_the_gate`; `startup_over_five_percent_fails_the_gate`; `an_import_that_looks_for_each_module_fails_the_check` (xtask startup); `every_selftest_directory_is_there` (xtask core_selftest); `xtask startup` | unit, the full check |
 | FR6 | `every_stored_theorem_must_hit_when_warm`; `a_theorem_beside_a_command_that_reads_info_trees_is_no_miss`, `a_theorem_in_an_environment_that_is_refused_is_no_miss` (xtask proof_cache_check); `xtask proof-cache-check` | unit, the full check |
 | FR7 | `busy_check_refuses_a_loaded_machine`, `what_else_ran_beside_a_run_is_told`, `what_is_much_goes_by_the_processors_that_were_counted`, `work_beside_a_run_that_sleeps_is_seen`, `a_run_beside_other_work_isn_t_the_best` (slean-oracle); `a_build_beside_other_work_says_so`, `what_ran_beside_a_benchmark_is_said` (xtask); `xtask perf` | unit |
