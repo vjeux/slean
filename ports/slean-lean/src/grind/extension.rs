@@ -24,7 +24,7 @@ use slean_rt::containers::phash_set::PersistentHashSetExt;
 
 /// `CasesTypes.insert s declName eager`.
 pub fn cases_types_insert(s: CasesTypes, decl_name: Name, eager: bool) -> CasesTypes {
-    let map = PersistentHashMap::<Name, Boxed<bool>>::from_obj(s.cases_map().clone());
+    let map = PersistentHashMap::<Name, Boxed<bool>>::from_obj(s.into_cases_map());
     CasesTypes::mk(map.insert(decl_name, Boxed::new(eager)).into_obj())
 }
 
@@ -34,12 +34,12 @@ pub fn symbol_priorities_insert(
     decl_name: Name,
     prio: Nat,
 ) -> SymbolPriorities {
-    let map = PersistentHashMap::<Name, Nat>::from_obj(s.map().clone());
+    let map = PersistentHashMap::<Name, Nat>::from_obj(s.into_map());
     SymbolPriorities::mk(map.insert(decl_name, prio).into_obj())
 }
 
-fn name_set_insert(s: &Obj, n: &Name) -> Obj {
-    PersistentHashSet::<Name>::from_obj(s.clone())
+fn name_set_insert(s: Obj, n: &Name) -> Obj {
+    PersistentHashSet::<Name>::from_obj(s)
         .insert(n.clone())
         .into_obj()
 }
@@ -49,44 +49,36 @@ fn name_set_insert(s: &Obj, n: &Name) -> Obj {
 pub fn extension_state_add_entry(s: ExtensionState, e: Entry) -> ExtensionState {
     match e.view() {
         EntryView::Cases { decl_name, eager } => {
-            let ct = s.cases_types().clone();
-            s.with_cases_types(cases_types_insert(ct, decl_name.clone(), eager))
+            s.update_cases_types(|types| cases_types_insert(types, decl_name.clone(), eager))
         }
-        EntryView::Ext { decl_name } => {
-            let set = name_set_insert(s.ext_thms(), decl_name);
-            s.with_ext_thms(set)
-        }
+        EntryView::Ext { decl_name } => s.update_ext_thms(|set| name_set_insert(set, decl_name)),
         EntryView::FunCC { decl_name } => {
             // `funCC` is a `NameSet` (`Std.TreeSet Name Name.quickCmp`).
             use slean_rt::containers::TreeSetExt;
-            let set = s
-                .fun_cc()
-                .clone()
-                .insert(slean_rt::containers::name::quick_cmp, decl_name.clone());
-            s.with_fun_cc(set)
+            s.update_fun_cc(|set| {
+                set.insert(slean_rt::containers::name::quick_cmp, decl_name.clone())
+            })
         }
         EntryView::Ematch { thm } => {
             let inst =
                 crate::lean_globals::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_E_MATCH_THEOREM
                     .get()
                     .clone();
-            let thms = Theorems::<Obj>::from_obj(s.ematch().as_obj().clone());
-            let thms = crate::grind::theorems::insert(
-                Value::from_obj(inst.into_obj()),
-                thms,
-                thm.clone().into_obj(),
-            );
-            s.with_ematch(Value::from_obj(thms.into_obj()))
+            let (inst, thm) = (Value::from_obj(inst.into_obj()), thm.clone().into_obj());
+            s.update_ematch(|thms| {
+                let thms = Theorems::<Obj>::from_obj(thms.into_obj());
+                let thms = crate::grind::theorems::insert(inst, thms, thm);
+                Value::from_obj(thms.into_obj())
+            })
         }
         EntryView::Inj { thm } => {
             let inst = crate::lean_globals::lean::meta::tactic::grind::extension::INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone();
-            let thms = Theorems::<Obj>::from_obj(s.inj().as_obj().clone());
-            let thms = crate::grind::theorems::insert(
-                Value::from_obj(inst.into_obj()),
-                thms,
-                thm.clone().into_obj(),
-            );
-            s.with_inj(Value::from_obj(thms.into_obj()))
+            let (inst, thm) = (Value::from_obj(inst.into_obj()), thm.clone().into_obj());
+            s.update_inj(|thms| {
+                let thms = Theorems::<Obj>::from_obj(thms.into_obj());
+                let thms = crate::grind::theorems::insert(inst, thms, thm);
+                Value::from_obj(thms.into_obj())
+            })
         }
     }
 }

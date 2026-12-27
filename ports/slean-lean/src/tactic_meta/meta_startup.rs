@@ -91,20 +91,22 @@ pub fn init_fn_ext_extension() -> Result<lean_obj::Obj, lean_types::init::system
             let beq = crate::lean_globals::lean::meta::tactic::ext::INST_B_EQ_EXT_THEOREM
                 .get()
                 .clone();
-            let tree = crate::meta::discr_tree::basic::insert_key_value(
-                beq.into_obj(),
-                lean_obj::Value::from_obj(s.tree().clone().into_obj()),
-                t.keys(),
-                thm,
-            );
-            let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-                lean_types::init::prelude::Name,
-            >::from_obj(s.erased().clone().into_obj())
-            .erase(t.decl_name());
-            ExtTheorems::mk(
-                lean_obj::Value::from_obj(tree.into_obj()),
-                lean_obj::Value::from_obj(erased.into_obj()),
-            )
+            s.update_tree(|tree| {
+                let tree = lean_obj::Value::from_obj(tree.into_obj());
+                let tree = crate::meta::discr_tree::basic::insert_key_value(
+                    beq.into_obj(),
+                    tree,
+                    t.keys(),
+                    thm,
+                );
+                lean_obj::Value::from_obj(tree.into_obj())
+            })
+            .update_erased(|erased| {
+                let erased = lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
+                    lean_types::init::prelude::Name,
+                >::from_obj(erased.into_obj());
+                lean_obj::Value::from_obj(erased.erase(t.decl_name()).into_obj())
+            })
             .into_obj()
         },
         initial.into_obj(),
