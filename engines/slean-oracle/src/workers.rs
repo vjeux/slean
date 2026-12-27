@@ -184,7 +184,7 @@ fn checkout(spec: &Spec, limit: usize, budget_mib: u64, log: &Path) -> Option<(W
         if pool.started < limit.max(1) {
             pool.started += 1;
             drop(pool);
-            return match start(spec, budget_mib, log) {
+            return match start(spec, budget_mib, 1, log) {
                 Some(w) => Some((w, id)),
                 None => {
                     let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
@@ -223,9 +223,9 @@ pub fn shutdown() {
     }
 }
 
-/// Starts `lean --lake-worker <MiB>` with the spec's program, environment and directory, through
+/// Starts `lean --lake-worker <MiB> <N>` with the spec's program, environment and directory, through
 /// the exec helper (spec 040 FR57: it dies with the oracle), and waits for its `ready`.
-fn start(spec: &Spec, budget_mib: u64, log: &Path) -> Option<Worker> {
+fn start(spec: &Spec, budget_mib: u64, at_once: usize, log: &Path) -> Option<Worker> {
     let budget = budget_mib.to_string();
     let mut cmd = if crate::process::helper_ready() {
         let mut c = Command::new(crate::process::self_exe().ok()?);
@@ -240,6 +240,7 @@ fn start(spec: &Spec, budget_mib: u64, log: &Path) -> Option<Worker> {
     };
     cmd.arg("--lake-worker")
         .arg(&budget)
+        .arg(at_once.to_string())
         .current_dir(&spec.cwd)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped());
@@ -315,26 +316,132 @@ pub enum Answer {
         /// imported pages it touched included (spec 031 FR66).
         peak_kb: Option<u64>,
     },
-    Declined,
+    /// Why it isn't run there.
+    Declined(String),
 }
 
 /// The answer `line` gives to request `id`, if it is one.
 pub fn answer(line: &str, id: u64) -> Option<Answer> {
+    any_answer(line).filter(|(to, _)| *to == id).map(|(_, a)| a)
+}
+
+/// The request that `line` answers, and the answer.
+fn any_answer(line: &str) -> Option<(u64, Answer)> {
     let v: serde_json::Value = serde_json::from_str(line).ok()?;
-    if v.get("id")?.as_u64()? != id {
-        return None;
-    }
-    if v.get("declined").is_some() {
-        return Some(Answer::Declined);
+    let id = v.get("id")?.as_u64()?;
+    if let Some(why) = v.get("declined") {
+        let why = why.as_str().unwrap_or_default().to_string();
+        return Some((id, Answer::Declined(why)));
     }
     let len = |k: &str| v.get(k)?.as_u64().map(|n| n as usize);
-    Some(Answer::Ran {
+    let ran = Answer::Ran {
         exit: i32::try_from(v.get("exit")?.as_i64()?).ok()?,
         stdout: len("stdout")?,
         stderr: len("stderr")?,
         retire: v.get("retire").and_then(serde_json::Value::as_bool) == Some(true),
         peak_kb: v.get("peak").and_then(serde_json::Value::as_u64),
-    })
+    };
+    Some((id, ran))
+}
+
+/// What a session of [`Alone`]'s says.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Said {
+    /// Its exit code, and what it wrote: its standard output, then its standard error.
+    Ran { exit: i32, output: String },
+    /// It isn't run there, and why: its `lean` wants a process of its own.
+    Apart(String),
+    /// The process ended, or took too long, before it answered.
+    Lost,
+}
+
+/// spec 040 FR133: a worker of the caller's own, which retires for nothing: every session that's asked of it runs in one process, up to so many at a time.
+pub struct Alone {
+    worker: Option<Worker>,
+    cwd: String,
+    timeout: Duration,
+    next_id: u64,
+}
+
+impl Alone {
+    /// Starts it with the program, the environment and the directory of `spec`, for `at_once` sessions at a time. Its own messages go to `log`.
+    pub fn start(spec: &Spec, at_once: usize, log: &Path) -> Result<Alone, String> {
+        // (more than any machine has)
+        const NO_BUDGET: u64 = 1 << 30;
+        let worker = start(spec, NO_BUDGET, at_once, log)
+            .ok_or_else(|| format!("{} --lake-worker doesn't start", spec.program.display()))?;
+        Ok(Alone {
+            worker: Some(worker),
+            cwd: spec.cwd.to_string_lossy().into_owned(),
+            timeout: spec.timeout,
+            next_id: 0,
+        })
+    }
+
+    /// Runs `lean` with each of these command lines, begun in their order, and waits for all of them: what each says.
+    pub fn ask(&mut self, runs: Vec<Vec<String>>) -> Vec<Said> {
+        let mut said = vec![Said::Lost; runs.len()];
+        let Some(mut worker) = self.worker.take() else {
+            return said;
+        };
+        let (Some(mut stdin), first) = (worker.stdin.take(), self.next_id) else {
+            return said;
+        };
+        self.next_id += runs.len() as u64;
+        let line = |(id, args): (u64, &Vec<String>)| request(id, args, &self.cwd);
+        let lines: Vec<String> = (first..).zip(&runs).map(line).collect();
+        // (written beside the reading: the worker reads no more than it runs, and its answers wait for a reader, too)
+        let writer = slean_base::thread::spawn(move || {
+            let written = lines.iter().try_for_each(|l| writeln!(stdin, "{l}"));
+            written.and_then(|()| stdin.flush()).ok().map(|()| stdin)
+        });
+        let (pid, timeout) = (worker.pid, self.timeout);
+        let (done, ended) = mpsc::channel::<()>();
+        let watchdog = slean_base::thread::spawn(move || {
+            if ended.recv_timeout(timeout) == Err(mpsc::RecvTimeoutError::Timeout) {
+                crate::process::kill_group(pid);
+            }
+        });
+        let mut one = || -> Option<()> {
+            let mut line = String::new();
+            worker.stdout.read_line(&mut line).ok()?;
+            let (id, answer) = any_answer(line.trim_end())?;
+            let its = said.get_mut(usize::try_from(id.checked_sub(first)?).ok()?)?;
+            *its = match answer {
+                Answer::Declined(why) => Said::Apart(why),
+                Answer::Ran {
+                    exit,
+                    stdout,
+                    stderr,
+                    ..
+                } => {
+                    let mut wrote = vec![0; stdout + stderr];
+                    worker.stdout.read_exact(&mut wrote).ok()?;
+                    let output = String::from_utf8_lossy(&wrote).into_owned();
+                    Said::Ran { exit, output }
+                }
+            };
+            Some(())
+        };
+        let all = (0..runs.len()).all(|_| one().is_some());
+        let _ = done.send(());
+        let _ = watchdog.join();
+        if !all {
+            worker.kill();
+            let _ = writer.join();
+            return said;
+        }
+        worker.stdin = writer.join().ok().flatten();
+        self.worker = Some(worker);
+        said
+    }
+
+    /// Ends it.
+    pub fn finish(mut self) {
+        if let Some(worker) = self.worker.take() {
+            worker.finish();
+        }
+    }
 }
 
 /// The largest resident set (KiB) among `pid` and its children: a worker runs each module in a
@@ -482,7 +589,7 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
                 usage,
             }
         }
-        Some((Answer::Declined, _, _)) if !fired => Done::Declined(w),
+        Some((Answer::Declined(_), _, _)) if !fired => Done::Declined(w),
         _ => {
             w.kill();
             Done::Lost
@@ -538,7 +645,7 @@ mod tests {
         );
         assert_eq!(
             answer(r#"{"id": 7, "declined": "a plugin"}"#, 7),
-            Some(Answer::Declined)
+            Some(Answer::Declined("a plugin".into()))
         );
         assert_eq!(
             answer(r#"{"id": 8, "exit": 0, "stdout": 0, "stderr": 0}"#, 7),

@@ -622,6 +622,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         " --run closed_terms_computed.lean default: a check of slean's own failed: ",
     ),
+    // The recursion without an end that `overflow.lean` runs in the middle of other files' sessions (spec 040 FR133). Of the files that the check is
+    // about, it compares each end itself.
+    (
+        "oracle hard-files",
+        " --lake-worker 1073741824 8: stack overflow: ",
+    ),
     // How the programs end that these tests write and start: by a limit of memory, a number too big for its operation, each way
     // that process_end_output.lean asks for, a recursion without an end, and an import whose own code ends it.
     ("oracle slean-tests", " -M 1 memory_limit_child_eval.lean: "),
