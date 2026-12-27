@@ -23,6 +23,9 @@
 //! one. Whoever watches a field for what somebody does with its value needn't be told of that ([`Watched::moves`]): the
 //! value is at the same place of an object with the same header then, and who reads it there is told. ([`moving`];
 //! proofs/MovedField.lean)
+//!
+//! **Who goes through an object whatever it is** and copies it (`shareCommon`), or writes it into a module's file, has all
+//! of its fields and reads none that tells: such a function asks for the object as a whole ([`read_whole`]).
 
 use crate::abi::{self, Held, Obj};
 use crate::code::{FxMap, FxSet};
@@ -42,6 +45,8 @@ pub struct Watched {
     /// Whether it's told, too, of a read whose value only moves ([`moving`]). One that isn't is known by its header
     /// alone, and there's one of these.
     pub moves: bool,
+    /// Whether it's told, too, where a function goes through all of the object ([`read_whole`]).
+    pub whole: bool,
 }
 
 impl Watched {
@@ -58,6 +63,19 @@ static HEADERS: [[AtomicU32; SHAPES]; 16] = [const { [const { AtomicU32::new(0) 
 
 /// How many headers a field can be watched with.
 const SHAPES: usize = 8;
+
+/// The headers of the objects of which somebody is told where a function goes through all their fields ([`Watched::whole`]):
+/// 0 after the last.
+static WHOLE: [AtomicU32; SHAPES] = [const { AtomicU32::new(0) }; SHAPES];
+
+/// Puts `header` among `headers`, if it isn't there.
+fn put(headers: &[AtomicU32; SHAPES], header: u32) {
+    let has = headers.iter().any(|h| {
+        let was = h.compare_exchange(0, header, Ordering::SeqCst, Ordering::SeqCst);
+        was.unwrap_or_else(|other| other) == header || was == Ok(0)
+    });
+    assert!(has, "{SHAPES} headers a field");
+}
 
 /// What is watched of each field, the first places first: two structures may have one header.
 static WATCHED: [[OnceLock<Watched>; STRUCTURES]; 16] =
@@ -114,12 +132,10 @@ pub fn watch(reads: &[Watched], told: Told) -> bool {
             continue;
         }
         // (behind what else is known of it, for whoever finds the header)
-        let headers = &HEADERS[read.field as usize];
-        let has = headers.iter().any(|h| {
-            let was = h.compare_exchange(0, read.header, Ordering::SeqCst, Ordering::SeqCst);
-            was.unwrap_or_else(|other| other) == read.header || was == Ok(0)
-        });
-        assert!(has, "{SHAPES} headers a field");
+        put(&HEADERS[read.field as usize], read.header);
+        if read.whole {
+            put(&WHOLE, read.header);
+        }
         all &= COMPILED.load(Ordering::SeqCst) & (1 << read.field) == 0;
     }
     all
@@ -203,6 +219,35 @@ pub(crate) unsafe fn field(o: Obj, i: u32, opened: bool, moves: bool) -> Obj {
             }
         }
         abi::lean_ctor_get(o, i)
+    }
+}
+
+/// Whether somebody is told of `o` where a function goes through all its fields ([`read_whole`]).
+///
+/// # Safety
+/// `o` is a live constructor's object, all of whose fields hold what's live.
+pub unsafe fn is_told_whole(o: Obj) -> bool {
+    // SAFETY: the caller's word.
+    let header = unsafe { header_at(o) };
+    // (behind whom `watch` put what's known of it)
+    WHOLE.iter().any(|h| h.load(Ordering::Acquire) == header)
+        && (0..WATCHED.len() as u32).flat_map(watched).any(|w| {
+            // SAFETY: the caller's word, for an object with that header.
+            w.whole && w.header == header && unsafe { w.asked(Read::Whole).all(|h| h.is_in(o)) }
+        })
+}
+
+/// A function goes through `o`, whatever it is: it has every field of it. Tells of those that are watched for that
+/// ([`Watched::whole`]).
+///
+/// # Safety
+/// As [`is_told_whole`]'s.
+pub unsafe fn read_whole(o: Obj) {
+    // SAFETY: the caller's word.
+    unsafe {
+        if is_told_whole(o) {
+            (0..abi::lean_ctor_num_objs(o)).for_each(|i| tell_those(o, i, |w| w.whole));
+        }
     }
 }
 
@@ -652,6 +697,7 @@ mod tests {
             known_by: &[],
             number: 0,
             moves: false,
+            whole: false,
         };
         // (`x_1` is the structure, `x_7` and `x_8` anything, `x_2` what's in the field)
         let same = |x, y| made(x, "S.mk", &[7, y, 8]);

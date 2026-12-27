@@ -2951,6 +2951,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             }
             let tag = lean_ptr_tag(src);
             let new_o = if tag <= LeanMaxCtorTag {
+                crate::observe::goes_through(src);
                 let num_objs = crate::object::own_fields(src) as usize;
                 let head = |fields: usize| core::mem::size_of::<lean_ctor_object>() + fields * 8;
                 let from = head(lean_ctor_num_objs(src) as usize);

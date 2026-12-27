@@ -140,7 +140,7 @@ const fn of_source_info(shape: Shape, field: u32, known_by: &'static [Held]) -> 
 const ORIGINALS: &[Held] = &[a_constructor(0), a_constructor(2)];
 const KERNEL_ENVIRONMENTS: &[Held] = &[a_constructor(0)];
 const ENVIRONMENTS: &[Held] = &[a_constructor(0)];
-const ASYNC_CONSTS: &[Held] = &[a_constructor(0)];
+const ASYNC_CONSTS: &[Held] = &[a_constructor(0), an(2, LeanTask)];
 const MODULES: &[Held] = &[an(4, LeanArray)];
 const FILE_MAPS: &[Held] = &[an(0, LeanString), an(1, LeanArray)];
 const INPUTS: &[Held] = &[an(0, LeanString), an(1, LeanString), a_constructor(2)];
@@ -339,9 +339,11 @@ fn environment_parts(o: &Obj) {
     }
 }
 
-/// Whether `o`, which has the shape, is a constant elaborated beside the file's commands: its info's signature and value are tasks.
+/// Whether `o`, which has the shape, is a constant elaborated beside the file's commands: its info's signature and value are tasks, and so
+/// are the constants that it had elaborated.
 fn is_async_const(o: &Obj) -> bool {
-    let info = o.ctor().and_then(|c| c.field(0).ctor());
+    let c = o.ctor().filter(|c| is_task(c.field(2)));
+    let info = c.and_then(|c| c.field(0).ctor());
     info.is_some_and(|i| i.has_shape(3, 1) && is_task(i.field(1)) && is_task(i.field(2)))
 }
 

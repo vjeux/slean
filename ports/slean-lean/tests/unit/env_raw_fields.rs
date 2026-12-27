@@ -64,7 +64,7 @@ fn structures() -> Vec<Obj> {
     vec![
         a::<kinds::LeanEnvironment>(&[two]),
         kernel,
-        a::<kinds::AsyncConst>(&[constant]),
+        a::<kinds::AsyncConst>(&[constant, number(0), task()]),
         a::<kinds::ModuleData>(&[number(0), number(0), number(0), number(0), array(&[])]),
         a::<parser::InputContext>(&[text(), text(), map.clone(), number(6)]),
         a::<Context>(&[text(), map.clone(), number(0), number(5)]),

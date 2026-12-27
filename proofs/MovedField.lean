@@ -17,7 +17,8 @@ something of the value read the field himself later, in this function or in anot
   and neither variable moves.
 
 Not here: that a function that's called does the same with the same arguments and heaps (`World.call`; it's another function of the same kind, or Lean's own, which
-is watched by itself), and the counts: an object is freed at the same step in both runs, since nobody counts the value but as one of the two.
+is watched by itself: one that goes through an object whatever it is has every field of it, and tells of that, `read_whole`), and the counts: an object is freed at
+the same step in both runs, since nobody counts the value but as one of the two.
 
 | here | in the code | as read |
 |---|---|---|
@@ -25,6 +26,7 @@ is watched by itself), and the counts: an object is freed at the same step in bo
 | `told`: by the interpreter | `engines/slean-ir/src/field_reads.rs` `field` | `f275ad8d` |
 | the same: which reads | `engines/slean-ir/src/field_reads.rs` `tell_those` | `42a8c650` |
 | the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_field_read` | `41389cd7` |
+| who has all of an object has the field, too | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
 | the one field that's watched so | `ports/slean-lean/src/env/raw_fields.rs` `tells_of_moves` | `6d20d2ce` |
 -/
 

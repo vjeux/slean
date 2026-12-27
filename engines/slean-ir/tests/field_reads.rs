@@ -311,6 +311,7 @@ fn reads_of_a_watched_field_are_told() {
         known_by: &[],
         number: field,
         moves: true,
+        whole: false,
     };
     // Compiled before anyone watched, and run after.
     let before = compile(5);
@@ -396,6 +397,7 @@ fn reads_of_a_watched_field_are_told() {
 
     told_by_what_it_holds(&env);
     nobody_looks_into_what_lost_a_part(&env);
+    told_where_a_function_has_all_of_it();
 
     // Watched again: nothing new.
     assert!(watch(&[by_header(0, h8), by_header(3, h7)], tell));
@@ -407,6 +409,9 @@ fn reads_of_a_watched_field_are_told() {
 
 /// The number under which a field is watched whose watcher isn't told of what only moves.
 const MOVES: u32 = 24;
+
+/// The first of the numbers under which fields are watched for functions that go through objects whatever they are.
+const WHOLE: u32 = 30;
 
 /// The numbers under which a file's map is watched, by its text and by its array; a pair of two constructors' objects, the second of which may be `box(0)`,
 /// by its first; and three such fields, whose code is too large to ask in place.
@@ -441,6 +446,7 @@ fn pairs() -> [Watched; 4] {
         known_by,
         number,
         moves: true,
+        whole: false,
     };
     [
         known(0, 2, &MAP, MAPS_TEXT),
@@ -527,6 +533,48 @@ fn told_by_what_it_holds(env: &Arc<Decls>) {
             };
             assert_eq!(told_with(some), expected, "{second:?}, {how}");
         }
+    }
+}
+
+/// spec 043 FR34: a function that goes through an object whatever it is has all of its fields. Whoever watches a field for that is told of
+/// it, in each object that holds what the structure is known by, and nobody else is.
+fn told_where_a_function_has_all_of_it() {
+    use slean_ir::field_reads::{is_told_whole, read_whole};
+    let at = |field, known_by, number, whole| Watched {
+        field,
+        header: header(2, 11, 0),
+        known_by,
+        number,
+        moves: true,
+        whole,
+    };
+    static TEXT_FIRST: [Held; 1] = [holds(0, abi::LeanString, abi::LeanString, false)];
+    static MANY_FIRST: [Held; 1] = [holds(0, abi::LeanArray, abi::LeanArray, false)];
+    let watched = [
+        at(9, &TEXT_FIRST, WHOLE, true),
+        at(10, &TEXT_FIRST, WHOLE + 1, true),
+        at(10, &MANY_FIRST, WHOLE + 2, true),
+        at(9, &[], WHOLE + 3, false),
+    ];
+    assert!(watch(&watched, tell), "no code reads fields 9 and 10");
+    let eleven = |first| of(2, &[first; 11], 0);
+    let (text, array, number) = (text(), array(), abi::lean_box(7));
+    let other = object(0, 11, 0);
+    for (first, expected) in [
+        (text, vec![WHOLE, WHOLE + 1]),
+        (array, vec![WHOLE + 2]),
+        (number, vec![]),
+    ] {
+        let o = eleven(first);
+        // SAFETY: live objects, whose fields hold what's live.
+        unsafe {
+            assert_eq!(is_told_whole(o), !expected.is_empty());
+            read_whole(o);
+            assert!(!is_told_whole(other));
+            read_whole(other);
+        }
+        let expected: Vec<_> = expected.into_iter().map(|n| (o as usize, n)).collect();
+        assert_eq!(told_with(first), expected);
     }
 }
 

@@ -2430,10 +2430,10 @@ slean-rt	containers::id_memo::note_filled	IDLE	once	immutable	registers an idle 
 slean-rt	containers::phash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-rt	containers::regions	AT_FREE	once	process	what the kernel does when a program frees a region (spec 003 FR17): a hook set once at start-up, the same whatever ran before
 slean-rt	containers::smap::SMap::empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
-slean-rt	containers::asked	COMMANDS	atomic	session-scoped	a SessionLocal: whether each run elaborates its commands now, so that what is reached outside Lean is a program's doing (spec 043 FR34)
 slean-rt	containers::asked	GIVEN	lock	session-scoped	a SessionLocal: the imports' maps of constants that each run's programs were given, by address (spec 043 FR34)
 slean-rt	containers::asked	NOBODYS	atomic	process	whether a thread asked something that works for no run (spec 043 FR34): every record says from then on that nothing can be said
 slean-rt	containers::asked	ON	atomic	immutable	whether the process writes down what its runs ask in vain (`SLEAN_DEBUG=asked`, spec 043 FR34), set once before any session
+slean-rt	containers::asked	PROGRAMS	atomic	session-scoped	a SessionLocal: whether a program may run now for each run, from its imports' initializers until its file is written, so that what is reached outside Lean is its doing (spec 043 FR34)
 slean-rt	containers::asked	RECORD	lock	session-scoped	a SessionLocal: what each run asked its imports in vain (spec 043 FR34)
 slean-rt	containers::asked	TAKEN	atomic	process	how many records were taken (spec 043 FR34): by it a thread knows that what it has told isn't in the one that began since
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
@@ -2520,6 +2520,7 @@ slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, be
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
 slean-rt-core	observe	READS_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	ASKED	once	immutable	registered once at start-up, before any session: the same whatever ran before (spec 043 FR34)
+slean-rt-core	observe	WHOLE	once	immutable	registered once by the interpreter's crate, before any session: the same functions whatever ran before (spec 043 FR34)
 slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process whose id a run that shares its process has (FR49)
 slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one, set once before it runs a session (FR49)
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
@@ -2690,6 +2691,7 @@ slean-ir	field_reads	COMPILED	atomic	process	the fields that code compiled so fa
 slean-ir	field_reads	HEADERS	atomic	process	the shapes and fields whose reads are told, set at the start and once when recording begins, the same whatever ran before (spec 017 FR72)
 slean-ir	field_reads	TOLD	once	immutable	registered once, the same function whatever ran before
 slean-ir	field_reads	WATCHED	once	process	what's known of the structures whose fields' reads are told, set with their shapes: at the start and once when recording begins, the same whatever ran before (spec 043 FR20)
+slean-ir	field_reads	WHOLE	atomic	process	the shapes of the objects of which somebody is told where a function goes through all their fields, set with HEADERS, once when recording begins: the same whatever ran before (spec 043 FR34)
 slean-ir	interp::session_import_envs	C	lock	session-scoped	the environments each session's imports made (spec 044 FR34), forgotten when it ends
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
 slean-ir	jit::aot::build_id	ID	once	immutable	a name for this build of slean, from its own bytes

@@ -122,15 +122,17 @@ pub unsafe fn save_part(
     allow_closures: bool,
 ) -> Result<Vec<u8>, String> {
     // SAFETY: as this function's contract.
-    unsafe { save_part_as(st, data, allow_closures, false) }
+    unsafe { save_part_as(st, data, allow_closures, false, false) }
 }
 
-/// [`save_part`] in format 4 (v4.37's, `v4`) or in format 3 or 2 (v4.36's, by `allow_closures`).
+/// [`save_part`] in format 4 (v4.37's, `v4`) or in format 3 or 2 (v4.36's, by `allow_closures`). `module`: whether it's a
+/// part of the file of the module that is elaborated, whose run has asked for all that lies in it (spec 043 FR34).
 pub unsafe fn save_part_as(
     st: &mut SaveState,
     data: b_lean_obj_arg,
     allow_closures: bool,
     v4: bool,
+    module: bool,
 ) -> Result<Vec<u8>, String> {
     let c = &mut st.compactor;
     // v4.37 (spec 036 FR3): format 4 only, always laid out as format 3 (module.cpp's OLEAN_VERSION)
@@ -148,6 +150,7 @@ pub unsafe fn save_part_as(
         deps: &st.deps,
         replacements: &st.replacements,
         pack_refs: &st.pack_refs,
+        module: module.then_some(data as usize),
     };
     // SAFETY: `data` is a borrowed object, as this function's contract says.
     let root = unsafe { graph.root(data) };
@@ -286,13 +289,16 @@ pub fn module_files<'a>(
         st.compactor.cut = Cut::Always(5, 1 << 16);
     }
     let file = |(path, data): (String, &lean_obj::Obj)| {
-        slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
-            what: "write",
-            path: path.as_bytes(),
-            changed: true,
+        // (no question of the module's, spec 043 FR34: the file is what its run makes)
+        slean_rt::observe::own(|| {
+            slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
+                what: "write",
+                path: path.as_bytes(),
+                changed: true,
+            })
         });
         // SAFETY: a live object, borrowed for the call.
-        let bytes = unsafe { save_part(&mut st, raw(data), false) };
+        let bytes = unsafe { save_part_as(&mut st, raw(data), false, false, true) };
         let bytes = bytes.map_err(|e| format!("failed to write '{path}': {e}"))?;
         Ok((path, bytes))
     };

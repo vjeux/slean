@@ -29,6 +29,52 @@ pub fn set_asked(asked: Asked) {
     let _ = ASKED.set(asked);
 }
 
+/// Who hears of an object all of whose fields somebody reads at once (slean-ir's `field_reads`, spec 043 FR34).
+#[derive(Clone, Copy)]
+pub struct Whole {
+    /// Whether anybody would hear of it. Any thread may ask, and nothing comes of it.
+    pub is_told: unsafe fn(crate::lean::b_lean_obj_arg) -> bool,
+    /// Tells of it.
+    pub read: unsafe fn(crate::lean::b_lean_obj_arg),
+}
+
+static WHOLE: slean_base::sync::OnceLock<Whole> = slean_base::sync::OnceLock::new();
+
+/// Sets who hears of it.
+///
+/// # Safety
+/// Both functions are right for every live constructor's object all of whose fields hold what's live.
+pub unsafe fn set_whole(whole: Whole) {
+    let _ = WHOLE.set(whole);
+}
+
+/// spec 043 FR34: a function that goes through objects whatever they are, and copies them, compares them or writes them
+/// into a file, is at the constructor's object `o`. Lean's code tells of a field that it reads where somebody watches
+/// that. Here nobody asks for one, and all of them go along.
+///
+/// # Safety
+/// `o` is a live constructor's object, all of whose fields hold what's live.
+#[inline(always)]
+pub unsafe fn goes_through(o: crate::lean::b_lean_obj_arg) {
+    if let Some(whole) = WHOLE.get() {
+        // SAFETY: the caller's word.
+        unsafe { (whole.read)(o) }
+    }
+}
+
+/// Whether [`goes_through`] would tell anybody of `o`: for a thread that works for whoever goes through it, and whose own
+/// word would be nobody's.
+///
+/// # Safety
+/// As [`goes_through`]'s.
+#[inline(always)]
+pub unsafe fn is_told_of(o: crate::lean::b_lean_obj_arg) -> bool {
+    // SAFETY: the caller's word.
+    WHOLE
+        .get()
+        .is_some_and(|whole| unsafe { (whole.is_told)(o) })
+}
+
 /// Whether anybody hears what a function of the runtime saw ([`Outside::is`]).
 pub(crate) fn is_heard() -> bool {
     slean_base::observe::on() || ASKED.get().is_some()

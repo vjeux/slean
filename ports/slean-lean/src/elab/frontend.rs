@@ -1041,7 +1041,7 @@ pub(crate) fn run_frontend_with_c(
         }
         None => LOption::none(),
     };
-    asked::commands(true);
+    asked::programs();
     let snap = crate::elab::language::lean::main::process(setup.into_obj(), old_q, &ctx);
     let snaps = crate::elab::language::basic::to_snapshot_tree(
         Value::from_obj(
@@ -1067,7 +1067,6 @@ pub(crate) fn run_frontend_with_c(
         json_output,
         severity_overrides.as_obj(),
     )?;
-    asked::commands(false);
     let Some(cmd_state) =
         crate::elab::language::lean::main::wait_for_final_cmd_state_q(snap.clone())
             .get()
@@ -1356,7 +1355,10 @@ pub(crate) fn run_frontend_with_c(
         )?;
     }
     if !ilean_in_pack && let Some((ilean_file_name, text)) = &ilean_json {
-        slean_init::system::init::system::io::write_file(ilean_file_name, text)?;
+        // (no question of the run's, spec 043 FR34: it's what the run makes)
+        slean_rt::observe::own(|| {
+            slean_init::system::init::system::io::write_file(ilean_file_name, text)
+        })?;
     }
     if let Some(module) = olean_file_name_q.get() {
         write_what_it_asked(module, &final_opts, incr_load_file_name_q.get().is_some());

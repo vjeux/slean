@@ -2595,8 +2595,8 @@ pub fn install() {
 /// Has slean-ir tell slean-lean's `raw_fields` of the reads of its fields: those that `whom` is told of. Code compiled
 /// before that reads such a field tells nothing: the process then counts as one with foreign code.
 fn watch_fields(whom: slean_lean::env::raw_fields::For) {
-    use slean_ir::field_reads::{Watched, header, watch};
-    use slean_lean::env::raw_fields::{before_read, tells_of_moves, watched};
+    use slean_ir::field_reads::{Watched, header, is_told_whole, read_whole, watch};
+    use slean_lean::env::raw_fields::{For, before_read, tells_of_moves, watched};
     let told = |number: u32, o: Obj, value: Obj| {
         let (p, value) = (o as RawLean, value as RawLean);
         // SAFETY: a live object, borrowed for the call, or null (`field_reads`).
@@ -2612,10 +2612,21 @@ fn watch_fields(whom: slean_lean::env::raw_fields::For) {
             known_by,
             number,
             moves: tells_of_moves(number),
+            // (what only commands are told of: a term that they share has its place in the file with it)
+            whole: whom != For::Recording,
         })
         .collect();
     if !watch(&reads, told) {
         slean_base::natives::note_foreign_code();
+    }
+    if whom == For::Asked {
+        // SAFETY: what both ask of an object is what they are promised of it.
+        unsafe {
+            slean_rt::observe::set_whole(slean_rt::observe::Whole {
+                is_told: |o| is_told_whole(o as Obj),
+                read: |o| read_whole(o as Obj),
+            });
+        }
     }
 }
 

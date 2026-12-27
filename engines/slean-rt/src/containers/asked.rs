@@ -181,6 +181,7 @@ pub fn as_well(of: &Record) {
 /// What the run has asked so far; it begins anew.
 pub fn take() -> Record {
     TAKEN.fetch_add(1, SeqCst);
+    PROGRAMS.with(|c| c.store(false, SeqCst));
     if NOBODYS.load(SeqCst) {
         everything("a thread that works for no run");
     }
@@ -189,20 +190,23 @@ pub fn take() -> Record {
 
 // ----- What a program reaches outside -----
 
-/// Whether this run elaborates its commands now: what it reaches outside Lean meanwhile, a program in one of them does.
-static COMMANDS: SessionLocal<AtomicBool> = SessionLocal::new();
+/// Whether a program may run now for this run ([`programs`]).
+static PROGRAMS: SessionLocal<AtomicBool> = SessionLocal::new();
 
-/// The run begins to elaborate its commands, or has elaborated the last.
-pub fn commands(run: bool) {
+/// The run begins with what stands in its file: its imports, whose initializers are programs, and its commands. Until its
+/// record is taken, what it reaches outside Lean is a program's doing, unless slean's own code says otherwise
+/// (`observe::own`). That goes on behind the last command: a table's function says what the module's file has of it, and a
+/// thunk in the file gets its value as that is written.
+pub fn programs() {
     if on() {
-        COMMANDS.with(|c| c.store(run, SeqCst));
+        PROGRAMS.with(|c| c.store(true, SeqCst));
     }
 }
 
 /// Something outside Lean was reached: `event`, or something of which nothing is known. A file or a variable of the
 /// environment is asked for again whenever somebody wants to know whether the run would find the same.
 pub fn outside(event: Option<&Event<'_>>) {
-    if !on() || !COMMANDS.with(|c| c.load(SeqCst)) {
+    if !on() || !PROGRAMS.with(|c| c.load(SeqCst)) {
         return;
     }
     let file = |path: &[u8], follow, stamp: Option<slean_base::file::FileId>| {
@@ -364,5 +368,14 @@ mod tests {
             ["a program went through all constants"]
         );
         assert_eq!(asks(false, through), nothing());
+        // what's reached outside Lean is a program's from the file's imports on until the record is taken
+        let clock = || outside(None);
+        assert_eq!(after(Box::new(clock)), nothing());
+        let its = || {
+            programs();
+            outside(None);
+        };
+        assert_eq!(after(Box::new(its)).1, ["something outside Lean"]);
+        assert_eq!(after(Box::new(clock)), nothing());
     }
 }
