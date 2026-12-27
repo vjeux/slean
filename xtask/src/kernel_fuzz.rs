@@ -196,6 +196,39 @@ fn both_sides(
     Ok((stock, slean, neither))
 }
 
+/// [`both_sides`], where what comes behind a case that took a side to its limit is asked of a `lean` of its own. The
+/// heartbeats of one `lean` add up over all of its cases: once they have run out it says "limit" to every case behind, which
+/// compares nothing, and only stock Lean goes on refusing a name that's there already, since that costs it none.
+fn both_sides_within_the_limit(
+    ask: impl Fn(Side, Range<u64>, Duration) -> Result<Option<Answers>, String> + Sync,
+    cases: Range<u64>,
+) -> Result<(Answers, Answers, Vec<u64>), String> {
+    let (mut stock, mut slean, mut neither) = both_sides(&ask, cases.clone())?;
+    let at_limit = |m: &Answers, n: u64| {
+        let said = m.get(&n).map_or("", String::as_str);
+        said.split("; ")
+            .any(|a| a == "limit" || a.starts_with("limit "))
+    };
+    // (the first case of the `lean`s that answered last)
+    let mut first = cases.start;
+    while let Some(n) = (first..cases.end).find(|&n| at_limit(&stock, n) || at_limit(&slean, n)) {
+        // The case itself gets all the heartbeats that there are; one that had them and needs more keeps its answer.
+        let next = n + u64::from(n == first);
+        if next == cases.end {
+            break;
+        }
+        let (a, b, none) = both_sides(&ask, next..cases.end)?;
+        for (all, again) in [(&mut stock, a), (&mut slean, b)] {
+            all.split_off(&next);
+            all.extend(again);
+        }
+        neither.retain(|&n| n < next);
+        neither.extend(none);
+        first = next;
+    }
+    Ok((stock, slean, neither))
+}
+
 /// The answers a generator printed, by number: a line `<case>: <answer>` each, and a second one where a
 /// case checked twice got two verdicts.
 fn by_case(out: &str) -> Answers {
@@ -301,7 +334,7 @@ pub fn run(
                     let cache = caches.join(format!("{name}{i}-{}", cases.start));
                     answers(lean, &file, family, cases, &cache, None, limit)
                 };
-                let (a, b, neither) = both_sides(ask, at..at + n)?;
+                let (a, b, neither) = both_sides_within_the_limit(ask, at..at + n)?;
                 let accepted = a.values().filter(|x| x.starts_with("accept")).count();
                 let mut differ = differences(at..at + n, &a, &b);
                 differ.retain(|(n, ..)| !neither.contains(n));
@@ -480,6 +513,54 @@ mod tests {
 
         // A `lean` that can't be started is an error, no case without an answer.
         assert!(both_sides(|_, _, _| Err("no such file".into()), 0..9).is_err());
+    }
+
+    /// spec 040 FR100: a case that takes a `lean` to its limit of heartbeats keeps none behind it from being compared: they're asked of
+    /// a `lean` of their own, and so is a case that had only what the ones before it left. One that needs more by itself says so.
+    #[test]
+    fn a_case_at_the_limit_keeps_no_other_from_being_compared() {
+        let asked = std::sync::Mutex::new(Vec::new());
+        // Ten heartbeats for each `lean`; stock Lean refuses the odd cases before it counts any.
+        let ask = |side: Side, cases: Range<u64>, _: Duration| {
+            if side == Side::Slean {
+                asked.lock().unwrap().push(cases.clone());
+            }
+            let mut left: u64 = 10;
+            let says = |n: u64| {
+                let costs = match n {
+                    12 => 100,
+                    15 => 9,
+                    16 => 8,
+                    _ => 0,
+                };
+                if n % 2 == 1 && side == Side::Stock && n != 15 {
+                    return (n, "reject".to_string());
+                }
+                let enough = left > 0 && costs <= left;
+                left = left.saturating_sub(costs);
+                let said = match (enough, n) {
+                    (false, _) => "limit",
+                    (true, 15) => "accept",
+                    (true, 18) if side == Side::Slean => "accept, but wrong",
+                    (true, _) if n % 2 == 1 => "reject",
+                    (true, _) => "accept",
+                };
+                (n, said.to_string())
+            };
+            Ok(Some(cases.map(says).collect()))
+        };
+        let (stock, slean, neither) = both_sides_within_the_limit(ask, 10..20).unwrap();
+        let differ: Vec<u64> = differences(10..20, &stock, &slean)
+            .iter()
+            .map(|d| d.0)
+            .collect();
+        assert_eq!(differ, [18]);
+        assert!(neither.is_empty());
+        assert_eq!(
+            (stock[&12].as_str(), stock[&16].as_str()),
+            ("limit", "accept")
+        );
+        assert_eq!(*asked.lock().unwrap(), [10..20, 12..20, 13..20, 16..20]);
     }
 
     /// spec 040 FR100: every family's generator is in the repository.
