@@ -56,21 +56,7 @@ pub fn prepare_mathlib(ctx: &Ctx) -> Result<(PathBuf, Vec<PathBuf>), String> {
         )?;
         std::fs::write(&marker, &key).map_err(|e| e.to_string())?;
     }
-    let out = std::process::Command::new(ctx.reference.bin("lake"))
-        .args(["env", "printenv", "LEAN_PATH"])
-        .current_dir(&dir)
-        .env("PATH", ctx.reference.path_var())
-        .env_remove("LEAN_PATH")
-        .output()
-        .map_err(|e| format!("lake env: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "lake env printenv LEAN_PATH failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        ));
-    }
-    let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    let lean_path: Vec<PathBuf> = s.split(':').map(PathBuf::from).collect();
+    let lean_path = ctx.reference.packages_of(&dir)?;
     crate::modules::holds_none_of_sleans(&lean_path)?;
     Ok((dir, lean_path))
 }
