@@ -218,7 +218,7 @@ pub mod value_kind {
     /// A scalar array (`ByteArray`, `FloatArray`, ...): `tag` is the element size, the bytes
     /// are the scalars.
     pub const SARRAY: u8 = 2;
-    /// A thunk or task, stored as its value (one reference).
+    /// A thunk or a finished task, by its `tag` as an object, stored as its value (one reference).
     pub const THUNK: u8 = 3;
     /// A natural of at least 64 bits: the scalars are its little-endian limbs.
     pub const NAT: u8 = 4;

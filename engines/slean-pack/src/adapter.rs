@@ -26,8 +26,8 @@ use slean_base::part::Part;
 use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::encode::{EncNode, Encoder, Hid, TermRows};
 use slean_olean::image::{
-    Image, Ptr, TAG_ARRAY, TAG_MPZ, TAG_REF, TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
-    check_child,
+    Image, Ptr, TAG_ARRAY, TAG_MPZ, TAG_PROMISE, TAG_REF, TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK,
+    TAG_THUNK, check_child,
 };
 use slean_olean::module::ModuleData;
 use slean_olean::term::TermsSink;
@@ -49,7 +49,7 @@ pub enum Error {
     Olean(slean_olean::error::Error),
     /// The pack is malformed.
     Pack(PackError),
-    /// An object a pack cannot hold (a closure, an external object).
+    /// An object a pack cannot hold (a closure, an external object, a cell, a promise).
     Unstorable(String),
     /// A part's file could not be written: its path and why ([`for_each_module_file`]).
     Write(String),
@@ -288,7 +288,7 @@ fn expr_candidates(
             (0..o.array_len()?)
                 .map(|i| o.array_get(i))
                 .collect::<std::result::Result<_, _>>()?
-        } else if tag == TAG_THUNK || tag == TAG_TASK || tag == TAG_REF {
+        } else if tag == TAG_THUNK || tag == TAG_TASK {
             vec![o.value()?]
         } else {
             vec![]
@@ -338,6 +338,19 @@ fn ref_of(memo: &FxHashMap<u64, u64>, p: Ptr) -> Ref {
     }
 }
 
+/// What the object of the tag `tag` is that no pack holds. (spec 017 FR51: what's read of a module's file is there once for all, and nobody may
+/// change it, as a program does with a cell or a promise.)
+fn no_data(tag: u8) -> String {
+    let what = match tag {
+        TAG_REF => "a mutable reference (`IO.Ref`)",
+        TAG_PROMISE => "a promise (`IO.Promise`)",
+        _ => return format!("an object of tag {tag}"),
+    };
+    format!(
+        "{what}. One possible cause of this error is an entry of a persistent environment extension that has one in it."
+    )
+}
+
 /// The value of `root`: children first, deduplicated, typed where it provably is a term.
 fn value(
     img: &Image,
@@ -372,7 +385,7 @@ fn value(
             (0..o.array_len()?)
                 .map(|i| o.array_get(i))
                 .collect::<std::result::Result<_, _>>()?
-        } else if tag == TAG_THUNK || tag == TAG_TASK || tag == TAG_REF {
+        } else if tag == TAG_THUNK || tag == TAG_TASK {
             vec![o.value()?]
         } else {
             vec![]
@@ -409,12 +422,10 @@ fn value(
             let (neg, limbs) = o.mpz_limbs()?;
             let bytes: Vec<u8> = limbs.iter().flat_map(|l| l.to_le_bytes()).collect();
             Ref::Nat(enc.values.intern(value_kind::NAT, neg as u8, &[], &bytes)?)
-        } else if tag == TAG_THUNK || tag == TAG_TASK || tag == TAG_REF {
+        } else if tag == TAG_THUNK || tag == TAG_TASK {
             Ref::Value(enc.values.intern(value_kind::THUNK, tag, &refs, &[])?)
         } else {
-            return Err(Error::Unstorable(format!(
-                "an object of tag {tag} at {p:?}"
-            )));
+            return Err(Error::Unstorable(no_data(tag)));
         };
         memo.insert(p.0, r.encode());
     }
@@ -885,7 +896,6 @@ impl ObjGraph for PackGraph<'_> {
                         })?;
                         match row.tag {
                             TAG_TASK => Node::Task(c),
-                            TAG_REF => Node::Ref(c),
                             _ => Node::Thunk(c),
                         }
                     }
