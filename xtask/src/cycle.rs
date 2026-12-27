@@ -211,6 +211,15 @@ fn as_input(bytes: &[u8]) -> Result<Stdio, String> {
     Ok(read.into())
 }
 
+/// Says that something is over when it's dropped, by a panic too.
+struct AtItsEnd<'a>(&'a AtomicBool);
+
+impl Drop for AtItsEnd<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, SeqCst);
+    }
+}
+
 /// What builds and runs a commit's checks: its own `xtask`, or a test's.
 trait Checks: Sync {
     /// The checks of `commit` that the cycle runs.
@@ -543,10 +552,10 @@ impl Worker<'_> {
             }
         };
         slean_base::sync::scope(|s| {
+            // (also where a run ends in a panic: else the one that says so would go on for ever, and this machine with it)
+            let _ends = AtItsEnd(&done);
             s.spawn(still);
-            let found = self.runs(given, &head);
-            done.store(true, SeqCst);
-            found.unwrap_or_else(|e| {
+            self.runs(given, &head).unwrap_or_else(|e| {
                 self.say(&e);
                 vec![]
             })
@@ -756,6 +765,8 @@ mod tests {
         ran: Mutex<Vec<(String, How)>>,
         /// Runs end before they've said anything.
         silent: AtomicBool,
+        /// They panic.
+        panics: AtomicBool,
     }
 
     impl Checks for Files {
@@ -782,6 +793,7 @@ mod tests {
         }
 
         fn run(&self, root: &Path, rows: &[(String, Option<u64>)], how: How) -> Result<(), String> {
+            assert!(!self.panics.load(SeqCst), "a run's own mistake");
             if self.silent.load(SeqCst) {
                 return Err("killed".into());
             }
@@ -830,6 +842,7 @@ mod tests {
             let files = Files {
                 ran: Mutex::new(vec![]),
                 silent: AtomicBool::new(false),
+                panics: AtomicBool::new(false),
             };
             Machines { repo, dir, files }
         }
@@ -1236,6 +1249,28 @@ mod tests {
         worker.send().unwrap();
         assert_eq!(std::fs::read_to_string(out).unwrap(), text);
         assert_eq!(there(), []);
+    }
+
+    /// spec 004 FR89: a run that panics ends the machine's work and says so. (On Dec 27 one stood still for an hour: a thread waited for the end of a run that
+    /// was over.)
+    #[test]
+    fn a_run_that_panics_ends_the_work() {
+        let m = Machines::new("cycle-panics");
+        m.files.panics.store(true, SeqCst);
+        let (told, ends) = std::sync::mpsc::channel();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let work = std::panic::AssertUnwindSafe(|| m.at("m1").one_job());
+                told.send(std::panic::catch_unwind(work).is_err()).unwrap();
+            });
+            let is_over = ends.recv_timeout(Duration::from_secs(60));
+            // (without that it would never end, nor would this test)
+            if is_over.is_err() {
+                eprintln!("the machine stands still");
+                std::process::exit(1);
+            }
+            assert_eq!(is_over, Ok(true));
+        });
     }
 
     /// `stop` ends each machine, `stop.NAME` one.
