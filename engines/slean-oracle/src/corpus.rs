@@ -125,6 +125,8 @@ pub enum Task {
     Script(ScriptTask),
     Decls(DeclsTask),
     Cmd(CmdTask),
+    /// spec 040 FR133: a command of `lean`'s, asked by itself and in a process that others run in ([`crate::late`]).
+    Late(CmdTask),
     Oleans(OleansTask),
     Edits(crate::edits::EditsTask),
     Rebuild(crate::rebuilds::RebuildTask),
@@ -278,7 +280,7 @@ impl Item {
     pub fn mode(&self) -> Mode {
         match self.task {
             Task::Kernel(_) => Mode::Kernel,
-            Task::Script(_) | Task::Cmd(_) => Mode::Elab,
+            Task::Script(_) | Task::Cmd(_) | Task::Late(_) => Mode::Elab,
             Task::Decls(_) => Mode::Decls,
             Task::Oleans(_) => Mode::Oleans,
             Task::Edits(_) => Mode::Edits,
@@ -2376,12 +2378,12 @@ pub fn describe_comparison(c: &export::Comparison) -> String {
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct CmdRun {
+pub(crate) struct CmdRun {
     /// A setup step that failed, and why.
     setup_error: Option<String>,
-    exit: Exit,
+    pub(crate) exit: Exit,
     usage: Usage,
-    output: String,
+    pub(crate) output: String,
     /// slean ran (always true on the reference side).
     exercised: bool,
     /// Build outputs the command wrote in its fresh copy (relative path → hash); empty for a
@@ -2578,7 +2580,7 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
 }
 
 /// With `fresh` skipping a cached result; also whether the result came from the cache.
-fn run_cmd_side_with(
+pub(crate) fn run_cmd_side_with(
     ctx: &Ctx,
     item: &Item,
     t: &CmdTask,
@@ -2803,7 +2805,7 @@ fn the_answer(first: CmdRun, again: CmdRun) -> CmdRun {
     if again.exit.limit() { first } else { again }
 }
 
-fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
+pub(crate) fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
     let (mut r, kept) = run_cmd_side_with(ctx, item, t, false, false)?;
     let mut slean_s = None;
     let mut varies = None;
@@ -3071,6 +3073,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         },
         Task::Decls(t) => check_decls(ctx, item, t),
         Task::Cmd(t) => check_cmd(ctx, item, t),
+        Task::Late(t) => crate::late::check(ctx, item, t),
         Task::Oleans(t) => check_oleans(ctx, item, t),
         Task::Edits(t) => crate::edits::check(ctx, item, t),
         Task::Rebuild(t) => crate::rebuilds::check(ctx, item, t),

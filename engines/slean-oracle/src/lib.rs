@@ -29,6 +29,7 @@ pub mod export;
 pub mod fetch;
 pub mod hash;
 pub mod ir_equiv;
+pub mod late;
 pub mod library;
 pub mod lister;
 pub mod machine;
