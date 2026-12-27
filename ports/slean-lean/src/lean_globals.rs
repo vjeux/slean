@@ -431,8 +431,6 @@ pub mod lean {
         }
         pub mod kv_map {
             lean_obj::global! {
-                /// `Lean.KVMap.instValueString`
-                pub static INST_VALUE_STRING: lean_types::lean::data::kv_map::Value<lean_obj::LString> = "l_Lean_KVMap_instValueString";
                 /// `Lean.instBEqDataValue`
                 pub static INST_B_EQ_DATA_VALUE: lean_types::init::prelude::BEq<lean_types::lean::data::kv_map::DataValue> = "l_Lean_instBEqDataValue";
                 /// `Lean.KVMap.instValueBool`
@@ -1441,14 +1439,6 @@ pub mod lean {
                     pub static MONOTONE_EXT: lean_obj::Obj = "l_Lean_Meta_Monotonicity_monotoneExt";
                 }
             }
-            pub mod omega {
-                pub mod core {
-                    lean_obj::global! {
-                        /// `Lean.Elab.Tactic.Omega.Problem.instInhabitedFourierMotzkinData`
-                        pub static INST_INHABITED_FOURIER_MOTZKIN_DATA: lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::omega::core::FourierMotzkinData> = "l_Lean_Elab_Tactic_Omega_Problem_instInhabitedFourierMotzkinData";
-                    }
-                }
-            }
             pub mod r#do {
                 lean_obj::global! {
                     pub static MVCGEN_WARNING: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Tactic_Do_mvcgen_warning";
@@ -1521,8 +1511,6 @@ pub mod lean {
             }
             pub mod term_elab_m {
                 lean_obj::global! {
-                    /// `Lean.Elab.Term.instAddErrorMessageContextTermElabM`
-                    pub static INST_ADD_ERROR_MESSAGE_CONTEXT_TERM_ELAB_M: lean_types::lean::exception::AddErrorMessageContext<lean_obj::Obj> = "l_Lean_Elab_Term_instAddErrorMessageContextTermElabM";
                     /// `Lean.Elab.Term.instMonadTermElabM`
                     pub static INST_MONAD_TERM_ELAB_M: lean_types::init::prelude::Monad<lean_obj::Obj> = "l_Lean_Elab_Term_instMonadTermElabM";
                     /// `Lean.Elab.Tactic.instInhabitedTacticParsedSnapshot.default`
@@ -1614,8 +1602,6 @@ pub mod lean {
             pub static INT_MK_INST_H_DIV: lean_types::lean::expr::Expr = "l_Lean_Int_mkInstHDiv";
             /// `Lean.Nat.mkInstDiv`
             pub static NAT_MK_INST_DIV: lean_types::lean::expr::Expr = "l_Lean_Nat_mkInstDiv";
-            /// `Lean.Int.mkInstNatCast`
-            pub static MK_INST_NAT_CAST: lean_types::lean::expr::Expr = "l_Lean_Int_mkInstNatCast";
             /// `Lean.Nat.mkInstMul`
             pub static NAT_MK_INST_MUL: lean_types::lean::expr::Expr = "l_Lean_Nat_mkInstMul";
             /// `Lean.Int.mkInstPowNat`
