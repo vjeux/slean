@@ -1287,7 +1287,7 @@ pub fn judge(
     } else {
         compare::compare(&sides.0, &sides.1, 8)
     };
-    // FR123: what the package's programs and tests do.
+    // FR123, FR135: what the package's programs and tests do.
     let (differ, untested) = programs::compare(&r0.programs, &s0.programs);
     let verdict = match verdict.agrees() && !untested.is_empty() {
         true => Verdict::NotAllTested,
