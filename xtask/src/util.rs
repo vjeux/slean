@@ -308,8 +308,20 @@ pub fn jobs(args: &Args, each: u64) -> usize {
     asked.unwrap_or_else(|| slean_oracle::room::at_once(each, usize::MAX))
 }
 
-/// Runs `f` over `items` on `jobs` threads; returns results in input order. (Each with a deep stack, of which only what's
-/// used costs anything: two modules' compiled code is compared as deep as it goes.)
+/// The stack of a thread that reads a module's compiled code or a crate's sources, which is done by recursion over what's in them: 1,800 calls deep over
+/// the cases of one function of Lean's. Only what's used of it costs anything.
+const DEEP: usize = 256 << 20;
+
+/// `f`, in which rayon's work is done by threads with a deep stack ([`DEEP`]): its own have 2 MiB, and one that needs more ends the process without a word.
+/// (Dec 27: `abi-verify` read its modules by rayon's, which was enough in an optimized build alone.)
+pub fn deep<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+    static POOL: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
+    let pool = || rayon::ThreadPoolBuilder::new().stack_size(DEEP).build();
+    POOL.get_or_init(|| pool().expect("threads")).install(f)
+}
+
+/// Runs `f` over `items` on `jobs` threads; returns results in input order. (Each with a deep stack: two modules' compiled code is compared as deep
+/// as it goes.)
 pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -327,7 +339,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
                     results.lock().unwrap()[i] = Some(r);
                 }
             };
-            let thread = slean_base::thread::Builder::new().stack_size(256 << 20);
+            let thread = slean_base::thread::Builder::new().stack_size(DEEP);
             thread.spawn_scoped(s, work).expect("a thread");
         }
     });
@@ -746,6 +758,37 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod deep_tests {
+    /// spec 016: what's read by recursion has the stack for it wherever rayon does the work, in a build that isn't optimized, too: each piece here takes 32 MiB
+    /// of it, and so does work that a piece shares out again.
+    #[test]
+    fn rayons_work_has_a_deep_stack() {
+        use rayon::prelude::*;
+        fn down(n: usize) -> usize {
+            let here = std::hint::black_box([n as u8; 1024]);
+            match n {
+                0 => 0,
+                n => down(n - 1) + usize::from(here[n % 1024] == n as u8),
+            }
+        }
+        let sums = super::deep(|| {
+            let inner = |_: i32| {
+                (0..4)
+                    .into_par_iter()
+                    .map(|_| down(32 << 10))
+                    .sum::<usize>()
+            };
+            (0..8).into_par_iter().map(inner).collect::<Vec<_>>()
+        });
+        assert_eq!(sums, vec![4 * (32 << 10); 8]);
+        assert_eq!(
+            super::par_map(&[(), ()], 2, |()| down(32 << 10)),
+            [32 << 10; 2]
+        );
+    }
 }
 
 #[cfg(test)]

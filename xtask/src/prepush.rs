@@ -5,18 +5,20 @@
 
 use crate::util::{Args, repo_root};
 use slean_base::sync::Mutex;
+use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
 
 pub const USAGE: &str = "  pre-push [--base REF] [--tests] [--no-fetch]
       What the commits since REF (origin/main, fetched first) must pass before anybody else sees them: they lie on
-      REF, nothing is uncommitted, and no untracked Rust file is built with them; then their messages, names and files
-      (a `Sweep:` line in a bug's fix, spec 006 FR14; `Soundness-Fix:` in the kernel's, spec 035 FR35; who approved a
-      difference; no internal name), `cargo fmt`, spec-check, stage5-ratchet, what is built again, `cargo check
-      --workspace --all-targets`, unsafe-report, byname-check, env-check, concurrency-check, lossy-check, one-answer,
-      global-state, abi-verify, lints, xtask's own tests, the examples in the documentation of every crate that the
-      commits touch, and where they touch them the elaborator's smoke check, the other systems, the proofs' and the
-      kernel's. It goes on after a check that's red, and lists all of them at the end; last it names what it left out.
+      REF, nothing is uncommitted, and no untracked Rust file is built with them; then, beside one another: their messages, names and
+      files (a `Sweep:` line in a bug's fix, spec 006 FR14; `Soundness-Fix:` in the kernel's, spec 035 FR35; who approved a
+      difference; no internal name), `cargo fmt`, spec-check, stage5-ratchet, what is built again, the checks of the sources
+      (unsafe-report, byname-check, env-check, concurrency-check, lossy-check, one-answer, global-state), xtask's own tests, the
+      examples in the documentation of every crate that they touch, what the proofs are tied to; where they change code, every
+      target by the compiler and the lints; where they change a crate's sources, abi-verify; where they touch them the elaborator's
+      smoke check, the other systems, the proofs and the kernel's checks. A check that's red stops no other, and all of them are
+      listed at the end; last it names what it left out.
       --tests: the tests of every crate that the commits touch, too.
       Then push `ready/<name>`: `full-check --landing --on main` runs what its files can have broken, and `land` puts it on main
       (spec 004 FR79).
@@ -39,7 +41,7 @@ fn git(args: &[&str]) -> Result<String, String> {
 }
 
 /// `cargo` with `args`, in a target directory of its own under `target/` where one is named. What it writes is passed on where it fails.
-fn cargo_in(args: &[&str], target: Option<&str>) -> Result<(), String> {
+fn cargo_in(args: &[&str], target: Option<&str>) -> Result<(), Red> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     eprintln!("pre-push: cargo {}", args.join(" "));
     let mut c = Command::new(&cargo);
@@ -52,20 +54,14 @@ fn cargo_in(args: &[&str], target: Option<&str>) -> Result<(), String> {
             .env_remove("RUSTFLAGS")
             .env_remove("CARGO_ENCODED_RUSTFLAGS");
     }
-    let out = c
-        .output()
-        .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    let out = c.output();
+    let out = out.map_err(|e| Red::Wrong(format!("cargo {}: {e}", args.join(" "))))?;
     if out.status.success() {
         return Ok(());
     }
     let [out, err] = [out.stdout, out.stderr].map(|b| String::from_utf8_lossy(&b).into_owned());
     eprint!("{out}{err}");
-    let wrong = match (errors(&err), misformatted(&out)) {
-        (errors, _) if !errors.is_empty() => errors.join("\n  "),
-        (_, places) if !places.is_empty() => format!("not formatted: {}", places.join(", ")),
-        _ => crate::tcb::why_red(&out),
-    };
-    Err(format!("`cargo {}` failed:\n  {wrong}", args.join(" ")))
+    Err(red(args, &out, &err))
 }
 
 /// The files that `cargo fmt --check` would write otherwise, each once, by what it wrote (`Diff in FILE:LINE:` before each place).
@@ -89,9 +85,7 @@ fn errors(said: &str) -> Vec<String> {
     let lines: Vec<&str> = said.lines().collect();
     let mut all: Vec<String> = Vec::new();
     for (i, line) in lines.iter().enumerate() {
-        // (a count of the others)
-        let counts = ["error: could not compile", "error: aborting due to"];
-        if !line.starts_with("error") || counts.iter().any(|c| line.starts_with(c)) {
+        if !line.starts_with("error") || counts_others(line) {
             continue;
         }
         let behind = lines[i + 1..].iter().take_while(|l| !l.trim().is_empty());
@@ -110,31 +104,123 @@ fn errors(said: &str) -> Vec<String> {
     all
 }
 
-fn cargo(args: &[&str]) -> Result<(), String> {
+/// Whether `line`, an error by its first word, only says that there were some: errors of the compiler's, or tests that failed, which say themselves why
+/// ([`crate::tcb::why_red`]).
+fn counts_others(line: &str) -> bool {
+    let first = [
+        "could not compile",
+        "aborting due to",
+        "test failed, to rerun pass",
+        "doctest failed, to rerun pass",
+    ];
+    let said = line.strip_prefix("error: ").unwrap_or_default();
+    // ("1 target failed:", with their names below)
+    let targets = said.trim_end_matches(':').split_once(' ');
+    let targets = targets.filter(|(n, _)| n.parse::<usize>().is_ok());
+    first.iter().any(|f| said.starts_with(f))
+        || targets.is_some_and(|(_, what)| matches!(what, "target failed" | "targets failed"))
+}
+
+fn cargo(args: &[&str]) -> Result<(), Red> {
     cargo_in(args, None)
+}
+
+/// Why cargo's run that wrote `out` and `err`, and failed, is red: what doesn't compile, the files that aren't formatted, or the tests that failed.
+fn red(args: &[&str], out: &str, err: &str) -> Red {
+    let says = |wrong: String| format!("`cargo {}` failed:\n  {wrong}", args.join(" "));
+    match (errors(err), misformatted(out)) {
+        (errors, _) if !errors.is_empty() => Red::Unbuilt(says(errors.join("\n  "))),
+        (_, places) if !places.is_empty() => {
+            Red::Wrong(says(format!("not formatted: {}", places.join(", "))))
+        }
+        _ => Red::Wrong(says(crate::tcb::why_red(out))),
+    }
+}
+
+/// Why a check is red.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Red {
+    Wrong(String),
+    /// The code doesn't compile, by what the compiler says of all of it.
+    Broken(String),
+    /// What it runs didn't build: [`Red::Broken`] says why where that's known, and then it has nothing to add.
+    Unbuilt(String),
+}
+
+impl From<String> for Red {
+    fn from(why: String) -> Red {
+        Red::Wrong(why)
+    }
 }
 
 /// spec 004 FR1: what was asked of a push, each check to its end whatever another one said (Dec 27: it ended at the first red, and an author came back six
 /// times for what two runs could have told).
 #[derive(Default)]
 struct Asked {
-    /// What each check that's red says, by its name, in the order in which they were asked.
-    red: Mutex<Vec<(&'static str, String)>>,
+    /// What each check says that's red, by its name, in the order in which they were asked.
+    red: Mutex<Vec<(&'static str, Option<Red>)>>,
+}
+
+/// A check of a push: what it left out if it's right, else why it's red.
+type Check<'a> = Box<dyn FnOnce() -> Result<Option<String>, Red> + Send + 'a>;
+
+/// `check` as one of a push's that leaves out nothing.
+fn whole<'a, T>(check: impl FnOnce() -> Result<T, String> + Send + 'a) -> Check<'a> {
+    Box::new(|| check().map(|_| None).map_err(Red::Wrong))
 }
 
 impl Asked {
     /// Asks `check`, and what it gives if it's right.
     fn ask<T>(&self, name: &'static str, check: impl FnOnce() -> Result<T, String>) -> Option<T> {
+        self.ask_at(self.place(name), name, || check().map_err(Red::Wrong))
+    }
+
+    /// The place of a check in the list, which is that in which they were named here.
+    fn place(&self, name: &'static str) -> usize {
+        let mut red = self.red.lock().unwrap_or_else(|e| e.into_inner());
+        red.push((name, None));
+        red.len() - 1
+    }
+
+    /// Asks each of `lanes` beside the others, as many at once as the memory has room for: its checks one after the other, whatever each says. What
+    /// they left out.
+    fn ask_beside(&self, lanes: Vec<Vec<(&'static str, Check)>>) -> Vec<String> {
+        let lanes = lanes.into_iter().filter(|lane| !lane.is_empty());
+        let lanes = lanes.map(|lane| {
+            let placed = lane
+                .into_iter()
+                .map(|(name, check)| (self.place(name), name, check));
+            Mutex::new(placed.collect::<Vec<_>>())
+        });
+        let lanes: Vec<_> = lanes.collect();
+        // (held until the last of them has ended: what a check starts counts what's free without it)
+        let room = slean_oracle::room::take(LANE, lanes.len().max(1));
+        let left = crate::util::par_map(&lanes, room.at_once, |lane| {
+            let lane = std::mem::take(&mut *lane.lock().unwrap_or_else(|e| e.into_inner()));
+            let ask = |(at, name, check)| self.ask_at(at, name, check).flatten();
+            lane.into_iter().filter_map(ask).collect::<Vec<String>>()
+        });
+        left.concat()
+    }
+
+    /// Whether some check found that the code doesn't compile.
+    fn is_broken(&self) -> bool {
+        let red = self.red.lock().unwrap_or_else(|e| e.into_inner());
+        red.iter()
+            .any(|(_, why)| matches!(why, Some(Red::Broken(_))))
+    }
+
+    fn ask_at<T>(
+        &self,
+        place: usize,
+        name: &'static str,
+        check: impl FnOnce() -> Result<T, Red>,
+    ) -> Option<T> {
         eprintln!("pre-push: {name}");
         let began = Instant::now();
-        let place = {
-            let mut red = self.red.lock().unwrap_or_else(|e| e.into_inner());
-            red.push((name, String::new()));
-            red.len() - 1
-        };
         // (a check that panics is red, too, and the others go on)
         let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(check))
-            .unwrap_or_else(|_| Err("it panicked".to_string()));
+            .unwrap_or_else(|_| Err(Red::Wrong("it panicked".to_string())));
         let took = began.elapsed().as_secs_f64();
         match said {
             Ok(t) => {
@@ -142,43 +228,59 @@ impl Asked {
                 Some(t)
             }
             Err(why) => {
-                eprintln!("pre-push: {name}: RED, {took:.1} s: {why}");
-                self.red.lock().unwrap_or_else(|e| e.into_inner())[place].1 = why;
+                let (Red::Wrong(says) | Red::Broken(says) | Red::Unbuilt(says)) = &why;
+                eprintln!("pre-push: {name}: RED, {took:.1} s: {says}");
+                self.red.lock().unwrap_or_else(|e| e.into_inner())[place].1 = Some(why);
                 None
             }
         }
     }
 
-    /// All that's red, each with its reason; `not_asked`: what needs something that's red.
-    fn verdict(&self, not_asked: &[&str]) -> Result<(), String> {
-        let mut red = self.red.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        red.retain(|(_, why)| !why.is_empty());
-        if red.is_empty() {
+    /// All that's red, each with its reason. What didn't build where another check says why the code doesn't compile counts as not asked.
+    fn verdict(&self) -> Result<(), String> {
+        let broken = self.is_broken();
+        let red = self.red.lock().unwrap_or_else(|e| e.into_inner());
+        let (mut all, mut not_asked) = (Vec::new(), Vec::new());
+        for (name, why) in red.iter() {
+            match why {
+                None => {}
+                Some(Red::Unbuilt(_)) if broken => not_asked.push(*name),
+                Some(Red::Wrong(says) | Red::Broken(says) | Red::Unbuilt(says)) => {
+                    all.push(format!("{}. {name}: {}", all.len() + 1, says.trim_end()));
+                }
+            }
+        }
+        if all.is_empty() {
             return Ok(());
         }
-        let all = red.iter().enumerate();
-        let all = all.map(|(i, (name, why))| format!("{}. {name}: {}", i + 1, why.trim_end()));
-        let not_asked = match not_asked {
+        let not_asked = match &not_asked[..] {
             [] => String::new(),
             names => format!(
                 "\nNot asked, because the code doesn't compile: {}",
                 names.join(", ")
             ),
         };
-        let n = red.len();
+        let are = if all.len() == 1 {
+            "check is"
+        } else {
+            "checks are"
+        };
         Err(format!(
-            "{n} {} red:\n{}{not_asked}",
-            if n == 1 { "check is" } else { "checks are" },
-            all.collect::<Vec<_>>().join("\n")
+            "{} {are} red:\n{}{not_asked}",
+            all.len(),
+            all.join("\n")
         ))
     }
 }
+
+/// What a lane of checks holds of the memory, about: the compiler with the elaborator, `abi-verify`, xtask's tests (4 to 8 GiB each, Dec 27).
+const LANE: u64 = 8 * slean_oracle::room::GIB;
 
 /// spec 004 FR1: the toolchain's runtime archive type-checked with its own features: `xtask slean`
 /// builds `slean-rt-static --features abi` on its own, where the workspace's feature unification
 /// turns its crates' other features on (Dec 18: ccc072c4 type-checked in the workspace and broke every
 /// toolchain build, calling a module only slean-rt-core's `lean-lib` has).
-fn rt_static_check() -> Result<(), String> {
+fn rt_static_check() -> Result<(), Red> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     let (build, _) = crate::stdlib::rt_static_command(&cargo, &repo_root(), false);
     let args = check_args(build.get_args().map(|a| a.to_string_lossy().into_owned()));
@@ -189,7 +291,7 @@ fn rt_static_check() -> Result<(), String> {
 /// spec 010 FR51: slean-rt-core's heap alone (`--no-default-features`, slean-kcheck's allocator)
 /// type-checked when the commits change slean-rt-core: the workspace's build turns its `runtime`
 /// feature on, and a heap-only build broke unseen (Dec 19: c6ff2806c).
-fn rt_heap_only_check() -> Result<(), String> {
+fn rt_heap_only_check() -> Result<(), Red> {
     let args = ["check", "-p", "slean-rt-core", "--no-default-features"];
     cargo_in(&args, Some("prepush-rt-heap"))
 }
@@ -282,73 +384,102 @@ fn touches_tcb(files: &[&str]) -> bool {
         .any(|f| TCB_DIRS.iter().any(|d| f.starts_with(d)))
 }
 
-/// spec 004 FR66: what a change of the kernel runs before anybody builds on it: clippy on slean-kernel, whose denied lints
-/// (spec 014 FR82: an index read from the input is checked) fail it; then, against a toolchain of these sources, its
-/// tests, its adversarial soundness suites among them, the soundness corpus, random declarations and exports (spec 040
-/// FR100, FR103: the same ones every time), and stock Lean's `Init` and `Std`.
-fn tcb_checks() -> Result<(), String> {
-    let root = repo_root();
+/// spec 004 FR66: what a change of the kernel runs before anybody builds on it, beside the lints (those that slean-kernel denies among them, spec 014
+/// FR82: an index read from the input is checked): against a toolchain of these sources, its tests, its adversarial soundness suites among them,
+/// the known proofs of `False` and the exports that a kernel alone reads, random declarations and exports (spec 040 FR100, FR103: the same ones every
+/// time), and stock Lean's `Init` and `Std`. (The corpus's packages and the files that need `native_decide`, ten minutes, are the cycle's, as in a landing.)
+fn tcb_checks() -> Result<(), Red> {
+    let root = &repo_root();
     eprintln!("pre-push: the commits touch the trusted kernel (spec 004 FR66)");
-    cargo(&["clippy", "-q", "-p", "slean-kernel", "--lib", "--tests"])?;
     // The kernel's checks read verdicts, not what a module's build makes: another compiler's library
     // will do (spec 004 FR81), four minutes saved each time a source of the compiler moved.
-    crate::tcb::toolchain(&root, true)?;
+    crate::tcb::toolchain(root, true).map_err(Red::Unbuilt)?;
+    let this = std::env::current_exe().map_err(|e| e.to_string())?;
+    let oracle = |of: &'static [&'static str]| {
+        let this = &this;
+        whole(move || {
+            let ran = Command::new(this).arg("oracle").args(of).status();
+            match ran.is_ok_and(|status| status.success()) {
+                true => Ok(()),
+                false => Err(format!("`cargo xtask oracle {}` failed", of.join(" "))),
+            }
+        })
+    };
     let limit = std::time::Duration::from_secs(3600);
-    let tests = crate::tcb::tests(&root, crate::tcb::KERNEL_CRATES, limit)?;
-    if tests == 0 {
-        return Err("the kernel's checks: no test ran".into());
-    }
-    for corpus in ["soundness-corpus", "kernel-fuzz", "export-fuzz"] {
-        cargo(&["xtask", "oracle", corpus])?;
-    }
-    let exports = crate::tcb::exports(&root, false)?;
-    eprintln!(
-        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz; export-fuzz; {exports}"
-    );
-    Ok(())
+    let asked = Asked::default();
+    asked.ask_beside(vec![
+        vec![(
+            "the kernel's tests",
+            whole(
+                || match crate::tcb::tests(root, crate::tcb::KERNEL_CRATES, limit)? {
+                    0 => Err("no test ran".to_string()),
+                    tests => Ok(eprintln!("pre-push: {tests} tests of the kernel's passed")),
+                },
+            ),
+        )],
+        vec![(
+            "stock Lean's `Init` and `Std`",
+            whole(|| crate::tcb::exports(root, false)),
+        )],
+        vec![
+            (
+                "the known proofs of `False`",
+                oracle(&["soundness-corpus", "--filter", "tests/soundness/lean/"]),
+            ),
+            (
+                "the exports that a kernel alone reads",
+                oracle(&[
+                    "soundness-corpus",
+                    "--exclude",
+                    "tests/",
+                    "--exclude",
+                    "packages/",
+                ]),
+            ),
+            ("random exports", oracle(&["export-fuzz"])),
+        ],
+        vec![("random declarations", oracle(&["kernel-fuzz"]))],
+    ]);
+    asked.verdict().map_err(Red::Wrong)
 }
 
 /// The checks of the sources, which take seconds each: every push, and once more in the full check (each has a row of
 /// its own in `checks.rs`).
-fn sources(asked: &Asked, since: &str, changed: &[&str]) {
-    let root = &repo_root();
-    // spec 003 FR1: the crates that forbid unsafe code, the budgets of those that may not, the glue's lint.
-    asked.ask("unsafe-report", || {
-        crate::unsafe_report::run(&["--check".to_string()])
-    });
-    // spec 040 FR40: no lookup by name whose names cannot be enumerated.
-    asked.ask("byname-check", || crate::byname::check(root));
-    // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
-    asked.ask("env-check", || crate::env_check::check(root));
-    // spec 036 FR10: the panic positions ports write are the branch's stdlib's.
-    asked.ask("panic-positions", || {
-        crate::panic_positions::check(root, false)
-    });
-    // spec 010 FR58: every thread count from slean-base's budget.
-    asked.ask("concurrency-check", || {
-        crate::concurrency_check::check(root)
-    });
-    // spec 014 FR78: the trusted core reads no Lean number with a default.
-    asked.ask("lossy-check", || crate::lossy_check::check(root));
-    // spec 006 FR18: nothing answers a question that has an answer, or does what another function does.
-    asked.ask("one-answer", || crate::one_answer::pre_push(root, since));
-    // spec 044 FR13, FR14, spec 003 FR22: every global and every use of the system has a line that says why no
-    // session sees another's.
-    asked.ask("global-state", || {
-        crate::global_state::check(root)?.verdict()
-    });
-    asked.ask(
-        "the runtime's archive with its own features",
-        rt_static_check,
-    );
-    if touches_rt_core(changed) {
-        asked.ask("the runtime's heap alone", rt_heap_only_check);
-    }
-    // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
-    // every lean_ports! table's marks against the attributes (spec 016 FR15).
-    asked.ask("abi-verify", || {
-        crate::lean_export::verify_cmd(std::iter::empty())
-    });
+fn sources<'a>(root: &'a Path, since: &'a str) -> Vec<(&'static str, Check<'a>)> {
+    vec![
+        // spec 003 FR1: the crates that forbid unsafe code, the budgets of those that may not, the glue's lint.
+        (
+            "unsafe-report",
+            whole(|| crate::unsafe_report::run(&["--check".to_string()])),
+        ),
+        // spec 040 FR40: no lookup by name whose names cannot be enumerated.
+        ("byname-check", whole(|| crate::byname::check(root))),
+        // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
+        ("env-check", whole(|| crate::env_check::check(root))),
+        // spec 036 FR10: the panic positions ports write are the branch's stdlib's.
+        (
+            "panic-positions",
+            whole(|| crate::panic_positions::check(root, false)),
+        ),
+        // spec 010 FR58: every thread count from slean-base's budget.
+        (
+            "concurrency-check",
+            whole(|| crate::concurrency_check::check(root)),
+        ),
+        // spec 014 FR78: the trusted core reads no Lean number with a default.
+        ("lossy-check", whole(|| crate::lossy_check::check(root))),
+        // spec 006 FR18: nothing answers a question that has an answer, or does what another function does.
+        (
+            "one-answer",
+            whole(|| crate::one_answer::pre_push(root, since)),
+        ),
+        // spec 044 FR13, FR14, spec 003 FR22: every global and every use of the system has a line that says why no
+        // session sees another's.
+        (
+            "global-state",
+            whole(|| crate::global_state::check(root)?.verdict()),
+        ),
+    ]
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -383,7 +514,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             )),
         }
     });
-    asked.verdict(&[])?;
+    asked.verdict()?;
     let range = &format!("{base}..HEAD");
     let ahead = git(&["rev-list", "--count", range])?;
     eprintln!("pre-push: HEAD {head}, {ahead} commit(s) on {base} {at}");
@@ -391,53 +522,57 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let changed: &Vec<&str> = &changed.lines().collect();
     let ok = || println!("pre-push: OK, {ahead} commit(s) ({head}) on {base} {at}");
     let asked = &Asked::default();
+    let before = &git(&["rev-parse", base])?;
+    let documentation = changed.iter().all(|f| crate::commits::is_doc_path(f));
     // spec 004: a Lean module swapped by two crates defines its exports twice (a link error
     // in any binary holding both; Dec 10: 6343478a's slean-data block for Lean.Meta.Tactic.Grind.Extension,
     // which slean-grind swaps, broke every push's workspace build).
-    asked.ask("no module in two crates", || check_unique_swaps(root));
-    // spec 006 FR15: refuse pushing when target/slean/gate-unresolved.txt holds any unresolved
-    // symbol so missing Rust exports never silently ship as gate traps.
-    asked.ask("no unresolved symbol", || {
-        crate::stdlib::check_gate_unresolved(&root.join("target/slean"))
-    });
-    asked.ask("no file back that main deleted", || {
-        nothing_back(base, range)
-    });
-    asked.ask("the commits' messages and names", || {
-        crate::commits::check(root, &git(&["rev-parse", base])?, "HEAD")
-    });
-    asked.ask("spec-check", || crate::specs::run(std::iter::empty()));
+    let mut quick: Vec<(&str, Check)> = vec![
+        (
+            "no module in two crates",
+            whole(|| check_unique_swaps(root)),
+        ),
+        // spec 006 FR15: refuse pushing when target/slean/gate-unresolved.txt holds any unresolved
+        // symbol so missing Rust exports never silently ship as gate traps.
+        (
+            "no unresolved symbol",
+            whole(|| crate::stdlib::check_gate_unresolved(&root.join("target/slean"))),
+        ),
+        (
+            "no file back that main deleted",
+            whole(|| nothing_back(base, range)),
+        ),
+        (
+            "the commits' messages and names",
+            whole(|| crate::commits::check(root, before, "HEAD")),
+        ),
+        (
+            "spec-check",
+            whole(|| crate::specs::run(std::iter::empty())),
+        ),
+    ];
     // Documentation alone needs no build (vjeux, Dec 11: a Markdown commit took a 17-minute build).
-    if changed.iter().all(|f| crate::commits::is_doc_path(f)) {
+    if documentation {
+        asked.ask_beside(vec![quick]);
         eprintln!("pre-push: documentation only");
-        asked.verdict(&[])?;
+        asked.verdict()?;
         ok();
         return Ok(());
     }
-    asked.ask("cargo fmt --check", || fmt_changed(base));
-    asked.ask("stage5-ratchet", || crate::stage5_ratchet::pre_push(base));
-    asked.ask("what is built again", || crate::rebuilds::pre_push(base));
-    let mut not_run: Vec<String> = Vec::new();
-    let compiles = slean_base::sync::scope(|s| {
-        s.spawn(|| sources(asked, base, changed));
-        // (each crate that can be: one that has a mistake doesn't hide another's)
-        let args = ["check", "--workspace", "--all-targets", "--keep-going"];
-        asked.ask("cargo check", || cargo(&args)).is_some()
-    });
-    let left =
-        |not_run: &mut Vec<String>, name, check: &dyn Fn() -> Result<Option<String>, String>| {
-            not_run.extend(asked.ask(name, check).flatten());
-        };
-    left(
-        &mut not_run,
-        "the proofs and what they are tied to",
-        &|| crate::proof_check::pre_push(root, changed),
-    );
+    quick.push((
+        "cargo fmt --check",
+        Box::new(|| fmt_changed(base).map(|()| None)),
+    ));
+    quick.push((
+        "stage5-ratchet",
+        whole(|| crate::stage5_ratchet::pre_push(base)),
+    ));
+    quick.push((
+        "what is built again",
+        whole(|| crate::rebuilds::pre_push(base)),
+    ));
     let packages = touched_packages(changed);
-    let packages: Vec<&str> = packages.iter().map(String::as_str).collect();
-    let code = changed
-        .iter()
-        .any(|f| f.ends_with(".rs") || f.ends_with("Cargo.toml"));
+    let packages: &Vec<&str> = &packages.iter().map(String::as_str).collect();
     // spec 004 FR57: what a line behind a `cfg` or of the system's own makes of the other systems' builds.
     let lines = git(&["diff", "-U0", range, "--", "*.rs", "*Cargo.toml"])?;
     let mut systems = lines
@@ -445,51 +580,136 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .filter(|l| l.starts_with(['+', '-']))
         .filter(|l| crate::other_systems::depends_on_the_system(l));
     let systems = systems.next().is_some() || changed.iter().any(|f| f.ends_with("Cargo.toml"));
-    if !compiles {
-        // (each of these would say the compiler's errors once more)
-        let mut not_asked = vec!["xtask's own tests", "the examples in the documentation"];
-        not_asked.extend(code.then_some("lints"));
-        not_asked.extend(systems.then_some("other-systems"));
-        not_asked.extend(touches_tcb(changed).then_some("the kernel's checks"));
-        return asked.verdict(&not_asked);
+    // Beside one another, but for two of cargo's in one directory, which wait for each other by themselves. What one of them can't have broken is left
+    // out: the code compiled anew (`lints`) where no code changed, and the generators' check where no file of theirs did.
+    let mut lanes: Vec<Vec<(&str, Check)>> = vec![quick, sources(root, base)];
+    if asks_abi_verify(changed) {
+        // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
+        // every lean_ports! table's marks against the attributes (spec 016 FR15).
+        lanes.push(vec![(
+            "abi-verify",
+            whole(|| crate::lean_export::verify_cmd(std::iter::empty())),
+        )]);
     }
-    // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its sources.
-    left(&mut not_run, "elab-smoke", &|| {
-        crate::elab_smoke::pre_push(root, changed)
-    });
+    if compiles_anew(changed) {
+        // (every target of the workspace type-checked, and what the compiler and clippy say of it: spec 004 FR1, FR87)
+        lanes.push(vec![(
+            "lints",
+            Box::new(|| crate::lints::check(root).map(|_| None)),
+        )]);
+        let mut runtime: Vec<(&str, Check)> = vec![(
+            "the runtime's archive with its own features",
+            Box::new(|| rt_static_check().map(|()| None)),
+        )];
+        if touches_rt_core(changed) {
+            runtime.push((
+                "the runtime's heap alone",
+                Box::new(|| rt_heap_only_check().map(|()| None)),
+            ));
+        }
+        lanes.push(runtime);
+    }
     if systems {
-        asked.ask("other-systems", || crate::other_systems::check(root));
+        lanes.push(vec![(
+            "other-systems",
+            whole(|| crate::other_systems::check(root)),
+        )]);
     }
-    // The lints, where the push changes Rust code or a manifest (spec 004 FR87), and xtask's own tests, which hold every file of the tree
-    // against what xtask knows of it: each crate's place, where random numbers come from, how a check starts a toolchain's tools. (Dec 25:
-    // three of the five faults that sent a group of commits back to its build were one author's, and would have been said here.)
-    if code {
-        asked.ask("lints", || crate::lints::run(std::iter::empty()));
+    // xtask's own tests hold every file of the tree against what xtask knows of it: each crate's place, where random numbers come from, how a check
+    // starts a toolchain's tools. (Dec 25: three of the five faults that sent a group of commits back to its build were one author's, and would have
+    // been said here.) In the profile in which a landing asks them, where a sum that overflows ends a test, and a call takes more of its stack.
+    let mut tests: Vec<(&str, Check)> = vec![(
+        "xtask's own tests",
+        Box::new(|| {
+            let args = ["test", "--no-fail-fast", "-p", "xtask"];
+            cargo(&args).map(|()| None)
+        }),
+    )];
+    if !packages.is_empty() {
+        tests.push((
+            "the examples in the documentation",
+            whole(|| crate::tcb::examples(root, packages)),
+        ));
     }
-    asked.ask("xtask's own tests", || {
-        cargo(&["test", "--no-fail-fast", "-p", "xtask"])
-    });
+    if !packages.is_empty() && args.has("tests") {
+        tests.push((
+            "the tests of the crates",
+            Box::new(|| {
+                let mut test = vec!["test", "--no-fail-fast"];
+                test.extend(packages.iter().flat_map(|p| ["-p", p]));
+                cargo(&test).map(|()| None)
+            }),
+        ));
+    }
+    lanes.push(tests);
+    // What runs a slean of these sources: the proofs, and spec 004 DEC-12, the elaborator's fifteen-second smoke check when the commits touch its sources.
+    lanes.push(vec![
+        (
+            "the proofs and what they are tied to",
+            Box::new(|| crate::proof_check::pre_push(root, changed).map_err(Red::Wrong)),
+        ),
+        (
+            "elab-smoke",
+            Box::new(|| crate::elab_smoke::pre_push(root, changed).map_err(Red::Wrong)),
+        ),
+    ]);
     if touches_tcb(changed) {
-        asked.ask("the kernel's checks", tcb_checks);
+        lanes.push(vec![(
+            "the kernel's checks",
+            Box::new(|| tcb_checks().map(|()| None)),
+        )]);
     }
-    asked.ask("the examples in the documentation", || {
-        crate::tcb::examples(root, &packages)
-    });
-    if packages.is_empty() {
-    } else if args.has("tests") {
-        let mut test = vec!["test", "--no-fail-fast"];
-        test.extend(packages.iter().flat_map(|p| ["-p", p]));
-        asked.ask("the tests of the crates", || cargo(&test));
-    } else {
+    let mut not_run = asked.ask_beside(lanes);
+    if !packages.is_empty() && !args.has("tests") {
         not_run.push(format!("the tests of {} (--tests)", packages.join(", ")));
     }
-    asked.verdict(&[])?;
+    asked.verdict()?;
     ok();
     // Last, where it is read: twice on Dec 22 "all checks passed" was said of a run that had left one out.
     if !not_run.is_empty() {
         println!("pre-push: NOT RUN: {}", not_run.join("; "));
     }
     Ok(())
+}
+
+/// Whether some target of the workspace is compiled from a file of `changed`: whatever lies in a crate but its documentation, which may be the same
+/// ([`crate::commits::is_doc_path`]), and what a crate takes in from beside it ([`TAKEN_IN`]).
+fn compiles_anew(changed: &[&str]) -> bool {
+    let mut code = changed.iter().filter(|f| !crate::commits::is_doc_path(f));
+    code.any(|f| in_a_crate(f).is_some() || TAKEN_IN.iter().any(|d| f.starts_with(d)))
+}
+
+/// Where the files lie that crates are compiled with though they're in none (`include_str!`), and what cargo itself goes by.
+const TAKEN_IN: &[&str] = &[
+    ".cargo/",
+    ".github/workflows/",
+    "Cargo.",
+    "clippy.toml",
+    "rust-toolchain",
+    "specs/044-session-isolated-refs/global-state.tsv",
+    "stdlib/",
+    "tests/",
+];
+
+/// The place of `file` within its crate, if it's in one.
+fn in_a_crate(file: &str) -> Option<&str> {
+    let (dir, rest) = file.split_once('/')?;
+    match dir {
+        "crates" | "engines" | "ports" => rest.split_once('/').map(|(_, own)| own),
+        "xtask" => Some(rest),
+        _ => None,
+    }
+}
+
+/// Whether `abi-verify` may say something else because of `changed`: it reads all sources of every crate and what lies beside them, and is one of xtask's.
+/// Tests, proofs and lists of projects are nothing to it.
+fn asks_abi_verify(changed: &[&str]) -> bool {
+    const NOTHING_TO_IT: [&str; 3] = ["tests/", "benches/", "examples/"];
+    let read = |f: &&str| {
+        in_a_crate(f).is_some_and(|own| !NOTHING_TO_IT.iter().any(|d| own.starts_with(d)))
+    };
+    let mut code = changed.iter().filter(|f| !crate::commits::is_doc_path(f));
+    code.any(read)
 }
 
 /// spec 004 FR24: a file the pushed commits add back after main deleted it (a modify/delete
@@ -530,7 +750,7 @@ fn nothing_back(base: &str, range: &str) -> Result<(), String> {
 /// workspace's 11,500 files (15 s a land); a file in no package checks the whole workspace.
 /// (Dec 16: rustfmt run on the changed files themselves formats some modules differently from
 /// cargo fmt, and bounced perf-kernel's crate merge for code `cargo fmt --check` accepts.)
-fn fmt_changed(base: &str) -> Result<(), String> {
+fn fmt_changed(base: &str) -> Result<(), Red> {
     let names = git(&[
         "diff",
         "--name-only",
@@ -702,7 +922,7 @@ mod tests {
             })
         };
         assert_eq!(check("one", Ok(1)), Some(1));
-        assert_eq!(asked.verdict(&["lints"]), Ok(()));
+        assert_eq!(asked.verdict(), Ok(()));
         assert_eq!(check("two", Err("a line\nand another\n")), None);
         assert_eq!(
             asked.ask("three", || -> Result<(), String> { panic!("no") }),
@@ -712,12 +932,135 @@ mod tests {
         assert_eq!(check("five", Ok(5)), Some(5));
         assert_eq!(*run.borrow(), ["one", "two", "four", "five"]);
         assert_eq!(
-            asked.verdict(&[]).unwrap_err(),
+            asked.verdict().unwrap_err(),
             "3 checks are red:\n1. two: a line\nand another\n2. three: it panicked\n3. four: wrong"
         );
-        let not_asked = asked.verdict(&["lints", "xtask's own tests"]).unwrap_err();
-        let last = not_asked.lines().last().unwrap();
-        assert!(last.ends_with(": lints, xtask's own tests"), "{last}");
+        // (one that says nothing is red all the same)
+        assert_eq!(check("six", Err("")), None);
+        assert!(asked.verdict().unwrap_err().ends_with("\n4. six: "));
+    }
+
+    /// spec 004 FR1: checks run beside one another and stand in the list as they were named, whoever ended first; each lane's go one after the other; what
+    /// they left out is told. Where the code doesn't compile, that's said once, by the check that names every place, and what didn't build for it counts as
+    /// not asked; what doesn't build though the code compiles is red by itself.
+    #[test]
+    fn checks_beside_one_another_are_told_in_their_order() {
+        use super::{Asked, Check, Red, whole};
+        let (began, ended) = std::sync::mpsc::channel();
+        let ended = std::sync::Mutex::new(ended);
+        let late = |asked: &Asked, broken: bool| {
+            let first: Check = Box::new(|| {
+                // (it ends after the other lane's last)
+                ended.lock().unwrap().recv().unwrap();
+                Err(Red::Wrong("late".into()))
+            });
+            let (told, says) = (began.clone(), move || match broken {
+                true => Err(Red::Broken("a.rs:1: no".into())),
+                false => Ok(None),
+            });
+            let lanes: Vec<Vec<(&'static str, Check)>> = vec![
+                vec![
+                    ("one", first),
+                    ("two", Box::new(|| Ok(Some("left".into())))),
+                ],
+                vec![
+                    (
+                        "three",
+                        Box::new(|| Err(Red::Unbuilt("its tests: a.rs:1: no".into()))),
+                    ),
+                    ("four", Box::new(says)),
+                    (
+                        "five",
+                        whole(move || told.send(()).map_err(|e| e.to_string())),
+                    ),
+                ],
+            ];
+            asked.ask_beside(lanes)
+        };
+        let asked = Asked::default();
+        assert_eq!(late(&asked, true), ["left"]);
+        let said = "2 checks are red:\n1. one: late\n2. four: a.rs:1: no\nNot asked, because the code doesn't compile: three";
+        assert_eq!(asked.verdict().unwrap_err(), said);
+        let asked = Asked::default();
+        late(&asked, false);
+        let said = "2 checks are red:\n1. one: late\n2. three: its tests: a.rs:1: no";
+        assert_eq!(asked.verdict().unwrap_err(), said);
+    }
+
+    /// spec 004 FR1: what a push can't have broken isn't asked: no code is compiled where none changed, and `abi-verify` where nothing of a crate did but its
+    /// tests. Every file that some crate is compiled with, though it lies in none, is on the list.
+    #[test]
+    fn a_push_asks_what_it_can_have_broken() {
+        use super::{asks_abi_verify, compiles_anew};
+        let asks = |f: &str| {
+            (
+                compiles_anew(&["README.md", f]),
+                asks_abi_verify(&["README.md", f]),
+            )
+        };
+        for code in [
+            "engines/slean-base/src/ac.rs",
+            "ports/slean-init/gen/noop-initializers.txt",
+            "ports/slean-lean/Cargo.toml",
+            "xtask/src/abi/updates.txt",
+            "xtask/src/land.rs",
+        ] {
+            assert_eq!(asks(code), (true, true), "{code}");
+        }
+        for code in [
+            "Cargo.lock",
+            "engines/slean-rt/tests/nat.rs",
+            "tests/lean/a.lean",
+            ".cargo/config.toml",
+        ] {
+            assert_eq!(asks(code), (true, false), "{code}");
+        }
+        for other in [
+            "proofs/TreeMaps.lean",
+            "corpus/a.json",
+            "specs/004-gates-and-benchmarks/spec.md",
+            "engines/slean-base/README.md",
+        ] {
+            assert_eq!(asks(other), (false, false), "{other}");
+        }
+        // What the crates' code takes in, wherever it lies.
+        let root = super::repo_root();
+        let mut files = vec![];
+        crate::util::walk_crates(&root, &mut files);
+        crate::util::walk(&root.join("xtask"), &mut files);
+        let mut beside = std::collections::BTreeSet::new();
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+        {
+            let text = std::fs::read_to_string(f).unwrap_or_default();
+            for (at, _) in text.match_indices("!(\"../") {
+                let macros = ["include", "include_str", "include_bytes"];
+                if !macros.iter().any(|m| text[..at].ends_with(m)) {
+                    continue;
+                }
+                let path = text[at + 3..].split('"').next().unwrap();
+                let mut to = f.parent().unwrap().to_path_buf();
+                for part in path.split('/') {
+                    if part == ".." {
+                        to.pop();
+                    } else {
+                        to.push(part);
+                    }
+                }
+                if to.is_file() {
+                    beside.insert(
+                        to.strip_prefix(&root)
+                            .unwrap()
+                            .to_string_lossy()
+                            .into_owned(),
+                    );
+                }
+            }
+        }
+        assert!(beside.len() > 5, "{beside:?}");
+        let not_there: Vec<&String> = beside.iter().filter(|f| !compiles_anew(&[f])).collect();
+        assert!(not_there.is_empty(), "TAKEN_IN lacks {not_there:?}");
     }
 
     /// spec 004 FR1: the list at the end names each error of the compiler's with its place, once though two builds of a crate say it, one whose words
@@ -749,6 +1092,54 @@ mod tests {
         let named = super::errors(&many);
         assert_eq!(named.len(), 41);
         assert_eq!(named[40], "and 10 more");
+    }
+
+    /// spec 004 FR1: a test of xtask's that failed is told by its name with what it said, and stands in the list where the code doesn't compile, too;
+    /// what cargo writes when tests fail counts them, and is no error of the compiler's. (Cargo's own words of Dec 27, of one test that fails and of one
+    /// that ends its program.)
+    #[test]
+    fn a_test_that_failed_is_told_by_its_name() {
+        use super::{Asked, Red};
+        let args = ["test", "-p", "xtask"];
+        let out = "running 2 tests\ntest a::good ... ok\ntest undone::red_on_purpose::a_red_one ... FAILED\n\nfailures:\n\n\
+                   ---- undone::red_on_purpose::a_red_one stdout ----\n\n\
+                   thread 'undone::red_on_purpose::a_red_one' (381968) panicked at xtask/src/undone.rs:715:9:\n\
+                   assertion `left == right` failed: red on purpose\n  left: 1\n right: 2\n\n\n\
+                   failures:\n    undone::red_on_purpose::a_red_one\n\n\
+                   test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n";
+        let err = "     Running unittests src/main.rs (target/xtask/build/xtask/69107d/out/xtask-69107d)\n\
+                   error: test failed, to rerun pass `-p xtask --bin xtask`\n\
+                   \u{20}    Running tests/oracle_die_with.rs (target/xtask/build/xtask/8927f1/out/oracle_die_with-8927f1)\n\
+                   error: 1 target failed:\n    `-p xtask --bin xtask`\n";
+        let Red::Wrong(says) = super::red(&args, out, err) else {
+            panic!("no error of the compiler's")
+        };
+        assert!(
+            says.contains("undone::red_on_purpose::a_red_one ... FAILED"),
+            "{says}"
+        );
+        assert!(says.contains("red on purpose"), "{says}");
+        let asked = Asked::default();
+        let broken = || Err::<(), _>(Red::Broken("a/src/lib.rs:3:5: error".into()));
+        asked.ask_at(asked.place("lints"), "lints", broken);
+        let red = || Err::<(), _>(super::red(&args, out, err));
+        asked.ask_at(asked.place("xtask's own tests"), "xtask's own tests", red);
+        let list = asked.verdict().unwrap_err();
+        assert!(list.starts_with("2 checks are red:"), "{list}");
+        assert!(
+            list.contains("red on purpose") && !list.contains("Not asked"),
+            "{list}"
+        );
+        // One that ended its program says no name, and is no error of the compiler's either.
+        let ended = "error: test failed, to rerun pass `-p xtask --bin xtask`\n\nCaused by:\n  process didn't exit successfully: \
+                     `/r/target/xtask/build/xtask/69107d/out/xtask-69107d` (signal: 6, SIGABRT: process abort signal)\n\
+                     error: 2 targets failed:\n    `-p xtask --bin xtask`\n    `-p xtask --test lints`\n";
+        assert!(super::errors(ended).is_empty());
+        assert!(matches!(
+            super::red(&args, "running 1 test\n", ended),
+            Red::Wrong(_)
+        ));
+        assert_eq!(super::errors("error: 2 files differ\n").len(), 1);
     }
 
     /// spec 004 FR66: a push touching the trusted kernel (slean-kernel, slean-kernel-lean) runs its

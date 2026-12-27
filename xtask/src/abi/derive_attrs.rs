@@ -5,6 +5,7 @@
 use crate::abi::safe_views::fty;
 use crate::abi::types::{Field, Inductive, RustTy, TypeDb};
 use crate::abi::views::CtorView;
+use rayon::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, NatValue, Terms};
 use std::path::PathBuf;
@@ -368,8 +369,9 @@ impl TypeDb {
         let mut modules: Vec<_> = by_module.into_iter().collect();
         modules.sort();
         self.struct_search = search.to_vec();
-        for (module, _) in &modules {
-            let entries = module_structures(search, module);
+        let of = |(module, _): &(String, Vec<String>)| module_structures(search, module);
+        let found: Vec<_> = crate::util::deep(|| modules.par_iter().map(of).collect());
+        for ((module, _), entries) in modules.iter().zip(found) {
             for (s, _) in &entries {
                 self.structures.insert(s.clone());
             }
@@ -410,8 +412,10 @@ impl TypeDb {
         }
         let mut elsewhere: FxHashMap<String, Vec<(String, &'static str, &'static str, String)>> =
             FxHashMap::default();
-        for (module, types) in modules {
-            let Some(decls) = ir_decls(search, &module) else {
+        let of = |(module, _): &(String, Vec<String>)| ir_decls(search, module);
+        let read: Vec<_> = crate::util::deep(|| modules.par_iter().map(of).collect());
+        for ((module, types), decls) in modules.into_iter().zip(read) {
+            let Some(decls) = decls else {
                 continue;
             };
             for t in types {
