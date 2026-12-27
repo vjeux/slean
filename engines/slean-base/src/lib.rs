@@ -36,6 +36,10 @@ pub mod json;
 pub mod layout;
 pub mod lean_release;
 pub mod lean_text;
+/// Lean's linear polynomials in one block each, of `grind`'s solver for linear arithmetic over modules (spec 027 FR81).
+pub mod linarith;
+/// Lean's linear polynomials over the integers, of `grind`'s `cutsat`, `simp +arith` and what's proved by them (spec 027 FR81).
+pub mod linear;
 mod lru;
 /// spec 017 FR73: the number of what this slean writes.
 pub mod made;
