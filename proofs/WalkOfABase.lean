@@ -34,7 +34,7 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
 | `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `4bf67208` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `db4b6000` |
-| `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `9b45ef6e` |
+| `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `52e5f755` |
 | `Made`: a module's trees of names | `ports/slean-lean/src/env/module_data.rs` `setup_tries` | `1acd531f` |
 | `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `of_arrays` | `6c5debbd` |
 | `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `of_names` | `792ea16f` |
