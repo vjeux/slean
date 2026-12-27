@@ -1,28 +1,3 @@
-before	c5d6e05a21d891359bf686fd2e0a200b79e545d5
-ports/slean-lake/src/build/fetch.rs	is_lakes_own	204d27ddd362	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)
-ports/slean-lake/src/build/fetch.rs	is_among_lakes_own	1a287c83ed6a	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)
-ports/slean-lake/src/build/fetch.rs	fetch_content	43175ba131dc	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)
-ports/slean-lake/src/build/module_imports.rs	-	a00e1ed27b58	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)
-ports/slean-lake/src/build/module_imports.rs	SharedModKey	380c6ea95640	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)
-ports/slean-lake/src/build/module_imports.rs	Roots	52a5c5fd2aad	meant: `bb13e0cfa2`, which 1.23.0 had taken out on every version, is back with the lock's repair (spec 031 FR143)
-ports/slean-lean/src/grind/simp.rs	-	81845805c855	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/grind/simp.rs	take_simp_state	cb1d3a20f929	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/grind/simp.rs	simp_core	65ac5339db2e	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/grind/simp.rs	dsimp_core	4439597cfeda	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/grind/simp.rs	preprocess_light	063bf7fd922f	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/abstract_s.rs	entry_abstract_fvars_range	630bbfd8356c	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/arith/classify.rs	entry_classify_q	f6ca6eb1d706	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/arith/classify.rs	classify_go	9f25affaa0e1	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/bv_decide/external.rs	sat_query_external	aabedacbd949	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/bv_decide/external.rs	entry_run_interruptible	751b0697b82b	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/bv_decide/normalize/enums.rs	entry_get_bit_vec_size	e48a18d03224	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/bv_decide/normalize/procs.rs	entry_to_bit_vec_of_nat_proc	cd14c01545f8	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/bv_decide/reflect/basic.rs	entry_bv_pred_go	55dd48b0ea4b	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/bv_decide/reflect/reify.rs	entry_prove_false	6961b71b00d6	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/elab/pre_definition/eqns.rs	entry_mk_eqn_proof_go	f7b32d10d95c	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/eqns.rs	rw_fix_eq	cee013300273	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/offset.rs	entry_is_offset	341af588222d	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/simp/app.rs	entry_mk_congr	00fd19dde1b7	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/simp/control_flow.rs	simp_control	a9221876257b	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/simp/rewrite.rs	entry_check_perm	ba251e7b62a5	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
-ports/slean-lean/src/sym/simp/theorems.rs	entry_get_simp_theorem_names	0d88a067a125	nothing of `main`'s came in: the file is as it was before the merge, which leaves `8732da06f3` out; the comparison goes by what `main` has there now
+before	12e1f7b2140ffb79a97d9a7bc070022d09128c94
+ports/slean-lake/src/build/module_imports.rs	build_lean_in	2aacc3f47e52	meant: the log is taken before the call, which takes three paths as one argument here (spec 017 FR88)
+ports/slean-lake/src/build/module_imports.rs	cache_native_artifacts_in	1dd5fbe9e615	meant: whoever calls it has asked for the module's outputs already and hands them over, as on `main` (spec 017 FR88)
