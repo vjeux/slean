@@ -4,26 +4,20 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::grind::ac::eq::struct_var;
+use super::store::{self, Constraints, denote_seq};
 use crate::grind::handles::{Res, no_solver_state};
 use crate::grind::main_result::trace_node;
 use crate::m;
 use lean_obj::Value;
 use lean_types::List;
-use lean_types::init::grind::ac::{Seq, SeqView};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::grind::ac::types::{
-    DiseqCnstr, DiseqCnstrApi, EqCnstr, EqCnstrApi, State, StateApi, Struct, StructApi,
-};
-use lean_types::lean::meta::tactic::grind::types::{
-    Goal, GoalApi, GoalStateApi, SolverExtensionApi,
-};
+use lean_types::lean::meta::tactic::grind::ac::types::{State, StateApi, Struct, StructApi};
+use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use slean_rt::containers::PersistentArrayExt;
+use slean_base::ac::Seq;
 
 names! {
     CLS_ELEM = "_";
@@ -53,56 +47,29 @@ fn to_option(
     }
 }
 
-/// `Seq.denoteExpr` over the structure `s`.
-fn seq_denote(s: &Struct, q: &Seq) -> Res<Expr> {
-    match q.view() {
-        SeqView::Var { x } => Ok(struct_var(s, x)),
-        SeqView::Cons { x, s: rest } => {
-            let v = struct_var(s, x);
-            let r = seq_denote(s, rest)?;
-            Ok(Expr::app(Expr::app(s.op().clone(), v), r))
-        }
-        _ => unreachable!(),
-    }
-}
-
-fn rel_denote(s: &Struct, rel: &Name, lhs: &Seq, rhs: &Seq) -> Res<Expr> {
-    let l = seq_denote(s, lhs)?;
-    let r = seq_denote(s, rhs)?;
+/// `rel (lhs.denoteExpr) (rhs.denoteExpr)`, as a line.
+fn line(s: &Struct, rel: &Name, lhs: &Seq, rhs: &Seq) -> MessageData {
+    let [l, r] = [lhs, rhs].map(|side| denote_seq(s, side));
     let head = Expr::r#const(rel.clone(), List::from_vec(vec![s.u().clone()]));
-    Ok([s.r#type().clone(), l, r].into_iter().fold(head, Expr::app))
-}
-
-/// `ppBasis?` (private).
-fn pp_basis_q(s: &Struct) -> Res<Option<MessageData>> {
-    let mut basis = Vec::new();
-    let cs: Vec<EqCnstr> = s.basis().iter().cloned().collect();
-    for c in cs {
-        basis.push(elem(m!(rel_denote(s, PP_EQ.get(), c.lhs(), c.rhs())?)));
-    }
-    Ok(to_option(CLS_BASIS.get(), || m!("Basis"), basis))
-}
-
-/// `ppDiseqs?` (private).
-fn pp_diseqs_q(s: &Struct) -> Res<Option<MessageData>> {
-    let mut diseqs = Vec::new();
-    let ds: Vec<DiseqCnstr> =
-        PersistentArray::<DiseqCnstr>::cast_ref(s.diseqs()).foldl(Vec::new(), |mut v, d| {
-            v.push(d.clone());
-            v
-        });
-    for d in ds {
-        diseqs.push(elem(m!(rel_denote(s, PP_NE.get(), d.lhs(), d.rhs())?)));
-    }
-    Ok(to_option(CLS_DISEQS.get(), || m!("Disequalities"), diseqs))
+    let e = [s.r#type().clone(), l, r].into_iter().fold(head, Expr::app);
+    elem(m!(e))
 }
 
 /// `ppStruct?` (private): the operator's basis, disequalities and (when either is nonempty) its
 /// properties.
-fn pp_struct_q(s: &Struct) -> Res<Option<MessageData>> {
+fn pp_struct_q(s: &Struct, of: &Constraints) -> Option<MessageData> {
     let mut msgs = Vec::new();
-    msgs.extend(pp_basis_q(s)?);
-    msgs.extend(pp_diseqs_q(s)?);
+    // `ppBasis?`, `ppDiseqs?`
+    let basis = of.basis().iter();
+    let basis = basis
+        .map(|c| line(s, PP_EQ.get(), &c.lhs, &c.rhs))
+        .collect();
+    msgs.extend(to_option(CLS_BASIS.get(), || m!("Basis"), basis));
+    let diseqs = of.diseqs().iter();
+    let diseqs = diseqs
+        .map(|c| line(s, PP_NE.get(), &c.lhs, &c.rhs))
+        .collect();
+    msgs.extend(to_option(CLS_DISEQS.get(), || m!("Disequalities"), diseqs));
     if !msgs.is_empty() {
         let mut info = Vec::new();
         if s.comm_inst_q().get().is_some() {
@@ -117,33 +84,19 @@ fn pp_struct_q(s: &Struct) -> Res<Option<MessageData>> {
         msgs.extend(to_option(CLS_PROPERTIES.get(), || m!("Properties"), info));
     }
     let op = s.op().clone();
-    Ok(to_option(
-        CLS_ASSOC.get(),
-        || m!("Operator `", op, "`"),
-        msgs,
-    ))
+    to_option(CLS_ASSOC.get(), || m!("Operator `", op, "`"), msgs)
 }
 
 /// `pp? goal`: the AC diagnostics, one node per operator with content (alone, or under an
 /// `Operators` node).
 pub fn pp_q(_m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
-    let ext = crate::lean_globals::lean::meta::tactic::grind::ac::types::AC_EXT.get();
-    // `acExt.getStateCore goal`: `goal.sstates[ext.id]!`.
-    let Some(st) = ext
-        .id()
-        .to_small()
-        .and_then(|i| goal.to_goal_state().sstates().get(i).cloned())
-    else {
+    let Some(st) = super::util::state_in(goal) else {
         return no_solver_state();
     };
-    let st = State::from_obj(st);
-    let structs: Vec<Struct> = st.structs().iter().cloned().collect();
-    let mut msgs = Vec::new();
-    for s in structs.iter() {
-        if let Some(msg) = pp_struct_q(s)? {
-            msgs.push(msg);
-        }
-    }
+    let st = store::made(st).unwrap_or_else(|| st.clone());
+    let structs = State::cast_ref(&st).structs().iter().enumerate();
+    let each = |(i, s): (usize, _)| store::read(&st, i.into(), |of| pp_struct_q(s, of)).flatten();
+    let mut msgs: Vec<MessageData> = structs.filter_map(each).collect();
     match msgs.len() {
         0 => Ok(None),
         1 => Ok(msgs.pop()),

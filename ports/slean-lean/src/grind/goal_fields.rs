@@ -12,11 +12,12 @@
 //! What Lean's code puts in a field and a run of `grind` doesn't (a term in `exprs` that has no node)
 //! stays there: [`fill`] only adds, changes and removes entries of its own.
 
+use crate::grind::ac::store;
 use crate::grind::egraph_store::{Apps, EGraphSlot, HeadIndexKey, root_with, store_in, with_store};
 use crate::grind::goal_types::{GoalStateMut, em_field, gs_field};
 use crate::grind::internalize::HeadIndexOps;
 use crate::grind::types_ematch::PreInstanceOps;
-use lean_obj::{Nat, Obj, Value, states};
+use lean_obj::{LArray, Nat, Obj, Value, states};
 use lean_types::List;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -113,8 +114,27 @@ fn edit(goal: Goal, f: impl FnOnce(&mut GoalStateMut)) -> Goal {
     Goal::from_obj(o)
 }
 
+/// `goal` with its AC solver's state changed by `f`, if that has one for it.
+fn with_ac(goal: Goal, f: impl FnOnce(&Obj) -> Option<Obj>) -> Goal {
+    let states = goal.to_goal_state().sstates();
+    let id = super::ac::util::ext_id().min(states.len());
+    let Some(state) = states.get(id).and_then(f) else {
+        return goal;
+    };
+    edit(goal, |gs| {
+        gs.modify_field(
+            gs_field::SSTATES,
+            |s| s.sstates().as_obj(),
+            |a| LArray::<Obj>::from_obj(a).set(id, state).into_obj(),
+        );
+    })
+}
+
 /// `goal` with every Lean field as Lean's `grind` would have it.
 pub(crate) fn fill(goal: Goal) -> Goal {
+    let goal = with_ac(goal, |s| {
+        store::is_behind(s).then(|| store::fill(s.clone()))
+    });
     match store_in(goal.to_goal_state().enode_map()) {
         Some(s) if s.is_behind() => {}
         _ => return goal,
@@ -133,6 +153,7 @@ pub(crate) fn fill(goal: Goal) -> Goal {
 pub(crate) fn take_up(goal: Goal) -> Goal {
     let check = states::crosses_always();
     let goal = if check { fill(goal) } else { goal };
+    let goal = with_ac(goal, |s| store::take_up(s, check));
     let gs = goal.to_goal_state();
     let kept = store_in(gs.enode_map()).filter(|s| s.holds(gs));
     if kept.is_some() && !check {

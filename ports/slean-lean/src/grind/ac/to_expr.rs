@@ -5,11 +5,15 @@
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
 use crate::sym::arith::to_expr::nat_to_expr;
+use lean_obj::Nat;
 use lean_types::List;
-use lean_types::init::grind::ac::{Expr as AcExpr, ExprView, Seq, SeqView};
+use lean_types::init::grind::ac::{Expr as AcExpr, ExprView, Seq};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
+use slean_base::ac::Seq as Block;
+use slean_base::number::Natural;
+use slean_init::tactics::init::grind::ac::block;
 
 names! {
     SEQ_VAR = "Lean.Grind.AC.Seq.var";
@@ -22,35 +26,35 @@ fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
 }
 
-/// `ofSeq m`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.ofSeq")]
-pub fn of_seq(m: Seq) -> Expr {
-    seq_expr(&m)
+/// `toExpr (s.renameVars f)`
+pub(super) fn seq_expr(s: &Block, f: &impl Fn(&Natural) -> Nat) -> Expr {
+    let mut xs = s.numbers().into_iter().rev().map(|x| nat_to_expr(&f(&x)));
+    let last = xs.next().expect("a variable");
+    let cons = |s, x| Expr::app(Expr::app(konst(SEQ_CONS.get()), x), s);
+    xs.fold(Expr::app(konst(SEQ_VAR.get()), last), cons)
 }
 
-fn seq_expr(m: &Seq) -> Expr {
-    match m.view() {
-        SeqView::Var { x } => Expr::app(konst(SEQ_VAR.get()), nat_to_expr(x)),
-        SeqView::Cons { x, s } => Expr::app(
-            Expr::app(konst(SEQ_CONS.get()), nat_to_expr(x)),
-            seq_expr(s),
-        ),
+/// `toExpr (e.renameVars f)`
+pub(super) fn expr_of(e: &AcExpr, f: &impl Fn(&Natural) -> Nat) -> Expr {
+    match e.view() {
+        ExprView::Var { x } => Expr::app(konst(EXPR_VAR.get()), nat_to_expr(&f(&x.into()))),
+        ExprView::Op { lhs, rhs } => {
+            let op = Expr::app(konst(EXPR_OP.get()), expr_of(lhs, f));
+            Expr::app(op, expr_of(rhs, f))
+        }
     }
+}
+
+/// `ofSeq m`.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.ofSeq", lends = [0])]
+pub fn of_seq(m: &Seq) -> Expr {
+    seq_expr(&block(m), &|x| x.into())
 }
 
 /// `ofExpr m`.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.ofExpr")]
-pub fn of_expr(m: AcExpr) -> Expr {
-    ac_expr(&m)
-}
-
-fn ac_expr(m: &AcExpr) -> Expr {
-    match m.view() {
-        ExprView::Var { x } => Expr::app(konst(EXPR_VAR.get()), nat_to_expr(x)),
-        ExprView::Op { lhs, rhs } => {
-            Expr::app(Expr::app(konst(EXPR_OP.get()), ac_expr(lhs)), ac_expr(rhs))
-        }
-    }
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.ofExpr", lends = [0])]
+pub fn of_expr(m: &AcExpr) -> Expr {
+    expr_of(m, &|x| x.into())
 }
 
 mod to_expr_paps {

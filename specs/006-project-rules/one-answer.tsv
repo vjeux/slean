@@ -154,7 +154,6 @@ number-cut	ports/slean-lean/src/env/monad_env.rs	1
 number-cut	ports/slean-lean/src/env/reducibility_attrs.rs	1
 number-cut	ports/slean-lean/src/env/resolve_name.rs	1
 number-cut	ports/slean-lean/src/env/scoped_env_extension.rs	1
-number-cut	ports/slean-lean/src/grind/ac/util.rs	5
 number-cut	ports/slean-lean/src/grind/arith/comm_ring/non_comm.rs	4
 number-cut	ports/slean-lean/src/grind/arith/comm_ring/ring_m.rs	5
 number-cut	ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	3

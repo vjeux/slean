@@ -10,6 +10,12 @@ use smallvec::SmallVec;
 use std::hash::{BuildHasher as _, Hash};
 use std::ops::{Index, IndexMut};
 
+/// `x` for all copies of a goal at once. (What a goal holds goes to another thread as a whole, its objects made ready for that first:
+/// `ManagedValue::visit_objs`. So `x` may be one that Rust's types keep on a thread.)
+pub fn shared<T>(x: T) -> Arc<T> {
+    Arc::new(x)
+}
+
 /// How many entries of a list are in one part.
 const PAGE: usize = 32;
 

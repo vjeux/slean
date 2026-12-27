@@ -38,6 +38,7 @@ pub mod grind;
 pub mod infer;
 pub mod inst_testers;
 mod instantiate_mvars;
+pub mod lean_map;
 pub mod let_to_have;
 pub mod level;
 pub mod matcher;
