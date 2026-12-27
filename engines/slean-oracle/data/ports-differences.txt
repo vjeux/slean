@@ -65,6 +65,9 @@ _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsa
 Lean.Core.CoreM.parFirst
 Lean.Core.withRestoreOrSaveFull
 Lean.Elab.Deriving.mkNonemptyInstanceHandler @ 4.33.1 4.34.1
+Lean.Elab.Tactic.TacticM.parFirst
+Lean.Elab.Term.TermElabM.parFirst
+Lean.Meta.MetaM.parFirst
 Lean.Meta.Tactic.BVDecide.External.runInterruptible
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec.0.Lean.Meta.Tactic.BVDecide.runSatSolver
 
