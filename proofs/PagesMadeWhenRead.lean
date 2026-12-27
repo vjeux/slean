@@ -53,7 +53,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Step.opensPack` | the pack's bytes are compared, its range is reserved and entered; only then does anybody get an address there |
 | `Step.faults`, `asks` | SIGSEGV: the handler, on that thread, for the page |
 | `isThere`, `begins`, `isMade`, `looks`, `sees`, `givesUp` | the page's word: taken, looked at so many times, and made all the same |
-| `begins` with others (`World.wider`) | near the limit of mappings the pages around it are made with it |
+| `begins` with others (`World.wider`) | once pages were opened often, or near the limit of mappings, the pages around it are made with it |
 | `makes` | the page's bytes, and where the texts lie that it points to, in memory of the thread's own |
 | `checks` | `fstat`: still the version from before it began, one that's known |
 | `compares`, `enters` | nobody knows that version: the file is compared with its content id, and still has it then |
@@ -131,7 +131,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Said` | `engines/slean-pages/src/words.rs` `Words::is_open` | `9d9c2f58` |
 | `looks`, `givesUp` | `engines/slean-pages/src/words.rs` `Words::wait` | `8f972fbf` |
 | `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1368da2d` |
-| `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `ef502606` |
+| `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `cc6934ea` |
 | `says` of each of them | `engines/slean-pages/src/region.rs` `opened` | `2d41fd90` |
 | `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `e7498453` |
 | `makes`: in memory of the thread's own | `engines/slean-pages/src/memory.rs` `Rooms::take` | `e9da0db6` |

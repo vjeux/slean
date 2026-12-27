@@ -47,6 +47,9 @@ fn regions() -> impl Iterator<Item = &'static Region> {
 /// one. (Where two threads open pages side by side at one moment, more are counted than there are, and never fewer.)
 static OPEN: AtomicUsize = AtomicUsize::new(0);
 
+/// How many times pages were opened, one or some together.
+static OPENED: AtomicUsize = AtomicUsize::new(0);
+
 /// How many ranges it may have before each page is opened with [`TOGETHER`] around it: with an eighth of the mappings that the system allows a
 /// process (spec 010 FR93). None for tests (`SLEAN_DEBUG=terms-together`).
 fn ranges() -> usize {
@@ -59,13 +62,23 @@ fn ranges() -> usize {
 /// How many pages are opened at once at most.
 pub(crate) const TOGETHER: usize = 256;
 
-/// How many are opened at once where there are `have` of the `may` ranges that there may be: one at first, two with half of them left, four with a
-/// quarter left, and so on. (Until Dec 26, 2026 it was one for 8,192 times, and then all: a file that read 11,000 pages of Mathlib's made
-/// 163,000, and one that read 31,000 made 704,000.)
-fn at_once(may: usize, have: usize) -> usize {
-    let times = may.checked_div(may.saturating_sub(have));
-    let times = times.and_then(usize::checked_ilog2);
-    times.map_or(TOGETHER, |n| TOGETHER.min(1 << n.min(31)))
+/// From so many times on that pages were opened, more are opened at once.
+const OFTEN: usize = 8192;
+
+/// How many are opened at once where there are `have` of the `may` ranges that there may be, and pages were opened `opened` times: one at first; two with
+/// half of the ranges left, four with a quarter left, and so on; and two from [`OFTEN`] times on, four from twice as many, and so on, however many
+/// mappings the system allows. What's gained by the first is that no process comes to that limit, by the second that one that reads much takes few steps
+/// for it.
+///
+/// (Until Dec 26, 2026 it was one for 8,192 times, and then all: a file that read 11,000 pages of Mathlib's made 163,000, and one that read 31,000 made
+/// 704,000. For a day it was by the ranges alone: `exact?` read 477,000 pages one by one on machines that allow 67 million mappings.)
+fn at_once(may: usize, have: usize, opened: usize) -> usize {
+    let by_ranges = may.checked_div(may.saturating_sub(have));
+    let by_ranges = by_ranges.and_then(usize::checked_ilog2);
+    let by_ranges = by_ranges.map_or(TOGETHER, |n| 1 << n.min(31));
+    let by_times = (opened / OFTEN).checked_ilog2();
+    let by_times = by_times.map_or(1, |n| 2 << n.min(30));
+    TOGETHER.min(by_ranges.max(by_times))
 }
 
 /// Says in `words` of `pages`, which the system has let everybody read, that they can be read, and counts what ranges there are by now ([`OPEN`]).
@@ -276,6 +289,7 @@ impl Region {
         if !self.memory.let_read(off, bytes.len()) {
             return Err(NO_MAPPING);
         }
+        OPENED.fetch_add(1, Relaxed);
         opened(&self.words, pages);
         Ok(())
     }
@@ -308,7 +322,7 @@ fn anywhere() -> bool {
 fn read(addr: usize) -> Answer {
     for region in regions() {
         if let Some(off) = region.memory.offset(addr) {
-            let most = at_once(region.ranges, OPEN.load(Relaxed));
+            let most = at_once(region.ranges, OPEN.load(Relaxed), OPENED.load(Relaxed));
             return match region.fill(off / PAGE, most) {
                 Ok(()) => Answer::Ready,
                 Err(what) => Answer::Ends(&region.path, what),
@@ -515,13 +529,62 @@ mod tests {
             (3072, 4),
             (4094, 256),
         ] {
-            assert_eq!(at_once(4095, have), pages, "{have} of 4,095");
+            assert_eq!(at_once(4095, have, 0), pages, "{have} of 4,095");
         }
         for may in [0, 1, 100, 4095, 1 << 16, usize::MAX] {
-            let steps = (0..=100).map(|n| at_once(may, may / 100 * n));
-            assert!(steps.is_sorted() && at_once(may, may) == TOGETHER);
-            assert_eq!(at_once(may, usize::MAX), TOGETHER);
+            let steps = (0..=100).map(|n| at_once(may, may / 100 * n, 0));
+            assert!(steps.is_sorted() && at_once(may, may, 0) == TOGETHER);
+            assert_eq!(at_once(may, usize::MAX, 0), TOGETHER);
         }
+    }
+
+    /// spec 010 FR93: whoever opens pages often opens more at once, whatever the system allows: two from 8,192 times on, and twice as many for twice as
+    /// many times. So whoever reads 477,000 pages, `exact?` for one, opens at most 73,333 times where all that's opened is read.
+    #[test]
+    fn more_times_are_more_pages_at_once() {
+        for (opened, pages) in [
+            (0, 1),
+            (8191, 1),
+            (8192, 2),
+            (16_383, 2),
+            (16_384, 4),
+            (32_768, 8),
+            (65_536, 16),
+            (1 << 19, 128),
+            (1 << 20, 256),
+            (usize::MAX, 256),
+        ] {
+            assert_eq!(at_once(usize::MAX, 0, opened), pages, "{opened} times");
+        }
+        let (mut made, mut times) = (0, 0);
+        while made < 477_000 {
+            made += at_once(1 << 22, times, times);
+            times += 1;
+        }
+        assert_eq!(times, 73_333);
+        in_a_process("child_opens_pages_often");
+    }
+
+    #[test]
+    #[ignore = "more_times_are_more_pages_at_once starts it"]
+    fn child_opens_pages_often() {
+        let (r, dir) = region_in("often");
+        let part = r.rows.plan.stretch(Seg::Exprs);
+        let blocks = part.start.div_ceil(TOGETHER * PAGE)..part.end / (TOGETHER * PAGE);
+        let times = [0, OFTEN, 4 * OFTEN, 200 * OFTEN];
+        assert!(blocks.len() >= times.len(), "{part:?}");
+        for (block, opened) in blocks.zip(times) {
+            let first = block * TOGETHER;
+            OPENED.store(opened, Relaxed);
+            assert!(matches!(
+                read(r.memory.base() + first * PAGE),
+                Answer::Ready
+            ));
+            assert!(OPENED.load(Relaxed) > opened, "it's counted");
+            let open = (first..first + TOGETHER).filter(|&page| r.words.is_open(page));
+            assert_eq!(open.count(), at_once(r.ranges, 0, opened), "{opened} times");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     /// Every `each`-th page is read, and then all is made.
