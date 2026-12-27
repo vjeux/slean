@@ -469,6 +469,11 @@ pub fn mk_bvar_ex(i: Nat) -> Expr {
 pub fn mk_fvar_ex(f: FVarId) -> Expr {
     Expr::fvar(f)
 }
+/// `mkMVarEx` (`lean_expr_mk_mvar`).
+#[lean_obj::lean_export("Lean.mkMVarEx", symbol = "lean_expr_mk_mvar")]
+pub fn mk_mvar_ex(m: MVarId) -> Expr {
+    Expr::mvar(m)
+}
 /// `mkSortEx` (`lean_expr_mk_sort`).
 #[lean_obj::lean_export("Lean.mkSortEx", symbol = "lean_expr_mk_sort")]
 pub fn mk_sort_ex(u: Level) -> Expr {

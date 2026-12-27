@@ -11,7 +11,7 @@ use lean_types::lean::declaration::{
     DefinitionSafety, DefinitionVal, DefinitionValApi, InductiveType, InductiveTypeApi,
     InductiveVal, InductiveValApi, OpaqueVal, OpaqueValApi, QuotKind, QuotVal, QuotValApi,
     RecursorRule, RecursorVal, RecursorValApi, ReducibilityHints, ReducibilityHintsApi,
-    ReducibilityHintsView, TheoremValApi,
+    ReducibilityHintsView, TheoremVal, TheoremValApi,
 };
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
@@ -29,6 +29,15 @@ pub fn get_height_ex(h: ReducibilityHints) -> u32 {
         ReducibilityHintsView::Regular { a0 } => a0,
         _ => 0,
     }
+}
+/// `mkReducibilityHintsRegularEx h` (`lean_mk_reducibility_hints_regular`).
+#[lean_obj::lean_export(
+    "Lean.mkReducibilityHintsRegularEx",
+    symbol = "lean_mk_reducibility_hints_regular",
+    boxed
+)]
+pub fn mk_reducibility_hints_regular_ex(h: u32) -> ReducibilityHints {
+    ReducibilityHints::regular(h)
 }
 /// `ReducibilityHints.lt a b`: `abbrev` first, then higher definitions first, `opaque` last.
 #[lean_obj::lean_export("Lean.ReducibilityHints.lt", boxed)]
@@ -90,6 +99,34 @@ pub fn definition_get_safety_ex(v: DefinitionVal) -> DefinitionSafety {
 )]
 pub fn opaque_is_unsafe_ex(v: OpaqueVal) -> bool {
     v.is_unsafe()
+}
+/// `mkAxiomValEx` (`lean_mk_axiom_val`).
+#[lean_obj::lean_export("Lean.mkAxiomValEx", symbol = "lean_mk_axiom_val", boxed)]
+pub fn mk_axiom_val_ex(n: Name, level_params: List<Name>, ty: Expr, is_unsafe: bool) -> AxiomVal {
+    AxiomVal::mk(ConstantVal::mk(n, level_params, ty), is_unsafe)
+}
+/// `mkTheoremValEx` (`lean_mk_theorem_val`).
+#[lean_obj::lean_export("Lean.mkTheoremValEx", symbol = "lean_mk_theorem_val")]
+pub fn mk_theorem_val_ex(
+    n: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    value: Expr,
+    all: List<Name>,
+) -> TheoremVal {
+    TheoremVal::mk(ConstantVal::mk(n, level_params, ty), value, all)
+}
+/// `mkOpaqueValEx` (`lean_mk_opaque_val`).
+#[lean_obj::lean_export("Lean.mkOpaqueValEx", symbol = "lean_mk_opaque_val", boxed)]
+pub fn mk_opaque_val_ex(
+    n: Name,
+    level_params: List<Name>,
+    ty: Expr,
+    value: Expr,
+    is_unsafe: bool,
+    all: List<Name>,
+) -> OpaqueVal {
+    OpaqueVal::mk(ConstantVal::mk(n, level_params, ty), value, is_unsafe, all)
 }
 /// `mkDefinitionValEx` (`lean_mk_definition_val`).
 #[allow(clippy::too_many_arguments)]
@@ -374,6 +411,11 @@ pub fn get_first_minor_idx(v: &RecursorVal) -> Nat {
 #[lean_obj::lean_export("Lean.mkQuotValEx", symbol = "lean_mk_quot_val", boxed, repr(x3 = u8))]
 pub fn mk_quot_val_ex(n: Name, level_params: List<Name>, ty: Expr, kind: QuotKind) -> QuotVal {
     QuotVal::mk(ConstantVal::mk(n, level_params, ty), kind)
+}
+/// `QuotVal.kindEx v` (`lean_quot_val_kind`).
+#[lean_obj::lean_export("Lean.QuotVal.kindEx", symbol = "lean_quot_val_kind", boxed, ret_repr = u8)]
+pub fn quot_kind_ex(v: QuotVal) -> QuotKind {
+    v.kind()
 }
 
 fn constant_val(c: &ConstantInfo) -> &ConstantVal {
