@@ -207,7 +207,8 @@ fn check_infer_type_cache(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
         && !ty.has_mvar()
     {
         let entry = ty.clone();
-        let add = |c: PersistentHashMap<ExprConfigCacheKey, Expr>| c.insert(key, entry);
+        // (It isn't there: nobody asks for `e`'s type on the way to it.)
+        let add = |c: PersistentHashMap<ExprConfigCacheKey, Expr>| c.insert_new(key, entry);
         lean::modify_meta_cache_field(m, lean::CACHE_INFER_TYPE, add);
     }
     Ok(ty)
