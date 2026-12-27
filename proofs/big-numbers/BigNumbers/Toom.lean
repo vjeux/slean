@@ -4589,16 +4589,13 @@ theorem toom53_right : Gives53 (2 ^ 64) (toom53 64) := by
     rw [cv, ← t']
 
 /-- **`mul_mag` is the product,** with `multiply` and Toom and Cook's ways for the longer numbers (in three, four and six pieces, and in four by two,
-three by two, four by three and five by three), for any limits (Toom-4/2's and Toom-3/2's from 7 limbs on, Toom-4/3's from 10), given a transform that
-is. -/
-theorem mulMag_toom_right {θ : Limits} (hk : 2 ≤ θ.karatsuba) (h42' : 7 ≤ θ.toom42) (h32' : 7 ≤ θ.toom32) (h43' : 10 ≤ θ.toom43)
-    (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
+three by two, four by three and five by three), for any limits, Karatsuba's from 10 limbs on, given a transform that is. -/
+theorem mulMag_toom_right {θ : Limits} (hk : 10 ≤ θ.karatsuba) (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
     {transform : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ 64) a → Limbs (2 ^ 64) b → value (2 ^ 64) (transform a b) = value (2 ^ 64) a * value (2 ^ 64) b ∧ Limbs (2 ^ 64) (transform a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ 64) xs) (hy : Limbs (2 ^ 64) ys) :
     let m := mulMag 64 θ takes transform (fun s a b => multiply 64 θ (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) a.length s a b) same xs ys
     value (2 ^ 64) m = value (2 ^ 64) xs * value (2 ^ 64) ys ∧ Limbs (2 ^ 64) m ∧ Normal m :=
-  mulMag_multiply_right (by decide) hk h42' h32' h43' hr toom3_right toom4_right toom6_right toom42_right toom32_right toom43_right
-    toom53_right ht hs hx hy
+  mulMag_multiply_right (by decide) hk hr toom3_right toom4_right toom6_right toom42_right toom32_right toom43_right toom53_right ht hs hx hy
 
 end BigNumbers

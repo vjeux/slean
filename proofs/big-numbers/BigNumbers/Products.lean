@@ -28,8 +28,9 @@ parameter here, `transform`: they're taken for the products.
 | `isSparse` | `engines/slean-base/src/mag/mul.rs` `is_sparse` | `b95be39b` |
 | `rects`, `triangles`, `restPairs`, `squareFours` | `engines/slean-base/src/mag/mul.rs` `square` | `685cf5b2` |
 | `doubled` | `engines/slean-base/src/mag/mul.rs` `doubled` | `c9543fa3` |
-| `timesRow`, `timesLimb` | `engines/slean-base/src/mag/mul.rs` `times_limb` | `6d8e3bf0` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `a249fe5b` |
+| `timesRow`, `timesLimb` | `engines/slean-base/src/mag/mul.rs` `times_limb` | `889ab2ac` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `3ed32542` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_by_length` | `2d12f24b` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `5fa5e7b1` |
 | `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `e9b0a59a` |
 -/
@@ -913,17 +914,17 @@ theorem squareFours_right {w : Nat} (hw : 0 < w) {a : List Nat} (ha : Limbs (2 ^
 /-! ## All of them -/
 
 /-- Where one way takes over from another, and how many limbs of the shorter number a row of the schoolbook takes: they choose among ways that are each
-proved, so any numbers do, but for Karatsuba's from 2 limbs on. -/
+proved, so any numbers do, but for Karatsuba's from 10 limbs on, below which a number has no parts to cut. -/
 structure Limits where
   karatsuba : Nat
   karatsubaSquare : Nat
   toom3 : Nat
   toom3Square : Nat
   toom4 : Nat
-  toom4Square : Nat
   toom6 : Nat
   toom6Square : Nat
   toom42 : Nat
+  toom42Longer : Nat
   toom32 : Nat
   toom43 : Nat
   toom53 : Nat
@@ -972,17 +973,17 @@ theorem timesLimb_right {β y : Nat} (hy : y < β) {xs : List Nat} (hx : Limbs �
   rw [timesLimb, value_append, l]; simp only [value, Nat.mul_zero, Nat.add_zero] at v ⊢; omega
 
 /-- `product_into` and `mul_mag_into`: the longer number first; the transform where it takes over (`takes`, `transform`), and else
-`write_short_product`: a square of up to twelve limbs by hand, a longer number that is mostly zeros by its other limbs, a shorter one of up to eight limbs
-by hand, a number by one limb (`times_limb`), the schoolbook below Karatsuba's limit, a square below its own, and else `longer` (`multiply`), given
-whether both numbers are one. -/
+`write_short_product`: a number by one limb (`times_limb`), and by its length (`write_by_length`) a square of up to twelve limbs by hand, a longer number
+that is mostly zeros by its other limbs, a shorter one of up to eight limbs by hand, the schoolbook below Karatsuba's limit, a square below its own, and
+else `longer` (`multiply`), given whether both numbers are one. -/
 def mulMag (w : Nat) (θ : Limits) (takes : List Nat → List Nat → Bool) (transform : List Nat → List Nat → List Nat)
     (longer : Bool → List Nat → List Nat → List Nat) (same : Bool) (xs ys : List Nat) : List Nat :=
   if xs = [] ∨ ys = [] then [] else
   let (a, b) := if ys.length ≤ xs.length then (xs, ys) else (ys, xs)
   norm (
     if takes a b then transform a b
+    else if b.length = 1 then timesLimb (2 ^ w) (b.headD 0) a
     else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
-    else if b.length = 1 ∧ same = false then timesLimb (2 ^ w) (b.headD 0) a
     else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
     else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
     else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
@@ -1009,8 +1010,8 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
   · rename_i h
     have key : ∀ a b : List Nat, (same = true → a = b) → Limbs (2 ^ w) a → Limbs (2 ^ w) b → a ≠ [] → b ≠ [] → b.length ≤ a.length →
         let r := if takes a b then transform a b
+          else if b.length = 1 then timesLimb (2 ^ w) (b.headD 0) a
           else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
-          else if b.length = 1 ∧ same = false then timesLimb (2 ^ w) (b.headD 0) a
           else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
           else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
           else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
@@ -1024,15 +1025,15 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
       split
       · exact ht a b ha hb
       split
+      · rename_i c
+        obtain ⟨y, rfl⟩ : ∃ y, b = [y] := match b, c with | [y], _ => ⟨y, rfl⟩
+        obtain ⟨v, _, l⟩ := timesLimb_right (Limbs.cons.1 hb).1 ha
+        exact ⟨by show value (2 ^ w) (timesLimb (2 ^ w) y a) = _; rw [v]; simp [value], l⟩
+      split
       · rename_i _ c
         obtain rfl := hs c.1
         obtain ⟨v, _, l⟩ := squareHand_right hw ha pa
         exact ⟨v, l⟩
-      split
-      · rename_i c
-        obtain ⟨y, rfl⟩ : ∃ y, b = [y] := match b, c.1 with | [y], _ => ⟨y, rfl⟩
-        obtain ⟨v, _, l⟩ := timesLimb_right (Limbs.cons.1 hb).1 ha
-        exact ⟨by show value (2 ^ w) (timesLimb (2 ^ w) y a) = _; rw [v]; simp [value], l⟩
       split
       · obtain ⟨v, _, l⟩ := sparse_right h1 ha hb pb
         exact ⟨v, l⟩
