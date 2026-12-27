@@ -377,7 +377,17 @@ pub fn check(
         .collect();
     let (extra, first_too) = extra_copies(&owners, &reach, &is_target, fresh);
     let targets = (!fresh).then_some(&is_target[..]);
-    each_after_what_it_names(&store, &infos, &proof_refs, &owners, &reach, targets)?;
+    // Why the replay has to answer, the first reason. The checks go on all the same: what the kernel refuses is refused.
+    let mut unknown: Option<No> = None;
+    let mut note = |said: Result<(), No>| match said {
+        Err(no @ No::Unknown(_)) => {
+            unknown.get_or_insert(no);
+            Ok(())
+        }
+        said => said,
+    };
+    let in_order = each_after_what_it_names(&store, &infos, &proof_refs, &owners, &reach, targets);
+    note(in_order)?;
     let opaque = Arc::new(opaque);
     let owners = Arc::new(owners);
     let reach = Arc::new(reach);
@@ -420,17 +430,29 @@ pub fn check(
         }))
     });
 
+    // What is checked is added one after the other, so there's an order. Of an import that isn't checked nobody asks for one; nor, with
+    // `fresh`, of a module that has theorems by other proofs than the last ones, which are those that Lean adds
+    // ([`each_after_what_it_names`]): what isn't there yet, the kernel says.
+    let mut others = vec![false; mods.len()];
+    for c in owners.copies.values().filter(|c| fresh && !c.same_proof) {
+        c.at.iter().for_each(|&(m, _)| others[m as usize] = true);
+    }
+    let has_order = |m: u32| (fresh || is_target[m as usize]) && !others[m as usize];
+    let proofs = |m: u32, i: usize, out: &mut FxHashSet<NameId>| {
+        out.extend(
+            proof_refs[m as usize]
+                .get(&(i as u32))
+                .into_iter()
+                .flatten(),
+        );
+    };
+    let unordered = |e| format!("ordering the declarations: {e}");
     let OrderedDecls {
         decls, module_of, ..
-    } = order_decls(&store, &infos, &|m, i, out| {
-        if let Some(rs) = proof_refs[m as usize].get(&(i as u32)) {
-            out.extend(rs.iter().copied());
-        }
-    })
-    .map_err(|e| format!("ordering the declarations: {e}"))?;
+    } = order_decls(&store, &infos, &proofs, &has_order).map_err(unordered)?;
     if !fresh {
-        visibility(&store, &decls, &module_of, &owners, &reach, prelude, None)
-            .map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from)))?;
+        let seen = visibility(&store, &decls, &module_of, &owners, &reach, prelude, None);
+        note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
     }
     let only: Vec<usize> = (0..decls.len())
         .filter(|&k| {
@@ -448,9 +470,11 @@ pub fn check(
                 let m = module_of.get(e.decl).copied();
                 m.map_or_else(String::new, |m| module(m))
             };
-            // (`Replay` passes over what is unsafe or partial)
+            // (`Replay` passes over what is unsafe or partial. And a constant that isn't there yet may come: here each has its
+            // place among those of all modules, where Lean adds what a constant names before it.)
             let refused = |e: &&slean_kernel::CheckError| {
                 e.error.failure() != slean_kernel::Failure::Decline
+                    && e.error.kind() != Some(slean_kernel::Kind::UnknownConstant)
                     && decls.get(e.decl).is_some_and(replayed)
             };
             match (errors.iter().find(refused), errors.first()) {
@@ -508,7 +532,7 @@ pub fn check(
         }
     };
     let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-    rejected(&decls, &module_of, &errors)?;
+    note(rejected(&decls, &module_of, &errors))?;
     drop(decls);
     // Each later pass checks one more copy of some theorems: the copies before it are left out,
     // so that it is the record of its name.
@@ -535,33 +559,29 @@ pub fn check(
             .collect();
         let OrderedDecls {
             decls, module_of, ..
-        } = order_decls(&store, &left, &|m, k, out| {
-            let i = kept[m as usize][k];
-            if let Some(rs) = proof_refs[m as usize].get(&i) {
-                out.extend(rs.iter().copied());
-            }
-        })
-        .map_err(|e| format!("ordering the declarations: {e}"))?;
+        } = order_decls(
+            &store,
+            &left,
+            &|m, k, out| proofs(m, kept[m as usize][k] as usize, out),
+            &has_order,
+        )
+        .map_err(unordered)?;
         let only: Vec<usize> = (0..decls.len())
             .filter(|&k| {
                 matches!(&decls[k], ExportDecl::Constant(c) if drop_before.contains_key(&c.name()))
             })
             .collect();
         if !fresh {
-            visibility(
-                &store,
-                &decls,
-                &module_of,
-                &owners,
-                &reach,
-                prelude,
-                Some(&only),
-            )
-            .map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from)))?;
+            let these = Some(&only[..]);
+            let seen = visibility(&store, &decls, &module_of, &owners, &reach, prelude, these);
+            note(seen.map_err(|(k, n, from)| No::Unknown(unseen(&decls, &module_of, k, n, from))))?;
         }
         records += only.len();
         let errors = check(&decls, only).map_err(|e| format!("the environment: {e}"))?;
-        rejected(&decls, &module_of, &errors)?;
+        note(rejected(&decls, &module_of, &errors))?;
+    }
+    if let Some(no) = unknown {
+        return Err(no);
     }
     let same = owners.copies.values().filter(|c| c.same_proof).count();
     Ok(Checked {
@@ -1319,21 +1339,23 @@ fn each_after_what_it_names(
     let in_order = |these: &[At]| {
         let own: Vec<ConstantInfo> = these.iter().map(|&c| of(c).clone()).collect();
         let mut names = FxHashSet::default();
+        let mut unknown = None;
         for (c, &(m, i)) in own.iter().zip(these) {
-            let unknown =
-                |what: &str| No::Unknown(format!("{} {what}", store.name_to_string(c.name())));
-            if !names.insert(c.name()) {
-                return Err(unknown("is there twice in one module"));
-            }
             let left_out = matches!(c, ConstantInfo::Thm(t) if t.value == ExprId::NONE);
-            if left_out && !proof_refs[m as usize].contains_key(&i) {
-                return Err(unknown("has a proof of which nobody says what it names"));
-            }
+            let what = if !names.insert(c.name()) {
+                "is there twice in one module"
+            } else if left_out && !proof_refs[m as usize].contains_key(&i) {
+                "has a proof of which nobody says what it names"
+            } else {
+                continue;
+            };
+            let what = || No::Unknown(format!("{} {what}", store.name_to_string(c.name())));
+            unknown.get_or_insert_with(what);
         }
         let proofs = |_, k: usize, out: &mut FxHashSet<NameId>| out.extend(proof(these[k]));
-        let ordered = order_decls(store, &[own], &proofs);
         let circle = |e| format!("ordering what a module declares by itself: {e}");
-        ordered.map(|_| ()).map_err(|e| No::from(circle(e)))
+        order_decls(store, &[own], &proofs, &|_| true).map_err(|e| No::from(circle(e)))?;
+        unknown.map_or(Ok(()), Err)
     };
     let Some(is_target) = targets else {
         let last = |n: NameId| match owners.copies.get(&n) {
@@ -1380,7 +1402,14 @@ fn each_after_what_it_names(
         let these = these.filter(|(_, c)| !an_import_has(c.name()));
         in_order(&these.map(|(i, _)| (m, i)).collect::<Vec<_>>())
     });
-    own.into_iter().collect()
+    // (one module's circle before what can't be said of another)
+    let why = own.into_iter().filter_map(Result::err);
+    let (unknown, circles): (Vec<No>, Vec<No>) = why.partition(|no| matches!(no, No::Unknown(_)));
+    circles
+        .into_iter()
+        .chain(unknown)
+        .next()
+        .map_or(Ok(()), Err)
 }
 
 /// Adds the constants `e` names to `out` (a projection names its structure; `visited` is

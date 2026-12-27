@@ -294,11 +294,13 @@ pub struct OrderedDecls {
 /// order, each module's records depth-first by references. The constants' terms are in
 /// `store`, except a theorem value that is `ExprId::NONE` (a proof left in its `.olean` file,
 /// spec 014 FR26): `outside_refs(m, i, out)` adds to `out` the constants the terms of
-/// constant `i` of module `m` that are not in `store` refer to.
+/// constant `i` of module `m` that are not in `store` refer to. Records that lead to one another are an error where
+/// `has_order` says of their module that there's an order; elsewhere they come as they are met.
 pub fn order_decls(
     store: &Frozen,
     infos: &[Vec<decl::ConstantInfo>],
     outside_refs: &(dyn Fn(u32, usize, &mut FxHashSet<NameId>) + Sync),
+    has_order: &(dyn Fn(u32) -> bool + Sync),
 ) -> Result<OrderedDecls> {
     // The first occurrence of each name wins, as in Lean (a later copy may only replace it if
     // it subsumes it, and then the two have alpha-equivalent types).
@@ -550,7 +552,7 @@ pub fn order_decls(
                                 state[d] = 1;
                                 stack.push((d, 0));
                             }
-                            1 => {
+                            1 if has_order(mi) => {
                                 return Err(corrupt(format!(
                                     "reference cycle through {}",
                                     store.name_to_string(kernel[units[d].members[0]].name())
@@ -643,7 +645,7 @@ mod tests {
         let store = store.freeze();
         let said = |cs: [&decl::ConstantInfo; 2]| {
             let module = vec![cs.map(Clone::clone).to_vec()];
-            match order_decls(&store, &module, &|_, _, _| {}) {
+            match order_decls(&store, &module, &|_, _, _| {}, &|_| true) {
                 Ok(_) => "right".to_string(),
                 Err(e) => e.to_string(),
             }
@@ -683,7 +685,7 @@ mod tests {
         let store = store.freeze();
         let is_right = |safety| {
             let module = [vec![defn(d, is_p, safety), defn(p, is_d, safety)]];
-            order_decls(&store, &module, &|_, _, _| {}).is_ok()
+            order_decls(&store, &module, &|_, _, _| {}, &|_| true).is_ok()
         };
         assert!(!is_right(decl::DefinitionSafety::Safe));
         assert!(is_right(decl::DefinitionSafety::Unsafe));

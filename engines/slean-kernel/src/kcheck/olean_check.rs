@@ -59,12 +59,12 @@ fn closure_decls(
         proofs,
         proof_refs,
     } = closure_infos_lazy(closure).map_err(|e| e.to_string())?;
-    let ordered = order_decls(&store, &infos, &|m, i, out| {
+    let named = |m: u32, i: usize, out: &mut slean_base::hash::table::FxHashSet<_>| {
         if let Some(rs) = proof_refs[m as usize].get(&(i as u32)) {
             out.extend(rs.iter().copied());
         }
-    })
-    .map_err(|e| e.to_string())?;
+    };
+    let ordered = order_decls(&store, &infos, &named, &|_| true).map_err(|e| e.to_string())?;
     let mut at = slean_base::hash::table::FxHashMap::default();
     for (m, ps) in proofs.iter().enumerate() {
         for &(i, p) in ps {
@@ -518,7 +518,8 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
         decls,
         module_of,
         duplicates,
-    } = slean_olean::decls::order_decls(&store, &infos, &|_, _, _| {}).map_err(|x| e(&x))?;
+    } = slean_olean::decls::order_decls(&store, &infos, &|_, _, _| {}, &|_| true)
+        .map_err(|x| e(&x))?;
     let module_names = order
         .iter()
         .map(|&m| store.kept_name(slean_term::NameId(names[m])))

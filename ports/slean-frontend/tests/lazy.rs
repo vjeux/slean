@@ -360,6 +360,8 @@ run_cmd Elab.Command.liftCoreM do
 /// A small library that official Lean wrote in the test's run by [`MAKE`] and a program's end: as `.olean` files, each module in a
 /// pack of its own, as slean's builds hold them, and all in one pack with what they import.
 struct Made {
+    /// What's held in each of the three ways: of another module "refused" would only say that it isn't found.
+    modules: Vec<String>,
     stock: PathBuf,
     dir: PathBuf,
     held: [Vec<PathBuf>; 3],
@@ -378,7 +380,12 @@ impl Made {
             vec![own.clone(), lib.clone()],
             vec![one.clone()],
         ];
-        let made = Made { stock, dir, held };
+        let made = Made {
+            modules: modules.iter().map(|m| m.to_string()).collect(),
+            stock,
+            dir,
+            held,
+        };
         std::fs::write(made.dir.join("Make.lean"), [MAKE, program].concat()).expect("the program");
         let (right, said) = made.official("lean", &["Make.lean"]);
         assert!(right, "{said}");
@@ -416,31 +423,42 @@ impl Made {
         (out.status.success(), said)
     }
 
-    /// Whether slean's fast check accepts `targets`, however the library is held.
-    fn accepts(&self, targets: &[&str], fresh: bool) -> bool {
+    /// What slean's fast check says of `targets`, by the three ways to hold the library; `None`: it leaves the answer to the replay (of what
+    /// a pack holds it looks at every constant, of what's in files at those that a check names).
+    fn says(&self, targets: &[&str], fresh: bool) -> [Option<bool>; 3] {
+        use slean_frontend::leanchecker::fast::{No, check};
+        for m in targets {
+            assert!(self.modules.iter().any(|x| x == m), "{m} isn't held");
+        }
         let names: Vec<Name> = targets.iter().map(Made::name).collect();
-        let check = slean_frontend::leanchecker::fast::check;
         let said = self.held.each_ref().map(|at| check(at, &names, fresh, 4));
-        let yes = said.each_ref().map(Result::is_ok);
-        assert!(
-            yes == [true; 3] || yes == [false; 3],
-            "{targets:?}: {said:?}"
-        );
-        yes[0]
+        let why = said.each_ref().map(|said| said.as_ref().err());
+        // (shown where the test fails)
+        println!("{targets:?}, fresh {fresh}: {why:?}");
+        said.map(|said| match said {
+            Ok(_) => Some(true),
+            Err(No::Unknown(_)) => None,
+            Err(_) => Some(false),
+        })
     }
 
-    /// Which of `modules` official `leanchecker` refuses by themselves, and which with `--fresh`. slean accepts exactly the others.
-    fn refused<'m>(&self, modules: &[&'m str]) -> [Vec<&'m str>; 2] {
-        [false, true].map(|fresh| {
-            let mut wrong = modules.to_vec();
-            wrong.retain(|m| {
-                let args = [&["--fresh"][..usize::from(fresh)], &[*m]].concat();
-                let right = self.official("leanchecker", &args).0;
-                assert_eq!(self.accepts(&[m], fresh), right, "{args:?}");
-                !right
-            });
-            wrong
-        })
+    /// Whether official Lean accepts each of `modules` by itself (with `--fresh`, with all that it imports): those that it refuses, and
+    /// those of which slean's fast check leaves the answer to the replay, in one of the ways. Of the others it says the same.
+    fn refused<'m>(&self, modules: &[&'m str], fresh: bool) -> [Vec<&'m str>; 2] {
+        let [mut wrong, mut left] = [Vec::new(), Vec::new()];
+        for &m in modules {
+            let args = [&["--fresh"][..usize::from(fresh)], &[m]].concat();
+            let right = self.official("leanchecker", &args).0;
+            let said = self.says(&[m], fresh);
+            let agrees = |yes: &Option<bool>| yes.is_none_or(|yes| yes == right);
+            assert!(
+                said.iter().all(agrees),
+                "{args:?}: {said:?}, and official Lean {right}"
+            );
+            wrong.extend((!right).then_some(m));
+            left.extend(said.contains(&None).then_some(m));
+        }
+        [wrong, left]
     }
 }
 
@@ -475,6 +493,47 @@ const CIRCLES: &str = r#"
   -- `--fresh` it's the last copy, and rests on itself)
   make `T1 [] [thm `p sorry_, thm `r (c `p), thm `q (c `r)]
   make `T2 [`R1] [thm `p (c `s), thm `s (c `p)]
+  -- one in a module that isn't checked, whose theorems a module over it has, too
+  make `N0 [] [thm `a (c `b), thm `b (c `a)]
+  make `N2 [`N0] [thm `a sorry_, thm `b sorry_]
+  -- a theorem by another one that no import has: that comes later, from a module beside it
+  make `X1 [] [thm `a (c `b)]
+  make `X2 [] [thm `b sorry_]
+  make `X3 [`X1, `X2] [thm `bad (c `a)]
+  -- a theorem by another proof than another module's, which is wrong
+  make `W1 [] [thm `w sorry_]
+  make `W2 [] [thm `w (c ``Nat.zero)]
+  -- a circle of definitions in a module of whose theorems another one has the last copies, none of which leads to the circle; and one in a
+  -- module that isn't checked
+  let nat (n : Name) (value : Expr) : ConstantInfo :=
+    .defnInfo { name := n, levelParams := [], type := c ``Nat, value, hints := .regular 1, safety := .safe, all := [n] }
+  make `K1 [] [thm `p sorry_, nat `f (c `g), nat `g (c `f)]
+  make `K2 [] [thm `p (mkApp (.lam `x (c ``False) (.bvar 0) .default) sorry_)]
+  make `K3 [`K1, `K2] [thm `bad (c `p)]
+  make `K4 [`K1] [thm `t (mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) (c `f)) (mkApp3 (mkConst ``Eq [1]) (c ``Nat) (c `f) (c `f))]
+  -- a type that isn't described as its constructor makes it: official Lean's `leanchecker` doesn't see it (lean4 #16730)
+  let family : InductiveVal :=
+    { name := `P, levelParams := [], type := .forallE `b (c ``Bool) (mkSort 1) .default, numParams := 1, numIndices := 0,
+      all := [`P], ctors := [`P.mk], numNested := 0, isRec := false, isUnsafe := false, isReflexive := false }
+  let mk : Constructor := { name := `P.mk, type := .forallE `b (c ``Bool) (mkApp (c `P) (c ``Bool.true)) .default }
+  let made : Declaration := .inductDecl [] 0 [{ name := `P, type := family.type, ctors := [mk] }] false
+  make `Forge [] [.inductInfo family] [made]
+  make `Forge0 [`N0] [.inductInfo family] [made]
+  -- a recursor that says it's unsafe: the replay passes over it, ours as official Lean's
+  let type_ : Declaration := .inductDecl [] 0 [{ name := `U, type := mkSort 1, ctors := [{ name := `U.mk, type := c `U }] }] false
+  let over ← importModules #[{ module := `Init.Prelude }] {}
+  let some (.recInfo r) := (← ofExceptKernelException (over.toKernelEnv.addDecl {} type_)).find? `U.rec | throwError "no U.rec"
+  make `Un [] [.recInfo { r with isUnsafe := true }] [type_]
+  -- a name that's two things: no environment holds both
+  let one (n : Nat) : Declaration :=
+    .defnDecl { name := `one, levelParams := [], type := c ``Nat, value := mkRawNatLit n, hints := .opaque, safety := .safe }
+  make `A1 [] [] [one 1]
+  make `A2 [] [] [one 2]
+  -- a module that has one theorem twice, as only somebody who writes a file by hand makes it: Lean goes by the last one
+  make `Dup [] [thm `w sorry_]
+  let (data, _) ← readModuleData "Dup.olean"
+  saveModuleData "Dup.olean" `Dup
+    { data with constNames := data.constNames ++ data.constNames, constants := data.constants ++ data.constants }
 "#;
 
 /// spec 014 FR16: no proof rests on itself by way of another module's copy, whether the modules are held in `.olean` files, each
@@ -485,27 +544,42 @@ const CIRCLES: &str = r#"
 #[test]
 fn no_proof_rests_on_itself_by_another_modules_copy() {
     let all = [
-        "R1", "R2", "R3", "Q2", "S1", "S2", "D2", "D3", "M0", "M1", "M2", "M3", "T1", "T2",
+        "R1", "R2", "R3", "Q2", "S1", "S2", "D2", "D3", "M0", "M1", "M2", "M3", "T1", "T2", "N0",
+        "N2", "X1", "X2", "X3", "K1", "K2", "K3", "K4",
     ];
-    let Some(made) = Made::by(CIRCLES, &all) else {
+    let others = ["W1", "W2", "Forge", "Forge0", "Un", "A1", "A2", "Dup"];
+    let Some(made) = Made::by(CIRCLES, &[&all[..], &others].concat()) else {
         return;
     };
-    let accepts = |targets: &[&str]| made.accepts(targets, false);
     // Each by itself, and with all that it imports.
-    let wrong = made.refused(&all);
-    let alone = ["R2", "Q2", "S2", "D2"];
-    assert_eq!(wrong[0], alone, "what official Lean refuses");
-    let with_all = ["R2", "R3", "Q2", "S2", "D2", "D3", "M3", "T2"];
-    assert_eq!(wrong[1], with_all, "what it refuses with `--fresh`");
-    // Several at once, in any order: official Lean checks each by itself.
-    let right = |targets: &[&str]| !targets.iter().any(|m| wrong[0].contains(m));
-    let sets: [&[&str]; 6] = [
+    let [wrong, left] = made.refused(&all, false);
+    assert_eq!(wrong, ["R2", "Q2", "S2", "D2", "N0", "X1", "K1"]);
+    assert_eq!(left, ["X1", "X3"]);
+    let [with_all, left] = made.refused(&all, true);
+    assert_eq!(
+        with_all,
+        [
+            "R2", "R3", "Q2", "S2", "D2", "D3", "M3", "T2", "N0", "X1", "K1", "K3", "K4"
+        ]
+    );
+    // (of `K1`'s circle the kernel says that a constant isn't there yet, as the replay does)
+    assert_eq!(left, ["N2", "X1", "X3", "K3"]);
+    // Several at once, in any order: official Lean checks each by itself. Whether it's right.
+    let ask = |targets: &[&str]| {
+        let right = !targets.iter().any(|m| wrong.contains(m));
+        let said = made.says(targets, false);
+        let agrees = |yes: &Option<bool>| yes.is_none_or(|yes| yes == right);
+        assert!(said.iter().all(agrees), "{targets:?}: {said:?}");
+        right
+    };
+    let sets: [&[&str]; 7] = [
         &["R1", "R2"],
         &["R1", "R2", "R3"],
         &["R1", "Q2"],
         &["S1", "S2"],
         &["R1", "D2", "D3"],
         &["R1", "T1", "T2"],
+        &["M0", "M1", "M2", "M3"],
     ];
     for set in sets {
         for by in 0..set.len() {
@@ -513,21 +587,51 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
             some.rotate_left(by);
             for _ in 0..2 {
                 some.reverse();
-                assert_eq!(accepts(&some), right(&some), "{some:?}");
+                ask(&some);
             }
         }
     }
     let mut random = slean_base::random::Random::new(16);
     let mut refused = 0;
     for _ in 0..80 {
-        let mut some: Vec<&str> = all.into_iter().filter(|_| random.chance(1, 3)).collect();
+        let mut some: Vec<&str> = all.into_iter().filter(|_| random.chance(1, 4)).collect();
         random.shuffle(&mut some);
-        if !some.is_empty() && !right(&some) {
-            refused += 1;
-            assert!(!accepts(&some), "{some:?}");
+        if !some.is_empty() {
+            refused += usize::from(!ask(&some));
         }
     }
-    assert!(refused > 40, "{refused} of 80 have a wrong one");
+    // What the kernel itself refuses is refused, whatever else in the run it can't say; and official Lean isn't asked.
+    for (forged, others) in [
+        ("Forge", &["M0", "M1", "M2", "M3"][..]),
+        ("Forge", &["X1"]),
+        ("Forge", &["N2"]),
+        ("Forge0", &["M0", "M1", "M2", "M3"]),
+        ("Forge0", &[]),
+        ("Un", &["X1"]),
+        // (`W1` before it, it's the second copy, looked at in a pass of its own)
+        ("W2", &["W1", "X1"]),
+        ("Forge", &["Dup"]),
+        ("R2", &["Dup"]),
+    ] {
+        let mut some: Vec<&str> = others.to_vec();
+        some.push(forged);
+        for _ in 0..some.len() {
+            some.rotate_left(1);
+            for _ in 0..2 {
+                some.reverse();
+                assert_eq!(made.says(&some, false), [Some(false); 3], "{some:?}");
+            }
+        }
+    }
+    // (Of a name that's two things there's no one environment to check in: that run is the replay's before any check. A module's own file that has a
+    // name twice is refused for that.)
+    assert_eq!(made.says(&["A1", "A2"], false), [None; 3]);
+    assert_eq!(made.says(&["Forge", "A1", "A2"], false), [None; 3]);
+    assert_eq!(made.says(&["Dup"], false), [Some(false), None, None]);
+    assert!(
+        refused > 40 && refused < 75,
+        "{refused} of 80 have a wrong one"
+    );
 }
 
 /// A program's end ([`MAKE`]): `E1` says that its type `I` has a constructor `I.c`, and has none; `E2`, which is right, has an `I.c`, of
@@ -553,9 +657,10 @@ fn a_type_has_no_constructor_that_its_module_lacks() {
     let Some(made) = Made::by(FORGED, &modules) else {
         return;
     };
-    let wrong = made.refused(&modules);
-    assert_eq!(wrong[0], ["E1", "U1"], "what official Lean refuses");
+    let [wrong, _] = made.refused(&modules, false);
+    assert_eq!(wrong, ["E1", "U1"], "what official Lean refuses");
     for company in [["U1", "U2"], ["U2", "U1"], ["U1", "E2"], ["E2", "U1"]] {
-        assert!(!made.accepts(&company, false), "{company:?}");
+        let said = made.says(&company, false);
+        assert!(!said.contains(&Some(true)), "{company:?}: {said:?}");
     }
 }
