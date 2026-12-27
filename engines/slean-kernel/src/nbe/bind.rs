@@ -1,6 +1,6 @@
 //! The type of a lambda or a `let`, as Lean's kernel keeps it: inferred once, under a new free
-//! variable for each binder, and bound again (`mk_pi(fvars, r)`, type_checker.cpp, v4.36.0, lines
-//! 142 and 228). An argument, or the variable of a comparison, is then put in its place, as Lean's
+//! variable for each binder, and bound again (`mk_pi(fvars, r)`, type_checker.cpp, v4.38.0, lines
+//! 145 and 233). An argument, or the variable of a comparison, is then put in its place, as Lean's
 //! `instantiate` does (spec 014 FR86): the body's type is never inferred again.
 
 use slean_base::hash::table::{FxHashMap, FxHashSet};
@@ -80,6 +80,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// binders' variables `xs`, the placeholder for one its body does not read, and domains `ds`),
     /// whose innermost body has type `t` under them.
     pub(super) fn bind_pi(&mut self, chain: &[(ExprId, V, V)], t: V) -> R<V> {
+        self.bind_all(Tag::PiTyped, chain, t)
+    }
+
+    /// The lambda `fun (x₁ : d₁) … (xₙ : dₙ) => t` of a chain of binders as in [`Vk::bind_pi`].
+    pub(super) fn bind_lam(&mut self, chain: &[(ExprId, V, V)], t: V) -> R<V> {
+        self.bind_all(Tag::Expansion, chain, t)
+    }
+
+    fn bind_all(&mut self, kind: Tag, chain: &[(ExprId, V, V)], t: V) -> R<V> {
         let unread = self.w.unread;
         let first = chain.iter().map(|c| c.1).find(|&x| x != unread);
         let mut named = Named::from(first.unwrap_or(V::NONE));
@@ -96,7 +105,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             };
             self.name_vars(d, &mut named)?;
             let open = named.older || !named.vars.is_empty();
-            ty = self.intern(Node::new(Tag::PiTyped, open, e.0, x.0, ty.0, d.0));
+            ty = self.intern(Node::new(kind, open, e.0, x.0, ty.0, d.0));
         }
         Ok(ty)
     }
@@ -162,7 +171,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.name_vars(d.val, named)?;
                 self.name_vars_under(V::of_field(n.b), V::of_field(n.c), named)?;
             }
-            Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::Const | Tag::Unread => {}
+            Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::Bytes | Tag::Const => {}
+            Tag::Unread => {}
         }
         Ok(())
     }
@@ -291,19 +301,22 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.intern(Node::new(Tag::LetTyped, open, n.a, x.0, t.0, 0))
             }
             Tag::FVar | Tag::Sort | Tag::Nat | Tag::NatBig => v,
-            Tag::Str | Tag::Const | Tag::Unread => v,
+            Tag::Str | Tag::Bytes | Tag::Const | Tag::Unread => v,
         };
         b.done.insert(v, r);
         Ok(r)
     }
 
-    /// Lean's `cheap_beta_reduce` (instantiate.cpp, lines 195 to 214): an application of a lambda whose
+    /// Lean's `cheap_beta_reduce` (instantiate.cpp, v4.38.0, lines 190 to 211): an application of a lambda whose
     /// body, past the binders the arguments fill, is one of their variables or names none of them.
     fn cheap_beta(&mut self, v: V) -> R<V> {
         if self.tag(v) != Tag::App {
             return Ok(v);
         }
         let n = self.node(self.head(v).0);
+        if n.tag == Tag::Expansion {
+            return self.cheap_beta_expansion(v, V::of_field(n.b), V::of_field(n.c));
+        }
         if n.tag != Tag::Lam {
             return Ok(v);
         }
@@ -332,6 +345,35 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Some(f) => self.mk_apps(f, args.get(i..).unwrap_or_default()),
             None => v,
         })
+    }
+
+    /// [`Vk::cheap_beta`] of the application `v` of a [`Tag::Expansion`], whose variable is `x` and `t` under it.
+    #[cold]
+    fn cheap_beta_expansion(&mut self, v: V, x: V, t: V) -> R<V> {
+        let args = self.args(v);
+        let mut bound: SmallVec<[V; 8]> = SmallVec::new();
+        bound.push(x);
+        let mut t = t;
+        while bound.len() < args.len() && self.tag(t) == Tag::Expansion {
+            let n = self.node(t);
+            bound.push(V::of_field(n.b));
+            t = V::of_field(n.c);
+        }
+        let rest = args.get(bound.len()..).unwrap_or_default();
+        if let Some(i) = bound.iter().position(|&x| x == t) {
+            return Ok(match args.get(i) {
+                Some(&a) => self.mk_apps(a, rest),
+                None => v,
+            });
+        }
+        let mut named: SmallVec<[V; 8]> = bound.iter().copied().filter(|x| !x.is_none()).collect();
+        // (the oldest first)
+        // order: two equal ones are one value
+        named.sort_unstable_by_key(|x| x.0);
+        if self.names_any(t, &named)? {
+            return Ok(v);
+        }
+        Ok(self.mk_apps(t, rest))
     }
 
     /// The type of a function's expansion `fun x => s x` ([`Tag::Expansion`]), as the lambda it is.

@@ -75,6 +75,8 @@ pub enum EncNode {
     },
     Array(Vec<Child<Hid>>),
     String(Box<str>),
+    /// A `ByteArray`.
+    Bytes(Box<[u8]>),
     Mpz(bool, Vec<u64>),
 }
 
@@ -377,6 +379,13 @@ impl<'t, T: TermRows> Encoder<'t, T> {
                 let cs = self.str_id(s)?;
                 (9, vec![self.ctor(1, vec![cs], vec![])], d, None)
             }
+            ExprView::Bytes(digits) => {
+                let bytes = slean_term::bytes_of_hex(self.t.read_str(digits)?);
+                let bytes = bytes.ok_or_else(|| corrupt("a byte array literal's digits"))?;
+                let d = term_data::expr_lit(slean_base::hash::string_hash(&bytes));
+                let bytes = self.push(EncNode::Bytes(bytes.into()));
+                (9, vec![self.ctor(2, vec![bytes], vec![])], d, None)
+            }
             ExprView::MData(m, b) => {
                 let cm = self.mdata(m)?;
                 let (cb, db) = kid(self, b);
@@ -591,7 +600,7 @@ impl<'t, T: TermRows> Encoder<'t, T> {
                 num_nested,
                 is_rec,
                 is_unsafe,
-                is_reflexive,
+                flags,
             }) => {
                 let c = self.constant_val(cv)?;
                 let np = self.nat_small(*num_params);
@@ -604,7 +613,10 @@ impl<'t, T: TermRows> Encoder<'t, T> {
                     self.ctor(
                         0,
                         vec![c, np, ni, a, cs, nn],
-                        vec![*is_rec as u8, *is_unsafe as u8, *is_reflexive as u8],
+                        ([*is_rec, *is_unsafe].into_iter())
+                            .chain(flags.all())
+                            .map(u8::from)
+                            .collect(),
                     ),
                 )
             }
@@ -727,6 +739,7 @@ impl<T: TermRows> ObjGraph for HybridGraph<'_, T> {
                 },
                 EncNode::Array(cs) => Node::Array(cs.clone()),
                 EncNode::String(s) => Node::String(s.as_bytes(), s.chars().count() as u64),
+                EncNode::Bytes(b) => Node::ScalarArray(1, b),
                 EncNode::Mpz(neg, limbs) => Node::Mpz(*neg, limbs.clone()),
             }),
         }

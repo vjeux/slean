@@ -1,5 +1,5 @@
 //! Type inference: the types of terms (in an environment of values) and of values, as
-//! values. Follows Lean 4's `infer_type_core` (lean4 `src/kernel/type_checker.cpp`, v4.36.0).
+//! values. Follows Lean 4's `infer_type_core` (lean4 `src/kernel/type_checker.cpp`, v4.38.0).
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -7,7 +7,8 @@ use slean_term::*;
 use super::eval::Reads;
 use super::value::*;
 use super::{Stranger, Vk};
-use crate::error::{Detail, Kind, R, reject};
+use crate::builtins::Held;
+use crate::error::{Detail, Kind, R, decline, reject};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// A use of constant `c` at levels `ls` in a term: declared before the declaration, with
@@ -58,26 +59,29 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(())
     }
 
-    /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
+    /// The type `c` of a literal, `Nat`, `String` or `ByteArray` (spec 014 FR20): a use of that constant as one
     /// written ([`Vk::const_use`]), which must be the built-in.
-    pub(super) fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<V> {
-        let c = if nat {
-            self.names.nat
-        } else {
-            self.names.string
-        };
-        self.const_use(c, LevelsId::EMPTY, infer_only)?;
+    pub(super) fn lit_type(&mut self, c: NameId) -> R<V> {
+        self.const_use(c, LevelsId::EMPTY, false)?;
         let b = self.builtins();
-        // spec 014 FR64: an export's string literal needs Lean's `String`; the kernel on `addDecl`
-        // types literals by `String`'s name, as Lean's kernel does.
-        let string = if L::LOADS { b.string } else { b.string_literal };
-        if !(if nat { b.nat } else { string }) {
-            return reject(format!(
+        let held = if c == self.names.nat {
+            if b.nat { Held::Leans } else { Held::No }
+        } else if c == self.names.string {
+            b.string_literal
+        } else {
+            b.byte_array_literal
+        };
+        match held {
+            Held::Leans => Ok(self.mk_const(c, LevelsId::EMPTY)),
+            Held::No => reject(format!(
                 "'{}' is not the built-in type a literal needs",
-                if nat { "Nat" } else { "String" }
-            ));
+                self.name_str(c)
+            )),
+            Held::Unknown => decline(format!(
+                "a literal of '{}', whose definition is that of no Lean version this kernel knows",
+                self.name_str(c)
+            )),
         }
-        Ok(if nat { self.w.nat } else { self.w.string })
     }
 
     /// The type of constant `c` at levels `ls`.
@@ -142,9 +146,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.guard()?;
         self.refuse_loose(v)?;
-        let t = self.with_kept_answer(|k| k.nested(|k| k.type_of_miss(v)))?;
-        let kept = self.keep(self.memo(k).ty, t)?;
-        self.memo_mut(k).ty = kept;
+        let t = self.nested(|k| k.type_of_miss(v))?;
+        // What's there stays, as in Lean's (`insert`).
+        if self.memo(k).ty.is_none() {
+            self.memo_mut(k).ty = t;
+        }
         Ok(t)
     }
 
@@ -158,6 +164,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Nat | Tag::NatBig => self.w.nat,
             Tag::Str => self.w.string,
+            Tag::Bytes => self.w.byte_array,
             Tag::Pi | Tag::PiTyped => self.pi_type(v, true)?,
             Tag::Lam => self.lambda_type(v, true)?,
             Tag::Expansion => self.expansion_type(v, true)?,
@@ -237,7 +244,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The type of the projection `v`, whose structure has type `xt` (Lean's `infer_proj`).
-    #[allow(clippy::indexing_slicing)] // one constructor, checked above
     pub(super) fn proj_type(&mut self, v: V, xt: V) -> R<V> {
         let n = self.node(v);
         let (s, idx, x) = (NameId(n.a), n.b, V::of_field(n.c));
@@ -251,13 +257,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let ConstantInfo::Induct(i_val) = self.get(i_name)? else {
             return self.invalid_proj(v);
         };
-        if i_val.ctors.len() != 1
-            || nargs as usize != i_val.num_params as usize + i_val.num_indices as usize
-        {
+        // (a type marked so has one constructor and no indices, `init_projs_eta`)
+        let &[ctor] = &i_val.ctors[..] else {
+            return self.invalid_proj(v);
+        };
+        if !i_val.flags.projections || nargs != i_val.num_params {
             return self.invalid_proj(v);
         }
         let nparams = i_val.num_params as usize;
-        let ctor = i_val.ctors[0];
         let args = self.args(ty);
         let mut r = self.const_type(ctor, i_levels)?;
         for &a in args.iter().take(nparams) {
@@ -267,17 +274,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             r = self.inst(r, a)?;
         }
-        let is_prop_type = self.is_prop(ty)?;
         for k in 0..idx {
             r = self.whnf(r)?;
             if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
                 return self.invalid_proj(v);
             }
             if self.uses_arg(r) {
-                let d = V::of_field(self.node(r).d);
-                if is_prop_type && !self.is_prop(d)? {
-                    return self.invalid_proj(v);
-                }
                 // As it is written, not the field it may reduce to: Lean's `mk_proj`.
                 let p = self.mk_proj(i_name, k, x);
                 r = self.inst(r, p)?;
@@ -289,11 +291,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
             return self.invalid_proj(v);
         }
-        let d = V::of_field(self.node(r).d);
-        if is_prop_type && !self.is_prop(d)? {
-            return self.invalid_proj(v);
-        }
-        Ok(d)
+        Ok(V::of_field(self.node(r).d))
     }
 
     /// The type of the local `v`: Lean's `infer_fvar`, and its refusal of a metavariable (spec 014

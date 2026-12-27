@@ -1,4 +1,4 @@
-//! `slean-kcheck FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only] [--digest]`
+//! `slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only] [--digest]`
 //! (and `slean-kcheck --olean ...`): the Lean Kernel Arena's checker, the export reader and the
 //! evaluation-based kernel and nothing else, by the functions `leanchecker --from-export` runs
 //! ([`slean_kernel::kcheck::read_export`], [`slean_kernel::kcheck::check_export`]). It links none

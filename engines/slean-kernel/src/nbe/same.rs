@@ -244,11 +244,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         n
     }
 
-    /// The hash of the term `v` stands for.
-    pub(super) fn term_hash(&mut self, v: V) -> R<u64> {
-        self.hash_value(v, &mut Binders::default(), 0)
-    }
-
     /// The hash of the term `v` stands for, under `depth` binders, those of `b` among them.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn hash_value(&mut self, v: V, b: &mut Binders, depth: u32) -> R<u64> {
@@ -264,6 +259,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 return Ok(leaf(NAT, h, 1));
             }
             Tag::Str => return Ok(leaf(STR, na, 0)),
+            Tag::Bytes => return Ok(leaf(STR, na, 1)),
             Tag::FVar => {
                 return Ok(match b.vars.iter().rev().find(|&&(x, ..)| x == v) {
                     Some(&(_, outside, _)) => leaf(BVAR, u64::from(depth - 1 - outside), 0),
@@ -557,6 +553,7 @@ enum Leaf {
     Nat(u64),
     NatBig(u32),
     Str(u32),
+    Bytes(u32),
 }
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -789,6 +786,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     }
                     Tag::NatBig => return Ok(View::Leaf(Leaf::NatBig(n.a))),
                     Tag::Str => return Ok(View::Leaf(Leaf::Str(n.a))),
+                    Tag::Bytes => return Ok(View::Leaf(Leaf::Bytes(n.a))),
                     Tag::Unread => return Self::no_term(),
                     Tag::Proj => return Ok(View::Proj(NameId(n.a), n.b, part(n.c))),
                     Tag::MData => return Ok(View::Data(MDataId(n.a), part(n.c))),
@@ -1685,6 +1683,9 @@ mod tests {
             .collect();
         let ([s, t], [x, y], d) = ([f, c], [open[0][0], open[1][0]], BinderInfo::Default);
         let (data, text) = (metadata(b), ["a", "b"].map(|s| b.mk_str_lit(s)));
+        let bytes = [&b""[..], b"a"].map(|of| b.mk_bytes_lit(of));
+        // (a text and the bytes that its table has at the same place)
+        let alike = [b.mk_str_lit("61"), b.mk_bytes_lit(b"a")];
         let pairs = [
             [0, 1].map(|i| b.mk_proj(s, i, x)),
             [s, t].map(|s| b.mk_proj(s, 0, x)),
@@ -1698,6 +1699,8 @@ mod tests {
             [7, 8].map(|k| b.mk_nat_small(k)),
             [1, 2].map(|k| b.mk_nat_lit(&big(k))),
             text,
+            bytes,
+            alike,
         ];
         // (under a binder: elsewhere an application's key is that of its parts' keys, and nothing is compared)
         let mut under = |e| {
@@ -1717,6 +1720,7 @@ mod tests {
                 b.mk_nat_lit(&big(1)),
                 b.mk_nat_lit(&big(2)),
                 b.mk_str_lit("a text"),
+                b.mk_bytes_lit(&[0, 255]),
             ],
             open,
             pairs: pairs.to_vec(),
@@ -1778,6 +1782,7 @@ mod tests {
                     match n.tag {
                         Tag::Nat => format!("nat {}", u64::from(n.a) | u64::from(n.b) << 32),
                         Tag::NatBig => format!("big {}", n.a),
+                        Tag::Bytes => format!("bytes {}", n.a),
                         _ => format!("str {}", n.a),
                     }
                 }
@@ -1831,6 +1836,7 @@ mod tests {
                 Tag::Nat => format!("nat {}", u64::from(a) | u64::from(b) << 32),
                 Tag::NatBig => format!("big {a}"),
                 Tag::Str => format!("str {a}"),
+                Tag::Bytes => format!("bytes {a}"),
                 Tag::FVar => format!("fvar {a}"),
                 Tag::Unread => "unread".to_string(),
                 Tag::App => {

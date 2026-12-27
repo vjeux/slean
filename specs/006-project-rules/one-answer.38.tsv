@@ -1,5 +1,6 @@
-# spec 006 FR18: what this branch, for Lean 4.37.0, has beyond one-answer.tsv, which is main's: the rules of its own
+# spec 006 FR18: what this branch, for Lean 4.38.0-rc1, has beyond one-answer.tsv, which is main's: the rules of its own
 # version. A number only falls: `cargo xtask one-answer --lower` takes out what is gone.
+name-of-text	engines/slean-olean/src/ndjson/read.rs	1
 utf16-column	engines/slean-rt-core/src/process.rs	1
 number-cut	ports/slean-init/src/sat/lean_std/tactic/bv_decide/epr/bit_vec.rs	1
 number-cut	ports/slean-lean/src/data/data/html.rs	2

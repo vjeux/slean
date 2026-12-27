@@ -61,6 +61,9 @@ pub struct ExportError {
     pub line: Option<u64>,
     /// What went wrong.
     pub msg: String,
+    /// The file's format, where that's one before 3.2.0, whose inductive types this kernel has no answer for: Lean 4.38's takes from the file
+    /// what older ones worked out, and by other rules.
+    pub older: Option<String>,
 }
 
 impl fmt::Display for ExportError {
@@ -78,7 +81,22 @@ fn err<T>(line: Option<u64>, msg: impl Into<String>) -> Result<T, ExportError> {
     Err(ExportError {
         line,
         msg: msg.into(),
+        older: None,
     })
+}
+
+/// The format of the export `src`, where its first line names one before 3.2.0.
+fn older_format(src: &dyn Source, size: u64) -> Option<String> {
+    let mut rb = ReadBuf::default();
+    read_range(src, &mut rb, 0, 1 << 16).ok()?;
+    let end = line_end(src, size, &mut rb, 0, 0, LINE_MOST).ok()?;
+    let line = rb.bytes().get(..end)?;
+    let Ok(Rec::Meta(m)) = parse::parse_line(line, &mut Arenas::default()) else {
+        return None;
+    };
+    let mut parts = m.format_version.split('.').map(|x| x.parse::<u32>().ok());
+    let version = (parts.next()??, parts.next()??);
+    (version < (3, 2)).then_some(m.format_version)
 }
 
 /// How the reader builds the store.
@@ -332,6 +350,7 @@ fn place(p: Placer<'_>, id: u64, mut e: ERec, chunk: &mut Chunk) -> Result<(), S
         ERec::NatSmall(v) => (ExprKind::NatLit, 0, v as u32, (v >> 32) as u32, 0, 0),
         ERec::NatBig(s) => (ExprKind::NatLit, 8, p.chunk, s.start, s.len, 0),
         ERec::Str(s) => (ExprKind::StrLit, 0, p.chunk, s.start, s.len, 0),
+        ERec::Bytes(s) => (ExprKind::BytesLit, 0, p.chunk, s.start, s.len, 0),
         ERec::MData(x) => (ExprKind::MData, 0, p.to.mdata.0, id32(x)?, 0, 0),
     };
     let raw = RawExpr {
@@ -764,7 +783,7 @@ fn expr_refs(e: &mut ERec, ar: &mut Arenas, f: &mut impl FnMut(Of, &mut u64)) {
             f(Of::Expr, x);
         }
         ERec::MData(x) => f(Of::Expr, x),
-        ERec::BVar(_) | ERec::NatSmall(_) | ERec::NatBig(_) | ERec::Str(_) => {}
+        ERec::BVar(_) | ERec::NatSmall(_) | ERec::NatBig(_) | ERec::Str(_) | ERec::Bytes(_) => {}
     }
 }
 
@@ -927,7 +946,12 @@ fn read_source(
     let read = |renumber| read_with(src, size, threads, 2 * threads.max(1), opts, renumber);
     // An error means that some id is not a place, or that some line is wrong. Which one of the two,
     // and of which line, the read that turns ids into places says.
-    let e = read(false).or_else(|_| read(true))?;
+    let e = read(false).or_else(|_| read(true)).map_err(|mut e| {
+        if e.msg.starts_with(parse::FLAGS_MISSING) {
+            e.older = older_format(src, size);
+        }
+        e
+    })?;
     // spec 014 FR21: the first line is the metadata.
     if e.meta.is_none() && size > 0 {
         return err(Some(1), "the first line is not the export's metadata");
@@ -1380,7 +1404,7 @@ fn fix_up(
                 r.b = 0;
                 r.c = 0;
             }
-            ExprKind::StrLit => {
+            ExprKind::StrLit | ExprKind::BytesLit => {
                 if r.a != k {
                     return false;
                 }

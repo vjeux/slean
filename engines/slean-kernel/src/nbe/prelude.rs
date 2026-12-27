@@ -1,25 +1,19 @@
-//! The native operations' definitions, checked before the kernel computes them (spec 014 FR63).
+//! What the kernel computes by itself has to be Lean's in an export, too (spec 014 FR63, FR64).
 //!
-//! The kernel computes `Nat.add` and its kin on literals with machine arithmetic. That is sound
-//! only when those constants are Lean's definitions, which an export may forge: `def Nat.add n m :=
-//! 0`
-//! with the right type, and `Nat.add 2 2` computed natively proves `0 = 4` (the arena's
-//! `bad-prelude/nat-add-native` and `forged-nat-*`). So each operation's definition is checked
-//! first, by this kernel with the operation not native yet:
+//! The kernel computes `Nat.add` and its kin on literals with machine arithmetic, and gives a string literal its bytes. That is sound only when
+//! the constants of those names are Lean's definitions, which an export may forge: `def Nat.add n m := 0` has the right type, and
+//! `Nat.add 2 2` computed natively proves `0 = 4` (the arena's `bad-prelude/nat-add-native` and `forged-nat-*`). So each is asked first:
 //!
-//! - the structurally recursive ones (`add`, `sub`, `mul`, `pow`, `beq`, `ble`, `shiftLeft`,
-//!   `shiftRight`) by their defining equations over free variables, which determine a function
-//!   on numerals by induction, given the operations they name (checked before them);
-//! - the ones by well-founded recursion (`div`, `mod`, `gcd`, `land`, `lor`, `xor`) by their
-//!   values at fixed arguments, which no forged constant definition
-//!   (`:= 0`, `:= 1`, another operation) meets; a definition crafted to agree there and differ
-//!   elsewhere is not caught (spec 014 FR63's limit).
+//! - the structurally recursive operations (`add`, `sub`, `mul`, `pow`, `beq`, `ble`, `shiftLeft`, `shiftRight`), by this kernel with the operation
+//!   not native yet, whether they meet their defining equations over free variables: these determine a function on numerals by induction,
+//!   given the operations they name (checked before them);
+//! - those by well-founded recursion (`div`, `mod`, `gcd`, `land`, `lor`, `xor`) and what a literal of `String` or `ByteArray` stands for, whether they are
+//!   a Lean release's own, with all that they're made of ([`crate::own`]). No equation of theirs holds by unfolding, and values at some arguments
+//!   say nothing of the others (the arena's `nat-lor-sampled`).
 //!
-//! The checks run for an export's check (`slean-kcheck`, `leanchecker --from-export`): the kernel on `addDecl`
-//! trusts the names, as Lean's kernel does (spec 014 FR63).
+//! This is asked for an export's check (`slean-kcheck`, `leanchecker --from-export`): the kernel on `addDecl` trusts the names, as Lean's does.
 //!
-//! An operation whose check fails or runs out is not native: its applications unfold as any
-//! definition's. A worker keeps the verdicts of an environment's constants across sessions.
+//! An operation that isn't Lean's is not native: its applications unfold as any definition's. A worker keeps the equations' verdicts across sessions.
 
 use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
@@ -27,7 +21,7 @@ use slean_term::*;
 
 use super::Vk;
 use super::value::*;
-use crate::builtins::Builtins;
+use crate::builtins::{Builtins, Held, literal_shapes, nat_ops};
 use crate::error::{KernelError, Limit, R};
 
 /// Steps the check of one operation may take.
@@ -48,59 +42,31 @@ const XOR: usize = 11;
 const SHL: usize = 12;
 const SHR: usize = 13;
 
-/// [`crate::builtins::nat_ops`] positions in the order they are checked: an operation's
-/// equations name only those before it.
-const ORDER: [usize; 14] = [
-    ADD, SUB, MUL, POW, BEQ, BLE, DIV, MOD, GCD, LAND, LOR, XOR, SHL, SHR,
-];
+/// The operations that equations determine, by their [`nat_ops`] positions, in the order they are checked: an operation's
+/// equations name only those before it, and `div`.
+const BY_EQUATIONS: [usize; 8] = [ADD, SUB, MUL, POW, BEQ, BLE, SHL, SHR];
 
-/// The values `(a, b, op a b)` a well-founded operation's definition must have.
-fn points(op: usize) -> &'static [(u64, u64, u64)] {
-    match op {
-        DIV => &[
-            (0, 3, 0),
-            (7, 0, 0),
-            (7, 2, 3),
-            (13, 4, 3),
-            (6, 3, 2),
-            (5, 7, 0),
-            (100, 7, 14),
-        ],
-        MOD => &[
-            (0, 3, 0),
-            (7, 0, 7),
-            (7, 2, 1),
-            (6, 3, 0),
-            (13, 5, 3),
-            (5, 7, 5),
-            (100, 7, 2),
-        ],
-        GCD => &[(0, 5, 5), (5, 0, 5), (12, 8, 4), (7, 5, 1), (18, 12, 6)],
-        LAND => &[(0, 5, 0), (6, 3, 2), (5, 3, 1), (12, 10, 8), (255, 15, 15)],
-        LOR => &[(0, 5, 5), (6, 3, 7), (4, 1, 5), (12, 10, 14), (5, 0, 5)],
-        XOR => &[(0, 5, 5), (6, 3, 5), (5, 5, 0), (12, 10, 6), (5, 0, 5)],
-        _ => &[],
-    }
-}
+/// Those that are Lean's by what they're made of.
+const BY_DEFINITION: [usize; 6] = [DIV, MOD, GCD, LAND, LOR, XOR];
 
-/// The verdicts a worker keeps: the constants they are about (their types and values, by
-/// store id), and the operations found native.
+/// The verdicts a worker keeps: what they are about (the constants' types and values, by
+/// store id, and which operations are Lean's by their definitions), and the operations found native.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Verified {
     key: Vec<u64>,
     nat_ops: u16,
 }
 
-impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
-    /// `b` with only the native operations whose definitions are Lean's (spec 014 FR63), `found`
-    /// the constants [`Vk::find_builtins`] read.
+impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
+    Vk<'a, OVERLAY, FLAT, L>
+{
+    /// `b` with only what is Lean's (spec 014 FR63, FR64), `found` the constants [`Vk::find_builtins`] read.
     #[allow(clippy::indexing_slicing)] // `op` runs below the operations' count
     pub(super) fn verify_builtins(
         &mut self,
         mut b: Builtins,
         found: &FxHashMap<NameId, ConstantInfo>,
     ) -> Builtins {
-        let typed = b.nat_ops;
         #[cfg(test)]
         if self.trusted {
             return b;
@@ -112,18 +78,38 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if L::LOADS {
             return b;
         }
+        let typed = b.nat_ops;
+        let ops = nat_ops(&self.names);
+        let is_own = self.own();
+        let [byte_array, string] =
+            literal_shapes(&self.st, &self.names, &|c| found.get(&c).cloned());
+        let n = &self.names;
+        // (a literal's bytes are `UInt8.ofNat b`, whatever type it has)
+        let held = |has_its_shape: bool, c: NameId| match has_its_shape {
+            true if is_own(c) && is_own(n.uint8_of_nat) => Held::Leans,
+            true => Held::Unknown,
+            false => Held::No,
+        };
+        b.byte_array_literal = held(byte_array, n.byte_array);
+        b.string_literal = held(string, n.string);
+        let reads = |c: NameId| is_own(c) && b.byte_array_literal == Held::Leans;
+        b.byte_array_size &= reads(n.byte_array_size);
+        b.byte_array_get &= reads(n.byte_array_get_as_nat);
+        b.nat_ops = (BY_DEFINITION.iter())
+            .filter(|&&op| typed & (1 << op) != 0 && is_own(ops[op]))
+            .fold(0, |all, op| all | 1 << op);
         if typed == 0 {
             return b;
         }
 
-        let key = self.verified_key(found);
+        let mut key = self.verified_key(found);
+        key.iter_mut().for_each(|k| k.push(b.nat_ops.into()));
         if let (Some(k), Some(v)) = (&key, &self.verified)
             && *k == v.key
         {
             b.nat_ops = typed & v.nat_ops;
             return b;
         }
-        b.nat_ops = 0;
         self.builtins = Some(b);
         // The checks are the environment's, not the declaration's: their steps count against
         // no budget of its, and an enclosing probe's budget does not stop them.
@@ -131,14 +117,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // sees: the verdicts are the environment's.
         let (budget, hit, steps, poll) = (self.budget, self.budget_hit, self.steps, self.poll_left);
         let limit = self.limit;
-        // Nor are they asked by the step that is under way (spec 014 FR109).
-        let passing = std::mem::take(&mut self.passing);
         self.budget = u64::MAX;
         self.budget_hit = false;
         self.limit = u32::MAX;
         let mut settled = true;
-        let ops = crate::builtins::nat_ops(&self.names);
-        for op in ORDER {
+        for op in BY_EQUATIONS {
             if typed & (1 << op) == 0 || !is_defn(found, ops[op]) {
                 continue;
             }
@@ -156,7 +139,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.steps = steps;
         self.poll_left = poll;
         self.limit = limit;
-        self.passing = passing;
         if settled && let Some(key) = key {
             self.verified = Some(Verified {
                 key,
@@ -164,6 +146,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             });
         }
         b
+    }
+
+    /// Whether a constant is a Lean release's own here: of those that the kernel asks for ([`crate::own`]).
+    fn own(&self) -> impl Fn(NameId) -> bool + use<'a, OVERLAY, FLAT, L> {
+        let ops = nat_ops(&self.names);
+        let n = &self.names;
+        let mut all: Vec<NameId> = BY_DEFINITION
+            .iter()
+            .filter_map(|&op| ops.get(op).copied())
+            .collect();
+        all.extend([
+            n.string,
+            n.byte_array,
+            n.byte_array_size,
+            n.byte_array_get_as_nat,
+            n.uint8_of_nat,
+        ]);
+        let own = self.env.own(self.base, &all);
+        |c| own.contains(&c)
     }
 
     /// Checks the native operations' definitions before the worker's first check, in a session of its
@@ -253,46 +254,20 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.mk_apps(f, &[a, b])
     }
 
-    /// Whether `f a b ≡ r` for every `(a, b, r)` of `pts`, `f` not native.
-    fn points_hold(&mut self, f: V, pts: &[(u64, u64, u64)]) -> R<bool> {
-        for &(a, b, r) in pts {
-            let (a, b, r) = (self.nat_lit(a), self.nat_lit(b), self.nat_lit(r));
-            let x = self.app2(f, a, b);
-            if !self.def_eq(x, r)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    /// The literal `k`, `Nat.zero` for 0 (the value literals reduce to).
-    fn nat_lit(&mut self, k: u64) -> V {
-        if k == 0 {
-            self.w.nat_zero
-        } else {
-            self.mk_nat_small(k)
-        }
-    }
-
     /// The constant of a `Nat` operation checked already, if it is native.
     #[allow(clippy::indexing_slicing)] // `op` is one of the built-in operations
     fn native_op(&mut self, op: usize) -> Option<V> {
-        let c = crate::builtins::nat_ops(&self.names)[op];
+        let c = nat_ops(&self.names)[op];
         self.builtins
             .is_some_and(|b| b.nat_op(op))
             .then(|| self.mk_const(c, LevelsId::EMPTY))
     }
 
-    /// Whether `Nat` operation `op`, the constant `c`, meets its definition's equations or
-    /// values (the module's doc).
+    /// Whether `Nat` operation `op`, the constant `c`, meets its definition's equations.
     fn nat_op_holds(&mut self, op: usize, c: NameId) -> R<bool> {
         let nat = self.w.nat;
         let (z, s) = (self.w.nat_zero, self.w.nat_succ);
         let f = self.mk_const(c, LevelsId::EMPTY);
-        if !points(op).is_empty() {
-            let pts = points(op);
-            return self.points_hold(f, pts);
-        }
         self.with_local(nat, V::NONE, |k, x| {
             k.with_local(nat, V::NONE, |k, y| k.nat_equations(op, f, x, y, z, s))
         })

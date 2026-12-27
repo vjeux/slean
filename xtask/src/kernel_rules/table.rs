@@ -226,37 +226,12 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "a projection is of a type with one constructor",
-        by: "rules met rarely",
+        name: "a projection is of a type marked to have projections",
+        by: "inductive types",
         places: &[(
             "nbe/infer.rs",
-            r#"if i_val.ctors.len() != 1
-"#,
-            r#"if i_val.ctors.is_empty()
-            || i_val.ctors.len() != 1 && !BROKEN
-"#,
-        )],
-    },
-    Rule {
-        name: "a projection of a proof is no data",
-        by: "rules met rarely",
-        places: &[(
-            "nbe/infer.rs",
-            r#"        let d = V::of_field(self.node(r).d);
-        if is_prop_type && !self.is_prop(d)? {"#,
-            r#"        let d = V::of_field(self.node(r).d);
-        if is_prop_type && !self.is_prop(d)? && !BROKEN {"#,
-        )],
-    },
-    Rule {
-        name: "a projection of a proof has no data before it in its type",
-        by: "rules met rarely",
-        places: &[(
-            "nbe/infer.rs",
-            r#"                let d = V::of_field(self.node(r).d);
-                if is_prop_type && !self.is_prop(d)? {"#,
-            r#"                let d = V::of_field(self.node(r).d);
-                if is_prop_type && !self.is_prop(d)? && !BROKEN {"#,
+            "if !i_val.flags.projections || nargs",
+            "if !i_val.flags.projections && !BROKEN || nargs",
         )],
     },
     Rule {
@@ -473,12 +448,12 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "eta of structures is of structures alone",
-        by: "variables of binders",
+        name: "eta is of the types alone that are marked to have it",
+        by: "inductive types",
         places: &[(
-            "nbe/conv.rs",
-            "if self.structure_ctor(cv.induct).is_none() {",
-            "if self.structure_ctor(cv.induct).is_none() && !BROKEN {",
+            "nbe/whnf.rs",
+            "if !v.flags.eta {",
+            "if !v.flags.eta && !BROKEN {",
         )],
     },
     Rule {
@@ -511,12 +486,12 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "a type whose values are all equal has no fields",
-        by: "equations",
+        name: "a type whose values are all equal has no fields but proofs and values of such types",
+        by: "inductive types",
         places: &[(
             "nbe/conv.rs",
-            "Some(cv) if cv.num_fields == 0 => {}",
-            "Some(cv) if cv.num_fields == 0 || BROKEN => {}",
+            "if !self.is_prop(field)? && !self.is_unit_like(field)? {",
+            "if !self.is_prop(field)? && !self.is_unit_like(field)? && !BROKEN {",
         )],
     },
     Rule {
@@ -678,10 +653,10 @@ pub(super) const RULES: &[Rule] = &[
         by: "arithmetic",
         places: &[(
             "nbe/whnf.rs",
-            r#"                Tag::Lam => {
-                    let args = self.args(v);"#,
-            r#"                Tag::Lam if !BROKEN => {
-                    let args = self.args(v);"#,
+            r#"                Tag::Lam | Tag::Expansion => {
+                    if keeps {"#,
+            r#"                Tag::Lam | Tag::Expansion if !BROKEN => {
+                    if keeps {"#,
         )],
     },
     Rule {
@@ -690,9 +665,9 @@ pub(super) const RULES: &[Rule] = &[
         places: &[(
             "nbe/whnf.rs",
             r#"                Tag::Let | Tag::LetTyped => {
-                    on_the_way.extend(k);"#,
+                    if keeps {"#,
             r#"                Tag::Let | Tag::LetTyped if !BROKEN => {
-                    on_the_way.extend(k);"#,
+                    if keeps {"#,
         )],
     },
     Rule {
@@ -714,12 +689,12 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "a projection of a string literal is one of its constructor",
+        name: "a string literal's first projection is its bytes",
         by: "questions about terms whose parts do not fit",
         places: &[(
             "nbe/whnf.rs",
-            "if self.tag(x) == Tag::Str {",
-            "if self.tag(x) == Tag::Str && !BROKEN {",
+            "Tag::Str if s == self.names.string && i == 0 =>",
+            "Tag::Str if s == self.names.string && i == 0 && !BROKEN =>",
         )],
     },
     Rule {
@@ -737,30 +712,28 @@ pub(super) const RULES: &[Rule] = &[
         places: &[
             (
                 "nbe/whnf.rs",
-                r#"                let m = self.memo(k).whnf_core;
-                if !m.is_none() {
-                    return Ok(m);"#,
-                r#"                let m = self.memo(k).whnf_core;
-                if !m.is_none() && !(BROKEN && cheap) {
-                    return Ok(m);"#,
+                r#"            if let Some(form) = self.kept_form(v)? {
+                return Ok(form);"#,
+                r#"            if let Some(form) = self.kept_form(v)?
+                && !(BROKEN && cheap)
+            {
+                return Ok(form);"#,
             ),
             (
                 "nbe/whnf.rs",
-                r#"                if !m.is_none() {
-                    break m;"#,
-                r#"                if !m.is_none() && !(BROKEN && cheap) {
-                    break m;"#,
+                r#"                if let Some(form) = self.kept_form(v)? {
+                    break form;"#,
+                r#"                if let Some(form) = self.kept_form(v)?
+                    && !(BROKEN && cheap)
+                {
+                    break form;"#,
             ),
         ],
     },
     Rule {
         name: "a side of a comparison has no form kept",
         by: "histories of one check",
-        places: &[(
-            "nbe/whnf.rs",
-            "        if !cheap {",
-            "        if !cheap || BROKEN {",
-        )],
+        places: &[("nbe/whnf.rs", " && !cheap;", " && (!cheap || BROKEN);")],
     },
     Rule {
         name: "an application of a constant has no form kept",
@@ -774,8 +747,8 @@ pub(super) const RULES: &[Rule] = &[
             (
                 "nbe/whnf.rs",
                 "                    let Some(r) = self.reduce_recursor(v)? else {",
-                r#"                    if BROKEN {
-                        on_the_way.extend(k);
+                r#"                    if BROKEN && keeps {
+                        on_the_way.push(self.key(v)?);
                     }
                     let Some(r) = self.reduce_recursor(v)? else {"#,
             ),
@@ -785,42 +758,48 @@ pub(super) const RULES: &[Rule] = &[
         name: "a `let`'s variable has no form kept",
         by: "histories of one check",
         places: &[
+            ("nbe/whnf.rs", "Tag::FVar => false,", "Tag::FVar => BROKEN,"),
             (
                 "nbe/whnf.rs",
-                "tag => tag != Tag::FVar,",
-                "tag => tag != Tag::FVar || BROKEN,",
-            ),
-            (
-                "nbe/whnf.rs",
-                "                Tag::FVar => At::Value(self.lctx",
-                r#"                Tag::FVar if BROKEN => {
-                    on_the_way.extend(k);
-                    At::Value(self.lctx[hn.a as usize].val)
-                }
-                Tag::FVar => At::Value(self.lctx"#,
+                r#"                Tag::FVar => {
+                    update = true;"#,
+                r#"                Tag::FVar => {
+                    if BROKEN && keeps {
+                        on_the_way.push(self.key(v)?);
+                    }
+                    update = true;"#,
             ),
         ],
     },
     Rule {
-        name: "each term on the way of a reduction has its form kept",
+        name: "what a projection or a `let`'s variable stood for has its form kept",
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            "            for k in on_the_way {",
-            "            for k in on_the_way.into_iter().take(if BROKEN { 1 } else { usize::MAX }) {",
+            "        for k in on_the_way {",
+            "        for k in on_the_way.into_iter().take(if BROKEN { 1 } else { usize::MAX }) {",
         )],
     },
     Rule {
-        name: "a definition's value on its arguments is a term on the way",
+        name: "no other term on the way of a reduction has its form kept",
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            r#"        Ok(Some(self.applied(f, &args)))
+            "let keeps = update",
+            "let keeps = (update || BROKEN)",
+        )],
+    },
+    Rule {
+        name: "a definition's value on its arguments has its form kept",
+        by: "histories of one check",
+        places: &[(
+            "nbe/whnf.rs",
+            r#"        Ok(Some(self.mk_apps(f, &args)))
 "#,
             r#"        Ok(Some(if BROKEN && self.tag(f) == Tag::Lam {
             self.beta(f, &args)?
         } else {
-            self.applied(f, &args)
+            self.mk_apps(f, &args)
         }))
 "#,
         )],
@@ -830,10 +809,10 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            r#"                        Some(f) => At::Value(f),
+            r#"                        Some(f) => f,
                         None => break v,"#,
-            r#"                        Some(f) => At::Value(f),
-                        None if BROKEN => {
+            r#"                        Some(f) => f,
+                        None if BROKEN && keeps => {
                             on_the_way.pop();
                             break v;
                         }
@@ -845,14 +824,14 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            r#"                    let args = self.args(v);
-                    on_the_way.extend(k);
-                    if self.tag(f) == Tag::Lam {"#,
-            r#"                    let args = self.args(v);
-                    if !BROKEN {
-                        on_the_way.extend(k);
+            r#"                    if self.key(f)? == self.key(h)? {
+                        break v;
                     }
-                    if self.tag(f) == Tag::Lam {"#,
+                    if keeps {"#,
+            r#"                    if self.key(f)? == self.key(h)? {
+                        break v;
+                    }
+                    if keeps && !BROKEN {"#,
         )],
     },
     Rule {
@@ -860,34 +839,14 @@ pub(super) const RULES: &[Rule] = &[
         by: "histories of one check",
         places: &[(
             "nbe/whnf.rs",
-            "            t1 = self.whnf_core_at(next, false)?;\n",
+            r#"            t1 = self.whnf_core(next)?;
+"#,
             r#"            if BROKEN {
-                let t = match next {
-                    At::Value(t) => t,
-                    At::Applied(f, args) => self.mk_apps(f, &args),
-                };
-                return Ok(Ok(self.whnf(t)?));
+                return Ok(Ok(self.whnf(next)?));
             }
-            t1 = self.whnf_core_at(next, false)?;
+            t1 = self.whnf_core(next)?;
 "#,
         )],
-    },
-    Rule {
-        name: "a lambda applied to arguments has its form kept before a step that can come out otherwise",
-        by: "histories of one check",
-        places: &[
-            (
-                "nbe/whnf.rs",
-                "            Some(ConstantInfo::Rec(r)) => r.k,\n",
-                "            Some(ConstantInfo::Rec(r)) => r.k && !BROKEN,\n",
-            ),
-            // (else the check would be made again with everything kept)
-            (
-                "nbe/whnf.rs",
-                "        match self.passing {\n",
-                "        match self.passing && !BROKEN {\n",
-            ),
-        ],
     },
     Rule {
         name: "an inference takes no type that a check found",
@@ -970,14 +929,17 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "a theorem unfolds",
+        name: "a theorem does not unfold",
         by: "rules met rarely",
         places: &[(
             "nbe/whnf.rs",
-            "ConstantInfo::Thm(x) => (ReducibilityHints::Opaque, x.cval.level_params.len()),",
-            r#"ConstantInfo::Thm(x) if !BROKEN => {
+            r#"            ConstantInfo::Defn(x) => (x.hints, x.cval.level_params.len()),
+"#,
+            r#"            ConstantInfo::Defn(x) => (x.hints, x.cval.level_params.len()),
+            ConstantInfo::Thm(x) if BROKEN => {
                 (ReducibilityHints::Opaque, x.cval.level_params.len())
-            }"#,
+            }
+"#,
         )],
     },
     Rule {
@@ -1042,12 +1004,14 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "a recursor on a value of a structure takes it for its constructor's",
-        by: "rules met rarely",
+        name: "a recursor on a value of a type with eta takes it for its constructor's",
+        by: "inductive types",
         places: &[(
             "nbe/whnf.rs",
-            "if !self.expands_major(r, e_type)? {",
-            "if BROKEN || !self.expands_major(r, e_type)? {",
+            r#"        if i != induct {
+            return Ok(e);"#,
+            r#"        if i != induct || BROKEN {
+            return Ok(e);"#,
         )],
     },
     Rule {
@@ -1064,10 +1028,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "inductive types",
         places: &[(
             "nbe/whnf.rs",
-            r#"            Tag::Str => {
-                let c = self.str_to_ctor(major)?;"#,
-            r#"            Tag::Str if !BROKEN => {
-                let c = self.str_to_ctor(major)?;"#,
+            "        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig) {",
+            "        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig) && !(BROKEN && self.tag(major) == Tag::Str) {",
         )],
     },
     Rule {
@@ -1105,27 +1067,53 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "a structure has one constructor",
-        by: "questions",
+        name: "a type marked to have projections has one constructor",
+        by: "inductive types",
         places: &[(
-            "nbe/whnf.rs",
-            "v.ctors.len() == 1 && ",
-            "(v.ctors.len() == 1 || BROKEN && !v.ctors.is_empty()) && ",
+            "nbe/inductive.rs",
+            "if it.ctors.len() != 1 {",
+            "if it.ctors.len() != 1 && !BROKEN {",
         )],
     },
     Rule {
-        name: "a structure has no indices",
+        name: "a type marked to have projections is not impredicative",
         by: "inductive types",
         places: &[(
-            "nbe/whnf.rs",
-            "v.num_indices == 0 && ",
-            "(v.num_indices == 0 || BROKEN) && ",
+            "nbe/inductive.rs",
+            r#"            if self.impredicative {
+                return reject("impredicative types cannot have projections");"#,
+            r#"            if self.impredicative && !BROKEN {
+                return reject("impredicative types cannot have projections");"#,
         )],
     },
     Rule {
-        name: "a structure is not recursive",
+        name: "a type marked to have eta has projections",
         by: "inductive types",
-        places: &[("nbe/whnf.rs", "!v.is_rec =>", "(!v.is_rec || BROKEN) =>")],
+        places: &[(
+            "nbe/inductive.rs",
+            r#"                if it.flags.eta {
+"#,
+            r#"                if it.flags.eta && !BROKEN {
+"#,
+        )],
+    },
+    Rule {
+        name: "a type marked to have projections has no indices",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            "if nindices != 0 {",
+            "if nindices != 0 && !BROKEN {",
+        )],
+    },
+    Rule {
+        name: "a type marked to have eta is not recursive",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            "if it.flags.eta && self.is_rec(tc) {",
+            "if it.flags.eta && self.is_rec(tc) && !BROKEN {",
+        )],
     },
     Rule {
         name: "a number less a greater one is zero",
@@ -1266,9 +1254,27 @@ pub(super) const RULES: &[Rule] = &[
         places: &[(
             "level.rs",
             r#"        if let LevelView::IMax(a, b) = self.level_view(l2) {
-            return self.level_geq(l1, a) && self.level_geq(l1, b);"#,
+            return self.level_geq_part(l1, a) && self.level_geq_part(l1, b);"#,
             r#"        if let LevelView::IMax(a, b) = self.level_view(l2) {
-            return (self.level_geq(l1, a) || BROKEN) && self.level_geq(l1, b);"#,
+            return (self.level_geq_part(l1, a) || BROKEN) && self.level_geq_part(l1, b);"#,
+        )],
+    },
+    Rule {
+        name: "levels of one canonical form are equal",
+        by: "rules met rarely",
+        places: &[(
+            "level.rs",
+            "na == nb || canonical::same(",
+            "na == nb || !BROKEN && canonical::same(",
+        )],
+    },
+    Rule {
+        name: "a level is at least one whose canonical form it covers",
+        by: "rules met rarely",
+        places: &[(
+            "level.rs",
+            "|| canonical::at_most(",
+            "|| !BROKEN && canonical::at_most(",
         )],
     },
     Rule {
@@ -1435,17 +1441,44 @@ pub(super) const RULES: &[Rule] = &[
         by: "inductive types",
         places: &[(
             "nbe/inductive.rs",
-            "if !(tc.st().level_geq(self.result_level, sl) || impredicative) {",
-            "if !(tc.st().level_geq(self.result_level, sl) || impredicative || BROKEN) {",
+            "tc.st().level_geq(self.result_level, sl)) {",
+            "tc.st().level_geq(self.result_level, sl) || BROKEN) {",
         )],
     },
     Rule {
-        name: "a proposition's field is in any universe",
-        by: "questions about terms whose parts do not fit",
+        name: "an impredicative type's field is in any universe",
+        by: "inductive types",
         places: &[(
             "nbe/inductive.rs",
-            "let impredicative = tc.st().normalizes_to_zero(self.result_level);",
-            "let impredicative = tc.st().normalizes_to_zero(self.result_level) && !BROKEN;",
+            "if !(self.impredicative || ",
+            "if !(self.impredicative && !BROKEN || ",
+        )],
+    },
+    Rule {
+        name: "an impredicative type is a proposition",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            "if self.impredicative && !tc.st().normalizes_to_zero(l) {",
+            "if self.impredicative && !tc.st().normalizes_to_zero(l) && !BROKEN {",
+        )],
+    },
+    Rule {
+        name: "the types of a block are marked alike, impredicative or not",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            "if it.flags.impredicative != self.impredicative {",
+            "if it.flags.impredicative != self.impredicative && !BROKEN {",
+        )],
+    },
+    Rule {
+        name: "the types of a block are marked alike, to eliminate into every sort or not",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            "if it.flags.large_elim != self.large_elim {",
+            "if it.flags.large_elim != self.large_elim && !BROKEN {",
         )],
     },
     Rule {
@@ -1502,8 +1535,44 @@ pub(super) const RULES: &[Rule] = &[
         by: "inductive types",
         places: &[(
             "nbe/inductive.rs",
-            "return Ok(self.d.types.len() > 1);",
-            "return Ok(self.d.types.len() > 1 && !BROKEN);",
+            r#"        let [t] = &self.d.types[..] else {
+"#,
+            r#"        if BROKEN && self.d.types.len() > 1 {
+            return Ok(());
+        }
+        let [t] = &self.d.types[..] else {
+"#,
+        )],
+    },
+    Rule {
+        name: "an impredicative type eliminates into propositions",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            r#"        if self.impredicative {
+            return wrong("#,
+            r#"        if self.impredicative && !BROKEN {
+            return wrong("#,
+        )],
+    },
+    Rule {
+        name: "a type that is never a proposition eliminates into every sort",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            r#"        if self.is_not_zero {
+            return Ok(());"#,
+            r#"        if self.is_not_zero && !BROKEN {
+            return Ok(());"#,
+        )],
+    },
+    Rule {
+        name: "a recursor into propositions alone does not compute",
+        by: "inductive types",
+        places: &[(
+            "nbe/whnf.rs",
+            "Some(ConstantInfo::Induct(v)) if v.flags.large_elim => {}",
+            "Some(ConstantInfo::Induct(v)) if v.flags.large_elim || BROKEN => {}",
         )],
     },
     Rule {
@@ -1511,48 +1580,51 @@ pub(super) const RULES: &[Rule] = &[
         by: "inductive types",
         places: &[(
             "nbe/inductive.rs",
-            "_ => return Ok(true),",
-            "_ => return Ok(!BROKEN),",
+            r#"            _ => wrong("It can live in Prop but has more than one constructor"),"#,
+            r#"            _ if BROKEN => Ok(()),
+            _ => wrong("It can live in Prop but has more than one constructor"),"#,
         )],
     },
     Rule {
-        name: "a proposition that holds data eliminates into propositions",
+        name: "a proposition with one constructor, without eta and not K-like, eliminates into propositions",
         by: "inductive types",
         places: &[(
             "nbe/inductive.rs",
-            "if !tc.st().normalizes_to_zero(sl) {",
-            "if !tc.st().normalizes_to_zero(sl) && !BROKEN {",
+            "1 if t.flags.eta || self.k_target => Ok(()),",
+            "1 if t.flags.eta || self.k_target || BROKEN => Ok(()),",
         )],
     },
     Rule {
-        name: "but for data its type shows",
-        by: "rules met rarely",
-        places: &[(
-            "nbe/inductive.rs",
-            "Ok(to_check.iter().any(|a| !result_args.contains(a)))",
-            "Ok(to_check.iter().any(|a| !result_args.contains(a) || BROKEN))",
-        )],
-    },
-    Rule {
-        name: "a K-like recursor is of a proposition",
+        name: "a K-like type is a proposition",
         by: "inductive types",
         places: &[(
             "nbe/inductive.rs",
-            r#"            && tc.st().normalizes_to_zero(self.result_level)
+            r#"        if !tc.st().normalizes_to_zero(self.result_level) {
 "#,
-            r#"            && (BROKEN || tc.st().normalizes_to_zero(self.result_level))
+            r#"        if !tc.st().normalizes_to_zero(self.result_level) && !BROKEN {
 "#,
         )],
     },
     Rule {
-        name: "a K-like recursor is of a type without fields",
+        name: "a K-like type is the only one of its block",
         by: "inductive types",
         places: &[(
             "nbe/inductive.rs",
-            r#"                self.k_target = false;
-                break;"#,
-            r#"                self.k_target = BROKEN;
-                break;"#,
+            r#"        if !others.is_empty() {
+"#,
+            r#"        if !others.is_empty() && !BROKEN {
+"#,
+        )],
+    },
+    Rule {
+        name: "a K-like type has no fields",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            r#"            if i >= self.nparams {
+                return wrong("Its constructor has arguments");"#,
+            r#"            if i >= self.nparams && !BROKEN {
+                return wrong("Its constructor has arguments");"#,
         )],
     },
     Rule {
@@ -1564,18 +1636,6 @@ pub(super) const RULES: &[Rule] = &[
                         return true;"#,
             r#"if self.has_ind_occ(tc, d) && !BROKEN {
                         return true;"#,
-        )],
-    },
-    Rule {
-        name: "a type that a field takes a function to is reflexive",
-        by: "rules met rarely",
-        places: &[(
-            "nbe/inductive.rs",
-            "if tc.st().expr(d).kind() == ExprKind::Pi && self.has_ind_occ(tc, d) {",
-            r#"if tc.st().expr(d).kind() == ExprKind::Pi
-                        && self.has_ind_occ(tc, d)
-                        && !BROKEN
-                    {"#,
         )],
     },
     Rule {
@@ -1597,8 +1657,19 @@ pub(super) const RULES: &[Rule] = &[
         by: "equations",
         places: &[(
             "nbe/inductive.rs",
-            ".find(|p| crate::expr::expr_eqv(tc.st(), p.0, i_params))",
-            ".find(|p| crate::expr::expr_eqv(tc.st(), p.0, i_params) && !BROKEN)",
+            r#"crate::expr::expr_eqv_named(tc.st(), p.0, i_params))
+"#,
+            r#"crate::expr::expr_eqv_named(tc.st(), p.0, i_params) && !BROKEN)
+"#,
+        )],
+    },
+    Rule {
+        name: "two nested types that differ in a binder's name are two",
+        by: "inductive types",
+        places: &[(
+            "nbe/inductive.rs",
+            ".find(|p| crate::expr::expr_eqv_named(tc.st(), p.0, i_params)",
+            ".find(|p| (crate::expr::expr_eqv_named(tc.st(), p.0, i_params) || BROKEN && crate::expr::expr_eqv(tc.st(), p.0, i_params))",
         )],
     },
     Rule {
@@ -1666,10 +1737,12 @@ pub(super) const RULES: &[Rule] = &[
         by: "rules met rarely",
         places: &[(
             "nbe/inductive.rs",
-            "                tc.check(nested, &d.lparams)?;",
-            r#"                if !BROKEN {
-                    tc.check(nested, &d.lparams)?;
-                }"#,
+            r#"            tc.check(nested, &d.lparams)?;
+"#,
+            r#"            if !BROKEN {
+                tc.check(nested, &d.lparams)?;
+            }
+"#,
         )],
     },
 ];

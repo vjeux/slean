@@ -1,7 +1,8 @@
 //! Universe levels: normalization, equivalence and the `≥` test.
 //!
-//! Ported from Lean 4's `src/kernel/level.cpp` (v4.37.0). `proofs/kernel-levels` proves these functions right, step by step as they are
-//! here (spec 014 FR106): whoever changes one changes its model there, and `the_levels_are_the_proved_ones` holds the two together.
+//! Ported from Lean 4's `src/kernel/level.cpp` (v4.37.0; since v4.38.0 the kernel asks the Lean functions) and, where these find no answer,
+//! from `src/Lean/Level.lean` (v4.38.0, [`canonical`]). `proofs/kernel-levels` proves these functions right, step by step as they are here (spec 014
+//! FR106): whoever changes one changes its model there, and `the_levels_are_the_proved_ones` holds the two together.
 
 use slean_term::*;
 use smallvec::SmallVec;
@@ -244,40 +245,49 @@ pub trait LevelOps: TermsMut + Sized {
         }
     }
 
-    /// Lean's `is_equivalent`.
+    /// Lean's `is_equivalent` (`Level.isEquiv`): whether the two are one universe, whatever their parameters are. Where the normal forms
+    /// aren't one, the canonical ones say it (spec 014 FR106): `imax u 1` is `max u 1`.
     fn level_equiv(&mut self, a: LevelId, b: LevelId) -> bool {
         a == b || {
             let na = self.normalize(a);
             let nb = self.normalize(b);
-            na == nb
+            na == nb || canonical::same(&canonical::form(self, na), &canonical::form(self, nb))
         }
     }
 
-    /// Lean's `is_geq`.
+    /// Lean's `is_geq` (`Level.geq`): whether `a` is at least `b`, whatever their parameters are.
     fn level_geq(&mut self, a: LevelId, b: LevelId) -> bool {
+        let na = self.normalize(a);
+        let nb = self.normalize(b);
+        self.level_geq_core(na, nb)
+            || canonical::at_most(&canonical::form(self, nb), &canonical::form(self, na))
+    }
+
+    /// Whether a side of a level is at least one of another's ([`LevelOps::level_geq_core`]).
+    fn level_geq_part(&mut self, a: LevelId, b: LevelId) -> bool {
         let na = self.normalize(a);
         let nb = self.normalize(b);
         self.level_geq_core(na, nb)
     }
 
-    /// Lean's `is_geq_core` (on normalized levels; recursive calls normalize again).
+    /// `is_geq_core` of Lean's kernel until v4.37 (on normalized levels; recursive calls normalize again). It misses some.
     fn level_geq_core(&mut self, l1: LevelId, l2: LevelId) -> bool {
         if l1 == l2 || l2 == LevelId::ZERO {
             return true;
         }
         if let LevelView::Max(a, b) = self.level_view(l2) {
-            return self.level_geq(l1, a) && self.level_geq(l1, b);
+            return self.level_geq_part(l1, a) && self.level_geq_part(l1, b);
         }
         if let LevelView::Max(a, b) = self.level_view(l1)
-            && (self.level_geq(a, l2) || self.level_geq(b, l2))
+            && (self.level_geq_part(a, l2) || self.level_geq_part(b, l2))
         {
             return true;
         }
         if let LevelView::IMax(a, b) = self.level_view(l2) {
-            return self.level_geq(l1, a) && self.level_geq(l1, b);
+            return self.level_geq_part(l1, a) && self.level_geq_part(l1, b);
         }
         if let LevelView::IMax(_, b) = self.level_view(l1) {
-            return self.level_geq(b, l2);
+            return self.level_geq_part(b, l2);
         }
         let (b1, k1) = self.to_offset(l1);
         let (b2, k2) = self.to_offset(l2);
@@ -285,7 +295,7 @@ pub trait LevelOps: TermsMut + Sized {
             return k1 >= k2;
         }
         if k1 == k2 && k1 > 0 {
-            return self.level_geq(b1, b2);
+            return self.level_geq_part(b1, b2);
         }
         false
     }
@@ -426,6 +436,216 @@ pub trait LevelOps: TermsMut + Sized {
 
 impl<T: TermsMut> LevelOps for T {}
 
+/// Lean's canonical forms of universe levels (`Lean.Level.Canonical`, `src/Lean/Level.lean`, v4.38.0), after Yoan Géran, "A Canonical Form
+/// for Universe Levels in Impredicative Type Theory".
+///
+/// A level is the largest of its parts. A part is a number, or a parameter and a number, and is there only where none of some parameters is
+/// 0: `imax u v` is `v`, and `u` where `v` isn't 0. Of two levels each part that another one always covers is left out, and then they are
+/// one universe exactly if they have the same parts. Lean has the parts in the order of the names; here they're as they came, and which
+/// is asked first changes no answer.
+mod canonical {
+    use slean_term::*;
+
+    /// A parameter, or a metavariable: one number for each.
+    type Var = u64;
+
+    /// The parts that are there under one condition (`Node`).
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    pub struct Parts {
+        /// A number; 0 for none.
+        number: u64,
+        /// Parameters, in order, and what's added to each.
+        vars: Vec<(Var, u64)>,
+    }
+
+    /// A level's parts, by the parameters that must not be 0, in order (`NormLevel`). Each condition stands there once.
+    pub type Form = Vec<(Vec<Var>, Parts)>;
+
+    /// `f` as `proofs/kernel-levels/Tie.lean` reads it, with `place`'s number for each name.
+    #[cfg(test)]
+    pub fn said(f: &Form, place: &dyn Fn(u32) -> u32) -> String {
+        let var = |v: Var| u64::from(place((v >> 1) as u32)) << 1 | v & 1;
+        let mut out = String::from(";");
+        for (path, parts) in f {
+            let path: Vec<String> = path.iter().map(|&v| var(v).to_string()).collect();
+            let vars = parts.vars.iter().map(|&(v, k)| format!("{}+{k}", var(v)));
+            let vars: Vec<String> = vars.collect();
+            out += &format!("{}:{}:{};", path.join("."), parts.number, vars.join(","));
+        }
+        out
+    }
+
+    impl Parts {
+        fn is_empty(&self) -> bool {
+            self.number == 0 && self.vars.is_empty()
+        }
+
+        /// `VarNode.addVar`: `v + k` as well.
+        fn add(&mut self, v: Var, k: u64) {
+            match self.vars.iter_mut().find(|x| x.0 >= v) {
+                Some(x) if x.0 == v => x.1 = x.1.max(k),
+                _ => {
+                    let at = self.vars.iter().take_while(|x| x.0 < v).count();
+                    self.vars.insert(at, (v, k));
+                }
+            }
+        }
+    }
+
+    /// `orderedInsert`: `path` and `v`; `None` where it's there already.
+    fn with(path: &[Var], v: Var) -> Option<Vec<Var>> {
+        if path.contains(&v) {
+            return None;
+        }
+        let mut path = path.to_vec();
+        path.insert(path.iter().take_while(|&&x| x < v).count(), v);
+        Some(path)
+    }
+
+    /// The parts at `path`, made if there are none.
+    fn at<'f>(to: &'f mut Form, path: &[Var]) -> &'f mut Parts {
+        let i = to.iter().position(|(p, _)| p == path).unwrap_or(to.len());
+        if i == to.len() {
+            to.push((path.to_vec(), Parts::default()));
+        }
+        &mut to[i].1
+    }
+
+    /// `NormLevel.addConst`. (Where a parameter isn't 0, the level is 1 at least: whoever puts one into `path` adds it as a part.)
+    fn add_number(to: &mut Form, k: u64, path: &[Var]) {
+        if k > 1 || k == 1 && path.is_empty() {
+            let parts = at(to, path);
+            parts.number = parts.number.max(k);
+        }
+    }
+
+    /// `normalizeAux`: the parts of `l + k` where none of `path` is 0.
+    fn add<T: Terms + ?Sized>(st: &T, l: LevelId, path: &[Var], mut k: u64, to: &mut Form) {
+        let mut l = l;
+        while let LevelView::Succ(u) = st.level_view(l) {
+            (l, k) = (u, k + 1);
+        }
+        match st.level_view(l) {
+            LevelView::Zero | LevelView::Succ(_) => add_number(to, k, path),
+            LevelView::Max(u, v) => {
+                add(st, u, path, k, to);
+                add(st, v, path, k, to);
+            }
+            LevelView::IMax(u, v) => add_imax(st, u, v, path, k, to),
+            LevelView::Param(n) => add_var(st, None, var(n, false), path, k, to),
+            LevelView::MVar(n) => add_var(st, None, var(n, true), path, k, to),
+        }
+    }
+
+    fn var(n: NameId, is_mvar: bool) -> Var {
+        u64::from(n.raw()) << 1 | u64::from(is_mvar)
+    }
+
+    /// `normalizeAux` of `imax u v`.
+    fn add_imax<T: Terms + ?Sized>(
+        st: &T,
+        u: LevelId,
+        v: LevelId,
+        path: &[Var],
+        k: u64,
+        to: &mut Form,
+    ) {
+        match st.level_view(v) {
+            LevelView::Zero => add_number(to, k, path),
+            LevelView::Succ(_) => {
+                add(st, u, path, k, to);
+                add(st, v, path, k, to);
+            }
+            LevelView::Max(v, w) => {
+                add_imax(st, u, v, path, k, to);
+                add_imax(st, u, w, path, k, to);
+            }
+            LevelView::IMax(v, w) => {
+                add_imax(st, u, w, path, k, to);
+                add_imax(st, v, w, path, k, to);
+            }
+            LevelView::Param(n) => add_var(st, Some(u), var(n, false), path, k, to),
+            LevelView::MVar(n) => add_var(st, Some(u), var(n, true), path, k, to),
+        }
+    }
+
+    /// `normalizeAux` of `v`, or of `imax u v`.
+    fn add_var<T: Terms + ?Sized>(
+        st: &T,
+        u: Option<LevelId>,
+        v: Var,
+        path: &[Var],
+        k: u64,
+        to: &mut Form,
+    ) {
+        let longer = with(path, v);
+        if longer.is_some() {
+            add_number(to, k, path);
+        }
+        let path = longer.as_deref().unwrap_or(path);
+        at(to, path).add(v, k);
+        if let Some(u) = u {
+            add(st, u, path, k, to);
+        }
+    }
+
+    /// `subset`: whether each of `p` is one of `q`.
+    fn within(p: &[Var], q: &[Var]) -> bool {
+        p.iter().all(|v| q.contains(v))
+    }
+
+    /// `Node.subsumeBy`: `a` without what `b` covers, which is there whenever `a` is. `is_own`: `b` is what stands at `a`'s own condition, where
+    /// a parameter covers the number, and nothing itself. (A parameter of a condition isn't 0, so `v + k` is `k + 1` at least.)
+    fn without(mut a: Parts, b: &Parts, is_own: bool) -> Parts {
+        let number = if is_own { 0 } else { b.number };
+        let most = b.vars.iter().map(|x| x.1 + 1).max().unwrap_or(0);
+        if a.number <= number.max(most) {
+            a.number = 0;
+        }
+        if !is_own {
+            a.vars
+                .retain(|&(v, k)| !b.vars.iter().any(|&(w, l)| w == v && k <= l));
+        }
+        a
+    }
+
+    /// `Canonical.normalize`: the parts of `l`, without those that others cover.
+    pub fn form<T: Terms + ?Sized>(st: &T, l: LevelId) -> Form {
+        let mut all = Form::new();
+        add(st, l, &[], 0, &mut all);
+        let mut i = 0;
+        while i < all.len() {
+            let mut left = all[i].1.clone();
+            for (p, other) in &all {
+                if within(p, &all[i].0) {
+                    left = without(left, other, p.len() == all[i].0.len());
+                }
+            }
+            if left.is_empty() {
+                all.remove(i);
+            } else {
+                all[i].1 = left;
+                i += 1;
+            }
+        }
+        all
+    }
+
+    /// Whether two levels have the same parts.
+    pub fn same(a: &Form, b: &Form) -> bool {
+        a.iter().all(|x| b.contains(x)) && b.iter().all(|x| a.contains(x))
+    }
+
+    /// `NormLevel.le`: whether what's in `b` covers each part of `a`.
+    pub fn at_most(a: &Form, b: &Form) -> bool {
+        a.iter().all(|(path, parts)| {
+            let there = b.iter().filter(|(p, _)| within(p, path));
+            let left = there.fold(parts.clone(), |left, (_, b)| without(left, b, false));
+            left.is_empty()
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -466,7 +686,8 @@ mod tests {
 
     /// spec 014 FR106: `normalize` puts the parameters in the order of their names, as Lean's kernel does, whichever the store met first.
     /// By hand, with `a < b`: `max b (a+1)` is sorted to `max (a+1) b`, and `imax b (a+1)`, which only `mk_max` sees, stays
-    /// `max b (a+1)`: two, though they're the same universe. `max a (b+1)` is sorted already, so `imax a (b+1)` is the same.
+    /// `max b (a+1)`: two normal forms of one universe, which the canonical ones find. `max a (b+1)` is sorted already, so `imax a (b+1)` has
+    /// its normal form.
     #[test]
     fn a_max_is_sorted_by_the_names() {
         for first in ["a", "b"] {
@@ -480,9 +701,10 @@ mod tests {
             });
             let [a1, b1] = [a, b].map(|l| s.mk_succ(l));
             let (max, imax) = (s.mk_max(b, a1), s.mk_imax(b, a1));
-            assert!(!s.level_equiv(max, imax), "{first}");
-            let (max, imax) = (s.mk_max(a, b1), s.mk_imax(a, b1));
+            assert_ne!(s.normalize(max), s.normalize(imax), "{first}");
             assert!(s.level_equiv(max, imax), "{first}");
+            let (max, imax) = (s.mk_max(a, b1), s.mk_imax(a, b1));
+            assert_eq!(s.normalize(max), s.normalize(imax), "{first}");
         }
     }
 
@@ -492,8 +714,8 @@ mod tests {
     }
 
     /// spec 014 FR106, spec 006 FR19: the functions of this file are those that `proofs/kernel-levels` proves right: `normalize`,
-    /// `instantiate_level` and the `mk_…` keep the universe that a level is, and `level_equiv` and `level_geq` say yes only of levels that
-    /// are so whatever their parameters are. The proof holds in stock Lean, on its three axioms. Its model gives the answer that this code
+    /// `instantiate_level` and the `mk_…` keep the universe that a level is, a canonical form is that one, and `level_equiv` and `level_geq` say
+    /// yes only of levels that are so whatever their parameters are. The proof holds in stock Lean, on its three axioms. Its model gives the answer that this code
     /// gives to each question here, about levels made at random, with names that the store met in another order than Lean's; and the store
     /// has each level once.
     #[test]
@@ -512,7 +734,7 @@ mod tests {
         let place = |n: NameId| u32::try_from(place(n)).expect("few");
         let mut trace = String::new();
         // how often each question that has two answers has which
-        let mut answers = [[0; 2]; 6];
+        let mut answers = [[0; 2]; 8];
         for case in 0..600 {
             let r = &mut Random::of_case(106, case);
             let mut made = vec![LevelId::ZERO];
@@ -549,9 +771,17 @@ mod tests {
                 let of_names = one.clone() + &list(ps.iter().map(|&p| place(p)));
                 let by = of_names.clone() + " by" + &list(ls.iter().map(|l| l.0));
 
+                let (fa, fb) = (canonical::form(&s, a), canonical::form(&s, b));
+                let by_id = |id: u32| {
+                    let n = names.iter().find(|n| n.raw() == id);
+                    place(*n.expect("one of these"))
+                };
+                trace += &format!("form {}{one}\n", canonical::said(&fa, &by_id));
                 let says = [
                     ("level_equiv", &two, s.level_equiv(a, b)),
                     ("level_geq", &two, s.level_geq(a, b)),
+                    ("same", &two, canonical::same(&fa, &fb)),
+                    ("at_most", &two, canonical::at_most(&fa, &fb)),
                     ("is_norm_lt", &two, s.is_norm_lt(a, b)),
                     ("is_not_zero", &one, s.is_not_zero(a)),
                     ("normalizes_to_zero", &one, s.normalizes_to_zero(a)),
@@ -612,7 +842,7 @@ mod tests {
             axioms.trim_end_matches(']').split(", ").all(of_lean)
         };
         assert!(
-            theorems.len() == 9 && theorems.iter().all(right),
+            theorems.len() == 10 && theorems.iter().all(right),
             "{theorems:?}"
         );
         println!("{said}{answers:?}");

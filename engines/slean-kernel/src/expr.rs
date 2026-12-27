@@ -1,7 +1,7 @@
 //! Term utilities: instantiation, abstraction, lifting, universe instantiation.
 //!
 //! Ported from Lean 4's `src/kernel/instantiate.cpp`, `abstract.cpp`, `expr.cpp` and
-//! `local_ctx.cpp` (v4.37.0). Every traversal is a DAG traversal memoized per call, and
+//! `local_ctx.cpp` (v4.38.0). Every traversal is a DAG traversal memoized per call, and
 //! skips subterms whose cached loose bound variable range or flags show that nothing
 //! changes.
 
@@ -485,7 +485,21 @@ pub fn consume_type_annotations<T: Terms>(
 /// Structural equality ignoring binder names and binder infos (Lean's `==` on `expr`,
 /// `expr_eq_fn` without binder info comparison).
 pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
-    fn go<T: Terms>(st: &T, a: ExprId, b: ExprId, seen: &mut Seen<(ExprId, ExprId)>) -> bool {
+    eqv::<false, T>(st, a, b)
+}
+
+/// [`expr_eqv`], with the binders' names and infos (Lean's `is_equal` with `compare_binders`).
+pub fn expr_eqv_named<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
+    eqv::<true, T>(st, a, b)
+}
+
+fn eqv<const NAMED: bool, T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
+    fn go<const NAMED: bool, T: Terms>(
+        st: &T,
+        a: ExprId,
+        b: ExprId,
+        seen: &mut Seen<(ExprId, ExprId)>,
+    ) -> bool {
         if a == b {
             return true;
         }
@@ -496,29 +510,44 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
         if !seen.first((a, b)) {
             return true;
         }
+        if NAMED && !same_binder(st, a, b) {
+            return false;
+        }
         match (na.shape(), nb.shape()) {
             (Shape::App(f1, a1), Shape::App(f2, a2)) => {
-                go(st, f1, f2, seen) && go(st, a1, a2, seen)
+                go::<NAMED, T>(st, f1, f2, seen) && go::<NAMED, T>(st, a1, a2, seen)
             }
             (Shape::Lam(t1, b1), Shape::Lam(t2, b2)) | (Shape::Pi(t1, b1), Shape::Pi(t2, b2)) => {
-                go(st, t1, t2, seen) && go(st, b1, b2, seen)
+                go::<NAMED, T>(st, t1, t2, seen) && go::<NAMED, T>(st, b1, b2, seen)
             }
             (Shape::Let(t1, v1), Shape::Let(t2, v2)) => {
                 na.let_nondep() == nb.let_nondep()
-                    && go(st, t1, t2, seen)
-                    && go(st, v1, v2, seen)
-                    && go(st, st.let_body(a), st.let_body(b), seen)
+                    && go::<NAMED, T>(st, t1, t2, seen)
+                    && go::<NAMED, T>(st, v1, v2, seen)
+                    && go::<NAMED, T>(st, st.let_body(a), st.let_body(b), seen)
             }
             (Shape::MData(m1, x1), Shape::MData(m2, x2)) => {
-                mdata_eqv(st, m1, m2) && go(st, x1, x2, seen)
+                mdata_eqv(st, m1, m2) && go::<NAMED, T>(st, x1, x2, seen)
             }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
-                st.proj_struct(a) == st.proj_struct(b) && i1 == i2 && go(st, x1, x2, seen)
+                st.proj_struct(a) == st.proj_struct(b)
+                    && i1 == i2
+                    && go::<NAMED, T>(st, x1, x2, seen)
             }
             (sa, sb) => sa == sb,
         }
     }
-    go(st, a, b, &mut Seen::default())
+    go::<NAMED, T>(st, a, b, &mut Seen::default())
+}
+
+/// Whether two binders, or two `let`s, have one name, and one binder info. (Any other terms: yes.)
+fn same_binder<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
+    match (st.expr_view(a), st.expr_view(b)) {
+        (ExprView::Lam(n, _, _, i), ExprView::Lam(m, _, _, j))
+        | (ExprView::Pi(n, _, _, i), ExprView::Pi(m, _, _, j)) => n == m && i == j,
+        (ExprView::Let(n, ..), ExprView::Let(m, ..)) => n == m,
+        _ => true,
+    }
 }
 
 /// Lean's `has_loose_bvars_in_domain` used by `infer_implicit`.

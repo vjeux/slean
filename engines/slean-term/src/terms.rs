@@ -97,6 +97,7 @@ pub trait Terms {
             Shape::NatSmall(v) => crate::hash::hash1(10, crate::node::nat_small_hash(v)),
             Shape::NatBig(n) => crate::hash::hash1(10, self.nat_hash(n)),
             Shape::Str(s) => crate::hash::hash1(11, self.str_hash(s)),
+            Shape::Bytes(s) => crate::hash::hash1(14, self.str_hash(s)),
             _ => 0,
         }
     }
@@ -443,6 +444,12 @@ pub trait TermsMut: Terms {
     fn mk_str_lit(&mut self, s: &str) -> ExprId {
         let s = self.intern_str(s);
         self.intern_expr(ExprView::Str(s))
+    }
+
+    /// A byte array literal.
+    fn mk_bytes_lit(&mut self, bytes: &[u8]) -> ExprId {
+        let digits = self.intern_str(&crate::hex_of_bytes(bytes));
+        self.intern_expr(ExprView::Bytes(digits))
     }
 
     /// `mdata m e`

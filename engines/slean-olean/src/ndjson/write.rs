@@ -286,6 +286,15 @@ pub fn expr_str(out: &mut Vec<u8>, id: u64, s: &str) {
     out.push(b'}');
 }
 
+/// `{"byteArrayVal":"digits","ie":id}`.
+pub fn expr_bytes(out: &mut Vec<u8>, id: u64, digits: &str) {
+    out.extend_from_slice(b"{\"byteArrayVal\":\"");
+    out.extend_from_slice(digits.as_bytes());
+    out.extend_from_slice(b"\",\"ie\":");
+    u64(out, id);
+    out.push(b'}');
+}
+
 /// `{"ie":id,"mdata":{"data":data,"expr":e}}`, `data` the compressed JSON of the
 /// metadata (`KVMap.toJson`), written as given.
 pub fn expr_mdata(out: &mut Vec<u8>, id: u64, data: &[u8], e: u64) {
@@ -416,16 +425,20 @@ impl<F> Decl<'_, F> {
         self.text("}}");
     }
 
-    /// `{"all":[…],"ctors":[…],"isRec":b,"isReflexive":b,"isUnsafe":b,"levelParams":[…],"name":n,
-    /// "numIndices":i,"numNested":i,"numParams":i,"type":t}`.
+    /// `{"all":[…],"ctors":[…],"hasEta":b,"hasLargeElim":b,"hasProjections":b,"isImpredicative":b,"isK":b,"isRec":b,
+    /// "isUnsafe":b,"levelParams":[…],"name":n,"numIndices":i,"numNested":i,"numParams":i,"type":t}`.
     fn inductive<C>(&mut self, t: &InductiveVal<u64, u64, C>)
     where
         F: for<'a> Fn(&'a C) -> Num<'a>,
     {
         self.ids("{\"all\":", &t.all);
         self.ids(",\"ctors\":", &t.ctors);
+        self.bool(",\"hasEta\":", t.flags.eta);
+        self.bool(",\"hasLargeElim\":", t.flags.large_elim);
+        self.bool(",\"hasProjections\":", t.flags.projections);
+        self.bool(",\"isImpredicative\":", t.flags.impredicative);
+        self.bool(",\"isK\":", t.flags.k);
         self.bool(",\"isRec\":", t.is_rec);
-        self.bool(",\"isReflexive\":", t.is_reflexive);
         self.bool(",\"isUnsafe\":", t.is_unsafe);
         self.header(&t.cval);
         self.number(",\"numIndices\":", &t.num_indices);
@@ -500,22 +513,13 @@ mod tests {
         v
     }
 
-    /// spec 014 FR11: `LeanExport.parseStream` reads through this codec too, so what Lean's reader
-    /// takes the codec takes as Lean's reader does: an `opaque` record without `isUnsafe` is safe.
+    /// spec 014 FR11: an `opaque` record says whether it's unsafe, as Lean's reader wants it (v4.38.0's `LeanExport/Scan/Records.lean`; up to
+    /// v4.37.0 one without `isUnsafe` was safe).
     #[test]
-    fn an_opaque_without_is_unsafe_is_safe() {
+    fn an_opaque_without_is_unsafe_is_refused() {
         let mut a = Arenas::default();
         let l = br#"{"opaque":{"all":[1],"levelParams":[],"name":1,"type":2,"value":3}}"#;
-        match crate::ndjson::parse::parse_line(l, &mut a).expect("an opaque record") {
-            Rec::Decl(d) => match *d {
-                ExportDecl::Constant(ConstantInfo::Opaque(o)) => {
-                    assert!(!o.is_unsafe);
-                    assert_eq!(o.value, 3);
-                }
-                other => panic!("{other:?}"),
-            },
-            other => panic!("{other:?}"),
-        }
+        assert!(crate::ndjson::parse::parse_line(l, &mut a).is_err());
     }
 
     /// spec 014 FR11: a definitional height past 2^32 is taken modulo 2^32, as Lean's reader takes

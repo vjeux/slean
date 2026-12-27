@@ -710,6 +710,7 @@ fn and_block(
                     IndCtor { name: cn, ty }
                 })
                 .collect(),
+            flags: t.flags,
         })
         .collect();
     let first = &ind_types[0];
@@ -916,6 +917,7 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                                 name: n_bar_mk,
                                 ty: bar_mk_ty,
                             }],
+                            flags: slean_term::decl::InductiveFlags::DATA,
                         }],
                         is_unsafe: false,
                     })
@@ -1025,7 +1027,7 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                         num_nested: 0,
                         is_rec: false,
                         is_unsafe: false,
-                        is_reflexive: false,
+                        flags: slean_term::decl::InductiveFlags::STRUCTURE,
                     }),
                     ConstantInfo::Ctor(slean_term::decl::ConstructorVal {
                         cval: slean_term::decl::ConstantVal {
@@ -1088,6 +1090,7 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                                     ty: foo_step_ty,
                                 },
                             ],
+                            flags: slean_term::decl::InductiveFlags::DATA,
                         }],
                         is_unsafe: false,
                     })
@@ -1118,7 +1121,7 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
     use slean_kernel::nbe::{Buffers, Worker};
     use slean_term::decl::{
         AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
-        InductiveVal, QuotKind, QuotVal, ReducibilityHints,
+        InductiveFlags, InductiveVal, QuotKind, QuotVal, ReducibilityHints,
     };
     use slean_term::{
         BinderInfo, DataValue, ExprId, ExprView, KVMap, LevelId, LevelsId, Local, NameId, Store,
@@ -1215,7 +1218,7 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::STRUCTURE,
         }),
     );
     map.insert(
@@ -1248,7 +1251,7 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::STRUCTURE,
         }),
     );
     map.insert(
@@ -1408,6 +1411,8 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
                         name: n_mk,
                         ty: mk_ty,
                     }],
+                    // (each holds a number, and is a proposition)
+                    flags: InductiveFlags::IMPREDICATIVE,
                 }],
                 is_unsafe: false,
             };

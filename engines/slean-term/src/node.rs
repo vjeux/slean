@@ -359,6 +359,8 @@ pub enum ExprKind {
     MData,
     /// Structure projection.
     Proj,
+    /// Byte array literal.
+    BytesLit,
 }
 
 impl ExprKind {
@@ -374,6 +376,7 @@ impl ExprKind {
                 | ExprKind::Const
                 | ExprKind::NatLit
                 | ExprKind::StrLit
+                | ExprKind::BytesLit
         )
     }
 }
@@ -396,7 +399,7 @@ const HAS_OWN_FVAR: u8 = 1 << 5;
 ///
 /// The fields by kind: `App` its function and argument; `Lam` and `Pi` their binder type and
 /// body; `Let` its type and value; `Const` its name and levels; `BVar` its index; `Sort` its
-/// level; `FVar`, `MVar` and `Str` their id; `MData` its map and term; `Proj` its index and term;
+/// level; `FVar`, `MVar`, `Str` and `Bytes` their id; `MData` its map and term; `Proj` its index and term;
 /// a natural number literal below 2^64 its value's two halves, a bigger one its id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
@@ -621,6 +624,8 @@ pub enum Shape {
     NatBig(NatId),
     /// A string literal.
     Str(StrId),
+    /// A byte array literal, by its digits ([`crate::hex_of_bytes`]).
+    Bytes(StrId),
     /// `mdata m e`
     MData(MDataId, ExprId),
     /// `e.idx` (`Expr.proj _ idx e`).
@@ -832,6 +837,7 @@ impl ExprNode {
             ExprKind::NatLit if self.extra() => Shape::NatBig(NatId(self.a)),
             ExprKind::NatLit => Shape::NatSmall(u64::from(self.a) | (u64::from(self.b) << 32)),
             ExprKind::StrLit => Shape::Str(StrId(self.a)),
+            ExprKind::BytesLit => Shape::Bytes(StrId(self.a)),
             ExprKind::MData => Shape::MData(MDataId(self.a), ExprId(self.b)),
             ExprKind::Proj => Shape::Proj(self.a, ExprId(self.b)),
             ExprKind::Hole => panic!("read of an unused expression slot"),
@@ -860,6 +866,7 @@ impl ExprNode {
             Shape::NatSmall(v) => ExprView::Nat(crate::NatValue::Small(v)),
             Shape::NatBig(n) => ExprView::Nat(crate::NatValue::Big(n)),
             Shape::Str(s) => ExprView::Str(s),
+            Shape::Bytes(s) => ExprView::Bytes(s),
             Shape::MData(m, e) => ExprView::MData(m, e),
             Shape::Proj(i, e) => ExprView::Proj(NameId(cold.x), i, e),
         }
@@ -899,7 +906,7 @@ impl ExprNode {
             ExprKind::NatLit if self.extra() => base(self.a),
             // A variable's index, a free variable, a small numeral's value.
             ExprKind::BVar | ExprKind::FVar | ExprKind::NatLit | ExprKind::Hole => true,
-            ExprKind::MVar | ExprKind::Sort | ExprKind::StrLit => base(self.a),
+            ExprKind::MVar | ExprKind::Sort | ExprKind::StrLit | ExprKind::BytesLit => base(self.a),
             ExprKind::Const | ExprKind::App | ExprKind::MData => base(self.a) && base(self.b),
             ExprKind::Proj => base(self.b) && base(cold.x),
             ExprKind::Lam | ExprKind::Pi => base(self.a) && base(self.b) && base(cold.x),
@@ -975,6 +982,7 @@ impl ExprNode {
                 (Self::make(ExprKind::NatLit, true, id.0, 0, 0, 0, 0), none)
             }
             ExprView::Str(s) => (Self::make(ExprKind::StrLit, false, s.0, 0, 0, 0, 0), none),
+            ExprView::Bytes(s) => (Self::make(ExprKind::BytesLit, false, s.0, 0, 0, 0, 0), none),
             ExprView::MData(m, e) => {
                 let ne = &env.e(e);
                 let n = Self::make(
@@ -1107,7 +1115,8 @@ mod tests {
             Ok(ExprView::Proj(NameId(2), 40, ExprId(4)))
         );
         assert_eq!(check(6, 0, 3, 4, Some([1, 2])), Err("malformed"));
-        assert_eq!(check(14, 0, 3, 4, None), Err("malformed"));
+        assert_eq!(check(14, 0, 40, 0, None), Err("str"));
+        assert_eq!(check(15, 0, 3, 4, None), Err("malformed"));
         assert_eq!(check(6, 0x20, 3, 4, None), Err("malformed"));
     }
 
@@ -1246,6 +1255,7 @@ impl ExprNode {
             11 => ExprKind::StrLit,
             12 => ExprKind::MData,
             13 => ExprKind::Proj,
+            14 => ExprKind::BytesLit,
             _ => return None,
         };
         let w = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]);
@@ -1346,6 +1356,10 @@ impl ExprNode {
                 c.expr(y)?;
                 ExprView::Proj(NameId(n), x, ExprId(y))
             }
+            (14, None) => {
+                c.str(x)?;
+                ExprView::Bytes(StrId(x))
+            }
             _ => return Err(c.malformed()),
         })
     }
@@ -1369,7 +1383,7 @@ pub trait RowCheck {
     fn levels(&self, x: u32) -> Result<(), Self::Error>;
     /// A big natural number literal's value.
     fn nat(&self, x: u32) -> Result<(), Self::Error>;
-    /// A string literal's value.
+    /// A string literal's value, or a byte array literal's digits.
     fn str(&self, x: u32) -> Result<(), Self::Error>;
     /// A metadata node's map.
     fn mdata(&self, x: u32) -> Result<(), Self::Error>;

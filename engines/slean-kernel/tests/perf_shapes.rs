@@ -619,3 +619,50 @@ fn a_chain_of_successors_is_followed_without_stack() {
         assert_eq!(said, if right { Ok(()) } else { deep }, "{successors}");
     }
 }
+
+/// spec 014 FR101: a comparison in which a `partial` definition unfolds to itself, by itself or through another one, ends with the steps that the check may take.
+/// Each unfolding counts one, also one that's kept: nothing else does there. (Without that this test doesn't end.)
+#[test]
+fn a_definition_that_unfolds_to_itself_ends() {
+    // `Q : Nat → Prop`, `q : Q 0`; `partial def a := a`, or `a := b` and `b := a`; and `partial def c : Q a := q`
+    let asked = |a: &str, others: &[&str]| {
+        let mut lines = vec![
+            r#"{"sort":0,"ie":36}"#,
+            r#"{"forallE":{"binderInfo":"default","body":36,"name":25,"type":1},"ie":37}"#,
+            r#"{"axiom":{"name":20,"type":37,"levelParams":[],"isUnsafe":false}}"#,
+            r#"{"const":{"name":20,"us":[]},"ie":38}"#,
+            r#"{"app":{"arg":6,"fn":38},"ie":39}"#,
+            r#"{"axiom":{"name":21,"type":39,"levelParams":[],"isUnsafe":false}}"#,
+            r#"{"const":{"name":21,"us":[]},"ie":40}"#,
+            r#"{"const":{"name":22,"us":[]},"ie":41}"#,
+            r#"{"const":{"name":23,"us":[]},"ie":42}"#,
+            a,
+        ];
+        lines.extend(others);
+        lines.extend([
+            r#"{"app":{"arg":41,"fn":38},"ie":43}"#,
+            r#"{"def":{"name":24,"type":43,"value":40,"levelParams":[],"all":[24],"hints":"opaque","safety":"partial"}}"#,
+        ]);
+        let limits = slean_kernel::nbe::Limits {
+            steps: Some(1_000_000),
+            ..Default::default()
+        };
+        checked_with(
+            &nat_export(&["Q", "q", "a", "b", "c", "n"], &lines),
+            512 << 20,
+            limits,
+        )
+    };
+    let by_itself = asked(
+        r#"{"def":{"name":22,"type":1,"value":41,"levelParams":[],"all":[22],"hints":"opaque","safety":"partial"}}"#,
+        &[],
+    );
+    let by_another = asked(
+        r#"{"def":{"name":22,"type":1,"value":42,"levelParams":[],"all":[22,23],"hints":"opaque","safety":"partial"}}"#,
+        &[
+            r#"{"def":{"name":23,"type":1,"value":41,"levelParams":[],"all":[22,23],"hints":"opaque","safety":"partial"}}"#,
+        ],
+    );
+    let ended = Err((Failure::Decline, "step budget exhausted".to_string()));
+    assert_eq!([&by_itself, &by_another], [&ended, &ended]);
+}

@@ -125,12 +125,12 @@ pub(crate) fn flags(shape: &Shape) -> (Vec<u8>, [usize; 4]) {
             num_nested: (),
             is_rec,
             is_unsafe,
-            is_reflexive,
+            flags,
         }) => {
-            let flags = [*is_rec, *is_unsafe, *is_reflexive].map(u8::from);
+            let flags = [*is_rec, *is_unsafe].into_iter().chain(flags.all());
             (
                 cval,
-                [&[5], &flags[..]].concat(),
+                std::iter::once(5).chain(flags.map(u8::from)).collect(),
                 [all.len(), ctors.len(), 0],
             )
         }
@@ -458,6 +458,10 @@ impl Fingerprints {
                 self.exprs.text(t.str(s).as_bytes());
                 tag::TEXT
             }
+            ExprView::Bytes(digits) => {
+                self.exprs.text(t.str(digits).as_bytes());
+                tag::BYTES
+            }
             // (that it is there: the kernel doesn't read what it says, only that two of another content are two, which
             // every store tells in the same way, spec 014 FR84)
             ExprView::MData(_, e) => {
@@ -533,8 +537,7 @@ impl<T: Terms> Parts<NameId, ExprId, u32> for Writing<'_, '_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slean_term::decl::RecursorRule;
-    use slean_term::decl::{DefinitionSafety, QuotKind};
+    use slean_term::decl::{DefinitionSafety, InductiveFlags, QuotKind, RecursorRule};
     use slean_term::{KVMap, LevelsId, Local, Store, TermsMut};
 
     /// A constant of each kind, and more than one of the kinds with parts to change; `change` counts down to the part
@@ -695,7 +698,7 @@ mod tests {
                 num_nested: counts[2],
                 is_rec: flags[0],
                 is_unsafe: flags[1],
-                is_reflexive: flags[2],
+                flags: InductiveFlags::of([flags[2], flags[0], flags[1], flags[2], flags[0]]),
             }),
             ConstantInfo::Ctor(ConstructorVal {
                 cval: cval.clone(),

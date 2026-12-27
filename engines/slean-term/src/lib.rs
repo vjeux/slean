@@ -87,6 +87,24 @@ pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with};
 pub use zeroed::{ZeroAtomic, zeroed_atomics};
 
+/// The bytes that a byte array literal's `digits` say, two lowercase hexadecimal ones each; `None` for any other text.
+pub fn bytes_of_hex(digits: &str) -> Option<Vec<u8>> {
+    let digit = |d: u8| match d {
+        b'0'..=b'9' => Some(d - b'0'),
+        b'a'..=b'f' => Some(d - b'a' + 10),
+        _ => None,
+    };
+    let (pairs, rest) = digits.as_bytes().as_chunks::<2>();
+    let bytes = pairs.iter().map(|&[h, l]| Some(digit(h)? << 4 | digit(l)?));
+    rest.is_empty().then(|| bytes.collect()).flatten()
+}
+
+/// The digits of a byte array literal: what the stores keep of one, so that the same bytes are the same literal.
+pub fn hex_of_bytes(bytes: &[u8]) -> String {
+    let digit = |d: u8| char::from(b"0123456789abcdef"[usize::from(d & 15)]);
+    (bytes.iter().flat_map(|b| [digit(b >> 4), digit(*b)])).collect()
+}
+
 /// The number of entry `at` of an array whose entries have 32-bit numbers below `most`: `None` from
 /// `most` on, where a cast would give it another entry's number (spec 014 FR82).
 #[inline(always)]

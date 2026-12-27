@@ -1,38 +1,46 @@
 //! The built-in types the kernel's literals and `Nat` rules stand for (spec 014 FR20).
 //!
-//! A `Nat` literal has the type `Nat`, and the kernel computes `Nat.succ` and the `Nat`
-//! operations on literals natively; a string literal has the type `String` and stands for
-//! `String.ofList [Char.ofNat c, …]`. That is sound only when the constants of those names are
-//! the built-ins: an export (or a `prelude` file) may declare a `Nat` that is a proposition, or a
-//! `Nat.succ` that is a definition, and with the names alone a literal proved `False` (gruszka's
-//! adversarial exports, issue #5). So a literal is typed, and a rule fires, only when the
-//! constants have the built-ins' shapes; otherwise a literal is rejected, and the names are
-//! ordinary constants. The quotient rule reads the kinds of the package's constants, not their names.
+//! A number literal has the type `Nat`, and the kernel computes `Nat.succ` and the `Nat` operations on literals natively. A string literal
+//! has the type `String` and is its UTF-8 bytes with the proof that they are some; a byte array literal has the type `ByteArray` and is
+//! `Array.mk [UInt8.ofNat b, …]`, and the kernel computes its size and its bytes. That is sound only when the constants of those names are the
+//! built-ins: an export (or a `prelude` file) may declare a `Nat` that is a proposition, or a `Nat.succ` that is a definition, and with the names
+//! alone a literal proved `False` (gruszka's adversarial exports, issue #5). So a literal is typed, and a rule fires, only when the
+//! constants have the built-ins' shapes, and in an export a Lean release's own definitions ([`crate::own`]); otherwise a literal is rejected or
+//! declined, and the names are ordinary constants. The quotient rule reads the kinds of the package's constants, not their names.
 
 use crate::names::Names;
 use slean_term::decl::{ConstantInfo, QuotKind};
 use slean_term::*;
 
-/// Which built-ins an environment holds with their shapes.
+/// Whether a type's literals stand for what they are in Lean.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Held {
+    /// No: the type isn't there, or it has another shape. Such a literal is wrong.
+    #[default]
+    No,
+    /// The type has the shape, but is no Lean release's own that this kernel knows. Perhaps it's a later one's: such a literal isn't decided.
+    Unknown,
+    /// Yes.
+    Leans,
+}
+
+/// Which built-ins an environment holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Builtins {
     /// `Nat : Type`, an inductive type without universe parameters, parameters or indices, whose
     /// constructors are `Nat.zero : Nat` and `Nat.succ : Nat → Nat`, in that order: a `Nat`
     /// literal's type, and what the kernel's `Nat` rules read.
     pub nat: bool,
-    /// `String : Type`, an inductive type without universe parameters, parameters or indices: a
-    /// string literal's type for Meta's checker (slean-meta-arena), which types literals by
-    /// `String`'s name as Lean's Meta does.
-    pub string: bool,
-    /// Besides `string`: `String` is the structure `String.ofByteArray (b : ByteArray) (h :
-    /// ByteArray.IsValidUTF8 b)` over the built-in `ByteArray` and `ByteArray.IsValidUTF8` (spec
-    /// 014 FR64): the kernel types a string literal only then.
-    pub string_literal: bool,
-    /// Besides `nat` and `string`: `Char : Type` likewise, `String.ofList : List.{0} Char →
-    /// String`, `Char.ofNat : Nat → Char`, and `List.nil` and `List.cons` constructors of `List`
-    /// (one universe parameter): what a string literal stands for.
-    pub string_expand: bool,
-    /// The `Nat` operations the kernel computes, by [`NAT_OPS`] position: with `nat`, the
+    /// `String`, for its literals: as Lean has it, with all that it's made of (its bytes, and what it is for them to be valid UTF-8), and
+    /// `UInt8.ofNat`, of which a literal's bytes are made (spec 014 FR64).
+    pub string_literal: Held,
+    /// `ByteArray`, for its literals: likewise, with `UInt8.ofNat`.
+    pub byte_array_literal: Held,
+    /// `ByteArray.size` and `ByteArray.getAsNat!`, which the kernel computes on literals: Lean's, and what they read of one (`UInt8.ofNat`).
+    pub byte_array_size: bool,
+    /// See `byte_array_size`.
+    pub byte_array_get: bool,
+    /// The `Nat` operations the kernel computes, by [`nat_ops`] position: with `nat`, the
     /// built-in's type (`Nat → Nat → Nat`; `Nat → Nat → Bool` for `beq` and `ble`, with `Bool`
     /// an inductive `Bool : Type` whose constructors are `Bool.false` and `Bool.true`) and no
     /// universe parameters.
@@ -67,7 +75,8 @@ impl Builtins {
         self.nat_ops & (1 << i) != 0
     }
 
-    /// The built-ins of an environment, `get` its constants by name (whatever their order).
+    /// The built-ins of an environment, `get` its constants by name (whatever their order): by their shapes, as if each that has its shape were
+    /// Lean's.
     pub fn of<T: Terms>(
         st: &T,
         n: &Names,
@@ -114,32 +123,14 @@ impl Builtins {
         let nat_ok = plain_type(nat).is_some_and(|cs| cs == [n.nat_zero, n.nat_succ])
             && ctor(n.nat_zero, nat, &is_nat)
             && ctor(n.nat_succ, nat, &|t| is_arrow(t, &is_nat, &is_nat));
-        let string_ok = plain_type(n.string).is_some();
-        let string_literal = string_ok && string_shape(st, n, get);
-        let (string, ch) = (n.string, n.char_);
-        let is_list_char = |t: ExprId| {
-            matches!(view(t), ExprView::App(f, a)
-                if is_const(a, ch) && matches!(view(f), ExprView::Const(l, ls)
-                    if l == n.list && st.levels(ls) == [LevelId::ZERO]))
-        };
-        let list_ctor = |c: NameId| {
-            matches!(get(c), Some(ConstantInfo::Ctor(v))
-                if v.induct == n.list && v.cval.level_params.len() == 1)
-        };
+        let is_byte_array = |t: ExprId| is_const(t, n.byte_array);
         let typed = |c: NameId, ty: &dyn Fn(ExprId) -> bool| {
             get(c).is_some_and(|x| x.cval().level_params.is_empty() && ty(x.cval().ty))
         };
-        let string_expand = string_ok
-            && nat_ok
-            && plain_type(ch).is_some()
-            && typed(n.string_of_list, &|t| {
-                is_arrow(t, &is_list_char, &|t| is_const(t, string))
-            })
-            && typed(n.char_of_nat, &|t| {
-                is_arrow(t, &is_nat, &|t| is_const(t, ch))
-            })
-            && list_ctor(n.list_nil)
-            && list_ctor(n.list_cons);
+        let held = |c: NameId| match plain_type(c) {
+            Some(_) => Held::Leans,
+            None => Held::No,
+        };
         let bool_ok = plain_type(n.bool_).is_some_and(|cs| cs == [n.bool_false, n.bool_true]);
         let mut ops = 0u16;
         if nat_ok {
@@ -156,24 +147,33 @@ impl Builtins {
                 }
             }
         }
+        let byte_array_literal = held(n.byte_array);
+        let reads = |c: NameId, ty: &dyn Fn(ExprId) -> bool| {
+            nat_ok
+                && byte_array_literal != Held::No
+                && typed(c, &|t| is_arrow(t, &is_byte_array, ty))
+        };
         Builtins {
             nat: nat_ok,
-            string: string_ok,
-            string_literal,
-            string_expand,
+            string_literal: held(n.string),
+            byte_array_literal,
+            byte_array_size: reads(n.byte_array_size, &is_nat),
+            byte_array_get: reads(n.byte_array_get_as_nat, &|t| is_arrow(t, &is_nat, &is_nat)),
             nat_ops: ops,
         }
     }
 }
 
-/// Whether `String` is the structure `String.ofByteArray (b : ByteArray) (h :
-/// ByteArray.IsValidUTF8 b)`, `ByteArray` the structure `ByteArray.mk : Array.{0} UInt8 →
-/// ByteArray`, and `ByteArray.IsValidUTF8 : ByteArray → Prop` the inductive predicate whose one
-/// constructor is `intro (b) (m : List Char) (hm : b = List.utf8Encode m)` (spec 014 FR64; Lean
-/// v4.36.0's `Init/Prelude.lean`): a string literal is that structure's value at its UTF-8 bytes,
-/// so a `String` without such a value (no constructor, or one without these fields: the arena's
-/// `str-empty-type-lit`, `str-wrong-ctor-lit`) has no literals.
-fn string_shape<T: Terms>(st: &T, n: &Names, get: &dyn Fn(NameId) -> Option<ConstantInfo>) -> bool {
+/// Whether `ByteArray` is the structure `ByteArray.mk : Array.{0} UInt8 → ByteArray`, and whether besides that `String` is the structure
+/// `String.ofByteArray (b : ByteArray) (h : ByteArray.IsValidUTF8 b)`, with `ByteArray.IsValidUTF8 : ByteArray → Prop` the inductive predicate
+/// whose one constructor is `intro (b) (m : List Char) (hm : b = List.utf8Encode m)` (spec 014 FR64). An export whose types have another
+/// shape (a `String` with no constructor, or one without these fields: the arena's `str-empty-type-lit`, `str-wrong-ctor-lit`) has no
+/// literals of them.
+pub(crate) fn literal_shapes<T: Terms>(
+    st: &T,
+    n: &Names,
+    get: &dyn Fn(NameId) -> Option<ConstantInfo>,
+) -> [bool; 2] {
     let view = |mut t: ExprId| loop {
         match st.expr_view(t) {
             ExprView::MData(_, x) => t = x,
@@ -240,8 +240,7 @@ fn string_shape<T: Terms>(st: &T, n: &Names, get: &dyn Fn(NameId) -> Option<Cons
                 && matches!(view(t2), ExprView::Pi(_, hm, r, _)
                     if is_valid_eq(hm) && is_app(r, valid, &[], &|x| is_bvar(x, 2)))))
     });
-    byte_array_ok
-        && valid_ok
+    let string_ok = valid_ok
         && one_ctor(n.string, n.string_of_byte_array, 0, &is_type)
         && ctor(n.string_of_byte_array, n.string, &|t| {
             matches!(view(t), ExprView::Pi(_, b, t1, _) if is_byte_array(b)
@@ -249,7 +248,8 @@ fn string_shape<T: Terms>(st: &T, n: &Names, get: &dyn Fn(NameId) -> Option<Cons
                     if is_app(h, valid, &[], &|x| is_bvar(x, 0))
                         && st.expr(r).loose_bvar_range() == 0
                         && is_const(r, n.string)))
-        })
+        });
+    [byte_array_ok, byte_array_ok && string_ok]
 }
 
 /// The kind of quotient constant a name of the quotient package is (`Quot`, `Quot.mk`,
@@ -268,6 +268,3 @@ pub fn quot_kind_of(n: &Names, name: NameId) -> Option<QuotKind> {
         None
     }
 }
-
-/// Why a string literal was not expanded: its expansion's constants are not the built-ins.
-pub const STRING_EXPANSION: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]` only when `String`, `String.ofList`, `Char`, `Char.ofNat` and `List` are the built-ins";

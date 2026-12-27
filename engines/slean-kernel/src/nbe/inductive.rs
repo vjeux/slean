@@ -2,7 +2,7 @@
 //! its constructors and recursors, on the block checker ([`super::block::BlockTc`], spec 014 FR9),
 //! and checking an inductive block as an export states it.
 //!
-//! A port of Lean 4's `src/kernel/inductive.cpp` (v4.37.0): `add_inductive_fn`,
+//! A port of Lean 4's `src/kernel/inductive.cpp` (v4.38.0-rc1): `add_inductive_fn`,
 //! `elim_nested_inductive_fn`, `check_uniform_ind_occs` and the restoration of nested
 //! occurrences.
 
@@ -36,6 +36,8 @@ pub struct IndType {
     pub ty: ExprId,
     /// Constructors.
     pub ctors: Vec<IndCtor>,
+    /// What the elaborator says that it can do, which the kernel checks.
+    pub flags: InductiveFlags,
 }
 
 /// Lean's `inductive_decl`.
@@ -412,6 +414,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         Ok(())
     };
     let mut ctor_out = Vec::new();
+    let mut ctors = Vec::new();
     for t in &d.types {
         let Some(info) = aux_get(t.name) else {
             return reject("failed to restore nested inductive types");
@@ -419,13 +422,32 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         let ConstantInfo::Induct(iv) = &*info else {
             return reject("failed to restore nested inductive types");
         };
+        ctors.push(iv.ctors.clone());
         let ind = ConstantInfo::Induct(InductiveVal {
             all: all_ind_names.clone(),
             ..iv.clone()
         });
         add_to_overlay(tc, ind.clone())?;
         out.push(ind);
-        for &cn in &iv.ctors {
+    }
+    // The nested occurrences that the auxiliary types stand for, before a constructor is there. In the local context of the parameters, as
+    // Lean's kernel checks them (spec 014 FR31: its exception's), and by one checker, in the order of Lean's `name_map` of the types.
+    let saved_safety = tc.set_safety(safety);
+    tc.set_ambient(&res.params);
+    let mut nested = res.aux2nested.clone();
+    // order: a map's keys
+    nested.sort_by(|&(a, _), &(b, _)| quick_cmp(tc.st(), a, b));
+    let r = tc.with_one_checker(|tc| {
+        for &(_, nested) in &nested {
+            tc.check(nested, &d.lparams)?;
+        }
+        Ok(())
+    });
+    tc.set_ambient(&[]);
+    tc.set_safety(saved_safety);
+    r?;
+    for (t, ctors) in d.types.iter().zip(ctors) {
+        for cn in ctors {
             let Some(ci) = aux_get(cn) else {
                 return reject("failed to restore nested inductive types");
             };
@@ -451,43 +473,27 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         process_rec(tc, &mut ctor_out, ar)?;
         new_rec_names.push(aux_rec_map.get(&ar).copied().unwrap_or(ar));
     }
-    // Type check the nested occurrences and everything restore rewrote.
+    // Type check everything restore rewrote.
     let saved_safety = tc.set_safety(safety);
-    let r = (|| -> R<()> {
-        // In the local context of the parameters, as Lean's kernel checks them (spec 014 FR31:
-        // its exception's), then in an empty one.
-        tc.set_ambient(&res.params);
-        // One checker for all of them, in the order of Lean's `name_map` of the auxiliary types.
-        let mut nested = res.aux2nested.clone();
-        // order: a map's keys
-        nested.sort_by(|&(a, _), &(b, _)| quick_cmp(tc.st(), a, b));
-        tc.with_one_checker(|tc| {
-            for &(_, nested) in &nested {
-                tc.check(nested, &d.lparams)?;
+    let r = tc.with_one_checker(|tc| {
+        for t in &d.types {
+            for c in &t.ctors {
+                let ty = tc.get_const(c.name)?.cval().ty;
+                tc.check(ty, &d.lparams)?;
             }
-            Ok(())
-        })?;
-        tc.set_ambient(&[]);
-        tc.with_one_checker(|tc| {
-            for t in &d.types {
-                for c in &t.ctors {
-                    let ty = tc.get_const(c.name)?.cval().ty;
-                    tc.check(ty, &d.lparams)?;
-                }
+        }
+        for &rn in &new_rec_names {
+            let info = tc.get_const(rn)?;
+            let ConstantInfo::Rec(rv) = &*info else {
+                return reject("recursor expected");
+            };
+            tc.check(rv.cval.ty, &rv.cval.level_params)?;
+            for rule in &rv.rules {
+                tc.check(rule.rhs, &rv.cval.level_params)?;
             }
-            for &rn in &new_rec_names {
-                let info = tc.get_const(rn)?;
-                let ConstantInfo::Rec(rv) = &*info else {
-                    return reject("recursor expected");
-                };
-                tc.check(rv.cval.ty, &rv.cval.level_params)?;
-                for rule in &rv.rules {
-                    tc.check(rule.rhs, &rv.cval.level_params)?;
-                }
-            }
-            Ok(())
-        })
-    })();
+        }
+        Ok(())
+    });
     tc.set_safety(saved_safety);
     r?;
     out.extend(ctor_out);
@@ -527,6 +533,9 @@ struct AddInductive<'d> {
     ind_names: Vec<NameId>,
     elim_level: LevelId,
     elim_param: Option<NameId>,
+    /// Lean's `m_is_impredicative`, `m_has_large_elim` and `m_K_target`, of the whole block.
+    impredicative: bool,
+    large_elim: bool,
     k_target: bool,
     rec_infos: Vec<RecInfo>,
     /// The positions of each constructor's recursive fields among its fields, by constructor,
@@ -551,6 +560,8 @@ impl<'d> AddInductive<'d> {
             ind_names: d.types.iter().map(|t| t.name).collect(),
             elim_level: LevelId::ZERO,
             elim_param: None,
+            impredicative: false,
+            large_elim: false,
             k_target: false,
             rec_infos: Vec::new(),
             rec_fields: Default::default(),
@@ -569,11 +580,13 @@ impl<'d> AddInductive<'d> {
     ) -> R<Vec<ConstantInfo>> {
         super::decl::check_duplicated_univ_params(&self.d.lparams, |p| tc.st().name_to_string(p))?;
         self.check_inductive_types(tc)?;
-        self.declare_inductive_types(tc)?;
+        self.init_projs_eta(tc)?;
+        self.init_k_target(tc)?;
+        self.check_large_elim()?;
+        self.init_elim_level(tc);
         self.check_constructors(tc)?;
+        self.declare_inductive_types(tc)?;
         self.declare_constructors(tc)?;
-        self.init_elim_level(tc)?;
-        self.init_k_target(tc);
         self.mk_rec_infos(tc)?;
         self.declare_recursors(tc)?;
         self.check_recursors(tc)?;
@@ -682,9 +695,28 @@ impl<'d> AddInductive<'d> {
             if first {
                 self.result_level = l;
                 self.is_not_zero = tc.st().is_not_zero(l);
+                self.large_elim = it.flags.large_elim;
+                self.impredicative = it.flags.impredicative;
+                if self.impredicative && !tc.st().normalizes_to_zero(l) {
+                    return reject(
+                        "inductive datatype marked as impredicative must always live in Prop",
+                    );
+                }
             } else {
                 if !tc.st().level_equiv(l, self.result_level) {
-                    return reject("mutually inductive types must live in the same universe");
+                    return reject(
+                        "mutually defined inductive types must live in the same universe",
+                    );
+                }
+                if it.flags.impredicative != self.impredicative {
+                    return reject(
+                        "mutually defined inductive types must all have the same impredicativity tag",
+                    );
+                }
+                if it.flags.large_elim != self.large_elim {
+                    return reject(
+                        "mutually defined inductive types must all have the same large elimination tag",
+                    );
                 }
             }
             let c = tc.st().mk_const(it.name, self.levels_id);
@@ -720,40 +752,12 @@ impl<'d> AddInductive<'d> {
         false
     }
 
-    fn is_reflexive<const FLAT: bool, L: crate::loader::EnvLoader>(
-        &self,
-        tc: &mut BlockTc<'_, '_, FLAT, L>,
-    ) -> bool {
-        let whole = tc.whole_context();
-        for it in &self.d.types {
-            for c in &it.ctors {
-                // spec 014 FR54: on the type's own binders: whether a domain is a `Pi` and names
-                // one of the block's types does not change when the binders before it become
-                // locals.
-                let mut t = c.ty;
-                while let Some((d, b)) = Self::pi_parts(tc, t) {
-                    if tc.st().expr(d).kind() == ExprKind::Pi && self.has_ind_occ(tc, d) {
-                        return true;
-                    }
-                    t = if whole {
-                        let l = self.mk_local_decl_for(tc, t);
-                        instantiate1(tc.st(), b, l)
-                    } else {
-                        b
-                    };
-                }
-            }
-        }
-        false
-    }
-
     #[allow(clippy::indexing_slicing)] // a type of the block indexes its per-type lists
     fn declare_inductive_types<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
     ) -> R<()> {
         let rec = self.is_rec(tc);
-        let reflexive = self.is_reflexive(tc);
         for (idx, it) in self.d.types.iter().enumerate() {
             let info = ConstantInfo::Induct(InductiveVal {
                 cval: ConstantVal {
@@ -768,7 +772,12 @@ impl<'d> AddInductive<'d> {
                 num_nested: self.nnested,
                 is_rec: rec,
                 is_unsafe: self.d.is_unsafe,
-                is_reflexive: reflexive,
+                flags: InductiveFlags {
+                    impredicative: self.impredicative,
+                    k: self.k_target,
+                    large_elim: self.large_elim,
+                    ..it.flags
+                },
             });
             add_to_overlay(tc, info.clone())?;
             self.out.push(info);
@@ -863,8 +872,32 @@ impl<'d> AddInductive<'d> {
         }
     }
 
-    #[allow(clippy::indexing_slicing)] // `i` runs below the block's parameter count
+    /// The constructors are checked where the block's types are there, but not known to be inductive
+    /// (`declare_inductive_types_as_axioms`, lean4 issue #16649).
     fn check_constructors<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
+        let mut axioms: Vec<ConstantInfo> = Vec::new();
+        for it in &self.d.types {
+            if axioms.iter().any(|a| a.name() == it.name) {
+                return tc.reject_as(Detail::AlreadyDeclared(it.name));
+            }
+            check_name(tc, it.name)?;
+            axioms.push(ConstantInfo::Axiom(AxiomVal {
+                cval: ConstantVal {
+                    name: it.name,
+                    level_params: self.d.lparams.clone(),
+                    ty: it.ty,
+                },
+                is_unsafe: self.d.is_unsafe,
+            }));
+        }
+        tc.with_declared(axioms, |tc| self.check_constructors_in(tc))
+    }
+
+    #[allow(clippy::indexing_slicing)] // `i` runs below the block's parameter count
+    fn check_constructors_in<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
     ) -> R<()> {
@@ -905,9 +938,8 @@ impl<'d> AddInductive<'d> {
                         let ExprView::Sort(sl) = tc.st().expr_view(s) else {
                             unreachable!()
                         };
-                        // A field may be larger than the type only in `Prop`.
-                        let impredicative = tc.st().normalizes_to_zero(self.result_level);
-                        if !(tc.st().level_geq(self.result_level, sl) || impredicative) {
+                        // A field may be larger than the type only if that's impredicative.
+                        if !(self.impredicative || tc.st().level_geq(self.result_level, sl)) {
                             return reject(format!(
                                 "universe level of type_of(arg #{}) of '{}' is too big for the corresponding inductive datatype",
                                 i + 1,
@@ -966,90 +998,117 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn elim_only_at_universe_zero<const FLAT: bool, L: crate::loader::EnvLoader>(
+    /// Whether the types marked so can have projections and eta.
+    fn init_projs_eta<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
-    ) -> R<bool> {
-        if self.is_not_zero {
-            return Ok(false);
-        }
-        let [t] = self.d.types.as_slice() else {
-            return Ok(self.d.types.len() > 1);
-        };
-        let ctor = match t.ctors.as_slice() {
-            [] => return Ok(false),
-            [c] => c,
-            _ => return Ok(true),
-        };
-        // spec 014 FR54: each domain instantiated with the locals before it, the result type once.
-        let mut ty = ctor.ty;
-        let mut i = 0;
-        let mut to_check = Vec::new();
-        let mut crossed: Vec<ExprId> = Vec::new();
-        while let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(ty) {
-            let d = instantiate_rev(tc.st(), d, &crossed);
-            let fv = self.mk_local_decl(tc, n, d, bi);
-            if i >= self.nparams {
-                let s = tc.ensure_type(d)?;
-                let ExprView::Sort(sl) = tc.st().expr_view(s) else {
-                    unreachable!()
-                };
-                if !tc.st().normalizes_to_zero(sl) {
-                    to_check.push(fv);
+    ) -> R<()> {
+        for (it, &nindices) in self.d.types.iter().zip(&self.nindices) {
+            if !it.flags.projections {
+                if it.flags.eta {
+                    return reject("type cannot have eta with no projections");
                 }
+                continue;
             }
-            crossed.push(fv);
-            ty = b;
+            if it.ctors.len() != 1 {
+                return reject(
+                    "type cannot have projections: it doesn't have exactly one constructor",
+                );
+            }
+            if nindices != 0 {
+                return reject("types cannot have projections: it has indices");
+            }
+            if self.impredicative {
+                return reject("impredicative types cannot have projections");
+            }
+            if it.flags.eta && self.is_rec(tc) {
+                return reject("recursive types cannot be eta-expandable");
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether a type marked as K-like is.
+    fn init_k_target<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
+        const WRONG: &str = "type is incorrectly marked as K-like: ";
+        let wrong = |why: &str| reject(format!("{WRONG}{why}"));
+        let Some((first, others)) = self.d.types.split_first() else {
+            return Ok(());
+        };
+        self.k_target = first.flags.k;
+        if !self.k_target {
+            return match others.iter().any(|t| t.flags.k) {
+                true => wrong("not all types in the mutual blog have the same `is_k` flag value"),
+                false => Ok(()),
+            };
+        }
+        if !others.is_empty() {
+            return wrong("mutual types cannot be K-like");
+        }
+        if !tc.st().normalizes_to_zero(self.result_level) {
+            return wrong("It doesn't always live in Prop");
+        }
+        let [ctor] = &first.ctors[..] else {
+            return wrong("It does not have exactly 1 constructor");
+        };
+        let mut it = ctor.ty;
+        let mut i = 0;
+        while let Some((_, b)) = Self::pi_parts(tc, it) {
+            if i >= self.nparams {
+                return wrong("Its constructor has arguments");
+            }
+            it = b;
             i += 1;
         }
-        let ty = instantiate_rev(tc.st(), ty, &crossed);
-        let mut result_args = Vec::new();
-        tc.st().app_spine(ty, &mut result_args);
-        Ok(to_check.iter().any(|a| !result_args.contains(a)))
+        Ok(())
+    }
+
+    /// Whether a block marked to eliminate into every sort may: one that's never in `Prop`, or a type by itself that isn't
+    /// impredicative and has no constructor, or one and eta or K.
+    fn check_large_elim(&self) -> R<()> {
+        const WRONG: &str = "type is incorrectly marked as having large elimination: ";
+        let wrong = |why: &str| reject(format!("{WRONG}{why}"));
+        if !self.large_elim {
+            return Ok(());
+        }
+        if self.impredicative {
+            return wrong("impredicative types only eliminate to Prop");
+        }
+        if self.is_not_zero {
+            return Ok(());
+        }
+        let [t] = &self.d.types[..] else {
+            return wrong("mutually recursive inductive predicates only eliminate to Prop");
+        };
+        match t.ctors.len() {
+            0 => Ok(()),
+            1 if t.flags.eta || self.k_target => Ok(()),
+            1 => wrong(
+                "It can live in Prop and has one constructor, but is neither a K-like type or eta-expandable",
+            ),
+            _ => wrong("It can live in Prop but has more than one constructor"),
+        }
     }
 
     fn init_elim_level<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
         tc: &mut BlockTc<'_, '_, FLAT, L>,
-    ) -> R<()> {
-        if self.elim_only_at_universe_zero(tc)? {
-            self.elim_level = LevelId::ZERO;
-        } else {
-            let base = tc.names().u_;
-            let mut u = base;
-            let mut i = 1;
-            while self.d.lparams.contains(&u) {
-                u = append_index_after(tc.st(), base, i);
-                i += 1;
-            }
-            self.elim_level = tc.st().mk_param(u);
-            self.elim_param = Some(u);
-        }
-        Ok(())
-    }
-
-    #[allow(clippy::indexing_slicing)] // one type and one constructor, checked above
-    fn init_k_target<const FLAT: bool, L: crate::loader::EnvLoader>(
-        &mut self,
-        tc: &mut BlockTc<'_, '_, FLAT, L>,
     ) {
-        self.k_target = self.d.types.len() == 1
-            && tc.st().normalizes_to_zero(self.result_level)
-            && self.d.types[0].ctors.len() == 1;
-        if !self.k_target {
+        if !self.large_elim {
             return;
         }
-        let mut it = self.d.types[0].ctors[0].ty;
-        let mut i = 0;
-        while let Some((_, b)) = Self::pi_parts(tc, it) {
-            if i < self.nparams {
-                it = b;
-            } else {
-                self.k_target = false;
-                break;
-            }
+        let base = tc.names().u_;
+        let mut u = base;
+        let mut i = 1;
+        while self.d.lparams.contains(&u) {
+            u = append_index_after(tc.st(), base, i);
             i += 1;
         }
+        self.elim_level = tc.st().mk_param(u);
+        self.elim_param = Some(u);
     }
 
     #[allow(clippy::indexing_slicing)] // an application of the block's type, checked to have its parameters and indices
@@ -1260,6 +1319,10 @@ impl<'d> AddInductive<'d> {
         minors: &[ExprId],
         minor_idx: &mut usize,
     ) -> R<Vec<RecursorRule>> {
+        // A type that eliminates into `Prop` alone has no rules: its recursors do not compute.
+        if !self.large_elim {
+            return Ok(Vec::new());
+        }
         let lvls = self.rec_levels(tc);
         let mut rules = Vec::new();
         for c in &self.d.types[d_idx].ctors {
@@ -1698,18 +1761,19 @@ impl ElimState {
         let np = iv.num_params as usize;
         let i_as = tc.st().mk_apps(f, &args[..np]);
         let i_params = self.replace_params(tc, i_as, as_);
-        // Structural equality, as Lean's `==` on terms: the overlay's terms need not be
-        // the store's ids for the same term.
+        // Structural equality with the binders' names and infos (`is_equal(p.first, Iparams, true)`): the overlay's
+        // terms need not be the store's ids for the same term.
         if let Some(&(_, aux)) = self
             .nested_aux
             .iter()
-            .find(|p| crate::expr::expr_eqv(tc.st(), p.0, i_params))
+            .find(|p| crate::expr::expr_eqv_named(tc.st(), p.0, i_params))
         {
             let c = tc.st().mk_const(aux, self.lvls);
             let c = tc.st().mk_apps(c, as_);
             return Ok(Some(tc.st().mk_apps(c, &args[np..])));
         }
         let mut result = None;
+        let of_block = self.new_types[0].flags;
         for &j_name in &iv.all {
             let j_info = tc.get_const(j_name)?;
             let ConstantInfo::Induct(jv) = &*j_info else {
@@ -1750,6 +1814,14 @@ impl ElimState {
                 name: aux_j_name,
                 ty: aux_j_type,
                 ctors: aux_ctors,
+                // A structure is nested in without eta, for the auxiliary type is recursive, and in an impredicative
+                // type, or one that eliminates into `Prop` alone, as such a one.
+                flags: InductiveFlags {
+                    impredicative: of_block.impredicative,
+                    large_elim: of_block.large_elim,
+                    eta: false,
+                    ..jv.flags
+                },
             });
         }
         match result {
@@ -1893,6 +1965,7 @@ pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoade
             name: t.cval.name,
             ty: t.cval.ty,
             ctors: ics,
+            flags: t.flags,
         });
     }
     if used.iter().any(|u| !u) {
@@ -1967,7 +2040,7 @@ fn same_constant<T: Terms>(st: &T, g: &ConstantInfo, e: &ConstantInfo) -> bool {
                 && a.num_nested == b.num_nested
                 && a.is_rec == b.is_rec
                 && a.is_unsafe == b.is_unsafe
-                && a.is_reflexive == b.is_reflexive
+                && a.flags == b.flags
         }
         (ConstantInfo::Ctor(a), ConstantInfo::Ctor(b)) => {
             same_cval(st, &a.cval, &b.cval)

@@ -33,6 +33,7 @@ def Tables.leafHash : Leaf → UInt64
   | .nat n => m.leaf 3 (word n) 0
   | .natBig i => m.leaf 3 (tb.bigHash i) 1
   | .str s => m.leaf 4 (word s) 0
+  | .bytes s => m.leaf 4 (word s) 1
 
 /-- The number of a free variable's value. -/
 def Tables.fvarOf (v : V) : Nat := match tb.node v with | .fvar i => i | _ => 0

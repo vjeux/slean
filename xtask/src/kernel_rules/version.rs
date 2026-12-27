@@ -20,12 +20,41 @@ pub(super) const RULES: &[Rule] = &[
         )],
     },
     Rule {
-        name: "a recursor on a proof of a structure does not",
-        by: "rules met rarely",
+        name: "a recursor finds no rule by reducing a proof",
+        by: "proofs",
         places: &[(
             "nbe/rules.rs",
-            "Ok(every_sort && (!self.is_prop(e_type)? || self.motive_is_of_any_sort(r)))",
-            "Ok(BROKEN || every_sort && (!self.is_prop(e_type)? || self.motive_is_of_any_sort(r)))",
+            r#"        if self.is_prop(t)? {
+            Ok(major)"#,
+            r#"        if self.is_prop(t)? && !BROKEN {
+            Ok(major)"#,
+        )],
+    },
+    Rule {
+        name: "eta of structures for a constructor that lacks arguments compares two functions of one type",
+        by: "inductive types",
+        places: &[(
+            "nbe/rules.rs",
+            "if !self.def_eq(t_type, s_type)? {",
+            "if !self.def_eq(t_type, s_type)? && !BROKEN {",
+        )],
+    },
+    Rule {
+        name: "eta of structures for a constructor that lacks arguments compares each field",
+        by: "inductive types",
+        places: &[(
+            "nbe/rules.rs",
+            "if !self.def_eq(p, a)? {",
+            "if !self.def_eq(p, a)? && !BROKEN {",
+        )],
+    },
+    Rule {
+        name: "a variable of no binder in an inductive type",
+        by: "inductive types",
+        places: &[(
+            "nbe/rules.rs",
+            "if tc.st().expr(ty).loose_bvar_range() > 0 {",
+            "if tc.st().expr(ty).loose_bvar_range() > 0 && !BROKEN {",
         )],
     },
 ];

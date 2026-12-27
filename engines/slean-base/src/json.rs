@@ -48,6 +48,8 @@ pub struct P<'a> {
     pub depth: usize,
     /// The keys read so far of the objects that are open, the innermost one's last ([`Obj`]).
     keys: Vec<Cow<'a, str>>,
+    /// Whether half of a surrogate pair without its other half is an error.
+    pairs_whole: bool,
 }
 
 /// A value, or the array or object that begins with it.
@@ -100,6 +102,16 @@ impl<'a> P<'a> {
             text: None,
             depth: MAX_DEPTH,
             keys: Vec::new(),
+            pairs_whole: false,
+        }
+    }
+
+    /// A line of an export, whose strings are sequences of characters: `LeanExport`'s reader refuses one that names half of a surrogate pair
+    /// alone, where Lean's own JSON reads another character.
+    pub fn of_export(s: &'a [u8]) -> Self {
+        P {
+            pairs_whole: true,
+            ..P::new(s)
         }
     }
 
@@ -111,6 +123,7 @@ impl<'a> P<'a> {
             text: Some(text),
             depth: MAX_DEPTH,
             keys: Vec::new(),
+            pairs_whole: false,
         }
     }
 
@@ -254,6 +267,14 @@ impl<'a> P<'a> {
                     v = v << 4 | self.hex_char()?;
                 }
                 match v {
+                    0xd800..0xe000 if self.pairs_whole => {
+                        let whole = v < 0xdc00;
+                        let pair = whole.then(|| self.finish_surrogate_pair(v).ok()).flatten();
+                        match pair {
+                            Some(c) => c,
+                            None => return self.err("half of a surrogate pair"),
+                        }
+                    }
                     // Half of a pair without its other half stands for U+FFFD, and what is there is read on its own.
                     0xd800..0xdc00 => {
                         let here = self.i;

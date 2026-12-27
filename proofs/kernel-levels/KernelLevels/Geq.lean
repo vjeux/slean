@@ -1,6 +1,8 @@
 import KernelLevels.Size
+import KernelLevels.Canonical
 
-/-! `is_geq` of Lean's kernel, the last of the steps in `level.rs`. It ends, since each call inside it has smaller levels (`Size.lean`). -/
+/-! `is_equivalent` and `is_geq` of Lean's kernel, the last of the steps in `level.rs`: `is_geq_core` ends, since each call inside it has smaller
+levels (`Size.lean`). -/
 
 namespace KernelLevels
 
@@ -43,7 +45,7 @@ theorem size_bases {a b : Level} (h : (toOffset a).2 = (toOffset b).2 ∧ (toOff
   have := size_normalize (toOffset a).1; have := size_normalize (toOffset b).1
   have := size_base (l := a) (by omega); have := size_base (l := b) (by omega); omega
 
-/-- `level_geq_core`; `level_geq a b` is this of `normalize a` and `normalize b`. -/
+/-- `level_geq_core`; `level_geq_part a b` is this of `normalize a` and `normalize b`. -/
 def levelGeqCore (l1 l2 : Level) : Bool :=
   if l1 == l2 || l2 == .zero then true
   else match _h : maxOf l2 with
@@ -74,6 +76,9 @@ decreasing_by
   · exact size_bases _h
 
 /-- `level_geq` -/
-def levelGeq (a b : Level) : Bool := levelGeqCore (normalize a) (normalize b)
+def levelGeq (a b : Level) : Bool := levelGeqCore (normalize a) (normalize b) || atMost (form (normalize b)) (form (normalize a))
+
+/-- `level_equiv` -/
+def levelEquiv (a b : Level) : Bool := a == b || (normalize a == normalize b || same (form (normalize a)) (form (normalize b)))
 
 end KernelLevels

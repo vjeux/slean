@@ -1,10 +1,10 @@
-//! The rules of the kernel that supported Lean versions have differently, as Lean v4.37.0 has them. `main` and every
+//! The rules of the kernel that supported Lean versions have differently, as Lean v4.38.0 has them. `main` and every
 //! version branch has its own version of this file and the same callers, so that merging `main` into a branch
 //! cannot change one of them unseen (spec 036 FR13): a rule that starts to differ moves here, and gets a file in
 //! slean-kernel-lean's `tests/data/kernel_rules/` with every version's answers (spec 036 FR12).
 
-use slean_term::decl::{ConstantInfo, ConstructorVal, RecursorVal};
-use slean_term::{ExprId, LevelView, Shape, Terms as _};
+use slean_term::decl::ConstructorVal;
+use slean_term::{ExprId, Terms as _};
 use smallvec::SmallVec;
 
 use super::Vk;
@@ -31,53 +31,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         } else {
             self.whnf(major)
         }
-    }
-
-    /// `to_cnstr_when_structure` (src/kernel/inductive.h): whether recursor `r` takes its major premise, no
-    /// constructor application and of the structure type `e_type`, for the constructor applied to its
-    /// projections: when `r` eliminates into every sort, whatever the major premise is (GitHub #33). Lean tells
-    /// that by the number of `r`'s universe parameters, another than of the first type of its block. (For a
-    /// proof, `r`'s type must say so too, as every recursor the kernel makes does: one made by hand with a
-    /// universe parameter to spare could take data out of a proof.)
-    pub(super) fn expands_major(&mut self, r: &RecursorVal, e_type: V) -> R<bool> {
-        let Some(&first) = r.all.first() else {
-            return Ok(false);
-        };
-        self.ensure_const(first)?;
-        let every_sort = match self.decl(first) {
-            Some(ConstantInfo::Induct(v)) => v.cval.level_params.len() != r.cval.level_params.len(),
-            _ => false,
-        };
-        Ok(every_sort && (!self.is_prop(e_type)? || self.motive_is_of_any_sort(r)))
-    }
-
-    /// Whether the type of `r`'s first motive ends in `Sort u`, for a universe parameter `u` of `r`'s that the
-    /// first type of its block does not have.
-    fn motive_is_of_any_sort(&self, r: &RecursorVal) -> bool {
-        let mut t = r.cval.ty;
-        for _ in 0..r.num_params {
-            let Shape::Pi(_, b) = self.ex(t).shape() else {
-                return false;
-            };
-            t = b;
-        }
-        let Shape::Pi(mut t, _) = self.ex(t).shape() else {
-            return false;
-        };
-        while let Shape::Pi(_, b) = self.ex(t).shape() {
-            t = b;
-        }
-        let Shape::Sort(l) = self.ex(t).shape() else {
-            return false;
-        };
-        let LevelView::Param(u) = self.st.level_view(l) else {
-            return false;
-        };
-        let own = match r.all.first().and_then(|&first| self.decl(first)) {
-            Some(ConstantInfo::Induct(v)) => v.cval.level_params.contains(&u),
-            _ => true,
-        };
-        r.cval.level_params.contains(&u) && !own
     }
 
     /// `is_def_eq_core` (src/kernel/type_checker.cpp): what decides two values before they are reduced, once

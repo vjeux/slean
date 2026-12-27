@@ -193,6 +193,8 @@ pub enum View<E, L, Ls, N, X, J, I, S, M> {
     Nat(I),
     /// A string.
     Str(S),
+    /// A byte array, by its digits ([`crate::hex_of_bytes`]).
+    Bytes(S),
     /// A term with metadata.
     MData(M, E),
     /// The field of a structure: its type's name, the field's index, the structure.
@@ -476,7 +478,7 @@ pub fn ctor_weight<F: Form>(f: &F, e: F::Expr) -> u8 {
         View::MVar(_) => 2,
         View::Sort(_) => 3,
         View::Const(..) => 4,
-        View::Nat(_) | View::Str(_) => 5,
+        View::Nat(_) | View::Str(_) | View::Bytes(_) => 5,
         View::MData(..) => 6,
         View::Proj(..) => 7,
         View::App(..) => 8,
@@ -536,13 +538,14 @@ pub fn name_cmp_core<F: Form>(f: &F, a: F::Name, b: F::Name) -> Ordering {
     first.unwrap_or(a.len().cmp(&b.len()))
 }
 
-/// `Literal.lt` (`src/Lean/Expr.lean`): numbers and strings by value, a number before a string; `false`
-/// where one of the terms is no literal.
+/// `Literal.lt` (`src/Lean/Expr.lean`): numbers, strings and byte arrays by value, a number before a string and that before a
+/// byte array; `false` where one of the terms is no literal.
 pub fn literal_lt<F: Form>(f: &F, a: ViewOf<F>, b: ViewOf<F>) -> bool {
     match (a, b) {
         (View::Nat(m), View::Nat(n)) => f.cmp_nat(m, n).is_lt(),
-        (View::Nat(_), View::Str(_)) => true,
-        (View::Str(s), View::Str(t)) => f.bytes(s) < f.bytes(t),
+        (View::Nat(_), View::Str(_)) | (View::Nat(_) | View::Str(_), View::Bytes(_)) => true,
+        // (Two digits for each byte, in the order of the bytes: the texts compare as what they say.)
+        (View::Str(s), View::Str(t)) | (View::Bytes(s), View::Bytes(t)) => f.bytes(s) < f.bytes(t),
         _ => false,
     }
 }

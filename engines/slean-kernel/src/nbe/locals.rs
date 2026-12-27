@@ -1,5 +1,5 @@
 //! The variables of a check: one for each binder it goes under, as Lean's kernel makes a free variable
-//! of a new name for each (`mk_local_decl`, local_ctx.cpp and type_checker.cpp, v4.36.0).
+//! of a new name for each (`mk_local_decl`, local_ctx.cpp and type_checker.cpp, v4.38.0).
 
 use slean_term::{BinderInfo, NameId};
 

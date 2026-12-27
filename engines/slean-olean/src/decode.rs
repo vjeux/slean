@@ -17,9 +17,9 @@ use slean_base::hash::table::FxHashMap;
 use slean_base::number::{Integer, Natural};
 use slean_term::BinderInfo;
 use slean_term::decl::{
-    self, AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
-    OpaqueVal, Parts, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
-    Valued,
+    self, AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveFlags,
+    InductiveVal, OpaqueVal, Parts, QuotKind, QuotVal, RecursorRule, RecursorVal,
+    ReducibilityHints, TheoremVal, Valued,
 };
 
 /// `Lean.ConstantInfo` as a file has it: its counts are numbers of any size there, of which one past 64 bits is a
@@ -301,7 +301,13 @@ pub fn constant_at(img: &Image, p: Ptr) -> Result<decl::ConstantInfo<Ptr, Ptr, P
                 num_nested: v.field(5)?,
                 is_rec: v.scalar_bool(0)?,
                 is_unsafe: v.scalar_bool(1)?,
-                is_reflexive: v.scalar_bool(2)?,
+                flags: InductiveFlags::of([
+                    v.scalar_bool(2)?,
+                    v.scalar_bool(3)?,
+                    v.scalar_bool(4)?,
+                    v.scalar_bool(5)?,
+                    v.scalar_bool(6)?,
+                ]),
             })
         }
         tag::CTOR => {

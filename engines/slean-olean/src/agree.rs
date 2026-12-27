@@ -714,7 +714,12 @@ impl<'a> Fields<'a> {
                     ls.into_iter().try_for_each(|l| self.level(l))?;
                 }
                 View::Sort(l) => self.level(l)?,
-                View::App(..) | View::BVar(_) | View::Nat(_) | View::Str(_) | View::MData(..) => {}
+                View::App(..)
+                | View::BVar(_)
+                | View::Nat(_)
+                | View::Str(_)
+                | View::Bytes(_)
+                | View::MData(..) => {}
             }
         }
         Ok(())

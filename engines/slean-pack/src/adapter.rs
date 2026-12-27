@@ -33,8 +33,9 @@ use slean_olean::module::ModuleData;
 use slean_olean::term::TermsSink;
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_term::decl::{
-    AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
-    OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+    AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveFlags,
+    InductiveVal, OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints,
+    TheoremVal,
 };
 use slean_term::{
     Builder, ExprId, ExprView, KVMap, LevelId, LevelView, LevelsId, MDataId, NameId, NameView,
@@ -489,7 +490,7 @@ fn const_row(
             num_nested,
             is_rec,
             is_unsafe,
-            is_reflexive,
+            flags,
             ..
         }) => {
             let (all, ctors) = (name_array(v, all)?, name_array(v, ctors)?);
@@ -504,7 +505,8 @@ fn const_row(
                     count(*num_nested)?,
                 ],
             )?;
-            let fl = (*is_rec as u8) | (*is_unsafe as u8) << 1 | (*is_reflexive as u8) << 2;
+            let bits = [*is_rec, *is_unsafe].into_iter().chain(flags.all());
+            let fl = (bits.enumerate()).fold(0, |fl, (i, bit)| fl | u8::from(bit) << i);
             (INDUCT, fl, NONE, x)
         }
         ConstantInfo::Ctor(ConstructorVal {
@@ -848,6 +850,7 @@ impl ObjGraph for PackGraph<'_> {
                 },
                 EncNode::Array(cs) => Node::Array(cs.iter().map(|&c| lift(c)).collect()),
                 EncNode::String(s) => Node::String(s.as_bytes(), s.chars().count() as u64),
+                EncNode::Bytes(b) => Node::ScalarArray(1, b),
                 EncNode::Mpz(neg, limbs) => Node::Mpz(*neg, limbs.clone()),
             },
             PId::Val(v) => {
@@ -1027,7 +1030,7 @@ pub fn const_info(
                 num_nested: scalar(*nn)?,
                 is_rec: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
-                is_reflexive: row.flags & 4 != 0,
+                flags: InductiveFlags::of([2, 3, 4, 5, 6].map(|i| row.flags & 1 << i != 0)),
             })
         }
         CTOR => {

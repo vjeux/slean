@@ -204,13 +204,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.mk_nat(v)
             }
             Shape::Str(s) => {
-                // A string of a theorem value decoded into the overlay is already there.
-                let s = if s.0 & LOCAL_BIT != 0 {
-                    s
-                } else {
-                    self.st.intern_str(self.base.str(s))
-                };
+                let s = self.own_str(s);
                 self.mk_str(s)
+            }
+            Shape::Bytes(digits) => {
+                let digits = self.own_str(digits);
+                self.mk_bytes(digits)
             }
             Shape::MData(m, x) => {
                 let (m, v) = (self.metadata(m), self.eval(x, env, sub)?);
@@ -334,25 +333,32 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.intern(Node::new(Tag::Proj, n.open, s.0, i, x.0, 0).with_binds(n.binds))
     }
 
-    /// spec 014 DEC-21: the body of the `let` value `v` with its variable bound to the value
-    /// (zeta reduction).
+    /// The value of the variable of the `let` value `v`.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    pub(super) fn zeta(&mut self, v: V) -> R<V> {
+    pub(super) fn let_value(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         if n.tag == Tag::LetTyped {
-            let x = V::of_field(n.b);
-            let val = self.lctx[self.node(x).a as usize].val;
+            return Ok(self.lctx[self.node(V::of_field(n.b)).a as usize].val);
+        }
+        let Shape::Let(_, val) = self.ex(ExprId(n.a)).shape() else {
+            unreachable!("a let value holds a let term")
+        };
+        self.eval(val, EnvId::of_field(n.b), Sub(n.c))
+    }
+
+    /// spec 014 DEC-21: the body of the `let` value `v` with its variable bound to the value
+    /// (zeta reduction).
+    pub(super) fn zeta(&mut self, v: V) -> R<V> {
+        let n = self.node(v);
+        let x = self.let_value(v)?;
+        if n.tag == Tag::LetTyped {
             let mut b = super::bind::Bound::default();
-            b.bind(x, val);
+            b.bind(V::of_field(n.b), x);
             return self.replace(V::of_field(n.c), &mut b);
         }
         debug_assert_eq!(n.tag, Tag::Let);
         let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
-        let Shape::Let(_, val) = self.ex(e).shape() else {
-            unreachable!("a let value holds a let term")
-        };
         let body = self.st.let_body(e);
-        let x = self.eval(val, env, sub)?;
         let env2 = self.push(env, x)?;
         // Not a step, as an eager evaluation's `let` is none (beta reduction is).
         self.eval(body, env2, sub)

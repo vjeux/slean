@@ -101,3 +101,25 @@ fn a_rechecked_export_ends_as_the_check_does() {
     }
     assert!(compared >= 20, "{compared} exports compared");
 }
+
+/// spec 014 FR1: the Lean Kernel Arena's entry calls `slean-kcheck check FILE -j 8`, which is the check of the file.
+#[test]
+fn the_arenas_command_line_checks_the_file() {
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let run = |args: &[&str]| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_slean-kcheck"));
+        let out = cmd.args(args).current_dir(&data).output();
+        let out = out.expect("run slean-kcheck");
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        (out.status.code(), said)
+    };
+    for (file, code) in [
+        ("closed-values.ndjson", 0),
+        ("gruszka/bad_issue5_unsafe_nat.ndjson", 1),
+    ] {
+        let is = run(&["check", file, "-j", "8"]);
+        assert_eq!(is, run(&[file, "-j", "8"]), "{file}");
+        assert_eq!(is.0, Some(code), "{file}: {}", is.1);
+    }
+    assert_eq!(run(&["check"]).0, Some(2));
+}

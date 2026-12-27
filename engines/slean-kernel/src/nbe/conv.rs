@@ -1,7 +1,7 @@
 //! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (lean4
-//! `src/kernel/type_checker.cpp`, v4.36.0) step by step (spec 014 FR83): quick checks, `whnf_core`,
+//! `src/kernel/type_checker.cpp`, v4.38.0) step by step (spec 014 FR83): quick checks, `whnf_core`,
 //! proof irrelevance, lazy delta reduction by definitional height, then congruence, eta, structure
-//! eta, string literal expansion and unit-like types.
+//! eta and unit-like types.
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -89,7 +89,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::def_eq`], the comparison inside `more` other calls of Lean's ([`Vk::check_app_v`]).
     #[inline(always)]
     pub(super) fn def_eq_inside(&mut self, t: V, s: V, more: u32) -> R<bool> {
-        self.asks_what_can_differ()?;
         if t == s {
             return Ok(true);
         }
@@ -143,9 +142,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // Applications go to lazy delta and to `def_eq_app`, two closures to `def_eq_binding`.
         let (nt, ns) = (self.node(t), self.node(s));
         let binder = |g: Tag| matches!(g, Tag::Pi | Tag::PiTyped);
-        let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str);
+        let lam = |g: Tag| matches!(g, Tag::Lam | Tag::Expansion);
+        let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str | Tag::Bytes);
         Ok(match (nt.tag, ns.tag) {
-            (Tag::Lam, Tag::Lam | Tag::Expansion) => Some(self.def_eq_binding(t, s)?),
+            (a, b) if lam(a) && lam(b) => Some(self.def_eq_binding(t, s)?),
             (a, b) if binder(a) && binder(b) => Some(self.def_eq_binding(t, s)?),
             (Tag::Sort, Tag::Sort) => Some(self.level_equiv(LevelId(nt.a), LevelId(ns.a))),
             (a, b) if lit(a) && lit(b) => Some(false),
@@ -180,14 +180,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// [`Vk::def_eq_binding`], with the locals it opens in `opened`: Lean's loop (type_checker.cpp,
-    /// v4.36.0, lines 748 to 775), and at its end the two bodies as any two terms.
+    /// v4.38.0, lines 785 to 811), and at its end the two bodies as any two terms.
     fn def_eq_binding_open(
         &mut self,
         t: V,
         s: V,
         opened: &mut smallvec::SmallVec<[V; 8]>,
     ) -> R<bool> {
-        let kind = if self.tag(t) == Tag::Lam {
+        let kind = if matches!(self.tag(t), Tag::Lam | Tag::Expansion) {
             ExprKind::Lam
         } else {
             ExprKind::Pi
@@ -301,15 +301,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let n = self.node(*p);
                 b.bind(V::of_field(n.b), x);
                 *p = V::of_field(n.c);
-                match self.tag(*p) {
-                    Tag::PiTyped => Ok(true),
-                    Tag::Pi => {
-                        let v = self.replace(*p, b)?;
-                        *u = self.under(v);
-                        Ok(true)
-                    }
-                    _ => Ok(false),
+                let (is, term) = match self.tag(*p) {
+                    Tag::PiTyped => (ExprKind::Pi, false),
+                    Tag::Pi => (ExprKind::Pi, true),
+                    Tag::Expansion => (ExprKind::Lam, false),
+                    Tag::Lam => (ExprKind::Lam, true),
+                    _ => return Ok(false),
+                };
+                if is == kind && term {
+                    let v = self.replace(*p, b)?;
+                    *u = self.under(v);
                 }
+                Ok(is == kind)
             }
         }
     }
@@ -406,12 +409,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.eta_struct(t_n, s_n)? || self.eta_struct(s_n, t_n)? {
             return Ok(true);
         }
-        if let Some(r) = self.string_lit_expansion(t_n, s_n)? {
-            return Ok(r);
-        }
-        if let Some(r) = self.string_lit_expansion(s_n, t_n)? {
-            return Ok(r);
-        }
         self.unit_like(t_n, s_n)
     }
 
@@ -424,7 +421,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn statically_not_proof(&self, v: V) -> bool {
         match self.tag(v) {
-            Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str => true,
+            Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::Bytes => true,
             Tag::Const | Tag::App => {
                 let Some((c, _, k)) = self.const_head(v) else {
                     return false;
@@ -585,7 +582,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// form.
     fn unfold_whnf_core(&mut self, v: V, d: &'a ConstantInfo) -> R<V> {
         match self.unfold_with(v, Some(d))? {
-            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_at(u, true)),
+            Some(u) => super::dbg_scope!(self, "lazy-unfold", self.whnf_core_cheap(u)),
             None => reject("internal error: a delta head that does not unfold"),
         }
     }
@@ -791,10 +788,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Lean's `try_eta_expansion_core`: `t` a lambda, `s` not, compared with `fun x => s x`, whose binder
     /// has the domain of `s`'s type. That is a term like any other: found equal to `t`, it is equal to it
-    /// where it is written out too (spec 014 FR85).
+    /// where it is written out too (spec 014 FR85). Otherwise `t` is compared with what a recursor `s` applied to
+    /// too few arguments is ([`Vk::expanded_recursor`]).
     fn eta(&mut self, t: V, s: V) -> R<bool> {
-        if self.tag(t) != Tag::Lam || self.tag(s) == Tag::Lam {
-            return Ok(false);
+        let lam = |g: Tag| matches!(g, Tag::Lam | Tag::Expansion);
+        if !lam(self.tag(t)) || lam(self.tag(s)) {
+            return match self.expanded_recursor(s)? {
+                Some(s) => self.def_eq(t, s),
+                None => Ok(false),
+            };
         }
         let st = self.type_of(s)?;
         let s_type = self.whnf(st)?;
@@ -812,7 +814,65 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.def_eq(t, expanded)
     }
 
-    /// Structure eta: `s` a constructor application of a non-recursive structure.
+    /// Lean's `eta_expand_iota_reduce_recursor`: a K-like recursor, or one of a type with eta, that lacks its major
+    /// premise may reduce whatever that is. What `s`, such a one, is on variables for the arguments that it lacks.
+    fn expanded_recursor(&mut self, s: V) -> R<Option<V>> {
+        let Some((c, _, k)) = self.const_head(s) else {
+            return Ok(None);
+        };
+        let ConstantInfo::Rec(r) = self.get(c)? else {
+            return Ok(None);
+        };
+        if k as usize > r.major_idx() {
+            return Ok(None);
+        }
+        let Some(induct) = self.major_induct(r) else {
+            return Ok(None);
+        };
+        if !r.k && self.eta_ctor(induct)?.is_none() {
+            return Ok(None);
+        }
+        let mut chain = smallvec::SmallVec::new();
+        let found = self.expanded_recursor_open(s, r, k, &mut chain);
+        for &(_, x, _) in chain.iter().rev() {
+            self.close(x);
+        }
+        found
+    }
+
+    /// [`Vk::expanded_recursor`], with the binders of the variables it opens in `chain`.
+    fn expanded_recursor_open(
+        &mut self,
+        s: V,
+        r: &RecursorVal,
+        k: u32,
+        chain: &mut smallvec::SmallVec<[(ExprId, V, V); 8]>,
+    ) -> R<Option<V>> {
+        let ty = self.type_of(s)?;
+        let mut ty = self.whnf(ty)?;
+        for _ in k as usize..=r.major_idx() {
+            if !matches!(self.tag(ty), Tag::Pi | Tag::PiTyped) {
+                return Ok(None);
+            }
+            let (binder, d) = (ExprId(self.node(ty).a), self.dom(ty)?);
+            let x = self.open_local(d, V::NONE);
+            self.note_binder(x, binder);
+            chain.push((binder, x, d));
+            ty = self.inst(ty, x)?;
+            ty = self.whnf(ty)?;
+        }
+        let xs: smallvec::SmallVec<[V; 8]> = chain.iter().map(|b| b.1).collect();
+        let v = self.mk_apps(s, &xs);
+        let Some((_, ls, n)) = self.const_head(v) else {
+            return Ok(None);
+        };
+        let Some(reduct) = self.reduce_ind_rec(r, ls, n, v)? else {
+            return Ok(None);
+        };
+        self.bind_lam(chain, reduct).map(Some)
+    }
+
+    /// Structure eta: `s` a constructor application of a type with eta.
     fn eta_struct(&mut self, t: V, s: V) -> R<bool> {
         let Some((c, _, k)) = self.const_head(s) else {
             return Ok(false);
@@ -820,7 +880,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let ConstantInfo::Ctor(cv) = self.get(c)? else {
             return Ok(false);
         };
-        if self.structure_ctor(cv.induct).is_none() {
+        if self.eta_ctor(cv.induct)?.is_none() {
             return Ok(false);
         }
         if k as usize != cv.arity() {
@@ -842,33 +902,76 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(true)
     }
 
-    fn string_lit_expansion(&mut self, t: V, s: V) -> R<Option<bool>> {
-        if self.tag(t) == Tag::Str
-            && let Some((c, ls, 1)) = self.const_head(s)
-            && c == self.names.string_of_list
-            && self.st.levels(ls).is_empty()
-        {
-            let e = self.str_to_ctor(t)?;
-            let w = self.whnf(e)?;
-            return Ok(Some(self.def_eq_core(w, s)?));
-        }
-        Ok(None)
-    }
-
-    /// `is_def_eq_unit_like`: values of a structure without fields are equal.
+    /// `is_def_eq_unit_like`: whether `t` and `s` are of one type whose values are all equal.
     fn unit_like(&mut self, t: V, s: V) -> R<bool> {
         let tt = self.type_of(t)?;
         let t_type = self.whnf(tt)?;
-        let Some((i, _, _)) = self.const_head(t_type) else {
+        if !self.is_unit_like(t_type)? {
             return Ok(false);
-        };
-        self.get(i)?;
-        match self.structure_ctor(i) {
-            Some(cv) if cv.num_fields == 0 => {}
-            _ => return Ok(false),
         }
         let ts = self.type_of(s)?;
         self.def_eq_core(t_type, ts)
+    }
+
+    /// `is_unit_like`: whether the values of the type `t` are all equal, by its form: a type with eta each of whose
+    /// fields is a proof or of such a type, or functions into one.
+    fn is_unit_like(&mut self, t: V) -> R<bool> {
+        let k = self.key(t)?;
+        if let Some(&r) = self.unit_like.get(&k) {
+            return Ok(r);
+        }
+        self.guard()?;
+        self.tick()?;
+        let mut opened: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        let r = self.is_unit_like_open(t, &mut opened);
+        for x in opened.into_iter().rev() {
+            self.close(x);
+        }
+        let r = r?;
+        // (asked again before it's answered, it keeps the first answer, as in Lean)
+        self.unit_like.entry(k).or_insert(r);
+        Ok(r)
+    }
+
+    /// `is_unit_like_core`, with the variables it opens in `opened`.
+    fn is_unit_like_open(&mut self, t: V, opened: &mut smallvec::SmallVec<[V; 8]>) -> R<bool> {
+        let is_pi = |k: &Self, t: V| matches!(k.tag(t), Tag::Pi | Tag::PiTyped);
+        let mut i = self.whnf(t)?;
+        while is_pi(self, i) {
+            let under = self.under_a_variable(i, opened)?;
+            i = self.whnf(under)?;
+        }
+        let Some((name, levels, _)) = self.const_head(i) else {
+            return Ok(false);
+        };
+        let Some(ctor) = self.eta_ctor(name)? else {
+            return Ok(false);
+        };
+        let mut ty = self.const_type(ctor.cval.name, levels)?;
+        for a in self.args(i) {
+            if !is_pi(self, ty) {
+                return Ok(false);
+            }
+            ty = self.inst(ty, a)?;
+        }
+        while is_pi(self, ty) {
+            let field = self.dom(ty)?;
+            if !self.is_prop(field)? && !self.is_unit_like(field)? {
+                return Ok(false);
+            }
+            let under = self.under_a_variable(ty, opened)?;
+            ty = self.whnf(under)?;
+        }
+        Ok(true)
+    }
+
+    /// The function type `t` under a new variable, which is added to `opened`.
+    fn under_a_variable(&mut self, t: V, opened: &mut smallvec::SmallVec<[V; 8]>) -> R<V> {
+        let d = self.dom(t)?;
+        let x = self.open_local(d, V::NONE);
+        self.note_binder(x, ExprId(self.node(t).a));
+        opened.push(x);
+        self.inst(t, x)
     }
 }
 
@@ -1107,7 +1210,7 @@ mod tests {
     fn a_natural_number_operation_is_refused_where_lean_evaluates_it() {
         use slean_term::decl::{
             AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
-            ExportDecl, InductiveVal, ReducibilityHints,
+            ExportDecl, InductiveFlags, InductiveVal, ReducibilityHints,
         };
         use slean_term::{ExprId, LevelsId};
         let store = slean_term::Store::new();
@@ -1216,7 +1319,7 @@ mod tests {
                         num_nested: 0,
                         is_rec: true,
                         is_unsafe: false,
-                        is_reflexive: false,
+                        flags: InductiveFlags::DATA,
                     }],
                     ctors: vec![ctor(zero, e_nat, 0, 0), ctor(succ, nat_nat, 1, 1)],
                     recs: vec![],

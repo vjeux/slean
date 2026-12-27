@@ -3,6 +3,7 @@
 //! in bounds: the store a pack's expression rows are read in place into
 //! ([`crate::Store::freeze_over_expr_rows`]) is checked so.
 
+use crate::bytes_of_hex;
 use crate::chunked::Chunked;
 use crate::ids::ExprId;
 use crate::mdata::{DataValue, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
@@ -127,6 +128,7 @@ impl Frozen {
             }
             ExprView::Nat(NatValue::Big(n)) => nats.has(n.0),
             ExprView::Str(s) => strs.has(s.0),
+            ExprView::Bytes(s) => strs.has(s.0) && bytes_of_hex(self.str(s)).is_some(),
             ExprView::MData(m, e) => mdatas.has(m.0) && exprs.has(e.0),
             ExprView::Proj(n, _, e) => names.has(n.0) && exprs.has(e.0),
         }) {

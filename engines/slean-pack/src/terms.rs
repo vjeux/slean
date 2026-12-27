@@ -1110,6 +1110,7 @@ impl<'a> TermTables<'a> {
                     ExprView::Nat(NatValue::Big(at(&m.nats, SectionKind::Nat, x.0)?))
                 }
                 ExprView::Str(x) => ExprView::Str(s(&m, x)?.expect("a string")),
+                ExprView::Bytes(x) => ExprView::Bytes(s(&m, x)?.expect("a string")),
                 ExprView::MData(d, x) => {
                     ExprView::MData(at(&m.mdatas, SectionKind::MData, d.0)?, e(&m, x)?)
                 }

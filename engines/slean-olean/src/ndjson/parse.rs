@@ -7,8 +7,8 @@ use slean_base::names::Part;
 use slean_term::BinderInfo;
 use slean_term::decl::{
     AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
-    ExportDecl, InductiveVal, OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal,
-    ReducibilityHints, TheoremVal,
+    ExportDecl, InductiveFlags, InductiveVal, OpaqueVal, QuotKind, QuotVal, RecursorRule,
+    RecursorVal, ReducibilityHints, TheoremVal,
 };
 
 /// A range of bytes in a chunk's text arena.
@@ -91,6 +91,8 @@ pub enum ERec {
     NatSmall(u64),
     NatBig(Span),
     Str(Span),
+    /// The digits of a byte array ([`slean_term::bytes_of_hex`]).
+    Bytes(Span),
     MData(u64),
 }
 
@@ -320,8 +322,7 @@ struct DeclFields {
     rules: Option<Vec<RecursorRule<u64, u64, u64>>>,
     k: Option<bool>,
     is_rec: Option<bool>,
-    is_reflexive: Option<bool>,
-    /// Lean 4.38's `isImpredicative`, `isK`, `hasProjections`, `hasEta`, `hasLargeElim`.
+    /// Those of [`InductiveFlags::NAMES`].
     flags: [Option<bool>; 5],
 }
 
@@ -428,17 +429,19 @@ fn decl_fields(p: &mut P<'_>) -> JResult<DeclFields> {
             "rules" => f.rules = Some(rules(p)?),
             "k" => f.k = Some(p.bool()?),
             "isRec" => f.is_rec = Some(p.bool()?),
-            "isReflexive" => f.is_reflexive = Some(p.bool()?),
-            "isImpredicative" => f.flags[0] = Some(p.bool()?),
-            "isK" => f.flags[1] = Some(p.bool()?),
-            "hasProjections" => f.flags[2] = Some(p.bool()?),
-            "hasEta" => f.flags[3] = Some(p.bool()?),
-            "hasLargeElim" => f.flags[4] = Some(p.bool()?),
-            _ => return p.err(format!("unknown declaration field {k:?}")),
+            // (of a format before 3.2.0: the type is refused for the flags it lacks)
+            "isReflexive" => drop(p.bool()?),
+            _ => match InductiveFlags::NAMES.iter().position(|name| *name == k) {
+                Some(i) => f.flags[i] = Some(p.bool()?),
+                None => return p.err(format!("unknown declaration field {k:?}")),
+            },
         }
     }
     Ok(f)
 }
+
+/// What's wrong with an inductive type that has none of Lean 4.38's flags, as the export's formats before 3.2.0 have it ([`crate::ndjson::ExportError::older`]).
+pub const FLAGS_MISSING: &str = "an inductive type without Lean 4.38's flags";
 
 fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
     if kind == "inductive" {
@@ -451,7 +454,14 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     let mut a = p.arr()?;
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
-                        no_ind_flags(p, &f)?;
+                        let mut flags = [false; 5];
+                        for (i, name) in InductiveFlags::NAMES.into_iter().enumerate() {
+                            // (an older format's has none of them)
+                            if f.flags == [None; 5] {
+                                return p.err(FLAGS_MISSING);
+                            }
+                            flags[i] = need(p, f.flags[i], name)?;
+                        }
                         v.push(InductiveVal {
                             cval: f.cval(p)?,
                             num_params: need(p, f.num_params, "numParams")?,
@@ -461,7 +471,7 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                             num_nested: need(p, f.num_nested, "numNested")?,
                             is_rec: need(p, f.is_rec, "isRec")?,
                             is_unsafe: need(p, f.is_unsafe, "isUnsafe")?,
-                            is_reflexive: need(p, f.is_reflexive, "isReflexive")?,
+                            flags: InductiveFlags::of(flags),
                         });
                     }
                     types = Some(v);
@@ -532,9 +542,7 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
         "opaque" => ConstantInfo::Opaque(OpaqueVal {
             cval,
             value: need(p, f.value, "value")?,
-            // Safe when left out, as Lean's reader takes it (`LeanExport/Parse.lean`'s
-            // `parseOpaqueInfo`: "until the exporter always includes isUnsafe").
-            is_unsafe: f.is_unsafe.unwrap_or(false),
+            is_unsafe: need(p, f.is_unsafe, "isUnsafe")?,
             all: need(p, f.all.take(), "all")?,
         }),
         "quot" => ConstantInfo::Quot(QuotVal {
@@ -578,7 +586,7 @@ fn meta(p: &mut P<'_>) -> JResult<MetaRec> {
 
 /// Parses one line. Strings and level lists go to `ar`.
 pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
-    let mut p = P::new(line);
+    let mut p = P::of_export(line);
     let (mut in_id, mut il_id, mut ie_id) = (None, None, None);
     let mut body: Option<Body> = None;
     let mut o = p.obj()?;
@@ -718,6 +726,13 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
                 let s = p.string()?;
                 Body::Expr(ERec::Str(ar.push_str(&s)))
             }
+            "byteArrayVal" => {
+                let digits = p.string()?;
+                if slean_term::bytes_of_hex(&digits).is_none() {
+                    return p.err("byteArrayVal is not pairs of lowercase hexadecimal digits");
+                }
+                Body::Expr(ERec::Bytes(ar.push_str(&digits)))
+            }
             "mdata" => {
                 let (mut e, mut data) = (None, None);
                 let mut o2 = p.obj()?;
@@ -793,18 +808,4 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
             Rec::Meta(m)
         }
     })
-}
-
-/// spec 014 FR27: an inductive type record with any of Lean 4.38's flags (`isImpredicative`, `isK`,
-/// `hasProjections`, `hasEta`, `hasLargeElim`) is refused: it is an export of Lean 4.38, whose
-/// kernel slean does not have (slean targets Lean v4.36.0 alone, spec 036 DEC-4).
-fn no_ind_flags(p: &P<'_>, f: &DeclFields) -> JResult<()> {
-    if f.flags.iter().any(Option::is_some) {
-        return p.err(format!(
-            "an inductive type has Lean 4.38's flags (isImpredicative, isK, hasProjections, hasEta, \
-             hasLargeElim): an export of a Lean version slean does not check (Lean {})",
-            slean_base::lean_release::TAG
-        ));
-    }
-    Ok(())
 }

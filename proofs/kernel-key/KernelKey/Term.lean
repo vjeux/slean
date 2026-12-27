@@ -22,6 +22,7 @@ inductive Leaf
   | nat (n : Nat)
   | natBig (i : Nat)
   | str (s : Nat)
+  | bytes (s : Nat)
   deriving DecidableEq, Repr, Inhabited
 
 /-- `LAM` or `PI`. -/

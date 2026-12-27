@@ -251,8 +251,8 @@ fn the_anonymous_name_is_a_name_like_any_other() {
 #[test]
 fn an_argument_of_a_reused_overlay_name_is_compared() {
     use slean_term::decl::{
-        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, ReducibilityHints,
-        TheoremVal,
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveFlags, InductiveVal,
+        ReducibilityHints, TheoremVal,
     };
     use slean_term::{BinderInfo, ExprId, LOCAL_BIT, LevelId, LevelsId};
 
@@ -313,7 +313,7 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
             num_nested: 0,
             is_rec: true,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::DATA,
         }),
         ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -352,7 +352,7 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::EQUALITY,
         }),
         ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -507,8 +507,8 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
 #[test]
 fn buffers_hold_nothing_by_an_overlay_level_list() {
     use slean_term::decl::{
-        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
-        ReducibilityHints, TheoremVal,
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveFlags, InductiveVal,
+        RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
     };
     use slean_term::{BinderInfo, LOCAL_BIT, LevelId, LevelsId};
 
@@ -610,7 +610,7 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
             num_nested: 0,
             is_rec: true,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::DATA,
         }),
         ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -675,7 +675,7 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::EQUALITY,
         }),
         ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -891,8 +891,8 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
 #[test]
 fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
     use slean_term::decl::{
-        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
-        ReducibilityHints, TheoremVal,
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveFlags, InductiveVal,
+        RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
     };
     use slean_term::{BinderInfo, ExprId, LevelId, LevelsId};
 
@@ -965,7 +965,7 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        flags: InductiveFlags::STRUCTURE,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1062,7 +1062,7 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        flags: InductiveFlags::EQUALITY,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1416,8 +1416,8 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
 #[test]
 fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
     use slean_term::decl::{
-        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
-        ReducibilityHints, TheoremVal,
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveFlags, InductiveVal,
+        RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
     };
     use slean_term::{BinderInfo, LevelId, LevelsId};
 
@@ -1525,7 +1525,7 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        flags: InductiveFlags::EQUALITY,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1589,7 +1589,7 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        flags: InductiveFlags::EQUALITY,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1647,7 +1647,7 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 0,
         is_rec: false,
         is_unsafe: false,
-        is_reflexive: false,
+        flags: InductiveFlags::IMPREDICATIVE,
     }));
     decls.push(ConstantInfo::Ctor(ConstructorVal {
         cval: ConstantVal {
@@ -1683,7 +1683,7 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         num_nested: 1,
         is_rec: true,
         is_unsafe: false,
-        is_reflexive: false,
+        flags: InductiveFlags::DATA,
     }));
     // Bad.rec_1.{u} (m2 : S Bad.{u} → Prop) (h_mk : ∀ (x : Bool) (a : Bad.{u}), m2 (S.mk Bad.{u} x a)) (t : S Bad.{u}) : m2 t
     let s_mk_c = b.mk_const(n_s_mk, LevelsId::EMPTY);
@@ -1845,8 +1845,8 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
 #[test]
 fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
     use slean_term::decl::{
-        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
-        ReducibilityHints, TheoremVal,
+        ConstructorVal, DefinitionSafety, DefinitionVal, InductiveFlags, InductiveVal,
+        RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
     };
     use slean_term::{BinderInfo, LevelId, LevelView, LevelsId, NameView};
 
@@ -1910,7 +1910,7 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::EQUALITY,
         }));
         decls.push(ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -1944,7 +1944,7 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::DATA,
         }));
         for (cidx, cname) in [(0, n_bf), (1, n_bt)] {
             decls.push(ConstantInfo::Ctor(ConstructorVal {
@@ -2003,7 +2003,7 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::EQUALITY,
         }));
         decls.push(ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -2059,7 +2059,7 @@ fn prop_recursor_with_extra_level_param_is_not_treated_as_large_eliminating() {
             num_nested: 0,
             is_rec: false,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::IMPREDICATIVE,
         }));
         decls.push(ConstantInfo::Ctor(ConstructorVal {
             cval: ConstantVal {
@@ -2468,6 +2468,7 @@ fn inductive_with_loose_bvar_is_rejected() {
     use slean_kernel::loader::{Loading, NoLoader};
     use slean_kernel::nbe::inductive::{IndCtor, IndDecl, IndType};
     use slean_kernel::nbe::{Buffers, Worker};
+    use slean_term::decl::InductiveFlags;
     use slean_term::{BinderInfo, LevelId};
 
     let store = Store::new();
@@ -2493,6 +2494,7 @@ fn inductive_with_loose_bvar_is_rejected() {
                 name: n_bad,
                 ty: bad_ty,
                 ctors: vec![],
+                flags: InductiveFlags::DATA,
             }],
             is_unsafe: false,
         },
@@ -2506,6 +2508,7 @@ fn inductive_with_loose_bvar_is_rejected() {
                     name: n_mk,
                     ty: bad_ctor_ty,
                 }],
+                flags: InductiveFlags::DATA,
             }],
             is_unsafe: false,
         },

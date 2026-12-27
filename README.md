@@ -4,6 +4,8 @@
 
 # slean
 
+> **This branch builds one program, `slean-kcheck`, with the kernel of Lean v4.38.0-rc1:** `cargo build --release -p slean-kernel --bin slean-kcheck`, then `slean-kcheck FILE.ndjson -j 8`. It checks files that `leanexport` writes (format 3.2.0) and reads none of 4.38's `.olean` files. The toolchain is on the branches of the other Lean releases, which is what the rest of this page is about.
+
 **A faster, drop-in [Lean 4](https://github.com/leanprover/lean4) toolchain across every version — it just works.**
 
 > **$100 Soundness Bug Bounty ($2,000 pool):** Find a standalone Lean file where the latest `slean` release lets you prove `False` (or hides a cheat axiom) when official Lean 4 rejects it — get **$100** per distinct root cause (up to 20 bugs). See **[BOUNTY.md](BOUNTY.md)** for the rules.

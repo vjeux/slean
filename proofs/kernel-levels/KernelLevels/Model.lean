@@ -182,9 +182,6 @@ decreasing_by
   · have := sizeOf_toOffset l 0; simp only [_h, Level.imax.sizeOf_spec] at this; omega
   · have := sizeOf_toOffset l 0; have := sizeOf_maxArgs_max x.2; simp only [_h] at *; omega
 
-/-- `level_equiv` -/
-def levelEquiv (a b : Level) : Bool := a == b || normalize a == normalize b
-
 /-- A level's flag: it has a parameter. -/
 def hasParam : Level → Bool
   | .zero | .mvar _ => false

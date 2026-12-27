@@ -50,6 +50,8 @@ pub trait MakesExprs: MakesNames {
     fn expr(&mut self, e: ExprId) -> Result<(Self::Field, u64), Self::Error>;
     /// The hash of the literal `n` ([`slean_base::term_data::nat_literal`]).
     fn literal_hash(&mut self, n: NatId) -> Result<u64, Self::Error>;
+    /// The byte array that `digits` say ([`crate::bytes_of_hex`]), and its hash.
+    fn byte_array(&mut self, digits: StrId) -> Result<(Self::Field, u64), Self::Error>;
     /// The metadata `m`.
     fn mdata(&mut self, m: MDataId) -> Result<Self::Field, Self::Error>;
     /// The literal that the row's expression has for its field.
@@ -171,6 +173,11 @@ pub fn expr<M: MakesExprs>(m: &mut M, view: ExprView) -> Result<M::Made, M::Erro
         ExprView::Str(s) => {
             let (s, of) = m.text(s)?;
             let literal = m.literal(ctors::literal_str(s));
+            m.make(ctors::expr_lit(literal, of))
+        }
+        ExprView::Bytes(digits) => {
+            let (bytes, of) = m.byte_array(digits)?;
+            let literal = m.literal(ctors::literal_bytes(bytes));
             m.make(ctors::expr_lit(literal, of))
         }
         ExprView::MData(d, e) => {

@@ -33,10 +33,27 @@ def Trace.node! (t : Trace) : List String → IO Level
   | ["mvar", n] => return .mvar (← nat! n)
   | ws => throw (.userError s!"no level: {ws}")
 
+/-- A form as the code says it: `condition:number:parameter+number,…` for each, the numbers of a condition between dots. The code has the
+parameters by its store's numbers, so the order in which they stand says nothing: `said`. -/
+def form! (w : String) : IO Form := (words w ";").mapM fun e => do
+  let [p, n, vs] := e.splitOn ":" | throw (.userError s!"no form: {w}")
+  let vars ← (words vs ",").mapM fun x => do
+    let [v, k] := x.splitOn "+" | throw (.userError s!"no form: {w}")
+    return (← nat! v, ← nat! k)
+  return (← (words p ".").mapM nat!, { number := ← nat! n, vars })
+where words (w sep : String) : List String := (w.splitOn sep).filter (· != "")
+
+def said (f : Form) : List (List Var × Nat × List (Var × Nat)) :=
+  let less (a b : List Var) : Bool := decide (a ≤ b)
+  (f.map fun (p, x) => (p.mergeSort, x.number, x.vars.mergeSort fun a b => decide (a.1 ≤ b.1))).mergeSort fun a b => less a.1 b.1
+
 /-- Whether the model answers what the kernel did, which is the word after the question's. -/
 def Trace.same (t : Trace) : List String → IO Bool
   | ["level_equiv", r, a, b] => return levelEquiv (← t.level! a) (← t.level! b) == (r == "1")
   | ["level_geq", r, a, b] => return levelGeq (← t.level! a) (← t.level! b) == (r == "1")
+  | ["form", r, a] => return said (form (← t.level! a)) == said (← form! r)
+  | ["same", r, a, b] => return KernelLevels.same (form (← t.level! a)) (form (← t.level! b)) == (r == "1")
+  | ["at_most", r, a, b] => return atMost (form (← t.level! a)) (form (← t.level! b)) == (r == "1")
   | ["is_norm_lt", r, a, b] => return isNormLt (← t.level! a) (← t.level! b) == (r == "1")
   | ["is_not_zero", r, a] => return isNotZero (← t.level! a) == (r == "1")
   | ["normalizes_to_zero", r, a] => return normalizesToZero (← t.level! a) == (r == "1")

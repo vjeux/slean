@@ -1,7 +1,7 @@
 //! The evaluation-based checker: normalization by evaluation over hash-consed values.
 //!
 //! The kernel's logic is Lean 4's (lean4 `src/kernel/type_checker.cpp`, `inductive.cpp`,
-//! v4.36.0); what changes is the representation. Terms are never built:
+//! v4.38.0); what changes is the representation. Terms are never built:
 //! a term is evaluated in an environment of values into a weak-head form (a value), with
 //! closures for binders, so beta reduction is an environment push and universe
 //! instantiation is a substitution carried by the closure. Values, environments and
@@ -41,7 +41,6 @@ macro_rules! stat {
 mod arena;
 mod bind;
 mod block;
-mod both;
 mod check;
 mod conv;
 mod decl;
@@ -67,7 +66,7 @@ pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
 use hashbrown::HashTable;
-use slean_base::hash::table::FxHashMap;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
 use smallvec::SmallVec;
@@ -667,6 +666,10 @@ pub(crate) struct Vk<
     /// Same-head applications whose arguments were found different (lazy delta), which Lean's kernel
     /// never compares again in a check (`m_failure`).
     deq_fail: MemoMap<(u32, u32), ()>,
+    /// Whether all values of a type are equal, by the type ([`Vk::is_unit_like`]; Lean's `m_unit_like`).
+    unit_like: FxHashMap<V, bool>,
+    /// The values, by their keys, of the `let`s whose form by `whnf_core` was kept ([`Vk::kept_form`]).
+    lets_kept: FxHashSet<V>,
     /// Whether two values are one term ([`Vk::same_term`]), by the pair.
     /// One value of each binder's and `let`'s term, by the term's hash ([`Vk::key`]).
     keys: HashTable<(u64, V)>,
@@ -744,12 +747,6 @@ pub(crate) struct Vk<
     /// How many of the calls that Lean's kernel counts are under way, and how many may be ([`Vk::nested`]).
     deep: u32,
     deepest: u32,
-    /// Whether the check keeps the form of every lambda applied to arguments that it comes by ([`Vk::keeps_all`]).
-    keeps_all: bool,
-    /// How many answers were put into the check's tables ([`Vk::keep`]).
-    kept: u64,
-    /// Whether a lambda applied to arguments was passed, whose form nobody keeps, and the steps from it are under way (spec 014 FR109).
-    passing: bool,
     /// What the session's applications begin with, where that was asked for ([`Vk::ask_beginnings`]).
     beginnings: check::Beginnings,
     /// The session about to start keeps the overlay's universe levels and their caches.
@@ -766,6 +763,7 @@ struct WellKnown {
     nat_zero: V,
     nat_succ: V,
     string: V,
+    byte_array: V,
     bool_true: V,
     bool_false: V,
     /// What stands for a variable that no term reads ([`Tag::Unread`]).
@@ -1059,6 +1057,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: b.memos.deq_fail,
+            unit_like: FxHashMap::default(),
+            lets_kept: FxHashSet::default(),
             term_hashes: b.memos.term_hashes,
             keys: HashTable::new(),
             syntax_data: Vec::new(),
@@ -1098,6 +1098,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 nat_zero: V::NONE,
                 nat_succ: V::NONE,
                 string: V::NONE,
+                byte_array: V::NONE,
                 bool_true: V::NONE,
                 bool_false: V::NONE,
                 unread: V::NONE,
@@ -1125,9 +1126,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             steps: 0,
             deep: 0,
             deepest: u32::MAX,
-            keeps_all: false,
-            kept: 0,
-            passing: false,
             beginnings: Default::default(),
             limits: Limits::default(),
             keep_levels: false,
@@ -1194,7 +1192,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Starts a question of an inductive block's checker from nothing (spec 014 FR85): Lean's
-    /// `add_inductive_fn` makes a `type_checker` for each (`tc()`, inductive.cpp, v4.36.0, line 202).
+    /// `add_inductive_fn` makes a `type_checker` for each (`tc()`, inductive.cpp, v4.38.0, line 201).
     /// The block's values stay, as its terms do in Lean, and what was found about them goes.
     pub(super) fn forget_answers(&mut self) {
         // A value's key is its term's, no answer.
@@ -1213,11 +1211,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.asked_vals = self.vals.len() as u32;
         self.deq_memo.reset(self.keep / 2);
         self.deq_fail.reset(self.keep / 4);
+        self.unit_like.clear();
+        self.lets_kept.clear();
     }
 
     fn start_session(&mut self) {
         self.used = false;
-        (self.deep, self.passing) = (0, false);
+        self.deep = 0;
         self.beginnings = Default::default();
         self.asked_vals = 0;
         self.asked.clear();
@@ -1253,6 +1253,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
         self.deq_fail.reset(self.keep / 4);
         self.term_hashes.reset(self.keep / 4);
+        self.unit_like.clear();
+        self.lets_kept.clear();
         self.keys.clear();
         self.syntax_data.clear();
         self.loaded.clear();
@@ -1309,6 +1311,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.w.nat_zero = self.mk_const(n.nat_zero, LevelsId::EMPTY);
         self.w.nat_succ = self.mk_const(n.nat_succ, LevelsId::EMPTY);
         self.w.string = self.mk_const(n.string, LevelsId::EMPTY);
+        self.w.byte_array = self.mk_const(n.byte_array, LevelsId::EMPTY);
         self.w.bool_true = self.mk_const(n.bool_true, LevelsId::EMPTY);
         self.w.bool_false = self.mk_const(n.bool_false, LevelsId::EMPTY);
         self.w.unread = self.intern(Node::new(Tag::Unread, false, 0, 0, 0, 0));
@@ -1589,11 +1592,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Counts a copy of `bytes`: the next poll comes sooner, so that what a check adds between two
-    /// is bounded.
+    /// is bounded, and a bounded computation ([`Vk::probe`]) has as many steps less.
     fn copies(&mut self, bytes: usize) {
-        let sooner = (bytes / STEP_BYTES).min(self.poll_left as usize - 1) as u32;
+        let steps = bytes / STEP_BYTES;
+        let sooner = steps.min(self.poll_left as usize - 1) as u32;
         self.poll_left -= sooner;
         self.poll_interval -= sooner;
+        if self.budget != u64::MAX {
+            self.budget = self.budget.saturating_sub(steps as u64);
+        }
     }
 
     /// Why the check stops now, if it does ([`Limits::stop`]).
@@ -1911,18 +1918,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             n.bool_false,
             n.bool_true,
             n.string,
-            n.string_of_list,
             n.string_of_byte_array,
             n.byte_array,
             n.byte_array_mk,
+            n.byte_array_size,
+            n.byte_array_get_as_nat,
             n.byte_array_is_valid_utf8,
             n.byte_array_is_valid_utf8_intro,
             n.nat_pred,
-            n.char_,
-            n.char_of_nat,
-            n.list,
-            n.list_nil,
-            n.list_cons,
         ];
         names.extend(crate::builtins::nat_ops(&n));
         let mut found: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
@@ -2169,6 +2172,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     fn mk_str(&mut self, s: StrId) -> V {
         self.intern(Node::new(Tag::Str, false, s.0, 0, 0, 0))
+    }
+
+    /// The byte array literal of these `digits` ([`slean_term::bytes_of_hex`]).
+    fn mk_bytes(&mut self, digits: StrId) -> V {
+        self.intern(Node::new(Tag::Bytes, false, digits.0, 0, 0, 0))
+    }
+
+    /// The text `s` of a term's, in the overlay, where the text of a term decoded into it already is.
+    fn own_str(&mut self, s: StrId) -> StrId {
+        if s.0 & LOCAL_BIT != 0 {
+            s
+        } else {
+            self.st.intern_str(self.base.str(s))
+        }
     }
 
     /// The value of a variable just made: there is one for each.
@@ -3495,6 +3512,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Nat => format!("{}", u64::from(n.a) | (u64::from(n.b) << 32)),
             Tag::NatBig => format!("{}", self.big(n.a)),
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
+            Tag::Bytes => format!("bytes {}", self.st.str(StrId(n.a))),
             Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V::of_field(n.d), depth - 1)),
             Tag::Lam | Tag::Expansion => "(fun …)".into(),
             Tag::Let | Tag::LetTyped => "(let …)".into(),
@@ -4082,14 +4100,14 @@ mod buffers_tests {
         let store = slean_term::Store::new().freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);
-        // Past the session's 6 well-known constants.
+        // Past the session's 7 well-known constants.
         for i in 0..10 {
             let n = w.mk_nat_small(i);
             let f = w.w.nat_succ;
             w.mk_app(f, n);
         }
         let kinds = w.value_kinds(3);
-        assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 6");
+        assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 7");
     }
 
     /// spec 014 FR82, FR24: the environment of a closure that reads a variable past those a trimmed one has
@@ -4411,6 +4429,7 @@ fn tag_name(t: u8) -> &'static str {
         "Nat",
         "NatBig",
         "Str",
+        "Bytes",
         "Pi",
         "PiTyped",
         "Lam",

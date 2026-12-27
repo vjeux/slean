@@ -1,7 +1,7 @@
 //! Weak head normal forms of values: projections, iota (recursors, K-like recursors,
 //! structure eta of the major premise), quotients, delta and `Nat` literal arithmetic.
 //!
-//! Follows Lean 4's `type_checker.cpp` and `inductive.h` (lean4 `src/kernel`, v4.36.0).
+//! Follows Lean 4's `type_checker.cpp` and `inductive.h` (lean4 `src/kernel`, v4.38.0).
 
 use slean_base::number::Natural;
 use slean_term::decl::*;
@@ -9,23 +9,10 @@ use slean_term::*;
 use std::borrow::Cow;
 
 use super::value::*;
-use super::{RECURSOR_SCAN, SPINE_PART, Vk};
-use crate::error::{Detail, Kind, Limit, R, at_limit, decline, reject};
+use super::{RECURSOR_SCAN, Vk};
+use crate::error::{Detail, Kind, Limit, R, at_limit, reject};
 
 use crate::limits::{nat_bytes, nat_max_size};
-
-/// Where a reduction is.
-pub(super) enum At {
-    Value(V),
-    /// The lambda applied to some arguments, [`SPINE_PART`] at most, which is no value (spec 014 FR109).
-    Applied(V, Args),
-}
-
-type Args = smallvec::SmallVec<[V; 8]>;
-
-/// Of so many lambdas applied to arguments that a reduction passes one after the other, the last one is a value, whose form is kept: so no more
-/// than these steps are made again where Lean's kernel has a form.
-const AGAIN: usize = 64;
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
@@ -55,117 +42,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if !self.may_reduce_at_head(v) {
                 return Ok(v);
             }
-            if self.may_be_kept(v) {
-                let k = self.key(v)?;
-                let m = self.memo(k).whnf_core;
-                if !m.is_none() {
-                    return Ok(m);
-                }
+            if let Some(form) = self.kept_form(v)? {
+                return Ok(form);
             }
         }
-        self.whnf_core_from(At::Value(v), cheap)
-    }
-
-    /// [`Vk::whnf_core_in`] of what an unfolding gave.
-    #[inline(always)]
-    pub(super) fn whnf_core_at(&mut self, at: At, cheap: bool) -> R<V> {
-        match at {
-            At::Value(v) => self.whnf_core_in(v, cheap),
-            At::Applied(..) => {
-                self.one_more()?;
-                self.whnf_core_from(at, cheap)
-            }
-        }
-    }
-
-    #[inline(always)]
-    fn whnf_core_from(&mut self, at: At, cheap: bool) -> R<V> {
-        self.asks_what_can_differ()?;
         let before = self.deep;
-        let r = self.whnf_core_steps(at, cheap);
-        (self.deep, self.passing) = (before, false);
+        let r = self.whnf_core_steps(v, cheap);
+        self.deep = before;
         r
-    }
-
-    /// Whether everything that Lean's kernel keeps is kept: in a check that is made again ([`Vk::with_lean_s_depth`]), where unfoldings or steps are
-    /// counted, for the definitions of a block, and in the comparison of both ways. And where terms are shown or go into a declaration, those of
-    /// inductive types: two that differ only in the names of their bound variables have one form, whose names are the first one's.
-    #[inline(always)]
-    pub(super) fn keeps_all(&self) -> bool {
-        self.keeps_all || self.budget != u64::MAX || self.diag_unfolds.is_some() || self.shown()
-    }
-
-    /// `f` applied to `args`.
-    #[inline]
-    fn applied(&mut self, f: V, args: &[V]) -> At {
-        let is_state = !args.is_empty()
-            && args.len() <= SPINE_PART as usize
-            && self.tag(f) == Tag::Lam
-            && !self.keeps_all();
-        if is_state {
-            At::Applied(f, Args::from_slice(args))
-        } else {
-            At::Value(self.mk_apps(f, args))
-        }
-    }
-
-    /// Whether the step from an application of the constant `c` can come out otherwise another time in the same check (spec 014 FR109): a K-like
-    /// recursor asks whether two types are equal, which they can be found to be later. Any other step asks only for forms and types, whose
-    /// answers are kept, so it comes out as it did.
-    #[inline(always)]
-    fn can_differ(&self, c: NameId) -> bool {
-        match self.decl(c) {
-            Some(ConstantInfo::Rec(r)) => r.k,
-            _ => false,
-        }
-    }
-
-    /// Whoever asks for a comparison, or for a form by `whnf_core`, begins with this: such an answer isn't kept for every term, so it can be another
-    /// one another time. A step from a lambda applied to arguments that is passed ([`Vk::passing`]) asks for neither, only for forms by [`Vk::whnf`] and
-    /// for types ([`Vk::with_kept_answer`]). One that did would be [`Vk::can_differ`]'s to name; until then the check is made again with everything kept.
-    #[inline(always)]
-    pub(super) fn asks_what_can_differ(&mut self) -> R<()> {
-        match self.passing {
-            false => Ok(()),
-            true => self.with_all_kept(),
-        }
-    }
-
-    /// `f`, which finds an answer that is kept: whoever asks another time gets that one, whatever `f` goes by.
-    #[inline(always)]
-    pub(super) fn with_kept_answer(&mut self, f: impl FnOnce(&mut Self) -> R<V>) -> R<V> {
-        let passing = std::mem::take(&mut self.passing);
-        let r = f(self);
-        self.passing = passing;
-        r
-    }
-
-    /// The answer `new` for a question whose answer Lean's kernel keeps, where the table has `old`. What's there stays, as in Lean's (`insert`).
-    ///
-    /// A question can be asked again before it's answered, and get another answer then, which is kept first. From there on what is passed again and
-    /// what Lean's kernel has kept of it can differ: so the check is made again, and keeps all that Lean's keeps (spec 014 FR109).
-    #[inline(always)]
-    pub(super) fn keep(&mut self, old: V, new: V) -> R<V> {
-        self.kept += 1;
-        if old.is_none() || old == new || self.keeps_all() {
-            return Ok(if old.is_none() { new } else { old });
-        }
-        self.keep_another(old, new)
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn keep_another(&mut self, old: V, new: V) -> R<V> {
-        if self.key(old)? == self.key(new)? {
-            return Ok(old);
-        }
-        self.with_all_kept()
-    }
-
-    /// The check is made again with everything kept ([`Vk::with_lean_s_depth`]).
-    #[cold]
-    fn with_all_kept<T>(&mut self) -> R<T> {
-        at_limit(Limit::RecDepth)
     }
 
     /// Whether `v`'s head may reduce without delta: an application, a projection, a `let`, or a
@@ -181,112 +65,102 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// Whether Lean's `whnf_core` may keep the form of `v`, which may reduce at its head: not that of an
-    /// application of a constant (a recursor or a quotient's eliminator, whose reduct it returns at once, or
-    /// one that stays), nor of a `let`'s variable (type_checker.cpp, v4.36.0, lines 499 and 520 to 532).
-    #[inline(always)]
-    fn may_be_kept(&self, v: V) -> bool {
-        let n = self.node(v);
-        match n.tag {
-            Tag::App => self.tag(V::of_field(n.a)) != Tag::Const,
-            tag => tag != Tag::FVar,
-        }
-    }
-
-    /// The key of `f` applied to `args`, which was no value.
-    #[cold]
-    #[inline(never)]
-    fn key_of_applied(&mut self, f: V, mut args: Args) -> R<V> {
-        let f = self.key(f)?;
-        for a in &mut args {
-            *a = self.key(*a)?;
-        }
-        let v = self.mk_apps(f, &args);
-        self.key(v)
-    }
-
-    /// `whnf_core` (`cheap`: of [`Vk::whnf_core_cheap`]) of `v`, step after step.
+    /// The form of `v`, which may reduce at its head, if it was kept ([`Vk::keep_form`]).
     ///
-    /// Lean's one cache, `m_whnf_core`, answers both, and holds what a full reduction made of a term whose
-    /// head was a lambda, a `let` or a projection, or became something else, and nothing more (spec 014
-    /// FR85): kept for another term, or not kept for one of these, a form would answer where Lean's kernel
-    /// reduces again, or the other way round, and what it finds then may be something else.
+    /// None is of an application of a constant (a recursor or a quotient's eliminator, whose reduct Lean's `whnf_core` returns at once,
+    /// or one that stays), nor of a `let`'s variable (type_checker.cpp, v4.38.0, lines 516 and 538 to 549). A `let` has none either if no
+    /// `let` with its value has, and then its key isn't asked for: that's read from the whole term, which has the `let`s below it, so
+    /// that a chain of them took the square of its length.
+    #[inline(always)]
+    fn kept_form(&mut self, v: V) -> R<Option<V>> {
+        let n = self.node(v);
+        let may_be = match n.tag {
+            Tag::App => self.tag(V::of_field(n.a)) != Tag::Const,
+            Tag::FVar => false,
+            Tag::Let | Tag::LetTyped => !self.lets_kept.is_empty() && self.is_let_kept(v)?,
+            _ => true,
+        };
+        if !may_be && !cfg!(debug_assertions) {
+            return Ok(None);
+        }
+        let k = self.key(v)?;
+        let form = self.memo(k).whnf_core;
+        assert!(may_be || form.is_none(), "a form that's kept wasn't found");
+        Ok((!form.is_none()).then_some(form))
+    }
+
+    /// Whether the form of a `let` with the value of the `let` `v` was kept.
+    #[cold]
+    fn is_let_kept(&mut self, v: V) -> R<bool> {
+        let x = self.let_value(v)?;
+        let x = self.key(x)?;
+        Ok(self.lets_kept.contains(&x))
+    }
+
+    /// Keeps `form` for the term of the key `k`. What's there stays, as in Lean's (`insert`): a term can be asked for again before its form
+    /// is found.
+    #[inline]
+    fn keep_form(&mut self, k: V, form: V) -> R<()> {
+        if !self.memo(k).whnf_core.is_none() {
+            return Ok(());
+        }
+        if matches!(self.tag(k), Tag::Let | Tag::LetTyped) {
+            let x = self.let_value(k)?;
+            let x = self.key(x)?;
+            self.lets_kept.insert(x);
+        }
+        self.memo_mut(k).whnf_core = form;
+        Ok(())
+    }
+
+    /// `whnf_core` (`cheap`: of [`Vk::whnf_core_cheap`]) of `v`, step after step: Lean's `whnf_core_cached` (type_checker.cpp, v4.38.0).
+    ///
+    /// Lean's one cache, `m_whnf_core`, is asked for each term on the way, in both modes. It holds what a full reduction made of a term
+    /// whose head was a lambda, a `let` or a projection, or became something else, where that's the term asked for or what a projection
+    /// or a `let`'s variable stood for (`update_cache`), and nothing more (spec 014 FR85, FR109): kept for another term, or not kept for one
+    /// of these, a form would answer where Lean's kernel reduces again, or the other way round, and what it finds then may be something else.
     ///
     /// Each step is a call of `whnf_core` in Lean, inside the one before ([`Vk::nested`]): the caller has the count put back.
     #[inline(never)]
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn whnf_core_steps(&mut self, mut at: At, cheap: bool) -> R<V> {
+    fn whnf_core_steps(&mut self, mut v: V, cheap: bool) -> R<V> {
         self.guard()?;
         // The terms on the way whose form is kept, by their keys: the form is the last one's.
-        let mut on_the_way: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
-        // The last lambda applied to arguments that was passed, which is no value, with how much had been kept by then ([`Vk::keep`]), and how many
-        // of them there were since the last term with a key.
-        let mut last: Option<(V, Args, u64)> = None;
-        let mut states = 0;
+        let mut on_the_way: smallvec::SmallVec<[V; 4]> = smallvec::SmallVec::new();
+        // Lean's `update_cache`, for the next term.
+        let mut update = true;
+        // ([`Vk::whnf_core_in`] has asked these of the first one, unless it's under metadata)
+        let mut is_asked = self.tag(v) != Tag::MData;
         let form = loop {
             self.one_more()?;
             self.deep += 1;
-            let v = match at {
-                At::Applied(f, args) if states + 1 < AGAIN => {
-                    states += 1;
-                    self.tick()?;
-                    self.one_more()?;
-                    self.passing = true;
-                    at = self.beta(f, &args)?;
-                    last = Some((f, args, self.kept));
-                    continue;
-                }
-                At::Applied(f, args) => self.mk_apps(f, &args),
-                At::Value(v) => v,
-            };
             if self.tag(v) == Tag::MData {
-                at = At::Value(V::of_field(self.node(v).c));
+                v = V::of_field(self.node(v).c);
                 continue;
             }
-            if !self.may_reduce_at_head(v) {
-                break v;
-            }
-            // The key whose form this reduction may keep, if Lean keeps one for `v` at all.
-            let k = if self.may_be_kept(v) {
-                let k = self.key(v)?;
-                let m = self.memo(k).whnf_core;
-                if !m.is_none() {
-                    break m;
+            if !std::mem::take(&mut is_asked) {
+                if !self.may_reduce_at_head(v) {
+                    break v;
                 }
-                (last, states, self.passing) = (None, 0, false);
-                Some(k)
-            } else {
-                None
-            };
+                if let Some(form) = self.kept_form(v)? {
+                    break form;
+                }
+            }
             self.tick()?;
             let (h, n) = self.head(v);
             let hn = self.node(h);
-            if hn.tag == Tag::Const
-                && last.is_some()
-                && self.can_differ(NameId(hn.a))
-                && let Some((f, args, kept)) = last.take()
-            {
-                self.passing = false;
-                // (Lean's kernel asked when it came by that one.)
-                let k = self.key_of_applied(f, args)?;
-                let m = self.memo(k).whnf_core;
-                if !m.is_none() {
-                    if kept != self.kept {
-                        return self.with_all_kept();
-                    }
-                    break m;
-                }
-                states = 0;
-                on_the_way.push(k);
-            }
             if n > 0 {
                 // (Lean asks for the head's form, whatever the head is)
                 self.one_more()?;
             }
-            at = match hn.tag {
-                Tag::Lam => {
+            let keeps = update && !cheap;
+            v = match hn.tag {
+                Tag::Lam | Tag::Expansion => {
+                    if keeps {
+                        on_the_way.push(self.key(v)?);
+                    }
+                    update = false;
                     let args = self.args(v);
-                    on_the_way.extend(k);
                     self.beta(h, &args)?
                 }
                 // An application's head is reduced by itself, as in Lean, whose cache keeps its full
@@ -296,17 +170,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     if self.key(f)? == self.key(h)? {
                         break v;
                     }
+                    if keeps {
+                        on_the_way.push(self.key(v)?);
+                    }
+                    update = false;
                     let args = self.args(v);
-                    on_the_way.extend(k);
-                    if self.tag(f) == Tag::Lam {
+                    if matches!(self.tag(f), Tag::Lam | Tag::Expansion) {
                         self.beta(f, &args)?
                     } else {
-                        At::Value(self.mk_apps(f, &args))
+                        self.mk_apps(f, &args)
                     }
                 }
                 Tag::Let | Tag::LetTyped => {
-                    on_the_way.extend(k);
-                    At::Value(self.zeta(h)?)
+                    if keeps {
+                        on_the_way.push(self.key(v)?);
+                    }
+                    update = false;
+                    self.zeta(h)?
                 }
                 // Lean's `reduce_proj`: one that stays is kept too.
                 Tag::Proj => {
@@ -316,13 +196,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     } else {
                         self.whnf(s)?
                     };
-                    on_the_way.extend(k);
+                    if keeps {
+                        on_the_way.push(self.key(v)?);
+                    }
+                    update = true;
                     match self.reduce_proj_core(NameId(hn.a), hn.b, x)? {
-                        Some(f) => At::Value(f),
+                        Some(f) => f,
                         None => break v,
                     }
                 }
-                Tag::FVar => At::Value(self.lctx[hn.a as usize].val),
+                Tag::FVar => {
+                    update = true;
+                    self.lctx[hn.a as usize].val
+                }
                 // Only a recursor or the quotient package's eliminators reduce at the head
                 // ([`Vk::reduce_recursor`]): any other constant's application is in `whnf_core`.
                 Tag::Const
@@ -337,16 +223,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     if self.diag_unfolds.is_some() {
                         self.count_unfold(v);
                     }
+                    update = false;
                     r
                 }
                 _ => break v,
             };
         };
-        if !cheap {
-            for k in on_the_way {
-                let kept = self.keep(self.memo(k).whnf_core, form)?;
-                self.memo_mut(k).whnf_core = kept;
-            }
+        for k in on_the_way {
+            self.keep_form(k, form)?;
         }
         Ok(form)
     }
@@ -355,9 +239,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// the rest of them. As in Lean, one step fills the binders of a lambda that is written right under another's, and it is where the body
     /// is a variable of the environment that stands for one. (A lambda that this step puts in a variable's place is for the next.)
     #[allow(clippy::indexing_slicing)] // `i` counts the arguments taken
-    fn beta(&mut self, mut f: V, mut args: &[V]) -> R<At> {
+    fn beta(&mut self, mut f: V, mut args: &[V]) -> R<V> {
         loop {
             let n = self.node(f);
+            if n.tag == Tag::Expansion {
+                return self.beta_expansion(f, args);
+            }
             let (sub, env) = (Sub(n.c), EnvId::of_field(n.b));
             let mut body = ExprId(n.a);
             let mut i = 0;
@@ -374,17 +261,38 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             f = self.eval(body, env, sub)?;
             args = &args[i..];
             if args.is_empty() || !written || self.tag(f) != Tag::Lam {
-                return Ok(self.applied(f, args));
+                return Ok(self.mk_apps(f, args));
             }
         }
     }
 
+    /// [`Vk::beta`] of a lambda that the kernel made.
+    #[cold]
+    fn beta_expansion(&mut self, mut f: V, mut args: &[V]) -> R<V> {
+        self.count_step()?;
+        let mut b = super::bind::Bound::default();
+        while let Some((&a, rest)) = args.split_first()
+            && self.tag(f) == Tag::Expansion
+        {
+            let n = self.node(f);
+            b.bind(V::of_field(n.b), a);
+            (f, args) = (V::of_field(n.c), rest);
+        }
+        let f = self.replace(f, &mut b)?;
+        Ok(self.mk_apps(f, args))
+    }
+
     /// The field of a structure value in weak head normal form (Lean's
-    /// `reduce_proj_core`).
-    pub(super) fn reduce_proj_core(&mut self, s: NameId, i: u32, mut x: V) -> R<Option<V>> {
-        if self.tag(x) == Tag::Str {
-            let c = self.str_to_ctor(x)?;
-            x = self.whnf(c)?;
+    /// `reduce_proj_core`). `String` and `ByteArray` have eta, so recursors on their literals need these
+    /// projections alone; the second field of a string, a proof, does not reduce.
+    pub(super) fn reduce_proj_core(&mut self, s: NameId, i: u32, x: V) -> R<Option<V>> {
+        match self.tag(x) {
+            Tag::Str if s == self.names.string && i == 0 => return Ok(Some(self.str_bytes(x))),
+            Tag::Bytes if s == self.names.byte_array && i == 0 => {
+                return self.bytes_data(x).map(Some);
+            }
+            Tag::Str | Tag::Bytes => return Ok(None),
+            _ => {}
         }
         if let Some((c, _, _)) = self.const_head(x) {
             self.get(c)?;
@@ -423,7 +331,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Err(v) => {
                 self.guard()?;
                 let shown = self.debug_stack.len();
-                let form = self.with_kept_answer(|k| k.whnf_miss(v));
+                let form = self.whnf_miss(v);
                 if self.debug {
                     self.debug_stack.truncate(shown);
                 }
@@ -497,12 +405,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(form)
     }
 
-    /// Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way.
+    /// Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way. What's there stays, as in Lean's (`insert`).
     #[inline]
     fn keep_whnf(&mut self, v: V, form: V) -> R<()> {
         let k = self.key(v)?;
-        let kept = self.keep(self.memo(k).whnf, form)?;
-        self.memo_mut(k).whnf = kept;
+        if self.memo(k).whnf.is_none() {
+            self.memo_mut(k).whnf = form;
+        }
         Ok(())
     }
 
@@ -523,18 +432,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let Some(next) = self.unfold(t1)? else {
                 return Ok(Ok(t1));
             };
-            self.count_step()?;
-            t1 = self.whnf_core_at(next, false)?;
+            t1 = self.whnf_core(next)?;
         }
     }
 
-    /// The definition or theorem at the head of `v`, if it can be unfolded, with its hints.
+    /// The definition at the head of `v`, if it can be unfolded, with its hints. (No theorem is, since v4.38.0.)
     pub(super) fn delta_info(&self, v: V) -> Option<(&'a ConstantInfo, ReducibilityHints)> {
         let (c, ls, _) = self.const_head(v)?;
         let d = self.decl(c)?;
         let (hints, params) = match d {
             ConstantInfo::Defn(x) => (x.hints, x.cval.level_params.len()),
-            ConstantInfo::Thm(x) => (ReducibilityHints::Opaque, x.cval.level_params.len()),
             _ => return None,
         };
         let levels = if ls == LevelsId::EMPTY {
@@ -546,31 +453,30 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Delta: the value with its head definition unfolded (`unfold_definition`).
-    pub(super) fn unfold(&mut self, v: V) -> R<Option<At>> {
+    pub(super) fn unfold(&mut self, v: V) -> R<Option<V>> {
         self.unfold_with(v, None)
     }
 
     /// [`Vk::unfold`] of `v`; `known`: the declaration of its head, when the caller found it
     /// ([`Vk::delta_info`] of `v`), which its unfolding then does not look up again.
-    pub(super) fn unfold_with(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<At>> {
+    ///
+    /// Each one counts a step, one that's kept, too: a definition can unfold to itself (`partial` and `unsafe` ones), and then nothing else would (spec
+    /// 014 FR101).
+    pub(super) fn unfold_with(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<V>> {
         let m = self.memo(v).unfold;
         if m == NO_UNFOLD {
             return Ok(None);
         }
+        self.tick()?;
         if !m.is_none() {
             if self.diag_unfolds.is_some() {
                 self.count_unfold(v);
             }
-            return Ok(Some(At::Value(m)));
+            return Ok(Some(m));
         }
         let r = self.unfold_miss(v, known)?;
         stat!(self.unfolds);
-        match r {
-            Some(At::Value(u)) => self.memo_mut(v).unfold = u,
-            // (no value to keep)
-            Some(At::Applied(..)) => {}
-            None => self.memo_mut(v).unfold = NO_UNFOLD,
-        }
+        self.memo_mut(v).unfold = r.unwrap_or(NO_UNFOLD);
         Ok(r)
     }
 
@@ -584,8 +490,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn unfold_miss(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<At>> {
-        self.tick()?;
+    fn unfold_miss(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<V>> {
         let Some((c, ls, _)) = self.const_head(v) else {
             return Ok(None);
         };
@@ -626,13 +531,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
         }
-        let value = match d {
-            ConstantInfo::Thm(t) => self.theorem_value(t.cval.name, t.value)?,
-            _ => {
-                let v = d.value().expect("definitions and theorems have values");
-                // Only a loader leaves a definition's value out.
-                if L::LOADS { self.def_value(c, v)? } else { v }
-            }
+        let value = d.value().expect("definitions have values");
+        // Only a loader leaves a definition's value out.
+        let value = if L::LOADS {
+            self.def_value(c, value)?
+        } else {
+            value
         };
         let f = match self.delta.get(&(c, ls)) {
             Some(&f) => f,
@@ -644,7 +548,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         };
         let args = self.args(v);
-        Ok(Some(self.applied(f, &args)))
+        Ok(Some(self.mk_apps(f, &args)))
     }
 
     /// Whether the terms this check finds are shown: by a query's answer, or an exception.
@@ -656,7 +560,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // Recursors and quotients
     // -------------------------------------------------------------------------------------
 
-    fn reduce_recursor(&mut self, v: V) -> R<Option<At>> {
+    fn reduce_recursor(&mut self, v: V) -> R<Option<V>> {
         let Some((c, ls, nargs)) = self.const_head(v) else {
             return Ok(None);
         };
@@ -671,7 +575,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     #[allow(clippy::indexing_slicing)] // `args.len() > mk_pos > arg_pos`, checked above
-    fn reduce_quot(&mut self, kind: QuotKind, v: V) -> R<Option<At>> {
+    fn reduce_quot(&mut self, kind: QuotKind, v: V) -> R<Option<V>> {
         let (mk_pos, arg_pos) = match kind {
             QuotKind::Lift => (5, 3),
             QuotKind::Ind => (4, 3),
@@ -694,7 +598,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let a = self.arg(mk, 2);
         let mut rest = vec![a];
         rest.extend_from_slice(&args[mk_pos + 1..]);
-        Ok(Some(self.applied(args[arg_pos], &rest)))
+        Ok(Some(self.mk_apps(args[arg_pos], &rest)))
     }
 
     /// The inductive type of a recursor's major premise, read from its type: once a session for
@@ -732,10 +636,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     #[allow(clippy::indexing_slicing)] // the major premise below the spine's length, a rule found among the recursor's, and its fields below the constructor's arguments, checked above
-    fn reduce_ind_rec(&mut self, r: &RecursorVal, ls: LevelsId, nargs: u32, v: V) -> R<Option<At>> {
+    pub(super) fn reduce_ind_rec(
+        &mut self,
+        r: &RecursorVal,
+        ls: LevelsId,
+        nargs: u32,
+        v: V,
+    ) -> R<Option<V>> {
         let major_idx = r.major_idx();
-        if major_idx >= nargs as usize {
+        if r.rules.is_empty() || major_idx >= nargs as usize {
             return Ok(None);
+        }
+        // A recursor of a type that eliminates into `Prop` alone does not compute.
+        let Some(induct) = self.major_induct(r) else {
+            return Ok(None);
+        };
+        self.ensure_const(induct)?;
+        match self.decl(induct) {
+            Some(ConstantInfo::Induct(v)) if v.flags.large_elim => {}
+            _ => return Ok(None),
         }
         let args = self.args(v);
         let mut major = args[major_idx];
@@ -752,28 +671,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.debug_ctx.pop();
         }
         major = mw?;
-        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig | Tag::Str)
-            && let Some(induct) = self.major_induct(r)
-        {
-            major = self.ctor_when_structure(r, induct, major)?;
+        if !matches!(self.tag(major), Tag::Nat | Tag::NatBig) {
+            major = self.ctor_when_structure(induct, major)?;
         }
         // A `Nat` literal's constructor and field are read off the literal, without making the
         // value `Nat.succ n` (`nat_to_ctor`): one value less a step of a recursion on a literal.
         let mut lit: Option<Option<V>> = None;
-        match self.tag(major) {
+        if matches!(self.tag(major), Tag::Nat | Tag::NatBig) {
             // A literal stands for a constructor application only of the built-ins (spec 014
             // FR20).
-            Tag::Nat | Tag::NatBig => {
-                if !self.builtins().nat {
-                    return Ok(None);
-                }
-                lit = Some(self.nat_lit_pred(major))
+            if !self.builtins().nat {
+                return Ok(None);
             }
-            Tag::Str => {
-                let c = self.str_to_ctor(major)?;
-                major = self.whnf(c)?;
-            }
-            _ => {}
+            lit = Some(self.nat_lit_pred(major))
         }
         let (ctor, k) = match lit {
             Some(None) => (self.names.nat_zero, 0),
@@ -812,7 +722,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         }
         all.extend_from_slice(&args[major_idx + 1..]);
-        Ok(Some(self.applied(rhs, &all)))
+        // As in Lean, the rule's own binders are filled in this step: no application of the rule is made.
+        self.beta(rhs, &all).map(Some)
     }
 
     /// The position of `ctor`'s rule among `r`'s: once a session for a recursor of many rules
@@ -862,27 +773,28 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(new_ctor)
     }
 
-    /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.
-    #[allow(clippy::indexing_slicing)] // one constructor, checked above
-    pub(super) fn structure_ctor(&self, i: NameId) -> Option<&ConstructorVal> {
-        match self.decl(i) {
-            Some(ConstantInfo::Induct(v))
-                if v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec =>
-            {
-                match self.decl(v.ctors[0]) {
-                    Some(ConstantInfo::Ctor(c)) => Some(c),
-                    _ => None,
-                }
-            }
-            _ => None,
+    /// The constructor of `i` where it's an inductive type marked to have eta (Lean's `has_eta`), which has one,
+    /// no indices and no recursion.
+    pub(super) fn eta_ctor(&mut self, i: NameId) -> R<Option<&'a ConstructorVal>> {
+        let ConstantInfo::Induct(v) = self.get(i)? else {
+            return Ok(None);
+        };
+        let &[ctor] = &v.ctors[..] else {
+            return Ok(None);
+        };
+        if !v.flags.eta {
+            return Ok(None);
         }
+        Ok(match self.get(ctor)? {
+            ConstantInfo::Ctor(c) => Some(c),
+            _ => None,
+        })
     }
 
-    /// `to_cnstr_when_structure` (src/kernel/inductive.h): eta-expands a major premise of a structure type,
-    /// where the Lean version does ([`Vk::expands_major`]).
+    /// `to_cnstr_when_structure` (src/kernel/inductive.h): eta-expands a major premise of a type with eta.
     #[allow(clippy::indexing_slicing)] // sliced to at most the spine's length
-    fn ctor_when_structure(&mut self, r: &RecursorVal, induct: NameId, e: V) -> R<V> {
-        let Some(cv) = self.structure_ctor(induct) else {
+    fn ctor_when_structure(&mut self, induct: NameId, e: V) -> R<V> {
+        let Some(cv) = self.eta_ctor(induct)? else {
             return Ok(e);
         };
         let (ctor, np, nf) = (cv.cval.name, cv.num_params, cv.num_fields);
@@ -897,9 +809,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(e);
         };
         if i != induct {
-            return Ok(e);
-        }
-        if !self.expands_major(r, e_type)? {
             return Ok(e);
         }
         let targs = self.args(e_type);
@@ -934,29 +843,70 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let p = self.nat_ref(v).as_ref() - Natural::ONE;
         Some(self.mk_nat(p))
     }
-    /// `string_lit_to_constructor`
-    pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
-        if !self.builtins().string_expand {
-            return decline(crate::builtins::STRING_EXPANSION);
-        }
-        let s = StrId(self.node(v).a);
-        let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
+
+    /// `string_lit_bytes`: the literal of a string's bytes.
+    fn str_bytes(&mut self, v: V) -> V {
+        let digits = hex_of_bytes(self.st.str(StrId(self.node(v).a)).as_bytes());
+        let digits = self.st.intern_str(&digits);
+        self.mk_bytes(digits)
+    }
+
+    /// The bytes of a byte array literal.
+    fn bytes(&self, v: V) -> Vec<u8> {
+        let digits = self.st.str(StrId(self.node(v).a));
+        bytes_of_hex(digits).expect("a byte array literal's digits")
+    }
+
+    /// `byte_array_lit_data`: `Array.mk [UInt8.ofNat b, …]`, of a byte array literal's bytes.
+    fn bytes_data(&mut self, v: V) -> R<V> {
         let n = self.names.clone();
-        let zero_list = self.st.intern_levels(&[LevelId::ZERO]);
-        let char_ty = self.mk_const(n.char_, LevelsId::EMPTY);
-        let nil = self.mk_const(n.list_nil, zero_list);
-        let cons = self.mk_const(n.list_cons, zero_list);
-        let of_nat = self.mk_const(n.char_of_nat, LevelsId::EMPTY);
-        let mut r = self.mk_app(nil, char_ty);
-        let cons_char = self.mk_app(cons, char_ty);
-        for &c in chars.iter().rev() {
-            let lit = self.mk_nat_small(u64::from(c));
-            let ch = self.mk_app(of_nat, lit);
-            let x = self.mk_app(cons_char, ch);
-            r = self.mk_app(x, r);
+        let zero = self.st.intern_levels(&[LevelId::ZERO]);
+        for c in [n.array_mk, n.list_nil, n.list_cons, n.uint8_of_nat] {
+            self.ensure_const(c)?;
         }
-        let of_list = self.mk_const(n.string_of_list, LevelsId::EMPTY);
-        Ok(self.mk_app(of_list, r))
+        let uint8 = self.mk_const(n.uint8, LevelsId::EMPTY);
+        let [mk, nil, cons] = [n.array_mk, n.list_nil, n.list_cons].map(|c| {
+            let c = self.mk_const(c, zero);
+            self.mk_app(c, uint8)
+        });
+        let of_nat = self.mk_const(n.uint8_of_nat, LevelsId::EMPTY);
+        let mut r = nil;
+        for b in self.bytes(v).into_iter().rev() {
+            self.tick()?;
+            let b = self.mk_nat_small(u64::from(b));
+            let b = self.mk_app(of_nat, b);
+            r = self.mk_apps(cons, &[b, r]);
+        }
+        Ok(self.mk_app(mk, r))
+    }
+
+    /// `reduce_byte_array_size`.
+    fn reduce_byte_array_size(&mut self, v: V) -> R<Option<V>> {
+        let a = self.whnf(self.arg(v, 0))?;
+        if self.tag(a) != Tag::Bytes {
+            return Ok(None);
+        }
+        let n = self.st.str(StrId(self.node(a).a)).len() / 2;
+        Ok(Some(self.mk_nat_small(n as u64)))
+    }
+
+    /// `reduce_byte_array_get_as_nat`.
+    fn reduce_byte_array_get(&mut self, v: V) -> R<Option<V>> {
+        let a = self.whnf(self.arg(v, 0))?;
+        if self.tag(a) != Tag::Bytes {
+            return Ok(None);
+        }
+        let i = self.whnf(self.arg(v, 1))?;
+        if !self.is_nat_lit_ext(i) {
+            return Ok(None);
+        }
+        let digits = self.st.str(StrId(self.node(a).a));
+        let at = self.nat_ref(i).to_usize().and_then(|i| i.checked_mul(2));
+        let byte = at.and_then(|at| digits.get(at..at.checked_add(2)?));
+        // (past the last one it's 0)
+        let byte = byte.and_then(bytes_of_hex);
+        let byte = byte.and_then(|b| b.first().copied()).unwrap_or(0);
+        Ok(Some(self.mk_nat_small(byte.into())))
     }
 
     fn is_nat_lit_ext(&self, v: V) -> bool {
@@ -1011,10 +961,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.reduce_nat_op(v)
     }
 
-    /// [`Vk::reduce_nat`] of a binary operation on literals.
+    /// [`Vk::reduce_nat`] of an operation on literals.
     fn reduce_nat_op(&mut self, v: V) -> R<Option<V>> {
         let n = self.node(v);
-        if n.tag != Tag::App || n.c != 2 {
+        if n.tag != Tag::App || !matches!(n.c, 1 | 2) {
             return Ok(None);
         }
         let f = V::of_field(n.a);
@@ -1022,7 +972,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {
             return Ok(None);
         }
-        let Some(which) = self.nat_op(NameId(on.a)) else {
+        let op = NameId(on.a);
+        if n.c == 1 {
+            return if op == self.names.byte_array_size && self.builtins().byte_array_size {
+                self.reduce_byte_array_size(v)
+            } else {
+                Ok(None)
+            };
+        }
+        if op == self.names.byte_array_get_as_nat {
+            return if self.builtins().byte_array_get {
+                self.reduce_byte_array_get(v)
+            } else {
+                Ok(None)
+            };
+        }
+        let Some(which) = self.nat_op(op) else {
             return Ok(None);
         };
         // Only the built-in operation (spec 014 FR20).

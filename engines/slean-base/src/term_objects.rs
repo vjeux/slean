@@ -187,3 +187,9 @@ pub fn literal_nat<F>(number: F) -> Ctor<F, 1> {
 pub fn literal_str<F>(text: F) -> Ctor<F, 1> {
     alone(1, [text])
 }
+
+/// `Literal.byteArrayVal bytes`.
+#[inline(always)]
+pub fn literal_bytes<F>(bytes: F) -> Ctor<F, 1> {
+    alone(2, [bytes])
+}

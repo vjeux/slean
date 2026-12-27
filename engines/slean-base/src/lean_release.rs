@@ -4,24 +4,24 @@
 //! with, the workspaces they write, the corpora's lists and the release's archives take it from here. A
 //! check refuses to compare what is not of this release (spec 040 FR96).
 
-/// The release's version, as `lean --version` prints it (`Lean (version 4.37.0, …)`).
-pub const VERSION: &str = "4.37.0";
+/// The release's version, as `lean --version` prints it (`Lean (version 4.38.0-rc1, …)`): the one that the Lean Kernel Arena runs.
+pub const VERSION: &str = "4.38.0-rc1";
 /// [`VERSION`]'s three numbers.
 pub const MAJOR: usize = 4;
-pub const MINOR: usize = 37;
+pub const MINOR: usize = 38;
 pub const PATCH: usize = 0;
 /// The release's tag in the lean4 repository, and Mathlib's for it.
-pub const TAG: &str = "v4.37.0";
+pub const TAG: &str = "v4.38.0-rc1";
 /// The release's commit in the lean4 repository: `lean --githash`, `Lean.githash`.
-pub const GITHASH: &str = "8ace68f13a4e75a6379035dc8cb6366221ca8c1d";
+pub const GITHASH: &str = "4b0b4e960f459d46bcc702df65fcda065cba602f";
 /// The stock toolchain of the release, as elan and a project's `lean-toolchain` name it.
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.37.0";
+pub const TOOLCHAIN: &str = "leanprover/lean4:v4.38.0-rc1";
 /// What the `lean-toolchain` file of a project made for the release says.
-pub const TOOLCHAIN_FILE: &str = "leanprover/lean4:v4.37.0\n";
+pub const TOOLCHAIN_FILE: &str = "leanprover/lean4:v4.38.0-rc1\n";
 /// The release's reference manual, to which Lean's messages link (`LEAN_MANUAL_ROOT`).
-pub const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.37.0/";
+pub const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.38.0-rc1/";
 /// Mathlib's commit at its tag [`TAG`], whose `lean-toolchain` names [`TOOLCHAIN`].
-pub const MATHLIB: &str = "b19a33db3379b26e9dd8e640ee93c4f0548fca0a";
+pub const MATHLIB: &str = "59eeb892afd065d2c2235b764388c2ea2f47e00b";
 /// The version of CaDiCaL that the release links and has as `bin/cadical` (`cadical --version`).
 pub const CADICAL: &str = "3.0.1";
 /// The OpenSSL that the release bundles, as `Lean.openSSLVersion` says it: 4.1.0.
@@ -39,7 +39,8 @@ mod tests {
     /// `lean-toolchain`.)
     #[test]
     fn the_constants_name_one_release() {
-        assert_eq!(VERSION, format!("{MAJOR}.{MINOR}.{PATCH}"));
+        let numbers = VERSION.split('-').next();
+        assert_eq!(numbers, Some(&format!("{MAJOR}.{MINOR}.{PATCH}")[..]));
         assert_eq!(TAG, format!("v{VERSION}"));
         assert_eq!(TOOLCHAIN, format!("leanprover/lean4:{TAG}"));
         assert_eq!(TOOLCHAIN_FILE, format!("{TOOLCHAIN}\n"));

@@ -155,8 +155,70 @@ pub struct InductiveVal<N = NameId, E = ExprId, C = u32> {
     pub is_rec: bool,
     /// `unsafe inductive`
     pub is_unsafe: bool,
-    /// Whether a constructor has a field that is a function returning the type.
-    pub is_reflexive: bool,
+    /// What the declaration says that the type may do.
+    pub flags: InductiveFlags,
+}
+
+/// What an inductive type may do, as its declaration says. The kernel checks that each is right, and goes by them from there on
+/// (`Lean.InductiveType`, Lean 4.38).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub struct InductiveFlags {
+    /// `isImpredicative`: it lives in `Prop`, and its fields may live anywhere.
+    pub impredicative: bool,
+    /// `isK`: its recursor reduces for a major premise that is no constructor.
+    pub k: bool,
+    /// `hasProjections`: `Expr.proj` takes a field out of its values.
+    pub projections: bool,
+    /// `hasEta`: a value of it is its constructor applied to its projections.
+    pub eta: bool,
+    /// `hasLargeElim`: its recursor goes into every sort, and computes.
+    pub large_elim: bool,
+}
+
+impl InductiveFlags {
+    /// Their names in an export, in the order of [`InductiveFlags::all`].
+    pub const NAMES: [&'static str; 5] = [
+        "isImpredicative",
+        "isK",
+        "hasProjections",
+        "hasEta",
+        "hasLargeElim",
+    ];
+
+    /// All of them, in the order that Lean's structure has them.
+    pub fn all(self) -> [bool; 5] {
+        let InductiveFlags {
+            impredicative,
+            k,
+            projections,
+            eta,
+            large_elim,
+        } = self;
+        [impredicative, k, projections, eta, large_elim]
+    }
+
+    /// A type of data, with several constructors or by recursion: `Nat`, `Bool`.
+    pub const DATA: InductiveFlags = InductiveFlags::of([false, false, false, false, true]);
+    /// A structure of data: `Prod`.
+    pub const STRUCTURE: InductiveFlags = InductiveFlags::of([false, false, true, true, true]);
+    /// `Eq`'s.
+    pub const EQUALITY: InductiveFlags = InductiveFlags::of([false, true, false, false, true]);
+    /// `True`'s.
+    pub const TRUE: InductiveFlags = InductiveFlags::of([false, true, true, true, true]);
+    /// A proposition that holds data: `Nonempty`.
+    pub const IMPREDICATIVE: InductiveFlags =
+        InductiveFlags::of([true, false, false, false, false]);
+
+    /// Those that [`InductiveFlags::all`] gives.
+    pub const fn of([impredicative, k, projections, eta, large_elim]: [bool; 5]) -> InductiveFlags {
+        InductiveFlags {
+            impredicative,
+            k,
+            projections,
+            eta,
+            large_elim,
+        }
+    }
 }
 
 /// `Lean.ConstructorVal`.
@@ -471,7 +533,7 @@ impl<N, E, C> InductiveVal<N, E, C> {
             num_nested: p.count(self.num_nested, "numNested")?,
             is_rec: self.is_rec,
             is_unsafe: self.is_unsafe,
-            is_reflexive: self.is_reflexive,
+            flags: self.flags,
         })
     }
 }

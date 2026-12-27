@@ -40,7 +40,7 @@ pub enum Stranger {
 }
 
 impl Stranger {
-    /// What Lean's `infer_type_core` says of it (type_checker.cpp, v4.36.0).
+    /// What Lean's `infer_type_core` says of it (type_checker.cpp, v4.38.0).
     pub(super) fn refusal(self) -> &'static str {
         match self {
             Stranger::FreeVar => "unknown free variable",
@@ -50,7 +50,7 @@ impl Stranger {
     }
 
     /// Whether it is a free variable to Lean's `has_fvar`: where terms are compared, numbers are computed
-    /// around one that is not (type_checker.cpp, v4.36.0, lines 1056 and 1138).
+    /// around one that is not (type_checker.cpp, v4.38.0, lines 1141 and 1256).
     pub(super) fn is_fvar(self) -> bool {
         self == Stranger::FreeVar
     }
@@ -132,10 +132,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let x = self.big(n.a).clone();
                 self.st.mk_nat_lit(&x)
             }
-            Tag::Str => {
-                let s = self.st.str(StrId(n.a)).to_owned();
-                self.st.mk_str_lit(&s)
-            }
+            Tag::Str => self.st.intern_expr(ExprView::Str(StrId(n.a))),
+            Tag::Bytes => self.st.intern_expr(ExprView::Bytes(StrId(n.a))),
             Tag::Const => self.st.mk_const(NameId(n.a), LevelsId(n.b)),
             Tag::Unread => return Self::no_term(),
             Tag::FVar => match rb.locals.get(&n.a) {

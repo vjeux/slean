@@ -30,6 +30,8 @@ pub(crate) enum Tag {
     NatBig,
     /// A string literal: `a` = `StrId`.
     Str,
+    /// A byte array literal: `a` = the `StrId` of its digits.
+    Bytes,
     /// `(x : dom) → body`: `a` = the `Pi` term, `b` = environment, `c` = substitution,
     /// `d` = the domain's value.
     Pi,
@@ -40,9 +42,11 @@ pub(crate) enum Tag {
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,
-    /// `fun x => s x`, which Lean's kernel makes of a value `s` to compare a lambda with it
-    /// ([`super::Vk::eta`]), and only there: `a` = the binder term its variable is named after, `b` = a
-    /// variable bound here, `c` = `s` applied to it, `d` = the domain's value.
+    /// A lambda that Lean's kernel makes to compare a function with another ([`super::Vk::eta`]), and
+    /// only there: `fun x => s x` of a function `s`, or what a recursor applied to too few arguments
+    /// is on variables for the others. `a` = the binder term its variable is named after, `b` = the
+    /// variable bound here (`V::NONE` when `c` does not name it), `c` = what is under it, `d` = the
+    /// domain's value.
     Expansion,
     /// A constant: `a` = name, `b` = level list.
     Const,

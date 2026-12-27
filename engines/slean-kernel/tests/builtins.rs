@@ -91,7 +91,7 @@ fn built_in_operations_may_carry_annotations() {
     use slean_kernel::builtins::{Builtins, nat_ops};
     use slean_kernel::names::Names;
     use slean_term::decl::{
-        ConstantInfo, ConstantVal, ConstructorVal, DefinitionVal, InductiveVal,
+        ConstantInfo, ConstantVal, ConstructorVal, DefinitionVal, InductiveFlags, InductiveVal,
     };
     use slean_term::decl::{DefinitionSafety, ReducibilityHints};
     use slean_term::{BinderInfo, ExprId, LevelId, LevelsId, Local, NameId, Store, TermsMut};
@@ -127,7 +127,7 @@ fn built_in_operations_may_carry_annotations() {
             num_nested: 0,
             is_rec: true,
             is_unsafe: false,
-            is_reflexive: false,
+            flags: InductiveFlags::DATA,
         }),
     );
     for (c, cidx, t, fields) in [(n.nat_zero, 0, nat, 0), (n.nat_succ, 1, nat_to_nat, 1)] {
@@ -261,6 +261,33 @@ fn the_quotient_refuses_an_eq_written_with_annotations() {
     ] {
         let text = wrap(of, ats);
         assert_eq!(refused(&text), Some((name.to_string(), msg)), "{ats:?}");
+    }
+}
+
+/// spec 014 FR20: the quotient package needs Lean's `Eq`. One that's an axiom, has a second universe parameter or a second constructor is
+/// refused, with what stock `leanchecker --from-export` (v4.38.0-rc1) says of each file. (`tests/data/bad-prelude`: such an `Eq` as stock Lean's
+/// exporter writes it, and the package's records.)
+#[test]
+fn the_quotient_refuses_an_eq_of_another_shape() {
+    for (text, why) in [
+        (
+            include_str!("data/bad-prelude/quot-eq-is-an-axiom.ndjson"),
+            "environment does not have 'Eq' type",
+        ),
+        (
+            include_str!("data/bad-prelude/quot-eq-of-two-universes.ndjson"),
+            "unexpected number of universe params at 'Eq' type",
+        ),
+        (
+            include_str!("data/bad-prelude/quot-eq-of-two-constructors.ndjson"),
+            "unexpected number of constructors for 'Eq' type",
+        ),
+    ] {
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let r = check_export_nbe(&ex.store, &ex.decls, &Default::default()).result;
+        let said = r.err().map(|e| (e.name, e.error.to_string()));
+        let why = format!("failed to initialize quot module, {why}");
+        assert_eq!(said, Some(("Quot".to_string(), why)));
     }
 }
 

@@ -41,6 +41,7 @@ pub(crate) mod tag {
     pub const MDATA: u8 = 13;
     pub const PROJ: u8 = 14;
     pub const BIG_PROJ: u8 = 15;
+    pub const BYTES: u8 = 16;
 }
 
 /// Entries of one kind, one after the other.
@@ -379,6 +380,7 @@ impl<'a> Back<'a> {
             tag::NAT => View::Nat(Number::Small(self.long()?)),
             tag::BIG_NAT => View::Nat(self.limbs()?),
             tag::TEXT => View::Str(self.text()?),
+            tag::BYTES => View::Bytes(self.text()?),
             tag::MDATA => View::MData((), self.number()?),
             tag::PROJ => {
                 let (i, s) = (self.number()?, self.number()?);
@@ -466,6 +468,7 @@ impl<'a, H: Heap<'a>> Walk<'_, 'a, H> {
             (View::Sort(l), View::Sort(m)) => self.levels.claim(*l, last, m),
             (View::Nat(i), View::Nat(j)) if *i == j => Some(()),
             (View::Str(s), View::Str(t)) if *s == t => Some(()),
+            (View::Bytes(s), View::Bytes(t)) if *s == t => Some(()),
             (View::MData((), e), View::MData((), f)) => below(*e, f),
             (View::Proj(s, i, e), View::Proj(t, j, f)) if *i == j => {
                 below(*e, f)?;
@@ -595,8 +598,8 @@ mod tests {
     use slean_base::hash::table::FxHashMap;
     use slean_base::random::Random;
     use slean_term::decl::{
-        ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, OpaqueVal, QuotKind, QuotVal,
-        RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+        ConstantVal, ConstructorVal, DefinitionVal, InductiveFlags, InductiveVal, OpaqueVal,
+        QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
     };
     use slean_term::{
         ExprId, ExprView, FVarId, KVMap, LevelId, NameId, NameNumber, NatValue, Natural, Store,
@@ -648,6 +651,7 @@ mod tests {
                 View::Let(n, t, v, b, i) => View::Let(*n, *t, *v, *b, *i),
                 View::Nat(n) => View::Nat(n.clone()),
                 View::Str(s) => View::Str(&s[..]),
+                View::Bytes(s) => View::Bytes(&s[..]),
                 View::MData((), e) => View::MData((), *e),
                 View::Proj(s, i, e) => View::Proj(*s, *i, *e),
             })
@@ -708,6 +712,7 @@ mod tests {
                 ExprView::Nat(NatValue::Small(n)) => View::Nat(Number::Small(n)),
                 ExprView::Nat(NatValue::Big(n)) => View::Nat(Number::from(self.terms().nat(n))),
                 ExprView::Str(s) => View::Str(self.terms().str(s).into()),
+                ExprView::Bytes(s) => View::Bytes(self.terms().str(s).into()),
                 ExprView::MData(_, e) => View::MData((), self.expr(e)),
                 ExprView::Proj(s, i, e) => View::Proj(self.name(s), i, self.expr(e)),
             }
@@ -875,7 +880,7 @@ mod tests {
                 (_, View::Sort(l)) => *l = any(r, levels),
                 (0 | 1, View::Nat(n)) => *n = Number::Small(5),
                 (_, View::Nat(n)) => *n = Number::Big(vec![5, 1].into()),
-                (_, View::Str(s)) => s.push(b'x'),
+                (_, View::Str(s) | View::Bytes(s)) => s.push(b'x'),
                 (0, View::Proj(s, ..)) => *s = any(r, names),
                 (1, View::Proj(_, i, _)) => *i += 1,
                 (_, View::MData((), e) | View::Proj(.., e)) => *e = any(r, exprs),
@@ -1018,7 +1023,7 @@ mod tests {
                     num_nested: c,
                     is_rec: x,
                     is_unsafe,
-                    is_reflexive: y,
+                    flags: InductiveFlags::of([y, x, y, x, y]),
                 }),
                 6 => ConstantInfo::Ctor(ConstructorVal {
                     cval,
@@ -1140,7 +1145,7 @@ mod tests {
             (_, ConstantInfo::Induct(v)) => match which {
                 0 => v.is_rec = !v.is_rec,
                 1 => v.is_unsafe = !v.is_unsafe,
-                _ => v.is_reflexive = !v.is_reflexive,
+                _ => v.flags.eta = !v.flags.eta,
             },
             (_, ConstantInfo::Rec(v)) => match which {
                 0 => v.k = !v.k,
@@ -1202,6 +1207,7 @@ mod tests {
                 format!("{}{n}", if small { "nat" } else { "bignat" })
             }
             View::Str(s) => format!("text{}", list(s)),
+            View::Bytes(s) => format!("bytes{}", list(s)),
             View::MData((), e) => format!("mdata e{e}"),
             View::Proj(s, i, e) => format!("proj {i} e{e} n{s}"),
         })

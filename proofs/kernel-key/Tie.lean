@@ -26,6 +26,7 @@ def leaf? : List String → IO (Option Leaf)
   | ["nat", n] => return some (.nat (← nat! n))
   | ["big", i] => return some (.natBig (← nat! i))
   | ["str", s] => return some (.str (← nat! s))
+  | ["bytes", s] => return some (.bytes (← nat! s))
   | _ => return none
 
 def leaf! (ws : List String) : IO Leaf := do

@@ -763,6 +763,10 @@ fn encode_exprs(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
                 tags.push(11);
                 strs.push(k.0);
             }
+            ExprView::Bytes(k) => {
+                tags.push(14);
+                strs.push(k.0);
+            }
             ExprView::MData(m, e) => {
                 tags.push(12);
                 mdata.push(m.0);
@@ -1051,7 +1055,7 @@ fn check_expr_refs(v: &ExprView, i: usize, counts: [usize; 6]) -> Result<()> {
             e(b)
         }
         ExprView::Nat(NatValue::Big(k)) => check(k.0, nats, "expr", i),
-        ExprView::Str(k) => check(k.0, strs, "expr", i),
+        ExprView::Str(k) | ExprView::Bytes(k) => check(k.0, strs, "expr", i),
         ExprView::MData(m, x) => {
             check(m.0, mdatas, "expr", i)?;
             e(x)
@@ -1550,6 +1554,7 @@ impl<'s> ExprCursor<'s> {
             9 => ExprView::Nat(NatValue::Small(self.scal.var()?)),
             10 => ExprView::Nat(NatValue::Big(NatId(self.nat.next()?))),
             11 => ExprView::Str(StrId(self.strs.next()?)),
+            14 => ExprView::Bytes(StrId(self.strs.next()?)),
             12 => {
                 let m = MDataId(self.mdata.next()?);
                 ExprView::MData(m, kid()?)

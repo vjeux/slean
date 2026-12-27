@@ -14,6 +14,9 @@
 //!   and `inductive M | w : TT M → M | t : Array (TT M) → M`, whose nested occurrence
 //!   `Array (TT M)` the block checker meets twice: written in `M.t`, and made when it
 //!   instantiates `TT.append` for the auxiliary type of `TT M`.
+//! - `nested-by-binder-names.ndjson`: `inductive T2 : Type | mk (a : List (∀ _x : Nat, T2)) (b : List (∀ _y : Nat, T2))` as Lean v4.38.0-rc1
+//!   makes it, with a term for each of the two arguments' types. (`leanexport` writes one for both, and Lean refuses that file: the
+//!   recursor is made for two nested types.) `nested-by-binder-infos.ndjson`: the same with `∀ {_x : Nat}, T3` as the second one.
 //! - `nested-after-a-later-block.ndjson`: `inductive G.H.L (α : Type u) | nil | cons (a : α) (t :
 //!   L α)`, `inductive G.H.Q (α : Type u) | some (a : α)`, the nested `inductive C.D.T | leaf |
 //!   node (xs : G.H.L (G.H.Q T))` and `inductive G.H.Uses : Prop | mk (h : C.D.T.node L.nil =
@@ -167,7 +170,6 @@ fn an_export_s_block_is_what_its_constructors_make() {
     }
     for (from, to) in [
         is_rec,
-        ("\"isReflexive\":false", "\"isReflexive\":true"),
         (
             "\"numIndices\":0,\"numNested\":0",
             "\"numIndices\":1,\"numNested\":0",
@@ -177,6 +179,66 @@ fn an_export_s_block_is_what_its_constructors_make() {
     ] {
         let (failure, msg) = says(before, &[(from, to)]);
         assert_eq!(failure, Failure::Malformed, "{to}: {msg}");
+    }
+}
+
+/// spec 014 FR9: two nested occurrences are one auxiliary type if they're equal with their binders' names and infos, and two else
+/// (`elim_nested_inductive_fn`, v4.38.0): the export's recursors are made that way. Stock Lean v4.38.0-rc1's `leanchecker` accepts both files.
+#[test]
+fn nested_occurrences_are_told_apart_by_their_binders() {
+    let data = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    for file in [
+        "nested-by-binder-names.ndjson",
+        "nested-by-binder-infos.ndjson",
+    ] {
+        for threads in [1, 4] {
+            // (as `slean-kcheck` reads it)
+            let run = slean_kernel::kcheck::Run {
+                threads,
+                ..Default::default()
+            };
+            let file = slean_olean::ndjson::ExportFile::open(&data.join(file)).expect(file);
+            let ex = slean_kernel::kcheck::read_export(&file, &run).expect("read the export");
+            let checked = slean_kernel::kcheck::check_export(&ex, &run, None);
+            assert!(checked.is_ok(), "{checked:?}");
+        }
+    }
+}
+
+/// spec 014 FR9: an inductive type's flags are checked, each in Lean's words (stock Lean v4.38.0-rc1's `leanchecker` says each line here).
+#[test]
+fn an_export_s_flags_are_checked() {
+    for (flag, was, msg) in [
+        (
+            "isImpredicative",
+            false,
+            "inductive datatype marked as impredicative must always live in Prop",
+        ),
+        (
+            "isK",
+            false,
+            "type is incorrectly marked as K-like: It doesn't always live in Prop",
+        ),
+        (
+            "hasProjections",
+            false,
+            "type cannot have projections: it doesn't have exactly one constructor",
+        ),
+        ("hasEta", false, "type cannot have eta with no projections"),
+        (
+            "hasLargeElim",
+            true,
+            "the export's recursor 'T.rec' is not the one the kernel makes",
+        ),
+    ] {
+        let of = |is: bool| format!("\"{flag}\":{is}");
+        let (before, block) = NAMES_A_FIELD.trim_end().rsplit_once('\n').expect("lines");
+        assert_eq!(block.matches(&of(was)).count(), 1, "{flag}");
+        let text = format!("{before}\n{}\n", block.replace(&of(was), &of(!was)));
+        for threads in [1, 4] {
+            let e = check(&text, threads).expect_err(flag).error;
+            assert_eq!((e.failure(), e.to_string()), (Failure::Reject, msg.into()));
+        }
     }
 }
 

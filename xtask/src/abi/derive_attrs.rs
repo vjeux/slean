@@ -2154,7 +2154,7 @@ impl TypeDb {
             num_params,
             num_indices,
             num_nested,
-            is_reflexive,
+            all,
             ..
         })) = self.db.constant(i)
         else {
@@ -2163,10 +2163,24 @@ impl TypeDb {
         if !cv.level_params.is_empty() || num_params != 0 || num_indices != 0 {
             return true;
         }
+        let t = self.db.terms();
+        // `isReflexive` (Lean/Meta/RecursorInfo.lean, v4.38.0; the kernel says it no more): a constructor's field is a function that names the block.
+        let is_reflexive = ind.ctors.iter().any(|ctor| {
+            let Some(rec) = self.record(ctor) else {
+                return true;
+            };
+            let mut e = ExprId(self.db.consts()[rec as usize].ty);
+            while let ExprView::Pi(_, dom, body, _) = t.expr_view(e) {
+                if matches!(t.expr_view(dom), ExprView::Pi(..)) && names_one_of(t, dom, &all) {
+                    return true;
+                }
+                e = body;
+            }
+            false
+        });
         if num_nested > 0 || is_reflexive {
             return true;
         }
-        let t = self.db.terms();
         for ctor in &ind.ctors {
             let Some(short) = ctor.strip_prefix(&format!("{}.", ind.name)) else {
                 continue;
@@ -2509,4 +2523,16 @@ fn split_reprs(
         .unzip();
     via.insert(path.to_string(), v);
     native.insert(path.to_string(), n);
+}
+/// Whether the term `e` names one of the constants `names`.
+fn names_one_of(t: &impl slean_term::Terms, e: ExprId, names: &[slean_term::NameId]) -> bool {
+    let (mut todo, mut seen) = (vec![e], std::collections::HashSet::new());
+    while let Some(e) = todo.pop() {
+        let view = t.expr_view(e);
+        if matches!(view, ExprView::Const(c, _) if names.contains(&c)) {
+            return true;
+        }
+        todo.extend((view.subterms().into_iter().flatten()).filter(|&part| seen.insert(part)));
+    }
+    false
 }

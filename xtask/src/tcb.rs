@@ -876,7 +876,7 @@ pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
                 counts[0], counts[1]
             ));
         }
-        // spec 014 FR81, FR109: each declaration again, alone and with everything kept that Lean's kernel keeps.
+        // spec 014 FR81: each declaration again, alone.
         if library != "Mathlib" {
             let n = accepted(
                 Command::new(&kcheck)
@@ -885,8 +885,8 @@ pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
                     .env("SLEAN_DEBUG", "recheck"),
                 limit,
             )
-            .map_err(|e| format!("stock Lean's {library}, both ways: {e}"))?;
-            println!("stock Lean's {library}: {n} declarations come to the same both ways");
+            .map_err(|e| format!("stock Lean's {library}, each declaration again: {e}"))?;
+            println!("stock Lean's {library}: {n} declarations come to the same alone");
         }
         checked.push(format!("{library} ({} declarations)", counts[0]));
     }

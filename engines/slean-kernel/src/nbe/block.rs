@@ -459,6 +459,29 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.declared.push(Rc::new(info));
     }
 
+    /// `f`, with these constants declared for it alone (Lean's `flet<environment>`).
+    pub(crate) fn with_declared(
+        &mut self,
+        infos: Vec<ConstantInfo>,
+        f: impl FnOnce(&mut Self) -> R<()>,
+    ) -> R<()> {
+        let n = infos.len();
+        for info in infos {
+            self.declare(info);
+        }
+        f(self)?;
+        for _ in 0..n {
+            let (name, old) = self.shadowed.pop().expect("declared above");
+            match old {
+                Some(c) => self.vk.own_consts.insert(name, c),
+                None => self.vk.own_consts.remove(&name),
+            };
+            self.vk.block_defs.pop();
+            self.declared.pop();
+        }
+        Ok(())
+    }
+
     pub(crate) fn take_declared(&mut self) -> FxHashMap<NameId, Rc<ConstantInfo>> {
         let mut out = FxHashMap::default();
         for c in std::mem::take(&mut self.declared) {

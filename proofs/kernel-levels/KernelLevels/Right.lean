@@ -4,6 +4,7 @@ import KernelLevels.Geq
 What the kernel says of universe levels is right for every one of them:
 
 - `normalize_right`: `normalize` keeps the universe that a level is, whatever its parameters and metavariables stand for;
+- `form_right` (`Canonical.lean`): a level's canonical form is the universe that the level is;
 - `levelEquiv_right`: where `level_equiv` says yes, the two are the same universe;
 - `levelGeq_right`: where `level_geq` says yes, the first is at least the second;
 - `isNotZero_right`, `normalizesToZero_right` (`Value.lean`): where these say yes, the level is never 0, or always;
@@ -98,13 +99,14 @@ decreasing_by
 /-- Where `level_equiv` says yes, the two are the same universe. -/
 theorem levelEquiv_right {a b : Level} (h : levelEquiv a b = true) : a.eval ρ = b.eval ρ := by
   simp only [levelEquiv, Bool.or_eq_true, beq_iff_eq] at h
-  rcases h with rfl | h
+  rcases h with rfl | h | h
   · rfl
   · rw [← normalize_right ρ a, h, normalize_right]
+  · have := same_right ρ h; simpa only [form_right, normalize_right] using this
 
 /-- It says the same of the two the other way round. -/
 theorem levelEquiv_symm (a b : Level) : levelEquiv a b = levelEquiv b a := by
-  simp only [levelEquiv, Bool.beq_comm (a := a), Bool.beq_comm (a := normalize a)]
+  simp only [levelEquiv, Bool.beq_comm (a := a), Bool.beq_comm (a := normalize a), same_symm (form (normalize a))]
 
 theorem imax_le_max (a b : Level) : (Level.imax a b).eval ρ ≤ max (a.eval ρ) (b.eval ρ) := by simp only [Level.eval]; split <;> omega
 
@@ -157,8 +159,10 @@ theorem levelGeqCore_right (a b : Level) (h : levelGeqCore a b = true) : b.eval 
 
 /-- Where `level_geq` says yes, the first is at least the second. -/
 theorem levelGeq_right {a b : Level} (h : levelGeq a b = true) : b.eval ρ ≤ a.eval ρ := by
-  have := levelGeqCore_right ρ _ _ h
-  simpa only [normalize_right] using this
+  simp only [levelGeq, Bool.or_eq_true] at h
+  rcases h with h | h
+  · have := levelGeqCore_right ρ _ _ h; simpa only [normalize_right] using this
+  · have := atMost_right ρ (good_form _) h; simpa only [form_right, normalize_right] using this
 
 /-- What the parameters `ps` stand for once `ls` are in their place. -/
 def Values.withParams (ρ : Values) (ps : List Nat) (ls : List Level) : Values where
@@ -278,6 +282,7 @@ end KernelLevels
 #print axioms KernelLevels.normalize_right
 #print axioms KernelLevels.isNotZero_right
 #print axioms KernelLevels.normalizesToZero_right
+#print axioms KernelLevels.form_right
 #print axioms KernelLevels.levelEquiv_right
 #print axioms KernelLevels.levelGeq_right
 #print axioms KernelLevels.instantiateLevel_right

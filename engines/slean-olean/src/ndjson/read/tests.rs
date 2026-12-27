@@ -631,10 +631,11 @@ const EVERY_KIND: &str = r#"{"meta":{}}
 {"thm":{"all":[3],"levelParams":[4],"name":3,"type":0,"value":7}}
 {"opaque":{"all":[1],"isUnsafe":false,"levelParams":[2,4],"name":4,"type":0,"value":8}}
 {"quot":{"kind":"lift","levelParams":[4],"name":1,"type":9}}
-{"inductive":{"ctors":[{"cidx":0,"induct":1,"isUnsafe":false,"levelParams":[4],"name":2,"numFields":0,"numParams":0,"type":1}],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[4],"name":3,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":2,"nfields":0,"rhs":4}],"type":5}],"types":[{"all":[1],"ctors":[2],"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[4],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
+{"inductive":{"ctors":[{"cidx":0,"induct":1,"isUnsafe":false,"levelParams":[4],"name":2,"numFields":0,"numParams":0,"type":1}],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[4],"name":3,"numIndices":0,"numMinors":1,"numMotives":1,"numParams":0,"rules":[{"ctor":2,"nfields":0,"rhs":4}],"type":5}],"types":[{"all":[1],"ctors":[2],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":false,"isRec":false,"isUnsafe":false,"levelParams":[4],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
 {"in":5,"str":{"pre":0,"str":"later"}}
 {"il":5,"succ":4}
 {"ie":12,"sort":5}
+{"byteArrayVal":"00ff","ie":13}
 "#;
 
 /// Each id in the lines of `text`: its line, what it stands for (0: a name, 1: a level, 2: an
@@ -880,7 +881,7 @@ fn an_id_defined_twice_is_refused() {
     for (what, first) in [("name", 0), ("level", 0), ("expression", 0)]
         .into_iter()
         .chain([("name", 3), ("level", 2), ("expression", 5)])
-        .chain([("name", 5), ("level", 5), ("expression", 12)])
+        .chain([("name", 5), ("level", 5), ("expression", 13)])
     {
         let again = match what {
             "name" => format!(r#"{{"in":{first},"str":{{"pre":0,"str":"again"}}}}"#),
@@ -1201,26 +1202,65 @@ const LFALSE_438: &str = r#"{"in":1,"str":{"pre":0,"str":"LFalse"}}
 {"app":{"arg":5,"fn":4},"ie":6}
 {"forallE":{"binderInfo":"default","body":6,"name":5,"type":1},"ie":7}
 {"forallE":{"binderInfo":"default","body":7,"name":4,"type":3},"ie":8}
-{"inductive":{"ctors":[],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[3],"name":2,"numIndices":0,"numMinors":0,"numMotives":1,"numParams":0,"rules":[],"type":8}],"types":[{"all":[1],"ctors":[],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":false,"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
+{"inductive":{"ctors":[],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[3],"name":2,"numIndices":0,"numMinors":0,"numMotives":1,"numParams":0,"rules":[],"type":8}],"types":[{"all":[1],"ctors":[],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":false,"isRec":false,"isUnsafe":false,"levelParams":[],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
 "#;
 
-/// spec 014 FR27: an export of Lean 4.38 (its inductive types with the five flags, or with some of
-/// them) is refused, with the line, on any number of threads: slean checks Lean v4.36.0's kernel's
-/// declarations alone (spec 036 DEC-4).
+/// spec 014 FR27: an inductive type without one of Lean 4.38's flags is refused, with the line, on any number of threads: the kernel goes by
+/// them. One with none of them, in a file of an older format, is no wrong one: the error says so.
 #[test]
-fn lean_4_38s_inductive_flags_are_refused() {
-    let partial = LFALSE_438.replace("\"isK\":false,", "");
-    let line = LFALSE_438.lines().count() as u64;
-    for text in [LFALSE_438, &partial] {
-        for threads in [1, 3] {
-            let Err(err) = read_bytes(text.as_bytes(), threads) else {
-                panic!("an export with Lean 4.38's flags read");
-            };
-            assert_eq!(err.line, Some(line), "{err:?}");
-            assert!(err.to_string().contains("Lean 4.38"), "{err}");
+fn an_inductive_type_without_its_flags_is_refused() {
+    let line = LFALSE_438.lines().count() as u64 + 1;
+    let meta = |format: &str, lean: &str| {
+        let version = |v: &str| format!("{{\"version\":\"{v}\"}}");
+        let (format, lean) = (version(format), version(lean));
+        format!("{{\"meta\":{{\"format\":{format},\"lean\":{lean}}}}}\n")
+    };
+    let (new, old) = (meta("3.2.0", "4.38.0-rc1"), meta("3.1.0", "4.37.0"));
+    let without = |text: &str, flag: &str| {
+        let less = ["false", "true"].map(|is| text.replace(&format!("\"{flag}\":{is},"), ""));
+        less.into_iter().find(|t| t != text).expect("the flag")
+    };
+    let all = slean_term::decl::InductiveFlags::NAMES;
+    let none = (all.iter()).fold(LFALSE_438.to_string(), |text, flag| without(&text, flag));
+    for threads in [1, 3] {
+        let read = |meta: &str, text: &str| read_bytes(format!("{meta}{text}").as_bytes(), threads);
+        let refused = |meta: &str, text: &str| {
+            let e = read(meta, text).err().expect("a flag is missing");
+            assert_eq!(e.line, Some(line), "{e:?}");
+            (e.older.is_some(), e.to_string())
+        };
+        assert!(read(&new, LFALSE_438).is_ok());
+        for (meta, is_older) in [(&new, false), (&old, true)] {
+            for flag in all {
+                let (older, says) = refused(meta, &without(LFALSE_438, flag));
+                assert!(!older && says.contains(flag), "{says}");
+            }
+            let (older, says) = refused(meta, &none);
+            assert!(
+                older == is_older && says.contains("Lean 4.38's flags"),
+                "{says}"
+            );
         }
     }
-    assert!(read_bytes(SMALL.as_bytes(), 2).is_ok());
+}
+
+/// spec 014 FR11: a byte array literal is the bytes that its digits say, two a byte and lowercase, as Lean's exporter writes them; its reader
+/// takes no others.
+#[test]
+fn byte_array_literals_are_read_as_their_bytes() {
+    let of = |digits: &str| {
+        let text = format!("{META}{{\"byteArrayVal\":{digits},\"ie\":0}}\n");
+        let e = read_bytes(text.as_bytes(), 1).ok()?;
+        match e.store.expr_view(ExprId(0)) {
+            ExprView::Bytes(s) => slean_term::bytes_of_hex(e.store.str(s)),
+            _ => None,
+        }
+    };
+    assert_eq!(of("\"\""), Some(vec![]));
+    assert_eq!(of("\"00ff61\""), Some(vec![0, 255, 97]));
+    for wrong in ["\"0\"", "\"0F\"", "\"0g\"", "\" 00\"", "00", "[0,1]"] {
+        assert_eq!(of(wrong), None, "{wrong}");
+    }
 }
 
 /// spec 014 FR55: an export read keeps its binders' names and infos, by its ids or with them turned

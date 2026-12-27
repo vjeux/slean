@@ -12,7 +12,7 @@ use super::Vk;
 use super::value::*;
 use crate::env::Env;
 use crate::error::{
-    Detail, Exception, Failure, KernelError, Kind, Limit, R, Rejection, reject, reject_as,
+    Detail, Exception, Failure, KernelError, Kind, R, Rejection, reject, reject_as,
 };
 
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
@@ -71,7 +71,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eager = false;
     }
 
-    /// Lean's `check_constant_val` (environment.cpp, v4.36.0).
+    /// Lean's `check_constant_val` (environment.cpp, v4.38.0).
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
         self.ensure_const(cv.name)?;
         if self.own_taken.contains(&cv.name) || self.decl(cv.name).is_some() {
@@ -163,9 +163,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.query_rb = Some(super::terms::ReadBack::new(Default::default()));
         }
         let exceptions = std::mem::replace(&mut self.exceptions, true);
-        // One of a block is checked with what was found of those before it, as in Lean, so it isn't made again from nothing: it keeps all.
-        let keeps_all = self.keeps_all;
-        self.keeps_all |= part != Part::Whole;
         let r = self.with_whole_context(Some(c.cval().name), |k| {
             // One that starts from nothing finds first what those before it had left: Lean has one `type_checker` for all of them.
             if k.epoch != block.known_in {
@@ -174,7 +171,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             k.check_constant_inner(c, part)
         });
-        self.keeps_all = keeps_all;
         if own_rb {
             self.query_rb = None;
         }
@@ -227,7 +223,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         n: Option<NameId>,
         mut check: impl FnMut(&mut Self) -> R<T>,
     ) -> R<T> {
-        let mut check = |k: &mut Self| k.with_lean_s_depth(&mut check);
         let mut r = check(self);
         #[cfg(test)]
         if self.first_rejects {
@@ -249,27 +244,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.note_reversed(n, &first);
             }
         }
-        r
-    }
-
-    /// What `check` gives, a check from nothing. It's made again, from nothing, and keeps the form of all that Lean's kernel keeps (spec 014 FR109), where
-    /// it comes to the limit of nested calls, since Lean's makes none for a form that it has and this one can have made them again; or to a place
-    /// where what it passed could have come out otherwise by now ([`Vk::with_all_kept`]).
-    pub(super) fn with_lean_s_depth<T>(
-        &mut self,
-        check: &mut impl FnMut(&mut Self) -> R<T>,
-    ) -> R<T> {
-        let taken = (self.steps, self.poll_left, self.poll_interval);
-        let r = check(self);
-        let is_deep = matches!(&r, Err(e) if matches!(**e, KernelError::Stopped(Limit::RecDepth)));
-        if !is_deep || self.keeps_all() {
-            return r;
-        }
-        self.forget_values();
-        (self.steps, self.poll_left, self.poll_interval) = taken;
-        self.keeps_all = true;
-        let r = check(self);
-        self.keeps_all = false;
         r
     }
 
@@ -429,7 +403,7 @@ impl Before<'_> {
 }
 
 /// The checks `add_mutual` makes of a block's definition `d` before its header's (environment.cpp,
-/// v4.36.0), `before` being the definitions before it in the block.
+/// v4.38.0), `before` being the definitions before it in the block.
 fn check_member<T: Terms>(st: &T, before: &[&DefinitionVal], d: &DefinitionVal) -> R<()> {
     let first = before.first().unwrap_or(&d);
     if d.safety != first.safety {
@@ -562,8 +536,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 super::Buffers::small(),
             ));
             b.loading = self.vk.loading;
-            // Its forms are read back, and go into the constants that it makes: with the names that Lean's have ([`Vk::keeps_all`]).
-            b.keeps_all = true;
             b.set_limits(self.limits);
             if let Some(room) = self.stack_room {
                 b.set_stack_room(room);
@@ -826,8 +798,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     ///
     /// Each is checked from an empty state (spec 014 FR85), but for the definitions of a block
     /// (`mutual`), whose types Lean checks with one `type_checker`, none of them visible, and whose
-    /// values, the block added, with a second (`environment::add_mutual`, environment.cpp, v4.36.0,
-    /// lines 235 and 259).
+    /// values, the block added, with a second (`environment::add_mutual`, environment.cpp, v4.38.0,
+    /// lines 240 and 265).
     pub fn check_decoded(
         &mut self,
         mutual: bool,
@@ -999,16 +971,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.vk.share(claim);
     }
 
-    /// From now on this worker's checks keep all that Lean's kernel keeps (spec 014 FR109).
-    pub(super) fn keep_all(&mut self) {
-        self.vk.keeps_all = true;
-    }
-
-    /// What the check that just ended knows. (Nothing where a term is too deep to be read for that.)
-    pub(super) fn knows(&mut self) -> super::both::Knows {
-        self.vk.knows().unwrap_or_default()
-    }
-
     pub(super) fn stats(&self) -> &super::Stats {
         &self.vk.stats
     }
@@ -1165,7 +1127,7 @@ mod tests {
                     num_nested: 0,
                     is_rec: false,
                     is_unsafe: false,
-                    is_reflexive: false,
+                    flags: InductiveFlags::STRUCTURE,
                 }],
                 ctors: vec![ConstructorVal {
                     cval: cval(mk, mk_ty),
@@ -1197,12 +1159,12 @@ mod tests {
         }
     }
 
-    /// spec 014 FR10: a proposition's field that is a proof is read unless a later type names an earlier field that is
-    /// none, however many parameters the proposition has. From 63 on, a mask doesn't say what else those types name.
+    /// spec 014 FR10: a proposition's fields can be projected if it says so (`hasProjections`), and one that holds data can't say so
+    /// (`init_projs_eta`): however many parameters the proposition has. From 63 on, a mask doesn't say what else those types name.
     #[test]
     fn a_proof_is_projected_past_any_number_of_parameters() {
         let sizes = [1, 2, 31, 32, 61, 62, 63, 64, 65, 100, 130];
-        for (params, names_q) in sizes.iter().flat_map(|&n| [(n, false), (n, true)]) {
+        for (params, holds_data) in sizes.iter().flat_map(|&n| [(n, false), (n, true)]) {
             let store = slean_term::Store::new();
             let (decl, projs) = {
                 let mut b = store.builder();
@@ -1220,9 +1182,15 @@ mod tests {
                 // S : Prop -> ... -> Prop
                 let bi = BinderInfo::Default;
                 let s_ty = (0..params).fold(prop, |e, _| b.mk_pi(x, prop, e, bi));
-                // S.mk : (p ... : Prop) -> (q : Prop) -> (h : p) -> (k : q, or p) -> S p ...
-                let k_ty = b.mk_bvar(if names_q { 1 } else { params + 1 });
-                let types = [k_ty, b.mk_bvar(params), prop];
+                // S.mk : (p ... : Prop) -> (q : Prop, or p) -> (h : p) -> (k : q, or p) -> S p ...
+                let (q_ty, k_ty, flags) = match holds_data {
+                    true => (prop, b.mk_bvar(1), InductiveFlags::IMPREDICATIVE),
+                    false => {
+                        let p = [params - 1, params + 1].map(|i| b.mk_bvar(i));
+                        (p[0], p[1], InductiveFlags::STRUCTURE)
+                    }
+                };
+                let types = [k_ty, b.mk_bvar(params), q_ty];
                 let types = types.into_iter().chain((0..params).map(|_| prop));
                 let made = of_params(&mut b, 3);
                 let mk_ty = types.fold(made, |e, ty| b.mk_pi(x, ty, e, bi));
@@ -1241,7 +1209,7 @@ mod tests {
                         num_nested: 0,
                         is_rec: false,
                         is_unsafe: false,
-                        is_reflexive: false,
+                        flags,
                     }],
                     ctors: vec![ConstructorVal {
                         cval: cval(mk, mk_ty),
@@ -1276,8 +1244,21 @@ mod tests {
                 })
                 .is_ok()
             });
-            let proofs = !names_q;
-            assert_eq!(is_read, [false, proofs, proofs], "{params} parameters");
+            assert_eq!(is_read, [!holds_data; 3], "{params} parameters");
+            // One with data that says it can is refused; as it stands only its recursor is amiss, which isn't there.
+            let mut otherwise = decls.clone();
+            if let [ExportDecl::Inductive { types, .. }] = &mut otherwise[..] {
+                types[0].flags = InductiveFlags::STRUCTURE;
+            }
+            let [as_it_stands, otherwise] = [&decls, &otherwise].map(|d| {
+                let refused = w.check(d, 0).expect_err("no recursor");
+                refused.to_string()
+            });
+            assert_eq!(
+                as_it_stands == otherwise,
+                !holds_data,
+                "{as_it_stands}, {otherwise}"
+            );
         }
     }
 
@@ -1483,11 +1464,13 @@ mod tests {
                     name: a,
                     ty: first,
                     ctors: Vec::new(),
+                    flags: InductiveFlags::DATA,
                 },
                 IndType {
                     name: b_name,
                     ty: second,
                     ctors: Vec::new(),
+                    flags: InductiveFlags::DATA,
                 },
             ],
             is_unsafe: false,
@@ -1608,7 +1591,7 @@ mod tests {
                 num_nested: 0,
                 is_rec: false,
                 is_unsafe: false,
-                is_reflexive: false,
+                flags: InductiveFlags::DATA,
             };
             let ctor_vals: Vec<ConstructorVal> = (0..N)
                 .map(|j| ConstructorVal {
@@ -1802,7 +1785,9 @@ mod tests {
     /// must be rejected).
     #[test]
     fn a_partially_applied_constructor_is_eta_expanded() {
-        use slean_term::decl::{AxiomVal, ConstantVal, ConstructorVal, InductiveVal};
+        use slean_term::decl::{
+            AxiomVal, ConstantVal, ConstructorVal, InductiveFlags, InductiveVal,
+        };
         let store = slean_term::Store::new();
         let (decls, lhs, x, f, box_mk) = {
             let mut b = store.builder();
@@ -1845,7 +1830,7 @@ mod tests {
                 level_params: vec![],
                 ty,
             };
-            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
+            let ind = |name, ty, ctors: Vec<NameId>, flags| InductiveVal {
                 cval: cval(name, ty),
                 num_params: 0,
                 num_indices: 0,
@@ -1854,7 +1839,7 @@ mod tests {
                 num_nested: 0,
                 is_rec: false,
                 is_unsafe: false,
-                is_reflexive: false,
+                flags,
             };
             let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
                 cval: cval(name, ty),
@@ -1877,22 +1862,22 @@ mod tests {
             };
             let decls = vec![
                 block(
-                    vec![ind(t_true, prop, vec![intro])],
+                    vec![ind(t_true, prop, vec![intro], InductiveFlags::TRUE)],
                     vec![ctor(intro, e_true, t_true, 0, 0)],
                 ),
                 block(
-                    vec![ind(t_bool, ty, vec![bfalse, btrue])],
+                    vec![ind(t_bool, ty, vec![bfalse, btrue], InductiveFlags::DATA)],
                     vec![
                         ctor(bfalse, e_bool, t_bool, 0, 0),
                         ctor(btrue, e_bool, t_bool, 1, 0),
                     ],
                 ),
                 block(
-                    vec![ind(t_t, ty, vec![mk])],
+                    vec![ind(t_t, ty, vec![mk], InductiveFlags::STRUCTURE)],
                     vec![ctor(mk, mk_ty, t_t, 0, 2)],
                 ),
                 block(
-                    vec![ind(t_box, ty, vec![bmk])],
+                    vec![ind(t_box, ty, vec![bmk], InductiveFlags::STRUCTURE)],
                     vec![ctor(bmk, bool_box, t_box, 0, 1)],
                 ),
                 axiom(nx, true_t),
@@ -1931,7 +1916,8 @@ mod tests {
     #[test]
     fn a_proof_major_of_a_large_eliminating_structure_is_eta_expanded() {
         use slean_term::decl::{
-            AxiomVal, ConstantVal, ConstructorVal, InductiveVal, RecursorRule, RecursorVal,
+            AxiomVal, ConstantVal, ConstructorVal, InductiveFlags, InductiveVal, RecursorRule,
+            RecursorVal,
         };
         let store = slean_term::Store::new();
         let (decls, lhs, rhs) = {
@@ -1996,7 +1982,7 @@ mod tests {
                 level_params,
                 ty,
             };
-            let ind = |name, ty, ctors: Vec<NameId>| InductiveVal {
+            let ind = |name, ty, ctors: Vec<NameId>, flags| InductiveVal {
                 cval: cval(name, vec![], ty),
                 num_params: 0,
                 num_indices: 0,
@@ -2005,7 +1991,7 @@ mod tests {
                 num_nested: 0,
                 is_rec: false,
                 is_unsafe: false,
-                is_reflexive: false,
+                flags,
             };
             let ctor = |name, ty, induct, cidx, num_fields| ConstructorVal {
                 cval: cval(name, vec![], ty),
@@ -2017,12 +2003,12 @@ mod tests {
             };
             let decls = vec![
                 ExportDecl::Inductive {
-                    types: vec![ind(t_true, prop, vec![intro])],
+                    types: vec![ind(t_true, prop, vec![intro], InductiveFlags::TRUE)],
                     ctors: vec![ctor(intro, e_true, t_true, 0, 0)],
                     recs: vec![],
                 },
                 ExportDecl::Inductive {
-                    types: vec![ind(t_bool, ty, vec![bfalse, btrue])],
+                    types: vec![ind(t_bool, ty, vec![bfalse, btrue], InductiveFlags::DATA)],
                     ctors: vec![
                         ctor(bfalse, e_bool, t_bool, 0, 0),
                         ctor(btrue, e_bool, t_bool, 1, 0),
@@ -2030,7 +2016,7 @@ mod tests {
                     recs: vec![],
                 },
                 ExportDecl::Inductive {
-                    types: vec![ind(t_p, prop, vec![pmk])],
+                    types: vec![ind(t_p, prop, vec![pmk], InductiveFlags::STRUCTURE)],
                     ctors: vec![ctor(pmk, mk_ty, t_p, 0, 1)],
                     recs: vec![RecursorVal {
                         cval: cval(prec, vec![nu], rec_ty),
@@ -2117,7 +2103,7 @@ mod tests {
                 num_nested: 0,
                 is_rec: false,
                 is_unsafe: false,
-                is_reflexive: false,
+                flags: InductiveFlags::TRUE,
             };
             let decls = vec![
                 ExportDecl::Inductive {
@@ -2220,7 +2206,7 @@ mod tests {
                         num_nested: 0,
                         is_rec: false,
                         is_unsafe: false,
-                        is_reflexive: false,
+                        flags: InductiveFlags::TRUE,
                     }],
                     ctors: vec![ConstructorVal {
                         cval: cval(intro, e_true),

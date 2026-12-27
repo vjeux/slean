@@ -1,7 +1,7 @@
 //! The quotient package (spec 014 FR9): its constants, as `addDecl` gives them (`add_quot`) and as
 //! an export states them (`check_quot`), on the block checker ([`super::block::BlockTc`]).
 //!
-//! Ported from Lean 4's `src/kernel/quot.cpp` (v4.37.0).
+//! Ported from Lean 4's `src/kernel/quot.cpp` (v4.38.0).
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -96,9 +96,12 @@ fn quot_type<const FLAT: bool, L: crate::loader::EnvLoader>(
     };
     let ty = match k {
         QuotKind::Type => {
-            // {α : Sort u} → (r : α → α → Prop) → Sort u
+            // {α : Sort u} → (r : α → α → Prop) → Sort (max 1 u)
             let r = rel_ty(st, 0);
-            let body = st.mk_pi(n.r_, r, sort_u, BinderInfo::Default);
+            let one = st.mk_succ(LevelId::ZERO);
+            let l = st.mk_max(one, u);
+            let sort = st.mk_sort(l);
+            let body = st.mk_pi(n.r_, r, sort, BinderInfo::Default);
             st.mk_pi(n.alpha, sort_u, body, BinderInfo::Implicit)
         }
         QuotKind::Ctor => {

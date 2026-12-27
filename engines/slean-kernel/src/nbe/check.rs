@@ -3,7 +3,7 @@
 //! stays), so checking the value checks the term, and two equal values check alike: a value's
 //! check is kept in its memo (`Memo::checked`), for every route of the session that meets it.
 //! Follows Lean 4's `infer_type_core` in check mode (lean4 `src/kernel/type_checker.cpp`,
-//! v4.36.0).
+//! v4.38.0).
 
 use slean_term::*;
 
@@ -126,13 +126,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Nat => {
                 self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
-                self.lit_type(true, false)
+                self.lit_type(self.names.nat)
             }
             Tag::NatBig => {
                 self.check_nat_size(crate::limits::nat_bytes(self.big(n.a)))?;
-                self.lit_type(true, false)
+                self.lit_type(self.names.nat)
             }
-            Tag::Str => self.lit_type(false, false),
+            Tag::Str => self.lit_type(self.names.string),
+            Tag::Bytes => self.lit_type(self.names.byte_array),
             Tag::FVar => self.local_type(v),
             Tag::App => self.check_app_v(v),
             Tag::Lam => self.lambda_type(v, false),

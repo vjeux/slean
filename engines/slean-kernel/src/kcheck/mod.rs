@@ -69,17 +69,15 @@ pub struct Run {
 pub fn read_export(
     file: &slean_olean::ndjson::ExportFile,
     run: &Run,
-) -> Result<slean_olean::ndjson::Export, String> {
+) -> Result<slean_olean::ndjson::Export, slean_olean::ndjson::ExportError> {
     let t0 = std::time::Instant::now();
     let read_opts = slean_olean::ndjson::ReadOptions {
         // The expression index is built while the kernel starts ([`check_export`]).
         defer_index: !run.read_only,
-        // A checker reads no binder name (spec 014 DEC-20).
-        skip_binder_names: true,
+        // Lean 4.38's kernel reads binder names and infos: two nested occurrences are one type if they agree in these, too (spec 014 FR9).
+        skip_binder_names: false,
     };
-    let export = file
-        .read(run.threads.max(1), read_opts)
-        .map_err(|e| e.to_string())?;
+    let export = file.read(run.threads.max(1), read_opts)?;
     if run.stats {
         eprintln!(
             "read {} lines, {} declarations, {} expression ids in {:.2?}",
@@ -157,7 +155,7 @@ pub fn main() -> i32 {
     slean_rt_core::alloc::tune_system_heap(slean_rt_core::alloc::CHECKER_MMAP_THRESHOLD_KIB);
     run().unwrap_or_else(|wrong| {
         eprintln!(
-            "usage: slean-kcheck FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{wrong}"
+            "usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--progress SECS] [--only NAME]... [--read-only] [--digest]\n{wrong}"
         );
         2
     })
@@ -167,7 +165,11 @@ pub fn main() -> i32 {
 fn run() -> Result<i32, String> {
     #[allow(unused_imports)]
     use slean_term::Terms;
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // `slean-kcheck check FILE …`: how the Lean Kernel Arena's entry has called it from the start.
+    if args.first().is_some_and(|a| a == "check") {
+        args.remove(0);
+    }
     // `--olean`: re-verify .olean files.
     if args.iter().any(|a| a == "--olean") {
         return Ok(crate::kcheck::olean_check::main(&args));
@@ -225,11 +227,23 @@ fn run() -> Result<i32, String> {
         slowest,
         progress,
     };
-    let export = slean_olean::ndjson::ExportFile::open(std::path::Path::new(&file));
-    let export = export.map_err(|e| format!("{file}: {e}"));
-    let export = match export.and_then(|file| read_export(&file, &run)) {
+    let export = match slean_olean::ndjson::ExportFile::open(std::path::Path::new(&file)) {
+        Ok(file) => file,
+        Err(e) => {
+            println!("rejected: malformed export: {file}: {e}");
+            return Ok(1);
+        }
+    };
+    let export = match read_export(&export, &run) {
         Ok(e) => e,
         Err(e) => {
+            // spec 014 FR27: Lean 4.38's kernel has no answer for an older format's inductive types.
+            if let Some(format) = &e.older {
+                println!(
+                    "declined: format {format}, of Lean 4.37 or earlier: {e}, which Lean 4.38's kernel goes by (format 3.2.0)"
+                );
+                return Ok(2);
+            }
             println!("rejected: malformed export: {e}");
             return Ok(1);
         }
