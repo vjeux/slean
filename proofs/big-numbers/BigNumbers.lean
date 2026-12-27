@@ -188,6 +188,13 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.values4_right
 #print axioms BigNumbers.toom3_right
 #print axioms BigNumbers.toom4_right
+#print axioms BigNumbers.toom6Steps_right
+#print axioms BigNumbers.horner_right
+#print axioms BigNumbers.evenOdd_right
+#print axioms BigNumbers.values6_right
+#print axioms BigNumbers.toom6Products_right
+#print axioms BigNumbers.recompose6_right
+#print axioms BigNumbers.toom6_right
 #print axioms BigNumbers.mulMag_toom_right
 #print axioms BigNumbers.timesLimb_right
 #print axioms BigNumbers.halves2_right
