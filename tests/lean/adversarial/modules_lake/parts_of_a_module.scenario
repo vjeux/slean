@@ -1,0 +1,95 @@
+Modules that have different parts of one module, built one after the other in one process: the code of all its
+functions (`meta import`), their types alone (`import`), or its private declarations and its own code (`import all`),
+without the code of the module below. Each evaluates the same constants and functions of it by their names. What one of
+them finds, or misses, is no answer for the next (spec 015 FR36). Then the module below says something else, then the
+module itself, whose code is in the same place of its file as before.
+
+--! file Adv/Below.lean
+module
+@[noinline] public def below (n : Nat) : Nat := n + 41
+--! file Adv/Low.lean
+module
+public import Adv.Below
+public def pair : List Nat := [7, 8]
+public meta def metaPair : List Nat := [7, 8, 9]
+public def fromBelow : Nat := below 1
+@[noinline] private def ownPart (n : Nat) : Nat := n * 2
+@[noinline] public def twice (n : Nat) : Nat := ownPart n + 1
+@[noinline] public def calls (n : Nat) : Nat := twice n + below n
+--! file Adv/Look.lean
+module
+public import Lean
+public meta import Lean
+open Lean Elab Command
+public meta unsafe def value (α : Type) [ToString α] (n : Name) (check : Bool) : CommandElabM Unit := do
+  match (← getEnv).evalConst α {} n (checkMeta := check) with
+  | .ok v => logInfo m!"{n} {check}: {toString v}"
+  | .error e => logInfo m!"{n} {check}: error: {e}"
+elab "values" : command => unsafe do
+  for check in [false, true] do
+    value (List Nat) `pair check
+    value (List Nat) `metaPair check
+    value Nat `fromBelow check
+elab "called " f:ident n:num : command => unsafe do
+  match (← getEnv).evalConst (Nat → Nat) {} f.getId (checkMeta := false) with
+  | .ok f' => logInfo m!"{f.getId} {n.getNat}: {f' n.getNat}"
+  | .error e => logInfo m!"{f.getId}: error: {e}"
+--! alone Adv/Look.lean
+--! file Adv/Types.lean
+module
+import Adv.Low
+meta import Adv.Look
+values
+--! file Adv/Codes.lean
+module
+import Adv.Types
+meta import Adv.Low
+meta import Adv.Look
+values
+called twice 20
+called calls 1
+--! file Adv/Own.lean
+module
+import Adv.Codes
+import all Adv.Low
+meta import Adv.Look
+values
+called twice 20
+--! file Adv/TypesAgain.lean
+module
+import Adv.Own
+import Adv.Low
+meta import Adv.Look
+values
+--! file Adv/CodesAgain.lean
+module
+import Adv.TypesAgain
+meta import Adv.Low
+meta import Adv.Look
+values
+called twice 21
+called calls 2
+--! file Adv/OwnAgain.lean
+module
+import Adv.CodesAgain
+import all Adv.Low
+meta import Adv.Look
+values
+called twice 21
+--! file Adv/Old.lean
+import Adv.OwnAgain
+import Adv.Low
+import Adv.Look
+values
+called twice 22
+called calls 3
+--! probe
+import Adv.Old
+values
+called twice 23
+called calls 4
+--! step the module below
+--! edit Adv/Below.lean: n + 41 ==> n + 51
+--! step the module
+--! edit Adv/Low.lean: [7, 8] ==> [7, 6]
+--! edit Adv/Low.lean: n * 2 ==> n * 3
