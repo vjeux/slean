@@ -416,20 +416,28 @@ fn module_name_of(fname: &FilePath, root_dir: Option<&FilePath>) -> Result<Name,
         None => lean_types::externs::init::system::io::current_dir()?,
     };
     let root = lean_types::externs::init::system::io::real_path(root)?;
+    name_under(&fname, &root).ok_or_else(|| {
+        let f = fname.to_string().as_str();
+        let root = with_sep(&root);
+        IoError::user_error(LString::new(&format!(
+            "input file '{f}' must be contained in root directory ({root})"
+        )))
+    })
+}
+/// The directory `root` with a separator at its end.
+fn with_sep(root: &FilePath) -> String {
     let mut root = root.to_string().as_str().to_owned();
     if !root.ends_with(is_sep) {
         root.push(SEP_CHAR);
     }
-    let f = fname.to_string().as_str();
-    if !f.starts_with(&root) {
-        return Err(IoError::user_error(LString::new(&format!(
-            "input file '{f}' must be contained in root directory ({root})"
-        ))));
-    }
-    let suffix = with_extension(&f[root.len()..], "");
-    Ok(suffix
-        .split(is_sep)
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c))))
+    root
+}
+/// The module whose file is `file` under the directory `root`, both real paths; `None`: it's not under it.
+fn name_under(file: &FilePath, root: &FilePath) -> Option<Name> {
+    let suffix = file.to_string().as_str().strip_prefix(&with_sep(root))?;
+    let suffix = with_extension(suffix, "");
+    let parts = suffix.split(is_sep);
+    Some(parts.fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c))))
 }
 /// spec 017 FR46: the real path of the `.olean` path `fname` of a module held natively (no such file,
 /// its directory real), as [`find_all_with_ext`] lists it; `None` for anything else.
@@ -464,6 +472,51 @@ pub fn search_module_name_of_file_name(
         }
     }
     Ok(LOption::none())
+}
+/// The modules in the search path `sp`: [`search_module_name_of_file_name`] of each file that [`find_all_with_ext`] lists for `.olean`, in
+/// its order, by one question about each file and each directory. What's listed is there, and what is no link lies in its directory's real
+/// path by its own name; a module that a pack holds, whose directory may be none, in that of the nearest one above that is
+/// (proofs/RealPaths.lean). Asked one by one, the 2,600 modules of Lean's own library in one pack were 330,000 questions.
+pub fn modules_in(sp: &List<FilePath>) -> Result<Vec<Name>, IoError> {
+    use lean_types::externs::init::system::io::real_path;
+    use std::collections::HashMap;
+    use std::path::{Path, PathBuf};
+    fn real(dir: &Path, asked: &mut HashMap<PathBuf, Option<FilePath>>) -> Option<FilePath> {
+        if let Some(is) = asked.get(dir) {
+            return is.clone();
+        }
+        let here = Some(dir).filter(|d| !d.as_os_str().is_empty());
+        let here = here.unwrap_or(Path::new("."));
+        let is = real_path(fp(&here.to_string_lossy())).ok();
+        let is = is.or_else(|| Some(below(&real(dir.parent()?, asked)?, dir.file_name()?)));
+        asked.insert(dir.to_path_buf(), is.clone());
+        is
+    }
+    fn below(dir: &FilePath, name: &std::ffi::OsStr) -> FilePath {
+        fp(&[&with_sep(dir), &*name.to_string_lossy()].concat())
+    }
+    // (a directory that isn't there has no file)
+    let roots: Vec<FilePath> = sp
+        .iter()
+        .filter_map(|r| real_path(r.clone()).ok())
+        .collect();
+    let mut asked = HashMap::new();
+    let mut modules = Vec::new();
+    for file in find_all_with_ext(sp, LString::new(Part::Olean.ext()))?.iter() {
+        let text = file.to_string();
+        let path = Path::new(text.as_str());
+        // (Lean's own `symlinkMetadata` would look for a pack that has it)
+        let is = crate::env::fs_view::resolve_path(path).symlink_metadata();
+        let is_link = is.is_ok_and(|m| m.is_symlink());
+        let at = match (path.parent(), path.file_name()) {
+            (Some(dir), Some(name)) if !is_link => {
+                real(dir, &mut asked).map(|dir| below(&dir, name))
+            }
+            _ => real_path(file.clone()).ok(),
+        };
+        modules.extend(at.and_then(|at| roots.iter().find_map(|root| name_under(&at, root))));
+    }
+    Ok(modules)
 }
 /// `FilePath.addExtension p ext` on a `FilePath`.
 pub fn file_path_add_extension(p: &FilePath, ext: &str) -> FilePath {

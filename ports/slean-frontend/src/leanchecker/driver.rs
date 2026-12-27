@@ -449,12 +449,7 @@ pub fn check_olean(
     .clone();
     let sp: List<FilePath> = lean_types::externs::init::system::st::r_ref_get_(&sp_ref);
     // (Lean looks through the search path once for each target)
-    let ext = LString::new(slean_base::part::Part::Olean.ext());
-    let mut there = Vec::new();
-    for p in slean_lean::data::util::path::find_all_with_ext(&sp, ext)?.iter() {
-        let m = slean_lean::data::util::path::search_module_name_of_file_name(p.clone(), &sp)?;
-        there.extend(m.get().cloned());
-    }
+    let there = slean_lean::data::util::path::modules_in(&sp)?;
     let target_modules = target_modules(&targets, &there, fresh)
         .map_err(|target| user_error(format!("Could not find any oleans for: {target}")))?;
     if fresh {
