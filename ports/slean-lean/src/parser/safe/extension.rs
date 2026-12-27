@@ -2109,21 +2109,6 @@ pub fn mk_lazy_imported_parser(
     b::mk_parser(info, lazy_imports::lazy_parser_lam_3_pap(p.into_obj()))
 }
 
-/// Whether `closure` is what the thunk of an imported parser runs at its first use ([`mk_lazy_imported_parser`]).
-pub fn is_unused_parser(closure: &Obj) -> bool {
-    static RUNS: crate::sync::OnceLock<usize> = crate::sync::OnceLock::new();
-    let code = |o: &Obj| match lean_obj::graph::node(o) {
-        lean_obj::graph::Node::Closure { fun, .. } => Some(fun),
-        _ => None,
-    };
-    let any = || Obj::boxed(0);
-    let runs = *RUNS.get_or_init(|| {
-        let one = lazy_imports::lazy_parser_lam_0_pap(any(), any(), any(), any(), any());
-        code(one.as_obj()).unwrap_or_default()
-    });
-    code(closure) == Some(runs)
-}
-
 /// The parser a forced lazy parser holds, else its error.
 fn forced(p: &LazyParser) -> Result<&Parser, &LString> {
     use lean_types::init::prelude::ExceptView;

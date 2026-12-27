@@ -372,11 +372,9 @@ fn modify_ext_state(
 ) {
     use lean_obj::Value as _;
     use lean_types::lean::meta::tactic::grind::extension::{Entry, ExtensionState};
-    // The extension may apply `f` on another thread: the captured value is shared.
-    let v = lean_obj::Shared::new(v);
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+    let f = lean_obj::closure::Closure::over(v, 1, move |v, mut args| {
         let s = ExtensionState::from_obj(args.pop().expect("one argument"));
-        with(s, v.get().clone()).into_obj()
+        with(s, v).into_obj()
     });
     let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
         Entry,
