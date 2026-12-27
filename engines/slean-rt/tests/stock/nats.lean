@@ -27,6 +27,10 @@ unsafe def signedUnsafe (n : Nat) : String := if boxed n then toString n else s!
 /-- Such a number with its sign, and `b` for an object, which a sum is here, however small it came out. -/
 @[implemented_by signedUnsafe] opaque signed (n : Nat) : String
 
+unsafe def vectorUnsafe (w n : Nat) : BitVec w := unsafeCast n
+/-- `n` where a number of `w` bits is asked for: one with more bits, or below zero, only `unsafe` code makes. -/
+@[implemented_by vectorUnsafe] opaque vector (w n : Nat) : BitVec w
+
 /-- `n` as an object, however small it is: a sum with one is one. -/
 def asObject (n : Nat) : Nat := below (2 ^ 70) + (2 ^ 70 + n)
 
@@ -42,6 +46,8 @@ def belowZero : IO Unit := do
       IO.println s!"{signed a} shift {s}: left {signed (a <<< s)} right {signed (a >>> s)}"
     for e in [0, 1, 2, 3, 17] do
       IO.println s!"{signed a} ^ {e}: {signed (a ^ e)} powmod {",".intercalate ((numbers ++ values).map fun m => signed (a.powMod e m))}"
+  for a in numbers ++ values do
+    IO.println s!"{signed a} hash {",".intercalate ([0, 1, 5, 63, 64, 65, 70, 127, 128, 129, 200, 320].map fun w => toString (vector w a).hash)}"
 
 /-- `slean_base::random::Random`'s next 64 bits (SplitMix64), and the generator after them. -/
 def random (s : UInt64) : UInt64 × UInt64 :=
