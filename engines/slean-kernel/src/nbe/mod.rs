@@ -826,6 +826,9 @@ fn out_of_numbers<T>() -> R<T> {
 /// take).
 const STEP_BYTES: usize = 256;
 
+/// What a bounded computation declines with once its steps have run out ([`Vk::probe`]).
+const OUT_OF_STEPS: &str = "probe budget exhausted";
+
 /// The number of entry `at` of an array of at most `most`; the process ends from there on.
 #[inline(always)]
 fn number_below(at: usize, most: u32) -> u32 {
@@ -3449,7 +3452,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.budget != u64::MAX {
             if self.budget == 0 {
                 self.budget_hit = true;
-                return decline("probe budget exhausted");
+                return decline(OUT_OF_STEPS);
             }
             self.budget -= 1;
         }
@@ -3457,8 +3460,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Runs `f` with at most `ticks` steps (and no more than an enclosing probe has
-    /// left): `None` when they run out. Everything `f` learnt before that stays true;
-    /// the locals it opened are closed.
+    /// left): `None` when they run out, whatever `f` then gives: it may go by a comparison that was given
+    /// up. Everything `f` learnt before that stays true; the locals it opened are closed.
     fn probe<T>(&mut self, ticks: u64, f: impl FnOnce(&mut Self) -> R<T>) -> R<Option<T>> {
         let outer = self.budget;
         let mine = ticks.min(outer);
@@ -3471,22 +3474,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else {
             outer - used
         };
-        match r {
-            Ok(v) => Ok(Some(v)),
-            Err(e) if self.budget_hit => {
-                while let Some(&fv) = self.lctx.opened().get(depth..).and_then(<[V]>::last) {
-                    self.close(fv);
-                }
-                self.eager = eager;
-                if mine < outer {
-                    self.budget_hit = false;
-                    Ok(None)
-                } else {
-                    Err(e)
-                }
-            }
-            Err(e) => Err(e),
+        if !self.budget_hit {
+            return r.map(Some);
         }
+        while let Some(&fv) = self.lctx.opened().get(depth..).and_then(<[V]>::last) {
+            self.close(fv);
+        }
+        self.eager = eager;
+        if mine < outer {
+            self.budget_hit = false;
+            return Ok(None);
+        }
+        // (the enclosing probe's have run out, too)
+        r.and_then(|_| decline(OUT_OF_STEPS))
     }
 
     /// A short rendering of a value, for messages (`depth` limits nesting).
@@ -4292,6 +4292,45 @@ mod buffers_tests {
         );
         w.reset_session();
         assert_eq!(w.big_bytes, 0);
+    }
+
+    /// spec 014 FR63: a bounded computation whose steps have run out gives nothing, also where it goes on as if nothing had been and says yes. One around it
+    /// has as many less, and gives nothing where its own have run out with them. And what takes no step costs none.
+    #[test]
+    fn a_computation_out_of_steps_gives_nothing_whatever_it_says() {
+        let store = Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let runs_out = |w: &mut Vk<'_>| {
+            w.copies(1 << 30);
+            w.tick().expect_err("no step is left");
+            Ok(true)
+        };
+        let none = (u64::MAX, false);
+        assert_eq!(w.probe(1000, runs_out).expect("no error"), None);
+        assert_eq!((w.budget, w.budget_hit), none);
+        for (inside, left) in [(10, Some(990)), (999, Some(1)), (1000, None), (5000, None)] {
+            let said = w.probe(1000, |w| {
+                let said = w.probe(inside, runs_out);
+                assert_eq!(said.is_err(), left.is_none(), "it's the outer one's to say");
+                assert_eq!(
+                    (w.budget, w.budget_hit),
+                    (left.unwrap_or(0), left.is_none())
+                );
+                Ok(said?.is_none())
+            });
+            let around = left.map(|_| true);
+            assert_eq!(said.expect("no error"), around, "{inside} of 1000");
+            assert_eq!((w.budget, w.budget_hit), none);
+        }
+        for (steps, left) in [(0, 1000), (3, 997)] {
+            let said = w.probe(1000, |w| {
+                (0..steps).try_for_each(|_| w.tick())?;
+                Ok(w.budget)
+            });
+            assert_eq!(said.expect("no error"), Some(left));
+            assert_eq!((w.budget, w.budget_hit), none);
+        }
     }
 
     /// spec 014 FR17: a worker's session is its share of the budget: 2^16 values alone and for two
