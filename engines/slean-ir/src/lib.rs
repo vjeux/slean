@@ -25,6 +25,7 @@ pub mod meant;
 pub(crate) use slean_rt_core::memcheck;
 pub mod name;
 pub mod native;
+pub mod on_values;
 pub mod opt;
 pub mod packobj;
 pub mod parts;

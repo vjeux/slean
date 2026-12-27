@@ -2,7 +2,9 @@
 //! and structures (the operations of `tests/op-bench/*.lean`), each timed in stock Lean's build and in
 //! slean's (spec 004 FR84): compiled (Lean's C by its clang `-O3`, slean's objects from IR); compiled
 //! with `import Lean`, as the tools that work on Lean code are, which slean links against its
-//! `libleanshared` and Lean statically; and run by `lean --run`.
+//! `libleanshared` and Lean statically; and run by `lean --run`. Those of `interpreted.lean`, each a kind of step that an
+//! interpreter takes, are only run so, by slean without its just-in-time compiler: most of what a tactic, a linter or a macro runs is
+//! never compiled.
 //!
 //! The two sides run in turns, each operation keeping its fewest nanoseconds; those that look too slow
 //! are measured again. Both sides MUST compute the same. `perf/op-bench.tsv` lists the
@@ -64,8 +66,8 @@ impl Beside {
     /// the same with either build.)
     fn modes(self) -> &'static [Mode] {
         match self {
-            Beside::Stock => &[Mode::Compiled, Mode::Lean, Mode::Run],
-            Beside::Untrained => &[Mode::Lean, Mode::Run],
+            Beside::Stock => &[Mode::Compiled, Mode::Lean, Mode::Run, Mode::Interpreted],
+            Beside::Untrained => &[Mode::Lean, Mode::Run, Mode::Interpreted],
         }
     }
 
@@ -115,7 +117,12 @@ enum Mode {
     Lean,
     /// By `lean --run`.
     Run,
+    /// The same without slean's just-in-time compiler: the operations of [`INTERPRETED`], and no others.
+    Interpreted,
 }
+
+/// The program whose operations are an interpreter's steps.
+const INTERPRETED: &str = "interpreted";
 
 impl Mode {
     fn name(self) -> &'static str {
@@ -123,6 +130,7 @@ impl Mode {
             Mode::Compiled => "compiled",
             Mode::Lean => "imports Lean",
             Mode::Run => "run",
+            Mode::Interpreted => "interpreted",
         }
     }
 }
@@ -184,7 +192,7 @@ fn parse_list(text: &str) -> Result<BTreeMap<Op, f64>, String> {
             let [mode, name, ratio] = l.split('\t').collect::<Vec<_>>()[..] else {
                 return Err(bad());
             };
-            let mode = [Mode::Compiled, Mode::Lean, Mode::Run]
+            let mode = [Mode::Compiled, Mode::Lean, Mode::Run, Mode::Interpreted]
                 .into_iter()
                 .find(|m| m.name() == mode)
                 .ok_or_else(bad)?;
@@ -250,11 +258,12 @@ fn too_slow(beside: Beside, times: &BTreeMap<Op, Timed>, list: &BTreeMap<Op, f64
         .collect()
 }
 
-/// A program: its file's stem, and its executable by side, without and with `import Lean`. (One that imports Lean itself has no other.)
+/// A program: its file's stem, and its executable by side, without and with `import Lean`. (One that imports Lean itself has no other, and
+/// [`INTERPRETED`] none.)
 struct Program {
     stem: String,
     exes: Option<[PathBuf; 2]>,
-    with_lean: [PathBuf; 2],
+    with_lean: Option<[PathBuf; 2]>,
 }
 
 /// Runs each program once on each side in each mode, all its operations or those in `only`, and keeps
@@ -276,6 +285,9 @@ fn round(
             continue;
         }
         for (k, p) in programs.iter().enumerate() {
+            if (mode == Mode::Interpreted) != (p.stem == INTERPRETED) {
+                continue;
+            }
             for side in slean_oracle::turns::order(builds.len(), at) {
                 let b = &builds[side];
                 let mut cmd = match mode {
@@ -283,10 +295,17 @@ fn round(
                         Some(exes) => users_command(&exes[side]),
                         None => continue,
                     },
-                    Mode::Lean => users_command(&p.with_lean[side]),
-                    Mode::Run => {
+                    Mode::Lean => match &p.with_lean {
+                        Some(exes) => users_command(&exes[side]),
+                        None => continue,
+                    },
+                    Mode::Run | Mode::Interpreted => {
                         let mut c = users_command(b.toolchain.join("bin").join("lean"));
                         c.arg("--run").arg(format!("{}.lean", p.stem));
+                        if mode == Mode::Interpreted {
+                            // (stock Lean has none to turn off)
+                            c.env("SLEAN_JIT", "0");
+                        }
                         c
                     }
                 };
@@ -392,6 +411,9 @@ fn build(
     }
     let mut lakefile = String::from("name = \"opbench\"\n");
     for (s, (_, imports_lean)) in stems.iter().zip(&sources) {
+        if s == INTERPRETED {
+            continue;
+        }
         for s in [s.clone(), with_lean(s)] {
             lakefile.push_str(&format!("\n[[lean_exe]]\nname = \"{s}\"\nroot = \"{s}\"\n"));
             if *imports_lean {
@@ -422,10 +444,11 @@ fn build(
         let exes = |exe: &str| -> Result<[PathBuf; 2], String> {
             Ok([build_exe(&builds[0], exe)?, build_exe(&builds[1], exe)?])
         };
-        let without = beside.modes().contains(&Mode::Compiled) && !imports_lean;
+        let built = stem != INTERPRETED;
+        let without = built && beside.modes().contains(&Mode::Compiled) && !imports_lean;
         programs.push(Program {
             exes: without.then(|| exes(&stem)).transpose()?,
-            with_lean: exes(&with_lean(&stem))?,
+            with_lean: built.then(|| exes(&with_lean(&stem))).transpose()?,
             stem,
         });
     }

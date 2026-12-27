@@ -17,6 +17,7 @@ use crate::abi;
 use crate::decode::DeclSig;
 use crate::field_reads::{Read, Reads};
 use crate::name::{Name, Owner};
+use crate::on_values::OnValues;
 use crate::types::*;
 
 /// A process-wide interned function name.
@@ -1268,6 +1269,8 @@ pub struct Code {
     pub has_boxed: bool,
     /// The boxes that the interpreter makes to call its native code.
     pub boxes: crate::types::Boxes,
+    /// An extern's C function as the interpreter calls it, if this is that function ([`crate::native::of`] says it).
+    pub on_values: Option<OnValues>,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
@@ -1464,6 +1467,7 @@ impl Code {
             is_extern: d.is_extern,
             has_boxed: d.has_boxed,
             boxes: crate::types::Boxes::of(&d.params, &d.ty),
+            on_values: d.on_values,
             body_is_unreachable: d.body_is_unreachable,
             origin,
             number: new_number(),
@@ -1805,7 +1809,13 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
     let has_boxed = crate::types::has_boxed_version(d.params(), d.result_type(), d.ext());
     let boxes = crate::types::Boxes::of(d.params(), d.result_type());
     match d {
-        Decl::Extern { .. } => Ok(Code {
+        Decl::Extern {
+            params: ps,
+            ty,
+            ext,
+            ..
+        } => Ok(Code {
+            on_values: crate::on_values::of(ps, ty, ext),
             name,
             id,
             params,
@@ -1840,6 +1850,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 has_boxed,
                 boxes,
+                on_values: None,
                 body_is_unreachable: unreachable,
                 origin: 0,
                 number: new_number(),

@@ -43,6 +43,7 @@ given! {
     lean_apply_m,
     lean_apply_n,
     lean_array_get_panic,
+    lean_array_push,
     lean_array_set_panic,
     lean_big_int64_to_int,
     lean_big_int_to_nat,
