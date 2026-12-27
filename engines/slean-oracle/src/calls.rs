@@ -918,6 +918,11 @@ pub fn check(
     let list = dir.join(format!("names-{}.txt", key("calls-list", &[])));
     let listed = listed(&stock_program, &list, modules, opts.rerun)?;
     let (names, not_called) = parse_names(&listed, &opts.filter);
+    crate::run::some_are_asked(
+        "function (a module's name is no part of its own)",
+        names.len(),
+        &opts.filter,
+    )?;
 
     let processes = processes(&names, allowed);
     let jobs: Vec<Job<(&str, &[String])>> = opts
@@ -1100,6 +1105,19 @@ mod tests {
             r.line(l);
         }
         r.side
+    }
+
+    /// spec 040 FR42: a text that no function's name holds is an error, and not a run that's right. (Dec 27: `oracle ports` with a module's name
+    /// had compared "0 of the library's 0 functions" 17 times, and each run was right.)
+    #[test]
+    fn a_name_that_no_function_has_is_an_error() {
+        let all = "+ 0\tLean.Elab.Mutual.addPreDefsFromUnary\n";
+        let asked = |filter: &str| {
+            crate::run::some_are_asked("function", parse_names(all, filter).0.len(), filter)
+        };
+        assert_eq!(asked("addPreDefs"), Ok(()));
+        let e = asked("Lean.Elab.PreDefinition.Mutual").unwrap_err();
+        assert!(e.contains("nothing was compared"), "{e}");
     }
 
     /// spec 040 FR105: the same answers are no difference, and a call stock Lean does not answer is

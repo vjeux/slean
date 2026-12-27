@@ -221,6 +221,7 @@ pub fn check(
         .filter(|n| n.ends_with(".lean") && n.contains(&opts.filter) && n != TOO_LARGE)
         .collect();
     names.sort();
+    crate::run::some_are_asked("file of Lean's tests/elab", names.len(), &opts.filter)?;
     let size = |n: &String| tests.join(n).metadata().map_or(0, |m| m.len());
     let job = |item: String| Job {
         cost: size(&item) as f64,
