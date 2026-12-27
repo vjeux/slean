@@ -233,6 +233,131 @@ const QUESTIONS: &[Question] = &[
             In("libc::host_statistics64"),
         ],
     },
+    // What a build does at once, holds and keeps has one design (FR19), not a number here and a table there. (vjeux, Dec 27: "please stop adding these
+    // hacks".) Until each of these has its owner, the list says where it's done today, and that only becomes less. What it can't count is a bare
+    // number (there are over a thousand constants): whether one of them is a limit is the reader's to see.
+    Question {
+        name: "thread",
+        asks: "who starts a thread?",
+        owner: &["engines/slean-base/src/thread.rs"],
+        words: &[
+            In("std::thread::spawn"),
+            In("std::thread::scope"),
+            In("std::thread::Builder"),
+            In("slean_base::thread::spawn"),
+            In("slean_base::thread::scope"),
+            In("slean_base::thread::Builder"),
+            In("crate::thread::spawn"),
+            In("crate::thread::scope"),
+            In("crate::thread::Builder"),
+            In("libc::pthread_create"),
+        ],
+    },
+    Question {
+        name: "process",
+        asks: "who starts a process?",
+        owner: &[],
+        words: &[
+            In("std::process::Command"),
+            In("libc::fork"),
+            In("libc::posix_spawn"),
+            In("libc::execve"),
+            In("libc::execvp"),
+            In("nix::unistd::fork"),
+            In("nix::unistd::execve"),
+        ],
+    },
+    Question {
+        name: "at-once",
+        asks: "how much may be done or held at once?",
+        owner: &[
+            "engines/slean-os",
+            "engines/slean-base/src/mem.rs",
+            "engines/slean-base/src/concurrency.rs",
+        ],
+        words: &[
+            In("std::thread::available_parallelism"),
+            In("slean_base::mem::available"),
+            In("slean_base::mem::total"),
+            In("slean_base::mem::held"),
+            In("slean_base::mem::held_by"),
+            In("slean_base::mem::few_mappings_left"),
+            In("slean_base::mem::most_mappings"),
+            In("crate::mem::available"),
+            In("crate::mem::total"),
+            In("crate::mem::held"),
+            In("crate::mem::held_by"),
+            In("crate::mem::few_mappings_left"),
+            In("crate::mem::most_mappings"),
+            In("slean_base::concurrency::machine_processors"),
+            In("slean_base::concurrency::processors"),
+            In("slean_base::concurrency::budget"),
+            In("slean_base::concurrency::set_budget"),
+            In("slean_base::concurrency::keep_to"),
+            In("slean_base::concurrency::idle"),
+            In("slean_base::concurrency::capacity"),
+            In("slean_base::concurrency::machine_capacity"),
+            In("slean_base::concurrency::capacity_sharing"),
+            In("slean_base::concurrency::machine_capacity_sharing"),
+            In("crate::concurrency::machine_processors"),
+            In("crate::concurrency::processors"),
+            In("crate::concurrency::budget"),
+            In("crate::concurrency::set_budget"),
+            In("crate::concurrency::keep_to"),
+            In("crate::concurrency::idle"),
+            In("crate::concurrency::capacity"),
+            In("crate::concurrency::machine_capacity"),
+            In("crate::concurrency::capacity_sharing"),
+            In("crate::concurrency::machine_capacity_sharing"),
+            In("slean_os::memory"),
+            In("slean_os::held"),
+            In("slean_os::mappings"),
+            In("slean_os::threads_and_most_mappings"),
+            In("slean_os::processors_online"),
+            In("libc::mallopt"),
+            In("libc::malloc_trim"),
+        ],
+    },
+    Question {
+        name: "map",
+        asks: "who maps a file, or opens one that a build wrote?",
+        owner: &[],
+        words: &[
+            In("memmap2"),
+            In("libc::mmap"),
+            In("libc::mmap64"),
+            In("nix::sys::mman::mmap"),
+            In("slean_olean::file::open"),
+            In("slean_olean::file::read_whole_at"),
+        ],
+    },
+    Question {
+        name: "tuning",
+        asks: "which number can be set from outside?",
+        owner: &["engines/slean-base/src/env.rs"],
+        words: &[
+            In("slean_base::tune"),
+            In("slean_base::env::tune"),
+            In("slean_base::env::tune_in"),
+            In("crate::tune"),
+            In("crate::env::tune"),
+        ],
+    },
+    Question {
+        name: "timed-wait",
+        asks: "who waits for a time, and not to be told?",
+        owner: &[],
+        words: &[
+            In("std::thread::sleep"),
+            In("std::thread::park_timeout"),
+            In("libc::nanosleep"),
+            Dot("wait_timeout"),
+            Dot("wait_timeout_while"),
+            Dot("wait_timeout_ms"),
+            Dot("recv_timeout"),
+            Dot("recv_deadline"),
+        ],
+    },
     Question {
         name: "stack",
         asks: "how much stack is left?",
@@ -870,6 +995,17 @@ fn risen(before: (&str, &[String]), now: (&str, &[String])) -> Vec<String> {
     out
 }
 
+/// Who owns what the question `name` asks about, if it's one of those that the one design of threads, memory and built files answers (FR18, 4).
+fn area(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "thread" => "kernel-perf (work that's shared out) or runtime (Lean's tasks)",
+        "timed-wait" => "runtime",
+        "process" | "at-once" | "tuning" => "perf-daemon and runtime",
+        "map" => "olean/db",
+        _ => return None,
+    })
+}
+
 /// What the lists have more of than at `base`. (On the branch for another version its own list starts once, in the push
 /// that brings the check.)
 fn check_lists(root: &Path, base: &str) -> Result<String, String> {
@@ -921,9 +1057,15 @@ fn check_places(root: &Path, tree: &Tree) -> Result<(Vec<String>, usize, usize),
         left += found.len();
         files.insert(*file);
         if found.len() > had {
-            let owner = match question.owner {
-                [] => "it has no owner yet: make one, and let the others call it".to_string(),
-                o => format!("{} answers it: ask there", o.join(", ")),
+            let owner = match (area(question.name), question.owner) {
+                (Some(who), _) => format!(
+                    "one design decides this for all of slean, and no new place does, whatever its numbers. Ask {who}, who own it; what's \
+                     planned is on the page `threads-memory-files`. Don't add it to the list (spec 006 FR18, FR19)"
+                ),
+                (None, []) => {
+                    "it has no owner yet: make one, and let the others call it".to_string()
+                }
+                (None, o) => format!("{} answers it: ask there", o.join(", ")),
             };
             let lines: Vec<String> = found
                 .iter()
