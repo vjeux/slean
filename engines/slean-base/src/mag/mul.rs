@@ -12,7 +12,7 @@
 //!
 //! A product takes its room once: each step works in the result and in scratch that its caller gives.
 
-use super::toom::{LESS, MINUS, combined, exact, sign, toom44, toom44_room};
+use super::toom::{LESS, MINUS, combined, exact, sign, toom42, toom44, toom44_room};
 use super::{add_at, add_to, difference, ntt, sub_from, sum};
 
 /// From this many limbs of the shorter number on, a product is Karatsuba's, and a square.
@@ -22,6 +22,10 @@ const KARATSUBA_SQUARE: usize = 40;
 /// From this many limbs of the shorter number on, a product is Toom and Cook's ([`toom3`]), and a square.
 const TOOM3: usize = 140;
 const TOOM3_SQUARE: usize = 150;
+
+/// From this many limbs of the shorter number on, a product of a number about twice as long, at most two and a half times, is by quarters and halves
+/// ([`toom42`]); a longer one goes by pieces.
+const TOOM42: usize = 80;
 
 /// From this many limbs of the shorter number on, a product is Toom and Cook's in four pieces ([`toom44`]), and a square.
 const TOOM4: usize = 220;
@@ -56,7 +60,7 @@ pub(super) fn add_mul<const W: usize>(r: &mut [u64], a: &[u64], x: &[u64; W]) ->
 
 /// `r = |a - b|` of the length of `r`, that of `a`, for a `b` no longer: whether `a` is below `b`. The order is found from the highest limbs, and then one
 /// difference is taken, in that order.
-fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
+pub(super) fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     let (low, high) = a.split_at(b.len());
     let below = high.iter().all(|&x| x == 0)
         && low
@@ -201,23 +205,25 @@ fn square_rows(r: &mut [u64], a: &[u64]) {
     doubled(r, a);
 }
 
-/// How much scratch [`multiply`] needs for a longer number of `n` limbs: what each step takes, and what
-/// the longest product it makes needs.
+/// How much scratch [`multiply`] needs for numbers of which the longer one has `n` limbs and the shorter at least half of that, or for twice the shorter
+/// one's length: what each step takes, the most of the ways that it may take at that length, and what the longest products that it makes need, which
+/// are Karatsuba's halves.
 fn scratch(mut n: usize) -> usize {
     let mut room = 0;
     while n >= KARATSUBA {
-        // (a square takes Karatsuba's way a little longer than a product: Toom-3's steps take more)
-        if n < TOOM3.min(TOOM3_SQUARE) {
-            n = n.div_ceil(2);
-            room += 2 * n + 1;
-        } else if n < TOOM4.min(TOOM4_SQUARE) {
-            n = n.div_ceil(3) + 1;
-            room += 9 * n;
-        } else {
-            // (Toom-3's of a longer number may take more than Toom-4's)
-            room += toom44_room(n).max(9 * (n.div_ceil(3) + 1));
-            n = n.div_ceil(3) + 1;
+        let mut step = 2 * n.div_ceil(2) + 1;
+        if n >= TOOM3.min(TOOM3_SQUARE) {
+            step = step.max(9 * (n.div_ceil(3) + 1));
         }
+        if n >= TOOM4.min(TOOM4_SQUARE) {
+            step = step.max(toom44_room(n));
+        }
+        if n >= 2 * TOOM42 - 1 {
+            // (`toom42`'s three products, of a quarter of the longer number and one more, which is less than the shorter one, half of `n`)
+            step = step.max(6 * n.div_ceil(2) + 6);
+        }
+        room += step;
+        n = n.div_ceil(2);
     }
     room
 }
@@ -387,6 +393,9 @@ pub(super) fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
     if same && few_squared(r, a) {
         return;
     }
+    if let [y] = *b {
+        return times_limb(r, a, y);
+    }
     if a.len() >= LONG && is_sparse(a, b) {
         return sparse(r, a, b);
     }
@@ -404,6 +413,16 @@ pub(super) fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
     multiply(r, a, b, &mut t);
 }
 
+/// `r = a·y`, for `r` one limb longer than `a` (GMP's `mpn_mul_1`): each limb's product with the high half of the one before.
+fn times_limb(r: &mut [u64], a: &[u64], y: u64) {
+    let (r, top) = r.split_at_mut(a.len());
+    let mut high = 0;
+    for (r, &x) in r.iter_mut().zip(a) {
+        (*r, high) = x.carrying_mul(y, high);
+    }
+    top[0] = high;
+}
+
 /// `r = a·b`, for `r` as long as both together, `a` no shorter than `b`, and [`scratch`] `t`.
 pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     let (n, m) = (a.len(), b.len());
@@ -413,7 +432,11 @@ pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     } else if m < KARATSUBA {
         school(r, a, b);
     } else if m <= n.div_ceil(2) {
-        by_pieces(r, a, b, t);
+        // (a quarter of `a` is then shorter than `b`, which has a top half)
+        match m >= TOOM42 && 2 * n <= 5 * m {
+            true => toom42(r, a, b, t),
+            false => by_pieces(r, a, b, t),
+        }
     } else if m < if same { TOOM3_SQUARE } else { TOOM3 } || m <= 2 * n.div_ceil(3) {
         karatsuba(r, a, b, t);
     } else if m < if same { TOOM4_SQUARE } else { TOOM4 } || m <= 3 * n.div_ceil(4) {
@@ -533,8 +556,16 @@ fn toom3(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     let (_, c4) = high.split_at_mut(2 * k);
     multiply(c0, &a[..k], &b[..k], t);
     multiply(c4, &a[2 * k..], &b[2 * k..], t);
+    interpolate3(r, k, [v1, vm1, v2], below);
+}
+
+/// The coefficients of a product of five, `c0` to `c4`, from its values at 1, −1 and 2 (`2k + 2` limbs each; at −1 its absolute value, `below` it's
+/// below 0), with `c0` and `c4` in their places in `r` (`k` limbs a part); and `r` the product.
+pub(super) fn interpolate3(r: &mut [u64], k: usize, values: [&mut [u64]; 3], below: bool) {
+    let [v1, vm1, v2] = values;
+    let (c0, high) = r.split_at(2 * k);
+    let (_, c4) = high.split_at(2 * k);
     // with c0, …, c4 the coefficients: v1 = c4 + c3 + c2 + c1 + c0, vm1 = ±(c4 − c3 + c2 − c1 + c0), v2 = 16c4 + 8c3 + 4c2 + 2c1 + c0
-    let (c0, c4) = (&*c0, &*c4);
     // v2 = (v2 − W(−1))/3 = 5c4 + 3c3 + c2 + c1; v1 = (v1 − W(−1))/2 = c3 + c1; vm1 = c0 − W(−1) = −c4 + c3 − c2 + c1
     if below {
         add_to(v2, vm1);
@@ -619,6 +650,8 @@ mod tests {
             TOOM4_SQUARE,
             2 * TOOM4,
             3 * TOOM4,
+            2 * TOOM42,
+            5 * TOOM42 / 2,
         ];
         let mut lengths: Vec<usize> = (1..=8).chain([13, 350, 694, 1000]).collect();
         lengths.extend(edges.iter().flat_map(|&n| n - 2..=n + 2));
@@ -632,6 +665,8 @@ mod tests {
                 (2 * n.div_ceil(3)).min(n),
                 n.div_ceil(2) + 1,
                 n.div_ceil(2),
+                (2 * n).div_ceil(5),
+                (2 * n).div_ceil(5) - 1,
                 n.div_ceil(3),
                 1,
             ] {

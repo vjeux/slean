@@ -28,7 +28,8 @@ parameter here, `transform`: they're taken for the products.
 | `isSparse` | `engines/slean-base/src/mag/mul.rs` `is_sparse` | `b95be39b` |
 | `rects`, `triangles`, `restPairs`, `squareFours` | `engines/slean-base/src/mag/mul.rs` `square` | `685cf5b2` |
 | `doubled` | `engines/slean-base/src/mag/mul.rs` `doubled` | `c9543fa3` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `9450e3ad` |
+| `timesRow`, `timesLimb` | `engines/slean-base/src/mag/mul.rs` `times_limb` | `6d8e3bf0` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `a249fe5b` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `5fa5e7b1` |
 | `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `e9b0a59a` |
 -/
@@ -920,11 +921,55 @@ structure Limits where
   toom3Square : Nat
   toom4 : Nat
   toom4Square : Nat
+  toom42 : Nat
   rows : Nat
+
+/-- `times_limb`'s loop: each limb's product with the high half of the one before; the low half is the answer's limb, the high half goes on. -/
+def timesRow (β y : Nat) : (high : Nat) → List Nat → List Nat × Nat
+  | high, [] => ([], high)
+  | high, x :: xs => ((x * y + high) % β :: (timesRow β y ((x * y + high) / β) xs).1, (timesRow β y ((x * y + high) / β) xs).2)
+
+theorem timesRow_right {β y : Nat} (hy : y < β) {xs : List Nat} (hx : Limbs β xs) {high : Nat} (hh : high < β) :
+    value β (timesRow β y high xs).1 + β ^ xs.length * (timesRow β y high xs).2 = value β xs * y + high
+      ∧ (timesRow β y high xs).1.length = xs.length ∧ Limbs β (timesRow β y high xs).1 ∧ (timesRow β y high xs).2 < β := by
+  have hβ : 0 < β := by omega
+  induction xs generalizing high with
+  | nil => exact ⟨by simp [timesRow, value], rfl, .nil, hh⟩
+  | cons x xs ih =>
+    obtain ⟨lx, lxs⟩ := Limbs.cons.1 hx
+    have small : x * y + high < β * β := by
+      have : x * y ≤ (β - 1) * (β - 1) := Nat.mul_le_mul (by omega) (by omega)
+      have : (β - 1) * (β - 1) + (β - 1) < β * β := by
+        rcases β with _ | b
+        · omega
+        · simp only [Nat.add_sub_cancel]; rw [Nat.succ_mul, Nat.mul_succ]; omega
+      omega
+    have hp : (x * y + high) / β < β := by rw [Nat.div_lt_iff_lt_mul hβ]; exact small
+    obtain ⟨v, l, L, t⟩ := ih lxs hp
+    refine ⟨?_, by simp [timesRow, l], Limbs.cons.2 ⟨Nat.mod_lt _ hβ, L⟩, t⟩
+    simp only [timesRow, value, List.length_cons, Nat.pow_succ]
+    have dm := Nat.mod_add_div (x * y + high) β
+    generalize (timesRow β y ((x * y + high) / β) xs).1 = rest at *
+    generalize (timesRow β y ((x * y + high) / β) xs).2 = top at *
+    generalize β ^ xs.length = P at *
+    generalize (x * y + high) % β = lo at *
+    generalize (x * y + high) / β = hi at *
+    grind
+
+/-- `times_limb`: a number times one limb (`timesRow`), and the last high half above it. -/
+def timesLimb (β y : Nat) (xs : List Nat) : List Nat := (timesRow β y 0 xs).1 ++ [(timesRow β y 0 xs).2]
+
+/-- **`times_limb` is the product.** -/
+theorem timesLimb_right {β y : Nat} (hy : y < β) {xs : List Nat} (hx : Limbs β xs) :
+    value β (timesLimb β y xs) = value β xs * y ∧ (timesLimb β y xs).length = xs.length + 1 ∧ Limbs β (timesLimb β y xs) := by
+  obtain ⟨v, l, L, t⟩ := timesRow_right hy hx (by omega : 0 < β)
+  refine ⟨?_, by simp [timesLimb, l], Limbs.append.2 ⟨L, Limbs.cons.2 ⟨t, .nil⟩⟩⟩
+  rw [timesLimb, value_append, l]; simp only [value, Nat.mul_zero, Nat.add_zero] at v ⊢; omega
 
 /-- `product_into` and `mul_mag_into`: the longer number first; the transform where it takes over (`takes`, `transform`), and else
 `write_short_product`: a square of up to twelve limbs by hand, a longer number that is mostly zeros by its other limbs, a shorter one of up to eight limbs
-by hand, the schoolbook below Karatsuba's limit, a square below its own, and else `longer` (`multiply`), given whether both numbers are one. -/
+by hand, a number by one limb (`times_limb`), the schoolbook below Karatsuba's limit, a square below its own, and else `longer` (`multiply`), given
+whether both numbers are one. -/
 def mulMag (w : Nat) (θ : Limits) (takes : List Nat → List Nat → Bool) (transform : List Nat → List Nat → List Nat)
     (longer : Bool → List Nat → List Nat → List Nat) (same : Bool) (xs ys : List Nat) : List Nat :=
   if xs = [] ∨ ys = [] then [] else
@@ -932,6 +977,7 @@ def mulMag (w : Nat) (θ : Limits) (takes : List Nat → List Nat → Bool) (tra
   norm (
     if takes a b then transform a b
     else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
+    else if b.length = 1 ∧ same = false then timesLimb (2 ^ w) (b.headD 0) a
     else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
     else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
     else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
@@ -959,6 +1005,7 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
     have key : ∀ a b : List Nat, (same = true → a = b) → Limbs (2 ^ w) a → Limbs (2 ^ w) b → a ≠ [] → b ≠ [] → b.length ≤ a.length →
         let r := if takes a b then transform a b
           else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
+          else if b.length = 1 ∧ same = false then timesLimb (2 ^ w) (b.headD 0) a
           else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
           else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
           else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
@@ -976,6 +1023,11 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
         obtain rfl := hs c.1
         obtain ⟨v, _, l⟩ := squareHand_right hw ha pa
         exact ⟨v, l⟩
+      split
+      · rename_i c
+        obtain ⟨y, rfl⟩ : ∃ y, b = [y] := match b, c.1 with | [y], _ => ⟨y, rfl⟩
+        obtain ⟨v, _, l⟩ := timesLimb_right (Limbs.cons.1 hb).1 ha
+        exact ⟨by show value (2 ^ w) (timesLimb (2 ^ w) y a) = _; rw [v]; simp [value], l⟩
       split
       · obtain ⟨v, _, l⟩ := sparse_right h1 ha hb pb
         exact ⟨v, l⟩
