@@ -40,21 +40,26 @@ impl<K: Value> TreeSetExt<K> for TreeSet<K> {
     fn is_empty(&self) -> bool {
         is_leaf(self.obj())
     }
+    #[inline]
     fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool {
         get_entry_obj(&cmp, self.obj(), k).is_some()
     }
+    #[inline]
     fn get(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&K> {
         get_entry_obj(&cmp, self.obj(), k).map(|(k, _)| K::cast_ref(k))
     }
+    #[inline]
     fn insert(self, cmp: impl Fn(&K, &K) -> Ordering, k: K) -> Self {
         if get_entry_obj(&cmp, self.obj(), &k).is_some() {
             return self;
         }
         Self::from_obj(insert_obj(&cmp, self.into_obj(), k, Obj::boxed(0)))
     }
+    #[inline]
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self {
         Self::from_obj(erase_obj(&cmp, self.into_obj(), k))
     }
+    #[inline]
     fn foldl<A>(&self, init: A, mut f: impl FnMut(A, &K) -> A) -> A {
         foldl_obj::<K, Obj, A>(self.obj(), init, &mut |acc, k, _| f(acc, k))
     }

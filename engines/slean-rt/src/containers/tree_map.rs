@@ -581,18 +581,23 @@ impl<K: Value, V: Value> TreeMapExt<K, V> for TreeMap<K, V> {
     fn is_empty(&self) -> bool {
         is_leaf(self.obj())
     }
+    #[inline]
     fn get(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<&V> {
         get_entry_obj(&cmp, self.obj(), k).map(|(_, v)| V::cast_ref(v))
     }
+    #[inline]
     fn get_entry(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Option<(&K, &V)> {
         get_entry_obj(&cmp, self.obj(), k).map(|(k, v)| (K::cast_ref(k), V::cast_ref(v)))
     }
+    #[inline]
     fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool {
         get_entry_obj(&cmp, self.obj(), k).is_some()
     }
+    #[inline]
     fn insert(self, cmp: impl Fn(&K, &K) -> Ordering, k: K, v: V) -> Self {
         Self::from_obj(insert_obj(&cmp, self.into_obj(), k, v.into_obj()))
     }
+    #[inline]
     fn insert_with(
         self,
         cmp: impl Fn(&K, &K) -> Ordering,
@@ -604,9 +609,11 @@ impl<K: Value, V: Value> TreeMapExt<K, V> for TreeMap<K, V> {
         insert_aux(&cmp, k.into_obj(), v, &mut t);
         Self::from_obj(t)
     }
+    #[inline]
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self {
         Self::from_obj(erase_obj(&cmp, self.into_obj(), k))
     }
+    #[inline]
     fn foldl<A>(&self, init: A, mut f: impl FnMut(A, &K, &V) -> A) -> A {
         foldl_obj(self.obj(), init, &mut f)
     }

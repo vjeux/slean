@@ -7,7 +7,7 @@ use crate::tactic::elab::tactic::basic::{get_main_goal, get_main_target, replace
 use crate::tactic::elab::tactic::location::{expand_opt_location, with_location};
 use crate::tactic::meta::tactic::util::throw_tactic_ex;
 use crate::tactic::names;
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanStatic, Obj, Value};
@@ -23,10 +23,6 @@ static NAME_DELTA: LeanStatic<Name> = LeanStatic::new();
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_DELTA.set(names::simple("delta"));
-}
-
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
 }
 
 /// `deltaExpand e (declNames.contains ·)`.

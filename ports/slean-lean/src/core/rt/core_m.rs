@@ -76,6 +76,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         self.with_state(|s| s.env().clone())
     }
 
+    #[inline]
     fn with_env_ref<R>(&self, f: impl FnOnce(&Environment) -> R) -> R {
         self.with_state(|s| f(s.env()))
     }
@@ -84,6 +85,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         lean_types::compat::core_ctx_is_diag(self.ctx())
     }
 
+    #[inline]
     fn modify_env(&mut self, f: impl FnOnce(Environment) -> Environment) {
         let cache = lean::core_cache_default();
         // `modify fun s => { s with env := f s.env, cache := {} }`: the environment moved out of
@@ -116,6 +118,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         lean::core_check_interrupted(self)
     }
 
+    #[inline]
     fn with_inc_rec_depth<R>(
         &mut self,
         f: impl FnOnce(&mut CoreM<'_>) -> CoreResult<R>,
@@ -124,12 +127,14 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         self.with_ctx(&inner, f)
     }
 
+    #[inline]
     fn with_ref<R>(&mut self, r: Syntax, f: impl FnOnce(&mut CoreM<'_>) -> R) -> R {
         let r = lean::replace_ref(&r, self.ctx().r#ref());
         let inner = copy_of(self.ctx()).with_ref(r);
         self.with_ctx(&inner, f)
     }
 
+    #[inline]
     fn with_curr_heartbeats<R>(&mut self, f: impl FnOnce(&mut CoreM<'_>) -> R) -> R {
         let hb = lean::get_num_heartbeats();
         let ctx = self.ctx();
@@ -138,6 +143,7 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         self.with_ctx(&inner, f)
     }
 
+    #[inline]
     fn with_options_unrestricted<R>(
         &mut self,
         f: impl FnOnce(Options) -> Options,
