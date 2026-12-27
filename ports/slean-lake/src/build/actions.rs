@@ -500,10 +500,12 @@ pub fn compile_exe(
             &ver,
             |log, head, rest| {
                 let all = [head, rest].concat();
+                let get_env = &crate::config::install_path::get_env;
                 // spec 017 DEC-10: on Linux the toolchain's `ld.lld` links it, as its C compiler runs it.
-                if let Some(argv) =
-                    slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &all)
-                {
+                let cc = s(&linker);
+                let by_itself =
+                    slean_ir::exe_link::lld_link(std::path::Path::new(&cc), &all, get_env);
+                if let Some(argv) = by_itself {
                     let args = mk_args_in(log, bin, argv[1..].iter().map(String::as_str))?;
                     let args = spawn(&argv[0], args, deployment_env(&ver));
                     return proc_in(log, &args, false, &LOption::none());
@@ -515,7 +517,6 @@ pub fn compile_exe(
                     Ok(spawn(&s(&linker), args, deployment_env(&ver)))
                 };
                 // spec 035 FR43: `lld` links it, where the host has one, as it links stock Lean's programs
-                let get_env = &crate::config::install_path::get_env;
                 let told = slean_ir::exe_link::by_lld(&s(&linker), &all, get_env)
                     .map_err(|why| log.error(&why))?;
                 let mut refused = None;

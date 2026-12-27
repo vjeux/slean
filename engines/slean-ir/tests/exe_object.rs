@@ -1173,7 +1173,8 @@ fn a_packages_c_function_is_called_by_its_name() {
 
 /// spec 017 DEC-10: an executable's link as the toolchain's `ld.lld` runs it itself
 /// (`exe_link::lld_link`) is the one its clang runs for the same driver arguments (the command
-/// `clang -###` prints): the same start files, runtime, search directories and inputs, in order.
+/// `clang -###` prints): the same start files, runtime, search directories and inputs, in order,
+/// with the user's `LIBRARY_PATH` too.
 #[test]
 fn ld_lld_runs_the_link_clang_would_run() {
     let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -1214,25 +1215,26 @@ fn ld_lld_runs_the_link_clang_would_run() {
     .iter()
     .map(|a| a.to_string())
     .collect();
-    let ours = slean_ir::exe_link::lld_link(&cc, &args).expect("a link ld.lld runs");
-    let out = Command::new(&cc)
-        .arg("-###")
-        .args(&args)
-        .output()
-        .unwrap_or_else(|e| panic!("{}: {e}", cc.display()));
-    // The commands, one a line, each argument quoted; the link is the last.
-    let text = String::from_utf8_lossy(&out.stderr);
-    let line = text
-        .lines()
-        .last()
-        .expect("clang printed its commands")
-        .trim();
-    let theirs: Vec<String> = line
-        .trim_matches('"')
-        .split("\" \"")
-        .map(str::to_string)
-        .collect();
-    assert_eq!(ours, theirs);
+    // (one that the process has counts for neither: an xtask is run with it where a toolchain is built)
+    for theirs in [None, Some(""), Some("/a:/b"), Some(":/a::/a:")] {
+        let env = |name: &str| {
+            theirs
+                .filter(|_| name == "LIBRARY_PATH")
+                .map(str::to_string)
+        };
+        let ours = slean_ir::exe_link::lld_link(&cc, &args, &env).expect("a link ld.lld runs");
+        let mut clang = Command::new(&cc);
+        clang.arg("-###").args(&args).env_remove("LIBRARY_PATH");
+        clang.envs(theirs.map(|dirs| ("LIBRARY_PATH", dirs)));
+        let out = clang.output();
+        let out = out.unwrap_or_else(|e| panic!("{}: {e}", cc.display()));
+        // The commands, one a line, each argument quoted; the link is the last.
+        let text = String::from_utf8_lossy(&out.stderr);
+        let line = text.lines().last().expect("clang printed its commands");
+        let line = line.trim().trim_matches('"');
+        let clangs: Vec<String> = line.split("\" \"").map(str::to_string).collect();
+        assert_eq!(ours, clangs, "with {theirs:?}");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
