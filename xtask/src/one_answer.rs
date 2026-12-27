@@ -105,6 +105,9 @@ struct Question {
     words: &'static [Word],
 }
 
+/// The question whose places are the lines of `global-state.tsv` that say what a process has for all its runs ([`kept`]).
+const KEPT: &str = "kept";
+
 use Word::{AtDot, Call, Dot, Else, Ending, Ends, Impl, Is, Number, Path as In, Starts};
 
 const QUESTIONS: &[Question] = &[
@@ -239,7 +242,8 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "thread",
         asks: "who starts a thread?",
-        owner: &["engines/slean-base/src/thread.rs"],
+        // (the files that do it for all others are counted, too: what's new in them is new for all)
+        owner: &[],
         words: &[
             In("std::thread::spawn"),
             In("std::thread::scope"),
@@ -250,6 +254,12 @@ const QUESTIONS: &[Question] = &[
             In("crate::thread::spawn"),
             In("crate::thread::scope"),
             In("crate::thread::Builder"),
+            In("slean_base::sync::scope"),
+            In("crate::sync::scope"),
+            In("slean_rt_core::init::spawn"),
+            In("slean_rt_core::init::spawn_for_a_task_of"),
+            In("crate::init::spawn"),
+            In("crate::init::spawn_for_a_task_of"),
             In("libc::pthread_create"),
         ],
     },
@@ -258,7 +268,7 @@ const QUESTIONS: &[Question] = &[
         asks: "who starts a process?",
         owner: &[],
         words: &[
-            In("std::process::Command"),
+            In("std::process::Command::new"),
             In("libc::fork"),
             In("libc::posix_spawn"),
             In("libc::execve"),
@@ -270,11 +280,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "at-once",
         asks: "how much may be done or held at once?",
-        owner: &[
-            "engines/slean-os",
-            "engines/slean-base/src/mem.rs",
-            "engines/slean-base/src/concurrency.rs",
-        ],
+        owner: &[],
         words: &[
             In("std::thread::available_parallelism"),
             In("slean_base::mem::available"),
@@ -309,6 +315,22 @@ const QUESTIONS: &[Question] = &[
             In("crate::concurrency::machine_capacity"),
             In("crate::concurrency::capacity_sharing"),
             In("crate::concurrency::machine_capacity_sharing"),
+            In("slean_base::concurrency::acquire_for_work"),
+            In("slean_base::concurrency::acquire_worker"),
+            In("slean_base::concurrency::share"),
+            In("slean_base::concurrency::par_map_with_mem"),
+            In("slean_base::concurrency::par_map_init_with_mem"),
+            In("slean_base::concurrency::spread_with_mem"),
+            In("slean_base::concurrency::par_for_with_mem"),
+            In("slean_base::concurrency::spread_on"),
+            In("crate::concurrency::acquire_for_work"),
+            In("crate::concurrency::acquire_worker"),
+            In("crate::concurrency::share"),
+            In("crate::concurrency::par_map_with_mem"),
+            In("crate::concurrency::par_map_init_with_mem"),
+            In("crate::concurrency::spread_with_mem"),
+            In("crate::concurrency::par_for_with_mem"),
+            In("crate::concurrency::spread_on"),
             In("slean_os::memory"),
             In("slean_os::held"),
             In("slean_os::mappings"),
@@ -316,11 +338,13 @@ const QUESTIONS: &[Question] = &[
             In("slean_os::processors_online"),
             In("libc::mallopt"),
             In("libc::malloc_trim"),
+            In("libc::madvise"),
+            In("libc::mremap"),
         ],
     },
     Question {
         name: "map",
-        asks: "who maps a file, or opens one that a build wrote?",
+        asks: "who maps a file or memory of its own, or opens a file that a build wrote?",
         owner: &[],
         words: &[
             In("memmap2"),
@@ -334,7 +358,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "tuning",
         asks: "which number can be set from outside?",
-        owner: &["engines/slean-base/src/env.rs"],
+        owner: &[],
         words: &[
             In("slean_base::tune"),
             In("slean_base::env::tune"),
@@ -356,7 +380,20 @@ const QUESTIONS: &[Question] = &[
             Dot("wait_timeout_ms"),
             Dot("recv_timeout"),
             Dot("recv_deadline"),
+            In("std::thread::yield_now"),
+            In("std::hint::spin_loop"),
+            In("core::hint::spin_loop"),
+            In("libc::poll"),
+            In("libc::epoll_wait"),
+            In("libc::sched_yield"),
         ],
+    },
+    // (its places are lines of another list, [`kept`])
+    Question {
+        name: "kept",
+        asks: "what does a process keep for all its work?",
+        owner: &[],
+        words: &[],
     },
     Question {
         name: "stack",
@@ -750,8 +787,8 @@ fn check(root: &Path, tree: &Tree, since: Option<&str>) -> Result<String, String
     }
 }
 
-/// The files that the check reads, with their text.
-struct Tree(Vec<(String, String)>);
+/// The files that the check reads, with their text; and the list of the program's globals.
+struct Tree(Vec<(String, String)>, String);
 
 impl Tree {
     fn read(root: &Path) -> Result<Tree, String> {
@@ -767,7 +804,9 @@ impl Tree {
             }
         }
         files.sort();
-        Ok(Tree(files))
+        let list = crate::global_state::GLOBALS_TSV;
+        let globals = std::fs::read_to_string(root.join(list)).unwrap_or_default();
+        Ok(Tree(files, globals))
     }
 
     /// What `f` makes of each file, in the files' order.
@@ -784,9 +823,33 @@ type Found = (usize, usize, String);
 
 type Listed = BTreeMap<(String, String), usize>;
 
+/// What stays for as long as the process does, whichever run made it: the locks, cells and tables that `global-state.tsv` says are the process's own
+/// (spec 044 FR13), each a line there or nothing passes. Caches, pools and queues are among them, and what isn't one is as few as it is.
+fn kept(list: &str) -> Vec<(usize, String)> {
+    let is_one = |l: &str| {
+        let mut parts = l.split('\t').skip(2);
+        let (name, kind, class) = (parts.next()?, parts.next()?, parts.next()?);
+        let holds = ["lock", "once", "lazy", "static"].contains(&kind);
+        (holds && class == "process" && !l.starts_with('#')).then(|| name.to_string())
+    };
+    let lines = list.lines().enumerate();
+    lines
+        .filter_map(|(i, l)| Some((i + 1, is_one(l)?)))
+        .collect()
+}
+
 /// Every place of [`QUESTIONS`]' words outside their owners, by question and file.
 fn places(tree: &Tree) -> BTreeMap<(usize, &str), Vec<Found>> {
     let mut out: BTreeMap<(usize, &str), Vec<Found>> = BTreeMap::new();
+    if let Some(q) = QUESTIONS.iter().position(|q| q.name == KEPT) {
+        let found: Vec<Found> = kept(&tree.1)
+            .into_iter()
+            .map(|(l, name)| (q, l, name))
+            .collect();
+        if !found.is_empty() {
+            out.insert((q, crate::global_state::GLOBALS_TSV), found);
+        }
+    }
     let readers = readers(tree);
     let found = tree.map(|file, text| words_in(file, text, &readers));
     for ((file, _), found) in tree.0.iter().zip(found) {
@@ -955,7 +1018,7 @@ fn words_of<'a>(source: &'a str, name: &str) -> Option<&'a str> {
     let question = source
         .split_once(&format!("        name: \"{name}\",\n"))?
         .1;
-    let words = question.split_once("        words: &[")?.1;
+    let words = question.split_once("        words: ")?.1;
     Some(words.split_once("\n    },")?.0)
 }
 
@@ -999,9 +1062,12 @@ fn risen(before: (&str, &[String]), now: (&str, &[String])) -> Vec<String> {
 fn area(name: &str) -> Option<&'static str> {
     Some(match name {
         "thread" => "kernel-perf (work that's shared out) or runtime (Lean's tasks)",
+        KEPT => {
+            "whoever owns that area (perf-daemon: a build; olean/db: built files; runtime: tasks and memory)"
+        }
         "timed-wait" => "runtime",
         "process" | "at-once" | "tuning" => "perf-daemon and runtime",
-        "map" => "olean/db",
+        "map" => "olean/db (files) or runtime (memory)",
         _ => return None,
     })
 }
@@ -2142,6 +2208,35 @@ mod tests {
         asked(name, text).into_iter().map(|(l, _)| l).collect()
     }
 
+    /// spec 006 FR18, FR19: what a process keeps for all its runs is counted by the list of globals: each lock, cell or table of its own, and no other line.
+    #[test]
+    fn what_a_process_keeps_is_counted_by_its_list() {
+        let list = "# crate\tpath\tname\tkind\tclass\treason\n\
+                    slean-lake\tcdn\tFETCHED\tlock\tprocess\twhy\n\
+                    slean-ir\ta\tR\tlock\tsession-scoped\twhy\n\
+                    slean-ir\ta\tN\tatomic\tprocess\twhy\n\
+                    slean-base\tb\tPROCESS\tonce\tprocess\twhy\n\
+                    lean-obj\tc\tNAME\tstatic\timmutable\twhy\n";
+        let kept = |list: &str| {
+            super::kept(list)
+                .into_iter()
+                .map(|(l, n)| format!("{l} {n}"))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(kept(list), ["2 FETCHED", "5 PROCESS"]);
+        let tree = Tree(vec![], list.into());
+        let places = super::places(&tree);
+        let question = |q: usize| QUESTIONS[q].name;
+        let found: Vec<(&str, usize)> = places
+            .iter()
+            .map(|((q, _), f)| (question(*q), f.len()))
+            .collect();
+        assert_eq!(found, [(super::KEPT, 2)]);
+        // (the list there is has some, or this counts nothing)
+        let own = include_str!("../../specs/044-session-isolated-refs/global-state.tsv");
+        assert!(super::kept(own).len() > 100);
+    }
+
     /// spec 006 FR18: a call that only a question's owner may make is found however it's imported: by its whole
     /// path, through its module, by its name, under another name, with all of its module, and in a macro.
     #[test]
@@ -2213,7 +2308,8 @@ mod tests {
         list(main(minor));
         let tree = |a: usize, b: usize| {
             let text = |n: usize| "fn f() { std::fs::rename(a, b) }\n".repeat(n);
-            Tree(vec![("a.rs".into(), text(a)), ("b.rs".into(), text(b))])
+            let files = vec![("a.rs".into(), text(a)), ("b.rs".into(), text(b))];
+            Tree(files, String::new())
         };
         let wrong = |t: &Tree| {
             let said = check_places(&root, t).unwrap().0.join("\n");
@@ -2319,7 +2415,10 @@ mod tests {
     #[test]
     fn a_number_read_as_a_word_is_found_by_what_it_is_past_one() {
         let kinds = |text: &str| -> Vec<(&str, usize)> {
-            let readers = readers(&Tree(vec![("a/src/b.rs".into(), text.into())]));
+            let readers = readers(&Tree(
+                vec![("a/src/b.rs".into(), text.into())],
+                String::new(),
+            ));
             let found = words_in("a/src/b.rs", text, &readers);
             let named = found.iter().map(|(q, line, _)| (QUESTIONS[*q].name, *line));
             named.filter(|(q, _)| q.starts_with("number-")).collect()
@@ -2369,13 +2468,16 @@ mod tests {
                    mod x { fn g(i: &Info) -> bool {\n arity(i) > super::small(i.b()) } }\n\
                    fn twice(n: &Nat) -> usize {\n small(n) * 2 }";
         assert_eq!(kinds(own), [1, 3, 5, 5, 7].map(|l| ("number-cut", l)));
-        let tree = Tree(vec![
-            (
-                "p/a-b/src/m/util.rs".into(),
-                "pub fn small(n: &Nat) -> usize { n.to_small().unwrap_or(0) }".into(),
-            ),
-            ("p/a-b/src/m/x.rs".into(), String::new()),
-        ]);
+        let tree = Tree(
+            vec![
+                (
+                    "p/a-b/src/m/util.rs".into(),
+                    "pub fn small(n: &Nat) -> usize { n.to_small().unwrap_or(0) }".into(),
+                ),
+                ("p/a-b/src/m/x.rs".into(), String::new()),
+            ],
+            String::new(),
+        );
         let readers = readers(&tree);
         let in_x = |text: &str| words_in("p/a-b/src/m/x.rs", text, &readers).len();
         for call in [
