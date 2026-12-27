@@ -20,7 +20,7 @@ use crate::tactic::meta::tactic::cleanup::cleanup_core;
 use crate::tactic::meta::tactic::revert::revert;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Value};
@@ -44,10 +44,6 @@ pub fn init() {
     NAME_DECIDE.set(names::simple("decide"));
     NAME_NATIVE_DECIDE.set(names::simple("native_decide"));
     NAME_OF_DECIDE_EQ_TRUE.set(names::simple("of_decide_eq_true"));
-}
-
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
 }
 
 /// `{ : DecideConfig }`.

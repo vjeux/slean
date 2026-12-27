@@ -27,6 +27,7 @@ pub trait LeanException: Value {
 
 /// `try x catch ex => h ex` with `Core.tryCatch`'s rule: interrupts and runtime exceptions are
 /// not caught.
+#[inline]
 pub fn try_catch<M: ?Sized, T, E: LeanException>(
     m: &mut M,
     x: impl FnOnce(&mut M) -> Result<T, E>,
@@ -39,6 +40,7 @@ pub fn try_catch<M: ?Sized, T, E: LeanException>(
 }
 
 /// `tryCatchRuntimeEx x h`: runtime exceptions are caught too, interrupts never.
+#[inline]
 pub fn try_catch_runtime<M: ?Sized, T, E: LeanException>(
     m: &mut M,
     x: impl FnOnce(&mut M) -> Result<T, E>,
@@ -51,6 +53,7 @@ pub fn try_catch_runtime<M: ?Sized, T, E: LeanException>(
 }
 
 /// `catchInternalId id x h`: catches only the internal exception `id`.
+#[inline]
 pub fn catch_internal_id<M: ?Sized, T, E: LeanException>(
     m: &mut M,
     id: usize,
@@ -64,6 +67,7 @@ pub fn catch_internal_id<M: ?Sized, T, E: LeanException>(
 }
 
 /// `tryFinally x f` (`try x finally f`): `f` runs whatever `x` does; an error of `f` wins.
+#[inline]
 pub fn try_finally<M: ?Sized, T, E: LeanException>(
     m: &mut M,
     x: impl FnOnce(&mut M) -> Result<T, E>,
@@ -84,12 +88,15 @@ pub trait ExceptionKind: crate::obj::Kind + Sized {
 }
 
 impl<K: ExceptionKind> LeanException for crate::obj::Lean<K> {
+    #[inline]
     fn is_interrupt(&self) -> bool {
         K::is_interrupt(self)
     }
+    #[inline]
     fn is_runtime(&self) -> bool {
         K::is_runtime(self)
     }
+    #[inline]
     fn internal_id(&self) -> Option<usize> {
         K::internal_id(self)
     }

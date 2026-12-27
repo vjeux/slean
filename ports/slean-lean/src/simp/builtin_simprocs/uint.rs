@@ -5,6 +5,7 @@
 //! masked to the width. `reduceEq`, `reduceNe`, `reduceBEq`, `reduceBNe` and `isValue`, which the
 //! macro declares with hygienic names, are in `hyg_exports`.
 
+use super::sint::is_value;
 use super::util::eval_prop_step;
 use super::*;
 use lean_obj::closure::Closure;
@@ -788,8 +789,6 @@ pub mod exports {
 
 // --- the simprocs `declare_uint_simprocs` declares under hygienic names -----------------------
 
-names! { N_OF_NAT_OF_NAT = "OfNat.ofNat"; }
-
 /// `reduceBoolPred declName arity op e` (the macro's private helper).
 fn reduce_bool_pred(
     m: &mut SimpM<'_>,
@@ -823,16 +822,6 @@ fn reduce_beq(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
 /// `reduceBNe` (`(_ : T) != _`): `reduceBoolPred ``bne 4 (. != .)`.
 fn reduce_bne(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
     reduce_bool_pred(m, ty, e, N_BNE.get(), 4, |a, b| a != b)
-}
-
-/// `isValue` (`[seval]`): `.done` for a literal `OfNat.ofNat _ _ _`, so the symbolic evaluator does
-/// not unfold it.
-fn is_value(e: Expr) -> TransformStep {
-    if is_app_of_arity(&e, N_OF_NAT_OF_NAT.get(), 3) {
-        TransformStep::done(e)
-    } else {
-        dcontinue()
-    }
 }
 
 /// Entries of the hygienic simprocs (`UInt8.reduceEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.UInt.…`).

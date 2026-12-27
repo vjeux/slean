@@ -276,6 +276,7 @@ impl<T: Value> PersistentTable<T> {
     }
 
     /// `f(i, value)` for each value the cells of pages `pages` hold.
+    #[inline]
     pub fn for_each_stored(
         &self,
         pages: std::ops::Range<usize>,

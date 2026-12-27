@@ -24,6 +24,7 @@ pub trait TraceM<'a> {
     /// `modifyEnv f` (the monad's `MonadEnv`): `CoreM`'s, the environment updated and
     /// `Core.Cache` cleared; at and above `MetaM` also `Meta.Cache` cleared, as `MetaM`'s instance
     /// does (spec 023 FR29).
+    #[inline]
     fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment)
     where
         Self: Sized,
@@ -471,6 +472,7 @@ impl<'a> TraceM<'a> for lean_types::monad::MetaM<'a> {
         ))
     }
     /// `MetaM`'s `modifyEnv f`: `CoreM`'s, then `modify fun s => { s with cache := {} }`.
+    #[inline]
     fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment) {
         use lean_types::lean::meta::basic::StateApi as _;
         super::core_m::CoreOps::modify_env(self.inner_mut(), f);
@@ -525,6 +527,7 @@ macro_rules! lifted_layer {
                 self.meta_m_mut().add_message_context(msg)
             }
             /// `MetaM`'s `modifyEnv`, lifted.
+            #[inline]
             fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment) {
                 self.meta_m_mut().modify_env_m(f)
             }

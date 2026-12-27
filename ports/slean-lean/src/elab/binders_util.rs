@@ -6,7 +6,8 @@
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi};
 
-fn arg(stx: &Syntax, i: u64) -> Syntax {
+/// `stx[i]`.
+pub(super) fn arg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
 }
 

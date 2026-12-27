@@ -14,6 +14,7 @@ use crate::core::rt::views::*;
 use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::app_builder::{mk_eq, mk_eq_heq};
+use crate::meta::args_packer::{forall_fvars, lambda_fvars};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
@@ -69,37 +70,6 @@ fn ctor_name(ctor: &ConstructorVal) -> Name {
 
 fn usize_of(n: &Nat) -> usize {
     n.to_u64().unwrap_or(u64::MAX) as usize
-}
-
-fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
-    if xs.is_empty() {
-        return Ok(b);
-    }
-    crate::meta::imports::mk_forall_fvars(
-        m,
-        &LArray::from_vec(xs.to_vec()),
-        b,
-        false,
-        true,
-        true,
-        BinderInfo::Implicit,
-    )
-}
-
-fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], b: Expr) -> R<Expr> {
-    if xs.is_empty() {
-        return Ok(b);
-    }
-    crate::meta::imports::mk_lambda_fvars(
-        m,
-        &LArray::from_vec(xs.to_vec()),
-        b,
-        false,
-        true,
-        false,
-        true,
-        BinderInfo::Implicit,
-    )
 }
 
 fn mk_arrow(m: &mut MetaM<'_>, d: Expr, b: Expr) -> R<Expr> {
