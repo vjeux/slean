@@ -12,7 +12,9 @@
 //!
 //! A product takes its room once: each step works in the result and in scratch that its caller gives.
 
-use super::toom::{LESS, MINUS, combined, exact, sign, toom42, toom44, toom44_room};
+use super::toom::{
+    LESS, MINUS, combined, exact, sign, toom42, toom44, toom44_room, toom66, toom66_room,
+};
 use super::{add_at, add_to, difference, ntt, sub_from, sum};
 
 /// From this many limbs of the shorter number on, a product is Karatsuba's, and a square.
@@ -30,6 +32,11 @@ const TOOM42: usize = 80;
 /// From this many limbs of the shorter number on, a product is Toom and Cook's in four pieces ([`toom44`]), and a square.
 const TOOM4: usize = 220;
 const TOOM4_SQUARE: usize = 350;
+
+/// From this many limbs of the shorter number on, a product is Toom and Cook's in six pieces ([`toom66`]), and a square (measured: below, Toom-4 is up to
+/// 5% faster; from here on Toom-6 is 2 to 7% faster for products, and as fast for squares).
+const TOOM6: usize = 900;
+const TOOM6_SQUARE: usize = 900;
 
 /// Up to this many limbs of the shorter number, zeros in the longer one are looked for.
 const SPARSE: usize = 32;
@@ -217,6 +224,9 @@ fn scratch(mut n: usize) -> usize {
         }
         if n >= TOOM4.min(TOOM4_SQUARE) {
             step = step.max(toom44_room(n));
+        }
+        if n >= TOOM6.min(TOOM6_SQUARE) {
+            step = step.max(toom66_room(n));
         }
         if n >= 2 * TOOM42 - 1 {
             // (`toom42`'s three products, of a quarter of the longer number and one more, which is less than the shorter one, half of `n`)
@@ -441,8 +451,10 @@ pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
         karatsuba(r, a, b, t);
     } else if m < if same { TOOM4_SQUARE } else { TOOM4 } || m <= 3 * n.div_ceil(4) {
         toom3(r, a, b, t);
-    } else {
+    } else if m < if same { TOOM6_SQUARE } else { TOOM6 } || m <= 5 * n.div_ceil(6) {
         toom44(r, a, b, t);
+    } else {
+        toom66(r, a, b, t);
     }
 }
 
@@ -652,6 +664,9 @@ mod tests {
             3 * TOOM4,
             2 * TOOM42,
             5 * TOOM42 / 2,
+            TOOM6,
+            TOOM6_SQUARE,
+            6 * TOOM6 / 5,
         ];
         let mut lengths: Vec<usize> = (1..=8).chain([13, 350, 694, 1000]).collect();
         lengths.extend(edges.iter().flat_map(|&n| n - 2..=n + 2));
@@ -659,6 +674,8 @@ mod tests {
             for m in [
                 n,
                 n - n / 9,
+                (5 * n.div_ceil(6) + 1).min(n),
+                (5 * n.div_ceil(6)).min(n),
                 (3 * n.div_ceil(4) + 1).min(n),
                 (3 * n.div_ceil(4)).min(n),
                 (2 * n.div_ceil(3) + 1).min(n),
@@ -693,23 +710,56 @@ mod tests {
         }
     }
 
+    /// `a·b` by the definition: each limb of one times each limb of the other, in 128 bits, all `a.len() + b.len()` limbs.
+    fn by_definition(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let mut r = vec![0; a.len() + b.len()];
+        for (i, &x) in a.iter().enumerate() {
+            let mut above = 0;
+            for (j, &y) in b.iter().enumerate() {
+                let t = u128::from(x) * u128::from(y) + u128::from(r[i + j]) + above;
+                r[i + j] = t as u64;
+                above = t >> 64;
+            }
+            r[i + b.len()] = above as u64;
+        }
+        r
+    }
+
+    /// spec 010 FR2: a product is right over room that held other numbers, as it is inside another product: each way writes every limb of it, beside
+    /// the shapes where the way changes (Toom-6 for a shorter number of more than five sixths, Toom-4 of more than three quarters, Toom-3 of more than two
+    /// thirds, Toom-4/2 from its limit on), and squares.
+    #[test]
+    fn products_over_room_that_held_numbers() {
+        let mut rng = Random::new(0x6c1b_9f02_77d4_3a85);
+        let mut shapes = vec![
+            (200, TOOM42),
+            (200, TOOM42 - 1),
+            (300, 2 * 300usize.div_ceil(3) + 1),
+            (300, 2 * 300usize.div_ceil(3)),
+            (300, 3 * 300usize.div_ceil(4) + 1),
+            (300, 3 * 300usize.div_ceil(4)),
+        ];
+        for n in [6 * TOOM6 / 5, 6 * TOOM6 / 5 + 1, 4 * TOOM6 / 3] {
+            shapes.extend([(n, 5 * n.div_ceil(6)), (n, 5 * n.div_ceil(6) + 1), (n, n)]);
+        }
+        for (n, m) in shapes {
+            let (a, b) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
+            let mut t = vec![0x3333_3333_3333_3333; scratch(n)];
+            let mut r = vec![0x5555_5555_5555_5555; n + m];
+            multiply(&mut r, &a, &b, &mut t);
+            assert!(r == by_definition(&a, &b), "{n} and {m}");
+            if n == m {
+                r.fill(0x5555_5555_5555_5555);
+                multiply(&mut r, &a, &a, &mut t);
+                assert!(r == by_definition(&a, &a), "{n} squared");
+            }
+        }
+    }
+
     /// spec 010 FR2: products and squares of two numbers of one length that the caller knows, by the way that `Nat.powMod` takes, and the square in rows
     /// at every length, are what the definition gives (each limb of one times each limb of the other, in 128 bits), over limbs that weren't 0.
     #[test]
     fn products_of_one_length_are_by_definition() {
-        let by_definition = |a: &[u64], b: &[u64]| {
-            let mut r = vec![0; a.len() + b.len()];
-            for (i, &x) in a.iter().enumerate() {
-                let mut above = 0;
-                for (j, &y) in b.iter().enumerate() {
-                    let t = u128::from(x) * u128::from(y) + u128::from(r[i + j]) + above;
-                    r[i + j] = t as u64;
-                    above = t >> 64;
-                }
-                r[i + b.len()] = above as u64;
-            }
-            r
-        };
         let mut rng = Random::new(0x2f3c_66a1_90d7_be45);
         for n in 1..=20 {
             for k in 0..40 {

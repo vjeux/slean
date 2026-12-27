@@ -921,6 +921,8 @@ structure Limits where
   toom3Square : Nat
   toom4 : Nat
   toom4Square : Nat
+  toom6 : Nat
+  toom6Square : Nat
   toom42 : Nat
   rows : Nat
 
