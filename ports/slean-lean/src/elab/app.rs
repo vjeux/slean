@@ -3880,7 +3880,7 @@ fn ambiguous_candidate_msg(m: &mut TermM<'_>, success: &Obj) -> Result<MessageDa
     let env = s.meta().core().to_state().env().clone();
     m.inner_mut().with_mctx(mctx, |meta| {
         let saved = meta.inner().env().clone();
-        meta.inner_mut().modify_env(|_| env);
+        crate::elab::port_util::meta_modify_env(meta, |_| env);
         let r = (|| -> Result<MessageData> {
             let ty = crate::meta::infer_type::infer_type_imp(meta, e.clone())?;
             let msg = MessageData::compose(
@@ -3896,7 +3896,7 @@ fn ambiguous_candidate_msg(m: &mut TermM<'_>, success: &Obj) -> Result<MessageDa
                 meta, msg,
             ))
         })();
-        meta.inner_mut().modify_env(|_| saved);
+        crate::elab::port_util::meta_modify_env(meta, |_| saved);
         r
     })
 }
