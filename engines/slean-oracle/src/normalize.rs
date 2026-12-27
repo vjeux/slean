@@ -172,12 +172,39 @@ pub fn measurements(text: &str) -> String {
     out
 }
 
-/// spec 001 FR1, DEC-9: each side's generated IDs renumbered by first appearance (slean-olean's,
-/// which `#guard_msgs` compares its docstring with too).
-pub use slean_olean::equiv::alpha_ids;
+/// spec 001 FR1, DEC-9: each side's generated IDs renumbered by first appearance: slean-olean's `alpha_ids`, by which `#guard_msgs` compares its
+/// docstring, too. Here one with two counters is one ID: Lean gives a part of its work names of its own below a number of the whole's
+/// (`_uniq.8.4886`), and on Lean 4.37 both sides' second numbers differ (spec 027 FR115). That's so of `_uniq` and `_fvar` alone, and one digit
+/// isn't taken for such a number: `_fvar.7.1` can be a variable's first field.
+pub fn alpha_ids(text: &str) -> String {
+    let digits = |s: &str| s.bytes().take_while(u8::is_ascii_digit).count();
+    let mut ids: std::collections::HashMap<&str, usize> = Default::default();
+    let (mut out, mut last) = (String::with_capacity(text.len()), 0);
+    for (at, _) in text.match_indices('_') {
+        let kind = &text[at..];
+        if at < last || !kind.starts_with("_uniq.") && !kind.starts_with("_fvar.") {
+            continue;
+        }
+        let first = digits(&kind[6..]);
+        let second = kind[6 + first..].strip_prefix('.').map_or(0, digits);
+        if first > 0 && second > 1 {
+            let end = at + 6 + first + 1 + second;
+            let next = ids.len() + 1;
+            let n = *ids.entry(&text[at..end]).or_insert(next);
+            // (a number that no counter comes to: as many of them as there are IDs in the text)
+            out.push_str(&text[last..at + 6]);
+            out.push_str(&format!("{}", u64::MAX - n as u64));
+            last = end;
+        }
+    }
+    out.push_str(&text[last..]);
+    slean_olean::equiv::alpha_ids(&out)
+}
 
 /// spec 001 FR1, DEC-9: two message texts compare equal up to [`alpha_ids`].
-pub use slean_olean::equiv::same_up_to_ids as same_messages;
+pub fn same_messages(a: &str, b: &str) -> bool {
+    a == b || alpha_ids(a) == alpha_ids(b)
+}
 
 /// `text` without the native stacks panics print after their messages (`backtrace:`, then a line for
 /// each frame, ending in its address): no two builds have the same. Threads that panic at once write between
@@ -791,6 +818,28 @@ mod tests {
         );
         assert_eq!(alpha_ids("a_fvar.5"), "a_fvar.5");
         assert_eq!(alpha_ids("x_uniq.5 a?m.7 ?m.x"), "x_uniq.1 a?m.1 ?m.x");
+        // an ID with two counters is one, and none of the others: the first number may say another thing (spec 027 FR115)
+        let of = |a: &str, b: &str| {
+            format!("[simp] _uniq.8.{a} ↦ 1\n[simp] _uniq.8.{b} ↦ 2, _fvar.96.3 _uniq.4")
+        };
+        assert!(same_messages(&of("4886", "4573"), &of("4472", "4177")));
+        assert!(!same_messages(&of("4886", "4573"), &of("4472", "4472")));
+        assert!(!same_messages(
+            "_uniq.8.11 _uniq.8",
+            "_uniq.8.11 _uniq.8.11"
+        ));
+        assert!(!same_messages(
+            "_uniq.8.11 _uniq.9.11",
+            "_uniq.8.11 _uniq.8.11"
+        ));
+        assert!(!same_messages(
+            "_uniq.8.11 _fvar.8.11",
+            "_uniq.8.11 _uniq.8.11"
+        ));
+        assert!(
+            !same_messages("?m.7.1", "?m.7.2") && !same_messages("_fvar.7.1", "_fvar.7.2"),
+            "a variable's fields"
+        );
         // tests/server_interactive/completionPrefixIssue.lean: a completion item's `f_uniq.52`.
         assert!(same_messages("\"f_uniq.52\"", "\"f_uniq.23\""));
         assert_eq!(
