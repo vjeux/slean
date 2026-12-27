@@ -2477,7 +2477,6 @@ slean-rt-core	shell_args	optarg	static-mut	process	the C library's option parser
 slean-rt-core	shell_args	optind	static-mut	process	the C library's option parser state, which shells use one at a time under their lock
 slean-rt-core	startup	INITIALIZED	atomic	immutable	set once when the runtime is initialized, before any session
 slean-rt-core	startup	INIT_TIME	once	immutable	how long the process's initialization took, set once
-slean-rt-core	startup	SHIM	once	immutable	the shim that the program has within it (spec 035 FR10), registered as the program starts
 slean-rt-core	startup	SET_UP	atomic	immutable	set once when init_runtime succeeded, before any session
 slean-rt-core	task	BIND_CONT	thread-local	thread	the continuation a Task.bind closure running on this thread left for its unfinished nested task, taken by run_task under the manager's lock when the closure returns (spec 010 FR54)
 slean-rt-core	task	COLLECT_EPOCH	atomic	process	the task manager's collection epoch, below sessions

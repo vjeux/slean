@@ -16,6 +16,8 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
         return;
     }
+    #[cfg(feature = "lean-lib")]
+    crate::startup::set_up_a_program();
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();

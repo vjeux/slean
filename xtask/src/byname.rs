@@ -86,7 +86,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-rt-core/src/startup.rs",
         "dlsym",
-        "spec 035 FR10: `lean_initialize`'s two in a program on slean's libleanshared, literals: `slean_library_setup`, and the initializer of a shim beside the program, `slean_exe_shim_initialize`",
+        "spec 035 FR33: the setup of a program on slean's libleanshared, which the library exports as `slean_library_setup`, a literal",
     ),
     (
         "engines/slean-rt/tests/nat_as_gmp.rs",

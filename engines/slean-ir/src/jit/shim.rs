@@ -296,49 +296,25 @@ fn initialized_modules(
 /// What the name of an executable's shim starts with (its key follows, [`shim_name`]).
 pub const EXE_SHIM: &str = "SleanExeShim";
 
-/// The name an executable's shim gives its module initializer, which slean's `lean_initialize`
-/// runs once Lean is initialized (spec 035 FR10).
-pub const EXE_SHIM_INIT: &str = "slean_exe_shim_initialize";
-
-/// The linker arguments of an executable's shim library `file` whose module initializer is
-/// `init`: its SONAME (ELF) or install name (Mach-O, `@rpath/<file>`) the file's name, which the
-/// executable needs beside it, and the initializer also exported as [`EXE_SHIM_INIT`] (spec 035
-/// FR7, FR10).
-pub fn exe_shim_link_args(file: &str, init: &str) -> Vec<String> {
-    if cfg!(target_vendor = "apple") {
-        vec![
-            format!("-Wl,-install_name,@rpath/{file}"),
-            format!("-Wl,-alias,_{init},_{EXE_SHIM_INIT}"),
-        ]
-    } else {
-        vec![
-            format!("-Wl,-soname,{file}"),
-            format!("-Wl,--defsym,{EXE_SHIM_INIT}={init}"),
-        ]
-    }
+/// The linker argument of an executable's shim library `file`: its SONAME (ELF) or install name (Mach-O, `@rpath/<file>`), the file's
+/// name, which the executable needs beside it (spec 035 FR7, FR10).
+pub fn exe_shim_link_args(file: &str) -> Vec<String> {
+    vec![match cfg!(target_vendor = "apple") {
+        true => format!("-Wl,-install_name,@rpath/{file}"),
+        false => format!("-Wl,-soname,{file}"),
+    }]
 }
 
-/// spec 035 FR10 on Windows: the linker arguments of an executable's shim DLL `file`, linked in the directory `dir`,
-/// whose module initializer is `init`: a module definition naming the DLL (whose link writes a
-/// temporary file) and exporting the initializer also as [`EXE_SHIM_INIT`] (lld's MinGW driver has
-/// no `--defsym`), and its import library, written beside it ([`import_library`]), which the
-/// executable links. No time is written into it: made again it has the same bytes.
-pub fn exe_shim_windows_args(dir: &Path, file: &str, init: &str) -> Result<Vec<String>, String> {
-    let def = dir.join(format!("{file}.def"));
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    std::fs::write(
-        &def,
-        format!("LIBRARY {file}\nEXPORTS\n  {EXE_SHIM_INIT} = {init}\n"),
-    )
-    .map_err(|e| format!("{}: {e}", def.display()))?;
-    Ok(vec![
-        def.display().to_string(),
+/// spec 035 FR10 on Windows: the linker arguments of an executable's shim DLL `file`, linked in the directory `dir`: its import library,
+/// written beside it ([`import_library`]), which the executable links. No time is written into it: made again it has the same bytes.
+pub fn exe_shim_windows_args(dir: &Path, file: &str) -> Vec<String> {
+    vec![
         format!(
             "-Wl,--out-implib,{}",
             import_library(&dir.join(file)).display()
         ),
         "-Wl,--no-insert-timestamp".to_string(),
-    ])
+    ]
 }
 
 /// The import library of the DLL `dll` (spec 035 FR10 on Windows): `<dll>.a` beside it.
@@ -351,8 +327,7 @@ pub fn import_library(dll: &Path) -> PathBuf {
 /// spec 035 FR10: makes the shim of an executable whose objects import the symbols `undefined` (`what`
 /// names it in errors) in the directory `beside`, where the executable will be: linked against slean's `libleanshared`
 /// (whose symbols `has` accepts; on Windows through the import libraries `link` names), its SONAME its file
-/// name (the executable needs it by that name) and its module initializer also exported as
-/// [`EXE_SHIM_INIT`], the name slean's `lean_initialize` looks up. `None` when the executable needs none. A module
+/// name (the executable needs it by that name). `None` when the executable needs none. A module
 /// initializer that the library lacks has its module compiled whole, with every import whose initializer it lacks too.
 /// (It's made for each link, in 0.2 s, and never kept elsewhere: another file of slean's own that holds code would have to
 /// be believed.)
@@ -367,20 +342,18 @@ pub fn build_exe_shim(
     let Some(name) = shim_name(undefined, search_path, has, EXE_SHIM)? else {
         return Ok(None);
     };
-    let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
     let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
     let lib = beside.join(&file);
     slean_base::observe::mutate("write", &lib);
     let work = slean_olean::archive::PrivateDir::new();
     let work = work.map_err(|e| format!("a directory for {what}'s objects: {e}"))?;
     let mut extra = if cfg!(windows) {
-        exe_shim_windows_args(work.path(), &file, &init)?
+        exe_shim_windows_args(work.path(), &file)
     } else {
-        exe_shim_link_args(&file, &init)
+        exe_shim_link_args(&file)
     };
     extra.extend(link.iter().cloned());
-    let of = Place::BesideAProgram;
-    let objects = compile_objects(undefined, what, search_path, has, &name, work.path(), of)?;
+    let objects = compile_objects(undefined, what, search_path, has, &name, work.path())?;
     // Linked there, and put beside the program where it's another one than stands there: a program that runs has its shim open, and
     // Windows lets nobody replace that.
     let made = work.path().join(&file);
@@ -449,19 +422,10 @@ fn lacked(
     (of("l_"), of("initialize_"))
 }
 
-/// Where a shim's code is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Place {
-    /// In a library that the program needs beside it.
-    BesideAProgram,
-    /// In the program, which tells `libleanshared` of it as it starts (`slean_note_shim_within`).
-    WithinAProgram,
-}
-
 /// The object files, in `dir`, of the shim module `name` of the imports `undefined` that a process
 /// with the symbols `has` accepts lacks: each lacked function and its callees the process lacks
 /// compiled from the IR on `search_path`, and each module whose initializer it lacks compiled
-/// whole (spec 035 FR10).
+/// whole (spec 035 FR10). A constant of the shim's own is data, which has its value before anything runs: nothing initializes a shim.
 pub fn compile_objects(
     undefined: &[String],
     what: &str,
@@ -469,7 +433,6 @@ pub fn compile_objects(
     has: &dyn Fn(&str) -> bool,
     name: &Name,
     dir: &Path,
-    place: Place,
 ) -> Result<Vec<PathBuf>, String> {
     let (wanted, inits) = lacked(undefined, has);
     let roots = searched_modules(undefined, &wanted, search_path);
@@ -495,7 +458,6 @@ pub fn compile_objects(
             "{what}: imports {wanted:?}, none of them the toolchain's"
         ));
     }
-    let within = place == Place::WithinAProgram;
     let mut mods: Vec<Arc<ModuleInfo>> = initialized.into_iter().map(Arc::new).collect();
     mods.push(Arc::new(ModuleInfo {
         name: name.clone(),
@@ -510,13 +472,12 @@ pub fn compile_objects(
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = slean_base::concurrency::budget();
-    let compiled = super::aot::compile_modules(env, &mods, dir, jobs, within);
+    let compiled = super::aot::compile_modules(env, &mods, dir, jobs, true);
     compiled.map(|(objs, _)| objs)
 }
 
 /// spec 035 FR10, on Linux: the object files, in `dir`, of the shim of a program whose objects import the symbols `undefined` (`what`
-/// names it in errors): the program is linked with them. (`has`: what slean's `libleanshared` and the program have.) Its module's name
-/// has a number in it, which none of a file has: so its initializer has a symbol of its own.
+/// names it in errors): the program is linked with them. (`has`: what slean's `libleanshared` and the program have.)
 pub fn within_a_program(
     undefined: &[String],
     what: &str,
@@ -524,9 +485,8 @@ pub fn within_a_program(
     has: &dyn Fn(&str) -> bool,
     dir: &Path,
 ) -> Result<Vec<PathBuf>, String> {
-    let name = Name::anonymous().str(EXE_SHIM).num(0);
-    let within = Place::WithinAProgram;
-    compile_objects(undefined, what, search_path, has, &name, dir, within)
+    let name = Name::anonymous().str(EXE_SHIM);
+    compile_objects(undefined, what, search_path, has, &name, dir)
 }
 
 /// Where the IR of a shim comes from: the `lib/lean` of the toolchain whose library this process has
@@ -551,28 +511,6 @@ pub const LEANS_LIBRARIES: [&str; 5] = [
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// spec 035 FR10 on Windows: an executable's shim DLL is named by its module definition (its
-    /// link writes a temporary file), exports its initializer also as `slean_exe_shim_initialize`
-    /// (lld's MinGW driver has no `--defsym`), and writes its import library beside it for the
-    /// executable's link.
-    #[test]
-    fn windows_exe_shims_export_their_initializer_and_write_an_import_library() {
-        let d = std::env::temp_dir().join(format!("slean-exe-shim-win-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let args =
-            exe_shim_windows_args(&d, "SleanExeShim_ab.dll", "initialize_SleanExeShim_ab").unwrap();
-        let def = std::fs::read_to_string(&args[0]).unwrap();
-        assert_eq!(
-            def,
-            "LIBRARY SleanExeShim_ab.dll\nEXPORTS\n  slean_exe_shim_initialize = \
-             initialize_SleanExeShim_ab\n"
-        );
-        let implib = import_library(&d.join("SleanExeShim_ab.dll"));
-        assert_eq!(implib, d.join("SleanExeShim_ab.dll.a"));
-        assert_eq!(args[1], format!("-Wl,--out-implib,{}", implib.display()));
-        let _ = std::fs::remove_dir_all(&d);
-    }
 
     /// spec 035 FR10: a program's imported modules are read from the initializers it calls; one that
     /// calls another library's may have any of Lean's modules through it.
