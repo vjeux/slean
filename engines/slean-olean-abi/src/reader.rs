@@ -14,6 +14,7 @@ use slean_base::part::Part;
 use slean_base::sync::OnceLock;
 use slean_olean::file::Told;
 use slean_rt::lean::*;
+use slean_rt::turns::{Turn, Turns};
 #[cfg(unix)]
 use std::ffi::CString;
 #[cfg(unix)]
@@ -542,6 +543,28 @@ fn shared_read(path: &str, key: u128, deps: &[RegionView]) -> Option<Loaded> {
     Some(loaded)
 }
 
+/// spec 044 FR56: the files that threads read as data now ([`read_file_with`]), each by one.
+static READING: Turns<u128> = Turns::new();
+
+/// The region that an earlier read of the file made ([`shared_read`]), waited for where another thread reads the file now; else the
+/// caller's turn to read it.
+///
+/// (Of imports that began together each mapped the file at the same moment. One got the file's place in memory and the others had to
+/// copy it, all of them under the one lock that a process's memory has: a `lake build` of 96 modules over Mathlib's `.olean` files stood
+/// nearly still for 0.8 s.)
+fn shared_or_turn(path: &str, key: u128, deps: &[RegionView]) -> Result<Loaded, Turn<u128>> {
+    loop {
+        if let Some(l) = shared_read(path, key, deps) {
+            return Ok(l);
+        }
+        match READING.begin(key) {
+            // (another's turn may have ended since the region was looked for)
+            Ok(turn) => return shared_read(path, key, deps).ok_or(turn),
+            Err(others) => others.wait(None),
+        }
+    }
+}
+
 /// spec 011 FR32: the first of `regions`, the path and the root of each region of an import that this
 /// process keeps, whose file, asked now as a read asks it, doesn't hold the bytes that it read; or of
 /// whose path a later read made another region. `other` answers for the regions, by their place, that
@@ -858,10 +881,13 @@ pub unsafe fn read_file_with(
     // (snapshots with closures are read each time)
     let shareable = !policy.allow_code;
     let key = slean_olean::archive::path_key(path.as_bytes());
+    // (this thread's turn lasts until the region is noted, or refused)
+    let _turn = match shareable.then(|| shared_or_turn(path, key, &deps)) {
+        Some(Ok(l)) => return Ok(l),
+        Some(Err(turn)) => Some(turn),
+        None => None,
+    };
     let at = IMPORT_CLOCK.load(std::sync::atomic::Ordering::Acquire);
-    if shareable && let Some(l) = shared_read(path, key, &deps) {
-        return Ok(l);
-    }
     let dep_views = deps.clone();
     // The read of the file, and what it read. `None`, but at the `last` try: the file changed under it, or ended before
     // the walk was through. (At the last it's walked where it's mapped, whatever becomes of it.)
@@ -2503,6 +2529,45 @@ mod tests {
         });
         std::fs::remove_file(path).unwrap();
         assert_eq!(taken, None, "a read that was not walked");
+    }
+
+    /// spec 044 FR56: a file that many threads come to at once is read by one of them, at its own place, and the others have that
+    /// region; one that is refused is refused for each, in the same words, and no thread waits for ever.
+    #[test]
+    fn threads_that_come_to_one_file_at_once_have_one_region() {
+        let dir = std::env::temp_dir().join(format!("slean-at-once-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (i, damaged) in (0..40).flat_map(|i| [(i, false), (i, true)]) {
+            let path = dir.join(format!("M{i}{damaged}.olean"));
+            let base = 0x6000_0000 + 0x2_0000 * i as u64;
+            let mut bytes = region_of(b"x", base);
+            if damaged {
+                // (in the first object: from Lean v4.37 on the data's length stands before it, and more behind the data)
+                bytes[HEADER_SIZE + 8..HEADER_SIZE + 16].fill(0x12);
+            }
+            std::fs::write(&path, bytes).unwrap();
+            let path = path.to_str().unwrap();
+            let all = std::sync::Barrier::new(8);
+            let read = || {
+                all.wait();
+                // SAFETY: a region of the test's own.
+                let l = unsafe { read_file_with(path, vec![], Policy::DATA) };
+                l.map(|l| (l.root as usize, l.is_mmap))
+            };
+            let had: Vec<_> = slean_base::sync::scope(|s| {
+                let threads = [(); 8].map(|()| s.spawn(read));
+                threads.map(|t| t.join().unwrap()).into()
+            });
+            assert!(had.iter().all(|h| h == &had[0]), "{had:?}");
+            match &had[0] {
+                Ok((root, is_mmap)) => {
+                    assert!(!damaged && *is_mmap, "copied: {had:?}");
+                    assert_eq!(text_at(*root), "x");
+                }
+                Err(why) => assert!(damaged && why.contains(REFUSED), "{why}"),
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 044 FR22: what one import asked of a file, its identity or its bytes, answers for every import

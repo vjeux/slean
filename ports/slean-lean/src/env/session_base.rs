@@ -25,6 +25,7 @@ use lean_obj::graph::{Node, node};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::environment::EnvironmentHeaderApi as _;
 use lean_types::lean::environment::LeanEnvironment;
+use slean_rt::turns::{Turn, Turns};
 use std::collections::HashSet;
 
 type IoError = lean_types::init::system::io_error::Error;
@@ -928,63 +929,10 @@ fn walked(key: Digest, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>,
 /// it drops, once the import was offered as a base or failed, once the session was stopped (FR10),
 /// whose thread never comes to that, and if the evaluation that was making it is left for good
 /// (spec 015 FR90), whose guards never drop.
-pub struct Making(Option<(Digest, std::sync::Arc<InFlight>, slean_base::scoped::IfLeft)>);
-
-impl Making {
-    /// The import `key`, which the bound session makes from now on and no other does.
-    fn new(
-        key: Digest,
-        others: &mut std::collections::HashMap<Digest, std::sync::Arc<InFlight>>,
-    ) -> Making {
-        let import = std::sync::Arc::<InFlight>::default();
-        others.insert(key, import.clone());
-        if let Some(s) = lean_obj::session::current() {
-            let import = import.clone();
-            s.if_stopped(move || import.over(key));
-        }
-        let left = {
-            let import = import.clone();
-            slean_base::scoped::if_left(move || import.over(key))
-        };
-        Making(Some((key, import, left)))
-    }
-}
-
-impl Drop for Making {
-    fn drop(&mut self) {
-        if let Some((key, import, _)) = &self.0 {
-            import.over(*key);
-        }
-    }
-}
-
-/// An import a session is making ([`Making`]): whether it ended, and its waiters' wake-up.
-#[derive(Default)]
-struct InFlight {
-    done: crate::sync::Mutex<bool>,
-    woken: slean_base::sync::Condvar,
-}
-
-impl InFlight {
-    /// The import `key`, this one, was made or never will be.
-    fn over(self: &std::sync::Arc<Self>, key: Digest) {
-        let mut making = IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner());
-        if making
-            .get(&key)
-            .is_some_and(|m| std::sync::Arc::ptr_eq(m, self))
-        {
-            making.remove(&key);
-        }
-        drop(making);
-        *self.done.lock().unwrap_or_else(|e| e.into_inner()) = true;
-        self.woken.notify_all();
-    }
-}
+pub struct Making(#[expect(dead_code)] Option<Turn<Digest>>);
 
 /// The imports sessions are making now, by key ([`Making`]).
-static IN_FLIGHT: crate::sync::LazyLock<
-    crate::sync::Mutex<std::collections::HashMap<Digest, std::sync::Arc<InFlight>>>,
-> = crate::sync::LazyLock::new(Default::default);
+static IN_FLIGHT: Turns<Digest> = Turns::new();
 
 /// The longest a session waits for another session making the same import ([`take`]) before
 /// making it itself.
@@ -1008,12 +956,9 @@ pub fn take(
     if !REPEATED_ONLY.load(std::sync::atomic::Ordering::Relaxed) {
         return Ok(Err(Making(None)));
     }
-    let maker = {
-        let mut m = IN_FLIGHT.lock().unwrap_or_else(|e| e.into_inner());
-        match m.get(&key) {
-            Some(f) => f.clone(),
-            None => return Ok(Err(Making::new(key, &mut m))),
-        }
+    let maker = match IN_FLIGHT.begin(key) {
+        Ok(turn) => return Ok(Err(Making(Some(turn)))),
+        Err(others) => others,
     };
     // a second session making the import: its maker offers it ([`repeated`])
     *SEEN
@@ -1021,10 +966,7 @@ pub fn take(
         .unwrap_or_else(|e| e.into_inner())
         .entry(key)
         .or_insert(0) += 1;
-    slean_base::concurrency::resting(|| {
-        let done = maker.done.lock().unwrap_or_else(|e| e.into_inner());
-        drop((maker.woken).wait_timeout_while(done, MAKER_WAIT, |done| !*done));
-    });
+    slean_base::concurrency::resting(|| maker.wait(Some(MAKER_WAIT)));
     Ok(match take_base(key, opts, arts)? {
         Took::Env(env) => Ok(env),
         Took::NoBase | Took::Declined => Err(Making(None)),

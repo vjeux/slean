@@ -421,14 +421,24 @@ fn nothing_is_said_after_a_stopped_session_s_last_words() {
         return;
     }
     start();
+    // (whoever ends the session, once it's told, may take its time: it's in a signal's handler here)
+    extern "C" fn slowly(_: i32) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    static ENDER: AtomicU64 = AtomicU64::new(0);
+    // SAFETY: a handler that only sleeps, and a question about this thread.
+    unsafe {
+        libc::signal(libc::SIGUSR1, slowly as *const () as usize);
+        ENDER.store(libc::pthread_self() as u64, Ordering::Release);
+    }
     fn ends() {
+        // SAFETY: the test's thread, which waits for the session's end.
+        unsafe { libc::pthread_kill(ENDER.load(Ordering::Acquire) as _, libc::SIGUSR1) };
+        std::thread::sleep(Duration::from_millis(1));
         slean_rt_core::ending::run_exit(3, b"the last words\n")
     }
     for round in 0..20 {
         let mut c = captured();
-        // (whoever ends the session tells others of it first, who may take their time)
-        let slowly = || std::thread::sleep(Duration::from_millis(10));
-        c.session.if_stopped(slowly);
         let r = run_apart(&c.session, || {
             let reporting = slean_rt_core::reporting::Reporting::begins();
             // SAFETY: an owned closure at the default priority, for a task that nobody waits for.
@@ -452,33 +462,245 @@ fn nothing_is_said_after_a_stopped_session_s_last_words() {
     end();
 }
 
-/// Whoever waits for what a session makes is told when the session is stopped, before its end is known; a
-/// session that ends otherwise tells nobody.
+/// spec 044 FR56: who waits for what another thread makes goes on when that thread's turn ends, however it does: it made the thing, it
+/// failed, its session was stopped, or the evaluation that it was in was left for good. The next one then makes the thing, and all others
+/// have that. A turn that was over long before its session is stopped ends nobody else's.
 #[test]
-fn who_waits_for_a_stopped_session_is_told() {
+fn whoever_waits_for_a_turn_goes_on_however_it_ends() {
+    use slean_rt_core::turns::Turns;
+    let test = "whoever_waits_for_a_turn_goes_on_however_it_ends";
     if case().is_none() {
-        let out = child("who_waits_for_a_stopped_session_is_told", "told");
-        assert!(
-            out.contains("all well") && out.ends_with("exit status: 0"),
-            "{out}"
-        );
+        let out = child(test, "turns");
+        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
+        assert!(is_well, "{out}");
         return;
     }
     start();
-    let told = |f: fn()| {
-        let (s, told) = (Session::new(), Arc::new(AtomicU64::new(0)));
-        for _ in 0..2 {
-            let told = told.clone();
-            s.if_stopped(move || {
-                told.fetch_add(1, Ordering::Relaxed);
-            });
+    static TURNS: Turns<u64> = Turns::new();
+    static MADE: std::sync::Mutex<Vec<(u64, u64)>> = std::sync::Mutex::new(Vec::new());
+    fn made(key: u64) -> Option<u64> {
+        let all = MADE.lock().unwrap();
+        all.iter().find(|(k, _)| *k == key).map(|(_, by)| *by)
+    }
+    /// One more than the key of the last turn that somebody had.
+    static HAD: AtomicU64 = AtomicU64::new(0);
+    /// What was made for `key`; `by` makes it if nobody has, as `how` says, and gives the others time to wait for it before that.
+    fn get(key: u64, by: u64, how: impl Fn()) -> u64 {
+        loop {
+            if let Some(by) = made(key) {
+                return by;
+            }
+            match TURNS.begin(key) {
+                Ok(_turn) => {
+                    HAD.fetch_max(key + 1, Ordering::AcqRel);
+                    std::thread::sleep(Duration::from_millis(5));
+                    how();
+                    if made(key).is_none() {
+                        MADE.lock().unwrap().push((key, by));
+                    }
+                }
+                Err(others) => others.wait(None),
+            }
         }
-        let r = run_apart(&s, f).unwrap();
-        (r.is_err(), told.load(Ordering::Relaxed))
-    };
-    assert_eq!(told(|| ()), (false, 0));
-    for how in [|| fail("overflow"), || fail("internal")] as [fn(); 2] {
-        assert_eq!(told(how), (true, 2));
+    }
+    type Way = (u64, fn());
+    // the first one makes nothing, unless it only returns: whoever comes behind it does
+    let ways: [Way; 4] = [
+        (0, || ()),
+        (1, || fail("internal")),
+        (2, || std::panic::resume_unwind(Box::new("fails"))),
+        (3, || assert!(slean_rt_core::second_stack::leave())),
+    ];
+    for (n, (way, how)) in ways.into_iter().cycle().take(60).enumerate() {
+        let key = n as u64;
+        let first = Session::new();
+        let first = std::thread::spawn(move || {
+            let run = move || match way {
+                3 => drop(slean_rt_core::second_stack::evaluate(|| get(key, 1, how))),
+                _ => drop(std::panic::catch_unwind(|| get(key, 1, how))),
+            };
+            let ended = run_apart(&first, run).unwrap();
+            (first, ended.is_err())
+        });
+        // (on a busy machine the others would come first)
+        until(&HAD, key + 1);
+        let others: Vec<_> = (2..8)
+            .map(|by| std::thread::spawn(move || get(key, by, || ())))
+            .collect();
+        let others: Vec<u64> = others.into_iter().map(|t| t.join().unwrap()).collect();
+        let (_first, stopped) = first.join().unwrap();
+        assert_eq!(stopped, way == 1, "{way}");
+        assert!(
+            others.iter().all(|by| *by == others[0]),
+            "{way}: {others:?}"
+        );
+        assert_eq!(made(key), Some(others[0]), "{way}");
+    }
+    // the turn of a session that has had it, and is stopped later
+    let s = Session::new();
+    let r = run_apart(&s, || {
+        get(1000, 1, || ());
+        let others = std::thread::spawn(|| {
+            let _turn = TURNS.begin(1000).ok().expect("nobody has it");
+            assert!(TURNS.begin(1001).is_ok());
+            std::thread::sleep(Duration::from_millis(100));
+            assert!(
+                TURNS.begin(1000).is_err(),
+                "it was ended by another's session"
+            );
+        });
+        std::thread::sleep(Duration::from_millis(20));
+        *LATER.lock().unwrap() = Some(others);
+        fail("internal")
+    });
+    assert_eq!(r.unwrap(), Err(Ended::Stopped(Stop::Exit(1))));
+    LATER.lock().unwrap().take().unwrap().join().unwrap();
+    end();
+}
+/// The thread that has a turn as another's session is stopped.
+static LATER: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> = std::sync::Mutex::new(None);
+
+/// Waits until `what` is `n`, or more.
+fn until(what: &AtomicU64, n: u64) {
+    while what.load(Ordering::Acquire) < n {
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// spec 044 FR56: a thread that goes on after another one of its session was stopped may begin a turn, and fail in it as well (where
+/// the memory is all gone, one after the other does): the turn holds nobody up all the same.
+#[test]
+fn a_turn_that_begins_in_a_stopped_session_holds_nobody_up() {
+    use slean_rt_core::turns::Turns;
+    let test = "a_turn_that_begins_in_a_stopped_session_holds_nobody_up";
+    if case().is_none() {
+        let out = child(test, "late turns");
+        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
+        assert!(is_well, "{out}");
+        return;
+    }
+    start();
+    static TURNS: Turns<u64> = Turns::new();
+    static ENDED: AtomicU64 = AtomicU64::new(0);
+    static THERE: AtomicU64 = AtomicU64::new(0);
+    static BEGUN: AtomicU64 = AtomicU64::new(0);
+    for i in 1..=5 {
+        let r = run_apart(&Session::new(), || {
+            let late = || {
+                let i = ENDED.load(Ordering::Acquire) + 1;
+                THERE.store(i, Ordering::Release);
+                until(&ENDED, i);
+                let _turn = TURNS.begin(i);
+                BEGUN.store(i, Ordering::Release);
+                fail("internal")
+            };
+            // SAFETY: an owned closure, for a task with a thread of its own, that nobody waits for.
+            unsafe {
+                let t = slean_rt_core::task::lean_task_spawn_core(closure(late), 9, true);
+                slean_rt_core::lean::lean_dec(t);
+            }
+            until(&THERE, ENDED.load(Ordering::Acquire) + 1);
+            fail("internal")
+        });
+        assert_eq!(r.unwrap(), Err(Ended::Stopped(Stop::Exit(1))));
+        ENDED.store(i, Ordering::Release);
+        until(&BEGUN, i);
+        let begun = Instant::now();
+        while let Err(others) = TURNS.begin(i) {
+            others.wait(Some(Duration::from_secs(1)));
+            assert!(
+                begun.elapsed() < Duration::from_secs(20),
+                "{i}: it waits for ever"
+            );
+        }
+    }
+    end();
+}
+
+/// spec 044 FR56, FR39: a task that a session left running, which ended well, may have a turn, begun before that end or after it, and
+/// fail in it: nobody ends that session once more, and the turn holds nobody up all the same.
+#[test]
+fn a_turn_of_a_task_that_a_session_left_holds_nobody_up() {
+    use slean_rt_core::turns::Turns;
+    let test = "a_turn_of_a_task_that_a_session_left_holds_nobody_up";
+    if case().is_none() {
+        let out = child(test, "left turns");
+        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
+        assert!(is_well, "{out}");
+        return;
+    }
+    start();
+    static TURNS: Turns<u64> = Turns::new();
+    static ENDED: AtomicU64 = AtomicU64::new(0);
+    static THERE: AtomicU64 = AtomicU64::new(0);
+    static BEGUN: AtomicU64 = AtomicU64::new(0);
+    for i in 1..=6 {
+        let r = run_apart(&Session::new(), || {
+            let left = || {
+                let i = ENDED.load(Ordering::Acquire) + 1;
+                // (an odd one has its turn as the session ends, an even one begins it after that)
+                let before = (i % 2 == 1).then(|| TURNS.begin(i));
+                THERE.store(i, Ordering::Release);
+                until(&ENDED, i);
+                let _after = before.is_none().then(|| TURNS.begin(i));
+                BEGUN.fetch_max(i, Ordering::AcqRel);
+                fail(if i % 3 == 0 { "overflow" } else { "internal" })
+            };
+            // SAFETY: an owned closure, for a task with a thread of its own, that nobody waits for.
+            unsafe {
+                let t = slean_rt_core::task::lean_task_spawn_core(closure(left), 9, true);
+                slean_rt_core::lean::lean_dec(t);
+            }
+            until(&THERE, ENDED.load(Ordering::Acquire) + 1);
+        });
+        assert_eq!(r.unwrap(), Ok(()), "{i}");
+        ENDED.store(i, Ordering::Release);
+        until(&BEGUN, i);
+        let begun = Instant::now();
+        while let Err(others) = TURNS.begin(i) {
+            others.wait(Some(Duration::from_secs(1)));
+            assert!(
+                begun.elapsed() < Duration::from_secs(20),
+                "{i}: it waits for ever"
+            );
+        }
+    }
+    end();
+}
+
+/// spec 044 FR56, FR48: a run that left the process goes on until it changes something outside, and stays there for good: it's no
+/// failure, and a turn that it has then holds nobody up.
+#[test]
+fn a_turn_of_a_run_that_left_the_process_holds_nobody_up() {
+    use slean_rt_core::turns::Turns;
+    let test = "a_turn_of_a_run_that_left_the_process_holds_nobody_up";
+    if case().is_none() {
+        let out = child(test, "left");
+        let is_well = out.contains("all well") && out.ends_with("exit status: 0");
+        assert!(is_well, "{out}");
+        return;
+    }
+    start();
+    static TURNS: Turns<u64> = Turns::new();
+    static BEGUN: AtomicBool = AtomicBool::new(false);
+    let s = Session::new();
+    s.shares_process(true);
+    let r = run_apart(&s, || {
+        let _turn = TURNS.begin(1);
+        BEGUN.store(true, Ordering::Release);
+        assert!(slean_rt_core::session::leave("a whole process"));
+        slean_rt_core::runs::effect();
+        unreachable!("its process would be gone")
+    });
+    assert!(matches!(r.unwrap(), Err::<(), _>(Ended::Left)));
+    assert!(BEGUN.load(Ordering::Acquire));
+    let begun = Instant::now();
+    while let Err(others) = TURNS.begin(1) {
+        others.wait(Some(Duration::from_secs(1)));
+        assert!(
+            begun.elapsed() < Duration::from_secs(20),
+            "it waits for ever"
+        );
     }
     end();
 }

@@ -242,8 +242,6 @@ pub struct Session {
     threads: AtomicUsize,
     /// spec 010 FR101: who says what it has to say.
     reports: crate::reporting::Reports,
-    /// What others are to be told should it be stopped ([`Session::if_stopped`]).
-    if_stopped: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
     shares: AtomicBool,
     /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
@@ -316,7 +314,6 @@ impl Session {
             workers: AtomicI64::new(-1),
             threads: AtomicUsize::new(0),
             reports: crate::reporting::Reports::default(),
-            if_stopped: Mutex::default(),
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
             left_for: slean_base::sync::OnceLock::new(),
@@ -410,20 +407,11 @@ impl Session {
         }
     }
 
-    /// spec 044 FR10: runs `tell` should the session be stopped, on the thread that ends it then: for others
-    /// that wait for what a thread of it makes, which may be the one that stays where it is.
-    pub fn if_stopped(&self, tell: impl FnOnce() + Send + 'static) {
-        lock(&self.if_stopped).push(Box::new(tell));
-    }
-
     /// spec 044 FR10: ends a session that was stopped, by the thread that waited for it. What it
     /// buffered was written by the thread that stopped it, or is lost with it
     /// ([`Session::last_words`]).
     pub(crate) fn end_stopped(self: &Arc<Self>) {
         self.interrupt();
-        // (without the lock: who is told may be giving a session something to tell)
-        let told = std::mem::take(&mut *lock(&self.if_stopped));
-        told.into_iter().for_each(|tell| tell());
         self.drop_output();
         self.end_input();
         #[cfg(unix)]
