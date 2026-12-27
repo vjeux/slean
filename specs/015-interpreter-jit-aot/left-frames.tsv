@@ -134,11 +134,9 @@ slean-lean	elab::scoped	ScopeGuard	drop	noted	the thread-local it puts back is
 slean-lean	env::claims	Recording	drop	undone	it says itself what is to be done (`if_left`)
 slean-lean	env::fs_view::now	Restore	drop	noted	the thread-local it puts back is
 slean-lean	env::module_data::import_modules_core_own	Ahead	drop	apart	around slean's own work with files
-slean-lean	env::pack_read	FlightGuard	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	Reading	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	SnapshotPacks	drop	apart	around slean's own work with files
 slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
-slean-lean	env::session_base	Making	drop	undone	it says itself what is to be done (`if_left`)
 slean-lean	meta::arena	OffTheCount	drop	as-stock	code of a user's runs in `but_for` alone, which sets the count back before: what is left there is that code's own count, as in stock Lean
 slean-lean	meta::arena	PersistLocalsGuard	drop	noted	the thread-local it puts back is
 slean-lean	meta::realize	RealizeDepth	drop	noted	the thread-local it puts back is
@@ -255,6 +253,7 @@ slean-rt-core	task	TaskLock	drop	apart	the task manager's own work: no Lean code
 slean-rt-core	task::lending	Back	drop	apart	around a whole run, or a wait
 slean-rt-core	task_reads::by_ports	Scope	drop	noted	the thread-local it puts back is
 slean-rt-core	time_task	TimeTask	drop	noted	the thread-local it puts back is
+slean-rt-core	turns	Turn	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt-core	uv::event_loop	Guard	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-rt-core	alloc	LOCKS_HERE	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	alloc	MADE	thread-local	thread	a count, a statistic, or what holds for the whole thread
