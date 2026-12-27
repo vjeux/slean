@@ -928,6 +928,11 @@ structure Limits where
   toom32 : Nat
   toom43 : Nat
   toom53 : Nat
+  toom63 : Nat
+  toom63Over42 : Nat
+  toom63NearAThird : Nat
+  toom54 : Nat
+  toom54Below : Nat
   rows : Nat
 
 /-- `times_limb`'s loop: each limb's product with the high half of the one before; the low half is the answer's limb, the high half goes on. -/
