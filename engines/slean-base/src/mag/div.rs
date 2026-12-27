@@ -472,7 +472,7 @@ fn divisor<'a>(r: &'a mut [u64], b: &'a [u64], p: usize, s: u32) -> &'a [u64] {
 
 /// `f` of room for `n` limbs, all 0: on the stack for a few.
 #[inline(always)]
-fn in_room<T>(n: usize, f: impl FnOnce(&mut [u64]) -> T) -> T {
+pub(super) fn in_room<T>(n: usize, f: impl FnOnce(&mut [u64]) -> T) -> T {
     let (mut few, mut more, mut many);
     let room: &mut [u64] = match n {
         0..=24 => {

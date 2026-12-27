@@ -7,15 +7,16 @@ import Init.Data.Nat.Sqrt.Lemmas
 P. Zimmermann's "Karatsuba Square Root" (INRIA research report 3805, 1999), which GMP has: the root and what's left of the upper half give the lower half
 of the root by one division, and one correction. `rootStep` is that step on numbers. `rootInPlace` is it as the code makes it in the room of the number
 itself, with what's above the limbs counted, and `root` the whole. `add_to` and `sub_from` add and take away as `Sums` says; `divide` is taken here for the
-quotient and the remainder, `mul::product_into` for the square, and Rust's `isqrt` for the root of a word or of two.
+quotient and the remainder: it's the division in place, whose `divideInPlace_right` (`Quotients`) says so, with the quotient copied out of the room above
+the remainder; `mul::product_into` is taken for the square, and Rust's `isqrt` for the root of a word or of two.
 
 | here | in the code | as read |
 |---|---|---|
-| `sqrtMag` | `engines/slean-base/src/mag/sqrt.rs` `sqrt_mag_into` | `7b326be0` |
+| `sqrtMag` | `engines/slean-base/src/mag/sqrt.rs` `sqrt_mag_into` | `35ee82d6` |
 | `sqrtMag` | `engines/slean-base/src/mag/sqrt.rs` `sqrt_mag` | `e944f08d` |
-| `root`, `rootInPlace`, `one_first` | `engines/slean-base/src/mag/sqrt.rs` `root` | `9e3ce97b` |
+| `root`, `rootInPlace`, `one_first` | `engines/slean-base/src/mag/sqrt.rs` `root` | `469536fc` |
 | `p / 2` | `engines/slean-base/src/mag/sqrt.rs` `halve` | `465d8ff5` |
-| `/`, `%` | `engines/slean-base/src/mag/sqrt.rs` `divide` | `b0d13a57` |
+| `/`, `%` | `engines/slean-base/src/mag/sqrt.rs` `divide` | `f09e59d1` |
 -/
 
 namespace BigNumbers
