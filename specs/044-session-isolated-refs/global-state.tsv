@@ -2575,7 +2575,7 @@ slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	immutable	spec 003 FR22: th
 slean-lean	env::pack_read	READING	thread-local	thread	a flag of this thread, set and cleared around its own import's reads (spec 017 FR72)
 slean-lean	env::pack_read	WAITING	atomic	process	how many arrays of the process's modules still wait for their entries, the same content whoever builds them (spec 017 FR59)
 slean-lean	env::pack_read::build_module_entries	MODULES	atomic	process	how many modules' entries Lean code read: it decides only how many are built at once (spec 017 FR72)
-slean-lean	env::pack_read::defers_entries_of	INDICES	once	immutable	the indices of six extensions of Lean's own, a property of the extensions computed once
+slean-lean	env::pack_read::deferred_indices	INDICES	once	immutable	the indices of six extensions of Lean's own, a property of the extensions computed once
 slean-lean	env::fs_view::pack	PACKS	static	process	spec 044 FR22: the packs that the process's imports read, by path, each opened once an import and kept while the file is the same version: which opening served one shows in no result
 slean-lean	env::parallel_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once
 slean-lean	env::raw_fields	ALWAYS	static	immutable	a table of fields and functions, constant (spec 017 FR72)

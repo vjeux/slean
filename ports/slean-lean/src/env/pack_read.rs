@@ -414,14 +414,18 @@ pub fn build_each<'a>(arrays: impl Iterator<Item = &'a LArray<Obj>>) {
 }
 
 /// spec 017 FR59: [`build_each`] of the arrays in `entries`, a field Lean code reads of an object that has a
-/// `ModuleData`'s shape: its `entries` (`Array (Name × Array EnvExtensionEntry)`), or anything.
+/// `ModuleData`'s shape: its `entries` (`Array (Name × Array EnvExtensionEntry)`), or anything. (A program's own array of a number and an
+/// array each comes here at each read, too: one of its first pairs says that it isn't that.)
 pub fn build_module_entries(entries: &Obj) {
     if WAITING.load(std::sync::atomic::Ordering::Acquire) == 0 || !entries.is_array() {
         return;
     }
     fn of_pair(e: &Obj) -> Option<&LArray<Obj>> {
-        let entries = e.ctor().filter(|c| c.has_shape(2, 0))?.field(1);
-        entries.is_array().then(|| LArray::cast_ref(entries))
+        let pair = e.ctor().filter(|c| c.has_shape(2, 0))?;
+        let (ext, entries) = (pair.field(0), pair.field(1));
+        // (a name has two fields and its hash, or it's the anonymous one)
+        let is_name = ext.unbox() == Some(0) || ext.ctor().is_some_and(|n| n.has_shape(2, 8));
+        (is_name && entries.is_array()).then(|| LArray::cast_ref(entries))
     }
     let pairs = LArray::<Obj>::cast_ref(entries).iter();
     let waiting: Vec<_> = pairs.map_while(of_pair).filter_map(unbuilt).collect();
@@ -439,8 +443,8 @@ pub fn build_module_entries(entries: &Obj) {
 }
 
 /// spec 017 FR59: builds every entry this process deferred: what native code that may read any of them needs
-/// ([`slean_base::natives::before_foreign_code`]), and code that takes the extensions' states from
-/// the environment's own array.
+/// ([`slean_base::natives::before_foreign_code`]), and code that takes the extensions' states from the environment's own array
+/// ([`build_in_states`]).
 pub fn build_all() {
     if WAITING.load(std::sync::atomic::Ordering::SeqCst) == 0 {
         return;
@@ -460,21 +464,53 @@ pub fn build_all() {
 /// spec 017 FR59: whether an import may have deferred entries of the extension whose state has the index
 /// `idx`.
 pub fn defers_entries_of(idx: usize) -> bool {
-    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     if WAITING.load(std::sync::atomic::Ordering::Acquire) == 0 {
         return false;
     }
-    // (the extensions are registered: entries were deferred)
+    deferred_indices().contains(&idx)
+}
+
+/// The indices of the states of [`DEFERRED_EXTS`]' extensions, once entries were deferred: they're registered by then.
+fn deferred_indices() -> &'static [usize] {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     static INDICES: crate::sync::OnceLock<Vec<usize>> = crate::sync::OnceLock::new();
-    let indices = INDICES.get_or_init(|| {
+    INDICES.get_or_init(|| {
         let deferred = |n: &Name| DEFERRED_EXTS.contains(&lean_types::names::kept(n));
         crate::env::module_data::persistent_env_extensions()
             .iter()
             .filter(|d| deferred(d.name()))
             .filter_map(|d| d.to_env_extension().idx().to_small())
             .collect()
+    })
+}
+
+/// spec 017 FR72: Lean code reads `states` where an environment has the states of its extensions, or where another structure of that shape
+/// has anything else. If entries wait in it they're built, and all others that wait with them: such code comes again, and finds out only
+/// once.
+pub fn build_in_states(states: &Obj) {
+    if WAITING.load(std::sync::atomic::Ordering::Acquire) != 0
+        && entries_wait_in(states, deferred_indices)
+    {
+        build_all();
+    }
+}
+
+/// Whether entries that wait to be built are in `states`, an environment's states of its extensions or anything else, by those of the
+/// extensions that have these indices. Nobody says of `states` what it is, so each step asks. A state has its imported entries, module by
+/// module, and what the extension made of them.
+pub fn entries_wait_in<'a>(states: &Obj, indices: impl FnOnce() -> &'a [usize]) -> bool {
+    fn array(x: &Obj) -> Option<&LArray<Obj>> {
+        x.is_array().then(|| LArray::cast_ref(x))
+    }
+    let Some(states) = array(states) else {
+        return false;
+    };
+    let imported = indices().iter().filter_map(|&i| {
+        let state = states.get(i)?.ctor().filter(|c| c.has_shape(2, 0))?;
+        array(state.field(0))
     });
-    indices.contains(&idx)
+    let mut entries = imported.flat_map(|of| of.iter().map_while(array));
+    entries.any(is_deferred_marker)
 }
 
 /// Builds `waiting`, the rows they share once, on the threads the process's budget lends as the
