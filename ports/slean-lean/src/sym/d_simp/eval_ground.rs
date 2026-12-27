@@ -909,6 +909,7 @@ pub fn eval_mul(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
 }
 
 /// `evalDiv e α a b` (a `Rat` quotient that is `e` itself is `.rfl`).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn eval_div(d: &mut DSimpM<'_>, e: &Expr, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DResult> {
     if ty_of(alpha) == Some(Rat) {
         let r = eval_bin(d, &[Rat], alpha, BinOp::Div, a, b)?;
@@ -1004,6 +1005,7 @@ pub fn eval_xor(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DRe
 }
 
 /// `evalLog2 a maxExponent`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalLog2", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResult> {
     let Some(n) = get_nat_value(a) else {
         return Ok(rfl());
@@ -1016,6 +1018,7 @@ pub fn eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResul
 
 /// `evalPow maxExponent α β a b`: `evalPowNat` for a `Nat` exponent (any literal base),
 /// `evalPowInt` for an `Int` one (a `Rat` base), both only up to `maxExponent`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn eval_pow(
     d: &mut DSimpM<'_>,
     max_exponent: &Nat,
@@ -1064,6 +1067,7 @@ pub fn eval_pow(
 }
 
 /// `evalShift left α β a b`, its operation `shift left` (`<<<` or `>>>`).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift", lends = [2, 3], boxed, red_arg(x0, x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn eval_shift(
     d: &mut DSimpM<'_>,
     left: bool,
@@ -1396,6 +1400,7 @@ pub fn eval_bitvec_cast(d: &mut DSimpM<'_>, m: &Expr, a: &Expr) -> Res<DResult> 
 }
 
 /// `evalBitVecShiftLeftZeroExtend a m`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecShiftLeftZeroExtend", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn eval_bitvec_shift_left_zero_extend(
     d: &mut DSimpM<'_>,
     max_shift: &Nat,
@@ -1416,6 +1421,7 @@ pub fn eval_bitvec_shift_left_zero_extend(
 }
 
 /// `evalBitVecExtractLsb' start len a`.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecExtractLsb'", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn eval_bitvec_extract_lsb_prime(
     d: &mut DSimpM<'_>,
     start: &Expr,
@@ -1522,6 +1528,7 @@ pub fn eval_bitvec_of_fin(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult
 
 /// `evalBitVecOfNat n a`: `BitVec.ofNat n a` for a width that evaluates to a numeral but is not
 /// one.
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNat", lends = [0], boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn eval_bitvec_of_nat(d: &mut DSimpM<'_>, n: &Expr, a: &Expr) -> Res<DResult> {
     let Some(a) = get_nat_value(a) else {
         return Ok(rfl());
@@ -1946,17 +1953,6 @@ entry2!(
     entry_eval_bitvec_cast,
     eval_bitvec_cast
 );
-/// `evalBitVecShiftLeftZeroExtend maxShiftLeft a m` (v4.37: the shift bounded by
-/// `maxShiftLeft`).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecShiftLeftZeroExtend", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_bitvec_shift_left_zero_extend(
-    d: &mut DSimpM<'_>,
-    max_shift_left: &Nat,
-    a: &Expr,
-    m: &Expr,
-) -> Res<DResult> {
-    eval_bitvec_shift_left_zero_extend(d, max_shift_left, a, m)
-}
 entry2!(
     #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecReplicate", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_replicate,
@@ -1972,11 +1968,6 @@ entry2!(
     entry_eval_bitvec_of_fin,
     eval_bitvec_of_fin
 );
-/// `evalBitVecOfNat n a` (v4.37: `n` owned, `a` borrowed).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNat", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_bitvec_of_nat(d: &mut DSimpM<'_>, n: Expr, a: &Expr) -> Res<DResult> {
-    eval_bitvec_of_nat(d, &n, a)
-}
 entry2!(
     #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNatClamp", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_of_nat_clamp,
@@ -2002,62 +1993,6 @@ entry1!(
     entry_eval_bitvec_to_fin,
     eval_bitvec_to_fin
 );
-
-/// `evalDiv e α a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_div(
-    d: &mut DSimpM<'_>,
-    e: &Expr,
-    alpha: &Expr,
-    a: &Expr,
-    b: &Expr,
-) -> Res<DResult> {
-    eval_div(d, e, alpha, a, b)
-}
-
-/// `evalPow maxExponent α β a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_pow(
-    d: &mut DSimpM<'_>,
-    max_exponent: &Nat,
-    alpha: &Expr,
-    beta: &Expr,
-    a: &Expr,
-    b: &Expr,
-) -> Res<DResult> {
-    eval_pow(d, max_exponent, alpha, beta, a, b)
-}
-
-/// `evalShift left maxShiftLeft α β a b` (v4.37: a left shift bounded by `maxShiftLeft`).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalShift", boxed, red_arg(x0, x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_shift(
-    d: &mut DSimpM<'_>,
-    left: bool,
-    max_shift_left: &Nat,
-    alpha: Expr,
-    beta: Expr,
-    a: &Expr,
-    b: &Expr,
-) -> Res<DResult> {
-    eval_shift(d, left, max_shift_left, &alpha, &beta, a, b)
-}
-
-/// `evalLog2 a maxExponent`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalLog2", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResult> {
-    eval_log2(d, a, max_exponent)
-}
-
-/// `evalBitVecExtractLsb' start len a`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecExtractLsb'", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_bitvec_extract_lsb_prime(
-    d: &mut DSimpM<'_>,
-    start: &Expr,
-    len: &Expr,
-    a: &Expr,
-) -> Res<DResult> {
-    eval_bitvec_extract_lsb_prime(d, start, len, a)
-}
 
 macro_rules! entry_to_bitvec {
     ($(#[$name_lean:meta])* $name:ident, $ty:expr) => {

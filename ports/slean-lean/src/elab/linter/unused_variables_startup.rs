@@ -739,11 +739,11 @@ pub fn attr_add(
             s("]`: Declaration `"),
             crate::data::vocab::message_format::of_const_name_port(decl, false),
             s("` has type"),
-            crate::data::vocab::message_format::indent_expr_port(ty),
+            crate::data::vocab::message_format::indent_expr(&ty),
             s("\nbut `["),
             crate::data::vocab::message::message_of_name(attr),
             s("]` can only be added to declarations of type"),
-            crate::data::vocab::message_format::indent_expr_port(expected),
+            crate::data::vocab::message_format::indent_expr(&expected),
         ];
         let msg = parts
             .into_iter()
@@ -774,7 +774,7 @@ pub fn attr_add(
         Err(e) => {
             // `liftM (IO) into CoreM`: the IO error as an `Exception.error` at the current ref.
             let text = slean_init::system::init::system::io_error::to_string(e);
-            let msg = crate::data::vocab::message::message_of_format(
+            let msg = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(text),
             );
             return Err(lean_types::lean::exception::Exception::error(m.ref_(), msg));

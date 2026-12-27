@@ -132,7 +132,7 @@ pub fn try_postpone_if_discr_type_is_m_var(m: &mut TermM<'_>, discrs: &Obj) -> R
             return throw_unsupported_syntax();
         };
         let d = crate::elab::term::term_elab_m::elab_term(m, term, LOption::none(), true, true)?;
-        let d_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), d.clone())?;
+        let d_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), d.clone())?;
         let dt = d_type.clone();
         term_trace(m, |m| {
             let i = ::lean_obj::retype(crate::elab::term::term_elab_m::instantiate_mvars_spec(
@@ -233,7 +233,7 @@ pub fn elab_patterns(
     let mut match_type = match_type;
     let pattern_stxs = crate::elab::match_elab::check_num_patterns(m, num_discrs, pattern_stxs)?;
     for pattern_stx in pattern_stxs.iter() {
-        match_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), match_type)?;
+        match_type = crate::meta::whnf::whnf_imp(m.inner_mut(), match_type)?;
         let (discr_type, body) = match match_type.view() {
             ExprView::ForallE {
                 binder_type, body, ..
@@ -479,8 +479,7 @@ pub fn compile_match(
         lhss.clone(),
         LOption::none(),
     );
-    let matcher_result =
-        crate::meta_match::match_::match_::exports::mk_matcher(dm::meta(m), input)?;
+    let matcher_result = crate::meta_match::match_::match_::mk_matcher(dm::meta(m), &input)?;
     crate::elab::match_elab::report_matcher_result_errors(
         dm::term(m),
         &lhss,
@@ -496,7 +495,7 @@ pub fn compile_match(
         false,
         |t, xs, body| {
             let xs = LArray::from_vec(xs.to_vec());
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 t.inner_mut(),
                 &xs,
                 body,
@@ -553,7 +552,7 @@ pub fn elab_do_match_core(
             if crate::core::rt::trace::is_tracing_enabled_for(dm::core(m), ELAB_DO_MATCH.get()) {
                 use lean_types::lean::elab::term::term_elab_m::ContextApi;
                 let may_postpone = dm::term_ctx(m).may_postpone();
-                let b = crate::data::vocab::message::message_of_format(
+                let b = crate::data::vocab::message::of_format(
                     <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
                         lean_obj::LString::new(if may_postpone { "true" } else { "false" }),
                     ),
@@ -999,7 +998,7 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
     )?;
     let dependent = is_kind(&dep_q.unwrap_or_else(Syntax::missing), &K_TRUE_VAL);
     if crate::core::rt::trace::is_tracing_enabled_for(dm::core(m), ELAB_DO_MATCH.get()) {
-        let b = crate::data::vocab::message::message_of_format(
+        let b = crate::data::vocab::message::of_format(
             <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
                 lean_obj::LString::new(if dependent { "true" } else { "false" }),
             ),
@@ -1026,9 +1025,9 @@ pub fn expand_to_term_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) 
         if complex {
             let msg = dm::msg(vec![
                 text("Dependent match is not supported when the result type of the `do` block "),
-                crate::data::vocab::message_format::indent_expr_port(do_block_result_type),
+                crate::data::vocab::message_format::indent_expr(&do_block_result_type),
                 text("\n is different to the result type of the `match` "),
-                crate::data::vocab::message_format::indent_expr_port(dec.result_type().clone()),
+                crate::data::vocab::message_format::indent_expr(&dec.result_type()),
             ]);
             return crate::elab_decl::do_::basic::throw_error(m, msg);
         }

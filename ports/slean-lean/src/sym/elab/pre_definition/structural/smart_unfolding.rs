@@ -148,7 +148,7 @@ fn visit(m: &mut MetaM<'_>, rec_fns: &[(Name, Nat)], e: &Expr) -> Res<Expr> {
                 alts_new.push(a);
             }
             let ma2 = ma.with_alts(LArray::from_vec(alts_new));
-            let ex = crate::meta_match::match_::matcher_app::basic::exports::to_expr(ma2);
+            let ex = crate::meta_match::match_::matcher_app::basic::to_expr(&ma2);
             Ok(crate::meta::whnf::exports::mark_smart_unfolding_match(ex))
         }
         _ => Ok(e.clone()),

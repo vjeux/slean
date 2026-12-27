@@ -105,11 +105,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             false,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("patternIgnore")),
         AliasValue::unary(lean_parser_pattern_ignore_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("patternIgnore")),
         AliasValue::unary(lean_parser_pattern_ignore_parenthesizer_closure().into_obj()),
     )?;
@@ -124,11 +124,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             false,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("group")),
         AliasValue::unary(lean_parser_group_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("group")),
         AliasValue::unary(lean_parser_group_parenthesizer_closure().into_obj()),
     )?;
@@ -147,11 +147,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppHardSpace")),
         AliasValue::r#const(lean_pp_hard_space_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppHardSpace")),
         AliasValue::r#const(lean_parser_pp_hard_space_parenthesizer_closure().into_obj()),
     )?;
@@ -170,11 +170,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppSpace")),
         AliasValue::r#const(lean_pp_space_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppSpace")),
         AliasValue::r#const(lean_parser_pp_space_parenthesizer_closure().into_obj()),
     )?;
@@ -193,11 +193,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppLine")),
         AliasValue::r#const(lean_pp_line_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppLine")),
         AliasValue::r#const(lean_parser_pp_line_parenthesizer_closure().into_obj()),
     )?;
@@ -208,11 +208,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(names::of(name!("Lean.Parser.ppGroup"))),
         ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppGroup")),
         AliasValue::unary(lean_parser_pp_group_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppGroup")),
         AliasValue::unary(lean_parser_pp_group_parenthesizer_closure().into_obj()),
     )?;
@@ -223,11 +223,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(names::of(name!("Lean.Parser.ppRealGroup"))),
         ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppRealGroup")),
         AliasValue::unary(lean_pp_real_group_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppRealGroup")),
         AliasValue::unary(lean_parser_pp_real_group_parenthesizer_closure().into_obj()),
     )?;
@@ -238,11 +238,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(names::of(name!("Lean.Parser.ppRealFill"))),
         ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppRealFill")),
         AliasValue::unary(lean_pp_real_fill_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppRealFill")),
         AliasValue::unary(lean_parser_pp_real_fill_parenthesizer_closure().into_obj()),
     )?;
@@ -253,11 +253,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(names::of(name!("Lean.Parser.ppIndent"))),
         ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppIndent")),
         AliasValue::unary(lean_pp_indent_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppIndent")),
         AliasValue::unary(lean_parser_pp_indent_parenthesizer_closure().into_obj()),
     )?;
@@ -268,11 +268,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(names::of(name!("Lean.Parser.ppDedent"))),
         ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppDedent")),
         AliasValue::unary(lean_pp_dedent_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppDedent")),
         AliasValue::unary(lean_parser_pp_dedent_parenthesizer_closure().into_obj()),
     )?;
@@ -283,11 +283,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
         lean_types::Option::some(names::of(name!("Lean.Parser.ppDedentIfGrouped"))),
         ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppDedentIfGrouped")),
         AliasValue::unary(lean_pp_dedent_if_grouped_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppDedentIfGrouped")),
         AliasValue::unary(lean_parser_pp_dedent_if_grouped_parenthesizer_closure().into_obj()),
     )?;
@@ -306,11 +306,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppAllowUngrouped")),
         AliasValue::r#const(lean_pp_allow_ungrouped_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppAllowUngrouped")),
         AliasValue::r#const(lean_parser_pp_allow_ungrouped_parenthesizer_closure().into_obj()),
     )?;
@@ -329,11 +329,11 @@ pub fn init_fn_2431976320_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("ppHardLineUnlessUngrouped")),
         AliasValue::r#const(lean_pp_hard_line_unless_ungrouped_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("ppHardLineUnlessUngrouped")),
         AliasValue::r#const(
             lean_parser_pp_hard_line_unless_ungrouped_parenthesizer_closure().into_obj(),

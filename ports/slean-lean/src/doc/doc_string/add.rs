@@ -240,21 +240,17 @@ pub fn parse_verso_doc_string_at(
         end_pos.clone(),
     );
     let pmctx = parser_module_context(core, env.clone());
-    let block_ctxt = crate::parser::safe::doc_entries::block_ctxt_for_doc_string(
-        text.clone(),
-        open_pos,
-        start_pos.clone(),
-        end_pos,
-    );
+    let block_ctxt =
+        crate::parser::safe::doc::block_ctxt_for_doc_string(&text, open_pos, &start_pos, &end_pos);
     let s = crate::parser::safe::entries::parser_state_set_pos(
-        crate::parser::safe::entries2::mk_parser_state(text.source()),
+        crate::parser::safe::extension::mk_parser_state(text.source()),
         start_pos,
     );
     let s = crate::parser::safe::entries::parser_fn_run(
         document_fn(block_ctxt),
         ictx.clone(),
         pmctx,
-        crate::parser::safe::entries2::get_token_table(env),
+        crate::parser::safe::extension::get_token_table(&env),
         s,
     );
     let errors = crate::parser::safe::entries::parser_state_all_errors(s.clone());
@@ -383,12 +379,12 @@ pub fn verso_doc_string_of_text(
         raw_end_pos(&doc_comment),
     );
     let pmctx = parser_module_context(t.inner().inner(), env.clone());
-    let s = crate::parser::safe::entries2::mk_parser_state(&doc_comment);
+    let s = crate::parser::safe::extension::mk_parser_state(&doc_comment);
     let s = crate::parser::safe::entries::parser_fn_run(
         default_document_fn(),
         ictx,
         pmctx,
-        crate::parser::safe::entries2::get_token_table(env),
+        crate::parser::safe::extension::get_token_table(&env),
         s,
     );
     let errors = crate::parser::safe::entries::parser_state_all_errors(s.clone());

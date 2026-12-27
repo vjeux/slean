@@ -22,6 +22,7 @@ type T = Trie<Obj>;
 type Children = LArray<Prod<Key, T>>;
 
 /// `Trie.size t`.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], lends = [1], red_arg(x1))]
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
         if let TrieView::Suffix { .. } = discr_trie_view(t) {
@@ -158,10 +159,6 @@ fn call3(f: &Obj, a: Obj, b: Obj, c: Obj) -> Obj {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], red_arg(x1))]
-    pub fn trie_size(t: T) -> Nat {
-        super::trie_size(&t)
-    }
     pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
         super::mk_node(vs, cs)
     }

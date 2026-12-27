@@ -137,13 +137,8 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             return throw_error(t, m!("`finish` failed\n", msg));
         }
         let v = crate::meta::basic::MetaOps::instantiate_mvars(meta(t), mvar);
-        let mvar_id = crate::tactic::meta::tactic::assert::exports::assert(
-            meta(t),
-            goal.mvar_id().clone(),
-            id,
-            prop,
-            v,
-        )?;
+        let mvar_id =
+            crate::meta::meta_tactic::assert::assert(meta(t), &goal.mvar_id(), id, prop, v)?;
         let goal = goal.with_mvar_id(mvar_id);
         set_goals(t, List::cons(goal, goals))?;
         lift_action_core(t, intros0()).map(drop)
@@ -237,13 +232,7 @@ pub fn eval_have(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             );
         }
         let goal = crate::tactic_meta::grind_elab::basic::get_main_goal(t)?;
-        let mvar_id = crate::tactic::meta::tactic::assert::exports::assert(
-            meta(t),
-            goal.mvar_id().clone(),
-            n,
-            ty,
-            v,
-        )?;
+        let mvar_id = crate::meta::meta_tactic::assert::assert(meta(t), &goal.mvar_id(), n, ty, v)?;
         let goal = goal.with_mvar_id(mvar_id);
         crate::tactic_meta::grind_elab::basic::replace_main_goal(t, List::cons(goal, List::nil()))?;
         let intros = crate::tactic_meta::grind_elab::builtin_tactic::action(|g, goal, kna, kp| {

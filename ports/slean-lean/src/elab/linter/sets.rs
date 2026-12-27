@@ -24,6 +24,7 @@ lean_obj::global! {
 
 /// `registerSet setName ref`: the option `setName` (`false` by default, declared at `ref`)
 /// registered, and returned as an `Option Bool`.
+#[lean_obj::lean_export("Lean.Linter.registerSet", io, boxed)]
 pub fn register_set(set_name: Name, r#ref: Name) -> Result<LeanOption<Boxed<bool>>, IoError> {
     let decl = OptionDecl::mk(
         set_name.clone(),
@@ -73,12 +74,6 @@ pub fn insert_linter_set(inst: MonadEnv<Obj>, set_name: Name, linter_names: Obj)
 /// Entries for the generated exports (`ports.txt`).
 pub mod entries {
     use super::*;
-
-    /// `registerSet setName ref`.
-    #[lean_obj::lean_export("Lean.Linter.registerSet", io, boxed)]
-    pub fn register_set(set_name: Name, r#ref: Name) -> Result<LeanOption<Boxed<bool>>, IoError> {
-        super::register_set(set_name, r#ref)
-    }
 
     /// `insertLinterSet setName linterNames` (its monad argument erased).
     #[lean_obj::lean_export("Lean.Linter.insertLinterSet", erased = [0], red_arg(x1, x2, x3))]

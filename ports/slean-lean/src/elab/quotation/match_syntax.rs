@@ -1165,7 +1165,7 @@ fn alt_msg(alt: &Alt) -> MessageData {
     crate::data::vocab::message::message_paren(MessageData::compose(
         MessageData::compose(
             MessageData::compose(pats, s(",")),
-            crate::data::vocab::message::message_of_format({
+            crate::data::vocab::message::of_format({
                 use lean_types::init::data::format::basic::{Format, FormatApi as _};
                 Format::line()
             }),
@@ -1333,6 +1333,7 @@ pub fn compile_stx_match(m: &mut TermM<'_>, discrs: &[Syntax], alts: &[Alt]) -> 
 
 /// `match_syntax.expand stx`: a `match` with quotation patterns as the decision tree over the
 /// discriminants (an error at every alternative it never reaches), else unsupported.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.match_syntax.expand", lends = [0], boxed)]
 pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
     // `(match $[$discrs:term],* with $[|%$alt $[$patss],* => $rhss]*)`
     if !crate::elab::quot::is_of_kind(stx, &term_kind("match"))
@@ -1424,10 +1425,6 @@ pub fn match_syntax_expand(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
 pub mod entries {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.match_syntax.expand", boxed)]
-    pub fn match_syntax_expand(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
-        super::match_syntax_expand(m, &stx)
-    }
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.compileStxMatch",
         boxed

@@ -103,7 +103,7 @@ fn lambda_telescope_meta<T>(
 
 /// `mkLambdaFVars xs e` (the default flags).
 fn mk_lambda_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         xs,
         e,
@@ -117,7 +117,7 @@ fn mk_lambda_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<E
 
 /// `mkForallFVars xs e` (the default flags).
 fn mk_forall_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         xs,
         e,
@@ -406,7 +406,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
                 text("Cannot eliminate recursive call `"),
                 crate::data::vocab::message_format::of_syntax(syn.clone()),
                 text("` enclosed in"),
-                crate::data::vocab::message_format::indent_expr_port(t),
+                crate::data::vocab::message_format::indent_expr(&t),
                 text("\n"),
                 extra_msg,
             ]);
@@ -415,7 +415,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
         None => {
             let msg = msg_cat(vec![
                 text("Cannot eliminate recursive call in"),
-                crate::data::vocab::message_format::indent_expr_port(t),
+                crate::data::vocab::message_format::indent_expr(&t),
                 text("\n"),
                 extra_msg,
             ]);
@@ -605,7 +605,7 @@ fn partial_fixpoint_body(
                     mk_lambda_fvars_default(
                         mm,
                         &LArray::from_vec(vec![f]),
-                        crate::data::vocab::expr2::head_beta(body2),
+                        crate::data::vocab::expr2::head_beta(&body2),
                     )
                 },
             )?;
@@ -672,12 +672,11 @@ fn partial_fixpoint_body(
                         &mvars,
                         LOption::none(),
                     )?;
-                    let s =
-                        crate::meta::sorry::exports::mk_sorry(m.inner_mut(), goal.clone(), true)?;
+                    let s = crate::meta::sorry::mk_sorry(m.inner_mut(), goal.clone(), true)?;
                     hmonos.push(Prod::new(goal, s));
                 }
             } else {
-                let hmono = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                let hmono = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
                     m.inner_mut(),
                     goal.clone(),
                     Name::anonymous(),
@@ -791,7 +790,7 @@ fn partial_fixpoint_body(
                     value,
                 );
                 let value = crate::data::vocab::expr::mk_app_n(value, &LArray::from_vec(varying));
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     mm,
                     &LArray::from_vec(params.to_vec()),
                     value,

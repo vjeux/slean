@@ -371,6 +371,7 @@ fn use_dep_types(
 
 /// `withClassInstDeps className type extraDeps mkCmd`: elaborates `mkCmd type'` for every type
 /// of the derivation plan, one command at a time.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.withClassInstDeps", lends = [0, 1, 2, 3], boxed)]
 pub fn with_class_inst_deps(
     m: &mut CommandM<'_>,
     class_name: &Name,
@@ -532,17 +533,5 @@ pub mod derivation_entries {
         let deps = dep_types.iter().cloned().collect();
         super::use_dep_types(m, &class_name, &extra_deps, plan, processing, deps)
             .map(LArray::from_vec)
-    }
-
-    /// `withClassInstDeps className type extraDeps mkCmd`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.withClassInstDeps", boxed)]
-    pub fn with_class_inst_deps(
-        m: &mut CommandM<'_>,
-        class_name: Name,
-        ty: Expr,
-        extra_deps: Obj,
-        mk_cmd: Obj,
-    ) -> R<()> {
-        super::with_class_inst_deps(m, &class_name, &ty, &extra_deps, &mk_cmd)
     }
 }

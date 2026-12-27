@@ -1295,7 +1295,7 @@ pub fn mk_nat_module_inst_q(g: &mut GoalM<'_>, u: Level, ty: Expr) -> Res<LOptio
     boxed
 )]
 pub fn get_nat_struct_id_q_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
-    let u = crate::meta::dec_level::exports::get_dec_level(meta(g), ty.clone())?;
+    let u = crate::meta::dec_level::get_dec_level(meta(g), &ty)?;
     let Some(nat_module_inst) = mk_nat_module_inst_q(g, u.clone(), ty.clone())?
         .get()
         .cloned()

@@ -750,7 +750,7 @@ fn compose(a: Md, b: Md) -> Md {
 
 fn text_msg(s: lean_obj::LString) -> Md {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(s))
+    crate::data::vocab::message::of_format(Format::text(s))
 }
 
 fn bool_msg(b: bool) -> Md {

@@ -68,19 +68,11 @@ fn xs(x: &Expr) -> LArray<Expr> {
 }
 
 fn mk_forall_fvars(m: &mut MetaM<'_>, x: &Expr, e: Expr) -> Res<Expr> {
-    crate::meta::binding::exports::mk_forall_fvars(
-        m,
-        &xs(x),
-        e,
-        false,
-        true,
-        true,
-        BinderInfo::Implicit,
-    )
+    crate::meta::binding::mk_forall_fvars(m, &xs(x), e, false, true, true, BinderInfo::Implicit)
 }
 
 fn mk_lambda_fvars(m: &mut MetaM<'_>, x: &Expr, e: Expr) -> Res<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &xs(x),
         e,

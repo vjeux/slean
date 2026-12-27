@@ -667,7 +667,7 @@ fn do_mk_spec_theorem(
             m,
             m!(
                 "invalid 'spec', proposition expected",
-                crate::data::vocab::message_format::indent_expr_port(ty)
+                crate::data::vocab::message_format::indent_expr(&ty)
             ),
         );
     }
@@ -688,12 +688,12 @@ fn do_mk_spec_theorem(
                 m,
                 m!(
                     "unexpected kind of spec theorem; not a triple",
-                    crate::data::vocab::message_format::indent_expr_port(ty)
+                    crate::data::vocab::message_format::indent_expr(&ty)
                 ),
             );
         };
         let (ps, prog, p) = (&args[1], &args[4], &args[5]);
-        let keys = crate::meta::discr_tree::main::exports::mk_path(m, prog.clone(), false)?;
+        let keys = crate::meta::discr_tree::main::mk_path(m, prog.clone(), false)?;
         // beta potential of `P` describes how many times we want to `mintro ∀s`, that is,
         // *eta*-expand the goal.
         let u = crate::tactic_do::util::first_level(&crate::tactic_do::util::const_levels(&c));
@@ -882,7 +882,7 @@ pub fn compute_m_var_beta_potential_for_s_pred(
             if xs.is_empty() {
                 return Ok(Nat::small(0));
             }
-            let sctx = crate::simp::attr::exports::context_mk_default(m)?;
+            let sctx = crate::simp::attr::context_mk_default(m)?;
             let mut sigmas = m.whnf_r(sigmas.clone())?;
             let mut e = e.clone();
             let mut n = 0usize;
@@ -1385,6 +1385,7 @@ static DO_INST_BEQ_SPEC_THEOREM_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(do_inst_beq_spec_theorem_pap()));
 
 /// The legacy `SpecTheorems.insert d e`: `{ d with specs := d.specs.insertKeyValue e.keys e }`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.insert")]
 pub fn do_spec_theorems_insert(
     d: DoSpecAttrSpecTheorems,
     e: DoSpecAttrSpecTheorem,
@@ -1430,6 +1431,7 @@ pub fn do_spec_theorems_erase(
 /// `SpecTheorems.insert d e`: `e` under its pattern, at the highest priority any spec with the same
 /// proof already matching the pattern has (a pattern has no metavariables, so the empty
 /// `MetavarContext` suffices for the match).
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.insert")]
 pub fn spec_theorems_insert(
     d: VCGenSpecAttrSpecTheorems,
     e: VCGenSpecAttrSpecTheorem,
@@ -1551,22 +1553,6 @@ pub fn do_mk_spec_ext_mk_initial(initial: lean_obj::Obj) -> lean_obj::Obj {
 
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.insert")]
-    pub fn do_spec_theorems_insert(
-        d: DoSpecAttrSpecTheorems,
-        e: DoSpecAttrSpecTheorem,
-    ) -> DoSpecAttrSpecTheorems {
-        super::do_spec_theorems_insert(d, e)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.insert")]
-    pub fn spec_theorems_insert(
-        d: VCGenSpecAttrSpecTheorems,
-        e: VCGenSpecAttrSpecTheorem,
-    ) -> VCGenSpecAttrSpecTheorems {
-        super::spec_theorems_insert(d, e)
-    }
 
     /// The legacy `instToMessageDataSpecProof._lam_0`.
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.instToMessageDataSpecProof._lam_0")]

@@ -181,6 +181,7 @@ pub fn lower_lit_value(v: LitValue) -> Prod<ir::LitVal, ir::IRType> {
 }
 
 /// `Lean.IR.ToIR.lowerCtorInfo`.
+#[lean_obj::lean_export("Lean.IR.ToIR.lowerCtorInfo", lends = [0])]
 pub fn lower_ctor_info(i: &CtorInfo) -> ir::CtorInfo {
     let v = i.view();
     ir::CtorInfo::mk(
@@ -190,12 +191,6 @@ pub fn lower_ctor_info(i: &CtorInfo) -> ir::CtorInfo {
         v.usize.clone(),
         v.ssize.clone(),
     )
-}
-
-/// `Lean.IR.ToIR.lowerCtorInfo` (owned argument).
-#[lean_obj::lean_export("Lean.IR.ToIR.lowerCtorInfo")]
-pub fn lower_ctor_info_entry(i: CtorInfo) -> ir::CtorInfo {
-    lower_ctor_info(&i)
 }
 
 /// An instruction lowered before its continuation (`lowerCode`'s frames, built back to front).

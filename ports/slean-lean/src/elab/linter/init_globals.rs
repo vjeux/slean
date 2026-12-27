@@ -2,14 +2,6 @@
 //! modules initialize through `init!` steps instead of their compiled initializers (spec 016
 //! FR37). Ported by kernel perf (`cargo xtask abi-verify --init-gaps` lists what is left).
 
-use lean_obj::Obj;
-
-/// `registerSet`'s `(ref : Name := by exact decl_name%)` (Linter/Sets.lean).
-#[lean_obj::lean_export("Lean.Linter.registerSet._auto_1", module = "Lean.Linter.Sets")]
-pub fn register_set_auto_1() -> Obj {
-    crate::env::globals::by_exact_decl_name()
-}
-
 /// The closed constants of `Lean.Linter.Sets` (spec 016): `register_linter_set`'s syntax
 /// (`«command_Register_linter_set_:=_»`, the parser description its `elab` declares), transcribed
 /// from v4.37.0's IR by `cargo xtask const-check --emit`; each computed once, on first

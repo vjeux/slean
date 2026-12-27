@@ -47,6 +47,7 @@ fn simple_name(s: &str) -> Name {
 pub use crate::meta::imports::throw_error_meta as throw_error;
 
 /// `mvarId.getTag`.
+#[lean_obj::lean_export("Lean.MVarId.getTag", lends = [0], boxed)]
 pub fn get_tag(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Name> {
     Ok(m.get_mvar_decl(mvar_id)?.user_name().clone())
 }
@@ -57,6 +58,7 @@ pub fn set_tag(m: &mut MetaM<'_>, mvar_id: &MVarId, tag: Name) {
 }
 
 /// `appendTag tag suffix`.
+#[lean_obj::lean_export("Lean.Meta.appendTag", lends = [0], boxed)]
 pub fn append_tag(tag: &Name, suffix: &Name) -> Name {
     let suffix = calls::erase_macro_scopes(suffix);
     calls::modify_base(tag, move |base| calls::name_append(base, &suffix))
@@ -70,6 +72,7 @@ pub fn append_tag_suffix(m: &mut MetaM<'_>, mvar_id: &MVarId, suffix: &Name) -> 
 }
 
 /// `mkFreshExprSyntheticOpaqueMVar type tag`.
+#[lean_obj::lean_export("Lean.Meta.mkFreshExprSyntheticOpaqueMVar", boxed)]
 pub fn mk_fresh_expr_synthetic_opaque_mvar(
     m: &mut MetaM<'_>,
     ty: Expr,
@@ -152,6 +155,7 @@ pub fn is_assigned(m: &mut MetaM<'_>, mvar_id: &MVarId) -> bool {
 }
 
 /// `mvarId.checkNotAssigned tacticName`.
+#[lean_obj::lean_export("Lean.MVarId.checkNotAssigned", lends = [0, 1], boxed)]
 pub fn check_not_assigned(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -164,12 +168,14 @@ pub fn check_not_assigned(
 }
 
 /// `mvarId.getType`.
+#[lean_obj::lean_export("Lean.MVarId.getType", lends = [0], boxed)]
 pub fn get_type(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Expr> {
     Ok(m.get_mvar_decl(mvar_id)?.r#type().clone())
 }
 
 /// `mvarId.getType'`: the type in weak head normal form, metavariables instantiated (after the
 /// `whnf`, which can unfold local definitions that introduce metavariables).
+#[lean_obj::lean_export("Lean.MVarId.getType'", lends = [0], boxed)]
 pub fn get_type_prime(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Expr> {
     let t = get_type(m, mvar_id)?;
     let t = m.whnf(t)?;
@@ -177,6 +183,7 @@ pub fn get_type_prime(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Expr> {
 }
 
 /// `mvarId.admit synthetic`: assigns `sorryAx` (a labeled, unique sorry).
+#[lean_obj::lean_export("Lean.MVarId.admit", lends = [0], boxed)]
 pub fn admit(m: &mut MetaM<'_>, mvar_id: &MVarId, synthetic: bool) -> MetaResult<()> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_ADMIT.get())?;
@@ -339,6 +346,7 @@ pub fn get_prop_hyps(m: &mut MetaM<'_>) -> MetaResult<Vec<FVarId>> {
 }
 
 /// `mvarId.inferInstance`.
+#[lean_obj::lean_export("Lean.MVarId.inferInstance", lends = [0], boxed)]
 pub fn infer_instance(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<()> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_INFER_INSTANCE.get())?;
@@ -416,56 +424,13 @@ pub mod exports {
         super::throw_tactic_ex(m, &tactic_name, &mvar_id, msg.get())
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.getTag", boxed)]
-    pub fn get_tag(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Name> {
-        super::get_tag(m, &mvar_id)
-    }
-
     pub fn set_tag(m: &mut MetaM<'_>, mvar_id: MVarId, tag: Name) -> MetaResult<()> {
         super::set_tag(m, &mvar_id, tag);
         Ok(())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.appendTag", boxed)]
-    pub fn append_tag(tag: Name, suffix: &Name) -> Name {
-        super::append_tag(&tag, suffix)
-    }
-
     pub fn append_tag_suffix(m: &mut MetaM<'_>, mvar_id: MVarId, suffix: &Name) -> MetaResult<()> {
         super::append_tag_suffix(m, &mvar_id, suffix)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkFreshExprSyntheticOpaqueMVar", boxed)]
-    pub fn mk_fresh_expr_synthetic_opaque_mvar(
-        m: &mut MetaM<'_>,
-        ty: Expr,
-        tag: Name,
-    ) -> MetaResult<Expr> {
-        super::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.checkNotAssigned", boxed)]
-    pub fn check_not_assigned(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        tactic_name: Name,
-    ) -> MetaResult<()> {
-        super::check_not_assigned(m, &mvar_id, &tactic_name)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.getType", boxed)]
-    pub fn get_type(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Expr> {
-        super::get_type(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.getType'", boxed)]
-    pub fn get_type_prime(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<Expr> {
-        super::get_type_prime(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.admit", boxed)]
-    pub fn admit(m: &mut MetaM<'_>, mvar_id: MVarId, synthetic: bool) -> MetaResult<()> {
-        super::admit(m, &mvar_id, synthetic)
     }
 
     #[lean_obj::lean_export("Lean.MVarId.getNondepPropHyps", boxed)]
@@ -475,11 +440,6 @@ pub mod exports {
 
     pub fn get_prop_hyps(m: &mut MetaM<'_>) -> MetaResult<LArray<FVarId>> {
         Ok(LArray::from_vec(super::get_prop_hyps(m)?))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.inferInstance", boxed)]
-    pub fn infer_instance(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
-        super::infer_instance(m, &mvar_id)
     }
 }
 
@@ -607,7 +567,7 @@ mod calls {
 
     /// `e.headBeta`.
     pub fn head_beta(e: Expr) -> Expr {
-        crate::data::vocab::expr2::head_beta(e)
+        crate::data::vocab::expr2::head_beta(&e)
     }
 
     /// `synthInstance type`.

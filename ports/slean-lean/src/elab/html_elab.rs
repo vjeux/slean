@@ -345,7 +345,7 @@ pub fn check_no_void_children(m: &mut CoreM<'_>, stx: TSyntax) -> CoreResult<Obj
                 ::lean_obj::retype_ref(gt),
             );
             let self_closing = LString::new(&format!("{}/>", self_closing.as_str()));
-            let msg = crate::data::vocab::message::message_of_format(
+            let msg = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
                     "Make it self-closing",
                 )),

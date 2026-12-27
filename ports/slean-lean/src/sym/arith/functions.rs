@@ -171,7 +171,10 @@ fn is_closed_imported(env: &lean_types::lean::environment::LeanEnvironment, e: &
 /// `checkInst declName inst inst'` (private, `MetaM`): an error unless the instances agree at
 /// reducible-and-instances transparency; a pair of closed imported instances found to agree is
 /// recorded in `checkedInstsExt` and not checked again.
-pub(crate) fn check_inst_meta(
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst", lends = [0, 1, 2], boxed
+    )]
+pub fn check_inst_meta(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: &Name,
     inst: &Expr,
@@ -722,7 +725,7 @@ pub mod dict {
         }
         /// `throwError msg` through `MonadError m`.
         pub(crate) fn throw_error(&self, msg: MessageData) -> Obj {
-            crate::env::exception::throw_error(
+            crate::env::exception::throw_with_context(
                 self.monad(),
                 lean_types::lean::exception::MonadError::from_obj(self.at(ERR)),
                 msg,
@@ -799,20 +802,6 @@ pub mod dict {
                 .map_err(Value::into_obj)
         });
         d.lift(x.into_obj())
-    }
-
-    /// `checkInst declName inst inst'` (private): the entry for compiled callers.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Sym.Arith.Functions.0.Lean.Meta.Sym.Arith.checkInst",
-        boxed
-    )]
-    pub fn entry_check_inst(
-        m: &mut lean_types::monad::MetaM<'_>,
-        decl_name: Name,
-        inst: Expr,
-        inst2: Expr,
-    ) -> Res<()> {
-        check_inst_meta(m, &decl_name, &inst, &inst2)
     }
 
     /// `canonExpr (mkAppN head (args ++ [inst]))`, `c` the head and the arguments.

@@ -127,6 +127,7 @@ fn push_pending_with(
 }
 
 /// `ppGoal mvarId`.
+#[lean_obj::lean_export("Lean.Meta.ppGoal", boxed)]
 pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
     let mctx = m.mctx().clone();
     let Some(decl) = crate::data::vocab::metavar_context::find_decl_q(&mctx, mvar_id)
@@ -266,10 +267,6 @@ pub mod exports {
     }
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.ppGoal", boxed)]
-    pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
-        super::pp_goal(m, mvar_id)
-    }
     pub fn should_show_let_value(m: &mut MetaM<'_>, tactic: bool, e: &Expr) -> R<bool> {
         super::should_show_let_value(m, tactic, e)
     }

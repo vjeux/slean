@@ -59,14 +59,14 @@ fn steps_past_the_end_of_a_text_are_counted_exactly() {
         LArray::from_vec(vec![pos(nat(0)), pos(nat(7)), pos(nat(7))]),
     );
     let at = |line: Nat, character: Nat| {
-        lsp_pos_to_utf8_pos(&text, LspPosition::mk(line, character))
+        lsp_to_utf8(&text, &LspPosition::mk(line, character))
             .byte_idx()
             .clone()
     };
     assert_eq!(at(nat(0), big(4)), big(7));
     assert_eq!(at(big(0), big(4)), big(11));
-    let p = lean_pos_to_lsp_pos(text.clone(), Position::mk(big(1), big(3)));
+    let p = lean_to_lsp(&text, &Position::mk(big(1), big(3)));
     assert_eq!((p.line(), p.character()), (&big(0), &big(3)));
-    let p = lean_pos_to_lsp_pos(text, Position::mk(nat(1), big(3)));
+    let p = lean_to_lsp(&text, &Position::mk(nat(1), big(3)));
     assert_eq!((p.line(), p.character()), (&nat(0), &big(4)));
 }

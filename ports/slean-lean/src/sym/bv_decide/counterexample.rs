@@ -49,6 +49,7 @@ fn bitvec_of_nat(w: &Nat, n: &Nat) -> BitVec {
 /// `reconstructCounterExample aig assignment atomsAssignment`: each atom's value (its bits read
 /// from the assignment, a bit past the assignment's end true, as CaDiCaL sets it), then the atoms
 /// with no bit in the AIG as zero.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reconstructCounterExample", lends = [0], boxed)]
 pub fn reconstruct_counter_example(
     aig: &AIG<BVBit>,
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
@@ -642,9 +643,7 @@ fn unused_relevant_hypotheses_explainer(d: &Diagnosis) -> Option<MessageData> {
                     let v = MessageData::compose(t, of_str(" derived via "));
                     MessageData::compose(
                         v,
-                        crate::sym::bv_decide::normalize::hyp::entry_hyp_source_msg(
-                            h.source().clone(),
-                        ),
+                        crate::sym::bv_decide::normalize::hyp::hyp_source_msg(&h.source()),
                     )
                 })
             })
@@ -675,6 +674,7 @@ fn explain(
 /// assignment preceded by what makes it spurious, if anything (`theoryExplainers` =
 /// `functionExplainer`, `spuriousExplainers` = `uninterpretedExplainer` and
 /// `unusedRelevantHypothesesExplainer`, inline).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality", lends = [0], boxed)]
 pub fn explain_counter_example_quality(
     m: &mut MetaM<'_>,
     cex: &CounterExample,
@@ -730,25 +730,6 @@ pub fn explain_counter_example_quality(
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `reconstructCounterExample aig assignment atomsAssignment`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reconstructCounterExample", boxed)]
-pub fn entry_reconstruct_counter_example(
-    aig: AIG<BVBit>,
-    assignment: &LArray<Prod<Boxed<bool>, Nat>>,
-    atoms: &HashMap<Nat, Prod<Nat, Prod<Expr, Boxed<bool>>>>,
-) -> LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> {
-    reconstruct_counter_example(&aig, assignment, atoms)
-}
-
-/// `explainCounterExampleQuality counterExample`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.explainCounterExampleQuality", boxed)]
-pub fn entry_explain_counter_example_quality(
-    m: &mut MetaM<'_>,
-    cex: CounterExample,
-) -> Res<MessageData> {
-    explain_counter_example_quality(m, &cex)
-}
 
 /// `functionExplainer d`.
 #[lean_obj::lean_export(

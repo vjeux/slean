@@ -227,6 +227,8 @@ fn modify_field(s: State, i: usize, g: impl FnOnce(Obj) -> Obj) -> State {
     State::from_obj(o)
 }
 
+/// `Lean.Parser.ParserExtension.addEntryImpl`.
+#[lean_obj::lean_export("Lean.Parser.ParserExtension.addEntryImpl", lends = [1])]
 pub fn add_entry_impl(s: State, e: &Entry) -> State {
     use lean_types::init::prelude::ExceptView;
     let mut refused: Option<LString> = None;
@@ -426,6 +428,7 @@ pub fn ext_state(env: &LeanEnvironment) -> State {
 }
 
 /// `getTokenTable env`.
+#[lean_obj::lean_export("Lean.Parser.getTokenTable", lends = [0])]
 pub fn get_token_table(env: &LeanEnvironment) -> Trie<LString> {
     ext_state(env).tokens().clone()
 }
@@ -442,6 +445,7 @@ pub fn is_parser_category(env: &LeanEnvironment, cat_name: &Name) -> bool {
 
 /// `getSyntaxNodeKindCategories env kind` (Lean v4.37.0): the parser categories with a parser for
 /// the syntax node kind `kind`, in the category map's iteration order.
+#[lean_obj::lean_export("Lean.Parser.getSyntaxNodeKindCategories", lends = [0, 1])]
 pub fn get_syntax_node_kind_categories(
     env: &LeanEnvironment,
     kind: &Name,
@@ -473,6 +477,7 @@ pub fn add_syntax_node_kind(env: LeanEnvironment, k: Name) -> LeanEnvironment {
 }
 
 /// `mkParserState input`: `{ cache := initCacheForInput input }`.
+#[lean_obj::lean_export("Lean.Parser.mkParserState", boxed)]
 pub fn mk_parser_state(input: &LString) -> ParserState {
     ParserState::mk(
         super::types::stack_empty(),
@@ -515,6 +520,7 @@ fn category_antiquot_fn(cat_name: &Name) -> Closure {
 }
 
 /// `categoryParserFnImpl catName ctx s`.
+#[lean_obj::lean_export("Lean.Parser.categoryParserFnImpl", lends = [0, 1])]
 pub fn category_parser_fn_impl(
     cat_name: &Name,
     ctx: &ParserContext,
@@ -1062,6 +1068,7 @@ fn file_map_of_string(input: &LString) -> lean_types::lean::data::position::File
 /// roles, `parseContent`) builds an input context over the whole file's source for each code
 /// element, and rebuilding its map each time made such files quadratic. And when the input has no
 /// `\r\n`, `crlfToLf` gives the same contents, so the normalized map is the first one.
+#[lean_obj::lean_export("Lean.Parser.mkInputContext", erased = [4], lends = [0, 1, 3], boxed, red_arg(x0, x1, x2, x3), red_arg_boxed)]
 pub fn mk_input_context(
     input: &LString,
     file_name: &LString,
@@ -1093,6 +1100,7 @@ pub fn mk_input_context(
 }
 
 /// `runParserCategory env catName input fileName`.
+#[lean_obj::lean_export("Lean.Parser.runParserCategory", lends = [0, 1, 2, 3])]
 pub fn run_parser_category(
     env: &LeanEnvironment,
     cat_name: &Name,
@@ -1159,32 +1167,6 @@ pub fn add_parser_category(
         .clone();
     let entry = Entry::category(cat_name.clone(), decl_name.clone(), behavior);
     Except::ok(crate::env::scoped_env_extension::add_entry(ext, env, entry))
-}
-
-/// Port entries of part 3, with abi-gen's signatures.
-pub mod ext_entries3 {
-    use super::*;
-
-    /// `mkInputContext` (its proof argument is erased by the export glue).
-    #[lean_obj::lean_export("Lean.Parser.mkInputContext", erased = [4], boxed, red_arg(x0, x1, x2, x3), red_arg_boxed)]
-    pub fn mk_input_context(
-        input: LString,
-        file_name: LString,
-        normalize: bool,
-        end_pos: PosRaw,
-    ) -> InputContext {
-        super::mk_input_context(&input, &file_name, normalize, &end_pos)
-    }
-    /// `runParserCategory`.
-    #[lean_obj::lean_export("Lean.Parser.runParserCategory")]
-    pub fn run_parser_category(
-        env: LeanEnvironment,
-        cat_name: Name,
-        input: LString,
-        file_name: LString,
-    ) -> Except<LString, Syntax> {
-        super::run_parser_category(&env, &cat_name, &input, &file_name)
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1540,6 +1522,11 @@ pub fn add_builtin_parser_category(
 }
 
 /// `ParserExtension.mkInitial` (private): the builtin tokens, kinds and categories.
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial",
+    io,
+    boxed
+)]
 pub fn parser_extension_mk_initial() -> IoResult<State> {
     use lean_types::lean::parser::extension::StateApi;
     let tokens: lean_obj::monad::LeanRef<Trie<LString>> =
@@ -1651,15 +1638,6 @@ pub fn run_parser_attribute_hooks(
 pub mod builtin_entries {
     use super::*;
 
-    /// `ParserExtension.mkInitial` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Parser.Extension.0.Lean.Parser.ParserExtension.mkInitial",
-        io,
-        boxed
-    )]
-    pub fn parser_extension_mk_initial() -> IoResult<State> {
-        super::parser_extension_mk_initial()
-    }
     /// `addBuiltinLeadingParser`.
     pub fn add_builtin_leading_parser(
         cat_name: Name,
@@ -1707,6 +1685,7 @@ mod wrap_imports {
 }
 
 /// `Entry.toOLeanEntry e`.
+#[lean_obj::lean_export("Lean.Parser.ParserExtension.Entry.toOLeanEntry", lends = [0])]
 pub fn entry_to_olean_entry(e: &Entry) -> lean_types::lean::parser::extension::OLeanEntry {
     use lean_types::lean::parser::extension::{OLeanEntry, OLeanEntryApi};
     match e.view() {
@@ -1779,6 +1758,7 @@ pub fn with_set_option_value(p: Parser) -> Parser {
 }
 
 /// `parserOfStack offset prec`: `parserOfStackFn offset` under the precedence `prec`.
+#[lean_obj::lean_export("Lean.Parser.parserOfStack")]
 pub fn parser_of_stack(offset: Nat, prec: Nat) -> Parser {
     let adapt = wrap_imports::parser_of_stack_lam_0_pap(prec.into_obj());
     let f = wrap_imports::parser_of_stack_fn_pap(offset.into_obj());
@@ -1792,11 +1772,6 @@ pub fn parser_of_stack(offset: Nat, prec: Nat) -> Parser {
 pub mod wrap_entries {
     use super::*;
 
-    /// `ParserExtension.Entry.toOLeanEntry`.
-    #[lean_obj::lean_export("Lean.Parser.ParserExtension.Entry.toOLeanEntry")]
-    pub fn entry_to_olean_entry(e: Entry) -> lean_types::lean::parser::extension::OLeanEntry {
-        super::entry_to_olean_entry(&e)
-    }
     /// `isValidSyntaxNodeKind`.
     pub fn is_valid_syntax_node_kind(env: LeanEnvironment, k: Name) -> bool {
         super::is_valid_syntax_node_kind(&env, &k)
@@ -1820,11 +1795,6 @@ pub mod wrap_entries {
     /// `Lean.Parser.withSetOptionValue`.
     pub fn with_set_option_value(p: Parser) -> Parser {
         super::with_set_option_value(p)
-    }
-    /// `parserOfStack`.
-    #[lean_obj::lean_export("Lean.Parser.parserOfStack")]
-    pub fn parser_of_stack(offset: Nat, prec: Nat) -> Parser {
-        super::parser_of_stack(offset, prec)
     }
 }
 
@@ -1911,6 +1881,7 @@ mod slean_core_free {
 
 /// `registerParserCategory env attrName catName behavior ref`: the category, and the dynamic
 /// parser attribute `attrName` for it.
+#[lean_obj::lean_export("Lean.Parser.registerParserCategory", io, boxed, repr(x3 = u8))]
 pub fn register_parser_category(
     env: LeanEnvironment,
     attr_name: Name,
@@ -1930,23 +1901,6 @@ pub fn register_parser_category(
         r#ref,
         args,
     )
-}
-
-/// Port entries of the elaborator-facing Extension functions.
-pub mod token_entries {
-    use super::*;
-
-    /// `registerParserCategory`.
-    #[lean_obj::lean_export("Lean.Parser.registerParserCategory", io, boxed, repr(x3 = u8))]
-    pub fn register_parser_category(
-        env: LeanEnvironment,
-        attr_name: Name,
-        cat_name: Name,
-        behavior: LeadingIdentBehavior,
-        r#ref: Name,
-    ) -> IoResult<LeanEnvironment> {
-        super::register_parser_category(env, attr_name, cat_name, behavior, r#ref)
-    }
 }
 
 /// `Internal.isStage0 ()`: slean's runtime answers false (slean-rt-core's
@@ -2047,6 +2001,7 @@ pub fn compile_parser_descr_core(
 
 /// `compileParserDescr categories d` (ImportM, its context `ctx`): `compileParserDescrCore` over
 /// the context's environment and options and the parser alias table.
+#[lean_obj::lean_export("Lean.Parser.compileParserDescr", io, lends = [0, 1], boxed)]
 pub fn compile_parser_descr(
     categories: &ParserCategories,
     d: &lean_types::init::prelude::ParserDescr,
@@ -2061,16 +2016,6 @@ pub fn compile_parser_descr(
 /// Port entry of `compileParserDescr`.
 pub mod descr_entries {
     use super::*;
-
-    /// `compileParserDescr` (ImportM: its context `ctx`).
-    #[lean_obj::lean_export("Lean.Parser.compileParserDescr", io, boxed)]
-    pub fn compile_parser_descr(
-        categories: ParserCategories,
-        d: lean_types::init::prelude::ParserDescr,
-        ctx: &lean_types::lean::environment::Context,
-    ) -> IoResult<Parser> {
-        super::compile_parser_descr(&categories, &d, ctx)
-    }
 
     /// `compileParserDescrCore`.
     #[lean_obj::lean_export("Lean.Parser.compileParserDescrCore")]
@@ -2140,6 +2085,7 @@ type LazyParser = lean_obj::LThunk<Except<LString, Parser>>;
 /// the imported parser declaration `declName` that evaluates and compiles the declaration on first
 /// use (a thunk the parser's collectors and function share); its `firstTokens` are the imported
 /// entry's.
+#[lean_obj::lean_export("_private.Lean.Parser.Extension.0.Lean.Parser.mkLazyImportedParser")]
 pub fn mk_lazy_imported_parser(
     env: LeanEnvironment,
     opts: lean_types::lean::data::options::Options,
@@ -2257,19 +2203,6 @@ pub mod olean_entries {
         )
     }
 
-    /// `mkLazyImportedParser` (private).
-    #[lean_obj::lean_export("_private.Lean.Parser.Extension.0.Lean.Parser.mkLazyImportedParser")]
-    pub fn mk_lazy_imported_parser(
-        env: LeanEnvironment,
-        opts: lean_types::lean::data::options::Options,
-        aliases: Obj,
-        categories: ParserCategories,
-        decl_name: Name,
-        first_tokens: FirstTokens,
-    ) -> Parser {
-        super::mk_lazy_imported_parser(env, opts, aliases, categories, decl_name, first_tokens)
-    }
-
     /// `mkLazyImportedParser._lam_0`: the thunk's computation, `mkParserOfConstantCore`'s parser
     /// or its error prefixed with the declaration's name.
     #[lean_obj::lean_export(
@@ -2367,7 +2300,7 @@ fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
 /// `↑s : MessageData` (`ofFormat (format s)`).
 fn msg_of_string(s: LString) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(s))
+    crate::data::vocab::message::of_format(Format::text(s))
 }
 
 /// `ParserAttribute.add attrName catName declName stx attrKind` (private): the parser `declName`
@@ -2867,7 +2800,7 @@ fn builtin_parser_attribute_add(
                     ),
                     s("]` must be global, not `"),
                 ),
-                crate::data::vocab::message::message_of_format(
+                crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::text(LString::new(k)),
                 ),
             ),
@@ -2912,7 +2845,7 @@ fn builtin_parser_attribute_add(
                     ),
                     s("` has type"),
                 ),
-                crate::data::vocab::message_format::indent_expr_port(ty),
+                crate::data::vocab::message_format::indent_expr(&ty),
             );
             return crate::core::rt::monad_env::throw_error(m, msg);
         }

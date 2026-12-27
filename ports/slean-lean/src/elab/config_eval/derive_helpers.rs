@@ -101,7 +101,7 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
             if !use_ctor(&ival, ctor) {
                 continue;
             }
-            let ct = crate::meta::infer_type::exports::infer_type_imp(
+            let ct = crate::meta::infer_type::infer_type_imp(
                 m.inner_mut(),
                 Expr::r#const(ctor.clone(), lean_types::List::nil()),
             )?;
@@ -130,8 +130,7 @@ pub fn extra_deps(m: &mut TermM<'_>, type_ref: &Syntax, ty: &Expr) -> R<Vec<Expr
                 return crate::core::rt::monad_env::throw_error(m, msg);
             }
             for x in xs {
-                let x_ty =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), x.clone())?;
+                let x_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), x.clone())?;
                 if crate::data::vocab::expr::has_mvar(&x_ty) {
                     let msg = cat(vec![
                         md("Field `"),

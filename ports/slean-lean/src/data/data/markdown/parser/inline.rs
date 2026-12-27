@@ -82,6 +82,10 @@ fn parse_character_reference(src: &Src, cur: Cur) -> Option<(Inline, usize)> {
 }
 
 /// `isEmailLocalChar c`: ASCII alphanumerics and ``.!#$%&'*+/=?^_`{|}~-`` (CommonMark §6.5).
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.isEmailLocalChar",
+    boxed
+)]
 fn email_local_char(c: char) -> bool {
     c.is_ascii_alphanumeric()
         || matches!(
@@ -891,6 +895,10 @@ impl TState {
 }
 
 /// `mayBeginInline extensions c`: whether `c` may begin an inline construct or a line ending.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.mayBeginInline",
+    boxed
+)]
 fn may_begin_inline(latex_math: bool, c: char) -> bool {
     matches!(
         c,
@@ -938,15 +946,6 @@ fn parse_character_reference_q(s: Slice, cur: InlineCursor) -> LOption<Prod<Inli
     LOption::from_option(
         parse_character_reference(&src, Cur::of(&cur)).map(|(i, p)| Prod::new(i, pos_at(p))),
     )
-}
-
-/// `isEmailLocalChar c`.
-#[lean_obj::lean_export(
-    "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.isEmailLocalChar",
-    boxed
-)]
-fn is_email_local_char(c: char) -> bool {
-    email_local_char(c)
 }
 
 /// `parseAutolinkUri? cur`.
@@ -1240,15 +1239,6 @@ fn skip_char_export(
     let mut t = TState::of(&st);
     t.skip_char(&Src::new(s, st.rest().source()));
     tokenize_m(unit(), &t)
-}
-
-/// `mayBeginInline extensions c`.
-#[lean_obj::lean_export(
-    "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.mayBeginInline",
-    boxed
-)]
-fn may_begin_inline_export(extensions: bool, c: char) -> bool {
-    may_begin_inline(extensions, c)
 }
 
 /// `skipText`.

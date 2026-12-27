@@ -14,6 +14,10 @@ use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
 use lean_types::prelude::*;
 
 /// `instToMessageDataHypSource.stripFlatten s`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.stripFlatten",
+    boxed
+)]
 pub fn hyp_source_strip_flatten(s: &HypSource) -> HypSource {
     let mut s = s.clone();
     loop {
@@ -26,6 +30,7 @@ pub fn hyp_source_strip_flatten(s: &HypSource) -> HypSource {
 }
 
 /// `instToMessageDataHypSource.go s`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.go", lends = [0])]
 pub fn hyp_source_msg(s: &HypSource) -> MessageData {
     let c = MessageData::compose;
     match s.view() {
@@ -51,21 +56,6 @@ pub fn hyp_source_msg(s: &HypSource) -> MessageData {
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `instToMessageDataHypSource.go s`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.go")]
-pub fn entry_hyp_source_msg(s: HypSource) -> MessageData {
-    hyp_source_msg(&s)
-}
-
-/// `instToMessageDataHypSource.stripFlatten s`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.stripFlatten",
-    boxed
-)]
-pub fn entry_hyp_source_strip_flatten(s: &HypSource) -> HypSource {
-    hyp_source_strip_flatten(s)
-}
 
 // ---------------------------------------------------------------------------------------------
 // The instances of `HypSource` and `Hyp`

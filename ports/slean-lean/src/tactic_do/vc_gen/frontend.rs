@@ -382,7 +382,7 @@ fn theorems_rewrite_simproc(
                 .map_err(Value::into_obj)
             },
         );
-        crate::sym::simp::rewrite::entry_theorems_rewrite(d, &thms, discharge.into_obj(), e)
+        crate::sym::simp::rewrite::theorems_rewrite(d, &thms, &discharge.into_obj(), &e)
     })
 }
 
@@ -419,7 +419,7 @@ fn resolve_id_or_cdot_alias(
     without_check_deprecated: bool,
 ) -> Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> {
     use lean_types::init::prelude::{TSyntax, TSyntaxApi};
-    let saved = crate::meta::basic_state::exports::save_state(m.inner_mut())?;
+    let saved = crate::meta::basic_state::save_state(m.inner_mut())?;
     let resolve = |m: &mut lean_types::monad::TermM<'_>| {
         crate::elab::term::term_elab_m::resolve_id_q(
             m,
@@ -440,7 +440,7 @@ fn resolve_id_or_cdot_alias(
             {
                 return Err(e);
             }
-            crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), saved)?;
+            crate::meta::basic_state::saved_state_restore(m.inner_mut(), &saved)?;
             crate::elab::builtin_notation::elab_cdot_function_alias_q(m, TSyntax::mk(term.clone()))
         }
     }
@@ -964,7 +964,7 @@ pub fn mk_context(
         .cloned()
         .unwrap_or_else(|| crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone());
     for thm in simp_term_thms {
-        simp_thms = crate::simp::simp_theorems::exports::add_simp_theorem(simp_thms, thm);
+        simp_thms = crate::simp::simp_theorems::add_simp_theorem(simp_thms, &thm);
     }
     if star_arg && !ignore_star_arg {
         let fvars = crate::tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;
@@ -993,8 +993,7 @@ pub fn mk_context(
             }
         }
     }
-    let backward_rules =
-        crate::tactic_do::vc_gen::context::exports::mk_backward_rules(m.inner_mut())?;
+    let backward_rules = crate::tactic_do::vc_gen::context::mk_backward_rules(m.inner_mut())?;
     let all_spec_thms = crate::tactic_do::vc_gen::spec_db::exports::add_simp_specs(
         m.inner_mut(),
         spec_thms,
@@ -1054,9 +1053,9 @@ fn elab_spec_term(
     if crate::data::util::sorry::has_synthetic_sorry(&e) {
         return Ok(lean_types::Option::none());
     }
-    let e = crate::data::vocab::expr3::eta(e);
+    let e = crate::data::vocab::expr3::eta(&e);
     if crate::data::vocab::expr::has_mvar(&e) {
-        let r = crate::meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
+        let r = crate::meta::abstract_mvars::abstract_mvars(m.inner_mut(), e, true)?;
         Ok(lean_types::Option::some(lean_types::Prod::new(
             r.param_names().clone(),
             r.expr().clone(),
@@ -1125,7 +1124,7 @@ fn elab_frame_db_body(
     };
     use lean_types::lean::meta::sym::pattern::PatternApi;
     use lean_types::lean::metavar_context::MetavarDeclApi;
-    let mut tree = ::lean_obj::retype(crate::meta::discr_tree::basic::exports::empty());
+    let mut tree = ::lean_obj::retype(crate::meta::discr_tree::basic::empty());
     let mut entries: Vec<FrameEntry> = Vec::new();
     for (i, alt) in alts.iter().enumerate() {
         let head = crate::tactic_do::util::arg(alt, 1);
@@ -1297,7 +1296,7 @@ pub fn parse_args(
             let frame_db = if slean_init::core_data::init::meta::defs::syntax_is_none(&a4) {
                 use lean_types::lean::elab::tactic::vc_gen::context::{FrameDB, FrameDBApi};
                 FrameDB::mk(
-                    ::lean_obj::retype(crate::meta::discr_tree::basic::exports::empty()),
+                    ::lean_obj::retype(crate::meta::discr_tree::basic::empty()),
                     lean_obj::LArray::new(),
                 )
             } else {

@@ -28,6 +28,9 @@ names! {
 
 /// `projectsRewritableOperand rhs`: whether the `fst`/`snd` rewrites decompose the projected
 /// operand.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsRewritableOperand", lends = [0], boxed
+    )]
 pub fn projects_rewritable_operand(rhs: &Expr) -> bool {
     let Some(eposts) = get_app_args(rhs).get(2).cloned() else {
         return false;
@@ -176,14 +179,9 @@ pub fn saturate_lattice_op(
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
                 });
-                crate::sym::simp::rewrite::entry_theorems_rewrite(
-                    d,
-                    &thms3,
-                    discharge.into_obj(),
-                    cur.clone(),
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
+                crate::sym::simp::rewrite::theorems_rewrite(d, &thms3, &discharge.into_obj(), &cur)
+                    .map(Value::into_obj)
+                    .map_err(Value::into_obj)
             },
         )
     };
@@ -205,7 +203,7 @@ pub fn saturate_lattice_op(
                 super::handles::meta_s(s),
                 m!(
                     "lattice saturation did not terminate; the rewrite set is likely non-terminating on",
-                    crate::data::vocab::message_format::indent_expr_port(cur)
+                    crate::data::vocab::message_format::indent_expr(&cur)
                 ),
             );
         }
@@ -653,13 +651,5 @@ pub mod exports {
         u8::from(super::i_sup_applies(&<Expr as lean_obj::Value>::from_obj(
             rhs.clone(),
         )))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsRewritableOperand",
-        boxed
-    )]
-    pub fn projects_rewritable_operand(rhs: Expr) -> bool {
-        super::projects_rewritable_operand(&rhs)
     }
 }

@@ -402,7 +402,7 @@ fn empty_tree<T: Value>() -> T {
 
 /// `msg : MessageData` for a string `msg` (`ofFormat (format msg)`).
 fn string_message(s: LString) -> MessageData {
-    crate::data::vocab::message::message_of_format(Format::text(s))
+    crate::data::vocab::message::of_format(Format::text(s))
 }
 
 /// The message `{ fileName, pos, severity, data }` with the other fields' defaults.
@@ -909,9 +909,8 @@ pub fn parse_imports(
         None => LString::new("<input>"),
     };
     let end_pos = PosRaw::mk(Nat::from_u64(input.as_bytes().len() as u64));
-    let input_ctx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-        input, file_name, true, end_pos,
-    );
+    let input_ctx =
+        crate::parser::safe::extension::mk_input_context(&input, &file_name, true, &end_pos);
     // v4.37's `parseHeader` takes a start position (`0` by default).
     let r = crate::parser::safe::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0)))
         .map(

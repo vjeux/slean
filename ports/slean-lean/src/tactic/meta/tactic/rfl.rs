@@ -150,7 +150,7 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
                 r.map(|msg| msg.into_obj())
                     .map_err(|e: Exception| e.into_obj())
             });
-            let explanation = crate::meta::basic_misc::exports::message_data_of_lazy_m(
+            let explanation = crate::meta::basic_misc::message_data_of_lazy_m(
                 lazy.into_obj(),
                 LArray::from_vec(vec![lhs.clone(), rhs.clone()]),
             );
@@ -286,7 +286,7 @@ pub mod startup {
         let descr = crate::env::scoped_env_extension::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
             name,
             add_entry.into_obj(),
-            crate::meta::discr_tree::basic::exports::empty().into_obj(),
+            crate::meta::discr_tree::basic::empty().into_obj(),
             finalize_import.into_obj(),
             export_entry.into_obj(),
             false,

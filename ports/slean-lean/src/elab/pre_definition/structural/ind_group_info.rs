@@ -190,9 +190,9 @@ pub fn ind_group_inst_nested_type_formers(
                     "assertion violation: xs.size > 0\n      ",
                 );
             };
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m, last)?;
+            let ty = crate::meta::infer_type::infer_type_imp(m, last)?;
             let init = LArray::from_vec(xs[..xs.len() - 1].to_vec());
-            crate::meta::binding::exports::mk_forall_fvars(
+            crate::meta::binding::mk_forall_fvars(
                 m,
                 &init,
                 ty,

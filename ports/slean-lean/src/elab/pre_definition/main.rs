@@ -88,7 +88,7 @@ pub fn beta_reduce_let_rec_apps(
                     .iter()
                     .all(|a| is_rec_fn_const(&crate::data::vocab::expr::get_app_fn(a), &pds));
             Ok(if redex {
-                crate::meta::transform::Step::Visit(crate::data::vocab::expr2::head_beta(e.clone()))
+                crate::meta::transform::Step::Visit(crate::data::vocab::expr2::head_beta(&e))
             } else {
                 crate::meta::transform::Step::Continue(None)
             })
@@ -326,9 +326,9 @@ pub fn ensure_no_unassigned_level_mvars_at_pre_def(
                 text("declaration `"),
                 crate::data::vocab::message::message_of_name(name.clone()),
                 text("` contains universe level metavariables at the expression"),
-                crate::data::vocab::message_format::indent_expr_port(e),
+                crate::data::vocab::message_format::indent_expr(&e),
                 text("\nin the declaration body"),
-                crate::data::vocab::message_format::indent_expr_port(exposed),
+                crate::data::vocab::message_format::indent_expr(&exposed),
             ]);
             // TermElabM's `throwError` (its macro stack too)
             crate::core::rt::monad_env::throw_error(m, msg)
@@ -392,8 +392,7 @@ pub fn add_sorried(
         if crate::env::environment::contains(env, pre_def.decl_name().clone(), true) {
             continue;
         }
-        let value =
-            crate::meta::sorry::exports::mk_sorry(m.inner_mut(), pre_def.r#type().clone(), true)?;
+        let value = crate::meta::sorry::mk_sorry(m.inner_mut(), pre_def.r#type().clone(), true)?;
         let all = List::from_vec(vec![pre_def.decl_name().clone()]);
         let decl = if crate::elab::def_view::def_kind_is_theorem(pre_def.kind()) {
             Declaration::thm_decl(TheoremVal::mk(constant_val(pre_def), value, all))
@@ -452,7 +451,7 @@ pub fn add_and_compile_partial(
                             true,
                         )
                     })?;
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     m.inner_mut(),
                     &xs,
                     s,
@@ -843,7 +842,7 @@ fn orelse_merge_errors(
             ExceptionView::Error { msg, .. } => {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 // the public `orelseMergeErrors`' `m₁ ++ Format.line ++ Format.line ++ m₂`
-                let line = || crate::data::vocab::message::message_of_format(Format::line());
+                let line = || crate::data::vocab::message::of_format(Format::line());
                 let merged = MessageData::compose(
                     MessageData::compose(MessageData::compose(msg1, line()), line()),
                     msg.clone(),
@@ -988,9 +987,7 @@ fn add_pre_definitions_core(
                             text("invalid use of `partial`, `"),
                             crate::data::vocab::message::message_of_name(p.decl_name().clone()),
                             text("` is not a function"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                p.r#type().clone(),
-                            ),
+                            crate::data::vocab::message_format::indent_expr(&p.r#type()),
                         ]);
                         return crate::elab::term::term_elab_m::with_ref(
                             m,
@@ -1065,7 +1062,7 @@ fn add_pre_definitions_core(
                                     .collect();
                                 let joined = crate::data::vocab::message::message_join_sep(
                                     List::from_vec(names),
-                                    crate::data::vocab::message::message_of_format(Format::line()),
+                                    crate::data::vocab::message::of_format(Format::line()),
                                 );
                                 msg_cat(&[
                                     text("fail to show termination for"),

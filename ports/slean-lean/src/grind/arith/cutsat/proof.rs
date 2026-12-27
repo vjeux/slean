@@ -2420,7 +2420,7 @@ fn mk_proof(
             vr::poly_collect_vars(Poly::cast_ref(k).clone(), s)
         });
         let used = collect_map_vars(&expr_decls, used, |k, s| {
-            vr::expr_collect_vars(LinExpr::cast_ref(k).clone(), s)
+            vr::collect(&LinExpr::cast_ref(k), s)
         });
         let vars2 = found_vars_to_array(&used);
         let var_rename = mk_var_rename(&vars2);
@@ -2517,16 +2517,15 @@ fn mk_proof(
         let var_rename = mk_var_rename(&vars2);
         raw_fold(&ring_expr_decls, (), |(), e, fvar| {
             xs.push(Expr::cast_ref(fvar).clone());
-            vs.push(crate::sym::arith::to_expr::of_ring_expr(
-                svr::expr_rename_vars(RingExpr::cast_ref(e), &var_rename),
+            vs.push(crate::sym::arith::to_expr::ring_expr(
+                &svr::expr_rename_vars(RingExpr::cast_ref(e), &var_rename),
             ));
         });
         raw_fold(&ring_poly_decls, (), |(), p, fvar| {
             xs.push(Expr::cast_ref(fvar).clone());
-            vs.push(crate::sym::arith::to_expr::of_poly(svr::poly_rename_vars(
-                RingPoly::cast_ref(p),
-                &var_rename,
-            )));
+            vs.push(crate::sym::arith::to_expr::poly_expr(
+                &svr::poly_rename_vars(RingPoly::cast_ref(p), &var_rename),
+            ));
         });
         let ring_ctxs: Vec<(Nat, CtxVar)> =
             raw_fold(s.ring_ctxs().obj(), Vec::new(), |mut v, k, x| {

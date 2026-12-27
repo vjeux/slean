@@ -80,7 +80,8 @@ pub fn shiftr(n: JsonNumber, s: &Nat) -> JsonNumber {
     JsonNumber::mk(m, e)
 }
 /// `countDigits n`: decimal digits of `n` (1 for 0).
-fn count_digits(n: &Nat) -> Nat {
+#[lean_obj::lean_export("_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.countDigits", lends = [0])]
+pub fn count_digits(n: &Nat) -> Nat {
     nat(n.to_string().len() as u64)
 }
 fn normalize_parts(n: &JsonNumber) -> (Int, Nat, Int) {
@@ -406,11 +407,6 @@ macro_rules! closed_inst {
     };
 }
 
-/// `countDigits n` (the private entry).
-#[lean_obj::lean_export("_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.countDigits")]
-pub fn entry_count_digits(n: Nat) -> Nat {
-    count_digits(&n)
-}
 /// `countDigits.loop n digits`.
 #[lean_obj::lean_export("_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.countDigits.loop")]
 pub fn count_digits_loop(n: Nat, digits: Nat) -> Nat {
@@ -842,7 +838,9 @@ fn bracket(l: &str, f: Format, r: &str) -> Format {
 fn comma_line() -> Format {
     app(text(","), Format::line())
 }
-fn render_u(j: &Json) -> Format {
+/// `Json.render j`.
+#[lean_obj::lean_export("Lean.Json.render", lends = [0])]
+pub fn render(j: &Json) -> Format {
     match j.view() {
         JsonView::Null => text("null"),
         JsonView::Bool { b: true } => text("true"),
@@ -850,7 +848,7 @@ fn render_u(j: &Json) -> Format {
         JsonView::Num { n } => Format::text(to_string(n.clone())),
         JsonView::Str { s } => text(&slean_base::json::quoted(s.as_str())),
         JsonView::Arr { elems } => {
-            let fs: Vec<Format> = elems.iter().map(render_u).collect();
+            let fs: Vec<Format> = elems.iter().map(render).collect();
             bracket("[", join_sep(fs, &comma_line()), "]")
         }
         JsonView::Obj { kv_pairs } => {
@@ -862,7 +860,7 @@ fn render_u(j: &Json) -> Format {
                         app(text(&slean_base::json::quoted(k.as_str())), text(":")),
                         Format::line(),
                     ),
-                    render_u(v),
+                    render(v),
                 );
                 acc.push(Format::group(kv, FlattenBehavior::AllOrNone));
                 acc
@@ -872,11 +870,6 @@ fn render_u(j: &Json) -> Format {
         }
         _ => unreachable!("Json has six constructors"),
     }
-}
-/// `Json.render j`.
-#[lean_obj::lean_export("Lean.Json.render")]
-pub fn render(j: Json) -> Format {
-    render_u(&j)
 }
 /// `Json.pretty j lineWidth`: `Format.pretty (render j) lineWidth`, laid out from the value's
 /// tokens rather than through the `Format` (spec 031 FR116).

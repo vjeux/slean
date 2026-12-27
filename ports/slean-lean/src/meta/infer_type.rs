@@ -94,6 +94,7 @@ pub fn throw_type_expected<T>(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<T> {
 }
 
 /// `getLevel type`: `u` when `type : Sort u`; an assignable metavariable type becomes `Sort ?u`.
+#[lean_obj::lean_export("Lean.Meta.getLevel", lends = [0], boxed)]
 pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
     let mut kept = Kept::default();
     let u = typing::get_level(&mut MetaObjects::new(&mut kept, m), Term(ty))?;
@@ -150,6 +151,7 @@ pub fn with_infer_type_config<R>(
 }
 
 /// `inferTypeImp e` (`@[export lean_infer_type]`): `withIncRecDepth <| withInferTypeConfig (infer e)`.
+#[lean_obj::lean_export("Lean.Meta.inferTypeImp", symbol = "lean_infer_type", owned_slots = [0, 1, 2, 3], boxed, slot)]
 pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     m.with_inc_rec_depth(|m| infer(m, consume_mdata(&e)))
 }
@@ -311,6 +313,7 @@ pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 }
 
 /// `isTypeFormer e`: two questions, as Lean asks them.
+#[lean_obj::lean_export("Lean.Meta.isTypeFormer", lends = [0], boxed)]
 pub fn is_type_former(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     let ty = infer_type_imp(m, e.clone())?;
     is_type_former_type(m, &ty)
@@ -410,12 +413,6 @@ pub mod exports {
     }
     use super::*;
 
-    /// `inferTypeImp e` (`@[export lean_infer_type]`).
-    #[lean_obj::lean_export("Lean.Meta.inferTypeImp", symbol = "lean_infer_type", owned_slots = [0, 1, 2, 3], boxed, slot)]
-    pub fn infer_type_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::infer_type_imp(m, e)
-    }
-
     /// `isProp e`.
     #[lean_obj::lean_export("Lean.Meta.isProp", boxed)]
     pub fn is_prop(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
@@ -434,12 +431,6 @@ pub mod exports {
         super::is_type(m, &e)
     }
 
-    /// `getLevel type`.
-    #[lean_obj::lean_export("Lean.Meta.getLevel", boxed)]
-    pub fn get_level(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Level> {
-        super::get_level(m, &ty)
-    }
-
     /// `typeFormerTypeLevel type`.
     pub fn type_former_type_level(
         m: &mut MetaM<'_>,
@@ -456,12 +447,6 @@ pub mod exports {
     /// `isPropFormerType type`.
     pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<bool> {
         super::is_prop_former_type(m, &ty)
-    }
-
-    /// `isTypeFormer e`.
-    #[lean_obj::lean_export("Lean.Meta.isTypeFormer", boxed)]
-    pub fn is_type_former(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-        super::is_type_former(m, &e)
     }
 
     /// `arrowDomainsN n type`.

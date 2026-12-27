@@ -546,9 +546,9 @@ pub fn unresolve_name_global_avoiding_locals<'a, H: TraceM<'a> + MetaStack<'a>>(
 
 /// `m!s` for a plain string (`MessageData.ofFormat (.text s)`).
 fn text_msg(s: &str) -> MessageData {
-    crate::data::vocab::message::message_of_format(
-        lean_types::init::data::format::basic::Format::text(LString::new(s)),
-    )
+    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(s),
+    ))
 }
 
 /// `withRef r` of a reference: `replaceRef r (← getRef)`.

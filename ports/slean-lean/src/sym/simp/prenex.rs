@@ -80,6 +80,7 @@ fn mk_prop_eq_symm(lhs: Expr, rhs: Expr, h: Expr) -> Expr {
 
 /// `minscope e`: an `∃` (with `∧`/`∨` body) or `∀` (over `∧`/`∨`) pushed into the side that uses
 /// its variable.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.minscope", lends = [0], boxed)]
 pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     if let Some(a) = args(d, e, name!("Exists"), 2) {
         let q = a[1].clone();
@@ -276,6 +277,7 @@ fn exists_anon(d: &mut SimpM<'_>, alpha: &Expr, body: Expr) -> Res<Expr> {
 }
 
 /// `pullExists e`: an `∃` of a conjunct or disjunct pulled out of the `∧`/`∨`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.pullExists", lends = [0], boxed)]
 pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     if let Some(a) = args(d, e, name!("And"), 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
@@ -404,6 +406,11 @@ fn match_forall_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Name, Expr, Expr, 
 }
 
 /// `pullForall e`: a `∀` of a conjunct or disjunct pulled out of the `∧`/`∨`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.pullForall", lends = [0], boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void),
+    red_arg_boxed
+)]
 pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     if let Some(a) = args(d, e, name!("And"), 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
@@ -503,27 +510,4 @@ pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         return Ok(rfl());
     }
     Ok(rfl())
-}
-
-/// `minscope e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.minscope", boxed)]
-pub fn entry_minscope(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    minscope(d, &e)
-}
-
-/// `pullExists e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.pullExists", boxed)]
-pub fn entry_pull_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    pull_exists(d, &e)
-}
-
-/// `pullForall e`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Sym.Simp.pullForall",
-    boxed,
-    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void),
-    red_arg_boxed
-)]
-pub fn entry_pull_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    pull_forall(d, &e)
 }

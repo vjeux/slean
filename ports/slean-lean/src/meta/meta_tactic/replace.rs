@@ -54,6 +54,7 @@ fn mk_app_n(f: Expr, args: Vec<Expr>) -> Expr {
 
 /// `mvarId.replaceTargetEq targetNew eqProof`: `Ctx ⊢ target` to `Ctx ⊢ targetNew`
 /// (`eqProof : target = targetNew`).
+#[lean_obj::lean_export("Lean.MVarId.replaceTargetEq", lends = [0], boxed)]
 pub fn replace_target_eq(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -78,6 +79,7 @@ pub fn replace_target_eq(
 /// `mvarId.replaceTargetDefEq targetNew`: `Ctx ⊢ targetNew`, definitionally equal to the target,
 /// through an `id` checkpoint; `mvarId` itself when nothing changes (by `Expr.equal`, so that
 /// binder names count).
+#[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEq", lends = [0], boxed)]
 pub fn replace_target_def_eq(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -156,6 +158,7 @@ pub fn replace_local_decl(
 
 /// `mvarId.replaceLocalDeclDefEq fvarId typeNew`: the hypothesis' type replaced by a
 /// definitionally equal one; `mvarId` itself when nothing changes.
+#[lean_obj::lean_export("Lean.MVarId.replaceLocalDeclDefEq", lends = [0, 1], boxed)]
 pub fn replace_local_decl_def_eq(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -193,6 +196,7 @@ pub fn replace_local_decl_def_eq(
 }
 
 /// `mvarId.change targetNew checkDefEq`.
+#[lean_obj::lean_export("Lean.MVarId.change", lends = [0], boxed)]
 pub fn change(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -271,6 +275,7 @@ pub fn with_reverted_from<R>(
 }
 
 /// `mvarId.changeLocalDecl fvarId typeNew checkDefEq`.
+#[lean_obj::lean_export("Lean.MVarId.changeLocalDecl", lends = [0, 1], boxed)]
 pub fn change_local_decl(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -526,56 +531,6 @@ pub mod exports {
         use lean_obj::Value;
         let f = lean_obj::closure::Closure::from_obj(f);
         super::modify_target_eq_lhs(m, &mvar_id, |m, e| call_expr_fn(m, f, e))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.replaceTargetEq", boxed)]
-    pub fn replace_target_eq(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        target_new: Expr,
-        eq_proof: Expr,
-    ) -> MetaResult<MVarId> {
-        super::replace_target_eq(m, &mvar_id, target_new, eq_proof)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEq", boxed)]
-    pub fn replace_target_def_eq(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        target_new: Expr,
-    ) -> MetaResult<MVarId> {
-        super::replace_target_def_eq(m, &mvar_id, target_new)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.replaceLocalDeclDefEq", boxed)]
-    pub fn replace_local_decl_def_eq(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        type_new: Expr,
-    ) -> MetaResult<MVarId> {
-        super::replace_local_decl_def_eq(m, &mvar_id, &fvar_id, type_new)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.change", boxed)]
-    pub fn change(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        target_new: Expr,
-        check_def_eq: bool,
-    ) -> MetaResult<MVarId> {
-        super::change(m, &mvar_id, target_new, check_def_eq)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.changeLocalDecl", boxed)]
-    pub fn change_local_decl(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-        type_new: Expr,
-        check_def_eq: bool,
-    ) -> MetaResult<MVarId> {
-        super::change_local_decl(m, &mvar_id, &fvar_id, type_new, check_def_eq)
     }
 
     pub fn clear_value(m: &mut MetaM<'_>, mvar_id: MVarId, fvar_id: FVarId) -> MetaResult<MVarId> {

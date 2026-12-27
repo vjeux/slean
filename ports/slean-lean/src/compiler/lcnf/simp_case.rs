@@ -99,6 +99,9 @@ pub fn simplify_cases(m: &mut CompilerM<'_>, c: &Cases) -> Res<Code> {
 }
 
 /// `Code.simpCase code`.
+#[lean_obj::lean_export(
+        "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Code.simpCase", lends = [0], boxed
+    )]
 pub fn code_simp_case(m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
     match code.view() {
         CodeView::Cases { cases } => {
@@ -138,6 +141,10 @@ pub fn code_simp_case(m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
 }
 
 /// `Decl.simpCase decl`.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Decl.simpCase",
+    boxed
+)]
 pub fn decl_simp_case(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => DeclValue::code(code_simp_case(m, code)?),
@@ -165,22 +172,6 @@ pub fn ensure_has_default(alts: &LArray<Alt>) -> LArray<Alt> {
 pub mod entries {
     use super::*;
 
-    /// `Code.simpCase`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Code.simpCase",
-        boxed
-    )]
-    pub fn code_simp_case(m: &mut CompilerM<'_>, code: Code) -> Res<Code> {
-        super::code_simp_case(m, &code)
-    }
-    /// `Decl.simpCase`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Decl.simpCase",
-        boxed
-    )]
-    pub fn decl_simp_case(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
-        super::decl_simp_case(m, decl)
-    }
     /// `ensureHasDefault`.
     pub fn ensure_has_default(alts: LArray<Alt>) -> LArray<Alt> {
         super::ensure_has_default(&alts)

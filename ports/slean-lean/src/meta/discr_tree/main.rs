@@ -53,6 +53,7 @@ pub fn reduce_dt(m: &mut MetaM<'_>, e: Expr, root: bool) -> MetaResult<Expr> {
 /// spec 001 FR5: Lean's loop allocates 16 to 22 small objects per key (the key, `getKeyArgs`'s arrays, `pushArgs`'s
 /// closures, the steps of `todo` and `keys`), measured on sums, pairs and list literals, and this one 1 to 9: each key
 /// charges 10 more, under Lean's counts.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.mkPath", boxed)]
 pub fn mk_path(m: &mut MetaM<'_>, e: Expr, no_index_at_args: bool) -> MetaResult<LArray<Key>> {
     let mut kept = Kept::default();
     let mut m = MetaObjects::new(&mut kept, m);
@@ -125,12 +126,6 @@ pub mod exports {
         let mut m = MetaObjects::new(&mut kept, m);
         let (vs, n) = lookup::matches_liberal(&mut m, d, Term(&e))?;
         Ok(Prod::new(LArray::from_vec(vs), Nat::small(n)))
-    }
-
-    /// `mkPath e noIndexAtArgs`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.mkPath", boxed)]
-    pub fn mk_path(m: &mut MetaM<'_>, e: Expr, no_index_at_args: bool) -> MetaResult<LArray<Key>> {
-        super::mk_path(m, e, no_index_at_args)
     }
 
     /// `reduce e`.

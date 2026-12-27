@@ -372,7 +372,7 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
             Piece::ConstName(n) => {
                 crate::data::vocab::message_format::of_const_name_port(on.name(n), false)
             }
-            Piece::Const(c) => crate::pp::pretty_printer::entries5::of_const(on.term(c)),
+            Piece::Const(c) => crate::pp::pretty_printer::of_const(on.term(c)),
             Piece::Origin(o) => on.origin(o),
             Piece::Priority(slean_meta_arena::Priority::Word(p)) => {
                 message::of_text(&p.to_string())

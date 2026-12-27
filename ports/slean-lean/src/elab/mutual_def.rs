@@ -657,7 +657,7 @@ pub fn push_main(
                 termination,
                 &main_val,
             );
-        let value = crate::meta::binding::exports::mk_lambda_fvars(
+        let value = crate::meta::binding::mk_lambda_fvars(
             m.inner_mut(),
             section_vars,
             main_val,
@@ -667,7 +667,7 @@ pub fn push_main(
             true,
             lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
-        let ty = crate::meta::binding::exports::mk_forall_fvars(
+        let ty = crate::meta::binding::mk_forall_fvars(
             m.inner_mut(),
             section_vars,
             data.r#type().clone(),
@@ -683,7 +683,7 @@ pub fn push_main(
                 text("type of theorem `"),
                 crate::data::vocab::message::message_of_name(data.decl_name().clone()),
                 text("` is not a proposition"),
-                crate::data::vocab::message_format::indent_expr_port(ty),
+                crate::data::vocab::message_format::indent_expr(&ty),
             ];
             crate::elab::log::throw_error_at::<_, lean_obj::Obj>(
                 m,
@@ -1103,7 +1103,7 @@ pub fn with_header_sec_vars(
     }
     for var in vars.iter() {
         let id = crate::data::vocab::expr::fvar_id_bang(var);
-        let ldecl = crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), id.clone())?;
+        let ldecl = crate::meta::meta_basic::fvar_id_get_decl(m.inner_mut(), &id)?;
         if let Some(uid) = lookup(&id) {
             if contains(sc.omitted_vars(), &uid) {
                 continue;
@@ -1397,9 +1397,9 @@ fn elab_fun_value_in_vars(
         );
         crate::data::vocab::local_context::set_type(d, t).into_obj()
     });
-    let lctx = crate::data::vocab::local_context::modify_local_decls_entry(
+    let lctx = crate::data::vocab::local_context::modify_local_decls(
         m.inner().ctx().lctx().clone(),
-        clean.into_obj(),
+        &clean.into_obj(),
     );
     let ctx = MetaContextApi::with_lctx(m.inner().ctx().clone(), lctx);
     let (h, sc) = (header.clone(), sc.clone());
@@ -1518,7 +1518,7 @@ fn elab_fun_value_telescope(
         crate::elab::binders::add_local_var_info(m, id.clone(), x)?;
     }
     let val = if use_proof_as_sorry(m.inner_mut().inner_mut(), view.kind())? {
-        crate::meta::sorry::exports::mk_sorry(m.inner_mut(), ty.clone(), false)?
+        crate::meta::sorry::mk_sorry(m.inner_mut(), ty.clone(), false)?
     } else {
         // spec 017 FR48 (opt-in, `SLEAN_PROOF_CACHE`): a theorem's proof from the
         // proof-term cache when the kernel accepts it, else elaborated (and stored).
@@ -1583,7 +1583,7 @@ fn elab_fun_value_telescope(
             }
         }
     };
-    let val = crate::meta::binding::exports::mk_lambda_fvars(
+    let val = crate::meta::binding::mk_lambda_fvars(
         m.inner_mut(),
         &xs,
         val,
@@ -1609,9 +1609,9 @@ fn elab_fun_value_telescope(
                 (|| -> Result<()> {
                     let t =
                         crate::elab::app::instantiate_mvars_meta_spec(m.inner_mut(), ty2.clone())?;
-                    crate::meta::check::exports::check(
+                    crate::meta::check::check(
                         m.inner_mut(),
-                        t,
+                        &t,
                         lean_types::init::meta_types::TransparencyMode::from_repr(0),
                     )?;
                     Ok(())
@@ -1627,7 +1627,7 @@ fn elab_fun_value_telescope(
     let unused_opt = crate::lean_globals::lean::elab::mutual_def::UNUSED_SECTION_VARS
         .get()
         .clone();
-    if crate::elab::linter::entries::get_linter_value(&unused_opt, &linter_opts)
+    if crate::elab::linter::init::get_linter_value(&unused_opt, &linter_opts)
         && !crate::data::util::sorry::has_sorry(data.r#type())
         && !crate::data::util::sorry::has_sorry(&val)
     {
@@ -1643,9 +1643,9 @@ fn elab_fun_value_telescope(
             .collect();
         let mut decls = Vec::with_capacity(ids.len());
         for id in &ids {
-            decls.push(crate::meta::meta_basic::exports::fvar_id_get_decl(
+            decls.push(crate::meta::meta_basic::fvar_id_get_decl(
                 m.inner_mut(),
-                id.clone(),
+                &id,
             )?);
         }
         let mut used: Vec<bool> = decls
@@ -2428,7 +2428,7 @@ pub fn expr_with_holes_get_holes(
         let mut kept = Vec::new();
         for g in goals.iter() {
             // `MetavarKind.syntheticOpaque`
-            if crate::meta::meta_basic::exports::mvar_id_get_kind(m.inner_mut(), g.clone())? == 2 {
+            if crate::meta::meta_basic::mvar_id_get_kind(m.inner_mut(), &g)? == 2 {
                 kept.push(g.clone());
             }
         }
@@ -2440,8 +2440,7 @@ pub fn expr_with_holes_get_holes(
         }
         let mut indexed = Vec::with_capacity(kept2.len());
         for g in kept2 {
-            let decl =
-                crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut(), g.clone())?;
+            let decl = crate::meta::meta_basic::mvar_id_get_decl(m.inner_mut(), &g)?;
             use lean_types::lean::metavar_context::MetavarDeclApi;
             indexed.push((decl.index().clone(), g));
         }
@@ -3142,9 +3141,9 @@ fn elab_mutual_def_go_body(
         let decl_name = header.to_def_view_elab_header_data().decl_name().clone();
         let status = {
             use crate::core::rt::core_m::CoreOps;
-            crate::env::reducibility_attrs::get_reducibility_status_core_ex(
-                m.inner().inner().env(),
-                decl_name.clone(),
+            crate::env::reducibility_attrs::get_reducibility_status_core(
+                &m.inner().inner().env(),
+                &decl_name,
             )
         };
         if status == lean_types::lean::reducibility_attrs::ReducibilityStatus::Semireducible {
@@ -3734,7 +3733,7 @@ pub fn fill_holes_from_where_finally(
             let is_prop = {
                 use crate::meta::basic::MetaOps;
                 m.inner_mut().with_mvar_context(g, |mm| {
-                    let ty = crate::meta::tactic_util::exports::get_type(mm, g.clone())?;
+                    let ty = crate::meta::tactic_util::get_type(mm, &g)?;
                     crate::meta::infer_type::exports::is_prop(mm, ty)
                 })?
             };
@@ -4149,7 +4148,7 @@ fn elab_async_commit_signature(
     async_res: &lean_types::lean::environment::AddConstAsyncResult,
 ) -> Result<()> {
     use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
-    let ty = crate::meta::binding::exports::mk_forall_fvars(
+    let ty = crate::meta::binding::mk_forall_fvars(
         m.inner_mut(),
         vars,
         header_type(header),

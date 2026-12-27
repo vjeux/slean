@@ -334,7 +334,7 @@ pub fn log_exception<'a, H: LogM<'a>>(
                     let fmt = lean_types::init::data::format::basic::Format::text(s);
                     return Err(Exception::error(
                         r,
-                        crate::data::vocab::message::message_of_format(fmt),
+                        crate::data::vocab::message::of_format(fmt),
                     ));
                 }
             };
@@ -432,7 +432,7 @@ pub fn log_lint_if<'a, H: LogM<'a>>(
 ) -> CoreResult<()> {
     use lean_types::lean::data::options::OptionApi as _;
     let lo = get_linter_options(h);
-    if crate::elab::linter::entries::get_linter_value(opt, &lo) {
+    if crate::elab::linter::init::get_linter_value(opt, &lo) {
         log_lint(h, opt.name(), stx, msg)
     } else {
         Ok(())

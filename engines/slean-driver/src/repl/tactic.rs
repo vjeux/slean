@@ -59,11 +59,11 @@ impl ProofSnapshot {
     /// its error as an `IO.userError`), then run (`runSyntax`), on facts it derives itself.
     pub fn run_string(&self, t: &str) -> Result<ProofSnapshot, String> {
         use lean_types::init::prelude::ExceptView;
-        let r = slean_lean::parser::safe::extension::ext_entries3::run_parser_category(
-            self.core_state.env().clone(),
-            Name::str(Name::anonymous(), lean_obj::LString::new("tactic")),
-            lean_obj::LString::new(t),
-            lean_obj::LString::new("<input>"),
+        let r = slean_lean::parser::safe::extension::run_parser_category(
+            &self.core_state.env(),
+            &Name::str(Name::anonymous(), lean_obj::LString::new("tactic")),
+            &lean_obj::LString::new(t),
+            &lean_obj::LString::new("<input>"),
         );
         match r.view() {
             ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
@@ -208,7 +208,7 @@ fn abstract_all_lambda_fvars(
         if fvars.is_empty() {
             break;
         }
-        e = slean_lean::meta::binding::exports::mk_lambda_fvars(
+        e = slean_lean::meta::binding::mk_lambda_fvars(
             m,
             &LArray::from_vec(fvars),
             e,

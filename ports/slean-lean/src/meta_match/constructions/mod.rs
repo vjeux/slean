@@ -181,6 +181,7 @@ pub fn with_empty_lctx<T>(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> R
 }
 
 /// `mkCtorIdxName indName` (`Lean/Meta/Constructions/CtorIdx.lean`).
+#[lean_obj::lean_export("Lean.mkCtorIdxName", lends = [0])]
 pub fn ctor_idx_name(ind_name: &Name) -> Name {
     Name::str(ind_name.clone(), lean_obj::LString::new("ctorIdx"))
 }
@@ -201,6 +202,7 @@ pub fn as_private_as(n1: &Name, n2: &Name) -> Name {
 }
 
 /// `mkConstructorElimName indName conName` (`Lean/Meta/Constructions/CtorElim.lean`).
+#[lean_obj::lean_export("Lean.mkConstructorElimName", lends = [0, 1])]
 pub fn constructor_elim_name(ind_name: &Name, con_name: &Name) -> Name {
     as_private_as(
         &Name::str(con_name.clone(), lean_obj::LString::new("elim")),

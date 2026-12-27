@@ -218,7 +218,7 @@ pub fn collect_match_cond_lhss_and_abstract(
             });
         }
         let e_abst = replace_lhss(e, 0, &xs, &tys);
-        let e_lam = crate::meta::binding::exports::mk_lambda_fvars(
+        let e_lam = crate::meta::binding::mk_lambda_fvars(
             meta(g),
             &LArray::from_vec(tysxs),
             e_abst,
@@ -420,7 +420,7 @@ fn mk_proof_go(g: &mut GoalM<'_>, outer: &Expr, h: Expr) -> Res<Option<Expr>> {
                 let Some(hx) = mk_proof_go(g, outer, x.clone())? else {
                     continue;
                 };
-                let lam = crate::meta::binding::exports::mk_lambda_fvars(
+                let lam = crate::meta::binding::mk_lambda_fvars(
                     meta(g),
                     &LArray::from_vec(xs.clone()),
                     hx,
@@ -471,7 +471,7 @@ fn mk_match_cond_proof_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Expr>> {
                 let Some(h) = mk_proof_go(g, &outer, x.clone())? else {
                     continue;
                 };
-                let lam = crate::meta::binding::exports::mk_lambda_fvars(
+                let lam = crate::meta::binding::mk_lambda_fvars(
                     meta(g),
                     &LArray::from_vec(xs.clone()),
                     h,
@@ -610,10 +610,7 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let he = crate::meta::app_builder::exports::mk_of_eq_true_core_e(e.clone(), he);
         let false_proof = args.iter().cloned().fold(he, Expr::app);
         let false_proof = meta(g).instantiate_mvars(false_proof);
-        if crate::meta::has_assignable_mvar::exports::has_assignable_mvar(
-            meta(g),
-            false_proof.clone(),
-        )? {
+        if crate::meta::has_assignable_mvar::has_assignable_mvar(meta(g), &false_proof)? {
             return Ok(None);
         }
         let fp = false_proof.clone();

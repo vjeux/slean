@@ -1664,7 +1664,7 @@ fn find_async_const_rest<'a>(
     if let Some(c) = async_consts_find_rec(ac, n) {
         return Some(Found::AsyncOwned(c));
     }
-    if !skip_realize && crate::env::resolve_name::reserved(env, n) {
+    if !skip_realize && crate::env::resolve_name::is_reserved_name(env, n) {
         let all = NameMapOf::<AsyncConst>::cast_ref(env.all_realizations().get());
         if let Some(c) = all.get(quick_cmp, n) {
             return Some(Found::Async(c));
@@ -1795,7 +1795,9 @@ pub fn set_exporting(env: LeanEnvironment, is_exporting: bool) -> LeanEnvironmen
         env.with_is_exporting(is_exporting)
     }
 }
-fn const_added_gen_u(env: &LeanEnvironment, n: &Name) -> Nat {
+/// `Environment.constAddedGen env n`: 0 for constants not added on this branch.
+#[lean_obj::lean_export("Lean.Environment.constAddedGen", boxed, reads = unseen)]
+pub fn const_added_gen(env: &LeanEnvironment, n: &Name) -> Nat {
     let _ = (env, n);
 
     NameNatMap::cast_ref(env.const_added_gens())
@@ -1803,18 +1805,13 @@ fn const_added_gen_u(env: &LeanEnvironment, n: &Name) -> Nat {
         .cloned()
         .unwrap_or_else(|| Nat::small(0))
 }
-/// `Environment.constAddedGen env n`: 0 for constants not added on this branch.
-#[lean_obj::lean_export("Lean.Environment.constAddedGen", boxed, reads = unseen)]
-pub fn const_added_gen(env: &LeanEnvironment, n: &Name) -> Nat {
-    const_added_gen_u(env, n)
-}
 /// `Environment.logDeclChange env declName`.
 #[lean_obj::lean_export("Lean.Environment.logDeclChange")]
 pub fn log_decl_change(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     let _ = &n;
 
     {
-        if const_added_gen_u(&env, &n) <= *env.recording_const_gen() {
+        if const_added_gen(&env, &n) <= *env.recording_const_gen() {
             let log = decl_change_log_push(env.decl_change_log().clone(), n);
             env.with_decl_change_log(log)
         } else {
@@ -1829,9 +1826,7 @@ pub fn check_decl_change_log(env: LeanEnvironment, from_pos: &Nat, base_const_ge
     {
         let log = env.decl_change_log();
         from_pos <= log.size()
-            && all_since(log, from_pos, |d| {
-                const_added_gen_u(&env, d) > base_const_gen
-            })
+            && all_since(log, from_pos, |d| const_added_gen(&env, d) > base_const_gen)
     }
 }
 /// `Environment.markRecordingStart env`.
@@ -2084,7 +2079,7 @@ pub fn get_module_idx_q(env: &LeanEnvironment, m: &Name) -> LOption<Nat> {
 }
 /// `ConstantVal.instantiateTypeLevelParams c ls`.
 pub(crate) fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
-    crate::meta::level_params::exports::instantiate_level_params(c.r#type(), c.level_params(), ls)
+    crate::meta::level_params::instantiate_borrowed(c.r#type(), c.level_params(), ls)
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
 #[lean_obj::lean_export(
@@ -2114,7 +2109,7 @@ pub fn instantiate_value_level_params_bang(
 ) -> Expr {
     let v = crate::data::vocab::declaration::value_bang(c, allow_opaque);
     let cv = crate::data::vocab::declaration::to_constant_val(c);
-    crate::meta::level_params::exports::instantiate_level_params(&v, cv.level_params(), ls.borrow())
+    crate::meta::level_params::instantiate_borrowed(&v, cv.level_params(), ls.borrow())
 }
 
 // ----- Definition heights -----
@@ -2153,11 +2148,8 @@ fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
 /// `getMaxHeight env e`: the largest height among the definitions `e` mentions, an override
 /// first, through `foldConsts` (each subterm and each constant visited once; the maximum does not
 /// depend on the order).
-#[lean_obj::lean_export("Lean.getMaxHeight", boxed)]
-pub fn get_max_height(env: LeanEnvironment, e: Expr) -> u32 {
-    max_height(&env, &e)
-}
-fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
+#[lean_obj::lean_export("Lean.getMaxHeight", lends = [0, 1], boxed)]
+pub fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
     use lean_types::lean::expr::ExprView;
     let ext = crate::lean_globals::lean::environment::DEF_HEIGHT_OVERRIDE_EXT.get();
     let mode = ext.async_mode().clone();

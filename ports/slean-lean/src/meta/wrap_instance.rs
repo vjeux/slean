@@ -592,6 +592,7 @@ fn go_core(
 }
 
 /// `wrapInstance inst expectedType compile logCompileErrors isMeta exposeAux`.
+#[lean_obj::lean_export("Lean.Meta.wrapInstance", lends = [0, 1], boxed)]
 pub fn wrap_instance(
     m: &mut MetaM<'_>,
     inst: &Expr,
@@ -644,25 +645,5 @@ pub mod exports {
             &expected_type,
             is_eta,
         )?))
-    }
-    #[lean_obj::lean_export("Lean.Meta.wrapInstance", boxed)]
-    pub fn wrap_instance(
-        m: &mut MetaM<'_>,
-        inst: Expr,
-        expected_type: Expr,
-        compile: bool,
-        log_compile_errors: bool,
-        is_meta: bool,
-        expose_aux: bool,
-    ) -> R<Expr> {
-        super::wrap_instance(
-            m,
-            &inst,
-            &expected_type,
-            compile,
-            log_compile_errors,
-            is_meta,
-            expose_aux,
-        )
     }
 }

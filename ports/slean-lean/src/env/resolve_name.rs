@@ -38,11 +38,6 @@ static ALIAS_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| AliasState::empty().into_
 static PREDICATES_DEFAULT: LeanLazy<Obj> =
     LeanLazy::new(|| LArray::<Obj>::from_vec(Vec::new()).into_obj());
 
-/// `isReservedName env name`: one of the registered predicates holds.
-#[lean_obj::lean_export("Lean.isReservedName", symbol = "lean_is_reserved_name", boxed)]
-pub fn is_reserved_name(env: LeanEnvironment, n: Name) -> bool {
-    reserved(&env, &n)
-}
 /// `reservedNamePredicatesExt.getState env`: the registered predicates.
 fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
     let ext = EnvExtension::<Obj>::cast_ref(
@@ -60,7 +55,9 @@ fn reserved_name_predicates(env: &LeanEnvironment) -> Obj {
         false,
     )
 }
-pub(crate) fn reserved(env: &LeanEnvironment, n: &Name) -> bool {
+/// `isReservedName env name`: one of the registered predicates holds.
+#[lean_obj::lean_export("Lean.isReservedName", symbol = "lean_is_reserved_name", lends = [0, 1], boxed)]
+pub fn is_reserved_name(env: &LeanEnvironment, n: &Name) -> bool {
     let ps = reserved_name_predicates(env);
     LArray::<Obj>::cast_ref(&ps).iter().any(|p| {
         Closure::cast_ref(p)
@@ -179,7 +176,7 @@ fn aliases(env: &LeanEnvironment, a: &Name, skip_protected: bool) -> Vec<Name> {
 
 /// `containsDeclOrReserved env declName`, without blocking when it can.
 fn contains_decl_or_reserved(env: &LeanEnvironment, n: &Name) -> bool {
-    contains_on_branch(env, n) || reserved(env, n) || contains_off_branch(env, n)
+    contains_on_branch(env, n) || is_reserved_name(env, n) || contains_off_branch(env, n)
 }
 fn resolve_private_name(env: &LeanEnvironment, opts: &Options, n: &Name) -> Option<Name> {
     if env.is_exporting()
@@ -812,7 +809,7 @@ pub mod reserved {
         reserved_name: Name,
     ) -> Obj {
         let m = reserved_name_not_available_msg(decl_name, reserved_name);
-        crate::env::exception::throw_error(inst_monad, inst_error, m)
+        crate::env::exception::throw_with_context(inst_monad, inst_error, m)
     }
 
     /// `ensureReservedNameAvailable declName suffix`: throws when `declName ++ suffix` exists.
@@ -909,9 +906,9 @@ pub mod namespaces {
         Closure::cast_ref(pure).apply2(Obj::boxed(0), x)
     }
     fn text_msg(s: String) -> MessageData {
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(LString::new(&s)),
-        )
+        crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+            LString::new(&s),
+        ))
     }
     /// `resolveNamespaceCore id allowEmpty`.
     #[lean_obj::lean_export("Lean.resolveNamespaceCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed)]
@@ -1042,7 +1039,7 @@ pub mod namespaces {
             }
             let k = core_lam_0_pap(p, r.into_obj());
             let msg = text_msg(format!("unknown namespace `{}`", id));
-            let t = crate::env::exception::throw_error(
+            let t = crate::env::exception::throw_with_context(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_error),
                 msg,
@@ -1143,7 +1140,7 @@ pub mod namespaces {
                 id,
                 items.join(", ")
             ));
-            crate::env::exception::throw_error(
+            crate::env::exception::throw_with_context(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_error),
                 msg,
@@ -1648,7 +1645,7 @@ pub mod consts {
             );
         }
         let m = ambiguous_identifier_msg(n, &cs);
-        crate::env::exception::throw_error(inst_monad, inst_error, m)
+        crate::env::exception::throw_with_context(inst_monad, inst_error, m)
     }
 
     /// `ensureNoOverload`'s message: "Ambiguous identifier `n`; possible interpretations: [cs]".
@@ -1722,7 +1719,7 @@ pub mod consts {
                     s.as_str(),
                     items.join(", ")
                 );
-                let msg = crate::data::vocab::message::message_of_format(
+                let msg = crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::text(LString::new(&text)),
                 );
                 crate::env::exception::throw_error_at(inst_monad, inst_error, id, msg)
@@ -1880,11 +1877,9 @@ pub mod const_stx {
     static DECL_OF: LeanLazy<Obj> = LeanLazy::new(|| pre_lam_0_pap().into_obj());
     /// `resolveNamespace._closed_4`: `m!"expected identifier"`.
     static EXPECTED_IDENT: LeanLazy<MessageData> = LeanLazy::new(|| {
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(LString::new(
-                "expected identifier",
-            )),
-        )
+        crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+            LString::new("expected identifier"),
+        ))
     });
 
     /// `preprocessSyntaxAndResolve stx k`: the identifier's preresolved declarations, else `k`

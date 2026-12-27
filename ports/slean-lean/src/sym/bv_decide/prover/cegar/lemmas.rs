@@ -25,6 +25,7 @@ names! {
 
 /// `Cegar.processNewHyps`: the queued lemmas preprocessed (with the caches of earlier rounds)
 /// and reflected into the abstraction; `solved` when the preprocessing closes the goal.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps", boxed, ret_repr = u8)]
 pub fn process_new_hyps(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
     crate::core::rt::trace::with_trace_node(
         d,
@@ -98,18 +99,8 @@ fn process_new_hyps_body(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
     }
     let mut sat = d.with_state(|s| s.sat_expr().clone());
     for s in sats {
-        sat = crate::sym::bv_decide::reflect::reify::entry_sat_and(
-            d.inner_mut().inner_mut(),
-            sat,
-            s,
-        )?;
+        sat = crate::sym::bv_decide::reflect::reify::sat_and(d.inner_mut().inner_mut(), &sat, &s)?;
     }
     d.state().update(|s| s.with_sat_expr(sat));
     Ok(ProcessHypResult::NewHyps)
-}
-
-/// `Cegar.processNewHyps`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.processNewHyps", boxed, ret_repr = u8)]
-pub fn entry_process_new_hyps(d: &mut CegarM<'_>) -> Res<ProcessHypResult> {
-    process_new_hyps(d)
 }

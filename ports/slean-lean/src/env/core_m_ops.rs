@@ -5,7 +5,7 @@
 
 use crate::core::rt::core_m::CoreOps as _;
 use crate::env::environment::{contains_on_branch, set_exporting};
-use crate::meta::level_params::exports::instantiate_level_params;
+use crate::meta::level_params::instantiate_borrowed;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::core_m::{
@@ -220,7 +220,7 @@ pub fn instantiate_type_level_params(
     if let Some(r) = m.with_state(|s| cached(s.cache().inst_level_type(), c.name(), &us)) {
         return Ok(r);
     }
-    let r = instantiate_level_params(c.r#type(), c.level_params(), &us);
+    let r = instantiate_borrowed(c.r#type(), c.level_params(), &us);
     let entry = Prod::new(us, r.clone());
     // spec 016: the cache and its map updated in place
     m.state().update(|s| {
@@ -255,7 +255,7 @@ pub fn instantiate_value_level_params(
         return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let lps = crate::data::vocab::declaration::level_params(c);
-    let r = instantiate_level_params(&v, &lps, &us);
+    let r = instantiate_borrowed(&v, &lps, &us);
     let entry = Prod::new(us, r.clone());
     m.state().update(|s| {
         s.update_cache(|cache| cache.update_inst_level_value(|t| t.insert(name.clone(), entry)))
@@ -592,7 +592,7 @@ pub fn mk_snapshot_q(
             .cloned()
             .unwrap_or_else(|| lean_types::init::prelude::PosRaw::from_obj(Obj::boxed(0)));
         let pos = crate::data::data::position::to_position(cold.file_map().clone(), &p);
-        let data = crate::data::vocab::message::message_of_format(Format::text(output));
+        let data = crate::data::vocab::message::of_format(Format::text(output));
         let msg = BaseMessage::mk(
             cold.file_name().clone(),
             pos,
@@ -1059,10 +1059,8 @@ pub fn wrap_async(
 pub fn wans_lam_0(_m: &mut CoreM<'_>, desc: Obj, _r: &Obj) -> Result<Obj, Exception> {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     Ok(
-        crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::from_obj(
-            desc,
-        )))
-        .into_obj(),
+        crate::data::vocab::message::of_format(Format::text(lean_obj::LString::from_obj(desc)))
+            .into_obj(),
     )
 }
 
@@ -1503,9 +1501,9 @@ pub fn throw_max_heartbeat(
         String::new()
     };
     let c = MessageData::compose;
-    let limit = crate::data::vocab::message::message_of_format(Format::text(
-        lean_obj::LString::new(&max.div(&Nat::small(1000)).to_string()),
-    ));
+    let limit = crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(
+        &max.div(&Nat::small(1000)).to_string(),
+    )));
     let set_option = c(
         c(
             s("Use `set_option "),
@@ -2014,6 +2012,7 @@ pub fn entry_should_check_deprecated(
 
 /// `Core.checkDeprecatedAt ref declName`: `checkDeprecatedAtRef`'s function (`Linter.Deprecated`'s
 /// `checkDeprecatedAt`, once it is initialized) on `ref` and `declName`.
+#[lean_obj::lean_export("Lean.Core.checkDeprecatedAt", lends = [0, 1], boxed)]
 pub fn check_deprecated_at(
     m: &mut CoreM<'_>,
     r: &lean_types::init::prelude::Syntax,
@@ -2031,16 +2030,6 @@ pub fn check_deprecated_at(
         .into_call(m, vec![r.clone().into_obj(), decl_name.clone().into_obj()])
         .map(drop)
         .map_err(Exception::from_obj)
-}
-
-/// The export of `Core.checkDeprecatedAt`.
-#[lean_obj::lean_export("Lean.Core.checkDeprecatedAt", boxed)]
-pub fn entry_check_deprecated_at(
-    m: &mut CoreM<'_>,
-    r: lean_types::init::prelude::Syntax,
-    decl_name: Name,
-) -> CoreResult<()> {
-    check_deprecated_at(m, &r, &decl_name)
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

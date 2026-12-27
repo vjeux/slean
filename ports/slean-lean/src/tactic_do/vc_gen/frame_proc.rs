@@ -17,6 +17,10 @@ use lean_types::prelude::*;
 names! { MEET = "Lean.Order.meet"; }
 
 /// `meetOp info`: the lattice meet operator over the goal's assertion type.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.VCGen.FrameProc.0.Lean.Elab.Tactic.VCGen.meetOp",
+    boxed
+)]
 pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
     crate::meta::app_builder::exports::mk_app_opt_m(
         m,
@@ -110,7 +114,7 @@ pub fn frame_decision_of_frame(
                         super::handles::meta_s(s),
                         m!(
                             "frameproc: no lattice split applies to",
-                            crate::data::vocab::message_format::indent_expr_port(ty)
+                            crate::data::vocab::message_format::indent_expr(&ty)
                         ),
                     );
                 };
@@ -236,13 +240,5 @@ pub mod exports {
     ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameDecision> {
         crate::tactic_do::util::init();
         Ok(super::default_frame_inference_proc(&i))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.FrameProc.0.Lean.Elab.Tactic.VCGen.meetOp",
-        boxed
-    )]
-    pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
-        super::meet_op(m, info)
     }
 }

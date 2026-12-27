@@ -23,6 +23,7 @@ fn is_missing(k: &Name) -> bool {
 }
 
 /// `formatterForKindUnsafe k`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.formatterForKindUnsafe", boxed)]
 pub fn formatter_for_kind_unsafe(m: &mut FormatterM<'_>, k: Name) -> Result<(), Exception> {
     use crate::pp::formatter as f;
     if is_missing(&k) {
@@ -49,6 +50,7 @@ pub fn formatter_for_kind_unsafe(m: &mut FormatterM<'_>, k: Name) -> Result<(), 
 }
 
 /// `parenthesizerForKindUnsafe k`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe", boxed)]
 pub fn parenthesizer_for_kind_unsafe(m: &mut ParenthesizerM<'_>, k: Name) -> Result<(), Exception> {
     if is_missing(&k) {
         return Ok(());
@@ -66,23 +68,4 @@ pub fn parenthesizer_for_kind_unsafe(m: &mut ParenthesizerM<'_>, k: Name) -> Res
         .into_call(m, Vec::new())
         .map_err(Exception::from_obj)?;
     Ok(())
-}
-
-/// Port entries.
-pub mod entries {
-    use super::*;
-
-    /// `Lean.PrettyPrinter.Formatter.formatterForKindUnsafe`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.formatterForKindUnsafe", boxed)]
-    pub fn formatter_for_kind_unsafe(m: &mut FormatterM<'_>, k: Name) -> Result<(), Exception> {
-        super::formatter_for_kind_unsafe(m, k)
-    }
-    /// `Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.parenthesizerForKindUnsafe", boxed)]
-    pub fn parenthesizer_for_kind_unsafe(
-        m: &mut ParenthesizerM<'_>,
-        k: Name,
-    ) -> Result<(), Exception> {
-        super::parenthesizer_for_kind_unsafe(m, k)
-    }
 }

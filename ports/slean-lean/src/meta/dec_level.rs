@@ -93,6 +93,7 @@ pub fn dec_level(m: &mut MetaM<'_>, u: &Level) -> MetaResult<Level> {
 }
 
 /// `getDecLevel type`.
+#[lean_obj::lean_export("Lean.Meta.getDecLevel", lends = [0], boxed)]
 pub fn get_dec_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
     let l = crate::meta::infer_type::get_level(m, ty)?;
     let l = crate::meta::meta_basic::exports::normalize_level(m, l)?;
@@ -137,7 +138,7 @@ pub fn is_constructor_app_core_q(
 
 /// `isConstructorApp? e`.
 pub fn is_constructor_app_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<ConstructorVal>> {
-    let e = crate::meta::lit_values::exports::lit_to_ctor(m, e.clone())?;
+    let e = crate::meta::lit_values::lit_to_ctor(m, e.clone())?;
     is_constructor_app_core_q(m, &e)
 }
 
@@ -198,7 +199,7 @@ pub fn constructor_app_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<(ConstructorVal, Vec<Expr>)>> {
-    let e = crate::meta::lit_values::exports::lit_to_ctor(m, e.clone())?;
+    let e = crate::meta::lit_values::lit_to_ctor(m, e.clone())?;
     let Some(n) = e.get_app_fn().const_name().cloned() else {
         return Ok(None);
     };
@@ -263,10 +264,6 @@ pub mod exports {
     }
     pub fn dec_level(m: &mut MetaM<'_>, u: Level) -> R<Level> {
         super::dec_level(m, &u)
-    }
-    #[lean_obj::lean_export("Lean.Meta.getDecLevel", boxed)]
-    pub fn get_dec_level(m: &mut MetaM<'_>, t: Expr) -> R<Level> {
-        super::get_dec_level(m, &t)
     }
     pub fn get_dec_level_q(m: &mut MetaM<'_>, t: Expr) -> R<lean_types::Option<Level>> {
         Ok(opt(super::get_dec_level_q(m, &t)?))

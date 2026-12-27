@@ -30,7 +30,7 @@ pub fn unfold_target(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> M
             );
             return throw_error(m, msg);
         }
-        crate::simp::main::exports::apply_simp_result_to_target(m, mvar_id.clone(), &target, r)
+        crate::simp::main::apply_simp_result_to_target(m, mvar_id.clone(), &target, &r)
     })
 }
 
@@ -192,7 +192,7 @@ pub fn unfold_pre(
         return Ok(Step::r#continue(lean_types::Option::none()));
     };
     let meta = sm.inner_mut().inner_mut();
-    match crate::meta::whnf::exports::reduce_matcher_q(meta, r.expr())?.view() {
+    match crate::meta::whnf::reduce_matcher_q(meta, r.expr())?.view() {
         ReduceMatcherResultView::Reduced { val } => Ok(Step::done(SimpResult::mk(
             val.clone(),
             r.proof_q().clone(),

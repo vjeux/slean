@@ -378,6 +378,7 @@ fn mk_tac(m: &mut CoreM<'_>, cfg: &Syntax, params: Vec<Syntax>) -> TSyntax {
 /// else `grind only` with every parameter (none with `grind.debug.dropParams`), and a second one
 /// without the anchors when there are anchors. If `seq` performs more than `ematchLimit` E-matching
 /// rounds between case-splits, the suggestions set the `ematch` limit to that number.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGrindOnlyTactics", boxed)]
 pub fn mk_grind_only_tactics(
     m: &mut CoreM<'_>,
     cfg: TSyntax,
@@ -447,16 +448,4 @@ pub fn mk_grind_only_tactics(
     without.extend(extra);
     let s2 = mk_tac(m, &cfg, without);
     Ok(LArray::from_vec(vec![s1, s2]))
-}
-
-/// `mkGrindOnlyTactics`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkGrindOnlyTactics", boxed)]
-pub fn entry_mk_grind_only_tactics(
-    m: &mut CoreM<'_>,
-    cfg: TSyntax,
-    seq: List<TSyntax>,
-    extra_params: &LArray<TSyntax>,
-    ematch_limit: &Nat,
-) -> Res<LArray<TSyntax>> {
-    mk_grind_only_tactics(m, cfg, seq, extra_params, ematch_limit)
 }

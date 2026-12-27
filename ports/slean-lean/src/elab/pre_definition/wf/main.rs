@@ -129,11 +129,11 @@ pub fn wf_recursion(
         let mut var_namess = Vec::with_capacity(pre_defs.len());
         for (i, p) in pre_defs.iter().enumerate() {
             var_namess.push(
-                crate::sym::elab::pre_definition::wf::pack_mutual::entry_varying_var_names(
+                crate::sym::elab::pre_definition::wf::pack_mutual::varying_var_names(
                     m.inner_mut(),
-                    fixed_param_perms.clone(),
-                    Nat::from_u64(i as u64),
-                    p.clone(),
+                    &fixed_param_perms,
+                    &Nat::from_u64(i as u64),
+                    &p,
                 )?,
             );
         }
@@ -160,11 +160,11 @@ pub fn wf_recursion(
             )?;
             unfolded.push(p.clone().with_value(value));
         }
-        let unary_pre_def = crate::sym::elab::pre_definition::wf::pack_mutual::entry_pack_mutual(
+        let unary_pre_def = crate::sym::elab::pre_definition::wf::pack_mutual::pack_mutual(
             m.inner_mut(),
-            fixed_param_perms.clone(),
-            args_packer.clone(),
-            LArray::from_vec(unfolded),
+            &fixed_param_perms,
+            &args_packer,
+            &LArray::from_vec(unfolded),
         )?;
         Ok((fixed_param_perms, args_packer, unary_pre_def))
     })?;
@@ -268,12 +268,12 @@ pub fn wf_recursion(
         ])
     })?;
     let pre_defs_nonrec =
-        crate::sym::elab::pre_definition::wf::pack_mutual::entry_pre_defs_from_unary_non_rec(
+        crate::sym::elab::pre_definition::wf::pack_mutual::pre_defs_from_unary_non_rec(
             m.inner_mut(),
-            fixed_param_perms.clone(),
-            args_packer.clone(),
-            pre_defs.clone(),
-            pre_def_non_rec.clone(),
+            &fixed_param_perms,
+            &args_packer,
+            &pre_defs,
+            &pre_def_non_rec,
         )?;
     crate::elab::pre_definition::mutual::add_pre_defs_from_unary(
         m,

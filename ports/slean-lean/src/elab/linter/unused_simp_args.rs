@@ -26,7 +26,7 @@ lean_obj::import! {
 
 fn nat_msg(n: usize) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
+    crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
 }
 
 fn s(text: &str) -> MessageData {
@@ -161,7 +161,7 @@ pub fn warn_unused(
             MessageData::compose(
                 MessageData::compose(
                     s("Index "),
-                    crate::data::vocab::message::message_of_format(Format::text(LString::new(
+                    crate::data::vocab::message::of_format(Format::text(LString::new(
                         &i.to_string(),
                     ))),
                 ),
@@ -208,7 +208,7 @@ pub fn warn_unused(
     );
     let mut hint = crate::meta::hint::exports::message_data_hint(
         m,
-        crate::data::vocab::message::message_of_format(Format::text(LString::new(
+        crate::data::vocab::message::of_format(Format::text(LString::new(
             "Omit it from the simp argument list.",
         ))),
         &LArray::from_vec(vec![suggestion]),

@@ -247,7 +247,7 @@ fn unary_bv(
 
 /// `isSafeBitVecWidth w`: the guard of the propagators that build a literal of width `w`.
 fn safe_width(w: &Nat) -> bool {
-    crate::env::safe_exponentiation::is_safe_bit_vec_width(w)
+    crate::env::safe_exponentiation::fits_32_bits(w)
 }
 
 /// `checkShiftLeft v.toNat i`: the guard of left shifts (`true` for the other shifts).
@@ -904,7 +904,7 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         Nat::small(0),
         lean_types::Option::none(),
     )?;
-    let dom = crate::data::vocab::expr2::head_beta(app_n(
+    let dom = crate::data::vocab::expr2::head_beta(&app_n(
         valid.clone(),
         &[x_root.clone(), i_root.clone()],
     ));

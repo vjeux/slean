@@ -59,11 +59,8 @@ fn go(m: &mut MetaM<'_>, seen: &mut FxHashSet<ExprKey>, ty: &Expr) -> R<bool> {
                 return Ok(false);
             };
             let cv = ctor.to_constant_val();
-            let of = crate::meta::level_params::exports::instantiate_level_params(
-                cv.r#type(),
-                cv.level_params(),
-                us,
-            );
+            let of =
+                crate::meta::level_params::instantiate_borrowed(cv.r#type(), cv.level_params(), us);
             let of = crate::meta::basic_misc::exports::instantiate_forall(m, of, &params)?;
             let fields = ctor.num_fields().to_small();
             let each =

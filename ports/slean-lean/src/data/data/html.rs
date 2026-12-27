@@ -2326,17 +2326,14 @@ use lean_types::lean::data::html::basic::{Html, HtmlApi, HtmlView};
 pub fn empty() -> Html {
     Html::seq(LArray::from_vec(Vec::new()))
 }
-fn is_empty_u(h: &Html) -> bool {
-    match h.view() {
-        HtmlView::Seq { a0 } => a0.iter().all(is_empty_u),
-        HtmlView::Text { a0 } | HtmlView::Raw { a0 } => a0.as_str().is_empty(),
-        _ => false,
-    }
-}
 /// `Html.isEmpty h`.
 #[lean_obj::lean_export("Lean.Html.isEmpty", boxed)]
 pub fn is_empty(h: &Html) -> bool {
-    is_empty_u(h)
+    match h.view() {
+        HtmlView::Seq { a0 } => a0.iter().all(is_empty),
+        HtmlView::Text { a0 } | HtmlView::Raw { a0 } => a0.as_str().is_empty(),
+        _ => false,
+    }
 }
 /// `Html.ofString escape s`.
 #[lean_obj::lean_export("Lean.Html.ofString", boxed)]
@@ -2351,9 +2348,9 @@ fn seq(v: Vec<Html>) -> Html {
 pub fn append(x: Html, y: Html) -> Html {
     match (x.view(), y.view()) {
         (HtmlView::Seq { a0: xs }, HtmlView::Seq { a0: ys }) => {
-            if is_empty_u(&x) {
+            if is_empty(&x) {
                 Html::seq(ys.clone())
-            } else if is_empty_u(&y) {
+            } else if is_empty(&y) {
                 Html::seq(xs.clone())
             } else {
                 seq(xs.iter().chain(ys.iter()).cloned().collect())
@@ -2495,7 +2492,7 @@ fn render_go(mut acc: String, mut q: RenderWorkItemStack) -> String {
                         attrs,
                         children,
                     } => {
-                        q = if is_empty_u(children) {
+                        q = if is_empty(children) {
                             if void_element(tag.as_str()) {
                                 q.push_kind(K::EndVoidElement)
                             } else {

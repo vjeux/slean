@@ -16,6 +16,7 @@ fn map_of(s: &MVarRenaming) -> &TreeMap<MVarId, MVarId> {
 }
 
 /// `s.isEmpty`.
+#[lean_obj::lean_export("Lean.Meta.MVarRenaming.isEmpty", boxed)]
 pub fn is_empty(s: &MVarRenaming) -> bool {
     map_of(s).is_empty()
 }
@@ -26,6 +27,7 @@ pub fn find_q(s: &MVarRenaming, mvar_id: &MVarId) -> Option<MVarId> {
 }
 
 /// `s.find! mvarId` (`(s.find? mvarId).get!`, its panic `Option.get!`'s).
+#[lean_obj::lean_export("Lean.Meta.MVarRenaming.find!", boxed)]
 pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
     match find_q(s, mvar_id) {
         Some(id) => id,
@@ -45,12 +47,14 @@ pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
 }
 
 /// `s.insert mvarId mvarId'`.
+#[lean_obj::lean_export("Lean.Meta.MVarRenaming.insert")]
 pub fn insert(s: MVarRenaming, mvar_id: MVarId, mvar_id2: MVarId) -> MVarRenaming {
     let map = TreeMap::<MVarId, MVarId>::from_obj(s.map().clone());
     MVarRenaming::mk(map.insert(mvar_cmp, mvar_id, mvar_id2).into_obj())
 }
 
 /// `s.apply e`: `e` with each metavariable of the mapping replaced by its image.
+#[lean_obj::lean_export("Lean.Meta.MVarRenaming.apply", lends = [0], boxed)]
 pub fn apply(s: &MVarRenaming, e: &Expr) -> Expr {
     if !has_mvar(e) {
         return e.clone();
@@ -78,28 +82,8 @@ pub fn apply(s: &MVarRenaming, e: &Expr) -> Expr {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.isEmpty", boxed)]
-    pub fn is_empty(s: &MVarRenaming) -> bool {
-        super::is_empty(s)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.MVarRenaming.find?", boxed)]
     pub fn find_q(s: &MVarRenaming, mvar_id: &MVarId) -> lean_types::Option<MVarId> {
         lean_types::Option::from_option(super::find_q(s, mvar_id))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.find!", boxed)]
-    pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
-        super::find_bang(s, mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.insert")]
-    pub fn insert(s: MVarRenaming, mvar_id: MVarId, mvar_id2: MVarId) -> MVarRenaming {
-        super::insert(s, mvar_id, mvar_id2)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.MVarRenaming.apply", boxed)]
-    pub fn apply(s: MVarRenaming, e: &Expr) -> Expr {
-        super::apply(&s, e)
     }
 }

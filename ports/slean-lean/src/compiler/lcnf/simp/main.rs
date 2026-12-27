@@ -50,7 +50,11 @@ pub fn decl_simp_go(
 }
 
 /// `oneExitPointQuick`.
-pub(crate) fn one_exit_point_quick(mut c: &Code) -> bool {
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.Simp.Main.0.Lean.Compiler.LCNF.Simp.oneExitPointQuick",
+    boxed
+)]
+pub fn one_exit_point_quick(mut c: &Code) -> bool {
     loop {
         match c.view() {
             CodeView::Let { k, .. } | CodeView::Fun { k, .. } => c = k,

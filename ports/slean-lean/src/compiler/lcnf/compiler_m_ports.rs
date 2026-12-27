@@ -28,6 +28,7 @@ fn name1(s: &str) -> Name {
 }
 
 /// `Phase.toPurity`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.toPurity", boxed, repr(x0 = u8), ret_repr = u8)]
 pub fn phase_to_purity(p: Phase) -> Purity {
     if p as u8 == 2 {
         Purity::Impure
@@ -72,6 +73,7 @@ pub(crate) fn find_type(m: &CompilerM<'_>, f: &FVarId) -> Option<Expr> {
 }
 
 /// `getBinderName fvarId`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getBinderName", lends = [0], boxed)]
 pub fn get_binder_name(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Name> {
     let pu = get_purity(m);
     let found = if let Some(d) = find_let_decl(m, pu, f) {
@@ -337,11 +339,6 @@ fn norm_fvar_result_obj(r: NormFVarResult) -> Obj {
 pub mod entries {
     use super::*;
 
-    /// `Phase.toPurity`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Phase.toPurity", boxed, repr(x0 = u8), ret_repr = u8)]
-    pub fn phase_to_purity(p: Phase) -> Purity {
-        super::phase_to_purity(p)
-    }
     /// `getPhase`.
     pub fn get_phase(m: &mut CompilerM<'_>) -> Res<Phase> {
         Ok(super::get_phase(m))
@@ -353,11 +350,6 @@ pub mod entries {
     /// `getType`.
     pub fn get_type(m: &mut CompilerM<'_>, f: FVarId) -> Res<Expr> {
         super::get_type(m, &f)
-    }
-    /// `getBinderName`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.getBinderName", boxed)]
-    pub fn get_binder_name(m: &mut CompilerM<'_>, f: FVarId) -> Res<Name> {
-        super::get_binder_name(m, &f)
     }
     /// `findLetDecl?`.
     pub fn find_let_decl_q(
@@ -994,8 +986,8 @@ pub mod m_entries {
         let phase = Context::cast_ref(c).phase();
         let pu = phase_to_purity(phase);
         let lctx = match crate::compiler::lcnf::lctx_store::lctx_of_cell(s.addr()) {
-            Some(l) => crate::compiler::lcnf::l_ctx::entries::to_local_context(&l, pu),
-            None => crate::compiler::lcnf::l_ctx::entries::to_local_context(
+            Some(l) => crate::compiler::lcnf::l_ctx::to_local_context(&l, pu),
+            None => crate::compiler::lcnf::l_ctx::to_local_context(
                 lean_types::lean::compiler::lcnf::l_ctx::LCtx::cast_ref(&field(&st, 0)),
                 pu,
             ),

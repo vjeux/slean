@@ -61,7 +61,7 @@ pub fn subsolver_new(
         .with_uf(track_fun_atoms)
         .with_epr(false);
     let ctx = ctx.clone().with_config(config);
-    let sat_solver = crate::sym::cadical::basic::entry_solver_new();
+    let sat_solver = crate::sym::cadical::basic::solver_new();
     let opts = crate::sym::bv_decide::external::sat_options_add_incremental(
         crate::sym::bv_decide::external::sat_options_of_mode(ctx.config().solver_mode()),
     );

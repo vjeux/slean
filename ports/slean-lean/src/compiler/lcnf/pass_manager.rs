@@ -107,6 +107,7 @@ fn install(m: &mut CoreM<'_>, inst: &PassInstaller, passes: LArray<Pass>) -> Res
 }
 
 /// `PassInstaller.withEachOccurrence phase targetName f`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.withEachOccurrence", boxed, repr(x0 = u8))]
 pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller {
     installer(phase, vec![target.into_obj(), f], move |m, caps, passes| {
         let target = Name::cast_ref(&caps[0]);
@@ -170,17 +171,6 @@ pub fn run_from_decl(m: &mut CoreM<'_>, manager: PassManager, decl_name: Name) -
     let new_state = run(m, manager, &inst)?;
     validate(m, &new_state)?;
     Ok(new_state)
-}
-
-/// Port entries of `Lean.Compiler.LCNF.PassManager`.
-pub mod entries {
-    use super::*;
-
-    /// `PassInstaller.withEachOccurrence`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PassInstaller.withEachOccurrence", boxed, repr(x0 = u8))]
-    pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller {
-        super::with_each_occurrence(phase, target, f)
-    }
 }
 
 lean_obj::import! {

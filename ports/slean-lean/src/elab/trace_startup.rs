@@ -516,17 +516,6 @@ pub fn init_fn_incremental_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s: &Obj) -> Obj 
     validate_unit()
 }
 
-/// `src/Lean/Elab/Term.lean`'s `builtin_initialize builtinIncrementalElabs : IO.Ref NameSet ←
-/// IO.mkRef {}`: its `initFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.428335796._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_builtin_incremental_elabs() -> Result<Obj, IoError> {
-    name_set_ref()
-}
-
 /// `src/Lean/Elab/Term/TermElabM.lean`'s `builtin_initialize derivableRef : IO.Ref NameSet ←
 /// IO.mkRef {}`: its `initFn`.
 #[lean_obj::lean_export(
@@ -539,7 +528,12 @@ pub fn init_fn_derivable_ref() -> Result<Obj, IoError> {
 }
 
 /// `IO.mkRef ({} : NameSet)`.
-fn name_set_ref() -> Result<Obj, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Term.0.Lean.Elab.initFn._@.Lean.Elab.Term.428335796._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn name_set_ref() -> Result<Obj, IoError> {
     let empty = crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()

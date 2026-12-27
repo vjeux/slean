@@ -54,7 +54,7 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         false,
         true,
     );
-    let key = crate::meta::basic_state::exports::config_to_key(&config);
+    let key = crate::meta::basic_state::config_to_key(&config);
     Context::mk(
         ConfigWithKey::mk(config, key),
         false,

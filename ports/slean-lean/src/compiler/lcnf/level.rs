@@ -116,11 +116,11 @@ fn norm_expr(st: &mut NormState, e: &Expr) -> Expr {
         }
         ExprView::Mdata { expr, .. } => {
             let b = norm_expr(st, expr);
-            crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
+            crate::data::vocab::expr_odb::update_mdata_bang_impl(e.clone(), b)
         }
         ExprView::Proj { r#struct, .. } => {
             let b = norm_expr(st, r#struct);
-            crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), b)
+            crate::data::vocab::expr_odb::update_proj_bang_impl(e.clone(), b)
         }
         ExprView::Mvar { .. } => unreachable!("normExpr: metavariable"),
         _ => e.clone(),
@@ -158,22 +158,30 @@ fn run_norm<T: lean_obj::Value>(
 
 // `CollectLevelParams` visitors over LCNF code, threading Lean's `CollectLevelParams.State`.
 
-fn visit_type(ty: &Expr, s: CState) -> CState {
+/// `CollectLevelParams.visitType`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitType", lends = [0])]
+pub fn visit_type(ty: &Expr, s: CState) -> CState {
     crate::data::util::collect_level_params::visit_expr(ty.clone(), s)
 }
 
-fn visit_arg(a: &Arg, s: CState) -> CState {
+/// `CollectLevelParams.visitArg`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitArg", lends = [0])]
+pub fn visit_arg(a: &Arg, s: CState) -> CState {
     match a.view() {
         ArgView::Type { expr, .. } => visit_type(expr, s),
         _ => s,
     }
 }
 
-fn visit_args(args: &LArray<Arg>, s: CState) -> CState {
+/// `CollectLevelParams.visitArgs`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitArgs", boxed)]
+pub fn visit_args(args: &LArray<Arg>, s: CState) -> CState {
     args.iter().fold(s, |s, a| visit_arg(a, s))
 }
 
-fn visit_let_value(e: &LetValue, s: CState) -> CState {
+/// `CollectLevelParams.visitLetValue`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitLetValue", lends = [0])]
+pub fn visit_let_value(e: &LetValue, s: CState) -> CState {
     match e.view() {
         // `visitLevels us ∘ visitArgs args`.
         LetValueView::Const { us, args, .. } => {
@@ -185,11 +193,15 @@ fn visit_let_value(e: &LetValue, s: CState) -> CState {
     }
 }
 
-fn visit_params(ps: &LArray<Param>, s: CState) -> CState {
+/// `CollectLevelParams.visitParams`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitParams", boxed)]
+pub fn visit_params(ps: &LArray<Param>, s: CState) -> CState {
     ps.iter().fold(s, |s, p| visit_type(p.r#type(), s))
 }
 
-fn visit_code(c: &Code, s: CState) -> CState {
+/// `CollectLevelParams.visitCode`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitCode", lends = [0])]
+pub fn visit_code(c: &Code, s: CState) -> CState {
     match c.view() {
         CodeView::Let { decl, k } => {
             let s = visit_type(decl.r#type(), s);
@@ -218,7 +230,9 @@ fn visit_code(c: &Code, s: CState) -> CState {
     }
 }
 
-fn visit_decl_value(v: &DeclValue, s: CState) -> CState {
+/// `CollectLevelParams.visitDeclValue`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitDeclValue", lends = [0])]
+pub fn visit_decl_value(v: &DeclValue, s: CState) -> CState {
     match v.view() {
         DeclValueView::Code { code } => visit_code(code, s),
         DeclValueView::Extern { .. } => s,
@@ -237,6 +251,7 @@ fn empty_state() -> CState {
 }
 
 /// `Decl.setLevelParams decl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.setLevelParams")]
 pub fn decl_set_level_params(decl: Decl) -> Decl {
     use lean_types::lean::util::collect_level_params::StateApi as _;
     let sig = decl.to_signature();
@@ -271,45 +286,10 @@ pub mod entries {
     pub fn norm_expr(e: Expr, s: lean_types::lean::compiler::lcnf::level::State) -> lean_obj::Obj {
         run_norm(s, |st| super::norm_expr(st, &e))
     }
-    /// `Decl.setLevelParams`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.setLevelParams")]
-    pub fn decl_set_level_params(decl: Decl) -> Decl {
-        super::decl_set_level_params(decl)
-    }
-    /// `CollectLevelParams.visitType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitType")]
-    pub fn visit_type(ty: Expr, s: CState) -> CState {
-        super::visit_type(&ty, s)
-    }
-    /// `CollectLevelParams.visitArg`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitArg")]
-    pub fn visit_arg(a: Arg, s: CState) -> CState {
-        super::visit_arg(&a, s)
-    }
-    /// `CollectLevelParams.visitArgs`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitArgs", boxed)]
-    pub fn visit_args(args: &LArray<Arg>, s: CState) -> CState {
-        super::visit_args(args, s)
-    }
-    /// `CollectLevelParams.visitLetValue`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitLetValue")]
-    pub fn visit_let_value(e: LetValue, s: CState) -> CState {
-        super::visit_let_value(&e, s)
-    }
     /// `CollectLevelParams.visitParam`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitParam")]
     pub fn visit_param(p: Param, s: CState) -> CState {
         super::visit_type(p.r#type(), s)
-    }
-    /// `CollectLevelParams.visitParams`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitParams", boxed)]
-    pub fn visit_params(ps: &LArray<Param>, s: CState) -> CState {
-        super::visit_params(ps, s)
-    }
-    /// `CollectLevelParams.visitDeclValue`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitDeclValue")]
-    pub fn visit_decl_value(v: DeclValue, s: CState) -> CState {
-        super::visit_decl_value(&v, s)
     }
     /// `CollectLevelParams.visitAlt`: a constructor alternative's parameters, then its code.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitAlt")]
@@ -329,10 +309,5 @@ pub mod entries {
         s: CState,
     ) -> CState {
         alts.iter().fold(s, |s, alt| visit_alt(alt.clone(), s))
-    }
-    /// `CollectLevelParams.visitCode`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.CollectLevelParams.visitCode")]
-    pub fn visit_code(c: Code, s: CState) -> CState {
-        super::visit_code(&c, s)
     }
 }

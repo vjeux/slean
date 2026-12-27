@@ -428,7 +428,7 @@ fn jump_locals(m: &mut MetaM<'_>, jp: &JoinPoint, jump: &Jump) -> MetaResult<Vec
     use crate::data::vocab::local_context as lc;
     let lctx = m.get_mvar_decl(jump.proof())?.lctx().clone();
     let spec_fvar = crate::data::vocab::expr::fvar_id_bang(jp.spec());
-    let start = lc::index(&lc::get_bang(lctx.clone(), spec_fvar)).add(&Nat::small(1));
+    let start = lc::index(&lc::get_ref(&lctx, &spec_fvar)).add(&Nat::small(1));
     let decls = crate::data::data::persistent_array::to_array(lctx.decls());
     Ok(start
         .cut()
@@ -723,7 +723,7 @@ fn common_arg_q(
         return Ok(None);
     };
     let spec_fvar = crate::data::vocab::expr::fvar_id_bang(jp.spec());
-    let spec_index = lc::index(&lc::get_bang(decl0.lctx().clone(), spec_fvar));
+    let spec_index = lc::index(&lc::get_ref(&decl0.lctx(), &spec_fvar));
     Ok(if lc::index(&d) <= spec_index {
         Some(a)
     } else {

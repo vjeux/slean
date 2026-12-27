@@ -103,6 +103,7 @@ pub fn with_mctx_imp<R>(
 
 /// `mapErrorImp x f`: an `Exception.error ref msg` from `x` becomes `.error ref (← addMessageContext
 /// (f msg))`; other exceptions pass through.
+#[lean_obj::lean_export("Lean.Meta.mapErrorImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
     use lean_types::lean::exception::{ExceptionApi as _, ExceptionView};
     let c = Closure::from_obj(x);
@@ -256,10 +257,6 @@ pub mod exports {
         let c = Closure::from_obj(k);
         let decls: Vec<_> = decls.iter().cloned().collect();
         m.with_existing_local_decls(&decls, |m| call(m, c, vec![]))
-    }
-    #[lean_obj::lean_export("Lean.Meta.mapErrorImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
-        super::map_error_imp(m, x, f)
     }
     use super::*;
 

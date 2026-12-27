@@ -53,7 +53,8 @@ fn is_some(o: &Obj) -> bool {
 }
 
 /// `empty`.
-pub(crate) fn empty_obj() -> Obj {
+#[lean_obj::lean_export("Lean.NameTrie.empty", erased = [0], red_arg(void), red_arg_boxed)]
+pub fn empty_obj() -> Obj {
     node(none(), tmap::empty())
 }
 

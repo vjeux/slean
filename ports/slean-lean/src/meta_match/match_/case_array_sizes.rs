@@ -32,6 +32,7 @@ fn mk_raw_nat_lit(n: usize) -> Expr {
 }
 
 /// `getArrayArgType a`.
+#[lean_obj::lean_export("Lean.Meta.getArrayArgType", lends = [0], boxed)]
 pub fn get_array_arg_type(m: &mut MetaM<'_>, a: &Expr) -> R<Expr> {
     let a_type = infer_type(m, a)?;
     let a_type = whnf_d(m, &a_type)?;
@@ -189,11 +190,7 @@ pub fn case_array_sizes(
                     let (xs, mvar_id) = (r.fst().clone(), r.snd().clone());
                     let r = crate::meta::meta_tactic::intro::exports::intro1(m, mvar_id)?;
                     let (h_eq_lit, mvar_id) = (r.fst().clone(), r.snd().clone());
-                    let mvar_id = crate::meta::meta_tactic::clear::exports::clear(
-                        m,
-                        mvar_id,
-                        h_eq_sz.clone(),
-                    )?;
+                    let mvar_id = crate::meta::meta_tactic::clear::clear(m, &mvar_id, &h_eq_sz)?;
                     let r = crate::meta::meta_tactic::subst::exports::subst_core(
                         m,
                         mvar_id,
@@ -247,11 +244,6 @@ pub fn default_prefixes() -> (&'static Name, &'static Name) {
 /// The compiled entries.
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.getArrayArgType", boxed)]
-    pub fn get_array_arg_type(m: &mut MetaM<'_>, a: Expr) -> R<Expr> {
-        super::get_array_arg_type(m, &a)
-    }
 
     #[lean_obj::lean_export("Lean.Meta.caseArraySizes", boxed)]
     pub fn case_array_sizes(

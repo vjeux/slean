@@ -73,7 +73,7 @@ pub(crate) fn get_ind_info(
     ty: &Expr,
     ind: &Name,
 ) -> Res<Option<(List<lean_types::lean::level::Level>, Vec<Arg>)>> {
-    let ty = crate::data::vocab::expr2::head_beta(ty.clone());
+    let ty = crate::data::vocab::expr2::head_beta(&ty);
     let f = crate::data::vocab::expr::get_app_fn(&ty);
     let ExprView::Const { decl_name, us } = f.view() else {
         return Ok(None);

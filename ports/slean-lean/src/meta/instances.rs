@@ -590,6 +590,7 @@ pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
 
 /// `addInstanceEntry d e`: the change logged for the entry's class (`.add val priority
 /// synthOrder`), then [`add_imported_instance_entry`].
+#[lean_obj::lean_export("Lean.Meta.addInstanceEntry")]
 pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
     let change = lean_types::lean::core_m::InstanceChange::add(
         e.val().clone(),
@@ -606,6 +607,7 @@ pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
 /// exclusive `d` and back, so the discrimination tree and the maps are updated in place (a shared
 /// `d` is copied first, one level). Cloning a field out instead leaves it shared, and every
 /// insertion then copies the root map and the path below it.
+#[lean_obj::lean_export("Lean.Meta.addImportedInstanceEntry")]
 pub fn add_imported_instance_entry(d: Instances, e: Entry) -> Instances {
     {
         let mut o = d.into_obj();
@@ -652,6 +654,7 @@ fn instance_entry_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
 /// `InstanceModuleSummary.ofEntries env es`: the global instance entries the current module
 /// exports, preprocessed for its olean (the discrimination tree's roots, the named entries the
 /// module owns sorted by `ImportedDeclKeyedMap.sortOwned`, the other named entries in order).
+#[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.ofEntries", lends = [0, 1])]
 pub fn instance_module_summary_of_entries(
     env: &lean_types::lean::environment::LeanEnvironment,
     es: &LArray<Entry>,
@@ -829,7 +832,7 @@ pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> M
             );
         };
         let class_name = class_name.clone();
-        if !crate::env::class::is_class(m.env(), &class_name) {
+        if !crate::env::class::is_class(&m.env(), &class_name) {
             return crate::meta::imports::throw_error_meta(
                 m,
                 m!(
@@ -883,14 +886,6 @@ pub mod exports {
 
     // The instance table's accessors.
 
-    #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.ofEntries")]
-    pub fn instance_module_summary_of_entries(
-        env: lean_types::lean::environment::LeanEnvironment,
-        es: LArray<super::Entry>,
-    ) -> lean_types::lean::meta::instances::InstanceModuleSummary {
-        super::instance_module_summary_of_entries(&env, &es)
-    }
-
     /// `InstanceModuleSummary.addImported d mods` (`ImportM`).
     #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.addImported", io, boxed)]
     pub fn instance_module_summary_add_imported(
@@ -912,14 +907,6 @@ pub mod exports {
         Ok(super::instance_module_summary_add_imported(d, &mods, &env))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.addImportedInstanceEntry")]
-    pub fn add_imported_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
-        super::add_imported_instance_entry(d, e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.addInstanceEntry")]
-    pub fn add_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
-        super::add_instance_entry(d, e)
-    }
     #[lean_obj::lean_export("Lean.Meta.getGlobalInstancesIndex", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_global_instances_index(
         c: &mut crate::core::rt::core_m::CoreM<'_>,

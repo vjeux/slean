@@ -70,7 +70,7 @@ fn bv_enums_reserved_name_predicate_ref(
         return false;
     };
     if suffix.as_str() == MATCH_EQ_COND_SUFFIX {
-        crate::meta_match::match_::matcher_info::exports::is_matcher_core(env.clone(), decl)
+        crate::meta_match::match_::matcher_info::is_matcher_core(&env, &decl)
     } else {
         true
     }
@@ -156,7 +156,7 @@ pub fn init_fn_bv_enums_reserved_name_action()
         };
         let s = s.as_str().to_string();
         if s == MATCH_EQ_COND_SUFFIX {
-            if crate::meta_match::match_::matcher_info::exports::is_matcher_core(env, p.clone()) {
+            if crate::meta_match::match_::matcher_info::is_matcher_core(&env, &p) {
                 run_meta(c, |m| en::get_match_eq_cond_for(m, &p))?;
                 return Ok(true);
             }
@@ -189,7 +189,7 @@ fn register_sym_simp_attr(
     descr: &str,
     r: &[&str],
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::sym::simp::attr::entry_register_sym_simp_attr(
+    crate::sym::simp::attr::register_sym_simp_attr(
         lean_obj::Shared::new(crate::core::rt::names::name(attr)).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new(descr)).into_inner(),
         lean_obj::Shared::new(crate::core::rt::names::name(r)).into_inner(),

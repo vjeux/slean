@@ -47,6 +47,7 @@ pub(crate) fn builtin_modules_ref() -> LeanRef<TreeMap<Hash, Prod<Name, Module>>
 }
 
 /// `addBuiltinModule id m`.
+#[lean_obj::lean_export("Lean.Widget.addBuiltinModule", io, boxed)]
 pub fn add_builtin_module(id: Name, m: Module) -> Result<(), IoError> {
     builtin_modules_ref()
         .modify(|t| t.insert(cmp_hash, Boxed::new(m.javascript_hash()), Prod::new(id, m)));
@@ -111,16 +112,17 @@ pub(crate) fn module_registry_state(
         PersistentEnvExtension::from_obj(ext_obj.clone());
     let mode = ext.to_env_extension().async_mode().clone();
     let inh = lean_types::init::prelude::Inhabited::mk(TreeMap::<Hash, Prod<Name, Expr>>::empty());
-    ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+    ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
         ::lean_obj::retype(inh),
         &ext_obj,
-        env,
+        &env,
         &mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     ))
 }
 
 /// `WidgetInstance.ofHash hash props`.
+#[lean_obj::lean_export("Lean.Widget.WidgetInstance.ofHash", boxed)]
 pub fn of_hash(m: &mut CoreM<'_>, hash: u64, props: Obj) -> Result<WidgetInstance, Exception> {
     let env = env_of_core(m);
     let builtins = builtin_modules_ref().get();
@@ -136,7 +138,7 @@ pub fn of_hash(m: &mut CoreM<'_>, hash: u64, props: Obj) -> Result<WidgetInstanc
     let Some(id) = id else {
         let msg = format!("No widget module with hash {hash} registered");
         // `throwError s!"…"`: the string as `MessageData.ofFormat (text s)`, with its context.
-        let md = crate::data::vocab::message::message_of_format(
+        let md = crate::data::vocab::message::of_format(
             lean_types::init::data::format::basic::Format::text(LString::new(&msg)),
         );
         let r = slean_meta_ref(m);
@@ -153,6 +155,7 @@ fn slean_meta_ref(m: &CoreM<'_>) -> Syntax {
 }
 
 /// `savePanelWidgetInfo hash props stx`.
+#[lean_obj::lean_export("Lean.Widget.savePanelWidgetInfo", boxed)]
 pub fn save_panel_widget_info(
     m: &mut CoreM<'_>,
     hash: u64,
@@ -179,6 +182,7 @@ pub fn save_panel_widget_info(
 }
 
 /// `widgetInfosAt? text t hoverLine`.
+#[lean_obj::lean_export("Lean.Widget.widgetInfosAt?", reads = file)]
 pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<UserWidgetInfo> {
     // The file map and line are the closure's captures (spec 003 FR13).
     let kaps = vec![text.into_obj(), hover_line.into_obj()];
@@ -194,8 +198,8 @@ pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<Us
             let tail_pos = crate::elab::info_tree::util::tail_pos_q(&i)
                 .get()
                 .cloned()?;
-            let l1 = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text2.clone(), &pos);
-            let l2 = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text2.clone(), &tail_pos);
+            let l1 = crate::data::data::lsp_utf16::utf8_to_lsp(&text2, &pos);
+            let l2 = crate::data::data::lsp_utf16::utf8_to_lsp(&text2, &tail_pos);
             if l1.line() <= hover_line && hover_line <= l2.line() {
                 Some(wi.clone())
             } else {
@@ -208,6 +212,7 @@ pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<Us
 }
 
 /// `getWidgetSource args` (`RequestM`, the context last).
+#[lean_obj::lean_export("Lean.Widget.getWidgetSource", io, boxed)]
 pub fn get_widget_source(
     args: lean_types::lean::widget::user_widget::GetWidgetSourceParams,
     rc: &lean_types::lean::server::requests::RequestContext,
@@ -230,7 +235,7 @@ pub fn get_widget_source(
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, args.pos().clone());
+    let pos = crate::data::data::lsp_utf16::lsp_to_utf8(&text, &args.pos());
     let not_found_err = move || {
         requests::request_error_invalid_params(LString::new(&format!(
             "No widget module with hash {hash} registered"
@@ -323,6 +328,7 @@ fn user_widget_name_q(
 }
 
 /// `getWidgets pos` (`RequestM`, the context last).
+#[lean_obj::lean_export("Lean.Widget.getWidgets", io, boxed)]
 pub fn get_widgets(
     pos: lean_types::lean::data::lsp::basic_aux::Position,
     rc: &lean_types::lean::server::requests::RequestContext,
@@ -340,7 +346,7 @@ pub fn get_widgets(
     use lean_types::lean::widget::user_widget::{GetWidgetsResponse, PanelWidgetInstance};
     let doc = rc.doc().clone();
     let filemap = doc.to_editable_document_core().meta().text().clone();
-    let utf8 = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&filemap, pos.clone());
+    let utf8 = crate::data::data::lsp_utf16::lsp_to_utf8(&filemap, &pos);
     let task = crate::elab::language::lean::util::find_info_tree_at_pos(
         doc.to_editable_document_core().init_snap().clone(),
         filemap.clone(),
@@ -478,47 +484,11 @@ pub mod exports {
         super::eval_widget_instance_unsafe_ported(m, e)
     }
 
-    #[lean_obj::lean_export("Lean.Widget.getWidgets", io, boxed)]
-    pub fn get_widgets(
-        pos: lean_types::lean::data::lsp::basic_aux::Position,
-        rc: &lean_types::lean::server::requests::RequestContext,
-    ) -> Result<Obj, lean_types::lean::server::requests::RequestError> {
-        super::get_widgets(pos, rc)
-    }
-
-    #[lean_obj::lean_export("Lean.Widget.getWidgetSource", io, boxed)]
-    pub fn get_widget_source(
-        args: lean_types::lean::widget::user_widget::GetWidgetSourceParams,
-        rc: &lean_types::lean::server::requests::RequestContext,
-    ) -> Result<Obj, lean_types::lean::server::requests::RequestError> {
-        super::get_widget_source(args, rc)
-    }
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Widget.addBuiltinModule", io, boxed)]
-    pub fn add_builtin_module(id: Name, m: Module) -> Result<(), IoError> {
-        super::add_builtin_module(id, m)
-    }
     #[lean_obj::lean_export("Lean.Widget.evalPanelWidgets", boxed)]
     pub fn eval_panel_widgets(m: &mut MetaM<'_>) -> Result<LArray<WidgetInstance>, Exception> {
         Ok(LArray::from_vec(super::eval_panel_widgets(m)?))
-    }
-    #[lean_obj::lean_export("Lean.Widget.WidgetInstance.ofHash", boxed)]
-    pub fn of_hash(m: &mut CoreM<'_>, hash: u64, props: Obj) -> Result<WidgetInstance, Exception> {
-        super::of_hash(m, hash, props)
-    }
-    #[lean_obj::lean_export("Lean.Widget.savePanelWidgetInfo", boxed)]
-    pub fn save_panel_widget_info(
-        m: &mut CoreM<'_>,
-        hash: u64,
-        props: Obj,
-        stx: Syntax,
-    ) -> Result<(), Exception> {
-        super::save_panel_widget_info(m, hash, props, stx)
-    }
-    #[lean_obj::lean_export("Lean.Widget.widgetInfosAt?", reads = file)]
-    pub fn widget_infos_at_q(text: FileMap, t: InfoTree, hover_line: Nat) -> List<UserWidgetInfo> {
-        super::widget_infos_at_q(text, t, hover_line)
     }
 }
 

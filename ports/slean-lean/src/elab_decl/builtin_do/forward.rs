@@ -99,7 +99,7 @@ pub fn try_elab_forward_app_q(
     });
     let (binders, slot_type_q) = {
         // The binders take their types from the wrapper's body slot.
-        let ty = crate::meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(dm::meta(m), forwarded.clone())?;
         let slot_type = crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ty)?;
         // `(← `(_))`
         let hole = {
@@ -180,7 +180,7 @@ pub fn validate_forwarder(
     fn reject<T>(m: &mut MetaM<'_>, head_app: &TSyntax, reason: MessageData) -> R<T> {
         crate::meta::synth_instance::throw_error(m, forward_hint(head_app.clone(), reason))
     }
-    let probe_ty = crate::meta::infer_type::exports::infer_type_imp(m, probe_expr.clone())?;
+    let probe_ty = crate::meta::infer_type::infer_type_imp(m, probe_expr.clone())?;
     let probe_ty = crate::meta::basic::MetaOps::instantiate_mvars(m, probe_ty);
     let probe_type = crate::meta::meta_basic::exports::whnf_d(m, probe_ty)?;
     let ExprView::App { arg: alpha_ret, .. } = probe_type.view() else {
@@ -202,7 +202,7 @@ pub fn validate_forwarder(
     let alpha_id = crate::data::vocab::expr::mvar_id_bang(&alpha_ret);
     // `argMentionsAlpha arg`
     let arg_mentions_alpha = move |m: &mut MetaM<'_>, arg: Expr| -> R<Option<Expr>> {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m, arg)?;
+        let ty = crate::meta::infer_type::infer_type_imp(m, arg)?;
         let i = crate::meta::basic::MetaOps::instantiate_mvars(m, ty.clone());
         // `(← instantiateMVars ty).findMVar? (· == alphaRet.mvarId!) |>.isSome`
         if find_mvar(&i, &alpha_id) {
@@ -212,7 +212,7 @@ pub fn validate_forwarder(
         }
     };
     let ama = std::rc::Rc::new(arg_mentions_alpha);
-    let fwd_ty = crate::meta::infer_type::exports::infer_type_imp(m, forwarded.clone())?;
+    let fwd_ty = crate::meta::infer_type::infer_type_imp(m, forwarded.clone())?;
     let (pt, ha, ama1) = (probe_type.clone(), head_app.clone(), ama.clone());
     // the telescope's body under its binders, as a Rust continuation
     crate::meta::basic::MetaOps::forall_telescope_reducing(
@@ -243,7 +243,7 @@ pub fn validate_forwarder(
             Ok(())
         },
     )?;
-    let fn_ty = crate::meta::infer_type::exports::infer_type_imp(
+    let fn_ty = crate::meta::infer_type::infer_type_imp(
         m,
         crate::data::vocab::expr::get_app_fn(&probe_expr),
     )?;
@@ -261,9 +261,9 @@ pub fn validate_forwarder(
         |m, fvars, _body| -> R<()> {
             let app_args = crate::data::vocab::expr::get_app_args(pe.clone());
             for (fvar, app_arg) in fvars.iter().zip(app_args.iter()) {
-                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                let decl = crate::meta::meta_basic::fvar_id_get_decl(
                     m,
-                    crate::elab_decl::do_::basic::fvar_id_bang(fvar),
+                    &crate::elab_decl::do_::basic::fvar_id_bang(fvar),
                 )?;
                 if (crate::data::vocab::local_context::binder_info(&decl) as u8) != 0 {
                     continue;

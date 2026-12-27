@@ -458,7 +458,7 @@ pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         ExprView::Const { us, .. } => us.clone(),
         _ => List::nil(),
     };
-    let not_p = mk_not(crate::data::vocab::expr2::head_beta(Expr::app(
+    let not_p = mk_not(crate::data::vocab::expr2::head_beta(&Expr::app(
         p.clone(),
         Expr::bvar(Nat::small(0)),
     )));

@@ -40,7 +40,8 @@ fn env_of(m: &MetaM<'_>) -> lean_types::lean::environment::LeanEnvironment {
 }
 
 /// `ctx.tyName`: the value type of the category attribute.
-fn ty_name(ctx: &Ctx) -> Name {
+#[lean_obj::lean_export("Lean.ParserCompiler.Context.tyName", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
+pub fn ty_name(ctx: &Ctx) -> Name {
     use lean_types::lean::keyed_decls_attribute::{DefApi as _, KeyedDeclsAttributeApi as _};
     ctx.category_attr().defn().value_type_name().clone()
 }
@@ -72,6 +73,7 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
 
 /// `replaceParserTy ctx e`: every `Parser` (an `optParam` around it dropped) replaced by
 /// `ctx.tyName`.
+#[lean_obj::lean_export("Lean.ParserCompiler.replaceParserTy", erased = [0], lends = [1], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
 pub fn replace_parser_ty(ctx: &Ctx, e: &Expr) -> Expr {
     let ty = mk_const(ty_name(ctx));
     let parser = name(&["Lean", "Parser", "Parser"]);
@@ -110,7 +112,7 @@ fn lambda_let_telescope<T>(
 
 /// `parserNodeKind? e`: the kind of the root node a parser expression produces.
 pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
-    let e = crate::meta::whnf::exports::whnf_core(m, e)?;
+    let e = crate::meta::whnf::whnf_core(m, e)?;
     if matches!(e.view(), ExprView::Lam { .. } | ExprView::LetE { .. }) {
         return lambda_let_telescope(m, e, |m, _, b| parser_node_kind_q(m, b));
     }
@@ -168,6 +170,7 @@ fn msg_cat(
 /// `compileParserExpr ctx builtin force e`: an expression of type `Parser` translated into one of
 /// type `ctx.tyName`, tagging the intermediary constants with `ctx.combinatorAttr` (refusing
 /// imported constants unless `force`).
+#[lean_obj::lean_export("Lean.ParserCompiler.compileParserExpr", erased = [0], lends = [1], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn compile_parser_expr(
     m: &mut MetaM<'_>,
     ctx: &Ctx,
@@ -179,7 +182,7 @@ pub fn compile_parser_expr(
         ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
         DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
     };
-    let e = crate::meta::whnf::exports::whnf_core(m, e)?;
+    let e = crate::meta::whnf::whnf_core(m, e)?;
     match e.view() {
         ExprView::Lam { .. } | ExprView::LetE { .. } => {
             // `mapLambdaLetTelescope (preserveNondepLet := false) e fun _ b => compileParserExpr b`
@@ -352,6 +355,7 @@ pub fn compile_parser_expr(
 }
 
 /// `compileEmbeddedParsers ctx builtin d`: the parsers a parser description refers to compiled.
+#[lean_obj::lean_export("Lean.ParserCompiler.compileEmbeddedParsers", erased = [0], lends = [1, 3], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn compile_embedded_parsers(
     m: &mut MetaM<'_>,
     ctx: &Ctx,
@@ -391,16 +395,6 @@ pub fn compile_embedded_parsers(
 pub mod entries {
     use super::*;
 
-    /// `ParserCompiler.Context.tyName`.
-    #[lean_obj::lean_export("Lean.ParserCompiler.Context.tyName", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn context_ty_name(ctx: &Ctx) -> Name {
-        super::ty_name(ctx)
-    }
-    /// `ParserCompiler.replaceParserTy`.
-    #[lean_obj::lean_export("Lean.ParserCompiler.replaceParserTy", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
-    pub fn replace_parser_ty(ctx: Ctx, e: &Expr) -> Expr {
-        super::replace_parser_ty(&ctx, e)
-    }
     /// `ParserCompiler.parserNodeKind?`.
     #[lean_obj::lean_export("Lean.ParserCompiler.parserNodeKind?", boxed)]
     pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Name>> {
@@ -408,27 +402,6 @@ pub mod entries {
             Some(n) => lean_types::Option::some(n),
             None => lean_types::Option::none(),
         })
-    }
-    /// `ParserCompiler.compileParserExpr`.
-    #[lean_obj::lean_export("Lean.ParserCompiler.compileParserExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn compile_parser_expr(
-        m: &mut MetaM<'_>,
-        ctx: Ctx,
-        builtin: bool,
-        force: bool,
-        e: Expr,
-    ) -> R<Expr> {
-        super::compile_parser_expr(m, &ctx, builtin, force, e)
-    }
-    /// `ParserCompiler.compileEmbeddedParsers`.
-    #[lean_obj::lean_export("Lean.ParserCompiler.compileEmbeddedParsers", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn compile_embedded_parsers(
-        m: &mut MetaM<'_>,
-        ctx: Ctx,
-        builtin: bool,
-        d: lean_types::init::prelude::ParserDescr,
-    ) -> R<()> {
-        super::compile_embedded_parsers(m, &ctx, builtin, &d)
     }
 }
 

@@ -17,9 +17,9 @@ pub fn mk_size_of_handler(c: &mut CommandM<'_>, decl_names: &[Name]) -> MetaResu
         let n1 = n.clone();
         super::util::cmd::without_expose_from_ctors(c, n, move |c| {
             super::util::cmd::lift_term(c, vec![n1.clone().into_obj()], |t, caps| {
-                crate::meta_match::size_of::exports::mk_size_of_instances(
+                crate::meta_match::size_of::mk_size_of_instances(
                     t.inner_mut(),
-                    Name::cast_ref(&caps[0]).clone(),
+                    &Name::cast_ref(&caps[0]),
                 )
                 .map(|()| lean_obj::Obj::boxed(0))
             })

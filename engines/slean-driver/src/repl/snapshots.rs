@@ -151,7 +151,7 @@ impl ProofSnapshot {
         let (r, _) = self.run_meta_m(|m| {
             goals
                 .iter()
-                .map(|g| slean_lean::meta::pp_goal::exports::pp_goal(m, g))
+                .map(|g| slean_lean::meta::pp_goal::pp_goal(m, g))
                 .collect::<Result<Vec<_>, _>>()
         });
         let fs = r.map_err(|e| exception_string(&e))?;
@@ -218,8 +218,7 @@ pub fn context_pp_goals(ctx: &ContextInfo, goals: &[MVarId]) -> Result<String, I
             let nl = || Format::text(lean_obj::LString::new("\n"));
             let mut f: Option<Format> = None;
             for g in LArray::<Obj>::cast_ref(&caps[0]).iter() {
-                let pg =
-                    slean_lean::meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?;
+                let pg = slean_lean::meta::pp_goal::pp_goal(m, &MVarId::from_obj(g.clone()))?;
                 f = Some(match f {
                     None => Format::append(nl(), pg),
                     Some(acc) => Format::append(Format::append(acc, nl()), pg),

@@ -60,6 +60,7 @@ fn frame_at(i: &ExcessArgsFrameInfo, j: usize) -> Expr {
 }
 
 /// `ExcessArgsFrameInfo.frame i`: the frame of `pre` for all excess state arguments.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.ExcessArgsFrameInfo.frame", boxed)]
 pub fn frame(i: &ExcessArgsFrameInfo) -> Expr {
     frame_at(i, 0)
 }
@@ -122,11 +123,6 @@ pub mod exports {
     pub fn new(m: &mut MetaM<'_>, pre: Expr, ss: LArray<Expr>) -> MetaResult<ExcessArgsFrameInfo> {
         let ss: Vec<Expr> = ss.iter().cloned().collect();
         super::new(m, &pre, &ss)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.ExcessArgsFrameInfo.frame", boxed)]
-    pub fn frame(i: &ExcessArgsFrameInfo) -> Expr {
-        super::frame(i)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.ExcessArgsFrameInfo.instantiate", boxed)]

@@ -84,10 +84,7 @@ pub fn get_anchor_core(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     let a = match e.view() {
         ExprView::Const { decl_name, .. } => {
             let env = crate::core::rt::core_m::CoreOps::env(meta_of(g).inner_mut());
-            if crate::meta_match::match_::matcher_info::exports::is_matcher_core(
-                env,
-                decl_name.clone(),
-            ) {
+            if crate::meta_match::match_::matcher_info::is_matcher_core(&env, &decl_name) {
                 0
             } else {
                 hash_name(decl_name)
@@ -149,7 +146,7 @@ pub fn get_anchor_core(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             mix(nat_hash(idx), s)
         }
         ExprView::Bvar { de_bruijn_index } => nat_hash(de_bruijn_index),
-        ExprView::Lit { a0 } => crate::data::vocab::expr_odb::entries::literal_hash(a0),
+        ExprView::Lit { a0 } => crate::data::vocab::expr_odb::literal_hash(a0),
         ExprView::App { .. } => {
             let mut args = Vec::new();
             let mut f = &e;

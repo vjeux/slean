@@ -41,6 +41,7 @@ fn mk_arrow_s(d: &mut SimpM<'_>, p: Expr, q: Expr) -> Res<Expr> {
 }
 
 /// `nnf e`: one negation normal form step at the root.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.nnf", lends = [0], boxed)]
 pub fn nnf(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     use crate::data::vocab::expr::{mk_app, mk_app2, mk_app3, mk_app4};
     let m = crate::core::rt::trace::MetaStack::meta_m_mut(d);
@@ -224,10 +225,4 @@ pub fn nnf(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         e2,
         mk_app2(cnst(name!("Lean.Sym.imp_eq"), vec![]), alpha, body),
     ))
-}
-
-/// `nnf e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.nnf", boxed)]
-pub fn entry_nnf(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    nnf(d, &e)
 }

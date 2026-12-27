@@ -207,11 +207,8 @@ fn check_inductive(
             }
         };
         let cv = ctor_val.to_constant_val();
-        let ctor_type = crate::meta::level_params::exports::instantiate_level_params(
-            cv.r#type(),
-            cv.level_params(),
-            &us,
-        );
+        let ctor_type =
+            crate::meta::level_params::instantiate_borrowed(cv.r#type(), cv.level_params(), &us);
         let ctor_type =
             crate::meta::basic_misc::exports::instantiate_forall(m, ctor_type, &params)?;
         let num_fields = usize_of(ctor_val.num_fields());
@@ -248,6 +245,7 @@ fn fvar_user_name(m: &mut MetaM<'_>, x: &Expr) -> R<Name> {
 
 /// `checkWithPtrEqType type`: checks that pointer equality implies equality for values of
 /// `type`, and throws otherwise.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.checkWithPtrEqType", boxed)]
 pub fn check_with_ptr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> R<()> {
     m.with_transparency(TransparencyMode::All, |m| {
         let cx = Cx {
@@ -287,11 +285,6 @@ pub mod exports {
         r
     }
 
-    /// `checkWithPtrEqType type`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.checkWithPtrEqType", boxed)]
-    pub fn check_with_ptr_eq_type(m: &mut MetaM<'_>, ty: Expr) -> R<()> {
-        super::check_with_ptr_eq_type(m, ty)
-    }
     /// `WithPtrEq.check type`.
     #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.check", owned_slots = [4], boxed)]
     pub fn check(m: &mut WithPtrEqM<'_>, ty: Expr) -> R<()> {

@@ -51,10 +51,7 @@ pub fn decl_from_eq_like_name(env: &Environment, name: &Name) -> Option<(Name, S
         crate::core::private_name::private_to_user_name(pre.clone()),
     ] {
         if crate::env::environment::is_safe_definition(env_ne.clone(), p.clone())
-            && !crate::meta_match::match_::matcher_info::exports::is_matcher_core(
-                env.clone(),
-                p.clone(),
-            )
+            && !crate::meta_match::match_::matcher_info::is_matcher_core(&env, &p)
         {
             return Some((p, s));
         }
@@ -85,7 +82,7 @@ fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     if info.kind() != ConstantKind::Defn {
         return Ok(false);
     }
-    if crate::meta_match::match_::matcher_info::exports::is_matcher_core(env, decl_name.clone()) {
+    if crate::meta_match::match_::matcher_info::is_matcher_core(&env, &decl_name) {
         return Ok(false);
     }
     let ty = info.sig().get().r#type().clone();

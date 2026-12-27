@@ -109,8 +109,8 @@ pub fn forall_telescope_compatible_aux(
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(msg)),
         )
     };
-    let t1 = crate::meta::whnf::exports::whnf_imp(m, type1)?;
-    let t2 = crate::meta::whnf::exports::whnf_imp(m, type2)?;
+    let t1 = crate::meta::whnf::whnf_imp(m, type1)?;
+    let t2 = crate::meta::whnf::whnf_imp(m, type2)?;
     match (t1.view(), t2.view()) {
         (
             ExprView::ForallE {
@@ -163,8 +163,8 @@ pub fn forall_telescope_compatible_aux(
                     ],
                 )?;
             }
-            if !crate::meta::meta_basic::exports::is_expr_def_eq(m, d1.clone(), d2.clone())? {
-                let msg = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+            if !crate::meta::meta_basic::is_expr_def_eq(m, d1.clone(), d2.clone())? {
+                let msg = crate::meta::check::mk_has_type_but_is_expected_msg(
                     m,
                     d1.clone(),
                     d2,

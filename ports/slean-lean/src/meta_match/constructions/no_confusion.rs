@@ -103,6 +103,9 @@ fn fvar_user_name(m: &mut MetaM<'_>, x: &Expr) -> R<Name> {
 
 /// `mkNoConfusionCtorArg ctorName P`: `fun xs1 fields1 xs2 fields2 => (f1 = f2 → …) → P` over the
 /// non-proof fields.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCtorArg", lends = [0, 1], boxed
+    )]
 pub fn mk_no_confusion_ctor_arg(m: &mut MetaM<'_>, ctor_name: &Name, p: &Expr) -> R<Expr> {
     let ctor_info = get_const_info_ctor(m, ctor_name)?;
     let ty = ctor_info.to_constant_val().r#type().clone();
@@ -140,6 +143,8 @@ pub fn mk_no_confusion_ctor_arg(m: &mut MetaM<'_>, ctor_name: &Name, p: &Expr) -
 }
 
 /// `mkNoConfusionTypeName indName`.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionTypeName", lends = [0])]
 pub fn mk_no_confusion_type_name(ind_name: &Name) -> Name {
     Name::str(ind_name.clone(), LString::new("noConfusionType"))
 }
@@ -153,6 +158,9 @@ fn linear_option(m: &MetaM<'_>) -> bool {
 }
 
 /// `canUseLinear indName`.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.canUseLinear", lends = [0], boxed
+    )]
 pub fn can_use_linear(m: &mut MetaM<'_>, ind_name: &Name) -> R<bool> {
     if !linear_option(m) {
         return Ok(false);
@@ -217,6 +225,9 @@ fn cons_level(v: Level, us: &[Level]) -> List<Level> {
 }
 
 /// `mkNoConfusionType indName`: declares `indName.noConfusionType`.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionType", lends = [0], boxed
+    )]
 pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let decl_name = mk_no_confusion_type_name(ind_name);
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
@@ -507,6 +518,9 @@ pub fn mk_eq_nd_rec_telescope(
 }
 
 /// `mkNoConfusionCoreImp indName`: declares `indName.noConfusion`.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCoreImp", lends = [0], boxed
+    )]
 pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let decl_name = Name::str(ind_name.clone(), LString::new("noConfusion"));
     let no_confusion_type_name = mk_no_confusion_type_name(ind_name);
@@ -650,6 +664,9 @@ fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 }
 
 /// `mkNoConfusionCtors declName`: the per-constructor `ctor.noConfusion` lemmas.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCtors", lends = [0], boxed
+    )]
 pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
@@ -700,9 +717,9 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                 let ctor1 = mk_app_n(mk_const(ctor.clone(), list(us.clone())), &concat(&[&xs, &fields1]));
                                 let ctor2 = mk_app_n(mk_const(ctor.clone(), list(us.clone())), &concat(&[&xs, &fields2]));
                                 let t1 = infer_type(m, &ctor1)?;
-                                let is1 = vec_of_array(&crate::data::vocab::expr_odb::entries::get_app_args_n(whnf(m, &t1)?, nat(ni)));
+                                let is1 = vec_of_array(&crate::data::vocab::expr_odb::get_app_args_n(whnf(m, &t1)?, nat(ni)));
                                 let t2 = infer_type(m, &ctor2)?;
-                                let is2 = vec_of_array(&crate::data::vocab::expr_odb::entries::get_app_args_n(whnf(m, &t2)?, nat(ni)));
+                                let is2 = vec_of_array(&crate::data::vocab::expr_odb::get_app_args_n(whnf(m, &t2)?, nat(ni)));
                                 let mut a = is1.clone();
                                 a.push(ctor1.clone());
                                 let mut b = is2.clone();
@@ -786,6 +803,9 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 }
 
 /// `mkNoConfusionCore declName`.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCore", lends = [0], boxed
+    )]
 pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
@@ -836,7 +856,10 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 }
 
 /// `mkNoConfusionEnum.mkNoConfusionType enumName`.
-fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusionType", lends = [0], boxed
+    )]
+pub fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
@@ -891,7 +914,10 @@ fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
 }
 
 /// `mkNoConfusionEnum.mkNoConfusion enumName`.
-fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusion", lends = [0], boxed
+    )]
+pub fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
@@ -993,6 +1019,9 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
 }
 
 /// `mkNoConfusionEnum enumName`.
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum", lends = [0], boxed
+    )]
 pub fn mk_no_confusion_enum(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     // spec 036 FR5: the `has_const(ctorIdx)` guard was added in v4.35.
     let has_ctor_idx = has_const(m, &super::ctor_idx_name(enum_name));
@@ -1005,6 +1034,7 @@ pub fn mk_no_confusion_enum(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
 }
 
 /// `mkNoConfusion declName`.
+#[lean_obj::lean_export("Lean.mkNoConfusion", lends = [0], boxed)]
 pub fn mk_no_confusion(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     let msg_name = decl_name.clone();
     with_trace_node(
@@ -1029,37 +1059,6 @@ pub mod exports {
     use super::*;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCtorArg",
-        boxed
-    )]
-    pub fn mk_no_confusion_ctor_arg(m: &mut MetaM<'_>, ctor_name: Name, p: Expr) -> R<Expr> {
-        super::mk_no_confusion_ctor_arg(m, &ctor_name, &p)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionTypeName"
-    )]
-    pub fn mk_no_confusion_type_name(ind_name: Name) -> Name {
-        super::mk_no_confusion_type_name(&ind_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.canUseLinear",
-        boxed
-    )]
-    pub fn can_use_linear(m: &mut MetaM<'_>, ind_name: Name) -> R<bool> {
-        super::can_use_linear(m, &ind_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionType",
-        boxed
-    )]
-    pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_no_confusion_type(m, &ind_name)
-    }
-
-    #[lean_obj::lean_export(
         "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkEqNDRecTelescope",
         boxed
     )]
@@ -1071,43 +1070,6 @@ pub mod exports {
         ys: LArray<Expr>,
     ) -> R<Expr> {
         super::mk_eq_nd_rec_telescope(m, &motive, &e, &vec_of_array(&xs), &vec_of_array(&ys))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCoreImp",
-        boxed
-    )]
-    pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_no_confusion_core_imp(m, &ind_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCtors",
-        boxed
-    )]
-    pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::mk_no_confusion_ctors(m, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCore",
-        boxed
-    )]
-    pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::mk_no_confusion_core(m, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum",
-        boxed
-    )]
-    pub fn mk_no_confusion_enum(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
-        super::mk_no_confusion_enum(m, &enum_name)
-    }
-
-    #[lean_obj::lean_export("Lean.mkNoConfusion", boxed)]
-    pub fn mk_no_confusion(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::mk_no_confusion(m, &decl_name)
     }
 }
 
@@ -1215,21 +1177,5 @@ pub mod private_entries {
             vec_e(&eqs),
             Box::new(move |m, vs, eqs| call(m, k, vec![arr(vs), arr(eqs)])),
         )
-    }
-    /// `mkNoConfusionEnum.mkNoConfusionType enumName`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusionType",
-        boxed
-    )]
-    pub fn mk_no_confusion_enum_type_e(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
-        super::mk_no_confusion_enum_type(m, &enum_name)
-    }
-    /// `mkNoConfusionEnum.mkNoConfusion enumName`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusion",
-        boxed
-    )]
-    pub fn mk_no_confusion_enum_no_confusion_e(m: &mut MetaM<'_>, enum_name: Name) -> R<()> {
-        super::mk_no_confusion_enum_no_confusion(m, &enum_name)
     }
 }

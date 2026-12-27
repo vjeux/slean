@@ -68,11 +68,8 @@ pub fn read_utf8(h: Stream, n_bytes: &Nat) -> IoResult<LString> {
     utf8(&read(&h, n_bytes)?)
 }
 /// `IO.FS.Stream.readJson h nBytes`: a parse error is `IO.ofExcept`'s user error.
-#[lean_obj::lean_export("Lean.IO.FS.Stream.readJson", io, boxed)]
-pub fn read_json(h: Stream, n_bytes: &Nat) -> IoResult<Json> {
-    read_json_u(&h, n_bytes)
-}
-fn read_json_u(h: &Stream, n_bytes: &Nat) -> IoResult<Json> {
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readJson", io, lends = [0], boxed)]
+pub fn read_json(h: &Stream, n_bytes: &Nat) -> IoResult<Json> {
     let s = utf8(&read(h, n_bytes)?)?;
     let parsed = crate::data::data::json_parse::parse(s);
     match parsed.view() {
@@ -108,12 +105,9 @@ fn to_json_message(m: Message) -> Json {
     Json::from_obj(Closure::from_obj(inst.into_obj()).into_apply1(m.into_obj()))
 }
 /// `IO.FS.Stream.readMessage h nBytes`.
-#[lean_obj::lean_export("Lean.IO.FS.Stream.readMessage", io, boxed)]
-pub fn read_message(h: Stream, n_bytes: &Nat) -> IoResult<Message> {
-    read_message_u(&h, n_bytes)
-}
-fn read_message_u(h: &Stream, n_bytes: &Nat) -> IoResult<Message> {
-    let j = read_json_u(h, n_bytes)?;
+#[lean_obj::lean_export("Lean.IO.FS.Stream.readMessage", io, lends = [0], boxed)]
+pub fn read_message(h: &Stream, n_bytes: &Nat) -> IoResult<Message> {
+    let j = read_json(h, n_bytes)?;
     match from_json_message(&j) {
         Ok(m) => Ok(m),
         Err(inner) => Err(user_error(format!(
@@ -166,7 +160,11 @@ fn read_header_fields(h: &Stream) -> IoResult<Vec<(LString, LString)>> {
     }
 }
 /// `readLspHeader h`: the `Content-Length`.
-fn read_lsp_header(h: &Stream) -> IoResult<Nat> {
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Lsp.Communication.0.Lean.IO.FS.Stream.readLspHeader",
+    io, lends = [0], boxed
+)]
+pub fn read_lsp_header(h: &Stream) -> IoResult<Nat> {
     let fields = read_header_fields(h)?;
     match fields.iter().find(|(k, _)| k.as_str() == "Content-Length") {
         Some((_, length)) => {
@@ -194,7 +192,7 @@ fn read_lsp_header(h: &Stream) -> IoResult<Nat> {
 #[lean_obj::lean_export("Lean.IO.FS.Stream.readLspMessage", io, boxed)]
 pub fn read_lsp_message(h: Stream) -> IoResult<Message> {
     let h = &h;
-    let r = read_lsp_header(h).and_then(|n| read_message_u(h, &n));
+    let r = read_lsp_header(h).and_then(|n| read_message(h, &n));
     r.map_err(|e| user_error(format!("Cannot read LSP message: {}", err_string(&e))))
 }
 /// `IO.FS.Stream.readLspMessageAsString h`.
@@ -238,15 +236,6 @@ pub fn write_lsp_message(h: Stream, msg: Message) -> IoResult<Obj> {
 )]
 pub fn write_lsp_response_error(h: Stream, e: ResponseError<Obj>) -> IoResult<Obj> {
     write_lsp_message(h, response_error_message(&e))
-}
-/// `readLspHeader h` (private, exported for its compiled callers).
-#[lean_obj::lean_export(
-    "_private.Lean.Data.Lsp.Communication.0.Lean.IO.FS.Stream.readLspHeader",
-    io,
-    boxed
-)]
-pub fn read_lsp_header_port(h: Stream) -> IoResult<Nat> {
-    read_lsp_header(&h)
 }
 
 // ----- Typed requests, notifications and responses (`[FromJson α]`/`[ToJson α]`) -----
@@ -326,7 +315,7 @@ fn read_request_as_u(
     expected_method: LString,
     inst: &Obj,
 ) -> IoResult<Request<Obj>> {
-    let m = read_message_u(h, n_bytes)?;
+    let m = read_message(h, n_bytes)?;
     match m.view() {
         MessageView::Request {
             id,
@@ -373,7 +362,7 @@ fn read_notification_as_u(
     expected_method: LString,
     inst: &Obj,
 ) -> IoResult<Notification<Obj>> {
-    let m = read_message_u(h, n_bytes)?;
+    let m = read_message(h, n_bytes)?;
     match m.view() {
         MessageView::Notification { method, params_q } => {
             if method.as_bytes() != expected_method.as_bytes() {
@@ -416,7 +405,7 @@ fn read_response_as_u(
     expected_id: RequestID,
     inst: &Obj,
 ) -> IoResult<Response<Obj>> {
-    let m = read_message_u(h, n_bytes)?;
+    let m = read_message(h, n_bytes)?;
     match m.view() {
         MessageView::Response { id, result } => {
             if !::lean_types::lean::data::json_rpc::lean_json_rpc_inst_beq_request_id_beq::<
@@ -499,7 +488,7 @@ fn lsp_read<T>(
     what: &str,
     read: impl FnOnce(&Stream, &Nat) -> IoResult<T>,
 ) -> IoResult<T> {
-    let r = read_lsp_header_port(h.clone()).and_then(|n| read(h, &n));
+    let r = read_lsp_header(&h).and_then(|n| read(h, &n));
     r.map_err(|e| user_error(format!("Cannot read LSP {what}: {}", err_string(&e))))
 }
 /// [`read_lsp_request_as`] at the parameters' view, for Rust callers holding typed views (spec

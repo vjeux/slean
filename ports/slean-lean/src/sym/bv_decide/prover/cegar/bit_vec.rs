@@ -419,6 +419,7 @@ pub fn lift_bv_solver_m<R>(
 /// `Cegar.checkBitVec`: the abstraction pushed onto the incremental bitblaster and solved: a
 /// counterexample's equations when satisfiable, the LRAT certificate (from the LRAT bitblaster)
 /// when not.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec", boxed)]
 pub fn check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
     let bv = lean_name!("Meta.Tactic.bv");
     crate::core::rt::trace::with_trace_node(
@@ -500,12 +501,6 @@ pub fn entry_solve(b: &mut BvSolverM<'_>) -> Res<Except<Assignment, Obj>> {
         Ok(()) => Except::ok(Obj::boxed(0)),
         Err(assignment) => Except::error(assignment),
     })
-}
-
-/// `Cegar.checkBitVec`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkBitVec", boxed)]
-pub fn entry_check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
-    check_bit_vec(d)
 }
 
 /// The closed constants of the compiled module: `Std.Sat.AIG.empty` at `BVBit`, as

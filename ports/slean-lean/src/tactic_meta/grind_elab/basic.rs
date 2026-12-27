@@ -100,6 +100,7 @@ pub fn save_state(t: &mut GrindTacticM<'_>) -> Res<SavedState> {
 }
 
 /// `SavedState.restore b restoreInfo`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.SavedState.restore", lends = [0], boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn saved_state_restore(
     t: &mut GrindTacticM<'_>,
     b: &SavedState,
@@ -108,16 +109,6 @@ pub fn saved_state_restore(
     TermOps::restore(term(t), b.term(), restore_info)?;
     set(t, b.tactic().clone());
     Ok(())
-}
-
-/// The export of `SavedState.restore` (the saved state owned).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.SavedState.restore", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_saved_state_restore(
-    t: &mut GrindTacticM<'_>,
-    b: SavedState,
-    restore_info: bool,
-) -> Res<()> {
-    saved_state_restore(t, &b, restore_info)
 }
 
 /// `mkTacticInfo mctxBefore goalsBefore stx`.
@@ -182,7 +173,7 @@ fn profileit(
     stx: Syntax,
     x: fn(&mut GrindTacticM<'_>, &Syntax) -> Res<()>,
 ) -> Res<()> {
-    if !crate::data::util::profile::get_profiler(opts.clone()) {
+    if !crate::data::util::profile::is_on(&opts) {
         return x(t, &stx);
     }
     let action = Closure::from_monadic_fn_with::<lean_types::monad::GrindTacticFamily>(
@@ -350,7 +341,10 @@ fn throw_exs(
 /// `evalGrindTactic.throwNotAccepted stx msg` (private): `msg` thrown at `stx`, which no macro or
 /// elaborator accepted, after the warning when `stx` is deprecated (`withDeprecatedSyntaxCheck`
 /// did not run, or its warning was backtracked), inside `stx`'s tactic info context.
-fn throw_not_accepted(
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.evalGrindTactic.throwNotAccepted", lends = [0], boxed
+)]
+pub fn throw_not_accepted(
     t: &mut GrindTacticM<'_>,
     stx: &Syntax,
     msg: lean_types::lean::message::MessageData,
@@ -363,19 +357,6 @@ fn throw_not_accepted(
         crate::elab::term::term_elab_m::report_deprecated_syntax(term(t), stx)?;
         throw_error_at(t, stx, msg)
     })
-}
-
-/// The export of `evalGrindTactic.throwNotAccepted`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.evalGrindTactic.throwNotAccepted",
-    boxed
-)]
-pub fn entry_throw_not_accepted(
-    t: &mut GrindTacticM<'_>,
-    stx: Syntax,
-    msg: lean_types::lean::message::MessageData,
-) -> Res<()> {
-    throw_not_accepted(t, &stx, msg)
 }
 
 /// `withDeprecatedSyntaxCheck stx x` (private): `x`, which elaborates `stx` or its macro
@@ -713,9 +694,9 @@ fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) ->
     if m.transparency() == mode {
         return k(g);
     }
-    let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let keyed = crate::meta::basic_state::config_with_key_set_transparency(
         lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
-        m.ctx().keyed_config().clone(),
+        &m.ctx().keyed_config(),
     );
     let ctx = m.ctx().clone().with_keyed_config(keyed);
     let mut g2 = g.map_inner(|gl| gl.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));

@@ -306,6 +306,7 @@ fn analyze_problem(
 }
 
 /// `EprProblem.inferSorts eprProblem`: the problem's sorts refined by sort inference.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.EprProblem.inferSorts", lends = [0], boxed)]
 pub fn infer_sorts(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<EprProblem> {
     let mut st = InferState::new();
     let sorts: Vec<(SortId, SortInfo)> = problem.sort_info().fold(Vec::new(), |mut v, k, x| {
@@ -334,10 +335,4 @@ pub fn infer_sorts(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<EprProblem> {
     }
     let ctx = InferContext { elem_map, pred_map };
     analyze_problem(m, problem, &ctx, &mut st)
-}
-
-/// `EprProblem.inferSorts eprProblem`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.EprProblem.inferSorts", boxed)]
-pub fn entry_infer_sorts(m: &mut MetaM<'_>, problem: EprProblem) -> Res<EprProblem> {
-    infer_sorts(m, &problem)
 }

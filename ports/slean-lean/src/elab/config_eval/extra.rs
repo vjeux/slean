@@ -45,6 +45,7 @@ fn md(t: &str) -> lean_types::lean::message::MessageData {
 
 /// `EvalConfigItem.evalSetOptions optionPrefix opts item`: `opts` with the option
 /// `optionPrefix ++ item's name` set to the item's value, typed by the option's declaration.
+#[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.evalSetOptions", lends = [0, 2], boxed)]
 pub fn eval_set_options(
     m: &mut TermM<'_>,
     option_prefix: &Name,
@@ -73,7 +74,7 @@ pub fn eval_set_options(
         crate::data::data::options::option_decl(Some(&env), opt_name.clone()).map_err(|e| {
             use lean_types::init::data::format::basic::{Format, FormatApi};
             use lean_types::lean::core_m::ContextApi as _;
-            let msg = crate::data::vocab::message::message_of_format(Format::text(
+            let msg = crate::data::vocab::message::of_format(Format::text(
                 slean_init::system::init::system::io_error::to_string(e),
             ));
             Exception::error(m.inner().inner().ctx().r#ref().clone(), msg)
@@ -134,21 +135,5 @@ pub fn eval_set_options(
             .unwrap();
             crate::core::rt::monad_env::throw_error_at(m, item.option().raw(), msg)
         }
-    }
-}
-
-/// Port entry of `evalSetOptions`.
-pub mod entries {
-    use super::*;
-
-    /// `EvalConfigItem.evalSetOptions`.
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalConfigItem.evalSetOptions", boxed)]
-    pub fn eval_set_options(
-        m: &mut TermM<'_>,
-        option_prefix: Name,
-        opts: Options,
-        item: ConfigItem,
-    ) -> R<Options> {
-        super::eval_set_options(m, &option_prefix, opts, &item)
     }
 }

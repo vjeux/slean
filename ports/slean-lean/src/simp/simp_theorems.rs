@@ -914,7 +914,7 @@ pub fn mk_simp_theorem_from_const(
                         decl_name.clone(),
                     )
                 };
-                let aux = crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
+                let aux = crate::tactic_meta::meta::tactic::aux_lemma::mk_aux_lemma(
                     m,
                     cinfo.level_params().clone(),
                     ty,
@@ -1055,6 +1055,7 @@ fn simp_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
 /// preprocessed: the theorems' trees as module roots (`DiscrTree.moduleRootsOf`), the origins of
 /// the theorems the module owns (`ImportedDeclKeyedMap.sortOwned`) and of the others, the constants
 /// of the theorems added backward, and the other entries in order.
+#[lean_obj::lean_export("Lean.Meta.SimpModuleSummary.ofEntries", lends = [0], boxed)]
 pub fn simp_module_summary_of_entries(
     env: &lean_types::lean::environment::LeanEnvironment,
     es: &LArray<SimpEntry>,
@@ -1185,6 +1186,7 @@ pub fn simp_module_summary_add_imported(
 }
 
 /// `SimpTheorem.getValue simpThm`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorem.getValue", lends = [0], boxed)]
 pub fn get_value(m: &mut MetaM<'_>, thm: &SimpTheorem) -> R<Expr> {
     use lean_types::lean::declaration::ConstantValApi as _;
     let proof = thm.proof();
@@ -1305,10 +1307,8 @@ pub fn ignore_equations(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     let env = m.env().clone();
     Ok(
         crate::core::proj_fns::is_projection_fn(env.clone(), decl_name.clone())
-            || (crate::env::reducibility_attrs::get_reducibility_status_core_ex(
-                env,
-                decl_name.clone(),
-            ) as u8)
+            || (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &decl_name)
+                as u8)
                 == 0,
     )
 }
@@ -1375,6 +1375,7 @@ pub fn mk_simp_entry_of_decl_to_unfold(m: &mut MetaM<'_>, decl_name: &Name) -> R
 
 /// `Origin.quickLt a b`: declarations first, by name and then forward before backward; the
 /// others by key.
+#[lean_obj::lean_export("Lean.Meta.Origin.quickLt", boxed)]
 pub fn origin_quick_lt(a: &Origin, b: &Origin) -> bool {
     use crate::data::data::name::quick_lt;
     match (a.view(), b.view()) {
@@ -1414,11 +1415,13 @@ fn lemma_map(s: &SimpLemmaNames) -> &LemmaMap {
 }
 
 /// `SimpLemmaNames.contains s o`.
+#[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.contains", boxed)]
 pub fn simp_lemma_names_contains(s: &SimpLemmaNames, o: &Origin) -> bool {
     crate::env::decl_keyed_map::contains(lemma_map(s), o)
 }
 
 /// `SimpLemmaNames.insert s o`: `⟨s.toDeclKeyedMap.insert o ()⟩`.
+#[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.insert")]
 pub fn simp_lemma_names_insert(s: SimpLemmaNames, o: Origin) -> SimpLemmaNames {
     let m: LemmaMap = lean_obj::retype(s);
     lean_obj::retype(crate::env::decl_keyed_map::insert(
@@ -1429,12 +1432,14 @@ pub fn simp_lemma_names_insert(s: SimpLemmaNames, o: Origin) -> SimpLemmaNames {
 }
 
 /// `SimpLemmaNames.erase s o`.
+#[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.erase", lends = [1])]
 pub fn simp_lemma_names_erase(s: SimpLemmaNames, o: &Origin) -> SimpLemmaNames {
     let m: LemmaMap = lean_obj::retype(s);
     lean_obj::retype(crate::env::decl_keyed_map::erase(m, o))
 }
 
 /// `SimpLemmaNames.isEmpty s`.
+#[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.isEmpty", lends = [0], boxed)]
 pub fn simp_lemma_names_is_empty(s: &SimpLemmaNames) -> bool {
     crate::env::decl_keyed_map::is_empty(lemma_map(s))
 }
@@ -1451,6 +1456,7 @@ pub fn simp_lemma_names_fold<A>(
 }
 
 /// `SimpLemmaNames.toList s`: the origins consed in `fold`'s order.
+#[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.toList", lends = [0])]
 pub fn simp_lemma_names_to_list(s: &SimpLemmaNames) -> lean_types::List<Origin> {
     simp_lemma_names_fold(s, lean_types::List::nil(), |l, o| {
         lean_types::List::cons(o.clone(), l)
@@ -1511,6 +1517,7 @@ fn take_pre(d: SimpTheorems) -> (SimpTheorems, DiscrTree<SimpTheorem>) {
 }
 
 /// `SimpTheorems.eraseCore d thmId`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.eraseCore", lends = [1])]
 pub fn erase_core(d: SimpTheorems, thm_id: &Origin) -> SimpTheorems {
     let (d, erased2) = take_erased(d);
     let erased2 = erased2.insert(thm_id.clone());
@@ -1574,6 +1581,7 @@ fn insert_key_value(
 }
 
 /// `SimpTheorems.addSimpTheorem d e`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.addSimpTheorem", lends = [1])]
 pub fn add_simp_theorem(d: SimpTheorems, e: &SimpTheorem) -> SimpTheorems {
     {
         let d = erase_fwd_if_bwd(d, e);
@@ -1599,6 +1607,7 @@ pub fn add_decl_to_unfold_core(d: SimpTheorems, decl_name: &Name) -> SimpTheorem
 }
 
 /// `SimpTheorems.addLetDeclToUnfold d fvarId`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.addLetDeclToUnfold", lends = [1])]
 pub fn add_let_decl_to_unfold(
     d: SimpTheorems,
     fvar_id: &lean_types::lean::expr::FVarId,
@@ -1607,6 +1616,7 @@ pub fn add_let_decl_to_unfold(
 }
 
 /// `SimpTheorems.isDeclToUnfold d declName`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.isDeclToUnfold", boxed)]
 pub fn is_decl_to_unfold(d: &SimpTheorems, decl_name: &Name) -> bool {
     to_unfold(d).contains(decl_name)
 }
@@ -1617,6 +1627,7 @@ pub fn is_let_decl_to_unfold(d: &SimpTheorems, fvar_id: &lean_types::lean::expr:
 }
 
 /// `SimpTheorems.isLemma d thmId`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.isLemma", boxed)]
 pub fn is_lemma(d: &SimpTheorems, thm_id: &Origin) -> bool {
     lemma_names_contains(d, thm_id)
 }
@@ -1709,6 +1720,7 @@ pub(crate) fn erase_attr_m(
 }
 
 /// `SimpTheorems.addSimpEntry d e`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.addSimpEntry", lends = [1])]
 pub fn add_simp_entry(d: SimpTheorems, e: &SimpEntry) -> SimpTheorems {
     match e.view() {
         SimpEntryView::Thm { a0 } => add_simp_theorem(d, a0),
@@ -1727,6 +1739,7 @@ pub fn unerase_simp_entry(d: SimpTheorems, e: &SimpEntry) -> SimpTheorems {
 }
 
 /// `SimpTheorems.addConst s declName post inv prio`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.addConst", lends = [1], boxed)]
 pub fn add_const(
     m: &mut MetaM<'_>,
     s: SimpTheorems,
@@ -1740,6 +1753,7 @@ pub fn add_const(
 }
 
 /// `SimpTheorems.addDeclToUnfold d declName`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.addDeclToUnfold", lends = [1], boxed)]
 pub fn add_decl_to_unfold(m: &mut MetaM<'_>, d: SimpTheorems, decl_name: &Name) -> R<SimpTheorems> {
     let entries = mk_simp_entry_of_decl_to_unfold(m, decl_name)?;
     Ok(entries.iter().fold(d, add_simp_entry))
@@ -1747,6 +1761,7 @@ pub fn add_decl_to_unfold(m: &mut MetaM<'_>, d: SimpTheorems, decl_name: &Name) 
 
 /// `SimpTheorems.add s id levelParams proof inv post prio config`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.SimpTheorems.add", boxed)]
 pub fn add(
     m: &mut MetaM<'_>,
     s: SimpTheorems,
@@ -1770,6 +1785,7 @@ pub(crate) fn empty_simp_theorems() -> SimpTheorems {
 }
 
 /// `SimpTheoremsArray.addTheorem thmsArray id h config`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheoremsArray.addTheorem", boxed)]
 pub fn simp_theorems_array_add_theorem(
     m: &mut MetaM<'_>,
     arr: LArray<SimpTheorems>,
@@ -1807,6 +1823,7 @@ pub fn simp_theorems_array_add_theorem(
 }
 
 /// `SimpTheoremsArray.eraseTheorem thmsArray thmId`.
+#[lean_obj::lean_export("Lean.Meta.SimpTheoremsArray.eraseTheorem", lends = [0, 1])]
 pub fn simp_theorems_array_erase_theorem(
     arr: &LArray<SimpTheorems>,
     thm_id: &Origin,
@@ -1973,15 +1990,6 @@ pub mod exports {
     pub fn inst_inhabited_simp_module_summary()
     -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary {
         inst_inhabited_simp_module_summary_default()
-    }
-
-    /// `SimpModuleSummary.ofEntries env es`.
-    #[lean_obj::lean_export("Lean.Meta.SimpModuleSummary.ofEntries", boxed)]
-    pub fn simp_module_summary_of_entries(
-        env: lean_types::lean::environment::LeanEnvironment,
-        es: &LArray<SimpEntry>,
-    ) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary {
-        super::simp_module_summary_of_entries(&env, es)
     }
 
     /// `SimpModuleSummary.addImported d mods` (`ImportM`).
@@ -2159,10 +2167,6 @@ pub mod exports {
             m, &n, post, inv, prio, check_lhs,
         )?))
     }
-    #[lean_obj::lean_export("Lean.Meta.Origin.quickLt", boxed)]
-    pub fn origin_quick_lt(a: &Origin, b: &Origin) -> bool {
-        super::origin_quick_lt(a, b)
-    }
     /// `instKeyOrigin`: `declName := Origin.key`, `lt := Origin.quickLt`.
     #[lean_obj::lean_export(
         "Lean.Meta.instKeyOrigin",
@@ -2179,26 +2183,6 @@ pub mod exports {
             ) as usize)
         });
         lean_obj::Obj::new_ctor(0, [decl_name.into_obj(), lt.into_obj()], 0).finish()
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.contains", boxed)]
-    pub fn simp_lemma_names_contains(s: &SimpLemmaNames, o: &Origin) -> bool {
-        super::simp_lemma_names_contains(s, o)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.insert")]
-    pub fn simp_lemma_names_insert(s: SimpLemmaNames, o: Origin) -> SimpLemmaNames {
-        super::simp_lemma_names_insert(s, o)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.erase")]
-    pub fn simp_lemma_names_erase(s: SimpLemmaNames, o: Origin) -> SimpLemmaNames {
-        super::simp_lemma_names_erase(s, &o)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.isEmpty", boxed)]
-    pub fn simp_lemma_names_is_empty(s: SimpLemmaNames) -> bool {
-        super::simp_lemma_names_is_empty(&s)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.toList")]
-    pub fn simp_lemma_names_to_list(s: SimpLemmaNames) -> lean_types::List<Origin> {
-        super::simp_lemma_names_to_list(&s)
     }
     /// `SimpLemmaNames.fold f init s`.
     #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.fold", erased = [0], red_arg(x1, x2, x3))]
@@ -2224,10 +2208,6 @@ pub mod exports {
             &decl_name,
             inv,
         )
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorem.getValue", boxed)]
-    pub fn get_value(m: &mut MetaM<'_>, t: SimpTheorem) -> R<Expr> {
-        super::get_value(m, &t)
     }
     pub fn mk_simp_theorem_from_expr(
         m: &mut MetaM<'_>,
@@ -2259,7 +2239,7 @@ pub mod exports {
         let env = m.env().clone();
         Ok(
             crate::core::proj_fns::is_projection_fn(env.clone(), n.clone())
-                || (crate::env::reducibility_attrs::get_reducibility_status_core_ex(env, n) as u8)
+                || (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &n) as u8)
                     == 0,
         )
     }
@@ -2268,84 +2248,11 @@ pub mod exports {
             m, &n,
         )?))
     }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.eraseCore")]
-    pub fn erase_core(d: SimpTheorems, o: Origin) -> SimpTheorems {
-        super::erase_core(d, &o)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.addSimpTheorem")]
-    pub fn add_simp_theorem(d: SimpTheorems, e: SimpTheorem) -> SimpTheorems {
-        super::add_simp_theorem(d, &e)
-    }
     pub fn add_decl_to_unfold_core(d: SimpTheorems, n: Name) -> SimpTheorems {
         super::add_decl_to_unfold_core(d, &n)
     }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.addLetDeclToUnfold")]
-    pub fn add_let_decl_to_unfold(
-        d: SimpTheorems,
-        f: lean_types::lean::expr::FVarId,
-    ) -> SimpTheorems {
-        super::add_let_decl_to_unfold(d, &f)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.isDeclToUnfold", boxed)]
-    pub fn is_decl_to_unfold(d: &SimpTheorems, n: &Name) -> bool {
-        super::is_decl_to_unfold(d, n)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.isLemma", boxed)]
-    pub fn is_lemma(d: &SimpTheorems, o: &Origin) -> bool {
-        super::is_lemma(d, o)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.addSimpEntry")]
-    pub fn add_simp_entry(d: SimpTheorems, e: SimpEntry) -> SimpTheorems {
-        super::add_simp_entry(d, &e)
-    }
     pub fn unerase_simp_entry(d: SimpTheorems, e: &SimpEntry) -> SimpTheorems {
         super::unerase_simp_entry(d, e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.addConst", boxed)]
-    pub fn add_const(
-        m: &mut MetaM<'_>,
-        s: SimpTheorems,
-        n: Name,
-        post: bool,
-        inv: bool,
-        prio: Nat,
-    ) -> R<SimpTheorems> {
-        super::add_const(m, s, &n, post, inv, prio)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.addDeclToUnfold", boxed)]
-    pub fn add_decl_to_unfold(m: &mut MetaM<'_>, d: SimpTheorems, n: Name) -> R<SimpTheorems> {
-        super::add_decl_to_unfold(m, d, &n)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheorems.add", boxed)]
-    pub fn add(
-        m: &mut MetaM<'_>,
-        s: SimpTheorems,
-        id: Origin,
-        lps: LArray<Name>,
-        p: Expr,
-        inv: bool,
-        post: bool,
-        prio: Nat,
-        c: ConfigWithKey,
-    ) -> R<SimpTheorems> {
-        super::add(m, s, id, lps, p, inv, post, prio, c)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheoremsArray.addTheorem", boxed)]
-    pub fn simp_theorems_array_add_theorem(
-        m: &mut MetaM<'_>,
-        a: LArray<SimpTheorems>,
-        id: Origin,
-        h: Expr,
-        c: ConfigWithKey,
-    ) -> R<LArray<SimpTheorems>> {
-        super::simp_theorems_array_add_theorem(m, a, id, h, c)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SimpTheoremsArray.eraseTheorem")]
-    pub fn simp_theorems_array_erase_theorem(
-        a: LArray<SimpTheorems>,
-        o: Origin,
-    ) -> LArray<SimpTheorems> {
-        super::simp_theorems_array_erase_theorem(&a, &o)
     }
     pub fn simp_theorems_array_is_erased(a: &LArray<SimpTheorems>, o: &Origin) -> bool {
         super::simp_theorems_array_is_erased(a, o)

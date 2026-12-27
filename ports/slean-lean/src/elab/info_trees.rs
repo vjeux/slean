@@ -61,11 +61,7 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
                     ));
                 }
             };
-            crate::core::rt::log::log_info_at(
-                m,
-                &tk,
-                crate::data::vocab::message::message_of_format(fmt),
-            )?;
+            crate::core::rt::log::log_info_at(m, &tk, crate::data::vocab::message::of_format(fmt))?;
         }
         Ok(())
     })()

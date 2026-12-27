@@ -82,6 +82,9 @@ pub fn entry_mk_mono_pprod(
 
 /// `replaceRecApps recFnNames fixedParamPerms f e`: calls of the recursive functions replaced by
 /// projections of the packed function `f` applied to their varying arguments.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps", lends = [0, 1, 2, 3], boxed
+)]
 pub fn replace_rec_apps(
     m: &mut MetaM<'_>,
     rec_fn_names: &LArray<Name>,
@@ -137,21 +140,6 @@ pub fn replace_rec_apps(
     };
     let mut post = crate::meta::transform::meta_done;
     crate::meta::transform::transform(m, e, &mut pre, &mut post, false, false)
-}
-
-/// `replaceRecApps recFnNames fixedParamPerms f e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.replaceRecApps",
-    boxed
-)]
-pub fn entry_replace_rec_apps(
-    m: &mut MetaM<'_>,
-    rec_fn_names: LArray<Name>,
-    fpp: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
-    f: Expr,
-    e: Expr,
-) -> Res<Expr> {
-    replace_rec_apps(m, &rec_fn_names, &fpp, &f, &e)
 }
 
 /// `unReplaceRecApps preDefs fixedParamPerms fixedArgs F k`: for error messages, `F`'s body
@@ -250,7 +238,7 @@ pub fn un_replace_rec_apps(
                 let e = crate::data::util::replace_expr::expr_replace(replace.as_obj(), &e);
                 // the projection and beta redexes `f`'s replacement introduced, reduced
                 let e = crate::meta::prod_n::exports::reduce_projs(m, e)?;
-                crate::meta::transform::exports::beta_reduce(m.inner_mut(), e)
+                crate::meta::transform::beta_reduce(m.inner_mut(), &e)
             },
         )?;
         lean_obj::closure::Closure::from_obj(k)

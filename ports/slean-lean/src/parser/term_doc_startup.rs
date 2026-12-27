@@ -49,7 +49,12 @@ fn register(
 }
 
 /// `mkInitial := pure {}` (`initFn._lam_3`/`_lam_4`, over the hoisted `{}`).
-fn pure_initial(v: Obj) -> Obj {
+#[lean_obj::lean_export(
+    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_3._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn pure_initial(v: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(v))
 }
 
@@ -114,16 +119,6 @@ pub fn rs_lam_1(_env: &Obj, s: Obj) -> Obj {
 )]
 pub fn rs_lam_2(_s: &Obj) -> Obj {
     stats_nil()
-}
-
-/// `recommendedSpellingExt`'s `mkInitial` (`initFn._lam_3`).
-#[lean_obj::lean_export(
-    "_private.Lean.Parser.Term.Doc.0.Lean.Parser.Term.Doc.initFn._lam_3._@.Lean.Parser.Term.Doc.205972326._hygCtx._hyg.2",
-    world,
-    boxed
-)]
-pub fn rs_lam_3(v: Obj) -> Obj {
-    pure_initial(v)
 }
 
 /// `recommendedSpellingExt`'s `addImportedFn` (`initFn._lam_4`).

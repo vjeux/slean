@@ -172,6 +172,7 @@ pub fn with_options_unrestricted_meta<R>(
 
 /// `synthPendingImp mvarId`: a pending instance-implicit metavariable synthesized by type class
 /// resolution, under `maxSynthPendingDepth`.
+#[lean_obj::lean_export("_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp", symbol = "lean_synth_pending", owned_slots = [0, 1, 2, 3], boxed)]
 pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
     crate::meta::arena::synth_pending_native(m, &Expr::mvar(mvar_id))
 }
@@ -228,12 +229,6 @@ pub mod exports {
         max_result_size: lean_types::Option<Nat>,
     ) -> MetaResult<Expr> {
         super::synth_instance(m, ty, max_result_size.get().cloned())
-    }
-
-    /// `synthPendingImp mvarId` (`@[export lean_synth_pending]`).
-    #[lean_obj::lean_export("_private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp", symbol = "lean_synth_pending", owned_slots = [0, 1, 2, 3], boxed)]
-    pub fn synth_pending_imp(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        super::synth_pending(m, mvar_id)
     }
 }
 

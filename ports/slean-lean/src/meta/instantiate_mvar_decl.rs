@@ -92,8 +92,7 @@ pub fn instantiate_lctx_mvars(m: &mut MetaM<'_>, lctx: &LocalContext) -> LocalCo
 /// `instantiateMVarDeclMVars mvarId`: the declaration's local context (`instantiateLCtxMVars`)
 /// and type instantiated, maximally shared together (`ShareCommon.shareCommon'`), and written back.
 pub fn instantiate_mvar_decl_mvars(m: &mut MetaM<'_>, mvar_id: &MVarId) {
-    let decl: MetavarDecl =
-        crate::data::vocab::metavar_context::mctx_get_decl(&m.mctx(), mvar_id.clone());
+    let decl: MetavarDecl = crate::data::vocab::metavar_context::get_decl(&m.mctx(), &mvar_id);
     let lctx = instantiate_lctx_mvars(m, decl.lctx());
     let ty = m.instantiate_mvars(decl.r#type().clone());
     let p = Prod::<LocalContext, lean_types::lean::expr::Expr>::new(lctx, ty);

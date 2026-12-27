@@ -136,6 +136,7 @@ fn throw_abort_command<T>() -> MetaResult<T> {
 
 /// `mkSorry type synthetic`: `sorryAx type synthetic`, aborting the command before `sorryAx`
 /// exists (bootstrapping).
+#[lean_obj::lean_export("Lean.Meta.mkSorry", boxed)]
 pub fn mk_sorry(m: &mut MetaM<'_>, ty: Expr, synthetic: bool) -> MetaResult<Expr> {
     if !crate::meta::imports::environment_contains(&m.env(), N_SORRY_AX.get(), true) {
         return throw_abort_command();
@@ -199,11 +200,11 @@ pub fn mk_labeled_sorry(
             let fm = m.inner().ctx().to_cold().file_map().clone();
             let range = DeclarationRange::mk(
                 crate::data::data::position::to_position(fm.clone(), s),
-                crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), s)
+                crate::data::data::lsp_utf16::utf8_to_lsp(&fm, s)
                     .character()
                     .clone(),
                 crate::data::data::position::to_position(fm.clone(), e),
-                crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm, e)
+                crate::data::data::lsp_utf16::utf8_to_lsp(&fm, e)
                     .character()
                     .clone(),
             );
@@ -252,14 +253,6 @@ pub fn mk_labeled_sorry(
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.mkSorry", boxed)]
-    pub fn mk_sorry(
-        m: &mut crate::meta::basic::MetaM<'_>,
-        ty: Expr,
-        synthetic: bool,
-    ) -> crate::meta::imports::MetaResult<Expr> {
-        super::mk_sorry(m, ty, synthetic)
-    }
     pub fn mk_labeled_sorry(
         m: &mut crate::meta::basic::MetaM<'_>,
         ty: Expr,

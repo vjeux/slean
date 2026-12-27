@@ -48,7 +48,7 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn get_dec_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
-    crate::meta::dec_level::exports::get_dec_level(m, ty.clone())
+    crate::meta::dec_level::get_dec_level(m, &ty)
 }
 
 /// `(mkLevelMax u u').normalize`.
@@ -201,6 +201,7 @@ fn dbg(e: &Expr) -> String {
 }
 
 /// `mkPProdFst t e`.
+#[lean_obj::lean_export("Lean.Meta.mkPProdFst", lends = [1], boxed)]
 pub fn mk_pprod_fst(t: &Expr, e: &Expr) -> Expr {
     if is2(t, N_PPROD.get()) {
         Expr::proj(N_PPROD.get().clone(), Nat::small(0), e.clone())
@@ -238,6 +239,7 @@ fn mk_type_snd(t: &Expr) -> Expr {
 }
 
 /// `mkPProdSnd t e`.
+#[lean_obj::lean_export("Lean.Meta.mkPProdSnd", lends = [1], boxed)]
 pub fn mk_pprod_snd(t: &Expr, e: &Expr) -> Expr {
     if is2(t, N_PPROD.get()) {
         Expr::proj(N_PPROD.get().clone(), Nat::small(1), e.clone())
@@ -582,16 +584,8 @@ pub mod exports {
     pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
         super::mk_pprod_mk(m, &e1, &e2)
     }
-    #[lean_obj::lean_export("Lean.Meta.mkPProdFst", boxed)]
-    pub fn mk_pprod_fst(t: &Expr, e: Expr) -> Expr {
-        super::mk_pprod_fst(t, &e)
-    }
     pub fn mk_pprod_fst_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::mk_pprod_fst_m(m, &e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkPProdSnd", boxed)]
-    pub fn mk_pprod_snd(t: &Expr, e: Expr) -> Expr {
-        super::mk_pprod_snd(t, &e)
     }
     pub fn mk_pprod_snd_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::mk_pprod_snd_m(m, &e)

@@ -78,6 +78,7 @@ pub(crate) fn congr_table_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
 
 /// `invertTrans e` (private): the proof-forest path from `e` to its root reversed, so that `e`
 /// becomes the root of its tree.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.invertTrans", lends = [0], boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn invert_trans(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let dropped = with_egraph_mut(g, |eg| {
         let dropped = eg.invert_trans(eg.node(e)?);
@@ -581,7 +582,7 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
     }
     if is_tracing_enabled(g, CLS_DEBUG.get()) {
         let goal = crate::grind::handles::get_goal(g);
-        let st = crate::grind::pp::entry_goal_pp_state(meta(g), &goal)?;
+        let st = crate::grind::pp::goal_pp_state(meta(g), &goal)?;
         trace_goal(g, CLS_DEBUG.get(), |_| {
             Ok(m!("after addEqStep, ", st.clone()))
         })?;
@@ -862,7 +863,8 @@ pub fn add_hypothesis(
 
 /// `isCongruentCheck e₁ e₂` (Internalize.lean, private): congruent applications whose functions
 /// have the same type.
-fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck", lends = [0, 1], boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+pub fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
     if crate::grind::goal_types::use_fun_cc(g, e1)? {
         let (mut x, mut y) = (e1.clone(), e2.clone());
         loop {
@@ -970,24 +972,13 @@ pub fn add_congr_table_port(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `isMorallyIff e` (Internalize.lean): an equality of propositions.
+#[lean_obj::lean_export("Lean.Meta.Grind.isMorallyIff", boxed)]
 pub fn is_morally_iff(e: &Expr) -> bool {
     let (h, a) = spine(e);
     match app_of(&h, &a, EQ.get(), 3) {
         Some([alpha, _, _]) => matches!(alpha.view(), ExprView::Sort { u } if *u == Level::zero()),
         _ => false,
     }
-}
-
-/// `invertTrans`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.invertTrans", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_invert_trans(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    invert_trans(g, &e)
-}
-
-/// `isMorallyIff`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.isMorallyIff", boxed)]
-pub fn entry_is_morally_iff(e: &Expr) -> bool {
-    is_morally_iff(e)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1080,6 +1071,10 @@ fn get_root_e(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
 /// `propagateUnitConstFuns lams₁ lams₂` (private): for a lambda of `lams₁` over an inhabited
 /// domain whose body is constant or whose domain is a subsingleton, the instances at `default` of
 /// it and of the lambda of `lams₂` with the same domain are equal.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.propagateUnitConstFuns",
+    boxed
+)]
 pub fn propagate_unit_const_funs(
     g: &mut GoalM<'_>,
     lams1: &LArray<Expr>,
@@ -1163,25 +1158,6 @@ pub fn entry_propagate_beta(g: &mut GoalM<'_>, lams: LArray<Expr>, fns: LArray<E
     let fns = &fns;
     let lams = &lams;
     propagate_beta(g, lams, fns)
-}
-
-/// `propagateUnitConstFuns`' C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.propagateUnitConstFuns",
-    boxed
-)]
-pub fn entry_propagate_unit_const_funs(
-    g: &mut GoalM<'_>,
-    lams1: &LArray<Expr>,
-    lams2: &LArray<Expr>,
-) -> Res<()> {
-    propagate_unit_const_funs(g, lams1, lams2)
-}
-
-/// `isCongruentCheck`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bool> {
-    is_congruent_check(g, &e1, &e2)
 }
 
 /// `getFunWithGivenDomain? lams d` (private, `Core.lean`): the first lambda whose domain is `d`

@@ -59,7 +59,10 @@ fn subst_rhs(m: &mut MetaM<'_>, st: &mut State, eq: &FVarId, rhs: &FVarId) -> R<
 }
 
 /// `SimpH.contradiction mvarId`: `contradiction` without disequality generation and empty types.
-fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.contradiction", lends = [0], boxed
+    )]
+pub fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<bool> {
     let cfg = Config::mk(true, false, Nat::small(16), false);
     crate::tactic::meta::tactic::contradiction::exports::contradiction_core(m, mvar_id.clone(), cfg)
 }
@@ -85,7 +88,10 @@ pub fn commit_when(m: &mut MetaM<'_>, x: impl FnOnce(&mut MetaM<'_>) -> R<bool>)
 }
 
 /// `SimpH.trySubstVarsAndContradiction mvarId forbidden`.
-fn try_subst_vars_and_contradiction(
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction", lends = [0], boxed
+    )]
+pub fn try_subst_vars_and_contradiction(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     forbidden: TreeSet<FVarId>,
@@ -127,11 +133,7 @@ fn process_next_eq(m: &mut MetaM<'_>, st: &mut State) -> R<bool> {
             let eq_type = infer_type(m, &mk_fvar(&eq))?;
             if let Some((_, lhs, rhs)) = crate::meta::match_util::match_eq_q(m, &eq_type)? {
                 if is_def_eq(m, &lhs, &rhs)? {
-                    st.mvar_id = crate::meta::meta_tactic::clear::exports::clear(
-                        m,
-                        s_mvar_id.clone(),
-                        eq.clone(),
-                    )?;
+                    st.mvar_id = crate::meta::meta_tactic::clear::clear(m, &s_mvar_id, &eq)?;
                     return Ok(true);
                 }
                 if crate::tactic::meta::tactic::contradiction::close_if_distinct_float_lits(
@@ -413,26 +415,6 @@ pub mod private_entries {
     #[lean_obj::lean_export("_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.isDone", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn is_done_e(m: &mut SimpHM<'_>) -> R<bool> {
         Ok(m.with_state(|s| s.eqs().is_nil()))
-    }
-    /// `SimpH.contradiction mvarId`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.contradiction",
-        boxed
-    )]
-    pub fn contradiction_e(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<bool> {
-        contradiction(m, &mvar_id)
-    }
-    /// `SimpH.trySubstVarsAndContradiction mvarId forbidden`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction",
-        boxed
-    )]
-    pub fn try_subst_vars_and_contradiction_e(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        forbidden: TreeSet<FVarId>,
-    ) -> R<bool> {
-        try_subst_vars_and_contradiction(m, &mvar_id, forbidden)
     }
     /// `SimpH.processNextEq`.
     #[lean_obj::lean_export(

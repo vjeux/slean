@@ -143,7 +143,7 @@ pub fn is_owned(env: LeanEnvironment, n: Name) -> bool {
     // the private view, which `ImportedDeclKeyedMap.ofModules` looks names up in
     let private = crate::env::environment::set_exporting(env.clone(), false);
     crate::env::environment::module_idx_for(&private, &n).is_none()
-        && !crate::env::resolve_name::is_reserved_name(env, n)
+        && !crate::env::resolve_name::is_reserved_name(&env, &n)
 }
 
 /// `ImportedDeclKeyedMap.sortOwned es` on objects: the entries a module owns sorted by key, the

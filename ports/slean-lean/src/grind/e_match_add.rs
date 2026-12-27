@@ -85,7 +85,7 @@ fn annotate_eqn_type_conds(
     with_meta_ctx_m(m, &ctx, |m| {
         let inner = slean_leanobj::instantiate::instantiate1(&b, &x);
         let r = annotate_eqn_type_conds(m, inner, k)?;
-        crate::meta::binding::exports::mk_forall_fvars(
+        crate::meta::binding::mk_forall_fvars(
             meta_m(m),
             &LArray::from_vec(vec![x.clone()]),
             r,
@@ -201,9 +201,9 @@ pub fn add_new_instance(
         &opts,
         crate::lean_globals::lean::meta::tactic::grind::types::PROOFS.get(),
     ) {
-        crate::meta::check::exports::check(
+        crate::meta::check::check(
             meta_m(m),
-            proof.clone(),
+            &proof,
             lean_types::init::meta_types::TransparencyMode::from_repr(0),
         )?;
     }
@@ -337,7 +337,7 @@ pub fn get_unassigned_level_mvars(
     Ok(us
         .into_iter()
         .filter(|u| {
-            let d = crate::data::vocab::metavar_context::get_level_decl(&mctx, u.clone());
+            let d = crate::data::vocab::metavar_context::get_level_decl(&mctx, &u);
             d.depth() >= mctx.level_assign_depth()
         })
         .collect())

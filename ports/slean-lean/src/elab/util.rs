@@ -517,7 +517,7 @@ pub fn throw_error_with_nested_errors_throw(
         ),
         crate::data::vocab::message_format::to_message_list(lean_obj::Value::from_obj(msgs)),
     );
-    crate::env::exception::throw_error(
+    crate::env::exception::throw_with_context(
         lean_obj::Value::from_obj(inst_monad),
         lean_obj::Value::from_obj(inst_error),
         m,
@@ -793,11 +793,9 @@ pub fn nested_exception_with_position(
     );
     use lean_types::init::data::format::basic::FormatApi as _;
     let num = |n: &lean_obj::Nat| {
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
-                &n.to_string(),
-            )),
-        )
+        crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+            lean_obj::LString::new(&n.to_string()),
+        ))
     };
     let text = |s: &str| {
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
@@ -910,7 +908,7 @@ mod check_kind_paps {
 
 /// `throwError "failed"` (the message of the syntax node kind checks).
 fn throw_failed(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_obj::Obj {
-    crate::env::exception::throw_error(
+    crate::env::exception::throw_with_context(
         lean_obj::Value::from_obj(inst_monad),
         lean_obj::Value::from_obj(inst_error),
         crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
@@ -1160,13 +1158,13 @@ mod macro_stack_paps {
 /// `MessageData.ofFormat (.text s)`.
 fn format_text(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 /// `MessageData.ofFormat .line`.
 fn format_line() -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::line())
+    crate::data::vocab::message::of_format(Format::line())
 }
 
 /// `addMacroStack`'s fold step (its `_lam_0`): `msgData ++ Format.line ++ "while expanding" ++
@@ -1820,9 +1818,9 @@ fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
     let error = MonadError::<lean_obj::Obj>::cast_ref(&c[ERROR]);
     let text = |s: &lean_obj::LString| {
         use lean_types::init::data::format::basic::FormatApi as _;
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(s.clone()),
-        )
+        crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+            s.clone(),
+        ))
     };
     match res.view() {
         ResultView::Error { a0: ex, .. } => match ex.view() {
@@ -1990,9 +1988,9 @@ pub fn lift_macro_m_with<H: MacroLiftM>(
     >::from_obj(r);
     let text = |s: &lean_obj::LString| {
         use lean_types::init::data::format::basic::FormatApi as _;
-        crate::data::vocab::message::message_of_format(
-            lean_types::init::data::format::basic::Format::text(s.clone()),
-        )
+        crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+            s.clone(),
+        ))
     };
     match r.view() {
         ResultView::Error { a0: ex, .. } => Err(match ex.view() {

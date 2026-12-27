@@ -34,7 +34,7 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 /// A natural number interpolated in `m!` (`MessageData.ofFormat (.text (toString n))`).
 fn nat_msg(n: usize) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
+    crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
 }
 
 /// `n - 1` for a positive `n`, interpolated in `m!` (a decimal decrement for a big `n`).
@@ -63,7 +63,7 @@ fn pred_text(n: &Nat) -> MessageData {
             }
         }
     };
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(&s)))
+    crate::data::vocab::message::of_format(Format::text(LString::new(&s)))
 }
 
 lean_obj::import! {

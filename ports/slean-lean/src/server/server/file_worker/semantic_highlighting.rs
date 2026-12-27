@@ -175,7 +175,11 @@ impl State {
 }
 
 /// `untilToken.better t soFar`: higher priority, then ending earlier.
-fn better_(t: &Tok, so_far: &Tok) -> bool {
+#[lean_obj::lean_export(
+    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.better",
+    boxed
+)]
+pub fn better_(t: &Tok, so_far: &Tok) -> bool {
     t.priority() > so_far.priority()
         || (t.priority() == so_far.priority() && lt_pos(t.tail_pos(), so_far.tail_pos()))
 }
@@ -247,15 +251,6 @@ pub fn handle_overlap_state_until_token(
 pub fn handle_overlap_state_until_token_take_best(toks: &List<Tok>) -> LOption<Tok> {
     let v: Vec<Tok> = toks.iter().cloned().collect();
     LOption::from_option(take_best(&v))
-}
-
-/// `HandleOverlapState.untilToken.better t soFar`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState.untilToken.better",
-    boxed
-)]
-pub fn handle_overlap_state_until_token_better(t: &Tok, so_far: &Tok) -> bool {
-    better_(t, so_far)
 }
 
 /// `HandleOverlapState.token st t`.
@@ -424,9 +419,8 @@ pub fn handle_semantic_tokens_range(
 ) -> Result<Obj, RequestError> {
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let begin_pos =
-        crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, p.range().start().clone());
-    let end_pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, p.range().end().clone());
+    let begin_pos = crate::data::data::lsp_utf16::lsp_to_utf8(&text, &p.range().start());
+    let end_pos = crate::data::data::lsp_utf16::lsp_to_utf8(&text, &p.range().end());
     let ep = Shared::new(end_pos.clone());
     let pred = crate::server::support::closure_fn(1, move |a| {
         let s = Snapshot::from_obj(support::arg1(a));
@@ -1679,10 +1673,8 @@ pub fn dbg_show_tokens(text: FileMap, toks: &LArray<LeanSemanticToken>) -> lean_
     // `byLine`, its keys in first-seen order (sorted below, and keys are distinct).
     let mut by_line: Vec<(Nat, Vec<Entry>)> = Vec::new();
     for tok in toks.iter() {
-        let start =
-            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), tok.range().start());
-        let stop =
-            crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), tok.range().stop());
+        let start = crate::data::data::lsp_utf16::utf8_to_lsp(&text, tok.range().start());
+        let stop = crate::data::data::lsp_utf16::utf8_to_lsp(&text, tok.range().stop());
         let (l, c1, c2) = (
             start.line().clone(),
             start.character().clone(),

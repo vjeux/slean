@@ -48,14 +48,10 @@ fn class_state(env: &LeanEnvironment) -> ClassState {
     let inst = Inhabited::mk(CLASS_DEFAULT.get().clone());
     ClassState::from_obj(simple_state_ref(inst, ext, env, &mode, &Name::anonymous()))
 }
-/// `isClass env n`.
-#[lean_obj::lean_export("Lean.isClass", boxed)]
-pub fn is_class(env: LeanEnvironment, n: &Name) -> bool {
-    is_class_ref(&env, n)
-}
 /// [`is_class`] for Rust callers, the environment borrowed (no reference count of the shared
 /// environment written).
-pub fn is_class_ref(env: &LeanEnvironment, n: &Name) -> bool {
+#[lean_obj::lean_export("Lean.isClass", lends = [0], boxed)]
+pub fn is_class(env: &LeanEnvironment, n: &Name) -> bool {
     class_state(env).out_param_map().contains(n)
 }
 fn out_params(env: &LeanEnvironment, n: &Name) -> Option<LArray<Nat>> {
@@ -122,7 +118,7 @@ fn check_out_param(
                 let msg = compose(
                     compose(
                         sm("invalid class, parameter #"),
-                        crate::data::vocab::message::message_of_format(
+                        crate::data::vocab::message::of_format(
                             lean_types::init::data::format::basic::Format::text(
                                 lean_obj::LString::new(&(i + 1).to_string()),
                             ),
@@ -184,7 +180,7 @@ pub fn add_class(
     use lean_types::lean::declaration::ConstantInfoView;
     let of_const =
         |full: bool| crate::data::vocab::message_format::of_const_name_port(cls_name.clone(), full);
-    if is_class(env.clone(), &cls_name) {
+    if is_class(&env, &cls_name) {
         return Except::error(compose(
             compose(sm("class has already been declared '"), of_const(true)),
             sm("'"),

@@ -111,27 +111,21 @@ pub fn line_start_pos(text: &FileMap, line: &Nat) -> PosRaw {
         .cloned()
         .unwrap_or_else(|| pos(nat(0)))
 }
-fn lsp_to_utf8(text: &FileMap, p: &LspPosition) -> PosRaw {
+/// `FileMap.lspPosToUtf8Pos text pos`.
+#[lean_obj::lean_export("Lean.FileMap.lspPosToUtf8Pos", lends = [1], boxed, reads = file)]
+pub fn lsp_to_utf8(text: &FileMap, p: &LspPosition) -> PosRaw {
     let s = text.source().as_str();
     let start = line_start_pos(text, p.line());
     let chr = covering(s, byte_idx(&start), p.character());
     pos(advance(s, byte_idx(&start), &chr).0)
 }
-/// `FileMap.lspPosToUtf8Pos text pos`.
-#[lean_obj::lean_export("Lean.FileMap.lspPosToUtf8Pos", boxed, reads = file)]
-pub fn lsp_pos_to_utf8_pos(text: &FileMap, p: LspPosition) -> PosRaw {
-    lsp_to_utf8(text, &p)
-}
-fn lean_to_lsp(text: &FileMap, p: &Position) -> LspPosition {
+/// `FileMap.leanPosToLspPos text ⟨line, col⟩`: 0-based line, UTF-16 column.
+#[lean_obj::lean_export("Lean.FileMap.leanPosToLspPos", lends = [0, 1], reads = file)]
+pub fn lean_to_lsp(text: &FileMap, p: &Position) -> LspPosition {
     let line = p.line().sub(&nat(1));
     let start = line_start_pos(text, &line);
     let chr = advance(text.source().as_str(), byte_idx(&start), p.column()).1;
     LspPosition::mk(line, chr)
-}
-/// `FileMap.leanPosToLspPos text ⟨line, col⟩`: 0-based line, UTF-16 column.
-#[lean_obj::lean_export("Lean.FileMap.leanPosToLspPos", reads = file)]
-pub fn lean_pos_to_lsp_pos(text: FileMap, p: Position) -> LspPosition {
-    lean_to_lsp(&text, &p)
 }
 /// Positions of a text for an editor, each found from the one before it, if that's nearer than where the line begins: a line can be very long,
 /// and very much can be asked about in it (spec 023 FR2).
@@ -177,13 +171,10 @@ impl<'a> Positions<'a> {
     }
 }
 
-fn utf8_to_lsp(text: &FileMap, p: &PosRaw) -> LspPosition {
-    Positions::of(text).at(p)
-}
 /// `FileMap.utf8PosToLspPos text pos`.
-#[lean_obj::lean_export("Lean.FileMap.utf8PosToLspPos", boxed, reads = file)]
-pub fn utf8_pos_to_lsp_pos(text: FileMap, p: &PosRaw) -> LspPosition {
-    utf8_to_lsp(&text, p)
+#[lean_obj::lean_export("Lean.FileMap.utf8PosToLspPos", lends = [0], boxed, reads = file)]
+pub fn utf8_to_lsp(text: &FileMap, p: &PosRaw) -> LspPosition {
+    Positions::of(text).at(p)
 }
 /// `FileMap.utf8RangeToLspRange text range`.
 #[lean_obj::lean_export("Lean.FileMap.utf8RangeToLspRange", reads = file)]

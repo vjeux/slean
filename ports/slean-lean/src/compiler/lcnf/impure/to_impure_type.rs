@@ -133,6 +133,10 @@ fn is_induct(env: &LeanEnvironment, name: &Name) -> bool {
 
 /// `computeImpureType name` (private): the IR type of the inductive `name`, from how many of its
 /// constructors have a relevant field (one whose mono type is not erased).
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
+    boxed
+)]
 pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
     use lean_types::lean::declaration::InductiveValApi as _;
     if let Some(t) = builtin_impure_type_q(&name) {
@@ -244,15 +248,6 @@ fn is_erased(e: &Expr) -> bool {
     }
 }
 
-/// [`compute_impure_type`]'s export entry.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
-    boxed
-)]
-pub fn compute_impure_type_entry(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
-    compute_impure_type(m, name)
-}
-
 /// `Lean.Compiler.LCNF.setImpureType`: computes and records the IR type of the inductive `name`.
 pub fn set_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Obj> {
     if builtin_impure_type_q(&name).is_some() {
@@ -312,6 +307,7 @@ pub fn is_any_producing_type(t: &Expr) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.toImpureType`: the IR type of a mono type (head-beta form).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toImpureType", lends = [0], boxed)]
 pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
     match t.view() {
         ExprView::Const { decl_name, .. } => to_impure_type_visit_app(m, decl_name, &LArray::new()),
@@ -344,9 +340,9 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
         .cloned()
     {
         Some(info) => {
-            let ctor_type = crate::compiler::lcnf::base_types::entries::get_other_decl_base_type(
+            let ctor_type = crate::compiler::lcnf::base_types::get_other_decl_base_type(
                 m,
-                info.ctor_name().clone(),
+                &info.ctor_name(),
                 List::nil(),
             )?;
             let n = info
@@ -372,12 +368,6 @@ fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<E
         }
         None => name_to_impure_type(m, decl_name),
     }
-}
-
-/// `Lean.Compiler.LCNF.toImpureType` (owned type).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.toImpureType", boxed)]
-pub fn to_impure_type_entry(m: &mut CoreM<'_>, t: Expr) -> Res<Expr> {
-    to_impure_type(m, &t)
 }
 
 /// `Lean.Compiler.LCNF.CtorFieldInfo.spillDepth`.
@@ -450,6 +440,10 @@ pub fn builtin_impure_type_q_entry(name: &Name) -> lean_types::Option<Expr> {
 /// `mkMapDeclarationExtension`'s default `exportEntriesFn`, as each `initFn` below inlines it:
 /// the entries of declarations the environment has (`skipRealize := false`), the exported level
 /// only those it has when exporting. (`_capacity` is the lifted `#[]`'s initial capacity.)
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2",
+    boxed
+)]
 pub fn map_decl_ext_default_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     use lean_types::{Prod, ProdApi as _};
@@ -542,15 +536,6 @@ lean_obj::import! {
     pap fn export_809789689(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_809789689____hygCtx___hyg_2____boxed" / 3;
     pap fn export_1487298532(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1487298532____hygCtx___hyg_2____boxed" / 3;
     pap fn export_1917064764(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2____boxed" / 3;
-}
-
-/// `impureTypeExt`'s `initFn`'s default `exportEntriesFn` (`map_decl_ext_default_export`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2",
-    boxed
-)]
-pub fn impure_type_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
-    map_decl_ext_default_export(capacity, env, s)
 }
 
 /// `impureTrivialStructureInfoExt`'s `initFn`'s default `exportEntriesFn`.

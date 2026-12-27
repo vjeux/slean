@@ -81,7 +81,7 @@ fn is(f: &Name, n: &'static lean_obj::LeanLazy<Name>, args: &[Expr], arity: usiz
 
 /// `Meta.whnf e`.
 fn whnf(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-    crate::meta::whnf::exports::whnf_imp(m, e)
+    crate::meta::whnf::whnf_imp(m, e)
 }
 
 /// `.app (.const ``ParserDescr.const []) (toExpr ``Parser.skip)`.
@@ -412,7 +412,7 @@ pub fn parser_has_atom_prefix_r(
     let s_str = LString::new(&joined);
     let env = t.inner().inner().env();
     let options = ds::term_get_options(t);
-    let s = crate::parser::safe::entries2::mk_parser_state(&s_str);
+    let s = crate::parser::safe::extension::mk_parser_state(&s_str);
     let s = crate::parser::safe::entries::parser_state_push_syntax(s, Syntax::missing());
     let ictx = InputContext::mk(
         s_str.clone(),
@@ -425,7 +425,7 @@ pub fn parser_has_atom_prefix_r(
         p.r#fn().clone(),
         ictx,
         pmctx,
-        crate::parser::safe::entries2::get_token_table(env),
+        crate::parser::safe::extension::get_token_table(&env),
         s,
     );
     let stack = s.stx_stack();

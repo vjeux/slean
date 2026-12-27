@@ -185,8 +185,8 @@ pub fn check_and_add_split_candidate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             }
             if cfg.split_match() {
                 let env = crate::core::rt::core_m::CoreOps::env(core(g));
-                if crate::meta_match::match_::matcher_info::exports::is_matcher_app_core(env, &e) {
-                    let r = crate::meta::whnf::exports::reduce_matcher_q(meta(g), &e)?;
+                if crate::meta_match::match_::matcher_info::is_matcher_app_core(&env, &e) {
+                    let r = crate::meta::whnf::reduce_matcher_q(meta(g), &e)?;
                     if matches!(r.view(), ReduceMatcherResultView::Reduced { .. }) {
                         return Ok(());
                     }
@@ -327,6 +327,7 @@ pub fn push_cast_heqs(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `mkENode' e generation funCC` (private): an uninterpreted, non-constructor node.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkENode'", lends = [1], boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: &Nat, fun_cc: bool) -> Res<()> {
     mk_enode_core(g, e, false, false, generation.clone(), fun_cc)
 }
@@ -337,7 +338,7 @@ pub fn mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: &Nat, fun_cc: bool
     boxed
 )]
 pub fn try_eta(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
-    let e2 = crate::data::vocab::expr3::eta(e.clone());
+    let e2 = crate::data::vocab::expr3::eta(&e);
     if lean_glue::instances::lean_expr_eqv(e.obj(), e2.obj()) {
         return Ok(());
     }
@@ -348,6 +349,9 @@ pub fn try_eta(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
 }
 
 /// `useFunCongrAtFn f` (private, in `GrindM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.useFunCongrAtFn", lends = [0], boxed
+)]
 pub fn use_fun_congr_at_fn_grind(m: &mut GrindM<'_>, f: &Expr) -> Res<bool> {
     if !m.inner().ctx().config().fun_cc() {
         return Ok(false);
@@ -455,6 +459,9 @@ pub fn activate_theorems_for_consts_in(g: &mut GoalM<'_>, e: Expr, generation: N
 }
 
 /// `internalizeNonParametricLiteral e generation parent?` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeNonParametricLiteral", lends = [1], boxed
+)]
 pub fn internalize_non_parametric_literal(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -468,6 +475,9 @@ pub fn internalize_non_parametric_literal(
 }
 
 /// `internalizeOfNatFinBitVecLiteral e generation parent?` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeOfNatFinBitVecLiteral", lends = [1], boxed
+)]
 pub fn internalize_of_nat_fin_bit_vec_literal(
     g: &mut GoalM<'_>,
     e: Expr,
@@ -983,46 +993,6 @@ fn traverse(g: &mut GoalM<'_>, e: &Expr, curr: &Expr, generation: &Nat) -> Res<(
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
-/// `mkENode'`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkENode'", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Res<()> {
-    mk_enode_prime(g, e, &generation, fun_cc)
-}
-/// `useFunCongrAtFn`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.useFunCongrAtFn",
-    boxed
-)]
-pub fn entry_use_fun_congr_at_fn(m: &mut GrindM<'_>, f: Expr) -> Res<bool> {
-    use_fun_congr_at_fn_grind(m, &f)
-}
-/// `internalizeNonParametricLiteral`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeNonParametricLiteral",
-    boxed
-)]
-pub fn entry_internalize_non_parametric_literal(
-    g: &mut GoalM<'_>,
-    e: Expr,
-    generation: Nat,
-    parent: LOption<Expr>,
-) -> Res<()> {
-    internalize_non_parametric_literal(g, e, &generation, parent)
-}
-/// `internalizeOfNatFinBitVecLiteral`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeOfNatFinBitVecLiteral",
-    boxed
-)]
-pub fn entry_internalize_of_nat_fin_bit_vec_literal(
-    g: &mut GoalM<'_>,
-    e: Expr,
-    generation: Nat,
-    parent: LOption<Expr>,
-) -> Res<()> {
-    internalize_of_nat_fin_bit_vec_literal(g, e, &generation, parent)
-}
-
 /// `mkDefaultSplitInfo e` (private): a default split with the context's split source.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.mkDefaultSplitInfo", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_default_split_info(m: &mut GrindM<'_>, e: Expr) -> Res<SplitInfo> {
@@ -1147,7 +1117,7 @@ pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
     };
     let decl_name = decl_name.clone();
     let env = crate::core::rt::core_m::CoreOps::env(core(g));
-    if !crate::meta_match::match_::matcher_info::exports::is_matcher_core(env, decl_name.clone()) {
+    if !crate::meta_match::match_::matcher_info::is_matcher_core(&env, &decl_name) {
         return Ok(());
     }
     let names = g.with_state(|goal| goal.to_goal_state().ematch().match_eq_names().clone());

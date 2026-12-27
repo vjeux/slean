@@ -157,10 +157,10 @@ pub fn simp_only_with(
             .get()
             .clone();
     for n in names {
-        thms = crate::simp::simp_theorems::exports::add_const(
+        thms = crate::simp::simp_theorems::add_const(
             m.inner_mut(),
             thms,
-            n.clone(),
+            &n,
             true,
             false,
             lean_obj::Nat::small(1000),

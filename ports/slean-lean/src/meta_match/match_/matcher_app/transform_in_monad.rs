@@ -120,7 +120,7 @@ fn lift(
 }
 fn throw(c: &Ctx, msg: MessageData) -> Obj {
     let (monad, err) = (at(c, MONAD).clone(), at(c, MERR).clone());
-    crate::env::exception::throw_error(Value::from_obj(monad), Value::from_obj(err), msg)
+    crate::env::exception::throw_with_context(Value::from_obj(monad), Value::from_obj(err), msg)
 }
 /// `forallBoundedTelescope ty (some max) k`.
 fn forall_up_to(c: &Ctx, ty: &Obj, max: Nat, k: Obj) -> Obj {

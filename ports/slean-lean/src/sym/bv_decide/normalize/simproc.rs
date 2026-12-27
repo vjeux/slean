@@ -303,7 +303,7 @@ fn bv_ones(w: &Nat) -> Nat {
 /// safe to evaluate (`isSafeBitVecWidth`).
 fn get_width_q(w_expr: &Expr) -> Option<Nat> {
     let w = get_nat_value(w_expr)?;
-    crate::env::safe_exponentiation::is_safe_bit_vec_width(&w).then_some(w)
+    crate::env::safe_exponentiation::fits_32_bits(&w).then_some(w)
 }
 
 /// The bitvector literal of a `getBitVecValue?` result.
@@ -418,6 +418,8 @@ fn try_rule(d: &mut SM<'_>, rule: NameLit, x: impl FnOnce(&mut SM<'_>) -> Res<Op
 }
 
 /// `mkBitVecTy wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecTy", lends = [0])]
 pub fn mk_bit_vec_ty(w: &Expr) -> Expr {
     Expr::app(c(BITVEC.get()), w.clone())
 }
@@ -555,6 +557,8 @@ fn with_cached_bin_op(
 }
 
 /// `mkDecideProofWith p inst`: `of_decide_eq_true p inst (rfl : decide p = true)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkDecideProofWith", lends = [0, 1])]
 pub fn mk_decide_proof_with(p: &Expr, inst: &Expr) -> Expr {
     let dec_p = app(c(DECIDABLE_DECIDE.get()), &[p, inst]);
     let bool_ty = c(BOOL.get());
@@ -909,6 +913,8 @@ pub fn bool_mk_and(s: &mut SymM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
 }
 
 /// `Nat.mkDecideProofEq lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofEq", lends = [0, 1])]
 pub fn nat_mk_decide_proof_eq(lhs: &Expr, rhs: &Expr) -> Expr {
     let p = app(cl(EQ.get(), &[l1()]), &[&c(NAT.get()), lhs, rhs]);
     let inst = app(c(INSTDECIDABLEEQNAT.get()), &[lhs, rhs]);
@@ -916,6 +922,8 @@ pub fn nat_mk_decide_proof_eq(lhs: &Expr, rhs: &Expr) -> Expr {
 }
 
 /// `Nat.mkDecideProofLt lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLt", lends = [0, 1])]
 pub fn nat_mk_decide_proof_lt(lhs: &Expr, rhs: &Expr) -> Expr {
     let p = app(
         cl(LT_LT.get(), &[l0()]),
@@ -926,6 +934,8 @@ pub fn nat_mk_decide_proof_lt(lhs: &Expr, rhs: &Expr) -> Expr {
 }
 
 /// `Nat.mkDecideProofLe lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLe", lends = [0, 1])]
 pub fn nat_mk_decide_proof_le(lhs: &Expr, rhs: &Expr) -> Expr {
     let p = app(
         cl(LE_LE.get(), &[l0()]),
@@ -1338,7 +1348,7 @@ pub fn bv_shift_right(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> R
     let Some(k) = get_nat_value(k_expr) else {
         return Ok(rfl());
     };
-    if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&n) {
+    if !crate::env::safe_exponentiation::fits_32_bits(&n) {
         return Ok(rfl());
     }
     let amount = lit_nat(d, &k.modulo(&pow2(&n)))?;
@@ -1610,7 +1620,7 @@ pub fn bv_shift_left(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Re
     let Some(k) = get_nat_value(k_expr) else {
         return Ok(rfl());
     };
-    if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&n) {
+    if !crate::env::safe_exponentiation::fits_32_bits(&n) {
         return Ok(rfl());
     }
     let amount = lit_nat(d, &k.modulo(&pow2(&n)))?;
@@ -2280,6 +2290,7 @@ pub fn ult(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
 }
 
 /// `condSimplify e α c thenExpr elseExpr`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.condSimplify", monad = SimprocM, lends = [1, 2, 3, 4], boxed)]
 pub fn cond_simplify(
     d: &mut SM<'_>,
     e: &Expr,
@@ -3169,6 +3180,7 @@ pub fn rewrite_simproc_go(d: &mut SM<'_>, e: &Expr) -> Res<R> {
 }
 
 /// `rewriteDsimproc e`: a bitvector `OfNat.ofNat` literal as `BitVec.ofNat`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc", lends = [0], boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn rewrite_dsimproc(
     d: &mut DSimpM<'_>,
     e: &Expr,
@@ -3202,22 +3214,6 @@ pub fn rewrite_dsimproc(
 pub fn entry_count_rule(d: &mut SM<'_>, rule: Name) -> Res<()> {
     count_rule_name(d, rule);
     Ok(())
-}
-
-/// `mkBitVecTy wExpr`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecTy"
-)]
-pub fn entry_mk_bit_vec_ty(w: Expr) -> Expr {
-    mk_bit_vec_ty(&w)
-}
-
-/// `mkDecideProofWith p inst`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkDecideProofWith"
-)]
-pub fn entry_mk_decide_proof_with(p: Expr, inst: Expr) -> Expr {
-    mk_decide_proof_with(&p, &inst)
 }
 
 macro_rules! sm_entries {
@@ -3280,30 +3276,6 @@ sym_entries! {
 )]
 pub fn entry_get_width_q(w_expr: &Expr) -> lean_types::Option<Nat> {
     lean_types::Option::from_option(get_width_q(w_expr))
-}
-
-/// `Nat.mkDecideProofEq lhs rhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofEq"
-)]
-pub fn entry_nat_mk_decide_proof_eq(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_eq(&lhs, &rhs)
-}
-
-/// `Nat.mkDecideProofLt lhs rhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLt"
-)]
-pub fn entry_nat_mk_decide_proof_lt(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_lt(&lhs, &rhs)
-}
-
-/// `Nat.mkDecideProofLe lhs rhs`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLe"
-)]
-pub fn entry_nat_mk_decide_proof_le(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_le(&lhs, &rhs)
 }
 
 /// An argument of a rule's C entry, owned or borrowed as v4.37's IR takes it.
@@ -3397,28 +3369,6 @@ pub fn entry_clamp_shift_amount(
 ) -> Res<lean_types::Prod<Expr, lean_types::Prod<Expr, Expr>>> {
     let (v, c2, h) = clamp_shift_amount(d, &w_expr, &rhs_expr, w)?;
     Ok(lean_types::Prod::new(v, lean_types::Prod::new(c2, h)))
-}
-
-/// `rewriteDsimproc e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_rewrite_dsimproc(
-    d: &mut DSimpM<'_>,
-    e: Expr,
-) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
-    rewrite_dsimproc(d, &e)
-}
-
-/// `condSimplify e α c thenExpr elseExpr`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.condSimplify", monad = SimprocM, boxed)]
-pub fn entry_cond_simplify(
-    d: &mut SM<'_>,
-    e: &Expr,
-    alpha: Expr,
-    cc: Expr,
-    then_e: Expr,
-    else_e: Expr,
-) -> Res<R> {
-    cond_simplify(d, e, &alpha, &cc, &then_e, &else_e)
 }
 
 /// `rewriteSimproc cache e`: `rewriteSimproc.go e` over the cache's reference (`SimprocM`'s

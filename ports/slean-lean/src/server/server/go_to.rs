@@ -41,7 +41,7 @@ type MResult<T> = Result<T, Exception>;
 /// `MonadLift IO CoreM` (`liftIOCore`): an IO error becomes `Exception.error ref (toString e)`.
 fn lift_io<T>(m: &MetaM<'_>, r: Result<T, IoError>) -> MResult<T> {
     r.map_err(|e| {
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
+        let msg = crate::data::vocab::message::of_format(Format::text(
             slean_init::system::init::system::io_error::to_string(e),
         ));
         Exception::error(m.inner().ctx().r#ref().clone(), msg)

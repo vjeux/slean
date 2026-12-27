@@ -43,11 +43,11 @@ pub fn init_fn_1665750511_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("withoutVersoSyntax")),
         AliasValue::unary(lean_doc_parser_without_verso_syntax_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("withoutVersoSyntax")),
         AliasValue::unary(lean_doc_parser_without_verso_syntax_parenthesizer_closure().into_obj()),
     )?;

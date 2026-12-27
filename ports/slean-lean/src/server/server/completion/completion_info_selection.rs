@@ -18,7 +18,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 
 fn eq_with_info(a: &Syntax, b: &Syntax) -> bool {
-    crate::data::vocab::syntax::eq_with_info(a.clone(), b.clone())
+    crate::data::vocab::syntax::eq_with_info(&a, &b)
 }
 
 /// `Lean.Server.Completion.filterDuplicateCompletionInfos.eq i₁ i₂`: whether two completion infos

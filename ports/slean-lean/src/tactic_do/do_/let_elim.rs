@@ -26,6 +26,7 @@ use std::collections::HashMap;
 names! { USES = "uses"; }
 
 /// `Uses.add a b`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.Uses.add", boxed, repr(x0 = u8, x1 = u8), ret_repr = u8)]
 pub fn uses_add(a: Uses, b: Uses) -> Uses {
     match (a, b) {
         (Uses::Zero, b) => b,
@@ -390,7 +391,7 @@ pub fn elim_lets(m: &mut MetaM<'_>, mvar: &MVarId, elim_trivial: bool) -> MetaRe
             let ExprView::Fvar { fvar_id } = fv.view() else {
                 unreachable!()
             };
-            g = crate::tactic::meta::tactic::clear::exports::try_clear(m, g, fvar_id.clone())?;
+            g = crate::meta::meta_tactic::clear::try_clear(m, &g, &fvar_id)?;
         }
         Ok(g)
     })
@@ -403,7 +404,8 @@ type LeanFVarUses =
 /// `FVarUses.add a b` on Lean's map: `a.fold (init := b) fun acc k v => acc.alter k fun | none =>
 /// some v | some v' => some (v + v')` (`alter` to `some` replaces in place or inserts, as `insert`
 /// does).
-fn lean_fvar_uses_add(a: &LeanFVarUses, b: LeanFVarUses) -> LeanFVarUses {
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.FVarUses.add", boxed)]
+pub fn lean_fvar_uses_add(a: &LeanFVarUses, b: LeanFVarUses) -> LeanFVarUses {
     use lean_types::BoxedApi;
     use slean_rt::containers::hash_map::HashMapExt;
     a.fold(b, |acc, k, v| {
@@ -455,6 +457,7 @@ type LBVarUses = lean_types::lean::elab::tactic::r#do::let_elim::BVarUses;
 type LUsesVector = lean_types::init::data::vector::basic::Vector<lean_types::Boxed<Uses>>;
 
 /// `BVarUses.single n`: one use of the `n`-th bound variable among `numBVars`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.single", erased = [2], lends = [0, 1], red_arg(x0, x1))]
 pub fn bvar_uses_single(num_bvars: &Nat, n: &Nat) -> LBVarUses {
     use lean_types::BoxedApi;
     use lean_types::init::data::vector::basic::VectorApi;
@@ -503,11 +506,6 @@ pub fn bvar_uses_add(a: LBVarUses, b: LBVarUses) -> LBVarUses {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.single", erased = [2], red_arg(x0, x1))]
-    pub fn bvar_uses_single(num_bvars: Nat, n: Nat) -> super::LBVarUses {
-        super::bvar_uses_single(&num_bvars, &n)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.BVarUses.add", boxed, red_arg(x1, x2))]
     pub fn bvar_uses_add(
         _num_bvars: &Nat,
@@ -515,17 +513,6 @@ pub mod exports {
         b: super::LBVarUses,
     ) -> super::LBVarUses {
         super::bvar_uses_add(a, b)
-    }
-
-    /// `FVarUses.add a b` on Lean's map.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.FVarUses.add", boxed)]
-    pub fn fvar_uses_add(a: &super::LeanFVarUses, b: super::LeanFVarUses) -> super::LeanFVarUses {
-        super::lean_fvar_uses_add(a, b)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Uses.add", boxed, repr(x0 = u8, x1 = u8), ret_repr = u8)]
-    pub fn uses_add(a: Uses, b: Uses) -> Uses {
-        super::uses_add(a, b)
     }
 }
 

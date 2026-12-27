@@ -235,7 +235,7 @@ fn find_original_generalized_pattern_lhs(
 fn process_delayed(m: &mut EMatchM<'_>, c: &Choice, mvars: &[Expr], i: usize) -> Res<bool> {
     let thm = thm_of(m);
     let mvar_id = mvar_id_of(&mvars[i]);
-    let ty = crate::meta::tactic_util::exports::get_type(meta_m(m), mvar_id.clone())?;
+    let ty = crate::meta::tactic_util::get_type(meta_m(m), &mvar_id)?;
     let ty = meta_m(m).instantiate_mvars(ty);
     let (h, a) = spine(&ty);
     let (lhs, rhs, heq) = if let Some([_, lhs, rhs]) = app_of(&h, &a, EQ.get(), 3) {
@@ -287,14 +287,14 @@ fn process_unassigned(
     let num_params = thm.num_params().to_u64().unwrap_or(0) as usize;
     let bidx = Nat::from_u64(num_params.saturating_sub(i).saturating_sub(1) as u64);
     let mvar_id = mvar_id_of(&mvars[i]);
-    let mvar_type = crate::meta::tactic_util::exports::get_type(meta_m(m), mvar_id.clone())?;
+    let mvar_type = crate::meta::tactic_util::get_type(meta_m(m), &mvar_id)?;
     let v_type = infer_type(meta_m(m), v.clone())?;
     let unassign_or_fail = |m: &mut EMatchM<'_>, c: &mut Choice| -> Res<bool> {
         if crate::grind::meta_calls::is_prop(meta_m(m), v_type.clone())? {
             *c = crate::grind::e_match::unassign(c.clone(), &bidx);
             Ok(true)
         } else {
-            let msg2 = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+            let msg2 = crate::meta::check::mk_has_type_but_is_expected_msg(
                 meta_m(m),
                 v_type.clone(),
                 mvar_type.clone(),
@@ -395,8 +395,7 @@ fn check_def_eq(
     let lhs = get_lhs(meta(g), args, lhs)?;
     let rhs_expr =
         slean_leanobj::instantiate::instantiate_rev(rhs.expr(), &LArray::from_vec(args.to_vec()));
-    let rhs_expr =
-        crate::meta::level_params::exports::instantiate_level_params(&rhs_expr, level_params, us);
+    let rhs_expr = crate::meta::level_params::instantiate_borrowed(&rhs_expr, level_params, us);
     crate::grind::handles::with_new_mctx_depth(g, false, |g| {
         let mut lv = Vec::new();
         for _ in rhs.level_names().iter() {
@@ -620,7 +619,7 @@ pub fn collect_guards(
             _ => continue,
         };
         let e = slean_leanobj::instantiate::instantiate_rev(&e, &subst);
-        let e = crate::meta::level_params::exports::instantiate_level_params(&e, &lps, &us);
+        let e = crate::meta::level_params::instantiate_borrowed(&e, &lps, &us);
         let e = meta(g).instantiate_mvars(e);
         if e.has_expr_mvar() || e.has_level_mvar() {
             let o = origin_pp(thm.origin());
@@ -777,7 +776,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         }
     }
     let body = meta_m(m).instantiate_mvars(proof_app);
-    let proof = crate::meta::binding::exports::mk_lambda_fvars(
+    let proof = crate::meta::binding::mk_lambda_fvars(
         meta_m(m),
         &LArray::from_vec(pending),
         body,

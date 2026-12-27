@@ -338,7 +338,7 @@ pub mod popups {
                     )
                 } else {
                     with_options_at_curr_pos(m, &[PP_PROOFS.get(), PP_SORRY_SOURCE.get()], |m| {
-                        crate::pp::delab_basic::entries4::delab(m)
+                        crate::pp::delab_basic::delab(m)
                     })
                 };
                 r.map(Value::into_obj).map_err(Value::into_obj)

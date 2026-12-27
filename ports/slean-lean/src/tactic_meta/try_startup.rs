@@ -5,21 +5,13 @@
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 
-/// `builtin_initialize tryTacticElabAttribute : KeyedDeclsAttribute TryTactic ← do unsafe
-/// mkElabAttribute TryTactic `builtin_try_tactic `try_tactic `Lean.Parser.Tactic
-/// `Lean.Elab.Tactic.Try.TryTactic "try_tactic"`: its `initFn` (the compiled `unsafe_1` inlined,
-/// `attrDeclName` its `decl_name%`), every value multi-threaded (spec 002 FR25).
+/// `tryTacticElabAttribute.unsafe_1`, the `unsafe` term's auxiliary definition: the
+/// `mkElabAttribute` call.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._@.Lean.Elab.Tactic.Try.1352056574._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_try_tactic_elab_attribute() -> Result<Obj, IoError> {
-    try_tactic_elab_attribute_unsafe_1()
-}
-
-/// `tryTacticElabAttribute.unsafe_1`, the `unsafe` term's auxiliary definition: the
-/// `mkElabAttribute` call.
 pub fn try_tactic_elab_attribute_unsafe_1() -> Result<Obj, IoError> {
     let s = |p: &[&str]| lean_obj::Shared::new(crate::core::rt::names::name(p)).into_inner();
     crate::elab::util::mk_elab_attribute(

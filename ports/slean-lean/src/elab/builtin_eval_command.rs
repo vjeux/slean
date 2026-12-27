@@ -350,12 +350,12 @@ pub fn mk_message_data(
             meta_restore(m, s2)?;
         }
     }
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, e)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, e)?;
     let msg = lean_types::lean::message::MessageData::compose(
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "Could not synthesize a `ToExpr`, `Repr`, or `ToString` instance for type",
         )),
-        crate::data::vocab::message_format::indent_expr_port(ty),
+        crate::data::vocab::message_format::indent_expr(&ty),
     );
     throw_error(m, msg)
 }
@@ -464,8 +464,8 @@ pub fn mk_format(
         &opts,
         crate::lean_globals::lean::elab::builtin_eval_command::EVAL_DERIVE_REPR.get(),
     ) {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
-        let ty = crate::meta::whnf::exports::whnf_imp(m, ty)?;
+        let ty = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
+        let ty = crate::meta::whnf::whnf_imp(m, ty)?;
         let f = crate::data::vocab::expr::get_app_fn(&ty);
         // `.const name _` (`Expr` constructor 4).
         let head = lean_obj::Value::as_obj(&f)
@@ -487,10 +487,10 @@ pub fn mk_format(
             }
         }
     }
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, e)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, e)?;
     let msg = lean_types::lean::message::MessageData::compose(
         msg_text("could not synthesize a `Repr` or `ToString` instance for type"),
-        crate::data::vocab::message_format::indent_expr_port(ty),
+        crate::data::vocab::message_format::indent_expr(&ty),
     );
     throw_error(m, msg)
 }
@@ -507,8 +507,8 @@ pub fn mk_fresh_monad_app(
     m: &mut lean_types::monad::MetaM<'_>,
     n: Name,
 ) -> R<lean_types::lean::expr::Expr> {
-    let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, n)?;
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, c.clone())?;
+    let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &n)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, c.clone())?;
     let r = crate::meta::meta_telescope::exports::forall_meta_bounded_telescope(
         m,
         ty,
@@ -647,7 +647,7 @@ pub fn elab_term_for_eval(
     if enabled {
         let msg = lean_types::lean::message::MessageData::compose(
             msg_text("elaborated term:"),
-            crate::data::vocab::message_format::indent_expr_port(e.clone()),
+            crate::data::vocab::message_format::indent_expr(&e),
         );
         term_add_trace(m, cls, msg)?;
     }
@@ -966,7 +966,7 @@ impl EvalRepr {
     fn to_message_data(self, v: lean_obj::Obj) -> lean_obj::Obj {
         match self {
             EvalRepr::MessageData => v,
-            EvalRepr::Format => crate::data::vocab::message::message_of_format(
+            EvalRepr::Format => crate::data::vocab::message::of_format(
                 <lean_types::init::data::format::basic::Format as lean_obj::Value>::from_obj(v),
             )
             .into_obj(),
@@ -1010,9 +1010,9 @@ impl EvalMonad {
 
 /// `MessageData.ofFormat ""`: a `Unit` action's message (`pure ""`).
 fn empty_eval_message() -> lean_obj::Obj {
-    crate::data::vocab::message::message_of_format(
-        lean_types::init::data::format::basic::Format::text(LString::new("")),
-    )
+    crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
+        LString::new(""),
+    ))
     .into_obj()
 }
 
@@ -1042,7 +1042,7 @@ fn run_evaluated(m: &mut CommandM<'_>, mc: EvalMonad, mf: &lean_obj::Obj) -> R<l
                             let r = tm.inner().inner().ctx().r#ref().clone();
                             let e = <lean_types::init::system::io_error::Error as lean_obj::Value>::from_obj(e);
                             let s = slean_init::system::init::system::io_error::to_string(e);
-                            let msg = crate::data::vocab::message::message_of_format(
+                            let msg = crate::data::vocab::message::of_format(
                                 lean_types::init::data::format::basic::Format::text(s),
                             );
                             Exception::error(r, msg).into_obj()
@@ -1194,7 +1194,7 @@ fn mk_m_act(
     }
     let rf = with_local_x(m.inner_mut(), e_type.clone(), |mm, x| {
         let r = repr.mk_t(mm, mk, x.clone())?;
-        crate::meta::binding::exports::mk_lambda_fvars(
+        crate::meta::binding::mk_lambda_fvars(
             mm,
             &lean_obj::LArray::from_vec(vec![x]),
             r,
@@ -1271,7 +1271,7 @@ fn mk_act(
                             false,
                         ),
                         msg_text("` instance to adapt"),
-                        crate::data::vocab::message_format::indent_expr_port(ty),
+                        crate::data::vocab::message_format::indent_expr(&ty),
                         msg_text("\nto `"),
                         crate::data::vocab::message_format::of_const_name_port(
                             name(&["IO"]),
@@ -1584,7 +1584,7 @@ fn elab_eval_core(
                 eval_try(m, term, expected_type, bang, mk, silence_unit)
             })?;
         if !output.as_str().is_empty() {
-            let msg = crate::data::vocab::message::message_of_format(
+            let msg = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(output),
             );
             crate::elab::log_at::log_info_at_cmd(m, tk, msg)?;

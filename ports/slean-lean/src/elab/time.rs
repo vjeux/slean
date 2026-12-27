@@ -40,7 +40,7 @@ pub fn elab_time_cmd(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception>
     let msg = MessageData::compose(
         MessageData::compose(
             crate::data::vocab::message_format::string_to_message_data_port(LString::new("time: ")),
-            crate::data::vocab::message::message_of_format(fmt),
+            crate::data::vocab::message::of_format(fmt),
         ),
         crate::data::vocab::message_format::string_to_message_data_port(LString::new("ms")),
     );

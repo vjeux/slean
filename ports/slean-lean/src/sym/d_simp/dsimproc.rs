@@ -14,6 +14,7 @@ use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 
 /// `DSimproc.andThen f g e₁`: `f`, then `g` on its result unless `f` is done.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.andThen", lends = [0, 1], boxed)]
 pub fn and_then(d: &mut DSimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<DResult> {
     and_then_with(
         d,
@@ -50,6 +51,7 @@ pub fn and_then_with(
 }
 
 /// `DSimproc.orElse f g e₁`: `f`, or `g` when `f` did not rewrite and is not done.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.orElse", lends = [0, 1], boxed)]
 pub fn or_else(d: &mut DSimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<DResult> {
     let r = call_dsimproc(d, f, e1.clone())?;
     match r.view() {
@@ -61,6 +63,7 @@ pub fn or_else(d: &mut DSimpM<'_>, f: &Obj, g: &Obj, e1: Expr) -> Res<DResult> {
 
 /// `DSimproc.tryCatch f e`: `f e`, or `.rfl` when it throws (interrupts and runtime
 /// exceptions, which `tryCatch` does not catch, propagate).
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.tryCatch", lends = [0], boxed)]
 pub fn try_catch(d: &mut DSimpM<'_>, f: &Obj, e: Expr) -> Res<DResult> {
     match call_dsimproc(d, f, e) {
         Ok(r) => Ok(r),
@@ -72,26 +75,6 @@ pub fn try_catch(d: &mut DSimpM<'_>, f: &Obj, e: Expr) -> Res<DResult> {
             }
         }
     }
-}
-
-// ----- entries (the compiled signatures' argument forms)
-
-/// `DSimproc.andThen f g e₁`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.andThen", boxed)]
-pub fn entry_and_then(d: &mut DSimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<DResult> {
-    and_then(d, &f, &g, e1)
-}
-
-/// `DSimproc.orElse f g e₁`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.orElse", boxed)]
-pub fn entry_or_else(d: &mut DSimpM<'_>, f: Obj, g: Obj, e1: Expr) -> Res<DResult> {
-    or_else(d, &f, &g, e1)
-}
-
-/// `DSimproc.tryCatch f e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.DSimproc.tryCatch", boxed)]
-pub fn entry_try_catch(d: &mut DSimpM<'_>, f: Obj, e: Expr) -> Res<DResult> {
-    try_catch(d, &f, e)
 }
 
 // ----- `instAndThenDSimproc`, `instOrElseDSimproc`: `⟨fun f g => f.andThen (g ())⟩` and its

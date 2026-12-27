@@ -99,7 +99,7 @@ impl<'a> TraceM<'a> for CompilerTrace<'_, 'a> {
     fn add_message_context(&mut self, msg: MessageData) -> Result<MessageData, Exception> {
         let env = self.0.inner().with_state(|s| s.env().clone());
         let pu = get_purity(self.0);
-        let lctx = crate::compiler::lcnf::l_ctx::entries::to_local_context(
+        let lctx = crate::compiler::lcnf::l_ctx::to_local_context(
             &crate::compiler::lcnf::lctx_store::lctx(self.0),
             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu as u8),
         );

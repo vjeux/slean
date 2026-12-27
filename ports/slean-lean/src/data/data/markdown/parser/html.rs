@@ -18,22 +18,38 @@ use slean_init::core_data::init::data::char::basic::char_is_whitespace;
 type LOption<T> = lean_types::Option<T>;
 
 /// `isTagNameChar c`: ASCII letters, digits and hyphens continue a tag name.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isTagNameChar",
+    boxed
+)]
 fn tag_name_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '-'
 }
 
 /// `isAttributeNameStart c`: an ASCII letter, `_` or `:` begins an attribute name.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isAttributeNameStart",
+    boxed
+)]
 fn attribute_name_start(c: char) -> bool {
     c.is_ascii_alphabetic() || c == '_' || c == ':'
 }
 
 /// `isAttributeNameChar c`: ASCII letters, digits, `_`, `.`, `:` and `-` continue an attribute
 /// name.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isAttributeNameChar",
+    boxed
+)]
 fn attribute_name_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-')
 }
 
 /// `isUnquotedValueChar c`: whether `c` may be part of an unquoted attribute value.
+#[lean_obj::lean_export(
+    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isUnquotedValueChar",
+    boxed
+)]
 fn unquoted_value_char(c: char) -> bool {
     !(char_is_whitespace(c) || matches!(c, '"' | '\'' | '=' | '<' | '>' | '`'))
 }
@@ -370,42 +386,6 @@ fn html_m_result(
     memo: Memo,
 ) -> Prod<LOption<InlineCursor>, HtmlScanMemo> {
     Prod::new(lean_cursor_q(src, after, cur), memo.to_lean())
-}
-
-/// `isTagNameChar c`.
-#[lean_obj::lean_export(
-    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isTagNameChar",
-    boxed
-)]
-fn is_tag_name_char(c: char) -> bool {
-    tag_name_char(c)
-}
-
-/// `isAttributeNameStart c`.
-#[lean_obj::lean_export(
-    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isAttributeNameStart",
-    boxed
-)]
-fn is_attribute_name_start(c: char) -> bool {
-    attribute_name_start(c)
-}
-
-/// `isAttributeNameChar c`.
-#[lean_obj::lean_export(
-    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isAttributeNameChar",
-    boxed
-)]
-fn is_attribute_name_char(c: char) -> bool {
-    attribute_name_char(c)
-}
-
-/// `isUnquotedValueChar c`.
-#[lean_obj::lean_export(
-    "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isUnquotedValueChar",
-    boxed
-)]
-fn is_unquoted_value_char(c: char) -> bool {
-    unquoted_value_char(c)
 }
 
 /// `skipTagWhitespace cur`.

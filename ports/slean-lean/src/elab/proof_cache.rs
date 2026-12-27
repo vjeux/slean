@@ -1087,7 +1087,7 @@ fn resolve_foreign(
                     // A reserved name not on this branch is brought into scope, as the
                     // missing-constants check does.
                     if !crate::env::environment::contains(core.env(), n.clone(), true)
-                        && crate::env::resolve_name::is_reserved_name(core.env(), n.clone())
+                        && crate::env::resolve_name::is_reserved_name(&core.env(), &n)
                     {
                         // A failure leaves the source missing, below.
                         or_miss(core, uncaught, |core| {
@@ -2748,7 +2748,7 @@ impl Probe {
             if !seen.insert(n.clone()) {
                 continue;
             }
-            if !crate::env::resolve_name::is_reserved_name(env_after.clone(), n.clone()) {
+            if !crate::env::resolve_name::is_reserved_name(&env_after, &n) {
                 log("skip-realize-unreserved", &self.decl, us);
                 return;
             }
@@ -2981,7 +2981,7 @@ fn missing_constants(
         if own.contains(n) {
             continue;
         }
-        if crate::env::resolve_name::is_reserved_name(core.env(), n.clone()) {
+        if crate::env::resolve_name::is_reserved_name(&core.env(), &n) {
             let realized = or_miss(core, uncaught, |core| {
                 crate::meta::reserved_name_action::execute_reserved_name_action(core, n.clone())
             });
@@ -3103,7 +3103,7 @@ fn added_theorems(
     added.sort_by_key(|(g, _)| *g);
     let mut out = Vec::new();
     for (_, n) in added {
-        if crate::env::resolve_name::is_reserved_name(after.clone(), n.clone()) {
+        if crate::env::resolve_name::is_reserved_name(&after, &n) {
             continue;
         }
         let info = crate::env::environment::find_q(after.clone(), n.clone(), true);

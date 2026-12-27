@@ -165,9 +165,7 @@ fn is_filled(gs: &GoalState) -> bool {
 
 /// [`fill`] for a goal's state.
 fn fill_state(gs: GoalState) -> GoalState {
-    let gs = with_ac(gs, |s| {
-        store::is_behind(s).then(|| store::fill(s.clone()))
-    });
+    let gs = with_ac(gs, |s| store::is_behind(s).then(|| store::fill(s.clone())));
     if is_filled(&gs) {
         return gs;
     }

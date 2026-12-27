@@ -454,11 +454,12 @@ pub fn meta_done(_: &mut MetaM<'_>, e: &Expr) -> MetaResult<Step> {
 // The module's transformations.
 
 /// `Core.betaReduce e`.
+#[lean_obj::lean_export("Lean.Core.betaReduce", lends = [0], boxed)]
 pub fn beta_reduce(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
     let mut pre = |_: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
         Ok(
             if crate::data::vocab::expr2::is_head_beta_target(e, false) {
-                Step::Visit(crate::data::vocab::expr2::head_beta(e.clone()))
+                Step::Visit(crate::data::vocab::expr2::head_beta(&e))
             } else {
                 Step::Continue(None)
             },
@@ -468,6 +469,7 @@ pub fn beta_reduce(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
 }
 
 /// `zetaReduce e zetaDelta zetaHave beta`.
+#[lean_obj::lean_export("Lean.Meta.zetaReduce", lends = [0], boxed)]
 pub fn zeta_reduce(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -668,7 +670,7 @@ pub fn unfold_if_arg_is_app_of(
                             )?;
                             let rev_args: LArray<Expr> = args.iter().rev().cloned().collect();
                             return Ok(Step::Visit(crate::data::vocab::expr2::beta_rev(
-                                v, &rev_args, false, false,
+                                &v, &rev_args, false, false,
                             )));
                         }
                     }
@@ -702,22 +704,6 @@ pub mod exports {
     }
     use super::*;
 
-    /// `Lean.Core.betaReduce`.
-    #[lean_obj::lean_export("Lean.Core.betaReduce", boxed)]
-    pub fn beta_reduce(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
-        super::beta_reduce(m, &e)
-    }
-    /// `Lean.Meta.zetaReduce`.
-    #[lean_obj::lean_export("Lean.Meta.zetaReduce", boxed)]
-    pub fn zeta_reduce(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        zeta_delta: bool,
-        zeta_have: bool,
-        beta: bool,
-    ) -> MetaResult<Expr> {
-        super::zeta_reduce(m, &e, zeta_delta, zeta_have, beta)
-    }
     /// `Lean.Meta.zetaDeltaFVars`.
     pub fn zeta_delta_fvars(m: &mut MetaM<'_>, e: Expr, fvars: LArray<FVarId>) -> MetaResult<Expr> {
         super::zeta_delta_fvars(m, &e, &fvars)

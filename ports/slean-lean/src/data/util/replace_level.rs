@@ -64,7 +64,7 @@ impl Replacer<'_> {
             }
             ExprView::Mdata { expr, .. } => {
                 let b = self.visit(expr);
-                crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
+                crate::data::vocab::expr_odb::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::LetE {
                 r#type,
@@ -84,7 +84,7 @@ impl Replacer<'_> {
             }
             ExprView::Proj { r#struct, .. } => {
                 let b = self.visit(r#struct);
-                crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), b)
+                crate::data::vocab::expr_odb::update_proj_bang_impl(e.clone(), b)
             }
             ExprView::Sort { u } => {
                 crate::data::vocab::expr_odb::more_entries::update_sort_bang_impl(
@@ -221,7 +221,7 @@ pub mod impl_entries {
             }
             ExprView::Mdata { expr, .. } => {
                 let b = visit_r(f, size, expr, s);
-                crate::data::vocab::expr_odb::more_entries::update_mdata_bang_impl(e.clone(), b)
+                crate::data::vocab::expr_odb::update_mdata_bang_impl(e.clone(), b)
             }
             ExprView::LetE {
                 r#type,
@@ -241,7 +241,7 @@ pub mod impl_entries {
             }
             ExprView::Proj { r#struct, .. } => {
                 let b = visit_r(f, size, r#struct, s);
-                crate::data::vocab::expr_odb::more_entries::update_proj_bang_impl(e.clone(), b)
+                crate::data::vocab::expr_odb::update_proj_bang_impl(e.clone(), b)
             }
             ExprView::Sort { u } => {
                 crate::data::vocab::expr_odb::more_entries::update_sort_bang_impl(

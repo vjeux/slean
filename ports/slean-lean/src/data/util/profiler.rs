@@ -389,7 +389,7 @@ pub fn profile_export(
                 true,
                 LString::new(""),
             );
-            let header = crate::data::vocab::message::message_of_format(
+            let header = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new("")),
             );
             msgs = vec![MessageData::trace(data, header, LArray::from_vec(msgs))];
@@ -516,7 +516,8 @@ fn scale_closure(k: f64) -> Obj {
 
 /// `instFromJsonMilliseconds`'s `fromJson? j := Milliseconds.mk <$> fromJson? j` (also
 /// `instFromJsonMicroseconds`'s, as compiled).
-fn from_json_float_closure() -> Obj {
+#[lean_obj::lean_export("Lean.Firefox.instFromJsonMilliseconds", module = "Lean.Util.Profiler")]
+pub fn from_json_float_closure() -> Obj {
     crate::data::data::lsp::closure_fn(1, |mut a| {
         let j = Json::from_obj(a.pop().expect("the JSON"));
         crate::data::data::json_from_to::float_from_json_q(j).into_obj()
@@ -543,12 +544,6 @@ pub fn inst_of_scientific_milliseconds() -> Obj {
 #[lean_obj::lean_export("Lean.Firefox.instToJsonMilliseconds", module = "Lean.Util.Profiler")]
 pub fn inst_to_json_milliseconds() -> Obj {
     float_to_json_pap().into_obj()
-}
-
-/// `instance : FromJson Milliseconds`.
-#[lean_obj::lean_export("Lean.Firefox.instFromJsonMilliseconds", module = "Lean.Util.Profiler")]
-pub fn inst_from_json_milliseconds() -> Obj {
-    from_json_float_closure()
 }
 
 /// `instance : Add Milliseconds where add x y := ⟨x.ms + y.ms⟩`: `Float.add` (`lean_float_add`)

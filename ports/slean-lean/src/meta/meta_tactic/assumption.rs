@@ -31,6 +31,7 @@ pub fn find_local_decl_with_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Opt
 }
 
 /// `mvarId.assumptionCore`: whether a hypothesis closed the goal.
+#[lean_obj::lean_export("Lean.MVarId.assumptionCore", lends = [0], boxed)]
 pub fn assumption_core(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_ASSUMPTION.get())?;
@@ -46,6 +47,7 @@ pub fn assumption_core(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> 
 }
 
 /// `mvarId.assumption`.
+#[lean_obj::lean_export("Lean.MVarId.assumption", lends = [0], boxed)]
 pub fn assumption(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<()> {
     if !assumption_core(m, mvar_id)? {
         return throw_tactic_ex(m, NAME_ASSUMPTION.get(), mvar_id, None);
@@ -68,15 +70,5 @@ pub mod exports {
             Some(f) => lean_types::Option::some(f),
             None => lean_types::Option::none(),
         })
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.assumptionCore", boxed)]
-    pub fn assumption_core(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-        super::assumption_core(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.assumption", boxed)]
-    pub fn assumption(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
-        super::assumption(m, &mvar_id)
     }
 }

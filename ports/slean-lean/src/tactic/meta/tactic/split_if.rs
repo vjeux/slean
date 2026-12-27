@@ -601,10 +601,10 @@ pub fn get_simp_context(
         &N_DITE_EQ_LEFT,
         &N_DITE_EQ_RIGHT,
     ] {
-        s = crate::simp::simp_theorems::exports::add_const(
+        s = crate::simp::simp_theorems::add_const(
             m,
             s,
-            n.get().clone(),
+            &n.get(),
             true,
             false,
             lean_obj::Nat::small(1000),
@@ -643,7 +643,7 @@ pub fn discharge(
     crate::core::rt::trace::trace(m, TRACE_SPLIT_IF.get(), || {
         let not_not = match crate::data::util::recognizers::not_not_q(&prop).get() {
             Some(a) => crate::data::vocab::message_format::of_expr_port(a.clone()),
-            None => crate::data::vocab::message::message_of_format(
+            None => crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
                     "<not-available>",
                 )),
@@ -1030,12 +1030,12 @@ pub fn reduce_d_ite_prime(
     };
     let (alpha, c, i, tb, eb) = (&a[0], &a[1], &a[2], &a[3], &a[4]);
     if let Some(h) = discharge(m, num_indices, use_decide, c.clone())? {
-        let e2 = crate::data::vocab::expr2::head_beta(Expr::app(tb.clone(), h.clone()));
+        let e2 = crate::data::vocab::expr2::head_beta(&Expr::app(tb.clone(), h.clone()));
         let h = app_n(cnst(&["dite_eq_left"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(e2, Some(h)));
     }
     if let Some(h) = discharge(m, num_indices, use_decide, mk_not(c))? {
-        let e2 = crate::data::vocab::expr2::head_beta(Expr::app(eb.clone(), h.clone()));
+        let e2 = crate::data::vocab::expr2::head_beta(&Expr::app(eb.clone(), h.clone()));
         let h = app_n(cnst(&["dite_eq_right"], &us), &[c, i, &h, alpha, tb, eb]);
         return Ok(simp_done(e2, Some(h)));
     }
@@ -1055,7 +1055,7 @@ pub fn reduce_d_ite_prime(
     };
     let none = lean_types::List::nil();
     let bvar0 = Expr::bvar(lean_obj::Nat::small(0));
-    let tb2 = crate::data::vocab::expr2::head_beta(Expr::app(
+    let tb2 = crate::data::vocab::expr2::head_beta(&Expr::app(
         tb.clone(),
         app_n(cnst(&["Eq", "mpr_prop"], &none), &[c, &c2, &h, &bvar0]),
     ));
@@ -1065,7 +1065,7 @@ pub fn reduce_d_ite_prime(
         tb2,
         lean_types::lean::expr::BinderInfo::Default,
     );
-    let eb2 = crate::data::vocab::expr2::head_beta(Expr::app(
+    let eb2 = crate::data::vocab::expr2::head_beta(&Expr::app(
         eb.clone(),
         app_n(cnst(&["Eq", "mpr_not"], &none), &[c, &c2, &h, &bvar0]),
     ));

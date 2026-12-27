@@ -151,6 +151,7 @@ fn mk_and_q(args: &[Expr]) -> Option<Expr> {
 }
 
 /// `elimOptParam type`.
+#[lean_obj::lean_export("Lean.Meta.elimOptParam", lends = [0], boxed)]
 pub fn elim_opt_param(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
     ty: &Expr,
@@ -338,7 +339,7 @@ fn inj_theorem_failure_header(ctor: &Name) -> MessageData {
 fn split_and_assumption(m: &mut MetaM<'_>, mvar_id: MVarId, ctor: &Name) -> R<()> {
     let goals = crate::meta::meta_tactic::apply::exports::split_and(m, mvar_id)?;
     for g in goals.iter() {
-        if !crate::meta::meta_tactic::assumption::exports::assumption_core(m, g.clone())? {
+        if !crate::meta::meta_tactic::assumption::assumption_core(m, &g)? {
             let msg = m!(
                 inj_theorem_failure_header(ctor),
                 crate::core::rt::message::indent_d(MessageData::of_goal(g.clone()))
@@ -494,7 +495,7 @@ fn mk_injective_eq_theorem_value(
             g2 = r.snd().clone();
         }
         let saved = g2.clone();
-        match crate::meta::meta_tactic::refl::exports::refl(m, saved, true) {
+        match crate::meta::meta_tactic::refl::refl(m, &saved, true) {
             Ok(_) => {}
             Err(ex) => {
                 if !crate::meta::meta_basic::caught(&ex) {
@@ -825,13 +826,6 @@ pub mod exports {
     }
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.elimOptParam", boxed)]
-    pub fn elim_opt_param(
-        m: &mut crate::core::rt::core_m::CoreM<'_>,
-        ty: Expr,
-    ) -> crate::core::rt::core_m::CoreResult<Expr> {
-        super::elim_opt_param(m, &ty)
-    }
     pub fn mk_injective_theorems(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::mk_injective_theorems(m, &decl_name)
     }

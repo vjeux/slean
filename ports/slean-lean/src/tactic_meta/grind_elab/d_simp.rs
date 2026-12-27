@@ -103,7 +103,7 @@ pub fn add_d_simp_args(
     let mut post = methods.post().clone();
 
     if !args.decl_names().is_empty() {
-        let decls = crate::sym::d_simp::rewrite::entry_decls_of_names(meta(t), args.decl_names())?;
+        let decls = crate::sym::d_simp::rewrite::decls_of_names(meta(t), args.decl_names())?;
         post = b::d_simproc_and_then(post, b::decls_to_d_simproc_pap(decls.into_obj()).into_obj());
     }
 
@@ -268,9 +268,9 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                         .with_local_instances(d.local_instances().clone());
                     let mut g2 =
                         g.map_inner(|l| l.map_inner(|s| s.map_inner(|meta| meta.rebind(&ctx))));
-                    let target = crate::tactic::meta::tactic::util::exports::get_type(
+                    let target = crate::meta::tactic_util::get_type(
                         g2.inner_mut().inner_mut().inner_mut(),
-                        mv.clone(),
+                        &mv,
                     )?;
                     crate::sym::d_simp::d_simp_m::entry_d_simp_m_run(
                         g2.inner_mut().inner_mut(),

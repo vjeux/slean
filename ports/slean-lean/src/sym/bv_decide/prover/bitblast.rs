@@ -45,7 +45,10 @@ names! {
 }
 
 /// `mkAuxDecl name value type` in `CoreM`.
-fn mk_aux_decl_core(
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl", lends = [0], boxed
+)]
+pub fn mk_aux_decl_core(
     c: &mut lean_types::monad::CoreM<'_>,
     name: &Name,
     value: Expr,
@@ -85,23 +88,12 @@ fn mk_aux_decl_core(
     )
 }
 
-/// `mkAuxDecl name value type`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof.mkAuxDecl",
-    boxed
-)]
-pub fn entry_mk_aux_decl(
-    c: &mut lean_types::monad::CoreM<'_>,
-    name: Name,
-    value: Expr,
-    ty: Expr,
-) -> Res<()> {
-    mk_aux_decl_core(c, &name, value, ty)
-}
-
 /// `LratCert.toReflectionProof cert ctx reflectionResult` (private): the expression and the
 /// certificate as auxiliary definitions, and `unsat_of_verifyBVExpr_eq_true` over the native
 /// evaluation of `verifyBVExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof", lends = [0, 1, 2], boxed
+)]
 pub fn to_reflection_proof(
     m: &mut MetaM<'_>,
     cert: &LString,
@@ -187,6 +179,7 @@ pub fn to_reflection_proof(
 
 /// `lratChecker ctx goal reflectionResult`: the goal closed by the certificate at the context's
 /// LRAT path.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratChecker", lends = [0, 1, 2], boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn lrat_checker(
     m: &mut LemmaM<'_>,
     ctx: &TacticContext,
@@ -212,10 +205,10 @@ pub fn lrat_checker(
                 trim,
             )?;
             let proof = to_reflection_proof(m.meta_m_mut(), &cert, ctx, rr)?;
-            let prove_false = crate::sym::bv_decide::reflect::reify::entry_prove_false(
+            let prove_false = crate::sym::bv_decide::reflect::reify::prove_false(
                 m.inner_mut(),
-                rr.sat_expr().clone(),
-                proof,
+                &rr.sat_expr(),
+                &proof,
             )?;
             crate::meta::imports::mvar_id_assign(m.meta_m_mut(), goal.clone(), prove_false)?;
             Ok(Except::ok(lean_obj::Obj::boxed(0)))
@@ -223,38 +216,6 @@ pub fn lrat_checker(
         true,
         "",
     )
-}
-
-// ----- C entries (the compiled signatures' argument forms)
-
-/// `LratCert.toReflectionProof cert ctx reflectionResult`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Bitblast.0.Lean.Meta.Tactic.BVDecide.LratCert.toReflectionProof",
-    boxed
-)]
-pub fn entry_to_reflection_proof(
-    m: &mut MetaM<'_>,
-    cert: LString,
-    ctx: TacticContext,
-    rr: ReflectionResult,
-) -> Res<Expr> {
-    to_reflection_proof(m, &cert, &ctx, &rr)
-}
-
-/// `lratChecker ctx goal reflectionResult`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratChecker", boxed, red_arg(x0, x1, x2, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
-pub fn entry_lrat_checker(
-    m: &mut LemmaM<'_>,
-    ctx: TacticContext,
-    goal: lean_types::lean::expr::MVarId,
-    rr: ReflectionResult,
-) -> Res<
-    lean_types::init::prelude::Except<
-        lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
-        lean_obj::Obj,
-    >,
-> {
-    lrat_checker(m, &ctx, &goal, &rr)
 }
 
 // ----- `lratBitblaster`: bitblast, CNF, the external solver, then the proof or the
@@ -300,6 +261,7 @@ fn flat_dimacs(aig: &impl slean_sat::aig::Nodes, out: slean_sat::aig::Fanin) -> 
 ///
 /// The AIG and the CNF are slean-sat's (spec 028 FR9), node for node and clause for clause Std's. Lean's
 /// own AIG is built only to be drawn (`graphviz`).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratBitblaster", lends = [0, 1, 2], boxed)]
 pub fn lrat_bitblaster(
     m: &mut LemmaM<'_>,
     ctx: &TacticContext,
@@ -393,10 +355,10 @@ pub fn lrat_bitblaster(
                         of_str("SAT solver found a proof.")
                     })?;
                     let proof = to_reflection_proof(m.meta_m_mut(), cert, ctx, rr)?;
-                    let prove_false = crate::sym::bv_decide::reflect::reify::entry_prove_false(
+                    let prove_false = crate::sym::bv_decide::reflect::reify::prove_false(
                         m.inner_mut(),
-                        rr.sat_expr().clone(),
-                        proof,
+                        &rr.sat_expr(),
+                        &proof,
                     )?;
                     crate::meta::imports::mvar_id_assign(
                         m.meta_m_mut(),
@@ -452,20 +414,4 @@ fn lift_io_lemma<T>(
         let s = slean_init::system::init::system::io_error::to_string(e);
         Exception::error(m.meta_m_mut().inner_mut().ref_(), of_text(s.as_str()))
     })
-}
-
-/// `lratBitblaster ctx goal reflectionResult`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratBitblaster", boxed)]
-pub fn entry_lrat_bitblaster(
-    m: &mut LemmaM<'_>,
-    ctx: TacticContext,
-    goal: lean_types::lean::expr::MVarId,
-    rr: ReflectionResult,
-) -> Res<
-    lean_types::init::prelude::Except<
-        lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample,
-        lean_obj::Obj,
-    >,
-> {
-    lrat_bitblaster(m, &ctx, &goal, &rr)
 }

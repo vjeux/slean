@@ -953,7 +953,7 @@ fn forall_or_go(d: &mut SimpM<'_>, xs: Vec<Expr>, e: &Expr) -> Res<Option<(Expr,
         };
         let hcongr = crate::sym::simp::forall::mk_forall_congr_for(meta(d), &xs)?;
         let lam = |d: &mut SimpM<'_>, b: Expr| {
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 meta(d),
                 &xs,
                 b,
@@ -1062,7 +1062,7 @@ pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
                 Expr::sort(Level::zero()),
                 info,
             );
-            if crate::meta::meta_basic::exports::is_expr_def_eq(meta(d), ty, expected)? {
+            if crate::meta::meta_basic::is_expr_def_eq(meta(d), ty, expected)? {
                 let t = get_true_expr(sym(d))?;
                 return Ok(step_done(
                     t,

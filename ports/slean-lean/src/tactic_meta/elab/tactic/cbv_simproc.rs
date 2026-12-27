@@ -74,7 +74,7 @@ pub fn mk_simproc_pattern_from_expr(
     e: Expr,
 ) -> Res<lean_types::lean::meta::sym::pattern::Pattern> {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
-    let result = crate::meta::abstract_mvars::exports::abstract_mvars(m, e, true)?;
+    let result = crate::meta::abstract_mvars::abstract_mvars(m, e, true)?;
     let forall_expr = crate::meta::imports::lambda_telescope_imp(
         m,
         result.expr().clone(),
@@ -85,7 +85,7 @@ pub fn mk_simproc_pattern_from_expr(
         None,
         false,
         |m, args, body| {
-            crate::meta::binding::exports::mk_forall_fvars(
+            crate::meta::binding::mk_forall_fvars(
                 m,
                 &LArray::from_vec(args.to_vec()),
                 body,

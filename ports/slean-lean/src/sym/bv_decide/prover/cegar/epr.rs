@@ -1000,6 +1000,7 @@ pub fn throw_error_check_epr(m: &mut lean_types::monad::MetaM<'_>, msg: MessageD
 
 /// `Cegar.checkEpr cex`: with `epr` on, the quantified facts checked against the model (MBQI)
 /// and the instances it finds queued as new, already normalized, hypotheses; whether any was.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkEpr", lends = [0], boxed)]
 pub fn check_epr(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
     crate::core::rt::trace::with_trace_node(
         d,
@@ -1061,12 +1062,6 @@ pub fn check_epr(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         true,
         "",
     )
-}
-
-/// `Cegar.checkEpr cex`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkEpr", boxed)]
-pub fn entry_check_epr(d: &mut CegarM<'_>, cex: CounterExample) -> Res<bool> {
-    check_epr(d, &cex)
 }
 
 /// The closed constants of the compiled module: `Std.Sat.AIG.empty` at `BVBit`, as

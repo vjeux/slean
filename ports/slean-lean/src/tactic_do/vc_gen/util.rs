@@ -83,6 +83,7 @@ pub fn synth_instance_opt_q(
 
 /// `goal.replaceTargetDefEqFast targetNew`: `goal` assigned a fresh synthetic opaque goal for the
 /// definitionally equal `targetNew`.
+#[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEqFast", lends = [0, 1], boxed)]
 pub fn replace_target_def_eq_fast(
     m: &mut MetaM<'_>,
     goal: &MVarId,
@@ -104,6 +105,7 @@ pub fn replace_target_def_eq_fast(
 }
 
 /// `rule.shareCommon`: the rule's pattern internalized into the `SymM` share table.
+#[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.shareCommon", lends = [0], boxed)]
 pub fn backward_rule_share_common(
     s: &mut SymM<'_>,
     rule: &BackwardRule,
@@ -139,7 +141,7 @@ pub fn backward_rule_apply_checked(
         return Ok(r);
     }
     let original_type = get_type(meta_v(v), goal)?;
-    let normalized = crate::sym::sym_m::entry_unfold_reducible(meta_v(v), original_type.clone())?;
+    let normalized = crate::sym::sym_m::unfold_reducible(meta_v(v), original_type.clone())?;
     if calls::expr_eqv(&normalized, &original_type) {
         return Ok(r);
     }
@@ -184,6 +186,7 @@ pub fn backward_rule_apply_checked(
 }
 
 /// `isProgramName n`: whether `n` stays accessible in a verification condition.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.isProgramName", boxed)]
 pub fn is_program_name(n: &Name) -> bool {
     !has_macro_scopes(n) && !crate::data::data::name::is_implementation_detail(n)
 }
@@ -237,10 +240,7 @@ pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: &MVarId, n: usize) -> MetaRes
         let mut names = Vec::with_capacity(binder_names.len());
         for nm in binder_names {
             names.push(
-                crate::tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
-                    meta_v(v),
-                    nm,
-                )?,
+                crate::meta::meta_tactic::intro::mk_fresh_binder_name_for_tactic(meta_v(v), nm)?,
             );
         }
         let r = crate::sym::intro::intros(sym_v(v), goal.clone(), &LArray::from_vec(names), true)?;
@@ -290,6 +290,7 @@ pub fn instantiate_binder_domains(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResu
 
 /// `introsHygienic goal`: the leading binders introduced inaccessibly, their domains instantiated
 /// first.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsHygienic", lends = [0], boxed)]
 pub fn intros_hygienic(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
     let goal = instantiate_binder_domains(v, goal)?;
     let ty = get_type(meta_v(v), &goal)?;
@@ -525,23 +526,6 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEqFast", boxed)]
-    pub fn replace_target_def_eq_fast(
-        m: &mut MetaM<'_>,
-        goal: MVarId,
-        target_new: Expr,
-    ) -> MetaResult<MVarId> {
-        super::replace_target_def_eq_fast(m, &goal, &target_new)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Sym.BackwardRule.shareCommon", boxed)]
-    pub fn backward_rule_share_common(
-        s: &mut SymM<'_>,
-        rule: BackwardRule,
-    ) -> MetaResult<BackwardRule> {
-        super::backward_rule_share_common(s, &rule)
-    }
-
     #[lean_obj::lean_export(
         "Lean.Elab.Tactic.VCGen.Lean.Meta.Sym.BackwardRule.applyChecked",
         boxed
@@ -556,11 +540,6 @@ pub mod exports {
         super::backward_rule_apply_checked(v, &rule, &goal, rule_desc_q.get().cloned())
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.isProgramName", boxed)]
-    pub fn is_program_name(n: &Name) -> bool {
-        super::is_program_name(n)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.numBindersToIntro", boxed)]
     pub fn num_binders_to_intro(e: &Expr) -> Nat {
         Nat::small(super::num_binders_to_intro(e))
@@ -569,11 +548,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsHygienicN", boxed)]
     pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: MVarId, n: Nat) -> MetaResult<MVarId> {
         super::intros_hygienic_n(v, &goal, n.to_small().unwrap_or(usize::MAX))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsHygienic", boxed)]
-    pub fn intros_hygienic(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
-        super::intros_hygienic(v, &goal)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsExcessArgs", boxed)]

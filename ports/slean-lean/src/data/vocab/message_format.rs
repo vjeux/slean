@@ -220,10 +220,12 @@ fn m_bang(pieces: Vec<Piece>) -> MessageData {
     it.fold(first, MessageData::compose)
 }
 fn lit(s: &str) -> MessageData {
-    crate::data::vocab::message::message_of_format(text(s))
+    crate::data::vocab::message::of_format(text(s))
 }
-fn indent_expr(e: &Expr) -> MessageData {
-    let line = crate::data::vocab::message::message_of_format(Format::line());
+/// `indentExpr e`.
+#[lean_obj::lean_export("Lean.indentExpr", lends = [0])]
+pub fn indent_expr(e: &Expr) -> MessageData {
+    let line = crate::data::vocab::message::of_format(Format::line());
     MessageData::nest(
         Nat::small(2),
         MessageData::compose(
@@ -233,7 +235,8 @@ fn indent_expr(e: &Expr) -> MessageData {
     )
 }
 /// `Kernel.Exception.mkCtx env lctx opts msg`.
-fn mk_ctx(
+#[lean_obj::lean_export("_private.Lean.Message.0.Lean.Kernel.Exception.mkCtx", lends = [0, 2])]
+pub fn mk_ctx(
     env: &KernelEnvironment,
     lctx: LocalContext,
     opts: &Options,
@@ -557,7 +560,7 @@ pub mod lazy_lambdas {
                 lean_types::init::prelude::TSyntax::from_obj(stx.into_obj()),
             ),
         };
-        dynamic_of(tn, crate::data::vocab::message::message_of_format(fmt))
+        dynamic_of(tn, crate::data::vocab::message::of_format(fmt))
     }
 
     /// `ofExpr._lam_1`: the expression's debug string, or pretty printed with infos in context.
@@ -585,7 +588,7 @@ pub mod lazy_lambdas {
             None => crate::data::vocab::level_pp::format_entries::level_format(l, true, names),
             Some(c) => crate::env::pp_ext::pp_level(c.clone(), l),
         };
-        dynamic_of(tn, crate::data::vocab::message::message_of_format(fmt))
+        dynamic_of(tn, crate::data::vocab::message::of_format(fmt))
     }
 
     /// `ofConstName._lam_1`: the name, or pretty printed with infos in context (with
@@ -763,18 +766,13 @@ pub fn string_to_message_data_port(s: LString) -> MessageData {
     let lines: lean_types::List<MessageData> = lean_types::List::from_vec(
         s.as_str()
             .split('\n')
-            .map(|l| crate::data::vocab::message::message_of_format(text(l)))
+            .map(|l| crate::data::vocab::message::of_format(text(l)))
             .collect(),
     );
     crate::data::vocab::message::message_join_sep(
         lines,
-        crate::data::vocab::message::message_of_format(Format::line()),
+        crate::data::vocab::message::of_format(Format::line()),
     )
-}
-/// `indentExpr e`.
-#[lean_obj::lean_export("Lean.indentExpr")]
-pub fn indent_expr_port(e: Expr) -> MessageData {
-    indent_expr(&e)
 }
 /// `aquote msg`: `「msg」`.
 #[lean_obj::lean_export("Lean.aquote")]
@@ -788,18 +786,8 @@ pub fn to_message_list(msgs: lean_obj::LArray<MessageData>) -> MessageData {
         lean_types::List::from_vec(msgs.iter().cloned().collect()),
         crate::data::vocab::message_format::string_to_message_data_port(LString::new("\n\n")),
     );
-    let line = crate::data::vocab::message::message_of_format(Format::line());
+    let line = crate::data::vocab::message::of_format(Format::line());
     MessageData::nest(Nat::small(2), MessageData::compose(line, joined))
-}
-/// `Kernel.Exception.mkCtx env lctx opts msg`.
-#[lean_obj::lean_export("_private.Lean.Message.0.Lean.Kernel.Exception.mkCtx")]
-pub fn kernel_exception_mk_ctx(
-    env: KernelEnvironment,
-    lctx: LocalContext,
-    opts: Options,
-    msg: MessageData,
-) -> MessageData {
-    mk_ctx(&env, lctx, &opts, msg)
 }
 
 /// `pp.fullNames`, built once.

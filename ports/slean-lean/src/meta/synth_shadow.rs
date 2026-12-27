@@ -271,9 +271,7 @@ pub(super) fn undeclared(
     let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
     let mctx = chk.ctx.dec.mctx.clone()?;
     chk.ctx.undeclared_met += 1;
-    Some(crate::data::vocab::metavar_context::mctx_get_decl(
-        &mctx, id,
-    ))
+    Some(crate::data::vocab::metavar_context::get_decl(&mctx, &id))
 }
 
 impl SynthHost for MetaCtx<'_> {

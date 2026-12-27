@@ -76,7 +76,7 @@ pub fn mvar_id_assign_false_proof(
 ) -> Res<()> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        let target = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type(m, &mvar_id)?;
         if expr_is_false(&target) {
             let hint = crate::grind::meta_calls::mk_expected_prop_hint(
                 false_proof,
@@ -304,10 +304,9 @@ pub fn goal_mk_aux_mvar(
     let mvar_id = goal.mvar_id().clone();
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        let tag = crate::meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
-        let ty = crate::meta::tactic_util::exports::get_type(m, mvar_id)?;
-        let mv =
-            crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)?;
+        let tag = crate::meta::tactic_util::get_tag(m, &mvar_id)?;
+        let ty = crate::meta::tactic_util::get_type(m, &mvar_id)?;
+        let mv = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)?;
         Ok(crate::data::vocab::expr::mvar_id_bang(&mv))
     })
 }

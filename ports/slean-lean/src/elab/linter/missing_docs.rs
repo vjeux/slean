@@ -79,13 +79,14 @@ fn is_none(stx: &Syntax) -> bool {
 
 fn text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(LString::new(s)))
 }
 
 // ---------------------------------------------------------------------------------------------
 // Options, handlers
 
 /// `getLinterMissingDocs o`: `linter.missingDocs` (default `false`).
+#[lean_obj::lean_export("Lean.Linter.getLinterMissingDocs", boxed)]
 pub fn get_linter_missing_docs(o: &LinterOptions) -> bool {
     crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::linter::missing_docs::LINTER_MISSING_DOCS.get(),
@@ -94,6 +95,7 @@ pub fn get_linter_missing_docs(o: &LinterOptions) -> bool {
 }
 
 /// `SimpleHandler.toHandler h enabled stx`: `h stx` when the linter is enabled.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.SimpleHandler.toHandler", boxed)]
 pub fn simple_handler_to_handler(
     m: &mut CommandM<'_>,
     h: Obj,
@@ -109,6 +111,7 @@ pub fn simple_handler_to_handler(
 }
 
 /// `addBuiltinHandler key h`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.addBuiltinHandler", io, boxed)]
 pub fn add_builtin_handler(
     key: Name,
     h: Obj,
@@ -220,6 +223,7 @@ pub fn is_empty_doc_string(m: &mut CommandM<'_>, doc_opt: &Syntax) -> R<bool> {
 }
 
 /// `isMissingDoc docOpt`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.isMissingDoc", boxed)]
 pub fn is_missing_doc(m: &mut CommandM<'_>, doc_opt: &Syntax) -> R<bool> {
     let empty = is_empty_doc_string(m, doc_opt)?;
     Ok(is_none(doc_opt) || empty)
@@ -234,6 +238,7 @@ fn attr_instances(attrs: &Syntax) -> Vec<Syntax> {
 }
 
 /// `hasInheritDoc attrs`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.hasInheritDoc", boxed)]
 pub fn has_inherit_doc(attrs: &Syntax) -> bool {
     let simple = name(&["Lean", "Parser", "Attr", "simple"]);
     let inherit = name(&["inherit_doc"]);
@@ -246,6 +251,7 @@ pub fn has_inherit_doc(attrs: &Syntax) -> bool {
 }
 
 /// `hasTacticAlt attrs`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.hasTacticAlt", boxed)]
 pub fn has_tactic_alt(attrs: &Syntax) -> bool {
     let tactic_alt = name(&["Lean", "Parser", "Attr", "tactic_alt"]);
     attr_instances(attrs)
@@ -281,11 +287,13 @@ pub fn decl_modifiers_doc_status(m: &mut CommandM<'_>, mods: &Syntax) -> R<Optio
 }
 
 /// `declModifiersPubNoDoc mods`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.declModifiersPubNoDoc", boxed)]
 pub fn decl_modifiers_pub_no_doc(m: &mut CommandM<'_>, mods: &Syntax) -> R<bool> {
     Ok(decl_modifiers_doc_status(m, mods)?.is_some())
 }
 
 /// `lintDeclHead k id isEmpty`.
+#[lean_obj::lean_export("Lean.Linter.MissingDocs.lintDeclHead", boxed)]
 pub fn lint_decl_head(m: &mut CommandM<'_>, k: &Name, id: Syntax, is_empty: bool) -> R<()> {
     let what = [
         ("abbrev", "public abbrev"),
@@ -574,29 +582,6 @@ pub mod entries {
         s.as_str()
     }
 
-    /// `getLinterMissingDocs`.
-    #[lean_obj::lean_export("Lean.Linter.getLinterMissingDocs", boxed)]
-    pub fn get_linter_missing_docs(o: &LinterOptions) -> bool {
-        super::get_linter_missing_docs(o)
-    }
-    /// `MissingDocs.SimpleHandler.toHandler`.
-    #[lean_obj::lean_export("Lean.Linter.MissingDocs.SimpleHandler.toHandler", boxed)]
-    pub fn simple_handler_to_handler(
-        m: &mut CommandM<'_>,
-        h: Obj,
-        enabled: bool,
-        stx: Syntax,
-    ) -> R<()> {
-        super::simple_handler_to_handler(m, h, enabled, stx)
-    }
-    /// `MissingDocs.addBuiltinHandler`.
-    #[lean_obj::lean_export("Lean.Linter.MissingDocs.addBuiltinHandler", io, boxed)]
-    pub fn add_builtin_handler(
-        key: Name,
-        h: Obj,
-    ) -> Result<(), lean_types::init::system::io_error::Error> {
-        super::add_builtin_handler(key, h)
-    }
     /// `MissingDocs.lint`.
     #[lean_obj::lean_export("Lean.Linter.MissingDocs.lint", boxed)]
     pub fn lint(m: &mut CommandM<'_>, stx: Syntax, msg: LString) -> R<()> {
@@ -642,21 +627,6 @@ pub mod entries {
     ) -> R<()> {
         super::lint_field(m, parent, stx, string(&msg))
     }
-    /// `MissingDocs.isMissingDoc`.
-    #[lean_obj::lean_export("Lean.Linter.MissingDocs.isMissingDoc", boxed)]
-    pub fn is_missing_doc(m: &mut CommandM<'_>, doc_opt: &Syntax) -> R<bool> {
-        super::is_missing_doc(m, doc_opt)
-    }
-    /// `MissingDocs.hasInheritDoc`.
-    #[lean_obj::lean_export("Lean.Linter.MissingDocs.hasInheritDoc", boxed)]
-    pub fn has_inherit_doc(attrs: &Syntax) -> bool {
-        super::has_inherit_doc(attrs)
-    }
-    /// `MissingDocs.hasTacticAlt`.
-    #[lean_obj::lean_export("Lean.Linter.MissingDocs.hasTacticAlt", boxed)]
-    pub fn has_tactic_alt(attrs: &Syntax) -> bool {
-        super::has_tactic_alt(attrs)
-    }
     /// `MissingDocs.declModifiersDocStatus`.
     #[lean_obj::lean_export("Lean.Linter.MissingDocs.declModifiersDocStatus", boxed)]
     pub fn decl_modifiers_doc_status(
@@ -668,16 +638,6 @@ pub mod entries {
             Some(b) => lean_types::Option::some(lean_types::Boxed::new(b)),
             None => lean_types::Option::none(),
         })
-    }
-    /// `MissingDocs.declModifiersPubNoDoc`.
-    #[lean_obj::lean_export("Lean.Linter.MissingDocs.declModifiersPubNoDoc", boxed)]
-    pub fn decl_modifiers_pub_no_doc(m: &mut CommandM<'_>, mods: &Syntax) -> R<bool> {
-        super::decl_modifiers_pub_no_doc(m, mods)
-    }
-    /// `MissingDocs.lintDeclHead`.
-    #[lean_obj::lean_export("Lean.Linter.MissingDocs.lintDeclHead", boxed)]
-    pub fn lint_decl_head(m: &mut CommandM<'_>, k: &Name, id: Syntax, is_empty: bool) -> R<()> {
-        super::lint_decl_head(m, k, id, is_empty)
     }
     /// `MissingDocs.checkDecl`.
     #[lean_obj::builtin_registrar(

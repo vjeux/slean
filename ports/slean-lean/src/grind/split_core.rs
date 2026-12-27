@@ -100,7 +100,7 @@ fn get_false_proof_go(m: &mut GrindM<'_>, mvar_id: &MVarId, proof: Expr) -> Res<
     use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
     let mut proof = proof;
     loop {
-        proof = crate::data::vocab::expr2::head_beta(proof);
+        proof = crate::data::vocab::expr2::head_beta(&proof);
         let (f, args) = crate::meta::expr_match::safe::spine(&proof);
         if let ExprView::Mvar { mvar_id: mv } = f.view() {
             if let Some(val) = grind_meta(m).get_expr_mvar_assignment(mv) {
@@ -259,7 +259,7 @@ fn split_core_body(
             crate::grind::split::cases_with_trace(g, mvar_id.clone(), em)?
         } else if {
             let env = crate::core::rt::core_m::CoreOps::env(crate::grind::handles::core(g));
-            crate::meta_match::match_::matcher_info::exports::is_matcher_app_core(env, &c_expr)
+            crate::meta_match::match_::matcher_info::is_matcher_app_core(&env, &c_expr)
         } {
             lean_types::List::from_vec(crate::grind::cases_match::cases_match(
                 meta(g),
@@ -413,12 +413,12 @@ fn split_core_body(
         }
     }
     let decls = crate::grind::hoist::get_hoisted_decls(m, &goal)?;
-    let aux_ty = crate::meta::tactic_util::exports::get_type(grind_meta(m), mvar_id.clone())?;
+    let aux_ty = crate::meta::tactic_util::get_type(grind_meta(m), &mvar_id)?;
     let proof = with_goal_context(m, &goal, |m| {
         crate::grind::hoist::mk_hoisted_decls(m, &decls, Expr::mvar(mvar_id.clone()), aux_ty)
     })?;
     let gid = goal.mvar_id().clone();
-    let ty = crate::meta::tactic_util::exports::get_type(grind_meta(m), gid.clone())?;
+    let ty = crate::meta::tactic_util::get_type(grind_meta(m), &gid)?;
     let v = if crate::data::vocab::expr2::is_false(ty) {
         // The marker assists `getFalseExpr?`.
         crate::grind::meta_calls::mk_expected_prop_hint(
@@ -477,6 +477,7 @@ pub fn entry_split_core(
 /// `Action.splitNext stopAtFirstFailure compress goal kna kp`: the next case split selected and
 /// performed, each subgoal's new hypotheses introduced and its queued facts asserted
 /// (`splitCore … >> intros genNew >> assertAll`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.splitNext", lends = [4], boxed)]
 pub fn split_next(
     m: &mut GrindM<'_>,
     stop_at_first_failure: bool,
@@ -542,17 +543,4 @@ pub fn split_next(
         goal,
         after_split,
     )
-}
-
-/// `Action.splitNext`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.splitNext", boxed)]
-pub fn entry_split_next(
-    m: &mut GrindM<'_>,
-    stop_at_first_failure: bool,
-    compress: bool,
-    goal: Goal,
-    kna: Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
-    split_next(m, stop_at_first_failure, compress, goal, kna, &kp)
 }

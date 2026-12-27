@@ -62,6 +62,7 @@ pub(crate) fn empty_lemma_state() -> LemmaState {
 
 /// `reflectBV g`: the conjunction of the hypotheses' reflections (with their lemmas), and the
 /// hypotheses outside the fragment.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reflectBV", lends = [0], boxed)]
 pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
     with_mvar_context(m, g, |m| {
         let hyps: Vec<Hyp> = m.ctx().hypotheses().iter().cloned().collect();
@@ -93,18 +94,12 @@ pub fn reflect_bv(m: &mut ReifyM<'_>, g: &MVarId) -> Res<ReflectionResult> {
         };
         let mut sat = first.clone();
         for s in rest {
-            sat = crate::sym::bv_decide::reflect::reify::entry_sat_and(m, sat, s.clone())?;
+            sat = crate::sym::bv_decide::reflect::reify::sat_and(m, &sat, &s)?;
         }
         let shared = Value::from_obj(share_common_pure(sat.bv_expr().clone().into_obj()));
         let sat = sat.with_bv_expr(shared);
         Ok(ReflectionResult::mk(sat, unused))
     })
-}
-
-/// `reflectBV g`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reflectBV", boxed)]
-pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> {
-    reflect_bv(m, &g)
 }
 
 // ----- `UnsatProver.map` and `closeWithBVReflection`.

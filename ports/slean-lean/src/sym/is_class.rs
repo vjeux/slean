@@ -28,7 +28,7 @@ fn conclusion_head(e: &Expr) -> Expr {
 /// `isClassHead? env head`.
 fn is_class_head(env: LeanEnvironment, head: &Expr) -> LOption<Name> {
     match head.view() {
-        ExprView::Const { decl_name, .. } if crate::env::class::is_class(env, decl_name) => {
+        ExprView::Const { decl_name, .. } if crate::env::class::is_class(&env, decl_name) => {
             LOption::some(decl_name.clone())
         }
         _ => LOption::none(),
@@ -37,6 +37,7 @@ fn is_class_head(env: LeanEnvironment, head: &Expr) -> LOption<Name> {
 
 /// `isClass? type`: the class at the head of the conclusion of `type`, instantiating `type`'s
 /// metavariables only when that head is an assigned (or delayed-assigned) one.
+#[lean_obj::lean_export("Lean.Meta.Sym.isClass?", lends = [0], boxed)]
 pub fn is_class_m(
     m: &mut lean_types::monad::MetaM<'_>,
     ty: &Expr,
@@ -60,13 +61,4 @@ pub fn is_class_m(
         let env = m.inner().env();
         Ok(is_class_head(env, &head))
     }
-}
-
-/// The export of `isClass? type`.
-#[lean_obj::lean_export("Lean.Meta.Sym.isClass?", boxed)]
-pub fn entry_is_class_m(
-    m: &mut lean_types::monad::MetaM<'_>,
-    ty: Expr,
-) -> Result<LOption<Name>, lean_types::lean::exception::Exception> {
-    is_class_m(m, &ty)
 }

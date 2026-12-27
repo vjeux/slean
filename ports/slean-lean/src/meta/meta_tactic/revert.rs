@@ -148,6 +148,7 @@ pub fn revert_from(
 }
 
 /// `mvarId.revertAll`: reverts every free variable (auxiliary declarations are cleared).
+#[lean_obj::lean_export("Lean.MVarId.revertAll", lends = [0], boxed)]
 pub fn revert_all(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REVERT_ALL.get())?;
@@ -190,10 +191,5 @@ pub mod exports {
             preserve_order,
             clear_aux_decls_instead_of_revert,
         )?))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.revertAll", boxed)]
-    pub fn revert_all(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::revert_all(m, &mvar_id)
     }
 }

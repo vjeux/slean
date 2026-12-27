@@ -71,7 +71,9 @@ fn get_ulift_down_level(e: &Expr) -> Option<Level> {
 }
 
 /// `getSPredGoalHypsAndTarget.toAssertion lvl prop`.
-fn to_assertion(lvl: &Level, prop: &Expr) -> Expr {
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.getSPredGoalHypsAndTarget.toAssertion", lends = [0, 1])]
+pub fn to_assertion(lvl: &Level, prop: &Expr) -> Expr {
     if is_app_of_arity(prop, ULIFT_DOWN.get(), 2) {
         get_app_args(prop)[1].clone()
     } else {
@@ -125,6 +127,9 @@ fn get_rev_arg(e: &Expr, i: usize) -> Expr {
 
 /// `classifyInvariantUse assertion inv`: whether `assertion` is a use `?inv.2.2…1 payload args`
 /// of the invariant, and its parts.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.classifyInvariantUse", lends = [1], boxed
+    )]
 pub fn classify_invariant_use(assertion: &Expr, inv: &MVarId) -> ClassifyInvariantUseResult {
     // Looking through metadata here is important because of the name hints the proof mode leaves
     // behind
@@ -304,7 +309,7 @@ pub fn collect_fvars_to_revert(
         .map(|id| Expr::fvar(id.clone()))
         .collect();
     loop {
-        let new = crate::meta::binding::exports::collect_forward_deps(
+        let new = crate::meta::binding::collect_forward_deps(
             m,
             LArray::from_vec(xs.clone()),
             false,
@@ -550,6 +555,8 @@ pub fn collect_invariant_hints(
 }
 
 /// `SPredNil.mkAnd lvl lhs rhs`.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SPredNil.mkAnd", lends = [0, 1, 2])]
 pub fn spred_nil_mk_and(lvl: &Level, lhs: &Expr, rhs: &Expr) -> Expr {
     mk_app_n(
         mk_const1(SPRED_AND.get(), lvl),
@@ -558,6 +565,8 @@ pub fn spred_nil_mk_and(lvl: &Level, lhs: &Expr, rhs: &Expr) -> Expr {
 }
 
 /// `SPredNil.mkOr lvl lhs rhs`.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SPredNil.mkOr", lends = [0, 1, 2])]
 pub fn spred_nil_mk_or(lvl: &Level, lhs: &Expr, rhs: &Expr) -> Expr {
     mk_app_n(
         mk_const1(SPRED_OR.get(), lvl),
@@ -566,11 +575,16 @@ pub fn spred_nil_mk_or(lvl: &Level, lhs: &Expr, rhs: &Expr) -> Expr {
 }
 
 /// `SuccessPoint.clause p`.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SuccessPoint.clause", lends = [0])]
 pub fn success_point_clause(p: &SuccessPoint) -> Expr {
     spred_nil_mk_and(p.lvl(), p.cursor_pred(), p.let_muts_pred())
 }
 
 /// `duplicateMVar m`: a fresh metavariable with `m`'s declaration.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.duplicateMVar", lends = [0], boxed
+    )]
 pub fn duplicate_mvar(m: &mut MetaM<'_>, mv: &MVarId) -> MetaResult<MVarId> {
     let d = m.get_mvar_decl(mv)?;
     let e = crate::meta::meta_basic::exports::mk_fresh_expr_mvar_at(
@@ -587,6 +601,8 @@ pub fn duplicate_mvar(m: &mut MetaM<'_>, mv: &MVarId) -> MetaResult<MVarId> {
 
 /// `tryHoistPure e`: an `SPred` built from pure assertions with `∧`, `∨`, `∀` and `let` turned
 /// into one pure assertion.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.tryHoistPure", lends = [0])]
 pub fn try_hoist_pure(e: &Expr) -> Expr {
     match try_hoist_pure_go(e) {
         None => e.clone(),
@@ -785,7 +801,7 @@ pub fn post_cond_with_multiple_conditions(
 
 /// `Lean.PrettyPrinter.delab e` (no per-position options).
 fn delab(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Syntax> {
-    let t = crate::pp::delab_basic::entries7::delab_at_meta(
+    let t = crate::pp::delab_basic::delab_meta(
         m,
         e,
         lean_obj::Value::from_obj(lean_obj::Obj::boxed(1)),
@@ -1022,7 +1038,7 @@ pub fn suggest_invariant(
                             let some = crate::meta::app_builder::mk_some(m, rho.clone(), r.clone())?;
                             let p2 = crate::meta::app_builder::mk_app_m(m, NAME_PROD_MK_SI.get(), &[some, let_muts.clone()])?;
                             let on_return = crate::tactic_do::util::beta(on_return.clone(), &[p2]);
-                            let simp_thms = crate::simp::attr::exports::get_simp_theorems(m.inner_mut())?;
+                            let simp_thms = crate::simp::attr::get_simp_theorems(m.inner_mut())?;
                             let congr = crate::simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
                             let ctx = crate::simp::types::exports::mk_context(
                                 m,
@@ -1157,13 +1173,6 @@ pub mod exports {
         LOption::from_option(super::get_ulift_down_level(e))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.getSPredGoalHypsAndTarget.toAssertion"
-    )]
-    pub fn to_assertion(lvl: Level, prop: Expr) -> Expr {
-        super::to_assertion(&lvl, &prop)
-    }
-
     #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.getSPredGoalHypsAndTarget", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
     pub fn get_spred_goal_hyps_and_target(
         m: &mut MetaM<'_>,
@@ -1173,14 +1182,6 @@ pub mod exports {
             super::get_spred_goal_hyps_and_target(m, &ty)?
                 .map(|(l, h, t)| Prod::new(l, Prod::new(h, t))),
         ))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.classifyInvariantUse",
-        boxed
-    )]
-    pub fn classify_invariant_use(assertion: &Expr, inv: MVarId) -> ClassifyInvariantUseResult {
-        super::classify_invariant_use(assertion, &inv)
     }
 
     #[lean_obj::lean_export(
@@ -1197,35 +1198,6 @@ pub mod exports {
         Ok(LOption::from_option(
             super::has_early_return(m, &vcs, &inv, let_muts_ty)?.map(|(a, b)| Prod::new(a, b)),
         ))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SPredNil.mkAnd"
-    )]
-    pub fn spred_nil_mk_and(lvl: Level, lhs: Expr, rhs: Expr) -> Expr {
-        super::spred_nil_mk_and(&lvl, &lhs, &rhs)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SPredNil.mkOr"
-    )]
-    pub fn spred_nil_mk_or(lvl: Level, lhs: Expr, rhs: Expr) -> Expr {
-        super::spred_nil_mk_or(&lvl, &lhs, &rhs)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SuccessPoint.clause"
-    )]
-    pub fn success_point_clause(p: SuccessPoint) -> Expr {
-        super::success_point_clause(&p)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.duplicateMVar",
-        boxed
-    )]
-    pub fn duplicate_mvar(m: &mut MetaM<'_>, mv: MVarId) -> MetaResult<MVarId> {
-        super::duplicate_mvar(m, &mv)
     }
 
     #[lean_obj::lean_export(
@@ -1275,13 +1247,6 @@ pub mod exports {
             super::collect_invariant_hints(m, &vcs, &inv, &xs, &let_muts)?
                 .map(|(a, b, c)| Prod::new(a, Prod::new(b, c))),
         ))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.tryHoistPure"
-    )]
-    pub fn try_hoist_pure(e: Expr) -> Expr {
-        super::try_hoist_pure(&e)
     }
 
     #[lean_obj::lean_export(

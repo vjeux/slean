@@ -342,6 +342,7 @@ names! {
 /// `mkModel goal`: a model of cutsat's constraints (the assignment over the roots of `Int` / `Nat`
 /// type, then the `natCast` and embedding chains in reverse internalization order), finalized and
 /// traced.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkModel", boxed)]
 pub fn mk_model(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -382,18 +383,14 @@ pub fn mk_model(
     Ok(r)
 }
 
-/// `mkModel`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkModel", boxed)]
-pub fn entry_mk_model(
-    m: &mut MetaM<'_>,
-    goal: &Goal,
-) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Rat>>> {
-    mk_model(m, goal)
-}
-
 /// `getCutsatAssignment? goal node` (private): cutsat's assignment of the root `node`'s term
 /// (the solver state read from the goal, `getStateCore`).
-fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment?",
+    io,
+    boxed
+)]
+pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
     use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
     use lean_types::lean::meta::tactic::grind::types::{
         GoalApi, GoalStateApi, SolverExtension, SolverExtensionApi,
@@ -452,14 +449,4 @@ fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, Io
 fn default_error() -> IoError {
     let error = slean_init::lean_globals::init::system::io_error::INST_INHABITED_ERROR.get();
     error.default().clone()
-}
-
-/// `getCutsatAssignment?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.getCutsatAssignment?",
-    io,
-    boxed
-)]
-pub fn entry_get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Result<LOption<Rat>, IoError> {
-    get_cutsat_assignment_q(goal, node)
 }

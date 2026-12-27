@@ -125,6 +125,7 @@ pub fn get_sat_solver(d: &mut CegarM<'_>) -> lean_types::lean::cadical::basic::S
 }
 
 /// `CegarM.CounterExample.ofArray arr`: the counterexample by expression and by atom number.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray", boxed)]
 pub fn counter_example_of_array(
     m: &mut ReifyM<'_>,
     arr: &LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>,
@@ -154,11 +155,16 @@ pub fn counter_example_of_array(
 }
 
 /// `CegarCert.solvedWithPreProcessing`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing",
+    module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic"
+)]
 pub fn solved_with_pre_processing() -> CegarCert {
     CegarCert::mk(LArray::from_vec(Vec::new()), lean_types::Option::none())
 }
 
 /// `CegarCert.ofLratCert cert`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarCert.ofLratCert")]
 pub fn of_lrat_cert(cert: LString) -> CegarCert {
     CegarCert::mk(LArray::from_vec(Vec::new()), lean_types::Option::some(cert))
 }
@@ -275,30 +281,6 @@ pub fn entry_get_sat_solver(d: &mut CegarM<'_>) -> Res<lean_types::lean::cadical
     Ok(get_sat_solver(d))
 }
 
-/// `CegarM.CounterExample.ofArray arr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.CounterExample.ofArray", boxed)]
-pub fn entry_counter_example_of_array(
-    m: &mut ReifyM<'_>,
-    arr: &LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>>,
-) -> Res<CounterExample> {
-    counter_example_of_array(m, arr)
-}
-
-/// `CegarCert.solvedWithPreProcessing`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing",
-    module = "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic"
-)]
-pub fn entry_solved_with_pre_processing() -> CegarCert {
-    solved_with_pre_processing()
-}
-
-/// `CegarCert.ofLratCert cert`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarCert.ofLratCert")]
-pub fn entry_of_lrat_cert(cert: LString) -> CegarCert {
-    of_lrat_cert(cert)
-}
-
 /// `CegarM.createCert cert`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.CegarM.createCert", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_create_cert(d: &mut CegarM<'_>, cert: lean_types::Option<LString>) -> Res<CegarCert> {
@@ -371,9 +353,14 @@ fn empty_caches() -> lean_types::lean::meta::tactic::grind::bv_decide::types::Ca
 }
 
 /// `TheoryState.new` (private): a fresh SAT solver, the rest empty.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new",
+    world,
+    boxed
+)]
 pub fn theory_state_new_rs() -> TheoryState {
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::TheoryStateApi;
-    let solver = crate::sym::cadical::basic::entry_solver_new();
+    let solver = crate::sym::cadical::basic::solver_new();
     TheoryState::mk(
         empty_fun_state(),
         empty_bitvec_state(),
@@ -488,16 +475,6 @@ pub fn cegar_m_run(
     let cctx = Context::mk(goal, rr.unused_hypotheses().clone(), ctx.clone());
     let (r, _) = lean_obj::monad::Layer::run(&cctx, state, l.reborrow(), |c| x(&mut c.reborrow()));
     r
-}
-
-/// `TheoryState.new`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic.0.Lean.Meta.Tactic.BVDecide.CegarM.TheoryState.new",
-    world,
-    boxed
-)]
-pub fn entry_theory_state_new() -> TheoryState {
-    theory_state_new_rs()
 }
 
 /// `CegarM.modifyTheoryState f` for a compiled `f`.

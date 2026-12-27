@@ -41,6 +41,7 @@ fn run_meta<T>(
 }
 
 /// `getOtherDeclBaseType declName us`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclBaseType", lends = [0], boxed)]
 pub fn get_other_decl_base_type(
     m: &mut CoreM<'_>,
     decl_name: &Name,
@@ -67,6 +68,7 @@ pub fn get_other_decl_base_type(
 }
 
 /// `getOtherDeclType declName us`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclType", lends = [0], boxed)]
 pub fn get_other_decl_type(
     m: &mut CompilerM<'_>,
     decl_name: &Name,
@@ -88,30 +90,6 @@ pub fn get_other_decl_type(
             );
             crate::compiler::lcnf::compiler_m::throw_error(m, msg)
         }
-    }
-}
-
-/// Port entries of `Lean.Compiler.LCNF.BaseTypes` and `Lean.Compiler.LCNF.OtherDecl`.
-pub mod entries {
-    use super::*;
-
-    /// `getOtherDeclBaseType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclBaseType", boxed)]
-    pub fn get_other_decl_base_type(
-        m: &mut CoreM<'_>,
-        decl_name: Name,
-        us: lean_types::List<Level>,
-    ) -> Result<Expr, Exception> {
-        super::get_other_decl_base_type(m, &decl_name, us)
-    }
-    /// `getOtherDeclType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclType", boxed)]
-    pub fn get_other_decl_type(
-        m: &mut CompilerM<'_>,
-        decl_name: Name,
-        us: lean_types::List<Level>,
-    ) -> Result<Expr, Exception> {
-        super::get_other_decl_type(m, &decl_name, us)
     }
 }
 

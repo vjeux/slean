@@ -184,7 +184,7 @@ pub fn eval_done(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
 #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalSorry", boxed, red_arg(x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_sorry(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let goal = get_main_goal(t)?;
-    crate::tactic::meta::tactic::util::exports::admit(meta(t), goal.mvar_id().clone(), true)?;
+    crate::meta::tactic_util::admit(meta(t), &goal.mvar_id(), true)?;
     replace_main_goal(t, List::nil())
 }
 
@@ -347,7 +347,7 @@ pub fn eval_lia(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         t,
         LIA.get(),
         |g| crate::grind::arith::cutsat::search::check(g),
-        |s, goal| crate::grind::pp::entry_cutsat_pp_q(s.inner_mut(), goal),
+        |s, goal| crate::grind::pp::cutsat_pp_q(s.inner_mut(), goal),
     )
 }
 
@@ -473,7 +473,7 @@ pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         return Ok(());
     }
     let split_next = action(|g, goal, kna, kp| {
-        crate::grind::split_core::entry_split_next(g, false, true, goal, kna, kp)
+        crate::grind::split_core::split_next(g, false, true, goal, kna, &kp)
     });
     lift_action_core(t, split_next).map(drop)
 }
@@ -887,7 +887,7 @@ pub fn log_anchor(
     if matches!(e.view(), ExprView::Fvar { .. } | ExprView::Const { .. }) {
         add(m, e, false)
     } else if crate::meta::infer_type::exports::is_type(m.inner_mut(), e.clone())? {
-        let e = crate::meta::sorry::exports::mk_sorry(m.inner_mut(), e, false)?;
+        let e = crate::meta::sorry::mk_sorry(m.inner_mut(), e, false)?;
         let e = crate::meta::app_builder::exports::mk_id(m.inner_mut(), e)?;
         add(m, e, false)
     } else {
@@ -1409,7 +1409,7 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                 let filter =
                     lean_types::lean::meta::tactic::grind::filter::Filter::cast_ref(&caps[0]);
                 let e = lean_types::lean::expr::Expr::from_obj(args.remove(0));
-                crate::grind::filter::entry_filter_eval(gm, filter.clone(), e)
+                crate::grind::filter::filter_eval(gm, &filter, e)
                     .map(|b| Obj::boxed(b as usize))
                     .map_err(|e| e.into_obj())
             },
@@ -1670,10 +1670,8 @@ pub fn eval_instantiate_elab_e_match_theorem(
         },
         ConstantKind::Defn => {
             let env = crate::tactic_meta::grind_elab::runtime::core(t).env();
-            if (crate::env::reducibility_attrs::get_reducibility_status_core_ex(
-                env,
-                decl_name.clone(),
-            ) as u8)
+            if (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &decl_name)
+                as u8)
                 == 0
             {
                 return throw_error(

@@ -107,11 +107,11 @@ fn theorems_rewrite_with(
         |d, caps, mut args| {
             let discharger = caps[1].take();
             let e = Expr::from_obj(args.pop().expect("one argument"));
-            crate::sym::simp::rewrite::entry_theorems_rewrite(
+            crate::sym::simp::rewrite::theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
-                discharger,
-                e,
+                &discharger,
+                &e,
             )
             .map(Value::into_obj)
             .map_err(Value::into_obj)

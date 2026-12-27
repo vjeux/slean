@@ -99,7 +99,7 @@ pub fn inlay_hint_info_to_lsp_inlay_hint(
     text: FileMap,
     i: ih::InlayHintInfo,
 ) -> Result<lf::InlayHint, IoError> {
-    let position = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), i.position());
+    let position = crate::data::data::lsp_utf16::utf8_to_lsp(&text, i.position());
     let label = inlay_hint_label_to_lsp_inlay_hint_label(text.clone(), i.label().clone())?;
     let kind = match i.kind_q().get() {
         Some(k) => LOption::some(Boxed::new(inlay_hint_kind_to_lsp_inlay_hint_kind(k.get()))),

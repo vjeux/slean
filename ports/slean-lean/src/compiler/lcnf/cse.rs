@@ -378,8 +378,8 @@ fn has_never_extract(m: &CompilerM<'_>, v: &LetValue) -> bool {
         LetValueView::Const { decl_name, .. } => {
             use crate::core::rt::core_m::CoreOps;
             crate::compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
-                m.inner().env(),
-                decl_name.clone(),
+                &m.inner().env(),
+                &decl_name,
             )
         }
         _ => false,

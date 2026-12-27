@@ -752,8 +752,7 @@ pub fn dynamic_node_formatter(m: &mut FormatterM<'_>, _p: &Obj) -> FResult<Obj> 
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(
         slean_lean::pp::formatter::get_cur(m),
     );
-    slean_lean::pp::for_kind::entries::formatter_for_kind_unsafe(m, kind)
-        .map(|()| lean_obj::Obj::boxed(0))
+    slean_lean::pp::for_kind::formatter_for_kind_unsafe(m, kind).map(|()| lean_obj::Obj::boxed(0))
 }
 
 /// `Lake.Toml.dynamicNode.parenthesizer`: the parenthesizer of the current syntax's kind.
@@ -762,7 +761,7 @@ pub fn dynamic_node_parenthesizer(m: &mut ParenthesizerM<'_>, _p: &Obj) -> FResu
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(
         slean_lean::pp::parenthesizer::get_cur(m),
     );
-    slean_lean::pp::for_kind::entries::parenthesizer_for_kind_unsafe(m, kind)
+    slean_lean::pp::for_kind::parenthesizer_for_kind_unsafe(m, kind)
         .map(|()| lean_obj::Obj::boxed(0))
 }
 

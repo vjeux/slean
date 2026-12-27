@@ -26,8 +26,9 @@ pub fn is_non_const_fun(motive: &Expr) -> bool {
 }
 
 /// `isType2Type motive`: its type is `Sort u → Sort v`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isType2Type", lends = [0], boxed)]
 pub fn is_type2_type(m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, motive.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, motive.clone())?;
     Ok(match ty.view() {
         ExprView::ForallE {
             binder_type, body, ..
@@ -46,6 +47,7 @@ pub fn is_fo_like(motive: &Expr) -> bool {
 }
 
 /// `isIdLike arg`: `fun x => x`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isIdLike", boxed)]
 pub fn is_id_like(arg: &Expr) -> bool {
     match arg.view() {
         ExprView::Lam { body, .. } => matches!(body.view(), ExprView::Bvar { .. }),
@@ -54,6 +56,7 @@ pub fn is_id_like(arg: &Expr) -> bool {
 }
 
 /// `isStructureInstance e`: a constructor application of a structure.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isStructureInstance", lends = [0], boxed)]
 pub fn is_structure_instance(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     use lean_types::lean::declaration::ConstructorValApi;
     let s = crate::meta::dec_level::exports::is_constructor_app_q(m, e.clone())?;
@@ -170,6 +173,9 @@ pub fn has_level_mvar_at_curr_depth(m: &MetaM<'_>, e: &Expr) -> bool {
 }
 
 /// `TopDownAnalyze.valUnknown e` (private).
+#[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.valUnknown", lends = [0], boxed
+    )]
 pub fn val_unknown(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     let e = {
         use crate::meta::basic::MetaOps;
@@ -179,12 +185,16 @@ pub fn val_unknown(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
 }
 
 /// `TopDownAnalyze.typeUnknown e` (private).
+#[lean_obj::lean_export(
+        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.typeUnknown", lends = [0], boxed
+    )]
 pub fn type_unknown(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
     val_unknown(m, &ty)
 }
 
 /// `TopDownAnalyze.isHBinOp e`: a heterogeneous binary operator application with six arguments.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHBinOp", boxed)]
 pub fn is_h_bin_op(e: &Expr) -> bool {
     if crate::data::vocab::expr::get_app_num_args(e) != Nat::small(6) {
         return false;
@@ -212,6 +222,7 @@ pub fn is_h_bin_op(e: &Expr) -> bool {
 }
 
 /// `TopDownAnalyze.isHigherOrder type`: `∀ xs, Sort u` with at least one binder.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHigherOrder", lends = [0], boxed)]
 pub fn is_higher_order(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
     use crate::meta::basic::MetaOps;
     m.forall_telescope_reducing(ty.clone(), false, false, |_, xs, b| {
@@ -220,20 +231,26 @@ pub fn is_higher_order(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
 }
 
 /// `TopDownAnalyze.isFunLike e`: its type has at least one binder (after reduction).
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isFunLike", lends = [0], boxed)]
 pub fn is_fun_like(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     use crate::meta::basic::MetaOps;
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
     m.forall_telescope_reducing(ty, false, false, |_, xs, _| Ok(!xs.is_empty()))
 }
 
 /// `TopDownAnalyze.isSubstLike e`: `Eq.ndrec` or `Eq.rec` with six arguments.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isSubstLike", boxed)]
 pub fn is_subst_like(e: &Expr) -> bool {
     crate::data::vocab::expr::is_app_of_arity(e, &name(&["Eq", "ndrec"]), Nat::small(6))
         || crate::data::vocab::expr::is_app_of_arity(e, &name(&["Eq", "rec"]), Nat::small(6))
 }
 
 /// `TopDownAnalyze.nameNotRoundtrippable.containsNum`.
-fn contains_num(n: &Name) -> bool {
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable.containsNum",
+    boxed
+)]
+pub fn contains_num(n: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     match n.view() {
         NameView::Str { pre, .. } => contains_num(pre),
@@ -243,6 +260,10 @@ fn contains_num(n: &Name) -> bool {
 }
 
 /// `TopDownAnalyze.nameNotRoundtrippable n`.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable",
+    boxed
+)]
 pub fn name_not_roundtrippable(n: &Name) -> bool {
     slean_init::core_data::init::prelude::name_has_macro_scopes(n)
         || crate::core::private_name::is_private_name(n)
@@ -250,14 +271,16 @@ pub fn name_not_roundtrippable(n: &Name) -> bool {
 }
 
 /// `TopDownAnalyze.mvarName mvar`: the metavariable's user name.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.mvarName", boxed)]
 pub fn mvar_name(m: &mut MetaM<'_>, mvar: &Expr) -> R<Name> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
     let id = crate::data::vocab::expr::mvar_id_bang(mvar);
-    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, id)?;
+    let decl = crate::meta::meta_basic::mvar_id_get_decl(m, &id)?;
     Ok(decl.user_name().clone())
 }
 
 /// `TopDownAnalyze.containsBadMax l`: a `max`/`imax` of two levels with parameters.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.containsBadMax", boxed)]
 pub fn contains_bad_max(l: &Level) -> bool {
     match l.view() {
         LevelView::Succ { a0: a } => contains_bad_max(a),
@@ -280,25 +303,10 @@ pub mod entries {
     pub fn is_non_const_fun(_m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
         Ok(super::is_non_const_fun(motive))
     }
-    /// `isType2Type`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isType2Type", boxed)]
-    pub fn is_type2_type(m: &mut MetaM<'_>, motive: Expr) -> R<bool> {
-        super::is_type2_type(m, &motive)
-    }
     /// `isFOLike`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isFOLike", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn is_fo_like(_m: &mut MetaM<'_>, motive: &Expr) -> R<bool> {
         Ok(super::is_fo_like(motive))
-    }
-    /// `isIdLike`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isIdLike", boxed)]
-    pub fn is_id_like(arg: &Expr) -> bool {
-        super::is_id_like(arg)
-    }
-    /// `isStructureInstance`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.isStructureInstance", boxed)]
-    pub fn is_structure_instance(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_structure_instance(m, &e)
     }
     /// `TopDownAnalyze.hasMVarAtCurrDepth`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.hasMVarAtCurrDepth", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
@@ -309,44 +317,6 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.hasLevelMVarAtCurrDepth", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn has_level_mvar_at_curr_depth(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         Ok(super::has_level_mvar_at_curr_depth(m, &e))
-    }
-    /// `TopDownAnalyze.isHBinOp`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHBinOp", boxed)]
-    pub fn is_h_bin_op(e: &Expr) -> bool {
-        super::is_h_bin_op(e)
-    }
-    /// `TopDownAnalyze.isHigherOrder`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isHigherOrder", boxed)]
-    pub fn is_higher_order(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
-        super::is_higher_order(m, &ty)
-    }
-    /// `TopDownAnalyze.isFunLike`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isFunLike", boxed)]
-    pub fn is_fun_like(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_fun_like(m, &e)
-    }
-    /// `TopDownAnalyze.isSubstLike`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isSubstLike", boxed)]
-    pub fn is_subst_like(e: &Expr) -> bool {
-        super::is_subst_like(e)
-    }
-    /// `TopDownAnalyze.nameNotRoundtrippable`.
-    #[lean_obj::lean_export(
-        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable",
-        boxed
-    )]
-    pub fn name_not_roundtrippable(n: &Name) -> bool {
-        super::name_not_roundtrippable(n)
-    }
-    /// `TopDownAnalyze.mvarName`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.mvarName", boxed)]
-    pub fn mvar_name(m: &mut MetaM<'_>, mvar: &Expr) -> R<Name> {
-        super::mvar_name(m, mvar)
-    }
-    /// `TopDownAnalyze.containsBadMax`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.containsBadMax", boxed)]
-    pub fn contains_bad_max(l: &Level) -> bool {
-        super::contains_bad_max(l)
     }
 }
 
@@ -471,6 +441,10 @@ mod tda_opts {
 }
 
 /// `replaceLPsWithVars e`: each universe parameter replaced by a fresh level metavariable.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.replaceLPsWithVars",
+    boxed
+)]
 pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     use lean_types::lean::util::collect_level_params::{State as LpState, StateApi as _};
     if !e.has_level_param() {
@@ -522,12 +496,17 @@ pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
 }
 
 /// `isDefEqAssigning t s`: `isDefEq` with `assignSyntheticOpaque`.
+#[lean_obj::lean_export(
+    "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isDefEqAssigning",
+    boxed
+)]
 pub fn is_def_eq_assigning(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
     let cfg = m.config().with_assign_synthetic_opaque(true);
     crate::meta::imports::with_config(m, cfg, |m| m.is_def_eq(t, s))
 }
 
 /// `TopDownAnalyze.checkpointDefEq t s`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkpointDefEq", boxed)]
 pub fn checkpoint_def_eq_assigning(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
     crate::meta::meta_basic::checkpoint_def_eq(m, false, |m| is_def_eq_assigning(m, t, s))
 }
@@ -1107,7 +1086,7 @@ fn analyze_app_staged_core(
             }
         }
     }
-    let _ = crate::meta::meta_basic::exports::process_postponed(m, true, false)?;
+    let _ = crate::meta::meta_basic::process_postponed(m, true, false)?;
     // applyFunBinderHeuristic
     for i in 0..n {
         if bi(app, i) == Some(BI_DEFAULT) {
@@ -1353,27 +1332,6 @@ pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<Annotations> {
 pub mod entries2 {
     use super::*;
 
-    /// `TopDownAnalyze.replaceLPsWithVars`.
-    #[lean_obj::lean_export(
-        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.replaceLPsWithVars",
-        boxed
-    )]
-    pub fn replace_lps_with_vars(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::replace_lps_with_vars(m, e)
-    }
-    /// `TopDownAnalyze.isDefEqAssigning`.
-    #[lean_obj::lean_export(
-        "Lean.PrettyPrinter.Delaborator.TopDownAnalyze.isDefEqAssigning",
-        boxed
-    )]
-    pub fn is_def_eq_assigning(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
-        super::is_def_eq_assigning(m, t, s)
-    }
-    /// `TopDownAnalyze.checkpointDefEq`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.TopDownAnalyze.checkpointDefEq", boxed)]
-    pub fn checkpoint_def_eq(m: &mut MetaM<'_>, t: Expr, s: Expr) -> R<bool> {
-        super::checkpoint_def_eq_assigning(m, t, s)
-    }
     /// `topDownAnalyze`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.topDownAnalyze", boxed)]
     pub fn top_down_analyze(m: &mut MetaM<'_>, e: Expr) -> R<TreeMap<Nat, Options>> {
@@ -1410,30 +1368,6 @@ pub mod entries3 {
         let returns_pi = super::returns_pi(m, motive.clone())?;
         let non_const = super::is_non_const_fun(&motive);
         Ok(!returns_pi && !non_const)
-    }
-    /// `valUnknown e`.
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.valUnknown",
-        boxed
-    )]
-    pub fn val_unknown(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::val_unknown(m, &e)
-    }
-    /// `typeUnknown e`.
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.typeUnknown",
-        boxed
-    )]
-    pub fn type_unknown(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::type_unknown(m, &e)
-    }
-    /// `nameNotRoundtrippable.containsNum n`.
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.nameNotRoundtrippable.containsNum",
-        boxed
-    )]
-    pub fn contains_num(n: &Name) -> bool {
-        super::contains_num(n)
     }
 }
 

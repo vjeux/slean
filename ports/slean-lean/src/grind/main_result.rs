@@ -225,6 +225,7 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
 /// `Result.toErrorMessageData result tacticName`: the error message of a failed run of
 /// `tacticName` (by default the run's identity). Without `+verbose`, the goal and diagnostics are
 /// omitted, and only the thresholds that were reached are listed.
+#[lean_obj::lean_export("Lean.Meta.Grind.Result.toErrorMessageData", lends = [0], boxed)]
 pub fn result_to_error_message_data(
     m: &mut MetaM<'_>,
     result: &GrindResult,
@@ -270,16 +271,6 @@ pub fn result_to_error_message_data(
         reached,
         ", use `+verbose` to obtain diagnostic information"
     ))
-}
-
-/// `Result.toErrorMessageData`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Result.toErrorMessageData", boxed)]
-pub fn entry_result_to_error_message_data(
-    m: &mut MetaM<'_>,
-    result: GrindResult,
-    tactic_name: Name,
-) -> Res<MessageData> {
-    result_to_error_message_data(m, &result, tactic_name)
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).

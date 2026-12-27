@@ -156,7 +156,10 @@ fn module_doc_ext(
 }
 
 /// The module-docstring extensions' `toArrayFn` (`initFn._lam_0`): `es.toArray`.
-fn list_to_array(es: Obj) -> Obj {
+#[lean_obj::lean_export(
+    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2"
+)]
+pub fn list_to_array(es: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
     lean_obj::LArray::from_iter(lean_types::List::<Obj>::from_obj(es).iter().cloned()).into_obj()
 }
@@ -196,14 +199,6 @@ pub fn init_fn_module_doc_ext() -> Result<Obj, IoError> {
         module_doc_ext_to_array(),
         module_doc_ext_export(),
     )
-}
-
-/// `moduleDocExt`'s `toArrayFn` (`initFn._lam_0`).
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2"
-)]
-pub fn module_doc_ext_lam_0(es: Obj) -> Obj {
-    list_to_array(es)
 }
 
 /// `moduleDocExt`'s `exportEntriesFnEx?` (`initFn._lam_1`).

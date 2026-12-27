@@ -48,6 +48,7 @@ fn insert_entry(d: DiscrTree<RIntroEntry>, e: RIntroEntry) -> DiscrTree<RIntroEn
 
 /// `mkRIntroEntry declName prio`: the entry of the rule `declName`, after checking that its
 /// conclusion is a `∀` telescope ending in an application of a parameter.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkRIntroEntry", lends = [0], boxed)]
 pub fn mk_rintro_entry(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> MetaResult<RIntroEntry> {
     let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
     let ty = crate::data::vocab::declaration::ci_type(&info);
@@ -102,6 +103,7 @@ pub fn mk_rintro_entry(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> MetaRe
 
 /// `getRIntros`: the rules registered with `@[vcgen_rintro]`, and the rules of `builtinRIntros`
 /// that exist in the environment (their entries computed once).
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.getRIntros", boxed)]
 pub fn get_rintros(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>> {
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
@@ -380,22 +382,6 @@ pub fn builtin_rintros_entry() -> LArray<Name> {
     LArray::from_vec(builtin_rintros())
 }
 
-/// `mkRIntroEntry declName prio`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkRIntroEntry", boxed)]
-pub fn mk_rintro_entry_entry(
-    m: &mut MetaM<'_>,
-    decl_name: Name,
-    prio: Nat,
-) -> MetaResult<RIntroEntry> {
-    mk_rintro_entry(m, &decl_name, prio)
-}
-
-/// `getRIntros`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.getRIntros", boxed)]
-pub fn get_rintros_entry(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>> {
-    get_rintros(m)
-}
-
 /// `builtin_initialize vcgenSimpExt : Meta.Sym.Simp.SymSimpExtension ←
 /// Meta.Sym.Simp.registerSymSimpAttr `vcgen_simp "simp theorems used by vcgen"` (SimpAttr.lean):
 /// its `initFn`.
@@ -405,7 +391,7 @@ pub fn get_rintros_entry(m: &mut MetaM<'_>) -> MetaResult<DiscrTree<RIntroEntry>
     boxed
 )]
 pub fn init_fn_vcgen_simp_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    crate::sym::simp::attr::entry_register_sym_simp_attr(
+    crate::sym::simp::attr::register_sym_simp_attr(
         lean_obj::Shared::new(crate::core::rt::names::name(&["vcgen_simp"])).into_inner(),
         lean_obj::Shared::new(lean_obj::LString::new("simp theorems used by vcgen")).into_inner(),
         lean_obj::Shared::new(crate::core::rt::names::name(&[

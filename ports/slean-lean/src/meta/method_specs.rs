@@ -157,7 +157,7 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
                 if crate::meta::infer_type::is_proof(m, arg)? {
                     continue;
                 }
-                let arg = crate::data::vocab::expr3::eta(arg.clone());
+                let arg = crate::data::vocab::expr3::eta(&arg);
                 let f = arg.get_app_fn();
                 let ys = arg.get_app_args();
                 let ExprView::Const {
@@ -417,7 +417,7 @@ pub fn rewrite_thm(
             .collect(),
     );
     let eq_thm_app = Expr::r#const(eq_thm_name.clone(), lps);
-    let proof = crate::simp::types::exports::result_get_proof(m, result.clone())?;
+    let proof = crate::simp::types::result_get_proof(m, &result)?;
     let eq_mp = Expr::r#const(
         Name::str(
             Name::str(Name::anonymous(), LString::new("Eq")),
@@ -483,7 +483,7 @@ fn gen_specs_do_realize(m: &mut MetaM<'_>, inst_name: &Name) -> R<()> {
                     .get()
                     .clone(),
             )?;
-            s = crate::simp::simp_theorems::exports::add_simp_theorem(s, st);
+            s = crate::simp::simp_theorems::add_simp_theorem(s, &st);
         }
         let congr =
             crate::simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.core_mut())?;

@@ -828,7 +828,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
         );
         return process_new_eq_go(g, a2, b2, h);
     }
-    let u = crate::meta::dec_level::exports::get_dec_level(meta(g), alpha.clone())?;
+    let u = crate::meta::dec_level::get_dec_level(meta(g), &alpha)?;
     let cls = Expr::app(
         Expr::r#const(NAT_CAST.get().clone(), List::from_vec(vec![u.clone()])),
         alpha.clone(),

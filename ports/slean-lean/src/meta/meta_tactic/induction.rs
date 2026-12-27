@@ -70,7 +70,7 @@ fn get_target_arity(e: &Expr) -> usize {
         ExprView::Mdata { expr, .. } => get_target_arity(expr),
         ExprView::ForallE { body, .. } => get_target_arity(body) + 1,
         _ => {
-            if crate::data::vocab::expr2::is_head_beta_target_fn(false, e) {
+            if crate::data::vocab::expr2::head_beta_target_fn(false, e) {
                 get_target_arity(&calls::head_beta(e.clone()))
             } else {
                 0

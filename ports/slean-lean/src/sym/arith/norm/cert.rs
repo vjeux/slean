@@ -12,7 +12,7 @@ use crate::sym::arith::kronecker::{
     kron_exponent_q, kron_lin_exponent_q,
 };
 use crate::sym::arith::poly::poly_length;
-use crate::sym::arith::to_expr::{int_to_expr, mk_int_lit_k, of_mon, of_ring_expr};
+use crate::sym::arith::to_expr::{int_to_expr, mk_int_lit_k, mon_expr, ring_expr};
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
     Expr as RingExpr, ExprView, Mon, MonView, Poly, PolyApi as _, PolyView,
@@ -93,7 +93,7 @@ pub fn bool_expr(b: bool) -> Expr {
 
 /// `toExpr e` for `e : CommRing.Expr`.
 pub fn re_expr(e: &RingExpr) -> Expr {
-    of_ring_expr(e.clone())
+    ring_expr(&e)
 }
 
 /// `eagerReflBoolTrue`.
@@ -752,7 +752,7 @@ impl StepMemo {
     fn mon_e(&mut self, m: &Mon) -> Expr {
         self.0
             .entry(MonKey(m.clone()))
-            .or_insert_with(|| of_mon(m.clone()))
+            .or_insert_with(|| mon_expr(&m))
             .clone()
     }
 

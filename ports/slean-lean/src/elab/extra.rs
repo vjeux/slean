@@ -368,7 +368,7 @@ pub fn apply_coe_go(
             val,
         } => {
             let (r, trees, e) = (r#ref.clone(), info_trees.clone(), val.clone());
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
             let ty: Expr = ::lean_obj::retype(
                 crate::elab::term::term_elab_m::instantiate_mvars_spec(m, ty)?,
             );
@@ -466,7 +466,7 @@ pub(crate) fn option_expr_msg(o: &LOption<Expr>) -> MessageData {
 
 pub(crate) fn bool_msg(b: bool) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(if b {
+    crate::data::vocab::message::of_format(Format::text(LString::new(if b {
         "true"
     } else {
         "false"
@@ -506,7 +506,7 @@ pub fn to_expr(m: &mut TermM<'_>, tree: Tree, expected_type_q: LOption<Expr>) ->
     let tree = apply_coe(m, tree, max_type.clone(), false)?;
     let result = to_expr_core(m, tree)?;
     if !r.has_unknown() {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), result.clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), result.clone())?;
         crate::meta::basic_misc::exports::is_def_eq_guarded(m.inner_mut(), ty, max_type)?;
     }
     let res2 = result.clone();
@@ -647,7 +647,7 @@ pub fn elab_default_or_nonempty(
             text("' or '"),
             crate::data::vocab::message_format::of_const_name_port(name_of(&["Nonempty"]), false),
             text("' instance for"),
-            crate::data::vocab::message_format::indent_expr_port(expected_type),
+            crate::data::vocab::message_format::indent_expr(&expected_type),
             text(
                 "\n\nIf this type is defined using the 'structure' or 'inductive' command, you can try adding a 'deriving Nonempty' clause to it.",
             ),
@@ -670,7 +670,7 @@ fn is_prop_at_new_depth(m: &mut TermM<'_>, t: Expr) -> Result<bool> {
     use crate::meta::basic::MetaOps;
     use lean_types::lean::level::{Level, LevelApi};
     m.inner_mut().with_new_mctx_depth(false, |mm| {
-        crate::meta::meta_basic::exports::is_expr_def_eq(mm, t, Expr::sort(Level::zero()))
+        crate::meta::meta_basic::is_expr_def_eq(mm, t, Expr::sort(Level::zero()))
     })
 }
 
@@ -685,7 +685,7 @@ pub fn elab_bin_rel_core_to_bool_if_necessary(
     e: Expr,
 ) -> Result<Expr> {
     if no_prop {
-        let t = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+        let t = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
         if is_prop_at_new_depth(m, t)? {
             return crate::elab::term::term_elab_m::ensure_has_type(
                 m,
@@ -747,8 +747,7 @@ pub fn elab_bin_rel_core(
             let rhs = tem::with_ref(m, &rhs_stx, |m| {
                 elab_bin_rel_core_to_bool_if_necessary(m, no_prop, rhs)
             })?;
-            let lhs_type =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), lhs.clone())?;
+            let lhs_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), lhs.clone())?;
             let rhs = tem::with_ref(m, &rhs_stx, |m| {
                 crate::elab::term::term_elab_m::ensure_has_type(
                     m,
@@ -889,10 +888,7 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
                 let info = slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(
                     &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
                 );
-                return if crate::elab::builtin_notation::has_cdot_entry(
-                    e.clone(),
-                    &LOption::some(info),
-                ) {
+                return if crate::elab::builtin_notation::has_cdot(&e, &LOption::some(info)) {
                     to_tree_process_leaf(m, s)
                 } else {
                     to_tree_go(m, e)
@@ -931,7 +927,8 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
 
 /// `toTree.processBinOp ref kind f lhs rhs` (the `leftact%`/`rightact%` operand on the acted side
 /// is a leaf).
-fn to_tree_process_bin_op(
+#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.processBinOp", lends = [0], boxed, repr(x1 = u8))]
+pub fn to_tree_process_bin_op(
     m: &mut TermM<'_>,
     r: &Syntax,
     kind: BinOpKind,
@@ -960,7 +957,10 @@ fn to_tree_process_bin_op(
 }
 
 /// `toTree.processUnOp ref f arg`.
-fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) -> Result<Tree> {
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.processUnOp", lends = [0], boxed
+)]
+pub fn to_tree_process_un_op(m: &mut TermM<'_>, r: &Syntax, f: Syntax, a: Syntax) -> Result<Tree> {
     let Some(fe) = tem::resolve_id_q(m, f.clone(), LString::new("term"), false)?
         .get()
         .cloned()
@@ -1058,7 +1058,7 @@ fn analyze_go(m: &mut TermM<'_>, st: &mut (Option<Expr>, bool, bool), t: &Tree) 
             analyze_go(m, st, &a)
         }
         TreeView::Term { val, .. } => {
-            let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), val.clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), val.clone())?;
             let ty = crate::elab::app::instantiate_mvars_meta_spec(m.inner_mut(), ty)?;
             let ty = crate::data::vocab::expr2::cleanup_annotations(ty);
             if is_unknown(&ty) {
@@ -1133,7 +1133,7 @@ pub fn get_monad_for_in(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Re
         None => {
             let msg = crate::m!(
                 "invalid 'for_in%' notation, expected type is not of the form `M α`",
-                crate::data::vocab::message_format::indent_expr_port(expected_type)
+                crate::data::vocab::message_format::indent_expr(&expected_type)
             );
             throw_error(m, msg)
         }
@@ -1145,7 +1145,7 @@ pub fn get_monad_for_in(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Re
 pub fn throw_for_in_failure(m: &mut TermM<'_>, for_in_instance: Expr) -> Result<Expr> {
     let msg = crate::m!(
         "failed to synthesize instance for 'for_in%' notation",
-        crate::data::vocab::message_format::indent_expr_port(for_in_instance)
+        crate::data::vocab::message_format::indent_expr(&for_in_instance)
     );
     crate::elab::port_util::throw_error(m, msg)
 }
@@ -1166,7 +1166,7 @@ fn elab_for_in_core(
     tem::try_postpone_if_none_or_mvar(m, expected_type_q.clone())?;
     let col_e = tem::elab_term(m, col, LOption::none(), true, true)?;
     let mon = get_monad_for_in(m, expected_type_q.clone())?;
-    let col_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), col_e.clone())?;
+    let col_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), col_e.clone())?;
     let u = crate::meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
     let sort = crate::data::vocab::expr::mk_sort(crate::data::vocab::level::mk_level_succ(u));
     let elem_type = crate::meta::meta_basic::exports::mk_fresh_expr_mvar(
@@ -1222,9 +1222,9 @@ fn elab_for_in_core(
             };
             let msg = crate::m!(
                 head,
-                crate::data::vocab::message_format::indent_expr_port(col_type),
+                crate::data::vocab::message_format::indent_expr(&col_type),
                 "\nand monad",
-                crate::data::vocab::message_format::indent_expr_port(mon)
+                crate::data::vocab::message_format::indent_expr(&mon)
             );
             return throw_error(m, msg);
         }
@@ -1430,33 +1430,6 @@ fn elab_list_lit_aux_mk_tree(
             false,
         )
     }
-}
-
-/// `toTree.processBinOp ref kind f lhs rhs` (the export: owned reference syntax).
-#[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.processBinOp", boxed, repr(x1 = u8))]
-pub fn to_tree_process_bin_op_entry(
-    m: &mut TermM<'_>,
-    r: Syntax,
-    kind: BinOpKind,
-    f: Syntax,
-    lhs: Syntax,
-    rhs: Syntax,
-) -> Result<Tree> {
-    to_tree_process_bin_op(m, &r, kind, f, lhs, rhs)
-}
-
-/// `toTree.processUnOp ref f arg` (the export: owned reference syntax).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.processUnOp",
-    boxed
-)]
-pub fn to_tree_process_un_op_entry(
-    m: &mut TermM<'_>,
-    r: Syntax,
-    f: Syntax,
-    a: Syntax,
-) -> Result<Tree> {
-    to_tree_process_un_op(m, &r, f, a)
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

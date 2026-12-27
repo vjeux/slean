@@ -39,7 +39,10 @@ fn mk_fresh_binder_name_for_tactic_core(
     if hygienic {
         crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), binder_name.clone())
     } else {
-        Ok(crate::data::vocab::local_context::odb_entries::get_unused_name(lctx, binder_name))
+        Ok(crate::data::vocab::local_context::get_unused_name(
+            lctx,
+            binder_name,
+        ))
     }
 }
 
@@ -179,8 +182,7 @@ pub fn intro_core(
     if max == 0 {
         return Ok((Vec::new(), mvar_id));
     }
-    let mvar_decl =
-        crate::meta::meta_basic::exports::mvar_id_get_decl(s.inner_mut(), mvar_id.clone())?;
+    let mvar_decl = crate::meta::meta_basic::mvar_id_get_decl(s.inner_mut(), &mvar_id)?;
     let mut lctx = mvar_decl.lctx().clone();
     let mut local_insts: Vec<LocalInstance> = mvar_decl.local_instances().iter().cloned().collect();
     let mut fvars: Vec<Expr> = Vec::new();
@@ -342,6 +344,7 @@ fn mk_name(
 
 /// `intros mvarId names hygienic`: the leading binders introduced (as many as `names`, or all
 /// when it is empty); `failed` when none is.
+#[lean_obj::lean_export("Lean.Meta.Sym.intros", lends = [1], boxed)]
 pub fn intros(
     s: &mut SymM<'_>,
     mvar_id: MVarId,
@@ -399,15 +402,4 @@ pub fn entry_intro_n(
     hygienic: bool,
 ) -> Res<IntrosResult> {
     intro_n(s, mvar_id, crate::sym::loose_bvars_s::small(&num), hygienic)
-}
-
-/// `intros mvarId names hygienic`.
-#[lean_obj::lean_export("Lean.Meta.Sym.intros", boxed)]
-pub fn entry_intros(
-    s: &mut SymM<'_>,
-    mvar_id: MVarId,
-    names: LArray<Name>,
-    hygienic: bool,
-) -> Res<IntrosResult> {
-    intros(s, mvar_id, &names, hygienic)
 }

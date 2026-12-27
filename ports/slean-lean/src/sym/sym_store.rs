@@ -3,7 +3,7 @@
 //! and make (spec 003 FR27).
 
 use crate::core::rt::fields::modify_field;
-use crate::sym::alpha_share_common_safe::{alpha_eq, alpha_hash, is_reducible_ref};
+use crate::sym::alpha_share_common_safe::{alpha_eq, alpha_hash, is_reducible};
 use crate::sym::expr_ptr::is_same_expr;
 use lean_obj::{Obj, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -241,7 +241,7 @@ impl Sharing<'_> {
             if let Some(prev) = alpha_find_obj(self.set, e) {
                 return Some(prev);
             }
-            if is_reducible_ref(self.ctx, decl_name) {
+            if is_reducible(self.ctx, decl_name) {
                 return None;
             }
             return Some(alpha_save_inc_obj(self.set, e.clone()));

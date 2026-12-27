@@ -652,13 +652,6 @@ pub fn init_fn_builtin_init_attr() -> Result<ParametricAttribute<Name>, IoError>
     )
 }
 
-/// `registerInitAttr`'s `ref := by exact decl_name%`: the auto-parameter's tactic block, a
-/// compiled constant (own constant, spec 002 FR16).
-#[lean_obj::lean_export("Lean.registerInitAttr._auto_1", module = "Lean.Compiler.InitAttr")]
-pub fn register_init_attr_auto_1() -> lean_types::init::prelude::Syntax {
-    crate::compiler_ir::decl_name_auto_param()
-}
-
 /// `getConstInfo` at `CoreM`.
 fn init_attr_get_const_info(
     m: &mut lean_types::monad::CoreM<'_>,
@@ -728,7 +721,7 @@ pub fn declare_builtin(
                 Ok(())
             }
             ExceptView::Error { a0: msg } => {
-                let msg = crate::data::vocab::message::message_of_format(Format::text(msg.clone()));
+                let msg = crate::data::vocab::message::of_format(Format::text(msg.clone()));
                 Err(Exception::error(m.ref_(), msg))
             }
         }

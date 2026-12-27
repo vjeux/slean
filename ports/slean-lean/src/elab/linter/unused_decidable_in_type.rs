@@ -42,16 +42,10 @@ fn run_action<H: lean_obj::monad::MonadHandle, T: Value>(m: &mut H, act: Obj) ->
 
 /// `getLinterOptions` at `CommandElabM`.
 fn get_linter_options(m: &mut CommandM<'_>) -> R<LinterOptions> {
-    let act = crate::elab::linter::init::generic_entries::get_linter_options(
-        crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M
-            .get()
-            .clone(),
-        crate::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
-            .get()
-            .clone(),
-        crate::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
-            .get()
-            .clone(),
+    let act = crate::elab::linter::init::get_linter_options_generic(
+        &crate::lean_globals::lean::elab::command::INST_MONAD_COMMAND_ELAB_M.get(),
+        &crate::lean_globals::lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M.get(),
+        &crate::lean_globals::lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M.get(),
     );
     run_action(m, act)
 }
@@ -182,6 +176,9 @@ pub fn get_theorems(t: InfoTree, env: &LeanEnvironment) -> Vec<ConstantVal> {
 }
 
 /// `isDecidableVariant type` (private).
+#[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.isDecidableVariant", lends = [0], boxed
+    )]
 pub fn is_decidable_variant(ty: &Expr) -> bool {
     is_app_or_forall_of_const_p(
         &|n| {
@@ -206,7 +203,7 @@ fn s(t: &str) -> MessageData {
 
 fn nat_msg(n: Nat) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(
+    crate::data::vocab::message::of_format(Format::text(
         slean_init::core_data::init::data::repr::nat_repr_fast(n),
     ))
 }
@@ -655,14 +652,6 @@ pub mod entries {
     )]
     pub fn get_theorems(t: InfoTree, env: LeanEnvironment) -> lean_types::List<ConstantVal> {
         lean_types::List::from_vec(super::get_theorems(t, &env))
-    }
-    /// `isDecidableVariant` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.isDecidableVariant",
-        boxed
-    )]
-    pub fn is_decidable_variant(ty: Expr) -> bool {
-        super::is_decidable_variant(&ty)
     }
     /// `unusedInstancesMsg` (private).
     #[lean_obj::lean_export(

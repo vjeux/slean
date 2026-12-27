@@ -225,7 +225,7 @@ pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     }
 
     {
-        let decls = crate::sym::d_simp::rewrite::entry_decls_of_names(
+        let decls = crate::sym::d_simp::rewrite::decls_of_names(
             crate::tactic_meta::grind_elab::runtime::meta(t),
             &LArray::from_vec(decl_names),
         )?;

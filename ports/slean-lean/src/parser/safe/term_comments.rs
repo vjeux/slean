@@ -27,6 +27,7 @@ pub fn doc_comment_close_fn(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `commentBodyFn c s`: the text of a documentation comment not read as Verso markup (one atom
 /// whose trailing whitespace is the spaces and newlines before the closer), then the closer.
+#[lean_obj::lean_export("Lean.Parser.Command.commentBodyFn", lends = [0])]
 pub fn comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let ic = input_of(c);
     let start_pos = s.pos().clone();
@@ -57,21 +58,11 @@ pub fn comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     doc_comment_close_fn(c, s.with_pos(closer_pos))
 }
 
-/// Port entries.
-pub mod entries {
-    use super::*;
-
-    /// `Lean.Parser.Command.commentBodyFn`.
-    #[lean_obj::lean_export("Lean.Parser.Command.commentBodyFn")]
-    pub fn comment_body_fn(c: ParserContext, s: ParserState) -> ParserState {
-        super::comment_body_fn(&c, s)
-    }
-}
-
 /// `versoCommentBodyFn c s` (src/Lean/Parser/Term.lean): a documentation comment's text parsed as
 /// a Verso document (bounded by the comment), or one atom of the text under
 /// `Doc.parseFailureKind` when it does not parse (its errors are reported when the docstring is
 /// re-parsed), then the closer; the initial recovered errors are kept.
+#[lean_obj::lean_export("Lean.Parser.Command.versoCommentBodyFn", lends = [0])]
 pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     use super::basic as b;
     let ic = input_of(c);
@@ -129,10 +120,4 @@ pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
         s
     };
     doc_comment_close_fn(c, s.with_recovered_errors(ini_errs))
-}
-
-/// `versoCommentBodyFn`, as exported.
-#[lean_obj::lean_export("Lean.Parser.Command.versoCommentBodyFn")]
-pub fn verso_comment_body_fn_entry(c: ParserContext, s: ParserState) -> ParserState {
-    verso_comment_body_fn(&c, s)
 }

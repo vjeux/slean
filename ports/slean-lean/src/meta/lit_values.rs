@@ -108,6 +108,7 @@ pub fn get_nat_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
 }
 
 /// `isNatValue e`: `true` if `getNatValue? e` is `some _`.
+#[lean_obj::lean_export("Lean.Meta.isNatValue", boxed)]
 pub fn is_nat_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     let e = consume_mdata(e);
     if crate::data::vocab::expr::is_raw_nat_lit(e) {
@@ -127,6 +128,7 @@ pub fn is_nat_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 }
 
 /// `isNonZeroNatValue e`: `true` if `getNatValue? e` is `some n` with `n ≠ 0`.
+#[lean_obj::lean_export("Lean.Meta.isNonZeroNatValue", boxed)]
 pub fn is_non_zero_nat_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     let e = consume_mdata(e);
     if let ExprView::Lit { a0 } = e.view() {
@@ -171,6 +173,7 @@ fn is_of_nat_value(m: &mut MetaM<'_>, e: &Expr, type_decl_name: &Name) -> MetaRe
 }
 
 /// `isIntValue e`: `true` if `getIntValue? e` is `some _`.
+#[lean_obj::lean_export("Lean.Meta.isIntValue", lends = [0], boxed)]
 pub fn is_int_value(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     if is_of_nat_value(m, e, N_INT.get())? {
         return Ok(true);
@@ -286,7 +289,7 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
             let Some(n) = get_nat_value_q(m, &ne)? else {
                 return Ok(None);
             };
-            if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&n) {
+            if !crate::env::safe_exponentiation::fits_32_bits(&n) {
                 return Ok(None);
             }
             let Some(v) = get_nat_value_q(m, &ve)? else {
@@ -302,7 +305,7 @@ pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Na
         let Some(n) = get_nat_value_q(m, &arg)? else {
             return Ok(None);
         };
-        if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&n) {
+        if !crate::env::safe_exponentiation::fits_32_bits(&n) {
             return Ok(None);
         }
         let v = bit_vec_of_nat(&n, &v);
@@ -326,7 +329,7 @@ pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Op
             let Some(w) = get_nat_value_q(m, &args[0])? else {
                 return Ok(None);
             };
-            if !crate::env::safe_exponentiation::is_safe_bit_vec_width(&w) {
+            if !crate::env::safe_exponentiation::fits_32_bits(&w) {
                 return Ok(None);
             }
             return Ok(Some(pow2(&w)));
@@ -364,6 +367,7 @@ fn cnst(n: &Name) -> Expr {
 
 /// `litToCtor e`: a `Nat`, `Int` or `Fin` literal as its constructor application, the proof of
 /// `Fin.mk`'s bound built by hand (`of_decide_eq_true` over `Nat.decLt` and `eagerReflBoolTrue`).
+#[lean_obj::lean_export("Lean.Meta.litToCtor", boxed)]
 pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     let e = m.instantiate_mvars(e);
     if let Some(n) = get_nat_value_q(m, &e)? {
@@ -1036,10 +1040,6 @@ pub mod exports {
     pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: Expr) -> R<lean_types::Option<Nat>> {
         Ok(opt(super::get_lit_value_modulus_q(m, &alpha)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.litToCtor", boxed)]
-    pub fn lit_to_ctor(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::lit_to_ctor(m, e)
-    }
     use super::*;
     type R<T> = MetaResult<T>;
     fn opt<T: lean_obj::Value>(v: Option<T>) -> lean_types::Option<T> {
@@ -1053,18 +1053,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.getIntValue?", boxed)]
     pub fn get_int_value_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Int>> {
         Ok(opt(super::get_int_value_q(m, &e)?))
-    }
-    #[lean_obj::lean_export("Lean.Meta.isNatValue", boxed)]
-    pub fn is_nat_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        super::is_nat_value(m, e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.isNonZeroNatValue", boxed)]
-    pub fn is_non_zero_nat_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        super::is_non_zero_nat_value(m, e)
-    }
-    #[lean_obj::lean_export("Lean.Meta.isIntValue", boxed)]
-    pub fn is_int_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_int_value(m, &e)
     }
     #[lean_obj::lean_export("Lean.Meta.getCharValue?", boxed)]
     pub fn get_char_value_q(

@@ -49,12 +49,9 @@ fn cleanup<A: Clone>(
     loop {
         let p = get_poly(&c);
         let Some(vx) =
-            crate::grind::arith::comm_ring::safe_poly::entry_poly_find_inv_numeral_var_q(
-                &mut r,
-                p.clone(),
-            )?
-            .get()
-            .cloned()
+            crate::grind::arith::comm_ring::safe_poly::poly_find_inv_numeral_var_q(&mut r, &p)?
+                .get()
+                .cloned()
         else {
             return Ok(c);
         };

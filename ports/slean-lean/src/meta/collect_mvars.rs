@@ -121,6 +121,7 @@ fn mvar_dependencies_go(
 
 /// `mvarId.getMVarDependencies includeDelayed`: the metavariables `mvarId` depends on,
 /// transitively, in an `Std.HashSet` built in Lean's insertion order.
+#[lean_obj::lean_export("Lean.MVarId.getMVarDependencies", boxed)]
 pub fn get_mvar_dependencies(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -186,15 +187,6 @@ pub fn get_mvars_at_decl(
 /// The compiled entries.
 pub mod exports {
 
-    /// `MVarId.getMVarDependencies mvarId includeDelayed`.
-    #[lean_obj::lean_export("Lean.MVarId.getMVarDependencies", boxed)]
-    pub fn get_mvar_dependencies(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        include_delayed: bool,
-    ) -> R<super::MVarSet> {
-        super::get_mvar_dependencies(m, mvar_id, include_delayed)
-    }
     use super::*;
 
     #[lean_obj::lean_export("Lean.Meta.getMVars", boxed)]
