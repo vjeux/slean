@@ -68,7 +68,8 @@ pub(crate) enum When {
     /// On `main`, all the time: a commit that turns one red comes out at once. A release waits for it, too.
     Cycle,
     /// On `main` alone, all the time, and no release waits for it: whether a value that compiled code gives can prove something false where a
-    /// file asks for that (`native_decide`). Whoever does believes the compiler and all the code it runs, and `#print axioms` says so.
+    /// file asks for that (`native_decide`; whoever does believes the compiler and all the code it runs, and `#print axioms` says so), and how
+    /// long what programs do takes beside stock Lean.
     Main,
     /// Before a release alone (`--release`): what is slow, and what looks a second way at what another check looks at.
     Release,
@@ -478,6 +479,9 @@ pub(crate) const TABLE: Table = &[
         "op-bench --costs --toolchain {toolchain}",
         Full(Alone, 7, Cycle),
     ),
+    // The same by the clock alone, which any machine has: those that check `main` count no instructions, and nobody had asked for five days. (A release
+    // is timed beside its own build without a training instead: `release gate --checks training`.)
+    ("op-bench --toolchain {toolchain}", Full(Alone, 7, Main)),
     // What the full check does not run.
     (
         "oracle calls Init,Std,Lean --slean {lean}",
@@ -1345,8 +1349,12 @@ pub(crate) fn of_the_cycle(text: &str) -> Result<Vec<Row>, String> {
         let Lit::Int(minutes) = &minutes.lit else {
             return None;
         };
-        let name = asked_of_a_release(&row)?;
-        let round = match word_of(when)?.as_str() {
+        let when = word_of(when)?;
+        let name = match when.as_str() {
+            "Main" => row,
+            _ => asked_of_a_release(&row)?,
+        };
+        let round = match when.as_str() {
             "Cycle" | "Main" => true,
             "Merge" if name.contains("{seed}") => false,
             _ => return None,
@@ -1541,7 +1549,7 @@ fn differs_in_words_alone(root: &Path, base: &str, commit: &str) -> Result<bool,
 /// spec 035 FR34: `row`, a check of the full check's, as a release waits for it: whether slean's answers are right, not how fast they come.
 /// So one that counts instructions beside is asked without that, as a landing's is, and one that only measures isn't asked.
 fn asked_of_a_release(row: &str) -> Option<String> {
-    Some(without_counting(row)).filter(|row| !counts(row))
+    Some(without_counting(row)).filter(|row| !counts(row) && !row.starts_with("op-bench "))
 }
 
 /// Whether what `record` says of its commit is said of the programs of `release`, a commit, too: it's that one, or has the very same files, or comes
@@ -2223,7 +2231,8 @@ const WITHOUT: [&str; 21] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 14] = [
+const AS_RELEASED: [&str; 15] = [
+    "op-bench",
     "small-modules-over-mathlib",
     "oracle lean-tests",
     "oracle library",
@@ -2254,7 +2263,7 @@ fn needs(row: &str) -> Needs {
 
 /// What `row` says of itself when it goes by counted instructions, which `perf` doesn't count on every machine.
 pub(crate) fn counts(row: &str) -> bool {
-    let measures = ["startup", "perf ", "op-bench "];
+    let measures = ["startup", "perf "];
     row.contains(" --costs") || measures.iter().any(|m| row.starts_with(m))
 }
 
