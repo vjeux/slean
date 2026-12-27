@@ -1048,22 +1048,89 @@ pub(crate) fn ematch_main_candidates(
     })
 }
 
-/// Those that `EMatch.processContinue` tries for the pattern `p`.
-pub(crate) fn ematch_continue_candidates(g: &mut GoalM<'_>, p: &Expr, max_gen: u64) -> Candidates {
+/// What matching asks about a term's arguments, the last one first, as long as the answer is one question to the goal's classes and
+/// changes nothing (`proofs/CandidatesRefused.lean`). The arguments of the pattern that come before those aren't asked for here.
+#[derive(Default)]
+pub(crate) struct AskedArgs {
+    asked: SmallVec<[Asked; 8]>,
+    /// How many arguments the pattern has.
+    of: usize,
+}
+
+pub(crate) enum Asked {
+    /// Nothing: any term will do, or a constraint is noted that's looked at later.
+    Nothing,
+    /// The class of the term at this address: a variable's value. In another one the match fails.
+    ClassOf(usize),
+    /// The same of a ground term. In another class `isDefEq` is asked, which leaves something behind.
+    ClassOfOrMore(usize),
+}
+
+impl AskedArgs {
+    /// What's asked of a pattern with `of` arguments; `None` if a match can't fail at any of these questions.
+    pub(crate) fn new(asked: SmallVec<[Asked; 8]>, of: usize) -> Option<Self> {
+        let fails = asked.iter().any(|a| matches!(a, Asked::ClassOf(_)));
+        fails.then_some(AskedArgs { asked, of })
+    }
+
+    /// Whether matching `e` fails, or its prefix with as many arguments as the pattern has, before it does anything else.
+    fn refuse(&self, eg: &EGraphSlot, mut e: &Expr) -> bool {
+        let n = app_num_args_ref(e);
+        if n < self.of {
+            return true;
+        }
+        for _ in self.of..n {
+            e = app_fn_of(e);
+        }
+        for a in &self.asked {
+            let ExprView::App { r#fn, arg } = e.view() else {
+                return false;
+            };
+            let same = |v: usize| eg.core.is_eqv_addrs(v, arg.as_obj().addr());
+            match *a {
+                Asked::Nothing => {}
+                Asked::ClassOf(v) if !same(v) => return true,
+                Asked::ClassOfOrMore(v) if !same(v) => return false,
+                Asked::ClassOf(_) | Asked::ClassOfOrMore(_) => {}
+            }
+            e = r#fn;
+        }
+        false
+    }
+}
+
+/// `e.appFn!`, or `e` where it's no application.
+fn app_fn_of(e: &Expr) -> &Expr {
+    match e.view() {
+        ExprView::App { r#fn, .. } => r#fn,
+        _ => e,
+    }
+}
+
+/// Those that `EMatch.processContinue` tries for the pattern `p`, without those that `asked` refuses.
+pub(crate) fn ematch_continue_candidates(
+    g: &mut GoalM<'_>,
+    p: &Expr,
+    max_gen: u64,
+    asked: Option<AskedArgs>,
+) -> Candidates {
     with_goal_egraph_ref(g, |eg| {
-        candidates(eg, eg.apps_of(p), |id, d, _| {
-            d.generation < max_gen && eg.is_tried(id)
+        candidates(eg, eg.apps_of(p), |id, d, e| {
+            d.generation < max_gen
+                && eg.is_tried(id)
+                && !asked.as_ref().is_some_and(|a| a.refuse(eg, e))
         })
     })
 }
 
-/// Those that `EMatch.processMatch` tries: `isCandidate n pFn numArgs maxGen`.
+/// Those that `EMatch.processMatch` tries, `isCandidate n pFn numArgs maxGen`, without those that `asked` refuses.
 pub(crate) fn ematch_eqc_candidates(
     g: &mut GoalM<'_>,
     e: &Expr,
     p_fn: &Expr,
     num_args: usize,
     max_gen: u64,
+    asked: Option<AskedArgs>,
 ) -> Candidates {
     with_goal_egraph_ref(g, |eg| {
         candidates(eg, eg.class_of(e), |id, d, e| {
@@ -1071,6 +1138,7 @@ pub(crate) fn ematch_eqc_candidates(
                 && eg.is_tried(id)
                 && app_num_args_ref(e) == num_args
                 && crate::grind::e_match::eqv_functions(p_fn, app_fn_ref(e))
+                && !asked.as_ref().is_some_and(|a| a.refuse(eg, e))
         })
     })
 }

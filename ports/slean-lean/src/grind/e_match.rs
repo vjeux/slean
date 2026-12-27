@@ -10,11 +10,11 @@
 
 use crate::data::vocab::expr::{app_arg_bang, app_fn_bang};
 use crate::grind::e_match_theorem::{
-    ground_pattern_q, is_eq_bwd_pattern, is_gen_pattern_q, is_offset_pattern_q,
-    is_pattern_dont_care,
+    ground_pattern_q, is_eq_bwd_pattern, is_gen_pattern_q, is_offset_or_gen_pattern,
+    is_offset_pattern_q, is_pattern_dont_care,
 };
 use crate::grind::egraph_store::{
-    ematch_bwd_eq_candidates, ematch_continue_candidates, ematch_eqc_candidates,
+    Asked, AskedArgs, ematch_bwd_eq_candidates, ematch_continue_candidates, ematch_eqc_candidates,
     ematch_main_candidates, ematch_offset_candidates,
 };
 use crate::grind::goal_limits::check_max_instances_exceeded;
@@ -378,6 +378,37 @@ pub fn match_args_q(
     }
 }
 
+/// What [`match_args_q`] asks first about a term's arguments for the pattern `p` and the variables' values in `c`. Most terms that are
+/// tried fail there: 19 of 20 in a proof about Raft, where a second pattern has a variable of the first one's.
+fn asked_first(c: &Choice, p: &Expr) -> Option<AskedArgs> {
+    let mut asked = smallvec::SmallVec::new();
+    let mut f = p;
+    while let ExprView::App { r#fn, arg: p_arg } = f.view() {
+        f = r#fn;
+        asked.push(if let ExprView::Bvar { de_bruijn_index } = p_arg.view() {
+            let i = de_bruijn_index
+                .to_u64()
+                .and_then(|i| usize::try_from(i).ok());
+            match i.and_then(|i| c.assignment().get(i)) {
+                Some(v) if v.ptr_eq(&unassigned()) => Asked::Nothing,
+                Some(v) => Asked::ClassOf(v.as_obj().addr()),
+                // (`assign?` reports it.)
+                None => break,
+            }
+        } else if let Some(p) = ground_pattern_q(p_arg).get() {
+            if p.has_level_mvar() {
+                break;
+            }
+            Asked::ClassOfOrMore(p.as_obj().addr())
+        } else if is_offset_or_gen_pattern(p_arg) {
+            break;
+        } else {
+            Asked::Nothing
+        });
+    }
+    AskedArgs::new(asked, app_num_args(p))
+}
+
 /// `matchArgsPrefix? c p e` (private): `p`'s arguments matched against `e`'s prefix of the same
 /// length.
 pub fn match_args_prefix_q(
@@ -448,7 +479,8 @@ pub fn process_match(
     let max_generation = get_max_generation(m)?.to_u64().unwrap_or(u64::MAX);
     let p_fn = app_fn(p).clone();
     let num_args = app_num_args(p);
-    let (cands, end) = ematch_eqc_candidates(goal(m), e, &p_fn, num_args, max_generation);
+    let asked = asked_first(&c, p);
+    let (cands, end) = ematch_eqc_candidates(goal(m), e, &p_fn, num_args, max_generation, asked);
     for (curr, g) in cands {
         if let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
             .get()
@@ -544,7 +576,8 @@ pub fn process_offset(
 /// application with its head.
 pub fn process_continue(m: &mut EMatchM<'_>, c: Choice, p: &Expr) -> Res<()> {
     let max_generation = get_max_generation(m)?.to_u64().unwrap_or(u64::MAX);
-    let (cands, end) = ematch_continue_candidates(goal(m), p, max_generation);
+    let asked = asked_first(&c, p);
+    let (cands, end) = ematch_continue_candidates(goal(m), p, max_generation, asked);
     for (app, g) in cands {
         if let Some(c2) = match_args_prefix_q(goal(m), c.clone(), p, &app)?
             .get()
