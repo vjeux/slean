@@ -2692,6 +2692,7 @@ slean-os	late	NO_MORE	atomic	process	whether nothing may be left for later any m
 slean-os	late	OURS	atomic	immutable	whether this is one of slean's own programs, said as it starts
 slean-os	late::room	LIMITED	static	immutable	whether the process has a limit of addresses, asked once: the same whatever ran before
 slean-pages	region	OPEN	atomic	process	how many ranges of pages can be read by now, which says how many pages are made at once: the same bytes either way
+slean-pages	region	OPENED	atomic	process	how many times pages were opened, which says the same thing
 slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 017 FR83), the same bytes for every session: the pack's
 slean-pages	region	TAKEN	atomic	process	how many of them there are
 slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out
