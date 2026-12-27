@@ -785,6 +785,11 @@ fn why_failed(output: &str, line: &str) -> Option<String> {
     Some(format!("{at}: {words}"))
 }
 
+/// Why `cargo test`, which wrote `output`, is red: each test that failed, and what it said.
+pub(crate) fn why_red(output: &str) -> String {
+    verdict(output, false, true).unwrap_err()
+}
+
 /// What a run of [`tests`] says (`output` with `--nocapture`, `succeeded` cargo's status): how many
 /// tests passed, which must be some but for the crates that have none (`none`). A test program that
 /// ends before its last test says nothing of the rest, whatever its status.

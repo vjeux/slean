@@ -528,8 +528,12 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String> {
     let files = proof_files(root)?;
     // spec 003 FR35: a change of the code that a proof is about makes it red, whatever else the push touches
-    for file in &files {
-        check_all_ties(root, file)?;
+    let untied: Vec<String> = files
+        .iter()
+        .filter_map(|f| check_all_ties(root, f).err())
+        .collect();
+    if !untied.is_empty() {
+        return Err(untied.join("\n"));
     }
     if !changed.iter().any(|f| f.starts_with("proofs/")) {
         return Ok(None);
