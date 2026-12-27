@@ -3,6 +3,7 @@
 //! `expandOptNamedPrio`, `checkSyntaxNodeKindAtCurrentNamespaces` and `syntaxNodeKindOfAttrParam`. The
 //! rest of the module stays compiled.
 
+use crate::elab::port_util::text;
 use lean_obj::Value;
 use lean_types::init::prelude::{MacroScopesView, MacroScopesViewApi, Name, Syntax};
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
@@ -219,9 +220,6 @@ pub fn syntax_node_kind_of_attr_param(
         r => return r,
     }
     use lean_types::lean::message::MessageDataApi as _;
-    let text = |s: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-    };
     let msg = lean_types::lean::message::MessageData::compose(
         lean_types::lean::message::MessageData::compose(
             text("invalid syntax node kind `"),
@@ -863,9 +861,6 @@ pub fn nested_exception_with_position(
         crate::data::vocab::message::of_format(lean_types::init::data::format::basic::Format::text(
             lean_obj::LString::new(&n.to_string()),
         ))
-    };
-    let text = |s: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
     };
     let msg = MessageData::compose(
         MessageData::compose(
