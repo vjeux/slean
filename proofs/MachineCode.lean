@@ -43,6 +43,7 @@ table says only where they are:
 | `lean_nat_pred`, `ofSmall.lean_nat_pred` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_pred` | `7a37bd61` |
 | `lean_nat_dec_eq`, `lean_nat_dec_lt`, `lean_nat_dec_le` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::cmp_small` | `cd0d6b06` |
 | `lean_nat_abs` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_abs` | `c29fb8d7` |
+| `l_Int_toNat` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_to_nat` | `f0d9e147` |
 | `lean_nat_to_int` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_to_int` | `6ca4af71` |
 | `lean_int_add`, `lean_int_sub`, `lean_int_mul` | `engines/slean-ir/src/jit/ops.rs` `Translator::small_int` | `dc98dace` |
 | `lean_int_neg` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_neg` | `cf0268e9` |
@@ -4559,6 +4560,58 @@ def lean_int_dec_nonneg (lean_int_big_nonneg : BitVec 64 → BitVec 8) (v0 : Bit
     let v3 := v9
     return v3
 
+def l_Int_toNat (lean_big_int_to_nat : Mem → BitVec 64 → Mem × BitVec 64) (lean_int_big_lt : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 8) (m : Mem) (v0 : BitVec 64) : Option (Mem × BitVec 64) := do
+  let v1 := iconst 64 0x1
+  let v2 := band v0 v1
+  if v2 != 0 then
+    let v4 := iconst 64 0x1
+    let v5 := ushr v0 v4
+    let v6 := ireduce 32 v5
+    let v7 := iconst 32 0x0
+    let v8 := icmp_slt v6 v7
+    let v9 := iconst 64 0x1
+    let v10 := select v8 v9 v0
+    let v3 := v10
+    return (m, v3)
+  else
+    let v11 := iconst 64 0x1
+    let v12 := (lean_int_big_lt m v0 v11).2
+    let m := (lean_int_big_lt m v0 v11).1
+    if v12 != 0 then
+      let v13 := v11
+      let v3 := v13
+      return (m, v3)
+    else
+      let v14 := load 32 m v0 0
+      let v15 := iconst 32 0x0
+      let v16 := icmp_sgt v14 v15
+      if v16 != 0 then
+        let v17 := iconst 32 0x1
+        let v18 := iadd v14 v17
+        let m := store m v18 v0 0
+        let v23 := (lean_big_int_to_nat m v0).2
+        let m := (lean_big_int_to_nat m v0).1
+        let v13 := v23
+        let v3 := v13
+        return (m, v3)
+      else
+        let v19 := iconst 32 0x90000000
+        let v20 := icmp_ugt v14 v19
+        if v20 != 0 then
+          let v21 := iconst 32 0x1
+          let m := atomic_rmw_sub m v0 v21
+          let v23 := (lean_big_int_to_nat m v0).2
+          let m := (lean_big_int_to_nat m v0).1
+          let v13 := v23
+          let v3 := v13
+          return (m, v3)
+        else
+          let v23 := (lean_big_int_to_nat m v0).2
+          let m := (lean_big_int_to_nat m v0).1
+          let v13 := v23
+          let v3 := v13
+          return (m, v3)
+
 def lean_array_fset (lean_copy_expand_array_nonlinear : Mem → BitVec 64 → BitVec 8 → Mem × BitVec 64) (lean_dec_ref_cold : Mem → BitVec 64 → Mem) (m : Mem) (v0 : BitVec 64) (v1 : BitVec 64) (v2 : BitVec 64) : Option (Mem × BitVec 64) := do
   let v3 := iconst 64 0x1
   let v4 := ushr v1 v3
@@ -8298,6 +8351,42 @@ theorem lean_nat_abs_right (toNat neg : Mem → BitVec 64 → Mem × BitVec 64) 
   simp only [boxInt_last, ↓reduceIte, word_of, box_small (show 32 ≤ 32 by decide), abs_word hi]
   rfl
 
+/-- Of an object it's what Lean's own code asks the runtime: whether the number is below 0, for which it's 0; and if it isn't, for the natural number of it,
+which takes one holder more. -/
+theorem to_nat_of_an_object (toNat : Mem → BitVec 64 → Mem × BitVec 64) (lt : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 8) (m : Mem) (v : BitVec 64)
+    (hv : IsObject v) : l_Int_toNat toNat lt m v = some (
+      let asked := lt m v (box 0)
+      if asked.2 != 0 then (asked.1, box 0) else toNat (counted asked.1 v) v) := by
+  have h1 : iconst 64 0x1 = box 0 := rfl
+  have e1 : ∀ m : Mem, (icmp_sgt (load 32 m v 0) (iconst 32 0x0) != 0) = decide (0 < (load 32 m v 0).toInt) := fun m => by
+    rw [icmp_sgt, bit_ne, BitVec.slt]; rfl
+  have e2 : ∀ m : Mem, (icmp_ugt (load 32 m v 0) (iconst 32 0x90000000) != 0) = decide (0x90000000 < (load 32 m v 0).toNat) := fun m => by
+    rw [icmp_ugt, bit_ne, BitVec.ult]; rfl
+  rw [l_Int_toNat]
+  simp only [object_last hv, Bool.false_eq_true, ↓reduceIte, e1, e2, decide_eq_true_eq]
+  rw [← h1]
+  by_cases hb : ((lt m v (iconst 64 0x1)).2 != 0) = true
+  · rw [if_pos hb, if_pos hb]; rfl
+  · rw [if_neg hb, if_neg hb, counted]
+    by_cases c1 : 0 < (load 32 (lt m v (iconst 64 0x1)).1 v 0).toInt
+    · rw [if_pos c1, if_pos c1]; rfl
+    · rw [if_neg c1, if_neg c1]
+      by_cases c2 : 0x90000000 < (load 32 (lt m v (iconst 64 0x1)).1 v 0).toNat
+      · rw [if_pos c2, if_pos c2]; rfl
+      · rw [if_neg c2, if_neg c2]; rfl
+
+/-- The number itself, whose box is the natural number's, or 0 where it's below that. -/
+theorem l_Int_toNat_right (toNat : Mem → BitVec 64 → Mem × BitVec 64) (lt : Mem → BitVec 64 → BitVec 64 → Mem × BitVec 8) (m : Mem) (i : Int)
+    (hi : IsSmallInt i) : l_Int_toNat toNat lt m (boxInt i) = some (m, box (Int.toNat i)) := by
+  have below : (icmp_slt (BitVec.ofInt 32 i) (iconst 32 0x0) != 0) = decide (i < 0) := by
+    rw [icmp_slt, bit_ne, BitVec.slt, small_toInt hi]; rfl
+  rw [l_Int_toNat]
+  simp only [boxInt_last, ↓reduceIte, word_of, select, below, decide_eq_true_eq]
+  obtain ⟨_, h2⟩ := hi
+  by_cases hs : i < 0
+  · simp only [hs, ↓reduceIte, Int.toNat_of_nonpos (Int.le_of_lt hs)]; rfl
+  · simp only [hs, ↓reduceIte, boxInt, Int.emod_eq_of_lt (show 0 ≤ i by omega) (show i < 2 ^ 32 by omega)]; rfl
+
 /-! ### Quotients and remainders
 
 `sign`, the highest bit spread over the word, is -1 where the number is below 0 and 0 where it isn't. So `bxor v sign` is `-1 - v` or `v`. -/
@@ -11092,7 +11181,7 @@ end
 /-! ## Nothing left out
 
 Each definition of the generator's has a theorem of its name, about it and about the declaration of Lean's that names the C function (`@[extern
-"lean_uint8_add"]` stands at `UInt8.add`), and no theorem rests on more than Lean's own axioms. (`mixHash`, `Float.toFloat32` and
+"lean_uint8_add"]` stands at `UInt8.add`) or whose own name in C it is (`Int.toNat` is `l_Int_toNat`), and no theorem rests on more than Lean's own axioms. (`mixHash`, `Float.toFloat32` and
 `Float32.toFloat` have no definition in Lean, and `minimum`, `maximum` and their `…Number` and the conversions from and to numbers with a sign none in this
 version: there what the C function does is written down above, and for these last by Lean's own model, which v4.34.0 made their definition.) -/
 
@@ -11105,7 +11194,7 @@ run_cmd
   let undefined := undefined ++ ["minimum", "minimum_number", "maximum", "maximum_number"].flatMap fun s => ["lean_float_" ++ s, "lean_float32_" ++ s]
   let written := env.constants.foldStage2 (fun (all : Array (Name × String)) n c =>
     match n, c with
-    | .str p s, .defnInfo _ => if s.startsWith "lean_" && p.getRoot == `MachineCode then all.push (n, s) else all
+    | .str p s, .defnInfo _ => if (s.startsWith "lean_" || s.startsWith "l_") && p.getRoot == `MachineCode then all.push (n, s) else all
     | _, _ => all) #[]
   let named := env.constants.map₁.fold (fun (all : Std.HashMap String (List Name)) n _ =>
     match getExternNameFor env `c n with
@@ -11118,7 +11207,8 @@ run_cmd
     let some (.thmInfo t) := env.find? proof | throwError "no theorem {proof}"
     let about := t.type.getUsedConstants
     unless about.contains n do throwError "{proof} isn't about {n}"
-    unless undefined.contains s || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
+    let ofLean := about.any fun d => d.mangle == s
+    unless undefined.contains s || ofLean || (named.getD s []).any about.contains do throwError "{proof} isn't about {named.getD s []}"
     logInfo m!"'{proof}' depends on axioms: {(← collectAxioms proof).toList}"
   unless written.size > 512 do throwError "{written.size} functions"
 

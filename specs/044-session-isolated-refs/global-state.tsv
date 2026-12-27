@@ -261,6 +261,7 @@ slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_PARSER_TA
 slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPSTAR	static	immutable	global! reader of l_Lean_Parser_Tactic_simpStar: a builtin global its module initializer stores once, in the pristine phase
 slean-init	tactics::lean_std::tactic::do::syntax::lean_consts	G_L_LEAN_CDOTTK	static	immutable	global! reader of l_Lean_cdotTk: a builtin global its module initializer stores once, in the pristine phase
 slean-ir	c_fn::CFn::of	BY_SYMBOL	once	immutable	the table of the runtime's C functions by their names, constants of the program (spec 015 FR100)
+slean-ir	c_fn::CFn::of_library	BY_NAME	once	immutable	the table of the functions that Lean's library has in Lean and compiled code has instructions for, by their names, constants of the program (spec 015 FR122)
 slean-ir	abi	FNS	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	HIDDEN	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	REVEALED	lock	process	the packages whose symbols the multi-call binary revealed, the process's (no session loads native code: FR12)
