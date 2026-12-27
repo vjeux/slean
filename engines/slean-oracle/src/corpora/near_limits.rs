@@ -3,14 +3,21 @@
 //! that nobody knows, and the next project that has such a step near its limit doesn't build. With the usual limits all of Mathlib builds, and
 //! nothing says so. (Dec 27: at a quarter stock Lean refuses 67 of Mathlib's 8,713 files, slean 16 of these, and none alone.)
 //!
-//! `data/near-limits.txt` has the files that slean refuses there, too, for this version's Mathlib. One that isn't on it and that slean refuses got
-//! dearer, whatever stock Lean does with it: so a step back shows while everything still builds. (Between 1.21.0 and 1.23.0 a project's 1,708 files
-//! refused at a quarter went from 36 to 75, and no check said it.)
+//! `data/near-limits/<version>.txt` has the files that slean refuses there, too, for the Mathlib of a version of Lean: one directory for all, on
+//! each branch. One that isn't on it and that slean refuses got dearer, whatever stock Lean does with it: so a step back shows while everything still
+//! builds. (Between 1.21.0 and 1.23.0 a project's 1,708 files refused at a quarter went from 36 to 75, and no check said it.) A run writes the list
+//! that it would have wanted, so that a new line is a look at what differs.
+//!
+//! Slean is asked first, and stock Lean only where slean refuses: what it says of the others decides nothing, and it takes longer for all of them
+//! than slean does. (For one file of Lean 4.33.1's Mathlib it runs for over half an hour with the low limits.)
 
 use super::{Corpus, Options, Prepared};
-use crate::corpus::{CmdTask, Ctx, Item, OutputMode, Program, Status, Step, Task, Tool};
+use crate::corpus::{
+    CmdTask, Ctx, Item, ItemResult, OutputMode, Program, Status, Step, Task, Tool,
+};
 use crate::fetch;
 use crate::process::Exit;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -30,8 +37,21 @@ const MATHLIB: [&str; 3] = [
     "-DmaxSynthPendingDepth=3",
 ];
 
-/// The files that slean refuses at these limits: a module a line, behind `#` why.
-const REFUSED: &str = include_str!("../../data/near-limits.txt");
+/// The files that slean refuses at these limits, by the version of Lean: a module a line, behind `#` why.
+const REFUSED: [(&str, &str); 5] = [
+    ("4.33.1", include_str!("../../data/near-limits/4.33.1.txt")),
+    ("4.34.1", include_str!("../../data/near-limits/4.34.1.txt")),
+    ("4.35.0", include_str!("../../data/near-limits/4.35.0.txt")),
+    ("4.36.0", include_str!("../../data/near-limits/4.36.0.txt")),
+    ("4.37.0", include_str!("../../data/near-limits/4.37.0.txt")),
+];
+
+/// This version's list.
+fn refused() -> &'static str {
+    let version = slean_base::lean_release::ANSWERS_AS;
+    let own = REFUSED.iter().find(|(v, _)| *v == version);
+    own.map_or_else(|| panic!("no data/near-limits/{version}.txt"), |(_, l)| l)
+}
 
 /// The first word of a list's line, if it has one.
 fn listed(list: &'static str) -> impl Iterator<Item = &'static str> {
@@ -48,26 +68,91 @@ fn took(end: Exit) -> Option<bool> {
     }
 }
 
-/// What an item's two ends come to, and what's to say of it: `known` where slean refuses it and the list says so.
-fn judged(reference: Exit, slean: Exit, known: bool) -> (Status, Option<&'static str>) {
+/// What's said of a file that slean takes and that the list has, and of one that it refuses and that the list hasn't.
+const TAKES_IT: &str = "slean takes it now: take it off data/near-limits/";
+const DEARER: &str = "slean took it with a quarter of the limits, and doesn't any more (stock Lean doesn't either). Where that's meant, a line of \
+                      data/near-limits/ says why";
+
+/// What an item comes to, and what's to say of it: `known` where slean refuses it and the list says so. `reference` is stock Lean's end, which is
+/// asked for only where slean refuses the file.
+fn judged(
+    slean: Exit,
+    known: bool,
+    reference: impl FnOnce() -> Result<Exit, String>,
+) -> Result<(Status, Option<&'static str>), String> {
     let wrong = |why| (Status::Fail, Some(why));
-    match (took(reference), took(slean), known) {
-        (_, None, _) => wrong("slean's `lean` neither takes the file nor refuses it"),
-        (_, Some(true), true) => wrong("slean takes it now: take it off data/near-limits.txt"),
-        (_, Some(true), false) | (Some(false), Some(false), true) => (Status::Pass, None),
-        (Some(false), Some(false), false) => wrong(
-            "slean took it with a quarter of the limits, and doesn't any more (stock Lean doesn't either). Where that's meant, a line of \
-             data/near-limits.txt says why",
-        ),
-        (Some(true) | None, Some(false), _) => {
-            wrong("slean refuses it with a quarter of the limits, and stock Lean doesn't")
-        }
-    }
+    Ok(match (took(slean), known) {
+        (None, _) => wrong("slean's `lean` neither takes the file nor refuses it"),
+        (Some(true), true) => wrong(TAKES_IT),
+        (Some(true), false) => (Status::Pass, None),
+        (Some(false), known) => match took(reference()?) {
+            Some(false) if known => (Status::Pass, None),
+            Some(false) => wrong(DEARER),
+            Some(true) => {
+                wrong("slean refuses it with a quarter of the limits, and stock Lean doesn't")
+            }
+            None => wrong(
+                "slean refuses it with a quarter of the limits, and stock Lean neither takes the file nor refuses it",
+            ),
+        },
+    })
 }
 
 /// [`judged`] for the module `id` of this version's list.
-pub(crate) fn judge(id: &str, reference: Exit, slean: Exit) -> (Status, Option<&'static str>) {
-    judged(reference, slean, listed(REFUSED).any(|m| m == id))
+pub(crate) fn judge(
+    id: &str,
+    slean: Exit,
+    reference: impl FnOnce() -> Result<Exit, String>,
+) -> Result<(Status, Option<&'static str>), String> {
+    judged(slean, listed(refused()).any(|m| m == id), reference)
+}
+
+/// The list with which `results` would be right but for what slean alone refuses: `list` without what slean takes now, and with what got dearer.
+fn wanted(list: &str, results: &[ItemResult]) -> String {
+    let said = |why: &str| {
+        let of = results.iter().filter(move |r| r.detail.starts_with(why));
+        of.map(|r| r.id.as_str()).collect::<BTreeSet<_>>()
+    };
+    let gone = said(TAKES_IT);
+    let module = |line: &str| {
+        line.split('#')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_string()
+    };
+    let (about, entries): (Vec<&str>, Vec<&str>) = list.lines().partition(|l| module(l).is_empty());
+    let stay = entries
+        .into_iter()
+        .filter(|l| !gone.contains(module(l).as_str()));
+    let mut lines: Vec<&str> = stay.chain(said(DEARER)).collect();
+    lines.sort_by_key(|l| module(l));
+    let mut out = about
+        .into_iter()
+        .chain(lines)
+        .collect::<Vec<_>>()
+        .join("\n");
+    out.push('\n');
+    out
+}
+
+/// Writes the list that `results`, of this corpus, would have wanted into `reports` where that's another one, and says so.
+pub(crate) fn write_wanted(
+    reports: &Path,
+    results: &[ItemResult],
+) -> Result<Option<String>, String> {
+    let (list, version) = (refused(), slean_base::lean_release::ANSWERS_AS);
+    let wanted = wanted(list, results);
+    if wanted == list {
+        return Ok(None);
+    }
+    let to = reports.join(format!("near-limits-{version}.txt"));
+    std::fs::create_dir_all(reports).map_err(|e| format!("{}: {e}", reports.display()))?;
+    std::fs::write(&to, wanted).map_err(|e| format!("{}: {e}", to.display()))?;
+    Ok(Some(format!(
+        "data/near-limits/{version}.txt as this run would have it: {}",
+        to.display()
+    )))
 }
 
 /// The arguments for `file`. An option of the command line gives way to one that the file sets, so a file that has raised a limit for itself keeps it.
@@ -145,8 +230,10 @@ mod tests {
     /// takes is wrong, too.
     #[test]
     fn a_file_that_got_dearer_is_wrong_whatever_stock_lean_does() {
-        let of =
-            |reference, slean, known| judged(Exit::Code(reference), Exit::Code(slean), known).0;
+        let of = |reference, slean, known| {
+            let ends = || Ok(Exit::Code(reference));
+            judged(Exit::Code(slean), known, ends).unwrap().0
+        };
         assert_eq!(of(0, 0, false), Status::Pass);
         assert_eq!(of(1, 0, false), Status::Pass);
         assert_eq!(of(1, 1, true), Status::Pass);
@@ -159,16 +246,52 @@ mod tests {
         ] {
             assert_eq!(of(wrong.0, wrong.1, wrong.2), Status::Fail, "{wrong:?}");
         }
-        // An end that is neither (a panic, no memory, a signal) is no refusal, on either side.
+        // An end that is neither (a panic, no memory, a signal) is no refusal, on either side, and it's said of whom it is one.
         assert_eq!(of(134, 1, true), Status::Fail);
+        let stopped = judged(Exit::Code(1), true, || Ok(Exit::Memory)).unwrap();
+        assert!(stopped.1.is_some_and(|w| w.contains("stock Lean neither")));
         assert_eq!(of(134, 0, false), Status::Pass);
+        let unasked = || panic!("stock Lean decides nothing here");
         for known in [false, true] {
             assert_eq!(of(1, 134, known), Status::Fail);
-            let killed = judged(Exit::Code(1), Exit::Signal(11), known);
+            let killed = judged(Exit::Signal(11), known, unasked).unwrap();
             assert_eq!(killed.0, Status::Fail);
+            assert!(judged(Exit::Code(0), known, unasked).is_ok());
         }
         let list = "# why\nMathlib.A  # so\n\nMathlib.B\n";
         assert_eq!(listed(list).collect::<Vec<_>>(), ["Mathlib.A", "Mathlib.B"]);
-        assert!(listed(REFUSED).all(|m| m.starts_with("Mathlib.")));
+        for (_, list) in REFUSED {
+            assert!(listed(list).all(|m| m.starts_with("Mathlib.")));
+        }
+        assert!(listed(refused()).count() > 5);
+    }
+
+    /// spec 040 FR132: a run says which list it would have wanted: what slean takes goes, what got dearer comes, each at its place and with what was
+    /// written behind it, and what slean alone refuses isn't among them.
+    #[test]
+    fn a_run_writes_the_list_that_it_wanted() {
+        let of = |id: &str, slean: i32, reference: i32, known: bool| {
+            let ends = || Ok(Exit::Code(reference));
+            let (status, why) = judged(Exit::Code(slean), known, ends).unwrap();
+            ItemResult {
+                status,
+                detail: why
+                    .map_or_else(String::new, |w| format!("{w}:\nMathlib/B.lean:1:0: error")),
+                ..ItemResult::new(id, crate::corpus::Mode::Elab)
+            }
+        };
+        let list = "# what it is\nMathlib.A  # so\nMathlib.C\nMathlib.D\n";
+        let results = [
+            of("Mathlib.A", 1, 1, true),
+            of("Mathlib.B", 1, 1, false),
+            of("Mathlib.C", 0, 0, true),
+            of("Mathlib.E", 1, 0, false),
+            of("Mathlib.F", 0, 1, false),
+        ];
+        assert_eq!(
+            wanted(list, &results),
+            "# what it is\nMathlib.A  # so\nMathlib.B\nMathlib.D\n"
+        );
+        assert_eq!(wanted(list, &results[..1]), list);
     }
 }
