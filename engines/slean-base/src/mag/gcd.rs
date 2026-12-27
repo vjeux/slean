@@ -172,8 +172,9 @@ fn gcd_odd(mut u: u64, mut v: u64) -> u64 {
     v
 }
 
-/// Of two words of which one is `2^MUCH` times the other or more, a division comes first ([`gcd_limb`]).
-const MUCH: u32 = 5;
+/// Of two words of which one is `2^MUCH` times the other or more, a division comes first ([`gcd_limb`]). Two random words of one length would have it at 5, by
+/// a twentieth; with small numbers, as in sums of fractions, 2 is quicker, by up to a quarter.
+const MUCH: u32 = 2;
 
 /// `gcd u v` of two words. Differences take off a bit or two at a time, so where one number is much smaller a division comes first ("Binary GCD" in GMP's
 /// manual), and again where it leaves a much smaller one: most `gcd`s that programs ask are of a number and a small one, as of a fraction's two parts.
