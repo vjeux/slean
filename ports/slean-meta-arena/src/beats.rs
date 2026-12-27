@@ -4,13 +4,18 @@
 //! monads, the instantiated terms, the saved states. So a step charges for what Lean's allocates, and a
 //! runaway unification or type class search ends at the limit about where Lean's does.
 //!
-//! The engine calls what `Meta` calls, function by function, but for what it knows already. So each function charges for itself,
-//! what stock Lean v4.36.0's takes beside what it calls. That depends on what it finds, so the number isn't the middle of all
-//! calls but what they take at the low end: a proof that Lean accepts must not run out of heartbeats here. They are from
-//! counting each of these functions' calls and heartbeats in all of Mathlib, in stock Lean and here, and 334 kinds of small
-//! questions, 40 at a time (a question that's nothing but one kind can go above what a whole command shows). Of Mathlib's 232,000
-//! commands of 100,000 heartbeats or more, its 382,000 type class searches of 20,000 or more, and these questions none counts more
-//! here than there.
+//! **The terms.** Putting arguments into a definition's value, or variables into a binder's body, makes a term for each part of it
+//! that has a loose variable, once each. That's a heartbeat a term ([`crate::Checker::beta_body`]), and in a proof with large terms
+//! it's a third of all. The engine counts them where it does the same, though it makes few: it has most of them already.
+//!
+//! **The functions.** The engine calls what `Meta` calls, function by function, but for what it knows already. So each function
+//! charges for itself, what stock Lean v4.36.0's takes beside what it calls and beside such terms. That depends on the way it goes,
+//! so there's a number for each large way. They are from stock Lean, whose functions were watched one call at a time in ten files of
+//! Mathlib: which functions a call calls, and what it allocates itself. A number is what a way takes at the low end, not in the
+//! middle: a proof that Lean accepts must not run out of heartbeats here. (Those that are other ones in this version of Lean are its
+//! own.)
+
+use slean_term::ExprView;
 
 /// The most that one charge adds ([`charged`]). A term's parts are counted as often as they occur, so a count can be
 /// anything. This one is past every limit, and leaves the counter, which wraps, far from its end.
@@ -26,83 +31,167 @@ pub fn charged(n: u64) -> u64 {
 /// What a function takes in Lean beside what it calls, charged as it is ([`crate::ctx::ReduceCtx::called`]).
 pub type Call = u64;
 
-/// `isExprDefEqAux`
+/// `isExprDefEqAux`, where `isDefEqQuick` decides.
 pub const UNIFY: Call = 2;
-/// The same where its first rules don't decide: with its caches' keys.
-pub(crate) const UNIFY_EXPENSIVE: Call = 9;
+/// What it does itself where `isDefEqQuick` doesn't, the terms are in `whnfCore`'s form, and no cache has the answer: the cache's
+/// key, the answer filed, and `isDefEqExpensive`, whose code is in it.
+pub(crate) const UNIFY_EXPENSIVE: Call = 10;
+/// The same from `isDefEqProj` on.
+pub(crate) const UNIFY_ON: Call = 4;
+/// The answer filed for terms with metavariables, by another key than it was looked for.
+pub(crate) const UNIFY_FILED: Call = 2;
 /// `isDefEq`: with the caches that it empties.
 pub(crate) const IS_DEF_EQ: Call = 5;
 /// `checkpointDefEq`
 pub(crate) const CHECKPOINT: Call = 5;
-/// `isDefEqQuick`
-pub(crate) const QUICK: Call = 4;
-/// `isDefEqProofIrrel`, `isDefEqEta`, `isDefEqEtaStruct`, `isDefEqProj`, `isDefEqUnitLike`: what each takes where it doesn't
-/// apply.
+/// `isDefEqQuick`, where it decides.
+pub(crate) const QUICK: Call = 2;
+/// The same where it doesn't.
+pub(crate) const QUICK_UNDECIDED: Call = 3;
+/// `isDefEqProofIrrel`, `isDefEqEta`, `isDefEqProj`, `isDefEqUnitLike`: what each takes where it doesn't apply.
 pub(crate) const RULE: Call = 1;
+/// `isDefEqEtaStruct`, where it doesn't apply.
+pub(crate) const ETA_STRUCT: Call = 2;
 /// `whnfCoreAtDefEq`
-pub(crate) const CORE_AT_DEF_EQ: Call = 1;
-/// `isDefEqArgs`
-pub(crate) const ARGS: Call = 6;
+pub(crate) const CORE_AT_DEF_EQ: Call = 3;
+/// `isDefEqArgs`, where the arguments are equal.
+pub(crate) const ARGS: Call = 4;
 /// The same for each argument.
-pub(crate) const ARG: Call = 1;
-/// `isDefEqApp`
-pub(crate) const APP: Call = 5;
+pub(crate) const ARG: Call = 3;
+/// `isDefEqApp`, beside [`CHECKPOINT`].
+pub(crate) const APP: Call = 2;
 /// `isDefEqAppFallback`
-pub(crate) const APP_FALLBACK: Call = 3;
+pub(crate) const APP_FALLBACK: Call = 4;
 /// `isDefEqProjDelta`
 pub(crate) const PROJ_DELTA: Call = 4;
 /// `isDefEqOnFailure`
-pub(crate) const ON_FAILURE: Call = 14;
+pub(crate) const ON_FAILURE: Call = 2;
+/// The same where no metavariable keeps the terms from reducing: unification hints are looked for.
+pub(crate) const HINTS: Call = 20;
 /// `isListLevelDefEqAux`
-pub(crate) const LEVELS: Call = 6;
+pub(crate) const LEVELS: Call = 1;
+/// The same for each level.
+pub(crate) const LEVEL: Call = 3;
+/// `unfoldBothDefEq`
+pub(crate) const UNFOLD_BOTH: Call = 3;
+/// `unfoldNonProjFnDefEq`
+pub(crate) const UNFOLD_NON_PROJ: Call = 6;
+/// `unfoldReducibleDefEq`
+pub(crate) const UNFOLD_REDUCIBLE: Call = 8;
 /// `getStuckMVar?`
 pub(crate) const STUCK_MVAR: Call = 1;
+/// `processAssignment`, where a metavariable's arguments are variables, each its own.
+pub(crate) const PROCESS_ASSIGNMENT: Call = 12;
 /// `checkTypesAndAssign`
-pub(crate) const ASSIGN: Call = 8;
+pub(crate) const ASSIGN: Call = 5;
 /// `checkAssignment`
-pub(crate) const CHECK_ASSIGNMENT: Call = 3;
+pub(crate) const CHECK_ASSIGNMENT: Call = 2;
 /// The same of a value with a metavariable or a variable in it, beside its walks.
-pub(crate) const CHECK_ASSIGNMENT_WALK: Call = 9;
+pub(crate) const CHECK_ASSIGNMENT_WALK: Call = 7;
 
-/// `whnfImp`, but for its easy cases.
+/// A walk that keeps the terms it has met in a set (`CheckAssignmentQuick.check`), for one of them that's new: its place in the set,
+/// and what's said of each of its parts but the last. This and the three below hold for terms of each kind, to the last heartbeat.
+pub(crate) fn met(e: ExprView) -> Call {
+    match e {
+        ExprView::App(..) | ExprView::Lam(..) | ExprView::Pi(..) => 2,
+        ExprView::Let(..) => 3,
+        _ => 1,
+    }
+}
+/// `CheckAssignment.check` of a term, `args` its arguments where it's an application.
+pub(crate) fn check(e: ExprView, args: usize) -> Call {
+    match e {
+        ExprView::App(..) => 5 + args as Call,
+        ExprView::Lam(..) | ExprView::Pi(..) => 5,
+        ExprView::Let(..) => 6,
+        ExprView::MData(..) | ExprView::Proj(..) => 4,
+        _ => 2,
+    }
+}
+/// `MkBinding.elim` of a term, the same.
+pub(crate) fn elim(e: ExprView, args: usize) -> Call {
+    match e {
+        ExprView::App(..) => 2 + 2 * args as Call,
+        ExprView::Lam(..) | ExprView::Pi(..) => 3,
+        ExprView::Let(..) => 4,
+        _ => 2,
+    }
+}
+/// The two before of a term that's there already.
+pub(crate) const MET_AGAIN: Call = 1;
+/// `MkBinding.elimMVar`: another metavariable for one, without the `xs` variables that its context had, of which the first has so many
+/// `after` it.
+pub(crate) fn elim_mvar(xs: usize, after: usize) -> Call {
+    (26 + 14 * xs + after) as Call
+}
+
+/// `whnfImp`, where the term is one of the easy cases, or in `whnf`'s cache.
 pub const WHNF: Call = 2;
+/// The same where it isn't.
+pub(crate) const WHNF_ON: Call = 0;
 /// `whnfCore`
-pub(crate) const WHNF_CORE: Call = 2;
+pub(crate) const WHNF_CORE: Call = 1;
+/// `whnfDelayedAssigned?`, which `whnfCore` asks for each application whose head isn't a `fun`.
+pub(crate) const DELAYED_ASSIGNED: Call = 1;
+/// `reduceMatcher?`, which it asks next.
+pub(crate) const REDUCE_MATCHER: Call = 1;
+/// `isAuxDef`, which it asks last, for a definition.
+pub const AUX_DEF: Call = 3;
+/// `whnfCore` of an application, with its head.
+pub(crate) const WHNF_CORE_APP: Call = 2 * WHNF_CORE + DELAYED_ASSIGNED + REDUCE_MATCHER;
 /// `projectCore?`
 pub(crate) const PROJECT: Call = 2;
 /// `reduceNat?`
 pub const REDUCE_NAT: Call = 1;
-/// `getUnfoldableConst?`, with `canUnfoldDefault` or another test.
-pub const UNFOLDABLE: Call = 13;
-/// `unfoldDefinition?`, with the definition's value applied to its arguments.
-pub const UNFOLD: Call = 12;
-/// `unfoldProjInst?`: a projection function of an instance.
-pub const PROJ_INST: Call = 5;
+/// `getUnfoldableConst?` of what isn't a definition.
+pub const LOOK_UP: Call = 5;
+/// The same of an imported definition, with `canUnfoldDefault` or another test.
+pub const UNFOLDABLE: Call = 8;
+/// The same of a definition of the module itself.
+pub const UNFOLDABLE_HERE: Call = 6;
+/// `unfoldDefinition?`, beside the terms that the definition's value becomes.
+pub const UNFOLD: Call = 11;
+/// The same of what isn't a constant's application.
+pub const UNFOLD_NOTHING: Call = 1;
+/// `unfoldProjInst?`, which asks whether an imported function is a class's projection.
+pub const PROJECTION_INFO: Call = 3;
+/// The same of a function of the module itself, and `unfoldProjInstWhenInstances?` at a transparency where it doesn't ask.
+pub const PROJECTION_INFO_HERE: Call = 1;
+/// `unfoldProjInst?` of a class's projection.
+pub const PROJ_INST: Call = 4;
 /// The same where the instance reduces to a constructor.
-pub const PROJ_INST_DONE: Call = 14;
+pub const PROJ_INST_DONE: Call = 2;
 
 /// `inferType`
-pub(crate) const INFER: Call = 4;
+pub(crate) const INFER: Call = 1;
+/// The same of a term that its cache has a place for.
+pub(crate) const INFER_KEPT: Call = 3;
 /// `inferConstType`
 pub(crate) const INFER_CONST: Call = 2;
-/// The same for a constant with universes: its type at these levels.
-pub(crate) const INFER_CONST_LEVELS: Call = 3;
-/// `inferAppType`, `inferProjType`
-pub(crate) const INFER_PART: Call = 3;
+/// `inferAppType`
+pub(crate) const INFER_APP: Call = 2;
+/// `inferProjType`
+pub(crate) const INFER_PROJ: Call = 5;
 /// `inferForallType`, `inferLambdaType`
 pub(crate) const INFER_BINDERS: Call = 10;
+/// `inferConstTypeLazy`, beside [`INFER_CONST`]: `isPropQuick` and the like leave the constant's levels for later.
+pub(crate) const LEVELS_LATER: Call = 3;
 /// `isProp`, `isProof`
 pub(crate) const IS_PROP: Call = 1;
 /// `getFunInfo`
 pub(crate) const FUN_INFO: Call = 4;
 /// `getFunInfoAux`: worked out.
-pub(crate) const FUN_INFO_AUX: Call = 35;
-/// `instantiateMVars`, beside its walk.
+pub(crate) const FUN_INFO_AUX: Call = 18;
+/// The same for each parameter.
+pub(crate) const FUN_INFO_PARAM: Call = 8;
+/// `instantiateMVars`, beside the terms it makes.
 pub(crate) const INSTANTIATE: Call = 4;
+/// The same for a metavariable whose value it writes down again, instantiated.
+pub(crate) const INSTANTIATE_SAVED: Call = 4;
 /// `mkFreshExprMVar`
-pub(crate) const FRESH_MVAR: Call = 9;
+pub(crate) const FRESH_MVAR: Call = 7;
 /// `mkBinding`
-pub(crate) const BINDING: Call = 6;
+pub(crate) const BINDING: Call = 3;
 /// `elimMVarDeps`, beside its walk.
 pub(crate) const ELIM_MVARS: Call = 5;
 

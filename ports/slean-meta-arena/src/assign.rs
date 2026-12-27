@@ -115,15 +115,16 @@ pub(crate) fn occurs_check<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, 
 fn mvars_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
     let mut out = Vec::new();
     let mut walk: Walk = Walk::new(e);
-    let mut visited = 0;
+    // (`typeOccursCheck`'s, which says of each term whether it's new.)
+    let mut beats = 0;
     while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar()) {
-        visited += 1;
-        if matches!(chk.st.expr_view(y), ExprView::MVar(_)) {
+        let y_view = chk.st.expr_view(y);
+        beats += 1 + crate::beats::met(y_view);
+        if matches!(y_view, ExprView::MVar(_)) {
             out.push(y);
         }
     }
-    // `typeOccursCheck`'s walk over the assigned value.
-    charge_visited(chk, visited);
+    chk.ctx.called(beats);
     out
 }
 
@@ -172,6 +173,8 @@ struct CheckCtx {
     rhs: ExprId,
     /// By the terms' keys ([`crate::structural_key_of`]).
     cache: FxHashMap<ExprId, ExprId>,
+    /// What Lean's takes, but for the terms' values and types that it asks for.
+    beats: crate::beats::Call,
 }
 
 impl CheckCtx {
@@ -253,14 +256,13 @@ fn check_assignment_quick<C: ArenaCtx>(
     v: ExprId,
 ) -> bool {
     let except = lctx_codes(chk, xs);
-    let mut visited = 0;
-    let r =
-        check_assignment_quick_walk(chk, idx, mvar, xs, has_ctx_locals, v, &except, &mut visited);
-    charge_visited(chk, visited);
+    let mut beats = 0;
+    let r = check_assignment_quick_walk(chk, idx, mvar, xs, has_ctx_locals, v, &except, &mut beats);
+    chk.ctx.called(beats);
     r
 }
 
-/// [`check_assignment_quick`]'s walk, counting the nodes it records in `visited`.
+/// [`check_assignment_quick`]'s walk, its heartbeats added to `beats`.
 #[allow(clippy::too_many_arguments)]
 fn check_assignment_quick_walk<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -270,12 +272,13 @@ fn check_assignment_quick_walk<C: ArenaCtx>(
     has_ctx_locals: bool,
     v: ExprId,
     except: &[u32],
-    visited: &mut usize,
+    beats: &mut crate::beats::Call,
 ) -> bool {
     let mut walk: Walk = Walk::new(v);
     while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar() || n.has_fvar()) {
-        *visited += 1;
-        match chk.st.expr_view(y) {
+        let y_view = chk.st.expr_view(y);
+        *beats += crate::beats::met(y_view);
+        match y_view {
             ExprView::FVar(_) => {
                 if in_mvar_lctx(chk, idx, y) {
                     continue;
@@ -328,9 +331,10 @@ fn check_assignment_aux<C: ArenaCtx>(
         has_ctx_locals,
         rhs: v,
         cache: FxHashMap::default(),
+        beats: 0,
     };
     let r = check(chk, &mut cc, v);
-    charge_visited(chk, cc.cache.len());
+    chk.ctx.called(cc.beats);
     let made = |e| Value { e, made_anew: true };
     Ok(r?.ok().map(made))
 }
@@ -342,8 +346,11 @@ fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) ->
     }
     let key = crate::structural_key_of(chk, e);
     if let Some(&r) = cc.cache.get(&key) {
+        cc.beats += crate::beats::MET_AGAIN;
         return Ok(Ok(r));
     }
+    let e_view = chk.st.expr_view(e);
+    cc.beats += crate::beats::check(e_view, chk.st.app_num_args(e));
     macro_rules! go {
         ($x:expr) => {
             match check(chk, cc, $x)? {
@@ -352,7 +359,7 @@ fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) ->
             }
         };
     }
-    let r = match chk.st.expr_view(e) {
+    let r = match e_view {
         ExprView::MData(m, b) => {
             let b = go!(b);
             chk.st.mk_mdata(m, b)
@@ -1258,6 +1265,7 @@ fn process_assignment_inner<C: ArenaCtx>(
     if chk.st.app_head(v) == mvar {
         return use_fo_approx(chk, idx, mvar, &args, args.len(), v0);
     }
+    chk.ctx.called(crate::beats::PROCESS_ASSIGNMENT);
     match check_assignment(chk, idx, mvar, &args, v)? {
         None => use_fo_approx(chk, idx, mvar, &args, args.len(), v0),
         Some(v) => {

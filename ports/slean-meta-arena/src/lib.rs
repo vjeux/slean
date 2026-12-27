@@ -3217,15 +3217,12 @@ pub fn beta_rev<C: ReduceCtx>(
                     e = b;
                     i += 1;
                 } else {
-                    return chk.instantiate_rev(b, args);
+                    return chk.beta_body(b, args, sz);
                 }
             }
             ExprView::Let(_, _, v, b, _) if zeta => e = chk.instantiate_body(b, v),
             ExprView::MData(_, x) => e = x,
-            _ => {
-                let h = chk.instantiate_rev(e, &args[..i]);
-                return chk.st.mk_apps(h, &args[i..]);
-            }
+            _ => return chk.beta_body(e, args, i),
         }
     }
 }

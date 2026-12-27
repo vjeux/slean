@@ -20,14 +20,26 @@ use smallvec::SmallVec;
 #[derive(Default, Debug)]
 pub(crate) struct InstMemo {
     generation: u64,
+    /// The calls so far.
+    call: u32,
     /// What the first pass makes of a term, and whether it leaves a delayed assignment in it for
     /// the second.
-    first: FxHashMap<ExprId, (ExprId, bool, u64)>,
+    first: FxHashMap<ExprId, Made>,
     /// What the second pass makes of a term of the first's.
-    second: FxHashMap<ExprId, (ExprId, u64)>,
-    /// The nodes with metavariables the current call visits, a term the memo holds counting one
-    /// (spec 001 FR5's charge).
-    visits: u64,
+    second: FxHashMap<ExprId, Made>,
+    /// The terms that Lean's makes in the current call: one for each that comes out as another (spec 001 FR5). (Lean's knows nothing of
+    /// the calls before. So a term that's known from one is made again, with what's in it, and counts as one.)
+    terms: u64,
+}
+
+/// What a pass made of a term, with what it left for the second one.
+#[derive(Clone, Copy, Debug)]
+struct Made {
+    term: ExprId,
+    more: bool,
+    generation: u64,
+    /// The last call that asked.
+    call: u32,
 }
 
 impl InstMemo {
@@ -43,7 +55,8 @@ impl InstMemo {
             self.second.clear();
         }
         self.generation = generation;
-        self.visits = 0;
+        self.call = self.call.wrapping_add(1);
+        self.terms = 0;
     }
 
     /// Lets go of everything, and of the maps where they have room for more than `most`.
@@ -56,35 +69,40 @@ impl InstMemo {
         self.begin(0);
     }
 
-    /// What `pass` makes of `e` in this generation, where it's known; the visit is counted.
+    /// What `pass` makes of `e` in this generation, where it's known, and whether it's from a call before.
     #[inline]
-    fn made(&mut self, pass: Pass, e: ExprId) -> Option<(ExprId, bool)> {
-        self.visits += 1;
-        match pass {
-            Pass::First => {
-                let &(r, more, g) = self.first.get(&e)?;
-                (g == self.generation).then_some((r, more))
-            }
-            Pass::Second => {
-                let &(r, g) = self.second.get(&e)?;
-                (g == self.generation).then_some((r, false))
-            }
-            Pass::Inside => None,
+    fn made(&mut self, pass: Pass, e: ExprId) -> Option<(Made, bool)> {
+        let made = match pass {
+            Pass::First => self.first.get_mut(&e)?,
+            Pass::Second => self.second.get_mut(&e)?,
+            Pass::Inside => return None,
+        };
+        if made.generation != self.generation {
+            return None;
         }
+        let before = made.call != self.call;
+        made.call = self.call;
+        Some((*made, before))
     }
 
     /// Notes that; not what depends on arguments.
     #[inline]
     fn note(&mut self, pass: Pass, e: ExprId, r: ExprId, more: bool) -> bool {
+        let made = Made {
+            term: r,
+            more,
+            generation: self.generation,
+            call: self.call,
+        };
         match pass {
             Pass::First => {
-                self.first.insert(e, (r, more, self.generation));
+                self.first.insert(e, made);
                 if r != e {
-                    self.first.insert(r, (r, more, self.generation));
+                    self.first.insert(r, made);
                 }
             }
             Pass::Second => {
-                self.second.insert(e, (r, self.generation));
+                self.second.insert(e, made);
             }
             Pass::Inside => return false,
         }
@@ -100,6 +118,18 @@ struct Run<'r, 'c, C: ArenaCtx> {
     /// Whether it's in the second pass, and whether that saved a value.
     second: bool,
     saved: bool,
+    /// How many metavariables' values were saved.
+    saves: u64,
+}
+
+impl<C: ArenaCtx> Run<'_, '_, C> {
+    /// Counts the term that's made of `e`, `r`, where it's another one. (What stands for a metavariable isn't made.)
+    #[inline]
+    fn count(&mut self, e: ExprId, r: ExprId) {
+        if r != e && !matches!(self.chk.st.expr_view(e), ExprView::MVar(_)) {
+            self.memo.terms += 1;
+        }
+    }
 }
 
 slean_term::forward_form! {
@@ -125,6 +155,7 @@ impl<C: ArenaCtx> Assignments for Run<'_, '_, C> {
     fn save(&mut self, m: ExprId, _: ExprId, v: ExprId) {
         self.chk.ctx.mctx_mut().compress(m, v);
         self.saved |= self.second;
+        self.saves += 1;
     }
 
     fn delayed(&mut self, m: ExprId) -> Option<Delayed<Self>> {
@@ -190,11 +221,16 @@ impl<C: ArenaCtx> Assignments for Run<'_, '_, C> {
 
     #[inline]
     fn made(&mut self, pass: Pass, e: ExprId) -> Option<(ExprId, bool)> {
-        self.memo.made(pass, e)
+        let (known, before) = self.memo.made(pass, e)?;
+        if before {
+            self.count(e, known.term);
+        }
+        Some((known.term, known.more))
     }
 
     #[inline]
     fn note(&mut self, pass: Pass, e: ExprId, r: ExprId, more: bool) -> bool {
+        self.count(e, r);
         self.memo.note(pass, e, r, more)
     }
 
@@ -229,6 +265,7 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
         levels: FxHashMap::default(),
         second: false,
         saved: false,
+        saves: 0,
     };
     let (mut r, more) = first(&mut run, e);
     if more {
@@ -236,16 +273,14 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
         r = second(&mut run, r);
     }
     let Run {
-        chk, memo, saved, ..
+        chk,
+        memo,
+        saved,
+        saves,
+        ..
     } = run;
-    // spec 001 FR5: C++ `instantiateMVars` records each node with metavariables it visits in its
-    // cache, which this walk does not allocate for: one heartbeat per node visited, a term the
-    // generation's memo holds counting one (counting the nodes under it again overcharged shared
-    // terms, past the limits lean4's tests/elab/linearCategory_perf_issue.lean and
-    // 4595_slowdown.lean set), which keeps a type class search over a deep term (about 28 per node
-    // of `Inhabited (Fin (succⁿ ?x))`) under Lean's count (about 54) and over the bound runaway
-    // searches need.
-    chk.ctx.charge_heartbeats(memo.visits);
+    chk.ctx.made(memo.terms);
+    chk.ctx.called(crate::beats::INSTANTIATE_SAVED * saves);
     let m = chk.ctx.mctx_mut();
     // (a pending metavariable's value saved now can be all another one's lacked)
     m.assign_gen += u64::from(saved);
@@ -277,6 +312,7 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
         levels: FxHashMap::default(),
         second: false,
         saved: false,
+        saves: 0,
     };
     instantiate_level(&mut run, l)
 }
@@ -285,23 +321,27 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
 mod tests {
     use super::*;
 
-    /// spec 027 FR25: what a term was instantiated to holds in its generation, and is its own instantiation;
-    /// spec 001 FR5: each question counts one visit.
+    /// spec 027 FR25: what a term was instantiated to holds in its generation, and is its own instantiation; spec 001 FR5: it says
+    /// whether it's from a call before, at the first question of a call.
     #[test]
     fn an_instantiation_holds_for_its_generation() {
         let (m, ty) = (ExprId(7), ExprId(9));
         let mut memo = InstMemo::default();
         memo.begin(3);
         assert!(memo.note(Pass::First, m, ty, true));
-        let both = |memo: &mut InstMemo| [m, ty].map(|e| memo.made(Pass::First, e));
-        assert_eq!(both(&mut memo), [Some((ty, true)); 2]);
-        assert_eq!(memo.made(Pass::Second, m), None);
+        let made = |memo: &mut InstMemo, e| {
+            let (r, before) = memo.made(Pass::First, e)?;
+            Some((r.term, r.more, before))
+        };
+        let both = |memo: &mut InstMemo| [m, ty].map(|e| made(memo, e));
+        assert_eq!(both(&mut memo), [Some((ty, true, false)); 2]);
+        assert!(memo.made(Pass::Second, m).is_none());
         assert!(!memo.note(Pass::Inside, m, ty, false));
-        assert_eq!(memo.visits, 3);
         memo.begin(4);
         assert_eq!(both(&mut memo), [None; 2]);
         memo.begin(3);
-        assert_eq!(both(&mut memo), [Some((ty, true)); 2]);
+        assert_eq!(both(&mut memo), [Some((ty, true, true)); 2]);
+        assert_eq!(both(&mut memo), [Some((ty, true, false)); 2]);
         memo.clear(1 << 10);
         assert_eq!(both(&mut memo), [None; 2]);
     }

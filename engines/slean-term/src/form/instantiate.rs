@@ -20,7 +20,13 @@ pub trait Instantiate: Form {
     fn beta(&mut self, f: Self::Expr, args: &[Self::Expr]) -> Self::Expr;
     /// `i - n`
     fn lower_index(&mut self, i: Self::Index, n: u32) -> Self::Index;
+    /// spec 001 FR5: Lean's `instantiateBetaRevRange` made so many terms, and so many small objects beside them, which aren't there.
+    fn allocated(&mut self, terms: u64, beside: u64);
 }
+
+/// What Lean's `visit` allocates for each part it comes to, beside the new one: the key, the place in the table or what's found
+/// there, and the result with the table.
+const PART: u64 = 3;
 
 /// `e.instantiateBetaRevRange 0 args.size args`: the loose bound variables of `e` instantiated with `args`
 /// (`instantiateRevRange`), an application whose head becomes one of them beta-reduced (`betaRev`).
@@ -42,8 +48,12 @@ pub fn instantiate_beta_rev<F: Instantiate>(f: &mut F, e: F::Expr, args: &[F::Ex
         f,
         args,
         cache: FxHashMap::default(),
+        parts: 0,
     };
-    b.visit(e, 0)
+    let r = b.visit(e, 0);
+    let (made, parts) = (b.cache.len() as u64, b.parts);
+    f.allocated(made, PART * parts);
+    r
 }
 
 /// `instantiateBetaRevRange`'s traversal; one cache for both visits, as Lean's.
@@ -51,6 +61,8 @@ struct BetaRev<'x, F: Instantiate> {
     f: &'x mut F,
     args: &'x [F::Expr],
     cache: FxHashMap<(F::Structural, u32), F::Expr>,
+    /// The parts visited, those that the cache had, too.
+    parts: u64,
 }
 
 impl<F: Instantiate> BetaRev<'_, F> {
@@ -70,6 +82,7 @@ impl<F: Instantiate> BetaRev<'_, F> {
 
     /// `checkCache`
     fn cached(&mut self, e: F::Expr, offset: u32, k: impl FnOnce(&mut Self) -> F::Expr) -> F::Expr {
+        self.parts += 1;
         if let Some(&r) = self.cache.get(&(self.f.structural(e), offset)) {
             return r;
         }

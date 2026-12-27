@@ -114,6 +114,81 @@ impl<K: Key> Drop for Seen<K> {
     }
 }
 
+/// What a term made anew from another one asks while it's made.
+pub(crate) trait Remembers<K: Key> {
+    /// What was made of `k`.
+    fn get(&self, k: K) -> Option<ExprId>;
+    /// `r` was made of `k`, or is it.
+    fn insert(&mut self, k: K, r: ExprId);
+    /// Another term was made of `k`.
+    fn made(&mut self, _: K) {}
+}
+
+impl<K: Key> Remembers<K> for Memo<K> {
+    #[inline]
+    fn get(&self, k: K) -> Option<ExprId> {
+        Memo::get(self, k)
+    }
+
+    #[inline]
+    fn insert(&mut self, k: K, r: ExprId) {
+        Memo::insert(self, k, r);
+    }
+}
+
+/// [`Memo`], and of how many parts another term was made, each counted once.
+pub(crate) struct Counted<K: Key> {
+    memo: Memo<K>,
+    /// The first of them.
+    first: SmallVec<[K; LISTED]>,
+    made: u32,
+}
+
+impl<K: Key> Counted<K> {
+    pub(crate) fn new() -> Self {
+        Counted {
+            memo: Memo::default(),
+            first: SmallVec::new(),
+            made: 0,
+        }
+    }
+
+    /// How many there were.
+    pub(crate) fn count(&self) -> u32 {
+        self.made
+    }
+}
+
+impl<K: Key> Remembers<K> for Counted<K> {
+    #[inline]
+    fn get(&self, k: K) -> Option<ExprId> {
+        self.memo.get(k)
+    }
+
+    #[inline]
+    fn insert(&mut self, k: K, r: ExprId) {
+        self.memo.insert(k, r);
+    }
+
+    /// (A part that the memo doesn't remember is one of the first [`LISTED`] visited, so if it was made before, it's one of the
+    /// first [`LISTED`] made.)
+    #[inline]
+    fn made(&mut self, k: K) {
+        // (no way out of the loop, so that it's done some at a time)
+        let mut again = false;
+        for &x in &self.first {
+            again |= x == k;
+        }
+        if again {
+            return;
+        }
+        self.made = self.made.saturating_add(1);
+        if self.first.len() < LISTED {
+            self.first.push(k);
+        }
+    }
+}
+
 /// What a walk made of each part it visited. Its first parts are not remembered: one met twice among them is made twice,
 /// to the same term.
 #[derive(Debug)]

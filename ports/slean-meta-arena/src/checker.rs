@@ -749,6 +749,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         instantiate_rev(&mut self.st, e, subst)
     }
 
+    /// What `betaRev` gives: `body`, which stands under `n` `fun`s, with the first `n` of `args` for their variables, applied to the
+    /// rest. Lean makes these terms one by one, and each is a heartbeat ([`instantiate_rev_counted`]).
+    pub fn beta_body(&mut self, body: ExprId, args: &[ExprId], n: usize) -> ExprId {
+        let (body, made) = instantiate_rev_counted(&mut self.st, body, &args[..n]);
+        self.ctx.made(u64::from(made) + (args.len() - n) as u64);
+        self.st.mk_apps(body, &args[n..])
+    }
+
     /// `e.hasLooseBVar i`.
     pub fn has_loose_bvar(&self, e: ExprId, i: u32) -> bool {
         has_loose_bvar(&self.st, e, i)
@@ -1048,10 +1056,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     {
                         return Ok((r, true));
                     }
-                    let inst = instantiate_rev(&mut self.st, body, &args[..m]);
-                    let r = self.st.mk_apps(inst, &args[m..]);
+                    let r = self.beta_body(body, &args, m);
                     Ok((self.whnf_core(r)?, true))
                 } else if C::MVARS && self.kind(f) == ExprKind::MVar {
+                    self.ctx.called(crate::beats::DELAYED_ASSIGNED);
                     if let Some(r) = C::whnf_delayed_assigned(self, f, e)? {
                         Ok((self.whnf_core(r)?, false))
                     } else if f == f0 {
@@ -1062,6 +1070,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         Ok((r, true))
                     }
                 } else if f == f0 {
+                    self.ctx
+                        .called(crate::beats::DELAYED_ASSIGNED + crate::beats::REDUCE_MATCHER);
                     if !self.ctx.iota() {
                         Ok((e, false))
                     } else if n >= unmade::WIDE
@@ -1088,7 +1098,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::Let(_, _, v, b, nondep) => {
                 if self.ctx.zeta() && (!nondep || self.ctx.zeta_have()) {
-                    let r = instantiate1(&mut self.st, b, v);
+                    let (r, made) = instantiate1_counted(&mut self.st, b, v);
+                    self.ctx.made(made.into());
                     Ok((self.whnf_core(r)?, true))
                 } else if self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0 {
                     Ok((self.whnf_core(b)?, true))
@@ -1129,7 +1140,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let depth = self.rec_depth;
         self.inc_rec_depth()?;
         self.ctx
-            .called(crate::beats::WHNF + 2 * crate::beats::WHNF_CORE);
+            .called(crate::beats::WHNF + crate::beats::WHNF_ON + crate::beats::WHNF_CORE_APP);
         let r = (self.check_stack())
             .and_then(|()| C::check_whnf(self, Spent::Step))
             .and_then(|()| self.whnf_core_applied(f, levels, args))
@@ -1157,12 +1168,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// ([`Checker::with_inc_rec_depth`]) from here, though its easy cases need none of their own.
     pub fn whnf(&mut self, e: ExprId) -> R<ExprId> {
         self.check_rec_depth()?;
+        self.ctx.called(crate::beats::WHNF);
         let e = match easy_cases(self, e)? {
             Easy::Done(e) => return Ok(e),
             Easy::Hard(e) => e,
         };
         self.reductions += 1;
-        self.ctx.called(crate::beats::WHNF);
         let diag = self.shows_steps();
         let closed = self.metas_cache_takes(e);
         let key = match self.keyed(e) {
@@ -1227,6 +1238,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let (r, frames) = self.count_frames(|c| {
             let depth = c.rec_depth;
             c.rec_depth += 1;
+            c.ctx.called(crate::beats::WHNF_ON);
             let r = C::check_whnf(c, Spent::Step)
                 .and_then(|()| c.whnf_core(e))
                 .and_then(|r| c.whnf_loop(r));
@@ -1252,7 +1264,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let answer = self.answer(&m, r, of_a_hit, frames, Unkeyed::Options);
         if closed {
             // A term Meta caches: a computation around it finds its result there.
-            self.cached_beats = m.beats.1 + self.ctx.heartbeats().saturating_sub(m.beats.0);
+            self.kept_by_meta(&m);
         }
         let names = self.names_hold(&m);
         match (key, state) {
@@ -1333,7 +1345,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// with: its frame ([`Checker::with_inc_rec_depth`], [`Checker::whnf`] gives it back) and check.
     fn whnf_again(&mut self) -> R<()> {
         self.inc_rec_depth()?;
-        self.ctx.called(crate::beats::WHNF);
+        self.ctx.called(crate::beats::WHNF + crate::beats::WHNF_ON);
         C::check_whnf(self, Spent::Step)
     }
 

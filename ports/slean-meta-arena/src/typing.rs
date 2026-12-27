@@ -55,7 +55,7 @@ fn infer_proj_type<F: MetaForm>(
     e: F::Expr,
     (c, i, x): (F::Name, F::Index, F::Expr),
 ) -> Result<F::Expr, F::Error> {
-    m.called(beats::INFER_PART);
+    m.called(beats::INFER_PROJ);
     let of = m.infer_type(x)?;
     let of = m.whnf(of)?;
     let failed = |m: &mut F| Err(m.throw(Throw::InvalidProjection(e, of)));
@@ -101,7 +101,7 @@ fn infer_app_type<F: MetaForm>(
     f: F::Expr,
     args: &[F::Expr],
 ) -> Result<F::Expr, F::Error> {
-    m.called(beats::INFER_PART);
+    m.called(beats::INFER_APP);
     let ty = m.infer_type(f)?;
     applied(m, f, ty, args)
 }
@@ -237,6 +237,9 @@ fn quick_app<F: MetaForm>(m: &mut F, is: Is, f: F::Expr, n: usize) -> Result<LB,
 /// What the type that `f` is declared with, a constant or a variable, says of `f` applied to `n` arguments.
 fn declared<F: MetaForm>(m: &mut F, is: Is, f: F::Expr, n: usize) -> Result<LB, F::Error> {
     let ty = m.declared_type(f)?;
+    if matches!(m.view(f), View::Const(..)) {
+        m.called(beats::LEVELS_LATER);
+    }
     match is {
         Is::Proof => is_arrow_proposition(m, ty, n),
         _ => Ok(is_arrow(m, is, ty, n)),

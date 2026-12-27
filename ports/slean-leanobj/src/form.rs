@@ -166,6 +166,11 @@ impl<'a> Instantiate for Objects<'a> {
     fn lower_index(&mut self, i: &'a Nat, n: u32) -> &'a Nat {
         self.keep(Nat::sub(i, &Nat::from_u64(n.into())))
     }
+
+    /// (The terms are Lean's, which counted as they were made.)
+    fn allocated(&mut self, _terms: u64, beside: u64) {
+        lean_obj::charge(beside);
+    }
 }
 
 /// `Name.cmp a b`
