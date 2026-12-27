@@ -4,8 +4,9 @@
 //! restricted products to its quaternion algebras, 96 s of its 114 s build at
 //! `LEAN_NUM_THREADS=16`, waited behind modules no other module imports. A module's priority is
 //! the length of the longest chain of the build's modules importing it (itself 1), from the
-//! imports each module's header names as Lake fetches it ([`note_imports`]); the waiting module
-//! with the highest goes first, the order asked among equals.
+//! imports each module's header names as Lake fetches it ([`note_imports`]), as far as it's known
+//! when the module asks for its slot; the waiting module with the highest goes first, the order
+//! asked among equals. (Places that follow what Lake finds later were measured, and win nothing.)
 
 use slean_base::names::Name;
 use slean_base::sync::Mutex;
