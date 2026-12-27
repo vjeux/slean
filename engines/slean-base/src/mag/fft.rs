@@ -390,8 +390,19 @@ fn rests(r: &mut [u64], x: &mut [u64], a: &[u64]) {
     settle(x, -i64::from(borrow));
 }
 
+/// `r = p` modulo `β^n − 1`, for the `n` limbs of `r`: the parts of `p`, `n` limbs each, added up.
+pub(super) fn fold(r: &mut [u64], p: &[u64]) {
+    r.fill(0);
+    for part in p.chunks(r.len()) {
+        // (`β^n` is 1, and what's left below it no more than `β^n − 2`)
+        if add_to(r, part) {
+            add_to(r, &[1]);
+        }
+    }
+}
+
 /// How much room [`wrapped`] needs for `n` limbs, and for a second number where there's one.
-fn wrapped_room(n: usize, second: bool) -> usize {
+pub(super) fn wrapped_room(n: usize, second: bool) -> usize {
     if n < HALVES || n % 2 == 1 {
         return 2 * n;
     }
@@ -412,13 +423,7 @@ pub(super) fn wrapped(r: &mut [u64], a: &[u64], b: Option<&[u64]>, room: &mut [u
             (false, true) => mul::product_into(p, a, b),
             (false, false) => mul::product_into(p, b, a),
         }
-        r.fill(0);
-        for part in p.chunks(n) {
-            // (`β^n` is 1, and what's left below it no more than `β^n − 2`)
-            if add_to(r, part) {
-                add_to(r, &[1]);
-            }
-        }
+        fold(r, p);
         return least(r);
     }
     let h = n / 2;
@@ -474,7 +479,7 @@ fn cost_wrapped(n: usize) -> usize {
 
 /// A length no less than `n` for a product modulo `β^n − 1`: of those that are 32 to 64 times a power of 2, and up to a quarter longer, the one that takes
 /// the least time.
-fn length(n: usize) -> usize {
+pub(super) fn length(n: usize) -> usize {
     let step = 1 << (n / 32).max(1).ilog2();
     let n = n.next_multiple_of(step);
     (n..=n + n / 4)

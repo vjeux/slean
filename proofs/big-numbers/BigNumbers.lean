@@ -16,6 +16,7 @@ import BigNumbers.Fermat
 import BigNumbers.Transform
 import BigNumbers.Schonhage
 import BigNumbers.Whole
+import BigNumbers.Inverse
 import BigNumbers.Gcd
 import BigNumbers.Lehmer
 import BigNumbers.Powers
@@ -43,6 +44,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `Toom`: Toom and Cook's products in three and in four pieces, and their squares.
 * `Fermat`, `Transform`, `Schonhage`: Schönhage and Strassen's transform, from the numbers modulo `β^n + 1` to the product.
 * `Whole`: every product, with all of these ways one in the other.
+* `Inverse`: very long divisions, by the divisor's inverse; and with it every quotient and remainder that the code finds.
 * `ByOne`: quotients and remainders by one limb.
 * `ByTwo`: by two limbs, and which way is taken.
 * `Division`, `LongDivision`, `Quotients`: by more limbs, one after the other, by halves, and from the highest limbs alone.
@@ -124,6 +126,12 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.piecesF_right
 #print axioms BigNumbers.product_right
 #print axioms BigNumbers.everyProduct_right
+#print axioms BigNumbers.putRight_right
+#print axioms BigNumbers.invert_right
+#print axioms BigNumbers.block_right
+#print axioms BigNumbers.byInverse_right
+#print axioms BigNumbers.quotientByInverse_right
+#print axioms BigNumbers.divisions_right
 #print axioms BigNumbers.gcdMag_right
 #print axioms BigNumbers.quotient_below
 #print axioms BigNumbers.gcdByLimb_right

@@ -12,10 +12,10 @@ way (`quotientBy_right`).
 |---|---|---|
 | `rows`, any | `engines/slean-base/src/mag/div.rs` `by_rows` | `3c5ef7b2` |
 | `bySchool` | `engines/slean-base/src/mag/div.rs` `by_school` | `2ac647a1` |
-| `blocks`, `divideBy` | `engines/slean-base/src/mag/div.rs` `divide_by` | `92ec481a` |
+| `blocks`, `divideBy` | `engines/slean-base/src/mag/div.rs` `divide_by` | `5af933ce` |
 | `byTop` | `engines/slean-base/src/mag/div.rs` `by_top` | `1f911cb7` |
 | `byTop`: its `s` | `engines/slean-base/src/mag/div.rs` `by_equal_top` | `8c74c78c` |
-| `byHalves`, `quotientBy` | `engines/slean-base/src/mag/div.rs` `quotient_by` | `2049922f` |
+| `byHalves`, `quotientBy` | `engines/slean-base/src/mag/div.rs` `quotient_by` | `35496c9c` |
 | `needs` | `engines/slean-base/src/mag/div.rs` `scratch` | `ebdb6369` |
 -/
 
@@ -351,23 +351,37 @@ theorem blocks_right {β half : Nat} {g : List Nat → List Nat × List Nat} {d 
 
 /-- `divide_by`, for a divisor with the inverse `v`: by rows where `rows` says so, whatever it says, and otherwise by halves, each of them found by the
 higher half of the divisor in the same way. (`depth` is how often that may be; where it's nothing the rows are right, too.) -/
-def divideBy (β : Nat) (rows : Nat → Nat → Bool) (mul : List Nat → List Nat → List Nat) (v : Nat) : (depth : Nat) → (u d : List Nat) → List Nat × List Nat
+def divideBy (β : Nat) (rows long : Nat → Nat → Bool) (far : List Nat → List Nat → List Nat × List Nat) (mul : List Nat → List Nat → List Nat) (v : Nat) :
+    (depth : Nat) → (u d : List Nat) → List Nat × List Nat
   | 0, u, d => bySchool β false u d v
   | depth + 1, u, d =>
     if rows d.length (u.length - d.length) then bySchool β false u d v
-    else blocks (fun w => if rows d.length (w.length - d.length) then bySchool β false w d v else byTop β (divideBy β rows mul v depth) mul w d)
+    else if long d.length (u.length - d.length) then far u d
+    else blocks (fun w => if rows d.length (w.length - d.length) then bySchool β false w d v else byTop β (divideBy β rows long far mul v depth) mul w d)
       ((d.length + 1) / 2) (u.length - d.length) (u.length - d.length) u
 
-/-- **`divide_by` divides,** whatever the lengths are at which another way begins. -/
-theorem divideBy_right {β : Nat} (rows : Nat → Nat → Bool) {mul : List Nat → List Nat → List Nat} (hm : Multiplies β mul) (depth : Nat) {u d : List Nat}
+/-- What `divide_by` does, as the others need it. -/
+def Right (β : Nat) (f : List Nat → List Nat → List Nat × List Nat) : Prop :=
+  ∀ u d, Shifted β d → Limbs β u → d.length ≤ u.length → value β u < β ^ (u.length - d.length) * value β d → Divides β u d (f u d)
+
+/-- That for some lengths. -/
+def RightFor (β : Nat) (lengths : Nat → Nat → Bool) (f : List Nat → List Nat → List Nat × List Nat) : Prop :=
+  ∀ u d, lengths d.length (u.length - d.length) = true → Shifted β d → Limbs β u → d.length ≤ u.length →
+    value β u < β ^ (u.length - d.length) * value β d → Divides β u d (f u d)
+
+/-- **`divide_by` divides,** whatever the lengths are at which another way begins, if `far` does (`by_inverse`), where it's taken. -/
+theorem divideBy_right {β : Nat} (rows long : Nat → Nat → Bool) {far : List Nat → List Nat → List Nat × List Nat} (hfar : RightFor β long far)
+    {mul : List Nat → List Nat → List Nat} (hm : Multiplies β mul) (depth : Nat) {u d : List Nat}
     (hd : Shifted β d) (hu : Limbs β u) (h : d.length ≤ u.length) (lt : value β u < β ^ (u.length - d.length) * value β d) :
-    Divides β u d (divideBy β rows mul (inverse β d) depth u d) := by
+    Divides β u d (divideBy β rows long far mul (inverse β d) depth u d) := by
   induction depth generalizing u d with
   | zero => exact bySchool_right hd hu h lt
   | succ depth ih =>
     simp only [divideBy]
     split
     · exact bySchool_right hd hu h lt
+    split
+    · exact hfar u d (by assumption) hd hu h lt
     · have two2 := hd.long
       refine blocks_right hd (by omega) ?_ (u.length - d.length) (u.length - d.length) (Nat.le_refl _) (by omega) hu lt
       intro w hw l1 l2 lt'
@@ -383,22 +397,25 @@ theorem divideBy_right {β : Nat} (rows : Nat → Nat → Bool) {mul : List Nat 
 
 /-- How many limbs of room `divide_by` takes for its products: `by_top`, which is asked for any number `b` of limbs up to half of the divisor's, takes one less
 than the divisor has, and before that, in the same place, what the division by the `b + 1` highest ones takes. -/
-def needs (rows : Nat → Nat → Bool) : (depth : Nat) → (n k : Nat) → Nat
+def needs (rows long : Nat → Nat → Bool) : (depth : Nat) → (n k : Nat) → Nat
   | 0, _, _ => 0
   | depth + 1, n, k =>
-    if rows n k then 0
-    else (List.range' 1 ((n + 1) / 2)).foldl (fun most b => max most (if rows n b then 0 else max (n - 1) (needs rows depth (b + 1) b))) 0
+    if rows n k || long n k then 0
+    else (List.range' 1 ((n + 1) / 2)).foldl (fun most b => max most (if rows n b then 0 else max (n - 1) (needs rows long depth (b + 1) b))) 0
 
 /-- **`scratch` is enough:** no room where the rows are taken, and otherwise as much as the divisor has limbs. -/
-theorem needs_right (rows : Nat → Nat → Bool) (depth : Nat) {n k : Nat} (h : 2 ≤ n) : needs rows depth n k ≤ if rows n k then 0 else n := by
+theorem needs_right (rows long : Nat → Nat → Bool) (depth : Nat) {n k : Nat} (h : 2 ≤ n) : needs rows long depth n k ≤ if rows n k then 0 else n := by
   induction depth generalizing n k with
   | zero => simp [needs]
   | succ depth ih =>
     simp only [needs]
     split
-    · exact Nat.le_refl _
-    · have fold (bs : List Nat) (hb : ∀ b ∈ bs, 1 ≤ b ∧ b ≤ (n + 1) / 2) (most : Nat) (hm : most ≤ n) :
-          bs.foldl (fun most b => max most (if rows n b then 0 else max (n - 1) (needs rows depth (b + 1) b))) most ≤ n := by
+    · exact Nat.zero_le _
+    · rename_i no
+      have no : ¬rows n k = true := fun h => no (by simp [h])
+      simp only [no, Bool.false_eq_true, ite_false]
+      have fold (bs : List Nat) (hb : ∀ b ∈ bs, 1 ≤ b ∧ b ≤ (n + 1) / 2) (most : Nat) (hm : most ≤ n) :
+          bs.foldl (fun most b => max most (if rows n b then 0 else max (n - 1) (needs rows long depth (b + 1) b))) most ≤ n := by
         induction bs generalizing most with
         | nil => exact hm
         | cons b bs step =>
@@ -416,27 +433,33 @@ theorem needs_right (rows : Nat → Nat → Bool) (depth : Nat) {n k : Nat} (h :
 theorem Near.more {D U q t c c' E : Nat} (h : Near D U q t c E) (hc : c ≤ c') : Near D U q t c' E :=
   ⟨h.1, Nat.le_trans h.2 (Nat.add_le_add_left (Nat.mul_le_mul_right _ hc) _)⟩
 
-/-- `quotient_by`'s loop: `i` limbs of the quotient are left to be found, half of them by `f` (that's `divide_by`), by as many limbs of the divisor and one
-more, as long as there are `cuts` of them or more; then one after the other. -/
-def byHalves (β cuts : Nat) (f : List Nat → List Nat → List Nat × List Nat) (d : List Nat) (v : Nat) : (fuel : Nat) → (i : Nat) → (u : List Nat) →
-    List Nat × List Nat
-  | 0, _, u => bySchool β true u d v
+/-- `quotient_by`'s loop: `i` limbs of the quotient are left to be found, all but `step i` of them now by `f` (that's `divide_by`), by as many limbs of the
+divisor as `i` and one more, as long as `i` isn't below `cuts`; the last ones by `last`. (`by_inverse`'s loop is this one, too.) -/
+def byHalves (β cuts : Nat) (step : Nat → Nat) (f : List Nat → List Nat → List Nat × List Nat) (last : List Nat → List Nat × List Nat) (d : List Nat) :
+    (fuel : Nat) → (i : Nat) → (u : List Nat) → List Nat × List Nat
+  | 0, _, u => last u
   | fuel + 1, i, u =>
-    if i < cuts then bySchool β true u d v else
+    if i < cuts then last u else
     let p := d.length - (i + 1)
     if (cmpMag (u.drop (i + p)) (d.drop p)).isGE then (u.take (d.length - 1) ++ [0], List.replicate i (β - 1))
     else
-      let j := i - i / 2
+      let j := step i
       let s := f (u.drop (j + p)) (d.drop p)
-      let more := byHalves β cuts f d v fuel j (u.take (j + p) ++ s.1)
+      let more := byHalves β cuts step f last d fuel j (u.take (j + p) ++ s.1)
       (more.1, more.2 ++ s.2)
 
-/-- `by_digits` with `CUT`, for whole numbers. -/
-theorem bySchool_cut {β P0 α δ0 : Nat} {u d : List Nat} (hd : Shifted β d) (hu : Limbs β u) (h : d.length ≤ u.length) (hα : α < P0) (hδ0 : δ0 < P0)
-    (hP : P0 = 1 ∨ u.length < 2 * d.length) (lt : α + P0 * value β u < β ^ (u.length - d.length) * (δ0 + P0 * value β d)) :
-    let r := bySchool β true u d (inverse β d)
+/-- What a function does that finds a quotient alone, from the highest limbs `u` and `d` of two numbers, of which the others are `α` and `δ0`, below `P0`: the
+quotient is near the right one, and the remainder's highest limb says how near. -/
+def Finds (β : Nat) (u d : List Nat) (r : List Nat × List Nat) : Prop :=
+  ∀ P0 α δ0, α < P0 → δ0 < P0 → (P0 = 1 ∨ u.length < 2 * d.length) →
+    α + P0 * value β u < β ^ (u.length - d.length) * (δ0 + P0 * value β d) →
     Near (δ0 + P0 * value β d) (α + P0 * value β u) (value β r.2) (r.1.getD (d.length - 1) 0) (u.length - d.length) (P0 * β ^ (d.length - 1))
-      ∧ r.1.length = d.length ∧ r.2.length = u.length - d.length ∧ Limbs β r.2 := by
+      ∧ r.1.length = d.length ∧ r.2.length = u.length - d.length ∧ Limbs β r.2
+
+/-- `by_digits` with `CUT`, for whole numbers. -/
+theorem bySchool_cut {β : Nat} {u d : List Nat} (hd : Shifted β d) (hu : Limbs β u) (h : d.length ≤ u.length) :
+    Finds β u d (bySchool β true u d (inverse β d)) := by
+  intro P0 α δ0 hα hδ0 hP lt
   have hβ : 0 < β := by have := hd.top.2; omega
   have two2 := hd.long
   have du := two_highest (β := β) (xs := u) (by omega)
@@ -452,33 +475,58 @@ theorem bySchool_cut {β P0 α δ0 : Nat} {u d : List Nat} (hd : Shifted β d) (
   simp only [bySchool, inverse]
   exact ⟨n, by omega, b, c⟩
 
-theorem byHalves_right {β cuts P0 α δ0 : Nat} {f : List Nat → List Nat → List Nat × List Nat} {d : List Nat} (hd : Shifted β d) (hc : 2 ≤ cuts)
-    (hf : ∀ u d, Shifted β d → Limbs β u → d.length ≤ u.length → value β u < β ^ (u.length - d.length) * value β d → Divides β u d (f u d))
-    (hα : α < P0) (hδ0 : δ0 < P0) (fuel i : Nat) {u : List Nat} (hu : Limbs β u) (h : u.length = d.length + i) (hP : P0 = 1 ∨ i < d.length)
-    (lt : α + P0 * value β u < β ^ i * (δ0 + P0 * value β d)) :
-    let r := byHalves β cuts f d (inverse β d) fuel i u
-    Near (δ0 + P0 * value β d) (α + P0 * value β u) (value β r.2) (r.1.getD (d.length - 1) 0) i (P0 * β ^ (d.length - 1))
-      ∧ r.1.length = d.length ∧ r.2.length = i ∧ Limbs β r.2 := by
+/-- Without any limb left to be found, what's there is what's left. -/
+theorem finds_none {β : Nat} {u d : List Nat} (h : u.length = d.length) (d0 : 0 < d.length) : Finds β u d (u, []) := by
+  intro P0 α δ0 _ _ _ lt
+  have cut := value_take_drop (β := β) u (d.length - 1)
+  have l : (u.take (d.length - 1)).length = d.length - 1 := by simp; omega
+  have top : value β (u.drop (d.length - 1)) = u.getD (d.length - 1) 0 := by
+    rw [List.drop_eq_getElem_cons (by omega), List.drop_eq_nil_of_le (by omega), List.getD, List.getElem?_eq_getElem (by omega)]
+    simp [value]
+  rw [l, top] at cut
+  rw [show u.length - d.length = 0 by omega] at lt ⊢
+  rw [Nat.pow_zero, Nat.one_mul] at lt
+  refine ⟨⟨by simpa [value] using lt, ?_⟩, h, rfl, .nil⟩
+  simp only [value, Nat.zero_mul, Nat.zero_add, Nat.add_zero]
+  have : u.getD (d.length - 1) 0 * (P0 * β ^ (d.length - 1)) ≤ P0 * value β u := by
+    have g : u.getD (d.length - 1) 0 * (P0 * β ^ (d.length - 1)) = P0 * (β ^ (d.length - 1) * u.getD (d.length - 1) 0) := by grind
+    rw [g]; exact Nat.mul_le_mul_left _ (by omega)
+  omega
+
+/-- **The loop finds a quotient,** whatever the steps are, if `f` divides by the highest limbs of `d` and `last` finds what's left; both only for the numbers of
+limbs left that there are on the way (`ok`). -/
+theorem byHalves_right {β cuts : Nat} {step : Nat → Nat} {f : List Nat → List Nat → List Nat × List Nat} {last : List Nat → List Nat × List Nat} {d : List Nat}
+    (hd : Shifted β d) (hc : 1 ≤ cuts) {ok : Nat → Prop} (hs : ∀ i, ok i → cuts ≤ i → step i < i ∧ ok (step i))
+    (hf : ∀ i u, ok i → cuts ≤ i → Limbs β u → u.length = d.length - (d.length - (i + 1)) + (i - step i) →
+      value β u < β ^ (i - step i) * value β (d.drop (d.length - (i + 1))) → Divides β u (d.drop (d.length - (i + 1))) (f u (d.drop (d.length - (i + 1)))))
+    (hl : ∀ i u, ok i → i < cuts → Limbs β u → u.length = d.length + i → Finds β u d (last u))
+    (fuel i : Nat) (fi : i ≤ fuel) (oi : ok i) {u : List Nat} (hu : Limbs β u) (h : u.length = d.length + i) :
+    Finds β u d (byHalves β cuts step f last d fuel i u) := by
   have hβ : 0 < β := by have := hd.top.2; omega
   have two2 := hd.long
+  intro P0 α δ0 hα hδ0 hP lt
   have li : u.length - d.length = i := by omega
-  have base {u : List Nat} {i : Nat} (hu : Limbs β u) (h : u.length = d.length + i) (hP : P0 = 1 ∨ i < d.length)
+  rw [li] at lt ⊢
+  replace hP : P0 = 1 ∨ i < d.length := by omega
+  have base {i : Nat} {u : List Nat} (oi : ok i) (hi : i < cuts) (hu : Limbs β u) (h : u.length = d.length + i) (hP : P0 = 1 ∨ i < d.length)
       (lt : α + P0 * value β u < β ^ i * (δ0 + P0 * value β d)) :
-      let r := bySchool β true u d (inverse β d)
-      Near (δ0 + P0 * value β d) (α + P0 * value β u) (value β r.2) (r.1.getD (d.length - 1) 0) i (P0 * β ^ (d.length - 1))
-        ∧ r.1.length = d.length ∧ r.2.length = i ∧ Limbs β r.2 := by
+      Near (δ0 + P0 * value β d) (α + P0 * value β u) (value β (last u).2) ((last u).1.getD (d.length - 1) 0) i (P0 * β ^ (d.length - 1))
+        ∧ (last u).1.length = d.length ∧ (last u).2.length = i ∧ Limbs β (last u).2 := by
     have li : u.length - d.length = i := by omega
-    have r := bySchool_cut hd hu (by omega) hα hδ0 (by omega) (by rw [li]; exact lt)
-    simp only at r; rw [li] at r; exact r
+    have r := hl i u oi hi hu h P0 α δ0 hα hδ0 (by omega) (by rw [li]; exact lt)
+    rw [li] at r; exact r
+  clear li
   induction fuel generalizing i u with
-  | zero => simp only [byHalves]; exact base hu h hP lt
+  | zero => simp only [byHalves]; exact base oi (by omega) hu h hP lt
   | succ fuel ih =>
     simp only [byHalves]
     split
-    · exact base hu h hP lt
+    · exact base oi (by assumption) hu h hP lt
     · rename_i hi
       have hpn : (P0 = 1 ∧ d.length - (i + 1) = 0) ∨ i + (d.length - (i + 1)) = d.length - 1 := by omega
       have hp : d.length - (i + 1) + 2 ≤ d.length := by omega
+      have hf := hf i
+      have hs := hs i oi (by omega)
       generalize d.length - (i + 1) = p at *
       obtain ⟨hd', iv⟩ := hd.drop (p := p) hp
       have hP0 : 0 < P0 := by omega
@@ -534,8 +582,8 @@ theorem byHalves_right {β cuts P0 α δ0 : Nat} {f : List Nat → List Nat → 
         have c : (compare (value β (u.drop (i + p))) (value β (d.drop p))).isGE = false := by
           rw [Nat.compare_eq_lt.2 (Nat.lt_of_not_le fill)]; rfl
         simp only [c, Bool.false_eq_true, ite_false]
-        obtain ⟨j, hj⟩ : ∃ j, i - i / 2 = j := ⟨_, rfl⟩
-        rw [hj]
+        obtain ⟨less, oj⟩ := hs
+        generalize step i = j at *
         obtain ⟨a, lt', vt⟩ := cut j (by omega)
         have lw : (u.drop (j + p)).length - (d.drop p).length = i - j := by simp; omega
         have small : value β (u.drop (j + p)) < β ^ (i - j) * value β (d.drop p) := by
@@ -546,7 +594,7 @@ theorem byHalves_right {β cuts P0 α δ0 : Nat} {f : List Nat → List Nat → 
           rw [l] at v
           have := Nat.mul_le_mul_left (β ^ (i - j)) (Nat.lt_of_not_le fill)
           rw [Nat.mul_succ] at this; omega
-        obtain ⟨q, r, l1, l2, m1, m2⟩ := hf (u.drop (j + p)) (d.drop p) hd' (hu.drop _) (by simp; omega) (by rw [lw]; exact small)
+        obtain ⟨q, r, l1, l2, m1, m2⟩ := hf (u.drop (j + p)) oi (by omega) (hu.drop _) (by simp; omega) small
         generalize f (u.drop (j + p)) (d.drop p) = s at *
         have H0 : 0 < value β (d.drop p) := by omega
         have nD := Nat.mod_lt (value β (u.drop (j + p))) H0
@@ -561,8 +609,8 @@ theorem byHalves_right {β cuts P0 α δ0 : Nat} {f : List Nat → List Nat → 
           rw [b]; omega
         have new' : α + P0 * value β (u.take (j + p) ++ s.1)
             = α + P0 * value β (u.take (j + p)) + β ^ j * (β ^ p * P0) * (value β (u.drop (j + p)) % value β (d.drop p)) := by rw [new]; grind
-        obtain ⟨near, c1, c2, c4⟩ := ih j (Limbs.append.2 ⟨hu.take (j + p), m1⟩) l' (by omega) (by rw [new']; exact less_left hD nD low') (by omega)
-        generalize byHalves β cuts f d (inverse β d) fuel j (u.take (j + p) ++ s.1) = more at *
+        obtain ⟨near, c1, c2, c4⟩ := ih j (by omega) oj (Limbs.append.2 ⟨hu.take (j + p), m1⟩) l' (by rw [new']; exact less_left hD nD low') (by omega)
+        generalize byHalves β cuts step f last d fuel j (u.take (j + p) ++ s.1) = more at *
         rw [new'] at near
         refine ⟨?_, c1, by simp [c2, l2]; omega, Limbs.append.2 ⟨c4, m2⟩⟩
         have w : value β (more.2 ++ s.2) = value β more.2 + β ^ j * (value β (u.drop (j + p)) / value β (d.drop p)) := by rw [value_append, c2, q]
@@ -574,26 +622,41 @@ theorem byHalves_right {β cuts P0 α δ0 : Nat} {f : List Nat → List Nat → 
         rw [← Nat.pow_add, show i - j + j = i by omega] at b
         exact b
 
-/-- `quotient_by`: as long as all of the divisor counts, by all of it, and then by halves. -/
-def quotientBy (β cuts : Nat) (f : List Nat → List Nat → List Nat × List Nat) (u d : List Nat) (v : Nat) : List Nat × List Nat :=
-  let i := u.length - d.length
-  if d.length ≤ i then
-    let s := f (u.drop (d.length - 1)) d
-    let more := byHalves β cuts f d v (d.length - 1) (d.length - 1) (u.take (d.length - 1) ++ s.1)
-    (more.1, more.2 ++ s.2)
-  else byHalves β cuts f d v i i u
+/-- What `quotient_by` does, as the others need it. -/
+def FindsAll (β : Nat) (g : List Nat → List Nat → List Nat × List Nat) : Prop :=
+  ∀ u d, Shifted β d → Limbs β u → d.length ≤ u.length → Finds β u d (g u d)
 
-theorem quotientBy_right {β cuts P0 α δ0 : Nat} {f : List Nat → List Nat → List Nat × List Nat} {u d : List Nat} (hd : Shifted β d) (hc : 2 ≤ cuts)
-    (hf : ∀ u d, Shifted β d → Limbs β u → d.length ≤ u.length → value β u < β ^ (u.length - d.length) * value β d → Divides β u d (f u d))
-    (hα : α < P0) (hδ0 : δ0 < P0) (hu : Limbs β u) (h : d.length ≤ u.length) (hP : P0 = 1 ∨ u.length < 2 * d.length)
-    (lt : α + P0 * value β u < β ^ (u.length - d.length) * (δ0 + P0 * value β d)) :
-    let r := quotientBy β cuts f u d (inverse β d)
-    Near (δ0 + P0 * value β d) (α + P0 * value β u) (value β r.2) (r.1.getD (d.length - 1) 0) (u.length - d.length) (P0 * β ^ (d.length - 1))
-      ∧ r.1.length = d.length ∧ r.2.length = u.length - d.length ∧ Limbs β r.2 := by
+/-- `quotient_by`: as long as all of the divisor counts, by all of it, and then by halves; and where `alone` says so by `far`. -/
+def quotientBy (β cuts : Nat) (alone : Nat → Nat → Bool) (far f : List Nat → List Nat → List Nat × List Nat) (u d : List Nat) (v : Nat) : List Nat × List Nat :=
+  let i := u.length - d.length
+  let halves := byHalves β cuts (fun i => i - i / 2) f (fun u => bySchool β true u d v) d
+  if alone d.length i then far u d
+  else if d.length ≤ i then
+    let s := f (u.drop (d.length - 1)) d
+    let more := halves (d.length - 1) (d.length - 1) (u.take (d.length - 1) ++ s.1)
+    (more.1, more.2 ++ s.2)
+  else halves i i u
+
+/-- **`quotient_by` finds a quotient,** whatever the lengths are at which another way begins, if `f` divides and `far` finds one where it's taken. -/
+theorem quotientBy_right {β cuts : Nat} (hc : 2 ≤ cuts) {alone : Nat → Nat → Bool} {far f : List Nat → List Nat → List Nat × List Nat}
+    (hf : Right β f) {u d : List Nat} (hd : Shifted β d) (hu : Limbs β u) (h : d.length ≤ u.length)
+    (hfar : alone d.length (u.length - d.length) = true → Finds β u d (far u d)) :
+    Finds β u d (quotientBy β cuts alone far f u d (inverse β d)) := by
   have hβ : 0 < β := by have := hd.top.2; omega
   have two2 := hd.long
+  have halves (i : Nat) {u : List Nat} (hu : Limbs β u) (h : u.length = d.length + i) :
+      Finds β u d (byHalves β cuts (fun i => i - i / 2) f (fun u => bySchool β true u d (inverse β d)) d i i u) := by
+    refine byHalves_right hd (by omega) (ok := fun _ => True) (fun i _ hi => ⟨by omega, trivial⟩) ?_ (fun i u _ _ hu h => bySchool_cut hd hu (by omega)) i i
+      (Nat.le_refl _) trivial hu h
+    intro i u _ hi hu h lt
+    have e : u.length - (d.drop (d.length - (i + 1))).length = i - (i - i / 2) := by rw [List.length_drop]; omega
+    exact hf u _ (hd.drop (by omega)).1 hu (by rw [List.length_drop]; omega) (by rw [e]; exact lt)
+  simp only [quotientBy]
+  split
+  · exact hfar (by assumption)
+  intro P0 α δ0 hα hδ0 hP lt
   obtain ⟨i, hi⟩ : ∃ i, u.length - d.length = i := ⟨_, rfl⟩
-  simp only [quotientBy, hi] at lt ⊢
+  simp only [hi] at lt ⊢
   split
   · rename_i long
     have p1 : P0 = 1 := by omega
@@ -618,20 +681,22 @@ theorem quotientBy_right {β cuts P0 α δ0 : Nat} {f : List Nat → List Nat �
     have nD := Nat.mod_lt (value β (u.drop j)) D0
     have e := Nat.div_add_mod' (value β (u.drop j)) (value β d)
     have new : value β (u.take j ++ s.1) = value β (u.take j) + β ^ j * (value β (u.drop j) % value β d) := by rw [value_append, lt', r]
-    have near := byHalves_right (P0 := 1) (α := 0) (δ0 := 0) hd hc hf (by omega) (by omega) j j (u := u.take j ++ s.1) (Limbs.append.2 ⟨hu.take j, m1⟩)
-      (by simp only [List.length_append, lt', l1]; omega) (.inl rfl) (by
+    have ln : (u.take j ++ s.1).length = d.length + j := by simp only [List.length_append, lt', l1]; omega
+    have near := halves j (u := u.take j ++ s.1) (Limbs.append.2 ⟨hu.take j, m1⟩) ln 1 0 0 (by omega) (by omega) (.inl rfl) (by
         have := Nat.mul_le_mul_left (β ^ j) nD
         rw [Nat.mul_succ] at this
+        rw [ln, Nat.add_sub_cancel_left]
         simp only [Nat.zero_add, Nat.one_mul]
         rw [new]; omega)
+    rw [ln, Nat.add_sub_cancel_left] at near
     simp only [Nat.zero_add, Nat.one_mul, hj] at near
     obtain ⟨near, c1, c2, c4⟩ := near
-    generalize byHalves β cuts f d (inverse β d) j j (u.take j ++ s.1) = more at *
+    generalize byHalves β cuts (fun i => i - i / 2) f (fun u => bySchool β true u d (inverse β d)) d j j (u.take j ++ s.1) = more at *
     refine ⟨?_, c1, by simp only [List.length_append, c2, l2, lw]; omega, Limbs.append.2 ⟨c4, m2⟩⟩
     rw [value_append, c2, q]
     refine Near.more (Near.compose (δ := 0) (P := 1) (D' := value β d) (by omega) e.symm (Ulow := value β (u.take j)) (by rw [cut]; simp) (by rw [new]; simp) (by simp) near) (by omega)
-  · have r := byHalves_right hd hc hf hα hδ0 i i hu (by omega) (by omega) lt
-    simp only at r
+  · have r := halves i hu (by omega) P0 α δ0 hα hδ0 hP (by rw [hi]; exact lt)
+    rw [hi] at r
     exact r
 
 end BigNumbers

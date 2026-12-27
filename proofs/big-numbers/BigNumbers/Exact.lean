@@ -672,7 +672,7 @@ theorem restByLimb_right : Rest restByLimb := by
 
 /-- `exact_mag_into`: both numbers without the zeros below the divisor, so many (`below`) of the quotient's limbs from below, and the others, of which the lowest one
 is known then, from the highest limbs. -/
-def exactMag (w cuts : Nat) (f : List Nat → List Nat → List Nat × List Nat) (below : Nat → Nat → Nat) (pairs : Nat → Nat) (a b : List Nat) : List Nat :=
+def exactMag (w : Nat) (g : List Nat → List Nat → List Nat × List Nat) (below : Nat → Nat → Nat) (pairs : Nat → Nat) (a b : List Nat) : List Nat :=
   let k := digits a b
   if k = 0 then [] else
   let zeros := (b.takeWhile (· = 0)).length
@@ -685,7 +685,7 @@ def exactMag (w cuts : Nat) (f : List Nat → List Nat → List Nat × List Nat)
     let h := below b.length k
     let low := fromBelow (2 ^ w) ((shrFrom w s a).take h) ((shrFrom w s b).take (min b.length h))
     if h < k then
-      let q := (estimate w cuts f (a.drop (h - 1)) b).1
+      let q := (estimate w g (a.drop (h - 1)) b).1
       let q := if q.headD 0 ≠ low.getD (h - 1) 0 then (difference (2 ^ w) q [1]).1 else q
       norm (low.take (h - 1) ++ q)
     else norm low
@@ -770,11 +770,11 @@ theorem of_multiple {n r D D' Q : Nat} (odd : D % 2 = 1) (hD : ∃ j, D = D' + 2
   rw [this, h]; grind
 
 /-- **`exact_mag_into` gives the quotient of every multiple,** however many of its limbs are found from below, and however many of them two at a time. -/
-theorem exactMag_right {w cuts : Nat} (hw : 1 ≤ w) (hw' : w ≤ 96) (hc : 2 ≤ cuts) {f : List Nat → List Nat → List Nat × List Nat} (hf : Right (2 ^ w) f)
+theorem exactMag_right {w : Nat} (hw : 1 ≤ w) (hw' : w ≤ 96) {g : List Nat → List Nat → List Nat × List Nat} (hg : FindsAll (2 ^ w) g)
     {below : Nat → Nat → Nat} (hh : ∀ n k, 0 < k → 0 < below n k ∧ below n k ≤ k) {pairs : Nat → Nat} (hp : ∀ k, 2 * pairs k ≤ k) {a b : List Nat}
     (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b) (nb : Normal b) (b0 : b ≠ []) (room : 2 * digits a b < 2 ^ w) (h : value (2 ^ w) b ∣ value (2 ^ w) a) :
-    value (2 ^ w) (exactMag w cuts f below pairs a b) = value (2 ^ w) a / value (2 ^ w) b ∧ Normal (exactMag w cuts f below pairs a b)
-      ∧ Limbs (2 ^ w) (exactMag w cuts f below pairs a b) := by
+    value (2 ^ w) (exactMag w g below pairs a b) = value (2 ^ w) a / value (2 ^ w) b ∧ Normal (exactMag w g below pairs a b)
+      ∧ Limbs (2 ^ w) (exactMag w g below pairs a b) := by
   have hβ : 0 < 2 ^ w := Nat.two_pow_pos w
   have hβ1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
   have even : 2 ^ w = 2 * 2 ^ (w - 1) := by rw [← Nat.pow_succ']; congr 1; omega
@@ -901,11 +901,11 @@ theorem exactMag_right {w cuts : Nat} (hw : 1 ≤ w) (hw' : w ≤ 96) (hc : 2 �
     · -- and those from above
       rename_i less
       have sizes := drops (p := h - 1) (by omega)
-      obtain ⟨one, _, lq, mq⟩ := estimate_right (cuts := cuts) hw hc hf (ma.drop (h - 1)) mb nb' long (by omega) (by omega)
+      obtain ⟨one, _, lq, mq⟩ := estimate_right hw hg (ma.drop (h - 1)) mb nb' long (by omega) (by omega)
       have quot : value (2 ^ w) (a'.drop (h - 1)) / value (2 ^ w) b' = Q / (2 ^ w) ^ (h - 1) := by
         rw [value_drop ma, va, Nat.div_div_eq_div_mul, Nat.mul_comm ((2 ^ w) ^ (h - 1)), Nat.mul_div_mul_left _ _ (by rw [vb]; exact Nat.mul_pos pos (by omega))]
       rw [quot] at one
-      generalize (estimate w cuts f (a'.drop (h - 1)) b').1 = q at *
+      generalize (estimate w g (a'.drop (h - 1)) b').1 = q at *
       have q0 : q ≠ [] := List.length_pos_iff.1 (by omega)
       have parts : (2 ^ w) ^ h = (2 ^ w) ^ (h - 1) * 2 ^ w := by rw [← Nat.pow_succ]; congr 1; omega
       have last : low.getD (h - 1) 0 = Q / (2 ^ w) ^ (h - 1) % 2 ^ w := by
