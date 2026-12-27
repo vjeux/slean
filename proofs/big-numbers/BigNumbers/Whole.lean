@@ -46,6 +46,7 @@ structure Choices.Good (c : Choices) : Prop where
   same : ∀ x y, c.same x y = true → x = y
   karatsuba : 10 ≤ c.limits.karatsuba
   rows : 0 < c.limits.rows
+  halves : 2 ≤ c.limits.halves
   fermat : 1 ≤ c.fermat
   most : c.most ≤ 61
   room : ∀ x y, 0 < y → y ≤ x → y < c.len x y
@@ -60,7 +61,7 @@ def product (c : Choices) : (depth : Nat) → List Nat → List Nat → List Nat
       if 0 < y.length ∧ y.length ≤ x.length then
         productF 64 c.halves (shapeF c.pick c.fermat c.most) (product c depth) c.len x (if c.same x y then none else some y)
       else product c depth x y
-    let p := mulMag 64 c.limits c.takes transform (fun s x y => multiply 64 c.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) (toom63 64) (toom54 64) x.length s x y) (c.same a b) a b
+    let p := mulMag 64 c.limits c.takes transform (fun x y => ofLength (2 ^ 64) c.limits x.length x y) (fun s x y => multiply 64 c.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) (toom63 64) (toom54 64) x.length s x y) (c.same a b) a b
     p ++ List.replicate (a.length + b.length - p.length) 0
 
 /-- **Every product is the product,** whatever the choices are. -/
@@ -74,7 +75,7 @@ theorem product_right {c : Choices} (hc : c.Good) : ∀ depth, Multiplies (2 ^ 6
     intro a b ha hb
     have ih := product_right hc depth
     simp only [product]
-    obtain ⟨v, m, n⟩ := mulMag_toom_right hc.karatsuba hc.rows (takes := c.takes) (same := c.same a b) (xs := a) (ys := b)
+    obtain ⟨v, m, n⟩ := mulMag_toom_right hc.karatsuba hc.rows hc.halves (takes := c.takes) (same := c.same a b) (xs := a) (ys := b)
       (transform := fun x y =>
         if 0 < y.length ∧ y.length ≤ x.length then
           productF 64 c.halves (shapeF c.pick c.fermat c.most) (product c depth) c.len x (if c.same x y then none else some y)
@@ -95,7 +96,7 @@ theorem product_right {c : Choices} (hc : c.Good) : ∀ depth, Multiplies (2 ^ 6
         · obtain ⟨v, _, m⟩ := ih x y hx hy
           exact ⟨v, m⟩)
       (hc.same a b) ha hb
-    generalize mulMag 64 c.limits c.takes _ _ _ a b = p at *
+    generalize mulMag 64 c.limits c.takes _ _ _ _ a b = p at *
     have lt : value (2 ^ 64) p < (2 ^ 64) ^ (a.length + b.length) := by
       rw [v, Nat.pow_add]; exact Nat.mul_lt_mul'' (value_lt ha) (value_lt hb)
     have l := n.length_le (β := 2 ^ 64) (by decide) lt
@@ -182,9 +183,9 @@ the most (`fft.rs`). How long each length is reckoned to take (`cost`, and `leng
 def Choices.code (same : List Nat → List Nat → Bool) (cost pick : Nat → Nat) (key : Nat → Nat → Nat → Nat) : Choices where
   same := same
   limits :=
-    { karatsuba := 24, karatsubaSquare := 40, toom3 := 110, toom3Square := 126, toom4 := 550, toom6 := 740, toom6Square := 860, toom42 := 50
+    { karatsuba := 24, karatsubaSquare := 40, toom3 := 130, toom3Square := 126, toom4 := 650, toom6 := 900, toom6Square := 860, toom42 := 50
       toom42Longer := 80, toom32 := 44, toom43 := 74, toom53 := 130, toom63 := 124, toom63Over42 := 300, toom63NearAThird := 200, toom54 := 148
-      toom54Below := 540, rows := 4 }
+      toom54Below := 540, rows := 4, knownFrom := 6, knownTo := 32, halves := 12 }
   takes a b :=
     if b.length < 625 then false
     else if same a b then 1570 ≤ b.length
@@ -199,7 +200,7 @@ def Choices.code (same : List Nat → List Nat → Bool) (cost pick : Nat → Na
 theorem everyProduct_right {same : List Nat → List Nat → Bool} (hs : ∀ x y, same x y = true → x = y) (cost pick : Nat → Nat) (key : Nat → Nat → Nat → Nat)
     (depth : Nat) : Multiplies (2 ^ 64) (product (.code same cost pick key) depth) :=
   product_right
-    { same := hs, karatsuba := by simp [Choices.code], rows := by simp [Choices.code], fermat := by simp [Choices.code], most := by simp [Choices.code]
+    { same := hs, karatsuba := by simp [Choices.code], rows := by simp [Choices.code], halves := by simp [Choices.code], fermat := by simp [Choices.code], most := by simp [Choices.code]
       room := fun x y hy h => lengthFor_room cost (key x y) hy h
       square := fun x => lengthFor_square cost (key x x) x } depth
 

@@ -6,7 +6,7 @@ import BigNumbers.Sums
 
 `by_hand` is the schoolbook's product, a row for each limb of the one number: the row's products with the limbs of the other one, whose low halves are
 added to the high ones of those before them, and then the rows before are added. `school` takes so many limbs of the shorter number at a time (four, in
-the code). A square of up to twelve limbs has the products of two different limbs once, doubled, and each limb's square. A longer one has the products of
+the code), first those that it has beside whole rows (`school_right`). A square of up to twelve limbs has the products of two different limbs once, doubled, and each limb's square. A longer one has the products of
 two different limbs four limbs at a time: first those of every four with all limbs above them, by `by_hand`, then those of each four with each other, then
 the last pass that doubles them and adds the squares (`square`, `squareFours_right`). `add_mul` adds a row of products to what's there and gives what goes
 above (`addMul_right`, as in `PowersModulo.lean`); `sparse` multiplies by the limbs of a longer number that aren't 0 alone, by `add_mul`.
@@ -18,7 +18,8 @@ parameter here, `transform`: they're taken for the products.
 |---|---|---|
 | `byHand` | `engines/slean-base/src/mag/mul.rs` `by_hand` | `e43874f3` |
 | `byHand` | `engines/slean-base/src/mag/mul.rs` `few` | `68f4d594` |
-| `schoolFrom` | `engines/slean-base/src/mag/mul.rs` `school` | `a2f85573` |
+| `school`, `schoolFrom` | `engines/slean-base/src/mag/mul.rs` `school` | `edd95fce` |
+| `school` | `engines/slean-base/src/mag/mul.rs` `by_rows` | `b2525cb0` |
 | `addRow` | `engines/slean-base/src/mag/mul.rs` `add_row` | `497e198d` |
 | `squareHand` | `engines/slean-base/src/mag/mul.rs` `few_squared` | `8d533e49` |
 | `squareHand` | `engines/slean-base/src/mag/mul.rs` `some_squared` | `1247d6aa` |
@@ -29,8 +30,8 @@ parameter here, `transform`: they're taken for the products.
 | `rects`, `triangles`, `restPairs`, `squareFours` | `engines/slean-base/src/mag/mul.rs` `square` | `685cf5b2` |
 | `doubled` | `engines/slean-base/src/mag/mul.rs` `doubled` | `c9543fa3` |
 | `timesRow`, `timesLimb` | `engines/slean-base/src/mag/mul.rs` `times_limb` | `889ab2ac` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `570a9b59` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_by_length` | `2d12f24b` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `bc50f46d` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_by_length` | `6d517922` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `ac9ad095` |
 | `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `295ec03a` |
 -/
@@ -203,6 +204,51 @@ theorem schoolFrom_right {β rows : Nat} (hr0 : 0 < rows) {xs rs ys : List Nat} 
         omega
       · rw [List.length_append, len, m', List.length_drop, List.length_take]
         omega
+
+/-- `school`: first what the shorter number has beside whole rows, one limb to `rows` of them, and then whole rows. -/
+def school (β rows : Nat) (xs ys : List Nat) : List Nat :=
+  if ys = [] then List.replicate xs.length 0 else
+    let k := 1 + (ys.length - 1) % rows
+    let s := byHand β (ys.take k) (List.replicate k 0) xs (List.replicate xs.length 0)
+    s.take k ++ schoolFrom β rows xs (s.drop k) (ys.drop k)
+
+/-- What's left for the whole rows is whole rows: `as_chunks` leaves no limb over. -/
+theorem whole_rows (n rows : Nat) : rows ∣ n - (1 + (n - 1) % rows) :=
+  ⟨(n - 1) / rows, by have := Nat.div_add_mod (n - 1) rows; omega⟩
+
+/-- **`school` is the product.** -/
+theorem school_right {β rows : Nat} (hr0 : 0 < rows) {xs ys : List Nat} (hβ : 0 < β) (hx : Limbs β xs) (hy : Limbs β ys) :
+    value β (school β rows xs ys) = value β xs * value β ys ∧ (school β rows xs ys).length = xs.length + ys.length ∧ Limbs β (school β rows xs ys) := by
+  rw [school]
+  split
+  · rename_i h; subst h
+    exact ⟨by rw [value_zeros]; simp [value], by simp, .zeros hβ _⟩
+  rename_i ne
+  have some : 0 < ys.length := List.length_pos_iff.2 ne
+  have kpos : 0 < 1 + (ys.length - 1) % rows := by omega
+  have kle : 1 + (ys.length - 1) % rows ≤ ys.length := by
+    have := Nat.mod_le (ys.length - 1) rows; omega
+  generalize 1 + (ys.length - 1) % rows = k at kpos kle ⊢
+  have tl : (ys.take k).length = k := by simp; omega
+  obtain ⟨v, m, l⟩ := byHand_right (sum := List.replicate k 0) (rs := List.replicate xs.length 0) (hy.take k) (by omega) (Limbs.zeros hβ k) (by simp; omega) hx
+    (Limbs.zeros hβ xs.length) (by simp)
+  rw [value_zeros, value_zeros, Nat.add_zero] at v
+  simp only
+  generalize byHand β (ys.take k) (List.replicate k 0) xs (List.replicate xs.length 0) = s at *
+  have cut := value_take_drop (β := β) s k
+  have cut' := value_take_drop (β := β) ys k
+  have len : (s.take k).length = k := by simp; omega
+  have rest : (s.drop k).length = xs.length := by simp; omega
+  obtain ⟨v', m', l'⟩ := schoolFrom_right hr0 hβ hx (l.drop k) (hy.drop k) rest
+  refine ⟨?_, ?_, Limbs.append.2 ⟨l.take _, l'⟩⟩
+  · rw [value_append, len, v']
+    rw [len] at cut
+    rw [tl] at cut'
+    have e1 : β ^ k * (value β xs * value β (ys.drop k) + value β (s.drop k)) = value β xs * (β ^ k * value β (ys.drop k)) + β ^ k * value β (s.drop k) := by grind
+    have e2 : value β xs * value β ys = value β (ys.take k) * value β xs + value β xs * (β ^ k * value β (ys.drop k)) := by
+      rw [cut', Nat.mul_add, Nat.mul_comm (value β xs) (value β (ys.take k))]
+    rw [e1, e2]; omega
+  · rw [List.length_append, len, m', List.length_drop]; omega
 
 /-! ## A row of products added: `add_mul` -/
 
@@ -914,7 +960,8 @@ theorem squareFours_right {w : Nat} (hw : 0 < w) {a : List Nat} (ha : Limbs (2 ^
 /-! ## All of them -/
 
 /-- Where one way takes over from another, and how many limbs of the shorter number a row of the schoolbook takes: they choose among ways that are each
-proved, so any numbers do, but for Karatsuba's from 10 limbs on, below which a number has no parts to cut. -/
+proved, so any numbers do, but for Karatsuba's from 10 limbs on, below which a number has no parts to cut. `knownFrom` to `knownTo` are the lengths that have
+a function of their own for two numbers of one length (`of_length`), and from `halves` on that one's product is Karatsuba's: from 2 or more. -/
 structure Limits where
   karatsuba : Nat
   karatsubaSquare : Nat
@@ -934,6 +981,15 @@ structure Limits where
   toom54 : Nat
   toom54Below : Nat
   rows : Nat
+  knownFrom : Nat
+  knownTo : Nat
+  halves : Nat
+
+/-- `by_known_length`'s question: whether two numbers have one length, and one that has a function of its own. -/
+def oneKnownLength (θ : Limits) (a b : List Nat) : Bool := a.length == b.length && decide (θ.knownFrom ≤ a.length ∧ a.length ≤ θ.knownTo)
+
+theorem oneKnownLength_length {θ : Limits} {a b : List Nat} (h : oneKnownLength θ a b = true) : a.length = b.length := by
+  simp only [oneKnownLength, Bool.and_eq_true, beq_iff_eq] at h; exact h.1
 
 /-- `times_limb`'s loop: each limb's product with the high half of the one before; the low half is the answer's limb, the high half goes on. -/
 def timesRow (β y : Nat) : (high : Nat) → List Nat → List Nat × Nat
@@ -978,33 +1034,37 @@ theorem timesLimb_right {β y : Nat} (hy : y < β) {xs : List Nat} (hx : Limbs �
   rw [timesLimb, value_append, l]; simp only [value, Nat.mul_zero, Nat.add_zero] at v ⊢; omega
 
 /-- `product_into` and `mul_mag_into`: the longer number first; the transform where it takes over (`takes`, `transform`), and else
-`write_short_product`: a number by one limb (`times_limb`), and by its length (`write_by_length`) a square of up to twelve limbs by hand, a longer number
-that is mostly zeros by its other limbs, a shorter one of up to eight limbs by hand, the schoolbook below Karatsuba's limit, a square below its own, and
-else `longer` (`multiply`), given whether both numbers are one. -/
-def mulMag (w : Nat) (θ : Limits) (takes : List Nat → List Nat → Bool) (transform : List Nat → List Nat → List Nat)
+`write_short_product`: a number by one limb (`times_limb`), two numbers of one length that has a function of its own by that (`known`: `of_length`), and by
+the shorter one's length (`write_by_length`) a square of up to twelve limbs by hand, a longer number that is mostly zeros by its other limbs, a shorter one of
+up to eight limbs by hand, the schoolbook below Karatsuba's limit, a square below its own, and else `longer` (`multiply`), given whether both numbers are
+one. -/
+def mulMag (w : Nat) (θ : Limits) (takes : List Nat → List Nat → Bool) (transform known : List Nat → List Nat → List Nat)
     (longer : Bool → List Nat → List Nat → List Nat) (same : Bool) (xs ys : List Nat) : List Nat :=
   if xs = [] ∨ ys = [] then [] else
   let (a, b) := if ys.length ≤ xs.length then (xs, ys) else (ys, xs)
   norm (
     if takes a b then transform a b
     else if b.length = 1 then timesLimb (2 ^ w) (b.headD 0) a
+    else if same = false ∧ 6 ≤ b.length ∧ oneKnownLength θ a b = true then known a b
     else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
     else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
     else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
-    else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
+    else if b.length < θ.karatsuba ∧ same = false then school (2 ^ w) θ.rows a b
     else if same = true ∧ a.length < θ.karatsubaSquare then squareFours w a
     else longer same a b)
 
-/-- **`mul_mag` is the product,** given a transform and a `longer` that are. -/
+/-- **`mul_mag` is the product,** given a transform and a `longer` that are, and a `known` that is for two numbers of one length. -/
 theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
-    {transform : List Nat → List Nat → List Nat}
+    {transform known : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ w) a → Limbs (2 ^ w) b → value (2 ^ w) (transform a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (transform a b))
+    (hk : ∀ a b, Limbs (2 ^ w) a → Limbs (2 ^ w) b → a.length = b.length →
+      value (2 ^ w) (known a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (known a b))
     {longer : Bool → List Nat → List Nat → List Nat}
     (hl : ∀ s a b, (s = true → a = b) → Limbs (2 ^ w) a → Limbs (2 ^ w) b → b.length ≤ a.length →
       value (2 ^ w) (longer s a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (longer s a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ w) xs) (hy : Limbs (2 ^ w) ys) :
-    value (2 ^ w) (mulMag w θ takes transform longer same xs ys) = value (2 ^ w) xs * value (2 ^ w) ys
-      ∧ Limbs (2 ^ w) (mulMag w θ takes transform longer same xs ys) ∧ Normal (mulMag w θ takes transform longer same xs ys) := by
+    value (2 ^ w) (mulMag w θ takes transform known longer same xs ys) = value (2 ^ w) xs * value (2 ^ w) ys
+      ∧ Limbs (2 ^ w) (mulMag w θ takes transform known longer same xs ys) ∧ Normal (mulMag w θ takes transform known longer same xs ys) := by
   have hβ : 0 < 2 ^ w := Nat.two_pow_pos w
   have h1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
   rw [mulMag]
@@ -1016,10 +1076,11 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
     have key : ∀ a b : List Nat, (same = true → a = b) → Limbs (2 ^ w) a → Limbs (2 ^ w) b → a ≠ [] → b ≠ [] → b.length ≤ a.length →
         let r := if takes a b then transform a b
           else if b.length = 1 then timesLimb (2 ^ w) (b.headD 0) a
+          else if same = false ∧ 6 ≤ b.length ∧ oneKnownLength θ a b = true then known a b
           else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
           else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
           else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
-          else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
+          else if b.length < θ.karatsuba ∧ same = false then school (2 ^ w) θ.rows a b
           else if same = true ∧ a.length < θ.karatsubaSquare then squareFours w a
           else longer same a b
         value (2 ^ w) r = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) r := by
@@ -1035,6 +1096,8 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
         obtain ⟨v, _, l⟩ := timesLimb_right (Limbs.cons.1 hb).1 ha
         exact ⟨by show value (2 ^ w) (timesLimb (2 ^ w) y a) = _; rw [v]; simp [value], l⟩
       split
+      · rename_i c; exact hk a b ha hb (oneKnownLength_length c.2.2)
+      split
       · rename_i _ c
         obtain rfl := hs c.1
         obtain ⟨v, _, l⟩ := squareHand_right hw ha pa
@@ -1046,8 +1109,8 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
       · obtain ⟨v, _, l⟩ := byHand_right hb pb (Limbs.zeros hβ b.length) (by simp) ha (Limbs.zeros hβ a.length) (by simp)
         exact ⟨by rw [v, value_zeros, value_zeros, Nat.mul_comm]; omega, l⟩
       split
-      · obtain ⟨v, _, l⟩ := schoolFrom_right hr hβ ha (Limbs.zeros hβ a.length) hb (by simp)
-        exact ⟨by rw [v, value_zeros]; omega, l⟩
+      · obtain ⟨v, _, l⟩ := school_right hr hβ ha hb
+        exact ⟨v, l⟩
       split
       · rename_i c
         obtain rfl := hs c.1

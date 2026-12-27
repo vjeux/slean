@@ -11,7 +11,7 @@ that every product has, proved in `Products.lean`, and whatever `of_one_length` 
 | here | in the code | as read |
 |---|---|---|
 | `mulAt`, `ownRows`, `rowsFours`, `onesRows`, `squareRows` | `engines/slean-base/src/mag/mul.rs` `square_rows` | `0db3997d` |
-| `ofOneLength` | `engines/slean-base/src/mag/mul.rs` `of_one_length` | `5baa1e83` |
+| `ofOneLength` | `engines/slean-base/src/mag/mul.rs` `of_one_length` | `128dbd79` |
 -/
 
 namespace BigNumbers
@@ -336,30 +336,35 @@ theorem squareRows_right {w : Nat} (hw : 0 < w) {a : List Nat} (ha : Limbs (2 ^ 
 /-! ## The choice (`of_one_length`) -/
 
 /-- `of_one_length`, of two numbers that are one slice or not. (One limb by itself goes by `by_hand`, as `few_squared` has it.) -/
-def ofOneLength (w rows : Nat) (same : Bool) (a b : List Nat) : List Nat :=
+def ofOneLength (w : Nat) (θ : Limits) (same : Bool) (a b : List Nat) : List Nat :=
   if same = true ∧ (a.length = 6 ∨ a.length = 7) then squareRows w a
   else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
-  else if a.length ≤ 7 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
-  else schoolFrom (2 ^ w) rows a (List.replicate a.length 0) b
+  else if a.length < 6 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
+  else if same = false ∧ oneKnownLength θ a b = true then ofLength (2 ^ w) θ a.length a b
+  else school (2 ^ w) θ.rows a b
 
 /-- **`of_one_length` is the product,** of two numbers of one length. -/
-theorem ofOneLength_right {w : Nat} (hw : 0 < w) {rows : Nat} (hr : 0 < rows) {same : Bool} {a b : List Nat} (hs : same = true → a = b)
+theorem ofOneLength_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hr : 0 < θ.rows) (hh : 2 ≤ θ.halves) {same : Bool} {a b : List Nat} (hs : same = true → a = b)
     (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b) (e : b.length = a.length) (some : 0 < a.length) :
-    value (2 ^ w) (ofOneLength w rows same a b) = value (2 ^ w) a * value (2 ^ w) b ∧ (ofOneLength w rows same a b).length = 2 * a.length
-      ∧ Limbs (2 ^ w) (ofOneLength w rows same a b) := by
+    value (2 ^ w) (ofOneLength w θ same a b) = value (2 ^ w) a * value (2 ^ w) b ∧ (ofOneLength w θ same a b).length = 2 * a.length
+      ∧ Limbs (2 ^ w) (ofOneLength w θ same a b) := by
   have h0 : 0 < 2 ^ w := Nat.two_pow_pos w
   simp only [ofOneLength]
   split
-  · next c => rw [← hs c.1]; exact squareRows_right hw ha
+  · next c => rw [← hs c.1]; exact squareRows_right (by omega) ha
   · split
-    · next c => rw [← hs c.1]; exact squareHand_right hw ha some
+    · next c => rw [← hs c.1]; exact squareHand_right (by omega) ha some
     · split
       · obtain ⟨v, l, L⟩ := byHand_right (sum := List.replicate b.length 0) (rs := List.replicate a.length 0) hb (by omega) (Limbs.zeros h0 _) (by simp) ha
           (Limbs.zeros h0 _) (by simp)
         rw [value_zeros, value_zeros, Nat.add_zero, Nat.mul_comm] at v
         exact ⟨v, by omega, L⟩
-      · obtain ⟨v, l, L⟩ := schoolFrom_right hr (rs := List.replicate a.length 0) h0 ha (Limbs.zeros h0 _) hb (by simp)
-        rw [value_zeros, Nat.add_zero] at v
-        exact ⟨v, by omega, L⟩
+      · split
+        · have hβ : 4 ≤ 2 ^ w := by
+            have := Nat.pow_le_pow_right (show 0 < 2 by decide) hw; simpa using this
+          obtain ⟨v, l, L⟩ := ofLength_right hβ hr hh a.length ha hb e.symm
+          exact ⟨v, by omega, L⟩
+        · obtain ⟨v, l, L⟩ := school_right hr h0 ha hb
+          exact ⟨v, by omega, L⟩
 
 end BigNumbers
