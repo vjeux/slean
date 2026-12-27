@@ -1,15 +1,17 @@
 //! `omega`'s delayed proofs as terms: `Justification.proof`, `Problem.proveFalse` and the rest of `Core.lean` and `Frontend.lean`
 //! that runs once a contradiction is found.
 //!
-//! Lean's builds a proof at each use, and a contradiction can use one a million times. Here it's built once for the same atoms. The
-//! names that Lean's calls take are taken again at each use, as many as the second build takes: from then on `Meta`'s caches have
-//! what the first one asked (spec 027 FR18). Where something is traced nothing is shared, since each build traces.
+//! Lean's builds a proof at each use, and a contradiction can use one a million times. Here it's built once for the same atoms, in
+//! cases where `Meta` says the same of them ([`With`]). The names that Lean's calls take are taken again at each use, as many as the
+//! second build takes: from then on `Meta`'s caches have what the first one asked (spec 027 FR18). Where something is traced nothing
+//! is shared, since each build traces.
 
 use super::problem::{Coeffs, Constraint, Justification, Linear, Why, combo};
 use super::{Proof, ProofId, Run, app, app_at, int, mk_refl_as, terms, zero};
 use crate::app_builder::{
     dec_level, mk_app_m, mk_decide_proof, mk_eq, mk_eq_symm, mk_eq_trans, mk_expected_prop_hint,
 };
+use crate::assign::lctx_code;
 use crate::ctx::Effects;
 use crate::defeq::eqv;
 use crate::offset::mk_nat_lit;
@@ -18,7 +20,7 @@ use crate::terms::{head_const, mk_const, name};
 use crate::{ArenaCtx, Checker, FxHashMap, R};
 use slean_base::name;
 use slean_base::names::NameLit;
-use slean_term::{ExprId, ExprView, Integer, LevelId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, Integer, LevelId, NameId, Terms as _, TermsMut as _};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -59,13 +61,25 @@ enum Again {
     Anew,
 }
 
+/// What a proof is built with, besides what it's of.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct With {
+    /// `atomsCoeffs`
+    atoms: ExprId,
+    /// How many of its variables are out of scope. `CanonM` keeps the first of several atoms that are the same, and that can be one of an
+    /// earlier case, about its hypothesis; `mkAppM` refuses a term with such a variable. (Each case's hypothesis is a new variable, so
+    /// one that's out of scope never comes back: of two times with the same atoms, as many are the same ones.)
+    gone: usize,
+    /// The last local instance, a case's hypothesis: whichever others there are were there before it.
+    instance: Option<(NameId, u32)>,
+}
+
 /// The terms made so far.
 #[derive(Default)]
 pub(super) struct Built {
-    /// The proofs, each over the atoms' term.
-    proofs: FxHashMap<(Of, ExprId), (ExprId, Again)>,
-    /// `atomsCoeffs`, of the atoms as they are.
-    atoms: Option<ExprId>,
+    proofs: FxHashMap<(Of, With), (ExprId, Again)>,
+    /// `atomsCoeffs`, of the atoms as they are, and how many of its variables are [`With::gone`].
+    atoms: Option<(ExprId, usize)>,
     numbers: FxHashMap<Integer, ExprId>,
     lists: FxHashMap<Coeffs, ExprId>,
 }
@@ -89,6 +103,17 @@ const COORDINATES: [NameLit; 10] = [
     name!("Lean.Omega.LinearCombo.coordinate_eval_8"),
     name!("Lean.Omega.LinearCombo.coordinate_eval_9"),
 ];
+
+/// How many variables of `e` aren't in the local context.
+fn out_of_scope<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> usize {
+    if !chk.st.expr(e).has_own_fvar() {
+        return 0;
+    }
+    let there = chk.ctx.mctx().current_lctx();
+    let xs = slean_kernel::walk::fvars(&chk.st, e).into_iter();
+    let codes = xs.filter_map(|x| lctx_code(chk, x));
+    codes.filter(|c| !there.contains(c)).count()
+}
 
 impl Run {
     // Numbers as terms.
@@ -140,14 +165,14 @@ impl Run {
 
     /// `atomsCoeffs`
     pub(super) fn atoms_term<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> R<ExprId> {
-        if let Some(v) = self.built.atoms
+        if let Some((v, _)) = self.built.atoms
             && !C::asked(chk).any()
         {
             return Ok(v);
         }
         let atoms = self.atoms_list(chk, 0)?;
         let v = app(chk, name!("Lean.Omega.Coeffs.ofList"), &[atoms]);
-        self.built.atoms = Some(v);
+        self.built.atoms = Some((v, out_of_scope(chk, v)));
         Ok(v)
     }
 
@@ -158,14 +183,21 @@ impl Run {
         &mut self,
         chk: &mut Checker<'_, C>,
         of: Of,
-        v: ExprId,
         build: impl FnOnce(&mut Self, &mut Checker<'_, C>) -> R<ExprId>,
     ) -> R<ExprId> {
         chk.check_stack()?;
-        if C::asked(chk).any() {
+        // (`atomsCoeffs` does nothing but make its term.)
+        self.atoms_term(chk)?;
+        let Some((atoms, gone)) = self.built.atoms.filter(|_| !C::asked(chk).any()) else {
             return build(self, chk);
-        }
-        let of = (of, v);
+        };
+        let instance = chk.ctx.mctx().open.insts().last().copied();
+        let with = With {
+            atoms,
+            gone,
+            instance,
+        };
+        let of = (of, with);
         let known = self.built.proofs.get(&of).copied();
         if let Some((e, Again::Does(effects))) = known {
             if effects != Effects::default() {
@@ -218,7 +250,7 @@ impl Run {
         v: ExprId,
         j: &Rc<Justification>,
     ) -> R<ExprId> {
-        self.once(chk, Of::Justification(This(j.clone())), v, |run, chk| {
+        self.once(chk, Of::Justification(This(j.clone())), |run, chk| {
             run.justification_anew(chk, v, j)
         })
     }
@@ -243,7 +275,7 @@ impl Run {
     ) -> R<ExprId> {
         match &j.why {
             &Why::Assumption(_, i) => {
-                self.once(chk, Of::Assumption(i), v, |run, chk| run.assumption(chk, i))
+                self.once(chk, Of::Assumption(i), |run, chk| run.assumption(chk, i))
             }
             Why::Tidy(k) => self.tidied(chk, v, k),
             Why::TidyCombo(a, k, b, l) => self.tidied(chk, v, &combo(a.clone(), k, b.clone(), l)),
@@ -294,11 +326,7 @@ impl Run {
 
     /// The proof that a linear combination of the atoms as they are now is its term.
     fn linear_proof<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>, p: ProofId) -> R<ExprId> {
-        // (The key of what's shared: `atomsCoeffs` does nothing but make its term.)
-        let v = self.atoms_term(chk)?;
-        self.once(chk, Of::Linear(p), v, |run, chk| {
-            run.linear_proof_anew(chk, p)
-        })
+        self.once(chk, Of::Linear(p), |run, chk| run.linear_proof_anew(chk, p))
     }
 
     fn linear_proof_anew<C: ArenaCtx>(
