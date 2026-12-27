@@ -98,6 +98,7 @@ pub(crate) fn gives_a_bit(f: CFn) -> bool {
         CFn::Int(op) => match op {
             IntOp::DecEq | IntOp::DecLt | IntOp::DecLe | IntOp::DecNonneg => true,
             IntOp::Add | IntOp::Sub | IntOp::Mul | IntOp::Neg | IntOp::NegSuccOfNat => false,
+            IntOp::ToNat => false,
             IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod => false,
         },
         CFn::String(op) => op == StringOp::DecEq,
@@ -127,7 +128,7 @@ pub(super) fn tested(f: CFn) -> &'static [usize] {
         CFn::Nat(_) if has_machine_code(f) => &[0, 1],
         CFn::Int(IntOp::Add | IntOp::Sub | IntOp::Mul) => &[0, 1],
         CFn::Int(IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod) => &[0, 1],
-        CFn::Int(IntOp::Neg | IntOp::DecNonneg) => &[0],
+        CFn::Int(IntOp::Neg | IntOp::DecNonneg | IntOp::ToNat) => &[0],
         CFn::Int(IntOp::DecEq | IntOp::DecLt | IntOp::DecLe) => &[0, 1],
         CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed) => &[2],
         CFn::Array(ArrayOp::Set) => &[1],
@@ -193,6 +194,7 @@ pub(super) fn code(f: CFn) -> Option<Code> {
                 return Some(Code::IntDivision(op));
             }
             IntOp::DecNonneg => |t, a| t.int_nonneg(a[0]),
+            IntOp::ToNat => |t, a| t.int_to_nat(a[0]),
             // (three functions one after another, for a number below 0 that's written down)
             IntOp::NegSuccOfNat => return None,
         },
@@ -997,6 +999,33 @@ impl Translator<'_, '_> {
             },
             |t| t.call_c("lean_int_big_nonneg", &[a], &[types::I64], types::I8),
         )
+    }
+
+    /// `Int.toNat`, which only looks at its number: that is the natural number where it's small and not below 0, and 0 where it's below.
+    fn int_to_nat(&mut self, a: ir::Value) -> ir::Value {
+        let small = |t: &mut Self| {
+            let x = t.int_word(a);
+            let below = t.b.ins().icmp_imm_s(IntCC::SignedLessThan, x, 0);
+            let zero = t.b.ins().iconst(types::I64, 1);
+            t.b.ins().select(below, zero, a)
+        };
+        self.where_small(&[(a, false)], types::I64, small, |t| {
+            let two = [types::I64; 2];
+            let zero = t.b.ins().iconst(types::I64, 1);
+            let below = t.call_c("lean_int_big_lt", &[a, zero], &two, types::I8);
+            let [keep, join] = std::array::from_fn(|_| t.b.create_block());
+            let r = t.b.append_block_param(join, types::I64);
+            for b in [keep, join] {
+                t.b.set_cold_block(b);
+            }
+            t.b.ins().brif(below, join, &[zero.into()], keep, &[]);
+            t.b.switch_to_block(keep);
+            t.cold_code(|t| t.inc(a, 1, false));
+            let n = t.call_c("lean_big_int_to_nat", &[a], &two[1..], types::I64);
+            t.b.ins().jump(join, &[n.into()]);
+            t.b.switch_to_block(join);
+            r
+        })
     }
 
     /// The 32 bits of the small integer `v`.
