@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::monad_env::throw_error;
+use crate::core::rt::monad_env::{eval_const, throw_error};
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{arg, is_of_kind, name};
 use lean_obj::LString;
@@ -1045,35 +1045,6 @@ fn eval_check_meta(m: &mut lean_types::monad::TermM<'_>) -> bool {
     !crate::data::data::options::get(&opts, crate::lean_globals::lean::core_m::IN_SERVER.get())
 }
 
-/// `evalConst α declName checkMeta` in TermElabM: a silent abort for a declaration whose
-/// compilation failed, an evaluation error thrown as its message.
-fn term_eval_const(
-    m: &mut lean_types::monad::TermM<'_>,
-    decl: &Name,
-    check_meta: bool,
-) -> R<lean_obj::Obj> {
-    use lean_types::init::prelude::ExceptView;
-    let env = m.inner().inner().with_state(|st| st.env().clone());
-    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(env.clone(), decl.clone()) {
-        return Err(Exception::internal(
-            crate::lean_globals::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
-                .get()
-                .clone(),
-            crate::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
-        ));
-    }
-    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let r = crate::env::environment::eval_const(&env, &opts, decl, check_meta);
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => {
-            let msg = crate::data::vocab::message_format::string_to_message_data_port(a0.clone());
-            throw_error(m, msg)
-        }
-        _ => unreachable!("an Except"),
-    }
-}
-
 /// `observing? x` in TermElabM: `none` (the state put back, its info trees kept) when `x` throws
 /// a catchable exception.
 fn term_observing<A>(
@@ -1144,7 +1115,7 @@ fn mk_m_act(
     if crate::meta::basic::MetaOps::is_def_eq(m.inner_mut(), e_type.clone(), unit)? {
         let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), e2, bang)?;
         let check_meta = eval_check_meta(m);
-        let mf = term_eval_const(m, &decl, check_meta)?;
+        let mf = eval_const(m, &decl, check_meta)?;
         return Ok(Some(eval_action(eval_monadic(mc, None, mf), None)));
     }
     let rf = with_local_x(m.inner_mut(), e_type.clone(), |mm, x| {
@@ -1167,7 +1138,7 @@ fn mk_m_act(
     )?;
     let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), r, bang)?;
     let check_meta = eval_check_meta(m);
-    let mf = term_eval_const(m, &decl, check_meta)?;
+    let mf = eval_const(m, &decl, check_meta)?;
     Ok(Some(eval_action(
         eval_monadic(mc, Some(repr), mf),
         Some(e_type),
@@ -1248,7 +1219,7 @@ fn mk_act(
     };
     let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), r, bang)?;
     let check_meta = eval_check_meta(m);
-    let v = term_eval_const(m, &decl, check_meta)?;
+    let v = eval_const(m, &decl, check_meta)?;
     let r = repr.to_message_data(v);
     let ty = m.inner_mut().infer_type(e)?;
     Ok(eval_action(eval_pure(r), Some(ty)))

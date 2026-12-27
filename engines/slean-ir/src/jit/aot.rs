@@ -24,7 +24,7 @@ use super::escape::Promises;
 use super::{
     Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, ops,
 };
-use crate::code::{Code, FnId, intern};
+use crate::code::{Code, FnId, FxSet, intern};
 use crate::fileenv::ModuleInfo;
 use crate::ground::{self, Grounds};
 use crate::init_order::{self, Init, Step};
@@ -61,7 +61,7 @@ pub struct Unit {
     /// spec 015 FR113: where each function defined begins.
     pub(super) begins: Vec<(FuncId, super::Begins)>,
     /// What the code of the functions defined takes the address of ([`by_address`]).
-    pub(super) by_address: crate::code::FxSet<ir::UserExternalName>,
+    pub(super) by_address: FxSet<ir::UserExternalName>,
     /// Variables holding this module's string and big-number literals, by contents: built once,
     /// persistent ([`define_literal_init`]), as the interpreter uses the IR's own literal objects
     /// and allocates nothing for them.
@@ -116,18 +116,18 @@ struct Laid {
 }
 
 impl Laid {
-    /// What the unit's constant `c` is, if it's made of literals. `own`: the unit's constants that no initializer sets.
+    /// What the unit's constant `c` is, if it's made of literals, and of those constants that `with` says.
     fn of(
         &mut self,
         jit: &mut Jit,
         c: &Name,
-        own: &crate::code::FxSet<&Name>,
+        with: &dyn Fn(&Name) -> bool,
     ) -> Result<Option<Ground>, String> {
         /// What the unit's code is.
-        struct Code<'a>(&'a mut Jit, &'a crate::code::FxSet<&'a Name>);
+        struct Code<'a>(&'a mut Jit, &'a dyn Fn(&Name) -> bool);
         impl ground::Code for Code<'_> {
             fn constant(&mut self, c: &Name) -> Option<Arc<Decl>> {
-                self.1.contains(c).then(|| self.0.env.constant(c))?
+                (self.1)(c).then(|| self.0.env.constant(c))?
             }
             fn closes(&mut self, f: &Name) -> bool {
                 matches!(self.0.closed_over(f), Ok(Some(_)))
@@ -136,7 +136,7 @@ impl Laid {
                 self.0.env.stock_links(f)
             }
         }
-        let value = self.grounds.of(c, &mut Code(jit, own));
+        let value = self.grounds.of(c, &mut Code(jit, with));
         for k in self.ids.len()..self.grounds.objects.len() {
             let id = self.object(jit, k)?;
             self.ids.push(id);
@@ -548,17 +548,6 @@ impl Translator<'_, '_> {
         Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
     }
 
-    /// Has the constant `f` of this object's computed, if it isn't yet. (One made of literals alone has its value from the start.)
-    fn compute_constant(&mut self, f: &Name) -> Result<(), String> {
-        let Some(c) = self.jit.unit().consts.get(&intern(f)).cloned() else {
-            return Err(format!("{f} is not a constant it defines"));
-        };
-        if let Some(once) = c.once {
-            self.once_local(c.value, once, &c.ty);
-        }
-        Ok(())
-    }
-
     /// `lean_*_once(&value, &cell, init)`: the value, computed by `init` the first time.
     fn once(&mut self, value: ir::Value, cell: DataId, init: FuncId, t: &IrType) -> ir::Value {
         let ty = cl_ty(t);
@@ -687,7 +676,30 @@ pub fn compile_executable_module(
     order: Order<'_>,
     of_packages: OfPackages,
 ) -> Result<Stats, String> {
-    compile_module(env, info, order, out, None, Some(of_packages), None)
+    compile_module(env, info, order, out, For::Itself(of_packages))
+}
+
+/// spec 035 FR50: compiles what slean's `libleanshared` lacks of the module `info`, one of Lean's own library's, to an object file at `out`,
+/// which is linked into it: what has none of the symbols `there`, which are Rust's. Where Rust initializes the module, this object has
+/// nothing to initialize.
+pub fn compile_rest_of_module(
+    env: Arc<dyn JitEnv>,
+    info: Arc<ModuleInfo>,
+    out: &Path,
+    there: &FxSet<String>,
+) -> Result<Stats, String> {
+    compile_module(env, info, Order::Files, out, For::OurLibrary(there))
+}
+
+/// What the object file of a module is for.
+enum For<'a> {
+    /// It stands for the module's C file, and calls no other C functions of packages than these.
+    Itself(OfPackages),
+    /// spec 035 FR50: slean's own library, where Rust has these symbols.
+    OurLibrary(&'a FxSet<String>),
+    /// It's one of a shim's: what the functions promise that are compiled together (spec 015 FR24), and whether it's the one that tells
+    /// slean's library of a shim within a program ([`tell_fn`]).
+    AShim(Arc<Promises>, bool),
 }
 
 /// What says the order in which a module's initializer runs its declarations (spec 015 FR82).
@@ -779,7 +791,7 @@ fn closure_specialize(
     let mut names = CopyNames::new(&declared);
     // (which function a package's C name is to another module's code, that module's C says, by an option of its library's too; and it may be in no
     // library that this object is linked with. So nothing that calls C is taken from another module: no function, no wrapper, no constant)
-    let own: crate::code::FxSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
+    let own: FxSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
     let is_c = |f: &Name| env.signature(f).is_some_and(|d| d.is_a_packages_c());
     let taken = |f: &Name, d: Arc<Decl>| {
         let mut called = Vec::new();
@@ -856,7 +868,7 @@ fn keep_judged(
             Err(why) => refused(f, &why),
         }
     }
-    let copied: crate::code::FxSet<&Name> = copies.iter().map(|d| d.name()).collect();
+    let copied: FxSet<&Name> = copies.iter().map(|d| d.name()).collect();
     loop {
         let calls_none = |d: &Judged| {
             let mut called = Vec::new();
@@ -884,19 +896,39 @@ fn keep_judged(
     kept
 }
 
-/// The object of module `info` at `out`; `batch`: what the functions of the batch it compiles in promise
-/// (spec 015 FR24); `early`: see [`compile_modules`].
+/// The object of module `info` at `out`.
 fn compile_module(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
     order: Order<'_>,
     out: &Path,
-    batch: Option<Arc<Promises>>,
-    of_packages: Option<OfPackages>,
-    early: Option<&[Name]>,
+    what_for: For<'_>,
 ) -> Result<Stats, String> {
-    let executable = of_packages.is_some();
-    let plan = order.plan(&*env, &info)?;
+    let executable = !matches!(what_for, For::AShim(..));
+    let there = match what_for {
+        For::OurLibrary(there) => Some(there),
+        For::Itself(_) | For::AShim(..) => None,
+    };
+    let lacks = |symbol: &str| there.is_none_or(|there| !there.contains(symbol));
+    let (of_packages, batch, tells) = match what_for {
+        For::Itself(of_packages) => (of_packages, None, false),
+        For::OurLibrary(_) => (OfPackages::default(), None, false),
+        For::AShim(batch, tells) => (OfPackages::default(), Some(batch), tells),
+    };
+    // (whoever has one of a module's initializers has them all)
+    let phase = match info.is_module {
+        true => IrPhases::Runtime,
+        false => IrPhases::All,
+    };
+    let initializes = lacks(&module_init_fn_name(
+        &info.name,
+        info.package.as_deref(),
+        phase,
+    ));
+    let plan = match initializes {
+        true => order.plan(&*env, &info)?,
+        false => Vec::new(),
+    };
     let isa = super::host_isa(true)?;
     // spec 015 FR103 (a shim gives every function to whoever asks; a Mac's linker goes by symbols, and its objects stay as they are)
     let apart = executable && !is_for_windows(&*isa);
@@ -913,7 +945,7 @@ fn compile_module(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
-            of_packages: of_packages.unwrap_or_default(),
+            of_packages,
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -951,11 +983,8 @@ fn compile_module(
     };
     let mut stats = Stats::default();
     // The declarations the module's initializers always set ([`init_fn`]).
-    let set: crate::code::FxSet<&Name> = (plan.iter().flat_map(|(_, steps)| steps))
-        .filter_map(|s| match s {
-            Step::Run { decl, by } if !by.is_anonymous() => Some(decl),
-            _ => None,
-        })
+    let set: FxSet<&Name> = (info.inits.iter())
+        .filter_map(|(decl, by, _)| (!by.is_anonymous()).then_some(decl))
         .collect();
     // Declarations first, so that bodies can refer to any of them.
     let mut funcs = Vec::new();
@@ -975,14 +1004,18 @@ fn compile_module(
         d.binds_once().map_err(|e| format!("{n}: {e}"))?;
         if d.params().is_empty() {
             nullary.push(given);
-        } else {
+        } else if lacks(&jit.c_name(&**d)) {
             jit.declare_defined(d, Linkage::Export)?;
             funcs.push(given);
         }
     }
     let mut grounds = Laid::default();
-    let own = nullary.iter().map(|d| d.decl().name());
-    let own = own.filter(|n| !set.contains(n)).collect();
+    let own: FxSet<&Name> = nullary.iter().map(|d| d.decl().name()).collect();
+    // (the modules of slean's own library are one build: another one's constant is what its module says)
+    let with = |c: &Name| match there {
+        None => own.contains(c) && !set.contains(c),
+        Some(_) => env.stock_links(c),
+    };
     for given in &nullary {
         let d = given.decl();
         let n = d.name();
@@ -990,9 +1023,10 @@ fn compile_module(
         let sym = jit.c_name(&**d);
         let linkage = match env.is_closed_term(n) {
             true => Linkage::Local,
+            false if !lacks(&sym) => continue,
             false => Linkage::Export,
         };
-        if let Some(g) = grounds.of(&mut jit, n, &own)? {
+        if let Some(g) = grounds.of(&mut jit, n, &with)? {
             // Its variable, which other modules read, holds the value from the start.
             let value = jit.declare_data(&sym, linkage, size_of(&ty), false)?;
             let mut words = Words::new(8);
@@ -1009,6 +1043,13 @@ fn compile_module(
             );
             stats.constants += 1;
             continue;
+        }
+        if !initializes && linkage == Linkage::Export {
+            return Err(format!(
+                "{n}, a constant of {}, has to be computed as the module is initialized. Rust does that, and doesn't have it: its port has \
+                 to (spec 035 FR50)",
+                info.name
+            ));
         }
         // One no initializer always sets is computed from its body, when used or by the module's
         // initializer (its once cell after its value in its variable, spec 015 FR57).
@@ -1091,10 +1132,10 @@ fn compile_module(
     // spec 048 FR9: each pass goes on from what the checks have accepted; what they refuse stays as it was before it.
     struct PreparedFn {
         now: Judged,
-        alloc_charges: crate::code::FxSet<VarId>,
+        alloc_charges: FxSet<VarId>,
     }
     // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
-    let constants: crate::code::FxSet<_> = jit.unit().consts.keys().copied().collect();
+    let constants: FxSet<_> = jit.unit().consts.keys().copied().collect();
     let persistent = |c: &Name| constants.contains(&intern(c));
     let mut right = FxMap::default();
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
@@ -1190,14 +1231,13 @@ fn compile_module(
     for (phases, steps) in &plan {
         late.extend(init_fn(&mut jit, &info, steps, *phases)?);
     }
-    if info.is_module {
+    if info.is_module && initializes {
         legacy_init_fn(&mut jit, &info)?;
     }
     if executable && info.decls.contains(&Name::from(name!("main"))) {
         main_fn(&mut jit, &info)?;
     }
-    let tells = early.map(|early| tell_fn(&mut jit, &info, early));
-    let tells = tells.transpose()?;
+    let tells = tells.then(|| tell_fn(&mut jit, &info)).transpose()?;
     let add_heartbeats = jit.define_heartbeats_helper()?;
     let throw = jit.define_throw_helper()?;
     jit.one_meaning()?;
@@ -1244,10 +1284,56 @@ fn compile_module(
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
     }
     write_win_unwind(&mut product, &win_unwind).map_err(|e| format!("{}: {e}", info.name))?;
-    let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
+    let mut bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
+    let_addresses_be_computed(&mut bytes).map_err(|e| format!("{}: {e}", info.name))?;
     slean_base::replace::replace_file(out, &bytes)
         .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(stats)
+}
+
+/// spec 015 FR41: marks each instruction of the ELF object `bytes` for x86-64 that loads an address from the global offset table as one that a
+/// linker may change into one that computes it, as it does where it knows how far away that address is. Cranelift's objects have the relocation
+/// without that mark: GNU's linker changes such an instruction all the same, and `lld`, which links slean's own library, doesn't.
+fn let_addresses_be_computed(bytes: &mut [u8]) -> Result<(), String> {
+    use cranelift_object::object::read::elf::{FileHeader as _, Rela as _, SectionHeader as _};
+    use cranelift_object::object::{LittleEndian as LE, elf};
+    if !bytes.starts_with(&elf::ELFMAG) {
+        return Ok(());
+    }
+    let failed = |e: cranelift_object::object::Error| e.to_string();
+    let data = &*bytes;
+    let header = elf::FileHeader64::<LE>::parse(data).map_err(failed)?;
+    if header.e_machine(LE) != elf::EM_X86_64 {
+        return Ok(());
+    }
+    let sections = header.sections(LE, data).map_err(failed)?;
+    let mut marked = Vec::new();
+    for section in sections.iter() {
+        let Some((loads, _)) = section.rela(LE, data).map_err(failed)? else {
+            continue;
+        };
+        let code = sections.section(section.info_link(LE)).map_err(failed)?;
+        let code = code.data(LE, data).map_err(failed)?;
+        for (i, load) in loads.iter().enumerate() {
+            // `mov address(%rip), register`, whose last four bytes are the relocation's
+            let at = load.r_offset(LE) as usize;
+            let is_a_load = |c: &[u8]| matches!(c, [0x48 | 0x4c, 0x8b, m] if m & 0xc7 == 5);
+            let before = at.checked_sub(3).and_then(|from| code.get(from..at));
+            if load.r_type(LE, false) == elf::R_X86_64_GOTPCREL
+                && load.r_addend(LE) == -4
+                && before.is_some_and(is_a_load)
+            {
+                let info =
+                    section.sh_offset(LE) as usize + i * std::mem::size_of::<elf::Rela64<LE>>() + 8;
+                let symbol = u64::from(load.r_sym(LE, false)) << 32;
+                marked.push((info, symbol | u64::from(elf::R_X86_64_REX_GOTPCRELX.0)));
+            }
+        }
+    }
+    for (at, info) in marked {
+        bytes[at..at + 8].copy_from_slice(&info.to_le_bytes());
+    }
+    Ok(())
 }
 
 /// The functions and constants whose address the machine code of `ctx` reads from memory. An object for Windows has that of each
@@ -1838,25 +1924,9 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 035 FR10: a function that tells slean's library of the shim `info` that a program has within it (`slean_note_shim`): of its
-/// initializer, which the library runs once all of Lean is initialized, and of what computes `early`, its constants of `Init` and
-/// `Std`, once these two are.
-fn tell_fn(jit: &mut Jit, info: &ModuleInfo, early: &[Name]) -> Result<FuncId, String> {
-    let computes = |jit: &mut Jit| {
-        let sig = jit.m().make_signature();
-        let name = "_slean_early_constants";
-        define_c_fn(jit, info, name, Linkage::Local, sig, |t, _| {
-            for f in early {
-                t.compute_constant(f)?;
-            }
-            t.b.ins().return_(&[]);
-            Ok(())
-        })
-    };
-    let early = match early {
-        [] => None,
-        _ => Some(computes(jit)?),
-    };
+/// spec 035 FR10: a function that tells slean's library of the shim `info` that a program has within it (`slean_note_shim_within`): of its
+/// initializer, which the library runs once all of Lean is initialized.
+fn tell_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<FuncId, String> {
     let mut sig = jit.m().make_signature();
     sig.params.push(AbiParam::new(types::I8).uext());
     sig.returns.push(AbiParam::new(types::I64));
@@ -1866,14 +1936,14 @@ fn tell_fn(jit: &mut Jit, info: &ModuleInfo, early: &[Name]) -> Result<FuncId, S
     let sig = jit.m().make_signature();
     let tells = "_slean_tell_of_shim";
     define_c_fn(jit, info, tells, Linkage::Local, sig, |t, _| {
-        let of = [Some(init), early].map(|f| match f {
-            Some(f) => {
-                let f = t.func_ref(f);
-                t.b.ins().func_addr(types::I64, f)
-            }
-            None => t.b.ins().iconst(types::I64, 0),
-        });
-        t.c_call("slean_note_shim", &[types::I64; 2], types::INVALID, &of);
+        let init = t.func_ref(init);
+        let init = t.b.ins().func_addr(types::I64, init);
+        t.c_call(
+            "slean_note_shim_within",
+            &[types::I64],
+            types::INVALID,
+            &[init],
+        );
         t.b.ins().return_(&[]);
         Ok(())
     })
@@ -2244,14 +2314,14 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
 }
 
 /// Compiles the modules `mods` of `env` into a shim's object files under `dir` (`<Module>.o`), on
-/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics. (`early`, where a program is linked
-/// with them: the constants of `Init` and `Std` in the last of `mods`, the shim's own module, [`tell_fn`].)
+/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics. (`within`: a program is linked with them, and
+/// the last of `mods` is the shim's own module, [`tell_fn`].)
 pub fn compile_modules(
     env: Arc<dyn JitEnv>,
     mods: &[Arc<ModuleInfo>],
     dir: &Path,
     jobs: usize,
-    early: Option<&[Name]>,
+    within: bool,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -2280,10 +2350,10 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        let batch = Some(promises.clone());
-                        let early = early.filter(|_| i + 1 == mods.len());
+                        let tells = within && i + 1 == mods.len();
                         let (env, m) = (env.clone(), m.clone());
-                        compile_module(env, m, Order::Files, &out, batch, None, early)
+                        let of_a_shim = For::AShim(promises.clone(), tells);
+                        compile_module(env, m, Order::Files, &out, of_a_shim)
                     })
                     .unwrap_or_else(|p| {
                         Err(p
@@ -2607,7 +2677,7 @@ mod tests {
         let builder = ObjectBuilder::new(isa, "t", default_libcall_names()).unwrap();
         let mut module = ObjectModule::new(builder);
         let mut fctx = FunctionBuilderContext::new();
-        let mut taken = crate::code::FxSet::default();
+        let mut taken = FxSet::default();
         // Three functions, each of which takes the addresses of two functions and a constant more than the one before it, and calls
         // another one.
         for of in 1..4 {

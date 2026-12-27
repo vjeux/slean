@@ -679,8 +679,9 @@ fn open_module(
     };
     let pack = match found {
         Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
-        // (its reading says so)
-        Some(Found::Other(own)) => Some((own, 0)),
+        Some(Found::Other(own)) => {
+            return Err(what(&slean_pack::held::made_by_another(&own)).into());
+        }
         Some(Found::Files(_)) | None => None,
     };
     if let Some((path, row)) = pack {

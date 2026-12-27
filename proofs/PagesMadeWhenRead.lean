@@ -116,10 +116,10 @@ order, so somebody else can read one page of a range while another one is still 
 
 | here | in the code | as read |
 |---|---|---|
-| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `7a79fc03` |
+| `Step.opensPack` | `engines/slean-pages/src/region.rs` `Region::open` | `8172322d` |
 | `Step.faults`, `fails` | `engines/slean-rt-core/src/stack_overflow.rs` `made_now` | `47382a93` |
-| `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `089743ea` |
-| `World.wider` | `engines/slean-pages/src/region.rs` `Region::together` | `0cfa3904` |
+| `isThere`, `begins`, `isMade`, `sees`, `goesOn`; `TextsOf` | `engines/slean-pages/src/region.rs` `Region::fill` | `f0bdc694` |
+| `World.wider` | `engines/slean-pages/src/region.rs` `Region::together` | `94617cb5` |
 | `checks`, `compares`, `enters`, `again` | `engines/slean-pages/src/version.rs` `Compared::while_same` | `90735d84` |
 | `State.known` | `engines/slean-pages/src/version.rs` `Compared::known` | `37e99ff6` |
 | `enters`, `State.table` | `engines/slean-pages/src/version.rs` `Compared::enter` | `5945bf40` |
@@ -130,8 +130,9 @@ order, so somebody else can read one page of a range while another one is still 
 | `State.version` | `engines/slean-base/src/file.rs` `FileId::of` | `24e94514` |
 | `Said` | `engines/slean-pages/src/words.rs` `Words::is_open` | `9d9c2f58` |
 | `looks`, `givesUp` | `engines/slean-pages/src/words.rs` `Words::wait` | `8f972fbf` |
-| `says` | `engines/slean-pages/src/words.rs` `Words::open` | `30476b76` |
-| `writes`, `opens`, `says` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `024c8464` |
+| `says` | `engines/slean-pages/src/words.rs` `Words::open` | `1368da2d` |
+| `writes`, `opens` | `engines/slean-pages/src/region.rs` `Region::open_pages` | `ef502606` |
+| `says` of each of them | `engines/slean-pages/src/region.rs` `opened` | `2d41fd90` |
 | `Start.may`: nobody can read there at first | `engines/slean-pages/src/memory.rs` `Memory::new` | `e7498453` |
 | `makes`: in memory of the thread's own | `engines/slean-pages/src/memory.rs` `Rooms::take` | `e9da0db6` |
 | `writes` | `engines/slean-pages/src/memory.rs` `Memory::write` | `40adf8dd` |
@@ -155,7 +156,7 @@ order, so somebody else can read one page of a range while another one is still 
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::put` | `c1438fb5` |
 | `Layout.written` | `engines/slean-pages/src/make.rs` `Out::text` | `4f6ee536` |
 | what has an address: a `type`, a `value`, a `rhs` | `engines/slean-pages/src/region.rs` `Region::term` | `6cca2ea4` |
-| our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `57545235` |
+| our handler is the first one: `Layout.finish_has_all` | `engines/slean-pages/src/region.rs` `Region::finish` | `7148a920` |
 | our handler is the first one: a page that nothing lies on | `engines/slean-pages/src/make.rs` `Rows::has_any` | `96c862dd` |
 | our handler is the first one | `engines/slean-os/src/late.rs` `no_more` | `b82d3708` |
 | our handler is the first one: which libraries | `engines/slean-os/src/late.rs` `has_one` | `9751c28a` |
@@ -3096,7 +3097,8 @@ theorem apart {l : List Stretch} (r r' : Thing l) (ne : r ≠ r') : r.place + r.
 
 /-- `Region::together` with the pages around `p`: `k` of them, from the multiple of `k` on that's at `p` or before it, as far as they're in the
 stretch
-from page `a` up to `b`. (One page alone: `k = 1`.) -/
+from page `a` up to `b`. (One page alone: `k = 1`. How many it is may be another number each time: a page whose word says that somebody makes it,
+and that nobody opens, is made by whoever waits for it. The code leaves out those at both ends that can be read by then.) -/
 def block (a b k p : Nat) : Nat × Nat := (max (p / k * k) a, min (p / k * k + k) b)
 
 theorem block_has (h : 0 < k) (ha : a ≤ p) (hb : p < b) : (block a b k p).1 ≤ p ∧ p < (block a b k p).2 := by

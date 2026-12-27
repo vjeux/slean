@@ -30,11 +30,11 @@ def Ss.inst (ρ : Nat → Option S) : Ss → Option Ss
 end
 
 section inst
-variable {ρ : Nat → Option S} {η θ : Nat → T} (h : ∀ r u, ρ r = some u → η r = u.close θ)
-include h
+variable {ρ : Nat → Option S} {η θ : Nat → T}
 
 mutual
-theorem S.inst_close : ∀ {s t : S}, s.inst ρ = some t → s.close η = t.close θ
+theorem S.inst_close (h : ∀ r u, ρ r = some u → η r = u.close θ) :
+    ∀ {s t : S}, s.inst ρ = some t → s.close η = t.close θ
   | .root r, t, e => h r t e
   | .lit _, _, e => by cases e; rfl
   | .erased, _, e => by cases e; rfl
@@ -42,13 +42,13 @@ theorem S.inst_close : ∀ {s t : S}, s.inst ρ = some t → s.close η = t.clos
     unfold S.inst at e; split at e
     · next b =>
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp e
-      rw [S.proj_close b, S.close_proj, S.inst_close hu]
+      rw [S.proj_close b, S.close_proj, S.inst_close h hu]
     · cases e
   | .const d f as, t, e => by
     unfold S.inst at e; split at e
     · next b =>
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp e
-      have ⟨l, a, _⟩ := Ss.inst_close hu
+      have ⟨l, a, _⟩ := Ss.inst_close h hu
       rw [S.const_close b, S.close_const, l, a]
     · cases e
   | .app d s as, t, e => by
@@ -56,38 +56,39 @@ theorem S.inst_close : ∀ {s t : S}, s.inst ρ = some t → s.close η = t.clos
     · next b =>
       obtain ⟨u, hu, e⟩ := Option.bind_eq_some_iff.mp e
       obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp e
-      have ⟨l, a, _⟩ := Ss.inst_close hv
-      rw [S.app_close b, S.close_app, l, a, S.inst_close hu]
+      have ⟨l, a, _⟩ := Ss.inst_close h hv
+      rw [S.app_close b, S.close_app, l, a, S.inst_close h hu]
     · cases e
   | .enter d s, t, e => by
     unfold S.inst at e; split at e
     · next b =>
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp e
-      rw [S.enter_close b, S.close_enter, S.inst_close hu]
+      rw [S.enter_close b, S.close_enter, S.inst_close h hu]
     · cases e
   | .clo d σ ps c, t, e => by
     unfold S.inst at e; split at e
     · next b =>
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp e
-      have ⟨_, _, a⟩ := Ss.inst_close hu
+      have ⟨_, _, a⟩ := Ss.inst_close h hu
       rw [S.clo_close b, S.close_clo, a]
     · cases e
   | .run d σ c, t, e => by
     unfold S.inst at e; split at e
     · next b =>
       obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp e
-      have ⟨_, _, a⟩ := Ss.inst_close hu
+      have ⟨_, _, a⟩ := Ss.inst_close h hu
       rw [S.run_close b, S.close_run, a]
     · cases e
-theorem Ss.inst_close : ∀ {s t : Ss}, s.inst ρ = some t → s.length = t.length ∧ s.args η = t.args θ ∧ s.env η = t.env θ
+theorem Ss.inst_close (h : ∀ r u, ρ r = some u → η r = u.close θ) :
+    ∀ {s t : Ss}, s.inst ρ = some t → s.length = t.length ∧ s.args η = t.args θ ∧ s.env η = t.env θ
   | .nil, _, e => by cases e; exact ⟨rfl, rfl, rfl⟩
   | .cons d x s r, t, e => by
     unfold Ss.inst at e; split at e
     · next b =>
       obtain ⟨u, hu, e⟩ := Option.bind_eq_some_iff.mp e
       obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp e
-      have ⟨l, a, c⟩ := Ss.inst_close hv
-      exact ⟨congrArg (· + 1) l, by rw [Ss.args_of b, Ss.args_cons, S.inst_close hu, a], by rw [Ss.env_of b, Ss.env_cons, S.inst_close hu, c]⟩
+      have ⟨l, a, c⟩ := Ss.inst_close h hv
+      exact ⟨congrArg (· + 1) l, by rw [Ss.args_of b, Ss.args_cons, S.inst_close h hu, a], by rw [Ss.env_of b, Ss.env_cons, S.inst_close h hu, c]⟩
     · cases e
 end
 end inst

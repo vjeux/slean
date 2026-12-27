@@ -1182,6 +1182,7 @@ dependencies = [
  "slean-rt-core",
  "slean-term",
  "slean-test-env",
+ "smallvec",
  "windows-sys 0.61.2",
 ]
 
@@ -1458,6 +1459,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "libc",
  "slean-base",
  "slean-rt-core",
  "slean-test-env",

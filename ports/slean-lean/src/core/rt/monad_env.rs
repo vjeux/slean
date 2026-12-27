@@ -432,8 +432,9 @@ fn abort_on_compile_error<'a, H: TraceM<'a>>(h: &H, const_name: &Name) -> CoreRe
 fn env_and_options<'a, H: TraceM<'a>>(
     h: &mut H,
 ) -> (LeanEnvironment, lean_types::lean::data::options::Options) {
-    use super::core_m::CoreOps as _;
-    (h.log_env(), h.trace_core().options().clone())
+    // (`getOptions`)
+    let opts = crate::env::core_m_ops::checked_options(h.trace_core().ctx());
+    (h.log_env(), opts)
 }
 
 /// `ofExcept` of an `Except String α`.

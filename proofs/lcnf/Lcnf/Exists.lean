@@ -471,8 +471,10 @@ theorem onLit_rel {v w} {k l : Lit → T} (h : V v w) (e : ∀ a, R (k a) (l a))
   | erased | ctor | jp => exact p.none
   | fn hv hw => cases v <;> cases w <;> first | exact p.none | exact hv.elim | exact hw.elim
 
+omit p in
 theorem con_rel {v w} (h : V v w) : con tb.frame_ v = con tb.frame_ w := con_head (P := tb.prog) (hV v w h).2
 
+omit p in
 theorem isFn_rel {v w} (h : V v w) : v.isFn tb.frame_ = w.isFn tb.frame_ := by
   cases (hV v w h).2 with
   | lit | erased | ctor | jp => rfl
@@ -492,23 +494,23 @@ theorem does_rel {g} {as bs : Nat → T} (e : ∀ i, R (as i) (bs i)) : Steps R 
   | test t => exact .ask (e 0) fun v w h => onLit_rel p hV h fun a => p.const fun _ _ => e 1
   | tag =>
     refine .ask (e 1) fun v w h => ?_
-    rw [con_rel p hV h]; split
+    rw [con_rel hV h]; split
     · exact p.lit _
     · exact p.none
   | check n => exact .next (p.const fun i _ => e i)
   | kind cs =>
     refine .ask (e 0) fun v w h => ?_
-    rw [con_rel p hV h]; split
+    rw [con_rel hV h]; split
     · exact (hV v w h).1
     · exact p.none
   | less =>
     refine .ask (e 0) fun v w h => ?_
-    rw [con_rel p hV h]; split
+    rw [con_rel hV h]; split
     · exact term_rel p
     · exact p.none
   | abs =>
     refine .ask (e 0) fun v w h => ?_
-    rw [con_rel p hV h]; split
+    rw [con_rel hV h]; split
     · split
       · exact p.proj (hV v w h).1
       · exact p.const fun _ _ => p.proj (hV v w h).1
@@ -525,7 +527,7 @@ theorem doesOwn_rel {x} {as bs : Nat → T} (e : ∀ i, R (as i) (bs i)) : Steps
   | .nil | .snoc | .two 0 => exact .done
   | .go =>
     refine .ask (e 1) fun v w h => ?_
-    rw [con_rel p hV h]
+    rw [con_rel hV h]
     have r := (hV v w h).1
     split
     · split
@@ -544,7 +546,7 @@ theorem doesOwn_rel {x} {as bs : Nat → T} (e : ∀ i, R (as i) (bs i)) : Steps
   | .one n =>
     refine .ask (e 0) fun v w h => ?_
     unfold looked
-    rw [isFn_rel p hV h]
+    rw [isFn_rel hV h]
     have r := (hV v w h).1
     split
     · split
@@ -674,7 +676,7 @@ theorem snocA_eqv {a b x y} (ha : Eqv tb.prog a b) (hx : Eqv tb.prog x y) : Eqv 
   | 1, _ => exact hx
 theorem snocs_more {t : T} : ∀ {xs : List T} {x}, snocs tb t (xs ++ [x]) = snocA tb (snocs tb t xs) x
   | [], _ => rfl
-  | y :: xs, x => snocs_more (t := snocA tb t y) (xs := xs)
+  | y :: xs, _ => snocs_more (t := snocA tb t y) (xs := xs)
 
 /-- What the tables say of arrays, once they're good. -/
 structure ArraysGood (tb : Tables) (N : Arrays) : Prop where

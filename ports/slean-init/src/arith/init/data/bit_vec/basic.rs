@@ -12,6 +12,7 @@ use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{BitVec, Fin};
 use lean_types::prelude::*;
+use slean_rt::bits;
 
 /// The bit vector with value `v` (`BitVec.ofNatLT v _`).
 pub(crate) fn mk(v: Nat) -> BitVec {
@@ -36,7 +37,7 @@ fn zero() -> BitVec {
 /// `BitVec.allOnes n`: `2 ^ n - 1`.
 #[lean_obj::lean_export("BitVec.allOnes", boxed)]
 pub fn all_ones(n: &Nat) -> BitVec {
-    mk(two_pow(n).sub(&nat(1)))
+    mk(bits::all_ones(n).unwrap_or_else(|| two_pow(n).sub(&nat(1))))
 }
 
 /// `BitVec.getLsbD x i`: `x.toNat.testBit i`.
@@ -54,7 +55,7 @@ pub fn get_msb_d(w: &Nat, x: &BitVec, i: &Nat) -> bool {
 /// `BitVec.msb x`: `x.getMsbD 0`.
 #[lean_obj::lean_export("BitVec.msb", boxed)]
 pub fn msb(n: &Nat, x: &BitVec) -> bool {
-    get_msb_d(n, x, &nat(0))
+    bits::msb(n, val(x))
 }
 
 /// `BitVec.toInt x`: `x.toNat` if `2 * x.toNat < 2 ^ n`, else `x.toNat - 2 ^ n`.
@@ -65,29 +66,25 @@ pub fn to_int(n: &Nat, x: BitVec) -> Int {
 
 /// [`to_int`] of a borrowed bit vector.
 pub(crate) fn to_int_ref(n: &Nat, x: &BitVec) -> Int {
-    let v = val(x);
-    let p = two_pow(n);
-    if nat(2).mul(v) < p {
-        of_nat_int(v)
-    } else {
-        of_nat_int(v).sub(&of_nat_int(&p))
-    }
-}
-
-fn of_nat_int(v: &Nat) -> Int {
-    num::of_nat(v)
+    bits::to_int(n, val(x)).unwrap_or_else(|| {
+        let (v, p) = (val(x), two_pow(n));
+        match nat(2).mul(v) < p {
+            true => num::of_nat(v),
+            false => num::of_nat(v).sub(&num::of_nat(&p)),
+        }
+    })
 }
 
 /// `BitVec.ofInt n i`: `(i % (2 ^ n : Int)).toNat`, `%` Euclidean.
 #[lean_obj::lean_export("BitVec.ofInt", boxed)]
 pub fn of_int(n: &Nat, i: &Int) -> BitVec {
-    mk(i.emod(&of_nat_int(&two_pow(n))).to_nat())
+    mk(bits::of_int(n, i).unwrap_or_else(|| i.emod(&num::of_nat(&two_pow(n))).to_nat()))
 }
 
 /// `BitVec.neg x`: `BitVec.ofNat n (2 ^ n - x.toNat)`.
 #[lean_obj::lean_export("BitVec.neg", boxed)]
 pub fn neg(n: &Nat, x: &BitVec) -> BitVec {
-    of_nat(n, &two_pow(n).sub(val(x)))
+    bits::neg(n, val(x)).map_or_else(|| of_nat(n, &two_pow(n).sub(val(x))), mk)
 }
 
 /// `BitVec.abs x`: `if x.msb then .neg x else x`.
@@ -99,7 +96,7 @@ pub fn abs(n: &Nat, x: &BitVec) -> BitVec {
 /// `BitVec.mul x y`: `BitVec.ofNat n (x.toNat * y.toNat)`.
 #[lean_obj::lean_export("BitVec.mul", boxed)]
 pub fn mul(n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
-    of_nat(n, &val(x).mul(val(y)))
+    bits::mul(n, val(x), val(y)).map_or_else(|| of_nat(n, &val(x).mul(val(y))), mk)
 }
 
 /// `BitVec.udiv x y`: `x.toNat / y.toNat` (`x / 0 = 0`).
@@ -189,19 +186,19 @@ pub fn ule(_n: &Nat, x: &BitVec, y: &BitVec) -> bool {
 /// `BitVec.slt x y`: `x.toInt < y.toInt`.
 #[lean_obj::lean_export("BitVec.slt", boxed)]
 pub fn slt(n: &Nat, x: BitVec, y: BitVec) -> bool {
-    to_int_ref(n, &x) < to_int_ref(n, &y)
+    bits::slt(n, val(&x), val(&y))
 }
 
 /// `BitVec.sle x y`: `x.toInt ≤ y.toInt`.
 #[lean_obj::lean_export("BitVec.sle", boxed)]
 pub fn sle(n: &Nat, x: BitVec, y: BitVec) -> bool {
-    to_int_ref(n, &x) <= to_int_ref(n, &y)
+    bits::sle(n, val(&x), val(&y))
 }
 
 /// `BitVec.extractLsb' start len x`: `BitVec.ofNat len (x.toNat >>> start)`.
 #[lean_obj::lean_export("BitVec.extractLsb'", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn extract_lsb_prime(_n: &Nat, start: &Nat, len: &Nat, x: &BitVec) -> BitVec {
-    of_nat(len, &val(x).shiftr(start))
+    bits::extract(start, len, val(x)).map_or_else(|| of_nat(len, &val(x).shiftr(start)), mk)
 }
 
 /// `BitVec.extractLsb hi lo x`: `extractLsb' lo (hi - lo + 1) x`.
@@ -237,7 +234,7 @@ pub fn zero_extend(w: &Nat, v: &Nat, x: &BitVec) -> BitVec {
 /// `BitVec.signExtend v x`: `BitVec.ofInt v x.toInt`.
 #[lean_obj::lean_export("BitVec.signExtend", boxed)]
 pub fn sign_extend(w: &Nat, v: &Nat, x: BitVec) -> BitVec {
-    of_int(v, &to_int_ref(w, &x))
+    bits::sign_extend(w, v, val(&x)).map_or_else(|| of_int(v, &to_int_ref(w, &x)), mk)
 }
 
 /// `BitVec.and x y`: `x.toNat &&& y.toNat`.
@@ -261,13 +258,16 @@ pub fn xor(_n: &Nat, x: &BitVec, y: &BitVec) -> BitVec {
 /// `BitVec.not x`: `allOnes n ^^^ x`.
 #[lean_obj::lean_export("BitVec.not", boxed)]
 pub fn not(n: &Nat, x: &BitVec) -> BitVec {
-    mk(val(&all_ones(n)).lxor(val(x)))
+    mk(bits::not(n, val(x)).unwrap_or_else(|| val(&all_ones(n)).lxor(val(x))))
 }
 
 /// `BitVec.shiftLeft x s`: `BitVec.ofNat n (x.toNat <<< s)`. A shift by the width or more leaves
 /// no bit below `2 ^ n`, so the port does not build the shifted number then.
 #[lean_obj::lean_export("BitVec.shiftLeft", boxed)]
 pub fn shift_left(n: &Nat, x: &BitVec, s: &Nat) -> BitVec {
+    if let Some(shifted) = bits::shift_left(n, val(x), s) {
+        return mk(shifted);
+    }
     if s >= n {
         return zero();
     }
@@ -289,7 +289,8 @@ fn int_shift_right(i: &Int, s: &Nat) -> Int {
 /// `BitVec.sshiftRight x s`: `BitVec.ofInt n (x.toInt >>> s)`.
 #[lean_obj::lean_export("BitVec.sshiftRight", boxed)]
 pub fn sshift_right(n: &Nat, x: BitVec, s: &Nat) -> BitVec {
-    of_int(n, &int_shift_right(&to_int_ref(n, &x), s))
+    bits::sshift_right(n, val(&x), s)
+        .map_or_else(|| of_int(n, &int_shift_right(&to_int_ref(n, &x), s)), mk)
 }
 
 /// `BitVec.sshiftRight' a s`: `a.sshiftRight s.toNat`.
@@ -306,7 +307,7 @@ fn rotate_left_aux(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
 /// `BitVec.rotateLeft x n`: `rotateLeftAux x (n % w)`.
 #[lean_obj::lean_export("BitVec.rotateLeft", boxed)]
 pub fn rotate_left(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
-    rotate_left_aux(w, x, &n.modulo(w))
+    bits::rotate_left(w, val(x), n).map_or_else(|| rotate_left_aux(w, x, &n.modulo(w)), mk)
 }
 
 /// `BitVec.rotateRightAux x n`: `x >>> n ||| x <<< (w - n)`.
@@ -317,13 +318,13 @@ fn rotate_right_aux(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
 /// `BitVec.rotateRight x n`: `rotateRightAux x (n % w)`.
 #[lean_obj::lean_export("BitVec.rotateRight", boxed)]
 pub fn rotate_right(w: &Nat, x: &BitVec, n: &Nat) -> BitVec {
-    rotate_right_aux(w, x, &n.modulo(w))
+    bits::rotate_right(w, val(x), n).map_or_else(|| rotate_right_aux(w, x, &n.modulo(w)), mk)
 }
 
 /// `BitVec.append msbs lsbs`: `shiftLeftZeroExtend msbs m ||| setWidth' _ lsbs`.
 #[lean_obj::lean_export("BitVec.append", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn append(_n: &Nat, m: &Nat, msbs: &BitVec, lsbs: &BitVec) -> BitVec {
-    mk(val(msbs).shiftl(m).lor(val(lsbs)))
+    mk(bits::append(m, val(msbs), val(lsbs)).unwrap_or_else(|| val(msbs).shiftl(m).lor(val(lsbs))))
 }
 
 /// `BitVec.replicate i x`: `0#0` for `i = 0`, `x ++ replicate (i - 1) x` after it (`x` in the
@@ -348,6 +349,9 @@ pub fn replicate(w: &Nat, i: &Nat, a: &BitVec) -> BitVec {
 /// `w = 0`, where it is `0`).
 #[lean_obj::lean_export("BitVec.clz", boxed)]
 pub fn clz(w: &Nat, x: &BitVec) -> BitVec {
+    if let Some(zeros) = bits::clz(w, val(x)) {
+        return mk(zeros);
+    }
     // The bits `clzAuxRec` reads: `w - 1` down to 0 (bit 0 alone when `w = 0`).
     let top = w.sub(&nat(1));
     let low = mod_two_pow(val(x), &top.add(&nat(1)));
@@ -362,7 +366,40 @@ pub fn clz(w: &Nat, x: &BitVec) -> BitVec {
 /// `BitVec.cpop x`: `BitVec.ofNat w (cpopNatRec x w 0)`, the number of set bits below `w`.
 #[lean_obj::lean_export("BitVec.cpop", boxed)]
 pub fn cpop(w: Nat, x: &BitVec) -> BitVec {
-    of_nat(&w, &nat(mod_two_pow(val(x), &w).count_ones()))
+    bits::cpop(&w, val(x)).map_or_else(
+        || of_nat(&w, &nat(mod_two_pow(val(x), &w).count_ones())),
+        mk,
+    )
+}
+
+/// `BitVec.ctz x`: `x.reverse.clz`, the number of zeros below the lowest set bit.
+#[lean_obj::lean_export("BitVec.ctz", boxed)]
+pub fn ctz(w: &Nat, x: &BitVec) -> BitVec {
+    bits::ctz(w, val(x)).map_or_else(|| clz(w, &reverse(w, x)), mk)
+}
+
+/// `BitVec.reverse x`: the bits the other way round.
+#[lean_obj::lean_export("BitVec.reverse", boxed)]
+pub fn reverse(w: &Nat, x: &BitVec) -> BitVec {
+    if let Some(turned) = bits::reverse(w, val(x)) {
+        return mk(turned);
+    }
+    if w.is_zero() {
+        return x.clone();
+    }
+    // Lean's own steps: `reverse x = concat (reverse (x.truncate w)) x.msb` for a width of `w + 1`
+    let (mut turned, mut i, one) = (nat(0), nat(0), nat(1));
+    while i < *w {
+        let bit = nat(num::test_bit(val(x), &i).into());
+        (turned, i) = (turned.shiftl(&one).lor(&bit), i.add(&one));
+    }
+    mk(turned)
+}
+
+/// `BitVec.hash x`: `x.toNat.toUInt64` for up to 64 bits, `mixHash` of its lowest 64 bits and the hash of the others past them.
+#[lean_obj::lean_export("BitVec.hash", boxed)]
+pub fn hash(n: &Nat, x: &BitVec) -> u64 {
+    bits::hash(n, val(x))
 }
 
 /// `BitVec.toHex x`: `x.toNat`'s hexadecimal digits padded with zeros to `(n + 3) / 4`.
@@ -567,7 +604,7 @@ mod tests {
         assert_eq!(v(&cpop(w.clone(), &all_ones(&w))), 130);
         assert_eq!(val(&shift_left(&w, &bv(1), &nat(129))), &top);
         assert_eq!(v(&shift_left(&w, &bv(1), &nat(130))), 0);
-        assert_eq!(to_int(&w, x.clone()), of_nat_int(&top).neg());
+        assert_eq!(to_int(&w, x.clone()), num::of_nat(&top).neg());
         assert!(is_neg(&to_int(&w, x)));
     }
 

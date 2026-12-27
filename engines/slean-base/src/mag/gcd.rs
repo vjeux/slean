@@ -2,7 +2,9 @@
 //! of big numbers with GMP's `mpz_gcd`, in compiled code, in the kernel and in `Meta`; its time
 //! grows a little faster than the numbers' length, and so does this one's (spec 014 FR92):
 //!
-//! - a second number of one limb takes one pass over the first ([`rem_limb`]);
+//! - the twos are taken out of both first; two words of 64 bits or of 128 take differences and shifts
+//!   ([`gcd_words`]), and a second number of one limb one pass over the first before that
+//!   ([`rem_limb`]);
 //! - two numbers of up to [`Limits::half_gcd`] limbs take Lehmer's algorithm, quadratic, about 64
 //!   bits of both a step ([`lehmer_simulate`]);
 //! - longer ones are first brought down by half-gcds ([`half_gcd`]) over [`mul_mag`]: Schönhage's
@@ -19,7 +21,9 @@
 //! ([`Cofactors::take`]), and thrown away if they don't agree.
 
 use super::ntt::{CHECK, mul_check, rest};
-use super::{add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, sub_mag, trim};
+use super::{
+    add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, shl_mag, shr_mag, sub_mag, trim, twos,
+};
 use core::cmp::Ordering as Ord;
 
 /// Where one algorithm takes over from another.
@@ -37,22 +41,53 @@ const LIMITS: Limits = Limits {
     base: 600,
 };
 
-/// `gcd a b` of magnitudes.
+/// `gcd a b` of magnitudes. The twos are taken out first, as GMP does: of a number and a power of two, as the parts of a dyadic fraction are, nothing
+/// is left to do then.
 pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
-    gcd_by(a, b, LIMITS)
+    if let Some(g) = gcd_wide(a, b) {
+        return of_wide(g);
+    }
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    match b {
+        [] => a.to_vec(),
+        // `gcd a d = gcd d (a mod d)`
+        &[d] => vec![gcd_limb(d, rem_limb(a, d))],
+        _ => {
+            let (i, j) = (twos(a), twos(b));
+            let odd = gcd_by(shr_mag(a, i), shr_mag(b, j), LIMITS);
+            match i.min(j) {
+                0 => odd,
+                k => shl_mag(&odd, k),
+            }
+        }
+    }
 }
 
-fn gcd_by(a: &[u64], b: &[u64], limits: Limits) -> Vec<u64> {
-    let (a, b) = if cmp_mag(a, b) == Ord::Less {
-        (b, a)
-    } else {
-        (a, b)
-    };
-    if let [d] = *b {
-        return vec![gcd_limb(d, rem_limb(a, d))];
-    }
+/// `gcd a b` of numbers of two limbs at most, in a word or two, without room of its own; `None` for longer ones. Of two single limbs a division
+/// comes first where one is more than `2^16` times the other, since the differences take one bit at a time at least.
+pub fn gcd_wide(a: &[u64], b: &[u64]) -> Option<u128> {
+    let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
+    Some(match (a, b) {
+        (&[], []) => 0,
+        (&[p], []) => p.into(),
+        (&[p0, p1], []) => wide(p0, p1),
+        (&[p], &[d]) => match d < p >> 16 {
+            true => gcd_limb(d, p % d).into(),
+            false => gcd_limb(p, d).into(),
+        },
+        (&[_, _], &[d]) => gcd_limb(d, rem_limb(a, d)).into(),
+        (&[p0, p1], &[q0, q1]) => gcd_words(wide(p0, p1), wide(q0, q1)),
+        _ => return None,
+    })
+}
+
+/// `gcd a b` of two numbers that aren't 0.
+fn gcd_by(a: Vec<u64>, b: Vec<u64>, limits: Limits) -> Vec<u64> {
     // invariant: x >= y
-    let (mut x, mut y) = (a.to_vec(), b.to_vec());
+    let (mut x, mut y) = match cmp_mag(&a, &b) {
+        Ord::Less => (b, a),
+        _ => (a, b),
+    };
     while y.len() >= limits.half_gcd {
         // a half-gcd of the top third takes both down by a sixth
         let k = x.len() / 3 * 2;
@@ -65,39 +100,79 @@ fn gcd_by(a: &[u64], b: &[u64], limits: Limits) -> Vec<u64> {
             x = core::mem::replace(&mut y, r);
         }
     }
-    let mut next = (
-        Vec::with_capacity(x.len() + 1),
-        Vec::with_capacity(x.len() + 1),
-    );
-    while y.len() > 1 {
+    let mut next = (Vec::new(), Vec::new());
+    while x.len() > 2 && y.len() > 1 {
         if lehmer_step(&mut x, &mut y, &mut next).is_none() {
             let r = divrem_mag(&x, &y).1;
             x = core::mem::replace(&mut y, r);
         }
     }
-    match y.first() {
-        None => x,
-        // `gcd x d = gcd d (x % d)`
-        Some(&d) => vec![gcd_limb(d, rem_limb(&x, d))],
+    match (&x[..], &y[..]) {
+        (_, []) => x,
+        (x, &[d]) => vec![gcd_limb(d, rem_limb(x, d))],
+        (&[x0, x1], &[y0, y1]) => of_wide(gcd_words(wide(x0, x1), wide(y0, y1))),
+        _ => unreachable!("the larger one has two limbs at most, or the smaller one has one"),
     }
 }
 
-/// `gcd u v` of words, or of two together, by Euclid's divisions.
-pub fn gcd_words(mut u: u128, mut v: u128) -> u128 {
-    while v != 0 {
-        if let (Ok(mut a), Ok(mut b)) = (u64::try_from(u), u64::try_from(v)) {
-            while b != 0 {
-                (a, b) = (b, a % b);
-            }
-            return a.into();
-        }
-        (u, v) = (v, u % v);
+pub(super) fn wide(low: u64, high: u64) -> u128 {
+    u128::from(low) | u128::from(high) << 64
+}
+
+fn of_wide(n: u128) -> Vec<u64> {
+    let mut a = vec![n as u64, (n >> 64) as u64];
+    trim(&mut a);
+    a
+}
+
+/// `gcd u v` of words, or of two together, by differences and shifts, without a division (J. Stein's algorithm; "Binary GCD" in GMP's manual).
+pub fn gcd_words(u: u128, v: u128) -> u128 {
+    if u == 0 || v == 0 {
+        return u | v;
     }
-    u
+    let twos = (u | v).trailing_zeros();
+    let (mut u, mut v) = (u >> u.trailing_zeros(), v >> v.trailing_zeros());
+    // (of two odd numbers: the smaller one, and the odd part of their difference, whose twos are those of `u ^ v`'s low word; where that's 0, those
+    // of the difference's high word)
+    while (u | v) >> 64 != 0 {
+        let low = u as u64 ^ v as u64;
+        if low == 0 {
+            if u == v {
+                return u << twos;
+            }
+            let high = (u.abs_diff(v) >> 64) as u64;
+            v = v.min(u);
+            u = u128::from(high >> high.trailing_zeros());
+            continue;
+        }
+        let (d, below) = u.overflowing_sub(v);
+        let e = v.wrapping_sub(u);
+        v = if below { u } else { v };
+        u = (if below { e } else { d }) >> low.trailing_zeros();
+    }
+    u128::from(gcd_odd(u as u64, v as u64)) << twos
+}
+
+/// [`gcd_words`] of two odd words: the twos of the difference are those of `u ^ v`, which is there beside it, not after it.
+fn gcd_odd(mut u: u64, mut v: u64) -> u64 {
+    loop {
+        let x = u ^ v;
+        if x == 0 {
+            return v;
+        }
+        let (d, below) = u.overflowing_sub(v);
+        let e = v.wrapping_sub(u);
+        v = if below { u } else { v };
+        u = (if below { e } else { d }) >> x.trailing_zeros();
+    }
 }
 
 fn gcd_limb(u: u64, v: u64) -> u64 {
-    gcd_words(u.into(), v.into()) as u64
+    if u == 0 || v == 0 {
+        return u | v;
+    }
+    let twos = (u | v).trailing_zeros();
+    gcd_odd(u >> u.trailing_zeros(), v >> v.trailing_zeros()) << twos
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -150,49 +225,15 @@ fn lehmer_step(
     })
 }
 
-/// Lehmer's steps on the top bits of `x` (two limbs or more) and the same bits of `y` (`y <= x`),
+/// Lehmer's steps on the top 128 bits of `x` (three limbs or more) and the same bits of `y` (`y <= x`),
 /// with Collins' stopping condition (Jebelean, "Improving the multiprecision Euclidean
 /// algorithm", 1993, 4.2), one division a step: the cosequences `(u0, u1, v0, v1)` of the quotients
 /// known to be the full numbers' too, and whether their count is even (the signs: even,
 /// `x' = u0·x - v0·y` and `y' = v1·y - u1·x`; odd, the opposite). `v0 == 0` when no quotient is
-/// known. Two words of precision from three limbs on (double-digit Lehmer: about 64 bits of
-/// reduction a step of the full numbers, the cosequences still one word each), else one (as Go's
-/// `math/big` `lehmerSimulate`).
+/// known. Two words of precision (double-digit Lehmer) give about 64 bits of reduction a step of the
+/// full numbers, with cosequences of one word each: a step whose cosequences would leave a word is
+/// not taken.
 fn lehmer_simulate(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
-    if x.len() >= 3 {
-        return lehmer_simulate2(x, y);
-    }
-    let (n, m) = (x.len(), y.len());
-    let h = x[n - 1].leading_zeros();
-    let top = |hi: u64, lo: u64| {
-        if h == 0 {
-            hi
-        } else {
-            (hi << h) | (lo >> (64 - h))
-        }
-    };
-    let mut a1 = top(x[n - 1], x[n - 2]);
-    let mut a2 = match n - m {
-        0 => top(y[n - 1], y[n - 2]),
-        1 => top(0, y[n - 2]),
-        _ => 0,
-    };
-    let mut even = false;
-    let (mut u0, mut u1, mut u2) = (0u64, 1u64, 0u64);
-    let (mut v0, mut v1, mut v2) = (0u64, 0u64, 1u64);
-    while a2 >= v2 && a1 - a2 >= v1 + v2 {
-        let (q, r) = small_divrem(a1, a2);
-        (a1, a2) = (a2, r);
-        (u0, u1, u2) = (u1, u2, u1 + q * u2);
-        (v0, v1, v2) = (v1, v2, v1 + q * v2);
-        even = !even;
-    }
-    (u0, u1, v0, v1, even)
-}
-
-/// [`lehmer_simulate`] with two words of precision: the top 128 bits of `x` (three limbs or more)
-/// and the same bits of `y`. A step whose cosequences would leave a word is not taken.
-fn lehmer_simulate2(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
     let n = x.len();
     let h = x[n - 1].leading_zeros();
     let limb = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
@@ -210,7 +251,7 @@ fn lehmer_simulate2(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
     let (mut u0, mut u1, mut u2) = (0u64, 1u64, 0u64);
     let (mut v0, mut v1, mut v2) = (0u64, 0u64, 1u64);
     while a2 >= v2 as u128 && a1 - a2 >= v1 as u128 + v2 as u128 {
-        let (q, r) = small_divrem128(a1, a2);
+        let (q, r) = small_divrem(a1, a2);
         // `c1 + q·c2` while it fits a word (a quotient of more than a word never does)
         let Ok(q) = u64::try_from(q) else {
             break;
@@ -230,10 +271,11 @@ fn lehmer_simulate2(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
     (u0, u1, v0, v1, even)
 }
 
-/// [`small_divrem`] on two words: subtractions for the quotients 1 to 8 (about 83% of steps; a
-/// two-word division is a library call), a word division when both fit one.
+/// `(a / b, a % b)` for `a >= b > 0`: subtractions for the quotients 1 to 8 (about 83% of a
+/// Euclidean algorithm's steps; a two-word division is a library call), a word division when both
+/// fit one.
 #[inline(always)]
-fn small_divrem128(a: u128, b: u128) -> (u128, u128) {
+fn small_divrem(a: u128, b: u128) -> (u128, u128) {
     let mut r = a - b;
     for q in 1..8 {
         if r < b {
@@ -248,25 +290,6 @@ fn small_divrem128(a: u128, b: u128) -> (u128, u128) {
         (Ok(a), Ok(b)) => ((a / b) as u128, (a % b) as u128),
         _ => (a / b, a % b),
     }
-}
-
-/// `(a / b, a % b)` for `a >= b > 0`: a subtraction for the quotients 1 to 3 (Gauss–Kuzmin: about
-/// 68% of a Euclidean algorithm's steps), a division above.
-#[inline(always)]
-fn small_divrem(a: u64, b: u64) -> (u64, u64) {
-    let r = a - b;
-    if r < b {
-        return (1, r);
-    }
-    let r = r - b;
-    if r < b {
-        return (2, r);
-    }
-    let r = r - b;
-    if r < b {
-        return (3, r);
-    }
-    (a / b, a % b)
 }
 
 /// `pm·pv - nm·nv` into `out` (cleared first), a nonnegative difference as Lehmer's steps make
@@ -634,6 +657,30 @@ mod tests {
             assert_eq!(gcd_words(a * c, b * c), g * c);
             assert_eq!((gcd_words(a, 0), gcd_words(0, a * b)), (a, a * b));
         }
+        // two words whose low words are the same, once and again on the way
+        for i in 0..4000u64 {
+            let (low, a, b) = (
+                rng.bits() | 1,
+                rng.bits() >> (i % 64),
+                rng.bits() >> (i % 61),
+            );
+            let (u, v) = (
+                (u128::from(a) << 64) | u128::from(low),
+                (u128::from(b) << 64) | u128::from(low),
+            );
+            let (mut g, mut h) = (u, v);
+            while h > 0 {
+                (g, h) = (h, g % h);
+            }
+            assert_eq!(gcd_words(u, v), g, "{u} {v}");
+            assert_eq!(gcd_words(u << (i % 50), v << (i % 37)), {
+                let (mut g, mut h) = (u << (i % 50), v << (i % 37));
+                while h > 0 {
+                    (g, h) = (h, g % h);
+                }
+                g
+            });
+        }
         assert_eq!(gcd_words(0, 0), 0);
         assert_eq!(gcd_words(u128::MAX, u64::MAX.into()), u64::MAX.into());
     }
@@ -673,16 +720,34 @@ mod tests {
                     (mul_mag(&a, &c), mul_mag(&b, &c))
                 };
                 let g = gcd_binary(&a, &b);
-                assert!(gcd_by(&a, &b, LOW) == g, "{n} and {m} limbs");
-                assert!(gcd_by(&b, &a, LOW) == g, "{m} and {n} limbs");
+                assert!(gcd_by(a.clone(), b.clone(), LOW) == g, "{n} and {m} limbs");
+                assert!(gcd_by(b.clone(), a.clone(), LOW) == g, "{m} and {n} limbs");
                 assert!(gcd_mag(&a, &b) == g, "{n} and {m} limbs");
             }
         }
         let two = sub_mag(&shl_mag(&[1], 1 << 16), &[1]);
         let three = sub_mag(&super::super::pow_mag(&[3], 1 << 16), &[1]);
         for limits in [LOW, LIMITS] {
-            let g = gcd_by(&two, &three, limits);
+            let g = gcd_by(two.clone(), three.clone(), limits);
             assert_eq!(g, vec![5 * 17 * 257 * 65537]);
+        }
+    }
+
+    /// spec 014 FR92: the twos of both numbers, as many as they are and wherever they end in a limb: `gcd (2^i·a) (2^j·b)` for odd `a` and `b`, a power of two
+    /// beside a long number, and the lengths at which words take over.
+    #[test]
+    fn the_twos_are_those_of_both() {
+        let mut rng = Random::new(0x2222);
+        for case in 0..3000u64 {
+            let (n, m) = (rng.below(8usize), rng.below(8usize));
+            let [i, j] = [(); 2].map(|()| *rng.pick(&[0usize, 1, 63, 64, 65, 200]));
+            let a = if case % 5 == 0 {
+                vec![1]
+            } else {
+                some_mag(&mut rng, n)
+            };
+            let (a, b) = (shl_mag(&a, i), shl_mag(&some_mag(&mut rng, m), j));
+            assert!(gcd_mag(&a, &b) == gcd_binary(&a, &b), "{a:?} and {b:?}");
         }
     }
 
@@ -714,7 +779,7 @@ mod tests {
         let (f0, f1) = fibonacci(100_000);
         let g = some_mag(&mut rng, 5000);
         assert!(gcd_mag(&mul_mag(&f0, &g), &mul_mag(&f1, &g)) == g);
-        assert_eq!(gcd_by(&f0, &f1, LOW), vec![1]);
+        assert_eq!(gcd_by(f0.clone(), f1.clone(), LOW), vec![1]);
     }
 
     /// spec 014 FR92: a half-gcd's matrix has determinant ±1, takes the numbers to the ones it

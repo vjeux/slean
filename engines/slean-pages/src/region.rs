@@ -28,8 +28,8 @@ pub struct Region {
     pack: &'static Pack,
     /// The pack's file, as a message names it.
     path: Box<str>,
-    /// [`ALONE`], as the process was told.
-    alone: usize,
+    /// [`ranges`].
+    ranges: usize,
 }
 
 /// How many regions a process has at most.
@@ -43,12 +43,47 @@ fn regions() -> impl Iterator<Item = &'static Region> {
     REGIONS[..taken].iter().filter_map(|r| r.get().copied())
 }
 
-/// How many pages are opened one by one at most; from then on as many at once as [`Region::together`] says. The system has only so many
-/// mappings for a process, 65,530 as a rule, and a page opened alone takes up to two: together an eighth of them (spec 010 FR93).
-const ALONE: usize = 8192;
-/// How many times a page was opened, or some together.
-static OPENED: AtomicUsize = AtomicUsize::new(0);
+/// How many ranges of pages the process has that can be read, in all its regions. To the system each is a mapping, and what's closed behind it another
+/// one. (Where two threads open pages side by side at one moment, more are counted than there are, and never fewer.)
+static OPEN: AtomicUsize = AtomicUsize::new(0);
+
+/// How many ranges it may have before each page is opened with [`TOGETHER`] around it: with an eighth of the mappings that the system allows a
+/// process (spec 010 FR93). None for tests (`SLEAN_DEBUG=terms-together`).
+fn ranges() -> usize {
+    match slean_base::debug("terms-together") {
+        true => 0,
+        false => slean_base::mem::most_mappings() / 16,
+    }
+}
+
+/// How many pages are opened at once at most.
 pub(crate) const TOGETHER: usize = 256;
+
+/// How many are opened at once where there are `have` of the `may` ranges that there may be: one at first, two with half of them left, four with a
+/// quarter left, and so on. (Until Dec 26, 2026 it was one for 8,192 times, and then all: a file that read 11,000 pages of Mathlib's made
+/// 163,000, and one that read 31,000 made 704,000.)
+fn at_once(may: usize, have: usize) -> usize {
+    let times = may.checked_div(may.saturating_sub(have));
+    let times = times.and_then(usize::checked_ilog2);
+    times.map_or(TOGETHER, |n| TOGETHER.min(1 << n.min(31)))
+}
+
+/// Says in `words` of `pages`, which the system has let everybody read, that they can be read, and counts what ranges there are by now ([`OPEN`]).
+fn opened(words: &Words, pages: &Range<usize>) {
+    // (counted before anybody finds them open, so that there are never fewer ranges by the count than there are)
+    OPEN.fetch_add(pages.len(), Relaxed);
+    let mut fewer = 0;
+    for page in pages.clone() {
+        let beside = [page.checked_sub(1), Some(page + 1)].into_iter().flatten();
+        let beside = beside.filter(|&page| page < words.len() && words.is_open(page));
+        let beside = beside.count();
+        fewer += match words.open(page) {
+            true => beside,
+            false => 1,
+        };
+    }
+    OPEN.fetch_sub(fewer, Relaxed);
+}
 
 impl Region {
     /// The region of `pack`, whose file is at `path`. The error says why its terms are made at the import instead: here, or in
@@ -125,7 +160,7 @@ impl Region {
             pack,
             path: path.to_string_lossy().into(),
             // (asked here: a signal handler can't read the environment)
-            alone: alone(),
+            ranges: ranges(),
         }));
         let _ = slot.set(region);
         // (whoever makes all that's left finds this one, or `late::goes_on` says no from now on)
@@ -156,28 +191,28 @@ impl Region {
         !matches!(view, Ok(v) if !matches!(v, slean_term::ExprView::BVar(i) if expr_bvar(i.into()).is_err()))
     }
 
-    /// The pages that are opened with `page`: it alone, or those around it in its stretch.
-    fn together(&self, page: usize) -> Range<usize> {
-        let most = if OPENED.load(Relaxed) < self.alone {
-            1
-        } else {
-            TOGETHER
-        };
+    /// The pages that are opened with `page`, which can't be read yet: `most` of its stretch, it among them, without those at both ends that can be
+    /// read.
+    fn together(&self, page: usize, most: usize) -> Range<usize> {
         let stretch = self.rows.plan.stretch(self.rows.plan.seg_of(page * PAGE));
-        // (each page is in one range alone)
+        // (from a multiple of their number on: whoever reads at another of them makes the same ones)
         let first = page / most * most;
-        first.max(stretch.start / PAGE)..(first + most).min(stretch.end / PAGE)
+        let around = first.max(stretch.start / PAGE)..(first + most).min(stretch.end / PAGE);
+        let is_closed = |page: &usize| !self.words.is_open(*page);
+        let first = (around.start..page).find(is_closed).unwrap_or(page);
+        let last = (page + 1..around.end).rev().find(is_closed).unwrap_or(page);
+        first..last + 1
     }
 
-    /// Makes `page`, unless it can be read by now, and those that are opened with it.
-    fn fill(&self, page: usize) -> Result<(), &'static str> {
+    /// Makes `page`, unless it can be read by now, and those that are opened with it ([`Region::together`]).
+    fn fill(&self, page: usize, most: usize) -> Result<(), &'static str> {
         if self.words.is_open(page) || (!self.words.take(page) && self.words.wait(page)) {
             return Ok(());
         }
         if self.rows.plan.seg_of(page * PAGE) == Seg::Never {
             return Err("it has a term that isn't one");
         }
-        let pages = self.together(page);
+        let pages = self.together(page, most);
         // (whoever reads at another of them waits for this thread, too)
         pages.clone().for_each(|page| {
             self.words.take(page);
@@ -193,15 +228,13 @@ impl Region {
         // The texts first: whoever finds one's address in a page may give it to the system.
         // (Where they are was found with the page: the file may be another one by now.)
         for text in numbers[..n].chunks_exact(2) {
-            let mut page = text[0] as usize;
-            while page <= text[1] as usize {
-                let pages = self.together(page);
-                if !pages.clone().all(|page| self.words.is_open(page)) {
+            for page in text[0] as usize..=text[1] as usize {
+                if !self.words.is_open(page) {
+                    let pages = self.together(page, most);
                     let bytes = &mut texts[..pages.len() * PAGE];
                     self.make(&pages, bytes, &mut [])?;
                     self.open_pages(&pages, bytes)?;
                 }
-                page = pages.end;
             }
         }
         self.open_pages(&pages, bytes)
@@ -244,8 +277,7 @@ impl Region {
         if !self.memory.let_read(off, bytes.len()) {
             return Err(NO_MAPPING);
         }
-        OPENED.fetch_add(1, Relaxed);
-        pages.clone().for_each(|page| self.words.open(page));
+        opened(&self.words, pages);
         Ok(())
     }
 }
@@ -272,20 +304,13 @@ fn anywhere() -> bool {
     slean_base::debug("terms-late")
 }
 
-/// [`ALONE`], or none for tests (`SLEAN_DEBUG=terms-together`).
-fn alone() -> usize {
-    match slean_base::debug("terms-together") {
-        true => 0,
-        false => ALONE.min(slean_base::mem::most_mappings() / 16),
-    }
-}
-
 /// Somebody read at `addr`, where nothing can be read. Called by the process's signal handler: it takes no lock and gets no memory from
 /// the heap.
 fn read(addr: usize) -> Answer {
     for region in regions() {
         if let Some(off) = region.memory.offset(addr) {
-            return match region.fill(off / PAGE) {
+            let most = at_once(region.ranges, OPEN.load(Relaxed));
+            return match region.fill(off / PAGE, most) {
                 Ok(()) => Answer::Ready,
                 Err(what) => Answer::Ends(&region.path, what),
             };
@@ -310,8 +335,6 @@ impl Region {
 
     /// Makes all pages that anything lies on, on as many threads as the process's budget lends.
     fn finish(&self) {
-        // (from here on many pages at once)
-        OPENED.fetch_max(self.alone, Relaxed);
         // The texts first: the pages that refer to them find them there. One stretch after the other: no range that's opened at once
         // goes over a border.
         let others = SEGS
@@ -338,7 +361,7 @@ impl Region {
                     };
                     // (each page is asked for: some may have been read before)
                     for page in left {
-                        if self.fill(page).is_err() {
+                        if self.fill(page, TOGETHER).is_err() {
                             // (whoever reads there is told why, and ends)
                             let at = (self.memory.base() + page * PAGE) as *const u8;
                             // SAFETY: a page of the region's, where the process's handler answers.
@@ -396,15 +419,27 @@ mod tests {
     #[test]
     fn nothing_is_left_once_all_is_made() {
         for child in ["child_makes_all", "child_makes_the_rest"] {
-            let test = format!("region::tests::{child}");
-            let out = std::process::Command::new(std::env::current_exe().unwrap())
-                .args([&test, "--exact", "--ignored", "--nocapture"])
-                .env("SLEAN_DEBUG", "terms-late")
-                .output()
-                .unwrap();
-            let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
-            assert!(out.status.success(), "{child}: {said}");
+            in_a_process(child);
         }
+    }
+
+    /// The test `child` of this file, in a process of its own: a process has its regions for good.
+    fn in_a_process(child: &str) {
+        let test = format!("region::tests::{child}");
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([&test, "--exact", "--ignored", "--nocapture"])
+            .env("SLEAN_DEBUG", "terms-late")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "{child}: {said}");
+    }
+
+    /// A [`region`], its pack in a new directory of the test's.
+    fn region_in(name: &str) -> (&'static Region, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("slean-late-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        (region(&dir), dir)
     }
 
     #[test]
@@ -420,18 +455,86 @@ mod tests {
         makes_all("rest", 64);
     }
 
+    /// spec 010 FR93: how many ranges of pages can be read is known at each moment, whoever opens which of them, and so many mappings they are.
+    #[test]
+    fn open_pages_are_counted_by_their_ranges() {
+        in_a_process("child_opens_pages");
+    }
+
+    #[test]
+    #[ignore = "open_pages_are_counted_by_their_ranges starts it"]
+    fn child_opens_pages() {
+        let (r, dir) = region_in("ranges");
+        let pages = 0..r.rows.plan.start(Seg::Never) / PAGE;
+        let by_words = || {
+            let is_open = |page: usize| r.words.is_open(page);
+            let begins = |page: &usize| is_open(*page) && (*page == 0 || !is_open(page - 1));
+            pages.clone().filter(begins).count()
+        };
+        let by_system = || {
+            let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+            let ours = maps.lines().filter(|l| l.contains("slean-terms"));
+            ours.filter(|l| l.contains(" r--")).count()
+        };
+        let mut random = slean_base::random::Random::new(26);
+        let mut any = || pages.start + random.below(pages.len() as u64) as usize;
+        for most in [1, 1, 2, 4, 8, 256, 16, 1] {
+            for _ in 0..100 {
+                r.fill(any(), most).unwrap();
+            }
+            let counted = OPEN.load(Relaxed);
+            assert_eq!([by_words(), by_system()], [counted; 2], "{most} at once");
+        }
+        // (eight threads that come to the same pages)
+        let more: Vec<usize> = (0..400).map(|_| any() / 4 * 4).collect();
+        slean_base::sync::scope(|s| {
+            for t in 0..8 {
+                let more = &more;
+                s.spawn(move || {
+                    for &page in more {
+                        r.fill(page + t % 4, 1 << (t % 3)).unwrap();
+                    }
+                });
+            }
+        });
+        let (counted, there) = (OPEN.load(Relaxed), by_words());
+        assert!(
+            counted >= there && by_system() == there,
+            "{counted} for {there}"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// spec 010 FR93: more pages are opened at once the fewer ranges are left, one at first and all with none left.
+    #[test]
+    fn fewer_ranges_left_are_more_pages_at_once() {
+        for (have, pages) in [
+            (0, 1),
+            (2047, 1),
+            (2048, 2),
+            (3071, 2),
+            (3072, 4),
+            (4094, 256),
+        ] {
+            assert_eq!(at_once(4095, have), pages, "{have} of 4,095");
+        }
+        for may in [0, 1, 100, 4095, 1 << 16, usize::MAX] {
+            let steps = (0..=100).map(|n| at_once(may, may / 100 * n));
+            assert!(steps.is_sorted() && at_once(may, may) == TOGETHER);
+            assert_eq!(at_once(may, usize::MAX), TOGETHER);
+        }
+    }
+
     /// Every `each`-th page is read, and then all is made.
     fn makes_all(name: &str, each: usize) {
-        let dir = std::env::temp_dir().join(format!("slean-late-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let r = region(&dir);
+        let (r, dir) = region_in(name);
         let has_any = |page: usize| {
             r.rows.plan.seg_of(page * PAGE) != Seg::Never && r.has_any(page..page + 1)
         };
         let read = (each..r.words.len())
             .step_by(each)
             .filter(|&page| has_any(page));
-        read.for_each(|page| r.fill(page).unwrap());
+        read.for_each(|page| r.fill(page, 1).unwrap());
         late::no_more();
         let left = (0..r.words.len()).filter(|&page| has_any(page) && !r.words.is_open(page));
         let left: Vec<usize> = left.collect();

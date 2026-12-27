@@ -3,7 +3,7 @@
 #![forbid(unsafe_code)]
 
 use crate::memory::Zeros;
-use std::sync::atomic::Ordering::{AcqRel, Acquire, Release};
+use std::sync::atomic::Ordering::{AcqRel, Acquire};
 
 const EMPTY: u8 = 0;
 const MAKING: u8 = 1;
@@ -54,9 +54,10 @@ impl Words {
         self.is_open(page)
     }
 
-    /// Says that `page` can be read. Whoever says so has written all of it, and the system has let everybody read it.
-    pub(crate) fn open(&self, page: usize) {
-        self.0.as_bytes()[page].store(OPEN, Release);
+    /// Says that `page` can be read. Whoever says so has written all of it, and the system has let everybody read it. Whether nobody has said
+    /// so before.
+    pub(crate) fn open(&self, page: usize) -> bool {
+        self.0.as_bytes()[page].swap(OPEN, AcqRel) != OPEN
     }
 }
 
@@ -77,14 +78,17 @@ mod tests {
                     true => {
                         taken.fetch_add(1, AcqRel);
                         std::thread::sleep(std::time::Duration::from_millis(2));
-                        words.open(1);
+                        assert!(words.open(1));
                     }
                     false => assert!(words.wait(1), "open by now"),
                 });
             }
         });
         assert_eq!(taken.load(Acquire), 1);
-        assert!(words.is_open(1) && !words.take(1), "never back");
+        assert!(
+            words.is_open(1) && !words.take(1) && !words.open(1),
+            "never back"
+        );
         assert!(words.take(0) && !words.take(0));
         assert!(!words.wait(0), "nobody finishes it");
     }

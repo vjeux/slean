@@ -96,6 +96,17 @@ enum Cell {
     Restored,
 }
 
+/// Who has the reference of an object that's an argument.
+#[derive(Clone, Copy, PartialEq)]
+enum Held {
+    /// `&T`: C's caller. The Rust function borrows it, too.
+    Borrowed,
+    /// `T`: the Rust function, to which C hands it over.
+    Owned,
+    /// `lent T`: the entry, to which C hands it over. The Rust function borrows it, and the entry frees it after the call.
+    Lent,
+}
+
 /// How one argument of the full form crosses into the Rust function.
 #[derive(Clone)]
 enum Kind {
@@ -122,11 +133,10 @@ enum Kind {
         repr: CTy,
         ty: Type,
     },
-    /// An object of the declaration's own: owned `T`, borrowed `&T`; `cell` for an `ST.Ref` whose
-    /// changes the check compares.
+    /// An object of the declaration's own; `cell` for an `ST.Ref` whose changes the check compares.
     Object {
         ty: Type,
-        borrowed: bool,
+        held: Held,
         cell: bool,
     },
 }
@@ -140,6 +150,20 @@ impl Kind {
             Kind::Char => CTy::U32,
             Kind::Enum { repr, .. } => *repr,
         }
+    }
+
+    /// Whether C only borrows the object: its caller frees it.
+    fn borrowed_in_c(&self) -> bool {
+        match self {
+            Kind::Slot { owned, .. } => !owned,
+            Kind::Object { held, .. } => *held == Held::Borrowed,
+            _ => false,
+        }
+    }
+
+    /// Whether it's an object that C hands over.
+    fn owned_in_c(&self) -> bool {
+        matches!(self, Kind::Slot { .. } | Kind::Object { .. }) && !self.borrowed_in_c()
     }
 }
 
@@ -194,10 +218,12 @@ impl Parse for Param {
             };
             Kind::Slot { owned, cell }
         } else {
-            let cell = input.peek(Ident) && input.fork().parse::<Ident>()? == "cell";
-            if cell {
-                input.parse::<Ident>()?;
-            }
+            let word = |w: &str| -> syn::Result<bool> {
+                let is = peek_kw(input, w) && !input.peek2(Token![,]) && !input.peek2(Token![::]);
+                is.then(|| input.parse::<Ident>()).transpose()?;
+                Ok(is)
+            };
+            let (cell, lent) = (word("cell")?, word("lent")?);
             let ty: Type = input.parse()?;
             if input.peek(Token![as]) {
                 input.parse::<Token![as]>()?;
@@ -214,15 +240,12 @@ impl Parse for Param {
             } else if let Type::Reference(r) = &ty {
                 Kind::Object {
                     ty: (*r.elem).clone(),
-                    borrowed: true,
+                    held: Held::Borrowed,
                     cell,
                 }
             } else {
-                Kind::Object {
-                    ty,
-                    borrowed: false,
-                    cell,
-                }
+                let held = if lent { Held::Lent } else { Held::Owned };
+                Kind::Object { ty, held, cell }
             }
         };
         Ok(Param { name, kind })
@@ -248,13 +271,15 @@ enum RetKind {
     Char,
     Enum(CTy),
     Object,
+    /// `maybe T`: an object, or a null pointer for `None`, no answer: whoever called runs Lean's own code then.
+    Maybe,
     Eio(EioValue),
 }
 
 impl RetKind {
     fn cty(&self) -> CTy {
         match self {
-            RetKind::Unit | RetKind::Object | RetKind::Eio(_) => CTy::O,
+            RetKind::Unit | RetKind::Object | RetKind::Maybe | RetKind::Eio(_) => CTy::O,
             RetKind::Scalar(c) | RetKind::Enum(c) => *c,
             RetKind::Bool => CTy::U8,
             RetKind::Char => CTy::U32,
@@ -275,6 +300,9 @@ impl RetKind {
                 quote!(r as #t)
             }
             RetKind::Object => quote!(::lean_obj::ffi::into_raw(::lean_obj::states::result(r))),
+            RetKind::Maybe => quote!(r.map_or(::core::ptr::null_mut(), |r| {
+                ::lean_obj::ffi::into_raw(::lean_obj::states::result(r))
+            })),
             RetKind::Eio(v) => {
                 let map = match v {
                     EioValue::Unit => quote!(|_| ::lean_obj::Obj::boxed(0)),
@@ -297,10 +325,18 @@ impl RetKind {
 /// The result: how it is encoded (the `T` of `eio T`, a plain type, or an enumeration's
 /// representation).
 fn parse_ret(input: ParseStream) -> syn::Result<RetKind> {
-    let eio = input.peek(Ident) && input.fork().parse::<Ident>()? == "eio";
-    if eio {
-        input.parse::<Ident>()?;
+    let word = |w: &str| -> syn::Result<bool> {
+        let is = input.peek(Ident) && input.fork().parse::<Ident>()? == w;
+        if is {
+            input.parse::<Ident>()?;
+        }
+        Ok(is)
+    };
+    if word("maybe")? {
+        input.parse::<Type>()?;
+        return Ok(RetKind::Maybe);
     }
+    let eio = word("eio")?;
     let ty: Type = input.parse()?;
     let unit = matches!(&ty, Type::Tuple(t) if t.elems.is_empty());
     if eio {
@@ -880,9 +916,9 @@ fn call_body(
             Kind::Bool => rust_args.push(quote!((#a) != 0)),
             Kind::Char => rust_args.push(quote!(char::from_u32(#a).unwrap_or('\0'))),
             Kind::Enum { ty, .. } => rust_args.push(quote!(<#ty>::from_repr(#a))),
-            Kind::Object { ty, borrowed, .. } => {
+            Kind::Object { ty, held, .. } => {
                 binds.push(quote!(let #v: #cty = #a;));
-                match (*borrowed, entry_borrows[i]) {
+                match (*held != Held::Owned, entry_borrows[i]) {
                     // The Rust function borrows what the entry borrows.
                     (true, true) => {
                         rust_args.push(quote!(unsafe { ::lean_obj::ffi::borrow::<#ty>(&#v) }))
@@ -1075,17 +1111,16 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
             Kind::Bool => (quote!(bool), quote!(#a)),
             Kind::Char => (quote!(u32), quote!(char::from_u32(#a).unwrap_or('\0'))),
             Kind::Enum { repr, ty } => (repr.tokens(), quote!(<#ty>::from_repr(#a))),
-            Kind::Object {
-                ty, borrowed: true, ..
-            } => (quote!(&#obj), quote!(::lean_obj::slot::view_ref::<#ty>(#a))),
-            Kind::Object {
-                ty,
-                borrowed: false,
-                ..
-            } => (
-                obj.clone(),
-                quote!(<#ty as ::lean_obj::Value>::from_obj(#a)),
-            ),
+            Kind::Object { ty, held, .. } => {
+                let owned = quote!(<#ty as ::lean_obj::Value>::from_obj(#a));
+                match held {
+                    Held::Borrowed => {
+                        (quote!(&#obj), quote!(::lean_obj::slot::view_ref::<#ty>(#a)))
+                    }
+                    Held::Owned => (obj.clone(), owned),
+                    Held::Lent => (obj.clone(), quote!(&#owned)),
+                }
+            }
         };
         tys.push(t.clone());
         decl.push(quote!(#a: #t));
@@ -1108,6 +1143,8 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
             (t.clone(), quote!(r as #t))
         }
         RetKind::Object => (obj.clone(), quote!(::lean_obj::Value::into_obj(r))),
+        // (a port always has an answer)
+        RetKind::Maybe => return None,
         RetKind::Eio(v) => match v {
             EioValue::Unit => (
                 quote!(::core::result::Result<#obj, #obj>),
@@ -1161,12 +1198,7 @@ pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tok
     let mut args = Vec::new();
     let mut borrows = Vec::new();
     for p in &port.params {
-        let borrowed = match &p.kind {
-            Kind::Slot { owned, .. } => !owned,
-            Kind::Object { borrowed, .. } => *borrowed,
-            _ => true,
-        };
-        borrows.push(borrowed);
+        borrows.push(!p.kind.owned_in_c());
         if matches!(p.kind, Kind::Void) {
             args.push(None);
             continue;
@@ -1216,12 +1248,7 @@ pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Optio
     let mut borrows = Vec::new();
     let (mut owned, mut cells, mut restored) = (Vec::new(), Vec::new(), Vec::new());
     for p in &port.params {
-        let borrowed = match &p.kind {
-            Kind::Slot { owned, .. } => !owned,
-            Kind::Object { borrowed, .. } => *borrowed,
-            _ => true,
-        };
-        borrows.push(borrowed);
+        borrows.push(!p.kind.owned_in_c());
         if matches!(p.kind, Kind::Void) {
             args.push(None);
             continue;
@@ -1229,7 +1256,7 @@ pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Optio
         let n = &p.name;
         cps.push((n.clone(), p.kind.cty()));
         args.push(Some(quote!(#n)));
-        if matches!(p.kind, Kind::Slot { .. } | Kind::Object { .. }) && !borrowed {
+        if p.kind.owned_in_c() {
             owned.push(n.clone());
         }
         match cell_of(&p.kind) {
@@ -1253,16 +1280,11 @@ pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Optio
             .params
             .iter()
             .map(|p| {
-                let borrowed_obj = match &p.kind {
-                    Kind::Slot { owned, .. } => !owned,
-                    Kind::Object { borrowed, .. } => *borrowed,
-                    _ => false,
-                };
                 (
                     p.name.clone(),
                     p.kind.cty(),
                     matches!(p.kind, Kind::Void),
-                    borrowed_obj,
+                    p.kind.borrowed_in_c(),
                 )
             })
             .collect();
@@ -1599,11 +1621,7 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
     let mut borrows = Vec::new();
     for p in &n.params {
         let void = matches!(p.kind, Kind::Void);
-        borrows.push(match &p.kind {
-            Kind::Object { borrowed, .. } => *borrowed,
-            Kind::Slot { owned, .. } => !owned,
-            _ => true,
-        });
+        borrows.push(!p.kind.owned_in_c());
         let pn = &p.name;
         if void {
             // The world: absent from direct calls (the boxed form takes it).
@@ -1637,15 +1655,11 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
                 .params
                 .iter()
                 .map(|p| {
-                    let borrowed_obj = matches!(
-                        p.kind,
-                        Kind::Object { borrowed: true, .. } | Kind::Slot { owned: false, .. }
-                    );
                     (
                         p.name.clone(),
                         p.kind.cty(),
                         matches!(p.kind, Kind::Void),
-                        borrowed_obj,
+                        p.kind.borrowed_in_c(),
                     )
                 })
                 .collect();
@@ -1851,6 +1865,27 @@ mod tests {
             s.contains("as usize as * mut :: lean_obj :: ffi :: lean_object"),
             "{s}"
         );
+    }
+
+    /// spec 016 FR6: an argument that C hands over and the Rust function borrows (`lent T`) is freed once, by the full form's entry
+    /// after the call, and the `___boxed` form, which hands it on, doesn't free it again; one that C only lends is freed by that form
+    /// alone. (engines/lean-obj/tests/lent.rs counts the references.)
+    #[test]
+    fn a_lent_argument_is_freed_by_the_entry_alone() {
+        let form = |ty: &str| {
+            let s = expanded(&format!(
+                r#"port "Lean.f" = crate::f {{ fn l_f(x0: {ty}) -> u8; boxed l_f___boxed; }}"#
+            ));
+            let (full, boxed) = s.split_once("fn l_f___boxed").expect("the boxed entry");
+            (
+                full.contains("crate :: f (& g0)"),
+                full.contains("from_raw"),
+                boxed.contains("drop"),
+            )
+        };
+        assert_eq!(form("lent lean_obj::Obj"), (true, true, false));
+        assert_eq!(form("lean_obj::Obj"), (false, true, false));
+        assert_eq!(form("&lean_obj::Obj"), (false, false, true));
     }
 
     /// spec 016: a `___boxed` form past 16 parameters takes its arguments as one array, as

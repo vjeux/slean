@@ -292,10 +292,11 @@ pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> u8 {
     0
 }
 
-/// `Lake.PathPatDescr.eq p`: `.path p.toString` (a path is its string).
+/// `Lake.PathPatDescr.eq p`: `.path p.toString`, the string as the pattern `StrPat.beq` that it's coerced to (a path is its string).
 #[lean_obj::lean_export("Lake.PathPatDescr.eq")]
 pub fn path_pat_descr_eq(p: lean_types::init::system::file_path::FilePath) -> Obj {
-    Obj::new_ctor(0, [p.into_obj()], 0).finish()
+    let p = str_pat_beq(LString::from_obj(p.into_obj()));
+    Obj::new_ctor(0, [p], 0).finish()
 }
 
 // ----- `StrPat.mem` and `StrPat.beq` (inline definitions, their filters' lambdas included)

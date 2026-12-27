@@ -21,6 +21,8 @@ slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
 # lean-containers
 slean-base = { path = "../slean-base" }
 slean-test-env = { path = "../slean-test-env" }
+# nat_as_gmp: GMP's functions, out of stock Lean's library
+libc = { workspace = true }
 
 [features]
 # Export the C entry points (src/exports.rs): set by slean-rt's `abi` feature, which makes slean

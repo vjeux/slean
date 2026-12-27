@@ -7437,41 +7437,6 @@ pub(crate) fn patch_dedup_list(
     Ok(env)
 }
 
-/// spec 043 FR2: the keys of the declaration-keyed map extension at `idx` that `final_` maps and
-/// `before` does not (the declarations the later commands added), from wherever the environments
-/// keep that state (the checked environment, the private base one).
-pub(crate) fn later_keys(
-    final_: &LeanEnvironment,
-    before: &LeanEnvironment,
-    idx: usize,
-) -> Vec<Name> {
-    let at = |exts: &LArray<Obj>| -> Option<Obj> { exts.get(idx).cloned() };
-    let keys = |fs: Obj, bs: Obj| -> Vec<Name> {
-        let fs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs);
-        let bs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&bs);
-        let bmap = TreeMap::<Name, Obj>::cast_ref(bs.state());
-        TreeMap::<Name, Obj>::cast_ref(fs.state()).foldl(Vec::new(), |mut v, k, _| {
-            if !bmap.contains(quick_cmp, k) {
-                v.push(k.clone());
-            }
-            v
-        })
-    };
-    let mut out = Vec::new();
-    if let (Some(fk), Some(bk)) = (final_.checked().try_get(), before.checked().try_get())
-        && let (Some(fs), Some(bs)) = (at(fk.extensions()), at(bk.extensions()))
-    {
-        out.extend(keys(fs, bs));
-    }
-    if let (Some(fs), Some(bs)) = (
-        at(final_.base().private().extensions()),
-        at(before.base().private().extensions()),
-    ) {
-        out.extend(keys(fs, bs));
-    }
-    out
-}
-
 /// spec 043 FR3: the names of the constants the module itself added to `env`:
 /// the private base environment's, the asynchronous ones' and the checked environment's local
 /// constants (those an asynchronous theorem's task added, its auxiliary lemmas, are in the last

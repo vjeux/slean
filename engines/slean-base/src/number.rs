@@ -129,11 +129,24 @@ impl Natural {
         match (&self.0, &b.0) {
             (_, Word(0)) => (Self::ZERO, self.clone()),
             (Word(a), Word(b)) => (Natural(Word(a / b)), Natural(Word(a % b))),
-            _ => {
-                let (q, r) = mag::divrem_mag(self.limbs(), b.limbs());
-                (Self::from_limbs(q), Self::from_limbs(r))
-            }
+            _ => match mag::log2_exact(b.limbs()) {
+                // (by a power of two: a shift, and the bits below it)
+                Some(k) => (self >> k, self.below(k)),
+                None => {
+                    let (q, r) = mag::divrem_mag(self.limbs(), b.limbs());
+                    (Self::from_limbs(q), Self::from_limbs(r))
+                }
+            },
         }
+    }
+
+    /// `self % 2^k`: the bits below the bit `k`, which are as many limbs as `k` needs, however long `self` is.
+    fn below(&self, k: usize) -> Natural {
+        let a = self.limbs();
+        let mut r = vec![0; a.len().min(k / 64 + 1)];
+        let n = mag::low_mag_into(a, k, &mut r);
+        r.truncate(n);
+        Self::from_limbs(r)
     }
 
     /// `Nat.gcd`
@@ -186,16 +199,25 @@ impl Natural {
         {
             return Natural(Word(n));
         }
-        Self::from_limbs(mag::mul_mag(self.limbs(), b.limbs()))
+        // (by a power of two: a shift)
+        match (mag::log2_exact(b.limbs()), mag::log2_exact(self.limbs())) {
+            (Some(k), _) => self << k,
+            (_, Some(k)) => b << k,
+            _ => Self::from_limbs(mag::mul_mag(self.limbs(), b.limbs())),
+        }
     }
 
     fn quotient(&self, b: &Natural) -> Natural {
-        self.div_rem(b).0
+        match (&b.0, mag::log2_exact(b.limbs())) {
+            (Long(_), Some(k)) => self >> k,
+            _ => self.div_rem(b).0,
+        }
     }
 
     fn rest(&self, b: &Natural) -> Natural {
-        match (&self.0, &b.0) {
-            (Long(a), Word(b)) if *b > 0 => Natural(Word(mag::rem_limb(a, *b))),
+        match (&self.0, &b.0, mag::log2_exact(b.limbs())) {
+            (Long(_), _, Some(k)) | (_, Long(_), Some(k)) => self.below(k),
+            (Long(a), Word(b), _) if *b > 0 => Natural(Word(mag::rem_limb(a, *b))),
             _ => self.div_rem(b).1,
         }
     }

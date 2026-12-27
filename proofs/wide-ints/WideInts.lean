@@ -4,7 +4,8 @@
 Lean's runtime has an `Int` from 2^31 on as an object with a sign and digits to the base 2^64, and a `Nat` from 2^63 on. slean-rt computes
 with two of them in 128 bits, where they and the result have room there, and by their digits otherwise (`wide` and `in_wide`, `wide_mag` and
 `in_wide_mag` in `engines/slean-rt/src/nat.rs`). This file has those functions as they stand there, on bit vectors, and proves that
-whatever they answer is what Lean's own definition of the operation gives (`WideInts.right`, `WideInts.compares`, `WideInts.right_nat`).
+whatever they answer is what Lean's own definition of the operation gives (`WideInts.right`, `WideInts.right_nat`). (Everything else is computed
+by the digits: `proofs/big-numbers`.)
 
 **What it takes for granted:** that Rust's `i128` is 128 bits in two's complement, whose `checked_…` functions are what `Op.checked` says
 (the library's own text, `core/src/num/int_macros.rs`, as it stands in Rust 1.100.1: whoever takes a newer Rust reads it again), that `u128`
@@ -56,12 +57,11 @@ def wide : Num → Option I128
 def ofWide (n : I128) : Num := .big (n.slt 0) (digits n.abs)
 
 inductive Op where
-  | neg | add | sub | mul | div | mod | ediv | emod
+  | add | sub | mul | div | mod | ediv | emod
   deriving Repr, DecidableEq
 
 /-- What Lean defines the operation to be. (The runtime's `lean_int_div` and `lean_int_mod` are `Int.tdiv` and `Int.tmod`.) -/
 def Op.lean : Op → Int → Int → Int
-  | .neg, a, _ => -a
   | .add, a, b => a + b
   | .sub, a, b => a - b
   | .mul, a, b => a * b
@@ -76,7 +76,6 @@ def noQuotient (x y : I128) : Bool := y == 0 || (x == BitVec.intMin 128 && y == 
 /-- Rust's `checked_…` for it (`core/src/num/int_macros.rs`, Rust 1.100.1). -/
 def Op.checked (op : Op) (x y : I128) : Option I128 :=
   match op with
-  | .neg => if x == BitVec.intMin 128 then none else some (-x)
   | .add => if x.saddOverflow y then none else some (x + y)
   | .sub => if x.ssubOverflow y then none else some (x - y)
   | .mul => if x.smulOverflow y then none else some (x * y)
@@ -260,9 +259,6 @@ theorem checked_right (op : Op) (x y : I128) (inside : y ≠ BitVec.intMin 128) 
   have bx := bounds x
   have by' := bounds y
   cases op <;> simp only [Op.checked] at h <;> split at h <;> try (cases h; done)
-  case neg ne =>
-    cases h
-    exact BitVec.toInt_neg_of_ne_intMin (by simpa using ne)
   case add ne =>
     cases h
     exact BitVec.toInt_add_of_not_saddOverflow (by simpa using ne)
@@ -341,11 +337,6 @@ theorem right (op : Op) (a b n : Num) (h : inWide op a b = some n) : n.toInt = o
 /-- (There are such numbers: `-7 / (2^64 + 5)` is computed there, and is -1.) -/
 example : (inWide .ediv (.small (-7)) (.big false [5, 1])).map Num.toInt = some (-1) := by decide
 
-/-- **And two that have room there compare as Lean's do.** -/
-theorem compares {a b : Num} {x y} (hx : wide a = some x) (hy : wide b = some y) :
-    (x.sle y ↔ a.toInt ≤ b.toInt) ∧ (x.slt y ↔ a.toInt < b.toInt) := by
-  rw [← wide_toInt hx, ← wide_toInt hy]
-  exact ⟨BitVec.sle_iff_toInt_le, BitVec.slt_iff_toInt_lt⟩
 /-- **Whatever is computed of two `Nat`s in 128 bits is what Lean defines**, too. -/
 theorem right_nat (op : NatOp) (a b n : List (BitVec 64)) (h : inWideMag op a b = some n) :
     magnitude n = op.lean (magnitude a) (magnitude b) := by
@@ -370,5 +361,4 @@ theorem right_nat (op : NatOp) (a b n : List (BitVec 64)) (h : inWideMag op a b 
 end WideInts
 
 #print axioms WideInts.right
-#print axioms WideInts.compares
 #print axioms WideInts.right_nat

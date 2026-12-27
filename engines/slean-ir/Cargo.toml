@@ -21,6 +21,7 @@ slean-pack = { path = "../slean-pack" }
 # spec 010 FR60: how a closure's code is called (`curry`), and Lean's objects (`layout`), without the runtime.
 slean-rt-core = { path = "../slean-rt-core", default-features = false }
 slean-term = { path = "../slean-term" }
+smallvec = { workspace = true }
 cranelift-codegen = { workspace = true }
 cranelift-frontend = { workspace = true }
 cranelift-module = { workspace = true }

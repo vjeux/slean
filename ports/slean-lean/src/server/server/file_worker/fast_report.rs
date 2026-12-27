@@ -12,13 +12,15 @@
 use crate::reuse::batch::{Recordings, settle};
 use crate::reuse::shift::{Said, Shift, line_of};
 use crate::reuse::{fast, lean as rl};
+use crate::server::server::references::moved::{self, Numbers};
 use lean_obj::monad::LeanRef;
-use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
+use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, Range, RangeApi as _};
 use lean_types::lean::data::lsp::diagnostics::{DiagnosticWith, DiagnosticWithApi};
+use lean_types::lean::data::lsp::internal::LeanIleanInfoParams;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::elab::info_tree::types::InfoTree;
+use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::server::file_worker::WorkerContext;
@@ -45,39 +47,11 @@ pub(crate) struct Kept {
     file_map: Shared<lean_types::lean::data::position::FileMap>,
     snap: Shared<HeaderParsedSnapshot>,
     recs: Arc<Recordings>,
-    /// The references the reporter sent the watchdog for the version (its `.ilean` data), once
-    /// computed: the reporter keeps the version first, so that the next version's decision finds
-    /// it at once, and computes them after.
-    refs: Arc<KeptRefs>,
-}
-
-/// [`Kept`]'s references, filled in after the version was kept, and a promise that wakes whoever waits for that.
-pub(crate) struct KeptRefs {
-    refs: Mutex<Option<Shared<IleanInfo>>>,
-    there: Shared<lean_types::init::system::promise::Promise<Obj>>,
-}
-
-impl KeptRefs {
-    fn new() -> KeptRefs {
-        KeptRefs {
-            refs: Mutex::new(None),
-            there: Shared::new(lean_types::externs::init::system::promise::new::<Obj>()),
-        }
-    }
-
-    /// The references that the reporter computed for the version that it just kept, for the fast report of the next version, which moves them.
-    pub(crate) fn fill(&self, refs: &IleanInfo) {
-        *lock(&self.refs) = Some(Shared::new(refs.clone()));
-        lean_types::externs::init::system::promise::resolve(Obj::boxed(0), self.there.get());
-    }
 }
 
 /// The version that a new one is compared with, and the edit that made the one of the other. A reporter may keep another
 /// version at any moment, and this edit isn't one of that: whoever goes by the edit takes the version from here.
 pub(crate) type Against = (Arc<Kept>, fast::Edit);
-
-/// A version's references, as the reporter sends them (`$/lean/ileanInfoFinal`).
-pub(crate) type IleanInfo = lean_types::lean::data::lsp::internal::LeanIleanInfoParams;
 
 /// A file worker's fast path. Each worker has its own, its session's where a process runs several
 /// (spec 044 FR3): a fast report for one file decided against another file's kept version would
@@ -166,21 +140,21 @@ fn collected_unsettled(cmd: &CommandParsedSnapshot) -> bool {
 /// commands' recordings: collected during its run ([`collected_for`]), or the last kept version's
 /// for the commands that are that version's own. A command whose frame a task still holds (a kernel
 /// check, a linter ending after the report) is waited for, up to 300 ms. Commands without one are
-/// left out, and an edit whose decision needs them declines. Gives the place for the version's references, which take a while longer.
+/// left out, and an edit whose decision needs them declines.
 pub(crate) fn keep(
     file_map: &lean_types::lean::data::position::FileMap,
     snap: &HeaderParsedSnapshot,
     version: u64,
-) -> Option<Arc<KeptRefs>> {
+) {
     use lean_types::lean::data::position::FileMapApi as _;
     let text = file_map.source().as_str();
     let f = FAST.get();
     if !f.enabled.load(Ordering::Relaxed) {
-        return None;
+        return;
     }
     let Some(cmds) = rl::commands(snap) else {
         dlog("keep: no commands");
-        return None;
+        return;
     };
     let prev = {
         let kept = lock(&f.kept);
@@ -188,7 +162,7 @@ pub(crate) fn keep(
             dlog(&format!(
                 "keep: version {version} is older than the kept one"
             ));
-            return None;
+            return;
         }
         kept.as_ref().map(|k| (k.snap.clone(), k.recs.clone()))
     };
@@ -224,7 +198,7 @@ pub(crate) fn keep(
     }
     let mut kept = lock(&f.kept);
     if slean_rt::session::interrupted() || kept.as_ref().is_some_and(|k| k.version > version) {
-        return None;
+        return;
     }
     // The stash keeps what a later version may still claim: the frames of this version's commands
     // that have not settled, those of commands of versions still running (a later version's edited
@@ -244,16 +218,13 @@ pub(crate) fn keep(
         cmds.cmds.len(),
         recs.len()
     ));
-    let refs = Arc::new(KeptRefs::new());
     *kept = Some(Arc::new(Kept {
         version,
         text: text.to_string(),
         file_map: Shared::new(file_map.clone()),
         snap: Shared::new(snap.clone()),
         recs: Arc::new(recs),
-        refs: refs.clone(),
     }));
-    Some(refs)
 }
 
 /// spec 043 FR12: arms the cut-off of the new version whose text `new_file_map` holds against the
@@ -307,20 +278,62 @@ pub(crate) enum Outcome {
         /// The line of `cut`: the new commands' diagnostics are those above it (a later command
         /// the reporter already reported must not show twice).
         cut_line: u64,
-        /// Where the edited commands start, the same byte in both texts.
-        edited_from: usize,
-        /// Where the kept text's lines went.
-        shift: Shift,
+        /// What the version's references are made of, until they're sent.
+        refs: Option<Box<OfBoth>>,
     },
     Declined(String),
+}
+
+/// What a version is made of: its own commands down to an edit's end, and the kept version's below. (The header names nothing.)
+pub(crate) struct OfBoth {
+    own: Shared<LArray<CommandParsedSnapshot>>,
+    kept: Arc<Kept>,
+    below: Shared<LArray<CommandParsedSnapshot>>,
+    /// Where the kept text's lines went, and whether a `variable` of the edited commands stands where it stood.
+    shift: Shift,
+    stays: bool,
+    /// The states before the edited commands, and behind them as it was and is now.
+    states: [Shared<CmdState>; 3],
+}
+
+impl OfBoth {
+    /// The version's references, for the watchdog: those that it has once all of it has run again. `None` where that can't be told before: a
+    /// command below names a place in the edited commands (a `variable`'s, between two places that one edit changes).
+    fn references(&self, doc: &DocumentMeta) -> Option<LeanIleanInfoParams> {
+        let trees = |cmds: &LArray<CommandParsedSnapshot>| {
+            let mut trees = Vec::new();
+            for c in cmds.iter() {
+                let alone = c.clone().with_next_cmd_snap_q(LOption::none());
+                let all = crate::elab::language::basic::get_all(rl::command_tree(&alone));
+                trees.extend(all.iter().filter_map(|s| s.info_tree_q().get().cloned()));
+            }
+            LArray::from_vec(trees)
+        };
+        let [before, was, now] = self.states.each_ref().map(Shared::get);
+        let below = moved::Below {
+            text: self.kept.file_map.get().clone(),
+            trees: trees(self.below.get()),
+            shift: self.shift,
+            stays: self.stays,
+            env: now.env().clone(),
+            numbers: Some(Numbers::new([before, was, now].map(CmdState::ngen))?),
+        };
+        let own = (doc.text().clone(), trees(self.own.get()));
+        let made = moved::module_refs_with(own, below, true)?;
+        let (refs, decls) = made.view();
+        let version = doc.version().clone();
+        Some(LeanIleanInfoParams::mk(
+            version,
+            refs.clone(),
+            decls.clone(),
+        ))
+    }
 }
 
 /// A version's fast decision, made on a task of its own.
 pub(crate) struct Pending {
     slot: Arc<Mutex<Option<Outcome>>>,
     _task: Shared<lean_types::lean::server::server_task::ServerTask<Obj>>,
-    /// The kept version's references, which the fast report moves.
-    refs: Arc<KeptRefs>,
     /// When the decision started, and how long it took (once made).
     started: Instant,
     decided_in: Arc<Mutex<Option<Duration>>>,
@@ -361,7 +374,6 @@ pub(crate) fn start(
             stash.drain(..extra);
         }
     });
-    let refs = kept.refs.clone();
     let slot = Arc::new(Mutex::new(None));
     let out = slot.clone();
     let generation = FAST.get().generation.fetch_add(1, Ordering::Relaxed) + 1;
@@ -388,7 +400,6 @@ pub(crate) fn start(
     Some(Pending {
         slot,
         _task: Shared::new(task),
-        refs,
         started,
         decided_in,
     })
@@ -397,7 +408,7 @@ pub(crate) fn start(
 /// The decision (spec 031 FR99's, on the worker's two versions): `Splice` when the edit's later
 /// commands may keep the kept version's diagnostics, else why not.
 fn decide(
-    (old, e): (&Kept, fast::Edit),
+    (old, e): (&Arc<Kept>, fast::Edit),
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
@@ -461,10 +472,12 @@ fn decide(
         FAST.get().generation.load(Ordering::Relaxed) != generation
             || slean_rt::session::interrupted()
     })?;
+    let states = [oc.state_before(i), oc.state_before(j), nc.state_before(k)];
+    let [before, was, now] = &states;
     let effects = rl::changes(
-        &oc.state_before(i),
-        &oc.state_before(j),
-        &nc.state_before(k),
+        before,
+        was,
+        now,
         shift.moved(old_text.len(), new_text.len()),
     )?;
     let changed = &effects.changed;
@@ -548,31 +561,20 @@ fn decide(
         let said = shift.said_by(old_text, (from, spans[k].1));
         moved_diagnostics(&rl::command_tree(&alone), said, &mut later_diags)?;
     }
+    let refs = OfBoth {
+        own: Shared::new(LArray::from_vec(nc.cmds)),
+        kept: old.clone(),
+        below: Shared::new(LArray::from_vec(oc.cmds[j..].to_vec())),
+        shift,
+        stays: !rl::scope_syntax_moved(was.scopes(), now.scopes()),
+        states: states.map(Shared::new),
+    };
     Ok(Outcome::Splice {
         later: Shared::new(LArray::from_vec(later_diags)),
         cut,
         cut_line: line_of(new_text, cut),
-        edited_from: spans[i].0,
-        shift,
+        refs: Some(Box::new(refs)),
     })
-}
-
-/// Where an info tree's command starts: its first node's syntax position.
-fn tree_start(t: &InfoTree) -> Option<usize> {
-    use lean_types::lean::elab::info_tree::types::InfoTreeView;
-    let mut t: InfoTree = t.clone();
-    loop {
-        match t.view() {
-            InfoTreeView::Context { t: inner, .. } => t = inner.clone(),
-            InfoTreeView::Node { i, .. } => {
-                let stx = crate::elab::info_tree::basic::info_stx(i);
-                return slean_init::core_data::init::prelude::syntax_get_pos_q(&stx, false)
-                    .get()
-                    .map(|p| p.byte_idx().to_u64().unwrap_or(0) as usize);
-            }
-            _ => return None,
-        }
-    }
 }
 
 /// The interactive diagnostics a reported node memorized, if any.
@@ -599,65 +601,6 @@ pub(crate) fn memorized(
             .map(LArray::from_obj)
         })
     })
-}
-
-/// spec 031 FR99: the new version's references for the watchdog, which bends go-to answers with
-/// them, sent with the fast report: the kept version's moved, those in the edited commands left out, and the edited
-/// commands' own (`edited`, as the reporter reported them), under `version`.
-fn moved_refs(kept: &IleanInfo, edited: &IleanInfo, shift: Shift, version: &Nat) -> IleanInfo {
-    use lean_types::lean::data::lsp::internal::{
-        LeanIleanInfoParamsApi as _, RefInfo, RefInfoApi as _,
-    };
-    use slean_rt::containers::tree_map::TreeMapExt as _;
-    let cmp_ident = crate::server::server::references::cmp_ref_ident;
-    let cmp_str = crate::server::server::watchdog::cmp_str;
-    let mut refs = kept.references().foldl(
-        lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
-        |acc: lean_types::lean_std::data::tree_map::basic::TreeMap<_, RefInfo>, k, v: &RefInfo| {
-            let definition = v.definition_q().get().and_then(|d| shift.location(d));
-            let usages: Vec<_> = v
-                .usages()
-                .iter()
-                .filter_map(|u| shift.location(u))
-                .collect();
-            if definition.is_none() && usages.is_empty() {
-                return acc;
-            }
-            acc.insert(
-                cmp_ident,
-                k.clone(),
-                RefInfo::mk(LOption::from_option(definition), LArray::from_vec(usages)),
-            )
-        },
-    );
-    let mut ents = Vec::new();
-    edited
-        .references()
-        .foldl((), |(), k, v: &RefInfo| ents.push((k.clone(), v.clone())));
-    for (k, v) in ents {
-        let merged = match refs.get(cmp_ident, &k) {
-            Some(old) => crate::server::server::references::lsp_ref_info_merge(old.clone(), v),
-            None => v,
-        };
-        refs = refs.insert(cmp_ident, k, merged);
-    }
-    let mut decls = kept.decls().foldl(
-        lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
-        |acc: lean_types::lean_std::data::tree_map::basic::TreeMap<LString, _>, k, d| match shift
-            .decl_info(d)
-        {
-            Some(d) => acc.insert(cmp_str, k.clone(), d),
-            None => acc,
-        },
-    );
-    let mut ents = Vec::new();
-    edited
-        .decls()
-        .foldl((), |(), k, d| ents.push((k.clone(), d.clone())));
-    for (k, d) in ents {
-        decls = decls.insert(cmp_str, k, d);
-    }
-    IleanInfo::mk(version.clone(), refs, decls)
 }
 
 /// The diagnostics of the later command `t`, the nodes under it included, in reporting order, moved as `said` says;
@@ -765,8 +708,6 @@ pub(crate) struct Reporting {
     /// What the fast report published (see [`json_set`]).
     published: Option<Vec<String>>,
     done: bool,
-    /// Whether the version's references went out ([`Self::send_refs`]).
-    refs_sent: bool,
 }
 
 impl Reporting {
@@ -776,22 +717,12 @@ impl Reporting {
             outcome: None,
             published: None,
             done: false,
-            refs_sent: false,
         }
     }
 
-    /// What the reporter waits for besides the elaboration, which may take long: the decision, or behind a fast report that announced the
-    /// version's references the kept version's, which these are made of ([`Self::send_refs`]).
+    /// What the reporter waits for besides the elaboration, which may take long: the decision.
     pub(crate) fn awaits(&self) -> Option<lean_types::Task<Obj>> {
-        if !self.done && self.outcome.is_none() {
-            return Some(self.pending.task());
-        }
-        // (`result?`: a promise that nobody keeps any more ends that task, where `result!`'s would hold up whoever let it go)
-        let there = || {
-            let there = self.pending.refs.there.get();
-            lean_types::externs::init::system::promise::result_q(there)
-        };
-        (self.quiet() && !self.refs_sent).then(|| lean_types::Task::from_obj(there().into_obj()))
+        (!self.done && self.outcome.is_none()).then(|| self.pending.task())
     }
 
     /// Whether the fast report went out: the reporter then publishes nothing and reports no
@@ -804,28 +735,25 @@ impl Reporting {
     /// reporter has reported every node before the later commands (no task it waits for starts
     /// before them; `pending_starts` are those tasks' reported starts, `None` for a task reported
     /// without a range).
-    /// `trees` are the info trees the reporter reported so far; `true` when the version's references
-    /// went out (the reporter then sends none until its run ends).
     pub(crate) fn poll(
         &mut self,
         ctx: &WorkerContext,
         doc: &EditableDocumentCore,
         cancel_tk: &lean_types::init::system::cancel_token::CancelToken,
         pending_starts: &[Option<usize>],
-        trees: &[InfoTree],
-    ) -> bool {
+    ) {
         if self.done {
-            return self.quiet() && !self.refs_sent && self.send_refs(ctx, doc, trees);
+            return;
         }
         if self.outcome.is_none() {
             self.outcome = self.pending.take();
         }
         let (later, cut, cut_line) = match &self.outcome {
-            None => return false,
+            None => return,
             Some(Outcome::Declined(why)) => {
                 log(doc, &format!("declined: {why}"));
                 self.done = true;
-                return false;
+                return;
             }
             Some(Outcome::Splice {
                 later,
@@ -835,10 +763,10 @@ impl Reporting {
             }) => (later.clone(), *cut, *cut_line),
         };
         if pending_starts.iter().any(|s| s.is_none_or(|s| s < cut)) {
-            return false;
+            return;
         }
         if slean_init::system::init::system::cancel_token::is_set(cancel_tk) {
-            return false;
+            return;
         }
         let mut diags: Vec<InteractiveDiagnostic> = doc_diagnostics(doc)
             .into_iter()
@@ -874,12 +802,8 @@ impl Reporting {
                     .into_obj(),
             )),
         );
-        // The references go out before the file is reported processed: the watchdog bends a go-to request's answer with them, and still
-        // holds the last version's. Where these, which are moved, aren't there yet, the new ones are announced, and go out once they are.
-        let refs_sent = self.send_refs(ctx, doc, trees);
-        if !refs_sent {
-            super::report_refs_to_come(ctx, doc);
-        }
+        // Making the references takes a time that grows with the file: they're announced, and who asks for places meanwhile waits for them.
+        super::report_refs_to_come(ctx, doc);
         let done = crate::server::server::utils::mk_file_progress_done_notification(doc.meta());
         super::send_out(
             ctx,
@@ -908,40 +832,22 @@ impl Reporting {
                 decided.as_secs_f64() * 1000.0,
             ),
         );
-        refs_sent
+        self.send_refs(ctx, doc);
     }
 
-    /// Sends the watchdog the kept version's references, moved, with the edited commands' own, if they are there. Whether they are.
-    fn send_refs(
-        &mut self,
-        ctx: &WorkerContext,
-        doc: &EditableDocumentCore,
-        trees: &[InfoTree],
-    ) -> bool {
-        let kept = lock(&self.pending.refs.refs).clone();
-        let (
-            Some(kept),
-            Some(Outcome::Splice {
-                cut,
-                edited_from,
-                shift,
-                ..
-            }),
-        ) = (kept, &self.outcome)
-        else {
-            return false;
+    /// Sends the watchdog the version's references, in the place of the pieces that went out before the fast report did. Where they can't be told
+    /// yet, the full run's follow the announcement.
+    fn send_refs(&mut self, ctx: &WorkerContext, doc: &EditableDocumentCore) {
+        let of_both = match &mut self.outcome {
+            Some(Outcome::Splice { refs, .. }) => refs.take(),
+            _ => None,
         };
-        let is_edited =
-            |t: &&InfoTree| tree_start(t).is_some_and(|p| p >= *edited_from && p < *cut);
-        let edited: Vec<InfoTree> = trees.iter().filter(is_edited).cloned().collect();
-        // (in the place of the pieces that went out before the fast report did)
-        let mut n =
-            super::mk_ilean_info_whole_notification(doc.meta().clone(), &LArray::from_vec(edited));
-        let refs = moved_refs(kept.get(), n.param(), *shift, doc.meta().version());
-        n = n.with_param(refs);
+        let Some(refs) = of_both.and_then(|both| both.references(doc.meta())) else {
+            log(doc, "the references wait for the full run");
+            return;
+        };
+        let n = super::whole_refs_notification(refs);
         super::send_out(ctx, super::output_message_of_msg(super::ilean_info_msg(&n)));
-        self.refs_sent = true;
-        true
     }
 
     /// After the full run: the next publish sends every diagnostic (the fast report was not

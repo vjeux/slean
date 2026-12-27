@@ -10,7 +10,7 @@ variable {P : Prog} {H Hv H' : Heap} {F : Nat → List V} {top : Nat} {W : Outsi
 theorem Leads.refl {g : Fn} {is t} : Leads P g H e is t H e is t := fun _ _ _ h => h
 
 theorem expr_known {sigs find p i y ex} {o : IsObj} {r w'} (he : ex = .proj i y) (hl : lookup y p.env = some (.ref r))
-    (hs : lookup i (p.get r).slots = some w') {q w} (h : expr sigs find p o ex = .ok (q, w)) : alive p r = true := by
+    (_ : lookup i (p.get r).slots = some w') {q w} (h : expr sigs find p o ex = .ok (q, w)) : alive p r = true := by
   subst he
   simp only [expr, St.var, hl] at h
   obtain ⟨w0, h0, h⟩ := bind_ok h

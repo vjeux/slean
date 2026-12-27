@@ -13,6 +13,11 @@ use super::*;
 /// (`Own.reach`: on each).
 const REACH: usize = 100_000;
 
+/// How deep the comparison of the two codes goes, that of an alternative or of a block that's jumped to being within that of the code before it.
+/// (`Own.reach` bounds that too. Each goes on the thread's stack: about 2 KB in optimized code, of a helper thread's 2 MB. No function of `Init`,
+/// `Std`, `Lake` or `Lean` goes deeper than 134.)
+const DEEPEST: usize = 400;
+
 /// The most states that a pair of blocks is compared from. Where there are more, the two are compared again at each jump, unless they're a
 /// loop's: that would have no end.
 const MAX_MEETS: usize = 16;
@@ -664,8 +669,9 @@ struct Both<'a> {
     meets: &'a std::cell::RefCell<Meets>,
     /// Which of these are for a pair.
     met: std::cell::RefCell<FxMap<Pair, Vec<usize>>>,
-    /// How many steps are left.
+    /// How many steps are left, and how deep this is ([`DEEPEST`]).
     left: std::cell::Cell<usize>,
+    depth: std::cell::Cell<usize>,
 }
 
 /// How often each block of `c` is jumped to.
@@ -1673,7 +1679,26 @@ impl<'a> Both<'a> {
     }
 
     /// Whether the old code `is; t` and the new one `js; u` do the same from `s` on.
-    fn both<'c>(&self, mut s: Two, (mut is, mut t): Code<'c>, (mut js, mut u): Code<'c>) -> Res<()>
+    fn both<'c>(&self, s: Two, old: Code<'c>, new: Code<'c>) -> Res<()>
+    where
+        'a: 'c,
+    {
+        let depth = self.depth.get();
+        if depth == DEEPEST {
+            return Err("too deep".into());
+        }
+        self.depth.set(depth + 1);
+        let said = self.both_within(s, old, new);
+        self.depth.set(depth);
+        said
+    }
+
+    fn both_within<'c>(
+        &self,
+        mut s: Two,
+        (mut is, mut t): Code<'c>,
+        (mut js, mut u): Code<'c>,
+    ) -> Res<()>
     where
         'a: 'c,
     {
@@ -1850,6 +1875,7 @@ fn compare(
         asked: Default::default(),
         loops,
         left: REACH.into(),
+        depth: 0.into(),
     };
     let code = (&c.old.body.instrs[..], &c.old.body.term);
     let p = start(params, &untouched, &held);
@@ -1994,7 +2020,12 @@ mod tests {
             let element = f == "C.element";
             let takes = 0..if element { 4 } else { 1 };
             let number = f.starts_with("N.") || f.starts_with("M.");
-            let ty = if number { UInt64 } else { TObject };
+            let is_word = number || f.starts_with("B.");
+            let ty = match is_word {
+                true if number => UInt64,
+                true => UInt8,
+                false => TObject,
+            };
             let borrow = !number && f != "C.take";
             Some(Sig {
                 params: takes.map(|x| param(x, borrow, ty.clone())).collect(),
@@ -2536,6 +2567,37 @@ mod tests {
         let put = Instr::Vdecl(4, Object, Expr::Ctor(ctor(1, 1), vec![Arg::Var(3)]));
         let why = "a loop that goes round in too many states".to_string();
         assert_eq!(same(&of(&[put])), Err(why));
+    }
+
+    /// spec 048 FR8: two loops of which one asks at its beginning and the other one at its end are never both at a jump at one moment, so
+    /// that no state is met again: they are followed as deep as it goes, which a thread's stack has room for. (No pass turns a loop round.)
+    #[test]
+    fn a_loop_turned_round_is_followed_only_so_deep() {
+        let take = |y, x| call(y, TObject, "C.take", &[x]);
+        let is = |b, x| call(b, UInt8, "B.is", &[x]);
+        // block 1 (3) := case is 3 of 0 => ret 3 | 1 => jmp 1 (take 3); jmp 1 (1)
+        let old = {
+            let again = body(&[take(4, 3)], Terminal::Jmp(1, vec![Arg::Var(4)]));
+            let asks = case(&[is(5, 3)], 5, UInt8, [ret(&[], 3), again]);
+            let block = Instr::Jdecl(1, vec![param(3, false, TObject)], asks);
+            body(&[block], Terminal::Jmp(1, vec![Arg::Var(1)]))
+        };
+        // case is 1 of 0 => ret 1 | 1 => block 2 (7) := let 8 := take 7; case is 8 of 0 => ret 8 | 1 => jmp 2 (8); jmp 2 (1)
+        let new = {
+            let back = body(&[], Terminal::Jmp(2, vec![Arg::Var(8)]));
+            let asks = case(&[take(8, 7), is(9, 8)], 9, UInt8, [ret(&[], 8), back]);
+            let block = Instr::Jdecl(2, vec![param(7, false, TObject)], asks);
+            let enter = body(&[block], Terminal::Jmp(2, vec![Arg::Var(1)]));
+            case(&[is(6, 1)], 6, UInt8, [ret(&[], 1), enter])
+        };
+        // (as much as a thread of a program's has, for code that isn't optimized)
+        let on_a_thread = move || {
+            let params = [param(1, false, TObject), param(2, false, UInt8)];
+            check(&params, TObject, &old, &new, &[])
+        };
+        let thread = slean_base::thread::Builder::new().stack_size(8 << 20);
+        let said = thread.spawn(on_a_thread).unwrap().join().unwrap();
+        assert_eq!(said, Err("too deep".into()));
     }
 
     /// spec 048 FR8: a copy of the loop is entered with what its parameters stand for: a number where the

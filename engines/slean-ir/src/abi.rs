@@ -982,17 +982,25 @@ pub fn file_of(p: *const c_void) -> Option<PathBuf> {
 /// FR33): then no code of that module is found either ([`Object::with`]).
 pub fn lookup_initializer(name: &str) -> *mut c_void {
     let p = unless_only_sleans(name, lookup_symbol(name));
-    match is_own(p) && is_of_no_module_here(name, p) && !is_revealed(name) {
+    match is_own(p) && is_of_no_module_here(name) && !is_revealed(name) {
         true => std::ptr::null_mut(),
         false => p,
     }
 }
 
-/// Whether slean's initializer `name`, at `p`, is of a module that this program isn't linked with
-/// ([`slean_base::natives::note_initializers`]). (A module whose initializer has nothing to do is whoever's asks for it.)
-fn is_of_no_module_here(name: &str, p: *mut c_void) -> bool {
-    slean_base::natives::is_no_part_of_the_program(|| Some(initialized_by(name)?.to_string()))
-        && p != lookup_symbol("slean_noop_module_initializer")
+/// Whether slean's initializer `name` is of a module that this program isn't linked with
+/// ([`slean_base::natives::note_initializers`]). (All of `Init` and `Std` is part of every program that runs Lean code: `lean_initialize` begins
+/// with them, and each of their constants has its value then, spec 035 FR50.)
+fn is_of_no_module_here(name: &str) -> bool {
+    slean_base::natives::is_no_part_of_the_program(|| {
+        let module = initialized_by(name)?.to_string();
+        let is_of = |root: &str| {
+            module
+                .strip_prefix(root)
+                .is_some_and(|m| m.is_empty() || m.starts_with('.'))
+        };
+        (!is_of("Init") && !is_of("Std")).then_some(module)
+    })
 }
 
 /// Loads the Lean runtime (and all of Lean's compiled code) from `libleanshared` of `toolchain`, globally, so
