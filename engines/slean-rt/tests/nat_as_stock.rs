@@ -80,6 +80,15 @@ fn ints() -> Vec<Int> {
     v
 }
 
+/// Shifts to the right by more than 2^32 - 1 bits, past which the runtime asks no limbs, and by a big number.
+fn far() -> [Nat; 3] {
+    [
+        Nat::small(1 << 32),
+        Nat::small(MAX_SMALL_NAT as usize),
+        Nat::from_limbs(&[0, 1]),
+    ]
+}
+
 /// A number with whether it is big.
 fn sn(a: &Nat) -> String {
     format!("{a}{}", if a.limbs().is_some() { "b" } else { "" })
@@ -166,6 +175,8 @@ fn below_zero(out: &mut String) {
                 signed(&n::big_shiftr(a, &s_))
             );
         }
+        let far = far().map(|s| signed(&n::big_shiftr(a, &s)));
+        let _ = writeln!(out, "{} shift far: right {}", signed(a), far.join(" "));
         for e in [0usize, 1, 2, 3, 17] {
             let e_ = Nat::small(e);
             let _ = writeln!(out, "{} ^ {e}: {}", signed(a), signed(&n::pow(a, &e_)));
@@ -294,6 +305,8 @@ fn render() -> String {
                 sn(&n::big_shiftr(a, &s_))
             );
         }
+        let far = far().map(|s| sn(&n::big_shiftr(a, &s)));
+        let _ = writeln!(out, "{} shift far: right {}", sn(a), far.join(" "));
         for e in [0usize, 1, 2, 3, 17] {
             let e_ = Nat::small(e);
             let _ = writeln!(out, "{} ^ {e}: {}", sn(a), sn(&n::pow(a, &e_)));
