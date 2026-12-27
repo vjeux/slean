@@ -927,3 +927,22 @@ fn products_shifts_and_quotients_past_the_small_range() {
     assert_eq!(big.div(&n(0)).to_u64(), Some(0));
     assert_eq!(big.modulo(&n(0)).to_string(), "18446744073709551616");
 }
+
+/// spec 017 FR59: only an array made to be filled later, and not filled yet, may wait for its elements: no empty one that somebody made
+/// without room, nor one that has elements.
+#[test]
+fn only_an_array_that_is_to_be_filled_may_wait() {
+    let waits = LArray::<Obj>::to_fill(2);
+    assert!(waits.may_wait() && !waits.filled() && waits.is_empty());
+    for other in [
+        LArray::<Obj>::new(),
+        LArray::<Obj>::with_capacity(0),
+        LArray::from_vec(Vec::<Obj>::new()),
+        LArray::<Obj>::to_fill(0),
+        LArray::from_vec(vec![Obj::boxed(1)]),
+    ] {
+        assert!(!other.may_wait());
+    }
+    waits.fill(&[7, 8].map(|n| lean_obj::Persistent::of(&Obj::boxed(n)).unwrap()));
+    assert!(waits.filled() && !waits.may_wait() && waits.len() == 2);
+}
