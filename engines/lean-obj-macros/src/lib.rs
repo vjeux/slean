@@ -426,6 +426,7 @@ pub fn lean_module_init(input: TokenStream) -> TokenStream {
 /// caller that finds it by that name (slean's runtime looks up `slean_library_setup`,
 /// spec 035 FR10). Only a safe `extern "C"` function of no arguments that returns nothing and
 /// whose name starts with `slean_`, so that it can interpose no symbol of the C library or Lean's.
+/// It's never part of its caller: a program can have another function under that name (spec 035 FR51).
 #[proc_macro_attribute]
 pub fn c_entry(args: TokenStream, item: TokenStream) -> TokenStream {
     let f = syn::parse_macro_input!(item as syn::ItemFn);
@@ -463,6 +464,7 @@ pub fn c_entry(args: TokenStream, item: TokenStream) -> TokenStream {
     }
     quote! {
         #[unsafe(no_mangle)]
+        #[inline(never)]
         #f
     }
     .into()
