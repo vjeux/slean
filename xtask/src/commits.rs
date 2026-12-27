@@ -239,6 +239,177 @@ pub(crate) fn unread(dir: &Path, base: &str, tip: &str) -> Result<Option<String>
     }))
 }
 
+/// Who reads commits and approves differences: whoever else a message names is unknown, and the commit doesn't land until they stand here.
+const READERS: [&str; 26] = [
+    "adversarial-tests",
+    "alloc-proof",
+    "big-division",
+    "big-gcd",
+    "big-numbers",
+    "big-products",
+    "compat-sweeps",
+    "coordinator",
+    "elaborator core",
+    "frontend",
+    "IR",
+    "kernel-perf",
+    "md-block",
+    "olean/db",
+    "oracle",
+    "perf-corpus-lake",
+    "perf-daemon",
+    "perf-db",
+    "perf-elab-kernel",
+    "perf-jit",
+    "perf-kernel",
+    "perf-meta",
+    "perf-snapshot",
+    "runtime",
+    "soundness-redteam",
+    "tactics",
+];
+
+/// Who has read a commit by its `message`: each of [`READERS`] in a paragraph from its `Read by ` on, but for what stands in brackets, between
+/// backquotes or in a sentence that begins with `Not`, and for `the runtime`, which is slean's. An error where such a paragraph begins with
+/// nobody's name, or says `by` before one that looks like a reader's and isn't there. (A rule that ended a name at a comma or a colon lost
+/// one of two readers in 6 of 466 messages.)
+fn readers(message: &str) -> Result<Vec<&'static str>, String> {
+    let (mut text, mut depth, mut quoted) = (String::new(), 0, false);
+    for paragraph in message.split("\n\n") {
+        (depth, quoted) = (0, false);
+        for c in paragraph.chars() {
+            match c {
+                '`' => quoted = !quoted,
+                _ if quoted => {}
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ if depth > 0 => {}
+                '\n' => text.push(' '),
+                c => text.push(c),
+            }
+        }
+        text.push('\n');
+    }
+    let _ = (depth, quoted);
+    let in_word = |c: char| c.is_alphanumeric() || c == '-' || c == '/';
+    let at = |text: &str, i: usize, name: &str| {
+        text[i..].starts_with(name)
+            && !text[..i].ends_with(in_word)
+            && !text[i + name.len()..].starts_with(in_word)
+    };
+    let mut readers = vec![];
+    for paragraph in text.lines() {
+        let Some((_, said)) = paragraph.split_once("Read by ") else {
+            continue;
+        };
+        let said: Vec<&str> = said
+            .split(". ")
+            .filter(|s| !s.starts_with("Not "))
+            .collect();
+        let said = said.join(". ");
+        let first = said.strip_prefix("the ").unwrap_or(&said);
+        if !READERS.iter().any(|r| at(first, 0, r)) {
+            let first: String = first.chars().take(40).collect();
+            return Err(format!(
+                "`Read by {first}` begins with nobody of `READERS` (xtask/src/commits.rs)"
+            ));
+        }
+        for behind in said.split("by ").skip(1) {
+            let word = behind.split(|c| !in_word(c)).next().unwrap_or_default();
+            if word.contains(['-', '/']) && !READERS.contains(&word) {
+                return Err(format!(
+                    "`by {word}`: nobody of `READERS` (xtask/src/commits.rs)"
+                ));
+            }
+        }
+        readers.extend(READERS.iter().filter(|r| {
+            let mut places = said.match_indices(**r).map(|(i, _)| i);
+            places.any(|i| at(&said, i, r) && (**r != "runtime" || !said[..i].ends_with("the ")))
+        }));
+    }
+    Ok(readers)
+}
+
+/// spec 004 FR79, FR80: what the commits `base..tip` say of a reader or an approver who hasn't said so themselves. `words` is what they told
+/// whoever lands: a line each, the commit, who, and when and where, with tabs between. A word is for its commit, and for one with the very
+/// same change ([`change`]): another message or another commit below it asks nobody again. (Dec 26 and 27, 2026: commits landed with
+/// `Read by X` by an author who thought that X had, or would.)
+pub(crate) fn unsaid(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    words: &str,
+) -> Result<Vec<String>, String> {
+    let mut said: Vec<(&str, &str)> = vec![];
+    for l in words
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+    {
+        match l.split('\t').collect::<Vec<_>>()[..] {
+            [commit, who, when, ..] if commit.len() >= 8 && !when.trim().is_empty() => {
+                said.push((commit, who))
+            }
+            _ => return Err(format!("no word (`<commit>\t<who>\t<when, where>`): {l}")),
+        }
+    }
+    // (a commit that this clone hasn't got has no change to compare)
+    let changes: Vec<Option<String>> = said.iter().map(|(c, _)| change(dir, c).ok()).collect();
+    let range = format!("{base}..{tip}");
+    let mut unsaid = vec![];
+    for commit in asked(dir, &["log", "--no-merges", "--format=%H", &range])?.lines() {
+        let message = asked(dir, &["log", "-1", "--format=%B", commit])?;
+        let own = change(dir, commit)?;
+        let approved = message.lines().filter_map(|l| l.strip_prefix(APPROVED));
+        let approved = approved.map(|l| {
+            l.split([',', ':'])
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        });
+        let named = readers(&message).map_err(|e| format!("{}: {e}", &commit[..12]))?;
+        let named = named.into_iter().map(|r| (r.to_string(), "read it"));
+        for (who, what) in named.chain(approved.map(|a| (a, "approved its difference"))) {
+            let is_theirs = |((c, w), theirs): (&(&str, &str), &Option<String>)| {
+                *w == who && (commit.starts_with(c) || theirs.as_ref() == Some(&own))
+            };
+            if !said.iter().zip(&changes).any(is_theirs) {
+                let short = &commit[..12];
+                unsaid.push(format!(
+                    "{short} says that `{who}` {what}, and there's no word of theirs"
+                ));
+            }
+        }
+    }
+    Ok(unsaid)
+}
+
+/// What `commit` changes, whatever its message says and wherever it stands (`git patch-id`). White space counts: in a Lean file it can be all
+/// that a test is about.
+fn change(dir: &Path, commit: &str) -> Result<String, String> {
+    let patch = asked(dir, &["show", "--format=", commit])?;
+    let mut git = std::process::Command::new("git");
+    git.args(["patch-id", "--verbatim"]).current_dir(dir);
+    let failed = |e: String| format!("git patch-id: {e}");
+    let mut git = git
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| failed(e.to_string()))?;
+    let mut to = git.stdin.take().ok_or_else(|| failed("no input".into()))?;
+    let sent = std::io::Write::write_all(&mut to, patch.as_bytes());
+    drop(to);
+    let out = git.wait_with_output().map_err(|e| failed(e.to_string()))?;
+    sent.map_err(|e| failed(e.to_string()))?;
+    let id = String::from_utf8_lossy(&out.stdout);
+    let id = id.split(' ').next().unwrap_or_default();
+    match out.status.success() && !id.is_empty() {
+        true => Ok(id.to_string()),
+        // (one that changes no file)
+        false => Err(failed(format!("nothing of {commit}"))),
+    }
+}
+
 /// Whether commit message `msg` carries a non-empty `Sweep:` line (spec 006 FR14).
 fn has_sweep_line(msg: &str) -> bool {
     msg.lines().any(|l| {
