@@ -7,6 +7,7 @@ import BigNumbers.Karatsuba
 import BigNumbers.OneLength
 import BigNumbers.Toom
 import BigNumbers.ByOne
+import BigNumbers.Folded
 import BigNumbers.ByTwo
 import BigNumbers.Division
 import BigNumbers.LongDivision
@@ -87,6 +88,10 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.div3by1_right
 #print axioms BigNumbers.byLimb_right
 #print axioms BigNumbers.byLimb_digits
+#print axioms BigNumbers.leftOf_right
+#print axioms BigNumbers.folded_right
+#print axioms BigNumbers.remLimb_right
+#print axioms BigNumbers.byLimb_rest
 #print axioms BigNumbers.reciprocal3by2_right
 #print axioms BigNumbers.div3by2_right
 #print axioms BigNumbers.byTwo_right

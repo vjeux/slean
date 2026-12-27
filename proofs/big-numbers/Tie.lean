@@ -124,7 +124,7 @@ def ways : Ways := ⟨160, 12, fun n k => k * k < 2 * n⟩
 
 /-- The quotient, found alone, or the remainder. -/
 def divided (rest : Bool) (a b : List Nat) : List Nat :=
-  let r := divMag 64 (fun a b => if rest then ([], (both 64 ways halves finds product a b).1) else (quotient 64 ways finds product a b, [])) a b
+  let r := divMag 64 (remLimb 64 14 64 22) (fun a b => if rest then ([], (both 64 ways halves finds product a b).1) else (quotient 64 ways finds product a b, [])) a b
   if rest then r.2 else r.1
 
 /-- The quotient of a multiple. -/

@@ -18,7 +18,6 @@ code divides two limbs of a number at a time.
 | `digits` | `engines/slean-base/src/mag/div.rs` `digits` | `a6363bc6` |
 | `limbLoop`, `byLimb` | `engines/slean-base/src/mag/div.rs` `by_limb` | `dfe03b1f` |
 | `byLimb`, and zeros above | `engines/slean-base/src/mag/div.rs` `div_limb` | `ae2b6577` |
-| `byLimb`, without the quotient | `engines/slean-base/src/mag/div.rs` `rem_limb` | `3c814330` |
 -/
 
 namespace BigNumbers
@@ -579,7 +578,7 @@ theorem byLimb_right {w : Nat} (pairs : Nat) {a : List Nat} {k d : Nat} (ha : Li
   refine ⟨o.symm, ?_, by simp [m, lk], q.reverse⟩
   rw [Nat.shiftRight_eq_div_pow, ← o', Nat.mul_div_cancel _ pos]
 
-/-- **`div_limb` and `rem_limb`** ask for as many limbs as the quotient has, or for one more, which are all of the number's or all but one: any number,
+/-- **`div_limb`** and `remLimb` ask for as many limbs as the quotient has, or for one more, which are all of the number's or all but one: any number,
 zeros above it or not, by any limb above 0. -/
 theorem byLimb_digits {w : Nat} {a : List Nat} {d : Nat} (ha : Limbs (2 ^ w) a) (hd : 0 < d) (lt : d < 2 ^ w) :
     value (2 ^ w) a < d * (2 ^ w) ^ digits a [d] ∧ digits a [d] ≤ a.length ∧ a.length ≤ digits a [d] + 1 := by
