@@ -19,6 +19,8 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     // thread.cpp `initialize_thread` (#16365): `LEAN_STACK_SIZE_KB` applies to the threads the
     // runtime starts while it initializes too (the event loop thread), not only from `main` on.
     set_thread_stack_size_from_env();
+    #[cfg(feature = "lean-lib")]
+    crate::startup::set_up_a_program();
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();

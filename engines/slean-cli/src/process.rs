@@ -7,8 +7,8 @@
 #[used]
 static C_LIBRARY_MATH: fn(f64) -> f64 = f64::sin;
 
-/// spec 035 FR10: the setup a program linked against slean's `libleanshared` needs before Lean runs in it, which slean's
-/// `lean_initialize` calls by this name.
+/// spec 035 FR10: the setup a program linked against slean's `libleanshared` needs before Lean runs in it, which the runtime's
+/// initializer calls by this name.
 #[lean_obj_macros::c_entry]
 pub extern "C" fn slean_library_setup() {
     slean_driver::library_setup()

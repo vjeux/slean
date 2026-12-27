@@ -63,6 +63,8 @@ mod nobodys;
 mod one_ends;
 mod one_limit;
 mod own_directories;
+#[cfg(target_os = "linux")]
+mod own_initialize;
 mod own_libraries;
 mod own_process;
 mod own_stacks;
@@ -8103,6 +8105,21 @@ fn step_168(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 169 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_169(check: &Check) -> Result<(), String> {
+    // 169. Programs with a `lean_initialize` of their own (spec 035 FR33): see [`own_initialize`].
+    let dir = check.scratch.join("own-initialize");
+    let wrong = own_initialize::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        169,
+        "a program that initializes the runtime alone does what stock Lean's does (spec 035 FR33)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8680,6 +8697,8 @@ const STEPS: &[Step] = &[
     (166, step_166),
     #[cfg(target_os = "linux")]
     (168, step_168),
+    #[cfg(target_os = "linux")]
+    (169, step_169),
     (131, step_131),
     (139, step_139),
     #[cfg(target_os = "linux")]
