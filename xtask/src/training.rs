@@ -178,10 +178,43 @@ fn coldest(mut counts: Vec<u64>) -> u64 {
         .unwrap_or(0)
 }
 
+/// How much of all that a profile counts a function of the runtime needs to have, in millionths, for its counts to say how it's run: LLVM lays out
+/// a function by them, however few they are, and what Lean's tests hardly do a program may do all the time. `lean_string_push` had 10,882
+/// of 316 billion on 4.35.0, and by these a letter of two bytes took a way with twice the jumps: 1.0 or 1.3 times as long as without a training, by
+/// where the linker had put it. (For all of slean, not the runtime alone, Lean's tests take a hundredth longer.)
+const KNOWN: u128 = 1;
+
+/// The name of a function whose counts are `function`, as [`without_the_unseen`] reads them: `SYMBOL`, or `FILE;SYMBOL` where it's local.
+fn name_of(function: &str) -> &str {
+    function.lines().next().unwrap_or_default()
+}
+
+/// Whether `name` ([`name_of`]) is one that a compiled program calls or that these are made of: the runtime's, and what the library's own
+/// functions are ported to. (A Mac's C symbols have an underscore before them.)
+fn is_a_programs(name: &str) -> bool {
+    let symbol = name.rsplit(';').next().unwrap_or(name);
+    let is_c = |c: &&str| symbol.trim_start_matches('_').starts_with(*c);
+    let is_ours = |krate: &&str| symbol.contains(*krate);
+    ["lean_", "l_"].iter().any(is_c) || ["_8slean_rt", "_13slean_rt_core"].iter().any(is_ours)
+}
+
+/// What's compiled as without a training, whatever it ran of that, each by a part of its functions' names in a symbol. Which way their loops go is a
+/// matter of what they're given, and LLVM shapes a loop by the way that it went: it makes two of one, or one with jumps where it takes none.
+///
+/// - The arithmetic of numbers, `slean_base::mag` and `slean_rt::nat`. The few that Lean's tests have say nothing of a user's: with their counts
+///   `gcd` of 100 digits took 1.4 times as long, and `gcd` of small numbers 1.27.
+/// - What lets go of an array's elements and what copies them: whether they're objects, and shared, goes by the array (1.12 to 1.15).
+const NOT_BY_COUNTS: [&str; 4] = [
+    "10slean_base3mag",
+    "8slean_rt3nat",
+    "13slean_rt_core6object19lean_del_core_other",
+    "lean_copy_expand_array",
+];
+
 /// spec 004 FR21: `profile`, a merged one as text (`llvm-profdata merge --text`), without the functions that the training hardly ever
-/// ran, and how many of how many those are. LLVM takes a function for cold where all its counts are ([`coldest`]): it makes it small, inlines
-/// next to nothing into it, and nothing of another crate's. Of one that the profile doesn't have it knows nothing, and compiles it
-/// as without a profile. The training isn't all that slean does.
+/// ran ([`KNOWN`]) and those of [`NOT_BY_COUNTS`], and how many of how many those are. LLVM takes a function for cold where all its counts are ([`coldest`]):
+/// it makes it small, inlines next to nothing into it, and nothing of another crate's. Of one that the profile doesn't have it knows nothing, and
+/// compiles it as without a profile. The training isn't all that slean does.
 fn without_the_unseen(profile: &str) -> Result<(String, usize, usize), String> {
     let is_head = |l: &str| l.starts_with(['#', ':']);
     let head: usize = profile
@@ -205,11 +238,21 @@ fn without_the_unseen(profile: &str) -> Result<(String, usize, usize), String> {
         "pgo: a function's counts in what `llvm-profdata merge --text` prints can't be read",
     )?;
     let all = functions.len();
-    // (without them the total is less and the limit another one, so that a few more are cold in what's left)
+    functions.retain(|(function, _)| {
+        !NOT_BY_COUNTS
+            .iter()
+            .any(|part| name_of(function).contains(part))
+    });
+    let sum = |counts: &[u64]| counts.iter().map(|&c| u128::from(c)).sum::<u128>();
+    // (without them the total is less and the limits others, so that a few more are cold in what's left)
     loop {
         let before = functions.len();
-        let cold = coldest(functions.iter().flat_map(|(_, c)| c).copied().collect());
-        functions.retain(|(_, counts)| counts.iter().any(|&c| c > cold));
+        let counts: Vec<u64> = functions.iter().flat_map(|(_, c)| c).copied().collect();
+        let least = sum(&counts) * KNOWN / 1_000_000;
+        let cold = coldest(counts);
+        functions.retain(|(function, c)| {
+            c.iter().any(|&c| c > cold) && (sum(c) >= least || !is_a_programs(name_of(function)))
+        });
         if functions.len() == before {
             break;
         }
@@ -255,7 +298,7 @@ pub(crate) fn merge(
     let counts = trained_counts(&run(&["show".as_ref(), out.as_ref()])?, files)?;
     say_sources(out, sources)?;
     eprintln!(
-        "pgo: profile {} ({counts} counts; without {unseen} functions of {functions}, which the training didn't run)",
+        "pgo: profile {} ({counts} counts; without {unseen} functions of {functions}, which the training didn't run or doesn't shape)",
         out.display()
     );
     Ok(())
@@ -479,7 +522,7 @@ mod tests {
     }
 
     /// spec 004 FR21: a function whose counts are all cold, by LLVM's own measure, isn't in the profile, nor one that is so once the others are gone;
-    /// one with a warm block is, with all that's known of it, and what the head says stays. What can't be read is refused.
+    /// one with a warm block is, with all that's known of it, and what the head says stays; none of [`super::NOT_BY_COUNTS`] is. What can't be read is refused.
     #[test]
     fn a_function_that_the_training_did_not_run_is_left_out() {
         let head = "# IR level Instrumentation Flag\n:ir\n";
@@ -497,14 +540,54 @@ mod tests {
             sites,
         );
         let warm = function("a.rs;warm", &[0, 100], "");
+        // (what goes by what it's given isn't there, however often it ran)
+        let by_what_they_get = [
+            "_RNvNtNtCs6F3rUSWMbcy_10slean_base3mag3gcd8gcd_wide",
+            "_RNvNtCs7HRSUmCGaRG_8slean_rt3nat3gcd",
+            "slean_rt_core.43fab8360efa6f4b-cgu.02;_RNvNtCs5PQRqDg1VX3_13slean_rt_core6object19lean_del_core_other",
+            "lean_copy_expand_array",
+        ];
+        let by_what_they_get = by_what_they_get.map(|name| function(name, &[9_000_000, 0], ""));
         // (All but a millionth of the 10,000,114 are there with the 6, so that 6 and less is cold. Of the 10,000,099 that stay they are with the 90: 9 is cold then.)
         let few = [("nine", 9), ("six", 6), ("five", 5), ("four", 4)];
         let few = few.map(|(name, c)| function(name, &[c, 0], ""));
         let never = function("never", &[0, 0], sites);
-        let all = [head, &never, &hot, &few.concat(), &warm].concat();
+        let all = [
+            head,
+            &never,
+            &hot,
+            &by_what_they_get.concat(),
+            &few.concat(),
+            &warm,
+        ]
+        .concat();
         let seen = [head, &hot, &warm].concat();
-        assert_eq!(super::without_the_unseen(&all), Ok((seen.clone(), 5, 7)));
+        assert_eq!(super::without_the_unseen(&all), Ok((seen.clone(), 9, 11)));
         assert_eq!(super::without_the_unseen(&seen), Ok((seen, 0, 2)));
+        // (600 of a billion counts aren't cold where others have 10, and of the runtime's functions they say too little all the same)
+        let often = function("often", &[1_000_000_000], "");
+        let wide = function("wide", &[&[5_000][..], &[10; 2_000]].concat(), "");
+        let kept = [
+            "_RNvNtCsiAbCdEfGhIj_10slean_lean4meta4simp",
+            "a.rs;_RNvNtCsiAbCdEfGhIj_10slean_base5names",
+            "slean_rt",
+        ];
+        let not = [
+            "lean_string_push",
+            "_lean_string_push",
+            "l_List_reverse",
+            "b.rs;_RNvNtCsiAbCdEfGhIj_8slean_rt6string",
+            "_RNvNtCsiAbCdEfGhIj_13slean_rt_core6object3del",
+        ];
+        let thin = |names: &[&str]| -> String {
+            names
+                .iter()
+                .map(|name| function(name, &[600], ""))
+                .collect()
+        };
+        let all = [head, &often, &thin(&not), &thin(&kept), &wide].concat();
+        let seen = [head, &often, &thin(&kept), &wide].concat();
+        assert!(super::without_the_unseen(&all) == Ok((seen, 5, 10)));
         // (as `llvm-profdata show --detailed-summary` of LLVM 23.1.5 has it)
         let counts = |counts: &[u64]| super::coldest(counts.to_vec());
         assert_eq!(counts(&[9_000_000, 1_000_000, 6, 5]), 1_000_000);
