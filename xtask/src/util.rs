@@ -287,6 +287,20 @@ impl Args {
     }
 }
 
+/// `what`, the names there are that hold the text given by `--filter`: sorted, and an error where there's none, since a check that asks nothing
+/// isn't right (spec 040 FR42).
+pub fn filtered(args: &Args, what: &str, names: Vec<String>) -> Result<Vec<String>, String> {
+    let filter = args.value("filter").unwrap_or("");
+    let mut names: Vec<String> = names.into_iter().filter(|n| n.contains(filter)).collect();
+    names.sort();
+    match names.is_empty() {
+        true => Err(format!(
+            "no {what} has `{filter}` in its name: nothing was checked"
+        )),
+        false => Ok(names),
+    }
+}
+
 /// How many run at once until this process ends: `--jobs`, else as many as there are processors, where the memory has room for so many that
 /// hold about `each` bytes (spec 040 FR118).
 pub fn jobs(args: &Args, each: u64) -> usize {
@@ -732,4 +746,26 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::{Args, filtered};
+
+    /// spec 040 FR42: a check's `--filter` that no name holds is an error, and not a check of nothing that's right.
+    #[test]
+    fn a_filter_that_no_name_holds_is_an_error() {
+        let names = || ["b_two", "a_one", "a_two"].map(String::from).to_vec();
+        let of = |args: &[&str]| {
+            let args = args.iter().map(|a| a.to_string());
+            filtered(&Args::parse(args, &["filter"]).unwrap(), "program", names())
+        };
+        assert_eq!(
+            of(&["--filter", "two"]),
+            Ok(vec!["a_two".into(), "b_two".into()])
+        );
+        assert_eq!(of(&[]).unwrap().len(), 3);
+        let e = of(&["--filter", "three"]).unwrap_err();
+        assert!(e.contains("no program has `three`"), "{e}");
+    }
 }
