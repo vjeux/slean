@@ -26,6 +26,19 @@ def signed! (s : String) : IO (Bool × List Nat) := do
 def order : Ordering → Nat
   | .lt => 0 | .eq => 1 | .gt => 2
 
+/-- The limits that the code has (`mul.rs`), and from where on the transform takes a product (`ntt.rs`). -/
+def limits : Limits := { karatsuba := 24, karatsubaSquare := 40, toom3 := 110, rows := 4 }
+def takes (_ b : List Nat) : Bool := 3000 ≤ b.length
+
+/-- What's taken for the product here, the transform's and Toom and Cook's: Lean's own, in as many limbs as both numbers have. -/
+def given (a b : List Nat) : List Nat :=
+  let p := limbsOf β (value β a * value β b)
+  p ++ List.replicate (a.length + b.length - p.length) 0
+
+/-- `mul_mag_into`, with `multiply` for the longer ones, of two numbers that are one slice or not. -/
+def productOf (same : Bool) (a b : List Nat) : List Nat :=
+  mulMag 64 limits takes given (fun s a b => multiply 64 limits (fun _ _ a b => given a b) a.length s a b) same a b
+
 /-- An integer as `Int::from_parts` leaves it: without zeros above, and 0 without a sign. -/
 def held (n : Bool × List Nat) : Bool × List Nat :=
   let m := norm n.2
@@ -126,8 +139,8 @@ def right (op a b r : String) : IO Bool := do
   match op with
   | "add" => two (addMag β) (· + ·)
   | "sub" => two (natSub β) (· - ·)
-  | "mul" => two (fun a b => mulMag 64 (fun a b => limbsOf β (value β a * value β b)) false a b) (· * ·)
-  | "sqr" => two (fun a b => mulMag 64 (fun a b => limbsOf β (value β a * value β b)) true a b) (· * ·)
+  | "mul" => two (productOf false) (· * ·)
+  | "sqr" => two (productOf true) (· * ·)
   | "and" => two andMag (· &&& ·)
   | "or" => two orMag (· ||| ·)
   | "xor" => two xorMag (· ^^^ ·)
