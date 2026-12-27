@@ -13,6 +13,7 @@ mod mul;
 mod ntt;
 mod pow_mod;
 mod sqrt;
+mod toom;
 
 pub use bits::{
     append_into, bits_at, count_ones, digits_by_bits, extract_into, hash_bits, keep_low, limbs_for,

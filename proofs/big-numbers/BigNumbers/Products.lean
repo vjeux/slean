@@ -917,6 +917,9 @@ structure Limits where
   karatsuba : Nat
   karatsubaSquare : Nat
   toom3 : Nat
+  toom3Square : Nat
+  toom4 : Nat
+  toom4Square : Nat
   rows : Nat
 
 /-- `product_into` and `mul_mag_into`: the longer number first; the transform where it takes over (`takes`, `transform`), and else

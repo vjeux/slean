@@ -5,6 +5,7 @@ import BigNumbers.Signs
 import BigNumbers.Products
 import BigNumbers.Karatsuba
 import BigNumbers.OneLength
+import BigNumbers.Toom
 import BigNumbers.ByOne
 import BigNumbers.ByTwo
 import BigNumbers.Division
@@ -35,6 +36,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `Signs`: the runtime's natural numbers and integers.
 * `Products`: products by hand, and squares.
 * `Karatsuba`: Karatsuba's product, a longer number by pieces, and which way a product takes.
+* `Toom`: Toom and Cook's products in three and in four pieces, and their squares.
 * `ByOne`: quotients and remainders by one limb.
 * `ByTwo`: by two limbs, and which way is taken.
 * `Division`, `LongDivision`, `Quotients`: by more limbs, one after the other, by halves, and from the highest limbs alone.
@@ -176,3 +178,14 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.mulMag_multiply_right
 #print axioms BigNumbers.squareRows_right
 #print axioms BigNumbers.ofOneLength_right
+#print axioms BigNumbers.combined_right
+#print axioms BigNumbers.exact_right
+#print axioms BigNumbers.sign_right
+#print axioms BigNumbers.exec_right
+#print axioms BigNumbers.toom3Steps_right
+#print axioms BigNumbers.toom4Steps_right
+#print axioms BigNumbers.values3_right
+#print axioms BigNumbers.values4_right
+#print axioms BigNumbers.toom3_right
+#print axioms BigNumbers.toom4_right
+#print axioms BigNumbers.mulMag_toom_right
