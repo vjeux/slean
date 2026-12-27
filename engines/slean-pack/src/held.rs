@@ -12,6 +12,7 @@ use crate::format::Profile;
 use crate::raw::Pack;
 use crate::terms::TermTables;
 use crate::{adapter, install};
+use slean_base::file::FileId;
 use slean_base::hash::table::FxHashMap;
 use slean_base::modname;
 use slean_base::names::{self, Name};
@@ -42,7 +43,7 @@ pub trait View {
 /// Why a pack that's there can't be read. It may have the module that's looked for, so whoever looks can't say where that is.
 pub type Unread = Arc<install::Error>;
 
-/// As the file system is now.
+/// As the file system is now. (What's found of a trace is kept: [`asked_once`].)
 pub struct Now;
 
 impl View for Now {
@@ -65,7 +66,7 @@ impl View for Now {
         start(std::fs::File::open(path))
     }
     fn says_another(&self, path: &Path) -> Option<bool> {
-        says_another(std::fs::File::open(path))
+        asked_once(path, &FileId::at(path, true)?)
     }
 }
 
@@ -118,6 +119,24 @@ fn says_another(opened: std::io::Result<std::fs::File>) -> Option<bool> {
     use slean_base::made::{By, by};
     let says = std::io::read_to_string(opened.ok()?).ok()?;
     Some(by(&says) == By::Another)
+}
+
+/// [`says_another`] of the trace at `path`, a file of the identity `id`: read once for each version of it. That it names no other is kept with the
+/// record of valid files (spec 017 FR73), for whoever asks next, in this process and others: an import, which goes from module to module on one thread,
+/// takes what the threads ahead of it have found (FR28).
+pub fn asked_once(path: &Path, id: &FileId) -> Option<bool> {
+    use slean_olean::valid_cache::{NO_DIGEST, Policy, known, note};
+    if known(id, Policy::NOT_ANOTHER_S) {
+        return Some(false);
+    }
+    let file = std::fs::File::open(path).ok()?;
+    // (before it's read, and by the descriptor that it's read with)
+    let told = slean_olean::file::told_of(&file);
+    let says = says_another(Ok(file));
+    if says == Some(false) && told.is_ok_and(|(now, told)| now == *id && told.lasts()) {
+        note(id, Policy::NOT_ANOTHER_S, &NO_DIGEST);
+    }
+    says
 }
 
 /// Where a module is.
