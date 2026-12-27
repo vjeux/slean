@@ -19,6 +19,7 @@
 //!   no `Array`;
 //! - `str-longer-than-itself` (`LongerString.lean`): a `String.ofList` with a literal in it, by which that
 //!   literal is longer than itself.
+//! `nat-add-without-an-end` is a `Nat.add` exported by Lean v4.36.0, with another value put in by hand.
 //!
 //! `nat-native.ndjson.zst` is `NatNative.lean`'s theorems, exported by Lean v4.36.0's `leanexport`
 //! (`leanexport NatNative -- add_big … str_lit`): every native operation on numerals that
@@ -113,6 +114,24 @@ fn a_string_of_no_release_is_not_decided() {
             }
         }
     }
+}
+
+/// spec 014 FR63: a `Nat.add` that goes on for ever, longer by an argument at each step (`(fun x => x x x) (fun x => x x x)`, which has no type),
+/// is refused as stock Lean refuses it, and as soon: what its equations are asked ends by what it copies, too, not only by its steps.
+/// (By their number alone it took seven minutes.)
+#[test]
+fn an_operation_that_grows_for_ever_is_refused_at_once() {
+    let (_, text) = export!("nat-add-without-an-end");
+    let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+    let before = std::time::Instant::now();
+    let r = check_export_nbe(&ex.store, &ex.decls, &CheckOptions::default()).result;
+    let said = r.expect_err("no type");
+    assert_eq!(
+        (said.name.as_str(), said.error.to_string().as_str()),
+        ("Nat.add", "funExpected")
+    );
+    let took = before.elapsed();
+    assert!(took < Duration::from_secs(5), "{took:?}");
 }
 
 /// spec 014 FR63, FR64: Lean's own prelude keeps every native operation (each theorem needs one
