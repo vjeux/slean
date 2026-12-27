@@ -5,16 +5,18 @@
 //! - an odd number: P. Montgomery's ("Modular Multiplication Without Trial Division", 1985), which brings a product back to the
 //!   modulus' length by products alone, from its lowest limb up ([`Odd`]); from [`BY_HALVES`] limbs on by two products, the lower half of one
 //!   and the other modulo `β^w − 1`, `w` being `n` or one more ([`ByHalves`], "Modern Computer Arithmetic", 2.4.2).
-//! - an even number: by its odd part and by its power of two, and then the one number that is like both ([`modulo_even`]);
+//! - a power of two: what's below it of each product, and nothing where the number's own twos are enough ([`modulo_two`]);
+//! - another even number: by its odd part and by its power of two, and then the one number that is like both ([`modulo_even`]);
+//! - any other number where the exponent is 1, 2 or 3: by divisions ([`Plain`]).
 //!
-//! Everything works in room that's taken once. `proofs/PowersModulo.lean` proves that each way gives `b ^ e % m`, whatever the
-//! numbers are.
+//! Everything works in room on the stack, or taken once for a long modulus; the only number made is the result. `proofs/PowersModulo.lean` proves that
+//! each way gives `b ^ e % m`, whatever the numbers are.
 
-use super::div::from_below;
+use super::div::{from_below, in_room, rem_mag_into};
 use super::mul::{add_mul, of_one_length, product_into};
 use super::{
-    add_mag, add_to, bit, bit_length, cmp_mag, div_2by1, divrem_mag, mul_mag, norm, reciprocal,
-    rem_limb, shr_mag, sub_from, sum, trim,
+    add_mag_into, add_to, bit, bit_length, cmp_mag, count_ones, div_2by1, log2_exact, mul_mag_into,
+    norm, reciprocal, rem_limb, shr_mag_into, sub_from, sum,
 };
 use super::{fft, halves};
 use core::cell::RefCell;
@@ -23,33 +25,51 @@ use core::cmp::Ordering::Less;
 /// From this many limbs of an odd modulus on, a product is brought back by halves.
 const BY_HALVES: usize = 96;
 
+/// An exponent of up to this many digits, 1, 2 or 3, takes [`Plain`]: so few products pay for neither Montgomery's form nor an even modulus' odd part.
+const FEW_DIGITS: usize = 2;
+
+/// An exponent with up to this many digits 1 is asked which odd powers of the number it takes, before these are found: 65537 takes the first alone. One
+/// with more takes nearly all of them, and asking it takes a fifth of the time of a power modulo two limbs.
+const FEW_ONES: usize = 6;
+
 /// `b ^ e % m`, for an `m` above 0.
 pub fn pow_mod_mag(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
-    let (b, e, m) = (norm(b), norm(e), norm(m));
-    let mut r = match *m {
-        [m] => vec![modulo_word(b, e, m)],
-        _ if e.is_empty() => vec![1],
-        [low, ..] if low % 2 == 0 => modulo_even(b, e, m),
-        // (where the compiler knows the length, a power takes down to a half of the time; those of nine limbs are P-521's)
-        [_, _] => modulo_odd::<2>(b, e, m),
-        [_, _, _] => modulo_odd::<3>(b, e, m),
-        [_, _, _, _] => modulo_odd::<4>(b, e, m),
-        [_, _, _, _, _] => modulo_odd::<5>(b, e, m),
-        [_, _, _, _, _, _] => modulo_odd::<6>(b, e, m),
-        [_, _, _, _, _, _, _] => modulo_odd::<7>(b, e, m),
-        [_, _, _, _, _, _, _, _] => modulo_odd::<8>(b, e, m),
-        [_, _, _, _, _, _, _, _, _] => modulo_odd::<9>(b, e, m),
-        _ => modulo_odd::<0>(b, e, m),
-    };
-    trim(&mut r);
+    let mut r = vec![0; m.len()];
+    let k = pow_mod_into(b, e, m, &mut r);
+    r.truncate(k);
     r
 }
 
-/// `a % m`, as long as `m`.
-fn rest(a: &[u64], m: &[u64]) -> Vec<u64> {
-    let mut r = divrem_mag(a, m).1;
-    r.resize(m.len(), 0);
-    r
+/// `r = b ^ e % m`, for an `m` above 0 and an `r` at least as long as `m`, all 0: the result's length.
+pub fn pow_mod_into(b: &[u64], e: &[u64], m: &[u64], r: &mut [u64]) -> usize {
+    let m = norm(m);
+    let r = &mut r[..m.len()];
+    ways(norm(b), norm(e), m, r);
+    norm(r).len()
+}
+
+/// [`pow_mod_into`] into an `r` as long as `m` and all 0, for numbers without zeros above.
+fn ways(b: &[u64], e: &[u64], m: &[u64], r: &mut [u64]) {
+    match *m {
+        [m] => r[0] = modulo_word(b, e, m),
+        _ if e.is_empty() => r[0] = 1,
+        _ if log2_exact(m).is_some() => modulo_two(b, e, m, r),
+        _ if bit_length(e) <= FEW_DIGITS => modulo_plain(b, e, m, r),
+        [low, ..] if low % 2 == 0 => modulo_even(b, e, m, r),
+        // (where the compiler knows the length, a power takes down to a half of the time; those of nine limbs are P-521's)
+        [_, _] => modulo_odd::<2>(b, e, m, r),
+        [_, _, _] => modulo_odd::<3>(b, e, m, r),
+        [_, _, _, _] => modulo_odd::<4>(b, e, m, r),
+        [_, _, _, _, _] => modulo_odd::<5>(b, e, m, r),
+        [_, _, _, _, _, _] => modulo_odd::<6>(b, e, m, r),
+        [_, _, _, _, _, _, _] => modulo_odd::<7>(b, e, m, r),
+        [_, _, _, _, _, _, _, _] => modulo_odd::<8>(b, e, m, r),
+        [_, _, _, _, _, _, _, _, _] => modulo_odd::<9>(b, e, m, r),
+        [_, _, _, _, _, _, _, _, _, _] => modulo_odd::<10>(b, e, m, r),
+        [_, _, _, _, _, _, _, _, _, _, _] => modulo_odd::<11>(b, e, m, r),
+        [_, _, _, _, _, _, _, _, _, _, _, _] => modulo_odd::<12>(b, e, m, r),
+        _ => modulo_odd::<0>(b, e, m, r),
+    }
 }
 
 /// [`pow_mod_mag`] modulo a word above 0.
@@ -70,30 +90,86 @@ fn modulo_word(b: &[u64], e: &[u64], m: u64) -> u64 {
     }) >> s
 }
 
-/// [`pow_mod_mag`] for an `e` above 0 and an even `m`: from the power `y` modulo its odd part and the one modulo its power of two,
+/// [`ways`] for an `e` above 0 and an even `m` that's no power of two: from the power `y` modulo its odd part and the one modulo its power of two,
 /// `y + odd·q` for the `q` that makes it that one there.
-fn modulo_even(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
+fn modulo_even(b: &[u64], e: &[u64], m: &[u64], r: &mut [u64]) {
     let zeros = m.iter().take_while(|&&x| x == 0).count();
     let twos = 64 * zeros + m[zeros].trailing_zeros() as usize;
-    let (odd, n) = (shr_mag(m, twos), twos.div_ceil(64));
-    let mut x = b[..b.len().min(n)].to_vec();
-    x.resize(n, 0);
-    let y = pow_mod_mag(b, e, &odd);
-    let mut q = match n {
-        1 => power::<1>(&Twos, &x, e),
-        _ => power::<0>(&Twos, &x, e),
-    };
-    sub_from(&mut q, &y[..y.len().min(n)]);
-    from_below(&mut q, &odd);
-    q[n - 1] &= u64::MAX >> (64 * n - twos);
-    trim(&mut q);
-    add_mag(&y, &mul_mag(&odd, &q))
+    let n = twos.div_ceil(64);
+    // `odd` and `y`, `q`, and `odd·q`
+    in_room(3 * m.len() + 2 * n, |room| {
+        let (odd, room) = room.split_at_mut(m.len());
+        let k = shr_mag_into(m, twos, odd);
+        let (odd, (y, room)) = (&odd[..k], room.split_at_mut(k));
+        let (q, p) = room.split_at_mut(n);
+        ways(b, e, odd, y);
+        modulo_twos(b, e, q);
+        sub_from(q, &y[..y.len().min(n)]);
+        from_below(q, odd);
+        q[n - 1] &= u64::MAX >> (64 * n - twos);
+        let k = mul_mag_into(odd, norm(q), p);
+        add_mag_into(y, &p[..k], r);
+    });
+}
+
+/// [`ways`] for an `e` above 0 and an `m` that's a power of two: what's below it of the power modulo the next power of `β`.
+fn modulo_two(b: &[u64], e: &[u64], m: &[u64], r: &mut [u64]) {
+    let twos = bit_length(m) - 1;
+    let n = twos.div_ceil(64);
+    modulo_twos(b, e, &mut r[..n]);
+    r[n - 1] &= u64::MAX >> (64 * n - twos);
+}
+
+/// `r = b ^ e` modulo `β^n`, for the `n` limbs of `r`, which are all 0, and an `e` above 0.
+fn modulo_twos(b: &[u64], e: &[u64], r: &mut [u64]) {
+    let n = r.len();
+    let b = &b[..b.len().min(n)];
+    let low = b.first().copied().unwrap_or(0);
+    // (`b^e` has `e` times the twos of `b`: none is left below `β^n` from `64·n` on)
+    let twos = u64::from(low.trailing_zeros());
+    if twos > 0 && (e.len() > 1 || e[0].saturating_mul(twos) >= 64 * n as u64) {
+        return;
+    }
+    match n {
+        1 => r[0] = words(low, e),
+        _ => in_room(n, |x| {
+            x[..b.len()].copy_from_slice(b);
+            power::<0>(&Twos, x, e, r);
+        }),
+    }
+}
+
+/// `x ^ e` modulo `β`, a digit of `e` after the other: as [`modulo_word`] modulo `β`, where a product's lower half is what's left.
+fn words(x: u64, e: &[u64]) -> u64 {
+    let digits = (0..bit_length(e)).rev();
+    digits.fold(1, |r, i| {
+        let r = r.wrapping_mul(r);
+        if bit(e, i) { r.wrapping_mul(x) } else { r }
+    })
+}
+
+/// [`ways`] for an `e` of at most [`FEW_DIGITS`] digits, by [`Plain`].
+fn modulo_plain(b: &[u64], e: &[u64], m: &[u64], r: &mut [u64]) {
+    in_room(m.len(), |x| {
+        rem_mag_into(b, m, x);
+        power::<0>(&Plain(m), x, e, r);
+    });
 }
 
 /// Numbers modulo one, of so many limbs, in a form in which they can be multiplied.
 trait Modulo {
     /// `r`, in this form, from the product `t` of two that are in it. `t` is twice as long as `r`, and nobody needs it after.
     fn reduce(&self, r: &mut [u64], t: &mut [u64]);
+}
+
+/// Modulo any number `m` of two limbs or more: a number as itself, below `m`, and a product's remainder by a division.
+struct Plain<'a>(&'a [u64]);
+
+impl Modulo for Plain<'_> {
+    fn reduce(&self, r: &mut [u64], t: &mut [u64]) {
+        r.fill(0);
+        rem_mag_into(norm(t), self.0, r);
+    }
 }
 
 /// Modulo a power of `β`: what is below it.
@@ -221,32 +297,38 @@ impl<const N: usize> Modulo for Odd<'_, N> {
 }
 
 /// [`pow_mod_mag`] for an `e` above 0 and an odd `m` of `N` limbs, or of any length where `N` is 0.
-fn modulo_odd<const N: usize>(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
+fn modulo_odd<const N: usize>(b: &[u64], e: &[u64], m: &[u64], r: &mut [u64]) {
     let n = m.len();
     if N == 0 && n >= BY_HALVES {
         let mut whole = vec![u64::MAX; n];
         from_below(&mut whole, m);
         let room = RefCell::new(vec![0; ByHalves::room(n)]);
-        return montgomery::<N>(&ByHalves { m, whole, room }, b, e, m);
+        return montgomery::<N>(&ByHalves { m, whole, room }, b, e, m, r);
     }
     let mut inverse = [u64::MAX; 4];
     from_below(&mut inverse, m);
-    montgomery::<N>(&Odd::<N> { m, inverse }, b, e, m)
+    montgomery::<N>(&Odd::<N> { m, inverse }, b, e, m, r)
 }
 
 /// [`modulo_odd`] in Montgomery's form `by`: `b` into it, its power, and back.
 #[inline(always)]
-fn montgomery<const N: usize>(by: &impl Modulo, b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
+fn montgomery<const N: usize>(by: &impl Modulo, b: &[u64], e: &[u64], m: &[u64], r: &mut [u64]) {
     let n = m.len();
-    let mut r = power::<N>(by, &rest(&[&vec![0; n], b].concat(), m), e);
-    let mut t = r.clone();
-    t.resize(2 * n, 0);
-    by.reduce(&mut r, &mut t);
+    in_room(4 * n + b.len(), |room| {
+        let (x, room) = room.split_at_mut(n);
+        let (u, t) = room.split_at_mut(n + b.len());
+        // `b·β^n % m`: `b` above `n` limbs 0
+        u[n..].copy_from_slice(b);
+        rem_mag_into(u, m, x);
+        power::<N>(by, x, e, r);
+        // `r/β^n`: from `r` above `n` limbs 0
+        t[..n].copy_from_slice(r);
+        by.reduce(r, t);
+    });
     // (it's `m` at most)
-    if cmp_mag(norm(&r), m) != Less {
-        sub_from(&mut r, m);
+    if cmp_mag(norm(r), m) != Less {
+        sub_from(r, m);
     }
-    r
 }
 
 /// How many digits of an exponent of so many are taken at once: with one more, the powers that it needs take more time than it
@@ -256,52 +338,89 @@ fn width(digits: usize) -> usize {
     1 + more.iter().filter(|&&n| digits > n).count()
 }
 
-/// `x ^ e`, for an `e` above 0, in the form that `x` is in. `N` is `x`'s length, or 0.
+/// How many digits of `e` below its `i`-th a round of [`power`] takes, and what they are: a digit 0 alone, or from a 1 on up to `width`
+/// digits, to the last 1 among them.
+#[inline(always)]
+fn next(e: &[u64], i: usize, width: usize) -> (usize, usize) {
+    let (mut digits, mut taken, mut k) = (0, 1, 0);
+    let reach = if bit(e, i - 1) { width.min(i) } else { 1 };
+    for j in 1..=reach {
+        digits = 2 * digits + usize::from(bit(e, i - j));
+        if digits % 2 == 1 {
+            (taken, k) = (j, digits);
+        }
+    }
+    (taken, k)
+}
+
+/// `r = x ^ e`, for an `e` above 0, in the form that `x` is in. `N` is `x`'s length, or 0.
 ///
 /// From the top of `e` on, a digit 0 is a square; from a digit 1 on up to [`width`] digits are taken at once, to the last 1 among them:
-/// as many squares, and one product by that odd power of `x`.
+/// as many squares, and one product by that odd power of `x`. Of the odd powers only those up to the largest that a round takes are found where `e` has few
+/// digits 1 ([`FEW_ONES`]), and else all that have room in as many digits.
 #[inline(always)]
-fn power<const N: usize>(by: &impl Modulo, x: &[u64], e: &[u64]) -> Vec<u64> {
+fn power<const N: usize>(by: &impl Modulo, x: &[u64], e: &[u64], r: &mut [u64]) {
     let n = if N > 0 { N } else { x.len() };
-    let mut t = vec![0; 2 * n];
-    let mut i = bit_length(e);
+    let i = bit_length(e);
     let width = width(i);
-    // `x`, `x^3`, `x^5` and so on
-    let mut odd = vec![0; n << (width - 1)];
+    let most = match count_ones(e) <= FEW_ONES {
+        true => {
+            let (mut most, mut j) = (0, i);
+            while j > 0 {
+                let (taken, k) = next(e, j, width);
+                (most, j) = (most.max(k / 2), j - taken);
+            }
+            most
+        }
+        false => (1 << (width - 1)) - 1,
+    };
+    in_room(n * (most + 4), |room| {
+        power_in::<N>(by, x, e, r, room, i, width, most)
+    })
+}
+
+/// [`power`] in `room`: for a product, `x`, `x^3`, `x^5` and so on to the `most`-th, and `x^2`.
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+fn power_in<const N: usize>(
+    by: &impl Modulo,
+    x: &[u64],
+    e: &[u64],
+    r: &mut [u64],
+    room: &mut [u64],
+    mut i: usize,
+    width: usize,
+    most: usize,
+) {
+    let n = if N > 0 { N } else { x.len() };
+    let (t, room) = room.split_at_mut(2 * n);
+    let (two, odd) = room.split_at_mut(n);
     odd[..n].copy_from_slice(x);
-    if width > 1 {
-        let mut two = x.to_vec();
-        square::<N>(by, &mut two, 1, &mut t);
-        for k in 1..1 << (width - 1) {
+    if most > 0 {
+        two.copy_from_slice(x);
+        square::<N>(by, two, 1, t);
+        for k in 1..=most {
             let (before, next) = odd.split_at_mut(k * n);
             next[..n].copy_from_slice(&before[(k - 1) * n..]);
-            times::<N>(by, &mut next[..n], &two, &mut t);
+            times::<N>(by, &mut next[..n], two, t);
         }
     }
     // (none for `x^0`: the first digits aren't 0)
-    let mut r: Option<Vec<u64>> = None;
+    let mut started = false;
     while i > 0 {
-        let (mut digits, mut taken, mut k) = (0, 1, 0);
-        let reach = if bit(e, i - 1) { width.min(i) } else { 1 };
-        for j in 1..=reach {
-            digits = 2 * digits + usize::from(bit(e, i - j));
-            if digits % 2 == 1 {
-                (taken, k) = (j, digits);
-            }
-        }
+        let (taken, k) = next(e, i, width);
         i -= taken;
         let factor = &odd[k / 2 * n..][..n];
-        match &mut r {
-            None => r = Some(factor.to_vec()),
-            Some(r) => {
-                square::<N>(by, r, taken, &mut t);
-                if k > 0 {
-                    times::<N>(by, r, factor, &mut t);
-                }
+        if !started {
+            r[..n].copy_from_slice(factor);
+            started = true;
+        } else {
+            square::<N>(by, r, taken, t);
+            if k > 0 {
+                times::<N>(by, r, factor, t);
             }
         }
     }
-    r.unwrap_or_default()
 }
 
 /// `r = r^(2^n)`.
@@ -333,7 +452,7 @@ fn product<const N: usize>(t: &mut [u64], a: &[u64], b: &[u64]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mag::{shl_mag, sub_mag};
+    use crate::mag::{add_mag, divrem_mag, mul_mag, shl_mag, shr_mag, sub_mag};
     use crate::random::Random;
 
     /// `b ^ e % m` as it's defined: a digit of `e` after the other, a product and its rest for each.
@@ -359,6 +478,35 @@ mod tests {
 
     /// The moduli of `n` limbs, one of each kind: any odd one and an even one, one with a long power of two in it, a power of
     /// two and its neighbours.
+    /// spec 010 FR2: a power that's a multiple of an odd modulus is 0, though the number itself isn't one: from Montgomery's form the modulus itself comes
+    /// back then, and is taken off.
+    #[test]
+    fn a_power_that_is_a_multiple_of_an_odd_modulus_is_zero() {
+        let three = |k: usize| (0..k).fold(vec![1], |p, _| mul_mag(&p, &[3]));
+        for k in [60, 90, 200, 400, 1000, 4000, 8000] {
+            let m = three(k);
+            for (j, e) in [
+                (k - 1, 5),
+                (k / 2 + 1, 5),
+                (k / 17 + 1, 17),
+                (k / 3 + 1, 65537),
+            ] {
+                assert_eq!(
+                    pow_mod_mag(&three(j), &[e], &m),
+                    [0; 0],
+                    "3^{j} ^ {e} % 3^{k}"
+                );
+            }
+            // (and one digit less of the exponent isn't enough)
+            let (b, e) = (three(k / 5), 4);
+            assert_eq!(
+                pow_mod_mag(&b, &[e], &m),
+                by_definition(&b, &[e], &m),
+                "{k}"
+            );
+        }
+    }
+
     fn moduli(rng: &mut Random, n: usize) -> Vec<Vec<u64>> {
         let mut odd = some_mag(rng, n);
         odd[0] |= 1;
@@ -443,13 +591,34 @@ mod tests {
                 if m.is_empty() {
                     continue;
                 }
-                for digits in [0, 1, 2, 7, 8, 25, 26, 81, 82, 241, 242, 673, 674] {
+                // (and exponents of a few digits 1, whose powers take no odd ones but `b` itself: 65537 among them)
+                let sparse = [
+                    vec![3],
+                    vec![65537],
+                    vec![1 << 63],
+                    vec![1, 1],
+                    vec![1, 0, 1 << 40],
+                ];
+                for (i, digits) in [0, 1, 2, 3, 4, 7, 8, 25, 26, 81, 82, 241, 242, 673, 674]
+                    .into_iter()
+                    .enumerate()
+                {
                     if digits > 26 && n > 17 {
                         break;
                     }
-                    let e = shr_mag(&some_mag(&mut rng, 11), 11 * 64 - digits);
+                    let e = match sparse.get(i) {
+                        Some(e) if rng.below(2) == 0 => e.clone(),
+                        _ => shr_mag(&some_mag(&mut rng, 11), 11 * 64 - digits),
+                    };
                     let length = 1 + rng.below(2 * n);
                     let b = some_mag(&mut rng, length);
+                    // (one of three with twos of its own, up to some more than a limb of them, about as many as make the power 0 below `β^n` among them)
+                    let twos = match rng.below(6) {
+                        0 => rng.below(70),
+                        1 => (64 * n).div_ceil(digits.max(1)) + rng.below(3),
+                        _ => 0,
+                    };
+                    let b = shl_mag(&b, twos);
                     let (got, right) = (pow_mod_mag(&b, &e, m), by_definition(&b, &e, m));
                     assert!(got == right, "{b:x?} ^ {e:x?} % {m:x?}");
                 }
