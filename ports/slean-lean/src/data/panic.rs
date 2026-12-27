@@ -128,6 +128,14 @@ pub fn slice_elem<T: Value>(xs: &[T], i: impl Into<Cut>, default: impl FnOnce() 
     i.into().of(xs).cloned().unwrap_or_else(none)
 }
 
+/// `xs[i]!` of a persistent array of terms, such as a solver's variables.
+pub fn persistent_expr(
+    xs: &lean_types::lean::data::persistent_array::PersistentArray<lean_types::lean::expr::Expr>,
+    i: &Nat,
+) -> lean_types::lean::expr::Expr {
+    persistent_elem(xs, i, crate::data::vocab::expr_consts::inst_inhabited_expr)
+}
+
 /// `xs.back!`.
 pub fn back<T: Clone>(xs: &[T], default: impl FnOnce() -> T) -> T {
     elem(xs, xs.len().wrapping_sub(1), default)

@@ -9,7 +9,6 @@
 //! export!.
 
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
-use crate::data::panic::persistent_elem;
 use crate::grind::handles::{Res, throw_error};
 use crate::m;
 use lean_obj::{Int, Nat, Value};
@@ -93,11 +92,7 @@ pub fn mk_var(m: &mut LinearM<'_>, e: Expr, mark: bool) -> Res<Nat> {
 /// `vars[x]!` of the structure.
 fn var_of(s: &Struct, x: &Nat) -> Expr {
     let vars = PersistentArray::<Expr>::cast_ref(s.vars());
-    persistent_elem(
-        vars,
-        x,
-        crate::data::vocab::expr_consts::inst_inhabited_expr,
-    )
+    crate::data::panic::persistent_expr(vars, x)
 }
 
 /// `Poly.denoteExpr.denoteTerm k x`.

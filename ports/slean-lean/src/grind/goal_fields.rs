@@ -16,6 +16,7 @@
 //! What Lean's code puts in a field and a run of `grind` doesn't (a term in `exprs` that has no node)
 //! stays there: [`fill`] only adds, changes and removes entries of its own.
 
+use crate::grind::ac::store;
 use crate::grind::egraph_store::{Apps, EGraphSlot, HeadIndexKey, root_with, store_in, with_store};
 use crate::grind::goal_types::{GoalStateMut, em_field, gs_field};
 use crate::grind::internalize::HeadIndexOps;
@@ -126,6 +127,27 @@ fn edit(goal: Goal, f: impl FnOnce(GoalState) -> GoalState) -> Goal {
     Goal::from_obj(change(goal.into_obj(), 0, state))
 }
 
+/// The AC solver's state in `gs`, if that has one, and where it stands there.
+fn ac_state(gs: &GoalState) -> Option<(usize, &Obj)> {
+    let states = gs.sstates();
+    let id = super::ac::util::ext_id().min(states.len());
+    states.get(id).map(|s| (id, s))
+}
+
+/// `gs` with its AC solver's state changed by `f`, if that has one for it.
+fn with_ac(gs: GoalState, f: impl FnOnce(&Obj) -> Option<Obj>) -> GoalState {
+    let Some((id, state)) = ac_state(&gs).and_then(|(id, s)| Some((id, f(s)?))) else {
+        return gs;
+    };
+    let mut gs = GoalStateMut::of(gs.into_obj());
+    gs.modify_field(
+        gs_field::SSTATES,
+        |s| s.sstates().as_obj(),
+        |a| LArray::<Obj>::from_obj(a).set(id, state).into_obj(),
+    );
+    GoalState::from_obj(gs.into_obj())
+}
+
 /// `goal` with every Lean field as Lean's `grind` would have it.
 pub(crate) fn fill(goal: Goal) -> Goal {
     match is_filled(goal.to_goal_state()) {
@@ -134,13 +156,18 @@ pub(crate) fn fill(goal: Goal) -> Goal {
     }
 }
 
-/// Whether the store of `gs`, if it has one, has nothing that its Lean fields haven't.
+/// Whether the store of `gs`, if it has one, has nothing that its Lean fields haven't, nor the AC
+/// solver's.
 fn is_filled(gs: &GoalState) -> bool {
     store_in(gs.enode_map()).is_none_or(|s| !s.is_behind())
+        && ac_state(gs).is_none_or(|(_, s)| !store::is_behind(s))
 }
 
 /// [`fill`] for a goal's state.
 fn fill_state(gs: GoalState) -> GoalState {
+    let gs = with_ac(gs, |s| {
+        store::is_behind(s).then(|| store::fill(s.clone()))
+    });
     if is_filled(&gs) {
         return gs;
     }
@@ -162,10 +189,12 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     }
 }
 
-/// Whether `gs` can stay as it is: its store says what its Lean fields do, and nobody asks for a check
-/// of that.
+/// Whether `gs` can stay as it is: its store and the AC solver's say what its Lean fields do, and nobody
+/// asks for a check of that.
 fn is_taken_up(gs: &GoalState) -> bool {
-    !states::crosses_always() && store_in(gs.enode_map()).is_some_and(|s| s.holds(gs))
+    !states::crosses_always()
+        && store_in(gs.enode_map()).is_some_and(|s| s.holds(gs))
+        && ac_state(gs).is_none_or(|(_, s)| store::take_up(s, false).is_none())
 }
 
 /// [`take_up`] for a goal's state, such as one of the case splits the goal is in.
@@ -173,13 +202,15 @@ pub(crate) fn take_up_state(gs: GoalState) -> GoalState {
     if is_taken_up(&gs) {
         return gs;
     }
-    let gs = if states::crosses_always() {
-        fill_state(gs)
-    } else {
-        gs
-    };
+    let check = states::crosses_always();
+    let gs = if check { fill_state(gs) } else { gs };
+    let gs = with_ac(gs, |s| store::take_up(s, check));
+    let kept = store_in(gs.enode_map()).filter(|s| s.holds(&gs));
+    if kept.is_some() && !check {
+        return gs;
+    }
     let made = EGraphSlot::of_fields(&gs);
-    if let Some(kept) = store_in(gs.enode_map()).filter(|s| s.holds(&gs)) {
+    if let Some(kept) = kept {
         super::goal_check::assert_same(kept, &made);
     }
     let map = root_with(entries_of(gs.enode_map()).clone(), made);

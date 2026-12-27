@@ -12,7 +12,6 @@
 //! Safe code over the `LinearProofM` handle and lean-types views; entries from export!.
 
 use crate::data::panic::option_expr;
-use crate::data::panic::persistent_elem;
 use crate::grind::arith::linear::linear_m as lm;
 use crate::grind::handles::Res;
 
@@ -1385,7 +1384,7 @@ pub(crate) fn vars_at(
     all: &lean_types::lean::data::persistent_array::PersistentArray<Expr>,
     xs: &lean_obj::LArray<Nat>,
 ) -> lean_obj::LArray<Expr> {
-    let var = |x| persistent_elem(all, x, crate::data::vocab::expr_consts::inst_inhabited_expr);
+    let var = |x| crate::data::panic::persistent_expr(all, x);
     lean_obj::LArray::from_vec(xs.iter().map(var).collect())
 }
 

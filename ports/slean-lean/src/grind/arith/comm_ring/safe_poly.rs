@@ -163,11 +163,7 @@ fn ring_var(m: &mut RingM<'_>, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
         &st,
     ))
     .clone();
-    Ok(crate::data::panic::persistent_elem(
-        &vars,
-        x,
-        crate::data::vocab::expr_consts::inst_inhabited_expr,
-    ))
+    Ok(crate::data::panic::persistent_expr(&vars, x))
 }
 
 /// `Mon.findInvNumeralVar? m`: a variable of `m` that is the inverse of a numeral.
