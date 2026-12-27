@@ -436,7 +436,7 @@ fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
 
 fn sleep_core(ctx: &Ctx, s: &mut State) {
     // spec 010 FR18: as in `sleep_until_done_core`
-    slean_rt::alloc::collect_if_due();
+    slean_rt::alloc::collect_if_due(std::time::Instant::now());
     let sleep = rest_of_period(ctx, s);
     if sleep > 0 {
         let _ =
@@ -488,7 +488,7 @@ fn all_done(
 fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
     // spec 010 FR18: this thread waits out the whole build here: what its heap no longer uses (the
     // lakefile's import left free pages) goes back, as an idle worker's does
-    slean_rt::alloc::collect_if_due();
+    slean_rt::alloc::collect_if_due(std::time::Instant::now());
     let queue = || LArray::from_obj(st_ref_get_c(ctx.jobs));
     sleep_until(rest_of_period(ctx, s), || {
         all_done(unfinished, queue, all_finished)

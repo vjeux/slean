@@ -18,6 +18,7 @@ use crate::lean::*;
 use core::cell::Cell;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::time::Instant;
 
 const SEG_SHIFT: usize = 22;
 const SEG_SIZE: usize = 1 << SEG_SHIFT;
@@ -307,10 +308,14 @@ pub fn purge_delay_ms() -> u32 {
 
 /// Milliseconds of a monotonic clock since the first call (wrapping), for the purge delay.
 fn now_ms() -> u32 {
-    static BASE: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    BASE.get_or_init(std::time::Instant::now)
-        .elapsed()
-        .as_millis() as u32
+    ms_at(Instant::now())
+}
+
+/// [`now_ms`] at the time `now`.
+fn ms_at(now: Instant) -> u32 {
+    static BASE: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    let base = *BASE.get_or_init(|| now);
+    now.saturating_duration_since(base).as_millis() as u32
 }
 
 /// How many milliseconds before `now` something came at `since` ([`now_ms`]): none for what came later, which a sweep that
@@ -1870,17 +1875,17 @@ const SWEEP_EVERY_MS: u32 = 500;
 /// resident for the whole build of Mathlib's modules), and the threads that elaborate and check a
 /// build's modules their peaks' free pages (Mathlib cold, 16 threads: 19.1 GiB on average, 16.1 GiB
 /// with it and the single free pages of [`Purge::Old`]).
-pub fn collect_if_due() {
-    if collect_is_due() {
+pub fn collect_if_due(now: Instant) {
+    if collect_is_due(now) {
         sweep_own(Purge::Old);
     }
 }
 
 /// Whether [`collect_if_due`] would sweep now.
-pub fn collect_is_due() -> bool {
+fn collect_is_due(now: Instant) -> bool {
     let heap = TLS.with(|t| t.heap.get());
     // SAFETY: I3: the calling thread's own live heap, which only it sweeps (I2).
-    heap != empty_heap() && age(unsafe { (*heap).swept_at }, now_ms()) >= SWEEP_EVERY_MS
+    heap != empty_heap() && age(unsafe { (*heap).swept_at }, ms_at(now)) >= SWEEP_EVERY_MS
 }
 
 /// spec 010 FR19: gives the free memory of the C library's heap back to the system: glibc's
@@ -2239,7 +2244,7 @@ pub fn after_declaration() {
     unsafe {
         let grown = core::mem::take(&mut (*heap).grown_since_declaration);
         if grown < burst_segments() {
-            collect_if_due();
+            collect_if_due(Instant::now());
             return;
         }
         sweep_heap(heap, Purge::Old);

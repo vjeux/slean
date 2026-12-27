@@ -26,21 +26,23 @@ A reference count is 0 exactly when nobody holds a reference: that's taken as gi
 
 | code | step |
 |---|---|
-| `task_spawn_core`, `alloc_task` | `spawn` |
+| `alloc_task`, from `lean_task_spawn_core` | `spawn` |
 | `task_map_core_raw`, `task_bind_core_raw` | `spawnOn` |
-| `task_pure`, `alloc_task_value` | `pure` |
+| `alloc_task_value`, from `lean_task_pure` | `pure` |
 | `io_promise_new_raw` | `promiseNew` |
 | `lean_inc_ref`, `lean_dec_ref` of a task, `io_promise_result_opt` | `dup`, `ask`, `drop` |
 | `add_dep`, where `t1` has no value; where it has one | `link`; `linkLate` |
-| the same from `run_task`, with the rest of a `bind` | `linkNested`; `linkNestedLate` |
-| `hand_on`: alive; dead; abandoned | `handOn`; `handOnDead`; `handOnAbandoned` |
-| `start`, which may keep it for the end of the worker's own task (`KEPT`, FR96), `take`, `leave_over`, `run_beside_the_loop` | none: the task is `ready` |
-| `run_task`: takes the closure; finds it dead; `free_dead` after its lock is given back | `run`; `runDead`; `freeRan` |
+| the same from `run_one`, with the rest of a `bind` | `linkNested`; `linkNestedLate` |
+| `starts`, `ready_of`, the line, `places`, `queue`, `leave_over`: it's on its way to a queue, or in one | `handOn` |
+| `begin`, for `settles_next` and `run_task`: takes the closure, dead by now or not; the task may stand in the row then (`State::decided`) | `run` |
+| `step`: takes the closure of a `sync` one, with `BEGINS` in its place; `has_begun` | `begin`; `hasBegun` |
+| `does`, where the system refuses the thread of `run_beside_the_loop` | `givesBack` |
+| `never_runs`, where the closure is gone, or the session is stuck: dead; abandoned | `neverRuns`; `neverRunsAbandoned` |
 | `take_value` (`task_map_fn`, `task_bind_fn1`, `task_bind_fn2`) | `consume` |
-| `run_task`: what `m_keep_alive` held | `letGo` |
-| `run_task` with a value: `resolve_core`; dead | `finish`; `finishDead` |
-| `run_task` with a continuation (`BIND_CONT`): kept; dead | `bindOn`; `finishDead` |
-| `resolve` (`io_promise_resolve`, `deactivate_promise`) | `resolvePromise` |
+| `run_one`: what `m_keep_alive` held | `letGo` |
+| `step` with a value: `ends_with`, `ends_first`; dead | `finish`; `finishDead`, `freeRan` |
+| `run_one` with a continuation (`BIND_CONT`): kept; dead | `bindOn`; `finishDead`, `freeRan` |
+| `resolve` (`io_promise_resolve`, `deactivate_promise`), by `step` | `resolvePromise` |
 | `deactivate_promise`: its reference to the task | `promiseGone` |
 | the last `lean_dec_ref`: `deactivate_task` begins | `dies` |
 | `deactivate_task`, where there is a value | `dieDone` |
@@ -49,8 +51,47 @@ A reference count is 0 exactly when nobody holds a reference: that's taken as gi
 | `deactivate_task_core`: each dependent; an `ABANDONED` one | `bury`; `buryAbandoned` |
 | `abandon_tasks`, never while a task of the session's is being made: the session has ended, none of its tasks is at work, and its own thread is done (`Session::all_over`, `end_without_its_thread`) | `abandon` |
 
+A closure is taken without the task's lock where the task is in no list (`begin`): it's one atomic exchange, as is its death's, so one of the two has
+it. That's why `run` and `begin` ask for the closure and not whether the task lives.
+From then until it's run the closure lies in the task's `m_next_dep` (`Begun`), which nobody else reads: the task is in no list, and its death
+takes only what `m_closure` holds.
+
 Not here: the order of the queues and the number of threads (spec 010 FR37, FR47, FR58), a session that is stuck, whose
 tasks stay where they are for good (spec 044 FR10), a process without a task manager, and whether everything ends.
+
+The functions that this is about, as they were when it was last read against them (spec 003 FR35):
+
+| here | in the code | as read |
+|---|---|---|
+| `spawn` | `engines/slean-rt-core/src/task.rs` `alloc_task` | `509dc69e` |
+| `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_map_core_raw` | `7b139cc7` |
+| `spawnOn` | `engines/slean-rt-core/src/task.rs` `task_bind_core_raw` | `9063083e` |
+| `pure` | `engines/slean-rt-core/src/task.rs` `alloc_task_value` | `4b585238` |
+| `promiseNew` | `engines/slean-rt-core/src/task.rs` `io_promise_new_raw` | `88130e09` |
+| `link`, `linkLate`, `linkNested`, `linkNestedLate` | `engines/slean-rt-core/src/task.rs` `TaskManager::add_dep` | `7b18338d` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::starts` | `c8f95607` |
+| `handOn`: a list becomes one of those that can run | `engines/slean-rt-core/src/task.rs` `TaskManager::ready_of` | `b26d8360` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::places` | `3b3944e0` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::queue` | `bce6fcf4` |
+| `handOn` | `engines/slean-rt-core/src/task.rs` `TaskManager::leave_over` | `81432186` |
+| `run` | `engines/slean-rt-core/src/task.rs` `TaskManager::begin` | `088f435c` |
+| `run`: for a worker | `engines/slean-rt-core/src/task.rs` `TaskManager::settles_next` | `1bf9a7f4` |
+| `begin`, `finish`, `finishDead`, `freeRan`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::step` | `2637a7f1` |
+| `hasBegun` | `engines/slean-rt-core/src/task.rs` `TaskManager::has_begun` | `1f7bf71f` |
+| `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_with` | `b70f0add` |
+| `finish`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::ends_first` | `c584efe3` |
+| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::does` | `b1b37b7b` |
+| `givesBack` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_beside_the_loop` | `c4f9eea6` |
+| `neverRuns`, `neverRunsAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::never_runs` | `e58be8cd` |
+| `consume` | `engines/slean-rt-core/src/task.rs` `take_value` | `dc62fcfc` |
+| `letGo`, `bindOn`, `finishDead`, `freeRan` | `engines/slean-rt-core/src/task.rs` `TaskManager::run_one` | `26a7782a` |
+| `resolvePromise` | `engines/slean-rt-core/src/task.rs` `TaskManager::resolve` | `6cf6b807` |
+| `promiseGone`, `resolvePromise` | `engines/slean-rt-core/src/task.rs` `deactivate_promise` | `413dea67` |
+| `dies`, `dieDone` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task` | `870f791a` |
+| `dieDead`, `dieUnlinked`, `bury`, `buryAbandoned` | `engines/slean-rt-core/src/task.rs` `TaskManager::deactivate_task_core` | `de7ff564` |
+| `abandon`, `release` | `engines/slean-rt-core/src/task.rs` `abandon_tasks` | `d20cc9a5` |
+| `freed` | `engines/slean-rt-core/src/task.rs` `free_dead` | `fbdde803` |
+| `freed` | `engines/slean-rt-core/src/task.rs` `free_task` | `e425ee97` |
 -/
 
 namespace TaskOwnership
@@ -65,15 +106,15 @@ inductive Place where
   | none
   /-- `map` or `bind` made it and is in `add_dep(p, t)`; the reference that it returns is still its own. -/
   | creating (p : Id)
-  /-- Some thread is about to `hand_on` it: new, or out of the list of a task that ended. -/
+  /-- Some thread has it, and is about to queue it or to begin it: new, or out of the list of a task that ended; or it stands in the line. -/
   | hand
-  /-- It is in a queue, a worker keeps it to queue it at once (`KEPT`), or a thread is about to `run_task` it. -/
+  /-- It is in a queue, or a thread is about to `run_task` it. -/
   | ready
-  /-- Its closure runs. -/
+  /-- Its closure runs, or is with the one who has it for whoever is to run it. -/
   | runs
-  /-- `run_task` found it dead, gave its lock back and is about to free it. -/
+  /-- The thread that ran it found it dead, and is about to free it. -/
   | ran
-  /-- `run_task` put the rest of a `bind` into it and is in `add_dep(n, t)`, with a reference to `n` of its own. -/
+  /-- `run_one` put the rest of a `bind` into it and is in `add_dep(n, t)`, with a reference to `n` of its own. -/
   | binds (n : Id)
   /-- It is in the list of the unfinished task `p`. -/
   | list (p : Id)
@@ -90,10 +131,11 @@ inductive Mark where
   | alive | dead | abandoned | unlinked
   deriving DecidableEq
 
-/-- Where the closure that was made with a task, or its continuation, is: in the imp, run by `run_task`, or taken out by
-the thread that is about to release it. -/
+/-- Where the closure that was made with a task, or its continuation, is: in the imp; taken out by the thread that runs it (or that has it for the
+worker that's to run it), and while the end that has set it free isn't stored yet, with `BEGINS` in its place; or taken out by the thread that is
+about to release it. -/
 inductive Code where
-  | none | imp | run | loose
+  | none | imp | begins | run | loose
   deriving DecidableEq
 
 structure Task where
@@ -138,14 +180,14 @@ def less (s : State) (p : Id) : State := fun i => { s i with users := (s i).user
 
 /-- What the code does, and for the controls two mistakes that it doesn't make. -/
 structure Mode where
-  /-- `run_task` holds a reference to the nested task while it is in `add_dep` (spec 010 FR54). -/
+  /-- `run_one` holds a reference to the nested task while it is in `add_dep` (spec 010 FR54). -/
   holdsNested : Bool := true
   /-- `deactivate_task_core` leaves a dead task to the list or the queue that has it. -/
   leavesTheDead : Bool := true
 
 def code : Mode := {}
 
-/-- After `add_dep(n, t)`, `run_task`'s own reference to the nested task `n` is one like any other. -/
+/-- After `add_dep(n, t)`, `run_one`'s own reference to the nested task `n` is one like any other. -/
 def kept (m : Mode) (s : State) (n : Id) : State := if m.holdsNested then more s n else s
 
 theorem kept_code (s : State) (n : Id) : kept code s n = more s n := rfl
@@ -174,21 +216,25 @@ inductive Step (m : Mode) : State → State → Prop where
       Step m s (set s t { s t with place := .list p })
   | linkLate (t p : Id) {s} (h : (s t).place = .creating p) (hv : (s p).value = true) :
       Step m s (set s t { s t with place := .hand })
-  /-- The same for the rest of a `bind`: the reference to `n` that `run_task` holds is dropped after `add_dep`. -/
+  /-- The same for the rest of a `bind`: the reference to `n` that `run_one` holds is dropped after `add_dep`. -/
   | linkNested (t n : Id) {s} (h : (s t).place = .binds n) (hv : (s n).value = false) :
       Step m s (set (kept m s n) t { kept m s n t with place := .list n })
   | linkNestedLate (t n : Id) {s} (h : (s t).place = .binds n) (hv : (s n).value = true) :
       Step m s (set (kept m s n) t { kept m s n t with place := .hand })
-  | handOn (t : Id) {s} (h : (s t).place = .hand) (hm : (s t).mark = .alive) :
-      Step m s (set s t { s t with place := .ready })
-  | handOnAbandoned (t : Id) {s} (h : (s t).place = .hand) (hm : (s t).mark = .abandoned) :
-      Step m s (set s t { s t with place := .over, mark := .unlinked })
-  | handOnDead (t : Id) {s} (h : (s t).place = .hand) (hm : (s t).mark ≠ .alive) (hm' : (s t).mark ≠ .abandoned) :
-      Step m s (set s t { s t with place := .over, freed := (s t).freed + 1 })
-  | run (t : Id) {s} (h : (s t).place = .ready) (hm : (s t).mark = .alive) :
+  /-- Whether it lives isn't asked: whoever takes the closure first decides whether it runs, the one that begins it or its death. -/
+  | handOn (t : Id) {s} (h : (s t).place = .hand) : Step m s (set s t { s t with place := .ready })
+  | run (t : Id) {s} (h : (s t).place = .ready) (hc : (s t).code = .imp) :
       Step m s (set s t { s t with place := .runs, code := .run })
-  | runDead (t : Id) {s} (h : (s t).place = .ready) (hm : (s t).mark ≠ .alive) :
-      Step m s (set s t { s t with place := .ran })
+  /-- The same for a `sync` one, before the value is stored that sets it free (spec 010 FR107), and what follows when that's stored. -/
+  | begin (t : Id) {s} (h : (s t).place = .hand) (hc : (s t).code = .imp) :
+      Step m s (set s t { s t with place := .runs, code := .begins })
+  | hasBegun (t : Id) {s} (h : (s t).code = .begins) : Step m s (set s t { s t with code := .run })
+  /-- The system refuses the thread that was to run it (spec 010 FR91): it goes to the queue, with its closure, dead by now or not. -/
+  | givesBack (t : Id) {s} (h : (s t).code = .run) : Step m s (set s t { s t with place := .hand, code := .imp })
+  | neverRuns (t : Id) {s} (h : (s t).place = .hand ∨ (s t).place = .ready) (hc : (s t).code ≠ .imp) (hm : (s t).mark = .dead) :
+      Step m s (set s t { s t with place := .over, freed := (s t).freed + 1 })
+  | neverRunsAbandoned (t : Id) {s} (h : (s t).place = .hand ∨ (s t).place = .ready) (hm : (s t).mark = .abandoned) :
+      Step m s (set s t { s t with place := .over, mark := .unlinked })
   | freeRan (t : Id) {s} (h : (s t).place = .ran) :
       Step m s (set s t { s t with place := .over, freed := (s t).freed + 1 })
   /-- The closure that runs has the reference to `p` now, reads `p`'s value and drops it when it likes. -/
@@ -218,7 +264,7 @@ inductive Step (m : Mode) : State → State → Prop where
       Step m s (leave s t
         { s t with
           dying := false, mark := .dead
-          code := if (s t).code = .imp then .loose else (s t).code
+          code := if (s t).code = .imp then .loose else if (s t).code = .begins then .run else (s t).code
           freed := if m.leavesTheDead then (s t).freed else (s t).freed + 1 } .buried)
   | dieUnlinked (t : Id) {s} (h : (s t).dying = true) (hv : (s t).value = false) (hm : (s t).mark = .unlinked) :
       Step m s (leave s t { s t with dying := false, mark := .dead, freed := (s t).freed + 1 } .buried)
@@ -256,14 +302,14 @@ structure Own (x : Task) : Prop where
   gone : x.gone = true → x.dying = false → x.freed = 0 → x.mark = .dead ∧ x.place ≠ .over
   over : x.place = .over → x.value = false → x.freed = 0 → x.mark = .unlinked
   unlinked : x.mark = .unlinked → x.place = .over ∧ x.value = false ∧ x.freed = 0
-  abandoned : x.mark = .abandoned → x.place = .hand ∨ x.place = .buried ∨ ∃ p, x.place = .list p
+  abandoned : x.mark = .abandoned → x.place = .hand ∨ x.place = .ready ∨ x.place = .buried ∨ ∃ p, x.place = .list p
   unheld : x.gone = true → x.users = 0 ∧ x.self = false ∧ x.promised = false ∧ ∀ p, x.place ≠ .creating p
-  imp : x.code = .imp → x.mark = .alive ∧
+  imp : x.code = .imp → (x.mark = .alive ∨ x.mark = .dead ∧ (x.place = .hand ∨ x.place = .ready)) ∧
     (x.place = .hand ∨ x.place = .ready ∨ (∃ p, x.place = .creating p) ∨ (∃ p, x.place = .binds p) ∨ ∃ p, x.place = .list p)
-  run : x.code = .run → x.place = .runs
+  run : x.code = .run ∨ x.code = .begins → x.place = .runs
   hand : x.place = .hand → x.mark = .alive → x.code = .imp
   ready : x.place = .ready → x.mark = .alive → x.code = .imp
-  runs : x.place = .runs → x.code = .run
+  runs : x.place = .runs → x.code = .run ∨ x.code = .begins
   ran : x.place = .ran → x.mark = .dead
   holds : x.holds ≠ none → x.code ≠ .none
   creating : ∀ p, x.place = .creating p → x.holds = some p ∧ x.code = .imp
@@ -283,7 +329,7 @@ structure Inv (s : State) : Prop where
   /-- A list is that of a task that's there, unfinished and not dead. -/
   list : ∀ c p, (s c).place = .list p → (s p).value = false ∧ (s p).mark ≠ .dead ∧ (s p).freed = 0 ∧ (s p).place ≠ .none
   /-- What can run waits for nothing any more. -/
-  waited : ∀ c p, (s c).holds = some p → (s c).code = .imp ∨ (s c).code = .run →
+  waited : ∀ c p, (s c).holds = some p → (s c).code = .imp ∨ (s c).code = .run ∨ (s c).code = .begins →
     (s c).place = .hand ∨ (s c).place = .ready ∨ (s c).place = .runs → (s p).value = true
 
 theorem inv_init : Inv State.init := by
@@ -364,25 +410,30 @@ theorem Own.by_linkNestedLate {x : Task} (o : Own x) {n : Id} (h : x.place = .bi
     Own { x with place := .hand } := by
   each_of o by simp_all
 
-theorem Own.by_handOn {x : Task} (o : Own x) (h : x.place = .hand) (hm : x.mark = .alive) :
-    Own { x with place := .ready } := by
+theorem Own.by_handOn {x : Task} (o : Own x) (h : x.place = .hand) : Own { x with place := .ready } := by
   each_of o by grind
 
-theorem Own.by_handOnAbandoned {x : Task} (o : Own x) (h : x.place = .hand) (hm : x.mark = .abandoned) :
-    Own { x with place := .over, mark := .unlinked } := by
-  each_of o by grind
-
-theorem Own.by_handOnDead {x : Task} (o : Own x) (h : x.place = .hand) (hm : x.mark ≠ .alive) (hm' : x.mark ≠ .abandoned) :
-    Own { x with place := .over, freed := x.freed + 1 } := by
-  cases hk : x.mark <;> each_of o by grind
-
-theorem Own.by_run {x : Task} (o : Own x) (h : x.place = .ready) (hm : x.mark = .alive) :
+theorem Own.by_run {x : Task} (o : Own x) (h : x.place = .ready) (hc : x.code = .imp) :
     Own { x with place := .runs, code := .run } := by
+  cases hk : x.mark <;> each_of o by simp_all
+
+theorem Own.by_begin {x : Task} (o : Own x) (h : x.place = .hand) (hc : x.code = .imp) :
+    Own { x with place := .runs, code := .begins } := by
+  cases hk : x.mark <;> each_of o by simp_all
+
+theorem Own.by_hasBegun {x : Task} (o : Own x) (h : x.code = .begins) : Own { x with code := .run } := by
   each_of o by simp_all
 
-theorem Own.by_runDead {x : Task} (o : Own x) (h : x.place = .ready) (hm : x.mark ≠ .alive) :
-    Own { x with place := .ran } := by
+theorem Own.by_givesBack {x : Task} (o : Own x) (h : x.code = .run) : Own { x with place := .hand, code := .imp } := by
   cases hk : x.mark <;> each_of o by grind
+
+theorem Own.by_neverRuns {x : Task} (o : Own x) (h : x.place = .hand ∨ x.place = .ready) (hc : x.code ≠ .imp) (hm : x.mark = .dead) :
+    Own { x with place := .over, freed := x.freed + 1 } := by
+  each_of o by grind
+
+theorem Own.by_neverRunsAbandoned {x : Task} (o : Own x) (h : x.place = .hand ∨ x.place = .ready) (hm : x.mark = .abandoned) :
+    Own { x with place := .over, mark := .unlinked } := by
+  each_of o by grind
 
 theorem Own.by_freeRan {x : Task} (o : Own x) (h : x.place = .ran) :
     Own { x with place := .over, freed := x.freed + 1 } := by
@@ -426,7 +477,7 @@ theorem Own.by_dieDone {x : Task} (o : Own x) (h : x.dying = true) (hv : x.value
   each_of o by simp_all
 
 theorem Own.by_dieDead {x : Task} (o : Own x) (h : x.dying = true) (hv : x.value = false) (hm : x.mark ≠ .unlinked) :
-    Own { x with dying := false, mark := .dead, code := if x.code = .imp then .loose else x.code } := by
+    Own { x with dying := false, mark := .dead, code := if x.code = .imp then .loose else if x.code = .begins then .run else x.code } := by
   each_of o by grind
 
 theorem Own.by_dieUnlinked {x : Task} (o : Own x) (h : x.dying = true) (hm : x.mark = .unlinked) :
@@ -482,11 +533,13 @@ theorem own_step {s s' : State} (I : Inv s) (st : Step code s s') : ∀ i, Own (
   | linkNestedLate t n h hv =>
     have own' := own_more own (I.binds t n h).1 (I.binds t n h).2
     exact own_set own' ((own' t).by_linkNestedLate h)
-  | handOn t h hm => exact own_set own ((own t).by_handOn h hm)
-  | handOnAbandoned t h hm => exact own_set own ((own t).by_handOnAbandoned h hm)
-  | handOnDead t h hm hm' => exact own_set own ((own t).by_handOnDead h hm hm')
-  | run t h hm => exact own_set own ((own t).by_run h hm)
-  | runDead t h hm => exact own_set own ((own t).by_runDead h hm)
+  | handOn t h => exact own_set own ((own t).by_handOn h)
+  | run t h hc => exact own_set own ((own t).by_run h hc)
+  | begin t h hc => exact own_set own ((own t).by_begin h hc)
+  | hasBegun t h => exact own_set own ((own t).by_hasBegun h)
+  | givesBack t h => exact own_set own ((own t).by_givesBack h)
+  | neverRuns t h hc hm => exact own_set own ((own t).by_neverRuns h hc hm)
+  | neverRunsAbandoned t h hm => exact own_set own ((own t).by_neverRunsAbandoned h hm)
   | freeRan t h => exact own_set own ((own t).by_freeRan h)
   | consume t p h hp =>
     have own' := own_more own (I.holds t p hp).1 (I.holds t p hp).2
@@ -551,9 +604,7 @@ theorem list_step {s s' : State} (I : Inv s) (st : Step code s s') : ∀ c p, (s
     have h4 := binds t n h
     have h5 := there n h4.1
     simp only [kept_code] at *; simp only [set, more] at *; grind
-  | handOnDead t h hm hm' =>
-    have h4 := (own t).unlinked
-    have h5 : (s t).mark = .dead := by cases hk : (s t).mark <;> simp_all
+  | neverRuns t h hc hm =>
     have h6 := list c t
     simp only [set] at *; grind
   | freeRan t h =>
@@ -573,7 +624,7 @@ theorem list_step {s s' : State} (I : Inv s) (st : Step code s s') : ∀ c p, (s
     (try simp only [kept_code] at *); simp only [set, leave, less, more, code, Unheld] at *; grind
 
 theorem waited_step {s s' : State} (I : Inv s) (st : Step code s s') : ∀ c p, (s' c).holds = some p →
-      (s' c).code = .imp ∨ (s' c).code = .run →
+      (s' c).code = .imp ∨ (s' c).code = .run ∨ (s' c).code = .begins →
       (s' c).place = .hand ∨ (s' c).place = .ready ∨ (s' c).place = .runs → (s' p).value = true := by
   have ⟨own, holds, binds, list, waited⟩ := I
   intro c p hcp hi hr
@@ -587,8 +638,12 @@ theorem waited_step {s s' : State} (I : Inv s) (st : Step code s s') : ∀ c p, 
     have h5 := (own t).imp
     have h6 := (own t).run
     simp only [kept_code] at *; simp only [set, more] at *; grind
-  | run t h hm =>
-    have h4 := (own t).ready h hm
+  | run t h hc =>
+    simp only [set] at *; grind
+  | begin t h hc =>
+    simp only [set] at *; grind
+  | givesBack t h =>
+    have h4 := (own t).run (.inl h)
     simp only [set] at *; grind
   | finish t h hc hm hk =>
     have h4 := (own c).list t
@@ -677,14 +732,14 @@ theorem who_dies_with_the_task_it_waits_for {s : State} (h : Reachable code s) {
 
 /-! ## Controls: two mistakes, and what they lead to -/
 
-/-- Without `run_task`'s own reference to the nested task (spec 010 FR54): the task that runs, 0, puts its continuation into
+/-- Without `run_one`'s own reference to the nested task (spec 010 FR54): the task that runs, 0, puts its continuation into
 its imp and gives its lock back. Its last reference goes, with it the continuation and the nested task 1, which is freed.
 And then `add_dep(1, 0)` reads it. -/
 theorem bug_the_nested_task_isn't_held :
     ∃ s, Reachable { holdsNested := false } s ∧ (s 1).freed = 1 ∧ (s 0).place = .binds 1 := by
   have h := Reachable.init (m := { holdsNested := false })
   have h := h.step (.spawn 0 false rfl)
-  have h := h.step (.handOn 0 rfl rfl)
+  have h := h.step (.handOn 0 rfl)
   have h := h.step (.run 0 rfl rfl)
   have h := h.step (.spawn 1 false rfl)
   have h := h.step (.bindOn 0 1 rfl rfl rfl (by decide))
@@ -699,7 +754,7 @@ theorem bug_the_nested_task_isn't_held :
       fun c => by by_cases h0 : c = 0 <;> by_cases h1 : c = 1 <;> simp [set, leave, less, State.init, h0, h1], nofun⟩
     nofun rfl)
   have h := h.step (.dieDead 1 rfl rfl nofun)
-  have h := h.step (.handOnDead 1 rfl nofun nofun)
+  have h := h.step (.neverRuns 1 (.inl rfl) nofun rfl)
   exact ⟨_, h, rfl, rfl⟩
 
 /-- A dead task that `deactivate_task_core` frees at once, though a thread is about to hand it on: it's freed twice. -/
@@ -713,7 +768,7 @@ theorem bug_a_dead_task_is_freed_at_once :
       fun _ c => by by_cases h0 : c = 0 <;> simp [set, less, State.init, h0]⟩
     nofun rfl)
   have h := h.step (.dieDead 0 rfl rfl nofun)
-  have h := h.step (.handOnDead 0 rfl nofun nofun)
+  have h := h.step (.neverRuns 0 (.inl rfl) nofun rfl)
   exact ⟨_, h, rfl⟩
 
 #print axioms no_use_after_free
