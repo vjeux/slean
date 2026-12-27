@@ -68,6 +68,11 @@ const BY_PROCESSORS: &[(&str, usize, &str)] = &[
         "as many tasks as one `lean` runs at once",
     ),
     (
+        "xtask/src/one_answer.rs",
+        1,
+        "a word that `one-answer` counts elsewhere",
+    ),
+    (
         "xtask/src/release.rs",
         1,
         "a verdict says which machine it was reached on",
