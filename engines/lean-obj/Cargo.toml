@@ -7,7 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-# The builtin registry's keys (const FNV-1a) and Lean's hash functions, one copy for the workspace.
+# Lean's hash functions, one copy for the workspace.
 slean-base = { path = "../slean-base" }
 # The process's symbols, and which code is slean's own (spec 002 FR22).
 slean-os = { path = "../slean-os" }

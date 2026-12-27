@@ -695,14 +695,9 @@ pub(crate) enum InitStep {
         global: Option<Ident>,
         scalar: Option<CTy>,
     },
-    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`, an `IO Unit` init entry):
-    /// the registry's entry for the declaration and kind (lean-obj's `builtin`) when a port carries
-    /// its attribute, else the init entry's function.
-    Builtin {
-        sym: Ident,
-        decl: LitStr,
-        kind: Ident,
-    },
+    /// spec 002 FR19: a builtin attribute's registration (`_regBuiltin…`, an `IO Unit` init entry): what the port's attribute defines
+    /// for the declaration and kind (lean-obj's `builtin`).
+    Builtin { decl: LitStr, kind: Ident },
     /// An eager constant: its Rust value if it is a `global` port, else computed by the
     /// interpreter from the declaration's IR (`scalar`: its C type, for a scalar constant), or
     /// boxed natively from the integer literal its body boxes (`boxed`).
@@ -743,10 +738,11 @@ fn init_step_list(input: ParseStream) -> syn::Result<Vec<InitStep>> {
             });
         } else if peek_kw(&inner, "builtin") {
             inner.parse::<Ident>()?;
-            let sym: Ident = inner.parse()?;
+            // (the init entry's name, for who reads the table)
+            inner.parse::<Ident>()?;
             let decl: LitStr = inner.parse()?;
             let kind: Ident = inner.parse()?;
-            out.push(InitStep::Builtin { sym, decl, kind });
+            out.push(InitStep::Builtin { decl, kind });
         } else if peek_kw(&inner, "exported") {
             inner.parse::<Ident>()?;
             out.push(InitStep::Exported {
@@ -1445,7 +1441,8 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         quote!(::slean_leanobj::port::Store::#v(&raw mut #g))
     };
     let mut forcers: Vec<Ident> = Vec::new();
-    let mut has_builtin = false;
+    let mut inits: Vec<Ident> = Vec::new();
+    let mut builtins: Vec<Ident> = Vec::new();
     let mut steps_table = |steps: &[InitStep]| -> syn::Result<Tokens> {
         let mut out = Tokens::new();
         let mut seen: std::collections::HashMap<(String, String), u32> =
@@ -1457,35 +1454,26 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     global,
                     scalar,
                 } => {
-                    let sym_s = sym.to_string();
                     let store = match global {
                         Some(g) => store_of(g, scalar.as_ref()),
                         None => quote!(::slean_leanobj::port::Store::None),
                     };
-                    quote!(::slean_leanobj::port::Step::Init { sym: #sym_s, store: #store },)
-                }
-                InitStep::Builtin { sym, decl, kind } => {
-                    has_builtin = true;
-                    let sym_s = sym.to_string();
-                    let ord = {
-                        let n = seen.entry((decl.value(), kind.to_string())).or_insert(0);
-                        *n += 1;
-                        *n - 1
-                    };
-                    quote! {
-                        ::slean_leanobj::port::Step::Builtin {
-                            sym: #sym_s,
-                            decl: #decl,
-                            kind: ::lean_obj::builtin::BuiltinKind::#kind,
-                            ordinal: #ord,
-                            key: ::lean_obj::builtin::key(
-                                MODULE,
-                                #decl,
-                                ::lean_obj::builtin::BuiltinKind::#kind,
-                                #ord,
-                            ),
-                        },
+                    if !inits.contains(sym) {
+                        inits.push(sym.clone());
                     }
+                    quote!(::slean_leanobj::port::Step::Init { run: #sym, store: #store },)
+                }
+                InitStep::Builtin { decl, kind } => {
+                    let kind = kind.to_string();
+                    let n = seen.entry((decl.value(), kind.clone())).or_insert(0);
+                    let symbol = lean_abi::builtin_symbol(&name.value(), &decl.value(), &kind, *n);
+                    *n += 1;
+                    let symbol = format_ident!("{symbol}");
+                    if !builtins.contains(&symbol) {
+                        builtins.push(symbol.clone());
+                    }
+                    // SAFETY: an immutable static that the port's attribute defines
+                    quote!(::slean_leanobj::port::Step::Builtin(unsafe { &#symbol }),)
                 }
                 InitStep::Exported { sym } => {
                     let forcer = format_ident!("slean_force_{}", sym);
@@ -1545,7 +1533,7 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     exported.sort();
     let rt_steps = steps_table(rs)?;
     let ms_steps = steps_table(ms)?;
-    let builtin_run = if has_builtin {
+    let builtin_run = if !builtins.is_empty() {
         quote!(Some(
             ::slean_lean::core::rt::builtin::run as ::slean_leanobj::port::BuiltinRun
         ))
@@ -1586,6 +1574,11 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
 
             unsafe extern "C" {
                 #(fn #forcers();)*
+                #(fn #inits() -> O;)*
+            }
+            // (the ports' attributes define them: Rust's on both sides)
+            unsafe extern "Rust" {
+                #(static #builtins: ::lean_obj::builtin::BuiltinEntry;)*
             }
             /// The runtime initializer's steps (spec 002 FR5), in order.
             static __RUNTIME_STEPS: &[::slean_leanobj::port::Step] = &[#rt_steps];
@@ -1804,8 +1797,8 @@ mod tests {
     }
 
     /// spec 002 FR5: a module's initializers run its steps from static tables (`Step`), in the
-    /// schedule's order, with no code per step: an init entry and a builtin's fallback are
-    /// resolved by `run_steps`, an exported constant's forcer is a pointer in the table.
+    /// schedule's order, with no code per step: an init entry's function, what a builtin's attribute defines and an exported
+    /// constant's forcer are pointers in the table.
     #[test]
     fn a_modules_steps_are_a_table() {
         let m: Module = syn::parse_str(
@@ -1829,10 +1822,10 @@ mod tests {
         for present in [
             "static __RUNTIME_STEPS",
             "static __META_STEPS",
-            "Step :: Init { sym : \"l_Lean_M_init\" , store : :: slean_leanobj :: port :: Store :: Obj (& raw mut l_Lean_M_g) }",
+            "Step :: Init { run : l_Lean_M_init , store : :: slean_leanobj :: port :: Store :: Obj (& raw mut l_Lean_M_g) }",
             "Store :: U8 (& raw mut l_Lean_M_s)",
-            "ordinal : 0u32",
-            "ordinal : 1u32",
+            "Step :: Builtin (unsafe { & slean_builtin_Declare_0_Lean_M__Lean_M_e })",
+            "Step :: Builtin (unsafe { & slean_builtin_Declare_1_Lean_M__Lean_M_e })",
             "Step :: Exported (slean_force_l_Lean_M_x)",
             "Step :: Constant { decl : \"Lean.M.c\"",
             "run_steps (MODULE , __RUNTIME_STEPS",
