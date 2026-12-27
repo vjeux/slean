@@ -7,11 +7,13 @@
 //! it all, and the threads that run modules help it ([`free_one`]) when more sessions end than it can free.
 
 use crate::lean::{lean_dec, lean_object};
-use slean_base::sync::{Arc, Condvar, Mutex, OnceLock};
+use slean_base::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::any::Any;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// What a session held when it let go of it, or was freed.
+#[derive(Default)]
 pub(crate) struct Left {
     /// The session, if it was freed.
     pub(crate) id: Option<u64>,
@@ -19,6 +21,41 @@ pub(crate) struct Left {
     pub(crate) objects: Vec<usize>,
     /// What its locals keep.
     pub(crate) locals: HashMap<usize, Arc<dyn Any + Send + Sync>>,
+    /// spec 044 FR58: the workers that ran something of it: what's freed here lies in their heaps.
+    pub(crate) workers: BTreeSet<usize>,
+}
+
+/// spec 044 FR58: a run, as those have it who remember some of it: itself until it's over, and each worker of the task manager that ran something of
+/// it last, until that lets go. Whoever does so last hands in what the run left: so all of it is freed when the workers are told to give it back.
+#[derive(Default)]
+pub(crate) struct Share {
+    is_over: AtomicBool,
+    left: Mutex<Left>,
+}
+
+impl Share {
+    pub(crate) fn is_over(&self) -> bool {
+        self.is_over.load(Ordering::Acquire)
+    }
+    /// The run is over.
+    pub(crate) fn ends(&self) {
+        self.is_over.store(true, Ordering::Release);
+    }
+    /// The run left this, too.
+    pub(crate) fn takes(&self, left: Left) {
+        let mut all = self.left.lock().unwrap_or_else(PoisonError::into_inner);
+        all.id = all.id.or(left.id);
+        all.objects.extend(left.objects);
+        all.locals.extend(left.locals);
+        all.workers.extend(left.workers);
+    }
+}
+
+impl Drop for Share {
+    fn drop(&mut self) {
+        let left = self.left.get_mut().unwrap_or_else(PoisonError::into_inner);
+        keep(std::mem::take(left));
+    }
 }
 
 impl Left {
@@ -32,6 +69,7 @@ impl Left {
             unsafe { lean_dec(o as *mut lean_object) };
         }
         drop(self.locals);
+        crate::task::tell_workers(&self.workers, crate::task::GIVES_BACK);
     }
 }
 
@@ -89,6 +127,7 @@ pub fn free_elsewhere(what: Arc<dyn Any + Send + Sync>) {
         id: None,
         objects: Vec::new(),
         locals: HashMap::from([(0, what)]),
+        workers: BTreeSet::new(),
     });
 }
 

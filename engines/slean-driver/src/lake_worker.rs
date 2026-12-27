@@ -101,6 +101,10 @@ pub(crate) fn set_up() -> Result<usize, String> {
         slean_lean::session::reset_thread,
         slean_rt::task::run_idle_hooks,
     ]);
+    slean_rt::session::on_sleep_after_a_session(vec![
+        slean_lean::data::names::release_thread_names,
+        slean_lean::session::release_kernel_tables,
+    ]);
     let global = slean_rt::session::freeze();
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     Ok(global)
@@ -432,6 +436,10 @@ pub fn prepare_in_process_sessions() {
     slean_rt::session::on_session_switch(vec![
         slean_lean::session::reset_thread,
         slean_rt::task::run_idle_hooks,
+    ]);
+    slean_rt::session::on_sleep_after_a_session(vec![
+        slean_lean::data::names::release_thread_names,
+        slean_lean::session::release_kernel_tables,
     ]);
     slean_frontend::set_up();
     slean_lean::meta_match::shell::return_at_the_end();
