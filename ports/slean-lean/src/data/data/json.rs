@@ -1229,16 +1229,7 @@ pub fn queue_pop_kind(
 }
 /// `xs[xs.size - 1]!`.
 fn last_bang<T: Value + Clone>(xs: &LArray<T>, d: T) -> T {
-    match xs.len().checked_sub(1).and_then(|i| xs.get(i)) {
-        Some(x) => x.clone(),
-        None => {
-            let inh = lean_types::init::prelude::Inhabited::mk(d);
-            T::from_obj(slean_init::core_data::init::prelude::panic(
-                lean_obj::retype_ref(&inh),
-                LString::new("index out of bounds"),
-            ))
-        }
-    }
+    crate::data::panic::elem(xs.as_slice(), xs.len().saturating_sub(1), || d)
 }
 /// `CompressWorkItemQueue.popValue! q`.
 #[lean_obj::lean_export(
