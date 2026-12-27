@@ -1,4 +1,6 @@
 import BigNumbers.Karatsuba
+import BigNumbers.Exact
+import BigNumbers.Division
 
 /-!
 # Toom and Cook's products
@@ -25,7 +27,7 @@ puts it together: `mul_mag` with `multiply` and these ways is the product, for a
 | here | in the code | as read |
 |---|---|---|
 | `Op`, `combined` | `engines/slean-base/src/mag/toom.rs` `combined` | `ccc1419d` |
-| `exact`, `dbm` | `engines/slean-base/src/mag/toom.rs` `exact` | `67541594` |
+| `exact`, `dbm` | `engines/slean-base/src/mag/toom.rs` `exact` | `26354432` |
 | `exact`, `D = 1` | `engines/slean-base/src/mag/toom.rs` `shifted_down` | `9e199b5b` |
 | `sign` | `engines/slean-base/src/mag/toom.rs` `sign` | `f51cec1d` |
 | `values3` | `engines/slean-base/src/mag/mul.rs` `values` | `a9397e46` |
@@ -39,6 +41,13 @@ puts it together: `mul_mag` with `multiply` and these ways is the product, for a
 | `toom4Products`, `toom4` | `engines/slean-base/src/mag/toom.rs` `toom44` | `2c5cc418` |
 | `toom4Products`, `mul same` | `engines/slean-base/src/mag/toom.rs` `product_of` | `a76022c1` |
 | `toom4Steps`, `recompose4` | `engines/slean-base/src/mag/toom.rs` `interpolate` | `c5ba3b2e` |
+| `horner`, `hornerSum` | `engines/slean-base/src/mag/toom.rs` `horner` | `152426db` |
+| `evenOdd` | `engines/slean-base/src/mag/toom.rs` `pair` | `b1163d51` |
+| `sixth` | `engines/slean-base/src/mag/toom.rs` `sixths` | `8da48e9f` |
+| `values6` | `engines/slean-base/src/mag/toom.rs` `at_pair` | `0f1c7bcf` |
+| `toom6Products`, `toom6` | `engines/slean-base/src/mag/toom.rs` `toom66` | `d95f96f5` |
+| `toom6Steps`, `recompose6` | `engines/slean-base/src/mag/toom.rs` `interpolate6` | `f2e90960` |
+| `Step.odd`, `belowByLimb` | `engines/slean-base/src/mag/toom.rs` `exact_odd` | `fe1d3ca8` |
 -/
 
 namespace BigNumbers
@@ -413,7 +422,12 @@ inductive Step where
   | comb (r x : Nat) (R X : Nat) (op : Op)
   | exact (r : Nat) (S D : Nat)
   | addMul (r x : Nat) (c : Nat)
+  | odd (r : Nat) (D : Nat)
+  | subMul (r x : Nat) (c : Nat)
   deriving Repr
+
+/-- How many pairs of limbs `from_below_by_limb` takes at a time, for so many limbs. -/
+def oddPairs (k : Nat) : Nat := if 4 ≤ k then k / 2 else 0
 
 /-- What a step does to the limbs, as the code does it. -/
 def Step.exec (w : Nat) (b : List (List Nat)) : Step → List (List Nat)
@@ -422,6 +436,8 @@ def Step.exec (w : Nat) (b : List (List Nat)) : Step → List (List Nat)
   | .comb r x R X op => b.set r (combined w R X op (b.getD r []) (b.getD x []))
   | .exact r S D => b.set r (BigNumbers.exact w S D (b.getD r []))
   | .addMul r x c => b.set r (BigNumbers.addMul (2 ^ w) [c] [0] (b.getD r []) (b.getD x [])).1
+  | .odd r D => b.set r (belowByLimb (2 ^ w) (oddPairs (b.getD r []).length) (b.getD r []) D)
+  | .subMul r x c => b.set r (BigNumbers.subMul (2 ^ w) (b.getD r []) (b.getD x []) c).1
 
 /-- What a program does to the limbs. -/
 def exec (w : Nat) (b : List (List Nat)) (steps : List Step) : List (List Nat) := steps.foldl (Step.exec w) b
@@ -439,6 +455,9 @@ def Step.run (w n room : Nat) (F : List Form) : Step → Option (List Form)
     if r < n ∧ S < w ∧ 0 < D ∧ D ∣ 2 ^ w - 1 ∧ (F.getD r []).all (fun f => 0 ≤ f ∧ f % d = 0) ∧ ((F.getD r []).map Int.toNat).sum < room then
       some (F.set r ((F.getD r []).map (· / d))) else none
   | .addMul r x c => if r < n ∧ r ≠ x ∧ x < n ∧ c < 2 ^ w then some (F.set r ((F.getD r []).plus ((F.getD x []).times c))) else none
+  | .odd r D =>
+    if r < n ∧ D % 2 = 1 ∧ D < 2 ^ w ∧ (F.getD r []).all (fun f => f % D = 0) then some (F.set r ((F.getD r []).map (· / (D : Int)))) else none
+  | .subMul r x c => if r < n ∧ r ≠ x ∧ x < n ∧ c < 2 ^ w then some (F.set r ((F.getD r []).plus ((F.getD x []).times (-c)))) else none
 
 /-- What a program does to the forms, where it can be done. -/
 def run (w n room : Nat) (F : List Form) : List Step → Option (List Form)
@@ -531,8 +550,26 @@ theorem Form.eval_div {F : Form} {c : List Nat} {d : Int} (hd : F.all (fun f => 
       conv => lhs; rw [this]
       grind
 
+/-- An odd factor of both sides goes away modulo a power of 2. -/
+theorem odd_mod {n D a : Nat} {X : Int} (odd : D % 2 = 1) (ha : a < 2 ^ n) (h : ∃ c : Int, (a * D : Int) = X * D + 2 ^ n * c) :
+    ∃ c : Int, (a : Int) = X + c * (2 ^ n : Nat) := by
+  obtain ⟨c, h⟩ := h
+  have P : (0 : Int) < (2 : Int) ^ n := by have := Nat.two_pow_pos n; exact_mod_cast this
+  have m0 := Int.emod_nonneg X (Int.ne_of_gt P)
+  have m1 := Int.emod_lt_of_pos X P
+  have dm := Int.mul_ediv_add_emod X ((2 : Int) ^ n)
+  generalize X % (2 : Int) ^ n = r at m0 m1 dm
+  generalize X / (2 : Int) ^ n = t at dm
+  obtain ⟨b, rfl⟩ : ∃ b : Nat, r = b := ⟨r.toNat, by omega⟩
+  have hb : b < 2 ^ n := by
+    have : ((b : Nat) : Int) < ((2 ^ n : Nat) : Int) := by push_cast; exact m1
+    exact_mod_cast this
+  have e := odd_cancel (n := n) (a := a) (b := b) (D := D) odd ⟨c + t * D, by rw [h, ← dm]; grind⟩ ha
+  rw [Nat.mod_eq_of_lt hb] at e
+  exact ⟨-t, by rw [e, ← dm]; push_cast; grind⟩
+
 /-- **A step that can be done on the forms keeps what's said of the limbs,** at coefficients below `cap`. -/
-theorem Step.exec_right {w n L room cap : Nat} (hw : 0 < w) {c : List Nat} (hc : ∀ x ∈ c, x < cap) (hcap : cap * room ≤ (2 ^ w) ^ L)
+theorem Step.exec_right {w n L room cap : Nat} (hw : 0 < w) (hw' : w ≤ 96) {c : List Nat} (hc : ∀ x ∈ c, x < cap) (hcap : cap * room ≤ (2 ^ w) ^ L)
     {b : List (List Nat)} {F F' : List Form} (h : Holds w n L c b F) (s : Step) (hs : s.run w n room F = some F') :
     Holds w n L c (s.exec w b) F' := by
   have h1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
@@ -688,9 +725,58 @@ theorem Step.exec_right {w n L room cap : Nat} (hw : 0 < w) {c : List Nat} (hc :
         + ((2 ^ w) ^ L : Nat) * value (2 ^ w) (BigNumbers.addMul (2 ^ w) [k] [0] (b.getD r []) (b.getD x [])).2
         = value (2 ^ w) (b.getD r []) + value (2 ^ w) (b.getD x []) * k := by exact_mod_cast av
     grind
+  | odd r D =>
+    simp only [Step.run] at hs
+    split at hs <;> simp only [Option.some.injEq, reduceCtorEq] at hs
+    rename_i c'
+    obtain ⟨rn, hodd, hD, all⟩ := c'
+    subst hs
+    obtain ⟨rl, kr, vr⟩ := h.working r rn
+    have rb : r < b.length := by have := h.enough; omega
+    have rF : r < F.length := by rw [← h.len]; exact rb
+    have pp : 2 * oddPairs (b.getD r []).length ≤ (b.getD r []).length := by simp only [oddPairs]; split <;> omega
+    obtain ⟨⟨cq, qv⟩, ql, qL⟩ := belowByLimb_right (w := w) hw' (h.limbs r rb) hD hodd pp
+    have dv := Form.eval_div (c := c) (d := (D : Int)) all
+    show Holds w n L c (b.set r (belowByLimb (2 ^ w) (oddPairs (b.getD r []).length) (b.getD r []) D)) _
+    generalize belowByLimb (2 ^ w) (oddPairs (b.getD r []).length) (b.getD r []) D = q at *
+    refine h.set rn (by rw [ql, rl]) qL (by rw [List.length_map, form rF]) ?_
+    rw [rl] at qv
+    have P : (2 ^ w) ^ L = 2 ^ (w * L) := by rw [← Nat.pow_mul]
+    have qlt := value_lt qL
+    rw [ql, rl, P] at qlt
+    generalize Form.eval ((F.getD r []).map (· / (D : Int))) c = X at *
+    have e1 : ((2 : Int) ^ w) ^ L = ((2 ^ (w * L) : Nat) : Int) := by push_cast; rw [← Int.pow_mul]
+    have e2 : (((2 ^ w) ^ L : Nat) : Int) = ((2 ^ (w * L) : Nat) : Int) := by rw [P]
+    rw [e1] at qv
+    rw [e2] at vr
+    obtain ⟨t, ht⟩ := odd_mod (n := w * L) (D := D) (a := value (2 ^ w) q) (X := X) hodd qlt ⟨cq + kr, by
+      have e3 : ((2 : Int) ^ (w * L)) = ((2 ^ (w * L) : Nat) : Int) := by push_cast; rfl
+      rw [e3, qv, vr, dv]; grind⟩
+    exact ⟨t, by rw [e2]; exact ht⟩
+  | subMul r x k =>
+    simp only [Step.run] at hs
+    split at hs <;> simp only [Option.some.injEq, reduceCtorEq] at hs
+    rename_i c'
+    obtain ⟨rn, ne, xn, hk⟩ := c'
+    subst hs
+    obtain ⟨rl, kr, vr⟩ := h.working r rn
+    obtain ⟨xl, kx, vx⟩ := h.working x xn
+    have rb : r < b.length := by have := h.enough; omega
+    have xb : x < b.length := by have := h.enough; omega
+    have rF : r < F.length := by rw [← h.len]; exact rb
+    have xF : x < F.length := by rw [← h.len]; exact xb
+    obtain ⟨sv, sl, sL, _⟩ := subMul_right hk (by rw [rl, xl]) (h.limbs r rb) (h.limbs x xb)
+    rw [rl] at sv sl
+    have xt : ((F.getD x []).times (-(k : Int))).length = (F.getD r []).length := by rw [Form.times, List.length_map, form xF, form rF]
+    refine h.set rn sl sL (by rw [Form.plus_length _ _ xt.symm, form rF])
+      ⟨kr - k * kx + (BigNumbers.subMul (2 ^ w) (b.getD r []) (b.getD x []) k).2, ?_⟩
+    rw [Form.eval_plus _ _ _ xt.symm, Form.eval_times]
+    have sv' : (value (2 ^ w) (BigNumbers.subMul (2 ^ w) (b.getD r []) (b.getD x []) k).1 : Int) + value (2 ^ w) (b.getD x []) * k
+        = value (2 ^ w) (b.getD r []) + ((2 ^ w) ^ L : Nat) * (BigNumbers.subMul (2 ^ w) (b.getD r []) (b.getD x []) k).2 := by exact_mod_cast sv
+    grind
 
 /-- **A program that can be done on the forms keeps what's said of the limbs.** -/
-theorem exec_right {w n L room cap : Nat} (hw : 0 < w) {c : List Nat} (hc : ∀ x ∈ c, x < cap) (hcap : cap * room ≤ (2 ^ w) ^ L) :
+theorem exec_right {w n L room cap : Nat} (hw : 0 < w) (hw' : w ≤ 96) {c : List Nat} (hc : ∀ x ∈ c, x < cap) (hcap : cap * room ≤ (2 ^ w) ^ L) :
     ∀ (prog : List Step) {b : List (List Nat)} {F F' : List Form}, Holds w n L c b F → run w n room F prog = some F' →
       Holds w n L c (exec w b prog) F' := by
   intro prog
@@ -701,7 +787,7 @@ theorem exec_right {w n L room cap : Nat} (hw : 0 < w) {c : List Nat} (hc : ∀ 
     simp only [run] at hr
     split at hr
     · rename_i G e
-      exact ih (Step.exec_right hw hc hcap h s e) hr
+      exact ih (Step.exec_right hw hw' hc hcap h s e) hr
     · simp at hr
 
 /-! ## Toom-3 -/
@@ -1201,7 +1287,7 @@ theorem toom3_right : Gives (2 ^ 64) 3 (toom3 64) := by
   have k3 : a.length ≤ 3 * k := by omega
   have bnd := coeffs3_lt (k := k) ha hb k3 (by omega)
   obtain ⟨H, l3, l4⟩ := toom3Products_right hm hs ha hb bl big k3
-  have F := exec_right (by decide) bnd (room3 k) (toom3Steps (toom3Products 64 mul same k a b).2) H (toom3Steps_right _)
+  have F := exec_right (by decide) (by decide) bnd (room3 k) (toom3Steps (toom3Products 64 mul same k a b).2) H (toom3Steps_right _)
   generalize toom3Products 64 mul same k a b = P at H F l3 l4 ⊢
   generalize exec 64 P.1 (toom3Steps P.2) = V at F ⊢
   obtain ⟨p0, p1, p2, p3, p4, hP⟩ := five (l := P.1) (by rw [H.len]; rfl)
@@ -1925,7 +2011,7 @@ theorem toom4_right : Gives (2 ^ 64) 4 (toom4 64) := by
   have k4 : a.length ≤ 4 * k := by omega
   have bnd := coeffs4_lt (k := k) ha hb k4 (by omega)
   obtain ⟨H, l5, l6⟩ := toom4Products_right hm hs ha hb bl big k4
-  have F := exec_right (by decide) bnd (room4 k)
+  have F := exec_right (by decide) (by decide) bnd (room4 k)
     (toom4Steps (toom4Products 64 mul same k a b).2.1 (toom4Products 64 mul same k a b).2.2) H (toom4Steps_right _ _)
   generalize toom4Products 64 mul same k a b = P at H F l5 l6 ⊢
   generalize exec 64 P.1 (toom4Steps P.2.1 P.2.2) = V at F ⊢
@@ -1982,6 +2068,1042 @@ theorem toom4_right : Gives (2 ^ 64) 4 (toom4 64) := by
     generalize value (2 ^ 64) a = VA at t ⊢
     generalize value (2 ^ 64) b = VB at t ⊢
     have t' : ((C0 + K * C1 + K ^ 2 * C2 + K ^ 3 * C3 + K ^ 4 * C4 + K ^ 5 * C5 + K ^ 6 * C6 : Nat) : Int) = ((VA * VB : Nat) : Int) := by
+      rw [t]
+    push_cast at t' ⊢
+    rw [cv, ← t']
+
+/-! ## Toom-6 -/
+
+/-- Toom-6's steps on the products at 1, −1, 2, −2, 4, −4, 1/2, −1/2 (both times `2^10`) and 1/4 (times `4^10`), numbers 0 to 8, and those at 0 and ∞
+(9 and 10), for the signs of the values at −1, −2, −4 and −1/2: each pair's sum and difference first (the coefficients of even and of odd powers), then the
+even coefficients from four sums, and the odd ones from four differences and the value at 1/4 less its even part. `c1` to `c9` come out in 8, 0, 7, 2,
+1, 6, 3, 4 and 5. -/
+def toom6Steps (s1 s2 s4 sh : Bool) : List Step :=
+  [if s1 then .add 1 0 else .comb 1 0 0 0 .less,
+    .exact 1 1 1,
+    .sub 0 1,
+    if s2 then .add 3 2 else .comb 3 2 0 0 .less,
+    .exact 3 2 1,
+    .comb 2 3 0 1 .minus,
+    if s4 then .add 5 4 else .comb 5 4 0 0 .less,
+    .exact 5 3 1,
+    .comb 4 5 0 2 .minus,
+    if sh then .add 7 6 else .comb 7 6 0 0 .less,
+    .exact 7 2 1,
+    .comb 6 7 0 1 .minus,
+    .sub 0 9,
+    .sub 0 10,
+    .sub 2 9,
+    .comb 2 10 0 10 .minus,
+    .exact 2 2 1,
+    .sub 4 9,
+    .comb 4 10 0 20 .minus,
+    .exact 4 4 1,
+    .comb 6 9 0 10 .minus,
+    .sub 6 10,
+    .exact 6 2 1,
+    .sub 4 2,
+    .exact 4 2 3,
+    .sub 2 0,
+    .exact 2 0 3,
+    .sub 4 2,
+    .exact 4 0 15,
+    .comb 6 0 0 6 .less,
+    .comb 6 2 0 5 .less,
+    .comb 6 2 0 4 .plus,
+    .exact 6 0 15,
+    .exact 6 0 3,
+    .sub 6 4,
+    .exact 6 0 3,
+    .sub 4 6,
+    .odd 4 21,
+    .subMul 2 6 5,
+    .subMul 2 4 21,
+    .sub 0 2,
+    .sub 0 6,
+    .sub 0 4,
+    .comb 8 9 0 20 .minus,
+    .comb 8 0 0 16 .minus,
+    .comb 8 2 0 12 .minus,
+    .comb 8 6 0 8 .minus,
+    .comb 8 4 0 4 .minus,
+    .sub 8 10,
+    .exact 8 2 1,
+    .sub 5 3,
+    .exact 5 2 3,
+    .sub 3 1,
+    .exact 3 0 3,
+    .sub 8 7,
+    .exact 8 2 3,
+    .sub 7 1,
+    .exact 7 0 3,
+    .sub 5 3,
+    .exact 5 0 15,
+    .sub 8 7,
+    .exact 8 0 15,
+    .add 3 7,
+    .add 5 8,
+    .subMul 3 1 10,
+    .exact 3 0 3,
+    .comb 5 1 0 1 .minus,
+    .comb 5 3 2 0 .minus,
+    .subMul 5 3 18,
+    .odd 5 945,
+    .subMul 3 5 25,
+    .exact 3 2 1,
+    .sub 1 5,
+    .sub 1 3,
+    .subMul 7 1 5,
+    .sub 7 3,
+    .sub 8 1,
+    .comb 8 7 0 2 .minus,
+    .subMul 7 8 5,
+    .odd 7 315,
+    .addMul 8 7 59,
+    .exact 8 0 17,
+    .sub 5 8,
+    .sub 3 7]
+
+
+/-- The values of the product at the eleven points as forms in its coefficients `c0, …, c10` (at −1, −2, −4 and −1/2 their negations where they're below 0). -/
+def toom6Forms (s1 s2 s4 sh : Bool) : List Form :=
+  [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    if s1 then [-1, 1, -1, 1, -1, 1, -1, 1, -1, 1, -1] else [1, -1, 1, -1, 1, -1, 1, -1, 1, -1, 1],
+    [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024],
+    if s2 then [-1, 2, -4, 8, -16, 32, -64, 128, -256, 512, -1024] else [1, -2, 4, -8, 16, -32, 64, -128, 256, -512, 1024],
+    [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536, 262144, 1048576],
+    if s4 then [-1, 4, -16, 64, -256, 1024, -4096, 16384, -65536, 262144, -1048576] else [1, -4, 16, -64, 256, -1024, 4096, -16384, 65536, -262144, 1048576],
+    [1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1],
+    if sh then [-1024, 512, -256, 128, -64, 32, -16, 8, -4, 2, -1] else [1024, -512, 256, -128, 64, -32, 16, -8, 4, -2, 1],
+    [1048576, 262144, 65536, 16384, 4096, 1024, 256, 64, 16, 4, 1], [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]
+
+theorem toom6Steps_right (s1 s2 s4 sh : Bool) :
+    run 64 9 (2 ^ 128 / 8) (toom6Forms s1 s2 s4 sh) (toom6Steps s1 s2 s4 sh)
+      = some [[0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0], [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]] := by
+  cases s1 <;> cases s2 <;> cases s4 <;> cases sh <;> decide
+
+/-- `horner`: `t = p0` with zeros above it to `k + 1` limbs, then `t = t·2^S + p` for each part `p` after it (`combined`). -/
+def horner (w S k : Nat) : List (List Nat) → List Nat
+  | [] => List.replicate (k + 1) 0
+  | p :: ps => ps.foldl (fun t q => combined w S 0 .plus t q) (p ++ List.replicate (k + 1 - p.length) 0)
+
+/-- The number that `horner` makes from the parts' values. -/
+def hornerSum (S : Nat) : Int → List Int → Int
+  | v, [] => v
+  | v, x :: xs => hornerSum S (2 ^ S * v + x) xs
+
+theorem hornerFold_mod {w S k : Nat} (hS : S < w) (ps : List (List Nat)) {t : List Nat} {v : Int}
+    (ht : Limbs (2 ^ w) t) (tl : t.length = k + 1) (tv : ∃ c : Int, (value (2 ^ w) t : Int) = v + c * ((2 ^ w) ^ (k + 1) : Nat))
+    (hp : ∀ p ∈ ps, Limbs (2 ^ w) p ∧ p.length ≤ k + 1) :
+    (∃ c : Int, (value (2 ^ w) (ps.foldl (fun t q => combined w S 0 .plus t q) t) : Int)
+        = hornerSum S v (ps.map (fun p => (value (2 ^ w) p : Int))) + c * ((2 ^ w) ^ (k + 1) : Nat))
+      ∧ (ps.foldl (fun t q => combined w S 0 .plus t q) t).length = k + 1 ∧ Limbs (2 ^ w) (ps.foldl (fun t q => combined w S 0 .plus t q) t) := by
+  induction ps generalizing t v with
+  | nil => exact ⟨tv, tl, ht⟩
+  | cons p ps ih =>
+    obtain ⟨pL, pl⟩ := hp p (by simp)
+    obtain ⟨⟨c, cv⟩, cl, cL⟩ := combined_mod (w := w) (R := S) (X := 0) .plus hS (by omega) ht pL (by omega) (u := v)
+      (v := (value (2 ^ w) p : Int)) (by rw [tl]; exact tv) ⟨0, by simp⟩
+    rw [tl] at cv cl
+    simp only [List.foldl_cons, List.map_cons, hornerSum]
+    exact ih (t := combined w S 0 .plus t p) (v := 2 ^ S * v + value (2 ^ w) p) cL cl ⟨c, by rw [cv]; simp [Op.apply]⟩
+      (fun q hq => hp q (by simp [hq]))
+
+/-- **`horner` gives the parts' number,** where it fits in `k + 1` limbs. -/
+theorem horner_right {w S k : Nat} (hS : S < w) {p : List Nat} {ps : List (List Nat)} (hp0 : Limbs (2 ^ w) p) (pl0 : p.length ≤ k)
+    (hp : ∀ q ∈ ps, Limbs (2 ^ w) q ∧ q.length ≤ k + 1)
+    (fits : hornerSum S (value (2 ^ w) p) (ps.map (fun p => (value (2 ^ w) p : Int))) < ((2 ^ w) ^ (k + 1) : Nat))
+    (pos : 0 ≤ hornerSum S (value (2 ^ w) p) (ps.map (fun p => (value (2 ^ w) p : Int)))) :
+    (value (2 ^ w) (horner w S k (p :: ps)) : Int) = hornerSum S (value (2 ^ w) p) (ps.map (fun p => (value (2 ^ w) p : Int)))
+      ∧ (horner w S k (p :: ps)).length = k + 1 ∧ Limbs (2 ^ w) (horner w S k (p :: ps)) := by
+  obtain ⟨zv, zl, zL⟩ := paddedPart (k := k) hp0 pl0
+  obtain ⟨⟨c, hv⟩, hl, hL⟩ := hornerFold_mod hS ps zL zl (v := (value (2 ^ w) p : Int)) ⟨0, by rw [zv]; simp⟩ hp
+  simp only [horner]
+  refine ⟨?_, hl, hL⟩
+  have lt := value_lt hL
+  rw [hl] at lt
+  exact exact_int lt pos fits ⟨c, hv⟩
+
+/-- `pair::<A, A1, B>`: from `e` and `o`, `2^A·e + 2^B·o` and `|2^A·e − 2^B·o|`, and whether `2^A·e − 2^B·o` is below 0. -/
+def evenOdd (w A A1 B : Nat) (e o : List Nat) : List Nat × List Nat × Bool :=
+  let m := combined w B A .less o e
+  let sg := sign w m
+  (combined w A1 0 .minus e m, sg.1, sg.2)
+
+/-- **`evenOdd` gives the sum and the difference,** where they fit. -/
+theorem evenOdd_right {w A B k : Nat} (hA : A + 1 < w) (hB : B < w) {e o : List Nat} (he : Limbs (2 ^ w) e) (ho : Limbs (2 ^ w) o)
+    (el : e.length = k + 1) (ol : o.length = k + 1) {E O : Nat} (ev : value (2 ^ w) e = E) (ov : value (2 ^ w) o = O)
+    (fits : 2 * (2 ^ A * E + 2 ^ B * O) < (2 ^ w) ^ (k + 1)) :
+    let v := evenOdd w A (A + 1) B e o
+    let d := 2 ^ A * (E : Int) - 2 ^ B * O
+    (value (2 ^ w) v.1 : Int) = 2 ^ A * (E : Int) + 2 ^ B * O ∧ (value (2 ^ w) v.2.1 : Int) = (if d < 0 then -d else d) ∧ v.2.2 = decide (d < 0)
+      ∧ v.1.length = k + 1 ∧ v.2.1.length = k + 1 ∧ Limbs (2 ^ w) v.1 ∧ Limbs (2 ^ w) v.2.1 := by
+  simp only [evenOdd]
+  have pA : (2 : Int) ^ (A + 1) * (E : Int) = 2 * (2 ^ A * (E : Int)) := by rw [Int.pow_succ]; grind
+  have fI : 2 * ((2 : Int) ^ A * (E : Int) + 2 ^ B * (O : Int)) < (((2 ^ w) ^ (k + 1) : Nat) : Int) := by exact_mod_cast fits
+  have X0 : (0 : Int) ≤ 2 ^ A * (E : Int) := by exact_mod_cast Nat.zero_le (2 ^ A * E)
+  have Y0 : (0 : Int) ≤ 2 ^ B * (O : Int) := by exact_mod_cast Nat.zero_le (2 ^ B * O)
+  obtain ⟨⟨c1, mv⟩, ml, mL⟩ := combined_mod .less (R := B) (X := A) hB (by omega) ho he (by omega) (u := (O : Int)) (v := (E : Int))
+    ⟨0, by rw [ov]; simp⟩ ⟨0, by rw [ev]; simp⟩
+  rw [ol] at mv ml
+  generalize combined w B A .less o e = m at *
+  obtain ⟨⟨c2, rv⟩, rl, rL⟩ := combined_mod .minus (R := A + 1) (X := 0) hA (by omega) he mL (by omega) (u := (E : Int))
+    (v := 2 ^ A * (E : Int) - 2 ^ B * O) ⟨0, by rw [ev]; simp⟩ ⟨c1, by rw [el, mv]; simp only [Op.apply]⟩
+  rw [el] at rv rl
+  simp only [Op.apply] at mv rv
+  rw [pA] at rv
+  have mne : m ≠ [] := by intro h; rw [h] at ml; simp at ml
+  generalize hN : (2 ^ w) ^ (k + 1) = N at *
+  generalize (2 : Int) ^ A * (E : Int) = X at *
+  generalize (2 : Int) ^ B * (O : Int) = Y at *
+  obtain ⟨sv, ss, sl, sL⟩ := sign_right (by omega) mL mne (v := X - Y) ⟨c1, by rw [ml, hN, mv]⟩ (by rw [ml, hN]; omega)
+  refine ⟨?_, sv, ss, rl, by rw [sl, ml], rL, sL⟩
+  have rlt := value_lt rL
+  rw [rl, hN] at rlt
+  exact exact_int (N := N) rlt (by omega) (by omega) ⟨c2, by rw [rv]; omega⟩
+
+/-- A pair of `toom66`'s values from three even parts and three odd ones, read from the top by `horner` with `2^S`, as `evenOdd` makes them. -/
+theorem pointOf_right {w k S A B : Nat} (hw : 16 ≤ w) (hS : S ≤ 4) (hA : A ≤ 1) (hB : B ≤ 2) {p0 p1 p2 q0 q1 q2 : List Nat}
+    (L0 : Limbs (2 ^ w) p0) (L1 : Limbs (2 ^ w) p1) (L2 : Limbs (2 ^ w) p2) (M0 : Limbs (2 ^ w) q0) (M1 : Limbs (2 ^ w) q1) (M2 : Limbs (2 ^ w) q2)
+    (l0 : p0.length ≤ k) (l1 : p1.length ≤ k) (l2 : p2.length ≤ k) (m0 : q0.length ≤ k) (m1 : q1.length ≤ k) (m2 : q2.length ≤ k) :
+    let v := evenOdd w A (A + 1) B (horner w S k [p0, p1, p2]) (horner w S k [q0, q1, q2])
+    let E := 2 ^ (2 * S) * (value (2 ^ w) p0 : Int) + 2 ^ S * value (2 ^ w) p1 + value (2 ^ w) p2
+    let O := 2 ^ (2 * S) * (value (2 ^ w) q0 : Int) + 2 ^ S * value (2 ^ w) q1 + value (2 ^ w) q2
+    let d := 2 ^ A * E - 2 ^ B * O
+    (value (2 ^ w) v.1 : Int) = 2 ^ A * E + 2 ^ B * O ∧ (value (2 ^ w) v.2.1 : Int) = (if d < 0 then -d else d) ∧ v.2.2 = decide (d < 0)
+      ∧ v.1.length = k + 1 ∧ v.2.1.length = k + 1 ∧ Limbs (2 ^ w) v.1 ∧ Limbs (2 ^ w) v.2.1 := by
+  intro v E O d
+  have K0 := part_lt L0 l0
+  have K1 := part_lt L1 l1
+  have K2 := part_lt L2 l2
+  have J0 := part_lt M0 m0
+  have J1 := part_lt M1 m1
+  have J2 := part_lt M2 m2
+  have hN : (2 ^ w) ^ (k + 1) = 2 ^ w * (2 ^ w) ^ k := by rw [Nat.pow_succ, Nat.mul_comm]
+  have big : 65536 ≤ 2 ^ w := by have := Nat.pow_le_pow_right (show 0 < 2 by omega) hw; simpa using this
+  have pS : 2 ^ S ≤ 16 := by have := Nat.pow_le_pow_right (show 0 < 2 by omega) hS; simpa using this
+  have pS2 : 2 ^ (2 * S) = 2 ^ S * 2 ^ S := by rw [Nat.two_mul, Nat.pow_add]
+  have pA : 2 ^ A ≤ 2 := by have := Nat.pow_le_pow_right (show 0 < 2 by omega) hA; simpa using this
+  have pB : 2 ^ B ≤ 4 := by have := Nat.pow_le_pow_right (show 0 < 2 by omega) hB; simpa using this
+  generalize hK : (2 ^ w) ^ k = K at *
+  generalize hT : 2 ^ S = T at *
+  have hT0 : 0 < T := by rw [← hT]; exact Nat.two_pow_pos S
+  have hTi : (2 : Int) ^ S = T := by exact_mod_cast hT
+  have hT2i : (2 : Int) ^ (2 * S) = T * T := by exact_mod_cast pS2
+  -- the even part and the odd one, as numbers
+  have eb : T * T * value (2 ^ w) p0 + T * value (2 ^ w) p1 + value (2 ^ w) p2 < 273 * K := by
+    have : T * T * value (2 ^ w) p0 ≤ 256 * value (2 ^ w) p0 := Nat.mul_le_mul_right _ (by have := Nat.mul_le_mul pS pS; omega)
+    have : T * value (2 ^ w) p1 ≤ 16 * value (2 ^ w) p1 := Nat.mul_le_mul_right _ pS
+    omega
+  have ob : T * T * value (2 ^ w) q0 + T * value (2 ^ w) q1 + value (2 ^ w) q2 < 273 * K := by
+    have : T * T * value (2 ^ w) q0 ≤ 256 * value (2 ^ w) q0 := Nat.mul_le_mul_right _ (by have := Nat.mul_le_mul pS pS; omega)
+    have : T * value (2 ^ w) q1 ≤ 16 * value (2 ^ w) q1 := Nat.mul_le_mul_right _ pS
+    omega
+  have hS' : S < w := by omega
+  have parts : ∀ x ∈ [p1, p2], Limbs (2 ^ w) x ∧ x.length ≤ k + 1 := by
+    intro x hx; simp at hx; rcases hx with rfl | rfl
+    · exact ⟨L1, by omega⟩
+    · exact ⟨L2, by omega⟩
+  have parts' : ∀ x ∈ [q1, q2], Limbs (2 ^ w) x ∧ x.length ≤ k + 1 := by
+    intro x hx; simp at hx; rcases hx with rfl | rfl
+    · exact ⟨M1, by omega⟩
+    · exact ⟨M2, by omega⟩
+  have hsE : hornerSum S (value (2 ^ w) p0) ([p1, p2].map (fun p => (value (2 ^ w) p : Int)))
+      = ((T * T * value (2 ^ w) p0 + T * value (2 ^ w) p1 + value (2 ^ w) p2 : Nat) : Int) := by
+    simp only [hornerSum, List.map, hTi]; push_cast; grind
+  have hsO : hornerSum S (value (2 ^ w) q0) ([q1, q2].map (fun p => (value (2 ^ w) p : Int)))
+      = ((T * T * value (2 ^ w) q0 + T * value (2 ^ w) q1 + value (2 ^ w) q2 : Nat) : Int) := by
+    simp only [hornerSum, List.map, hTi]; push_cast; grind
+  have bigK : 65536 * K ≤ 2 ^ w * K := Nat.mul_le_mul_right _ big
+  obtain ⟨ev, el, eL⟩ := horner_right hS' L0 l0 parts (by rw [hsE, hN]; exact_mod_cast (show _ < 2 ^ w * K by omega)) (by rw [hsE]; omega)
+  obtain ⟨ov, ol, oL⟩ := horner_right hS' M0 m0 parts' (by rw [hsO, hN]; exact_mod_cast (show _ < 2 ^ w * K by omega)) (by rw [hsO]; omega)
+  rw [hsE] at ev
+  rw [hsO] at ov
+  have ev' : value (2 ^ w) (horner w S k [p0, p1, p2]) = T * T * value (2 ^ w) p0 + T * value (2 ^ w) p1 + value (2 ^ w) p2 := by exact_mod_cast ev
+  have ov' : value (2 ^ w) (horner w S k [q0, q1, q2]) = T * T * value (2 ^ w) q0 + T * value (2 ^ w) q1 + value (2 ^ w) q2 := by exact_mod_cast ov
+  have fits : 2 * (2 ^ A * (T * T * value (2 ^ w) p0 + T * value (2 ^ w) p1 + value (2 ^ w) p2)
+      + 2 ^ B * (T * T * value (2 ^ w) q0 + T * value (2 ^ w) q1 + value (2 ^ w) q2)) < (2 ^ w) ^ (k + 1) := by
+    rw [hN]
+    have : 2 ^ A * (T * T * value (2 ^ w) p0 + T * value (2 ^ w) p1 + value (2 ^ w) p2) ≤ 2 * (273 * K) :=
+      Nat.mul_le_mul pA (by omega)
+    have : 2 ^ B * (T * T * value (2 ^ w) q0 + T * value (2 ^ w) q1 + value (2 ^ w) q2) ≤ 4 * (273 * K) :=
+      Nat.mul_le_mul pB (by omega)
+    omega
+  have r := evenOdd_right (w := w) (A := A) (B := B) (k := k) (by omega) (by omega) eL oL el ol ev' ov' fits
+  have eE : (2 : Int) ^ (2 * S) * (value (2 ^ w) p0 : Int) + 2 ^ S * value (2 ^ w) p1 + value (2 ^ w) p2
+      = ((T * T * value (2 ^ w) p0 + T * value (2 ^ w) p1 + value (2 ^ w) p2 : Nat) : Int) := by
+    rw [hT2i, hTi]; push_cast; grind
+  have oO : (2 : Int) ^ (2 * S) * (value (2 ^ w) q0 : Int) + 2 ^ S * value (2 ^ w) q1 + value (2 ^ w) q2
+      = ((T * T * value (2 ^ w) q0 + T * value (2 ^ w) q1 + value (2 ^ w) q2 : Nat) : Int) := by
+    rw [hT2i, hTi]; push_cast; grind
+  simp only [E, O, d, eE, oO]
+  exact r
+
+/-- **`toom66`'s value at 1/4, times `4^5`,** by `horner` over the six parts. -/
+theorem quarterOf_right {w k : Nat} (hw : 16 ≤ w) {p0 p1 p2 p3 p4 p5 : List Nat}
+    (L0 : Limbs (2 ^ w) p0) (L1 : Limbs (2 ^ w) p1) (L2 : Limbs (2 ^ w) p2) (L3 : Limbs (2 ^ w) p3) (L4 : Limbs (2 ^ w) p4) (L5 : Limbs (2 ^ w) p5)
+    (l0 : p0.length ≤ k) (l1 : p1.length ≤ k) (l2 : p2.length ≤ k) (l3 : p3.length ≤ k) (l4 : p4.length ≤ k) (l5 : p5.length ≤ k) :
+    (value (2 ^ w) (horner w 2 k [p0, p1, p2, p3, p4, p5]) : Int) = 1024 * (value (2 ^ w) p0 : Int) + 256 * value (2 ^ w) p1
+        + 64 * value (2 ^ w) p2 + 16 * value (2 ^ w) p3 + 4 * value (2 ^ w) p4 + value (2 ^ w) p5
+      ∧ (horner w 2 k [p0, p1, p2, p3, p4, p5]).length = k + 1 ∧ Limbs (2 ^ w) (horner w 2 k [p0, p1, p2, p3, p4, p5]) := by
+  have K0 := part_lt L0 l0
+  have K1 := part_lt L1 l1
+  have K2 := part_lt L2 l2
+  have K3 := part_lt L3 l3
+  have K4 := part_lt L4 l4
+  have K5 := part_lt L5 l5
+  have hN : (2 ^ w) ^ (k + 1) = 2 ^ w * (2 ^ w) ^ k := by rw [Nat.pow_succ, Nat.mul_comm]
+  have big : 65536 ≤ 2 ^ w := by have := Nat.pow_le_pow_right (show 0 < 2 by omega) hw; simpa using this
+  generalize (2 ^ w) ^ k = K at *
+  have bigK : 65536 * K ≤ 2 ^ w * K := Nat.mul_le_mul_right _ big
+  have parts : ∀ x ∈ [p1, p2, p3, p4, p5], Limbs (2 ^ w) x ∧ x.length ≤ k + 1 := by
+    intro x hx; simp at hx; rcases hx with rfl | rfl | rfl | rfl | rfl
+    · exact ⟨L1, by omega⟩
+    · exact ⟨L2, by omega⟩
+    · exact ⟨L3, by omega⟩
+    · exact ⟨L4, by omega⟩
+    · exact ⟨L5, by omega⟩
+  have hs : hornerSum 2 (value (2 ^ w) p0) ([p1, p2, p3, p4, p5].map (fun p => (value (2 ^ w) p : Int)))
+      = 1024 * (value (2 ^ w) p0 : Int) + 256 * value (2 ^ w) p1 + 64 * value (2 ^ w) p2 + 16 * value (2 ^ w) p3 + 4 * value (2 ^ w) p4
+        + value (2 ^ w) p5 := by
+    simp only [hornerSum, List.map]; grind
+  have fit : 1024 * value (2 ^ w) p0 + 256 * value (2 ^ w) p1 + 64 * value (2 ^ w) p2 + 16 * value (2 ^ w) p3 + 4 * value (2 ^ w) p4
+      + value (2 ^ w) p5 < 2 ^ w * K := by omega
+  obtain ⟨v, l, L⟩ := horner_right (S := 2) (by omega) L0 l0 parts (by rw [hs, hN]; omega) (by rw [hs]; omega)
+  rw [hs] at v
+  exact ⟨v, l, L⟩
+
+/-- `toom66`'s values of a number: at 1 and −1, 2 and −2, 4 and −4, 1/2 and −1/2 (times `2^5`), each pair with whether the second is below 0 (and then
+its absolute value), and at 1/4 (times `4^5`). -/
+structure Values6 where
+  one : List Nat
+  minusOne : List Nat
+  belowOne : Bool
+  two : List Nat
+  minusTwo : List Nat
+  belowTwo : Bool
+  four : List Nat
+  minusFour : List Nat
+  belowFour : Bool
+  half : List Nat
+  minusHalf : List Nat
+  belowHalf : Bool
+  quarter : List Nat
+
+/-- `sixths`: the parts of `k` limbs, and the highest one. -/
+def sixth (k : Nat) (a : List Nat) (i : Nat) : List Nat := if i < 5 then (a.drop (i * k)).take k else a.drop (5 * k)
+
+def values6 (w k : Nat) (a : List Nat) : Values6 :=
+  let p := sixth k a
+  let v1 := evenOdd w 0 1 0 (horner w 0 k [p 4, p 2, p 0]) (horner w 0 k [p 5, p 3, p 1])
+  let v2 := evenOdd w 0 1 1 (horner w 2 k [p 4, p 2, p 0]) (horner w 2 k [p 5, p 3, p 1])
+  let v4 := evenOdd w 0 1 2 (horner w 4 k [p 4, p 2, p 0]) (horner w 4 k [p 5, p 3, p 1])
+  let vh := evenOdd w 1 2 0 (horner w 2 k [p 0, p 2, p 4]) (horner w 2 k [p 1, p 3, p 5])
+  ⟨v1.1, v1.2.1, v1.2.2, v2.1, v2.2.1, v2.2.2, v4.1, v4.2.1, v4.2.2, vh.1, vh.2.1, vh.2.2, horner w 2 k [p 0, p 1, p 2, p 3, p 4, p 5]⟩
+
+/-- **`toom66`'s values of a number of more than `5k` and at most `6k` limbs.** -/
+theorem values6_right {k : Nat} {a : List Nat} (ha : Limbs (2 ^ 64) a) (hk' : a.length ≤ 6 * k) :
+    let v := values6 64 k a
+    let A0 := (value (2 ^ 64) (sixth k a 0) : Int)
+    let A1 := (value (2 ^ 64) (sixth k a 1) : Int)
+    let A2 := (value (2 ^ 64) (sixth k a 2) : Int)
+    let A3 := (value (2 ^ 64) (sixth k a 3) : Int)
+    let A4 := (value (2 ^ 64) (sixth k a 4) : Int)
+    let A5 := (value (2 ^ 64) (sixth k a 5) : Int)
+    let e1 := A0 + A2 + A4
+    let o1 := A1 + A3 + A5
+    let e2 := A0 + 4 * A2 + 16 * A4
+    let o2 := A1 + 4 * A3 + 16 * A5
+    let e4 := A0 + 16 * A2 + 256 * A4
+    let o4 := A1 + 16 * A3 + 256 * A5
+    let eh := 16 * A0 + 4 * A2 + A4
+    let oh := 16 * A1 + 4 * A3 + A5
+    (value (2 ^ 64) v.one : Int) = e1 + o1 ∧ (value (2 ^ 64) v.minusOne : Int) = (if e1 - o1 < 0 then -(e1 - o1) else e1 - o1)
+      ∧ v.belowOne = decide (e1 - o1 < 0)
+      ∧ (value (2 ^ 64) v.two : Int) = e2 + 2 * o2 ∧ (value (2 ^ 64) v.minusTwo : Int) = (if e2 - 2 * o2 < 0 then -(e2 - 2 * o2) else e2 - 2 * o2)
+      ∧ v.belowTwo = decide (e2 - 2 * o2 < 0)
+      ∧ (value (2 ^ 64) v.four : Int) = e4 + 4 * o4 ∧ (value (2 ^ 64) v.minusFour : Int) = (if e4 - 4 * o4 < 0 then -(e4 - 4 * o4) else e4 - 4 * o4)
+      ∧ v.belowFour = decide (e4 - 4 * o4 < 0)
+      ∧ (value (2 ^ 64) v.half : Int) = 2 * eh + oh ∧ (value (2 ^ 64) v.minusHalf : Int) = (if 2 * eh - oh < 0 then -(2 * eh - oh) else 2 * eh - oh)
+      ∧ v.belowHalf = decide (2 * eh - oh < 0)
+      ∧ (value (2 ^ 64) v.quarter : Int) = 1024 * A0 + 256 * A1 + 64 * A2 + 16 * A3 + 4 * A4 + A5
+      ∧ v.one.length = k + 1 ∧ v.minusOne.length = k + 1 ∧ v.two.length = k + 1 ∧ v.minusTwo.length = k + 1 ∧ v.four.length = k + 1
+      ∧ v.minusFour.length = k + 1 ∧ v.half.length = k + 1 ∧ v.minusHalf.length = k + 1 ∧ v.quarter.length = k + 1
+      ∧ Limbs (2 ^ 64) v.one ∧ Limbs (2 ^ 64) v.minusOne ∧ Limbs (2 ^ 64) v.two ∧ Limbs (2 ^ 64) v.minusTwo ∧ Limbs (2 ^ 64) v.four
+      ∧ Limbs (2 ^ 64) v.minusFour ∧ Limbs (2 ^ 64) v.half ∧ Limbs (2 ^ 64) v.minusHalf ∧ Limbs (2 ^ 64) v.quarter := by
+  intro v A0 A1 A2 A3 A4 A5 e1 o1 e2 o2 e4 o4 eh oh
+  have L : ∀ i, Limbs (2 ^ 64) (sixth k a i) := by
+    intro i; simp only [sixth]; split
+    · exact (ha.drop _).take _
+    · exact ha.drop _
+  have l : ∀ i, (sixth k a i).length ≤ k := by
+    intro i; simp only [sixth]; split
+    · simp only [List.length_take]; exact Nat.min_le_left _ _
+    · simp; omega
+  obtain ⟨a1, m1, b1, al1, ml1, aL1, mL1⟩ := pointOf_right (w := 64) (k := k) (S := 0) (A := 0) (B := 0) (by omega) (by omega) (by omega) (by omega)
+    (L 4) (L 2) (L 0) (L 5) (L 3) (L 1) (l 4) (l 2) (l 0) (l 5) (l 3) (l 1)
+  obtain ⟨a2, m2, b2, al2, ml2, aL2, mL2⟩ := pointOf_right (w := 64) (k := k) (S := 2) (A := 0) (B := 1) (by omega) (by omega) (by omega) (by omega)
+    (L 4) (L 2) (L 0) (L 5) (L 3) (L 1) (l 4) (l 2) (l 0) (l 5) (l 3) (l 1)
+  obtain ⟨a4, m4, b4, al4, ml4, aL4, mL4⟩ := pointOf_right (w := 64) (k := k) (S := 4) (A := 0) (B := 2) (by omega) (by omega) (by omega) (by omega)
+    (L 4) (L 2) (L 0) (L 5) (L 3) (L 1) (l 4) (l 2) (l 0) (l 5) (l 3) (l 1)
+  obtain ⟨ah, mh, bh, alh, mlh, aLh, mLh⟩ := pointOf_right (w := 64) (k := k) (S := 2) (A := 1) (B := 0) (by omega) (by omega) (by omega) (by omega)
+    (L 0) (L 2) (L 4) (L 1) (L 3) (L 5) (l 0) (l 2) (l 4) (l 1) (l 3) (l 5)
+  obtain ⟨aq, lq, Lq⟩ := quarterOf_right (w := 64) (k := k) (by omega) (L 0) (L 1) (L 2) (L 3) (L 4) (L 5) (l 0) (l 1) (l 2) (l 3) (l 4) (l 5)
+  simp only [Nat.reduceMul, Nat.reduceAdd, Int.reducePow, Int.pow_zero, Int.one_mul] at a1 m1 b1 a2 m2 b2 a4 m4 b4 ah mh bh
+  simp only [v, values6]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, aq, al1, ml1, al2, ml2, al4, ml4, alh, mlh, lq, aL1, mL1, aL2, mL2, aL4, mL4, aLh, mLh, Lq⟩
+  · rw [a1] <;> simp only [e1, o1, A0, A1, A2, A3, A4, A5] <;> omega
+  · rw [m1] <;> simp only [e1, o1, A0, A1, A2, A3, A4, A5] <;> split <;> split <;> omega
+  · rw [b1] <;> simp only [e1, o1, A0, A1, A2, A3, A4, A5, decide_eq_decide] <;> omega
+  · rw [a2] <;> simp only [e2, o2, A0, A1, A2, A3, A4, A5] <;> omega
+  · rw [m2] <;> simp only [e2, o2, A0, A1, A2, A3, A4, A5] <;> split <;> split <;> omega
+  · rw [b2] <;> simp only [e2, o2, A0, A1, A2, A3, A4, A5, decide_eq_decide] <;> omega
+  · rw [a4] <;> simp only [e4, o4, A0, A1, A2, A3, A4, A5] <;> omega
+  · rw [m4] <;> simp only [e4, o4, A0, A1, A2, A3, A4, A5] <;> split <;> split <;> omega
+  · rw [b4] <;> simp only [e4, o4, A0, A1, A2, A3, A4, A5, decide_eq_decide] <;> omega
+  · rw [ah] <;> simp only [eh, oh, A0, A1, A2, A3, A4, A5] <;> omega
+  · rw [mh] <;> simp only [eh, oh, A0, A1, A2, A3, A4, A5] <;> split <;> split <;> omega
+  · rw [bh] <;> simp only [eh, oh, A0, A1, A2, A3, A4, A5, decide_eq_decide] <;> omega
+
+/-- `toom66`'s eleven products in `interpolate6`'s order: at 1, −1, 2, −2, 4, −4, 1/2, −1/2, 1/4, and those of the lowest and of the highest sixths;
+and whether the values at −1, −2, −4 and −1/2 of the product are below 0 (a square's aren't). -/
+def toom6Products (w : Nat) (mul : Bool → List Nat → List Nat → List Nat) (same : Bool) (k : Nat) (a b : List Nat) :
+    List (List Nat) × Bool × Bool × Bool × Bool :=
+  let x := values6 w k a
+  let y := if same then x else values6 w k b
+  ([mul same x.one y.one, mul same x.minusOne y.minusOne, mul same x.two y.two, mul same x.minusTwo y.minusTwo, mul same x.four y.four,
+    mul same x.minusFour y.minusFour, mul same x.half y.half, mul same x.minusHalf y.minusHalf, mul same x.quarter y.quarter,
+    mul same (sixth k a 0) (sixth k b 0), mul same (sixth k a 5) (sixth k b 5)],
+    !same && x.belowOne != y.belowOne, !same && x.belowTwo != y.belowTwo, !same && x.belowFour != y.belowFour,
+    !same && x.belowHalf != y.belowHalf)
+
+/-- `interpolate6`'s last lines: the products at 0 and ∞ where they are, the even coefficients' lowest `2k` limbs beside them and the rest of each added,
+then the odd coefficients added. (`c2`, `c4`, `c6`, `c8` are in 0, 2, 6, 4; `c1`, `c3`, `c5`, `c7`, `c9` in 8, 7, 1, 3, 5.) -/
+def recompose6 (w k : Nat) (v : List (List Nat)) : List Nat :=
+  let c2 := v.getD 0 []
+  let c4 := v.getD 2 []
+  let c6 := v.getD 6 []
+  let c8 := v.getD 4 []
+  let r := v.getD 9 [] ++ c2.take (2 * k) ++ c4.take (2 * k) ++ c6.take (2 * k) ++ c8.take (2 * k) ++ v.getD 10 []
+  let r := addAt (2 ^ w) (addAt (2 ^ w) (addAt (2 ^ w) (addAt (2 ^ w) r (4 * k) (c2.drop (2 * k))) (6 * k) (c4.drop (2 * k))) (8 * k)
+    (c6.drop (2 * k))) (10 * k) (c8.drop (2 * k))
+  addAt (2 ^ w) (addAt (2 ^ w) (addAt (2 ^ w) (addAt (2 ^ w) (addAt (2 ^ w) r k (v.getD 8 [])) (3 * k) (v.getD 7 [])) (5 * k) (v.getD 1 []))
+    (7 * k) (v.getD 3 [])) (9 * k) (v.getD 5 [])
+
+/-- `toom66`: the products, the steps that find the coefficients from them (`interpolate6`), and the coefficients where they go. -/
+def toom6 (w : Nat) : Way := fun mul same a b =>
+  let k := (a.length + 5) / 6
+  let p := toom6Products w mul same k a b
+  let v := exec w p.1 (toom6Steps p.2.1 p.2.2.1 p.2.2.2.1 p.2.2.2.2)
+  recompose6 w k (v.take 9 ++ p.1.drop 9)
+
+/-- The coefficients of the product of two numbers' sixths. -/
+def coeffs6 (β k : Nat) (a b : List Nat) : List Nat :=
+  let A := fun i => value β (sixth k a i)
+  let B := fun i => value β (sixth k b i)
+  [A 0 * B 0, A 0 * B 1 + A 1 * B 0, A 0 * B 2 + A 1 * B 1 + A 2 * B 0, A 0 * B 3 + A 1 * B 2 + A 2 * B 1 + A 3 * B 0,
+    A 0 * B 4 + A 1 * B 3 + A 2 * B 2 + A 3 * B 1 + A 4 * B 0, A 0 * B 5 + A 1 * B 4 + A 2 * B 3 + A 3 * B 2 + A 4 * B 1 + A 5 * B 0,
+    A 1 * B 5 + A 2 * B 4 + A 3 * B 3 + A 4 * B 2 + A 5 * B 1, A 2 * B 5 + A 3 * B 4 + A 4 * B 3 + A 5 * B 2, A 3 * B 5 + A 4 * B 4 + A 5 * B 3,
+    A 4 * B 5 + A 5 * B 4, A 5 * B 5]
+
+/-- The coefficients of the product of two numbers' sixths, as numbers. -/
+abbrev cs6 (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) : List Nat :=
+  [A0 * B0, A0 * B1 + A1 * B0, A0 * B2 + A1 * B1 + A2 * B0, A0 * B3 + A1 * B2 + A2 * B1 + A3 * B0, A0 * B4 + A1 * B3 + A2 * B2 + A3 * B1 + A4 * B0,
+    A0 * B5 + A1 * B4 + A2 * B3 + A3 * B2 + A4 * B1 + A5 * B0, A1 * B5 + A2 * B4 + A3 * B3 + A4 * B2 + A5 * B1,
+    A2 * B5 + A3 * B4 + A4 * B3 + A5 * B2, A3 * B5 + A4 * B4 + A5 * B3, A4 * B5 + A5 * B4, A5 * B5]
+
+theorem form6_one (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (((A0 : Int) + A2 + A4) + (A1 + A3 + A5)) * (((B0 : Int) + B2 + B4) + (B1 + B3 + B5))
+      = Form.eval [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form6_minusOne (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (((A0 : Int) + A2 + A4) - (A1 + A3 + A5)) * (((B0 : Int) + B2 + B4) - (B1 + B3 + B5))
+        = Form.eval [1, -1, 1, -1, 1, -1, 1, -1, 1, -1, 1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5)
+      ∧ -((((A0 : Int) + A2 + A4) - (A1 + A3 + A5)) * (((B0 : Int) + B2 + B4) - (B1 + B3 + B5)))
+        = Form.eval [-1, 1, -1, 1, -1, 1, -1, 1, -1, 1, -1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+theorem form6_two (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (((A0 : Int) + 4 * A2 + 16 * A4) + 2 * (A1 + 4 * A3 + 16 * A5)) * (((B0 : Int) + 4 * B2 + 16 * B4) + 2 * (B1 + 4 * B3 + 16 * B5))
+      = Form.eval [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form6_minusTwo (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (((A0 : Int) + 4 * A2 + 16 * A4) - 2 * (A1 + 4 * A3 + 16 * A5)) * (((B0 : Int) + 4 * B2 + 16 * B4) - 2 * (B1 + 4 * B3 + 16 * B5))
+        = Form.eval [1, -2, 4, -8, 16, -32, 64, -128, 256, -512, 1024] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5)
+      ∧ -((((A0 : Int) + 4 * A2 + 16 * A4) - 2 * (A1 + 4 * A3 + 16 * A5)) * (((B0 : Int) + 4 * B2 + 16 * B4) - 2 * (B1 + 4 * B3 + 16 * B5)))
+        = Form.eval [-1, 2, -4, 8, -16, 32, -64, 128, -256, 512, -1024] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+theorem form6_four (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (((A0 : Int) + 16 * A2 + 256 * A4) + 4 * (A1 + 16 * A3 + 256 * A5)) * (((B0 : Int) + 16 * B2 + 256 * B4) + 4 * (B1 + 16 * B3 + 256 * B5))
+      = Form.eval [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536, 262144, 1048576] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form6_minusFour (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (((A0 : Int) + 16 * A2 + 256 * A4) - 4 * (A1 + 16 * A3 + 256 * A5)) * (((B0 : Int) + 16 * B2 + 256 * B4) - 4 * (B1 + 16 * B3 + 256 * B5))
+        = Form.eval [1, -4, 16, -64, 256, -1024, 4096, -16384, 65536, -262144, 1048576] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5)
+      ∧ -((((A0 : Int) + 16 * A2 + 256 * A4) - 4 * (A1 + 16 * A3 + 256 * A5))
+          * (((B0 : Int) + 16 * B2 + 256 * B4) - 4 * (B1 + 16 * B3 + 256 * B5)))
+        = Form.eval [-1, 4, -16, 64, -256, 1024, -4096, 16384, -65536, 262144, -1048576] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+theorem form6_half (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (2 * (16 * (A0 : Int) + 4 * A2 + A4) + (16 * A1 + 4 * A3 + A5)) * (2 * (16 * (B0 : Int) + 4 * B2 + B4) + (16 * B1 + 4 * B3 + B5))
+      = Form.eval [1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form6_minusHalf (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (2 * (16 * (A0 : Int) + 4 * A2 + A4) - (16 * A1 + 4 * A3 + A5)) * (2 * (16 * (B0 : Int) + 4 * B2 + B4) - (16 * B1 + 4 * B3 + B5))
+        = Form.eval [1024, -512, 256, -128, 64, -32, 16, -8, 4, -2, 1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5)
+      ∧ -((2 * (16 * (A0 : Int) + 4 * A2 + A4) - (16 * A1 + 4 * A3 + A5)) * (2 * (16 * (B0 : Int) + 4 * B2 + B4) - (16 * B1 + 4 * B3 + B5)))
+        = Form.eval [-1024, 512, -256, 128, -64, 32, -16, 8, -4, 2, -1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+theorem form6_quarter (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    (1024 * (A0 : Int) + 256 * A1 + 64 * A2 + 16 * A3 + 4 * A4 + A5) * (1024 * (B0 : Int) + 256 * B1 + 64 * B2 + 16 * B3 + 4 * B4 + B5)
+      = Form.eval [1048576, 262144, 65536, 16384, 4096, 1024, 256, 64, 16, 4, 1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; grind
+
+theorem form6_ends (A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5 : Nat) :
+    ((A0 * B0 : Nat) : Int) = Form.eval [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5)
+      ∧ ((A5 * B5 : Nat) : Int) = Form.eval [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1] (cs6 A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5) := by
+  simp only [Form.eval]; push_cast; constructor <;> grind
+
+/-- What's said of eleven numbers, nine working ones and two read, given what's said of each. -/
+theorem holds_eleven {w L : Nat} {c : List Nat} {p0 p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 : List Nat} {f0 f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 : Form}
+    (h0 : p0.length = L ∧ Limbs (2 ^ w) p0 ∧ f0.length = c.length ∧ (value (2 ^ w) p0 : Int) = f0.eval c)
+    (h1 : p1.length = L ∧ Limbs (2 ^ w) p1 ∧ f1.length = c.length ∧ (value (2 ^ w) p1 : Int) = f1.eval c)
+    (h2 : p2.length = L ∧ Limbs (2 ^ w) p2 ∧ f2.length = c.length ∧ (value (2 ^ w) p2 : Int) = f2.eval c)
+    (h3 : p3.length = L ∧ Limbs (2 ^ w) p3 ∧ f3.length = c.length ∧ (value (2 ^ w) p3 : Int) = f3.eval c)
+    (h4 : p4.length = L ∧ Limbs (2 ^ w) p4 ∧ f4.length = c.length ∧ (value (2 ^ w) p4 : Int) = f4.eval c)
+    (h5 : p5.length = L ∧ Limbs (2 ^ w) p5 ∧ f5.length = c.length ∧ (value (2 ^ w) p5 : Int) = f5.eval c)
+    (h6 : p6.length = L ∧ Limbs (2 ^ w) p6 ∧ f6.length = c.length ∧ (value (2 ^ w) p6 : Int) = f6.eval c)
+    (h7 : p7.length = L ∧ Limbs (2 ^ w) p7 ∧ f7.length = c.length ∧ (value (2 ^ w) p7 : Int) = f7.eval c)
+    (h8 : p8.length = L ∧ Limbs (2 ^ w) p8 ∧ f8.length = c.length ∧ (value (2 ^ w) p8 : Int) = f8.eval c)
+    (h9 : p9.length ≤ L ∧ Limbs (2 ^ w) p9 ∧ f9.length = c.length ∧ (value (2 ^ w) p9 : Int) = f9.eval c)
+    (h10 : p10.length ≤ L ∧ Limbs (2 ^ w) p10 ∧ f10.length = c.length ∧ (value (2 ^ w) p10 : Int) = f10.eval c) :
+    Holds w 9 L c [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10] [f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10] := by
+  refine ⟨rfl, by simp, ?_, ?_, ?_, ?_⟩
+  · intro i hi
+    simp only [List.length_cons, List.length_nil] at hi
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact h0.2.2.1
+    · exact h1.2.2.1
+    · exact h2.2.2.1
+    · exact h3.2.2.1
+    · exact h4.2.2.1
+    · exact h5.2.2.1
+    · exact h6.2.2.1
+    · exact h7.2.2.1
+    · exact h8.2.2.1
+    · exact h9.2.2.1
+    · exact h10.2.2.1
+  · intro i hi
+    simp only [List.length_cons, List.length_nil] at hi
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact h0.2.1
+    · exact h1.2.1
+    · exact h2.2.1
+    · exact h3.2.1
+    · exact h4.2.1
+    · exact h5.2.1
+    · exact h6.2.1
+    · exact h7.2.1
+    · exact h8.2.1
+    · exact h9.2.1
+    · exact h10.2.1
+  · intro i hi
+    rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact ⟨h0.1, 0, by show (value (2 ^ w) p0 : Int) = f0.eval c + 0 * _; rw [h0.2.2.2]; simp⟩
+    · exact ⟨h1.1, 0, by show (value (2 ^ w) p1 : Int) = f1.eval c + 0 * _; rw [h1.2.2.2]; simp⟩
+    · exact ⟨h2.1, 0, by show (value (2 ^ w) p2 : Int) = f2.eval c + 0 * _; rw [h2.2.2.2]; simp⟩
+    · exact ⟨h3.1, 0, by show (value (2 ^ w) p3 : Int) = f3.eval c + 0 * _; rw [h3.2.2.2]; simp⟩
+    · exact ⟨h4.1, 0, by show (value (2 ^ w) p4 : Int) = f4.eval c + 0 * _; rw [h4.2.2.2]; simp⟩
+    · exact ⟨h5.1, 0, by show (value (2 ^ w) p5 : Int) = f5.eval c + 0 * _; rw [h5.2.2.2]; simp⟩
+    · exact ⟨h6.1, 0, by show (value (2 ^ w) p6 : Int) = f6.eval c + 0 * _; rw [h6.2.2.2]; simp⟩
+    · exact ⟨h7.1, 0, by show (value (2 ^ w) p7 : Int) = f7.eval c + 0 * _; rw [h7.2.2.2]; simp⟩
+    · exact ⟨h8.1, 0, by show (value (2 ^ w) p8 : Int) = f8.eval c + 0 * _; rw [h8.2.2.2]; simp⟩
+  · intro i hi hb
+    simp only [List.length_cons, List.length_nil] at hb
+    rcases (by omega : i = 9 ∨ i = 10) with rfl | rfl
+    · exact ⟨h9.1, h9.2.2.2⟩
+    · exact ⟨h10.1, h10.2.2.2⟩
+
+/-- **`toom66`'s products are the values of the forms** that the steps start from, at the coefficients of the product. -/
+theorem toom6Products_right {mul : Bool → List Nat → List Nat → List Nat} {same : Bool} {k : Nat} {a b : List Nat}
+    (hm : MultipliesUpTo (2 ^ 64) mul (k + 1)) (hs : same = true → a = b) (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b)
+    (bl : b.length ≤ a.length) (k5 : 5 * k < b.length) (k6 : a.length ≤ 6 * k) :
+    let P := toom6Products 64 mul same k a b
+    Holds 64 9 (2 * k + 2) (coeffs6 (2 ^ 64) k a b) P.1 (toom6Forms P.2.1 P.2.2.1 P.2.2.2.1 P.2.2.2.2)
+      ∧ (P.1.getD 9 []).length = 2 * k ∧ (P.1.getD 10 []).length = a.length + b.length - 10 * k := by
+  have sL : ∀ {x : List Nat}, Limbs (2 ^ 64) x → ∀ i, Limbs (2 ^ 64) (sixth k x i) := by
+    intro x hx i; simp only [sixth]; split
+    · exact (hx.drop _).take _
+    · exact hx.drop _
+  have pa0 : (sixth k a 0).length = k := by simp [sixth]; omega
+  have pb0 : (sixth k b 0).length = k := by simp [sixth]; omega
+  have pa5 : (sixth k a 5).length = a.length - 5 * k := by simp [sixth]
+  have pb5 : (sixth k b 5).length = b.length - 5 * k := by simp [sixth]
+  obtain ⟨v9, l9, L9⟩ := hm same (sixth k a 0) (sixth k b 0) (fun h => by rw [hs h]) (sL ha 0) (sL hb 0) (by omega) (by omega)
+  obtain ⟨v10, l10, L10⟩ := hm same (sixth k a 5) (sixth k b 5) (fun h => by rw [hs h]) (sL ha 5) (sL hb 5) (by omega) (by omega)
+  have l9' : (mul same (sixth k a 0) (sixth k b 0)).length = 2 * k := by rw [l9, pa0, pb0]; omega
+  have l10' : (mul same (sixth k a 5) (sixth k b 5)).length ≤ 2 * k + 2 := by rw [l10, pa5, pb5]; omega
+  have l10'' : (mul same (sixth k a 5) (sixth k b 5)).length = a.length + b.length - 10 * k := by rw [l10, pa5, pb5]; omega
+  have l9'' : (mul same (sixth k a 0) (sixth k b 0)).length ≤ 2 * k + 2 := by rw [l9']; omega
+  clear l9 l10 pa0 pb0 pa5 pb5 sL
+  have xa := values6_right (k := k) ha k6
+  have xb := values6_right (k := k) hb (by omega)
+  have exy : same = true → values6 64 k a = values6 64 k b := fun h => by rw [hs h]
+  have eab : same = true → value (2 ^ 64) (sixth k a 0) = value (2 ^ 64) (sixth k b 0) ∧ value (2 ^ 64) (sixth k a 1) = value (2 ^ 64) (sixth k b 1)
+      ∧ value (2 ^ 64) (sixth k a 2) = value (2 ^ 64) (sixth k b 2) ∧ value (2 ^ 64) (sixth k a 3) = value (2 ^ 64) (sixth k b 3)
+      ∧ value (2 ^ 64) (sixth k a 4) = value (2 ^ 64) (sixth k b 4) ∧ value (2 ^ 64) (sixth k a 5) = value (2 ^ 64) (sixth k b 5) :=
+    fun h => by rw [hs h]; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  have ey : (if same = true then values6 64 k a else values6 64 k b) = values6 64 k b := by
+    split
+    · rename_i h; rw [hs h]
+    · rfl
+  simp only [toom6Products, ey, coeffs6]
+  generalize values6 64 k a = x at *
+  generalize values6 64 k b = y at *
+  obtain ⟨x1, xm1, xs1, x2, xm2, xs2, x4, xm4, xs4, xh, xmh, xsh, xq, xl1, xlm1, xl2, xlm2, xl4, xlm4, xlh, xlmh, xlq,
+    xL1, xLm1, xL2, xLm2, xL4, xLm4, xLh, xLmh, xLq⟩ := xa
+  obtain ⟨y1, ym1, ys1, y2, ym2, ys2, y4, ym4, ys4, yh, ymh, ysh, yq, yl1, ylm1, yl2, ylm2, yl4, ylm4, ylh, ylmh, ylq,
+    yL1, yLm1, yL2, yLm2, yL4, yLm4, yLh, yLmh, yLq⟩ := xb
+  have kk : k + 1 + (k + 1) = 2 * k + 2 := by omega
+  obtain ⟨v0, l0, L0⟩ := hm same x.one y.one (fun h => by rw [exy h]) xL1 yL1 (Nat.le_of_eq (by rw [xl1, yl1])) (Nat.le_of_eq xl1)
+  obtain ⟨v1, l1, L1⟩ := hm same x.minusOne y.minusOne (fun h => by rw [exy h]) xLm1 yLm1 (Nat.le_of_eq (by rw [xlm1, ylm1])) (Nat.le_of_eq xlm1)
+  obtain ⟨v2, l2, L2⟩ := hm same x.two y.two (fun h => by rw [exy h]) xL2 yL2 (Nat.le_of_eq (by rw [xl2, yl2])) (Nat.le_of_eq xl2)
+  obtain ⟨v3, l3, L3⟩ := hm same x.minusTwo y.minusTwo (fun h => by rw [exy h]) xLm2 yLm2 (Nat.le_of_eq (by rw [xlm2, ylm2])) (Nat.le_of_eq xlm2)
+  obtain ⟨v4, l4, L4⟩ := hm same x.four y.four (fun h => by rw [exy h]) xL4 yL4 (Nat.le_of_eq (by rw [xl4, yl4])) (Nat.le_of_eq xl4)
+  obtain ⟨v5, l5, L5⟩ := hm same x.minusFour y.minusFour (fun h => by rw [exy h]) xLm4 yLm4 (Nat.le_of_eq (by rw [xlm4, ylm4])) (Nat.le_of_eq xlm4)
+  obtain ⟨v6, l6, L6⟩ := hm same x.half y.half (fun h => by rw [exy h]) xLh yLh (Nat.le_of_eq (by rw [xlh, ylh])) (Nat.le_of_eq xlh)
+  obtain ⟨v7, l7, L7⟩ := hm same x.minusHalf y.minusHalf (fun h => by rw [exy h]) xLmh yLmh (Nat.le_of_eq (by rw [xlmh, ylmh])) (Nat.le_of_eq xlmh)
+  obtain ⟨v8, l8, L8⟩ := hm same x.quarter y.quarter (fun h => by rw [exy h]) xLq yLq (Nat.le_of_eq (by rw [xlq, ylq])) (Nat.le_of_eq xlq)
+  rw [xl1, yl1, kk] at l0
+  rw [xlm1, ylm1, kk] at l1
+  rw [xl2, yl2, kk] at l2
+  rw [xlm2, ylm2, kk] at l3
+  rw [xl4, yl4, kk] at l4
+  rw [xlm4, ylm4, kk] at l5
+  rw [xlh, ylh, kk] at l6
+  rw [xlmh, ylmh, kk] at l7
+  rw [xlq, ylq, kk] at l8
+  generalize mul same x.one y.one = q0 at *
+  generalize mul same x.minusOne y.minusOne = q1 at *
+  generalize mul same x.two y.two = q2 at *
+  generalize mul same x.minusTwo y.minusTwo = q3 at *
+  generalize mul same x.four y.four = q4 at *
+  generalize mul same x.minusFour y.minusFour = q5 at *
+  generalize mul same x.half y.half = q6 at *
+  generalize mul same x.minusHalf y.minusHalf = q7 at *
+  generalize mul same x.quarter y.quarter = q8 at *
+  generalize mul same (sixth k a 0) (sixth k b 0) = q9 at *
+  generalize mul same (sixth k a 5) (sixth k b 5) = q10 at *
+  generalize value (2 ^ 64) (sixth k a 0) = A0 at *
+  generalize value (2 ^ 64) (sixth k a 1) = A1 at *
+  generalize value (2 ^ 64) (sixth k a 2) = A2 at *
+  generalize value (2 ^ 64) (sixth k a 3) = A3 at *
+  generalize value (2 ^ 64) (sixth k a 4) = A4 at *
+  generalize value (2 ^ 64) (sixth k a 5) = A5 at *
+  generalize value (2 ^ 64) (sixth k b 0) = B0 at *
+  generalize value (2 ^ 64) (sixth k b 1) = B1 at *
+  generalize value (2 ^ 64) (sixth k b 2) = B2 at *
+  generalize value (2 ^ 64) (sixth k b 3) = B3 at *
+  generalize value (2 ^ 64) (sixth k b 4) = B4 at *
+  generalize value (2 ^ 64) (sixth k b 5) = B5 at *
+  refine ⟨?_, l9', l10''⟩
+  apply holds_eleven
+  · refine ⟨l0, L0, rfl, ?_⟩
+    rw [v0]; push_cast; rw [x1, y1]; exact form6_one A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5
+  · refine ⟨l1, L1, by split <;> rfl, ?_⟩
+    rw [v1]; push_cast; rw [xm1, ym1, abs_mul_abs]
+    cases same
+    · simp only [Bool.not_false, Bool.true_and, xs1, ys1]
+      by_cases hc : (decide ((A0 : Int) + A2 + A4 - (A1 + A3 + A5) < 0) != decide ((B0 : Int) + B2 + B4 - (B1 + B3 + B5) < 0)) = true
+      · simp only [hc, ite_true]; exact (form6_minusOne A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).2
+      · simp only [hc, Bool.false_eq_true, ite_false]; exact (form6_minusOne A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).1
+    · obtain ⟨e0, e1, e2, e3, e4, e5⟩ := eab rfl
+      subst e0 e1 e2 e3 e4 e5
+      simp only [Bool.not_true, Bool.false_and, bne_self_eq_false, Bool.false_eq_true, ite_false]
+      exact (form6_minusOne A0 A1 A2 A3 A4 A5 A0 A1 A2 A3 A4 A5).1
+  · refine ⟨l2, L2, rfl, ?_⟩
+    rw [v2]; push_cast; rw [x2, y2]; exact form6_two A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5
+  · refine ⟨l3, L3, by split <;> rfl, ?_⟩
+    rw [v3]; push_cast; rw [xm2, ym2, abs_mul_abs]
+    cases same
+    · simp only [Bool.not_false, Bool.true_and, xs2, ys2]
+      by_cases hc : (decide ((A0 : Int) + 4 * A2 + 16 * A4 - 2 * (A1 + 4 * A3 + 16 * A5) < 0)
+          != decide ((B0 : Int) + 4 * B2 + 16 * B4 - 2 * (B1 + 4 * B3 + 16 * B5) < 0)) = true
+      · simp only [hc, ite_true]; exact (form6_minusTwo A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).2
+      · simp only [hc, Bool.false_eq_true, ite_false]; exact (form6_minusTwo A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).1
+    · obtain ⟨e0, e1, e2, e3, e4, e5⟩ := eab rfl
+      subst e0 e1 e2 e3 e4 e5
+      simp only [Bool.not_true, Bool.false_and, bne_self_eq_false, Bool.false_eq_true, ite_false]
+      exact (form6_minusTwo A0 A1 A2 A3 A4 A5 A0 A1 A2 A3 A4 A5).1
+  · refine ⟨l4, L4, rfl, ?_⟩
+    rw [v4]; push_cast; rw [x4, y4]; exact form6_four A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5
+  · refine ⟨l5, L5, by split <;> rfl, ?_⟩
+    rw [v5]; push_cast; rw [xm4, ym4, abs_mul_abs]
+    cases same
+    · simp only [Bool.not_false, Bool.true_and, xs4, ys4]
+      by_cases hc : (decide ((A0 : Int) + 16 * A2 + 256 * A4 - 4 * (A1 + 16 * A3 + 256 * A5) < 0)
+          != decide ((B0 : Int) + 16 * B2 + 256 * B4 - 4 * (B1 + 16 * B3 + 256 * B5) < 0)) = true
+      · simp only [hc, ite_true]; exact (form6_minusFour A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).2
+      · simp only [hc, Bool.false_eq_true, ite_false]; exact (form6_minusFour A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).1
+    · obtain ⟨e0, e1, e2, e3, e4, e5⟩ := eab rfl
+      subst e0 e1 e2 e3 e4 e5
+      simp only [Bool.not_true, Bool.false_and, bne_self_eq_false, Bool.false_eq_true, ite_false]
+      exact (form6_minusFour A0 A1 A2 A3 A4 A5 A0 A1 A2 A3 A4 A5).1
+  · refine ⟨l6, L6, rfl, ?_⟩
+    rw [v6]; push_cast; rw [xh, yh]; exact form6_half A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5
+  · refine ⟨l7, L7, by split <;> rfl, ?_⟩
+    rw [v7]; push_cast; rw [xmh, ymh, abs_mul_abs]
+    cases same
+    · simp only [Bool.not_false, Bool.true_and, xsh, ysh]
+      by_cases hc : (decide (2 * (16 * (A0 : Int) + 4 * A2 + A4) - (16 * A1 + 4 * A3 + A5) < 0)
+          != decide (2 * (16 * (B0 : Int) + 4 * B2 + B4) - (16 * B1 + 4 * B3 + B5) < 0)) = true
+      · simp only [hc, ite_true]; exact (form6_minusHalf A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).2
+      · simp only [hc, Bool.false_eq_true, ite_false]; exact (form6_minusHalf A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).1
+    · obtain ⟨e0, e1, e2, e3, e4, e5⟩ := eab rfl
+      subst e0 e1 e2 e3 e4 e5
+      simp only [Bool.not_true, Bool.false_and, bne_self_eq_false, Bool.false_eq_true, ite_false]
+      exact (form6_minusHalf A0 A1 A2 A3 A4 A5 A0 A1 A2 A3 A4 A5).1
+  · refine ⟨l8, L8, rfl, ?_⟩
+    rw [v8]; push_cast; rw [xq, yq]; exact form6_quarter A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5
+  · refine ⟨l9'', L9, rfl, ?_⟩
+    rw [v9]; exact (form6_ends A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).1
+  · refine ⟨l10', L10, rfl, ?_⟩
+    rw [v10]; exact (form6_ends A0 A1 A2 A3 A4 A5 B0 B1 B2 B3 B4 B5).2
+
+/-- The sum that `interpolate6`'s last lines make. -/
+theorem recompose6_sum {F R1 R2 R3 R4 R5 R6 R7 R8 R U0 U1 U2 U3 U4 U5 U6 U7 U8 U9 U10 T2 T4 T6 T8 D2 D4 D6 D8 K P c1 c2 c3 c4 c5 c6 c7 c8 c9 : Int}
+    (rv : R = U9 + K ^ 2 * T2 + K ^ 4 * T4 + K ^ 6 * T6 + K ^ 8 * T8 + K ^ 10 * U10) (a1 : R1 = R + K ^ 4 * D2 + c1 * P)
+    (a2 : R2 = R1 + K ^ 6 * D4 + c2 * P) (a3 : R3 = R2 + K ^ 8 * D6 + c3 * P) (a4 : R4 = R3 + K ^ 10 * D8 + c4 * P)
+    (a5 : R5 = R4 + K * U8 + c5 * P) (a6 : R6 = R5 + K ^ 3 * U7 + c6 * P) (a7 : R7 = R6 + K ^ 5 * U1 + c7 * P)
+    (a8 : R8 = R7 + K ^ 7 * U3 + c8 * P) (a9 : F = R8 + K ^ 9 * U5 + c9 * P)
+    (cut2 : U0 = T2 + K ^ 2 * D2) (cut4 : U2 = T4 + K ^ 2 * D4) (cut6 : U6 = T6 + K ^ 2 * D6) (cut8 : U4 = T8 + K ^ 2 * D8) :
+    F = U9 + K * U8 + K ^ 2 * U0 + K ^ 3 * U7 + K ^ 4 * U2 + K ^ 5 * U1 + K ^ 6 * U6 + K ^ 7 * U3 + K ^ 8 * U4 + K ^ 9 * U5 + K ^ 10 * U10
+      + (c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9) * P := by
+  subst rv a1 a2 a3 a4 a5 a6 a7 a8 a9 cut2 cut4 cut6 cut8; grind
+
+/-- **`interpolate6`'s last lines give the product** from its coefficients, modulo `β^N`. -/
+theorem recompose6_right {w k N : Nat} (hw : 0 < w) {v : List (List Nat)} {C0 C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 : Nat} (hN : 10 * k ≤ N)
+    (e0 : (v.getD 0 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 0 []) ∧ value (2 ^ w) (v.getD 0 []) = C2)
+    (e1 : (v.getD 1 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 1 []) ∧ value (2 ^ w) (v.getD 1 []) = C5)
+    (e2 : (v.getD 2 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 2 []) ∧ value (2 ^ w) (v.getD 2 []) = C4)
+    (e3 : (v.getD 3 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 3 []) ∧ value (2 ^ w) (v.getD 3 []) = C7)
+    (e4 : (v.getD 4 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 4 []) ∧ value (2 ^ w) (v.getD 4 []) = C8)
+    (e5 : (v.getD 5 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 5 []) ∧ value (2 ^ w) (v.getD 5 []) = C9)
+    (e6 : (v.getD 6 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 6 []) ∧ value (2 ^ w) (v.getD 6 []) = C6)
+    (e7 : (v.getD 7 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 7 []) ∧ value (2 ^ w) (v.getD 7 []) = C3)
+    (e8 : (v.getD 8 []).length = 2 * k + 2 ∧ Limbs (2 ^ w) (v.getD 8 []) ∧ value (2 ^ w) (v.getD 8 []) = C1)
+    (e9 : (v.getD 9 []).length = 2 * k ∧ Limbs (2 ^ w) (v.getD 9 []) ∧ value (2 ^ w) (v.getD 9 []) = C0)
+    (e10 : (v.getD 10 []).length = N - 10 * k ∧ Limbs (2 ^ w) (v.getD 10 []) ∧ value (2 ^ w) (v.getD 10 []) = C10) :
+    (∃ c : Int, (value (2 ^ w) (recompose6 w k v) : Int)
+        = C0 + ((2 ^ w) ^ k : Nat) * C1 + ((2 ^ w) ^ k : Nat) ^ 2 * C2 + ((2 ^ w) ^ k : Nat) ^ 3 * C3 + ((2 ^ w) ^ k : Nat) ^ 4 * C4
+          + ((2 ^ w) ^ k : Nat) ^ 5 * C5 + ((2 ^ w) ^ k : Nat) ^ 6 * C6 + ((2 ^ w) ^ k : Nat) ^ 7 * C7 + ((2 ^ w) ^ k : Nat) ^ 8 * C8
+          + ((2 ^ w) ^ k : Nat) ^ 9 * C9 + ((2 ^ w) ^ k : Nat) ^ 10 * C10 + c * ((2 ^ w) ^ N : Nat))
+      ∧ (recompose6 w k v).length = N ∧ Limbs (2 ^ w) (recompose6 w k v) := by
+  have h1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
+  simp only [recompose6]
+  generalize v.getD 0 [] = u0 at *
+  generalize v.getD 1 [] = u1 at *
+  generalize v.getD 2 [] = u2 at *
+  generalize v.getD 3 [] = u3 at *
+  generalize v.getD 4 [] = u4 at *
+  generalize v.getD 5 [] = u5 at *
+  generalize v.getD 6 [] = u6 at *
+  generalize v.getD 7 [] = u7 at *
+  generalize v.getD 8 [] = u8 at *
+  generalize v.getD 9 [] = u9 at *
+  generalize v.getD 10 [] = u10 at *
+  obtain ⟨l0, L0, v0⟩ := e0
+  obtain ⟨l1, L1, v1⟩ := e1
+  obtain ⟨l2, L2, v2⟩ := e2
+  obtain ⟨l3, L3, v3⟩ := e3
+  obtain ⟨l4, L4, v4⟩ := e4
+  obtain ⟨l5, L5, v5⟩ := e5
+  obtain ⟨l6, L6, v6⟩ := e6
+  obtain ⟨l7, L7, v7⟩ := e7
+  obtain ⟨l8, L8, v8⟩ := e8
+  obtain ⟨l9, L9, v9⟩ := e9
+  obtain ⟨l10, L10, v10⟩ := e10
+  have t0 : (u0.take (2 * k)).length = 2 * k := by simp; omega
+  have t2 : (u2.take (2 * k)).length = 2 * k := by simp; omega
+  have t6 : (u6.take (2 * k)).length = 2 * k := by simp; omega
+  have t4 : (u4.take (2 * k)).length = 2 * k := by simp; omega
+  have cut2 := value_take_drop (β := 2 ^ w) u0 (2 * k)
+  have cut4 := value_take_drop (β := 2 ^ w) u2 (2 * k)
+  have cut6 := value_take_drop (β := 2 ^ w) u6 (2 * k)
+  have cut8 := value_take_drop (β := 2 ^ w) u4 (2 * k)
+  rw [t0] at cut2
+  rw [t2] at cut4
+  rw [t6] at cut6
+  rw [t4] at cut8
+  have rl : (u9 ++ u0.take (2 * k) ++ u2.take (2 * k) ++ u6.take (2 * k) ++ u4.take (2 * k) ++ u10).length = N := by
+    simp only [List.length_append, l9, t0, t2, t6, t4, l10]; omega
+  have rL : Limbs (2 ^ w) (u9 ++ u0.take (2 * k) ++ u2.take (2 * k) ++ u6.take (2 * k) ++ u4.take (2 * k) ++ u10) :=
+    Limbs.append.2 ⟨Limbs.append.2 ⟨Limbs.append.2 ⟨Limbs.append.2 ⟨Limbs.append.2 ⟨L9, L0.take _⟩, L2.take _⟩, L6.take _⟩, L4.take _⟩, L10⟩
+  have rv : value (2 ^ w) (u9 ++ u0.take (2 * k) ++ u2.take (2 * k) ++ u6.take (2 * k) ++ u4.take (2 * k) ++ u10)
+      = value (2 ^ w) u9 + (2 ^ w) ^ (2 * k) * value (2 ^ w) (u0.take (2 * k)) + (2 ^ w) ^ (4 * k) * value (2 ^ w) (u2.take (2 * k))
+        + (2 ^ w) ^ (6 * k) * value (2 ^ w) (u6.take (2 * k)) + (2 ^ w) ^ (8 * k) * value (2 ^ w) (u4.take (2 * k))
+        + (2 ^ w) ^ (10 * k) * value (2 ^ w) u10 := by
+    rw [value_append, value_append, value_append, value_append, value_append]
+    simp only [List.length_append, l9, t0, t2, t6, t4]
+    rw [show 2 * k + 2 * k = 4 * k by omega, show 4 * k + 2 * k = 6 * k by omega, show 6 * k + 2 * k = 8 * k by omega,
+      show 8 * k + 2 * k = 10 * k by omega]
+  generalize u9 ++ u0.take (2 * k) ++ u2.take (2 * k) ++ u6.take (2 * k) ++ u4.take (2 * k) ++ u10 = r at *
+  obtain ⟨⟨c1, a1⟩, al1, aL1⟩ := addAt_mod h1 rL (L0.drop (2 * k)) (by omega : 4 * k ≤ r.length)
+  generalize addAt (2 ^ w) r (4 * k) (u0.drop (2 * k)) = r1 at *
+  obtain ⟨⟨c2, a2⟩, al2, aL2⟩ := addAt_mod h1 aL1 (L2.drop (2 * k)) (by omega : 6 * k ≤ r1.length)
+  generalize addAt (2 ^ w) r1 (6 * k) (u2.drop (2 * k)) = r2 at *
+  obtain ⟨⟨c3, a3⟩, al3, aL3⟩ := addAt_mod h1 aL2 (L6.drop (2 * k)) (by omega : 8 * k ≤ r2.length)
+  generalize addAt (2 ^ w) r2 (8 * k) (u6.drop (2 * k)) = r3 at *
+  obtain ⟨⟨c4, a4⟩, al4, aL4⟩ := addAt_mod h1 aL3 (L4.drop (2 * k)) (by omega : 10 * k ≤ r3.length)
+  generalize addAt (2 ^ w) r3 (10 * k) (u4.drop (2 * k)) = r4 at *
+  obtain ⟨⟨c5, a5⟩, al5, aL5⟩ := addAt_mod h1 aL4 L8 (by omega : k ≤ r4.length)
+  generalize addAt (2 ^ w) r4 k u8 = r5 at *
+  obtain ⟨⟨c6, a6⟩, al6, aL6⟩ := addAt_mod h1 aL5 L7 (by omega : 3 * k ≤ r5.length)
+  generalize addAt (2 ^ w) r5 (3 * k) u7 = r6 at *
+  obtain ⟨⟨c7, a7⟩, al7, aL7⟩ := addAt_mod h1 aL6 L1 (by omega : 5 * k ≤ r6.length)
+  generalize addAt (2 ^ w) r6 (5 * k) u1 = r7 at *
+  obtain ⟨⟨c8, a8⟩, al8, aL8⟩ := addAt_mod h1 aL7 L3 (by omega : 7 * k ≤ r7.length)
+  generalize addAt (2 ^ w) r7 (7 * k) u3 = r8 at *
+  obtain ⟨⟨c9, a9⟩, al9, aL9⟩ := addAt_mod h1 aL8 L5 (by omega : 9 * k ≤ r8.length)
+  refine ⟨⟨c1 + c2 + c3 + c4 + c5 + c6 + c7 + c8 + c9, ?_⟩, by omega, aL9⟩
+  rw [al8, al7, al6, al5, al4, al3, al2, al1, rl] at a9
+  rw [al7, al6, al5, al4, al3, al2, al1, rl] at a8
+  rw [al6, al5, al4, al3, al2, al1, rl] at a7
+  rw [al5, al4, al3, al2, al1, rl] at a6
+  rw [al4, al3, al2, al1, rl] at a5
+  rw [al3, al2, al1, rl] at a4
+  rw [al2, al1, rl] at a3
+  rw [al1, rl] at a2
+  rw [rl] at a1
+  have pw : ∀ j, (2 ^ w) ^ (j * k) = ((2 ^ w) ^ k) ^ j := fun j => by rw [Nat.mul_comm, Nat.pow_mul]
+  rw [pw 2] at cut2 cut4 cut6 cut8 rv
+  rw [pw 4] at rv a1
+  rw [pw 6] at rv a2
+  rw [pw 8] at rv a3
+  rw [pw 10] at rv a4
+  rw [pw 3] at a6
+  rw [pw 5] at a7
+  rw [pw 7] at a8
+  rw [pw 9] at a9
+  generalize (2 ^ w) ^ k = K at *
+  generalize (2 ^ w) ^ N = P at *
+  have cut2' : (value (2 ^ w) u0 : Int) = value (2 ^ w) (u0.take (2 * k)) + (K : Int) ^ 2 * value (2 ^ w) (u0.drop (2 * k)) := by
+    exact_mod_cast cut2
+  have cut4' : (value (2 ^ w) u2 : Int) = value (2 ^ w) (u2.take (2 * k)) + (K : Int) ^ 2 * value (2 ^ w) (u2.drop (2 * k)) := by
+    exact_mod_cast cut4
+  have cut6' : (value (2 ^ w) u6 : Int) = value (2 ^ w) (u6.take (2 * k)) + (K : Int) ^ 2 * value (2 ^ w) (u6.drop (2 * k)) := by
+    exact_mod_cast cut6
+  have cut8' : (value (2 ^ w) u4 : Int) = value (2 ^ w) (u4.take (2 * k)) + (K : Int) ^ 2 * value (2 ^ w) (u4.drop (2 * k)) := by
+    exact_mod_cast cut8
+  have rv' : (value (2 ^ w) r : Int) = value (2 ^ w) u9 + (K : Int) ^ 2 * value (2 ^ w) (u0.take (2 * k))
+      + (K : Int) ^ 4 * value (2 ^ w) (u2.take (2 * k)) + (K : Int) ^ 6 * value (2 ^ w) (u6.take (2 * k))
+      + (K : Int) ^ 8 * value (2 ^ w) (u4.take (2 * k)) + (K : Int) ^ 10 * value (2 ^ w) u10 := by exact_mod_cast rv
+  push_cast at a1 a2 a3 a4 a5 a6 a7 a8 a9 ⊢
+  rw [← v0, ← v1, ← v2, ← v3, ← v4, ← v5, ← v6, ← v7, ← v8, ← v9, ← v10]
+  rw [recompose6_sum rv' a1 a2 a3 a4 a5 a6 a7 a8 a9 cut2' cut4' cut6' cut8']
+
+/-- Eleven numbers as a list of them. -/
+theorem eleven {α : Type} {l : List α} (h : l.length = 11) :
+    ∃ x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10, l = [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10] := by
+  match l, h with
+  | [x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10], _ => exact ⟨x0, x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, rfl⟩
+
+/-- The coefficients of the product of two numbers' sixths are below six times the square of a sixth's `β^k`. -/
+theorem coeffs6_lt {k : Nat} {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (ka : a.length ≤ 6 * k) (kb : b.length ≤ 6 * k) :
+    ∀ x ∈ coeffs6 (2 ^ 64) k a b, x < 6 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) := by
+  have pl : ∀ {x : List Nat}, Limbs (2 ^ 64) x → x.length ≤ 6 * k → ∀ i, value (2 ^ 64) (sixth k x i) < (2 ^ 64) ^ k := by
+    intro x hx kx i
+    apply part_lt
+    · simp only [sixth]; split
+      · exact (hx.drop _).take _
+      · exact hx.drop _
+    · simp only [sixth]; split
+      · simp only [List.length_take]; exact Nat.min_le_left _ _
+      · simp; omega
+  have a0 := pl ha ka 0; have a1 := pl ha ka 1; have a2 := pl ha ka 2; have a3 := pl ha ka 3; have a4 := pl ha ka 4; have a5 := pl ha ka 5
+  have b0 := pl hb kb 0; have b1 := pl hb kb 1; have b2 := pl hb kb 2; have b3 := pl hb kb 3; have b4 := pl hb kb 4; have b5 := pl hb kb 5
+  clear pl
+  simp only [coeffs6]
+  generalize (2 ^ 64) ^ k = K at *
+  generalize value (2 ^ 64) (sixth k a 0) = A0 at *
+  generalize value (2 ^ 64) (sixth k a 1) = A1 at *
+  generalize value (2 ^ 64) (sixth k a 2) = A2 at *
+  generalize value (2 ^ 64) (sixth k a 3) = A3 at *
+  generalize value (2 ^ 64) (sixth k a 4) = A4 at *
+  generalize value (2 ^ 64) (sixth k a 5) = A5 at *
+  generalize value (2 ^ 64) (sixth k b 0) = B0 at *
+  generalize value (2 ^ 64) (sixth k b 1) = B1 at *
+  generalize value (2 ^ 64) (sixth k b 2) = B2 at *
+  generalize value (2 ^ 64) (sixth k b 3) = B3 at *
+  generalize value (2 ^ 64) (sixth k b 4) = B4 at *
+  generalize value (2 ^ 64) (sixth k b 5) = B5 at *
+  have m {x y : Nat} (hx : x < K) (hy : y < K) : x * y < K * K :=
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_left x (Nat.le_of_lt hy)) (Nat.mul_lt_mul_of_pos_right hx (by omega))
+  have := m a0 b0; have := m a0 b1; have := m a1 b0; have := m a0 b2; have := m a1 b1; have := m a2 b0
+  have := m a0 b3; have := m a1 b2; have := m a2 b1; have := m a3 b0
+  have := m a0 b4; have := m a1 b3; have := m a2 b2; have := m a3 b1; have := m a4 b0
+  have := m a0 b5; have := m a1 b4; have := m a2 b3; have := m a3 b2; have := m a4 b1; have := m a5 b0
+  have := m a1 b5; have := m a2 b4; have := m a3 b3; have := m a4 b2; have := m a5 b1
+  have := m a2 b5; have := m a3 b4; have := m a4 b3; have := m a5 b2
+  have := m a3 b5; have := m a4 b4; have := m a5 b3
+  have := m a4 b5; have := m a5 b4; have := m a5 b5
+  intro x hx
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega
+
+/-- Room for Toom-6's exact divisions. -/
+theorem room6 (k : Nat) : 6 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) * (2 ^ 128 / 8) ≤ (2 ^ 64) ^ (2 * k + 2) := by
+  rw [show 2 * k + 2 = k + k + 2 by omega, Nat.pow_add, Nat.pow_add, show ((2 : Nat) ^ 64) ^ 2 = 2 ^ 128 by decide,
+    show (2 : Nat) ^ 128 / 8 = 2 ^ 125 by decide]
+  generalize (2 ^ 64) ^ k = K
+  have h : 6 * 2 ^ 125 ≤ (2 : Nat) ^ 128 := by decide
+  have := Nat.mul_le_mul_left (K * K) h
+  rw [Nat.mul_comm 6 (K * K), Nat.mul_assoc]
+  exact this
+
+/-- The six parts of a number of Toom-6, as numbers. -/
+theorem sixths {β : Nat} {a : List Nat} {k : Nat} (hk : 5 * k ≤ a.length) :
+    value β a = value β (sixth k a 0) + β ^ k * value β (sixth k a 1) + β ^ (2 * k) * value β (sixth k a 2) + β ^ (3 * k) * value β (sixth k a 3)
+      + β ^ (4 * k) * value β (sixth k a 4) + β ^ (5 * k) * value β (sixth k a 5) := by
+  have c : ∀ i, i < 5 → value β (a.drop (i * k)) = value β (sixth k a i) + β ^ k * value β (a.drop ((i + 1) * k)) := by
+    intro i hi
+    have t := value_take_drop (β := β) (a.drop (i * k)) k
+    rw [List.drop_drop, show i * k + k = (i + 1) * k by grind] at t
+    have l : ((a.drop (i * k)).take k).length = k := by simp; have : (i + 1) * k ≤ 5 * k := Nat.mul_le_mul_right _ (by omega); grind
+    rw [l] at t
+    simpa [sixth, hi] using t
+  have c0 := c 0 (by omega)
+  have c1 := c 1 (by omega)
+  have c2 := c 2 (by omega)
+  have c3 := c 3 (by omega)
+  have c4 := c 4 (by omega)
+  simp only [Nat.zero_mul, List.drop_zero, Nat.zero_add, Nat.one_mul] at c0 c1 c2 c3 c4
+  have e5 : sixth k a 5 = a.drop (5 * k) := by simp [sixth]
+  rw [e5]
+  rw [show (1 + 1) * k = 2 * k by omega] at c1 c2
+  rw [show (2 + 1) * k = 3 * k by omega] at c2 c3
+  rw [show (3 + 1) * k = 4 * k by omega] at c3 c4
+  rw [show (4 + 1) * k = 5 * k by omega] at c4
+  have q : ∀ j, β ^ (j * k) = (β ^ k) ^ j := fun j => by rw [Nat.mul_comm, Nat.pow_mul]
+  rw [c0, c1, c2, c3, c4, q 2, q 3, q 4, q 5]
+  generalize β ^ k = K
+  grind
+
+/-- The product of two numbers by the coefficients of their sixths' product. -/
+theorem coeffs6_sum {β k : Nat} {a b : List Nat} (ka : 5 * k ≤ a.length) (kb : 5 * k ≤ b.length) :
+    (coeffs6 β k a b).getD 0 0 + β ^ k * (coeffs6 β k a b).getD 1 0 + (β ^ k) ^ 2 * (coeffs6 β k a b).getD 2 0
+      + (β ^ k) ^ 3 * (coeffs6 β k a b).getD 3 0 + (β ^ k) ^ 4 * (coeffs6 β k a b).getD 4 0 + (β ^ k) ^ 5 * (coeffs6 β k a b).getD 5 0
+      + (β ^ k) ^ 6 * (coeffs6 β k a b).getD 6 0 + (β ^ k) ^ 7 * (coeffs6 β k a b).getD 7 0 + (β ^ k) ^ 8 * (coeffs6 β k a b).getD 8 0
+      + (β ^ k) ^ 9 * (coeffs6 β k a b).getD 9 0 + (β ^ k) ^ 10 * (coeffs6 β k a b).getD 10 0 = value β a * value β b := by
+  have q : ∀ j, β ^ (j * k) = (β ^ k) ^ j := fun j => by rw [Nat.mul_comm, Nat.pow_mul]
+  rw [sixths ka, sixths kb, q 2, q 3, q 4, q 5]
+  show _ = _
+  simp only [coeffs6, List.getD_cons_zero, List.getD_cons_succ]
+  generalize β ^ k = K
+  generalize value β (sixth k a 0) = A0
+  generalize value β (sixth k a 1) = A1
+  generalize value β (sixth k a 2) = A2
+  generalize value β (sixth k a 3) = A3
+  generalize value β (sixth k a 4) = A4
+  generalize value β (sixth k a 5) = A5
+  generalize value β (sixth k b 0) = B0
+  generalize value β (sixth k b 1) = B1
+  generalize value β (sixth k b 2) = B2
+  generalize value β (sixth k b 3) = B3
+  generalize value β (sixth k b 4) = B4
+  generalize value β (sixth k b 5) = B5
+  grind
+
+/-- **`toom66` is the product,** for numbers of which the shorter one has a top sixth. -/
+theorem toom6_right : Gives (2 ^ 64) 6 (toom6 64) := by
+  intro mul same a b hm hs ha hb bl big
+  have e1 : a.length + 6 - 1 = a.length + 5 := by omega
+  rw [e1] at hm big
+  simp only [show (6 : Nat) - 1 = 5 from rfl] at big
+  simp only [toom6]
+  generalize hk : (a.length + 5) / 6 = k at hm big ⊢
+  have k6 : a.length ≤ 6 * k := by omega
+  have bnd := coeffs6_lt (k := k) ha hb k6 (by omega)
+  obtain ⟨H, l9, l10⟩ := toom6Products_right hm hs ha hb bl big k6
+  have F := exec_right (by decide) (by decide) bnd (room6 k)
+    (toom6Steps (toom6Products 64 mul same k a b).2.1 (toom6Products 64 mul same k a b).2.2.1 (toom6Products 64 mul same k a b).2.2.2.1
+      (toom6Products 64 mul same k a b).2.2.2.2) H (toom6Steps_right _ _ _ _)
+  generalize toom6Products 64 mul same k a b = P at H F l9 l10 ⊢
+  generalize exec 64 P.1 (toom6Steps P.2.1 P.2.2.1 P.2.2.2.1 P.2.2.2.2) = V at F ⊢
+  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, hP⟩ := eleven (l := P.1) (by rw [H.len]; rfl)
+  obtain ⟨v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, hV⟩ := eleven (l := V) (by rw [F.len]; rfl)
+  rw [hP] at H l9 l10 ⊢
+  rw [hV] at F ⊢
+  have ev : [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10].take 9 ++ [p0, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10].drop 9
+      = [v0, v1, v2, v3, v4, v5, v6, v7, v8, p9, p10] := rfl
+  rw [ev]
+  have cap : 6 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k) ≤ (2 ^ 64) ^ (2 * k + 2) := by
+    have := room6 k
+    have : 1 ≤ (2 : Nat) ^ 128 / 8 := by decide
+    have := Nat.mul_le_mul_left (6 * ((2 ^ 64) ^ k * (2 ^ 64) ^ k)) this
+    omega
+  have below {i : Nat} (hi : i < 11) : (coeffs6 (2 ^ 64) k a b).getD i 0 < (2 ^ 64) ^ (2 * k + 2) := by
+    have := bnd ((coeffs6 (2 ^ 64) k a b).getD i 0) (by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [coeffs6]; omega)]; exact List.getElem_mem _)
+    omega
+  obtain ⟨o0, ol0, oL0⟩ := F.out (i := 0) (by decide) (below (i := 2) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o1, ol1, oL1⟩ := F.out (i := 1) (by decide) (below (i := 5) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o2, ol2, oL2⟩ := F.out (i := 2) (by decide) (below (i := 4) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o3, ol3, oL3⟩ := F.out (i := 3) (by decide) (below (i := 7) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o4, ol4, oL4⟩ := F.out (i := 4) (by decide) (below (i := 8) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o5, ol5, oL5⟩ := F.out (i := 5) (by decide) (below (i := 9) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o6, ol6, oL6⟩ := F.out (i := 6) (by decide) (below (i := 6) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o7, ol7, oL7⟩ := F.out (i := 7) (by decide) (below (i := 3) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨o8, ol8, oL8⟩ := F.out (i := 8) (by decide) (below (i := 1) (by decide)) (by simp [coeffs6, Form.eval])
+  obtain ⟨_, r9⟩ := H.read 9 (by decide) (by simp)
+  obtain ⟨_, r10⟩ := H.read 10 (by decide) (by simp)
+  have L9 := H.limbs 9 (by simp)
+  have L10 := H.limbs 10 (by simp)
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at o0 ol0 oL0 o1 ol1 oL1 o2 ol2 oL2 o3 ol3 oL3 o4 ol4 oL4 o5 ol5 oL5
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at o6 ol6 oL6 o7 ol7 oL7 o8 ol8 oL8 r9 r10 L9 L10 l9 l10
+  have v9' : value (2 ^ 64) p9 = (coeffs6 (2 ^ 64) k a b).getD 0 0 := by
+    have e : ((toom6Forms P.2.1 P.2.2.1 P.2.2.2.1 P.2.2.2.2).getD 9 []).eval (coeffs6 (2 ^ 64) k a b)
+        = (((coeffs6 (2 ^ 64) k a b).getD 0 0 : Nat) : Int) := by
+      simp only [toom6Forms, coeffs6, Form.eval, List.getD_cons_zero, List.getD_cons_succ]; push_cast; omega
+    rw [e] at r9; exact_mod_cast r9
+  have v10' : value (2 ^ 64) p10 = (coeffs6 (2 ^ 64) k a b).getD 10 0 := by
+    have e : ((toom6Forms P.2.1 P.2.2.1 P.2.2.2.1 P.2.2.2.2).getD 10 []).eval (coeffs6 (2 ^ 64) k a b)
+        = (((coeffs6 (2 ^ 64) k a b).getD 10 0 : Nat) : Int) := by
+      simp only [toom6Forms, coeffs6, Form.eval, List.getD_cons_zero, List.getD_cons_succ]; push_cast; omega
+    rw [e] at r10; exact_mod_cast r10
+  obtain ⟨⟨c, cv⟩, cl, cL⟩ := recompose6_right (w := 64) (k := k) (N := a.length + b.length) (v := [v0, v1, v2, v3, v4, v5, v6, v7, v8, p9, p10])
+    (by decide) (by omega) ⟨ol0, oL0, o0⟩ ⟨ol1, oL1, o1⟩ ⟨ol2, oL2, o2⟩ ⟨ol3, oL3, o3⟩ ⟨ol4, oL4, o4⟩ ⟨ol5, oL5, o5⟩ ⟨ol6, oL6, o6⟩
+    ⟨ol7, oL7, o7⟩ ⟨ol8, oL8, o8⟩ ⟨l9, L9, v9'⟩ ⟨l10, L10, v10'⟩
+  have t := coeffs6_sum (β := 2 ^ 64) (k := k) (a := a) (b := b) (by omega) (by omega)
+  have pos : 0 < (2 ^ 64) ^ b.length := Nat.pow_pos (by decide)
+  refine ⟨exact_of_mod cL cl ?_ ⟨c, ?_⟩, cl, cL⟩
+  · rw [Nat.pow_add]
+    exact Nat.lt_of_le_of_lt (Nat.mul_le_mul_left _ (Nat.le_of_lt (value_lt hb))) (Nat.mul_lt_mul_of_pos_right (value_lt ha) pos)
+  · generalize (coeffs6 (2 ^ 64) k a b).getD 0 0 = C0 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 1 0 = C1 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 2 0 = C2 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 3 0 = C3 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 4 0 = C4 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 5 0 = C5 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 6 0 = C6 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 7 0 = C7 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 8 0 = C8 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 9 0 = C9 at cv t
+    generalize (coeffs6 (2 ^ 64) k a b).getD 10 0 = C10 at cv t
+    generalize (2 ^ 64) ^ k = K at cv t
+    generalize value (2 ^ 64) (recompose6 64 k [v0, v1, v2, v3, v4, v5, v6, v7, v8, p9, p10]) = R at cv ⊢
+    generalize (2 ^ 64) ^ (a.length + b.length) = P at cv ⊢
+    generalize value (2 ^ 64) a = VA at t ⊢
+    generalize value (2 ^ 64) b = VB at t ⊢
+    have t' : ((C0 + K * C1 + K ^ 2 * C2 + K ^ 3 * C3 + K ^ 4 * C4 + K ^ 5 * C5 + K ^ 6 * C6 + K ^ 7 * C7 + K ^ 8 * C8 + K ^ 9 * C9
+        + K ^ 10 * C10 : Nat) : Int) = ((VA * VB : Nat) : Int) := by
       rw [t]
     push_cast at t' ⊢
     rw [cv, ← t']
@@ -2217,7 +3339,7 @@ theorem toom42_right : Gives42 (2 ^ 64) (toom42 64) := by
   have k4 : a.length ≤ 4 * k := by omega
   have bnd := coeffs42_lt (k := k) ha hb k4 m2
   obtain ⟨H, l3, l4⟩ := toom42Products_right hm ha hb k3 k4 m1 m2
-  have F := exec_right (by decide) bnd (room3 k) (toom3Steps (toom42Products 64 mul k a b).2) H (toom3Steps_right _)
+  have F := exec_right (by decide) (by decide) bnd (room3 k) (toom3Steps (toom42Products 64 mul k a b).2) H (toom3Steps_right _)
   generalize toom42Products 64 mul k a b = P at H F l3 l4 ⊢
   generalize exec 64 P.1 (toom3Steps P.2) = V at F ⊢
   obtain ⟨p0, p1, p2, p3, p4, hP⟩ := five (l := P.1) (by rw [H.len]; rfl)
@@ -2279,8 +3401,8 @@ theorem mulMag_toom_right {θ : Limits} (hk : 2 ≤ θ.karatsuba) (h42' : 7 ≤ 
     {transform : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ 64) a → Limbs (2 ^ 64) b → value (2 ^ 64) (transform a b) = value (2 ^ 64) a * value (2 ^ 64) b ∧ Limbs (2 ^ 64) (transform a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ 64) xs) (hy : Limbs (2 ^ 64) ys) :
-    let m := mulMag 64 θ takes transform (fun s a b => multiply 64 θ (toom3 64) (toom4 64) (toom42 64) a.length s a b) same xs ys
+    let m := mulMag 64 θ takes transform (fun s a b => multiply 64 θ (toom3 64) (toom4 64) (toom6 64) (toom42 64) a.length s a b) same xs ys
     value (2 ^ 64) m = value (2 ^ 64) xs * value (2 ^ 64) ys ∧ Limbs (2 ^ 64) m ∧ Normal m :=
-  mulMag_multiply_right (by decide) hk h42' hr toom3_right toom4_right toom42_right ht hs hx hy
+  mulMag_multiply_right (by decide) hk h42' hr toom3_right toom4_right toom6_right toom42_right ht hs hx hy
 
 end BigNumbers

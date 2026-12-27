@@ -8,6 +8,9 @@
 //! Every value here is a number of a fixed number of limbs; sums and differences are taken modulo that power of `β`, and a value that is below 0 for a
 //! while is above it again before it's divided or taken for a coefficient.
 
+use core::cell::Cell;
+
+use super::div::{from_below_by_limb, sub_mul};
 use super::mul::{add_mul, distance, interpolate3, multiply};
 use super::{add_at, add_to, negate, sub_from, sum};
 
@@ -90,36 +93,27 @@ pub(super) fn exact<const S: u32, const D: u64>(x: &mut [u64]) {
         return shifted_down::<S>(x);
     }
     let times = u64::MAX / D;
-    // (what the quotient's limbs so far times `β − 1` are less what they're the quotient of times `(β − 1) / D`, at the limb that's next: it's below `β`, and
-    // the next one is this one less the product's two halves, and less one where the low half is above it)
+    // (what the quotient's limbs so far times `β − 1` are less what they're the quotient of times `(β − 1) / D`, at the limb that's next: it's below `β`;
+    // the quotient's limb is it less the product's low half, and the next one is that less the high half and what went below 0)
     let mut left = 0u64;
-    let mut quotient = |(low, high): (u64, u64)| {
-        let q = left.wrapping_sub(low);
-        left = left.borrowing_sub(low.wrapping_add(high), left < low).0;
-        q
+    let n = x.len();
+    let mut next = match x.first() {
+        Some(&first) => first,
+        None => return,
     };
-    let Some(n) = x.len().checked_sub(1) else {
-        return;
-    };
-    // (a limb shifted down has the low bits of the one above it; the highest one goes last)
-    let limb = |x: &[u64], i: usize| match S {
-        0 => x[i],
-        _ => x[i] >> S | x[i + 1] << (64 - S),
-    };
-    let k = n % TURN;
-    for i in 0..k {
-        x[i] = quotient(limb(x, i).carrying_mul(times, 0));
+    for i in 0..n {
+        let this = next;
+        next = x.get(i + 1).copied().unwrap_or(0);
+        // (a limb shifted down has the low bits of the one above it)
+        let limb = match S {
+            0 => this,
+            _ => this >> S | next << (64 - S),
+        };
+        let (low, high) = limb.carrying_mul(times, 0);
+        let (q, below) = left.overflowing_sub(low);
+        left = q.borrowing_sub(high, below).0;
+        x[i] = q;
     }
-    for at in (k..n).step_by(TURN) {
-        let mut products = [(0, 0); TURN];
-        for i in 0..TURN {
-            products[i] = limb(x, at + i).carrying_mul(times, 0);
-        }
-        for i in 0..TURN {
-            x[at + i] = quotient(products[i]);
-        }
-    }
-    x[n] = quotient((x[n] >> S).carrying_mul(times, 0));
 }
 
 /// Whether `x` is below 0 (its highest bit, for a value that is less than half of `β^n` away from 0), and `x` its absolute value.
@@ -342,4 +336,244 @@ fn interpolate(r: &mut [u64], k: usize, values: [&mut [u64]; 5], below: [bool; 2
     add_at(r, k, r6);
     add_at(r, 3 * k, r4);
     add_at(r, 5 * k, r2);
+}
+
+/// `x = x / D` for an odd `D` and a multiple of `D` modulo `β^n` for the `n` limbs of `x`, whatever its sign there: from the lowest limb up, with the
+/// inverse of `D` modulo `β` (the exact division of `div.rs`), in place.
+#[inline(always)]
+fn exact_odd<const D: u64>(x: &mut [u64]) {
+    let x = Cell::from_mut(x).as_slice_of_cells();
+    // (what's above the limbs is that of the value modulo `β^n`, whatever its sign: it isn't asked)
+    let _ = from_below_by_limb(x.len(), |i| x[i].get(), D, |i, q| x[i].set(q), x.len() >= 4);
+}
+
+/// `t = ((p[0]·2^S + p[1])·2^S + …)·2^S + p[last]`, for parts of fewer limbs than `t`.
+fn horner<const S: u32>(t: &mut [u64], parts: &[&[u64]]) {
+    let Some((first, rest)) = parts.split_first() else {
+        return;
+    };
+    t.fill(0);
+    t[..first.len()].copy_from_slice(first);
+    for p in rest {
+        combined::<S, 0, PLUS>(t, p);
+    }
+}
+
+/// `e = 2^A·e + 2^B·o` and `o = |2^A·e − 2^B·o|`, for `A1 = A + 1` and values that are less than half of `β^n` away from 0: whether `2^A·e` is below
+/// `2^B·o` (`at_one`'s last steps).
+fn pair<const A: u32, const A1: u32, const B: u32>(e: &mut [u64], o: &mut [u64]) -> bool {
+    combined::<B, A, LESS>(o, e);
+    combined::<A1, 0, MINUS>(e, o);
+    sign(o)
+}
+
+/// The six parts of `a`: five of `k` limbs and the highest, of fewer.
+fn sixths(a: &[u64], k: usize) -> [&[u64]; 6] {
+    let (a0, rest) = a.split_at(k);
+    let (a1, rest) = rest.split_at(k);
+    let (a2, rest) = rest.split_at(k);
+    let (a3, rest) = rest.split_at(k);
+    let (a4, a5) = rest.split_at(k);
+    [a0, a1, a2, a3, a4, a5]
+}
+
+/// The values at `x` and `−x` of the polynomial with the coefficients `a`, the second one as its absolute value (whether it's below 0), in `k + 1` limbs
+/// each, for `x` = 1, 2, 4 and 1/2 (that one times `2^5`) as `point` = 0 to 3: the sums of the parts at the even powers and at the odd ones, each by `x²`,
+/// then their sum and difference.
+fn at_pair(one: &mut [u64], other: &mut [u64], a: [&[u64]; 6], point: usize) -> bool {
+    let [a0, a1, a2, a3, a4, a5] = a;
+    match point {
+        0 => {
+            horner::<0>(one, &[a4, a2, a0]);
+            horner::<0>(other, &[a5, a3, a1]);
+            pair::<0, 1, 0>(one, other)
+        }
+        1 => {
+            horner::<2>(one, &[a4, a2, a0]);
+            horner::<2>(other, &[a5, a3, a1]);
+            pair::<0, 1, 1>(one, other)
+        }
+        2 => {
+            horner::<4>(one, &[a4, a2, a0]);
+            horner::<4>(other, &[a5, a3, a1]);
+            pair::<0, 1, 2>(one, other)
+        }
+        _ => {
+            horner::<2>(one, &[a0, a2, a4]);
+            horner::<2>(other, &[a1, a3, a5]);
+            pair::<1, 2, 0>(one, other)
+        }
+    }
+}
+
+/// How much scratch [`toom66`] takes for itself, for a longer number of `n` limbs: the products at nine points.
+pub(super) fn toom66_room(n: usize) -> usize {
+    9 * (2 * n.div_ceil(6) + 2)
+}
+
+/// [`multiply`] by the products of the values at 0, 1, −1, 2, −2, 4, −4, 1/2, −1/2, 1/4 and ∞ of the two polynomials that have the numbers' sixths as
+/// coefficients (GMP's points of Toom-6.5, but −1/4: eleven for the eleven coefficients of a product of sixths), for a `b` with a top sixth, and scratch
+/// for these products ([`toom66_room`]) and for theirs.
+pub(super) fn toom66(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    let k = a.len().div_ceil(6);
+    let w = 2 * k + 2;
+    let same = core::ptr::eq(a, b);
+    let (slots, t) = t.split_at_mut(9 * w);
+    let mut chunks = slots.chunks_exact_mut(w);
+    let mut slots: [&mut [u64]; 9] = core::array::from_fn(|_| chunks.next().unwrap_or_default());
+    let (x, y) = (sixths(a, k), sixths(b, k));
+    let mut below = [false; 4];
+    {
+        // the values in the room of the result, two points at a time
+        let (one, rest) = r.split_at_mut(k + 1);
+        let (other, rest) = rest.split_at_mut(k + 1);
+        let (one_b, rest) = rest.split_at_mut(k + 1);
+        let other_b = &mut rest[..k + 1];
+        for (p, below) in below.iter_mut().enumerate() {
+            // (a square's values are of one sign)
+            let sign = at_pair(one, other, x, p);
+            *below = !same && sign != at_pair(one_b, other_b, y, p);
+            let [s, s_minus] = &mut slots[2 * p..2 * p + 2] else {
+                unreachable!()
+            };
+            product_of(s, one, one_b, same, t);
+            product_of(s_minus, other, other_b, same, t);
+        }
+        horner::<2>(one, &x);
+        if !same {
+            horner::<2>(one_b, &y);
+        }
+        product_of(slots[8], one, one_b, same, t);
+    }
+    // 0 and ∞
+    product_of(&mut r[..2 * k], x[0], y[0], same, t);
+    product_of(&mut r[10 * k..], x[5], y[5], same, t);
+    interpolate6(r, k, slots, below);
+}
+
+/// The product's coefficients from its values at 1, −1, 2, −2, 4, −4, 1/2, −1/2 (both times `2^10`) and 1/4 (times `4^10`), at the negative points their
+/// absolute values with whether they're below 0, and those at 0 and ∞ in their places in `r`; and `r` the product. First each pair's sum and difference
+/// (the coefficients of the even powers and of the odd ones); then the even coefficients from four sums, and the odd ones from four differences and the
+/// value at 1/4 less its even part, by eliminations that divide exactly by 3, 5, 15, 17 (as `β − 1` does) and by 21, 315 and 945 (from below).
+fn interpolate6(r: &mut [u64], k: usize, values: [&mut [u64]; 9], below: [bool; 4]) {
+    let [v0, v1, v2, v3, v4, v5, v6, v7, v8] = values;
+    {
+        let (c0, high) = r.split_at(2 * k);
+        let c10 = &high[8 * k..];
+        if below[0] {
+            add_to(v1, v0);
+        } else {
+            combined::<0, 0, LESS>(v1, v0);
+        }
+        exact::<1, 1>(v1);
+        sub_from(v0, v1);
+        if below[1] {
+            add_to(v3, v2);
+        } else {
+            combined::<0, 0, LESS>(v3, v2);
+        }
+        exact::<2, 1>(v3);
+        combined::<0, 1, MINUS>(v2, v3);
+        if below[2] {
+            add_to(v5, v4);
+        } else {
+            combined::<0, 0, LESS>(v5, v4);
+        }
+        exact::<3, 1>(v5);
+        combined::<0, 2, MINUS>(v4, v5);
+        if below[3] {
+            add_to(v7, v6);
+        } else {
+            combined::<0, 0, LESS>(v7, v6);
+        }
+        exact::<2, 1>(v7);
+        combined::<0, 1, MINUS>(v6, v7);
+        sub_from(v0, c0);
+        sub_from(v0, c10);
+        sub_from(v2, c0);
+        combined::<0, 10, MINUS>(v2, c10);
+        exact::<2, 1>(v2);
+        sub_from(v4, c0);
+        combined::<0, 20, MINUS>(v4, c10);
+        exact::<4, 1>(v4);
+        combined::<0, 10, MINUS>(v6, c0);
+        sub_from(v6, c10);
+        exact::<2, 1>(v6);
+        sub_from(v4, v2);
+        exact::<2, 3>(v4);
+        sub_from(v2, v0);
+        exact::<0, 3>(v2);
+        sub_from(v4, v2);
+        exact::<0, 15>(v4);
+        combined::<0, 6, LESS>(v6, v0);
+        combined::<0, 5, LESS>(v6, v2);
+        combined::<0, 4, PLUS>(v6, v2);
+        exact::<0, 15>(v6);
+        exact::<0, 3>(v6);
+        sub_from(v6, v4);
+        exact::<0, 3>(v6);
+        sub_from(v4, v6);
+        exact_odd::<21>(v4);
+        sub_mul(v2, v6, 5);
+        sub_mul(v2, v4, 21);
+        sub_from(v0, v2);
+        sub_from(v0, v6);
+        sub_from(v0, v4);
+        combined::<0, 20, MINUS>(v8, c0);
+        combined::<0, 16, MINUS>(v8, v0);
+        combined::<0, 12, MINUS>(v8, v2);
+        combined::<0, 8, MINUS>(v8, v6);
+        combined::<0, 4, MINUS>(v8, v4);
+        sub_from(v8, c10);
+        exact::<2, 1>(v8);
+        sub_from(v5, v3);
+        exact::<2, 3>(v5);
+        sub_from(v3, v1);
+        exact::<0, 3>(v3);
+        sub_from(v8, v7);
+        exact::<2, 3>(v8);
+        sub_from(v7, v1);
+        exact::<0, 3>(v7);
+        sub_from(v5, v3);
+        exact::<0, 15>(v5);
+        sub_from(v8, v7);
+        exact::<0, 15>(v8);
+        add_to(v3, v7);
+        add_to(v5, v8);
+        sub_mul(v3, v1, 10);
+        exact::<0, 3>(v3);
+        combined::<0, 1, MINUS>(v5, v1);
+        combined::<2, 0, MINUS>(v5, v3);
+        sub_mul(v5, v3, 18);
+        exact_odd::<945>(v5);
+        sub_mul(v3, v5, 25);
+        exact::<2, 1>(v3);
+        sub_from(v1, v5);
+        sub_from(v1, v3);
+        sub_mul(v7, v1, 5);
+        sub_from(v7, v3);
+        sub_from(v8, v1);
+        combined::<0, 2, MINUS>(v8, v7);
+        sub_mul(v7, v8, 5);
+        exact_odd::<315>(v7);
+        add_mul(v8, v7, &[59]);
+        exact::<0, 17>(v8);
+        sub_from(v5, v8);
+        sub_from(v3, v7);
+    }
+    // the product: c0 and c10 are in their places, c2, c4, c6 and c8 go into theirs, and c1, c3, c5, c7 and c9 are added
+    let w = v0.len();
+    r[2 * k..4 * k].copy_from_slice(&v0[..2 * k]);
+    r[4 * k..6 * k].copy_from_slice(&v2[..2 * k]);
+    r[6 * k..8 * k].copy_from_slice(&v6[..2 * k]);
+    r[8 * k..10 * k].copy_from_slice(&v4[..2 * k]);
+    add_at(r, 4 * k, &v0[2 * k..w]);
+    add_at(r, 6 * k, &v2[2 * k..w]);
+    add_at(r, 8 * k, &v6[2 * k..w]);
+    add_at(r, 10 * k, &v4[2 * k..w]);
+    add_at(r, k, v8);
+    add_at(r, 3 * k, v7);
+    add_at(r, 5 * k, v1);
+    add_at(r, 7 * k, v3);
+    add_at(r, 9 * k, v5);
 }
