@@ -33,20 +33,12 @@
      the numbers of builds and projects below them; and the Lean versions, once there are others. -->
 <div class="grid top">
 <header>
-<h1>slean <strong>1.24.0</strong></h1>
-<a class="url" href="https://github.com/vjeux/slean">github.com/vjeux/slean</a>
-<p>A faster, drop-in Lean 4 toolchain across every version — it just works.</p>
-<img src="assets/logo.svg" alt="slean logo" width="498" height="610">
+<img src="assets/logo.svg" alt="" width="498" height="610">
+<h1>slean <small>1.24.0</small></h1>
+<p class="lead">A drop-in replacement for Lean&nbsp;4. It&nbsp;behaves the exact same way, but&nbsp;faster.</p>
+<p class="lead"><a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">$100 for every soundness&nbsp;bug</a></p>
+<p><a href="https://github.com/vjeux/slean">github.com/vjeux/slean</a></p>
 </header>
-<section class="promise">
-<h2>A drop-in replacement: it&nbsp;behaves the exact same way as Lean, but&nbsp;faster</h2>
-<p>What differs is <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">listed</a>, and anything else is a bug: please <a href="https://github.com/vjeux/slean/issues">report it</a>.</p>
-</section>
-<section class="bounty">
-<!-- BOUNTY.md says how many are taken. -->
-<h2><a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">$100 for every soundness bug</a></h2>
-<p>That’s a proof of something false that slean accepts and official Lean refuses. Up&nbsp;to 20&nbsp;bugs, the first 10&nbsp;are&nbsp;taken.</p>
-</section>
 <section class="rows">
 <h2 class="unseen">Benchmarks</h2>
 <article style="--times:4.89"><h3>OpenSSL Verification</h3><p><a href="https://github.com/AxiomMath/lean-openssl">AxiomMath/lean-openssl</a> · v4.35.0 · 226 modules</p><div class="bar"><b><span>slean</span> <i>1m 08s</i></b><strong><span>Lean 4</span> <i>5m 32s</i></strong></div><div class="times">4.89× <small>faster</small></div></article>
@@ -61,15 +53,14 @@
 <h2>Measured by others</h2>
 <div class="others">
 <figure>
-<p><b>2.25×</b> faster</p>
+<figcaption><img src="assets/ejc3.jpg" alt="" width="128" height="128"><div><h3>EJ Campbell</h3><p><a href="https://x.com/ejc3/status/2137237738047042008">@ejc3</a></p></div><div class="times">2.25× <small>faster</small></div></figcaption>
 <blockquote cite="https://x.com/ejc3/status/2137237738047042008">“Thanks to @Vjeux for slean. Moved all 7 of our Lean 4 projects to it, zero proof edits. Total clean build time (Arm) fell from 172s to 76s; all 26,313 declarations matched (type, def, axioms).”</blockquote>
-<figcaption>EJ Campbell, <a href="https://x.com/ejc3/status/2137237738047042008">@ejc3</a>, with&nbsp;slean&nbsp;1.23.0</figcaption>
 </figure>
 <figure>
-<p><b>1.87× to 3.77×</b> faster</p>
-<blockquote cite="https://x.com/robertpenner/status/2137109498791952639">“Thank you for slean! Results from some of my projects: … zero errors, exact CLI output parity, and 1.87x to 3.77x speedups on cold and full builds (1.14x to 1.76x on incremental edits)”</blockquote>
-<figcaption>Robert Penner, <a href="https://x.com/robertpenner/status/2137109498791952639">@robertpenner</a>, with&nbsp;slean&nbsp;1.23.0</figcaption>
+<figcaption><img src="assets/robertpenner.jpg" alt="" width="128" height="128"><div><h3>Robert Penner</h3><p><a href="https://x.com/robertpenner/status/2137109498791952639">@robertpenner</a></p></div><div class="times">1.87–3.77× <small>faster</small></div></figcaption>
+<blockquote cite="https://x.com/robertpenner/status/2137109498791952639">“Thank you for slean!” “… zero errors, exact CLI output parity, and 1.87x to 3.77x speedups on cold and full builds (1.14x to 1.76x on incremental edits).”</blockquote>
 </figure>
+<p class="note">Both measured slean 1.23.0.</p>
 </div>
 </section>
 
@@ -103,7 +94,9 @@
 <section class="grid">
 <h2>What’s different</h2>
 <div>
-<p>slean is written in Rust. It usually takes more memory than official Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>. Each release is checked against official Lean on Lean’s own tests.</p>
+<p>slean is written in Rust. It usually takes more memory than official Lean, and <a href="https://github.com/vjeux/slean#benchmarks">some things are slower</a>. Each release is checked against official Lean on Lean’s own tests. If something differs and isn’t <a href="https://github.com/vjeux/slean/blob/main/DIFFERENCES.md">on the list</a>, it’s a bug: please <a href="https://github.com/vjeux/slean/issues">report it</a>.</p>
+<!-- BOUNTY.md says how many are left. -->
+<p>A soundness bug is a proof of something false that slean accepts and official Lean refuses. The <a href="https://github.com/vjeux/slean/blob/main/BOUNTY.md">bounty</a> is for 20 of them, and 10&nbsp;are&nbsp;left.</p>
 </div>
 </section>
 
