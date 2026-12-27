@@ -2530,7 +2530,7 @@ slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process 
 slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one, set once before it runs a session (FR49)
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	process::addchdir_np	F	once	immutable	the C library's posix_spawn_file_actions_addchdir_np, looked up once
-slean-rt-core	process::win_handles	M	lock	process	process handles by pid (Windows), the process's machinery
+slean-rt-core	process::ProcessHandle::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-rt-core	rc_census	SEEN	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a statistic of this thread's calls, read only for a log (the reference-count census)
 slean-rt-core	rc_census	ON	atomic	process	whether the reference-count census runs (read once from the process environment or configuration, before any session)

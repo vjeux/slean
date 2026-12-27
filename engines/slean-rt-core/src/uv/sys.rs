@@ -846,13 +846,13 @@ mod unix_imp {
 #[cfg(windows)]
 mod win_imp {
     use super::*;
-    use crate::io::win32_to_errno;
     use crate::uv::{UV_EINVAL, UV_ENOSPC};
+    use crate::win_errors::uv_errno;
     use core::ffi::c_char;
     use slean_base::sync::Mutex;
 
     fn err_of(e: std::io::Error) -> c_int {
-        -win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)
+        -crate::frame::uv_errno_of(&e)
     }
 
     /// libuv's `uv_os_getppid` there: what the kernel says of this process, all ones where it says nothing.
@@ -894,7 +894,7 @@ mod win_imp {
     pub fn chdir(dir: &CStr) -> Result<(), c_int> {
         // spec 044 FR8: a session moves its own directory, never the process's
         if let Some(r) = crate::session::change_dir(dir.to_bytes()) {
-            return r.map_err(|errno| -errno);
+            return r.map_err(|code| -uv_errno(code as u32));
         }
         let s = String::from_utf8_lossy(dir.to_bytes());
         std::env::set_current_dir(s.as_ref()).map_err(err_of)
@@ -950,8 +950,8 @@ mod win_imp {
     }
 
     pub fn get_group(_gid: Gid) -> Result<Group, c_int> {
-        // libuv returns `UV_ENOSYS` on Windows for `uv_os_get_group`.
-        Err(-libc::ENOSYS)
+        // libuv returns `UV_ENOTSUP` on Windows for `uv_os_get_group`.
+        Err(-libc::ENOTSUP)
     }
 
     pub fn homedir() -> Result<Vec<u8>, c_int> {
@@ -982,7 +982,7 @@ mod win_imp {
         // SAFETY: `buf` has `len` writable `u16` elements.
         let ok = unsafe { GetComputerNameExW(ComputerNameDnsHostname, buf.as_mut_ptr(), &mut len) };
         if ok == 0 {
-            return Err(-win32_to_errno(unsafe { GetLastError() }));
+            return Err(-uv_errno(unsafe { GetLastError() }));
         }
         buf.truncate(len as usize);
         Ok(String::from_utf16_lossy(&buf).into_bytes())
@@ -993,7 +993,7 @@ mod win_imp {
     fn no_process(why: u32) -> c_int {
         match why {
             windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER => -libc::ESRCH,
-            _ => -win32_to_errno(why),
+            _ => -uv_errno(why),
         }
     }
 
@@ -1021,7 +1021,7 @@ mod win_imp {
                 CloseHandle(h);
             }
             if cls == 0 {
-                return Err(-win32_to_errno(err));
+                return Err(-uv_errno(err));
             }
             Ok(match cls {
                 REALTIME_PRIORITY_CLASS => -20,
@@ -1070,7 +1070,7 @@ mod win_imp {
                 CloseHandle(h);
             }
             if ok == 0 {
-                return Err(-win32_to_errno(err));
+                return Err(-uv_errno(err));
             }
             Ok(())
         }
@@ -1128,7 +1128,7 @@ mod win_imp {
                 FILETIME,
             ) = core::mem::zeroed();
             if GetProcessTimes(proc, &mut create, &mut exit, &mut kernel, &mut user) == 0 {
-                return Err(-win32_to_errno(GetLastError()));
+                return Err(-uv_errno(GetLastError()));
             }
             let mut pmc: PROCESS_MEMORY_COUNTERS = core::mem::zeroed();
             pmc.cb = core::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
@@ -1186,7 +1186,10 @@ mod win_imp {
     }
 
     pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {
-        use windows_sys::Win32::Foundation::ERROR_BUFFER_OVERFLOW;
+        use windows_sys::Win32::Foundation::{
+            ERROR_ADDRESS_NOT_ASSOCIATED, ERROR_BUFFER_OVERFLOW, ERROR_INVALID_PARAMETER,
+            ERROR_NO_DATA,
+        };
         use windows_sys::Win32::NetworkManagement::IpHelper::{
             GAA_FLAG_INCLUDE_PREFIX, GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
         };
@@ -1216,8 +1219,13 @@ mod win_imp {
                     &mut size,
                 );
             }
-            if rc != 0 {
-                return Err(-win32_to_errno(rc));
+            match rc {
+                0 => {}
+                // (no adapter: no address)
+                ERROR_NO_DATA => return Ok(Vec::new()),
+                ERROR_ADDRESS_NOT_ASSOCIATED => return Err(-libc::EAGAIN),
+                ERROR_INVALID_PARAMETER => return Err(crate::uv::UV_ENOBUFS),
+                _ => return Err(-uv_errno(rc)),
             }
             let mut out = Vec::new();
             let mut ad = buf.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;

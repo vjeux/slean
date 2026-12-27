@@ -4,7 +4,7 @@
 //! (the libuv version Lean v4.36.0 bundles).
 
 use crate::abi;
-use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of};
+use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of, uv_errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
 use slean_base::file::FileId;
@@ -277,7 +277,10 @@ fn uv_strerror(code: c_int) -> String {
         #[cfg(unix)]
         ESOCKTNOSUPPORT => "socket type not supported",
         #[cfg(windows)]
-        4041 => "socket type not supported",
+        4025 => "socket type not supported",
+        // (since libuv 1.50.0)
+        #[cfg(windows)]
+        ENOEXEC => "exec format error",
         ENODATA => "no data available",
         #[cfg(target_os = "linux")]
         EUNATCH => "protocol driver not attached",
@@ -399,12 +402,31 @@ fn decode(code: c_int, posix: c_int, fname: Option<Borrowed<'_>>) -> Owned {
 
 /// The `IO.Error` of the OS error `errnum` (an `errno`) about the file `fname`, if any.
 pub(crate) fn decode_io_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
+    // (four that Lean's table leaves out: on Unix the number is libuv's code all the same, on Windows it's none)
+    #[cfg(windows)]
+    if matches!(
+        errnum,
+        libc::EALREADY | libc::ECANCELED | libc::ENOTSUP | libc::EOVERFLOW
+    ) {
+        return none_of_libuvs(-errnum);
+    }
     decode(crt_to_uv_err(errnum), errnum, fname)
+}
+
+/// The `IO.Error` of the number `code`, which is no error of libuv's.
+#[cfg(windows)]
+fn none_of_libuvs(code: c_int) -> Owned {
+    let words = OwnedString::new(format!("Unknown system error {code}").as_bytes());
+    lean_mk_io_error_other_error(code.wrapping_neg() as u32, words)
 }
 
 /// The `IO.Error` of the libuv error `errnum` (a negated `errno`) about the file `fname`, if any.
 pub(crate) fn decode_uv_error(errnum: c_int, fname: Option<Borrowed<'_>>) -> Owned {
-    decode(errnum, -errnum, fname)
+    let number = -errnum;
+    // (libuv has numbers of its own for its errors there, and the error holds those)
+    #[cfg(windows)]
+    let number = crate::win_errors::number_of_uv(number);
+    decode(errnum, number, fname)
 }
 
 /// `lean_decode_io_error(errnum, fname)`: the `IO.Error` of an `errno` (the file name may be
@@ -418,6 +440,12 @@ pub fn lean_decode_io_error(errnum: i32, fname: Option<Borrowed<'_>>) -> Owned {
 /// null).
 #[abi(frame)]
 pub fn lean_decode_uv_error(errnum: i32, fname: Option<Borrowed<'_>>) -> Owned {
+    // (it's C code that calls this, with what libuv itself gave it: a number of libuv's own there, and those are past 3,000)
+    #[cfg(windows)]
+    let errnum = match -errnum {
+        number if number >= 3000 => -crate::win_errors::errno_of_uv(number),
+        _ => return none_of_libuvs(errnum),
+    };
     decode_uv_error(errnum, fname)
 }
 
@@ -430,39 +458,6 @@ pub(crate) fn errno() -> c_int {
     // SAFETY: reads the calling thread's UCRT `_errno()` cell.
     unsafe {
         *crate::os::errno_location()
-    }
-}
-
-/// Maps a Win32 error code (from `GetLastError` or `std::io::Error::raw_os_error`) to a POSIX
-/// `errno` value for Lean's IO error decoder.
-#[cfg(windows)]
-pub(crate) fn win32_to_errno(err: u32) -> c_int {
-    use windows_sys::Win32::Foundation::*;
-    match err {
-        0 => 0,
-        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND | ERROR_INVALID_DRIVE | ERROR_BAD_NETPATH
-        | ERROR_MOD_NOT_FOUND => libc::ENOENT,
-        ERROR_ACCESS_DENIED
-        | ERROR_SHARING_VIOLATION
-        | ERROR_WRITE_PROTECT
-        | ERROR_CANNOT_MAKE
-        | ERROR_PRIVILEGE_NOT_HELD => libc::EACCES,
-        ERROR_INVALID_HANDLE => libc::EBADF,
-        ERROR_NOT_ENOUGH_MEMORY | ERROR_OUTOFMEMORY => libc::ENOMEM,
-        ERROR_TOO_MANY_OPEN_FILES => libc::EMFILE,
-        ERROR_FILE_EXISTS | ERROR_ALREADY_EXISTS => libc::EEXIST,
-        ERROR_NOT_SAME_DEVICE => libc::EXDEV,
-        ERROR_DIRECTORY => libc::ENOTDIR,
-        ERROR_DIR_NOT_EMPTY => libc::ENOTEMPTY,
-        ERROR_DISK_FULL | ERROR_HANDLE_DISK_FULL => libc::ENOSPC,
-        ERROR_BROKEN_PIPE | ERROR_NO_DATA => libc::EPIPE,
-        ERROR_LOCK_VIOLATION | ERROR_BUSY => libc::EBUSY,
-        ERROR_FILENAME_EXCED_RANGE => libc::ENAMETOOLONG,
-        ERROR_NOT_SUPPORTED | ERROR_CALL_NOT_IMPLEMENTED => libc::ENOSYS,
-        ERROR_OPERATION_ABORTED => libc::ECANCELED,
-        ERROR_TIMEOUT | WAIT_TIMEOUT => libc::ETIMEDOUT,
-        ERROR_INVALID_PARAMETER | ERROR_INVALID_NAME | ERROR_BAD_PATHNAME => libc::EINVAL,
-        _ => libc::EIO,
     }
 }
 
@@ -936,6 +931,15 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
     if mode != 0 {
         crate::runs::effect_on(p.as_ref());
     }
+    // (as the C library's `open` there: as long as a file is open, nobody removes or renames it)
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Storage::FileSystem::{FILE_SHARE_READ, FILE_SHARE_WRITE};
+        std::os::windows::fs::OpenOptionsExt::share_mode(
+            &mut opts,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+        );
+    }
     let opened = opts.open(p.as_ref());
     // spec 017 FR45: a file slean serves, the file system lacking it.
     let served = match &opened {
@@ -1119,7 +1123,7 @@ impl<'a> Stream<'a> {
                 if !wait && err == ERROR_LOCK_VIOLATION {
                     return Ok(false);
                 }
-                Err(win32_to_errno(err))
+                Err(err as c_int)
             }
         }
     }
@@ -1151,7 +1155,7 @@ impl<'a> Stream<'a> {
                 match GetLastError() {
                     // (as `flock`, which has nothing to say of it)
                     ERROR_NOT_LOCKED => Ok(()),
-                    e => Err(win32_to_errno(e)),
+                    e => Err(e as c_int),
                 }
             }
         }
@@ -1328,6 +1332,14 @@ fn io_unit_of(r: Result<(), c_int>) -> Owned {
     }
 }
 
+/// The same of what Lean's runtime asks the system itself for.
+fn system_unit_of(r: Result<(), c_int>) -> Owned {
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_system_error(e, None),
+    }
+}
+
 #[abi(frame)]
 pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     crate::observe::outside();
@@ -1336,7 +1348,7 @@ pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     }
     crate::runs::effect();
     let locked = crate::task::waiting(|| Stream::of(h).lock(exclusive != 0, true));
-    io_unit_of(locked.map(|_| ()))
+    system_unit_of(locked.map(|_| ()))
 }
 
 #[abi(frame)]
@@ -1348,14 +1360,14 @@ pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
     crate::runs::effect();
     match Stream::of(h).lock(exclusive != 0, false) {
         Ok(got) => Owned::io_ok(Owned::boxed(got as usize)),
-        Err(e) => Owned::io_os_error(e, None),
+        Err(e) => Owned::io_system_error(e, None),
     }
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_unlock(h: Borrowed<'_>) -> Owned {
     crate::observe::outside();
-    io_unit_of(Stream::of(h).unlock())
+    system_unit_of(Stream::of(h).unlock())
 }
 
 #[abi(frame)]
@@ -1952,6 +1964,23 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
     }
 }
 
+/// The `errno` of `opendir` for `path`, which can't be listed: `e`'s.
+#[cfg(unix)]
+fn why_not_listed(_path: &std::path::Path, e: &std::io::Error) -> Option<c_int> {
+    Some(errno_of(e))
+}
+
+/// The `errno` of `opendir` for `path`, which can't be listed: it's MinGW's there, which only asks whether that's a directory. One that can't be read has nothing in it, and
+/// that's no error.
+#[cfg(windows)]
+fn why_not_listed(path: &std::path::Path, _e: &std::io::Error) -> Option<c_int> {
+    match std::fs::metadata(path) {
+        Ok(of) if of.is_dir() => None,
+        Err(_) if !path.as_os_str().is_empty() => Some(libc::ENOENT),
+        _ => Some(libc::ENOTDIR),
+    }
+}
+
 /// `readDir : @& FilePath → IO (Array DirEntry)` with `DirEntry = {root, filename}`. What slean serves in the directory
 /// (spec 017 FR45, [`VirtualNamesHook`]) comes after what's there.
 #[abi(frame)]
@@ -1977,21 +2006,23 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
     // `opendir`/`readdir` on Unix, without `.` and `..` (std's `read_dir`)
     let rd = match std::fs::read_dir(path.as_ref()) {
         Ok(rd) => Some(rd),
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            return Owned::io_os_error(errno_of(&e), Some(&dirname));
-        }
-        Err(_) if served.is_some() => None,
-        // a file slean serves is no directory
-        Err(_) if virtual_file(of, false).is_some() => {
-            return Owned::io_os_error(libc::ENOTDIR, Some(&dirname));
-        }
-        Err(e) => {
-            seen.is(|| Event::List {
-                path: of,
-                names: None,
-            });
-            return Owned::io_os_error(errno_of(&e), Some(&dirname));
-        }
+        Err(e) => match why_not_listed(&path, &e) {
+            None => None,
+            Some(libc::ENOENT) if served.is_some() => None,
+            // a file slean serves is no directory
+            Some(libc::ENOENT) if virtual_file(of, false).is_some() => {
+                return Owned::io_os_error(libc::ENOTDIR, Some(&dirname));
+            }
+            Some(errno) => {
+                if errno == libc::ENOENT {
+                    seen.is(|| Event::List {
+                        path: of,
+                        names: None,
+                    });
+                }
+                return Owned::io_os_error(errno, Some(&dirname));
+            }
+        },
     };
     // an entry that cannot be read is left out (std ends the listing after a failed `readdir`)
     let there = rd.into_iter().flatten().filter_map(Result::ok);
@@ -2136,7 +2167,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                     if absent {
                         seen.is(|| stat(None));
                     }
-                    return Owned::io_uv_error(-errno_of(&e), Some(&filename));
+                    return Owned::io_uv_error(-uv_errno_of(&e), Some(&filename));
                 }
             }
         }
@@ -2223,36 +2254,57 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
         (Ok(f), Ok(t)) => (f, t),
         (Err(e), _) | (_, Err(e)) => return e,
     };
-    // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
     crate::runs::effect_on(f.as_ref());
     crate::runs::effect_on(t.as_ref());
-    let r = slean_base::replace::place((*f).as_ref(), (*t).as_ref());
+    #[cfg(unix)]
+    let r = slean_base::replace::place(&f, &t);
+    // (a path that's longer than what Windows' own functions take, and Lean's runtime with them, is std's)
+    #[cfg(windows)]
+    let r = match [&f, &t].iter().all(|p| p.as_os_str().len() < 248) {
+        true => {
+            use windows_sys::Win32::Storage::FileSystem::MOVEFILE_REPLACE_EXISTING;
+            move_file(&f, &t, MOVEFILE_REPLACE_EXISTING)
+        }
+        false => slean_base::replace::place(&f, &t),
+    };
     saw_change(crate::observe::outside(), "rename", from, Some(&*f), &r);
     saw_change(seen, "rename", to, Some(&*f), &r);
     match r {
         Ok(()) => Owned::io_unit(),
-        Err(e) => {
-            // the error names "`from` and/or `to`"
-            let mut both = from.str_bytes().unwrap_or_default().to_vec();
-            both.extend_from_slice(b" and/or ");
-            both.extend_from_slice(to.str_bytes().unwrap_or_default());
-            Owned::io_os_error(errno_of(&e), Some(&Owned::string(&both)))
-        }
+        Err(e) => not_renamed(from, to, &e),
     }
 }
 
-/// The error of a failed rename of `from` to `to`, from `errno`: about "`from` and/or `to`".
-unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
-    // SAFETY: caller guarantees `from` and `to` are valid borrowed Lean `String` objects.
-    unsafe {
-        let e = errno();
-        let mut both = lean_string_bytes(from).to_vec();
-        both.extend_from_slice(b" and/or ");
-        both.extend_from_slice(lean_string_bytes(to));
-        let out = crate::string::mk_string_from_bytes(&both);
-        let r = lean_io_result_mk_error(lean_decode_io_error(e, out));
-        lean_dec(out);
-        r
+/// `MoveFileExW`, which Lean's runtime renames with on Windows. (std's `rename` goes on where that's denied, and replaces a file that's read-only or open.)
+#[cfg(windows)]
+fn move_file(from: &std::path::Path, to: &std::path::Path, how: u32) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt as _;
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+    let wide = |path: &std::path::Path| -> Vec<u16> {
+        path.as_os_str().encode_wide().chain([0]).collect()
+    };
+    let (from, to) = (wide(from), wide(to));
+    // SAFETY: two paths, each with a zero at its end.
+    match unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), how) } {
+        0 => Err(std::io::Error::last_os_error()),
+        _ => Ok(()),
+    }
+}
+
+/// The error of a rename of `from` to `to` that failed with `e`: about "`from` and/or `to`"; on Windows a user error, with the number that Windows gave.
+fn not_renamed(from: Borrowed<'_>, to: Borrowed<'_>, e: &std::io::Error) -> Owned {
+    let [from, to] = [from, to].map(|name| name.str_bytes().unwrap_or_default());
+    let code = e.raw_os_error().unwrap_or(libc::EIO);
+    match cfg!(windows) {
+        true => {
+            let [from, to] = [from, to].map(String::from_utf8_lossy);
+            let code = code as u32;
+            Owned::io_user_error(&format!("failed to rename '{from}' to '{to}': {code}"))
+        }
+        false => {
+            let both = [from, b" and/or ", to].concat();
+            Owned::io_os_error(code, Some(&Owned::string(&both)))
+        }
     }
 }
 
@@ -2290,24 +2342,20 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
         ) == 0;
         #[cfg(target_os = "macos")]
         let ok = libc::renameatx_np(libc::AT_FDCWD, f, libc::AT_FDCWD, t, libc::RENAME_EXCL) == 0;
-        #[cfg(target_os = "windows")]
-        let ok = {
-            let _ = (f, t);
-            use windows_sys::Win32::Foundation::GetLastError;
-            use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-            let fw = utf16_path(core::ffi::CStr::from_ptr(f).to_bytes_with_nul());
-            let tw = utf16_path(core::ffi::CStr::from_ptr(t).to_bytes_with_nul());
-            if MoveFileExW(fw.as_ptr(), tw.as_ptr(), 0) != 0 {
-                true
-            } else {
-                *crate::os::errno_location() = win32_to_errno(GetLastError());
-                false
-            }
+        #[cfg(unix)]
+        let r = match ok {
+            true => Ok(()),
+            false => Err(std::io::Error::last_os_error()),
         };
-        if ok {
-            return lean_io_result_mk_ok(lean_box(0));
+        #[cfg(windows)]
+        let r = {
+            let [f, t] = [f, t].map(|p| os_str(core::ffi::CStr::from_ptr(p).to_bytes()));
+            move_file((*f).as_ref(), (*t).as_ref(), 0)
+        };
+        match r {
+            Ok(()) => lean_io_result_mk_ok(lean_box(0)),
+            Err(e) => not_renamed(Borrowed::from_c(from), Borrowed::from_c(to), &e).into_raw(),
         }
-        rename_error(from, to)
     }
 }
 
@@ -2341,7 +2389,7 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
     saw_change(seen, "link", link, Some(&*o), &r);
     match r {
         Ok(()) => Owned::io_unit(),
-        Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&orig)),
+        Err(e) => Owned::io_uv_error(-uv_errno_of(&e), Some(&orig)),
     }
 }
 
@@ -2456,7 +2504,7 @@ pub fn lean_io_create_tempfile() -> Owned {
                     };
                 }
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Owned::io_uv_error(-errno_of(&e), None),
+                Err(e) => return Owned::io_uv_error(-uv_errno_of(&e), None),
             }
         }
         Owned::io_uv_error(-libc::EEXIST, None)
@@ -2491,7 +2539,7 @@ pub fn lean_io_create_tempdir() -> Owned {
             match std::fs::create_dir(&path) {
                 Ok(()) => return Owned::io_ok(Owned::string(path.to_string_lossy().as_bytes())),
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Owned::io_uv_error(-errno_of(&e), None),
+                Err(e) => return Owned::io_uv_error(-uv_errno_of(&e), None),
             }
         }
         Owned::io_uv_error(-libc::EEXIST, None)
@@ -2516,7 +2564,7 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
     saw_change(seen, "remove", filename, Some(&*p), &r);
     match r {
         Ok(()) => Owned::io_unit(),
-        Err(e) => Owned::io_uv_error(-errno_of(&e), Some(&filename)),
+        Err(e) => Owned::io_uv_error(-uv_errno_of(&e), Some(&filename)),
     }
 }
 
@@ -2566,7 +2614,7 @@ pub fn lean_io_process_get_current_dir() -> Owned {
             seen.is(|| Event::CurrentDir { dir: Some(dir) });
             Owned::io_ok(Owned::string(dir))
         }
-        Err(e) => Owned::io_os_error(errno_of(&e), None),
+        Err(e) => Owned::io_system_error(e.raw_os_error().unwrap_or(libc::EIO), None),
     }
 }
 
@@ -2580,12 +2628,15 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
     if let Some(r) = crate::session::change_dir(bytes) {
         return match r {
             Ok(()) => Owned::io_unit(),
-            Err(errno) => Owned::io_os_error(errno, Some(&path)),
+            Err(code) => Owned::io_system_error(code, Some(&path)),
         };
     }
     match std::env::set_current_dir(&*os_str(bytes)) {
         Ok(()) => Owned::io_unit(),
-        Err(e) => Owned::io_os_error(errno_of(&e), Some(&path)),
+        Err(e) => {
+            let code = e.raw_os_error().unwrap_or(libc::EIO);
+            Owned::io_system_error(code, Some(&path))
+        }
     }
 }
 

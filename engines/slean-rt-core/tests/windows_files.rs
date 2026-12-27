@@ -90,32 +90,202 @@ fn a_panic_is_its_message_alone() {
     assert_eq!(said.trim_end(), "boom");
 }
 
-/// A program that isn't there is reported with Windows' own number and words, as Lean's `spawn` does.
-#[test]
-fn a_program_that_is_not_there_is_reported_in_windows_words() {
-    let text = |s: &str| Owned::string(s.as_bytes()).into_raw();
-    // SAFETY: a `SpawnArgs` of this call's own: the modes of the three streams, the command, no arguments, no directory, no variables,
-    // and its two flags; and its answer, an `IO.Error.otherError`: the words, then the number.
-    let (words, code) = unsafe {
+/// `IO.Process.spawn` of `program` with `given`, its three streams nowhere.
+fn spawn(program: &str, given: &[&str]) -> *mut lean_object {
+    let text = |s: &str| Owned::string(s.as_bytes());
+    // SAFETY: a `SpawnArgs` of this call's own: the modes of the three streams, the command, its arguments, no directory, no variables, and its two
+    // flags.
+    unsafe {
         let modes = lean_alloc_ctor(0, 0, 3);
         for stream in 0..3 {
             lean_ctor_set_uint8(modes, stream, 2);
         }
         let args = lean_alloc_ctor(0, 5, 2);
-        let empty = || lean_alloc_array(0, 0);
         let fields = [
             modes,
-            text("nobodys-program"),
-            empty(),
+            text(program).into_raw(),
+            Owned::array(given.iter().map(|a| text(a)).collect()).into_raw(),
             lean_box(0),
-            empty(),
+            lean_alloc_array(0, 0),
         ];
         for (i, field) in (0..).zip(fields) {
             lean_ctor_set(args, i, field);
         }
         lean_ctor_set_uint8(args, 5 * 8, 1);
         lean_ctor_set_uint8(args, 5 * 8 + 1, 0);
-        let said = slean_rt_core::process::lean_io_process_spawn(args);
+        slean_rt_core::process::lean_io_process_spawn(args)
+    }
+}
+
+/// A child is asked for its end as often as somebody wants, and by the `Child` that `takeStdin` makes too, as in process.cpp, whose `Child` holds the process's
+/// handle: it's another number after the first `wait` that slean gave, and none where nobody waited.
+#[test]
+fn a_child_is_asked_for_its_end_again() {
+    use slean_rt_core::process::*;
+    // SAFETY: `IO` results of this call's own, and the child of the first one, which is lent.
+    unsafe {
+        let started = spawn("cmd", &["/c", "exit 7"]);
+        assert!(lean_io_result_is_ok(started));
+        let child = lean_io_result_get_value(started);
+        let waited = || {
+            let said = lean_io_process_child_wait(lean_box(0), child);
+            assert!(lean_io_result_is_ok(said));
+            let code = lean_unbox_uint32(lean_io_result_get_value(said));
+            lean_dec(said);
+            code
+        };
+        let pid = lean_io_process_child_pid(lean_box(0), child);
+        assert_eq!((waited(), waited()), (7, 7));
+        lean_inc(child);
+        let taken = lean_io_process_child_take_stdin(lean_box(0), child);
+        assert!(lean_io_result_is_ok(taken));
+        let other = lean_ctor_get(lean_io_result_get_value(taken), 1);
+        let ended = lean_io_process_child_try_wait(lean_box(0), other);
+        assert!(lean_io_result_is_ok(ended));
+        let code = lean_ctor_get(lean_io_result_get_value(ended), 0);
+        assert_eq!(lean_unbox_uint32(code), 7);
+        assert_eq!(lean_io_process_child_pid(lean_box(0), other), pid);
+        for result in [ended, taken, started] {
+            lean_dec(result);
+        }
+    }
+}
+
+/// An `IO.Error`: its constructor, by its place among them, its number (0 for a user error, which has none) and its words.
+fn told(error: *mut lean_object) -> (u32, u32, String) {
+    // SAFETY: an `IO.Error` that's lent: a constructor whose last field is a string, with its number behind the fields.
+    unsafe {
+        let (constructor, fields) = (lean_ptr_tag(error) as u32, lean_ctor_num_objs(error));
+        let words = lean_string_cstr(lean_ctor_get(error, fields as u32 - 1));
+        let words = std::ffi::CStr::from_ptr(words.cast()).to_str().unwrap();
+        let number = match constructor {
+            USER_ERROR => 0,
+            _ => lean_ctor_get_uint32(error, 8 * fields as u32),
+        };
+        (constructor, number, words.to_string())
+    }
+}
+
+/// `IO.Error.userError`'s place.
+const USER_ERROR: u32 = 18;
+
+/// What the error tells that an `IO` function gave, whose result is the caller's own.
+fn failure(result: *mut lean_object) -> (u32, u32, String) {
+    // SAFETY: the caller's result, released.
+    unsafe {
+        assert!(!lean_io_result_is_ok(result));
+        let error = told(lean_io_result_get_error(result));
+        lean_dec(result);
+        error
+    }
+}
+
+/// Each number that the C library or libuv gives is told as official Lean 4.36.0 for Windows tells it, which was asked for all of them
+/// (tests/windows_errors.tsv): by the same constructor, with the same number and the same words.
+#[test]
+fn each_error_is_told_as_lean_tells_it() {
+    use slean_rt_core::io::{lean_decode_io_error, lean_decode_uv_error};
+    let said = include_str!("windows_errors.tsv");
+    for (of, most) in [("errno", 200), ("libuv", 4200)] {
+        let lines = said.lines().filter_map(|l| {
+            let mut parts = l.strip_prefix(of)?.strip_prefix('\t')?.splitn(3, '\t');
+            let [n, constructor, words] = std::array::from_fn(|_| parts.next().unwrap());
+            Some((n.parse().unwrap(), (constructor.parse().unwrap(), words)))
+        });
+        let theirs: std::collections::HashMap<u32, (u32, &str)> = lines.collect();
+        assert!(theirs.len() > 70);
+        for n in 1..=most {
+            let unknown = format!("Unknown system error -{n}");
+            let (constructor, words) = theirs.get(&n).copied().unwrap_or((1, &unknown));
+            // SAFETY: a number and no file's name; the error is this call's own.
+            let is = unsafe {
+                let error = match of {
+                    "errno" => lean_decode_io_error(n as i32, std::ptr::null_mut()),
+                    _ => lean_decode_uv_error(-(n as i32), std::ptr::null_mut()),
+                };
+                let is = told(error);
+                lean_dec(error);
+                is
+            };
+            assert_eq!(is, (constructor, n, words.to_string()), "{of} {n}");
+        }
+    }
+}
+
+/// A failure is told by whom Lean's runtime asks: with the C library's `errno`, with libuv's own number, or with Windows' number alone, in a user error. All as
+/// official Lean 4.36.0 for Windows told them.
+#[test]
+fn a_failure_is_told_by_whom_it_was_asked_of() {
+    use slean_rt_core::io::*;
+    let dir = std::env::temp_dir().join(format!("slean-errors-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("full/of")).unwrap();
+    std::fs::write(dir.join("file"), "x").unwrap();
+    std::fs::write(dir.join("other"), "y").unwrap();
+    let at = |name: &str| dir.join(name).to_str().unwrap().to_string();
+    let lent = |s: &str| Owned::string(s.as_bytes()).into_raw();
+    // what the `IO` result of `f` on the file `name` tells
+    let of = |f: &dyn Fn(*mut lean_object) -> *mut lean_object, name: &str| {
+        let name = lent(&at(name));
+        let error = failure(f(name));
+        // SAFETY: the name is this call's own.
+        unsafe { lean_dec(name) };
+        error
+    };
+    // SAFETY: once, before the first handle; each function borrows the name that it's given, or takes it.
+    unsafe {
+        slean_rt_core::init::lean_initialize_runtime_module();
+        let open = |name| lean_io_prim_handle_mk(name, 0);
+        let set_dir = |name| lean_io_process_set_current_dir(name);
+        let numbered = [
+            (of(&open, "none"), 11, 2),
+            (of(&open, "full"), 13, 13),
+            (of(&|name| lean_io_metadata(name), "none"), 11, 4058),
+            (of(&|name| lean_io_remove_file(name), "none"), 11, 4058),
+            (of(&|name| lean_io_remove_file(name), "full"), 13, 4048),
+            (of(&|name| lean_io_remove_dir(name), "full"), 6, 41),
+            (of(&|name| lean_io_remove_dir(name), "file"), 12, 22),
+            (of(&|name| lean_io_create_dir(name), "none/of"), 11, 2),
+            (of(&|name| lean_io_create_dir(name), "a?b"), 12, 22),
+            (of(&|name| lean_io_read_dir(name), "none"), 11, 2),
+            (of(&|name| lean_io_read_dir(name), "file"), 15, 20),
+        ];
+        for ((constructor, number, words), is, with) in numbered {
+            assert_eq!((constructor, number), (is, with), "{words}");
+        }
+        assert_eq!(of(&set_dir, "none"), (USER_ERROR, 0, "2".into()));
+        assert_eq!(of(&set_dir, "file"), (USER_ERROR, 0, "267".into()));
+
+        // a file that's open, which nobody may remove or rename meanwhile, nor put another in its place
+        let name = lent(&at("file"));
+        let opened = lean_io_prim_handle_mk(name, 0);
+        lean_dec(name);
+        assert!(lean_io_result_is_ok(opened));
+        let (constructor, number, _) = of(&|name| lean_io_remove_file(name), "file");
+        assert_eq!((constructor, number), (2, 4082));
+        for (from, to, number) in [
+            ("none", "file", 2),
+            ("file", "new", 32),
+            ("other", "file", 5),
+        ] {
+            let to = at(to);
+            let place = lent(&to);
+            let said = of(&|name| lean_io_rename(name, place), from);
+            lean_dec(place);
+            let words = format!("failed to rename '{}' to '{to}': {number}", at(from));
+            assert_eq!(said, (USER_ERROR, 0, words));
+        }
+        lean_dec(opened);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A program that isn't there is reported with Windows' own number and words, as Lean's `spawn` does.
+#[test]
+fn a_program_that_is_not_there_is_reported_in_windows_words() {
+    // SAFETY: an `IO` result of this call's own, whose error is an `IO.Error.otherError`: the words, then the number.
+    let (words, code) = unsafe {
+        let said = spawn("nobodys-program", &[]);
         assert!(!lean_io_result_is_ok(said));
         let error = lean_io_result_get_error(said);
         let words = std::ffi::CStr::from_ptr(lean_string_cstr(lean_ctor_get(error, 0)).cast());
