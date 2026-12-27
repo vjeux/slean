@@ -328,7 +328,9 @@ fn shl_into(r: &mut [u64], a: &[u64], k: u32) -> u64 {
     last >> (64 - k)
 }
 
-/// `r = ⌊a / 2^k⌋` for `k < 64` and an `r` as long as `a`.
+/// `r = ⌊a / 2^k⌋` for `k < 64` and an `r` as long as `a`. (Inlined into each caller, as [`shl_into`] is: where the code generation units put it
+/// out of line, a shift to the right of a few limbs and a quotient take a call more.)
+#[inline(always)]
 fn shr_into(r: &mut [u64], a: &[u64], k: u32) {
     let Some((&last, low)) = a.split_last() else {
         return;

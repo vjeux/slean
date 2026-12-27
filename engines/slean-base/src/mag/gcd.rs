@@ -19,8 +19,9 @@
 //! integer inverse, so the common divisors of `m·(x, y)` are those of `(x, y)`. The quotients are
 //! worked out from the top limbs alone; a wrong one would leave the numbers longer than they need
 //! be, or one below 0, which is seen and not taken: never change their `gcd`. And each round of
-//! [`gcd_by`] makes both numbers smaller, or is a division step, so `y` shrinks in each. A half-gcd's matrix and numbers are besides checked modulo a prime of 61 bits
-//! ([`Cofactors::take`]), and thrown away if they don't agree.
+//! [`gcd_by`] makes both numbers smaller, or is a division step, so `y` shrinks in each.
+//! `proofs/big-numbers` proves all of it: Lehmer's steps (`Lehmer.lean`), and the half-gcds, whatever
+//! steps they take (`HalfGcd.lean`).
 
 use super::div::exact_rem_limb;
 use super::{
@@ -495,28 +496,6 @@ impl Signed {
     }
 }
 
-/// The prime that a half-gcd is checked by.
-const CHECK: u64 = (1 << 61) - 1;
-
-/// `a` modulo [`CHECK`]: `β` is 8 there, and four limbs at a time a number of 74 bits.
-fn rest(a: &[u64]) -> u64 {
-    // (below `2^75` to below `2^61 + 2^14`)
-    let fold = |x: u128| (x as u64 & CHECK) + (x >> 61) as u64;
-    let (fours, ones) = a.as_chunks();
-    let high = ones.iter().rev().fold(0, |r, &x| (r << 3) + u128::from(x));
-    let r = fours.iter().rev().fold(fold(high), |r, x: &[u64; 4]| {
-        let [x0, x1, x2, x3] = x.map(u128::from);
-        fold((u128::from(r) << 12) + x0 + (x1 << 3) + (x2 << 6) + (x3 << 9))
-    });
-    let r = fold(u128::from(r));
-    if r >= CHECK { r - CHECK } else { r }
-}
-
-/// `a·b` modulo [`CHECK`].
-fn mul_check(a: u64, b: u64) -> u64 {
-    (u128::from(a) * u128::from(b) % u128::from(CHECK)) as u64
-}
-
 /// An integer matrix of determinant ±1 by its rows: what takes `(x, y)` to `(x', y')` in a
 /// half-gcd. It is made of nothing but division steps, exchanges of the rows and changes of a
 /// row's sign, and products of such.
@@ -539,25 +518,6 @@ impl Cofactors {
             let old = core::mem::replace(a, Signed::new(false, Vec::new()));
             *a = old.add(qb);
         }
-    }
-
-    /// Whether this takes `(x, y)` to `(nx, ny)` and has a determinant of ±1, modulo [`CHECK`].
-    /// The argument at the head of this module is what makes a half-gcd right; this only checks
-    /// the arithmetic that carried it out, and catches a bug in it with a chance of all but 2^-61.
-    fn take(&self, (x, y): (&[u64], &[u64]), (nx, ny): (&[u64], &[u64])) -> bool {
-        let plus = |a: u64, b: u64| (a + b) % CHECK;
-        let minus = |a: u64| (CHECK - a) % CHECK;
-        let [x, y, nx, ny] = [x, y, nx, ny].map(rest);
-        let [[a, b], [c, d]] = self.0.each_ref().map(|r| {
-            r.each_ref().map(|e| {
-                let v = rest(&e.mag);
-                if e.neg { minus(v) } else { v }
-            })
-        });
-        let det = plus(mul_check(a, d), minus(mul_check(b, c)));
-        plus(mul_check(a, x), mul_check(b, y)) == nx
-            && plus(mul_check(c, x), mul_check(d, y)) == ny
-            && (det == 1 || det == CHECK - 1)
     }
 
     /// `self` after `first`: the product `self · first`.
@@ -597,8 +557,8 @@ fn reduce_by_top(x: &[u64], y: &[u64], k: usize, base: usize) -> (Cofactors, Vec
         m.0.swap(0, 1);
     }
     // The larger never grows, so a half-gcd asks only for shorter ones.
-    if cmp_mag(&nx, x) == Ord::Greater || !m.take((x, y), (&nx, &ny)) {
-        debug_assert!(false, "a half-gcd's matrix makes its numbers, no larger");
+    if cmp_mag(&nx, x) == Ord::Greater {
+        debug_assert!(false, "a half-gcd's numbers are no larger");
         return (Cofactors::identity(), x.to_vec(), y.to_vec());
     }
     (m, nx, ny)
@@ -972,6 +932,25 @@ mod tests {
         assert!(apply_into(&ones, &ones, [big, big, big, big], &mut o1, &mut o2) == Some((0, 0)));
     }
 
+    /// spec 014 FR92: `sum_of` keeps the carries of both products, the last one a limb of its own: all ones times all ones, twice, takes a limb more
+    /// than either product; and it agrees with the products and the sum for numbers of every length.
+    #[test]
+    fn sums_of_two_products() {
+        let m = u64::MAX;
+        // 2·(2^64 - 1)^2 = 2^129 - 2^66 + 2
+        assert_eq!(sum_of(&[m], m, &[m], m), vec![2, m - 3, 1]);
+        assert_eq!(sum_of(&[m, m], m, &[m], m), vec![2, m - 2, m]);
+        let mut rng = Random::new(0x5a5a_0123_4567_89ab);
+        for i in 0..2000 {
+            let (p, q) = (some_mag(&mut rng, i % 9), some_mag(&mut rng, i % 7));
+            let (pm, qm) = (rng.bits() >> (i % 64), rng.bits() >> (i % 61));
+            let right = add_mag(&mul_mag(&p, &[pm]), &mul_mag(&q, &[qm]));
+            let mut right = right;
+            trim(&mut right);
+            assert_eq!(sum_of(&p, pm, &q, qm), right, "{p:?} {pm} {q:?} {qm}");
+        }
+    }
+
     /// spec 014 FR92: the `gcd` of words and of pairs of them: a common factor of two numbers without one,
     /// and 0 as one of them or both.
     #[test]
@@ -1181,31 +1160,7 @@ mod tests {
                 let det = c.0[0][0].mul(&c.0[1][1]).add(minus);
                 assert_eq!(det.mag, vec![1]);
                 assert!(bit_length(&nx) <= bit_length(&x));
-                assert!(c.take((&x, &y), (&nx, &ny)));
-                let one_more = add_mag(&ny, &[1]);
-                assert!(!c.take((&x, &y), (&nx, &one_more)));
-                assert!(!c.take((&x, &y), (&one_more, &ny)));
-                let mut wrong = c.clone();
-                wrong.0[i % 2][i / 2 % 2].mag = vec![rng.bits() | 1 << 63, 1];
-                assert!(!wrong.take((&x, &y), (&nx, &ny)));
             }
         }
-    }
-
-    /// spec 014 FR92: the remainder that a half-gcd is checked by, against division.
-    #[test]
-    fn remainders_that_check() {
-        let mut rng = Random::new(0x3f84_d5b5_b547_0917);
-        for n in 0..200 {
-            let mut a = some_mag(&mut rng, n % 40);
-            if n % 5 == 0 {
-                a.fill(u64::MAX);
-            }
-            assert_eq!(rest(&a), super::super::rem_limb(&a, CHECK));
-        }
-        assert_eq!(
-            [&[CHECK][..], &[2 * CHECK], &[CHECK + 1]].map(rest),
-            [0, 0, 1]
-        );
     }
 }
