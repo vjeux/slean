@@ -15,12 +15,18 @@ A pattern's argument is one of `Arg`'s. A choice `Choice` has the variables' val
 in one class. `isDefEq` answers from a state `S` (`Meta`'s: names taken, caches) and leaves another one; so may whatever else happens at an offset
 pattern or at a generalized one (`other`). `matchArgs` goes through the arguments as Lean's does, `asked` and `refuse` are slean's.
 
+slean asks with the variables' values in the choice that it's given, Lean matches with that choice after `assignGenInfo?`: a generalized pattern
+(`Grind.genPattern h x pat`) gives `x` and `h` values, or says that the whole class doesn't match. That choice knows all that the first one knows
+(`Choice.below_withGen`), so what's refused with the first one's values doesn't match with the other one's either.
+
 ## What's taken for granted
 
 - The classes don't change while the terms at one pattern are tried: `eqv` is the same function throughout. `isDefEq` doesn't know of the goal, and
   what a match finds is put on a stack that's looked at after the walk.
 - That a term has too few arguments for the pattern is asked before anything else, by both (`matchArgsPrefix?`'s `guard`): it isn't in the model.
 - With E-matching's diagnostics on, a choice notes where a term comes from (`saveSource`): that's in the choice, which is dropped.
+- A generalized pattern's `h` and `x` are variables of its theorem, as `grind` makes it. For one made by hand with others Lean's `assignGenInfo?` reports
+  unreachable code for each term, and slean for those that aren't refused; none matches.
 
 | here | in the code | as read |
 |---|---|---|
@@ -30,6 +36,9 @@ pattern or at a generalized one (`other`). `matchArgs` goes through the argument
 | `assign`, for a variable | `ports/slean-lean/src/grind/e_match.rs` `assign_q` | `3273f5d1` |
 | `ground`, for a ground pattern | `ports/slean-lean/src/grind/e_match.rs` `match_ground_pattern` | `813404fc` |
 | `matchArgs` | `ports/slean-lean/src/grind/e_match.rs` `match_args_q` | `e34cb752` |
+| `Choice.withGen` | `ports/slean-lean/src/grind/e_match.rs` `assign_gen_info_q` | `60b0fd24` |
+| `Choice.withGen`, `x` and `h` | `ports/slean-lean/src/grind/e_match.rs` `gen_pattern_info_assign_q` | `d1ae6c4a` |
+| `Choice.withGen`, `h` | `ports/slean-lean/src/grind/e_match.rs` `assign_delayed_eq_proof_q` | `3caecbf0` |
 | `choices` | `ports/slean-lean/src/grind/e_match.rs` `process_continue` | `650361ba` |
 | `choices`, for a term's class | `ports/slean-lean/src/grind/e_match.rs` `process_match` | `1a63424e` |
 -/
@@ -159,23 +168,78 @@ theorem refused (c c' : Choice T) (below : c.Below c') (ps : List (Arg T)) (es :
             simpa [matchArgs, matchArg, assign, h', same] using ih c' below es s no
           · simp [matchArgs, matchArg, assign, h', same]
 
-/-- The terms tried one after the other, and what each that matches gives. -/
-def choices (c : Choice T) (ps : List (Arg T)) : List (List T) → S → List (Choice T) × S
+/-- `assignGenInfo?`: with a generalized pattern, `x` gets the term `e` whose class is walked, and `h`, if it has no value yet, `delayed`. -/
+def Choice.withGen (c : Choice T) (gen : Option (Nat × Nat)) (delayed e : T) : Option (Choice T) :=
+  match gen with
+  | none => some c
+  | some (h, x) => (assign eqv c x e).map fun c =>
+    match c.val h with
+    | none => { c with val := fun j => if j = h then some delayed else c.val j }
+    | some _ => c
+
+theorem assign_below {c c' : Choice T} {i : Nat} {e : T} (h : assign eqv c i e = some c') : c.Below c' := by
+  intro j v hj
+  unfold assign at h
+  split at h
+  · next free =>
+    cases h
+    by_cases ji : j = i
+    · subst ji; rw [free] at hj; cases hj
+    · simpa [ji] using hj
+  · split at h
+    · cases h; exact hj
+    · cases h
+
+/-- What the choice knows, the one after `assignGenInfo?` knows. -/
+theorem Choice.below_withGen {c c' : Choice T} {gen : Option (Nat × Nat)} {delayed e : T} (h : c.withGen eqv gen delayed e = some c') : c.Below c' := by
+  unfold Choice.withGen at h
+  split at h
+  · cases h; exact fun _ _ h => h
+  · next i x =>
+    cases a : assign eqv c x e with
+    | none => simp [a] at h
+    | some c₁ =>
+      simp only [a, Option.map_some, Option.some.injEq] at h
+      intro j v hj
+      have hj := assign_below eqv a j v hj
+      split at h
+      · next free =>
+        subst h
+        by_cases ji : j = i
+        · subst ji; rw [free] at hj; cases hj
+        · simpa [ji] using hj
+      · subst h; exact hj
+
+/-- The terms tried one after the other with `c`, and what each that matches gives. `none`: `assignGenInfo?` says that none does. -/
+def choices (c : Option (Choice T)) (ps : List (Arg T)) : List (List T) → S → List (Choice T) × S
   | [], s => ([], s)
   | e :: es, s =>
-    let (r, s) := matchArgs eqv isDefEq other c ps e s
+    let (r, s) := match c with | none => (none, s) | some c => matchArgs eqv isDefEq other c ps e s
     let (rs, s) := choices c ps es s
     (r.toList ++ rs, s)
 
-/-- Without the terms that are refused: the same choices, in the same order, and the same state. -/
-theorem same_choices (c : Choice T) (ps : List (Arg T)) (es : List (List T)) (s : S) :
-    choices eqv isDefEq other c ps (es.filter fun e => !refuse eqv (asked c ps) e) s = choices eqv isDefEq other c ps es s := by
+/-- Without the terms that are refused: the same choices, in the same order, and the same state. slean asks with `c`, Lean matches with `c'`. -/
+theorem same_choices_of_below (c : Choice T) (c' : Option (Choice T)) (below : ∀ d, c' = some d → c.Below d) (ps : List (Arg T)) (es : List (List T))
+    (s : S) : choices eqv isDefEq other c' ps (es.filter fun e => !refuse eqv (asked c ps) e) s = choices eqv isDefEq other c' ps es s := by
   induction es generalizing s with
   | nil => rfl
   | cons e es ih =>
     by_cases no : refuse eqv (asked c ps) e
-    · simp [no, ih, choices, refused eqv isDefEq other c c (fun _ _ h => h) ps e s no]
+    · cases c' with
+      | none => simp [no, ih, choices]
+      | some d => simp [no, ih, choices, refused eqv isDefEq other c d (below d rfl) ps e s no]
     · simp [no, ih, choices]
+
+/-- `processContinue`: the terms of the whole goal with the pattern's head. -/
+theorem same_choices (c : Choice T) (ps : List (Arg T)) (es : List (List T)) (s : S) :
+    choices eqv isDefEq other (some c) ps (es.filter fun e => !refuse eqv (asked c ps) e) s = choices eqv isDefEq other (some c) ps es s :=
+  same_choices_of_below eqv isDefEq other c _ (by rintro d ⟨⟩; exact fun _ _ h => h) ps es s
+
+/-- `processMatch`: the terms of the class of `e`, where the pattern can be a generalized one. -/
+theorem same_choices_of_class (c : Choice T) (gen : Option (Nat × Nat)) (delayed e : T) (ps : List (Arg T)) (es : List (List T)) (s : S) :
+    choices eqv isDefEq other (c.withGen eqv gen delayed e) ps (es.filter fun e => !refuse eqv (asked c ps) e) s =
+      choices eqv isDefEq other (c.withGen eqv gen delayed e) ps es s :=
+  same_choices_of_below eqv isDefEq other c _ (fun _ h => Choice.below_withGen eqv h) ps es s
 end
 
 /-! ## Controls: what goes wrong without each of the conditions -/
@@ -211,3 +275,4 @@ end CandidatesRefused
 
 #print axioms CandidatesRefused.refused
 #print axioms CandidatesRefused.same_choices
+#print axioms CandidatesRefused.same_choices_of_class
