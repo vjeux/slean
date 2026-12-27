@@ -38,6 +38,7 @@ mod elab_quotation_elab;
 mod elab_scoped;
 mod env_const_trie;
 mod env_digest_of;
+mod env_folds_of_an_import;
 mod env_fs_view;
 mod env_import_needs;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]

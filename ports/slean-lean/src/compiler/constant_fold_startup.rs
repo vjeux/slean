@@ -133,14 +133,13 @@ pub fn init_fn_lam_2(s: Obj) -> Obj {
     "_private.Lean.Compiler.LCNF.Simp.ConstantFold.0.Lean.Compiler.LCNF.Simp.ConstantFold.initFn._lam_3._@.Lean.Compiler.LCNF.Simp.ConstantFold.2477797731._hygCtx._hyg.2"
 )]
 pub fn init_fn_lam_3(s: Obj, entry: Obj) -> Obj {
-    let s = Prod::<Obj, Obj>::from_obj(s);
+    let (entries, map) = Prod::<List<Obj>, Folders>::from_obj(s).into_pair();
     let e = FolderEntry::cast_ref(&entry);
-    let map = Folders::from_obj(s.snd().clone()).insert(
+    let map = map.insert(
         e.to_folder_olean_entry().decl_name().clone(),
         e.folder().clone(),
     );
-    let entries = List::<Obj>::cons(entry, List::<Obj>::from_obj(s.fst().clone()));
-    Prod::<Obj, Obj>::new(entries.into_obj(), map.into_obj()).into_obj()
+    Prod::new(List::cons(entry, entries), map).into_obj()
 }
 
 /// `replay? := some fun oldState newState _ s => let newEntries := takeNewEntries newState.1

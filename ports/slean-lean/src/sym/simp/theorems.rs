@@ -416,17 +416,16 @@ pub fn theorems_insert(thms: Theorems, thm: Theorem) -> Theorems {
 
     {
         let fallback = thm.fallback();
-        let tree = if fallback {
-            thms.fallback()
-        } else {
-            thms.thms()
+        let with = |tree: DiscrTree<Theorem>| {
+            let tree = DiscrTree::<Obj>::from_obj(tree.into_obj());
+            let thm = thm.into_obj();
+            let tree = crate::sym::simp::discr_tree::insert_pattern(inst, tree, p, thm);
+            DiscrTree::from_obj(tree.into_obj())
         };
-        let d = crate::sym::simp::discr_tree::insert_pattern(inst, erase(tree), p, thm.into_obj());
-        let d = DiscrTree::from_obj(d.into_obj());
         if fallback {
-            thms.with_fallback(d)
+            thms.update_fallback(with)
         } else {
-            thms.with_thms(d)
+            thms.update_thms(with)
         }
     }
 }

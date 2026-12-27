@@ -289,7 +289,7 @@ pub mod entries {
     /// `SpecState.addEntry s e`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.SpecState.addEntry")]
     pub fn spec_state_add_entry(s: SpecState, e: SpecEntry) -> SpecState {
-        let m = SpecMap::from_obj(s.spec_info().clone()).insert(e.decl_name().clone(), e);
+        let m = SpecMap::from_obj(s.into_spec_info()).insert(e.decl_name().clone(), e);
         SpecState::mk(m.into_obj())
     }
 

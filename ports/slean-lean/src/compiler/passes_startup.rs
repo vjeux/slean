@@ -120,10 +120,9 @@ pub fn init_fn_lam_2(_env: &Obj, s: Obj) -> Obj {
     "_private.Lean.Compiler.LCNF.Passes.0.Lean.Compiler.LCNF.initFn._lam_3._@.Lean.Compiler.LCNF.Passes.3698839830._hygCtx._hyg.2"
 )]
 pub fn init_fn_lam_3(s: Obj, e: Obj) -> Obj {
-    let s = Prod::<Obj, Obj>::from_obj(s);
-    let e = Prod::<Obj, Obj>::from_obj(e);
-    let names = List::<Obj>::cons(e.fst().clone(), List::<Obj>::from_obj(s.fst().clone()));
-    Prod::<Obj, Obj>::new(names.into_obj(), e.snd().clone()).into_obj()
+    let (names, _) = Prod::<List<Obj>, Obj>::from_obj(s).into_pair();
+    let (name, manager) = Prod::<Obj, Obj>::from_obj(e).into_pair();
+    Prod::new(List::cons(name, names), manager).into_obj()
 }
 
 /// `addImportedFn ns := return ([], ← ImportM.runCoreM <| runImportedDecls ns)` (`initFn._lam_4`;

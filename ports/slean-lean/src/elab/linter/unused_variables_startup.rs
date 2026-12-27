@@ -568,11 +568,9 @@ pub fn ext_lam_2(_env: &Obj, s: Obj) -> Obj {
 )]
 pub fn ext_lam_3(s: Obj, e: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
-    let s = Prod::<Obj, Obj>::from_obj(s);
-    let e = Prod::<Obj, Obj>::from_obj(e);
-    let names = List::<Obj>::cons(e.fst().clone(), List::<Obj>::from_obj(s.fst().clone()));
-    let fns = lean_obj::LArray::<Obj>::from_obj(s.snd().clone()).push(e.snd().clone());
-    Prod::<Obj, Obj>::new(names.into_obj(), fns.into_obj()).into_obj()
+    let (names, fns) = Prod::<List<Obj>, lean_obj::LArray<Obj>>::from_obj(s).into_pair();
+    let (name, f) = Prod::<Obj, Obj>::from_obj(e).into_pair();
+    Prod::new(List::cons(name, names), fns.push(f)).into_obj()
 }
 
 /// `mkInitial := return ([], ← builtinUnusedVariablesIgnoreFnsRef.get)` (`initFn._lam_4`, over
