@@ -28,7 +28,9 @@ engines/slean-ir/src/native.rs	Native	Sync	no-lean-object	the addresses of a dec
 engines/slean-rt-core/src/alloc.rs	SyncCell	Sync	no-lean-object	the allocator's own state, each field's access documented at its use
 engines/slean-rt-core/src/init.rs	SendPtr	Send	runtime	lean_run_main's function, argv and result, handed to the one thread that runs main and joined
 engines/slean-rt-core/src/startup.rs	SendPtr	Send	runtime	lean_main's argv pointers and shell options, handed to the one thread that runs the shell
-engines/slean-rt-core/src/task.rs	TaskPtr	Send	runtime	a task object, multi-threaded: the task manager's queue entry
+engines/slean-rt-core/src/task.rs	Own	Sync	runtime	a standard worker's place: what it runs next is written by whoever has the manager's lock before the worker is told so, and taken by the worker after that
+engines/slean-rt-core/src/task.rs	Ready	Send	runtime	a task object, multi-threaded, that can run: whoever has this has the task
+engines/slean-rt-core/src/task.rs	Waiter	Sync	no-lean-object	a thread that waits for a task, by its handle and its worker's number: how that one's task ran before is used under the manager's lock
 engines/slean-rt-core/src/task.rs	TaskManager	Sync	runtime	the task manager: its queues and workers, under its own locks
 engines/slean-rt-core/src/uv/dns.rs	SendPtr	Send	runtime	a multi-threaded promise, a socket address and getaddrinfo's list, handed to the resolver thread
 engines/slean-rt-core/src/uv/ev.rs	Loop	Send	no-lean-object	a libuv loop handle

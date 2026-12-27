@@ -123,7 +123,7 @@ pub struct lean_thunk_object {
 
 #[repr(C)]
 pub struct lean_task_imp {
-    pub m_closure: *mut lean_object,
+    pub m_closure: AtomicPtr<lean_object>,
     pub m_head_dep: *mut lean_task_object,
     pub m_next_dep: *mut lean_task_object,
     pub m_prio: u32,
