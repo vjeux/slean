@@ -7,6 +7,8 @@
 //! - By more limbs, each of the quotient's is that of the three highest limbs by the two highest of the divisor, or one less ([`by_digits`]).
 //! - A long quotient by a long divisor is found by halves ([`divide_by`]): the higher half by the higher half of the divisor alone, and one product for the
 //!   lower half.
+//! - A very long one takes the divisor's inverse, found by Newton's iteration, for as many of the quotient's limbs at once as it has, by two products
+//!   ([`by_inverse`]): the second, which puts that part of the quotient right, modulo `β^m − 1` ([`put_right`]).
 //! - A quotient alone needs only the highest limbs of both numbers, as many of the divisor as it has itself ([`estimate`]). It's one more than the right one
 //!   once in `β` times about, and says where it may be.
 //! - The remainder of a long number by one that's little shorter is what the quotient's product leaves ([`leave`]).
@@ -14,7 +16,7 @@
 //!   limbs ([`exact_mag_into`]).
 
 use super::{
-    add_to, cmp_mag, log2_exact, low_mag_into, mul, norm, shr_into, shr_mag_into, sub_from,
+    add_to, cmp_mag, fft, log2_exact, low_mag_into, mul, norm, shr_into, shr_mag_into, sub_from,
 };
 use core::cell::Cell;
 use core::cmp::Ordering as Ord;
@@ -348,11 +350,16 @@ fn by_school(u: &mut [u64], d: &[u64], v: u64) {
 }
 
 /// [`by_digits`] for numbers of any length, with [`scratch`] `t`: of a long quotient by a long divisor, as many limbs at once as half of the divisor has
-/// (C. Burnikel and J. Ziegler, "Fast Recursive Division", MPI-I-98-1-022, 1998; "Divide and Conquer Division" in GMP's manual).
+/// (C. Burnikel and J. Ziegler, "Fast Recursive Division", MPI-I-98-1-022, 1998; "Divide and Conquer Division" in GMP's manual). (Inlined into its callers,
+/// as it was before it asked for the inverse.)
+#[inline(always)]
 fn divide_by(u: &mut [u64], d: &[u64], v: u64, t: &mut [u64]) {
     let (n, k) = (d.len(), u.len() - d.len());
     if by_rows(n, k) {
         return by_school(u, d, v);
+    }
+    if takes_inverse::<false>(n, k) {
+        return by_inverse::<false>(u, d);
     }
     let half = n.div_ceil(2);
     let mut i = k;
@@ -405,6 +412,9 @@ fn by_equal_top(u: &mut [u64], d: &[u64], v: u64, t: &mut [u64]) -> bool {
 fn quotient_by(u: &mut [u64], d: &[u64], v: u64, t: &mut [u64]) {
     let n = d.len();
     let mut i = u.len() - n;
+    if takes_inverse::<true>(n, i) {
+        return by_inverse::<true>(u, d);
+    }
     if i >= n {
         i = n - 1;
         divide_by(&mut u[i..], d, v, t);
@@ -422,6 +432,124 @@ fn quotient_by(u: &mut [u64], d: &[u64], v: u64, t: &mut [u64]) {
         divide_by(&mut u[i + cut..], d, v, t);
     }
     by_digits::<true>(&mut u[..i + n], d, v);
+}
+
+// ----- By an inverse -----
+
+/// The inverse of a number of fewer limbs than this is found by a division.
+const NEWTON: usize = 1800;
+
+/// Where a quotient takes the divisor's inverse, as measured: from so many limbs of the divisor on ([`INVERSE`]), and from so many of the quotient, and
+/// half as many as the divisor has, for a quotient and its remainder ([`LONG`]) and for a quotient alone, which needs fewer products otherwise
+/// ([`ALONE`]): from the first many limbs of the divisor on from the second many of the quotient, and below that from the third.
+const INVERSE: usize = 300;
+const LONG: [usize; 3] = [2000, 3500, 5000];
+const ALONE: [usize; 3] = [3000, 5000, 6000];
+
+/// Whether a quotient of `k` limbs by a divisor of `n` takes the divisor's inverse; `CUT` for a quotient alone.
+fn takes_inverse<const CUT: bool>(n: usize, k: usize) -> bool {
+    let [longer, early, late] = if CUT { ALONE } else { LONG };
+    let least = if n >= longer { early } else { late };
+    n >= INVERSE && k >= least.max(n.div_ceil(2))
+}
+
+/// The remainder of `u` by `d`, as long as `d`, for a quotient `q` that may be off by a few units, which it puts right. A product modulo `β^m − 1` says what `u`
+/// and `q·d` are apart but for a multiple of that number; as they are few times `d` apart, the lowest limb says which.
+fn put_right(q: &mut [u64], u: &[u64], d: &[u64]) -> Vec<u64> {
+    let m = fft::length(d.len());
+    let mut r = vec![0; m];
+    fft::fold(&mut r, u);
+    let mut p = vec![0; m + fft::wrapped_room(m, true)];
+    let (p, room) = p.split_at_mut(m);
+    fft::wrapped(p, q, Some(d), room);
+    if sub_from(&mut r, p) {
+        sub_from(&mut r, &[1]);
+    }
+    let lowest = u[0].wrapping_sub(q[0].wrapping_mul(d[0]));
+    // `r + times·(β^m − 1)`: `r`, and `above` times `β^m`
+    let times = r[0].wrapping_sub(lowest) as i64;
+    let by = [times.unsigned_abs()];
+    let mut above = match times < 0 {
+        true => times + i64::from(add_to(&mut r, &by)),
+        false => times - i64::from(sub_from(&mut r, &by)),
+    };
+    while above < 0 {
+        above += i64::from(add_to(&mut r, d));
+        sub_from(q, &[1]);
+    }
+    while above > 0 || cmp_mag(norm(&r), d) != Ord::Less {
+        above -= i64::from(sub_from(&mut r, d));
+        add_to(q, &[1]);
+    }
+    r.truncate(d.len());
+    r
+}
+
+/// The inverse of `d`, whose top bit is set, in as many limbs: an `x` for which `(β^n + x)·d` is below `β^(2n)`, and `(β^n + x + 2)·d` above it. From that of the
+/// higher half of the limbs, put right for all of them, a step of Newton's iteration makes the lower half of its limbs (R. Brent and P. Zimmermann, "Modern
+/// Computer Arithmetic", 3.4.1).
+fn invert(d: &[u64]) -> Vec<u64> {
+    let n = d.len();
+    // `β^(n+h) − 1 − d·β^h`
+    let all_but = |h: usize| {
+        let mut u = vec![u64::MAX; h];
+        u.extend(d.iter().map(|x| !x));
+        u
+    };
+    if n < NEWTON {
+        let mut u = all_but(n);
+        divide(&mut u, d, &mut vec![0; scratch(n, n)]);
+        return u.split_off(n);
+    }
+    let l = (n - 1) / 2;
+    let h = n - l;
+    let mut high = invert(&d[l..]);
+    let rest = put_right(&mut high, &all_but(h), d).split_off(l);
+    let mut t = vec![0; 2 * h];
+    mul::product_into(&mut t, &rest, &high);
+    add_to(&mut t[h..], &rest);
+    let mut x = t.split_off(2 * h - l);
+    x.extend(high);
+    x
+}
+
+/// [`divide_by`] for very long numbers, and with `CUT` [`quotient_by`]: as many limbs of the quotient at once as the divisor's inverse has, by two products
+/// each time ("Block-Wise Barrett Division" in GMP's manual). (Out of line, so that Burnikel and Ziegler's way, which calls it, keeps its own code.)
+#[inline(never)]
+fn by_inverse<const CUT: bool>(u: &mut [u64], d: &[u64]) {
+    let n = d.len();
+    let mut i = u.len() - n;
+    // (half as many as the divisor has, so that all are about as many; as many for a long quotient)
+    let most = if i >= 2 * n { n } else { n.div_ceil(2) };
+    let l = i.div_ceil(i.div_ceil(most));
+    let x = invert(&d[n - l..]);
+    while i > 0 {
+        let cut = if CUT { n.saturating_sub(i + 1) } else { 0 };
+        let (u, d) = (&mut u[cut..i + n], &d[cut..]);
+        if CUT && cmp_mag(&u[i..], d) != Ord::Less {
+            cold_path();
+            let n = d.len();
+            u[n..].fill(u64::MAX);
+            u[n - 1] = 0;
+            return;
+        }
+        let k = if i % l == 0 { l } else { i % l };
+        i -= k;
+        by_block(&mut u[i..], d, &x[l - k..]);
+    }
+}
+
+/// [`by_inverse`] for a quotient of as many limbs as `x` has, the inverse of as many of the highest limbs of `d`.
+fn by_block(u: &mut [u64], d: &[u64], x: &[u64]) {
+    let (n, k) = (d.len(), x.len());
+    let mut t = vec![0; 2 * k];
+    mul::product_into(&mut t, &u[n..], x);
+    let mut q = t.split_off(k);
+    add_to(&mut q, &u[n..]);
+    let r = put_right(&mut q, u, d);
+    let (rest, quotient) = u.split_at_mut(n);
+    rest.copy_from_slice(&r);
+    quotient.copy_from_slice(&q);
 }
 
 /// How much room [`divide`] needs for a divisor of `n` limbs and a quotient of `k`.
@@ -954,6 +1082,101 @@ mod tests {
                 for _ in 0..6 {
                     let (a, b) = (some_mag(&mut rng, n + k), some_mag(&mut rng, n));
                     check(&a, &b);
+                }
+            }
+        }
+    }
+
+    /// spec 010 FR2: quotients and remainders of very long numbers by the divisor's inverse ([`by_inverse`]), at and beside the lengths where it's
+    /// taken, with an inverse found by a division and by one or two steps of Newton's ([`NEWTON`]): of random numbers, and of numbers beside multiples
+    /// whose quotient is all ones or one less, by divisors of all ones and by the least divisors with all ones below their top bit, where the first
+    /// estimates are too large.
+    #[test]
+    fn very_long_quotients() {
+        let mut rng = Random::new(0x452821e638d01377);
+        let lengths = [
+            (INVERSE, LONG[2]),
+            (INVERSE - 1, ALONE[2] + 1),
+            (LONG[0], LONG[1]),
+            (LONG[0] - 1, LONG[1] + 2),
+            (ALONE[0] + 3, ALONE[1] + 5),
+            (NEWTON + 1, 2 * NEWTON + 3),
+            (NEWTON + 700, 2 * NEWTON + 1400),
+            (2 * NEWTON + 100, 4 * NEWTON + 200),
+        ];
+        for &(n, k) in &lengths {
+            let (a, b) = (some_mag(&mut rng, n + k), some_mag(&mut rng, n));
+            check(&a, &b);
+            // (the last one: the least top limb, and all ones below it, where estimates by the highest limbs alone are off the most)
+            let least = [vec![u64::MAX; n - 1], vec![1 << 63]].concat();
+            let ones = vec![u64::MAX; k];
+            for b in [vec![u64::MAX; n], some_mag(&mut rng, n), least] {
+                for q in [&ones[..], &sub_mag(&ones, &[1])] {
+                    let product = mul_mag(q, &b);
+                    let less = sub_mag(&b, &[1]);
+                    check(&product, &b);
+                    check(&add_mag(&product, &less), &b);
+                }
+            }
+        }
+    }
+
+    /// spec 010 FR2: a quotient alone by the inverse ([`by_inverse`] with `CUT`) is the quotient or one more, and the quotient where the limb above
+    /// what it leaves is more than the quotient has limbs: for short numbers too, which take more than one block, of quotients that are all ones but
+    /// for a few limbs, and divisors with all ones below their top limbs, where the highest limbs alone are the furthest off.
+    #[test]
+    fn quotients_alone_by_the_inverse() {
+        let mut rng = Random::new(0xa4093822299f31d0);
+        for case in 0..20_000 {
+            let n = 4 + rng.below(40usize);
+            let i = 2 + rng.below(n + 8);
+            let mut d = some_mag(&mut rng, n);
+            if case % 2 == 0 {
+                d[..n - 1].fill(u64::MAX);
+                d[..rng.below(n)].fill(rng.bits());
+            }
+            d[n - 1] |= 1 << 63;
+            let mut q = vec![u64::MAX; i];
+            for _ in 0..rng.below(3usize) {
+                let at = rng.below(i);
+                q[at] = rng.bits() >> rng.below(64u32);
+            }
+            let r = match rng.below(4usize) {
+                0 => vec![],
+                1 => sub_mag(&d, &[1]),
+                2 => sub_mag(&d, &[1 + rng.below(1000u64)]),
+                _ => norm(&some_mag(&mut rng, n - 1)).to_vec(),
+            };
+            let u = add_mag(&mul_mag(norm(&q), &d), &r);
+            let mut w = [u.clone(), vec![0; n + i - u.len()]].concat();
+            by_inverse::<true>(&mut w, &d);
+            let (right, _) = divrem_mag(&u, &d);
+            let found = norm(&w[n..]).to_vec();
+            let more = add_mag(&right, &[1]);
+            assert!(found == right || found == more, "{case}: {n} by {i}");
+            if w[n - 1] > i as u64 {
+                assert!(found == right, "{case}: {n} by {i}, said to be sure");
+            }
+        }
+    }
+
+    /// spec 010 FR2: [`put_right`] where what a quotient leaves is several times `β^m − 1`, the number that its product is taken modulo, so that the
+    /// residue is 0 or all ones, which stands for 0 too, or a few units more: by a `d` of `2·(β^m − 1)/3` (all limbs `0xAA…`) as long as that product, of a
+    /// short and a long one, with every quotient that's off by eight units at most.
+    #[test]
+    fn put_right_beside_multiples_of_the_modulus() {
+        let lengths = [64, (320..4000).find(|&n| fft::length(n) == n).unwrap()];
+        for n in lengths {
+            assert_eq!(fft::length(n), n);
+            let d = vec![0xAAAA_AAAA_AAAA_AAAA; n];
+            let three = mul_mag(&d, &[3]);
+            for left in [vec![], vec![1], vec![2], sub_mag(&d, &[1])] {
+                let u = add_mag(&three, &left);
+                for x in 0..=11 {
+                    let mut q = vec![x];
+                    let r = put_right(&mut q, &u, &d);
+                    assert_eq!(q, [3], "{n} limbs, {x}");
+                    assert!(norm(&r) == norm(&left), "{n} limbs, {x}");
                 }
             }
         }
