@@ -1299,7 +1299,7 @@ mod tests {
             assert_eq!(wait.events().count(), 1);
             // another thread, before the loop's has the lock again
             lp.io_close(&mut watchers[0]);
-            assert_eq!(libc::close(first), 0);
+            // (one call closes it and gives its number to the other file: between two, a test beside this one may be opening a file by that number)
             assert_eq!(libc::dup2(second, first), first);
             lp.io_start(&mut watchers[1], POLLIN);
             lp.after_wait(&wait);
