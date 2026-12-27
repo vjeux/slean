@@ -1299,7 +1299,9 @@ pub(crate) const NOOP: &str = "slean_noop_module_initializer";
 
 /// The no-op module initializer every initializer of `syms` (the initializers pure Rust needs
 /// none of, spec 002 FR29) resolves to when nothing else defines it: an ELF linker script's
-/// `PROVIDE`, written beside the link arguments in `out`; on Windows lld's `/alternatename`, the
+/// `PROVIDE`, written beside the link arguments in `out`, with an `EXTERN`: in Lean 4.37's library most of them are
+/// called by nothing here, a linker defines no `PROVIDE` that nobody refers to, and `lld` refuses to export a name that
+/// it doesn't define; on Windows lld's `/alternatename`, the
 /// same rule for a COFF link (lld's MinGW driver has no linker scripts); on macOS ld64's `-alias`
 /// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
 /// these initializers (abi-gen lists only those); each with the no-op pulled out of
@@ -1313,7 +1315,7 @@ fn noop_initializer_args(
         Linker::Gnu => {
             let script: String = syms
                 .iter()
-                .map(|s| format!("PROVIDE({s} = {NOOP});\n"))
+                .map(|s| format!("EXTERN({s})\nPROVIDE({s} = {NOOP});\n"))
                 .collect();
             let ld = out.join("noop-initializers.ld");
             write_if_changed(&ld, &script)?;
@@ -2235,7 +2237,9 @@ mod tests {
         assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
         assert_eq!(
             std::fs::read_to_string(&gnu[1]).unwrap(),
-            "PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
+            "EXTERN(initialize_Init_RCases)\n\
+             PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
+             EXTERN(runtime_initialize_Init_RCases)\n\
              PROVIDE(runtime_initialize_Init_RCases = slean_noop_module_initializer);\n"
         );
         assert_eq!(
