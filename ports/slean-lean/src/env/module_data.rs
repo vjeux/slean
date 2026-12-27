@@ -1180,7 +1180,7 @@ pub fn on_disk(p: &FilePath) -> bool {
 /// files are all opened.
 fn read_parts_of_mod(
     m: Name,
-    by: Option<(Asks, Takes)>,
+    by: Option<(&Core<'_>, Takes)>,
     reads: usize,
 ) -> Result<(Parts, Said), IoError> {
     let (olean, found) = crate::env::pack_read::find(&m)?;
@@ -1191,8 +1191,8 @@ fn read_parts_of_mod(
         }
         // spec 017 DEC-9, FR54: a module in a pack, its own or its package's.
         Some(Found::Held(held)) => {
-            if let Some((asks, takes)) = by {
-                crate::env::pack_read::build_from(&held, takes, asks, &in_a_pack)?;
+            if let Some((core, takes)) = by {
+                core.build_from(&m, &held, takes)?;
             }
             let parts = crate::env::pack_read::read(&held, false, reads)?;
             Ok((parts, Vec::new()))
@@ -1327,7 +1327,7 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
 }
 
 /// [`read_ir_parts_of_mod`] for an import `by`, if any.
-fn read_code_of_mod(m: Name, by: Option<(Asks, Takes)>) -> Result<Parts, IoError> {
+fn read_code_of_mod(m: Name, by: Option<(&Core<'_>, Takes)>) -> Result<Parts, IoError> {
     let (m_file, found) = crate::env::pack_read::find(&m)?;
     let m_file = FilePath::mk(lean_obj::LString::new(&m_file.to_string_lossy()));
     let ir_sig_file = part_beside(&m_file, Part::IrSig);
@@ -1337,8 +1337,8 @@ fn read_code_of_mod(m: Name, by: Option<(Asks, Takes)>) -> Result<Parts, IoError
         // spec 017 FR54, DEC-9: a module in its package's pack, which holds all of it, or in its own `.slean`, but for one whose code
         // `leanir` wrote apart.
         Some(Found::Held(held)) if matches!(held, Held::Package(..)) || !on_disk(&ir_sig_file) => {
-            if let Some((asks, takes)) = by {
-                crate::env::pack_read::build_from(&held, takes, asks, &in_a_pack)?;
+            if let Some((core, takes)) = by {
+                core.build_from(&m, &held, takes)?;
             }
             return crate::env::pack_read::read(&held, true, usize::MAX);
         }
@@ -1469,7 +1469,7 @@ pub fn mark_all_exported(s: ImportState) -> ImportState {
 use lean_types::init::system::st::Ref;
 use lean_types::lean::setup::IRPhases;
 
-use crate::env::pack_read::{Parts, in_a_pack};
+use crate::env::pack_read::{Gone, Parts, build_from, in_a_pack};
 
 /// `ImportArtifacts.olean?` and the like: `toArrays[i]?.bind (·[j]?)` (the structure is its one
 /// field at runtime).
@@ -1546,6 +1546,8 @@ struct Core<'a> {
     stub: Option<(Name, LArray<Import>)>,
     /// The modules the walk has come to ([`slean_olean_abi::reader::going_round`]).
     entered: std::cell::RefCell<slean_base::hash::table::FxHashSet<Name>>,
+    /// Those of packs that were built from there on ([`crate::env::pack_read::build_from`]).
+    gone: Gone,
 }
 
 impl Core<'_> {
@@ -1563,6 +1565,11 @@ impl Core<'_> {
         crate::data::data::name_map::basic::name_map_find_q(self.arts, m)
             .get()
             .cloned()
+    }
+    /// [`build_from`] the module `m`.
+    fn build_from(&self, m: &Name, held: &Held, takes: Takes) -> Result<(), IoError> {
+        let m = lean_types::names::kept(m);
+        build_from(&m, held, takes, self.asks, &in_a_pack, &self.gone)
     }
     /// `loadData i`, `takes` being taken of the module.
     fn load_data(&self, i: &Import, takes: Takes) -> Result<Parts, IoError> {
@@ -1595,7 +1602,7 @@ impl Core<'_> {
                     .collect::<Result<_, _>>()?;
                 (parts, said)
             }
-            _ => read_parts_of_mod(i.module().clone(), Some((self.asks, takes)), reads(3))?,
+            _ => read_parts_of_mod(i.module().clone(), Some((self, takes)), reads(3))?,
         };
         if noted {
             let mut all = self.said.borrow_mut();
@@ -1667,7 +1674,7 @@ impl Core<'_> {
                 Some(p) => crate::env::native_slean::read_setup(&p, i.module(), true, ir.len()),
                 None => read_ir_files(&ir),
             },
-            None => read_code_of_mod(i.module().clone(), Some((self.asks, takes))),
+            None => read_code_of_mod(i.module().clone(), Some((self, takes))),
         }?;
         // spec 014 FR90: a module's code holds no constant.
         match parts.iter().last() {
@@ -2076,6 +2083,7 @@ pub(crate) fn import_modules_core_own(
         loads: Default::default(),
         stub: crate::env::session_base::prepare_stub(),
         entered: Default::default(),
+        gone: Default::default(),
     };
     core.go(imports, Takes::at_first(is_exported))?;
     let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
