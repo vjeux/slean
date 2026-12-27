@@ -7,6 +7,11 @@ that is of a list that's cut or put together.
 
 namespace BigNumbers
 
+/-- Lean's own since 4.34, with other words than `if_pos` and `if_neg`. -/
+theorem ite_eq_left {c : Prop} {h : Decidable c} (hc : c) {α : Sort u} {t e : α} : (ite c t e) = t := if_pos hc
+
+theorem ite_eq_right {c : Prop} {h : Decidable c} (hnc : ¬c) {α : Sort u} {t e : α} : (ite c t e) = e := if_neg hnc
+
 /-- The number that limbs are, the lowest one first. -/
 def value (β : Nat) : List Nat → Nat
   | [] => 0

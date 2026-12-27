@@ -3,17 +3,18 @@ import BigNumbers.Gcd
 /-!
 # Powers, and division by a power of two
 
-`pow_mag` takes the twos out, squares what's odd from the top bit of the exponent on, and gives the twos back as a shift. A division by a power of two
+`pow_mag` takes the twos out (for one square only whole limbs of zeros), squares what's odd from the top bit of the exponent on, and gives the twos back as
+a shift; the square of a number with a lowest limb that isn't 0 is a product alone. A division by a power of two
 is a shift to the right, and its remainder the bits below; and a product by one a shift to the left. So for the runtime, and for `Natural`, with which the
 kernel and `Meta` compute: a table that's a number read by `x / 2 ^ (w * i) % 2 ^ w` asks for a shift and the `w` bits below, where it was two divisions. `mul_mag` is taken here for the product.
 
 | here | in the code | as read |
 |---|---|---|
-| `powMag` | `engines/slean-base/src/mag.rs` `pow_mag_into` | `a1792ef3` |
-| `powMag` | `engines/slean-base/src/mag.rs` `pow_mag` | `5c5222d7` |
-| `pow_room_right` | `engines/slean-base/src/mag.rs` `pow_room` | `b4d11747` |
+| `powMag` | `engines/slean-base/src/mag.rs` `pow_mag_into` | `f353b62c` |
+| `square_right`; else `powMag` | `engines/slean-base/src/mag.rs` `pow_mag` | `7cee67c9` |
+| `pow_room_right`, `pow_room_products` | `engines/slean-base/src/mag.rs` `pow_room` | `9218acfd` |
 | `log2Exact` | `engines/slean-base/src/mag.rs` `log2_exact` | `19c5a6b9` |
-| `powMag` | `engines/slean-rt/src/nat.rs` `pow` | `f330f8d5` |
+| `powMag` (before it, Lean before 4.35 ends for any exponent past 2^32 - 1, for 0 and 1 too) | `engines/slean-rt/src/nat.rs` `pow` | `9e5117ac` |
 | `shr_div`; else a quotient | `engines/slean-rt/src/nat.rs` `big_div` | `bed0022f` |
 | `shr_div`, `lowMag` (`Bits`); else a quotient and a remainder | `engines/slean-base/src/number.rs` `Natural::div_rem` | `1019233d` |
 | `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `452e7faa` |
@@ -65,12 +66,16 @@ theorem powWords_right (lim x e i r : Nat) : powLoop x e (powWords lim x e i r).
       show powLoop x e (i + 1) r = _
       rw [powLoop, step]
 
-/-- `pow_mag_into`. -/
+/-- The twos that `pow_mag_into` takes out: all of them, and for a square whole limbs of zeros alone. -/
+def takenOut (w : Nat) (xs : List Nat) (e : Nat) : Nat := if e = 2 then twos w xs / w * w else twos w xs
+
+/-- `pow_mag_into`. (What's left of the number is there already where no bit of a limb moves, and the last product goes to its place at once where no
+twos come back.) -/
 def powMag (w : Nat) (xs : List Nat) (e : Nat) : Nat :=
   if xs = [] ∨ e = 0 then (if e = 0 then 1 else 0) else
-  let odd := value (2 ^ w) (shrMag w xs (twos w xs))
-  let first := if (shrMag w xs (twos w xs)).length = 1 then powWords (2 ^ (2 * w)) odd e e.log2 odd else (e.log2, odd)
-  (if odd = 1 then 1 else powLoop odd e first.1 first.2) <<< (twos w xs * e)
+  let odd := value (2 ^ w) (shrMag w xs (takenOut w xs e))
+  let first := if (shrMag w xs (takenOut w xs e)).length = 1 then powWords (2 ^ (2 * w)) odd e e.log2 odd else (e.log2, odd)
+  (if odd = 1 then 1 else powLoop odd e first.1 first.2) <<< (takenOut w xs e * e)
 
 /-- **`pow_mag` is `^`.** -/
 theorem powMag_right {w : Nat} (hw : 0 < w) {xs : List Nat} (hx : Limbs (2 ^ w) xs) (nx : Normal xs) (e : Nat) :
@@ -91,18 +96,25 @@ theorem powMag_right {w : Nat} (hw : 0 < w) {xs : List Nat} (hx : Limbs (2 ^ w) 
       have := nx.le_value (β := 2 ^ w) hx0
       have : 0 < (2 ^ w) ^ (xs.length - 1) := Nat.pow_pos (Nat.two_pow_pos _)
       omega
-    obtain ⟨y, ey, _⟩ := twos_right hx pos
-    have odd : value (2 ^ w) (shrMag w xs (twos w xs)) = y := by
+    obtain ⟨y, ey⟩ : ∃ y, value (2 ^ w) xs = 2 ^ takenOut w xs e * y := by
+      obtain ⟨y, ey, _⟩ := twos_right hx pos
+      have le : takenOut w xs e ≤ twos w xs := by
+        rw [takenOut]; split
+        · exact Nat.div_mul_le_self _ _
+        · exact Nat.le_refl _
+      refine ⟨2 ^ (twos w xs - takenOut w xs e) * y, ?_⟩
+      rw [ey, ← Nat.mul_assoc, ← Nat.pow_add]; congr 2; omega
+    have odd : value (2 ^ w) (shrMag w xs (takenOut w xs e)) = y := by
       rw [(shrMag_right hw hx _).1, Nat.shiftRight_eq_div_pow]
       exact Nat.div_eq_of_eq_mul_right (Nat.two_pow_pos _) ey
     simp only [odd]
-    have words : (let first := if (shrMag w xs (twos w xs)).length = 1 then powWords (2 ^ (2 * w)) y e e.log2 y else (e.log2, y)
+    have words : (let first := if (shrMag w xs (takenOut w xs e)).length = 1 then powWords (2 ^ (2 * w)) y e e.log2 y else (e.log2, y)
         if y = 1 then 1 else powLoop y e first.1 first.2) = if y = 1 then 1 else powLoop y e e.log2 y := by
-      by_cases c : (shrMag w xs (twos w xs)).length = 1
+      by_cases c : (shrMag w xs (takenOut w xs e)).length = 1
       · simp only [c, ite_true, powWords_right]
       · simp only [c, ite_false]
     rw [words]
-    generalize twos w xs = i at *
+    generalize takenOut w xs e = i at *
     have loop : (if y = 1 then 1 else powLoop y e e.log2 y) = y ^ e := by
       split
       · rename_i one; simp [one]
@@ -150,7 +162,31 @@ theorem shl_mul {w : Nat} (hw : 0 < w) {xs ys : List Nat} (hx : Limbs (2 ^ w) xs
     value (2 ^ w) (shlMag w xs k) = value (2 ^ w) xs * value (2 ^ w) ys := by
   rw [(shlMag_right hw hx k).1, log2Exact_right h, Nat.shiftLeft_eq]
 
-/-- `pow_room`: as many limbs as `w` goes into `e` times the bits, or for a power of two what its one bit takes. -/
+/-- `pow_mag` for a square of a number without zeros in its lowest limb: `mul_mag`, which is taken here for the product. -/
+theorem square_right (x : Nat) : x * x = x ^ 2 := (Nat.pow_two x).symm
+
+/-- `pow_room` holds the limbs of any two numbers whose product is made last: of `bits * k` binary digits and of `bits * m`, for `k + m = e`. -/
+theorem pow_room_products {w bits k m : Nat} (hw : 0 < w) :
+    (bits * k + (w - 1)) / w + (bits * m + (w - 1)) / w ≤ (bits * (k + m) + (w - 1)) / w + 1 := by
+  rw [Nat.mul_add]
+  generalize bits * k = a
+  generalize bits * m = b
+  have h1 := Nat.div_add_mod (a + (w - 1)) w
+  have h2 := Nat.div_add_mod (b + (w - 1)) w
+  have h3 := Nat.div_add_mod (a + b + (w - 1)) w
+  have l1 := Nat.mod_lt (a + (w - 1)) hw
+  have l2 := Nat.mod_lt (b + (w - 1)) hw
+  have l3 := Nat.mod_lt (a + b + (w - 1)) hw
+  generalize (a + (w - 1)) / w = p at *
+  generalize (b + (w - 1)) / w = q at *
+  generalize (a + b + (w - 1)) / w = r at *
+  apply Nat.le_of_not_lt
+  intro lt
+  have : w * (r + 2) ≤ w * (p + q) := Nat.mul_le_mul_left w (by omega)
+  rw [Nat.mul_add, Nat.mul_add] at this
+  omega
+
+/-- `pow_room`: as many limbs as `w` goes into `e` times the bits (and one more), or for a power of two what its one bit takes. -/
 theorem pow_room_right {w bits n e : Nat} (hw : 0 < w) (h : n < 2 ^ bits) (he : 0 < e) : n ^ e < (2 ^ w) ^ ((bits * e + (w - 1)) / w) := by
   have h1 : n ^ e < (2 ^ bits) ^ e := Nat.pow_lt_pow_left h (by omega)
   have h2 : bits * e ≤ w * ((bits * e + (w - 1)) / w) := by
