@@ -72,10 +72,11 @@ fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
 #[inline(always)]
 pub(super) fn of_one_length(r: &mut [u64], a: &[u64], b: &[u64]) {
     match core::ptr::eq(a, b) {
-        // (up to twelve limbs by hand, as `write_short_product` has them)
+        true if matches!(a.len(), 6 | 7) => square_rows(r, a),
         true if few_squared(r, a) => {}
-        true => square(r, a),
-        false => school(r, a, b),
+        // (up to seven limbs in one loop; from there on rows of four are faster)
+        false if a.len() <= 7 && few::<false>(r, a, b) => {}
+        _ => school(r, a, b),
     }
 }
 
@@ -148,7 +149,13 @@ fn square(r: &mut [u64], a: &[u64]) {
         }
         _ => {}
     }
-    // twice that, and the squares
+    doubled(r, a);
+}
+
+/// `r = 2·r` and the square of each limb of `a`, for `r` twice as long as `a`: the last pass of a square, where `r` has the products of two different
+/// limbs, each once.
+#[inline(always)]
+fn doubled(r: &mut [u64], a: &[u64]) {
     let (mut below, mut carry) = (0, false);
     for (r, &x) in r.as_chunks_mut::<2>().0.iter_mut().zip(a) {
         let (low, high) = x.carrying_mul(x, 0);
@@ -157,6 +164,34 @@ fn square(r: &mut [u64], a: &[u64]) {
         (r[0], carry) = twice[0].carrying_add(low, carry);
         (r[1], carry) = twice[1].carrying_add(high, carry);
     }
+}
+
+/// `r = a·a`, for `r` twice as long as `a`, in rows of [`add_mul`]: the products of each four limbs with each other and with all limbs above them, those
+/// of each limb above the last four with the limbs above it, and [`doubled`]. [`of_one_length`] takes it for 6 and 7 limbs. In `Nat.powMod` each square
+/// waits for the one before, and so this one takes 5% less time than [`few_squared`] at 6 limbs (29.7 ns instead of 31.4) and 4% at 7. A square that
+/// nothing waits for takes 9% more (26.4 instead of 24.1).
+#[inline(always)]
+fn square_rows(r: &mut [u64], a: &[u64]) {
+    r.fill(0);
+    let (fours, ones) = a.as_chunks::<4>();
+    let mut at = 0;
+    for x in fours {
+        // the four limbs with each other, then with all above them
+        let mut own = [0; 6];
+        [own[3]] = add_mul(&mut own[..3], &x[1..], &[x[0]]);
+        [own[4]] = add_mul(&mut own[2..4], &x[2..], &[x[1]]);
+        [own[5]] = add_mul(&mut own[4..5], &x[3..], &[x[2]]);
+        let (own_at, end) = (2 * at + 1, at + a.len());
+        at += 4;
+        let above = add_mul(&mut r[2 * at - 4..end], &a[at..], x);
+        r[end..end + 4].copy_from_slice(&above);
+        add_to(&mut r[own_at..], &own);
+    }
+    for (i, &x) in ones.iter().enumerate() {
+        let (at, end) = (2 * (at + i) + 1, at + i + a.len());
+        [r[end]] = add_mul(&mut r[at..end], &ones[i + 1..], &[x]);
+    }
+    doubled(r, a);
 }
 
 /// How much scratch [`multiply`] needs for a longer number of `n` limbs: what each step takes, and what
@@ -627,6 +662,45 @@ mod tests {
                 short_product(&a, &a) == by_school(&a, &a.clone()),
                 "{n} squared"
             );
+        }
+    }
+
+    /// spec 010 FR2: products and squares of two numbers of one length that the caller knows, by the way that `Nat.powMod` takes, and the square in rows
+    /// at every length, are what the definition gives (each limb of one times each limb of the other, in 128 bits), over limbs that weren't 0.
+    #[test]
+    fn products_of_one_length_are_by_definition() {
+        let by_definition = |a: &[u64], b: &[u64]| {
+            let mut r = vec![0; a.len() + b.len()];
+            for (i, &x) in a.iter().enumerate() {
+                let mut above = 0;
+                for (j, &y) in b.iter().enumerate() {
+                    let t = u128::from(x) * u128::from(y) + u128::from(r[i + j]) + above;
+                    r[i + j] = t as u64;
+                    above = t >> 64;
+                }
+                r[i + b.len()] = above as u64;
+            }
+            r
+        };
+        let mut rng = Random::new(0x2f3c_66a1_90d7_be45);
+        for n in 1..=20 {
+            for k in 0..40 {
+                let mut number = || match k {
+                    0 => vec![u64::MAX; n],
+                    _ => some_mag(&mut rng, n),
+                };
+                let (a, b) = (number(), number());
+                let mut r = vec![0x5555_5555_5555_5555; 2 * n];
+                of_one_length(&mut r, &a, &b);
+                assert!(r == by_definition(&a, &b), "{n} limbs");
+                let square = by_definition(&a, &a);
+                r.fill(0x5555_5555_5555_5555);
+                of_one_length(&mut r, &a, &a);
+                assert!(r == square, "{n} limbs squared");
+                r.fill(0x5555_5555_5555_5555);
+                square_rows(&mut r, &a);
+                assert!(r == square, "{n} limbs squared in rows");
+            }
         }
     }
 
