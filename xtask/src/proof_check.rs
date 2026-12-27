@@ -9,14 +9,14 @@ use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub const USAGE: &str = "  proof-check [--lean BIN] [FILE|DIRECTORY...] | --digest FILE FUNCTION
+pub const USAGE: &str = "  proof-check [--lean BIN] [FILE|DIRECTORY...] | --ties | --digest FILE FUNCTION
       spec 003 FR24: verify proofs/*.lean and the packages in proofs/*/ that have tables of the code (or
       the given ones) with BIN (default target/slean-toolchain/bin/lean, and the lake beside it): zero
       sorry/admit/custom axioms in source, zero errors or warnings, and every #print axioms line uses only
       propext, Classical.choice, and Quot.sound.
       spec 003 FR35: and each function in a proof's table of the code (`| here | in the code | as read |`)
-      is the one that the proof was read against. `--digest` prints the row of FUNCTION (`name` or
-      `Type::name`) of FILE as it is now.
+      is the one that the proof was read against: --ties asks that alone, of every proof, and runs no Lean.
+      `--digest` prints the row of FUNCTION (`name` or `Type::name`) of FILE as it is now.
 ";
 
 const ALLOWED_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
@@ -477,6 +477,19 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--lean" => lean = PathBuf::from(args.next().ok_or("--lean: a path")?),
+            "--ties" => {
+                let files = proof_files(&root)?;
+                let untied = files.iter().filter_map(|f| check_all_ties(&root, f).err());
+                let untied: Vec<String> = untied.collect();
+                if !untied.is_empty() {
+                    return Err(untied.join("\n"));
+                }
+                println!(
+                    "proof-check: ok: the code is as {} proofs were read against",
+                    files.len()
+                );
+                return Ok(());
+            }
             "--digest" => {
                 let file = args.next().ok_or("--digest: a file and a function")?;
                 let function = args.next().ok_or("--digest: a file and a function")?;

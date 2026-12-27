@@ -18,7 +18,7 @@ pub const USAGE: &str = "  pre-push [--base REF] [--tests] [--no-fetch]
       commits touch, and where they touch them the elaborator's smoke check, the other systems, the proofs' and the
       kernel's. It goes on after a check that's red, and lists all of them at the end; last it names what it left out.
       --tests: the tests of every crate that the commits touch, too.
-      Then push `ready/<name>`: `full-check --landing` runs what its files can have broken, and `land` puts it on main
+      Then push `ready/<name>`: `full-check --landing --on main` runs what its files can have broken, and `land` puts it on main
       (spec 004 FR79).
 ";
 
