@@ -145,10 +145,15 @@ pub fn justification_to_string(s: Constraint, xs: Coeffs, j: Justification) -> L
     LString::new(&justification(engines(&s), &xs, &j).text())
 }
 
+/// `s!"{xs} ∈ {s}"`
+fn is_in(xs: &Coeffs, s: &Constraint) -> String {
+    let xs = engine::list(&integers(xs));
+    format!("{xs} ∈ {}", engines(s))
+}
+
 /// `s!"{f.coeffs} ∈ {f.constraint}"`
 fn said(f: &Fact) -> String {
-    let xs = engine::list(&integers(f.coeffs()));
-    format!("{xs} ∈ {}", engines(f.constraint()))
+    is_in(f.coeffs(), f.constraint())
 }
 
 /// `Fact.instToString`'s function.
@@ -164,8 +169,9 @@ pub fn problem_to_string(_: Obj, _: Obj, p: Problem) -> LString {
     if !p.possible() {
         return LString::new("impossible");
     }
-    let add = |mut lines: Vec<String>, _: &Obj, f: &Obj| {
-        lines.push(said(Fact::cast_ref(f)));
+    // (each constraint by the coefficients that it's found by: a program can put a fact of others there)
+    let add = |mut lines: Vec<String>, xs: &Obj, f: &Obj| {
+        lines.push(is_in(Coeffs::cast_ref(xs), Fact::cast_ref(f).constraint()));
         lines
     };
     let lines = raw::fold(p.constraints().as_obj(), Vec::new(), add);

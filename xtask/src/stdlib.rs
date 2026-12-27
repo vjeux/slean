@@ -553,15 +553,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     let own_shared = own_shared
         .then(|| {
+            let dir = self::bin_dir(&own_shared_target(&target), profile, &features);
+            let library = dir.join(OWN_SHARED);
             let mut c = own_shared_command(&cargo, &target, (profile, &features), &pgo);
             c.current_dir(&root)
                 .arg(format!("linker={}", linker_wrapper.display()))
                 .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
                 .envs(elsewhere.iter().map(|(k, v)| (k, v)))
                 .envs(wrapper_cc.iter().map(|c| (crate::shared_lib::CC_ENV, c)))
+                .env(crate::shared_lib::KEEP_ENV, &library)
                 .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
-            let dir = own_shared_target(&target);
-            OwnShared::start(c, &self::bin_dir(&dir, profile, &features), &root, &cargo)
+            OwnShared::start(c, library, &root, &cargo)
         })
         .transpose()?;
     let started = std::time::SystemTime::now();
@@ -589,8 +591,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         return own_shared.map_or(Ok(()), |library| library.finish().map(drop));
     }
     // spec 035 FR10: a binary cargo did not relink (nothing changed) kept the library its link
-    // wrote; a library missing or older than the binary (a build before the wrapper) is written by
-    // one more link of the binary, its package's source touched so that cargo relinks it.
+    // wrote; a library missing or older than the binary (a build before the wrapper), or that isn't of
+    // this binary's link (FR50), is written by one more link of the binary, its package's source touched
+    // so that cargo relinks it.
     if let Some(shared) = &shared_out {
         let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
         // (for macOS rustc strips the binary once its linker, and so the library, is done: every build made both twice)
@@ -601,7 +604,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             (Some(s), Some(e)) => s < e,
             _ => true,
         };
-        if built.iter().any(|(exe, _)| stale(exe)) {
+        let own = |exe: &Path| crate::whole_library::is_kept(shared, exe);
+        if built.iter().any(|(exe, _)| stale(exe) || !own(exe)) {
             touched(&root.join("engines/slean-cli/src/main.rs"))?;
             for (name, a, b) in &steps {
                 let (ok, _) = build(a, b)?;
@@ -749,6 +753,16 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 entry.display()
             ),
         }
+    }
+    // spec 035 FR50: (a checked build has the usual toolchain's library, which is whole)
+    if let Some(library) = shared.filter(|_| !(memcheck || asan)) {
+        let host = is_elsewhere().then(|| args.value("library-from")).flatten();
+        let cc = if made_for().is_windows() {
+            clang(&args)?
+        } else {
+            String::new()
+        };
+        crate::whole_library::complete(&library, &toolchain, host.map(Path::new), &cc)?;
     }
     eprintln!(
         "toolchain: {} (`elan toolchain link slean {}`, then `lean +slean` / `lake +slean`)",
@@ -1035,11 +1049,17 @@ fn own_shared_target(target: &Path) -> PathBuf {
     target.join("shared")
 }
 
+/// The file that cargo makes of the package `slean-shared`.
+const OWN_SHARED: &str = "libslean_shared.so";
+
 /// spec 035 FR10: what such a build needs besides its binary: libleanshared ([`own_shared_command`]) and the static runtime
 /// ([`build_rt_static`]).
 struct OwnShared {
+    command: Command,
     build: std::process::Child,
     library: PathBuf,
+    /// What's touched so that cargo links it again.
+    source: PathBuf,
     /// The static runtime's build, where it runs beside too.
     runtime: Option<slean_base::thread::JoinHandle<Result<PathBuf, String>>>,
 }
@@ -1054,12 +1074,12 @@ fn group(build: &std::process::Child) -> i32 {
 const BUILD: u64 = 24 * slean_oracle::room::GIB;
 
 impl OwnShared {
-    /// Starts it, whose library `build` leaves in `dir`: beside the binary's build where the machine has the memory and the
+    /// Starts it, `build`, which makes `library`: beside the binary's build where the machine has the memory and the
     /// processors for both, whose longest part is one crate each, and before it elsewhere (GitHub's runners). (Each of the
     /// three has a target directory of its own, so that none waits for Cargo's lock of another's.)
     fn start(
-        mut build: Command,
-        dir: &Path,
+        mut command: Command,
+        library: PathBuf,
         root: &Path,
         cargo: &str,
     ) -> Result<OwnShared, String> {
@@ -1071,22 +1091,29 @@ impl OwnShared {
         );
         // (with what it starts, it ends with this process)
         process::install_signal_handlers();
-        let build = util::own_process_group(&mut build).spawn();
-        let build = build.map_err(|e| format!("{cargo}: {e}"))?;
-        process::track_group(group(&build));
+        let build = Self::begun(&mut command)?;
         let runtime = beside.then(|| {
             let (cargo, root) = (cargo.to_string(), root.to_path_buf());
             slean_base::thread::spawn(move || build_rt_static(&cargo, &root, false))
         });
         let mut this = OwnShared {
+            command,
             build,
-            library: dir.join("libslean_shared.so"),
+            library,
+            source: root.join("engines/slean-shared/src/lib.rs"),
             runtime,
         };
         if !beside {
             this.wait()?;
         }
         Ok(this)
+    }
+
+    fn begun(command: &mut Command) -> Result<std::process::Child, String> {
+        let build = util::own_process_group(command).spawn();
+        let build = build.map_err(|e| format!("{}: {e}", command.get_program().display()))?;
+        process::track_group(group(&build));
+        Ok(build)
     }
 
     fn wait(&mut self) -> Result<(), String> {
@@ -1100,6 +1127,12 @@ impl OwnShared {
     /// The library, once it's there, and the runtime if that's made too.
     fn finish(mut self) -> Result<(PathBuf, Option<PathBuf>), String> {
         self.wait()?;
+        // (cargo gave out one of an earlier build, whose link isn't there any more, FR50)
+        if !crate::whole_library::is_kept(&self.library, &self.library) {
+            touched(&self.source)?;
+            self.build = Self::begun(&mut self.command)?;
+            self.wait()?;
+        }
         let runtime = self.runtime.take().map(|t| t.join().unwrap());
         eprintln!("libleanshared: {}", self.library.display());
         Ok((self.library.clone(), runtime.transpose()?))
@@ -1252,8 +1285,8 @@ fn write_pure_rust_link_args(
         lines.push("-fuse-ld=lld".into());
     }
     lines.extend(pure_rust_link_flags(Linker::of(made_for())));
-    // spec 002 FR29: the initializers of the modules pure Rust needs none of, which slean-init's
-    // noop_chains.rs defines and nothing may call, kept ([`noop_initializer_args`]).
+    // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
+    // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
     let syms = crate::abi_gen::noop_initializers()?;
     lines.extend(noop_initializer_args(Linker::of(made_for()), &syms, out)?);
     let link_file = out.join("link-args.txt");
@@ -1261,13 +1294,18 @@ fn write_pure_rust_link_args(
     Ok(link_file)
 }
 
-/// The link arguments that keep every initializer of `syms` (the initializers of the modules pure
-/// Rust needs none of, spec 002 FR29): slean-init's noop_chains.rs defines each, running its
-/// imports' initializers, but no code calls most of them (a compiled program or `runModInit` calls
-/// them by name), so each is made an undefined symbol of the link: an ELF linker script's `EXTERN`,
-/// written beside the link arguments in `out`; `-u` on Windows (lld's MinGW driver has no linker
-/// scripts) and on macOS (Mach-O names: a leading underscore — never ld64's `-alias`, which
-/// collides with `noop_chains.rs`'s real definitions as duplicate symbols).
+/// The no-op module initializer (slean-rt-core's `init`).
+pub(crate) const NOOP: &str = "slean_noop_module_initializer";
+
+/// The no-op module initializer every initializer of `syms` (the initializers pure Rust needs
+/// none of, spec 002 FR29) resolves to when nothing else defines it: an ELF linker script's
+/// `PROVIDE`, written beside the link arguments in `out`, with an `EXTERN`: in Lean 4.37's library most of them are
+/// called by nothing here, a linker defines no `PROVIDE` that nobody refers to, and `lld` refuses to export a name that
+/// it doesn't define; on Windows lld's `/alternatename`, the
+/// same rule for a COFF link (lld's MinGW driver has no linker scripts); on macOS ld64's `-alias`
+/// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
+/// these initializers (abi-gen lists only those); each with the no-op pulled out of
+/// slean-rt-core's archive, which nothing else references by that name.
 fn noop_initializer_args(
     linker: Linker,
     syms: &[String],
@@ -1275,13 +1313,23 @@ fn noop_initializer_args(
 ) -> Result<Vec<String>, String> {
     match linker {
         Linker::Gnu => {
-            let script: String = syms.iter().map(|s| format!("EXTERN({s})\n")).collect();
+            let script: String = syms
+                .iter()
+                .map(|s| format!("EXTERN({s})\nPROVIDE({s} = {NOOP});\n"))
+                .collect();
             let ld = out.join("noop-initializers.ld");
             write_if_changed(&ld, &script)?;
-            Ok(vec![ld.display().to_string()])
+            Ok(vec![format!("-Wl,-u,{NOOP}"), ld.display().to_string()])
         }
-        Linker::LldMingw => Ok(syms.iter().map(|s| format!("-Wl,-u,{s}")).collect()),
-        Linker::Ld64 => Ok(syms.iter().map(|s| format!("-Wl,-u,_{s}")).collect()),
+        Linker::LldMingw => Ok(std::iter::once(format!("-Wl,-u,{NOOP}"))
+            .chain(
+                syms.iter()
+                    .map(|s| format!("-Wl,-Xlink=-alternatename:{s}={NOOP}")),
+            )
+            .collect()),
+        Linker::Ld64 => Ok(std::iter::once(format!("-Wl,-u,_{NOOP}"))
+            .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
+            .collect()),
     }
 }
 
@@ -1748,7 +1796,7 @@ fn win_symtab_source(syms: &BTreeSet<String>) -> String {
 /// spec 035 FR11: generates `win_symtab.c` -> `win_symtab.o` containing a sorted table of every
 /// Lean/C ABI symbol linked into `slean.exe` (excluding `hidden` all-Rust forwarders), exported via
 /// one PE function `__declspec(dllexport) void *slean_win_symtab_lookup(const char *name)`.
-fn build_win_symtab(
+pub(crate) fn build_win_symtab(
     cc: &str,
     out: &Path,
     archives: &[PathBuf],
@@ -2174,85 +2222,43 @@ mod tests {
         assert!(release_debug.contains("debug = 1"));
     }
 
-    /// spec 002 FR29: the link keeps every initializer of the modules pure Rust needs none of,
-    /// which slean-init's `noop_chains.rs` defines in Rust (`runModInit` and compiled programs call
-    /// them by name): an ELF linker script's `EXTERN`, `-u` on Windows and macOS (never ld64's
-    /// `-alias`, which would duplicate `noop_chains.rs`'s definitions). On Linux, a binary linked
-    /// with the script finds, with `dlsym`, an initializer that only an archive member nothing
-    /// references defines (positive control of the mechanism).
+    /// spec 002 FR29: the initializers pure Rust needs none of resolve to the no-op: an ELF linker
+    /// script's `PROVIDE` and lld's `/alternatename` on Windows (lld's MinGW driver has no linker
+    /// scripts) where nothing else defines them, ld64's `-alias` on macOS, with the no-op pulled out
+    /// of its archive.
     #[test]
     fn noop_initializers_resolve_where_nothing_defines_them() {
         use super::{Linker, noop_initializer_args};
         let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        let syms = ["initialize_Init_RCases", "meta_initialize_Init_RCases"].map(String::from);
+        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"].map(String::from);
         let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
-        assert_eq!(gnu.len(), 1);
+        assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
         assert_eq!(
-            std::fs::read_to_string(&gnu[0]).unwrap(),
-            "EXTERN(initialize_Init_RCases)\nEXTERN(meta_initialize_Init_RCases)\n"
+            std::fs::read_to_string(&gnu[1]).unwrap(),
+            "EXTERN(initialize_Init_RCases)\n\
+             PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
+             EXTERN(runtime_initialize_Init_RCases)\n\
+             PROVIDE(runtime_initialize_Init_RCases = slean_noop_module_initializer);\n"
         );
         assert_eq!(
             noop_initializer_args(Linker::LldMingw, &syms, &tmp).unwrap(),
             [
-                "-Wl,-u,initialize_Init_RCases",
-                "-Wl,-u,meta_initialize_Init_RCases"
+                "-Wl,-u,slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:initialize_Init_RCases=slean_noop_module_initializer",
+                "-Wl,-Xlink=-alternatename:runtime_initialize_Init_RCases=\
+                 slean_noop_module_initializer",
             ]
         );
-        let ld64 = noop_initializer_args(Linker::Ld64, &syms, &tmp).unwrap();
         assert_eq!(
-            ld64,
+            noop_initializer_args(Linker::Ld64, &syms, &tmp).unwrap(),
             [
-                "-Wl,-u,_initialize_Init_RCases",
-                "-Wl,-u,_meta_initialize_Init_RCases"
+                "-Wl,-u,_slean_noop_module_initializer",
+                "-Wl,-alias,_slean_noop_module_initializer,_initialize_Init_RCases",
+                "-Wl,-alias,_slean_noop_module_initializer,_runtime_initialize_Init_RCases",
             ]
         );
-        assert!(
-            ld64.iter().all(|a| !a.contains("-alias")),
-            "ld64 must not emit -alias on v4.37 where noop_chains.rs defines every initializer: {ld64:?}"
-        );
-        #[cfg(target_os = "linux")]
-        {
-            let run = |c: &mut std::process::Command| c.status().expect("cc/ar").success();
-            let init = tmp.join("init.c");
-            std::fs::write(
-                &init,
-                "void *meta_initialize_Init_RCases(unsigned char w) { (void)w; return 0; }\n\
-                 void *initialize_Init_RCases(unsigned char w) { (void)w; return 0; }\n",
-            )
-            .unwrap();
-            let obj = tmp.join("init.o");
-            assert!(run(std::process::Command::new("cc")
-                .args(["-c", "-fPIC", "-o"])
-                .arg(&obj)
-                .arg(&init)));
-            let lib = tmp.join("libinit.a");
-            assert!(run(std::process::Command::new("ar")
-                .arg("rcs")
-                .arg(&lib)
-                .arg(&obj)));
-            let main = tmp.join("main.c");
-            std::fs::write(
-                &main,
-                "#define _GNU_SOURCE\n#include <dlfcn.h>\n\
-                 int main(void) { return dlsym(RTLD_DEFAULT, \"meta_initialize_Init_RCases\") ? 0 : 1; }\n",
-            )
-            .unwrap();
-            let exe = tmp.join("t");
-            assert!(
-                run(std::process::Command::new("cc")
-                    .arg("-rdynamic")
-                    .arg(&main)
-                    .arg(&gnu[0])
-                    .arg(&lib)
-                    .args(["-ldl", "-o"])
-                    .arg(&exe)),
-                "the script links"
-            );
-            let found = std::process::Command::new(&exe).status().unwrap().success();
-            assert!(found, "dlsym finds an initializer nothing calls");
-        }
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

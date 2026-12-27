@@ -1,0 +1,22 @@
+itself, with an axiom, in 1000 heartbeats: deterministic timeout
+itself, with an axiom, in 1000000 heartbeats: deterministic timeout
+the other way round, in 1000 heartbeats: deterministic timeout
+the other way round, in 1000000 heartbeats: deterministic timeout
+itself, `unsafe`, in 1000 heartbeats: deterministic timeout
+itself, `unsafe`, in 1000000 heartbeats: deterministic timeout
+itself, reducible, in 1000 heartbeats: deterministic timeout
+itself, reducible, in 1000000 heartbeats: deterministic timeout
+one that is the other, in 1000 heartbeats: deterministic timeout
+one that is the other, in 1000000 heartbeats: deterministic timeout
+two that are each other, in 1000 heartbeats: deterministic timeout
+two that are each other, in 1000000 heartbeats: deterministic timeout
+by a step in between, in 1000 heartbeats: deterministic timeout
+by a step in between, in 1000000 heartbeats: deterministic timeout
+a function on an argument, in 1000 heartbeats: deterministic timeout
+a function on an argument, in 1000000 heartbeats: deterministic timeout
+a function that gives itself another argument, in 1000 heartbeats: deterministic timeout
+a function that gives itself another argument, in 1000000 heartbeats: deterministic timeout
+fields of it and of an axiom, in 1000 heartbeats: deterministic timeout
+fields of it and of an axiom, in 1000000 heartbeats: deterministic timeout
+itself, with an axiom, cancelled: interrupted
+fields of it and of an axiom, cancelled: interrupted

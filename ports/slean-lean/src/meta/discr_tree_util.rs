@@ -8,6 +8,7 @@
 
 #[allow(unused_imports)]
 use crate::core::rt::views::*;
+use crate::meta::discr_tree::lookup::rest_of_path;
 use crate::meta::discr_tree::types::{
     TrieCase as TrieView, discr_trie_chain, discr_trie_force, discr_trie_node, discr_trie_view,
 };
@@ -23,6 +24,9 @@ type Children = LArray<Prod<Key, T>>;
 /// `Trie.size t`.
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
+        if let TrieView::Suffix { .. } = discr_trie_view(t) {
+            return 1;
+        }
         // (Lean forces a node for its values and once more for its children, and reports a node that is `lazy` within a `lazy` one twice.)
         if matches!(discr_trie_view(t), TrieView::Lazy { .. }) {
             discr_trie_force(t);
@@ -66,6 +70,10 @@ pub fn trie_fold(
     init: Obj,
     t: &T,
 ) -> Obj {
+    if let TrieView::Suffix { keys: rest, i, v } = discr_trie_view(t) {
+        let all = rest_of_path(rest, i).fold(keys.clone(), |all, k| all.push(k.clone()));
+        return f(init, &all, v);
+    }
     match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { key, child } => {
             trie_fold(&keys.clone().push(key.clone()), f, init, child)
@@ -83,6 +91,9 @@ pub fn trie_fold(
 
 /// `Trie.foldValues f init t` with a pure `f : σ → α → σ`.
 pub fn trie_fold_values(f: &dyn Fn(Obj, &Obj) -> Obj, init: Obj, t: &T) -> Obj {
+    if let TrieView::Suffix { v, .. } = discr_trie_view(t) {
+        return f(init, v);
+    }
     match discr_trie_view(&discr_trie_force(t)) {
         TrieView::Chain { child, .. } => trie_fold_values(f, init, child),
         TrieView::Node { vs, children } => {

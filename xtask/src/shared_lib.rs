@@ -5,6 +5,9 @@
 //! objects cannot be linked so, a release's on Linux, it is a link of its own, of the package `slean-shared`,
 //! compiled as the binary is but position-independent; the wrapper is that one's linker then.
 //!
+//! That library has of Lean's `Init` and `Std` what is in Rust. The toolchain's has them whole: [`crate::whole_library`] links it once more,
+//! by the arguments that the wrapper keeps.
+//!
 //! `bin/lean` stays the static multi-call binary: run from the shared library behind a launcher, the
 //! lean-bench core programs took 1.1-4.4% more instructions (general-dynamic TLS and GOT accesses
 //! in a shared object; perf-elab-kernel, Dec 14), so the library is a second artifact, not the tool.
@@ -20,6 +23,9 @@ use std::process::Command;
 pub const WRAPPER_NAME: &str = "slean-cc";
 /// The variable naming the shared library the wrapper writes.
 pub const OUT_ENV: &str = "SLEAN_INTERNAL_SHARED_OUT";
+/// The variable naming where the package `slean-shared`'s own link is kept (default: beside the library it writes, which cargo has in a
+/// directory of its own).
+pub const KEEP_ENV: &str = "SLEAN_INTERNAL_SHARED_KEEP";
 /// The variable naming the C compiler driver the wrapper links with (default `cc`, rustc's).
 pub const CC_ENV: &str = "SLEAN_INTERNAL_SHARED_CC";
 /// The variable naming the Windows binary's symbol table names, in order (`build_win_symtab`'s
@@ -117,10 +123,13 @@ pub fn wrapper_main() -> ! {
     match own_link(&expanded) {
         Ok(None) => {}
         Ok(Some((own, out))) => {
-            let own: Vec<OsString> = own.into_iter().map(OsString::from).collect();
-            let code = run(&own);
+            let line: Vec<OsString> = own.iter().map(OsString::from).collect();
+            let code = run(&line);
+            let keep = std::env::var_os(KEEP_ENV).map_or_else(|| out.clone(), PathBuf::from);
             if code == 0
-                && let Err(e) = refuse_tls(&out)
+                && let Err(e) = refuse_tls(&out).and_then(|()| {
+                    crate::whole_library::keep(&cc.to_string_lossy(), &own, &keep, &out, None)
+                })
             {
                 let _ = std::fs::remove_file(&out);
                 eprintln!("{WRAPPER_NAME}: {e}");
@@ -141,20 +150,15 @@ pub fn wrapper_main() -> ! {
         std::process::exit(0);
     };
     let out = PathBuf::from(out);
+    let linked = output(&expanded).unwrap_or_default();
     // spec 035 FR10 on Windows: the main DLL and its thin DLLs, with their import libraries
     // (`crate::win_dll`), beside `out`, read from the binary this link just wrote.
     if crate::win_dll::links_windows_exe(&expanded) {
-        let exe = expanded
-            .iter()
-            .position(|a| a == "-o")
-            .and_then(|i| expanded.get(i + 1))
-            .map(PathBuf::from)
-            .unwrap_or_default();
         let table = std::env::var_os(WIN_SYMTAB_ENV)
             .map(PathBuf::from)
             .unwrap_or_else(|| out.with_file_name("win_symtab.txt"));
         let cc = cc.to_string_lossy().into_owned();
-        match crate::win_dll::link_set(&cc, &expanded, &exe, &table, &out) {
+        match crate::win_dll::link_first(&cc, &expanded, &linked, &table, &out) {
             Ok(()) => std::process::exit(0),
             Err(e) => {
                 eprintln!("{WRAPPER_NAME}: {e}");
@@ -166,14 +170,17 @@ pub fn wrapper_main() -> ! {
     let Some(shared) = shared_args(&expanded, &tmp) else {
         std::process::exit(0);
     };
-    let shared: Vec<OsString> = shared.into_iter().map(OsString::from).collect();
-    let code = run(&shared);
+    let line: Vec<OsString> = shared.iter().map(OsString::from).collect();
+    let code = run(&line);
     if code != 0 {
         let _ = std::fs::remove_file(&tmp);
         eprintln!("{WRAPPER_NAME}: linking {} failed", out.display());
         std::process::exit(code);
     }
-    if let Err(e) = refuse_tls(&tmp) {
+    let kept = refuse_tls(&tmp).and_then(|()| {
+        crate::whole_library::keep(&cc.to_string_lossy(), &shared, &out, &linked, None)
+    });
+    if let Err(e) = kept {
         let _ = std::fs::remove_file(&tmp);
         eprintln!("{WRAPPER_NAME}: {e}");
         std::process::exit(1);
@@ -188,7 +195,7 @@ pub fn wrapper_main() -> ! {
 /// spec 035 FR12: an error if the shared library `lib` can't be loaded into any process: it reaches its thread-locals through
 /// TLS descriptors, or needs static TLS, which `dlopen` refuses in a process whose static TLS surplus is smaller than its
 /// thread-local block (every process that loads it after start-up: Python, a test harness, a plugin host).
-fn refuse_tls(lib: &Path) -> Result<(), String> {
+pub fn refuse_tls(lib: &Path) -> Result<(), String> {
     if !made_for().is_linux() {
         return Ok(());
     }
@@ -210,6 +217,12 @@ fn refuse_tls(lib: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// What the link with the arguments `args` writes.
+fn output(args: &[String]) -> Option<PathBuf> {
+    let o = args.iter().position(|a| a == "-o")?;
+    args.get(o + 1).map(PathBuf::from)
+}
+
 /// spec 035 FR10: the arguments of the library's own link and where it writes the library, if `args`, rustc's for a shared
 /// library with a version script, are one: with its SONAME, every reference between its own symbols bound within it
 /// ([`shared_args`]), and exported, beside the names of Rust's that rustc's version script lists, the initializers that the
@@ -217,13 +230,10 @@ fn refuse_tls(lib: &Path) -> Result<(), String> {
 /// beside it.
 fn own_link(args: &[String]) -> Result<Option<(Vec<String>, PathBuf)>, String> {
     const SCRIPT: &str = "-Wl,--version-script=";
-    let (Some(script), Some(out)) = (
-        args.iter().position(|a| a.starts_with(SCRIPT)),
-        args.iter().position(|a| a == "-o"),
-    ) else {
+    let script = args.iter().position(|a| a.starts_with(SCRIPT));
+    let (Some(script), Some(out)) = (script, output(args)) else {
         return Ok(None);
     };
-    let out = PathBuf::from(args.get(out + 1).ok_or("a link with nothing after -o")?);
     let rusts = Path::new(&args[script][SCRIPT.len()..]);
     let failed = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let text = std::fs::read_to_string(rusts).map_err(|e| failed(rusts, e))?;
@@ -241,7 +251,7 @@ fn own_link(args: &[String]) -> Result<Option<(Vec<String>, PathBuf)>, String> {
 }
 
 /// rustc's version script `text`, exporting `more` as well.
-fn exporting(text: &str, more: &[String]) -> Result<String, String> {
+pub fn exporting(text: &str, more: &[String]) -> Result<String, String> {
     let (before, after) = text
         .split_once("global:\n")
         .ok_or_else(|| format!("rustc's version script has no `global:` line: {text:.200}"))?;
@@ -470,6 +480,12 @@ pub fn uses_tls_descriptors(path: &Path) -> Result<bool, String> {
 /// spec 035 FR10: the names of Lean's and slean's that the binary `bin` exports, its functions, constants and initializers,
 /// and the library `lib` does not: a program could not call it, or would have code of its own for it beside the library's.
 pub fn lacks(lib: &Path, bin: &Path) -> Result<Vec<String>, String> {
+    let library = exported(lib)?;
+    Ok(exported(bin)?.difference(&library).cloned().collect())
+}
+
+/// The names of Lean's and slean's that the shared library or program at `path` exports.
+pub fn exported(path: &Path) -> Result<BTreeSet<String>, String> {
     use object::read::{Object, ObjectSymbol};
     // (the rest are Rust's, C++'s and the C libraries' in the binary: nobody's to call)
     const OURS: [&str; 8] = [
@@ -482,20 +498,35 @@ pub fn lacks(lib: &Path, bin: &Path) -> Result<Vec<String>, String> {
         "lake_",
         "llvm_",
     ];
-    let exported = |path: &Path| -> Result<BTreeSet<String>, String> {
-        let failed = |e: String| format!("{}: {e}", path.display());
-        let file = std::fs::File::open(path).map_err(|e| failed(e.to_string()))?;
-        let cache = object::read::ReadCache::new(file);
-        let f = object::File::parse(&cache).map_err(|e| failed(e.to_string()))?;
-        let names = f.dynamic_symbols().filter(|s| s.is_definition());
-        let names = names.filter_map(|s| s.name().ok().map(str::to_string));
-        // (nor what cxx has between Rust and C++, though a crate of slean's own may have such a bridge)
-        let is_ours =
-            |n: &String| OURS.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
-        Ok(names.filter(is_ours).collect())
+    let failed = |e: String| format!("{}: {e}", path.display());
+    let file = std::fs::File::open(path).map_err(|e| failed(e.to_string()))?;
+    let cache = object::read::ReadCache::new(file);
+    let f = object::File::parse(&cache).map_err(|e| failed(e.to_string()))?;
+    let names: Vec<String> = match f.format() {
+        // (a DLL's are in its export table, and a Mac's in its symbol table, with an underscore before each)
+        object::BinaryFormat::Pe => {
+            let exports = f.exports().map_err(|e| failed(e.to_string()))?;
+            let mut names = Vec::new();
+            for e in exports {
+                if let object::NameOrOrdinal::Name(n) = e.map_err(|e| failed(e.to_string()))?.name()
+                {
+                    names.push(String::from_utf8_lossy(n).into_owned());
+                }
+            }
+            names
+        }
+        object::BinaryFormat::MachO => (f.symbols())
+            .filter(|s| s.is_definition() && s.is_global())
+            .filter_map(|s| Some(s.name().ok()?.strip_prefix('_')?.to_string()))
+            .collect(),
+        _ => (f.dynamic_symbols())
+            .filter(|s| s.is_definition())
+            .filter_map(|s| s.name().ok().map(str::to_string))
+            .collect(),
     };
-    let library = exported(lib)?;
-    Ok(exported(bin)?.difference(&library).cloned().collect())
+    // (nor what cxx has between Rust and C++, though a crate of slean's own may have such a bridge)
+    let is_ours = |n: &String| OURS.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
+    Ok(names.into_iter().filter(is_ours).collect())
 }
 
 /// Whether the shared library `path` is slean's (it exports the binary's entry point, [`ENTRY`]),

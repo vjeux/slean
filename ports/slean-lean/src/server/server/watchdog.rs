@@ -4268,12 +4268,7 @@ pub mod hashed {
                 .cmp(b.line())
                 .then_with(|| a.character().cmp(b.character()))
         };
-        let ops = StrKeyOps {
-            hash: slean_init::lean_globals::init::prelude::INST_HASHABLE_STRING
-                .get()
-                .clone()
-                .into_obj(),
-        };
+        let ops = By::<LString>::KEY;
         let mut refs = hm_empty();
         let rp = ReferenceParams::mk(p.to_text_document_position_params().clone(), true);
         for loc in crate::server::server::watchdog::handle_reference(&rp, ctx)?.iter() {
@@ -4317,20 +4312,6 @@ pub mod hashed {
             LOption::none(),
             LOption::none(),
         ))
-    }
-
-    /// `BEq String` (`decEq`) and `Hashable String` (`String.hash`).
-    pub(crate) struct StrKeyOps {
-        hash: Obj,
-    }
-
-    impl KeyOps for StrKeyOps {
-        fn hash(&self, k: &Obj) -> u64 {
-            hash_with(&self.hash, k)
-        }
-        fn eq(&self, a: &Obj, b: &Obj) -> bool {
-            LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes()
-        }
     }
 }
 

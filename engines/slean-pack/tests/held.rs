@@ -148,6 +148,9 @@ fn a_search_path_asks_once_where_a_package_lies() {
         fn start(&self, path: &Path) -> Option<Vec<u8>> {
             self.one().start(path)
         }
+        fn says_another(&self, path: &Path) -> Option<bool> {
+            self.one().says_another(path)
+        }
     }
     let libs = ["first", "second", "third"].map(library);
     std::fs::create_dir_all(libs[2].join("P/Q")).unwrap();
@@ -167,8 +170,9 @@ fn a_search_path_asks_once_where_a_package_lies() {
     let (a, first) = module(name!("P.A").into());
     assert_eq!(a, files("A"));
     assert!(first > 3, "three directories: {first}");
-    assert_eq!(module(name!("P.B").into()), (files("B"), 1));
-    assert_eq!(module(name!("P.Q.C").into()), (files("Q/C"), 1));
+    // (its file, and whether Lake left a trace beside it)
+    assert_eq!(module(name!("P.B").into()), (files("B"), 2));
+    assert_eq!(module(name!("P.Q.C").into()), (files("Q/C"), 2));
     // no such package: asked once too
     assert_eq!(module(name!("R.A").into()).0, None);
     assert_eq!(module(name!("R.B").into()), (None, 0));
@@ -440,6 +444,49 @@ fn a_module_of_another_number_is_built_again() {
     assert_eq!(held::find(&lib, &module), None);
     assert_eq!(held::another_s_package(&lib), Some(pack));
     let _ = std::fs::remove_dir_all(build);
+}
+
+/// spec 017 FR73: a module kept as `.olean` files, which have no place for the number, is another slean's where Lake's trace beside them says
+/// so, for every reader. Stock Lean's, this slean's, and one without a trace are read; a trace that can't be read says nothing.
+#[test]
+fn a_module_in_files_is_another_s_by_its_trace() {
+    use slean_pack::held::{Found, Now, Observed, module_in};
+    let lib = library("another-s-files");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    let (olean, trace) = (lib.join("P/M.olean"), lib.join("P/M.trace"));
+    let module: Name = name!("P.M").into();
+    std::fs::write(&olean, b"").unwrap();
+    let ours = slean_base::made::signed("{\"depHash\": \"0\"}");
+    let another = ours.replace(&slean_base::made::hex(), "0123");
+    // (what a slean from before there was a number had there: the command that Lake logs, wherever it stands)
+    let older = format!(
+        "{{\"inputs\": \"{}\", \"log\": \"SLEAN_INTERNAL_X=1 lean M.lean\"}}",
+        "x".repeat(10_000)
+    );
+    let older = older.replace("\"SLEAN_", "\" SLEAN_");
+    let cases: [(Option<&[u8]>, bool); 6] = [
+        (None, false),
+        (Some(ours.as_bytes()), false),
+        (Some(b"{\"depHash\": \"0\"}"), false),
+        (Some(another.as_bytes()), true),
+        (Some(older.as_bytes()), true),
+        (Some(b"\xff\xfe"), false),
+    ];
+    for (k, (says, is_another_s)) in cases.into_iter().enumerate() {
+        match says {
+            Some(says) => std::fs::write(&trace, says).unwrap(),
+            None => assert!(!trace.exists()),
+        }
+        let want = match is_another_s {
+            true => Found::Other(olean.clone()),
+            false => Found::Files(olean.clone()),
+        };
+        let now = module_in(&Now, &lib, &module).unwrap();
+        assert_eq!(now, Some(want.clone()), "case {k}");
+        let observed = module_in(&Observed, &lib, &module).unwrap();
+        assert_eq!(observed, Some(want), "case {k}");
+    }
+    let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
 }
 
 /// spec 017 FR73: a pack that another slean made of a whole package goes. What an install left, a pack of this slean's

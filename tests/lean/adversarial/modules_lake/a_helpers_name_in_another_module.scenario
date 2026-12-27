@@ -1,0 +1,25 @@
+Small functions that go into their callers, in two modules (spec 015 FR23, spec 048 FR10): the second one declares a function under the
+name of a helper that the compiler makes for the first one, and each has to keep its own. (tactics')
+
+--! file Adv/ModA.lean
+def ModA.step (n : Nat) : Nat := n * 3 + 1
+@[noinline] def ModA.small (n : Nat) : Nat := ModA.step n % 1000
+def ModA.run (xs : List Nat) : List Nat := xs.map fun n => ModA.small (n + 7)
+@[noinline] def ModA.go (n acc : Nat) : Nat := match n with
+  | 0 => acc
+  | n+1 => ModA.go n (ModA.small (acc + n))
+--! file Main.lean
+import Adv.ModA
+-- under the name of a helper that the compiler makes of `ModA.run`'s function
+@[noinline] def ModA.run._lam_0 (n : Nat) : Nat := n + 1000000
+@[noinline] def ModB.go (n acc : Nat) : Nat := match n with
+  | 0 => acc
+  | n+1 => ModB.go n (ModA.small (acc + n) + ModA.run._lam_0 acc % 7)
+def main : IO Unit := do
+  IO.println s!"{ModB.go 100000 5} {ModA.go 100000 3} {(ModA.run (List.range 2000)).foldl (· + ·) 0} {ModA.run._lam_0 4}"
+--! probe
+#eval ModB.go 100 5
+#eval ModA.run [1, 2, 3]
+#eval ModA.run._lam_0 4
+--! step the helper's code changes
+--! edit Adv/ModA.lean: ModA.small (n + 7) ==> ModA.small (n + 8)

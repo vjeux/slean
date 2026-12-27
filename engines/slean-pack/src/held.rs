@@ -34,6 +34,9 @@ pub trait View {
     fn real(&self, path: &Path) -> Option<PathBuf>;
     /// How the file at `path` begins, if there's one: with nothing if it can't be read ([`start`]).
     fn start(&self, path: &Path) -> Option<Vec<u8>>;
+    /// Whether Lake's trace at `path`, of a module kept as `.olean` files, says that a slean with another number made them: nothing where
+    /// there's none, or where it can't be read ([`says_another`]).
+    fn says_another(&self, path: &Path) -> Option<bool>;
 }
 
 /// Why a pack that's there can't be read. It may have the module that's looked for, so whoever looks can't say where that is.
@@ -60,6 +63,9 @@ impl View for Now {
     }
     fn start(&self, path: &Path) -> Option<Vec<u8>> {
         start(std::fs::File::open(path))
+    }
+    fn says_another(&self, path: &Path) -> Option<bool> {
+        says_another(std::fs::File::open(path))
     }
 }
 
@@ -88,6 +94,9 @@ impl View for Observed {
     fn start(&self, path: &Path) -> Option<Vec<u8>> {
         start(slean_base::observe::open(path))
     }
+    fn says_another(&self, path: &Path) -> Option<bool> {
+        says_another(slean_base::observe::open(path))
+    }
 }
 
 /// The first bytes of the file that was `opened`, all that's asked of what Lake writes beside a module
@@ -104,6 +113,13 @@ fn start(opened: std::io::Result<std::fs::File>) -> Option<Vec<u8>> {
     Some(start)
 }
 
+/// Whether the trace in the file that was `opened` says that a slean with another number made its module (`slean_base::made::by`).
+fn says_another(opened: std::io::Result<std::fs::File>) -> Option<bool> {
+    use slean_base::made::{By, by};
+    let says = std::io::read_to_string(opened.ok()?).ok()?;
+    Some(by(&says) == By::Another)
+}
+
 /// Where a module is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Found {
@@ -111,8 +127,8 @@ pub enum Found {
     Files(PathBuf),
     /// In a pack.
     Held(Held),
-    /// In its own `.slean`, which a slean with another number made (spec 017 FR73): a build makes it again, and nothing
-    /// else can read it.
+    /// In a file of its own that a slean with another number made (spec 017 FR73), its `.slean` or the first of its `.olean` files: a
+    /// build makes it again, and nothing else can read it.
     Other(PathBuf),
 }
 
@@ -319,6 +335,7 @@ pub fn place(
 pub fn module_in(view: &impl View, dir: &Path, module: &Name) -> Result<Option<Found>, Unread> {
     let olean = modname::path(dir, module, Part::Olean);
     Ok(match own_by(&olean, view) {
+        Own::Files if is_another_s_module(&olean, view) => Some(Found::Other(olean)),
         Own::Files => Some(Found::Files(olean)),
         Own::Pack(own) => Some(Found::Held(Held::Own(own))),
         Own::Other(own) => Some(Found::Other(own)),
@@ -513,6 +530,20 @@ pub fn own_by(olean: &Path, view: &impl View) -> Own {
         Is::Pack => Own::Pack(own),
         Is::None | Is::Package => Own::Unsaid,
     }
+}
+
+/// Stock Lean's error for the module file `path`, which another version wrote.
+pub fn made_by_another(path: &Path) -> String {
+    let e = crate::raw::Error::Made;
+    format!("failed to read file '{}', {e}", path.display())
+}
+
+/// Whether a slean with another number made the module whose `.olean` files are there, `olean` the first of them (spec 017 FR73). They
+/// have no place for the number, but Lake's trace beside them has it. Without a trace nobody can say, and the module is read as stock
+/// Lean reads it: `lean -o` made it, or somebody put it there. Nobody asks of the toolchain's own library, which no Lake builds.
+fn is_another_s_module(olean: &Path, view: &impl View) -> bool {
+    !slean_base::toolchain::is_in_own_library(olean)
+        && view.says_another(&Part::Trace.beside(olean)) == Some(true)
 }
 
 /// Whether stock Lake has taken over the module whose `.olean` files aren't there, `olean` the first of them: no pack that

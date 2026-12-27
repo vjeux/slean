@@ -2501,22 +2501,8 @@ fn mk_try_eval_suggest_stx_unsafe(
     let mut user_tactics: Vec<TSyntax> = Vec::new();
     for entry in user_entries.iter() {
         let r = (|| -> MetaResult<Vec<TSyntax>> {
-            // `evalConst TryTactic entry.name` (`ofExcept`: its error message thrown).
-            let generator = {
-                use crate::core::rt::core_m::CoreOps as _;
-                use lean_types::init::prelude::ExceptView;
-                let (env, opts) = (m.inner().env().clone(), m.inner().options().clone());
-                let r = crate::env::environment::eval_const(&env, &opts, entry.name(), true);
-                match r.view() {
-                    ExceptView::Ok { a0 } => a0.clone(),
-                    ExceptView::Error { a0 } => {
-                        return crate::tactic::meta::tactic::util::throw_error(
-                            m,
-                            crate::core::rt::message::of_str(a0.as_str()),
-                        );
-                    }
-                }
-            };
+            // `evalConst TrySuggestionGenerator entry.name`
+            let generator = crate::core::rt::monad_env::eval_const(m, entry.name(), true)?;
             let generator = lean_obj::closure::Closure::from_obj(generator);
             let suggestions = generator
                 .into_call(

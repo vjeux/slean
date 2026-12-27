@@ -28,14 +28,9 @@ fn hash_code(e: &Obj) -> u64 {
     e.ctor().expect("a BVExpr constructor").u64(0)
 }
 
-/// `BitVec.hash (bv : BitVec n)` (Init/Data/BitVec/Basic.lean): the value's low 64 bits when
-/// `n ≤ 64`, else those mixed with the hash of the value shifted right by 64 at width `n - 64`.
+/// `BitVec.hash (bv : BitVec n)`: the runtime's (`slean_rt::bits::hash`).
 fn bit_vec_hash(n: &Nat, v: &Nat) -> u64 {
-    let w64 = Nat::small(64);
-    if n.cmp(&w64) != std::cmp::Ordering::Greater {
-        return v.low_u64();
-    }
-    mix(v.low_u64(), bit_vec_hash(&n.sub(&w64), &v.shiftr(&w64)))
+    slean_rt::bits::hash(n, v)
 }
 
 /// `instHashableBVUnOp.hash` (derived): the constructor's index, mixed with its `Nat` argument

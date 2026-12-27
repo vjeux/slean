@@ -16,6 +16,10 @@ slean-base	natives	LIBRARIES	lock	process	what the file of each library this pro
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-base	env	OF_THE_RUN	once	immutable	the function that says what a run was given for a variable (spec 007 FR12), the runtime's, set with the process's first session
+slean-base	env	LOG	static	immutable	what the process has `SLEAN_LOG` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
+slean-base	env	OFF	static	immutable	what the process has `SLEAN_OFF` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
+slean-base	env	TUNE	static	immutable	what the process has `SLEAN_TUNE` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
+slean-base	env	DEBUG	static	immutable	what the process has `SLEAN_DEBUG` set to, read once (spec 007 FR13): a run that is given another value gets a process of its own (spec 044 FR12)
 slean-base	env::rechecking	ON	once	immutable	slean's own debug, log or tuning switch (`SLEAN_DEBUG=recheck`): read once from the process environment
 slean-base	olean_only	O	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thread stored inside the isolated actions it is running (spec 017 FR48), each action's dropped when it ends: plain bytes, no Lean object
@@ -94,7 +98,7 @@ slean-lean	env::fs_view	NO_IMPORT	thread-local	thread	whether the thread's quest
 slean-lean	env::fs_view	REAL_PATHS	static	immutable	directories' real paths by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
 slean-lean	env::pack_read	PRELOADED	lock	process	the headers whose imports the process built ahead, by header (spec 017 FR58)
-slean-lean	env::pack_read::in_flight	F	lock	process	pack parts being built, by part key: concurrent builds of one part wait for each other
+slean-lean	env::pack_read	BUILDING	static	process	whose turn it is to build the parts of a pack's module (spec 044 FR56): the others wait for it, and find what it built
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
 slean-lean	env::pack_read::single_table	T	lock	immutable	IR declarations built alone from a pack's deferred entries, by marker and position (spec 017 FR59), persistent: the same declaration whatever ran before
 slean-lean	env::pack_read::walked	W	lock	immutable	the modules earlier walks found in packs, by name, each with its pack's key (FR74), checked at each use (spec 017 FR58): what is built ahead, never what an import gives
@@ -954,7 +958,7 @@ slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the proces
 slean-lean	env::session_base	TICK	atomic	immutable	spec 044 FR17: the clock of the bases' recency (which one goes first past the bound), never observed by a module
 slean-lean	env::session_base	REPEATED_ONLY	atomic	process	spec 044 FR17: whether the process offers only imports two of its sessions made, set by Lake before its sessions
 slean-lean	env::session_base	SEEN	lock	immutable	spec 044 FR17: how many sessions made each import, by key: which import is offered as a base, a cache whose every observable result is the same whatever ran before (a session taking a base runs its initializers itself, FR18)
-slean-lean	env::session_base	IN_FLIGHT	lock	immutable	spec 044 FR17: the imports sessions are making now, by key, which a session making the same import waits for and then takes as a base: every observable result the same whatever ran before (the import a session takes is the one it would make, FR18)
+slean-lean	env::session_base	IN_FLIGHT	static	immutable	spec 044 FR17: the imports sessions are making now, by key, which a session making the same import waits for and then takes as a base: every observable result the same whatever ran before (the import a session takes is the one it would make, FR18)
 slean-lean	elab::import	FROZEN	lock	immutable	the process's kept imports (spec 011 FR32 tier 1), each found by its import key and its files' identities: the same environment whatever ran before
 slean-lean	elab::import	IMPORT_BODY	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the body of import_modules_kept_core under the profiler)
 slean-lean	elab::import	SEARCHED	lock	process	the search path that the process's first import went by, and whether a later one had another or was given files (spec 014 FR104): where that is so, whoever writes an environment's module compares its files, whichever session asks
@@ -2324,6 +2328,7 @@ slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	DEP_VIEWS_BUILT	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	FROM_PACKS	lock	immutable	the packs that regions were made from whose paths name no file, by the regions' roots, which stay: the same pack whatever ran before
+slean-olean-abi	reader	READING	static	process	whose turn it is to read a file as data (spec 044 FR56): the others wait for it, and find the region that it made
 slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log
 slean-olean-abi	reader	SHARED_READS	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	SHARING	atomic	immutable	set once before a process's first import (spec 011 FR32)
@@ -2417,7 +2422,7 @@ slean-rt-core	alloc	TLS	thread-local	thread	the allocator's per-thread heap: the
 slean-rt-core	alloc	SPARE	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc::os_alloc_segment	GIVEN	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc::burst_segments	BURST	once	immutable	an allocator setting read once from the process environment or configuration, before any session
-slean-rt-core	alloc::now_ms	BASE	once	immutable	the process's start instant, set once
+slean-rt-core	alloc::ms_at	BASE	once	immutable	the process's start instant, set once
 slean-rt-core	alloc::pool_reserve_segments	RESERVE	once	immutable	an allocator setting read once from the process environment or configuration, before any session
 slean-rt-core	alloc::purge_delay_ms	DELAY	once	immutable	an allocator setting read once from the process environment or configuration, before any session
 slean-rt-core	cell_reads	HOOKS	once	immutable	registered once, the same functions whatever ran before: they record into the current frame and its session only (spec 043 FR19)
@@ -2467,6 +2472,7 @@ slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	this thread's token 
 slean-rt-core	object	BACKTRACE_DEMANGLER	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	object	EXIT_ON_PANIC	atomic	process	the shell's exit on panic, the process's (`-e` is declined by a lake worker: FR12)
 slean-rt-core	object	KEPT_BEHIND	lock	process	the classes of slean's own values, registered once per type: no session observes it
+slean-rt-core	object	NEXT_THREAD	atomic	process	the next number of a thread that comes for a once cell (spec 010 FR109): the runtime's machinery
 slean-rt-core	object	ONCE_FREE	lock	process	where the threads sleep that wait for a closed term's first computation (spec 010 FR88): the runtime's machinery
 slean-rt-core	object	ONCE_LOCK	lock	process	the lock of `ONCE_FREE`: the runtime's machinery
 slean-rt-core	object	ONCE_WAITERS	atomic	process	how many threads sleep there: the runtime's machinery
@@ -2474,6 +2480,7 @@ slean-rt-core	object	PANIC_MESSAGES	atomic	process	panic messages on or off, set
 slean-rt-core	object	RAISE_INCOMPLETE_CASE	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	object	SHELL_CATCHES	atomic	immutable	set once when the process sets up Lean's shell (set_up_shell)
 slean-rt-core	object	TAKEN	thread-local	thread	the references this thread took the value out of (spec 010 FR61: `modify`'s take), each removed by the put that follows on the same thread: the addresses of cells the call in progress holds, no Lean object kept
+slean-rt-core	object	THREAD	thread-local	thread	this thread's number in the locks of once cells (spec 010 FR109): given once
 slean-rt-core	object::frame_line	OWN	lock	process	what the C library says of addresses in slean's own file, which stays loaded: the same whoever asks (spec 010 FR82)
 slean-rt-core	object::frame_line	OWN_FILE	once	immutable	the path of slean's own file as a backtrace says it: the same whatever ran before
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2514,16 +2521,13 @@ slean-rt-core	startup	INITIALIZED	atomic	immutable	set once when the runtime is 
 slean-rt-core	startup	INIT_TIME	once	immutable	how long the process's initialization took, set once
 slean-rt-core	startup	SHIM	once	immutable	the shim that the program has within it (spec 035 FR10), registered as the program starts
 slean-rt-core	startup	SET_UP	atomic	immutable	set once when init_runtime succeeded, before any session
-slean-rt-core	task	AT_THE_END	thread-local	thread	whether the task that this standard worker took off the queue has ended and it hands on what waited for that one, set by its loop and by what hands on: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	BIND_CONT	thread-local	thread	the continuation a Task.bind closure running on this thread left for its unfinished nested task, taken by run_task under the manager's lock when the closure returns (spec 010 FR54)
 slean-rt-core	task	COLLECT_EPOCH	atomic	process	the task manager's collection epoch, below sessions
 slean-rt-core	task	CURRENT_TASK	thread-local	thread	the task running on this thread, set and cleared around its run: the runtime's machinery
-slean-rt-core	task::one_at_a_time	thread_local!	thread-local	thread	whether this thread holds one of the task manager's locks, asked in debug builds (spec 010 FR86): the runtime's machinery
+slean-rt-core	task::in_order	thread_local!	thread-local	thread	whether this thread holds one of the task manager's locks, asked in debug builds (spec 010 FR86): the runtime's machinery
 slean-rt-core	task	IDLE_HOOKS	once	immutable	idle hooks, each registered once
 slean-rt-core	task	IDLE_HOOKS_ADDED	lock	process	serializes the idle hooks' registrations
-slean-rt-core	task	KEPT	thread-local	thread	the tasks that this standard worker hands on at the end of its own, each with its session, until it queues them right after: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	LOCKS	static	process	the tasks' locks, each for some of all tasks by their addresses, with the threads that wait for one of those (spec 010 FR86): the runtime's machinery
-slean-rt-core	task	TAKEN	thread-local	thread	the task that this standard worker took off the queue, set and cleared around its run and only compared with another: the runtime's machinery (spec 010 FR96)
 slean-rt-core	task	TASK_MANAGER	atomic	process	the task manager, the process's (a session keeps it as it is)
 slean-rt-core	task	WORKER	thread-local	thread	the place of this thread among the task manager's standard workers, set once when it starts: the runtime's machinery (spec 010 FR77)
 slean-rt-core	open_files	COUNT	atomic	process	how many descriptors sessions have open (spec 044 FR46), the process's machinery
@@ -2632,11 +2636,8 @@ slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	thread	the state of the call
 slean-meta-arena	crate	TRACE	thread-local	thread	this thread's debug trace lines, while a trace is asked for
 slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the thread's watch while watching_writes runs)
 slean-base	mem::footprints_registry	R	lock	immutable	the import census's registry of process-wide structures' footprints: their names and functions (function pointers, each registered once), no value of any session
-slean-base	natives	AFTER	lock	immutable	what runs once the first of slean's initializers has returned, in a program with a shim (spec 035 FR10): registered as the program starts, taken before any session
 slean-base	natives	BEFORE_FOREIGN	once	immutable	registered once at the start, the same function whatever ran before (spec 017 FR72)
 slean-base	natives	FOREIGN	atomic	process	a library loaded is the whole process's, its code run by any session: set once one is, never cleared (spec 043 FR20)
-slean-base	natives	RUNNING	atomic	immutable	how many of slean's initializers run, one within another, as a program with a shim starts (spec 035 FR10): counted before any session
-slean-base	natives	WAITS	atomic	immutable	whether something waits for slean's initializers (spec 035 FR10): set as a program starts, cleared before any session
 slean-base	natives::note_foreign_code	ONCE	once	process	a library loaded is the whole process's: what waited for its code is made once, for every session (spec 017 FR72)
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
@@ -2702,7 +2703,6 @@ slean-lean	env::safe_exponentiation::check_exponent	THRESHOLD	static	immutable	g
 slean-lean	sym::bv_decide::normalize	EPR_DETECT_PASS	static	immutable	global! reader of l_Lean_Meta_Tactic_BVDecide_EPR_eprDetectPass: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::module_data::taken_in_imports	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
 slean-lean	parser::safe::extension::is_unused_parser	RUNS	once	immutable	the address of one function of this program's: the same whatever ran before
-slean-leanobj	port::shim_constants_table	TABLE	once	process	a symbol of the program's own, or none (spec 035 FR10): looked up once, the same whatever ran before
 slean-rt-core	process::Held::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)
 slean-lean	env::pack_read::region_of	ALL	lock	process	the process's memory for the proofs of each version of a pack's file, or that they're made at the import (spec 017 FR83): what's read there is the pack's, whoever asks
@@ -2713,7 +2713,7 @@ slean-os	late	ALL_MADE	atomic	process	whether all that had been left for later i
 slean-os	late	NO_MORE	atomic	process	whether nothing may be left for later any more, as a library with signal handlers is in the process (spec 017 FR83): an import's result is the same either way
 slean-os	late	OURS	atomic	immutable	whether this is one of slean's own programs, said as it starts
 slean-os	late::room	LIMITED	static	immutable	whether the process has a limit of addresses, asked once: the same whatever ran before
-slean-pages	region	OPENED	atomic	process	how many pages were made by now, which says how many are made at once: the same bytes either way
+slean-pages	region	OPEN	atomic	process	how many ranges of pages can be read by now, which says how many pages are made at once: the same bytes either way
 slean-pages	region	REGIONS	once	process	the memory of each pack's proofs (spec 017 FR83), the same bytes for every session: the pack's
 slean-pages	region	TAKEN	atomic	process	how many of them there are
 slean-pages	memory::Memory::new	TAKEN	atomic	process	how much of the process's addresses for them is given out

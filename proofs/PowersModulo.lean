@@ -7,21 +7,19 @@ by its odd part and its power of two; and several digits of the exponent are tak
 (`Nat.powMod_def` says that it is `b ^ e % m`). Here is proved that every way gives that number (`pow_mod_right`), for all `b`, `e` and `m`:
 
 * **`add_mul`, the row of products on which all products and Montgomery's way stand, limb by limb** (`addMul_right`): any number of limbs at once, each
-  half of each product and each carry; and that the one sum that isn't looked at for a carry has none. With it the schoolbook's product (`school_right`),
-  however it takes the shorter number to pieces.
+  half of each product and each carry; and that the one sum that isn't looked at for a carry has none. (The products themselves are `proofs/big-numbers`',
+  `Products.lean`: `schoolFrom_right` and `squareHand_right`.)
 * **Montgomery's way, on limbs** (`reduce_right`): four at a time and then the rest, what goes above a block being put where the block was and added in
   the end; that the result has the modulus' length and is `t/β^n`; and that it's the modulus at most for a `t` of that length, so that the last step has to
   take it off once at most. The code has the sum in `n` limbs and a carry, and takes `m` off where there's a carry, without a look at the borrow: the two
   are one another's.
-* **The inverse** of an odd word by five rounds, each of which doubles the digits that are right (`wordInverse_right`), and that of more limbs from it
-  (`toZero_right`).
 * **The digits of the exponent** (`power_right`), for any width, whatever numbers are multiplied: an odd power's place is in the table (`in_the_table`).
 * **A word** as a modulus (`word_right`), with the product that `div_2by1` is given (`word_fits`); and an even modulus (`even_right`).
 
-**What's taken as it says it is, and tested:** the longer products (`products_are_the_schoolbooks`: halves of a square, Karatsuba's, Toom's), a division
-(`divrem_identity`, `recursive_division_matches_schoolbook`), `div_2by1`, and sums, differences and shifts of limbs. That the Rust code is what stands
-here: by the table below, which `cargo xtask proof-check` holds against the code, and by `powers_modulo_are_by_definition`, which compares it with squares
-and divisions, for each kind of modulus at each length at which another way begins.
+**What's taken as it says it is, and tested:** the longer products (`products_are_the_schoolbooks`: halves of a square, Karatsuba's, Toom's). Divisions, those
+from the lowest limb up among them (`FromBelow`: there it's `fromBelow_right`), and sums, differences and shifts of limbs are proved in `proofs/big-numbers`. That the Rust code is what stands here: by the table below, which
+`cargo xtask proof-check` holds against the code, and by `powers_modulo_are_by_definition`, which compares it with squares and divisions, for each kind of
+modulus at each length at which another way begins.
 
 What chooses among the ways (the length `LONG`, `width`, the lengths that the compiler knows) can choose as it likes: `Way` has them all.
 
@@ -30,8 +28,6 @@ What chooses among the ways (the length `LONG`, `width`, the lengths that the co
 | here | in the code | as read |
 |---|---|---|
 | `products`, `carries`, `limb`, `addMul` | `engines/slean-base/src/mag/mul.rs` `add_mul` | `e26cccd6` |
-| `school` | `engines/slean-base/src/mag/mul.rs` `school` | `1255d0d3` |
-| `round`, `wordInverse`, `minusInverse`, `toZero` | `engines/slean-base/src/mag/pow_mod.rs` `take_to_zero` | `513ec05f` |
 | `lowest`, `clear` | `engines/slean-base/src/mag/pow_mod.rs` `Odd::clear` | `7bd47a86` |
 | `clears`, `reduce` | `engines/slean-base/src/mag/pow_mod.rs` `Odd::reduce` | `7ad85ee4` |
 | `plain` | `engines/slean-base/src/mag/pow_mod.rs` `Twos::reduce` | `57b13230` |
@@ -43,8 +39,8 @@ What chooses among the ways (the length `LONG`, `width`, the lengths that the co
 | `scan`, `next`, `Form.odd`, `Form.loop`, `Form.power` | `engines/slean-base/src/mag/pow_mod.rs` `power` | `23bfe917` |
 | `w`, any above 0 | `engines/slean-base/src/mag/pow_mod.rs` `width` | `5686f916` |
 | `down`, `word` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_word` | `cb718559` |
-| `inverse`, `odd` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_odd` | `c7bd7a4f` |
-| `even` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_even` | `cd804884` |
+| `inverse`, `odd` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_odd` | `0737c517` |
+| `even` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_even` | `aa94e505` |
 | `Way`; `pow_zero_right` | `engines/slean-base/src/mag/pow_mod.rs` `pow_mod_mag` | `79c4277d` |
 -/
 
@@ -215,13 +211,6 @@ theorem addMul_right {β : Nat} {x : List Nat} (hβ : 0 < β) (hx : x ≠ []) (x
         | inl hy => exact hy ▸ l1
         | inr hy => exact s y hy
 
-/-- `school`: `a` times the limbs of `b`, in the pieces that it takes. The lowest limbs of what's there are done after each. -/
-def school (β : Nat) (a : List Nat) : List (List Nat) → List Nat → List Nat
-  | [], r => r
-  | x :: xs, r =>
-    let s := addMul β x (List.replicate x.length 0) r a
-    (s.1 ++ s.2).take x.length ++ school β a xs ((s.1 ++ s.2).drop x.length)
-
 /-! ## Numbers that are the same modulo one -/
 
 /-- `a` and `b` are the same modulo `m`. -/
@@ -279,101 +268,7 @@ theorem both {m k a b : Nat} (h : Same m a b) (h' : Same k a b) (hc : Nat.Coprim
 
 end Same
 
-/-! ## Montgomery's reduction: `take_to_zero`, `Odd::clear`, `Odd::reduce` -/
-
-/-- One round: of an inverse that's right in `k` binary digits, one that's right in twice as many. -/
-theorem round_right {m x k : Nat} (h : ((2 ^ k : Nat) : Int) ∣ x * m - 1) (y : Nat) {B : Nat} (hk : 2 ^ (2 * k) ∣ B)
-    (hy : (B : Int) ∣ (y : Int) - x * (2 - x * m)) : ((2 ^ (2 * k) : Nat) : Int) ∣ y * m - 1 := by
-  obtain ⟨c, h⟩ := h
-  have hk : ((2 ^ (2 * k) : Nat) : Int) ∣ (B : Int) := by exact_mod_cast hk
-  obtain ⟨d, hy⟩ := Int.dvd_trans hk hy
-  refine ⟨d * m - c * c, ?_⟩
-  have e : ((2 ^ (2 * k) : Nat) : Int) = (2 ^ k : Nat) * (2 ^ k : Nat) := by rw [Nat.two_mul, Nat.pow_add]; push_cast; rfl
-  rw [e] at hy ⊢
-  grind
-
-/-- `x.wrapping_mul(2u64.wrapping_sub(x.wrapping_mul(m0)))`. -/
-def round (β m0 x : Nat) : Nat := x * ((2 + (β - x * m0 % β)) % β) % β
-
-theorem round_is {β m0 x : Nat} (hβ : 0 < β) : (β : Int) ∣ (round β m0 x : Int) - x * (2 - x * m0) := by
-  have h1 := Same.of_mod β (x * ((2 + (β - x * m0 % β)) % β))
-  have h2 := (Same.refl β x).mul (Same.of_mod β (2 + (β - x * m0 % β)))
-  have h3 := Same.of_mod β (x * m0)
-  obtain ⟨a, h1⟩ := h1.trans h2
-  obtain ⟨b, h3⟩ := h3
-  have hlt := Nat.mod_lt (x * m0) hβ
-  have e : ((2 + (β - x * m0 % β) : Nat) : Int) = 2 + (β - (x * m0 % β : Nat)) := by omega
-  refine ⟨a + x * (1 - b), ?_⟩
-  simp only [round]
-  have e' : ((x * (2 + (β - x * m0 % β)) : Nat) : Int) = x * (2 + (β - (x * m0 % β : Nat))) := by
-    rw [← e]; push_cast; rfl
-  rw [e'] at h1
-  have h3 : ((x * m0 % β : Nat) : Int) = x * m0 + β * b := by push_cast at h3 ⊢; omega
-  rw [h3] at h1
-  grind
-
-/-- `(0..5).fold(m0, ..)`: `1/m0` modulo a word's `2^64`. -/
-def wordInverse (m0 : Nat) : Nat := (List.range 5).foldl (fun x _ => round (2 ^ 64) m0 x) m0
-
-theorem wordInverse_right {m0 : Nat} (h : m0 % 2 = 1) : ((2 ^ 64 : Nat) : Int) ∣ wordInverse m0 * m0 - 1 := by
-  have h0 : ((2 ^ 3 : Nat) : Int) ∣ (m0 : Int) * m0 - 1 := by
-    have : (m0 * m0) % 8 = 1 := by
-      have : m0 % 8 = 1 ∨ m0 % 8 = 3 ∨ m0 % 8 = 5 ∨ m0 % 8 = 7 := by omega
-      rw [Nat.mul_mod]
-      rcases this with h | h | h | h <;> simp [h]
-    have e := Nat.div_add_mod (m0 * m0) 8
-    refine ⟨(m0 * m0 / 8 : Nat), ?_⟩
-    have : ((m0 * m0 : Nat) : Int) = 8 * (m0 * m0 / 8 : Nat) + 1 := by omega
-    push_cast at this ⊢
-    omega
-  have step {x k : Nat} (h : ((2 ^ k : Nat) : Int) ∣ x * m0 - 1) (hk : 2 * k ≤ 64) :
-      ((2 ^ (2 * k) : Nat) : Int) ∣ (round (2 ^ 64) m0 x : Nat) * m0 - 1 :=
-    round_right h _ (Nat.pow_dvd_pow 2 hk) (round_is (by decide))
-  have h1 := step h0 (by decide)
-  have h2 := step h1 (by decide)
-  have h3 := step h2 (by decide)
-  have h4 := step h3 (by decide)
-  -- (48 digits are more than the 32 that the last round needs)
-  have h4 : ((2 ^ 32 : Nat) : Int) ∣ _ := Int.dvd_trans (by exact_mod_cast Nat.pow_dvd_pow 2 (by decide)) h4
-  exact step h4 (by decide)
-
-/-- `take_to_zero`, for the number `t` of `n` limbs: in each round the lowest limb of what's left goes to 0 by `q` times `m`. -/
-def toZero (β k m : Nat) : Nat → Nat → Nat
-  | 0, _ => 0
-  | n + 1, t =>
-    let q := t % β * k % β
-    q + β * toZero β k m n ((t + q * m) % β ^ (n + 1) / β)
-
-/-- Times `m` and with `t` it's 0 modulo `β^n`, and it has `n` limbs. `k` is `-1/m` modulo `β`. -/
-theorem toZero_right {β k m : Nat} (hβ : 0 < β) (hk : β ∣ m * k + 1) (n t : Nat) :
-    β ^ n ∣ t + toZero β k m n t * m ∧ toZero β k m n t < β ^ n := by
-  induction n generalizing t with
-  | zero => simp [toZero]
-  | succ n ih =>
-    generalize hq : t % β * k % β = q
-    generalize ht : (t + q * m) % β ^ (n + 1) / β = t'
-    obtain ⟨⟨c, h⟩, l⟩ := ih t'
-    have hqβ : q < β := hq ▸ Nat.mod_lt _ hβ
-    -- the lowest limb is 0
-    have z : β ∣ t + q * m := by
-      have h1 : Same β (t + q * m) (t % β + t % β * k * m) :=
-        (Same.of_mod β t).symm.add ((hq ▸ Same.of_mod β (t % β * k)).mul (Same.refl β m))
-      have h2 : β ∣ t % β + t % β * k * m := by
-        obtain ⟨d, hd⟩ := hk; exact ⟨t % β * d, by grind⟩
-      have := h1.mod_eq hβ
-      exact Nat.dvd_of_mod_eq_zero (this.trans (Nat.mod_eq_zero_of_dvd h2))
-    have e : t + q * m = β ^ (n + 1) * ((t + q * m) / β ^ (n + 1)) + β * t' := by
-      have h1 := Nat.div_add_mod (t + q * m) (β ^ (n + 1))
-      have h2 : β ∣ (t + q * m) % β ^ (n + 1) := (Nat.dvd_mod_iff (Nat.dvd_mul_left β (β ^ n))).2 z
-      rw [← ht, Nat.mul_div_cancel' h2, h1]
-    simp only [toZero, hq, ht]
-    constructor
-    · refine ⟨(t + q * m) / β ^ (n + 1) + c, ?_⟩
-      rw [Nat.pow_succ] at e ⊢
-      grind
-    · rw [Nat.pow_succ]
-      have : β * (toZero β k m n t' + 1) ≤ β * β ^ n := Nat.mul_le_mul_left _ l
-      grind
+/-! ## Montgomery's reduction: `Odd::clear`, `Odd::reduce` -/
 
 /-- The `n` lowest limbs of a number. -/
 def limbs (β : Nat) : Nat → Nat → List Nat
@@ -414,28 +309,6 @@ theorem value_zeros {β : Nat} (n : Nat) : value β (List.replicate n 0) = 0 := 
   induction n with
   | zero => rfl
   | succ n ih => simp [List.replicate_succ, value, ih]
-
-/-- **`school` gives the product**, in as many limbs as both have, however it takes `b` to pieces. -/
-theorem school_right {β : Nat} {a : List Nat} (hβ : 0 < β) (as : Limbs β a) (b : List (List Nat)) (bs : ∀ x ∈ b, x ≠ [] ∧ Limbs β x)
-    {r : List Nat} (rl : r.length = a.length) (rs : Limbs β r) :
-    value β (school β a b r) = value β r + value β a * value β b.flatten ∧ (school β a b r).length = a.length + b.flatten.length := by
-  induction b generalizing r with
-  | nil => simp [school, value, rl]
-  | cons x b ih =>
-    obtain ⟨x0, xs⟩ := bs x (by simp)
-    obtain ⟨v, l, n, s, t⟩ := addMul_right hβ x0 xs (above := List.replicate x.length 0) (by simp) rl (Limbs.zeros hβ _) rs as
-    simp only [school]
-    generalize addMul β x (List.replicate x.length 0) r a = sum at *
-    have all := value_take_drop (β := β) (sum.1 ++ sum.2) x.length
-    have tl : ((sum.1 ++ sum.2).take x.length).length = x.length := by simp; omega
-    have dl : ((sum.1 ++ sum.2).drop x.length).length = a.length := by simp; omega
-    obtain ⟨w, m⟩ := ih (fun y hy => bs y (by simp [hy])) dl ((s.append t).drop _)
-    refine ⟨?_, by rw [List.length_append, m, tl, List.flatten_cons, List.length_append]; omega⟩
-    rw [value_append, w, tl, List.flatten_cons, value_append]
-    rw [value_append, l, tl, v, value_zeros] at all
-    generalize value β ((sum.1 ++ sum.2).take x.length) = A at *
-    generalize value β ((sum.1 ++ sum.2).drop x.length) = B at *
-    grind
 
 /-- The loop of `Odd::clear` that makes `q`: `q[j..] += inverse[..W - j]·t[j]`, what goes above left out. After each step the lowest limb stays. -/
 def lowest (β : Nat) (inverse : List Nat) : List Nat → List Nat → List Nat
@@ -922,32 +795,8 @@ theorem β_big : 1 < β := by rw [β_is]; exact Nat.one_lt_two_pow (by decide)
 theorem β_pow (n : Nat) : β ^ n = 2 ^ (64 * n) := by rw [β_is, Nat.pow_mul]
 theorem coprime_β {m : Nat} (h : m % 2 = 1) (n : Nat) : Nat.Coprime m (β ^ n) := β_pow n ▸ coprime_pow_two h _
 
-/-- `-1/m` modulo `β`, as `take_to_zero` has it. -/
-def minusInverse (m : Nat) : Nat := (β - wordInverse (m % β) % β) % β
-
-theorem minusInverse_right {m : Nat} (h : m % 2 = 1) : β ∣ m * minusInverse m + 1 := by
-  have h1 : (β : Int) ∣ wordInverse (m % β) * (m % β : Nat) - 1 := by
-    have : m % β % 2 = 1 := by rw [Nat.mod_mod_of_dvd]; exact h; rw [β_is]; exact ⟨2 ^ 63, rfl⟩
-    have := wordInverse_right this
-    rwa [← β_is] at this
-  have h2 : Same β (minusInverse m) (β - wordInverse (m % β) % β) := Same.of_mod _ _
-  have h3 := Same.of_mod β (wordInverse (m % β))
-  have h4 := Same.of_mod β m
-  have hl := Nat.mod_lt (wordInverse (m % β)) β_pos
-  generalize minusInverse m = k at *
-  generalize wordInverse (m % β) = x at *
-  generalize m % β = l at *
-  generalize β = B at *
-  obtain ⟨a, h1⟩ := h1
-  obtain ⟨b, h2⟩ := h2
-  obtain ⟨c, h3⟩ := h3
-  obtain ⟨d, h4⟩ := h4
-  have : ((B - x % B : Nat) : Int) = B - (x % B : Nat) := by omega
-  rw [this] at h2
-  apply Int.ofNat_dvd.1
-  refine ⟨m * b + m * (1 - c) + x * d - a, ?_⟩
-  push_cast at h2 h3 ⊢
-  grind
+/-- What `from_below` does: for an odd `m`, a number of `n` limbs that's `t` modulo `β^n` when it's multiplied by `m`. -/
+def FromBelow (below : Nat → Nat → Nat → Nat) : Prop := ∀ m n t, m % 2 = 1 → Same (β ^ n) (below m n t * m) t ∧ below m n t < β ^ n
 
 /-- What an odd modulus of the limbs `m` needs: `inverse` is `-1/m` modulo `β^4` (`Odd`). -/
 structure Modulus (inverse m : List Nat) : Prop where
@@ -970,23 +819,31 @@ def montgomery {inverse m : List Nat} (h : Modulus inverse m) : Form where
     rw [tv, Nat.mod_eq_of_lt this] at same
     exact ⟨lt, Same.cancel (same.trans ((hx.mul hy).trans ⟨0, by push_cast; grind⟩)) (coprime_β h.odd _)⟩
 
-/-- `inverse`, as `modulo_odd` makes it. -/
-def inverse (m : List Nat) : List Nat := limbs β 4 (toZero β (minusInverse (value β m)) (value β m) 4 1)
+/-- `inverse`, as `modulo_odd` makes it: of four limbs of ones, which are -1. -/
+def inverse (below : Nat → Nat → Nat → Nat) (m : List Nat) : List Nat := limbs β 4 (below (value β m) 4 (β ^ 4 - 1))
 
-theorem modulus {m : List Nat} (hm : Limbs β m) (h : value β m % 2 = 1) : Modulus (inverse m) m := by
-  obtain ⟨v, l, s⟩ := limbs_right β_pos 4 (toZero β (minusInverse (value β m)) (value β m) 4 1)
-  obtain ⟨d, lt⟩ := toZero_right β_pos (minusInverse_right h) 4 1
+theorem modulus {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) {m : List Nat} (hm : Limbs β m) (h : value β m % 2 = 1) : Modulus (inverse below m) m := by
+  obtain ⟨v, l, s⟩ := limbs_right β_pos 4 (below (value β m) 4 (β ^ 4 - 1))
+  obtain ⟨⟨c, d⟩, lt⟩ := hb (value β m) 4 (β ^ 4 - 1) h
   refine ⟨s, hm, l, ?_, h⟩
-  rw [inverse, l, v, Nat.mod_eq_of_lt lt, Nat.mul_comm, Nat.add_comm]
-  exact d
+  rw [inverse, l, v, Nat.mod_eq_of_lt lt]
+  have pos : 0 < β ^ 4 := Nat.pow_pos β_pos
+  generalize below (value β m) 4 (β ^ 4 - 1) = i at *
+  generalize β ^ 4 = B at *
+  apply Int.ofNat_dvd.1
+  refine ⟨c + 1, ?_⟩
+  have : ((B - 1 : Nat) : Int) = B - 1 := by omega
+  rw [this] at d
+  push_cast at d ⊢
+  grind
 
 /-- `modulo_odd`. -/
-def odd (w b e : Nat) {m : List Nat} (h : Modulus (inverse m) m) : Nat :=
+def odd (w b e : Nat) {inverse m : List Nat} (h : Modulus inverse m) : Nat :=
   let r := (montgomery h).power w (b * β ^ m.length % value β m) e
-  let r := reduce β (inverse m) m (limbs β (2 * m.length) r)
+  let r := reduce β inverse m (limbs β (2 * m.length) r)
   if r < value β m then r else r - value β m
 
-theorem odd_right {w b e : Nat} {m : List Nat} (h : Modulus (inverse m) m) (hw : 1 ≤ w) (he : 0 < e) :
+theorem odd_right {w b e : Nat} {inverse m : List Nat} (h : Modulus inverse m) (hw : 1 ≤ w) (he : 0 < e) :
     odd w b e h = b ^ e % value β m := by
   have pos : 0 < value β m := by have := h.odd; omega
   have start : (montgomery h).Is (b * β ^ m.length % value β m) b :=
@@ -1003,43 +860,43 @@ theorem odd_right {w b e : Nat} {m : List Nat} (h : Modulus (inverse m) m) (hw :
   have least := least pl
   have ps : Same (value β m) r (β ^ m.length * b ^ e) := by rwa [Nat.mul_comm] at ps
   have right := (Same.cancel (same.trans ps) (coprime_β h.odd _)).mod_eq pos
-  generalize reduce β (inverse m) m _ = x at *
+  generalize reduce β inverse m _ = x at *
   split
   · rw [← right, Nat.mod_eq_of_lt (by assumption)]
   · have : x = value β m := by omega
     rw [← right, this, Nat.mod_self, Nat.sub_self]
 
 /-- `modulo_even`, from the powers `y` modulo the odd part and `z` modulo `β^n`. -/
-def even (n twos odd y z : Nat) : Nat :=
-  let q := (y % β ^ n + (β ^ n - z)) % β ^ n
-  y + odd * (toZero β (minusInverse odd) odd n q % 2 ^ twos)
+def even (below : Nat → Nat → Nat → Nat) (n twos odd y z : Nat) : Nat :=
+  let q := (z + (β ^ n - y % β ^ n)) % β ^ n
+  y + odd * (below odd n q % 2 ^ twos)
 
-theorem even_right {n twos odd p : Nat} (ho : odd % 2 = 1) (hn : twos ≤ 64 * n) :
-    even n twos odd (p % odd) (p % β ^ n) = p % (odd * 2 ^ twos) := by
+theorem even_right {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) {n twos odd p : Nat} (ho : odd % 2 = 1) (hn : twos ≤ 64 * n) :
+    even below n twos odd (p % odd) (p % β ^ n) = p % (odd * 2 ^ twos) := by
   have pos : 0 < odd := by omega
   have hβ : 0 < β ^ n := Nat.pow_pos β_pos
   simp only [even]
-  generalize hq : (p % odd % β ^ n + (β ^ n - p % β ^ n)) % β ^ n = q
-  obtain ⟨d, _⟩ := toZero_right β_pos (minusInverse_right ho) n q
-  generalize toZero β (minusInverse odd) odd n q = t at *
+  generalize hq : (p % β ^ n + (β ^ n - p % odd % β ^ n)) % β ^ n = q
+  obtain ⟨d, _⟩ := hb odd n q ho
+  generalize below odd n q = t at *
   have modOdd : Same odd (p % odd + odd * (t % 2 ^ twos)) p :=
     Same.trans ⟨(t % 2 ^ twos : Nat), by push_cast; grind⟩ (Same.of_mod odd p)
   have d2 : 2 ^ twos ∣ β ^ n := by rw [β_pow]; exact Nat.pow_dvd_pow 2 hn
   have modTwo : Same (2 ^ twos) (p % odd + odd * (t % 2 ^ twos)) p := by
     refine ((Same.refl _ _).add ((Same.refl _ _).mul (Same.of_mod _ t))).trans (Same.of_dvd ?_ d2)
-    have h1 := hq ▸ Same.of_mod (β ^ n) (p % odd % β ^ n + (β ^ n - p % β ^ n))
+    have h1 := hq ▸ Same.of_mod (β ^ n) (p % β ^ n + (β ^ n - p % odd % β ^ n))
     have h2 := Same.of_mod (β ^ n) (p % odd)
     have h3 := Same.of_mod (β ^ n) p
-    have hl := Nat.mod_lt p hβ
+    have hl := Nat.mod_lt (p % odd) hβ
     generalize β ^ n = B at *
-    have e : ((p % odd % B + (B - p % B) : Nat) : Int) = (p % odd % B : Nat) + ((B : Int) - (p % B : Nat)) := by omega
+    have e : ((p % B + (B - p % odd % B) : Nat) : Int) = (p % B : Nat) + ((B : Int) - (p % odd % B : Nat)) := by omega
     obtain ⟨a, h1⟩ := h1
     obtain ⟨b, h2⟩ := h2
     obtain ⟨c, h3⟩ := h3
     obtain ⟨f, d⟩ := d
     rw [e] at h1
-    have d : (q : Int) + t * odd = B * f := by exact_mod_cast d
-    refine ⟨f - a - b - 1 + c, ?_⟩
+    push_cast at d
+    refine ⟨f + a + c + 1 - b, ?_⟩
     push_cast
     grind
   have same := modOdd.both modTwo (coprime_pow_two ho twos)
@@ -1060,22 +917,23 @@ inductive Way : Nat → Type where
   | even (n twos : Nat) {part : Nat} (isOdd : part % 2 = 1) (fits : twos ≤ 64 * n) (way : Way part) : Way (part * 2 ^ twos)
 
 /-- What each gives, taking up to `w` digits of the exponent at once. -/
-def Way.gives (w b e : Nat) : {m : Nat} → Way m → Nat
+def Way.gives {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) (w b e : Nat) : {m : Nat} → Way m → Nat
   | _, .word s m => PowersModulo.word s b e m
   | _, .long m => (plain m).power w (b % m) e
-  | _, .odd _ hl ho => PowersModulo.odd w b e (modulus hl ho)
+  | _, .odd _ hl ho => PowersModulo.odd w b e (modulus hb hl ho)
   | _, .even n twos (part := part) _ _ way =>
-    PowersModulo.even n twos part (way.gives w b e) ((plain (β ^ n)).power w (b % β ^ n) e)
+    PowersModulo.even below n twos part (way.gives hb w b e) ((plain (β ^ n)).power w (b % β ^ n) e)
 
 /-- **Whichever way `pow_mod_mag` takes for a modulus, it gives `b ^ e % m`** (for an `e` above 0; `pow_zero_right` has the other). -/
-theorem pow_mod_right {w b e m : Nat} (hw : 1 ≤ w) (he : 0 < e) (way : Way m) : way.gives w b e = b ^ e % m := by
+theorem pow_mod_right {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) {w b e m : Nat} (hw : 1 ≤ w) (he : 0 < e) (way : Way m) :
+    way.gives hb w b e = b ^ e % m := by
   induction way with
   | word s m => exact word_right s b e m
   | long m => exact plain_right hw he
-  | odd m hl ho => exact odd_right (modulus hl ho) hw he
+  | odd m hl ho => exact odd_right (modulus hb hl ho) hw he
   | even n twos ho fits way ih =>
     simp only [Way.gives]
-    rw [ih, plain_right hw he, even_right ho fits]
+    rw [ih, plain_right hw he, even_right hb ho fits]
 
 /-- The exponent 0, for a modulus of two limbs or more. (A word's way takes that, too.) -/
 theorem pow_zero_right {b m : Nat} (hm : 1 < m) : b ^ 0 % m = 1 := by rw [Nat.pow_zero, Nat.mod_eq_of_lt hm]
@@ -1093,15 +951,37 @@ theorem m_limbs : Limbs β m := by
   omega
 theorem m_odd : value β m % 2 = 1 := by rw [β_is]; decide
 def b : Nat := 3 ^ 100
+/-- What `from_below` gives, a binary digit after the other: each is as `m`, which is odd, needs it. -/
+def digits (m t : Nat) : Nat → Nat
+  | 0 => 0
+  | k + 1 => let r := digits m t k; r + 2 ^ k * (((t : Int) - r * m) / 2 ^ k % 2).toNat
+theorem digits_right {m t : Nat} (odd : m % 2 = 1) (k : Nat) : (∃ c : Int, (t : Int) - digits m t k * m = 2 ^ k * c) ∧ digits m t k < 2 ^ k := by
+  induction k with
+  | zero => exact ⟨⟨t, by simp [digits]⟩, by simp [digits]⟩
+  | succ k ih =>
+    obtain ⟨⟨c, h⟩, lt⟩ := ih
+    have pos : (0 : Int) < 2 ^ k := Int.pow_pos (by decide)
+    simp only [digits, h, Int.mul_ediv_cancel_left _ (Int.ne_of_gt pos), Nat.pow_succ, Int.pow_succ]
+    have d : (c % 2).toNat = 0 ∧ c % 2 = 0 ∨ (c % 2).toNat = 1 ∧ c % 2 = 1 := by omega
+    obtain ⟨h1, hm⟩ : ∃ h : Int, (m : Int) = 2 * h + 1 := ⟨m / 2, by omega⟩
+    rcases d with ⟨d, e⟩ | ⟨d, e⟩ <;> rw [d]
+    · exact ⟨⟨c / 2, by push_cast; have : c = 2 * (c / 2) := by omega
+                        grind⟩, by omega⟩
+    · exact ⟨⟨c / 2 - h1, by push_cast; have : c = 2 * (c / 2) + 1 := by omega
+                             grind⟩, by omega⟩
+theorem digits_below : FromBelow fun m n t => digits m t (64 * n) := by
+  intro m n t odd
+  obtain ⟨⟨c, h⟩, lt⟩ := digits_right (t := t) odd (64 * n)
+  rw [β_pow]
+  exact ⟨⟨-c, by push_cast; grind⟩, lt⟩
 #guard [0, 1, 2, 3, 26, 777].all fun e => [1, 2, 4, 7].all fun w =>
-  (e = 0 || (Way.odd m m_limbs m_odd).gives w b e = b ^ e % value β m) && (Way.word 5 1000003).gives w b e = b ^ e % 1000003
-    && (e = 0 || (Way.even 2 70 m_odd (by decide) (Way.odd m m_limbs m_odd)).gives w b e = b ^ e % (value β m * 2 ^ 70))
+  (e = 0 || (Way.odd m m_limbs m_odd).gives digits_below w b e = b ^ e % value β m) && (Way.word 5 1000003).gives digits_below w b e = b ^ e % 1000003
+    && (e = 0 || (Way.even 2 70 m_odd (by decide) (Way.odd m m_limbs m_odd)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 70))
 end
 
 #print axioms PowersModulo.pow_mod_right
 #print axioms PowersModulo.pow_zero_right
 #print axioms PowersModulo.addMul_right
-#print axioms PowersModulo.school_right
 #print axioms PowersModulo.reduce_right
 #print axioms PowersModulo.in_the_table
 #print axioms PowersModulo.word_fits

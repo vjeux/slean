@@ -20,6 +20,28 @@ pub(crate) struct ToolchainBins {
     pub(crate) lean: PathBuf,
     leanchecker: PathBuf,
     pub(crate) lib_dir: Option<PathBuf>,
+    /// What each of its programs gets in its environment (`--slean-env`): nothing for stock Lean's.
+    env: Vec<(String, String)>,
+}
+
+impl ToolchainBins {
+    /// [`Self::env`] and what the run asks for beside it: one that both have (`SLEAN_DEBUG=a`, `SLEAN_DEBUG=b`) with both values.
+    pub(crate) fn with_env(&self, asked: &[(&str, &str)]) -> Vec<(String, String)> {
+        let mut all = self.env.clone();
+        for (k, v) in asked {
+            match all.iter_mut().find(|(name, _)| name == k) {
+                Some((_, value)) => *value = format!("{value},{v}"),
+                None => all.push((k.to_string(), v.to_string())),
+            }
+        }
+        all
+    }
+
+    /// [`tool`] for `program` of this toolchain, or one that it made, with what each of its programs gets.
+    fn tool(&self, program: &Path, cwd: &Path) -> Spec {
+        let spec = tool(program, cwd);
+        self.env.iter().fold(spec, |spec, (k, v)| spec.env(k, v))
+    }
 }
 
 /// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module
@@ -105,6 +127,7 @@ fn resolve_toolchain(
         lean,
         leanchecker,
         lib_dir,
+        env: Vec::new(),
     })
 }
 
@@ -186,7 +209,12 @@ fn written_answer(file: &Path) -> Result<(i32, String), String> {
 /// spec 040 FR116: a case with a `main` that brings its answer is a program, too, since code compiled ahead of time can go wrong where
 /// the interpreter doesn't. `lean -c` and `leanc -O2` make it, both `lean`'s own, and what it writes must be the end of `answer`, which
 /// `#eval main` gives as the file's last command.
-fn verify_program(lean: &Path, file: &Path, work: &Path, answer: &str) -> Result<(), String> {
+fn verify_program(
+    slean: &ToolchainBins,
+    file: &Path,
+    work: &Path,
+    answer: &str,
+) -> Result<(), String> {
     let program = file.file_stem().unwrap_or_default().to_string_lossy();
     let c = format!("{program}.c");
     let _ = std::fs::remove_dir_all(work);
@@ -199,13 +227,11 @@ fn verify_program(lean: &Path, file: &Path, work: &Path, answer: &str) -> Result
         }
     };
     let name = file.file_name().unwrap_or_default();
-    run("lean -c", tool(lean, work).args(["-c", &c]).arg(name))?;
-    let leanc = lean.with_file_name("leanc");
-    run(
-        "leanc",
-        tool(&leanc, work).args(["-O2", "-o", &program, &c]),
-    )?;
-    let said = run("it", tool(&work.join(&*program), work))?;
+    let lean = slean.tool(&slean.lean, work);
+    run("lean -c", lean.args(["-c", &c]).arg(name))?;
+    let leanc = slean.tool(&slean.lean.with_file_name("leanc"), work);
+    run("leanc", leanc.args(["-O2", "-o", &program, &c]))?;
+    let said = run("it", slean.tool(&work.join(&*program), work))?;
     match !said.is_empty() && answer.ends_with(&said) {
         true => Ok(()),
         false => Err(format!(
@@ -356,7 +382,7 @@ fn run_lean(
     lean: &Path,
     file: &Path,
     work: &Path,
-    extra_env: &[(&str, &str)],
+    extra_env: &[(String, String)],
 ) -> Result<(i32, String), String> {
     let (Some(dir), Some(name)) = (file.parent(), file.file_name()) else {
         return Err(format!("{}: no file", file.display()));
@@ -409,7 +435,8 @@ fn refused_by_stock_leanchecker(
     let src_copy = copy_dir.join(format!("{mod_name}.lean"));
     std::fs::copy(file, &src_copy).map_err(|e| format!("copy {}: {e}", file.display()))?;
     let olean = copy_dir.join(format!("{mod_name}.olean"));
-    let build = tool(&by.lean, &copy_dir)
+    let build = by
+        .tool(&by.lean, &copy_dir)
         .args(["-R".as_ref(), copy_dir.as_os_str(), "-o".as_ref()])
         .args([&olean, &src_copy])
         .env("XDG_CACHE_HOME", copy_dir.join("xdg"));
@@ -543,7 +570,7 @@ fn verify_lean_case(
     let repeats = force_repeat.unwrap_or(dir.repeat);
     let compared = |way: Way, run: usize| -> Result<(), Apart> {
         let work = case_tmp.join(format!("slean_{way:?}_{run}"));
-        let (code, out) = run_lean(&slean.lean, file, &work, way.env())?;
+        let (code, out) = run_lean(&slean.lean, file, &work, &slean.with_env(way.env()))?;
         let short = |s: &str, n: usize| s.chars().take(n).collect::<String>();
         if code != stock_code {
             return Err(format!(
@@ -596,7 +623,7 @@ fn verify_lean_case(
     let is_program = src.lines().any(|l| l.starts_with("def main "));
     if is_program && dir.by_definition_before.is_some() {
         let work = case_tmp.join("program");
-        verify_program(&slean.lean, file, &work, &stock_out).map_err(failed)?;
+        verify_program(slean, file, &work, &stock_out).map_err(failed)?;
     }
 
     let mut checked = true;
@@ -754,8 +781,14 @@ fn verify_in_one_batch(
         }
     }
     for order in ["", ", the files backward"] {
-        let (said, _, log) =
-            crate::verify_batch::run_batch(&slean.lean, &work, &files, &["--strict"], None)?;
+        let (said, _, log) = crate::verify_batch::run_batch_env(
+            &slean.lean,
+            &work,
+            &files,
+            &["--strict"],
+            None,
+            &slean.env,
+        )?;
         if said.len() != files.len() {
             return Err(format!(
                 "verify-batch --strict answered {} of {} files: {log}",
@@ -1027,13 +1060,15 @@ fn adversarial_files(root: &Path) -> Result<Vec<PathBuf>, String> {
 /// P1-1: Permanent fast adversarial soundness corpus (`cargo xtask oracle soundness-corpus`).
 pub fn run_corpus(
     slean_arg: Option<&Path>,
+    slean_env: Vec<(String, String)>,
     stock_arg: Option<&Path>,
     allow_other_reference: bool,
     jobs: Option<usize>,
     of: &slean_oracle::corpora::Options,
 ) -> Result<(), String> {
     let t0 = Instant::now();
-    let (slean, stock, stock_ver) = resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
+    let (mut slean, stock, stock_ver) = resolve_pair(slean_arg, stock_arg, allow_other_reference)?;
+    slean.env = slean_env;
     let root = crate::util::repo_root();
     let corpus_dir = root.join("tests").join("soundness");
     if !corpus_dir.is_dir() {

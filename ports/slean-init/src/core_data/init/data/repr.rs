@@ -6,7 +6,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::data::repr::{Repr, ReprApi};
-use lean_types::{BoxedApi as _, ListApi as _};
+use lean_types::{Boxed, BoxedApi as _, List, ListApi as _};
 use slean_base::quote;
 
 /// `Char.quote c`: `c` as a character literal.
@@ -24,7 +24,29 @@ pub fn string_quote(s: LString) -> LString {
 /// `Nat.reprFast n`: the decimal digits of `n`.
 #[lean_obj::lean_export("Nat.reprFast")]
 pub fn nat_repr_fast(n: Nat) -> LString {
-    LString::new(&n.to_string())
+    slean_rt::nat::repr(&n).unwrap_or_else(|| LString::new(&n.to_string()))
+}
+
+/// `Nat.toDigits base n`: the digits of `n`, the highest one first; `*` for one of more than 15.
+#[lean_obj::lean_export("Nat.toDigits", boxed)]
+pub fn nat_to_digits(base: &Nat, n: Nat) -> List<Boxed<u32>> {
+    if let Some(digits) = slean_rt::bits::to_digits(base, &n) {
+        return digits;
+    }
+    let digit = |d: &Nat| match d.to_u64() {
+        Some(d @ 0..=9) => u32::from(b'0') + d as u32,
+        Some(d @ 10..=15) => u32::from(b'a') + d as u32 - 10,
+        _ => u32::from(b'*'),
+    };
+    let cons = |d: &Nat, ds| List::cons(Boxed::new(digit(d)), ds);
+    let mut digits = cons(&n.modulo(base), List::nil());
+    // (Lean's own loop counts down from `n + 1`, which ends one for the base 1)
+    let (mut left, mut turns) = (n.div(base), n);
+    while !left.is_zero() && !turns.is_zero() {
+        digits = cons(&left.modulo(base), digits);
+        (left, turns) = (left.div(base), turns.sub(&Nat::small(1)));
+    }
+    digits
 }
 
 /// `Nat.toSuperscriptString n`: the decimal digits of `n` as Unicode superscripts.

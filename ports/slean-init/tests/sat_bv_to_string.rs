@@ -230,10 +230,15 @@ def bits : List BVBit := [
   { var := 18446744073709551617, w := 70, idx := 69 }, { var := 5, w := 2^64 + 3, idx := ⟨2^64 + 1, by decide⟩ }
 ]
 
+axiom ax : False
+/-- A `BitVec w` around a number that's too long for it (as `sorry` or `unsafe` code can make one). -/
+@[noinline] def mkBV (w v : Nat) : BitVec w := ⟨⟨v, ax.elim⟩⟩
+
 def packed : List BVExpr.PackedBitVec := [
   ⟨0#0⟩, ⟨255#8⟩, ⟨0xffffffffffffffff#64⟩, ⟨BitVec.ofNat 65 (2^64 + 7)⟩,
   ⟨BitVec.ofNat 128 (2^127 + 2^64 + 9)⟩, ⟨BitVec.ofNat 200 (2^199 + 2^130 + 11)⟩,
-  ⟨BitVec.ofNat 200 (2^64 + 7)⟩
+  ⟨BitVec.ofNat 200 (2^64 + 7)⟩, ⟨mkBV 8 300⟩, ⟨mkBV 65 (2^130 + 2^65 + 5)⟩, ⟨mkBV 130 (2^200 + 2^129 + 2^64 + 3)⟩,
+  ⟨mkBV 200 (2^260 + 2^199 + 11)⟩
 ]
 
 def main : IO Unit := do
@@ -241,6 +246,8 @@ def main : IO Unit := do
     IO.println s!"{hash b} {toString b} {decide (b = b)} {decide (b = { var := 3, w := 8, idx := 7 })}"
   for p in packed do
     IO.println s!"{hash p} {decide (p = p)} {decide (p = ⟨255#8⟩)}"
+  for p in packed do
+    IO.println s!"{hash p}"
 "#;
 
 /// spec 002 FR29: `BVBit`'s and `PackedBitVec`'s derived `Hashable` and `DecidableEq`, `BVBit`'s
@@ -293,6 +300,10 @@ fn bv_bit_and_packed_bit_vec_instances_answer_as_lean_s() {
         pv(128, &[9, (1 << 63) | 1]),
         pv(200, &[11, 0, 1 << 2, 1 << 7]),
         pv(200, &[7, 1]),
+        pv(8, &[300]),
+        pv(65, &[5, 2, 4]),
+        pv(130, &[3, 1, 2, 0x100]),
+        pv(200, &[11, 0, 0, 1 << 7, 1 << 4]),
     ];
     let probe_p = pv(8, &[255]);
     let mut ours = Vec::new();
@@ -312,6 +323,10 @@ fn bv_bit_and_packed_bit_vec_instances_answer_as_lean_s() {
             packed_bit_vec_eq(p, p),
             packed_bit_vec_eq(p, &probe_p)
         ));
+    }
+    // (and the one that compiled code's `instHashablePackedBitVec` calls, lean-types')
+    for p in &packed {
+        ours.push(lean_types::derive_hand::packed_bit_vec_hash(p).to_string());
     }
     let lean: Vec<&str> = lean.lines().collect();
     assert_eq!(lean.len(), ours.len(), "{lean:?}");

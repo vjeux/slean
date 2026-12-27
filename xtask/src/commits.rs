@@ -47,6 +47,18 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
             missing.join("\n  ")
         ));
     }
+    let unread: Vec<String> = commits
+        .iter()
+        .filter_map(|(sha, message, _)| Some((sha, unreadable_fix(message)?)))
+        .map(|(sha, line)| format!("{sha}: {line}"))
+        .collect();
+    if !unread.is_empty() {
+        return Err(format!(
+            "a `Soundness-Fix:` line that names no fix: its first word is `none`, an issue (`#12`) or a key of letters, digits and `-`, without \
+             a sign behind it, and what else there's to say stands in a sentence before (spec 035 FR35):\n  {}",
+            unread.join("\n  ")
+        ));
+    }
     let missing = missing_soundness_commits(&of_the_kernel);
     if !missing.is_empty() {
         return Err(format!(
@@ -275,6 +287,32 @@ fn missing_soundness_commits(commits: &[(String, String)]) -> Vec<String> {
             format!("{sha}: {}", slean_oracle::slean::truncate(subject, 100))
         })
         .collect()
+}
+
+/// The line of `message` that says of a soundness fix which one it is ([`crate::release_gate::TRAILER`]) by a word that nobody can look for:
+/// a release asks each version for the fix of that name (spec 035 FR35). (Dec 26: "none: a definition is refused, …" had a release ask for
+/// the fix `none:`, when its archives were ready.)
+fn unreadable_fix(message: &str) -> Option<&str> {
+    let is_named = |word: &str| {
+        let of_a_key = |c: char| c.is_ascii_alphanumeric() || "-_.'".contains(c);
+        let number = word
+            .strip_prefix('#')
+            .is_some_and(|n| n.parse::<u32>().is_ok());
+        let ends = |c: char| c.is_ascii_alphanumeric();
+        number || word.starts_with(ends) && word.ends_with(ends) && word.chars().all(of_a_key)
+    };
+    let of = |line: &str| {
+        let what = line.trim().strip_prefix(crate::release_gate::TRAILER)?;
+        let mut words = what.split_whitespace().map(str::to_string);
+        Some((words.next().unwrap_or_default(), words.next().is_none()))
+    };
+    message.lines().find(|line| {
+        of(line).is_some_and(|(first, alone)| {
+            // (a sentence begins with a word, too: what has others behind it is `none`, a number, or a key of two parts or more)
+            let is_key = first == crate::release_gate::NO_FIX || first.contains(['#', '-']);
+            !is_named(&first) || !(alone || is_key)
+        })
+    })
 }
 
 /// spec 004 FR32, FR72: this machine's list of refused terms: the file `SLEAN_DENY_TERMS` names, else
@@ -1135,6 +1173,39 @@ pub(crate) mod tests {
                 .is_empty()
         );
         assert!(super::missing_soundness_commits(&c("slean-kernel: faster binders")).is_empty());
+    }
+
+    /// spec 035 FR35: a trailer names its fix by a word that a release can look for on each version.
+    #[test]
+    fn a_fix_is_named_by_a_word_that_can_be_looked_for() {
+        let says = |line: &str| {
+            super::unreadable_fix(&format!("slean: fix\n\n{line}\nSweep: x\n")).is_some()
+        };
+        for right in [
+            "Soundness-Fix: none",
+            "Soundness-Fix: none (a tactic says less)",
+            "Soundness-Fix: #30",
+            "Soundness-Fix: #30 (the second way in)",
+            "Soundness-Fix: S-step-order",
+            "Soundness-Fix: names-of-lean's-in-a-library",
+            "Soundness-Fix: panic-position-4.37 (why)",
+            "It has no such line, `Soundness-Fix: none: x` in a sentence.",
+            // (no release looks for these: a sentence says more)
+            "Correctness-Fix: `whnf` looks for what a definition unfolds to in Meta's cache as Lean does",
+        ] {
+            assert!(!says(right), "{right}");
+        }
+        for wrong in [
+            "Soundness-Fix: none: a definition is refused, none is compiled otherwise",
+            "Soundness-Fix: none, but see below",
+            "Soundness-Fix: none.",
+            "Soundness-Fix: #",
+            "Soundness-Fix: `Expr`'s default in `Sym.Arith`",
+            "Soundness-Fix: an option that holds a value of another type",
+            "Soundness-Fix:",
+        ] {
+            assert!(says(wrong), "{wrong}");
+        }
     }
 
     /// spec 006 FR14: `pre-push` refuses non-doc bug-fix commits (`fix`/`bug`/`regression`/`crash`/

@@ -70,3 +70,51 @@ fn who_waits_for_a_constant_sleeps() {
     assert!(took < Duration::from_secs(3), "{took:?}");
     assert!(processors < Duration::from_millis(200), "{processors:?}");
 }
+
+/// How often the constant that needs itself was asked for, and its cell.
+static ASKED: AtomicUsize = AtomicUsize::new(0);
+static ITS_CELL: std::sync::atomic::AtomicPtr<Cell> =
+    std::sync::atomic::AtomicPtr::new(std::ptr::null_mut());
+
+/// A value that asks for itself 50 times, and then is there.
+unsafe extern "C-unwind" fn of_itself() -> *mut lean_object {
+    let at = ITS_CELL.load(Ordering::SeqCst);
+    if ASKED.fetch_add(1, Ordering::SeqCst) < 50 {
+        // SAFETY: the cell's value and token, and what computes it.
+        return unsafe {
+            lean_obj_once_cold(&raw mut (*at).value, &raw mut (*at).token, of_itself)
+        };
+    }
+    // SAFETY: a fresh string, owned.
+    unsafe { lean_mk_string(c"itself".as_ptr()) }
+}
+
+/// spec 010 FR109: a constant whose definition needs itself is computed again, as an interpreter does; its thread doesn't wait for itself.
+/// (Red first: it never ended.)
+#[test]
+fn a_constant_that_needs_itself_is_computed_again() {
+    // SAFETY: once, before any Lean code runs in this process.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    // SAFETY: a null value and a token of zeros, as compiled code has them.
+    let cell: *mut Cell = Box::leak(Box::new(unsafe { std::mem::zeroed() }));
+    ITS_CELL.store(cell, Ordering::SeqCst);
+    // SAFETY: the cell's value and token, and what computes it.
+    let ask =
+        || unsafe { lean_obj_once_cold(&raw mut (*cell).value, &raw mut (*cell).token, of_itself) };
+    let v = ask();
+    // SAFETY: a live string.
+    assert_eq!(unsafe { lean_string_size(v) }, 7);
+    assert_eq!(ASKED.load(Ordering::SeqCst), 51);
+    // it's there now, for this thread and for any other
+    assert_eq!(ask(), v);
+    let at = At(cell);
+    let other = std::thread::spawn(move || {
+        let at = at;
+        // SAFETY: as above.
+        unsafe {
+            lean_obj_once_cold(&raw mut (*at.0).value, &raw mut (*at.0).token, of_itself) as usize
+        }
+    });
+    assert_eq!(other.join().unwrap(), v as usize);
+    assert_eq!(ASKED.load(Ordering::SeqCst), 51);
+}

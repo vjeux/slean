@@ -709,27 +709,14 @@ pub fn run_decl_for(
     attr: lean_types::lean::parser_compiler::attribute::CombinatorAttribute,
     parser_decl: Name,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    use lean_types::init::prelude::ExceptView;
     use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
-    use lean_types::lean::core_m::{ContextApi as _, StateApi as _};
+    use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::parser_compiler::attribute::CombinatorAttributeApi as _;
     let text =
         |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let env = m.with_state(|s| s.env().clone());
     match attribute_entries::get_decl_for_q(&attr, env.clone(), &parser_decl).get() {
-        Some(d) => {
-            let opts = {
-                use lean_types::lean::core_m::ColdApi as _;
-                m.ctx().to_cold().options().clone()
-            };
-            match crate::env::environment::eval_const(&env, &opts, d, true).view() {
-                ExceptView::Ok { a0 } => Ok(a0.clone()),
-                ExceptView::Error { a0 } => crate::core::rt::monad_env::throw_error(
-                    m,
-                    crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
-                ),
-            }
-        }
+        Some(d) => crate::core::rt::monad_env::eval_const(m, d, true),
         None => {
             let attr_name = attr.r#impl().to_attribute_impl_core().name().clone();
             let msg = [

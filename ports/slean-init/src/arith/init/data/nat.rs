@@ -7,3 +7,4 @@ pub mod extended_gcd;
 pub mod fold;
 pub mod internal;
 pub mod power2;
+pub mod sqrt;

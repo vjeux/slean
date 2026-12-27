@@ -523,7 +523,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let Some(next) = self.unfold(t1)? else {
                 return Ok(Ok(t1));
             };
-            self.count_step()?;
             t1 = self.whnf_core_at(next, false)?;
         }
     }
@@ -552,11 +551,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Vk::unfold`] of `v`; `known`: the declaration of its head, when the caller found it
     /// ([`Vk::delta_info`] of `v`), which its unfolding then does not look up again.
+    ///
+    /// Each one counts a step, one that's kept, too: a definition can unfold to itself (`partial` and `unsafe` ones), and then nothing else would (spec
+    /// 014 FR101).
     pub(super) fn unfold_with(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<At>> {
         let m = self.memo(v).unfold;
         if m == NO_UNFOLD {
             return Ok(None);
         }
+        self.tick()?;
         if !m.is_none() {
             if self.diag_unfolds.is_some() {
                 self.count_unfold(v);
@@ -585,7 +588,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     fn unfold_miss(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<At>> {
-        self.tick()?;
         let Some((c, ls, _)) = self.const_head(v) else {
             return Ok(None);
         };

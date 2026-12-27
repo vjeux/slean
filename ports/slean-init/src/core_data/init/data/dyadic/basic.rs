@@ -31,7 +31,7 @@ pub fn dyadic_of_int_with_prec(i: &Int, prec: &Int) -> Dyadic {
     if *i == Int::from_i64(0) {
         return Dyadic::zero();
     }
-    let tz = slean_rt::nat::int_trailing_zeros(i);
+    let tz = slean_rt::bits::int_trailing_zeros(i);
     let n = i.ediv(&Int::of_nat(&Nat::small(1).shiftl(&tz)));
     of_odd(n, prec.sub(&Int::of_nat(&tz)))
 }

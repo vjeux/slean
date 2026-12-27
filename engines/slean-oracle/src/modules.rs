@@ -127,6 +127,28 @@ fn task(
     }
 }
 
+/// That none of the directories `lean_path`, whose modules stock Lean built, holds a module or a package that slean wrote. It reads those before
+/// the `.olean` files beside them, so with one there a check would compare something else than it says. (Dec 26: a `lake build` by hand had
+/// left packs in the Mathlib that a machine's checks share.)
+pub fn holds_none_of_sleans<P: AsRef<Path>>(lean_path: &[P]) -> Result<(), String> {
+    for dir in lean_path.iter().map(AsRef::as_ref) {
+        let mut files = vec![];
+        if dir.is_dir() {
+            crate::fetch::files_under(dir, Path::new(""), &[], &mut files)?;
+        }
+        let of_sleans = |f: &&PathBuf| f.extension().is_some_and(|e| e == "slean");
+        if let Some(file) = files.iter().find(of_sleans) {
+            return Err(format!(
+                "{}: slean wrote this, in a library that stock Lean built, and would read it in its place. Delete it and its like \
+                 (`find -L {} -name '*.slean*' -delete`), then run the check again",
+                dir.join(file).display(),
+                dir.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Items for every module of `build` (see [`modules_of_build`]).
 pub fn module_items(
     build: &Path,
@@ -134,7 +156,11 @@ pub fn module_items(
     timeout: Duration,
 ) -> Result<Vec<Item>, String> {
     let mut items = vec![];
-    for (module, lean_path, args) in modules_of_build(build)? {
+    let modules = modules_of_build(build)?;
+    let paths: std::collections::BTreeSet<&str> =
+        modules.iter().flat_map(|(_, p, _)| p.split(':')).collect();
+    holds_none_of_sleans(&paths.into_iter().collect::<Vec<_>>())?;
+    for (module, lean_path, args) in modules {
         items.push(Item {
             id: module.clone(),
             task: Task::Module(task(module, lean_path, args, env, timeout)),
@@ -933,6 +959,29 @@ mod tests {
                 "olean.private".to_string()
             ]
         );
+    }
+
+    /// spec 040 FR14: a library of stock Lean's with something in it that slean wrote is refused, wherever it lies: slean would read that.
+    #[test]
+    fn a_library_with_something_of_sleans_in_it_is_refused() {
+        let dir = std::env::temp_dir().join(format!("slean-none-of-ours-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (one, other) = (dir.join("one"), dir.join("other"));
+        for d in [&one, &other.join("P/Q")] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        for f in ["P/Q/A.olean", "P/Q/A.ilean", "P/Q/slean.olean", "P.trace"] {
+            std::fs::write(other.join(f), "").unwrap();
+        }
+        let path = [one.clone(), dir.join("gone"), other.clone()];
+        assert_eq!(holds_none_of_sleans(&path), Ok(()));
+        for f in ["P/Q/A.slean", "p.package.slean"] {
+            std::fs::write(other.join(f), "").unwrap();
+            let e = holds_none_of_sleans(&path).unwrap_err();
+            assert!(e.contains(f), "{e}");
+            std::fs::remove_file(other.join(f)).unwrap();
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

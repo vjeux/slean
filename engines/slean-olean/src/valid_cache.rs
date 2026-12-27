@@ -56,6 +56,8 @@ pub struct Policy {
     pub listed: bool,
     /// Not of a region: whether a pack's contents were found to be those that its content id names (spec 017 FR74).
     pub whole: bool,
+    /// Not of a region: whether Lake's trace of a module was found not to say that another slean made it (spec 017 FR73).
+    pub not_another_s: bool,
 }
 
 impl Policy {
@@ -64,6 +66,7 @@ impl Policy {
         allow_code: false,
         listed: false,
         whole: false,
+        not_another_s: false,
     };
     /// Data of a module that lists each of its constants under the constant's own name.
     pub const LISTED: Policy = Policy {
@@ -73,6 +76,11 @@ impl Policy {
     /// A pack that is what its content id says.
     pub const WHOLE: Policy = Policy {
         whole: true,
+        ..Policy::DATA
+    };
+    /// A trace of a module that no slean with another number made.
+    pub const NOT_ANOTHER_S: Policy = Policy {
+        not_another_s: true,
         ..Policy::DATA
     };
     /// A region this user's slean sealed, vouched for by its seal.
@@ -126,9 +134,15 @@ type Words = [u64; 8];
 fn words(id: &FileId, policy: Policy) -> Words {
     let mut w = id.words();
     // (every region is a regular file: its kind says nothing)
-    // (bit 1 said of v4.37's files until Dec 25, 2026 that they're listed right, and nothing of their trees)
-    w[7] =
-        u64::from(policy.allow_code) | u64::from(policy.whole) << 2 | u64::from(policy.listed) << 3;
+    // (bit 1 said of v4.37's files until Dec 25, 2026 that they're listed right, and nothing of their trees; bit 3 says all of it)
+    let of = [
+        policy.allow_code,
+        false,
+        policy.whole,
+        policy.listed,
+        policy.not_another_s,
+    ];
+    w[7] = of.iter().rev().fold(0, |w, is| w << 1 | u64::from(*is));
     w
 }
 

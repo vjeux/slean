@@ -50,10 +50,35 @@ enum In {
     AnotherPackageS,
 }
 
+/// Its `.olean` files, and what Lake's trace beside them says of who made them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Files {
+    No,
+    /// They're there, and no trace.
+    Yes,
+    /// There's stock Lake's.
+    StockLakes,
+    /// This slean's.
+    Its,
+    AnotherSleans,
+}
+
+impl Files {
+    fn trace(self) -> Option<String> {
+        let says = |number: &str| format!("{{\"slean\": \"{number}\",\n \"depHash\": \"0\"}}");
+        match self {
+            Files::No | Files::Yes => None,
+            Files::StockLakes => Some("{\"depHash\": \"0\"}".into()),
+            Files::Its => Some(says(&slean_base::made::hex())),
+            Files::AnotherSleans => Some(says("0123")),
+        }
+    }
+}
+
 /// What a directory has of a module.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Has {
-    olean: bool,
+    olean: Files,
     own: Own,
     core: bool,
     installed: In,
@@ -95,7 +120,7 @@ impl Has {
         ] {
             for bits in 0..8 {
                 all.push(Has {
-                    olean: bits & 1 > 0,
+                    olean: if bits & 1 > 0 { Files::Yes } else { Files::No },
                     own,
                     core: bits & 2 > 0,
                     installed: if bits & 4 > 0 { In::It } else { In::Nothing },
@@ -121,6 +146,17 @@ impl Has {
             installed,
             ..all[0]
         });
+        // (whatever else is there: the files are the module)
+        for olean in [Files::StockLakes, Files::Its, Files::AnotherSleans] {
+            for own in [Own::No, Own::Its] {
+                all.push(Has {
+                    olean,
+                    own,
+                    installed: In::It,
+                    ..all[0]
+                });
+            }
+        }
         all
     }
 
@@ -130,7 +166,14 @@ impl Has {
         let file = |ext| modname::path(dir, &m.into(), ext);
         let package = |name| Found::Held(Held::Package(dir.join(name), row));
         match self {
-            Has { olean: true, .. } => Some(Found::Files(file(Part::Olean))),
+            Has {
+                olean: Files::AnotherSleans,
+                ..
+            } => Some(Found::Other(file(Part::Olean))),
+            Has {
+                olean: Files::Yes | Files::StockLakes | Files::Its,
+                ..
+            } => Some(Found::Files(file(Part::Olean))),
             // (another slean's says so, whoever built the module since)
             Has {
                 stocks: true, own, ..
@@ -181,7 +224,7 @@ impl Dir {
         let below = self.of[1];
         let in_a_pack = |name| self.pack(name)[1..].contains(&In::It);
         let directory = self.beside == Beside::Directory
-            || below.olean
+            || below.olean != Files::No
             || below.own != Own::No
             || below.stocks
             || in_a_pack(CORE)
@@ -237,11 +280,14 @@ impl Made {
         for (m, of) in MODULES.into_iter().zip(has.of) {
             let m: names::Name = m.into();
             let file = |ext| modname::path(dir, &m, ext);
-            if of.olean || of.own != Own::No || of.stocks {
+            if of.olean != Files::No || of.own != Own::No || of.stocks {
                 std::fs::create_dir_all(file(Part::Olean).parent().unwrap()).unwrap();
             }
-            if of.olean {
+            if of.olean != Files::No {
                 std::fs::write(file(Part::Olean), b"").unwrap();
+            }
+            if let Some(says) = of.olean.trace() {
+                std::fs::write(file(Part::Trace), says).unwrap();
             }
             if of.stocks {
                 std::fs::write(file(Part::Trace), b"{}").unwrap();
@@ -328,7 +374,10 @@ fn a_module_is_where_stock_lean_finds_it() {
 
     // the directories without packs
     let no = Has::all()[0];
-    let yes = Has { olean: true, ..no };
+    let yes = Has {
+        olean: Files::Yes,
+        ..no
+    };
     let mut files = Vec::new();
     for of in [[no, no], [yes, no], [no, yes], [yes, yes]] {
         for beside in [Beside::Nothing, Beside::Directory] {

@@ -72,6 +72,11 @@ const CALLS: &[(&str, usize)] = &[
 /// file and API; `--check` fails on any other computed-name site.
 pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
+        "engines/slean-cli/tests/whole_library.rs",
+        "dlsym",
+        "spec 035 FR50: a test's C program, which asks slean's and stock Lean's library for each name of the static archives",
+    ),
+    (
         "engines/slean-os/src/objects.rs",
         "*",
         "the loader's own lookups and loads (`dlsym`, `dlopen` on Unix; on Windows `slean_win_symtab_lookup`, `GetProcAddress`, `LoadLibraryW`, spec 035 FR11): names come from their callers",
@@ -79,7 +84,12 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
         "engines/slean-rt-core/src/startup.rs",
         "dlsym",
-        "spec 035 FR10: `lean_initialize`'s shim initializers in a program on slean's libleanshared, the two literals its loop names (`slean_bundled_shim_initialize`, `slean_exe_shim_initialize`)",
+        "spec 035 FR10: `lean_initialize`'s two in a program on slean's libleanshared, literals: `slean_library_setup`, and the initializer of a shim beside the program, `slean_exe_shim_initialize`",
+    ),
+    (
+        "engines/slean-rt/tests/nat_as_gmp.rs",
+        "dlopen",
+        "stock Lean's shared library, out of which the test takes GMP's functions, by the literals of its table, to compare slean's with them",
     ),
     (
         "ports/slean-leanobj/src/port.rs",

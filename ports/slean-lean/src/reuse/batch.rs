@@ -357,8 +357,6 @@ struct Armed {
     decided: bool,
     /// The later commands it spliced, if it did.
     spliced: Option<SplicedCommands>,
-    /// Whether the run writes a `.ilean` (`-i`).
-    ilean: bool,
 }
 
 /// The later commands a splice gave back.
@@ -369,8 +367,6 @@ struct SplicedCommands {
     count: usize,
     /// Where their lines went.
     shift: Shift,
-    /// The declarations they added, when a `.ilean` reads their moved ranges.
-    decls: HashSet<String>,
 }
 
 /// What [`try_splice`] gives the run: the spliced commands, linked, and what it elaborates the
@@ -449,13 +445,12 @@ pub fn arm_kept(
         cut,
         decided: false,
         spliced: None,
-        ilean: false,
     });
 }
 
 /// spec 043 FR1: arms the cut-off of a run that loaded the snapshot `old_snap` to process
 /// `new_text`, when the snapshot holds its recordings and the edit has later commands.
-pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
+pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
     let Some((old_text, recs)) = load() else {
         log("no recordings in the snapshot: no cut-off");
         return;
@@ -502,7 +497,6 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
         cut,
         decided: false,
         spliced: None,
-        ilean,
     });
 }
 
@@ -1039,19 +1033,6 @@ fn splice(
     while let Some(c) = cmds.pop() {
         head = with_next(c, head);
     }
-    // The declarations the spliced commands added, whose ranges the `.ilean` reads from their
-    // commands' own environments ([`ilean_shift`]).
-    let decls: HashSet<String> = match a.ilean && (delta != 0 || !shift.is_none()) {
-        true => crate::env::environment::later_keys(
-            old_final.env(),
-            oc.state_before(j).env(),
-            decl_range_idx,
-        )
-        .iter()
-        .map(Name::to_string)
-        .collect(),
-        false => HashSet::new(),
-    };
     log(&format!(
         "{}spliced {count} later commands in {:.1} ms ({} constants patched, the linters of {linted} run again)",
         a.label(),
@@ -1062,7 +1043,6 @@ fn splice(
         head: Shared::new(head.clone()),
         count,
         shift,
-        decls,
     };
     Ok((
         Splice {
@@ -1084,8 +1064,6 @@ pub struct IleanShift {
     /// The loaded text, and where its lines went.
     pub old_text: String,
     pub shift: Shift,
-    /// The declarations they added.
-    pub decls: HashSet<String>,
 }
 
 /// spec 043 FR2: the run's [`IleanShift`], when it spliced commands the edit moved.
@@ -1104,7 +1082,6 @@ pub fn ilean_shift() -> Option<IleanShift> {
         count: spliced.count,
         old_text: a.old_text.clone(),
         shift,
-        decls: spliced.decls.clone(),
     })
 }
 

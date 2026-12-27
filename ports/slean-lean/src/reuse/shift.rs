@@ -11,9 +11,7 @@ use lean_types::lean::data::declaration_range::{
     DeclarationRange, DeclarationRangeApi as _, DeclarationRanges, DeclarationRangesApi as _,
 };
 use lean_types::lean::data::lsp::basic_aux::{self as lsp, PositionApi as _, RangeApi as _};
-use lean_types::lean::data::lsp::internal::{
-    DeclInfo, DeclInfoApi as _, Location, LocationApi as _,
-};
+use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
 use lean_types::lean::data::position::{Position, PositionApi as _};
 use lean_types::lean::language::basic::{
     DiagnosticsApi as _, Snapshot, SnapshotApi as _, SnapshotTaskApi as _, SnapshotTree,
@@ -150,18 +148,6 @@ impl Shift {
             selected.clone(),
             line(d.selection_range_end_pos_line(), selected_end, true)?,
             selected_end.clone(),
-        ))
-    }
-
-    /// Where an `.ilean` says that a name is used or declared.
-    pub fn location(self, l: &Location) -> Option<Location> {
-        let (start, end) = (l.start_pos_character(), l.end_pos_character());
-        Some(Location::mk(
-            self.lsp_line(l.start_pos_line(), start, false)?,
-            start.clone(),
-            self.lsp_line(l.end_pos_line(), end, true)?,
-            end.clone(),
-            l.parent_decl().clone(),
         ))
     }
 

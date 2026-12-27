@@ -64,26 +64,37 @@ fn most_looking() -> usize {
     MOST_LOOKING.load(Ordering::Relaxed)
 }
 
-/// What `take` gets of a lock that was found taken, if that gets free while this thread looks on ([`LOOKS_ON`]). `None`: it has to sleep. (std gives an
-/// `RwLock` to no reader while a writer waits for it: then a reader looks on for nothing, that long at most.)
+/// What `look` finds while this thread looks on ([`LOOKS_ON`]), if it may. `None`: it has to sleep.
 #[cold]
-fn looked_on<G>(take: impl Fn() -> TryLockResult<G>) -> Option<LockResult<G>> {
+fn looks_on<T>(look: impl Fn() -> Option<T>) -> Option<T> {
     let most = most_looking();
     let mut got = None;
     if LOOKING.fetch_add(1, Ordering::Relaxed) < most {
         let since = Instant::now();
         while got.is_none() && since.elapsed() < LOOKS_ON {
-            // (0.3 to 1.5 µs, by the processor: each look takes the lock's memory away from who has it)
+            // (0.3 to 1.5 µs, by the processor: each look takes the memory that it's about away from who has it)
             (0..32).for_each(|_| std::hint::spin_loop());
-            got = match take() {
-                Ok(g) => Some(Ok(g)),
-                Err(TryLockError::Poisoned(e)) => Some(Err(e)),
-                Err(TryLockError::WouldBlock) => None,
-            };
+            got = look();
         }
     }
     LOOKING.fetch_sub(1, Ordering::Relaxed);
     got
+}
+
+/// What `take` gets of a lock that was found taken, if that gets free while this thread looks on.
+fn looked_on<G>(take: impl Fn() -> TryLockResult<G>) -> Option<LockResult<G>> {
+    looks_on(|| match take() {
+        Ok(g) => Some(Ok(g)),
+        Err(TryLockError::Poisoned(e)) => Some(Err(e)),
+        Err(TryLockError::WouldBlock) => None,
+    })
+}
+
+/// spec 010 FR108: whether `is_so` holds, now or while the calling thread looks on for a while, as it does at a lock that's taken, before it
+/// sleeps for something that another thread is about to do.
+#[inline]
+pub fn comes_soon(is_so: impl Fn() -> bool) -> bool {
+    is_so() || looks_on(|| is_so().then_some(())).is_some()
 }
 
 /// A lock that `take` gets if it's free, and `sleep` when it's this thread's turn: who finds it taken looks on first ([`looked_on`]), and notes that
@@ -151,7 +162,7 @@ thread_local! {
 }
 
 /// The calling thread waits for something another thread holds or is making, until this is dropped.
-pub(crate) struct Waiting {
+pub struct Waiting {
     slot: Option<usize>,
     before: u64,
 }
@@ -159,7 +170,7 @@ pub(crate) struct Waiting {
 /// Notes that the calling thread waits from now on for something another thread holds or is
 /// making, until the result is dropped.
 #[cold]
-pub(crate) fn waiting() -> Waiting {
+pub fn waiting() -> Waiting {
     // (a thread that waits while its thread-locals go away notes nothing)
     let slot = SLOT.try_with(Slot::get).ok().flatten();
     let before = slot.map_or(0, |i| {

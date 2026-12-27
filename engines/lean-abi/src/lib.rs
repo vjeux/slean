@@ -57,6 +57,9 @@ pub struct ExportArgs {
     pub via: Option<String>,
     /// `owned_slots = [k, ..]`: the handle slots the declaration takes owned (default borrowed).
     pub owned_slots: Vec<usize>,
+    /// `lends = [i, ..]`: the C positions of the arguments that the declaration takes owned and the function borrows (`&T`): the entry
+    /// has the reference, and frees it after the call.
+    pub lends: Vec<usize>,
     /// `boxed`: the declaration has a `_boxed` form.
     pub boxed: bool,
     /// `red_arg(x1, x3 borrowed, void)`: the arguments of its `_redArg` form.
@@ -144,6 +147,10 @@ impl Parse for ExportArgs {
                 "owned_slots" => {
                     input.parse::<Token![=]>()?;
                     a.owned_slots = int_list(input)?;
+                }
+                "lends" => {
+                    input.parse::<Token![=]>()?;
+                    a.lends = int_list(input)?;
                 }
                 "boxed" => a.boxed = true,
                 "red_arg" => {
@@ -280,6 +287,9 @@ impl ExportArgs {
         if !self.owned_slots.is_empty() {
             let _ = write!(s, ", owned_slots = [{}]", join(&self.owned_slots));
         }
+        if !self.lends.is_empty() {
+            let _ = write!(s, ", lends = [{}]", join(&self.lends));
+        }
         if self.boxed {
             s.push_str(", boxed");
         }
@@ -347,6 +357,7 @@ impl ExportArgs {
         let line = format!("{indent}#[lean_obj::lean_export({})]", self.render());
         let meta = self.erased.is_empty()
             && self.owned_slots.is_empty()
+            && self.lends.is_empty()
             && self.monad.is_none()
             && self.reprs.is_empty()
             && self.ret_repr.is_none()
@@ -663,6 +674,16 @@ pub fn port_block(
                 "argument x{i}: `&mut` is only the monad handle's, as the first argument"
             ));
         }
+        if args.lends.contains(&i) {
+            let Type::Reference(r) = &ty else {
+                return Err(format!(
+                    "lends = [.., {i}, ..]: the function doesn't borrow it (`&T`)"
+                ));
+            };
+            let ty = &r.elem;
+            params.push(quote!(#x: lent #ty));
+            continue;
+        }
         match args.reprs.iter().find(|(j, _)| *j == i) {
             Some((_, r)) => {
                 let r = Ident::new(r, Span::call_site());
@@ -670,6 +691,15 @@ pub fn port_block(
             }
             None => params.push(quote!(#x: #ty)),
         }
+    }
+    if let Some(i) = args
+        .lends
+        .iter()
+        .find(|i| **i >= n_explicit || args.erased.contains(i))
+    {
+        return Err(format!(
+            "lends = [.., {i}, ..]: not an argument that the function takes"
+        ));
     }
     let mut n = n_explicit;
     if let Some(h) = handle {
@@ -772,8 +802,8 @@ pub fn port_block(
 
 /// What a port block declares of the C ABI: each argument's kind (`_ O`, `void`, `slot`,
 /// `slot owned`, `slot scalar u8`, a scalar's C type, an object `T` or a borrowed one `&T` by
-/// its type's last path segment), the result's (`eio T` for an `EIO` result), the monad handle,
-/// and the symbols of its forms.
+/// its type's last path segment; `lent T`, which C hands over and the function borrows, is a `T`),
+/// the result's (`eio T` for an `EIO` result), the monad handle, and the symbols of its forms.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Skeleton {
     pub lean: String,
@@ -879,8 +909,10 @@ impl Parse for SkParam {
             }
             return Ok(SkParam(if owned { "slot owned" } else { "slot" }.into()));
         }
-        if peek_word(input, "cell") && !input.peek2(Token![,]) && !input.peek2(Token![::]) {
-            input.parse::<Ident>()?;
+        for word in ["cell", "lent"] {
+            if peek_word(input, word) && !input.peek2(Token![,]) && !input.peek2(Token![::]) {
+                input.parse::<Ident>()?;
+            }
         }
         let ty: Type = input.parse()?;
         if input.peek(Token![as]) {
@@ -1081,7 +1113,7 @@ mod tests {
     /// spec 016: an attribute reads back as it renders.
     #[test]
     fn arguments_round_trip() {
-        let text = r#""Lean.X", erased = [0, 2], monad = MetaM, owned_slots = [1], boxed, red_arg(x1, x3 borrowed, void), red_arg_boxed, repr(x1 = u8), pending = "why""#;
+        let text = r#""Lean.X", erased = [0, 2], monad = MetaM, owned_slots = [1], lends = [3], boxed, red_arg(x1, x3 borrowed, void), red_arg_boxed, repr(x1 = u8), pending = "why""#;
         let a: ExportArgs = syn::parse_str(text).unwrap();
         assert_eq!(a.render(), text);
         let b: ExportArgs = syn::parse_str(&a.render()).unwrap();
@@ -1106,6 +1138,34 @@ mod tests {
         assert_eq!(sk.ret, "eio Expr");
         assert_eq!(sk.via.as_deref(), Some("MetaM"));
         assert_eq!(sk.boxed.as_deref(), Some("l_Lean_Meta_f___boxed"));
+    }
+
+    /// spec 016 FR6: an argument that Lean hands over and the function borrows is C's owned one, by `lends` alone, which only a borrow can be.
+    #[test]
+    fn a_lent_argument_is_handed_over_in_c() {
+        let block = |f: &str, a: &str| {
+            let f: syn::ItemFn = syn::parse_str(f).unwrap();
+            let a: ExportArgs = syn::parse_str(a).unwrap();
+            let b = port_block(&a, &f.sig, &quote!(crate::f))?.unwrap();
+            Skeleton::parse(&b.to_string(), &|s| s.to_string()).map(|s| s.params)
+        };
+        let f = "fn f(e: &Expr, n: &Name, k: u8) -> Expr { todo!() }";
+        assert_eq!(block(f, r#""Lean.f""#).unwrap(), ["&Expr", "&Name", "u8"]);
+        let lent = block(f, r#""Lean.f", erased = [0], lends = [2]"#);
+        assert_eq!(lent.unwrap(), ["_ O", "&Expr", "Name", "u8"]);
+        for (a, why) in [
+            (r#""Lean.f", lends = [2]"#, "doesn't borrow it"),
+            (r#""Lean.f", lends = [3]"#, "not an argument"),
+            (r#""Lean.f", erased = [0], lends = [0]"#, "not an argument"),
+        ] {
+            let e = block(f, a).unwrap_err();
+            assert!(e.contains(why), "{a}: {e}");
+        }
+        let owned = block(
+            "fn f(e: Expr) -> Expr { todo!() }",
+            r#""Lean.f", lends = [0]"#,
+        );
+        assert!(owned.unwrap_err().contains("doesn't borrow it"));
     }
 
     /// spec 016: a function of no argument is a constant: no port block.

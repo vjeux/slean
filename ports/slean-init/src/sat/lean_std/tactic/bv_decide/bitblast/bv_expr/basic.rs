@@ -310,38 +310,9 @@ pub fn bv_logical_expr_eq(l: &BVLogicalExpr, r: &BVLogicalExpr) -> bool {
 // ----- `BVBit`'s and `PackedBitVec`'s derived instances (`deriving Hashable, DecidableEq`,
 // Lean/Elab/Deriving/Hashable.lean and DecEq.lean), and `BitVec.hash`.
 
-/// `BitVec.hash bv` at width `n` (Init/Data/BitVec/Basic.lean): the value's low 64 bits while the
-/// width is at most 64, else `mixHash (low 64 bits) (hash ((bv >>> 64).setWidth (n - 64)))`.
+/// `BitVec.hash bv` at width `n`: the runtime's (`slean_rt::bits::hash`), which cuts each step to its width as Lean's `setWidth` does.
 pub fn bit_vec_hash(n: &Nat, bv: &BitVec) -> u64 {
-    let val = bv.to_fin().val();
-    let limbs: &[u64] = match val.limbs() {
-        Some(l) => l,
-        None => &[],
-    };
-    let small = val.to_u64();
-    let word = |i: u64| -> u64 {
-        match small {
-            Some(v) => {
-                if i == 0 {
-                    v
-                } else {
-                    0
-                }
-            }
-            None => limbs.get(i as usize).copied().unwrap_or(0),
-        }
-    };
-    // The width in 64-bit words, the last one taken whole (`n ≤ 64`); a width past 64 bits of
-    // words recurses past any stack, as Lean's does.
-    let n = n
-        .to_u64()
-        .unwrap_or_else(|| panic!("BitVec.hash: a {n}-bit vector recurses past any stack"));
-    let words = n.div_ceil(64).max(1);
-    let mut h = word(words - 1);
-    for i in (0..words - 1).rev() {
-        h = lean_types::hash_eq::mix_hash(word(i), h);
-    }
-    h
+    slean_rt::bits::hash(n, bv.to_fin().val())
 }
 
 /// `BVBit`'s derived `hash`: `mixHash` from its constructor's index, 0, over `var`, `w` and `idx`

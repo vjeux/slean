@@ -14,7 +14,7 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
-pub use crate::ended::{free_one as free_an_ended_session, on_session_end};
+pub use crate::ended::{free_elsewhere, free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
 use slean_base::file::Place;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
@@ -216,6 +216,8 @@ pub struct Session {
     files: [AtomicUsize; 3],
     /// What runs of the session's work, and whether its run is over ([`Session::end`]).
     life: Mutex<Life>,
+    /// [`Life::ended`], for whoever has the task manager's lock, with which it's written.
+    ended: AtomicBool,
     /// Signalled when none of the session's tasks is queued or runs any more.
     idle: slean_base::sync::Condvar,
     /// The references handed to the session ([`hold`]), released when it ends.
@@ -242,8 +244,6 @@ pub struct Session {
     threads: AtomicUsize,
     /// spec 010 FR101: who says what it has to say.
     reports: crate::reporting::Reports,
-    /// What others are to be told should it be stopped ([`Session::if_stopped`]).
-    if_stopped: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
     shares: AtomicBool,
     /// spec 044 FR48: [`STAYS`], [`MAY_LEAVE`] or [`LEFT`].
@@ -305,6 +305,7 @@ impl Session {
                 AtomicUsize::new(0),
             ],
             life: Mutex::new(Life::default()),
+            ended: AtomicBool::new(false),
             idle: slean_base::sync::Condvar::new(),
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
@@ -316,7 +317,6 @@ impl Session {
             workers: AtomicI64::new(-1),
             threads: AtomicUsize::new(0),
             reports: crate::reporting::Reports::default(),
-            if_stopped: Mutex::default(),
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
             left_for: slean_base::sync::OnceLock::new(),
@@ -410,20 +410,11 @@ impl Session {
         }
     }
 
-    /// spec 044 FR10: runs `tell` should the session be stopped, on the thread that ends it then: for others
-    /// that wait for what a thread of it makes, which may be the one that stays where it is.
-    pub fn if_stopped(&self, tell: impl FnOnce() + Send + 'static) {
-        lock(&self.if_stopped).push(Box::new(tell));
-    }
-
     /// spec 044 FR10: ends a session that was stopped, by the thread that waited for it. What it
     /// buffered was written by the thread that stopped it, or is lost with it
     /// ([`Session::last_words`]).
     pub(crate) fn end_stopped(self: &Arc<Self>) {
         self.interrupt();
-        // (without the lock: who is told may be giving a session something to tell)
-        let told = std::mem::take(&mut *lock(&self.if_stopped));
-        told.into_iter().for_each(|tell| tell());
         self.drop_output();
         self.end_input();
         #[cfg(unix)]
@@ -485,6 +476,7 @@ impl Session {
         if std::mem::replace(&mut life.ended, true) {
             return None;
         }
+        self.ended.store(true, Ordering::Relaxed);
         if life.active > 0 {
             LEFT_OVER.fetch_add(1, Ordering::AcqRel);
         }
@@ -549,9 +541,9 @@ impl Session {
         life.active == 0 && !life.run && !self.stop.stuck()
     }
 
-    /// Whether the session ended ([`Session::set_ended`]).
+    /// Whether the session ended ([`Session::set_ended`]), asked with the task manager's lock held.
     pub(crate) fn has_ended(&self) -> bool {
-        lock(&self.life).ended
+        self.ended.load(Ordering::Relaxed)
     }
 
     /// Whether any of the session's tasks is queued or runs.

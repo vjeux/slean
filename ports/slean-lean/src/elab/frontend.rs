@@ -674,75 +674,6 @@ fn ilean_info_trees(
     (own, given)
 }
 
-/// spec 043 FR2: `findModuleRefs` over the info trees of the commands before the spliced ones
-/// (`trees`, positions in the new text, read with its file map `text`) and of the spliced ones
-/// (`later`, positions in the loaded text, read with its file map `old_text`): a spliced
-/// command's reference moved as `shift` says, its columns kept (the later commands start lines
-/// of their own and keep their text), one before them (a `variable` binder's, which every later
-/// declaration elaborates again) kept. Then, as `findModuleRefs`, over all of them in that order:
-/// identifiers combined, equal references deduplicated (the first kept), local variables left out.
-fn find_module_refs_moved(
-    text: lean_types::lean::data::position::FileMap,
-    trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
-    old_text: lean_types::lean::data::position::FileMap,
-    later: Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
-    shift: crate::reuse::shift::Shift,
-) -> crate::server::server::references::ModuleRefs {
-    use crate::server::server::references as refs_mod;
-    use lean_types::lean::server::references::ReferenceApi as _;
-    use slean_rt::containers::TreeMapExt as _;
-    let refs = refs_mod::find_references(text, &LArray::from_vec(trees.clone()));
-    let later_refs = refs_mod::find_references(old_text, &LArray::from_vec(later.clone()));
-    let mut all: Vec<_> = refs.iter().cloned().collect();
-    // (none is in the edited commands: what would hold their syntax, a `variable` or an extension, had changed)
-    all.extend(later_refs.iter().map(|r| match shift.lsp_range(r.range()) {
-        Some(moved) => r.clone().with_range(moved),
-        None => r.clone(),
-    }));
-    let mut all_trees = trees;
-    all_trees.extend(later);
-    let all_trees = LArray::from_vec(all_trees);
-    let combined = refs_mod::combine::combine_idents(&all_trees, &LArray::from_vec(all));
-    let deduped = refs_mod::combine::dedup_references(&combined, false);
-    deduped
-        .iter()
-        .filter(|r| {
-            !matches!(
-                r.ident().view(),
-                lean_types::lean::data::lsp::internal::RefIdentView::Fvar { .. }
-            )
-        })
-        .cloned()
-        .fold(
-            lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
-            refs_mod::module_refs_add_ref,
-        )
-}
-
-/// spec 043 FR2: the `.ilean`'s declarations with those the spliced commands added (`later`), read
-/// from those commands' own environments, moved by the edit's lines.
-fn shift_decls(
-    decls: crate::server::server::references::Decls,
-    later: &std::collections::HashSet<String>,
-    shift: crate::reuse::shift::Shift,
-) -> crate::server::server::references::Decls {
-    use lean_types::lean::data::lsp::internal::DeclInfo;
-    use slean_rt::containers::TreeMapExt as _;
-    let entries = decls.foldl(Vec::new(), |mut v, k, x| {
-        if later.contains(k.as_str()) {
-            v.push((k.clone(), x.clone()));
-        }
-        v
-    });
-    entries
-        .into_iter()
-        .fold(decls, |m, (k, d): (LString, DeclInfo)| {
-            // (none is in the edited commands: their ranges in the environment were moved before)
-            let moved = shift.decl_info(&d).unwrap_or(d);
-            m.insert(crate::server::server::watchdog::cmp_str, k, moved)
-        })
-}
-
 /// `runFrontend`'s `setup stx`: the setup of the imports from `setup?` (its dynlibs loaded, its
 /// options over the command line's) or from the header itself.
 fn run_frontend_setup(
@@ -1080,7 +1011,7 @@ pub(crate) fn run_frontend_with_c(
                 run_frontend_unsafe_7();
             }
             // spec 043 FR1: the cut-off after the edit, with the recordings beside the snapshot.
-            crate::reuse::batch::arm(&snap, &input_text, ilean_file_name_q.get().is_some());
+            crate::reuse::batch::arm(&snap, &input_text);
             crate::reuse::batch::set_minimal_snapshots(
                 incr_save_file_name_q.get().is_none() && plain_minimal,
             );
@@ -1259,6 +1190,7 @@ pub(crate) fn run_frontend_with_c(
     let written = olean_file_name_q.get().map(|_| &env);
     let read = check_imports(&snap, &input_ctx, &setup_q, written)?;
     let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
+        use crate::server::server::references as refs_mod;
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
         // those of the commands a cut-off spliced hold the loaded text's positions, which the
         // edit moved (`crate::reuse::batch::ilean_shift`).
@@ -1274,28 +1206,28 @@ pub(crate) fn run_frontend_with_c(
                 .collect();
             (all, Vec::new())
         };
-        let references = match &shift {
-            Some(s) => find_module_refs_moved(
-                input_ctx.file_map().clone(),
-                trees,
-                crate::data::data::position::of_string(LString::new(&s.old_text)),
-                later_trees,
-                s.shift,
-            ),
-            None => crate::server::server::references::find_module_refs(
-                input_ctx.file_map().clone(),
-                &LArray::from_vec(trees),
-                false,
-                false,
-            ),
+        let text = input_ctx.file_map().clone();
+        let trees = LArray::from_vec(trees);
+        let refs = match &shift {
+            Some(s) => {
+                let below = refs_mod::moved::Below {
+                    text: crate::data::data::position::of_string(LString::new(&s.old_text)),
+                    trees: LArray::from_vec(later_trees),
+                    shift: s.shift,
+                    // (nothing is given back where a `variable` moved, or where variables have other numbers)
+                    stays: true,
+                    env: env.clone(),
+                    numbers: None,
+                };
+                refs_mod::moved::module_refs_with((text, trees), below, false).ok_or_else(|| {
+                    IoError::user_error(LString::new("a place below an edit isn't known"))
+                })?
+            }
+            None => refs_mod::module_refs_to_lsp_module_refs(refs_mod::find_module_refs(
+                text, &trees, false, false,
+            )),
         };
-        let refs = crate::server::server::references::module_refs_to_lsp_module_refs(
-            ::lean_obj::retype(references),
-        );
-        let decls = match &shift {
-            Some(s) => shift_decls(refs.snd().clone(), &s.decls, s.shift),
-            None => refs.snd().clone(),
-        };
+        let decls = refs.snd().clone();
         let ilean = lean_types::lean::server::references::Ilean::mk(
             // `Ilean.version`'s default (Lean/Server/References.lean).
             Nat::small(6),

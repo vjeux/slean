@@ -84,7 +84,7 @@ where
   | .cons _ _ s r, ts => s :: all r ts
 
 /-- These terms and all of their parts, and of what they come to: nothing if that's too many. -/
-partial def Known.named (tb : Tables) (Γ : Known) (ts : List S) : Option (Array S) := (go ts ({}, #[])).map (·.2)
+partial def Known.named (Γ : Known) (ts : List S) : Option (Array S) := (go ts ({}, #[])).map (·.2)
 where
   go : List S → Std.HashSet S × Array S → Option (Std.HashSet S × Array S)
   | [], r => some r

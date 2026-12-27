@@ -400,6 +400,18 @@ fn diff_builds(held: &slean_oracle::builds::Held) -> Result<(), String> {
     }
 }
 
+/// The variables that `--slean-env KEY=VALUE` asks for.
+fn slean_env(asked: &[String]) -> Result<Vec<(String, String)>, String> {
+    let one = |kv: &String| {
+        let (k, v) = kv.split_once('=')?;
+        Some((k.to_string(), v.to_string()))
+    };
+    asked
+        .iter()
+        .map(|kv| one(kv).ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE")))
+        .collect()
+}
+
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask oracle".to_string()).chain(args);
     let mut a = match OracleArgs::try_parse_from(argv) {
@@ -436,6 +448,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if a.corpus == "soundness-corpus" {
         return crate::soundness_corpus::run_corpus(
             a.slean.as_deref(),
+            slean_env(&a.slean_env)?,
             a.reference.as_deref(),
             a.allow_other_reference,
             a.jobs,
@@ -569,15 +582,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(s) = &a.slean {
         check_slean_version(s, expected_version)?;
     }
-    let env = a
-        .slean_env
-        .iter()
-        .map(|kv| {
-            kv.split_once('=')
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
+    let env = slean_env(&a.slean_env)?;
     // spec 040 FR126: it needs no stock Lean.
     if a.corpus == "ports" {
         let bin = match &a.slean {
@@ -589,8 +594,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         let ports = crate::lean_export::ported(&repo_root())?;
         let slean = Slean::with_env(&bin, env)?;
-        let mut opts = library_calls(&a, "Init,Std,Lean", ["hand Nat", "close Nat"], 100);
-        // (the list is that of all three)
+        let mut opts = library_calls(&a, "Init,Std,Lean,Lake", ["hand Nat", "close Nat"], 100);
+        // (the list is that of all four)
         opts.whole &= a.files.is_empty();
         println!(
             "{}",

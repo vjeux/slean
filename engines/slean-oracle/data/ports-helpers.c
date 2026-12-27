@@ -18,6 +18,9 @@ extern long write(int, void const *, size_t);
 extern int prctl(int, ...);
 extern int setrlimit(int, void const *);
 extern void _exit(int) __attribute__((noreturn));
+extern void * dlsym(void *, char const *);
+extern char * getenv(char const *);
+extern char * strstr(char const *, char const *);
 
 #define HERE __attribute__((visibility("default")))
 
@@ -170,6 +173,28 @@ HERE lean_object * calls_raw(lean_object * a) { return shown(a); }
 /* `Calls.leftOut`: what `raw` left out of objects since this was last asked. */
 HERE uint8_t calls_left_out(void) { int l = left_out; left_out = 0; return l; }
 
+/* `Calls.byName? symbol params bits`. (Where a function's parameters or its result aren't all objects that it owns, Lean has its boxed version's
+   name. A constant that isn't set is none.) */
+HERE lean_object * calls_by_name(lean_object * symbol, lean_object * params, lean_object * bits) {
+    void * p = dlsym(0, lean_string_cstr(symbol));
+    lean_object * o = 0;
+    if (!p) return lean_box(0);
+    if (lean_unbox(params)) o = lean_alloc_closure(p, lean_unbox(params), 0);
+    else switch (lean_unbox(bits)) {
+    case 8: o = lean_box(*(uint8_t *)p); break;
+    case 16: o = lean_box(*(uint16_t *)p); break;
+    case 32: o = lean_box(*(uint32_t *)p); break;
+    case 64: o = lean_box_uint64(*(uint64_t *)p); break;
+    case 65: o = lean_box_usize(*(size_t *)p); break;
+    case 66: o = lean_box_float(*(double *)p); break;
+    case 67: o = lean_box_float32(*(float *)p); break;
+    default: o = *(lean_object **)p; if (!o) return lean_box(0); lean_inc(o);
+    }
+    lean_object * some = lean_alloc_ctor(1, 1, 0);
+    lean_ctor_set(some, 0, o);
+    return some;
+}
+
 /* `Calls.rawSkip a`: `a` stays alive, and from now on it's shown by its number. */
 HERE lean_object * calls_raw_skip(lean_object * a) {
     if (n_known == 8 || lean_is_scalar(a)) return lean_mk_string("no");
@@ -186,8 +211,8 @@ enum { MOST = 512, KILL = 9, NOHANG = 1, WRITE = 1, CREATE = 0100, TRUNC = 01000
 
 /* A program: the name it is at and its call (twice the number, and one more when the function itself is asked, after Lean's code), from which
    call on it goes when it's made again, how often it ended there, when it last said
-   something and when it came to the name (in milliseconds), and how many names it has done. */
-typedef struct { volatile long name, call, from, ends, taken, since, begun; } worker;
+   something and when it came to the name (in milliseconds), how many names it has done, and whether it `left` by itself. */
+typedef struct { volatile long name, call, from, ends, taken, since, begun, left; } worker;
 typedef struct { volatile long next, limit; worker w[MOST]; } shared;
 
 static shared * S;
@@ -230,6 +255,7 @@ static long own_mb(int pid) {
 static int start(long k, char const * dir) {
     stopped[k] = 0;
     S->w[k].taken = 0;
+    S->w[k].left = 0;
     S->w[k].since = now();
     int p = fork();
     if (p < 0) _exit(3);
@@ -277,6 +303,9 @@ static void note(int fd, worker * w, char const * how, char const * dir, long k)
 /* `Calls.crowd jobs seconds megabytes ends dir`: returns in each of `jobs` programs, with its number. The first one stays here and ends when they
    have. A call may take `seconds`, a program `megabytes`; a function in which `ends` programs ended is given up. */
 HERE lean_object * calls_crowd(lean_object * jobs_, lean_object * seconds_, lean_object * megabytes_, lean_object * ends_, lean_object * dir_) {
+    /* (a function that elaborates a document's commands runs this file's own again, in one of the many: that would make as many again, all
+       writing into the files of the first) */
+    if (me >= 0) __builtin_trap();
     long jobs = lean_unbox(jobs_), limit = 1000 * lean_unbox(seconds_), room = lean_unbox(megabytes_), most = lean_unbox(ends_);
     char const * dir = lean_string_cstr(dir_);
     if (jobs > MOST) jobs = MOST;
@@ -296,8 +325,9 @@ HERE lean_object * calls_crowd(lean_object * jobs_, lean_object * seconds_, lean
             while (k < jobs && pids[k] != p) k++;
             if (k == jobs) continue;
             worker * w = &S->w[k];
-            if (st == 0) { pids[k] = 0; alive--; continue; }
-            if (st == RENEW << 8) w->name = -1;
+            /* (a function can end the process with any number) */
+            if (st == 0 && w->left) { pids[k] = 0; alive--; continue; }
+            if (st == RENEW << 8 && w->left) w->name = -1;
             else {
                 note(ended, w, stopped[k] == 1 ? "late" : stopped[k] == 2 ? "memory" : "ended", stopped[k] ? 0 : dir, k);
                 w->ends++;
@@ -324,6 +354,9 @@ HERE lean_object * calls_crowd(lean_object * jobs_, lean_object * seconds_, lean
     _exit(0);
 }
 
+/* Whether a planted function has broken something: the process ends at its next call, or behind its last one. */
+static int broken = 0, broken_behind = 0;
+
 /* `Calls.nextName size`: the name at which this program's forerunner ended, or the next of the list; `size` when there is none. A program that
    has done many leaves, and a new one, with as little memory as the first had, goes on. */
 HERE lean_object * calls_next(lean_object * size_) {
@@ -331,8 +364,9 @@ HERE lean_object * calls_next(lean_object * size_) {
     long size = lean_unbox(size_);
     w->since = now();
     w->call = -1;
+    if (broken_behind) __builtin_trap();
     if (w->name >= 0 && !w->taken) { w->taken++; return lean_box(w->name); }
-    if (w->taken++ > 150) _exit(RENEW);
+    if (w->taken++ > 150) { w->left = 1; _exit(RENEW); }
     w->from = 0;
     w->ends = 0;
     long n = __sync_fetch_and_add(&S->next, 1);
@@ -344,31 +378,103 @@ HERE lean_object * calls_next(lean_object * size_) {
 /* `Calls.fromCall`: the call to go on with. */
 HERE lean_object * calls_from(void) { return lean_box(me < 0 ? 0 : S->w[me].from); }
 
-/* `Calls.Planted.once n`: ends the process for 1, but only in the first run, where a call may take less than the ten seconds. */
+/* Whether this is the first run: of the many, where a call may take less than ten seconds, or of a program by itself, whose files calls/ports.rs names so. */
+static int first(void) {
+    if (me >= 0) return S->limit < 10000;
+    char const * calls = getenv("CALLS");
+    return calls && strstr(calls, "/first-");
+}
+
+static int is_one(lean_object * n) { return lean_is_scalar(n) && lean_unbox(n) == 1; }
+
+/* `Calls.Planted.once n`: ends the process for 1, but only in the first run. */
 HERE lean_object * calls_once(lean_object * n) {
-    if (me >= 0 && S->limit < 10000 && lean_is_scalar(n) && lean_unbox(n) == 1) __builtin_trap();
+    if (first() && is_one(n)) __builtin_trap();
+    lean_inc(n);
+    return n;
+}
+
+/* `Calls.Planted.astray n`: seven more than `n`, but only in the first run. */
+HERE lean_object * calls_astray(lean_object * n) { return lean_nat_add(n, lean_box(first() ? 7 : 0)); }
+
+static long at_call = -1;
+
+/* `Calls.Planted.turned n`: `n`, the next time one more, and then two more. */
+HERE lean_object * calls_turned(lean_object * n) {
+    static unsigned times = 0;
+    return lean_nat_add(n, lean_box(times++ % 3));
+}
+
+/* `Calls.Planted.endsBeside n`: two more than `n`; in the first run it ends the process when it's asked for 1 once more in the same call. */
+HERE lean_object * calls_ends_beside(lean_object * n) {
+    static long before = -1;
+    if (first() && is_one(n)) {
+        if (before == at_call) __builtin_trap();
+        before = at_call;
+    }
+    return lean_nat_add(n, lean_box(2));
+}
+
+/* `Calls.Planted.slow n`: `n`, but in the first run it doesn't come back for 1. */
+HERE lean_object * calls_slow(lean_object * n) {
+    while (first() && is_one(n)) usleep(100000);
     lean_inc(n);
     return n;
 }
 
 /* `Calls.Planted.breaks n`: the right answer, but for 1 the process ends when the next call begins, as after something was freed that was lent. */
-static int broken = 0;
 HERE lean_object * calls_breaks(lean_object * n) {
-    if (lean_is_scalar(n) && lean_unbox(n) == 1) broken = 1;
+    if (is_one(n)) broken = 1;
+    lean_inc(n);
+    return n;
+}
+
+/* `Calls.Planted.breaksBehind n`: the same, but the process ends when the next function is asked for. */
+HERE lean_object * calls_breaks_behind(lean_object * n) {
+    if (is_one(n)) broken_behind = 1;
     lean_inc(n);
     return n;
 }
 
 /* `Calls.atCall n`: a call begins (`n` as in `worker`). */
 HERE lean_object * calls_at(lean_object * n) {
-    if (me >= 0) { S->w[me].call = lean_unbox(n); S->w[me].since = now(); }
+    at_call = lean_unbox(n);
+    if (me >= 0) { S->w[me].call = at_call; S->w[me].since = now(); }
     if (broken) __builtin_trap();
     return lean_box(0);
 }
 
-/* `Calls.enough`: whether the calls of the name it is at have taken half a minute: the rest of them aren't made. (A hundred calls that are
-   each almost late would hold up the whole run.) */
-HERE uint8_t calls_enough(void) { return me >= 0 && now() - S->w[me].begun > 30000; }
+/* `Calls.enough byCode`: whether the calls of the name it is at have taken half a minute, or a minute in a program by itself: the rest of them aren't made. (A hundred calls that are
+   each almost late would hold up the whole run. A program by itself has one name, but for those that aren't asked beside Lean's code.) */
+HERE uint8_t calls_enough(uint8_t by_code) {
+    static long begun = 0;
+    if (me >= 0) return now() - S->w[me].begun > 30000;
+    if (!begun) begun = now();
+    return by_code && now() - begun > 60000;
+}
 
 /* `Calls.leaveNow`: a program that is one of many ends at once, without the end that it was made with. */
-HERE lean_object * calls_leave(void) { _exit(0); }
+HERE lean_object * calls_leave(void) { S->w[me].left = 1; _exit(0); }
+
+/* `Calls.Planted.byItself n`: whether this program is none of the many. */
+HERE uint8_t calls_by_itself(lean_object * n) { (void)n; return me < 0; }
+
+/* `Calls.Planted.tossed n`: `n`, and the next time one more. */
+HERE lean_object * calls_tossed(lean_object * n) {
+    static unsigned times = 0;
+    return lean_nat_add(n, lean_box(times++ % 2));
+}
+
+/* `Calls.Planted.hangs n`: `n`, but from the tenth call it never comes back. */
+HERE lean_object * calls_hangs(lean_object * n) {
+    while (at_call / 2 == 9) usleep(100000);
+    lean_inc(n);
+    return n;
+}
+
+/* `Calls.Planted.leaves n`: ends the process for 2, as if all was well. */
+HERE lean_object * calls_leaves(lean_object * n) {
+    if (lean_is_scalar(n) && lean_unbox(n) == 2) _exit(0);
+    lean_inc(n);
+    return n;
+}

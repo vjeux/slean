@@ -82,6 +82,16 @@ pub(crate) fn keep(left: Left) {
     ONE_ENDED.notify_one();
 }
 
+/// `what`, which holds objects of Lean's, is freed soon, by another thread: for one that has something to do that others may wait for. (Freeing
+/// a promise can run Lean code.)
+pub fn free_elsewhere(what: Arc<dyn Any + Send + Sync>) {
+    keep(Left {
+        id: None,
+        objects: Vec::new(),
+        locals: HashMap::from([(0, what)]),
+    });
+}
+
 /// spec 044 FR47: frees a session that ended when more than [`WAITING`] of them wait: whether it did. What a
 /// thread that ran a module does, bound to no session, while there are any, once the module's
 /// answer is given and before it runs another. One thread freed them all: a cold build of Mathlib on

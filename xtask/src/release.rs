@@ -978,7 +978,11 @@ fn build(args: &Args) -> Result<(), String> {
             ));
         }
         let rt = default_version.then_some(rt.as_path());
-        crate::shared_lib::replace_stock_libs(&stage, &shared, rt)?;
+        // (stripped as the programs are: a name in it is found by its table of dynamic symbols)
+        let stripped = out.join(crate::shared_lib::soname());
+        strip_binary(&shared, &stripped)?;
+        crate::shared_lib::replace_stock_libs(&stage, &stripped, rt)?;
+        std::fs::remove_file(&stripped).map_err(|e| format!("{}: {e}", stripped.display()))?;
     } else if platform == Platform::Windows && tag.lean == LEAN_VERSION {
         // spec 035 FR11: slean's static runtime, so that the Windows release links native executables
         // with no Visual Studio installation (LLVM-MinGW's `libntdll.a` and `libsynchronization.a`
@@ -1596,7 +1600,7 @@ fn build_for(
     Ok(of.join(profile).join(platform.program(package)))
 }
 
-/// slean's binary without its symbol table and debug information (813 → 562 MB for `lean`,
+/// slean's binary or library without its symbol table and debug information (813 → 562 MB for `lean`,
 /// Dec 12); the dynamic symbol table it resolves Lean's originals through stays.
 fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
     let platform = made_for();
@@ -3171,7 +3175,90 @@ fn smoke(
     a_missing_library_is_named(&lacking, |dir| started(&bin_tool("lake"), &["build"], dir))
         .map_err(|e| with_passed(&out, e))?;
     out.push("ok: a link that lacks OpenSSL's `SHA256` says how to ask for it".into());
+    let within = work.join("within");
+    a_c_program_has_a_lean_library(tc, &within, |program, args| started(program, args, &within))
+        .map_err(|e| with_passed(&out, e))?;
+    out.push("ok: a C program with a Lean library in it, linked against libleanshared by its names alone".into());
     Ok(out)
+}
+
+/// spec 035 FR50: a C program that a Lean library is linked into, by a C compiler that knows nothing of Lean and is told of the toolchain's shared
+/// libraries by `-l`, as Lean's own example `reverse-ffi` has it. The library uses functions and constants of `Init` and `Std` that slean itself
+/// needs nothing of, so the shared libraries alone have them. `started`: a program with its arguments, in `dir`.
+fn a_c_program_has_a_lean_library(
+    tc: &Path,
+    dir: &Path,
+    started: impl Fn(&Path, &[&str]) -> Command,
+) -> Result<(), String> {
+    const LIBRARY: &str = "import Std.Data.HashMap\n\n\
+        @[export smoke_sum] def smokeSum (n : UInt64) : UInt64 :=\n  \
+        let m : Std.HashMap Nat Nat := (Array.range n.toNat).foldl (fun m i => m.insert i (i * i)) {}\n  \
+        (m.fold (fun s _ v => s + v) 0).toUInt64\n";
+    // (the C library's headers aren't part of an archive for Windows)
+    const PROGRAM: &str = "#include <lean/lean.h>\n\
+        extern int printf(const char *, ...);\n\
+        extern uint64_t smoke_sum(uint64_t);\n\
+        extern void lean_initialize_runtime_module(void);\n\
+        extern lean_object *initialize_Within(uint8_t builtin);\n\
+        int main(void) {\n  lean_initialize_runtime_module();\n  lean_object *r = initialize_Within(1);\n  \
+        if (!lean_io_result_is_ok(r)) return 1;\n  \
+        printf(\"slean smoke within C: %d\\n\", (int)smoke_sum(10));\n  return 0;\n}\n";
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for (file, text) in [("Within.lean", LIBRARY), ("main.c", PROGRAM)] {
+        std::fs::write(dir.join(file), text).map_err(|e| format!("{file}: {e}"))?;
+    }
+    let exe = |name: &str| {
+        let name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+        tc.join("bin").join(name)
+    };
+    let at = |place: &str| tc.join(place).display().to_string();
+    let (root, lib) = (at(""), at("lib/lean"));
+    let (include, headers) = (format!("-I{}", at("include")), at("include/clang"));
+    let run_path = format!("-Wl,-rpath,{lib}");
+    let mut link = vec!["-o", "within", "main.c", "Within.c", &include, "-L", &lib];
+    link.extend(["-lInit_shared", "-lleanshared_2", "-lleanshared_1"]);
+    link.push("-lleanshared");
+    // (Windows has the compiler that the archive brings, with its headers, and finds a program's DLLs by `PATH`)
+    let cc = match cfg!(windows) {
+        true => {
+            link.extend(["--sysroot", &root, "-nostdinc", "-isystem", &headers]);
+            exe("clang")
+        }
+        false => {
+            link.push(&run_path);
+            PathBuf::from("cc")
+        }
+    };
+    let program = dir.join(format!("within{}", std::env::consts::EXE_SUFFIX));
+    let steps: [(&Path, &[&str]); 3] = [
+        (&exe("lean"), &["-c", "Within.c", "Within.lean"]),
+        (&cc, &link),
+        (&program, &[]),
+    ];
+    let mut said = String::new();
+    for (step, args) in steps {
+        let ended = started(step, args).output();
+        let ended = ended.map_err(|e| {
+            format!(
+                "smoke `a C program with a Lean library`, which needs a C compiler of the machine's, `cc`: {}: {e}",
+                step.display()
+            )
+        })?;
+        said = String::from_utf8_lossy(&[ended.stdout, ended.stderr].concat()).into_owned();
+        if !ended.status.success() {
+            return Err(format!(
+                "smoke `a C program with a Lean library`: {}: {}:\n{said}",
+                step.display(),
+                ended.status
+            ));
+        }
+    }
+    match said.contains("slean smoke within C: 285") {
+        true => Ok(()),
+        false => Err(format!(
+            "smoke `a C program with a Lean library`: it says\n{said}"
+        )),
+    }
 }
 
 /// spec 035 FR48: where `lake` links a program that calls a function of OpenSSL's, by this platform's own linker, the link fails, and slean says below

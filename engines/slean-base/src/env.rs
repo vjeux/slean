@@ -14,8 +14,8 @@
 //!   timeouts: [`TUNE_KEYS`]).
 //! - `SLEAN_DEBUG=<flag>[,…]` ([`debug`]): developers' checks and traces ([`DEBUG_FLAGS`]).
 //!
-//! The lists are read at each call, as the variables they replace were (tests set them in their
-//! own process); a caller on a hot path keeps the answer. What slean passes to its own processes is
+//! Each list is read once: it's the process's ([`Of::Process`]), and whoever asks may be passed at every step of every pass of every
+//! definition. (So a test that sets one does it before anything asks, in a process of its own.) What slean passes to its own processes is
 //! named `SLEAN_INTERNAL_*` ([`INTERNAL_VARS`]). `cargo xtask env-check` refuses an area, feature, key or flag that is
 //! not listed, and a `SLEAN_*` name in a string that is no variable of these.
 
@@ -185,7 +185,7 @@ vars! {
     SLEAN_INTERNAL_RUNS, Process, "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";
-    SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test of slean-base runs that is about what a process shares: the panic hook, the waiting threads (spec 003 FR9, spec 044 FR38).";
+    SLEAN_INTERNAL_TEST_ALONE, Process, "Marks the process of its own in which a test runs that is about what a process shares: the panic hook, the waiting threads, the task manager (spec 003 FR9, spec 044 FR38, spec 010 FR107).";
     SLEAN_INTERNAL_NATIVE_OBJECT_CHILD, Process, "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).";
     SLEAN_INTERNAL_MEMCHECK_CHILD, Process, "Marks the child processes of slean-rt-core's memory-check tests.";
     SLEAN_INTERNAL_TERM_TABLE_PROBE, Process, "Set by slean-term's chunk-table memory test for the child process it measures alone.";
@@ -293,6 +293,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "choices",
         "Each function slean-ir compiles in which it writes a choice without a branch, before and after, and copies of it with a fault planted there: whether a run with values made up does something else, what slean's check of choices says, and both functions in numbers for the proved check (spec 048 FR14, `cargo xtask oracle registers`).",
+    ),
+    e(
+        "known",
+        "Each function slean-ir compiles in which it leaves out a test of a number whose answer is known, before and after, with what is known at each block, and copies of all that with a fault planted: whether a run with numbers made up does something else, what slean's check says, and everything in numbers for the proved check (spec 048 FR20, `cargo xtask oracle registers`).",
     ),
     e(
         "places",
@@ -644,11 +648,38 @@ fn listed(list: &[Entry], name: &str) -> bool {
     list.iter().any(|x| x.name == name)
 }
 
-/// A comma-separated list variable, read now: its items, trimmed, empty ones left out.
-fn items(var: Var) -> Vec<String> {
-    parse_items(var.get())
+/// spec 007 FR13: one of the four lists, as the process has it, read once.
+struct List {
+    var: Var,
+    items: crate::sync::OnceLock<Vec<String>>,
 }
 
+static LOG: List = List::new(SLEAN_LOG);
+static OFF: List = List::new(SLEAN_OFF);
+static TUNE: List = List::new(SLEAN_TUNE);
+static DEBUG: List = List::new(SLEAN_DEBUG);
+
+impl List {
+    const fn new(var: Var) -> List {
+        List {
+            var,
+            items: crate::sync::OnceLock::new(),
+        }
+    }
+
+    /// Its items, trimmed, empty ones left out.
+    fn items(&self) -> &[String] {
+        if self.items.get().is_none() {
+            // (worked out before it's put there, so that nobody waits for it: to work it out takes memory, and whoever gives that asks here for
+            // numbers of its own)
+            let items = parse_items(self.var.get());
+            let _ = self.items.set(items);
+        }
+        self.items.get().expect("it was put there")
+    }
+}
+
+/// The items of a comma-separated list, trimmed, empty ones left out.
 fn parse_items(v: Option<OsString>) -> Vec<String> {
     v.map(|v| {
         v.to_string_lossy()
@@ -718,7 +749,7 @@ pub fn log(area: &str) -> Option<LogTarget> {
         listed(LOG_AREAS, area),
         "SLEAN_LOG area `{area}` is not listed"
     );
-    log_target(&items(SLEAN_LOG), area)
+    log_target(LOG.items(), area)
 }
 
 /// spec 007 FR4: writes one line to `$area`'s log ([`log`]) when it is on:
@@ -738,7 +769,7 @@ pub fn off(feature: &str) -> bool {
         listed(OFF_FEATURES, feature),
         "SLEAN_OFF feature `{feature}` is not listed"
     );
-    items(SLEAN_OFF).iter().any(|f| f == feature)
+    OFF.items().iter().any(|f| f == feature)
 }
 
 /// Whether a value of `SLEAN_OFF` names `feature` ([`off`] on a given value, for tests).
@@ -765,7 +796,7 @@ pub fn tune<T: std::str::FromStr>(key: &str) -> Option<T> {
         listed(TUNE_KEYS, key),
         "SLEAN_TUNE key `{key}` is not listed"
     );
-    tune_value(&items(SLEAN_TUNE), key)?.parse().ok()
+    tune_value(TUNE.items(), key)?.parse().ok()
 }
 
 /// [`tune`] on a given value of `SLEAN_TUNE` (another process's environment, or a test's).
@@ -803,7 +834,7 @@ pub fn debug(flag: &str) -> bool {
         listed(DEBUG_FLAGS, flag),
         "SLEAN_DEBUG flag `{flag}` is not listed"
     );
-    items(SLEAN_DEBUG).iter().any(|f| f == flag)
+    DEBUG.items().iter().any(|f| f == flag)
 }
 
 /// Whether what slean knows or answers a quicker way is found again, or looked at once more:

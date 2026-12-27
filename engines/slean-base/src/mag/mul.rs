@@ -50,20 +50,6 @@ pub(super) fn add_mul<const W: usize>(r: &mut [u64], a: &[u64], x: &[u64; W]) ->
     above
 }
 
-/// `r -= a·x`, for an `r` as long as `a`: what is to be taken from the limb above it.
-#[inline(always)]
-pub(super) fn sub_mul(r: &mut [u64], a: &[u64], x: u64) -> u64 {
-    let mut above = 0;
-    for (r, &a) in r.iter_mut().zip(a) {
-        let (low, high) = a.carrying_mul(x, 0);
-        let (rest, one) = r.overflowing_sub(low);
-        let two;
-        (*r, two) = rest.overflowing_sub(above);
-        above = high + u64::from(one) + u64::from(two);
-    }
-    above
-}
-
 /// `r = |a - b|` of the length of `r`, that of `a`, for a `b` no longer: whether `a` is below `b`.
 fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     let below = difference(r, a, b);
@@ -82,26 +68,21 @@ pub(super) fn of_one_length(r: &mut [u64], a: &[u64], b: &[u64]) {
     }
 }
 
-/// `r = a·b`, for `r` as long as both together, and `a` no shorter than `b`.
-#[inline(always)]
+/// `r = a·b`, for `r` as long as both together, and `a` no shorter than `b`: [`ROWS`] limbs of `b` at a time.
 fn school(r: &mut [u64], a: &[u64], b: &[u64]) {
-    let n = a.len();
-    r[..n].fill(0);
-    let mut r = r;
-    let (fours, rest) = b.as_chunks::<4>();
-    for x in fours {
-        let above = add_mul(&mut r[..n], a, x);
-        r[n..n + 4].copy_from_slice(&above);
-        r = &mut r[4..];
-    }
-    let (r, end) = r.split_at_mut(n);
-    match *rest {
-        [x] => end.copy_from_slice(&add_mul(r, a, &[x])),
-        [x, y] => end.copy_from_slice(&add_mul(r, a, &[x, y])),
-        [x, y, z] => end.copy_from_slice(&add_mul(r, a, &[x, y, z])),
-        _ => {}
+    let (first, more) = b.split_at(b.len().min(ROWS));
+    few::<false>(&mut r[..a.len() + first.len()], a, first);
+    for (i, b) in more.chunks(ROWS).enumerate() {
+        let r = &mut r[ROWS * (i + 1)..];
+        few::<true>(&mut r[..a.len() + b.len()], a, b);
     }
 }
+
+/// So many limbs of the shorter number make a row of [`by_hand`] at most.
+const ROWS: usize = 8;
+
+/// Below this many limbs nobody asks whether [`sparse`] is the faster way.
+const LONG: usize = 32;
 
 /// Whether [`sparse`] is the faster way: `a` is some times longer than a short `b`, and not one of eight
 /// of its limbs is another than 0.
@@ -190,6 +171,136 @@ pub(super) fn short_product(a: &[u64], b: &[u64]) -> Vec<u64> {
     r
 }
 
+/// `r = a·b`, or `r += a·b` for `MORE` where `r` has its limbs up to those that go above `b`'s, which are written: row after row, one for each limb of `b`, of a
+/// length that the compiler knows. So a row has no loop, and what goes from one limb to the next stays in the processor's flag: its products' low halves plus the
+/// high ones of those before them, and then the sum with the rows before.
+#[inline(always)]
+fn by_hand<const N: usize, const MORE: bool>(r: &mut [u64], a: &[u64; N], b: &[u64]) {
+    let (r, high) = r.split_at_mut(b.len());
+    // (what the rows so far have from the limb of the next one on)
+    let mut sum = [0; N];
+    for (r, &y) in r.iter_mut().zip(b) {
+        let products = a.map(|x| x.carrying_mul(y, 0));
+        let mut row = [0; N];
+        let mut above;
+        (row[0], above) = products[0].0.overflowing_add(if MORE { *r } else { 0 });
+        for i in 1..N {
+            (row[i], above) = products[i].0.carrying_add(products[i - 1].1, above);
+        }
+        let top = products[N - 1].1 + u64::from(above);
+        (*r, above) = row[0].overflowing_add(sum[0]);
+        for i in 1..N {
+            (sum[i - 1], above) = row[i].carrying_add(sum[i], above);
+        }
+        sum[N - 1] = top + u64::from(above);
+    }
+    for (r, x) in high.iter_mut().zip(sum) {
+        *r = x;
+    }
+}
+
+/// [`by_hand`] for a `b` of up to [`ROWS`] limbs, whose products with one limb of `a` are a row; false for others.
+#[inline(always)]
+fn few<const MORE: bool>(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
+    match b.len() {
+        1 => by_hand::<1, MORE>(r, b.first_chunk().unwrap(), a),
+        2 => match a.first_chunk::<2>() {
+            // (so often that the two rows get no loop either)
+            Some(a) if r.len() == 4 => by_hand::<2, MORE>(r, b.first_chunk().unwrap(), a),
+            _ => by_hand::<2, MORE>(r, b.first_chunk().unwrap(), a),
+        },
+        3 => by_hand::<3, MORE>(r, b.first_chunk().unwrap(), a),
+        4 => by_hand::<4, MORE>(r, b.first_chunk().unwrap(), a),
+        5 => by_hand::<5, MORE>(r, b.first_chunk().unwrap(), a),
+        6 => by_hand::<6, MORE>(r, b.first_chunk().unwrap(), a),
+        7 => by_hand::<7, MORE>(r, b.first_chunk().unwrap(), a),
+        8 => by_hand::<8, MORE>(r, b.first_chunk().unwrap(), a),
+        _ => return false,
+    }
+    true
+}
+
+/// `sum += x·y·β^0`, of the limbs that the rows before have there: `sum` has one limb more than `y`, 0 so far.
+#[inline(always)]
+fn add_row<const K: usize>(sum: &mut [u64], x: u64, y: &[u64; K]) {
+    let products = y.map(|y| x.carrying_mul(y, 0));
+    let mut row = [products[0].0; K];
+    let mut above = false;
+    for i in 1..K {
+        (row[i], above) = products[i].0.carrying_add(products[i - 1].1, above);
+    }
+    let top = products[K - 1].1 + u64::from(above);
+    above = false;
+    for i in 0..K {
+        (sum[i], above) = row[i].carrying_add(sum[i], above);
+    }
+    sum[K] = top + u64::from(above);
+}
+
+/// `r = a·a` in the way of [`by_hand`], for an `a` of `$n` limbs: the products of two different limbs once, in rows of `$k`, doubled, and each limb's
+/// square.
+macro_rules! square_by_hand {
+    ($($name:ident $n:literal: $($k:literal)*;)*) => {$(
+        #[inline(always)]
+        fn $name(r: &mut [u64; 2 * $n], a: &[u64; $n]) {
+            // (`cross[i]` is the limb `i + 1` of these products)
+            let mut cross = [0; 2 * $n];
+            let mut i = 0;
+            $(
+                add_row::<$k>(&mut cross[2 * i..], a[i], a[i + 1..].first_chunk().unwrap());
+                i += 1;
+            )*
+            let _ = i;
+            let (mut below, mut carry) = (0, false);
+            for i in 0..$n {
+                let (low, high) = a[i].carrying_mul(a[i], 0);
+                let (x, y) = (if i == 0 { 0 } else { cross[2 * i - 1] }, cross[2 * i]);
+                (r[2 * i], carry) = (x << 1 | below).carrying_add(low, carry);
+                (r[2 * i + 1], carry) = (y << 1 | x >> 63).carrying_add(high, carry);
+                below = y >> 63;
+            }
+        }
+    )*}
+}
+
+square_by_hand! {
+    square2 2: 1;
+    square3 3: 2 1;
+    square4 4: 3 2 1;
+    square5 5: 4 3 2 1;
+    square6 6: 5 4 3 2 1;
+    square7 7: 6 5 4 3 2 1;
+    square8 8: 7 6 5 4 3 2 1;
+    square9 9: 8 7 6 5 4 3 2 1;
+    square10 10: 9 8 7 6 5 4 3 2 1;
+    square11 11: 10 9 8 7 6 5 4 3 2 1;
+    square12 12: 11 10 9 8 7 6 5 4 3 2 1;
+}
+
+/// `$name(r, a)` for the length of `a`, or `$other`.
+macro_rules! by_length {
+    ($r:ident, $a:ident: $($n:literal $name:ident),*; $other:expr) => {
+        match $a.len() {
+            $($n => $name($r.first_chunk_mut().unwrap(), $a.first_chunk().unwrap()),)*
+            _ => return $other,
+        }
+    };
+}
+
+/// [`few`] for a square, up to twelve limbs.
+#[inline(always)]
+fn few_squared(r: &mut [u64], a: &[u64]) -> bool {
+    by_length!(r, a: 2 square2, 3 square3, 4 square4, 5 square5, 6 square6, 7 square7, 8 square8; some_squared(r, a));
+    true
+}
+
+/// [`few_squared`] for more than eight limbs (out of line: the shorter ones have a frame of their own), and one.
+#[inline(never)]
+fn some_squared(r: &mut [u64], a: &[u64]) -> bool {
+    by_length!(r, a: 9 square9, 10 square10, 11 square11, 12 square12; a.len() == 1 && few::<false>(r, a, a));
+    true
+}
+
 /// `r = a·b` for `r` as long as both together, and `a` no shorter than `b`.
 pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
     if b.len() >= NTT {
@@ -203,10 +314,17 @@ pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
 
 /// [`product_into`] without a transform.
 fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
-    if is_sparse(a, b) {
+    let square = core::ptr::eq(a, b);
+    if square && few_squared(r, a) {
+        return;
+    }
+    if a.len() >= LONG && is_sparse(a, b) {
         return sparse(r, a, b);
     }
-    if b.len() < KARATSUBA && !core::ptr::eq(a, b) {
+    if few::<false>(r, a, b) {
+        return;
+    }
+    if b.len() < KARATSUBA && !square {
         return school(r, a, b);
     }
     let mut t = vec![0; scratch(a.len().min(2 * b.len()))];

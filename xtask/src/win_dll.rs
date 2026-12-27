@@ -353,25 +353,18 @@ fn run(cc: &str, args: &[String], what: &str, rsp: &Path) -> Result<(), String> 
     }
 }
 
-/// The DLLs ([`MAIN_DLL`] and [`THIN_DLLS`]) and their import libraries, written to `dir` (the main
-/// DLL as `main_out`), from
-/// the binary's link `args` (expanded) run by the C compiler driver `cc`, the binary it wrote
-/// (`exe`, whose symbol table tells data from functions) and the symbol table's names in order
-/// (`table`, the file `build_win_symtab` writes).
-pub fn link_set(
+/// The set ([`link_set`]) of the binary's link `args` (expanded), which has written `exe`: that one's symbol table tells data from functions.
+/// The link is kept, to be done again ([`crate::whole_library`]).
+pub fn link_first(
     cc: &str,
     args: &[String],
     exe: &Path,
     table: &Path,
     main_out: &Path,
 ) -> Result<(), String> {
-    let dir = main_out
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let text = std::fs::read_to_string(table).map_err(|e| format!("{}: {e}", table.display()))?;
-    let names: Vec<String> = text.lines().map(str::to_string).collect();
-    let wanted: BTreeSet<String> = names.iter().filter(|n| exportable(n)).cloned().collect();
+    let wanted: BTreeSet<String> = (names_of(table)?.into_iter())
+        .filter(|n| exportable(n))
+        .collect();
     let (data, missing) = image_data_symbols(exe, &wanted)?;
     if !missing.is_empty() {
         let first: Vec<&String> = missing.iter().take(5).collect();
@@ -382,7 +375,30 @@ pub fn link_set(
             missing.len()
         ));
     }
-    let plan = plan(&names, &data)?;
+    link_set(cc, args, table, &data, main_out)?;
+    crate::whole_library::keep(cc, args, main_out, exe, Some(&data))
+}
+
+/// The names of the symbol table `table`, in order.
+fn names_of(table: &Path) -> Result<Vec<String>, String> {
+    let text = std::fs::read_to_string(table).map_err(|e| format!("{}: {e}", table.display()))?;
+    Ok(text.lines().map(str::to_string).collect())
+}
+
+/// The five DLLs and their import libraries, written beside the main DLL, `main_out`, by the C compiler driver `cc`: from the binary's link
+/// `args`, the symbol table's names in order (`table`, the file `build_win_symtab` writes), and those of them that are data.
+pub fn link_set(
+    cc: &str,
+    args: &[String],
+    table: &Path,
+    data: &BTreeSet<String>,
+    main_out: &Path,
+) -> Result<(), String> {
+    let dir = main_out
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let plan = plan(&names_of(table)?, data)?;
     let tmp = |p: &Path| {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
         p.with_file_name(format!(

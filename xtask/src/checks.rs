@@ -157,6 +157,37 @@ pub(crate) const TABLE: Table = &[
         "oracle edits --strict --no-latest --slean {lean}",
         Full(Lean, 5, Cycle),
     ),
+    // A constant's types and values made when somebody reads them, as on most users' disks, and at the import, as in containers (spec 017 FR83).
+    // The other checks go by the disk that they run on, so each way is asked for here by its name, and `terms-check` asks which one slean takes
+    // by itself. (Dec 26: all checks of 1.23.0 had run in containers, until somebody looked at which way it was.)
+    (
+        "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario --slean-env SLEAN_DEBUG=terms-late",
+        Full(Lean, 3, Cycle),
+    ),
+    (
+        "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
+        Full(Lean, 4, Cycle),
+    ),
+    (
+        "oracle soundness-corpus --filter tests/soundness/lean/ --slean-env SLEAN_DEBUG=terms-late",
+        Full(Lean, 1, Cycle),
+    ),
+    (
+        "oracle edits --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
+        Full(Lean, 5, Cycle),
+    ),
+    (
+        "oracle mathlib-modules --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
+        Full(Lean, 6, Release),
+    ),
+    (
+        "oracle slean-tests --strict --no-latest --slean {lean} --exclude .scenario --slean-env SLEAN_DEBUG=terms-now",
+        Full(Lean, 3, Release),
+    ),
+    (
+        "oracle soundness-corpus --filter tests/soundness/lean/ --slean-env SLEAN_DEBUG=terms-now",
+        Full(Lean, 1, Release),
+    ),
     // Lean's tests for compiled code, all of it compiled at its first run.
     (
         "oracle lean-tests --strict --no-latest --slean {lean} --filter tests/compile \
@@ -206,6 +237,11 @@ pub(crate) const TABLE: Table = &[
     (
         "corpus run --tier release --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
         Full(Lean, 60, Release),
+    ),
+    // The files of large projects on which stock Lean comes near a limit, or that slean once refused. (They lie beside the release tier's.)
+    (
+        "oracle hard-files --strict --no-latest --slean {lean}",
+        Full(Lean, 10, Release),
     ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
@@ -329,6 +365,7 @@ pub(crate) const TABLE: Table = &[
         "new-toolchain-check --toolchain {toolchain}",
         Full(Lake, 1, Cycle),
     ),
+    ("terms-check --toolchain {toolchain}", Full(Lake, 1, Cycle)),
     (
         "stale-native-check --toolchain {toolchain}",
         Full(Lake, 2, Cycle),
@@ -401,6 +438,11 @@ pub(crate) const TABLE: Table = &[
     (
         "oracle growth --strict --no-latest --jobs 12 --slean {lean}",
         Full(Alone, 6, Cycle),
+    ),
+    // (by the clock, on all processors)
+    (
+        "small-modules-over-mathlib --toolchain {toolchain}",
+        Full(Alone, 2, Cycle),
     ),
     ("perf --costs --slean {lean}", Full(Alone, 4, Cycle)),
     (
@@ -491,6 +533,7 @@ pub(crate) const TABLE: Table = &[
     ("lean-src", Tool),
     ("lowering-diff", Tool),
     ("lsp-open", Tool),
+    ("lsp-wait", Tool),
     ("merge-lines", Tool),
     ("module-ab", Tool),
     ("pack-convert", Tool),
@@ -943,6 +986,11 @@ pub(crate) fn found_in(record: &[u8], by: &str) -> Vec<(String, Said)> {
     found.map(said).collect()
 }
 
+/// Whether `found` is right, and so nothing has to run: of the numbers `asked`, where some were given.
+fn answers(found: &Found, asked: Option<u64>) -> bool {
+    found.right && asked.is_none_or(|n| found.seed == Some(n))
+}
+
 /// The checks that `flags` name one by one (`--row`), each with its random numbers if they're given (`--seed`, after it).
 fn named(
     flags: &[(String, Option<String>)],
@@ -974,7 +1022,30 @@ fn named(
             _ => {}
         }
     }
+    let takes_one = |(_, row, ..): &&(Lane, String, u64, Option<u64>)| row.contains("{seed}");
+    let has_one = |(.., seed): &(Lane, String, u64, Option<u64>)| seed.is_some();
+    if let Some((_, row, ..)) = named.iter().filter(takes_one).find(|r| !has_one(r))
+        && named.iter().any(has_one)
+    {
+        return Err(format!(
+            "full-check: {row} takes a --seed, too, and has none: the numbers are those of the --row before them alone"
+        ));
+    }
     Ok(named)
+}
+
+/// What `full-check` reads in `args`: which checks it's asked for, and with which random numbers.
+#[cfg(test)]
+pub(crate) fn read_rows(args: &[String]) -> Result<Vec<(String, Option<u64>)>, String> {
+    let args = crate::util::Args::parse(args.iter().cloned(), &["row", "seed"])?;
+    let named = named(&args.flags)?.into_iter();
+    Ok(named.map(|(_, row, _, seed)| (row, seed)).collect())
+}
+
+/// Random numbers that no run had: more than a second apart from the next run's, since `kernel-fuzz` takes the 4,000 after them, too.
+pub(crate) fn new_numbers() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(1, |n| u64::try_from(n.as_micros()).unwrap_or(1))
 }
 
 /// `row` without its question of how many instructions its items took.
@@ -1543,7 +1614,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 38] = [
+const HOLD: [(&str, u64); 41] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1565,10 +1636,16 @@ const HOLD: [(&str, u64); 38] = [
         "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
     ),
+    (
+        "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=terms-late",
+        48,
+    ),
     ("oracle lean-tests --strict --costs", 48),
     ("oracle lean-tests", 8),
     ("oracle mathlib-modules", 42),
     ("oracle heartbeats", 42),
+    // (one alone takes 9 with stock Lean)
+    ("oracle hard-files", 60),
     ("oracle depths", 36),
     ("oracle options", 60),
     ("oracle edits", 20),
@@ -1581,6 +1658,7 @@ const HOLD: [(&str, u64); 38] = [
     ("oracle lean-bench", 24),
     ("corpus run", 150),
     ("mathlib-edit-check", 48),
+    ("small-modules-over-mathlib", 48),
     ("crate-tests", 72),
     ("lake-slean-check", 62),
     ("compiler-diff", 26),
@@ -1646,11 +1724,13 @@ const WITHOUT: [&str; 18] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 11] = [
+const AS_RELEASED: [&str; 13] = [
+    "small-modules-over-mathlib",
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
     "oracle growth",
+    "oracle hard-files",
     "compiler-diff",
     "determinism",
     "own-files-check",
@@ -1858,14 +1938,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let files = (!without).then(|| crate::tcb::Files::of(&toolchain));
     forget_earlier_slean(Cache::dir)?;
     let work = crate::oracle::work_dir(None);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let places = Places {
         toolchain,
         stock: crate::util::lean_sysroot()?.into(),
         lean4: root.join("target/lean4"),
         repl: work.join("src").join("repl"),
-        // (more than a second apart from the next run's: `kernel-fuzz` takes the 4,000 after it, too)
-        seed: now.map_or(1, |n| u64::try_from(n.as_micros()).unwrap_or(1)),
+        seed: new_numbers(),
         seeds: named
             .iter()
             .filter_map(|(_, row, _, seed)| Some((row.clone(), (*seed)?)))
@@ -1873,6 +1951,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let record = Mutex::new(record);
     let was = |row: &str| record.lock().unwrap().found.get(row).cloned();
+    let answers = |row: &str, f: &Found| answers(f, places.seeds.get(row).copied());
     let tell = |row: &str, found: Found| -> Result<(), String> {
         if let Some(Err(changed)) = files.as_ref().map(crate::tcb::Files::are_the_same) {
             return Err(format!(
@@ -1906,7 +1985,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 s.spawn(move || {
                     for row in rows {
                         let before = was(row.0);
-                        if !before.as_ref().is_some_and(|f| f.right) {
+                        if !before.as_ref().is_some_and(|f| answers(row.0, f)) {
                             let before = before.as_ref();
                             tell(row.0, check(root, places, row, before, cpus, logs))?;
                         }
@@ -1924,7 +2003,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for lane in [Lean, Lake, Code, Alone] {
             for row in of(lane) {
                 let before = was(row.0);
-                if before.as_ref().is_some_and(|f| f.right) {
+                if before.as_ref().is_some_and(|f| answers(row.0, f)) {
                     continue;
                 }
                 let mut found = check(&root, &places, row, before.as_ref(), None, &logs);
@@ -2113,6 +2192,16 @@ mod tests {
                 .contains("no line of the table: lint")
         );
         assert!(ask("--row|lints|--seed|3").unwrap_err().contains("--seed"));
+        // (Dec 26: `--row A --row B --seed N` had asked A with a number of its own, and "right" was told of N.)
+        let other = "oracle options --slean {lean} --seed {seed}";
+        let one_of_two = ask(&format!("--row|{other}|--row|{fuzz}|--seed|17"));
+        assert!(one_of_two.unwrap_err().contains(other));
+        let both = format!("--row|{other}|--seed|17|--row|{fuzz}|--seed|17");
+        assert_eq!(ask(&both).unwrap().len(), 2);
+        assert_eq!(
+            ask(&format!("--row|{other}|--row|{fuzz}")).unwrap().len(),
+            2
+        );
         assert!(ask("--seed|3").is_err());
         assert_eq!(ask("--again").unwrap(), vec![]);
     }
