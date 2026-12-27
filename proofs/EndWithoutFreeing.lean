@@ -21,12 +21,12 @@ which another one's end gives it.
 
 | here | in the code | as read |
 |---|---|---|
-| `takes`, `ends`, `leaves`: what a worker that asks is told | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `1c9dcdab` |
-| `takes`, `leaves`: one that sleeps gets something to run or is let go | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `be3595f2` |
+| `takes`, `ends`, `leaves`: what a worker that asks is told | `engines/slean-rt-core/src/task.rs` `TaskManager::settle` | `25b11f6f` |
+| `takes`, `leaves`: one that sleeps gets something to run or is let go | `engines/slean-rt-core/src/task.rs` `TaskManager::gives_out` | `70d7d20e` |
 | `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::lets_go` | `78d15c5b` |
 | a worker asks until it's told to end, and takes nothing after that | `engines/slean-rt-core/src/task.rs` `TaskManager::worker_main` | `66ab021d` |
 | no worker starts once the end has begun | `engines/slean-rt-core/src/task.rs` `TaskManager::spawn_worker` | `6f1b5280` |
-| the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `95c942df` |
+| the end goes by `past` | `engines/slean-rt-core/src/task.rs` `TaskManager::shutdown` | `b661b57c` |
 | the same, `spawned` being `looks + works` | `ports/slean-lake/src/build/lake_workers.rs` `worker_loop` | `a5860985` |
 | `Over`: the end goes by it | `ports/slean-lake/src/build/lake_workers.rs` `wait_for_modules` | `2ed7dda2` |
 -/

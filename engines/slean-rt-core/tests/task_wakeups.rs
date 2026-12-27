@@ -51,6 +51,12 @@ fn map(f: extern "C" fn(Object) -> Object, t: Task, sync: bool) -> Task {
     }
 }
 
+/// The task `f` of its own.
+fn spawn(f: extern "C" fn(Object) -> Object) -> Task {
+    // SAFETY: a fresh closure of arity 1.
+    unsafe { lean_task_spawn_core(lean_alloc_closure(f as *mut c_void, 1, 0), 0, false) }
+}
+
 /// A promise, and the task that has `some` of its value.
 fn promise() -> (Object, Task) {
     // SAFETY: a fresh promise, lent for its task.
@@ -117,7 +123,18 @@ fn a_worker_that_leaves_something_in_the_queue_wakes_the_next() {
         RUN.fetch_add(1, Ordering::AcqRel);
         lean_box(usize::from(until(|| RUN.load(Ordering::Acquire) == SEATS)))
     }
+    extern "C" fn waits(_: Object) -> Object {
+        THERE.fetch_add(1, Ordering::AcqRel);
+        lean_box(usize::from(until(|| {
+            THERE.load(Ordering::Acquire) == SEATS
+        })))
+    }
+    static THERE: AtomicUsize = AtomicUsize::new(0);
     let _alone = alone();
+    // (as many workers as there are seats have been made by then: an end that sets several tasks free makes one at most, spec 010 FR110)
+    let there: Vec<Task> = (0..SEATS).map(|_| spawn(waits)).collect();
+    let there: Vec<usize> = there.into_iter().map(number).collect();
+    assert_eq!(there, [1; SEATS]);
     let (p, t) = promise();
     let first = map(ends, t, false);
     // SAFETY: the task is used once for each seat.
