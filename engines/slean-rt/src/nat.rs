@@ -12,9 +12,9 @@ use lean_types::OptionApi as _;
 use lean_types::init::data::string::defs::Slice;
 use slean_base::mag::{
     add_mag_into, and_mag_into, apart, bit_length, cmp_mag, div_mag_into, div_room,
-    divrem_mag_into, exact_mag_into, gcd_limb, gcd_mag, gcd_wide, in_room, log2_exact,
-    low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_room, rem_mag_into, shl_mag_into,
-    shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal,
+    divrem_mag_into, exact_mag_into, gcd_limb, gcd_mag_into, gcd_room, gcd_wide, in_room,
+    log2_exact, low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_room, rem_mag_into,
+    shl_mag_into, shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal,
     try_sub_mag_into, wide_mag, xor_mag_into,
 };
 use slean_base::number::{Integer, Natural};
@@ -585,12 +585,13 @@ pub fn gcd(a: &Nat, b: &Nat) -> Nat {
 /// [`gcd`] where one of the numbers is an object. (Out of line, so that two small ones have no frame of its size on the stack.)
 #[inline(never)]
 fn gcd_of_long(a: &Nat, b: &Nat) -> Nat {
-    let (x, y) = (mag(a), mag(b));
-    if let Some(g) = gcd_wide(&x, &y) {
+    let (mut v, mut w) = ([0], [0]);
+    let (x, y) = (number(a, &mut v).limbs, number(b, &mut w).limbs);
+    if let Some(g) = gcd_wide(x, y) {
         // (two words at most: no room of its own)
         return Nat::from_limbs(&digits(g));
     }
-    of(&gcd_mag(&x, &y))
+    Nat::written(gcd_room(x, y), |o| gcd_mag_into(x, y, o))
 }
 
 /// `Nat.log2 a` (`lean_nat_log2`).

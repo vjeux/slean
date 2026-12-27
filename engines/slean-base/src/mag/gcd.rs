@@ -5,8 +5,10 @@
 //! - the twos are taken out of both first; two words of 64 bits or of 128 take differences and shifts
 //!   ([`gcd_limb`], where one is much smaller a division before that, and [`gcd_words`]), and a second
 //!   number of one limb one pass over the first before that ([`gcd_by_limb`]);
-//! - two numbers of up to [`Limits::half_gcd`] limbs take Lehmer's algorithm, quadratic, about 64
-//!   bits of both a step ([`lehmer_simulate`]), which `proofs/big-numbers` proves (`Lehmer.lean`);
+//! - two numbers of up to [`Limits::half_gcd`] limbs take Lehmer's algorithm as GMP's manual has it,
+//!   quadratic: a half-gcd of the top two limbs of both, on a limb and a half in its second half
+//!   ([`lehmer_simulate`]), gives a matrix of single limbs that takes about 61 bits off both, applied
+//!   to both in one pass ([`apply_into`]); `proofs/big-numbers` proves it (`Lehmer.lean`);
 //! - longer ones are first brought down by half-gcds ([`half_gcd`]) over [`mul_mag`]: Schönhage's
 //!   algorithm (N. Möller, "On Schönhage's algorithm and subquadratic integer GCD computation",
 //!   Mathematics of Computation 77, 2008).
@@ -16,13 +18,14 @@
 //! or a half-gcd's [`Cofactors`], each a product of division steps and exchanges. Such a matrix has an
 //! integer inverse, so the common divisors of `m·(x, y)` are those of `(x, y)`. The quotients are
 //! worked out from the top limbs alone; a wrong one would leave the numbers longer than they need
-//! be, never change their `gcd`. And each round of [`gcd_mag`] ends with a division step, so `y`
-//! shrinks in each. A half-gcd's matrix and numbers are besides checked modulo a prime of 61 bits
+//! be, or one below 0, which is seen and not taken: never change their `gcd`. And each round of
+//! [`gcd_by`] makes both numbers smaller, or is a division step, so `y` shrinks in each. A half-gcd's matrix and numbers are besides checked modulo a prime of 61 bits
 //! ([`Cofactors::take`]), and thrown away if they don't agree.
 
 use super::div::exact_rem_limb;
 use super::{
-    add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, shl_mag, shr_mag, sub_mag, trim, twos,
+    add_mag, cmp_mag, divrem_mag, in_room, mul_mag, norm, rem_limb, rem_mag_into, shl_mag_into,
+    shr_mag_into, sub_mag, trim, twos,
 };
 use core::cmp::Ordering as Ord;
 
@@ -41,23 +44,37 @@ const LIMITS: Limits = Limits {
     base: 600,
 };
 
-/// `gcd a b` of magnitudes. The twos are taken out first, as GMP does: of a number and a power of two, as the parts of a dyadic fraction are, nothing
-/// is left to do then.
-pub fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
-    if let Some(g) = gcd_wide(a, b) {
-        return of_wide(g);
-    }
+/// `gcd a b` of magnitudes into `out` (at least [`gcd_room`] limbs, all 0): the result's length. The twos are taken out first, as GMP does: of a
+/// number and a power of two, as the parts of a dyadic fraction are, nothing is left to do then. The odd parts, and the two numbers that each of
+/// Lehmer's steps makes of them, lie in one room, on the stack for numbers of up to 31 limbs.
+pub fn gcd_mag_into(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
-    match b {
-        [] => a.to_vec(),
-        _ => {
-            let (i, j) = (twos(a), twos(b));
-            let odd = gcd_by(shr_mag(a, i), shr_mag(b, j), LIMITS);
-            match i.min(j) {
-                0 => odd,
-                k => shl_mag(&odd, k),
-            }
-        }
+    // (of a number and 0, or two equal ones: the number)
+    if b.is_empty() || a == b {
+        out[..a.len()].copy_from_slice(a);
+        return a.len();
+    }
+    if let Some(g) = gcd_wide(a, b) {
+        return wide_into(g, out);
+    }
+    let (i, j) = (twos(a), twos(b));
+    let n = a.len() + 1;
+    in_room(4 * n, |room| {
+        let (x, room) = room.split_at_mut(n);
+        let (y, room) = room.split_at_mut(n);
+        let (u, v) = room.split_at_mut(n);
+        let (lx, ly) = (shr_mag_into(a, i, x), shr_mag_into(b, j, y));
+        let odd = gcd_by(Four { x, lx, y, ly, u, v }, LIMITS);
+        // (`odd·2^min(i, j)` divides both: its limbs, and those of the shift, are in `out`)
+        shl_mag_into(odd, i.min(j), out)
+    })
+}
+
+/// The most limbs that `gcd a b` can have: those of the shorter one, or of the other where one is 0.
+pub fn gcd_room(a: &[u64], b: &[u64]) -> usize {
+    match a.is_empty() || b.is_empty() {
+        true => a.len().max(b.len()),
+        false => a.len().min(b.len()),
     }
 }
 
@@ -85,15 +102,66 @@ fn gcd_by_limb(a: &[u64], d: u64) -> u64 {
     gcd_limb(odd, rest) << (d | a[0]).trailing_zeros()
 }
 
-/// `gcd a b` of two numbers that aren't 0.
-fn gcd_by(a: Vec<u64>, b: Vec<u64>, limits: Limits) -> Vec<u64> {
-    // invariant: x >= y
-    let (mut x, mut y) = match cmp_mag(&a, &b) {
-        Ord::Less => (b, a),
-        _ => (a, b),
+/// Two numbers, `x[..lx] >= y[..ly]`, and two rooms `u` and `v` as long as theirs, into which a step writes the next two, which take their places
+/// then: all four are parts of one room.
+struct Four<'a> {
+    x: &'a mut [u64],
+    lx: usize,
+    y: &'a mut [u64],
+    ly: usize,
+    u: &'a mut [u64],
+    v: &'a mut [u64],
+}
+
+impl Four<'_> {
+    /// `(x, y) ↦ (y, x % y)`, for a `y` above 0.
+    fn divide(&mut self) {
+        let u = &mut self.u[..self.ly];
+        u.fill(0);
+        let r = rem_mag_into(&self.x[..self.lx], &self.y[..self.ly], u);
+        core::mem::swap(&mut self.x, &mut self.y);
+        core::mem::swap(&mut self.y, &mut self.u);
+        (self.lx, self.ly) = (self.ly, r);
+    }
+}
+
+/// `gcd x y` of two numbers that aren't 0, in their room: the larger one first; half-gcds while the smaller has [`Limits::half_gcd`] limbs or more;
+/// Lehmer's steps while the larger has three limbs or more and the smaller two (a division where they give none); and what's left. Where the gcd
+/// lies in the room.
+fn gcd_by<'a>(mut f: Four<'a>, limits: Limits) -> &'a [u64] {
+    if cmp_mag(&f.x[..f.lx], &f.y[..f.ly]) == Ord::Less {
+        core::mem::swap(&mut f.x, &mut f.y);
+        core::mem::swap(&mut f.lx, &mut f.ly);
+    }
+    if f.ly >= limits.half_gcd {
+        let (x, y) = half_gcds(f.x[..f.lx].to_vec(), f.y[..f.ly].to_vec(), limits);
+        f.x[..x.len()].copy_from_slice(&x);
+        f.y[..y.len()].copy_from_slice(&y);
+        (f.lx, f.ly) = (x.len(), y.len());
+    }
+    while f.lx > 2 && f.ly > 1 {
+        if lehmer_step(&mut f).is_none() {
+            f.divide();
+        }
+    }
+    let Four {
+        x, lx, y, ly, u, ..
+    } = f;
+    let (x, y): (&'a [u64], &'a [u64]) = (&x[..lx], &y[..ly]);
+    let k = match (x, y) {
+        (_, []) => return x,
+        (x, &[d]) => wide_into(gcd_by_limb(x, d).into(), u),
+        (&[x0, x1], &[y0, y1]) => wide_into(gcd_words(wide(x0, x1), wide(y0, y1)), u),
+        _ => unreachable!("the larger one has two limbs at most, or the smaller one has one"),
     };
+    let u: &'a [u64] = u;
+    &u[..k]
+}
+
+/// [`gcd_by`]'s rounds of half-gcds, while the smaller of `x >= y` has [`Limits::half_gcd`] limbs or more: a half-gcd of the top third takes both down
+/// by a sixth, and a division follows.
+fn half_gcds(mut x: Vec<u64>, mut y: Vec<u64>, limits: Limits) -> (Vec<u64>, Vec<u64>) {
     while y.len() >= limits.half_gcd {
-        // a half-gcd of the top third takes both down by a sixth
         let k = x.len() / 3 * 2;
         if y.len() > k + (x.len() - k) / 2 + 1 {
             let (_, nx, ny) = reduce_by_top(&x, &y, k, limits.base);
@@ -104,29 +172,20 @@ fn gcd_by(a: Vec<u64>, b: Vec<u64>, limits: Limits) -> Vec<u64> {
             x = core::mem::replace(&mut y, r);
         }
     }
-    let mut next = (Vec::new(), Vec::new());
-    while x.len() > 2 && y.len() > 1 {
-        if lehmer_step(&mut x, &mut y, &mut next).is_none() {
-            let r = divrem_mag(&x, &y).1;
-            x = core::mem::replace(&mut y, r);
-        }
-    }
-    match (&x[..], &y[..]) {
-        (_, []) => x,
-        (x, &[d]) => vec![gcd_by_limb(x, d)],
-        (&[x0, x1], &[y0, y1]) => of_wide(gcd_words(wide(x0, x1), wide(y0, y1))),
-        _ => unreachable!("the larger one has two limbs at most, or the smaller one has one"),
-    }
+    (x, y)
 }
 
 pub(super) fn wide(low: u64, high: u64) -> u128 {
     u128::from(low) | u128::from(high) << 64
 }
 
-fn of_wide(n: u128) -> Vec<u64> {
-    let mut a = vec![n as u64, (n >> 64) as u64];
-    trim(&mut a);
-    a
+/// `n` into `out`, which has room for its limbs: how many it has.
+fn wide_into(n: u128, out: &mut [u64]) -> usize {
+    let k = 2 - usize::from(n >> 64 == 0) - usize::from(n == 0);
+    for (i, o) in out[..k].iter_mut().enumerate() {
+        *o = (n >> (64 * i)) as u64;
+    }
+    k
 }
 
 /// `gcd u v` of two words together, by differences and shifts, without a division (J. Stein's algorithm; "Binary GCD" in GMP's manual).
@@ -190,68 +249,53 @@ pub fn gcd_limb(u: u64, v: u64) -> u64 {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lehmer's algorithm (Knuth, TAOCP vol. 2, 4.5.2, Algorithm L; HAC 14.57).
+// Lehmer's algorithm, as GMP's manual has it ("Lehmer's algorithm"): a half-gcd of the top two limbs of both numbers, on two limbs while
+// they're a limb and a half or more and on the top limb of what's left after that, gives a matrix of single limbs (Jebelean, "A Double-Digit
+// Lehmer-Euclid Algorithm", 1993; the relaxed stopping condition of Möller's half-gcd), which is applied to both numbers in one pass.
 
-/// The word cosequences of a run of Lehmer's steps, of determinant ±1: with `even`,
-/// `x' = u0·x - v0·y` and `y' = v1·y - u1·x`; else the opposite signs.
+/// The cosequences of a run of Euclid's steps, of determinant ±1, each below 2^63: with `even`, `x' = ua·x - va·y` and `y' = vb·y - ub·x`;
+/// else the opposite signs.
 #[derive(Clone, Copy)]
 struct Lehmer {
-    u0: u64,
-    u1: u64,
-    v0: u64,
-    v1: u64,
+    ua: u64,
+    ub: u64,
+    va: u64,
+    vb: u64,
     even: bool,
 }
 
-/// The run of steps the top words of `x` and `y` (`x >= y`, two limbs or more) are sure of, made
-/// on the full numbers as two linear combinations, one pass each into the buffers `next`, which
-/// become `x` and `y`. `None`, and both as they were, when the top words are sure of none: the
-/// caller divides.
-fn lehmer_step(
-    x: &mut Vec<u64>,
-    y: &mut Vec<u64>,
-    next: &mut (Vec<u64>, Vec<u64>),
-) -> Option<Lehmer> {
-    let (u0, u1, v0, v1, even) = lehmer_simulate(x, y);
-    if v0 == 0 {
-        return None;
+impl Lehmer {
+    /// The step `(x, y) ↦ (y, x - q·y)` after `self`: `false`, and `self` as it was, where an entry would be 2^63 or more.
+    #[inline(always)]
+    fn step(&mut self, q: u64) -> bool {
+        let next = |c1: u64, c2: u64| u128::from(c1) + u128::from(q) * u128::from(c2);
+        let (ub, vb) = (next(self.ua, self.ub), next(self.va, self.vb));
+        if (ub | vb) >> 63 != 0 {
+            return false;
+        }
+        *self = Lehmer {
+            ua: self.ub,
+            ub: ub as u64,
+            va: self.vb,
+            vb: vb as u64,
+            even: !self.even,
+        };
+        true
     }
-    let (nx, ny) = next;
-    let whole = if even {
-        lin_comb_into(x, u0, y, v0, nx) && lin_comb_into(y, v1, x, u1, ny)
-    } else {
-        lin_comb_into(y, v0, x, u0, nx) && lin_comb_into(x, u1, y, v1, ny)
-    };
-    // Collins' condition makes them two remainders in a row, each smaller than the one it takes the place of. Were it wrong, a full division
-    // would be made instead (and the loop of `gcd_by` ends, as both numbers get smaller in every step).
-    if !whole
-        || cmp_mag(nx, ny) == Ord::Less
-        || cmp_mag(nx, x) != Ord::Less
-        || cmp_mag(ny, y) != Ord::Less
-    {
-        debug_assert!(false, "Lehmer's steps are remainders, the larger first");
-        return None;
-    }
-    core::mem::swap(x, nx);
-    core::mem::swap(y, ny);
-    Some(Lehmer {
-        u0,
-        u1,
-        v0,
-        v1,
-        even,
-    })
 }
 
-/// Lehmer's steps on the top 128 bits of `x` (three limbs or more) and the same bits of `y` (`y <= x`),
-/// with Collins' stopping condition (Jebelean, "Improving the multiprecision Euclidean
-/// algorithm", 1993, 4.2), one division a step: the cosequences `(u0, u1, v0, v1)` of the quotients
-/// known to be the full numbers' too, and whether their count is even (the signs: even,
-/// `x' = u0·x - v0·y` and `y' = v1·y - u1·x`; odd, the opposite). `v0 == 0` when no quotient is
-/// known. Two words of precision (double-digit Lehmer) give about 64 bits of reduction a step of the
-/// full numbers, with cosequences of one word each: a step whose cosequences would leave a word is
-/// not taken.
-fn lehmer_simulate(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
+/// Where the half-gcd of the top two limbs stops: no remainder at or below `2^65` (on two limbs), `2^33` (on the top limb of a limb and a half). A
+/// matrix whose entries are at most `2^128` over what it leaves of the top two limbs, and these above them, leaves both numbers at or above 0,
+/// whatever their lower limbs (the first's error is below `va·2^k`, the second's below `ub·2^k`, or the opposite).
+const LOW: u128 = 1 << 65;
+const LOW_HALF: u64 = 1 << 33;
+
+/// The half-gcd of the top two limbs of `x` (three limbs or more) and the same bits of `y` (`y <= x`), as GMP's manual has it: Euclid's steps on two
+/// limbs while the larger is `2^96` or more, then on its top limb and the same bits of the smaller; none whose remainder is at or below [`LOW`]
+/// (or [`LOW_HALF`]), the last quotient one less where that keeps it above: the "relaxed" half-gcd, after which the second number may be the larger.
+/// `None` where it takes no step. Which quotients these are, and where they stop, doesn't make the gcd right or wrong: [`lehmer_step`] checks what
+/// they give.
+fn lehmer_simulate(x: &[u64], y: &[u64]) -> Option<Lehmer> {
     let n = x.len();
     let h = x[n - 1].leading_zeros();
     let limb = |v: &[u64], i: usize| v.get(i).copied().unwrap_or(0);
@@ -262,93 +306,151 @@ fn lehmer_simulate(x: &[u64], y: &[u64]) -> (u64, u64, u64, u64, bool) {
         } else {
             ((hi << h) | (mid >> (64 - h)), (mid << h) | (lo >> (64 - h)))
         };
-        ((w1 as u128) << 64) | w0 as u128
+        (u128::from(w1) << 64) | u128::from(w0)
     };
-    let (mut a1, mut a2) = (window(x), window(y));
-    let mut even = false;
-    let (mut u0, mut u1, mut u2) = (0u64, 1u64, 0u64);
-    let (mut v0, mut v1, mut v2) = (0u64, 0u64, 1u64);
-    while a2 >= v2 as u128 && a1 - a2 >= v1 as u128 + v2 as u128 {
-        let (q, r) = small_divrem(a1, a2);
-        // `c1 + q·c2` while it fits a word (a quotient of more than a word never does)
-        let Ok(q) = u64::try_from(q) else {
-            break;
-        };
-        let next = |c1: u64, c2: u64| {
-            let s = c2 as u128 * q as u128 + c1 as u128;
-            (s >> 64 == 0).then_some(s as u64)
-        };
-        let (Some(nu), Some(nv)) = (next(u1, u2), next(v1, v2)) else {
-            break;
-        };
-        (a1, a2) = (a2, r);
-        (u0, u1, u2) = (u1, u2, nu);
-        (v0, v1, v2) = (v1, v2, nv);
-        even = !even;
+    let (mut a, mut b) = (window(x), window(y));
+    let mut m = Lehmer {
+        ua: 1,
+        ub: 0,
+        va: 0,
+        vb: 1,
+        even: true,
+    };
+    if b <= LOW {
+        return None;
     }
-    (u0, u1, v0, v1, even)
+    while a >> 96 != 0 {
+        let (q, r) = div2(a, b);
+        if r <= LOW {
+            // (the last quotient one less, where that's a step and comes after another: alone, it would leave the smaller number as it was)
+            if q > 1 && m.ub != 0 {
+                m.step(q - 1);
+            }
+            return (m.ub != 0).then_some(m);
+        }
+        if !m.step(q) {
+            return (m.ub != 0).then_some(m);
+        }
+        (a, b) = (b, r);
+    }
+    let (mut a, mut b) = ((a >> 32) as u64, (b >> 32) as u64);
+    while b > LOW_HALF {
+        let (q, r) = (a / b, a % b);
+        if r <= LOW_HALF {
+            if q > 1 {
+                m.step(q - 1);
+            }
+            break;
+        }
+        if !m.step(q) {
+            break;
+        }
+        (a, b) = (b, r);
+    }
+    (m.ub != 0).then_some(m)
 }
 
-/// `(a / b, a % b)` for `a >= b > 0`: subtractions for the quotients 1 to 8 (about 83% of a
-/// Euclidean algorithm's steps; a two-word division is a library call), a word division when both
-/// fit one.
+/// `(a / b, a % b)` of two limbs for `a >= b > 2^65` and `a >= 2^96`: a subtraction for a quotient of 1 (two in five), else a division of the top
+/// word of `a` by the bits of `b` beside it and one more, which gives the quotient or a little less, and subtractions up to it.
 #[inline(always)]
-fn small_divrem(a: u128, b: u128) -> (u128, u128) {
-    let mut r = a - b;
-    for q in 1..8 {
-        if r < b {
-            return (q, r);
-        }
+fn div2(a: u128, b: u128) -> (u64, u128) {
+    let r = a - b;
+    if r < b {
+        return (1, r);
+    }
+    let s = 64 - ((a >> 64) as u64).leading_zeros();
+    let (top, below) = ((a >> s) as u64, (b >> s) as u64);
+    if below >> 32 == 0 {
+        // (a quotient of 2^31 or more)
+        return ((a / b) as u64, a % b);
+    }
+    // (`below + 1` fits: `b <= a / 2`)
+    let mut q = top / (below + 1);
+    let mut r = a - u128::from(q) * b;
+    while r >= b {
+        q += 1;
         r -= b;
     }
-    if r < b {
-        return (8, r);
-    }
-    match (u64::try_from(a), u64::try_from(b)) {
-        (Ok(a), Ok(b)) => ((a / b) as u128, (a % b) as u128),
-        _ => (a / b, a % b),
-    }
+    (q, r)
 }
 
-/// `pm·pv - nm·nv` into `out` (cleared first), a nonnegative difference as Lehmer's steps make
-/// (`pv` and `nv` of any lengths): one pass, the carries of the two products and the borrow in
-/// registers. `false` when the difference is negative (`out` is then of no use).
-fn lin_comb_into(pv: &[u64], pm: u64, nv: &[u64], nm: u64, out: &mut Vec<u64>) -> bool {
-    let n = pv.len().max(nv.len());
-    let m = pv.len().min(nv.len());
-    out.clear();
-    out.resize(n + 1, 0);
-    let (mut cp, mut cn, mut borrow) = (0u64, 0u64, false);
-    let mut step = |p: u64, q: u64| -> u64 {
-        let s = pm as u128 * p as u128 + cp as u128;
-        let t = nm as u128 * q as u128 + cn as u128;
-        cp = (s >> 64) as u64;
-        cn = (t >> 64) as u64;
-        let (d, o1) = (s as u64).overflowing_sub(t as u64);
-        let (d, o2) = d.overflowing_sub(borrow as u64);
-        borrow = o1 | o2;
-        d
+/// A run of Lehmer's steps on `x >= y` (three limbs and two or more): the matrix of [`lehmer_simulate`] applied to both, in one pass into the rooms `u`
+/// and `v`, which take the places of `x` and `y`, the larger first; and whether it took them the other way round. `None`, and both as they were,
+/// where it gives no step, a number below 0 or two that aren't smaller than they were: the caller divides then.
+fn lehmer_step(f: &mut Four<'_>) -> Option<(Lehmer, bool)> {
+    let (x, y) = (&f.x[..f.lx], &f.y[..f.ly]);
+    let m = lehmer_simulate(x, y)?;
+    let next = match m.even {
+        true => apply_into(x, y, [m.ua, m.va, m.vb, m.ub], f.u, f.v),
+        false => apply_into(y, x, [m.va, m.ua, m.ub, m.vb], f.u, f.v),
     };
-    let (head, tail) = out.split_at_mut(m);
-    for ((o, &p), &q) in head.iter_mut().zip(&pv[..m]).zip(&nv[..m]) {
-        *o = step(p, q);
+    // Both get smaller, so that the loop of `gcd_by` ends. The stopping condition of `lehmer_simulate` makes them both at or above 0, too.
+    let Some((mut nx, mut ny)) = next else {
+        debug_assert!(false, "Lehmer's steps leave two numbers at or above 0");
+        return None;
+    };
+    // (the relaxed half-gcd leaves the larger second at times)
+    let swapped = cmp_mag(&f.u[..nx], &f.v[..ny]) == Ord::Less;
+    if swapped {
+        core::mem::swap(&mut f.u, &mut f.v);
+        core::mem::swap(&mut nx, &mut ny);
     }
-    let tail = &mut tail[..n - m];
-    if pv.len() > m {
-        for (o, &p) in tail.iter_mut().zip(&pv[m..]) {
-            *o = step(p, 0);
+    if cmp_mag(&f.u[..nx], x) != Ord::Less || cmp_mag(&f.v[..ny], y) != Ord::Less {
+        debug_assert!(false, "Lehmer's steps leave two smaller numbers");
+        return None;
+    }
+    core::mem::swap(&mut f.x, &mut f.u);
+    core::mem::swap(&mut f.y, &mut f.v);
+    (f.lx, f.ly) = (nx, ny);
+    Some((m, swapped))
+}
+
+/// `o1 = a1·s - b1·t` and `o2 = a2·t - b2·s` (`s` and `t` of any lengths, `o1` and `o2` with room for one limb more than the longer one, the
+/// entries below 2^63), in one pass over both numbers: each limb of each is `a·s_i - b·t_i + c` with a carry `c` from below that may be below 0 (from
+/// `-2^63` on and below `2^63`), and the last carry is the top limb. Their lengths where both are at or above 0.
+fn apply_into(
+    s: &[u64],
+    t: &[u64],
+    [a1, b1, a2, b2]: [u64; 4],
+    o1: &mut [u64],
+    o2: &mut [u64],
+) -> Option<(usize, usize)> {
+    let n = s.len().max(t.len());
+    let m = s.len().min(t.len());
+    let (o1, o2) = (&mut o1[..n + 1], &mut o2[..n + 1]);
+    let (mut c1, mut c2) = (0i64, 0i64);
+    let limb = |a: u64, s: u64, b: u64, t: u64, c: &mut i64| -> u64 {
+        let v = (u128::from(a) * u128::from(s)) as i128 - (u128::from(b) * u128::from(t)) as i128
+            + i128::from(*c);
+        *c = (v >> 64) as i64;
+        v as u64
+    };
+    let (head1, tail1) = o1.split_at_mut(m);
+    let (head2, tail2) = o2.split_at_mut(m);
+    for (((x, y), &si), &ti) in head1
+        .iter_mut()
+        .zip(head2.iter_mut())
+        .zip(&s[..m])
+        .zip(&t[..m])
+    {
+        *x = limb(a1, si, b1, ti, &mut c1);
+        *y = limb(a2, ti, b2, si, &mut c2);
+    }
+    let (tail1, tail2) = (&mut tail1[..n - m], &mut tail2[..n - m]);
+    if s.len() > m {
+        for ((x, y), &si) in tail1.iter_mut().zip(tail2.iter_mut()).zip(&s[m..]) {
+            *x = limb(a1, si, b1, 0, &mut c1);
+            *y = limb(a2, 0, b2, si, &mut c2);
         }
     } else {
-        for (o, &q) in tail.iter_mut().zip(&nv[m..]) {
-            *o = step(0, q);
+        for ((x, y), &ti) in tail1.iter_mut().zip(tail2.iter_mut()).zip(&t[m..]) {
+            *x = limb(a1, 0, b1, ti, &mut c1);
+            *y = limb(a2, ti, b2, 0, &mut c2);
         }
     }
-    // the products' top words, `cp·β^n` and `cn·β^n` above what is left of the difference
-    let (top, o1) = cp.overflowing_sub(cn);
-    let (top, o2) = top.overflowing_sub(borrow as u64);
-    out[n] = top;
-    trim(out);
-    !(o1 | o2)
+    o1[n] = c1 as u64;
+    o2[n] = c2 as u64;
+    (c1 >= 0 && c2 >= 0).then(|| (norm(o1).len(), norm(o2).len()))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -534,24 +636,46 @@ fn half_gcd(x: &[u64], y: &[u64], base: usize) -> (Cofactors, Vec<u64>, Vec<u64>
 
 /// [`half_gcd`] by Lehmer's steps. The signs of the matrix alternate, so its entries only grow:
 /// `[[a, -b], [-c, d]]` for an even number of steps, the opposite for an odd one.
-fn half_gcd_base(mut x: Vec<u64>, mut y: Vec<u64>, stop: usize) -> (Cofactors, Vec<u64>, Vec<u64>) {
+fn half_gcd_base(x: Vec<u64>, y: Vec<u64>, stop: usize) -> (Cofactors, Vec<u64>, Vec<u64>) {
     let (mut a, mut b, mut c, mut d) = (vec![1u64], Vec::new(), Vec::new(), vec![1u64]);
     let mut even = true;
-    let mut next = (Vec::new(), Vec::new());
-    while y.len() > stop {
-        if let Some(l) = lehmer_step(&mut x, &mut y, &mut next) {
-            (a, c) = (sum_of(&a, l.u0, &c, l.v0), sum_of(&a, l.u1, &c, l.v1));
-            (b, d) = (sum_of(&b, l.u0, &d, l.v0), sum_of(&b, l.u1, &d, l.v1));
-            even = even == l.even;
-        } else {
-            let (q, r) = divrem_mag(&x, &y);
-            x = core::mem::replace(&mut y, r);
-            let (na, nb) = (add_mag(&a, &mul_mag(&q, &c)), add_mag(&b, &mul_mag(&q, &d)));
-            a = core::mem::replace(&mut c, na);
-            b = core::mem::replace(&mut d, nb);
-            even = !even;
+    let n = x.len() + 1;
+    let (x, y) = in_room(4 * n, |room| {
+        let (rx, room) = room.split_at_mut(n);
+        let (ry, room) = room.split_at_mut(n);
+        let (u, v) = room.split_at_mut(n);
+        rx[..x.len()].copy_from_slice(&x);
+        ry[..y.len()].copy_from_slice(&y);
+        let mut f = Four {
+            x: rx,
+            lx: x.len(),
+            y: ry,
+            ly: y.len(),
+            u,
+            v,
+        };
+        while f.ly > stop {
+            if let Some((l, swapped)) = lehmer_step(&mut f) {
+                (a, c) = (sum_of(&a, l.ua, &c, l.va), sum_of(&a, l.ub, &c, l.vb));
+                (b, d) = (sum_of(&b, l.ua, &d, l.va), sum_of(&b, l.ub, &d, l.vb));
+                even = even == l.even;
+                if swapped {
+                    // (the rows exchanged: the signs of the matrix turn)
+                    core::mem::swap(&mut a, &mut c);
+                    core::mem::swap(&mut b, &mut d);
+                    even = !even;
+                }
+            } else {
+                let q = divrem_mag(&f.x[..f.lx], &f.y[..f.ly]).0;
+                f.divide();
+                let (na, nb) = (add_mag(&a, &mul_mag(&q, &c)), add_mag(&b, &mul_mag(&q, &d)));
+                a = core::mem::replace(&mut c, na);
+                b = core::mem::replace(&mut d, nb);
+                even = !even;
+            }
         }
-    }
+        (f.x[..f.lx].to_vec(), f.y[..f.ly].to_vec())
+    });
     let m = Cofactors([
         [Signed::new(!even, a), Signed::new(even, b)],
         [Signed::new(even, c), Signed::new(!even, d)],
@@ -583,6 +707,32 @@ mod tests {
     use super::super::{bit_length, shl_mag, shr_mag};
     use super::*;
     use crate::random::Random;
+
+    /// `gcd a b` as a vector.
+    fn gcd_mag(a: &[u64], b: &[u64]) -> Vec<u64> {
+        super::super::made(gcd_room(a, b), |o| gcd_mag_into(a, b, o))
+    }
+
+    /// [`gcd_by`] of two numbers that aren't 0, with these limits.
+    fn gcd_by_with(a: &[u64], b: &[u64], limits: Limits) -> Vec<u64> {
+        let n = a.len().max(b.len()) + 1;
+        in_room(4 * n, |room| {
+            let (x, room) = room.split_at_mut(n);
+            let (y, room) = room.split_at_mut(n);
+            let (u, v) = room.split_at_mut(n);
+            x[..a.len()].copy_from_slice(a);
+            y[..b.len()].copy_from_slice(b);
+            let f = Four {
+                x,
+                lx: a.len(),
+                y,
+                ly: b.len(),
+                u,
+                v,
+            };
+            gcd_by(f, limits).to_vec()
+        })
+    }
 
     /// A magnitude of exactly `len` limbs, random or with runs of all-ones and zero limbs.
     fn some_mag(r: &mut Random, len: usize) -> Vec<u64> {
@@ -674,6 +824,152 @@ mod tests {
             let (a, b) = (mul_mag(&f0, &[k]), mul_mag(&f1, &[k]));
             assert_eq!(gcd_mag(&a, &b), gcd_binary(&a, &b));
         }
+    }
+
+    /// spec 014 FR92: Lehmer's half-gcd of the top two limbs, on random numbers and on awkward ones (the top limbs alike but for one bit, every
+    /// quotient 1, one number much smaller, both alike): its matrix has determinant ±1 and entries below 2^63, the two numbers that it makes of the
+    /// whole ones are at or above 0, and put in order they're both smaller than they were. So `lehmer_step` turns down no step that it was given
+    /// (and the division that it would leave to `gcd_by` never comes), which a mistake that only costs time would break.
+    #[test]
+    fn lehmer_steps_are_taken() {
+        let mut rng = Random::new(0x6c65_686d_6572);
+        // F(0) to F(1000): from F(200) on, three limbs to eleven
+        let fib: Vec<Vec<u64>> = (0..1000)
+            .scan((Vec::new(), vec![1u64]), |(f0, f1), _| {
+                let f2 = add_mag(f0, f1);
+                Some(core::mem::replace(f0, core::mem::replace(f1, f2)))
+            })
+            .collect();
+        let (mut taken, mut none) = (0, 0);
+        for case in 0..30_000 {
+            let n = 3 + rng.below(8);
+            let x = some_mag(&mut rng, n);
+            let mut y = match case % 6 {
+                0 | 1 => some_mag(&mut rng, n),
+                2 => some_mag(&mut rng, n - 1),
+                3 => {
+                    // (the top limbs alike but for a bit somewhere below)
+                    let mut y = x.clone();
+                    let bit = rng.below(64 * n);
+                    y[bit / 64] ^= 1 << (bit % 64);
+                    y
+                }
+                4 => {
+                    // (two consecutive Fibonacci numbers, every quotient 1; and the number with itself, which gives no step)
+                    let k = 200 + rng.below(798);
+                    check(&fib[k + 1], &fib[k], &mut taken, &mut none);
+                    x.clone()
+                }
+                _ => {
+                    // (much smaller in its top limbs: a quotient of 2^62 or so, or none at all)
+                    let mut y = some_mag(&mut rng, n);
+                    y[n - 1] >>= 60 + rng.below(4);
+                    y
+                }
+            };
+            trim(&mut y);
+            let (x, y) = if cmp_mag(&x, &y) == Ord::Less {
+                (y, x)
+            } else {
+                (x, y)
+            };
+            if x.len() >= 3 && y.len() >= 2 {
+                check(&x, &y, &mut taken, &mut none);
+            }
+        }
+        assert!(
+            taken > 22_000 && none > 1_000,
+            "{taken} steps, {none} without one"
+        );
+
+        fn check(x: &[u64], y: &[u64], taken: &mut usize, none: &mut usize) {
+            let Some(m) = lehmer_simulate(x, y) else {
+                *none += 1;
+                return;
+            };
+            *taken += 1;
+            let det = i128::from(m.ua) * i128::from(m.vb) - i128::from(m.ub) * i128::from(m.va);
+            assert_eq!(det, if m.even { 1 } else { -1 }, "{x:?} {y:?}");
+            assert!((m.ua | m.ub | m.va | m.vb) >> 63 == 0);
+            let n = x.len() + 1;
+            let (mut u, mut v, mut xs, mut ys) = (vec![0; n], vec![0; n], x.to_vec(), y.to_vec());
+            xs.resize(n, 0);
+            ys.resize(n, 0);
+            let f = &mut Four {
+                x: &mut xs,
+                lx: x.len(),
+                y: &mut ys,
+                ly: y.len(),
+                u: &mut u,
+                v: &mut v,
+            };
+            let (step, _) = lehmer_step(f).expect("Lehmer's steps are taken");
+            assert!(step.ua == m.ua && step.vb == m.vb);
+            let (nx, ny) = (&f.x[..f.lx], &f.y[..f.ly]);
+            assert!(
+                cmp_mag(ny, nx) != Ord::Greater
+                    && cmp_mag(nx, x) == Ord::Less
+                    && cmp_mag(ny, y) == Ord::Less
+            );
+            // (each a combination of both with the matrix's entries: the gcd is theirs)
+            let (xm, ym) = (
+                Signed::new(false, x.to_vec()),
+                Signed::new(false, y.to_vec()),
+            );
+            let entry = |e: u64, neg: bool| Signed::new(neg, vec![e]);
+            let e = m.even;
+            let (p, q) = (
+                entry(m.ua, !e).mul(&xm).add(entry(m.va, e).mul(&ym)),
+                entry(m.ub, e).mul(&xm).add(entry(m.vb, !e).mul(&ym)),
+            );
+            let mut both = [p.mag, q.mag];
+            both.sort_by(|a, b| cmp_mag(b, a));
+            assert!(both[0] == nx && both[1] == ny);
+        }
+    }
+
+    /// spec 014 FR92: a step of the cosequences turns its parity and keeps the determinant ±1, and none is taken that makes an entry 2^63 or more,
+    /// which an `i128` of [`apply_into`] couldn't hold.
+    #[test]
+    fn steps_stay_below_2_63() {
+        let mut m = Lehmer {
+            ua: 1,
+            ub: 0,
+            va: 0,
+            vb: 1,
+            even: true,
+        };
+        for q in [1, 2, 7, 1 << 20, 3] {
+            assert!(m.step(q));
+            let det = i128::from(m.ua) * i128::from(m.vb) - i128::from(m.ub) * i128::from(m.va);
+            assert_eq!(det, if m.even { 1 } else { -1 });
+        }
+        let (ub, vb) = (m.ub, m.vb);
+        // (the largest quotient that keeps both below 2^63, and one more)
+        let q = ((1u64 << 63) - 1 - m.ua.max(m.va)) / ub.max(vb);
+        let mut n = m;
+        assert!(n.step(q) && (n.ub | n.vb) >> 63 == 0);
+        let mut n = m;
+        assert!(!n.step(q + 1) && (n.ub, n.vb) == (ub, vb));
+    }
+
+    /// spec 014 FR92: the one pass says where either of the two numbers that it makes is below 0, and gives them where both aren't.
+    #[test]
+    fn a_number_below_zero_is_said() {
+        let (mut o1, mut o2) = (vec![0; 4], vec![0; 4]);
+        let (s, t) = ([5u64, 1, 7], [6u64, 1]);
+        // 1·s - 1·t and 1·t - 0·s: both at or above 0
+        assert!(apply_into(&s, &t, [1, 1, 1, 0], &mut o1, &mut o2) == Some((3, 2)));
+        assert!(o1[..3] == [u64::MAX, u64::MAX, 6] && o2[..2] == t);
+        // the first, the second, and both below 0
+        assert!(apply_into(&t, &s, [1, 1, 1, 0], &mut o1, &mut o2).is_none());
+        assert!(apply_into(&s, &t, [1, 0, 1, 1], &mut o1, &mut o2).is_none());
+        assert!(apply_into(&t, &s, [1, 1, 1, 9], &mut o1, &mut o2).is_none());
+        // entries just below 2^63 on limbs of all ones: the carries at their largest either way
+        let big = (1u64 << 63) - 1;
+        let ones = [u64::MAX; 3];
+        assert!(apply_into(&ones, &[1], [big, big, big, 0], &mut o1, &mut o2).is_some());
+        assert!(apply_into(&ones, &ones, [big, big, big, big], &mut o1, &mut o2) == Some((0, 0)));
     }
 
     /// spec 014 FR92: the `gcd` of words and of pairs of them: a common factor of two numbers without one,
@@ -785,15 +1081,15 @@ mod tests {
                     (mul_mag(&a, &c), mul_mag(&b, &c))
                 };
                 let g = gcd_binary(&a, &b);
-                assert!(gcd_by(a.clone(), b.clone(), LOW) == g, "{n} and {m} limbs");
-                assert!(gcd_by(b.clone(), a.clone(), LOW) == g, "{m} and {n} limbs");
+                assert!(gcd_by_with(&a, &b, LOW) == g, "{n} and {m} limbs");
+                assert!(gcd_by_with(&b, &a, LOW) == g, "{m} and {n} limbs");
                 assert!(gcd_mag(&a, &b) == g, "{n} and {m} limbs");
             }
         }
         let two = sub_mag(&shl_mag(&[1], 1 << 16), &[1]);
         let three = sub_mag(&super::super::pow_mag(&[3], 1 << 16), &[1]);
         for limits in [LOW, LIMITS] {
-            let g = gcd_by(two.clone(), three.clone(), limits);
+            let g = gcd_by_with(&two, &three, limits);
             assert_eq!(g, vec![5 * 17 * 257 * 65537]);
         }
     }
@@ -844,7 +1140,7 @@ mod tests {
         let (f0, f1) = fibonacci(100_000);
         let g = some_mag(&mut rng, 5000);
         assert!(gcd_mag(&mul_mag(&f0, &g), &mul_mag(&f1, &g)) == g);
-        assert_eq!(gcd_by(f0.clone(), f1.clone(), LOW), vec![1]);
+        assert_eq!(gcd_by_with(&f0, &f1, LOW), vec![1]);
     }
 
     /// spec 014 FR92: a half-gcd's matrix has determinant ±1, takes the numbers to the ones it

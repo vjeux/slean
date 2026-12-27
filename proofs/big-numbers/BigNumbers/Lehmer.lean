@@ -4,130 +4,117 @@ import BigNumbers.Signs
 /-!
 # Lehmer's steps
 
-`gcd_by` takes numbers of more than two limbs down by Lehmer's steps (Knuth, TAOCP vol. 2, 4.5.2, Algorithm L; Jebelean's two words of precision): the
-top limbs of both give some quotients of Euclid's steps, and their cosequences make a matrix that's applied to the whole numbers by two linear combinations.
-**Why the result is right whatever the top limbs give:** the cosequences of any quotients make a matrix of determinant ±1 (`start_det`), and such a matrix
-keeps the gcd (`gcd_unimodular`); the combinations are computed exactly, or said to be below 0 (`linComb_right`); and a step is taken only where both
-numbers get smaller, the larger first, so that the loop ends (`lehmerLoop_right`). Which quotients the top limbs give, and where they stop, is
-`lehmer_simulate`'s, and isn't asked for here: `qs` stands for it. A division where they give none, and the half-gcds' rounds for numbers of 1,500 limbs
-and more, are taken for what they are (`gcdBy_right`'s `hgcd`: each round's matrix is a product of division steps, checked modulo a prime).
+`gcd_by` takes numbers of more than two limbs down by Lehmer's steps, as GMP's manual has them ("Lehmer's algorithm"): a half-gcd of the top two
+limbs of both gives a matrix of single limbs, which is applied to both numbers in one pass. **Why the result is right whatever the top limbs give:**
+the cosequences of any quotients make a matrix of determinant ±1 (`start_det`), and such a matrix keeps the gcd (`gcd_unimodular`); both numbers
+are computed exactly, with a carry that may be below 0 and that an `i128` holds, or said to be below 0 (`applyInto_right`); and a step is taken only
+where both numbers get smaller, the larger first, so that the loop ends (`lehmerLoop_right`). Which quotients the top limbs give, and where they
+stop, is `lehmer_simulate`'s, and isn't asked for here: `qs` stands for it (the code takes none that makes an entry `2^63` or more, `Lehmer::step`).
+Nor is the order in which the two come out: the larger is put first. A division where they give none, and the half-gcds' rounds for numbers of
+1,500 limbs and more, are taken for what they are (`gcdBy_right`'s `hgcd`: each round's matrix is a product of division steps, checked modulo a
+prime).
 
 | here | in the code | as read |
 |---|---|---|
-| `combStep`, `combLoop`, `linComb` | `engines/slean-base/src/mag/gcd.rs` `lin_comb_into` | `1e82384e` |
-| `cosequence`, `start` | `engines/slean-base/src/mag/gcd.rs` `lehmer_simulate` | `5d75154e` |
-| `lehmerStep` | `engines/slean-base/src/mag/gcd.rs` `lehmer_step` | `af1b7501` |
-| `lehmerLoop`, `gcdTail`, `gcdBy` | `engines/slean-base/src/mag/gcd.rs` `gcd_by` | `de109dc4` |
+| `signedStep`, `signedLoop`, `bothLoop`, `padTo`, `applyInto` | `engines/slean-base/src/mag/gcd.rs` `apply_into` | `04501dc9` |
+| `cosequence` | `engines/slean-base/src/mag/gcd.rs` `Lehmer::step` | `4075b880` |
+| `cosequence`, `start` | `engines/slean-base/src/mag/gcd.rs` `lehmer_simulate` | `eb62c10e` |
+| `lehmerStep` | `engines/slean-base/src/mag/gcd.rs` `lehmer_step` | `29ee4ba9` |
+| `lehmerLoop` (a division) | `engines/slean-base/src/mag/gcd.rs` `Four::divide` | `e49ef729` |
+| `lehmerLoop`, `gcdTail`, `gcdBy` | `engines/slean-base/src/mag/gcd.rs` `gcd_by` | `bf5ddfac` |
 -/
 
 namespace BigNumbers
 
-/-- `lin_comb_into`'s step on the limbs `p` of the one number and `q` of the other: the limb of `pm·p + cp - (nm·q + cn) - borrow`, and what goes on:
-the products' high limbs and the borrow. -/
-def combStep (β pm nm p q cp cn : Nat) (borrow : Bool) : Nat × Nat × Nat × Bool :=
-  let s := pm * p + cp
-  let t := nm * q + cn
-  let d := (β + s % β - t % β) % β
-  let o1 := decide (s % β < t % β)
-  let d' := (β + d - borrow.toNat) % β
-  let o2 := decide (d < borrow.toNat)
-  (d', s / β, t / β, o1 || o2)
+/-! ## The matrix applied to both numbers -/
 
-/-- `lin_comb_into`'s loops, on two lists of limbs of one length (the code takes 0 for the limbs that the shorter one hasn't). -/
-def combLoop (β pm nm : Nat) : List Nat → List Nat → Nat → Nat → Bool → List Nat × Nat × Nat × Bool
-  | p :: ps, q :: qs, cp, cn, b =>
-    let s := combStep β pm nm p q cp cn b
-    let r := combLoop β pm nm ps qs s.2.1 s.2.2.1 s.2.2.2
-    (s.1 :: r.1, r.2)
-  | _, _, cp, cn, b => ([], cp, cn, b)
+/-- `apply_into`'s step on the limbs `s` and `t`: of `v = a·s - b·t + c`, an `i128` in the code, the limb `v as u64` and the carry `v >> 64`, which
+may be below 0. -/
+def signedStep (β a b s t : Nat) (c : Int) : Nat × Int :=
+  let v : Int := (a : Int) * s - (b : Int) * t + c
+  ((v % β).toNat, v / β)
 
-theorem combStep_right {β pm nm p q cp cn : Nat} (b : Bool) (hβ : 1 < β) (hp : p < β) (hq : q < β) (hpm : pm < β) (hnm : nm < β)
-    (hcp : cp < β) (hcn : cn < β) :
-    let r := combStep β pm nm p q cp cn b
-    (r.1 : Int) + β * ((r.2.1 : Int) - r.2.2.1 - r.2.2.2.toNat) = (pm * p + cp : Nat) - (nm * q + cn : Nat) - b.toNat
-      ∧ r.1 < β ∧ r.2.1 < β ∧ r.2.2.1 < β := by
-  simp only [combStep]
-  have h0 : 0 < β := by omega
-  -- the products and what's below have room in two limbs, the high one below `β`
-  have room {a x c : Nat} (ha : a < β) (hx : x < β) (hc : c < β) : (a * x + c) / β < β := by
-    rw [Nat.div_lt_iff_lt_mul h0]
-    have : a * x ≤ (β - 1) * (β - 1) := Nat.mul_le_mul (by omega) (by omega)
-    have : (β - 1) * (β - 1) + β ≤ β * β := by
-      obtain ⟨k, rfl⟩ : ∃ k, β = k + 1 := ⟨β - 1, by omega⟩
-      simp only [Nat.add_sub_cancel]; grind
-    omega
-  refine ⟨?_, Nat.mod_lt _ h0, room hpm hp hcp, room hnm hq hcn⟩
-  generalize hs : pm * p + cp = s
-  generalize ht : nm * q + cn = t
-  have es := Nat.div_add_mod s β
-  have et := Nat.div_add_mod t β
-  have ls := Nat.mod_lt s h0
-  have lt := Nat.mod_lt t h0
-  generalize s / β = sh at *
-  generalize s % β = sl at *
-  generalize t / β = th at *
-  generalize t % β = tl at *
-  have hb := b.toNat_le
-  generalize b.toNat = bn at *
-  by_cases c1 : sl < tl
-  · have d1 : (β + sl - tl) % β = β + sl - tl := Nat.mod_eq_of_lt (by omega)
-    have n2 : ¬ (β + sl - tl < bn) := by omega
-    have d2 : (β + (β + sl - tl) - bn) % β = β + sl - tl - bn := by
-      rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-    simp only [c1, decide_true, d1, n2, decide_false, Bool.true_or, Bool.toNat_true, d2]
-    rw [← es, ← et]
-    have : ((β + sl - tl - bn : Nat) : Int) = β + sl - tl - bn := by omega
-    push_cast
-    rw [this]
-    grind
-  · have d1 : (β + sl - tl) % β = sl - tl := by rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-    simp only [c1, decide_false, d1, Bool.false_or]
-    by_cases c2 : sl - tl < bn
-    · have d2 : (β + (sl - tl) - bn) % β = β + (sl - tl) - bn := Nat.mod_eq_of_lt (by omega)
-      simp only [c2, decide_true, Bool.toNat_true, d2]
-      rw [← es, ← et]
-      have : ((β + (sl - tl) - bn : Nat) : Int) = β + sl - tl - bn := by omega
-      push_cast
-      rw [this]
-      grind
-    · have d2 : (β + (sl - tl) - bn) % β = sl - tl - bn := by
-        rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-      simp only [c2, decide_false, Bool.toNat_false, d2]
-      rw [← es, ← et]
-      have : ((sl - tl - bn : Nat) : Int) = sl - tl - bn := by omega
-      push_cast
-      rw [this]
-      grind
+/-- **A step is `a·s - b·t + c`**: where `a` and `b` are below `2^63` and the carry is from `-2^63` on and below `2^63`, `v` lies strictly between
+`-2^127` and `2^127` (an `i128` holds it, and both products, each below `2^127`), and so does the next carry. -/
+theorem signedStep_right {a b s t : Nat} {c : Int} (ha : a < 2 ^ 63) (hb : b < 2 ^ 63) (hs : s < 2 ^ 64) (ht : t < 2 ^ 64)
+    (lc : -2 ^ 63 ≤ c) (hc : c < 2 ^ 63) :
+    let r := signedStep (2 ^ 64) a b s t c
+    (r.1 : Int) + 2 ^ 64 * r.2 = (a : Int) * s - (b : Int) * t + c ∧ r.1 < 2 ^ 64 ∧ -2 ^ 63 ≤ r.2 ∧ r.2 < 2 ^ 63
+      ∧ (a : Int) * s < 2 ^ 127 ∧ (b : Int) * t < 2 ^ 127
+      ∧ -2 ^ 127 < (a : Int) * s - (b : Int) * t + c ∧ (a : Int) * s - (b : Int) * t + c < 2 ^ 127 := by
+  simp only [signedStep]
+  have p1 : (a : Int) * s ≤ (2 ^ 63 - 1) * (2 ^ 64 - 1) := Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
+  have p2 : (b : Int) * t ≤ (2 ^ 63 - 1) * (2 ^ 64 - 1) := Int.mul_le_mul (by omega) (by omega) (by omega) (by omega)
+  have p3 : 0 ≤ (a : Int) * s := Int.mul_nonneg (by omega) (by omega)
+  have p4 : 0 ≤ (b : Int) * t := Int.mul_nonneg (by omega) (by omega)
+  generalize (a : Int) * s = P at *
+  generalize (b : Int) * t = Q at *
+  generalize hv : P - Q + c = v
+  have cast : ((2 ^ 64 : Nat) : Int) = 2 ^ 64 := by decide
+  rw [cast]
+  have e := Int.mul_ediv_add_emod v (2 ^ 64)
+  have r0 := Int.emod_nonneg v (show (2 : Int) ^ 64 ≠ 0 by decide)
+  have r1 := Int.emod_lt_of_pos v (show (0 : Int) < 2 ^ 64 by decide)
+  generalize v % 2 ^ 64 = r at *
+  generalize v / 2 ^ 64 = q at *
+  have tr : ((r.toNat : Nat) : Int) = r := Int.toNat_of_nonneg r0
+  refine ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩
 
-theorem combLoop_right {β pm nm : Nat} (hβ : 1 < β) (hpm : pm < β) (hnm : nm < β) {ps qs : List Nat} (h : ps.length = qs.length)
-    (lp : Limbs β ps) (lq : Limbs β qs) {cp cn : Nat} (hcp : cp < β) (hcn : cn < β) (b : Bool) :
-    let r := combLoop β pm nm ps qs cp cn b
-    (value β r.1 : Int) + (β : Int) ^ ps.length * ((r.2.1 : Int) - r.2.2.1 - r.2.2.2.toNat)
-        = (pm * value β ps : Nat) - (nm * value β qs : Nat) + ((cp : Int) - cn - b.toNat)
-      ∧ r.1.length = ps.length ∧ Limbs β r.1 ∧ r.2.1 < β ∧ r.2.2.1 < β := by
-  induction ps generalizing qs cp cn b with
+/-- `apply_into`'s loop for one of the two numbers, on two lists of limbs of one length (the code takes 0 for the limbs that the shorter one hasn't). -/
+def signedLoop (β a b : Nat) : List Nat → List Nat → Int → List Nat × Int
+  | s :: ss, t :: ts, c =>
+    let r := signedStep β a b s t c
+    let rest := signedLoop β a b ss ts r.2
+    (r.1 :: rest.1, rest.2)
+  | _, _, c => ([], c)
+
+theorem signedLoop_right {a b : Nat} (ha : a < 2 ^ 63) (hb : b < 2 ^ 63) {ss ts : List Nat} (h : ss.length = ts.length)
+    (ls : Limbs (2 ^ 64) ss) (lt : Limbs (2 ^ 64) ts) {c : Int} (lc : -2 ^ 63 ≤ c) (hc : c < 2 ^ 63) :
+    let r := signedLoop (2 ^ 64) a b ss ts c
+    (value (2 ^ 64) r.1 : Int) + (2 ^ 64 : Int) ^ ss.length * r.2 = (a : Int) * value (2 ^ 64) ss - (b : Int) * value (2 ^ 64) ts + c
+      ∧ r.1.length = ss.length ∧ Limbs (2 ^ 64) r.1 ∧ -2 ^ 63 ≤ r.2 ∧ r.2 < 2 ^ 63 := by
+  induction ss generalizing ts c with
   | nil =>
-    cases qs with
-    | nil => simp [combLoop, value, Limbs.nil, hcp, hcn]
-    | cons q qs => simp at h
-  | cons p ps ih =>
-    cases qs with
+    cases ts with
+    | nil => exact ⟨by simp [signedLoop, value], rfl, Limbs.nil, lc, hc⟩
+    | cons t ts => simp at h
+  | cons s ss ih =>
+    cases ts with
     | nil => simp at h
-    | cons q qs =>
-      obtain ⟨hp, lps⟩ := Limbs.cons.1 lp
-      obtain ⟨hq, lqs⟩ := Limbs.cons.1 lq
-      obtain ⟨e, l1, l2, l3⟩ := combStep_right b hβ hp hq hpm hnm hcp hcn
-      simp only [combLoop]
-      generalize combStep β pm nm p q cp cn b = st at *
-      obtain ⟨v, n, l, a2, a3⟩ := ih (qs := qs) (by simpa using h) lps lqs l2 l3 st.2.2.2
-      generalize combLoop β pm nm ps qs st.2.1 st.2.2.1 st.2.2.2 = r at *
+    | cons t ts =>
+      obtain ⟨hs, lss⟩ := Limbs.cons.1 ls
+      obtain ⟨ht, lts⟩ := Limbs.cons.1 lt
+      obtain ⟨e, l1, l2, l3, -⟩ := signedStep_right ha hb hs ht lc hc
+      simp only [signedLoop]
+      generalize signedStep (2 ^ 64) a b s t c = st at *
+      obtain ⟨v, n, l, a2, a3⟩ := ih (ts := ts) (by simpa using h) lss lts l2 l3
+      generalize signedLoop (2 ^ 64) a b ss ts st.2 = r at *
       refine ⟨?_, by simp [n], Limbs.cons.2 ⟨l1, l⟩, a2, a3⟩
-      simp only [value, List.length_cons]
-      push_cast at e v ⊢
-      rw [Int.pow_succ]
-      have : (pm : Int) * (p + β * value β ps) = pm * p + β * (pm * value β ps) := by grind
-      have : (nm : Int) * (q + β * value β qs) = nm * q + β * (nm * value β qs) := by grind
+      simp only [value, List.length_cons, Int.natCast_add, Int.natCast_mul]
+      have cast : ((2 ^ 64 : Nat) : Int) = 2 ^ 64 := by decide
+      rw [cast, Int.pow_succ]
+      generalize (2 : Int) ^ 64 = B at *
       grind
+
+/-- `apply_into`'s loop as it's written: both numbers at once, limb by limb, each with its carry. -/
+def bothLoop (β a1 b1 a2 b2 : Nat) : List Nat → List Nat → Int → Int → List Nat × List Nat × Int × Int
+  | s :: ss, t :: ts, c1, c2 =>
+    let x := signedStep β a1 b1 s t c1
+    let y := signedStep β a2 b2 t s c2
+    let r := bothLoop β a1 b1 a2 b2 ss ts x.2 y.2
+    (x.1 :: r.1, y.1 :: r.2.1, r.2.2)
+  | _, _, c1, c2 => ([], [], c1, c2)
+
+/-- It's the loop of each of them. -/
+theorem bothLoop_eq (β a1 b1 a2 b2 : Nat) (ss ts : List Nat) (c1 c2 : Int) :
+    bothLoop β a1 b1 a2 b2 ss ts c1 c2 = ((signedLoop β a1 b1 ss ts c1).1, (signedLoop β a2 b2 ts ss c2).1,
+      (signedLoop β a1 b1 ss ts c1).2, (signedLoop β a2 b2 ts ss c2).2) := by
+  induction ss generalizing ts c1 c2 with
+  | nil => cases ts <;> simp [bothLoop, signedLoop]
+  | cons s ss ih =>
+    cases ts with
+    | nil => simp [bothLoop, signedLoop]
+    | cons t ts => simp only [bothLoop, signedLoop, ih]
 
 /-- The limbs of a number with zeros above, to `n` limbs. -/
 def padTo (n : Nat) (xs : List Nat) : List Nat := xs ++ List.replicate (n - xs.length) 0
@@ -136,72 +123,50 @@ theorem padTo_right {β n : Nat} (hβ : 0 < β) {xs : List Nat} (hx : Limbs β x
     value β (padTo n xs) = value β xs ∧ (padTo n xs).length = n ∧ Limbs β (padTo n xs) :=
   ⟨by rw [padTo, value_append, value_zeros, Nat.mul_zero, Nat.add_zero], by simp [padTo]; omega, Limbs.append.2 ⟨hx, Limbs.zeros hβ _⟩⟩
 
-/-- `lin_comb_into`: `pm·pv - nm·nv`, and whether that's no less than 0. -/
-def linComb (β : Nat) (pv : List Nat) (pm : Nat) (nv : List Nat) (nm : Nat) : List Nat × Bool :=
-  let n := max pv.length nv.length
-  let r := combLoop β pm nm (padTo n pv) (padTo n nv) 0 0 false
-  let top := (β + r.2.1 - r.2.2.1) % β
-  let o1 := decide (r.2.1 < r.2.2.1)
-  let top' := (β + top - r.2.2.2.toNat) % β
-  let o2 := decide (top < r.2.2.2.toNat)
-  (norm (r.1 ++ [top']), !(o1 || o2))
+/-- `apply_into`: `a1·s - b1·t` and `a2·t - b2·s`, the last carry of each its top limb, without the zeros above; and whether both carries are at or
+above 0. -/
+def applyInto (s t : List Nat) (a1 b1 a2 b2 : Nat) : (List Nat × List Nat) × Bool :=
+  let n := max s.length t.length
+  let r := bothLoop (2 ^ 64) a1 b1 a2 b2 (padTo n s) (padTo n t) 0 0
+  ((norm (r.1 ++ [r.2.2.1.toNat]), norm (r.2.1 ++ [r.2.2.2.toNat])), decide (0 ≤ r.2.2.1) && decide (0 ≤ r.2.2.2))
 
-/-- **`lin_comb_into` is `pm·pv - nm·nv`** where that's no less than 0, and says so; else it says that it's below 0. -/
-theorem linComb_right {β pm nm : Nat} (hβ : 1 < β) (hpm : pm < β) (hnm : nm < β) {pv nv : List Nat} (lp : Limbs β pv) (ln : Limbs β nv) :
-    ((linComb β pv pm nv nm).2 = true → value β (linComb β pv pm nv nm).1 + nm * value β nv = pm * value β pv)
-      ∧ ((linComb β pv pm nv nm).2 = false → pm * value β pv < nm * value β nv)
-      ∧ Limbs β (linComb β pv pm nv nm).1 ∧ Normal (linComb β pv pm nv nm).1 := by
-  have h0 : 0 < β := by omega
-  obtain ⟨vp, np, lpp⟩ := padTo_right (n := max pv.length nv.length) h0 lp (by omega)
-  obtain ⟨vn, nn, lnn⟩ := padTo_right (n := max pv.length nv.length) h0 ln (by omega)
-  obtain ⟨e, len, l, a2, a3⟩ := combLoop_right hβ hpm hnm (by omega) lpp lnn h0 h0 false (pm := pm) (nm := nm)
-  rw [vp, vn, np] at e
-  rw [np] at len
-  simp only [linComb]
-  generalize combLoop β pm nm (padTo (max pv.length nv.length) pv) (padTo (max pv.length nv.length) nv) 0 0 false = r at *
-  generalize max pv.length nv.length = n at *
-  obtain ⟨ds, cp, cn, b⟩ := r
-  simp only at e len l a2 a3 ⊢
-  have lds := value_lt l
-  rw [len] at lds
-  have hb := b.toNat_le
-  generalize b.toNat = bn at *
-  simp only [Bool.toNat_false, Int.cast_ofNat_Int, Int.sub_zero, Int.add_zero] at e
-  push_cast at e
-  -- `top'` is `cp - cn - b` where that's no less than 0
-  have lt' {x : Nat} : (β + x - bn) % β < β := Nat.mod_lt _ h0
-  have ltop : (β + cp - cn) % β < β := Nat.mod_lt _ h0
-  refine ⟨?_, ?_, (Limbs.append.2 ⟨l, Limbs.cons.2 ⟨lt', .nil⟩⟩).norm, norm_normal _⟩
-  · intro ok
-    simp only [Bool.not_eq_true', Bool.or_eq_false_iff, decide_eq_false_iff_not, Nat.not_lt] at ok
-    obtain ⟨c1, c2⟩ := ok
-    have t1 : (β + cp - cn) % β = cp - cn := by rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-    rw [t1] at c2 ⊢
-    have t2 : (β + (cp - cn) - bn) % β = cp - cn - bn := by rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-    rw [t2, value_norm, value_append, len]
-    simp only [value, Nat.mul_zero, Nat.add_zero]
-    have : ((cp - cn - bn : Nat) : Int) = cp - cn - bn := by omega
-    have e' : ((value β ds + β ^ n * (cp - cn - bn) : Nat) : Int) = pm * value β pv - nm * value β nv := by
-      push_cast; rw [this]; exact e
-    omega
-  · intro bad
-    simp only [Bool.not_eq_false', Bool.or_eq_true, decide_eq_true_eq] at bad
-    -- what's above all limbs is below 0, and they can't make up for it
-    have neg : (cp : Int) - cn - bn ≤ -1 := by
-      rcases bad with c | c
-      · omega
-      · have : (β + cp - cn) % β = cp - cn := by
-          by_cases c1 : cp < cn
-          · omega
-          · rw [Nat.mod_eq_sub_mod (by omega), Nat.mod_eq_of_lt (by omega)]; omega
-        omega
-    have pos : (0 : Int) < (β : Int) ^ n := by exact_mod_cast Nat.pow_pos h0
-    have : (β : Int) ^ n * ((cp : Int) - cn - bn) ≤ -((β : Int) ^ n) := by
-      have := Int.mul_le_mul_of_nonneg_left neg (Int.le_of_lt pos)
-      simpa using this
-    have lds' : (value β ds : Int) < (β : Int) ^ n := by exact_mod_cast lds
-    have : (pm * value β pv : Int) - nm * value β nv < 0 := by omega
-    exact_mod_cast (by omega : (pm * value β pv : Int) < nm * value β nv)
+/-- **`apply_into` is `a1·s - b1·t` and `a2·t - b2·s`** where it says that both are at or above 0, for entries below `2^63`. -/
+theorem applyInto_right {a1 b1 a2 b2 : Nat} (h1 : a1 < 2 ^ 63) (h2 : b1 < 2 ^ 63) (h3 : a2 < 2 ^ 63) (h4 : b2 < 2 ^ 63) {s t : List Nat}
+    (ls : Limbs (2 ^ 64) s) (lt : Limbs (2 ^ 64) t) :
+    ((applyInto s t a1 b1 a2 b2).2 = true →
+        (value (2 ^ 64) (applyInto s t a1 b1 a2 b2).1.1 : Int) = (a1 : Int) * value (2 ^ 64) s - (b1 : Int) * value (2 ^ 64) t
+          ∧ (value (2 ^ 64) (applyInto s t a1 b1 a2 b2).1.2 : Int) = (a2 : Int) * value (2 ^ 64) t - (b2 : Int) * value (2 ^ 64) s)
+      ∧ Held (2 ^ 64) (applyInto s t a1 b1 a2 b2).1.1 ∧ Held (2 ^ 64) (applyInto s t a1 b1 a2 b2).1.2 := by
+  have h0 : (0 : Nat) < 2 ^ 64 := by decide
+  obtain ⟨vs, ns, lps⟩ := padTo_right (n := max s.length t.length) h0 ls (by omega)
+  obtain ⟨vt, nt, lpt⟩ := padTo_right (n := max s.length t.length) h0 lt (by omega)
+  obtain ⟨e1, len1, l1, c1lo, c1hi⟩ := signedLoop_right h1 h2 (by omega) lps lpt (c := 0) (by decide) (by decide)
+  obtain ⟨e2, len2, l2, c2lo, c2hi⟩ := signedLoop_right h3 h4 (by omega) lpt lps (c := 0) (by decide) (by decide)
+  rw [vs, vt, ns] at e1
+  rw [vs, vt, nt] at e2
+  rw [ns] at len1
+  rw [nt] at len2
+  simp only [applyInto, bothLoop_eq]
+  generalize signedLoop (2 ^ 64) a1 b1 (padTo (max s.length t.length) s) (padTo (max s.length t.length) t) 0 = r1 at *
+  generalize signedLoop (2 ^ 64) a2 b2 (padTo (max s.length t.length) t) (padTo (max s.length t.length) s) 0 = r2 at *
+  generalize max s.length t.length = n at *
+  obtain ⟨d1, k1⟩ := r1
+  obtain ⟨d2, k2⟩ := r2
+  simp only at e1 e2 len1 len2 l1 l2 c1lo c1hi c2lo c2hi ⊢
+  have top {k : Int} (hk : k < 2 ^ 63) : k.toNat < 2 ^ 64 := by omega
+  refine ⟨?_, ⟨(Limbs.append.2 ⟨l1, Limbs.cons.2 ⟨top c1hi, .nil⟩⟩).norm, norm_normal _⟩,
+    ⟨(Limbs.append.2 ⟨l2, Limbs.cons.2 ⟨top c2hi, .nil⟩⟩).norm, norm_normal _⟩⟩
+  intro ok
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at ok
+  obtain ⟨o1, o2⟩ := ok
+  rw [value_norm, value_append, len1, value_norm, value_append, len2]
+  simp only [value, Nat.mul_zero, Nat.add_zero, Int.natCast_add, Int.natCast_mul, Int.natCast_pow]
+  have t1 : ((k1.toNat : Nat) : Int) = k1 := Int.toNat_of_nonneg o1
+  have t2 : ((k2.toNat : Nat) : Int) = k2 := Int.toNat_of_nonneg o2
+  have cast : ((2 ^ 64 : Nat) : Int) = 2 ^ 64 := by decide
+  rw [t1, t2]
+  simp only [Int.add_zero] at e1 e2
+  constructor <;> omega
 
 theorem int_dvd_combination {g x y : Int} (a b : Int) (hx : g ∣ x) (hy : g ∣ y) : g ∣ a * x + b * y :=
   Int.dvd_add (Int.dvd_trans hx (Int.dvd_mul_left a x)) (Int.dvd_trans hy (Int.dvd_mul_left b y))
@@ -236,102 +201,133 @@ theorem gcd_unimodular {x y x' y' : Nat} {a b c d : Int} (hx : (x' : Int) = a * 
 
 /-! ## Lehmer's steps -/
 
-/-- `lehmer_simulate`'s cosequences after the quotients `qs`: each one takes `(u0, u1, u2)` to `(u1, u2, u1 + q·u2)`, the same for `v`, and turns `even`.
-Which quotients they are, the top limbs of the numbers decide, and where they stop; whatever they are, the matrix has determinant ±1. -/
-def cosequence : List Nat → (Nat × Nat × Nat) × (Nat × Nat × Nat) × Bool → (Nat × Nat × Nat) × (Nat × Nat × Nat) × Bool
+/-- `lehmer_simulate`'s matrix after the quotients `qs` (`Lehmer::step`): each one takes `(ua, ub)` to `(ub, ua + q·ub)`, the same for `(va, vb)`,
+and turns `even`. Which quotients they are, the top limbs of the numbers decide, and where they stop; whatever they are, the matrix has determinant
+±1. -/
+def cosequence : List Nat → (Nat × Nat) × (Nat × Nat) × Bool → (Nat × Nat) × (Nat × Nat) × Bool
   | [], s => s
-  | q :: qs, ((_, u1, u2), (_, v1, v2), even) => cosequence qs ((u1, u2, u1 + q * u2), (v1, v2, v1 + q * v2), !even)
+  | q :: qs, ((ua, ub), (va, vb), even) => cosequence qs ((ub, ua + q * ub), (vb, va + q * vb), !even)
 
-theorem cosequence_det (qs : List Nat) (u0 u1 u2 v0 v1 v2 : Nat) (even : Bool)
-    (h12 : (u1 * v2 : Int) - u2 * v1 = if even then -1 else 1) (h01 : qs = [] → (u0 * v1 : Int) - u1 * v0 = if even then 1 else -1) :
-    let r := cosequence qs ((u0, u1, u2), (v0, v1, v2), even)
-    (r.1.1 * r.2.1.2.1 : Int) - r.1.2.1 * r.2.1.1 = if r.2.2 then 1 else -1 := by
-  induction qs generalizing u0 u1 u2 v0 v1 v2 even with
-  | nil => exact h01 rfl
+theorem cosequence_det (qs : List Nat) (ua ub va vb : Nat) (even : Bool) (h : (ua * vb : Int) - ub * va = if even then 1 else -1) :
+    let r := cosequence qs ((ua, ub), (va, vb), even)
+    (r.1.1 * r.2.1.2 : Int) - r.1.2 * r.2.1.1 = if r.2.2 then 1 else -1 := by
+  induction qs generalizing ua ub va vb even with
+  | nil => exact h
   | cons q qs ih =>
     simp only [cosequence]
     apply ih
-    · push_cast
-      cases even <;> simp at h12 ⊢ <;> grind
-    · intro _
-      cases even <;> simp at h12 ⊢ <;> grind
+    push_cast
+    cases even <;> simp at h ⊢ <;> grind
 
-/-- What `lehmer_simulate` starts from: `(0, 1, 0)`, `(0, 0, 1)`, and not `even`. -/
-def start : (Nat × Nat × Nat) × (Nat × Nat × Nat) × Bool := ((0, 1, 0), (0, 0, 1), false)
+/-- What `lehmer_simulate` starts from: the identity, and `even`. -/
+def start : (Nat × Nat) × (Nat × Nat) × Bool := ((1, 0), (0, 1), true)
 
-theorem start_det (qs : List Nat) (h : qs ≠ []) :
+theorem start_det (qs : List Nat) :
     let r := cosequence qs start
-    (r.1.1 * r.2.1.2.1 : Int) - r.1.2.1 * r.2.1.1 = if r.2.2 then 1 else -1 := by
-  match qs, h with
-  | q :: qs, _ =>
-    simp only [start, cosequence]
-    apply cosequence_det
-    · simp
-    · intro _; simp
+    (r.1.1 * r.2.1.2 : Int) - r.1.2 * r.2.1.1 = if r.2.2 then 1 else -1 :=
+  cosequence_det qs 1 0 0 1 true (by decide)
 
-/-- `lehmer_step`: with the cosequences of the quotients `qs` that the top limbs give, the two linear combinations; none where the matrix is the
-identity's (`v0 = 0`), a combination is below 0, or the new numbers aren't two smaller ones, the larger first: the caller divides then. -/
-def lehmerStep (qs : List Nat) (x y : List Nat) : Option (List Nat × List Nat) :=
+/-- `lehmer_step`: the matrix of the quotients `qs` that the top limbs give, applied to both numbers (with `even`, `x' = ua·x - va·y` and
+`y' = vb·y - ub·x`; else the opposite signs), the larger put first, and whether that exchanged them; none where it's the identity (`ub = 0`), a
+number is below 0, or the two aren't smaller than they were: the caller divides then. -/
+def lehmerStep (qs : List Nat) (x y : List Nat) : Option (List Nat × List Nat × Bool) :=
   let r := cosequence qs start
-  let (u0, u1, v0, v1, even) := (r.1.1, r.1.2.1, r.2.1.1, r.2.1.2.1, r.2.2)
-  if v0 = 0 ∨ 2 ^ 64 ≤ u0 ∨ 2 ^ 64 ≤ u1 ∨ 2 ^ 64 ≤ v0 ∨ 2 ^ 64 ≤ v1 then none else
-  let (a, b) := if even then (linComb (2 ^ 64) x u0 y v0, linComb (2 ^ 64) y v1 x u1)
-    else (linComb (2 ^ 64) y v0 x u0, linComb (2 ^ 64) x u1 y v1)
-  if a.2 ∧ b.2 ∧ value (2 ^ 64) b.1 ≤ value (2 ^ 64) a.1 ∧ value (2 ^ 64) a.1 < value (2 ^ 64) x ∧ value (2 ^ 64) b.1 < value (2 ^ 64) y
-  then some (a.1, b.1) else none
+  let (ua, ub, va, vb, even) := (r.1.1, r.1.2, r.2.1.1, r.2.1.2, r.2.2)
+  if ub = 0 ∨ 2 ^ 63 ≤ ua ∨ 2 ^ 63 ≤ ub ∨ 2 ^ 63 ≤ va ∨ 2 ^ 63 ≤ vb then none else
+  let a := if even then applyInto x y ua va vb ub else applyInto y x va ua ub vb
+  if a.2 then
+    let sw := decide (value (2 ^ 64) a.1.1 < value (2 ^ 64) a.1.2)
+    let (nx, ny) := if sw then (a.1.2, a.1.1) else (a.1.1, a.1.2)
+    if value (2 ^ 64) nx < value (2 ^ 64) x ∧ value (2 ^ 64) ny < value (2 ^ 64) y then some (nx, ny, sw) else none
+  else none
 
-/-- **A step of Lehmer's keeps the gcd**, and makes both numbers smaller, the larger first. -/
-theorem lehmerStep_right {qs x y x' y' : List Nat} (hx : Limbs (2 ^ 64) x) (hy : Limbs (2 ^ 64) y) (h : lehmerStep qs x y = some (x', y')) :
-    Nat.gcd (value (2 ^ 64) x') (value (2 ^ 64) y') = Nat.gcd (value (2 ^ 64) x) (value (2 ^ 64) y)
+/-- Two numbers with the gcd of `X` and `Y`, put in order, the larger first, and both smaller than they were; and the flag says whether they were
+exchanged. -/
+theorem lehmerStep_order {X Y : Nat} {p q x' y' : List Nat} {sw : Bool} (hp : Held (2 ^ 64) p) (hq : Held (2 ^ 64) q)
+    (g : Nat.gcd (value (2 ^ 64) p) (value (2 ^ 64) q) = Nat.gcd X Y)
+    (h : (if value (2 ^ 64) (if decide (value (2 ^ 64) p < value (2 ^ 64) q) = true then (q, p) else (p, q)).1 < X
+            ∧ value (2 ^ 64) (if decide (value (2 ^ 64) p < value (2 ^ 64) q) = true then (q, p) else (p, q)).2 < Y
+          then some ((if decide (value (2 ^ 64) p < value (2 ^ 64) q) = true then (q, p) else (p, q)).1,
+            (if decide (value (2 ^ 64) p < value (2 ^ 64) q) = true then (q, p) else (p, q)).2,
+            decide (value (2 ^ 64) p < value (2 ^ 64) q))
+          else none) = some (x', y', sw)) :
+    (Nat.gcd (value (2 ^ 64) x') (value (2 ^ 64) y') = Nat.gcd X Y
+      ∧ value (2 ^ 64) y' ≤ value (2 ^ 64) x' ∧ value (2 ^ 64) x' < X ∧ value (2 ^ 64) y' < Y
+      ∧ Limbs (2 ^ 64) x' ∧ Limbs (2 ^ 64) y' ∧ Normal x' ∧ Normal y')
+    ∧ (x', y') = (if sw then (q, p) else (p, q)) := by
+  by_cases o : value (2 ^ 64) p < value (2 ^ 64) q
+  · simp only [o, decide_true, ite_true] at h
+    split at h
+    · rename_i c
+      cases h
+      exact ⟨⟨by rw [Nat.gcd_comm, g], by omega, c.1, c.2, hq.1, hp.1, hq.2, hp.2⟩, by simp⟩
+    · cases h
+  · simp only [o, decide_false, Bool.false_eq_true, ite_false] at h
+    split at h
+    · rename_i c
+      cases h
+      exact ⟨⟨g, by omega, c.1, c.2, hp.1, hq.1, hp.2, hq.2⟩, by simp⟩
+    · cases h
+
+/-- **A step of Lehmer's keeps the gcd**, and makes both numbers smaller, the larger first; they are the matrix's, its rows exchanged where the
+flag says so. -/
+theorem lehmerStep_right {qs x y x' y' : List Nat} {sw : Bool} (hx : Limbs (2 ^ 64) x) (hy : Limbs (2 ^ 64) y)
+    (h : lehmerStep qs x y = some (x', y', sw)) :
+    (Nat.gcd (value (2 ^ 64) x') (value (2 ^ 64) y') = Nat.gcd (value (2 ^ 64) x) (value (2 ^ 64) y)
       ∧ value (2 ^ 64) y' ≤ value (2 ^ 64) x' ∧ value (2 ^ 64) x' < value (2 ^ 64) x ∧ value (2 ^ 64) y' < value (2 ^ 64) y
-      ∧ Limbs (2 ^ 64) x' ∧ Limbs (2 ^ 64) y' ∧ Normal x' ∧ Normal y' := by
-  have hβ : 1 < 2 ^ 64 := by decide
+      ∧ Limbs (2 ^ 64) x' ∧ Limbs (2 ^ 64) y' ∧ Normal x' ∧ Normal y')
+    ∧ (let r := cosequence qs start
+       let (ua, ub, va, vb, even) := (r.1.1, r.1.2, r.2.1.1, r.2.1.2, r.2.2)
+       let p : Int := if even then ua * value (2 ^ 64) x - va * value (2 ^ 64) y else va * value (2 ^ 64) y - ua * value (2 ^ 64) x
+       let q : Int := if even then vb * value (2 ^ 64) y - ub * value (2 ^ 64) x else ub * value (2 ^ 64) x - vb * value (2 ^ 64) y
+       ((value (2 ^ 64) x' : Int), (value (2 ^ 64) y' : Int)) = (if sw then (q, p) else (p, q))
+         ∧ ua < 2 ^ 63 ∧ ub < 2 ^ 63 ∧ va < 2 ^ 63 ∧ vb < 2 ^ 63) := by
   simp only [lehmerStep] at h
+  have det := start_det qs
+  generalize cosequence qs start = r at *
+  obtain ⟨⟨ua, ub⟩, ⟨va, vb⟩, even⟩ := r
+  simp only at h det
   split at h
   · cases h
   rename_i c
   simp only [not_or, Nat.not_le] at c
-  obtain ⟨nz, l0, l1, l2, l3⟩ := c
-  have qne : qs ≠ [] := by
-    intro e; subst e; simp [start, cosequence] at nz
-  have det := start_det qs qne
-  generalize cosequence qs start = r at *
-  obtain ⟨⟨u0, u1, u2⟩, ⟨v0, v1, v2⟩, even⟩ := r
-  simp only at nz l0 l1 l2 l3 det h ⊢
-  generalize hX : value (2 ^ 64) x = X
-  generalize hY : value (2 ^ 64) y = Y
+  obtain ⟨-, l0, l1, l2, l3⟩ := c
+  generalize hX : value (2 ^ 64) x = X at *
+  generalize hY : value (2 ^ 64) y = Y at *
   cases even
   · simp only [Bool.false_eq_true, ite_false] at h det
-    obtain ⟨a1, a2, la, na⟩ := linComb_right hβ l2 l0 hy hx (pm := v0) (nm := u0)
-    obtain ⟨b1, b2, lb, nb⟩ := linComb_right hβ l1 l3 hx hy (pm := u1) (nm := v1)
+    obtain ⟨a1, hp, hq⟩ := applyInto_right l2 l0 l1 l3 hy hx
     split at h
     · rename_i ok
-      cases h
-      obtain ⟨oa, ob, le, ltx, lty⟩ := ok
-      have ea := a1 oa
-      have eb := b1 ob
-      rw [hX, hY] at ea eb
-      refine ⟨?_, le, by rw [hX] at ltx; exact ltx, by rw [hY] at lty; exact lty, la, lb, na, nb⟩
-      apply gcd_unimodular (a := -(u0 : Int)) (b := v0) (c := u1) (d := -(v1 : Int))
-      · rw [Int.neg_mul]; have := congrArg (fun n : Nat => (n : Int)) ea; push_cast at this; omega
-      · rw [Int.neg_mul]; have := congrArg (fun n : Nat => (n : Int)) eb; push_cast at this; omega
-      · right; grind
+      obtain ⟨ep, eq⟩ := a1 ok
+      rw [hX, hY] at ep eq
+      have g : Nat.gcd (value (2 ^ 64) (applyInto y x va ua ub vb).1.1) (value (2 ^ 64) (applyInto y x va ua ub vb).1.2) = Nat.gcd X Y := by
+        apply gcd_unimodular (a := -(ua : Int)) (b := va) (c := ub) (d := -(vb : Int))
+        · rw [ep]; grind
+        · rw [eq]; grind
+        · right; grind
+      obtain ⟨facts, e⟩ := lehmerStep_order hp hq g h
+      refine ⟨facts, ?_⟩
+      simp only [Bool.false_eq_true, ite_false]
+      refine ⟨?_, l0, l1, l2, l3⟩
+      cases sw <;> simp only [Prod.mk.injEq, Bool.false_eq_true, ite_false, ite_true] at e ⊢ <;> obtain ⟨rfl, rfl⟩ := e <;> exact ⟨by first | rw [ep] | rw [eq], by first | rw [ep] | rw [eq]⟩
     · cases h
   · simp only [ite_true] at h det
-    obtain ⟨a1, a2, la, na⟩ := linComb_right hβ l0 l2 hx hy (pm := u0) (nm := v0)
-    obtain ⟨b1, b2, lb, nb⟩ := linComb_right hβ l3 l1 hy hx (pm := v1) (nm := u1)
+    obtain ⟨a1, hp, hq⟩ := applyInto_right l0 l2 l3 l1 hx hy
     split at h
     · rename_i ok
-      cases h
-      obtain ⟨oa, ob, le, ltx, lty⟩ := ok
-      have ea := a1 oa
-      have eb := b1 ob
-      rw [hX, hY] at ea eb
-      refine ⟨?_, le, by rw [hX] at ltx; exact ltx, by rw [hY] at lty; exact lty, la, lb, na, nb⟩
-      apply gcd_unimodular (a := (u0 : Int)) (b := -(v0 : Int)) (c := -(u1 : Int)) (d := v1)
-      · rw [Int.neg_mul]; have := congrArg (fun n : Nat => (n : Int)) ea; push_cast at this; omega
-      · rw [Int.neg_mul]; have := congrArg (fun n : Nat => (n : Int)) eb; push_cast at this; omega
-      · left; grind
+      obtain ⟨ep, eq⟩ := a1 ok
+      rw [hX, hY] at ep eq
+      have g : Nat.gcd (value (2 ^ 64) (applyInto x y ua va vb ub).1.1) (value (2 ^ 64) (applyInto x y ua va vb ub).1.2) = Nat.gcd X Y := by
+        apply gcd_unimodular (a := (ua : Int)) (b := -(va : Int)) (c := -(ub : Int)) (d := vb)
+        · rw [ep]; grind
+        · rw [eq]; grind
+        · left; grind
+      obtain ⟨facts, e⟩ := lehmerStep_order hp hq g h
+      refine ⟨facts, ?_⟩
+      simp only [ite_true]
+      refine ⟨?_, l0, l1, l2, l3⟩
+      cases sw <;> simp only [Prod.mk.injEq, Bool.false_eq_true, ite_false, ite_true] at e ⊢ <;> obtain ⟨rfl, rfl⟩ := e <;> exact ⟨by first | rw [ep] | rw [eq], by first | rw [ep] | rw [eq]⟩
     · cases h
 
 /-! ## The loop, and what's left -/
@@ -343,7 +339,7 @@ def lehmerLoop (qs : List Nat → List Nat → List Nat) : (fuel : Nat) → List
   | fuel + 1, x, y =>
     if 2 < x.length ∧ 1 < y.length then
       match lehmerStep (qs x y) x y with
-      | some (x', y') => lehmerLoop qs fuel x' y'
+      | some (x', y', _) => lehmerLoop qs fuel x' y'
       | none => lehmerLoop qs fuel y (limbsOf (2 ^ 64) (value (2 ^ 64) x % value (2 ^ 64) y))
     else (x, y)
 
@@ -363,8 +359,8 @@ theorem lehmerLoop_right (qs : List Nat → List Nat → List Nat) {fuel : Nat} 
         have : 0 < (2 ^ 64) ^ (y.length - 1) := Nat.pow_pos (by decide)
         omega
       split
-      · rename_i x' y' e
-        obtain ⟨g, le', lx, ly, l1, l2, n1, n2⟩ := lehmerStep_right hx.1 hy.1 e
+      · rename_i x' y' sw e
+        obtain ⟨⟨g, le', lx, ly, l1, l2, n1, n2⟩, -⟩ := lehmerStep_right hx.1 hy.1 e
         obtain ⟨a, b, c', d, f⟩ := ih ⟨l1, n1⟩ ⟨l2, n2⟩ le' (by omega)
         exact ⟨by rw [a, g], b, c', d, f⟩
       · obtain ⟨v, h⟩ := limbsOf_right (β := 2 ^ 64) (by decide) (value (2 ^ 64) x % value (2 ^ 64) y)
@@ -435,7 +431,7 @@ theorem gcdBy_right (qs : List Nat → List Nat → List Nat) {hgcd : List Nat �
   obtain ⟨g2, le2, short, h3, h4⟩ := lehmerLoop_right qs h1 h2 le1 (Nat.lt_succ_self _) (fuel := value (2 ^ 64) x' + value (2 ^ 64) y' + 1)
   rw [gcdTail_right hr h3 h4 le2 short, g2, g1, g]
 
-/-- **`gcd_mag` is `Nat.gcd`, with `gcd_by` for what it asks** (`gcdMag_right` took it for `Nat.gcd`): whatever the top limbs give, with the half-gcds'
+/-- **`gcd_mag_into` is `Nat.gcd`, with `gcd_by` for what it asks** (`gcdMag_right` took it for `Nat.gcd`): whatever the top limbs give, with the half-gcds'
 rounds taken for what they are. -/
 theorem gcdMag_lehmer (qs : List Nat → List Nat → List Nat) {hgcd : List Nat → List Nat → List Nat × List Nat} {rest : List Nat → Nat → Nat}
     (hr : Rest rest) (hh : ∀ x y, Held (2 ^ 64) x → Held (2 ^ 64) y → value (2 ^ 64) y ≤ value (2 ^ 64) x →
