@@ -459,7 +459,12 @@ impl Ctx {
         rerun: bool,
         reference_kernel: bool,
     ) -> Result<Ctx, String> {
-        let logs = work.join("logs");
+        let all = work.join("logs");
+        for old in old_logs(&all, std::time::SystemTime::now(), process_alive) {
+            // (another run that begins now may take it away as well)
+            let _ = crate::fetch::remove_tree(&old);
+        }
+        let logs = all.join(std::process::id().to_string());
         std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
         let reference_id = reference_identity(&reference)?;
         // spec 040 FR58: the `.olean` parts each run writes are kept under their hashes here.
@@ -2496,6 +2501,14 @@ fn stale_run_dirs(side: &Path, alive: impl Fn(u32) -> bool) -> Vec<PathBuf> {
     v
 }
 
+/// spec 040 FR49: the directories of logs in `all` whose process is gone and that got their last file or directory a day ago or more: until
+/// then somebody may look why something failed.
+fn old_logs(all: &Path, now: std::time::SystemTime, alive: impl Fn(u32) -> bool) -> Vec<PathBuf> {
+    let old = untaken(all, now);
+    let gone = stale_run_dirs(all, alive).into_iter();
+    gone.filter(|d| old.contains(d)).collect()
+}
+
 /// Whether process `pid` runs (Linux's /proc; elsewhere every process counts as running, so
 /// nothing is pruned).
 fn process_alive(pid: u32) -> bool {
@@ -3485,6 +3498,22 @@ mod tests {
         assert_eq!(old, [root.join("F0001"), root.join("seed-1")]);
         assert!(untaken(&root.join("missing"), hours(25)).is_empty());
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 040 FR49: a run's logs lie in a directory of its process, which stays a day when that is gone.
+    #[test]
+    fn a_runs_logs_stay_for_a_day() {
+        let all = std::env::temp_dir().join(format!("slean-logs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&all);
+        let own = std::process::id().to_string();
+        for d in ["1", "2", own.as_str(), "notes"] {
+            std::fs::create_dir_all(all.join(d)).unwrap();
+        }
+        let now = std::time::SystemTime::now();
+        let after = |h: u64| old_logs(&all, now + Duration::from_secs(h * 3600), |pid| pid == 2);
+        assert_eq!(after(23), Vec::<PathBuf>::new());
+        assert_eq!(after(25), [all.join("1")]);
+        std::fs::remove_dir_all(&all).unwrap();
     }
 
     /// spec 040 FR48: a cached slean run that failed its test is run anew, a passing one and any
