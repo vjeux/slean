@@ -7,6 +7,9 @@
 //!   order of the last steps is M. Bodrato's, "Towards Optimal Toom-Cook Multiplication for
 //!   Univariate and Multivariate Polynomials in Characteristic 2 and 0", 2007);
 //! - Toom and Cook's in four pieces ([`toom44`]) from [`TOOM4`] on: seven of a quarter of the length;
+//!   and in six ([`toom66`]) from [`TOOM6`] on: eleven of a sixth;
+//! - for numbers of unlike lengths, Toom and Cook's with the longer one in more pieces than the shorter one:
+//!   three by two ([`toom32`]), four by two ([`toom42`]), four by three ([`toom43`]) and five by three ([`toom53`]);
 //! - a transform's ([`ntt`]), from the length that [`ntt::takes`] says on;
 //! - the schoolbook's by a longer number that is mostly zeros, for its other limbs only ([`sparse`]).
 //!
@@ -14,7 +17,7 @@
 
 use super::toom::{
     LESS, MINUS, combined, exact, sign, toom32, toom32_room, toom42, toom43, toom44, toom44_room,
-    toom66, toom66_room,
+    toom53, toom66, toom66_room,
 };
 use super::{add_at, add_to, difference, ntt, sub_from, sum};
 
@@ -38,6 +41,16 @@ const TOOM4_SQUARE: usize = 350;
 /// 58% of the longer one's limbs and at most two of its thirds (measured: from 58% on Toom-3/2 takes 0.2 to 13% less time than Karatsuba's way at every
 /// length from here; at 51 to 56%, at 100 to 120 limbs, up to 4% more).
 const TOOM32: usize = 40;
+
+/// From this many limbs of the shorter number on, a product of a number in five parts by one in three ([`toom53`]) is taken where the shorter one has at
+/// least 7 limbs more than half of the longer one's and at most three of its fifths (measured beside the ways that took these shapes before, at each length
+/// from 232 to 520 limbs and at every hundredth from there to 3,000: nowhere slower, and 6% faster in the median; nearer to half up to 3% slower at some
+/// lengths).
+const TOOM53: usize = 140;
+
+// (Toom-5/3's room, five products of a fifth's length and one more, is less than Toom-3's, which `scratch` counts from Toom-3's limit on: so that it
+// does for Toom-5/3 too, its limit is not below it)
+const _: () = assert!(TOOM53 >= TOOM3);
 
 /// From this many limbs of the shorter number on, a product of a number in four parts by one in three ([`toom43`]) is taken where the shorter one has more
 /// than two of the longer one's thirds and at most three of its quarters (measured: from here on Toom-4/3 takes 1 to 18% less time than Toom-3 at every
@@ -465,6 +478,8 @@ pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
             true => toom42(r, a, b, t),
             false => by_pieces(r, a, b, t),
         }
+    } else if m >= TOOM53 && 2 * m >= n + 14 && m <= 3 * n.div_ceil(5) {
+        toom53(r, a, b, t);
     } else if m >= TOOM32 && 50 * m >= 29 * n && m <= 2 * n.div_ceil(3) {
         toom32(r, a, b, t);
     } else if m >= TOOM43 && m > 2 * n.div_ceil(3) && m <= 3 * n.div_ceil(4) {
@@ -693,6 +708,9 @@ mod tests {
             2 * TOOM32,
             TOOM43,
             3 * TOOM43 / 2,
+            2 * TOOM53 - 14,
+            5 * TOOM53 / 3,
+            5 * TOOM53 / 2,
         ];
         let mut lengths: Vec<usize> = (1..=8).chain([13, 350, 694, 1000]).collect();
         lengths.extend(edges.iter().flat_map(|&n| n - 2..=n + 2));
@@ -704,12 +722,14 @@ mod tests {
                 (5 * n.div_ceil(6)).min(n),
                 (29 * n).div_ceil(50),
                 (29 * n).div_ceil(50) - 1,
-                (3 * n.div_ceil(4)).min(n),
-                (2 * n.div_ceil(3) + 1).min(n),
                 (3 * n.div_ceil(4) + 1).min(n),
                 (3 * n.div_ceil(4)).min(n),
                 (2 * n.div_ceil(3) + 1).min(n),
+                (3 * n.div_ceil(5)).min(n),
+                (3 * n.div_ceil(5) + 1).min(n),
                 (2 * n.div_ceil(3)).min(n),
+                (n + 14).div_ceil(2),
+                (n + 14).div_ceil(2) - 1,
                 n.div_ceil(2) + 1,
                 n.div_ceil(2),
                 (2 * n).div_ceil(5),
@@ -757,11 +777,16 @@ mod tests {
 
     /// spec 010 FR2: a product is right over room that held other numbers, as it is inside another product: each way writes every limb of it, beside
     /// the shapes where the way changes (Toom-6 for a shorter number of more than five sixths, Toom-4 of more than three quarters, Toom-3 of more than two
-    /// thirds, Toom-4/3 to three quarters, Toom-3/2 from 58% to two thirds, Toom-4/2 from its limit on), and squares.
+    /// thirds, Toom-4/3 to three quarters, Toom-3/2 from 58% to two thirds, Toom-5/3 from 7 limbs above half to three fifths, Toom-4/2 from its limit on),
+    /// and squares.
     #[test]
     fn products_over_room_that_held_numbers() {
         let mut rng = Random::new(0x6c1b_9f02_77d4_3a85);
         let mut shapes = vec![
+            (300, 3 * 300usize.div_ceil(5)),
+            (300, 157),
+            (300, 156),
+            (266, TOOM53),
             (200, 3 * 200usize.div_ceil(4)),
             (210, TOOM43),
             (210, 2 * 210usize.div_ceil(3) + 1),
