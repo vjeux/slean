@@ -608,6 +608,11 @@ pub fn any(u: Level, p: Obj) -> bool {
 pub fn mk_level_succ_ex(u: Level) -> Level {
     Level::succ(u)
 }
+/// `mkLevelMVarEx` (`lean_level_mk_mvar`).
+#[lean_obj::lean_export("Lean.mkLevelMVarEx", symbol = "lean_level_mk_mvar")]
+pub fn mk_level_mvar_ex(m: LevelMVarId) -> Level {
+    Level::mvar(m)
+}
 /// `mkLevelParamEx` (`lean_level_mk_param`).
 #[lean_obj::lean_export("Lean.mkLevelParamEx", symbol = "lean_level_mk_param")]
 pub fn mk_level_param_ex(n: Name) -> Level {

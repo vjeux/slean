@@ -421,6 +421,23 @@ pub fn option_decls(env: Option<&LeanEnvironment>) -> Result<Obj, IoError> {
         slean_rt::containers::tree_map::raw::erase(&cmp, m, n.as_obj())
     }))
 }
+/// `getOptionDeclsArray` (`lean_get_option_decls_array`): [`get_option_decls`] in the map's order, each with its name.
+#[lean_obj::lean_export(
+    "Lean.getOptionDeclsArray",
+    symbol = "lean_get_option_decls_array",
+    io,
+    boxed
+)]
+pub fn get_option_decls_array()
+-> Result<lean_obj::LArray<lean_types::Prod<Name, OptionDecl>>, IoError> {
+    let decls = get_option_decls()?;
+    let mut all = Vec::new();
+    slean_rt::containers::tree_map::raw::foldl(&decls, (), |(), name, decl| {
+        let decl = OptionDecl::cast_ref(decl).clone();
+        all.push(lean_types::Prod::new(Name::cast_ref(name).clone(), decl));
+    });
+    Ok(lean_obj::LArray::from_vec(all))
+}
 /// `getOptionDecl name`: among every registered option (an `IO` caller has no environment).
 #[lean_obj::lean_export("Lean.getOptionDecl", io, boxed)]
 pub fn get_option_decl(name: Name) -> Result<OptionDecl, IoError> {
