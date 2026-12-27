@@ -149,6 +149,45 @@ static LOCAL_CODES: lean_obj::session::SessionLocal<LocalCodes> =
 
 const LOCAL_CODES_MAX: usize = 10_000;
 
+/// spec 015 FR36: what an imported module has for the names of functions, for all files that have the same of it ([`HasOf`]).
+#[derive(Default)]
+struct ModuleCodes {
+    /// spec 015 FR92: whether it has a name twice, once asked for ([`LeanEnv::names_one_twice`]).
+    twice: OnceLock<bool>,
+    /// The code found for a function, or for its boxed version: none where the module has none, or two.
+    codes: RwLock<FxMap<(FnId, bool), Option<Arc<Code>>>>,
+}
+
+/// What a file has of an imported module, as far as that says which code a name has there: the module's data and its IR declarations, by the
+/// addresses of these persistent objects (0 where it has no such declarations), its world (spec 015 FR73), and whether it's of Lean's own
+/// library (FR74). The world alone doesn't say it: a file that imports a module without `meta` has the same world for it as one that imports
+/// it with, and only the types of its functions.
+#[derive(Clone, Copy)]
+struct HasOf {
+    data: usize,
+    ir: usize,
+    world: World,
+    leans: bool,
+}
+
+/// spec 015 FR36: the codes of the module of which a file has `of`, kept for the process until regions are released
+/// ([`ByAddr::forgetting`]: a code can hold objects that lie in them).
+fn codes_of(of: HasOf) -> Arc<ModuleCodes> {
+    type Codes = FxMap<(usize, World, bool), Arc<ModuleCodes>>;
+    static C: OnceLock<RwLock<ByAddr<Codes>>> = OnceLock::new();
+    let all = C.get_or_init(|| RwLock::new(ByAddr::forgetting()));
+    let its = (of.ir, of.world, of.leans);
+    let known = {
+        let all = all.read().unwrap();
+        all.get(of.data).and_then(|codes| codes.get(&its).cloned())
+    };
+    known.unwrap_or_else(|| {
+        let mut all = all.write().unwrap();
+        let codes = all.current().entry(of.data).or_default();
+        codes.entry(its).or_default().clone()
+    })
+}
+
 /// spec 015 FR36: what finding the code of a function answered, for the imports that answered it.
 /// An imported declaration's IR is its module's, read from the imports, so the answer is the same
 /// in every environment of those imports; a function that no import declares is the current
@@ -201,8 +240,8 @@ struct Imports {
     /// spec 015 FR92: whether one of users' that is a symbol of this process has a name twice, once asked for
     /// ([`LeanEnv::some_have_two`]).
     have_two: OnceLock<bool>,
-    /// The same of each module by itself ([`LeanEnv::names_one_twice`]).
-    twice: Vec<OnceLock<bool>>,
+    /// spec 015 FR36: each one's codes, once a function of it is looked up ([`LeanEnv::codes_in`]).
+    codes: Vec<OnceLock<Option<Arc<ModuleCodes>>>>,
     /// spec 015 FR74: the pack the library was read from, its path and content id; `None` where it
     /// is in none.
     pack: Option<(Arc<std::path::Path>, PackKey)>,
@@ -1457,7 +1496,7 @@ impl<O: Objects> LeanEnv<O> {
                         }
                     }
                 }
-                Arc::new(Imports {
+                let imports = Arc::new(Imports {
                     worlds: slean_ir::code::worlds(&modules),
                     only_code: self.modules_by_code_alone(),
                     leans: whose.iter().map(|of| *of == Whose::Library).collect(),
@@ -1469,16 +1508,45 @@ impl<O: Objects> LeanEnv<O> {
                     files: OnceLock::new(),
                     hidden: Default::default(),
                     have_two: Default::default(),
-                    twice: modules.iter().map(|_| OnceLock::new()).collect(),
+                    codes: modules.iter().map(|_| OnceLock::new()).collect(),
                     places: OnceLock::new(),
                     library,
                     objects: Default::default(),
                     exports: Default::default(),
                     names: Default::default(),
                     kept: Default::default(),
+                });
+                // (at once: each command's environments ask, and working it out takes longer than most of what they ask it for)
+                FOUND_BY_IMPORTS.with(|c| {
+                    let mut c = c.0.write().unwrap();
+                    let held = c.hold(header.addr(), (Shared::new(header.clone()), imports));
+                    held.1.clone()
                 })
             })
         })
+    }
+
+    /// spec 015 FR36: the codes of the imported module at `m`, which this file shares with all that have the same of it ([`codes_of`]).
+    /// `None` where the module's objects aren't persistent, as another object can have their addresses later.
+    fn codes_in(&self, m: usize) -> Option<&ModuleCodes> {
+        use lean_types::lean::environment::EnvironmentHeaderApi as _;
+        use slean_lean::compiler_ir::compiler::ir::compiler_m::imported_ir_entries;
+        let imports = self.imports();
+        let codes = imports.codes[m].get_or_init(|| {
+            let header = slean_lean::env::environment::header(self.env());
+            let (data, ir) = (header.module_data(), imported_ir_entries(self.env()));
+            let (data, ir) = (data.get(m)?, ir.get(m)?);
+            let at = |o: &LObj| is_persistent(o).then(|| o.addr());
+            // (an array of no declarations made by the import)
+            let none = || ir.is_empty().then_some(0);
+            Some(codes_of(HasOf {
+                data: at(data.as_obj())?,
+                ir: at(ir.as_obj()).or_else(none)?,
+                world: imports.worlds[m],
+                leans: imports.leans[m],
+            }))
+        });
+        codes.as_deref()
     }
 
     /// spec 015 FR74: whose the modules are that this environment imports, and the
@@ -1599,7 +1667,9 @@ impl<O: Objects> LeanEnv<O> {
     /// Whether the module `m` has a name twice.
     fn names_one_twice(&self, m: usize) -> bool {
         use slean_lean::compiler_ir::compiler::ir::compiler_m::names_one_twice;
-        *self.imports().twice[m].get_or_init(|| names_one_twice(self.env(), m))
+        let ask = || names_one_twice(self.env(), m);
+        self.codes_in(m)
+            .map_or_else(ask, |its| *its.twice.get_or_init(ask))
     }
 
     /// spec 015 FR92: whether the module of the function `f` has two of its name, or of its boxed version's
@@ -1721,12 +1791,38 @@ impl<O: Objects> LeanEnv<O> {
         library.has(&m).then(|| library.code(&m, f, boxed))
     }
 
-    /// The code of the function `f` (or of `f._boxed`) the imported module `m` declares.
+    /// The code of the function `f` (or of `f._boxed`) the imported module `m` declares; none where it declares two (spec 015 FR92: nothing
+    /// says which, [`Env::why_missing`]). It's found once for all files that have the same of the module (FR36), but for one that the run
+    /// loaded, whose library has its own.
     fn code_in(&self, m: &ImportedModule, f: FnId, boxed: bool) -> Option<Arc<Code>> {
+        let find = || {
+            let name = name_of(f);
+            let has_two = || match boxed {
+                true => self.has_two_of(m, &name.str("_boxed")),
+                false => self.has_two_of(m, name),
+            };
+            if !self.is_leans(m) && has_two() {
+                return None;
+            }
+            let loaded = self.loaded_code(m, name, boxed);
+            loaded.unwrap_or_else(|| self.read_code(m, f, boxed))
+        };
+        let library = self.imports().library.as_ref();
+        let is_loaded = library.is_some_and(|l| l.has(name_of(m.name)));
+        let Some(its) = self.codes_in(m.idx as usize).filter(|_| !is_loaded) else {
+            return find();
+        };
+        let known = its.codes.read().unwrap().get(&(f, boxed)).cloned();
+        known.unwrap_or_else(|| {
+            let code = find();
+            let mut codes = its.codes.write().unwrap();
+            codes.entry((f, boxed)).or_insert(code).clone()
+        })
+    }
+
+    /// The code of the function `f` (or of `f._boxed`) that the imported module `m` has, read from its declaration.
+    fn read_code(&self, m: &ImportedModule, f: FnId, boxed: bool) -> Option<Arc<Code>> {
         let imports = self.imports();
-        if let Some(code) = self.loaded_code(m, name_of(f), boxed) {
-            return code;
-        }
         let at = m.idx as u32;
         let world = imports.worlds[at as usize];
         let each = |f: &Name, closed_over: bool| self.meant_by(at, f, closed_over);
@@ -1792,13 +1888,7 @@ impl<O: Objects> LeanEnv<O> {
             None => {
                 let imports = self.imports();
                 let name = name_of(f);
-                let is_two = |m: &ImportedModule| match boxed {
-                    true => self.has_two_of(m, &name.str("_boxed")),
-                    false => self.has_two_of(m, &name),
-                };
-                let found = match (self.imported_module(&name), name.owner()) {
-                    // spec 015 FR92: nothing says which ([`Env::why_missing`])
-                    (Some(m), _) if !self.is_leans(&m) && is_two(&m) => Found::Imported(None),
+                let found = match (self.imported_module(name), name.owner()) {
                     (Some(m), _) => Found::Imported(self.code_in(&m, f, boxed)),
                     (None, _) if self.is_the_files(&name) => Found::Local,
                     // spec 015 FR74: a name Lean's library uses is the library's.
@@ -3096,6 +3186,37 @@ mod seen_versions_tests {
             let read = finished.recv_timeout(Duration::from_secs(60));
             assert_eq!(read, Ok(n), "a thread waits for another that waits for it");
         }
+    }
+}
+
+#[cfg(test)]
+mod codes_of_modules_tests {
+    use super::*;
+
+    /// spec 015 FR36: files that have the same of a module share its codes. Another part of its data or of its code, another world, or another
+    /// answer to whose it is, is another's; and nothing kept stays once regions are released.
+    #[test]
+    fn files_that_have_the_same_of_a_module_share_its_codes() {
+        let of = HasOf {
+            data: 8,
+            ir: 16,
+            world: 5,
+            leans: false,
+        };
+        let same = |a: HasOf, b: HasOf| Arc::ptr_eq(&codes_of(a), &codes_of(b));
+        assert!(same(of, of));
+        let others = [
+            HasOf { data: 24, ..of },
+            HasOf { ir: 0, ..of },
+            HasOf { world: 6, ..of },
+            HasOf { leans: true, ..of },
+        ];
+        for other in others {
+            assert!(!same(of, other) && same(other, other));
+        }
+        let before = codes_of(of);
+        slean_base::regions::count_freed();
+        assert!(!Arc::ptr_eq(&before, &codes_of(of)));
     }
 }
 
