@@ -15,9 +15,7 @@ type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 use crate::data::vocab::message::has_tag_u as has_tag;
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi, MessageData, MessageSeverity, NamingContext, NamingContextApi,
-};
+use lean_types::lean::message::{BaseMessage, MessageData, MessageSeverity, NamingContext};
 use lean_types::prelude::*;
 
 fn tag(parts: &[&str]) -> Name {

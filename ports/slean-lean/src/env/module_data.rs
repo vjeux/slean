@@ -12,18 +12,17 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Option as LOption;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::Prod;
+use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
-use lean_types::lean::declaration::{ConstantInfo, ConstantValApi};
+use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::{
-    AsyncMode, AsyncModeView, EnvExtensionApi, EnvironmentHeaderApi, KernelEnvironment,
-    KernelEnvironmentApi, LeanEnvironment, ModuleData, ModuleDataApi, OLeanEntries,
-    OLeanEntriesApi, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
+    AsyncMode, AsyncModeView, ExceptionApi, KernelEnvironment, LeanEnvironment, ModuleData,
+    OLeanEntries, OLeanLevel, PersistentEnvExtension,
 };
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::part::Part;
 use slean_kernel_lean::environment::{AxiomsSaid, TakenIn};
@@ -773,10 +772,9 @@ pub(crate) mod region {
 
 use lean_obj::Nat;
 use lean_types::lean::environment::{
-    EffectiveImport, EffectiveImportApi, ImportState, ImportStateApi, ImportedModule,
-    ImportedModuleApi,
+    EffectiveImport, ImportState, ImportStateApi, ImportedModule, ImportedModuleApi,
 };
-use lean_types::lean::setup::{Import, ImportApi};
+use lean_types::lean::setup::Import;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use slean_rt::containers::HashMapExt;
 
@@ -2121,7 +2119,7 @@ pub(crate) fn import_modules_core_own(
 
 // ----- subsumesInfo -----
 
-use lean_types::lean::declaration::{AxiomValApi, ConstantInfoView, TheoremValApi};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView};
 
 fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {

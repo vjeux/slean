@@ -5,13 +5,13 @@
 //! lean-derive (never hand-port a derived instance).
 
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::meta::basic::{
     PersistentSynthInstanceCache, PersistentSynthInstanceCacheApi as _, SynthInstanceCacheEntry,
     SynthInstanceCacheKey, SynthNormClosureMemo,
 };
 use lean_types::lean::metavar_context::{
-    MetavarContext, MetavarContextApi as _, SynthNormMemoSlot, SynthNormMemoSlotApi as _,
+    MetavarContext, SynthNormMemoSlot, SynthNormMemoSlotApi as _,
 };
 use lean_types::prelude::*;
 

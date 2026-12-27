@@ -6,8 +6,8 @@
 use crate::elab_decl::util::*;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::elab::arg::{Arg, ArgView, NamedArg, NamedArgApi};
 use lean_types::lean::elab::info_tree::types::Info;
 use lean_types::lean::elab::match_alt_view::{MatchAltView, MatchAltViewApi};
@@ -16,7 +16,7 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::monad::{CollectPatternVarsM, TermM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod, ProdApi};
+use lean_types::{Boxed, List, Option as LOption, Prod};
 
 names! {
     ELAB_MATCH = "Elab.match";

@@ -6,9 +6,7 @@ use crate::compiler::lcnf::impure::lcnf_m::{
     code_update_alts, code_update_cont, code_update_jp, fun_decl_update, map_alts_code,
 };
 use lean_obj::{Nat, Obj};
-use lean_types::lean::compiler::lcnf::basic::{
-    Code, CodeApi, CodeView, Decl, DeclApi, DeclValue, DeclValueView, FunDeclApi,
-};
+use lean_types::lean::compiler::lcnf::basic::{Code, CodeView, Decl, DeclValue, DeclValueView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;

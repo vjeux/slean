@@ -8,17 +8,14 @@ use crate::core::rt::message as msg;
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::Prod;
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::doc_string::deferred_check::{DeferredCheck, DeferredCheckApi};
-use lean_types::lean::environment::{
-    EnvExtensionApi as _, LeanEnvironment, PersistentEnvExtensionApi as _,
-};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 
 type R<T> = Result<T, Exception>;
 

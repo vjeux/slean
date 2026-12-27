@@ -12,7 +12,8 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::lsp::basic_aux::Position;
 use lean_types::lean::data::lsp::language_features::{
-    CompletionItem, CompletionList, CompletionParams, ResolvableCompletionItemData,
+    CompletionItem, CompletionList, CompletionListApi, CompletionParams, CompletionParamsApi,
+    ResolvableCompletionItemData,
 };
 use lean_types::lean::data::position::FileMap;
 use lean_types::prelude::*;

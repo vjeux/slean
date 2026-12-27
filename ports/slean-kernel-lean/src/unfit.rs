@@ -110,8 +110,8 @@ mod tests {
     use super::*;
     use lean_obj::{LArray, LString};
     use lean_types::List;
-    use lean_types::lean::declaration::{AxiomVal, ConstantVal, TheoremVal};
-    use lean_types::lean::expr::Literal;
+    use lean_types::lean::declaration::{AxiomVal, ConstantInfoApi, ConstantVal, TheoremVal};
+    use lean_types::lean::expr::{Literal, LiteralApi};
     use lean_types::prelude::*;
     use slean_olean::agree::shown;
 

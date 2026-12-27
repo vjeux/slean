@@ -5,7 +5,9 @@
 use super::*;
 use lean_obj::monad::{Io, Layer, LeanRef, MonadHandle as _, ReaderLayer};
 use lean_types::lean::core_m::State as CoreState;
+use lean_types::lean::level::LevelMVarIdApi;
 use lean_types::lean::meta::basic::State as MetaState;
+use lean_types::lean::meta::tactic::simp::simp_theorems::{OriginApi, SimpTheoremApi};
 use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 
 thread_local! {

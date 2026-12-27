@@ -11,7 +11,9 @@ use lean_obj::{Int, LeanLazy, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::grind::order::types::{ProofInfo, Weight};
+use lean_types::lean::meta::tactic::grind::order::types::{
+    ProofInfo, ProofInfoApi, Weight, WeightApi,
+};
 use lean_types::monad::OrderM;
 use lean_types::prelude::*;
 

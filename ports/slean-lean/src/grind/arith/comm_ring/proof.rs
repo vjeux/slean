@@ -41,7 +41,7 @@ use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::arith::types::CommSemiring;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::proof::{
-    Context as ProofContext, NormResult, State as ProofState,
+    Context as ProofContext, ContextApi, NormResult, NormResultApi, State as ProofState, StateApi,
 };
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     DiseqCnstr, EqCnstr, EqCnstrProofView, PolyDerivation, PolyDerivationView,
@@ -50,7 +50,7 @@ use lean_types::lean::meta::tactic::grind::var_rename::VarRename;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{CommRingProofM, GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
+use lean_types::{Boxed, List, Option as LOption, Prod};
 use slean_rt::containers::key::Instances;
 use slean_rt::containers::{HashMapExt, HashSetExt};
 

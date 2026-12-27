@@ -27,7 +27,8 @@ use lean_types::lean::meta::basic::AbstractMVarsResult;
 use lean_types::lean::meta::congr_theorems::{
     CongrArgKind as LeanCongrArgKind, CongrTheorem as LeanCongrTheorem,
 };
-use lean_types::lean::meta::synth_instance::Instance;
+use lean_types::lean::meta::synth_instance::{Instance, InstanceApi};
+use lean_types::lean::meta::whnf::ReduceMatcherResultApi;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_base::number::Cut;
@@ -41,10 +42,10 @@ use slean_meta_arena::matcher::{self, Matched, Matcher, Placeholders};
 use slean_meta_arena::{Counted, Counts, Throw, Vars};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::{
-    BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
-    LevelView as TLevelView, Local, NameId, NatValue, Natural, TermsMut,
+    BinderInfo as TBinderInfo, DataValue, EpochTable, ExprId, ExprView as TExprView, FVarId, KVMap,
+    LevelId, LevelView as TLevelView, Local, NameId, NatValue, Natural, Sparse, Terms as _,
+    TermsMut,
 };
-use slean_term::{EpochTable, Sparse, Terms as _};
 use std::cell::{Cell, RefCell};
 
 names! {

@@ -4,9 +4,10 @@ use super::{Kind, Known, Place};
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
-use lean_types::lean::meta::instances::{InstanceEntry, Instances};
+use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi, Instances, InstancesApi};
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
-    Origin, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheorems,
+    Origin, OriginApi, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheoremApi,
+    SimpTheorems, SimpTheoremsApi,
 };
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashSetExt as _;

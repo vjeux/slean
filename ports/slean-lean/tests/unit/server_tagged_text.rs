@@ -3,7 +3,7 @@
 use lean_obj::{LArray, LString, Nat, Obj, Value as _};
 use lean_types::Prod;
 use lean_types::init::data::format::basic::Format;
-use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
+use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi, TaggedTextView};
 use lean_types::prelude::*;
 use slean_lean::server::widget::tagged_text::{append_tag, append_text, pretty_tagged};
 

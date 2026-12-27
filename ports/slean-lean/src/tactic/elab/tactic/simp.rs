@@ -20,7 +20,7 @@ use lean_types::lean::elab::tactic::simp::{
 };
 use lean_types::lean::expr::FVarId;
 use lean_types::lean::meta::tactic::simp::types::{
-    Context as SimpContext, ContextApi, Diagnostics, Simprocs, Stats, StatsApi,
+    Context as SimpContext, ContextApi, Diagnostics, Simprocs, Stats,
 };
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;

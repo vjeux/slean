@@ -5,6 +5,7 @@
 //! Lean/Data/Html/Printer.lean (`render` and its work-item stack).
 
 use lean_obj::LString;
+use lean_types::init::core::ForInStepApi;
 use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;

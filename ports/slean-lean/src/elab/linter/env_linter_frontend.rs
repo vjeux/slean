@@ -5,17 +5,16 @@
 
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::Prod;
-use lean_types::init::data::format::basic::{Format, FormatApi as _};
+use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
-use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::init::system::file_path::FilePath;
 use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::data::s_map::SMapApi as _;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::env_linter::basic::{NamedEnvLinter, NamedEnvLinterApi as _};
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
@@ -797,7 +796,7 @@ pub mod builtin_env_linter_attr {
     use lean_types::init::prelude::{Name, Syntax};
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::exception::Exception;
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::message::MessageData;
     use lean_types::monad::{CoreM, MetaM};
     use lean_types::prelude::*;
 

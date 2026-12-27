@@ -17,12 +17,10 @@ use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::binders::{LetConfig, LetConfigApi, LetIdDeclViewApi};
 use lean_types::lean::elab::builtin_do::r#let::{LetOrReassign, LetOrReassignView};
-use lean_types::lean::elab::r#do::basic::{
-    ContextApi, DoElemCont, DoElemContApi, DoElemContKind, MutVarApi,
-};
+use lean_types::lean::elab::r#do::basic::{ContextApi, DoElemCont, DoElemContKind};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi, Prod};
+use lean_types::{Option as LOption, Prod};
 use slean_base::names::NameLit;
 
 static K_LET_DECL: LeanLazy<Name> =

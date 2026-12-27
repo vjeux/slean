@@ -6,9 +6,10 @@
 
 use crate::elab::quot::{arg, args, is_of_kind, matches_ident, matches_null, name};
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::config_eval::types::{EvalExprApi, EvalTermApi};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::expr::Expr;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};

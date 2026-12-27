@@ -5,15 +5,15 @@
 use crate::elab::decl_util::{expand_decl_sig, expand_opt_decl_sig};
 use crate::elab::options::name_of;
 use lean_obj::{LArray, LeanLazy, Nat, Value};
-use lean_types::init::prelude::{Name, Syntax, TSyntaxApi};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::elab::attributes::{Attribute, AttributeApi};
-use lean_types::lean::elab::decl_modifiers::{ComputeKind, Modifiers, ModifiersApi};
+use lean_types::lean::elab::decl_modifiers::{ComputeKind, Modifiers};
 use lean_types::lean::elab::def_view::{DefKind, DefView, DefViewApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 
 type CommandResult<T> = Result<T, Exception>;
 

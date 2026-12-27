@@ -10,7 +10,7 @@ use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Monad, MonadLiftT};
 use lean_types::init::system::st::{Ref, STWorld};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::util::for_each_expr_where::State;
+use lean_types::lean::util::for_each_expr_where::{State, StateApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_init::system::init::control::state_ref;

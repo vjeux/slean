@@ -19,16 +19,15 @@ use crate::tactic_do::util::{
 };
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView, TSyntax};
 use lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::{
     ClassifyInvariantUseResult, ClassifyInvariantUseResultApi, ClassifyInvariantUseResultView,
     ExceptCondsDefault, ExceptCondsDefaultApi, FailureCondHints, FailureCondHintsApi, InvariantUse,
     InvariantUseApi, SuccessPoint, SuccessPointApi,
 };
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::level::Level;
 use lean_types::lean::local_context::LocalDeclView;
-use lean_types::lean::metavar_context::MetavarDeclApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

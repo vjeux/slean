@@ -8,12 +8,9 @@
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::bv_decide::prover::basic::{
-    ReflectionResult, ReflectionResultApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult;
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
     CegarCert, CegarCertApi, CegarHyp, CounterExample, CounterExampleApi, TheoryState,
-    TheoryStateApi,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec;

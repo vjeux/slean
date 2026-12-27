@@ -11,7 +11,9 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::sym::apply::{ApplyResult, ApplyResultView, BackwardRule};
+use lean_types::lean::meta::sym::apply::{
+    ApplyResult, ApplyResultApi, ApplyResultView, BackwardRule, BackwardRuleApi,
+};
 use lean_types::lean::meta::sym::pattern::{MatchUnifyResult, Pattern};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;

@@ -5,9 +5,9 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LArray, LString};
-use lean_types::init::prelude::{Name, NameApi};
-use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _, Options};
-use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::options::{Option as LeanOption, Options};
+use lean_types::lean::linter::init::LinterOptions;
 use lean_types::prelude::*;
 
 use crate::data::data::options::{get_bool_q, get_q};

@@ -33,8 +33,9 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context as NatContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, DiseqCnstrProof, EqCnstr, EqCnstrProof, IneqCnstr, IneqCnstrProof, RingDiseqCnstr,
-    RingDiseqCnstrProof, RingEqCnstr, RingEqCnstrProof, Struct, UnsatProof,
+    DiseqCnstr, DiseqCnstrProof, EqCnstr, EqCnstrProof, EqCnstrProofApi, IneqCnstr, IneqCnstrProof,
+    RingDiseqCnstr, RingDiseqCnstrApi, RingDiseqCnstrProof, RingDiseqCnstrProofApi, RingEqCnstr,
+    RingEqCnstrApi, RingEqCnstrProof, RingEqCnstrProofApi, Struct, UnsatProof, UnsatProofApi,
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, LinearM, OfNatModuleM};

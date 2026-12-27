@@ -15,7 +15,7 @@ use super::basic::*;
 use super::types::push_syntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, SourceInfo, SourceInfoApi as _, Syntax};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 

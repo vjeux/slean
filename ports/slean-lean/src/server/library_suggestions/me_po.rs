@@ -7,7 +7,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::library_suggestions::basic::{Config, Suggestion};
+use lean_types::lean::library_suggestions::basic::{Config, ConfigApi, Suggestion, SuggestionApi};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{CoreM, MetaM};

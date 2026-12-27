@@ -31,14 +31,15 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::search::{
-    DvdSolution, FindIntValResult, FindIntValResultView,
+    DvdSolution, DvdSolutionApi, FindIntValResult, FindIntValResultApi, FindIntValResultView,
 };
 use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{
-    Case, CaseKind, CaseKindView,
+    Case, CaseApi, CaseKind, CaseKindApi, CaseKindView, StateApi,
 };
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    CooperSplit, CooperSplitPred, CooperSplitProof, DiseqCnstr, DiseqCnstrProof, DvdCnstr,
-    DvdCnstrProof, LeCnstr, LeCnstrProof, UnsatProof,
+    CooperSplit, CooperSplitApi, CooperSplitPred, CooperSplitProof, CooperSplitProofApi,
+    DiseqCnstr, DiseqCnstrProof, DiseqCnstrProofApi, DvdCnstr, DvdCnstrProof, LeCnstr,
+    LeCnstrProof, UnsatProof,
 };
 use lean_types::monad::{GoalM, SearchM};
 use lean_types::prelude::*;

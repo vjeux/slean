@@ -15,7 +15,6 @@ use crate::sym::alpha_share_builder::{
 use crate::sym::sym_m::{get_bool_false_expr, get_bool_true_expr, get_false_expr, get_true_expr};
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;

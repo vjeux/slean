@@ -9,12 +9,16 @@
 use crate::core::rt::names::name;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::containers::Prod;
-use lean_types::init::prelude::{
-    Name, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax,
-    TSyntax, TSyntaxApi,
-};
+use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, SubstringRaw, Syntax, TSyntax};
 use lean_types::lean::doc_string::types::MathMode;
-use lean_types::lean::doc_string::view::*;
+use lean_types::lean::doc_string::view::{
+    ArgValViewApi, ArgViewApi, BlockViewApi, BlockquoteViewApi, BoldViewApi, CodeBlockViewApi,
+    CodeViewApi, CommandViewApi, DescItemViewApi, DescListViewApi, DirectiveViewApi, EmphViewApi,
+    FootnoteRefViewApi, FootnoteViewApi, HeaderViewApi, ImageViewApi, InlineViewApi,
+    LinebreakViewApi, LinkRefViewApi, LinkTargetViewApi, LinkViewApi, MathViewApi, MetadataViewApi,
+    OrderedListItemViewApi, OrderedListViewApi, ParaViewApi, TextViewApi, UnorderedListItemViewApi,
+    UnorderedListViewApi, *,
+};
 use lean_types::prelude::*;
 
 fn ls(s: &str) -> LString {

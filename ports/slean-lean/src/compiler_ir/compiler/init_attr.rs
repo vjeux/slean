@@ -3,6 +3,7 @@
 //! runs (`runInitAttrs`, `runInitAttrsForModules`, `runInitAttrForMod`).
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Except, Name, NameView};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::{ParametricAttribute, ParametricAttributeApi};
@@ -11,7 +12,6 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::setup::IRPhases;
 use lean_types::names::kept;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 use slean_base::names;
 
 /// `n == c` for a name `c` with one string component.

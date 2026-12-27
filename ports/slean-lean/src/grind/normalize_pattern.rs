@@ -22,7 +22,7 @@ use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::head_index::{HeadIndex, HeadIndexApi, HeadIndexView};
+use lean_types::lean::head_index::{HeadIndex, HeadIndexView};
 use lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind;
 use lean_types::lean::meta::tactic::grind::extension::{SymbolPriorities, SymbolPrioritiesApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;

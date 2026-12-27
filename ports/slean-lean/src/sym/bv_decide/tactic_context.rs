@@ -5,9 +5,9 @@
 use crate::core::rt::message::MessageData;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::file_path::FilePath;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
+use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
 use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
 use lean_types::monad::{CoreM, TermM};
 use lean_types::prelude::*;

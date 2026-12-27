@@ -11,14 +11,14 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::mutual_def::{
     ClosureState, ClosureStateApi, DefViewElabHeader, DefViewElabHeaderApi, LetRecClosure,
-    LetRecClosureApi,
+    LetRecClosureApi, StateApi as _,
 };
 use lean_types::lean::elab::term::term_elab_m::{LetRecToLift, LetRecToLiftApi};
-use lean_types::lean::expr::{Expr, ExprView, FVarId, FVarIdApi, MVarId};
-use lean_types::lean::local_context::{LocalDecl, LocalDeclApi, LocalDeclView};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 use slean_rt::containers::name::fvar_cmp;
 
 fn fvar_eq(a: &FVarId, b: &FVarId) -> bool {

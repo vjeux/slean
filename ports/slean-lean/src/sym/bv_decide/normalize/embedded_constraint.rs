@@ -6,8 +6,8 @@
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::sym::simp::simp_m::Result as R;
 use lean_types::lean::meta::tactic::bv_decide::normalize::embedded_constraint::{
     HypInfo, HypInfoApi,
 };

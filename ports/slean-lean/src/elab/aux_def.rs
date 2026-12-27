@@ -7,7 +7,6 @@
 use crate::elab::quot::{Quot, name};
 use lean_obj::{LString, LeanLazy, Nat};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::command::scope::ScopeApi;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;

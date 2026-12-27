@@ -10,20 +10,14 @@
 use crate::grind::handles::{Res, config};
 use lean_obj::monad::{MonadHandle, ReaderLayer, StateLayer};
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::meta::tactic::grind::e_match::{
-    Context, ContextApi, SearchState, SearchStateApi,
-};
-use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
-use lean_types::lean::meta::tactic::grind::types::{
-    EMatchStateApi, GoalApi, GoalStateApi, GrindStateApi,
-};
+use lean_types::lean::meta::tactic::grind::e_match::{Context, SearchState, SearchStateApi};
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, List, Prod, ProdApi};
+use lean_types::{Boxed, List, Prod};
 use slean_rt::containers::HashMapExt;
 use slean_rt::containers::persistent_array::PersistentArrayExt;
 

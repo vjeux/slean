@@ -18,8 +18,12 @@ use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::order::order_m::ContextApi;
 use lean_types::lean::meta::tactic::grind::order::types as lean;
+use lean_types::lean::meta::tactic::grind::order::types::{
+    CnstrApi, ProofInfoApi, StructApi, ToPropagateApi, WeightApi,
+};
 use lean_types::monad::OrderM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};

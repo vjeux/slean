@@ -23,7 +23,7 @@ use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{State, Struct};
 use lean_types::lean::meta::tactic::grind::types::{ENode, Goal};
 use lean_types::lean_std::data::hash_map::basic::HashMap;

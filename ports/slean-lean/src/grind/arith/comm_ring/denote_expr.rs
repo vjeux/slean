@@ -9,9 +9,8 @@ use crate::sym::arith::denote_expr::{denote_num, denote_poly};
 use crate::sym::arith::monad::ArithM;
 use lean_obj::Int;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::arith::types::RingApi as _;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    DiseqCnstr, DiseqCnstrApi as _, EqCnstr, EqCnstrApi as _, PolyDerivation,
+    DiseqCnstr, EqCnstr, PolyDerivation,
 };
 use lean_types::prelude::*;
 

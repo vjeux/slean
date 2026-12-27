@@ -23,13 +23,15 @@ use lean_types::lean::data::lsp::basic_aux::Position as LspPosition;
 use lean_types::lean::declaration::{ConstantVal, Declaration, TheoremVal};
 use lean_types::lean::elab::info_tree::types::{ContextInfo, Info};
 use lean_types::lean::elab::info_tree::util::GoalsAtResult;
-use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, TacticState, TermState};
-use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::elab::term::term_elab_m::{
+    Context as TermContext, TacticState, TacticStateApi, TermState,
+};
+use lean_types::lean::environment::{AsyncContextApi, LeanEnvironment};
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::meta::basic::{Context as MetaContext, State as MetaState};
 use lean_types::lean::server::file_worker::utils::EditableDocument;
-use lean_types::lean::server::server_task::ServerTask;
+use lean_types::lean::server::server_task::{ServerTask, ServerTaskApi};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_base::sync::{Arc, Mutex};

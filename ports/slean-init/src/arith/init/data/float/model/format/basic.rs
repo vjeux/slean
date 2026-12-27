@@ -3,8 +3,7 @@
 
 use crate::arith::num::{int, nat, of_nat, two_pow};
 use lean_obj::{Int, Nat, Obj, Value};
-use lean_types::init::data::float::model::format::basic::Format;
-use lean_types::prelude::*;
+use lean_types::init::data::float::model::format::basic::{Format, FormatApi};
 
 /// A `Format`'s two widths (its proofs erased).
 pub(crate) struct Spec {

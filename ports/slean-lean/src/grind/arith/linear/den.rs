@@ -16,8 +16,9 @@ use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::Poly as RingPoly;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    RingDiseqCnstr, RingDiseqCnstrProof, RingEqCnstr, RingEqCnstrProof, RingIneqCnstr,
-    RingIneqCnstrProof,
+    RingDiseqCnstr, RingDiseqCnstrApi, RingDiseqCnstrProof, RingDiseqCnstrProofApi, RingEqCnstr,
+    RingEqCnstrApi, RingEqCnstrProof, RingEqCnstrProofApi, RingIneqCnstr, RingIneqCnstrApi,
+    RingIneqCnstrProof, RingIneqCnstrProofApi,
 };
 use lean_types::monad::{LinearM, RingM};
 use lean_types::prelude::*;

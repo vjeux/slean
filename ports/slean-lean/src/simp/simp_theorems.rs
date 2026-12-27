@@ -23,7 +23,7 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
-    Origin, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheoremApi, SimpTheorems,
+    Origin, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheorems,
 };
 
 type R<T> = MetaResult<T>;

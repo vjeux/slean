@@ -11,6 +11,7 @@ use crate::sym::elab::pre_definition::structural::eqns::with_context;
 use crate::sym::elab::pre_definition::util::{Res, c, throw};
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
+use lean_types::lean::elab::pre_definition::eqns::EqnTypesKeyApi;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::monad::{CoreM, MetaM};

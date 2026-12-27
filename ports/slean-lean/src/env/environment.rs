@@ -10,15 +10,13 @@ use lean_types::compat::{CompatWriteLog, env_ext_name};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstantVal, ConstantValApi, DefinitionSafety, DefinitionValApi,
+    ConstantInfo, ConstantInfoView, ConstantVal, DefinitionSafety,
 };
 use lean_types::lean::environment::{
-    AsyncBranch, AsyncConst, AsyncConstApi, AsyncConstantInfo, AsyncConstantInfoApi, AsyncConsts,
-    AsyncConstsApi, AsyncContextApi, AsyncMode, AsyncModeView, ConstantKind, Diagnostics,
-    DiagnosticsApi, EnvExtension, EnvironmentHeader, EnvironmentHeaderApi, KernelEnvironment,
-    KernelEnvironmentApi, LeanEnvironment, LeanEnvironmentApi, OLeanEntries, OLeanEntriesApi,
-    OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi, PersistentEnvExtensionState,
-    PersistentEnvExtensionStateApi, RealizationContext, RealizationContextApi, VisibilityMapApi,
+    AsyncBranch, AsyncConst, AsyncConstApi, AsyncConstantInfo, AsyncConsts, AsyncConstsApi,
+    AsyncContextApi, AsyncMode, AsyncModeView, ConstantKind, Diagnostics, DiagnosticsApi,
+    EnvExtension, EnvironmentHeader, KernelEnvironment, LeanEnvironment, OLeanEntries, OLeanLevel,
+    PersistentEnvExtension, PersistentEnvExtensionState, RealizationContext, RealizationContextApi,
 };
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
@@ -33,6 +31,7 @@ use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt, TreeMapExt};
 
 type ConstMap = lean_types::compat::KernelConstants;
+use lean_types::lean_std::data::d_tree_map::internal::def::ImplApi;
 use lean_types::prelude::*;
 use slean_record::{ConstPart, Fp, Read, keyed};
 use std::cell::Cell;

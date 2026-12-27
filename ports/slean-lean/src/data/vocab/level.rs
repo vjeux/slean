@@ -5,7 +5,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::level::{Level, LevelApi, LevelMVarId, LevelMVarIdApi, LevelView};
+use lean_types::lean::level::{Level, LevelMVarId, LevelView};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_leanobj::form::{level_ctor, level_norm_lt_aux};

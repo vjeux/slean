@@ -13,11 +13,14 @@ use crate::data::vocab::expr::app_fn_bang as v_app_fn;
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{lean_panic, share_common};
 use lean_obj::{LArray, Nat, Value};
+use lean_types::init::grind::ring::field_solver::PolyQApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::arith::norm::{Kind, KindView};
+use lean_types::lean::meta::sym::arith::norm::{
+    ContextApi, CoreResultApi, Kind, KindApi, KindView, StateApi,
+};
 use lean_types::lean::meta::sym::arith::types::{CommRing, CommSemiring, Ring, Semiring};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::monad::{NormM, SymM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
@@ -2750,7 +2753,7 @@ use lean_types::lean::expr::ExprView;
 use lean_types::lean::meta::sym::arith::norm::{
     Context as NormContext, CoreResultView, State as NormState,
 };
-use lean_types::lean::meta::sym::arith::safe_poly::PolyConfig;
+use lean_types::lean::meta::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_types::lean::meta::sym::arith::types::{ClassifyResultView, Order};
 use lean_types::monad::SimpM;
 

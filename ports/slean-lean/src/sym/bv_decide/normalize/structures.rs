@@ -12,13 +12,8 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::simp::simp_m::{
-    Config, ConfigApi, Methods, MethodsApi, Result as R, ResultApi,
-};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, HypSource, HypSourceApi, PreProcessContextApi, PreProcessStateApi, TypeAnalysisApi,
-};
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
+use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods, Result as R};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Hyp, HypSource};
 use lean_types::monad::{PreProcessM, SimpFamily, SymM};
 use lean_types::prelude::*;
 use slean_rt::containers::HashSetExt;

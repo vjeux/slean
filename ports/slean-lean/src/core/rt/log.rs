@@ -9,10 +9,7 @@ use super::trace::TraceM;
 use crate::data::vocab::message::has_tag_u as has_tag;
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
-use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi, MessageData, MessageSeverity, NamingContext, NamingContextApi,
-};
+use lean_types::lean::message::{BaseMessage, MessageData, MessageSeverity, NamingContext};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 

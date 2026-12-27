@@ -25,7 +25,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{BoxedApi, List, Prod};
+use lean_types::{List, Prod};
 
 names! {
     EQ = "Eq";

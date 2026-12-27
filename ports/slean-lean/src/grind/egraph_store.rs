@@ -14,12 +14,12 @@ use lean_obj::external::{ManagedClass, ManagedValue};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::types::{
-    EMatchDiagSource, ENode, ENodeApi as _, Goal, GoalApi as _, GoalState, GoalStateApi, ParentSet,
-    ParentSetApi as _, SolverTerms, SolverTermsApi as _,
+    EMatchDiagSource, ENode, Goal, GoalState, GoalStateApi, ParentSet, SolverTerms,
+    SolverTermsApi as _,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;

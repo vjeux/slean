@@ -13,7 +13,8 @@ use lean_obj::Nat;
 use lean_types::Option as LOption;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, Goal, ParentSet, SolverExtension, SolverTerms, SolverTermsView,
+    ENode, Goal, ParentSet, SolverExtension, SolverTerms, SolverTermsApi, SolverTermsView,
+    ToProcessElementApi,
 };
 
 use crate::sym::expr_match::safe::{app_of, spine};

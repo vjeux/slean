@@ -11,7 +11,7 @@ use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name
 use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, opt_node};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
+use lean_types::init::prelude::{Name, Preresolved, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;

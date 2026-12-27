@@ -9,7 +9,9 @@ use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::env_extension::MapDeclarationExtension;
 use lean_types::lean::environment::{AsyncMode, LeanEnvironment};
-use lean_types::lean::proj_fns::{AuxParentProjectionInfo, ProjectionFunctionInfo};
+use lean_types::lean::proj_fns::{
+    AuxParentProjectionInfo, AuxParentProjectionInfoApi, ProjectionFunctionInfo,
+};
 use lean_types::prelude::*;
 
 /// `OLeanLevel.exported`, `MapDeclarationExtension.find?`'s default level.

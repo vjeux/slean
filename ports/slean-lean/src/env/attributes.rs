@@ -8,18 +8,16 @@ use crate::env::environment::{
     persistent_get_state,
 };
 use lean_obj::{LArray, Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::Prod;
+use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::attributes::{
     EnumAttributes, EnumAttributesApi, ParametricAttribute, ParametricAttributeApi, TagAttribute,
     TagAttributeApi,
 };
-use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi,
-};
+use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 use slean_base::names::NameLit;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{TreeMapExt, TreeSetExt};

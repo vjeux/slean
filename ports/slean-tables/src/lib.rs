@@ -22,8 +22,8 @@ pub use kinds::{INSTANCES, SIMP_LEMMAS, same_instance, same_lemma};
 use lean_obj::session::SessionLocal;
 use lean_obj::{LArray, LString, Nat, Obj, Persistent, Shared, Value};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::expr::{FVarId, Literal, LiteralView};
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
+use lean_types::lean::expr::{FVarId, Literal, LiteralApi, LiteralView};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyApi, KeyView, Trie};
 use lean_types::lean::scoped_env_extension::{Entry, EntryView};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashMap;
@@ -1017,10 +1017,16 @@ impl Kind {
 
 #[cfg(test)]
 mod tests {
+    use lean_types::lean::scoped_env_extension::EntryApi;
+
     use super::kinds::{instances, simp_lemmas};
     use super::*;
-    use lean_types::lean::meta::instances::{InstanceEntry, Instances};
-    use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpEntry, SimpTheorem};
+    use lean_types::lean::meta::instances::{
+        InstanceEntry, InstanceEntryApi, Instances, InstancesApi,
+    };
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{
+        Origin, OriginApi, SimpEntry, SimpEntryApi, SimpTheorem, SimpTheoremApi,
+    };
     use slean_base::random::Random;
     use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
 

@@ -15,10 +15,10 @@ use lean_types::lean::elab::arg::{NamedArg, NamedArgApi};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaFamily, MetaM, TermFamily, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 
 type Result<T> = core::result::Result<T, Exception>;
 
@@ -1581,7 +1581,7 @@ fn mvar_id_eq(a: &MVarId, b: &MVarId) -> bool {
 // `ElabElim`: the `elab_as_elim` application elaborator, in `ElabElim.M := ReaderT Context
 // (StateRefT State TermElabM)`.
 
-use lean_types::lean::data::l_option::{LOption as LOpt, LOptionApi, LOptionView};
+use lean_types::lean::data::l_option::{LOption as LOpt, LOptionView};
 use lean_types::lean::elab::app::{
     ElabElimContextApi, ElabElimInfoApi, ElabElimState, ElabElimStateApi,
 };

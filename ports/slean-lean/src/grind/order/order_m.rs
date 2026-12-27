@@ -26,10 +26,10 @@ use crate::core::rt::message::indent_expr;
 use crate::m;
 use lean_types::Option as LOption;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::order::order_m::Context;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::order::order_m::{Context, ContextApi};
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr as LCnstr, ProofInfo, State, Struct, Weight,
+    Cnstr as LCnstr, ProofInfo, State, StateApi, Struct, StructApi, Weight,
 };
 use lean_types::monad::{GoalM, OrderM};
 use lean_types::prelude::*;

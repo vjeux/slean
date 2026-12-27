@@ -13,7 +13,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::grind::ac::types::{State, StateApi, Struct, StructApi};
+use lean_types::lean::meta::tactic::grind::ac::types::{State, Struct};
 use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

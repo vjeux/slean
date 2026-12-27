@@ -9,14 +9,15 @@ use crate::core::rt::message as msg;
 use crate::doc::elab::doc_string::{self as ds, Inl};
 use crate::m;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, NameView, Syntax, TSyntax};
 use lean_types::lean::doc_string::extension::{ElabInline, ElabInlineApi};
-use lean_types::lean::doc_string::types::InlineApi;
+use lean_types::lean::doc_string::types::BlockApi;
+use lean_types::lean::elab::doc_string::StateApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{CoreM, DocM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{List, Option as LOption, Prod};
 use slean_base::chars::trim_ascii;
 use slean_init::core_data::init::data::to_string::name::name_to_string;
 

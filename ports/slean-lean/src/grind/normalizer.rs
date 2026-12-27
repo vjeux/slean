@@ -8,8 +8,7 @@ use crate::grind::handles::Res;
 use lean_obj::{Nat, Obj};
 use lean_types::init::grind::config::Config;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::simp::simp_m::{Config as SymSimpConfig, ConfigApi, ResultView};
-use lean_types::lean::meta::tactic::simp::types::ResultApi;
+use lean_types::lean::meta::sym::simp::simp_m::{Config as SymSimpConfig, ResultView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

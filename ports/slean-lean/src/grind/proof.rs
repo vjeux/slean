@@ -25,7 +25,7 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{BoxedApi, List, Option as LOption};
+use lean_types::{List, Option as LOption};
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::node_flag;
 

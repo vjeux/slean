@@ -14,19 +14,15 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
 use lean_types::init::prelude::{
-    Name, PosRaw, SourceInfo, SourceInfoApi as _, SourceInfoView, Syntax, SyntaxApi as _,
-    SyntaxView, TSyntax,
+    Name, PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView, TSyntax,
 };
-use lean_types::lean::core_m::ContextApi as _;
 use lean_types::lean::data::html::syntax::{
-    TextAcc, TextAccApi as _, TextCommentsView, TextCommentsViewApi as _,
+    ContentItemViewApi, TextAcc, TextAccApi as _, TextCommentsView, TextCommentsViewApi as _,
 };
-use lean_types::lean::exception::{Exception, ExceptionApi as _};
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::message::MessageData;
 use lean_types::lean::parser::types::{
-    CacheableParserContextApi as _, FirstTokens, FirstTokensApi as _, InputContextApi as _, Parser,
-    ParserApi as _, ParserContext, ParserContextApi as _, ParserContextCoreApi as _, ParserInfo,
-    ParserInfoApi as _, ParserState, ParserStateApi as _,
+    FirstTokens, Parser, ParserContext, ParserInfo, ParserState,
 };
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;

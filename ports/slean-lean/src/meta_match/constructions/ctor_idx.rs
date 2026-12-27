@@ -3,8 +3,6 @@
 
 use super::*;
 use lean_obj::LString;
-use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
-use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
 use lean_types::lean::level::Level;
 
 names! {

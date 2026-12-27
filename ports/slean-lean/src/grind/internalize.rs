@@ -34,9 +34,11 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::head_index::{HeadIndex, HeadIndexApi};
+use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::tactic::grind::types::{SplitArg, SplitInfo, SplitInfoApi};
+use lean_types::lean::meta::tactic::grind::types::{
+    SplitArg, SplitArgApi, SplitInfo, SplitInfoApi,
+};
 use lean_types::lean::meta::whnf::ReduceMatcherResultView;
 use lean_types::monad::{GoalM, GrindM, MetaM};
 use lean_types::prelude::*;

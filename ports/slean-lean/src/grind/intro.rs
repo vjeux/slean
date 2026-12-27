@@ -8,14 +8,11 @@ use crate::grind::handles::{Res, config, meta, throw_error};
 use crate::grind::util::apps;
 use crate::m;
 use lean_obj::{Nat, Value};
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
-use lean_types::lean::meta::tactic::grind::types::{
-    CleanState, CleanStateApi, GoalApi, GoalStateApi,
-};
+use lean_types::lean::meta::tactic::grind::types::{CleanState, CleanStateApi};
 use lean_types::lean::meta::tactic::simp::types::{
     Result as SimpResult, ResultApi as SimpResultApi,
 };

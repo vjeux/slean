@@ -10,10 +10,11 @@ use crate::compiler::lcnf::impure::lcnf_m::{
 };
 use crate::compiler::to_ir_type::name1;
 use lean_obj::{LArray, Obj};
+use lean_types::Boxed;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, ArgView, Code, CodeView, Decl, DeclApi, DeclValue, DeclValueView, FunDeclApi, LetValue,
-    LetValueView, Param, ParamApi, Purity, SignatureApi,
+    Arg, ArgView, Code, CodeView, Decl, DeclValue, DeclValueView, LetValue, LetValueView, Param,
+    Purity,
 };
 use lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness;
 use lean_types::lean::exception::Exception;
@@ -21,7 +22,6 @@ use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::hash_map::basic::HashMap as LHashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::hash_map::HashMapExt;
 

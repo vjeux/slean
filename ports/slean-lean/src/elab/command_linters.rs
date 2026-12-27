@@ -16,10 +16,8 @@ use lean_types::Boxed;
 use lean_types::init::prelude::{Inhabited, Name, Syntax};
 use lean_types::init::system::promise::Promise;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
-use lean_types::lean::elab::command::{
-    Linter, LinterApi, ModuleLinter, ModuleLinterApi, State, StateApi,
-};
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::elab::command::{Linter, LinterApi, ModuleLinter, ModuleLinterApi, State};
 // Stateful linters arrived in v4.34, code-quality entries in v4.35 (Lean/Elab/Command.lean).
 
 use lean_types::lean::elab::command::{
@@ -31,13 +29,11 @@ use lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry;
 use crate::core::rt::log::LogM as _;
 use crate::core::rt::trace::{TraceResultKind, now};
 use crate::elab::port_util::text;
-use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi, InfoTree, InfoTreeView};
-use lean_types::lean::environment::{
-    EnvExtensionApi, PersistentEnvExtension, PersistentEnvExtensionApi,
-};
-use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
-use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
-use lean_types::lean::util::trace::{TraceElem, TraceElemApi, TraceStateApi};
+use lean_types::lean::elab::info_tree::types::{InfoState, InfoTree, InfoTreeView};
+use lean_types::lean::environment::PersistentEnvExtension;
+use lean_types::lean::exception::{Exception, ExceptionView};
+use lean_types::lean::message::{MessageData, TraceData};
+use lean_types::lean::util::trace::TraceElem;
 use lean_types::monad::{CommandFamily, CommandM};
 use lean_types::prelude::*;
 

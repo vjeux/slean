@@ -5,9 +5,9 @@
 
 use crate::data::data::options::get_bool_q;
 use lean_obj::{LString, Obj};
-use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
-use lean_types::lean::data::options::{OptionDecl, OptionDeclApi, Options, OptionsApi};
+use lean_types::init::prelude::{MonadRefApi, Name, NameView};
+use lean_types::lean::data::kv_map::DataValue;
+use lean_types::lean::data::options::{OptionDecl, Options};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_base::names::NameLit;
@@ -280,7 +280,8 @@ use lean_types::lean::log::MonadLog;
 use lean_types::lean::message::AddMessageContext;
 use lean_types::lean::message::{MessageData, TraceData, TraceResult};
 use lean_types::lean::util::trace::{
-    ExceptToTraceResult, MonadAlwaysExcept, MonadTrace, TraceElem, TraceState,
+    ExceptToTraceResult, ExceptToTraceResultApi, MonadAlwaysExcept, MonadAlwaysExceptApi,
+    MonadTrace, MonadTraceApi, TraceElem, TraceState,
 };
 use slean_rt::containers::PersistentArrayExt as _;
 

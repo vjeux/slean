@@ -13,8 +13,8 @@
 
 use crate::core::rt::views::*;
 use lean_obj::PtrMap;
+use lean_types::List;
 use lean_types::lean::level::{Level, LevelView};
-use lean_types::{List, ListApi};
 
 /// The substitution: `getParamSubst ps us`, or a Lean `Name → Option Level`.
 enum Subst<'a> {

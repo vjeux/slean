@@ -9,15 +9,14 @@ use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LString, LeanLazy, Nat, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi};
-use lean_types::lean::level::{Level, LevelApi};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
+use lean_types::lean::message::MessageData;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
 

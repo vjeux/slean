@@ -11,17 +11,15 @@
 use crate::core::rt::names::name;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::data::format::basic::{Format, FormatApi as _};
+use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{
     ConstantInfoView, DefinitionSafety, RecursorRule, RecursorVal,
 };
-use lean_types::lean::elab::command::scope::ScopeApi as _;
-use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 

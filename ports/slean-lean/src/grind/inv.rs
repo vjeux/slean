@@ -19,7 +19,7 @@ use crate::meta_match::util::get_app_args as app_args;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi};
+use lean_types::lean::meta::tactic::grind::types::ENode;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 

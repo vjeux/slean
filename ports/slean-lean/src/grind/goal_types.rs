@@ -17,7 +17,7 @@ use lean_obj::{Nat, Value};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, Goal, GoalState, GoalStateApi, ParentSet, SplitInfo, SplitInfoView,
+    ENode, Goal, GoalState, GoalStateApi, ParentSet, SplitInfo, SplitInfoView, ToProcessElementApi,
 };
 use slean_base::number::Cut;
 use slean_meta_arena::grind::NodeId;
@@ -29,6 +29,7 @@ use crate::core::rt::message::indent_expr;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use lean_types::Option as LOption;
+use lean_types::lean::meta::tactic::grind::homomorphism::StateApi;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 

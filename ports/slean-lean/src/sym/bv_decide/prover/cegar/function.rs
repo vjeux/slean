@@ -11,25 +11,22 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr};
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, HypSource, HypSourceApi,
-};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Hyp, HypSource};
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
     CegarHyp, CegarHypApi, CounterExample, CounterExampleApi, FunState as CegarFunState,
-    FunStateApi as CegarFunStateApi, StateApi as CegarStateApi, TheoryStateApi,
+    FunStateApi as CegarFunStateApi, StateApi as CegarStateApi,
 };
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     PackedBitVec, PackedBitVecApi,
 };
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{CegarM, LemmaM, MetaM, SymM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, Prod, ProdApi};
+use lean_types::{Boxed, Prod};
 use slean_rt::containers::HashMapExt;
 use slean_rt::containers::hash_map::raw;
 use slean_rt::containers::key::KeyOps;

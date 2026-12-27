@@ -5,7 +5,6 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;

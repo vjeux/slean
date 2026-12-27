@@ -22,14 +22,14 @@ use crate::tactic::syntax;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
+use lean_types::lean::data::kv_map::KVMap;
 use lean_types::lean::elab::term::term_elab_m::{
     Context as TermContext, ContextApi as TermContextApi,
 };
-use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::message::MessageData;
-use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
+use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{MetaM, TacticM, TermM};
 use lean_types::prelude::*;
 

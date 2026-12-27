@@ -10,13 +10,13 @@ use crate::meta_match::match_::value::is_match_value;
 use crate::meta_match::util::*;
 use lean_obj::{LArray, LString};
 use lean_types::List;
-use lean_types::lean::declaration::{ConstantInfoView, ConstantValApi, ConstructorValApi};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalDecl;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::r#match::basic::{
-    Alt, AltApi, AltLHS, AltLHSApi, Example, ExampleApi, ExampleView, Pattern, PatternApi,
-    PatternView, Problem, ProblemApi,
+    Alt, AltApi, AltLHS, Example, ExampleApi, ExampleView, Pattern, PatternApi, PatternView,
+    Problem, ProblemApi,
 };
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::prelude::*;

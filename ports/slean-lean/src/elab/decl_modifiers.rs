@@ -11,12 +11,8 @@ use lean_types::Prod;
 use lean_types::init::prelude::NameView;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::attributes::Attribute;
-use lean_types::lean::elab::decl_modifiers::{
-    ComputeKind, Modifiers, ModifiersApi, RecKind, Visibility,
-};
-use lean_types::lean::environment::{
-    EnvironmentHeaderApi as _, LeanEnvironment, LeanEnvironmentApi as _,
-};
+use lean_types::lean::elab::decl_modifiers::{ComputeKind, Modifiers, RecKind, Visibility};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 
 /// `Visibility.isPrivate v`.

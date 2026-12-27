@@ -7,14 +7,13 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::meta::meta_tactic::apply::{apply, default_config};
 use crate::meta::tactic_util::{check_not_assigned, get_type_prime, throw_tactic_ex};
-use crate::tactic::calls;
 use crate::tactic::expr_util::{app_fn_args, mk_app_n};
-use crate::tactic::names;
+use crate::tactic::{calls, names};
 use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

@@ -5,13 +5,12 @@
 use super::closed;
 use crate::data::data::kv_map;
 use lean_obj::{Int, LeanLazy, Nat, Value};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, Literal, LiteralApi};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::data::kv_map::{DataValue, DataValueView, KVMap};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, Literal};
+use lean_types::lean::level::Level;
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 use slean_base::names::NameLit;
 
 type LOption<T> = lean_types::Option<T>;

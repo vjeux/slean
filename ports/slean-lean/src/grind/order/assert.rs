@@ -23,8 +23,10 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::order::types::{ProofInfo, TermMapEntry};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::order::types::{
+    ProofInfo, ProofInfoApi, StateApi, TermMapEntry, TermMapEntryApi,
+};
 use lean_types::monad::{GoalM, OrderM};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};

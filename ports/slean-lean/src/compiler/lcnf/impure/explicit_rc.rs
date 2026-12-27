@@ -14,9 +14,8 @@ use crate::compiler::lcnf::impure::lcnf_m::{
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, Code, CodeApi, CodeView, CtorInfo, CtorInfoApi, Decl, DeclApi,
-    DeclValue, DeclValueView, FunDeclApi, LetDecl, LetDeclApi, LetValue, LetValueView, Param,
-    ParamApi, Purity, SignatureApi,
+    Alt, AltView, Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValue, DeclValueView, LetDecl,
+    LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;

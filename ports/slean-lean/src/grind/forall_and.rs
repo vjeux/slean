@@ -11,7 +11,6 @@ use crate::grind::util::apps;
 use crate::meta::basic::MetaOps;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::monad::MetaM;

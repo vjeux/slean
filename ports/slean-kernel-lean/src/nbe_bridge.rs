@@ -39,8 +39,8 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::{DataValue as LDataValue, DataValueView, KVMap as LKVMap};
 use lean_types::lean::declaration::{
     ConstantInfo as LInfo, ConstantInfoView as LInfoView, ConstantVal as LConstantVal,
-    Declaration as LDecl, DeclarationView as LDeclView, DefinitionSafety as LSafety,
-    DefinitionVal as LDefn,
+    ConstructorApi, Declaration as LDecl, DeclarationView as LDeclView,
+    DefinitionSafety as LSafety, DefinitionVal as LDefn, InductiveTypeApi,
 };
 use lean_types::lean::expr::{Expr, ExprView as LExprView};
 use lean_types::lean::level::Level;

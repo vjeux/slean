@@ -8,15 +8,12 @@
 use crate::core::rt::names::name;
 use crate::data::vocab::sub_expr::pow4;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::{
-    Name, NameApi, SourceInfo, SourceInfoApi, Syntax, TSyntax, TSyntaxApi,
-};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::pretty_printer::delaborator::basic::{
     ContextApi, OmissionReason, OmissionReasonView,
 };
-use lean_types::lean::sub_expr::SubExprApi;
 use lean_types::monad::DelabM;
 use lean_types::prelude::*;
 
@@ -282,8 +279,7 @@ pub mod entries2 {
 // Term information
 
 use lean_types::lean::elab::info_tree::types::{
-    DelabTermInfo, DelabTermInfoApi, ElabInfo, ElabInfoApi, FieldInfo, FieldInfoApi, Info, InfoApi,
-    TermInfo, TermInfoApi,
+    DelabTermInfo, ElabInfo, FieldInfo, Info, TermInfo,
 };
 use lean_types::lean::pretty_printer::delaborator::basic::StateApi as DelabStateApi;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -491,10 +487,8 @@ pub mod entries3 {
 // ---------------------------------------------------------------------------------------------
 // The main loop: `delab`, `delabFor`, `shouldOmitProof`
 
-use lean_types::init::prelude::{
-    PosRaw, PosRawApi, Preresolved, PreresolvedApi, SubstringRaw, SubstringRawApi,
-};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::init::prelude::{PosRaw, Preresolved, SubstringRaw};
+use lean_types::lean::message::MessageData;
 use lean_types::lean::pretty_printer::delaborator::basic::OmissionReasonApi;
 
 type R<T> = Result<T, Exception>;

@@ -7,22 +7,20 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Except, ExceptApi, Name};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::init::prelude::{Except, Name};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample as BvCounterExample;
 use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult;
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
-    BitVecState, BitVecStateApi, ContextApi, StateApi, TheoryStateApi,
+    BitVecState, BitVecStateApi,
 };
-use lean_types::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogicalApi;
-use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
+use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
 use lean_types::lean_std::sat::aig::basic::{AIG, AIGApi, EntrypointApi, RefApi};
 use lean_types::lean_std::sat::aig::cnf::StateApi as CnfStateApi;
 use lean_types::lean_std::sat::cnf::basic::CNFApi;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBit, PackedBitVec};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::ReturnApi;
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{CegarM, LemmaM};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};

@@ -15,7 +15,7 @@ use lean_obj::Obj;
 use lean_types::lean::declaration::{
     AxiomVal, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
 };
-use lean_types::lean::meta::native::NativeEqTrueResult;
+use lean_types::lean::meta::native::{NativeEqTrueResult, NativeEqTrueResultApi};
 
 type R<T> = MetaResult<T>;
 

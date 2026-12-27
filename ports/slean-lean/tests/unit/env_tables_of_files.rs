@@ -7,12 +7,13 @@ use lean_types::derive::Inhabited as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::discr_tree::types::Key;
-use lean_types::lean::meta::instances::{InstanceEntry, Instances};
+use lean_types::lean::meta::discr_tree::types::{Key, KeyApi};
+use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi, Instances};
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
-    Origin, OriginView, SimpEntry, SimpEntryView, SimpTheorem, SimpTheorems,
+    Origin, OriginApi, OriginView, SimpEntry, SimpEntryApi, SimpEntryView, SimpTheorem,
+    SimpTheoremApi, SimpTheorems,
 };
-use lean_types::lean::scoped_env_extension::{Entry, EntryView};
+use lean_types::lean::scoped_env_extension::{Entry, EntryApi, EntryView};
 use lean_types::prelude::*;
 use slean_base::random::Random;
 use slean_base::sync::Arc;

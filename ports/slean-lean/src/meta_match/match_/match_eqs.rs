@@ -17,17 +17,13 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{
-    ConstantValApi, Declaration, DefinitionSafety, DefinitionVal, DefinitionValApi,
-    ReducibilityHints, TheoremVal, TheoremValApi,
+    Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints, TheoremVal,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::r#match::match_eqs_ext::{MatchEqns, MatchEqnsApi};
-use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, MatcherInfo, MatcherInfoApi,
-};
-use lean_types::lean::meta::tactic::cases::ByCasesSubgoalApi;
-use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
+use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns;
+use lean_types::lean::meta::r#match::matcher_info::{AltParamInfo, MatcherInfo};
+use lean_types::lean::meta::tactic::contradiction::Config;
 use lean_types::prelude::*;
 
 names! {

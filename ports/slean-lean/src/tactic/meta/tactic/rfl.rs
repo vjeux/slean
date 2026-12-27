@@ -16,7 +16,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::basic::ConfigApi as MetaConfigApi;
 use lean_types::monad::{MetaFamily, MetaM};
@@ -307,7 +307,7 @@ pub mod refl_attr {
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::exception::Exception;
     use lean_types::lean::expr::ExprView;
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::message::MessageData;
     use lean_types::monad::{CoreM, MetaM};
     use lean_types::prelude::*;
 

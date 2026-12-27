@@ -26,10 +26,10 @@ use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::{
 };
 use lean_types::lean::meta::tactic::grind::arith::linear::proof::{ContextApi, StateApi};
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, DiseqCnstrApi, DiseqCnstrProofView, EqCnstr, EqCnstrApi, EqCnstrProofView,
-    IneqCnstr, IneqCnstrApi, IneqCnstrProofView, NatStructApi, RingDiseqCnstr, RingDiseqCnstrApi,
-    RingDiseqCnstrProofView, RingEqCnstr, RingEqCnstrApi, RingEqCnstrProofView, RingIneqCnstr,
-    RingIneqCnstrApi, RingIneqCnstrProofView, StructApi, UnsatProof, UnsatProofView,
+    DiseqCnstr, DiseqCnstrProofView, EqCnstr, EqCnstrProofView, IneqCnstr, IneqCnstrProofView,
+    RingDiseqCnstr, RingDiseqCnstrApi, RingDiseqCnstrProofView, RingEqCnstr, RingEqCnstrApi,
+    RingEqCnstrProofView, RingIneqCnstr, RingIneqCnstrApi, RingIneqCnstrProofView, UnsatProof,
+    UnsatProofView,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{GoalM, LinearM, LinearProofM, OfNatModuleM};

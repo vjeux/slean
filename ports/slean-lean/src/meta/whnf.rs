@@ -14,7 +14,7 @@ use crate::meta::imports::{self as lean, MetaResult};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ConstructorVal};
 use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::expr::LiteralView;
-use lean_types::lean::meta::basic::ExprConfigCacheKey;
+use lean_types::lean::meta::basic::{CacheApi, ExprConfigCacheKey, ExprConfigCacheKeyApi};
 use slean_leanobj::form::{Kept, Term};
 use slean_meta_arena::form::{self, Easy, MetaForm as _};
 use slean_rt::containers::PersistentHashMapExt;

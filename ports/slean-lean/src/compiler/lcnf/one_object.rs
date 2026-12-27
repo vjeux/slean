@@ -4,9 +4,7 @@
 use crate::core::rt::core_m::CoreOps as _;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta_match::util::*;
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveValApi,
-};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
 use slean_base::hash::table::FxHashSet;

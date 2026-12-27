@@ -22,29 +22,23 @@ use crate::reuse::shift::{LOST, Said, Shift};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{
-    PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi,
-    Syntax, SyntaxApi, SyntaxView,
+    PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax, SyntaxView,
 };
-use lean_types::lean::data::position::{FileMap, FileMapApi as _};
+use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
-    ChoiceInfo, ChoiceInfoApi, CommandInfo, CommandInfoApi, CompletionInfo, CompletionInfoView,
-    DocInfo, DocInfoApi, ElabInfo, ElabInfoApi, FieldRedeclInfo, FieldRedeclInfoApi, Info,
-    InfoState, InfoStateApi, InfoTree, InfoTreeView, InfoView, PartialContextInfo,
-    PartialContextInfoView, TermInfo, TermInfoApi,
+    ChoiceInfo, ChoiceInfoApi, ChoiceResolutionInfoApi, CommandInfo, CompletionInfo,
+    CompletionInfoView, DocInfo, ElabInfo, FieldRedeclInfo, FieldRedeclInfoApi, Info, InfoState,
+    InfoTree, InfoTreeView, InfoView, PartialContextInfo, PartialContextInfoView,
+    PartialTermInfoApi, TermInfo,
 };
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::language::basic::{
-    DynamicSnapshot, DynamicSnapshotApi, Snapshot, SnapshotApi, SnapshotLeaf, SnapshotLeafApi,
-    SnapshotTask, SnapshotTaskApi, SnapshotTree, SnapshotTreeApi,
+    DynamicSnapshot, DynamicSnapshotApi, Snapshot, SnapshotLeaf, SnapshotTask, SnapshotTree,
 };
 use lean_types::lean::language::lean::types::{
-    CommandElaboratingSnapshot, CommandElaboratingSnapshotApi, CommandParsedSnapshot,
-    CommandParsedSnapshotApi, CommandResultSnapshot, CommandResultSnapshotApi,
+    CommandElaboratingSnapshot, CommandParsedSnapshot, CommandResultSnapshot,
 };
-use lean_types::lean::message::{
-    BaseMessage, BaseMessageApi as _, MessageData, MessageDataContextApi as _, MessageDataView,
-    MessageLog, MessageLogApi as _,
-};
+use lean_types::lean::message::{BaseMessage, MessageData, MessageDataView, MessageLog};
 use lean_types::prelude::*;
 use slean_base::names::NameLit;
 use slean_rt::containers::PersistentArrayExt;

@@ -8,14 +8,10 @@ use crate::meta_match::match_::matcher_info::{
 };
 use crate::meta_match::util::*;
 use lean_obj::{LArray, Nat};
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveValApi,
-};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::r#match::matcher_app::basic::{MatcherApp, MatcherAppApi};
-use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, MatcherInfo, MatcherInfoApi,
-};
+use lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp;
+use lean_types::lean::meta::r#match::matcher_info::{AltParamInfo, DiscrInfo, MatcherInfo};
 use lean_types::prelude::*;
 
 fn slice(args: &[Expr], a: usize, b: usize) -> LArray<Expr> {
@@ -171,7 +167,7 @@ pub mod generic {
     use lean_types::init::prelude::Monad;
     use lean_types::init::prelude::Name;
     use lean_types::lean::declaration::ConstantInfo;
-    use lean_types::lean::environment::{LeanEnvironment, MonadEnv, MonadEnvApi};
+    use lean_types::lean::environment::{LeanEnvironment, MonadEnv};
     use lean_types::lean::exception::MonadError;
     use lean_types::lean::level::Level;
 

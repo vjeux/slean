@@ -26,14 +26,14 @@ use lean_types::List;
 use lean_types::init::meta::defs::{
     ApplyNewGoals, Config as RewriteConfig, ConfigApi as RewriteConfigApi,
 };
-use lean_types::init::meta_types::{OccurrencesApi, TransparencyMode as LTransparencyMode};
+use lean_types::init::meta_types::TransparencyMode as LTransparencyMode;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::rewrite::{RewriteResult, RewriteResultApi};
-use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
+use lean_types::lean::meta::tactic::rewrite::RewriteResult;
+use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{MetaFamily, MetaM, TacticM};
 use lean_types::prelude::*;
 

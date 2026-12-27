@@ -8,11 +8,9 @@ use super::snapshots::{format_string, run_meta_m_in};
 use super::{Uncaught, jobj, jstr};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::data::json::basic::{Json, JsonApi};
-use lean_types::lean::data::position::PositionApi as _;
+use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::elab::info_tree::types::{
-    CommandContextInfoApi as _, ContextInfo, ContextInfoApi as _, ElabInfoApi as _, Info, InfoTree,
-    InfoTreeApi as _, InfoTreeView, InfoView, TacticInfoApi as _, TermInfoApi as _,
+    CommandInfoApi, ContextInfo, Info, InfoTree, InfoTreeView, InfoView,
 };
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::local_context::LocalContext;

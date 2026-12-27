@@ -35,7 +35,7 @@ use lean_types::lean::meta::tactic::grind::e_match_theorem::{
 };
 use lean_types::lean::meta::tactic::grind::extension::SymbolPriorities;
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindView,
+    EMatchTheorem, EMatchTheoremKind, EMatchTheoremKindView,
 };
 use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::lean_std::data::hash_set::basic::HashSet;

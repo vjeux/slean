@@ -6,11 +6,9 @@
 
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameView, Syntax};
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi as _, InductiveVal, InductiveValApi as _,
-};
+use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi as _};
+use lean_types::lean::expr::{BinderInfo, Expr};
 use lean_types::lean::message::MessageData;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;

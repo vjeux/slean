@@ -15,7 +15,13 @@
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, LString, Value};
 use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::data::lsp::capabilities::{
+    ClientCapabilitiesApi, CompletionClientCapabilitiesApi, CompletionItemCapabilitiesApi,
+    TextDocumentClientCapabilitiesApi,
+};
 use lean_types::lean::declaration::ConstantInfo;
+use lean_types::lean::elab::tactic::doc::TacticDocApi;
+use lean_types::lean::error_explanation::{ErrorExplanationApi, MetadataApi};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::MetaM;
@@ -325,7 +331,8 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::lsp::basic::{MarkupContent, MarkupKind};
 use lean_types::lean::data::lsp::basic_aux::Position;
 use lean_types::lean::data::lsp::language_features::{
-    CompletionItemKind, ResolvableCompletionItem, ResolvableCompletionItemData,
+    CompletionIdentifierApi, CompletionItemKind, CompletionItemTagApi, InsertReplaceEditApi,
+    ResolvableCompletionItem, ResolvableCompletionItemApi, ResolvableCompletionItemData,
 };
 use lean_types::lean::elab::info_tree::types::ContextInfo;
 
@@ -493,10 +500,10 @@ use lean_types::lean::data::lsp::language_features::{
     CompletionIdentifier, CompletionItem, CompletionItemTag,
 };
 use lean_types::lean::server::completion::completion_collectors::{
-    Context as MContext, State as MState,
+    Context as MContext, ContextApi, State as MState, StateApi,
 };
 use lean_types::lean::server::request_cancellation::{
-    RequestCancellation, RequestCancellationToken,
+    RequestCancellation, RequestCancellationApi, RequestCancellationToken,
 };
 use lean_types::monad::CompletionM;
 
@@ -788,7 +795,7 @@ pub fn field_id_completion(
 // ---------------------------------------------------------------------------------------------
 // `forEligibleDeclsWithCancellationM` and `idCompletionCore`
 
-use lean_types::lean::server::completion::eligible_header_decls::EligibleDecl;
+use lean_types::lean::server::completion::eligible_header_decls::{EligibleDecl, EligibleDeclApi};
 
 /// Propagates an `ExceptT` error (`RequestCancellation`) out of the enclosing function.
 macro_rules! tri {

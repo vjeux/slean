@@ -11,10 +11,9 @@ use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::attributes::{
-    AttributeApplicationTime, AttributeImpl, AttributeImplApi, AttributeImplCore,
-    AttributeImplCoreApi, AttributeKind,
+    AttributeApplicationTime, AttributeImpl, AttributeImplCore, AttributeKind,
 };
-use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
+use lean_types::lean::environment::OLeanEntries;
 use lean_types::lean::exception::{Exception, MonadError};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;

@@ -16,7 +16,7 @@ use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::lean::meta::tactic::simp::types::{
     SimprocEntry, SimprocEntryApi, SimprocOLeanEntryApi, Simprocs, SimprocsApi, StepView,
 };
-use lean_types::lean::meta::transform::{TransformStep, TransformStepApi, TransformStepView};
+use lean_types::lean::meta::transform::{TransformStep, TransformStepView};
 use slean_rt::containers::PersistentHashSetExt;
 
 names! {

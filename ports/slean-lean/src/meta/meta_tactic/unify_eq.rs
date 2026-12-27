@@ -13,12 +13,11 @@ use crate::meta::meta_tactic::{assert, clear};
 use crate::meta::tactic_util::{
     get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_error,
 };
-use crate::tactic::calls;
-use crate::tactic::names;
+use crate::tactic::{calls, names};
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::injection::InjectionResultCoreView;

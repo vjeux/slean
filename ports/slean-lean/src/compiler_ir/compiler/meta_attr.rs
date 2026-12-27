@@ -4,15 +4,13 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi, NameView};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Inhabited, Name, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
-use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
-};
+use lean_types::lean::environment::{LeanEnvironment, OLeanLevel, PersistentEnvExtension};
 use lean_types::lean::setup::IRPhases;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi, ProdApi};
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::quick_cmp;
 

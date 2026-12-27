@@ -4,15 +4,12 @@
 
 use super::closed;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::expr_data::ExprDataApi;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::KVMap;
-use lean_types::lean::expr::{
-    BinderInfo, Expr, ExprApi, ExprView, FVarId, Literal, LiteralApi, LiteralView, MVarId,
-};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, Literal, LiteralView, MVarId};
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::prelude::*;
-use lean_types::{List, Prod, ProdApi};
+use lean_types::{List, Prod};
 use slean_base::term_data;
 
 type LOption<T> = lean_types::Option<T>;

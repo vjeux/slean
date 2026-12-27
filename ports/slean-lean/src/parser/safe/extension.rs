@@ -7,12 +7,11 @@
 
 use super::basic as b;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Except, ExceptApi, Name};
+use lean_types::init::prelude::{Except, Name};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::trie::Trie;
 use lean_types::lean::parser::basic::{
-    LeadingIdentBehavior, ParserCategory, ParserCategoryApi, PrattParsingTables,
-    PrattParsingTablesApi,
+    LeadingIdentBehavior, ParserCategory, PrattParsingTables, PrattParsingTablesApi,
 };
 use lean_types::lean::parser::extension::{Entry, EntryView, State, StateApi};
 use lean_types::lean::parser::types::*;
@@ -579,8 +578,8 @@ pub fn category_parser_fn_impl(
 // (lines 605-800)
 
 use lean_obj::closure::Closure;
-use lean_types::init::prelude::{NameApi, Syntax, SyntaxView};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
+use lean_types::init::prelude::{Syntax, SyntaxView};
+use lean_types::lean::data::kv_map::DataValue;
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclApi};
 use lean_types::lean::environment::LeanEnvironment as Env;
 use lean_types::lean::parser::extension::{ParserResolution, ParserResolutionApi};
@@ -1003,7 +1002,6 @@ pub mod ext_entries {
 // Part 3: input contexts, `runParserCategory` and `addParserCategory` (lines 356-500)
 
 use lean_types::init::prelude::PosRaw;
-use lean_types::lean::data::position::FileMapApi;
 
 /// `String.crlfToLf text`: every `\r\n` becomes `\n`.
 pub fn crlf_to_lf(text: &str) -> String {

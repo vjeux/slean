@@ -16,7 +16,7 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{NatStruct, State, Struct};
 use lean_types::monad::{GoalM, OfNatModuleM};
 use lean_types::prelude::*;

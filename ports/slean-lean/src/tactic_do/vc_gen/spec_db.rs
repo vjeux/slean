@@ -15,11 +15,11 @@ use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
     SpecTheoremKindView, VCGenSpecAttrSpecProofView, VCGenSpecAttrSpecTheorem,
-    VCGenSpecAttrSpecTheoremApi, VCGenSpecAttrSpecTheorems, VCGenSpecAttrSpecTheoremsApi,
+    VCGenSpecAttrSpecTheorems, VCGenSpecAttrSpecTheoremsApi,
 };
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
-use lean_types::lean::meta::sym::pattern::{Pattern, PatternApi};
+use lean_types::lean::meta::sym::pattern::Pattern;
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
 

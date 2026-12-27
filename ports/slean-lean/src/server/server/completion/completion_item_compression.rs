@@ -9,8 +9,9 @@ use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::data::lsp::basic::{MarkupContent, MarkupKind};
 use lean_types::lean::data::lsp::basic_aux::{Position, Range};
 use lean_types::lean::data::lsp::language_features::{
-    CompletionIdentifierView, CompletionItemTag, InsertReplaceEdit, ResolvableCompletionItem,
-    ResolvableCompletionItemData, ResolvableCompletionList,
+    CompletionIdentifierView, CompletionItemTag, InsertReplaceEdit, InsertReplaceEditApi,
+    ResolvableCompletionItem, ResolvableCompletionItemApi, ResolvableCompletionItemData,
+    ResolvableCompletionList, ResolvableCompletionListApi,
 };
 use lean_types::prelude::*;
 use slean_base::json::{escape, string as render_string};

@@ -7,7 +7,7 @@ use crate::compiler::lcnf::impure::lcnf_m::{CompilerTrace, expr_is_possible_ref}
 use crate::compiler::to_ir_type::{ImpureType, impure_type, name1};
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
     Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValueView, LetDecl, LetValue, LetValueView,
     LitValueView,
@@ -17,12 +17,12 @@ use lean_types::lean::compiler::lcnf::simple_ground_expr::{
     SimpleGroundExprApi, SimpleGroundExprView, SimpleGroundExtState, SimpleGroundExtStateApi,
 };
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::environment::{EnvExtension, EnvExtensionApi, LeanEnvironment};
+use lean_types::lean::environment::{EnvExtension, LeanEnvironment};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{Boxed, List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 use std::collections::HashMap;
 use std::rc::Rc;

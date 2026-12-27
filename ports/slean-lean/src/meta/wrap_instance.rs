@@ -17,6 +17,7 @@ use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::structure::StructureParentInfoApi;
 
 type R<T> = MetaResult<T>;
 

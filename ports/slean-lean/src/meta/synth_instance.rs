@@ -6,21 +6,17 @@
 #![forbid(unsafe_code)]
 
 use crate::meta::basic::{MetaM, MetaOps};
-use crate::meta::imports::{self as lean, MetaResult};
+use crate::meta::imports::{self as lean, AbstractMVarsResult, MetaResult, PreprocessKind};
 use lean_obj::except::catch_internal_id;
 
-use crate::core::rt::trace::{option_trace_result, with_trace_node};
-use crate::meta::imports::{AbstractMVarsResult, PreprocessKind};
+use crate::core::rt::trace::{TraceM, option_trace_result, with_trace_node};
 #[allow(unused_imports)]
 use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
-use lean_types::lean::meta::basic::SynthInstanceCacheKey;
-
-use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
+use lean_types::lean::meta::basic::{SynthInstanceCacheEntry, SynthInstanceCacheKey};
 
 use crate::core::rt::core_m::{CoreM, CoreOps};
 use crate::core::rt::imports as core_lean;
 use crate::core::rt::message::{MessageData, indent_expr};
-use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::*;
 use crate::m;
 use slean_base::number::Natural;
@@ -235,11 +231,14 @@ pub mod exports {
 // Meta's cache (`SynthInstanceCache`): which entry holds, and the ones an answer makes.
 
 pub mod cache {
+    use lean_types::lean::environment::DeclChangeLogApi;
+    use lean_types::lean::meta::basic::{SynthInstanceCacheEntryApi, SynthInstanceCacheKeyApi};
+
     use super::*;
     use lean_obj::closure::Closure;
     use slean_rt::containers::PersistentHashMapExt;
 
-    use lean_types::lean::core_m::RecordedDeps;
+    use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi};
 
     /// `o.find? n == o'.find? n` on options (`DataValue`'s `BEq`).
     fn same_option(a: &Options, b: &Options, n: &Name) -> bool {

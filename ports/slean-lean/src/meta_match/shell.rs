@@ -11,10 +11,10 @@ use crate::data::data::options as opts_api;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
-use lean_types::lean::data::options::{OptionApi, Options};
+use lean_types::lean::data::kv_map::DataValue;
+use lean_types::lean::data::options::Options;
 use lean_types::lean::shell::{ShellComponent, ShellOptions, ShellOptionsApi};
 use lean_types::prelude::*;
 

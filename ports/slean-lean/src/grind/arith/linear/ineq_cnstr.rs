@@ -26,7 +26,8 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context as NatContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    IneqCnstr, IneqCnstrProof, RingIneqCnstr, RingIneqCnstrProof, Struct, UnsatProof,
+    IneqCnstr, IneqCnstrProof, RingIneqCnstr, RingIneqCnstrApi, RingIneqCnstrProof,
+    RingIneqCnstrProofApi, Struct, UnsatProof, UnsatProofApi,
 };
 use lean_types::monad::{GoalM, LinearM, OfNatModuleM, RingM};
 use lean_types::prelude::*;

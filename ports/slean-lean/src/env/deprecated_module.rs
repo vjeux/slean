@@ -3,8 +3,7 @@
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::deprecated_module::{DeprecatedModuleEntry, DeprecatedModuleEntryApi};
-use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, ModuleDataApi};
-use lean_types::lean::setup::ImportApi;
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 
 /// `formatDeprecatedModuleWarning env idx modName entry`: the entry's message, then the module's

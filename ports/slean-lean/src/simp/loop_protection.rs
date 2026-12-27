@@ -15,7 +15,7 @@ use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem};
-use lean_types::lean::meta::tactic::simp::types::{Context, UsedSimps};
+use lean_types::lean::meta::tactic::simp::types::{Context, StateApi, UsedSimps};
 use lean_types::monad::MetaSimpM;
 
 use crate::simp::runtime::SimpOps as _;

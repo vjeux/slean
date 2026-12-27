@@ -14,7 +14,7 @@ use lean_obj::Nat;
 use lean_types::List;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::monad::{CoreM, GoalM, GrindM};
 use lean_types::prelude::*;
 

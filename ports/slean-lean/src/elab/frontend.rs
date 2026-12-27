@@ -9,14 +9,19 @@
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
-use lean_types::lean::elab::frontend::{IncrementalState, State};
+use lean_types::lean::elab::frontend::{
+    ContextApi, IncrSnapshotApi, IncrementalState, IncrementalStateApi, State, StateApi,
+};
 use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
+use lean_types::lean::language::lean::SetupImportsResultApi;
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot, HeaderProcessedSnapshot,
 };
 use lean_types::lean::message::MessageLog;
 use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::lean::parser::types::InputContext;
+use lean_types::lean::server::references::IleanApi;
+use lean_types::lean::setup::{ModuleArtifactsApi, ModuleSetupApi};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_kernel_lean::headers::ImportRead;

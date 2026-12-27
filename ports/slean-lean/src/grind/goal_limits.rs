@@ -13,10 +13,11 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use lean_obj::Nat;
 use lean_types::List;
+use lean_types::init::data::queue::QueueApi;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
-    EMatchDiagSource, Goal, NewRawFact, SplitSource,
+    EMatchDiagSource, Goal, NewRawFact, NewRawFactApi, SplitSource,
 };
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;

@@ -13,13 +13,11 @@ use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantVal, ConstantValApi, ConstructorValApi, Declaration,
-    DefinitionSafety, DefinitionVal, DefinitionValApi, InductiveVal, InductiveValApi,
-    RecursorValApi, ReducibilityHints, TheoremVal, TheoremValApi,
+    ConstantInfoView, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, InductiveVal,
+    ReducibilityHints, TheoremVal,
 };
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::{Level, LevelView};
-use lean_types::lean::meta::basic::ContextApi;
 use lean_types::prelude::*;
 use std::collections::HashMap;
 

@@ -8,15 +8,15 @@ use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::decl_modifiers::{Modifiers, ModifiersApi};
+use lean_types::lean::elab::decl_modifiers::Modifiers;
 use lean_types::lean::elab::def_view::{DefKind, DefView, DefViewApi, DefViewElabHeaderDataApi};
 use lean_types::lean::elab::mutual_def::{DefViewElabHeader, DefViewElabHeaderApi};
-use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
+use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::Expr;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use lean_types::{List, Option as LOption};
 
 type Result<T> = core::result::Result<T, Exception>;
 

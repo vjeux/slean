@@ -12,7 +12,9 @@
 
 use super::*;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::meta::basic::{ExprConfigCacheKey, FunInfo, InfoCacheKey};
+use lean_types::lean::meta::basic::{
+    ExprConfigCacheKey, ExprConfigCacheKeyApi, FunInfo, InfoCacheKey,
+};
 use slean_leanobj::abi::{heartbeats, set_heartbeats};
 use slean_rt::containers::key::{Key, KeyOps, Static};
 use slean_rt::containers::phash_map::raw;

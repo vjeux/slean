@@ -22,7 +22,7 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::lsp::basic_aux::Range;
 use lean_types::lean::data::lsp::diagnostics::{
     DiagnosticCode, DiagnosticRelatedInformation, DiagnosticSeverity, DiagnosticTag,
-    DiagnosticWith, DiagnosticWithApi as _, LeanDiagnosticTag,
+    DiagnosticWith, LeanDiagnosticTag,
 };
 use lean_types::lean::server::rpc::basic::{RpcEncodable, RpcObjectStore};
 use lean_types::lean::widget::interactive_diagnostic::{

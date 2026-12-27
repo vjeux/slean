@@ -13,12 +13,10 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::quote::{Q, decl, mk_ident, separated};
 use lean_obj::{LArray, LString, LeanStatic};
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, SourceInfo, SourceInfoApi};
-use lean_types::init::prelude::{Syntax, SyntaxApi};
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, InductiveVal, InductiveValApi,
-};
-use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
+use lean_types::init::prelude::Syntax;
+use lean_types::init::prelude::{Name, Preresolved, SourceInfo};
+use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
+use lean_types::lean::elab::deriving::util::{Context, Header};
 use lean_types::lean::expr::ExprView;
 use lean_types::monad::{CommandM, MetaM, TermM};
 use lean_types::prelude::*;

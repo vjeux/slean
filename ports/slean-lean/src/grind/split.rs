@@ -21,7 +21,9 @@ use lean_obj::{Nat, Value};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::split::{SplitCandidate, SplitStatus, SplitStatusView};
+use lean_types::lean::meta::tactic::grind::split::{
+    SplitCandidate, SplitCandidateApi, SplitStatus, SplitStatusApi, SplitStatusView,
+};
 use lean_types::lean::meta::tactic::grind::types::{SplitInfo, SplitInfoView};
 use lean_types::monad::{GoalM, GrindM};
 use lean_types::prelude::*;

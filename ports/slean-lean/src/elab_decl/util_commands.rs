@@ -10,15 +10,13 @@ use crate::elab_decl::util::{arg, args, is_of_kind};
 use crate::meta::basic::MetaOps as _;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::OptionApi as _;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{
-    ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
-    DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+    ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, CoreFamily, TacticFamily, TermFamily, TermM};
 use lean_types::prelude::*;
 

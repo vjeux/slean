@@ -19,11 +19,11 @@ use crate::sym::elab::pre_definition::util::{
 };
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
-use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
-use lean_types::lean::elab::pre_definition::fixed_params::{FixedParamPerms, FixedParamPermsApi};
-use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi;
-use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::elab::pre_definition::basic::PreDefinition;
+use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms;
+use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfoApi;
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::elab::pre_definition::termination_measure::TerminationMeasure;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};

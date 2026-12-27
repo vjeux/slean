@@ -6,9 +6,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::environment::{
-    EnvExtension, EnvExtensionApi as _, EnvironmentHeaderApi as _, LeanEnvironment,
-};
+use lean_types::lean::environment::{EnvExtension, LeanEnvironment};
 use lean_types::prelude::*;
 
 lean_obj::global! {

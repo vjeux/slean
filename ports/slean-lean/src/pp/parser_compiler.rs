@@ -10,7 +10,7 @@ use crate::core::rt::names::name;
 use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::parser_compiler::{Context as PCtx, ContextApi as _};

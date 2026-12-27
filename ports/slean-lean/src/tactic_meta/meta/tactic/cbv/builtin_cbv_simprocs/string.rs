@@ -9,7 +9,7 @@ use crate::sym::lit_values::{get_char_value, get_string_value};
 use crate::sym::simp::simp_m::{Res, sym};
 use lean_obj::{LString, Nat};
 use lean_types::List;
-use lean_types::lean::expr::{Expr, Literal, LiteralApi};
+use lean_types::lean::expr::{Expr, Literal};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
 use lean_types::monad::SimpM;

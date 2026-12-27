@@ -13,16 +13,15 @@ use crate::meta::meta_tactic::{clear, intro};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
-use crate::tactic::calls;
-use crate::tactic::names;
+use crate::tactic::{calls, names};
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantValApi, ConstructorVal, ConstructorValApi};
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::declaration::ConstructorVal;
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalDeclView;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::injection::{
     InjectionResult, InjectionResultApi, InjectionResultCore, InjectionResultCoreApi,
 };

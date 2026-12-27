@@ -17,19 +17,19 @@ use crate::elab_decl::util::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::declaration::{ConstructorApi, InductiveType, InductiveTypeApi};
-use lean_types::lean::elab::decl_modifiers::{Modifiers, ModifiersApi};
+use lean_types::lean::declaration::InductiveType;
+use lean_types::lean::elab::decl_modifiers::Modifiers;
 use lean_types::lean::elab::mutual_inductive::{
     InductiveElabDescrApi, InductiveElabStep1, InductiveView, InductiveViewApi,
     PreElabHeaderResult, PreElabHeaderResultApi,
 };
-use lean_types::lean::exception::{Exception, ExceptionApi, ExceptionView};
+use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::basic::ContextApi as _;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List as LList, ListApi, Option as LOption, Prod, ProdApi};
+use lean_types::{List as LList, ListApi, Option as LOption, Prod};
 
 names! {
     ELAB_INDUCTIVE = "Elab.inductive";

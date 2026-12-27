@@ -5,8 +5,7 @@
 use crate::compiler::lcnf::basic::alt_code;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
-    AltView, CasesApi as _, Code, CodeView, FunDecl, FunDeclApi as _, LetDecl, LetDeclApi as _,
-    Param, ParamApi as _, Purity,
+    AltView, Code, CodeView, FunDecl, LetDecl, Param, Purity,
 };
 use lean_types::lean::compiler::lcnf::l_ctx::{LCtx, LCtxApi as _};
 use lean_types::lean::local_context::{LocalContext, LocalDecl};

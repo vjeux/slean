@@ -11,7 +11,7 @@
 use crate::m;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Inhabited, InhabitedApi as _, Name, SourceInfoView, Syntax};
+use lean_types::init::prelude::{Inhabited, Name, SourceInfoView, Syntax};
 use lean_types::lean::elab::deprecated_syntax::{
     SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
 };

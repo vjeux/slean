@@ -10,7 +10,7 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 use slean_rt::containers::hash_map::raw;

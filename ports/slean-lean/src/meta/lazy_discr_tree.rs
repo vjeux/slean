@@ -13,7 +13,10 @@ use crate::meta::discr_tree::lookup::{KeyObjects as _, lean_key};
 use crate::meta::form::MetaObjects;
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat, Obj};
-use lean_types::lean::meta::lazy_discr_tree::{Key, KeyView};
+use lean_types::lean::meta::lazy_discr_tree::{
+    Cache, CacheApi, ImportData, ImportDataApi, ImportFailure, ImportFailureApi, InitResults,
+    InitResultsApi, Key, KeyApi, KeyView, ModuleDiscrTreeRef, ModuleDiscrTreeRefApi,
+};
 use slean_base::hash::mix_hash;
 use slean_leanobj::form::{Kept, Term};
 use slean_meta_arena::discr::{Key as K, Rules, Todo, key_args, lookup_key, pattern_key};
@@ -805,9 +808,6 @@ use lean_types::lean::core_m::{
     Cache as CoreCache, Context as CoreContext, DeclNameGenerator, State as CoreState,
 };
 use lean_types::lean::environment::{AsyncConstantInfo, ModuleData};
-use lean_types::lean::meta::lazy_discr_tree::{
-    Cache, ImportData, ImportFailure, InitResults, ModuleDiscrTreeRef,
-};
 
 type ImportFailures = LArray<ImportFailure>;
 

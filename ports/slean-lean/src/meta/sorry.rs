@@ -7,9 +7,11 @@
 
 use crate::core::rt::views::*;
 use lean_obj::Nat;
-use lean_types::lean::data::declaration_range::{DeclarationLocation, DeclarationRange};
+use lean_types::lean::data::declaration_range::{
+    DeclarationLocation, DeclarationLocationApi, DeclarationRange,
+};
 use lean_types::lean::data::position::Position;
-use lean_types::lean::meta::sorry::SorryLabelView;
+use lean_types::lean::meta::sorry::{SorryLabelView, SorryLabelViewApi};
 
 names! {
     N_LEAN_NAME = "Lean.Name";

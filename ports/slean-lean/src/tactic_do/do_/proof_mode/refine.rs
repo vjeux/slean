@@ -19,8 +19,8 @@ use crate::tactic_do::util::{
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
+use lean_types::init::prelude::{Syntax, TSyntax};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::tactic::r#do::syntax::{MRefinePat, MRefinePatApi, MRefinePatView};
 use lean_types::monad::TacticM;

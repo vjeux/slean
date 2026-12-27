@@ -9,7 +9,7 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Monad, Name, PosRaw, Syntax};
 use lean_types::lean::data::options::MonadOptions;
 use lean_types::lean::log::MonadLog;
-use lean_types::lean::message::{AddMessageContext, MessageData, MessageDataApi as _};
+use lean_types::lean::message::{AddMessageContext, MessageData};
 use lean_types::prelude::*;
 
 /// The `MonadLog` instance's field `i`.

@@ -12,7 +12,6 @@ use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::meta::tactic::rewrite::RewriteResultApi;
 use lean_types::monad::{TacticFamily, TacticM};
 use lean_types::prelude::*;
 

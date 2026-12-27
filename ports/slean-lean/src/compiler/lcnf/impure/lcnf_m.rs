@@ -8,7 +8,6 @@ use crate::compiler::to_ir_type::{ImpureType, impure_type};
 use crate::core::rt::trace::TraceM;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{FunDecl, LetDecl, Param, Purity};
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::MessageData;

@@ -14,6 +14,7 @@ use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
+use lean_types::lean::meta::tactic::grind::homo::HomoPredTheoremApi;
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
@@ -287,7 +288,6 @@ pub fn structural_is_inst_h_mod_nat(m: &mut lean_types::monad::MetaM<'_>, e: &Ex
 
 use crate::m;
 use lean_obj::{Obj, Value};
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::homomorphism::{State, StateApi};
 use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, SplitSource};

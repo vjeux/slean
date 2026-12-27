@@ -9,20 +9,20 @@ use crate::compiler_ir::compiler::ir::format::{format_decl, pretty};
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::data::format::basic::Format;
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::lean::attributes::ParametricAttributeApi;
 use lean_types::lean::compiler::ir::basic::{Decl, DeclInfoApi, DeclView};
-use lean_types::lean::compiler::ir::compiler_m::{LogEntry, LogEntryView};
+use lean_types::lean::compiler::ir::compiler_m::{LogEntry, LogEntryApi, LogEntryView};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, OLeanEntries, OLeanEntriesApi, OLeanLevel,
-    PersistentEnvExtension, PersistentEnvExtensionApi,
+    LeanEnvironment, OLeanEntries, OLeanLevel, PersistentEnvExtension,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::name::quick_cmp;
 

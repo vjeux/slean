@@ -5,7 +5,7 @@
 use super::basic::{finish_comment_block, whitespace};
 use super::types::*;
 use lean_obj::LString;
-use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax};
+use lean_types::init::prelude::{SourceInfo, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 

@@ -8,8 +8,8 @@ use super::basic::{check_not_bool, eval_term_or_expr_with_elab, get_curr_option_
 use lean_obj::{LArray, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::DataValueView;
-use lean_types::lean::data::options::{OptionDeclApi as _, Options};
-use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _};
+use lean_types::lean::data::options::Options;
+use lean_types::lean::elab::config_eval::types::ConfigItem;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;

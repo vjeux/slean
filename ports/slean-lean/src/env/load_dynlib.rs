@@ -4,8 +4,8 @@
 //! `lean_dynlib_get`, `lean_dynlib_symbol_run_as_init`).
 
 use lean_obj::{LString, Obj};
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::init::system::file_path::FilePath;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::prelude::*;
 
 /// `loadDynlib path`: `Dynlib.load path`, the handle then marked persistent (Lean never unloads a

@@ -4,10 +4,10 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value as _};
-use lean_types::init::prelude::{BEq, Hashable, Monad};
-use lean_types::lean::data::html::basic::Html;
+use lean_types::init::prelude::{BEq, BEqApi, Hashable, HashableApi, Monad};
+use lean_types::lean::data::html::basic::{Html, HtmlApi};
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
+use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi, TaggedTextView};
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 use slean_init::core_data::init::control::{except, state};

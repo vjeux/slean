@@ -8,12 +8,14 @@ use crate::server::server::file_worker::utils::atomically;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Persistent, Shared, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::lsp::language_features::{CompletionItemKind, CompletionItemTag};
+use lean_types::lean::data::lsp::language_features::{
+    CompletionItemKind, CompletionItemTag, CompletionItemTagApi,
+};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::ExprView;
-use lean_types::lean::server::completion::eligible_header_decls::EligibleDecl;
+use lean_types::lean::server::completion::eligible_header_decls::{EligibleDecl, EligibleDeclApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

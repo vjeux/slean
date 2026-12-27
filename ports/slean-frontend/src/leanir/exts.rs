@@ -4,8 +4,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::{
-    AsyncMode, AsyncModeApi as _, EnvExtension, LeanEnvironment as Environment,
-    PersistentEnvExtension,
+    AsyncMode, EnvExtension, LeanEnvironment as Environment, PersistentEnvExtension,
 };
 use lean_types::prelude::*;
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;

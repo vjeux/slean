@@ -28,14 +28,12 @@ use lean_obj::{Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::command::State as CmdState;
-use lean_types::lean::language::basic::{
-    DiagnosticsApi as _, SnapshotApi as _, SnapshotTask, SnapshotTaskApi as _, SnapshotTree,
-    SnapshotTreeApi as _,
-};
+use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
+use lean_types::lean::language::lean::LeanProcessingContextApi;
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
 };
-use lean_types::lean::message::{BaseMessage, BaseMessageApi as _, MessageData};
+use lean_types::lean::message::{BaseMessage, MessageData};
 use lean_types::prelude::*;
 use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;

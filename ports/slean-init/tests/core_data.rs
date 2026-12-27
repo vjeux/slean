@@ -6,6 +6,7 @@
 //! names), name surgery, macro scopes, quoting, line endings and de-indentation. On slean-rt alone.
 
 use lean_obj::{LArray, LByteArray, LString, Nat, Value};
+use lean_types::init::data::dyadic::basic::DyadicApi;
 use lean_types::init::prelude::{
     MacroScopesViewApi, Name, NameApi, SourceInfo, SourceInfoApi, Syntax, TSyntaxApi,
 };

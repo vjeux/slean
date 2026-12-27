@@ -20,13 +20,13 @@ use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::data::ac::{Expr as AcExpr, ExprApi as AcExprApi, ExprView as AcExprView};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::tactic::location::{LocationApi, LocationView};
+use lean_types::lean::elab::tactic::location::LocationView;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::lean::level::Level;
 use lean_types::lean::meta::tactic::ac::main::{PreContext, PreContextApi};
 use lean_types::lean::meta::tactic::simp::types::{
-    ContextApi as SimpContextApi, Result as SimpResult, ResultApi, Step, StepApi,
+    ContextApi as SimpContextApi, Result as SimpResult, Step,
 };
 use lean_types::monad::{MetaM, MetaSimpFamily, MetaSimpM, TacticM};
 use lean_types::prelude::*;
@@ -703,7 +703,7 @@ static AC_VAR_0: lean_obj::LeanLazy<lean_types::init::data::ac::Expr> =
 /// The instances' lambdas.
 pub mod inst_exports {
     use super::*;
-    use lean_types::lean::meta::tactic::ac::main::{PreContext, PreContextApi};
+    use lean_types::lean::meta::tactic::ac::main::PreContext;
 
     fn pre_context_of(ctx: &Obj) -> PreContext {
         let p =

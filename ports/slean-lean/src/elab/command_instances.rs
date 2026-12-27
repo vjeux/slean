@@ -5,7 +5,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Inhabited, Name};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandFamily;
 use lean_types::prelude::*;
 

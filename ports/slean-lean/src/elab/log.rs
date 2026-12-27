@@ -18,8 +18,6 @@ use crate::core::rt::trace::TraceM;
 use crate::elab::command::get_scope;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
-use lean_types::lean::elab::command::ContextApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, CoreM};

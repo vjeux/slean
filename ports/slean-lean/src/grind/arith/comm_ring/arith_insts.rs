@@ -16,9 +16,7 @@ use crate::sym::arith::monad::{ArithM, no_instance};
 use lean_obj::Nat;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::arith::types::{
-    CommRing, CommRingApi as _, CommSemiring, CommSemiringApi as _, Ring, Semiring,
-};
+use lean_types::lean::meta::sym::arith::types::{CommRing, CommSemiring, Ring, Semiring};
 use lean_types::monad::{GoalM, MetaM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
@@ -270,7 +268,7 @@ impl<'b, 'a> ArithM<'a> for NcSemiringArith<'b, 'a> {
 // ---------------------------------------------------------------------------------------------
 
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 
 /// The "not internalized" error of a ring (`what` = "ring") or semiring term.
 fn not_internalized<T>(g: &mut GoalM<'_>, what: &str, e: &Expr) -> Res<T> {

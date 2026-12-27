@@ -4,7 +4,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Syntax, TSyntax};
-use lean_types::lean::elab::where_finally::WhereFinallyView;
+use lean_types::lean::elab::where_finally::{WhereFinallyView, WhereFinallyViewApi};
 use lean_types::lean::exception::MonadError;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;

@@ -24,10 +24,10 @@ use crate::tactic_do::util::{
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
-use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, MGoal, MGoalApi};
-use lean_types::lean::expr::{Expr, ExprApi, MVarId};
-use lean_types::lean::level::{Level, LevelApi};
+use lean_types::init::prelude::{Syntax, TSyntax};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, MGoal};
+use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::level::Level;
 use lean_types::lean_std::tactic::r#do::syntax::{MCasesPat, MCasesPatApi, MCasesPatView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

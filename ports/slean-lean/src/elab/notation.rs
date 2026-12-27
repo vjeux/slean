@@ -10,7 +10,7 @@ use crate::elab::quot::{Quot, arg, get_id, is_none, is_of_kind, matches_null, na
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{
     Context, Exception as MacroException, Name, Result as EResult, SourceInfo, SourceInfoView,
-    State, Syntax, SyntaxApi, SyntaxView,
+    State, Syntax, SyntaxView,
 };
 use lean_types::prelude::*;
 

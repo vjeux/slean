@@ -6,7 +6,7 @@ use crate::meta_match::match_::match_eqs::or_else;
 use crate::meta_match::util::*;
 #[allow(unused_imports)] // MVarId: the v4.36 rwMatcher body
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::prelude::*;
 // Read by the v4.36 rwMatcher body only (v4.37 forwards it).
 

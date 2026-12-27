@@ -11,7 +11,9 @@ use crate::sym::infer_type::get_level;
 use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const};
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::sym::simp::goal::{SimpGoalResult, SimpGoalResultView};
+use lean_types::lean::meta::sym::simp::goal::{
+    SimpGoalResult, SimpGoalResultApi, SimpGoalResultView,
+};
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{CoreM, SymM};
 use lean_types::prelude::*;

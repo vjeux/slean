@@ -7,15 +7,15 @@
 use crate::meta::basic::{LocalDeclExt, MetaOps};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::Boxed;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
-use lean_types::lean::library_suggestions::basic::ArgKind;
+use lean_types::lean::library_suggestions::basic::{ArgKind, ConfigApi, SuggestionApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 use slean_rt::containers::TreeSetExt as _;
 use std::collections::{HashMap, HashSet};
 

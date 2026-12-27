@@ -7,9 +7,9 @@
 
 use lean_obj::LString;
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi, NameView};
-use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::system::file_path::FilePath;
+use lean_types::init::system::io_error::Error as IoError;
 use lean_types::prelude::*;
 use slean_base::part::Part;
 use slean_base::{modname, names};

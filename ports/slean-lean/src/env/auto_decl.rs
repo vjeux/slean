@@ -6,7 +6,7 @@ use crate::env::namespace::register_namespace;
 use crate::env::resolve_name::is_reserved_name;
 use crate::env::structure::is_subobject_field_q;
 use lean_obj::LString;
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;

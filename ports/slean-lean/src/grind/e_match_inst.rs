@@ -19,13 +19,12 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::tactic::grind::e_match::{Choice, ChoiceApi, ContextApi};
+use lean_types::lean::meta::tactic::grind::e_match::{Choice, ChoiceApi};
 use lean_types::lean::meta::tactic::grind::extension::{
-    CnstrRHS, CnstrRHSApi, EMatchTheorem, EMatchTheoremApi, EMatchTheoremConstraintView,
+    CnstrRHS, CnstrRHSApi, EMatchTheorem, EMatchTheoremConstraintView,
 };
 use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::lean::meta::tactic::grind::types::{TheoremGuard, TheoremGuardApi};

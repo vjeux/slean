@@ -8,14 +8,13 @@
 use crate::doc::elab::doc_string as ds;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::ParserDescr;
-use lean_types::init::prelude::{
-    Name, NameApi, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
-};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView, TSyntax};
+use lean_types::lean::doc_string::extension::ElabInlineApi;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, LiteralView};
+use lean_types::lean::expr::{Expr, ExprView, LiteralView};
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, ProdApi};
+use lean_types::{List, Option as LOption};
 use slean_base::chars::{is_whitespace, trim_ascii};
 use slean_init::core_data::init::data::to_string::name::name_to_string;
 

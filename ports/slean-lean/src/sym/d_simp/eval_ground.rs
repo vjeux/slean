@@ -21,6 +21,8 @@ use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::{BitVec, Fin, Name};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView};
+use lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfigApi;
+use lean_types::lean::meta::sym::lit_values::FinValueApi;
 use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 use slean_init::arith::init::data::bit_vec::basic as bv;

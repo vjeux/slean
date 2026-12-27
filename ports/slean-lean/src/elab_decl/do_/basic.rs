@@ -15,11 +15,10 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::r#do::basic::{
-    CodeLiveness, ContInfo, ContInfoApi, Context, ContextApi, DoElemCont, DoElemContApi,
-    DoElemContKind, DoOps, DoOpsApi, MonadInfo, MonadInfoApi, MutVar, MutVarApi, ReturnCont,
-    ReturnContApi, SavedState, SavedStateApi,
+    CodeLiveness, ContInfo, ContInfoApi, Context, DoElemCont, DoElemContKind, DoOps, DoOpsApi,
+    MonadInfo, MutVar, ReturnCont, SavedState, SavedStateApi,
 };
-use lean_types::lean::elab::r#do::infer_control_info::{ControlInfo, ControlInfoApi};
+use lean_types::lean::elab::r#do::infer_control_info::ControlInfo;
 use lean_types::lean::elab::info_tree::types::{FVarAliasInfo, FVarAliasInfoApi, Info};
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
@@ -30,7 +29,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::hash_set::HashSetExt;
 

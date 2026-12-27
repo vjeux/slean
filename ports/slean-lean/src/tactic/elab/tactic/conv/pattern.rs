@@ -21,12 +21,12 @@ use lean_types::List;
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::conv::pattern::{
-    PatternMatchState as State, PatternMatchStateView as StateView,
+    PatternMatchState as State, PatternMatchStateApi, PatternMatchStateView as StateView,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::basic::{AbstractMVarsResult, AbstractMVarsResultApi};
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi, Step, StepApi};
+use lean_types::lean::meta::basic::AbstractMVarsResult;
+use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, Step};
 use lean_types::monad::{MetaM, MetaSimpFamily, TacticM};
 use lean_types::prelude::*;
 

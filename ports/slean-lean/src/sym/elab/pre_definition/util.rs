@@ -2,7 +2,7 @@
 
 use crate::core::rt::message::{MessageData, of_expr};
 use lean_obj::{LString, Nat};
-use lean_types::init::data::format::basic::{Format, FormatApi};
+use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::InductiveVal;
 use lean_types::lean::exception::Exception;

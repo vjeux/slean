@@ -25,10 +25,10 @@ use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::e_match::{
-    Choice, ChoiceApi, Cnstr, CnstrApi, CnstrView, Context, ContextApi, SearchState, SearchStateApi,
+    Choice, ChoiceApi, Cnstr, CnstrApi, CnstrView, Context, SearchState, SearchStateApi,
 };
 use lean_types::lean::meta::tactic::grind::e_match_theorem::{GenPatternInfo, GenPatternInfoApi};
-use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 use lean_types::lean::meta::tactic::grind::theorems::OriginView;
 use lean_types::lean::meta::tactic::grind::types::ENode;
 use lean_types::monad::{EMatchM, GoalM};

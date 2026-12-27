@@ -14,9 +14,9 @@ use lean_obj::LeanLazy;
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
-use lean_types::lean::message::{MessageData, MessageDataApi, MessageDataView};
+use lean_types::lean::message::{MessageData, MessageDataView};
 use lean_types::prelude::*;
 
 // The module's closed terms, built on first use.

@@ -3,7 +3,11 @@
 //! found it and what it gets with the answer; and the trace a question leaves, as Lean's.
 
 use super::*;
-use lean_types::lean::meta::basic::{SynthInstanceCacheEntry, SynthInstanceCacheKey};
+use lean_types::lean::core_m::RecordedDepsApi;
+use lean_types::lean::environment::DeclChangeLogApi;
+use lean_types::lean::meta::basic::{
+    SynthInstanceCacheEntry, SynthInstanceCacheKey, SynthInstanceCacheKeyApi,
+};
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use slean_meta_arena::synth::{
     AbstractResult, CachedAnswer, InstanceEntry, Lasts, PreprocessKind, Query, SynthHost,

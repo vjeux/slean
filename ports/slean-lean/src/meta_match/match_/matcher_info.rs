@@ -10,8 +10,7 @@ use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::LeanEnvironment as Environment;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Entry, EntryApi, MatcherInfo,
-    MatcherInfoApi, Overlaps, OverlapsApi, State, StateApi,
+    AltParamInfo, DiscrInfo, Entry, EntryApi, MatcherInfo, Overlaps, OverlapsApi, State, StateApi,
 };
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -343,7 +342,7 @@ pub mod generic {
     use crate::data::monad::Dict;
     use lean_obj::{Obj, Value};
     use lean_types::init::prelude::Monad;
-    use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
+    use lean_types::lean::environment::MonadEnv;
 
     /// `return f (← getEnv)`.
     /// `f` gets `x` (the continuation's Lean value, spec 003 FR13) and the environment.

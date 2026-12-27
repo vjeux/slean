@@ -2,9 +2,10 @@
 //! v4.36.0): unpacked floats, whose mantissa and exponent are unbounded.
 
 use lean_obj::{Int, Nat};
-use lean_types::init::data::float::model::unpacked::basic::{UnpackedFloat, UnpackedFloatView};
+use lean_types::init::data::float::model::unpacked::basic::{
+    UnpackedFloat, UnpackedFloatApi, UnpackedFloatView,
+};
 use lean_types::init::data::float::model::unpacked::sign::Sign;
-use lean_types::prelude::*;
 
 /// `UnpackedFloat`, the ports' own copy (`mantissa_pos` erased).
 pub(crate) enum Unpacked {

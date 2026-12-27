@@ -6,15 +6,10 @@ use lean_obj::{LArray, LString};
 use lean_types::lean::exception::Exception;
 
 use crate::core::rt::message::{MessageData, of_str};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, PreProcessContextApi, PreProcessStateApi, Target, TargetApi,
-};
-use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
-    CegarHypApi, ContextApi, StateApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Hyp, Target};
+use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi;
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::lemmas::ProcessHypResult;
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{LemmaStateApi, SatAtBVLogical};
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::CegarM;
 use lean_types::prelude::*;
 

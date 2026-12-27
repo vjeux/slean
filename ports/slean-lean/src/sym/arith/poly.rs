@@ -8,7 +8,7 @@
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
 use lean_types::init::grind::ring::comm_solver::{Expr, Mon, MonView, Poly, PolyView, Power};
-use lean_types::lean::meta::sym::arith::poly::SPolResult;
+use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
 use lean_types::prelude::*;
 
 use std::cmp::Ordering;

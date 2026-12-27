@@ -468,7 +468,9 @@ pub fn register_instance(
 // ---------------------------------------------------------------------------------------------
 // The instance table's accessors
 
-use lean_types::lean::meta::instances::{InstanceEntry as Entry, Instances};
+use lean_types::lean::meta::instances::{
+    InstanceEntry as Entry, InstanceEntryApi, Instances, InstancesApi,
+};
 
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;

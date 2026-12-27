@@ -7,7 +7,7 @@
 use crate::elab::linter::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
 use lean_obj::{LString, Obj};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 

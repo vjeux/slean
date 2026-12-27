@@ -13,11 +13,9 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::elab::deriving::util::ctor_info;
 use crate::tactic::quote::{Q, decl, mk_c_ident, mk_ident, separated};
 use lean_obj::{LArray, LeanStatic, Nat, Value};
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
-use lean_types::lean::declaration::{
-    ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
-};
-use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
+use lean_types::init::prelude::{Name, Preresolved, Syntax};
+use lean_types::lean::declaration::InductiveVal;
+use lean_types::lean::elab::deriving::util::{Context, Header};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

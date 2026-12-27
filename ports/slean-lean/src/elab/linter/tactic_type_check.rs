@@ -15,7 +15,7 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::elab::command::Linter;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::persistent_array::PersistentArrayExt as _;

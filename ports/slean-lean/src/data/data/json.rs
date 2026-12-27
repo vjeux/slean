@@ -2,12 +2,12 @@
 //! of `Json` values (objects are `Std.TreeMap.Raw String Json` by `compare`).
 
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Except, ExceptApi};
-use lean_types::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi, JsonView};
+use lean_types::init::prelude::Except;
+use lean_types::lean::data::json::basic::{Json, JsonNumber, JsonView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi, List, Prod, ProdApi};
+use lean_types::{Boxed, List, Prod};
 use slean_rt::containers::TreeMapExt;
 use std::cmp::Ordering;
 
@@ -807,7 +807,7 @@ pub fn compress(j: Json) -> LString {
 
 // `Json.render` and `Json.pretty` (Lean/Data/Json/Printer.lean).
 
-use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi};
+use lean_types::init::data::format::basic::{FlattenBehavior, Format};
 
 fn text(s: &str) -> Format {
     Format::text(LString::new(s))

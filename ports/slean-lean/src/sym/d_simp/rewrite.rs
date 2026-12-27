@@ -17,7 +17,7 @@ use crate::sym::sym_m::share;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView};
-use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems};
+use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems, TheoremsApi};
 use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;

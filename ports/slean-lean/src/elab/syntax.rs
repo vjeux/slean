@@ -8,8 +8,8 @@ use crate::elab::macro_m::{MResult, MacroM};
 use crate::elab::quot::{arg, args, is_none, is_of_kind, matches_null, name, num_args};
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::{
-    Context, Exception as MacroException, Name, NameApi, NameView, Result as EResult, State,
-    Syntax, SyntaxView,
+    Context, Exception as MacroException, Name, NameView, Result as EResult, State, Syntax,
+    SyntaxView,
 };
 use lean_types::prelude::*;
 use slean_base::chars::{is_whitespace, trim_ascii};
@@ -429,7 +429,7 @@ pub mod kind_entries {
 // addAliasInfo, checkLeftRec, elabParserName?, elabParserName, toParserDescr and its `process*`)
 
 use crate::elab::quot::Quot;
-use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
+use lean_types::init::prelude::Preresolved;
 use lean_types::monad::TermM;
 
 mod pd_imports {

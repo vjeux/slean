@@ -6,10 +6,8 @@
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::compiler::lcnf::basic::{
-    CodeView, Decl, DeclApi as _, DeclValue, FunDeclApi as _, Param, ParamApi as _, Signature,
-    SignatureApi as _,
-};
+use lean_types::lean::compiler::extern_attr::ExternAttrDataApi;
+use lean_types::lean::compiler::lcnf::basic::{CodeView, Decl, DeclValue, Param, Signature};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;

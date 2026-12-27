@@ -8,6 +8,7 @@ use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::struct_inst::{
     SavedState, SavedStateApi, StructInstContextApi as _, StructInstStateApi as _,
@@ -15,10 +16,9 @@ use lean_types::lean::elab::struct_inst::{
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::StructInstM;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
 

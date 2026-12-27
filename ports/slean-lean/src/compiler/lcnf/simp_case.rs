@@ -8,8 +8,7 @@ use crate::compiler::lcnf::basic::{
 };
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Cases, CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValue,
-    DeclValueView, FunDeclApi as _, Purity,
+    Alt, AltView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CompilerM;

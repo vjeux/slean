@@ -15,8 +15,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::meta::tactic::grind::split::SplitAnchorRefInfo;
 use lean_types::lean::meta::tactic::grind::types::{
-    ActionResult, ActionResultView, CaseTrace, CaseTraceApi, Goal, GoalApi, GoalStateApi,
-    SplitInfo, SplitInfoView, SplitStateApi,
+    ActionResult, ActionResultView, CaseTrace, CaseTraceApi, Goal, SplitInfo, SplitInfoView,
 };
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;

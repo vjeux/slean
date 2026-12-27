@@ -9,7 +9,7 @@ use crate::elab::term::term_elab_m::{elab_type, register_custom_error_if_mvar};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
-use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::binders::{
     BinderView, BinderViewApi, LetConfig, LetConfigApi, LetIdDeclView, LetIdDeclViewApi,
 };

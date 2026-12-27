@@ -3118,7 +3118,7 @@ pub fn entry_points() -> [*const (); 12] {
 #[cfg(test)]
 mod seen_versions_tests {
     use super::*;
-    use lean_types::lean::environment::ModuleData;
+    use lean_types::lean::environment::{ModuleData, ModuleDataApi};
     use slean_base::sync::{Mutex, mpsc};
     use slean_pack::held::{Found, Now, module_in};
     use std::sync::atomic::{AtomicBool, Ordering};

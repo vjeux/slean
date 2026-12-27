@@ -24,10 +24,12 @@ use lean_types::lean::data::kv_map::{DataValue, DataValueView};
 use lean_types::lean::data::options::{OptionDecl, Options};
 use lean_types::lean::elab::command::scope::Scope;
 use lean_types::lean::language::basic::{ProcessingContext, Snapshot, SnapshotTask, SnapshotTree};
-use lean_types::lean::language::lean::LeanProcessingContext;
 use lean_types::lean::language::lean::types::{
     CommandElaboratingSnapshot, CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
     HeaderParsedState, HeaderProcessedSnapshot, HeaderProcessedState,
+};
+use lean_types::lean::language::lean::{
+    LeanProcessingContext, LeanProcessingContextApi, SetupImportsResultApi,
 };
 use lean_types::lean::message::MessageLog;
 use lean_types::lean::parser::module::ModuleParserState;

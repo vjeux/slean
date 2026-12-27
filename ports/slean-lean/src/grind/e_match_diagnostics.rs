@@ -16,7 +16,7 @@ use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::grind::theorems::OriginView;
 use lean_types::lean::meta::tactic::grind::types::{
-    Counters, CountersApi, EMatchDiagInfo, EMatchDiagInfoApi, EMatchDiagNode, EMatchDiagNodeApi,
+    Counters, EMatchDiagInfo, EMatchDiagInfoApi, EMatchDiagNode, EMatchDiagNodeApi,
 };
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

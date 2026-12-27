@@ -12,6 +12,7 @@ use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::cadical::basic::Solver;
 use lean_types::lean::meta::tactic::bv_decide::external::{SatOptions, SatOptionsApi};
 
+use lean_types::init::system::io::OutputApi;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::external::{
     SolverResult, SolverResultApi, TimedOutView,
