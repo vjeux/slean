@@ -34,8 +34,10 @@ them only when somebody comes there (`.lazy`): that this makes the same tree is 
 | the same, in the file's order | `ports/slean-tables/src/lib.rs` `Import::leaf` | `14cfa3be` |
 | `exch`, `heads`, `tails`, `setChild`, `close` | `ports/slean-tables/src/tree.rs` `node_exchanged` | `51857de3` |
 | `exch` along a path that all the leaves go | `ports/slean-tables/src/tree.rs` `exchanged` | `92bd8c4d` |
+| `firstKeys` | `ports/slean-tables/src/lib.rs` `Lasts::of` | `537d7281` |
 
-The last lines here run Lean's own `insertKeyValue` beside this model. -/
+The last lines here run Lean's own `insertKeyValue` beside this model, and beside what the code makes of the map by the first key: each first key put in once, in the
+order of the first keys' last entries (`firstKeys`; `Nodes.lean`: `made_anew`, `order_of_alters`). -/
 namespace KeyTrees
 section
 
@@ -1410,6 +1412,75 @@ def compared (d : DiscrTree Val) (E : List (Entry Key Val)) : Bool × Nat := Id.
     | some t, some m => right := right && same (ofLean t) m; nodes := nodes + 1
     | _, _ => right := false
   return (right, nodes)
+
+/-! ### The map by the first key
+
+`d.root` is filed by `alter`, so its order goes by each first key's last entry (`Nodes.lean`: `made_anew`, `order_of_alters`). That's run here on trees that Lean's own
+`insertKeyValue` has made, the map node by node: beside one into which each first key is inserted once, with its tree, in the order of the first keys' last entries. -/
+
+/-- The first keys of `E`, in the order of their last entries. -/
+def firstKeys (E : List (Entry Key Val)) : List Key :=
+  E.reverse.foldl (fun (l : List Key) e => match e.1 with | k :: _ => if l.any (· == k) then l else k :: l | [] => l) []
+
+partial def sameNode (same : β → β → Bool) : PersistentHashMap.Node Key β → PersistentHashMap.Node Key β → Bool
+  | .entries es, .entries fs => es.size == fs.size && (es.zip fs).all fun
+    | (.entry k v, .entry k' v') => k == k' && same v v'
+    | (.ref n, .ref n') => sameNode same n n'
+    | (.null, .null) => true
+    | _ => false
+  | .collision ks vs _, .collision ks' vs' _ => ks.size == ks'.size && (ks.zip ks').all (fun (k, k') => k == k') && (vs.zip vs').all fun (v, v') => same v v'
+  | _, _ => false
+
+/-- Whether `d`'s map is the one with each first key inserted once, in that order; and in the order of the first keys' first entries, the control. -/
+def filed (d : DiscrTree Val) (E : List (Entry Key Val)) : Bool × Bool := Id.run do
+  let is (order : List Key) : Bool := Id.run do
+    let mut m : PersistentHashMap Key (DiscrTree.Trie Val) := {}
+    for k in order do
+      match d.root.find? k with
+      | some t => m := m.insert k t
+      | none => return false
+    return sameNode (fun a b => same (ofLean a) (ofLean b)) d.root.root m.root
+  let first := (E.foldl (fun (l : List Key) e => match e.1 with | k :: _ => if l.any (· == k) then l else k :: l | [] => l) []).reverse
+  (is (firstKeys E), is first)
+
+/-- First keys whose hashes share all the digits that the map goes by: they stand in one list, where their order can be seen. -/
+def alike : Array Key := Id.run do
+  let mut byHash : Std.HashMap UInt64 (List Key) := {}
+  let mut found := #[]
+  for i in [0:60000] do
+    let k := Key.lit (.natVal i)
+    let h := hash k % (1 <<< 15)
+    let l := k :: byHash.getD h []
+    byHash := byHash.insert h l
+    if l.length == 4 then found := found ++ l.toArray
+    if found.size ≥ 12 then break
+  return found
+
+/-- How many of `n` lists of entries have another map: by the last entries, and by the first ones, the control. -/
+def files (n seed : Nat) : Nat × Nat × Nat := Id.run do
+  let mut g := mkStdGen seed
+  let keys := alike
+  let mut bad := 0
+  let mut merged := 0
+  let mut control := 0
+  for i in [0:n] do
+    let (E, g') := chance g (1 + i % 30) (1 + i % 3) (2 + i % 19)
+    g := g'
+    -- (every other list has first keys of one place)
+    let mut es := []
+    for e in E do
+      let (r, g1) := randNat g 0 (keys.size - 1)
+      g := g1
+      es := (if i % 2 == 0 then keys[r]! :: e.1 else e.1, e.2) :: es
+    let (right, other) := filed (ofModules [es]) es
+    unless right do bad := bad + 1
+    unless other do control := control + 1
+    let mods := if es.length < 3 then [es] else [es.take (es.length / 3), (es.drop (es.length / 3)).take (es.length / 3), es.drop (2 * (es.length / 3))]
+    unless (filed (ofModules' mods) es).1 do merged := merged + 1
+  return (bad, merged, control)
+
+#eval files 4000 11
+#guard let (bad, merged, control) := files 4000 11; alike.size ≥ 12 && bad + merged == 0 && control > 1000
 
 /-- How many of `n` lists of entries give another tree: Lean's, the one that its import merges of three modules, and one by another order; the control; and how many trees there were. -/
 def tries (n : Nat) (seed : Nat) : Nat × Nat × Nat × Nat × Nat := Id.run do
