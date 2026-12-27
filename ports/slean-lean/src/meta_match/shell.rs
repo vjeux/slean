@@ -890,7 +890,18 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         None => contents,
     };
     let setup_q = match opts.setup_file_name_q().get() {
-        Some(p) => Some(crate::env::setup::module_setup_load(p)?),
+        Some(p) => {
+            let (setup, read) = crate::env::setup::module_setup_load_as_read(p)?;
+            // spec 017 FR88
+            let text = lean_obj::LByteArray::cast_ref(bytes.as_obj()).as_slice();
+            let source = slean_pack::made_of::text_hash(&String::from_utf8_lossy(text));
+            let setup_file = slean_base::hash::digest(read.as_str().as_bytes());
+            crate::env::native_slean::is_given(slean_pack::made_of::Given {
+                source,
+                setup: setup_file,
+            });
+            Some(setup)
+        }
         None => None,
     };
     let main_module_name = match (&setup_q, &file_name_q) {

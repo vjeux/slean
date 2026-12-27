@@ -111,7 +111,10 @@ pub(crate) fn brought_by(
         }
         let there = slean_ir::fileenv::OnDisk::beside(&m.clone().into(), file);
         let there = there.map_err(|e| log.error(&e))?;
-        let id = there.pack().map(|p| slean_base::hash::hex(&p.content_id()));
+        // (spec 017 FR88: that's the one that the importer's trace names)
+        let id = there.pack().map(|p| p.content_id());
+        let id = id.inspect(|id| crate::build::native_slean::named(file, *id));
+        let id = id.map(|id| slean_base::hash::hex(&id));
         brings.files.push((file.to_owned(), id));
         let (_, imports) = there.imports().map_err(|e| log.error(&e))?;
         for (imported, _) in imports {

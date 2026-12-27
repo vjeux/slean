@@ -1322,10 +1322,13 @@ pub(crate) fn build_action_in(
     made: bool,
 ) -> Result<Obj, Failed> {
     let goes = TraceGoes::First;
-    build_action_when(m, to_json, dep_trace, trace_file, goes, build, action, made)
+    let write = |data| write_metadata_by(trace_file.clone(), data, made);
+    build_action_when(
+        m, to_json, dep_trace, trace_file, goes, build, action, &write,
+    )
 }
 
-/// [`build_action_in`], where the trace may go later.
+/// [`build_action_in`], where the trace may go later, and `write` writes the one of this build.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_action_when(
     m: &mut JobM<'_>,
@@ -1335,7 +1338,7 @@ pub(crate) fn build_action_when(
     goes: TraceGoes,
     build: &Obj,
     action: u8,
-    made: bool,
+    write: &dyn Fn(Obj) -> Result<(), IoError>,
 ) -> Result<Obj, Failed> {
     m.update_action(action);
     let no_build_file = path(&crate::config::module::add_extension(
@@ -1364,8 +1367,7 @@ pub(crate) fn build_action_when(
             Nat::from_u64(ini as u64).into_obj(),
         );
         let data = of_build_core(dep_trace, to_json(&a), log);
-        m.log
-            .io(write_metadata_by(trace_file.clone(), data, made))?;
+        m.log.io(write(data))?;
         m.log
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
