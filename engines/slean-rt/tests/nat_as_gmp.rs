@@ -403,7 +403,46 @@ fn powers_modulo_are_gmps() {
     }
 }
 
-/// [`numbers_are_gmps`], [`quotients_are_gmps`] and [`powers_modulo_are_gmps`] for as long as one lets it run, and longer numbers among them.
+/// The product of a number of `n` limbs by one of `m`, whichever comes first, and the first one's square, beside GMP.
+fn product(gmp: &Gmp, r: &mut Random, n: usize, m: usize) {
+    let [x, y] = [n, m].map(|n| Natural::from_limbs(limbs(r, n)));
+    let [a, b] = [&x, &y].map(|x| gmp.number(&x.clone().into()));
+    let [p, q] = [&x, &y].map(Nat::from);
+    if p.limbs().is_none() && q.limbs().is_none() {
+        return;
+    }
+    for (ours, theirs) in [
+        ((&p, &q), (&a, &b)),
+        ((&q, &p), (&b, &a)),
+        ((&p, &p), (&a, &a)),
+    ] {
+        let right = gmp.of_two(gmp.mul, theirs.0, theirs.1).to_natural();
+        let ours = Natural::from(&n::big_mul(ours.0, ours.1));
+        assert!(ours == right, "{n} by {m} limbs: {x:?} * {y:?}");
+    }
+}
+
+/// The lengths of two numbers to multiply: the longer one's up to 4,096 limbs, each power of two as often as another, and the shorter one's any share of
+/// it, so that every way of multiplying gets its turn.
+fn shape(r: &mut Random) -> (usize, usize) {
+    let least = 4 << r.below(10);
+    let n = least + r.below(least);
+    (n, 1 + r.below(n))
+}
+
+/// spec 010 FR2: products are GMP's at every length to 4,096 limbs and for every share of it that the shorter number has.
+#[test]
+fn products_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..5000 {
+        let r = &mut Random::of_case(8, case);
+        let (n, m) = shape(r);
+        product(&gmp, r, n, m);
+    }
+}
+
+/// [`numbers_are_gmps`], [`quotients_are_gmps`], [`powers_modulo_are_gmps`] and [`products_are_gmps`] for as long as one lets it run, and longer numbers
+/// among them.
 #[test]
 #[ignore = "runs until it's stopped"]
 fn numbers_are_gmps_for_long() {
@@ -424,8 +463,10 @@ fn numbers_are_gmps_for_long() {
         divide(&gmp, r, k.max(1), m.max(1));
         let (n, k, m) = (length(r), 1 + r.below(3), length(r));
         power(&gmp, r, n.max(1), k, m.max(1));
-        if case % 100_000 == 0 {
-            println!("{case} pairs, from {seed}: none differs");
+        let (n, m) = shape(r);
+        product(&gmp, r, n, m);
+        if case % 1000 == 0 {
+            println!("{case} cases, from {seed}: none differs");
         }
     }
 }
