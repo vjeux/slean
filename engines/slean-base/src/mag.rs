@@ -411,49 +411,50 @@ pub fn bit(a: &[u64], i: usize) -> bool {
 
 /// `base ^ e`, zero to the zeroth power being one, as in Lean.
 pub fn pow_mag(base: &[u64], e: usize) -> Vec<u64> {
-    made(pow_room(base, e), |out| pow_mag_into(base, e, out))
+    match e {
+        // (a product comes in room of its own)
+        2 if base.first().is_some_and(|&x| x != 0) => mul_mag(base, base),
+        _ => made(pow_room(base, e), |out| pow_mag_into(base, e, out)),
+    }
 }
 
-/// The most limbs that [`pow_mag`] can have.
+/// The most limbs that [`pow_mag`] can have, and one more: the limbs of two numbers whose product it is.
 pub fn pow_room(base: &[u64], e: usize) -> usize {
     match log2_exact(base) {
         Some(k) => k * e / 64 + 1,
-        // (at least one, for a number to the zeroth power)
-        None => (bit_length(base) * e).div_ceil(64).max(1),
+        None => (bit_length(base) * e).div_ceil(64) + 1,
     }
 }
 
 /// [`pow_mag`] into `out` (at least [`pow_room`] limbs, all 0): the result's length. The powers of two are taken out, however big, and come back as a shift;
 /// what's odd is squared from the top bit of `e` on, so that every other product is one by the base, and each product takes the room of the one
-/// before the last (as GMP's `mpz_pow_ui` does: "Powering Algorithms" in its manual).
+/// before the last (as GMP's `mpz_pow_ui` does: "Powering Algorithms" in its manual). The last one goes to `out` itself where no twos come back.
 pub fn pow_mag_into(base: &[u64], e: usize, out: &mut [u64]) -> usize {
     let base = norm(base);
     if base.is_empty() || e == 0 {
         out[0] = u64::from(e == 0);
         return usize::from(e == 0);
     }
-    let twos = twos(base);
-    let odd = shr_mag(base, twos);
-    if odd == [1] {
-        return shl_mag_into(&odd, twos * e, out);
-    }
-    // (a power of the odd part, and a product of two that's to be one of them, whose lengths make at most two limbs more than it has)
-    let room = bit_length(&odd) * e / 64 + 3;
-    let (mut few, mut more);
-    let (mut r, mut next) = match room {
-        0..=32 => {
-            few = [0; 64];
-            few.split_at_mut(32)
-        }
+    // (one square alone takes whole limbs of zeros out, and no others: that makes the number shorter, and no bit has to move)
+    let twos = match twos(base) {
+        k if e == 2 => k / 64 * 64,
+        k => k,
+    };
+    let moved;
+    let odd = match twos % 64 {
+        0 => &base[twos / 64..],
         _ => {
-            more = vec![0; 2 * room];
-            more.split_at_mut(room)
+            moved = shr_mag(base, twos);
+            &moved[..]
         }
     };
-    // `r = odd^(e >> i)`, in two words for as long as these hold it
+    if *odd == [1] {
+        return shl_mag_into(odd, twos * e, out);
+    }
+    // the power for the bits of `e` from the bit `i` on: that of a word in two words for as long as these hold it
     let mut i = e.ilog2();
-    let mut n = odd.len();
-    match *odd {
+    let words;
+    let first = match *odd {
         [x] => {
             let mut p = u128::from(x);
             while i > 0
@@ -463,21 +464,41 @@ pub fn pow_mag_into(base: &[u64], e: usize, out: &mut [u64]) -> usize {
             {
                 (p, i) = (q, i - 1);
             }
-            (r[0], r[1]) = (p as u64, (p >> 64) as u64);
-            n = if r[1] == 0 { 1 } else { 2 };
+            words = [p as u64, (p >> 64) as u64];
+            norm(&words)
         }
-        _ => r[..n].copy_from_slice(&odd),
+        _ => odd,
+    };
+    let mut left = i + (e & ((1 << i) - 1)).count_ones();
+    match left {
+        0 => return shl_mag_into(first, twos * e, out),
+        1 if twos == 0 => return mul_mag_into(first, first, out),
+        _ => {}
     }
-    while i > 0 {
-        i -= 1;
-        n = mul_mag_into(&r[..n], &r[..n], next);
-        core::mem::swap(&mut r, &mut next);
-        if e >> i & 1 == 1 {
-            n = mul_mag_into(&r[..n], &odd, next);
-            core::mem::swap(&mut r, &mut next);
+    // (a power of the odd part, and a product of two that's to be one of them, whose lengths make at most two limbs more than it has)
+    let room = bit_length(odd) * e / 64 + 3;
+    div::in_room(2 * room, |both| {
+        let (mut r, mut next) = both.split_at_mut(room);
+        // `r`'s limbs, none before the first product
+        let mut n = 0;
+        while i > 0 {
+            i -= 1;
+            for by_base in [false, true] {
+                if by_base && e >> i & 1 == 0 {
+                    continue;
+                }
+                let a = if n == 0 { first } else { &r[..n] };
+                let b = if by_base { odd } else { a };
+                left -= 1;
+                if left == 0 && twos == 0 {
+                    return mul_mag_into(a, b, out);
+                }
+                n = mul_mag_into(a, b, next);
+                core::mem::swap(&mut r, &mut next);
+            }
         }
-    }
-    shl_mag_into(&r[..n], twos * e, out)
+        shl_mag_into(&r[..n], twos * e, out)
+    })
 }
 
 /// How often two divides `a`, which isn't 0.

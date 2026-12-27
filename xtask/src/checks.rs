@@ -1028,6 +1028,20 @@ fn named(
     Ok(named)
 }
 
+/// What `full-check` reads in `args`: which checks it's asked for, and with which random numbers.
+#[cfg(test)]
+pub(crate) fn read_rows(args: &[String]) -> Result<Vec<(String, Option<u64>)>, String> {
+    let args = crate::util::Args::parse(args.iter().cloned(), &["row", "seed"])?;
+    let named = named(&args.flags)?.into_iter();
+    Ok(named.map(|(_, row, _, seed)| (row, seed)).collect())
+}
+
+/// Random numbers that no run had: more than a second apart from the next run's, since `kernel-fuzz` takes the 4,000 after them, too.
+pub(crate) fn new_numbers() -> u64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(1, |n| u64::try_from(n.as_micros()).unwrap_or(1))
+}
+
 /// `row` without its question of how many instructions its items took.
 fn without_counting(row: &str) -> String {
     row.replace(" --costs", "")
@@ -1918,14 +1932,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let files = (!without).then(|| crate::tcb::Files::of(&toolchain));
     forget_earlier_slean(Cache::dir)?;
     let work = crate::oracle::work_dir(None);
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let places = Places {
         toolchain,
         stock: crate::util::lean_sysroot()?.into(),
         lean4: root.join("target/lean4"),
         repl: work.join("src").join("repl"),
-        // (more than a second apart from the next run's: `kernel-fuzz` takes the 4,000 after it, too)
-        seed: now.map_or(1, |n| u64::try_from(n.as_micros()).unwrap_or(1)),
+        seed: new_numbers(),
         seeds: named
             .iter()
             .filter_map(|(_, row, _, seed)| Some((row.clone(), (*seed)?)))

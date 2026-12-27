@@ -301,25 +301,34 @@ impl Checks for FullCheck {
     }
 
     fn run(&self, root: &Path, rows: &[(String, Option<u64>)], how: How) -> Result<(), String> {
-        let mut args = vec!["full-check".to_string()];
-        let flags = [
-            (how.built.is_none(), "--without-toolchain"),
-            (how.built == Some(Built::Quickly), "--landing"),
-            (!how.side_by_side, "--alone"),
-            (how.again, "--again"),
-        ];
-        let flags = flags.iter().filter(|(is, _)| *is);
-        args.extend(flags.map(|(_, flag)| flag.to_string()));
-        for (row, seed) in rows {
-            args.extend(["--row".to_string(), row.clone()]);
-            args.extend(
-                seed.iter()
-                    .flat_map(|s| ["--seed".to_string(), s.to_string()]),
-            );
-        }
+        let args = asked_with(rows, how, crate::checks::new_numbers());
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         self.xtask(root, &args)
     }
+}
+
+/// What `full-check` is called with for `rows`, each with its random numbers if they're given. Where one has some, each other that takes some gets
+/// `new` ones: `full-check` runs nothing where only a few have theirs. (Dec 26, 2026: it had begun to refuse that at 15:39, and each round of the cycle in
+/// which something was asked with the numbers of an earlier find ended without a word, for two and a half hours.)
+fn asked_with(rows: &[(String, Option<u64>)], how: How, new: u64) -> Vec<String> {
+    let mut args = vec!["full-check".to_string()];
+    let flags = [
+        (how.built.is_none(), "--without-toolchain"),
+        (how.built == Some(Built::Quickly), "--landing"),
+        (!how.side_by_side, "--alone"),
+        (how.again, "--again"),
+    ];
+    let flags = flags.iter().filter(|(is, _)| *is);
+    args.extend(flags.map(|(_, flag)| flag.to_string()));
+    let given = rows.iter().any(|(_, seed)| seed.is_some());
+    for (row, seed) in rows {
+        args.extend(["--row".to_string(), row.clone()]);
+        let new = (given && row.contains("{seed}")).then_some(new);
+        if let Some(seed) = seed.or(new) {
+            args.extend(["--seed".to_string(), seed.to_string()]);
+        }
+    }
+    args
 }
 
 /// One machine of the cycle.
@@ -1087,6 +1096,34 @@ mod tests {
     #[cfg(unix)]
     fn program(at: &Path, does: &str) {
         slean_test_env::script(at, &format!("#!/bin/sh\n{does}\n"));
+    }
+
+    /// spec 004 FR82, FR89: `full-check` takes what the cycle calls it with: a check with the numbers that something was found with, beside others
+    /// that take some and have none, and one that takes none.
+    #[test]
+    fn full_check_takes_what_the_cycle_asks() {
+        let how = How {
+            built: Some(Built::Released),
+            side_by_side: true,
+            again: true,
+        };
+        let row = |row: &str, seed| (row.to_string(), seed);
+        let options = "oracle options --slean {lean} --seed {seed}";
+        let fuzz = "oracle kernel-fuzz --seed {seed} --cases 4000";
+        let read = |rows: &[(String, Option<u64>)]| {
+            let args = asked_with(rows, how, 5);
+            crate::checks::read_rows(&args[1..]).unwrap()
+        };
+        let mixed = [row(fuzz, None), row(options, Some(17)), row("lints", None)];
+        let expected = [
+            row(fuzz, Some(5)),
+            row(options, Some(17)),
+            row("lints", None),
+        ];
+        assert_eq!(read(&mixed), expected);
+        // (with none given, `full-check` takes new ones itself)
+        let none = [row(fuzz, None), row(options, None)];
+        assert_eq!(read(&none), none);
     }
 
     /// spec 004 FR89: a check whose runs end without a word the second time on one commit isn't what it was the first time.
