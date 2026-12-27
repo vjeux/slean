@@ -5209,6 +5209,15 @@ fn flush_trace(m: &mut MetaM<'_>, eff: &mut NativeEffects) -> crate::meta::impor
     trace.into_trace(m)
 }
 
+/// `checkExponent`'s warning of `n`, the first exponent past `exponentiation.threshold` that the engine met: a declaration has one
+/// (`logMessageKind`).
+fn warn_of_exponent(m: &mut MetaM<'_>, n: Option<Natural>) -> crate::meta::imports::MetaResult<()> {
+    if let Some(n) = n {
+        crate::env::safe_exponentiation::check_exponent(m.inner_mut(), (&n).into(), true)?;
+    }
+    Ok(())
+}
+
 /// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
 /// Lean recorded before an exception (traces, diagnostics) stays in its state (spec 023 FR102,
 /// FR105).
@@ -5220,9 +5229,7 @@ fn flush_native_effects(
         return Ok(());
     };
     let mut eff = *eff;
-    if let Some(n) = eff.exponent_warning.take() {
-        let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), (&n).into(), true)?;
-    }
+    warn_of_exponent(m, eff.exponent_warning.take())?;
     flush_trace(m, &mut eff)?;
     crate::meta::basic_state::record_counts(m, eff.diag_counts);
     for n in eff.diag_instances {
