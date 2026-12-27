@@ -291,10 +291,10 @@ impl Checks for FullCheck {
         let there = root.join("target/slean-toolchain");
         match toolchain {
             Some(Built::Released) if crate::checks::is_a_release_s(&there, root).is_err() => {
-                self.xtask(root, &["slean", "--lto"])
+                self.xtask(root, &["slean", "--lto", "--library"])
             }
             Some(Built::Quickly) if crate::tcb::made_of(&there, root, false).is_err() => {
-                self.xtask(root, &["slean"])
+                self.xtask(root, &["slean", "--library"])
             }
             _ => Ok(()),
         }
