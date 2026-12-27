@@ -3,3 +3,4 @@
 #
 # `LEAN NUMBER CASE  # what was seen, and who looked`: the Lean version, the number (`--seed`), and the case by the name that the run gave it, a
 # whole file or one place in it; `-` where a run has no name for it, as of a process that crashed. A line goes with the release after it.
+4.36.0 1798373780635371 string_imp2.lean 2947  # `#eval ss.drop 4294967296`: four billion steps, each a read of a text that the editor's server is told of: 0.08 us a step, so six minutes (1.23.0: 0.18). `lean FILE` takes 5.9 s, official Lean 6.7. oracle, beside both with 1,000,000 and 10,000,000 steps
