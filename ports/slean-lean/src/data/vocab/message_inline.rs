@@ -2,7 +2,7 @@
 //! the expression with Lean's own lambdas (exported from here, so the closures are ordinary Lean
 //! closures), and `MessageData.ofExpr`'s `hasSyntheticSorry` lambda they share.
 
-use super::message::{indent_d, message_of_format};
+use super::message::{indent_d, of_format};
 use super::message_format::message_lazy;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
@@ -27,7 +27,7 @@ lean_obj::import! {
 }
 
 fn text(s: &str) -> MessageData {
-    message_of_format(Format::text(LString::new(s)))
+    of_format(Format::text(LString::new(s)))
 }
 
 // The closed terms (spec 002 FR16).
@@ -414,7 +414,7 @@ pub mod misc {
         let base = msg.to_base_message().clone();
         let data = base.data().clone();
         let msg: BaseMessage<MessageData> = BaseMessage::from_obj(base.into_obj());
-        msg.with_data(message_of_format(Format::text(data)))
+        msg.with_data(of_format(Format::text(data)))
     }
 
     /// `toTraceElem e cls`: `.trace { cls } (toMessageData e) #[]`.
@@ -498,16 +498,16 @@ pub mod insts {
     static SERIAL_TO_STRING: LeanLazy<Obj> =
         LeanLazy::new(|| serial_to_string_lam_0_pap().into_obj());
     /// `MessageData.nil._closed_0`: `ofFormat .nil`.
-    static NIL: LeanLazy<MessageData> = LeanLazy::new(|| message_of_format(Format::nil()));
+    static NIL: LeanLazy<MessageData> = LeanLazy::new(|| of_format(Format::nil()));
     /// `instCoeArrayExpr._lam_0._closed_2`: `ofFormat (.text "#[")`.
     static ARRAY_OPEN: LeanLazy<MessageData> =
-        LeanLazy::new(|| message_of_format(Format::text(LString::new("#["))));
+        LeanLazy::new(|| of_format(Format::text(LString::new("#["))));
     /// `instCoeOptionExpr._lam_0._closed_2`: `ofFormat (.text "none")`.
     static NONE_TEXT: LeanLazy<MessageData> =
-        LeanLazy::new(|| message_of_format(Format::text(LString::new("none"))));
+        LeanLazy::new(|| of_format(Format::text(LString::new("none"))));
     /// `instToMessageDataOptionExpr._lam_0._closed_2`: `ofFormat (.text "<not-available>")`.
     static NOT_AVAILABLE: LeanLazy<MessageData> =
-        LeanLazy::new(|| message_of_format(Format::text(LString::new("<not-available>"))));
+        LeanLazy::new(|| of_format(Format::text(LString::new("<not-available>"))));
     /// `errorNameSuffix._closed_0`.
     static ERROR_NAME_SUFFIX: LeanLazy<LString> = LeanLazy::new(|| LString::new("_namedError"));
 
@@ -700,14 +700,14 @@ pub mod param_insts {
     /// `ofFormat (.text "some (")`, `ofFormat (.text ")")`, `ofFormat (.text "none")`,
     /// `ofFormat (.text ",")` and `ofFormat .line`.
     static SOME_OPEN: LeanLazy<MessageData> =
-        LeanLazy::new(|| message_of_format(Format::text(LString::new("some ("))));
+        LeanLazy::new(|| of_format(Format::text(LString::new("some ("))));
     static CLOSE: LeanLazy<MessageData> =
-        LeanLazy::new(|| message_of_format(Format::text(LString::new(")"))));
+        LeanLazy::new(|| of_format(Format::text(LString::new(")"))));
     static NONE_TEXT: LeanLazy<MessageData> =
-        LeanLazy::new(|| message_of_format(Format::text(LString::new("none"))));
+        LeanLazy::new(|| of_format(Format::text(LString::new("none"))));
     static COMMA: LeanLazy<MessageData> =
-        LeanLazy::new(|| message_of_format(Format::text(LString::new(","))));
-    static LINE: LeanLazy<MessageData> = LeanLazy::new(|| message_of_format(Format::line()));
+        LeanLazy::new(|| of_format(Format::text(LString::new(","))));
+    static LINE: LeanLazy<MessageData> = LeanLazy::new(|| of_format(Format::line()));
     /// `MessageData.instCoeSyntax._closed_0`, `instToMessageDataTSyntax`'s value.
     static COE_SYNTAX: LeanLazy<Obj> = LeanLazy::new(|| of_syntax_pap().into_obj());
 

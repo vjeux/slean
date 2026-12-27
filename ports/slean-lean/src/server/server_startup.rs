@@ -485,7 +485,11 @@ crate::builtin_options! {
 /// `mkMapDeclarationExtension`'s default `exportEntriesFn env s`: the entries of declarations the
 /// environment has (`skipRealize := false`), the exported and server levels only those it has
 /// when exporting (one array for both).
-fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
+#[lean_obj::lean_export(
+    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_0._@.Lean.Server.Rpc.RequestHandling.2946836025._hygCtx._hyg.2",
+    boxed
+)]
+pub fn map_declaration_export(env: Obj, s: &Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_types::init::prelude::Name;
     use lean_types::lean::environment::{LeanEnvironment, OLeanEntries, OLeanEntriesApi as _};
@@ -540,15 +544,6 @@ pub fn init_fn_user_rpc_procedures() -> Result<Obj, IoError> {
         lean_obj::Shared::new(user_rpc_procedures_export().into_obj()).into_inner(),
     )
     .map(lean_obj::Value::into_obj)
-}
-
-/// `userRpcProcedures`'s `exportEntriesFn`, the default (`initFn._lam_0`).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._lam_0._@.Lean.Server.Rpc.RequestHandling.2946836025._hygCtx._hyg.2",
-    boxed
-)]
-pub fn user_rpc_procedures_lam_0(env: Obj, s: &Obj) -> Obj {
-    map_declaration_export(env, s)
 }
 
 /// `RequestHandling.lean`'s `builtin_initialize registerLspRequestHandler "$/lean/rpc/call"

@@ -16,11 +16,12 @@ use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprExt;
 pub use crate::data::vocab::expr::fvar_id_bang;
 use crate::sym::alpha_share_common_safe::{
-    is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
+    is_unfold_reducible_candidate_ref, share_common_alpha, share_common_alpha_inc,
 };
 use lean_obj::{Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult, ResultView};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::{MessageData, TraceData};
@@ -69,17 +70,22 @@ pub(crate) fn throw_error<T>(s: &mut SymM<'_>, msg: MessageData) -> Res<T> {
 /// an unfold-reducible candidate.
 #[lean_obj::lean_export("Lean.Meta.Sym.unfoldReducibleStep", boxed)]
 pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
-    let decl_name = match e.get_app_fn().view() {
-        ExprView::Const { decl_name, .. } => decl_name.clone(),
-        _ => return Ok(TransformStep::r#continue(lean_types::Option::none())),
+    Ok(match unfold_reducible_head(m, &e)? {
+        Some(v) => TransformStep::visit(v),
+        None => TransformStep::r#continue(lean_types::Option::none()),
+    })
+}
+
+/// `e` with its head unfolded, when that's an unfold-reducible candidate.
+fn unfold_reducible_head(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
+    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+        return Ok(None);
     };
-    if !is_unfold_reducible_candidate(m.inner().env(), decl_name) {
-        return Ok(TransformStep::r#continue(lean_types::Option::none()));
+    if !is_unfold_reducible_candidate_ref(&m.inner().env(), decl_name) {
+        return Ok(None);
     }
-    match crate::meta::whnf::exports::unfold_definition_q(m, e, false)?.get() {
-        Some(v) => Ok(TransformStep::visit(v.clone())),
-        None => Ok(TransformStep::r#continue(lean_types::Option::none())),
-    }
+    let v = crate::meta::whnf::exports::unfold_definition_q(m, e.clone(), false)?;
+    Ok(v.get().cloned())
 }
 
 /// `isUnfoldReducibleTarget e`: `e` mentions an unfold-reducible constant.
@@ -87,9 +93,7 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
 pub fn is_unfold_reducible_target(c: &mut CoreM<'_>, e: &Expr) -> Res<bool> {
     let env = c.env();
     let is_candidate = |e: &Expr| match e.view() {
-        ExprView::Const { decl_name, .. } => {
-            is_unfold_reducible_candidate(env.clone(), decl_name.clone())
-        }
+        ExprView::Const { decl_name, .. } => is_unfold_reducible_candidate_ref(&env, &decl_name),
         _ => false,
     };
     Ok(slean_leanobj::for_each::find(e, is_candidate).is_some())
@@ -263,16 +267,21 @@ pub fn checked_share_ctx(s: &mut SymM<'_>) -> Res<ShareCtx> {
 /// `repairShareViolation e` (private): restores the `SymM` invariants of the configuration.
 #[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairShareViolation", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn repair_share_violation(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
+    repaired(s, e, &mut 0)
+}
+
+/// [`repair_share_violation`]; `opened` counts the binders that it opens.
+fn repaired(s: &mut SymM<'_>, e: Expr, opened: &mut u64) -> Res<Expr> {
     let config = s.ctx().config().clone();
     let mut e = e;
     if config.enforce_unfold_reducible() {
-        e = unfold_reducible(meta(s), e)?;
+        e = unfolded(meta(s), e, opened)?;
     }
     if config.enforce_fold_projs() {
-        e = fold_projs(meta(s), e)?;
+        e = projections_folded(meta(s), e, opened)?;
     }
     if config.enforce_unfold_reducible() {
-        e = unfold_reducible(meta(s), e)?;
+        e = unfolded(meta(s), e, opened)?;
     }
     Ok(e)
 }
@@ -303,6 +312,11 @@ pub fn share_common_without_checks(s: &mut SymM<'_>, e: Expr, cache: Cache) -> R
 /// again without checks.
 #[lean_obj::lean_export("_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.repairAndShare", boxed)]
 pub fn repair_and_share(s: &mut SymM<'_>, e: Expr, cache: Cache) -> Res<Expr> {
+    repaired_and_shared(s, e, cache, &mut 0)
+}
+
+/// [`repair_and_share`]; `opened` counts the binders that it opens.
+fn repaired_and_shared(s: &mut SymM<'_>, e: Expr, cache: Cache, opened: &mut u64) -> Res<Expr> {
     if e.loose_bvar_range() > 0 {
         let msg = crate::m!(
             "internal error, expression has loose bound variables at `shareCommon`",
@@ -310,19 +324,70 @@ pub fn repair_and_share(s: &mut SymM<'_>, e: Expr, cache: Cache) -> Res<Expr> {
         );
         return throw_error(s, msg);
     }
-    let e = repair_share_violation(s, e)?;
+    let e = repaired(s, e, opened)?;
     share_common_without_checks(s, e, cache)
 }
 
 /// `shareCommon e`: `e` maximally shared, the configuration's invariants restored.
 #[lean_obj::lean_export("Lean.Meta.Sym.shareCommon", boxed)]
 pub fn share_common(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
+    share_common_again(s, e, &mut Repaired::default())
+}
+
+/// The last term that [`share_common_again`] repaired.
+#[derive(Default)]
+pub struct Repaired(Option<Repair>);
+
+/// What a repair ([`repair_and_share`]) in the environment `env` gave for `of`, how many names it took, and the heartbeats.
+struct Repair {
+    of: Expr,
+    env: LeanEnvironment,
+    shared: Expr,
+    names: Nat,
+    heartbeats: u64,
+}
+
+/// [`share_common`], for who shares one term several times, one after the other, and puts no state back in between: each pattern of a local
+/// theorem does that with its proof, which can be large. Another repair gives the same term, since the same goes into it (there's no
+/// metavariable in it, and the environment is the same), and what came out of the first one is there to be shared. And it leaves the same behind:
+/// the names that it takes for the binders that it opens, one for each. Where the first one took more, for a binder's type that had to
+/// be reduced or a constant's value, or said something, or where `diagnostics` counts what's unfolded, nothing is kept: another one may take less,
+/// with what `Meta`'s caches have by then.
+pub fn share_common_again(s: &mut SymM<'_>, e: Expr, last: &mut Repaired) -> Res<Expr> {
     let ctx = checked_share_ctx(s)?;
     let e2 = e.clone();
-    match run_share_common(s, |st| share_common_alpha(e2, Cache::empty(), &ctx, st)) {
-        Ok(r) => Ok(r),
-        Err(cache) => repair_and_share(s, e, cache),
+    let cache = match run_share_common(s, |st| share_common_alpha(e2, Cache::empty(), &ctx, st)) {
+        Ok(r) => return Ok(r),
+        Err(cache) => cache,
+    };
+    let left = |s: &mut SymM<'_>| {
+        let core = meta(s).inner();
+        (core.names(), crate::core::rt::trace::num_traces(core))
+    };
+    let ((from, said), env) = (left(s), meta(s).inner().env());
+    let is_it = |r: &&Repair| r.of.ptr_eq(&e) && r.env.ptr_eq(&env);
+    if let Some(r) = last.0.as_ref().filter(is_it) {
+        let next = from.idx().add(&r.names);
+        meta(s).inner_mut().give_names_back(from.with_idx(next));
+        slean_leanobj::abi::add_heartbeats(r.heartbeats);
+        return Ok(r.shared.clone());
     }
+    let (beats, mut opened) = (slean_leanobj::abi::heartbeats(), 0);
+    let shared = repaired_and_shared(s, e.clone(), cache, &mut opened)?;
+    let (names, says) = left(s);
+    let names = names.idx().sub(from.idx());
+    let again = !e.has_mvar()
+        && names == Nat::from_u64(opened)
+        && says == said
+        && !meta(s).inner().is_diagnostics_enabled();
+    last.0 = again.then(|| Repair {
+        of: e,
+        env,
+        shared: shared.clone(),
+        names,
+        heartbeats: slean_leanobj::abi::heartbeats().saturating_sub(beats),
+    });
+    Ok(shared)
 }
 
 /// `shareCommonInc e`: incremental hash-consing of `e`, built from shared subterms.
@@ -712,6 +777,7 @@ pub fn inst_inhabited_sym_extension_state() -> lean_obj::Obj {
 
 /// `SymExtensions.mkInitialStates`: the initial state of every registered extension, each
 /// extension's `mkInitial` run in order.
+#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensions.mkInitialStates", io, boxed)]
 pub fn sym_extensions_mk_initial_states()
 -> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
     use lean_types::lean::meta::sym::sym_m::{SymExtension, SymExtensionApi};
@@ -797,40 +863,30 @@ pub fn entry_sym_m_run(m: &mut MetaM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj
     })
 }
 
-/// `SymExtensions.mkInitialStates`.
-#[lean_obj::lean_export("Lean.Meta.Sym.SymExtensions.mkInitialStates", io, boxed)]
-pub fn entry_sym_extensions_mk_initial_states()
--> Result<lean_obj::LArray<lean_obj::Obj>, lean_types::init::system::io_error::Error> {
-    sym_extensions_mk_initial_states()
-}
-
 // ----- `unfoldReducible` and `foldProjs`: `Meta.transform` with Rust steps.
-
-/// A `TransformStep` as slean-meta's transform step.
-fn transform_step(t: TransformStep) -> crate::meta::transform::Step {
-    use crate::meta::transform::Step;
-    use lean_types::lean::meta::transform::TransformStepView;
-    match t.view() {
-        TransformStepView::Done { e } => Step::Done(e.clone()),
-        TransformStepView::Visit { e } => Step::Visit(e.clone()),
-        TransformStepView::Continue { e_q } => Step::Continue(e_q.get().cloned()),
-        TransformStepView::_Phantom(..) => unreachable!(),
-    }
-}
 
 /// `unfoldReducible e`: every unfold-reducible constant of `e` unfolded (`Meta.transform` with
 /// `unfoldReducibleStep` before visiting each subterm).
+#[lean_obj::lean_export("Lean.Meta.Sym.unfoldReducible", boxed)]
 pub fn unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    unfolded(m, e, &mut 0)
+}
+
+/// [`unfold_reducible`]; `opened` counts the binders that it opens.
+fn unfolded(m: &mut MetaM<'_>, e: Expr, opened: &mut u64) -> Res<Expr> {
+    use crate::meta::transform::Step;
     if !is_unfold_reducible_target(m.inner_mut(), &e)? {
         return Ok(e);
     }
-    crate::meta::transform::transform(
+    crate::meta::transform::transform_counted(
         m,
         &e,
-        &mut |m, e| unfold_reducible_step(m, e.clone()).map(transform_step),
+        &mut |m, e| {
+            let v = unfold_reducible_head(m, e)?;
+            Ok(v.map_or(Step::Continue(None), Step::Visit))
+        },
         &mut crate::meta::transform::meta_done,
-        false,
-        false,
+        opened,
     )
 }
 
@@ -838,7 +894,13 @@ pub fn unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
 /// function (`mkProjection` at default transparency, visited again since it may build new kernel
 /// projections); one of a non-structure, or with an invalid field index, is left as is and
 /// traced under `sym.issues`.
+#[lean_obj::lean_export("Lean.Meta.Sym.foldProjs", boxed)]
 pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    projections_folded(m, e, &mut 0)
+}
+
+/// [`fold_projs`]; `opened` counts the binders that it opens.
+fn projections_folded(m: &mut MetaM<'_>, e: Expr, opened: &mut u64) -> Res<Expr> {
     use crate::core::rt::message::{indent_expr, of_name, of_text};
     use crate::meta::basic::MetaOps;
     use crate::meta::transform::Step;
@@ -895,26 +957,13 @@ pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
             }
         }
     };
-    crate::meta::transform::transform(
+    crate::meta::transform::transform_counted(
         m,
         &e,
         &mut crate::meta::transform::meta_continue,
         &mut post,
-        false,
-        false,
+        opened,
     )
-}
-
-/// `unfoldReducible e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.unfoldReducible", boxed)]
-pub fn entry_unfold_reducible(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    unfold_reducible(m, e)
-}
-
-/// `foldProjs e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.foldProjs", boxed)]
-pub fn entry_fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    fold_projs(m, e)
 }
 
 // ----- The extension states, `withNewIssueContext` and `runShareCommonM`.
@@ -1073,6 +1122,7 @@ pub fn entry_run_share_common_m(
 
 /// `registerSymExtension mkInitial`: a new extension, its index the number registered so far
 /// (only during initialization).
+#[lean_obj::lean_export("Lean.Meta.Sym.registerSymExtension", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn register_sym_extension(
     mk_initial: lean_obj::Obj,
 ) -> Result<
@@ -1095,17 +1145,6 @@ pub fn register_sym_extension(
     let exts = lean_types::externs::init::system::st::r_ref_take(r);
     let _ = lean_types::externs::init::system::st::r_ref_put_(r, exts.push(ext.clone().into_obj()));
     Ok(ext)
-}
-
-/// `registerSymExtension mkInitial`.
-#[lean_obj::lean_export("Lean.Meta.Sym.registerSymExtension", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
-pub fn entry_register_sym_extension(
-    mk_initial: lean_obj::Obj,
-) -> Result<
-    lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>,
-    lean_types::init::system::io_error::Error,
-> {
-    register_sym_extension(mk_initial)
 }
 
 /// `registerSymExtension`'s `unsafe unsafeCast ext` (private): the extension itself.
@@ -1197,7 +1236,7 @@ pub fn without_share_common_checks(
 #[lean_obj::lean_export("Lean.Meta.Sym.instInhabitedSymM._redArg", world, boxed)]
 pub fn inst_inhabited_sym_m_red_arg() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SymFamily>(vec![], 0, |s, _, _| {
-        throw_error::<lean_obj::Obj>(s, crate::data::vocab::message::message_of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
+        throw_error::<lean_obj::Obj>(s, crate::data::vocab::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::text(
             lean_obj::LString::new("<SymM default value>"),
         )))
         .map_err(lean_obj::Value::into_obj)

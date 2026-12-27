@@ -96,7 +96,7 @@ pub fn add_frame_proc_attr(
         Ok(fp) => fp,
         Err(e) => {
             let s = slean_init::system::init::system::io_error::to_string(e);
-            let msg = crate::data::vocab::message::message_of_format(
+            let msg = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(s),
             );
             return Err(Exception::error(core_ctx.r#ref().clone(), msg));

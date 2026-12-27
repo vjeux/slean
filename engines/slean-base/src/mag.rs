@@ -8,11 +8,13 @@ use core::cmp::Ordering as Ord;
 mod bits;
 mod decimal;
 mod div;
+mod fft;
 mod gcd;
+mod halves;
 mod mul;
-mod ntt;
 mod pow_mod;
 mod sqrt;
+mod toom;
 
 pub use bits::{
     append_into, bits_at, count_ones, digits_by_bits, extract_into, hash_bits, keep_low, limbs_for,
@@ -26,8 +28,8 @@ pub use div::{
     div_mag_into, div_room, divrem_mag, divrem_mag_into, exact_mag_into, in_room, rem_limb,
     rem_mag_into,
 };
-pub use gcd::{gcd_limb, gcd_mag, gcd_wide};
-pub use pow_mod::pow_mod_mag;
+pub use gcd::{gcd_limb, gcd_mag_into, gcd_room, gcd_wide};
+pub use pow_mod::{pow_mod_into, pow_mod_mag};
 pub use sqrt::{sqrt_mag, sqrt_mag_into};
 
 /// Takes the leading zero limbs off.
@@ -287,7 +289,9 @@ pub fn add_at(r: &mut [u64], at: usize, x: &[u64]) {
 }
 
 /// [`mul_mag`] into `out` (at least `a.len() + b.len()` limbs): the result's length, without
-/// leading zeros. Nothing is allocated for a short number.
+/// leading zeros. Nothing is allocated for a short number. (Inline: the runtime's product of two numbers calls it, and a call more costs a short
+/// product 1.3 to 2 ns, 5 to 8% at 2 to 4 limbs.)
+#[inline]
 pub fn mul_mag_into(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
     if b.is_empty() {
@@ -324,7 +328,9 @@ fn shl_into(r: &mut [u64], a: &[u64], k: u32) -> u64 {
     last >> (64 - k)
 }
 
-/// `r = ⌊a / 2^k⌋` for `k < 64` and an `r` as long as `a`.
+/// `r = ⌊a / 2^k⌋` for `k < 64` and an `r` as long as `a`. (Inlined into each caller, as [`shl_into`] is: where the code generation units put it
+/// out of line, a shift to the right of a few limbs and a quotient take a call more.)
+#[inline(always)]
 fn shr_into(r: &mut [u64], a: &[u64], k: u32) {
     let Some((&last, low)) = a.split_last() else {
         return;

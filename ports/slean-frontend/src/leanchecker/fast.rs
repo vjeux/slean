@@ -105,6 +105,8 @@ impl From<String> for No {
 ///   differ, the fast kernel's environment holds the theorem without one, so such a check
 ///   declines; and every copy the reference checks is checked, a copy with another proof in a
 ///   check of its own ([`extra_copies`]);
+/// - no proof rests on itself by way of another module's copy: each target's own constants could be added one after the
+///   other, each after those that it names ([`each_after_what_it_names`]);
 /// - without `fresh`: a target's parts are those `replayFromImports` reads and its first part
 ///   names the same imports; no target with imports declares a quotient constant; every declaration
 ///   the checks read (a target's, or one a check loads: [`ClosureLoader`]) refers only to
@@ -374,6 +376,8 @@ pub fn check(
         .map(|(&n, _)| n)
         .collect();
     let (extra, first_too) = extra_copies(&owners, &reach, &is_target, fresh);
+    let targets = (!fresh).then_some(&is_target[..]);
+    each_after_what_it_names(&store, &infos, &proof_refs, &owners, &reach, targets)?;
     let opaque = Arc::new(opaque);
     let owners = Arc::new(owners);
     let reach = Arc::new(reach);
@@ -1280,6 +1284,103 @@ fn extra_copies(
         }
     }
     (passes, first_too)
+}
+
+/// Whether what is checked can be added one after the other, each after those that it names, as Lean adds it.
+///
+/// Lean adds a module's constants to what its imports have, one by one, each to what is there by then. Here a check goes by
+/// whichever copy of a theorem the environment holds. So where `R1` proves `p` and `q`, and `R2` proves its `p` by `q` and its `q` by
+/// `p`, each of `R2`'s two is right by `R1`'s other one; and [`order_decls`] sees no circle, for it asks that of the first copies alone.
+/// Asked here, of each copy by its own proof:
+///
+/// - of each of the `targets` that has a copy: all of its own constants, but for the theorems that an import has, too (`Replay` passes
+///   over these);
+/// - with `--fresh` (no `targets`) Lean adds the last copy of each name, wherever that is: of those whose proof isn't the first
+///   one's, and of all that they lead to. (A circle without one of them would be one of first copies, whose checks refuse it.)
+///
+/// A circle is refused, whatever the replay says of it.
+fn each_after_what_it_names(
+    store: &Frozen,
+    infos: &[Vec<ConstantInfo>],
+    proof_refs: &[FxHashMap<u32, Vec<NameId>>],
+    owners: &Owners,
+    reach: &Reach,
+    targets: Option<&[bool]>,
+) -> Result<(), No> {
+    type At = (u32, u32);
+    let of = |(m, i): At| &infos[m as usize][i as usize];
+    let proof = |(m, i): At| {
+        proof_refs[m as usize]
+            .get(&i)
+            .into_iter()
+            .flatten()
+            .copied()
+    };
+    let in_order = |these: &[At]| {
+        let own: Vec<ConstantInfo> = these.iter().map(|&c| of(c).clone()).collect();
+        let mut names = FxHashSet::default();
+        for (c, &(m, i)) in own.iter().zip(these) {
+            let unknown =
+                |what: &str| No::Unknown(format!("{} {what}", store.name_to_string(c.name())));
+            if !names.insert(c.name()) {
+                return Err(unknown("is there twice in one module"));
+            }
+            let left_out = matches!(c, ConstantInfo::Thm(t) if t.value == ExprId::NONE);
+            if left_out && !proof_refs[m as usize].contains_key(&i) {
+                return Err(unknown("has a proof of which nobody says what it names"));
+            }
+        }
+        let proofs = |_, k: usize, out: &mut FxHashSet<NameId>| out.extend(proof(these[k]));
+        let ordered = order_decls(store, &[own], &proofs);
+        let circle = |e| format!("ordering what a module declares by itself: {e}");
+        ordered.map(|_| ()).map_err(|e| No::from(circle(e)))
+    };
+    let Some(is_target) = targets else {
+        let last = |n: NameId| match owners.copies.get(&n) {
+            Some(c) => c.at.last().copied(),
+            None => owners.first.get(&n).copied(),
+        };
+        let others = owners.copies.values().filter(|c| !c.same_proof);
+        let mut all: Vec<At> = others.filter_map(|c| c.at.last().copied()).collect();
+        let mut met: FxHashSet<At> = all.iter().copied().collect();
+        let mut visited = FxHashSet::default();
+        let mut k = 0;
+        // order: any will do, one circle is as good as another
+        while let Some(&c) = all.get(k) {
+            k += 1;
+            let mut names: FxHashSet<NameId> = of(c).related().copied().chain(proof(c)).collect();
+            for e in terms_of(of(c)) {
+                term_refs(store, e, &mut visited, &mut names);
+            }
+            visited.clear();
+            all.extend(
+                names
+                    .into_iter()
+                    .filter_map(last)
+                    .filter(|&c| met.insert(c)),
+            );
+        }
+        return in_order(&all);
+    };
+    let with_a_copy = owners
+        .copies
+        .values()
+        .flat_map(|c| c.at.iter().map(|x| x.0));
+    let mut with_a_copy: Vec<u32> = with_a_copy.filter(|&m| is_target[m as usize]).collect();
+    // order: the modules', each once
+    with_a_copy.sort_unstable();
+    with_a_copy.dedup();
+    let own = slean_base::concurrency::par_map(with_a_copy.len(), |k| {
+        let m = with_a_copy[k];
+        let an_import_has = |n: NameId| {
+            let copies = owners.copies.get(&n);
+            copies.is_some_and(|c| c.at.iter().any(|&(o, _)| o != m && reach.sees(m, o)))
+        };
+        let these = (0..).zip(&infos[m as usize]);
+        let these = these.filter(|(_, c)| !an_import_has(c.name()));
+        in_order(&these.map(|(i, _)| (m, i)).collect::<Vec<_>>())
+    });
+    own.into_iter().collect()
 }
 
 /// Adds the constants `e` names to `out` (a projection names its structure; `visited` is

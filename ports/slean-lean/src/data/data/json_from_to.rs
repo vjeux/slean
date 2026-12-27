@@ -900,7 +900,8 @@ pub fn tree_map_to_json_lam_0(inst: Obj, _k: &Obj, v: Obj) -> Obj {
     Closure::from_obj(inst).into_apply1(v)
 }
 /// `instToJsonTreeMapStringCompare inst`: `⟨TreeMap.toJson⟩`.
-fn inst_to_json_tree_map_core(inst: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.instToJsonTreeMapStringCompare._redArg")]
+pub fn inst_to_json_tree_map_core(inst: Obj) -> Obj {
     tree_map_to_json_private_1_pap(Obj::boxed(0), inst).into_obj()
 }
 /// `Ordering` as a closure returns it (its tag), for a comparator.
@@ -950,7 +951,8 @@ fn tree_map_from_json_core(cmp: Obj, inst: Obj, j: Json) -> Ex<Obj> {
     Except::ok(acc)
 }
 /// `instFromJsonTreeMapString inst`: `⟨TreeMap.fromJson?⟩`.
-fn inst_from_json_tree_map_core(cmp: Obj, inst: Obj) -> Obj {
+#[lean_obj::lean_export("Lean.instFromJsonTreeMapString._redArg")]
+pub fn inst_from_json_tree_map_core(cmp: Obj, inst: Obj) -> Obj {
     tree_map_from_json_private_1_pap(Obj::boxed(0), cmp, inst).into_obj()
 }
 type StrTreeMap = TreeMap<LString, Obj>;
@@ -969,11 +971,6 @@ pub fn tree_map_to_json_red_arg(inst: Obj, map: Obj) -> Obj {
 pub fn inst_to_json_tree_map(inst: ToJson<Obj>) -> ToJson<StrTreeMap> {
     Value::from_obj(inst_to_json_tree_map_core(inst.into_obj()))
 }
-/// `instToJsonTreeMapStringCompare._redArg inst`.
-#[lean_obj::lean_export("Lean.instToJsonTreeMapStringCompare._redArg")]
-pub fn inst_to_json_tree_map_red_arg(inst: Obj) -> Obj {
-    inst_to_json_tree_map_core(inst)
-}
 /// `TreeMap.fromJson? j`.
 #[lean_obj::lean_export("_private.Lean.Data.Json.FromToJson.Extra.0.Lean.TreeMap.fromJson?", erased = [0])]
 pub fn tree_map_from_json_q(cmp: Obj, inst: FromJson<Obj>, j: Json) -> Ex<StrTreeMap> {
@@ -990,11 +987,6 @@ pub fn tree_map_from_json_q_red_arg(cmp: Obj, inst: Obj, j: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.instFromJsonTreeMapString", erased = [0])]
 pub fn inst_from_json_tree_map(cmp: Obj, inst: FromJson<Obj>) -> FromJson<StrTreeMap> {
     Value::from_obj(inst_from_json_tree_map_core(cmp, inst.into_obj()))
-}
-/// `instFromJsonTreeMapString._redArg cmp inst`.
-#[lean_obj::lean_export("Lean.instFromJsonTreeMapString._redArg")]
-pub fn inst_from_json_tree_map_red_arg(cmp: Obj, inst: Obj) -> Obj {
-    inst_from_json_tree_map_core(cmp, inst)
 }
 /// `Json.toStructured?._redArg inst v`.
 #[lean_obj::lean_export("Lean.Json.toStructured?._redArg")]

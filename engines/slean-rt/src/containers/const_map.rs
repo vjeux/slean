@@ -58,6 +58,7 @@ impl ConstMapExt for ConstMap {
         PersistentHashMap::cast_ref(self.map2())
     }
 
+    #[inline]
     fn fold<S>(&self, init: S, mut f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S {
         let s = crate::containers::const_trie::fold(self.map1().as_obj(), init, |s, n, c| {
             f(s, n, ConstantInfo::cast_ref(c))

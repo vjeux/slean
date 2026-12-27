@@ -15,9 +15,10 @@ kernel and `Meta` compute: a table that's a number read by `x / 2 ^ (w * i) % 2 
 | `pow_room_right`, `pow_room_products` | `engines/slean-base/src/mag.rs` `pow_room` | `9218acfd` |
 | `log2Exact` | `engines/slean-base/src/mag.rs` `log2_exact` | `19c5a6b9` |
 | `powMag` | `engines/slean-rt/src/nat.rs` `pow` | `f330f8d5` |
+| the magnitudes' `PowersModulo.pow_mod_right` (`proofs/PowersModulo.lean`), written where it's wanted; by 0 or an object around it `powMag`; below zero, `m` less that for an odd exponent, as `mpz_powm` | `engines/slean-rt/src/nat.rs` `powmod` | `7f21644d` |
 | two words or 128 bits: `WideInts.right_nat`; below zero: `tdiv_right`, `by_zero`; `cmpMag`, `quotient_below`; `shr_div`; else a quotient | `engines/slean-rt/src/nat.rs` `big_div` | `7c47b0ba` |
 | `cmpMag`, `quotient_below`; 128 bits: `WideInts.wide_right`; `shr_div`, `lowMag` (`Bits`); else a quotient and a remainder | `engines/slean-base/src/number.rs` `Natural::div_rem` | `0aadd549` |
-| `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `579ac884` |
+| `lowMag` (`Bits`) | `engines/slean-base/src/number.rs` `Natural::below` | `eda89974` |
 | 128 bits: `WideInts.wide_right`; else `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::quotient` | `f2ef9f85` |
 | `low_limb_mod`; 128 bits: `WideInts.wide_right`; `byLimb_digits` (`ByOne`); else `divMag` (`ByTwo`) | `engines/slean-base/src/number.rs` `Natural::rest` | `933c68dc` |
 | two words: `WideInts.words_product`; `shl_mul`; else a product | `engines/slean-base/src/number.rs` `Natural::product` | `0e3d06d6` |

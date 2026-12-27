@@ -22,21 +22,15 @@ static CLASS_DEFAULT: lean_obj::LeanLazy<Obj> =
 /// `ClassState.addEntry s entry`.
 #[lean_obj::lean_export("Lean.ClassState.addEntry")]
 pub fn class_state_add_entry(s: ClassState, entry: ClassEntry) -> ClassState {
-    let out = s
-        .out_param_map()
-        .clone()
-        .insert(entry.name().clone(), entry.out_params().clone());
-    let lvl = s
-        .out_level_param_map()
-        .clone()
-        .insert(entry.name().clone(), entry.out_level_params().clone());
-    s.with_out_param_map(out).with_out_level_param_map(lvl)
+    s.update_out_param_map(|map| map.insert(entry.name().clone(), entry.out_params().clone()))
+        .update_out_level_param_map(|map| {
+            map.insert(entry.name().clone(), entry.out_level_params().clone())
+        })
 }
 /// `ClassState.switch s`: both maps into their persistent stage.
 pub fn class_state_switch(s: ClassState) -> ClassState {
-    let out = s.out_param_map().clone().switch();
-    let lvl = s.out_level_param_map().clone().switch();
-    s.with_out_param_map(out).with_out_level_param_map(lvl)
+    s.update_out_param_map(SMapExt::switch)
+        .update_out_level_param_map(SMapExt::switch)
 }
 /// `classExtension.getState env`.
 fn class_state(env: &LeanEnvironment) -> ClassState {
@@ -48,14 +42,10 @@ fn class_state(env: &LeanEnvironment) -> ClassState {
     let inst = Inhabited::mk(CLASS_DEFAULT.get().clone());
     ClassState::from_obj(simple_state_ref(inst, ext, env, &mode, &Name::anonymous()))
 }
-/// `isClass env n`.
-#[lean_obj::lean_export("Lean.isClass", boxed)]
-pub fn is_class(env: LeanEnvironment, n: &Name) -> bool {
-    is_class_ref(&env, n)
-}
 /// [`is_class`] for Rust callers, the environment borrowed (no reference count of the shared
 /// environment written).
-pub fn is_class_ref(env: &LeanEnvironment, n: &Name) -> bool {
+#[lean_obj::lean_export("Lean.isClass", lends = [0], boxed)]
+pub fn is_class(env: &LeanEnvironment, n: &Name) -> bool {
     class_state(env).out_param_map().contains(n)
 }
 fn out_params(env: &LeanEnvironment, n: &Name) -> Option<LArray<Nat>> {
@@ -122,7 +112,7 @@ fn check_out_param(
                 let msg = compose(
                     compose(
                         sm("invalid class, parameter #"),
-                        crate::data::vocab::message::message_of_format(
+                        crate::data::vocab::message::of_format(
                             lean_types::init::data::format::basic::Format::text(
                                 lean_obj::LString::new(&(i + 1).to_string()),
                             ),
@@ -184,7 +174,7 @@ pub fn add_class(
     use lean_types::lean::declaration::ConstantInfoView;
     let of_const =
         |full: bool| crate::data::vocab::message_format::of_const_name_port(cls_name.clone(), full);
-    if is_class(env.clone(), &cls_name) {
+    if is_class(&env, &cls_name) {
         return Except::error(compose(
             compose(sm("class has already been declared '"), of_const(true)),
             sm("'"),

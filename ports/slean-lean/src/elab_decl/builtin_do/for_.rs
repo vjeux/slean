@@ -135,9 +135,9 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         )?;
         let v = mut_var_state_value(m.inner_mut(), x)?;
         // ForIn forces the mut tuple into the universe mi.u: that of the do block result type.
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), v.clone())?;
-        let u = crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), ty)?;
-        crate::meta::meta_basic::exports::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
+        let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), v.clone())?;
+        let u = crate::meta::dec_level::get_dec_level(m.inner_mut(), &ty)?;
+        crate::meta::meta_basic::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
         defs.push(v);
     }
     if l.info.returns_early() && l.loop_mut_vars.is_empty() {
@@ -1054,8 +1054,7 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
     if !env_contains(m, &wp) {
         return Ok(LOption::none());
     }
-    let wp_monad =
-        crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(dm::meta(m), wp)?;
+    let wp_monad = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(dm::meta(m), &wp)?;
     let ty = infer_type(m, wp_monad.clone())?;
     let r = crate::meta::meta_telescope::exports::forall_meta_telescope(
         dm::meta(m),
@@ -1067,7 +1066,7 @@ pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
         return Ok(LOption::none());
     };
     let monad = dm::ctx(m).monad_info().m().clone();
-    if !crate::meta::meta_basic::exports::is_expr_def_eq(dm::meta(m), mm, monad)? {
+    if !crate::meta::meta_basic::is_expr_def_eq(dm::meta(m), mm, monad)? {
         return Ok(LOption::none());
     }
     let app = crate::data::vocab::expr::mk_app_n(wp_monad, &larray(args.clone()));

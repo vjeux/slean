@@ -2,6 +2,8 @@
 //! Apache 2.0): the drivers around `synthesizeSyntheticMVars` (which, with the synthesis loop's
 //! mutual block, stays compiled for now).
 
+use crate::elab::port_util::text;
+use crate::elab::term::term_elab_m::{ErrorIs, elab_term_aux, with_ref};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Syntax;
@@ -233,16 +235,16 @@ pub(crate) mod typed {
             ext_obj,
         );
         let am = ext.to_env_extension().async_mode().clone();
-        ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+        ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
             ::lean_obj::retype(
                 crate::lean_globals::lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
                     .get()
                     .clone(),
             ),
             ext_obj,
-            env.clone(),
+            &env,
             &am,
-            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
+            &<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
         ))
     }
 
@@ -478,13 +480,12 @@ fn record_stuck_tc(m: &mut TermM<'_>, inst_mvar: &MVarId) -> TermResult<()> {
         }
         let local_insts = m.inner().context().local_instances().clone();
         for li in local_insts.iter() {
-            let ty =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), li.fvar().clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), li.fvar().clone())?;
             if crate::data::vocab::expr::has_mvar(&m.inner_mut().instantiate_mvars(ty)) {
                 return Ok(());
             }
         }
-        let ty = crate::meta::tactic_util::exports::get_type(m.inner_mut(), id.clone())?;
+        let ty = crate::meta::tactic_util::get_type(m.inner_mut(), &id)?;
         let ty = m.inner_mut().instantiate_mvars(ty);
         let mvar_ids = crate::meta::collect_mvars::get_mvars(m.inner_mut(), &ty)?;
         let level_mvar_ids = {
@@ -640,21 +641,22 @@ pub fn synthesize_using_default(m: &mut TermM<'_>) -> TermResult<bool> {
 
 /// `resumeElabTerm stx expectedType? errToSorry`: `stx` elaborated again (without catching
 /// postponement), turning errors into `sorry` only if both the context and `errToSorry` allow it.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm",
-    boxed
-)]
+#[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.resumeElabTerm", boxed, given(error = ErrorIs::Read))]
 pub fn resume_elab_term(
     m: &mut TermM<'_>,
     stx: Syntax,
     expected_type_q: lean_types::Option<Expr>,
     err_to_sorry: bool,
+    error: ErrorIs,
 ) -> TermResult<Expr> {
     let ctx = m.ctx().clone();
     let e2s = ctx.err_to_sorry() && err_to_sorry;
     let ctx = ctx.with_err_to_sorry(e2s);
+    let r = stx.clone();
     m.with_ctx(&ctx, |m| {
-        crate::elab::term::term_elab_m::elab_term(m, stx, expected_type_q, false, true)
+        with_ref(m, &r, |m| {
+            elab_term_aux(m, expected_type_q, false, true, stx, error)
+        })
     })
 }
 
@@ -779,8 +781,7 @@ pub fn synthesize_using_default_prio(
 ) -> TermResult<bool> {
     use lean_types::lean::metavar_context::MetavarDeclApi;
     crate::elab::term::term_elab_m::with_mvar_context(m, &mvar_id.clone(), |m| {
-        let decl =
-            crate::meta::meta_basic::exports::mvar_id_get_decl(m.inner_mut(), mvar_id.clone())?;
+        let decl = crate::meta::meta_basic::mvar_id_get_decl(m.inner_mut(), &mvar_id)?;
         let class =
             crate::meta::basic_misc::exports::is_class_q(m.inner_mut(), decl.r#type().clone())?;
         let Some(class_name) = class.get().cloned() else {
@@ -815,9 +816,6 @@ pub fn tactic_mvar_kind_log_error(
 ) -> TermResult<()> {
     use lean_types::lean::elab::term::term_elab_m::TacticMVarKindView;
     use lean_types::lean::message::{MessageData, MessageDataApi};
-    let text = |s: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-    };
     let msg = match kind.view() {
         TacticMVarKindView::AutoParam { arg_name } => MessageData::compose(
             MessageData::compose(
@@ -985,9 +983,6 @@ pub fn explain_stuck_typeclass_problem(
             plural("argument", "arguments")
         )
     };
-    let text = |s: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-    };
     let c = MessageData::compose;
     let body = c(
         c(
@@ -1053,7 +1048,7 @@ fn without_postponing_r<T>(
     boxed
 )]
 pub fn process_postponed_universe_constraints(m: &mut TermM<'_>) -> TermResult<()> {
-    if !crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), false, true)? {
+    if !crate::meta::meta_basic::process_postponed(m.inner_mut(), false, true)? {
         crate::elab::synthetic_m_vars::throw_stuck_at_universe_cnstr(m)?;
     }
     Ok(())
@@ -1192,7 +1187,7 @@ static ELAB_POSTPONE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 
 fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 /// `synthesizeSyntheticMVarsStep postponeOnError runTactics`: one pass over the pending synthetic
@@ -1211,11 +1206,6 @@ pub fn synthesize_synthetic_mvars_step(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let may_postpone = m.ctx().may_postpone();
     let msg = Closure::from_fn(1, move |_args| {
-        let text = |s: &str| {
-            crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(
-                s,
-            ))
-        };
         let b = |v: bool| fmt_msg(if v { "true" } else { "false" });
         MessageData::compose(
             MessageData::compose(
@@ -1342,8 +1332,8 @@ pub fn synthesize_synthetic_mvar(
                     m.inner_mut(),
                     lean_types::init::meta_types::TransparencyMode::Default,
                     |m| {
-                        let ty = crate::meta::infer_type::exports::infer_type_imp(m, e2)?;
-                        crate::meta::meta_basic::exports::is_expr_def_eq(m, ty, et2)
+                        let ty = crate::meta::infer_type::infer_type_imp(m, e2)?;
+                        crate::meta::meta_basic::is_expr_def_eq(m, ty, et2)
                     },
                 )?;
                 if defeq && typed::occurs_check(m, &mvar_id, &e) {
@@ -1402,8 +1392,7 @@ pub fn synthesize_synthetic_mvar(
                 return Ok(false);
             }
             if delay_on_m_vars {
-                let ty =
-                    crate::meta::tactic_util::exports::get_type(m.inner_mut(), mvar_id.clone())?;
+                let ty = crate::meta::tactic_util::get_type(m.inner_mut(), &mvar_id)?;
                 let ty = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, ty)?;
                 if crate::data::vocab::expr::has_expr_mvar_ex(ty) {
                     return Ok(false);
@@ -1429,8 +1418,6 @@ pub fn report_stuck_synthetic_mvar(
     use lean_types::lean::elab::term::term_elab_m::SyntheticMVarDeclApi;
     use lean_types::lean::message::MessageData;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    let text =
-        |s: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(s));
     let stx = mvar_decl.stx().clone();
     let kind = mvar_decl.kind().clone();
     crate::elab::term::term_elab_m::with_ref(m, &stx, move |m| match kind.view() {
@@ -1460,14 +1447,14 @@ pub fn report_stuck_synthetic_mvar(
                         text(
                             "typeclass instance problem is stuck, it is often due to metavariables",
                         ),
-                        crate::data::vocab::message_format::indent_expr_port(ty),
+                        crate::data::vocab::message_format::indent_expr(&ty),
                         extra,
                     ]
                     .into_iter()
                     .reduce(MessageData::compose),
                     Some(note) => [
                         text("typeclass instance problem is stuck"),
-                        crate::data::vocab::message_format::indent_expr_port(ty),
+                        crate::data::vocab::message_format::indent_expr(&ty),
                         note,
                         extra,
                     ]
@@ -1513,13 +1500,12 @@ pub fn report_stuck_synthetic_mvar(
                 }
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let header = match header_q.get() {
-                    Some(h) => lean_types::Option::some(
-                        crate::data::vocab::message::message_of_format(Format::text(h.clone())),
-                    ),
+                    Some(h) => lean_types::Option::some(crate::data::vocab::message::of_format(
+                        Format::text(h.clone()),
+                    )),
                     None => lean_types::Option::none(),
                 };
-                let ety =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+                let ety = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
                 crate::elab::term::term_elab_m::throw_type_mismatch_error(
                     m.inner_mut(),
                     &header,
@@ -1541,7 +1527,7 @@ pub fn report_stuck_synthetic_mvar(
                 let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, mvar_id.clone())?;
                 let msg = MessageData::compose(
                     text("tactic execution is stuck, goal contains metavariables"),
-                    crate::data::vocab::message_format::indent_expr_port(decl.r#type().clone()),
+                    crate::data::vocab::message_format::indent_expr(&decl.r#type()),
                 );
                 crate::core::rt::monad_env::throw_error(m, msg)
             })
@@ -1660,8 +1646,14 @@ pub fn resume_postponed(
                     decl.r#type().clone(),
                 )?;
                 let expected = || lean_types::Option::some(expected_type.clone());
+                // An error that's postponed is dropped below, and the whole state is put back.
+                let error = match postpone_on_error {
+                    true => ErrorIs::Dropped,
+                    false => ErrorIs::Read,
+                };
                 let elab = |m: &mut TermM<'_>| {
-                    let result = resume_elab_term(m, stx.clone(), expected(), !postpone_on_error)?;
+                    let to_sorry = !postpone_on_error;
+                    let result = resume_elab_term(m, stx.clone(), expected(), to_sorry, error)?;
                     crate::elab::term::term_elab_m::with_ref(m, &stx, |m| {
                         crate::elab::term::term_elab_m::ensure_has_type(
                             m,
@@ -1785,12 +1777,11 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
     use lean_types::lean::message::{MessageData, MessageDataApi};
     let cls = crate::elab::options::name_of(&["Elab", "defaultInstance"]);
     crate::elab::term::term_elab_m::commit_when(m, |m| {
-        let candidate = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
+        let candidate = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(
             m.inner_mut(),
-            default_instance.clone(),
+            &default_instance,
         )?;
-        let cty =
-            crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), candidate.clone())?;
+        let cty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), candidate.clone())?;
         // `MetavarKind.natural` = 0.
         let tele = crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
             m.inner_mut(),
@@ -1806,15 +1797,8 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
             if !crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &cls) {
                 return Ok(());
             }
-            let mv_ty =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv.clone())?;
-            let c_ty =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), candidate.clone())?;
-            let text = |s: &str| {
-                crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new(s),
-                )
-            };
+            let mv_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), mv.clone())?;
+            let c_ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), candidate.clone())?;
             let mut parts = head;
             parts.extend([
                 crate::data::vocab::message_format::of_expr_port(mv.clone()),
@@ -1857,7 +1841,7 @@ pub fn synthesize_using_default_prio_synthesize_using_default_instance(
         };
         let (mv2, c2) = (mv.clone(), candidate.clone());
         let ok = m.inner_mut().with_ctx(&cfg, |m| {
-            crate::meta::meta_basic::exports::is_expr_def_eq_guarded(m, mv2, c2)
+            crate::meta::meta_basic::is_expr_def_eq_guarded(m, mv2, c2)
         })?;
         if !ok {
             return Ok(false);
@@ -1967,7 +1951,7 @@ fn run_tactic_core(
         && {
             let mv = mvar_id.clone();
             crate::elab::term::term_elab_m::with_mvar_context(m, &mvar_id, move |m| {
-                let ty = crate::meta::tactic_util::exports::get_type(m.inner_mut(), mv.clone())?;
+                let ty = crate::meta::tactic_util::get_type(m.inner_mut(), &mv)?;
                 crate::meta::infer_type::exports::is_prop(m.inner_mut(), ty)
             })?
         };
@@ -2078,15 +2062,12 @@ fn run_tactic_exporting(
                     // Like `abstractProof`, but with the expected rather than the given type,
                     // which might not make sense outside the module (#11672).
                     let abstracted = |m: &mut TermM<'_>| {
-                        let ty = crate::meta::tactic_util::exports::get_type(
-                            m.inner_mut(),
-                            mvar_id.clone(),
-                        )?;
+                        let ty = crate::meta::tactic_util::get_type(m.inner_mut(), &mvar_id)?;
                         let cache = !crate::data::util::sorry::has_sorry(&e);
-                        crate::meta::closure::exports::mk_aux_theorem(
+                        crate::meta::closure::mk_aux_theorem(
                             m.inner_mut(),
-                            ty,
-                            e.clone(),
+                            &ty,
+                            &e,
                             true,
                             lean_types::Option::none(),
                             cache,
@@ -2110,7 +2091,7 @@ fn run_tactic_exporting(
                     crate::data::vocab::expr::mk_mvar(mvar_id2.clone()),
                 )?;
                 for mv in mvars.iter() {
-                    crate::meta::tactic_util::exports::admit(m.inner_mut(), mv.clone(), true)?;
+                    crate::meta::tactic_util::admit(m.inner_mut(), &mv, true)?;
                 }
                 crate::core::rt::log::log_exception(m, &ex)?;
                 Ok(())

@@ -472,6 +472,7 @@ pub fn first_entry() -> Obj {
 }
 
 /// `ImportedConsts.withCache t`: `t` with a fresh lookup cache of its own, freed with it.
+#[lean_obj::lean_export("Lean.ImportedConsts.withCache", erased = [0], world, lends = [1], boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn with_cache(t: &Obj) -> Obj {
     let tree = t.ctor().expect("an ImportedConsts").field(1).clone();
     Obj::new_ctor(0, [option(Some(LookupCache::new_object())), tree], 0).finish()
@@ -524,11 +525,6 @@ pub fn imported_consts_collect_duplicates(
 #[lean_obj::lean_export("Lean.ImportedConsts.mergeModuleTreesLazy", erased = [0], red_arg(x1, x2))]
 pub fn imported_consts_merge_module_trees_lazy(trees: LArray<Obj>, resolve: Obj) -> Obj {
     merge_module_trees_lazy(trees.as_slice(), &resolve)
-}
-
-#[lean_obj::lean_export("Lean.ImportedConsts.withCache", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
-pub fn imported_consts_with_cache(t: Obj) -> Obj {
-    with_cache(&t)
 }
 
 #[lean_obj::lean_export("Lean.ImportedConsts.empty", erased = [0], red_arg(void), red_arg_boxed)]

@@ -198,6 +198,8 @@ struct MetaT<'a, 'f> {
     post: &'a mut MetaFn<'f>,
     flags: Flags,
     cache: Cache,
+    /// How many binders were opened, each with one of the generator's names.
+    opened: u64,
 }
 
 impl MetaT<'_, '_> {
@@ -264,6 +266,7 @@ impl MetaT<'_, '_> {
                     &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
                 )?;
                 let body = body.clone();
+                self.opened += 1;
                 m.with_local_decl(binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
                     self.visit_lambda(m, fvars, &body)
@@ -306,6 +309,7 @@ impl MetaT<'_, '_> {
                     &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
                 )?;
                 let body = body.clone();
+                self.opened += 1;
                 m.with_local_decl(binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
                     self.visit_forall(m, fvars, &body)
@@ -341,6 +345,7 @@ impl MetaT<'_, '_> {
                 let t = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(r#type, &xs))?;
                 let v = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(value, &xs))?;
                 let body = body.clone();
+                self.opened += 1;
                 m.with_let_decl(decl_name.clone(), t, v, nondep, 0, |m, x| {
                     fvars.push(x);
                     self.visit_let(m, fvars, &body)
@@ -413,14 +418,28 @@ pub fn transform_with_cache(
     post: &mut MetaFn<'_>,
     flags: Flags,
 ) -> MetaResult<(Expr, Cache)> {
+    let (r, t) = transformed(m, input, cache, pre, post, flags)?;
+    Ok((r, t.cache))
+}
+
+/// The walk, and what it was done with.
+fn transformed<'a, 'f>(
+    m: &mut MetaM<'_>,
+    input: &Expr,
+    cache: Cache,
+    pre: &'a mut MetaFn<'f>,
+    post: &'a mut MetaFn<'f>,
+    flags: Flags,
+) -> MetaResult<(Expr, MetaT<'a, 'f>)> {
     let mut t = MetaT {
         pre,
         post,
         flags,
         cache,
+        opened: 0,
     };
     let r = t.visit(m, input)?;
-    Ok((r, t.cache))
+    Ok((r, t))
 }
 
 /// `Meta.transform input pre post usedLetOnly skipConstInApp`.
@@ -440,6 +459,19 @@ pub fn transform(
     Ok(transform_with_cache(m, input, Cache::default(), pre, post, flags)?.0)
 }
 
+/// [`transform`] without a flag; `opened` counts the binders that it opens, for each of which it takes one of the generator's names.
+pub fn transform_counted(
+    m: &mut MetaM<'_>,
+    input: &Expr,
+    pre: &mut MetaFn<'_>,
+    post: &mut MetaFn<'_>,
+    opened: &mut u64,
+) -> MetaResult<Expr> {
+    let (r, t) = transformed(m, input, Cache::default(), pre, post, Flags::default())?;
+    *opened += t.opened;
+    Ok(r)
+}
+
 /// `fun _ => return .continue`.
 pub fn meta_continue(_: &mut MetaM<'_>, _: &Expr) -> MetaResult<Step> {
     Ok(Step::Continue(None))
@@ -454,11 +486,12 @@ pub fn meta_done(_: &mut MetaM<'_>, e: &Expr) -> MetaResult<Step> {
 // The module's transformations.
 
 /// `Core.betaReduce e`.
+#[lean_obj::lean_export("Lean.Core.betaReduce", lends = [0], boxed)]
 pub fn beta_reduce(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
     let mut pre = |_: &mut CoreM<'_>, e: &Expr| -> CoreResult<Step> {
         Ok(
             if crate::data::vocab::expr2::is_head_beta_target(e, false) {
-                Step::Visit(crate::data::vocab::expr2::head_beta(e.clone()))
+                Step::Visit(crate::data::vocab::expr2::head_beta(&e))
             } else {
                 Step::Continue(None)
             },
@@ -468,6 +501,7 @@ pub fn beta_reduce(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
 }
 
 /// `zetaReduce e zetaDelta zetaHave beta`.
+#[lean_obj::lean_export("Lean.Meta.zetaReduce", lends = [0], boxed)]
 pub fn zeta_reduce(
     m: &mut MetaM<'_>,
     e: &Expr,
@@ -668,7 +702,7 @@ pub fn unfold_if_arg_is_app_of(
                             )?;
                             let rev_args: LArray<Expr> = args.iter().rev().cloned().collect();
                             return Ok(Step::Visit(crate::data::vocab::expr2::beta_rev(
-                                v, &rev_args, false, false,
+                                &v, &rev_args, false, false,
                             )));
                         }
                     }
@@ -702,22 +736,6 @@ pub mod exports {
     }
     use super::*;
 
-    /// `Lean.Core.betaReduce`.
-    #[lean_obj::lean_export("Lean.Core.betaReduce", boxed)]
-    pub fn beta_reduce(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
-        super::beta_reduce(m, &e)
-    }
-    /// `Lean.Meta.zetaReduce`.
-    #[lean_obj::lean_export("Lean.Meta.zetaReduce", boxed)]
-    pub fn zeta_reduce(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        zeta_delta: bool,
-        zeta_have: bool,
-        beta: bool,
-    ) -> MetaResult<Expr> {
-        super::zeta_reduce(m, &e, zeta_delta, zeta_have, beta)
-    }
     /// `Lean.Meta.zetaDeltaFVars`.
     pub fn zeta_delta_fvars(m: &mut MetaM<'_>, e: Expr, fvars: LArray<FVarId>) -> MetaResult<Expr> {
         super::zeta_delta_fvars(m, &e, &fvars)

@@ -194,7 +194,7 @@ pub fn mk_sparse_cases_on(m: &mut MetaM<'_>, ind_name: &Name, ctors: &[Name]) ->
             })?);
         }
         let e = mk_app_n(e, &alts);
-        let e = crate::meta::transform::exports::beta_reduce(m.inner_mut(), e)?;
+        let e = crate::meta::transform::beta_reduce(m.inner_mut(), &e)?;
         let mut fv = params.clone();
         fv.push(motive.clone());
         fv.extend(indices.iter().cloned());

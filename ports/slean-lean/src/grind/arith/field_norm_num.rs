@@ -132,7 +132,7 @@ fn run_q<R>(
             crate::data::vocab::expr::mk_nat_lit(Nat::small(0)),
         ],
     );
-    crate::meta::check::exports::check_with_kernel(m, is_char_p.clone())?;
+    crate::meta::check::check_with_kernel(m, is_char_p.clone())?;
     let Some(is_char0_inst) = crate::sym::synth_instance::synth_instance_meta_q(m, is_char_p)?
         .get()
         .cloned()
@@ -333,7 +333,7 @@ fn mk_int_cast(m: &mut MetaM<'_>, c: &Ctx, n: &Int) -> Res<Expr> {
 
 /// `toExpr (v : Rat)`.
 pub(crate) fn rat_to_expr(v: &Rat) -> Expr {
-    let mk_int = crate::data::vocab::to_expr::to_expr_entries::rat_mk_int;
+    let mk_int = crate::data::vocab::to_expr::instances::rat_mk_int;
     if *v.den() == Nat::small(1) {
         return mk_int(v.num());
     }
@@ -630,6 +630,9 @@ fn eval(m: &mut MetaM<'_>, c: &Ctx, e: &Expr) -> Res<Option<(Rat, Expr)>> {
 }
 
 /// `isApplicable e`: whether `e` is built from field operations over numerals.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.FieldNormNum.0.Lean.Meta.Grind.Arith.FieldNormNum.isApplicable", lends = [0], boxed
+)]
 pub fn is_applicable(e: &Expr) -> bool {
     let Some((head, args)) = head_args(e) else {
         return false;
@@ -735,13 +738,4 @@ pub fn norm_field_expr_q(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> Res<LOption<Pr
         }
     })?;
     Ok(LOption::from_option(r.map(|(a, b)| Prod::new(a, b))))
-}
-
-/// `isApplicable`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.FieldNormNum.0.Lean.Meta.Grind.Arith.FieldNormNum.isApplicable",
-    boxed
-)]
-pub fn entry_is_applicable(e: Expr) -> bool {
-    is_applicable(&e)
 }

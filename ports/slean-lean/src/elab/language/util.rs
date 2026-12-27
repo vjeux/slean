@@ -37,12 +37,17 @@ fn format_position(p: lean_types::lean::data::position::Position) -> Format {
 }
 
 /// `SnapshotTree.trace s`: `go .skip s`.
+#[lean_obj::lean_export("Lean.Language.SnapshotTree.trace", boxed)]
 pub fn snapshot_tree_trace(m: &mut CoreM<'_>, s: SnapshotTree) -> CoreResult<()> {
     trace_go(m, <ReportingRange as ReportingRangeApi>::skip(), s)
 }
 
 /// `SnapshotTree.trace.go range? s`: the node's description (with its reporting range and its
 /// messages) as a trace node around its children's, then its info tree under `Elab.info`.
+#[lean_obj::lean_export(
+    "_private.Lean.Language.Util.0.Lean.Language.SnapshotTree.trace.go",
+    boxed
+)]
 pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> CoreResult<()> {
     let file = m.ctx().to_cold().file_map().clone();
     let element = s.element().clone();
@@ -117,23 +122,4 @@ pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> Co
         true,
         "",
     )
-}
-
-/// The entries at their compiled signatures.
-pub mod entries {
-    use super::*;
-
-    /// `SnapshotTree.trace s`.
-    #[lean_obj::lean_export("Lean.Language.SnapshotTree.trace", boxed)]
-    pub fn trace(m: &mut CoreM<'_>, s: SnapshotTree) -> CoreResult<()> {
-        super::snapshot_tree_trace(m, s)
-    }
-    /// `SnapshotTree.trace.go range? s`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Language.Util.0.Lean.Language.SnapshotTree.trace.go",
-        boxed
-    )]
-    pub fn trace_go(m: &mut CoreM<'_>, range: ReportingRange, s: SnapshotTree) -> CoreResult<()> {
-        super::trace_go(m, range, s)
-    }
 }

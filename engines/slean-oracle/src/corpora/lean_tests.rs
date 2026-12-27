@@ -188,7 +188,24 @@ const MORE_TIME: &[MoreTime] = &[
         times: 1,
         given: "  bv_decide (timeout := 300)\n",
     },
+    // The same, for the one theorem that it solves: with AddressSanitizer the file takes 10.1 s by itself, and was wrong in 3 of 4 runs with a
+    // busy loop or more for each processor beside it, and in two whole runs. It takes 2.2 s with slean's release, and 2.4 with stock Lean
+    // (Dec 27 2026, 4.37.0).
+    MoreTime {
+        file: "tests/elab_bench/bv_stress_replicate.lean",
+        has: "  bv_decide\n",
+        times: 1,
+        given: "  bv_decide (timeout := 300)\n",
+    },
 ];
+
+/// Whether the test at `path` asks Lean's server for the tokens of a whole file. That one answers after three seconds with those of the commands that
+/// are done by then (`handleSemanticTokensFull`), which stands in Lean and not in the test. On a full machine, and with AddressSanitizer, that's none:
+/// one such test was wrong in a whole run, never by itself, and in 5 of 5 runs with a busy loop for each processor beside it (Dec 27 2026, 4.37.0). So
+/// they run by themselves, as those with a `.serial` file.
+fn asks_by_the_clock(path: &Path) -> bool {
+    std::fs::read_to_string(path).is_ok_and(|t| t.contains("textDocument/semanticTokens/full"))
+}
 
 /// What [`MORE_TIME`] has for `file`, a path in the tests' tree.
 pub fn more_time(file: &Path) -> impl Iterator<Item = &'static MoreTime> {
@@ -370,7 +387,8 @@ fn prepare_tree(root: PathBuf, opts: &Options, sanitizer: bool) -> Result<Prepar
                 }
             }
             let produced = Path::new(pile).join(format!("{name}.out.produced"));
-            let serial = dir.join(format!("{name}.serial")).exists();
+            let serial = dir.join(format!("{name}.serial")).exists()
+                || *pile == "tests/server_interactive" && asks_by_the_clock(&dir.join(&name));
             // Names the test resolves through public DNS, which this machine's resolver
             // does not answer for (it returns no PTR record for 8.8.8.8).
             let hosts = if id == "tests/async/elab/async_dns.lean" {
@@ -902,6 +920,35 @@ mod tests {
         }
         assert_eq!(more_time(Path::new("tests/elab/another.lean")).count(), 0);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 040 FR2: a test that asks for a whole file's tokens runs by itself: it has three seconds by the clock, in Lean's own code.
+    #[test]
+    fn a_test_that_lean_answers_by_the_clock_runs_by_itself() {
+        let dir = std::env::temp_dir().join(format!("slean-by-the-clock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, text, by_itself) in [
+            (
+                "full.lean",
+                "def x := 0\n--^ textDocument/semanticTokens/full\n",
+                true,
+            ),
+            (
+                "range.lean",
+                "def x := 0\n--^ textDocument/semanticTokens/range\n",
+                false,
+            ),
+            (
+                "hover.lean",
+                "def x := 0\n   --^ textDocument/hover\n",
+                false,
+            ),
+        ] {
+            std::fs::write(dir.join(name), text).unwrap();
+            assert_eq!(asks_by_the_clock(&dir.join(name)), by_itself, "{name}");
+        }
+        assert!(!asks_by_the_clock(&dir.join("none.lean")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

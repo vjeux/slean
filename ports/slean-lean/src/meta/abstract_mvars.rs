@@ -13,6 +13,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::lean::meta::basic::AbstractMVarsResult;
 
 /// `abstractMVars e levels`.
+#[lean_obj::lean_export("Lean.Meta.abstractMVars", boxed)]
 pub fn abstract_mvars(m: &mut MetaM<'_>, e: Expr, levels: bool) -> MetaResult<AbstractMVarsResult> {
     if !e.has_mvar() {
         let (params, mvars) = (LArray::from_vec(Vec::new()), LArray::from_vec(Vec::new()));
@@ -51,16 +52,6 @@ pub fn open_abstract_mvars_result(
 pub mod exports {
 
     use super::*;
-
-    /// `Lean.Meta.abstractMVars`.
-    #[lean_obj::lean_export("Lean.Meta.abstractMVars", boxed)]
-    pub fn abstract_mvars(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        levels: bool,
-    ) -> MetaResult<AbstractMVarsResult> {
-        super::abstract_mvars(m, e, levels)
-    }
 
     /// `Lean.Meta.openAbstractMVarsResult`.
     pub fn open_abstract_mvars_result(

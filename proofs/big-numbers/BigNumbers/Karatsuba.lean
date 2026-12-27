@@ -10,15 +10,16 @@ is, if it gives the products, `karatsuba` gives the product (`karatsuba_right`).
 
 `by_pieces` multiplies a number twice as long as the other one or longer by pieces of that one's length, each product added where it goes
 (`byPieces_right`), and `multiply` chooses among the ways by the shorter number's length and the shape (`multiply_right`), for any limits. Toom and Cook's
-way in three pieces is a parameter of it here, `toom3`: it's taken for the product. (Where the code finds the two numbers of a product to be one slice, it
+ways are parameters of it here, `toom3` and the others, proved in `Toom.lean`. (Where the code finds the two numbers of a product to be one slice, it
 takes a square's way, which gives the same limbs as any other: each is proved.)
 
 | here | in the code | as read |
 |---|---|---|
-| `distance` | `engines/slean-base/src/mag/mul.rs` `distance` | `e0aa62e0` |
+| `distance` | `engines/slean-base/src/mag/mul.rs` `distance` | `3d201de7` |
 | `karatsuba` | `engines/slean-base/src/mag/mul.rs` `karatsuba` | `2a8c6374` |
 | `pieces`, `byPieces` | `engines/slean-base/src/mag/mul.rs` `by_pieces` | `ad38a7d5` |
-| `multiply` | `engines/slean-base/src/mag/mul.rs` `multiply` | `7a0650c1` |
+| `multiply` | `engines/slean-base/src/mag/mul.rs` `multiply` | `4d2c00b1` |
+| `multiply`, `toom3From`, `toom6From`, `toom42From`, `toom63From` | `engines/slean-base/src/mag/mul.rs` `in_parts` | `4d702d64` |
 -/
 
 namespace BigNumbers
@@ -494,21 +495,94 @@ def Gives (β : Nat) (k : Nat) (way : Way) : Prop :=
     → (k - 1) * ((a.length + k - 1) / k) < b.length →
     value β (way mul same a b) = value β a * value β b ∧ (way mul same a b).length = a.length + b.length ∧ Limbs β (way mul same a b)
 
-/-- `multiply`: the way that the length of the shorter number and the shape choose, each asking `multiply` itself for its products. `fuel` is the longer
-number's length: each way asks for products of shorter ones. -/
-def multiply (w : Nat) (θ : Limits) (toom3 : Way) : Nat → Bool → List Nat → List Nat → List Nat
+/-- What `toom32` is asked: the product of a number of more than two thirds `k` and at most three by one of more than `k` limbs and at most `2k`, given a
+`mul` that gives the products of numbers of up to `k + 1` limbs. -/
+def Gives32 (β : Nat) (way : Way) : Prop :=
+  ∀ mul a b, MultipliesUpTo β mul ((a.length + 2) / 3 + 1) → Limbs β a → Limbs β b → 2 * ((a.length + 2) / 3) < a.length →
+    (a.length + 2) / 3 < b.length → b.length ≤ 2 * ((a.length + 2) / 3) →
+    value β (way mul false a b) = value β a * value β b ∧ (way mul false a b).length = a.length + b.length ∧ Limbs β (way mul false a b)
+
+/-- What `toom43` is asked: the product of a number of more than three quarters `k` and at most four by one of more than `2k` limbs and at most `3k`,
+given a `mul` that gives the products of numbers of up to `k + 1` limbs. -/
+def Gives43 (β : Nat) (way : Way) : Prop :=
+  ∀ mul a b, MultipliesUpTo β mul ((a.length + 3) / 4 + 1) → Limbs β a → Limbs β b → 3 * ((a.length + 3) / 4) < a.length →
+    2 * ((a.length + 3) / 4) < b.length → b.length ≤ 3 * ((a.length + 3) / 4) →
+    value β (way mul false a b) = value β a * value β b ∧ (way mul false a b).length = a.length + b.length ∧ Limbs β (way mul false a b)
+
+/-- What `toom53` is asked: the product of a number of more than four fifths `k` and at most five by one of more than `2k` limbs and at most `3k`,
+given a `mul` that gives the products of numbers of up to `k + 1` limbs. -/
+def Gives53 (β : Nat) (way : Way) : Prop :=
+  ∀ mul a b, MultipliesUpTo β mul ((a.length + 4) / 5 + 1) → Limbs β a → Limbs β b → 4 * ((a.length + 4) / 5) < a.length →
+    2 * ((a.length + 4) / 5) < b.length → b.length ≤ 3 * ((a.length + 4) / 5) →
+    value β (way mul false a b) = value β a * value β b ∧ (way mul false a b).length = a.length + b.length ∧ Limbs β (way mul false a b)
+
+/-- What `toom63` is asked: the product of a number of more than five sixths `k` and at most six by one of more than `2k` limbs and at most `3k`, given
+a `mul` that gives the products of numbers of up to `k + 1` limbs. -/
+def Gives63 (β : Nat) (way : Way) : Prop :=
+  ∀ mul a b, MultipliesUpTo β mul ((a.length + 5) / 6 + 1) → Limbs β a → Limbs β b → 5 * ((a.length + 5) / 6) < a.length →
+    2 * ((a.length + 5) / 6) < b.length → b.length ≤ 3 * ((a.length + 5) / 6) →
+    value β (way mul false a b) = value β a * value β b ∧ (way mul false a b).length = a.length + b.length ∧ Limbs β (way mul false a b)
+
+/-- What `toom54` is asked: the product of a number of more than four fifths `k` and at most five by one of more than `3k` limbs and at most `4k`,
+given a `mul` that gives the products of numbers of up to `k + 1` limbs. -/
+def Gives54 (β : Nat) (way : Way) : Prop :=
+  ∀ mul a b, MultipliesUpTo β mul ((a.length + 4) / 5 + 1) → Limbs β a → Limbs β b → 4 * ((a.length + 4) / 5) < a.length →
+    3 * ((a.length + 4) / 5) < b.length → b.length ≤ 4 * ((a.length + 4) / 5) →
+    value β (way mul false a b) = value β a * value β b ∧ (way mul false a b).length = a.length + b.length ∧ Limbs β (way mul false a b)
+
+/-- What `toom42` is asked: the product of a number of more than three quarters `k` and at most four by one of more than one and at most two, given a
+`mul` that gives the products of numbers of up to `k + 1` limbs. -/
+def Gives42 (β : Nat) (way : Way) : Prop :=
+  ∀ mul a b, MultipliesUpTo β mul ((a.length + 3) / 4 + 1) → Limbs β a → Limbs β b → 3 * ((a.length + 3) / 4) < a.length →
+    (a.length + 3) / 4 < b.length → b.length ≤ 2 * ((a.length + 3) / 4) →
+    value β (way mul false a b) = value β a * value β b ∧ (way mul false a b).length = a.length + b.length ∧ Limbs β (way mul false a b)
+
+/-- From how many limbs of the shorter number on a product takes Toom-3, and a square. -/
+def toom3From (θ : Limits) (same : Bool) : Nat := if same then θ.toom3Square else θ.toom3
+
+/-- From how many limbs of the shorter number on a product takes Toom-6, and a square. -/
+def toom6From (θ : Limits) (same : Bool) : Nat := if same then θ.toom6Square else θ.toom6
+
+/-- From how many limbs of the shorter number on a number at least twice as long takes Toom-4/2: for a shorter one of 45% of its limbs and more, and for
+one of less. -/
+def toom42From (θ : Limits) (n m : Nat) : Nat := if 9 * n ≤ 20 * m then θ.toom42 else θ.toom42Longer
+
+/-- From how many limbs of the shorter number on a number at least twice as long takes Toom-6/3: where Toom-4/2 can take it, and where it can't. -/
+def toom63From (θ : Limits) (n m : Nat) : Nat := if toom42From θ n m ≤ m ∧ 2 * n ≤ 5 * m then θ.toom63Over42 else θ.toom63
+
+/-- `multiply`, and `in_parts` from Karatsuba's limit on: the way that the length of the shorter number and the shape choose, each asking `multiply` itself
+for its products. `fuel` is the longer number's length: each way asks for products of shorter ones. -/
+def multiply (w : Nat) (θ : Limits) (toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 : Way) :
+    Nat → Bool → List Nat → List Nat → List Nat
   | 0, _, _, _ => []
   | fuel + 1, same, a, b =>
-    let mul := multiply w θ toom3 fuel
+    let mul := multiply w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 fuel
     if same = true ∧ a.length < θ.karatsubaSquare then squareFours w a
     else if b.length < θ.karatsuba then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
-    else if b.length ≤ (a.length + 1) / 2 then byPieces (2 ^ w) mul a b
-    else if b.length < θ.toom3 ∨ b.length ≤ 2 * ((a.length + 2) / 3) then karatsuba (2 ^ w) mul same a b
-    else toom3 mul same a b
+    else if θ.toom54 ≤ b.length ∧ 3 * ((a.length + 4) / 5) < b.length ∧ b.length ≤ 4 * ((a.length + 4) / 5) ∧ 4 * ((a.length + 4) / 5) < a.length
+        ∧ (3 * ((a.length + 3) / 4) < b.length ∨ θ.toom54Below ≤ b.length) then toom54 mul false a b
+    else if 3 * ((a.length + 3) / 4) < b.length then
+      (if b.length < toom3From θ same then karatsuba (2 ^ w) mul same a b
+      else if b.length < θ.toom4 then toom3 mul same a b
+      else if b.length < toom6From θ same ∨ b.length ≤ 5 * ((a.length + 5) / 6) then toom4 mul same a b
+      else toom6 mul same a b)
+    else if b.length ≤ (a.length + 1) / 2 then
+      (if toom63From θ a.length b.length ≤ b.length ∧ 2 * ((a.length + 5) / 6) < b.length ∧ 5 * ((a.length + 5) / 6) < a.length
+          ∧ (37 * a.length ≤ 100 * b.length ∨ θ.toom63NearAThird ≤ b.length) then toom63 mul false a b
+      else if toom42From θ a.length b.length ≤ b.length ∧ 2 * a.length ≤ 5 * b.length then toom42 mul false a b
+      else byPieces (2 ^ w) mul a b)
+    else if θ.toom53 ≤ b.length ∧ a.length + 14 ≤ 2 * b.length ∧ b.length ≤ 3 * ((a.length + 4) / 5) then toom53 mul false a b
+    else if b.length ≤ 2 * ((a.length + 2) / 3) then
+      (if θ.toom32 ≤ b.length ∧ a.length + 14 ≤ 2 * b.length then toom32 mul false a b else karatsuba (2 ^ w) mul same a b)
+    else (if θ.toom43 ≤ b.length then toom43 mul false a b else karatsuba (2 ^ w) mul same a b)
 
-/-- **`multiply` is the product,** whatever the limits are, given a way in three pieces that is. -/
-theorem multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 2 ≤ θ.karatsuba) (hr : 0 < θ.rows) {toom3 : Way}
-    (h3 : Gives (2 ^ w) 3 toom3) (fuel : Nat) : MultipliesUpTo (2 ^ w) (multiply w θ toom3 fuel) fuel := by
+/-- **`multiply` is the product,** whatever the limits are but for Karatsuba's, which is 10 limbs or more, given ways that are: Toom-3, Toom-4 and Toom-6,
+and Toom-4/2, Toom-3/2, Toom-4/3, Toom-5/3, Toom-6/3 and Toom-5/4 for unlike lengths. -/
+theorem multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 ≤ θ.karatsuba) (hr : 0 < θ.rows)
+    {toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 : Way} (h3 : Gives (2 ^ w) 3 toom3) (h4 : Gives (2 ^ w) 4 toom4)
+    (h6 : Gives (2 ^ w) 6 toom6) (h42 : Gives42 (2 ^ w) toom42) (h32 : Gives32 (2 ^ w) toom32) (h43 : Gives43 (2 ^ w) toom43)
+    (h53 : Gives53 (2 ^ w) toom53) (h63 : Gives63 (2 ^ w) toom63) (h54 : Gives54 (2 ^ w) toom54) (fuel : Nat) :
+    MultipliesUpTo (2 ^ w) (multiply w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 fuel) fuel := by
   have hβ : 4 ≤ 2 ^ w := by
     have := Nat.pow_le_pow_right (show 0 < 2 by decide) hw; simpa using this
   have h1 : 1 < 2 ^ w := by omega
@@ -532,24 +606,55 @@ theorem multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 2 ≤ θ.kar
     · obtain ⟨v, l, L⟩ := schoolFrom_right hr h0 ha (Limbs.zeros h0 a.length) hb (by simp)
       exact ⟨by rw [v, value_zeros, Nat.add_zero], l, L⟩
     rename_i _ big
+    -- the ways' own products are shorter than the longer number: `multiply` itself, with less fuel
+    have less {n : Nat} (h : n ≤ fuel) :
+        MultipliesUpTo (2 ^ w) (multiply w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 fuel) n :=
+      fun s x y e xL yL yl xl => ih s x y e xL yL yl (by omega)
     split
-    · rename_i c
-      exact byPieces_right h1 (fun s x y e xL yL yl xl => ih s x y e xL yL yl (by omega)) ha hb (by omega) (by omega)
-    rename_i c
+    · exact h54 _ a b (less (by omega)) ha hb (by omega) (by omega) (by omega)
+    rename_i not54
     split
-    · exact karatsuba_right hβ (fun s x y e xL yL yl xl => ih s x y e xL yL yl (by omega)) hs ha hb hl (by omega)
-    · rename_i c'
-      exact h3 _ same a b (fun s x y e xL yL yl xl => ih s x y e xL yL yl (by omega)) hs ha hb hl (by omega)
+    · rename_i alike
+      split
+      · exact karatsuba_right hβ (less (by omega)) hs ha hb hl (by omega)
+      split
+      · exact h3 _ same a b (less (by omega)) hs ha hb hl (by omega)
+      split
+      · exact h4 _ same a b (less (by omega)) hs ha hb hl (by omega)
+      · exact h6 _ same a b (less (by omega)) hs ha hb hl (by omega)
+    rename_i unlike
+    split
+    · rename_i half
+      split
+      · exact h63 _ a b (less (by omega)) ha hb (by omega) (by omega) (by omega)
+      split
+      · exact h42 _ a b (less (by omega)) ha hb (by omega) (by omega) (by omega)
+      · exact byPieces_right h1 (less (by omega)) ha hb (by omega) (by omega)
+    rename_i more
+    split
+    · exact h53 _ a b (less (by omega)) ha hb (by omega) (by omega) (by omega)
+    split
+    · rename_i thirds
+      split
+      · exact h32 _ a b (less (by omega)) ha hb (by omega) (by omega) (by omega)
+      · exact karatsuba_right hβ (less (by omega)) hs ha hb hl (by omega)
+    · split
+      · exact h43 _ a b (less (by omega)) ha hb (by omega) (by omega) (by omega)
+      · exact karatsuba_right hβ (less (by omega)) hs ha hb hl (by omega)
 
-/-- **`mul_mag` is the product,** with `multiply` for the longer numbers, given a transform and a way in three pieces that are. -/
-theorem mulMag_multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 2 ≤ θ.karatsuba) (hr : 0 < θ.rows) {toom3 : Way}
-    (h3 : Gives (2 ^ w) 3 toom3) {takes : List Nat → List Nat → Bool} {transform : List Nat → List Nat → List Nat}
+/-- **`mul_mag` is the product,** with `multiply` for the longer numbers, given a transform and Toom and Cook's ways that are. -/
+theorem mulMag_multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 ≤ θ.karatsuba) (hr : 0 < θ.rows)
+    {toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 : Way} (h3 : Gives (2 ^ w) 3 toom3) (h4 : Gives (2 ^ w) 4 toom4)
+    (h6 : Gives (2 ^ w) 6 toom6) (h42 : Gives42 (2 ^ w) toom42) (h32 : Gives32 (2 ^ w) toom32) (h43 : Gives43 (2 ^ w) toom43)
+    (h53 : Gives53 (2 ^ w) toom53) (h63 : Gives63 (2 ^ w) toom63) (h54 : Gives54 (2 ^ w) toom54)
+    {takes : List Nat → List Nat → Bool}
+    {transform : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ w) a → Limbs (2 ^ w) b → value (2 ^ w) (transform a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (transform a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ w) xs) (hy : Limbs (2 ^ w) ys) :
-    let m := mulMag w θ takes transform (fun s a b => multiply w θ toom3 a.length s a b) same xs ys
+    let m := mulMag w θ takes transform (fun s a b => multiply w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 a.length s a b) same xs ys
     value (2 ^ w) m = value (2 ^ w) xs * value (2 ^ w) ys ∧ Limbs (2 ^ w) m ∧ Normal m :=
   mulMag_right (by omega) hr ht (fun s a b e ha hb bl => by
-    obtain ⟨v, _, l⟩ := multiply_right hw hk hr h3 a.length s a b e ha hb bl (Nat.le_refl _)
+    obtain ⟨v, _, l⟩ := multiply_right hw hk hr h3 h4 h6 h42 h32 h43 h53 h63 h54 a.length s a b e ha hb bl (Nat.le_refl _)
     exact ⟨v, l⟩) hs hx hy
 
 end BigNumbers

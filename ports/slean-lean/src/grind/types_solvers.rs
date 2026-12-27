@@ -639,15 +639,8 @@ pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error
     Ok(action.into_obj())
 }
 
-/// `Solvers.activeIds`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.activeIds", io, boxed)]
-pub fn entry_solvers_active_ids(
-    config: lean_types::init::grind::config::Config,
-) -> Result<LArray<Nat>, lean_types::init::system::io_error::Error> {
-    solvers_active_ids(&config)
-}
-
 /// `Solvers.activeIds config`: the ids of the solver extensions that `config` enables.
+#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.activeIds", io, lends = [0], boxed)]
 pub fn solvers_active_ids(
     config: &lean_types::init::grind::config::Config,
 ) -> Result<LArray<Nat>, lean_types::init::system::io_error::Error> {

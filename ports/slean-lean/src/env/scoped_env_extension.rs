@@ -463,20 +463,10 @@ pub fn add_core(
     }
 }
 
-/// `ScopedEnvExtension.getState ext env asyncMode genRecorded`: the top state.
-#[lean_obj::lean_export("Lean.ScopedEnvExtension.getState", erased = [0, 1, 2], boxed, red_arg(x3 borrowed, x4 borrowed, x5, x6 borrowed, x7), red_arg_boxed)]
-pub fn get_state(
-    inst: &Inhabited<Obj>,
-    ext: &Ext,
-    env: LeanEnvironment,
-    mode: &AsyncMode,
-    gen_recorded: bool,
-) -> Obj {
-    state_ref(inst, ext, &env, mode, gen_recorded)
-}
 /// `ScopedEnvExtension.getState` on a borrowed environment, the default stack built only on the
 /// original's panic paths (see `environment::persistent_state_ref`).
-pub(crate) fn state_ref(
+#[lean_obj::lean_export("Lean.ScopedEnvExtension.getState", erased = [0, 1, 2], lends = [5], boxed, red_arg(x3 borrowed, x4 borrowed, x5, x6 borrowed, x7), red_arg_boxed)]
+pub fn state_ref(
     inst: &Inhabited<Obj>,
     ext: &Ext,
     env: &LeanEnvironment,

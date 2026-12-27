@@ -228,7 +228,7 @@ pub fn collect_recorded_code_quality(
             if lint_only(args) {
                 if let Some(l) = LOption::<Name>::cast_ref(field(e, 0)).get() {
                     let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(linter_opts);
-                    if !slean_lean::elab::linter::entries::is_linter_enabled_by_options(l, lo) {
+                    if !slean_lean::elab::linter::init::is_linter_enabled_by_options(l, lo) {
                         continue;
                     }
                 }
@@ -567,7 +567,7 @@ pub fn run_text_linters(
                 let es: Vec<Obj> = es
                     .into_iter()
                     .filter(|e| {
-                        slean_lean::elab::linter::entries::is_linter_enabled_by_options(
+                        slean_lean::elab::linter::init::is_linter_enabled_by_options(
                             Name::cast_ref(field(e, 0)),
                             lo,
                         )
@@ -689,9 +689,9 @@ pub fn run_deferred_checks(
     let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(linter_opts);
     let selected = if lint_only(args) {
         let name = Name::cast_ref(field(deferred_option().as_obj(), 0)).clone();
-        slean_lean::elab::linter::entries::is_linter_enabled_by_options(&name, lo)
+        slean_lean::elab::linter::init::is_linter_enabled_by_options(&name, lo)
     } else {
-        slean_lean::elab::linter::entries::get_linter_value(deferred_option(), lo)
+        slean_lean::elab::linter::init::get_linter_value(deferred_option(), lo)
     };
     if !selected {
         let outcome = if mode(args) == RECORD_EXCEPTIONS {
@@ -731,13 +731,11 @@ pub fn run_deferred_checks(
             let opts = lean_types::lean::data::options::Options::cast_ref(field(&a[0], 6)).clone();
             let lo = run_action(
                 m,
-                slean_lean::elab::linter::init::generic_entries::to_linter_options(
-                    monad, menv, opts,
-                ),
+                slean_lean::elab::linter::init::to_linter_options_generic(&monad, &menv, opts),
             )?;
             let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(&lo);
             Ok(Obj::boxed(usize::from(
-                slean_lean::elab::linter::entries::get_linter_value(deferred_option(), lo),
+                slean_lean::elab::linter::init::get_linter_value(deferred_option(), lo),
             )))
         });
         let failures = slean_lean::doc::elab::doc_string::builtin::postponed::run(
@@ -1163,9 +1161,9 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                 .clone();
             run_action(
                 cm,
-                slean_lean::elab::linter::init::generic_entries::to_linter_options(
-                    monad,
-                    menv,
+                slean_lean::elab::linter::init::to_linter_options_generic(
+                    &monad,
+                    &menv,
                     overrides.get().clone(),
                 ),
             )

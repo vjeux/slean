@@ -2,6 +2,7 @@
 //! Apache 2.0): `cleanPreDef` and `addPreDefAttributes`, shared by well-founded recursion and
 //! partial fixpoints, and `addPreDefsFromUnary`.
 
+use crate::data::panic;
 use crate::elab::options::name_of;
 use lean_obj::{LArray, LeanLazy};
 use lean_types::init::prelude::Name;
@@ -123,21 +124,9 @@ pub fn add_pre_defs_from_unary(
             .with_modifiers(modifiers.with_attrs(LArray::from_vec(attrs)));
         let decl_names =
             lean_types::List::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
-        let first_name = match pre_defs.get(0) {
-            Some(p) => p.decl_name().clone(),
-            None => {
-                let d = crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
-                    .get()
-                    .clone();
-                let none = lean_types::init::prelude::Inhabited::mk(d);
-                ::lean_obj::retype::<_, PreDefinition>(slean_init::core_data::init::prelude::panic(
-                    ::lean_obj::retype_ref(&none),
-                    lean_obj::LString::new("index out of bounds"),
-                ))
-                .decl_name()
-                .clone()
-            }
-        };
+        let default = &crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT;
+        let first = panic::elem(pre_defs.as_slice(), 0, || default.get().clone());
+        let first_name = first.decl_name().clone();
         let allow = name_of(&["allowUnsafeReducibility"]);
         crate::elab::port_util::with_options_t(
             m,

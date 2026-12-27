@@ -7,22 +7,17 @@ use lean_obj::{LArray, LString, Obj, Shared, Value as _};
 use lean_types::init::system::io_error::Error as IoError;
 
 /// `IO.mkRef #[]`: a fresh reference holding an empty array.
-fn mk_empty_array_ref() -> Result<Obj, IoError> {
-    Ok(
-        lean_obj::monad::LeanRef::<Obj>::alloc(LArray::<Obj>::new().into_obj())
-            .as_obj()
-            .clone(),
-    )
-}
-
-/// `builtin_initialize lintersRef : IO.Ref (Array Linter) ← IO.mkRef #[]`: its `initFn`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.574477298._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_linters_ref() -> Result<Obj, IoError> {
-    mk_empty_array_ref()
+pub fn mk_empty_array_ref() -> Result<Obj, IoError> {
+    Ok(
+        lean_obj::monad::LeanRef::<Obj>::alloc(LArray::<Obj>::new().into_obj())
+            .as_obj()
+            .clone(),
+    )
 }
 
 /// `builtin_initialize moduleLintersRef : IO.Ref (Array ModuleLinter) ← IO.mkRef #[]`: its

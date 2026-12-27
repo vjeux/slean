@@ -45,6 +45,7 @@ fn is_fvar_of(e: &Expr, id: &FVarId) -> bool {
 }
 
 /// `Filter.eval filter e`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Filter.eval", lends = [0], boxed, red_arg(x0, x1, x2 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn filter_eval(g: &mut GoalM<'_>, filter: &Filter, e: Expr) -> Res<bool> {
     match filter.view() {
         FilterView::True => Ok(true),
@@ -59,12 +60,6 @@ pub fn filter_eval(g: &mut GoalM<'_>, filter: &Filter, e: Expr) -> Res<bool> {
             Ok(r.unbox() == Some(1))
         }
     }
-}
-
-/// `Filter.eval`'s C entry signature (`filter` owned).
-#[lean_obj::lean_export("Lean.Meta.Grind.Filter.eval", boxed, red_arg(x0, x1, x2 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_filter_eval(g: &mut GoalM<'_>, filter: Filter, e: Expr) -> Res<bool> {
-    filter_eval(g, &filter, e)
 }
 
 /// `Filter.eval.go e filter`'s C entry signature (the `where` helper, `e` captured first).

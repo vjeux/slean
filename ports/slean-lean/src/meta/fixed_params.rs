@@ -520,7 +520,7 @@ pub fn get_param_rev_deps(
                 _ => unreachable!("a telescope's variables are free variables"),
             };
             for j in i + 1..xs.len() {
-                let ty = crate::meta::infer_type::exports::infer_type_imp(
+                let ty = crate::meta::infer_type::infer_type_imp(
                     m,
                     xs.get(j).cloned().expect("in range"),
                 )?;
@@ -702,7 +702,7 @@ fn instantiate_forall_go(
                     );
                 }
                 let inner = instantiate_forall_go(m, rest, body, xs)?;
-                crate::meta::binding::exports::mk_forall_fvars(
+                crate::meta::binding::mk_forall_fvars(
                     m,
                     &ys,
                     inner,
@@ -780,7 +780,7 @@ fn instantiate_lambda_go(
                     );
                 }
                 let inner = instantiate_lambda_go(m, rest, body, xs)?;
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     m,
                     &ys,
                     inner,
@@ -861,7 +861,7 @@ fn is_def_eq_reducible_no_pi(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Result<bool
         .config()
         .clone()
         .with_proof_irrelevance(false);
-    let key = crate::meta::basic_state::exports::config_to_key(&config);
+    let key = crate::meta::basic_state::config_to_key(&config);
     let ctx = ctx.with_keyed_config(ConfigWithKey::mk(config, key));
     m.with_ctx(&ctx, |m| {
         // `withReducible` (a new context unless already reducible)
@@ -869,15 +869,13 @@ fn is_def_eq_reducible_no_pi(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Result<bool
         let ctx2 = if ctx.keyed_config().config().transparency() == TransparencyMode::Reducible {
             ctx
         } else {
-            let kc = crate::meta::basic_state::exports::config_with_key_set_transparency(
+            let kc = crate::meta::basic_state::config_with_key_set_transparency(
                 TransparencyMode::Reducible,
-                ctx.keyed_config().clone(),
+                &ctx.keyed_config(),
             );
             ctx.with_keyed_config(kc)
         };
-        m.with_ctx(&ctx2, |m| {
-            crate::meta::meta_basic::exports::is_expr_def_eq(m, a, b)
-        })
+        m.with_ctx(&ctx2, |m| crate::meta::meta_basic::is_expr_def_eq(m, a, b))
     })
 }
 
@@ -902,9 +900,7 @@ fn msg_text(s: &str) -> lean_types::lean::message::MessageData {
 /// `toMessageData n` for a natural number: its decimal text.
 fn msg_nat(n: usize) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(
-        &n.to_string(),
-    )))
+    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(&n.to_string())))
 }
 
 fn msg_cat(
@@ -1085,7 +1081,7 @@ pub fn get_fixed_params_info(
         );
         msg_cat(vec![
             msg_text("getFixedParams:"),
-            crate::data::vocab::message::message_of_format(f),
+            crate::data::vocab::message::of_format(f),
         ])
     })?;
     Ok(info)
@@ -1232,7 +1228,7 @@ fn forall_telescope_impl_go<R>(
     };
     match p.get().cloned() {
         None => {
-            let ty = crate::meta::whnf::exports::whnf_imp(m, ty)?;
+            let ty = crate::meta::whnf::whnf_imp(m, ty)?;
             if !crate::data::vocab::expr::is_forall(&ty) {
                 return fail(m, 329, 6, "assertion violation: type.isForall\n      ");
             }

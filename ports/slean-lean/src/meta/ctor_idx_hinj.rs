@@ -76,7 +76,7 @@ fn repeat_intro_subst_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<()> {
     loop {
         let ty = m.get_mvar_decl(&mvar_id)?.r#type().clone();
         if !ty.is_forall() {
-            crate::meta::meta_tactic::refl::exports::refl(m, mvar_id, true)?;
+            crate::meta::meta_tactic::refl::refl(m, &mvar_id, true)?;
             return Ok(());
         }
         let r = crate::meta::meta_tactic::intro::exports::intro1(m, mvar_id)?;
@@ -105,8 +105,7 @@ pub fn mk_hinjective_theorem_q(
         .rev()
         .fold(List::nil(), |l, u| List::cons(u, l));
     let ind_name = cval.name().clone();
-    let ctor_idx_name =
-        crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(ind_name.clone());
+    let ctor_idx_name = crate::meta_match::constructions::ctor_idx_name(&ind_name);
     let n = usize_of(ind.num_params()) + usize_of(ind.num_indices());
     let ty = cval.r#type().clone();
     let thm_type =

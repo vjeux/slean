@@ -73,12 +73,12 @@ pub(crate) fn get_fvar_from_user_name(m: &mut DoElabM<'_>, n: Name) -> R<Expr> {
 
 /// `getLocalDeclFromUserName n` (lifted from `MetaM`).
 pub(crate) fn get_local_decl_from_user_name(m: &mut DoElabM<'_>, n: Name) -> R<LocalDecl> {
-    crate::meta::basic_misc::exports::get_local_decl_from_user_name(dm::meta(m), n)
+    crate::meta::basic_misc::get_local_decl_from_user_name(dm::meta(m), &n)
 }
 
 /// `inferType e` (lifted from `MetaM`).
 pub(crate) fn infer_type(m: &mut DoElabM<'_>, e: Expr) -> R<Expr> {
-    crate::meta::infer_type::exports::infer_type_imp(dm::meta(m), e)
+    crate::meta::infer_type::infer_type_imp(dm::meta(m), e)
 }
 
 /// `isDefEq a b` (lifted from `MetaM`).
@@ -120,7 +120,7 @@ pub(crate) fn ensure_has_type(m: &mut DoElabM<'_>, expected: Expr, e: Expr) -> R
 /// `mkLambdaFVars xs e` with its defaults (`usedOnly := false`, `usedLetOnly := true`,
 /// `etaReduce := false`, `generalizeNondepLet := true`, `binderInfoForMVars := .implicit`).
 pub(crate) fn mk_lambda_fvars(m: &mut DoElabM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         dm::meta(m),
         xs,
         e,
@@ -557,8 +557,8 @@ pub fn get_reassigned_mut_vars(
     let inner =
         HashMap::<Name, lean_types::init::prelude::PUnit>::from_obj(mut_vars.as_obj().clone());
     for child in child_ctxs.iter() {
-        let new_defs = crate::data::vocab::local_context::find_from_user_names_entry(
-            child.clone(),
+        let new_defs = crate::data::vocab::local_context::find_from_user_names(
+            &child,
             ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(inner.clone())),
             &start,
         );
@@ -581,11 +581,8 @@ pub fn add_reaching_defs_as_non_dep(
 ) -> R<LocalContext> {
     use crate::data::vocab::local_context::index;
     let root_n = crate::data::vocab::local_context::num_indices(root_ctx.clone());
-    let tunnel_decls = crate::data::vocab::local_context::find_from_user_names_entry(
-        child_ctx,
-        tunneled_vars,
-        &root_n,
-    );
+    let tunnel_decls =
+        crate::data::vocab::local_context::find_from_user_names(&child_ctx, tunneled_vars, &root_n);
     // We must also tunnel any variables that the tunneled vars depend on; hence the closure.
     let mut st = crate::meta::imports::collect_fvars_state_default();
     for d in tunnel_decls.iter() {
@@ -595,10 +592,7 @@ pub fn add_reaching_defs_as_non_dep(
     let fvars = st.fvar_ids().clone();
     let mut fvar_decls = Vec::with_capacity(fvars.len());
     for f in fvars.iter() {
-        fvar_decls.push(crate::meta::meta_basic::exports::fvar_id_get_decl(
-            m,
-            f.clone(),
-        )?);
+        fvar_decls.push(crate::meta::meta_basic::fvar_id_get_decl(m, &f)?);
     }
     // `insertionSort (·.index > ·.index)`, `takeWhile (·.index >= rootCtx.numIndices)`, `reverse`.
     slean_base::sort::insertion_sort(&mut fvar_decls, |a, b| {
@@ -680,9 +674,9 @@ pub(crate) fn with_lctx_keeping_mut_var_defs_r<T>(
 pub fn mk_monadic_result_type_mismatch_error(cont_type: Expr, element_type: Expr) -> MessageData {
     msg(vec![
         text("Type mismatch. The `do` element has monadic result type"),
-        crate::data::vocab::message_format::indent_expr_port(element_type),
+        crate::data::vocab::message_format::indent_expr(&element_type),
         text("\nbut the rest of the `do` block has monadic result type"),
-        crate::data::vocab::message_format::indent_expr_port(cont_type),
+        crate::data::vocab::message_format::indent_expr(&cont_type),
     ])
 }
 
@@ -709,7 +703,7 @@ pub fn do_elem_cont_ensure_has_type_at(
     let kind = dec.kind();
     let k = do_fn(dec, 0, |m, dec, _| {
         let ty = dec.result_type().clone();
-        let s = crate::meta::sorry::exports::mk_sorry(dm::meta(m), ty.clone(), true)?;
+        let s = crate::meta::sorry::mk_sorry(dm::meta(m), ty.clone(), true)?;
         let inner = dec.k().clone();
         // `mapLetDecl … (nondep := true) (kind := .implDetail)`
         Ok(map_let_decl(
@@ -938,7 +932,7 @@ pub(crate) fn with_erased_proj_r(
             text("the carried binding of erased variable `"),
             crate::data::vocab::message::message_of_name(get_id(&x)),
             text("` has type"),
-            crate::data::vocab::message_format::indent_expr_port(carried_ty),
+            crate::data::vocab::message_format::indent_expr(&carried_ty),
             text("\ninstead of an `Erased` type"),
         ]);
         return throw_error(m, msg);
@@ -1001,8 +995,8 @@ pub(crate) fn with_erased_projs_r(
 /// `mkErasedMkApp e`: `Erased.mk e`.
 #[lean_obj::lean_export("Lean.Elab.Do.mkErasedMkApp", boxed)]
 pub fn mk_erased_mk_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> R<Expr> {
-    let t = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
-    let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
+    let t = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
+    let u = crate::meta::infer_type::get_level(m, &t)?;
     Ok(crate::data::vocab::expr::mk_app2(
         crate::data::vocab::expr::mk_const(name_of(&["Erased", "mk"]), List::from_vec(vec![u])),
         t,
@@ -1013,10 +1007,10 @@ pub fn mk_erased_mk_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> R<Expr
 /// `MutVar.stateType mv`: the type of `mv`'s slot in runtime state.
 #[lean_obj::lean_export("Lean.Elab.Do.MutVar.stateType", boxed)]
 pub fn mut_var_state_type(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> R<Expr> {
-    let d = crate::meta::basic_misc::exports::get_local_decl_from_user_name(m, mut_var_get_id(mv))?;
+    let d = crate::meta::basic_misc::get_local_decl_from_user_name(m, &mut_var_get_id(mv))?;
     let t = decl_type(&d);
     if mv.erased() {
-        let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
+        let u = crate::meta::infer_type::get_level(m, &t)?;
         Ok(crate::data::vocab::expr::mk_app(
             crate::data::vocab::expr::mk_const(ERASED.get().clone(), List::from_vec(vec![u])),
             t,
@@ -1029,7 +1023,7 @@ pub fn mut_var_state_type(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> 
 /// `MutVar.stateValue mv`: the current value of `mv` as packed into runtime state.
 #[lean_obj::lean_export("Lean.Elab.Do.MutVar.stateValue", boxed)]
 pub fn mut_var_state_value(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> R<Expr> {
-    let d = crate::meta::basic_misc::exports::get_local_decl_from_user_name(m, mut_var_get_id(mv))?;
+    let d = crate::meta::basic_misc::get_local_decl_from_user_name(m, &mut_var_get_id(mv))?;
     let v = decl_to_expr(&d);
     if mv.erased() {
         mk_erased_mk_app(m, v)
@@ -1382,12 +1376,11 @@ pub(crate) fn with_duplicable_cont_r<H: lean_obj::closure::Held + Clone>(
         m_gamma.clone(),
     )?;
     let join_ty = mk_arrow(m, nondup_dec.result_type().clone(), arrows)?;
-    let join_rhs_mvar =
-        crate::tactic::meta::tactic::util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-            dm::meta(m),
-            join_ty.clone(),
-            Name::anonymous(),
-        )?;
+    let join_rhs_mvar = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
+        dm::meta(m),
+        join_ty.clone(),
+        Name::anonymous(),
+    )?;
     dm::with_let_decl(
         m,
         join_name.clone(),
@@ -1464,7 +1457,7 @@ pub(crate) fn with_duplicable_cont_r<H: lean_obj::closure::Held + Clone>(
                 return dm::mvar_with_context(m, &mvar_id, |m| {
                     let msg = msg(vec![
                         text("Bug in a `do` elaborator. Failed to assign join point RHS"),
-                        crate::data::vocab::message_format::indent_expr_port(join_rhs.clone()),
+                        crate::data::vocab::message_format::indent_expr(&join_rhs),
                         text("\nto metavariable\n"),
                         MessageData::of_goal(mvar_id.clone()),
                     ]);
@@ -1744,7 +1737,7 @@ pub fn extract_monad_info(
             m,
             msg(vec![
                 text("invalid `do` notation, expected type is not a monad application"),
-                crate::data::vocab::message_format::indent_expr_port(expected_type),
+                crate::data::vocab::message_format::indent_expr(&expected_type),
                 text(
                     "\nYou can use the `do` notation in pure code by writing `Id.run do` instead of `do`, where `Id` is the identity monad.",
                 ),
@@ -1772,7 +1765,7 @@ pub fn extract_monad_info_extract_q(
         if r.get().is_some() {
             return Ok(r);
         }
-        let type_new = crate::meta::whnf::exports::whnf_core(m.inner_mut(), ty.clone())?;
+        let type_new = crate::meta::whnf::whnf_core(m.inner_mut(), ty.clone())?;
         if !slean_leanobj::expr_eq::expr_eqv(&type_new, &ty) {
             ty = type_new;
             continue;
@@ -2705,9 +2698,7 @@ pub fn inst_to_string_code_liveness_lam_0(l: u8) -> lean_obj::Obj {
 pub fn inst_to_message_data_code_liveness_lam_0(l: u8) -> lean_obj::Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let s = code_liveness_str(code_liveness_of(l));
-    lean_obj::Value::into_obj(crate::data::vocab::message::message_of_format(
-        Format::text(s),
-    ))
+    lean_obj::Value::into_obj(crate::data::vocab::message::of_format(Format::text(s)))
 }
 
 lean_obj::import! {
@@ -2820,7 +2811,7 @@ pub fn do_ops_default_is_pure_app_q(e: &Obj) -> Obj {
     let r = if crate::data::vocab::expr::is_app_of_arity(e, N_PURE_PURE.get(), Nat::small(4)) {
         let n =
             crate::data::vocab::expr_odb::app_spine_entries::get_app_num_args_aux(e, Nat::small(0));
-        LOption::some(crate::data::vocab::expr_odb::more_entries::get_arg_bang(
+        LOption::some(crate::data::vocab::expr_odb::get_arg_bang(
             e,
             &Nat::small(3),
             &n,
@@ -2852,8 +2843,8 @@ pub fn do_ops_default_split_monad_app_q(m: &mut TermM<'_>, ty: Obj) -> Result<Ob
     if !crate::meta::infer_type::exports::is_type(term_meta(m), result_type.clone())? {
         return Ok(LOption::<Obj>::none().into_obj());
     }
-    let u = crate::meta::dec_level::exports::get_dec_level(term_meta(m), result_type.clone())?;
-    let v = crate::meta::dec_level::exports::get_dec_level(term_meta(m), ty)?;
+    let u = crate::meta::dec_level::get_dec_level(term_meta(m), &result_type)?;
+    let v = crate::meta::dec_level::get_dec_level(term_meta(m), &ty)?;
     let info = mk_monad_info(
         mm,
         crate::data::vocab::level::normalize(&u),

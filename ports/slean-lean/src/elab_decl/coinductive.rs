@@ -84,7 +84,7 @@ fn rewrite_config_default() -> lean_types::init::meta::defs::Config {
 )]
 pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: MVarId, eq: Expr, symm: bool) -> R<MVarId> {
     use lean_types::lean::meta::tactic::rewrite::RewriteResultApi;
-    let ty = crate::tactic::meta::tactic::util::exports::get_type(m, goal.clone())?;
+    let ty = crate::meta::tactic_util::get_type(m, &goal)?;
     let r = crate::tactic::meta::tactic::rewrite::exports::rewrite(
         m,
         goal.clone(),
@@ -93,9 +93,9 @@ pub fn rewrite_goal_using_eq(m: &mut MetaM<'_>, goal: MVarId, eq: Expr, symm: bo
         symm,
         rewrite_config_default(),
     )?;
-    crate::tactic::meta::tactic::replace::exports::replace_target_eq(
+    crate::meta::meta_tactic::replace::replace_target_eq(
         m,
-        goal,
+        &goal,
         r.e_new().clone(),
         r.eq_proof().clone(),
     )
@@ -181,7 +181,7 @@ fn app_n(f: Expr, xs: &[Expr]) -> Expr {
 /// `mkLambdaFVars xs e` (defaults: no `usedOnly`, `usedLetOnly`, no eta, generalized nondependent
 /// lets, implicit binders for metavariables).
 fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
@@ -195,7 +195,7 @@ fn lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
 
 /// `mkForallFVars xs e` (the same defaults).
 fn forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
@@ -234,7 +234,7 @@ fn instantiate(m: &mut MetaM<'_>, e: Expr) -> Expr {
 
 /// `inferType e`.
 fn infer_type(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-    crate::meta::infer_type::exports::infer_type_imp(m, e)
+    crate::meta::infer_type::infer_type_imp(m, e)
 }
 
 /// `xs[a:b]` (clamped as `Array.extract` does).
@@ -664,7 +664,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let (fvars, subgoal) = (p.fst().clone(), p.snd().clone());
         let sub_ctx = {
             use lean_types::lean::metavar_context::MetavarDeclApi;
-            let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, subgoal.clone())?;
+            let decl = crate::meta::meta_basic::mvar_id_get_decl(m, &subgoal)?;
             m.ctx()
                 .clone()
                 .with_lctx(decl.lctx().clone())
@@ -886,7 +886,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
                 ),
                 level_params.clone(),
             );
-            let functor = crate::meta::whnf::exports::unfold_definition(m, functor)?;
+            let functor = crate::meta::whnf::unfold_definition(m, &functor)?;
             let mut xs = params.clone();
             xs.extend(consts.iter().map(|c| app_n(c.clone(), &params)));
             let functor = app_n(functor, &xs);

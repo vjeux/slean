@@ -280,6 +280,8 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     }
     let size = new_thms_size(g);
     let generation = crate::grind::goal_types::get_generation(g, e)?;
+    use crate::grind::internalize_thms::activate_theorem_again;
+    let mut last = crate::sym::sym_m::Repaired::default();
     let mut found: Vec<List<Expr>> = Vec::new();
     let sym_prios = crate::grind::grind_m::get_symbol_priorities(grind(g))?;
     let min_prio = Nat::small(1000);
@@ -294,7 +296,7 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     )?;
     for thm in thms.iter() {
         if is_new_pat(&found, thm) {
-            crate::grind::internalize_thms::activate_theorem(g, thm.clone(), generation.clone())?;
+            activate_theorem_again(g, thm.clone(), generation.clone(), &mut last)?;
             found.push(thm.patterns().clone());
         }
     }
@@ -306,7 +308,7 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
             mk_ematch_theorem_with_kind_prime_q(meta(g), &origin, &proof, kind, &sym_prios)?
             && is_new_pat(&found, &thm)
         {
-            crate::grind::internalize_thms::activate_theorem(g, thm.clone(), generation.clone())?;
+            activate_theorem_again(g, thm.clone(), generation.clone(), &mut last)?;
             found.push(thm.patterns().clone());
         }
     }
@@ -319,7 +321,7 @@ fn add_local_ematch_theorems(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
             &sym_prios,
         )?
     {
-        crate::grind::internalize_thms::activate_theorem(g, thm, generation.clone())?;
+        activate_theorem_again(g, thm, generation.clone(), &mut last)?;
     }
     if new_thms_size(g) == size {
         report_issue(
@@ -458,7 +460,7 @@ pub fn propagate_exists_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         ExprView::Const { us, .. } => us.clone(),
         _ => List::nil(),
     };
-    let not_p = mk_not(crate::data::vocab::expr2::head_beta(Expr::app(
+    let not_p = mk_not(crate::data::vocab::expr2::head_beta(&Expr::app(
         p.clone(),
         Expr::bvar(Nat::small(0)),
     )));

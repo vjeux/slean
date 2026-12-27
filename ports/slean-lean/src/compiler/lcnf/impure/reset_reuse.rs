@@ -265,11 +265,7 @@ fn d_go(
 ) -> Res<(Code, bool)> {
     match c.view() {
         CodeView::Cases { cases } => {
-            if crate::compiler::lcnf::live_vars::entries::code_is_fvar_live_in(
-                m,
-                c.clone(),
-                x.clone(),
-            )? {
+            if crate::compiler::lcnf::live_vars::code_is_fvar_live_in(m, &c, &x)? {
                 let alts = map_alts_code(m, cases.view().alts, |m, code| d(m, ctx, x, info, code))?;
                 Ok((code_update_alts(c, alts), true))
             } else {
@@ -304,11 +300,7 @@ fn d_go(
             }
         }
         CodeView::Return { .. } | CodeView::Jmp { .. } | CodeView::Unreach { .. } => {
-            let live = crate::compiler::lcnf::live_vars::entries::code_is_fvar_live_in(
-                m,
-                c.clone(),
-                x.clone(),
-            )?;
+            let live = crate::compiler::lcnf::live_vars::code_is_fvar_live_in(m, &c, &x)?;
             Ok((c.clone(), live))
         }
         _ => {

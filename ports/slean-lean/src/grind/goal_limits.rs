@@ -53,7 +53,7 @@ pub fn check_max_ematch_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
 }
 
 fn lctx_size(m: &mut MetaM<'_>, goal: &Goal) -> Res<Nat> {
-    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, goal.mvar_id().clone())?;
+    let decl = crate::meta::meta_basic::mvar_id_get_decl(m, &goal.mvar_id())?;
     Ok(slean_rt::containers::PersistentArrayExt::size(decl.lctx().decls()).clone())
 }
 
@@ -76,7 +76,7 @@ pub fn update_last_tag(g: &mut GoalM<'_>) -> Res<()> {
         return Ok(());
     }
     let goal = crate::grind::handles::get_goal(g);
-    let tag = crate::meta::tactic_util::exports::get_tag(meta(g), goal.mvar_id().clone())?;
+    let tag = crate::meta::tactic_util::get_tag(meta(g), &goal.mvar_id())?;
     let last = crate::grind::handles::grind(g)
         .inner_mut()
         .state()

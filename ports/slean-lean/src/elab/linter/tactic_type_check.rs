@@ -56,6 +56,10 @@ pub fn init_fn_linter_tactic_check_instances()
 }
 
 /// `tacticCheckInstances : Linter` (private): `run` is [`run`].
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances",
+    module = "Lean.Linter.TacticTypeCheck"
+)]
 pub fn tactic_check_instances() -> Linter {
     use lean_types::lean::elab::command::LinterApi as _;
     let run = Closure::from_monadic_fn::<lean_types::monad::CommandFamily>(1, |m, mut args| {
@@ -87,7 +91,7 @@ fn lift_io<T>(m: &CommandM<'_>, r: Result<T, IoError>) -> R<T> {
     r.map_err(|e| {
         let msg = {
             use lean_types::init::data::format::basic::{Format, FormatApi};
-            crate::data::vocab::message::message_of_format(Format::text(
+            crate::data::vocab::message::of_format(Format::text(
                 slean_init::system::init::system::io_error::to_string(e),
             ))
         };
@@ -220,7 +224,7 @@ fn check_goal(m: &mut MetaM<'_>, kind: &str, g: &MVarId) -> R<Option<MessageData
                     "initial" => s("consider rephrasing the goal or marking"),
                     _ => s("consider using propositional rewriting or marking"),
                 };
-                let line = crate::data::vocab::message::message_of_format(
+                let line = crate::data::vocab::message::of_format(
                     <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line(),
                 );
                 let joined = crate::data::vocab::message::message_join_sep(List::from_vec(candidates), line);
@@ -366,13 +370,4 @@ fn log_lint(
 }
 
 /// Port entries of `Lean.Linter.TacticTypeCheck`.
-pub mod entries {
-    /// `tacticCheckInstances` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances",
-        module = "Lean.Linter.TacticTypeCheck"
-    )]
-    pub fn tactic_check_instances() -> lean_types::lean::elab::command::Linter {
-        super::tactic_check_instances()
-    }
-}
+pub mod entries {}

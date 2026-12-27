@@ -6,7 +6,7 @@
 //! frontend (slean-sym) is called directly. Safe code over lean-types handles; C entries from
 //! the generated exports (`ports.txt`).
 
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -71,10 +71,6 @@ fn core<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut CoreM<'b> {
     t.inner_mut().inner_mut().inner_mut()
 }
 
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
-}
-
 /// `ensureBvDecide`: an error unless `Std.Tactic.BVDecide` is imported.
 pub fn ensure_bv_decide(c: &mut CoreM<'_>) -> TacticResult<()> {
     use crate::core::rt::core_m::CoreOps;
@@ -124,7 +120,7 @@ pub fn bv_check_mk_context(
     types: lean_types::Option<LArray<Name>>,
 ) -> TacticResult<TacticContext> {
     let lrat_path = slean_init::system::init::system::file_path::join(get_src_dir(m)?, lrat_path);
-    crate::sym::bv_decide::tactic_context::entry_tactic_context_new(m, lrat_path, cfg, types)
+    crate::sym::bv_decide::tactic_context::tactic_context_new(m, lrat_path, cfg, types)
 }
 
 /// `BVCheck.bvCheck g hypotheses ctx epr`: the reflected goal closed by the LRAT certificate the
@@ -162,9 +158,7 @@ pub fn eval_bv_check(
     warn: Obj,
 ) -> TacticResult<()> {
     use lean_obj::monad::Layer;
-    let pctx = crate::sym::bv_decide::normalize::basic::entry_tactic_context_pre_process_context(
-        ctx.clone(),
-    );
+    let pctx = crate::sym::bv_decide::normalize::basic::tactic_context_pre_process_context(&ctx);
     let (r, _s) = Layer::run(
         &pctx,
         crate::sym::bv_decide::normalize::basic::initial_state(target),
@@ -186,7 +180,7 @@ pub fn eval_bv_check(
                 Ok(())
             } else {
                 let goal = p.with_state(|s| {
-                    crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(s.target())
+                    crate::sym::bv_decide::normalize::basic::target_mvar_id(s.target())
                 });
                 let hyps = p.with_state(|s| s.hypotheses().clone());
                 let epr = p.with_state(|s| s.epr_bv_problem().clone());
@@ -272,7 +266,7 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let types =
         crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
     with_temp_file(t, move |t, _handle, lrat_file| {
-        let ctx = crate::sym::bv_decide::tactic_context::entry_tactic_context_new(
+        let ctx = crate::sym::bv_decide::tactic_context::tactic_context_new(
             t.inner_mut(),
             lrat_file,
             cfg,
@@ -286,10 +280,10 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 vec![g.into_obj(), ctx.into_obj()],
                 0,
                 |gm, caps, _| {
-                    crate::sym::bv_decide::main::entry_bv_decide(
+                    crate::sym::bv_decide::main::bv_decide(
                         gm,
                         Target::mvar_id_target(MVarId::from_obj(caps[0].take())),
-                        TacticContext::from_obj(caps[1].take()),
+                        &TacticContext::from_obj(caps[1].take()),
                     )
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
@@ -335,7 +329,7 @@ pub fn eval_epr(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     ensure_bv_decide(core(t))?;
     let cfg = crate::sym::bv_decide::attr::elab_epr_config(t, cfg_stx, default_epr_config(), true)?;
     with_temp_file(t, move |t, _handle, lrat_file| {
-        let ctx = crate::sym::bv_decide::tactic_context::entry_tactic_context_new(
+        let ctx = crate::sym::bv_decide::tactic_context::tactic_context_new(
             t.inner_mut(),
             lrat_file,
             cfg.to_bv_decide_config().clone(),
@@ -408,7 +402,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             lean_types::Option::none(),
         )?);
     let state = res.snd().clone();
-    let goal = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(state.target());
+    let goal = crate::sym::bv_decide::normalize::basic::target_mvar_id(state.target());
     if crate::tactic::meta::tactic::util::is_assigned(meta(t), &goal) {
         crate::tactic::elab::tactic::basic::replace_main_goal(t, &List::nil())
     } else {
@@ -858,9 +852,9 @@ pub fn eval_bv_trace(
     use lean_types::lean::elab::tactic::bv_decide::{TraceResult, TraceResultApi};
     let cfg = ctx.config().clone();
     let ctx2 = ctx.clone().with_config(cfg.clone().with_trim_proofs(false));
-    let goal = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(&target);
+    let goal = crate::sym::bv_decide::normalize::basic::target_mvar_id(&target);
     let trace_res = grind_with_mvar_context(g, &goal, |g| {
-        crate::sym::bv_decide::main::entry_bv_decide(g, target, ctx2)
+        crate::sym::bv_decide::main::bv_decide(g, target, &ctx2)
     })?;
 
     {
@@ -1149,7 +1143,7 @@ fn bv_trace_run(
             let m = g.inner_mut().inner_mut().inner_mut();
             let mut haves: Vec<Syntax> = Vec::with_capacity(lemmas.len());
             for lemma in lemmas.iter() {
-                let lemma_stx = crate::pp::delab_basic::entries7::delab_at_meta(
+                let lemma_stx = crate::pp::delab_basic::delab_meta(
                     m,
                     lemma.hyp().r#type().clone(),
                     <lean_types::lean_std::data::tree_map::basic::TreeMap<

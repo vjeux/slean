@@ -227,8 +227,7 @@ fn goal_state(
             let mut out = vec![];
             for g in LArray::<Obj>::cast_ref(&caps[1]).iter() {
                 out.push(
-                    slean_lean::meta::pp_goal::exports::pp_goal(m, &MVarId::from_obj(g.clone()))?
-                        .into_obj(),
+                    slean_lean::meta::pp_goal::pp_goal(m, &MVarId::from_obj(g.clone()))?.into_obj(),
                 );
             }
             Ok(LArray::<Obj>::from_vec(out).into_obj())
@@ -347,11 +346,8 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                     .clone(),
                 vec![mvar_id.clone().into_obj()],
                 |m, caps| {
-                    slean_lean::meta::pp_goal::exports::pp_goal(
-                        m,
-                        &MVarId::from_obj(caps[0].clone()),
-                    )
-                    .map(Value::into_obj)
+                    slean_lean::meta::pp_goal::pp_goal(m, &MVarId::from_obj(caps[0].clone()))
+                        .map(Value::into_obj)
                 },
             )
             .map_err(super::io_uncaught)?;

@@ -42,7 +42,10 @@ fn with_goal<R>(
 
 /// `Epr.addNonempty g`: a `Nonempty` instance registered for each type parameter that has an
 /// element in the local context (useful for skolemization).
-fn add_nonempty(s: &mut SymM<'_>, g: &MVarId) -> Res<()> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.addNonempty", lends = [0], boxed
+)]
+pub fn add_nonempty(s: &mut SymM<'_>, g: &MVarId) -> Res<()> {
     with_goal(s, g, |s| {
         use crate::data::vocab::local_context as lc;
         use lean_types::lean::meta::basic::ContextApi;
@@ -207,14 +210,22 @@ fn simp_with(
 
 /// `Epr.prenexWithExists hyp cfg`: minscoping, then the existentials, then the universals pulled
 /// out.
-fn prenex_with_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithExists",
+    boxed
+)]
+pub fn prenex_with_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
     let hyp = simp_with(s, hyp, minscope_pap(), cfg)?;
     let hyp = simp_with(s, hyp, pull_exists_pap(), cfg)?;
     simp_with(s, hyp, pull_forall_pap(), cfg)
 }
 
 /// `Epr.prenexWithoutExists hyp cfg`: the universals pulled out.
-fn prenex_without_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithoutExists",
+    boxed
+)]
+pub fn prenex_without_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
     simp_with(s, hyp, pull_forall_pap(), cfg)
 }
 
@@ -311,6 +322,7 @@ fn mentions_exists(e: &Expr) -> bool {
 
 /// `epr g cfg`: the goal's hypotheses prepared (`Nonempty` instances, NNF, conjunctions split,
 /// prenexed and skolemized) and closed by `bv_decide`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.epr", boxed)]
 pub fn epr(m: &mut MetaM<'_>, g: MVarId, cfg: TacticContext) -> Res<()> {
     use crate::meta::basic::MetaOps;
     let gc = g.clone();
@@ -354,22 +366,7 @@ fn epr_body(m: &mut MetaM<'_>, g: MVarId, cfg: TacticContext) -> Res<()> {
     })
 }
 
-/// `Meta.Tactic.epr g cfg`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.epr", boxed)]
-pub fn entry_epr(m: &mut MetaM<'_>, g: MVarId, cfg: TacticContext) -> Res<()> {
-    epr(m, g, cfg)
-}
-
 // ----- C entries of the private helpers (v4.37's argument forms)
-
-/// `addNonempty g`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.addNonempty",
-    boxed
-)]
-pub fn entry_add_nonempty(s: &mut SymM<'_>, g: MVarId) -> Res<()> {
-    add_nonempty(s, &g)
-}
 
 /// `nnf hyps cfg`.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.nnf", boxed)]
@@ -406,24 +403,6 @@ pub fn entry_flatten_one(
     let mut out: Vec<Hyp> = acc.iter().cloned().collect();
     out.extend(and_flatten(s, worklist.iter().cloned().collect())?);
     Ok(LArray::from_vec(out))
-}
-
-/// `prenexWithExists hyp cfg`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithExists",
-    boxed
-)]
-pub fn entry_prenex_with_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
-    prenex_with_exists(s, hyp, cfg)
-}
-
-/// `prenexWithoutExists hyp cfg`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithoutExists",
-    boxed
-)]
-pub fn entry_prenex_without_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
-    prenex_without_exists(s, hyp, cfg)
 }
 
 /// `skolemize g hyp`.

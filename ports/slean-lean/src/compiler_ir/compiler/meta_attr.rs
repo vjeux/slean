@@ -85,12 +85,12 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
         None => false,
     };
     imported || {
-        let s = crate::env::env_extension::simple_get_state(
+        let s = crate::env::env_extension::simple_state_ref(
             name_set_inhabited(),
             ext_obj,
-            env,
+            &env,
             &async_mode_of(ext_obj),
-            Name::anonymous(),
+            &Name::anonymous(),
         );
         TreeSet::<Name>::cast_ref(&s).contains(quick_cmp, infer_for)
     }

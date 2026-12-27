@@ -372,11 +372,9 @@ fn modify_ext_state(
 ) {
     use lean_obj::Value as _;
     use lean_types::lean::meta::tactic::grind::extension::{Entry, ExtensionState};
-    // The extension may apply `f` on another thread: the captured value is shared.
-    let v = lean_obj::Shared::new(v);
-    let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
+    let f = lean_obj::closure::Closure::over(v, 1, move |v, mut args| {
         let s = ExtensionState::from_obj(args.pop().expect("one argument"));
-        with(s, v.get().clone()).into_obj()
+        with(s, v).into_obj()
     });
     let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
         Entry,
@@ -893,10 +891,10 @@ pub fn norm_sym_ext_state(env: lean_types::lean::environment::LeanEnvironment) -
     let async_mode = ext.ext().to_env_extension().async_mode().clone();
     let initial: NormSymTheorems = lean_types::derive::Inhabited::default_value();
     let inst = lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(initial.into_obj());
-    NormSymTheorems::from_obj(crate::env::scoped_env_extension::get_state(
+    NormSymTheorems::from_obj(crate::env::scoped_env_extension::state_ref(
         &inst,
         &ext,
-        env,
+        &env,
         &async_mode,
         false,
     ))
@@ -1051,10 +1049,7 @@ pub fn add_norm_sym_decl_to_unfold(
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> Res<()> {
     let env = crate::core::rt::core_m::CoreOps::env(m.inner_mut()).clone();
-    if (crate::env::reducibility_attrs::get_reducibility_status_core_ex(env, decl_name.clone())
-        as u8)
-        == 0
-    {
+    if (crate::env::reducibility_attrs::get_reducibility_status_core(&env, &decl_name) as u8) == 0 {
         return Ok(());
     }
     let norm_sym_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_SYM_EXT

@@ -88,6 +88,7 @@ pub fn get_goal_stack_depth(g: &mut GoalM<'_>) -> Res<Nat> {
 
 /// `getGoalAtDepth depth`: the goal of the enclosing case split at `depth`, or the current goal
 /// if `depth` is its split depth.
+#[lean_obj::lean_export("Lean.Meta.Grind.getGoalAtDepth", lends = [0], boxed)]
 pub fn get_goal_at_depth(g: &mut GoalM<'_>, depth: &Nat) -> Res<Goal> {
     let goal = get_goal(g);
     let stack = goal.to_goal_state().goal_stack().clone();
@@ -146,6 +147,7 @@ fn modify_hoisted_decls(
 
 /// `findHoistedDecl? depth key`: the free variable registered for `key` in the goal of the
 /// enclosing case split at `depth`, if any.
+#[lean_obj::lean_export("Lean.Meta.Grind.findHoistedDecl?", lends = [0], boxed)]
 pub fn find_hoisted_decl_q(g: &mut GoalM<'_>, depth: &Nat, key: &HoistKey) -> Res<LOption<FVarId>> {
     let goal = get_goal_at_depth(g, depth)?;
     let decls = hoisted_decls_of(g, &goal, depth)?;
@@ -265,6 +267,7 @@ pub fn reserve_hoisted_decl(
 
 /// `setHoistedDeclValue depth idx value`: the value of the postponed declaration at index `idx` of
 /// `HoistedDecls.decls` in the goal of the enclosing case split at `depth`.
+#[lean_obj::lean_export("Lean.Meta.Grind.setHoistedDeclValue", lends = [0], boxed)]
 pub fn set_hoisted_decl_value(g: &mut GoalM<'_>, depth: &Nat, idx: &Nat, value: Expr) -> Res<()> {
     let goal = get_goal_at_depth(g, depth)?;
     let i = index_of(idx);
@@ -385,6 +388,7 @@ impl ProofInfoState {
 /// `sorry` or an assignable metavariable, following assignments without instantiating them.
 /// Summaries of assigned metavariables without unassigned ones are cached in
 /// `State.proofInfos`, valid while the assignment is the same expression.
+#[lean_obj::lean_export("Lean.Meta.Grind.getProofInfo", lends = [0], boxed)]
 pub fn get_proof_info(m: &mut GrindM<'_>, e: &Expr) -> Res<ProofInfo> {
     let mut st = ProofInfoState {
         fvars: FVarIdSet::empty(),
@@ -535,6 +539,7 @@ names! {
 /// used declarations), in the order `decls.front.reverse ++ decls.decls`. The body is an
 /// application of a delayed-assigned metavariable whose pending metavariable is assigned `e`, so
 /// `e` is not instantiated here.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkHoistedDecls", lends = [0], boxed)]
 pub fn mk_hoisted_decls(m: &mut GrindM<'_>, decls: &HoistedDecls, e: Expr, ty: Expr) -> Res<Expr> {
     let mut all: Vec<HoistedDecl> = decls.front().iter().cloned().collect();
     all.reverse();
@@ -695,47 +700,3 @@ pub fn register_initial_fvar_anchors(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 // C entry signatures of the exports whose arguments the IR takes owned.
-
-/// `getGoalAtDepth`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.getGoalAtDepth", boxed)]
-pub fn entry_get_goal_at_depth(g: &mut GoalM<'_>, depth: Nat) -> Res<Goal> {
-    get_goal_at_depth(g, &depth)
-}
-
-/// `findHoistedDecl?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.findHoistedDecl?", boxed)]
-pub fn entry_find_hoisted_decl_q(
-    g: &mut GoalM<'_>,
-    depth: Nat,
-    key: &HoistKey,
-) -> Res<LOption<FVarId>> {
-    find_hoisted_decl_q(g, &depth, key)
-}
-
-/// `setHoistedDeclValue`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.setHoistedDeclValue", boxed)]
-pub fn entry_set_hoisted_decl_value(
-    g: &mut GoalM<'_>,
-    depth: Nat,
-    idx: &Nat,
-    value: Expr,
-) -> Res<()> {
-    set_hoisted_decl_value(g, &depth, idx, value)
-}
-
-/// `getProofInfo`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.getProofInfo", boxed)]
-pub fn entry_get_proof_info(m: &mut GrindM<'_>, e: Expr) -> Res<ProofInfo> {
-    get_proof_info(m, &e)
-}
-
-/// `mkHoistedDecls`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkHoistedDecls", boxed)]
-pub fn entry_mk_hoisted_decls(
-    m: &mut GrindM<'_>,
-    decls: HoistedDecls,
-    e: Expr,
-    ty: Expr,
-) -> Res<Expr> {
-    mk_hoisted_decls(m, &decls, e, ty)
-}

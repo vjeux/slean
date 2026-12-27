@@ -40,6 +40,7 @@ fn with_new_mctx_depth<R>(d: &mut DSimpM<'_>, x: impl FnOnce(&mut DSimpM<'_>) ->
 }
 
 /// `rewriteWith thm e`: `e` rewritten by the `rfl` theorem `thm` when its pattern matches.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.rewriteWith", lends = [0, 1], boxed)]
 pub fn rewrite_with(d: &mut DSimpM<'_>, thm: &Theorem, e: &Expr) -> Res<DResult> {
     with_new_mctx_depth(d, |d| {
         let mvar_counter_saved = meta(d).mctx().mvar_counter().clone();
@@ -162,16 +163,11 @@ fn erase(
     lean_types::lean::meta::discr_tree::types::DiscrTree::from_obj(t.clone().into_obj())
 }
 
-/// `rewriteWith thm e` (the compiled signature's argument forms).
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.rewriteWith", boxed)]
-pub fn entry_rewrite_with(d: &mut DSimpM<'_>, thm: Theorem, e: Expr) -> Res<DResult> {
-    rewrite_with(d, &thm, &e)
-}
-
 // ----- `Decls`: the `rfl`-theorems and definitions a `Sym.dsimp` call is given.
 
 /// `Decls.addEntry decls entry`: a theorem added to the theorems, a declaration to those to
 /// unfold.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.addEntry", lends = [1])]
 pub fn decls_add_entry(
     decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
     entry: &lean_types::lean::meta::sym::d_simp::rewrite::Entry,
@@ -243,6 +239,7 @@ pub fn decls_mk_entries(
 }
 
 /// `decls.add declName`: `Decls.mkEntries declName` added in order (`Decls.addEntry`).
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.add", lends = [1], boxed)]
 pub fn decls_add(
     m: &mut lean_types::monad::MetaM<'_>,
     decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
@@ -253,6 +250,7 @@ pub fn decls_add(
 }
 
 /// `Decls.ofNames declNames`: the declarations added in order to the empty `Decls`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.ofNames", boxed)]
 pub fn decls_of_names(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_names: &LArray<lean_types::init::prelude::Name>,
@@ -274,6 +272,7 @@ pub fn decls_of_names(
 }
 
 /// `decls.toDSimproc e`: the definitions of `decls` unfolded, then its theorems rewriting.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.toDSimproc", boxed)]
 pub fn decls_to_dsimproc(
     d: &mut DSimpM<'_>,
     decls: &lean_types::lean::meta::sym::d_simp::rewrite::Decls,
@@ -294,15 +293,6 @@ pub fn decls_to_dsimproc(
     crate::sym::d_simp::dsimproc::and_then_with(d, p, |d, e| rewrite(d, decls.thms(), e), e)
 }
 
-/// `Decls.addEntry decls entry`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.addEntry")]
-pub fn entry_decls_add_entry(
-    decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
-    entry: lean_types::lean::meta::sym::d_simp::rewrite::Entry,
-) -> lean_types::lean::meta::sym::d_simp::rewrite::Decls {
-    decls_add_entry(decls, &entry)
-}
-
 /// `Decls.mkEntries declName`.
 #[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.mkEntries", boxed)]
 pub fn entry_decls_mk_entries(
@@ -310,35 +300,6 @@ pub fn entry_decls_mk_entries(
     decl_name: lean_types::init::prelude::Name,
 ) -> Res<LArray<lean_types::lean::meta::sym::d_simp::rewrite::Entry>> {
     decls_mk_entries(m, &decl_name).map(LArray::from_vec)
-}
-
-/// `decls.add declName`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.add", boxed)]
-pub fn entry_decls_add(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
-    decl_name: lean_types::init::prelude::Name,
-) -> Res<lean_types::lean::meta::sym::d_simp::rewrite::Decls> {
-    decls_add(m, decls, &decl_name)
-}
-
-/// `Decls.ofNames declNames`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.ofNames", boxed)]
-pub fn entry_decls_of_names(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decl_names: &LArray<lean_types::init::prelude::Name>,
-) -> Res<lean_types::lean::meta::sym::d_simp::rewrite::Decls> {
-    decls_of_names(m, decl_names)
-}
-
-/// `decls.toDSimproc e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.toDSimproc", boxed)]
-pub fn entry_decls_to_dsimproc(
-    d: &mut DSimpM<'_>,
-    decls: &lean_types::lean::meta::sym::d_simp::rewrite::Decls,
-    e: Expr,
-) -> Res<DResult> {
-    decls_to_dsimproc(d, decls, e)
 }
 
 /// `Decls.Entry`'s derived `Inhabited` (`.thm default`), whose functions lean-types leaves out:

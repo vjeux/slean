@@ -104,6 +104,9 @@ pub fn entry_with_new_locals(m: &mut PrecheckM<'_>, ls: &LArray<Name>, x: Obj) -
 
 /// `precheck.hasQuotedIdent stx` (private): an identifier occurs in `stx`, outside
 /// antiquotations and hygiene information.
+#[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheck.hasQuotedIdent", lends = [0], boxed
+    )]
 pub fn has_quoted_ident(stx: &Syntax) -> bool {
     if let SyntaxView::Ident { .. } = stx.view() {
         return true;
@@ -144,6 +147,7 @@ fn run_hook(m: &mut PrecheckM<'_>, p: &Obj, stx: &Syntax) -> R<bool> {
 /// `precheck stx`: an unbound identifier of the quotation `stx` reported now (deprecated syntax
 /// kinds reported by `checkDeprecatedQuotedSyntax`), by the first `[quot_precheck]` hook of its
 /// kind, else by its macro expansion.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.precheck", lends = [0], boxed)]
 pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
     {
         crate::elab::deprecated_syntax::check_deprecated_quoted_syntax(
@@ -189,6 +193,7 @@ pub fn precheck(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
 
 /// `runPrecheck stx`: `precheck stx` from no quotation locals, when `quotPrecheck` and `hygiene`
 /// are on.
+#[lean_obj::lean_export("Lean.Elab.Term.Quotation.runPrecheck", lends = [0], boxed)]
 pub fn run_precheck(m: &mut TermM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::quotation::precheck::{Context, ContextApi};
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
@@ -222,6 +227,10 @@ pub fn is_section_variable(m: &TermM<'_>, e: &Expr) -> bool {
 /// `isQuotLocal quotLCtx n` (private): whether `n` is a variable bound in the quotation, possibly
 /// followed by field projections (the macro scopes belong to the variable, as in
 /// `resolveGlobalName`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isQuotLocal",
+    boxed
+)]
 pub fn is_quot_local(
     quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
     n: Name,
@@ -232,6 +241,10 @@ pub fn is_quot_local(
 
 /// `isQuotLocal.loop quotLCtx view n`: `n` or one of its string prefixes, with `view`'s macro
 /// scopes, is in `quotLCtx`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isQuotLocal.loop",
+    boxed
+)]
 pub fn is_quot_local_loop(
     quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
     view: &lean_types::init::prelude::MacroScopesView,
@@ -523,47 +536,9 @@ pub fn elab_prechecked_quot(
 pub mod entries {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.precheck", boxed)]
-    pub fn precheck(m: &mut PrecheckM<'_>, stx: Syntax) -> R<()> {
-        super::precheck(m, &stx)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.precheck.hasQuotedIdent",
-        boxed
-    )]
-    pub fn has_quoted_ident(stx: Syntax) -> bool {
-        super::has_quoted_ident(&stx)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.runPrecheck", boxed)]
-    pub fn run_precheck(m: &mut TermM<'_>, stx: Syntax) -> R<()> {
-        super::run_precheck(m, &stx)
-    }
     #[lean_obj::lean_export("_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isSectionVariable", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn is_section_variable(m: &mut TermM<'_>, e: &Expr) -> R<bool> {
         Ok(super::is_section_variable(m, e))
-    }
-    /// `isQuotLocal quotLCtx n` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isQuotLocal",
-        boxed
-    )]
-    pub fn is_quot_local(
-        quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
-        n: Name,
-    ) -> bool {
-        super::is_quot_local(quot_l_ctx, n)
-    }
-    /// `isQuotLocal.loop quotLCtx view n` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isQuotLocal.loop",
-        boxed
-    )]
-    pub fn is_quot_local_loop(
-        quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
-        view: &lean_types::init::prelude::MacroScopesView,
-        n: Name,
-    ) -> bool {
-        super::is_quot_local_loop(quot_l_ctx, view, n)
     }
     #[lean_obj::builtin_quot_precheck(
         "ident",

@@ -5,14 +5,23 @@ import BigNumbers.Signs
 import BigNumbers.Products
 import BigNumbers.Karatsuba
 import BigNumbers.OneLength
+import BigNumbers.Toom
 import BigNumbers.ByOne
+import BigNumbers.Folded
 import BigNumbers.ByTwo
 import BigNumbers.Division
 import BigNumbers.LongDivision
 import BigNumbers.Quotients
 import BigNumbers.Exact
+import BigNumbers.Fermat
+import BigNumbers.Transform
+import BigNumbers.Schonhage
+import BigNumbers.Whole
+import BigNumbers.Inverse
+import BigNumbers.Halves
 import BigNumbers.Gcd
 import BigNumbers.Lehmer
+import BigNumbers.HalfGcd
 import BigNumbers.Powers
 import BigNumbers.Decimal
 import BigNumbers.Root
@@ -35,11 +44,17 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `Signs`: the runtime's natural numbers and integers.
 * `Products`: products by hand, and squares.
 * `Karatsuba`: Karatsuba's product, a longer number by pieces, and which way a product takes.
+* `Toom`: Toom and Cook's products in three and in four pieces, and their squares.
+* `Fermat`, `Transform`, `Schonhage`: Schönhage and Strassen's transform, from the numbers modulo `β^n + 1` to the product.
+* `Whole`: every product, with all of these ways one in the other.
+* `Halves`: the lower half of a product, by rows and by Mulders' way.
+* `Inverse`: very long divisions, by the divisor's inverse; and with it every quotient and remainder that the code finds.
 * `ByOne`: quotients and remainders by one limb.
 * `ByTwo`: by two limbs, and which way is taken.
 * `Division`, `LongDivision`, `Quotients`: by more limbs, one after the other, by halves, and from the highest limbs alone.
 * `Exact`: quotients of multiples, from the lowest limb up.
 * `Lehmer`: Lehmer's steps of the greatest common divisor.
+* `HalfGcd`: its half-gcds, for long numbers.
 * `Gcd`: the greatest common divisor's twos.
 * `Powers`: powers, and division by a power of two.
 * `Decimal`: printing and reading.
@@ -70,11 +85,16 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.intNeg_right
 #print axioms BigNumbers.intMul_right
 #print axioms BigNumbers.intCmp_right
+#print axioms BigNumbers.intCmpByLength_right
 #print axioms BigNumbers.div2by1_right
 #print axioms BigNumbers.reciprocalOfPairs_right
 #print axioms BigNumbers.div3by1_right
 #print axioms BigNumbers.byLimb_right
 #print axioms BigNumbers.byLimb_digits
+#print axioms BigNumbers.leftOf_right
+#print axioms BigNumbers.folded_right
+#print axioms BigNumbers.remLimb_right
+#print axioms BigNumbers.byLimb_rest
 #print axioms BigNumbers.reciprocal3by2_right
 #print axioms BigNumbers.div3by2_right
 #print axioms BigNumbers.byTwo_right
@@ -96,6 +116,34 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.belowByLimb_right
 #print axioms BigNumbers.exactMag_right
 #print axioms BigNumbers.int_exact_right
+#print axioms BigNumbers.settle_right
+#print axioms BigNumbers.negateF_right
+#print axioms BigNumbers.addF_right
+#print axioms BigNumbers.subF_right
+#print axioms BigNumbers.shiftF_right
+#print axioms BigNumbers.fold_sum
+#print axioms BigNumbers.fold_difference
+#print axioms BigNumbers.twist_right
+#print axioms BigNumbers.transforms_convolve
+#print axioms BigNumbers.negacyclic_product
+#print axioms BigNumbers.forwardF_right
+#print axioms BigNumbers.backwardF_right
+#print axioms BigNumbers.fftF_right
+#print axioms BigNumbers.fermatF_right
+#print axioms BigNumbers.wrappedF_right
+#print axioms BigNumbers.productF_right
+#print axioms BigNumbers.shapeF_shapes
+#print axioms BigNumbers.piecesF_right
+#print axioms BigNumbers.product_right
+#print axioms BigNumbers.everyProduct_right
+#print axioms BigNumbers.putRight_right
+#print axioms BigNumbers.invert_right
+#print axioms BigNumbers.block_right
+#print axioms BigNumbers.byInverse_right
+#print axioms BigNumbers.quotientByInverse_right
+#print axioms BigNumbers.divisions_right
+#print axioms BigNumbers.byRows_right
+#print axioms BigNumbers.mulLow_right
 #print axioms BigNumbers.gcdMag_right
 #print axioms BigNumbers.quotient_below
 #print axioms BigNumbers.gcdByLimb_right
@@ -162,7 +210,11 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.schoolFrom_right
 #print axioms BigNumbers.squareHand_right
 #print axioms BigNumbers.mulMag_right
-#print axioms BigNumbers.linComb_right
+#print axioms BigNumbers.signedStep_right
+#print axioms BigNumbers.signedLoop_right
+#print axioms BigNumbers.bothLoop_eq
+#print axioms BigNumbers.applyInto_right
+#print axioms BigNumbers.start_det
 #print axioms BigNumbers.lehmerStep_right
 #print axioms BigNumbers.gcdBy_right
 #print axioms BigNumbers.gcdMag_lehmer
@@ -176,3 +228,47 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.mulMag_multiply_right
 #print axioms BigNumbers.squareRows_right
 #print axioms BigNumbers.ofOneLength_right
+#print axioms BigNumbers.combined_right
+#print axioms BigNumbers.exact_right
+#print axioms BigNumbers.sign_right
+#print axioms BigNumbers.exec_right
+#print axioms BigNumbers.toom3Steps_right
+#print axioms BigNumbers.toom4Steps_right
+#print axioms BigNumbers.values3_right
+#print axioms BigNumbers.values4_right
+#print axioms BigNumbers.toom3_right
+#print axioms BigNumbers.toom4_right
+#print axioms BigNumbers.toom6Steps_right
+#print axioms BigNumbers.horner_right
+#print axioms BigNumbers.evenOdd_right
+#print axioms BigNumbers.values6_right
+#print axioms BigNumbers.toom6Products_right
+#print axioms BigNumbers.recompose6_right
+#print axioms BigNumbers.toom6_right
+#print axioms BigNumbers.toom32Steps_right
+#print axioms BigNumbers.toom32Products_right
+#print axioms BigNumbers.recompose32_right
+#print axioms BigNumbers.toom32_right
+#print axioms BigNumbers.evenOddOf_right
+#print axioms BigNumbers.toom43Steps_right
+#print axioms BigNumbers.toom43Products_right
+#print axioms BigNumbers.recompose43_right
+#print axioms BigNumbers.toom43_right
+#print axioms BigNumbers.toom53Products_right
+#print axioms BigNumbers.toom53_right
+#print axioms BigNumbers.toom8Steps_right
+#print axioms BigNumbers.recompose8_right
+#print axioms BigNumbers.toom63Products_right
+#print axioms BigNumbers.toom63_right
+#print axioms BigNumbers.toom54Products_right
+#print axioms BigNumbers.toom54_right
+#print axioms BigNumbers.mulMag_toom_right
+#print axioms BigNumbers.timesLimb_right
+#print axioms BigNumbers.halves2_right
+#print axioms BigNumbers.toom42Products_right
+#print axioms BigNumbers.toom42_right
+#print axioms BigNumbers.reduceByTop_takes
+#print axioms BigNumbers.halfGcd_right
+#print axioms BigNumbers.halfGcds_right
+#print axioms BigNumbers.sumOf_right
+#print axioms BigNumbers.gcdMag_proved

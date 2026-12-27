@@ -146,6 +146,7 @@ fn keep<C: ArenaCtx>(
     let answer = chk.answer(m, info.clone(), Effects::default(), 0, Unkeyed::All);
     let key = FactKey::typing(chk, f);
     chk.facts.keep_fun_info(key, n as u32, answer, metas);
+    chk.kept_by_meta(m);
 }
 
 /// The constant `f` when `checkFunInfoCache` has `realizeValue` compute its information: one
@@ -183,7 +184,6 @@ fn fun_info_params<C: ArenaCtx>(
     n: usize,
     full: bool,
 ) -> R<FunInfo> {
-    chk.ctx.called(crate::beats::FUN_INFO_AUX);
     let mut ty = crate::infer::infer_type(chk, f)?;
     if full {
         // Meta's `forallBoundedTelescope fnType n`, its names and local instances' `isClass?`.
@@ -240,6 +240,8 @@ fn fun_info_under<C: ArenaCtx>(
         chk.st
             .mk_name_str(slean_term::NameId::ANONYMOUS, "Decidable")
     });
+    chk.ctx
+        .called(crate::beats::FUN_INFO_AUX + crate::beats::FUN_INFO_PARAM * params.len() as u64);
     let mut infos: Vec<FullParamInfo> = Vec::with_capacity(params.len());
     let mut ho: Vec<ExprId> = Vec::new();
     for &(dom, bi) in params {

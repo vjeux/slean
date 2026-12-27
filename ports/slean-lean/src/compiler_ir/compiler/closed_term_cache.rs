@@ -159,11 +159,7 @@ pub fn init_fn_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj
                 "key is not in the map",
             ),
         };
-        let map =
-            PersistentHashMap::<Expr, Name>::from_obj(s.map().clone()).insert(e.clone(), c.clone());
-        let const_names = s.const_names().clone().insert(quick_cmp, c);
-        let rev_exprs = List::cons(e.clone(), s.rev_exprs().clone());
-        s = ClosedTermCache::mk(map.into_obj(), const_names, rev_exprs);
+        s = with_closed_term(s, e.clone(), c);
     }
     s.into_obj()
 }
@@ -177,14 +173,18 @@ lean_obj::import! {
 /// constNames := s.constNames.insert n, revExprs := e :: s.revExprs }`.
 #[lean_obj::lean_export("Lean.cacheClosedTermName._lam_0")]
 pub fn cache_closed_term_name_lam_0(e: Obj, n: Obj, s: Obj) -> Obj {
-    let (e, n) = (Expr::from_obj(e), Name::from_obj(n));
     let s = ClosedTermCache::from_obj(s);
-    let map =
-        PersistentHashMap::<Expr, Name>::from_obj(s.map().clone()).insert(e.clone(), n.clone());
-    let const_names = s.const_names().clone().insert(quick_cmp, n);
-    let rev_exprs = List::cons(e, s.rev_exprs().clone());
-    drop(s);
-    ClosedTermCache::mk(map.into_obj(), const_names, rev_exprs).into_obj()
+    with_closed_term(s, Expr::from_obj(e), Name::from_obj(n)).into_obj()
+}
+
+/// `{ s with map := s.map.insert e n, constNames := s.constNames.insert n, revExprs := e :: s.revExprs }`.
+fn with_closed_term(s: ClosedTermCache, e: Expr, n: Name) -> ClosedTermCache {
+    s.update_map(|map| {
+        let map = PersistentHashMap::<Expr, Name>::from_obj(map);
+        map.insert(e.clone(), n.clone()).into_obj()
+    })
+    .update_const_names(|names| names.insert(quick_cmp, n))
+    .update_rev_exprs(|exprs| List::cons(e, exprs))
 }
 
 lean_obj::import! {

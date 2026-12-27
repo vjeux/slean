@@ -1087,7 +1087,7 @@ fn resolve_foreign(
                     // A reserved name not on this branch is brought into scope, as the
                     // missing-constants check does.
                     if !crate::env::environment::contains(core.env(), n.clone(), true)
-                        && crate::env::resolve_name::is_reserved_name(core.env(), n.clone())
+                        && crate::env::resolve_name::is_reserved_name(&core.env(), &n)
                     {
                         // A failure leaves the source missing, below.
                         or_miss(core, uncaught, |core| {
@@ -2748,7 +2748,7 @@ impl Probe {
             if !seen.insert(n.clone()) {
                 continue;
             }
-            if !crate::env::resolve_name::is_reserved_name(env_after.clone(), n.clone()) {
+            if !crate::env::resolve_name::is_reserved_name(&env_after, &n) {
                 log("skip-realize-unreserved", &self.decl, us);
                 return;
             }
@@ -2981,7 +2981,7 @@ fn missing_constants(
         if own.contains(n) {
             continue;
         }
-        if crate::env::resolve_name::is_reserved_name(core.env(), n.clone()) {
+        if crate::env::resolve_name::is_reserved_name(&core.env(), &n) {
             let realized = or_miss(core, uncaught, |core| {
                 crate::meta::reserved_name_action::execute_reserved_name_action(core, n.clone())
             });
@@ -3103,7 +3103,7 @@ fn added_theorems(
     added.sort_by_key(|(g, _)| *g);
     let mut out = Vec::new();
     for (_, n) in added {
-        if crate::env::resolve_name::is_reserved_name(after.clone(), n.clone()) {
+        if crate::env::resolve_name::is_reserved_name(&after, &n) {
             continue;
         }
         let info = crate::env::environment::find_q(after.clone(), n.clone(), true);
@@ -4480,11 +4480,8 @@ fn replay_thm_side(
     side: u32,
 ) {
     use crate::core::rt::CoreOps as _;
-    use lean_obj::Value as _;
     use lean_types::lean::environment::EnvExtensionApi as _;
-    use lean_types::lean::meta::tactic::aux_lemma::{
-        AuxLemmaKey, AuxLemmaKeyApi as _, AuxLemmas, AuxLemmasApi as _,
-    };
+    use lean_types::lean::meta::tactic::aux_lemma::{AuxLemmaKey, AuxLemmaKeyApi as _};
     for (bit, attr) in [
         (
             SIDE_DEFEQ,
@@ -4508,33 +4505,18 @@ fn replay_thm_side(
         let Some(ext) = aux_lemmas_ext() else {
             return;
         };
-        let captured = lean_obj::Shared::new(
-            Prod::<AuxLemmaKey, Prod<Name, List<Name>>>::new(
-                AuxLemmaKey::mk(
-                    ty.clone(),
-                    side & SIDE_AUX_LEMMA_PRIVATE != 0,
-                    side & SIDE_AUX_LEMMA_DEFEQ != 0,
-                ),
-                Prod::new(name.clone(), List::from_vec(lparams.to_vec())),
-            )
-            .into_obj(),
+        let key = AuxLemmaKey::mk(
+            ty.clone(),
+            side & SIDE_AUX_LEMMA_PRIVATE != 0,
+            side & SIDE_AUX_LEMMA_DEFEQ != 0,
         );
-        let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
-            use slean_rt::containers::PersistentHashMapExt as _;
-            let s = AuxLemmas::from_obj(args.pop().expect("one argument"));
-            let p = Prod::<AuxLemmaKey, Prod<Name, List<Name>>>::from_obj(captured.get().clone());
-            let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-                AuxLemmaKey,
-                Prod<Name, List<Name>>,
-            >::from_obj(s.lemmas().clone())
-            .insert(p.fst().clone(), p.snd().clone());
-            AuxLemmas::mk(lemmas.into_obj()).into_obj()
-        });
+        let lparams = List::from_vec(lparams.to_vec());
+        let f = crate::tactic_meta::meta::tactic::aux_lemma::adds(key, name.clone(), lparams);
         let mode = ext.async_mode().clone();
         let env = crate::env::environment::env_ext_modify_state(
             ext,
             core.env(),
-            f.into_obj(),
+            f,
             &mode,
             Name::anonymous(),
             true,

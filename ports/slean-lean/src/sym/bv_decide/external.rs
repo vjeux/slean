@@ -57,6 +57,7 @@ fn int32(v: i32) -> Boxed<u32> {
 }
 
 /// `SatOptions.ofMode mode`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode", boxed, repr(x0 = u8))]
 pub fn sat_options_of_mode(mode: SolverMode) -> SatOptions {
     let configuration = match mode {
         SolverMode::Proof => "unsat",
@@ -71,6 +72,7 @@ pub fn sat_options_of_mode(mode: SolverMode) -> SatOptions {
 }
 
 /// `SatOptions.addLrat opts binary`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addLrat", boxed)]
 pub fn sat_options_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
     let mut long: Vec<LString> = opts.long_options().iter().cloned().collect();
     long.push(LString::new("lrat"));
@@ -85,6 +87,7 @@ pub fn sat_options_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
 
 /// `SatOptions.addIncremental opts`: `ilb` (taken from bitwuzla), and `lucky` off (quadratic on
 /// incremental solves, as each check call visits all variables).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental")]
 pub fn sat_options_add_incremental(opts: SatOptions) -> SatOptions {
     let options = opts
         .options()
@@ -148,6 +151,7 @@ fn run_model_parser(bytes: &[u8]) -> Result<LArray<Prod<Boxed<bool>, Nat>>, Stri
 /// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`: the external
 /// solver's verdict on the DIMACS problem, its LRAT proof written to `proofOutput`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.satQuery", lends = [0, 1, 2], boxed, repr(x5 = u8))]
 pub fn sat_query(
     m: &mut CoreM<'_>,
     solver_path: &lean_types::init::system::file_path::FilePath,
@@ -284,24 +288,6 @@ pub fn entry_throw_sat_timeout(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
     throw_sat_timeout(m)
 }
 
-/// `SatOptions.ofMode mode`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode", boxed, repr(x0 = u8))]
-pub fn entry_of_mode(mode: SolverMode) -> SatOptions {
-    sat_options_of_mode(mode)
-}
-
-/// `SatOptions.addLrat opts binary`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addLrat", boxed)]
-pub fn entry_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
-    sat_options_add_lrat(opts, binary)
-}
-
-/// `SatOptions.addIncremental opts`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental")]
-pub fn entry_add_incremental(opts: SatOptions) -> SatOptions {
-    sat_options_add_incremental(opts)
-}
-
 /// `SatOptions.toArgs.flag opt`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flag",
@@ -340,29 +326,6 @@ pub fn entry_to_args(opts: &SatOptions) -> LArray<LString> {
 pub fn entry_configure_solver(opts: &SatOptions, solver: &Solver) -> lean_obj::Obj {
     sat_options_configure_solver(opts, solver);
     lean_obj::Obj::boxed(0)
-}
-
-/// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.satQuery", boxed, repr(x5 = u8))]
-pub fn entry_sat_query(
-    m: &mut CoreM<'_>,
-    solver_path: lean_types::init::system::file_path::FilePath,
-    problem_path: lean_types::init::system::file_path::FilePath,
-    proof_output: lean_types::init::system::file_path::FilePath,
-    timeout: &Nat,
-    binary_proofs: bool,
-    mode: SolverMode,
-) -> Res<SolverResult> {
-    sat_query(
-        m,
-        &solver_path,
-        &problem_path,
-        &proof_output,
-        timeout,
-        binary_proofs,
-        mode,
-    )
 }
 
 /// Port of `ModelParser` (`External.lean`): the SAT solver's witness, `s SATISFIABLE\n` then
@@ -652,16 +615,6 @@ lean_obj::import! {
         "l_Lean_Meta_Tactic_BVDecide_External_runInterruptible___lam__1___boxed" / 2;
 }
 
-/// `runInterruptible._lam_0 stderr`: the handle read to its end.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0",
-    world,
-    boxed
-)]
-pub fn entry_run_interruptible_lam_0(h: &lean_obj::Obj) -> lean_obj::Obj {
-    entry_run_interruptible_read(h)
-}
-
 /// `runInterruptible._lam_1 stdout`: the handle read to its end.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_1",
@@ -673,7 +626,12 @@ pub fn entry_run_interruptible_lam_1(h: &lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// A handle read to its end, as a `BaseIO (Except IO.Error String)` result.
-fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.External.runInterruptible._lam_0",
+    world,
+    boxed
+)]
+pub fn entry_run_interruptible_read(h: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::prelude::{Except, ExceptApi};
     // `(child.stdout.readToEnd).toBaseIO`: the read's outcome as an `Except`, returned as is (a
     // `BaseIO` action returns its value, no `EST.Out`; what `IO.asTask` hands `BaseIO.asTask`).
@@ -700,6 +658,7 @@ fn kill_and_wait(
 /// and waited for when `timeout` seconds pass (`.timeout`) or the cancellation token is set (an
 /// interrupt exception). Its `go`, `killAndWait`, `withTimeoutCheck` and `withInterruptCheck` are
 /// this loop.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.runInterruptible", boxed)]
 pub fn run_interruptible(
     m: &mut CoreM<'_>,
     timeout: &lean_obj::Nat,
@@ -806,20 +765,6 @@ pub fn run_interruptible(
             }
         }
     }
-}
-
-/// `runInterruptible timeout args`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.runInterruptible", boxed)]
-pub fn entry_run_interruptible(
-    m: &mut CoreM<'_>,
-    timeout: &lean_obj::Nat,
-    args: lean_types::init::system::io::SpawnArgs,
-) -> Res<
-    lean_types::lean::meta::tactic::bv_decide::external::TimedOut<
-        lean_types::init::system::io::Output,
-    >,
-> {
-    run_interruptible(m, timeout, args)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

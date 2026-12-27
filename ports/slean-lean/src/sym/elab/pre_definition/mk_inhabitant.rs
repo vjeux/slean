@@ -47,7 +47,7 @@ fn with_inhabited_instances<R>(
         }
         let x = xs[i].clone();
         let x_ty = m.infer_type(x.clone())?;
-        let u = crate::meta::infer_type::exports::get_level(m, x_ty.clone())?;
+        let u = crate::meta::infer_type::get_level(m, &x_ty)?;
         let inst_ty = Expr::app(cst(INHABITED.get(), vec![u.clone()]), x_ty.clone());
         let inst_val = Expr::app(Expr::app(cst(INHABITED_MK.get(), vec![u]), x_ty), x);
         m.with_let_decl(
@@ -99,7 +99,7 @@ fn mk_inhabitant_for_aux_q(
             )?;
             return Ok(Some(mk_lambda_fvars(m, xs, body)?));
         }
-        let ty = crate::meta::whnf::exports::whnf_core(m, ty.clone())?;
+        let ty = crate::meta::whnf::whnf_core(m, ty.clone())?;
         if matches!(ty.view(), ExprView::ForallE { .. }) {
             let (xs, insts) = (xs.to_vec(), insts.to_vec());
             return m.forall_telescope(ty, false, move |m, xs2, ty2| {

@@ -1613,6 +1613,10 @@ unsafe def commandText (s old : Command.State) : String := Id.run do
 /-- What has a hash by its address, or by those of its parts. -/
 def byAddress : List Name := [`Lean.Meta.Sym.ExprPtr, `Lean.Meta.Grind.ExprPtr, `Lean.Meta.Sym.AlphaKey, `Lean.Meta.Grind.CongrKey,
   `Lean.Meta.Grind.CongrTheoremCacheKey, `Lean.Meta.Grind.EMatchTheoremPtr, `Lean.Meta.Grind.PreInstance, `Lean.Meta.Sym.LiftLet.EnvPtr]
+/-- Whether an address says where a key of type `t` stands in a table. -/
+def goesByAddress (t : Expr) : Bool := (t.find? fun t => t.constName?.any fun n => byAddress.contains (privateToUserName n)).isSome
+/-- `n` places without anything in them, of the type `a` of a map's node's places (`PersistentHashMap.Entry`). -/
+def free (a : Expr) (n : Nat) : Array Expr := .replicate n (mkAppN (mkConst ``PersistentHashMap.Entry.null a.getAppFn.constLevels!) a.getAppArgs)
 
 elab "solvers%" : term => do
   let all := (← getEnv).constants.map₁.fold (init := #[]) fun out n c => if c.type.isAppOfArity ``Grind.SolverExtension 1 then out.push n else out
@@ -1861,8 +1865,7 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
     notShown "what is shared"
     return "what is shared"
   -- (their order comes from addresses: what's in them, in the order of its text)
-  if [``PersistentHashMap, ``PersistentHashSet, ``Std.HashMap, ``Std.HashSet].any type.getAppFn.isConstOf
-      && (type.getAppArgs[0]!.find? fun t => t.constName?.any fun n => byAddress.contains (privateToUserName n)).isSome then
+  if [``PersistentHashMap, ``PersistentHashSet, ``Std.HashMap, ``Std.HashSet].any type.getAppFn.isConstOf && goesByAddress type.getAppArgs[0]! then
     let pairs : Array (Any × Any) := match type.getAppFn.constName! with
       | ``PersistentHashMap => (unsafeCast x : PersistentHashMap Any Any).foldl (fun out a b => out.push (a, b)) #[]
       | ``PersistentHashSet => (unsafeCast x : PersistentHashSet Any).fold (fun out a => out.push (a, 0)) #[]
@@ -2467,14 +2470,18 @@ unsafe def byHand (t : Expr) (seed : UInt64) (depth : Nat := 3) (tries? : Option
     if let some vs ← listed? t then return one vs
   match head, t.getAppArgs with
   | ``List, #[a] | ``Array, #[a] =>
-    -- (a node of a persistent map has 32 places)
+    -- (a node of a persistent map has 32 places. Lean's code prints "index out of bounds" where a key comes to one that the node doesn't have; if
+    -- it's an address that says which place, that's now so and now so, and such a map's nodes have all of them)
+    let node := a.getAppFn.isConstOf ``PersistentHashMap.Entry
+    let whole := node && goesByAddress a.getAppArgs[0]!
     -- (and a search among pairs shows its steps only where there are more than a few, in no order)
-    let n := if depth == 0 then 0 else if a.getAppFn.isConstOf ``PersistentHashMap.Entry && draw 4 1 != 0 then 32 else if close && a.isAppOfArity ``Prod 2 then draw 10 2 else draw 5 2
+    let n := if depth == 0 then 0 else if whole || node && draw 4 1 != 0 then 32 else if close && a.isAppOfArity ``Prod 2 then draw 10 2 else draw 5 2
     let mut es := #[]
     for i in [:n] do
       let some e ← byHand a (mixHash seed (hash (i + 100))) (depth - 1) | break
       es := es.push e
     if draw 2 105 == 0 then es ← withTies es seed
+    if whole then es := es ++ free a (32 - es.size)
     let l ← mkListLit a es.toList
     return some (← if head == ``List then pure l else mkAppM ``List.toArray #[l])
   | ``Option, #[_] => if depth == 0 then return some (← mkAppOptM ``none #[some t.appArg!])
@@ -2906,6 +2913,9 @@ unsafe def timedNow (n : Nat) : Nat × Nat := unsafeBaseIO do return (n, ← IO.
 @[extern "calls_tossed"] opaque tossed (n : @& Nat) : Nat
 @[noinline] def tosses (n : Nat) : Nat := n + 1
 @[noinline] def tossesCode (n : Nat) : Nat := tossed n
+/-- The same, and the function says something beside its answer, which is one that Lean's code gives another time. -/
+@[noinline] def tossesAloud (n : Nat) : Nat := dbgTrace "aloud" fun _ => n + 1
+@[noinline] def tossesAloudCode (n : Nat) : Nat := tossed n
 /-- Found by its name in C, as Lake's are. -/
 @[noinline] def named (n : Nat) : Nat := n + 1
 @[noinline] def namedCode (n : Nat) : Nat := n
@@ -3099,7 +3109,7 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     let line : M String := return s!"{name} #{call} {" ".intercalate (← args.toList.mapM fun a => do return s!"({← text a})")}"
     let quiet := both.isSome && !(← read).whole
     let alone := (← read).alone
-    let mut answers := #[]
+    let mut answers : Array String := #[]
     let mut elsewhere : Array Any := #[]
     let asked := match both with
       | some (code, port) => [(":", code), ("<", if alone then code else port)]
@@ -3113,11 +3123,16 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     let mut varies := false
     let mut agreed := false
     let mut others : Array String := #[] -- what Lean's code said otherwise, 30 at most
+    -- What's compared from the third time on. Where the two gave two answers, what a call prints isn't part of one: Lean's code gives the function's answer
+    -- another time with words of its own. (Where they gave one, and only the prints differ, these are all there is to compare.)
+    let answerOf (a : String) : String := (a.splitOn "; it prints: ")[0]!
+    let mut compared : String → String := id
     let mut tries := 0
     let begun ← IO.monoMsNow
     for ((mark, f), k) in (asked ++ more).zipIdx do
       if k == 2 then
         if answers[0]? == answers[1]? then break
+        if answers[0]?.map answerOf != answers[1]?.map answerOf then compared := answerOf
         if quiet then out.putStrLn s!"> {call}\t{← line}\n: {call}\t{answers[0]!}\n< {call}\t{answers[1]!}"; out.flush
       if varies || k ≥ 8 && (!agreed && k ≥ 48 || (← IO.monoMsNow) > begun + 2000) then break
       atCall (2 * call + if k < 8 then k % 2 else 0)
@@ -3166,11 +3181,11 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
         | what => s!"{answer}⟪not shown: {"; ".intercalate what.toList}⟫"
       let answer := (answer.replace "\\" "\\\\").replace "\n" "\\n"
       if k ≥ 2 then
-        if k < 8 && k % 2 == 1 then agreed := agreed || some answer == answers[0]?
+        if k < 8 && k % 2 == 1 then agreed := agreed || some (compared answer) == answers[0]?.map compared
         else
           tries := tries + 1
-          varies := varies || some answer == answers[1]?
-          if some answer != answers[0]? && others.size < 30 && !others.contains answer then others := others.push answer
+          varies := varies || some (compared answer) == answers[1]?.map compared
+          if some (compared answer) != answers[0]?.map compared && others.size < 30 && !others.contains answer then others := others.push answer
       else
         answers := answers.push answer
         if quiet then

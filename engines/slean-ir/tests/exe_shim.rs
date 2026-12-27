@@ -145,17 +145,8 @@ fn a_shim_takes_only_the_toolchains_modules() {
     let users = lacks(&["initialize_A", "l_limit"]);
     let has = |s: &str| s != "l_List_reverse___redArg" && !users.iter().any(|u| u == s);
     let name = slean_ir::Name::from_dotted("T");
-    let compile = |undefined: &[String]| {
-        shim::compile_objects(
-            undefined,
-            "t",
-            &search,
-            &has,
-            &name,
-            &dir,
-            shim::Place::BesideAProgram,
-        )
-    };
+    let compile =
+        |undefined: &[String]| shim::compile_objects(undefined, "t", &search, &has, &name, &dir);
     let why = compile(&users).unwrap_err();
     assert!(why.contains("none of them the toolchain's"), "{why}");
     let objs = compile(&[users.clone(), lacks(&["l_List_reverse___redArg"])].concat());
@@ -206,34 +197,56 @@ fn a_shims_name_changes_with_the_ir_it_is_compiled_from() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// spec 035 FR10: the shim of a program that has it within it is one of its objects, which has the function that tells slean's library of
-/// it called as the program starts, before any other of the program's. Each link makes the same bytes.
+/// spec 035 FR10: a constant of a program's shim has its value before anything of the program runs, whichever constants of other modules of
+/// Lean's it's made of: nothing initializes a shim. Each link makes the same bytes.
 #[test]
-fn a_shim_within_a_program_says_so_as_it_starts() {
-    use cranelift_object::object::read::{Object, ObjectSection};
+fn a_shims_constants_are_data() {
+    use cranelift_object::object::read::{Object, ObjectSection, ObjectSymbol};
+    use cranelift_object::object::{RelocationTarget, SectionKind};
     let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let toolchain = slean_base::toolchain::Toolchain::at(&sysroot);
     slean_ir::abi::load_toolchain(&toolchain).expect("load libleanshared");
     let search = [sysroot.join("lib/lean")];
-    let dir = std::env::temp_dir().join(format!("slean-shim-within-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("slean-shim-data-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let make = |at: &str, lacks: &str| {
         // (no library has a closed term under its name)
         let has = |s: &str| s != lacks && !s.contains("___closed__");
         let undefined = [lacks.to_string()];
         let shim = shim::within_a_program(&undefined, "a program", &search, &has, &dir.join(at));
-        let [object] = &shim.unwrap()[..] else {
+        let [object] = &shim?[..] else {
             panic!("one object")
         };
-        (object_symbols(object), std::fs::read(object).unwrap())
+        Ok::<_, String>(std::fs::read(object).unwrap())
     };
-    let ((defined, imported), bytes) = make("one", "l_Lean_Grind_instCommRingUInt8");
-    assert!(defined.contains("l_Lean_Grind_instCommRingUInt8"));
-    assert!(imported.contains("slean_note_shim_within"), "{imported:?}");
-    let file = cranelift_object::object::File::parse(&*bytes).unwrap();
-    let starts = file.section_by_name(".preinit_array").expect("a start");
-    assert_eq!((starts.size(), starts.relocations().count()), (8, 1));
-    assert!(bytes == make("two", "l_Lean_Grind_instCommRingUInt8").1);
+    // the first has other constants of its own module in it, the second one of another module
+    for constant in [
+        "l_Lean_Grind_instCommRingUInt8",
+        "l_Lean_Elab_Tactic_VCGen_builtinLatticeOps",
+    ] {
+        let Ok(bytes) = make("one", constant) else {
+            panic!("{constant}: {:?}", make("one", constant))
+        };
+        let file = cranelift_object::object::File::parse(&*bytes).unwrap();
+        let symbol = file.symbols().find(|s| s.name() == Ok(constant));
+        let symbol = symbol.unwrap_or_else(|| panic!("{constant} isn't there"));
+        let section = file.section_by_index(symbol.section_index().unwrap());
+        let section = section.unwrap();
+        assert_eq!(section.kind(), SectionKind::Data, "{constant}");
+        let points = |r: &(u64, cranelift_object::object::Relocation)| {
+            r.0 == symbol.address() && !matches!(r.1.target(), RelocationTarget::Absolute)
+        };
+        assert_eq!(
+            section.relocations().filter(points).count(),
+            1,
+            "{constant}"
+        );
+        assert!(file.section_by_name(".preinit_array").is_none());
+        assert!(bytes == make("two", constant).unwrap(), "{constant}");
+    }
+    // (a map: slean's library has it, and nobody would compute one in a shim)
+    let why = make("map", "l_Lean_Elab_Tactic_VCGen_latticeOps").unwrap_err();
+    assert!(why.contains("has to be computed"), "{why}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

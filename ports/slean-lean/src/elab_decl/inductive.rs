@@ -22,7 +22,7 @@ use lean_types::prelude::*;
     boxed
 )]
 pub fn is_inductive_family(m: &mut TermM<'_>, num_params: Nat, ind_f_var: Expr) -> R<bool> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), ind_f_var)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), ind_f_var)?;
     let (_, xs, _) = term::forall_telescope_reducing_ctx(m.inner_mut(), ty, false, false)?;
     Ok(xs.len() > nat_usize(&num_params))
 }
@@ -150,7 +150,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
         let n_prefix = bs_prefix.len();
         let mut xs = bs_prefix;
         xs.extend(as_);
-        let r = crate::meta::binding::exports::mk_forall_fvars(
+        let r = crate::meta::binding::mk_forall_fvars(
             m,
             &LArray::from_vec(xs),
             ty.clone(),
@@ -160,7 +160,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             lean_types::lean::expr::BinderInfo::Implicit,
         )?;
         let c = crate::data::vocab::expr::get_app_fn(&ty);
-        let c_ty = crate::meta::infer_type::exports::infer_type_imp(m, c)?;
+        let c_ty = crate::meta::infer_type::infer_type_imp(m, c)?;
         let c_ty = term::instantiate_mvars(m, c_ty);
         let binder_names = get_arrow_binder_names(c_ty);
         let names: Vec<Name> = binder_names.iter().take(n_prefix).cloned().collect();
@@ -374,7 +374,7 @@ fn elab_ctor_body(
             .chain(ctor_params.iter())
             .cloned()
             .collect();
-        let ty = crate::meta::binding::exports::mk_forall_fvars(
+        let ty = crate::meta::binding::mk_forall_fvars(
             m.inner_mut(),
             &LArray::from_vec(all),
             ty,
@@ -384,7 +384,7 @@ fn elab_ctor_body(
             lean_types::lean::expr::BinderInfo::Implicit,
         )?;
         let ty = reorder_ctor_args(m.inner_mut(), ty)?;
-        let ty = crate::meta::binding::exports::mk_forall_fvars(
+        let ty = crate::meta::binding::mk_forall_fvars(
             m.inner_mut(),
             params,
             ty,
@@ -427,7 +427,7 @@ names! {
 /// A coerced string literal as a message (`MessageData.ofFormat (.text s)`).
 fn fmt_msg(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 /// `inductiveSyntaxToView modifiers decl isCoinductive`: the view of an `inductive` (or
@@ -799,16 +799,16 @@ pub fn check_param_occs(
         for i in 0..args.len().min(params.len()) {
             let param = params.get(i).cloned().expect("a parameter");
             let arg = args[i].clone();
-            if !crate::meta::meta_basic::exports::is_expr_def_eq(m, param.clone(), arg.clone())? {
+            if !crate::meta::meta_basic::is_expr_def_eq(m, param.clone(), arg.clone())? {
                 let p = crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, arg, param)?;
                 let (arg, param) = (p.fst().clone(), p.snd().clone());
                 let msg = crate::m!(
                     "Mismatched inductive type parameter in",
-                    crate::data::vocab::message_format::indent_expr_port(e.clone()),
+                    crate::data::vocab::message_format::indent_expr(&e),
                     "\nThe provided argument",
-                    crate::data::vocab::message_format::indent_expr_port(arg),
+                    crate::data::vocab::message_format::indent_expr(&arg),
                     "\nis not definitionally equal to the expected parameter",
-                    crate::data::vocab::message_format::indent_expr_port(param.clone())
+                    crate::data::vocab::message_format::indent_expr(&param)
                 );
                 let note = crate::m!(
                     "The value of parameter `",
@@ -836,9 +836,9 @@ pub fn check_param_occs(
                 "Missing parameter(s) in occurrence of inductive type: In the expression",
                 crate::data::vocab::message::indent_d(containing),
                 "\nfound",
-                crate::data::vocab::message_format::indent_expr_port(e.clone()),
+                crate::data::vocab::message_format::indent_expr(&e),
                 "\nbut expected all parameters to be specified:",
-                crate::data::vocab::message_format::indent_expr_port(expected)
+                crate::data::vocab::message_format::indent_expr(&expected)
             );
             let note = text(
                 "All occurrences of an inductive type in the types of its constructors must specify its fixed parameters. Only indices can be omitted in a partial application of the type constructor.",
@@ -921,15 +921,15 @@ pub fn throw_unexpected_resulting_type_mismatch(
         },
     );
     let lazy_app_msg =
-        crate::meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), LArray::new());
+        crate::meta::basic_misc::message_data_of_lazy_m(lazy.into_obj(), LArray::new());
     let msg = crate::m!(
         "Unexpected resulting type for constructor `",
         decl_name,
         "`: Expected",
         lazy_app_msg,
-        crate::data::vocab::message_format::indent_expr_port(ind_f_var),
+        crate::data::vocab::message_format::indent_expr(&ind_f_var),
         "\nbut found",
-        crate::data::vocab::message_format::indent_expr_port(resulting_type)
+        crate::data::vocab::message_format::indent_expr(&resulting_type)
     );
     throw_named_error_at(m, &ctor_type, ERR_CTOR_RESULTING_TYPE_MISMATCH.get(), msg)
 }
@@ -950,18 +950,17 @@ pub fn throw_unexpected_resulting_type_not_type(
         vec![resulting_type.clone().into_obj()],
         0,
         |m, caps, _| {
-            crate::meta::infer_type::exports::infer_type_imp(m, Expr::cast_ref(&caps[0]).clone())
-                .map(|t| crate::data::vocab::message_format::indent_expr_port(t).into_obj())
+            crate::meta::infer_type::infer_type_imp(m, Expr::cast_ref(&caps[0]).clone())
+                .map(|t| crate::data::vocab::message_format::indent_expr(&t).into_obj())
                 .map_err(|e| e.into_obj())
         },
     );
-    let lazy_msg =
-        crate::meta::basic_misc::exports::message_data_of_lazy_m(lazy.into_obj(), LArray::new());
+    let lazy_msg = crate::meta::basic_misc::message_data_of_lazy_m(lazy.into_obj(), LArray::new());
     let msg = crate::m!(
         "Unexpected resulting type for constructor `",
         decl_name,
         "`: Expected a type, but found",
-        crate::data::vocab::message_format::indent_expr_port(resulting_type),
+        crate::data::vocab::message_format::indent_expr(&resulting_type),
         "\nof type",
         lazy_msg
     );

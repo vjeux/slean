@@ -17,11 +17,13 @@ fn konst(parts: &[&str]) -> Expr {
 }
 
 /// `erasedExpr`: `lcErased`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.erasedExpr", module = "Lean.Compiler.LCNF.Types")]
 pub fn erased_expr() -> Expr {
     konst(&["lcErased"])
 }
 
 /// `anyExpr`: `lcAny`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.anyExpr", module = "Lean.Compiler.LCNF.Types")]
 pub fn any_expr() -> Expr {
     konst(&["lcAny"])
 }
@@ -59,7 +61,7 @@ fn beq(a: &Expr, b: &Expr) -> bool {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    crate::data::vocab::expr2::head_beta(e.clone())
+    crate::data::vocab::expr2::head_beta(&e)
 }
 
 /// `joinTypes a b`: `joinTypes? a b`, else `lcAny`.
@@ -199,7 +201,7 @@ pub fn is_class_q(m: &mut CoreM<'_>, ty: &Expr) -> Option<Name> {
     let ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    crate::env::class::is_class(m.env(), decl_name).then(|| decl_name.clone())
+    crate::env::class::is_class(&m.env(), decl_name).then(|| decl_name.clone())
 }
 
 /// `isArrowClass? type`: the class the type (under foralls) is an instance of.
@@ -357,14 +359,14 @@ fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     use lean_types::init::meta_types::TransparencyMode;
     use lean_types::lean::meta::basic::{ConfigApi as _, ConfigWithKeyApi as _, ContextApi as _};
     if m.ctx().keyed_config().config().transparency() == TransparencyMode::All {
-        return crate::meta::whnf::exports::whnf_imp(m, e);
+        return crate::meta::whnf::whnf_imp(m, e);
     }
-    let kc = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let kc = crate::meta::basic_state::config_with_key_set_transparency(
         TransparencyMode::All,
-        m.ctx().keyed_config().clone(),
+        &m.ctx().keyed_config(),
     );
     let ctx = crate::core::rt::core_m::copy_of(m.ctx()).with_keyed_config(kc);
-    m.with_ctx(&ctx, |m| crate::meta::whnf::exports::whnf_imp(m, e))
+    m.with_ctx(&ctx, |m| crate::meta::whnf::whnf_imp(m, e))
 }
 
 fn is_prop(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
@@ -418,7 +420,7 @@ fn is_prop_former_type_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> R<bool>
 
 /// `isPropFormer e`: `e`'s type is a proposition former type.
 pub fn is_prop_former(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
     is_prop_former_type(m, &ty)
 }
 
@@ -427,7 +429,7 @@ fn whnf_eta(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     let mut ty = ty;
     loop {
         let t = whnf_all(m, ty)?;
-        let t2 = crate::data::vocab::expr3::eta(t.clone());
+        let t2 = crate::data::vocab::expr3::eta(&t);
         if !beq(&t2, &t) {
             ty = t2;
         } else {
@@ -574,7 +576,7 @@ fn visit_app(m: &mut MetaM<'_>, f: Expr, args: Vec<Expr>) -> R<Expr> {
     for arg in args {
         if is_prop(m, &arg)? || is_prop_former(m, &arg)? {
             result = Expr::app(result, erased_expr());
-        } else if crate::meta::infer_type::exports::is_type_former(m, arg.clone())? {
+        } else if crate::meta::infer_type::is_type_former(m, &arg)? {
             let a = to_lcnf_type_go(m, arg)?;
             result = Expr::app(result, a);
         } else {
@@ -692,7 +694,7 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
         if count > Nat::small(0) && is_defn {
             let nat_msg = |k: Nat| {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
-                crate::data::vocab::message::message_of_format(Format::text(
+                crate::data::vocab::message::of_format(Format::text(
                     slean_init::core_data::init::data::repr::nat_repr_fast(k),
                 ))
             };
@@ -707,7 +709,7 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
     }
     if !blocked.is_empty() {
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        let sep = crate::data::vocab::message::message_of_format(Format::line());
+        let sep = crate::data::vocab::message::of_format(Format::line());
         let joined =
             crate::data::vocab::message::message_join_sep(lean_types::List::from_vec(blocked), sep);
         reason = compose(
@@ -817,16 +819,6 @@ pub mod const_entries {
         Expr::r#const(n, lean_types::List::nil())
     }
 
-    /// `erasedExpr`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.erasedExpr", module = "Lean.Compiler.LCNF.Types")]
-    pub fn erased_expr() -> Expr {
-        super::erased_expr()
-    }
-    /// `anyExpr`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyExpr", module = "Lean.Compiler.LCNF.Types")]
-    pub fn any_expr() -> Expr {
-        super::any_expr()
-    }
     /// `ImpureType.float`.
     #[lean_obj::lean_export(
         "Lean.Compiler.LCNF.ImpureType.float",

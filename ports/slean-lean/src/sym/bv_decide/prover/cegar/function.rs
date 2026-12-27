@@ -305,6 +305,9 @@ fn get_congr_lemma_for_pattern(d: &mut CegarM<'_>, pattern: &Expr) -> Res<Expr> 
 
 /// `addFunctionCongruenceLemma lhs rhs mask pattern`: the congruence lemma of `pattern`
 /// instantiated at the masked arguments of `lhs` and `rhs`, queued as a new hypothesis.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma", lends = [0, 1, 2, 3], boxed
+)]
 pub fn add_function_congruence_lemma(
     d: &mut CegarM<'_>,
     lhs: &Expr,
@@ -446,6 +449,7 @@ fn unreachable_cegar(line: u64, col: u64) {
 
 /// `checkUf cex`: congruence lemmas for the function applications whose values in the
 /// counterexample conflict; whether one was added.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkUf", lends = [0], boxed)]
 pub fn check_uf(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
     let cls = lean_name!("Meta.Tactic.bv");
     crate::core::rt::trace::with_trace_node(
@@ -653,27 +657,6 @@ pub fn entry_fun_model_insert(
         value,
         fun_expr,
     ))
-}
-
-/// `addFunctionCongruenceLemma`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.addFunctionCongruenceLemma",
-    boxed
-)]
-pub fn entry_add_function_congruence_lemma(
-    d: &mut CegarM<'_>,
-    lhs: Expr,
-    rhs: Expr,
-    mask: LArray<Boxed<bool>>,
-    pattern: Expr,
-) -> Res<()> {
-    add_function_congruence_lemma(d, &lhs, &rhs, &mask, &pattern)
-}
-
-/// `Cegar.checkUf`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Cegar.checkUf", boxed)]
-pub fn entry_check_uf(d: &mut CegarM<'_>, cex: CounterExample) -> Res<bool> {
-    check_uf(d, &cex)
 }
 
 /// `cex.exprCex[key]!`: the value, or `get!`'s panic message and `default`.

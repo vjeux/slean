@@ -38,6 +38,10 @@ lean_obj::global! {
 }
 
 /// `getLinterDocsOnAlt o` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.getLinterDocsOnAlt",
+    boxed
+)]
 pub fn get_linter_docs_on_alt(o: &LinterOptions) -> bool {
     crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::linter::docs_on_alt::LINTER_TACTIC_DOCS_ON_ALT.get(),
@@ -46,6 +50,9 @@ pub fn get_linter_docs_on_alt(o: &LinterOptions) -> bool {
 }
 
 /// `docsOnAlt.isAltAttr stx`: a `tactic_alt` attribute.
+#[lean_obj::lean_export(
+        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt.isAltAttr", lends = [0], boxed
+    )]
 pub fn is_alt_attr(stx: &Syntax) -> bool {
     kind(stx) == name(&["Lean", "Parser", "Attr", "tactic_alt"])
 }
@@ -129,7 +136,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
                                     use lean_types::init::data::format::basic::{
                                         Format, FormatApi,
                                     };
-                                    crate::data::vocab::message::message_of_format(Format::text(
+                                    crate::data::vocab::message::of_format(Format::text(
                                         slean_init::system::init::system::io_error::to_string(e),
                                     ))
                                 };
@@ -160,22 +167,6 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
 pub mod entries {
     use super::*;
 
-    /// `getLinterDocsOnAlt` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.getLinterDocsOnAlt",
-        boxed
-    )]
-    pub fn get_linter_docs_on_alt(o: &LinterOptions) -> bool {
-        super::get_linter_docs_on_alt(o)
-    }
-    /// `docsOnAlt.isAltAttr`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt.isAltAttr",
-        boxed
-    )]
-    pub fn is_alt_attr(stx: Syntax) -> bool {
-        super::is_alt_attr(&stx)
-    }
     /// `docsOnAlt._lam_0`: an `attribute` command.
     #[lean_obj::lean_export(
         "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_0",

@@ -72,7 +72,7 @@ fn rfl() -> SResult {
 
 /// `a.betaRev #[x]`.
 fn beta_rev1(a: &Expr, x: Expr) -> Expr {
-    crate::data::vocab::expr2::beta_rev(a.clone(), &LArray::from_vec(vec![x]), false, false)
+    crate::data::vocab::expr2::beta_rev(&a, &LArray::from_vec(vec![x]), false, false)
 }
 
 /// `mkAppS e' a₁ … aₙ` (`mkAppS₃`, `mkAppS₄`).
@@ -395,6 +395,9 @@ pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 /// simplified; a `match` on a value discriminant (`"a"`, `5`, which `reduceMatcherApp?` does not
 /// decide at reducible transparency) is rewritten with its equations, the overlap hypotheses
 /// discharged by the simplifier (v4.37).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpMatch", lends = [0], boxed
+)]
 pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> {
     if let Some(e2) = reduce_matcher_app_q(sym(d), &e)?.get().cloned() {
         let h = mk_eq_refl(sym(d), e2.clone())?;
@@ -486,13 +489,4 @@ pub fn simp_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.reduceControl", boxed)]
 pub fn reduce_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     Ok(result_mark_as_not_done(simp_control(d, e)?))
-}
-
-/// `simpMatch declName e` (the compiled signature's argument forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.ControlFlow.0.Lean.Meta.Sym.Simp.simpMatch",
-    boxed
-)]
-pub fn entry_simp_match(d: &mut SimpM<'_>, decl_name: Name, e: Expr) -> Res<SResult> {
-    simp_match(d, &decl_name, e)
 }

@@ -924,7 +924,7 @@ md_lazy!(M_CANNOT_ERASE, "]` cannot be erased");
 /// `MessageData.nil`: `ofFormat Format.nil`.
 static M_NIL: lean_obj::LeanLazy<Md> = lean_obj::LeanLazy::new(|| {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::nil())
+    crate::data::vocab::message::of_format(Format::nil())
 });
 
 static S_GLOBAL: lean_obj::LeanLazy<lean_obj::LString> =
@@ -977,10 +977,7 @@ pub fn throw_attr_must_be_global<T>(
     };
     let msg = md_compose(M_ATTR_SCOPE.get().clone(), of_name(name));
     let msg = md_compose(msg, M_MUST_BE_GLOBAL.get().clone());
-    let msg = md_compose(
-        msg,
-        crate::data::vocab::message::message_of_format(Format::text(k)),
-    );
+    let msg = md_compose(msg, crate::data::vocab::message::of_format(Format::text(k)));
     let msg = md_compose(msg, M_BACKTICK.get().clone());
     core_throw_error(m, msg)
 }
@@ -1323,10 +1320,10 @@ static RPAE_EMPTY_STATE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 #[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_0")]
 pub fn rpae_add_entry_lam(s: Obj, p: Obj) -> Obj {
     use lean_types::ListApi;
-    let s = ParamState::from_obj(s);
-    let p = Prod::<Name, Obj>::from_obj(p);
-    let decls = lean_types::List::cons(p.fst().clone(), s.fst().clone());
-    let m = ParamMap::from_obj(s.snd().clone()).insert(quick_cmp, p.fst().clone(), p.snd().clone());
+    let (decls, m) = ParamState::from_obj(s).into_pair();
+    let (n, v) = Prod::<Name, Obj>::from_obj(p).into_pair();
+    let decls = lean_types::List::cons(n.clone(), decls);
+    let m = ParamMap::from_obj(m).insert(quick_cmp, n, v);
     ParamState::new(decls, m.into_obj()).into_obj()
 }
 
@@ -2042,10 +2039,10 @@ pub mod rest_entries {
             s("Invalid attribute scope: Attribute `["),
             crate::data::vocab::message::message_of_name(name),
             s("]` must be global, not `"),
-            crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(k))),
+            crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(k))),
             s("`"),
         ]);
-        crate::env::exception::throw_error(monad, merr, msg)
+        crate::env::exception::throw_with_context(monad, merr, msg)
     }
 
     /// `throwAttrDeclInImportedModule attrName declName`.
@@ -2062,7 +2059,7 @@ pub mod rest_entries {
             crate::data::vocab::message_format::of_const_name_port(decl_name, false),
             s("` because it is in an imported module"),
         ]);
-        crate::env::exception::throw_error(monad, merr, msg)
+        crate::env::exception::throw_with_context(monad, merr, msg)
     }
 
     /// `throwAttrNotInAsyncCtx attrName declName asyncPrefix?`.
@@ -2090,7 +2087,7 @@ pub mod rest_entries {
             s("` because it is not from the present async context"),
             async_prefix,
         ]);
-        crate::env::exception::throw_error(monad, merr, msg)
+        crate::env::exception::throw_with_context(monad, merr, msg)
     }
 
     /// `throwAttrDeclNotOfExpectedType`'s message.
@@ -2106,11 +2103,11 @@ pub mod rest_entries {
             s("]`: Declaration `"),
             crate::data::vocab::message_format::of_const_name_port(decl_name, false),
             s("` has type"),
-            crate::data::vocab::message_format::indent_expr_port(given),
+            crate::data::vocab::message_format::indent_expr(&given),
             s("\nbut `["),
             crate::data::vocab::message::message_of_name(attr_name),
             s("]` can only be added to declarations of type"),
-            crate::data::vocab::message_format::indent_expr_port(expected),
+            crate::data::vocab::message_format::indent_expr(&expected),
         ])
     }
 }
@@ -2148,7 +2145,7 @@ pub mod instance_lams {
                 use lean_types::lean::exception::ExceptionApi as _;
                 Err(lean_types::lean::exception::Exception::error(
                     r,
-                    crate::data::vocab::message::message_of_format(Format::text(s)),
+                    crate::data::vocab::message::of_format(Format::text(s)),
                 ))
             }
         }

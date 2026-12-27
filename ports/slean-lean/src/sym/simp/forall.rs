@@ -83,6 +83,7 @@ fn lam(n: &Name, t: &Expr, b: Expr) -> Expr {
 /// `mkForallCongrFor xs` (private): for `xs` the free variables `(x₁ : α₁) … (xₙ : αₙ)`,
 /// `∀ p q, (∀ x₁ … xₙ, p x₁ … xₙ = q x₁ … xₙ) → (∀ x₁ … xₙ, p x₁ … xₙ) = (∀ x₁ … xₙ, q x₁ … xₙ)`
 /// with its proof (`mkFunextFor`'s, then `Eq.ndrec`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkForallCongrFor", lends = [0], boxed)]
 pub fn mk_forall_congr_for(m: &mut MetaM<'_>, xs: &LArray<Expr>) -> Res<Expr> {
     let prop = Expr::sort(lzero());
     let ty = mk_forall_fvars(m, xs, prop.clone())?;
@@ -939,12 +940,6 @@ pub fn simp_exists_prop_domain(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpForall", boxed)]
 pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     simp_forall_prime(d, &mut simp_arrow, &mut |d, b| simp(d, b), &e)
-}
-
-/// `mkForallCongrFor xs` (the compiled signature's argument forms).
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkForallCongrFor", boxed)]
-pub fn entry_mk_forall_congr_for(m: &mut MetaM<'_>, xs: LArray<Expr>) -> Res<Expr> {
-    mk_forall_congr_for(m, &xs)
 }
 
 /// `simpArrowTelescope simpBody e` for a compiled `simpBody`.

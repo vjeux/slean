@@ -12,10 +12,10 @@ use lean_types::OptionApi as _;
 use lean_types::init::data::string::defs::Slice;
 use slean_base::mag::{
     add_mag_into, and_mag_into, apart, bit_length, cmp_mag, div_mag_into, div_room,
-    divrem_mag_into, exact_mag_into, gcd_limb, gcd_mag, gcd_wide, in_room, log2_exact,
-    low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_room, rem_mag_into, shl_mag_into,
-    shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into, sub_to, to_decimal,
-    try_sub_mag_into, wide_mag, xor_mag_into,
+    divrem_mag_into, exact_mag_into, gcd_limb, gcd_mag_into, gcd_room, gcd_wide, in_room,
+    log2_exact, low_mag_into, mul_mag_into, or_mag_into, pow_mag_into, pow_mod_into, pow_room,
+    rem_mag_into, shl_mag_into, shl_room, shr_mag_into, sqrt_mag_into, sub_mag, sub_mag_into,
+    sub_to, to_decimal, try_sub_mag_into, wide_mag, xor_mag_into,
 };
 use slean_base::number::{Integer, Natural};
 use slean_rt_core::nat::mpz_len;
@@ -269,45 +269,53 @@ pub fn big_add(a: &Nat, b: &Nat) -> Nat {
 
 /// `a - b`, truncated at 0 (`lean_nat_big_sub`). As Lean, a boxed number is below any big one;
 /// big numbers are normalized except ones a crafted .olean holds.
+#[inline]
 pub fn big_sub(a: &Nat, b: &Nat) -> Nat {
-    if boxed(a) {
+    let Some((below_zero, x)) = a.parts() else {
         return Nat::small(0);
-    }
-    let (mut v, mut w) = ([0], [0]);
-    let (x, y) = (number(a, &mut v), number(b, &mut w));
-    if !x.below_zero && !y.below_zero {
-        // (that `b` is the larger one its length says mostly, or its highest limb)
-        let (n, m) = (x.limbs.len(), y.limbs.len());
-        if !y.boxed && (n < m || n == m && x.limbs.last() < y.limbs.last()) {
+    };
+    if !below_zero && x.len() <= 2 {
+        // (a longer `b` is the larger one, whatever its limbs are, as in GMP: a crafted .olean may have a highest one of 0)
+        if let Some((false, y)) = b.parts()
+            && y.len() > x.len()
+        {
             return Nat::small(0);
         }
-        // (`b` is no longer than `a` here, or a boxed one)
-        if n <= 2 {
-            let (p, q) = (wide_mag(x.limbs), wide_mag(y.limbs));
-            if let Some(d) = in_wide_nat(p, q, u64::checked_sub, u128::checked_sub) {
-                return d;
-            }
-        }
-        let mut less = false;
-        let mut write = |o: &mut [u64]| {
-            let n = try_sub_mag_into(x.limbs, y.limbs, o);
-            less = n.is_none();
-            n.unwrap_or(0)
-        };
-        let d = match n <= FEW {
-            // (worked out beside, as it's often shorter: the object is as long as what's left)
-            true => {
-                let mut room = [0; FEW];
-                let k = write(&mut room[..n]);
-                Nat::from_limbs(&room[..k])
-            }
-            false => Nat::written(n, write),
-        };
-        if !less || !y.boxed {
+        let p = wide_mag(x);
+        if let Some(d) = in_wide_nat(p, wide_nat(b), u64::checked_sub, u128::checked_sub) {
             return d;
         }
+        // (`b` is the larger one then)
+        if let Some((false, _)) = b.parts() {
+            return Nat::small(0);
+        }
+    } else {
+        let mut w = [0];
+        let y = number(b, &mut w);
+        if !below_zero && !y.below_zero {
+            return long_sub(x, y.limbs);
+        }
     }
+    // (a number below zero, or an object that's less than a boxed `b`: `unsafe` code can make them)
     sub_signed(a, b)
+}
+
+/// `x - y`, truncated at 0.
+#[inline(never)]
+fn long_sub(x: &[u64], y: &[u64]) -> Nat {
+    // (that `y` is the larger one its length says mostly, or its highest limb)
+    let n = x.len();
+    if n < y.len() || n == y.len() && x.last() < y.last() {
+        return Nat::small(0);
+    }
+    let write = |o: &mut [u64]| try_sub_mag_into(x, y, o).unwrap_or(0);
+    if n > FEW {
+        return Nat::written(n, write);
+    }
+    // (worked out beside, as it's often shorter: the object is as long as what's left)
+    let mut room = [0; FEW];
+    let k = write(&mut room[..n]);
+    Nat::from_limbs(&room[..k])
 }
 
 /// Up to this many limbs, a difference is worked out on the stack.
@@ -514,20 +522,23 @@ pub fn shiftl(a: &Nat, b: &Nat) -> Nat {
 }
 
 /// `a >>> b` (`lean_nat_big_shiftr`).
+#[inline]
 pub fn big_shiftr(a: &Nat, b: &Nat) -> Nat {
     let Some(s) = b.to_small() else {
         return Nat::small(0);
     };
-    let mut v = [0];
-    let x = number(a, &mut v);
-    let m = x.limbs;
-    if s > u32::MAX as usize {
-        if !x.below_zero && bit_length(m).saturating_sub(1) >= s {
-            slean_rt_core::object::internal_panic(b"Nat.shiftr exponent is too big");
+    apart(|| {
+        let mut v = [0];
+        let x = number(a, &mut v);
+        let m = x.limbs;
+        if s > u32::MAX as usize {
+            if !x.below_zero && bit_length(m).saturating_sub(1) >= s {
+                slean_rt_core::object::internal_panic(b"Nat.shiftr exponent is too big");
+            }
+            return Nat::small(0);
         }
-        return Nat::small(0);
-    }
-    shifted(x, m.len().saturating_sub(s / 64), |o| shr_mag_into(m, s, o))
+        shifted(x, m.len().saturating_sub(s / 64), |o| shr_mag_into(m, s, o))
+    })
 }
 
 /// `a ^ b` (`lean_nat_pow`): an exponent above `u32::MAX` aborts unless `a` is 0 or 1.
@@ -566,15 +577,19 @@ pub fn pow(a: &Nat, b: &Nat) -> Nat {
 
 /// `Nat.powMod b e m` (`lean_nat_powmod`): `b ^ e` for `m = 0`.
 pub fn powmod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
-    if m.to_small() == Some(0) {
+    let (mut v, mut w, mut u) = ([0], [0], [0]);
+    let [x, y, z] = [(b, &mut v), (e, &mut w), (m, &mut u)].map(|(n, word)| number(n, word));
+    // (by 0, or an object around 0, which `unsafe` code can make: the power)
+    if z.limbs.is_empty() {
         return pow(b, e);
     }
-    let below = b.is_below_zero();
-    let [b, e, m] = [b, e, m].map(Natural::from);
-    let r = b.pow_mod(&e, &m);
-    match below && e.bit(0) && !r.is_zero() {
-        true => Nat::from(&Natural::from_limbs(sub_mag(m.limbs(), r.limbs()))),
-        false => Nat::from(&r),
+    // (the limbs alone, each number's magnitude, are taken: the number's own, written where it's wanted)
+    let r = Nat::written(z.limbs.len(), |o| {
+        pow_mod_into(x.limbs, y.limbs, z.limbs, o)
+    });
+    match x.below_zero && y.limbs.first().is_some_and(|l| l & 1 == 1) && r.to_small() != Some(0) {
+        true => of(&sub_mag(z.limbs, &mag(&r))),
+        false => r,
     }
 }
 
@@ -589,12 +604,13 @@ pub fn gcd(a: &Nat, b: &Nat) -> Nat {
 /// [`gcd`] where one of the numbers is an object. (Out of line, so that two small ones have no frame of its size on the stack.)
 #[inline(never)]
 fn gcd_of_long(a: &Nat, b: &Nat) -> Nat {
-    let (x, y) = (mag(a), mag(b));
-    if let Some(g) = gcd_wide(&x, &y) {
+    let (mut v, mut w) = ([0], [0]);
+    let (x, y) = (number(a, &mut v).limbs, number(b, &mut w).limbs);
+    if let Some(g) = gcd_wide(x, y) {
         // (two words at most: no room of its own)
         return Nat::from_limbs(&digits(g));
     }
-    of(&gcd_mag(&x, &y))
+    Nat::written(gcd_room(x, y), |o| gcd_mag_into(x, y, o))
 }
 
 /// `Nat.log2 a` (`lean_nat_log2`).
@@ -887,31 +903,32 @@ pub fn int_big_eq(a: &Int, b: &Int) -> bool {
     a.parts().is_some_and(|a| b.parts() == Some(a))
 }
 
-/// The order of `a` and `b`: by their signs, and by their magnitudes where these are the same.
+/// The order of `a` and `b`: by their lengths, below 0 for a number that is, and by their limbs where these are the same.
+#[inline(always)]
 fn int_cmp(a: &Int, b: &Int) -> Ordering {
-    let ((s, x), (t, y)) = (signed_mag(a), signed_mag(b));
-    match (s, t) {
-        (false, false) => cmp_mag(&x, &y),
-        (true, true) => cmp_mag(&y, &x),
-        (true, false) => Ordering::Less,
-        (false, true) => Ordering::Greater,
+    let (mut v, mut w) = ([0], [0]);
+    let ((s, x), (t, y)) = (integer(a, &mut v), integer(b, &mut w));
+    let length = |below_zero: bool, x: &[u64]| match below_zero {
+        true => -(x.len() as isize),
+        false => x.len() as isize,
+    };
+    match length(s, x).cmp(&length(t, y)) {
+        Ordering::Equal if s => cmp_mag(y, x),
+        Ordering::Equal => cmp_mag(x, y),
+        order => order,
     }
 }
 
 /// `a ≤ b` when one of them is big (`lean_int_big_le`).
+#[inline]
 pub fn int_big_le(a: &Int, b: &Int) -> bool {
-    match (wide(a), wide(b)) {
-        (Some(a), Some(b)) => a <= b,
-        _ => int_cmp(a, b) != Ordering::Greater,
-    }
+    int_cmp(a, b) != Ordering::Greater
 }
 
 /// `a < b` when one of them is big (`lean_int_big_lt`).
+#[inline]
 pub fn int_big_lt(a: &Int, b: &Int) -> bool {
-    match (wide(a), wide(b)) {
-        (Some(a), Some(b)) => a < b,
-        _ => int_cmp(a, b) == Ordering::Less,
-    }
+    int_cmp(a, b) == Ordering::Less
 }
 
 /// `0 ≤ a` for a big `a` (`lean_int_big_nonneg`).
@@ -1226,6 +1243,10 @@ mod tests {
                 let exact = big_div_exact(&multiple, &c);
                 tell("exact", nat(&multiple), nat(&c), nat(&exact));
             }
+            let limb = Nat::from_limbs(&[(r.bits() >> r.below(64)).max(1)]);
+            if !boxed(&a) {
+                tell("mod", nat(&a), nat(&limb), nat(&big_mod(&a, &limb)));
+            }
             // (the kernel's and `Meta`'s numbers the same way, a power of two among them on either side)
             if !mag(&c).is_empty() {
                 let (p, q) = (Natural::from(&a), Natural::from(&c));
@@ -1290,7 +1311,18 @@ mod tests {
                 tell("int exact", int(&multiple), int(&d), int(&exact));
             }
             tell("int neg", int(&i), int(&j), int(&int_big_neg(&i)));
-            tell("int cmp", int(&i), int(&j), order(int_cmp(&i, &j)));
+            // (another one, `i` itself, `-i`, the one below and the one above it, and a small one)
+            let one = Int::from_i64(1);
+            let small = Int::from_i64(r.bits() as i32 as i64);
+            let near = [&j, &i.clone(), &int_big_neg(&i), &small].map(Int::clone);
+            for j in near
+                .into_iter()
+                .chain([int_big_sub(&i, &one), int_big_add(&i, &one)])
+            {
+                for (i, j) in [(&i, &j), (&j, &i)] {
+                    tell("int cmp", int(i), int(j), order(int_cmp(i, j)));
+                }
+            }
         }
         let stock = |n: Option<Nat>| n.map_or("none".into(), |n| n.to_string());
         for case in 0..400 {
@@ -1346,6 +1378,24 @@ mod tests {
         }
     }
 
+    /// spec 010 FR2: a number whose highest limb is 0, which only a crafted module file can hold, goes by its length in a difference and in a comparison: as
+    /// GMP's `mpz_sub` and `mpz_cmp` do, which compare the sizes first, and so official Lean gives 0 here (asked with such a file).
+    #[test]
+    fn a_number_with_a_highest_limb_of_zero_goes_by_its_length() {
+        let crafted = |low: u64, n: usize| {
+            Nat::written(n + 1, |limbs| {
+                limbs[0] = low;
+                n
+            })
+        };
+        for (a, n) in [(vec![3 << 62], 2), (vec![3 << 62], 5), (vec![0, 7], 3)] {
+            let (a, b) = (Nat::from_limbs(&a), crafted(0x1122_3344_5566_7788, n));
+            assert_eq!(b.limbs().map(<[u64]>::len), Some(n));
+            assert_eq!(big_sub(&a, &b), Nat::small(0));
+            assert!(big_lt(&a, &b) && !big_le(&b, &a));
+        }
+    }
+
     /// spec 010 FR87: an object around 0 (which `unsafe` code can make: a sum with an object is one) divides as 0 does. (GMP, and with it stock Lean's
     /// runtime, ends the process there.)
     #[test]
@@ -1361,6 +1411,13 @@ mod tests {
                 assert_eq!(signed(&big_div(&a, &zero)), Integer::ZERO, "{n}");
                 assert_eq!(signed(&big_mod(&a, &zero)), n);
             }
+        }
+        // (a power modulo it is the power, as modulo 0)
+        for (n, e, power) in [(3, 4, 81), (0, 5, 0), (7, 0, 1)] {
+            assert_eq!(
+                powmod(&Nat::small(n), &Nat::small(e), &zero),
+                Nat::small(power)
+            );
         }
         for n in [0, 9] {
             assert_eq!(big_div(&Nat::small(n), &zero), Nat::small(0));
@@ -1449,15 +1506,8 @@ mod tests {
                     assert_eq!(Natural::from(&whole(&m, &n)), digits, "{x} {name} {y}");
                 }
             }
-            let both = wide(&a).zip(wide(&b));
-            for (name, is, whole, digits) in [
-                ("le", both.map(|(a, b)| a <= b), int_big_le(&a, &b), x <= y),
-                ("lt", both.map(|(a, b)| a < b), int_big_lt(&a, &b), x < y),
-            ] {
-                let said = is.map_or("-".into(), |is| is.to_string());
-                writeln!(trace, "{name},{},{},{said}", told(&a), told(&b)).unwrap();
-                assert_eq!(whole, digits, "{x} {name} {y}");
-            }
+            assert_eq!(int_big_le(&a, &b), x <= y, "{x} ≤ {y}");
+            assert_eq!(int_big_lt(&a, &b), x < y, "{x} < {y}");
         }
         let (theorems, said) = slean_test_env::tied("wide-ints", &trace);
         // (none but the three, which not every one of them needs)

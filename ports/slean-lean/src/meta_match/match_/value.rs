@@ -9,6 +9,7 @@ use lean_types::prelude::*;
 
 /// `isMatchValue e`: whether `e` is a term that the `match` compiler processes with
 /// `caseValues`.
+#[lean_obj::lean_export("Lean.Meta.isMatchValue", lends = [0], boxed)]
 pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     let e = instantiate_mvars(m, e.clone());
     if lv::get_nat_value_q(m, &e)?.is_some() {
@@ -65,6 +66,7 @@ names! {
 /// same value iff their normal forms are structurally equal. Distinct `Float`/`Float32` literals
 /// can denote the same value (`5` and `5.0`), so they become `Float.ofBits`/`Float32.ofBits` of
 /// their bit patterns, as their `DecidableEq` instances compare them. Other values are unchanged.
+#[lean_obj::lean_export("Lean.Meta.normMatchValue", lends = [0], boxed)]
 pub fn norm_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
     use crate::data::vocab::expr::{mk_const, mk_raw_nat_lit};
     if let Some(x) = lv::get_float_value_q(m, e)? {
@@ -80,19 +82,4 @@ pub fn norm_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
         ));
     }
     Ok(e.clone())
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.normMatchValue", boxed)]
-    pub fn norm_match_value(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::norm_match_value(m, &e)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.isMatchValue", boxed)]
-    pub fn is_match_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_match_value(m, &e)
-    }
 }

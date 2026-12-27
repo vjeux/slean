@@ -155,11 +155,12 @@ pub fn record_tried_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
 /// `recordSimpTheorem thmId`. Rust callers keep the compiled version until the batch's
 /// switch-on (`record_simp_theorem_ported` is the port).
 pub fn record_simp_theorem(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-    crate::simp::types::exports::record_simp_theorem_e(m, thm_id).map(|_| ())
+    record_simp_theorem_ported(m, thm_id).map(|_| ())
 }
 
 /// `recordSimpTheorem thmId`, ported: the diagnostics' use counter (a `modifyDiag`), then the
 /// theorem into `usedTheorems`, an equation theorem `foo.eq_1` used forward recorded as `foo`.
+#[lean_obj::lean_export("Lean.Meta.Simp.recordSimpTheorem", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn record_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
     record_used_counter(m, &thm_id);
     record_used_theorem(m, thm_id)
@@ -226,6 +227,7 @@ pub fn record_theorem_with_bad_keys(
 }
 
 /// `recordTriedSimpTheorem thmId`, ported: the diagnostics' tried counter (a `modifyDiag`).
+#[lean_obj::lean_export("Lean.Meta.Simp.recordTriedSimpTheorem", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn record_tried_simp_theorem_ported(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
     use lean_types::lean::meta::tactic::simp::types::DiagnosticsApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
@@ -301,6 +303,7 @@ pub fn used_simps_contains(s: &UsedSimps, thm_id: &Origin) -> bool {
 }
 
 /// `Result.getProof r`.
+#[lean_obj::lean_export("Lean.Meta.Simp.Result.getProof", lends = [0], boxed)]
 pub fn result_get_proof(m: &mut MetaM<'_>, r: &SimpResult) -> R<Expr> {
     match proof_of(r) {
         Some(p) => Ok(p),
@@ -507,7 +510,7 @@ pub fn step_add_extra_args(m: &mut MetaM<'_>, s: &Step, extra_args: &[Expr]) -> 
 }
 
 fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &LArray::from_vec(xs.to_vec()),
         e,
@@ -945,10 +948,6 @@ pub mod exports {
         Ok(super::context_set_config(m, context, config))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.Simp.recordTriedSimpTheorem", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn record_tried_simp_theorem_e(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-        super::record_tried_simp_theorem_ported(m, thm_id)
-    }
     pub fn used_simps_contains(s: &UsedSimps, thm_id: &Origin) -> bool {
         super::used_simps_contains(s, thm_id)
     }
@@ -968,11 +967,6 @@ pub mod exports {
     }
     pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
         super::used_simps_to_array(s)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Simp.recordSimpTheorem", monad = MetaSimpM, boxed, red_arg(x0, x3 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn record_simp_theorem_e(m: &mut SimpM<'_>, thm_id: Origin) -> R<()> {
-        super::record_simp_theorem_ported(m, thm_id)
     }
 
     // The module's sweep: helpers and accessors.
@@ -1021,10 +1015,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.Simp.Result.mkEqTrans", boxed)]
     pub fn result_mk_eq_trans(m: &mut MetaM<'_>, r1: SimpResult, r2: SimpResult) -> Res {
         super::result_mk_eq_trans(m, &r1, r2)
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.Result.getProof", boxed)]
-    pub fn result_get_proof(m: &mut MetaM<'_>, r: SimpResult) -> R<Expr> {
-        super::result_get_proof(m, &r)
     }
     pub fn mk_congr_fun(m: &mut MetaM<'_>, r: SimpResult, a: Expr) -> Res {
         super::mk_congr_fun(m, &r, a)

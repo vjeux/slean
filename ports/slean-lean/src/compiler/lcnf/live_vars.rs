@@ -110,6 +110,7 @@ impl Live {
 }
 
 /// `Code.isFVarLiveIn c fvarId`: whether `fvarId` is live in the (internalized) impure code `c`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.isFVarLiveIn", lends = [0, 1], boxed)]
 pub fn code_is_fvar_live_in(
     m: &mut CompilerM<'_>,
     c: &Code,
@@ -120,19 +121,4 @@ pub fn code_is_fvar_live_in(
         visited_jps: FxHashSet::default(),
     };
     l.go(m, c)
-}
-
-/// Port entries of `Lean.Compiler.LCNF.LiveVars`.
-pub mod entries {
-    use super::*;
-
-    /// `Code.isFVarLiveIn`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.isFVarLiveIn", boxed)]
-    pub fn code_is_fvar_live_in(
-        m: &mut CompilerM<'_>,
-        c: Code,
-        fvar_id: FVarId,
-    ) -> Result<bool, Exception> {
-        super::code_is_fvar_live_in(m, &c, &fvar_id)
-    }
 }

@@ -115,9 +115,9 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
     }
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let call_pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(
+    let call_pos = crate::data::data::lsp_utf16::lsp_to_utf8(
         &text,
-        p.to_text_document_position_params().position().clone(),
+        &p.to_text_document_position_params().position(),
     );
     let not_found_err = RequestError::mk(
         ErrorCode::MethodNotFound,

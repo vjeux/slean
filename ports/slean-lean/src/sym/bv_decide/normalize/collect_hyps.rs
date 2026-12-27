@@ -45,6 +45,9 @@ names! {
 
 /// `recordLocalHyp fvarId`: the hypothesis' name, its type (`instantiateMVarsS`), the free
 /// variable as its proof, and its source.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.recordLocalHyp", lends = [0], boxed
+)]
 pub fn record_local_hyp(s: &mut SymM<'_>, fvar_id: &FVarId) -> Res<Hyp> {
     let name =
         crate::meta::meta_basic::exports::fvar_id_get_user_name(s.inner_mut(), fvar_id.clone())?;
@@ -56,15 +59,6 @@ pub fn record_local_hyp(s: &mut SymM<'_>, fvar_id: &FVarId) -> Res<Hyp> {
         Expr::fvar(fvar_id.clone()),
         HypSource::lctx(fvar_id.clone()),
     ))
-}
-
-/// `recordLocalHyp fvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps.0.Lean.Meta.Tactic.BVDecide.Normalize.recordLocalHyp",
-    boxed
-)]
-pub fn entry_record_local_hyp(s: &mut SymM<'_>, fvar_id: FVarId) -> Res<Hyp> {
-    record_local_hyp(s, &fvar_id)
 }
 
 // ----- `collectGoalHyps` (`CollectM`)
@@ -341,9 +335,9 @@ pub fn sym_by_contradiction(s: &mut SymM<'_>, goal: MVarId) -> Res<(Vec<FVarId>,
         };
     let g = goal.clone();
     with_mvar_context(s, &g, move |s| {
-        let goal_type = crate::meta::tactic_util::exports::get_type(s.inner_mut(), goal.clone())?;
+        let goal_type = crate::meta::tactic_util::get_type(s.inner_mut(), &goal)?;
         if !crate::meta::infer_type::exports::is_prop(s.inner_mut(), goal_type.clone())? {
-            let goal = crate::meta::meta_tactic::apply::exports::exfalso(s.inner_mut(), goal)?;
+            let goal = crate::meta::meta_tactic::apply::exfalso(s.inner_mut(), &goal)?;
             let goal = crate::sym::util::preprocess_mvar(s, goal)?;
             return Ok((fvar_ids, goal));
         }
@@ -469,6 +463,10 @@ fn setup_target(m: &mut PreProcessM<'_>) -> Res<Option<Vec<Hyp>>> {
 
 /// `PreProcessM.collectTargetHyps`: the target's hypotheses as the ones the pipeline works on;
 /// `true` when the target is already closed.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.collectTargetHyps",
+    boxed
+)]
 pub fn collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
     let Some(hypotheses) = setup_target(m)? else {
         return Ok(true);
@@ -492,15 +490,6 @@ pub fn collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
     let arr = LArray::from_vec(hypotheses);
     m.state().update(|s| s.with_hypotheses(arr));
     Ok(false)
-}
-
-/// `PreProcessM.collectTargetHyps`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.collectTargetHyps",
-    boxed
-)]
-pub fn entry_collect_target_hyps(m: &mut PreProcessM<'_>) -> Res<bool> {
-    collect_target_hyps(m)
 }
 
 /// `collectMVarHyps g`.

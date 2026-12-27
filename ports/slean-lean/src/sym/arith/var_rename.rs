@@ -24,11 +24,13 @@ pub(crate) fn rename_var(f: &VarRename, x: &Nat) -> Nat {
 }
 
 /// `Power.renameVars pw f`: `{ pw with x := f pw.x }`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.renameVars", lends = [0], boxed)]
 pub fn power_rename_vars(pw: &Power, f: &VarRename) -> Power {
     Power::mk(rename_var(f, pw.x()), pw.k().clone())
 }
 
 /// `Mon.renameVars m f`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.renameVars", lends = [0], boxed)]
 pub fn mon_rename_vars(m: &Mon, f: &VarRename) -> Mon {
     match m.view() {
         MonView::Unit => Mon::unit(),
@@ -37,6 +39,7 @@ pub fn mon_rename_vars(m: &Mon, f: &VarRename) -> Mon {
 }
 
 /// `Poly.renameVars p f`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.renameVars", lends = [0], boxed)]
 pub fn poly_rename_vars(p: &Poly, f: &VarRename) -> Poly {
     match p.view() {
         PolyView::Num { .. } => p.clone(),
@@ -47,6 +50,7 @@ pub fn poly_rename_vars(p: &Poly, f: &VarRename) -> Poly {
 }
 
 /// `Expr.renameVars e f`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.renameVars", lends = [0], boxed)]
 pub fn expr_rename_vars(e: &Expr, f: &VarRename) -> Expr {
     match e.view() {
         ExprView::Num { .. } | ExprView::NatCast { .. } | ExprView::IntCast { .. } => e.clone(),
@@ -60,11 +64,13 @@ pub fn expr_rename_vars(e: &Expr, f: &VarRename) -> Expr {
 }
 
 /// `Power.collectVars pw s`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Power.collectVars", lends = [0])]
 pub fn power_collect_vars(pw: &Power, s: Vars) -> Vars {
     crate::grind::var_rename::collect_var(pw.x().clone(), s)
 }
 
 /// `Mon.collectVars m s`: the powers' variables, in order.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.collectVars", lends = [0])]
 pub fn mon_collect_vars(mut m: &Mon, mut s: Vars) -> Vars {
     while let MonView::Mult { p, m: rest } = m.view() {
         s = power_collect_vars(p, s);
@@ -74,6 +80,7 @@ pub fn mon_collect_vars(mut m: &Mon, mut s: Vars) -> Vars {
 }
 
 /// `Poly.collectVars p s`: the monomials' variables, in order.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.collectVars", lends = [0])]
 pub fn poly_collect_vars(mut p: &Poly, mut s: Vars) -> Vars {
     while let PolyView::Add { v, p: rest, .. } = p.view() {
         s = mon_collect_vars(v, s);
@@ -83,6 +90,7 @@ pub fn poly_collect_vars(mut p: &Poly, mut s: Vars) -> Vars {
 }
 
 /// `Expr.collectVars e s`: the variables, left to right.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.collectVars", lends = [0])]
 pub fn expr_collect_vars(e: &Expr, s: Vars) -> Vars {
     match e.view() {
         ExprView::Num { .. } | ExprView::NatCast { .. } | ExprView::IntCast { .. } => s,
@@ -95,46 +103,6 @@ pub fn expr_collect_vars(e: &Expr, s: Vars) -> Vars {
 }
 
 // ----- C entries' signatures (their `#[lean_export]` attributes): owned arguments by value.
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Power.renameVars", boxed)]
-pub fn entry_power_rename_vars(pw: Power, f: &VarRename) -> Power {
-    power_rename_vars(&pw, f)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.renameVars", boxed)]
-pub fn entry_mon_rename_vars(m: Mon, f: &VarRename) -> Mon {
-    mon_rename_vars(&m, f)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.renameVars", boxed)]
-pub fn entry_poly_rename_vars(p: Poly, f: &VarRename) -> Poly {
-    poly_rename_vars(&p, f)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.renameVars", boxed)]
-pub fn entry_expr_rename_vars(e: Expr, f: &VarRename) -> Expr {
-    expr_rename_vars(&e, f)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Power.collectVars")]
-pub fn entry_power_collect_vars(pw: Power, s: Vars) -> Vars {
-    power_collect_vars(&pw, s)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.collectVars")]
-pub fn entry_mon_collect_vars(m: Mon, s: Vars) -> Vars {
-    mon_collect_vars(&m, s)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.collectVars")]
-pub fn entry_poly_collect_vars(p: Poly, s: Vars) -> Vars {
-    poly_collect_vars(&p, s)
-}
-
-#[lean_obj::lean_export("Lean.Grind.CommRing.Expr.collectVars")]
-pub fn entry_expr_collect_vars(e: Expr, s: Vars) -> Vars {
-    expr_collect_vars(&e, s)
-}
 
 /// `s.toArray` of a set of variables (in its iteration order).
 pub(crate) fn vars_to_array(s: &Vars) -> Vec<Nat> {

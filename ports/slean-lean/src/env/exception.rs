@@ -21,7 +21,7 @@ pub fn to_message_data(ex: Exception) -> lean_types::lean::message::MessageData 
     use lean_types::lean::internal_exception_id::InternalExceptionIdApi;
     match ex.view() {
         ExceptionView::Error { msg, .. } => msg.clone(),
-        ExceptionView::Internal { id, .. } => crate::data::vocab::message::message_of_format(
+        ExceptionView::Internal { id, .. } => crate::data::vocab::message::of_format(
             lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(&format!(
                 "internal exception #{}",
                 id.idx()
@@ -142,7 +142,8 @@ fn throw_exception(
 }
 
 /// `let ref ← getRef; let (ref, msg) ← AddErrorMessageContext.add ref msg; throw <| .error ref msg`.
-fn throw_with_context(
+#[lean_obj::lean_export("Lean.throwError", erased = [0, 1], red_arg(x2, x3, x4))]
+pub fn throw_with_context(
     monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
     inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
     msg: lean_types::lean::message::MessageData,
@@ -192,16 +193,6 @@ fn with_ref(
         r#ref.into_obj(),
         x,
     )
-}
-
-/// `throwError msg`: the reference from `getRef`, the message's context added, thrown.
-#[lean_obj::lean_export("Lean.throwError", erased = [0, 1], red_arg(x2, x3, x4))]
-pub fn throw_error(
-    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
-    inst: lean_types::lean::exception::MonadError<lean_obj::Obj>,
-    msg: lean_types::lean::message::MessageData,
-) -> lean_obj::Obj {
-    throw_with_context(monad, inst, msg)
 }
 
 /// `throwErrorAt ref msg`: `withRef ref <| throwError msg`.

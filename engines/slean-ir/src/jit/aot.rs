@@ -704,8 +704,8 @@ enum For<'a> {
     Itself(OfPackages),
     /// spec 035 FR50: slean's own library, where Rust has these symbols.
     OurLibrary(&'a FxSet<String>),
-    /// It's one of a shim's: what the functions promise that are compiled together (spec 015 FR24), and whether it's the one that tells
-    /// slean's library of a shim within a program ([`tell_fn`]).
+    /// It's one of a shim's: what the functions promise that are compiled together (spec 015 FR24), and whether it has what
+    /// a program lacks of Lean's own library, whose constants nobody would compute (spec 035 FR10).
     AShim(Arc<Promises>, bool),
 }
 
@@ -917,21 +917,18 @@ fn compile_module(
         For::Itself(_) | For::AShim(..) => None,
     };
     let lacks = |symbol: &str| there.is_none_or(|there| !there.contains(symbol));
-    let (of_packages, batch, tells) = match what_for {
+    let (of_packages, batch, only_data) = match what_for {
         For::Itself(of_packages) => (of_packages, None, false),
         For::OurLibrary(_) => (OfPackages::default(), None, false),
-        For::AShim(batch, tells) => (OfPackages::default(), Some(batch), tells),
+        For::AShim(batch, only_data) => (OfPackages::default(), Some(batch), only_data),
     };
-    // (whoever has one of a module's initializers has them all)
+    // (whoever has one of a module's initializers has them all; and a shim's own module isn't one that anything imports)
     let phase = match info.is_module {
         true => IrPhases::Runtime,
         false => IrPhases::All,
     };
-    let initializes = lacks(&module_init_fn_name(
-        &info.name,
-        info.package.as_deref(),
-        phase,
-    ));
+    let init = module_init_fn_name(&info.name, info.package.as_deref(), phase);
+    let initializes = !only_data && lacks(&init);
     let plan = match initializes {
         true => order.plan(&*env, &info)?,
         false => Vec::new(),
@@ -947,6 +944,7 @@ fn compile_module(
     builder.per_data_object_section(apart);
     let module = ObjectModule::new(builder);
     let by_borrow = super::chooses_by_borrow(module.isa());
+    let short_apart = super::divides_short_apart(module.isa());
     let mut jit = Jit {
         ctx: module.make_context(),
         backend: Backend::Aot(Box::new(Unit {
@@ -976,6 +974,7 @@ fn compile_module(
         caller: None,
         inline_rc: true,
         by_borrow,
+        short_apart,
         counts_runs: false,
         counter: None,
         hb_helper: None,
@@ -1022,9 +1021,9 @@ fn compile_module(
     let mut grounds = Laid::default();
     let own: FxSet<&Name> = nullary.iter().map(|d| d.decl().name()).collect();
     // (the modules of slean's own library are one build: another one's constant is what its module says)
-    let with = |c: &Name| match there {
-        None => own.contains(c) && !set.contains(c),
-        Some(_) => env.stock_links(c),
+    let with = |c: &Name| match there.is_some() || only_data {
+        false => own.contains(c) && !set.contains(c),
+        true => env.stock_links(c),
     };
     for given in &nullary {
         let d = given.decl();
@@ -1055,9 +1054,14 @@ fn compile_module(
             continue;
         }
         if !initializes && linkage == Linkage::Export {
+            let who = match only_data {
+                true => {
+                    "Nothing initializes a program's shim, and slean's library doesn't have it (spec 035 FR10)"
+                }
+                false => "Rust does that, and doesn't have it: its port has to (spec 035 FR50)",
+            };
             return Err(format!(
-                "{n}, a constant of {}, has to be computed as the module is initialized. Rust does that, and doesn't have it: its port has \
-                 to (spec 035 FR50)",
+                "{n}, a constant of {}, has to be computed as the module is initialized. {who}",
                 info.name
             ));
         }
@@ -1135,10 +1139,6 @@ fn compile_module(
         let decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
         Arc::new(Promises::of(&decls, &|f| jit.called(f)))
     });
-    // spec 015 FR23: small callees of this module inlined: each function's body as the passes above left it.
-    let all_funcs_map: FxMap<&Name, &Arc<Decl>> = (funcs.iter())
-        .map(|d| (d.decl().name(), d.decl()))
-        .collect();
     // spec 048 FR9: each pass goes on from what the checks have accepted; what they refuse stays as it was before it.
     struct PreparedFn {
         now: Judged,
@@ -1147,19 +1147,10 @@ fn compile_module(
     // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
     let constants: FxSet<_> = jit.unit().consts.keys().copied().collect();
     let persistent = |c: &Name| constants.contains(&intern(c));
-    let mut right = FxMap::default();
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
-    for was in &funcs {
-        let callee = |f: &Name| all_funcs_map.get(f).map(|d| (*d).clone());
-        let mut pf = PreparedFn {
-            now: was.clone(),
-            alloc_charges: Default::default(),
-        };
-        if let Some((d, charges)) = jit.inlined(was, &callee, &mut right)
-            && let Some(new) = jit.judge(was, Arc::new(d), Default::default())
-        {
-            (pf.now, pf.alloc_charges) = (new, charges);
-        }
+    // spec 015 FR23: small callees of this module inlined: each function's body as the passes above left it.
+    for (now, alloc_charges) in jit.all_inlined(&funcs) {
+        let mut pf = PreparedFn { now, alloc_charges };
         if executable && let Some(new) = jit.fewer_counts(&pf.now, &persistent) {
             pf.now = new;
         }
@@ -1247,7 +1238,6 @@ fn compile_module(
     if executable && info.decls.contains(&Name::from(name!("main"))) {
         main_fn(&mut jit, &info)?;
     }
-    let tells = tells.then(|| tell_fn(&mut jit, &info)).transpose()?;
     let add_heartbeats = jit.define_heartbeats_helper()?;
     let throw = jit.define_throw_helper()?;
     jit.one_meaning()?;
@@ -1286,9 +1276,6 @@ fn compile_module(
     for id in late {
         let s = product.function_symbol(id);
         product.object.symbol_mut(s).weak = true;
-    }
-    if let Some(tells) = tells {
-        run_at_start(&mut product, tells).map_err(|e| format!("{}: {e}", info.name))?;
     }
     if let Some(cie) = cie {
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
@@ -1936,60 +1923,6 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 035 FR10: a function that tells slean's library of the shim `info` that a program has within it (`slean_note_shim_within`): of its
-/// initializer, which the library runs once all of Lean is initialized.
-fn tell_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<FuncId, String> {
-    let mut sig = jit.m().make_signature();
-    sig.params.push(AbiParam::new(types::I8).uext());
-    sig.returns.push(AbiParam::new(types::I64));
-    let init = module_init_fn_name(&info.name, None, IrPhases::All);
-    let init = jit.m().declare_function(&init, Linkage::Export, &sig);
-    let init = init.map_err(|e| e.to_string())?;
-    let sig = jit.m().make_signature();
-    let tells = "_slean_tell_of_shim";
-    define_c_fn(jit, info, tells, Linkage::Local, sig, |t, _| {
-        let init = t.func_ref(init);
-        let init = t.b.ins().func_addr(types::I64, init);
-        t.c_call(
-            "slean_note_shim_within",
-            &[types::I64],
-            types::INVALID,
-            &[init],
-        );
-        t.b.ins().return_(&[]);
-        Ok(())
-    })
-}
-
-/// Has the program that an ELF object is linked into call the object's function `f` before anything else runs: `main`, what else of
-/// the program's or of its libraries' runs before that, and those libraries' initialization of Lean among it.
-fn run_at_start(product: &mut cranelift_object::ObjectProduct, f: FuncId) -> Result<(), String> {
-    use cranelift_object::object::write::Relocation;
-    use cranelift_object::object::{RelocationEncoding, RelocationFlags, RelocationKind};
-    use cranelift_object::object::{SectionFlags, SectionKind, elf};
-    let symbol = product.function_symbol(f);
-    let object = &mut product.object;
-    // (the dynamic linker runs these before the constructors of the program's libraries; no library can have one)
-    let name = b".preinit_array".to_vec();
-    let section = object.add_section(Vec::new(), name, SectionKind::Data);
-    object.section_mut(section).flags = SectionFlags::Elf {
-        sh_type: elf::SHT_PREINIT_ARRAY,
-        sh_flags: elf::SHF_ALLOC | elf::SHF_WRITE,
-    };
-    let entry = Relocation {
-        offset: object.append_section_data(section, &[0; 8], 8),
-        symbol,
-        addend: 0,
-        flags: RelocationFlags::Generic {
-            kind: RelocationKind::Absolute,
-            encoding: RelocationEncoding::Generic,
-            size: 64,
-        },
-    };
-    let added = object.add_relocation(section, entry);
-    added.map_err(|e| e.to_string())
-}
-
 /// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`), which does `steps` after the imports'. It gives the initializers that it calls
 /// only where they're there: their names have to be weak.
 fn init_fn(
@@ -2332,14 +2265,14 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
 }
 
 /// Compiles the modules `mods` of `env` into a shim's object files under `dir` (`<Module>.o`), on
-/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics. (`within`: a program is linked with them, and
-/// the last of `mods` is the shim's own module, [`tell_fn`].)
+/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics. (`of_leans`: the last of
+/// `mods` has what a program lacks of Lean's own library, and nobody runs its initializer.)
 pub fn compile_modules(
     env: Arc<dyn JitEnv>,
     mods: &[Arc<ModuleInfo>],
     dir: &Path,
     jobs: usize,
-    within: bool,
+    of_leans: bool,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -2368,9 +2301,9 @@ pub fn compile_modules(
                     let Some(m) = mods.get(i) else { break };
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
-                        let tells = within && i + 1 == mods.len();
+                        let only_data = of_leans && i + 1 == mods.len();
                         let (env, m) = (env.clone(), m.clone());
-                        let of_a_shim = For::AShim(promises.clone(), tells);
+                        let of_a_shim = For::AShim(promises.clone(), only_data);
                         compile_module(env, m, Order::Files, &out, of_a_shim)
                     })
                     .unwrap_or_else(|p| {

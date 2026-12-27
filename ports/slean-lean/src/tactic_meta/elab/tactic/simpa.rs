@@ -62,7 +62,7 @@ lean_obj::import! {
 
 /// `getLinterUnnecessarySimpa o`.
 pub fn get_linter_unnecessary_simpa(o: &lean_types::lean::linter::init::LinterOptions) -> bool {
-    crate::elab::linter::entries::get_linter_value(
+    crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::elab::tactic::simpa::UNNECESSARY_SIMPA.get(),
         o,
     )
@@ -458,9 +458,9 @@ fn eval_simpa_body(
             .using_arg
             .as_ref()
             .map(|u| slean_init::core_data::init::meta::defs::syntax_unset_trailing(u.clone()));
-        let simp_only = crate::tactic::elab::tactic::simp::exports::mk_simp_only(
+        let simp_only = crate::tactic::elab::tactic::simp::mk_simp_only(
             meta(t),
-            slean_init::core_data::init::meta::defs::syntax_unset_trailing(simp_stx.clone()),
+            &slean_init::core_data::init::meta::defs::syntax_unset_trailing(simp_stx.clone()),
             stats.used_theorems(),
         )?;
         let stx = mk_simpa_suggestion(t, s, use_reducible, &simp_only, using_arg)?;

@@ -132,6 +132,10 @@ pub fn bv_normalize(m: &mut PreProcessM<'_>, hyps: Option<lean_obj::LArray<Hyp>>
 
 /// `bvNormalize.runPipeline`: every pass on the hypotheses collected from the target; `true` when
 /// a pass closed the goal.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline",
+    boxed
+)]
 pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
     crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
         crate::core::rt::message::of_str("Running preprocessing pipeline")
@@ -191,6 +195,7 @@ struct RewrittenProp {
 /// `∀ x₁ … xₙ, guard x₁ → … → guard xₙ → body` becomes
 /// `∀ x₁ … xₙ, guard' x₁ = true → … → body' = true`, a fact whose body rewrites to `True`
 /// dropped.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.normalizeEprQuantifiers", boxed)]
 pub fn normalize_epr_quantifiers(m: &mut PreProcessM<'_>) -> Res<()> {
     use lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblemApi;
     let problem = m.with_state(|s| s.epr_bv_problem().clone());
@@ -347,12 +352,6 @@ fn normalize_epr_fact(
     })
 }
 
-/// `normalizeEprQuantifiers`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.normalizeEprQuantifiers", boxed)]
-pub fn entry_normalize_epr_quantifiers(m: &mut PreProcessM<'_>) -> Res<()> {
-    normalize_epr_quantifiers(m)
-}
-
 /// `passPipeline`.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.passPipeline", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn entry_pass_pipeline(m: &mut PreProcessM<'_>) -> Res<lean_types::List<Pass>> {
@@ -366,15 +365,6 @@ pub fn entry_bv_normalize(
     hyps: &lean_types::Option<lean_obj::LArray<Hyp>>,
 ) -> Res<bool> {
     bv_normalize(m, hyps.get().cloned())
-}
-
-/// `bvNormalize.runPipeline`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline",
-    boxed
-)]
-pub fn entry_run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
-    run_pipeline(m)
 }
 
 /// `withCaches x`.

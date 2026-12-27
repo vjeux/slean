@@ -39,6 +39,7 @@ slean-base	panic	SINK	thread-local	thread	a count, a statistic, or what holds fo
 slean-base	printed	NOTED	thread-local	noted	put back
 slean-base	scoped	IF_LEFT	thread-local	undone	the list of what is to be done itself
 slean-base	stack	END	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
+slean-base	stack	FIRST	thread-local	undone	set once, by whoever started the thread
 slean-base	stack	LOW	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-base	sync	HELD	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	sync	SCOPE_AT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
@@ -205,6 +206,8 @@ slean-leanobj	for_each	VISITED	thread-local	memory	empty tables or a buffer for 
 slean-leanobj	for_each	VISITED_OFFSET	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	apart	set around slean's own work alone
 slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
+slean-meta-arena	grind::ac::cnstr	DiseqCnstr	drop	memory	it frees what it names, one after the other
+slean-meta-arena	grind::ac::cnstr	EqCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	crate	SnapNode	drop	memory	what is in the value, one after another
 slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-meta-arena	omega::problem	Justification	drop	memory	a tree of steps, freed one after the other
@@ -232,6 +235,7 @@ slean-rt	containers::id_memo	FILLED	thread-local	thread	a count, a statistic, or
 slean-os	crate	SignalStack	drop	thread	given back when the thread ends
 slean-rt-core	alloc	WordGuard	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-rt-core	alloc::objects_from	Back	drop	apart	around slean's own work: making objects, compiling, checking, starting up
+slean-rt-core	ended	Share	drop	memory	what a run left, which is handed to the thread that frees it; one that a left frame holds stays until the process ends
 slean-rt-core	frame	Owned	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	io::windows_zones	Calendar	drop	apart	around questions to the ICU that Windows brings, which runs nothing of a user's
 slean-rt-core	init_watch::watching_writes	Restore	drop	undone	it says itself what is to be done (`if_left`)
@@ -283,6 +287,7 @@ slean-rt-core	second_stack::switching	INNERMOST	thread-local	undone	a second sta
 slean-rt-core	session	ACTS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	session	CURRENT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	session	LAST_SESSION	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	session	SHARE_OF_LAST	thread-local	thread	what the thread remembers of its last run, given up when it runs another one's or that run is over
 slean-rt-core	session	THREAD_TRACKING	thread-local	apart	set around slean's own work alone
 slean-rt-core	stack_overflow	STACK	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-rt-core	stop	HERE	thread-local	refused	what the thread holds or lends: compared with where the evaluation began

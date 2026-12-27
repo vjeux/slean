@@ -71,11 +71,16 @@ fn release_at_end() {
     }
 }
 
-extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+/// spec 044 FR58: this thread lets go of its caches now, and each lookup from then on builds what it misses.
+pub fn release_thread_names() {
     let by_addr = BY_ADDR.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
     let cache = CACHE.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
     let literals = OF_LITERALS.try_with(|c| std::mem::take(&mut **c.borrow_mut()));
     drop((by_addr, cache, literals));
+}
+
+extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+    release_thread_names();
     let _ = AT_THREAD_END.try_with(|c| c.set(false));
 }
 

@@ -167,7 +167,8 @@ fn mk_size_of_motives_loop<T>(
 }
 
 /// `ignoreFieldType type`: higher-order fields (other than `Unit →` thunks) are ignored.
-fn ignore_field_type(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
+#[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.ignoreFieldType", lends = [0], boxed)]
+pub fn ignore_field_type(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
     let mut ty = whnf(m, ty)?;
     loop {
         let ExprView::ForallE {
@@ -185,13 +186,16 @@ fn ignore_field_type(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
     }
 }
 
-fn ignore_field(m: &mut MetaM<'_>, x: &Expr) -> R<bool> {
+/// `ignoreField x`.
+#[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.ignoreField", lends = [0], boxed)]
+pub fn ignore_field(m: &mut MetaM<'_>, x: &Expr) -> R<bool> {
     let ty = infer(m, x)?;
     ignore_field_type(m, &ty)
 }
 
 /// `mkSizeOfRecFieldFormIH ih`.
-fn mk_size_of_rec_field_form_ih(m: &mut MetaM<'_>, ih: Expr) -> R<Expr> {
+#[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfRecFieldFormIH", boxed)]
+pub fn mk_size_of_rec_field_form_ih(m: &mut MetaM<'_>, ih: Expr) -> R<Expr> {
     let mut ih = ih;
     loop {
         let t = infer(m, &ih)?;
@@ -332,6 +336,7 @@ fn level_params(lps: &List<Name>) -> Vec<Level> {
 }
 
 /// `mkSizeOfFn recName declName`: declares the `_sizeOf_<i>` function of a recursor.
+#[lean_obj::lean_export("Lean.Meta.mkSizeOfFn", lends = [0, 1], boxed)]
 pub fn mk_size_of_fn(m: &mut MetaM<'_>, rec_name: &Name, decl_name: &Name) -> R<()> {
     trace(m, TR.get(), || m!("recName: ", rec_name))?;
     let rec_info = get_const_info_rec(m, rec_name)?;
@@ -464,6 +469,7 @@ fn name_map(
 }
 
 /// `mkSizeOfSpecLemmaName ctorName`.
+#[lean_obj::lean_export("Lean.Meta.mkSizeOfSpecLemmaName", lends = [0])]
 pub fn mk_size_of_spec_lemma_name(ctor_name: &Name) -> Name {
     name_append(ctor_name, SIZE_OF_SPEC.get())
 }
@@ -480,6 +486,7 @@ fn match_const_info(
 }
 
 /// `mkSizeOfSpecLemmaInstance ctorApp`: the `sizeOf_spec` lemma of a constructor application.
+#[lean_obj::lean_export("Lean.Meta.mkSizeOfSpecLemmaInstance", lends = [0], boxed)]
 pub fn mk_size_of_spec_lemma_instance(m: &mut MetaM<'_>, ctor_app: &Expr) -> R<Expr> {
     let ctor_info = match match_const_info(m, get_app_fn(ctor_app))? {
         Some((c, _)) => match c.view() {
@@ -780,7 +787,7 @@ fn mk_size_of_aux_lemma_proof(
                                     let rf = mk_eq_refl(m, rhs)?;
                                     return mk_lambda_fvars(m, ys, rf);
                                 }
-                                let lhs = crate::meta::whnf::exports::unfold_definition(m, lhs)?;
+                                let lhs = crate::meta::whnf::unfold_definition(m, &lhs)?;
                                 let ctor_app = app_arg(&rhs);
                                 let spec_lemma = mk_size_of_spec_lemma_instance(m, &ctor_app)?;
                                 let st = infer(m, &spec_lemma)?;
@@ -887,7 +894,7 @@ pub fn spec_nested_main(m: &mut MetaM<'_>, cx: &Ctx, lhs: &Expr, rhs: &Expr) -> 
         return mk_eq_refl(m, rhs.clone());
     }
     let lhs = whnf_i(m, lhs)?;
-    let lhs = crate::meta::whnf::exports::unfold_definition(m, lhs)?;
+    let lhs = crate::meta::whnf::unfold_definition(m, &lhs)?;
     spec_nested_loop(m, cx, &lhs, rhs)
 }
 
@@ -1111,6 +1118,7 @@ fn opt(
 
 /// `mkSizeOfInstances typeName`: the `SizeOf` instances of an inductive type's block, and their
 /// specification theorems.
+#[lean_obj::lean_export("Lean.Meta.mkSizeOfInstances", lends = [0], boxed)]
 pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
     use crate::core::rt::trace::prepend_error;
     use crate::meta_match::constructions::ctor_idx::with_exporting;
@@ -1239,11 +1247,6 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.mkSizeOfFn", boxed)]
-    pub fn mk_size_of_fn(m: &mut MetaM<'_>, rec_name: Name, decl_name: Name) -> R<()> {
-        super::mk_size_of_fn(m, &rec_name, &decl_name)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.mkSizeOfFns", boxed)]
     pub fn mk_size_of_fns(
         m: &mut MetaM<'_>,
@@ -1256,21 +1259,6 @@ pub mod exports {
     > {
         let (fns, rec_map) = super::mk_size_of_fns(m, &type_name)?;
         Ok(pair(LArray::from_vec(fns), name_map(&rec_map)))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkSizeOfSpecLemmaName")]
-    pub fn mk_size_of_spec_lemma_name(ctor_name: Name) -> Name {
-        super::mk_size_of_spec_lemma_name(&ctor_name)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkSizeOfSpecLemmaInstance", boxed)]
-    pub fn mk_size_of_spec_lemma_instance(m: &mut MetaM<'_>, ctor_app: Expr) -> R<Expr> {
-        super::mk_size_of_spec_lemma_instance(m, &ctor_app)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkSizeOfInstances", boxed)]
-    pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: Name) -> R<()> {
-        super::mk_size_of_instances(m, &type_name)
     }
 }
 
@@ -1449,21 +1437,6 @@ pub mod private_entries {
         Ok(LOption::from_option(
             super::is_rec_field_q(m, &a, &b, fvar)?.map(Nat::small),
         ))
-    }
-    /// `ignoreFieldType type`.
-    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.ignoreFieldType", boxed)]
-    pub fn ignore_field_type(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
-        super::ignore_field_type(m, &ty)
-    }
-    /// `ignoreField x`.
-    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.ignoreField", boxed)]
-    pub fn ignore_field(m: &mut MetaM<'_>, x: Expr) -> R<bool> {
-        super::ignore_field(m, &x)
-    }
-    /// `mkSizeOfRecFieldFormIH ih`.
-    #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfRecFieldFormIH", boxed)]
-    pub fn mk_size_of_rec_field_form_ih(m: &mut MetaM<'_>, ih: Expr) -> R<Expr> {
-        super::mk_size_of_rec_field_form_ih(m, ih)
     }
     /// `mkSizeOfSpecTheorem indInfo sizeOfFns recMap ctorName`.
     #[lean_obj::lean_export("_private.Lean.Meta.SizeOf.0.Lean.Meta.mkSizeOfSpecTheorem", boxed)]

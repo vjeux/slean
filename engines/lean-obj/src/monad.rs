@@ -40,6 +40,7 @@ pub struct StateCell<S: Value> {
 }
 
 impl<S: Value> StateCell<S> {
+    #[inline]
     fn raw(&self) -> *mut lean_object {
         self.cell.as_raw()
     }
@@ -55,12 +56,14 @@ impl<S: Value> StateCell<S> {
     }
 
     /// Whether the cell is one thread's.
+    #[inline]
     fn is_st(&self) -> bool {
         // SAFETY: a live reference cell, whose header is readable.
         unsafe { lean_is_st(self.raw()) }
     }
 
     /// What was read from the cell, in slean's form: a shared cell's value is always in Lean's.
+    #[inline]
     fn read(&self, v: S) -> S {
         if S::STATE != 0 && !self.is_st() {
             return take_up_state(v);
@@ -85,6 +88,7 @@ impl<S: Value> StateCell<S> {
         }
     }
 
+    #[inline]
     fn with<R>(&self, f: impl FnOnce(&S) -> R) -> R {
         let raw = self.raw();
         // A multi-threaded or persistent `ST.Ref` is read with a new reference instead.
@@ -102,6 +106,7 @@ impl<S: Value> StateCell<S> {
         f(v)
     }
 
+    #[inline]
     fn get(&self) -> S {
         self.own();
         // SAFETY: `cell_get` returns a new reference to the cell's value, an `S`.
@@ -161,6 +166,7 @@ pub trait MonadHandle {
     fn push_args(&self, out: &mut AbiArgs);
     /// The trailing arguments of a call into compiled Lean, for the tier-2 glue.
     #[doc(hidden)]
+    #[inline]
     fn abi_args(&self) -> AbiArgs {
         let mut a = AbiArgs::new();
         self.push_args(&mut a);
@@ -242,6 +248,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> MonadHandle for Layer<'a, C, S, I> 
         = Layer<'b, C, S, I::Reborrowed<'b>>
     where
         Self: 'b;
+    #[inline]
     fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b> {
         Layer {
             ctx: self.ctx,
@@ -249,6 +256,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> MonadHandle for Layer<'a, C, S, I> 
             inner: self.inner.reborrow(),
         }
     }
+    #[inline]
     fn push_args(&self, out: &mut AbiArgs) {
         out.push(self.ctx.as_obj().as_raw());
         out.push(self.st.raw());
@@ -275,6 +283,7 @@ impl<'a, C: Value, S: Value> Layer<'a, C, S, Io<'a>> {
     /// `(x ctx).run init` from Rust code already running in `IO` (an exported `IO` function or
     /// lambda, which receives no handle; `CoreM.toIO`): as [`Layer::run`], over an `Io` handle made
     /// here, which carries nothing since `IO` actions pass no world token.
+    #[inline]
     pub fn run_io<R>(
         ctx: &C,
         init: S,
@@ -299,6 +308,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     /// from `I`, as `ParenthesizerM`/`FormatterM` from `CoreM`): `f` runs on a layer over `ctx`,
     /// a fresh `ST.Ref` holding `init` and `inner`, then `f`'s result and the final state
     /// (spec 023 FR21). The reference is released when `run` returns or `f` unwinds.
+    #[inline]
     pub fn run<R>(
         ctx: &C,
         init: S,
@@ -319,22 +329,26 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     }
 
     /// The context, borrowed for the handle's lifetime.
+    #[inline]
     pub fn ctx(&self) -> &'a C {
         self.ctx
     }
 
     /// The inner layer (`MetaM`'s `CoreM`), reborrowed: borrowing it locks this handle.
+    #[inline]
     pub fn inner_mut(&mut self) -> &mut I {
         &mut self.inner
     }
 
     /// The inner layer, for reading its context or state.
+    #[inline]
     pub fn inner(&self) -> &I {
         &self.inner
     }
 
     /// Runs `f` with the context replaced by `ctx` (`withReader`): the same state cells, the
     /// inner layer reborrowed.
+    #[inline]
     pub fn with_ctx<'b, R>(
         &'b mut self,
         ctx: &'b C,
@@ -351,6 +365,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     /// This handle with the context replaced by `ctx` (`withReader`), as [`Layer::with_ctx`]
     /// without the closure: for an outer layer over it ([`Layer::map_inner`]), such as a
     /// `CompilerM` whose `CoreM` runs at a new recursion depth.
+    #[inline]
     pub fn reborrow_with_ctx<'b>(&'b mut self, ctx: &'b C) -> Layer<'b, C, S, I::Reborrowed<'b>> {
         Layer {
             ctx,
@@ -361,6 +376,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
 
     /// This handle with the context replaced by `ctx`, reborrowed (the value form of
     /// [`Layer::with_ctx`], for building an inner layer of [`Layer::with_inner`]).
+    #[inline]
     pub fn rebind<'b>(&'b mut self, ctx: &'b C) -> Layer<'b, C, S, I::Reborrowed<'b>> {
         Layer {
             ctx,
@@ -371,6 +387,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
 
     /// Runs `f` with the inner layer replaced by `inner` (an inner context change seen from this
     /// layer, as `MetaM`'s `withTheReader Core.Context`), built from this handle's inner layer.
+    #[inline]
     pub fn with_inner<'b, J: MonadHandle, R>(
         &'b mut self,
         inner: impl FnOnce(&'b mut I) -> J,
@@ -388,6 +405,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     /// The value form of [`Layer::with_inner`]: this handle with its inner layer replaced by one
     /// built from it (an inner context change seen from an outer layer, two layers up: `TacticM`
     /// running with a new `MetaM` context).
+    #[inline]
     pub fn map_inner<'b, J: MonadHandle>(
         &'b mut self,
         inner: impl FnOnce(&'b mut I) -> J,
@@ -415,18 +433,21 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     ///     drop(guard);
     /// }
     /// ```
+    #[inline]
     pub fn state(&mut self) -> StateGuard<'_, S> {
         self.st.guard()
     }
 
     /// Reads the state borrowed (no new reference). `f` gets no handle, so it cannot call into
     /// Lean, which alone could replace the value meanwhile.
+    #[inline]
     pub fn with_state<R>(&self, f: impl FnOnce(&S) -> R) -> R {
         self.st.with(f)
     }
 
     /// The state with a new reference. Prefer [`Layer::with_state`]: the extra reference makes
     /// the next update copy the whole state.
+    #[inline]
     pub fn get_state(&self) -> S {
         self.st.get()
     }
@@ -434,6 +455,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     /// The address of the layer's `ST.Ref`: the same for every handle over the same state (an
     /// export's handle over the reference a compiled caller passed included), so Rust state kept
     /// beside a run can be found from any of its handles.
+    #[inline]
     pub fn state_addr(&self) -> usize {
         self.st.cell.addr()
     }
@@ -441,6 +463,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
     /// The layer's state reference itself (a new reference to the same `ST.Ref`), for
     /// `liftWith`'s `run`: a closure that captures it and the context re-enters this layer later
     /// with [`Layer::with_state_ref`], its updates landing in the same cell.
+    #[inline]
     pub fn state_ref(&self) -> LeanRef<S> {
         LeanRef {
             cell: StateCell {
@@ -452,6 +475,7 @@ impl<'a, C: Value, S: Value, I: MonadHandle> Layer<'a, C, S, I> {
 
     /// `x ctx r` from the inner monad over an existing state reference `r` (`liftWith`'s `run`):
     /// `f` runs on a layer over `ctx`, `r` and `inner`, and its state updates stay in `r`.
+    #[inline]
     pub fn with_state_ref<'b, R>(
         ctx: &'b C,
         r: &'b LeanRef<S>,
@@ -479,6 +503,7 @@ pub struct StateGuard<'h, S: Value> {
 
 impl<S: Value> StateGuard<'_, S> {
     /// `s ← f s`, keeping the state exclusive so that functional updates reuse it in place.
+    #[inline]
     pub fn update(&mut self, f: impl FnOnce(S) -> S) {
         // (a function of a user's in `f` that ends with an error would leave the placeholder)
         let _held = slean_base::sync::holding();
@@ -491,6 +516,7 @@ impl<S: Value> StateGuard<'_, S> {
     }
 
     /// Replaces the state with `v`.
+    #[inline]
     pub fn set(&mut self, v: S) {
         self.update(|_| v);
     }
@@ -498,12 +524,14 @@ impl<S: Value> StateGuard<'_, S> {
 
 impl<S: Value> Deref for StateGuard<'_, S> {
     type Target = S;
+    #[inline]
     fn deref(&self) -> &S {
         &self.val
     }
 }
 
 impl<S: Value> DerefMut for StateGuard<'_, S> {
+    #[inline]
     fn deref_mut(&mut self) -> &mut S {
         &mut self.val
     }
@@ -549,12 +577,14 @@ impl<'a, C: Value, I: MonadHandle> MonadHandle for ReaderLayer<'a, C, I> {
         = ReaderLayer<'b, C, I::Reborrowed<'b>>
     where
         Self: 'b;
+    #[inline]
     fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b> {
         ReaderLayer {
             ctx: self.ctx,
             inner: self.inner.reborrow(),
         }
     }
+    #[inline]
     fn push_args(&self, out: &mut AbiArgs) {
         out.push(self.ctx.as_obj().as_raw());
         self.inner.push_args(out);
@@ -578,20 +608,25 @@ impl<'a, C: Value, I: FromArgs<'a>> FromArgs<'a> for ReaderLayer<'a, C, I> {
 impl<'a, C: Value, I: MonadHandle> ReaderLayer<'a, C, I> {
     /// A reader layer of context `ctx` over `inner` (`ReaderT.run x ctx` for an `x` of the outer
     /// monad, run from the inner one).
+    #[inline]
     pub fn new(ctx: &'a C, inner: I) -> Self {
         ReaderLayer { ctx, inner }
     }
     /// The context, borrowed for the handle's lifetime.
+    #[inline]
     pub fn ctx(&self) -> &'a C {
         self.ctx
     }
+    #[inline]
     pub fn inner_mut(&mut self) -> &mut I {
         &mut self.inner
     }
+    #[inline]
     pub fn inner(&self) -> &I {
         &self.inner
     }
     /// Runs `f` with the context replaced by `ctx` (`withReader`).
+    #[inline]
     pub fn with_ctx<'b, R>(
         &'b mut self,
         ctx: &'b C,
@@ -604,6 +639,7 @@ impl<'a, C: Value, I: MonadHandle> ReaderLayer<'a, C, I> {
         f(&mut m)
     }
     /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
+    #[inline]
     pub fn map_inner<'b, J: MonadHandle>(
         &'b mut self,
         f: impl FnOnce(&'b mut I) -> J,
@@ -623,12 +659,14 @@ impl<'a, S: Value, I: MonadHandle> MonadHandle for StateLayer<'a, S, I> {
         = StateLayer<'b, S, I::Reborrowed<'b>>
     where
         Self: 'b;
+    #[inline]
     fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b> {
         StateLayer {
             st: self.st,
             inner: self.inner.reborrow(),
         }
     }
+    #[inline]
     fn push_args(&self, out: &mut AbiArgs) {
         out.push(self.st.raw());
         self.inner.push_args(out);
@@ -650,25 +688,31 @@ impl<'a, S: Value, I: FromArgs<'a>> FromArgs<'a> for StateLayer<'a, S, I> {
 }
 
 impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
+    #[inline]
     pub fn inner_mut(&mut self) -> &mut I {
         &mut self.inner
     }
+    #[inline]
     pub fn inner(&self) -> &I {
         &self.inner
     }
     /// The state, taken out of its cell until the guard drops (as [`Layer::state`]).
+    #[inline]
     pub fn state(&mut self) -> StateGuard<'_, S> {
         self.st.guard()
     }
     /// Reads the state borrowed (as [`Layer::with_state`]).
+    #[inline]
     pub fn with_state<R>(&self, f: impl FnOnce(&S) -> R) -> R {
         self.st.with(f)
     }
     /// The state with a new reference (as [`Layer::get_state`]).
+    #[inline]
     pub fn get_state(&self) -> S {
         self.st.get()
     }
     /// The layer's state reference itself (as [`Layer::state_ref`]).
+    #[inline]
     pub fn state_ref(&self) -> LeanRef<S> {
         LeanRef {
             cell: StateCell {
@@ -678,6 +722,7 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
         }
     }
     /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
+    #[inline]
     pub fn map_inner<'b, J: MonadHandle>(
         &'b mut self,
         f: impl FnOnce(&'b mut I) -> J,
@@ -692,6 +737,7 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
     /// fresh `ST.Ref` holding `init`, `f` run on a layer over it and `inner`, then `f`'s result
     /// and the final state. The layer borrows the ref only for the duration of `f`; the ref
     /// belongs to a local owner, released when `run` returns or `f` unwinds.
+    #[inline]
     pub fn run<R>(
         init: S,
         inner: I,
@@ -709,6 +755,7 @@ impl<'a, S: Value, I: MonadHandle> StateLayer<'a, S, I> {
 
 /// A fresh single-threaded `ST.Ref` holding `init` (`ST.mkRef`), owned by the cell: released
 /// when it drops, on unwind too.
+#[inline]
 fn mk_ref<S: Value>(init: S) -> StateCell<S> {
     StateCell {
         // SAFETY: `lean_st_mk_ref` takes `init`'s reference and returns a new single-threaded
@@ -727,6 +774,7 @@ pub struct LeanRef<T: Value> {
 
 impl<T: Value> LeanRef<T> {
     /// The reference `obj` is, or `None` when it is not an `ST.Ref` object.
+    #[inline]
     pub fn new(obj: Obj) -> Option<Self> {
         (obj.tag() == Some(slean_rt::lean::LeanRef as u8)).then(|| LeanRef {
             cell: StateCell {
@@ -737,27 +785,32 @@ impl<T: Value> LeanRef<T> {
     }
 
     /// `IO.mkRef init`.
+    #[inline]
     pub fn alloc(init: T) -> Self {
         LeanRef { cell: mk_ref(init) }
     }
 
     /// `ST.Ref.get`: the value, with a new reference.
+    #[inline]
     pub fn get(&self) -> T {
         self.cell.get()
     }
 
     /// `ST.Ref.set`.
+    #[inline]
     pub fn set(&self, v: T) {
         self.cell.guard().set(v);
     }
 
     /// `ST.Ref.modify f`: the value taken out of the reference while `f` runs (so that `f`
     /// updates it in place when it is exclusive), then replaced by `f`'s result.
+    #[inline]
     pub fn modify(&self, f: impl FnOnce(T) -> T) {
         self.cell.guard().update(f);
     }
 
     /// The reference object.
+    #[inline]
     pub fn as_obj(&self) -> &Obj {
         &self.cell.cell
     }
@@ -788,12 +841,14 @@ impl<T: Value> LeanRef<T> {
     }
 
     /// The reference holds what Lean code should find there, `by`'s part of it ([`LeanRef::unsettled`]).
+    #[inline]
     pub fn settled(&self, by: Keeper) {
         // SAFETY: a live reference cell, this value's own.
         unsafe { slean_rt::cell_reads::settled(self.cell.raw(), by) }
     }
 
     /// Whether the reference is `by`'s still ([`LeanRef::unsettled`]).
+    #[inline]
     pub fn is_unsettled(&self, by: Keeper) -> bool {
         // SAFETY: a live reference cell, this value's own.
         unsafe { slean_rt::cell_reads::is_unsettled(self.cell.raw(), by) }
@@ -802,6 +857,7 @@ impl<T: Value> LeanRef<T> {
     /// `StateRefT` over this reference: `f` on a layer whose state is this `ST.Ref` and whose
     /// inner monad is `inner`, as a computation closing over its state's reference runs (a
     /// simproc over its cache's `ST.Ref`). The reference keeps the state afterwards.
+    #[inline]
     pub fn with_layer<I: MonadHandle, R>(
         &self,
         inner: I,
@@ -848,12 +904,14 @@ impl<T: ScalarArg, I: MonadHandle> MonadHandle for ScalarReaderLayer<T, I> {
         = ScalarReaderLayer<T, I::Reborrowed<'b>>
     where
         Self: 'b;
+    #[inline]
     fn reborrow<'b>(&'b mut self) -> Self::Reborrowed<'b> {
         ScalarReaderLayer {
             val: self.val,
             inner: self.inner.reborrow(),
         }
     }
+    #[inline]
     fn push_args(&self, out: &mut AbiArgs) {
         // The value as a word: never dereferenced.
         out.push(self.val.to_word() as *mut lean_object);
@@ -878,10 +936,12 @@ impl<'a, T: ScalarArg, I: FromArgs<'a>> FromArgs<'a> for ScalarReaderLayer<T, I>
 impl<T: ScalarArg, I: MonadHandle> ScalarReaderLayer<T, I> {
     /// A scalar reader layer of value `val` over `inner` (`ReaderT.run x val` for an `x` of the
     /// outer monad, run from the inner one).
+    #[inline]
     pub fn new(val: T, inner: I) -> Self {
         ScalarReaderLayer { val, inner }
     }
     /// This handle with its inner layer replaced by `f`'s (as [`Layer::map_inner`]).
+    #[inline]
     pub fn map_inner<'b, J: MonadHandle>(
         &'b mut self,
         f: impl FnOnce(&'b mut I) -> J,
@@ -892,12 +952,15 @@ impl<T: ScalarArg, I: MonadHandle> ScalarReaderLayer<T, I> {
         }
     }
     /// The context.
+    #[inline]
     pub fn val(&self) -> T {
         self.val
     }
+    #[inline]
     pub fn inner_mut(&mut self) -> &mut I {
         &mut self.inner
     }
+    #[inline]
     pub fn inner(&self) -> &I {
         &self.inner
     }

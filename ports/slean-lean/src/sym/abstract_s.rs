@@ -142,6 +142,7 @@ pub fn abstract_fvars_prefix(s: &mut SymM<'_>, e: &Expr, n: usize, xs: &LArray<E
 }
 
 /// `abstractFVars e xs` (`abstractFVarsRange e 0 xs`).
+#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVars", lends = [0, 1], boxed)]
 pub fn abstract_fvars(s: &mut SymM<'_>, e: &Expr, xs: &LArray<Expr>) -> Res<Expr> {
     abstract_fvars_range(s, e, 0, xs)
 }
@@ -167,8 +168,7 @@ fn mk_binders_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr, lambda: boo
     let mut b = abstract_fvars(s, e, xs)?;
     for i in (0..xs.len()).rev() {
         let x = xs.get(i).expect("in bounds");
-        let decl =
-            crate::meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id_bang(x))?;
+        let decl = crate::meta::meta_basic::fvar_id_get_decl(s.inner_mut(), &fvar_id_bang(x))?;
         let (user_name, bi, ty) = decl_parts(&decl);
         let ty = abstract_fvars_prefix(s, &ty, i, xs)?;
         b = if lambda {
@@ -181,11 +181,13 @@ fn mk_binders_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr, lambda: boo
 }
 
 /// `mkLambdaFVarsS xs e`: like `mkLambdaFVars`, with the assumptions of `abstractFVars`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkLambdaFVarsS", lends = [0, 1], boxed)]
 pub fn mk_lambda_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr) -> Res<Expr> {
     mk_binders_fvars_s(s, xs, e, true)
 }
 
 /// `mkForallFVarsS xs e`: like `mkForallFVars`, with the assumptions of `abstractFVars`.
+#[lean_obj::lean_export("Lean.Meta.Sym.mkForallFVarsS", lends = [0, 1], boxed)]
 pub fn mk_forall_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr) -> Res<Expr> {
     mk_binders_fvars_s(s, xs, e, false)
 }
@@ -212,22 +214,4 @@ pub fn entry_abstract_fvars_prefix(
     xs: LArray<Expr>,
 ) -> Res<Expr> {
     abstract_fvars_prefix(s, &e, crate::sym::loose_bvars_s::small(&n), &xs)
-}
-
-/// `abstractFVars e xs`.
-#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVars", boxed)]
-pub fn entry_abstract_fvars(s: &mut SymM<'_>, e: Expr, xs: LArray<Expr>) -> Res<Expr> {
-    abstract_fvars(s, &e, &xs)
-}
-
-/// `mkLambdaFVarsS xs e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkLambdaFVarsS", boxed)]
-pub fn entry_mk_lambda_fvars_s(s: &mut SymM<'_>, xs: LArray<Expr>, e: Expr) -> Res<Expr> {
-    mk_lambda_fvars_s(s, &xs, &e)
-}
-
-/// `mkForallFVarsS xs e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkForallFVarsS", boxed)]
-pub fn entry_mk_forall_fvars_s(s: &mut SymM<'_>, xs: LArray<Expr>, e: Expr) -> Res<Expr> {
-    mk_forall_fvars_s(s, &xs, &e)
 }

@@ -67,7 +67,7 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
                 names.push(get_id(&x));
             } else {
                 names.push(
-                    crate::tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
+                    crate::meta::meta_tactic::intro::mk_fresh_binder_name_for_tactic(
                         meta(t),
                         H.get().clone(),
                     )?,
@@ -76,7 +76,7 @@ pub fn eval_intro_core(t: &mut GrindTacticM<'_>, internalize: bool, ids: &[Synta
         }
         let names = lean_obj::LArray::from_vec(names);
         let r = lift_sym_m(t, move |s| {
-            crate::sym::grind::entry_goal_intros(s, goal, names, hyg)
+            crate::sym::grind::goal_intros(s, &goal, &names, hyg)
         })?;
         intro_goal(t, r, "`intro` failed")?
     };
@@ -96,7 +96,7 @@ pub fn eval_intros_core(t: &mut GrindTacticM<'_>, internalize: bool) -> Res<()> 
     let hyg = hygienic(t);
     let goal = get_main_goal(t)?;
     let r = lift_sym_m(t, move |s| {
-        crate::sym::grind::entry_goal_intros(s, goal, lean_obj::LArray::new(), hyg)
+        crate::sym::grind::goal_intros(s, &goal, &lean_obj::LArray::new(), hyg)
     })?;
     match r.view() {
         IntrosResultView::Goal { goal, .. } => {
@@ -194,7 +194,7 @@ pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let mvar_id = if crate::meta::infer_type::exports::is_prop(meta(t), target)? {
         goal.mvar_id().clone()
     } else {
-        crate::tactic::meta::tactic::apply::exports::exfalso(meta(t), goal.mvar_id().clone())?
+        crate::meta::meta_tactic::apply::exfalso(meta(t), &goal.mvar_id())?
     };
     let Some(mvar_id) = crate::grind::util::mvar_id_by_contra_q(meta(t), mvar_id)?
         .get()
@@ -224,7 +224,7 @@ pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     let cfg = default_discharger_config(ctx.config().clone());
     let ctx = ctx.with_config(cfg);
     let mut g2 = g.map_inner(|gl| gl.rebind(&ctx));
-    crate::sym::grind::entry_goal_mk_sym_simp_discharger(&mut g2, goal)
+    crate::sym::grind::goal_mk_sym_simp_discharger(&mut g2, goal)
 }
 
 names! {
@@ -412,9 +412,7 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         } else {
             get_or_create_backward_rule_from_term(t, term.clone())?
         };
-        let r = lift_sym_m(t, move |s| {
-            crate::sym::grind::entry_goal_apply(s, goal, rule)
-        })?;
+        let r = lift_sym_m(t, move |s| crate::sym::grind::goal_apply(s, &goal, &rule))?;
         match r.view() {
             ApplyResultView::Goals { subgoals } => replace_main_goal(t, subgoals.clone()),
             ApplyResultView::Failed => throw_error(t, m!("`apply` failed, rule is not applicable")),
@@ -451,9 +449,9 @@ pub fn resolve_extra_theorems(
             Some(decl) => {
                 extras.push(ExtraTheorem::fvar(decl.fvar_id().clone()));
                 let e = lean_types::lean::expr::Expr::fvar(decl.fvar_id().clone());
-                thms.push(crate::sym::simp::theorems::entry_mk_theorem_from_expr(
+                thms.push(crate::sym::simp::theorems::mk_theorem_from_expr(
                     meta(t),
-                    e,
+                    &e,
                 )?);
             }
             None => {
@@ -468,8 +466,7 @@ pub fn resolve_extra_theorems(
                     &decl_name,
                 )?;
                 extras.push(ExtraTheorem::r#const(decl_name.clone()));
-                let more =
-                    crate::sym::simp::theorems::entry_mk_theorems_from_decl(meta(t), decl_name)?;
+                let more = crate::sym::simp::theorems::mk_theorems_from_decl(meta(t), &decl_name)?;
                 thms.extend(more.iter().cloned());
             }
         }
@@ -722,9 +719,9 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             ::lean_obj::retype(lift_grind_m(t, move |g| {
                 let mv2 = mv.clone();
                 grind_with_mvar_context(g, &mv, move |g| {
-                    let target = crate::tactic::meta::tactic::util::exports::get_type(
+                    let target = crate::meta::tactic_util::get_type(
                         g.inner_mut().inner_mut().inner_mut(),
-                        mv2,
+                        &mv2,
                     )?;
                     crate::sym::simp::simp_m::entry_simp_m_run(
                         g.inner_mut().inner_mut(),
@@ -750,10 +747,10 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         });
         let mv = mvar_id.clone();
         let gr = lift_grind_m(t, move |g| {
-            crate::sym::simp::goal::entry_result_to_simp_goal_result(
+            crate::sym::simp::goal::result_to_simp_goal_result(
                 g.inner_mut().inner_mut(),
-                simp_result,
-                mv,
+                &simp_result,
+                &mv,
             )
         })?;
         match gr.view() {

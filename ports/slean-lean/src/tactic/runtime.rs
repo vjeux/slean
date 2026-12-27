@@ -28,12 +28,17 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::basic::{Context as MetaContext, ContextApi as MetaContextApi};
 use lean_types::lean::metavar_context::MetavarDeclApi;
-use lean_types::monad::TacticM;
+use lean_types::monad::{MetaM, TacticM};
 
 use crate::meta::term::TermOps;
 
 /// The result of a `TacticM` computation.
 pub type TacticResult<T> = Result<T, Exception>;
+
+/// The `MetaM` handle under a `TacticM` one.
+pub(crate) fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
+    t.inner_mut().inner_mut()
+}
 
 /// The operations of the `TacticM` handle (an extension trait over the generic `Layer`).
 pub trait TacticOps {
@@ -109,20 +114,24 @@ impl<'a> TacticOps for TacticM<'a> {
         self.ctx().recover()
     }
 
+    #[inline]
     fn with_tactic_context<R>(&mut self, ctx: Context, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
         self.with_ctx(&ctx, f)
     }
 
+    #[inline]
     fn with_elaborator<R>(&mut self, n: Name, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
         let ctx = self.ctx().clone().with_elaborator(n);
         self.with_tactic_context(ctx, f)
     }
 
+    #[inline]
     fn with_recover<R>(&mut self, recover: bool, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
         let ctx = self.ctx().clone().with_recover(recover);
         self.with_tactic_context(ctx, f)
     }
 
+    #[inline]
     fn without_recover<R>(&mut self, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
         self.with_recover(false, f)
     }
@@ -135,6 +144,7 @@ impl<'a> TacticOps for TacticM<'a> {
         self.state().set(TacticState::mk(goals));
     }
 
+    #[inline]
     fn modify_goals(&mut self, f: impl FnOnce(List<MVarId>) -> List<MVarId>) {
         self.state()
             .update(|s| TacticState::mk(f(List::from_obj(s.into_obj()))));
@@ -151,6 +161,7 @@ impl<'a> TacticOps for TacticM<'a> {
         Ok(())
     }
 
+    #[inline]
     fn try_catch_restore<R>(
         &mut self,
         x: impl FnOnce(&mut Self) -> TacticResult<R>,
@@ -163,6 +174,7 @@ impl<'a> TacticOps for TacticM<'a> {
         })
     }
 
+    #[inline]
     fn or_else<R>(
         &mut self,
         x: impl FnOnce(&mut TacticM<'_>) -> TacticResult<R>,
@@ -171,6 +183,7 @@ impl<'a> TacticOps for TacticM<'a> {
         self.try_catch_restore(|t| t.without_recover(x), |t, _| y(t))
     }
 
+    #[inline]
     fn observing<R>(
         &mut self,
         x: impl FnOnce(&mut Self) -> TacticResult<R>,
@@ -186,10 +199,12 @@ impl<'a> TacticOps for TacticM<'a> {
         )
     }
 
+    #[inline]
     fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
         self.with_inner(|term| term.map_inner(|meta| meta.rebind(ctx)), f)
     }
 
+    #[inline]
     fn with_mvar_context_tactic<R>(
         &mut self,
         id: &MVarId,
@@ -232,6 +247,7 @@ pub trait TacticCtxOps {
 }
 
 impl<'a> TacticCtxOps for TacticM<'a> {
+    #[inline]
     fn with_term_ctx_tactic<R>(
         &mut self,
         ctx: &lean_types::lean::elab::term::term_elab_m::Context,
@@ -240,6 +256,7 @@ impl<'a> TacticCtxOps for TacticM<'a> {
         self.with_inner(|term| term.rebind(ctx), f)
     }
 
+    #[inline]
     fn with_core_ctx_tactic<R>(
         &mut self,
         ctx: &lean_types::lean::core_m::Context,
@@ -251,6 +268,7 @@ impl<'a> TacticCtxOps for TacticM<'a> {
         )
     }
 
+    #[inline]
     fn with_ref_tactic<R>(&mut self, r: &Syntax, f: impl FnOnce(&mut TacticM<'_>) -> R) -> R {
         use lean_types::lean::core_m::ContextApi as CoreContextApi;
         let core = self.inner().inner().inner().ctx();
@@ -259,6 +277,7 @@ impl<'a> TacticCtxOps for TacticM<'a> {
         self.with_core_ctx_tactic(&ctx, f)
     }
 
+    #[inline]
     fn with_transparency_tactic<R>(
         &mut self,
         mode: crate::meta::basic::TransparencyMode,
@@ -268,9 +287,9 @@ impl<'a> TacticCtxOps for TacticM<'a> {
         if meta.transparency() == mode {
             return f(self);
         }
-        let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+        let keyed = crate::meta::basic_state::config_with_key_set_transparency(
             lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
-            meta.ctx().keyed_config().clone(),
+            &meta.ctx().keyed_config(),
         );
         let ctx = meta.ctx().clone().with_keyed_config(keyed);
         self.with_meta_ctx(&ctx, f)

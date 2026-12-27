@@ -18,7 +18,7 @@ use slean_rt::lean::{
     lean_ref_object, lean_sarray_elem_size, lean_sarray_object, lean_string_object, lean_thunk_get,
     lean_thunk_object,
 };
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What an object is made of, borrowed from it ([`node`]): the safe reader of every object kind
 /// that structural comparisons walk.
@@ -49,25 +49,8 @@ pub enum Node<'a> {
     Opaque(u8),
 }
 
-/// The closure the thunk `o` runs once forced, while it is not computed (none once it is, or for
-/// an object of another kind): what a walk of what the thunk may compute reads (spec 044 FR19:
-/// a base's states, walked on the thread that made them, before another reads them).
-pub fn thunk_closure(o: &Obj) -> Option<&Obj> {
-    if o.tag() != Some(LeanThunk) {
-        return None;
-    }
-    // SAFETY: `o` is a live thunk (its tag): `m_closure` holds the closure it owns until a forcing
-    // takes it (then null). The caller walks `o` where no thread forces it, so the closure stays
-    // alive while it is read.
-    unsafe {
-        let t = o.addr() as *const lean_thunk_object;
-        let c = (*t).m_closure.load(Ordering::Acquire);
-        (!c.is_null()).then(|| &*(std::ptr::addr_of!((*t).m_closure) as *const Obj))
-    }
-}
-
-/// [`thunk_closure`] beside threads that may ask for the thunk's value, a reference of its own: whoever asks meanwhile
-/// waits a moment. None as well where a thread is running it, and it has no value yet ([`node`]).
+/// The closure that the thunk `o` runs when somebody asks for it, a reference of its own, also beside threads that may ask: whoever asks meanwhile
+/// waits a moment. None once it has its value, where a thread is running it just then ([`node`]), and for an object of another kind.
 pub fn thunk_closure_shared(o: &Obj) -> Option<Obj> {
     if o.tag() != Some(LeanThunk) {
         return None;
@@ -134,10 +117,13 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
         }
         LeanArray => {
             // SAFETY: an array object holds `m_size` valid element objects in `m_data`, owned
-            // by the array.
+            // by the array. (Another thread may give one that an import left empty its elements
+            // meanwhile, once, the size last: `LArray::fill`. Either none are there or all.)
             let fields = unsafe {
-                let a = p as *const lean_array_object;
-                std::slice::from_raw_parts((*a).m_data.as_ptr() as *const Obj, (*a).m_size)
+                let a = p as *mut lean_array_object;
+                let size = AtomicUsize::from_ptr(std::ptr::addr_of_mut!((*a).m_size));
+                let elements = (*a).m_data.as_ptr() as *const Obj;
+                std::slice::from_raw_parts(elements, size.load(Ordering::Acquire))
             };
             Node::Array(fields)
         }
@@ -198,6 +184,16 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
         LeanRef => Node::Ref(ref_parts(o).0),
         t => Node::Opaque(t),
     }
+}
+
+/// [`node`] for a walk: an array has its elements, also where an import left them until somebody reads them (spec 017 FR72). Else any
+/// two of those would be the same, and one would be another once it has been read.
+fn node_walked(o: &Obj) -> Node<'_> {
+    if o.is_array() {
+        // SAFETY: a live array.
+        unsafe { slean_rt::object::with_entries(o.as_raw()) };
+    }
+    node(o)
 }
 
 /// BLAKE3 of `bytes`, truncated to 128 bits.
@@ -334,7 +330,7 @@ impl Walk {
     /// Two objects at one place of a diff ([`Walk::thunks`]).
     fn pair<'a>(&self, a: &'a Obj, b: &'a Obj) -> (Node<'a>, Node<'a>) {
         let ask = |o| node_in(o, thunk_closure_shared(o).is_some());
-        match (node(a), node(b)) {
+        match (node_walked(a), node_walked(b)) {
             (Node::Thunk(x), Node::Thunk(y)) if self.thunks && x.is_some() != y.is_some() => {
                 (ask(a), ask(b))
             }
@@ -357,9 +353,8 @@ impl Walk {
     /// [`Walk::fingerprint`], or with `by_ref` a digest in which every node of the current diff's
     /// `before` met so far ([`Walk::before_paths`]) is the reference to its path.
     fn fingerprint_in(&mut self, o: &Obj, by_ref: bool) -> Option<u128> {
-        let n = node(o);
-        if let Node::Scalar(raw) = n {
-            let hash = self.hash;
+        if o.is_scalar() {
+            let (raw, hash) = (o.addr(), self.hash);
             return Some(
                 *self
                     .scalars
@@ -383,7 +378,7 @@ impl Walk {
         self.budget -= 1;
         let start = self.scratch.len();
         let f = self
-            .node_bytes(o, n, by_ref)
+            .node_bytes(o, node_walked(o), by_ref)
             .map(|()| (self.hash)(&self.scratch[start..]));
         self.scratch.truncate(start);
         let f = f?;
@@ -678,7 +673,7 @@ impl Walk {
         if depth == 0 {
             return Some(());
         }
-        let (fields, depth): (&[Obj], u8) = match node(o) {
+        let (fields, depth): (&[Obj], u8) = match node_walked(o) {
             Node::Ctor { fields, .. } => (fields, depth - 1),
             Node::Thunk(Some(v)) if self.thunks => (std::slice::from_ref(v), depth - 1),
             Node::Array(fields) => (fields, 0),
@@ -960,6 +955,47 @@ mod tests {
         check(&[1u8, 2, 3]);
         check(&[1.5f64, 2.5]);
         check(&[1.5f32]);
+    }
+
+    /// spec 017 FR72: an array whose elements an import left until somebody reads them is walked with them: it's what it is once it was
+    /// read, and no other one that waits, too.
+    #[test]
+    fn an_array_that_waits_is_walked_with_its_elements() {
+        use crate::{LArray, Persistent};
+        static ASKED: AtomicUsize = AtomicUsize::new(0);
+        // (each gets how many it has room for, and one more: the room says here which array it is)
+        slean_rt::object::set_entries_of(|addr| {
+            ASKED.fetch_add(1, Ordering::SeqCst);
+            let array = addr as *mut lean_object;
+            // SAFETY: an array of `waits`, which is never freed.
+            let (array, room): (&LArray<Obj>, usize) = unsafe {
+                (
+                    crate::ffi::borrow(&array),
+                    slean_rt::lean::lean_array_capacity(array),
+                )
+            };
+            let element = |n| Persistent::of(&Obj::boxed(room + n)).unwrap();
+            let elements: Vec<_> = (0..room).map(element).collect();
+            array.fill(&elements);
+        });
+        let waits = |room| pair(LArray::<Obj>::to_fill(room).into_obj(), Obj::boxed(0));
+        let is = |room: usize| {
+            let elements = (0..room).map(|n| Obj::boxed(room + n)).collect();
+            pair(LArray::from_vec(elements).into_obj(), Obj::boxed(0))
+        };
+        let digest = |o: &Obj| Walk::new(100).fingerprint(o).unwrap();
+        assert!(!same(&waits(1), &waits(2)));
+        assert!(same(&waits(2), &is(2)) && same(&is(3), &waits(3)));
+        let once = waits(2);
+        assert_eq!([digest(&once), digest(&once)], [digest(&is(2)); 2]);
+        assert_ne!(digest(&waits(1)), digest(&waits(2)));
+        assert_eq!(Walk::new(100).diff(&waits(2), &is(2)), Some(None));
+        assert_ne!(Walk::new(100).diff(&waits(1), &waits(2)), Some(None));
+        assert_eq!(ASKED.load(Ordering::SeqCst), 10);
+        // An empty one that waits for nothing is what it is, and nobody is asked.
+        let empty = || pair(LArray::<Obj>::new().into_obj(), Obj::boxed(0));
+        assert!(same(&empty(), &empty()) && !same(&empty(), &waits(1)));
+        assert_eq!(ASKED.load(Ordering::SeqCst), 11);
     }
 
     /// Shared subobjects are walked once: a DAG of 60 levels, each referencing the one below

@@ -1149,6 +1149,23 @@ pub(crate) struct Promoted {
     num_steps: Natural,
     /// What the run rests on, for an enclosing type class search's cache entry.
     deps: synth_shadow::LeanDeps,
+    noted: Noted,
+}
+
+/// What a run that threw had recorded, as Lean's state holds it when its run throws there (a
+/// `StateRefT` keeps what was written before the exception): what it found, the theorems it used, its
+/// diagnostics, its step count and what it noted. `checkLoops` reads the used theorems after the
+/// exception it catches, `Simp.main`'s `reportDiag` the diagnostics.
+struct Thrown {
+    found: Found,
+    used: Vec<Origin>,
+    diag: Option<Box<Diag>>,
+    num_steps: Natural,
+    noted: Noted,
+}
+
+/// What a run notes in the states of `Meta` and `Core`, however it ends.
+struct Noted {
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
@@ -1157,15 +1174,20 @@ pub(crate) struct Promoted {
     refused: Vec<super::Refused>,
 }
 
-/// What a run that threw had recorded, as Lean's state holds it when its run throws there (a
-/// `StateRefT` keeps what was written before the exception): what it found, the theorems it used, its
-/// diagnostics and its step count. `checkLoops` reads the used theorems after the
-/// exception it catches, `Simp.main`'s `reportDiag` the diagnostics.
-struct Thrown {
-    found: Found,
-    used: Vec<Origin>,
-    diag: Option<Box<Diag>>,
-    num_steps: Natural,
+impl Noted {
+    fn of(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Noted {
+        Noted {
+            zeta_delta: super::take_zeta_delta_fvars(chk),
+            refused: std::mem::take(&mut *chk.ctx.refused.borrow_mut()),
+        }
+    }
+
+    fn tell(self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
+        for x in self.zeta_delta {
+            crate::meta::basic_misc::add_zeta_delta_fvar_id(m, x);
+        }
+        super::warn_of_refused(m, self.refused)
+    }
 }
 
 /// What a run found that Lean's `Simp.State` doesn't have yet ([`slean_meta_arena::simp::Found`]), on Lean's terms: its entries of
@@ -1387,7 +1409,9 @@ fn promote_at(
                     used,
                     diag,
                     num_steps,
+                    noted,
                 } = *t;
+                noted.tell(sm.meta_m())?;
                 apply_records(sm, used, diag, num_steps)?;
                 sm.modify_simp_state(|st| found.file(st));
             }
@@ -1471,22 +1495,14 @@ fn apply_answer(
         diag,
         num_steps,
         deps,
-        zeta_delta,
-        refused,
+        noted,
     } = *p;
     {
         let m = sm.meta_m();
         synth_shadow::record_search_deps(m.inner_mut(), deps)?;
         flush_kept(m)?;
         apply_write_back(m, None, write_back);
-        for fv in zeta_delta {
-            crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
-        }
-        // `checkExponent`'s and `checkShiftLeft`'s warnings, each logged once (`logMessageKind`) as
-        // Meta's run logs it.
-        for n in refused {
-            n.warn(m)?;
-        }
+        noted.tell(m)?;
     }
     apply_records(sm, used, diag, num_steps)?;
     sm.modify_simp_state(|st| found.file(st));
@@ -1853,6 +1869,7 @@ fn thrown_record(
         used,
         diag,
         num_steps: s.num_steps.clone(),
+        noted: Noted::of(chk),
     }))
 }
 
@@ -2035,8 +2052,7 @@ fn promoted(
         diag,
         num_steps: s.num_steps.clone(),
         deps: synth_shadow::LeanDeps::noted(chk),
-        zeta_delta: super::take_zeta_delta_fvars(chk),
-        refused: std::mem::take(&mut *chk.ctx.refused.borrow_mut()),
+        noted: Noted::of(chk),
     }))
 }
 

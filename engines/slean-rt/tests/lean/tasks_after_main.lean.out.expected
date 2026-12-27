@@ -1,0 +1,19 @@
+`main` has returned, and a task with a thread of its own queues one:
+  it ends
+  the process ends
+`main` has returned, and a task with a thread of its own queues one and waits for it:
+  it waits
+  the process hangs
+`main` has returned, and the same while a task of the queue runs:
+  it waits
+  the busy one ends
+  what was queued runs
+  it ends
+  the process ends
+`main` has returned, and a task of the queue queues one:
+  it ends
+  what was queued runs
+  the process ends
+`main` has returned, and a task of the queue queues one and waits for it:
+  it waits
+  the process hangs

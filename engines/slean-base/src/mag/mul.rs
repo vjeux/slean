@@ -3,22 +3,79 @@
 //!
 //! - the schoolbook's ([`school`]), and half of it for a square ([`square`]);
 //! - Karatsuba's ([`karatsuba`]) from [`KARATSUBA`] limbs on: three products of half the length;
-//! - Toom and Cook's ([`toom3`]) from [`TOOM3`] on: five of a third of the length (the points and the
-//!   order of the last steps are M. Bodrato's, "Towards Optimal Toom-Cook Multiplication for
+//! - Toom and Cook's ([`toom3`]) from [`TOOM3`] on: five of a third of the length, at GMP's points (the
+//!   order of the last steps is M. Bodrato's, "Towards Optimal Toom-Cook Multiplication for
 //!   Univariate and Multivariate Polynomials in Characteristic 2 and 0", 2007);
-//! - a transform's ([`ntt`]), from the length that [`ntt::takes`] says on;
+//! - Toom and Cook's in four pieces ([`toom44`]) from [`TOOM4`] on: seven of a quarter of the length;
+//!   and in six ([`toom66`]) from [`TOOM6`] on: eleven of a sixth;
+//! - for numbers of unlike lengths, Toom and Cook's with the longer one in more pieces than the shorter one:
+//!   three by two ([`toom32`]), four by two ([`toom42`]), four by three ([`toom43`]) and five by three ([`toom53`]);
+//! - Schönhage and Strassen's transform's ([`fft`]), from the length that [`fft::takes`] says on;
 //! - the schoolbook's by a longer number that is mostly zeros, for its other limbs only ([`sparse`]).
 //!
 //! A product takes its room once: each step works in the result and in scratch that its caller gives.
 
-use super::{add_at, add_to, difference, negate, ntt, sub_from, sum};
+use super::toom::{
+    LESS, MINUS, combined, exact, sign, toom8_room, toom32, toom32_room, toom42, toom43,
+    toom43_room, toom44, toom44_room, toom53, toom54, toom63, toom66, toom66_room,
+};
+use super::{add_at, add_to, difference, fft, sub_from, sum};
+
+// The limits are set by measuring, as GMP's `tuneup` sets its own: the time of every way that can take a pair of lengths, for each length to 440 limbs and
+// for lengths 1% apart from there to 3,400, with the shorter number of each hundredth of the longer one's length that can matter; then the limits whose choices
+// lose least; then all of it again, with those limits at work in the products that the ways ask for, until they stay. (A way is at its best where its
+// parts split evenly further down, so the ways' times cross many times about each limit, by some hundredths.)
 
 /// From this many limbs of the shorter number on, a product is Karatsuba's, and a square.
 const KARATSUBA: usize = 24;
 const KARATSUBA_SQUARE: usize = 40;
 
-/// From this many limbs of the shorter number on, a product is Toom and Cook's.
+/// From this many limbs of the shorter number on, a product of numbers of about one length is Toom and Cook's ([`toom3`]), and a square.
 const TOOM3: usize = 110;
+const TOOM3_SQUARE: usize = 126;
+
+/// From this many limbs of the shorter number on, a product of numbers of about one length is Toom and Cook's in four pieces ([`toom44`]), and a square.
+const TOOM4: usize = 550;
+
+/// From this many limbs of the shorter number on, a product of numbers of about one length is Toom and Cook's in six pieces ([`toom66`]), and a square.
+const TOOM6: usize = 740;
+const TOOM6_SQUARE: usize = 860;
+
+/// From this many limbs of the shorter number on, a product of a longer number in four parts and this one in two ([`toom42`]) is taken where the shorter one
+/// has at most half of the longer one's limbs and at least 45% of them; and from so many on where it has at least 40%. A longer one goes by pieces.
+const TOOM42: usize = 50;
+const TOOM42_LONGER: usize = 80;
+
+/// From this many limbs of the shorter number on, a product of a longer number in three parts and this one in two ([`toom32`]) is taken where the shorter one
+/// has at least 7 limbs more than half of the longer one's and at most two of its thirds. (Nearer to half it's Karatsuba's: a half is then hardly shorter
+/// than the shorter number, and Toom-3/2 is up to 6% slower at some lengths.)
+const TOOM32: usize = 44;
+
+/// From this many limbs of the shorter number on, a product of a longer number in four parts and this one in three ([`toom43`]) is taken where the shorter
+/// one has more than two of the longer one's thirds and at most three of its quarters.
+const TOOM43: usize = 74;
+
+/// From this many limbs of the shorter number on, a product of a longer number in five parts and this one in three ([`toom53`]) is taken where the shorter
+/// one has at least 7 limbs more than half of the longer one's and at most three of its fifths.
+const TOOM53: usize = 130;
+
+// (Toom-5/3's room, five products of a fifth's length and one more, is less than Toom-3's, which `scratch` counts from Toom-3's limit on: so that it
+// does for Toom-5/3 too, its limit is not below it)
+const _: () = assert!(TOOM53 >= TOOM3);
+
+/// From this many limbs of the shorter number on, a product of a longer number in six parts and this one in three ([`toom63`]) is taken where the shorter
+/// one has more than two of the longer one's sixths and at most half of its limbs: where Toom-4/2 can't take it; from so many on where Toom-4/2 can
+/// (below, Toom-6/3 is up to 7% slower than Toom-4/2 at some lengths); and from so many on where the shorter one has less than 37% of the longer one's
+/// limbs (below, pieces are up to 3% faster at some lengths).
+const TOOM63: usize = 124;
+const TOOM63_OVER_42: usize = 300;
+const TOOM63_NEAR_A_THIRD: usize = 200;
+
+/// From this many limbs of the shorter number on, a product of a longer number in five parts and this one in four ([`toom54`]) is taken where the shorter
+/// one has more than three quarters of the longer one's limbs and at most four of its fifths; from so many on where it has more than three fifths (below,
+/// Toom-4/3 and Toom-3/2 are up to 2% faster at some lengths).
+const TOOM54: usize = 148;
+const TOOM54_BELOW: usize = 540;
 
 /// Up to this many limbs of the shorter number, zeros in the longer one are looked for.
 const SPARSE: usize = 32;
@@ -49,7 +106,7 @@ pub(super) fn add_mul<const W: usize>(r: &mut [u64], a: &[u64], x: &[u64; W]) ->
 
 /// `r = |a - b|` of the length of `r`, that of `a`, for a `b` no longer: whether `a` is below `b`. The order is found from the highest limbs, and then one
 /// difference is taken, in that order.
-fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
+pub(super) fn distance(r: &mut [u64], a: &[u64], b: &[u64]) -> bool {
     let (low, high) = a.split_at(b.len());
     let below = high.iter().all(|&x| x == 0)
         && low
@@ -194,18 +251,38 @@ fn square_rows(r: &mut [u64], a: &[u64]) {
     doubled(r, a);
 }
 
-/// How much scratch [`multiply`] needs for a longer number of `n` limbs: what each step takes, and what
-/// the longest product it makes needs.
+/// How much scratch [`multiply`] needs for numbers of which the longer one has `n` limbs and the shorter at least half of that, or for twice the shorter
+/// one's length: what each step takes, the most of the ways that it may take at that length, and what the longest products that it makes need, which
+/// are Karatsuba's halves.
 fn scratch(mut n: usize) -> usize {
     let mut room = 0;
     while n >= KARATSUBA {
-        if n < TOOM3 {
-            n = n.div_ceil(2);
-            room += 2 * n + 1;
-        } else {
-            n = n.div_ceil(3) + 1;
-            room += 9 * n;
+        let mut step = 2 * n.div_ceil(2) + 1;
+        if n >= TOOM3.min(TOOM3_SQUARE) {
+            step = step.max(9 * (n.div_ceil(3) + 1));
         }
+        if n >= TOOM4 {
+            step = step.max(toom44_room(n));
+        }
+        if n >= TOOM6.min(TOOM6_SQUARE) {
+            step = step.max(toom66_room(n));
+        }
+        if n >= TOOM32 {
+            step = step.max(toom32_room(n));
+        }
+        if n >= TOOM43 {
+            step = step.max(toom43_room(n));
+        }
+        if n >= 2 * TOOM63.min(TOOM54) {
+            // (Toom-6/3 at `n` twice the shorter number, whose parts are shorter than a quarter of `n`; Toom-5/4 at the longer one, its parts a fifth)
+            step = step.max(toom8_room(n.div_ceil(4)));
+        }
+        if n >= 2 * TOOM42 - 1 {
+            // (`toom42`'s three products, of a quarter of the longer number and one more, which is less than the shorter one, half of `n`)
+            step = step.max(6 * n.div_ceil(2) + 6);
+        }
+        room += step;
+        n = n.div_ceil(2);
     }
     room
 }
@@ -213,9 +290,9 @@ fn scratch(mut n: usize) -> usize {
 /// `a·b`, neither empty.
 pub(super) fn product(a: &[u64], b: &[u64]) -> Vec<u64> {
     let (a, b) = if a.len() >= b.len() { (a, b) } else { (b, a) };
-    if ntt::takes(a, b) {
+    if fft::takes(a, b) {
         let mut r = vec![0; a.len() + b.len()];
-        ntt::product_into(&mut r, a, b);
+        fft::product_into(&mut r, a, b);
         super::trim(&mut r);
         return r;
     }
@@ -363,14 +440,25 @@ fn some_squared(r: &mut [u64], a: &[u64]) -> bool {
 
 /// `r = a·b` for `r` as long as both together, and `a` no shorter than `b`.
 pub(super) fn product_into(r: &mut [u64], a: &[u64], b: &[u64]) {
-    if ntt::takes(a, b) {
-        return ntt::product_into(r, a, b);
+    if fft::takes(a, b) {
+        return fft::product_into(r, a, b);
     }
     write_short_product(r, a, b);
 }
 
 /// [`product_into`] without a transform.
-pub(super) fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
+#[inline]
+fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
+    match *b {
+        [y] => times_limb(r, a, y),
+        _ => write_by_length(r, a, b),
+    }
+}
+
+/// [`write_short_product`] for a `b` of two limbs or more, by the way for its length. (A function of its own: the loops of the shortest products need every
+/// register that there is, and the loop for one limb beside them took one: products by 2 and 3 limbs then took 3 to 9% more time.)
+#[inline(never)]
+fn write_by_length(r: &mut [u64], a: &[u64], b: &[u64]) {
     let same = core::ptr::eq(a, b);
     if same && few_squared(r, a) {
         return;
@@ -392,20 +480,88 @@ pub(super) fn write_short_product(r: &mut [u64], a: &[u64], b: &[u64]) {
     multiply(r, a, b, &mut t);
 }
 
+/// `r = a·y`, for `r` one limb longer than `a` (GMP's `mpn_mul_1`): each limb's product with the high half of the one before. (Out of line: every product
+/// passes the place that asks for it, and would save registers for this loop.)
+#[inline(never)]
+fn times_limb(r: &mut [u64], a: &[u64], y: u64) {
+    let (r, top) = r.split_at_mut(a.len());
+    let mut high = 0;
+    for (r, &x) in r.iter_mut().zip(a) {
+        (*r, high) = x.carrying_mul(y, high);
+    }
+    top[0] = high;
+}
+
 /// `r = a·b`, for `r` as long as both together, `a` no shorter than `b`, and [`scratch`] `t`.
+#[inline(never)]
 pub(super) fn multiply(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
+    if core::ptr::eq(a, b) && a.len() < KARATSUBA_SQUARE {
+        square(r, a);
+    } else if b.len() < KARATSUBA {
+        school(r, a, b);
+    } else {
+        in_parts(r, a, b, t);
+    }
+}
+
+/// [`multiply`] for numbers long enough to be cut in parts, whose products are `multiply`'s again. (A function of its own: the short products, which are
+/// most of a long one's, then don't pay for the registers and the room that these ways need, 2 to 3% of a product of 64 to 100 limbs.)
+#[inline(never)]
+fn in_parts(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     let (n, m) = (a.len(), b.len());
     let same = core::ptr::eq(a, b);
-    if same && n < KARATSUBA_SQUARE {
-        square(r, a);
-    } else if m < KARATSUBA {
-        school(r, a, b);
+    let fifth = n.div_ceil(5);
+    if m >= TOOM54
+        && m > 3 * fifth
+        && m <= 4 * fifth
+        && 4 * fifth < n
+        && (m > 3 * n.div_ceil(4) || m >= TOOM54_BELOW)
+    {
+        toom54(r, a, b, t);
+    } else if m > 3 * n.div_ceil(4) {
+        // about one length, most often: as many parts of the one as of the other
+        if m < if same { TOOM3_SQUARE } else { TOOM3 } {
+            karatsuba(r, a, b, t);
+        } else if m < TOOM4 {
+            toom3(r, a, b, t);
+        } else if m < if same { TOOM6_SQUARE } else { TOOM6 } || m <= 5 * n.div_ceil(6) {
+            toom44(r, a, b, t);
+        } else {
+            toom66(r, a, b, t);
+        }
     } else if m <= n.div_ceil(2) {
-        by_pieces(r, a, b, t);
-    } else if m < TOOM3 || m <= 2 * n.div_ceil(3) {
-        karatsuba(r, a, b, t);
+        // (a quarter of `a` is then shorter than `b`, which has a top half)
+        let from = if 20 * m >= 9 * n {
+            TOOM42
+        } else {
+            TOOM42_LONGER
+        };
+        let toom42_fits = m >= from && 5 * m >= 2 * n;
+        let sixth = n.div_ceil(6);
+        let from63 = if toom42_fits { TOOM63_OVER_42 } else { TOOM63 };
+        if m >= from63
+            && m > 2 * sixth
+            && 5 * sixth < n
+            && (100 * m >= 37 * n || m >= TOOM63_NEAR_A_THIRD)
+        {
+            toom63(r, a, b, t);
+        } else if toom42_fits {
+            toom42(r, a, b, t);
+        } else {
+            by_pieces(r, a, b, t);
+        }
+    } else if m >= TOOM53 && 2 * m >= n + 14 && m <= 3 * n.div_ceil(5) {
+        toom53(r, a, b, t);
+    } else if m <= 2 * n.div_ceil(3) {
+        match m >= TOOM32 && 2 * m >= n + 14 {
+            true => toom32(r, a, b, t),
+            false => karatsuba(r, a, b, t),
+        }
     } else {
-        toom3(r, a, b, t);
+        match m >= TOOM43 {
+            true => toom43(r, a, b, t),
+            false => karatsuba(r, a, b, t),
+        }
     }
 }
 
@@ -469,114 +625,91 @@ fn karatsuba(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     };
 }
 
-/// The values of `a0 + a1·x + a2·x²` at 1, -1 and -2, of `k + 1` limbs, for parts `a0` and `a1` of `k`
-/// limbs and `a2` of at most `k`; the ones below 0 as what is above 0, with `true`.
-fn values(at: [&mut [u64]; 3], a: &[u64], k: usize) -> [bool; 2] {
-    let [one, minus_one, minus_two] = at;
-    let ((a0, rest), top) = (a.split_at(k), k);
+/// The values at 1, −1 and 2 of `a0 + a1·x + a2·x²`, for parts `a0` and `a1` of `k` limbs and `a2` of at most `k`, of `k + 1` limbs each, the one at −1 as its
+/// absolute value: whether it's below 0. The one at 2 is twice the one at 1 and `a2`, less `a0`.
+fn values(at: [&mut [u64]; 3], a: &[u64], k: usize) -> bool {
+    let [one, minus_one, two] = at;
+    let (a0, rest) = a.split_at(k);
     let (a1, a2) = rest.split_at(k);
-    // a0 + a2 in all three
-    one[..k].copy_from_slice(a0);
-    one[top] = 0;
-    add_to(one, a2);
-    minus_one.copy_from_slice(one);
-    sub_from(minus_one, a1);
+    one[k] = u64::from(sum(&mut one[..k], a0, a2));
+    difference(minus_one, one, a1);
     add_to(one, a1);
-    // -2: twice the value at -1 and a2 together, less a0
-    minus_two.copy_from_slice(minus_one);
-    add_to(minus_two, a2);
-    let mut above = 0;
-    for x in minus_two.iter_mut() {
-        (*x, above) = (*x << 1 | above, *x >> 63);
-    }
-    sub_from(minus_two, a0);
-    [minus_one, minus_two].map(|v| {
-        let below = v[top] >> 63 == 1;
-        if below {
-            negate(v);
-        }
-        below
-    })
+    two.copy_from_slice(one);
+    add_to(two, a2);
+    combined::<1, 0, MINUS>(two, a0);
+    sign(minus_one)
 }
 
-/// `x / 2`, for an even `x` that may be below 0.
-fn halve(x: &mut [u64]) {
-    let n = x.len();
-    for i in 0..n - 1 {
-        x[i] = x[i] >> 1 | x[i + 1] << 63;
-    }
-    x[n - 1] = (x[n - 1] as i64 >> 1) as u64;
-}
-
-/// `x / 3`, for a multiple `x` of 3 that may be below 0.
-fn third(x: &mut [u64]) {
-    /// `1/3` modulo `β`.
-    const THIRD: u64 = 0xaaaa_aaaa_aaaa_aaab;
-    let mut take = 0;
-    for x in x {
-        let (rest, borrow) = x.overflowing_sub(take);
-        *x = rest.wrapping_mul(THIRD);
-        // three times the quotient's limb is `rest` and this many `β`
-        take = u64::from(*x > u64::MAX / 3) + u64::from(*x > u64::MAX / 3 * 2) + u64::from(borrow);
-    }
-}
-
-/// [`multiply`] by the products of the values at 0, 1, -1, -2 and infinity of the two polynomials
-/// that have the numbers' thirds as coefficients, for a `b` with a high third.
+/// [`multiply`] by the products of the values at 0, 1, −1, 2 and ∞ of the two polynomials that have the numbers' thirds as coefficients (GMP's points, its
+/// manual's "Toom 3-Way Multiplication"), for a `b` with a high third. The coefficients of the product come from its values at 1, −1 and 2 by the steps of
+/// M. Bodrato ("Towards Optimal Toom-Cook Multiplication for Univariate and Multivariate Polynomials in Characteristic 2 and 0", 2007), the sign of the
+/// value at −1 taken in its first steps, so that what is halved or divided by 3 is above 0.
 fn toom3(r: &mut [u64], a: &[u64], b: &[u64], t: &mut [u64]) {
     let k = a.len().div_ceil(3);
     let (w, same) = (2 * k + 2, core::ptr::eq(a, b));
     let (v1, t) = t.split_at_mut(w);
+    let (vm1, t) = t.split_at_mut(w);
     let (v2, t) = t.split_at_mut(w);
-    let (v3, t) = t.split_at_mut(w);
-    {
+    let below = {
         let (x, rest) = r.split_at_mut(k + 1);
         let (y, rest) = rest.split_at_mut(k + 1);
         let z = &mut rest[..k + 1];
-        let x_signs = values([&mut *x, &mut *y, &mut *z], a, k);
+        let below = values([&mut *x, &mut *y, &mut *z], a, k);
         if same {
             multiply(v1, x, x, t);
-            multiply(v2, y, y, t);
-            multiply(v3, z, z, t);
+            multiply(vm1, y, y, t);
+            multiply(v2, z, z, t);
+            false
         } else {
             let (u, t) = t.split_at_mut(3 * (k + 1));
             let (ux, u) = u.split_at_mut(k + 1);
             let (uy, uz) = u.split_at_mut(k + 1);
-            let y_signs = values([&mut *ux, &mut *uy, &mut *uz], b, k);
+            let below = below != values([&mut *ux, &mut *uy, &mut *uz], b, k);
             multiply(v1, x, ux, t);
-            multiply(v2, y, uy, t);
-            multiply(v3, z, uz, t);
-            if x_signs[0] != y_signs[0] {
-                negate(v2);
-            }
-            if x_signs[1] != y_signs[1] {
-                negate(v3);
-            }
+            multiply(vm1, y, uy, t);
+            multiply(v2, z, uz, t);
+            below
         }
+    };
+    let (c0, high) = r.split_at_mut(2 * k);
+    let (_, c4) = high.split_at_mut(2 * k);
+    multiply(c0, &a[..k], &b[..k], t);
+    multiply(c4, &a[2 * k..], &b[2 * k..], t);
+    interpolate3(r, k, [v1, vm1, v2], below);
+}
+
+/// The coefficients of a product of five, `c0` to `c4`, from its values at 1, −1 and 2 (`2k + 2` limbs each; at −1 its absolute value, `below` it's
+/// below 0), with `c0` and `c4` in their places in `r` (`k` limbs a part); and `r` the product.
+pub(super) fn interpolate3(r: &mut [u64], k: usize, values: [&mut [u64]; 3], below: bool) {
+    let [v1, vm1, v2] = values;
+    let (c0, high) = r.split_at(2 * k);
+    let (_, c4) = high.split_at(2 * k);
+    // with c0, …, c4 the coefficients: v1 = c4 + c3 + c2 + c1 + c0, vm1 = ±(c4 − c3 + c2 − c1 + c0), v2 = 16c4 + 8c3 + 4c2 + 2c1 + c0
+    // v2 = (v2 − W(−1))/3 = 5c4 + 3c3 + c2 + c1; v1 = (v1 − W(−1))/2 = c3 + c1; vm1 = c0 − W(−1) = −c4 + c3 − c2 + c1
+    if below {
+        add_to(v2, vm1);
+        add_to(v1, vm1);
+        add_to(vm1, c0);
+    } else {
+        sub_from(v2, vm1);
+        sub_from(v1, vm1);
+        combined::<0, 0, LESS>(vm1, c0);
     }
-    let (v0, high) = r.split_at_mut(2 * k);
-    let (between, v4) = high.split_at_mut(2 * k);
-    multiply(v0, &a[..k], &b[..k], t);
-    multiply(v4, &a[2 * k..], &b[2 * k..], t);
-    // the coefficients of the product, from its values at 1, -1 and -2
-    sub_from(v3, v1);
-    third(v3);
+    exact::<0, 3>(v2);
+    exact::<1, 1>(v1);
+    // v2 = (v2 + vm1)/2 − 2c4 = 2c3 + c1; vm1 = v1 − vm1 − c4 = c2; v2 = c3; v1 = c1
+    add_to(v2, vm1);
+    exact::<1, 1>(v2);
+    combined::<0, 1, MINUS>(v2, c4);
+    combined::<0, 0, LESS>(vm1, v1);
+    sub_from(vm1, c4);
+    sub_from(v2, v1);
     sub_from(v1, v2);
-    halve(v1);
-    sub_from(v2, v0);
-    // v3 = (v2 - v3)/2 + 2·v4
-    negate(v3);
-    add_to(v3, v2);
-    halve(v3);
-    add_to(v3, v4);
-    add_to(v3, v4);
-    add_to(v2, v1);
-    sub_from(v2, v4);
-    sub_from(v1, v3);
-    between.copy_from_slice(&v2[..2 * k]);
-    add_to(v4, &v2[2 * k..]);
+    // the product: c0 and c4 are in their places, c2 goes into its own, c1 and c3 are added
+    r[2 * k..4 * k].copy_from_slice(&vm1[..2 * k]);
+    add_at(r, 4 * k, &vm1[2 * k..]);
     add_at(r, k, v1);
-    add_at(r, 3 * k, v3);
+    add_at(r, 3 * k, v2);
 }
 
 /// `a·b` by the schoolbook alone, whatever their lengths.
@@ -591,7 +724,7 @@ pub(super) fn by_school(a: &[u64], b: &[u64]) -> Vec<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{add_mag, shl_mag, sub_mag};
+    use super::super::{add_mag, negate, shl_mag, sub_mag};
     use super::*;
     use crate::random::Random;
 
@@ -629,20 +762,63 @@ mod tests {
             2 * KARATSUBA,
             KARATSUBA_SQUARE,
             TOOM3,
+            TOOM3_SQUARE,
             2 * TOOM3,
             3 * TOOM3,
+            TOOM4,
+            4 * TOOM4 / 3,
+            TOOM6,
+            TOOM6_SQUARE,
+            6 * TOOM6 / 5,
+            2 * TOOM42,
+            20 * TOOM42 / 9,
+            2 * TOOM42_LONGER,
+            5 * TOOM42_LONGER / 2,
+            2 * TOOM32 - 14,
+            3 * TOOM32 / 2,
+            4 * TOOM43 / 3,
+            3 * TOOM43 / 2,
+            2 * TOOM53 - 14,
+            5 * TOOM53 / 3,
+            2 * TOOM63,
+            3 * TOOM63,
+            100 * TOOM63_NEAR_A_THIRD / 37,
+            2 * TOOM63_OVER_42,
+            5 * TOOM54 / 4,
+            5 * TOOM54_BELOW / 3,
         ];
-        let mut lengths: Vec<usize> = (1..=8).chain([13, 350, 694, 1000]).collect();
+        let mut lengths: Vec<usize> = (1..=8).chain([13, 200, 350, 694, 1000]).collect();
         lengths.extend(edges.iter().flat_map(|&n| n - 2..=n + 2));
         for &n in &lengths {
             for m in [
                 n,
                 n - n / 9,
+                5 * n.div_ceil(6) + 1,
+                5 * n.div_ceil(6),
+                3 * n.div_ceil(4) + 1,
+                3 * n.div_ceil(4),
+                2 * n.div_ceil(3) + 1,
+                2 * n.div_ceil(3),
+                3 * n.div_ceil(5) + 1,
+                3 * n.div_ceil(5),
+                (n + 14).div_ceil(2),
+                (n + 14).div_ceil(2) - 1,
                 n.div_ceil(2) + 1,
                 n.div_ceil(2),
+                (9 * n).div_ceil(20),
+                (9 * n).div_ceil(20) - 1,
+                (37 * n).div_ceil(100),
+                (37 * n).div_ceil(100) - 1,
+                2 * n.div_ceil(6) + 1,
+                2 * n.div_ceil(6),
+                4 * n.div_ceil(5),
+                4 * n.div_ceil(5) + 1,
+                (2 * n).div_ceil(5),
+                (2 * n).div_ceil(5) - 1,
                 n.div_ceil(3),
                 1,
             ] {
+                let m = m.clamp(1, n);
                 for _ in 0..3 {
                     let (a, b) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
                     let r = by_school(&a, &b);
@@ -665,23 +841,96 @@ mod tests {
         }
     }
 
+    /// `a·b` by the definition: each limb of one times each limb of the other, in 128 bits, all `a.len() + b.len()` limbs.
+    fn by_definition(a: &[u64], b: &[u64]) -> Vec<u64> {
+        let mut r = vec![0; a.len() + b.len()];
+        for (i, &x) in a.iter().enumerate() {
+            let mut above = 0;
+            for (j, &y) in b.iter().enumerate() {
+                let t = u128::from(x) * u128::from(y) + u128::from(r[i + j]) + above;
+                r[i + j] = t as u64;
+                above = t >> 64;
+            }
+            r[i + b.len()] = above as u64;
+        }
+        r
+    }
+
+    /// spec 010 FR2: a product is right over room that held other numbers, as it is inside another product, and with the scratch that a caller gives: each
+    /// way writes every limb of it. At the least and at the most lengths that each way takes, beside them where another one does, and squares (spec 014
+    /// FR92 for the ways' proofs).
+    #[test]
+    fn products_over_room_that_held_numbers() {
+        let mut rng = Random::new(0x6c1b_9f02_77d4_3a85);
+        let mut shapes = vec![
+            // Toom-4/2 for half and for 45% and 40% of the longer number, or pieces
+            (2 * TOOM42, TOOM42),
+            (2 * TOOM42, TOOM42 - 1),
+            (20 * TOOM42 / 9, TOOM42),
+            (20 * TOOM42 / 9 + 1, TOOM42),
+            (5 * TOOM42_LONGER / 2, TOOM42_LONGER),
+            (5 * TOOM42_LONGER / 2 + 1, TOOM42_LONGER),
+            // Toom-3/2, or Karatsuba
+            (2 * TOOM32 - 14, TOOM32),
+            (2 * TOOM32 - 14, TOOM32 - 1),
+            (2 * TOOM32 - 13, TOOM32),
+            // Toom-5/3 and Toom-3/2
+            (2 * TOOM53 - 14, TOOM53),
+            (2 * TOOM53 - 14, TOOM53 - 1),
+            (2 * TOOM53 - 13, TOOM53),
+            // Toom-4/3 and Karatsuba
+            (4 * TOOM43 / 3, TOOM43),
+            (4 * TOOM43 / 3, TOOM43 - 1),
+            // Toom-6/3 at half and near a third, and the ways beside it
+            (2 * TOOM63, TOOM63),
+            (2 * TOOM63, TOOM63 - 1),
+            (100 * TOOM63_NEAR_A_THIRD / 37, TOOM63_NEAR_A_THIRD),
+            (100 * TOOM63_NEAR_A_THIRD / 37, TOOM63_NEAR_A_THIRD - 1),
+            (3 * TOOM63 - 6, TOOM63),
+            (2 * TOOM63_OVER_42, TOOM63_OVER_42),
+            (2 * TOOM63_OVER_42, TOOM63_OVER_42 - 1),
+            // (and at two of the longer number's sixths exactly, where Toom-6/3 may not go: its shorter number would have no third part)
+            (3 * TOOM63_NEAR_A_THIRD, TOOM63_NEAR_A_THIRD),
+            (3 * TOOM63_NEAR_A_THIRD, TOOM63_NEAR_A_THIRD + 1),
+            (3 * TOOM63_NEAR_A_THIRD + 6, TOOM63_NEAR_A_THIRD + 2),
+            // Toom-5/4 at four fifths, above three quarters and below
+            (5 * TOOM54 / 4, TOOM54),
+            (5 * TOOM54 / 4, TOOM54 - 1),
+            (5 * TOOM54_BELOW / 3 - 4, TOOM54_BELOW),
+            (5 * TOOM54_BELOW / 3 - 4, TOOM54_BELOW - 1),
+        ];
+        for n in [100, 150, 300, TOOM4 + 20, 4 * TOOM4 / 3] {
+            shapes.extend([
+                (n, 3 * n.div_ceil(5)),
+                (n, 3 * n.div_ceil(5) + 1),
+                (n, 2 * n.div_ceil(3)),
+                (n, 2 * n.div_ceil(3) + 1),
+                (n, 3 * n.div_ceil(4)),
+                (n, 3 * n.div_ceil(4) + 1),
+                (n, n),
+            ]);
+        }
+        for n in [6 * TOOM6 / 5, 6 * TOOM6 / 5 + 1, 4 * TOOM6 / 3] {
+            shapes.extend([(n, 5 * n.div_ceil(6)), (n, 5 * n.div_ceil(6) + 1), (n, n)]);
+        }
+        for (n, m) in shapes {
+            let (a, b) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
+            let mut t = vec![0x3333_3333_3333_3333; scratch(n.min(2 * m))];
+            let mut r = vec![0x5555_5555_5555_5555; n + m];
+            multiply(&mut r, &a, &b, &mut t);
+            assert!(r == by_definition(&a, &b), "{n} and {m}");
+            if n == m {
+                r.fill(0x5555_5555_5555_5555);
+                multiply(&mut r, &a, &a, &mut t);
+                assert!(r == by_definition(&a, &a), "{n} squared");
+            }
+        }
+    }
+
     /// spec 010 FR2: products and squares of two numbers of one length that the caller knows, by the way that `Nat.powMod` takes, and the square in rows
     /// at every length, are what the definition gives (each limb of one times each limb of the other, in 128 bits), over limbs that weren't 0.
     #[test]
     fn products_of_one_length_are_by_definition() {
-        let by_definition = |a: &[u64], b: &[u64]| {
-            let mut r = vec![0; a.len() + b.len()];
-            for (i, &x) in a.iter().enumerate() {
-                let mut above = 0;
-                for (j, &y) in b.iter().enumerate() {
-                    let t = u128::from(x) * u128::from(y) + u128::from(r[i + j]) + above;
-                    r[i + j] = t as u64;
-                    above = t >> 64;
-                }
-                r[i + b.len()] = above as u64;
-            }
-            r
-        };
         let mut rng = Random::new(0x2f3c_66a1_90d7_be45);
         for n in 1..=20 {
             for k in 0..40 {
@@ -728,27 +977,48 @@ mod tests {
         assert!(!is_sparse(&[0, 0, 0, 0, 0, 0, 0, 5], &[1, 2]));
     }
 
-    /// spec 010 FR2: the parts of a product by thirds: a value below 0 as its negation, a half and a
-    /// third of one.
+    /// spec 010 FR2: Toom's exact quotients by `2^S·D`, for each `D` that divides `β − 1` and each `S` that its steps take, are the quotients of
+    /// multiples of numbers of every size, and `sign` gives the absolute value of a value below 0 and says that it is.
     #[test]
-    fn halves_and_thirds_of_numbers_below_zero() {
+    fn exact_quotients_and_signs() {
         let mut rng = Random::new(0xd131_0ba6_98df_b5ac);
         for _ in 0..2000 {
             let n = 1 + rng.below(9);
-            let mut x = some_mag(&mut rng, n);
-            // (room for three times it, and for a sign)
-            x.extend([0, 0]);
+            let mut q = some_mag(&mut rng, n);
+            // (room for 120 times it, and for a sign; or the highest limb used, too)
+            match rng.below(2) {
+                0 => q.extend([0, 0]),
+                _ => q.push(rng.bits() >> 8),
+            }
+            let times = |d: u64| {
+                let mut x = by_school(&q, &[d]);
+                x.resize(q.len(), 0);
+                x
+            };
+            let mut x = times(3);
+            exact::<0, 3>(&mut x);
+            assert!(x == q, "{q:x?} by 3");
+            let mut x = times(6);
+            exact::<1, 3>(&mut x);
+            assert!(x == q, "{q:x?} by 6");
+            let mut x = times(24);
+            exact::<3, 3>(&mut x);
+            assert!(x == q, "{q:x?} by 24");
+            let mut x = times(60);
+            exact::<2, 15>(&mut x);
+            assert!(x == q, "{q:x?} by 60");
+            let mut x = times(2);
+            exact::<1, 1>(&mut x);
+            assert!(x == q, "{q:x?} by 2");
             for below in [false, true] {
-                let mut y = x.clone();
+                let mut y = q.clone();
+                y.push(0);
                 if below {
                     negate(&mut y);
                 }
-                let (mut two, mut three) = (y.clone(), y.clone());
-                add_to(&mut two, &y);
-                add_to(&mut three, &two);
-                halve(&mut two);
-                third(&mut three);
-                assert!(two == y && three == y, "{x:x?} {below}");
+                let mut z = q.clone();
+                z.push(0);
+                assert!(sign(&mut y) == below && y == z, "{q:x?} {below}");
             }
         }
     }

@@ -204,6 +204,7 @@ pub fn to_expr_gate(g: Gate) -> Expr {
 }
 
 /// `instToExprBVPred.go x`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVPred.go", lends = [0])]
 pub fn bv_pred_go(x: &BVPred) -> Expr {
     match x.view() {
         BVPredView::Bin { w, lhs, op, rhs } => app(
@@ -224,11 +225,13 @@ pub fn bv_pred_go(x: &BVPred) -> Expr {
 }
 
 /// `mkBoolAtomWrapper e`: `BitVec.ofBool e`, shared.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.mkBoolAtomWrapper", lends = [0], boxed)]
 pub fn mk_bool_atom_wrapper(s: &mut SymM<'_>, e: &Expr) -> Res<Expr> {
     crate::sym::sym_m::share(s, Expr::app(c(BITVEC_OF_BOOL.get()), e.clone()))
 }
 
 /// `FunAtom.atomExpr funAtom`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.FunAtom.atomExpr", lends = [0], boxed)]
 pub fn fun_atom_atom_expr(
     s: &mut SymM<'_>,
     fa: &lean_types::lean::meta::tactic::bv_decide::reflect::basic::FunAtom,
@@ -246,27 +249,6 @@ pub fn fun_atom_atom_expr(
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVExpr.go")]
 pub fn entry_bv_expr_go(_w: Nat, x: BVExpr) -> Expr {
     bv_expr_go(&x)
-}
-
-/// `instToExprBVPred.go x`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVPred.go")]
-pub fn entry_bv_pred_go(x: BVPred) -> Expr {
-    bv_pred_go(&x)
-}
-
-/// `mkBoolAtomWrapper e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.mkBoolAtomWrapper", boxed)]
-pub fn entry_mk_bool_atom_wrapper(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
-    mk_bool_atom_wrapper(s, &e)
-}
-
-/// `FunAtom.atomExpr funAtom`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.FunAtom.atomExpr", boxed)]
-pub fn entry_fun_atom_atom_expr(
-    s: &mut SymM<'_>,
-    fa: lean_types::lean::meta::tactic::bv_decide::reflect::basic::FunAtom,
-) -> Res<Expr> {
-    fun_atom_atom_expr(s, &fa)
 }
 
 /// Version-neutral access to `SymM` inside `ReifyM` (`GrindM`-stacked in >= v4.36, `SymM`-stacked in <= v4.35).
@@ -304,6 +286,7 @@ pub fn get_atom_number(m: &mut ReifyM<'_>, e: &Expr) -> Option<Nat> {
 }
 
 /// `ReifyM.lookup e width synthetic`: the atom's number, registering a new atom.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.lookup", lends = [0, 1], boxed)]
 pub fn lookup(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res<Nat> {
     let key = ExprPtr::mk(e.clone());
     if let Some(atom) = m.with_state(|s| s.atoms().get(&key).cloned()) {
@@ -411,12 +394,6 @@ pub fn entry_get_atom_number(m: &mut ReifyM<'_>, e: &Expr) -> Res<lean_types::Op
         Some(n) => lean_types::Option::some(n),
         None => lean_types::Option::none(),
     })
-}
-
-/// `ReifyM.lookup e width synthetic`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.lookup", boxed)]
-pub fn entry_lookup(m: &mut ReifyM<'_>, e: Expr, width: Nat, synthetic: bool) -> Res<Nat> {
-    lookup(m, &e, &width, synthetic)
 }
 
 /// `ReifyM.atoms`.
@@ -555,6 +532,7 @@ pub fn lemma_m_run<R>(
 
 /// `atomsAssignmentExpr`: the atoms as an `RArray` of `PackedBitVec`s, cached until the next
 /// atom.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr", boxed)]
 pub fn atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::StateApi;
     let cached = m.with_state(|s| s.atoms_assignment_expr_cache().get().cloned());
@@ -643,12 +621,6 @@ pub fn entry_lemma_m_run(
             .map_err(Exception::from_obj)
     })?;
     Ok(lean_types::Prod::new(r, lemmas))
-}
-
-/// `atomsAssignmentExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifyM.atomsAssignmentExpr", boxed)]
-pub fn entry_atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
-    atoms_assignment_expr(m)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -787,6 +759,7 @@ pub fn inst_to_expr_bv_pred() -> ToExprInst {
 
 /// `instToExprBVLogicalExpr.go x`: `x` as the expression of its constructors (`toExpr` of its
 /// predicates, Booleans and gates).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVLogicalExpr.go", lends = [0])]
 pub fn bv_logical_expr_go(x: &BVLogicalExpr) -> Expr {
     match x.view() {
         BVLogicalExprView::Literal { a0 } => Expr::app(c(B_LITERAL.get()), bv_pred_go(a0)),
@@ -816,12 +789,6 @@ pub fn bv_logical_expr_go(x: &BVLogicalExpr) -> Expr {
             ],
         ),
     }
-}
-
-/// `instToExprBVLogicalExpr.go x`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.instToExprBVLogicalExpr.go")]
-pub fn inst_to_expr_bv_logical_expr_go(x: BVLogicalExpr) -> Expr {
-    bv_logical_expr_go(&x)
 }
 
 /// `instance : ToExpr BVLogicalExpr`: its type `BVLogicalExpr`.

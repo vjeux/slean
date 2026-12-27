@@ -107,7 +107,7 @@ pub fn mk_cbv_theorem_from_const(
             let app = crate::meta::imports::mk_app_n(val.clone(), &LArray::from_vec(xs.to_vec()));
             let symm = calls::mk_eq_symm(m, app)?;
             let inv_val = calls::mk_lambda_fvars(m, xs, symm)?;
-            thm_decl_name = crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
+            thm_decl_name = crate::tactic_meta::meta::tactic::aux_lemma::mk_aux_lemma(
                 m,
                 level_params.clone(),
                 inv_type,
@@ -127,28 +127,31 @@ pub fn mk_cbv_theorem_from_const(
 
 /// `s.addEntry e`.
 pub fn cbv_eval_state_add_entry(s: CbvEvalState, e: &CbvEvalEntry) -> CbvEvalState {
-    let lemmas = NameMap::<Theorems>::from_obj(s.lemmas().clone());
-    let entries = NameMap::<LArray<CbvEvalEntry>>::from_obj(s.entries().clone());
-    let fn_lemmas = lemmas
-        .get(|a, b| quick_cmp(a, b), e.app_fn())
-        .cloned()
-        .unwrap_or_else(empty_theorems);
-    let fn_entries = entries
-        .get(|a, b| quick_cmp(a, b), e.app_fn())
-        .cloned()
-        .unwrap_or_default();
-    let lemmas = lemmas.insert(
-        |a, b| quick_cmp(a, b),
-        e.app_fn().clone(),
-        theorems_insert(fn_lemmas, e.thm()),
-    );
-    let entries = entries.insert(
-        |a, b| quick_cmp(a, b),
-        e.app_fn().clone(),
-        fn_entries.push(e.clone()),
-    );
-    s.with_lemmas(lemmas.into_obj())
-        .with_entries(entries.into_obj())
+    s.update_lemmas(|lemmas| {
+        let lemmas = NameMap::<Theorems>::from_obj(lemmas);
+        let of_fn = lemmas
+            .get(|a, b| quick_cmp(a, b), e.app_fn())
+            .cloned()
+            .unwrap_or_else(empty_theorems);
+        let of_fn = theorems_insert(of_fn, e.thm());
+        lemmas
+            .insert(|a, b| quick_cmp(a, b), e.app_fn().clone(), of_fn)
+            .into_obj()
+    })
+    .update_entries(|entries| {
+        let entries = NameMap::<LArray<CbvEvalEntry>>::from_obj(entries);
+        let of_fn = entries
+            .get(|a, b| quick_cmp(a, b), e.app_fn())
+            .cloned()
+            .unwrap_or_default();
+        entries
+            .insert(
+                |a, b| quick_cmp(a, b),
+                e.app_fn().clone(),
+                of_fn.push(e.clone()),
+            )
+            .into_obj()
+    })
 }
 
 /// `CbvEvalState.rebuildLemmas entries appFn lemmas`: the `Theorems` of `appFn` rebuilt from the

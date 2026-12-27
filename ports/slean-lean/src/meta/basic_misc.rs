@@ -33,6 +33,7 @@ pub fn add_zeta_delta_fvar_id(m: &mut MetaM<'_>, fvar_id: FVarId) {
 }
 
 /// `getLocalDeclFromUserName userName`.
+#[lean_obj::lean_export("Lean.Meta.getLocalDeclFromUserName", lends = [0], boxed)]
 pub fn get_local_decl_from_user_name(m: &mut MetaM<'_>, user_name: &Name) -> MetaResult<LocalDecl> {
     let lctx = m.ctx().lctx().clone();
     match crate::data::vocab::local_context::find_from_user_name_q(&lctx, user_name)
@@ -188,7 +189,7 @@ pub fn get_param_names(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Vec<Na
         let mut out = Vec::new();
         for x in xs {
             let fvar_id = crate::data::vocab::expr::fvar_id_bang(x);
-            let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
+            let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)?;
             out.push(crate::data::vocab::local_context::user_name(&decl));
         }
         Ok(LArray::from_vec(out))
@@ -213,7 +214,7 @@ pub fn get_def_info_temp(m: &MetaM<'_>, info: &ConstantInfo) -> Option<ConstantI
         T::All | T::Default => Some(info.clone()),
         _ => {
             let name = crate::data::vocab::declaration::ci_name(info);
-            ((crate::env::reducibility_attrs::get_reducibility_status_core_ex(m.env(), name) as u8)
+            ((crate::env::reducibility_attrs::get_reducibility_status_core(&m.env(), &name) as u8)
                 == 0)
                 .then(|| info.clone())
         }
@@ -239,7 +240,7 @@ pub fn is_class_quick_const_q(
     const_name: &Name,
 ) -> MetaResult<crate::meta::basic::LOption<Name>> {
     use crate::meta::basic::LOption;
-    if m.with_env_ref(|env| crate::env::class::is_class_ref(env, const_name)) {
+    if m.with_env_ref(|env| crate::env::class::is_class(env, const_name)) {
         return Ok(LOption::Some(const_name.clone()));
     }
     Ok(match get_const_temp_q(m, const_name)? {
@@ -583,6 +584,7 @@ pub fn pp_context_run_meta_m(
 /// compiled code builds them (`pap`s of the lambdas' boxed forms, which are this module's
 /// entries): the message runs `f` in the pretty-printing context, `es` decides
 /// `hasSyntheticSorry`, and a missing context gives a fixed message.
+#[lean_obj::lean_export("Lean.MessageData.ofLazyM")]
 pub fn message_data_of_lazy_m(
     f: lean_obj::Obj,
     es: lean_obj::LArray<Expr>,
@@ -605,6 +607,7 @@ pub fn message_data_of_lazy_m(
 
 /// `MessageData.ofLazyM._lam_0 f ppctx`: `f` run by `PPContext.runMetaM`; an error becomes
 /// `[Error pretty printing: <error>]`.
+#[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_0", world, boxed)]
 pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
@@ -618,7 +621,7 @@ pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj 
                     crate::data::vocab::message_format::string_to_message_data_port(
                         lean_obj::LString::new("[Error pretty printing: "),
                     ),
-                    crate::data::vocab::message::message_of_format(Format::text(s)),
+                    crate::data::vocab::message::of_format(Format::text(s)),
                 ),
                 crate::data::vocab::message_format::string_to_message_data_port(
                     lean_obj::LString::new("]"),
@@ -631,6 +634,7 @@ pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj 
 
 /// `MessageData.ofLazyM._lam_1 es mctx`: does an expression of `es`, instantiated in `mctx`,
 /// have a synthetic sorry.
+#[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_1", boxed)]
 pub fn of_lazy_m_lam_1(es: &lean_obj::Obj, mctx: lean_obj::Obj) -> u8 {
     use lean_obj::Value as _;
     let es = lean_obj::LArray::<Expr>::cast_ref(es);
@@ -642,9 +646,10 @@ pub fn of_lazy_m_lam_1(es: &lean_obj::Obj, mctx: lean_obj::Obj) -> u8 {
 }
 
 /// `MessageData.ofLazyM._lam_2 ()`: `MessageData.lazy`'s message for a missing context.
+#[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_2", world, boxed)]
 pub fn of_lazy_m_lam_2(_unit: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(
+    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(
         "(invalid MessageData.lazy, missing context)",
     )))
     .into_obj()
@@ -1072,26 +1077,6 @@ pub mod exports {
         super::pp_context_run_meta_m(&pp, x)
     }
 
-    #[lean_obj::lean_export("Lean.MessageData.ofLazyM")]
-    pub fn message_data_of_lazy_m(
-        f: lean_obj::Obj,
-        es: lean_obj::LArray<Expr>,
-    ) -> lean_types::lean::message::MessageData {
-        super::message_data_of_lazy_m(f, es)
-    }
-    #[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_0", world, boxed)]
-    pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj {
-        super::of_lazy_m_lam_0(f, ppctx)
-    }
-    #[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_1", boxed)]
-    pub fn of_lazy_m_lam_1(es: &lean_obj::Obj, mctx: lean_obj::Obj) -> u8 {
-        super::of_lazy_m_lam_1(es, mctx)
-    }
-    #[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_2", world, boxed)]
-    pub fn of_lazy_m_lam_2(unit: lean_obj::Obj) -> lean_obj::Obj {
-        super::of_lazy_m_lam_2(unit)
-    }
-
     pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<bool> {
         super::fvar_id_has_forward_deps(m, &fvar_id)
     }
@@ -1161,13 +1146,6 @@ pub mod exports {
     pub fn add_zeta_delta_fvar_id(m: &mut MetaM<'_>, fvar_id: FVarId) -> MetaResult<()> {
         super::add_zeta_delta_fvar_id(m, fvar_id);
         Ok(())
-    }
-    #[lean_obj::lean_export("Lean.Meta.getLocalDeclFromUserName", boxed)]
-    pub fn get_local_decl_from_user_name(
-        m: &mut MetaM<'_>,
-        user_name: Name,
-    ) -> MetaResult<LocalDecl> {
-        super::get_local_decl_from_user_name(m, &user_name)
     }
     pub fn get_fvar_from_user_name(m: &mut MetaM<'_>, user_name: Name) -> MetaResult<Expr> {
         super::get_fvar_from_user_name(m, &user_name)

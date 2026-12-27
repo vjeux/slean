@@ -10,6 +10,7 @@ use lean_types::prelude::*;
 /// empty. A change of the instances in effect only invalidates the entries whose search consulted
 /// the class it affects (`RecordedDeps.instClassChanges`): such an entry is rejected when it is
 /// looked up, and replaced when its query is stored again.
+#[lean_obj::lean_export("Lean.Environment.synthCache", boxed)]
 pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
     match env.synth_cache_raw_q().get() {
         Some(v) => SynthInstanceCache::from_obj(v.clone().into_obj()),
@@ -21,24 +22,8 @@ pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
 }
 
 /// `Environment.setSynthCache env c`: replaces the persistent tier.
+#[lean_obj::lean_export("Lean.Environment.setSynthCache")]
 pub fn environment_set_synth_cache(env: LeanEnvironment, c: SynthInstanceCache) -> LeanEnvironment {
     let raw = lean_types::init::core::NonScalar::from_obj(c.into_obj());
     env.with_synth_cache_raw_q(lean_types::Option::from_option(Some(raw)))
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Environment.synthCache", boxed)]
-    pub fn environment_synth_cache(env: &LeanEnvironment) -> SynthInstanceCache {
-        super::environment_synth_cache(env)
-    }
-    #[lean_obj::lean_export("Lean.Environment.setSynthCache")]
-    pub fn environment_set_synth_cache(
-        env: LeanEnvironment,
-        c: SynthInstanceCache,
-    ) -> LeanEnvironment {
-        super::environment_set_synth_cache(env, c)
-    }
 }

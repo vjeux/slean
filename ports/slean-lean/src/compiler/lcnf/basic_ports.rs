@@ -19,8 +19,6 @@ pub mod entries {
     use lean_types::prelude::*;
     use slean_rt::containers::key::Key;
 
-    use crate::compiler::lcnf::basic::FVarIdHashSet;
-
     /// The `default` of a derived `Inhabited` instance (Lean represents `Inhabited` by its field).
     fn inhabited<T: lean_obj::Value>(inst: Obj) -> T {
         T::from_obj(inst)
@@ -925,12 +923,6 @@ pub mod entries {
             || crate::compiler_ir::compiler::specialize::has_specialize_attribute(env, name))
     }
 
-    /// `collectType` (lines 1118–1129).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType")]
-    pub fn collect_type(e: Expr, s: FVarIdHashSet) -> FVarIdHashSet {
-        crate::compiler::lcnf::basic::collect_type(&e, s)
-    }
-
     /// `.const n []` for a constant name of one string component: the module's closed term.
     fn const0(n: &'static str) -> Expr {
         Expr::r#const(
@@ -1167,11 +1159,7 @@ pub mod entries {
         us: lean_types::List<Level>,
     ) -> Expr {
         let s = d.to_signature();
-        crate::meta::level_params::exports::instantiate_level_params_no_cache(
-            s.r#type().clone(),
-            s.level_params().clone(),
-            us,
-        )
+        crate::meta::level_params::instantiate(&s.r#type(), s.level_params().clone(), us)
     }
 
     /// `Decl.instantiateParamsLevelParams` (lines 1090–1091): `params.mapMono` of each parameter's
@@ -1184,8 +1172,8 @@ pub mod entries {
         let s = d.to_signature();
         let r: Result<LArray<Param>, std::convert::Infallible> =
             crate::compiler::lcnf::basic::map_mono_m(s.params(), |p| {
-                let ty = crate::meta::level_params::exports::instantiate_level_params_no_cache(
-                    p.r#type().clone(),
+                let ty = crate::meta::level_params::instantiate(
+                    &p.r#type(),
                     s.level_params().clone(),
                     us.clone(),
                 );
@@ -1245,11 +1233,7 @@ pub mod entries {
         }
 
         fn expr(&self, e: &Expr) -> Expr {
-            crate::meta::level_params::exports::instantiate_level_params_no_cache(
-                e.clone(),
-                self.params.clone(),
-                self.us.clone(),
-            )
+            crate::meta::level_params::instantiate(&e, self.params.clone(), self.us.clone())
         }
 
         fn params(&self, ps: &LArray<Param>) -> LArray<Param> {

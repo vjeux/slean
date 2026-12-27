@@ -36,6 +36,7 @@ impl<'a, T: TraceM<'a>> InfoTreeM for T {
     fn get_info_state(&self) -> InfoState {
         self.trace_core().with_state(|s| s.info_state().clone())
     }
+    #[inline]
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
         // The info state taken out of the state, so `f` updates it in place (a push onto its
         // trees copies nothing).
@@ -50,6 +51,7 @@ impl InfoTreeM for CommandM<'_> {
     fn get_info_state(&self) -> InfoState {
         self.with_state(|s| s.info_state().clone())
     }
+    #[inline]
     fn modify_info_state(&mut self, f: impl FnOnce(InfoState) -> InfoState) {
         self.state().update(|s| s.update_info_state(f))
     }
@@ -280,6 +282,7 @@ pub fn realize_global_const_with_infos(
 }
 
 /// `realizeGlobalNameWithInfos ref id`.
+#[lean_obj::lean_export("Lean.Elab.realizeGlobalNameWithInfos", lends = [0, 1], boxed)]
 pub fn realize_global_name_with_infos(
     m: &mut CoreM<'_>,
     r#ref: &Syntax,
@@ -314,16 +317,6 @@ pub fn realize_global_const_with_infos_entry(
     expected_type: LOption<Expr>,
 ) -> Result<List<Name>, Exception> {
     realize_global_const_with_infos(m, &id, expected_type.get())
-}
-
-/// `realizeGlobalNameWithInfos`'s entry.
-#[lean_obj::lean_export("Lean.Elab.realizeGlobalNameWithInfos", boxed)]
-pub fn realize_global_name_with_infos_entry(
-    m: &mut CoreM<'_>,
-    r#ref: Syntax,
-    id: Name,
-) -> Result<List<Prod<Name, List<lean_obj::LString>>>, Exception> {
-    realize_global_name_with_infos(m, &r#ref, &id)
 }
 
 /// `CommandContextInfo.save` at `MetaM` (and the monads above it): the environment, file map,
@@ -808,7 +801,7 @@ pub fn context_info_pp_goals(
             let goals = List::<MVarId>::from_obj(caps[0].take());
             let mut out: Option<Format> = None;
             for g in goals.iter() {
-                let f = crate::meta::pp_goal::exports::pp_goal(mm, g).map_err(|e| e.into_obj())?;
+                let f = crate::meta::pp_goal::pp_goal(mm, g).map_err(|e| e.into_obj())?;
                 // `Std.Format.prefixJoin "\n"`
                 let f = fapp(ftext("\n"), f);
                 out = Some(match out {
@@ -898,7 +891,7 @@ pub fn term_info_format(
             let ctx2 =
                 lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].take());
             let e = info.expr().clone();
-            let ty = match crate::meta::infer_type::exports::infer_type_imp(mm, e.clone())
+            let ty = match crate::meta::infer_type::infer_type_imp(mm, e.clone())
                 .and_then(|t| crate::meta::basic_misc::exports::pp_expr(mm, t))
             {
                 Ok(f) => f,
@@ -953,7 +946,7 @@ pub fn field_info_format(
             let ctx2 =
                 lean_types::lean::elab::info_tree::types::ContextInfo::from_obj(caps[1].take());
             let val = info.val().clone();
-            let ty = crate::meta::infer_type::exports::infer_type_imp(mm, val.clone())
+            let ty = crate::meta::infer_type::infer_type_imp(mm, val.clone())
                 .and_then(|t| crate::meta::basic_misc::exports::pp_expr(mm, t))
                 .map_err(|e| e.into_obj())?;
             let fv =

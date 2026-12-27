@@ -75,6 +75,7 @@ fn nat(o: &Obj) -> lean_obj::Nat {
 }
 
 /// `Formatter.interpretParserDescr d`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.interpretParserDescr", symbol = "lean_pretty_printer_formatter_interpret_parser_descr", owned_slots = [0, 1], lends = [0], boxed)]
 pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
     use crate::grammar::gen_pp::extra as ex;
     let aliases = || {
@@ -215,6 +216,7 @@ pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> R
 }
 
 /// `Parenthesizer.interpretParserDescr d`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.interpretParserDescr", symbol = "lean_pretty_printer_parenthesizer_interpret_parser_descr", owned_slots = [0, 1], lends = [0], boxed)]
 pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) -> Res<Obj> {
     use crate::grammar::gen_pp::extra as ex;
     let aliases = || {
@@ -369,20 +371,4 @@ pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: &ParserDescr) 
         ),
         ParserDescrView::_Phantom(..) => unreachable!(),
     })
-}
-
-/// Port entries.
-pub mod entries {
-    use super::*;
-
-    /// `Lean.PrettyPrinter.Formatter.interpretParserDescr`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.interpretParserDescr", symbol = "lean_pretty_printer_formatter_interpret_parser_descr", owned_slots = [0, 1], boxed)]
-    pub fn formatter_interpret_parser_descr(m: &mut CoreM<'_>, d: ParserDescr) -> Res<Obj> {
-        super::formatter_interpret_parser_descr(m, &d)
-    }
-    /// `Lean.PrettyPrinter.Parenthesizer.interpretParserDescr`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.interpretParserDescr", symbol = "lean_pretty_printer_parenthesizer_interpret_parser_descr", owned_slots = [0, 1], boxed)]
-    pub fn parenthesizer_interpret_parser_descr(m: &mut CoreM<'_>, d: ParserDescr) -> Res<Obj> {
-        super::parenthesizer_interpret_parser_descr(m, &d)
-    }
 }

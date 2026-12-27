@@ -590,11 +590,11 @@ fn throw_attr_decl_not_of_expected_type(
         "]`: Declaration `",
         crate::data::vocab::message_format::of_const_name_port(decl, false),
         "` has type",
-        crate::data::vocab::message_format::indent_expr_port(given),
+        crate::data::vocab::message_format::indent_expr(&given),
         "\nbut `[",
         crate::data::vocab::message::message_of_name(attr),
         "]` can only be added to declarations of type",
-        crate::data::vocab::message_format::indent_expr_port(expected)
+        crate::data::vocab::message_format::indent_expr(&expected)
     );
     throw_error_core(m, msg)
 }

@@ -856,6 +856,7 @@ pub mod render {
 
     /// `partMarkdown level part`: the part's heading at `level` (`#` for 0), its content and its
     /// subparts one level down.
+    #[lean_obj::lean_export("Lean.Doc.partMarkdown", erased = [0, 1, 2], lends = [3, 4, 6], boxed, red_arg(x3, x4, x5 borrowed, x6, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn part_markdown(
         m: &mut MarkdownM<'_>,
         inst_i: &MarkdownInline<Obj>,
@@ -923,17 +924,6 @@ pub mod render {
                 Ok(Lines::from_obj(run_action(m, fallback, Vec::new())?))
             }
         }
-    }
-    /// The export of `partMarkdown` (and of its `_redArg`).
-    #[lean_obj::lean_export("Lean.Doc.partMarkdown", erased = [0, 1, 2], boxed, red_arg(x3, x4, x5 borrowed, x6, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn entry_part_markdown(
-        m: &mut MarkdownM<'_>,
-        inst_i: MarkdownInline<Obj>,
-        inst_b: MarkdownBlock<Obj, Obj>,
-        level: &Nat,
-        part: Part<Obj, Obj, Obj>,
-    ) -> Res<Lines> {
-        part_markdown(m, &inst_i, &inst_b, level, &part)
     }
 
     /// `instToMarkdownInlineOfMarkdownInline`: `toMarkdown := inlineMarkdown {}`.

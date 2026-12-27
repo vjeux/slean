@@ -13,15 +13,22 @@ by its odd part and its power of two; and several digits of the exponent are tak
   the end; that the result has the modulus' length and is `t/β^n`; and that it's the modulus at most for a `t` of that length, so that the last step has to
   take it off once at most. The code has the sum in `n` limbs and a carry, and takes `m` off where there's a carry, without a look at the borrow: the two
   are one another's.
+* **Montgomery's way by halves** (`byHalves_right`): `q`, the lower half of `t`'s lower half times `−1/m`, and the higher half of `q·m` from that product
+  modulo `β^w − 1`, for any `w` of `n` to `2n` limbs, as its lower half is known (`by_halves_higher`: what's above `β^n` of it comes back below then,
+  and is put back); that it's `t/β^n` modulo `m` too, below `β^n`, and `m` at most for a `t` of `n` limbs.
 * **The digits of the exponent** (`power_right`), for any width, whatever numbers are multiplied: an odd power's place is in the table (`in_the_table`).
 * **A word** as a modulus (`word_right`), with the product that `div_2by1` is given (`word_fits`); and an even modulus (`even_right`).
+* **A power of two**, an even modulus' or by itself (`twos_right`, `twos_alone`): 0 where the twos of `b`'s lowest limb, which divide it (`lowest_twos`), make it that, the same words' way where it's
+  one limb (`word 0 b e β`: a square and a product by wrapping), and else what's below `β^n` of each product.
+* **An exponent of few digits**, by any modulus (`plain_right`): each product's remainder by a division.
 
-**What's taken as it says it is, and tested:** the longer products (`products_are_the_schoolbooks`: halves of a square, Karatsuba's, Toom's). Divisions, those
+**What's taken as it says it is, and tested:** the longer products (`products_are_the_schoolbooks`: halves of a square, Karatsuba's, Toom's), and the
+lower half of a product and a product modulo `β^w − 1` (`Halves`; `proofs/big-numbers` proves them: `mulLow_right`, `wrappedF_right`). Divisions, those
 from the lowest limb up among them (`FromBelow`: there it's `fromBelow_right`), and sums, differences and shifts of limbs are proved in `proofs/big-numbers`. That the Rust code is what stands here: by the table below, which
 `cargo xtask proof-check` holds against the code, and by `powers_modulo_are_by_definition`, which compares it with squares and divisions, for each kind of
 modulus at each length at which another way begins.
 
-What chooses among the ways (the length `LONG`, `width`, the lengths that the compiler knows) can choose as it likes: `Way` has them all.
+What chooses among the ways (`BY_HALVES`, `FEW_DIGITS`, `FEW_ONES`, `width`, the lengths that the compiler knows) can choose as it likes: `Way` has them all.
 
 ## The code that it's about, as it was when it was last read against it (spec 003 FR35)
 
@@ -30,18 +37,28 @@ What chooses among the ways (the length `LONG`, `width`, the lengths that the co
 | `products`, `carries`, `limb`, `addMul` | `engines/slean-base/src/mag/mul.rs` `add_mul` | `e26cccd6` |
 | `lowest`, `clear` | `engines/slean-base/src/mag/pow_mod.rs` `Odd::clear` | `7bd47a86` |
 | `clears`, `reduce` | `engines/slean-base/src/mag/pow_mod.rs` `Odd::reduce` | `7ad85ee4` |
+| `byHalves`, `byHalvesBack`, `byHalvesTurn` | `engines/slean-base/src/mag/pow_mod.rs` `ByHalves::reduce` | `5596dc3c` |
+| `Halves.turn`, any of at most `n` | `engines/slean-base/src/mag/pow_mod.rs` `wide` | `06fc5623` |
 | `plain` | `engines/slean-base/src/mag/pow_mod.rs` `Twos::reduce` | `57b13230` |
-| `plain` | `engines/slean-base/src/mag/pow_mod.rs` `Long::reduce` | `ce068894` |
-| `plain`: `b % m` | `engines/slean-base/src/mag/pow_mod.rs` `rest` | `f1543e02` |
+| `plain` | `engines/slean-base/src/mag/pow_mod.rs` `Plain::reduce` | `0394bb6e` |
+| `Way.few` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_plain` | `1e13ffae` |
 | `Form.mul` | `engines/slean-base/src/mag/pow_mod.rs` `times` | `8e808a7d` |
 | `Form.mul` | `engines/slean-base/src/mag/pow_mod.rs` `product` | `6d4ad945` |
 | `Form.square` | `engines/slean-base/src/mag/pow_mod.rs` `square` | `58658d24` |
-| `scan`, `next`, `Form.odd`, `Form.loop`, `Form.power` | `engines/slean-base/src/mag/pow_mod.rs` `power` | `23bfe917` |
+| `scan`, `next` | `engines/slean-base/src/mag/pow_mod.rs` `next` | `16e98371` |
+| `Form.power`: the odd powers that its rounds take, or all that `in_the_table` allows | `engines/slean-base/src/mag/pow_mod.rs` `power` | `84f1f369` |
+| `Form.odd`, `Form.loop` | `engines/slean-base/src/mag/pow_mod.rs` `power_in` | `31634d09` |
 | `w`, any above 0 | `engines/slean-base/src/mag/pow_mod.rs` `width` | `5686f916` |
 | `down`, `word` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_word` | `cb718559` |
-| `inverse`, `odd` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_odd` | `0737c517` |
-| `even` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_even` | `aa94e505` |
-| `Way`; `pow_zero_right` | `engines/slean-base/src/mag/pow_mod.rs` `pow_mod_mag` | `79c4277d` |
+| `word` with `s` 0 and `m` `β` | `engines/slean-base/src/mag/pow_mod.rs` `words` | `7a51cb5a` |
+| `inverse`, `halvesOf`, `reduceBy`, `odd` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_odd` | `c2931853` |
+| `odd`: its power, and back | `engines/slean-base/src/mag/pow_mod.rs` `montgomery` | `6c295e06` |
+| `even` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_even` | `65b53a5f` |
+| `twos_alone` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_two` | `c76d42dd` |
+| `twos`, `lowest_twos`; an `e` of two limbs or more is above `64·n` | `engines/slean-base/src/mag/pow_mod.rs` `modulo_twos` | `cbbf5e0b` |
+| `Way`; `pow_zero_right` | `engines/slean-base/src/mag/pow_mod.rs` `ways` | `1fa64713` |
+| what `Way` gives, for numbers with zeros above too | `engines/slean-base/src/mag/pow_mod.rs` `pow_mod_into` | `d5274554` |
+| the same in a list of its own, without zeros above | `engines/slean-base/src/mag/pow_mod.rs` `pow_mod_mag` | `a2f82410` |
 -/
 
 namespace PowersModulo
@@ -534,6 +551,212 @@ theorem reduce_right {β : Nat} {inverse m : List Nat} (hβ : 1 < β) (is : Limb
       · omega
     split <;> omega
 
+/-! ## Montgomery's way by halves: `ByHalves::reduce` -/
+
+/-- `ByHalves::reduce`'s steps from the product modulo `B·S − 1` on, where `t`'s lower half `lo` isn't 0: `p + lo`, `B` less, both modulo `B·S − 1` (the
+code takes away `β^(n mod w)`, which is `B` modulo `B·S − 1`). That's never all ones (`by_halves_steps`). -/
+def byHalvesBack (B S p lo : Nat) : Nat :=
+  let x := p + lo
+  let x := if x < B * S then x else x - (B * S - 1)
+  let c := B % (B * S - 1)
+  if c ≤ x then x - c else x + (B * S - 1) - c
+
+/-- `ByHalves::reduce`'s higher half of `q·M`: the `w − n` limbs from `β^n` on below the `n − (w − n)` lowest ones. -/
+def byHalvesTurn (B S y : Nat) : Nat := y / B + S * (y % (B / S))
+
+/-- `ByHalves::reduce`, for `B = β^n` and `S = β^(w − n)`, `w` being the length of the product modulo `β^w − 1` (`wide`): `q`, the lower half of the
+product of `t`'s lower half and `W` (`low`); `p`, the product of `q` and `M` modulo `B·S − 1` (`wrap`); where `t`'s lower half isn't 0, `p + lo − B`
+modulo `B·S − 1` (the code takes away `β^(n mod w)`, which is `B` modulo `B·S − 1`), all ones being 0 there too; that's the higher half of `q·M` with its
+`w − n` lowest limbs above the others, which `h` puts back; and then `t`'s higher half, that, and one more where `t`'s lower half isn't 0, less `M` from
+`B` on. -/
+def byHalves (B S M W : Nat) (low wrap : Nat → Nat → Nat) (T : Nat) : Nat :=
+  let lo := T % B
+  let p := wrap (low lo W) M
+  let y := if lo = 0 then p else byHalvesBack B S p lo
+  let h := byHalvesTurn B S y
+  let r := T / B + h + (if lo = 0 then 0 else 1)
+  if r < B then r else r - M
+
+/-- What `t`'s lower half and that of `q·M` are, for `q` the lower half of `t`'s times `W`: a multiple of `B`. -/
+theorem by_halves_key {B M W lo : Nat} (hW : B ∣ M * W + 1) : B ∣ lo * W % B * M + lo := by
+  obtain ⟨d, hd⟩ := hW
+  apply Nat.dvd_of_mod_eq_zero
+  have e : (lo * W % B * M + lo) % B = (lo * W * M + lo) % B := by
+    rw [Nat.add_mod, Nat.mul_mod, Nat.mod_mod, ← Nat.mul_mod, ← Nat.add_mod]
+  have f : lo * W * M + lo = B * (lo * d) := by
+    have : lo * W * M + lo = lo * (M * W + 1) := by rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm M W, Nat.mul_assoc]
+    rw [this, hd]; grind
+  rw [e, f, Nat.mul_mod_right]
+
+/-- Two numbers below `B` whose sum is a multiple of it: 0 where the second is, and else `B`. -/
+theorem by_halves_sum {B L lo : Nat} (hL : L < B) (hlo : lo < B) (h : B ∣ L + lo) : L + lo = if lo = 0 then 0 else B := by
+  obtain ⟨c, hc⟩ := h
+  have c2 : c < 2 := by
+    apply Decidable.byContradiction; intro g
+    have := Nat.mul_le_mul_left B (show 2 ≤ c by omega); omega
+  rcases (show c = 0 ∨ c = 1 by omega) with rfl | rfl
+  · split <;> omega
+  · split <;> omega
+
+/-- `B·H` modulo `B·S − 1`, for an `S` that divides `B`, a multiple of `B` below `B·S − 1` and `H/S`: what `ByHalves::reduce` turns back to `H`. -/
+theorem by_halves_turn {B S H y : Nat} (hS : 0 < S) (hSB : S ∣ B) (hH : H + 2 ≤ B) (hy : y < B * S - 1) (same : Same (B * S - 1) y (B * H)) :
+    byHalvesTurn B S y = H := by
+  unfold byHalvesTurn
+  obtain ⟨k, hk⟩ := hSB
+  have hB0 : 0 < B := by omega
+  have BS : B ≤ B * S := Nat.le_mul_of_pos_right B hS
+  -- `B·H` is `B·(H mod S) + H / S` modulo `B·S − 1`, as `B·S` is 1 there, and that's below `B·S − 1`
+  have eH := (Nat.mod_add_div H S).symm
+  have r1 : H % S < S := Nat.mod_lt H hS
+  have qk : H / S < k := Nat.div_lt_of_lt_mul (by rw [← hk]; omega)
+  have qB : H / S < B := Nat.lt_of_le_of_lt (Nat.div_le_self H S) (by omega)
+  have m1 : ((B * S - 1 : Nat) : Int) = ((B * S : Nat) : Int) - 1 := by omega
+  have one : Same (B * S - 1) (B * S) 1 := ⟨1, by rw [m1]; omega⟩
+  have t : Same (B * S - 1) (B * H) (B * (H % S) + H / S) := by
+    have : B * H = B * (H % S) + B * S * (H / S) := by
+      rw [Nat.mul_assoc, ← Nat.mul_add, ← eH]
+    rw [this]
+    exact (Same.refl _ _).add (by simpa using one.mul (Same.refl _ (H / S)))
+  have small : B * (H % S) + H / S < B * S - 1 := by
+    have h1 : B * (H % S) ≤ B * (S - 1) := Nat.mul_le_mul_left B (by omega)
+    have h2 : B * (S - 1) = B * S - B := by rw [Nat.mul_sub, Nat.mul_one]
+    have h3 : H / S ≤ H := Nat.div_le_self H S
+    omega
+  have ey := (same.trans t).eq hy small
+  subst ey
+  -- the lowest limbs below `B / S`, the higher ones above
+  have hB : B / S = k := by rw [hk]; exact Nat.mul_div_cancel_left k hS
+  rw [hB]
+  have d1 : (B * (H % S) + H / S) / B = H % S := by
+    rw [Nat.add_comm, Nat.add_mul_div_left _ _ hB0, Nat.div_eq_of_lt qB, Nat.zero_add]
+  have d2 : (B * (H % S) + H / S) % k = H / S := by
+    have : B * (H % S) = k * (S * (H % S)) := by rw [hk, Nat.mul_comm S k, Nat.mul_assoc]
+    rw [this, Nat.add_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt qk]
+  rw [d1, d2]
+  exact Nat.mod_add_div H S
+
+/-- The steps of `ByHalves::reduce` between the product modulo `B·S − 1` and the turn: `p + lo − B` modulo `B·S − 1`, below it. -/
+theorem by_halves_steps {B S p lo : Nat} (hB : 3 ≤ B) (hS : 0 < S) (hlo : lo < B) (hp : p < B * S - 1) :
+    byHalvesBack B S p lo < B * S - 1 ∧ Same (B * S - 1) (byHalvesBack B S p lo + B) (p + lo) := by
+  unfold byHalvesBack
+  dsimp only
+  generalize ex : p + lo = x
+  generalize ex' : (if x < B * S then x else x - (B * S - 1)) = x'
+  generalize ec : B % (B * S - 1) = c
+  generalize ex'' : (if c ≤ x' then x' - c else x' + (B * S - 1) - c) = x''
+  have BS : B ≤ B * S := Nat.le_mul_of_pos_right B hS
+  have m0 : 0 < B * S - 1 := by omega
+  have cl : c < B * S - 1 := ec ▸ Nat.mod_lt _ m0
+  have cB : Same (B * S - 1) c B := ec ▸ Same.of_mod _ _
+  -- `B` is 1 modulo `B − 1`, and itself modulo `B·S − 1` for an `S` of 2 or more: not 0
+  have c1 : 1 ≤ c := by
+    subst ec
+    rcases Nat.lt_or_ge S 2 with h | h
+    · obtain rfl : S = 1 := by omega
+      rw [Nat.mul_one, Nat.mod_eq_sub_mod (by omega : B - 1 ≤ B), show B - (B - 1) = 1 by omega, Nat.mod_eq_of_lt (by omega)]
+      exact Nat.le_refl 1
+    · have : B * 2 ≤ B * S := Nat.mul_le_mul_left B h
+      rw [Nat.mod_eq_of_lt (by omega)]; omega
+  have m1 : ((B * S - 1 : Nat) : Int) = ((B * S : Nat) : Int) - 1 := by omega
+  -- `x'` is `p + lo` modulo `B·S − 1`, and no more than `B·S − 1`
+  have s1 : Same (B * S - 1) x' x ∧ x' ≤ B * S - 1 := by
+    subst ex'
+    split
+    · exact ⟨Same.refl _ _, by omega⟩
+    · refine ⟨⟨-1, ?_⟩, by omega⟩
+      have : ((x - (B * S - 1) : Nat) : Int) = (x : Int) - ((B * S - 1 : Nat) : Int) := by omega
+      rw [this]; omega
+  -- `x''` and `c` together are `x'`, the same with `B`
+  have s2 : Same (B * S - 1) (x'' + c) x' ∧ x'' ≤ B * S - 1 := by
+    subst ex''
+    split
+    · exact ⟨⟨0, by omega⟩, by omega⟩
+    · refine ⟨⟨1, ?_⟩, by omega⟩
+      have : ((x' + (B * S - 1) - c : Nat) : Int) = (x' : Int) + ((B * S - 1 : Nat) : Int) - c := by omega
+      push_cast; rw [this]; omega
+  -- never all ones: `c` is taken away from no more than all ones, or what's left of `x'` below `c` comes back below all ones
+  have s3 : x'' < B * S - 1 := by
+    subst ex''
+    split <;> omega
+  exact ⟨s3, (((Same.refl _ x'').add cB.symm).trans s2.1).trans s1.1⟩
+
+/-- **The higher half of `q·M`,** from its product modulo `B·S − 1` and its lower half `L`, as `ByHalves::reduce` finds it. -/
+theorem by_halves_higher {B S L H lo : Nat} (hB : 3 ≤ B) (hS : 0 < S) (hSB : S ∣ B) (hH : H + 2 ≤ B) (hlo : lo < B)
+    (sum : L + lo = if lo = 0 then 0 else B) :
+    byHalvesTurn B S (if lo = 0 then (L + B * H) % (B * S - 1) else byHalvesBack B S ((L + B * H) % (B * S - 1)) lo) = H := by
+  have BS : B ≤ B * S := Nat.le_mul_of_pos_right B hS
+  have m0 : 0 < B * S - 1 := by omega
+  have pl := Nat.mod_lt (L + B * H) m0
+  have pX := Same.of_mod (B * S - 1) (L + B * H)
+  split
+  · rename_i z
+    subst z
+    have : L = 0 := by simp at sum; omega
+    subst this
+    exact by_halves_turn hS hSB hH pl (by simpa using pX)
+  · rename_i z
+    simp only [z, ite_false] at sum
+    obtain ⟨lt, st⟩ := by_halves_steps (p := (L + B * H) % (B * S - 1)) hB hS hlo pl
+    refine by_halves_turn hS hSB hH lt ?_
+    -- `y + B` is `L + B·H + lo`, which is `B·H + B`
+    have : Same (B * S - 1) (byHalvesBack B S ((L + B * H) % (B * S - 1)) lo + B) (B * H + B) := by
+      refine st.trans ((pX.add (Same.refl _ lo)).trans ?_)
+      have : L + B * H + lo = B * H + (L + lo) := by omega
+      rw [this, sum]; exact Same.refl _ _
+    obtain ⟨c, hc⟩ := this
+    exact ⟨c, by push_cast at hc ⊢; omega⟩
+
+/-- **`ByHalves::reduce` gives a number below `B` that's `T/B` modulo `M`,** and `M` at most where `T` is below `B`, given the lower half of a product
+(`low`) and a product modulo `B − 1` (`wrap`), and a `W` that's `−1/M` modulo `B`. -/
+theorem byHalves_right {B S M W : Nat} {low wrap : Nat → Nat → Nat} (hB : 3 ≤ B) (hS : 0 < S) (hSB : S ∣ B) (hM0 : 0 < M) (hM : M < B)
+    (hW : B ∣ M * W + 1) (hl : ∀ x y, low x y = x * y % B) (hw : ∀ x y, wrap x y = x * y % (B * S - 1)) {T : Nat} (hT : T < B * B) :
+    byHalves B S M W low wrap T < B ∧ Same M (B * byHalves B S M W low wrap T) T ∧ (T < B → byHalves B S M W low wrap T ≤ M) := by
+  have hB0 : 0 < B := by omega
+  simp only [byHalves, hl, hw]
+  have eT := (Nat.mod_add_div T B).symm
+  have lolt := Nat.mod_lt T hB0
+  have hilt : T / B < B := Nat.div_lt_of_lt_mul hT
+  have key := by_halves_key (lo := T % B) hW
+  generalize T % B = lo at *
+  generalize T / B = hi at *
+  subst eT
+  have qlt := Nat.mod_lt (lo * W) hB0
+  generalize lo * W % B = q at *
+  have eQ := (Nat.mod_add_div (q * M) B).symm
+  have Llt := Nat.mod_lt (q * M) hB0
+  have Hlt : q * M / B < M := Nat.div_lt_of_lt_mul (Nat.mul_lt_mul_of_pos_right qlt hM0)
+  rw [eQ] at key
+  generalize q * M % B = L at *
+  generalize q * M / B = H at *
+  have sum := by_halves_sum Llt lolt (by
+    obtain ⟨c, hc⟩ := key
+    exact ⟨c - H, by rw [Nat.mul_sub]; omega⟩)
+  rw [eQ, by_halves_higher hB hS hSB (by omega) lolt sum]
+  -- `B·r` is `T + q·M`
+  have br : B * (hi + H + (if lo = 0 then 0 else 1)) = lo + B * hi + q * M := by
+    rw [eQ]
+    split
+    · simp only [*, ite_true] at sum
+      rename_i z; subst z; grind
+    · rename_i z; simp only [z, ite_false] at sum; grind
+  have same : Same M (B * (hi + H + (if lo = 0 then 0 else 1))) (lo + B * hi) := by
+    rw [br]; exact ⟨q, by push_cast; grind⟩
+  have rle : hi + H + (if lo = 0 then 0 else 1) ≤ B + M - 1 := by split <;> omega
+  have rM : hi = 0 → hi + H + (if lo = 0 then 0 else 1) ≤ M := by intro h; subst h; split <;> omega
+  generalize hi + H + (if lo = 0 then 0 else 1) = r at *
+  refine ⟨by split <;> omega, ?_, ?_⟩
+  · split
+    · exact same
+    · refine Same.trans ⟨-(B : Int), ?_⟩ same
+      have : ((r - M : Nat) : Int) = r - M := by omega
+      push_cast; rw [this]; grind
+  · intro small
+    have : hi = 0 := by
+      apply Decidable.byContradiction; intro g
+      have := Nat.le_mul_of_pos_right B (Nat.pos_of_ne_zero g); omega
+    have := rM this
+    split <;> omega
+
 /-! ## The exponent, several digits at once: `power` -/
 
 /-- Numbers in a form in which they can be multiplied (`Modulo`): `mul` is a product and its `reduce`, and `Is r y` that `r` stands for `y`. -/
@@ -806,17 +1029,56 @@ structure Modulus (inverse m : List Nat) : Prop where
   isInverse : β ^ inverse.length ∣ value β m * value β inverse + 1
   odd : value β m % 2 = 1
 
+/-- What the reduction by halves needs (`ByHalves`): `whole`, which is `−1/m` modulo `β^n`, the lower half of a product (`halves.rs`) and a product
+modulo `β^w − 1` (`fft.rs`'s `wrapped`) for a `w` of `n` to `2n` limbs (`turn` more; `wide` takes 0 or 1), as they're taken here, and proved in
+`proofs/big-numbers` (`mulLow_right`, `wrappedF_right`). -/
+structure Halves (m : List Nat) where
+  whole : Nat
+  low : Nat → Nat → Nat
+  turn : Nat
+  wrap : Nat → Nat → Nat
+  isInverse : β ^ m.length ∣ value β m * whole + 1
+  lowRight : ∀ x y, low x y = x * y % β ^ m.length
+  turnLe : turn ≤ m.length
+  wrapRight : ∀ x y, wrap x y = x * y % (β ^ m.length * β ^ turn - 1)
+
+/-- `Odd::reduce` from the lowest limb up, or `ByHalves::reduce` where there's what that needs (`modulo_odd` chooses). -/
+def reduceBy (inverse m : List Nat) : Option (Halves m) → Nat → Nat
+  | none, t => reduce β inverse m (limbs β (2 * m.length) t)
+  | some v, t => byHalves (β ^ m.length) (β ^ v.turn) (value β m) v.whole v.low v.wrap t
+
+theorem reduceBy_right {inverse m : List Nat} (h : Modulus inverse m) (hv : Option (Halves m)) {t : Nat} (ht : t < β ^ (2 * m.length)) :
+    reduceBy inverse m hv t < β ^ m.length ∧ Same (value β m) (β ^ m.length * reduceBy inverse m hv t) t
+      ∧ (t < β ^ m.length → reduceBy inverse m hv t ≤ value β m) := by
+  cases hv with
+  | none =>
+    obtain ⟨tv, tl, ts⟩ := limbs_right β_pos (2 * m.length) t
+    obtain ⟨lt, same, least⟩ := reduce_right β_big h.inverseLimbs h.limbs h.four h.isInverse ts tl
+    rw [tv, Nat.mod_eq_of_lt ht] at same least
+    exact ⟨lt, same, least⟩
+  | some v =>
+    have m0 : 0 < m.length := by
+      apply Decidable.byContradiction; intro z
+      have : m = [] := List.eq_nil_of_length_eq_zero (by omega)
+      have := h.odd; subst_vars; simp [value] at this
+    have B2 : 3 ≤ β ^ m.length := by
+      have := Nat.pow_le_pow_right β_pos (show 1 ≤ m.length by omega)
+      have : 3 ≤ β := by rw [β_is]; decide
+      simp at *; omega
+    have := byHalves_right B2 (Nat.pow_pos β_pos) (Nat.pow_dvd_pow β v.turnLe) (by have := h.odd; omega) (value_lt h.limbs) v.isInverse v.lowRight
+      v.wrapRight
+      (by rwa [Nat.two_mul, Nat.pow_add] at ht)
+    exact this
+
 /-- Modulo that number: `r` stands for `y` if it's `y·β^n`, and has `n` limbs. -/
-def montgomery {inverse m : List Nat} (h : Modulus inverse m) : Form where
-  mul a b := reduce β inverse m (limbs β (2 * m.length) (a * b))
+def montgomery {inverse m : List Nat} (h : Modulus inverse m) (hv : Option (Halves m)) : Form where
+  mul a b := reduceBy inverse m hv (a * b)
   Is r y := r < β ^ m.length ∧ Same (value β m) r (y * β ^ m.length)
   mul_is := by
     intro r s x y ⟨hr, hx⟩ ⟨hs, hy⟩
-    obtain ⟨tv, tl, ts⟩ := limbs_right β_pos (2 * m.length) (r * s)
-    obtain ⟨lt, same, _⟩ := reduce_right β_big h.inverseLimbs h.limbs h.four h.isInverse ts tl
     have : r * s < β ^ (2 * m.length) := by
       rw [Nat.two_mul, Nat.pow_add]; exact Nat.mul_lt_mul_of_lt_of_lt hr hs
-    rw [tv, Nat.mod_eq_of_lt this] at same
+    obtain ⟨lt, same, _⟩ := reduceBy_right h hv this
     exact ⟨lt, Same.cancel (same.trans ((hx.mul hy).trans ⟨0, by push_cast; grind⟩)) (coprime_β h.odd _)⟩
 
 /-- `inverse`, as `modulo_odd` makes it: of four limbs of ones, which are -1. -/
@@ -837,30 +1099,51 @@ theorem modulus {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) {m 
   push_cast at d ⊢
   grind
 
+/-- `whole`, as `modulo_odd` makes it from so many limbs of the modulus on: of `n` limbs of ones, which are -1. -/
+def halvesOf {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) {m : List Nat} (h : value β m % 2 = 1) (low : Nat → Nat → Nat) (turn : Nat)
+    (wrap : Nat → Nat → Nat) (hl : ∀ x y, low x y = x * y % β ^ m.length) (ht : turn ≤ m.length)
+    (hw : ∀ x y, wrap x y = x * y % (β ^ m.length * β ^ turn - 1)) : Halves m where
+  whole := below (value β m) m.length (β ^ m.length - 1)
+  low := low
+  wrap := wrap
+  isInverse := by
+    obtain ⟨⟨c, d⟩, lt⟩ := hb (value β m) m.length (β ^ m.length - 1) h
+    have pos : 0 < β ^ m.length := Nat.pow_pos β_pos
+    generalize below (value β m) m.length (β ^ m.length - 1) = i at *
+    generalize β ^ m.length = B at *
+    apply Int.ofNat_dvd.1
+    refine ⟨c + 1, ?_⟩
+    have : ((B - 1 : Nat) : Int) = B - 1 := by omega
+    rw [this] at d
+    push_cast at d ⊢
+    grind
+  turn := turn
+  lowRight := hl
+  turnLe := ht
+  wrapRight := hw
+
 /-- `modulo_odd`. -/
-def odd (w b e : Nat) {inverse m : List Nat} (h : Modulus inverse m) : Nat :=
-  let r := (montgomery h).power w (b * β ^ m.length % value β m) e
-  let r := reduce β inverse m (limbs β (2 * m.length) r)
+def odd (w b e : Nat) {inverse m : List Nat} (h : Modulus inverse m) (hv : Option (Halves m)) : Nat :=
+  let r := (montgomery h hv).power w (b * β ^ m.length % value β m) e
+  let r := reduceBy inverse m hv r
   if r < value β m then r else r - value β m
 
-theorem odd_right {w b e : Nat} {inverse m : List Nat} (h : Modulus inverse m) (hw : 1 ≤ w) (he : 0 < e) :
-    odd w b e h = b ^ e % value β m := by
+theorem odd_right {w b e : Nat} {inverse m : List Nat} (h : Modulus inverse m) (hv : Option (Halves m)) (hw : 1 ≤ w) (he : 0 < e) :
+    odd w b e h hv = b ^ e % value β m := by
   have pos : 0 < value β m := by have := h.odd; omega
-  have start : (montgomery h).Is (b * β ^ m.length % value β m) b :=
+  have start : (montgomery h hv).Is (b * β ^ m.length % value β m) b :=
     ⟨Nat.lt_trans (Nat.mod_lt _ pos) (value_lt h.limbs), Same.of_mod _ _⟩
   obtain ⟨pl, ps⟩ := power_right start hw he
   simp only [odd]
-  generalize (montgomery h).power w (b * β ^ m.length % value β m) e = r at *
-  obtain ⟨tv, tl, ts⟩ := limbs_right β_pos (2 * m.length) r
-  obtain ⟨_, same, least⟩ := reduce_right β_big h.inverseLimbs h.limbs h.four h.isInverse ts tl
+  generalize (montgomery h hv).power w (b * β ^ m.length % value β m) e = r at *
   have : r < β ^ (2 * m.length) := by
     rw [Nat.two_mul, Nat.pow_add]
     exact Nat.lt_of_lt_of_le pl (Nat.le_mul_of_pos_left _ (Nat.pow_pos β_pos))
-  rw [tv, Nat.mod_eq_of_lt this] at same least
+  obtain ⟨_, same, least⟩ := reduceBy_right h hv this
   have least := least pl
   have ps : Same (value β m) r (β ^ m.length * b ^ e) := by rwa [Nat.mul_comm] at ps
   have right := (Same.cancel (same.trans ps) (coprime_β h.odd _)).mod_eq pos
-  generalize reduce β inverse m _ = x at *
+  generalize reduceBy inverse m hv r = x at *
   split
   · rw [← right, Nat.mod_eq_of_lt (by assumption)]
   · have : x = value β m := by omega
@@ -907,40 +1190,91 @@ theorem even_right {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) 
     omega
   rw [← same.mod_eq (Nat.mul_pos pos (Nat.two_pow_pos _)), Nat.mod_eq_of_lt small]
 
+/-- `u64::trailing_zeros` (with 64): how often two divides `x`, `k` times at most, and `k` for 0. -/
+def trailing : Nat → Nat → Nat
+  | 0, _ => 0
+  | k + 1, x => if x % 2 = 1 then 0 else trailing k (x / 2) + 1
+
+theorem trailing_dvd : ∀ k x, 2 ^ trailing k x ∣ x ∧ trailing k x ≤ k
+  | 0, x => by simp [trailing]
+  | k + 1, x => by
+    simp only [trailing]
+    split
+    · simp
+    · obtain ⟨⟨c, h⟩, le⟩ := trailing_dvd k (x / 2)
+      refine ⟨⟨c, ?_⟩, by omega⟩
+      rw [Nat.pow_succ, Nat.mul_right_comm, ← h]
+      omega
+
+/-- **The twos of the lowest limb divide the whole number.** -/
+theorem lowest_twos (b : Nat) : 2 ^ trailing 64 (b % β) ∣ b := by
+  obtain ⟨low, le⟩ := trailing_dvd 64 (b % β)
+  have high : 2 ^ trailing 64 (b % β) ∣ β := Nat.dvd_trans (Nat.pow_dvd_pow 2 le) (by rw [β_is]; exact Nat.dvd_refl _)
+  have both := Nat.dvd_add (Nat.dvd_trans high (Nat.dvd_mul_right β (b / β))) low
+  rwa [Nat.div_add_mod] at both
+
+/-- `modulo_twos`: a power modulo `β^n`, which is 0 where the twos of `b`'s lowest limb alone, for each of its `e` times, make it a multiple of `β^n`. -/
+def twos (w n b e : Nat) : Nat :=
+  let v := trailing 64 (b % β)
+  if 0 < v ∧ 64 * n ≤ e * v then 0 else if n = 1 then word 0 b e β else (plain (β ^ n)).power w (b % β ^ n) e
+
+theorem twos_right {w n b e : Nat} (hw : 1 ≤ w) (he : 0 < e) : twos w n b e = b ^ e % β ^ n := by
+  have hv := lowest_twos b
+  simp only [twos]
+  generalize trailing 64 (b % β) = v at *
+  split
+  · rename_i h
+    have d : β ^ n ∣ b ^ e := by
+      rw [β_pow]
+      refine Nat.dvd_trans (Nat.pow_dvd_pow 2 h.2) ?_
+      rw [Nat.mul_comm, Nat.pow_mul]
+      exact (Nat.pow_dvd_pow_iff (by omega)).2 hv
+    exact (Nat.mod_eq_zero_of_dvd d).symm
+  · split
+    · rename_i h
+      subst h
+      rw [word_right, Nat.pow_one]
+    · exact plain_right hw he
+
+/-- A power of two alone (`modulo_even` without an odd part): what's below it of the power modulo `β^n`. -/
+theorem twos_alone {w n b e k : Nat} (hw : 1 ≤ w) (he : 0 < e) (hk : k ≤ 64 * n) : twos w n b e % 2 ^ k = b ^ e % 2 ^ k := by
+  rw [twos_right hw he, β_pow, Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 hk)]
+
 /-! ## All of it: `pow_mod_mag` -/
 
 /-- The ways among which `pow_mod_mag` chooses, for a modulus: by its length and by whether it's odd. An even one's odd part goes by one of them again. -/
 inductive Way : Nat → Type where
   | word (s m : Nat) : Way m
-  | long (m : Nat) : Way m
-  | odd (m : List Nat) (limbs : Limbs β m) (isOdd : value β m % 2 = 1) : Way (value β m)
+  | few (m : Nat) : Way m
+  | odd (m : List Nat) (limbs : Limbs β m) (isOdd : value β m % 2 = 1) (halves : Option (Halves m)) : Way (value β m)
+  | two (n k : Nat) (fits : k ≤ 64 * n) : Way (2 ^ k)
   | even (n twos : Nat) {part : Nat} (isOdd : part % 2 = 1) (fits : twos ≤ 64 * n) (way : Way part) : Way (part * 2 ^ twos)
 
 /-- What each gives, taking up to `w` digits of the exponent at once. -/
 def Way.gives {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) (w b e : Nat) : {m : Nat} → Way m → Nat
   | _, .word s m => PowersModulo.word s b e m
-  | _, .long m => (plain m).power w (b % m) e
-  | _, .odd _ hl ho => PowersModulo.odd w b e (modulus hb hl ho)
-  | _, .even n twos (part := part) _ _ way =>
-    PowersModulo.even below n twos part (way.gives hb w b e) ((plain (β ^ n)).power w (b % β ^ n) e)
+  | _, .few m => (PowersModulo.plain m).power w (b % m) e
+  | _, .odd _ hl ho hv => PowersModulo.odd w b e (modulus hb hl ho) hv
+  | _, .two n k _ => PowersModulo.twos w n b e % 2 ^ k
+  | _, .even n twos (part := part) _ _ way => PowersModulo.even below n twos part (way.gives hb w b e) (PowersModulo.twos w n b e)
 
 /-- **Whichever way `pow_mod_mag` takes for a modulus, it gives `b ^ e % m`** (for an `e` above 0; `pow_zero_right` has the other). -/
 theorem pow_mod_right {below : Nat → Nat → Nat → Nat} (hb : FromBelow below) {w b e m : Nat} (hw : 1 ≤ w) (he : 0 < e) (way : Way m) :
     way.gives hb w b e = b ^ e % m := by
   induction way with
   | word s m => exact word_right s b e m
-  | long m => exact plain_right hw he
-  | odd m hl ho => exact odd_right (modulus hb hl ho) hw he
-  | even n twos ho fits way ih =>
-    simp only [Way.gives]
-    rw [ih, plain_right hw he, even_right hb ho fits]
+  | few m => exact plain_right hw he
+  | odd m hl ho hv => exact odd_right (modulus hb hl ho) hv hw he
+  | two n k fits => exact twos_alone hw he fits
+  | even n twos ho fits way ih => simp only [Way.gives]; rw [ih, twos_right hw he, even_right hb ho fits]
 
 /-- The exponent 0, for a modulus of two limbs or more. (A word's way takes that, too.) -/
 theorem pow_zero_right {b m : Nat} (hm : 1 < m) : b ^ 0 % m = 1 := by rw [Nat.pow_zero, Nat.mod_eq_of_lt hm]
 
 end PowersModulo
 
-/-! The functions here give numbers: an odd modulus of two limbs, `2^64·7 + 5`; a word; and an even one of three limbs, `(2^64·7 + 5)·2^70`. -/
+/-! The functions here give numbers: an odd modulus of two limbs, `2^64·7 + 5`, from the lowest limb up and by halves; a word; an even one of three
+limbs, `(2^64·7 + 5)·2^70`; and `2^70` alone, of `b` and of `8·b`, whose own twos make it 0 from an exponent of 43 on. -/
 section
 open PowersModulo
 def m : List Nat := [5, 7]
@@ -975,13 +1309,25 @@ theorem digits_below : FromBelow fun m n t => digits m t (64 * n) := by
   rw [β_pow]
   exact ⟨⟨-c, by push_cast; grind⟩, lt⟩
 #guard [0, 1, 2, 3, 26, 777].all fun e => [1, 2, 4, 7].all fun w =>
-  (e = 0 || (Way.odd m m_limbs m_odd).gives digits_below w b e = b ^ e % value β m) && (Way.word 5 1000003).gives digits_below w b e = b ^ e % 1000003
-    && (e = 0 || (Way.even 2 70 m_odd (by decide) (Way.odd m m_limbs m_odd)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 70))
+  (e = 0 || (Way.odd m m_limbs m_odd none).gives digits_below w b e = b ^ e % value β m) && (Way.word 5 1000003).gives digits_below w b e = b ^ e % 1000003
+    && (e = 0 || (Way.even 2 70 m_odd (by decide) (Way.odd m m_limbs m_odd none)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 70))
+    && (e = 0 || (Way.even 1 3 m_odd (by decide) (Way.odd m m_limbs m_odd none)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 3))
+    && (e = 0 || (Way.two 2 70 (by decide)).gives digits_below w b e = b ^ e % 2 ^ 70)
+    && (e = 0 || (Way.two 2 70 (by decide)).gives digits_below w (8 * b) e = (8 * b) ^ e % 2 ^ 70)
+    && (e = 0 || (Way.few (value β m * 2 ^ 70)).gives digits_below w b e = b ^ e % (value β m * 2 ^ 70))
+    && (e = 0 || (Way.odd m m_limbs m_odd (some (halvesOf digits_below m_odd (fun x y => x * y % β ^ 2) 0 (fun x y => x * y % (β ^ 2 * β ^ 0 - 1))
+      (fun _ _ => rfl) (by decide) (fun _ _ => rfl)))).gives digits_below w b e = b ^ e % value β m)
+    && (e = 0 || (Way.odd m m_limbs m_odd (some (halvesOf digits_below m_odd (fun x y => x * y % β ^ 2) 1 (fun x y => x * y % (β ^ 2 * β ^ 1 - 1))
+      (fun _ _ => rfl) (by decide) (fun _ _ => rfl)))).gives digits_below w b e = b ^ e % value β m)
 end
 
 #print axioms PowersModulo.pow_mod_right
 #print axioms PowersModulo.pow_zero_right
+#print axioms PowersModulo.lowest_twos
+#print axioms PowersModulo.twos_right
+#print axioms PowersModulo.twos_alone
 #print axioms PowersModulo.addMul_right
 #print axioms PowersModulo.reduce_right
+#print axioms PowersModulo.byHalves_right
 #print axioms PowersModulo.in_the_table
 #print axioms PowersModulo.word_fits

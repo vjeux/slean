@@ -35,6 +35,7 @@ fn get_param(
 }
 
 /// `isDeprecated env declName`.
+#[lean_obj::lean_export("Lean.Linter.isDeprecated", lends = [0, 1], boxed)]
 pub fn is_deprecated(
     env: &lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
@@ -52,6 +53,7 @@ pub fn get_deprecated_new_name(
 }
 
 /// `MessageData.isDeprecationWarning msg`: tagged with `Lean.Linter.deprecatedAttr`.
+#[lean_obj::lean_export("Lean.MessageData.isDeprecationWarning", lends = [0], boxed)]
 pub fn is_deprecation_warning(msg: &MessageData) -> bool {
     let tag = name(&["Lean", "Linter", "deprecatedAttr"]);
     crate::elab::linter::unused_variables::message_has_tag(msg, &|n| *n == tag)
@@ -74,6 +76,7 @@ fn note(msg: MessageData) -> MessageData {
 /// constant at the current ref (with its replacement, how its type, namespace or visibility
 /// differs, and the hint `hint` makes when the types agree), unless `linter.deprecated` is off.
 /// Callers usually go through [`check_deprecated_at`], which respects `checkDeprecated`.
+#[lean_obj::lean_export("Lean.Linter.checkDeprecated", boxed)]
 pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, hint: DeprecationHint) -> R<()> {
     use lean_types::lean::declaration::ConstantValApi;
     use lean_types::lean::linter::deprecated::DeprecationEntryApi;
@@ -129,13 +132,9 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, hint: DeprecationHin
                         msg,
                         note(cat(vec![
                             s("The updated constant has a different type:"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                new_decl.r#type().clone(),
-                            ),
+                            crate::data::vocab::message_format::indent_expr(&new_decl.r#type()),
                             s("\ninstead of"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                old_decl.r#type().clone(),
-                            ),
+                            crate::data::vocab::message_format::indent_expr(&old_decl.r#type()),
                         ])),
                     );
                 }
@@ -227,14 +226,6 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, hint: DeprecationHin
 pub mod entries {
     use super::*;
 
-    /// `isDeprecated`.
-    #[lean_obj::lean_export("Lean.Linter.isDeprecated", boxed)]
-    pub fn is_deprecated(
-        env: lean_types::lean::environment::LeanEnvironment,
-        decl_name: Name,
-    ) -> bool {
-        super::is_deprecated(&env, &decl_name)
-    }
     /// `getDeprecatedNewName`.
     #[lean_obj::lean_export("Lean.Linter.getDeprecatedNewName")]
     pub fn get_deprecated_new_name(
@@ -245,26 +236,6 @@ pub mod entries {
             Some(n) => lean_types::Option::some(n),
             None => lean_types::Option::none(),
         }
-    }
-    /// `MessageData.isDeprecationWarning`.
-    #[lean_obj::lean_export("Lean.MessageData.isDeprecationWarning", boxed)]
-    pub fn is_deprecation_warning(msg: MessageData) -> bool {
-        super::is_deprecation_warning(&msg)
-    }
-    /// `checkDeprecated`.
-    #[lean_obj::lean_export("Lean.Linter.checkDeprecated", boxed)]
-    pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, hint: DeprecationHint) -> R<()> {
-        super::check_deprecated(m, decl_name, hint)
-    }
-    /// `checkDeprecatedAt`.
-    #[lean_obj::lean_export("Lean.Linter.checkDeprecatedAt", boxed)]
-    pub fn check_deprecated_at(
-        m: &mut MetaM<'_>,
-        r: &lean_types::init::prelude::Syntax,
-        decl_name: Name,
-        hint: DeprecationHint,
-    ) -> R<()> {
-        super::check_deprecated_at(m, r, &decl_name, hint)
     }
 }
 
@@ -283,6 +254,7 @@ fn with_ref_meta<T>(
 
 /// `checkDeprecatedAt ref declName hint`: [`check_deprecated`] at `ref`, unless deprecation checks
 /// are off there (`Core.shouldCheckDeprecated`).
+#[lean_obj::lean_export("Lean.Linter.checkDeprecatedAt", lends = [1], boxed)]
 pub fn check_deprecated_at(
     m: &mut MetaM<'_>,
     r: &lean_types::init::prelude::Syntax,
@@ -609,6 +581,7 @@ lean_obj::global! {
 }
 
 /// `currentDate` (private): today in the local time zone, in UTC when the zone is unavailable.
+#[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate", io, boxed)]
 pub fn current_date() -> Result<PlainDate, IoError> {
     match plain_date_now() {
         Ok(d) => Ok(d),
@@ -625,7 +598,7 @@ fn lift_io<T>(c: &mut crate::core::rt::core_m::CoreM<'_>, r: Result<T, IoError>)
     use crate::core::rt::core_m::CoreOps;
     r.map_err(|e| {
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
+        let msg = crate::data::vocab::message::of_format(Format::text(
             slean_init::system::init::system::io_error::to_string(e),
         ));
         Exception::error(c.ref_(), msg)
@@ -666,6 +639,7 @@ pub(crate) fn hint_suggestion(
 
 /// `mkSinceHint stx`: a hint offering to append `(since := "<today>")` at the end of `stx`, or
 /// nothing when `stx` has no position.
+#[lean_obj::lean_export("Lean.Linter.mkSinceHint", boxed)]
 pub fn mk_since_hint(c: &mut crate::core::rt::core_m::CoreM<'_>, stx: Syntax) -> R<MessageData> {
     use lean_types::lean::syntax::{Range, RangeApi};
     let Some(insert_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&stx, true)
@@ -683,7 +657,7 @@ pub fn mk_since_hint(c: &mut crate::core::rt::core_m::CoreM<'_>, stx: Syntax) ->
     let title = try_this_title_pap(since.clone());
     let msg = {
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        crate::data::vocab::message::message_of_format(Format::text(since.clone()))
+        crate::data::vocab::message::of_format(Format::text(since.clone()))
     };
     let span =
         crate::data::vocab::syntax::of_range(Range::mk(insert_pos.clone(), insert_pos), true);
@@ -706,6 +680,10 @@ pub fn mk_since_hint(c: &mut crate::core::rt::core_m::CoreM<'_>, stx: Syntax) ->
 
 /// `areTypesReduciblyDefEq decl₁ decl₂` (private): the two types, over the same fresh universe
 /// parameters, reducibly definitionally equal.
+#[lean_obj::lean_export(
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq",
+    boxed
+)]
 pub fn are_types_reducibly_def_eq(
     m: &mut MetaM<'_>,
     d1: &lean_types::lean::declaration::ConstantVal,
@@ -732,6 +710,7 @@ pub fn are_types_reducibly_def_eq(
 
 /// `mkReplacementHint ref replacement`: a hint offering to replace `ref` by `replacement`, or
 /// nothing when `ref` has no source position.
+#[lean_obj::lean_export("Lean.Linter.mkReplacementHint", lends = [0], boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
 pub fn mk_replacement_hint(m: &mut MetaM<'_>, r: &Syntax, replacement: LString) -> R<MessageData> {
     if crate::data::vocab::syntax::get_range_q(r, true)
         .get()
@@ -799,6 +778,7 @@ pub fn same_namespace_field_hint(
 /// `mkIdentHint declName newName`: `DeprecationHint.ident`'s hint, offering to replace the current
 /// ref, an identifier written as a name that resolves to `declName` alone, by the shortest name
 /// that resolves to `newName`; nothing otherwise.
+#[lean_obj::lean_export("Lean.Linter.mkIdentHint", lends = [0, 1], boxed)]
 pub fn mk_ident_hint(m: &mut MetaM<'_>, decl_name: &Name, new_name: &Name) -> R<MessageData> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::init::prelude::SyntaxView;
@@ -837,50 +817,11 @@ pub fn mk_ident_hint(m: &mut MetaM<'_>, decl_name: &Name, new_name: &Name) -> R<
 pub mod hint_entries {
     use super::*;
 
-    /// `currentDate`.
-    #[lean_obj::lean_export("_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate", io, boxed)]
-    pub fn current_date() -> Result<PlainDate, IoError> {
-        super::current_date()
-    }
     /// `mkSinceHint._lam_0 since _`: `"Try this: " ++ since`.
     #[lean_obj::lean_export("Lean.Linter.mkSinceHint._lam_0", boxed)]
     pub fn mk_since_hint_lam_0(since: &Obj, _x: &Obj) -> LString {
         let since: LString = lean_obj::Value::from_obj(since.clone());
         LString::new(&format!("Try this: {}", since.as_str()))
-    }
-    /// `mkSinceHint stx`.
-    #[lean_obj::lean_export("Lean.Linter.mkSinceHint", boxed)]
-    pub fn mk_since_hint(
-        c: &mut crate::core::rt::core_m::CoreM<'_>,
-        stx: Syntax,
-    ) -> R<MessageData> {
-        super::mk_since_hint(c, stx)
-    }
-    /// `areTypesReduciblyDefEq decl₁ decl₂`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq",
-        boxed
-    )]
-    pub fn are_types_reducibly_def_eq(
-        m: &mut MetaM<'_>,
-        d1: &lean_types::lean::declaration::ConstantVal,
-        d2: &lean_types::lean::declaration::ConstantVal,
-    ) -> R<bool> {
-        super::are_types_reducibly_def_eq(m, d1, d2)
-    }
-    /// `mkReplacementHint ref replacement`.
-    #[lean_obj::lean_export("Lean.Linter.mkReplacementHint", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn mk_replacement_hint(
-        m: &mut MetaM<'_>,
-        r: Syntax,
-        replacement: LString,
-    ) -> R<MessageData> {
-        super::mk_replacement_hint(m, &r, replacement)
-    }
-    /// `mkIdentHint declName newName`.
-    #[lean_obj::lean_export("Lean.Linter.mkIdentHint", boxed)]
-    pub fn mk_ident_hint(m: &mut MetaM<'_>, decl_name: Name, new_name: Name) -> R<MessageData> {
-        super::mk_ident_hint(m, &decl_name, &new_name)
     }
 }
 

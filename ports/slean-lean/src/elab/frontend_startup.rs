@@ -410,9 +410,9 @@ pub fn deprecated_arg_add(
         meta.forall_telescope_reducing(ty, false, false, |meta, xs, _| {
             let mut v = Vec::with_capacity(xs.len());
             for x in xs {
-                let d = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                let d = crate::meta::meta_basic::fvar_id_get_decl(
                     meta,
-                    crate::data::vocab::expr::fvar_id_bang(x),
+                    &crate::data::vocab::expr::fvar_id_bang(x),
                 )?;
                 v.push(crate::data::vocab::local_context::user_name(&d));
             }

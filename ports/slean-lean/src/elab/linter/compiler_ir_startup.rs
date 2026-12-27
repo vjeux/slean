@@ -136,7 +136,7 @@ pub fn missing_docs_ext_lam_3(st: Obj, e: Obj) -> Obj {
     use lean_types::ProdApi as _;
     use lean_types::containers::ListApi as _;
     use slean_rt::containers::TreeMapExt as _;
-    let st = lean_types::Prod::<lean_types::List<Obj>, Obj>::from_obj(st);
+    let (entries, map) = lean_types::Prod::<lean_types::List<Obj>, Obj>::from_obj(st).into_pair();
     let e = lean_types::Prod::<lean_types::init::prelude::Name, Obj>::from_obj(e);
     let kh = lean_types::Prod::<lean_types::init::prelude::Name, Obj>::cast_ref(e.snd());
     let (k, h) = (kh.fst().clone(), kh.snd().clone());
@@ -145,8 +145,8 @@ pub fn missing_docs_ext_lam_3(st: Obj, e: Obj) -> Obj {
             e.fst().clone(),
             k.clone(),
         );
-    let entries = lean_types::List::cons(entry.into_obj(), st.fst().clone());
-    let s = NameMap::from_obj(st.snd().clone()).insert(slean_rt::containers::name::quick_cmp, k, h);
+    let entries = lean_types::List::cons(entry.into_obj(), entries);
+    let s = NameMap::from_obj(map).insert(slean_rt::containers::name::quick_cmp, k, h);
     lean_types::Prod::<lean_types::List<Obj>, Obj>::new(entries, s.into_obj()).into_obj()
 }
 
@@ -408,7 +408,7 @@ pub fn missing_docs_handler_attr_add(
             use lean_types::init::data::format::basic::FormatApi as _;
             use lean_types::lean::exception::ExceptionApi as _;
             let s = slean_init::system::init::system::io_error::to_string(e);
-            let msg = crate::data::vocab::message::message_of_format(
+            let msg = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(s),
             );
             return Err(lean_types::lean::exception::Exception::error(m.ref_(), msg));

@@ -202,7 +202,7 @@ fn collision(k1: Obj, v1: Obj, k2: Obj, v2: Obj) -> Obj {
 }
 
 /// `insertAux n h depth k v`, all owned.
-fn insert_aux(ops: &impl KeyOps, mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
+pub fn insert_aux(ops: &impl KeyOps, mut n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
     if n.tag() == Some(1) {
         let n = insert_at_collision(ops, n, k, v);
         let pairs: Vec<(Obj, Obj)> = match node(&n) {
@@ -586,6 +586,18 @@ pub(crate) fn insert_obj<K: Key>(root: Obj, k: K, v: Obj) -> Obj {
     insert_aux(&Static::<K>::OPS, root, h, 1, k.into_obj(), v)
 }
 
+/// The keys of a map that a new one is put into: its hash says where, and it's none of the others.
+struct AllOthers<K>(Static<K>);
+
+impl<K: Key> KeyOps for AllOthers<K> {
+    fn hash(&self, k: &Obj) -> u64 {
+        self.0.hash(k)
+    }
+    fn eq(&self, _: &Obj, _: &Obj) -> bool {
+        false
+    }
+}
+
 pub(crate) fn erase_obj<K: Key>(root: Obj, k: &K) -> Obj {
     erase_aux(&Static::<K>::OPS, root, k.key_hash(), k.as_obj())
 }
@@ -620,6 +632,8 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
     fn contains(&self, k: &K) -> bool;
     /// `m.insert k v` (in place where `m`'s cells are exclusive).
     fn insert(self, k: K, v: V) -> Self;
+    /// `m.insert k v` for a `k` that `m` doesn't have: it isn't compared with the ones that `m` has.
+    fn insert_new(self, k: K, v: V) -> Self;
     /// `m.erase k` (in place where `m`'s cells are exclusive).
     fn erase(self, k: &K) -> Self;
     /// `m.foldl f init`, in Lean's order.
@@ -642,6 +656,7 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     fn find(&self, k: &K) -> Option<&V> {
         find_entry_obj(self.obj(), k).map(|(_, v)| V::cast_ref(v))
     }
+    #[inline]
     fn find_by(&self, h: u64, mut is: impl FnMut(&K) -> bool) -> Option<&V> {
         let found = find_entry_by(self.obj(), h, |k| is(K::cast_ref(k)));
         found.map(|(_, v)| V::cast_ref(v))
@@ -655,15 +670,29 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     fn insert(self, k: K, v: V) -> Self {
         Self::from_obj(insert_obj(self.into_obj(), k, v.into_obj()))
     }
+    fn insert_new(self, k: K, v: V) -> Self {
+        let (h, ops) = (k.key_hash(), AllOthers(Static::<K>::OPS));
+        Self::from_obj(insert_aux(
+            &ops,
+            self.into_obj(),
+            h,
+            1,
+            k.into_obj(),
+            v.into_obj(),
+        ))
+    }
     fn erase(self, k: &K) -> Self {
         Self::from_obj(erase_obj(self.into_obj(), k))
     }
+    #[inline]
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
         foldl_obj(self.obj(), init, f)
     }
+    #[inline]
     fn added_since(&self, old: &Self, mut f: impl FnMut(&K, &V)) {
         added_aux(old.obj(), self.obj(), &mut f)
     }
+    #[inline]
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self {
         Self::from_obj(alter_obj(self.into_obj(), k, |o: Option<Obj>| {
             f(o.map(V::from_obj)).map(V::into_obj)
@@ -694,9 +723,7 @@ pub mod raw {
         collision(k1, v1, k2, v2)
     }
     /// `insertAux n h depth k v`.
-    pub fn insert_aux(ops: &impl KeyOps, n: Obj, h: u64, depth: usize, k: Obj, v: Obj) -> Obj {
-        super::insert_aux(ops, n, h, depth, k, v)
-    }
+    pub use super::insert_aux;
     /// `insertAtCollisionNode n k v`.
     pub fn insert_at_collision_node(ops: &impl KeyOps, n: Obj, k: Obj, v: Obj) -> Obj {
         insert_at_collision(ops, n, k, v)

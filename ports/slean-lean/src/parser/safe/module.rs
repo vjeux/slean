@@ -134,6 +134,7 @@ fn mk_eoi(c: &InputContext, p: &PosRaw) -> Syntax {
 }
 
 /// `isTerminalCommand s`.
+#[lean_obj::lean_export("Lean.Parser.isTerminalCommand", lends = [0], boxed)]
 pub fn is_terminal_command(s: &Syntax) -> bool {
     ["exit", "import", "eoi"]
         .iter()
@@ -170,7 +171,7 @@ fn run_context(
 
 /// `consumeInput inputCtx pmctx pos`: the position after the next token, or one byte on.
 fn consume_input(c: &InputContext, pmctx: &ParserModuleContext, p: &PosRaw) -> PosRaw {
-    let tokens = crate::parser::safe::entries2::get_token_table(pmctx.env().clone());
+    let tokens = crate::parser::safe::extension::get_token_table(&pmctx.env());
     let ctx = run_context(c, pmctx, tokens);
     let s = b::token_fn(&List::nil(), &ctx, initial_state(c, p.clone()));
     match s.error_msg().get() {
@@ -321,7 +322,7 @@ pub fn parse_header(
     lean_types::init::system::io_error::Error,
 > {
     let dummy_env = crate::env::environment::mk_empty_environment(0)?;
-    let tokens = crate::parser::safe::entries2::get_token_table(dummy_env.clone());
+    let tokens = crate::parser::safe::extension::get_token_table(&dummy_env);
     header_by(c, start_pos, dummy_env, tokens)
 }
 

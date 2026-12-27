@@ -6,7 +6,7 @@
 
 use super::util::eval_prop_step;
 use super::*;
-use crate::env::safe_exponentiation::is_safe_bit_vec_width;
+use crate::env::safe_exponentiation::fits_32_bits;
 use lean_obj::closure::Closure;
 use lean_types::init::prelude::BitVec;
 use slean_init::arith::init::data::bit_vec::{basic as bv, basic_aux as bva};
@@ -196,7 +196,7 @@ fn reduce_extend(
     let Some(n) = nat_value(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
-    if !is_safe_bit_vec_width(&n) {
+    if !fits_32_bits(&n) {
         return Ok(dcontinue());
     }
     let r = op(&w, &n, &v);
@@ -718,7 +718,7 @@ pub mod exports {
             return Ok(dcontinue());
         };
         let w = n1.add(&n2);
-        if !is_safe_bit_vec_width(&w) {
+        if !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = bv::append(&n1, &n2, &v1, &v2);
@@ -741,7 +741,7 @@ pub mod exports {
         let Some(w) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
-        if !is_safe_bit_vec_width(&w) {
+        if !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = of_nat_val(crate::meta::lit_values::bit_vec_of_nat(&w, &to_nat(&v)));
@@ -800,7 +800,7 @@ pub mod exports {
         let Some(i) = crate::meta::lit_values::get_int_value_q(m.meta_m(), &args[1])? else {
             return Ok(dcontinue());
         };
-        if !is_safe_bit_vec_width(&n) {
+        if !fits_32_bits(&n) {
             return Ok(dcontinue());
         }
         let r = bv::of_int(&n, &i);
@@ -823,7 +823,7 @@ pub mod exports {
         let Some(n) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
-        if !is_safe_bit_vec_width(&w) {
+        if !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = bva::of_nat_clamp(&w, &n);
@@ -844,7 +844,7 @@ pub mod exports {
             return Ok(dcontinue());
         };
         if let Some(n) = nat_value(m, &args[0])? {
-            if !is_safe_bit_vec_width(&n) {
+            if !fits_32_bits(&n) {
                 return Ok(dcontinue());
             }
             let bvv = crate::meta::lit_values::bit_vec_of_nat(&n, &v);
@@ -1026,7 +1026,7 @@ pub mod exports {
         let Some(w) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
-        if n > w || !is_safe_bit_vec_width(&w) {
+        if n > w || !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = bv::set_width_prime(&n, &w, &v);
@@ -1053,7 +1053,7 @@ pub mod exports {
             return Ok(dcontinue());
         }
         let w = n.add(&k);
-        if !is_safe_bit_vec_width(&w) {
+        if !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = bv::shift_left_zero_extend(&n, &v, &k);
@@ -1079,7 +1079,7 @@ pub mod exports {
         let Some(len) = nat_value(m, &args[2])? else {
             return Ok(dcontinue());
         };
-        if !is_safe_bit_vec_width(&len) {
+        if !fits_32_bits(&len) {
             return Ok(dcontinue());
         }
         let r = bv::extract_lsb_prime(&n, &start, &len, &v);
@@ -1106,7 +1106,7 @@ pub mod exports {
             return Ok(dcontinue());
         };
         let w = hi.sub(&lo).add(&Nat::small(1));
-        if !is_safe_bit_vec_width(&w) {
+        if !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = bv::extract_lsb(&n, &hi, &lo, &v);
@@ -1130,7 +1130,7 @@ pub mod exports {
             return Ok(dcontinue());
         };
         let w = n.mul(&i);
-        if !is_safe_bit_vec_width(&w) {
+        if !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = bv::replicate(&n, &i, &v);
@@ -1182,7 +1182,7 @@ pub mod exports {
         let Some(n) = nat_value(m, &args[0])? else {
             return Ok(dcontinue());
         };
-        if !is_safe_bit_vec_width(&n) {
+        if !fits_32_bits(&n) {
             return Ok(dcontinue());
         }
         let r = bv::all_ones(&n);
@@ -1205,7 +1205,7 @@ pub mod exports {
         let Some((_, v)) = crate::meta::lit_values::get_fin_value_q(m.meta_m(), &args[1])? else {
             return Ok(dcontinue());
         };
-        if !is_safe_bit_vec_width(&w) {
+        if !fits_32_bits(&w) {
             return Ok(dcontinue());
         }
         let r = of_nat_val(crate::meta::lit_values::bit_vec_of_nat(&w, &v));

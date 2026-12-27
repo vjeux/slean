@@ -10,7 +10,7 @@
 use crate::grind::handles::Res;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::sym::sym_m::entry_unfold_reducible as sym_unfold_reducible;
+use crate::sym::sym_m::unfold_reducible as sym_unfold_reducible;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
@@ -55,16 +55,12 @@ fn transform_target_with(
 ) -> Res<MVarId> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(
-            m,
-            mvar_id.clone(),
-            GRIND.get().clone(),
-        )?;
-        let tag = crate::meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
-        let ty = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &GRIND.get())?;
+        let tag = crate::meta::tactic_util::get_tag(m, &mvar_id)?;
+        let ty = crate::meta::tactic_util::get_type(m, &mvar_id)?;
         let ty_new = f(m, ty)?;
         let mvar_new =
-            crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(m, ty_new, tag)?;
+            crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(m, ty_new, tag)?;
         assign(m, &mvar_id, mvar_new.clone());
         Ok(new_mvar_id(&mvar_new))
     })
@@ -78,7 +74,7 @@ pub fn mvar_id_unfold_reducible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarI
 /// `mvarId.betaReduce`.
 pub fn mvar_id_beta_reduce(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     transform_target_with(m, mvar_id, |m, ty| {
-        crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)
+        crate::meta::transform::beta_reduce(m.inner_mut(), &ty)
     })
 }
 
@@ -87,12 +83,8 @@ pub fn mvar_id_beta_reduce(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
 pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MVarId>> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(
-            m,
-            mvar_id.clone(),
-            GRIND_BY_CONTRA.get().clone(),
-        )?;
-        let target = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &GRIND_BY_CONTRA.get())?;
+        let target = crate::meta::tactic_util::get_type(m, &mvar_id)?;
         if crate::data::vocab::expr2::is_false(target.clone()) {
             return Ok(LOption::none());
         }
@@ -101,10 +93,9 @@ pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MV
             crate::data::vocab::expr3::mk_not(target.clone()),
             konst(FALSE.get()),
         )?;
-        let tag = crate::meta::tactic_util::exports::get_tag(m, mvar_id.clone())?;
-        let mvar_new = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-            m, target_new, tag,
-        )?;
+        let tag = crate::meta::tactic_util::get_tag(m, &mvar_id)?;
+        let mvar_new =
+            crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(m, target_new, tag)?;
         let val = Expr::app(
             Expr::app(konst(BY_CONTRADICTION.get()), target),
             mvar_new.clone(),
@@ -119,7 +110,7 @@ pub fn mvar_id_by_contra_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<LOption<MV
 pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     let id = mvar_id.clone();
     m.with_mvar_context(&id, |m| {
-        crate::meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND_CLEAR_AUX_DECLS.get().clone())?;
+        crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &GRIND_CLEAR_AUX_DECLS.get())?;
         let lctx = m.lctx().clone();
         let mut to_clear: Vec<FVarId> = Vec::new();
         let decls = lctx.decls().clone();
@@ -137,7 +128,7 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
         to_clear.reverse();
         let mut mvar_id = mvar_id;
         for fvar_id in to_clear {
-            match crate::meta::meta_tactic::clear::exports::clear(m, mvar_id.clone(), fvar_id.clone()) {
+            match crate::meta::meta_tactic::clear::clear(m, &mvar_id, &fvar_id) {
                 Ok(id) => mvar_id = id,
                 // `try … catch` (`Core.tryCatch`) rethrows interrupts and runtime exceptions.
                 Err(ex) if crate::env::exception::is_interrupt(&ex) || crate::env::core_m::is_runtime(ex.clone()) => return Err(ex),
@@ -163,7 +154,7 @@ pub fn mvar_id_clear_impl_details(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVa
 
 /// `foldProjs e` (`Sym.foldProjs`).
 pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    crate::sym::sym_m::entry_fold_projs(m, e)
+    crate::sym::sym_m::fold_projs(m, e)
 }
 
 /// `e.isAppOfArity n k`.
@@ -341,8 +332,8 @@ pub fn add_pre_match_cond_simproc(
 /// target and hypotheses instantiated, as a fresh synthetic-opaque goal.
 pub fn mvar_id_instantiate_goal_mvars(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
-    crate::meta::tactic_util::exports::check_not_assigned(m, mvar_id.clone(), GRIND.get().clone())?;
-    let decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, mvar_id.clone())?;
+    crate::meta::tactic_util::check_not_assigned(m, &mvar_id, &GRIND.get())?;
+    let decl = crate::meta::meta_basic::mvar_id_get_decl(m, &mvar_id)?;
     let lctx = crate::meta::instantiate_mvar_decl::instantiate_lctx_mvars(m, decl.lctx());
     let ty = m.instantiate_mvars(decl.r#type().clone());
     let mvar_new = crate::meta::meta_basic::exports::mk_fresh_expr_mvar_at(

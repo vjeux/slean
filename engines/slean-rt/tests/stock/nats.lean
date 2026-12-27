@@ -27,6 +27,10 @@ unsafe def signedUnsafe (n : Nat) : String := if boxed n then toString n else s!
 /-- Such a number with its sign, and `b` for an object, which a sum is here, however small it came out. -/
 @[implemented_by signedUnsafe] opaque signed (n : Nat) : String
 
+unsafe def vectorUnsafe (w n : Nat) : BitVec w := unsafeCast n
+/-- `n` where a number of `w` bits is asked for: one with more bits, or below zero, only `unsafe` code makes. -/
+@[implemented_by vectorUnsafe] opaque vector (w n : Nat) : BitVec w
+
 /-- `n` as an object, however small it is: a sum with one is one. -/
 def asObject (n : Nat) : Nat := below (2 ^ 70) + (2 ^ 70 + n)
 
@@ -40,8 +44,11 @@ def belowZero : IO Unit := do
         IO.println s!"{signed x} {signed y}: add {signed (x + y)} mul {signed (x * y)} div {signed (x / y)} mod {signed (x % y)} land {signed (x &&& y)} lor {signed (x ||| y)} xor {signed (x ^^^ y)} gcd {signed (x.gcd y)} eq {x == y} le {decide (x ≤ y)} lt {decide (x < y)} sub {if boxed x then "-" else signed (x - y)}"
     for s in [0, 1, 5, 63, 64, 65, 130] do
       IO.println s!"{signed a} shift {s}: left {signed (a <<< s)} right {signed (a >>> s)}"
+    IO.println s!"{signed a} shift far: right {signed (a >>> (2 ^ 32))} {signed (a >>> (2 ^ 63 - 1))} {signed (a >>> (2 ^ 64))}"
     for e in [0, 1, 2, 3, 17] do
       IO.println s!"{signed a} ^ {e}: {signed (a ^ e)} powmod {",".intercalate ((numbers ++ values).map fun m => signed (a.powMod e m))}"
+  for a in numbers ++ values do
+    IO.println s!"{signed a} hash {",".intercalate ([0, 1, 5, 63, 64, 65, 70, 127, 128, 129, 200, 320].map fun w => toString (vector w a).hash)}"
 
 /-- `slean_base::random::Random`'s next 64 bits (SplitMix64), and the generator after them. -/
 def random (s : UInt64) : UInt64 × UInt64 :=
@@ -93,6 +100,7 @@ def main : IO Unit := do
       IO.println line
     for s in [0, 1, 5, 63, 64, 65, 130] do
       IO.println s!"{sn a} shift {s}: left {sn (a <<< s)} right {sn (a >>> s)}"
+    IO.println s!"{sn a} shift far: right {sn (a >>> (2 ^ 32))} {sn (a >>> (2 ^ 63 - 1))} {sn (a >>> (2 ^ 64))}"
     for e in [0, 1, 2, 3, 17] do
       IO.println s!"{sn a} ^ {e}: {sn (a ^ e)} powmod {",".intercalate (values.map fun m => sn (a.powMod e m))}"
   for (x, y) in [(2 ^ 64 - 1, 2), (2 ^ 40, 2 ^ 40), (2 ^ 64 - 1, 2 ^ 64 - 1)] do

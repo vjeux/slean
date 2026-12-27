@@ -373,7 +373,7 @@ pub fn mk_lit_type_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Res
 
 fn nat_msg(n: &Nat) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
+    crate::data::vocab::message::of_format(Format::text(LString::new(&n.to_string())))
 }
 
 /// `elabNumLit`'s `extraMsg`: what the failure to synthesize the instance of the numeral `val` at
@@ -388,7 +388,7 @@ pub(crate) fn numeral_extra_msg(val: &Nat, ty: Expr) -> MessageData {
                 ),
                 text("` cannot be used in a context where the expected type is"),
             ),
-            crate::data::vocab::message_format::indent_expr_port(ty),
+            crate::data::vocab::message_format::indent_expr(&ty),
         ),
         text("\ndue to the absence of the instance above"),
     )
@@ -416,7 +416,7 @@ pub fn elab_num_lit(
         return throw_ill_formed(m);
     };
     let ty = mk_lit_type_for(m, expected_type_q.clone())?;
-    let u = match crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), ty.clone()) {
+    let u = match crate::meta::dec_level::get_dec_level(m.inner_mut(), &ty) {
         Ok(u) => u,
         Err(ex) => {
             if crate::env::exception::is_interrupt(&ex)
@@ -431,23 +431,20 @@ pub fn elab_num_lit(
                 let msg = MessageData::compose(
                     MessageData::compose(
                         text("numerals are data in Lean, but the expected type is a proposition"),
-                        crate::data::vocab::message_format::indent_expr_port(expected_type),
+                        crate::data::vocab::message_format::indent_expr(&expected_type),
                     ),
                     text(" : Prop"),
                 );
                 return throw_error(m, msg);
             }
-            let ty = crate::meta::infer_type::exports::infer_type_imp(
-                m.inner_mut(),
-                expected_type.clone(),
-            )?;
+            let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), expected_type.clone())?;
             let msg = MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(
                         text(
                             "numerals are data in Lean, but the expected type is universe polymorphic and may be a proposition",
                         ),
-                        crate::data::vocab::message_format::indent_expr_port(expected_type),
+                        crate::data::vocab::message_format::indent_expr(&expected_type),
                     ),
                     text(" : "),
                 ),
@@ -524,7 +521,7 @@ pub fn elab_scientific_lit(
     let mantissa = p.fst().clone();
     let (sign, exponent) = (p.snd().fst().get(), p.snd().snd().clone());
     let ty = mk_lit_type_for(m, expected_type_q)?;
-    let u = crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), ty.clone())?;
+    let u = crate::meta::dec_level::get_dec_level(m.inner_mut(), &ty)?;
     let us = lean_types::List::from_vec(vec![u]);
     let mvar = tem::mk_inst_mvar(
         m,
@@ -620,7 +617,7 @@ pub fn elab_type_of(
     _expected_type_q: &LOption<Expr>,
 ) -> Result<Expr> {
     let e = tem::elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
-    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)
+    crate::meta::infer_type::infer_type_imp(m.inner_mut(), e)
 }
 
 /// `mkSilentAnnotationIfHole e`: `e` under a `_silent` annotation when it is a tactic block or
@@ -658,7 +655,7 @@ pub fn elab_ensure_type_of(
         return throw_ill_formed(m);
     };
     let ref_term = tem::elab_term(m, arg(stx, 1), LOption::none(), true, true)?;
-    let ref_term_type = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), ref_term)?;
+    let ref_term_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), ref_term)?;
     let e = tem::elab_term_ensuring_type(
         m,
         arg(stx, 3),
@@ -776,7 +773,7 @@ pub fn elab_synthetic_hole(
     let mvar = Expr::mvar(mvar_id.clone());
     let decl = crate::elab::term::term_elab_m::get_mvar_decl(m, mvar_id.clone())?;
     let lctx = m.inner().ctx().lctx().clone();
-    if crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
+    if crate::data::vocab::local_context::is_sub_prefix_of(
         decl.lctx(),
         &lctx,
         &lean_obj::LArray::new(),
@@ -804,7 +801,7 @@ pub fn elab_synthetic_hole(
                 text(
                     "synthetic hole has already been defined and assigned to value incompatible with the current context",
                 ),
-                crate::data::vocab::message_format::indent_expr_port(val),
+                crate::data::vocab::message_format::indent_expr(&val),
             );
             term_with_lctx(
                 m,
@@ -822,7 +819,7 @@ pub fn elab_synthetic_hole(
                     ),
                 );
             }
-            if crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
+            if crate::data::vocab::local_context::is_sub_prefix_of(
                 &lctx,
                 decl.lctx(),
                 &lean_obj::LArray::new(),
@@ -916,7 +913,7 @@ pub fn elab_wait_if_type_mvar(
     }
     let (n, b) = (arg(&stx, 2), arg(&stx, 4));
     let mv = get_mvar_from_user_name(m.inner_mut(), &n)?;
-    let t = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv)?;
+    let t = crate::meta::infer_type::infer_type_imp(m.inner_mut(), mv)?;
     tem::try_postpone_if_mvar(m, t)?;
     tem::elab_term(m, b, expected_type_q, true, true)
 }
@@ -943,7 +940,7 @@ pub fn elab_wait_if_type_contains_mvar(
     }
     let (n, b) = (arg(&stx, 2), arg(&stx, 4));
     let mv = get_mvar_from_user_name(m.inner_mut(), &n)?;
-    let t = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv)?;
+    let t = crate::meta::infer_type::infer_type_imp(m.inner_mut(), mv)?;
     let t = crate::elab::term::term_elab_m::instantiate_mvars_spec(m, t)?;
     if t.has_expr_mvar() {
         tem::try_postpone(m)?;
@@ -1013,7 +1010,7 @@ pub fn elab_let_mvar(
         return throw_error(m, msg);
     }
     let e = tem::elab_term(m, e, LOption::none(), true, true)?;
-    let t = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+    let t = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
     let mvar = crate::meta::meta_basic::exports::mk_fresh_expr_mvar(
         m.inner_mut(),
         LOption::some(t),
@@ -1313,7 +1310,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
         .iter()
         .cloned()
         .collect();
-    let fty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), f.clone())?;
+    let fty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), f.clone())?;
     let r = crate::meta::meta_telescope::exports::forall_meta_telescope(
         m.inner_mut(),
         fty,
@@ -1328,7 +1325,7 @@ pub fn resynth_inst_implicit_args(m: &mut TermM<'_>, ty: Expr) -> Result<Expr> {
             .map(|b| lean_types::BoxedApi::get(b) == BinderInfo::InstImplicit)
             .unwrap_or(false)
         {
-            let t = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), mv.clone())?;
+            let t = crate::meta::infer_type::infer_type_imp(m.inner_mut(), mv.clone())?;
             let inst = crate::elab::term::term_elab_m::mk_inst_mvar(m, t, LOption::none())?;
             crate::elab::builtin_term::mvar_id_assign_spec(m, id, inst)?;
         } else {
@@ -1689,10 +1686,10 @@ pub fn elab_private_decl(
                     e.clone(),
                     expected_type_q.clone(),
                 )?;
-                let v = crate::meta::closure::exports::mk_aux_definition_for(
+                let v = crate::meta::closure::mk_aux_definition_for(
                     m.inner_mut(),
-                    name.clone(),
-                    v,
+                    &name,
+                    &v,
                     false,
                     false,
                     true,
@@ -1795,12 +1792,10 @@ pub fn elab_infer_instance_as(
     else {
         let shown = match expected_type_q.get() {
             Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
-            None => {
-                crate::data::vocab::message::message_of_format(Format::text(LString::new("none")))
-            }
+            None => crate::data::vocab::message::of_format(Format::text(LString::new("none"))),
         };
         let note = crate::data::vocab::message::message_note(
-            crate::data::vocab::message::message_of_format(Format::text(LString::new(
+            crate::data::vocab::message::of_format(Format::text(LString::new(
                 "`inferInstanceAs` requires full knowledge of the expected (\"target\") type to do its instance translation. If you do not intend to transport instances between two types, consider using `inferInstance` or `(inferInstance : expectedType)` instead.",
             ))),
         );
@@ -1824,7 +1819,7 @@ pub fn elab_infer_instance_as(
         |m, caps, _args| {
             (|| -> core::result::Result<Expr, Exception> {
                 let ty = tem::elab_type(m, Syntax::from_obj(caps[0].take()))?;
-                crate::meta::meta_basic::exports::is_expr_def_eq(
+                crate::meta::meta_basic::is_expr_def_eq(
                     m.inner_mut(),
                     ty.clone(),
                     Expr::from_obj(caps[1].take()),
@@ -1874,10 +1869,10 @@ pub fn elab_infer_instance_as(
     let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
         crate::meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
     })?;
-    let inst = crate::meta::wrap_instance::exports::wrap_instance(
+    let inst = crate::meta::wrap_instance::wrap_instance(
         m.inner_mut(),
-        inst,
-        expected_type,
+        &inst,
+        &expected_type,
         true,
         log,
         is_meta,
@@ -2003,7 +1998,7 @@ fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
         let msg = MessageData::compose(
             MessageData::compose(
                 text("cannot compute parent directory of `"),
-                crate::data::vocab::message::message_of_format(fmt),
+                crate::data::vocab::message::of_format(fmt),
             ),
             text("`"),
         );
@@ -2018,7 +2013,7 @@ fn elab_include_str_core(m: &mut TermM<'_>, stx: Syntax) -> Result<Expr> {
             );
             Err(Exception::error(
                 core_ctx.r#ref().clone(),
-                crate::data::vocab::message::message_of_format(fmt),
+                crate::data::vocab::message::of_format(fmt),
             ))
         }
     }

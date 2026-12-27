@@ -86,6 +86,7 @@ impl<T> Kept<T> {
 
     /// The value, `make`'s kept from now on when there is none or regions were freed since it was (it
     /// is forgotten then). Asked once: another thread may free one between two questions.
+    #[inline]
     pub fn get_or_insert_with(&mut self, make: impl FnOnce() -> T) -> &mut T {
         self.forget_stale();
         if self.value.is_none() {

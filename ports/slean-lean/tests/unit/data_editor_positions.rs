@@ -4,7 +4,7 @@ use lean_obj::{LArray, LByteArray, LString, Nat, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::lsp::basic_aux::{Position as LspPosition, PositionApi};
 use lean_types::lean::data::position::{FileMap, FileMapApi};
-use slean_lean::data::data::lsp_utf16::{Positions, lean_pos_to_lsp_pos, utf8_pos_to_lsp_pos};
+use slean_lean::data::data::lsp_utf16::{Positions, lean_to_lsp, utf8_to_lsp};
 use slean_lean::data::data::position::{of_string, to_position};
 
 fn pos(n: usize) -> PosRaw {
@@ -17,10 +17,7 @@ fn shown(p: LspPosition) -> (Nat, Nat) {
 
 /// `FileMap.utf8PosToLspPos text p` by its definition, which goes over the line twice.
 fn by_definition(text: &FileMap, p: usize) -> (Nat, Nat) {
-    shown(lean_pos_to_lsp_pos(
-        text.clone(),
-        to_position(text.clone(), &pos(p)),
-    ))
+    shown(lean_to_lsp(&text, &to_position(text.clone(), &pos(p))))
 }
 
 /// spec 023 FR2: whichever position was asked for before, in a character's middle and past the end, too.
@@ -72,10 +69,7 @@ fn a_position_found_from_another_one_is_the_same() {
             }
         }
         for p in places() {
-            assert_eq!(
-                shown(utf8_pos_to_lsp_pos(text.clone(), &pos(p))),
-                by_definition(text, p)
-            );
+            assert_eq!(shown(utf8_to_lsp(&text, &pos(p))), by_definition(text, p));
         }
     }
 }

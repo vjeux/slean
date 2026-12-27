@@ -105,6 +105,7 @@ pub fn throw_abort_tactic<T>() -> TacticResult<T> {
 }
 
 /// `done`: reports the unsolved goals (admitting them) and aborts when there are any.
+#[lean_obj::lean_export("Lean.Elab.Tactic.done", boxed)]
 pub fn done(t: &mut TacticM<'_>) -> TacticResult<()> {
     let gs = get_unsolved_goals(t);
     if matches!(gs.view(), ListView::Nil) {
@@ -643,7 +644,7 @@ fn profileit_tactic(
 ) -> TacticResult<()> {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
-    if !crate::data::util::profile::get_profiler(opts.clone()) {
+    if !crate::data::util::profile::is_on(&opts) {
         return x(t, &caps);
     }
     let action = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
@@ -824,6 +825,9 @@ pub fn throw_exs(
 /// `evalTactic.throwNotAccepted stx msg` (private): `msg` thrown at `stx`, which no macro or
 /// elaborator accepted, after the warning when `stx` is deprecated (`withDeprecatedSyntaxCheck`
 /// did not run, or its warning was backtracked), inside `stx`'s tactic info context.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.evalTactic.throwNotAccepted", lends = [0], boxed
+)]
 pub fn throw_not_accepted(t: &mut TacticM<'_>, stx: &Syntax, msg: MessageData) -> TacticResult<()> {
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     if !crate::elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind) {
@@ -833,19 +837,6 @@ pub fn throw_not_accepted(t: &mut TacticM<'_>, stx: &Syntax, msg: MessageData) -
         crate::elab::term::term_elab_m::report_deprecated_syntax(t.inner_mut(), stx)?;
         calls::throw_error_at(meta(t), stx, msg)
     })
-}
-
-/// The export of `evalTactic.throwNotAccepted`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.evalTactic.throwNotAccepted",
-    boxed
-)]
-pub fn entry_throw_not_accepted(
-    t: &mut TacticM<'_>,
-    stx: Syntax,
-    msg: MessageData,
-) -> TacticResult<()> {
-    throw_not_accepted(t, &stx, msg)
 }
 
 /// `withDeprecatedSyntaxCheck stx x` (private): `x`, which elaborates `stx` or its macro
@@ -1916,11 +1907,6 @@ pub mod exports {
     pub fn throw_no_goals_to_be_solved(t: &mut TacticM<'_>) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         super::throw_no_goals_to_be_solved(t)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.done", boxed)]
-    pub fn done(t: &mut TacticM<'_>) -> TacticResult<()> {
-        super::done(t)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.focus", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]

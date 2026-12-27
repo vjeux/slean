@@ -76,6 +76,9 @@ pub fn entry_syntax_precedences(
 
 /// `bindsAsTightly cat stx newStx` (private): whether `newStx` binds at least as tightly as `stx`
 /// on both sides in category `cat`, so that it parses the same wherever `stx` parses.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedSyntax.FormatReplacement.0.Lean.Elab.DeprecatedSyntax.bindsAsTightly", lends = [0, 1, 2], boxed
+)]
 pub fn binds_as_tightly(c: &mut CoreM<'_>, cat: &Name, stx: &Syntax, new_stx: &Syntax) -> R<bool> {
     let (min_prec, trail_prec, trail_cat) = syntax_precedences(c, cat, stx)?;
     let (new_min_prec, new_trail_prec, new_trail_cat) = syntax_precedences(c, cat, new_stx)?;
@@ -96,23 +99,12 @@ pub fn binds_as_tightly(c: &mut CoreM<'_>, cat: &Name, stx: &Syntax, new_stx: &S
 /// `Parser.maxPrec`.
 const MAX_PREC: usize = 1024;
 
-/// The export of `bindsAsTightly`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedSyntax.FormatReplacement.0.Lean.Elab.DeprecatedSyntax.bindsAsTightly",
-    boxed
-)]
-pub fn entry_binds_as_tightly(
-    c: &mut CoreM<'_>,
-    cat: Name,
-    stx: Syntax,
-    new_stx: Syntax,
-) -> R<bool> {
-    binds_as_tightly(c, &cat, &stx, &new_stx)
-}
-
 /// `parenthesizeReplacement cat stx newStx` (private): the term or tactic `newStx` in parentheses
 /// unless it binds at least as tightly as `stx` (a failure to tell counts as not); other
 /// categories unchanged.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedSyntax.FormatReplacement.0.Lean.Elab.DeprecatedSyntax.parenthesizeReplacement", lends = [0, 1], boxed
+)]
 pub fn parenthesize_replacement(
     c: &mut CoreM<'_>,
     cat: &Name,
@@ -159,20 +151,6 @@ pub fn parenthesize_replacement(
             vec![q.atom("("), seq, q.atom(")")],
         ))
     }
-}
-
-/// The export of `parenthesizeReplacement`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedSyntax.FormatReplacement.0.Lean.Elab.DeprecatedSyntax.parenthesizeReplacement",
-    boxed
-)]
-pub fn entry_parenthesize_replacement(
-    c: &mut CoreM<'_>,
-    cat: Name,
-    stx: Syntax,
-    new_stx: Syntax,
-) -> R<Syntax> {
-    parenthesize_replacement(c, &cat, &stx, new_stx)
 }
 
 /// `Char.isWhitespace`.
@@ -254,6 +232,7 @@ pub fn entry_needs_space_between(
 /// indentation and column, with a space before it or after it when the adjacent source token
 /// would otherwise merge with it (not before the trailing trivia of `stx`, which stays in place,
 /// nor between an identifier and a following `.`, which continues it as field notation).
+#[lean_obj::lean_export("Lean.Elab.DeprecatedSyntax.formatReplacement", lends = [0, 1, 3], boxed, reads = file)]
 pub fn format_replacement(
     c: &mut CoreM<'_>,
     cat: &Name,
@@ -304,16 +283,4 @@ pub fn format_replacement(
         text.push(' ');
     }
     Ok(LString::new(&text))
-}
-
-/// The export of `formatReplacement`.
-#[lean_obj::lean_export("Lean.Elab.DeprecatedSyntax.formatReplacement", boxed, reads = file)]
-pub fn entry_format_replacement(
-    c: &mut CoreM<'_>,
-    cat: Name,
-    stx: Syntax,
-    new_stx: Syntax,
-    range: Range,
-) -> R<LString> {
-    format_replacement(c, &cat, &stx, new_stx, &range)
 }

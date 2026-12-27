@@ -26,18 +26,17 @@ def signed! (s : String) : IO (Bool × List Nat) := do
 def order : Ordering → Nat
   | .lt => 0 | .eq => 1 | .gt => 2
 
-/-- The limits that the code has (`mul.rs`), and from where on the transform takes a product (`ntt.rs`). -/
-def limits : Limits := { karatsuba := 24, karatsubaSquare := 40, toom3 := 110, rows := 4 }
-def takes (_ b : List Nat) : Bool := 3000 ≤ b.length
+/-- The choices that the code makes, as far as they're asked here: its limits, and from where on the transform takes a product. -/
+def code : Choices := .code (fun a b => a = b) (fun _ => 0) (fun _ => 0) (fun _ _ _ => 0)
 
-/-- What's taken for the product here, the transform's and Toom and Cook's: Lean's own, in as many limbs as both numbers have. -/
+/-- What's taken for the product here, the transform's: Lean's own, in as many limbs as both numbers have. -/
 def given (a b : List Nat) : List Nat :=
   let p := limbsOf β (value β a * value β b)
   p ++ List.replicate (a.length + b.length - p.length) 0
 
 /-- `mul_mag_into`, with `multiply` for the longer ones, of two numbers that are one slice or not. -/
 def productOf (same : Bool) (a b : List Nat) : List Nat :=
-  mulMag 64 limits takes given (fun s a b => multiply 64 limits (fun _ _ a b => given a b) a.length s a b) same a b
+  mulMag 64 code.limits code.takes given (fun s a b => multiply 64 code.limits (toom3 64) (toom4 64) (toom6 64) (toom42 64) (toom32 64) (toom43 64) (toom53 64) (toom63 64) (toom54 64) a.length s a b) same a b
 
 /-- An integer as `Int::from_parts` leaves it: without zeros above, and 0 without a sign. -/
 def held (n : Bool × List Nat) : Bool × List Nat :=
@@ -111,19 +110,27 @@ def product (a b : List Nat) : List Nat :=
   let r := limbsOf β (value β a * value β b)
   r ++ List.replicate (a.length + b.length - r.length) 0
 
-/-- `divide_by`, `CUTS`, and all other lengths at which another way begins, as the code has them. -/
-def halves (u d : List Nat) : List Nat × List Nat := divideBy β (fun n k => n < 48 || k < 12) product (inverse β d) 64 u d
+/-- `divide_by` and `quotient_by` with the inverse for very long numbers (`put_right`, `invert`, `by_inverse`, `takes_inverse`), `CUTS`, and all other
+lengths at which another way begins, as the code has them. (The numbers here are too short for the inverse.) -/
+def rows (n k : Nat) : Bool := n < 48 || k < 12
+def longOnes : Nat → Nat → Bool := takesInverse 300 2000 3500 5000
+def aloneOnes : Nat → Nat → Bool := takesInverse 300 3000 5000 6000
+def putsRight : List Nat → List Nat → List Nat → List Nat × List Nat :=
+  putRight β (fun a b m => wrappedF 64 96 (shapeF (fun _ => 4) 224 13) product (m + 1) m a (some b)) (lengthF fun _ => 0) 8
+def inv : List Nat → List Nat := invert β 1800 (divideByAll β rows longOnes 1800 putsRight product 64 64 1) putsRight product 64
+def halves (u d : List Nat) : List Nat × List Nat := divideBy β rows longOnes (byInverse β inv putsRight product) product (inverse β d) 64 u d
+def finds (u d : List Nat) : List Nat × List Nat := quotientBy β 160 aloneOnes (quotientByInverse β inv putsRight product) halves u d (inverse β d)
 def ways : Ways := ⟨160, 12, fun n k => k * k < 2 * n⟩
 
 /-- The quotient, found alone, or the remainder. -/
 def divided (rest : Bool) (a b : List Nat) : List Nat :=
-  let r := divMag 64 (fun a b => if rest then ([], (both 64 ways halves product a b).1) else (quotient 64 ways halves product a b, [])) a b
+  let r := divMag 64 (remLimb 64 14 64 22) (fun a b => if rest then ([], (both 64 ways halves finds product a b).1) else (quotient 64 ways finds product a b, [])) a b
   if rest then r.2 else r.1
 
 /-- The quotient of a multiple. -/
 def exactly (a b : List Nat) : List Nat :=
   let below := fun n k => let m := min n k; if k < 32 || m * m < 4 * k + 100 then k else min (k / 2 + 1) 48
-  exactMag 64 ways.cuts halves below (fun k => if k < 4 then 0 else k / 2) a b
+  exactMag 64 finds below (fun k => if k < 4 then 0 else k / 2) a b
 
 /-- Whether the answer `r` is what's proved, and what Lean defines. -/
 def right (op a b r : String) : IO Bool := do
@@ -180,7 +187,7 @@ def right (op a b r : String) : IO Bool := do
   | "int neg" => int (fun a _ => (!a.1, a.2)) (fun a _ => -a)
   | "int cmp" => do
     let (a, b, r) := (← signed! a, ← signed! b, ← nat! r)
-    return order (intCmp a b) == r && order (compare (toInt β a) (toInt β b)) == r
+    return order (intCmpByLength a b) == r && order (compare (toInt β a) (toInt β b)) == r
   | _ => do
     let w :: a := words a | throw (.userError s!"no width: {a}")
     ofBits op (← nat! w) (" ".intercalate a) b r

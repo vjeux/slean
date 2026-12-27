@@ -56,6 +56,7 @@ fn pre_def_bang(pre_defs: &LArray<PreDefinition>, i: usize) -> PreDefinition {
 }
 
 /// `mutualName fixedParamPerms argsPacker preDefs`: the name of the packed function.
+#[lean_obj::lean_export("Lean.Elab.WF.mutualName", lends = [0], boxed)]
 pub fn mutual_name(
     fpp: &FixedParamPerms,
     args_packer: &ArgsPacker,
@@ -77,6 +78,7 @@ pub fn mutual_name(
 
 /// `packMutual fixedParamPerms argsPacker preDefs`: one unary function for the whole block,
 /// added as an axiom, its body's recursive calls packed.
+#[lean_obj::lean_export("Lean.Elab.WF.packMutual", lends = [0, 1, 2], boxed)]
 pub fn pack_mutual(
     m: &mut MetaM<'_>,
     fpp: &FixedParamPerms,
@@ -133,14 +135,7 @@ pub fn pack_mutual(
         let value =
             crate::meta::args_packer::exports::uncurry(m, args_packer, &LArray::from_vec(vals))?;
         let names = LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect());
-        let value = crate::sym::elab::pre_definition::wf::pack_mutual::entry_pack_calls(
-            m,
-            fpp.clone(),
-            args_packer.clone(),
-            names,
-            f,
-            value,
-        )?;
+        let value = pack_calls(m, &fpp, &args_packer, &names, &f, &value)?;
         let value = mk_lambda_fvars(m, &ys, value)?;
         Ok(pre_def_new.with_value(value))
     })
@@ -150,6 +145,7 @@ const VARYING: &str = "PANIC at Lean.Elab.WF.varyingVarNames Lean.Elab.PreDefini
 
 /// `varyingVarNames fixedParamPerms preDefIdx preDef`: the names of the varying parameters
 /// (from the type, for the arity of the value).
+#[lean_obj::lean_export("Lean.Elab.WF.varyingVarNames", lends = [0, 1, 2], boxed)]
 pub fn varying_var_names(
     m: &mut MetaM<'_>,
     fpp: &FixedParamPerms,
@@ -186,6 +182,7 @@ const UNARY_NON_REC: &str =
 /// `preDefsFromUnaryNonRec fixedParamPerms argsPacker preDefs unaryPreDefNonRec`: the original
 /// functions as projections of the (non-recursive) packed one, which is added as an axiom
 /// meanwhile.
+#[lean_obj::lean_export("Lean.Elab.WF.preDefsFromUnaryNonRec", lends = [0, 1, 2, 3], boxed)]
 pub fn pre_defs_from_unary_non_rec(
     m: &mut MetaM<'_>,
     fpp: &FixedParamPerms,
@@ -243,50 +240,6 @@ pub fn pre_defs_from_unary_non_rec(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `mutualName fixedParamPerms argsPacker preDefs`.
-#[lean_obj::lean_export("Lean.Elab.WF.mutualName", boxed)]
-pub fn entry_mutual_name(
-    fpp: FixedParamPerms,
-    args_packer: &ArgsPacker,
-    pre_defs: &LArray<PreDefinition>,
-) -> Name {
-    mutual_name(&fpp, args_packer, pre_defs)
-}
-
-/// `packMutual fixedParamPerms argsPacker preDefs`.
-#[lean_obj::lean_export("Lean.Elab.WF.packMutual", boxed)]
-pub fn entry_pack_mutual(
-    m: &mut MetaM<'_>,
-    fpp: FixedParamPerms,
-    args_packer: ArgsPacker,
-    pre_defs: LArray<PreDefinition>,
-) -> Res<PreDefinition> {
-    pack_mutual(m, &fpp, &args_packer, &pre_defs)
-}
-
-/// `varyingVarNames fixedParamPerms preDefIdx preDef`.
-#[lean_obj::lean_export("Lean.Elab.WF.varyingVarNames", boxed)]
-pub fn entry_varying_var_names(
-    m: &mut MetaM<'_>,
-    fpp: FixedParamPerms,
-    pre_def_idx: Nat,
-    pre_def: PreDefinition,
-) -> Res<LArray<Name>> {
-    varying_var_names(m, &fpp, &pre_def_idx, &pre_def)
-}
-
-/// `preDefsFromUnaryNonRec fixedParamPerms argsPacker preDefs unaryPreDefNonRec`.
-#[lean_obj::lean_export("Lean.Elab.WF.preDefsFromUnaryNonRec", boxed)]
-pub fn entry_pre_defs_from_unary_non_rec(
-    m: &mut MetaM<'_>,
-    fpp: FixedParamPerms,
-    args_packer: ArgsPacker,
-    pre_defs: LArray<PreDefinition>,
-    unary: PreDefinition,
-) -> Res<LArray<PreDefinition>> {
-    pre_defs_from_unary_non_rec(m, &fpp, &args_packer, &pre_defs, &unary)
-}
-
 /// `withAppN n e k`: `k` on `e`'s first `n` arguments, re-applied to the rest; with fewer than `n`
 /// arguments, `e` eta-expanded by the missing ones (an error when its type has too few binders).
 pub fn with_app_n(
@@ -303,7 +256,7 @@ pub fn with_app_n(
         return Ok(crate::data::vocab::expr::mk_app_n(e2, &rest));
     }
     let missing = n - args.len();
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m, e.clone())?;
     m.forall_telescope_reducing_aux(ty, Some(missing), false, false, |m, xs, _| {
         if xs.len() < missing {
             let msg = crate::core::rt::message::of_str("Failed to eta-expand partial application");
@@ -312,7 +265,7 @@ pub fn with_app_n(
         let mut all: Vec<Expr> = args.iter().cloned().collect();
         all.extend(xs.iter().cloned());
         let e2 = k(m, LArray::from_vec(all))?;
-        crate::meta::binding::exports::mk_lambda_fvars(
+        crate::meta::binding::mk_lambda_fvars(
             m,
             &LArray::from_vec(xs.to_vec()),
             e2,
@@ -341,6 +294,7 @@ pub fn entry_with_app_n(m: &mut MetaM<'_>, n: Nat, e: Expr, k: lean_obj::Obj) ->
 /// `packCalls fixedParamPerms argsPacker funNames newF e`: the calls to the functions replaced by
 /// calls of `newF` on their varying arguments packed (`transform` with `skipConstInApp`; an error
 /// when `newF`'s type is not a function type).
+#[lean_obj::lean_export("Lean.Elab.WF.packCalls", lends = [0, 1, 2, 3, 4], boxed)]
 pub fn pack_calls(
     m: &mut MetaM<'_>,
     fixed_param_perms: &FixedParamPerms,
@@ -351,7 +305,7 @@ pub fn pack_calls(
 ) -> Res<Expr> {
     use crate::meta::transform::Step;
     use lean_types::lean::expr::ExprView;
-    let f_type = crate::meta::infer_type::exports::infer_type_imp(m, new_f.clone())?;
+    let f_type = crate::meta::infer_type::infer_type_imp(m, new_f.clone())?;
     let ExprView::ForallE {
         binder_type: domain,
         ..
@@ -396,17 +350,4 @@ pub fn pack_calls(
         Ok(Step::Done(e2))
     };
     crate::meta::transform::transform(m, e, &mut pre, &mut post, false, true)
-}
-
-/// `packCalls` as an entry.
-#[lean_obj::lean_export("Lean.Elab.WF.packCalls", boxed)]
-pub fn entry_pack_calls(
-    m: &mut MetaM<'_>,
-    fixed_param_perms: FixedParamPerms,
-    args_packer: ArgsPacker,
-    fun_names: LArray<Name>,
-    new_f: Expr,
-    e: Expr,
-) -> Res<Expr> {
-    pack_calls(m, &fixed_param_perms, &args_packer, &fun_names, &new_f, &e)
 }

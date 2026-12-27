@@ -50,6 +50,7 @@ fn rank(uf: &UnionFind, n: &Nat) -> Nat {
 }
 
 /// `UnionFind.next uf node`: the next member of `node`'s class.
+#[lean_obj::lean_export("Lean.UnionFind.next", boxed)]
 pub fn next(uf: &UnionFind, n: &Nat) -> Nat {
     node(uf, n).next().clone()
 }
@@ -82,6 +83,7 @@ pub fn find(mut uf: UnionFind, mut eqc: Nat) -> (UnionFind, Nat) {
 
 /// `UnionFind.union! uf eqc1 eqc2`: the two classes merged (the root of lower rank under the
 /// other, `eqc1`'s root on a tie) and their member lists spliced.
+#[lean_obj::lean_export("Lean.UnionFind.union!")]
 pub fn union(uf: UnionFind, eqc1: Nat, eqc2: Nat) -> UnionFind {
     let (uf, root1) = find(uf, eqc1);
     let (uf, root2) = find(uf, eqc2);
@@ -164,23 +166,11 @@ pub fn entry_push(uf: UnionFind) -> lean_types::Prod<UnionFind, Nat> {
     lean_types::Prod::new(uf, n)
 }
 
-/// `UnionFind.next uf node`.
-#[lean_obj::lean_export("Lean.UnionFind.next", boxed)]
-pub fn entry_next(uf: &UnionFind, n: &Nat) -> Nat {
-    next(uf, n)
-}
-
 /// `UnionFind.find! uf eqc`.
 #[lean_obj::lean_export("Lean.UnionFind.find!")]
 pub fn entry_find(uf: UnionFind, eqc: Nat) -> lean_types::Prod<UnionFind, Nat> {
     let (uf, r) = find(uf, eqc);
     lean_types::Prod::new(uf, r)
-}
-
-/// `UnionFind.union! uf eqc1 eqc2`.
-#[lean_obj::lean_export("Lean.UnionFind.union!")]
-pub fn entry_union(uf: UnionFind, eqc1: Nat, eqc2: Nat) -> UnionFind {
-    union(uf, eqc1, eqc2)
 }
 
 /// `UnionFind.root! uf eqc`.

@@ -845,6 +845,7 @@ fn is_app_of_name(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
 
 /// `Poly.isNonlinear p` (`Cutsat/CommRing.lean`): whether a variable of `p` denotes a product or a
 /// power.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.isNonlinear", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
     let mut p = p.clone();
     loop {
@@ -858,12 +859,6 @@ pub fn poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
         }
         p = rest.clone();
     }
-}
-
-/// `Poly.isNonlinear`'s C entry signature.
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.isNonlinear", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_poly_is_nonlinear(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
-    poly_is_nonlinear(g, p)
 }
 
 /// `Poly.getGeneration p` (`Cutsat/CommRing.lean`, with its `go`): the largest generation of `p`'s
@@ -898,6 +893,7 @@ names! {
 /// commutative ring: the reified ring term, its ring polynomial, and the cutsat polynomial of its
 /// (internalized) denotation; `none` when nothing changes.
 #[allow(clippy::type_complexity)]
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.normCommRing?", boxed)]
 pub fn poly_norm_comm_ring_q(
     g: &mut GoalM<'_>,
     p: Poly,
@@ -962,21 +958,4 @@ pub fn poly_norm_comm_ring_q(
         }
         Ok(LOption::some(Prod::new(re, Prod::new(p1, p2))))
     })
-}
-
-/// `Poly.normCommRing?`'s C entry signature.
-#[allow(clippy::type_complexity)]
-#[lean_obj::lean_export("Int.Internal.Linear.Poly.normCommRing?", boxed)]
-pub fn entry_poly_norm_comm_ring_q(
-    g: &mut GoalM<'_>,
-    p: Poly,
-) -> Res<
-    LOption<
-        Prod<
-            lean_types::init::grind::ring::comm_solver::Expr,
-            Prod<lean_types::init::grind::ring::comm_solver::Poly, Poly>,
-        >,
-    >,
-> {
-    poly_norm_comm_ring_q(g, p)
 }

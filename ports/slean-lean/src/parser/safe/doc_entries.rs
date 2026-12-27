@@ -5,7 +5,7 @@
 
 use super::doc as d;
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Nat, Obj, Value};
+use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::parser::types::{ParserContext, ParserState};
 
@@ -37,77 +37,23 @@ pub fn line_end(c: &ParserContext, s: ParserState) -> ParserState {
 pub fn push_missing(c: &ParserContext, s: ParserState) -> ParserState {
     d::push_missing(c, s)
 }
-/// `strFn`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.strFn")]
-pub fn str_fn(str: LString, c: ParserContext, s: ParserState) -> ParserState {
-    d::str_fn(&str, &c, s)
-}
 
 // Part 3.
-
-/// `blockOpenerFn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn")]
-pub fn block_opener_fn(c: ParserContext, s: ParserState) -> ParserState {
-    d::block_opener_fn(&c, s)
-}
-/// `skipBlock`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock")]
-pub fn skip_block(c: ParserContext, s: ParserState) -> ParserState {
-    d::skip_block(&c, s)
-}
-/// `skipBlock.nonEmptyLine`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine")]
-pub fn skip_block_non_empty_line(c: ParserContext, s: ParserState) -> ParserState {
-    d::non_empty_line_entry(&c, s)
-}
 
 // Part 4.
 
 // Part 5.
-
-use lean_types::lean::doc_string::parser::InlineCtxt;
-
-/// `codeFn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.codeFn")]
-pub fn code_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
-    d::code_fn(&ctxt, &c, s)
-}
-/// `linkFn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.linkFn")]
-pub fn link_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
-    d::link_fn(&ctxt, &c, s)
-}
-/// `roleFn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.roleFn")]
-pub fn role_fn(ctxt: InlineCtxt, c: ParserContext, s: ParserState) -> ParserState {
-    d::role_fn(&ctxt, &c, s)
-}
 
 // Part 6.
 
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::doc_string::parser::BlockCtxt;
 
-/// `BlockCtxt.forDocString`.
-#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", boxed, reads = file)]
-pub fn block_ctxt_for_doc_string(
-    text: FileMap,
-    open_pos: &PosRaw,
-    start: PosRaw,
-    end: PosRaw,
-) -> BlockCtxt {
-    d::block_ctxt_for_doc_string(&text, open_pos, &start, &end)
-}
 /// `minContentIndent?`.
 #[lean_obj::lean_export("Lean.Doc.Parser.minContentIndent?", reads = file)]
 pub fn min_content_indent_q(text: FileMap, start: PosRaw, end: PosRaw) -> lean_types::Option<Nat> {
     use lean_types::OptionApi as _;
     lean_types::Option::from_option(d::min_content_indent(&text, &start, &end).map(Nat::small))
-}
-/// `docStringBaseColumn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.docStringBaseColumn", boxed, reads = file)]
-pub fn doc_string_base_column(text: FileMap, open_pos: &PosRaw, start: PosRaw, end: PosRaw) -> Nat {
-    d::doc_string_base_column(&text, open_pos, &start, &end)
 }
 
 // Part 7.
@@ -180,11 +126,6 @@ pub fn if_verso_module_docs_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState)
 /// `Lean.Doc.Parser.ifVersoModuleDocs`.
 pub fn if_verso_module_docs(a: Parser, b: Parser) -> Parser {
     d::if_verso_module_docs(&a, &b)
-}
-/// `withoutVersoSyntax`.
-#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax")]
-pub fn without_verso_syntax(p: Parser) -> Parser {
-    d::without_verso_syntax(&p)
 }
 
 /// `strFn._lam_1` (src/Lean/DocString/Parser.lean:594), the second function `strFn` passes to

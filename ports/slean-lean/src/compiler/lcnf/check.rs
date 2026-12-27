@@ -38,7 +38,7 @@ fn s(t: &str) -> MessageData {
 }
 
 fn indent_expr(e: Expr) -> MessageData {
-    crate::data::vocab::message_format::indent_expr_port(e)
+    crate::data::vocab::message_format::indent_expr(&e)
 }
 
 fn of_expr(e: Expr) -> MessageData {
@@ -150,14 +150,14 @@ impl Check {
             if crate::compiler::lcnf::types::is_erased(&f_type) {
                 return Ok(());
             }
-            f_type = crate::data::vocab::expr2::head_beta(f_type);
+            f_type = crate::data::vocab::expr2::head_beta(&f_type);
             let (d, b) = match f_type.view() {
                 ExprView::ForallE {
                     binder_type, body, ..
                 } => (binder_type.clone(), body.clone()),
                 _ => {
                     f_type = crate::data::vocab::expr2::head_beta(
-                        crate::compiler::lcnf::basic::instantiate_rev_range_args(
+                        &crate::compiler::lcnf::basic::instantiate_rev_range_args(
                             Purity::Pure,
                             &f_type,
                             &Nat::small(j),
@@ -554,6 +554,7 @@ impl Check {
 }
 
 /// `Check.Pure.isCtorParam f i`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.isCtorParam", lends = [0], boxed)]
 pub fn is_ctor_param(m: &mut CoreM<'_>, f: &Expr, i: &Nat) -> Res<bool> {
     let ExprView::Const { decl_name, .. } = f.view() else {
         return Ok(false);
@@ -566,6 +567,7 @@ pub fn is_ctor_param(m: &mut CoreM<'_>, f: &Expr, i: &Nat) -> Res<bool> {
 }
 
 /// `Decl.check decl`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.check", lends = [1], boxed, repr(x0 = u8))]
 pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<()> {
     if pu == Purity::Impure {
         return Ok(());
@@ -593,16 +595,6 @@ pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<()> {
 pub mod entries {
     use super::*;
 
-    /// `Decl.check`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.check", boxed, repr(x0 = u8))]
-    pub fn decl_check(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Res<()> {
-        super::decl_check(m, pu, &decl)
-    }
-    /// `Check.Pure.isCtorParam`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Check.Pure.isCtorParam", boxed)]
-    pub fn is_ctor_param(m: &mut CoreM<'_>, f: Expr, i: &Nat) -> Res<bool> {
-        super::is_ctor_param(m, &f, i)
-    }
     #[allow(dead_code)]
     fn _a(c: &Code) -> &Code {
         let _ = alt_code;

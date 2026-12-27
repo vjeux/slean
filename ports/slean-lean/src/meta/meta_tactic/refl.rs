@@ -47,6 +47,7 @@ pub fn init() {
 
 /// `mvarId.refl check`: closes `a = b` with `Eq.refl a` (after checking `a =?= b` when
 /// `check`).
+#[lean_obj::lean_export("Lean.MVarId.refl", lends = [0], boxed)]
 pub fn refl(m: &mut MetaM<'_>, mvar_id: &MVarId, check: bool) -> MetaResult<()> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REFL.get())?;
@@ -137,6 +138,7 @@ fn single(gs: &List<MVarId>) -> Option<MVarId> {
 }
 
 /// `mvarId.heqOfEq`: `heq_of_eq` applied when it gives one goal, else the goal unchanged.
+#[lean_obj::lean_export("Lean.MVarId.heqOfEq", lends = [0], boxed)]
 pub fn heq_of_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
         let r = observing_apply_const(m, mvar_id, NAME_HEQ_OF_EQ.get())?;
@@ -147,6 +149,7 @@ pub fn heq_of_eq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
 }
 
 /// `mvarId.eqOfHEq`: `eq_of_heq` applied when it gives one goal, else the goal unchanged.
+#[lean_obj::lean_export("Lean.MVarId.eqOfHEq", lends = [0], boxed)]
 pub fn eq_of_heq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
     m.with_mvar_context(mvar_id, |m| {
         let r = observing_apply_const(m, mvar_id, NAME_EQ_OF_HEQ.get())?;
@@ -157,6 +160,7 @@ pub fn eq_of_heq(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVarId> {
 }
 
 /// `mvarId.hrefl`: closes the goal with `HEq.refl` (failing unless no goal remains).
+#[lean_obj::lean_export("Lean.MVarId.hrefl", lends = [0], boxed)]
 pub fn hrefl(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<()> {
     m.with_mvar_context(mvar_id, |m| {
         let r = observing_apply_const(m, mvar_id, NAME_HEQ_REFL.get())?;
@@ -171,11 +175,6 @@ pub fn hrefl(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.MVarId.refl", boxed)]
-    pub fn refl(m: &mut MetaM<'_>, mvar_id: MVarId, check: bool) -> MetaResult<()> {
-        super::refl(m, &mvar_id, check)
-    }
-
     #[lean_obj::lean_export("Lean.Meta.reflOrProve", boxed)]
     pub fn refl_or_prove(
         m: &mut MetaM<'_>,
@@ -189,20 +188,5 @@ pub mod exports {
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         };
         super::refl_or_prove(m, &mut |m| run(m, &rfl), &mut |m| run(m, &prove))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.heqOfEq", boxed)]
-    pub fn heq_of_eq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::heq_of_eq(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.eqOfHEq", boxed)]
-    pub fn eq_of_heq(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
-        super::eq_of_heq(m, &mvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.hrefl", boxed)]
-    pub fn hrefl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<()> {
-        super::hrefl(m, &mvar_id)
     }
 }

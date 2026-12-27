@@ -62,7 +62,7 @@ fn dsimp_match(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
 }
 
 fn dsimp_proj_prime(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
-    crate::sym::bv_decide::normalize::procs::entry_dsimp_proj_q(d, e)
+    crate::sym::bv_decide::normalize::procs::dsimp_proj_q(d, &e)
 }
 
 const PRE: [DSimproc; 6] = [

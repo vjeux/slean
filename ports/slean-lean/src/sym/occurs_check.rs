@@ -87,15 +87,10 @@ fn occurs_in(s: &mut SymM<'_>, mvar_id: &MVarId, e: &Expr, visited: &mut Visited
 
 /// `occursCheck mvarId e`: `mvarId` does **not** occur in `e`, directly or indirectly, through
 /// assignments and delayed assignments.
+#[lean_obj::lean_export("Lean.Meta.Sym.occursCheck", lends = [1], boxed)]
 pub fn occurs_check(s: &mut SymM<'_>, mvar_id: &MVarId, e: &Expr) -> Res<bool> {
     if !has_expr_mvar(e) {
         return Ok(true);
     }
     Ok(!occurs_in(s, mvar_id, e, &mut Visited::default())?)
-}
-
-/// The export of `occursCheck mvarId e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.occursCheck", boxed)]
-pub fn entry_occurs_check(s: &mut SymM<'_>, mvar_id: &MVarId, e: Expr) -> Res<bool> {
-    occurs_check(s, mvar_id, &e)
 }

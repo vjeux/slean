@@ -294,7 +294,7 @@ fn can_be_a_value(m: &mut CompilerM<'_>, alt: &Expr) -> Res<bool> {
     let ExprView::ForallE { binder_type, .. } = ty.view() else {
         return Ok(false);
     };
-    let takes = head_beta(binder_type.clone());
+    let takes = head_beta(&binder_type);
     Ok(match (arg.view(), takes.view()) {
         // (an alternative with fields)
         (ExprView::Lam { .. }, ExprView::ForallE { .. }) => true,
@@ -492,7 +492,7 @@ impl Writer {
                 Expr,
                 Expr::sort(lean_types::lean::level::Level::zero())
             )),
-            _ if is_head_beta_target(e, false) => Some(self.ty(&head_beta(e.clone()))),
+            _ if is_head_beta_target(e, false) => Some(self.ty(&head_beta(&e))),
             _ => None,
         })
     }

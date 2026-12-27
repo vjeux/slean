@@ -64,7 +64,8 @@ fn get_decl_or_default(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
 }
 /// `MetavarContext.getLevelDecl mctx mvarId`: an unknown metavariable is the source's `panic!`
 /// (Lean/MetavarContext.lean:508), returning `default`.
-fn get_level_decl_or_default(mctx: &MetavarContext, m: &LevelMVarId) -> LevelMetavarDecl {
+#[lean_obj::lean_export("Lean.MetavarContext.getLevelDecl", lends = [1], boxed)]
+pub fn get_level_decl(mctx: &MetavarContext, m: &LevelMVarId) -> LevelMetavarDecl {
     match mctx.l_decls().find(m) {
         Some(d) => d.clone(),
         None => crate::data::panic::panic_with_pos(
@@ -258,7 +259,7 @@ pub fn find_level_depth_q(mctx: &MetavarContext, m: &LevelMVarId) -> LOption<Nat
 /// `MetavarContext.getLevelDepth mctx mvarId`: `(getLevelDecl mctx mvarId).depth`.
 #[lean_obj::lean_export("Lean.MetavarContext.getLevelDepth", boxed)]
 pub fn get_level_depth(mctx: &MetavarContext, m: LevelMVarId) -> Nat {
-    get_level_decl_or_default(mctx, &m).depth().clone()
+    get_level_decl(mctx, &m).depth().clone()
 }
 /// `MetavarContext.findLevelIndex? mctx mvarId`.
 #[lean_obj::lean_export("Lean.MetavarContext.findLevelIndex?", boxed)]
@@ -389,12 +390,6 @@ pub fn delayed_mvar_assignment_mvar_id_pending_exp(
 #[lean_obj::lean_export("Lean.MetavarKind.isSyntheticOpaque", boxed, repr(x0 = u8))]
 pub fn metavar_kind_is_synthetic_opaque(k: MetavarKind) -> bool {
     matches!(k, MetavarKind::SyntheticOpaque)
-}
-
-/// `MetavarContext.getLevelDecl mctx mvarId`.
-#[lean_obj::lean_export("Lean.MetavarContext.getLevelDecl", boxed)]
-pub fn get_level_decl(mctx: &MetavarContext, m: LevelMVarId) -> LevelMetavarDecl {
-    get_level_decl_or_default(mctx, &m)
 }
 
 // ----- Assignment lookups and `assignExp` -----
@@ -577,15 +572,9 @@ impl Dep<'_> {
 
 /// `MetavarContext.getDecl mctx mvarId` (an unknown one is the source's panic, returning
 /// `default`).
-fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
+#[lean_obj::lean_export("Lean.MetavarContext.getDecl", lends = [1], boxed)]
+pub fn get_decl(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
     get_decl_or_default(mctx, m)
-}
-
-/// `MetavarContext.getDecl mctx mvarId`: the declaration (an unknown metavariable is the source's
-/// panic, with its message, returning `default`).
-#[lean_obj::lean_export("Lean.MetavarContext.getDecl", boxed)]
-pub fn mctx_get_decl(mctx: &MetavarContext, m: MVarId) -> MetavarDecl {
-    get_decl(mctx, &m)
 }
 
 /// `DependsOn.dep.visit pf pm e` (private): whether `e` depends on a free variable satisfying
@@ -1522,7 +1511,7 @@ pub mod generic2 {
         #[lean_obj::lean_export("Lean.isLevelMVarAssignable._redArg._lam_0", boxed)]
         pub fn lassignable_lam_0(m: Obj, pure: Obj, mctx: &Obj) -> Obj {
             let mctx = MetavarContext::cast_ref(mctx);
-            let d = get_level_decl(mctx, LevelMVarId::from_obj(m));
+            let d = get_level_decl(mctx, &LevelMVarId::from_obj(m));
             let b = mctx.level_assign_depth() <= d.depth();
             Closure::from_obj(pure).into_apply2(Obj::boxed(0), Obj::boxed(b as usize))
         }
@@ -1530,7 +1519,7 @@ pub mod generic2 {
         #[lean_obj::lean_export("Lean.MVarId.isAssignable._redArg._lam_0", boxed)]
         pub fn assignable_lam_0(m: Obj, pure: Obj, mctx: &Obj) -> Obj {
             let mctx = MetavarContext::cast_ref(mctx);
-            let d = mctx_get_decl(mctx, MVarId::from_obj(m));
+            let d = get_decl(mctx, &MVarId::from_obj(m));
             let b = d.depth() == mctx.depth();
             Closure::from_obj(pure).into_apply2(Obj::boxed(0), Obj::boxed(b as usize))
         }
@@ -2181,7 +2170,7 @@ pub mod decl_inst {
             mctx: &Obj,
         ) -> Obj {
             use lean_types::lean::metavar_context::MetavarDeclApi;
-            let d = mctx_get_decl(MetavarContext::cast_ref(mctx), MVarId::cast_ref(&m).clone());
+            let d = get_decl(MetavarContext::cast_ref(mctx), &MVarId::cast_ref(&m));
             let k = lam_2_pap(
                 d.user_name().clone().into_obj(),
                 d.depth().clone().into_obj(),
@@ -2440,7 +2429,8 @@ pub mod has_assigned_level {
         use super::*;
 
         /// `fun r => if r then hasAssignedLevelMVar l else pure false` (`<&&>`).
-        fn and_then(p: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj, r: u8) -> Obj {
+        #[lean_obj::lean_export("Lean.hasAssignedLevelMVar._redArg._lam_0", boxed)]
+        pub fn and_then(p: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj, r: u8) -> Obj {
             if r == 0 {
                 pure_bool(&p, false)
             } else {
@@ -2450,10 +2440,6 @@ pub mod has_assigned_level {
                     Level::from_obj(l),
                 )
             }
-        }
-        #[lean_obj::lean_export("Lean.hasAssignedLevelMVar._redArg._lam_0", boxed)]
-        pub fn hal_lam_0(p: Obj, inst_monad: Obj, inst_mctx: Obj, l: Obj, r: u8) -> Obj {
-            and_then(p, inst_monad, inst_mctx, l, r)
         }
         /// `fun r => if r then pure true else (pure l.hasMVar >>= k)` (`<||>`).
         #[lean_obj::lean_export("Lean.hasAssignedLevelMVar._redArg._lam_1", boxed)]
@@ -2590,7 +2576,8 @@ pub mod has_assigned {
         use super::*;
 
         /// `fun r => if r then hasAssignedMVar e else pure false` (`<&&>`).
-        fn and_then(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
+        #[lean_obj::lean_export("Lean.hasAssignedMVar._redArg._lam_0", boxed)]
+        pub fn and_then(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
             if r == 0 {
                 pure_bool(&p, false)
             } else {
@@ -2598,20 +2585,13 @@ pub mod has_assigned {
             }
         }
         /// `fun r => if r then pure true else (pure e.hasMVar >>= k)` (`<||>`).
-        fn or_else(e: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
+        #[lean_obj::lean_export("Lean.hasAssignedMVar._redArg._lam_1", boxed)]
+        pub fn or_else(e: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
             if r != 0 {
                 return pure_bool(&p, true);
             }
             let x = pure_bool(&p, hm(Expr::cast_ref(e)));
             Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), x, k)
-        }
-        #[lean_obj::lean_export("Lean.hasAssignedMVar._redArg._lam_0", boxed)]
-        pub fn ham_lam_0(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
-            and_then(p, im, ic, e, r)
-        }
-        #[lean_obj::lean_export("Lean.hasAssignedMVar._redArg._lam_1", boxed)]
-        pub fn ham_lam_1(e: &Obj, p: Obj, b: Obj, k: Obj, r: u8) -> Obj {
-            or_else(e, p, b, k, r)
         }
         #[lean_obj::lean_export("Lean.hasAssignedMVar._redArg._lam_2", boxed)]
         pub fn ham_lam_2(p: Obj, im: Obj, ic: Obj, e: Obj, r: u8) -> Obj {
@@ -3252,9 +3232,8 @@ pub mod is_well_formed {
                 ..
             } => trivially(e) || (go(r#type) && go(value) && go(body)),
             ExprView::Mvar { mvar_id } => {
-                let decl =
-                    crate::data::vocab::metavar_context::mctx_get_decl(mctx, mvar_id.clone());
-                crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
+                let decl = crate::data::vocab::metavar_context::get_decl(mctx, &mvar_id);
+                crate::data::vocab::local_context::is_sub_prefix_of(
                     decl.lctx(),
                     lctx,
                     NO_EXCEPT.get(),
@@ -3401,11 +3380,11 @@ pub mod is_well_formed {
             bind_: Obj,
             mc: &Obj,
         ) -> Obj {
-            let decl = crate::data::vocab::metavar_context::mctx_get_decl(
+            let decl = crate::data::vocab::metavar_context::get_decl(
                 lean_types::lean::metavar_context::MetavarContext::cast_ref(mc),
-                MVarId::from_obj(mvar_id.clone()),
+                &MVarId::from_obj(mvar_id.clone()),
             );
-            let in_scope = crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
+            let in_scope = crate::data::vocab::local_context::is_sub_prefix_of(
                 decl.lctx(),
                 LocalContext::cast_ref(&lctx),
                 NO_EXCEPT.get(),

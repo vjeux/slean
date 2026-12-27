@@ -403,20 +403,14 @@ pub fn spec_attr_invalid(
 }
 
 /// The empty `PersistentHashMap` (its layout does not depend on the key and value types).
-fn empty_phash_map() -> Obj {
-    use slean_rt::containers::phash_map::PersistentHashMapExt as _;
-    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty().into_obj()
-}
-
-/// `PersistentHashMap.empty` specialized at `Do.SpecAttr.instInhabitedSpecTheorems.default`
-/// (`spec_0._redArg`).
 #[lean_obj::lean_export(
     "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default.spec_0._redArg",
     world,
     boxed
 )]
-pub fn spec_theorems_erased_empty() -> Obj {
-    empty_phash_map()
+pub fn empty_phash_map() -> Obj {
+    use slean_rt::containers::phash_map::PersistentHashMapExt as _;
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty().into_obj()
 }
 
 /// `PersistentHashMap.empty` specialized at `VCGen.SpecAttr.instInhabitedSpecTheorems.default`

@@ -179,7 +179,7 @@ pub fn is_conjunctive_in_posts(
     };
     let qs: Vec<MVarId> = [post, eposts]
         .iter()
-        .filter_map(|e| match crate::data::vocab::expr3::eta(e.clone()).view() {
+        .filter_map(|e| match crate::data::vocab::expr3::eta(&e).view() {
             ExprView::Mvar { mvar_id } => Some(mvar_id.clone()),
             _ => None,
         })

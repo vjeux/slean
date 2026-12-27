@@ -82,6 +82,7 @@ pub fn delab_bvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
 }
 
 /// `maybeAddBlockImplicit identLike`: `@identLike` when the analysis asks to block implicits.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.maybeAddBlockImplicit", boxed)]
 pub fn maybe_add_block_implicit(
     m: &mut DelabM<'_>,
     ident_like: Syntax,
@@ -109,7 +110,7 @@ pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
     lean_obj::except::try_catch(
         m,
         |m| {
-            let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m.inner_mut(), fvar_id)?;
+            let decl = crate::meta::meta_basic::fvar_id_get_decl(m.inner_mut(), &fvar_id)?;
             let id = slean_init::core_data::init::meta::defs::mk_ident(
                 crate::data::vocab::local_context::user_name(&decl),
             );
@@ -168,7 +169,7 @@ pub fn delab_sort(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         Some(l2) => ("Type", "type", l2.clone()),
         None => ("Sort", "sort", l.clone()),
     };
-    let ls = crate::pp::delab_basic::entries5::delab_level(m, lvl, &max_prec)?;
+    let ls = crate::pp::delab_basic::delab_level(m, lvl, &max_prec)?;
     let info = ref_info(m);
     let arg = node(
         &info,
@@ -215,14 +216,6 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabSort", boxed)]
     pub fn delab_sort(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_sort(m)
-    }
-    /// `maybeAddBlockImplicit`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.maybeAddBlockImplicit", boxed)]
-    pub fn maybe_add_block_implicit(
-        m: &mut DelabM<'_>,
-        ident_like: Syntax,
-    ) -> Result<Syntax, Exception> {
-        super::maybe_add_block_implicit(m, ident_like)
     }
 }
 
@@ -385,6 +378,7 @@ use lean_types::lean::expr::BinderInfo;
 use lean_types::lean::pretty_printer::delaborator::builtins::{ParamKind, ParamKindApi};
 
 /// `ParamKind.isRegularExplicit param`: explicit, with no default and no auto-param.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.ParamKind.isRegularExplicit", boxed)]
 pub fn is_regular_explicit(p: &ParamKind) -> bool {
     p.b_info() == BinderInfo::Default && !p.is_auto_param() && p.def_val().get().is_none()
 }
@@ -416,11 +410,6 @@ pub fn needs_explicit(f: &Expr, num_args: usize, kinds: &[ParamKind]) -> bool {
 pub mod entries3 {
     use super::*;
 
-    /// `ParamKind.isRegularExplicit`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.ParamKind.isRegularExplicit", boxed)]
-    pub fn is_regular_explicit(p: &ParamKind) -> bool {
-        super::is_regular_explicit(p)
-    }
     /// `needsExplicit`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.needsExplicit", boxed)]
     pub fn needs_explicit(f: &Expr, num_args: Nat, kinds: LArray<ParamKind>) -> bool {
@@ -534,6 +523,7 @@ pub mod entries4 {
 use lean_types::lean::pretty_printer::delaborator::builtins::{AppImplicitArg, AppImplicitArgView};
 
 /// `AppImplicitArg.canUnexpand`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.AppImplicitArg.canUnexpand", boxed)]
 pub fn app_implicit_arg_can_unexpand(a: &AppImplicitArg) -> bool {
     !matches!(a.view(), AppImplicitArgView::Named { .. })
 }
@@ -590,6 +580,7 @@ pub fn use_app_explicit(
 }
 
 /// `shouldShowMotive motive opts`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldShowMotive", lends = [0], boxed)]
 pub fn should_show_motive(
     m: &mut lean_types::monad::MetaM<'_>,
     motive: &Expr,
@@ -637,7 +628,7 @@ pub fn app_field_notation_candidate_q(
     if idx >= n {
         return Ok(None);
     }
-    let obj = crate::data::vocab::expr_odb::more_entries::get_arg_bang(&e, &idx, &n);
+    let obj = crate::data::vocab::expr_odb::get_arg_bang(&e, &idx, &n);
     if crate::data::vocab::expr::is_raw_nat_lit(&obj)
         || crate::data::vocab::expr::is_app_of_arity(
             &obj,
@@ -775,11 +766,6 @@ fn delayed_body(
 pub mod entries5 {
     use super::*;
 
-    /// `AppImplicitArg.canUnexpand`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.AppImplicitArg.canUnexpand", boxed)]
-    pub fn app_implicit_arg_can_unexpand(a: &AppImplicitArg) -> bool {
-        super::app_implicit_arg_can_unexpand(a)
-    }
     /// `AppImplicitArg.syntax?`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.AppImplicitArg.syntax?")]
     pub fn app_implicit_arg_syntax_q(a: AppImplicitArg) -> lean_types::Option<Syntax> {
@@ -797,15 +783,6 @@ pub mod entries5 {
     ) -> Result<bool, Exception> {
         let v: Vec<ParamKind> = kinds.iter().cloned().collect();
         super::use_app_explicit(m, num_args.to_small().unwrap_or(usize::MAX), &v)
-    }
-    /// `shouldShowMotive`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.shouldShowMotive", boxed)]
-    pub fn should_show_motive(
-        m: &mut lean_types::monad::MetaM<'_>,
-        motive: Expr,
-        opts: &lean_types::lean::data::options::Options,
-    ) -> Result<bool, Exception> {
-        super::should_show_motive(m, &motive, opts)
     }
     /// `appFieldNotationCandidate?`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.appFieldNotationCandidate?", boxed)]
@@ -862,6 +839,7 @@ fn with_numeric_type(m: &mut DelabM<'_>, stx: TSyntax, show_type: bool) -> RS {
 }
 
 /// `delabOfNatCore showType`: `OfNat.ofNat _ n _` as the numeral `n`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabOfNatCore", boxed)]
 pub fn delab_of_nat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
     let e = get_expr(m);
     // `.app (.app (.app (.const ``OfNat.ofNat ..) _) (.lit (.natVal n))) _`
@@ -897,6 +875,7 @@ pub fn delab_of_nat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
 }
 
 /// `delabNegIntCore showType`: `-n`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabNegIntCore", boxed)]
 pub fn delab_neg_int_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
     if !crate::data::vocab::expr::is_app_of_arity(
         &get_expr(m),
@@ -917,14 +896,14 @@ pub fn delab_neg_int_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
 }
 
 /// `delabDivRatCore showType`: `p / q` for numerals over one type.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabDivRatCore", boxed)]
 pub fn delab_div_rat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
     let e = get_expr(m);
     if !crate::data::vocab::expr::is_app_of_arity(&e, &name(&["HDiv", "hDiv"]), Nat::small(6)) {
         return failure(m);
     }
     let n = crate::data::vocab::expr::get_app_num_args(&e);
-    let arg =
-        |i: usize| crate::data::vocab::expr_odb::more_entries::get_arg_bang(&e, &Nat::small(i), &n);
+    let arg = |i: usize| crate::data::vocab::expr_odb::get_arg_bang(&e, &Nat::small(i), &n);
     if !slean_leanobj::expr_eq::expr_eqv(&arg(0), &arg(1)) {
         return failure(m);
     }
@@ -1001,9 +980,7 @@ pub fn delab_of_scientific(m: &mut DelabM<'_>) -> RS {
         if n != Nat::small(5) {
             return failure(m);
         }
-        let arg = |i: usize| {
-            crate::data::vocab::expr_odb::more_entries::get_arg_bang(&expr, &Nat::small(i), &n)
-        };
+        let arg = |i: usize| crate::data::vocab::expr_odb::get_arg_bang(&expr, &Nat::small(i), &n);
         let nat_lit = |e: Expr| match e.view() {
             ExprView::Lit { a0 } => match a0.view() {
                 LiteralView::NatVal { val } => Some(val.clone()),
@@ -1045,21 +1022,6 @@ pub fn delab_of_scientific(m: &mut DelabM<'_>) -> RS {
 pub mod entries6 {
     use super::*;
 
-    /// `delabOfNatCore`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabOfNatCore", boxed)]
-    pub fn delab_of_nat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
-        super::delab_of_nat_core(m, show_type)
-    }
-    /// `delabNegIntCore`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabNegIntCore", boxed)]
-    pub fn delab_neg_int_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
-        super::delab_neg_int_core(m, show_type)
-    }
-    /// `delabDivRatCore`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabDivRatCore", boxed)]
-    pub fn delab_div_rat_core(m: &mut DelabM<'_>, show_type: bool) -> RS {
-        super::delab_div_rat_core(m, show_type)
-    }
     /// `delabOfNat`.
     #[lean_obj::builtin_delab(
         "app.OfNat.ofNat",
@@ -1840,7 +1802,7 @@ fn get_param_kinds_core(
     m.forall_telescope_reducing(fn_type, false, false, |m, xs, _| {
         for x in xs {
             let fvar_id = crate::data::vocab::expr::fvar_id_bang(x);
-            let l = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id)?;
+            let l = crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)?;
             let ty = crate::data::vocab::local_context::ty(&l);
             let bi =
                 BinderInfo::from_repr(crate::data::vocab::local_context::binder_info(&l) as u8);
@@ -1941,6 +1903,7 @@ pub fn delab_d_ite(m: &mut DelabM<'_>) -> RS {
 }
 
 /// `delabSigmaCore sigma`: `(x : α) × β x` (`×'` for `PSigma`), `_` for an unused binder.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabSigmaCore", boxed)]
 pub fn delab_sigma_core(m: &mut DelabM<'_>, sigma: bool) -> RS {
     use crate::pp::delab_basic::{
         delab, with_app_arg, with_binding_body_unused_name, with_binding_domain,
@@ -2013,11 +1976,6 @@ pub mod entries12 {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabDIte", boxed)]
     pub fn delab_d_ite(m: &mut DelabM<'_>) -> RS {
         super::delab_d_ite(m)
-    }
-    /// `delabSigmaCore`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabSigmaCore", boxed)]
-    pub fn delab_sigma_core(m: &mut DelabM<'_>, sigma: bool) -> RS {
-        super::delab_sigma_core(m, sigma)
     }
     /// `delabSigma`.
     #[lean_obj::builtin_delab(
@@ -2163,6 +2121,10 @@ fn pp_binder_types(e: &Expr, opts: &lean_types::lean::data::options::Options) ->
 }
 
 /// `shouldGroupWithNext`: whether this binder joins the next one in one group.
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.shouldGroupWithNext",
+    boxed
+)]
 pub fn should_group_with_next(m: &mut DelabM<'_>) -> Result<bool, Exception> {
     let e = get_expr(m);
     let opts = crate::pp::delab_basic::get_options_at_curr_pos(m)?;
@@ -2429,14 +2391,6 @@ pub fn delab_forall(m: &mut DelabM<'_>) -> RS {
 pub mod entries14 {
     use super::*;
 
-    /// `shouldGroupWithNext` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.shouldGroupWithNext",
-        boxed
-    )]
-    pub fn should_group_with_next(m: &mut DelabM<'_>) -> Result<bool, Exception> {
-        super::should_group_with_next(m)
-    }
     /// `delabForall`.
     #[lean_obj::builtin_delab(
         "forallE",
@@ -2656,7 +2610,11 @@ fn delab_lam_binders(
 }
 
 /// `delabLamAux allNames`.
-fn delab_lam_aux(m: &mut DelabM<'_>, all_names: NameSet) -> RS {
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLamAux",
+    boxed
+)]
+pub fn delab_lam_aux(m: &mut DelabM<'_>, all_names: NameSet) -> RS {
     delab_lam_binders(m, all_names, Vec::new(), false, false)
 }
 
@@ -2669,14 +2627,6 @@ pub fn delab_lam(m: &mut DelabM<'_>) -> RS {
 pub mod entries15 {
     use super::*;
 
-    /// `delabLamAux` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabLamAux",
-        boxed
-    )]
-    pub fn delab_lam_aux(m: &mut DelabM<'_>, all_names: NameSet) -> RS {
-        super::delab_lam_aux(m, all_names)
-    }
     /// `delabLam`.
     #[lean_obj::builtin_delab(
         "lam",
@@ -2899,8 +2849,7 @@ pub fn delab_do_elems(m: &mut DelabM<'_>) -> Result<Vec<Syntax>, Exception> {
     let e = get_expr(m);
     if crate::data::vocab::expr::is_app_of_arity(&e, &name(&["Bind", "bind"]), Nat::small(6)) {
         let n = crate::data::vocab::expr::get_app_num_args(&e);
-        let alpha =
-            crate::data::vocab::expr_odb::more_entries::get_arg_bang(&e, &Nat::small(2), &n);
+        let alpha = crate::data::vocab::expr_odb::get_arg_bang(&e, &Nat::small(2), &n);
         let ma = with_app_fn(m, |m| with_app_arg(m, delab))?;
         return with_app_arg(m, move |m| {
             let cur = get_expr(m);
@@ -3052,6 +3001,7 @@ pub mod entries17 {
 // PProd.mk / MProd.mk
 
 /// `delabPProdMkCore mkName`: `⟨a, b⟩`, flattening a nested `⟨…⟩` on the right.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabPProdMkCore", lends = [0], boxed)]
 pub fn delab_p_prod_mk_core(m: &mut DelabM<'_>, mk_name: &Name) -> RS {
     use crate::pp::delab_basic::{delab, with_app_arg, with_app_fn};
     if opt(m, crate::pp::delab_options::get_pp_explicit)?
@@ -3103,11 +3053,6 @@ pub fn delab_p_prod_mk_core(m: &mut DelabM<'_>, mk_name: &Name) -> RS {
 pub mod entries18 {
     use super::*;
 
-    /// `delabPProdMkCore`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabPProdMkCore", boxed)]
-    pub fn delab_p_prod_mk_core(m: &mut DelabM<'_>, mk_name: Name) -> RS {
-        super::delab_p_prod_mk_core(m, &mk_name)
-    }
     /// `delabPProdMk`.
     #[lean_obj::builtin_delab(
         "app.PProd.mk",
@@ -3188,6 +3133,7 @@ fn reserved_macro_scope() -> Nat {
 
 /// `delabConst`: the shortest name that resolves to the constant (with a delaboration macro scope
 /// when none can), its universes under `pp.universes`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabConst", boxed)]
 pub fn delab_const(m: &mut DelabM<'_>) -> RS {
     let e = get_expr(m);
     let ExprView::Const { decl_name, us } = e.view() else {
@@ -3283,17 +3229,6 @@ pub fn delab_const(m: &mut DelabM<'_>) -> RS {
         crate::pp::delab_basic::annotate_term_info(m, TSyntax::mk(stx))
     } else {
         Ok(TSyntax::mk(stx))
-    }
-}
-
-/// Port entries of `delabConst`.
-pub mod entries19 {
-    use super::*;
-
-    /// `delabConst`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabConst", boxed)]
-    pub fn delab_const(m: &mut DelabM<'_>) -> RS {
-        super::delab_const(m)
     }
 }
 
@@ -4051,9 +3986,8 @@ fn instantiate_struct_default_value_fn_q(
         let (t, b) = (binder_type.clone(), body.clone());
         // without levels, unification solves the universe metavariables
         if levels.get().is_none() {
-            let pty =
-                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), param.clone())?;
-            if !crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), pty, t)? {
+            let pty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), param.clone())?;
+            if !crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), pty, t)? {
                 return none();
             }
         }
@@ -4076,9 +4010,8 @@ fn instantiate_struct_default_value_fn_q(
                 let Some(v) = lean_types::Option::<Expr>::from_obj(r).get().cloned() else {
                     return none();
                 };
-                let vty =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), v.clone())?;
-                if !crate::meta::meta_basic::exports::is_expr_def_eq(m.inner_mut(), vty, d)? {
+                let vty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), v.clone())?;
+                if !crate::meta::meta_basic::is_expr_def_eq(m.inner_mut(), vty, d)? {
                     return none();
                 }
                 used = used.insert(slean_rt::containers::name::quick_cmp, n);
@@ -4574,7 +4507,11 @@ fn delab_fresh_macro_scoped(m: &mut DelabM<'_>, n: Name) -> Name {
 }
 
 /// `delabForallParamsWithSignature.delabTy`: the delaborated type with `pp.piBinderTypes` on.
-fn delab_ty(m: &mut DelabM<'_>) -> RS {
+#[lean_obj::lean_export(
+    "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabTy",
+    boxed
+)]
+pub fn delab_ty(m: &mut DelabM<'_>) -> RS {
     with_options(
         m,
         |o| set_bool_option(o, name(&["pp", "piBinderTypes"]), true),
@@ -4960,6 +4897,7 @@ pub fn delab_forall_params_with_signature<T: lean_obj::Value>(
 }
 
 /// `delabForallWithSignature`: a `∀` with all its named parameters.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabForallWithSignature", boxed)]
 pub fn delab_forall_with_signature(m: &mut DelabM<'_>) -> RS {
     let e = get_expr(m);
     let is_prop = lean_obj::except::try_catch(
@@ -4994,6 +4932,7 @@ pub fn delab_forall_with_signature(m: &mut DelabM<'_>) -> RS {
 }
 
 /// `delabConstWithSignature universes`: `c.{u} params : type`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabConstWithSignature", boxed)]
 pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
     use crate::pp::delab_basic::descend;
     let e = get_expr(m);
@@ -5010,7 +4949,7 @@ pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
             delab_const,
         )
     })?;
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e)?;
     descend(m, ty, 1, move |m| {
         delab_forall_params_with_signature(m, &mut |m, groups, ty| {
             let info = ref_info(m);
@@ -5035,22 +4974,6 @@ pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
             )))
         })
     })
-}
-
-/// Port entries of the signature delaborators.
-pub mod entries23 {
-    use super::*;
-
-    /// `delabForallWithSignature`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabForallWithSignature", boxed)]
-    pub fn delab_forall_with_signature(m: &mut DelabM<'_>) -> RS {
-        super::delab_forall_with_signature(m)
-    }
-    /// `delabConstWithSignature`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.delabConstWithSignature", boxed)]
-    pub fn delab_const_with_signature(m: &mut DelabM<'_>, universes: bool) -> RS {
-        super::delab_const_with_signature(m, universes)
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -5108,7 +5031,7 @@ fn skipping_binders<T: lean_obj::Value>(
         return skipping_visit_lambda(m, num_params, h_names, i, var_names, x);
     }
     // eta expand `e`
-    let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
+    let ty = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e.clone())?;
     let e2 = m
         .inner_mut()
         .forall_telescope_reducing(ty, false, false, |mm, xs, _| {
@@ -5119,7 +5042,7 @@ fn skipping_binders<T: lean_obj::Value>(
                 0,
                 crate::data::vocab::expr_consts::inst_inhabited_expr,
             );
-            let t = crate::meta::infer_type::exports::infer_type_imp(mm, x)?;
+            let t = crate::meta::infer_type::infer_type_imp(mm, x)?;
             let unit_thunk =
                 xs.len() == 1 && crate::data::vocab::expr::is_const_of(&t, &name(&["Unit"]));
             let body = if unit_thunk {
@@ -5130,7 +5053,7 @@ fn skipping_binders<T: lean_obj::Value>(
             } else {
                 crate::data::vocab::expr::mk_app_n(e.clone(), &xs_arr)
             };
-            crate::meta::binding::exports::mk_lambda_fvars(
+            crate::meta::binding::mk_lambda_fvars(
                 mm,
                 &xs_arr,
                 body,
@@ -5173,7 +5096,7 @@ fn skipping_visit_lambda<T: lean_obj::Value>(
         });
     }
     if var_names.contains(&var_name) {
-        let v = crate::data::vocab::local_context::odb_entries::get_unused_name(
+        let v = crate::data::vocab::local_context::get_unused_name(
             &crate::pp::delab_basic::lctx(m),
             &var_name,
         );
@@ -5268,7 +5191,7 @@ fn delab_app_match_core(
         let pos = crate::pp::delab_basic::get_pos(m)
             .mul(&Nat::small(4))
             .add(&Nat::small(3));
-        let ety = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e)?;
+        let ety = crate::meta::infer_type::infer_type_imp(m.inner_mut(), e)?;
         if !m.inner_mut().is_def_eq(mty.clone(), ety)? {
             return crate::pp::delab_basic::entries8::failure(m).map(|_| unreachable_state());
         }
@@ -5298,7 +5221,7 @@ fn delab_app_match_core(
                 None,
                 false,
                 |m, xs, body| {
-                    crate::meta::binding::exports::mk_forall_fvars(
+                    crate::meta::binding::mk_forall_fvars(
                         m,
                         &LArray::from_vec(xs.to_vec()),
                         body,
@@ -5422,10 +5345,8 @@ fn delab_app_match_core(
             crate::pp::delab_basic::forall_telescope_reducing(m, e, |m, after_params, _| {
                 let mut all = Vec::new();
                 for (idx, alt) in after_params.iter().skip(1 + n_discrs).enumerate() {
-                    let alt_ty = crate::meta::infer_type::exports::infer_type_imp(
-                        m.inner_mut(),
-                        alt.clone(),
-                    )?;
+                    let alt_ty =
+                        crate::meta::infer_type::infer_type_imp(m.inner_mut(), alt.clone())?;
                     // `pos.pushNthBindingDomain (1 + discrs.size + idx)`
                     let mut p = crate::pp::delab_basic::get_pos(m);
                     for _ in 0..(1 + n_discrs + idx) {
@@ -5690,15 +5611,6 @@ pub mod entries_sig {
             cur_ids.iter().map(|t| t.raw().clone()).collect(),
             &mut k,
         )
-    }
-
-    /// `delabForallParamsWithSignature.delabTy`.
-    #[lean_obj::lean_export(
-        "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabTy",
-        boxed
-    )]
-    pub fn delab_ty_entry(m: &mut DelabM<'_>) -> RS {
-        delab_ty(m)
     }
 
     /// `delabForallParamsWithSignature.processSpine opts subExpr` (`MetaM`).

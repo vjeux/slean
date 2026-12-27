@@ -819,6 +819,7 @@ fn as_token_with(
 }
 
 /// `strFn str`: the characters of `str`, as a token.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.strFn", lends = [0, 1])]
 pub fn str_fn(str: &LString, c: &ParserContext, s: ParserState) -> ParserState {
     as_token_with(
         |c, s| {
@@ -1073,6 +1074,7 @@ fn alternatives(mut alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> Pa
 }
 
 /// `blockOpenerFn`: the markers that open a block.
+#[lean_obj::lean_export("Lean.Doc.Parser.blockOpenerFn", lends = [0])]
 pub fn block_opener_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let body = rs(|c, s| {
         let s = eat_spaces(c, s);
@@ -1242,6 +1244,7 @@ fn non_empty_line(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `skipBlock`: the rest of the line and the non-empty lines after it.
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock", lends = [0])]
 pub fn skip_block(c: &ParserContext, s: ParserState) -> ParserState {
     let s = skip_to_newline(c, s);
     if has_error(&s) {
@@ -1369,6 +1372,7 @@ pub fn close_ref_name(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `skipBlock.nonEmptyLine` (entry).
+#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.skipBlock.nonEmptyLine", lends = [0])]
 pub fn non_empty_line_entry(c: &ParserContext, s: ParserState) -> ParserState {
     non_empty_line(c, s)
 }
@@ -2409,6 +2413,7 @@ fn code_rest_of_line(
 }
 
 /// `codeFn ctxt`: inline code.
+#[lean_obj::lean_export("Lean.Doc.Parser.codeFn", lends = [0, 1])]
 pub fn code_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let outer_sz = state_stack_size(&s);
     let open_pos = s.pos().clone();
@@ -2557,6 +2562,7 @@ pub fn text_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserSt
 }
 
 /// `linkFn ctxt`.
+#[lean_obj::lean_export("Lean.Doc.Parser.linkFn", lends = [0, 1])]
 pub fn link_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let sz = state_stack_size(&s);
     let c1 = ctxt.clone();
@@ -2761,6 +2767,7 @@ fn null_node() -> Syntax {
 }
 
 /// `roleFn ctxt`: `{name args}[content]`.
+#[lean_obj::lean_export("Lean.Doc.Parser.roleFn", lends = [0, 1])]
 pub fn role_fn(ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let sz = state_stack_size(&s);
     let base = state_stack_size(&s);
@@ -3037,6 +3044,7 @@ fn place_in(src: &str, p: &PosRaw) -> Option<usize> {
 
 /// `docStringBaseColumn text openPos startPos endPos`: the least column among the opening
 /// delimiter's, the closing delimiter's and the least-indented non-empty content line's.
+#[lean_obj::lean_export("Lean.Doc.Parser.docStringBaseColumn", lends = [0, 2, 3], boxed, reads = file)]
 pub fn doc_string_base_column(
     text: &FileMap,
     open_pos: &PosRaw,
@@ -3055,6 +3063,7 @@ pub fn doc_string_base_column(
 }
 
 /// `BlockCtxt.forDocString text openPos startPos endPos`.
+#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", lends = [0, 2, 3], boxed, reads = file)]
 pub fn block_ctxt_for_doc_string(
     text: &FileMap,
     open_pos: &PosRaw,
@@ -4812,6 +4821,7 @@ pub fn if_verso_module_docs(a: &Parser, b2: &Parser) -> Parser {
 }
 
 /// `withoutVersoSyntax p`: `p` with `doc.verso` off.
+#[lean_obj::lean_export("Lean.Doc.Parser.withoutVersoSyntax", lends = [0])]
 pub fn without_verso_syntax(p: &Parser) -> Parser {
     let f = super::imports::without_verso_lam_pap();
     b::mk_parser(

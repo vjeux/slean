@@ -83,7 +83,7 @@ fn log_unnecessary_rwa(
     replacement: &TSyntax,
 ) -> TacticResult<()> {
     let lopts = crate::tactic::lint::get_linter_options(meta(t));
-    if !crate::elab::linter::entries::get_linter_value(
+    if !crate::elab::linter::init::get_linter_value(
         crate::lean_globals::lean::elab::tactic::rwa::UNNECESSARY_RWA.get(),
         &lopts,
     ) {
@@ -211,7 +211,7 @@ fn close_using_fvar(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()> {
             fvar_type.clone(),
             target.clone(),
         )? {
-            let expected = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+            let expected = crate::meta::check::mk_has_type_but_is_expected_msg(
                 meta(t),
                 fvar_type,
                 target,

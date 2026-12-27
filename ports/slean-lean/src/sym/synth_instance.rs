@@ -396,6 +396,9 @@ pub fn nat_semiring() -> Expr {
 /// `isDeclared env inst` (private, new in v4.37): whether the environment has the constants of a
 /// builtin instance (`grind` also runs in `Init` modules that do not import them). Only constants
 /// and applications are visited.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.isDeclared", lends = [0, 1], boxed
+)]
 pub fn is_declared(env: &lean_types::lean::environment::LeanEnvironment, e: &Expr) -> bool {
     use lean_types::lean::expr::ExprView;
     match e.view() {
@@ -405,15 +408,6 @@ pub fn is_declared(env: &lean_types::lean::environment::LeanEnvironment, e: &Exp
         ExprView::App { r#fn, arg } => is_declared(env, r#fn) && is_declared(env, arg),
         _ => true,
     }
-}
-
-/// `isDeclared env inst`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.SynthInstance.0.Lean.Meta.Sym.isDeclared",
-    boxed
-)]
-pub fn entry_is_declared(env: lean_types::lean::environment::LeanEnvironment, e: Expr) -> bool {
-    is_declared(&env, &e)
 }
 
 /// `builtinOutParamInst? type` (private, new in v4.37): the queries of `builtinAlgebraicInsts`

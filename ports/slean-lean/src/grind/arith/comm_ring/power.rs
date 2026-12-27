@@ -95,7 +95,7 @@ pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
                 .cloned()
                 {
                     let hb = crate::grind::proof::mk_eq_proof(g, b.clone(), b2.clone())?;
-                    let hr = crate::simp::types::exports::result_get_proof(meta(g), r.clone())?;
+                    let hr = crate::simp::types::result_get_proof(meta(g), &r)?;
                     let h = [a.clone(), r.expr().clone(), b.clone(), b1, b22, hb, hr]
                         .into_iter()
                         .fold(h, Expr::app);

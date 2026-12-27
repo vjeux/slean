@@ -13,9 +13,8 @@ use slean_rt::containers::SMapExt;
 /// `Lean.Compiler.CSimp.State.switch`: both maps to their second stage.
 #[lean_obj::lean_export("Lean.Compiler.CSimp.State.switch")]
 pub fn state_switch(s: State) -> State {
-    let map = s.map().clone().switch();
-    let thm_names = SMap::<Name, Obj>::from_obj(s.thm_names().clone()).switch();
-    State::mk(map, thm_names.into_obj())
+    s.update_map(SMapExt::switch)
+        .update_thm_names(|names| SMap::<Name, Obj>::from_obj(names).switch().into_obj())
 }
 
 /// `CSimp.ext.getState env`.
@@ -24,7 +23,7 @@ fn state(env: LeanEnvironment) -> State {
         crate::lean_globals::lean::compiler::c_simp_attr::EXT.get(),
     );
     let mode = ext.ext().to_env_extension().async_mode().clone();
-    let s = crate::env::scoped_env_extension::get_state(
+    let s = crate::env::scoped_env_extension::state_ref(
         &Inhabited::mk(
             crate::lean_globals::lean::compiler::c_simp_attr::INST_INHABITED_STATE_DEFAULT
                 .get()
@@ -32,7 +31,7 @@ fn state(env: LeanEnvironment) -> State {
                 .into_obj(),
         ),
         ext,
-        env,
+        &env,
         &mode,
         false,
     );
@@ -290,13 +289,12 @@ fn ext_add_entry(s: Obj, e: Obj) -> Obj {
     use lean_types::lean::compiler::c_simp_attr::EntryApi as _;
     let s = State::from_obj(s);
     let e = Entry::from_obj(e);
-    let map = s
-        .map()
-        .clone()
-        .insert(e.from_decl_name().clone(), e.clone());
-    let thm_names = SMap::<Name, Obj>::from_obj(s.thm_names().clone())
-        .insert(e.thm_name().clone(), Obj::boxed(0));
-    State::mk(map, thm_names.into_obj()).into_obj()
+    s.update_map(|map| map.insert(e.from_decl_name().clone(), e.clone()))
+        .update_thm_names(|names| {
+            let names = SMap::<Name, Obj>::from_obj(names);
+            names.insert(e.thm_name().clone(), Obj::boxed(0)).into_obj()
+        })
+        .into_obj()
 }
 
 /// `src/Lean/Compiler/CSimpAttr.lean`'s `builtin_initialize ext : SimpleScopedEnvExtension Entry

@@ -25,6 +25,7 @@ mod data_names;
 mod data_specializations;
 mod data_util_collect_fvars;
 mod data_util_profiler_server;
+mod elab_error_nobody_reads;
 mod elab_error_utils;
 mod elab_guard_msgs;
 mod elab_import;
@@ -37,6 +38,7 @@ mod elab_quotation_elab;
 mod elab_scoped;
 mod env_const_trie;
 mod env_digest_of;
+mod env_folds_of_an_import;
 mod env_fs_view;
 mod env_import_needs;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]

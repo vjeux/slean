@@ -273,9 +273,9 @@ fn change(
         .into_iter()
         .map(|(s, m)| (s, format!("{m}, which it imports")));
     // The runtime's functions, and what the library exports: a program that imports Lean links them all.
-    let runtime = own
-        .iter()
-        .filter(|s| s.starts_with("lean_") || s.starts_with("slean_"));
+    let runtime = own.iter().filter(|s| {
+        (s.starts_with("lean_") || s.starts_with("slean_")) && !A_PROGRAMS_OWN.contains(&s.as_str())
+    });
     let runtime = (runtime.filter(|s| lib.contains(*s))).map(|s| (s.clone(), "Lean".to_string()));
     let twice: BTreeSet<(String, String)> = modules.chain(runtime).collect();
     if !twice.is_empty() {
@@ -434,6 +434,11 @@ pub fn copy_shims(program: &Path, dir: &Path) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// spec 035 FR33: the functions of Lean's that a program may have one of its own for, as in stock Lean, whose linker then leaves out the
+/// archive member that has Lean's. Nothing in Lean's library calls them, and slean's calls its own. (What Lean's own code calls would
+/// be the program's there with stock Lean, and wouldn't with slean: such a link is an error.)
+const A_PROGRAMS_OWN: [&str; 2] = ["lean_initialize", "lean_main"];
 
 /// spec 015 FR80: what slean's object code calls where it is there and Lean's runtime lacks, by weak
 /// references: no function of a program's or a library's may take the name.

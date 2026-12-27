@@ -259,7 +259,7 @@ fn asked(items: &[corpus::Item]) -> Result<String, String> {
     let mut key = KeyBuilder::new("asked");
     for item in items {
         key.str(&item.id);
-        if let corpus::Task::Cmd(task) = &item.task {
+        if let corpus::Task::Cmd(task) | corpus::Task::Late(task) = &item.task {
             for input in &task.inputs {
                 key.file(input)?;
             }
@@ -287,6 +287,16 @@ fn not_run(item: &corpus::Item, why: &str) -> corpus::ItemResult {
     corpus::ItemResult {
         detail: why.to_string(),
         ..corpus::ItemResult::new(&item.id, item.mode())
+    }
+}
+
+/// spec 040 FR42: an error where none of what's there (`what`) has `filter` in its name: a run that asks nothing isn't right.
+pub fn some_are_asked(what: &str, found: usize, filter: &str) -> Result<(), String> {
+    match found {
+        0 => Err(format!(
+            "no {what} has `{filter}` in its name: nothing was compared"
+        )),
+        _ => Ok(()),
     }
 }
 

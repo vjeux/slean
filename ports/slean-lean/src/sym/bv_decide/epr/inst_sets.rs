@@ -325,6 +325,7 @@ fn freeze(b: &Builder) -> InstSets {
 
 /// `InstSets.build problem`: the analysis of the quantified facts (the ground terms are added
 /// with `addGround`).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.build", lends = [0], boxed)]
 pub fn build(m: &mut MetaM<'_>, problem: &EprBvProblem) -> Res<InstSets> {
     let mut b = Builder {
         uf: uf::empty_with_capacity(0),
@@ -447,6 +448,7 @@ fn sorted_classes(sets: &InstSets) -> Vec<(Nat, InstClass)> {
 
 /// `InstSets.traceAnalysis sets`: every variable's class, every projected position's class, and
 /// every class.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceAnalysis", boxed)]
 pub fn trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
     if !crate::core::rt::trace::is_tracing_enabled_for(
         m.inner(),
@@ -518,6 +520,7 @@ pub fn trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
 }
 
 /// `InstSets.traceSets sets`: the instantiation sets of the classes that are not full.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceSets", lends = [0], boxed)]
 pub fn trace_sets(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
     if !crate::core::rt::trace::is_tracing_enabled_for(
         m.inner(),
@@ -569,26 +572,8 @@ pub fn entry_to_bv_pred_app_q(e: Expr) -> lean_types::Option<Prod<Expr, LArray<E
     )
 }
 
-/// `InstSets.build problem`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.build", boxed)]
-pub fn entry_build(m: &mut MetaM<'_>, problem: EprBvProblem) -> Res<InstSets> {
-    build(m, &problem)
-}
-
 /// `InstSets.addGround sets e`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.addGround", boxed)]
 pub fn entry_add_ground(_m: &mut MetaM<'_>, sets: InstSets, e: Expr) -> Res<InstSets> {
     Ok(add_ground(sets, &e))
-}
-
-/// `InstSets.traceAnalysis sets`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceAnalysis", boxed)]
-pub fn entry_trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
-    trace_analysis(m, sets)
-}
-
-/// `InstSets.traceSets sets`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceSets", boxed)]
-pub fn entry_trace_sets(m: &mut MetaM<'_>, sets: InstSets) -> Res<()> {
-    trace_sets(m, &sets)
 }

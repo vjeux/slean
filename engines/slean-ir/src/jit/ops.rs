@@ -98,6 +98,7 @@ pub(crate) fn gives_a_bit(f: CFn) -> bool {
         CFn::Int(op) => match op {
             IntOp::DecEq | IntOp::DecLt | IntOp::DecLe | IntOp::DecNonneg => true,
             IntOp::Add | IntOp::Sub | IntOp::Mul | IntOp::Neg | IntOp::NegSuccOfNat => false,
+            IntOp::ToNat => false,
             IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod => false,
         },
         CFn::String(op) => op == StringOp::DecEq,
@@ -127,7 +128,7 @@ pub(super) fn tested(f: CFn) -> &'static [usize] {
         CFn::Nat(_) if has_machine_code(f) => &[0, 1],
         CFn::Int(IntOp::Add | IntOp::Sub | IntOp::Mul) => &[0, 1],
         CFn::Int(IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod) => &[0, 1],
-        CFn::Int(IntOp::Neg | IntOp::DecNonneg) => &[0],
+        CFn::Int(IntOp::Neg | IntOp::DecNonneg | IntOp::ToNat) => &[0],
         CFn::Int(IntOp::DecEq | IntOp::DecLt | IntOp::DecLe) => &[0, 1],
         CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed) => &[2],
         CFn::Array(ArrayOp::Set) => &[1],
@@ -193,6 +194,7 @@ pub(super) fn code(f: CFn) -> Option<Code> {
                 return Some(Code::IntDivision(op));
             }
             IntOp::DecNonneg => |t, a| t.int_nonneg(a[0]),
+            IntOp::ToNat => |t, a| t.int_to_nat(a[0]),
             // (three functions one after another, for a number below 0 that's written down)
             IntOp::NegSuccOfNat => return None,
         },
@@ -348,16 +350,46 @@ impl Translator<'_, '_> {
         self.b.ins().imul(h, m)
     }
 
-    /// `lean_uint8_div`, `lean_int8_mod`, ...: rounded towards 0. By 0 it is 0, or the number itself, and the least number by -1 is itself, or 0:
-    /// there the machine's division raises.
-    fn divide(&mut self, w: Word, op: WordOp, a: ir::Value, b: ir::Value) -> ir::Value {
-        let (ty, signed, div) = (word(w), w.is_signed(), matches!(op, WordOp::Div));
-        let machine = |t: &mut Self, b| match (signed, div) {
+    /// The machine's quotient of two words, or what it leaves; it raises where it has none. spec 015 FR123: where neither of two words of
+    /// 64 bits has more than 32 of them, and so none is below 0, x86-64's CPUs divide them as words of 32 bits, which takes many of them a
+    /// third of the time or less.
+    fn divide_words(
+        &mut self,
+        signed: bool,
+        quotient: bool,
+        a: ir::Value,
+        b: ir::Value,
+    ) -> ir::Value {
+        let machine = |t: &mut Self, signed, a, b| match (signed, quotient) {
             (true, true) => t.b.ins().sdiv(a, b),
             (true, false) => t.b.ins().srem(a, b),
             (false, true) => t.b.ins().udiv(a, b),
             (false, false) => t.b.ins().urem(a, b),
         };
+        if self.b.func.dfg.value_type(a) != types::I64 || !self.jit.short_apart {
+            return machine(self, signed, a, b);
+        }
+        let either = self.b.ins().bor(a, b);
+        let long = self.b.ins().ushr_imm_u(either, 32);
+        let [whole, short, join] = [(); 3].map(|()| self.b.create_block());
+        let r = self.b.append_block_param(join, types::I64);
+        self.b.ins().brif(long, whole, &[], short, &[]);
+        self.b.switch_to_block(short);
+        let [x, y] = [a, b].map(|v| self.b.ins().ireduce(types::I32, v));
+        let v = machine(self, false, x, y);
+        let v = self.b.ins().uextend(types::I64, v);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(whole);
+        let v = machine(self, signed, a, b);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        r
+    }
+
+    /// `lean_uint8_div`, `lean_int8_mod`, ...: rounded towards 0. By 0 it is 0, or the number itself, and the least number by -1 is itself, or 0:
+    /// there the machine's division raises.
+    fn divide(&mut self, w: Word, op: WordOp, a: ir::Value, b: ir::Value) -> ir::Value {
+        let (ty, signed, div) = (word(w), w.is_signed(), matches!(op, WordOp::Div));
         if self.is_literal(b) {
             // Every choice on it is made as the code is compiled, and it divides by a product.
             let zero = self.b.ins().icmp_imm_s(IntCC::Equal, b, 0);
@@ -365,7 +397,12 @@ impl Translator<'_, '_> {
             let raises = minus.map_or(zero, |minus| self.b.ins().bor(zero, minus));
             let one = self.b.ins().iconst(ty, 1);
             let d = self.b.ins().select(raises, one, b);
-            let v = machine(self, d);
+            let v = match (signed, div) {
+                (true, true) => self.b.ins().sdiv(a, d),
+                (true, false) => self.b.ins().srem(a, d),
+                (false, true) => self.b.ins().udiv(a, d),
+                (false, false) => self.b.ins().urem(a, d),
+            };
             if !div {
                 // (by 1, in place of -1, nothing is left either)
                 return self.b.ins().select(zero, a, v);
@@ -389,7 +426,7 @@ impl Translator<'_, '_> {
         };
         self.b.ins().brif(is_special, special, &[], divides, &[]);
         self.b.switch_to_block(divides);
-        let v = machine(self, b);
+        let v = self.divide_words(signed, div, a, b);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(special);
         let v = match (signed, div) {
@@ -999,6 +1036,33 @@ impl Translator<'_, '_> {
         )
     }
 
+    /// `Int.toNat`, which only looks at its number: that is the natural number where it's small and not below 0, and 0 where it's below.
+    fn int_to_nat(&mut self, a: ir::Value) -> ir::Value {
+        let small = |t: &mut Self| {
+            let x = t.int_word(a);
+            let below = t.b.ins().icmp_imm_s(IntCC::SignedLessThan, x, 0);
+            let zero = t.b.ins().iconst(types::I64, 1);
+            t.b.ins().select(below, zero, a)
+        };
+        self.where_small(&[(a, false)], types::I64, small, |t| {
+            let two = [types::I64; 2];
+            let zero = t.b.ins().iconst(types::I64, 1);
+            let below = t.call_c("lean_int_big_lt", &[a, zero], &two, types::I8);
+            let [keep, join] = std::array::from_fn(|_| t.b.create_block());
+            let r = t.b.append_block_param(join, types::I64);
+            for b in [keep, join] {
+                t.b.set_cold_block(b);
+            }
+            t.b.ins().brif(below, join, &[zero.into()], keep, &[]);
+            t.b.switch_to_block(keep);
+            t.cold_code(|t| t.inc(a, 1, false));
+            let n = t.call_c("lean_big_int_to_nat", &[a], &two[1..], types::I64);
+            t.b.ins().jump(join, &[n.into()]);
+            t.b.switch_to_block(join);
+            r
+        })
+    }
+
     /// The 32 bits of the small integer `v`.
     fn int_word(&mut self, v: ir::Value) -> ir::Value {
         let v = self.unbox_small(v);
@@ -1150,7 +1214,8 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_nat_div`, `lean_nat_mod`. spec 047 FR3/FR5: by a nonzero literal divisor, no zero test (a power of
-    /// two: a shift or a mask; another one: a multiplication, spec 015 FR118); any other divisor keeps the branch-free test.
+    /// two: a shift or a mask; another one: a multiplication, spec 015 FR118); for any other divisor 0 is asked first, in
+    /// a branch.
     fn nat_div_mod(
         &mut self,
         a: ir::Value,
@@ -1171,20 +1236,23 @@ impl Translator<'_, '_> {
         self.nat_binop_known(a, b, small, types::I64, slow, |t, a, b| {
             let x = t.unbox_small(a);
             let y = t.unbox_small(b);
-            let zero = t.b.ins().icmp_imm_s(IntCC::Equal, y, 0);
-            let one = t.b.ins().iconst(types::I64, 1);
-            let d = t.b.ins().select(zero, one, y);
-            if div {
-                let q = t.b.ins().udiv(x, d);
-                let bq = t.box_usize_small(q);
-                let z = t.b.ins().iconst(types::I64, 1);
-                t.b.ins().select(zero, z, bq)
-            } else {
-                let r = t.b.ins().urem(x, d);
-                let br = t.box_usize_small(r);
-                // `x % 0 = x`
-                t.b.ins().select(zero, a, br)
-            }
+            // (`x / 0 = 0`, `x % 0 = x`)
+            let by_zero = match div {
+                true => t.b.ins().iconst(types::I64, 1),
+                false => a,
+            };
+            let [divides, zero, join] = [(); 3].map(|()| t.b.create_block());
+            let r = t.b.append_block_param(join, types::I64);
+            t.b.set_cold_block(zero);
+            t.b.ins().brif(y, divides, &[], zero, &[]);
+            t.b.switch_to_block(divides);
+            let v = t.divide_words(false, div, x, y);
+            let v = t.box_usize_small(v);
+            t.b.ins().jump(join, &[v.into()]);
+            t.b.switch_to_block(zero);
+            t.b.ins().jump(join, &[by_zero.into()]);
+            t.b.switch_to_block(join);
+            r
         })
     }
 

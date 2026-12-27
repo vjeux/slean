@@ -270,6 +270,7 @@ fn throw<T>(m: &mut CompilerM<'_>, msg: lean_types::lean::message::MessageData) 
 }
 
 /// `toDecl declName`.
+#[lean_obj::lean_export("Lean.Compiler.LCNF.toDecl", boxed)]
 pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     to_decl_port(m, decl_name)
 }
@@ -357,7 +358,7 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
             |mm, xs, body| {
                 let body = crate::meta::basic_misc::exports::eta_expand(mm, body)?;
                 let xs = LArray::from_vec(xs.to_vec());
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     mm,
                     &xs,
                     body,
@@ -458,10 +459,5 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.declIsNotUnsafe", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn decl_is_not_unsafe(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
         Ok(super::decl_is_not_unsafe(m, &decl_name))
-    }
-    /// `toDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.toDecl", boxed)]
-    pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
-        super::to_decl(m, decl_name)
     }
 }

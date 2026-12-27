@@ -973,6 +973,7 @@ pub fn para_quot(c: &ParserContext, st: ParserState) -> ParserState {
 }
 
 /// `listItemQuot marker`.
+#[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.listItemQuot", lends = [0, 1])]
 pub fn list_item_quot(marker: &Parser, c: &ParserContext, st: ParserState) -> ParserState {
     let p = node_with_antiquot(
         &s("ListItem.item"),
@@ -1599,12 +1600,6 @@ pub fn document() -> Parser {
 /// The entries' signatures (owned arguments, as Lean passes them).
 pub mod entries {
     use super::*;
-
-    /// `listItemQuot marker c s`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Syntax.0.Lean.Doc.Parser.listItemQuot")]
-    pub fn list_item_quot(marker: Parser, c: ParserContext, st: ParserState) -> ParserState {
-        super::list_item_quot(&marker, &c, st)
-    }
 
     macro_rules! quot_entries {
         ($($(#[$name_lean:meta])* $name:ident),* $(,)?) => {

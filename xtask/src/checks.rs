@@ -16,7 +16,7 @@ use slean_oracle::asked::Cases;
 
 pub(crate) mod reds;
 
-pub const USAGE: &str = "  full-check [--landing] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
+pub const USAGE: &str = "  full-check [--landing --on REF] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
              [--toolchain PATH] [--without-toolchain] [--alone] [--row LINE [--seed N]]...
              [--beside REF]...
       Whether the commit checked out is right (spec 004 FR82): builds its toolchain as a release is
@@ -31,8 +31,8 @@ pub const USAGE: &str = "  full-check [--landing] [--release] [--only TEXT]... [
       runs nothing.
       --beside REF: the lines of the table that another commit's hasn't, or has otherwise, such as a Lean version's branch, with what each
       says; several may be named. Runs nothing.
-      --landing: what `land` waits for and no more (FR79): one short list, the same for every group of commits, with a
-      toolchain built as `slean` builds it.
+      --landing --on REF: what `land` waits for on the branch REF and no more (FR79): what the files that differ from it can turn red, in less
+      than five minutes on four machines side by side, with a toolchain as `slean` builds it. With --list, which machine asks what and how long.
       --part: this machine's part of N, each about as long as the others, what goes by counted instructions in the first.
       The parts' records go beside one another where `land` runs, under any names that begin with the commit's.
       --toolchain: a toolchain of the same sources that was built before, its directory or an archive of it
@@ -59,11 +59,11 @@ use Lane::{Alone, Code, Lake, Lean};
 const SIDE_BY_SIDE: [(Lane, usize); 3] = [(Lean, 10), (Lake, 7), (Code, 7)];
 
 /// When a check of the full check's has to have been right. (Of 77 mistakes put back one at a time on Dec 24, 2026 any check noticed 44:
-/// those before a merge 36, in ten minutes one after another. vjeux, Dec 25: "why are we running hours and hours of tests for every
-/// change. This is completely unacceptable", and "limit them to 10minutes but extremely high signal ones".)
+/// those before a merge 36. vjeux, Dec 25: "why are we running hours and hours of tests for every change. This is completely unacceptable";
+/// Dec 27: "I SPECIFICALLY asked that the checks be less than 5 minutes".)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum When {
-    /// Before each group of commits lands, whatever it changes (spec 004 FR79).
+    /// Before each group of commits lands, but for one whose files can't turn it red ([`of_a_landing`], spec 004 FR79).
     Merge,
     /// On `main`, all the time: a commit that turns one red comes out at once. A release waits for it, too.
     Cycle,
@@ -141,6 +141,10 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 1, Merge),
     ),
     (
+        "oracle match-fuzz --strict --no-latest --slean {lean} --seed {seed}",
+        Full(Lean, 2, Cycle),
+    ),
+    (
         "oracle meta-fuzz --strict --no-latest --slean {lean} --seed {seed}",
         Full(Lean, 1, Merge),
     ),
@@ -155,7 +159,7 @@ pub(crate) const TABLE: Table = &[
     ("oracle ir-ownership", Full(Lean, 3, Cycle)),
     ("oracle registers", Full(Lean, 6, Cycle)),
     ("oracle lcnf --slean {lean}", Full(Lean, 1, Cycle)),
-    ("oracle library --slean {lean}", Full(Lean, 1, Merge)),
+    ("oracle library --slean {lean}", Full(Lean, 1, Cycle)),
     (
         "oracle edits --strict --no-latest --slean {lean}",
         Full(Lean, 5, Cycle),
@@ -246,6 +250,11 @@ pub(crate) const TABLE: Table = &[
         "oracle hard-files --strict --no-latest --slean {lean}",
         Full(Lean, 10, Release),
     ),
+    // All of Mathlib with a quarter of the limits of heartbeats: what got dearer shows there before anybody's theorem fails.
+    (
+        "oracle near-limits --strict --no-latest --slean {lean}",
+        Full(Lean, 14, Release),
+    ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
     (
@@ -296,6 +305,8 @@ pub(crate) const TABLE: Table = &[
     ("lake-tests-check", Full(Lake, 4, Merge)),
     ("ide-smoke --slean {lean}", Full(Lake, 1, Cycle)),
     ("incr-check", Full(Lake, 4, Cycle)),
+    // (an edit in a proof had the editor do every later command again, twice in the week of Dec 27)
+    ("incr-check --edits", Full(Lake, 1, Merge)),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
     (
@@ -393,8 +404,9 @@ pub(crate) const TABLE: Table = &[
     ("const-check --strict --quiet", Full(Code, 1, Merge)),
     ("abi-verify --keep-going", Full(Code, 1, Cycle)),
     ("lints", Full(Code, 3, Merge)),
-    ("other-systems", Full(Code, 6, Merge)),
-    ("crate-tests", Full(Code, 8, Merge)),
+    ("other-systems", Full(Code, 6, Cycle)),
+    // (of these two a landing asks the crates and the proofs that it changes: `of_a_landing`)
+    ("crate-tests", Full(Code, 8, Cycle)),
     ("selftests", Full(Code, 1, Merge)),
     (
         "aot-bench --lean-src {lean4} --runs 1",
@@ -425,7 +437,9 @@ pub(crate) const TABLE: Table = &[
     ("grammar-gen --check", Full(Code, 1, Merge)),
     ("stock-names --check --stock {stock}", Full(Code, 1, Merge)),
     ("c-functions --check --stock {stock}", Full(Code, 1, Merge)),
-    ("proof-check", Full(Code, 1, Merge)),
+    ("proof-check", Full(Code, 1, Cycle)),
+    // (each function in the proofs' tables of the code is the one that the proof was read against: no Lean runs)
+    ("proof-check --ties", Full(Code, 1, Merge)),
     // (and by stock Lean of the version that the release is for: what's said of the proofs is that Lean accepts them, not that slean does)
     (
         "proof-check --lean {stock}/bin/lean",
@@ -598,6 +612,15 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("oracle ports", "/ports/program-"),
     // Lean's own tests of `Array.markLinear` and the like.
     ("oracle lean-tests", " was used non-linearly"),
+    // Lean's own two programs with a recursion that has no end, on the first thread and on a task's.
+    (
+        "oracle lean-tests",
+        "/tests/compile: ./StackOverflow.lean.out: stack overflow: ",
+    ),
+    (
+        "oracle lean-tests",
+        "/tests/compile: ./StackOverflowTask.lean.out: stack overflow: ",
+    ),
     (
         "oracle soundness-corpus",
         " -M 1 memory_limit_child_eval.lean: ",
@@ -632,6 +655,12 @@ const ASKED_FOR: &[(&str, &str)] = &[
     (
         "oracle soundness-corpus",
         " --run closed_terms_computed.lean default: a check of slean's own failed: ",
+    ),
+    // The recursion without an end that `overflow.lean` runs in the middle of other files' sessions (spec 040 FR133). Of the files that the check is
+    // about, it compares each end itself.
+    (
+        "oracle hard-files",
+        " --lake-worker 1073741824 8: stack overflow: ",
     ),
     // How the programs end that these tests write and start: by a limit of memory, a number too big for its operation, each way
     // that process_end_output.lean asks for, a recursion without an end, and an import whose own code ends it.
@@ -901,23 +930,360 @@ impl Forgotten {
     }
 }
 
-/// spec 004 FR79: an error unless each check that a landing waits for was right on `commit`, on this machine or on another whose record
-/// lies here, or it's another than `base` in documentation alone. A check that was wrong is right once it was right alone.
+/// spec 004 FR79: an error unless each check that a landing on `base` waits for ([`of_a_landing`]) was right on `commit`, on this machine or on
+/// another whose record lies here. A check that was wrong is right once it was right alone, and one that was right whole is right in part.
 pub(crate) fn right(root: &Path, base: &str, commit: &str) -> Result<(), String> {
-    if differs_in_words_alone(root, base, commit)? {
-        return Ok(());
-    }
+    let files = changed(root, base, commit)?;
     let found = every(&Record::all(root, commit));
     let right = were_right(&found);
-    let missing: Vec<String> = rows(|when| when == Merge)
-        .filter(|(_, row, _)| !is_in(row, &right))
+    // (`crate-tests` of some crates and `proof-check` of some proofs, by whichever runs were right of each: what another landing changes in between
+    // makes other lists of them. A proof by stock Lean's yes alone: slean's own takes what the proof is there to hold it to.)
+    let is_right = |row: &str| {
+        let Some((of, each)) = parted(row) else {
+            return is_in(row, &right);
+        };
+        let names: BTreeSet<&str> = right
+            .iter()
+            .filter_map(|r| parted(r))
+            .filter(|(o, _)| *o == of)
+            .flat_map(|(_, e)| e)
+            .collect();
+        (of == CRATE_TESTS && is_in(of, &right)) || each.iter().all(|e| names.contains(e))
+    };
+    let there = |path: &str| {
+        let at = format!("{commit}:{path}");
+        crate::git::out(root, &["cat-file", "-e", &at]).is_ok()
+    };
+    let missing: Vec<String> = of_a_landing(files.lines(), there)
+        .iter()
+        .filter(|(_, row, _)| !is_right(row))
         .map(|(_, row, _)| said_of(row, &found))
         .collect();
     all_right(
         commit,
-        "its landing waits for (`full-check --landing`)",
+        "its landing waits for (`full-check --landing --on <branch>`)",
         &missing,
     )
+}
+
+/// The checks that a landing asks of some crates or proofs alone.
+const CRATE_TESTS: &str = "crate-tests";
+const PROOF_CHECK: &str = "proof-check --lean {stock}/bin/lean";
+
+/// `row`, one of these, and the crates or proofs that it names.
+fn parted(row: &str) -> Option<(&'static str, Vec<&str>)> {
+    let of = [PROOF_CHECK, CRATE_TESTS]
+        .into_iter()
+        .find(|of| begins(row, of))?;
+    let each: Vec<&str> = row[of.len()..].split_whitespace().collect();
+    (!each.is_empty()).then_some((of, each))
+}
+
+/// The files that differ between two commits, a line each: of one that moved, the place where it was, too.
+fn changed(root: &Path, base: &str, commit: &str) -> Result<String, String> {
+    crate::git::out(root, &["diff", "--name-only", "--no-renames", base, commit])
+}
+
+/// spec 004 FR79: how many seconds each check of a landing's took (Dec 27 2026, 192 processors, with the machine's other checks beside it). A landing's
+/// checks take less than [`AT_MOST`] seconds by the clock, all together, on [`MACHINES`] machines side by side ([`planned`]): a check comes in
+/// only for another one that goes to the cycle, which asks all of them on `main` all the time. (vjeux, Dec 27: "I SPECIFICALLY asked that the
+/// checks be less than 5 minutes. We have the cycle in the background that does bigger checks and bisects.")
+const SECONDS: &[(&str, u64)] = &[
+    ("oracle slean-tests", 142),
+    ("oracle ir-fuzz", 97),
+    ("lints", 145),
+    ("rt-tests", 85),
+    ("oracle meta-fuzz", 74),
+    ("byname-check", 50),
+    ("lake-tests-check", 60),
+    ("own-files-check", 40),
+    ("incr-check --edits", 40),
+    ("oracle elab-fuzz", 26),
+    ("grammar-gen", 23),
+    ("oracle soundness-corpus --filter tests/soundness/lean/", 20),
+    ("oracle soundness-corpus --exclude tests/", 14),
+    ("selftests", 9),
+    ("lake-catalog-check", 7),
+    ("lake-custom-check", 7),
+    ("lsp-replay --versions --root", 6),
+    ("lsp-replay --versions --modules", 3),
+    ("lake-archive-check", 5),
+    ("oracle soundness-fuzz", 5),
+    ("unsafe-report", 3),
+    ("concurrency-check", 3),
+    ("global-state", 3),
+    ("lossy-check", 2),
+    ("env-check", 2),
+    ("spec-check", 1),
+    ("one-answer", 1),
+    ("stock-names", 1),
+    ("c-functions", 1),
+    // (this branch's own)
+    ("panic-positions", 7),
+    ("builtin-attrs", 4),
+    ("const-check", 9),
+    ("proof-check --ties", 8),
+    // (where numbers change; 75 for the five families of numbers alone)
+    ("oracle kernel-fuzz", 90),
+    ("oracle export-fuzz", 30),
+    // (where a proof changes that these are built from)
+    ("oracle ir-ownership", 150),
+    ("oracle lcnf", 30),
+    ("oracle registers", 200),
+    // (of six crates that the commits change, compiled while the toolchain is being built)
+    ("crate-tests", 165),
+    // (all of them: several are checked at once)
+    ("proof-check", 60),
+];
+
+/// How many crates' tests one check of a landing has: more of them are asked in several, on several machines. (Dec 27: twelve took 181 s to compile
+/// and 249 to run, where the landing's other 29 checks were through after 162.)
+const CRATES: usize = 6;
+
+/// How long a landing's checks take by the clock, at most, and on how many machines.
+const AT_MOST: u64 = 300;
+const MACHINES: usize = 4;
+
+/// What a machine needs before its first check of a landing: the commit checked out, its xtask, its toolchain unpacked.
+const READY: u64 = 60;
+
+/// spec 004 FR79: what a landing asks where all that its commits change lies in one of these places ([`of_a_landing`]): the checks which such
+/// a file can turn red. A file that's in none of them asks for the whole list, and a group whose files lie in several places for all that
+/// each of them asks. The tests of the crates that the commits change, and the proofs, come with each file of theirs.
+///
+/// Whoever adds a place answers for it: a check that isn't in its list finds the mistake of such a file by luck alone, and the cycle asks it
+/// on `main` anyway. Nobody leaves out a check by hand for one landing, and nobody adds one.
+const CAN_TURN_RED: &[Place] = &[
+    // The arithmetic of large numbers. A wrong product is a proof of `False`, and the kernel's own checks, the numbers' tests beside stock
+    // Lean and GMP, and their proofs see it before anything that's built with it does. (xtask's tests hold the proofs' theorems against the
+    // list of what a program asks the runtime for.)
+    Place {
+        within: &[
+            "engines/slean-base/src/mag.rs",
+            "engines/slean-base/src/mag/",
+            "engines/slean-rt/tests/nat_",
+            "proofs/big-numbers/",
+            "proofs/wide-ints/",
+            "proofs/PowersModulo.lean",
+        ],
+        asks: &[
+            Asks::Rows(&SOURCES),
+            // (the last two other landings leave to the cycle)
+            Asks::Rows(&[
+                "rt-tests",
+                "oracle soundness-corpus --filter tests/soundness/lean/",
+                "oracle soundness-corpus --exclude tests/",
+                "oracle export-fuzz",
+            ]),
+            // (the five families that ask random numbers at every length where slean takes another way: the other sixteen are the cycle's)
+            Asks::Part(
+                "oracle kernel-fuzz --seed {seed} --cases 4000 --filter",
+                &["numbers:"],
+            ),
+            Asks::Part(CRATE_TESTS, &["slean-base", "slean-rt", "xtask"]),
+            Asks::Part(
+                PROOF_CHECK,
+                &[
+                    "proofs/PowersModulo.lean",
+                    "proofs/big-numbers",
+                    "proofs/wide-ints",
+                ],
+            ),
+        ],
+    },
+    // What stock Lean builds of slean's checks of compiled code: the oracle's three ask it.
+    Place {
+        within: &[
+            "proofs/choices/",
+            "proofs/ir-ownership/",
+            "proofs/known/",
+            "proofs/lcnf/",
+            "proofs/registers/",
+        ],
+        asks: &[
+            PROOFS,
+            READ_PROOFS,
+            Asks::Rows(&["oracle ir-ownership", "oracle lcnf", "oracle registers"]),
+        ],
+    },
+    // The other proofs about slean's code: no program is built with them.
+    Place {
+        within: &["proofs/"],
+        asks: &[PROOFS, READ_PROOFS],
+    },
+    // The public projects that are built before a release.
+    Place {
+        within: &["corpus/"],
+        asks: &[
+            Asks::Rows(&["spec-check"]),
+            Asks::Part(CRATE_TESTS, &["xtask"]),
+        ],
+    },
+    // (xtask and the oracle have no place here: the checks are made of them, so a mistake there is red in the next landing, whosever that is, and xtask
+    // builds slean, too.)
+];
+
+/// What every proof can turn red, beside itself.
+const PROOFS: Asks = Asks::Rows(&["spec-check", "one-answer"]);
+
+/// The crates whose tests read a proof, or have stock Lean build it and hold it against what the code did (`slean_test_env::tied`).
+const READ_PROOFS: Asks = Asks::Part(
+    CRATE_TESTS,
+    &[
+        "slean-ir",
+        "slean-kernel",
+        "slean-kernel-lean",
+        "slean-rt",
+        "slean-rt-core",
+        "slean-term",
+        "xtask",
+    ],
+);
+
+/// The checks of a landing that read slean's sources and build nothing of it.
+const SOURCES: [&str; 13] = [
+    "spec-check",
+    "unsafe-report",
+    "byname-check",
+    "env-check",
+    "concurrency-check",
+    "lossy-check",
+    "one-answer",
+    "global-state",
+    "lints",
+    "grammar-gen",
+    "stock-names",
+    "c-functions",
+    "proof-check --ties",
+];
+
+/// Files of one kind, and what they can turn red.
+struct Place {
+    /// How their paths begin.
+    within: &'static [&'static str],
+    asks: &'static [Asks],
+}
+
+/// What a landing asks for a [`Place`].
+enum Asks {
+    /// The rows that begin with each of these words: the landing's, or where it has none, the cycle's.
+    Rows(&'static [&'static str]),
+    /// This row, of these crates, files or families alone.
+    Part(&'static str, &'static [&'static str]),
+}
+
+/// The crates whose mistakes the program's own tests see, those of `slean-cli`, and theirs don't.
+const IN_THE_PROGRAM: [&str; 4] = ["lean-obj", "slean-ir", "slean-lean", "slean-rt-core"];
+
+/// spec 004 FR79: the checks that a landing waits for whose commits change `files`, each with its lane and seconds: those of the files' places, or
+/// the whole list where one is in no place; the tests of each crate that they change, and the proofs, of those that are still there (`is_there`).
+/// Documentation asks for none.
+fn of_a_landing<'a>(
+    files: impl Iterator<Item = &'a str>,
+    is_there: impl Fn(&str) -> bool,
+) -> Vec<(Lane, String, u64)> {
+    let (mut whole, mut parts) = (BTreeSet::new(), BTreeMap::<&str, BTreeSet<&str>>::new());
+    for file in files.filter(|f| !crate::commits::is_doc_path(f)) {
+        let (own, path) = match file.split('/').collect::<Vec<_>>()[..] {
+            // (another project's, as it is, with a manifest that cargo finds beside its own copy of it: slean-ir's tests are its test here)
+            ["crates", "regalloc2", ..] => (Some((CRATE_TESTS, "slean-ir")), String::new()),
+            [root @ ("engines" | "ports" | "crates"), krate, _, ..] => {
+                let manifest = format!("{root}/{krate}/Cargo.toml");
+                (Some((CRATE_TESTS, krate)), manifest)
+            }
+            ["proofs", proof, ..] => {
+                let proof = &file[..7 + proof.len()];
+                (Some((PROOF_CHECK, proof)), proof.to_string())
+            }
+            _ => (None, String::new()),
+        };
+        // (what a commit deletes has no tests any more, and what it renames has them under its new name)
+        if let Some((row, of)) = own.filter(|_| path.is_empty() || is_there(&path)) {
+            let of_it = parts.entry(row).or_default();
+            of_it.insert(of);
+            if IN_THE_PROGRAM.contains(&of) {
+                of_it.insert("slean-cli");
+            }
+        }
+        let is_in = |p: &&Place| p.within.iter().any(|w| file.starts_with(w));
+        let Some(place) = CAN_TURN_RED.iter().find(is_in) else {
+            whole.extend(rows(|when| when == Merge).map(|(_, row, _)| row));
+            parts.entry(CRATE_TESTS).or_default().insert("xtask");
+            continue;
+        };
+        for asks in place.asks {
+            match asks {
+                Asks::Rows(first) => whole.extend(first.iter().flat_map(|f| of_words(f))),
+                Asks::Part(row, of) => parts.entry(row).or_default().extend(*of),
+            }
+        }
+    }
+    let asked = rows(|_| true).filter(|(_, row, _)| whole.contains(row));
+    let mut asked: Vec<_> = asked
+        .map(|(lane, row, _)| (lane, row.to_string(), seconds(row)))
+        .collect();
+    for (row, of) in parts {
+        let of: Vec<&str> = of.into_iter().collect();
+        let most = if row == CRATE_TESTS { CRATES } else { of.len() };
+        let several = of.len().div_ceil(most);
+        let whole = rows(|_| true).find(|(_, listed, _)| row.starts_with(listed));
+        let lane = whole.map_or(Code, |(lane, ..)| lane);
+        for i in 0..several {
+            let own: Vec<&str> = of.iter().skip(i).step_by(several).copied().collect();
+            asked.push((lane, format!("{row} {}", own.join(" ")), seconds(row)));
+        }
+    }
+    asked
+}
+
+/// How long `row` takes in a landing, by [`SECONDS`].
+fn seconds(row: &str) -> u64 {
+    let of = SECONDS.iter().filter(|(first, _)| begins(row, first));
+    of.map(|(_, s)| *s).max().unwrap_or(AT_MOST)
+}
+
+/// `rows` on `n` machines, as `--part` deals a landing's: each machine's, with the seconds that it takes by the clock, its lanes side by side. The
+/// longest first, each goes to where it lets the clock go on least, and of several such to the one that has the least to do.
+fn planned(rows: &[(Lane, String, u64)], n: usize) -> Vec<(u64, Vec<&str>)> {
+    let mut machines: Vec<([u64; 4], Vec<&str>)> = vec![Default::default(); n];
+    let mut order: Vec<_> = rows.iter().collect();
+    order.sort_by_key(|(_, _, secs)| std::cmp::Reverse(*secs));
+    for (lane, row, secs) in order {
+        let with = |(lanes, _): &([u64; 4], Vec<&str>)| {
+            let mut lanes = *lanes;
+            lanes[*lane as usize] += secs;
+            (lanes.into_iter().max(), lanes.iter().sum::<u64>())
+        };
+        if let Some((lanes, own)) = machines.iter_mut().min_by_key(|m| with(m)) {
+            lanes[*lane as usize] += secs;
+            own.push(row);
+        }
+    }
+    let clock = |lanes: [u64; 4]| READY + lanes.into_iter().max().unwrap_or(0);
+    machines
+        .into_iter()
+        .map(|(l, rows)| (clock(l), rows))
+        .collect()
+}
+
+/// The rows that begin with the words `first`: the landing's, or where it has none, the cycle's.
+fn of_words(first: &str) -> Vec<&'static str> {
+    let of = |of: When| {
+        let all = rows(move |when| when == of).map(|(_, row, _)| row);
+        all.filter(|row| begins(row, first)).collect::<Vec<_>>()
+    };
+    let landing = of(Merge);
+    if landing.is_empty() {
+        of(Cycle)
+    } else {
+        landing
+    }
+}
+
+/// Whether `row` begins with the words `first`.
+fn begins(row: &str, first: &str) -> bool {
+    let rest = row.strip_prefix(first);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
 }
 
 /// The full check's rows of which `when` holds, with their lanes and minutes.
@@ -1172,8 +1538,7 @@ fn in_no_line(only: &[&str], lines: &[&str], without: bool) -> Result<(), String
 
 /// Whether nothing but documentation is another in `commit` than in `base`.
 fn differs_in_words_alone(root: &Path, base: &str, commit: &str) -> Result<bool, String> {
-    // (of a file that moved, the place where it was, too)
-    let files = crate::git::out(root, &["diff", "--name-only", "--no-renames", base, commit])?;
+    let files = changed(root, base, commit)?;
     Ok(files.lines().all(crate::commits::is_doc_path))
 }
 
@@ -1370,7 +1735,7 @@ fn were_right(found: &[(String, Found)]) -> BTreeSet<String> {
     right.map(|(row, _)| row.clone()).collect()
 }
 
-/// What random numbers found that no run of the same check was right with.
+/// What random numbers found that no run of the same check was right with, and that nobody has answered by hand ([`reds::is_by_hand`]).
 fn unanswered(found: &[(String, Found)]) -> impl Iterator<Item = &(String, Found)> {
     let answers = |row: &str, seed: Option<u64>| {
         let of = |(r, f): &(String, Found)| r == row && f.right && f.seed == seed;
@@ -1379,6 +1744,7 @@ fn unanswered(found: &[(String, Found)]) -> impl Iterator<Item = &(String, Found
     found
         .iter()
         .filter(move |(row, f)| !f.right && f.seed.is_some() && !answers(row, f.seed))
+        .filter(|(_, f)| !reds::is_by_hand(f))
 }
 
 /// Why `row` was not right.
@@ -1700,7 +2066,7 @@ fn toolchain(root: &Path) -> Result<PathBuf, String> {
     if is_a_release_s(&there, root).is_err() {
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
         let built = Command::new(own)
-            .args(["slean", "--lto"])
+            .args(["slean", "--lto", "--library"])
             .current_dir(root)
             .status()
             .map_err(|e| format!("xtask slean --lto: {e}"))?;
@@ -1728,7 +2094,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 41] = [
+const HOLD: [(&str, u64); 44] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1740,6 +2106,7 @@ const HOLD: [(&str, u64); 41] = [
         128,
     ),
     ("oracle elab-fuzz", 48),
+    ("oracle match-fuzz", 128),
     ("oracle meta-fuzz", 48),
     ("oracle goal-fuzz", 128),
     ("oracle soundness-corpus", 20),
@@ -1760,6 +2127,7 @@ const HOLD: [(&str, u64); 41] = [
     ("oracle heartbeats", 42),
     // (one alone takes 9 with stock Lean)
     ("oracle hard-files", 60),
+    ("oracle near-limits", 100),
     ("oracle depths", 36),
     ("oracle options", 60),
     ("oracle edits", 20),
@@ -1768,6 +2136,8 @@ const HOLD: [(&str, u64); 41] = [
     // three to five files at once, and one)
     ("oracle ports", 200),
     ("mutant-fuzz", 90),
+    // (sixteen of its files at once)
+    ("incr-check --edits", 32),
     ("lsp-diff", 48),
     ("oracle lean-bench", 24),
     ("corpus run", 150),
@@ -1808,14 +2178,14 @@ fn holds(row: &str) -> u64 {
 enum Needs {
     /// None: it looks at sources, or compiles what it looks at.
     None,
-    /// Any, the quickest too, with a core library that another compiler made (`xtask slean --core-of-any-compiler`).
+    /// Any, the quickest too, with a core library that another compiler made (`xtask slean`).
     Any,
     /// One built as a release is, with a core library of its own.
     Release,
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 19] = [
+const WITHOUT: [&str; 20] = [
     "oracle ir-ownership",
     "oracle registers",
     "spec-check",
@@ -1832,6 +2202,7 @@ const WITHOUT: [&str; 19] = [
     "alloc-stress",
     "rt-tests",
     "proof-check --lean",
+    "proof-check --ties",
     "grammar-gen",
     "stock-names",
     "c-functions",
@@ -1839,13 +2210,14 @@ const WITHOUT: [&str; 19] = [
 
 /// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
 /// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
-const AS_RELEASED: [&str; 13] = [
+const AS_RELEASED: [&str; 14] = [
     "small-modules-over-mathlib",
     "oracle lean-tests",
     "oracle library",
     "oracle heartbeats",
     "oracle growth",
     "oracle hard-files",
+    "oracle near-limits",
     "compiler-diff",
     "determinism",
     "own-files-check",
@@ -1904,10 +2276,11 @@ fn part_named(text: &str) -> Result<(usize, usize), String> {
 
 /// `cargo xtask full-check`.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let values = ["only", "part", "toolchain", "row", "seed", "beside"];
+    let values = ["on", "only", "part", "toolchain", "row", "seed", "beside"];
     let args = crate::util::Args::parse(args, &values)?;
     args.check(&[
         "landing",
+        "on",
         "release",
         "only",
         "row",
@@ -1947,21 +2320,49 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     let named = named(&args.flags)?;
+    let on = args.value("on");
+    if on.is_some() != (landing && named.is_empty()) {
+        return Err(format!(
+            "full-check: --landing goes by what the commits change: --on says which branch they land on, and goes with it alone\n{USAGE}"
+        ));
+    }
+    let of_these = |on| {
+        // (another list than the one that `land` asks for: of commits that aren't on the branch, or that are no part of the landing)
+        let git = |args: &[&str]| crate::git::out(&root, args);
+        if git(&["merge-base", "--is-ancestor", on, "HEAD"]).is_err() {
+            return Err(format!(
+                "full-check: the commit checked out doesn't stand on {on}"
+            ));
+        }
+        let there = |path: &str| root.join(path).exists();
+        changed(&root, on, "HEAD").map(|files| of_a_landing(files.lines(), there))
+    };
+    let landings = on.map(of_these).transpose()?;
     let asked_for = |when| match when {
         Merge => true,
         Cycle => !landing,
         Main => !landing && !release,
         Release => release,
     };
-    let rows: Vec<(Lane, &str, u64)> = match &named[..] {
-        [] => rows(asked_for).collect(),
-        named => named
+    let rows: Vec<(Lane, &str, u64)> = match (&landings, &named[..]) {
+        (Some(landings), _) => landings
+            .iter()
+            .map(|(l, row, secs)| (*l, row.as_str(), secs.div_ceil(60)))
+            .collect(),
+        (None, []) => rows(asked_for).collect(),
+        (None, named) => named
             .iter()
             .map(|(l, row, m, _)| (*l, row.as_str(), *m))
             .collect(),
     };
     let lines: Vec<&str> = rows.iter().map(|(_, row, _)| *row).collect();
     in_no_line(&only, &lines, without)?;
+    if let Some(landings) = landings.as_ref().filter(|_| args.has("list")) {
+        for (i, (secs, rows)) in planned(landings, MACHINES).iter().enumerate() {
+            println!("machine {}, {secs} s:\n  {}", i + 1, rows.join("\n  "));
+        }
+        return Ok(());
+    }
     let of = |lane: Lane| -> Vec<(&str, u64)> {
         let mut of = Vec::new();
         for (l, row, minutes) in &rows {
@@ -1969,8 +2370,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 of.push((*row, *minutes));
             }
         }
-        if let Some(part) = part {
-            of = dealt(of, part);
+        match (part, &landings) {
+            (Some((k, n)), Some(landings)) => {
+                let own = &planned(landings, n)[k - 1].1;
+                of.retain(|(row, _)| own.contains(row));
+            }
+            (Some(part), None) => of = dealt(of, part),
+            (None, _) => {}
         }
         of.retain(|(row, _)| only.is_empty() || only.iter().any(|o| row.contains(o)));
         of.retain(|(row, _)| !without || needs(row) == Needs::None);
@@ -2037,14 +2443,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let given = args.value("toolchain").map(Path::new);
     let fits = |dir: &Path| match landing {
-        true => crate::tcb::made_of(dir, &root, false),
+        // (what the commit's own compiler makes of Lean's library is the cycle's to see: it takes minutes to build)
+        true => crate::tcb::made_of(dir, &root, true),
         false => is_a_release_s(dir, &root),
     };
     let toolchain = match (without, landing) {
         (true, _) => Ok(root.join("target/slean-toolchain")),
         (false, landing) => {
             crate::tcb::bring_toolchain(&root, given, &fits).and_then(|()| match landing {
-                true => crate::tcb::toolchain(&root, false),
+                true => crate::tcb::toolchain(&root, true),
                 false => toolchain(&root),
             })
         }
@@ -2585,22 +2992,223 @@ mod tests {
         );
     }
 
-    /// spec 004 FR79: every landing waits for the same checks, none of which counts instructions: those of the sources, which need no build
-    /// of slean, and what one after another takes about ten minutes.
+    /// spec 004 FR79: what every landing asks counts no instructions, and none of it needs what a release's build alone has but one that says so.
     #[test]
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (34, 14), "{list:?}");
+        assert_eq!((list.len(), without), (32, 14), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
-        for row in [
-            "crate-tests",
-            "other-systems",
-            "lake-tests-check",
-            "oracle soundness-fuzz",
-        ] {
+        for row in ["lints", "lake-tests-check", "oracle soundness-fuzz"] {
             assert!(list.contains(&row), "{row}: {list:?}");
         }
+    }
+
+    /// spec 004 FR79: a landing's checks take less than five minutes by the clock on four machines, whatever it changes, by what each took: a row that
+    /// comes in has another one go out. (A row without its seconds counts as all five minutes.)
+    #[test]
+    fn a_landing_takes_less_than_five_minutes() {
+        let places = super::CAN_TURN_RED.iter().map(|p| p.within[0].to_string());
+        let mut of_a_kind: Vec<Vec<String>> = places.map(|file| vec![file + "x/y.lean"]).collect();
+        of_a_kind.push(vec!["ports/slean-lean/src/a.rs".into()]);
+        of_a_kind.push(of_a_kind.concat());
+        for files in of_a_kind {
+            let asked = super::of_a_landing(files.iter().map(String::as_str), |_| true);
+            assert!(!asked.is_empty(), "{files:?}");
+            let machines = super::planned(&asked, super::MACHINES);
+            assert_eq!(machines.len(), super::MACHINES);
+            let rows: usize = machines.iter().map(|(_, rows)| rows.len()).sum();
+            assert_eq!(rows, asked.len(), "each on one machine");
+            for (secs, rows) in machines {
+                assert!(secs < super::AT_MOST, "{files:?}: {secs} s of {rows:?}");
+            }
+        }
+        // each line of the seconds is of a check there is, and each check of a landing's has one
+        for (first, _) in super::SECONDS {
+            assert!(
+                !super::of_words(first).is_empty(),
+                "{first}: no row begins so"
+            );
+        }
+        for (_, row, _) in rows(|w| w == Merge) {
+            assert!(
+                super::seconds(row) < super::AT_MOST,
+                "{row}: how long does it take?"
+            );
+        }
+        assert_eq!(super::seconds("a check that is new"), super::AT_MOST);
+    }
+
+    /// spec 004 FR79: what a landing asks goes by the files that it changes: a file of a place asks for that place's checks, one of two places
+    /// for both's, documentation for none, and a file that's in no place for the whole list, whatever lies beside it; and the tests of each crate, and
+    /// each proof, that changes.
+    #[test]
+    fn a_landing_asks_what_its_files_can_turn_red() {
+        let of = |files: &[&str]| -> Vec<String> {
+            let asked = super::of_a_landing(files.iter().copied(), |path| !path.contains("gone"));
+            asked.into_iter().map(|(_, row, _)| row).collect()
+        };
+        let whole: Vec<String> = rows(|w| w == Merge).map(|(_, r, _)| r.into()).collect();
+        let (mul, proof) = ("engines/slean-base/src/mag/mul.rs", "proofs/TreeMaps.lean");
+        let numbers = of(&[
+            mul,
+            "proofs/big-numbers/Tie.lean",
+            "specs/010-runtime/spec.md",
+        ]);
+        assert_eq!(numbers.len(), 20, "{numbers:?}");
+        for row in [
+            "crate-tests slean-base slean-rt xtask",
+            "oracle kernel-fuzz --seed {seed} --cases 4000 --filter numbers:",
+            "proof-check --lean {stock}/bin/lean proofs/PowersModulo.lean proofs/big-numbers proofs/wide-ints",
+        ] {
+            assert!(numbers.contains(&row.to_string()), "{row}: {numbers:?}");
+        }
+        assert!(!numbers.contains(&"lake-tests-check".into()));
+        let own = [
+            "crate-tests slean-ir slean-kernel-lean slean-rt-core xtask",
+            "crate-tests slean-kernel slean-rt slean-term",
+        ];
+        let its = "proof-check --lean {stock}/bin/lean proofs/TreeMaps.lean";
+        assert_eq!(
+            of(&[proof]),
+            ["spec-check", "one-answer", own[0], own[1], its]
+        );
+        let checker = of(&["proofs/lcnf/Lcnf/Sim.lean"]);
+        assert!(checker.contains(&"oracle lcnf --slean {lean}".into()) && checker.len() == 8);
+        // Of two places: each one's, a part of the same row as one.
+        let both = of(&[mul, proof]);
+        assert!(
+            both.contains(&own[1].replace("crate-tests", "crate-tests slean-base")),
+            "{both:?}"
+        );
+        assert!(both.len() == 21, "{both:?}");
+        assert_eq!(
+            of(&["README.md", "specs/010-runtime/spec.md"]),
+            Vec::<String>::new()
+        );
+        // A file of no place: every landing's list, with the tests of its crate and xtask's.
+        for (beside, crates) in [
+            ("engines/slean-rt/src/nat.rs", "slean-base slean-rt xtask"),
+            (
+                "ports/slean-lake/tests/a.rs",
+                "slean-base slean-lake slean-rt xtask",
+            ),
+            ("Cargo.lock", "slean-base slean-rt xtask"),
+            ("new", "slean-base slean-rt xtask"),
+        ] {
+            let asked = of(&[mul, beside]);
+            assert!(
+                whole.iter().all(|row| asked.contains(row)),
+                "{beside}: {asked:?}"
+            );
+            assert!(
+                asked.contains(&format!("crate-tests {crates}")),
+                "{beside}: {asked:?}"
+            );
+        }
+        assert_eq!(of(&["ports/slean-lake/src/a.rs"]).len(), whole.len() + 1);
+        // What runs the checks asks for all of them: a mistake there would be red in somebody else's landing.
+        assert_eq!(of(&["xtask/src/lake_tests.rs"]).len(), whole.len() + 1);
+        // The program's own tests beside those of the crates that it's made of; a crate or a proof that's gone, or that isn't the
+        // workspace's, by the others alone.
+        let crates = |files: &[&str]| {
+            let asked = of(files);
+            let tests = asked.iter().find_map(|r| r.strip_prefix("crate-tests "));
+            tests.unwrap_or_default().to_string()
+        };
+        assert_eq!(
+            crates(&["engines/slean-ir/src/a.rs"]),
+            "slean-cli slean-ir xtask"
+        );
+        assert_eq!(
+            crates(&["ports/gone/src/a.rs", "ports/slean-lake/Cargo.toml"]),
+            "slean-lake xtask"
+        );
+        let its = "slean-cli slean-ir xtask";
+        assert_eq!(crates(&["crates/regalloc2/src/lib.rs"]), its);
+        let gone = of(&[
+            "proofs/gone/A.lean",
+            "proofs/Gone.lean",
+            "proofs/TreeMaps.lean",
+        ]);
+        let proofs: Vec<&String> = gone
+            .iter()
+            .filter(|r| r.starts_with("proof-check --lean"))
+            .collect();
+        assert_eq!(
+            proofs,
+            ["proof-check --lean {stock}/bin/lean proofs/Gone.lean proofs/TreeMaps.lean"]
+        );
+        // Every word in the table of places is a row's, and each row that a place asks reads as one.
+        for place in super::CAN_TURN_RED {
+            assert!(!place.within.is_empty());
+            for asks in place.asks {
+                match asks {
+                    super::Asks::Rows(first) => {
+                        for f in *first {
+                            assert!(!super::of_words(f).is_empty(), "{f}: no row begins so");
+                        }
+                    }
+                    super::Asks::Part(row, of) => {
+                        assert!(!of.is_empty(), "{row}");
+                        let listed = |l: &str| super::begins(l, row) || super::begins(row, l);
+                        let whole = rows(|_| true).any(|(_, l, _)| listed(l) || row.starts_with(l));
+                        assert!(whole, "{row}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// spec 004 FR79: a crate whose tests read a proof, or build one, is asked where proofs change.
+    #[test]
+    fn whoever_reads_a_proof_is_asked_when_it_changes() {
+        let root = crate::util::repo_root();
+        let super::Asks::Part(_, asked) = super::READ_PROOFS else {
+            panic!("a part of `crate-tests`");
+        };
+        let mut read = BTreeSet::from(["xtask"]);
+        let files = crate::git::out(&root, &["ls-files", "engines", "ports", "crates"]).unwrap();
+        for file in files.lines().filter(|f| f.ends_with(".rs")) {
+            let text = std::fs::read_to_string(root.join(file)).unwrap_or_default();
+            let code = text.lines().filter(|l| !l.trim_start().starts_with("//"));
+            let reads = |l: &str| l.contains("slean_test_env::tied(") || l.contains("\"proofs/");
+            if code.into_iter().any(reads) && !file.starts_with("engines/slean-test-env/") {
+                read.insert(file.split('/').nth(1).unwrap());
+            }
+        }
+        assert!(read.len() > 5, "{read:?}");
+        let left_out: Vec<_> = read.iter().filter(|c| !asked.contains(c)).collect();
+        assert!(left_out.is_empty(), "{left_out:?}");
+    }
+
+    /// spec 004 FR79: a landing whose files lie in one place waits for that place's checks and no more, and a row that was right whole is right
+    /// in part.
+    #[test]
+    fn a_landing_of_one_kind_of_files_waits_for_its_checks_alone() {
+        let r = crate::commits::tests::Repo::new("place");
+        let w = r.dir();
+        r.commit(".gitignore", "target\n", "what isn't a commit's");
+        let base = head(&w);
+        r.commit("corpus/a.json", "{}\n", "a project more");
+        let commit = head(&w);
+        let write = |rows: &[&str]| {
+            let of: Vec<(&str, bool)> = rows.iter().map(|r| (*r, true)).collect();
+            write_record(&w, &format!("{commit}.landing.json"), &commit, true, &of);
+        };
+        std::fs::create_dir_all(dir(&w)).unwrap();
+        write(&["spec-check"]);
+        let e = right(&w, &base, &commit).unwrap_err();
+        assert!(
+            e.contains("1 place(s)") && e.contains("crate-tests xtask"),
+            "{e}"
+        );
+        write(&["spec-check", "crate-tests xtask"]);
+        assert_eq!(right(&w, &base, &commit), Ok(()));
+        write(&["spec-check", "crate-tests"]);
+        assert_eq!(right(&w, &base, &commit), Ok(()));
+        r.commit("a.rs", "a\n", "a file of no place");
+        assert!(right(&w, &base, &head(&w)).is_err());
     }
 
     /// spec 004 FR79: a commit may land once each check of a landing's was right on it, on any machine whose record lies here: not with one
@@ -2610,6 +3218,7 @@ mod tests {
         let r = crate::commits::tests::Repo::new("right");
         let w = r.dir();
         r.commit(".gitignore", "target\n", "what isn't a commit's");
+        r.commit("ports/slean-lake/Cargo.toml", "[package]\n", "a crate");
         let base = r.at("main");
         r.commit("ports/slean-lake/src/a.rs", "a\n", "a change");
         let commit = crate::commits::tests::git(&w, &["rev-parse", "HEAD"]);
@@ -2635,7 +3244,8 @@ mod tests {
         };
         let e = right(&w, &base, &commit).unwrap_err();
         assert!(e.contains("it did not run"), "{e}");
-        let rows: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
+        let rows = super::of_a_landing(["ports/slean-lake/src/a.rs"].into_iter(), |_| true);
+        let rows: Vec<&str> = rows.iter().map(|(_, row, _)| row.as_str()).collect();
         let (some, last) = rows.split_at(rows.len() - 1);
         write(&format!("{commit}.landing.json"), &commit, some, true);
         write(&format!("{commit}.b.json"), &commit, last, false);
@@ -2648,6 +3258,40 @@ mod tests {
         assert_eq!(right(&w, &commit, &commit), Ok(()), "it changes nothing");
         r.commit("notes.md", "a word\n", "a word");
         assert_eq!(right(&w, &commit, &head(&w)), Ok(()), "but documentation");
+        // Each crate and each proof by a run that names it, whatever others it names: another landing in between makes other lists of them. A
+        // proof by stock Lean's yes: slean's own, which the full check asks, is no such one.
+        let from = head(&w);
+        r.commit("proofs/B.lean", "b\n", "a proof");
+        r.commit("proofs/A.lean", "a\n", "and another one");
+        let two = head(&w);
+        let whole = ["spec-check", "one-answer", "crate-tests", "proof-check"];
+        write(&format!("{two}.json"), &two, &whole, true);
+        let e = right(&w, &from, &two).unwrap_err();
+        assert!(
+            e.contains("1 place(s)") && e.contains("proofs/A.lean proofs/B.lean"),
+            "{e}"
+        );
+        let of = |proof: &str| format!("proof-check --lean {{stock}}/bin/lean {proof}");
+        write(
+            &format!("{two}.a.json"),
+            &two,
+            &[&of("proofs/A.lean")],
+            true,
+        );
+        write(
+            &format!("{two}.b.json"),
+            &two,
+            &[&of("proofs/B.lean")],
+            false,
+        );
+        assert!(right(&w, &from, &two).is_err(), "one of them");
+        write(
+            &format!("{two}.b.json"),
+            &two,
+            &[&of("proofs/B.lean proofs/C.lean")],
+            true,
+        );
+        assert_eq!(right(&w, &from, &two), Ok(()));
         r.commit("NOTICE", "a word\n", "a file that's none");
         assert!(right(&w, &commit, &head(&w)).is_err());
     }
@@ -3096,6 +3740,30 @@ mod tests {
         assert!(holds());
         on(&above, false, random, true, Some(8));
         assert_eq!(releasable(&w, &release).unwrap().len(), 1);
+    }
+
+    /// spec 004 FR93: what random numbers found and somebody has answered by hand is no longer in a release's way.
+    #[test]
+    fn a_case_answered_by_hand_holds_no_release() {
+        let Some((seed, case)) = reds::one_by_hand() else {
+            return;
+        };
+        let of = |cases: &[&str]| Found {
+            right: false,
+            said: "1 differs".into(),
+            secs: 1,
+            gib: 0.5,
+            beside: None,
+            seed: Some(seed),
+            cases: Some(slean_oracle::asked::Cases {
+                asked: "a".into(),
+                wrong: cases.iter().map(|c| c.to_string()).collect(),
+                left_out: Default::default(),
+            }),
+        };
+        let stands = |cases: &[&str]| unanswered(&[("a row".into(), of(cases))]).count();
+        assert_eq!(stands(&[case]), 0);
+        assert_eq!(stands(&[case, "another.lean 1"]), 1);
     }
 
     /// spec 035 FR34, spec 036 FR15: a release that has another's answers takes what was found of that one's commit, where nothing but its values

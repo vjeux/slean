@@ -328,7 +328,7 @@ pub fn library_search_symm(
 
 /// `mkLibrarySearchLemma lem mod`.
 pub fn mk_library_search_lemma(m: &mut MetaM<'_>, lem: &Name, md: DeclMod) -> MetaResult<Expr> {
-    let lem = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, lem.clone())?;
+    let lem = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &lem)?;
     let iff = match md {
         DeclMod::None => return Ok(lem),
         DeclMod::Mp => NAME_IFF_MP.get().clone(),

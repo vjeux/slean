@@ -139,7 +139,7 @@ pub fn get_norm_theorems(
         UNFOLD_NE.get(),
     ] {
         if crate::env::environment::contains(env.clone(), n.clone(), false) {
-            thms = crate::simp::simp_theorems::exports::add_decl_to_unfold(m, thms, n.clone())?;
+            thms = crate::simp::simp_theorems::add_decl_to_unfold(m, thms, &n)?;
         }
     }
     Ok(thms)
@@ -193,8 +193,8 @@ fn build_simprocs(
     };
     let g = |n: &str| nm(&["Lean", "Meta", "Grind", n]);
     let core = m.inner_mut();
-    let s = crate::simp::simproc::exports::simprocs_erase(s, nm(&["List", "reduceReplicate"]));
-    let s = crate::simp::simproc::exports::simprocs_erase(s, nm(&["reduceCtorEq"]));
+    let s = crate::simp::simproc::simprocs_erase(s, &nm(&["List", "reduceReplicate"]));
+    let s = crate::simp::simproc::simprocs_erase(s, &nm(&["reduceCtorEq"]));
     let s = crate::simp::simproc::simprocs_add(core, s, g("reduceCtorEqCheap"), true)?;
     let s = crate::grind::match_discr_only::add_simp_match_discrs_only(core, s)?;
     let s = crate::grind::util::add_pre_match_cond_simproc(core, s)?;

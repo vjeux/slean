@@ -141,7 +141,7 @@ fn text_msg(s: LString) -> lean_types::lean::message::MessageData {
     let fmt = lean_types::init::data::format::basic::Format::from_obj(
         Obj::new_ctor(3, [s.into_obj()], 0).finish(),
     );
-    slean_lean::data::vocab::message::message_of_format(fmt)
+    slean_lean::data::vocab::message::of_format(fmt)
 }
 
 /// `_private.Lake.DSL.VerLit.0.Lake.DSL.evalDecodeVersion stx expectedType`: the version

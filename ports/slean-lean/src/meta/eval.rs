@@ -158,7 +158,7 @@ pub fn eval_expr(
         value,
         &move |m, ty| {
             if !m.is_def_eq(ty.clone(), et.clone())? {
-                let detail = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+                let detail = crate::meta::check::mk_has_type_but_is_expected_msg(
                     m,
                     ty.clone(),
                     et.clone(),

@@ -217,7 +217,10 @@ fn simple_descr(
 }
 
 /// `fun es => es.toArray`, the extensions' `toArrayFn`.
-fn list_to_array(es: Obj) -> Obj {
+#[lean_obj::lean_export(
+    "_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2"
+)]
+pub fn list_to_array(es: Obj) -> Obj {
     use lean_types::ListApi as _;
     LArray::from_iter(lean_types::List::<Obj>::from_obj(es).iter().cloned()).into_obj()
 }
@@ -263,14 +266,6 @@ pub fn init_fn_indirect_mod_use_ext() -> Result<Obj, IoError> {
             None,
         ),
     )
-}
-
-/// `indirectModUseExt`'s `toArrayFn`.
-#[lean_obj::lean_export(
-    "_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2"
-)]
-pub fn indirect_mod_use_ext_to_array(es: Obj) -> Obj {
-    list_to_array(es)
 }
 
 /// `indirectModUseExt`'s `addEntryFn s _ := s`.
@@ -922,7 +917,7 @@ pub fn univ_out_params_add(
         |x: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(x));
     let env = m.env();
     let decl = Name::from_obj(decl);
-    if !crate::env::class::is_class(env.clone(), &decl) {
+    if !crate::env::class::is_class(&env, &decl) {
         let msg = MessageData::compose(
             MessageData::compose(
                 s("invalid `univ_out_params`, `"),

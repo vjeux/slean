@@ -68,6 +68,7 @@ fn names_bang(xss: &[LArray<Name>], i: usize) -> LArray<Name> {
 }
 
 /// `originalVarNames preDef`: the names of the outermost lambdas of the value.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.originalVarNames", lends = [0], boxed)]
 pub fn original_var_names(m: &mut MetaM<'_>, pre_def: &PreDefinition) -> Res<LArray<Name>> {
     lambda_telescope(m, pre_def.value().clone(), |m, xs, _| {
         let mut ns = Vec::with_capacity(xs.len());
@@ -100,7 +101,7 @@ pub fn may_omit_size_of(m: &mut MetaM<'_>, is_mutual: bool, args: &[Expr], x: &E
         if crate::data::vocab::expr2::has_any_fvar(t.clone(), p.into_obj()) {
             return Ok(false);
         }
-        let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
+        let u = crate::meta::infer_type::get_level(m, &t)?;
         let wfi = crate::meta::synth_instance::synth_instance(
             m,
             Expr::app(cst(WF_REL.get(), vec![u.clone()]), t.clone()),
@@ -229,6 +230,7 @@ fn is_nat_cmp_go(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
 }
 
 /// `GuessLexRel.toNatRel r`: the relation on `Nat` that `r` stands for.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel", boxed, repr(x0 = u8))]
 pub fn to_nat_rel(r: GuessLexRel) -> Expr {
     let nat = || cst(NAT.get(), vec![]);
     match r as u8 {
@@ -340,12 +342,6 @@ pub fn to_termination_measures(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `originalVarNames preDef`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.originalVarNames", boxed)]
-pub fn entry_original_var_names(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Res<LArray<Name>> {
-    original_var_names(m, &pre_def)
-}
-
 /// `mayOmitSizeOf is_mutual args x`.
 #[lean_obj::lean_export("Lean.Elab.WF.GuessLex.mayOmitSizeOf", boxed)]
 pub fn entry_may_omit_size_of(
@@ -385,12 +381,6 @@ pub fn entry_is_nat_cmp(
     ))
 }
 
-/// `GuessLexRel.toNatRel r`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.GuessLexRel.toNatRel", boxed, repr(x0 = u8))]
-pub fn entry_to_nat_rel(r: GuessLexRel) -> Expr {
-    to_nat_rel(r)
-}
-
 /// `mkProdElem xs`.
 #[lean_obj::lean_export("Lean.Elab.WF.GuessLex.mkProdElem", boxed)]
 pub fn entry_mk_prod_elem(m: &mut MetaM<'_>, xs: LArray<Expr>) -> Res<Expr> {
@@ -416,6 +406,7 @@ pub fn entry_to_termination_measures(
 }
 
 /// `SavedLocalContext.create`: the local context, local instances and `MetaM` state.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.SavedLocalContext.create", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn saved_local_context_create(
     m: &mut MetaM<'_>,
 ) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext> {
@@ -424,11 +415,12 @@ pub fn saved_local_context_create(
     };
     let lctx = m.lctx().clone();
     let insts = m.local_instances().clone();
-    let st = crate::meta::basic_state::exports::save_state(m)?;
+    let st = crate::meta::basic_state::save_state(m)?;
     Ok(SavedLocalContext::mk(lctx, insts, st))
 }
 
 /// `RecCallWithContext.create ref caller params callee args`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallWithContext.create", boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn rec_call_with_context_create(
     m: &mut MetaM<'_>,
     r: lean_types::init::prelude::Syntax,
@@ -448,6 +440,7 @@ pub fn rec_call_with_context_create(
 
 /// `filterSubsumed rcs`: the recursive calls without the duplicates whose context is no more
 /// specific than another's (`Array.filterPairsM`).
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.filterSubsumed", boxed)]
 pub fn filter_subsumed(
     rcs: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>,
 ) -> LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
@@ -478,13 +471,9 @@ pub fn filter_subsumed(
             {
                 let lci = ri.ctxt().saved_local_context();
                 let lcj = rj.ctxt().saved_local_context();
-                if crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
-                    lci, lcj, &empty,
-                ) {
+                if crate::data::vocab::local_context::is_sub_prefix_of(lci, lcj, &empty) {
                     keep_j = false;
-                } else if crate::data::vocab::local_context::odb_entries::is_sub_prefix_of(
-                    lcj, lci, &empty,
-                ) {
+                } else if crate::data::vocab::local_context::is_sub_prefix_of(lcj, lci, &empty) {
                     keep_i = false;
                 }
             }
@@ -503,35 +492,6 @@ pub fn filter_subsumed(
             .map(|(x, _)| x)
             .collect(),
     )
-}
-
-/// `SavedLocalContext.create`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.SavedLocalContext.create", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
-pub fn entry_saved_local_context_create(
-    m: &mut MetaM<'_>,
-) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContext> {
-    saved_local_context_create(m)
-}
-
-/// `RecCallWithContext.create ref caller params callee args`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallWithContext.create", boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_rec_call_with_context_create(
-    m: &mut MetaM<'_>,
-    r: lean_types::init::prelude::Syntax,
-    caller: Nat,
-    params: LArray<Expr>,
-    callee: Nat,
-    args: LArray<Expr>,
-) -> Res<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
-    rec_call_with_context_create(m, r, caller, params, callee, args)
-}
-
-/// `filterSubsumed rcs`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.filterSubsumed", boxed)]
-pub fn entry_filter_subsumed(
-    rcs: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>,
-) -> LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext> {
-    filter_subsumed(rcs)
 }
 
 /// `formatTable xss`: the rows aligned in columns, the first left-aligned, the others
@@ -941,6 +901,7 @@ pub fn pretty_entry(
 }
 
 /// `RecCallCache.eval rc callerMeasureIdx calleeMeasureIdx`: `evalRecCall`, memoized.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallCache.eval", lends = [0], boxed, ret_repr = u8)]
 pub fn rec_call_cache_eval(
     m: &mut MetaM<'_>,
     rc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
@@ -953,7 +914,7 @@ pub fn rec_call_cache_eval(
         return Ok(r);
     }
     drop(rows);
-    let res = crate::sym::elab::pre_definition::wf::guess_lex::entry_eval_rec_call(
+    let res = eval_rec_call(
         m,
         rc.caller_name().clone(),
         rc.decr_tactic_q().clone(),
@@ -979,6 +940,7 @@ pub fn rec_call_cache_eval(
 }
 
 /// `inspectCall rc m`: the relation of the call at the mutual measure `m`.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.inspectCall", lends = [0, 1], boxed, ret_repr = u8)]
 pub fn inspect_call(
     m: &mut MetaM<'_>,
     rc: &lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
@@ -1024,27 +986,6 @@ pub fn entry_pretty_entry(
     j: &Nat,
 ) -> Res<lean_obj::LString> {
     Ok(lean_obj::LString::new(&pretty_entry(rcc, i, j)))
-}
-
-/// `RecCallCache.eval rc callerMeasureIdx calleeMeasureIdx`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallCache.eval", boxed, ret_repr = u8)]
-pub fn entry_rec_call_cache_eval(
-    m: &mut MetaM<'_>,
-    rc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
-    i: &Nat,
-    j: &Nat,
-) -> Res<GuessLexRel> {
-    rec_call_cache_eval(m, &rc, i, j)
-}
-
-/// `inspectCall rc m`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.inspectCall", boxed, ret_repr = u8)]
-pub fn entry_inspect_call(
-    m: &mut MetaM<'_>,
-    rc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache,
-    measure: MutualMeasure,
-) -> Res<GuessLexRel> {
-    inspect_call(m, &rc, &measure)
 }
 
 /// `measure.toString`: the measure's body, pretty-printed.
@@ -1174,6 +1115,7 @@ fn get_or_default<T: Value + Clone>(xs: &LArray<T>, i: &Nat, default: impl FnOnc
 
 /// `RecCallCache.mk funNames decrTactics measuress rcc`: the call's memo table, all entries
 /// unknown.
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallCache.mk", world, boxed)]
 pub fn rec_call_cache_mk(
     fun_names: &LArray<Name>,
     decr_tactics: &LArray<
@@ -1203,19 +1145,6 @@ pub fn rec_call_cache_mk(
         rcc,
         cache,
     )
-}
-
-/// `RecCallCache.mk funNames decrTactics measuress rcc`.
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.RecCallCache.mk", world, boxed)]
-pub fn entry_rec_call_cache_mk(
-    fun_names: &LArray<Name>,
-    decr_tactics: &LArray<
-        lean_types::Option<lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy>,
-    >,
-    measuress: &LArray<LArray<BasicMeasure>>,
-    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
-) -> lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallCache {
-    rec_call_cache_mk(fun_names, decr_tactics, measuress, rcc)
 }
 
 // ------------------------------------------------------------------ names and relations
@@ -1335,16 +1264,16 @@ fn saved_local_context_run_with<T>(
     k: impl FnOnce(&mut MetaM<'_>) -> Res<T>,
 ) -> Res<T> {
     use lean_types::lean::elab::pre_definition::wf::guess_lex::SavedLocalContextApi;
-    let s = crate::meta::basic_state::exports::save_state(m)?;
+    let s = crate::meta::basic_state::save_state(m)?;
     let r = m.with_local_context(
         slc.saved_local_context().clone(),
         slc.saved_local_instances().clone(),
         |m| -> Res<T> {
-            crate::meta::basic_state::exports::saved_state_restore(m, slc.saved_state().clone())?;
+            crate::meta::basic_state::saved_state_restore(m, &slc.saved_state())?;
             k(m)
         },
     );
-    crate::meta::basic_state::exports::saved_state_restore(m, s)?;
+    crate::meta::basic_state::saved_state_restore(m, &s)?;
     r
 }
 
@@ -1385,7 +1314,7 @@ pub fn report_termination_measures(
         let stx = |m: &mut MetaM<'_>| -> Res<lean_types::init::prelude::TSyntax> {
             let arity = lambda_telescope(m, pre_def.value().clone(), |_, xs, _| Ok(xs.len()))?;
             ::lean_obj::retype_result(
-                crate::sym::elab::pre_definition::termination_measure::entry_delab(
+                crate::sym::elab::pre_definition::termination_measure::delab(
                     m,
                     &Nat::from_u64(arity as u64),
                     pre_def.termination().extra_params().clone(),
@@ -1849,7 +1778,7 @@ pub fn collect_rec_calls(
 ) -> Res<LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext>> {
     use crate::core::rt::message::{indent_expr, of_expr, of_str};
     use crate::sym::elab::pre_definition::util::c;
-    let s = crate::meta::basic_state::exports::save_state(m)?;
+    let s = crate::meta::basic_state::save_state(m)?;
     let r = (|| -> Res<LArray<_>> {
         crate::elab::pre_definition::basic::add_as_axiom(m, unary_pre_def.clone())?;
         let num_fixed = fixed_param_perms.num_fixed().to_u64().unwrap_or(u64::MAX) as usize;
@@ -1960,7 +1889,7 @@ pub fn collect_rec_calls(
             },
         )
     })();
-    crate::meta::basic_state::exports::saved_state_restore(m, s)?;
+    crate::meta::basic_state::saved_state_restore(m, &s)?;
     r
 }
 
@@ -2116,7 +2045,7 @@ pub fn guess_lex(
                 c(
                     c(
                         of_text("Could not find a decreasing measure.\n"),
-                        crate::data::vocab::message::message_of_format(explanation),
+                        crate::data::vocab::message::of_format(explanation),
                     ),
                     of_text("\n"),
                 ),
@@ -2195,6 +2124,7 @@ fn eval_rec_call_tactic(
 /// (by the termination tactic) proven between the callee's measure on the call's arguments and
 /// the caller's on its parameters, else `?`.
 #[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.evalRecCall", boxed, ret_repr = u8)]
 pub fn eval_rec_call(
     m: &mut MetaM<'_>,
     caller_name: Name,
@@ -2239,7 +2169,7 @@ pub fn eval_rec_call(
             );
             crate::core::rt::trace::trace(m, ELAB_DEFINITION_WF_TRACE.get(), || {
                 let nat = |n: &Nat| {
-                    crate::data::vocab::message::message_of_format(
+                    crate::data::vocab::message::of_format(
                         lean_types::init::data::format::basic::Format::text(
                             lean_obj::LString::new(&n.to_string()),
                         ),
@@ -2284,7 +2214,7 @@ pub fn eval_rec_call(
                         crate::sym::elab::pre_definition::util::c(
                             crate::sym::elab::pre_definition::util::c(
                                 of_str("Goal for "),
-                                crate::data::vocab::message::message_of_format(
+                                crate::data::vocab::message::of_format(
                                     lean_types::init::data::format::basic::Format::text(
                                         lean_obj::LString::new(rel_string(rel)),
                                     ),
@@ -2296,9 +2226,9 @@ pub fn eval_rec_call(
                     )
                 })?;
             }
-            crate::meta::check::exports::check(
+            crate::meta::check::check(
                 m,
-                goal_expr.clone(),
+                &goal_expr,
                 lean_types::init::meta_types::TransparencyMode::from_repr(0),
             )?;
             let mvar = crate::meta::meta_basic::mk_fresh_expr_mvar(
@@ -2316,7 +2246,7 @@ pub fn eval_rec_call(
             )?;
             let attempt = (|| -> Res<()> {
                 if rel == GuessLexRel::Eq {
-                    crate::meta::meta_tactic::refl::exports::refl(m, mvar_id.clone(), true)?;
+                    crate::meta::meta_tactic::refl::refl(m, &mvar_id, true)?;
                 } else {
                     let caller_name = caller_name.clone();
                     let d = decr_tactic_q.clone();
@@ -2381,7 +2311,7 @@ pub fn eval_rec_call(
                                     crate::sym::elab::pre_definition::util::c(
                                         crate::sym::elab::pre_definition::util::c(
                                             of_str("Did not find "),
-                                            crate::data::vocab::message::message_of_format(
+                                            crate::data::vocab::message::of_format(
                                                 lean_types::init::data::format::basic::Format::text(
                                                     lean_obj::LString::new(rel_string(rel)),
                                                 ),
@@ -2406,33 +2336,6 @@ pub fn eval_rec_call(
         }
         Ok(GuessLexRel::NoIdea)
     })
-}
-
-/// `evalRecCall`'s entry.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Elab.WF.GuessLex.evalRecCall", boxed, ret_repr = u8)]
-pub fn entry_eval_rec_call(
-    m: &mut MetaM<'_>,
-    caller_name: Name,
-    decr_tactic_q: lean_types::Option<
-        lean_types::lean::elab::pre_definition::termination_hint::DecreasingBy,
-    >,
-    caller_measures: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
-    callee_measures: &LArray<lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure>,
-    rcc: lean_types::lean::elab::pre_definition::wf::guess_lex::RecCallWithContext,
-    caller_measure_idx: &Nat,
-    callee_measure_idx: &Nat,
-) -> Res<GuessLexRel> {
-    eval_rec_call(
-        m,
-        caller_name,
-        decr_tactic_q,
-        caller_measures,
-        callee_measures,
-        rcc,
-        caller_measure_idx,
-        callee_measure_idx,
-    )
 }
 
 /// `measureHeader measure` (`StateT (Nat × String) MetaM`)'s entry.

@@ -60,7 +60,7 @@ pub fn pretty_extra(
                 Some(n) => n,
                 None => get_input_width(&m.options()),
             };
-            let f = crate::pp::pretty_printer::entries2::pp_category(m, kind, stx)?;
+            let f = crate::pp::pretty_printer::pp_category(m, kind, stx)?;
             Ok(slean_init::core_data::init::data::format::basic::pretty(
                 f, &w, indent, column,
             ))

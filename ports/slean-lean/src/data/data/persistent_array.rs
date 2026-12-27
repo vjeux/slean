@@ -30,11 +30,15 @@ fn nat(n: usize) -> Nat {
     Nat::from_u64(n as u64)
 }
 
-fn shl(i: usize, s: usize) -> usize {
+/// `mul2Shift i shift`.
+#[lean_obj::lean_export("Lean.PersistentArray.mul2Shift", boxed)]
+pub fn shl(i: usize, s: usize) -> usize {
     i.wrapping_shl((s % usize::BITS as usize) as u32)
 }
 
-fn shr(i: usize, s: usize) -> usize {
+/// `div2Shift i shift`.
+#[lean_obj::lean_export("Lean.PersistentArray.div2Shift", boxed)]
+pub fn shr(i: usize, s: usize) -> usize {
     i.wrapping_shr((s % usize::BITS as usize) as u32)
 }
 
@@ -166,16 +170,6 @@ pub fn branching() -> usize {
 #[lean_obj::lean_export("Lean.PersistentArray.tooBig", module = "Lean.Data.PersistentArray")]
 pub fn too_big() -> Nat {
     Nat::from_u64(1u64 << 61)
-}
-/// `mul2Shift i shift`.
-#[lean_obj::lean_export("Lean.PersistentArray.mul2Shift", boxed)]
-pub fn mul2_shift(i: usize, shift: usize) -> usize {
-    shl(i, shift)
-}
-/// `div2Shift i shift`.
-#[lean_obj::lean_export("Lean.PersistentArray.div2Shift", boxed)]
-pub fn div2_shift(i: usize, shift: usize) -> usize {
-    shr(i, shift)
 }
 /// `mod2Shift i shift`.
 #[lean_obj::lean_export("Lean.PersistentArray.mod2Shift", boxed)]

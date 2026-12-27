@@ -43,7 +43,11 @@ fn is_nat_add_succ_q(e: &Expr) -> Option<(Expr, Nat)> {
 }
 
 /// `isNatZero e` (private).
-fn is_nat_zero(e: &Expr) -> bool {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero",
+    boxed
+)]
+pub fn is_nat_zero(e: &Expr) -> bool {
     get_nat_value(e).is_some_and(|n| n.is_zero())
 }
 
@@ -120,6 +124,10 @@ names! {
 }
 
 /// `isRelation e` (private): `=`, `≤`, `<` or `∣`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation",
+    boxed
+)]
 pub fn is_relation(e: &Expr) -> bool {
     let (f, args) = spine(e);
     app_of(&f, &args, EQ.get(), 3).is_some()
@@ -263,15 +271,6 @@ pub fn entry_simp_nat_sub(d: &mut SimpM<'_>, distrib: bool, e: Expr) -> Res<SRes
     simp_nat_sub(d, e, distrib)
 }
 
-/// `isRelation e` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation",
-    boxed
-)]
-pub fn entry_is_relation(e: &Expr) -> bool {
-    is_relation(e)
-}
-
 /// `cacheNormal e cd` (private).
 #[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.cacheNormal", boxed, red_arg(x0, x1, x4 borrowed, void), red_arg_boxed)]
 pub fn entry_cache_normal(d: &mut SimpM<'_>, e: Expr, cd: bool) -> Res<()> {
@@ -304,13 +303,4 @@ pub fn entry_is_nat_add_succ_q(e: &Expr) -> lean_types::Option<lean_types::Prod<
         Some((a, k)) => lean_types::Option::some(lean_types::Prod::new(a, k)),
         None => lean_types::Option::none(),
     }
-}
-
-/// `isNatZero e` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero",
-    boxed
-)]
-pub fn entry_is_nat_zero(e: &Expr) -> bool {
-    is_nat_zero(e)
 }

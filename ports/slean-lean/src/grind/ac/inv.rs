@@ -5,19 +5,16 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::grind::ac::seq::{compare, contains, is_sorted, no_adjacent_duplicates};
-use crate::grind::ac::util::{get_prime, get_struct, has_neutral, is_commutative, is_idempotent};
+use super::util::{get_prime, get_struct, has_neutral, is_commutative, is_idempotent, read};
 use crate::grind::handles::{Res, panic_goal};
 use lean_obj::{Nat, Value};
-use lean_types::init::grind::ac::{Seq, SeqView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::ac::types::{
-    DiseqCnstr, DiseqCnstrApi, EqCnstr, EqCnstrApi, StateApi, StructApi,
-};
+use lean_types::lean::meta::tactic::grind::ac::types::{StateApi, StructApi};
 use lean_types::monad::{ACM, GoalM};
-use lean_types::prelude::*;
+use slean_base::ac::Seq;
+use slean_base::sync::Arc;
 use slean_rt::containers::PersistentArrayExt;
 use std::cmp::Ordering;
 
@@ -32,7 +29,7 @@ fn check(m: &mut ACM<'_>, cond: bool, decl: &str, line: u32, col: u32, text: &st
 }
 
 /// `checkVars`: the variable map and the variable array agree.
-pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
+fn check_vars(m: &mut ACM<'_>) -> Res<()> {
     const D: &str = "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkVars";
     let s = get_struct(m)?;
     let vars = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
@@ -74,91 +71,57 @@ pub fn check_vars(m: &mut ACM<'_>) -> Res<()> {
 
 /// `checkSeq s simplified`: sorted when commutative; when simplified, no neutral element unless
 /// alone and no adjacent duplicates when idempotent.
-pub fn check_seq(m: &mut ACM<'_>, s: &Seq, simplified: bool) -> Res<()> {
+fn check_seq(m: &mut ACM<'_>, s: &Seq, simplified: bool) -> Res<()> {
     const D: &str = "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkSeq";
     if is_commutative(m)? {
-        check(m, is_sorted(s), D, 31, 4, "s.isSorted\n  ")?;
+        check(m, s.is_sorted(), D, 31, 4, "s.isSorted\n  ")?;
     }
     if simplified {
         if has_neutral(m)? {
-            let zero = Nat::small(0);
-            let only_zero = matches!(s.view(), SeqView::Var { x } if *x == zero);
-            check(
-                m,
-                !contains(s, &zero) || only_zero,
-                D,
-                34,
-                6,
-                "!s.contains 0 || s == .var 0\n    ",
-            )?;
+            let ok = !s.has_neutral() || s.is_var();
+            check(m, ok, D, 34, 6, "!s.contains 0 || s == .var 0\n    ")?;
         }
         if is_idempotent(m)? {
-            check(
-                m,
-                no_adjacent_duplicates(s),
-                D,
-                36,
-                6,
-                "s.noAdjacentDuplicates\n\n",
-            )?;
+            let ok = s.no_adjacent_duplicates();
+            check(m, ok, D, 36, 6, "s.noAdjacentDuplicates\n\n")?;
         }
     }
     Ok(())
 }
 
 /// `checkLhsRhs lhs rhs simplified`.
-pub fn check_lhs_rhs(m: &mut ACM<'_>, lhs: &Seq, rhs: &Seq, simplified: bool) -> Res<()> {
+fn check_lhs_rhs(m: &mut ACM<'_>, lhs: &Seq, rhs: &Seq, simplified: bool) -> Res<()> {
     check_seq(m, lhs, simplified)?;
     check_seq(m, rhs, simplified)
 }
 
 /// `checkBasis`: each basis equation is oriented (`lhs > rhs`) and simplified.
-pub fn check_basis(m: &mut ACM<'_>) -> Res<()> {
-    let basis: Vec<EqCnstr> = get_struct(m)?.basis().iter().cloned().collect();
-    for c in basis {
-        check(
-            m,
-            compare(c.lhs(), c.rhs()) == Ordering::Greater,
-            "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkBasis",
-            43,
-            4,
-            "compare c.lhs c.rhs == .gt\n    ",
-        )?;
-        check_lhs_rhs(m, c.lhs(), c.rhs(), true)?;
+fn check_basis(m: &mut ACM<'_>) -> Res<()> {
+    const D: &str = "_private.Lean.Meta.Tactic.Grind.AC.Inv.0.Lean.Meta.Grind.AC.checkBasis";
+    for c in read(m, |s| Arc::clone(s.basis()))?.iter() {
+        let ok = c.lhs.compare(&c.rhs) == Ordering::Greater;
+        check(m, ok, D, 43, 4, "compare c.lhs c.rhs == .gt\n    ")?;
+        check_lhs_rhs(m, &c.lhs, &c.rhs, true)?;
     }
     Ok(())
 }
 
 /// `checkQueue`: the queued equations (in the queue's order) are well formed.
-pub fn check_queue(m: &mut ACM<'_>) -> Res<()> {
-    let s = get_struct(m)?;
-    let q: Vec<EqCnstr> =
-        slean_rt::containers::tree_map::raw::foldl(s.queue().obj(), Vec::new(), |mut v, k, _| {
-            v.push(EqCnstr::cast_ref(k).clone());
-            v
-        });
-    for c in q {
-        check_lhs_rhs(m, c.lhs(), c.rhs(), false)?;
-    }
-    Ok(())
+fn check_queue(m: &mut ACM<'_>) -> Res<()> {
+    let queue: Vec<_> = read(m, |s| s.queue().cloned().collect())?;
+    let mut queue = queue.iter();
+    queue.try_for_each(|c| check_lhs_rhs(m, &c.lhs, &c.rhs, false))
 }
 
 /// `checkDiseqs`: the disequalities are simplified.
-pub fn check_diseqs(m: &mut ACM<'_>) -> Res<()> {
-    let s = get_struct(m)?;
-    let ds: Vec<DiseqCnstr> =
-        PersistentArray::<DiseqCnstr>::cast_ref(s.diseqs()).foldl(Vec::new(), |mut v, c| {
-            v.push(c.clone());
-            v
-        });
-    for c in ds {
-        check_lhs_rhs(m, c.lhs(), c.rhs(), true)?;
-    }
-    Ok(())
+fn check_diseqs(m: &mut ACM<'_>) -> Res<()> {
+    let diseqs = read(m, |s| s.diseqs().clone())?;
+    let mut diseqs = diseqs.iter();
+    diseqs.try_for_each(|c| check_lhs_rhs(m, &c.lhs, &c.rhs, true))
 }
 
 /// `checkStructInvs`.
-pub fn check_struct_invs(m: &mut ACM<'_>) -> Res<()> {
+fn check_struct_invs(m: &mut ACM<'_>) -> Res<()> {
     check_vars(m)?;
     check_basis(m)?;
     check_queue(m)?;
@@ -166,19 +129,14 @@ pub fn check_struct_invs(m: &mut ACM<'_>) -> Res<()> {
 }
 
 /// `checkInvariants`: with `grind.debug`, every AC structure's invariants.
+#[lean_obj::lean_export("Lean.Meta.Grind.AC.checkInvariants", boxed)]
 pub fn check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     if !crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {
         return Ok(());
     }
     let n = get_prime(g)?.structs().len();
     for op_id in 0..n {
-        crate::grind::ac::util::run(g, Nat::small(op_id), check_struct_invs)?;
+        super::util::run(g, Nat::small(op_id), check_struct_invs)?;
     }
     Ok(())
-}
-
-/// `checkInvariants`' C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.checkInvariants", boxed)]
-pub fn entry_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
-    check_invariants(g)
 }

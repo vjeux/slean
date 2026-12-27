@@ -53,11 +53,11 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("tacticSeq")),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("tacticSeq")),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_parenthesizer_closure().into_obj()),
     )?;
@@ -76,11 +76,11 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("tacticSeqIndentGt")),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_indent_gt_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("tacticSeqIndentGt")),
         AliasValue::r#const(
             lean_parser_tactic_tactic_seq_indent_gt_parenthesizer_closure().into_obj(),
@@ -111,11 +111,11 @@ pub fn init_fn_2276592124_2() -> Result<(), lean_types::init::system::io_error::
             true,
         ),
     )?;
-    crate::pp::formatter::entries7::register_alias(
+    crate::pp::formatter::register_alias(
         names::of(name!("matchRhsTacticSeq")),
         AliasValue::r#const(lean_parser_tactic_match_rhs_formatter_closure().into_obj()),
     )?;
-    crate::pp::parenthesizer::entries6::register_alias(
+    crate::pp::parenthesizer::register_alias(
         names::of(name!("matchRhsTacticSeq")),
         AliasValue::r#const(lean_parser_tactic_match_rhs_parenthesizer_closure().into_obj()),
     )?;

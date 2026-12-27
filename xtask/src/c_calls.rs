@@ -245,6 +245,7 @@ fn call(f: CFn) -> Option<(String, Vec<Of>)> {
                 IntOp::DecLt => (is("@decide _ (Int.decLt x y)"), two),
                 IntOp::DecLe => (is("@decide _ (Int.decLe x y)"), two),
                 IntOp::DecNonneg => (is("@decide _ (Int.decNonneg x)"), vec![Ints]),
+                IntOp::ToNat => (is("Int.toNat x"), vec![Ints]),
             }
         }
         CFn::Array(op) => {
@@ -554,7 +555,8 @@ mod tests {
         for f in CFn::all() {
             let Some(borrows) = borrows(&header, &f.symbol()) else {
                 let elsewhere = matches!(f, CFn::Math(..) | CFn::String(StringOp::ExtractFast));
-                assert!(elsewhere, "{f:?} is not in lean.h");
+                let in_lean = CFn::IN_LEAN.iter().any(|(_, g)| *g == f);
+                assert!(elsewhere || in_lean, "{f:?} is not in lean.h");
                 continue;
             };
             match f.counts() {
@@ -714,6 +716,9 @@ mod tests {
             if let Counts::Lends(e) = f.counts() {
                 assert!(object(&d.params()[e.array].ty), "{}", d.name());
             }
+        }
+        for (name, f) in CFn::IN_LEAN {
+            names.entry(f.symbol()).or_default().push(name.to_string());
         }
         for f in CFn::all() {
             let names = names.get(&f.symbol()).cloned().unwrap_or_default();

@@ -21,6 +21,10 @@ fn byte_idx(p: &PosRaw) -> Option<usize> {
 
 /// `mkMissingFieldsHint.findLineEnd s p`: the position of the first `'\n'` at or after `p`
 /// (`(s.pos! p).find '\n'`), or the end of `s`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.findLineEnd",
+    boxed
+)]
 pub fn find_line_end(s: LString, p: &PosRaw) -> PosRaw {
     let bytes = s.as_bytes();
     let start = match byte_idx(p) {
@@ -100,15 +104,6 @@ pub fn mk_fields_hint_view_q(stx: &Syntax) -> Option<FieldsHintView> {
 pub mod entries {
     use super::*;
 
-    /// `mkMissingFieldsHint.findLineEnd`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.findLineEnd",
-        boxed
-    )]
-    pub fn find_line_end(s: LString, p: &PosRaw) -> PosRaw {
-        super::find_line_end(s, p)
-    }
-
     /// `mkMissingFieldsHint.mkFieldsHintView?`.
     #[lean_obj::lean_export(
         "_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.mkFieldsHintView?",
@@ -126,6 +121,7 @@ pub mod entries {
 
 /// `mkMissingFieldsHint.isSingleLineStyle stx view`: whether the last two fields are
 /// comma-separated and on one line, or indented in a way one field per line cannot be.
+#[lean_obj::lean_export("_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.isSingleLineStyle", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn is_single_line_style(
     m: &mut lean_types::monad::MetaM<'_>,
     stx: &Syntax,
@@ -153,24 +149,9 @@ pub fn is_single_line_style(
         return Ok(false);
     }
     let fm = m.inner().ctx().to_cold().file_map().clone();
-    let a = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), &penultimate);
-    let b = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm, &last_pos);
+    let a = crate::data::data::lsp_utf16::utf8_to_lsp(&fm, &penultimate);
+    let b = crate::data::data::lsp_utf16::utf8_to_lsp(&fm, &last_pos);
     Ok(b.line() == a.line() || b.character() < a.character())
-}
-
-/// Port entry of `isSingleLineStyle`.
-pub mod style_entries {
-    use super::*;
-
-    /// `mkMissingFieldsHint.isSingleLineStyle`.
-    #[lean_obj::lean_export("_private.Lean.Elab.StructInstHint.0.Lean.Elab.Term.StructInst.mkMissingFieldsHint.isSingleLineStyle", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn is_single_line_style(
-        m: &mut lean_types::monad::MetaM<'_>,
-        stx: &Syntax,
-        view: &FieldsHintView,
-    ) -> Result<bool, lean_types::lean::exception::Exception> {
-        super::is_single_line_style(m, stx, view)
-    }
 }
 
 // ----- `mkMissingFieldsHint`
@@ -197,14 +178,14 @@ fn raw_is_valid(s: &str, p: &PosRaw) -> bool {
 /// The column of `p` (`(fileMap.utf8PosToLspPos p).character`).
 fn col(fm: &lean_types::lean::data::position::FileMap, p: &PosRaw) -> usize {
     use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
-    let lsp = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
+    let lsp = crate::data::data::lsp_utf16::utf8_to_lsp(&fm, p);
     lsp.character().to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
 /// The line of `p`.
 fn line_of(fm: &lean_types::lean::data::position::FileMap, p: &PosRaw) -> usize {
     use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
-    let lsp = crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(fm.clone(), p);
+    let lsp = crate::data::data::lsp_utf16::utf8_to_lsp(&fm, p);
     lsp.line().to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
@@ -485,15 +466,12 @@ fn map_fields(
                             Nat,
                             lean_types::lean::data::options::Options,
                         > as Value>::from_obj(Obj::boxed(1));
-                        crate::pp::delab_basic::entries7::delab_at_meta(m, val.clone(), empty)
+                        crate::pp::delab_basic::delab_meta(m, val.clone(), empty)
                     },
                 )?;
                 let stx = <Syntax as Value>::from_obj(stx.into_obj());
-                let fmt = crate::pp::pretty_printer::entries2::pp_category(
-                    m.inner_mut(),
-                    name(&["term"]),
-                    stx,
-                )?;
+                let fmt =
+                    crate::pp::pretty_printer::pp_category(m.inner_mut(), name(&["term"]), stx)?;
                 let width = slean_init::lean_globals::init::data::format::basic::DEF_WIDTH
                     .get()
                     .clone();

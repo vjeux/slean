@@ -88,22 +88,18 @@ pub const USAGE: &str =
       slean; bin/lake, bin/leanc, bin/leanexport, bin/leanchecker and bin/leanir symbolic links
       to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
       vendored sources (`stdlib/`); slean's libleanshared and static runtime; and Lean's core,
-      lib/lean/core.slean with no module file beside it (spec 004 FR31): built from the vendored
-      sources by the toolchain just linked once, kept in the user's cache under a key of those
-      sources, the library build, the pack format and slean's own sources but Lake's and the
-      tools' (spec 004 FR81: a compiler that changed builds it again, about 4 min), and linked
-      from there by every later build. For `elan toolchain link slean
+      lib/lean/core.slean with no module file beside it (spec 004 FR31), linked from the user's
+      cache: the one that this compiler made, else the newest that another one made of the same
+      sources, headers and pack format, else, where the cache has none of these, one that the toolchain just
+      linked builds now. --library: this compiler's own in any case, built where the cache lacks it
+      (4 to 8 min, spec 004 FR81): for a look at what the compiler makes of Lean's library, and a check that
+      asks for it. For `elan toolchain link slean
       target/slean-toolchain`. bin/cadical is one of its links too (CaDiCaL's command-line App,
       spec 028 DEC-3). --library-from-source builds Lean's library (Init, Std, Lean, LeanExport,
       Lake, LakeMain, LeanChecker, LeanIR, Leanc) again with the toolchain just linked, in
       target/slean-library/<minor>, and installs each module's `.slean` and `.ilean` file in its
       lib/lean (`xtask release build` packs them into the release's core); --library-src DIR
       builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
-      --core-of-any-compiler (spec 004 FR53, a quick look while working) takes, when this compiler's core is not cached, the newest cached core of the same
-      sources, headers and pack format that another compiler built (else one of an
-      earlier core layout: a layout bump changes what a core holds, not whether it reads),
-      instead of building the library; the smoke check builds the exact core when it fails with
-      one.
       --library-from TOOLCHAIN installs the library another toolchain of the same sources built from source (its
       modules' `.slean` and `.ilean`, the static archives): --pgo's optimized build takes its
       instrumented build's that way, in place of building it again. It waits for a toolchain that `release every-platform` is making.
@@ -187,7 +183,7 @@ const SLEAN_SWITCHES: &[&str] = &[
     "pgo-of-other-sources",
     "debuginfo",
     "library-from-source",
-    "core-of-any-compiler",
+    "library",
     "every-platform",
     "programs-only",
 ];
@@ -587,6 +583,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     for (path, name) in &built {
         eprintln!("{name}: {}", path.display());
     }
+    if let Some(units) = units_since(&bin_dir.join("incremental"), "slean_lean-", started) {
+        eprintln!("{units}");
+    }
     if args.has("programs-only") {
         return own_shared.map_or(Ok(()), |library| library.finish().map(drop));
     }
@@ -733,7 +732,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             b.seconds
         );
     } else {
-        match crate::dev_core::install(&toolchain, args.has("core-of-any-compiler"))? {
+        match crate::dev_core::install(&toolchain, args.has("library"))? {
             crate::dev_core::Got::Cached(entry) => {
                 eprintln!(
                     "library: Lean's core from {} (spec 004 FR31)",
@@ -741,7 +740,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 )
             }
             crate::dev_core::Got::StandIn(entry) => eprintln!(
-                "library: Lean's core from {}, standing in: the same sources, headers and pack format, built by another compiler: no check of what this one makes of a module (--core-of-any-compiler, spec 004 FR53)",
+                "library: Lean's core from {}, which another compiler made of the same sources (this one's own: --library, spec 004 FR81)",
                 entry.display()
             ),
             crate::dev_core::Got::Built {
@@ -1909,6 +1908,37 @@ mod tests {
         assert!(said.contains("slean-pack feature \"testing\""), "{said}");
     }
 
+    /// spec 004 FR18: a build says how many units of a crate it compiled and how large the largest is: those of the newest session
+    /// that were written since it began, not what was kept of an earlier one's, nor another crate's.
+    #[test]
+    fn a_build_names_the_largest_unit_that_it_compiled() {
+        use std::time::{Duration, SystemTime};
+        let dir = std::env::temp_dir().join(format!("slean-units-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let long_ago = SystemTime::now() - Duration::from_secs(3600);
+        let started = SystemTime::now() - Duration::from_secs(60);
+        let put = |file: &str, bytes: usize, at: Option<SystemTime>| {
+            let file = dir.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, vec![0; bytes]).unwrap();
+            if let Some(at) = at {
+                let open = std::fs::File::options().append(true).open(&file).unwrap();
+                open.set_modified(at).unwrap();
+            }
+        };
+        let said = || super::units_since(&dir, "slean_lean-", started);
+        assert_eq!(said(), None);
+        put("slean_lean-1/s-a-1/kept.o", 9_000_000, Some(long_ago));
+        assert_eq!(said(), None);
+        put("slean_lean-1/s-a-1/one.o", 1_200_000, None);
+        put("slean_lean-1/s-a-1/two.o", 800_000, None);
+        put("slean_lean-1/s-a-1/dep-graph.bin", 5_000_000, None);
+        put("slean_leanobj-1/s-a-1/other.o", 7_000_000, None);
+        let two = "slean-lean: 2 code units compiled, the largest of 1.2 MB (spec 004 FR18)";
+        assert_eq!(said().as_deref(), Some(two));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// spec 035 FR1: the toolchain's libraries are distinct workspace packages: listed twice,
     /// `slean-frontend` failed the Windows release build's check that every one is a workspace
     /// member (a count of roots against the members found, Dec 18).
@@ -2661,6 +2691,41 @@ fn write_if_changed(path: &Path, text: &str) -> Result<(), String> {
         return Ok(());
     }
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// spec 004 FR18: how many code units of the crate `of` a build compiled that began at `started`, and how large the largest is; none
+/// where the build didn't compile the crate, or keeps nothing for the next one. The compiler puts the instances of a generic function
+/// of another crate's into one unit for that function's module, so a small function that isn't `#[inline]` can make each edit cost a
+/// minute (spec 023 FR33): this line is where it shows.
+fn units_since(incremental: &Path, of: &str, started: SystemTime) -> Option<String> {
+    let newest = |dirs: Vec<PathBuf>| {
+        let at = |d: &PathBuf| d.metadata().and_then(|m| m.modified()).ok();
+        dirs.into_iter().filter(|d| d.is_dir()).max_by_key(at)
+    };
+    let inside = |d: &Path, starts: &str| -> Vec<PathBuf> {
+        let all = std::fs::read_dir(d).into_iter().flatten().flatten();
+        let named = all.filter(|e| e.file_name().to_string_lossy().starts_with(starts));
+        named.map(|e| e.path()).collect()
+    };
+    // (a session of the compiler's is a directory; those of an earlier build's flags stand beside it)
+    let sessions = inside(incremental, of)
+        .iter()
+        .flat_map(|c| inside(c, "s-"))
+        .collect();
+    let session = newest(sessions)?;
+    let sizes: Vec<u64> = inside(&session, "")
+        .iter()
+        .filter(|f| f.extension().is_some_and(|x| x == "o"))
+        .filter_map(|f| f.metadata().ok())
+        .filter(|m| m.modified().is_ok_and(|at| at >= started))
+        .map(|m| m.len())
+        .collect();
+    let largest = *sizes.iter().max()?;
+    let (n, mb) = (sizes.len(), largest as f64 / 1e6);
+    let what = of.trim_end_matches('-').replace('_', "-");
+    Some(format!(
+        "{what}: {n} code units compiled, the largest of {mb:.1} MB (spec 004 FR18)"
+    ))
 }
 
 /// Makes `file` one that was changed just now.

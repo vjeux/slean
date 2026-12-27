@@ -55,12 +55,14 @@ pub fn register_state<F: StateForm>() {
 
 /// The state `s` with its Lean fields filled, for a value Lean's code gets other than by its cell (an
 /// argument of its function, a result of slean's).
+#[inline]
 pub fn fill_state<S: Value>(s: S) -> S {
     // SAFETY: an owned state goes in and one comes back ([`states::Form`]).
     S::from_obj(unsafe { Obj::from_raw(states::fill(S::STATE, s.into_obj().into_raw())) })
 }
 
 /// The state `s`, which Lean's code may have changed, in slean's form.
+#[inline]
 pub fn take_up_state<S: Value>(s: S) -> S {
     // SAFETY: an owned state goes in and one comes back ([`states::Form`]).
     S::from_obj(unsafe { Obj::from_raw(states::take_up(S::STATE, s.into_obj().into_raw())) })
@@ -132,6 +134,19 @@ pub fn set_kind_of(f: fn(&Obj) -> u8) {
 /// Registers how an interpreter stub is told ([`STUB`]), at start-up.
 pub fn set_stub_test(f: fn(usize) -> bool) {
     let _ = STUB.set(f);
+}
+
+/// The fixed arguments of an interpreter stub's closure that are the interpreter's own: the environment and the options that it runs on, and
+/// the declaration (slean-ir's `stub_closure`).
+const STUB_CONTEXT: usize = 3;
+
+/// The fixed arguments of the closure of `fun` that its code receives: all of them, but for what's the interpreter's own ([`STUB_CONTEXT`]). The
+/// environment there is the one that the declaration is looked up in, whose extension states no Lean code reads through the closure.
+pub fn received(fun: usize, fixed: &[Obj]) -> &[Obj] {
+    match STUB.get().is_some_and(|stub| stub(fun)) {
+        true => fixed.get(STUB_CONTEXT..).unwrap_or_default(),
+        false => fixed,
+    }
 }
 
 slean_base::noted! {

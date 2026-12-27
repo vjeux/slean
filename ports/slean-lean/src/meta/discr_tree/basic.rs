@@ -20,6 +20,7 @@ pub fn mk_noindex_annotation(e: Expr) -> Expr {
 }
 
 /// `hasNoindexAnnotation e`.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.hasNoindexAnnotation", boxed)]
 pub fn has_noindex_annotation(e: &Expr) -> bool {
     crate::data::vocab::expr3::annotation_q(N_NOINDEX.get(), e)
         .get()
@@ -41,6 +42,7 @@ fn key_ctor_idx(k: &Key) -> u8 {
 }
 
 /// `Key.lt`: the order of a node's children.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
 pub fn key_lt(a: &Key, b: &Key) -> bool {
     match (a.view(), b.view()) {
         (KeyView::Lit { a0: v1 }, KeyView::Lit { a0: v2 }) => lit_lt(v1, v2),
@@ -112,7 +114,8 @@ impl std::hash::Hash for ByKey {
 }
 
 /// `createNodes keys v i`: the chain of `keys[i:]` ending in the node holding `v`.
-fn create_nodes(keys: &LArray<Key>, v: &Obj, i: lean_obj::Nat) -> Trie<Obj> {
+#[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes", erased = [0], lends = [1, 2], red_arg(x1, x2, x3))]
+pub fn create_nodes(keys: &LArray<Key>, v: &Obj, i: lean_obj::Nat) -> Trie<Obj> {
     // v4.37: `.suffix keys i v`, one node for the whole tail. `getMatch` takes the subterm at a
     // star key of a suffix without computing the subterm's key (`matchesSuffix`), so the trie's
     // shape decides which keys a lookup computes, as well as what it finds.
@@ -319,6 +322,7 @@ fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>)
 }
 
 /// `DiscrTree.empty`: `{ root := {} }`.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn empty() -> DiscrTree<Obj> {
     use slean_rt::containers::PersistentHashMapExt as _;
     DiscrTree::mk(lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty())
@@ -555,6 +559,13 @@ fn get_entries_with_keys_aux(keys: &LArray<Key>, i: usize, t: &Trie<Obj>) -> LAr
 }
 
 /// `getEntriesWithKeys d keys`: the entries that have exactly the key sequence `keys`.
+#[lean_obj::lean_export(
+        "Lean.Meta.DiscrTree.getEntriesWithKeys",
+        erased = [0],
+        boxed,
+        red_arg(x1 borrowed, x2 borrowed),
+        red_arg_boxed
+    )]
 pub fn get_entries_with_keys(d: &DiscrTree<Obj>, keys: &LArray<Key>) -> LArray<Obj> {
     use slean_rt::containers::PersistentHashMapExt as _;
     let Some(k) = keys.get(0) else {
@@ -688,6 +699,7 @@ pub fn keys_as_pattern(
 
 /// `Key.format k`: `*`, `◾`, the literal (a string quoted), the constant or free variable name,
 /// `S.i` for a projection, `∀` for an arrow.
+#[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.format", lends = [0])]
 pub fn key_format(k: &Key) -> lean_types::init::data::format::basic::Format {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::meta::discr_tree::types::KeyView;
@@ -810,12 +822,6 @@ pub mod exports {
         lean_types::init::prelude::Inhabited::mk(super::empty())
     }
 
-    /// `Key.format k`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.format")]
-    pub fn key_format(k: Key) -> lean_types::init::data::format::basic::Format {
-        super::key_format(&k)
-    }
-
     /// `mkNoindexAnnotation e`.
     pub fn mk_noindex_annotation(e: Expr) -> Expr {
         super::mk_noindex_annotation(e)
@@ -846,17 +852,6 @@ pub mod exports {
     pub fn of_module_roots(beq: Obj, mods: &LArray<LArray<super::Child>>) -> DiscrTree<Obj> {
         let mods: Vec<LArray<super::Child>> = mods.iter().cloned().collect();
         super::of_module_roots(&super::ValueBeq::lean(beq), &mods)
-    }
-    /// `DiscrTree.getEntriesWithKeys d keys`.
-    #[lean_obj::lean_export(
-        "Lean.Meta.DiscrTree.getEntriesWithKeys",
-        erased = [0],
-        boxed,
-        red_arg(x1 borrowed, x2 borrowed),
-        red_arg_boxed
-    )]
-    pub fn get_entries_with_keys(d: &DiscrTree<Obj>, keys: &LArray<Key>) -> LArray<Obj> {
-        super::get_entries_with_keys(d, keys)
     }
     /// `Trie.force t`.
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.force", erased = [0], red_arg(x1))]
@@ -891,10 +886,6 @@ pub mod exports {
     pub fn inst_inhabited_forced() -> Trie<Obj> {
         crate::meta::discr_tree::types::discr_trie_node::<Obj>(LArray::new(), LArray::new())
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
-    pub fn empty() -> DiscrTree<Obj> {
-        super::empty()
-    }
     /// `DiscrTree.insertKeyValue d keys v` with `[BEq α]`.
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.insertKeyValue", erased = [0], red_arg(x1, x2, x3, x4))]
     pub fn insert_key_value(
@@ -904,11 +895,6 @@ pub mod exports {
         v: Obj,
     ) -> DiscrTree<Obj> {
         super::insert_key_value(beq.into_obj(), d, &keys, v)
-    }
-    /// `createNodes keys v i`.
-    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes", erased = [0], red_arg(x1, x2, x3))]
-    pub fn create_nodes(keys: LArray<Key>, v: Obj, i: lean_obj::Nat) -> Trie<Obj> {
-        super::create_nodes(&keys, &v, i)
     }
     /// `insertAux keys v i t` with `[BEq α]`.
     pub fn insert_aux(
@@ -929,16 +915,4 @@ pub mod exports {
         )
     }
     use super::*;
-
-    /// `Key.lt a b`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.lt", boxed)]
-    pub fn lt(a: &Key, b: &Key) -> bool {
-        key_lt(a, b)
-    }
-
-    /// `hasNoindexAnnotation e`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.hasNoindexAnnotation", boxed)]
-    pub fn has_noindex_annotation(e: &Expr) -> bool {
-        super::has_noindex_annotation(e)
-    }
 }

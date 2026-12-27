@@ -99,6 +99,7 @@ fn reset_branches_action() -> Obj {
 /// `Action.mkFinish maxIterations`: `resetBranches >> intros 0 >> assertAll >> (solvers <|>
 /// instantiate <|> splitNext <|> mbtc).loop maxIterations` (each run starts with no branches, see
 /// `Grind.Config.branches`).
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkFinish", io, boxed)]
 pub fn mk_finish(max_iterations: Nat) -> Result<Obj, lean_types::init::system::io_error::Error> {
     let solvers = solvers_mk_action()?;
     let split = split_next(Obj::boxed(1), Obj::boxed(1)).into_obj();
@@ -144,14 +145,6 @@ fn lift_io<T>(
         );
         lean_types::lean::exception::Exception::error(r, msg)
     })
-}
-
-/// `Action.mkFinish`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkFinish", io, boxed)]
-pub fn entry_mk_finish(
-    max_iterations: Nat,
-) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    mk_finish(max_iterations)
 }
 
 /// `Solvers.mkAction` (`Intro.lean`): `(← Solvers.mkActionCore) >> Action.assertAll`.

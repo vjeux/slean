@@ -20,7 +20,7 @@ use crate::tactic::meta::tactic::cleanup::cleanup_core;
 use crate::tactic::meta::tactic::revert::revert;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Value};
@@ -58,10 +58,6 @@ pub fn init() {
     NAME_OF_DECIDE_EQ_TRUE.set(names::simple("of_decide_eq_true"));
 }
 
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
-}
-
 /// `{ : DecideConfig }`.
 pub fn default_decide_config() -> DecideConfig {
     DecideConfig::mk(false, false, true, false)
@@ -72,7 +68,7 @@ pub fn default_decide_config() -> DecideConfig {
 pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResult<Expr> {
     let mut e = t.inner_mut().instantiate_mvars(expected);
     if e.has_fvar() {
-        e = crate::meta::transform::exports::zeta_reduce(t.inner_mut(), e, true, true, true)?;
+        e = crate::meta::transform::zeta_reduce(t.inner_mut(), &e, true, true, true)?;
     }
     if e.has_mvar() {
         let msg = m!(
@@ -151,7 +147,7 @@ fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticRe
             .map(|msg: MessageData| msg.into_obj())
             .map_err(|e: Exception| e.into_obj())
     });
-    let msg = crate::meta::basic_misc::exports::message_data_of_lazy_m(
+    let msg = crate::meta::basic_misc::message_data_of_lazy_m(
         lazy.into_obj(),
         LArray::from_vec(vec![expected.clone()]),
     );
@@ -463,11 +459,7 @@ fn diagnose(
                     let ty = m.infer_type(e.clone())?;
                     let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
                     if class.get().is_some_and(|c| *c == dname(name!("Decidable"))) {
-                        insts.push(m!(
-                            "`",
-                            crate::pp::pretty_printer::entries5::of_const(e),
-                            "`"
-                        ));
+                        insts.push(m!("`", crate::pp::pretty_printer::of_const(e), "`"));
                     }
                 }
                 Ok((reason, insts))
@@ -571,7 +563,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
                     crate::data::data::options::set_bool(opts, dname(name!("Elab.async")), false)
                 },
                 |t| {
-                    crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
+                    crate::tactic_meta::meta::tactic::aux_lemma::mk_aux_lemma(
                         meta(t),
                         List::from_vec(levels),
                         ty,
@@ -636,7 +628,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
         .map(|msg: MessageData| msg.into_obj())
         .map_err(|e: Exception| e.into_obj())
     });
-    let msg = crate::meta::basic_misc::exports::message_data_of_lazy_m(
+    let msg = crate::meta::basic_misc::message_data_of_lazy_m(
         lazy.into_obj(),
         LArray::from_vec(vec![expected.clone()]),
     );

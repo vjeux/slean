@@ -191,11 +191,7 @@ fn denote_as_ring_expr_go(
                 crate::grind::arith::comm_ring::types::comm_semiring_state_vars(&s),
             );
             // `vars[x]!`: `default` (with Lean's out-of-bounds panic) past the end.
-            let v = crate::data::panic::persistent_elem(
-                vars,
-                i,
-                crate::data::vocab::expr_consts::inst_inhabited_expr,
-            );
+            let v = crate::data::panic::persistent_expr(vars, i);
             let e = crate::sym::sym_m::share_common(
                 crate::grind::handles::sym(m.inner_mut()),
                 Expr::app(to_q, v),

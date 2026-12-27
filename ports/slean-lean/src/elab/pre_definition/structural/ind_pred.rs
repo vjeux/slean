@@ -4,6 +4,7 @@
 //! `mkIndPredBRecOnF`), `withFunTypes` and `mkIndPredBRecOnMotive`.
 
 use crate::core::rt::monad_env::throw_error;
+use crate::data::panic;
 use crate::elab::options::name_of;
 use lean_obj::{LeanLazy, Nat};
 use lean_types::init::prelude::Name;
@@ -54,7 +55,7 @@ pub fn mk_ind_pred_b_rec_on_motive(
                 rec_arg_info,
                 xs.clone(),
             );
-        let motive = crate::meta::binding::exports::mk_forall_fvars(
+        let motive = crate::meta::binding::mk_forall_fvars(
             m,
             p.snd(),
             ty,
@@ -63,7 +64,7 @@ pub fn mk_ind_pred_b_rec_on_motive(
             true,
             lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
-        crate::meta::binding::exports::mk_lambda_fvars(
+        crate::meta::binding::mk_lambda_fvars(
             m,
             p.fst(),
             motive,
@@ -128,9 +129,9 @@ pub fn with_fun_types_go(
     };
     let (ctx, xs, body) = crate::elab::port_util::lambda_telescope_ctx(m, value, false)?;
     m.with_ctx(&ctx, |m| {
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m, body)?;
-        let ty = crate::data::vocab::expr2::head_beta(ty);
-        let fun_type = crate::meta::binding::exports::mk_lambda_fvars(
+        let ty = crate::meta::infer_type::infer_type_imp(m, body)?;
+        let ty = crate::data::vocab::expr2::head_beta(&ty);
+        let fun_type = crate::meta::binding::mk_lambda_fvars(
             m,
             &xs,
             ty,
@@ -140,7 +141,7 @@ pub fn with_fun_types_go(
             true,
             lean_types::lean::expr::BinderInfo::from_repr(1),
         )?;
-        let fun_type_ty = crate::meta::infer_type::exports::infer_type_imp(m, fun_type.clone())?;
+        let fun_type_ty = crate::meta::infer_type::infer_type_imp(m, fun_type.clone())?;
         let next = i.add(&Nat::from_u64(1));
         let name = slean_init::core_data::init::meta::defs::name_append_index_after(
             crate::elab::options::name_of(&["funType"]),
@@ -177,15 +178,6 @@ fn msg_str(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
 }
 
-/// `xs[i]!`'s panic (the caller then uses the default value).
-fn panic_out_of_bounds() {
-    let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-    let _ = slean_init::core_data::init::prelude::panic(
-        &none,
-        lean_obj::LString::new("index out of bounds"),
-    );
-}
-
 fn nat_usize(n: &Nat) -> Option<usize> {
     n.to_u64().and_then(|v| usize::try_from(v).ok())
 }
@@ -211,7 +203,7 @@ pub fn replace_ind_pred_rec_app(
             m,
             lean_types::lean::message::MessageData::compose(
                 msg_str("failed to eliminate recursive application"),
-                crate::data::vocab::message_format::indent_expr_port(e),
+                crate::data::vocab::message_format::indent_expr(&e),
             ),
         )
     };
@@ -221,11 +213,11 @@ pub fn replace_ind_pred_rec_app(
             m,
             lean_types::lean::message::MessageData::compose(
                 msg_str("insufficient number of parameters at recursive application "),
-                crate::data::vocab::message_format::indent_expr_port(e),
+                crate::data::vocab::message_format::indent_expr(&e),
             ),
         );
     };
-    let rec_arg = crate::meta::whnf::exports::whnf_core(m, rec_arg)?;
+    let rec_arg = crate::meta::whnf::whnf_core(m, rec_arg)?;
     let rec_fn = crate::data::vocab::expr::get_app_fn(&rec_arg);
     let ExprView::Fvar { fvar_id: rec_var } = rec_fn.view() else {
         return fail(m, e);
@@ -240,13 +232,7 @@ pub fn replace_ind_pred_rec_app(
         &crate::data::vocab::expr::get_app_args(rec_arg),
     );
     // `positions[motiveIdx]!`
-    let pos_arr = match nat_usize(&motive_idx).and_then(|i| positions.get(i)) {
-        Some(a) => a.clone(),
-        None => {
-            panic_out_of_bounds();
-            LArray::new()
-        }
-    };
+    let pos_arr = panic::elem(positions.as_slice(), motive_idx.cut(), LArray::new);
     let Some(pos) = pos_arr.iter().position(|n| n == fidx) else {
         return fail(m, e);
     };
@@ -375,7 +361,7 @@ fn ind_pred_loop(
                     ctx,
                     slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     m,
                     &LArray::from_vec(vec![x]),
                     body,
@@ -403,7 +389,7 @@ fn ind_pred_loop(
                     ctx,
                     slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
-                crate::meta::binding::exports::mk_forall_fvars(
+                crate::meta::binding::mk_forall_fvars(
                     m,
                     &LArray::from_vec(vec![x]),
                     body,
@@ -498,7 +484,7 @@ fn ind_pred_loop(
                 lean_types::lean::message::MessageData::compose(
                     msg_str("matcherApp before adding below transformation:\n"),
                     crate::data::vocab::message_format::of_expr_port(
-                        crate::meta_match::match_::matcher_app::basic::exports::to_expr(ma),
+                        crate::meta_match::match_::matcher_app::basic::to_expr(&ma),
                     ),
                 )
             })?;
@@ -647,10 +633,11 @@ pub fn mk_ind_pred_b_rec_on_f(
                 &indices_major_args,
             )?;
             m.forall_telescope_reducing_aux(f_type, Some(1), false, false, |m, below, _| {
-                let below = below.first().cloned().unwrap_or_else(|| {
-                    panic_out_of_bounds();
-                    crate::data::vocab::expr_consts::inst_inhabited_expr()
-                });
+                let below = panic::elem(
+                    &below,
+                    0,
+                    crate::data::vocab::expr_consts::inst_inhabited_expr,
+                );
                 let below_ty = m.infer_type(below.clone())?;
                 let below_name = crate::data::vocab::expr::const_name_bang(
                     &crate::data::vocab::expr::get_app_fn(
@@ -688,7 +675,7 @@ pub fn mk_ind_pred_b_rec_on_f(
                 let mut lam_xs: Vec<Expr> = indices_major_args.iter().cloned().collect();
                 lam_xs.push(below);
                 lam_xs.extend(other_args.iter().cloned());
-                let expr = crate::meta::binding::exports::mk_lambda_fvars(
+                let expr = crate::meta::binding::mk_lambda_fvars(
                     m,
                     &LArray::from_vec(lam_xs),
                     value_new,

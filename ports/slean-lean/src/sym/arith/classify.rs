@@ -548,6 +548,7 @@ fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
 }
 
 /// `classify? type`: the algebraic structure of `type`, cached (failures as `.none`).
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.classify?", lends = [0], boxed)]
 pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
     if let Some(r) = cached_classify(s, ty)? {
         return Ok(r);
@@ -558,7 +559,10 @@ pub fn classify_q(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
 }
 
 /// `classify?.go`: the strongest structure first (CommRing > Ring > CommSemiring > Semiring).
-fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go", lends = [0], boxed
+    )]
+pub fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
     Ok(if let Some(id) = try_comm_ring_q(s, ty)? {
         ClassifyResult::comm_ring(id)
     } else if let Some(id) = try_non_comm_ring_q(s, ty)? {
@@ -573,7 +577,11 @@ fn classify_go(s: &mut SymM<'_>, ty: &Expr) -> Res<ClassifyResult> {
 }
 
 /// `canonFn fn` (private).
-fn canon_fn(s: &mut SymM<'_>, f: Expr) -> Res<Expr> {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.canonFn",
+    boxed
+)]
+pub fn canon_fn(s: &mut SymM<'_>, f: Expr) -> Res<Expr> {
     let f = crate::sym::canon::sym_canon(s, f)?;
     share_common(s, f)
 }
@@ -817,12 +825,6 @@ pub fn entry_homo_type_q(alpha: Expr, beta: &Expr, gamma: &Expr) -> LOption<Expr
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `classify? type`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.classify?", boxed)]
-pub fn entry_classify_q(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
-    classify_q(s, &ty)
-}
-
 /// `classifyOrder? type`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.classifyOrder?", boxed)]
 pub fn entry_classify_order_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
@@ -906,24 +908,6 @@ pub mod helper_entries {
     )]
     pub fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_non_comm_semiring_q(s, &ty)?))
-    }
-
-    /// `classify?.go` (over `classify?`'s `type`).
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.classify?.go",
-        boxed
-    )]
-    pub fn classify_go(s: &mut SymM<'_>, ty: Expr) -> Res<ClassifyResult> {
-        super::classify_go(s, &ty)
-    }
-
-    /// `canonFn fn`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.canonFn",
-        boxed
-    )]
-    pub fn canon_fn(s: &mut SymM<'_>, f: Expr) -> Res<Expr> {
-        super::canon_fn(s, f)
     }
 
     /// `mkOrderedRingInst? u type semiringInst leInst ltInst isPreorderInst`.

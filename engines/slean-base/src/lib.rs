@@ -8,6 +8,8 @@
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+/// spec 027 FR81: the sequences of variables of `grind`'s solver for associative operators.
+pub mod ac;
 /// spec 031 FR141: what another program answers that slean asks something.
 pub mod asked;
 /// spec 002 FR40: where Lean's `Std.HashMap` keeps an entry.
@@ -34,6 +36,10 @@ pub mod json;
 pub mod layout;
 pub mod lean_release;
 pub mod lean_text;
+/// Lean's linear polynomials in one block each, of `grind`'s solver for linear arithmetic over modules (spec 027 FR81).
+pub mod linarith;
+/// Lean's linear polynomials over the integers, of `grind`'s `cutsat`, `simp +arith` and what's proved by them (spec 027 FR81).
+pub mod linear;
 mod lru;
 /// spec 017 FR73: the number of what this slean writes.
 pub mod made;

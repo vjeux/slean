@@ -27,6 +27,7 @@ lean_obj::export! {
 
 /// v4.37's `lean_expr_instantiate_level_params e ps us` (`instantiateLevelParamsImpl`, its
 /// arguments borrowed; called with both lists non-empty): [`instantiate`].
+#[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
 pub fn instantiate_borrowed(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
     instantiate(e, ps.clone(), us.clone())
 }
@@ -167,6 +168,7 @@ impl Ilp<'_> {
 /// The hook's Rust side: `e.instantiateLevelParams ps us`, which is `e` itself when either list is
 /// empty: the walk simplifies the levels it meets (`max 1 (u+1)`), also where it replaces nothing
 /// (spec 023 FR99).
+#[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsNoCache", lends = [0])]
 pub fn instantiate(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
     if ps.is_nil() || us.is_nil() {
         return e.clone();
@@ -202,19 +204,6 @@ pub mod exports {
 
     use super::*;
     use lean_obj::LArray;
-
-    /// `e.instantiateLevelParams ps us`.
-    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
-    pub fn instantiate_level_params(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
-        instantiate_borrowed(e, ps, us)
-    }
-
-    /// `e.instantiateLevelParamsNoCache ps us`: Lean's version only skips the cache of shared
-    /// nodes, which changes no result.
-    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsNoCache")]
-    pub fn instantiate_level_params_no_cache(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
-        instantiate(&e, ps, us)
-    }
 
     /// `e.instantiateLevelParamsArray ps us`.
     #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsArray", boxed)]

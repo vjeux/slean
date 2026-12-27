@@ -161,6 +161,10 @@ impl<'a> Instantiate for MetaObjects<'a, '_, '_> {
     fn lower_index(&mut self, i: &'a Nat, n: u32) -> &'a Nat {
         self.terms.lower_index(i, n)
     }
+
+    fn allocated(&mut self, terms: u64, beside: u64) {
+        self.terms.allocated(terms, beside);
+    }
 }
 
 impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
@@ -186,8 +190,7 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     }
 
     fn head_beta(&mut self, e: Term<'a>) -> Term<'a> {
-        self.terms
-            .term(crate::data::vocab::expr2::head_beta(e.0.clone()))
+        self.terms.term(crate::data::vocab::expr2::head_beta(&e.0))
     }
 
     fn whnf(&mut self, e: Term<'a>) -> MetaResult<Term<'a>> {

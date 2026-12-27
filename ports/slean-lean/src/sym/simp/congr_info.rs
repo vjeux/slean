@@ -59,6 +59,7 @@ pub fn is_fixed_prefix_q(arg_kinds: &[usize]) -> Option<usize> {
 }
 
 /// `mkCongrInfo f` (private).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.mkCongrInfo", lends = [0], boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
     if crate::meta::infer_type::exports::is_proof(s.inner_mut(), f.clone())? {
         return Ok(CongrInfo::none());
@@ -136,13 +137,9 @@ pub fn entry_is_fixed_prefix_q(arg_kinds: &LArray<Boxed<CongrArgKind>>) -> LOpti
     LOption::from_option(is_fixed_prefix_q(&kinds).map(Nat::small))
 }
 
-/// The C entry of `mkCongrInfo f`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.mkCongrInfo", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_congr_info(s: &mut SymM<'_>, f: Expr) -> Res<CongrInfo> {
-    mk_congr_info(s, &f)
-}
-
 /// `CongrInfo.toMessageData info` (private): its constructor and fields, for traces.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData", lends = [0])]
 pub fn congr_info_to_message_data(info: &CongrInfo) -> crate::core::rt::message::MessageData {
     use crate::core::rt::message::{MessageData, of_expr, of_list, of_str, of_text_string};
     use lean_types::lean::meta::sym::sym_m::CongrInfoView;
@@ -180,14 +177,6 @@ pub fn congr_info_to_message_data(info: &CongrInfo) -> crate::core::rt::message:
         }
         CongrInfoView::_Phantom(..) => unreachable!(),
     }
-}
-
-/// `CongrInfo.toMessageData info`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.CongrInfo.0.Lean.Meta.Sym.CongrInfo.toMessageData"
-)]
-pub fn entry_congr_info_to_message_data(info: CongrInfo) -> crate::core::rt::message::MessageData {
-    congr_info_to_message_data(&info)
 }
 
 lean_obj::import! {

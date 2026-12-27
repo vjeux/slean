@@ -47,12 +47,8 @@ pub fn poly_collect_vars(p: Poly, mut s: FoundVars) -> FoundVars {
 }
 
 /// `Expr.collectVars e s`: the variables, left to right.
-#[lean_obj::lean_export("Int.Internal.Linear.Expr.collectVars")]
-pub fn expr_collect_vars(e: Expr, s: FoundVars) -> FoundVars {
-    collect(&e, s)
-}
-
-fn collect(e: &Expr, s: FoundVars) -> FoundVars {
+#[lean_obj::lean_export("Int.Internal.Linear.Expr.collectVars", lends = [0])]
+pub fn collect(e: &Expr, s: FoundVars) -> FoundVars {
     match e.view() {
         ExprView::Num { .. } => s,
         ExprView::Var { i } => collect_var(i.clone(), s),

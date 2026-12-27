@@ -8,17 +8,12 @@ use std::process::Command;
 
 use crate::git::run as git;
 
-/// What is wrong with the commits `base..tip`, the first of it: a difference from stock Lean that nobody approved (spec 004
+/// What is wrong with the commits `base..tip`, all of it: a difference from stock Lean that nobody approved (spec 004
 /// FR80), a limit of `perf/` raised without a cause (spec 040 FR130), a bug's fix without a `Sweep:` line (spec 006 FR14), one of the kernel's that doesn't say whether it fixes
 /// soundness (spec 035 FR35), a file that a build left (spec 004 FR83), a name that the public repository must not have
 /// (FR72). A machine without a list of those can't look for them, and says so: `land` has to have one.
 pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
-    if let Some(why) = unapproved(dir, base, tip) {
-        return Err(why);
-    }
-    if let Some(why) = crate::limits::raised_without_a_word(dir, base, tip) {
-        return Err(why);
-    }
+    let mut wrong: Vec<String> = Vec::new();
     let range = format!("{base}..{tip}");
     let log = asked(
         dir,
@@ -42,7 +37,7 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     }
     let missing = missing_sweep_commits(&commits);
     if !missing.is_empty() {
-        return Err(format!(
+        wrong.push(format!(
             "a bug's fix without a `Sweep: <the other places looked at>` line in its message (spec 006 FR14):\n  {}",
             missing.join("\n  ")
         ));
@@ -53,7 +48,7 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
         .map(|(sha, line)| format!("{sha}: {line}"))
         .collect();
     if !unread.is_empty() {
-        return Err(format!(
+        wrong.push(format!(
             "a `Soundness-Fix:` line that names no fix: its first word is `none`, an issue (`#12`) or a key of letters, digits and `-`, without \
              a sign behind it, and what else there's to say stands in a sentence before (spec 035 FR35):\n  {}",
             unread.join("\n  ")
@@ -61,43 +56,53 @@ pub(crate) fn check(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     }
     let missing = missing_soundness_commits(&of_the_kernel);
     if !missing.is_empty() {
-        return Err(format!(
+        wrong.push(format!(
             "a bug's fix in the kernel without a `Soundness-Fix: #<issue>` or `Soundness-Fix: none` line in its message (spec 035 FR35):\n  {}",
             missing.join("\n  ")
         ));
     }
     match refused_terms() {
-        Ok(_) => refuse(dir, base, tip),
+        Ok(_) => wrong.extend(refuse(dir, base, tip).err()),
         Err(why) => {
             eprintln!(
                 "NOT CHECKED for names that the public repository must not have: {why}. `land` looks for them."
             );
-            outputs(dir, base, tip)?.map_or(Ok(()), Err)
+            wrong.extend(but_for_the_names(dir, base, tip)?);
         }
     }
+    all_of(wrong)
+}
+
+/// An error with everything that's `wrong`.
+fn all_of(wrong: Vec<String>) -> Result<(), String> {
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(wrong.join("\n")),
+    }
+}
+
+/// What the commits `base..tip` must not have, whatever names are refused: a difference that nobody approved, a limit raised without a cause,
+/// a file that a build left.
+fn but_for_the_names(dir: &Path, base: &str, tip: &str) -> Result<Vec<String>, String> {
+    let mut wrong: Vec<String> = unapproved(dir, base, tip).into_iter().collect();
+    wrong.extend(crate::limits::raised_without_a_word(dir, base, tip));
+    wrong.extend(outputs(dir, base, tip)?);
+    Ok(wrong)
 }
 
 /// Refuses the commits `base..tip` when they add a refused name, by its places, a file that a build left, or a difference
 /// that nobody approved, or raise a limit without a cause, and when this machine has no list of the names.
 pub(crate) fn refuse(dir: &Path, base: &str, tip: &str) -> Result<(), String> {
     let terms = refused_terms()?;
-    if let Some(why) = unapproved(dir, base, tip) {
-        return Err(why);
-    }
-    if let Some(why) = crate::limits::raised_without_a_word(dir, base, tip) {
-        return Err(why);
-    }
-    if let Some(why) = outputs(dir, base, tip)? {
-        return Err(why);
-    }
+    let mut wrong = but_for_the_names(dir, base, tip)?;
     let at = range_deny_hits(dir, base, tip, &[], &terms)?;
-    if at.is_empty() {
-        return Ok(());
+    if !at.is_empty() {
+        wrong.push(format!(
+            "the commits hold names that the public repository must not have (spec 004 FR72; edit the line, or the message, a cherry-picked one's too), at:\n  {}",
+            at.join("\n  ")
+        ));
     }
-    Err(format!(
-        "the commits hold names that the public repository must not have (spec 004 FR72; edit the line, or the message, a cherry-picked one's too), at:\n  {}",
-        at.join("\n  ")
-    ))
+    all_of(wrong)
 }
 
 /// spec 004 FR83: what is wrong with the files the commits `base..tip` add, when a build or a test's run
@@ -232,6 +237,169 @@ pub(crate) fn unread(dir: &Path, base: &str, tip: &str) -> Result<Option<String>
             unread.join(", ")
         )
     }))
+}
+
+/// Who reads commits and approves differences: whoever else a message names is unknown, and the commit doesn't land until they stand here.
+const READERS: [&str; 26] = [
+    "adversarial-tests",
+    "alloc-proof",
+    "big-division",
+    "big-gcd",
+    "big-numbers",
+    "big-products",
+    "compat-sweeps",
+    "coordinator",
+    "elaborator core",
+    "frontend",
+    "IR",
+    "kernel-perf",
+    "md-block",
+    "olean/db",
+    "oracle",
+    "perf-corpus-lake",
+    "perf-daemon",
+    "perf-db",
+    "perf-elab-kernel",
+    "perf-jit",
+    "perf-kernel",
+    "perf-meta",
+    "perf-snapshot",
+    "runtime",
+    "soundness-redteam",
+    "tactics",
+];
+
+/// Who has read a commit by its `message`: each of [`READERS`] in a paragraph from its `Read by ` on, but for what stands in brackets, between
+/// backquotes or in a sentence that begins with `Not`, and for `the runtime`, which is slean's. An error where such a paragraph begins with
+/// nobody's name, or says `by` before one that looks like a reader's and isn't there. (A rule that ended a name at a comma or a colon lost
+/// one of two readers in 6 of 466 messages.)
+fn readers(message: &str) -> Result<Vec<&'static str>, String> {
+    let (mut text, mut depth, mut quoted) = (String::new(), 0, false);
+    for paragraph in message.split("\n\n") {
+        (depth, quoted) = (0, false);
+        for c in paragraph.chars() {
+            match c {
+                '`' => quoted = !quoted,
+                _ if quoted => {}
+                '(' => depth += 1,
+                ')' => depth -= 1,
+                _ if depth > 0 => {}
+                '\n' => text.push(' '),
+                c => text.push(c),
+            }
+        }
+        text.push('\n');
+    }
+    let _ = (depth, quoted);
+    let in_word = |c: char| c.is_alphanumeric() || c == '-' || c == '/';
+    let at = |text: &str, i: usize, name: &str| {
+        text[i..].starts_with(name)
+            && !text[..i].ends_with(in_word)
+            && !text[i + name.len()..].starts_with(in_word)
+    };
+    let mut readers = vec![];
+    for paragraph in text.lines() {
+        let Some((_, said)) = paragraph.split_once("Read by ") else {
+            continue;
+        };
+        let said: Vec<&str> = said
+            .split(". ")
+            .filter(|s| !s.starts_with("Not "))
+            .collect();
+        let said = said.join(". ");
+        let first = said.strip_prefix("the ").unwrap_or(&said);
+        if !READERS.iter().any(|r| at(first, 0, r)) {
+            let first: String = first.chars().take(40).collect();
+            return Err(format!(
+                "`Read by {first}` begins with nobody of `READERS` (xtask/src/commits.rs)"
+            ));
+        }
+        for behind in said.split("by ").skip(1) {
+            let word = behind.split(|c| !in_word(c)).next().unwrap_or_default();
+            if word.contains(['-', '/']) && !READERS.contains(&word) {
+                return Err(format!(
+                    "`by {word}`: nobody of `READERS` (xtask/src/commits.rs)"
+                ));
+            }
+        }
+        readers.extend(READERS.iter().filter(|r| {
+            let mut places = said.match_indices(**r).map(|(i, _)| i);
+            places.any(|i| at(&said, i, r) && (**r != "runtime" || !said[..i].ends_with("the ")))
+        }));
+    }
+    Ok(readers)
+}
+
+/// spec 004 FR79, FR80: what the commits `base..tip` say of a reader or an approver who hasn't said so themselves. `words` is what they told
+/// whoever lands: a line each, the commit, who, and when and where, with tabs between. A word is for its commit, and for one with the very
+/// same change ([`change`]): another message or another commit below it asks nobody again. (Dec 26 and 27, 2026: commits landed with
+/// `Read by X` by an author who thought that X had, or would.)
+pub(crate) fn unsaid(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    words: &str,
+) -> Result<Vec<String>, String> {
+    let mut said: Vec<(&str, &str)> = vec![];
+    for l in words
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+    {
+        match l.split('\t').collect::<Vec<_>>()[..] {
+            [commit, who, when, ..] if commit.len() >= 8 && !when.trim().is_empty() => {
+                said.push((commit, who))
+            }
+            _ => return Err(format!("no word (`<commit>\t<who>\t<when, where>`): {l}")),
+        }
+    }
+    // (a commit that this clone hasn't got has no change to compare)
+    let changes: Vec<Option<String>> = said.iter().map(|(c, _)| change(dir, c).ok()).collect();
+    let range = format!("{base}..{tip}");
+    let mut unsaid = vec![];
+    for commit in asked(dir, &["log", "--no-merges", "--format=%H", &range])?.lines() {
+        let message = asked(dir, &["log", "-1", "--format=%B", commit])?;
+        let own = change(dir, commit)?;
+        let approved = message.lines().filter_map(|l| l.strip_prefix(APPROVED));
+        let approved = approved.map(|l| {
+            l.split([',', ':'])
+                .next()
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        });
+        let named = readers(&message).map_err(|e| format!("{}: {e}", &commit[..12]))?;
+        let named = named.into_iter().map(|r| (r.to_string(), "read it"));
+        for (who, what) in named.chain(approved.map(|a| (a, "approved its difference"))) {
+            let is_theirs = |((c, w), theirs): (&(&str, &str), &Option<String>)| {
+                *w == who && (commit.starts_with(c) || theirs.as_ref() == Some(&own))
+            };
+            if !said.iter().zip(&changes).any(is_theirs) {
+                let short = &commit[..12];
+                unsaid.push(format!(
+                    "{short} says that `{who}` {what}, and there's no word of theirs"
+                ));
+            }
+        }
+    }
+    Ok(unsaid)
+}
+
+/// What `commit` changes, whatever its message says and wherever it stands: its patch without the files' hashes and the places of the lines.
+/// White space counts: in a Lean file it can be all that a test is about. (`git patch-id --verbatim` says the same, from git 2.39 on.)
+fn change(dir: &Path, commit: &str) -> Result<String, String> {
+    // (whole, of a file that's no text, too)
+    let patch = asked(dir, &["show", "--format=", "--binary", commit])?;
+    // (a line of a file has a sign or a space before it, and may end in `\r`)
+    let lines = patch.split('\n').map(|l| match l.starts_with("@@ ") {
+        true => "@@",
+        false => l,
+    });
+    let of = lines.filter(|l| !l.starts_with("index "));
+    let of = of.collect::<Vec<_>>().join("\n");
+    match of.is_empty() {
+        true => Err(format!("{commit} changes no file")),
+        false => Ok(of),
+    }
 }
 
 /// Whether commit message `msg` carries a non-empty `Sweep:` line (spec 006 FR14).

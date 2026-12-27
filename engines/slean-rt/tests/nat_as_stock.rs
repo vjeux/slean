@@ -80,6 +80,15 @@ fn ints() -> Vec<Int> {
     v
 }
 
+/// Shifts to the right by more than 2^32 - 1 bits, past which the runtime asks no limbs, and by a big number.
+fn far() -> [Nat; 3] {
+    [
+        Nat::small(1 << 32),
+        Nat::small(MAX_SMALL_NAT as usize),
+        Nat::from_limbs(&[0, 1]),
+    ]
+}
+
 /// A number with whether it is big.
 fn sn(a: &Nat) -> String {
     format!("{a}{}", if a.limbs().is_some() { "b" } else { "" })
@@ -166,6 +175,8 @@ fn below_zero(out: &mut String) {
                 signed(&n::big_shiftr(a, &s_))
             );
         }
+        let far = far().map(|s| signed(&n::big_shiftr(a, &s)));
+        let _ = writeln!(out, "{} shift far: right {}", signed(a), far.join(" "));
         for e in [0usize, 1, 2, 3, 17] {
             let e_ = Nat::small(e);
             let pm: Vec<String> = all.iter().map(|m| signed(&n::powmod(a, &e_, m))).collect();
@@ -177,6 +188,12 @@ fn below_zero(out: &mut String) {
                 pm.join(",")
             );
         }
+    }
+    // (`BitVec.hash` of a number that isn't of its width, too)
+    for a in &all {
+        let of = |w| slean_rt::bits::hash(&Nat::small(w), a).to_string();
+        let hashes = [0, 1, 5, 63, 64, 65, 70, 127, 128, 129, 200, 320].map(of);
+        let _ = writeln!(out, "{} hash {}", signed(a), hashes.join(","));
     }
 }
 
@@ -295,6 +312,8 @@ fn render() -> String {
                 sn(&n::big_shiftr(a, &s_))
             );
         }
+        let far = far().map(|s| sn(&n::big_shiftr(a, &s)));
+        let _ = writeln!(out, "{} shift far: right {}", sn(a), far.join(" "));
         for e in [0usize, 1, 2, 3, 17] {
             let e_ = Nat::small(e);
             let pm: Vec<String> = vs.iter().map(|m| sn(&n::powmod(a, &e_, m))).collect();

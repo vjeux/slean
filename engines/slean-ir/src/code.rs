@@ -144,17 +144,25 @@ impl<H, V: Clone> ByImports<H, V> {
         self.sets.get(key).map(|(h, _)| h)
     }
 
+    /// Holds `h` for the imports at `key`, or what they hold already, which it gives back.
+    pub fn hold(&mut self, key: usize, h: H) -> &H {
+        &self.set(key, || h).0
+    }
+
     /// Records `v` for `f` (or its boxed version) in the imports at `key`, holding `hold()` for
     /// imports not yet recorded.
     pub fn insert(&mut self, key: usize, hold: impl FnOnce() -> H, f: FnId, boxed: bool, v: V) {
+        self.set(key, hold).1.insert((f, boxed), v);
+    }
+
+    /// The set of the imports at `key`, new with `hold()`.
+    fn set(&mut self, key: usize, hold: impl FnOnce() -> H) -> &mut (H, FxMap<(FnId, bool), V>) {
         let sets = self.sets.current();
         if !sets.contains_key(&key) && sets.len() >= self.max {
             sets.clear();
         }
         sets.entry(key)
             .or_insert_with(|| (hold(), FxMap::default()))
-            .1
-            .insert((f, boxed), v);
     }
 }
 
@@ -759,6 +767,19 @@ mod by_imports_tests {
         assert_eq!(c.get(30, f, false), Some(4));
         count_freed();
         assert_eq!(c.get(30, f, false), None, "regions released");
+    }
+
+    /// spec 015 FR36: imports hold what was worked out for them before anything is found, and the first of two that did.
+    #[test]
+    fn imports_hold_one_thing() {
+        let _regions = regions_test_lock();
+        let mut c: ByImports<u32, u32> = ByImports::new(2);
+        assert_eq!(c.held(10), None);
+        assert_eq!(*c.hold(10, 7), 7);
+        assert_eq!(*c.hold(10, 8), 7);
+        let f = intern(&Name::from_dotted("ByImports.f"));
+        c.insert(10, || 9, f, false, 1);
+        assert_eq!((c.held(10), c.get(10, f, false)), (Some(&7), Some(1)));
     }
 }
 

@@ -32,12 +32,8 @@ fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 }
 
 /// `ofPoly p`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofPoly")]
-pub fn of_poly(p: Poly) -> Expr {
-    poly_expr(&p)
-}
-
-fn poly_expr(p: &Poly) -> Expr {
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofPoly", lends = [0])]
+pub fn poly_expr(p: &Poly) -> Expr {
     match p.view() {
         PolyView::Nil => konst(POLY_NIL.get()),
         PolyView::Add { k, v, p } => apps(
@@ -48,12 +44,8 @@ fn poly_expr(p: &Poly) -> Expr {
 }
 
 /// `ofLinExpr e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofLinExpr")]
-pub fn of_lin_expr(e: LinExpr) -> Expr {
-    lin_expr(&e)
-}
-
-fn lin_expr(e: &LinExpr) -> Expr {
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofLinExpr", lends = [0])]
+pub fn lin_expr(e: &LinExpr) -> Expr {
     let bin = |c: &Name, a: &LinExpr, b: &LinExpr| apps(konst(c), [lin_expr(a), lin_expr(b)]);
     match e.view() {
         ExprView::Zero => konst(EXPR_ZERO.get()),

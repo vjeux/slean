@@ -376,7 +376,7 @@ fn check_ambiguous_open<'a, M: OpenDeclM<'a>>(
     use lean_types::lean::data::open_decl::OpenDeclView;
     let opt = ambiguous_open::LINTER_AMBIGUOUS_OPEN.get();
     let lo = get_linter_options(m);
-    if !crate::elab::linter::entries::get_linter_value(opt, &lo) {
+    if !crate::elab::linter::init::get_linter_value(opt, &lo) {
         return Ok(());
     }
     let SyntaxView::Ident {
@@ -769,6 +769,7 @@ pub fn elab_open_decl<'a, M: OpenDeclM<'a>>(
 /// `OpenDecl.checkDeprecatedOpenedName idStx declName`: `declName` reported if it is deprecated,
 /// where `idStx` names it relative to an opened namespace; when the replacement is in that
 /// namespace, the hint offers it relative to the namespace.
+#[lean_obj::lean_export("Lean.Elab.OpenDecl.checkDeprecatedOpenedName", lends = [0, 1], boxed)]
 pub fn check_deprecated_opened_name(
     m: &mut lean_types::monad::MetaM<'_>,
     id_stx: &Syntax,
@@ -816,16 +817,6 @@ pub fn check_deprecated_opened_name(
         decl_name,
         DeprecationHint::custom(mk.into_obj()),
     )
-}
-
-/// The export of `checkDeprecatedOpenedName`.
-#[lean_obj::lean_export("Lean.Elab.OpenDecl.checkDeprecatedOpenedName", boxed)]
-pub fn entry_check_deprecated_opened_name(
-    m: &mut lean_types::monad::MetaM<'_>,
-    id_stx: Syntax,
-    decl_name: Name,
-) -> Res<()> {
-    check_deprecated_opened_name(m, &id_stx, &decl_name)
 }
 
 /// `OpenDecl.resolveNameUsingNamespaces nss idStx`: `resolveNameUsingNamespacesCore` under the

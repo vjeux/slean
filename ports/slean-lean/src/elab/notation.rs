@@ -183,6 +183,7 @@ pub fn expand_notation_item_into_pattern(m: &mut MacroM, stx: &Syntax) -> MResul
 
 /// `removeParenthesesAux parens body`: `body` with the parentheses' outer whitespace when both
 /// carry original source information.
+#[lean_obj::lean_export("Lean.Elab.Command.removeParenthesesAux", lends = [1], boxed)]
 pub fn remove_parentheses_aux(parens: &Syntax, body: &Syntax) -> Syntax {
     let ph = slean_init::core_data::init::prelude::syntax_get_head_info(parens);
     let bh = slean_init::core_data::init::prelude::syntax_get_head_info(body);
@@ -357,11 +358,6 @@ pub mod entries {
         let mut m = MacroM::new(ctx, st);
         let r = super::expand_notation_item_into_pattern(&mut m, &stx);
         m.finish(r)
-    }
-    /// `removeParenthesesAux`.
-    #[lean_obj::lean_export("Lean.Elab.Command.removeParenthesesAux", boxed)]
-    pub fn remove_parentheses_aux(parens: &Syntax, body: Syntax) -> Syntax {
-        super::remove_parentheses_aux(parens, &body)
     }
     /// `removeParentheses`.
     #[lean_obj::lean_export("Lean.Elab.Command.removeParentheses", boxed)]
@@ -605,6 +601,7 @@ fn cmd_unsupported<T>() -> Result<T, Exception> {
     decl = "Lean.Elab.Command.elabNotation",
     lean_src = "Lean/Elab/Notation.lean:135"
 )]
+#[lean_obj::lean_export("Lean.Elab.Command.elabNotation", lends = [0], boxed)]
 pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use crate::elab::macro_arg_util::imports::lift_macro_m;
     use crate::elab::syntax::opt_node;
@@ -792,15 +789,4 @@ pub fn elab_notation(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception
         })?;
     }
     Ok(())
-}
-
-/// Port entry of `elabNotation`.
-pub mod en_entries {
-    use super::*;
-
-    /// `elabNotation` (a `CommandElab`).
-    #[lean_obj::lean_export("Lean.Elab.Command.elabNotation", boxed)]
-    pub fn elab_notation(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
-        super::elab_notation(m, &stx)
-    }
 }

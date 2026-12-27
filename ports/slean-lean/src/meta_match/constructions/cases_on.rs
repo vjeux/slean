@@ -29,6 +29,7 @@ pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 }
 
 /// `isCasesOnViaProjs declName`: whether `casesOn` is built by [`mk_cases_on_via_projs_q`].
+#[lean_obj::lean_export("Lean.isCasesOnViaProjs", lends = [0], boxed)]
 pub fn is_cases_on_via_projs(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
     let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
@@ -110,6 +111,7 @@ pub fn mk_cases_on_via_projs_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<
 }
 
 /// `mkCasesOn declName`: declares `declName.casesOn`.
+#[lean_obj::lean_export("Lean.mkCasesOn", lends = [0], boxed)]
 pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
     let msg_name = decl_name.clone();
     with_trace_node(
@@ -147,11 +149,6 @@ pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.isCasesOnViaProjs", boxed)]
-    pub fn is_cases_on_via_projs(m: &mut MetaM<'_>, decl_name: Name) -> R<bool> {
-        super::is_cases_on_via_projs(m, &decl_name)
-    }
-
     #[lean_obj::lean_export("Lean.mkCasesOnViaProjs?", boxed)]
     pub fn mk_cases_on_via_projs_q(
         m: &mut MetaM<'_>,
@@ -160,10 +157,5 @@ pub mod exports {
         Ok(lean_types::Option::from_option(
             super::mk_cases_on_via_projs_q(m, &decl_name)?,
         ))
-    }
-
-    #[lean_obj::lean_export("Lean.mkCasesOn", boxed)]
-    pub fn mk_cases_on(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
-        super::mk_cases_on(m, &decl_name)
     }
 }

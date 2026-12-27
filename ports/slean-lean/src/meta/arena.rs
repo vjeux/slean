@@ -143,10 +143,10 @@ enum NoAnswer {
 
 /// Nothing counts as heartbeats (spec 001 FR5) until this is dropped, but for what's done in [`OffTheCount::but_for`]: what
 /// slean makes there is in Lean before, or never.
-struct OffTheCount(Cell<u64>);
+pub(crate) struct OffTheCount(Cell<u64>);
 
 impl OffTheCount {
-    fn from_here() -> OffTheCount {
+    pub(crate) fn from_here() -> OffTheCount {
         OffTheCount(Cell::new(slean_leanobj::abi::heartbeats()))
     }
 
@@ -312,7 +312,7 @@ pub(crate) fn throw_meta<T>(
             return crate::meta::check::throw_let_type_mismatch(m, v, ty, nondep);
         }
         Throw::InvalidLet(v, v_ty, ty) => {
-            use crate::meta::check::exports::mk_has_type_but_is_expected_msg;
+            use crate::meta::check::mk_has_type_but_is_expected_msg;
             let none = lean_types::Option::none();
             let why = mk_has_type_but_is_expected_msg(m, v_ty, ty, none, &lean_obj::LArray::new())?;
             crate::m!("invalid let declaration, term", indent_expr(&v), why)
@@ -1090,6 +1090,8 @@ pub(super) struct MetaCtx<'a> {
     /// How often it was asked whether a constant unfolds
     /// ([`slean_meta_arena::ctx::UnkeyedReads::unfolds`]).
     unfolds_asked: Cell<u64>,
+    /// The terms that the question was charged for, or for an answer from before that made some.
+    terms_counted: Cell<u64>,
     /// The head constants unification hints start with, and whether one starts otherwise;
     /// Meta's `unificationHints` setting.
     /// The unification hints' tree.
@@ -1467,7 +1469,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             return b;
         }
         let n = chk.ctx.name_obj(&chk.st, c);
-        let b = crate::env::class::is_class(chk.ctx.env.clone(), &n);
+        let b = crate::env::class::is_class(&chk.ctx.env, &n);
         chk.ctx.tables().classes.borrow_mut().insert(c, b);
         b
     }
@@ -2721,6 +2723,12 @@ impl ReduceCtx for MetaCtx<'_> {
         slean_leanobj::abi::add_heartbeats(n);
     }
 
+    #[inline]
+    fn made(&self, n: slean_meta_arena::beats::Call) {
+        self.called(n);
+        self.terms_counted.set(self.terms_counted.get() + n);
+    }
+
     fn meta_keeps(&mut self, effects: Effects) {
         self.arena.meta_keeps(effects);
     }
@@ -2829,9 +2837,9 @@ impl ReduceCtx for MetaCtx<'_> {
     fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
         // `getUnfoldableConst?` (Lean/Meta/GetUnfoldableConst.lean): a theorem never unfolds.
         if matches!(c, slean_term::decl::ConstantInfo::Thm(_)) {
+            self.called(slean_meta_arena::beats::LOOK_UP);
             return false;
         }
-        self.called(slean_meta_arena::beats::UNFOLDABLE);
         self.unfolds_asked.set(self.unfolds_asked.get() + 1);
         let n = c.name();
         let key = (
@@ -2848,11 +2856,17 @@ impl ReduceCtx for MetaCtx<'_> {
             self.custom_can_unfold.as_ref()
         };
         if custom.is_none()
-            && let Some(&unfolds) = self.tables().unfold.borrow().get(&key)
+            && let Some(&(unfolds, beats)) = self.tables().unfold.borrow().get(&key)
         {
+            self.called(beats);
             return unfolds;
         }
         let name = self.name_obj(st, n);
+        let beats = match crate::env::environment::is_imported_const(&self.env, &name) {
+            true => slean_meta_arena::beats::UNFOLDABLE,
+            false => slean_meta_arena::beats::UNFOLDABLE_HERE,
+        };
+        self.called(beats);
         let hidden = !matches!(
             heads::kind_in_view(&self.env, &name),
             Some(ConstantKind::Defn | ConstantKind::Thm)
@@ -2893,7 +2907,8 @@ impl ReduceCtx for MetaCtx<'_> {
             )
         };
         if custom.is_none() {
-            self.tables().unfold.borrow_mut().insert(key, unfolds);
+            let known = (unfolds, beats);
+            self.tables().unfold.borrow_mut().insert(key, known);
         }
         unfolds
     }
@@ -2916,6 +2931,10 @@ impl ReduceCtx for MetaCtx<'_> {
         };
         let r = match step {
             CoreStep::Stays => return Ok(None),
+            CoreStep::Definition => {
+                chk.ctx.called(slean_meta_arena::beats::AUX_DEF);
+                return Ok(None);
+            }
             CoreStep::Axiom => {
                 // (`reduceRecMatcher?` doesn't count it.)
                 if in_whnf_core {
@@ -3004,6 +3023,7 @@ impl ReduceCtx for MetaCtx<'_> {
         use slean_meta_arena::ctx::Delta;
         let f = chk.st.app_head(e);
         let TExprView::Const(c, ls) = chk.st.expr_view(f) else {
+            chk.ctx.called(slean_meta_arena::beats::UNFOLD_NOTHING);
             return Ok(Delta::Stop);
         };
         let has_args = f != e;
@@ -3016,6 +3036,7 @@ impl ReduceCtx for MetaCtx<'_> {
             chk.ensure(c)?;
             chk.find_const(c)
         } else {
+            chk.ctx.called(slean_meta_arena::beats::LOOK_UP);
             None
         };
         let how = heads::Unfolding {
@@ -3025,7 +3046,14 @@ impl ReduceCtx for MetaCtx<'_> {
         };
         let unfolds = || info.as_ref().is_some_and(|c| chk.ctx.unfold_ok(&chk.st, c));
         match heads::delta_step(kind, how, unfolds) {
-            DeltaStep::Stays => return Ok(Delta::Stop),
+            DeltaStep::Stays => {
+                // `unfoldProjInstWhenInstances?`
+                if has_args {
+                    let beats = asks_projection(chk, c);
+                    chk.ctx.called(beats);
+                }
+                return Ok(Delta::Stop);
+            }
             DeltaStep::Unknown => return unknown_constant(chk, c),
             DeltaStep::Axiom => {
                 record_unfold_axiom(chk, c);
@@ -3150,7 +3178,11 @@ impl ReduceCtx for MetaCtx<'_> {
         use slean_meta_arena::ctx::Spent;
         match spent {
             Spent::Step => {}
-            Spent::Again(n) => chk.ctx.count(n),
+            Spent::Again(n) => {
+                chk.ctx.count(n);
+                let counted = chk.ctx.terms_counted.get();
+                chk.ctx.terms_counted.set(counted.saturating_add(n));
+            }
         }
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
@@ -3852,7 +3884,10 @@ fn unfold_default(
         return Ok(Delta::Applied(value, (params.clone(), levels), args));
     }
     let value = chk.value_at_levels(f, value, params);
-    let e1 = beta(chk, value, &args);
+    // (`deltaBetaCached`: Lean has most of these terms from before, so nothing is charged for them.)
+    let (body, n) = under_funs(chk, value, args.len(), false);
+    let body = chk.instantiate_rev(body, &args[..n]);
+    let e1 = chk.st.mk_apps(body, &args[n..]);
     if args.is_empty()
         || chk.ctx.transparency() != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
@@ -3884,6 +3919,9 @@ fn unfold_proj_inst(
     c: NameId,
 ) -> slean_meta_arena::R<Option<ExprId>> {
     use TransparencyMode as T;
+    use slean_meta_arena::ctx::ReduceCtx as _;
+    let beats = asks_projection(chk, c);
+    chk.ctx.called(beats);
     let name = chk.ctx.name_obj(&chk.st, c);
     let from_class =
         crate::core::proj_fns::get_projection_fn_info_q(chk.ctx.env.clone(), name.clone())
@@ -3892,7 +3930,6 @@ fn unfold_proj_inst(
     if !from_class {
         return Ok(None);
     }
-    use slean_meta_arena::ctx::ReduceCtx as _;
     chk.ctx.called(slean_meta_arena::beats::PROJ_INST);
     // `withDefault <| unfoldDefinition? e`: `canUnfold` at `default`, a custom predicate's verdict
     // where one is set (`unfold_ok`).
@@ -3923,6 +3960,19 @@ fn unfold_proj_inst(
     Ok(Some(slean_meta_arena::assign::head_beta(chk, r)))
 }
 
+/// What `unfoldProjInstWhenInstances?` takes to find out whether `c` is a class's projection function, or that it needn't.
+fn asks_projection(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    c: NameId,
+) -> slean_meta_arena::beats::Call {
+    use TransparencyMode as T;
+    let asks = matches!(chk.ctx.transparency(), T::Instances | T::Implicit);
+    match asks && with_const_facts(chk, c, |f, _| f.imported) {
+        true => slean_meta_arena::beats::PROJECTION_INFO,
+        false => slean_meta_arena::beats::PROJECTION_INFO_HERE,
+    }
+}
+
 /// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`, peeling `MData` when
 /// `!preserve_mdata`).
 fn beta_with_mdata(
@@ -3931,9 +3981,20 @@ fn beta_with_mdata(
     args: &[ExprId],
     preserve_mdata: bool,
 ) -> ExprId {
+    let (body, n) = under_funs(chk, f, args.len(), preserve_mdata);
+    chk.beta_body(body, args, n)
+}
+
+/// What's under `f`'s first `most` `fun`s, or as many as it has, and how many they are.
+fn under_funs(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    f: ExprId,
+    most: usize,
+    preserve_mdata: bool,
+) -> (ExprId, usize) {
     let mut v = f;
     let mut i = 0;
-    while i < args.len() {
+    while i < most {
         match chk.st.expr_view(v) {
             TExprView::Lam(_, _, body, _) => {
                 v = body;
@@ -3945,11 +4006,7 @@ fn beta_with_mdata(
             _ => break,
         }
     }
-    if i == 0 {
-        return chk.st.mk_apps(v, args);
-    }
-    let v = chk.instantiate_rev(v, &args[..i]);
-    chk.st.mk_apps(v, &args[i..])
+    (v, i)
 }
 
 /// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`, `preserveMData := false`).
@@ -4407,6 +4464,7 @@ pub fn unfold_proj_inst_native(
 /// spec 027 FR42: Meta's `MVarId.checkedAssign id val` (`checkedAssignImpl`,
 /// `@[export lean_checked_assign]`) answered natively: `val`, as `checkAssignment` fixes it,
 /// assigned to `id` when the check succeeds.
+#[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", owned_slots = [0, 1, 2, 3], lends = [0, 1], boxed)]
 pub fn checked_assign_native(
     m: &mut MetaM<'_>,
     id: &MVarId,
@@ -5188,6 +5246,14 @@ fn flush_trace(m: &mut MetaM<'_>, eff: &mut NativeEffects) -> crate::meta::impor
     trace.into_trace(m)
 }
 
+/// The warnings of `checkExponent` and `checkShiftLeft` about the numbers that the engine refused: a declaration has one of each kind (`logMessageKind`).
+fn warn_of_refused(
+    m: &mut MetaM<'_>,
+    refused: Vec<Refused>,
+) -> crate::meta::imports::MetaResult<()> {
+    refused.iter().try_for_each(|n| n.warn(m))
+}
+
 /// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
 /// Lean recorded before an exception (traces, diagnostics) stays in its state (spec 023 FR102,
 /// FR105).
@@ -5199,9 +5265,7 @@ fn flush_native_effects(
         return Ok(());
     };
     let mut eff = *eff;
-    for n in std::mem::take(&mut eff.refused) {
-        n.warn(m)?;
-    }
+    warn_of_refused(m, std::mem::take(&mut eff.refused))?;
     flush_trace(m, &mut eff)?;
     crate::meta::basic_state::record_counts(m, eff.diag_counts);
     for n in eff.diag_instances {
@@ -6008,6 +6072,7 @@ fn new_meta_ctx<'a>(
         acfg,
         opts: CountedOptions::new(opts),
         unfolds_asked: Cell::new(0),
+        terms_counted: Cell::new(0),
         hints: None,
         lctx: m.lctx().clone(),
         macro_scopes: 0,
@@ -6309,8 +6374,8 @@ struct SessionTables {
     /// The checker's constant names as Lean's.
     names: RefCell<FxHashMap<NameId, Name>>,
     /// Whether a constant unfolds (`canUnfold`) by transparency and matcher reduction, for the
-    /// session.
-    unfold: RefCell<FxHashMap<(u8, bool, NameId), bool>>,
+    /// session, and what asking takes in Lean.
+    unfold: RefCell<FxHashMap<(u8, bool, NameId), (bool, slean_meta_arena::beats::Call)>>,
     /// What reduction asks of a constant's environment entries, for the session
     /// ([`const_facts`]).
     facts: RefCell<FxHashMap<NameId, std::rc::Rc<ConstFacts>>>,
@@ -6572,6 +6637,7 @@ fn in_realization<'c, T>(
         options = rc.opts().as_obj().clone(),
         opts = CountedOptions::new(opts),
         unfolds_asked = Cell::new(0),
+        terms_counted = Cell::new(0),
         custom_can_unfold = None,
         hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
         meta_tiers = None,
@@ -8405,12 +8471,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.isExprDefEqAuxImpl", symbol = "lean_is_expr_def_eq", owned_slots = [0, 1, 2, 3], boxed)]
     pub fn is_expr_def_eq_aux_impl(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         super::is_def_eq_native(m, super::DefEq::Aux, t, s)
-    }
-
-    /// `checkedAssignImpl mvarId val` (`@[export lean_checked_assign]`, spec 027 FR42).
-    #[lean_obj::lean_export("Lean.Meta.checkedAssignImpl", symbol = "lean_checked_assign", owned_slots = [0, 1, 2, 3], boxed)]
-    pub fn checked_assign_impl(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResult<bool> {
-        super::checked_assign_native(m, &id, &val)
     }
 }
 

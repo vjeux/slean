@@ -134,11 +134,11 @@ fn with_scope_opts(
 
 /// `mkInputContext input "<input>"`: what a request's text is parsed from.
 fn request_s_text(input: &str) -> lean_types::lean::parser::types::InputContext {
-    slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
-        LString::new(input),
-        LString::new("<input>"),
+    slean_lean::parser::safe::extension::mk_input_context(
+        &LString::new(input),
+        &LString::new("<input>"),
         true,
-        PosRaw::mk(Nat::small(input.len())),
+        &PosRaw::mk(Nat::small(input.len())),
     )
 }
 
@@ -371,7 +371,7 @@ fn error_at_start(e: IoError) -> LMessage {
         MessageSeverity::Error,
         false,
         LString::new(""),
-        slean_lean::data::vocab::message::message_of_format(
+        slean_lean::data::vocab::message::of_format(
             lean_types::init::data::format::basic::Format::text(text),
         ),
     )

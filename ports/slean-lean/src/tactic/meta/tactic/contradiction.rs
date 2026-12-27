@@ -127,10 +127,7 @@ fn elim_empty(
             let subst = isg.subst().clone();
             let found = m.with_mvar_context(&g, |m| {
                 for field in &fields {
-                    let field = crate::tactic::meta::tactic::fvar_subst::exports::apply(
-                        subst.clone(),
-                        field,
-                    );
+                    let field = crate::meta::meta_tactic::fvar_subst::apply(&subst, field);
                     if let ExprView::Fvar { fvar_id: ff } = field.view() {
                         let ff = ff.clone();
                         if is_elim_empty_inductive_candidate(m, &ff)?
@@ -161,7 +158,7 @@ pub fn elim_empty_inductive(
     m.with_mvar_context(mvar_id, |m| {
         if is_elim_empty_inductive_candidate(m, fvar_id)? {
             commit_when(m, |m| {
-                let g = crate::tactic::meta::tactic::apply::exports::exfalso(m, mvar_id.clone())?;
+                let g = crate::meta::meta_tactic::apply::exfalso(m, &mvar_id)?;
                 let mut fuel = fuel;
                 elim_empty(m, &mut fuel, &g, fvar_id)
             })
@@ -244,7 +241,7 @@ pub fn mk_gen_diseq_false_proof_q(
         }
         let false_proof =
             m.instantiate_mvars(crate::tactic::expr_util::mk_app_n(h.clone(), args.clone()));
-        if crate::meta::has_assignable_mvar::exports::has_assignable_mvar(m, false_proof.clone())? {
+        if crate::meta::has_assignable_mvar::has_assignable_mvar(m, &false_proof)? {
             return Ok(None);
         }
         Ok(Some(false_proof))

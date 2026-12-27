@@ -20,7 +20,7 @@ use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 /// `Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie imports`.
 pub fn available_imports_to_import_trie(imports: &LArray<Name>) -> Obj {
-    let mut trie = crate::data::data::name_trie::empty();
+    let mut trie = crate::data::data::prefix_tree::empty_obj();
     for i in imports.iter() {
         trie = crate::data::data::name_trie::insert(
             trie,
@@ -43,9 +43,9 @@ pub fn is_import_completion_request(
     header_stx: &TSyntax,
     params: CompletionParams,
 ) -> bool {
-    let completion_pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(
+    let completion_pos = crate::data::data::lsp_utf16::lsp_to_utf8(
         text,
-        params.to_text_document_position_params().position().clone(),
+        &params.to_text_document_position_params().position(),
     );
     let raw = header_stx.raw();
     let header_start = slean_init::core_data::init::prelude::syntax_get_pos_q(raw, false)
@@ -164,7 +164,7 @@ pub fn find(
     available_imports: &LArray<Name>,
 ) -> CompletionList {
     let trie = available_imports_to_import_trie(available_imports);
-    let completion_pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, pos.clone());
+    let completion_pos = crate::data::data::lsp_utf16::lsp_to_utf8(text, &pos);
     let items: Vec<CompletionItem> =
         if is_import_name_completion_request(header_stx.clone(), &completion_pos) {
             lean_obj::retype::<_, lean_obj::LArray<Name>>(crate::data::data::name_trie::to_array(

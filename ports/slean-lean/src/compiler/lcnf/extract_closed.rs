@@ -128,8 +128,8 @@ impl Extract<'_> {
                     return Ok(false);
                 }
                 if crate::compiler_ir::compiler::never_extract_attr::has_never_extract_attribute(
-                    m.inner().env().clone(),
-                    decl_name.clone(),
+                    &m.inner().env(),
+                    &decl_name,
                 ) {
                     return Ok(false);
                 }

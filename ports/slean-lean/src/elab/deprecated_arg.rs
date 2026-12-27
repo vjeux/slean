@@ -38,12 +38,12 @@ pub fn find_deprecated_arg_q(
     );
     let empty = TreeMap::<Name, Obj>::empty().into_obj();
     let state: TreeMap<Name, TreeMap<Name, DeprecatedArgEntry>> =
-        ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+        ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
             lean_types::init::prelude::Inhabited::from_obj(empty),
             ext,
-            env,
+            &env,
             to_env_ext.async_mode(),
-            <Name as lean_types::init::prelude::NameApi>::anonymous(),
+            &<Name as lean_types::init::prelude::NameApi>::anonymous(),
         ));
     match state
         .get(cmp, decl_name)
@@ -58,9 +58,7 @@ pub fn find_deprecated_arg_q(
 /// replacement and the text when the entry has them).
 #[lean_obj::lean_export("Lean.Elab.formatDeprecatedArgMsg")]
 pub fn format_deprecated_arg_msg(entry: DeprecatedArgEntry) -> MessageData {
-    let s = |t: &str| {
-        crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(t))
-    };
+    use crate::elab::port_util::text as s;
     let c = MessageData::compose;
     let base = c(
         c(

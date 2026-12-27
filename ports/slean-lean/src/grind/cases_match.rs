@@ -57,7 +57,9 @@ pub fn is_match_cond_candidate(e: &Expr) -> bool {
 }
 
 /// `addMatchCondsToAlt alt` (private).
-fn add_match_conds_to_alt(alt: &Expr) -> Expr {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToAlt", lends = [0])]
+pub fn add_match_conds_to_alt(alt: &Expr) -> Expr {
     let ExprView::ForallE {
         binder_type: d,
         body: b,
@@ -151,14 +153,6 @@ fn with_new_eqs<R>(
     lp(m, targets, targets_new, 0, Vec::new(), Vec::new(), k)
 }
 
-/// `addMatchCondsToAlt`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToAlt"
-)]
-pub fn entry_add_match_conds_to_alt(alt: Expr) -> Expr {
-    add_match_conds_to_alt(&alt)
-}
-
 /// `addMatchCondsToSplitter`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToSplitter",
@@ -192,8 +186,8 @@ pub fn mk_motive_and_refls(
     m.forall_telescope_reducing_aux(aux_type, Some(discrs.len()), false, false, |m, xs, _| {
         let xs = xs.to_vec();
         with_new_eqs(m, &discrs, &xs, |m, eqs, eq_refls| {
-            let ty = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
-            let ty = crate::meta::binding::exports::mk_forall_fvars(
+            let ty = crate::meta::tactic_util::get_type(m, &mvar_id)?;
+            let ty = crate::meta::binding::mk_forall_fvars(
                 m,
                 &LArray::from_vec(eqs),
                 ty,
@@ -202,7 +196,7 @@ pub fn mk_motive_and_refls(
                 true,
                 BinderInfo::Implicit,
             )?;
-            let motive = crate::meta::binding::exports::mk_lambda_fvars(
+            let motive = crate::meta::binding::mk_lambda_fvars(
                 m,
                 &LArray::from_vec(xs.clone()),
                 ty,
@@ -224,7 +218,7 @@ pub fn mk_motive_and_refls(
     boxed
 )]
 pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> Res<()> {
-    let tag: Name = crate::meta::tactic_util::exports::get_tag(m, mvar_id)?;
+    let tag: Name = crate::meta::tactic_util::get_tag(m, &mvar_id)?;
     let all: Vec<&Expr> = mvars.iter().collect();
     if let [only] = all.as_slice() {
         crate::meta::tactic_util::exports::set_tag(
@@ -280,7 +274,7 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
         };
         let r = mk_motive_and_refls(m, mvar_id.clone(), &e, app.clone())?;
         let (motive, eq_refls) = (r.fst().clone(), r.snd().clone());
-        let target = crate::meta::tactic_util::exports::get_type(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type(m, &mvar_id)?;
         let mut us: Vec<Level> = app.matcher_levels().iter().cloned().collect();
         if let Some(i) = app.to_matcher_info().u_elim_pos_q().get().cloned() {
             let l = get_level(m, target)?;
@@ -289,10 +283,8 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
                 *slot = l;
             }
         }
-        let eqns = crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
-            m,
-            app.matcher_name().clone(),
-        )?;
+        let eqns =
+            crate::meta_match::match_::match_eqs::get_equations_for_impl(m, &app.matcher_name())?;
         let mut splitter_app =
             Expr::r#const(eqns.splitter_name().clone(), lean_types::List::from_vec(us));
         for p in app.params().iter() {

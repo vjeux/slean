@@ -79,7 +79,9 @@ const MSG_EMBED: [(&str, usize, Option<&[&str]>); 4] = [
 ];
 
 /// `MsgEmbed`'s packets' `toJson`; `highlighted` is the nullary constructor of WidgetRequests'.
-fn msg_embed_to_json(p: &Obj) -> Json {
+#[lean_obj::lean_export(
+    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.2315129857._hygCtx._hyg.68", lends = [0])]
+pub fn msg_embed_to_json(p: &Obj) -> Json {
     let Some(c) = p.ctor() else {
         // `highlighted` (tag 4): `Json.str "highlighted"`.
         return Json::from_obj(
@@ -340,14 +342,6 @@ pub fn diagnostic_with_from_json(j: Json) -> Except<LString, Obj> {
 )]
 pub fn msg_embed_packet_from_json(j: Json) -> Except<LString, Obj> {
     msg_embed_from_json(&j, false)
-}
-
-/// `MsgEmbed`'s packet's derived `toJson`.
-#[lean_obj::lean_export(
-    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.2315129857._hygCtx._hyg.68"
-)]
-pub fn msg_embed_packet_to_json(p: Obj) -> Json {
-    msg_embed_to_json(&p)
 }
 
 // ----- Lean.Server.FileWorker.WidgetRequests -----

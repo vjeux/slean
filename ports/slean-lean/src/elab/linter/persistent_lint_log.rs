@@ -51,11 +51,13 @@ fn all_module_entries<T: Value>(env: &LeanEnvironment, ext: &Obj) -> LArray<Prod
 }
 
 /// `getAllLints env`: each imported module with the lints its build recorded.
+#[lean_obj::lean_export("Lean.Linter.getAllLints", boxed)]
 pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
     all_module_entries(env, LINT_LOG_EXT.get())
 }
 
 /// `getAllCodeQualityEntries env`: each imported module with its recorded code-quality entries.
+#[lean_obj::lean_export("Lean.Linter.getAllCodeQualityEntries", boxed)]
 pub fn get_all_code_quality_entries(
     env: &LeanEnvironment,
 ) -> LArray<Prod<Name, LArray<CodeQualityLogEntry>>> {
@@ -65,6 +67,7 @@ pub fn get_all_code_quality_entries(
 /// `recordLints fileMap env commandLints`: each command's linter messages (those whose data
 /// `isLinterMessage` with a non-anonymous kind), serialized and added to `lintLogExt` with the
 /// position of the command's declaration range (tactic-meta track).
+#[lean_obj::lean_export("Lean.Linter.recordLints", world, boxed, reads = file)]
 pub fn record_lints(
     file_map: &lean_types::lean::data::position::FileMap,
     env: LeanEnvironment,
@@ -104,7 +107,7 @@ pub fn record_lints(
             v
         });
         for m in msgs.iter() {
-            if !crate::elab::linter::init::tag_entries::is_linter_message(m.data().clone()) {
+            if !crate::elab::linter::init::is_linter_message(&m.data()) {
                 continue;
             }
             let kind = crate::data::vocab::message::kind(m.data());
@@ -175,35 +178,6 @@ pub mod entries {
         e: lean_types::lean::linter::code_quality::basic::Entry,
     ) -> Obj {
         super::log_code_quality_entry(inst, e)
-    }
-
-    /// `recordLints fileMap env commandLints` (`BaseIO`).
-    #[lean_obj::lean_export("Lean.Linter.recordLints", world, boxed, reads = file)]
-    pub fn record_lints(
-        file_map: &lean_types::lean::data::position::FileMap,
-        env: LeanEnvironment,
-        command_lints: &LArray<
-            Prod<
-                lean_types::Option<lean_types::init::prelude::Syntax>,
-                lean_types::lean::message::MessageLog,
-            >,
-        >,
-    ) -> LeanEnvironment {
-        super::record_lints(file_map, env, command_lints)
-    }
-
-    /// `getAllLints`.
-    #[lean_obj::lean_export("Lean.Linter.getAllLints", boxed)]
-    pub fn get_all_lints(env: &LeanEnvironment) -> LArray<Prod<Name, LArray<LintEntry>>> {
-        super::get_all_lints(env)
-    }
-
-    /// `getAllCodeQualityEntries`.
-    #[lean_obj::lean_export("Lean.Linter.getAllCodeQualityEntries", boxed)]
-    pub fn get_all_code_quality_entries(
-        env: &LeanEnvironment,
-    ) -> LArray<Prod<Name, LArray<CodeQualityLogEntry>>> {
-        super::get_all_code_quality_entries(env)
     }
 }
 

@@ -88,8 +88,8 @@ pub fn document_meta_mk_input_context(doc: DocumentMeta) -> InputContext {
 /// `Lean.Server.replaceLspRange text r newText`: `text` with the range `r` (LSP UTF-16
 /// positions) replaced by `newText` (line endings normalized).
 pub fn replace_lsp_range(text: &FileMap, r: Range, new_text: &LString) -> FileMap {
-    let start = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.start().clone());
-    let end = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(text, r.end().clone());
+    let start = crate::data::data::lsp_utf16::lsp_to_utf8(text, &r.start());
+    let end = crate::data::data::lsp_utf16::lsp_to_utf8(text, &r.end());
     let src = text.source();
     let pre = slean_rt::string::utf8_extract(
         src,
@@ -177,8 +177,8 @@ pub fn mk_file_progress_at_pos_notification(
     let text = m.text();
     let end = PosRaw::mk(Nat::small(text.source().as_bytes().len()));
     let range = Range::mk(
-        crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), pos),
-        crate::data::data::lsp_utf16::utf8_pos_to_lsp_pos(text.clone(), &end),
+        crate::data::data::lsp_utf16::utf8_to_lsp(&text, pos),
+        crate::data::data::lsp_utf16::utf8_to_lsp(&text, &end),
     );
     let info = LeanFileProgressProcessingInfo::mk(range, kind);
     mk_file_progress_notification(&m, LArray::from_vec(vec![info]))

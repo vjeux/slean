@@ -12,6 +12,7 @@ use lean_types::init::meta_types::Occurrences;
 
 /// `kabstract e p occs`. A question the native engine declines (none is known: spec 027 FR21,
 /// DIFFERENCES.md) is an error naming why.
+#[lean_obj::lean_export("Lean.Meta.kabstract", lends = [0, 1, 2], boxed)]
 pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> MetaResult<Expr> {
     match crate::meta::arena::kabstract(m, e, p, occs)? {
         Ok(r) => Ok(r),
@@ -19,16 +20,5 @@ pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> M
             m,
             crate::m!("the native kabstract declined: ", why),
         ),
-    }
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    /// `Lean.Meta.kabstract`.
-    #[lean_obj::lean_export("Lean.Meta.kabstract", boxed)]
-    pub fn kabstract(m: &mut MetaM<'_>, e: Expr, p: Expr, occs: Occurrences) -> MetaResult<Expr> {
-        super::kabstract(m, &e, &p, &occs)
     }
 }

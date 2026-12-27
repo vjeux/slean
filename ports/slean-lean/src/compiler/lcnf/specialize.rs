@@ -402,8 +402,8 @@ impl Spec {
                 .map(|d| i.internalize_code_decl(d))
                 .collect::<Res<_>>()?;
             let inst_param = |p: &Param| {
-                let ty = crate::meta::level_params::exports::instantiate_level_params_no_cache(
-                    p.r#type().clone(),
+                let ty = crate::meta::level_params::instantiate(
+                    &p.r#type(),
                     sig.level_params().clone(),
                     us.clone(),
                 );
@@ -459,7 +459,7 @@ impl Spec {
             decl.recursive(),
             lean_types::Option::none(),
         );
-        Ok(crate::compiler::lcnf::level::entries::decl_set_level_params(d))
+        Ok(crate::compiler::lcnf::level::decl_set_level_params(d))
     }
 
     /// `specializeApp?`.
@@ -1367,12 +1367,12 @@ pub fn find_spec_cache_q(
             .clone();
     // `Inhabited Cache` (an empty `SMap`), only for an environment without the extension.
     let inh = lean_types::init::prelude::Inhabited::from_obj(Cache::empty().into_obj());
-    let st: Cache = ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+    let st: Cache = ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
         inh,
         ext_obj,
-        c.env().clone(),
+        &c.env(),
         &mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     ));
     st.find(key).cloned()
 }
@@ -1444,7 +1444,7 @@ fn mk_key(
         let mut pre = |_: &mut lean_types::monad::MetaM<'_>, e: &lean_types::lean::expr::Expr| {
             Ok(
                 if crate::data::vocab::expr2::is_head_beta_target(e, false) {
-                    Step::Visit(crate::data::vocab::expr2::head_beta(e.clone()))
+                    Step::Visit(crate::data::vocab::expr2::head_beta(&e))
                 } else {
                     Step::Continue(None)
                 },

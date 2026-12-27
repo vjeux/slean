@@ -59,6 +59,7 @@ fn optional_of_kind(stx: &Syntax, kind: &Name) -> Option<Option<Syntax>> {
 
 /// `mkAuxDefName suggestion`: the name of an auxiliary definition based on `suggestion`, as
 /// `aux_def` uses: public and relative to the current namespace.
+#[lean_obj::lean_export("Lean.Elab.Command.mkAuxDefName", boxed)]
 pub fn mk_aux_def_name(m: &mut CommandM<'_>, suggestion: Name) -> CommandResult<Name> {
     let main_module = crate::elab::command::get_main_module(m)?;
     let id = slean_init::core_data::init::prelude::name_append(
@@ -202,12 +203,6 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Elab.Command.elabAuxDef", boxed)]
     pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         super::elab_aux_def(m, stx)
-    }
-
-    /// `mkAuxDefName suggestion`.
-    #[lean_obj::lean_export("Lean.Elab.Command.mkAuxDefName", boxed)]
-    pub fn mk_aux_def_name(m: &mut CommandM<'_>, suggestion: Name) -> CommandResult<Name> {
-        super::mk_aux_def_name(m, suggestion)
     }
 }
 

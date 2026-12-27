@@ -308,7 +308,7 @@ fn finalize_body(m: &mut StructInstM<'_>) -> Result<Expr> {
         crate::core::rt::trace::trace(m, ELAB_STRUCT_INST.get(), move || {
             MessageData::compose(
                 text(header),
-                crate::data::vocab::message_format::indent_expr_port(v),
+                crate::data::vocab::message_format::indent_expr(&v),
             )
         })
     };
@@ -407,16 +407,16 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 .reduce(MessageData::compose)
                 .expect("nonempty")
         })?;
-        let value_type = crate::meta::infer_type::exports::infer_type_imp(
+        let value_type = crate::meta::infer_type::infer_type_imp(
             m.inner_mut().inner_mut(),
             field_value.clone(),
         )?;
-        if !crate::meta::meta_basic::exports::is_expr_def_eq(
+        if !crate::meta::meta_basic::is_expr_def_eq(
             m.inner_mut().inner_mut(),
             field_type.clone(),
             value_type.clone(),
         )? {
-            let has_type = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+            let has_type = crate::meta::check::mk_has_type_but_is_expected_msg(
                 m.inner_mut().inner_mut(),
                 value_type,
                 field_type,
@@ -486,11 +486,8 @@ pub fn get_parent_struct_type(
     }
     use lean_types::ProdApi;
     let meta = m.inner_mut().inner_mut();
-    let c = crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
-        meta,
-        parent_struct_name,
-    )?;
-    let ty = crate::meta::infer_type::exports::infer_type_imp(meta, c.clone())?;
+    let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(meta, &parent_struct_name)?;
+    let ty = crate::meta::infer_type::infer_type_imp(meta, c.clone())?;
     let r = crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
         meta,
         ty,
@@ -555,7 +552,7 @@ pub fn get_struct_name(
     let Some(expected_type) = expected_type_q.get().cloned() else {
         return use_source(m);
     };
-    let expected_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), expected_type)?;
+    let expected_type = crate::meta::whnf::whnf_imp(m.inner_mut(), expected_type)?;
     let head = crate::data::vocab::expr::get_app_fn(&expected_type);
     let ExprView::Const {
         decl_name: const_name,
@@ -568,7 +565,7 @@ pub fn get_struct_name(
     if !crate::env::structure::is_structure(env, const_name.clone()) {
         let msg = MessageData::compose(
             text("invalid {...} notation, structure type expected"),
-            crate::data::vocab::message_format::indent_expr_port(expected_type),
+            crate::data::vocab::message_format::indent_expr(&expected_type),
         );
         return crate::core::rt::monad_env::throw_error(m, msg);
     }
@@ -715,9 +712,8 @@ pub fn get_struct_sources(
                     false,
                     false,
                 )?;
-                let src_type =
-                    crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), src.clone())?;
-                let src_type = crate::meta::whnf::exports::whnf_imp(m.inner_mut(), src_type)?;
+                let src_type = crate::meta::infer_type::infer_type_imp(m.inner_mut(), src.clone())?;
+                let src_type = crate::meta::whnf::whnf_imp(m.inner_mut(), src_type)?;
                 crate::elab::term::term_elab_m::try_postpone_if_mvar(m, src_type.clone())?;
                 let struct_name =
                     crate::meta::structure::exports::get_structure_name(m.inner_mut(), &src_type)?;
@@ -886,7 +882,7 @@ pub fn mk_ctor_header(
         &ps,
     );
     if let Some(structure_type) = structure_type_q.get().cloned() {
-        crate::meta::meta_basic::exports::is_expr_def_eq(
+        crate::meta::meta_basic::is_expr_def_eq(
             m.inner_mut(),
             structure_type,
             struct_type.clone(),
@@ -1210,7 +1206,7 @@ pub fn normalize_field(
                             false,
                         ),
                         text("` has only "),
-                        crate::data::vocab::message::message_of_format(Format::text(
+                        crate::data::vocab::message::of_format(Format::text(
                             lean_obj::LString::new(&size.to_string()),
                         )),
                         text(" fields"),
@@ -2228,7 +2224,7 @@ pub fn get_parent_struct_type_q(
                         crate::data::vocab::message::message_of_name(n),
                         "`, failed, computed type depends on ",
                         crate::data::vocab::message_format::of_expr_port(s),
-                        crate::data::vocab::message_format::indent_expr_port(t)
+                        crate::data::vocab::message_format::indent_expr(&t)
                     )
                 })?;
                 return Ok(LOption::none());
@@ -2438,7 +2434,7 @@ fn process_proj_aux(
         )?;
         let e_type = crate::meta::imports::infer_type(meta, e.clone())?;
         if !crate::meta::basic_misc::exports::is_def_eq(meta, e_type.clone(), field_type.clone())? {
-            let msg = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+            let msg = crate::meta::check::mk_has_type_but_is_expected_msg(
                 meta,
                 e_type,
                 field_type.clone(),
@@ -2834,7 +2830,7 @@ fn try_synth_parent(m: &mut StructInstM<'_>, parent_name: &Name, parent_ty: &Exp
     use lean_types::lean::data::l_option::{LOptionApi as _, LOptionView};
     use lean_types::lean::expr::ExprApi as _;
     let env = m.inner().inner().inner().env();
-    if crate::env::class::is_class(env, parent_name) {
+    if crate::env::class::is_class(&env, parent_name) {
         let r = crate::meta::synth_instance::exports::try_synth_instance(
             m.inner_mut().inner_mut(),
             parent_ty.clone(),
@@ -2845,10 +2841,7 @@ fn try_synth_parent(m: &mut StructInstM<'_>, parent_name: &Name, parent_ty: &Exp
         }
     }
     if m.ctx().use_inhabited() {
-        let u = crate::meta::infer_type::exports::get_level(
-            m.inner_mut().inner_mut(),
-            parent_ty.clone(),
-        )?;
+        let u = crate::meta::infer_type::get_level(m.inner_mut().inner_mut(), &parent_ty)?;
         let cls = Expr::app(
             Expr::r#const(
                 INHABITED.get().clone(),
@@ -2925,7 +2918,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
     } else {
         parents
             .into_iter()
-            .filter(|p| crate::env::class::is_class(env.clone(), p))
+            .filter(|p| crate::env::class::is_class(&env, p))
             .collect()
     };
     if parents_to_visit.is_empty() {
@@ -3025,7 +3018,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                     proj_type,
                                     field_type.clone(),
                                 )? {
-                                    let msg = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+                                    let msg = crate::meta::check::mk_has_type_but_is_expected_msg(
                                         meta,
                                         proj.clone(),
                                         field_type,
@@ -3056,12 +3049,10 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
                                             parent_field.clone()
                                         ),
                                         "`",
-                                        crate::data::vocab::message_format::indent_expr_port(
-                                            proj.clone()
-                                        ),
+                                        crate::data::vocab::message_format::indent_expr(&proj),
                                         "\nis not definitionally equal to overlapping field",
-                                        crate::data::vocab::message_format::indent_expr_port(
-                                            ::lean_obj::Value::from_obj(
+                                        crate::data::vocab::message_format::indent_expr(
+                                            &::lean_obj::Value::from_obj(
                                                 ::lean_obj::Value::into_obj(field_val.clone())
                                             )
                                         )
@@ -3249,7 +3240,7 @@ fn synth_opt_param_fields_body(
             );
             let sep = crate::m!(
                 ",",
-                crate::data::vocab::message::message_of_format(
+                crate::data::vocab::message::of_format(
                     lean_types::init::data::format::basic::Format::line()
                 )
             );
@@ -3373,13 +3364,13 @@ fn synth_opt_param_fields_body(
                                 selected.field_name.clone()
                             ),
                             "` of type",
-                            crate::data::vocab::message_format::indent_expr_port(field_type),
+                            crate::data::vocab::message_format::indent_expr(&field_type),
                             "\ncannot be assigned the default value",
-                            crate::data::vocab::message_format::indent_expr_port(selected_val)
+                            crate::data::vocab::message_format::indent_expr(&selected_val)
                         ));
                     }
                 } else {
-                    let msg = crate::meta::check::exports::mk_has_type_but_is_expected_msg(
+                    let msg = crate::meta::check::mk_has_type_but_is_expected_msg(
                         meta,
                         selected_type,
                         field_type,
@@ -3458,7 +3449,7 @@ fn synth_opt_param_fields_handle_stuck_r(
                 "Field `",
                 crate::data::vocab::message::message_of_name(p.field_name.clone()),
                 "` must be explicitly provided; its synthesized value is",
-                crate::data::vocab::message_format::indent_expr_port(e)
+                crate::data::vocab::message_format::indent_expr(&e)
             ));
         }
     }
@@ -3711,7 +3702,7 @@ pub fn get_struct_name_throw_unexpected_expected_type(
         "invalid {...} notation, ",
         text(kind.as_str()),
         " type is not of the form (C ...)",
-        crate::data::vocab::message_format::indent_expr_port(ty)
+        crate::data::vocab::message_format::indent_expr(&ty)
     );
     crate::core::rt::monad_env::throw_error(m, msg)
 }
@@ -4373,12 +4364,12 @@ pub fn expand_struct_inst_field(
 
 fn fmt_text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(lean_obj::LString::new(s)))
 }
 
 fn fmt_line() -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::line())
+    crate::data::vocab::message::of_format(Format::line())
 }
 
 /// `m!",{Format.line}"`.

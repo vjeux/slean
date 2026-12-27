@@ -712,6 +712,7 @@ fn translate_sorts(
 
 /// `epr2BitVec problem g symBreak`: the problem translated into its `BitVec` encoding, in `g`'s
 /// context (the sorts' bounding facts appended to the ground facts).
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.epr2BitVec", lends = [0, 1], boxed, repr(x2 = u8))]
 pub fn epr2_bit_vec(
     s: &mut SymM<'_>,
     problem: &EprProblem,
@@ -758,15 +759,4 @@ pub fn epr2_bit_vec(
             ))
         },
     )
-}
-
-/// `epr2BitVec problem g symBreak`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.epr2BitVec", boxed, repr(x2 = u8))]
-pub fn entry_epr2_bit_vec(
-    s: &mut SymM<'_>,
-    problem: EprProblem,
-    g: MVarId,
-    sym_break: EprSymBreak,
-) -> Res<EprBvProblem> {
-    epr2_bit_vec(s, &problem, &g, sym_break)
 }

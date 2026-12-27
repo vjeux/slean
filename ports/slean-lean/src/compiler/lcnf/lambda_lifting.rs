@@ -177,7 +177,7 @@ impl Lift<'_> {
             )?;
             let ty = crate::compiler::lcnf::reduce_arity::mk_forall_params(m, &params, ty)?;
             let sig = Signature::mk(name_new, List::nil(), ty, params, safe);
-            crate::compiler::lcnf::level::entries::decl_set_level_params(Decl::mk(
+            crate::compiler::lcnf::level::decl_set_level_params(Decl::mk(
                 sig,
                 DeclValue::code(code),
                 false,

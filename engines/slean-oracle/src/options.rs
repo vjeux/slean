@@ -571,6 +571,7 @@ pub fn check(
             (name, drawn(&mut rng, &backward, &others))
         })
         .collect();
+    crate::run::some_are_asked("file", asked.len() + one_by_one.len(), &opts.filter)?;
     /// Why a file is asked.
     #[derive(Clone, Copy, PartialEq)]
     enum Why {

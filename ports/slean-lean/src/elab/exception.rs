@@ -68,7 +68,7 @@ static ILL_FORMED_SYNTAX: LeanLazy<MessageData> = LeanLazy::new(|| {
 /// `throwIllFormedSyntax := throwError "ill-formed syntax"`
 #[lean_obj::lean_export("Lean.Elab.throwIllFormedSyntax", erased = [0, 1], red_arg(x2, x3))]
 pub fn throw_ill_formed_syntax(monad: Monad<Obj>, error: MonadError<Obj>) -> Obj {
-    crate::env::exception::throw_error(monad, error, ILL_FORMED_SYNTAX.get().clone())
+    crate::env::exception::throw_with_context(monad, error, ILL_FORMED_SYNTAX.get().clone())
 }
 
 static LOCAL_ID: LeanLazy<Name> =
@@ -150,7 +150,7 @@ pub fn throw_already_declared_universe_level(
         ),
         ALREADY_DECLARED.get().clone(),
     );
-    crate::env::exception::throw_error(monad, error, msg)
+    crate::env::exception::throw_with_context(monad, error, msg)
 }
 
 /// `throwAbortCommand := throw <| Exception.internal abortCommandExceptionId`

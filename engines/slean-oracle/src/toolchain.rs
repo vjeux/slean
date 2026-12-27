@@ -17,6 +17,15 @@ pub struct Reference {
     pub githash: String,
 }
 
+/// The directories of `lean_path` but for `library`, whatever it's called there.
+fn packages(lean_path: &str, library: &Path) -> Vec<PathBuf> {
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let own = real(library);
+    let all = std::env::split_paths(lean_path);
+    all.filter(|p| !p.as_os_str().is_empty() && real(p) != own)
+        .collect()
+}
+
 pub fn elan_home() -> PathBuf {
     match std::env::var_os("ELAN_HOME") {
         Some(h) => PathBuf::from(h),
@@ -124,6 +133,29 @@ impl Reference {
         self.dir.join("bin").join(tool)
     }
 
+    /// Where the modules of the Lake project `dir` and of its packages lie, as this toolchain's `lake env` says: `LEAN_PATH` without the toolchain's own
+    /// library, which `lake env` puts last. Each side has its own: a slean that's given stock Lean's reads that one's core.
+    pub fn packages_of(&self, dir: &Path) -> Result<Vec<PathBuf>, String> {
+        let out = std::process::Command::new(self.bin("lake"))
+            .args(["env", "printenv", "LEAN_PATH"])
+            .current_dir(dir)
+            .env("PATH", self.path_var())
+            .env_remove("LEAN_PATH")
+            .output()
+            .map_err(|e| format!("lake env: {e}"))?;
+        if !out.status.success() {
+            return Err(format!(
+                "lake env printenv LEAN_PATH failed: {}",
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+        let all = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        match packages(&all, &self.dir.join("lib/lean")) {
+            of if of.is_empty() => Err("lake env printed a LEAN_PATH without a package".into()),
+            of => Ok(of),
+        }
+    }
+
     /// `PATH` with the toolchain's `bin` first.
     pub fn path_var(&self) -> OsString {
         path_with(&self.dir.join("bin"))
@@ -185,7 +217,7 @@ pub fn clean_env(mut spec: Spec) -> Spec {
 
 #[cfg(test)]
 mod reference_tests {
-    use super::{Reference, TOOLCHAIN};
+    use super::{Reference, TOOLCHAIN, packages};
 
     fn reference(version: &str) -> Reference {
         Reference {
@@ -202,6 +234,26 @@ mod reference_tests {
         let rc = "Lean (version 4.37.0-rc2, x86_64-unknown-linux-gnu, commit abc, Release)";
         assert_eq!(reference(rc).name(), "leanprover/lean4:v4.37.0-rc2");
         assert_eq!(reference("garbage").name(), TOOLCHAIN);
+    }
+
+    /// spec 040 FR132: each side reads its own library. What `lake env` says of a project is given on without the toolchain's, whatever path names it there.
+    #[test]
+    fn the_toolchains_library_is_no_package_of_a_project() {
+        let dir = std::env::temp_dir().join(format!("slean-packages-{}", std::process::id()));
+        let (library, package) = (dir.join("t/lib/lean"), dir.join("p/.lake/build/lib/lean"));
+        for d in [&library, &package] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let link = dir.join("link");
+        crate::fetch::symlink_any(&dir.join("t"), &link).unwrap();
+        for own in [&library, &link.join("lib/lean")] {
+            let all = std::env::join_paths([&package, own]).unwrap();
+            let all = all.into_string().unwrap();
+            assert_eq!(packages(&all, &library), [package.clone()]);
+        }
+        let none = library.to_string_lossy();
+        assert!(packages(&none, &library).is_empty() && packages("", &library).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 040 FR96: a Lake project made for another Lean than the stock one it would be compared on is

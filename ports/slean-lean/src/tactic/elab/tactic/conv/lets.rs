@@ -7,7 +7,7 @@ use crate::tactic::elab::tactic::conv::basic::{change_lhs, get_lhs};
 use crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax;
 use crate::tactic::meta::tactic::util::throw_tactic_ex;
 use crate::tactic::names;
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::LeanStatic;
 use lean_types::init::meta_types::{
@@ -38,10 +38,6 @@ pub fn init() {
     KIND_LET_TO_HAVE.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "letToHave"]));
     NAME_LIFT_LETS.set(names::simple("lift_lets"));
     NAME_LET_TO_HAVE.set(names::simple("let_to_have"));
-}
-
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
 }
 
 /// `{ : LiftLetsConfig }`: `ExtractLetsConfig`'s defaults with `lift` and

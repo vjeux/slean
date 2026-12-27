@@ -46,12 +46,8 @@ pub fn seq_collect_vars(s: Seq, mut acc: FoundVars) -> FoundVars {
 }
 
 /// `Expr.collectVars e acc`: the variables, left to right.
-#[lean_obj::lean_export("Lean.Grind.AC.Expr.collectVars")]
-pub fn expr_collect_vars(e: Expr, acc: FoundVars) -> FoundVars {
-    collect(&e, acc)
-}
-
-fn collect(e: &Expr, acc: FoundVars) -> FoundVars {
+#[lean_obj::lean_export("Lean.Grind.AC.Expr.collectVars", lends = [0])]
+pub fn collect(e: &Expr, acc: FoundVars) -> FoundVars {
     match e.view() {
         ExprView::Var { x } => collect_var(x.clone(), acc),
         ExprView::Op { lhs, rhs } => collect(rhs, collect(lhs, acc)),

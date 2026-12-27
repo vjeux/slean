@@ -218,7 +218,7 @@ fn mk_alts_old(m: &mut MetaM<'_>, ind_val: &InductiveVal) -> MetaResult<Vec<Synt
         let num_fields = nat(ci.num_fields());
         let ty = ci.to_constant_val().r#type().clone();
         let three = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
-            let ty = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
+            let ty = crate::meta::transform::beta_reduce(m.inner_mut(), &ty)?;
             let mut ind_patterns = Vec::new();
             for _ in 0..num_indices {
                 ind_patterns.push(hole(m));
@@ -313,16 +313,15 @@ pub fn mk_match_new(
     let x1 = mk_ident(&target(0));
     let x2 = mk_ident(&target(1));
     let ind_name = ind_val.to_constant_val().name().clone();
-    let ctor_idx_name =
-        crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(ind_name.clone());
+    let ctor_idx_name = crate::meta_match::constructions::ctor_idx_name(&ind_name);
     let cases_on_same_ctor_name = crate::env::core_m_ops::mk_fresh_user_name(
         m.inner_mut(),
         crate::tactic::calls::name_append(&ind_name, N_MATCH_ON_SAME_CTOR.get()),
     )?;
-    crate::meta_match::constructions::cases_on_same_ctor::exports::mk_cases_on_same_ctor(
+    crate::meta_match::constructions::cases_on_same_ctor::mk_cases_on_same_ctor(
         m,
-        cases_on_same_ctor_name.clone(),
-        ind_name.clone(),
+        &cases_on_same_ctor_name,
+        &ind_name,
     )?;
     let num_params = nat(ind_val.num_params());
     let ctors: Vec<Name> = ind_val.ctors().iter().cloned().collect();
@@ -333,7 +332,7 @@ pub fn mk_match_new(
         let num_fields = nat(ci.num_fields());
         let ty = ci.to_constant_val().r#type().clone();
         let alt = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {
-            let ty = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
+            let ty = crate::meta::transform::beta_reduce(m.inner_mut(), &ty)?;
             let mut args1 = Vec::new();
             let mut args2 = Vec::new();
             let mut pairs = Vec::new();

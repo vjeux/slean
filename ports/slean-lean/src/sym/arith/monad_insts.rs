@@ -216,7 +216,7 @@ pub fn monad_canon_synth_instance(
                     "failed to find instance",
                     crate::core::rt::message::indent_expr(ty)
                 );
-                crate::env::exception::throw_error(
+                crate::env::exception::throw_with_context(
                     monad,
                     lean_types::lean::exception::MonadError::from_obj(caps[1].take()),
                     msg,

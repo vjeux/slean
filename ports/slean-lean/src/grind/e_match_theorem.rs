@@ -132,6 +132,13 @@ pub fn is_gen_pattern_q(pat: &Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
     ))
 }
 
+/// Whether `pat` is an offset pattern or a generalized one, whatever its arguments are.
+pub(crate) fn is_offset_or_gen_pattern(pat: &Expr) -> bool {
+    let (h, _) = crate::sym::expr_match::safe::spine_ref(pat);
+    let is = |n| crate::sym::expr_match::safe::is_const_of(h, n);
+    is(OFFSET.get()) || is(GEN_PATTERN.get()) || is(GEN_HEQ_PATTERN.get())
+}
+
 /// `mkGroundPattern e`: `e` under the `grind.ground_pat` annotation.
 pub fn mk_ground_pattern(e: Expr) -> Expr {
     crate::data::vocab::expr3::mk_annotation(GROUND_PAT.get().clone(), e)

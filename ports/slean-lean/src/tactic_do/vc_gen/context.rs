@@ -36,6 +36,7 @@ names! {
 }
 
 /// `mkBackwardRules`: the backward rules `solve` uses, built from their lemmas.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRules", boxed)]
 pub fn mk_backward_rules(
     m: &mut lean_types::monad::MetaM<'_>,
 ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::context::BackwardRules> {
@@ -70,6 +71,7 @@ pub fn mk_backward_rules(
 }
 
 /// `Scope.insertSpec s thm`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.insertSpec", lends = [0])]
 pub fn scope_insert_spec(s: &Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {
     let specs = crate::tactic_do::do_::attr::spec_theorems_insert(s.specs().clone(), thm);
     s.clone().with_specs(specs)
@@ -174,7 +176,7 @@ static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
 > = lean_obj::LeanLazy::new(|| {
     use lean_types::lean::elab::tactic::vc_gen::context::{FrameDB, FrameDBApi};
     FrameDB::mk(
-        ::lean_obj::retype(crate::meta::discr_tree::basic::exports::empty()),
+        ::lean_obj::retype(crate::meta::discr_tree::basic::empty()),
         lean_obj::LArray::new(),
     )
 });
@@ -229,11 +231,6 @@ pub fn inst_inhabited_jump() -> lean_types::lean::elab::tactic::vc_gen::context:
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.insertSpec")]
-    pub fn scope_insert_spec(s: Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {
-        super::scope_insert_spec(&s, thm)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.collectLocalSpecs", boxed)]
     pub fn scope_collect_local_specs(
         v: &mut VCGenM<'_>,
@@ -242,13 +239,6 @@ pub mod exports {
     ) -> MetaResult<Scope> {
         crate::tactic_do::util::init();
         super::scope_collect_local_specs(v, &scope, &goal)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRules", boxed)]
-    pub fn mk_backward_rules(
-        m: &mut lean_types::monad::MetaM<'_>,
-    ) -> MetaResult<lean_types::lean::elab::tactic::vc_gen::context::BackwardRules> {
-        super::mk_backward_rules(m)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.outOfFuel", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]

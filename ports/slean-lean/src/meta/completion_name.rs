@@ -124,7 +124,7 @@ fn is_matcher_core(env: &Environment, n: &Name) -> bool {
             _ => return false,
         }
     }
-    crate::meta_match::match_::matcher_info::exports::is_matcher_core(env.clone(), n.clone())
+    crate::meta_match::match_::matcher_info::is_matcher_core(&env, &n)
 }
 
 /// `isBlacklisted env declName`: each test on the borrowed environment (a lookup per imported

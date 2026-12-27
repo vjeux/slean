@@ -475,7 +475,7 @@ pub fn term_ensure_non_ambiguous(
                 id_str.as_str(),
                 items.join(", ")
             );
-            let msg = crate::data::vocab::message::message_of_format(
+            let msg = crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(&s)),
             );
             throw_error_at(m, &id, msg)
@@ -657,7 +657,7 @@ pub fn resolve_namespace_core(
         let s = format!("unknown namespace `{}`", id);
         return throw_error(
             m,
-            crate::data::vocab::message::message_of_format(
+            crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(&s)),
             ),
         );
@@ -695,7 +695,7 @@ pub fn resolve_namespace(
         _ => throw_error_at(
             m,
             stx,
-            crate::data::vocab::message::message_of_format(
+            crate::data::vocab::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
                     "expected identifier",
                 )),
@@ -830,7 +830,7 @@ pub fn log_lint_if(
     msg: MessageData,
 ) -> CommandResult<()> {
     let o = command_linter_options(m)?;
-    if crate::elab::linter::entries::get_linter_value(opt, &o) {
+    if crate::elab::linter::init::get_linter_value(opt, &o) {
         log_lint(m, opt, stx, msg)?;
     }
     Ok(())

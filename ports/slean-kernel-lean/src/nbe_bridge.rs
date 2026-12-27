@@ -4694,6 +4694,14 @@ pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
     META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
 }
 
+/// spec 044 FR58: drops what this thread's checks keep for its next one: tables that hold nothing but have room, and the constants that a `Meta`
+/// check loaded.
+pub fn release_thread_tables() {
+    FINGERPRINTS.with(|f| drop(f.take()));
+    SCRATCH_MEMO.with(|m| drop(m.take()));
+    drop(take_meta_locals());
+}
+
 /// Replaces this thread's `META_LOCALS` buffer with `locals`, returning the previous buffer.
 /// Used by `Persist` so re-entrant Meta arena overlays on the same thread never mix their
 /// overlay-local `NameId`s into another overlay's `GlueSession`, and by a question's part that

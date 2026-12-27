@@ -183,10 +183,8 @@ fn params_range(params: &CodeActionParams, rc: &RequestContext) -> (u64, u64) {
     use lean_types::lean::server::file_worker::utils::EditableDocumentCoreApi as _;
     use lean_types::lean::server::utils::DocumentMetaApi as _;
     let text = rc.doc().to_editable_document_core().meta().text().clone();
-    let start =
-        crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, params.range().start().clone());
-    let end =
-        crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, params.range().end().clone());
+    let start = crate::data::data::lsp_utf16::lsp_to_utf8(&text, &params.range().start());
+    let end = crate::data::data::lsp_utf16::lsp_to_utf8(&text, &params.range().end());
     (
         byte_idx(&start).to_u64().unwrap_or(u64::MAX),
         byte_idx(&end).to_u64().unwrap_or(u64::MAX),

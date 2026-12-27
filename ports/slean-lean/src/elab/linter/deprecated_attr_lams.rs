@@ -54,7 +54,7 @@ fn m(s: &str) -> lean_types::lean::message::MessageData {
 /// A plain string as a message (`MessageData.ofFormat (.text s)`, a string literal's coercion).
 fn t(s: &str) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
-    crate::data::vocab::message::message_of_format(Format::text(LString::new(s)))
+    crate::data::vocab::message::of_format(Format::text(LString::new(s)))
 }
 
 /// The messages composed left to right (`m!` interpolation, `++`).
@@ -322,14 +322,12 @@ pub fn init_fn_lam_3(
                         c,
                         cat(vec![
                             m("The updated constant has a different type:"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                lean_types::lean::declaration::ConstantValApi::r#type(&new_decl)
-                                    .clone(),
+                            crate::data::vocab::message_format::indent_expr(
+                                &lean_types::lean::declaration::ConstantValApi::r#type(&new_decl),
                             ),
                             m("\ninstead of"),
-                            crate::data::vocab::message_format::indent_expr_port(
-                                lean_types::lean::declaration::ConstantValApi::r#type(&old_decl)
-                                    .clone(),
+                            crate::data::vocab::message_format::indent_expr(
+                                &lean_types::lean::declaration::ConstantValApi::r#type(&old_decl),
                             ),
                             m(
                                 "\n\nThis suggests that addressing the deprecation might be more involved than simply replacing the old name with the new name. This is often expected, but sometimes it indicates that the deprecation is in favor of the wrong declaration, or that there is a mistake in one of the statements.\n\nIf the type difference is intentional, use `+typeChanged` to silence this warning.",

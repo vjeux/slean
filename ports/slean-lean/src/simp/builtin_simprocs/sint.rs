@@ -1360,7 +1360,7 @@ fn reduce_neg(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
 
 /// `isValue` (`[seval]`): `.done` for a literal `OfNat.ofNat _ _ _`, so the symbolic evaluator does
 /// not unfold it.
-fn is_value(e: Expr) -> TransformStep {
+pub(super) fn is_value(e: Expr) -> TransformStep {
     if is_app_of_arity(&e, N_OF_NAT_OF_NAT.get(), 3) {
         TransformStep::done(e)
     } else {

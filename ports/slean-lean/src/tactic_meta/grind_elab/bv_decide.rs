@@ -136,14 +136,14 @@ pub fn eval_bv_decide(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     with_temp_file(t, move |t, _handle, lrat_file| {
         let (g, cfg, types) = (g.clone(), cfg.clone(), types.clone());
         let r: Res<()> = (|| {
-            let ctx = crate::sym::bv_decide::tactic_context::entry_tactic_context_new(
+            let ctx = crate::sym::bv_decide::tactic_context::tactic_context_new(
                 crate::tactic_meta::grind_elab::runtime::term(t),
                 lrat_file,
                 cfg,
                 types,
             )?;
             lift_grind_m(t, move |gm| {
-                crate::sym::bv_decide::main::entry_bv_decide(gm, Target::grind_target(g), ctx)
+                crate::sym::bv_decide::main::bv_decide(gm, Target::grind_target(g), &ctx)
             })?;
             replace_main_goal(t, List::nil())
         })();
@@ -162,7 +162,7 @@ fn lift_io<T>(
         let rf = crate::tactic_meta::grind_elab::runtime::core_ctx(t)
             .r#ref()
             .clone();
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
+        let msg = crate::data::vocab::message::of_format(Format::text(
             slean_init::system::init::system::io_error::to_string(err),
         ));
         lean_types::lean::exception::Exception::error(rf, msg)
@@ -230,7 +230,7 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         });
         r.map(|_| s)
     })?;
-    let mvar_id = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(state.target());
+    let mvar_id = crate::sym::bv_decide::normalize::basic::target_mvar_id(state.target());
     if crate::tactic_meta::grind_elab::rewrite::is_assigned(t, &mvar_id) {
         replace_main_goal(t, List::nil())
     } else {
@@ -521,7 +521,7 @@ fn bv_trace_have(
     use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypApi as _;
     use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHypApi as _;
     use slean_rt::containers::TreeMapExt as _;
-    let lemma_stx = crate::pp::delab_basic::entries7::delab_at_meta(
+    let lemma_stx = crate::pp::delab_basic::delab_meta(
         m,
         lemma.hyp().r#type().clone(),
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),

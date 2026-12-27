@@ -202,7 +202,7 @@ fn pp_mvar_ids(m: &mut MetaM<'_>, gs: &List<MVarId>) -> MetaResult<MessageData> 
     for g in gs.iter() {
         let ty = crate::tactic::meta::tactic::util::get_type(m, g)?;
         let f = crate::meta::basic_misc::exports::pp_expr(m, ty)?;
-        items.push(crate::data::vocab::message::message_of_format(f));
+        items.push(crate::data::vocab::message::of_format(f));
     }
     Ok(crate::core::rt::message::of_list(List::from_vec(items)))
 }

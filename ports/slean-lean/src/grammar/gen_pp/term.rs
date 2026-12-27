@@ -13,74 +13,15 @@
     clippy::redundant_closure
 )]
 
-use lean_obj::closure::{Closure, Held};
+use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
-use lean_types::monad::{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM};
+use lean_types::monad::{FormatterM, ParenthesizerM};
 use lean_types::prelude::*;
 
 use slean_lean::core::rt::names::name;
-
-/// A formatter over the Lean values `held`.
-fn fclo<H: Held>(held: H, f: fn(&mut FormatterM<'_>, H) -> Result<(), Exception>) -> Obj {
-    Closure::monadic_over::<FormatterFamily, _>(held, 0, move |m, held, _| {
-        f(m, held).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
-    })
-    .into_obj()
-}
-
-/// Runs the formatter `p`.
-fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
-    if let Some(d) = crate::pp::direct::formatter(p) {
-        return d(m);
-    }
-    Closure::from_obj(p.clone())
-        .into_call(m, Vec::new())
-        .map(drop)
-        .map_err(Exception::from_obj)
-}
-
-/// A parenthesizer over the Lean values `held`.
-fn pclo<H: Held>(held: H, f: fn(&mut ParenthesizerM<'_>, H) -> Result<(), Exception>) -> Obj {
-    Closure::monadic_over::<ParenthesizerFamily, _>(held, 0, move |m, held, _| {
-        f(m, held).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
-    })
-    .into_obj()
-}
-
-/// Runs the parenthesizer `p`.
-fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
-    if let Some(d) = crate::pp::direct::parenthesizer(p) {
-        return d(m);
-    }
-    Closure::from_obj(p.clone())
-        .into_call(m, Vec::new())
-        .map(drop)
-        .map_err(Exception::from_obj)
-}
-
-/// A formatter that captures nothing, as the persistent static `PP_C*` holds it: built once and
-/// shared by every thread, like the closed term compiled Lean makes of it; registered with
-/// slean-pp's direct formatters, so that running it calls `f` without a closure application.
-fn fclo_static(f: crate::pp::direct::DirectFormatter) -> Obj {
-    let c = Closure::from_monadic_fn::<FormatterFamily>(0, move |m, _| {
-        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
-    })
-    .into_obj();
-    crate::pp::direct::register_formatter(&c, f);
-    c
-}
-
-/// A parenthesizer that captures nothing, as `fclo_static`.
-fn pclo_static(f: crate::pp::direct::DirectParenthesizer) -> Obj {
-    let c = Closure::from_monadic_fn::<ParenthesizerFamily>(0, move |m, _| {
-        f(m).map(|()| Obj::boxed(0)).map_err(Value::into_obj)
-    })
-    .into_obj();
-    crate::pp::direct::register_parenthesizer(&c, f);
-    c
-}
+use slean_lean::pp::direct::{fclo, fclo_static, frun, pclo, pclo_static, prun};
 
 /// The module's functions, laid out one line each by the generator.
 macro_rules! pp_fns {
@@ -97,12 +38,12 @@ macro_rules! pp_closures {
     };
     (@one F $s:ident $f:ident $m:ident $body:block) => {
         fn $f($m: &mut FormatterM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<crate::pp::direct::DirectFormatter, Obj> =
+        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectFormatter, Obj> =
             lean_obj::LeanLazyWith::new(fclo_static, $f);
     };
     (@one P $s:ident $f:ident $m:ident $body:block) => {
         fn $f($m: &mut ParenthesizerM<'_>) -> Result<(), Exception> $body
-        static $s: lean_obj::LeanLazyWith<crate::pp::direct::DirectParenthesizer, Obj> =
+        static $s: lean_obj::LeanLazyWith<slean_lean::pp::direct::DirectParenthesizer, Obj> =
             lean_obj::LeanLazyWith::new(pclo_static, $f);
     };
 }

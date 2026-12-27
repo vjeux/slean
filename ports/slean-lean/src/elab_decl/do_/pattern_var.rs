@@ -53,7 +53,7 @@ fn or_else<T>(
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,
     y: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
-    let s = crate::meta::basic_state::exports::save_state(m.inner_mut())?;
+    let s = crate::meta::basic_state::save_state(m.inner_mut())?;
     match x(m) {
         Ok(v) => Ok(v),
         Err(ex) => {
@@ -62,7 +62,7 @@ fn or_else<T>(
             {
                 Err(ex)
             } else {
-                crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), s)?;
+                crate::meta::basic_state::saved_state_restore(m.inner_mut(), &s)?;
                 y(m)
             }
         }

@@ -5,6 +5,8 @@
 //! `mkMonoPProd` are main.rs's ports (called through their exports), `Lean.Meta.Order`'s
 //! constructions and `mkInhabitantFor` are called as their exports.
 
+use crate::data::panic::elem;
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -101,7 +103,7 @@ fn lambda_telescope_meta<T>(
 
 /// `mkLambdaFVars xs e` (the default flags).
 fn mk_lambda_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         xs,
         e,
@@ -115,7 +117,7 @@ fn mk_lambda_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<E
 
 /// `mkForallFVars xs e` (the default flags).
 fn mk_forall_fvars_default(m: &mut MetaM<'_>, xs: &LArray<Expr>, e: Expr) -> R<Expr> {
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         xs,
         e,
@@ -157,21 +159,6 @@ fn is_lattice_theoretic(p: PartialFixpointType) -> bool {
         p,
         PartialFixpointType::InductiveFixpoint | PartialFixpointType::CoinductiveFixpoint
     )
-}
-
-/// `xs[i]!` (with the inhabitant `d` past the end, after the panic).
-fn get_bang<T: Clone>(xs: &[T], i: usize, d: impl FnOnce() -> T) -> T {
-    match xs.get(i) {
-        Some(x) => x.clone(),
-        None => {
-            let none = lean_types::init::prelude::Inhabited::mk(Obj::boxed(0));
-            let _ = slean_init::core_data::init::prelude::panic(
-                &none,
-                lean_obj::LString::new("index out of bounds"),
-            );
-            d()
-        }
-    }
 }
 
 /// `panic! msg` at `line:col` of `partialFixpoint`, in `TermElabM` (whose default throws).
@@ -419,7 +406,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
                 text("Cannot eliminate recursive call `"),
                 crate::data::vocab::message_format::of_syntax(syn.clone()),
                 text("` enclosed in"),
-                crate::data::vocab::message_format::indent_expr_port(t),
+                crate::data::vocab::message_format::indent_expr(&t),
                 text("\n"),
                 extra_msg,
             ]);
@@ -428,7 +415,7 @@ fn fail_k_body(m: &mut MetaM<'_>, mono_thms: &LArray<Name>, t: Expr) -> R<Obj> {
         None => {
             let msg = msg_cat(vec![
                 text("Cannot eliminate recursive call in"),
-                crate::data::vocab::message_format::indent_expr_port(t),
+                crate::data::vocab::message_format::indent_expr(&t),
                 text("\n"),
                 extra_msg,
             ]);
@@ -489,8 +476,8 @@ pub fn partial_fixpoint(
         crate::meta::fixed_params::get_fixed_param_perms(m.inner_mut(), pre_defs.clone())
     })?;
     let perms: Vec<LArray<LOption<Nat>>> = fixed_param_perms.perms().iter().cloned().collect();
-    let perm0 = get_bang(&perms, 0, LArray::new);
-    let pre_def0 = get_bang(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {
+    let perm0 = elem(&perms, 0, LArray::new);
+    let pre_def0 = elem(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {
         crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
             .get()
             .clone()
@@ -549,7 +536,7 @@ fn partial_fixpoint_body(
     perms: Vec<LArray<LOption<Nat>>>,
     fixed_args: LArray<Expr>,
 ) -> R<()> {
-    let perm = |i: usize| get_bang(&perms, i, LArray::new);
+    let perm = |i: usize| elem(&perms, i, LArray::new);
     let mut insts2 = Vec::with_capacity(insts.len());
     for (i, inst) in insts.iter().enumerate() {
         insts2.push(crate::meta::fixed_params::perm_instantiate_lambda(
@@ -618,7 +605,7 @@ fn partial_fixpoint_body(
                     mk_lambda_fvars_default(
                         mm,
                         &LArray::from_vec(vec![f]),
-                        crate::data::vocab::expr2::head_beta(body2),
+                        crate::data::vocab::expr2::head_beta(&body2),
                     )
                 },
             )?;
@@ -630,17 +617,9 @@ fn partial_fixpoint_body(
     let mut hmonos: Vec<Prod<Expr, Expr>> = Vec::with_capacity(pre_defs.len());
     without_exporting(m, |m| {
         for (i, pre_def) in pre_defs.iter().enumerate() {
-            let ty = get_bang(&types, i, || {
-                Expr::sort(lean_types::lean::level::Level::zero())
-            });
-            let f = get_bang(
-                &fs,
-                i,
-                || Expr::sort(lean_types::lean::level::Level::zero()),
-            );
-            let inst_i = get_bang(&insts_p, i, || {
-                Expr::sort(lean_types::lean::level::Level::zero())
-            });
+            let ty = elem(&types, i, inst_inhabited_expr);
+            let f = elem(&fs, i, inst_inhabited_expr);
+            let inst_i = elem(&insts_p, i, inst_inhabited_expr);
             let inst = to_partial_order(m.inner_mut(), inst_i, LOption::some(ty.clone()))?;
             let goal = crate::meta::app_builder::exports::mk_app_opt_m(
                 m.inner_mut(),
@@ -693,12 +672,11 @@ fn partial_fixpoint_body(
                         &mvars,
                         LOption::none(),
                     )?;
-                    let s =
-                        crate::meta::sorry::exports::mk_sorry(m.inner_mut(), goal.clone(), true)?;
+                    let s = crate::meta::sorry::mk_sorry(m.inner_mut(), goal.clone(), true)?;
                     hmonos.push(Prod::new(goal, s));
                 }
             } else {
-                let hmono = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+                let hmono = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
                     m.inner_mut(),
                     goal.clone(),
                     Name::anonymous(),
@@ -748,7 +726,7 @@ fn partial_fixpoint_body(
     )?;
     let pv = packed_value.clone();
     trace_pf(m, || msg_cat(vec![text("packedValue: "), of_expr(pv)]))?;
-    let pre_def0 = get_bang(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {
+    let pre_def0 = elem(&pre_defs.iter().cloned().collect::<Vec<_>>(), 0, || {
         crate::lean_globals::lean::elab::pre_definition::basic::DEFAULT
             .get()
             .clone()
@@ -812,7 +790,7 @@ fn partial_fixpoint_body(
                     value,
                 );
                 let value = crate::data::vocab::expr::mk_app_n(value, &LArray::from_vec(varying));
-                crate::meta::binding::exports::mk_lambda_fvars(
+                crate::meta::binding::mk_lambda_fvars(
                     mm,
                     &LArray::from_vec(params.to_vec()),
                     value,

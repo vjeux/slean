@@ -105,12 +105,12 @@ impl<'a, M: crate::core::rt::trace::TraceM<'a>> ExtraModUseHost for TraceHost<'_
 
 /// `ext.getState (asyncMode := .local) env` of a `SimplePersistentEnvExtension`.
 fn simple_state_local(ext: &Obj, env: &LeanEnvironment, default: Obj) -> Obj {
-    crate::env::env_extension::simple_get_state(
+    crate::env::env_extension::simple_state_ref(
         lean_types::init::prelude::Inhabited::from_obj(default),
         ext,
-        env.clone(),
+        &env,
         &AsyncMode::local(),
-        Name::anonymous(),
+        &Name::anonymous(),
     )
 }
 

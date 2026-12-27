@@ -115,7 +115,9 @@ pub fn attribute_extension_mk_initial() -> Result<Obj, IoError> {
 }
 
 /// The state's new entries, oldest first (`s.newEntries.reverse.toArray`).
-fn new_entries_array(s: &Obj) -> Obj {
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._lam_2._@.Lean.Attributes.3560353829._hygCtx._hyg.2", lends = [0])]
+pub fn new_entries_array(s: &Obj) -> Obj {
     let entries: Vec<Obj> =
         lean_types::List::<Obj>::cast_ref(s.ctor().expect("an AttributeExtensionState").field(0))
             .iter()
@@ -155,12 +157,4 @@ pub fn attribute_extension_stats(s: Obj) -> Obj {
         0,
     )
     .finish()
-}
-
-/// `attributeExtension`'s `exportEntriesFn` (`_lam_2`): `s.newEntries.reverse.toArray`.
-#[lean_obj::lean_export(
-    "_private.Lean.Attributes.0.Lean.initFn._lam_2._@.Lean.Attributes.3560353829._hygCtx._hyg.2"
-)]
-pub fn attribute_extension_export_entries(s: Obj) -> Obj {
-    new_entries_array(&s)
 }

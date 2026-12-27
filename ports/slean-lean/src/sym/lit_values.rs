@@ -49,6 +49,7 @@ pub fn get_nat_value(e: &Expr) -> Option<Nat> {
 }
 
 /// `isNatValue e`: `e` is `OfNat.ofNat _ n _` with a raw literal `n`.
+#[lean_obj::lean_export("Lean.Meta.Sym.isNatValue", boxed)]
 pub fn is_nat_value(e: &Expr) -> bool {
     let (head, args) = spine(e);
     match app_of(&head, &args, OF_NAT.get(), 3) {
@@ -228,12 +229,6 @@ fn boxed<T: lean_types::BoxedScalar>(v: Option<T>) -> Obj {
 pub fn entry_get_nat_value(e: &Expr) -> Obj {
     let e = e.clone();
     LOption::from_option(get_nat_value(&e)).into_obj()
-}
-
-/// `isNatValue e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.isNatValue", boxed)]
-pub fn entry_is_nat_value(e: &Expr) -> bool {
-    is_nat_value(e)
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.getIntValue?", boxed)]

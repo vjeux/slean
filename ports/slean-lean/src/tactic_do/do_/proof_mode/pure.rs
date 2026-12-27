@@ -230,10 +230,10 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
                         lean_obj::LString::new("trivial"),
                     ),
                 );
-                let res = crate::tactic_meta::elab::tactic::meta::exports::run_tactic(
+                let res = crate::tactic_meta::elab::tactic::meta::run_tactic(
                     m,
-                    id.clone(),
-                    tac,
+                    &id,
+                    &tac,
                     crate::elab::term::term_elab_m::default_term_context(),
                     crate::tactic_do::vc_gen::solve::term_state_default(),
                 )?;

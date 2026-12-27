@@ -12,6 +12,7 @@ use lean_types::prelude::*;
 type LOption<T> = lean_types::Option<T>;
 
 /// `Result.succ`.
+#[lean_obj::lean_export("Lean.Level.PP.Result.succ")]
 pub fn result_succ(r: PResult) -> PResult {
     match r.view() {
         ResultView::Offset { a0, a1 } => PResult::offset(a0.clone(), a1.add(&Nat::from_u64(1))),
@@ -21,6 +22,7 @@ pub fn result_succ(r: PResult) -> PResult {
 }
 
 /// `Result.max`.
+#[lean_obj::lean_export("Lean.Level.PP.Result.max")]
 pub fn result_max(f: PResult, g: PResult) -> PResult {
     match g.view() {
         ResultView::MaxNode { a0 } => PResult::max_node(List::cons(f, a0.clone())),
@@ -29,6 +31,7 @@ pub fn result_max(f: PResult, g: PResult) -> PResult {
 }
 
 /// `Result.imax`.
+#[lean_obj::lean_export("Lean.Level.PP.Result.imax")]
 pub fn result_imax(f: PResult, g: PResult) -> PResult {
     match g.view() {
         ResultView::ImaxNode { a0 } => PResult::imax_node(List::cons(f, a0.clone())),
@@ -97,6 +100,7 @@ fn num_lit(n: &Nat) -> Syntax {
 
 /// `Result.quote r prec`: the level's syntax (`Unhygienic.run` quotations: every info is
 /// `none`), parenthesized when `prec > 0` and it is an offset, `max` or `imax`.
+#[lean_obj::lean_export("Lean.Level.PP.Result.quote", lends = [0], boxed)]
 pub fn result_quote(r: &PResult, prec: &Nat) -> Syntax {
     let s = match r.view() {
         ResultView::Leaf { a0 } => {
@@ -145,21 +149,6 @@ pub fn result_quote(r: &PResult, prec: &Nat) -> Syntax {
 pub mod entries {
     use super::*;
 
-    /// `Lean.Level.PP.Result.succ`.
-    #[lean_obj::lean_export("Lean.Level.PP.Result.succ")]
-    pub fn result_succ(r: PResult) -> PResult {
-        super::result_succ(r)
-    }
-    /// `Lean.Level.PP.Result.max`.
-    #[lean_obj::lean_export("Lean.Level.PP.Result.max")]
-    pub fn result_max(f: PResult, g: PResult) -> PResult {
-        super::result_max(f, g)
-    }
-    /// `Lean.Level.PP.Result.imax`.
-    #[lean_obj::lean_export("Lean.Level.PP.Result.imax")]
-    pub fn result_imax(f: PResult, g: PResult) -> PResult {
-        super::result_imax(f, g)
-    }
     /// `Lean.Level.PP.toResult` (`ReaderM Context`: the context `{ mvars, lIndex? }`, its closure
     /// in object field 0 and `mvars` in scalar byte 0).
     #[lean_obj::lean_export("Lean.Level.PP.toResult", boxed)]
@@ -168,11 +157,6 @@ pub mod entries {
         let l_index = c.field(0).clone();
         let mvars = c.u8(0) != 0;
         super::to_result(&l, mvars, &l_index)
-    }
-    /// `Lean.Level.PP.Result.quote`.
-    #[lean_obj::lean_export("Lean.Level.PP.Result.quote", boxed)]
-    pub fn result_quote(r: PResult, prec: &Nat) -> Syntax {
-        super::result_quote(&r, prec)
     }
     /// `Lean.Level.quote u prec mvars lIndex?`.
     #[lean_obj::lean_export("Lean.Level.quote", boxed)]
@@ -197,6 +181,7 @@ fn fmt_paren(
 /// `Result.format r top` (src/Lean/Level.lean): a leaf's name, a number, `f + k`, `max fs` and
 /// `imax fs` (their arguments each after a line break, the whole grouped), parenthesized unless
 /// `top`.
+#[lean_obj::lean_export("Lean.Level.PP.Result.format", lends = [0], boxed)]
 pub fn result_format(r: &PResult, top: bool) -> lean_types::init::data::format::basic::Format {
     use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _};
     let t = |s: &str| Format::text(LString::new(s));
@@ -247,11 +232,6 @@ pub fn result_format(r: &PResult, top: bool) -> lean_types::init::data::format::
 pub mod format_entries {
     use super::*;
 
-    /// `Lean.Level.PP.Result.format`.
-    #[lean_obj::lean_export("Lean.Level.PP.Result.format", boxed)]
-    pub fn result_format(r: PResult, top: bool) -> lean_types::init::data::format::basic::Format {
-        super::result_format(&r, top)
-    }
     /// `Lean.Level.format u mvars lIndex?`: `PP.toResult u |>.format true`.
     #[lean_obj::lean_export("Lean.Level.format", boxed)]
     pub fn level_format(

@@ -14,7 +14,8 @@ names! {
 }
 
 /// `mkCtorIdxImplName indName`.
-fn mk_ctor_idx_impl_name(ind_name: &Name) -> Name {
+#[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImplName", lends = [0])]
+pub fn mk_ctor_idx_impl_name(ind_name: &Name) -> Name {
     Name::str(ctor_idx_name(ind_name), LString::new("_impl"))
 }
 
@@ -95,7 +96,8 @@ fn mark_meta_like(m: &mut MetaM<'_>, ind_name: &Name, decl_name: &Name) {
 
 /// `mkCtorIdxImpl indName levelParams declType`: the `unsafe` implementation reading the
 /// object's tag.
-fn mk_ctor_idx_impl(
+#[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImpl", lends = [0, 1, 2], boxed)]
+pub fn mk_ctor_idx_impl(
     m: &mut MetaM<'_>,
     ind_name: &Name,
     level_params: &List<Name>,
@@ -132,6 +134,7 @@ fn mk_ctor_idx_impl(
 }
 
 /// `mkCtorIdx indName`: declares `indName.ctorIdx`.
+#[lean_obj::lean_export("Lean.mkCtorIdx", lends = [0], boxed)]
 pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     // spec 036 FR5: v4.33 also emits the deprecated `<Ind>.toCtorIdx` alias for enum types.
     {
@@ -248,8 +251,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                         xx.push(x);
                         mk_lambda_fvars(m, &xx, value)
                     })?;
-                let h =
-                    crate::env::environment::get_max_height(m.env().clone(), decl_value.clone());
+                let h = crate::env::environment::max_height(&m.env(), &decl_value);
                 let hints = ReducibilityHints::regular(h.wrapping_add(1));
                 let decl = Declaration::defn_decl(mk_definition_val_inferring_unsafe(
                     m,
@@ -307,11 +309,6 @@ pub fn set_implemented_by(m: &mut MetaM<'_>, decl_name: &Name, imp_name: &Name) 
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.mkCtorIdxName")]
-    pub fn mk_ctor_idx_name(ind_name: Name) -> Name {
-        crate::meta_match::constructions::ctor_idx_name(&ind_name)
-    }
-
     #[lean_obj::lean_export("Lean.isCtorIdx?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
     pub fn is_ctor_idx_q(
         m: &mut MetaM<'_>,
@@ -328,26 +325,5 @@ pub mod exports {
         decl_name: Name,
     ) -> lean_types::Option<InductiveVal> {
         lean_types::Option::from_option(super::is_ctor_idx_core_q(&env, &decl_name))
-    }
-
-    #[lean_obj::lean_export("Lean.mkCtorIdx", boxed)]
-    pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_ctor_idx(m, &ind_name)
-    }
-
-    /// `mkCtorIdxImplName indName`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImplName")]
-    pub fn mk_ctor_idx_impl_name_e(ind_name: Name) -> Name {
-        super::mk_ctor_idx_impl_name(&ind_name)
-    }
-    /// `mkCtorIdxImpl indName levelParams declType`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorIdx.0.Lean.mkCtorIdxImpl", boxed)]
-    pub fn mk_ctor_idx_impl_e(
-        m: &mut MetaM<'_>,
-        ind_name: Name,
-        level_params: List<Name>,
-        decl_type: Expr,
-    ) -> R<Name> {
-        super::mk_ctor_idx_impl(m, &ind_name, &level_params, &decl_type)
     }
 }

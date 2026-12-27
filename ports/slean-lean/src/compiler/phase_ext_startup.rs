@@ -23,20 +23,14 @@ names! {
 const PHASE_IMPURE: u8 = 2;
 
 /// `← mkOrderedDeclSetExt`: a replayable set of declaration names with their insertion order.
-fn ordered_decl_set_ext() -> Result<Obj, IoError> {
-    crate::compiler_ir::compiler::lcnf::public_decls_ext::mk_ordered_decl_set_ext()
-        .map(|e| e.into_obj())
-}
-
-/// `private builtin_initialize baseTransparentDeclsExt : EnvExtension (List Name × NameSet) ←
-/// mkOrderedDeclSetExt`: its `initFn`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3496178540._hygCtx._hyg.2",
     io,
     boxed
 )]
-pub fn init_fn_base_transparent_decls_ext() -> Result<Obj, IoError> {
-    ordered_decl_set_ext()
+pub fn ordered_decl_set_ext() -> Result<Obj, IoError> {
+    crate::compiler_ir::compiler::lcnf::public_decls_ext::mk_ordered_decl_set_ext()
+        .map(|e| e.into_obj())
 }
 
 /// `private builtin_initialize monoTransparentDeclsExt : EnvExtension (List Name × NameSet) ←

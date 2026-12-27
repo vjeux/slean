@@ -148,6 +148,7 @@ fn elab_as_elim_set_tag(m: &mut MetaM<'_>, decl: &Name) -> R<()> {
 }
 
 /// `mkCasesOnSameCtorHet declName indName`.
+#[lean_obj::lean_export("Lean.mkCasesOnSameCtorHet", lends = [0, 1], boxed)]
 pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
@@ -267,7 +268,7 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
     })?;
     let dn = decl_name.clone();
     modify_env(m, |env| {
-        crate::meta_match::match_::matcher_info::env_entries::mark_matcher_like(env, dn)
+        crate::meta_match::match_::matcher_info::mark_matcher_like(env, &dn)
     });
     mark_aux_recursor(m, decl_name);
     let dn = decl_name.clone();
@@ -293,8 +294,7 @@ fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bool>>
         |m, _, ctor_ret| {
             m.forall_telescope_reducing_aux(ctor_ret, Some(nf), false, false, |m, ys, ctor_ret| {
                 let ctor_ret = whnf(m, &ctor_ret)?;
-                let ctor_ret =
-                    crate::meta::transform::exports::beta_reduce(m.inner_mut(), ctor_ret)?;
+                let ctor_ret = crate::meta::transform::beta_reduce(m.inner_mut(), &ctor_ret)?;
                 let lctx = m.lctx().clone();
                 Ok(ys
                     .iter()
@@ -316,10 +316,10 @@ fn with_shared_ctor_indices<T>(
     m.forall_telescope_reducing(ctor_type, false, false, |m, zs, ctor_ret| {
         let zs = zs.to_vec();
         let ctor_ret = whnf(m, &ctor_ret)?;
-        let ctor_ret = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ctor_ret)?;
+        let ctor_ret = crate::meta::transform::beta_reduce(m.inner_mut(), &ctor_ret)?;
         let ind_name = const_name_bang(get_app_fn(&ctor_ret));
         let ind_info = get_const_info_induct(m, &ind_name)?;
-        let indices = vec_of_array(&crate::data::vocab::expr_odb::entries::get_app_args_n(
+        let indices = vec_of_array(&crate::data::vocab::expr_odb::get_app_args_n(
             ctor_ret,
             ind_info.num_indices().clone(),
         ));
@@ -439,6 +439,7 @@ fn with_new_eqs<T>(
 
 /// `mkCasesOnSameCtor declName indName`: `declName` eliminating two values of `indName` with
 /// equal constructor indices, registered as a matcher.
+#[lean_obj::lean_export("Lean.mkCasesOnSameCtor", lends = [0, 1], boxed)]
 pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
@@ -568,7 +569,7 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
                                         super::ctor_idx::with_exporting(m, exporting, |m| add_decl(m, decl.clone()))?;
                                         elab_as_elim_set_tag(m, decl_name)?;
                                         let dn = decl_name.clone();
-                                        modify_env(m, |env| crate::meta_match::match_::matcher_info::env_entries::extension_add_matcher_info(env, dn, matcher_info));
+                                        modify_env(m, |env| crate::meta_match::match_::matcher_info::extension_add_matcher_info(env, &dn, matcher_info));
                                         super::ctor_idx::set_inline_attribute(m, decl_name, 0)?;
                                         enable_realizations_for_const(m, decl_name)?;
                                         super::ctor_idx::compile_decl(m, decl)
@@ -581,19 +582,4 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
             })
         })
     })
-}
-
-/// The compiled entries.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.mkCasesOnSameCtorHet", boxed)]
-    pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: Name, ind_name: Name) -> R<()> {
-        super::mk_cases_on_same_ctor_het(m, &decl_name, &ind_name)
-    }
-
-    #[lean_obj::lean_export("Lean.mkCasesOnSameCtor", boxed)]
-    pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: Name, ind_name: Name) -> R<()> {
-        super::mk_cases_on_same_ctor(m, &decl_name, &ind_name)
-    }
 }

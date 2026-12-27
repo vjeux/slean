@@ -44,6 +44,7 @@ pub fn goal_intro_n(
 }
 
 /// `goal.intros names hygienic`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.intros", lends = [0, 1], boxed)]
 pub fn goal_intros(
     s: &mut SymM<'_>,
     goal: &Goal,
@@ -55,6 +56,7 @@ pub fn goal_intros(
 }
 
 /// `goal.apply rule`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.apply", lends = [0, 1], boxed)]
 pub fn goal_apply(s: &mut SymM<'_>, goal: &Goal, rule: &BackwardRule) -> Res<ApplyResult> {
     let r = backward_rule_apply(s, goal.mvar_id(), rule)?;
     Ok(match r.view() {
@@ -89,23 +91,6 @@ pub fn entry_goal_intro_n(
         num.to_u64().map_or(usize::MAX, |v| v as usize),
         hygienic,
     )
-}
-
-/// `goal.intros names hygienic`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.intros", boxed)]
-pub fn entry_goal_intros(
-    s: &mut SymM<'_>,
-    goal: Goal,
-    names: LArray<Name>,
-    hygienic: bool,
-) -> Res<IntrosResult> {
-    goal_intros(s, &goal, &names, hygienic)
-}
-
-/// `goal.apply rule`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.apply", boxed)]
-pub fn entry_goal_apply(s: &mut SymM<'_>, goal: Goal, rule: BackwardRule) -> Res<ApplyResult> {
-    goal_apply(s, &goal, &rule)
 }
 
 // ----- GrindM, SimpM and MetaM goal operations
@@ -151,6 +136,7 @@ fn instantiate_mvars(m: &mut MetaM<'_>, e: Expr) -> Expr {
 }
 
 /// `mkGoal mvarId`: a grind goal for `mvarId` after `Sym`'s preprocessing.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkGoal", boxed)]
 pub fn mk_goal(g: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     let mvar_id = crate::sym::util::preprocess_mvar(grind_sym(g), mvar_id)?;
     crate::grind::main_run::mk_goal_core(g, mvar_id)
@@ -166,7 +152,7 @@ fn goal_simp_core(
     ignore_no_progress: bool,
 ) -> Res<SimpGoalResult> {
     use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
-    let r = crate::sym::simp::goal::entry_simp_goal(s, goal.mvar_id().clone(), methods, config)?;
+    let r = crate::sym::simp::goal::simp_goal(s, &goal.mvar_id(), &methods, config)?;
     Ok(match r.view() {
         SimpGoalResultView::Goal { mvar_id } => {
             SimpGoalResult::goal(goal.clone().with_mvar_id(mvar_id.clone()))
@@ -189,6 +175,7 @@ pub fn goal_internalize(g: &mut GrindM<'_>, goal: Goal, num: Option<Nat>) -> Res
 }
 
 /// `goal.grind`: `.failed` with the first subgoal `solve` could not close, else `.closed`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.grind", boxed)]
 pub fn goal_grind(g: &mut GrindM<'_>, goal: Goal) -> Res<GrindResult> {
     let r = crate::grind::finish::solve(g, goal)?;
     Ok(match r.get() {
@@ -200,6 +187,10 @@ pub fn goal_grind(g: &mut GrindM<'_>, goal: Goal) -> Res<GrindResult> {
 /// `goal.dischargeSymSimp e` (private): `e` proved by `grind` from `goal`'s state, its remaining
 /// hypotheses internalized first; context-dependent either way, and the issues it reported
 /// dropped (`try ... finally` restoring `Sym.State.issues`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp",
+    boxed
+)]
 pub fn goal_discharge_sym_simp(g: &mut GrindM<'_>, goal: Goal, e: Expr) -> Res<DischargeResult> {
     let e = crate::sym::instantiate_mvars_s::instantiate_mvars_s(grind_sym(g), e)?;
     let saved_issues = grind_sym(g).with_state(|st| st.issues().clone());
@@ -250,17 +241,12 @@ pub fn mk_sym_simp_discharger(
 
 /// `goal.mkSymSimpDischarger`: the `grind` discharger of `Sym.simp` over the current methods,
 /// context and state.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.mkSymSimpDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     let methods = g.ctx().clone().into_obj();
     let ctx = g.inner().ctx().clone();
     let s = g.inner().with_state(|st| st.clone());
     Ok(grind_imports::mk_sym_simp_discharger(goal, methods, ctx, s).into_obj())
-}
-
-/// `goal.mkSymSimpDischarger`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.mkSymSimpDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-pub fn entry_goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
-    goal_mk_sym_simp_discharger(g, goal)
 }
 
 /// `Grind.mkSymSimpDischarger goal methods ctx s e` (private).
@@ -275,25 +261,6 @@ pub fn entry_mk_sym_simp_discharger(
 ) -> Res<DischargeResult> {
     let methods = lean_types::lean::meta::tactic::grind::types::Methods::cast_ref(methods);
     mk_sym_simp_discharger(m, goal, methods, ctx, s, e)
-}
-
-/// `goal.dischargeSymSimp e` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp",
-    boxed
-)]
-pub fn entry_goal_discharge_sym_simp(
-    g: &mut GrindM<'_>,
-    goal: Goal,
-    e: Expr,
-) -> Res<DischargeResult> {
-    goal_discharge_sym_simp(g, goal, e)
-}
-
-/// `mkGoal mvarId`.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkGoal", boxed)]
-pub fn entry_mk_goal(g: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
-    mk_goal(g, mvar_id)
 }
 
 /// `goal.simp methods config`.
@@ -330,14 +297,8 @@ pub fn entry_goal_internalize_all(g: &mut GrindM<'_>, goal: Goal) -> Res<Goal> {
     goal_internalize(g, goal, None)
 }
 
-/// `goal.grind`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.grind", boxed)]
-pub fn entry_goal_grind(g: &mut GrindM<'_>, goal: Goal) -> Res<GrindResult> {
-    goal_grind(g, goal)
-}
-
 /// `goal.assumption`: the goal closed by a hypothesis matching its target.
 #[lean_obj::lean_export("Lean.Meta.Grind.Goal.assumption", boxed)]
 pub fn entry_goal_assumption(m: &mut MetaM<'_>, goal: Goal) -> Res<bool> {
-    crate::meta::meta_tactic::assumption::exports::assumption_core(m, goal.mvar_id().clone())
+    crate::meta::meta_tactic::assumption::assumption_core(m, &goal.mvar_id())
 }

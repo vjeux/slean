@@ -399,6 +399,7 @@ impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
     fn erase(self, k: &K) -> Self {
         Self::from_obj(erase_obj(self.into_obj(), k))
     }
+    #[inline]
     fn fold<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
         fold_obj(self.obj(), init, f)
     }

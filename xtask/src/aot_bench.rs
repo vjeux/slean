@@ -248,14 +248,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let work = keep.clone().unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-aot-bench-{}", std::process::id()))
     });
-    let mut files: Vec<String> = std::fs::read_dir(&pile)
+    let files: Vec<String> = std::fs::read_dir(&pile)
         .map_err(|e| format!("{}: {e}", pile.display()))?
         .flatten()
         .filter_map(|e| e.file_name().into_string().ok())
         .filter(|n| is_program(&pile, n))
-        .filter(|n| args.value("filter").is_none_or(|f| n.contains(f)))
         .collect();
-    files.sort();
+    let files = crate::util::filtered(&args, "program", files)?;
     let mut programs = Vec::new();
     for file in files {
         let test = pile.join(&file);

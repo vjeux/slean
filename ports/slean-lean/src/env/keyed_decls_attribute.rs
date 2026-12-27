@@ -78,22 +78,12 @@ pub fn get_values(attr: &KeyedDeclsAttribute<Obj>, env: LeanEnvironment, key: &N
 /// `KeyedDeclsAttribute.ExtensionState.insert s v`.
 #[lean_obj::lean_export("Lean.KeyedDeclsAttribute.ExtensionState.insert", erased = [0], red_arg(x1, x2))]
 pub fn extension_state_insert(s: ExtensionState<Obj>, v: Entry) -> ExtensionState<Obj> {
-    let key = v.to_o_lean_entry().key().clone();
-    let decl = v.to_o_lean_entry().decl_name().clone();
-    let table = Table::from_obj(s.table().clone());
-    let table = match table.find(&key).cloned() {
-        Some(vs) => table.insert(key, List::cons(v.clone(), vs)),
-        None => table.insert(key, List::cons(v.clone(), List::nil())),
-    };
-    let new_entries = List::cons(v.to_o_lean_entry().clone(), s.new_entries().clone());
-    let decl_names = NameSet::from_obj(s.decl_names().clone()).insert(decl.clone());
-    let erased = NameSet::from_obj(s.erased().clone()).erase(&decl);
-    ExtensionState::mk(
-        new_entries,
-        table.into_obj(),
-        decl_names.into_obj(),
-        erased.into_obj(),
-    )
+    let entry = v.to_o_lean_entry().clone();
+    let decl = entry.decl_name().clone();
+    s.update_new_entries(|entries| List::cons(entry, entries))
+        .update_table(|table| table_insert(Table::from_obj(table), v).into_obj())
+        .update_decl_names(|names| NameSet::from_obj(names).insert(decl.clone()).into_obj())
+        .update_erased(|names| NameSet::from_obj(names).erase(&decl).into_obj())
 }
 
 /// `Table.insert table v` (private): `v` in front of its key's entries.
@@ -432,10 +422,10 @@ pub fn kda_erase_lam(
     let ext_t = ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let env = m.with_state(|s| s.env().clone());
     let mode = ext_t.ext().to_env_extension().async_mode().clone();
-    let s = scoped::get_state(
+    let s = scoped::state_ref(
         &Inhabited::mk(inh.clone()),
         &ext_t,
-        env,
+        &env,
         &mode,
         gen_recorded != 0,
     );

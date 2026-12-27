@@ -10,6 +10,7 @@ use lean_types::prelude::*;
 /// `Lean.PrettyPrinter.Formatter.parseTokenCore s table`: the state after parsing whitespace then
 /// a token of `s` (comment tokens included, e.g. when formatting `- -0`), with the token table
 /// `table`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.parseTokenCore", boxed)]
 pub fn parse_token_core(
     c: &mut lean_types::monad::CoreM<'_>,
     s: LString,
@@ -41,7 +42,7 @@ pub fn parse_token_core(
         lean_obj::LArray::new(),
     );
     let ctx = ParserContext::mk(ParserContextCore::mk(ictx, pmctx, cc, table));
-    let st = crate::parser::safe::entries2::mk_parser_state(&s);
+    let st = crate::parser::safe::extension::mk_parser_state(&s);
     // `andthenFn whitespace (tokenFn [])`
     let st = crate::parser::safe::entries::whitespace(ctx.clone(), st);
     if st.error_msg().get().is_some() {
@@ -52,16 +53,6 @@ pub fn parse_token_core(
         ctx,
         st,
     ))
-}
-
-/// The export of `parseTokenCore`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.parseTokenCore", boxed)]
-pub fn entry_parse_token_core(
-    c: &mut lean_types::monad::CoreM<'_>,
-    s: LString,
-    table: lean_types::lean::data::trie::Trie<LString>,
-) -> Result<lean_types::lean::parser::types::ParserState, Exception> {
-    parse_token_core(c, s, table)
 }
 
 /// `Lean.PrettyPrinter.Formatter.needsTokenSeparator tk leadWord ident leadWordIdent table`:

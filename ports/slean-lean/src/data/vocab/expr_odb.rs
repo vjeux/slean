@@ -24,6 +24,7 @@ fn nat_hash(n: &Nat) -> u64 {
 }
 
 /// `Literal.hash`.
+#[lean_obj::lean_export("Lean.Literal.hash", boxed, slot)]
 pub fn literal_hash(l: &Literal) -> u64 {
     match l.view() {
         LiteralView::NatVal { val } => nat_hash(val),
@@ -45,11 +46,13 @@ fn spine_into(e: Expr, as_: LArray<Expr>, i: Nat) -> (Expr, LArray<Expr>) {
 }
 
 /// `getAppArgsAux e as i`: the arguments of `e`'s spine written into `as` from index `i` down.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppArgsAux")]
 pub fn get_app_args_aux(e: Expr, as_: LArray<Expr>, i: Nat) -> LArray<Expr> {
     spine_into(e, as_, i).1
 }
 
 /// `getAppRevArgsAux e as`: `as` with the arguments of `e`'s spine pushed, last first.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppRevArgsAux")]
 pub fn get_app_rev_args_aux(e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
     let mut v: Vec<Expr> = as_.iter().cloned().collect();
     let mut e = e;
@@ -62,6 +65,7 @@ pub fn get_app_rev_args_aux(e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
 }
 
 /// `getAppArgsN.loop i e as`: the last `i` arguments of `e` written into `as`.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop")]
 pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
     let mut v: Vec<Expr> = as_.iter().cloned().collect();
     let mut i = i.to_u64().unwrap_or(u64::MAX);
@@ -92,6 +96,7 @@ pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
 }
 
 /// `getAppArgsN e n`: the last `n` arguments of `e`.
+#[lean_obj::lean_export("Lean.Expr.getAppArgsN")]
 pub fn get_app_args_n(e: Expr, n: Nat) -> LArray<Expr> {
     let dummy = Expr::sort(lean_types::lean::level::Level::zero());
     // `Array.replicate n dummy`: a count no memory holds ends the process, as in Lean.
@@ -100,11 +105,13 @@ pub fn get_app_args_n(e: Expr, n: Nat) -> LArray<Expr> {
 }
 
 /// `FVarIdSet.insert s fvarId`.
+#[lean_obj::lean_export("Lean.FVarIdSet.insert")]
 pub fn fvar_id_set_insert(s: TreeSet<FVarId>, f: FVarId) -> TreeSet<FVarId> {
     s.insert(|a, b| quick_cmp(a.name(), b.name()), f)
 }
 
 /// `FVarIdSet.union vs₁ vs₂`: `vs₁`'s elements inserted into `vs₂`.
+#[lean_obj::lean_export("Lean.FVarIdSet.union", lends = [0])]
 pub fn fvar_id_set_union(a: &TreeSet<FVarId>, b: TreeSet<FVarId>) -> TreeSet<FVarId> {
     a.foldl(b, |s, f| {
         s.insert(|x, y| quick_cmp(x.name(), y.name()), f.clone())
@@ -112,6 +119,7 @@ pub fn fvar_id_set_union(a: &TreeSet<FVarId>, b: TreeSet<FVarId>) -> TreeSet<FVa
 }
 
 /// `FVarIdSet.ofList l`.
+#[lean_obj::lean_export("Lean.FVarIdSet.ofList", boxed)]
 pub fn fvar_id_set_of_list(l: &lean_types::List<FVarId>) -> TreeSet<FVarId> {
     l.iter().fold(TreeSet::<FVarId>::empty(), |s, f| {
         s.insert(|x, y| quick_cmp(x.name(), y.name()), f.clone())
@@ -119,6 +127,7 @@ pub fn fvar_id_set_of_list(l: &lean_types::List<FVarId>) -> TreeSet<FVarId> {
 }
 
 /// `MVarIdSet.insert s mvarId`.
+#[lean_obj::lean_export("Lean.MVarIdSet.insert")]
 pub fn mvar_id_set_insert(s: TreeSet<MVarId>, m: MVarId) -> TreeSet<MVarId> {
     s.insert(|a, b| quick_cmp(a.name(), b.name()), m)
 }
@@ -127,55 +136,10 @@ pub fn mvar_id_set_insert(s: TreeSet<MVarId>, m: MVarId) -> TreeSet<MVarId> {
 pub mod entries {
     use super::*;
 
-    /// `Lean.Literal.hash`.
-    #[lean_obj::lean_export("Lean.Literal.hash", boxed, slot)]
-    pub fn literal_hash(l: &Literal) -> u64 {
-        super::literal_hash(l)
-    }
     /// `Lean.Literal.lt`.
     #[lean_obj::lean_export("Lean.Literal.lt", boxed)]
     pub fn literal_lt(a: &Literal, b: &Literal) -> bool {
         slean_leanobj::form::literal_lt(a, b)
-    }
-    /// `Lean.Expr.getAppArgsAux` (private).
-    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppArgsAux")]
-    pub fn get_app_args_aux(e: Expr, as_: LArray<Expr>, i: Nat) -> LArray<Expr> {
-        super::get_app_args_aux(e, as_, i)
-    }
-    /// `Lean.Expr.getAppRevArgsAux` (private).
-    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppRevArgsAux")]
-    pub fn get_app_rev_args_aux(e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
-        super::get_app_rev_args_aux(e, as_)
-    }
-    /// `Lean.Expr.getAppArgsN`.
-    #[lean_obj::lean_export("Lean.Expr.getAppArgsN")]
-    pub fn get_app_args_n(e: Expr, n: Nat) -> LArray<Expr> {
-        super::get_app_args_n(e, n)
-    }
-    /// `Lean.Expr.getAppArgsN.loop` (private).
-    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop")]
-    pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
-        super::get_app_args_n_loop(i, e, as_)
-    }
-    /// `Lean.FVarIdSet.insert`.
-    #[lean_obj::lean_export("Lean.FVarIdSet.insert")]
-    pub fn fvar_id_set_insert(s: TreeSet<FVarId>, f: FVarId) -> TreeSet<FVarId> {
-        super::fvar_id_set_insert(s, f)
-    }
-    /// `Lean.FVarIdSet.union`.
-    #[lean_obj::lean_export("Lean.FVarIdSet.union")]
-    pub fn fvar_id_set_union(a: TreeSet<FVarId>, b: TreeSet<FVarId>) -> TreeSet<FVarId> {
-        super::fvar_id_set_union(&a, b)
-    }
-    /// `Lean.FVarIdSet.ofList`.
-    #[lean_obj::lean_export("Lean.FVarIdSet.ofList", boxed)]
-    pub fn fvar_id_set_of_list(l: &lean_types::List<FVarId>) -> TreeSet<FVarId> {
-        super::fvar_id_set_of_list(l)
-    }
-    /// `Lean.MVarIdSet.insert`.
-    #[lean_obj::lean_export("Lean.MVarIdSet.insert")]
-    pub fn mvar_id_set_insert(s: TreeSet<MVarId>, m: MVarId) -> TreeSet<MVarId> {
-        super::mvar_id_set_insert(s, m)
     }
 }
 
@@ -195,6 +159,7 @@ fn expr_panic(decl: &str, line: u64, col: u64, msg: &str) -> Expr {
 }
 
 /// `updateMData!Impl e newExpr`: `e` itself when its body is `newExpr` (pointer-equal).
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateMData!Impl")]
 pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
     match e.view() {
         ExprView::Mdata {
@@ -216,6 +181,7 @@ pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
 }
 
 /// `updateProj!Impl e newExpr`.
+#[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateProj!Impl")]
 pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
     match e.view() {
         ExprView::Proj {
@@ -244,6 +210,7 @@ pub fn get_arg(e: &Expr, i: usize) -> Expr {
 }
 
 /// `getArg! e i n`: `getRevArg! e (n - i - 1)`.
+#[lean_obj::lean_export("Lean.Expr.getArg!", boxed)]
 pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
     super::expr::get_rev_arg_bang(e, n.sub(i).sub(&Nat::small(1)))
 }
@@ -340,22 +307,6 @@ pub mod more_entries {
                 "forall expected",
             ),
         }
-    }
-
-    /// `Lean.Expr.updateMData!Impl` (private).
-    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateMData!Impl")]
-    pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
-        super::update_mdata_bang_impl(e, new_expr)
-    }
-    /// `Lean.Expr.updateProj!Impl` (private).
-    #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.updateProj!Impl")]
-    pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
-        super::update_proj_bang_impl(e, new_expr)
-    }
-    /// `Lean.Expr.getArg!`.
-    #[lean_obj::lean_export("Lean.Expr.getArg!", boxed)]
-    pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
-        super::get_arg_bang(e, i, n)
     }
 }
 
@@ -595,6 +546,7 @@ pub mod inst_entries {
     }
 
     /// `UInt64.decEq`'s closure (`instance : BEq Expr.Data`).
+    #[lean_obj::lean_export("Lean.instBEqData_1", module = "Lean.Expr")]
     pub fn uint64_dec_eq_closure() -> lean_obj::Obj {
         uint64_dec_eq_pap().into_obj()
     }
@@ -668,11 +620,6 @@ pub mod data_inst_entries {
     #[lean_obj::lean_export("Lean.instInhabitedData_1", module = "Lean.Expr")]
     pub fn inst_inhabited_data() -> u64 {
         0
-    }
-    /// `instance : BEq Expr.Data where beq (a b : UInt64) := a == b`: `UInt64.decEq`'s closure.
-    #[lean_obj::lean_export("Lean.instBEqData_1", module = "Lean.Expr")]
-    pub fn inst_beq_data() -> lean_obj::Obj {
-        super::inst_entries::uint64_dec_eq_closure()
     }
 }
 

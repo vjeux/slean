@@ -9,14 +9,14 @@ use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub const USAGE: &str = "  proof-check [--lean BIN] [FILE|DIRECTORY...] | --digest FILE FUNCTION
+pub const USAGE: &str = "  proof-check [--lean BIN] [FILE|DIRECTORY...] | --ties | --digest FILE FUNCTION
       spec 003 FR24: verify proofs/*.lean and the packages in proofs/*/ that have tables of the code (or
       the given ones) with BIN (default target/slean-toolchain/bin/lean, and the lake beside it): zero
       sorry/admit/custom axioms in source, zero errors or warnings, and every #print axioms line uses only
       propext, Classical.choice, and Quot.sound.
       spec 003 FR35: and each function in a proof's table of the code (`| here | in the code | as read |`)
-      is the one that the proof was read against. `--digest` prints the row of FUNCTION (`name` or
-      `Type::name`) of FILE as it is now.
+      is the one that the proof was read against: --ties asks that alone, of every proof, and runs no Lean.
+      `--digest` prints the row of FUNCTION (`name` or `Type::name`) of FILE as it is now.
 ";
 
 const ALLOWED_AXIOMS: &[&str] = &["propext", "Classical.choice", "Quot.sound"];
@@ -435,6 +435,13 @@ fn check_one(lean: &Path, proof: &Path) -> Result<(usize, f64), String> {
     Ok((count, secs))
 }
 
+/// [`check_one`] of each proof, several at once: a landing waits for the longest one, and not for all of them after another. (Dec 27: five proofs
+/// took 203 s, of which `proofs/big-numbers` 115.) A `lean` or `lake` that checks one holds 2.4 GiB at most.
+fn check_each(lean: &Path, files: &[PathBuf]) -> Vec<Result<(usize, f64), String>> {
+    let jobs = slean_oracle::room::at_once(3 * slean_oracle::room::GIB, 12);
+    crate::util::par_map(files, jobs, |file| check_one(lean, file))
+}
+
 /// What `lake build` says of the package `proof`, built by the `lake` beside `lean` in a directory that's gone afterwards.
 fn build_package(lean: &Path, proof: &Path) -> Result<std::process::Output, String> {
     let lean = std::path::absolute(lean).map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -477,6 +484,19 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--lean" => lean = PathBuf::from(args.next().ok_or("--lean: a path")?),
+            "--ties" => {
+                let files = proof_files(&root)?;
+                let untied = files.iter().filter_map(|f| check_all_ties(&root, f).err());
+                let untied: Vec<String> = untied.collect();
+                if !untied.is_empty() {
+                    return Err(untied.join("\n"));
+                }
+                println!(
+                    "proof-check: ok: the code is as {} proofs were read against",
+                    files.len()
+                );
+                return Ok(());
+            }
             "--digest" => {
                 let file = args.next().ok_or("--digest: a file and a function")?;
                 let function = args.next().ok_or("--digest: a file and a function")?;
@@ -507,8 +527,8 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // (every proof that's wrong is said, not the first alone: one change can touch what several are about)
     let mut wrong = vec![];
-    for file in &files {
-        match check_one(&lean, file) {
+    for (file, said) in files.iter().zip(check_each(&lean, &files)) {
+        match said {
             Ok((axioms, secs)) => eprintln!(
                 "proof-check: ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
                 file.display()
@@ -528,8 +548,12 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String> {
     let files = proof_files(root)?;
     // spec 003 FR35: a change of the code that a proof is about makes it red, whatever else the push touches
-    for file in &files {
-        check_all_ties(root, file)?;
+    let untied: Vec<String> = files
+        .iter()
+        .filter_map(|f| check_all_ties(root, f).err())
+        .collect();
+    if !untied.is_empty() {
+        return Err(untied.join("\n"));
     }
     if !changed.iter().any(|f| f.starts_with("proofs/")) {
         return Ok(None);
@@ -546,8 +570,8 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String>
         )));
     }
     eprintln!("pre-push: proof-check (spec 003 FR24)");
-    for file in &files {
-        let (axioms, secs) = check_one(&lean, file)?;
+    for (file, said) in files.iter().zip(check_each(&lean, &files)) {
+        let (axioms, secs) = said?;
         eprintln!(
             "pre-push: proof-check ok ({axioms} #print axioms verified, {secs:.2}s)  {}",
             file.display()

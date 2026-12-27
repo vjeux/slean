@@ -66,9 +66,9 @@ fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) ->
     if meta.transparency() == mode {
         return k(g);
     }
-    let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let keyed = crate::meta::basic_state::config_with_key_set_transparency(
         lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
-        meta.ctx().keyed_config().clone(),
+        &meta.ctx().keyed_config(),
     );
     let ctx = crate::core::rt::core_m::copy_of(meta.ctx()).with_keyed_config(keyed);
     let mut g2 = g.map_inner(|l| l.map_inner(|s| s.map_inner(|meta| meta.rebind(&ctx))));
@@ -197,10 +197,7 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
             }
         };
         let mvar_id = crate::tactic::elab::tactic::basic::exports::get_main_goal(t)?;
-        let ty = crate::tactic::meta::tactic::util::exports::get_type(
-            t.inner_mut().inner_mut(),
-            mvar_id.clone(),
-        )?;
+        let ty = crate::meta::tactic_util::get_type(t.inner_mut().inner_mut(), &mvar_id)?;
         let target = t.inner_mut().inner_mut().instantiate_mvars(ty);
         let params = crate::grind::main_driver::exports::mk_default_params(
             t.inner_mut().inner_mut(),
@@ -223,11 +220,11 @@ pub fn eval_grind_norm(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
                 params,
                 lean_types::Option::none(),
             )?);
-        let mvar_id2 = crate::simp::main::exports::apply_simp_result_to_target(
+        let mvar_id2 = crate::simp::main::apply_simp_result_to_target(
             t.inner_mut().inner_mut(),
             mvar_id,
             &target,
-            r,
+            &r,
         )?;
         crate::tactic::elab::tactic::basic::exports::replace_main_goal(
             t,

@@ -30,13 +30,16 @@ fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
 
 /// `unfoldLHS declName mvarId`: the goal's left side unfolded once, with the unfolding lemma
 /// when there is one, else by delta.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS", lends = [0, 1], boxed
+)]
 pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<MVarId> {
     with_context(m, mvar_id, |m| {
         let thm = crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?;
         let Some(unfold_thm) = thm.get().cloned() else {
             return crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id.clone());
         };
-        let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+        let target = crate::meta::tactic_util::get_type_prime(m, &mvar_id)?;
         let Some((_, lhs, rhs)) = eq_q(&target) else {
             return throw(
                 m,
@@ -76,6 +79,9 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
 
 /// `lhsDependsOn type fvarId`: whether the equation's left side (or the type, when it is no
 /// equation) depends on `fvarId`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn", lends = [0, 1], boxed
+)]
 pub fn lhs_depends_on(m: &mut MetaM<'_>, ty: &Expr, fvar_id: &FVarId) -> Res<bool> {
     m.forall_telescope(ty.clone(), false, |m, _, ty| {
         let e = match crate::meta::match_util::exports::match_eq_q(m, ty.clone())?
@@ -176,24 +182,6 @@ pub fn remove_unused_eqn_hypotheses(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `unfoldLHS declName mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS",
-    boxed
-)]
-pub fn entry_unfold_lhs(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<MVarId> {
-    unfold_lhs(m, &decl_name, &mvar_id)
-}
-
-/// `lhsDependsOn type fvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn",
-    boxed
-)]
-pub fn entry_lhs_depends_on(m: &mut MetaM<'_>, ty: Expr, fvar_id: FVarId) -> Res<bool> {
-    lhs_depends_on(m, &ty, &fvar_id)
-}
-
 /// `removeUnusedEqnHypotheses declType declValue`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses",
@@ -210,6 +198,9 @@ pub fn entry_remove_unused_eqn_hypotheses(
 
 /// `unfoldThmType declName`: the type of the unfold theorem, or `∀ xs, f xs = body` from the
 /// definition's value.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType", lends = [0], boxed
+)]
 pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::declaration::{ConstantValApi, DefinitionValApi};
@@ -257,15 +248,6 @@ pub fn unfold_thm_type(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
     )
 }
 
-/// `unfoldThmType declName`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldThmType",
-    boxed
-)]
-pub fn entry_unfold_thm_type(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
-    unfold_thm_type(m, &decl_name)
-}
-
 names! {
     ELAB_DEFINITION = "Elab.definition";
     NAMED_PATTERN = "namedPattern";
@@ -295,6 +277,9 @@ fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
 }
 
 /// `simpEqnType eqnType`: `namedPattern`s and trivial hypotheses eliminated from an equation.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType", lends = [0], boxed
+)]
 pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
     let ty0 = m.instantiate_mvars(eqn_type.clone());
     let eqn_type = eqn_type.clone();
@@ -304,8 +289,7 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
         crate::core::rt::trace::trace(m, ELAB_DEFINITION.get(), || {
             c(of_str("simpEqnType type: "), of_expr(&t0))
         })?;
-        let mut ty =
-            crate::meta_match::match_::named_patterns::exports::unfold_named_pattern(m, ty)?;
+        let mut ty = crate::meta_match::match_::named_patterns::unfold_named_pattern(m, &ty)?;
         let mut eliminated: Vec<FVarId> = Vec::new();
         for y in ys.iter().rev() {
             crate::core::rt::trace::trace_m(m, ELAB_DEFINITION.get(), |m| {
@@ -373,15 +357,6 @@ pub fn simp_eqn_type(m: &mut MetaM<'_>, eqn_type: &Expr) -> Res<Expr> {
         }
         Ok(ty)
     })
-}
-
-/// `simpEqnType eqnType`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType",
-    boxed
-)]
-pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
-    simp_eqn_type(m, &eqn_type)
 }
 
 type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
@@ -701,6 +676,10 @@ fn match_app(e: &Expr, head: &Name, n: usize) -> Option<Vec<Expr>> {
 }
 
 /// `rwMatcherApp?.isNumeral n`: `n` is a `Nat` numeral.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.rwMatcherApp?.isNumeral",
+    boxed
+)]
 pub fn is_numeral(n: &Expr) -> bool {
     crate::data::vocab::expr::is_raw_nat_lit(n)
         || crate::data::vocab::expr2::nat_q(n).get().is_some()
@@ -709,6 +688,10 @@ pub fn is_numeral(n: &Expr) -> bool {
 /// `rwMatcherApp?.isLitCandidate e`: `e` has the shape of a literal `litValue?` supports whose
 /// recognition needs no evaluation of its type (a constant, or `Fin n`/`BitVec n` for a numeral
 /// `n`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.rwMatcherApp?.isLitCandidate",
+    boxed
+)]
 pub fn is_lit_candidate(e: &Expr) -> bool {
     if let Some(a) = match_app(e, N_OF_NAT_OF_NAT.get(), 3) {
         let ty = &a[0];
@@ -762,6 +745,10 @@ pub fn lit_value_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
 
 /// `rwMatcherApp?.hasHyp`: the local context may hold a hypothesis (a declaration, the most
 /// recent first, whose type is not in a universe that is never `Prop`).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.rwMatcherApp?.hasHyp",
+    boxed
+)]
 pub fn has_hyp(m: &mut MetaM<'_>) -> Res<bool> {
     let decls = lctx_decls(&m.lctx().clone());
     for decl in decls.iter().rev() {
@@ -848,8 +835,8 @@ pub fn rw_matcher_app_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<SimpResult>> 
     else {
         return Ok(None);
     };
-    let f = crate::meta_match::match_::matcher_app::basic::exports::to_expr(
-        app.clone().with_remaining(LArray::new()),
+    let f = crate::meta_match::match_::matcher_app::basic::to_expr(
+        &app.clone().with_remaining(LArray::new()),
     );
     let mut discr_lits = Vec::with_capacity(app.discrs().len());
     for d in app.discrs().iter() {
@@ -891,11 +878,7 @@ pub fn rw_matcher_lhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<Option<MVarI
         let target_new = crate::meta::app_builder::exports::mk_eq(m, r.expr().clone(), rhs)?;
         let Some(proof) = r.proof_q().get().cloned() else {
             return Ok(Some(
-                crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
-                    m,
-                    mvar_id.clone(),
-                    target_new,
-                )?,
+                crate::meta::meta_tactic::replace::replace_target_def_eq(m, &mvar_id, target_new)?,
             ));
         };
         let mvar_new = crate::meta::imports::mk_fresh_expr_mvar(
@@ -920,6 +903,9 @@ fn rfl_failed<T>(m: &mut MetaM<'_>) -> Res<T> {
 /// `mkEqnProof declName type`: `type` proved, under a fresh metavariable-context depth, by `rfl`
 /// (`tryURefl` unfolding `declName` once) or, the left side unfolded (`unfoldLHS`), by the `go`
 /// loop (`reflOrProve`); traced under `Elab.definition.eqns`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof", lends = [0, 1], boxed
+)]
 pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
     let ty_msg = ty.clone();
     crate::core::rt::trace::with_trace_node(
@@ -929,7 +915,7 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
         move |_, _| {
             Ok(c(
                 of_str("proving:"),
-                crate::data::vocab::message_format::indent_expr_port(ty_msg),
+                crate::data::vocab::message_format::indent_expr(&ty_msg),
             ))
         },
         |m| {
@@ -978,6 +964,9 @@ pub fn mk_eqn_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr>
 /// splitting the `match`es and `if`s of its left-hand side, `whnfR`, `simp` (without `dsimp`),
 /// `cases` on a stuck left-hand side, splitting the target or rewriting its matcher application
 /// (`rwMatcherLHS?`), each new goal in turn.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go", lends = [0, 1], boxed
+)]
 pub fn mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
     let goal_msg = mvar_id.clone();
     crate::core::rt::trace::with_trace_node(
@@ -1151,6 +1140,11 @@ impl MatchToSplit {
 
 /// `resolveLetVar e`: the chain of local `let`/`have` aliases at the head of `e` followed to an
 /// ordinary variable or a value that is no variable.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.resolveLetVar", lends = [0], boxed,
+    red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void),
+    red_arg_boxed
+)]
 pub fn resolve_let_var(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
     let mut e = e.clone();
     loop {
@@ -1589,7 +1583,7 @@ fn get_eqn_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> Res<HaveTelescopeInfo>
                 known.copied().collect()
             };
             let body_type = m.infer_type(body.clone())?;
-            let level = crate::meta::infer_type::exports::get_level(m, body_type.clone())?;
+            let level = crate::meta::infer_type::get_level(m, &body_type)?;
             let mut info = HaveTelescopeInfo {
                 have_info: Vec::with_capacity(xs.len()),
                 body_deps: get_deps(&body),
@@ -1601,7 +1595,7 @@ fn get_eqn_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> Res<HaveTelescopeInfo>
             for (i, x) in xs.iter().enumerate() {
                 let decl = crate::sym::elab::pre_definition::util::get_fvar_local_decl(m, x)?;
                 let ty = crate::data::vocab::local_context::ty(&decl);
-                let level = crate::meta::infer_type::exports::get_level(m, ty.clone())?;
+                let level = crate::meta::infer_type::get_level(m, &ty)?;
                 let hi = HaveInfo {
                     type_back_deps: get_deps(&ty),
                     value_back_deps: get_deps(&crate::data::vocab::local_context::value(
@@ -1624,13 +1618,18 @@ fn get_eqn_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> Res<HaveTelescopeInfo>
 fn is_matcher_app_simp(s: &mut SimpM<'_>, e: &Expr) -> bool {
     use crate::core::rt::core_m::CoreOps as _;
     let env = s.meta_m().inner().env();
-    crate::meta_match::match_::matcher_info::exports::is_matcher_app_core(env, e)
+    crate::meta_match::match_::matcher_info::is_matcher_app_core(&env, e)
 }
 
 /// `simpEqn e` (a `Simp.Simproc`): a binding telescope simplified whole (`simpEqnTelescope`), its
 /// unused bindings removed and `have`s recovered (`letToHave`), revisited when it changed; a
 /// matcher application reduced (`reduceRecMatcher?`) or rewritten (`rwMatcherApp?`); else the
 /// default traversal.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqn",
+    monad = MetaSimpM,
+    boxed
+)]
 pub fn simp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<Step> {
     if matches!(e.view(), ExprView::LetE { .. }) {
         let info = get_eqn_telescope_info(s.meta_m(), &e)?;
@@ -1658,6 +1657,11 @@ pub fn simp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<Step> {
 /// `dsimpEqn e` (a `Simp.DSimproc`): `simpEqn`'s definitional counterpart, a binding telescope
 /// simplified by `Simp.dsimp` alone (`visit`, under a fresh cache) and a matcher application only
 /// reduced.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.dsimpEqn",
+    monad = MetaSimpM,
+    boxed
+)]
 pub fn dsimp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<TransformStep> {
     if matches!(e.view(), ExprView::LetE { .. }) {
         let info = get_eqn_telescope_info(s.meta_m(), &e)?;
@@ -1725,6 +1729,9 @@ fn dsimp_eqn_visit(
 /// `normalizeEqn mvarId`: the right side of the goal's equation normalized by `Simp.main` with
 /// `simpEqn` and `dsimpEqn` (`Simp.neutralConfig` with `dsimp`, no structure eta, no congruence
 /// constants; the `split` discharger, not well behaved), the goal itself when it does not change.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.normalizeEqn", lends = [0], boxed
+)]
 pub fn normalize_eqn(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
     use lean_types::init::meta_types::SimpConfigApi as _;
     use lean_types::lean::meta::tactic::simp::types::{Methods, MethodsApi as _};
@@ -1793,18 +1800,9 @@ pub fn normalize_eqn(m: &mut MetaM<'_>, mvar_id: &MVarId) -> Res<MVarId> {
         if let Some(proof) = r.proof_q().get().cloned() {
             let eq = crate::data::vocab::expr::app_fn_bang(&target);
             let h = crate::meta::app_builder::exports::mk_congr_arg(m, eq, proof)?;
-            return crate::meta::meta_tactic::replace::exports::replace_target_eq(
-                m,
-                mvar_id.clone(),
-                target2,
-                h,
-            );
+            return crate::meta::meta_tactic::replace::replace_target_eq(m, &mvar_id, target2, h);
         }
-        crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
-            m,
-            mvar_id.clone(),
-            target2,
-        )
+        crate::meta::meta_tactic::replace::replace_target_def_eq(m, &mvar_id, target2)
     })
 }
 
@@ -1960,7 +1958,7 @@ fn realize_eqns_core(m: &mut MetaM<'_>, decl_name: &Name, decl_names: &[Name]) -
     let target = unfold_thm_type(m, decl_name)?;
     let types = m.with_new_mctx_depth(false, |m| {
         m.forall_telescope(target.clone(), true, |m, _, target| {
-            let goal = crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
+            let goal = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
                 m,
                 target,
                 Name::anonymous(),
@@ -2077,24 +2075,6 @@ pub fn mk_eqns(m: &mut MetaM<'_>, decl_name: &Name, decl_names: &[Name]) -> Res<
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `rwMatcherApp?.isNumeral n`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.rwMatcherApp?.isNumeral",
-    boxed
-)]
-pub fn entry_is_numeral(n: &Expr) -> bool {
-    is_numeral(n)
-}
-
-/// `rwMatcherApp?.isLitCandidate e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.rwMatcherApp?.isLitCandidate",
-    boxed
-)]
-pub fn entry_is_lit_candidate(e: &Expr) -> bool {
-    is_lit_candidate(e)
-}
-
 /// `rwMatcherApp?.litValue? e`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.rwMatcherApp?.litValue?",
@@ -2102,15 +2082,6 @@ pub fn entry_is_lit_candidate(e: &Expr) -> bool {
 )]
 pub fn entry_lit_value_q(m: &mut MetaM<'_>, e: Expr) -> Res<lean_types::Option<Expr>> {
     Ok(lean_types::Option::from_option(lit_value_q(m, &e)?))
-}
-
-/// `rwMatcherApp?.hasHyp`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.rwMatcherApp?.hasHyp",
-    boxed
-)]
-pub fn entry_has_hyp(m: &mut MetaM<'_>) -> Res<bool> {
-    has_hyp(m)
 }
 
 /// `rwMatcherApp?.getAltLits app`.
@@ -2174,46 +2145,6 @@ pub fn entry_rw_matcher_lhs_q(
     )?))
 }
 
-/// `resolveLetVar e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.resolveLetVar",
-    boxed,
-    red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void),
-    red_arg_boxed
-)]
-pub fn entry_resolve_let_var(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
-    resolve_let_var(m, &e)
-}
-
-/// `simpEqn e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqn",
-    monad = MetaSimpM,
-    boxed
-)]
-pub fn entry_simp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<Step> {
-    simp_eqn(s, e)
-}
-
-/// `dsimpEqn e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.dsimpEqn",
-    monad = MetaSimpM,
-    boxed
-)]
-pub fn entry_dsimp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<TransformStep> {
-    dsimp_eqn(s, e)
-}
-
-/// `normalizeEqn mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.normalizeEqn",
-    boxed
-)]
-pub fn entry_normalize_eqn(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
-    normalize_eqn(m, &mvar_id)
-}
-
 /// `splitMatch? mvarId declNames`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.splitMatch?",
@@ -2263,24 +2194,6 @@ pub fn entry_mk_eqns(
 ) -> Res<LArray<Name>> {
     let names: Vec<Name> = decl_names.iter().cloned().collect();
     mk_eqns(m, &decl_name, &names)
-}
-
-/// `mkEqnProof`, as exported.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof",
-    boxed
-)]
-pub fn entry_mk_eqn_proof(m: &mut MetaM<'_>, decl_name: Name, ty: Expr) -> Res<Expr> {
-    mk_eqn_proof(m, &decl_name, &ty)
-}
-
-/// `mkEqnProof.go`, as exported.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof.go",
-    boxed
-)]
-pub fn entry_mk_eqn_proof_go(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
-    mk_eqn_proof_go(m, &decl_name, &mvar_id)
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

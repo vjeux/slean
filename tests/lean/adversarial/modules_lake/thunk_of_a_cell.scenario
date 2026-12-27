@@ -1,0 +1,73 @@
+Twelve files of one build whose import has a thunk in each of three extensions' states: one that nobody has asked for and that gives
+the reference cell of an `initialize` block, whose closure holds nothing; one that nobody has asked for, whose value is what that cell
+holds when it's asked; and one that has its value, the cell. Each file adds to the cell that it gets there, and reads the block's own.
+(slean's files share an import, and a thunk is computed once for all who have it: the first file that asked gave the others its own
+cell, and they counted on one another's, spec 044 FR19. Each thunk is in a state of its own: one state that's made anew for one of
+them would hide the others.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Base"
+globs = ["Base.+"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Base/Counter.lean
+initialize counter : IO.Ref Nat ← IO.mkRef 0
+initialize other : IO.Ref Nat ← IO.mkRef 100
+initialize third : IO.Ref Nat ← IO.mkRef 200
+--! file Base/Ext.lean
+import Lean
+import Base.Counter
+open Lean
+
+abbrev OfThunk (α : Type) := PersistentEnvExtension Nat Nat (Thunk α)
+
+/-- An extension whose state is what `make` gives, at the start and at the import. -/
+def ofThunk {α : Type} [Inhabited (Thunk α)] (name : Name) (make : BaseIO (Thunk α)) : IO (OfThunk α) :=
+  registerPersistentEnvExtension {
+    name
+    mkInitial := make
+    addImportedFn := fun _ => make
+    addEntryFn := fun s _ => s
+    exportEntriesFn := fun _ => #[]
+  }
+
+instance : Inhabited (Thunk (IO.Ref Nat)) := ⟨Thunk.mk fun _ => counter⟩
+
+initialize given : OfThunk (IO.Ref Nat) ← ofThunk `given (pure (Thunk.mk fun _ => counter))
+
+@[noinline] unsafe def readsNow : Unit → Nat := fun _ => unsafeBaseIO (other.get : BaseIO Nat)
+@[implemented_by readsNow] opaque reads : Unit → Nat
+initialize read : OfThunk Nat ← ofThunk `read (pure (Thunk.mk reads))
+
+def askedFor : BaseIO (Thunk (IO.Ref Nat)) := do
+  let t := Thunk.mk fun _ => third
+  t.get.modify id
+  return t
+initialize asked : OfThunk (IO.Ref Nat) ← ofThunk `asked askedFor
+--! alone Base/Ext.lean
+--! files 12 Adv/F#.lean
+import Base.Ext
+open Lean
+run_cmd
+  let env ← getEnv
+  (given.getState env).get.modify (· + 1)
+  other.modify (· + #)
+  (asked.getState env).get.modify (· + #)
+  let its : List Nat := [← (given.getState env).get.get, (read.getState env).get, ← (asked.getState env).get.get]
+  logInfo m!"from the states {its}, from the blocks {[← counter.get, ← other.get, ← third.get]}"
+--! probe
+import Base.Ext
+open Lean
+run_cmd
+  (given.getState (← getEnv)).get.modify (· + 1)
+  let seen := (read.getState (← getEnv)).get
+  logInfo m!"{← counter.get} {seen}"
+--! step two files again, beside the others' import
+--! edit Adv/F03.lean: from the states ==> again, from the states
+--! edit Adv/F04.lean: from the states ==> again, from the states

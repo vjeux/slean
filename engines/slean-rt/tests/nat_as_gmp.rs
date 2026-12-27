@@ -324,6 +324,23 @@ fn numbers_are_gmps() {
     }
 }
 
+/// spec 010 FR2: products and squares of long numbers are GMP's, random and awkward ones: of 800 to 25,600 limbs, as many of each number of digits, and
+/// one of more than 50,000.
+#[test]
+fn long_products_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..24 {
+        let r = &mut Random::of_case(11, case);
+        let length = |r: &mut Random| {
+            let least = 800 << if case == 0 { 6 } else { r.below(5) };
+            least + r.below(least)
+        };
+        let n = length(r);
+        let m = if r.chance(1, 2) { n } else { length(r) };
+        product(&gmp, r, n, m);
+    }
+}
+
 /// The quotient and the remainder of a number by one of `m` limbs, with a quotient of about `k`, beside GMP: of a random or an awkward number, or of a
 /// multiple of the divisor, one less than that, one more, or as much more as a remainder can be, where the estimates of a quotient's digits are too large
 /// by the least that there is.
@@ -403,7 +420,116 @@ fn powers_modulo_are_gmps() {
     }
 }
 
-/// [`numbers_are_gmps`], [`quotients_are_gmps`] and [`powers_modulo_are_gmps`] for as long as one lets it run, and longer numbers among them.
+/// spec 010 FR2: powers to a short exponent are GMP's: 65537 and others of few digits 1, by moduli of 2 to 17 limbs whose top bit is set, odd ones, even
+/// ones and powers of two, of numbers one limb longer, some with twos of their own.
+#[test]
+fn short_powers_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..2_000 {
+        let r = &mut Random::of_case(12, case);
+        let m = 2 + r.below(16usize);
+        let mut modulus = limbs(r, m);
+        modulus[m - 1] |= 1 << 63;
+        let mut number = limbs(r, m + 1);
+        match r.below(4) {
+            0 => {
+                modulus = vec![0; m];
+                modulus[m - 1] = 1 << r.below(64);
+                number[0] &= u64::MAX << r.below(64);
+            }
+            1 => modulus[0] &= !1,
+            _ => {}
+        }
+        let e: &[u64] = [
+            &[65537][..],
+            &[1],
+            &[2],
+            &[3],
+            &[5],
+            &[17],
+            &[1, 1],
+            &[1 << 63],
+        ][case as usize % 8];
+        let [x, y, z] = [number, e.to_vec(), modulus].map(Natural::from_limbs);
+        let [a, b, c] = [&x, &y, &z].map(|x| gmp.number(&x.clone().into()));
+        // SAFETY: four numbers that `init` made, the last of them above 0.
+        let right = gmp.made(|w| unsafe { (gmp.powm)(w, &a.1, &b.1, &c.1) });
+        let [p, q, s] = [&x, &y, &z].map(Nat::from);
+        assert!(
+            Natural::from(&n::powmod(&p, &q, &s)) == right.value().to_natural(),
+            "{x:?} ^ {y:?} % {z:?}"
+        );
+    }
+}
+
+/// The product of a number of `n` limbs by one of `m`, whichever comes first, and the first one's square, beside GMP.
+fn product(gmp: &Gmp, r: &mut Random, n: usize, m: usize) {
+    let [x, y] = [n, m].map(|n| Natural::from_limbs(limbs(r, n)));
+    let [a, b] = [&x, &y].map(|x| gmp.number(&x.clone().into()));
+    let [p, q] = [&x, &y].map(Nat::from);
+    if p.limbs().is_none() && q.limbs().is_none() {
+        return;
+    }
+    for (ours, theirs) in [
+        ((&p, &q), (&a, &b)),
+        ((&q, &p), (&b, &a)),
+        ((&p, &p), (&a, &a)),
+    ] {
+        let right = gmp.of_two(gmp.mul, theirs.0, theirs.1).to_natural();
+        let ours = Natural::from(&n::big_mul(ours.0, ours.1));
+        assert!(ours == right, "{n} by {m} limbs: {x:?} * {y:?}");
+    }
+}
+
+/// The lengths of two numbers to multiply: the longer one's up to 4,096 limbs, each power of two as often as another, and the shorter one's any share of
+/// it, so that every way of multiplying gets its turn.
+fn shape(r: &mut Random) -> (usize, usize) {
+    let least = 4 << r.below(10);
+    let n = least + r.below(least);
+    (n, 1 + r.below(n))
+}
+
+/// spec 010 FR2: products are GMP's at every length to 4,096 limbs and for every share of it that the shorter number has.
+#[test]
+fn products_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..5000 {
+        let r = &mut Random::of_case(8, case);
+        let (n, m) = shape(r);
+        product(&gmp, r, n, m);
+    }
+}
+
+/// spec 010 FR2: quotients and remainders of very long numbers are GMP's, where the divisor's inverse is found, by a division or by steps of Newton's,
+/// and takes as many limbs of the quotient at once as it has: divisors of 300 to 9,000 limbs, quotients of 2,500 to 24,000.
+#[test]
+fn very_long_quotients_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..35 {
+        let r = &mut Random::of_case(9, case);
+        let i = case as usize;
+        let m = [300, 1000, 2000, 3700, 9000][i % 5] + r.below(64usize);
+        let k = [2500, 3500, 4000, 6100, 10_100, 15_000, 24_000][i % 7] + r.below(64usize);
+        divide(&gmp, r, k, m);
+    }
+}
+
+/// spec 010 FR2: powers modulo long numbers are GMP's, where Montgomery's reduction takes the lower half of a product and a product modulo `β^n − 1`:
+/// moduli of 90 to 700 limbs, odd ones and even ones, exponents of one to three limbs, numbers of about the modulus' length.
+#[test]
+fn long_powers_are_gmps() {
+    let gmp = Gmp::new();
+    for case in 0..28 {
+        let r = &mut Random::of_case(10, case);
+        let i = case as usize;
+        let m = [90, 95, 96, 97, 128, 401, 641][i % 7] + r.below(3usize);
+        let (n, k) = (m - 1 + r.below(3usize), 1 + r.below(3usize));
+        power(&gmp, r, n, k, m);
+    }
+}
+
+/// [`numbers_are_gmps`], [`quotients_are_gmps`], [`powers_modulo_are_gmps`] and [`products_are_gmps`] for as long as one lets it run, and longer numbers
+/// among them.
 #[test]
 #[ignore = "runs until it's stopped"]
 fn numbers_are_gmps_for_long() {
@@ -424,8 +550,10 @@ fn numbers_are_gmps_for_long() {
         divide(&gmp, r, k.max(1), m.max(1));
         let (n, k, m) = (length(r), 1 + r.below(3), length(r));
         power(&gmp, r, n.max(1), k, m.max(1));
-        if case % 100_000 == 0 {
-            println!("{case} pairs, from {seed}: none differs");
+        let (n, m) = shape(r);
+        product(&gmp, r, n, m);
+        if case % 1000 == 0 {
+            println!("{case} cases, from {seed}: none differs");
         }
     }
 }

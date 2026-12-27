@@ -28,6 +28,7 @@ fn sym<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut SymM<'a> {
 }
 
 /// `embeddedConstraintProc minDepth hypMap e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintProc", lends = [2], boxed, red_arg(x0, x1 borrowed, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn embedded_constraint_proc(
     d: &mut SimpM<'_>,
     min_depth: u32,
@@ -54,17 +55,6 @@ pub fn embedded_constraint_proc(
         let t = crate::sym::sym_m::share(sym(d), cst(BOOL_TRUE.get()))?;
         Ok(R::step(t, proof, true, false))
     }
-}
-
-/// `embeddedConstraintProc minDepth hypMap e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintProc", boxed, red_arg(x0, x1 borrowed, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_embedded_constraint_proc(
-    d: &mut SimpM<'_>,
-    min_depth: u32,
-    hyp_map: &PersistentHashMap<ExprPtr, HypInfo>,
-    e: Expr,
-) -> Res<R> {
-    embedded_constraint_proc(d, min_depth, hyp_map, &e)
 }
 
 names! {

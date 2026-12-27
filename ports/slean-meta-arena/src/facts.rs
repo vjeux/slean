@@ -359,6 +359,12 @@ impl<C: ReduceCtx> Checker<'_, C> {
         }
     }
 
+    /// Meta's caches have what was worked out since `m` from here on: a computation around it that's done again finds it there, and
+    /// spends none of its heartbeats again.
+    pub(crate) fn kept_by_meta(&mut self, m: &Meter) {
+        self.cached_beats = m.beats.1 + self.ctx.heartbeats().saturating_sub(m.beats.0);
+    }
+
     /// The heartbeats counted since `m` that a recomputation spends again: all but those of the computations
     /// Meta caches since ([`Checker::cached_beats`]), spec 001 FR5.
     fn beats_again(&self, m: &Meter) -> u64 {

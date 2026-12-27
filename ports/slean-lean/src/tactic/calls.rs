@@ -91,7 +91,7 @@ pub fn is_prop(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
 
 /// `getLevel type`.
 pub fn get_level(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<lean_types::lean::level::Level> {
-    crate::meta::infer_type::exports::get_level(m, ty)
+    crate::meta::infer_type::get_level(m, &ty)
 }
 
 /// `(← instantiateForallWithParamInfos ty args).1.map (·.binderInfo.isExplicit)`: which of
@@ -166,7 +166,7 @@ pub fn mk_let_fvars(
     if xs.is_empty() {
         return Ok(e);
     }
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &larray(xs),
         e,
@@ -184,7 +184,7 @@ pub fn mk_lambda_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Ex
     if xs.is_empty() {
         return Ok(e);
     }
-    crate::meta::binding::exports::mk_lambda_fvars(
+    crate::meta::binding::mk_lambda_fvars(
         m,
         &larray(xs),
         e,
@@ -263,7 +263,7 @@ pub fn mk_labeled_sorry(
 
 /// `e.headBeta`.
 pub fn head_beta(e: Expr) -> Expr {
-    crate::data::vocab::expr2::head_beta(e)
+    crate::data::vocab::expr2::head_beta(&e)
 }
 
 /// `e.cleanupAnnotations`.
@@ -447,7 +447,7 @@ pub fn get_mvars_no_delayed(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Vec<MVarId
 
 /// `mkConstWithFreshMVarLevels c`.
 pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, c: Name) -> MetaResult<Expr> {
-    crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(m, c)
+    crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, &c)
 }
 
 /// `.ofConstName c` (`fullNames := false`).
@@ -514,7 +514,7 @@ pub fn inductive_ctors(m: &mut MetaM<'_>, c: &Name) -> Option<Vec<Name>> {
 
 /// `checkApp f a`.
 pub fn check_app(m: &mut MetaM<'_>, f: Expr, a: Expr) -> MetaResult<()> {
-    crate::meta::check::exports::check_app(m, f, a).map(|_| ())
+    crate::meta::check::check_app(m, &f, &a).map(|_| ())
 }
 
 /// `(← getMCtx).findDecl? mvarId`.
@@ -589,7 +589,7 @@ pub fn with_assignable_synthetic_opaque_tactic<R>(
 
 /// `(← getMCtx).getDecl mvarId`.
 pub fn mctx_get_decl(m: &MetaM<'_>, id: &MVarId) -> lean_types::lean::metavar_context::MetavarDecl {
-    m.with_mctx_ref(|mctx| crate::data::vocab::metavar_context::mctx_get_decl(mctx, id.clone()))
+    m.with_mctx_ref(|mctx| crate::data::vocab::metavar_context::get_decl(mctx, &id))
 }
 
 /// `(← getMCtx).mvarCounter`.
@@ -620,7 +620,7 @@ pub fn contradiction(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<()> {
 
 /// `mvarId.refl` (`check := true`).
 pub fn refl(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<()> {
-    crate::tactic::meta::tactic::refl::exports::refl(m, g, true).map(drop)
+    crate::meta::meta_tactic::refl::refl(m, &g, true).map(drop)
 }
 
 /// `Term.addLocalVarInfo stx fvar`.
@@ -644,7 +644,7 @@ pub fn sort_fvar_ids(m: &mut MetaM<'_>, fvars: &[FVarId]) -> MetaResult<Vec<FVar
 
 /// `Meta.subst mvarId h`.
 pub fn subst(m: &mut MetaM<'_>, g: MVarId, h: FVarId) -> MetaResult<MVarId> {
-    crate::tactic::meta::tactic::subst::exports::subst(m, g, h)
+    crate::meta::meta_tactic::subst::subst(m, &g, &h)
 }
 
 /// `substVars mvarId`.
@@ -749,7 +749,7 @@ pub fn mk_forall_fvars(m: &mut MetaM<'_>, xs: &[Expr], e: Expr) -> MetaResult<Ex
     if xs.is_empty() {
         return Ok(e);
     }
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         &larray(xs),
         e,
@@ -1161,7 +1161,7 @@ pub fn lctx_set_kind(lctx: LocalContext, fvar: &FVarId, kind: LocalDeclKind) -> 
 
 /// `lctx.get! fvarId`.
 pub fn lctx_get(lctx: &LocalContext, fvar: &FVarId) -> LocalDecl {
-    crate::data::vocab::local_context::get_bang(lctx.clone(), fvar.clone())
+    crate::data::vocab::local_context::get_ref(&lctx, &fvar)
 }
 
 /// `lctx.sortFVarsByContextOrder fvarIds`.
@@ -1174,7 +1174,7 @@ pub fn lctx_sort_fvars_by_context_order(lctx: &LocalContext, fvars: &[FVarId]) -
 
 /// `lctx.getUnusedName suggestion`.
 pub fn lctx_get_unused_name(lctx: &LocalContext, n: &Name) -> Name {
-    crate::data::vocab::local_context::odb_entries::get_unused_name(lctx, n)
+    crate::data::vocab::local_context::get_unused_name(lctx, n)
 }
 
 /// `lctx.mkLetDecl fvarId userName type value` (`nondep := false`, `kind := .default`).
@@ -1203,15 +1203,10 @@ pub fn collect_forward_deps(
     preserve_order: bool,
 ) -> MetaResult<Vec<Expr>> {
     Ok(
-        crate::meta::binding::exports::collect_forward_deps(
-            m,
-            larray(fvars),
-            preserve_order,
-            true,
-        )?
-        .iter()
-        .cloned()
-        .collect(),
+        crate::meta::binding::collect_forward_deps(m, larray(fvars), preserve_order, true)?
+            .iter()
+            .cloned()
+            .collect(),
     )
 }
 

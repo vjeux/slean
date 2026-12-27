@@ -386,8 +386,7 @@ pub fn term_attributes() -> Parser {
 /// `Lean.Parser.Command.plainDocComment`
 #[lean_obj::lean_export("Lean.Parser.Command.plainDocComment", module = "Lean.Parser.Term")]
 pub fn command_plain_doc_comment() -> Parser {
-    crate::parser::safe::doc_entries::without_verso_syntax(
-        crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone())
+    crate::parser::safe::doc::without_verso_syntax(&crate::lean_globals::lean::parser::term::DOC_COMMENT.get().clone())
 }
 
 /// A resolved name literal. Evaluates to the full name of the given constant if
@@ -2498,7 +2497,7 @@ pub fn term_dynamic_quot() -> Parser {
         crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::IDENT.get().clone(),
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new("| ")),
         crate::parser::safe::entries::andthen(crate::parser::safe::entries::inc_quot_depth(
-        crate::parser::safe::extension::wrap_entries::parser_of_stack(Nat::small(1), Nat::small(0))),
+        crate::parser::safe::extension::parser_of_stack(Nat::small(1), Nat::small(0))),
         crate::parser::safe::entries::symbol(LString::new(")"))))))))))
 }
 

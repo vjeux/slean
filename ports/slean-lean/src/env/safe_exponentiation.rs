@@ -47,7 +47,8 @@ pub fn check_exponent(m: &mut CoreM<'_>, n: Nat, warning: bool) -> Result<bool, 
 }
 
 /// `n < UInt32.size`.
-fn fits_32_bits(n: &Nat) -> bool {
+#[lean_obj::lean_export("Lean.isSafeBitVecWidth", boxed)]
+pub fn fits_32_bits(n: &Nat) -> bool {
     *n < Nat::from_u64(1 << 32)
 }
 
@@ -60,7 +61,7 @@ fn warn_once(m: &mut CoreM<'_>, warning: bool, kind: &str, s: &str) -> Result<()
         LString::new(kind),
     );
     if warning && crate::env::core_m_ops::log_message_kind(m, kind)? {
-        let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(s)));
+        let msg = crate::data::vocab::message::of_format(Format::text(LString::new(s)));
         crate::core::rt::log::log_warning(m, msg)?;
     }
     Ok(())
@@ -93,14 +94,6 @@ pub fn check_shift_left(
     };
     warn_once(m, warning, "shiftLeft", &s)?;
     Ok(false)
-}
-
-/// `isSafeBitVecWidth w`: `w < 2^32`. Most bit-vector operations compute `2^w`, and the runtime's
-/// `Nat.pow` aborts the process past a 32-bit exponent, so a procedure evaluating bit-vector
-/// literals builds no `BitVec w` value of a wider `w`.
-#[lean_obj::lean_export("Lean.isSafeBitVecWidth", boxed)]
-pub fn is_safe_bit_vec_width(w: &Nat) -> bool {
-    fits_32_bits(w)
 }
 
 /// `isSafeShiftLeft a n maxShift`: `a` is `0`, or `n ≤ maxShift` and `n` fits in 32 bits (the

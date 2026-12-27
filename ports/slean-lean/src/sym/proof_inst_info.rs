@@ -74,8 +74,7 @@ fn zeta_reduce_except_domain_haves_go(
                     &LArray::from_vec(subst.clone()),
                 );
                 let d = crate::meta::let_to_have::let_to_have(m, d)?;
-                let d =
-                    crate::meta::transform::exports::zeta_reduce(m, d, zeta_delta, false, true)?;
+                let d = crate::meta::transform::zeta_reduce(m, &d, zeta_delta, false, true)?;
                 let (body, bi) = (body.clone(), binder_info);
                 return m.with_local_decl(binder_name.clone(), bi, d, move |m, x| {
                     let mut subst = subst;
@@ -104,10 +103,10 @@ fn zeta_reduce_except_domain_haves_go(
         }
     }
     let e = slean_leanobj::instantiate::instantiate_rev(ty, &LArray::from_vec(subst));
-    let e = crate::meta::transform::exports::zeta_reduce(m, e, zeta_delta, true, true)?;
+    let e = crate::meta::transform::zeta_reduce(m, &e, zeta_delta, true, true)?;
     // `mkForallFVars xs e` (usedOnly false; usedLetOnly and generalizeNondepLet true;
     // binderInfoForMVars `.implicit`).
-    crate::meta::binding::exports::mk_forall_fvars(
+    crate::meta::binding::mk_forall_fvars(
         m,
         &LArray::from_vec(xs),
         e,
@@ -131,8 +130,8 @@ pub fn preprocess_type(
     num: Option<usize>,
 ) -> Res<Expr> {
     let ty = m.instantiate_mvars(ty);
-    let ty = crate::sym::sym_m::entry_unfold_reducible(m, ty)?;
-    let ty = crate::meta::transform::exports::beta_reduce(m.inner_mut(), ty)?;
+    let ty = crate::sym::sym_m::unfold_reducible(m, ty)?;
+    let ty = crate::meta::transform::beta_reduce(m.inner_mut(), &ty)?;
     let ty = if zeta_reduce_lhs_only {
         let outer = ty.clone();
         m.forall_telescope(ty, false, move |m, xs, body| {
@@ -141,20 +140,14 @@ pub fn preprocess_type(
             let body = cleanup_annotations(&body);
             let xs = LArray::from_vec(xs.to_vec());
             if let Some((f, args)) = app_of_arity(&body, EQ.get(), 3) {
-                let lhs = crate::meta::transform::exports::zeta_reduce(
-                    m,
-                    args[1].clone(),
-                    zeta_delta,
-                    true,
-                    true,
-                )?;
+                let lhs = crate::meta::transform::zeta_reduce(m, &args[1], zeta_delta, true, true)?;
                 let e = Expr::app(
                     Expr::app(Expr::app(f.clone(), args[0].clone()), lhs),
                     args[2].clone(),
                 );
                 // `mkForallFVars xs e` (usedOnly false; usedLetOnly and generalizeNondepLet true;
                 // binderInfoForMVars `.implicit`).
-                return crate::meta::binding::exports::mk_forall_fvars(
+                return crate::meta::binding::mk_forall_fvars(
                     m,
                     &xs,
                     e,
@@ -165,15 +158,9 @@ pub fn preprocess_type(
                 );
             }
             if let Some((f, args)) = app_of_arity(&body, IFF.get(), 2) {
-                let lhs = crate::meta::transform::exports::zeta_reduce(
-                    m,
-                    args[0].clone(),
-                    zeta_delta,
-                    true,
-                    true,
-                )?;
+                let lhs = crate::meta::transform::zeta_reduce(m, &args[0], zeta_delta, true, true)?;
                 let e = Expr::app(Expr::app(f.clone(), lhs), args[1].clone());
-                return crate::meta::binding::exports::mk_forall_fvars(
+                return crate::meta::binding::mk_forall_fvars(
                     m,
                     &xs,
                     e,
@@ -183,7 +170,7 @@ pub fn preprocess_type(
                     lean_types::lean::expr::BinderInfo::from_repr(1),
                 );
             }
-            crate::meta::transform::exports::zeta_reduce(m, outer, zeta_delta, true, true)
+            crate::meta::transform::zeta_reduce(m, &outer, zeta_delta, true, true)
         })?
     } else {
         zeta_reduce_except_domain_haves(m, &ty, num, zeta_delta)?
@@ -299,6 +286,7 @@ pub fn get_proof_inst_info_of_fvar_q(
 }
 
 /// `getProofInstInfoOfExpr? e`: for a constant or a free variable; `none` otherwise.
+#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfoOfExpr?", lends = [0], boxed)]
 pub fn get_proof_inst_info_of_expr_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<ProofInstInfo>> {
     match e.view() {
         ExprView::Const { decl_name, .. } => get_proof_inst_info_q(s, decl_name.clone()),
@@ -317,13 +305,4 @@ pub fn entry_mk_proof_inst_arg_info_q(
 ) -> Res<LOption<ProofInstInfo>> {
     let xs: Vec<Expr> = xs.iter().cloned().collect();
     mk_proof_inst_arg_info_q(m, &xs)
-}
-
-/// `getProofInstInfoOfExpr? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfoOfExpr?", boxed)]
-pub fn entry_get_proof_inst_info_of_expr_q(
-    s: &mut SymM<'_>,
-    e: Expr,
-) -> Res<LOption<ProofInstInfo>> {
-    get_proof_inst_info_of_expr_q(s, &e)
 }

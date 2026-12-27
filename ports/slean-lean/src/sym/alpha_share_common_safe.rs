@@ -194,16 +194,10 @@ pub fn is_grind_gadget(decl_name: &Name) -> bool {
         || decl_name.key_eq(NESTED_DECIDABLE.get())
 }
 
-/// `isUnfoldReducibleCandidate env declName`: a reducible constant, not a gadget nor a
-/// projection function.
-#[lean_obj::lean_export("Lean.Meta.Sym.isUnfoldReducibleCandidate", boxed)]
-pub fn is_unfold_reducible_candidate(env: LeanEnvironment, decl_name: Name) -> bool {
-    is_unfold_reducible_candidate_ref(&env, &decl_name)
-}
-
-/// [`is_unfold_reducible_candidate`] borrowed: the traversals ask it of every constant they
+/// `isUnfoldReducibleCandidate`, borrowed: the traversals ask it of every constant they
 /// visit, so the reducibility status comes from slean-env's port directly (memoized per
 /// environment and name) rather than through an owned crossing.
+#[lean_obj::lean_export("Lean.Meta.Sym.isUnfoldReducibleCandidate", lends = [0, 1], boxed)]
 pub fn is_unfold_reducible_candidate_ref(env: &LeanEnvironment, decl_name: &Name) -> bool {
     crate::env::reducibility_attrs::get_reducibility_status_core(env, decl_name)
         == lean_types::lean::reducibility_attrs::ReducibilityStatus::Reducible
@@ -214,14 +208,9 @@ pub fn is_unfold_reducible_candidate_ref(env: &LeanEnvironment, decl_name: &Name
 
 /// `isReducible ctx declName` (private).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible",
-    boxed
+    "_private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.isReducible", lends = [0, 1], boxed
 )]
-pub fn is_reducible(ctx: Context, decl_name: Name) -> bool {
-    is_reducible_ref(&ctx, &decl_name)
-}
-
-pub(crate) fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
+pub fn is_reducible_ref(ctx: &Context, decl_name: &Name) -> bool {
     ctx.check_reducible() && is_unfold_reducible_candidate_ref(ctx.env(), decl_name)
 }
 

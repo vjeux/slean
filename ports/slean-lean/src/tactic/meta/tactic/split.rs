@@ -425,7 +425,7 @@ fn mk_new_target(m: &mut MetaM<'_>, cx: &NewTarget<'_>, e: &Expr) -> MetaResult<
         }
         let app = app.with_alts(LArray::from_vec(alts_new));
         Ok(Step::Done(
-            crate::meta_match::match_::matcher_app::basic::exports::to_expr(app),
+            crate::meta_match::match_::matcher_app::basic::to_expr(&app),
         ))
     };
     let e = m.instantiate_mvars(e.clone());
@@ -578,10 +578,7 @@ fn apply_match_splitter_core(
         return throw_internal_misuse_error(m, msg);
     };
     let match_eqns: MatchEqns =
-        crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
-            m,
-            matcher_decl_name.clone(),
-        )?;
+        crate::meta_match::match_::match_eqs::get_equations_for_impl(m, &matcher_decl_name)?;
     let splitter_pre = crate::tactic::expr_util::mk_app_n(
         Expr::r#const(
             match_eqns.splitter_name().clone(),
@@ -633,9 +630,8 @@ fn apply_match_splitter_core(
         .map(|f| Expr::fvar(f.clone()))
         .collect();
     let mvar_type = crate::tactic::meta::tactic::util::get_type(m, &g)?;
-    let elim_univ = m.with_mvar_context(&g, |m| {
-        crate::meta::infer_type::exports::get_level(m, mvar_type.clone())
-    })?;
+    let elim_univ =
+        m.with_mvar_context(&g, |m| crate::meta::infer_type::get_level(m, &mvar_type))?;
     let mut us: Vec<_> = us.to_vec();
     match info.u_elim_pos_q().get() {
         Some(pos) => {
@@ -677,9 +673,9 @@ fn apply_match_splitter_core(
         args.extend(discrs_new.iter().cloned());
         let splitter = crate::tactic::expr_util::mk_app_n(splitter, args);
         // `check` (default transparency `.all`).
-        crate::meta::check::exports::check(
+        crate::meta::check::check(
             m,
-            splitter.clone(),
+            &splitter,
             lean_types::init::meta_types::TransparencyMode::from_repr(0),
         )?;
         trace(m, TRACE_SPLIT_DEBUG.get(), || m!("after check splitter"))?;
@@ -857,10 +853,7 @@ pub fn split_match(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<
             return throw_internal_misuse_error(m, msg);
         };
         let match_eqns: MatchEqns =
-            crate::meta_match::match_::match_eqs::exports::get_equations_for_impl(
-                m,
-                app.matcher_name().clone(),
-            )?;
+            crate::meta_match::match_::match_eqs::get_equations_for_impl(m, &app.matcher_name())?;
         let levels: Vec<_> = app.matcher_levels().iter().cloned().collect();
         let params: Vec<Expr> = app.params().iter().cloned().collect();
         let discrs: Vec<Expr> = app.discrs().iter().cloned().collect();
@@ -1133,7 +1126,7 @@ pub fn simp_match_pre(
         Result as SimpResult, ResultApi as _, Step, StepApi as _,
     };
     let env = s.inner().inner().inner().env();
-    if !crate::meta_match::match_::matcher_info::exports::is_matcher_app_core(env, &e) {
+    if !crate::meta_match::match_::matcher_info::is_matcher_app_core(&env, &e) {
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
     let matcher =
@@ -1186,7 +1179,7 @@ pub fn simp_match_target(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<MVar
         let ty = crate::tactic::meta::tactic::util::get_type(m, mvar_id)?;
         let target = m.instantiate_mvars(ty);
         let r = simp_match(m, target.clone())?;
-        crate::simp::main::exports::apply_simp_result_to_target(m, mvar_id.clone(), &target, r)
+        crate::simp::main::apply_simp_result_to_target(m, mvar_id.clone(), &target, &r)
     })
 }
 
@@ -1312,15 +1305,15 @@ pub fn simp_match_target_core(
         let target = m.instantiate_mvars(ty);
         let r = simp_match_core(m, match_decl_name, match_eq_decl_name, target)?;
         match r.proof_q().get() {
-            Some(proof) => crate::tactic::meta::tactic::replace::exports::replace_target_eq(
+            Some(proof) => crate::meta::meta_tactic::replace::replace_target_eq(
                 m,
-                mvar_id.clone(),
+                &mvar_id,
                 r.expr().clone(),
                 proof.clone(),
             ),
-            None => crate::tactic::meta::tactic::replace::exports::replace_target_def_eq(
+            None => crate::meta::meta_tactic::replace::replace_target_def_eq(
                 m,
-                mvar_id.clone(),
+                &mvar_id,
                 r.expr().clone(),
             ),
         }

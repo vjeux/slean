@@ -2996,6 +2996,7 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             } else {
                 match tag {
                     LeanArray => {
+                        crate::object::with_entries(src);
                         let sz = lean_array_size(src);
                         let n = lean_alloc_array(sz, sz);
                         let (s, d) = (lean_array_cptr(src), lean_array_cptr(n));

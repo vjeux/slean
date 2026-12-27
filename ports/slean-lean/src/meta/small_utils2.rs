@@ -23,6 +23,7 @@ names! {
 }
 
 /// `TransparencyMode.hash`.
+#[lean_obj::lean_export("Lean.Meta.TransparencyMode.hash", boxed, repr(x0 = u8))]
 pub fn transparency_hash(t: T) -> u64 {
     match t {
         T::All => 7,
@@ -35,6 +36,7 @@ pub fn transparency_hash(t: T) -> u64 {
 }
 
 /// `CheckTactic.mkCheckGoalType val type`.
+#[lean_obj::lean_export("Lean.Meta.CheckTactic.mkCheckGoalType", lends = [0, 1], boxed)]
 pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: &Expr, ty: &Expr) -> R<Expr> {
     let lvl = m.mk_fresh_level_mvar()?;
     let c = Expr::r#const(
@@ -106,17 +108,9 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
 
-    #[lean_obj::lean_export("Lean.Meta.TransparencyMode.hash", boxed, repr(x0 = u8))]
-    pub fn transparency_hash(t: T) -> u64 {
-        super::transparency_hash(t)
-    }
     #[lean_obj::lean_export("Lean.Meta.TransparencyMode.lt", boxed, repr(x0 = u8, x1 = u8))]
     pub fn transparency_lt(a: T, b: T) -> bool {
         crate::meta::imports::transparency_lt(a, b)
-    }
-    #[lean_obj::lean_export("Lean.Meta.CheckTactic.mkCheckGoalType", boxed)]
-    pub fn mk_check_goal_type(m: &mut MetaM<'_>, val: Expr, ty: Expr) -> R<Expr> {
-        super::mk_check_goal_type(m, &val, &ty)
     }
     #[lean_obj::lean_export("Lean.Meta.CheckTactic.matchCheckGoalType", boxed)]
     pub fn match_check_goal_type(

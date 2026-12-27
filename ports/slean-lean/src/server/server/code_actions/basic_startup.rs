@@ -220,11 +220,11 @@ pub fn provider_attr_add_l(
             "]`: Declaration `",
             crate::data::vocab::message_format::of_const_name_port(decl.clone(), false),
             "` has type",
-            crate::data::vocab::message_format::indent_expr_port(decl_type),
+            crate::data::vocab::message_format::indent_expr(&decl_type),
             "\nbut `[",
             crate::data::vocab::message::message_of_name(attr),
             "]` can only be added to declarations of type",
-            crate::data::vocab::message_format::indent_expr_port(expected)
+            crate::data::vocab::message_format::indent_expr(&expected)
         );
         return crate::core::rt::monad_env::throw_error(m, msg);
     }

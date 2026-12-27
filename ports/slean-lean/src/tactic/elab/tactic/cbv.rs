@@ -6,7 +6,7 @@ use crate::tactic::elab::tactic::basic::{
     get_main_goal, lift_meta_finishing_tactic, lift_meta_tactic, with_main_context,
 };
 use crate::tactic::elab::tactic::location::{expand_opt_location, with_location};
-use crate::tactic::runtime::TacticResult;
+use crate::tactic::runtime::{TacticResult, meta};
 use crate::tactic::syntax;
 use lean_obj::LeanStatic;
 use lean_types::List;
@@ -14,12 +14,8 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::elab::tactic::location::LocationView;
 use lean_types::lean::expr::FVarId;
-use lean_types::monad::{MetaM, TacticM};
+use lean_types::monad::TacticM;
 use lean_types::prelude::*;
-
-fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
-    t.inner_mut().inner_mut()
-}
 
 /// `cbvLocalDecl fvarId`: the type of the hypothesis reduced by `cbv`, in its own `SymM`
 /// session.

@@ -125,24 +125,21 @@ theorem shifted_divisor {w : Nat} {b : List Nat} (hb : Limbs (2 ^ w) b) (nb : No
     omega
   · rw [t]; have := Nat.mul_pos posN top0; omega
 
-/-- `estimate` and `by_highest`: the quotient of `a` by `b` or one more, from the highest limbs alone, and whether it's sure to be the quotient. -/
-def estimate (w cuts : Nat) (f : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × Bool :=
+/-- `estimate` and `by_highest`: the quotient of `a` by `b` or one more, from the highest limbs alone, and whether it's sure to be the quotient. `g` finds a
+quotient alone from the highest limbs of both (`quotient_by`). -/
+def estimate (w : Nat) (g : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × Bool :=
   let k := digits a b
   let m := min b.length (k + 1)
   let s := leading w (b.getD (b.length - 1) 0)
   let d := divisorFrom w s b (b.length - m)
   let u := shiftedFrom w s a (b.length - m) (m + k)
-  let r := quotientBy (2 ^ w) cuts f u d (inverse (2 ^ w) d)
+  let r := g u d
   (r.2, decide (k < r.1.getD (m - 1) 0))
 
-/-- What `divide_by` does, as the others need it. -/
-def Right (β : Nat) (f : List Nat → List Nat → List Nat × List Nat) : Prop :=
-  ∀ u d, Shifted β d → Limbs β u → d.length ≤ u.length → value β u < β ^ (u.length - d.length) * value β d → Divides β u d (f u d)
-
 /-- **`estimate` gives the quotient, or one more, and says when it's sure.** (A quotient has fewer than `β/2` limbs, as no memory would hold it.) -/
-theorem estimate_right {w cuts : Nat} (hw : 0 < w) (hc : 2 ≤ cuts) {f : List Nat → List Nat → List Nat × List Nat} (hf : Right (2 ^ w) f) {a b : List Nat}
+theorem estimate_right {w : Nat} (hw : 0 < w) {g : List Nat → List Nat → List Nat × List Nat} (hg : FindsAll (2 ^ w) g) {a b : List Nat}
     (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b) (nb : Normal b) (h2 : 2 ≤ b.length) (hk : 0 < digits a b) (room : 2 * digits a b < 2 ^ w) :
-    let r := estimate w cuts f a b
+    let r := estimate w g a b
     (value (2 ^ w) r.1 = value (2 ^ w) a / value (2 ^ w) b ∨ value (2 ^ w) r.1 = value (2 ^ w) a / value (2 ^ w) b + 1)
       ∧ (r.2 = true → value (2 ^ w) r.1 = value (2 ^ w) a / value (2 ^ w) b) ∧ r.1.length = digits a b ∧ Limbs (2 ^ w) r.1 := by
   have hβ : 0 < 2 ^ w := Nat.two_pow_pos w
@@ -190,13 +187,11 @@ theorem estimate_right {w cuts : Nat} (hw : 0 < w) (hc : 2 ≤ cuts) {f : List N
       grind
     have : 2 ^ (w - 1) * (2 ^ w) ^ (m - 1) ≤ B / (2 ^ w) ^ p := by rw [Nat.le_div_iff_mul_le hP]; omega
     omega
-  have near := quotientBy_right (P0 := (2 ^ w) ^ p) (α := A % (2 ^ w) ^ p) (δ0 := B % (2 ^ w) ^ p) (u := u) hd hc hf (Nat.mod_lt _ hP) (Nat.mod_lt _ hP) mu
-    (by omega) (by
+  have near := hg u d hd mu (by omega) ((2 ^ w) ^ p) (A % (2 ^ w) ^ p) (B % (2 ^ w) ^ p) (Nat.mod_lt _ hP) (Nat.mod_lt _ hP) (by
       by_cases g : k < m
       · right; omega
       · left; have : p = 0 := by omega
         rw [this]; rfl) (by rw [vu, vd, Nat.mod_add_div, Nat.mod_add_div, lu, ld, Nat.add_sub_cancel_left]; exact ltA)
-  simp only at near
   rw [vu, vd, Nat.mod_add_div, Nat.mod_add_div, lu, ld, Nat.add_sub_cancel_left, ← Nat.pow_add, show p + (m - 1) = b.length - 1 by omega] at near
   obtain ⟨near, _, l, mm⟩ := near
   obtain ⟨one, sure⟩ := near.right (by
@@ -569,18 +564,18 @@ structure Ways where
   short : Nat → Nat → Bool
 
 /-- `both`: what's left, and the quotient, by a divisor of two limbs or more. -/
-def both (w : Nat) (ways : Ways) (f : List Nat → List Nat → List Nat × List Nat) (mul : List Nat → List Nat → List Nat) (a b : List Nat) :
+def both (w : Nat) (ways : Ways) (f g : List Nat → List Nat → List Nat × List Nat) (mul : List Nat → List Nat → List Nat) (a b : List Nat) :
     List Nat × List Nat :=
   let k := digits a b
-  if ways.short b.length k then leave (2 ^ w) ways.few mul a b (estimate w ways.cuts f a b).1
+  if ways.short b.length k then leave (2 ^ w) ways.few mul a b (estimate w g a b).1
   else
     let s := leading w (b.getD (b.length - 1) 0)
     let r := (divideInPlace w f (shiftedFrom w s a 0 (b.length + k)) (divisorFrom w s b 0)).1
     (shr w s r.1, r.2)
 
 /-- The quotient alone, as `div_mag_into` finds it: what it leaves is asked for only where it isn't sure. -/
-def quotient (w : Nat) (ways : Ways) (f : List Nat → List Nat → List Nat × List Nat) (mul : List Nat → List Nat → List Nat) (a b : List Nat) : List Nat :=
-  let q := estimate w ways.cuts f a b
+def quotient (w : Nat) (ways : Ways) (g : List Nat → List Nat → List Nat × List Nat) (mul : List Nat → List Nat → List Nat) (a b : List Nat) : List Nat :=
+  let q := estimate w g a b
   if q.2 then q.1 else (leave (2 ^ w) ways.few mul a b q.1).2
 
 /-- What's asked of two numbers here: a divisor of two limbs or more without zeros above, and a quotient with a limb at least, which memory holds. -/
@@ -592,22 +587,22 @@ structure Long (w : Nat) (a b : List Nat) : Prop where
   some : 0 < digits a b
   room : 2 * digits a b < 2 ^ w
 
-theorem quotient_right {w : Nat} (hw : 0 < w) {ways : Ways} (hc : 2 ≤ ways.cuts) {f : List Nat → List Nat → List Nat × List Nat} (hf : Right (2 ^ w) f)
+theorem quotient_right {w : Nat} (hw : 0 < w) {ways : Ways} {g : List Nat → List Nat → List Nat × List Nat} (hg : FindsAll (2 ^ w) g)
     {mul : List Nat → List Nat → List Nat} (hm : Multiplies (2 ^ w) mul) {a b : List Nat} (h : Long w a b) :
-    value (2 ^ w) (quotient w ways f mul a b) = value (2 ^ w) a / value (2 ^ w) b := by
+    value (2 ^ w) (quotient w ways g mul a b) = value (2 ^ w) a / value (2 ^ w) b := by
   have b0 : b ≠ [] := by intro z; have := h.two; rw [z] at this; simp at this
   have hk := h.some
   have two2 := h.two
   have len := (digits_right h.number h.divisor h.normal b0).2
-  obtain ⟨one, sure, l, m⟩ := estimate_right hw hc hf h.number h.divisor h.normal h.two h.some h.room
+  obtain ⟨one, sure, l, m⟩ := estimate_right hw hg h.number h.divisor h.normal h.two h.some h.room
   simp only [quotient]
   split
   · rename_i g; exact sure g
   · exact (leave_right (Nat.one_lt_two_pow (by omega)) hm h.number h.divisor m (by omega) (shifted_divisor h.divisor h.normal (by omega)).2.2.2 (by omega) one).2.1
 
-theorem both_right {w : Nat} (hw : 0 < w) {ways : Ways} (hc : 2 ≤ ways.cuts) {f : List Nat → List Nat → List Nat × List Nat} (hf : Right (2 ^ w) f)
-    {mul : List Nat → List Nat → List Nat} (hm : Multiplies (2 ^ w) mul) {a b : List Nat} (h : Long w a b) :
-    let r := both w ways f mul a b
+theorem both_right {w : Nat} (hw : 0 < w) {ways : Ways} {f g : List Nat → List Nat → List Nat × List Nat} (hf : Right (2 ^ w) f)
+    (hg : FindsAll (2 ^ w) g) {mul : List Nat → List Nat → List Nat} (hm : Multiplies (2 ^ w) mul) {a b : List Nat} (h : Long w a b) :
+    let r := both w ways f g mul a b
     value (2 ^ w) r.1 = value (2 ^ w) a % value (2 ^ w) b ∧ value (2 ^ w) r.2 = value (2 ^ w) a / value (2 ^ w) b := by
   have b0 : b ≠ [] := by intro z; have := h.two; rw [z] at this; simp at this
   have hk := h.some
@@ -616,7 +611,7 @@ theorem both_right {w : Nat} (hw : 0 < w) {ways : Ways} (hc : 2 ≤ ways.cuts) {
   obtain ⟨hs, small, large, v0⟩ := shifted_divisor h.divisor h.normal (by omega)
   simp only [both]
   split
-  · obtain ⟨one, sure, l, m⟩ := estimate_right hw hc hf h.number h.divisor h.normal h.two h.some h.room
+  · obtain ⟨one, sure, l, m⟩ := estimate_right hw hg h.number h.divisor h.normal h.two h.some h.room
     have r := leave_right (few := ways.few) (Nat.one_lt_two_pow (by omega)) hm h.number h.divisor m (by omega) v0 (by omega) one
     exact ⟨r.1, r.2.1⟩
   · generalize digits a b = k at *
@@ -652,20 +647,31 @@ theorem both_right {w : Nat} (hw : 0 < w) {ways : Ways} (hc : 2 ≤ ways.cuts) {
     rw [(shr_right hs m1).1, ← o', Nat.mul_div_cancel _ pos]
 
 /-- **Quotients and remainders of any two numbers are Lean's,** as `div_mag_into`, `rem_mag_into`, `divrem_mag_into` and `divrem_mag` find them, whatever the
-lengths are at which another way begins, for right products. (`apart` says whether the quotient is asked for alone.) -/
-theorem quotients_and_remainders {w : Nat} (hw : 0 < w) {ways : Ways} (hc : 2 ≤ ways.cuts) (rows : Nat → Nat → Bool) (depth : Nat)
-    {mul : List Nat → List Nat → List Nat} (hm : Multiplies (2 ^ w) mul) (apart : Bool) {a b : List Nat} (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b)
-    (nb : Normal b) (b0 : b ≠ []) (room : 2 * digits a b < 2 ^ w) :
-    let f := fun u d => divideBy (2 ^ w) rows mul (inverse (2 ^ w) d) depth u d
-    let long := fun a b => (if apart then quotient w ways f mul a b else (both w ways f mul a b).2, (both w ways f mul a b).1)
-    value (2 ^ w) (divMag w long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (divMag w long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
-  have hf : Right (2 ^ w) fun u d => divideBy (2 ^ w) rows mul (inverse (2 ^ w) d) depth u d := fun u d hd hu h lt => divideBy_right rows hm depth hd hu h lt
-  refine divMag_right ha hb nb b0 fun h2 hk => ?_
+lengths are at which another way begins, for right products, and where very long numbers take another way (`far`, `farAlone`), if that's right. (`apart` says
+whether the quotient is asked for alone, and `one` finds a remainder by one limb.) -/
+theorem quotients_and_remainders {w : Nat} (hw : 0 < w) {one : List Nat → Nat → Nat} (ho : LeavesByOne w one) {ways : Ways} (hc : 2 ≤ ways.cuts)
+    (rows long alone : Nat → Nat → Bool)
+    {far farAlone : List Nat → List Nat → List Nat × List Nat} (hfar : RightFor (2 ^ w) long far)
+    (hfarAlone : ∀ u d, alone d.length (u.length - d.length) = true → Shifted (2 ^ w) d → Limbs (2 ^ w) u → d.length ≤ u.length →
+      Finds (2 ^ w) u d (farAlone u d))
+    (depth : Nat) {mul : List Nat → List Nat → List Nat} (hm : Multiplies (2 ^ w) mul) (apart : Bool) {a b : List Nat} (ha : Limbs (2 ^ w) a)
+    (hb : Limbs (2 ^ w) b) (nb : Normal b) (b0 : b ≠ []) (room : 2 * digits a b < 2 ^ w) :
+    let f := fun u d => divideBy (2 ^ w) rows long far mul (inverse (2 ^ w) d) depth u d
+    let g := fun u d => quotientBy (2 ^ w) ways.cuts alone farAlone f u d (inverse (2 ^ w) d)
+    let byWays := fun a b => (if apart then quotient w ways g mul a b else (both w ways f g mul a b).2, (both w ways f g mul a b).1)
+    value (2 ^ w) (divMag w one byWays a b).1 = value (2 ^ w) a / value (2 ^ w) b
+      ∧ value (2 ^ w) (divMag w one byWays a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
+  have hf : Right (2 ^ w) fun u d => divideBy (2 ^ w) rows long far mul (inverse (2 ^ w) d) depth u d :=
+    fun u d hd hu h lt => divideBy_right rows long hfar hm depth hd hu h lt
+  have hg : FindsAll (2 ^ w) fun u d => quotientBy (2 ^ w) ways.cuts alone farAlone (fun u d => divideBy (2 ^ w) rows long far mul (inverse (2 ^ w) d) depth u d)
+      u d (inverse (2 ^ w) d) :=
+    fun u d hd hu h => quotientBy_right hc hf hd hu h (hfarAlone u d · hd hu h)
+  refine divMag_right ho ha hb nb b0 fun h2 hk => ?_
   have h : Long w a b := ⟨ha, hb, nb, by omega, hk, room⟩
-  have both := both_right hw hc hf hm h
+  have both := both_right (ways := ways) hw hf hg hm h
   refine ⟨?_, both.1⟩
   cases apart
   · exact both.2
-  · exact quotient_right hw hc hf hm h
+  · exact quotient_right (ways := ways) hw hg hm h
 
 end BigNumbers

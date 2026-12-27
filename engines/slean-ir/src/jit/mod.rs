@@ -617,13 +617,16 @@ pub fn has_c_function(sym: &str) -> bool {
 /// function as Lean's C backend calls it (`emitSimpleExternalCall`: the irrelevant parameters
 /// dropped, scalars passed and returned unboxed), or to its `lean.h` lowering ([`Jit::callee`]),
 /// so it never calls itself. `None` for an extern without a C function this process has, or
-/// without a boxed version.
+/// without a boxed version. (A function of [`Signature::in_lean`]'s calls instructions the same way.)
 pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
     // spec 015 FR78: what is compiled is the function this environment gives the name, `code` itself.
     if !native::told_of(&*env, code, &code.name) {
         return None;
     }
-    native::c_function(&env.signature(&code.name)?, code.names)?;
+    let called = env.signature(&code.name)?;
+    if called.in_lean().is_none() {
+        native::c_function(&called, code.names)?;
+    }
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -1236,6 +1239,8 @@ pub struct Jit {
     inline_rc: bool,
     /// spec 015 FR66: whether the machine can choose by a subtraction's borrow ([`chooses_by_borrow`]).
     by_borrow: bool,
+    /// spec 015 FR123: whether short numbers are divided apart from long ones ([`divides_short_apart`]).
+    short_apart: bool,
     /// Whether each function counts its runs, and has its batch compiled again thoroughly once it
     /// ran [`tier2_runs`] times (spec 015 FR12's first tier, compiled quickly).
     counts_runs: bool,
@@ -1511,6 +1516,12 @@ fn chooses_by_borrow(isa: &dyn cranelift_codegen::isa::TargetIsa) -> bool {
     isa.name() == "x64"
 }
 
+/// spec 015 FR123: whether a division of 64 bits takes the machine longer than one of 32, also where the numbers are short: so it is on many
+/// CPUs that have x86-64's instructions, and on none with ARM's.
+fn divides_short_apart(isa: &dyn cranelift_codegen::isa::TargetIsa) -> bool {
+    isa.name() == "x64"
+}
+
 /// spec 015 FR12: the runs (calls and loop iterations) of a function compiled with the quick
 /// register allocator ([`jit_isa`]) before its batch is compiled again with the thorough one
 /// (`SLEAN_TUNE=jit-tier2=<runs>`, default 16384; 0 compiles thoroughly from the start, in one
@@ -1766,6 +1777,7 @@ impl Jit {
             consts: Default::default(),
         }));
         let by_borrow = chooses_by_borrow(module.isa());
+        let short_apart = divides_short_apart(module.isa());
         let mut jit = Jit {
             ctx: module.make_context(),
             backend: Backend::Jit {
@@ -1784,6 +1796,7 @@ impl Jit {
             caller: None,
             inline_rc: true,
             by_borrow,
+            short_apart,
             counts_runs: quick,
             counter: None,
             hb_helper: None,
@@ -1918,6 +1931,10 @@ impl Jit {
                 "(interpreter) unknown declaration '{f}'"
             )));
         };
+        // (in the library's own module, too)
+        if let Some(f) = decl.in_lean() {
+            return Ok(Callee::Inline { f, decl });
+        }
         if let Some((func, _)) = self.defined.get(&intern(f)) {
             // spec 015 FR12: quick code calls the functions of its own batch through their entry
             // slots too (filled before any of it runs), so that a recursion or loop of them already
@@ -2131,30 +2148,73 @@ impl Jit {
     /// replaced and planned for stack constructors over the batch, and the placeholders whose
     /// heartbeats are charged.
     fn optimize_batch(&self, todo: &[Judged]) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
-        let batch: FxMap<&Name, &Arc<Decl>> =
-            todo.iter().map(|d| (d.decl().name(), d.decl())).collect();
-        let lookup = |f: &Name| batch.get(f).map(|d| (*d).clone());
-        let mut right = FxMap::default();
-        let one = |d: &Judged| {
-            let inlined = self.inlined(d, &lookup, &mut right);
-            let cur = inlined.as_ref().map_or(&**d.decl(), |(d, _)| d);
-            let planned = stack_alloc::plan(cur, &self.promises);
-            let (new, charges) = match (planned, inlined) {
-                (None, None) => return (d.clone(), Default::default()),
-                (Some(p), i) => (p, i.map(|(_, c)| c).unwrap_or_default()),
-                (None, Some((d, c))) => ((d, Default::default()), c),
-            };
-            match self.judge(d, Arc::new(new.0), new.1) {
-                Some(new) => (new, charges),
-                None => (d.clone(), Default::default()),
-            }
+        let one = |(d, charges): (Judged, _)| {
+            let planned = stack_alloc::plan(d.decl(), &self.promises);
+            let new = planned.and_then(|(new, frame)| self.judge(&d, Arc::new(new), frame));
+            (new.unwrap_or(d), charges)
         };
-        todo.iter().map(one).collect()
+        self.all_inlined(todo).into_iter().map(one).collect()
+    }
+
+    /// spec 015 FR23, spec 048 FR10: each of `funcs`, which are compiled together, with the code of small ones in the place of its calls
+    /// of them ([`Jit::inlined`]), and the constructors that it doesn't make any more. A function comes behind those that it calls, so
+    /// what's put into it has others' code in it already.
+    ///
+    /// Each step puts in the code that the functions have by then, as the proof has it (`Own.inlines_ok`). So one that is no longer to be
+    /// put in the place of a call with others' code in it (it has grown too large, calls itself by that, or charges heartbeats for objects
+    /// that it doesn't make any more, which go by its own variables) stays as it was until all the others are done, and gets that code
+    /// in one last step with the others like it.
+    fn all_inlined(&self, funcs: &[Judged]) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
+        let decls: Vec<&Decl> = funcs.iter().map(|d| &**d.decl()).collect();
+        let at: FxMap<&Name, usize> = (decls.iter().enumerate())
+            .map(|(i, d)| (d.name(), i))
+            .collect();
+        let mut right = FxMap::default();
+        let mut with_others = |i: usize, code: &[Arc<Decl>]| {
+            let callee = |f: &Name| at.get(f).map(|i| code[*i].clone());
+            let (new, charges) = self.inlined(&funcs[i], &callee, &mut right)?;
+            let new = self.judge(&funcs[i], Arc::new(new), Default::default())?;
+            Some((new, charges))
+        };
+        let on_words = |f: &Name| self.on_words(f);
+        let mut code: Vec<Arc<Decl>> = funcs.iter().map(|d| d.decl().clone()).collect();
+        let mut all = vec![None; funcs.len()];
+        let mut done = vec![false; funcs.len()];
+        // Those that call a function which comes behind them, since the two are in a ring.
+        let mut early = Vec::new();
+        for i in inline::innermost_first(&decls) {
+            let behind = |f: &Name| at.get(f).is_some_and(|f| *f != i && !done[*f]);
+            if inline::calls_of(decls[i]).iter().any(behind) {
+                early.push(i);
+            }
+            done[i] = true;
+            all[i] = with_others(i, &code);
+            if let Some((new, charges)) = &all[i]
+                && charges.is_empty()
+                && inline::is_put_in_place(new.decl(), &on_words)
+            {
+                code[i] = new.decl().clone();
+            }
+        }
+        // (the last step: of these alone what they call has other code by now)
+        for i in early {
+            if Arc::ptr_eq(&code[i], funcs[i].decl()) {
+                all[i] = with_others(i, &code);
+            }
+        }
+        let was = |d: &Judged| (d.clone(), Default::default());
+        let all = all.into_iter().zip(funcs);
+        all.map(|(new, d)| new.unwrap_or_else(|| was(d))).collect()
+    }
+
+    /// Whether the function `f` takes words, leaves one and is instructions of compiled code's own.
+    fn on_words(&self, f: &Name) -> bool {
+        c_fn(&*self.env, f).is_some_and(|f| f.on_numbers() && ops::has_machine_code(f))
     }
 
     /// spec 015 FR23, spec 048 FR10: `was` with the code of small functions in the place of calls, if there are any and the
     /// check accepts it, and what that exposed made shorter: the constructors that aren't made any more are the second part.
-    /// `callee`: the code of the functions compiled together, before anything was put into it; `right`: which of them are known
+    /// `callee`: the code of the functions compiled together, as it is so far; `right`: which of them are known
     /// to be right. What is put in the place of a call is what the call would have run: both find a function by its name among
     /// those that this unit defines ([`Jit::callee`]).
     fn inlined(
@@ -2168,9 +2228,7 @@ impl Jit {
             let here = self.defined.contains_key(&intern(f)) && self.computed(f).is_none();
             here.then(|| callee(f)).flatten()
         };
-        let on_words = |f: &Name| {
-            c_fn(&*self.env, f).is_some_and(|f| f.on_numbers() && ops::has_machine_code(f))
-        };
+        let on_words = |f: &Name| self.on_words(f);
         let new = Arc::new(inline::with_callees(was.decl(), callee, &on_words)?);
         let name = was.decl().name();
         let sigs = |f: &Name| self.called(f);
@@ -5294,7 +5352,7 @@ mod runtime_import_tests {
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
     /// runtime's panics for `unreachable` and an incomplete case, which its static link binds, as for
-    /// Lean's C backend's objects, and what its shim starts with ([`aot::compile_modules`]); no process running compiled code
+    /// Lean's C backend's objects; no process running compiled code
     /// looks them up.
     const EXECUTABLE_ONLY: &[&str] = &[
         "lean_finalize_task_manager",
@@ -5306,7 +5364,6 @@ mod runtime_import_tests {
         "lean_mk_string",
         "lean_run_main",
         "lean_setup_args",
-        "slean_note_shim_within",
     ];
 
     /// spec 015 FR15: every C name the JIT and AOT sources spell out is either in
@@ -6443,6 +6500,163 @@ mod judge_tests {
 }
 
 #[cfg(test)]
+mod all_inlined_tests {
+    use super::test_env::Decls;
+    use super::*;
+
+    const WORD: IrType = IrType::UInt64;
+
+    fn param(x: VarId) -> Param {
+        Param {
+            x,
+            borrow: false,
+            ty: WORD,
+        }
+    }
+
+    /// `let x := f ys`.
+    fn call(x: VarId, f: &str, ys: &[VarId]) -> Instr {
+        let ys = ys.iter().map(|y| Arg::Var(*y)).collect();
+        Instr::Vdecl(x, WORD, Expr::Fap(Name::from_dotted(f), ys))
+    }
+
+    /// The function `f` of `x_1`, a word, that gives `x_ret` behind `instrs`.
+    fn function(f: &str, instrs: Vec<Instr>, ret: VarId) -> Arc<Decl> {
+        Arc::new(Decl::Fdecl {
+            name: Name::from_dotted(f),
+            params: vec![param(1)],
+            ty: WORD,
+            body: FnBody {
+                instrs,
+                term: Terminal::Ret(Arg::Var(ret)),
+            },
+            info: DeclInfo {
+                max_var: 99,
+                ..Default::default()
+            },
+        })
+    }
+
+    /// What each of `funcs` calls when they are compiled together, in their order.
+    fn calls(funcs: &[Arc<Decl>]) -> Vec<Vec<String>> {
+        let decls = funcs.iter().map(|d| (d.name().clone(), d.clone()));
+        let mut decls: FxMap<Name, Arc<Decl>> = decls.collect();
+        // (the library's own, whose machine code is ours)
+        let words = ["UInt64.add", "UInt64.mul"].map(|f| {
+            let c = format!("lean_{}", f.to_lowercase().replace('.', "_"));
+            let ext = vec![ExternEntry::Standard(Name::from_dotted("c"), c)];
+            Decl::Extern {
+                name: Name::from_dotted(f),
+                params: vec![param(1), param(2)],
+                ty: WORD,
+                ext,
+            }
+        });
+        decls.extend(words.map(|d| (d.name().clone(), Arc::new(d))));
+        let env = Arc::new(Decls::new(decls));
+        let mut jit = Jit::new_tier(env.clone(), env.clone(), false).unwrap();
+        let of = |d: &Arc<Decl>| Judged::given(&*env, d.name()).unwrap();
+        let given: Vec<Judged> = funcs.iter().map(of).collect();
+        for d in &given {
+            jit.declare_defined(d.decl(), Linkage::Local).unwrap();
+        }
+        let all = jit.all_inlined(&given);
+        let called = |(d, _): &(Judged, _)| {
+            let calls = inline::calls_of(d.decl());
+            calls.iter().map(Name::to_string).collect()
+        };
+        all.iter().map(called).collect()
+    }
+
+    /// spec 015 FR23: a function whose callees call others in turn calls none of them, in whichever order the module has them. (Each
+    /// had one level of it, so the third function of a chain stayed a call: a program's `rnd`, which only calls `mix`, in a loop's body.)
+    #[test]
+    fn the_innermost_calls_come_first() {
+        let twice = function("M.twice", vec![call(2, "UInt64.add", &[1, 1])], 2);
+        let four = function(
+            "M.four",
+            vec![call(2, "M.twice", &[1]), call(3, "M.twice", &[2])],
+            3,
+        );
+        let more = function(
+            "M.more",
+            vec![call(2, "M.four", &[1]), call(3, "UInt64.mul", &[2, 1])],
+            3,
+        );
+        let most = function(
+            "M.most",
+            vec![call(2, "M.more", &[1]), call(3, "M.four", &[2])],
+            3,
+        );
+        let add = |n: usize| vec!["UInt64.add".to_string(); n];
+        let mul = || vec!["UInt64.mul".to_string()];
+        let expected = [
+            add(1),
+            add(2),
+            [add(2), mul()].concat(),
+            [add(2), mul(), add(2)].concat(),
+        ];
+        let funcs = [twice, four, more, most];
+        assert_eq!(calls(&funcs), expected);
+        let turned = |mut v: Vec<Vec<String>>| {
+            v.reverse();
+            v
+        };
+        let mut backwards = funcs;
+        backwards.reverse();
+        assert_eq!(turned(calls(&backwards)), expected);
+    }
+
+    /// A callee that's too large with others' code in it, or calls itself by that, is put in place as it was.
+    #[test]
+    fn what_grew_too_large_or_goes_in_a_ring_is_put_in_place_as_it_was() {
+        let ten_times = |f: &str, g: &str, ys: fn(VarId) -> Vec<VarId>| {
+            let instrs = (1..=10).map(|x| call(x + 1, g, &ys(x)));
+            function(f, instrs.collect(), 11)
+        };
+        let ten = ten_times("M.ten", "UInt64.add", |x| vec![x, 1]);
+        let hundred = ten_times("M.hundred", "M.ten", |x| vec![x]);
+        let first = |f: &str, g: &str| {
+            function(f, vec![call(2, g, &[1]), call(3, "UInt64.mul", &[2, 1])], 3)
+        };
+        let top = first("M.top", "M.hundred");
+        let all = calls(&[ten, hundred, top]);
+        assert_eq!(all[1], vec!["UInt64.add"; 100]);
+        assert_eq!(all[2], [vec!["M.ten"; 10], vec!["UInt64.mul"]].concat());
+        // two functions that call each other: each has the other's code, once
+        let ring = calls(&[first("M.a", "M.b"), first("M.b", "M.a")]);
+        assert_eq!(ring[0], ["M.a", "UInt64.mul", "UInt64.mul"]);
+        assert_eq!(ring[1], ["M.b", "UInt64.mul", "UInt64.mul"]);
+    }
+
+    /// Each step puts in the code that the functions have by then, as the proof has it. Of three in a ring the third comes first, when the
+    /// first has no other's code yet. That makes it too large to be put in the place of a call, so it's changed in the last step alone,
+    /// and has there what the first one has become.
+    #[test]
+    fn a_function_in_a_ring_gets_the_code_that_the_others_have_by_the_last_step() {
+        // `f` calls `g`, and multiplies `n` times
+        let of = |f: &str, g: &str, n: u32| {
+            let muls = (2..2 + n).map(|x| call(x + 1, "UInt64.mul", &[x, 1]));
+            let instrs = std::iter::once(call(2, g, &[1])).chain(muls);
+            function(f, instrs.collect(), 2 + n)
+        };
+        let all = calls(&[
+            of("M.first", "M.second", 2),
+            of("M.second", "M.third", 4),
+            of("M.third", "M.first", 15),
+        ]);
+        let with = |f: &str, n: usize| {
+            let muls = vec!["UInt64.mul".to_string(); n];
+            [vec![f.to_string()], muls].concat()
+        };
+        assert_eq!(all[0], with("M.third", 2 + 4));
+        // (the third one's as it was: that is not changed before the last step)
+        assert_eq!(all[1], with("M.first", 4 + 15));
+        assert_eq!(all[2], with("M.third", 15 + 2 + 4));
+    }
+}
+
+#[cfg(test)]
 mod extern_boxed_tests {
     use super::test_env::Decls;
     use super::*;
@@ -6639,6 +6853,41 @@ mod extern_boxed_tests {
             Callee::Interp(_)
         ));
         assert!(matches!(callee(Decls::new(decls())), Callee::Direct { .. }));
+    }
+
+    /// spec 015 FR122: `Int.toNat` is instructions where it's the library's, which only looks at its number. A module's own function
+    /// of that name (a file with `prelude` may declare one) is what it says it is.
+    #[test]
+    fn a_modules_own_to_nat_is_no_instructions() {
+        let f = Name::from_dotted("Int.toNat");
+        let has_instructions = |env: fn(FxMap<Name, Arc<Decl>>) -> Decls, borrow| {
+            let ty = IrType::TObject;
+            let d = Decl::Fdecl {
+                name: f.clone(),
+                params: vec![Param {
+                    borrow,
+                    ..p(1, ty.clone())
+                }],
+                ty,
+                body: FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Ret(Arg::Var(1)),
+                },
+                info: Default::default(),
+            };
+            let env = Arc::new(env(FxMap::from_iter([(f.clone(), Arc::new(d))])));
+            let mut jit = Jit::new_tier(env.clone(), env, false).unwrap();
+            matches!(
+                jit.callee(&f, intern(&f)),
+                Ok(Callee::Inline {
+                    f: CFn::Int(crate::c_fn::IntOp::ToNat),
+                    ..
+                })
+            )
+        };
+        assert!(has_instructions(Decls::new, true));
+        assert!(!has_instructions(Decls::new, false));
+        assert!(!has_instructions(Decls::interpreted, true));
     }
 }
 

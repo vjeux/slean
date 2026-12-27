@@ -26,7 +26,7 @@ use crate::grind::arith::linear::proof::vars_at;
 use crate::grind::handles::{Res, meta, report_panic, throw_error};
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
 use crate::m;
-use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, of_mon, of_ring_expr};
+use crate::sym::arith::to_expr::{int_to_expr, mon_expr, nat_to_expr, ring_expr};
 use crate::sym::arith::var_rename::{
     expr_collect_vars, expr_rename_vars, mon_collect_vars, mon_rename_vars, poly_collect_vars,
     poly_rename_vars,
@@ -1974,7 +1974,7 @@ fn mon_to_expr_shared(cache: &mut SharedExprCache, m: Mon) -> Expr {
     if let Some(e) = cache.mons.get(&m) {
         return e.clone();
     }
-    let e = of_mon(m.clone());
+    let e = mon_expr(&m);
     cache.mons.insert(m, e.clone());
     e
 }
@@ -2090,7 +2090,7 @@ pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
         h,
         N_E.get(),
         &cnst0(EXPR.get()),
-        |e| of_ring_expr(expr_rename_vars(RingExpr::cast_ref(e), &r)),
+        |e| ring_expr(&expr_rename_vars(RingExpr::cast_ref(e), &r)),
     );
     let ctx = pm.ctx().ctx().clone();
     let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![ctx]));
@@ -2143,7 +2143,7 @@ pub fn mk_semiring_context(pm: &mut PM<'_>, h: Expr) -> Res<Expr> {
         h,
         N_S.get(),
         &cnst0(EXPR.get()),
-        |e| of_ring_expr(expr_rename_vars(RingExpr::cast_ref(e), &r)),
+        |e| ring_expr(&expr_rename_vars(RingExpr::cast_ref(e), &r)),
     );
     let h = slean_leanobj::abstract_::abstract_(&h, &LArray::from_vec(vec![sctx]));
     if h.loose_bvar_range() > 0 {
@@ -2320,7 +2320,7 @@ pub fn set_semiring_diseq_unsat(
             ctx,
         ],
     );
-    let h = apps(h, [of_ring_expr(sa), of_ring_expr(sb), refl_true()]);
+    let h = apps(h, [ring_expr(&sa), ring_expr(&sb), refl_true()]);
     crate::grind::types_misc::close_goal(s.inner_mut(), Expr::app(hne, h)).map(|_| ())
 }
 
@@ -2356,7 +2356,7 @@ pub fn set_non_comm_ring_diseq_unsat(
             [ring.r#type().clone(), ring.ring_inst().clone(), ctx],
         )
     };
-    let h = apps(h, [of_ring_expr(ra), of_ring_expr(rb), refl_true()]);
+    let h = apps(h, [ring_expr(&ra), ring_expr(&rb), refl_true()]);
     crate::grind::types_misc::close_goal(n.inner_mut(), Expr::app(hne, h)).map(|_| ())
 }
 
@@ -2383,7 +2383,7 @@ pub fn set_non_comm_semiring_diseq_unsat(
             ctx,
         ],
     );
-    let h = apps(h, [of_ring_expr(sa), of_ring_expr(sb), refl_true()]);
+    let h = apps(h, [ring_expr(&sa), ring_expr(&sb), refl_true()]);
     crate::grind::types_misc::close_goal(n.inner_mut(), Expr::app(hne, h)).map(|_| ())
 }
 
@@ -2487,10 +2487,10 @@ pub fn mk_le_iff_proof(
         h,
         [
             ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.rhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
-            of_ring_expr(nr.rhs_prime().clone()),
+            ring_expr(&nr.lhs()),
+            ring_expr(&nr.rhs()),
+            ring_expr(&nr.lhs_prime()),
+            ring_expr(&nr.rhs_prime()),
             refl_true(),
         ],
     );
@@ -2542,10 +2542,10 @@ pub fn mk_lt_iff_proof(
         h,
         [
             ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.rhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
-            of_ring_expr(nr.rhs_prime().clone()),
+            ring_expr(&nr.lhs()),
+            ring_expr(&nr.rhs()),
+            ring_expr(&nr.lhs_prime()),
+            ring_expr(&nr.rhs_prime()),
             refl_true(),
         ],
     );
@@ -2589,8 +2589,8 @@ pub fn mk_term_eq_proof(m: &mut RingM<'_>, e: RingExpr, e2: RingExpr) -> Res<Exp
         h,
         [
             ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
+            ring_expr(&nr.lhs()),
+            ring_expr(&nr.lhs_prime()),
             refl_true(),
         ],
     );
@@ -2633,10 +2633,10 @@ pub fn mk_non_comm_le_iff_proof(
         h,
         [
             ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.rhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
-            of_ring_expr(nr.rhs_prime().clone()),
+            ring_expr(&nr.lhs()),
+            ring_expr(&nr.rhs()),
+            ring_expr(&nr.lhs_prime()),
+            ring_expr(&nr.rhs_prime()),
             refl_true(),
         ],
     );
@@ -2686,10 +2686,10 @@ pub fn mk_non_comm_lt_iff_proof(
         h,
         [
             ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.rhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
-            of_ring_expr(nr.rhs_prime().clone()),
+            ring_expr(&nr.lhs()),
+            ring_expr(&nr.rhs()),
+            ring_expr(&nr.lhs_prime()),
+            ring_expr(&nr.rhs_prime()),
             refl_true(),
         ],
     );
@@ -2719,8 +2719,8 @@ pub fn mk_non_comm_term_eq_proof(n: &mut NonCommRingM<'_>, e: RingExpr, e2: Ring
         h,
         [
             ctx,
-            of_ring_expr(nr.lhs().clone()),
-            of_ring_expr(nr.lhs_prime().clone()),
+            ring_expr(&nr.lhs()),
+            ring_expr(&nr.lhs_prime()),
             refl_true(),
         ],
     );

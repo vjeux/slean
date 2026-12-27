@@ -26,6 +26,7 @@ const MK_CONSTRUCTOR_ELIM: &str =
     "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkConstructorElim";
 
 /// `reassocMax l`: a right-nested `max`.
+#[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.reassocMax", lends = [0])]
 pub fn reassoc_max(l: &Level) -> Level {
     fn max_args(l: &Level, lvls: &mut Vec<Level>) {
         match l.view() {
@@ -68,6 +69,7 @@ pub fn max_levels(m: &mut MetaM<'_>, es: &[Expr]) -> R<Level> {
 }
 
 /// `mkPULift r t`.
+#[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkPULift", lends = [0, 1], boxed)]
 pub fn mk_pulift(m: &mut MetaM<'_>, r: &Level, t: &Expr) -> R<Expr> {
     let s = get_level(m, t)?;
     Ok(Expr::app(
@@ -96,6 +98,7 @@ pub fn with_mk_pulift_up(
 }
 
 /// `mkPULiftDown e`.
+#[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkPULiftDown", lends = [0], boxed)]
 pub fn mk_pulift_down(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
     let t = infer_type(m, e)?;
     let t = whnf(m, &t)?;
@@ -130,6 +133,7 @@ pub fn mk_nat_lookup_table_lifting(m: &mut MetaM<'_>, n: &Expr, es: &[Expr]) -> 
 }
 
 /// `mkCtorElimTypeName indName`.
+#[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimTypeName", lends = [0])]
 pub fn mk_ctor_elim_type_name(ind_name: &Name) -> Name {
     Name::str(ind_name.clone(), LString::new("ctorElimType"))
 }
@@ -200,7 +204,10 @@ fn raw_nat(i: usize) -> Expr {
 }
 
 /// `mkCtorElimType indName`: declares `indName.ctorElimType`.
-fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
+#[lean_obj::lean_export(
+        "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimType", lends = [0], boxed
+    )]
+pub fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
@@ -483,24 +490,9 @@ fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name, code: Code) -> R<()> 
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.reassocMax")]
-    pub fn reassoc_max(l: Level) -> Level {
-        super::reassoc_max(&l)
-    }
-
     #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.maxLevels", boxed)]
     pub fn max_levels(m: &mut MetaM<'_>, es: lean_obj::LArray<Expr>) -> R<Level> {
         super::max_levels(m, &vec_of_array(&es))
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkPULift", boxed)]
-    pub fn mk_pulift(m: &mut MetaM<'_>, r: Level, t: Expr) -> R<Expr> {
-        super::mk_pulift(m, &r, &t)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkPULiftDown", boxed)]
-    pub fn mk_pulift_down(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
-        super::mk_pulift_down(m, &e)
     }
 
     #[lean_obj::lean_export(
@@ -515,20 +507,9 @@ pub mod exports {
         super::mk_nat_lookup_table_lifting(m, &n, &vec_of_array(&es))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimTypeName")]
-    pub fn mk_ctor_elim_type_name(ind_name: Name) -> Name {
-        super::mk_ctor_elim_type_name(&ind_name)
-    }
-
     #[lean_obj::lean_export("Lean.mkCtorElimName")]
     pub fn mk_ctor_elim_name(ind_name: Name) -> Name {
         ctor_elim_name(&ind_name)
-    }
-
-    /// `mkConstructorElimName indName conName` (both owned).
-    #[lean_obj::lean_export("Lean.mkConstructorElimName")]
-    pub fn mk_constructor_elim_name(ind_name: Name, con_name: Name) -> Name {
-        crate::meta_match::constructions::constructor_elim_name(&ind_name, &con_name)
     }
 
     #[lean_obj::lean_export("Lean.mkCtorElim", boxed)]
@@ -579,14 +560,6 @@ pub mod private_entries {
             Some(p) => slean_init::core_data::init::prelude::name_append_core(p, user),
             None => user,
         }
-    }
-    /// `mkCtorElimType indName`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.CtorElim.0.Lean.mkCtorElimType",
-        boxed
-    )]
-    pub fn mk_ctor_elim_type_e(m: &mut MetaM<'_>, ind_name: Name) -> R<()> {
-        super::mk_ctor_elim_type(m, &ind_name)
     }
     /// `mkIndCtorElim indName`.
     #[lean_obj::lean_export(

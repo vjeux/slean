@@ -22,7 +22,7 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 use slean_lean::compiler_ir::compiler::ir::basic::decl_name_ref;
 use slean_lean::compiler_ir::compiler::ir::compiler_m::*;
-use slean_lean::compiler_ir::compiler::ir::format::{format_decl_ref, pretty};
+use slean_lean::compiler_ir::compiler::ir::format::{format_decl, pretty};
 use slean_lean::core::rt::core_m::CoreOps;
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::name::quick_cmp;

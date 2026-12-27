@@ -287,7 +287,7 @@ fn mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: &Expr) -> Res<Name> {
 /// `intro1` (private): introduces the target's binder under a clean name.
 fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
     let mvar_id = g.with_state(|s| s.mvar_id().clone());
-    let target = crate::meta::tactic_util::exports::get_type(meta(g), mvar_id.clone())?;
+    let target = crate::meta::tactic_util::get_type(meta(g), &mvar_id)?;
     let (name, ty) = match target.view() {
         ExprView::ForallE {
             binder_name,
@@ -361,7 +361,7 @@ fn close_with_lambda(
     let (mid, mn, fv) = (mvar_id.clone(), mvar_new.clone(), fvar.clone());
     meta(g).with_mvar_context(&new_id, move |mm| {
         let xs = lean_obj::LArray::from_vec(vec![fv]);
-        let h = crate::meta::binding::exports::mk_lambda_fvars(
+        let h = crate::meta::binding::mk_lambda_fvars(
             mm,
             &xs,
             mn,
@@ -385,7 +385,7 @@ fn intro_next_step(
     use crate::meta::basic::MetaOps;
     use lean_types::lean::meta::tactic::grind::intro::IntroResult as IR;
     let gid = get_goal(g).mvar_id().clone();
-    let target = crate::meta::tactic_util::exports::get_type(meta(g), gid)?;
+    let target = crate::meta::tactic_util::get_type(meta(g), &gid)?;
     match target.view() {
         ExprView::ForallE {
             binder_name,
@@ -405,7 +405,7 @@ fn intro_next_step(
                 return Ok(Next::Done(IR::new_local(fvar_id, get_goal(g))));
             }
             let mvar_id = get_goal(g).mvar_id().clone();
-            let tag = crate::meta::tactic_util::exports::get_tag(meta(g), mvar_id.clone())?;
+            let tag = crate::meta::tactic_util::get_tag(meta(g), &mvar_id)?;
             let fvar_id = meta(g).mk_fresh_fvar_id();
 
             crate::grind::hoist::register_fvar_anchor(g, fvar_id.clone())?;
@@ -497,11 +497,10 @@ fn intro_next_step(
                 let mvar_id = get_goal(g).mvar_id().clone();
                 let mid = mvar_id.clone();
                 let new = meta(g).with_mvar_context(&mvar_id, move |mm| {
-                    let tag = crate::meta::tactic_util::exports::get_tag(mm, mid.clone())?;
-                    let mvar_new =
-                        crate::meta::tactic_util::exports::mk_fresh_expr_synthetic_opaque_mvar(
-                            mm, target_new, tag,
-                        )?;
+                    let tag = crate::meta::tactic_util::get_tag(mm, &mid)?;
+                    let mvar_new = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(
+                        mm, target_new, tag,
+                    )?;
                     crate::meta::imports::mvar_id_assign(mm, mid, mvar_new.clone())?;
                     Ok(mvar_new)
                 })?;
@@ -515,32 +514,28 @@ fn intro_next_step(
             let mvar_id = get_goal(g).mvar_id().clone();
             let ctx = meta(g).with_mvar_context(&mvar_id, |mm| Ok(mm.ctx().clone()))?;
             crate::grind::handles::with_meta_ctx(g, &ctx, |g| {
-                let decl =
-                    crate::meta::meta_basic::exports::fvar_id_get_decl(meta(g), fvar_id.clone())?;
+                let decl = crate::meta::meta_basic::fvar_id_get_decl(meta(g), &fvar_id)?;
                 let ty = crate::data::vocab::local_context::ty(&decl);
                 if is_prop(g, &ty)? {
                     let n = mk_clean_name(g, H.get().clone(), &ty)?;
                     let mid = get_goal(g).mvar_id().clone();
-                    let new_id = crate::meta::meta_tactic::assert::exports::assert(
+                    let new_id = crate::meta::meta_tactic::assert::assert(
                         meta(g),
-                        mid,
+                        &mid,
                         n,
                         ty,
                         Expr::fvar(fvar_id.clone()),
                     )?;
                     Ok(Next::Done(IR::new_dep_hyp(set_mvar_id(g, new_id))))
                 } else {
-                    let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
-                        meta(g),
-                        fvar_id.clone(),
-                    )?;
+                    let decl = crate::meta::meta_basic::fvar_id_get_decl(meta(g), &fvar_id)?;
                     let v = crate::data::vocab::local_context::value(&decl, false);
                     let r = preprocess_hypothesis(g, v)?;
                     let x = crate::sym::sym_m::share_common(
                         crate::grind::handles::sym(g),
                         Expr::fvar(fvar_id.clone()),
                     )?;
-                    let h = crate::simp::types::exports::result_get_proof(meta(g), r.clone())?;
+                    let h = crate::simp::types::result_get_proof(meta(g), &r)?;
                     crate::grind::core::add_new_eq(g, x, r.expr().clone(), h, generation.clone())?;
                     Ok(Next::Done(IR::new_local(fvar_id.clone(), get_goal(g))))
                 }
@@ -630,11 +625,11 @@ fn with_goal_context<R>(
 fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
     with_goal_context(m, &goal.clone(), |m| {
         let mm = grind_meta(m);
-        let ty = crate::meta::tactic_util::exports::get_type(mm, goal.mvar_id().clone())?;
+        let ty = crate::meta::tactic_util::get_type(mm, &goal.mvar_id())?;
         if crate::grind::meta_calls::is_prop(mm, ty)? {
             Ok(goal)
         } else {
-            let id = crate::meta::meta_tactic::apply::exports::exfalso(mm, goal.mvar_id().clone())?;
+            let id = crate::meta::meta_tactic::apply::exfalso(mm, &goal.mvar_id())?;
             Ok(goal.with_mvar_id(id))
         }
     })
@@ -643,23 +638,22 @@ fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
 /// `simpTarget goal` (private): the target normalized.
 fn simp_target(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
     with_goal_context(m, &goal.clone(), |m| {
-        let target =
-            crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
+        let target = crate::meta::tactic_util::get_type(grind_meta(m), &goal.mvar_id())?;
         let r = crate::grind::simp::simp_core(m, target.clone())?;
         if slean_leanobj::expr_eq::expr_eqv(r.expr(), &target) {
             return Ok(goal);
         }
         let mm = grind_meta(m);
         let id = match r.proof_q().get() {
-            Some(h) => crate::meta::meta_tactic::replace::exports::replace_target_eq(
+            Some(h) => crate::meta::meta_tactic::replace::replace_target_eq(
                 mm,
-                goal.mvar_id().clone(),
+                &goal.mvar_id(),
                 r.expr().clone(),
                 h.clone(),
             )?,
-            None => crate::meta::meta_tactic::replace::exports::replace_target_def_eq(
+            None => crate::meta::meta_tactic::replace::replace_target_def_eq(
                 mm,
-                goal.mvar_id().clone(),
+                &goal.mvar_id(),
                 r.expr().clone(),
             )?,
         };
@@ -778,8 +772,7 @@ pub fn action_intro(
     if goal.to_goal_state().inconsistent() {
         return Ok(ActionResult::closed(lean_types::List::nil()));
     }
-    let target =
-        crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
+    let target = crate::meta::tactic_util::get_type(grind_meta(m), &goal.mvar_id())?;
     if crate::data::vocab::expr2::is_false(target) {
         return call_k(m, kna.clone(), goal);
     }
@@ -788,8 +781,7 @@ pub fn action_intro(
         V::Done { goal } => {
             let goal = exfalso_if_not_prop(m, goal.clone())?;
             let goal = simp_target(m, goal)?;
-            let target =
-                crate::meta::tactic_util::exports::get_type(grind_meta(m), goal.mvar_id().clone())?;
+            let target = crate::meta::tactic_util::get_type(grind_meta(m), &goal.mvar_id())?;
             if matches!(
                 target.view(),
                 ExprView::ForallE { .. } | ExprView::LetE { .. }
@@ -860,9 +852,9 @@ fn assert_at(
     if is_eager_cases_candidate(m, &prop)? {
         let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
         let n = crate::env::core_m_ops::mk_fresh_user_name(core, H.get().clone())?;
-        let id = crate::meta::meta_tactic::assert::exports::assert(
+        let id = crate::meta::meta_tactic::assert::assert(
             grind_meta(m),
-            goal.mvar_id().clone(),
+            &goal.mvar_id(),
             n,
             prop.clone(),
             proof,
@@ -879,7 +871,7 @@ fn assert_at(
     with_goal_context(m, &goal.clone(), |m| {
         let ((), goal) = crate::grind::action::goal_m_run(m, goal, |g| {
             let r = crate::grind::simp::preprocess_impl(g, prop.clone())?;
-            let h = crate::simp::types::exports::result_get_proof(meta(g), r.clone())?;
+            let h = crate::simp::types::result_get_proof(meta(g), &r)?;
             let c = Expr::r#const(
                 EQ_MP_ASSERT.get().clone(),
                 lean_types::List::from_vec(vec![lean_types::lean::level::Level::zero()]),

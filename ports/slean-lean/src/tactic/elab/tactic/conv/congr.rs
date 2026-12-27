@@ -192,10 +192,7 @@ fn mk_congr_thm(
                     let tag = if name_subgoals {
                         let pt = m.infer_type(proof.clone())?;
                         let pt = m.whnf(pt)?;
-                        crate::tactic::meta::tactic::util::exports::append_tag(
-                            orig_tag.clone(),
-                            &binding_name(&pt),
-                        )
+                        crate::meta::tactic_util::append_tag(&orig_tag, &binding_name(&pt))
                     } else {
                         orig_tag.clone()
                     };

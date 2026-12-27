@@ -119,6 +119,7 @@ pub fn init_fn_deprecated_syntax_ext() -> Result<Obj, IoError> {
 
 /// `insertReplacement m (kind, declName?)` (private): `kind`'s replacement macro recorded, or
 /// erased when the latest `deprecated_syntax` command for it has none.
+#[lean_obj::lean_export("_private.Lean.Elab.DeprecatedSyntax.Basic.0.Lean.Elab.insertReplacement")]
 pub fn insert_replacement(m: Obj, entry: lean_types::Prod<Name, lean_types::Option<Name>>) -> Obj {
     let kind = entry.fst().clone();
     match entry.snd().get() {
@@ -132,15 +133,6 @@ pub fn insert_replacement(m: Obj, entry: lean_types::Prod<Name, lean_types::Opti
             .erase(slean_rt::containers::name::quick_cmp, &kind)
             .into_obj(),
     }
-}
-
-/// The export of `insertReplacement`.
-#[lean_obj::lean_export("_private.Lean.Elab.DeprecatedSyntax.Basic.0.Lean.Elab.insertReplacement")]
-pub fn entry_insert_replacement(
-    m: Obj,
-    entry: lean_types::Prod<Name, lean_types::Option<Name>>,
-) -> Obj {
-    insert_replacement(m, entry)
 }
 
 /// `builtin_initialize deprecatedSyntaxReplacementExt : SimplePersistentEnvExtension
@@ -169,12 +161,12 @@ fn ext_state(ext: &Obj, env: LeanEnvironment) -> Obj {
         .to_env_extension()
         .async_mode()
         .clone();
-    crate::env::env_extension::simple_get_state(
+    crate::env::env_extension::simple_state_ref(
         Inhabited::mk(empty()),
         ext,
-        env,
+        &env,
         &mode,
-        Name::anonymous(),
+        &Name::anonymous(),
     )
 }
 
@@ -229,6 +221,7 @@ fn add_ext_entry(ext: &Obj, env: LeanEnvironment, b: Obj) -> LeanEnvironment {
 }
 
 /// `isDeprecatedSyntax env kind`: whether `kind` is marked by `deprecated_syntax`.
+#[lean_obj::lean_export("Lean.Elab.isDeprecatedSyntax", boxed)]
 pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
     crate::data::data::name_map::basic::name_map_contains(&state(env), kind)
 }
@@ -281,6 +274,9 @@ fn syntax_find(stx: &Syntax, p: &impl Fn(&Syntax) -> bool) -> Option<Syntax> {
 /// ambiguous, when `stx` is not the source text of the file (no position, parsed from another
 /// string, or with tokens an elaborator rewrote), or when the replacement fails (even exceeding a
 /// resource limit).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedSyntax.Basic.0.Lean.Elab.mkReplacementHint", lends = [0], boxed
+)]
 pub fn mk_replacement_hint(c: &mut CoreM<'_>, stx: &Syntax) -> R<MessageData> {
     use crate::core::rt::core_m::CoreOps as _;
     let nil = || crate::lean_globals::lean::message::NIL.get().clone();
@@ -375,29 +371,14 @@ pub fn mk_replacement_hint(c: &mut CoreM<'_>, stx: &Syntax) -> R<MessageData> {
     )
 }
 
-/// The export of `mkReplacementHint`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedSyntax.Basic.0.Lean.Elab.mkReplacementHint",
-    boxed
-)]
-pub fn entry_mk_replacement_hint(c: &mut CoreM<'_>, stx: Syntax) -> R<MessageData> {
-    mk_replacement_hint(c, &stx)
-}
-
 /// `SyntaxDeprecationEntry.textSuffix entry` (private): `: {text}` for the entry's message, if any.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.DeprecatedSyntax.Basic.0.Lean.Elab.SyntaxDeprecationEntry.textSuffix", lends = [0])]
 pub fn text_suffix(entry: &SyntaxDeprecationEntry) -> MessageData {
     match entry.text_q().get() {
         Some(text) => m!(": ", text.as_str()),
         None => m!(""),
     }
-}
-
-/// The export of `textSuffix`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DeprecatedSyntax.Basic.0.Lean.Elab.SyntaxDeprecationEntry.textSuffix"
-)]
-pub fn entry_text_suffix(entry: SyntaxDeprecationEntry) -> MessageData {
-    text_suffix(&entry)
 }
 
 /// `Linter.getLinterValue linter.deprecated.syntax (← Linter.getLinterOptions)`.
@@ -417,6 +398,7 @@ fn log_lint(c: &mut CoreM<'_>, stx: &Syntax, msg: MessageData) -> R<()> {
 /// the user wrote (its head token's source info original) is blamed itself, even inside a macro
 /// expansion, with the replacement hint; macro-generated syntax blames the macro call that
 /// produced it (naming the macro that called that one, when its kind differs).
+#[lean_obj::lean_export("Lean.Elab.checkDeprecatedSyntax", lends = [0, 1], boxed)]
 pub fn check_deprecated_syntax(
     c: &mut CoreM<'_>,
     stx: &Syntax,
@@ -496,19 +478,10 @@ pub fn check_deprecated_syntax(
     }
 }
 
-/// The export of `checkDeprecatedSyntax`.
-#[lean_obj::lean_export("Lean.Elab.checkDeprecatedSyntax", boxed)]
-pub fn entry_check_deprecated_syntax(
-    c: &mut CoreM<'_>,
-    stx: Syntax,
-    macro_stack: List<MacroStackElem>,
-) -> R<()> {
-    check_deprecated_syntax(c, &stx, &macro_stack)
-}
-
 /// `checkDeprecatedQuotedSyntax stx`: a warning when `stx`, part of a syntax quotation, has a
 /// deprecated kind, with the replacement hint. Syntax that expanding macros in the quotation
 /// produced (synthetic source info) is not part of the quotation and is not reported.
+#[lean_obj::lean_export("Lean.Elab.checkDeprecatedQuotedSyntax", lends = [0], boxed)]
 pub fn check_deprecated_quoted_syntax(c: &mut CoreM<'_>, stx: &Syntax) -> R<()> {
     use crate::core::rt::core_m::CoreOps as _;
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
@@ -538,21 +511,4 @@ pub fn check_deprecated_quoted_syntax(c: &mut CoreM<'_>, stx: &Syntax) -> R<()> 
         hint,
     );
     log_lint(c, stx, msg)
-}
-
-/// The export of `checkDeprecatedQuotedSyntax`.
-#[lean_obj::lean_export("Lean.Elab.checkDeprecatedQuotedSyntax", boxed)]
-pub fn entry_check_deprecated_quoted_syntax(c: &mut CoreM<'_>, stx: Syntax) -> R<()> {
-    check_deprecated_quoted_syntax(c, &stx)
-}
-
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    /// `isDeprecatedSyntax env kind`.
-    #[lean_obj::lean_export("Lean.Elab.isDeprecatedSyntax", boxed)]
-    pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
-        super::is_deprecated_syntax(env, kind)
-    }
 }

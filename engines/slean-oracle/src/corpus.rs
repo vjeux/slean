@@ -125,6 +125,8 @@ pub enum Task {
     Script(ScriptTask),
     Decls(DeclsTask),
     Cmd(CmdTask),
+    /// spec 040 FR133: a command of `lean`'s, asked by itself and in a process that others run in ([`crate::late`]).
+    Late(CmdTask),
     Oleans(OleansTask),
     Edits(crate::edits::EditsTask),
     Rebuild(crate::rebuilds::RebuildTask),
@@ -163,11 +165,14 @@ impl OleanCheckTask {
     }
 
     /// spec 040 FR51: slean's own `leanchecker --fresh <root>` (its toolchain's `bin/leanchecker`),
-    /// with the reference's search path and slean's environment.
+    /// with the reference's search path and slean's environment. It asks for its toolchain by the `lean` that comes first on `PATH`, as stock Lean's
+    /// does: its own, as for the reference's.
     pub fn slean_leanchecker_spec(&self, ctx: &Ctx, sl: &Slean) -> Result<Spec, String> {
         let bin = sl.bin.with_file_name("leanchecker");
+        let path = toolchain::path_with(sl.bin.parent().unwrap_or(Path::new("")));
         Ok(sl
             .apply(toolchain::clean_env(Spec::new(&bin, &ctx.work)))
+            .env("PATH", path)
             .arg("--fresh")
             .arg(&self.root)
             .env(
@@ -236,6 +241,8 @@ pub enum OutputMode {
     /// A question a line, each compared by itself but for one that comes to the limit of heartbeats on one side alone, or is known to differ
     /// ([`questions_apart`]).
     Questions,
+    /// Only whether each side takes the file, by [`crate::corpora::near_limits`]: with low limits the two end at other places.
+    Room,
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -278,7 +285,7 @@ impl Item {
     pub fn mode(&self) -> Mode {
         match self.task {
             Task::Kernel(_) => Mode::Kernel,
-            Task::Script(_) | Task::Cmd(_) => Mode::Elab,
+            Task::Script(_) | Task::Cmd(_) | Task::Late(_) => Mode::Elab,
             Task::Decls(_) => Mode::Decls,
             Task::Oleans(_) => Mode::Oleans,
             Task::Edits(_) => Mode::Edits,
@@ -462,7 +469,12 @@ impl Ctx {
         rerun: bool,
         reference_kernel: bool,
     ) -> Result<Ctx, String> {
-        let logs = work.join("logs");
+        let all = work.join("logs");
+        for old in old_logs(&all, std::time::SystemTime::now(), process_alive) {
+            // (another run that begins now may take it away as well)
+            let _ = crate::fetch::remove_tree(&old);
+        }
+        let logs = all.join(std::process::id().to_string());
         std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
         let reference_id = reference_identity(&reference)?;
         // spec 040 FR58: the `.olean` parts each run writes are kept under their hashes here.
@@ -2376,12 +2388,12 @@ pub fn describe_comparison(c: &export::Comparison) -> String {
 // ---------------------------------------------------------------------------------------------
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct CmdRun {
+pub(crate) struct CmdRun {
     /// A setup step that failed, and why.
     setup_error: Option<String>,
-    exit: Exit,
+    pub(crate) exit: Exit,
     usage: Usage,
-    output: String,
+    pub(crate) output: String,
     /// slean ran (always true on the reference side).
     exercised: bool,
     /// Build outputs the command wrote in its fresh copy (relative path → hash); empty for a
@@ -2548,6 +2560,14 @@ fn stale_run_dirs(side: &Path, alive: impl Fn(u32) -> bool) -> Vec<PathBuf> {
     v
 }
 
+/// spec 040 FR49: the directories of logs in `all` whose process is gone and that got their last file or directory a day ago or more: until
+/// then somebody may look why something failed.
+fn old_logs(all: &Path, now: std::time::SystemTime, alive: impl Fn(u32) -> bool) -> Vec<PathBuf> {
+    let old = untaken(all, now);
+    let gone = stale_run_dirs(all, alive).into_iter();
+    gone.filter(|d| old.contains(d)).collect()
+}
+
 /// Whether process `pid` runs (Linux's /proc; elsewhere every process counts as running, so
 /// nothing is pruned).
 fn process_alive(pid: u32) -> bool {
@@ -2578,7 +2598,7 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
 }
 
 /// With `fresh` skipping a cached result; also whether the result came from the cache.
-fn run_cmd_side_with(
+pub(crate) fn run_cmd_side_with(
     ctx: &Ctx,
     item: &Item,
     t: &CmdTask,
@@ -2598,7 +2618,7 @@ fn run_cmd_side_with(
     .u64(t.copy as u64)
     .u64(match t.output {
         OutputMode::Lake => LAKE_NORMALIZATION,
-        OutputMode::Exact | OutputMode::Questions => 0,
+        OutputMode::Exact | OutputMode::Questions | OutputMode::Room => 0,
         OutputMode::Exit => u64::MAX,
     })
     .u64(t.timeout.as_secs());
@@ -2705,7 +2725,7 @@ fn run_cmd_side_with(
                 exit: o.exit,
                 usage: o.usage,
                 output: match t.output {
-                    OutputMode::Exact | OutputMode::Questions => raw,
+                    OutputMode::Exact | OutputMode::Questions | OutputMode::Room => raw,
                     OutputMode::Lake => normalize_lake(&raw),
                     OutputMode::Exit => String::new(),
                 },
@@ -2803,7 +2823,7 @@ fn the_answer(first: CmdRun, again: CmdRun) -> CmdRun {
     if again.exit.limit() { first } else { again }
 }
 
-fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
+pub(crate) fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
     let (mut r, kept) = run_cmd_side_with(ctx, item, t, false, false)?;
     let mut slean_s = None;
     let mut varies = None;
@@ -2850,10 +2870,23 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             ),
         };
     }
+    if t.output == OutputMode::Room {
+        // (that stock Lean refuses a file is an answer here)
+        res.reference_ok = Some(true);
+        res.reference_detail = String::new();
+    }
     let Some(s) = slean_s else {
         return Ok(res);
     };
     res.slean_usage = whole(&s);
+    if t.output == OutputMode::Room && !s.exit.limit() && !r.exit.limit() {
+        let (status, why) = crate::corpora::near_limits::judge(&item.id, r.exit, s.exit);
+        res.status = status;
+        res.detail = why.map_or_else(String::new, |why| {
+            format!("{why}:\n{}", slean::truncate(s.output.trim(), 600))
+        });
+        return Ok(res);
+    }
     let is_known = |a: &str, b: &str| {
         crate::corpora::meta_fuzz::is_known(&item.id, a, b)
             || crate::corpora::goal_fuzz::is_known(&item.id, a, b)
@@ -3071,6 +3104,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         },
         Task::Decls(t) => check_decls(ctx, item, t),
         Task::Cmd(t) => check_cmd(ctx, item, t),
+        Task::Late(t) => crate::late::check(ctx, item, t),
         Task::Oleans(t) => check_oleans(ctx, item, t),
         Task::Edits(t) => crate::edits::check(ctx, item, t),
         Task::Rebuild(t) => crate::rebuilds::check(ctx, item, t),
@@ -3535,6 +3569,22 @@ mod tests {
         assert_eq!(old, [root.join("F0001"), root.join("seed-1")]);
         assert!(untaken(&root.join("missing"), hours(25)).is_empty());
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// spec 040 FR49: a run's logs lie in a directory of its process, which stays a day when that is gone.
+    #[test]
+    fn a_runs_logs_stay_for_a_day() {
+        let all = std::env::temp_dir().join(format!("slean-logs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&all);
+        let own = std::process::id().to_string();
+        for d in ["1", "2", own.as_str(), "notes"] {
+            std::fs::create_dir_all(all.join(d)).unwrap();
+        }
+        let now = std::time::SystemTime::now();
+        let after = |h: u64| old_logs(&all, now + Duration::from_secs(h * 3600), |pid| pid == 2);
+        assert_eq!(after(23), Vec::<PathBuf>::new());
+        assert_eq!(after(25), [all.join("1")]);
+        std::fs::remove_dir_all(&all).unwrap();
     }
 
     /// spec 040 FR48: a cached slean run that failed its test is run anew, a passing one and any

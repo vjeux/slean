@@ -48,12 +48,15 @@ impl<'a> TermOps<'a> for TermM<'a> {
     fn meta_mut(&mut self) -> &mut MetaM<'a> {
         self.inner_mut()
     }
+    #[inline]
     fn with_term_ctx<R>(&mut self, ctx: &TermContext, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
         self.with_ctx(ctx, f)
     }
+    #[inline]
     fn with_meta_ctx<R>(&mut self, ctx: &MetaContext, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
         self.with_inner(|m| m.rebind(ctx), f)
     }
+    #[inline]
     fn without_err_to_sorry<R>(&mut self, f: impl FnOnce(&mut TermM<'_>) -> R) -> R {
         let ctx = crate::core::rt::core_m::copy_of(self.ctx()).with_err_to_sorry(false);
         self.with_ctx(&ctx, f)

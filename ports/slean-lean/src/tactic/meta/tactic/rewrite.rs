@@ -174,8 +174,7 @@ fn motive_check_error(
         m,
         |m| match why {
             Some(f) => crate::meta::arena::throw_exception(m, f),
-            None => crate::meta::check::exports::check(m, motive.clone(), TransparencyMode::All)
-                .map(|_| None),
+            None => crate::meta::check::check(m, &motive, TransparencyMode::All).map(|_| None),
         },
         |_, ex| {
             Ok(Some(m!(

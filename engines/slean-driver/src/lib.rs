@@ -115,7 +115,7 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 }
 
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
-/// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
+/// before Lean runs in it (the runtime's initializer calls it through the library's export
 /// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and what every process that runs
 /// Lean code sets up (FR33). Once per process, and not in slean's own binary, which exports this too: [`main`] did it all.
 pub fn library_setup() {

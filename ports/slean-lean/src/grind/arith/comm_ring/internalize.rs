@@ -342,11 +342,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     let ps = p.to_string();
     let mut i = start;
     while &i < size {
-        let x = crate::data::panic::persistent_elem(
-            &vars,
-            &i,
-            crate::data::vocab::expr_consts::inst_inhabited_expr,
-        );
+        let x = crate::data::panic::persistent_expr(&vars, &i);
         let x2 = x.clone();
         let ps2 = ps.clone();
         trace_goal(goal(m), CLS_RING.get(), move |_| {

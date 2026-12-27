@@ -392,7 +392,7 @@ pub fn request_m_with_wait_find_snap_at_pos(
 ) -> Result<Obj, RequestError> {
     let doc = rc.doc().clone();
     let text = doc.to_editable_document_core().meta().text().clone();
-    let pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, lsp_pos.clone());
+    let pos = crate::data::data::lsp_utf16::lsp_to_utf8(&text, &lsp_pos);
     let pos = Shared::new(pos);
     let p = crate::server::support::closure_fn(1, move |a| {
         let s = Snapshot::from_obj(support::arg1(a));

@@ -293,11 +293,7 @@ impl<'b, 'a> crate::sym::arith::monad::ArithM<'a> for PpArith<'b, 'a> {
         let vars = <PersistentArray<lean_types::lean::expr::Expr> as lean_obj::Value>::cast_ref(
             crate::grind::arith::comm_ring::types::comm_ring_state_vars(&st),
         );
-        Ok(crate::data::panic::persistent_elem(
-            vars,
-            x,
-            crate::data::vocab::expr_consts::inst_inhabited_expr,
-        ))
+        Ok(crate::data::panic::persistent_expr(vars, x))
     }
     fn mk_var(&mut self, _: &lean_types::lean::expr::Expr) -> Res<Nat> {
         crate::sym::arith::monad::no_instance(self.meta, "MonadMkVar PP.M")

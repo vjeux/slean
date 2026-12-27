@@ -3,7 +3,7 @@ import BigNumbers.Shifts
 /-!
 # The greatest common divisor
 
-`gcd_mag` takes the twos out of both numbers first, as GMP does, and gives the smaller power of two back at the end. Two words, or two pairs of them,
+`gcd_mag_into` takes the twos out of both numbers first, as GMP does, and gives the smaller power of two back at the end. Two words, or two pairs of them,
 take differences and shifts, after a division where one word is much smaller than the other (how much is chosen by time alone: `gcdLimb_right` has it for
 any), and a number and one limb what's left of the number by the limb's odd part, the remainder or the exact remainder
 (`Rest`, which `restByLimb_right` in `Exact.lean` proves of them). What it asks for longer odd numbers, `gcd_by`, is taken here for their `Nat.gcd`,
@@ -13,13 +13,13 @@ and `Lehmer.lean` proves it (`gcdMag_lehmer`, with the half-gcds' rounds taken t
 |---|---|---|
 | `gcdByLimb`, `restByLimb` (`Exact.lean`) | `engines/slean-base/src/mag/gcd.rs` `gcd_by_limb` | `dd13751b` |
 | `gcdWide2` | `engines/slean-base/src/mag/gcd.rs` `gcd_wide` | `6fb15d03` |
-| `gcdWide2`, else `gcdMag` | `engines/slean-base/src/number.rs` `Natural::gcd` | `3d23bc8f` |
-| `gcdMag` | `engines/slean-base/src/mag/gcd.rs` `gcd_mag` | `f595b44f` |
+| `gcdWide2`, else `gcdMag` | `engines/slean-base/src/number.rs` `Natural::gcd` | `eabf381f` |
+| `gcdMag` | `engines/slean-base/src/mag/gcd.rs` `gcd_mag_into` | `70fa05ae` |
 | `twos` | `engines/slean-base/src/mag.rs` `twos` | `9d198636` |
 | `gcdOdd` | `engines/slean-base/src/mag/gcd.rs` `gcd_odd` | `19181f7b` |
 | `gcdWords`: of 64 bits | `engines/slean-base/src/mag/gcd.rs` `gcd_limb` | `ebf35d56` |
 | `gcdWords`: of two small numbers | `engines/slean-rt/src/nat.rs` `gcd` | `0c214002` |
-| `gcdWide2`, else `gcdMag` | `engines/slean-rt/src/nat.rs` `gcd_of_long` | `77bdd86c` |
+| `gcdWide2`, else `gcdMag` | `engines/slean-rt/src/nat.rs` `gcd_of_long` | `5205c23c` |
 | `gcdTwoWords`, `gcdWide` | `engines/slean-base/src/mag/gcd.rs` `gcd_words` | `e342972e` |
 -/
 
@@ -454,12 +454,13 @@ def gcdWide2 (rest : List Nat → Nat → Nat) (a b : List Nat) : Option Nat :=
   | [_, _], [_, _] => some (gcdTwoWords (value (2 ^ 64) a) (value (2 ^ 64) b))
   | _, _ => none
 
-/-- `gcd_mag`. `gcd` is what `gcd_by` gives for two numbers that aren't 0. -/
+/-- `gcd_mag_into`. `gcd` is what `gcd_by` gives for two numbers that aren't 0. -/
 def gcdMag (rest : List Nat → Nat → Nat) (gcd : Nat → Nat → Nat) (a b : List Nat) : Nat :=
+  let (a, b) := if b.length ≤ a.length then (a, b) else (b, a)
+  if b = [] ∨ a = b then value (2 ^ 64) a else
   match gcdWide2 rest a b with
   | some g => g
   | none =>
-  let (a, b) := if b.length ≤ a.length then (a, b) else (b, a)
   match b with
   | [] => value (2 ^ 64) a
   | _ =>
@@ -509,27 +510,33 @@ theorem gcdWide2_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {a b :
     rw [e] at h
     rw [one (by omega) hb ha nb na h, Nat.gcd_comm]
 
-/-- **`gcd_mag` is `Nat.gcd`.** -/
+/-- **`gcd_mag_into` is `Nat.gcd`.** -/
 theorem gcdMag_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {gcd : Nat → Nat → Nat} (hg : ∀ x y, 0 < x → 0 < y → gcd x y = Nat.gcd x y)
     {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (na : Normal a) (nb : Normal b) :
     gcdMag rest gcd a b = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
   have hw : 0 < 64 := by decide
-  rw [gcdMag]
-  split
-  · rename_i g e
-    exact gcdWide2_right hr ha hb nb na e
   have pos {a : List Nat} (na : Normal a) (h : a ≠ []) : 0 < value (2 ^ 64) a := by
     have := na.le_value (β := 2 ^ 64) h
     have : 0 < (2 ^ 64) ^ (a.length - 1) := Nat.pow_pos (Nat.two_pow_pos _)
     omega
   have one {a b : List Nat} (h : b.length ≤ a.length) (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b) (na : Normal a) (nb : Normal b) :
-      (let (a, b) := if b.length ≤ a.length then (a, b) else (b, a)
+      (if b = [] ∨ a = b then value (2 ^ 64) a else
+       match gcdWide2 rest a b with
+       | some g => g
+       | none =>
        match b with
        | [] => value (2 ^ 64) a
        | _ =>
          let (i, j) := (twos 64 a, twos 64 b)
          gcd (value (2 ^ 64) (shrMag 64 a i)) (value (2 ^ 64) (shrMag 64 b j)) <<< min i j) = Nat.gcd (value (2 ^ 64) a) (value (2 ^ 64) b) := by
-    simp only [h, ite_true]
+    split
+    · rename_i e
+      rcases e with e | e
+      · subst e; simp [value]
+      · subst e; rw [Nat.gcd_self]
+    split
+    · rename_i g e
+      exact gcdWide2_right hr ha hb nb na e
     match b, hb, nb, h with
     | [], _, _, _ => simp [value]
     | x :: b, hb, nb, h =>
@@ -544,10 +551,11 @@ theorem gcdMag_right {rest : List Nat → Nat → Nat} (hr : Rest rest) {gcd : N
       generalize twos 64 b = j at *
       rw [ep, eq, gcd_twos i j hp hq, Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow,
         Nat.mul_div_cancel_left _ (Nat.two_pow_pos _), Nat.mul_div_cancel_left _ (Nat.two_pow_pos _), hg _ _ (by omega) (by omega), Nat.mul_comm]
+  rw [gcdMag]
   by_cases h : b.length ≤ a.length
-  · exact one h ha hb na nb
-  · have := one (show a.length ≤ b.length by omega) hb ha nb na
-    simp only [h, ite_false, show a.length ≤ b.length by omega, ite_true] at this ⊢
-    rw [this, Nat.gcd_comm]
+  · simp only [h, ite_true]
+    exact one h ha hb na nb
+  · simp only [h, ite_false]
+    rw [one (by omega) hb ha nb na, Nat.gcd_comm]
 
 end BigNumbers

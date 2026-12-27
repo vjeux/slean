@@ -560,6 +560,7 @@ pub fn local_context_add_jp(
 }
 
 /// `Lean.IR.LocalContext.addParam`.
+#[lean_obj::lean_export("Lean.IR.LocalContext.addParam", lends = [1])]
 pub fn local_context_add_param(ctx: LocalContext, p: &Param) -> LocalContext {
     {
         use lean_types::lean::compiler::ir::basic::LocalContextApi as _;
@@ -570,12 +571,6 @@ pub fn local_context_add_param(ctx: LocalContext, p: &Param) -> LocalContext {
             LocalContextEntry::param(p.ty().clone()),
         ))
     }
-}
-
-/// `Lean.IR.LocalContext.addParam` (owned parameter).
-#[lean_obj::lean_export("Lean.IR.LocalContext.addParam")]
-pub fn local_context_add_param_entry(ctx: LocalContext, p: Param) -> LocalContext {
-    local_context_add_param(ctx, &p)
 }
 
 /// `Lean.IR.LocalContext.addParams`.
@@ -848,7 +843,8 @@ pub fn add_params_rename_entry(
 }
 
 /// `Lean.IR.FnBody.alphaEqv` on borrowed bodies.
-pub fn fn_body_alpha_eqv_ref(rho: &IndexRenaming, b1: &FnBody, b2: &FnBody) -> bool {
+#[lean_obj::lean_export("Lean.IR.FnBody.alphaEqv", lends = [0, 1, 2], boxed)]
+pub fn fn_body_alpha_eqv(rho: &IndexRenaming, b1: &FnBody, b2: &FnBody) -> bool {
     use FnBodyView as B;
     let (mut rho, mut b1, mut b2) = (rho.clone(), b1, b2);
     loop {
@@ -888,7 +884,7 @@ pub fn fn_body_alpha_eqv_ref(rho: &IndexRenaming, b1: &FnBody, b2: &FnBody) -> b
                 },
             ) => match add_params_rename(rho.clone(), ys1, ys2) {
                 Some(rho2) => {
-                    if !fn_body_alpha_eqv_ref(&rho2, v1, v2) {
+                    if !fn_body_alpha_eqv(&rho2, v1, v2) {
                         return false;
                     }
                     rho = add_var_rename(rho, jp_idx(j1).clone(), jp_idx(j2).clone());
@@ -1044,9 +1040,9 @@ pub fn fn_body_alpha_eqv_ref(rho: &IndexRenaming, b1: &FnBody, b2: &FnBody) -> b
                             (
                                 AltView::Ctor { info: i1, b: c1 },
                                 AltView::Ctor { info: i2, b: c2 },
-                            ) => ctor_info_beq(i1, i2) && fn_body_alpha_eqv_ref(&rho, c1, c2),
+                            ) => ctor_info_beq(i1, i2) && fn_body_alpha_eqv(&rho, c1, c2),
                             (AltView::Default { b: c1 }, AltView::Default { b: c2 }) => {
-                                fn_body_alpha_eqv_ref(&rho, c1, c2)
+                                fn_body_alpha_eqv(&rho, c1, c2)
                             }
                             _ => false,
                         }
@@ -1062,16 +1058,10 @@ pub fn fn_body_alpha_eqv_ref(rho: &IndexRenaming, b1: &FnBody, b2: &FnBody) -> b
     }
 }
 
-/// `Lean.IR.FnBody.alphaEqv`.
-#[lean_obj::lean_export("Lean.IR.FnBody.alphaEqv", boxed)]
-pub fn fn_body_alpha_eqv(rho: IndexRenaming, b1: FnBody, b2: FnBody) -> bool {
-    fn_body_alpha_eqv_ref(&rho, &b1, &b2)
-}
-
 /// `Lean.IR.FnBody.beq`: alpha equivalence from the empty renaming.
 #[lean_obj::lean_export("Lean.IR.FnBody.beq", boxed)]
 pub fn fn_body_beq(b1: FnBody, b2: FnBody) -> bool {
-    fn_body_alpha_eqv_ref(&IndexRenaming::empty(), &b1, &b2)
+    fn_body_alpha_eqv(&IndexRenaming::empty(), &b1, &b2)
 }
 
 names! {

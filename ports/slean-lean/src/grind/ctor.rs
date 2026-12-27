@@ -229,7 +229,7 @@ fn propagate_ctor_hetero(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<()> {
         return Ok(());
     }
     for (u1, u2) in us1v.iter().zip(us2v.iter()) {
-        if !crate::meta::meta_basic::exports::is_level_def_eq(meta(g), u1.clone(), u2.clone())? {
+        if !crate::meta::meta_basic::is_level_def_eq(meta(g), u1.clone(), u2.clone())? {
             return Ok(());
         }
     }

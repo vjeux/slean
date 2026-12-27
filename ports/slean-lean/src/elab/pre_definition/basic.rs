@@ -103,7 +103,7 @@ pub fn get_level_params_pre_decls(
     );
     match r.view() {
         ExceptView::Error { a0: msg } => {
-            let msg = crate::data::vocab::message::message_of_format(Format::text(msg.clone()));
+            let msg = crate::data::vocab::message::of_format(Format::text(msg.clone()));
             crate::core::rt::monad_env::throw_error(m, msg)
         }
         ExceptView::Ok { a0: level_params } => Ok(level_params.clone()),
@@ -212,7 +212,7 @@ pub fn ensure_no_rec_fn(m: &mut MetaM<'_>, rec_fn_names: LArray<Name>, e: Expr) 
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                     "unexpected occurrence of recursive application",
                 )),
-                crate::data::vocab::message_format::indent_expr_port(e.clone()),
+                crate::data::vocab::message_format::indent_expr(&e),
             );
             return crate::core::rt::monad_env::throw_error(m, msg);
         }
@@ -531,7 +531,7 @@ pub fn add_non_rec_aux(
         };
         let mk_def_decl = |m: &mut TermM<'_>| {
             let env = m.inner().inner().env().clone();
-            let h = crate::env::environment::get_max_height(env, pre_def.value().clone());
+            let h = crate::env::environment::max_height(&env, &pre_def.value());
             Declaration::defn_decl(DefinitionVal::mk(
                 constant_val(&pre_def),
                 pre_def.value().clone(),
@@ -823,7 +823,7 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
     let first = get_pre_def(&pre_defs, 0);
     let arity0 = arities.first().copied().unwrap_or(0);
     forall_bounded_telescope_meta(m, first.r#type().clone(), Some(arity0), |m, _, type0| {
-        let u0 = crate::meta::infer_type::exports::get_level(m, type0.clone())?;
+        let u0 = crate::meta::infer_type::get_level(m, &type0)?;
         for i in 1..pre_defs.len() {
             let pi = get_pre_def(&pre_defs, i);
             let ai = arities.get(i).copied().unwrap_or(0);
@@ -833,15 +833,13 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                 pi.r#type().clone(),
                 Some(ai),
                 move |m, _, type_i| {
-                    let ui = crate::meta::infer_type::exports::get_level(m, type_i.clone())?;
-                    if crate::meta::meta_basic::exports::is_level_def_eq(m, u0, ui)? {
+                    let ui = crate::meta::infer_type::get_level(m, &type_i)?;
+                    if crate::meta::meta_basic::is_level_def_eq(m, u0, ui)? {
                         return Ok(());
                     }
                     with_pp_sanitize_names_off(m, |m| {
-                        let t0 =
-                            crate::meta::infer_type::exports::infer_type_imp(m, type0.clone())?;
-                        let ti =
-                            crate::meta::infer_type::exports::infer_type_imp(m, type_i.clone())?;
+                        let t0 = crate::meta::infer_type::infer_type_imp(m, type0.clone())?;
+                        let ti = crate::meta::infer_type::infer_type_imp(m, type_i.clone())?;
                         let msg = msg_cat(&[
                             text(
                                 "invalid mutual definition, result types must be in the same universe ",
@@ -853,7 +851,7 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                                     first.decl_name().clone(),
                                 ),
                                 text("` is"),
-                                crate::data::vocab::message_format::indent_expr_port(type0.clone()),
+                                crate::data::vocab::message_format::indent_expr(&type0),
                                 text(" : "),
                                 crate::data::vocab::message_format::of_expr_port(t0),
                                 text("\n"),
@@ -864,7 +862,7 @@ pub fn check_codomains_level(m: &mut MetaM<'_>, pre_defs: LArray<PreDefinition>)
                                     pi.decl_name().clone(),
                                 ),
                                 text("` is"),
-                                crate::data::vocab::message_format::indent_expr_port(type_i),
+                                crate::data::vocab::message_format::indent_expr(&type_i),
                                 text(" : "),
                                 crate::data::vocab::message_format::of_expr_port(ti),
                             ]),

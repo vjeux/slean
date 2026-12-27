@@ -67,12 +67,12 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
     let e = instantiate_mvars(meta(g), e);
     let r = simp_core(grind(g), e.clone())?;
     let e2 = instantiate_mvars(meta(g), r.expr().clone());
-    let e2 = crate::sym::sym_m::entry_unfold_reducible(meta(g), e2)?;
+    let e2 = crate::sym::sym_m::unfold_reducible(meta(g), e2)?;
     let e2 = crate::grind::types_misc2::grind_abstract_nested_proofs(grind(g), e2)?;
     let e2 = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e2)?;
     let e2 = crate::grind::util::erase_irrelevant_mdata(core(g), e2)?;
     let e2 = crate::grind::util::fold_projs(meta(g), e2)?;
-    let e2 = crate::sym::util::entry_normalize_levels(core(g), e2)?;
+    let e2 = crate::sym::util::normalize_levels(core(g), e2)?;
     let r2 = crate::grind::match_discr_only::erase_simp_match_discrs_only(meta(g), e2)?;
     let e2 = r2.expr().clone();
     let r = crate::simp::types::exports::result_mk_eq_trans(meta(g), r, r2)?;
@@ -129,11 +129,11 @@ pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()>
 #[lean_obj::lean_export("Lean.Meta.Grind.preprocessLight", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = instantiate_mvars(meta(g), e);
-    let e = crate::sym::sym_m::entry_unfold_reducible(meta(g), e)?;
+    let e = crate::sym::sym_m::unfold_reducible(meta(g), e)?;
     let e = crate::grind::mark_nested_subsingletons::mark_nested_subsingletons(grind(g), e)?;
     let e = crate::grind::util::erase_irrelevant_mdata(core(g), e)?;
     let e = crate::grind::util::fold_projs(meta(g), e)?;
-    let e = crate::sym::util::entry_normalize_levels(core(g), e)?;
+    let e = crate::sym::util::normalize_levels(core(g), e)?;
     let e = crate::sym::canon::sym_canon(sym(g), e)?;
     crate::sym::sym_m::share_common(sym(g), e)
 }

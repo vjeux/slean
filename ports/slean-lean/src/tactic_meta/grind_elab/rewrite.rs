@@ -55,7 +55,7 @@ pub fn try_trivial_close(t: &mut GrindTacticM<'_>) -> Res<()> {
             if !a[1].ptr_eq(&a[2]) {
                 return Ok(());
             }
-            let u = crate::meta::infer_type::exports::get_level(meta(t), a[0].clone())?;
+            let u = crate::meta::infer_type::get_level(meta(t), &a[0])?;
             Expr::app(
                 Expr::app(
                     Expr::r#const(EQ_REFL.get().clone(), List::cons(u, List::nil())),
@@ -75,7 +75,7 @@ pub fn try_trivial_close(t: &mut GrindTacticM<'_>) -> Res<()> {
             if !(a[0].ptr_eq(&a[2]) && a[1].ptr_eq(&a[3])) {
                 return Ok(());
             }
-            let u = crate::meta::infer_type::exports::get_level(meta(t), a[0].clone())?;
+            let u = crate::meta::infer_type::get_level(meta(t), &a[0])?;
             Expr::app(
                 Expr::app(
                     Expr::r#const(HEQ_REFL.get().clone(), List::cons(u, List::nil())),
@@ -170,16 +170,15 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
                     ),
                 );
             }
-            let ty = crate::meta::infer_type::exports::infer_type_imp(meta(t), heq.clone())?;
+            let ty = crate::meta::infer_type::infer_type_imp(meta(t), heq.clone())?;
             let heq_type = crate::grind::handles::instantiate_mvars(meta(t), ty);
-            let heq_type2 = crate::sym::sym_m::entry_unfold_reducible(meta(t), heq_type.clone())?;
+            let heq_type2 = crate::sym::sym_m::unfold_reducible(meta(t), heq_type.clone())?;
             let heq = if heq_type.ptr_eq(&heq_type2) {
                 heq
             } else {
                 crate::meta::app_builder::exports::mk_expected_type_hint(meta(t), heq, heq_type2)?
             };
-            let target =
-                crate::tactic::meta::tactic::util::exports::get_type(meta(t), gid.clone())?;
+            let target = crate::meta::tactic_util::get_type(meta(t), &gid)?;
             let config = Config::mk(
                 TransparencyMode::Reducible,
                 true,
@@ -198,7 +197,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
         let mctx = meta(t).with_state(|s| s.mctx().clone());
         let mut mvar_ids = Vec::new();
         for id in r.mvar_ids().iter() {
-            let decl = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, id.clone());
+            let decl = crate::data::vocab::metavar_context::get_decl(&mctx, &id);
             if *decl.index() >= mvar_counter_saved {
                 mvar_ids.push(id.clone());
             }
@@ -214,9 +213,9 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
                 ),
             );
         }
-        let mvar_id = crate::tactic::meta::tactic::replace::exports::replace_target_eq(
+        let mvar_id = crate::meta::meta_tactic::replace::replace_target_eq(
             meta(t),
-            gid.clone(),
+            &gid,
             e_new,
             r.eq_proof().clone(),
         )?;
@@ -228,7 +227,7 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
         }
         let mut goals = vec![goal.clone().with_mvar_id(mvar_id)];
         for id in open {
-            let target = crate::tactic::meta::tactic::util::exports::get_type(meta(t), id.clone())?;
+            let target = crate::meta::tactic_util::get_type(meta(t), &id)?;
             let target0 = target.clone();
             let target2 = lift_sym_m(t, move |s| crate::sym::util::preprocess_expr(s, target0))?;
             if target.ptr_eq(&target2) {
@@ -243,9 +242,9 @@ pub fn rw_target(t: &mut GrindTacticM<'_>, symm: bool, term_stx: Syntax) -> Res<
                 )?;
                 goals.push(goal.clone().with_mvar_id(id));
             } else {
-                let id2 = crate::tactic::meta::tactic::replace::exports::replace_target_def_eq(
+                let id2 = crate::meta::meta_tactic::replace::replace_target_def_eq(
                     meta(t),
-                    id,
+                    &id,
                     target2,
                 )?;
                 goals.push(goal.clone().with_mvar_id(id2));

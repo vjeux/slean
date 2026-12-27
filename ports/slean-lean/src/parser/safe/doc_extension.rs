@@ -329,12 +329,12 @@ pub mod rest {
     > {
         let ext = module_doc_ext();
         let am = async_mode_of(&ext);
-        ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+        ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
             lean_types::init::prelude::Inhabited::from_obj(empty_pa()),
             ext.as_obj(),
-            env,
+            &env,
             &am,
-            Name::anonymous(),
+            &Name::anonymous(),
         ))
     }
 
@@ -400,16 +400,16 @@ pub mod rest {
     pub fn get_main_verso_module_docs(env: LeanEnvironment) -> VersoModuleDocs {
         let ext = verso_module_doc_ext();
         let am = async_mode_of(&ext);
-        ::lean_obj::retype(crate::env::env_extension::simple_get_state(
+        ::lean_obj::retype(crate::env::env_extension::simple_state_ref(
             ::lean_obj::retype(
                 crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_MODULE_DOCS
                     .get()
                     .clone(),
             ),
             ext.as_obj(),
-            env,
+            &env,
             &am,
-            Name::anonymous(),
+            &Name::anonymous(),
         ))
     }
 

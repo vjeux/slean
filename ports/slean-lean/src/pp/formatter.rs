@@ -516,7 +516,7 @@ pub fn parser_of_stack_formatter(m: &mut FormatterM<'_>, offset: &Nat) -> FResul
         let idx = crate::data::panic::back(t.idxs().as_slice(), || Nat::small(0));
         slean_init::core_data::init::prelude::syntax_get_arg(&parent, &idx.sub(offset))
     };
-    crate::pp::for_kind::entries::formatter_for_kind_unsafe(m, kind(&stx)).map(|()| Obj::boxed(0))
+    crate::pp::for_kind::formatter_for_kind_unsafe(m, kind(&stx)).map(|()| Obj::boxed(0))
 }
 
 /// The formatters that do nothing (`error.formatter`, `lookahead.formatter`, `checkPrec.formatter`,
@@ -1097,7 +1097,7 @@ fn category_formatter_core_body(m: &mut FormatterM<'_>, cat: &Name) -> FResult<O
         // only the last choice is formatted
         visit_args_with(m, |m| {
             let k = kind(&get_cur(m));
-            crate::pp::for_kind::entries::formatter_for_kind_unsafe(m, k).map(|()| Obj::boxed(0))
+            crate::pp::for_kind::formatter_for_kind_unsafe(m, k).map(|()| Obj::boxed(0))
         })?;
     } else {
         let s =
@@ -1158,6 +1158,7 @@ fn backtrack_idx() -> usize {
 
 /// `format formatter stx`: runs the formatter (a compiled `Formatter` closure, under `concat`) over
 /// `stx`; the result is filled, and cut to its first line under `pp.oneline`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.format", lends = [0], boxed)]
 pub fn format(
     m: &mut lean_types::monad::CoreM<'_>,
     formatter: &Obj,
@@ -1179,7 +1180,7 @@ pub fn format(
         )
     })?;
     let options = crate::env::core_m_ops::checked_options(m.ctx());
-    let table = crate::parser::safe::entries2::get_token_table(m.env());
+    let table = crate::parser::safe::extension::get_token_table(&m.env());
     // spec 036 FR4: v4.37's `Formatter.Context` gains `cat` (`Name.anonymous` in `{ table, options }`).
     let ctx = Context::mk(
         options.clone(),
@@ -1230,21 +1231,6 @@ pub fn format(
     )
 }
 
-/// Port entries of `format`.
-pub mod entries5 {
-    use super::*;
-
-    /// `format`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.format", boxed)]
-    pub fn format(
-        m: &mut lean_types::monad::CoreM<'_>,
-        formatter: Obj,
-        stx: Syntax,
-    ) -> FResult<Format> {
-        super::format(m, &formatter, stx)
-    }
-}
-
 mod format_paps {
     lean_obj::import! {
         /// `categoryFormatter cat`, as a `Formatter` closure.
@@ -1254,6 +1240,7 @@ mod format_paps {
 }
 
 /// `formatCategory cat stx`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.formatCategory", boxed)]
 pub fn format_category(
     m: &mut lean_types::monad::CoreM<'_>,
     cat: Name,
@@ -1267,15 +1254,6 @@ pub fn format_category(
 pub mod entries6 {
     use super::*;
 
-    /// `formatCategory`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.formatCategory", boxed)]
-    pub fn format_category(
-        m: &mut lean_types::monad::CoreM<'_>,
-        cat: Name,
-        stx: Syntax,
-    ) -> FResult<Format> {
-        super::format_category(m, cat, stx)
-    }
     /// `formatTerm`.
     #[lean_obj::lean_export("Lean.PrettyPrinter.formatTerm", boxed)]
     pub fn format_term(m: &mut lean_types::monad::CoreM<'_>, stx: Syntax) -> FResult<Format> {
@@ -1310,6 +1288,7 @@ pub fn fold(m: &mut FormatterM<'_>, f: Obj, x: Obj) -> FResult<Obj> {
 }
 
 /// `registerAlias aliasName v`: `Parser.registerAliasCore formatterAliasesRef aliasName v`.
+#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.registerAlias", io, boxed)]
 pub fn register_alias(
     alias_name: Name,
     v: lean_types::lean::parser::extension::AliasValue<Obj>,
@@ -1330,14 +1309,6 @@ pub mod entries7 {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.fold", boxed, types(ret = "()"))]
     pub fn fold(m: &mut FormatterM<'_>, f: Obj, x: Obj) -> FResult<Obj> {
         super::fold(m, f, x)
-    }
-    /// `Formatter.registerAlias`.
-    #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.registerAlias", io, boxed)]
-    pub fn register_alias(
-        alias_name: Name,
-        v: lean_types::lean::parser::extension::AliasValue<Obj>,
-    ) -> Result<(), lean_types::init::system::io_error::Error> {
-        super::register_alias(alias_name, v)
     }
 }
 
