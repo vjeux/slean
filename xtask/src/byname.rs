@@ -17,6 +17,7 @@
 //! The templates the APIs are called from in macros (lean-obj-macros' `export!`, slean-leanobj's
 //! `macro_rules!`) take their names from the invocations, enumerated as above.
 
+use rayon::prelude::*;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -319,23 +320,22 @@ fn joined_names(rel: &str, text: &str) -> Vec<usize> {
 /// spec 040 FR40: fails on a computed-name site that is not a reviewed one ([`DYNAMIC`]), and on a name's
 /// text made by joining its components ([`joined_names`]).
 pub fn check(root: &Path) -> Result<(), String> {
-    let mut joined = Vec::new();
-    for p in rust_files(root) {
+    let joined_in = |p: PathBuf| {
         let rel = p.strip_prefix(root).unwrap_or(&p).display().to_string();
         let product =
             rel.contains("/src/") && !rel.contains("slean-oracle") && !rel.contains("slean-fuzz");
-        if product && let Ok(text) = std::fs::read_to_string(&p) {
-            joined.extend(
-                joined_names(&rel, &text)
-                    .into_iter()
-                    .map(|n| format!("  {rel}:{n}\n")),
-            );
-        }
-    }
+        let text = product.then(|| std::fs::read_to_string(&p).ok()).flatten();
+        let places = joined_names(&rel, &text.unwrap_or_default());
+        let named = places.into_iter().map(|n| format!("  {rel}:{n}\n"));
+        named.collect::<String>()
+    };
+    let files = rust_files(root).into_par_iter();
+    let joined: Vec<String> = crate::util::deep(|| files.map(joined_in).collect());
+    let joined = joined.concat();
     if !joined.is_empty() {
         return Err(format!(
             "byname-check: strings joined with dots. If they are a name's components, compare the name, or ask `slean_base::names::text` for the text: `«LT.lt»` is not `LT.lt`. If they are not, review the place in xtask/src/byname.rs's JOINED (spec 040 FR40):\n{}",
-            joined.concat()
+            joined
         ));
     }
     let (_, dynamic, rec) = scan(root)?;
@@ -399,9 +399,8 @@ fn rust_files(root: &Path) -> Vec<PathBuf> {
 
 /// The sites of the tree at `root`.
 pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), String> {
-    let mut rows = Vec::new();
-    let mut dynamic = Vec::new();
-    for path in rust_files(root) {
+    let of_file = |path: PathBuf| -> Result<(Vec<Row>, Vec<Dynamic>), String> {
+        let (mut rows, mut dynamic) = (Vec::new(), Vec::new());
         let rel = path
             .strip_prefix(root)
             .unwrap_or(&path)
@@ -415,14 +414,20 @@ pub fn scan(root: &Path) -> Result<(Vec<Row>, Vec<Dynamic>, Vec<Recursion>), Str
         // spec 016: a crate's module-initializer table, the generated glue's module tables.
         if rel.ends_with(&format!("/{}", crate::module_init::FILE)) {
             scan_module_init(&krate, &rel, &text, &mut rows);
-            continue;
-        }
         // Proc-macro templates take their names from the macro inputs (the module tables read
         // above), and so do macro_rules! templates (`stringify!($x)`): both skipped.
-        if krate == "lean-obj-macros" {
-            continue;
+        } else if krate != "lean-obj-macros" {
+            scan_code(&krate, &rel, &text, &mut rows, &mut dynamic);
         }
-        scan_code(&krate, &rel, &text, &mut rows, &mut dynamic);
+        Ok((rows, dynamic))
+    };
+    let (mut rows, mut dynamic) = (Vec::new(), Vec::new());
+    let files = rust_files(root).into_par_iter();
+    let files: Vec<_> = crate::util::deep(|| files.map(of_file).collect());
+    for of in files {
+        let (r, d) = of?;
+        rows.extend(r);
+        dynamic.extend(d);
     }
     jit_imports(root, &mut rows);
     rows.sort();
@@ -733,28 +738,31 @@ fn scan_module_init(krate: &str, rel: &str, text: &str, rows: &mut Vec<Row>) {
     let Ok(entries) = crate::module_init::parse(text) else {
         return;
     };
+    let starts: Vec<usize> = std::iter::once(0)
+        .chain(text.match_indices('\n').map(|(i, _)| i + 1))
+        .collect();
+    // (the first line that has it: the table has 15,000 steps on 40,000 lines)
     let line_of = |needle: &str| {
-        text.lines()
-            .position(|l| l.contains(needle))
-            .map_or(0, |i| i + 1)
+        text.find(needle)
+            .map_or(0, |at| starts.partition_point(|s| *s <= at))
     };
-    let mut push = |needle: &str, api: &str, symbol: &str| {
-        rows.push(Row {
+    let constant = |item: &&String| {
+        let toks: Vec<&str> = item.split_whitespace().collect();
+        let (Some(&"constant"), Some(decl)) = (toks.first(), toks.get(2)) else {
+            return None;
+        };
+        Some(Row {
             krate: krate.to_string(),
-            loc: format!("{rel}:{}", line_of(needle)),
-            api: api.to_string(),
-            symbol: symbol.to_string(),
-        });
+            loc: format!("{rel}:{}", line_of(item)),
+            api: "constant step (eval_constant: the declaration's IR, interpreted)".to_string(),
+            symbol: decl.trim_matches('"').to_string(),
+        })
     };
-    for e in &entries {
-        for item in e.steps.iter().chain(&e.meta_steps) {
-            let toks: Vec<&str> = item.split_whitespace().collect();
-            if let (Some(&"constant"), Some(decl)) = (toks.first(), toks.get(2)) {
-                let api = "constant step (eval_constant: the declaration's IR, interpreted)";
-                push(item, api, decl.trim_matches('"'));
-            }
-        }
-    }
+    let steps = entries
+        .iter()
+        .flat_map(|e| e.steps.iter().chain(&e.meta_steps));
+    let steps: Vec<&String> = steps.collect();
+    rows.par_extend(steps.par_iter().filter_map(constant));
 }
 
 #[cfg(test)]
@@ -864,14 +872,25 @@ pub const KIND_MUTUAL: &str = "mutual: Rust recursion through the C symbol";
 /// the export! port blocks.
 fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)> {
     let mut out = std::collections::BTreeMap::new();
-    let Ok(rd) = crate::util::read_crate_dirs(&root) else {
+    let Ok(read) = crate::lean_export::all_scanned(root) else {
         return out;
     };
-    for e in rd.flatten() {
-        let krate = e.file_name().to_string_lossy().into_owned();
-        let Ok(text) = crate::lean_export::ports_text(&e.path()) else {
-            continue;
-        };
+    let ported = |(dir, of): (PathBuf, Result<crate::lean_export::CrateSource, String>)| {
+        let src = of
+            .ok()
+            .filter(|_| crate::lean_export::is_attributed(&dir))?;
+        let text = crate::lean_export::ports_text_of(&dir, &src).ok()?;
+        // spec 016: an attributed crate's port entries are its functions' attributes.
+        let exports: Vec<_> = src.exports().collect();
+        let entries = exports.par_iter().map(|f| {
+            let of = crate::lean_export::entry_symbols(f);
+            (of, f.rust.clone())
+        });
+        let entries: Vec<(Vec<String>, String)> = entries.collect();
+        let krate = dir.file_name().unwrap_or_default();
+        Some((krate.to_string_lossy().into_owned(), text, entries))
+    };
+    for (krate, text, entries) in read.into_iter().filter_map(ported) {
         for line in text.lines() {
             let l = line.trim();
             let entry = if let Some(rest) = l.strip_prefix("# ") {
@@ -896,14 +915,9 @@ fn providers(root: &Path) -> std::collections::BTreeMap<String, (String, String)
                     .or_insert_with(|| (krate.clone(), path.clone()));
             }
         }
-        // spec 016: an attributed crate's port entries are its functions' attributes.
-        if crate::lean_export::is_attributed(&e.path())
-            && let Ok(src) = crate::lean_export::scan(&e.path())
-        {
-            for f in src.exports() {
-                for s in crate::lean_export::entry_symbols(f) {
-                    out.insert(s, (krate.clone(), f.rust.clone()));
-                }
+        for (symbols, rust) in entries {
+            for s in symbols {
+                out.insert(s, (krate.clone(), rust.clone()));
             }
         }
     }
@@ -1046,49 +1060,46 @@ fn delegations(code: &str, body_at: usize, body: &str) -> Vec<(usize, String, St
 /// The finish tree's self-recursive delegations (spec 040).
 pub fn recursions(root: &Path) -> Vec<Recursion> {
     let provs = providers(root);
+    // The symbols of each port function: (krate, path) → those.
+    let mut symbols: std::collections::BTreeMap<&(String, String), BTreeSet<&String>> =
+        std::collections::BTreeMap::new();
+    for (symbol, port) in &provs {
+        symbols.entry(port).or_default().insert(symbol);
+    }
+    // Where each is, and each file once, its comments blanked.
+    let found: Vec<(&(String, String), &str, PathBuf)> = symbols
+        .par_iter()
+        .filter_map(|(&port, _)| {
+            let segs: Vec<&str> = port.1.split("::").collect();
+            let (name, modsegs) = segs.split_last()?;
+            let name = &port.1[port.1.len() - name.len()..];
+            Some((port, name, module_file(root, &port.0, modsegs)?))
+        })
+        .collect();
+    let files: BTreeSet<&PathBuf> = found.iter().map(|(_, _, file)| file).collect();
+    let read = |file: &PathBuf| std::fs::read_to_string(file).map(|t| blank_comments(&t));
+    let files: std::collections::BTreeMap<&PathBuf, String> = files
+        .into_par_iter()
+        .map(|file| (file, read(file).unwrap_or_default()))
+        .collect();
     // Each port function's delegations: (krate, path) → [(loc, via, symbol)].
-    let mut edges: std::collections::BTreeMap<(String, String), Vec<(String, String, String)>> =
-        std::collections::BTreeMap::new();
-    let mut bodies: std::collections::BTreeMap<(String, String), String> =
-        std::collections::BTreeMap::new();
-    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
-    let mut files: std::collections::BTreeMap<PathBuf, String> = std::collections::BTreeMap::new();
-    for (krate, path) in provs.values() {
-        if !seen.insert((krate.clone(), path.clone())) {
-            continue;
-        }
-        let segs: Vec<&str> = path.split("::").collect();
-        let Some((name, modsegs)) = segs.split_last() else {
-            continue;
-        };
-        let Some(file) = module_file(root, krate, modsegs) else {
-            continue;
-        };
-        let code = files
-            .entry(file.clone())
-            .or_insert_with(|| {
-                std::fs::read_to_string(&file)
-                    .map(|t| blank_comments(&t))
-                    .unwrap_or_default()
-            })
-            .clone();
-        let Some((at, body)) = fn_body(&code, name) else {
-            continue;
-        };
+    let of = |(port, name, file): &(&(String, String), &str, PathBuf)| {
+        let code = &files[file];
+        let (at, body) = fn_body(code, name)?;
         let rel = file
             .strip_prefix(root)
-            .unwrap_or(&file)
+            .unwrap_or(file)
             .to_string_lossy()
             .replace('\\', "/");
         let body_at = code[..at].len() + (body.as_ptr() as usize - code[at..].as_ptr() as usize);
-        let ds = delegations(&code, body_at, body);
-        let list: Vec<(String, String, String)> = ds
+        let list: Vec<(String, String, String)> = delegations(code, body_at, body)
             .into_iter()
-            .map(|(off, via, sym)| (format!("{rel}:{}", line_of(&code, off)), via, sym))
+            .map(|(off, via, sym)| (format!("{rel}:{}", line_of(code, off)), via, sym))
             .collect();
-        bodies.insert((krate.clone(), path.clone()), body.to_string());
-        edges.insert((krate.clone(), path.clone()), list);
-    }
+        Some(((*port).clone(), list))
+    };
+    let edges: std::collections::BTreeMap<(String, String), Vec<(String, String, String)>> =
+        found.par_iter().filter_map(of).collect();
     let mut out = Vec::new();
     for ((krate, path), list) in &edges {
         for (loc, via, sym) in list {
@@ -1107,20 +1118,13 @@ pub fn recursions(root: &Path) -> Vec<Recursion> {
                 });
                 continue;
             }
-            // The provider calls back: by a delegation to one of this port's symbols, or by
-            // naming this port's function.
-            let mine: BTreeSet<&String> = provs
-                .iter()
-                .filter(|(_, (k, p))| k == krate && p == path)
-                .map(|(s, _)| s)
-                .collect();
-            let back_deleg = edges
-                .get(&(pk.clone(), pp.clone()))
-                .and_then(|l| l.iter().find(|(_, _, s)| mine.contains(s)));
-            // (A direct call back by name is not looked for: function names repeat across modules.)
-            let back_direct = false;
-            let fname = "";
-            if let Some((bl, bv, bs)) = back_deleg {
+            // The provider calls back: by a delegation to one of this port's symbols. (A direct call back by name is not looked for:
+            // function names repeat across modules.)
+            let mine = &symbols[&(krate.clone(), path.clone())];
+            let back = edges.get(&(pk.clone(), pp.clone()));
+            if let Some((bl, bv, bs)) =
+                back.and_then(|l| l.iter().find(|(_, _, s)| mine.contains(s)))
+            {
                 out.push(Recursion {
                     krate: krate.clone(),
                     loc: loc.clone(),
@@ -1128,16 +1132,6 @@ pub fn recursions(root: &Path) -> Vec<Recursion> {
                     via: via.clone(),
                     symbol: sym.clone(),
                     back: format!("{pk}::{pp} calls back through {bv} ({bs}) at {bl}"),
-                    kind: KIND_MUTUAL,
-                });
-            } else if back_direct {
-                out.push(Recursion {
-                    krate: krate.clone(),
-                    loc: loc.clone(),
-                    port: path.clone(),
-                    via: via.clone(),
-                    symbol: sym.clone(),
-                    back: format!("{pk}::{pp} calls {fname} back directly"),
                     kind: KIND_MUTUAL,
                 });
             }
