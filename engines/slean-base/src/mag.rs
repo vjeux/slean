@@ -10,6 +10,7 @@ mod decimal;
 mod div;
 mod fft;
 mod gcd;
+mod halves;
 mod mul;
 mod pow_mod;
 mod sqrt;

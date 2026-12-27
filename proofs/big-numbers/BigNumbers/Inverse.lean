@@ -1128,7 +1128,7 @@ theorem divisions_right {ways : Ways} (hc : 2 ≤ ways.cuts) (rows : Nat → Nat
     (key : Nat → Nat → Nat → Nat) (pdepth depth fuel levels : Nat) (apart : Bool) {a b : List Nat} (ha : Limbs (2 ^ 64) a) (hb : Limbs (2 ^ 64) b)
     (nb : Normal b) (b0 : b ≠ []) (room : 2 * digits a b < 2 ^ 64) :
     let mul := product (.code same cost pick key) pdepth
-    let right := putRight (2 ^ 64) (fun a b m => wrappedF 64 320 (shapeF pick 224 13) mul (m + 1) m a (some b)) (lengthF cost) 8
+    let right := putRight (2 ^ 64) (fun a b m => wrappedF 64 96 (shapeF pick 224 13) mul (m + 1) m a (some b)) (lengthF cost) 8
     let inv := invert (2 ^ 64) newton (divideByAll (2 ^ 64) rows long newton right mul depth fuel levels) right mul fuel
     let f := fun u d => divideBy (2 ^ 64) rows long (byInverse (2 ^ 64) inv right mul) mul (inverse (2 ^ 64) d) depth u d
     let g := fun u d => quotientBy (2 ^ 64) ways.cuts alone (quotientByInverse (2 ^ 64) inv right mul) f u d (inverse (2 ^ 64) d)
@@ -1136,7 +1136,7 @@ theorem divisions_right {ways : Ways} (hc : 2 ≤ ways.cuts) (rows : Nat → Nat
     value (2 ^ 64) (divMag 64 byWays a b).1 = value (2 ^ 64) a / value (2 ^ 64) b
       ∧ value (2 ^ 64) (divMag 64 byWays a b).2 = value (2 ^ 64) a % value (2 ^ 64) b := by
   have hm := everyProduct_right hs cost pick key pdepth
-  have hr : PutsRight (2 ^ 64) (putRight (2 ^ 64) (fun a b m => wrappedF 64 320 (shapeF pick 224 13) (product (.code same cost pick key) pdepth) (m + 1) m a (some b))
+  have hr : PutsRight (2 ^ 64) (putRight (2 ^ 64) (fun a b m => wrappedF 64 96 (shapeF pick 224 13) (product (.code same cost pick key) pdepth) (m + 1) m a (some b))
       (lengthF cost) 8) :=
     put_right_puts_right (by decide) (wrappedF_wraps (shapeF_shapes (by decide) (by decide)) hm) (lengthF_room cost) (Nat.le_refl _)
   have hi := fun d (hd : Shifted (2 ^ 64) d) => invert_right (by decide) hn (divideByAll_right (by decide) rows hl hn hr hm depth fuel levels) hr hm fuel hd

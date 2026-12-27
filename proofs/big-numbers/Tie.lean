@@ -116,7 +116,7 @@ def rows (n k : Nat) : Bool := n < 48 || k < 12
 def longOnes : Nat → Nat → Bool := takesInverse 300 2000 3500 5000
 def aloneOnes : Nat → Nat → Bool := takesInverse 300 3000 5000 6000
 def putsRight : List Nat → List Nat → List Nat → List Nat × List Nat :=
-  putRight β (fun a b m => wrappedF 64 320 (shapeF (fun _ => 4) 224 13) product (m + 1) m a (some b)) (lengthF fun _ => 0) 8
+  putRight β (fun a b m => wrappedF 64 96 (shapeF (fun _ => 4) 224 13) product (m + 1) m a (some b)) (lengthF fun _ => 0) 8
 def inv : List Nat → List Nat := invert β 1800 (divideByAll β rows longOnes 1800 putsRight product 64 64 1) putsRight product 64
 def halves (u d : List Nat) : List Nat × List Nat := divideBy β rows longOnes (byInverse β inv putsRight product) product (inverse β d) 64 u d
 def finds (u d : List Nat) : List Nat × List Nat := quotientBy β 160 aloneOnes (quotientByInverse β inv putsRight product) halves u d (inverse β d)

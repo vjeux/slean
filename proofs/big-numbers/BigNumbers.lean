@@ -17,6 +17,7 @@ import BigNumbers.Transform
 import BigNumbers.Schonhage
 import BigNumbers.Whole
 import BigNumbers.Inverse
+import BigNumbers.Halves
 import BigNumbers.Gcd
 import BigNumbers.Lehmer
 import BigNumbers.Powers
@@ -44,6 +45,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `Toom`: Toom and Cook's products in three and in four pieces, and their squares.
 * `Fermat`, `Transform`, `Schonhage`: Schönhage and Strassen's transform, from the numbers modulo `β^n + 1` to the product.
 * `Whole`: every product, with all of these ways one in the other.
+* `Halves`: the lower half of a product, by rows and by Mulders' way.
 * `Inverse`: very long divisions, by the divisor's inverse; and with it every quotient and remainder that the code finds.
 * `ByOne`: quotients and remainders by one limb.
 * `ByTwo`: by two limbs, and which way is taken.
@@ -132,6 +134,8 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.byInverse_right
 #print axioms BigNumbers.quotientByInverse_right
 #print axioms BigNumbers.divisions_right
+#print axioms BigNumbers.byRows_right
+#print axioms BigNumbers.mulLow_right
 #print axioms BigNumbers.gcdMag_right
 #print axioms BigNumbers.quotient_below
 #print axioms BigNumbers.gcdByLimb_right
