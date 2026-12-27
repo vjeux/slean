@@ -36,11 +36,33 @@ pub enum DataValue {
     /// `ofSyntax`
     Syntax(SyntaxId),
     /// No value of Lean's, so that no file and no program can hold one: the whole map is an object of Lean's
-    /// that the term's reader keeps, by the number it has in the reader's table (spec 014 FR84, spec 027 FR20).
-    Kept(Keeper, u64),
+    /// that the term's reader keeps (spec 014 FR84, spec 027 FR20).
+    Kept(Kept),
 }
 
-/// Whose table a [`DataValue::Kept`] number is of.
+/// A metadata map that a term's reader keeps.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub struct Kept {
+    /// Whose table it's in.
+    pub by: Keeper,
+    /// The object's number there.
+    pub object: u64,
+    /// The number of the first object met that Lean's `==` takes for this one: it leaves out where a syntax
+    /// stands in the source. The kernel compares these, and gives back the object.
+    pub like: u64,
+}
+
+impl Kept {
+    /// The first one of those that are like this one.
+    pub fn first(self) -> Kept {
+        Kept {
+            object: self.like,
+            ..self
+        }
+    }
+}
+
+/// Whose table the numbers of a [`Kept`] are of.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Keeper {
     /// The kernel bridge's, which reads declarations.
@@ -161,7 +183,7 @@ fn data_value_hash(v: &DataValue, h: &impl ContentHashes) -> u64 {
         DataValue::Nat(n) => hash::hash1(4, nat_value_hash(*n, h)),
         DataValue::Int { neg, mag } => hash::hash2(5, u64::from(*neg), nat_value_hash(*mag, h)),
         DataValue::Syntax(s) => hash::hash1(6, h.syntax_hash(*s)),
-        DataValue::Kept(by, n) => hash::hash2(7, *by as u64, *n),
+        DataValue::Kept(Kept { by, object, like }) => hash::hash3(7, *by as u64, *object, *like),
     }
 }
 

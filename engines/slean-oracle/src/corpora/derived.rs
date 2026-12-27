@@ -13,6 +13,7 @@
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{CmdTask, Ctx, Item, OutputMode, Program, Step, Task, Tool};
+use crate::hash::KeyBuilder;
 use crate::rebuilds::{Form, RebuildTask};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -56,15 +57,19 @@ const EXECUTABLE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// The item that builds `file` (`stem.lean`) as an executable with each side's `lake build`, in a
 /// Lake package of its own under `packages`, and compares what the two executables print and
-/// their exit status.
+/// their exit status. The package's directory has a digest of the two files in its name: a run for another version of
+/// Lean can have another file of that name, and wrote it over this one's (IR, Dec 27: 4.37 built the older versions'
+/// `child_programs.lean`, which ends with an error there).
 fn executable_item(id: String, file: &Path, stem: &str, packages: &Path) -> Result<Item, String> {
-    let package = packages.join(stem);
     let source = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let mut lakefile =
         format!("name = \"adversarial\"\n\n[[lean_exe]]\nname = \"{stem}\"\nroot = \"{stem}\"\n");
     for also in said_first(&String::from_utf8_lossy(&source), "lean_exe") {
         lakefile += &format!("{also}\n");
     }
+    let mut key = KeyBuilder::new("executable-item");
+    key.str(&lakefile).str(&String::from_utf8_lossy(&source));
+    let package = packages.join(format!("{stem}-{}", &key.finish().hex()[..12]));
     let module = package.join(format!("{stem}.lean"));
     let manifest = package.join("lakefile.toml");
     std::fs::create_dir_all(&package).map_err(|e| format!("{}: {e}", package.display()))?;
@@ -374,6 +379,18 @@ mod tests {
         };
         let before = (written("loops.lean"), written("lakefile.toml"));
         executable_item(id, &file, "loops", &tmp.join("packages")).unwrap();
+        assert_eq!(before, (written("loops.lean"), written("lakefile.toml")));
+        // Another version's file of that name is in a package of its own.
+        let other = tmp.join("other").join("loops.lean");
+        std::fs::create_dir_all(tmp.join("other")).unwrap();
+        std::fs::write(&other, "def main : IO Unit := throw (.userError \"x\")\n").unwrap();
+        let theirs =
+            executable_item("other".into(), &other, "loops", &tmp.join("packages")).unwrap();
+        let Task::Cmd(theirs) = &theirs.task else {
+            panic!("not a command item");
+        };
+        let there = std::fs::read(theirs.dir.join("loops.lean")).unwrap();
+        assert_eq!(there, std::fs::read(&other).unwrap());
         assert_eq!(before, (written("loops.lean"), written("lakefile.toml")));
         let _ = std::fs::remove_dir_all(&tmp);
     }

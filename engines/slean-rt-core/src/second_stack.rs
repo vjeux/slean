@@ -365,8 +365,7 @@ mod switching {
         let code = code::<_, R>(&f);
         let mut data: (_, Out<R>) = (Some(f), None);
         // As deep as on one stack: what is left of this one, which may be a second one itself, is what the other has.
-        let low = slean_base::stack::low().min(here);
-        let before = slean_base::stack::moved(stack.top - (here - low));
+        let before = slean_base::stack::moved(here, stack.top);
         crate::stack_overflow::set_noted_stack(crate::stack_overflow::Stack {
             low: stack.low,
             said: true,

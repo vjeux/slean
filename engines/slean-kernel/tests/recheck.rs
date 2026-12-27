@@ -20,6 +20,15 @@ fn exports() -> Vec<PathBuf> {
             let p = e.path();
             if p.extension().is_some_and(|x| x == "ndjson") {
                 out.push(p);
+            } else if p
+                .to_string_lossy()
+                .ends_with("led-to-again-refused.ndjson.zst")
+            {
+                // (a wrong theorem that takes some hundred thousand steps to refuse)
+                let text = zstd::decode_all(std::fs::File::open(&p).expect("the export"));
+                let at = Path::new(env!("CARGO_TARGET_TMPDIR")).join("led-to-again-refused.ndjson");
+                std::fs::write(&at, text.expect("decompress the export")).expect("write it");
+                out.push(at);
             }
         }
     }

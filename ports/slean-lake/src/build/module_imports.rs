@@ -519,7 +519,7 @@ pub fn fetch_import_libs(
         ctx,
     };
     match crate::build::in_memory::import_libs(None, mods, false, false, &cx, log) {
-        Ok((job, log)) => eresult(0, job, log),
+        Ok((libs, log)) => eresult(0, libs.imports, log),
         Err(r) => r,
     }
 }
@@ -1281,7 +1281,7 @@ pub fn module_rec_fetch_pre_setup(
             };
             let pre_imps = LArray::<Obj>::cast_ref(&pre_imps);
             let r = crate::build::in_memory::import_libs(Some(&m), pre_imps, sp, spi, &cx, log);
-            let (imp_libs_job, mut log) = r?;
+            let (libs, mut log) = r?;
             let (ext_job, l) = loaded_extern_libs(&lib, spi, &cx, log)?;
             log = l;
             let dk = DATA_KIND_DYNLIB_M.get().clone();
@@ -1304,20 +1304,15 @@ pub fn module_rec_fetch_pre_setup(
                 "module dynlibs",
                 log,
             )?;
-            let (plug_job, log) = fetch_in(
-                crate::config::module::module_plugins(m.clone()).into_obj(),
-                "module plugins",
-                log,
-            )?;
             let job = pre_setup_chain(
                 m.clone(),
                 extra_job,
                 input_job,
                 info_job,
-                imp_libs_job,
+                libs.imports,
                 ext_job,
                 dyn_job,
-                plug_job,
+                libs.plugins,
                 &fetch,
                 pkg,
                 stack,
@@ -5082,7 +5077,7 @@ pub fn setup_edited_module(
             store,
             ctx,
         };
-        let (imp_job, mut log) = crate::build::in_memory::import_libs(
+        let (libs, mut log) = crate::build::in_memory::import_libs(
             Some(&m),
             LArray::<Obj>::cast_ref(&pre),
             md::module_should_precompile(&m),
@@ -5112,19 +5107,14 @@ pub fn setup_edited_module(
             "module dynlibs",
             log,
         )?;
-        let (plug_job, log) = fetch_in(
-            md::module_plugins(m.clone()).into_obj(),
-            "module plugins",
-            log,
-        )?;
         let sh = lean_obj::Shared::new;
         let jobs = std::sync::Arc::new(vec![
             sh(extra),
             sh(info_job),
-            sh(imp_job),
+            sh(libs.imports),
             sh(ext_job),
             sh(dyn_job),
-            sh(plug_job),
+            sh(libs.plugins),
         ]);
         let (ms, hs, is) = (
             sh(m.clone()),
@@ -5236,15 +5226,16 @@ pub fn setup_external_module(
             log,
         )?;
         let (pre, log) = parts(crate::build::job_monad::job_await(pj, log))?;
-        let (imp_job, mut log) = parts(fetch_import_libs(
-            LArray::<Obj>::cast_ref(&pre),
-            fetch.clone(),
+        let cx = crate::build::in_memory::Cx {
+            fetch: fetch.clone(),
             pkg,
             stack,
             store,
             ctx,
-            log,
-        ))?;
+        };
+        let pre = LArray::<Obj>::cast_ref(&pre);
+        let (libs, mut log) =
+            crate::build::in_memory::import_libs(None, pre, false, false, &cx, log)?;
         let mut ext = Vec::new();
         if crate::config::package::precompile_modules(&root) {
             for el in crate::config::config_target::extern_libs(root.clone()).iter() {
@@ -5273,15 +5264,14 @@ pub fn setup_external_module(
             ))
         };
         let (dyn_job, log) = fetch_in(crate::config::package::dynlibs(&root).into_obj(), log)?;
-        let (plug_job, log) = fetch_in(crate::config::package::plugins(&root).into_obj(), log)?;
         let sh = lean_obj::Shared::new;
         // The original binds the extern libraries last.
         let jobs = std::sync::Arc::new(vec![
             sh(extra),
             sh(info_job),
-            sh(imp_job),
+            sh(libs.imports),
             sh(dyn_job),
-            sh(plug_job),
+            sh(libs.plugins),
             sh(ext_job),
         ]);
         let (hs, is, os) = (

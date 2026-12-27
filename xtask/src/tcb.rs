@@ -876,7 +876,8 @@ pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
                 counts[0], counts[1]
             ));
         }
-        // spec 014 FR81, FR109: each declaration again, alone and with everything kept that Lean's kernel keeps.
+        // spec 014 FR81, FR109: each declaration again, alone and with everything kept that Lean's kernel keeps: the same answer, and at most a quarter
+        // more steps.
         if library != "Mathlib" {
             let n = accepted(
                 Command::new(&kcheck)

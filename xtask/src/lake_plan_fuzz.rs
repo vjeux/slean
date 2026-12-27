@@ -16,6 +16,7 @@
 
 use crate::lake_plan_check::{Ctx, Run, lake, normalized, settle};
 use slean_base::random::Random;
+use slean_oracle::asked::Cases;
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 
@@ -332,8 +333,15 @@ fn compare(what: &str, ctx: &Ctx, s: &Run, t: &Run) -> Option<String> {
     None
 }
 
-/// The fuzz run: `steps` changes of the seed `seed`'s sequence, in a workspace under `scratch`.
-pub fn fuzz(slean: &Path, stock: &Path, steps: usize, seed: u64, scratch: &Path) -> Vec<String> {
+/// The fuzz run: `steps` changes of the seed `seed`'s sequence, in a workspace under `scratch`. What's wrong, a line each that begins with its
+/// step, and what was asked (spec 004 FR93).
+pub fn fuzz(
+    slean: &Path,
+    stock: &Path,
+    steps: usize,
+    seed: u64,
+    scratch: &Path,
+) -> (Vec<String>, Cases) {
     let ctx = Ctx {
         slean_lake: slean.join("bin").join("lake"),
         stock_lake: stock.join("bin").join("lake"),
@@ -343,6 +351,7 @@ pub fn fuzz(slean: &Path, stock: &Path, steps: usize, seed: u64, scratch: &Path)
         log: scratch.join("plan.log"),
     };
     let mut fails = Vec::new();
+    let mut key = slean_oracle::hash::KeyBuilder::new("lake-plan-check");
     let mut rng = Random::new(seed);
     let mut model = Model {
         mods: Vec::new(),
@@ -356,7 +365,10 @@ pub fn fuzz(slean: &Path, stock: &Path, steps: usize, seed: u64, scratch: &Path)
     }
     for dir in [&ctx.s, &ctx.t] {
         if let Err(e) = model.write(dir) {
-            return vec![format!("writing the workspace: {e}")];
+            return (
+                vec![format!("writing the workspace: {e}")],
+                Cases::default(),
+            );
         }
     }
     let first = (lake(&ctx, true, &[]), lake(&ctx, false, &[]));
@@ -366,6 +378,7 @@ pub fn fuzz(slean: &Path, stock: &Path, steps: usize, seed: u64, scratch: &Path)
     settle();
     for step in 0..steps {
         let c = change(&mut model, &mut rng);
+        key.str(&c.name);
         for dir in [&ctx.s, &ctx.t] {
             let r = model.write(dir).and_then(|()| {
                 if let Some(k) = c.touch {
@@ -419,7 +432,15 @@ pub fn fuzz(slean: &Path, stock: &Path, steps: usize, seed: u64, scratch: &Path)
         }
         settle();
     }
-    fails
+    let mut said = Cases::new(key.finish());
+    let step = |fail: &String| {
+        fail.split([' ', ',', ':'])
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    said.wrong.extend(fails.iter().map(step));
+    (fails, said)
 }
 
 /// Deletes the build outputs of the module `Fz.M<k>` in the copy `dir` (whatever their

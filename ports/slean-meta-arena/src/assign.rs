@@ -170,6 +170,7 @@ struct CheckCtx {
     has_ctx_locals: bool,
     /// The term that's checked, for a trace.
     rhs: ExprId,
+    /// By the terms' keys ([`crate::structural_key_of`]).
     cache: FxHashMap<ExprId, ExprId>,
 }
 
@@ -339,7 +340,8 @@ fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) ->
     if !chk.st.expr(e).has_expr_mvar() && !chk.st.expr(e).has_fvar() {
         return Ok(Ok(e));
     }
-    if let Some(&r) = cc.cache.get(&e) {
+    let key = crate::structural_key_of(chk, e);
+    if let Some(&r) = cc.cache.get(&key) {
         return Ok(Ok(r));
     }
     macro_rules! go {
@@ -400,7 +402,7 @@ fn check<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId) ->
         },
         _ => e,
     };
-    cc.cache.insert(e, r);
+    cc.cache.insert(key, r);
     Ok(Ok(r))
 }
 

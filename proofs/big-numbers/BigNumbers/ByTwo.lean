@@ -1,4 +1,5 @@
 import BigNumbers.ByOne
+import BigNumbers.Bits
 
 /-!
 # Division by two limbs
@@ -12,9 +13,9 @@ Computers 60, 2011, Algorithms 5 and 6), by which every limb of a longer divisio
 | `reciprocal3by2` | `engines/slean-base/src/mag/div.rs` `reciprocal_3by2` | `e5e8ea40` |
 | `div3by2` | `engines/slean-base/src/mag/div.rs` `div_3by2` | `1d7c7254` |
 | `twoLoop`, `byTwo` | `engines/slean-base/src/mag/div.rs` `by_two` | `2b1bcf69` |
-| `divMag` | `engines/slean-base/src/mag/div.rs` `div_mag_into` | `51fa8617` |
-| `divMag` | `engines/slean-base/src/mag/div.rs` `rem_mag_into` | `f693963b` |
-| `divMag` | `engines/slean-base/src/mag/div.rs` `divrem_mag_into` | `bc4886ba` |
+| `divMag` | `engines/slean-base/src/mag/div.rs` `div_mag_into` | `00b088d3` |
+| `divMag` | `engines/slean-base/src/mag/div.rs` `rem_mag_into` | `e14cff50` |
+| `divMag` | `engines/slean-base/src/mag/div.rs` `divrem_mag_into` | `459986f8` |
 | `divMag` | `engines/slean-base/src/mag/div.rs` `divrem_mag` | `dd3912fc` |
 -/
 
@@ -552,9 +553,9 @@ theorem byTwo_right {w : Nat} {a : List Nat} {k d1 d0 : Nat} (ha : Limbs (2 ^ w)
 
 /-! ## By any number of limbs -/
 
-/-- `div_mag_into`, `rem_mag_into` and `divrem_mag_into`, which give the quotient alone, the remainder alone and both: a number whose quotient has no limbs
+/-- `div_mag_into`, `rem_mag_into` and `divrem_mag_into` past their first question ([`divMag`]): a number whose quotient has no limbs
 is what's left; the others are divided by one limb (two of the quotient's at a time from eight on), by two, or by more, as `long` does. -/
-def divMag (w : Nat) (long : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × List Nat :=
+def divLimbs (w : Nat) (long : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × List Nat :=
   let k := digits a b
   if k = 0 then ([], a) else
   match b with
@@ -562,13 +563,12 @@ def divMag (w : Nat) (long : List Nat → List Nat → List Nat × List Nat) (a 
   | [d0, d1] => let r := byTwo w a k d1 d0; (norm r.1, norm [r.2 % 2 ^ w, r.2 / 2 ^ w])
   | _ => let r := long a b; (norm r.1, norm r.2)
 
-/-- **The quotient and the remainder are Lean's,** for any numbers, where `long` is right for divisors of three limbs or more. -/
-theorem divMag_right {w : Nat} {long : List Nat → List Nat → List Nat × List Nat} {a b : List Nat} (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b)
+theorem divLimbs_right {w : Nat} {long : List Nat → List Nat → List Nat × List Nat} {a b : List Nat} (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b)
     (nb : Normal b) (b0 : b ≠ [])
     (hl : 2 < b.length → 0 < digits a b → value (2 ^ w) (long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (long a b).2 = value (2 ^ w) a % value (2 ^ w) b) :
-    value (2 ^ w) (divMag w long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (divMag w long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
+    value (2 ^ w) (divLimbs w long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (divLimbs w long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
   obtain ⟨room, hk⟩ := digits_right ha hb nb b0
-  simp only [divMag]
+  simp only [divLimbs]
   generalize digits a b = k at *
   split
   · rename_i h
@@ -607,12 +607,43 @@ theorem divMag_right {w : Nat} {long : List Nat → List Nat → List Nat × Lis
       | [d0, d1], _, _, h2 => exact absurd rfl (h2 d0 d1)
       | _ :: _ :: _ :: _, _, _, _ => simp
 
+/-- `div_mag_into`, `rem_mag_into` and `divrem_mag_into`, which give the quotient alone, the remainder alone and both: by a power of two a shift and the
+bits below it. -/
+def divMag (w : Nat) (long : List Nat → List Nat → List Nat × List Nat) (a b : List Nat) : List Nat × List Nat :=
+  match log2Exact w b with
+  | some k => (shrMag w a k, lowMag w a k)
+  | none => divLimbs w long a b
+
+/-- **The quotient and the remainder are Lean's,** for any numbers, where `long` is right for divisors of three limbs or more. -/
+theorem divMag_right {w : Nat} {long : List Nat → List Nat → List Nat × List Nat} {a b : List Nat} (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b)
+    (nb : Normal b) (b0 : b ≠ [])
+    (hl : 2 < b.length → 0 < digits a b → value (2 ^ w) (long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (long a b).2 = value (2 ^ w) a % value (2 ^ w) b) :
+    value (2 ^ w) (divMag w long a b).1 = value (2 ^ w) a / value (2 ^ w) b ∧ value (2 ^ w) (divMag w long a b).2 = value (2 ^ w) a % value (2 ^ w) b := by
+  have hw : 0 < w := by
+    rcases Nat.eq_zero_or_pos w with rfl | h
+    · -- (a limb below 1 is 0, and the highest one isn't)
+      obtain ⟨low, top, rfl⟩ := (List.eq_nil_or_concat b).resolve_left b0
+      rw [List.concat_eq_append] at hb nb
+      have := (Limbs.cons.1 (Limbs.append.1 hb).2).1
+      have z : top = 0 := by simpa using this
+      subst z
+      exact absurd (by simp) nb
+    · exact h
+  rw [divMag]
+  split
+  · rename_i k h
+    exact ⟨shr_div hw ha h, by rw [(lowMag_right hw ha k).1, log2Exact_right h]⟩
+  · exact divLimbs_right ha hb nb b0 hl
+
 /-- And without zeros above them, where the number has none. -/
 theorem divMag_normal {w : Nat} (long : List Nat → List Nat → List Nat × List Nat) {a : List Nat} (b : List Nat) (na : Normal a) :
     Normal (divMag w long a b).1 ∧ Normal (divMag w long a b).2 := by
-  simp only [divMag]
+  rw [divMag]
   split
-  · exact ⟨by simp [Normal], na⟩
-  · split <;> exact ⟨norm_normal _, norm_normal _⟩
+  · exact ⟨norm_normal _, norm_normal _⟩
+  · simp only [divLimbs]
+    split
+    · exact ⟨by simp [Normal], na⟩
+    · split <;> exact ⟨norm_normal _, norm_normal _⟩
 
 end BigNumbers

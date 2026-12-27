@@ -3,8 +3,9 @@
 //!
 //! - FR34: the gate workflow (`release-gate.yml`) passed on the release's Linux archive, at the
 //!   release's commit: Lean's tests with no unexplained failure, the adversarial soundness corpus
-//!   against stock Lean, stock Lean's `leanchecker` on the archive's library, and a `lake build` in
-//!   which some modules end in the middle ([`crate::errors_alone`]). `release gate` runs each check and writes its verdict; `--merge` joins the
+//!   against stock Lean, stock Lean's `leanchecker` on the archive's library, a `lake build` in
+//!   which some modules end in the middle ([`crate::errors_alone`]), and what the training left as slow as it was, or made slower
+//!   (`xtask op-bench --untrained`). `release gate` runs each check and writes its verdict; `--merge` joins the
 //!   gate jobs' verdicts into the one `release publish --finalize` reads.
 //! - FR35: every soundness fix on main is on the release's commit, or marked inapplicable there.
 //! - FR36: the release notes claim only issues the release's commit fixes.
@@ -23,15 +24,17 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
-pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,errors-alone,own-files,lean-tests]
-               [--shard I/N] [--stock DIR] [--out DIR]
+pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,errors-alone,own-files,training,lean-tests]
+               [--shard I/N] [--stock DIR] [--untrained DIR] [--out DIR]
   release gate --merge DIR --tag TAG --commit SHA [--out DIR]
       spec 035 FR34: the release gate's checks, each verdict written as OUT/<name>.json (OUT:
       target/slean-gate). ARCHIVE (a Linux release archive) is unpacked and checked: stock Lean's leanchecker accepts every module
       of its core.slean written as .olean files (stock-leanchecker), the adversarial soundness
       corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), a module that ends in
       the middle fails alone (errors-alone: `cargo xtask errors-alone`), no file that slean leaves holds
-      addresses (own-files: `cargo xtask own-files-check`), and Lean's tests
+      addresses (own-files: `cargo xtask own-files-check`), nothing that the training didn't run is slower than in a build without one
+      (training: `cargo xtask op-bench --untrained`, beside --untrained DIR, by default target/slean-ordinary, which is built where it
+      isn't there), and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
       --strict`, --shard I/N for one part). --stock DIR names stock Lean of the
       archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
@@ -42,11 +45,12 @@ pub const USAGE: &str = "  release gate ARCHIVE [--checks stock-leanchecker,soun
 
 /// spec 035 FR34: the checks of an archive (`release gate ARCHIVE`), in the order they run: a release's verdict must hold
 /// every one, passed.
-pub const CHECKS: [&str; 5] = [
+pub const CHECKS: [&str; 6] = [
     "stock-leanchecker",
     "soundness-corpus",
     "errors-alone",
     "own-files",
+    "training",
     "lean-tests",
 ];
 
@@ -795,6 +799,26 @@ fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
     slean_test_env::is_stock_of(&dir, lean).map(|()| dir)
 }
 
+/// spec 004 FR21: a toolchain of this commit into which no training went: `--untrained DIR`, or the ordinary one that a release's
+/// machine has built for its library, or one that's built now.
+fn untrained(root: &Path, args: &Args) -> Result<PathBuf, String> {
+    if let Some(dir) = args.value("untrained") {
+        return std::path::absolute(dir).map_err(|e| format!("{dir}: {e}"));
+    }
+    let ordinary = root.join(crate::every_platform::ORDINARY);
+    if crate::every_platform::is_ordinary(&ordinary, &util::source_key(root)?) {
+        return Ok(ordinary);
+    }
+    let mut slean = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+    run_check({
+        slean
+            .args(["slean", "--core-of-any-compiler"])
+            .current_dir(root);
+        slean
+    })?;
+    Ok(root.join("target/slean-toolchain"))
+}
+
 /// spec 035 FR34: stock Lean's `leanchecker` on the toolchain `tc`'s core: every module of its
 /// `lib/lean/core.slean` written as Lean's `.olean` files (each part) into a directory that is the
 /// checker's own toolchain, beside stock Lean's shared libraries and `leanchecker` binary, so the
@@ -1051,6 +1075,16 @@ pub fn gate(args: &Args) -> Result<(), String> {
                     .current_dir(&root);
                 run_check(cmd).map(|_| "no other file than the known ones holds addresses".into())
             }),
+            "training" => timed(c, || {
+                let mut cmd = Command::new(&xtask);
+                cmd.args(["op-bench", "--rounds", "3", "--untrained"])
+                    .arg(untrained(&root, args)?)
+                    .arg("--toolchain")
+                    .arg(&dest)
+                    .env("LEAN_SYSROOT", &stock)
+                    .current_dir(&root);
+                run_check(cmd).map(|_| "no operation is slower than without a training".into())
+            }),
             _ => {
                 let name = match shard {
                     Some(s) => format!("lean-tests {s}"),
@@ -1281,6 +1315,7 @@ mod tests {
                 check("soundness-corpus", true),
                 check("errors-alone", true),
                 check("own-files", true),
+                check("training", true),
             ]),
             part(vec![check("lean-tests 1/2", true)]),
             part(vec![check("lean-tests 2/2", true)]),

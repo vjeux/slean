@@ -1,5 +1,6 @@
 //! Port of `Lean.Server.FileWorker` (`src/Lean/Server/FileWorker.lean`) and its submodules.
 
+pub mod early;
 pub mod example_hover;
 pub mod fast_report;
 pub mod inlay_hints;
@@ -375,11 +376,8 @@ pub fn handle_did_change(
         let old_meta = old_doc.to_editable_document_core().meta().clone();
         let new_text =
             crate::server::server::utils::fold_document_changes(&changes, old_meta.text().clone());
-        update_document(
-            old_meta.with_version(new_version).with_text(new_text),
-            ctx,
-            st,
-        )?;
+        // (spec 043 FR12: whoever makes an answer hears of the edit before it interrupts a command. In Lean's server the requests do behind that.)
+        fast_report::next_version();
         for req in s.pending_requests().foldl(Vec::new(), |mut v, _, r| {
             v.push(r.clone());
             v
@@ -388,6 +386,11 @@ pub fn handle_did_change(
                 req.cancel_tk(),
             );
         }
+        update_document(
+            old_meta.with_version(new_version).with_text(new_text),
+            ctx,
+            st,
+        )?;
     }
     Ok(Obj::boxed(0))
 }
@@ -880,6 +883,7 @@ pub fn emit_request_response(
     cancel_tk: lean_types::lean::server::request_cancellation::RequestCancellationToken,
     id: RequestID,
     method: LString,
+    question: early::Question,
     ctx: &WorkerContext,
     _st: &StRef<Obj, WorkerState>,
 ) -> Result<ServerTask<Except<IoError, Obj>>, IoError> {
@@ -915,27 +919,32 @@ pub fn emit_request_response(
                     SerializedLspResponse,
                 >::from_obj(args.into_iter().next().unwrap());
                 let (ctx, id, method) = (ctx_s.get(), id.get(), method.get());
-                let out = match r.view() {
-                    ExceptView::Ok { a0: resp } => {
-                        if crate::server::server::request_cancellation::request_cancellation_token_was_cancelled_by_cancel_request(
-                            cancel_tk.get(),
-                        ) {
-                            let e = crate::lean_globals::lean::server::requests::REQUEST_CANCELLED.get().clone();
-                            emit_request_response_emit_response(method.clone(), ctx.clone(), error_msg(&e, id.clone()), false)
-                        } else {
-                            emit_request_response_emit_response(
-                                method.clone(),
-                                ctx.clone(),
-                                output_message_of_lsp_response(id.clone(), resp.clone()),
-                                resp.is_complete(),
-                            )
-                        }
+                let cancelled = crate::server::server::request_cancellation::request_cancellation_token_was_cancelled_by_cancel_request(
+                    cancel_tk.get(),
+                );
+                let (m, is_complete) = match r.view() {
+                    ExceptView::Ok { .. } if cancelled => {
+                        let e =
+                            crate::lean_globals::lean::server::requests::REQUEST_CANCELLED.get();
+                        (error_msg(e, id.clone()), false)
                     }
-                    ExceptView::Error { a0: e } => {
-                        emit_request_response_emit_response(method.clone(), ctx.clone(), error_msg(e, id.clone()), false)
+                    _ if !cancelled && question.is_cut_off() => {
+                        let e = crate::server::server::requests::request_error_file_changed();
+                        (error_msg(&e, id.clone()), false)
                     }
+                    ExceptView::Ok { a0: resp } => (
+                        output_message_of_lsp_response(id.clone(), resp.clone()),
+                        resp.is_complete(),
+                    ),
+                    ExceptView::Error { a0: e } => (error_msg(e, id.clone()), false),
                     _ => unreachable!(),
                 };
+                let out = emit_request_response_emit_response(
+                    method.clone(),
+                    ctx.clone(),
+                    m,
+                    is_complete,
+                );
                 lean_obj::closure::est_out(out.map_err(Value::into_obj))
             });
             Ok(ServerTask::from_obj(
@@ -1194,10 +1203,16 @@ fn report_handle_node(
                 diags
             }
         };
-        crate::server::server::file_worker::utils::editable_document_core_append_diagnostics(
-            doc.clone(),
-            Value::from_obj(diags.into_obj()),
-        );
+        match st.fast.as_mut().and_then(|f| f.own.as_mut()) {
+            // (the document has the messages that the client was told until the full run ends)
+            Some(own) => own.extend(diags.iter().cloned()),
+            None => {
+                crate::server::server::file_worker::utils::editable_document_core_append_diagnostics(
+                    doc.clone(),
+                    Value::from_obj(diags.into_obj()),
+                )
+            }
+        }
         if st.has_blocked && !st.quiet() {
             publish_diagnostics(ctx.clone(), doc.clone());
         }
@@ -1968,6 +1983,8 @@ pub fn handle_request(
     if handle_stateful_pre_request_special_cases(id.clone(), &method, params.clone(), ctx, st)? {
         return Ok(Obj::boxed(0));
     }
+    let text = s.doc().to_editable_document_core().meta().text().clone();
+    let question = early::Question::new(fast_report::version(), &text, method.as_str(), &params);
     let cancel_tk = crate::server::server::request_cancellation::request_cancellation_token_new();
     let rc = RequestContext::mk(
         s.rpc_sessions().clone(),
@@ -1997,6 +2014,7 @@ pub fn handle_request(
         cancel_tk.clone(),
         id.clone(),
         method,
+        question,
         ctx,
         st,
     )?;

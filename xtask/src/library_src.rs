@@ -406,6 +406,7 @@ fn archives_for_others(toolchain: &Path, out: &Path) -> Result<(), String> {
             std::fs::hard_link(file, &to).map_err(|e| io(&to, e))?;
         }
         let target = [
+            FOR_PROGRAMS,
             (
                 slean_base::env::SLEAN_INTERNAL_OBJECTS_FOR.name,
                 objects_target(platform),
@@ -413,6 +414,7 @@ fn archives_for_others(toolchain: &Path, out: &Path) -> Result<(), String> {
             ("LEAN_AR", "llvm-ar"),
         ];
         lake(toolchain, &dir, ARCHIVES, "static.log", &target)?;
+        asks_the_runtime(&dir.join("build/lib/lean"))?;
         let to = archives_for(toolchain, platform);
         std::fs::create_dir_all(&to).map_err(|e| io(&to, e))?;
         for name in STATIC_ARCHIVES {
@@ -643,6 +645,32 @@ fn start_over_unless(out: &Path, key: &str) {
 /// What the static archives of `Init` and `Std`, which users' programs link (leanc's static flags), are built by.
 const ARCHIVES: &[&str] = &["build", "Init:static", "Std:static"];
 
+/// spec 015 FR120: what says that the objects of a `lake` are for these archives.
+const FOR_PROGRAMS: (&str, &str) = (
+    slean_base::env::SLEAN_INTERNAL_LIBRARY_FOR_PROGRAMS.name,
+    "1",
+);
+
+/// spec 015 FR120: whether the archives in `lib` ask the runtime for each function that it computes. (A program says the same without, and takes
+/// longer.)
+fn asks_the_runtime(lib: &Path) -> Result<(), String> {
+    let init = lib.join(STATIC_ARCHIVES[0]);
+    let asked = crate::symbols::Library::read(&init)?.undefined();
+    let all = slean_ir::jit::runtime_computes::COMPUTED.iter();
+    let not: Vec<&str> = all
+        .map(|c| c.symbol)
+        .filter(|s| !asked.contains(*s))
+        .collect();
+    match not.is_empty() {
+        true => Ok(()),
+        false => Err(format!(
+            "spec 015 FR120: {} doesn't call {}",
+            init.display(),
+            not.join(", ")
+        )),
+    }
+}
+
 /// One run of `toolchain`'s `lake` in `out` with the library build's environment and `more`, its output in `out/<log>`.
 fn lake(
     toolchain: &Path,
@@ -733,7 +761,8 @@ pub(crate) fn build_and_install(
     )
     .map_err(|e| io(&out.join("lakefile.toml"), e))?;
     lake(toolchain, out, &["build"], "build.log", &[])?;
-    lake(toolchain, out, ARCHIVES, "static.log", &[])?;
+    lake(toolchain, out, ARCHIVES, "static.log", &[FOR_PROGRAMS])?;
+    asks_the_runtime(&build.join("lib/lean"))?;
     std::fs::write(&key_file, &key).map_err(|e| io(&key_file, e))?;
     let built = build.join("lib/lean");
     let lib = toolchain.join("lib/lean");

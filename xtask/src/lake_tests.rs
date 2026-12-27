@@ -188,10 +188,6 @@ fn crashed(text: &str) -> bool {
         || text.lines().filter_map(code).any(|other| other)
 }
 
-/// The resident memory the build of all of them may take, in KiB: 128 GiB (the oracle's own limit, 16
-/// GiB, is one `lean`'s).
-const BUILD_RSS_KB: u64 = 128 << 20;
-
 /// What a build said of a module.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Said {
@@ -396,7 +392,7 @@ fn build(lake: Spec, scratch: &Path, log: &Path, limit: Duration) -> Result<(), 
         .env("CI", "1")
         .env("XDG_CACHE_HOME", &cache)
         .timeout(limit);
-    lake.max_rss_kb = BUILD_RSS_KB;
+    lake.max_rss_kb = crate::mathlib_edits::BUILD_RSS_KB;
     match process::run(&lake, log)?.exit {
         Exit::Code(0 | 1) => Ok(()),
         other => Err(format!(

@@ -4,25 +4,18 @@
 use slean_base::json::Tree;
 use std::path::{Path, PathBuf};
 
-/// Options that change the process rather than one run: such a request is declined.
+/// Options that change the process rather than one run: such a request is declined. (A limit on the memory, `-M`, an exit on panic, `-e`, and
+/// larger stacks than there are, `-s`, do so too. In whatever way `lean` was told, it leaves a process that it shares once it has read that:
+/// spec 044 FR48.)
 pub const PROCESS_WIDE: &[&str] = &[
     "--plugin",
     "--load-dynlib",
-    "--tstack",
-    "-s",
     "--server",
     "--worker",
     "-W",
     "-S",
     "--run",
     "--stdin",
-    // spec 044 FR12: the shell's exit on panic (`-e`, `--exitOnPanic`) is the process's, which a
-    // panic of any session would then end
-    "-e",
-    "--exitOnPanic",
-    // spec 014 FR31: the memory of the process, whatever else it runs
-    "--memory",
-    "-Dmax_memory",
 ];
 
 /// Why the command line `argv` (run in `cwd`) cannot run here, if it cannot: an option that
@@ -31,14 +24,11 @@ pub const PROCESS_WIDE: &[&str] = &[
 /// stay in the worker for its later runs (a plugin's linter forbade options in other packages'
 /// modules), or that cannot be read (the `lean` the build then runs says why).
 pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
-    if let Some(a) = argv.iter().find(|a| {
-        // `-M 4096`, `-M4096`, `-D max_memory=4096`
-        a.starts_with("-M")
-            || a.starts_with("max_memory=")
-            || PROCESS_WIDE
-                .iter()
-                .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
-    }) {
+    let is = |a: &str, o: &str| {
+        a.strip_prefix(o)
+            .is_some_and(|r| r.is_empty() || r.starts_with('='))
+    };
+    if let Some(a) = argv.iter().find(|a| PROCESS_WIDE.iter().any(|o| is(a, o))) {
         return Some(format!("{a} changes the process"));
     }
     let path = setup_path(argv, cwd)?;

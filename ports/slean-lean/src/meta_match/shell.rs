@@ -430,7 +430,7 @@ fn process_core(
                 .mul(&Nat::small(1024));
             if stack_size < usize_size() {
                 let sz = stack_size.to_u64().expect("below USize.size") as usize;
-                sh::set_thread_stack_size(sz);
+                slean_rt::init::told_stack_size(sz);
                 let forwarded = forward(&opts, format!("-s{}", arg.as_str()));
                 return Ok(opts.with_forwarded_args(forwarded));
             }
@@ -805,6 +805,10 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     let max_memory = opts_api::get(opts.lean_opts(), sh::MAX_MEMORY.get());
     if max_memory != Nat::small(0) {
         sh::set_max_memory(nat_to_usize(&max_memory).wrapping_shl(20));
+        if slean_rt::session::over() {
+            // (not in Lean's: the run begins again in a process of its own, spec 044 FR48)
+            return Ok(1);
+        }
     }
     let timeout = opts_api::get(opts.lean_opts(), sh::TIMEOUT.get());
     if timeout != Nat::small(0) {
@@ -1056,9 +1060,6 @@ mod sh {
     /// `_private.Lean.Shell.0.Lean.Internal.getBelieverTrustLevel`
     #[slot]
     pub fn get_believer_trust_level(x0: lean_obj::Obj) -> u32 = "lean_internal_get_believer_trust_level";
-    /// `_private.Lean.Shell.0.Lean.Internal.setThreadStackSize`
-    #[slot]
-    pub fn set_thread_stack_size(sz0: usize) -> lean_obj::Obj = "lean_internal_set_thread_stack_size";
     /// `_private.Lean.Shell.0.Lean.Internal.setExitOnPanic`
     #[slot]
     pub fn set_exit_on_panic(exit0: bool) -> lean_obj::Obj = "lean_internal_set_exit_on_panic";

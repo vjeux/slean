@@ -142,7 +142,7 @@ impl<'a> Values for MetaObjects<'a, '_, '_> {
 impl<'a> Instantiate for MetaObjects<'a, '_, '_> {
     type Structural = StructEq<'a>;
 
-    fn structural(&self, e: Term<'a>) -> StructEq<'a> {
+    fn structural(&mut self, e: Term<'a>) -> StructEq<'a> {
         self.terms.structural(e)
     }
 

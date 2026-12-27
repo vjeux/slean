@@ -2093,7 +2093,7 @@ mod tests {
         }
         // Copied alone, and with its shims.
         let copy = d.join("copy/w");
-        std::fs::copy(&program, &copy).unwrap();
+        slean_test_env::copy_program(&program, &copy).unwrap();
         assert_eq!(lacks(&copy), Some(d.join("copy").join(&shim)));
         copy_shims(&program, &d.join("copy")).unwrap();
         assert_eq!(lacks(&copy), None);

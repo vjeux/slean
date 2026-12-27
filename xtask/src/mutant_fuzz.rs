@@ -10,6 +10,7 @@ use crate::lsp_replay::{Lsp, file_uri};
 use crate::util::{Args, jobs, par_map, repo_root};
 use serde_json::Value;
 use slean_base::random::Random;
+use slean_oracle::asked::Cases;
 use slean_oracle::process::{Exit, Spec};
 use slean_oracle::room::{GIB, MIB};
 use std::path::{Path, PathBuf};
@@ -935,8 +936,6 @@ const OUT_OF_MEMORY: &str = "INTERNAL PANIC: out of memory";
 
 /// What slean does otherwise on a test's file and is known.
 enum Known {
-    /// It ends by this exception, which is a line of the reference's messages, and says nothing else.
-    Ends(&'static str),
     /// It lacks these lines of the reference's, each there once, and says all others as it does.
     Lacks(&'static [&'static str]),
     /// It doesn't come to the end of this one mistake in five times the time in which the reference does.
@@ -945,10 +944,6 @@ enum Known {
 
 /// What is known, by the test's file. Any other file is not excused, nor anything else that slean does with this one.
 const KNOWN: &[(&str, Known)] = &[
-    // Difference-Approved: coordinator, Dec 26 2026. An unexpander whose pattern is broken (`| => …`) runs into `unreachable!`. Lean's shell catches
-    // that on its main thread: it prints the messages from before, says so and ends with exit code 1. Here nothing catches it, and those messages are
-    // lost (as in 1.19.0). The entry goes with the repair.
-    ("unexpander.lean", Known::Ends("unreachable code")),
     // Difference-Approved: coordinator, Dec 26 2026. An exponent that's too large is said in a warning, and here it isn't where an instance's
     // search meets it (as in 1.22.0). Stock Lean finds fault with itself there, on standard error. The entry goes with the repair.
     (
@@ -1024,21 +1019,12 @@ fn has_known_lines(file: &str, text: &str, reference: &Ran, slean: &Ran) -> bool
     KNOWN_LINES.iter().any(known)
 }
 
-/// How the C++ runtime says that nothing caught an exception of Lean's, in front of what it says.
-const UNCAUGHT: &str = "libc++abi: terminating due to uncaught exception of type lean::exception: ";
-
 /// Whether slean's answer to the mistake `edit` in `file` differs from the reference's in what is [`KNOWN`] of the file, and in nothing else.
 fn is_known(file: &str, edit: &str, reference: &Ran, slean: &Ran) -> bool {
     KNOWN
         .iter()
         .filter(|(f, _)| *f == file)
         .any(|(_, known)| match known {
-            Known::Ends(says) => {
-                reference.0 == End::Code(1)
-                    && reference.1.lines().any(|l| l == *says)
-                    && slean.0 == End::Crash
-                    && slean.1.trim().strip_prefix(UNCAUGHT) == Some(*says)
-            }
             Known::Lacks(lines) => {
                 let once = |line: &&str| reference.1.lines().filter(|l| l == line).count() == 1;
                 let rest = reference.1.lines().filter(|l| !lines.contains(l));
@@ -1162,6 +1148,26 @@ fn case(sources: &[(String, String)], seed: u64, k: u64) -> Case {
     }
 }
 
+impl Case {
+    /// What it's called in each run with the same numbers (spec 004 FR93), as case `k`.
+    fn name(&self, k: usize) -> String {
+        format!("{} {k}", self.file)
+    }
+}
+
+/// What `cases` ask, of `lean` or `typed` into the editor's server.
+fn asked(cases: &[Case], typed: bool) -> Cases {
+    let mut key = slean_oracle::hash::KeyBuilder::new("mutant-fuzz");
+    key.u64(typed.into());
+    for c in cases {
+        key.str(&c.file).str(&c.mutant);
+        if typed {
+            key.str(&c.text).u64(c.waits.into());
+        }
+    }
+    Cases::new(key.finish())
+}
+
 /// A case that differs, with what each side said, and where it is kept.
 struct Differs {
     said: [String; 2],
@@ -1239,6 +1245,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scratch = std::env::temp_dir().join(format!("slean-mutant-fuzz-{}", std::process::id()));
     let cases: Vec<Case> = (0..count).map(|k| case(&sources, seed, k)).collect();
     let numbered: Vec<(usize, &Case)> = cases.iter().enumerate().collect();
+    let mut said = asked(&cases, typed);
     // (a server and its process for the file beside each other)
     let each = if typed { 1800 * MIB } else { 1200 * MIB };
     let verdicts = par_map(&numbered, jobs(&args, each), |&(k, c)| {
@@ -1301,9 +1308,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         };
         println!("not compared: case {k}, {}, {}: {why}", c.file, c.edit);
+        if *verdict != Verdict::Known {
+            said.left_out.insert(c.name(*k), why.to_string());
+        }
     }
     let differing = of_case.filter_map(|((k, c), (_, d))| Some((k, c, d.as_ref()?)));
     let differing: Vec<(&usize, &&Case, &Differs)> = differing.collect();
+    (said.wrong).extend(differing.iter().map(|(k, c, _)| c.name(**k)));
     for (k, c, d) in differing.iter().take(show) {
         let [r, s] = d.said.each_ref().map(|s| s.lines().collect::<Vec<_>>());
         let first = r.iter().zip(&s).take_while(|(a, b)| a == b).count();
@@ -1320,6 +1331,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             s.get(first).copied().unwrap_or("<end>")
         );
     }
+    println!("{}", said.line());
     println!(
         "mutant-fuzz: seed {seed}, {count} cases from {} tests{}: {same} agree, {} differ, {limits} \
          come to a limit of heartbeats at another place; the reference's own output varies on \
@@ -1479,40 +1491,6 @@ mod tests {
             let why = Verdict::Crashed(OUT_OF_MEMORY.to_string());
             assert_eq!(told(out_of_memory.clone(), slean), why);
         }
-    }
-
-    /// spec 040 FR125: what is known is one exception in one test. Another file with it is a difference, another exception, and anything beside it.
-    #[test]
-    fn a_known_end_excuses_itself_alone() {
-        let reference = says(1, "f.lean:13:49: error: unexpected token\nunreachable code");
-        let ended = |what: &str| (End::Crash, format!("{UNCAUGHT}{what}\n"));
-        let file = "unexpander.lean";
-        let is_known = |file: &str, a: &Ran, b: &Ran| is_known(file, "a word deleted", a, b);
-        assert!(is_known(file, &reference, &ended("unreachable code")));
-        assert!(!is_known(
-            "coe.lean",
-            &reference,
-            &ended("unreachable code")
-        ));
-        assert!(!is_known(file, &reference, &ended("incomplete case")));
-        assert!(!is_known(
-            file,
-            &reference,
-            &ended("unreachable code\nmore")
-        ));
-        let other = says(1, "f.lean:13:49: error: unexpected token");
-        assert!(!is_known(file, &other, &ended("unreachable code")));
-        assert!(!is_known(
-            file,
-            &says(0, "unreachable code"),
-            &ended("unreachable code")
-        ));
-        let panics = (
-            End::Crash,
-            "slean: Rust panic: unreachable code".to_string(),
-        );
-        assert!(!is_known(file, &reference, &panics));
-        assert!(differs(told(reference, ended("unreachable code"))));
     }
 
     /// spec 040 FR125: lines that are known of one edit of one test excuse nothing else: another edit or file, one of them more or less often, another

@@ -165,13 +165,11 @@ mod tests {
     /// itself, stays as it is.
     #[test]
     fn a_link_gets_an_unwinder_where_nobody_names_one() {
-        use std::os::unix::fs::PermissionsExt as _;
         let made = Made::new().unwrap();
         let compiler = |name: &str, first: &str| {
             let at = made.0.join(name);
             let text = format!("#!/bin/sh\n{first}\nexec cc \"$@\" -nodefaultlibs -lc -lgcc\n");
-            std::fs::write(&at, text).unwrap();
-            std::fs::set_permissions(&at, std::fs::Permissions::from_mode(0o755)).unwrap();
+            slean_test_env::script(&at, &text);
             at.display().to_string()
         };
         let bare = compiler("bare", "");

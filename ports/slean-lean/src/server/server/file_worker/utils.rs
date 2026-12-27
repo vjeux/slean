@@ -223,6 +223,25 @@ pub fn editable_document_core_update(
     EditableDocumentCore::mk(new_meta, new_init_snap, cmd_snaps, mutex)
 }
 
+/// The version's messages that `doc` has become what `by` makes of them, and are published all together next. Gives those that it had.
+pub(crate) fn replace_diagnostics(
+    doc: &EditableDocumentCore,
+    by: impl FnOnce(&[InteractiveDiagnostic]) -> Vec<InteractiveDiagnostic>,
+) -> Vec<InteractiveDiagnostic> {
+    atomically(doc.diagnostics_mutex(), |r| {
+        let ds = r.get();
+        let had = ds.diags().foldl(Vec::new(), |mut had, d| {
+            had.push(d.clone());
+            had
+        });
+        let has = by(&had)
+            .into_iter()
+            .fold(PersistentArray::empty(), PersistentArrayExt::push);
+        r.set(ds.with_diags(has).with_is_incremental(false));
+        had
+    })
+}
+
 /// `Lean.Server.FileWorker.EditableDocumentCore.publishDiagnostics doc incrementalDiagnosticSupport
 /// writeDiagnostics` (BaseIO): the diagnostics not yet published (or all of them) written as a
 /// `textDocument/publishDiagnostics` notification, state update and write under the mutex.

@@ -352,6 +352,9 @@ pub struct ItemResult {
     /// The questions that are known to differ so ([`OutputMode::Questions`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub known_apart: Vec<String>,
+    /// The questions that are wrong, where that can be said of each ([`OutputMode::Questions`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub wrong_questions: Vec<String>,
 }
 
 impl ItemResult {
@@ -372,6 +375,7 @@ impl ItemResult {
             reference_varies: None,
             limits_apart: vec![],
             known_apart: vec![],
+            wrong_questions: vec![],
         }
     }
 }
@@ -2437,6 +2441,36 @@ pub fn cmd_dir(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<
     Ok(d)
 }
 
+/// spec 040 FR49: the directory for random programs of the seed `seed`, which `corpus` writes: two runs of other seeds at once don't write over each
+/// other's. Those that no run has taken for a day go.
+pub fn dir_of_seed(ctx: &Ctx, corpus: &str, seed: u64) -> Result<PathBuf, String> {
+    let root = ctx.work.join(corpus);
+    let dir = root.join(format!("seed-{seed}"));
+    let made = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(dir.join(TAKEN), ""));
+    made.map_err(|e| format!("{}: {e}", dir.display()))?;
+    for old in untaken(&root, std::time::SystemTime::now()) {
+        crate::fetch::remove_tree(&old)?;
+    }
+    Ok(dir)
+}
+
+/// The file in a directory of [`dir_of_seed`] whose time is that of the last run that took it.
+const TAKEN: &str = "taken";
+
+/// The directories in `root` that no run has taken in the day before `now`; for one without [`TAKEN`], as they were until Dec 27, by its own time.
+fn untaken(root: &Path, now: std::time::SystemTime) -> Vec<PathBuf> {
+    let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let day = Duration::from_secs(24 * 3600);
+    let entries = std::fs::read_dir(root).into_iter().flatten().flatten();
+    let old = |d: &PathBuf| {
+        let taken = time(&d.join(TAKEN)).or_else(|| time(d));
+        taken.is_some_and(|t| now.duration_since(t).is_ok_and(|age| age > day))
+    };
+    let mut old: Vec<PathBuf> = entries.map(|e| e.path()).filter(old).collect();
+    old.sort();
+    old
+}
+
 /// spec 040 FR49: the per-process run directories under `side` (`<pid>/`, one per oracle run, so
 /// that concurrent runs of one item don't share a tree) whose process is gone: each run prunes
 /// them once, keeping the live runs' and its own.
@@ -2673,6 +2707,24 @@ fn questions_apart(
     }
 }
 
+/// The questions for which [`questions_apart`] is `None`, by their names; none where the two haven't been asked the same.
+fn questions_wrong(
+    reference: &str,
+    slean: &str,
+    is_known: impl Fn(&str, &str) -> bool,
+) -> Vec<String> {
+    let name = |line: &str| {
+        let ends = line.find(" says ").or_else(|| line.find(AT_THE_LIMIT));
+        ends.map(|at| line[..at].to_string())
+    };
+    if reference.lines().map(name).ne(slean.lines().map(name)) {
+        return vec![];
+    }
+    let of_each = reference.lines().zip(slean.lines());
+    let wrong = of_each.filter(|(a, b)| questions_apart(a, b, &is_known).is_none());
+    wrong.filter_map(|(a, _)| name(a)).collect()
+}
+
 /// Whether two runs of a command say the same.
 fn same_answer(a: &CmdRun, b: &CmdRun) -> bool {
     a.setup_error.is_none()
@@ -2746,6 +2798,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
         return Ok(res);
     };
     res.slean_usage = whole(&s);
+    let is_known = |a: &str, b: &str| crate::corpora::goal_fuzz::is_known(&item.id, a, b);
     let declined = decline_marker(&s.output);
     res.status = if s.exit.limit() {
         Status::Timeout
@@ -2775,10 +2828,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             Status::Fail
         }
     } else if let Some(apart) = (t.output == OutputMode::Questions && s.exit == r.exit)
-        .then(|| {
-            let is_known = |a: &str, b: &str| crate::corpora::goal_fuzz::is_known(&item.id, a, b);
-            questions_apart(&r.output, &s.output, is_known)
-        })
+        .then(|| questions_apart(&r.output, &s.output, is_known))
         .flatten()
     {
         [res.limits_apart, res.known_apart] = apart;
@@ -2819,6 +2869,9 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
                 crate::normalize::line_diff(&r.output, &s.output, 60)
             )
         };
+        if t.output == OutputMode::Questions && s.exit == r.exit {
+            res.wrong_questions = questions_wrong(&r.output, &s.output, is_known);
+        }
         Status::Fail
     };
     Ok(res)
@@ -3200,6 +3253,20 @@ mod tests {
         ]);
         let ours = [says(0, 5), says(1, 8), says(2, 9)];
         assert_eq!(all_of(&all, &ours, "says 9 "), known);
+        // spec 004 FR93: those that are wrong are named, where the two were asked the same.
+        let wrong = |b: &[String]| {
+            questions_wrong(&all.concat(), &b.concat(), |_, b| b.contains("says 9 "))
+        };
+        assert_eq!(wrong(&ours), Vec::<String>::new());
+        assert_eq!(
+            wrong(&[says(0, 4), says(1, 8), says(2, 9)]),
+            ["0: 7 in 2 under 0"]
+        );
+        assert_eq!(wrong(&all[..2]), Vec::<String>::new());
+        assert_eq!(
+            wrong(&[says(0, 4), says(1, 8), says(3, 6)]),
+            Vec::<String>::new()
+        );
         assert_eq!(all_of(&all, &ours, "says 8 "), None);
         assert_eq!(
             all_of(&all, &[says(0, 4), says(1, 8), says(2, 9)], "says 9 "),
@@ -3379,6 +3446,27 @@ mod tests {
         assert_eq!(stale, vec![side.join("1")]);
         assert!(stale_run_dirs(&side.join("missing"), |_| false).is_empty());
         let _ = std::fs::remove_dir_all(&side);
+    }
+
+    /// spec 040 FR49: a seed's programs lie in a directory of their own, which goes when no run has taken it for a day.
+    #[test]
+    fn a_seeds_directory_goes_when_nobody_takes_it() {
+        let root = std::env::temp_dir().join(format!("slean-seeds-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in ["seed-1", "seed-2", "F0001"] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        let now = std::time::SystemTime::now();
+        let hours = |h: u64| now + Duration::from_secs(h * 3600);
+        for (d, at) in [("seed-1", now), ("seed-2", hours(10))] {
+            let taken = std::fs::File::create(root.join(d).join(TAKEN)).unwrap();
+            taken.set_modified(at).unwrap();
+        }
+        assert_eq!(untaken(&root, hours(1)), Vec::<PathBuf>::new());
+        let old = untaken(&root, hours(25));
+        assert_eq!(old, [root.join("F0001"), root.join("seed-1")]);
+        assert!(untaken(&root.join("missing"), hours(25)).is_empty());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// spec 040 FR48: a cached slean run that failed its test is run anew, a passing one and any

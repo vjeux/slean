@@ -23,7 +23,7 @@ pub const USAGE: &str = "  release every-platform --tag TAG [--only P,P,...] [--
 ";
 
 /// Linux's ordinary toolchain, whose library every platform takes, with the objects that programs link of it for each.
-const ORDINARY: &str = "target/slean-ordinary";
+pub(crate) const ORDINARY: &str = "target/slean-ordinary";
 
 /// What makes it, in `target/slean-toolchain`.
 const MAKES_ORDINARY: &str = "slean --library-from-source --every-platform";
@@ -180,7 +180,7 @@ fn line((name, began, took, well): &(String, u64, u64, bool)) -> String {
 }
 
 /// Whether `dir` is a toolchain of `sources` with the library's objects for every platform in it.
-fn is_ordinary(dir: &Path, sources: &str) -> bool {
+pub(crate) fn is_ordinary(dir: &Path, sources: &str) -> bool {
     util::check_build_stamp(dir, sources).is_ok() && crate::library_src::has_archives(dir)
 }
 

@@ -27,15 +27,21 @@ equal: `addMag_normal` and `shlMag_normal` say so of sums and shifts to the left
 | `shrMag` | `engines/slean-rt/src/nat.rs` `big_shiftr` | `7dc46d80` |
 | `Held`, with a sign | `engines/slean-rt/src/nat.rs` `integer` | `c44ab4f9` |
 | `Held`, with a sign | `engines/slean-rt/src/nat.rs` `signed_mag` | `22da33da` |
+| what `write` says are the limbs | `engines/slean-base/src/number.rs` `Natural::written` | `052a6684` |
+| `addMag` | `engines/slean-base/src/number.rs` `Natural::plus` | `ed71f290` |
+| `natSub` | `engines/slean-base/src/number.rs` `Natural::minus` | `c0e009b3` |
+| `andMag` | `engines/slean-base/src/number.rs` `Natural::and` | `616f6557` |
+| `orMag` | `engines/slean-base/src/number.rs` `Natural::or` | `3e49c3bb` |
+| `xorMag` | `engines/slean-base/src/number.rs` `Natural::xor` | `b966222d` |
 | `intNeg_right` | `engines/slean-rt/src/nat.rs` `int_big_neg` | `fe45f830` |
 | `intSum` | `engines/slean-rt/src/nat.rs` `int_sum` | `8c3a70be` |
 | `intSum` | `engines/slean-rt/src/nat.rs` `int_big_add` | `a21609de` |
 | `intSum` | `engines/slean-rt/src/nat.rs` `int_big_sub` | `a80b5694` |
-| `tdiv_right`, `ediv_right` | `engines/slean-rt/src/nat.rs` `int_quotient` | `0b54288e` |
+| `tdiv_right`, `ediv_right`, `quotient_below`, `cmpMag` | `engines/slean-rt/src/nat.rs` `int_quotient` | `08796796` |
 | `tdiv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_div` | `6e0bb12c` |
-| `tdiv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_mod` | `bade9ad9` |
+| `tdiv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_mod` | `0b4942b0` |
 | `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_ediv` | `a02e7fac` |
-| `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_emod` | `29f4190c` |
+| `ediv_right`, `by_zero` | `engines/slean-rt/src/nat.rs` `int_big_emod` | `ed9e3413` |
 | `intMul_right` | `engines/slean-rt/src/nat.rs` `int_big_mul` | `ab63b319` |
 | `intCmp`: not above | `engines/slean-rt/src/nat.rs` `int_big_le` | `b925ed73` |
 | `intCmp`: below | `engines/slean-rt/src/nat.rs` `int_big_lt` | `474730d6` |
@@ -171,6 +177,9 @@ def signed (s : Bool) (m : Nat) : Int := if s then -(m : Int) else m
 /-- `int_big_div` and `int_big_mod`: the quotient of the magnitudes, below zero where one of two is, and their remainder with the sign of the first one. -/
 theorem tdiv_right (s t : Bool) (m n : Nat) : signed (s != t) (m / n) = (signed s m).tdiv (signed t n) ∧ signed s (m % n) = (signed s m).tmod (signed t n) := by
   cases s <;> cases t <;> simp [signed, Int.neg_tdiv, Int.tdiv_neg, Int.neg_tmod, Int.tmod_neg] <;> exact (Int.tmod_eq_emod_of_nonneg (by omega)).symm
+
+/-- `int_quotient` of a number below the divisor (`cmpMag`): no quotient, and the number for its remainder, so with `up` one where it isn't 0. -/
+theorem quotient_below {m n : Nat} (h : m < n) : m / n = 0 ∧ m % n = m := ⟨Nat.div_eq_of_lt h, Nat.mod_eq_of_lt h⟩
 
 /-- (Their divisor isn't 0: by 0 the quotient is 0 and the remainder the number itself, in the code and in Lean.) -/
 theorem by_zero (a : Int) : a.tdiv 0 = 0 ∧ a.tmod 0 = a ∧ a / 0 = 0 ∧ a % 0 = a := by simp

@@ -157,7 +157,7 @@ impl ReduceCtx for Meta {
         Ok(())
     }
 
-    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_meta_arena::R<Delta> {
+    fn delta(chk: &mut Checker<'_, Self>, e: ExprId, _applied: bool) -> slean_meta_arena::R<Delta> {
         if let Some(&n) = chk.ctx.charge.get(&e) {
             chk.ctx.beats.set(chk.ctx.beats.get() + n);
         }

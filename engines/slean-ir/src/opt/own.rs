@@ -25,6 +25,7 @@ use std::rc::Rc;
 use crate::c_fn::{CFn, Counts, Element};
 use crate::c_types;
 use crate::code::{FxMap, FxSet};
+use crate::field_reads::Reads;
 use crate::name::Name;
 use crate::types::{
     Alt, Arg, Callable, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, Left, LitVal,
@@ -666,6 +667,28 @@ impl St {
         Ok(())
     }
 
+    /// Whether the object that `x` holds has all its parts, and each of them too: what it held when it was made or read, or what was put there since.
+    fn has_all_its_parts(&self, x: VarId) -> Res<()> {
+        let Val::Ref(s) = self.var(x)? else {
+            return Ok(());
+        };
+        let (mut seen, mut todo) = (vec![false; self.objs.len()], vec![s]);
+        while let Some(s) = todo.pop() {
+            // (what isn't opened is as others have it)
+            if std::mem::replace(&mut seen[s], true) || !self.objs[s].opened {
+                continue;
+            }
+            for i in &self.objs[s].masked {
+                match self.objs[s].slot(*i) {
+                    Some(Val::Ref(r)) if self.alive(r) => todo.push(r),
+                    Some(Val::Imm(_)) => {}
+                    _ => return Err(format!("x_{x} may have lost its field {i}")),
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The object `x` holds, which may be changed: the function holds the one reference to it.
     fn own1(&self, x: VarId) -> Res<usize> {
         match self.var(x)? {
@@ -737,6 +760,8 @@ struct Checker<'a> {
     /// What each `reuse` can leave in the cell as it is, on every way there: [`leaving`] asks.
     left: std::cell::RefCell<FxMap<VarId, Left>>,
     second: Second<'a>,
+    /// Whose reads of fields somebody may look into the object at ([`whole`]).
+    looked_into: Option<&'a Reads>,
     /// [`Checker::asks_for_once`].
     asks: std::cell::OnceCell<bool>,
 }
@@ -793,6 +818,7 @@ impl<'a> Checker<'a> {
             held_ret: sigs(d.name()).is_some_and(|s| s.held_ret),
             left: Default::default(),
             second,
+            looked_into: None,
             asks: Default::default(),
         })
     }
@@ -939,7 +965,12 @@ impl<'a> Checker<'a> {
                 p.push(new)
             }
             Expr::Reset(..) => return Err("reset".into()),
-            Expr::Proj(i, x) => self.proj(p, *i, *x, obj)?,
+            Expr::Proj(i, y) => {
+                if self.looked_into.is_some_and(|r| r.looked_into(x)) {
+                    p.has_all_its_parts(*y)?;
+                }
+                self.proj(p, *i, *y, obj)?
+            }
             Expr::UProj(_, x) | Expr::SProj(_, _, x) | Expr::Unbox(x) => {
                 let w = p.var(*x)?;
                 if !p.alive_v(w) {
@@ -1815,7 +1846,21 @@ pub fn certify(d: &Decl, frame: &FxSet<VarId>, sigs: &Sigs) -> Result<Certificat
     certified(&Checker::new(d, frame, sigs, Second::Are(&none))?, d, sigs)
 }
 
-/// The same of `d` where the calls `once`, by the variables that they are bound to, go to the second forms of what they call.
+/// spec 043 FR20: whether each object that somebody looks into by `reads`, when a field of it is read in `d`, has all its parts there. (Of a function
+/// that [`certify`] says yes to.)
+pub(crate) fn whole(
+    d: &Decl,
+    frame: &FxSet<VarId>,
+    reads: &Reads,
+    sigs: &Sigs,
+) -> Result<(), String> {
+    let none = FxSet::default();
+    let mut c = Checker::new(d, frame, sigs, Second::Are(&none))?;
+    c.looked_into = Some(reads);
+    certified(&c, d, sigs).map(drop)
+}
+
+/// [`certify`] of `d` where the calls `once`, by the variables that they are bound to, go to the second forms of what they call.
 pub fn certify_once(
     d: &Decl,
     frame: &FxSet<VarId>,

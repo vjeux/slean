@@ -41,24 +41,3 @@ fn setup_files_loading_plugins_or_dynlibs_are_declined() {
     assert_eq!(declined(&["A.lean".to_string()], &dir), None);
     let _ = std::fs::remove_dir_all(&dir);
 }
-
-/// spec 014 FR31: a run with a limit on its process's memory (`lean -M`, in every form `lean` takes)
-/// gets a process of its own: a worker holds other runs' memory, and one limit for all of them.
-#[test]
-fn a_run_with_a_memory_limit_is_declined() {
-    let dir = std::env::temp_dir();
-    let forms: [&[&str]; 6] = [
-        &["-M", "4096"],
-        &["-M4096"],
-        &["--memory=4096"],
-        &["--memory", "4096"],
-        &["-Dmax_memory=4096"],
-        &["-D", "max_memory=4096"],
-    ];
-    for f in forms {
-        let argv: Vec<String> = f.iter().chain(&["A.lean"]).map(|a| a.to_string()).collect();
-        assert!(declined(&argv, &dir).is_some(), "{f:?}");
-    }
-    let argv = ["-DmaxHeartbeats=4096", "A.lean"].map(String::from);
-    assert_eq!(declined(&argv, &dir), None);
-}

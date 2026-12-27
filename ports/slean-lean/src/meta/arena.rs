@@ -32,11 +32,12 @@ use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_base::number::Cut;
 use slean_kernel::error::LocalDecl;
-use slean_kernel::walk::{self, Walk};
+use slean_kernel::walk::Walk;
 use slean_leanobj::form::{Kept, Term, binder_info_obj};
 use slean_meta_arena::congr_theorems::{CongrArgKind, CongrTheorem};
-use slean_meta_arena::ctx::{Effects, FOREIGN_FVAR, ReduceCtx};
+use slean_meta_arena::ctx::{Effects, FOREIGN_FVAR, Head, ReduceCtx, Rule};
 use slean_meta_arena::form::{self, Quick};
+use slean_meta_arena::matcher::{self, Matched, Matcher, Placeholders};
 use slean_meta_arena::{Counted, Counts, Throw, Vars};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::{
@@ -1346,6 +1347,44 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         let kept = (rc.into_obj(), info.clone());
         chk.ctx.imported.borrow_mut().fun_infos.insert(key, kept);
         Ok(info)
+    }
+
+    fn known_matcher(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        c: NameId,
+        reducible: bool,
+    ) -> Option<std::rc::Rc<Matcher>> {
+        let exporting = chk.ctx.env.is_exporting();
+        match with_const_facts(chk, c, |f, _| f.imported) {
+            true => {
+                let of_imports = chk.ctx.imported.borrow();
+                of_imports.matchers.get(&(c, exporting, reducible)).cloned()
+            }
+            false => {
+                let its = chk.ctx.tables().matchers.borrow();
+                its.get(&(c, reducible)).cloned()
+            }
+        }
+    }
+
+    fn keep_matcher(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        c: NameId,
+        reducible: bool,
+        m: std::rc::Rc<Matcher>,
+    ) {
+        let exporting = chk.ctx.env.is_exporting();
+        if with_const_facts(chk, c, |f, _| f.imported) {
+            let mut of_imports = chk.ctx.imported.borrow_mut();
+            of_imports.matchers.insert((c, exporting, reducible), m);
+        } else {
+            let mut its = chk.ctx.tables().matchers.borrow_mut();
+            its.insert((c, reducible), m);
+        }
+    }
+
+    fn placeholders<T>(&self, f: impl FnOnce(&mut Placeholders) -> T) -> T {
+        f(&mut self.imported.borrow_mut().placeholders)
     }
 
     fn with_config<'c, T>(
@@ -2711,7 +2750,7 @@ impl ReduceCtx for MetaCtx<'_> {
     fn foreign_local_decl(&mut self, st: &mut Local<'_>, fv: FVarId) -> Option<LocalDecl> {
         let k = fv.0 & !FOREIGN_FVAR;
         if k >= PLACEHOLDER_FVAR {
-            return self.imported.borrow().placeholder_decl;
+            return self.imported.borrow().placeholders.decl;
         }
         if self.declared_as(k) == Declared::Nowhere {
             return None;
@@ -2773,15 +2812,8 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn foreign_is_let(&mut self, _st: &mut Local<'_>, fv: FVarId) -> bool {
-        let k = fv.0 & !FOREIGN_FVAR;
-        if k >= PLACEHOLDER_FVAR {
-            return self
-                .imported
-                .borrow()
-                .placeholder_decl
-                .is_some_and(|d| d.value.is_some());
-        }
-        self.declared_as(k) == Declared::Let
+        // (No placeholder is one.)
+        self.declared_as(fv.0 & !FOREIGN_FVAR) == Declared::Let
     }
 
     fn unfold_ok(&self, st: &Local<'_>, c: &slean_term::decl::ConstantInfo) -> bool {
@@ -2868,15 +2900,7 @@ impl ReduceCtx for MetaCtx<'_> {
         let TExprView::Const(c, _) = chk.st.expr_view(f) else {
             return Ok(None);
         };
-        let facts = const_facts(chk, c);
-        let said = facts.named_matcher.then(|| said(chk, c));
-        let env = &chk.ctx.env;
-        let matcher = said.as_ref().and_then(|s| s.matcher(env, &facts));
-        let step = heads::core_step(
-            facts.kind(env),
-            || matcher.is_some(),
-            || facts.aux_recursor(env),
-        );
+        let (step, matcher) = core_step(chk, c);
         let args = |chk: &slean_meta_arena::Checker<'_, Self>| {
             slean_meta_arena::app_spine_small(&chk.st, e).1
         };
@@ -2892,7 +2916,10 @@ impl ReduceCtx for MetaCtx<'_> {
             CoreStep::Matcher => {
                 let info = matcher.expect("the step says so");
                 let args = args(chk);
-                return reduce_matcher(chk, f, &args, info);
+                return Ok(match reduce_matcher(chk, f, &args, &info, false)? {
+                    Matched::Reduced(r) => Some(r),
+                    Matched::Stuck(_) | Matched::Not | Matched::Partial => None,
+                });
             }
             CoreStep::AuxDef => {
                 let r = delta_beta(chk, e)?;
@@ -2921,6 +2948,39 @@ impl ReduceCtx for MetaCtx<'_> {
         Ok(r)
     }
 
+    fn takes_cases(chk: &slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
+        matches!(core_step(chk, c).0, CoreStep::Rec | CoreStep::AuxDef)
+    }
+
+    fn head_step<'a>(
+        chk: &mut slean_meta_arena::Checker<'a, Self>,
+        c: NameId,
+        ls: slean_term::LevelsId,
+        n: usize,
+        arg: &mut dyn FnMut(&mut slean_meta_arena::Checker<'a, Self>, usize) -> ExprId,
+    ) -> slean_meta_arena::R<Head> {
+        Ok(match core_step(chk, c).0 {
+            CoreStep::Rec => match chk.find_or_load_const(c).as_deref() {
+                Some(slean_term::decl::ConstantInfo::Rec(rv)) => {
+                    let Some(rule) = rec_rule(chk, c, ls, rv, n, arg)? else {
+                        return Ok(Head::Stuck);
+                    };
+                    chk.count(Counted::Unfold, c);
+                    Head::Rule(rule, rv.cval.level_params.clone())
+                }
+                _ => Head::Other,
+            },
+            CoreStep::AuxDef => match chk.head_value(c, ls)? {
+                Some((value, d)) => {
+                    chk.count(Counted::Unfold, c);
+                    Head::Unfolds(value, d.cval().level_params.clone())
+                }
+                None => Head::Other,
+            },
+            _ => Head::Other,
+        })
+    }
+
     /// Meta's `unfoldDefinition?` where it is not the kernel's delta: smart unfolding (the
     /// `_sunfold` body, kept only when `smartUnfoldingReduce?` reduces its marked matches and the
     /// structural recursion's argument reduces to a constructor; a constant alone with a
@@ -2929,6 +2989,7 @@ impl ReduceCtx for MetaCtx<'_> {
     fn delta(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
+        applied: bool,
     ) -> slean_meta_arena::R<slean_meta_arena::ctx::Delta> {
         use slean_meta_arena::ctx::Delta;
         let f = chk.st.app_head(e);
@@ -2989,10 +3050,10 @@ impl ReduceCtx for MetaCtx<'_> {
             {
                 return Ok(Delta::Stop);
             }
-            return unfold_default(chk, e, c, &facts, has_args);
+            return unfold_default(chk, e, c, &facts, applied);
         };
         if !chk.ctx.opts.read().smart_unfolding {
-            return unfold_default(chk, e, c, &facts, has_args);
+            return unfold_default(chk, e, c, &facts, applied);
         }
         if !has_args {
             return Ok(Delta::Stop);
@@ -3174,10 +3235,33 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 }
 
-/// `reduceRec` on the checker (Lean/Meta/WHNF.lean): the major premise reduced (`whnf`, at
-/// `all` for `Acc.rec` and `WellFounded.rec` at `default`), turned into a constructor
-/// application when it can be (`toCtorWhenK`, `toCtorIfLit`, `cleanupNatOffsetMajor`,
-/// `toCtorWhenStructure`), then the rule of its constructor.
+/// What `whnfCore` does with an application of `c`, and what's known of a matcher.
+fn core_step(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    c: NameId,
+) -> (
+    CoreStep,
+    Option<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>,
+) {
+    let known = with_const_facts(chk, c, |facts, env| {
+        (!facts.named_matcher)
+            .then(|| heads::core_step(facts.kind(env), || false, || facts.aux_recursor(env)))
+    });
+    if let Some(step) = known {
+        return (step, None);
+    }
+    let facts = const_facts(chk, c);
+    let env = &chk.ctx.env;
+    let matcher = said(chk, c).matcher(env, &facts).cloned();
+    let step = heads::core_step(
+        facts.kind(env),
+        || matcher.is_some(),
+        || facts.aux_recursor(env),
+    );
+    (step, matcher)
+}
+
+/// `reduceRec` on the checker, of the recursor's application `e` to `args`: [`rec_rule`]'s, applied.
 fn reduce_rec(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     rec_name: NameId,
@@ -3185,22 +3269,44 @@ fn reduce_rec(
     rv: &slean_term::decl::RecursorVal,
     args: &[ExprId],
 ) -> slean_meta_arena::R<Option<ExprId>> {
-    use TransparencyMode as T;
-    let major_idx = rv.major_idx();
-    if major_idx >= args.len() {
-        return Ok(None);
-    }
     let TExprView::Const(_, rls) = chk.st.expr_view(chk.st.app_head(e)) else {
         return Ok(None);
     };
+    let Some(r) = rec_rule(chk, rec_name, rls, rv, args.len(), &mut |_, i| args[i])? else {
+        return Ok(None);
+    };
+    let levels: Vec<LevelId> = chk.st.levels(rls).to_vec();
+    let mut rhs = chk.instantiate_level_params(r.rhs, &rv.cval.level_params, &levels);
+    for args in [&args[..r.before], &r.fields, &args[r.major + 1..]] {
+        rhs = chk.st.mk_apps(rhs, args);
+    }
+    Ok(Some(rhs))
+}
+
+/// `reduceRec` on the checker (Lean/Meta/WHNF.lean), of an application to `n` arguments: the major premise reduced (`whnf`, at
+/// `all` for `Acc.rec` and `WellFounded.rec` at `default`), turned into a constructor application when it can be (`toCtorWhenK`,
+/// `toCtorIfLit`, `cleanupNatOffsetMajor`, `toCtorWhenStructure`), then the rule of its constructor. `None`: it has none.
+fn rec_rule<'a, 'c>(
+    chk: &mut slean_meta_arena::Checker<'a, MetaCtx<'c>>,
+    rec_name: NameId,
+    rls: slean_term::LevelsId,
+    rv: &slean_term::decl::RecursorVal,
+    n: usize,
+    arg: &mut dyn FnMut(&mut slean_meta_arena::Checker<'a, MetaCtx<'c>>, usize) -> ExprId,
+) -> slean_meta_arena::R<Option<Rule>> {
+    use TransparencyMode as T;
+    let major_idx = rv.major_idx();
+    if major_idx >= n {
+        return Ok(None);
+    }
+    let major = arg(chk, major_idx);
     let rname = chk.ctx.name_obj(&chk.st, rec_name);
     let wf = rname == *N_ACC_REC.get() || rname == *N_WF_REC.get();
     let mut major = if wf && chk.ctx.transparency() == T::Default {
         let m = chk.ctx.acfg.can_unfold_at_matcher;
-        let x = args[major_idx];
-        MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
+        MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(major))?
     } else {
-        slean_meta_arena::rules::major_for_its_rule(chk, rv, rls, args[major_idx])?
+        slean_meta_arena::rules::major_for_its_rule(chk, rv, rls, major)?
     };
     let induct = major_induct(chk, rv);
     if rv.k
@@ -3230,15 +3336,16 @@ fn reduce_rec(
     let Some(rule) = rv.rules.iter().find(|r| r.ctor == ctor) else {
         return Ok(None);
     };
-    let lvls: Vec<LevelId> = chk.st.levels(rls).to_vec();
-    if lvls.len() != rv.cval.level_params.len() || margs.len() < rule.nfields as usize {
+    let (nparams, nfields) = (rv.cval.level_params.len(), rule.nfields as usize);
+    if chk.st.levels(rls).len() != nparams || margs.len() < nfields {
         return Ok(None);
     }
-    let rhs = chk.instantiate_level_params(rule.rhs, &rv.cval.level_params, &lvls);
-    let rhs = chk.st.mk_apps(rhs, &args[..rv.first_index_idx()]);
-    let nparams = margs.len() - rule.nfields as usize;
-    let rhs = chk.st.mk_apps(rhs, &margs[nparams..]);
-    Ok(Some(chk.st.mk_apps(rhs, &args[major_idx + 1..])))
+    Ok(Some(Rule {
+        rhs: rule.rhs,
+        before: rv.first_index_idx(),
+        fields: margs.split_off(margs.len() - nfields),
+        major: major_idx,
+    }))
 }
 
 /// `recVal.getMajorInduct`: the inductive type of the recursor's major premise.
@@ -3474,6 +3581,8 @@ pub(crate) struct ConstFacts {
     aux_recursor: std::cell::OnceCell<bool>,
     projection: std::cell::OnceCell<Option<slean_meta_arena::ProjInfo>>,
     kind: std::cell::OnceCell<Option<ConstantKind>>,
+    /// What's below the `fun`s of its value ([`unfold_default`]).
+    below: std::cell::OnceCell<Option<slean_meta_arena::Below>>,
     /// A definition or a theorem whose value the view does not show, as the axiom it shows
     /// ([`slean_meta_arena::ctx::ReduceCtx::const_in_view`]).
     unexposed: std::cell::OnceCell<std::rc::Rc<slean_term::decl::ConstantInfo>>,
@@ -3594,16 +3703,11 @@ pub(crate) struct ImportedMemo {
     nat_heads: Option<slean_meta_arena::NatHeads>,
     /// By the literal's address and length (a word's hash, not its text's).
     names: FxHashMap<(usize, usize), NameId>,
-    /// Matchers' values with their alternatives in place ([`MatcherBody`]), by value and the numbers
-    /// of arguments before the alternatives and of these, the placeholder variables made so far, and
-    /// their declaration.
-    matcher_bodies: FxHashMap<(ExprId, usize, usize), std::rc::Rc<MatcherBody>>,
-    placeholders: usize,
-    placeholder_decl: Option<LocalDecl>,
+    placeholders: Placeholders,
     facts: FxHashMap<(NameId, bool), std::rc::Rc<ConstFacts>>,
     /// What the last questions left in Meta's `isDefEq` caches.
     answers: def_eq_answers::Answers,
-    matchers: FxHashMap<(NameId, slean_term::LevelsId, bool, bool), ExprId>,
+    matchers: FxHashMap<(NameId, bool, bool), std::rc::Rc<Matcher>>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId, bool), ExprId>,
     /// `getFunInfoNArgs` of constants, this file's too, as `realizeValue` keeps it
     /// ([`slean_meta_arena::ArenaCtx::realize_fun_info`]): by the constant at its levels and the
@@ -3674,6 +3778,7 @@ fn const_facts(
         aux_recursor: Default::default(),
         projection: Default::default(),
         kind: Default::default(),
+        below: Default::default(),
         unexposed: Default::default(),
     });
     if imported {
@@ -3699,21 +3804,36 @@ fn record_unfold_axiom(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, c: Name
 /// `unfoldDefault` on the checker, of `e` headed by `c`: the value applied to the arguments and beta-reduced
 /// (`deltaBetaDefinition`; a constant alone, its value as it is), and at `reducible` with
 /// `backward.whnf.reducibleClassField` a class field unfolded goes on through its instance's
-/// projection, reduced at `instances` (`reduceProj?`), when it reduces.
+/// projection, reduced at `instances` (`reduceProj?`), when it reduces. `applied`: who asks takes [`Delta::Applied`].
+///
+/// [`Delta::Applied`]: slean_meta_arena::ctx::Delta::Applied
 fn unfold_default(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     c: NameId,
     facts: &ConstFacts,
-    has_args: bool,
+    applied: bool,
 ) -> slean_meta_arena::R<slean_meta_arena::ctx::Delta> {
     use TransparencyMode as T;
     use slean_meta_arena::ctx::Delta;
-    let Some(e1) = delta_beta(chk, e)? else {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    let TExprView::Const(_, ls) = chk.st.expr_view(f) else {
+        return Ok(Delta::Stop);
+    };
+    let Some((value, d)) = chk.head_value(c, ls)? else {
         return Ok(Delta::Stop);
     };
     chk.count(Counted::Unfold, c);
-    if !has_args
+    let params = &d.cval().level_params;
+    let below = || *(facts.below).get_or_init(|| slean_meta_arena::Below::of(&chk.st, value));
+    if applied && below().is_some_and(|b| b.funs != 0 && b.is_wide(chk, args.len())) {
+        let levels = chk.st.levels(ls).to_vec();
+        return Ok(Delta::Applied(value, (params.clone(), levels), args));
+    }
+    let value = chk.value_at_levels(f, value, params);
+    let e1 = beta(chk, value, &args);
+    if args.is_empty()
         || chk.ctx.transparency() != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
         || !chk.ctx.opts.read().flags.reducible_class_field
@@ -3868,17 +3988,17 @@ fn lean_kv(
     m: slean_term::MDataId,
 ) -> Option<lean_types::lean::data::kv_map::KVMap> {
     chk.st.mdata(m).0.iter().find_map(|(_, v)| {
-        let DataValue::Kept(by, slot) = v else {
+        let &DataValue::Kept(slean_term::Kept { by, object, .. }) = v else {
             return None;
         };
         let kv = match by {
             // (A check's own metadata, `LOCAL_KV`, is never in a term here.)
-            slean_term::Keeper::Declarations => slean_kernel_lean::nbe_bridge::meta_kv_obj(*slot)?,
+            slean_term::Keeper::Declarations => slean_kernel_lean::nbe_bridge::meta_kv_obj(object)?,
             slean_term::Keeper::Question => chk
                 .ctx
                 .dec
                 .kv_objs
-                .get(usize::try_from(*slot).ok()?)?
+                .get(usize::try_from(object).ok()?)?
                 .clone(),
         };
         Some(lean_types::lean::data::kv_map::KVMap::cast_ref(&kv).clone())
@@ -3951,7 +4071,7 @@ fn smart_unfolding_reduce_match(
     let Some(info) = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
         return Ok(None);
     };
-    let r = match reduce_matcher_core(chk, f, &args, &info, false)? {
+    let r = match reduce_matcher(chk, f, &args, &info, false)? {
         Matched::Reduced(r) => r,
         // `goMatch`'s `.stuck e'`: the pending instance problem it is stuck on resolved
         // (`synthPending`), the match is tried again.
@@ -3973,245 +4093,28 @@ fn smart_unfolding_reduce_match(
     smart_unfolding_reduce(chk, r)
 }
 
-/// `ReduceMatcherResult`: reduced, stuck (the matcher's value applied, in weak head normal
-/// form), or not a full matcher application.
-enum Matched {
-    Reduced(ExprId),
-    Stuck(ExprId),
-    Not,
-    /// Applied to fewer than its parameters, motive, discriminants and alternatives.
-    Partial,
-}
-
-/// `reduceMatcher? e` on the checker, `e` the application of the matcher `f` to `args`: the
-/// matcher's value applied to its parameters, motive and discriminants, then to one free
-/// variable per alternative, is reduced by `whnfMatcher` (`whnf`, with `canUnfoldAtMatcher` at
-/// the reducible transparencies); a result headed by an alternative's variable selects it.
-/// `None`: a partial application, or stuck. Not mirrored yet: `unfoldNestedDIte` of the
-/// matcher's value at the reducible transparencies.
+/// `reduceMatcher? e` on the checker, `e` the application of the matcher `f` to `args`: [`matcher::reduce_matcher`].
 fn reduce_matcher(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    f: ExprId,
-    args: &[ExprId],
-    info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
-) -> slean_meta_arena::R<Option<ExprId>> {
-    Ok(match reduce_matcher_core(chk, f, args, info, false)? {
-        Matched::Reduced(r) => Some(r),
-        Matched::Stuck(_) | Matched::Not | Matched::Partial => None,
-    })
-}
-
-/// [`reduce_matcher`], telling a stuck matcher from one that does not apply. With `faithful`, a
-/// stuck matcher's term is Meta's: the alternatives' variables are the telescope's own (named by
-/// the generator, outside any local context, as Meta's escape `forallBoundedTelescope`).
-fn reduce_matcher_core(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     f: ExprId,
     args: &[ExprId],
     info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
     faithful: bool,
 ) -> slean_meta_arena::R<Matched> {
-    use TransparencyMode as T;
     if matcher_info::arity(info) > args.len() {
         return Ok(Matched::Partial);
     }
-    let num_alts = matcher_info::num_alts(info);
-    let prefix = matcher_info::get_first_alt_pos(info).min(args.len());
-    // The matcher's value at its universe levels (a closed term, kept for the session).
-    let TExprView::Const(c, us_id) = chk.st.expr_view(f) else {
-        return Ok(Matched::Not);
-    };
     // `getConstInfo declName`
-    if with_const_facts(chk, c, |f, env| f.kind(env)).is_none() {
+    if let TExprView::Const(c, _) = chk.st.expr_view(f)
+        && with_const_facts(chk, c, |f, env| f.kind(env)).is_none()
+    {
         return unknown_constant(chk, c);
     }
-    let t = chk.ctx.transparency();
-    let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
-        || matches!(t, T::Reducible | T::Instances | T::Implicit);
-    let need_dite = matches!(t, T::Reducible | T::Instances | T::Implicit);
-    let exporting = chk.ctx.env.is_exporting();
-    let imported = with_const_facts(chk, c, |f, _| f.imported);
-    let known = if imported {
-        chk.ctx
-            .imported
-            .borrow()
-            .matchers
-            .get(&(c, us_id, exporting, need_dite))
-            .copied()
-    } else {
-        chk.ctx
-            .tables()
-            .matchers
-            .borrow()
-            .get(&(c, us_id, need_dite))
-            .copied()
+    let shape = matcher::Shape {
+        first_alt: matcher_info::get_first_alt_pos(info).min(args.len()),
+        num_alts: matcher_info::num_alts(info),
     };
-    let cval = match known {
-        Some(x) => x,
-        None => {
-            let Some(ci) = chk.find_or_load_const(c) else {
-                return Ok(Matched::Not);
-            };
-            let ps = ci.cval().level_params.clone();
-            let us = chk.st.levels(us_id).to_vec();
-            if ps.len() != us.len() {
-                return Ok(Matched::Not);
-            }
-            // `instantiateValueLevelParams constInfo declLevels`
-            let Some(value) = chk.constant_value(c) else {
-                let failure = slean_meta_arena::Throw::NoValue(c);
-                return slean_meta_arena::error::throw(chk, failure);
-            };
-            let mut cval = chk.instantiate_level_params(value, &ps, &us);
-            // `reduceMatcher?` (Lean/Meta/WHNF.lean): at `reducible`/`instances`/`implicit`,
-            // unfold nested `dite` constants in the matcher's value once (cached per matcher).
-            if need_dite {
-                cval = unfold_nested_dite(chk, cval);
-            }
-            if imported {
-                chk.ctx
-                    .imported
-                    .borrow_mut()
-                    .matchers
-                    .insert((c, us_id, exporting, need_dite), cval);
-            } else {
-                chk.ctx
-                    .tables()
-                    .matchers
-                    .borrow_mut()
-                    .insert((c, us_id, need_dite), cval);
-            }
-            cval
-        }
-    };
-    // `auxApp`: the value applied to the prefix; `forallBoundedTelescope (← inferType auxApp) numAlts`: a variable for each
-    // alternative.
-    let aux = chk.st.mk_apps(cval, &args[..prefix]);
-    let hs = slean_meta_arena::infer::matcher_alternatives(chk, aux, num_alts)?;
-    // The value with other variables in the alternatives' places already ([`MatcherBody`]): applied to the prefix, only the
-    // `casesOn` tree's spine is instantiated.
-    let body = matcher_body(chk, cval, prefix, num_alts);
-    let (app, alts) = match &body {
-        Some(body) => (chk.st.mk_apps(body.lam, &args[..prefix]), &body.alts),
-        None => (chk.st.mk_apps(aux, &hs), &hs),
-    };
-    let r = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))?;
-    let mut rargs = Vec::new();
-    let rf = chk.st.app_spine(r, &mut rargs);
-    if let Some(j) = alts.iter().position(|&h| h == rf) {
-        let res = chk.st.mk_apps(args[prefix + j], &rargs);
-        let res = chk.st.mk_apps(res, &args[prefix + num_alts..]);
-        return Ok(Matched::Reduced(slean_meta_arena::assign::head_beta(
-            chk, res,
-        )));
-    }
-    // `.stuck auxApp`: who asks by name sees it with the telescope's own variables.
-    Ok(Matched::Stuck(match &body {
-        Some(body) if faithful && body.alts.len() == hs.len() => {
-            let r = chk.abstract_fvars(r, &body.alts);
-            chk.instantiate_rev(r, &hs)
-        }
-        _ => r,
-    }))
-}
-
-/// `unfoldNestedDIte e` (Lean/Meta/WHNF.lean): if `e` contains any `dite` application, replace
-/// each `dite` constant (pre-order, without recursing into replacements) by its definition value
-/// instantiated at its universe levels; otherwise return `e` unchanged.
-fn unfold_nested_dite(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> ExprId {
-    let dite = <MetaCtx as ReduceCtx>::static_name(chk, name!("dite"));
-    let applied = |x| {
-        matches!(chk.st.expr_view(x), TExprView::App(..))
-            && matches!(chk.st.expr_view(chk.st.app_head(x)), TExprView::Const(c, _) if c == dite)
-    };
-    if !walk::find(&chk.st, e, |_, _| true, applied) {
-        return e;
-    }
-    let Some(ci) = chk.find_or_load_const(dite) else {
-        return e;
-    };
-    let lps = ci.cval().level_params.clone();
-    // Always materialize lazily-loaded constant bodies via `constant_value` (`dv.value` is
-    // `ExprId::INVALID` until forced).
-    let Some(val) = chk.constant_value(dite) else {
-        return e;
-    };
-    fn go(
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        dite: NameId,
-        lps: &[NameId],
-        val: ExprId,
-        e: ExprId,
-        memo: &mut FxHashMap<ExprId, ExprId>,
-    ) -> ExprId {
-        if let Some(&r) = memo.get(&e) {
-            return r;
-        }
-        let r = match chk.st.expr_view(e) {
-            TExprView::Const(c, ls) if c == dite => {
-                let us = chk.st.levels(ls).to_vec();
-                if us.len() == lps.len() {
-                    chk.instantiate_level_params(val, lps, &us)
-                } else {
-                    e
-                }
-            }
-            TExprView::App(f, a) => {
-                let f2 = go(chk, dite, lps, val, f, memo);
-                let a2 = go(chk, dite, lps, val, a, memo);
-                if f2 == f && a2 == a {
-                    e
-                } else {
-                    chk.st.mk_app(f2, a2)
-                }
-            }
-            TExprView::Lam(n, d, b, bi) => {
-                let d2 = go(chk, dite, lps, val, d, memo);
-                let b2 = go(chk, dite, lps, val, b, memo);
-                if d2 == d && b2 == b {
-                    e
-                } else {
-                    chk.st.mk_lam(n, d2, b2, bi)
-                }
-            }
-            TExprView::Pi(n, d, b, bi) => {
-                let d2 = go(chk, dite, lps, val, d, memo);
-                let b2 = go(chk, dite, lps, val, b, memo);
-                if d2 == d && b2 == b {
-                    e
-                } else {
-                    chk.st.mk_pi(n, d2, b2, bi)
-                }
-            }
-            TExprView::Let(n, t, v, b, nondep) => {
-                let t2 = go(chk, dite, lps, val, t, memo);
-                let v2 = go(chk, dite, lps, val, v, memo);
-                let b2 = go(chk, dite, lps, val, b, memo);
-                if t2 == t && v2 == v && b2 == b {
-                    e
-                } else {
-                    chk.st.mk_let(n, t2, v2, b2, nondep)
-                }
-            }
-            TExprView::Proj(sn, i, x) => {
-                let x2 = go(chk, dite, lps, val, x, memo);
-                if x2 == x {
-                    e
-                } else {
-                    chk.st.mk_proj(sn, i, x2)
-                }
-            }
-            TExprView::MData(m, x) => {
-                let x2 = go(chk, dite, lps, val, x, memo);
-                if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
-            }
-            _ => e,
-        };
-        memo.insert(e, r);
-        r
-    }
-    let mut memo = FxHashMap::default();
-    go(chk, dite, &lps, val, e, &mut memo)
+    matcher::reduce_matcher(chk, f, args, shape, faithful)
 }
 
 /// `getStructuralRecArgPos? c` (`eqnInfoExt.find? env c`'s `recArgPos`, Lean's
@@ -4269,77 +4172,9 @@ fn structural_rec_arg_pos(
     )
 }
 
-/// A matcher's value (at its universe levels) with its alternatives' variables in place:
-/// `fun params motive discrs => body[alts := alts]`, the alternatives being placeholder variables
-/// ([`PLACEHOLDER_FVAR`]) that live as long as the overlay. `whnf` of it applied to a prefix
-/// instantiates only the subterms that mention the prefix (the `casesOn` tree's spine and
-/// motives), not the alternatives' leaves; a result headed by a placeholder selects that
-/// alternative. Nothing in `whnf`'s iota path infers an alternative's type: a placeholder's is a
-/// constant no environment has, so a use of it declines.
-pub(crate) struct MatcherBody {
-    lam: ExprId,
-    alts: Vec<ExprId>,
-}
-
-/// The first index of the placeholder variables ([`MatcherBody`]) among the foreign ones: far
+/// The first index of the placeholder variables ([`Placeholders`]) among the foreign ones: far
 /// past any question's own.
 const PLACEHOLDER_FVAR: u32 = Vars::Placeholder.first() & !FOREIGN_FVAR;
-
-/// [`MatcherBody`] of the matcher value `cval` (memoized by it for the overlay); `None` when the
-/// value is not a `fun` of `prefix + num_alts` binders.
-fn matcher_body(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    cval: ExprId,
-    prefix: usize,
-    num_alts: usize,
-) -> Option<std::rc::Rc<MatcherBody>> {
-    let key = (cval, prefix, num_alts);
-    if let Some(b) = chk.ctx.imported.borrow().matcher_bodies.get(&key) {
-        return Some(b.clone());
-    }
-    let mut binders = Vec::with_capacity(prefix);
-    let mut e = cval;
-    for i in 0..prefix + num_alts {
-        let TExprView::Lam(n, t, b, bi) = chk.st.expr_view(e) else {
-            return None;
-        };
-        if i < prefix {
-            binders.push((n, t, bi));
-        }
-        e = b;
-    }
-    if chk.ctx.imported.borrow().placeholder_decl.is_none() {
-        let c = MetaCtx::static_name(chk, name!("_slean.matcherAlternative"));
-        let ls = chk.st.intern_levels(&[]);
-        let ty = chk.st.mk_const(c, ls);
-        chk.ctx.imported.borrow_mut().placeholder_decl = Some(LocalDecl {
-            name: c,
-            ty,
-            value: None,
-            bi: slean_term::BinderInfo::Default,
-        });
-    }
-    let first = {
-        let mut im = chk.ctx.imported.borrow_mut();
-        let first = im.placeholders;
-        im.placeholders += num_alts;
-        first
-    };
-    let alts: Vec<ExprId> = (first..first + num_alts)
-        .map(|i| chk.st.mk_fvar(Vars::Placeholder.nth(i)))
-        .collect();
-    let mut lam = chk.instantiate_rev(e, &alts);
-    for &(n, t, bi) in binders.iter().rev() {
-        lam = chk.st.mk_lam(n, t, lam, bi);
-    }
-    let body = std::rc::Rc::new(MatcherBody { lam, alts });
-    chk.ctx
-        .imported
-        .borrow_mut()
-        .matcher_bodies
-        .insert(key, body.clone());
-    Some(body)
-}
 
 /// Native `Lean.Meta.whnf` / `Lean.Meta.whnfCore` (Stage 5C): runs `slean-meta-arena`'s
 /// `Checker::whnf` / `Checker::whnf_core` on `Persist`'s persistent overlay (with `lazy_fvars`
@@ -4492,7 +4327,7 @@ fn reduce_matcher_question(
     let Some(info) = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &name) else {
         return Ok(Err(0));
     };
-    Ok(match reduce_matcher_core(chk, f, &args, &info, true)? {
+    Ok(match reduce_matcher(chk, f, &args, &info, true)? {
         Matched::Reduced(r) => Ok((0, r)),
         Matched::Stuck(r) => Ok((1, r)),
         Matched::Not => Err(0),
@@ -6419,8 +6254,8 @@ struct SessionTables {
     session_locals: RefCell<FxHashMap<NameId, Obj>>,
     /// Whether a constant is a class (`isClass`), for the session.
     classes: RefCell<FxHashMap<NameId, bool>>,
-    /// Matchers' types and values at universe levels (`(c, us, unfold_dite)`, [`reduce_matcher`]).
-    matchers: RefCell<FxHashMap<(NameId, slean_term::LevelsId, bool), ExprId>>,
+    /// Matchers (`(c, unfold_dite)`, [`reduce_matcher`]).
+    matchers: RefCell<FxHashMap<(NameId, bool), std::rc::Rc<Matcher>>>,
 }
 
 impl SessionTables {
@@ -8323,8 +8158,15 @@ impl Dec {
         let kv = match exact {
             Some(kind) => KVMap(vec![(self.name(st, kind.as_obj()), DataValue::Bool(true))]),
             None => {
-                let kept = DataValue::Kept(slean_term::Keeper::Question, self.kv_slot(data_0));
-                KVMap(vec![(NameId::ANONYMOUS, kept)])
+                // (The engine compares these maps itself: `ArenaCtx::mdata_eq`.)
+                let object = self.kv_slot(data_0);
+                let by = slean_term::Keeper::Question;
+                let kept = slean_term::Kept {
+                    by,
+                    object,
+                    like: object,
+                };
+                KVMap(vec![(NameId::ANONYMOUS, DataValue::Kept(kept))])
             }
         };
         st.intern_mdata(kv)

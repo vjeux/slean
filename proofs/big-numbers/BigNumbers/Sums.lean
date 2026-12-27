@@ -28,6 +28,7 @@ does (`row`), so that both have one model here. `row` takes the limbs in turns o
 | `subMag` | `engines/slean-base/src/mag.rs` `sub_mag_into` | `858e6fc3` |
 | `trySubMag` | `engines/slean-base/src/mag.rs` `try_sub_mag_into` | `bbdefdbc` |
 | `subMag` | `engines/slean-base/src/mag.rs` `sub_mag` | `6b8cca54` |
+| `subTo` | `engines/slean-base/src/mag.rs` `sub_to` | `564891e0` |
 -/
 
 namespace BigNumbers
@@ -332,6 +333,30 @@ theorem addMag_normal {β : Nat} (hβ : 1 < β) {a b : List Nat} (ha : Limbs β 
 
 /-- `sub_mag_into`: for an `a` that's at least `b`. -/
 def subMag (β : Nat) (a b : List Nat) : List Nat := norm (difference β a b).1
+
+/-- `sub_to`: the difference in the place of the number that's taken away, whose limbs the step has first, then. -/
+def subTo (β : Nat) (a r : List Nat) : List Nat := norm (row (fun r a c => borrowingSub β a r c) false r a).1
+
+theorem row_flip (step : Nat → Nat → Bool → Nat × Bool) (c : Bool) (xs ys : List Nat) : row (fun x y c => step y x c) c xs ys = row step c ys xs := by
+  induction xs generalizing c ys with
+  | nil => cases ys <;> rfl
+  | cons x xs ih => cases ys with
+    | nil => rfl
+    | cons y ys => simp only [row, ih]
+
+/-- **`sub_to` is the difference,** for a number as long as the one that it's taken from and no greater. -/
+theorem subTo_right {β : Nat} {a r : List Nat} (h : r.length = a.length) (le : value β r ≤ value β a) (ha : Limbs β a) (hr : Limbs β r) :
+    value β (subTo β a r) = value β a - value β r ∧ Limbs β (subTo β a r) ∧ Normal (subTo β a r) := by
+  rw [subTo, row_flip (borrowingSub β)]
+  obtain ⟨v, n, s⟩ := row_sub false h.symm ha hr
+  have lt := value_lt s
+  rw [n] at lt
+  refine ⟨?_, s.norm, norm_normal _⟩
+  rw [value_norm]
+  generalize row (borrowingSub β) false a r = d at *
+  cases c : d.2
+  · rw [c] at v; simp only [Bool.toNat_false, Nat.mul_zero, Nat.add_zero] at v; omega
+  · rw [c] at v; simp only [Bool.toNat_false, Bool.toNat_true, Nat.mul_one, Nat.add_zero] at v; omega
 
 /-- `try_sub_mag_into`: none where the second one is longer, or something is borrowed at the end. -/
 def trySubMag (β : Nat) (a b : List Nat) : Option (List Nat) :=

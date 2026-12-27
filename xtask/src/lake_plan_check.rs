@@ -67,9 +67,13 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "== fuzz: {steps} changes, seed {seed} ({})",
             scratch.display()
         );
-        let mut f = crate::lake_plan_fuzz::fuzz(&slean, &stock, steps, seed, &scratch);
+        let (mut f, mut said) = crate::lake_plan_fuzz::fuzz(&slean, &stock, steps, seed, &scratch);
         if args.has("strace") {
-            f.extend(audit_each_kind(&slean, &stock, &scratch.join("each"))?);
+            let each = audit_each_kind(&slean, &stock, &scratch.join("each"))?;
+            if !each.is_empty() {
+                said.wrong.insert("each kind".into());
+            }
+            f.extend(each);
         }
         if !args.has("keep") {
             let _ = std::fs::remove_dir_all(&scratch);
@@ -77,6 +81,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         for x in &f {
             println!("  FAIL {x}");
         }
+        println!("{}", said.line());
         return if f.is_empty() {
             println!("lake-plan-check: ok");
             Ok(())

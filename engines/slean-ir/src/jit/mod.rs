@@ -33,6 +33,7 @@ use cranelift_module::{
 use crate::abi::{self, Obj};
 use crate::c_fn::{CFn, Counts};
 use crate::code::{FnId, intern, name_of};
+use crate::field_reads::{Read, Reads, Watched};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::{Name, Owner};
 use crate::native::{self, Kind};
@@ -62,6 +63,7 @@ mod places;
 pub mod plugin;
 mod registers;
 pub mod rest;
+pub mod runtime_computes;
 pub mod shim;
 mod small;
 mod stack_alloc;
@@ -2161,7 +2163,11 @@ impl Jit {
         callee: &dyn Fn(&Name) -> Option<Arc<Decl>>,
         right: &mut FxMap<Name, bool>,
     ) -> Option<(Decl, crate::code::FxSet<VarId>)> {
-        let callee = &|f: &Name| self.defined.get(&intern(f)).and_then(|_| callee(f));
+        // (one that asks the runtime does that where it's called)
+        let callee = &|f: &Name| {
+            let here = self.defined.contains_key(&intern(f)) && self.computed(f).is_none();
+            here.then(|| callee(f)).flatten()
+        };
         let on_words = |f: &Name| {
             c_fn(&*self.env, f).is_some_and(|f| f.on_numbers() && ops::has_machine_code(f))
         };
@@ -2389,7 +2395,8 @@ impl Jit {
     /// spec 046 FR3: whether `d` can have an internal entry returning in registers: a function whose calls can be
     /// jumps ([`Convention::jumps`]).
     pub(super) fn mv_eligible(&self, d: &Decl) -> bool {
-        self.convention(d, false).jumps()
+        // (one that gives what the runtime's function gave it, gives an object)
+        self.convention(d, false).jumps() && self.computed(d.name()).is_none()
     }
 
     /// spec 046 FR3: declares the internal entries of the unit's functions `plans` gives a layout
@@ -2660,6 +2667,20 @@ impl Jit {
         })
     }
 
+    /// spec 043 FR20: whether the check of ownership says that each object which somebody may look into by `reads` has all its parts there. Asked where the
+    /// first such look is lowered, of the whole function.
+    fn right_to_look(&self, reads: &Reads) -> bool {
+        let Some((d, _)) = &self.judged else {
+            return false;
+        };
+        let sigs = |f: &Name| self.called(f);
+        let said = crate::opt::own::whole(d.decl(), d.frame(), reads, &sigs);
+        if let Err(why) = &said {
+            slean_base::logln!("jit", "reads: {} refused: {why}", d.decl().name());
+        }
+        said.is_ok()
+    }
+
     /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
     fn define_judged(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
         // spec 015 FR97: what is lowered binds each number once, as what came in did ([`Jit::compile_inner`]):
@@ -2686,6 +2707,11 @@ impl Jit {
             } else {
                 Default::default()
             };
+            // (nobody is told of what an object file's code reads)
+            let reads = match self.is_aot() {
+                true => Reads::default(),
+                false => Reads::of(body),
+            };
             let b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
             let mut t = Translator {
                 jit: self,
@@ -2697,6 +2723,8 @@ impl Jit {
                 callees: FxMap::default(),
                 defs: FxMap::default(),
                 asks: Default::default(),
+                reads,
+                right_to_look: Default::default(),
                 facts: Facts::default(),
                 hb: 0,
                 versioned: 0,
@@ -3033,6 +3061,9 @@ struct Translator<'a, 'b> {
     /// The definitions of the function's variables that say something of small numbers (spec 015 FR46, spec 047 FR3).
     defs: FxMap<VarId, NatDef>,
     asks: leaves::Asks,
+    /// What each read of an object's field is, and what the check says of the looks into objects ([`Jit::right_to_look`]).
+    reads: Reads,
+    right_to_look: std::cell::OnceCell<bool>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
@@ -3461,6 +3492,7 @@ impl Translator<'_, '_> {
                 self.set(p.x, v);
             }
         }
+        self.ask_the_runtime()?;
         let header = self.b.create_block();
         self.b.ins().jump(header, &[]);
         self.b.switch_to_block(header);
@@ -3481,43 +3513,97 @@ impl Translator<'_, '_> {
         self.asks.none_missed()
     }
 
-    /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
-    /// has a shape someone watches. No test where the code knows the second half of `o`'s header
+    /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o`, which gives `x` ([`crate::field_reads`]),
+    /// when `o` has a shape someone watches. No test where the code knows the second half of `o`'s header
     /// (`known`), another's: under a `case` on it, as every loop over a tree or a list is (binarytrees
     /// was 14% slower with one). Ahead-of-time code has none.
-    fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>) {
-        if self.jit.is_aot() {
+    ///
+    /// The state of a loop has the shape of a structure that's watched wherever it's a pair, or three or four values: what tells
+    /// that structure from it is asked here, in a small batch ([`Jit::inline_rc`]), and else by who is called.
+    fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>, x: VarId) {
+        if self.jit.is_aot() || self.reads.how(x) == Read::LetGo {
             return;
         }
-        let mut watched = None;
-        for header in crate::field_reads::headers_to_test(i) {
-            if known.is_some_and(|k| k != header) {
-                continue;
-            }
-            // The header's second half.
-            let (head, is) = watched.unwrap_or_else(|| {
-                let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
-                (head, None)
-            });
-            let same = self
-                .b
-                .ins()
-                .icmp_imm_u(IntCC::Equal, head, i64::from(header));
-            let is = is.map_or(same, |is| self.b.ins().bor(is, same));
-            watched = Some((head, Some(is)));
-        }
-        let Some((_, Some(is))) = watched else {
+        let watched = crate::field_reads::to_test(i);
+        let watched = watched.filter(|w| known.is_none_or(|k| k == w.header));
+        let watched: Vec<&Watched> = watched.collect();
+        let mut headers: Vec<u32> = watched.iter().map(|w| w.header).collect();
+        headers.sort_unstable();
+        headers.dedup();
+        let Some((first, others)) = headers.split_first() else {
             return;
         };
-        let told = self.b.create_block();
-        let read = self.b.create_block();
+        let right = || self.jit.right_to_look(&self.reads);
+        let how = match self.reads.how(x) {
+            Read::Whole if !*self.right_to_look.get_or_init(right) => Read::Opened,
+            how => how,
+        };
+        let [ask, told, read] = [(); 3].map(|()| self.b.create_block());
         self.b.set_cold_block(told);
-        self.b.ins().brif(is, told, &[], read, &[]);
+        // The header's second half.
+        let head = self.b.ins().load(types::I32, NOTRAP, o, 4);
+        let is = |t: &mut Self, header: &u32| {
+            (t.b.ins()).icmp_imm_u(IntCC::Equal, head, i64::from(*header))
+        };
+        let first = is(self, first);
+        let any = others.iter().fold(first, |any, header| {
+            let is = is(self, header);
+            self.b.ins().bor(any, is)
+        });
+        self.b.ins().brif(any, ask, &[], read, &[]);
+        self.b.switch_to_block(ask);
+        let like_a_state = |header: &&u32| {
+            let mut of_so_many = 2..=4;
+            of_so_many.any(|objs| **header == crate::field_reads::header(0, objs, 0))
+        };
+        if self.jit.inline_rc {
+            for header in headers.iter().filter(like_a_state) {
+                let [has, next] = [(); 2].map(|()| self.b.create_block());
+                let is = is(self, header);
+                self.b.ins().brif(is, has, &[], next, &[]);
+                self.b.switch_to_block(has);
+                for w in watched.iter().filter(|w| w.header == *header) {
+                    let not = self.b.create_block();
+                    w.asked(how).for_each(|h| self.go_on_if_held(o, h, not));
+                    self.b.ins().jump(told, &[]);
+                    self.b.switch_to_block(not);
+                }
+                self.b.ins().jump(read, &[]);
+                self.b.switch_to_block(next);
+            }
+        }
+        self.b.ins().jump(told, &[]);
         self.b.switch_to_block(told);
-        let field = self.b.ins().iconst(types::I32, i64::from(i));
+        let opened = match how {
+            Read::Opened => crate::field_reads::OPENED,
+            _ => 0,
+        };
+        let field = self.b.ins().iconst(types::I32, i64::from(i | opened));
         self.call_rt("slean_ir_rt_field_read", &[o, field]);
         self.b.ins().jump(read, &[]);
         self.b.switch_to_block(read);
+    }
+
+    /// Goes on in a new block where `o` holds that, and to `not` where it doesn't.
+    fn go_on_if_held(&mut self, o: ir::Value, h: &abi::Held, not: ir::Block) {
+        let [object, on] = [(); 2].map(|()| self.b.create_block());
+        let at = 8 + 8 * i32::from(h.field);
+        let held = self.b.ins().load(types::I64, NOTRAP, o, at);
+        if h.zero {
+            let other = self.b.create_block();
+            let is_zero = self.b.ins().icmp_imm_u(IntCC::Equal, held, 1);
+            self.b.ins().brif(is_zero, on, &[], other, &[]);
+            self.b.switch_to_block(other);
+        }
+        let scalar = self.b.ins().band_imm_u(held, 1);
+        self.b.ins().brif(scalar, not, &[], object, &[]);
+        self.b.switch_to_block(object);
+        let tag = self.b.ins().load(types::I8, NOTRAP, held, 7);
+        let above = self.b.ins().iadd_imm_s(tag, -i64::from(h.first));
+        let most = i64::from(h.last - h.first);
+        let is = (self.b.ins()).icmp_imm_u(IntCC::UnsignedLessThanOrEqual, above, most);
+        self.b.ins().brif(is, on, &[], not, &[]);
+        self.b.switch_to_block(on);
     }
 
     /// spec 015 FR12: counts a run (a call, or a loop iteration: the header is where self tail calls jump) in `counter`, has the
@@ -4906,11 +4992,11 @@ impl Translator<'_, '_> {
                     None => self.b.ins().iconst(types::I64, 1),
                 }
             }
-            Expr::Proj(i, x) | Expr::UProj(i, x) => {
-                let o = self.get(*x);
+            Expr::Proj(i, y) | Expr::UProj(i, y) => {
+                let o = self.get(*y);
                 if matches!(e, Expr::Proj(..)) {
-                    let known = self.facts.ctors.get(x).and_then(|&(_, header)| header);
-                    self.tell_field_read(o, *i, known);
+                    let known = self.facts.ctors.get(y).and_then(|&(_, header)| header);
+                    self.tell_field_read(o, *i, known, x);
                 }
                 self.b.ins().load(types::I64, NOTRAP, o, (8 + 8 * i) as i32)
             }

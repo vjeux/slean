@@ -79,12 +79,13 @@ const BUGS: [(&str, &str, &str); 10] = [
 
 /// What the proved checks refuse of what the passes make of `Init`, on each path: functions with an object in
 /// their frame, other functions, functions with fewer counts, loops with their state in variables, functions that
-/// write into a freed cell (spec 048 FR9), functions with others' code in the place of calls (FR10). Each is compiled as it was, which is right and slower, and nothing else
+/// write into a freed cell (spec 048 FR9), functions with others' code in the place of calls (FR10), and functions in which somebody who's told of the
+/// read of an object's field may look into the object (spec 043 FR20). Each is compiled as it was, which is right and slower, and nothing else
 /// says so: these numbers may only fall.
-const REFUSED: [(&str, [usize; 6]); 3] = [
-    ("lib", [0, 0, 0, 0, 0, 1]),
-    ("exe", [0, 0, 0, 10, 0, 1]),
-    ("jit", [0, 0, 0, 0, 0, 1]),
+const REFUSED: [(&str, [usize; 7]); 3] = [
+    ("lib", [0, 0, 0, 0, 0, 1, 0]),
+    ("exe", [0, 0, 0, 10, 0, 1, 0]),
+    ("told", [0, 0, 0, 0, 0, 1, 0]),
 ];
 
 /// How long each step may take.
@@ -146,7 +147,11 @@ fn parse(out: &str) -> Result<Said, String> {
 fn as_expected(path: &str, said: &Said) -> Result<(), String> {
     let want: BTreeSet<String> = EXPECTED.iter().map(|s| s.to_string()).collect();
     // (the JIT compiles no declaration whose code is C's, these among them)
-    let want = if path == "jit" { BTreeSet::new() } else { want };
+    let want = if path == "told" {
+        BTreeSet::new()
+    } else {
+        want
+    };
     let refused: BTreeSet<String> = said.no.keys().cloned().collect();
     let new: Vec<_> = refused.difference(&want).cloned().collect();
     let gone: Vec<_> = want.difference(&refused).cloned().collect();
@@ -533,13 +538,14 @@ fn promises_as_expected(t: Result<Tied, String>) -> Result<String, String> {
 /// What slean's log `jit` tells of functions that the check refused, on `path`; an error unless they are as many
 /// as [`REFUSED`] has.
 fn refused(path: &str, log: &str) -> Result<String, String> {
-    const KINDS: [&str; 6] = [
+    const KINDS: [&str; 7] = [
         "with an object in the frame",
         "other functions",
         "with fewer counts",
         "loops",
         "writes into a freed cell",
         "with others' code",
+        "with an object to look into",
     ];
     let kind = |l: &str| {
         let made = |what: &str| l.starts_with(what) && l.contains(" refused: ");
@@ -550,6 +556,7 @@ fn refused(path: &str, log: &str) -> Result<String, String> {
             made("loop: "),
             made("reuse: "),
             made("inline: "),
+            made("reads: "),
         ];
         is.iter().position(|is| *is)
     };
@@ -639,7 +646,7 @@ pub fn run(stock: &Path) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
     // (the passes that the proved checks watch are an executable's, spec 048 FR6)
-    for (name, path) in [("lib", "lib"), ("exe", "exe"), ("jit", "jit")] {
+    for (name, path) in [("lib", "lib"), ("exe", "exe"), ("jit", "told")] {
         let dump = dir.join(format!("{name}.dump"));
         let damage = dir.join(format!("{name}.damage"));
         let promises = dir.join(format!("{name}.promises"));
@@ -724,7 +731,7 @@ mod tests {
     /// so; other lines of the log count for nothing.
     #[test]
     fn a_refusal_more_or_less_than_the_number_fails() {
-        let log = |n: [usize; 6]| {
+        let log = |n: [usize; 7]| {
             let lines = [
                 "as it was (frame): M.f: why\n",
                 "as it was: M.f: why\n",
@@ -732,6 +739,7 @@ mod tests {
                 "loop: M.f refused: why\nloop: M.g: shapes 1 2 any\n",
                 "reuse: M.f refused: why\nreuse: M.g: 2 cells\n",
                 "inline: M.f refused: why\n",
+                "reads: M.f refused: why\n",
             ];
             lines
                 .iter()
@@ -926,8 +934,8 @@ mod tests {
                 .unwrap_err()
                 .contains("no longer refused")
         );
-        assert_eq!(run("jit", &no(&[])), Ok(()));
-        assert!(run("jit", &no(&["f"])).is_err());
+        assert_eq!(run("told", &no(&[])), Ok(()));
+        assert!(run("told", &no(&["f"])).is_err());
         // the reason is kept, for the known bugs
         assert_eq!(said(&no(&["g"])).unwrap().no["g"], "why\n");
         let unsupported = no(&EXPECTED) + "  lib unsupported: 2 functions, 7 lines of IR\n";

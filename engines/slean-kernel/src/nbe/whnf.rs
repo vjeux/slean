@@ -19,6 +19,8 @@ pub(super) enum At {
     Value(V),
     /// The lambda applied to some arguments, [`SPINE_PART`] at most, which is no value (spec 014 FR109).
     Applied(V, Args),
+    /// Such a one, whose form is this ([`Vk::reduct_form`]).
+    Known(V),
 }
 
 type Args = smallvec::SmallVec<[V; 8]>;
@@ -74,6 +76,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             At::Applied(..) => {
                 self.one_more()?;
                 self.whnf_core_from(at, cheap)
+            }
+            At::Known(form) => {
+                self.one_more()?;
+                Ok(form)
             }
         }
     }
@@ -219,6 +225,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.guard()?;
         // The terms on the way whose form is kept, by their keys: the form is the last one's.
         let mut on_the_way: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
+        // The recursors' applications that led to a lambda applied to arguments, for [`Vk::keep_reduct_form`].
+        let mut reduced: smallvec::SmallVec<[V; 8]> = smallvec::SmallVec::new();
         // The last lambda applied to arguments that was passed, which is no value, with how much had been kept by then ([`Vk::keep`]), and how many
         // of them there were since the last term with a key.
         let mut last: Option<(V, Args, u64)> = None;
@@ -238,6 +246,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 At::Applied(f, args) => self.mk_apps(f, &args),
                 At::Value(v) => v,
+                At::Known(form) => break form,
             };
             if self.tag(v) == Tag::MData {
                 at = At::Value(V::of_field(self.node(v).c));
@@ -331,11 +340,25 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                         Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
                     ) =>
                 {
-                    let Some(r) = self.reduce_recursor(v)? else {
+                    if let Some(form) = self.reduct_form(v) {
+                        at = At::Known(form);
+                        continue;
+                    }
+                    // (Such a step asks for nothing that can have another answer another time, or the check is made again: so `v` leads there each
+                    // time. Where all is kept nobody asks for this form, and there's no other way left to make the check.)
+                    let leads = !self.can_differ(NameId(hn.a));
+                    let passing = self.passing;
+                    self.passing |= leads && !self.keeps_all();
+                    let r = self.reduce_recursor(v)?;
+                    self.passing = passing;
+                    let Some(r) = r else {
                         break v;
                     };
                     if self.diag_unfolds.is_some() {
                         self.count_unfold(v);
+                    }
+                    if leads && self.is_applied_lambda(&r) {
+                        reduced.push(v);
                     }
                     r
                 }
@@ -347,8 +370,43 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let kept = self.keep(self.memo(k).whnf_core, form)?;
                 self.memo_mut(k).whnf_core = kept;
             }
+            for v in reduced {
+                self.keep_reduct_form(v, form);
+            }
         }
         Ok(form)
+    }
+
+    /// Whether `at` is a lambda applied to arguments, a value or not.
+    #[inline(always)]
+    fn is_applied_lambda(&self, at: &At) -> bool {
+        match at {
+            At::Applied(..) => true,
+            At::Value(v) => self.tag(*v) == Tag::App && self.tag(self.head(*v).0) == Tag::Lam,
+            At::Known(_) => false,
+        }
+    }
+
+    /// Keeps `form`, what came of the lambda applied to arguments that `v`, an application of a constant, led to by its unfolding or by its recursor's
+    /// step. Lean's kernel keeps it for that lambda's application, which is passed here and asked for by nobody; but `v` leads there each time. So it's
+    /// kept for `v`, whose own place is free: Lean has no form for an application of a constant ([`Vk::may_be_kept`]). What's there stays.
+    ///
+    /// Without it a form that thousands of terms come to was worked out thousands of times, with all that follows from it (spec 014 FR109). It says
+    /// nothing that the check didn't know: the steps from `v` ask only for what has its answer by now (`Re` in proofs/StatesOfAReduction.lean).
+    #[inline(always)]
+    fn keep_reduct_form(&mut self, v: V, form: V) {
+        let m = self.memo_mut(v);
+        if m.whnf_core.is_none() {
+            m.whnf_core = form;
+        }
+    }
+
+    /// The form that [`Vk::keep_reduct_form`] has for `v`, if that's an application of a constant: any other term has its own there. (A check that keeps
+    /// all has it by Lean's own table.)
+    #[inline(always)]
+    fn reduct_form(&self, v: V) -> Option<V> {
+        let form = self.memo(v).whnf_core;
+        (!form.is_none() && self.const_head(v).is_some() && !self.keeps_all()).then_some(form)
     }
 
     /// The lambda `f` applied to `args`: as many of its binders filled as there are arguments, and its body on
@@ -523,7 +581,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let Some(next) = self.unfold(t1)? else {
                 return Ok(Ok(t1));
             };
-            t1 = self.whnf_core_at(next, false)?;
+            let leads = self.is_applied_lambda(&next);
+            let form = self.whnf_core_at(next, false)?;
+            if leads {
+                self.keep_reduct_form(t1, form);
+            }
+            t1 = form;
         }
     }
 
@@ -566,12 +629,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             return Ok(Some(At::Value(m)));
         }
+        if let Some(form) = self.reduct_form(v) {
+            return Ok(Some(At::Known(form)));
+        }
         let r = self.unfold_miss(v, known)?;
         stat!(self.unfolds);
         match r {
             Some(At::Value(u)) => self.memo_mut(v).unfold = u,
             // (no value to keep)
-            Some(At::Applied(..)) => {}
+            Some(At::Applied(..) | At::Known(_)) => {}
             None => self.memo_mut(v).unfold = NO_UNFOLD,
         }
         Ok(r)
