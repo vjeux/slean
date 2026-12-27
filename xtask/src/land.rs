@@ -16,7 +16,8 @@ pub const USAGE: &str = "  land --words FILE [--branch lean-<version>] [--checke
       from which this one differs in documentation alone.
       --words: what readers and approvers have themselves told whoever lands, a line each: the commit that they mean, who, and when and
       where, with tabs between. A commit whose message says `Read by X` or `Difference-Approved: X` lands with a line of X's for it, or for
-      one with the very same change; on a version's branch also for one on main that adds and takes out the same lines among others.
+      one with the very same change; on a version's branch also for one on main that adds and takes out the same lines among others. There, one
+      whose message names no reader lands with a reader's line for it, or for one with the very same change, too.
 ";
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -33,12 +34,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let words = std::fs::read_to_string(words).map_err(|e| format!("{words}: {e}"))?;
     let main = there("main");
     let main = (branch != "main").then_some(&main[..]);
-    let (unsaid, by_mains) = crate::commits::unsaid(&dir, &there(branch), "HEAD", &words, main)?;
-    for said in by_mains {
+    let words = crate::commits::words(&dir, &there(branch), "HEAD", &words, main)?;
+    for said in &words.notes {
         println!("land: {said}");
     }
-    if !unsaid.is_empty() {
-        return Err(format!("land: nothing pushed: {}", unsaid.join("\n  ")));
+    if !words.lacking.is_empty() {
+        let lacking = words.lacking.join("\n  ");
+        return Err(format!("land: nothing pushed: {lacking}"));
     }
     // The specs are documentation, for which no check is asked, and `spec-check` reads them.
     let beside = git(&dir, &["status", "--porcelain"])?;
@@ -46,7 +48,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Err("land: nothing pushed: there are changes beside the commit".into());
     }
     crate::specs::run(std::iter::empty()).map_err(|e| format!("land: nothing pushed: {e}"))?;
-    let new = land(&dir, branch)?;
+    let new = land(&dir, branch, &words.told)?;
     println!("land: {branch} is at {new}");
     Ok(())
 }
@@ -103,7 +105,8 @@ pub(crate) fn lean_of(dir: &Path, rev: &str) -> Option<String> {
 }
 
 /// Pushes HEAD to `origin`'s `branch`, a fast-forward of commits that the public repository may have, and reads it back.
-pub(crate) fn land(dir: &Path, branch: &str) -> Result<String, String> {
+/// `told`: those of them that a reader has told of, though their message doesn't ([`crate::commits::unread`]).
+pub(crate) fn land(dir: &Path, branch: &str, told: &[String]) -> Result<String, String> {
     let refused = |why: String| format!("land: nothing pushed: {why}");
     if branch != "main" && !branch.starts_with("lean-") {
         return Err(refused(format!(
@@ -130,7 +133,7 @@ pub(crate) fn land(dir: &Path, branch: &str) -> Result<String, String> {
         )));
     }
     crate::commits::refuse(dir, &old, &new).map_err(refused)?;
-    if let Some(why) = crate::commits::unread(dir, &old, &new)? {
+    if let Some(why) = crate::commits::unread(dir, &old, &new, told)? {
         return Err(refused(why));
     }
     if branch != "main" {
@@ -163,16 +166,16 @@ mod tests {
         let w = r.dir();
         for branch in ["lean-4.0.0", "main"] {
             r.commit("c.txt", "c\n", "on the branch");
-            land(&w, branch).unwrap();
+            land(&w, branch, &[]).unwrap();
             let there = r.at(branch);
             git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
             r.commit("d.txt", "d\n", "beside it");
-            let e = land(&w, branch).unwrap_err();
+            let e = land(&w, branch, &[]).unwrap_err();
             assert!(e.contains("rebase on it"), "{e}");
             assert_eq!(r.at(branch), there);
             git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
         }
-        assert!(land(&w, "wip").is_err());
+        assert!(land(&w, "wip", &[]).is_err());
     }
 
     /// spec 004 FR79: a commit lands whose message says who read it; documentation needs no reader.
@@ -187,14 +190,150 @@ mod tests {
             "a change\n\nNot read by t yet",
         ] {
             r.commit_as("c.txt", message, message);
-            let e = land(&w, "main").unwrap_err();
-            assert!(e.contains("says of no reader"), "{e}");
+            let e = land(&w, "main", &[]).unwrap_err();
+            let nobody = e.contains("says of no reader") || e.contains("begins with nobody");
+            assert!(nobody, "{e}");
             assert_eq!(r.at("main"), main);
             git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
         }
         r.commit_as("notes.md", "a word\n", "a word");
         r.commit("c.txt", "c\n", "a change");
-        assert_eq!(land(&w, "main"), Ok(git(&w, &["rev-parse", "HEAD"])));
+        assert_eq!(land(&w, "main", &[]), Ok(git(&w, &["rev-parse", "HEAD"])));
+    }
+
+    /// spec 004 FR79: on a Lean version's branch a commit whose message names nobody lands where a reader told whoever lands of it: of that commit, or
+    /// of one with the same change. Nobody else's word does, nor that of who approved its difference, nor one of another commit, of an older form of
+    /// it, or of `main`'s with other lines around; where the message names a reader, that one's word is asked for; and on `main` the name is.
+    #[test]
+    fn a_readers_own_word_is_enough_on_a_version() {
+        let r = Repo::new("own-word");
+        let w = r.dir();
+        let version = "lean-4.0.0";
+        git(&w, &["push", "-q", "origin", "HEAD:refs/heads/lean-4.0.0"]);
+        let base = git(&w, &["rev-parse", "HEAD"]);
+        let mains = |s: &str| format!("main's\na\nb\n{s}\nc\nmain's\n");
+        r.commit("f.txt", &mains("old"), "the file");
+        r.commit("f.txt", &mains("new"), "new");
+        let on_main = git(&w, &["rev-parse", "HEAD"]);
+        git(&w, &["checkout", "-q", "--detach", &base]);
+        r.commit(
+            "f.txt",
+            &mains("old").replace("b\n", "another\n"),
+            "the file",
+        );
+        land(&w, version, &[]).unwrap();
+        let there = r.at(version);
+        let words = |of: &str, main| crate::commits::words(&w, &there, "HEAD", of, main).unwrap();
+        let of = |commit: &str, who: &str| format!("{commit}\t{who}\tDec 27, a message\n");
+        let write = |line: &str, message: &str| {
+            git(&w, &["reset", "-q", "--hard", &there]);
+            let text = mains(line).replace("b\n", "another\n");
+            r.commit_as("f.txt", &text, message);
+            git(&w, &["rev-parse", "HEAD"])
+        };
+        let older = write("newer", "a change");
+        let approved = write(
+            "new",
+            "a change\n\nDifference-Approved: coordinator, Dec 27",
+        );
+        for (message, whose) in [
+            ("a change", String::new()),
+            ("a change", of(&there, "oracle")),
+            ("a change", of(&older, "oracle")),
+            ("a change", of(&on_main, "oracle")),
+            ("a change", of(&approved, "somebody")),
+            ("a change\n\nNot read by runtime.", String::new()),
+        ] {
+            write("new", message);
+            let all = words(&whose, Some(&on_main));
+            assert!(all.told.is_empty() && all.lacking.is_empty(), "{whose}");
+            let e = land(&w, version, &all.told).unwrap_err();
+            assert!(e.contains("says of no reader"), "{message}: {e}");
+            assert_eq!(r.at(version), there);
+        }
+        let tip = write("new", "a change");
+        let all = words(&of(&tip[..12], "oracle"), Some(&on_main));
+        assert_eq!(all.told, [&tip[..]]);
+        assert!(
+            all.notes[0].contains("`oracle` told of it: Dec 27"),
+            "{:?}",
+            all.notes
+        );
+        assert!(words(&of(&tip, "oracle"), None).told.is_empty(), "on main");
+        // (the same change under another message: written again, it's still the one that was read)
+        let again = write("new", "a change, said better");
+        assert_eq!(
+            words(&of(&tip, "oracle"), Some(&on_main)).told,
+            [&again[..]]
+        );
+        write(
+            "new",
+            "a change\n\nDifference-Approved: coordinator, Dec 27",
+        );
+        assert!(
+            words(&of(&approved, "coordinator"), Some(&on_main))
+                .told
+                .is_empty()
+        );
+        assert_eq!(
+            words(&of(&approved, "oracle"), Some(&on_main)).told.len(),
+            1
+        );
+        // whom a message names, in whatever words, has to have said so, whoever else has
+        for (says, whose) in [
+            ("Read by runtime.", 1),
+            ("(Read by runtime.)", 1),
+            ("`Read by runtime`", 1),
+            ("Looked through, and read  by: runtime.", 1),
+            ("READ BY the runtime", 1),
+            ("Reader: runtime", 1),
+            (
+                "Read on `main` by olean/db, elaborator core\nand runtime.",
+                3,
+            ),
+        ] {
+            write("new", &format!("a change\n\n{says}"));
+            let all = words(&of(&tip, "oracle"), Some(&on_main));
+            assert_eq!((all.told.len(), all.lacking.len()), (0, whose), "{says}");
+            let theirs = ["olean/db", "elaborator core", "runtime"].map(|r| of(&tip, r));
+            let all = words(&theirs.concat(), Some(&on_main));
+            assert!(all.told.is_empty() && all.lacking.is_empty(), "{says}");
+        }
+        let said_not = write("new", "a change\n\nNot read by runtime. By hand.");
+        assert_eq!(
+            words(&of(&tip, "oracle"), Some(&on_main)).told,
+            [&said_not[..]]
+        );
+        // a word names a commit, not a branch, whatever the branch is called; and it's for the place that was read
+        for branch in ["wip-of-mine", "deadbeef12", &tip[..12].to_uppercase()] {
+            git(&w, &["branch", "-f", branch, "HEAD"]);
+            let all =
+                crate::commits::words(&w, &there, "HEAD", &of(branch, "oracle"), Some(&on_main));
+            assert!(all.map_or(true, |all| all.told.is_empty()), "{branch}");
+        }
+        let two = |f: &str, g: &str| {
+            let body = |s: &str| {
+                format!(
+                    "{{\n    a();\n    b();\n    c();\n    {s}\n    d();\n    e();\n    f();\n}}\n"
+                )
+            };
+            format!("fn one() {}fn two() {}", body(f), body(g))
+        };
+        git(&w, &["reset", "-q", "--hard", &there]);
+        r.commit("two.rs", &two("asks();", "asks();"), "two alike");
+        let alike = git(&w, &["rev-parse", "HEAD"]);
+        r.commit_as("two.rs", &two("asks();", "skips();"), "a change");
+        let read = git(&w, &["rev-parse", "HEAD"]);
+        git(&w, &["reset", "-q", "--hard", &alike]);
+        r.commit_as("two.rs", &two("skips();", "asks();"), "a change");
+        let of_it = |main| crate::commits::words(&w, &alike, "HEAD", &of(&read, "oracle"), main);
+        assert!(
+            of_it(Some(&on_main)).unwrap().told.is_empty(),
+            "the other function"
+        );
+        let tip = write("new", "a change");
+        let told = words(&of(&tip, "oracle"), Some(&on_main)).told;
+        assert_eq!(land(&w, version, &told), Ok(tip));
     }
 
     /// spec 004 FR79, FR80: a reader or an approver whom a message names has to have said so: of that commit, or of one with the same change, and
@@ -205,8 +344,9 @@ mod tests {
         let w = r.dir();
         let base = git(&w, &["rev-parse", "HEAD"]);
         let unsaid = |words: &str| {
-            let (unsaid, _) = crate::commits::unsaid(&w, &base, "HEAD", words, None).unwrap();
-            unsaid
+            crate::commits::words(&w, &base, "HEAD", words, None)
+                .unwrap()
+                .lacking
         };
         let said = "a change that the oracle found\n\nRead by runtime (the proof;\nnot the numbers), by olean/db and tactics, who held it against 1,024.5 others: none of \\
                     the runtime's differ; and by elaborator core. Not read by frontend: `by hand`.\nBy oracle: all of it.\n\nWhat IR says of it.";
@@ -253,14 +393,16 @@ mod tests {
             missing.len() == 1 && missing[0].contains("`coordinator` approved"),
             "{missing:?}"
         );
-        assert!(crate::commits::unsaid(&w, &base, "HEAD", "12345678 oracle\n", None).is_err());
+        assert!(crate::commits::words(&w, &base, "HEAD", "12345678 oracle\n", None).is_err());
         for (who, says) in [
             ("somebody", "begins with nobody"),
             ("oracle and by perf-all", "`by perf-all`: nobody"),
         ] {
             git(&w, &["reset", "-q", "--hard", "HEAD~1"]);
             r.commit_as("e.txt", "e\n", &format!("a change\n\nRead by {who}."));
-            let e = crate::commits::unsaid(&w, &base, "HEAD", &all, None).unwrap_err();
+            let e = crate::commits::words(&w, &base, "HEAD", &all, None)
+                .err()
+                .unwrap();
             assert!(e.contains(says), "{e}");
         }
     }
@@ -282,18 +424,20 @@ mod tests {
         let here = |line: &str| of("main's", line).replace("b\n", "another\n");
         r.commit("f.txt", &here("old"), "the version's file");
         let base = git(&w, &["rev-parse", "HEAD"]);
-        let unsaid = |words: &str, main| crate::commits::unsaid(&w, &base, "HEAD", words, main);
+        let words =
+            |words: &str, main| crate::commits::words(&w, &base, "HEAD", words, main).unwrap();
         r.commit_as("f.txt", &here("new"), "new\n\nRead by oracle.");
-        let (left, by_mains) = unsaid(&word, Some(&mains)).unwrap();
+        let all = words(&word, Some(&mains));
+        let (left, by_mains) = (all.lacking, all.notes);
         assert!(left.is_empty() && by_mains.len() == 1, "{left:?}");
         assert!(by_mains[0].contains(&mains), "{by_mains:?}");
-        assert_eq!(unsaid(&word, None).unwrap().0.len(), 1);
-        assert_eq!(unsaid(&word, Some(&base)).unwrap().0.len(), 1);
+        assert_eq!(words(&word, None).lacking.len(), 1);
+        assert_eq!(words(&word, Some(&base)).lacking.len(), 1);
         let others = word.replace("oracle", "runtime");
-        assert_eq!(unsaid(&others, Some(&mains)).unwrap().0.len(), 1);
+        assert_eq!(words(&others, Some(&mains)).lacking.len(), 1);
         git(&w, &["reset", "-q", "--hard", &base]);
         r.commit_as("f.txt", &here("newer"), "new\n\nRead by oracle.");
-        assert_eq!(unsaid(&word, Some(&mains)).unwrap().0.len(), 1);
+        assert_eq!(words(&word, Some(&mains)).lacking.len(), 1);
     }
 
     /// spec 004 FR79: a version's branch holds `main`, so its head would be a fast-forward of `main`'s; it's another Lean's.
@@ -309,10 +453,10 @@ mod tests {
             &["push", "-q", "origin", "HEAD:main", "HEAD:lean-4.0.0"],
         );
         r.commit("c.txt", "c\n", "a change");
-        land(&w, "main").unwrap();
+        land(&w, "main", &[]).unwrap();
         r.commit(file, &of("4.0.0"), "for 4.0.0");
         let main = r.at("main");
-        let e = land(&w, "main").unwrap_err();
+        let e = land(&w, "main", &[]).unwrap_err();
         assert!(
             e.contains("main is for Lean 4.1.0, and HEAD for 4.0.0"),
             "{e}"
