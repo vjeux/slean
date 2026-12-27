@@ -1137,10 +1137,6 @@ fn compile_module(
         let decls: Vec<Arc<Decl>> = funcs.iter().map(|f| f.decl().clone()).collect();
         Arc::new(Promises::of(&decls, &|f| jit.called(f)))
     });
-    // spec 015 FR23: small callees of this module inlined: each function's body as the passes above left it.
-    let all_funcs_map: FxMap<&Name, &Arc<Decl>> = (funcs.iter())
-        .map(|d| (d.decl().name(), d.decl()))
-        .collect();
     // spec 048 FR9: each pass goes on from what the checks have accepted; what they refuse stays as it was before it.
     struct PreparedFn {
         now: Judged,
@@ -1149,19 +1145,10 @@ fn compile_module(
     // spec 046 FR13: in an executable, no counting of the unit's constants, persistent.
     let constants: FxSet<_> = jit.unit().consts.keys().copied().collect();
     let persistent = |c: &Name| constants.contains(&intern(c));
-    let mut right = FxMap::default();
     let mut prepared: Vec<PreparedFn> = Vec::with_capacity(funcs.len());
-    for was in &funcs {
-        let callee = |f: &Name| all_funcs_map.get(f).map(|d| (*d).clone());
-        let mut pf = PreparedFn {
-            now: was.clone(),
-            alloc_charges: Default::default(),
-        };
-        if let Some((d, charges)) = jit.inlined(was, &callee, &mut right)
-            && let Some(new) = jit.judge(was, Arc::new(d), Default::default())
-        {
-            (pf.now, pf.alloc_charges) = (new, charges);
-        }
+    // spec 015 FR23: small callees of this module inlined: each function's body as the passes above left it.
+    for (now, alloc_charges) in jit.all_inlined(&funcs) {
+        let mut pf = PreparedFn { now, alloc_charges };
         if executable && let Some(new) = jit.fewer_counts(&pf.now, &persistent) {
             pf.now = new;
         }
