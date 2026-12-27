@@ -60,7 +60,7 @@ pub fn default_command_context() -> CommandContext {
 /// `env.constants.map₂`: the constants added on top of the imports.
 fn constants_map2(env: &LeanEnvironment) -> Obj {
     use lean_types::lean::data::s_map::SMapApi as _;
-    slean_lean::env::environment::constants(env.clone())
+    slean_lean::env::environment::all_constants(env.clone())
         .map2()
         .clone()
 }

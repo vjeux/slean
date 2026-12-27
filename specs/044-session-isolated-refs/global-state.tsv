@@ -2430,6 +2430,12 @@ slean-rt	containers::id_memo::note_filled	IDLE	once	immutable	registers an idle 
 slean-rt	containers::phash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-rt	containers::regions	AT_FREE	once	process	what the kernel does when a program frees a region (spec 003 FR17): a hook set once at start-up, the same whatever ran before
 slean-rt	containers::smap::SMap::empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
+slean-rt	containers::asked	COMMANDS	atomic	session-scoped	a SessionLocal: whether each run elaborates its commands now, so that what is reached outside Lean is a program's doing (spec 043 FR34)
+slean-rt	containers::asked	GIVEN	lock	session-scoped	a SessionLocal: the imports' maps of constants that each run's programs were given, by address (spec 043 FR34)
+slean-rt	containers::asked	NOBODYS	atomic	process	whether a thread asked something that works for no run (spec 043 FR34): every record says from then on that nothing can be said
+slean-rt	containers::asked	ON	atomic	immutable	whether the process writes down what its runs ask in vain (`SLEAN_DEBUG=asked`, spec 043 FR34), set once before any session
+slean-rt	containers::asked	RECORD	lock	session-scoped	a SessionLocal: what each run asked its imports in vain (spec 043 FR34)
+slean-rt	containers::asked	TAKEN	atomic	process	how many records were taken (spec 043 FR34): by it a thread knows that what it has told isn't in the one that began since
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIGS	atomic	process	the allocator's machinery, below sessions: no session observes it
@@ -2513,6 +2519,7 @@ slean-rt-core	object::frame_line	OWN_FILE	once	immutable	the path of slean's own
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
 slean-rt-core	observe	READS_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-rt-core	observe	ASKED	once	immutable	registered once at start-up, before any session: the same whatever ran before (spec 043 FR34)
 slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process whose id a run that shares its process has (FR49)
 slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one, set once before it runs a session (FR49)
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
@@ -2628,6 +2635,7 @@ slean-lean	env::digest_of::DigestOf::value	OTHERS	atomic	process	a counter: an o
 slean-lean	env::environment	MOVING	lock	immutable	guards nothing kept: one environment's realized values move at a time (spec 017 FR72)
 slean-lean	env::environment	READ_BY_LEAN	lock	process	a command's own table of derived facts, by the address of its reference, which it holds (spec 034 FR15): found through that command's environments alone
 slean-lean	env::environment	MADE_OF	lock	session-scoped	a SessionLocal: what the values realized for a file's own constants were made of, by their addresses, each held (spec 043 FR27)
+slean-lean	env::environment	LEAN_S_TABLES	once	immutable	the tables that Lean registers itself, as they were before any program ran (spec 043 FR34): the same whichever run asked first, since each session begins with the process's own
 slean-lean	env::native_slean	GIVEN	lock	session-scoped	a SessionLocal: what each session's run was given to make its module of (spec 017 FR88)
 slean-lean	env::native_slean	PROOF_ENTRIES	lock	session-scoped	a SessionLocal: the proof terms each session's module stores (spec 017 FR48)
 slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	immutable	spec 003 FR22: the packs this thread builds deferred entries from, by spec 017 FR74's key: the same pack whatever ran before
@@ -2641,6 +2649,8 @@ slean-lean	env::raw_fields	ALWAYS	static	immutable	a table of fields and functio
 slean-lean	env::raw_fields	RECORDING	static	immutable	a table of fields and functions, constant (spec 043 FR20)
 slean-lean	env::raw_fields	RECORDS	atomic	immutable	whether the process records what commands read, set once before any session (`SLEAN_LOG=record`, the first run that saves or loads a snapshot): then the interpreter watches the fields that say so (spec 043 FR20)
 slean-lean	env::raw_fields	WATCH_RECORDING	once	immutable	registered once by the interpreter's crate, before any session: the same whatever ran before (spec 043 FR20)
+slean-lean	env::raw_fields	ASKED	static	immutable	a table of fields and functions, constant (spec 043 FR34)
+slean-lean	env::raw_fields	WATCH_ASKED	once	immutable	registered once by the interpreter's crate, before any session: the same whatever ran before (spec 043 FR34)
 slean-lean	meta::level_def_eq	LEVEL_OVERLAY	thread-local	immutable	spec 003 FR22: the overlay of names and well-known terms the last level checker interned over the process-wide frozen base (content, not a session's objects): the same answers whatever ran before
 slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the side effects of the last promoted native answer, which its caller files)
 slean-lean	meta::arena	NATIVE_READS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the reads the last promoted answer noted, which its caller records)

@@ -1152,7 +1152,7 @@ fn what_waits_is_built_where_a_constant_s_states_are_not_there_yet() {
     use lean_types::externs::init::system::promise;
     use lean_types::lean::environment::{ModuleDataApi as _, kinds::AsyncConst};
     use slean_lean::env::pack_read::is_deferred_marker;
-    use slean_lean::env::raw_fields::{before_read, watched};
+    use slean_lean::env::raw_fields::{For, before_read, watched};
     let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
     if !alone.is_set() {
         let test = "env_pack_read::what_waits_is_built_where_a_constant_s_states_are_not_there_yet";
@@ -1180,7 +1180,7 @@ fn what_waits_is_built_where_a_constant_s_states_are_not_there_yet() {
     let is_its = |(_, field, s, _): &(_, u32, slean_lean::env::raw_fields::Shape, _)| {
         (*field, s.objects, s.scalars) == (1, objects, bytes)
     };
-    let (exts, ..) = watched(false).find(is_its).expect("it's told of");
+    let (exts, ..) = watched(For::All).find(is_its).expect("it's told of");
     // (each time with entries that wait)
     let builds = |modules: (&str, &str), o: Option<&Obj>| {
         let dir = format!("slean-pack-exts-{}-{}", modules.0, std::process::id());

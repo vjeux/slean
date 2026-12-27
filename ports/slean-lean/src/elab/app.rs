@@ -6453,6 +6453,7 @@ pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray
         use lean_types::init::prelude::NameView;
         use slean_rt::containers::smap::SMapExt as _;
         let field = field_name.as_str();
+        slean_rt::containers::asked::all_ending_in(field);
         let consts =
             crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
         let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {

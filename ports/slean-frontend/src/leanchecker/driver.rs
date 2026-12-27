@@ -226,7 +226,7 @@ pub fn replay_from_fresh(module: Name) -> Result<(), IoError> {
     // `try act env finally env.freeRegions`.
     let r = (|| -> Result<(), IoError> {
         let empty = slean_lean::env::environment::mk_empty_environment(0)?;
-        let constants = slean_lean::env::environment::constants(env.clone());
+        let constants = slean_lean::env::environment::all_constants(env.clone());
         // v4.37: `env.constants.map₁.foldl (fun m n c => m.insert n c) ({} : Std.HashMap Name
         // ConstantInfo)` (the imported constants in their tries' order); before, `map₁` itself.
         let map1: HashMap<Name, ConstantInfo> = {

@@ -2453,7 +2453,12 @@ impl MetaCtx<'_> {
     /// `checkMaxHeartbeatsCore`'s test: more than `max` heartbeats (0: no limit) since
     /// `initHeartbeats`.
     pub(crate) fn heartbeats_past(&self, max: u64) -> bool {
-        max != 0 && slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats) > max
+        let past =
+            max != 0 && slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats) > max;
+        if past {
+            slean_rt::containers::asked::met_the_limit();
+        }
+        past
     }
 
     /// Counts `n` heartbeats, but no further than just past the elaboration's limit, at which whoever asks for it next ends: one

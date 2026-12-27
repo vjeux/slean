@@ -1673,7 +1673,7 @@ fn command_info_node(
 
 /// `IO.monoNanosNow` in seconds, as a `Float`.
 fn mono_seconds() -> f64 {
-    let n = lean_types::externs::init::system::io::mono_nanos_now();
+    let n = slean_rt::observe::own(lean_types::externs::init::system::io::mono_nanos_now);
     n.to_u64().map_or(f64::MAX, |n| n as f64) / 1_000_000_000.0
 }
 
@@ -1769,6 +1769,7 @@ fn process_header_body(
         lean_types::init::prelude::ExceptView::_Phantom(n, _) => match n {},
     };
     let start_time = mono_seconds();
+    let before = slean_rt::alloc::get_num_heartbeats();
     let opts = setup.opts().clone();
     // allows `headerEnv` to be leaked, which would live until the end of the process anyway
     let r = crate::elab::import::process_header_core(
@@ -1789,6 +1790,9 @@ fn process_header_body(
     )?;
     let (header_env, msg_log) = (r.fst().clone(), r.snd().clone());
     let stop_time = mono_seconds();
+    // (what the imports took isn't counted: it goes by what's in them and by how much of it this thread did, and each
+    // command's context has the count at its start)
+    slean_rt::alloc::set_heartbeats(before);
     let diagnostics = crate::elab::language::basic::of_message_log(msg_log.clone());
     if crate::data::vocab::message::has_errors(&msg_log) {
         return Ok(HeaderProcessedSnapshot::mk(

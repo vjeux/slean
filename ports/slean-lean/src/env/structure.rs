@@ -4,7 +4,7 @@
 //! tests. Registration (`registerStructure`, `setStructureParents`) and the resolution orders
 //! stay Lean's.
 
-use crate::env::environment::{contains, find_q, get_module_entries, get_module_idx_for_q};
+use crate::env::environment::{contains, find_q, get_module_idx_for_q, module_entries_for_names};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -103,7 +103,7 @@ fn structure_info(env: &LeanEnvironment, n: &Name) -> Option<StructureInfo> {
     let ext = ext();
     match get_module_idx_for_q(env, n).get() {
         Some(m) => {
-            let es = get_module_entries(state_inst(), ext, env, m, OLeanLevel::Exported);
+            let es = module_entries_for_names(state_inst(), ext, env, m, OLeanLevel::Exported);
             bin_search(&es, n, |o| StructureInfo::cast_ref(o).struct_name())
                 .map(|o| StructureInfo::cast_ref(o).clone())
         }

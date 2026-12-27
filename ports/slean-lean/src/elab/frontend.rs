@@ -20,6 +20,7 @@ use lean_types::lean::parser::types::InputContext;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_kernel_lean::headers::ImportRead;
+use slean_rt::containers::asked;
 
 use crate::env::add_decl::{AtWork, asks_for_unchecked};
 
@@ -839,6 +840,35 @@ pub fn run_frontend(
     )
 }
 
+/// spec 043 FR34: writes beside the file `module` what this run asked its imports in vain, if that's asked for. All
+/// that the run does for its files is done: whatever it asks from here on, it asks for messages that are printed
+/// already.
+fn write_what_it_asked(
+    module: &FilePath,
+    opts: &lean_types::lean::data::options::Options,
+    from_a_snapshot: bool,
+) {
+    if !asked::on() {
+        return;
+    }
+    let file = std::path::Path::new(module.to_string().as_str()).with_extension("asked");
+    if from_a_snapshot {
+        asked::everything("a snapshot, which elaborated the commands that it has");
+    }
+    if slean_base::natives::foreign_code() {
+        asked::everything("a library that isn't slean's");
+    }
+    let postponed = crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get();
+    if crate::data::data::options::get(opts, postponed) {
+        asked::everything("its code, which `leanir` makes after it");
+    }
+    let record = asked::take();
+    slean_base::logln!("asked", "{}: {record}", file.display());
+    if let Err(e) = std::fs::write(&file, record.to_bytes()) {
+        slean_base::logln!("asked", "{}: {e}", file.display());
+    }
+}
+
 /// [`run_frontend`]; with `keep_c` (Lake's `lean -o M.slean -c M.c`, spec 017 FR69) the module's C
 /// goes into its `.slean`.
 #[allow(clippy::too_many_arguments)]
@@ -863,6 +893,7 @@ pub(crate) fn run_frontend_with_c(
     use slean_rt::containers::TreeMapExt;
     // spec 044 FR26: env-loader's lines about this session's import name its module
     crate::env::session_base::set_importer(main_module_name.to_string());
+    crate::env::environment::before_programs();
     crate::env::module_data::leave_lakes_process_as(&main_module_name)?;
     // spec 017 FR48: the proof-term cache hands its entries to the module's `.slean` only when the
     // module's file is written.
@@ -1010,6 +1041,7 @@ pub(crate) fn run_frontend_with_c(
         }
         None => LOption::none(),
     };
+    asked::commands(true);
     let snap = crate::elab::language::lean::main::process(setup.into_obj(), old_q, &ctx);
     let snaps = crate::elab::language::basic::to_snapshot_tree(
         Value::from_obj(
@@ -1035,6 +1067,7 @@ pub(crate) fn run_frontend_with_c(
         json_output,
         severity_overrides.as_obj(),
     )?;
+    asked::commands(false);
     let Some(cmd_state) =
         crate::elab::language::lean::main::wait_for_final_cmd_state_q(snap.clone())
             .get()
@@ -1324,6 +1357,9 @@ pub(crate) fn run_frontend_with_c(
     }
     if !ilean_in_pack && let Some((ilean_file_name, text)) = &ilean_json {
         slean_init::system::init::system::io::write_file(ilean_file_name, text)?;
+    }
+    if let Some(module) = olean_file_name_q.get() {
+        write_what_it_asked(module, &final_opts, incr_load_file_name_q.get().is_some());
     }
     let profiler_output = crate::lean_globals::lean::util::trace::OUTPUT.get();
     let out = crate::data::data::options::get_q(&opts, profiler_output);

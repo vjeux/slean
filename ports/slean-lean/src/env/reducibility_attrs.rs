@@ -4,7 +4,7 @@
 //! local state, the status writes, and the attribute handler's checks (`validate`, `addAttr`).
 
 use crate::data::monad::Dict;
-use crate::env::environment::{add_entry, get_module_entries, get_module_idx_for_q};
+use crate::env::environment::{add_entry, get_module_idx_for_q, module_entries_for_names};
 use crate::env::scoped_env_extension as scoped;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Monad, Name};
@@ -138,7 +138,7 @@ pub fn reducibility_status_in(
 ) -> ReducibilityStatus {
     let inst = Inhabited::mk(CORE_DEFAULT.get().clone());
     let es = slean_record::unrecorded(|| {
-        get_module_entries(inst, core_ext(), env, idx, OLeanLevel::Exported)
+        module_entries_for_names(inst, core_ext(), env, idx, OLeanLevel::Exported)
     });
     bin_search(&es, n)
         .map(|p| status_of(Prod::<Name, Obj>::cast_ref(p).snd()))

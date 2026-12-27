@@ -1112,6 +1112,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             return throw_error(m, message());
         }
         let env = m.inner().inner().inner().with_state(|s| s.env().clone());
+        slean_rt::containers::asked::all_ending_as(&name);
         let consts =
             crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
         let mut candidates: Vec<Name> = Vec::new();

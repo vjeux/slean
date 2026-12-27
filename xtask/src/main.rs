@@ -49,6 +49,7 @@ mod grammar_gen_init;
 mod grammar_gen_pp;
 mod handed_on;
 mod ide_smoke;
+mod import_doors;
 mod import_plans;
 mod incr_check;
 mod incr_lake;
@@ -140,6 +141,8 @@ mod scoreboard;
 mod send_sync_check;
 mod session_stress;
 mod shared_lib;
+mod skip_cases;
+mod skip_replay;
 mod slean_format;
 mod small_modules;
 mod snapshot;
@@ -248,6 +251,9 @@ fn usage() -> String {
         terms_check::USAGE,
         stale_native::USAGE,
         mathlib_edits::USAGE,
+        import_doors::USAGE,
+        skip_replay::USAGE,
+        skip_cases::USAGE,
         small_modules::USAGE,
         lake_tests::USAGE,
         errors_alone::USAGE,
@@ -303,6 +309,9 @@ const ACTING: &[&str] = &[
     "lake-smoke",
     "land",
     "mathlib-edit-check",
+    "skip-replay",
+    "skip-cases",
+    "import-doors",
     "small-modules-over-mathlib",
     "module-ab",
     "parallel-places",
@@ -497,6 +506,7 @@ fn main() {
         Some("concurrency-check") => concurrency_check::run(args),
         Some("lints") => lints::run(args),
         Some("lossy-check") => lossy_check::run(args),
+        Some("import-doors") => import_doors::run_cmd(args),
         Some("one-answer") => one_answer::run(args),
         Some("lowering-diff") => lowering_diff::run(args),
         Some("global-state") => global_state::run(args),
@@ -531,6 +541,8 @@ fn main() {
         Some("terms-check") => terms_check::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
+        Some("skip-replay") => skip_replay::run_cmd(args),
+        Some("skip-cases") => skip_cases::run_cmd(args),
         Some("small-modules-over-mathlib") => small_modules::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),

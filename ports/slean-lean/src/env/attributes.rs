@@ -4,7 +4,8 @@
 //! Registration, the attribute table and `add`/`erase` stay Lean's.
 
 use crate::env::environment::{
-    ext_key, get_module_entries, get_module_idx_for_q, persistent_get_state,
+    ext_key, get_module_entries, get_module_idx_for_q, module_entries_for_names,
+    persistent_get_state,
 };
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
@@ -81,7 +82,7 @@ fn module_entries_at(
     m: &lean_types::Nat,
 ) -> LArray<Obj> {
     slean_record::unrecorded(|| {
-        get_module_entries(
+        module_entries_for_names(
             inst,
             ext,
             env,

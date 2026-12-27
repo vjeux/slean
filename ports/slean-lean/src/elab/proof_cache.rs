@@ -2520,6 +2520,8 @@ impl Probe {
         }
         log("hit", &self.decl, start.elapsed().as_micros());
         HITS.with(|c| c.set(c.get() + 1));
+        // (what its elaboration would have asked, nobody knows)
+        slean_rt::containers::asked::everything("a proof from the cache");
         if log_enabled() {
             // Where the hit's time went (microseconds): the entry's lookup, the replays and checks
             // before the kernel's, the kernel's scratch environment and check, what was added after.

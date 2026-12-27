@@ -855,7 +855,7 @@ fn for_eligible_decls_with_cancellation(
     for (n, d) in &entries {
         tri!(step(m, n, d));
     }
-    let constants = crate::env::environment::constants(env.clone());
+    let constants = crate::env::environment::all_constants(env.clone());
     let map2: PersistentHashMap<Name, ConstantInfo> =
         PersistentHashMap::from_obj(constants.map2().clone());
     let locals: Vec<(Name, ConstantInfo)> = slean_rt::containers::phash_map::raw::foldl(
@@ -1567,6 +1567,7 @@ pub fn complete_namespaces(
     let env = meta(m).env();
     let ext = crate::lean_globals::lean::namespace::NAMESPACES_EXT.get();
     let mode = ext.to_env_extension().async_mode().clone();
+    slean_rt::containers::asked::everything("every namespace");
     let inh = lean_types::init::prelude::Inhabited::mk(SMap::empty());
     let st = crate::core::rt::compat::persistent_ext_get_state(
         inh,

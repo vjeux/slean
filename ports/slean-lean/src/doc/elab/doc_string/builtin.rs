@@ -92,6 +92,7 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
         return Ok(LArray::new());
     }
     let env = ds::get_env(m);
+    slean_rt::containers::asked::all_ending_as(x);
     let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     let names = crate::doc::elab::doc_string::smap_const_list(consts.as_obj());
     let mut out = Vec::new();
@@ -102,6 +103,10 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
         {
             out.push(y.clone());
         }
+    }
+    if out.len() > 1 {
+        // (they come as the map of all constants has them, which one name more can turn round)
+        slean_rt::containers::asked::everything("the order of all names that end in a word");
     }
     let mut res = Vec::with_capacity(out.len());
     for y in out {

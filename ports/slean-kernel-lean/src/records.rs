@@ -281,7 +281,10 @@ impl Import {
     /// Which of its modules the constant `n` is of, by what the import said, and where that one's data lies. (Of two that have it the first, as in
     /// Lean.)
     pub(crate) fn module_of(&self, n: &Name) -> Option<(usize, usize)> {
-        let at = self.modules.get().get(n)?;
+        let Some(at) = self.modules.get().get(n) else {
+            slean_rt::containers::asked::nobody_has(n);
+            return None;
+        };
         let at = usize::try_from(at.to_u64()?).ok()?;
         Some((at, self.read.modules.get(at)?.data))
     }

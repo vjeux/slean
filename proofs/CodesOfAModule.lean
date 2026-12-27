@@ -15,10 +15,13 @@ with another one (`worlds` compares all that whole). A module that the run loade
 that no address is another object's later: once a region is released, everything kept is forgotten, and what an answer was found with stays until
 then (`ByAddr`, spec 003 FR17).
 
+In a process that writes down what its runs ask in vain (spec 043 FR34) each file has codes of its own: `Kept` is that file's then, and all of this is said
+of any `Kept` that's `Right`.
+
 | here | in the code | as read |
 |---|---|---|
 | `Had` | `ports/slean-ir-capi/src/lib.rs` `codes_of` | `8cf57586` |
-| `File.had` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `3726e16d` |
+| `File.had` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::codes_in` | `43fcde91` |
 | `found`, `Kept.keep` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::code_in` | `4942a04d` |
 | `File.twice`, `Kept.keepTwice` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::names_one_twice` | `1e9e5779` |
 | `File.isTwo` | `ports/slean-ir-capi/src/lib.rs` `LeanEnv::has_two_of` | `2db65cbc` |

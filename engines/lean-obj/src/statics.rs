@@ -125,21 +125,13 @@ impl<A: Copy + 'static, T: Value> LeanLazyWith<A, T> {
 /// A lazy static's value: built by `init` under a heartbeat save/restore and marked persistent
 /// (see [`LeanLazy`]).
 fn build_persistent<T: Value>(init: impl FnOnce() -> T) -> Persistent<T> {
-    unsafe extern "C" {
-        fn lean_io_get_num_heartbeats() -> *mut lean_object;
-        fn lean_io_set_heartbeats(n: *mut lean_object) -> *mut lean_object;
-    }
-    // SAFETY: the heartbeat counter of this thread, read as a `Nat` before `init` runs and set
-    // back after (`IO.getNumHeartbeats`, `IO.setHeartbeats`, no world argument).
-    let v = unsafe {
-        let hb = lean_io_get_num_heartbeats();
-        let v = init();
-        // Other threads may hold `v`, or part of it: `init` can return a value something else keeps
-        // (a name out of `names::name`'s cache, which a term given to a task holds too).
-        v.as_obj().mark_persistent();
-        slean_rt::lean::lean_dec(lean_io_set_heartbeats(hb));
-        v
-    };
+    // (the heartbeats that `init` takes aren't the caller's)
+    let hb = slean_rt::alloc::get_num_heartbeats();
+    let v = init();
+    // Other threads may hold `v`, or part of it: `init` can return a value something else keeps
+    // (a name out of `names::name`'s cache, which a term given to a task holds too).
+    v.as_obj().mark_persistent();
+    slean_rt::alloc::set_heartbeats(hb);
     // spec 003 FR21: the value crosses threads as a `Persistent`, not a raw object.
     Persistent::of(&v).expect("a value just marked persistent")
 }

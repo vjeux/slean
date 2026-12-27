@@ -311,6 +311,10 @@ pub(crate) const TABLE: Table = &[
     ("incr-check", Full(Lake, 4, Cycle)),
     // (an edit in a proof had the editor do every later command again, twice in the week of Dec 27)
     ("incr-check --edits", Full(Lake, 1, Merge)),
+    (
+        "skip-cases --toolchain {toolchain} --stock {stock}",
+        Full(Lake, 1, Cycle),
+    ),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
     (
@@ -400,6 +404,7 @@ pub(crate) const TABLE: Table = &[
     ("env-check", Full(Code, 1, Merge)),
     ("concurrency-check", Full(Code, 1, Merge)),
     ("lossy-check", Full(Code, 1, Merge)),
+    ("import-doors", Full(Code, 1, Merge)),
     ("one-answer", Full(Code, 1, Merge)),
     ("global-state", Full(Code, 1, Merge)),
     ("abi-verify", Full(Code, 1, Cycle)),
@@ -560,6 +565,7 @@ pub(crate) const TABLE: Table = &[
     ("release", Tool),
     ("rt-bench", Tool),
     ("slean", In("checks.rs")),
+    ("skip-replay", Tool),
     ("slean-pack-toolchain", Tool),
     ("sync-engines", Tool),
     ("tactic-prof", Tool),
@@ -1002,6 +1008,7 @@ const SECONDS: &[(&str, u64)] = &[
     ("global-state", 3),
     ("lossy-check", 2),
     ("env-check", 2),
+    ("import-doors", 3),
     ("spec-check", 1),
     ("one-answer", 1),
     ("stock-names", 1),
@@ -2169,7 +2176,7 @@ enum Needs {
 }
 
 /// The checks that need none.
-const WITHOUT: [&str; 20] = [
+const WITHOUT: [&str; 21] = [
     "oracle ir-ownership",
     "oracle registers",
     "spec-check",
@@ -2178,6 +2185,7 @@ const WITHOUT: [&str; 20] = [
     "env-check",
     "concurrency-check",
     "lossy-check",
+    "import-doors",
     "one-answer",
     "global-state",
     "abi-verify",
@@ -2981,7 +2989,7 @@ mod tests {
     fn a_landing_waits_for_one_short_list() {
         let list: Vec<&str> = rows(|w| w == Merge).map(|(_, row, _)| row).collect();
         let without = list.iter().filter(|r| needs(r) == Needs::None).count();
-        assert_eq!((list.len(), without), (29, 14), "{list:?}");
+        assert_eq!((list.len(), without), (30, 15), "{list:?}");
         assert!(!list.iter().any(|row| counts(row)), "{list:?}");
         for row in ["lints", "lake-tests-check", "oracle soundness-fuzz"] {
             assert!(list.contains(&row), "{row}: {list:?}");

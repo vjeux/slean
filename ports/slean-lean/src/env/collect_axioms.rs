@@ -348,17 +348,17 @@ pub mod generic {
         Closure::from_obj(pure).into_apply2(Obj::boxed(0), r)
     }
 
-    /// `find?` on `env`'s state of `exportedAxiomsExt`.
+    /// `find?` on `env`'s state of `exportedAxiomsExt`, which asks it for one name.
     fn find_in(inh: Obj, env: LeanEnvironment) -> Closure {
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
             EXPORTED_AXIOMS_EXT.get(),
         );
-        find_q_pap(crate::env::environment::persistent_get_state(
-            Inhabited::<Obj>::from_obj(inh),
+        find_q_pap(crate::env::environment::persistent_state_ref(
+            || Inhabited::<Obj>::from_obj(inh).default().clone(),
             ext,
-            env,
+            &env,
             &AsyncMode::main_only(),
-            Name::anonymous(),
+            &Name::anonymous(),
             false,
         ))
     }

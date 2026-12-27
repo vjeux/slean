@@ -409,6 +409,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and before it one for each theorem whose check was made ahead of its turn (spec 014 FR107), and the census of what it could not decide as Lean does (spec 014 FR15).",
     ),
     e(
+        "asked",
+        "Each module: what its run asked its imports in vain, and how much (`SLEAN_DEBUG=asked`, spec 043 FR34).",
+    ),
+    e(
         "env-loader",
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `extend <base modules> <modules> memory` (a kept import of its first modules, extended), or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
@@ -635,6 +639,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "import-rescan-check",
         "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
+    ),
+    e(
+        "asked",
+        "Each module that's compiled gets a file beside its own, `X.asked`: what its run asked its imports in vain (spec 043 FR34).",
     ),
     e(
         "write-in-pieces",

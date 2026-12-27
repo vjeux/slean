@@ -861,7 +861,7 @@ fn saw_open(
     mode: u8,
     opened: &std::io::Result<std::fs::File>,
 ) {
-    if !slean_base::observe::on() {
+    if !crate::observe::is_heard() {
         return seen.known();
     }
     match opened {
@@ -1527,6 +1527,7 @@ pub fn lean_io_get_random_bytes(nbytes: usize) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_num_heartbeats() -> Owned {
+    crate::observe::counted();
     Owned::nat(crate::alloc::get_num_heartbeats())
 }
 
@@ -1735,7 +1736,7 @@ fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&std::path::Path>
     let absent = |p: &std::path::Path| {
         std::fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
     };
-    if let Some(path) = needs.filter(|p| !slean_base::observe::on() || absent(p)) {
+    if let Some(path) = needs.filter(|p| !crate::observe::is_heard() || absent(p)) {
         seen.is(|| Event::Stat {
             path: path.as_os_str().as_encoded_bytes(),
             follow: false,

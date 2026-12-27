@@ -122,9 +122,10 @@ fn is_head(l: &str) -> bool {
     cells == ["here", "in the code", "as read"]
 }
 
-/// The digest of the function `function` of the Rust source `text` (`name`, or `Type::name` for the one of a type's `impl`), by its
-/// tokens, documentation, comments and what's only for tests left out ([`crate::one_answer::flat`]): what a proof is read against.
-/// `None` where there is no such function, and an error where there are two.
+/// The digest of the function `function` of the Rust source `text` (`name`, or `Type::name` for the one of a type's
+/// `impl`), or of the constant or static of that name, by its tokens, documentation, comments and what's only for tests
+/// left out ([`crate::one_answer::flat`]): what a proof is read against. `None` where there is none, and an error where
+/// there are two.
 pub fn fingerprint(text: &str, function: &str) -> Result<Option<String>, String> {
     use quote::ToTokens as _;
     use syn::visit::Visit;
@@ -158,6 +159,16 @@ pub fn fingerprint(text: &str, function: &str) -> Result<Option<String>, String>
                 && f.sig.ident == self.name
             {
                 self.at.push(f.to_token_stream());
+            }
+        }
+        fn visit_item_const(&mut self, c: &'b syn::ItemConst) {
+            if self.within.is_none() && c.ident == self.name {
+                self.at.push(c.to_token_stream());
+            }
+        }
+        fn visit_item_static(&mut self, s: &'b syn::ItemStatic) {
+            if self.within.is_none() && s.ident == self.name {
+                self.at.push(s.to_token_stream());
             }
         }
         fn visit_impl_item_fn(&mut self, f: &'b syn::ImplItemFn) {

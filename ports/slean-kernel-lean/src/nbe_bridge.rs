@@ -494,7 +494,12 @@ pub(crate) fn yes(env: &Environment, d: &LDecl) -> Option<(Vec<Read>, Option<Arc
 /// Whether this thread's heartbeats are at the current scope's limit or past it: a check of Lean's
 /// kernel would stop at its first step.
 fn heartbeats_spent() -> bool {
-    crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max)
+    let spent =
+        crate::interrupt::heartbeat_budget().is_some_and(|max| crate::interrupt::ticks() >= max);
+    if spent {
+        slean_rt::containers::asked::met_the_limit();
+    }
+    spent
 }
 
 /// Unfolding counts by constant of `st`, with Lean's names. (They go into a map.)
@@ -3881,6 +3886,7 @@ fn limit_exception(l: Limit) -> Box<crate::exception::KernelError> {
     use crate::exception::KernelError as K;
     Box::new(match l {
         Limit::Steps => {
+            slean_rt::containers::asked::met_the_limit();
             if let Some(max) = crate::interrupt::heartbeat_budget() {
                 crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
             }

@@ -281,7 +281,7 @@ number-cut	ports/slean-lean/src/elab/binders.rs	6
 number-cut	ports/slean-lean/src/elab/builtin_command.rs	4
 number-cut	ports/slean-lean/src/elab/builtin_notation.rs	3
 number-cut	ports/slean-lean/src/elab/calc.rs	1
-number-cut	ports/slean-lean/src/elab/command_linters.rs	3
+number-cut	ports/slean-lean/src/elab/command_linters.rs	2
 number-cut	ports/slean-lean/src/elab/config_eval/derive_eval_expr.rs	1
 number-cut	ports/slean-lean/src/elab/config_eval/util.rs	1
 number-cut	ports/slean-lean/src/elab/frontend.rs	1

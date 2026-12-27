@@ -198,7 +198,8 @@ pub fn get_eligible_header_decls(
             return Ok(cached.clone());
         }
         // `map₁` holds the header's declarations.
-        let constants = crate::env::environment::constants(env.clone());
+        slean_rt::containers::asked::everything("every declaration that a completion can have");
+        let constants = crate::env::environment::all_constants(env.clone());
         // v4.37's `map₁` is the imported constants' tries (`ImportedConsts.foldl`).
         let entries: Vec<(Name, ConstantInfo)> =
             constants
@@ -242,7 +243,7 @@ pub fn allow_completion(
 ) -> bool {
     eligible_header_decls.contains(&decl_name)
         || (lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, ConstantInfo>::cast_ref(
-            crate::env::environment::constants(env.clone()).map2(),
+            crate::env::environment::all_constants(env.clone()).map2(),
         )
         .contains(&decl_name)
             && crate::meta::completion_name::exports::allow_completion(env, decl_name))

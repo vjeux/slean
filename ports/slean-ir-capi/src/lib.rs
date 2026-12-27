@@ -1527,13 +1527,18 @@ impl<O: Objects> LeanEnv<O> {
         })
     }
 
-    /// spec 015 FR36: the codes of the imported module at `m`, which this file shares with all that have the same of it ([`codes_of`]).
-    /// `None` where the module's objects aren't persistent, as another object can have their addresses later.
+    /// spec 015 FR36: the codes of the imported module at `m`, which this file shares with all that have the same of it
+    /// ([`codes_of`]). `None` where the module's objects aren't persistent, as another object can have their addresses
+    /// later. In a process that writes down what its runs ask in vain (spec 043 FR34) each file has codes of its own:
+    /// it asks for them itself, or its record would lack that.
     fn codes_in(&self, m: usize) -> Option<&ModuleCodes> {
         use lean_types::lean::environment::EnvironmentHeaderApi as _;
         use slean_lean::compiler_ir::compiler::ir::compiler_m::imported_ir_entries;
         let imports = self.imports();
         let codes = imports.codes[m].get_or_init(|| {
+            if slean_rt::containers::asked::on() {
+                return Some(Arc::default());
+            }
             let header = slean_lean::env::environment::header(self.env());
             let (data, ir) = (header.module_data(), imported_ir_entries(self.env()));
             let (data, ir) = (data.get(m)?, ir.get(m)?);
@@ -1766,9 +1771,11 @@ impl<O: Objects> LeanEnv<O> {
         found
     }
 
-    /// The files of the module `m`, as every reader finds them: beside the one that the import read, or on the search path,
-    /// of a module that it didn't read. `None` where they aren't there any more, or not as they were read.
+    /// The files of the module `m`, as every reader finds them: beside the one that the import read, or on the search
+    /// path, of a module that it didn't read. `None` where they aren't there any more, or not as they were read. (What
+    /// somebody finds in them, the import says nothing of. It's asked where two modules have one name.)
     fn on_disk(&self, m: &Name) -> Option<OnDisk> {
+        slean_rt::containers::asked::everything("the files of a module, for a name that two have");
         use slean_lean::elab::import::FilesRead;
         let read = || FilesRead::of(self.env());
         let read = self.imports().files.get_or_init(read);
@@ -2539,8 +2546,12 @@ pub fn install() {
     // the environment it reads itself: of all that matter once the process records what commands
     // read. Native code tells nothing: what an import left to be built is built before any runs.
     use slean_lean::env::raw_fields;
-    watch_fields(false);
-    raw_fields::set_watch_recording(|| watch_fields(true));
+    watch_fields(raw_fields::For::All);
+    raw_fields::set_watch_recording(|| watch_fields(raw_fields::For::Recording));
+    raw_fields::set_watch_asked(|| watch_fields(raw_fields::For::Asked));
+    if slean_base::env::debug("asked") {
+        raw_fields::watch_asked();
+    }
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
     slean_lean::compiler::lcnf::names_here::ask_the_files_by(|env, opts, m, of| {
         // SAFETY: borrowed objects, which outlive the environment.
@@ -2581,11 +2592,11 @@ pub fn install() {
     slean_lean::grind::goal_fields::register_states();
 }
 
-/// Has slean-ir tell slean-lean's `raw_fields` of the reads of its fields: those that are always told of, or those that are where commands' reads are
-/// recorded. Code compiled before that reads such a field tells nothing: the process then counts as one with foreign code.
-fn watch_fields(recording: bool) {
+/// Has slean-ir tell slean-lean's `raw_fields` of the reads of its fields: those that `whom` is told of. Code compiled
+/// before that reads such a field tells nothing: the process then counts as one with foreign code.
+fn watch_fields(whom: slean_lean::env::raw_fields::For) {
     use slean_ir::field_reads::{Watched, header, watch};
-    use slean_lean::env::raw_fields::{before_read, watched};
+    use slean_lean::env::raw_fields::{before_read, tells_of_moves, watched};
     let told = |number: u32, o: Obj, value: Obj| {
         let (p, value) = (o as RawLean, value as RawLean);
         // SAFETY: a live object, borrowed for the call, or null (`field_reads`).
@@ -2594,12 +2605,13 @@ fn watch_fields(recording: bool) {
         let value = unsafe { lean_obj::ffi::borrow::<LObj>(&value) };
         before_read(number, o, value);
     };
-    let reads: Vec<_> = watched(recording)
+    let reads: Vec<_> = watched(whom)
         .map(|(number, field, s, known_by)| Watched {
             field,
             header: header(s.constructor, s.objects, s.scalars),
             known_by,
             number,
+            moves: tells_of_moves(number),
         })
         .collect();
     if !watch(&reads, told) {

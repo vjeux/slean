@@ -66,7 +66,7 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
     let ext = ext_of(ext_obj);
     let imported = match crate::env::environment::get_module_idx_for_q(&env, decl_name).get() {
         Some(idx) => {
-            let es = crate::env::environment::get_module_entries(
+            let es = crate::env::environment::module_entries_for_names(
                 name_set_inhabited(),
                 ext,
                 &env,
@@ -78,6 +78,9 @@ pub fn is_decl_meta(env: LeanEnvironment, decl_name: &Name) -> bool {
                     quick_cmp(a, b).is_lt()
                 })
                 .is_some();
+            if !found {
+                slean_rt::containers::asked::nobody_has(infer_for);
+            }
             found
         }
         None => false,

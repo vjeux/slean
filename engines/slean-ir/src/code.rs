@@ -1138,6 +1138,8 @@ pub enum Ex {
     Proj(u32, u32),
     /// The same of an object that may be [`Read::Opened`].
     ProjOpened(u32, u32),
+    /// The same, of one that may be [`Read::Opened`] if it says so, where the value only moves ([`Reads::moves`]).
+    ProjMoved(u32, u32, bool),
     /// The same as [`Read::LetGo`].
     LetGo(u32, u32),
     UProj(u32, u32),
@@ -1676,9 +1678,14 @@ impl Compiler<'_> {
                         return Ok(self.throwing(ops, saved, INVALID.to_string()));
                     }
                     let ex = match (e, self.reads.how(*x)) {
-                        (Expr::Proj(i, y), Read::LetGo) => self.slot(*y).map(|y| Ex::LetGo(*i, y)),
-                        (Expr::Proj(i, y), Read::Opened) => {
-                            self.slot(*y).map(|y| Ex::ProjOpened(*i, y))
+                        (Expr::Proj(i, y), how) => {
+                            let y = self.slot(*y);
+                            y.map(|y| match (how, self.reads.moves(*x)) {
+                                (Read::LetGo, _) => Ex::LetGo(*i, y),
+                                (how, true) => Ex::ProjMoved(*i, y, how == Read::Opened),
+                                (Read::Opened, false) => Ex::ProjOpened(*i, y),
+                                (Read::Whole, false) => Ex::Proj(*i, y),
+                            })
                         }
                         _ => self.expr(e, t),
                     };

@@ -420,7 +420,7 @@ pub unsafe extern "C" fn lean_compacted_region_read(
 ) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
-    unsafe { read_region(seen, fname, deps, None) }
+    unsafe { read_region(Some(seen), fname, deps, None) }
 }
 
 /// spec 043 FR25: [`lean_compacted_region_read`] of the snapshot at `fname`, which has to be the one with the seal `seal`
@@ -436,7 +436,7 @@ pub unsafe extern "C" fn slean_snapshot_region_read(
 ) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
-    unsafe { read_region(seen, fname, deps, Some(&str_of(seal))) }
+    unsafe { read_region(Some(seen), fname, deps, Some(&str_of(seal))) }
 }
 
 /// The region file `fname`, over `deps`; with `seal`, the one that has this seal at its end. `seen` is the effect that the
@@ -445,7 +445,7 @@ pub unsafe extern "C" fn slean_snapshot_region_read(
 /// # Safety
 /// As [`lean_compacted_region_read`]'s.
 unsafe fn read_region(
-    seen: slean_rt::observe::Outside,
+    mut seen: Option<slean_rt::observe::Outside>,
     fname: b_lean_obj_arg,
     deps: b_lean_obj_arg,
     seal: Option<&str>,
@@ -453,12 +453,8 @@ unsafe fn read_region(
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
-        // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its
-        // absence: a part a store holds is observed through the store).
-        seen.is(|| slean_base::observe::Event::Read {
-            path: path.as_bytes(),
-            stamp: slean_base::file::FileId::at(std::path::Path::new(&path), true),
-        });
+        // (before anybody reads it)
+        let stamp = slean_base::file::FileId::at(std::path::Path::new(&path), true);
         let deps = dep_regions(deps);
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
             // spec 017 FR57: a part file a pack holds, the file system none (a program compiled
@@ -466,6 +462,8 @@ unsafe fn read_region(
             // pack named as its `.slean`), made from the pack's rows in memory.
             Err(m) => match slean_pack::adapter::held_part(std::path::Path::new(&path)) {
                 Some((b, pack)) => {
+                    // (what it's served is no file's: `seen` says nothing)
+                    drop(seen.take());
                     let b: std::sync::Arc<[u8]> = b.into();
                     let policy = crate::validate::Policy::DATA;
                     let read = crate::reader::read_bytes_with(&path, &b, deps, policy);
@@ -478,6 +476,13 @@ unsafe fn read_region(
             },
             ok => ok,
         };
+        // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its absence).
+        if let Some(seen) = seen {
+            seen.is(|| slean_base::observe::Event::Read {
+                path: path.as_bytes(),
+                stamp,
+            });
+        }
         let is_it = |l: &crate::reader::Loaded| seal.is_none_or(|s| l.sealed.as_deref() == Some(s));
         let read = read.and_then(|l| match is_it(&l) {
             true => Ok(l),

@@ -1039,9 +1039,16 @@ pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
 
 /// spec 015 FR10: the boxed version of the function `f`, by its name, where Lean's compiler makes one and `env` still has
 /// it under that name ([`boxes`]). Only its code is entered in the place of `f`'s.
+///
+/// (One that's a boxed version itself has none, however many arguments it takes, and nobody is asked for it: whoever
+/// compiles code that other runs find compiled asks a question that they would never ask, spec 043 FR34.)
 fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
     let d = env.body(f)?;
     if !has_boxed_version(d.params(), d.result_type(), d.ext()) {
+        return None;
+    }
+    let of = (f.last_str() == Some("_boxed")).then(|| f.prefix());
+    if of.is_some_and(|of| env.body(&of).is_some_and(|of| boxes(&d, &of))) {
         return None;
     }
     let b = f.str("_boxed");
@@ -3585,7 +3592,8 @@ impl Translator<'_, '_> {
             return;
         }
         let watched = crate::field_reads::to_test(i);
-        let watched = watched.filter(|w| known.is_none_or(|k| k == w.header));
+        let watched = watched
+            .filter(|w| known.is_none_or(|k| k == w.header) && (w.moves || !self.reads.moves(x)));
         let watched: Vec<&Watched> = watched.collect();
         let mut headers: Vec<u32> = watched.iter().map(|w| w.header).collect();
         headers.sort_unstable();

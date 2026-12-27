@@ -630,6 +630,14 @@ impl Spec {
         self
     }
 
+    /// What the program will be given as its variable `name`.
+    pub fn variable(&self, name: &std::ffi::OsStr) -> Option<OsString> {
+        match self.env.iter().rfind(|(k, _)| k == name) {
+            Some((_, own)) => own.clone(),
+            None => slean_base::env::of_the_process(name),
+        }
+    }
+
     /// The command line, for messages.
     pub fn display(&self) -> String {
         let mut s = self.program.display().to_string();

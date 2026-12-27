@@ -1,0 +1,161 @@
+Names that Lean gives by itself, one of which an edit adds (spec 043 FR34).
+
+--! case a definition with the same specialization as B
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (l : List Nat) := l.map (· * 3)
+--! then
+--! more A.lean
+def n (l : List Nat) := l.map (· * 3)
+
+--! case a definition with another specialization
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (l : List Nat) := l.map (· * 3)
+--! then
+--! more A.lean
+def n (l : List Nat) := l.map (· * 4)
+
+--! case a helper's name of B's own code
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b : List Nat := [1,2,3]
+--! then
+--! more A.lean
+def b._closed_0 : Nat := 1
+
+--! case a definition whose code B would specialize alike (two)
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+@[specialize] def s (f : Nat → Nat) (l : List Nat) : Nat := l.foldl (fun a b => a + f b) 0
+--! file B.lean
+import A
+def b (l : List Nat) := s (· + 5) l
+--! then
+--! more A.lean
+def n (l : List Nat) := s (· + 5) l
+
+--! case an auxiliary name that B takes: b._proof_1
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b : Fin 3 := ⟨2, by omega⟩
+--! then
+--! more A.lean
+theorem b._proof_1 : 1 = 1 := rfl
+
+--! case an auxiliary name that B takes: b.match_1
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b : Nat → Nat | 0 => 1 | _ => 2
+--! then
+--! more A.lean
+theorem b.match_1 : 1 = 1 := rfl
+
+--! case native_decide: the helper names it makes
+--! needn't
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+theorem b : g [1,2] = 2 := by native_decide
+--! then
+--! more A.lean
+def b._nativeDecide_1_1 : Bool := true
+def b._nativeDecide_1 : Bool := true
+
+--! case `mutual`/`where` helper names: `b.go`
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import A
+def b (n : Nat) : Nat := go n
+where go (n : Nat) : Nat := n + 1
+--! then
+--! more A.lean
+def b.go := 1
+
+--! case a definition named as Lean names what a recursion's function comes from, beside that
+--! kept
+--! file A.lean
+module
+public def f (n : Nat) : Option Nat := do if n > 100 then return n else f (n + 1)
+partial_fixpoint
+--! file B.lean
+module
+public import A
+public def g (n : Nat) : Option Nat := f n
+--! then
+--! more A.lean
+public def f._unary (n : Nat) : Nat := match n with | 0 => 1 | k + 1 => f._unary k
+
+--! case the same, private
+--! kept
+--! file A.lean
+module
+public def f (n : Nat) : Option Nat := do if n > 100 then return n else f (n + 1)
+partial_fixpoint
+--! file B.lean
+module
+public import A
+public def g (n : Nat) : Option Nat := f n
+--! then
+--! more A.lean
+def f._unary (n : Nat) : Nat := match n with | 0 => 1 | k + 1 => f._unary k
+
+--! case a wrong `{name}` lists who has it, in the order of the map of all names, which grows
+--! runs
+--! file A.lean
+theorem Aa.zork : True := trivial
+theorem Bb.zork : True := trivial
+theorem Cc.zork : True := trivial
+theorem Dd.zork : True := trivial
+theorem Ee.zork : True := trivial
+theorem Ff.zork : True := trivial
+theorem Gg.zork : True := trivial
+theorem Hh.zork : True := trivial
+theorem Ii.zork : True := trivial
+theorem Jj.zork : True := trivial
+theorem Kk.zork : True := trivial
+theorem Ll.zork : True := trivial
+--! file B.lean
+import A
+set_option doc.verso true
+/--
+error: Unknown constant `zork`
+
+Hint: Insert a fully-qualified name:
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲C̲c̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲F̲f̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲L̲l̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲B̲b̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲A̲a̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲E̲e̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲D̲d̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲J̲j̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲I̲i̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲K̲k̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲G̲g̲.̲z̲o̲r̲k̲)̲}`zork`
+  • {name ̲(̲f̲u̲l̲l̲ ̲:̲=̲ ̲H̲h̲.̲z̲o̲r̲k̲)̲}`zork`
+-/
+#guard_msgs in
+/-- See {name}`zork` for it. -/ theorem b : True := trivial
+--! then
+--! more 40000 A.lean
+axiom f# : True

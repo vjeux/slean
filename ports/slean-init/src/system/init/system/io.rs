@@ -219,7 +219,8 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 /// then to its end.
 #[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let md = slean_rt_core::observe::own(|| lean_types::externs::init::system::io::metadata(fname));
+    let md =
+        slean_rt_core::observe::for_lean(|| lean_types::externs::init::system::io::metadata(fname));
     let size = md?.byte_size() as usize;
     let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
@@ -257,7 +258,7 @@ pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
 /// directory.
 #[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    slean_rt_core::observe::own(|| {
+    slean_rt_core::observe::for_lean(|| {
         lean_types::externs::init::system::io::metadata(p)
             .is_ok_and(|m| m.r#type() == FileType::Dir)
     })

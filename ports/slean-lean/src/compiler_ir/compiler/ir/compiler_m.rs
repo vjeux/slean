@@ -182,6 +182,10 @@ pub(crate) fn decl_of_entries(
         })
     };
     let found = one(ir).or_else(|| one(olean()));
+    if found.is_none() {
+        // (this module may have been found by another name: `f`'s, for `f._boxed`)
+        slean_rt::containers::asked::nobody_has(decl_name);
+    }
     found.map(Decl::from_obj)
 }
 
@@ -201,7 +205,11 @@ pub fn interp_decl_row(
             mod_idx,
         )
     });
-    crate::env::pack_read::find_deferred(&imported, decl_name)
+    let found = crate::env::pack_read::find_deferred(&imported, decl_name);
+    if matches!(found, Some(None)) {
+        slean_rt::containers::asked::nobody_has(decl_name);
+    }
+    found
 }
 
 /// Which of the imported modules' functions are asked about (spec 015 FR92).
@@ -217,11 +225,14 @@ pub enum Which {
 /// spec 015 FR92: how many IR declarations of the name `f` the imported module at place `m` has: more than one where a
 /// function was compiled twice, or where the module declares one under a name that the compiler gave to its own.
 pub fn count_functions(env: &LeanEnvironment, m: usize, f: &Name, which: Which) -> usize {
-    of_ir_entries(env, m, which, |entries| {
+    let count = of_ir_entries(env, m, which, |entries| {
         let n = crate::env::pack_read::count_named(entries, f);
         (n > 0).then_some(n)
-    })
-    .unwrap_or(0)
+    });
+    if count.is_none() {
+        slean_rt::containers::asked::nobody_has(f);
+    }
+    count.unwrap_or(0)
 }
 
 /// spec 015 FR92: whether the imported module at place `m` has two IR declarations of one name ([`count_functions`]).

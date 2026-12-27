@@ -145,7 +145,7 @@ fn ext_async_mode(ext: &lean_obj::Obj) -> lean_types::lean::environment::AsyncMo
 /// `Extension.getMatcherInfo? env declName`: only for names whose last component starts with
 /// `match_` (so as not to block on unrelated async declarations), the extension's state at
 /// `declName`.
-pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
+fn matcher_info(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
     use lean_types::init::prelude::NameView;
     let erased = erase_macro_scopes(decl_name);
     let NameView::Str { str: s, .. } = erased.view() else {
@@ -170,7 +170,11 @@ pub fn extension_get_matcher_info_q(env: &Environment, decl_name: &Name) -> Opti
         decl_name.clone(),
     ));
     let map: SMap<Name, MatcherInfo> = SMap::from_obj(st.into_obj());
-    map.find(decl_name).cloned()
+    let found = map.find(decl_name).cloned();
+    if found.is_none() {
+        slean_rt::containers::asked::nobody_has(decl_name);
+    }
+    found
 }
 
 /// `Extension.addMatcherInfo env matcherName info`: the entry added for `matcherName` (its async
@@ -196,7 +200,7 @@ pub fn extension_add_matcher_info(
 
 /// `getMatcherInfoCore? env declName` (`Match.Extension.getMatcherInfo?`).
 pub fn get_matcher_info_core_q(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
-    extension_get_matcher_info_q(env, decl_name)
+    matcher_info(env, decl_name)
 }
 
 /// `markMatcherLike env declName`: `matcherLikeExt.tag env declName`.
@@ -455,7 +459,7 @@ pub mod env_entries {
         env: Environment,
         decl_name: Name,
     ) -> lean_types::Option<MatcherInfo> {
-        lean_types::Option::from_option(super::extension_get_matcher_info_q(&env, &decl_name))
+        lean_types::Option::from_option(super::matcher_info(&env, &decl_name))
     }
 
     #[lean_obj::lean_export("Lean.Meta.getMatcherInfoCore?")]

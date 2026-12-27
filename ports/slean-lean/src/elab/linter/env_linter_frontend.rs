@@ -54,9 +54,10 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 // `>=4.37 … = pending`).
 
 /// `getAllDecls`: the current module's declarations, then the imported ones in `map₁`'s order.
-pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
+fn all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
+    slean_rt::containers::asked::everything("a linter over all constants");
     let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     consts.map1().fold(init, |mut r, k, _| {
         r.push(k.clone());
@@ -66,7 +67,7 @@ pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
 
 /// `getDeclsInPackage pkg`: the current module's declarations, then the imported ones from
 /// modules under `pkg`.
-pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
+fn decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
     let header = crate::env::environment::header(&env);
@@ -75,6 +76,7 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
         .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
         .collect();
     let c2m = crate::env::environment::const2_mod_idx(env.clone());
+    slean_rt::containers::asked::everything("a linter over all constants");
     let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     consts.map1().fold(init, |mut decls, k, _| {
         // `modules[env.const2ModIdx[declName]?.get!]!`.
@@ -696,12 +698,12 @@ pub mod entries {
     /// `getAllDecls`.
     #[lean_obj::lean_export("Lean.Linter.EnvLinter.getAllDecls", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_all_decls(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
-        Ok(LArray::from_vec(super::get_all_decls(m)))
+        Ok(LArray::from_vec(super::all_decls(m)))
     }
     /// `getDeclsInPackage`.
     #[lean_obj::lean_export("Lean.Linter.EnvLinter.getDeclsInPackage", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed, slot)]
     pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Result<LArray<Name>, Exception> {
-        Ok(LArray::from_vec(super::get_decls_in_package(m, pkg)))
+        Ok(LArray::from_vec(super::decls_in_package(m, pkg)))
     }
 }
 

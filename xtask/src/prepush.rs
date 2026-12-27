@@ -468,6 +468,8 @@ fn sources<'a>(root: &'a Path, since: &'a str) -> Vec<(&'static str, Check<'a>)>
         ),
         // spec 014 FR78: the trusted core reads no Lean number with a default.
         ("lossy-check", whole(|| crate::lossy_check::check(root))),
+        // spec 043 FR34: who reaches the imports is in the proof's table.
+        ("import-doors", whole(|| crate::import_doors::check(root))),
         // spec 006 FR18: nothing answers a question that has an answer, or does what another function does.
         (
             "one-answer",

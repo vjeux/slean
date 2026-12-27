@@ -25,6 +25,7 @@ use crate::env::pack_read;
 use lean_obj::{Kind, LArray, LTask, Nat, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
+use slean_rt::containers::asked;
 use slean_rt::lean::{Held, LeanArray, LeanClosure, LeanMaxCtorTag, LeanString, LeanTask};
 
 /// The constructor that an object is of: which of its type's (a structure has the one, 0), how many object fields it has, and
@@ -154,6 +155,15 @@ const TOKENS: &[Held] = &[a_constructor(2)];
 const KEPT_QUESTIONS: &[Held] = &[a_constructor(0), that_or_none(1)];
 const KEPT_ANSWERS: &[Held] = &[that_or_none(0), that_or_none(3)];
 const SNAPSHOTS: &[Held] = &[a_constructor(1), an(3, LeanTask)];
+const MAPS: &[Held] = &[a_constructor(0)];
+const DATA: &[Held] = &[
+    an(0, LeanArray),
+    an(1, LeanArray),
+    an(2, LeanArray),
+    an(3, LeanArray),
+    an(4, LeanArray),
+];
+const HEADERS: &[Held] = &[an(1, LeanArray), an(2, LeanArray), an(7, LeanArray)];
 const ANY: &[Held] = &[];
 
 /// The fields told of in every process, each with what makes what's left to be made in it.
@@ -272,11 +282,14 @@ fn kernel_environment_states(o: &Obj) {
     }
 }
 
-/// (Imported entries only, which no edit changes.)
+/// (Imported entries only, which no edit of the file changes.)
 fn never_changes(_: &Obj) {}
 
 fn make_states(states: &Obj, _: Option<&Obj>) {
     pack_read::build_in_states(states);
+    if asked::on() && pack_read::can_be_states(states) {
+        asked::everything("the states of all extensions");
+    }
 }
 
 /// The states that `exts?` has are a task's, which are there once the constant is elaborated. Until then only the object says whether it's
@@ -287,8 +300,11 @@ fn make_states_of_a_task(exts: &Obj, o: Option<&Obj>) {
         return;
     };
     match LTask::<Obj>::cast_ref(task).try_get() {
-        Some(states) => pack_read::build_in_states(states),
-        None if o.is_none_or(is_async_const) => pack_read::build_all(),
+        Some(states) => make_states(states, None),
+        None if o.is_none_or(is_async_const) => {
+            pack_read::build_all();
+            asked::everything("the states of all extensions");
+        }
         None => {}
     }
 }
@@ -731,26 +747,124 @@ pub(crate) fn labeled_a_sorry() {
 /// case.
 pub fn before_read(number: u32, o: Option<&Obj>, value: &Obj) {
     let n = number as usize;
+    let is_asked = n >= ALWAYS.len() + RECORDING.len();
     let field = match ALWAYS.get(n) {
         Some((field, make)) => {
             make(value, o);
             field
         }
+        None if is_asked => &ASKED[n - ALWAYS.len() - RECORDING.len()],
         None => &RECORDING[n - ALWAYS.len()],
     };
     match o {
         Some(o) => (field.before_read)(o),
+        None if is_asked => asked::everything("a structure of the imports' that lost a part"),
         None => read_of_the_file(Reads::Unseen),
     }
 }
 
-/// Each of [`ALWAYS`]' fields, or of [`RECORDING`]'s: its number, its position, the shape of its structure and what that is known by. What the
-/// interpreter's crate has slean-ir watch.
-pub fn watched(recording: bool) -> impl Iterator<Item = (u32, u32, Shape, &'static [Held])> {
-    let always = ALWAYS.iter().map(|(field, _)| field);
-    let all = (0..).zip(always.chain(&RECORDING));
-    let these = all.filter(move |(n, _)| (*n as usize >= ALWAYS.len()) == recording);
-    these.map(|(n, f)| (n, f.field, f.shape, f.known_by))
+/// Who is told of a field.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum For {
+    /// Every process.
+    All,
+    /// One that records what commands read.
+    Recording,
+    /// One that writes down what its runs ask in vain (spec 043 FR34).
+    Asked,
+}
+
+/// Each of the fields that `whom` is told of: its number, its position, the shape of its structure and what that is
+/// known by. What the interpreter's crate has slean-ir watch.
+pub fn watched(whom: For) -> impl Iterator<Item = (u32, u32, Shape, &'static [Held])> {
+    let always = ALWAYS.iter().map(|(field, _)| (For::All, field));
+    let recording = RECORDING.iter().map(|field| (For::Recording, field));
+    let asked = ASKED.iter().map(|field| (For::Asked, field));
+    let all = (0..).zip(always.chain(recording).chain(asked));
+    let these = all.filter(move |(_, (of, _))| *of == whom);
+    these.map(|(n, (_, f))| (n, f.field, f.shape, f.known_by))
+}
+
+/// Whether a read of the field `number` ([`watched`]) is told of whose value only moves to a copy of the structure
+/// (`slean_ir::field_reads`). Lean's core context is copied wherever a program sets an option or a namespace, and the
+/// count that the command began with goes along: who reads it out of the copy is told.
+pub fn tells_of_moves(number: u32) -> bool {
+    number as usize != ALWAYS.len() + RECORDING.len() + COUNT_AT_FIRST
+}
+
+/// The place of `initHeartbeats` among [`ASKED`].
+const COUNT_AT_FIRST: usize = 8;
+
+/// The fields told of besides in a process that writes down what its runs ask in vain (spec 043 FR34).
+pub static ASKED: [Field; 9] = [
+    // `map₁`, the imports' constants where the map is an environment's that a program was given
+    of::<lean_types::lean::data::s_map::kinds::SMap<Obj, Obj>>(0, given_map, MAPS),
+    // `constants` and `const2ModIdx`
+    of::<kinds::KernelEnvironment>(0, given_constants, KERNEL_ENVIRONMENTS),
+    of::<kinds::KernelEnvironment>(2, all_modules_of_names, KERNEL_ENVIRONMENTS),
+    // `constNames`, `constants`, `extraConstNames` and `entries` of a module's data
+    of::<kinds::ModuleData>(1, all_of_a_module, DATA),
+    of::<kinds::ModuleData>(2, all_of_a_module, DATA),
+    of::<kinds::ModuleData>(3, all_of_a_module, DATA),
+    of::<kinds::ModuleData>(4, all_of_a_module, DATA),
+    // `regions` of an environment's header, each with the size of a module's file
+    of::<kinds::EnvironmentHeader>(2, files_of_modules, HEADERS),
+    // `initHeartbeats`: the process's count when the command began, and an import that has more takes more
+    of::<lean_types::lean::core_m::kinds::Cold>(6, count_at_first, ANY),
+];
+
+fn given_map(o: &Obj) {
+    if let Some(c) = o.ctor() {
+        asked::through(c.field(0));
+    }
+}
+
+fn given_constants(o: &Obj) {
+    if crate::env::environment::is_kernel_env(o)
+        && let Some(map) = o.ctor().and_then(|c| c.field(0).ctor())
+    {
+        asked::give(map.field(0));
+    }
+}
+
+fn all_modules_of_names(o: &Obj) {
+    if crate::env::environment::is_kernel_env(o) {
+        asked::everything("the modules of all names");
+    }
+}
+
+fn count_at_first(_: &Obj) {
+    asked::counted();
+}
+
+fn files_of_modules(_: &Obj) {
+    asked::everything("how large the modules' files are");
+}
+
+fn all_of_a_module(_: &Obj) {
+    asked::everything("all of a module's data");
+}
+
+/// Has the interpreter and just-in-time code tell of [`ASKED`] too, as [`WATCH_RECORDING`].
+static WATCH_ASKED: crate::sync::OnceLock<fn()> = crate::sync::OnceLock::new();
+
+pub fn set_watch_asked(f: fn()) {
+    let _ = WATCH_ASKED.set(f);
+    if asked::on() {
+        f();
+    }
+}
+
+/// This process writes down what its runs ask in vain: before it compiles any code.
+pub fn watch_asked() {
+    asked::begin();
+    slean_rt::observe::set_asked(slean_rt::observe::Asked {
+        outside: asked::outside,
+        counted: asked::counted,
+    });
+    if let Some(f) = WATCH_ASKED.get() {
+        f();
+    }
 }
 
 /// Has the interpreter and just-in-time code tell of [`RECORDING`] too: set by the interpreter's crate,
