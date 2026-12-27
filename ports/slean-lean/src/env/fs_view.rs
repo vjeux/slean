@@ -412,14 +412,37 @@ impl slean_pack::held::View for Import {
         let there = exists(path);
         there.then(|| slean_pack::held::Now.start(&resolve_path(path)))?
     }
+    fn says_another(&self, path: &Path) -> Option<bool> {
+        use slean_olean_abi::valid_cache::{NO_DIGEST, Policy, known, note};
+        let id = file_id(path)?;
+        if known(&id, Policy::NOT_ANOTHER_S) {
+            return Some(false);
+        }
+        let path = resolve_path(path);
+        // (before it's read)
+        let told = slean_olean::file::told(&path, &id);
+        let says = slean_pack::held::Now.says_another(&path);
+        if says == Some(false) && told.lasts() {
+            note(&id, Policy::NOT_ANOTHER_S, &NO_DIGEST);
+        }
+        says
+    }
 }
 
 /// What the file at `path` is (`slean_pack::held::is`), as that import sees it: a module of a package's pack has none.
 pub fn is(path: &Path) -> Is {
-    match exists(path).then(|| pack(path)) {
-        None => Is::None,
-        Some(Ok(pack)) => Is::of(pack.bytes()),
+    if !exists(path) {
+        return Is::None;
+    }
+    let by_its_header = || slean_pack::held::is(&resolve_path(path));
+    // (No pack is opened that has no pack's header. A file by another name than a pack's is hardly ever one: an import from
+    // Lean's own files asks this of every module's `.ir`.)
+    if !slean_base::part::Part::Slean.is(path) && by_its_header() == Is::None {
+        return Is::None;
+    }
+    match pack(path) {
+        Ok(pack) => Is::of(pack.bytes()),
         // (no pack, another slean's or a damaged one: its header says which)
-        Some(Err(_)) => slean_pack::held::is(&resolve_path(path)),
+        Err(_) => by_its_header(),
     }
 }

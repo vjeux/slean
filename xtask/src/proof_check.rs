@@ -1,17 +1,19 @@
 //! `cargo xtask proof-check` (spec 003 FR24): verifies every Lean 4 formal proof under `proofs/`
 //! using `slean` itself (`target/slean-toolchain/bin/lean`), enforcing zero `sorry`/`admit`/custom
 //! `axiom` declarations and verifying every `#print axioms` line uses only standard Lean axioms
-//! (`propext`, `Classical.choice`, `Quot.sound`).
+//! (`propext`, `Classical.choice`, `Quot.sound`). A proof is a file of its own, or a package of Lake's in a
+//! directory of its own, whose files have tables of the code too (spec 003 FR35).
 
 use slean_base::lean_text::{self, Kind};
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-pub const USAGE: &str = "  proof-check [--lean BIN] [FILE...] | --digest FILE FUNCTION
-      spec 003 FR24: verify proofs/*.lean (or the given files) with BIN (default
-      target/slean-toolchain/bin/lean): zero sorry/admit/custom axioms in source, zero errors or
-      warnings, and every #print axioms line uses only propext, Classical.choice, and Quot.sound.
+pub const USAGE: &str = "  proof-check [--lean BIN] [FILE|DIRECTORY...] | --digest FILE FUNCTION
+      spec 003 FR24: verify proofs/*.lean and the packages in proofs/*/ that have tables of the code (or
+      the given ones) with BIN (default target/slean-toolchain/bin/lean, and the lake beside it): zero
+      sorry/admit/custom axioms in source, zero errors or warnings, and every #print axioms line uses only
+      propext, Classical.choice, and Quot.sound.
       spec 003 FR35: and each function in a proof's table of the code (`| here | in the code | as read |`)
       is the one that the proof was read against. `--digest` prints the row of FUNCTION (`name` or
       `Type::name`) of FILE as it is now.
@@ -289,15 +291,18 @@ pub fn check_source_clean(text: &str) -> Result<(), String> {
 ///   wrapped lists);
 /// - refuses `sorryAx` or any axiom outside [`ALLOWED_AXIOMS`].
 pub fn check_axioms_output(out: &str) -> Result<usize, String> {
+    // (`lean` says `FILE:1:2: warning: …`, `lake build` `warning: FILE:1:2: …`)
+    let clean = |line: &str| match ["error", "warning"]
+        .iter()
+        .find(|w| line.starts_with(&format!("{w}:")) || line.contains(&format!(": {w}")))
+    {
+        Some(what) => Err(format!("Lean {what}: {line}")),
+        None => Ok(()),
+    };
     let mut checked = 0usize;
     let mut lines = out.lines();
     while let Some(line) = lines.next() {
-        if line.contains(": error") {
-            return Err(format!("Lean error: {line}"));
-        }
-        if line.contains(": warning") {
-            return Err(format!("Lean warning: {line}"));
-        }
+        clean(line)?;
         if let Some((_, rest)) = line.split_once("depends on axioms:") {
             checked += 1;
             let mut list = rest.trim().to_string();
@@ -305,12 +310,7 @@ pub fn check_axioms_output(out: &str) -> Result<usize, String> {
                 let Some(next) = lines.next() else {
                     return Err(format!("unterminated axiom list: {line}"));
                 };
-                if next.contains(": error") {
-                    return Err(format!("Lean error: {next}"));
-                }
-                if next.contains(": warning") {
-                    return Err(format!("Lean warning: {next}"));
-                }
+                clean(next)?;
                 list.push(' ');
                 list.push_str(next.trim());
             }
@@ -335,7 +335,8 @@ pub fn check_axioms_output(out: &str) -> Result<usize, String> {
     Ok(checked)
 }
 
-/// Sorted list of all `proofs/*.lean` files under `root`.
+/// The proofs under `root`, sorted: the files `proofs/*.lean`, and the directories of `proofs` that are packages with a table of the code in one of
+/// their files. (The other directories are held to the code by checks of their own.)
 pub fn proof_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     let dir = root.join("proofs");
     if !dir.is_dir() {
@@ -347,36 +348,127 @@ pub fn proof_files(root: &Path) -> Result<Vec<PathBuf>, String> {
         let path = entry.path();
         if path.is_file() && path.extension().is_some_and(|e| e == "lean") {
             out.push(path);
+        } else if path.join("lakefile.toml").is_file() {
+            let files = sources(&path)?;
+            if files.iter().any(|(_, text)| text.lines().any(is_head)) {
+                out.push(path);
+            }
         }
     }
     out.sort();
     Ok(out)
 }
 
-/// Verify one proof file: static source check + execution under `lean` + axiom audit.
-fn check_one(lean: &Path, file: &Path) -> Result<(usize, f64), String> {
-    let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    check_source_clean(&text).map_err(|e| format!("{}: {e}", file.display()))?;
-    check_ties(&crate::util::repo_root(), file, &text)?;
+/// The Lean files of the proof `proof`, a file or a package's directory, each with its text: none of those that a build left there.
+fn sources(proof: &Path) -> Result<Vec<(PathBuf, String)>, String> {
+    let mut files = vec![proof.to_path_buf()];
+    if proof.is_dir() {
+        files.clear();
+        crate::util::walk(proof, &mut files);
+        files.retain(|f| {
+            let own = f.strip_prefix(proof).unwrap_or(f);
+            f.extension().is_some_and(|e| e == "lean") && !own.starts_with(".lake")
+        });
+        files.sort();
+    }
+    let read = |f: PathBuf| match std::fs::read_to_string(&f) {
+        Ok(text) => Ok((f, text)),
+        Err(e) => Err(format!("{}: {e}", f.display())),
+    };
+    files.into_iter().map(read).collect()
+}
+
+/// [`check_ties`] of a proof's files, of which a package's need a table where they're about the code alone: every one that's there is asked.
+fn check_all_ties(root: &Path, proof: &Path) -> Result<usize, String> {
+    let files = sources(proof)?;
+    if !proof.is_dir() {
+        let (file, text) = &files[0];
+        return check_ties(root, file, text);
+    }
+    let (mut rows, mut wrong) = (0, Vec::new());
+    for (file, text) in &files {
+        if text.lines().any(is_head) {
+            match check_ties(root, file, text) {
+                Ok(n) => rows += n,
+                Err(e) => wrong.push(e),
+            }
+        }
+    }
+    match wrong.is_empty() {
+        true => Ok(rows),
+        false => Err(wrong.join("\n")),
+    }
+}
+
+/// The static check of each of a proof's files ([`check_source_clean`]).
+fn check_all_clean(proof: &Path) -> Result<(), String> {
+    let mut files = sources(proof)?.into_iter();
+    files.try_for_each(|(f, text)| {
+        check_source_clean(&text).map_err(|e| format!("{}: {e}", f.display()))
+    })
+}
+
+/// Verify one proof: static source check + execution under `lean`, or a build by the `lake` beside it, + axiom audit.
+fn check_one(lean: &Path, proof: &Path) -> Result<(usize, f64), String> {
+    check_all_clean(proof)?;
+    check_all_ties(&crate::util::repo_root(), proof)?;
     let t0 = Instant::now();
-    let out = users_command(lean)
-        .arg(file)
-        .output()
-        .map_err(|e| format!("running {}: {e}", lean.display()))?;
+    let out = match proof.is_dir() {
+        true => build_package(lean, proof)?,
+        false => users_command(lean)
+            .arg(proof)
+            .output()
+            .map_err(|e| format!("running {}: {e}", lean.display()))?,
+    };
     let secs = t0.elapsed().as_secs_f64();
     let stdout = String::from_utf8_lossy(&out.stdout);
     let stderr = String::from_utf8_lossy(&out.stderr);
     if !out.status.success() {
         return Err(format!(
             "{} failed ({}):\n{}{}",
-            file.display(),
+            proof.display(),
             out.status,
             stdout,
             stderr
         ));
     }
-    let count = check_axioms_output(&stdout).map_err(|e| format!("{}: {e}", file.display()))?;
+    let count = check_axioms_output(&stdout).map_err(|e| format!("{}: {e}", proof.display()))?;
     Ok((count, secs))
+}
+
+/// What `lake build` says of the package `proof`, built by the `lake` beside `lean` in a directory that's gone afterwards.
+fn build_package(lean: &Path, proof: &Path) -> Result<std::process::Output, String> {
+    let lean = std::path::absolute(lean).map_err(|e| format!("{}: {e}", lean.display()))?;
+    let bin = lean.parent().unwrap_or(Path::new("."));
+    let name = proof.file_name().unwrap_or_default().to_string_lossy();
+    let dir = std::env::temp_dir().join(format!("proof-check-{name}"));
+    let dir = slean_base::replace::beside(&dir);
+    let copy = || {
+        for f in sources(proof)?
+            .into_iter()
+            .map(|(f, _)| f)
+            .chain([proof.join("lakefile.toml")])
+        {
+            let to = dir.join(f.strip_prefix(proof).unwrap_or(&f));
+            std::fs::create_dir_all(to.parent().unwrap_or(&dir))
+                .and_then(|()| std::fs::copy(&f, &to))
+                .map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+        let lake = bin.join(format!("lake{}", std::env::consts::EXE_SUFFIX));
+        let mut path = vec![bin.to_path_buf()];
+        let rest = std::env::var_os("PATH");
+        path.extend(rest.iter().flat_map(std::env::split_paths));
+        let path = std::env::join_paths(path).map_err(|e| e.to_string())?;
+        users_command(&lake)
+            .arg("build")
+            .current_dir(&dir)
+            .env("PATH", path)
+            .output()
+            .map_err(|e| format!("running {}: {e}", lake.display()))
+    };
+    let out = copy();
+    let _ = std::fs::remove_dir_all(&dir);
+    out
 }
 
 pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -438,15 +530,13 @@ pub fn pre_push(root: &Path, changed: &[&str]) -> Result<Option<String>, String>
     let files = proof_files(root)?;
     // spec 003 FR35: a change of the code that a proof is about makes it red, whatever else the push touches
     for file in &files {
-        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-        check_ties(root, file, &text)?;
+        check_all_ties(root, file)?;
     }
     if !changed.iter().any(|f| f.starts_with("proofs/")) {
         return Ok(None);
     }
     for file in &files {
-        let text = std::fs::read_to_string(file).map_err(|e| format!("{}: {e}", file.display()))?;
-        check_source_clean(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+        check_all_clean(file)?;
     }
     let lean = root.join("target/slean-toolchain/bin/lean");
     if !lean.is_file() {
@@ -485,6 +575,60 @@ mod tests {
                 "{n} is on `UNTIED` and isn't in proofs/"
             );
         }
+    }
+
+    /// spec 003 FR35: a package of proofs with a table in one of its files is a proof of the tree: each table in it is held to the code, a
+    /// `sorry` in any of its files is seen, and what a build left there isn't asked; a package without a table is another check's.
+    #[test]
+    fn a_package_of_proofs_is_read_against_the_code_too() {
+        let dir = std::env::temp_dir().join(format!("proof-package-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let write = |name: &str, text: &str| {
+            let to = dir.join(name);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::write(to, text).unwrap();
+        };
+        write("a.rs", "fn step(x: u32) -> u32 { x + 1 }");
+        let digits = fingerprint("fn step(x: u32) -> u32 { x + 1 }", "step")
+            .unwrap()
+            .unwrap();
+        let table = |digits: &str| {
+            format!(
+                "/-!\n| here | in the code | as read |\n|---|---|---|\n| `s` | `a.rs` `step` | `{digits}` |\n-/\n"
+            )
+        };
+        write("proofs/one/lakefile.toml", "name = \"one\"");
+        write("proofs/one/One.lean", "import One.Part");
+        write("proofs/one/One/Part.lean", &table(&digits));
+        write("proofs/one/.lake/Left.lean", "theorem t : False := sorry");
+        write("proofs/two/lakefile.toml", "name = \"two\"");
+        write("proofs/two/Two.lean", "theorem t : True := trivial");
+        write("proofs/Three.lean", &table(&digits));
+        let (one, three) = (dir.join("proofs/one"), dir.join("proofs/Three.lean"));
+        assert_eq!(proof_files(&dir), Ok(vec![three.clone(), one.clone()]));
+        assert_eq!(check_all_ties(&dir, &one), Ok(1));
+        assert_eq!(check_all_ties(&dir, &three), Ok(1));
+        assert_eq!(check_all_clean(&one), Ok(()));
+        write("proofs/one/One/Other.lean", &table("00000000"));
+        let e = check_all_ties(&dir, &one).unwrap_err();
+        assert!(
+            e.contains("Other.lean") && e.contains(&format!("it's `{digits}` now")),
+            "{e}"
+        );
+        // (what `lake build` says of a file, which `lean` says in another order)
+        let said = "warning: One/Part.lean:1:11: unused variable `x`\ninfo: One.lean:1:0: 't' does not depend on any axioms\n";
+        assert!(
+            check_axioms_output(said)
+                .unwrap_err()
+                .contains("Lean warning")
+        );
+        write("proofs/one/One/Other.lean", "theorem t : False := sorry");
+        assert!(
+            check_all_clean(&one)
+                .unwrap_err()
+                .contains("forbidden `sorry`")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 003 FR35: a proof's table of the code that it's about holds each function to the digits that the proof was read against: the

@@ -147,6 +147,9 @@ fn go_on(value: &str) -> Option<()> {
     let entries = map(fd)?;
     // SAFETY: the descriptor this process was given, closed when a program starts.
     unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+    // (the programs that ended with the process before ([`end_programs`]) are this one's children, whom nobody else waits for: it has started none yet)
+    // SAFETY: a status that nobody reads.
+    while unsafe { libc::waitpid(-1, core::ptr::null_mut(), libc::WNOHANG) } > 0 {}
     // (what had changed nothing runs again)
     for e in entries {
         let taken = if e.effects.load(Ordering::Acquire) != 0 {

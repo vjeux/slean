@@ -451,7 +451,8 @@ lean_obj::import! {
 }
 
 /// `multiShortOption.loop p` (private): `handle (p.get' opt) >>= fun _ => loop (p.next' opt)`,
-/// `pure ()` at the end.
+/// `pure ()` at the end. Inside a character the loop hands on Lean's default one and goes on a byte further: it begins at byte 1,
+/// whatever the first character is.
 #[lean_obj::lean_export("_private.Lake.Util.Cli.0.Lake.multiShortOption.loop", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn multi_short_option_loop(
     monad: lean_types::init::prelude::Monad<Obj>,
@@ -461,16 +462,11 @@ pub fn multi_short_option_loop(
 ) -> Obj {
     let p = lean_obj::Nat::from_obj(p.into_obj());
     let m = monad.as_obj().clone();
-    let s = opt.as_str();
-    let i = p.to_u64().map_or(usize::MAX, |n| n as usize);
-    if i >= s.len() {
+    if p >= lean_obj::Nat::small(opt.as_bytes().len()) {
         let pure = field(&field(&m, 0), 1);
         return app(&pure, vec![Obj::boxed(0), Obj::boxed(0)]);
     }
-    let c = s[i..]
-        .chars()
-        .next()
-        .expect("a character at a valid position");
+    let c = slean_rt::string::utf8_get(&opt, &p);
     let bind = field(&m, 1);
     let h = app(&handle, vec![Obj::boxed(c as usize)]);
     let k = msl_k_pap(opt.clone().into_obj(), p.into_obj(), m, handle).into_obj();
@@ -483,14 +479,13 @@ pub fn multi_short_option_loop(
     boxed
 )]
 pub fn multi_short_option_loop_lam_0(opt: Obj, p: &Obj, monad: Obj, handle: Obj, _u: Obj) -> Obj {
-    let s = lean_obj::LString::cast_ref(&opt).as_str().to_string();
-    let i = lean_obj::Nat::cast_ref(p).to_u64().unwrap_or(0) as usize;
-    let next = i + s[i..].chars().next().map_or(1, char::len_utf8);
+    let opt = lean_obj::LString::from_obj(opt);
+    let next = slean_rt::string::utf8_next(&opt, lean_obj::Nat::cast_ref(p));
     multi_short_option_loop(
         Value::from_obj(monad),
         handle,
-        lean_obj::LString::new(&s),
-        Value::from_obj(lean_obj::Nat::from_u64(next as u64).into_obj()),
+        opt,
+        Value::from_obj(next.into_obj()),
     )
 }
 
@@ -526,11 +521,12 @@ pub fn option(
     handlers: Obj,
     opt: lean_obj::LString,
 ) -> Obj {
+    // (its fields as they're declared: `long`, `short`, `longShort`)
     let c = handlers.ctor().expect("an OptionHandlers").clone();
     if char_at(opt.as_str(), 1) == '-' {
-        long_option(monad, state, c.field(1).clone(), opt)
+        long_option(monad, state, c.field(0).clone(), opt)
     } else {
-        short_option(monad, state, c.field(0).clone(), c.field(2).clone(), opt)
+        short_option(monad, state, c.field(1).clone(), c.field(2).clone(), opt)
     }
 }
 

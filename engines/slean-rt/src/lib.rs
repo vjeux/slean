@@ -8,6 +8,7 @@
 // Macro output names the runtime core by its old key.
 extern crate slean_rt_core as slean_rt;
 pub mod array;
+pub mod bits;
 pub mod float;
 pub mod nat;
 pub mod string;

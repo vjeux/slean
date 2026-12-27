@@ -396,7 +396,7 @@ pub fn mk_list(cs: lean_types::List<lean_types::Boxed<u32>>) -> LString {
 }
 
 /// The bytes of a `String.Slice` (`str` between `startInclusive` and `endExclusive`), or those there are.
-fn slice_bytes(s: &lean_types::init::data::string::defs::Slice) -> &[u8] {
+pub fn slice_bytes(s: &lean_types::init::data::string::defs::Slice) -> &[u8] {
     use lean_types::init::data::string::defs::{SliceApi, StringPosApi};
     use lean_types::init::prelude::PosRawApi;
     let bytes = s.str().as_bytes();

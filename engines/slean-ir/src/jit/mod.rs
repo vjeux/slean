@@ -53,6 +53,7 @@ mod divisor;
 pub(crate) mod escape;
 mod inline;
 mod ir_dump;
+mod known_words;
 mod leaves;
 mod moves;
 pub(crate) mod ops;
@@ -1319,10 +1320,16 @@ fn define_code(
 ) -> Result<Begins, String> {
     // (quick code is compiled again once it's hot, spec 015 FR12: its branches do until then)
     let algorithm = module.isa().flags().regalloc_algorithm();
-    if algorithm != settings::RegallocAlgorithm::SinglePass
-        && let Err(why) = choices::make(&mut ctx.func)
-    {
-        slean_base::logln!("jit", "{what}: its choices keep their branches: {why}");
+    if algorithm != settings::RegallocAlgorithm::SinglePass {
+        if let Err(why) = known_words::make(&mut ctx.func, module.isa()) {
+            slean_base::logln!(
+                "jit",
+                "{what}: its tests stay, those too whose answer is known: {why}"
+            );
+        }
+        if let Err(why) = choices::make(&mut ctx.func) {
+            slean_base::logln!("jit", "{what}: its choices keep their branches: {why}");
+        }
     }
     let mut compiles = || {
         let made = match places::matter(module.isa()) {
@@ -1384,7 +1391,8 @@ fn define_in_place(
     ctx.compile(module.isa(), &mut Default::default())?;
     let code = ctx.compiled_code().expect("it was compiled");
     let least = code.buffer.min_alignment;
-    let place = places::of(code.code_buffer(), &code.bb_starts, least);
+    let returns: Vec<u32> = code.buffer.call_sites().map(|c| c.ret_addr).collect();
+    let place = places::of(code.code_buffer(), &code.bb_starts, &returns, least);
     // (nobody asks for one: at any multiple of what it needs)
     let place = place.unwrap_or(Place {
         align: least,

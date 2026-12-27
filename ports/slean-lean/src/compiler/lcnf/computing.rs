@@ -74,6 +74,12 @@ fn is_a_loop_over_an_array(env: &LeanEnvironment, f: &Name) -> bool {
     )
 }
 
+/// Whether the value of a structure `name` is there only once something else has run: a task's, which may never end, or one that nobody has
+/// resolved. Who takes a thunk apart gets its function, and that's asked about like any other.
+fn is_waited_for(name: &Name) -> bool {
+    name.to_string() == "Task"
+}
+
 fn is_constructor(env: &LeanEnvironment, f: &Name) -> bool {
     let info = crate::env::environment::find_q(env.clone(), f.clone(), false);
     matches!(
@@ -150,14 +156,15 @@ impl Early {
         let mut v = v.clone();
         let f = loop {
             let next = match v.view() {
+                // (what a function was given together with its name comes before what it's given by that name)
                 LetValueView::Const {
                     decl_name, args, ..
                 } => {
-                    given.extend(args.iter().cloned());
+                    given.splice(0..0, args.iter().cloned());
                     break decl_name.clone();
                 }
                 LetValueView::Fvar { fvar_id, args } => {
-                    given.extend(args.iter().cloned());
+                    given.splice(0..0, args.iter().cloned());
                     if given.is_empty() || self.params.contains(&FKey(fvar_id.clone())) {
                         return Ok(true);
                     }
@@ -272,13 +279,15 @@ impl Early {
         if self.may_go_on(f, &d) {
             return Ok(false);
         }
-        // (C code ends. Of code that another module keeps to itself no more is known than whether that one may go on. It counts as ending.)
-        if let DeclValueView::Code { code } = d.value().view() {
-            let mut of = Mentions::default();
-            of.code(code);
-            all.extend(of.functions);
-        }
-        Ok(true)
+        // (C code ends, but for what waits. Of code that another module keeps to itself no more is known than whether that one may go on. It
+        // counts as ending.)
+        let DeclValueView::Code { code } = d.value().view() else {
+            return Ok(!waits_in_c(f));
+        };
+        let mut of = Mentions::default();
+        of.code(code);
+        all.extend(of.functions);
+        Ok(!of.waits)
     }
 
     /// Whether the function `f` calls itself without a proof that it ends (`partial`, `partial_fixpoint`, `unsafe`), or isn't known yet.
@@ -289,6 +298,14 @@ impl Early {
         };
         self.is_compiled_here(f) || d.recursive() && without_a_proof()
     }
+}
+
+/// Whether the function `f`, whose code is in C, waits for a task or another thread.
+fn waits_in_c(f: &Name) -> bool {
+    matches!(
+        f.to_string().as_str(),
+        "Task.get" | "IO.wait" | "IO.waitAny"
+    )
 }
 
 fn add_params(params: &[Param], all: &mut FVarSet) {
@@ -327,6 +344,8 @@ struct Mentions {
     functions: Vec<Name>,
     variables: Vec<FVarId>,
     bound: FVarSet,
+    /// Something in it waits for a task.
+    waits: bool,
 }
 
 impl Mentions {
@@ -349,6 +368,7 @@ impl Mentions {
                     return;
                 }
                 CodeView::Cases { cases } => {
+                    self.waits |= is_waited_for(cases.type_name());
                     self.variables.push(cases.discr().clone());
                     for alt in cases.alts().iter() {
                         if let AltView::Alt { params, .. } = alt.view() {
@@ -388,7 +408,14 @@ impl Mentions {
                 self.variables.push(fvar_id.clone());
                 self.args(args.as_slice());
             }
-            LetValueView::Proj { r#struct, .. } => self.variables.push(r#struct.clone()),
+            LetValueView::Proj {
+                type_name,
+                r#struct,
+                ..
+            } => {
+                self.waits |= is_waited_for(type_name);
+                self.variables.push(r#struct.clone());
+            }
             _ => {}
         }
     }
@@ -590,6 +617,7 @@ impl<'e> Look<'e> {
                     join.value().clone()
                 }
                 CodeView::Return { fvar_id } => return self.get(m, fvar_id, vars),
+                CodeView::Cases { cases } if is_waited_for(cases.type_name()) => return more(),
                 CodeView::Cases { cases } => {
                     let of = self.get(m, cases.discr(), vars)?;
                     let alts = cases.alts();
@@ -750,7 +778,7 @@ impl<'e> Look<'e> {
                 r#struct,
             } => {
                 let of = self.get(m, r#struct, vars)?;
-                let Some(idx) = idx.to_u64() else {
+                let Some(idx) = idx.to_u64().filter(|_| !is_waited_for(type_name)) else {
                     return more();
                 };
                 self.field(m, &of, type_name, idx as usize, r#struct)
@@ -843,6 +871,9 @@ impl<'e> Look<'e> {
                             FunctionCode::Local(d, around) => {
                                 let mut of = Mentions::default();
                                 of.function(d);
+                                if of.waits {
+                                    return Ok(false);
+                                }
                                 let mut around = Vars::clone(around);
                                 let mut uses = Vec::new();
                                 for x in &of.variables {

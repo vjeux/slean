@@ -1,0 +1,14 @@
+name = "known"
+defaultTargets = ["Known", "tie"]
+
+# What is known of a word, the check of a function with tests of numbers left out, and its proof.
+[[lean_lib]]
+name = "Facts"
+
+[[lean_lib]]
+name = "Known"
+
+# slean's check compared with the proved one.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

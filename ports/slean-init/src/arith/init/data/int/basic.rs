@@ -11,6 +11,12 @@ pub fn inst_of_nat(n: Nat) -> OfNat<Int> {
     OfNat::from_obj(Int::of_nat(&n).into_obj())
 }
 
+/// `Int.sign i`: -1, 0 or 1.
+#[lean_obj::lean_export("Int.sign", boxed)]
+pub fn sign(i: &Int) -> Int {
+    slean_rt::bits::int_sign(i)
+}
+
 /// `Int.pow m n`: `ofNat (m ^ n)` for `m ≥ 0`; for `m < 0`, `|m| ^ n`, negated when `n` is odd.
 #[lean_obj::lean_export("Int.pow", boxed)]
 pub fn pow(m: &Int, n: &Nat) -> Int {

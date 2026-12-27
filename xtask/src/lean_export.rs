@@ -1739,11 +1739,16 @@ pub(crate) fn args_from_block(
         .and_then(|b| Skeleton::parse(&b.to_string(), &|s: &str| s.to_string()).ok());
     if let Some(actual) = raw {
         for (i, (want, got)) in sk.params.iter().zip(&actual.params).enumerate() {
-            // Not a borrow of what the IR passes owned: no glue converts an owned argument into
-            // a borrow it then drops (refused below, FR70).
-            let borrows_owned = got.starts_with('&') && !want.starts_with('&');
+            // What the IR hands over and the function borrows is `lends`: the entry frees it after the call.
+            if let Some(lent) = got.strip_prefix('&')
+                && !want.starts_with('&')
+            {
+                if param_matches(want, lent) {
+                    a.lends.push(i);
+                }
+                continue;
+            }
             if !param_matches(want, got)
-                && !borrows_owned
                 && !a.types.iter().any(|(j, _)| *j == i)
                 && let Some(Some(raw)) = sk.tys.get(i)
             {
@@ -3067,18 +3072,42 @@ mod tests {
         assert!(stale[0].contains("\"A.f\""), "{stale:?}");
     }
 
-    /// spec 016: an attribute whose function takes an argument borrowed that the IR passes
-    /// owned is refused, loudly.
+    /// spec 016 FR6, FR15: an argument that the function borrows and the IR hands over is one of `lends`, which the attribute that abi-gen
+    /// writes names. An attribute without it is refused, loudly (the object would never be freed), and so is one with it where the IR only lends
+    /// the object (it would be freed twice).
     #[test]
     fn a_borrow_the_ir_does_not_have_is_refused() {
-        let block = "    port \"X.g\" = crate::m::g {\n        fn l_X_g(x0: lean_types::Name) -> bool;\n        boxed l_X_g___boxed;\n    }\n";
+        let block = |ty: &str| {
+            format!(
+                "    port \"X.g\" = crate::m::g {{\n        fn l_X_g(x0: {ty}) -> bool;\n        boxed l_X_g___boxed;\n    }}\n"
+            )
+        };
         let f = site("fn g(n: &Name) -> bool { todo!() }");
         let base = ExportArgs {
             lean: "X.g".into(),
             ..Default::default()
         };
-        let e = args_from_block(block, &f, &base).unwrap_err();
-        assert!(e.contains("x0: &Name (IR: Name)"), "{e}");
+        let lends = |ty: &str| args_from_block(&block(ty), &f, &base).unwrap();
+        assert_eq!(lends("lean_types::Name").lends, [0]);
+        assert!(lends("&lean_types::Name").lends.is_empty());
+        for (ty, other, why) in [
+            (
+                "lean_types::Name",
+                "&lean_types::Name",
+                "x0: &Name (IR: Name)",
+            ),
+            (
+                "&lean_types::Name",
+                "lean_types::Name",
+                "x0: Name (IR: &Name)",
+            ),
+        ] {
+            let expected = Skeleton::parse(&block(ty), &|s: &str| s.to_string()).unwrap();
+            let right = actual_skeleton(&f, &lends(ty)).unwrap().unwrap();
+            assert!(abi_differences(&expected, &right).is_empty());
+            let wrong = actual_skeleton(&f, &lends(other)).unwrap().unwrap();
+            assert_eq!(abi_differences(&expected, &wrong), [why]);
+        }
     }
 
     /// spec 016: in C an object argument is a `lean_object*`: two views of one ownership agree

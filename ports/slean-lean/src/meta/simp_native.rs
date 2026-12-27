@@ -765,7 +765,7 @@ impl SimpHost for MetaCtx<'_> {
         let traced = chk.ctx.trace.len();
         let heartbeats = slean_leanobj::abi::heartbeats();
         match synth_shadow::synth_instance_outside(chk, ty) {
-            Err(e) if !matches!(*e, slean_meta_arena::Stop::Lean { .. }) => {
+            Err(e) if matches!(*e, slean_meta_arena::Stop::Declined(_)) => {
                 chk.ctx.arena.rollback(cp);
                 chk.ctx.trace.truncate(traced);
                 slean_leanobj::abi::set_heartbeats(heartbeats);

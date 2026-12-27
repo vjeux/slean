@@ -83,14 +83,62 @@ pub fn alloc_mpz(neg: bool, limbs: &[u64]) -> lean_obj_res {
     }
 }
 
+/// The object of a number that is being computed, with room for its limbs where they stay. (Computed elsewhere, a long number would take its
+/// memory twice.) It counts as Lean's `alloc_mpz` once it's a number; one that's dropped before counts nothing.
+pub struct Room(*mut mpz_object);
+
+impl Room {
+    /// Room for `n` limbs, all 0.
+    pub fn new(n: usize) -> Room {
+        // SAFETY: a fresh block of the object's size, whose header and fields are written, and whose limbs are all made 0, before anything reads
+        // them. Nobody else has it.
+        unsafe {
+            let len = mpz_len(n);
+            let o = lean_alloc_object(MPZ_HEADER + 8 * n);
+            set_heap_mpz_header(o);
+            let m = o as *mut mpz_object;
+            (*m).m_alloc = len;
+            (*m).m_size = len;
+            (*m).m_digits = (o as *mut u8).add(MPZ_HEADER) as *mut u64;
+            core::ptr::write_bytes((*m).m_digits, 0, n);
+            Room(m)
+        }
+    }
+
+    pub fn limbs(&mut self) -> &mut [u64] {
+        // SAFETY: the object's `m_alloc` limbs, initialized by `new`, which this alone has.
+        unsafe { core::slice::from_raw_parts_mut((*self.0).m_digits, (*self.0).m_alloc as usize) }
+    }
+
+    /// The number that the lowest `n` limbs are, of which the last one isn't 0, with that sign.
+    pub fn number(self, neg: bool, n: usize) -> lean_obj_res {
+        let m = core::mem::ManuallyDrop::new(self).0;
+        crate::alloc::lean_inc_heartbeat();
+        // SAFETY: the object that `self` had alone and leaves to the caller, with its first `n` limbs as its value.
+        unsafe {
+            let len = mpz_len(n);
+            assert!(len <= (*m).m_alloc, "a number is no longer than its room");
+            (*m).m_size = if neg { -len } else { len };
+        }
+        m as lean_obj_res
+    }
+}
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        // SAFETY: `new`'s object, which nobody else has. (`number` takes it out of here first.)
+        unsafe { free_mpz(self.0 as *mut lean_object) }
+    }
+}
+
 /// The number `o` says the size in its header that Lean's compactor writes, its limbs counted in: it's one that an import has made, and
 /// [`set_heap_mpz_header`] says who sees that.
 ///
 /// # Safety
-/// `o` came from `alloc_mpz`, and only the caller has it.
+/// `o` came from `alloc_mpz`, and only the caller has it. (One out of a [`Room`] can have room for more limbs than it has.)
 pub unsafe fn mark_mpz_imported(o: *mut lean_object) {
     unsafe {
-        let limbs = (*(o as *mut mpz_object)).m_alloc as usize;
+        let limbs = (*(o as *mut mpz_object)).m_size.unsigned_abs() as usize;
         // (its lowest 16 bits, as the compactor's own header has them)
         (*o).m_cs_sz = (MPZ_HEADER + 8 * limbs) as u16;
     }

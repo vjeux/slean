@@ -684,8 +684,16 @@ pub(crate) fn mk_ilean_info_whole_notification(
     m: DocumentMeta,
     trees: &lean_obj::LArray<InfoTree>,
 ) -> Notification<LeanIleanInfoParams> {
+    let n = mk_ilean_info_notification(LString::new(""), m, trees);
+    whole_refs_notification(n.param().clone())
+}
+
+/// `refs`, all of a version's, as that notification.
+pub(crate) fn whole_refs_notification(
+    refs: LeanIleanInfoParams,
+) -> Notification<LeanIleanInfoParams> {
     let method = LString::new(crate::server::server::watchdog::to_come::WHOLE);
-    mk_ilean_info_notification(method, m, trees)
+    Notification::mk(method, refs)
 }
 
 /// `Lean.Server.FileWorker.mkIleanInfoFinalNotification` (BaseIO).
@@ -955,9 +963,6 @@ struct Rs {
     has_blocked: bool,
     all_info_trees: Vec<InfoTree>,
     new_info_trees: Vec<InfoTree>,
-    /// Whether the fast report sent the version's references (spec 031 FR99): the reporter then
-    /// sends none until its final ones.
-    refs_sent: bool,
     /// Whether the client was told that the version is processed: the watchdog gets no more pieces of its references then, only all of them.
     refs_said: bool,
     /// Where each task the reporter has seen sits in the text, for the fast report's wait (spec
@@ -1008,10 +1013,7 @@ fn report_handle_tasks(
                     range_start(t).or_else(|| st.order.get(&t.as_obj().addr()).copied().flatten())
                 })
                 .collect();
-            if f.poll(ctx, doc, cancel_tk, &starts, &st.all_info_trees) {
-                st.refs_sent = true;
-                st.new_info_trees.clear();
-            }
+            f.poll(ctx, doc, cancel_tk, &starts);
         }
         // All of `ts` are (likely) in progress: report them, then the references of the commands reported
         // since. When none of `ts` has a range, the client takes the file for processed: all references
@@ -1025,7 +1027,7 @@ fn report_handle_tasks(
             };
             let processed = !ts.iter().any(ranged);
             let left = !st.new_info_trees.is_empty();
-            let to_come = !st.refs_sent && processed && (left || !st.refs_said);
+            let to_come = processed && (left || !st.refs_said);
             if to_come {
                 report_refs_to_come(ctx, doc);
                 st.refs_said = true;
@@ -1033,7 +1035,7 @@ fn report_handle_tasks(
             report_send_file_progress(ctx, doc, &ts);
             if to_come && !ts.is_empty() {
                 report_whole_refs(ctx, doc, st);
-            } else if left && st.has_blocked && !st.refs_sent && !st.refs_said {
+            } else if left && st.has_blocked && !st.refs_said {
                 report_new_refs(ctx, doc, st);
             }
         }
@@ -1362,7 +1364,6 @@ pub(crate) fn report_snapshots_fast(
             has_blocked: false,
             all_info_trees: Vec::new(),
             new_info_trees: Vec::new(),
-            refs_sent: false,
             refs_said: false,
             order: std::collections::HashMap::new(),
             has_fatal: false,
@@ -1408,21 +1409,15 @@ pub(crate) fn report_snapshots_fast(
             // "Debouncing 4."
             publish_diagnostics(ctx.clone(), doc.clone());
         }
-        let refs_of_kept = match st.has_fatal {
-            true => None,
-            false => {
-                let version = doc.meta().version().to_u64().unwrap_or(0);
-                fast_report::keep(doc.meta().text(), doc.init_snap(), version)
-            }
-        };
+        if !st.has_fatal {
+            let version = doc.meta().version().to_u64().unwrap_or(0);
+            fast_report::keep(doc.meta().text(), doc.init_snap(), version);
+        }
         // Overwrites the .ilean data, in case the incremental updates went wrong.
         let n = mk_ilean_info_final_notification(
             doc.meta().clone(),
             &lean_obj::LArray::from_vec(st.all_info_trees),
         );
-        if let Some(refs) = refs_of_kept {
-            refs.fill(n.param());
-        }
         send_out(ctx, output_message_of_msg(ilean_info_msg(&n)));
         // spec 031 FR102: the version is reported; what its elaboration freed goes back to the
         // system, the C library's heap included (spec 010 FR16, FR19).

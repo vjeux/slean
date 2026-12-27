@@ -10,10 +10,11 @@
 //! Everything works in room that's taken once. `proofs/PowersModulo.lean` proves that each way gives `b ^ e % m`, whatever the
 //! numbers are.
 
+use super::div::from_below;
 use super::mul::{add_mul, of_one_length, product_into};
 use super::{
-    add_mag, add_to, bit, bit_length, cmp_mag, div_2by1, divrem_mag, mul_mag, norm, reciprocal,
-    rem_limb, shr_mag, sub_from, sum, trim,
+    add_mag, bit, bit_length, cmp_mag, div_2by1, divrem_mag, mul_mag, norm, reciprocal, rem_limb,
+    shr_mag, sub_from, sum, trim,
 };
 use core::cmp::Ordering::Less;
 
@@ -68,8 +69,8 @@ fn modulo_word(b: &[u64], e: &[u64], m: u64) -> u64 {
     }) >> s
 }
 
-/// [`pow_mod_mag`] for an `e` above 0 and an even `m`: from the power `y` modulo its odd part and `z` modulo its power of two,
-/// `y + odd·q` for the `q` that makes it `z` there.
+/// [`pow_mod_mag`] for an `e` above 0 and an even `m`: from the power `y` modulo its odd part and the one modulo its power of two,
+/// `y + odd·q` for the `q` that makes it that one there.
 fn modulo_even(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
     let zeros = m.iter().take_while(|&&x| x == 0).count();
     let twos = 64 * zeros + m[zeros].trailing_zeros() as usize;
@@ -77,34 +78,15 @@ fn modulo_even(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
     let mut x = b[..b.len().min(n)].to_vec();
     x.resize(n, 0);
     let y = pow_mod_mag(b, e, &odd);
-    let z = match n {
+    let mut q = match n {
         1 => power::<1>(&Twos, &x, e),
         _ => power::<0>(&Twos, &x, e),
     };
-    let mut q = y[..y.len().min(n)].to_vec();
-    q.resize(n, 0);
-    sub_from(&mut q, &z);
-    take_to_zero(&mut q, &odd);
+    sub_from(&mut q, &y[..y.len().min(n)]);
+    from_below(&mut q, &odd);
     q[n - 1] &= u64::MAX >> (64 * n - twos);
     trim(&mut q);
     add_mag(&y, &mul_mag(&odd, &q))
-}
-
-/// Puts in the place of `t` what times `m`, an odd number, takes it to 0 modulo `β^n`, for the `n` limbs of `t`: `-t/m`.
-fn take_to_zero(t: &mut [u64], m: &[u64]) {
-    // of an `x` that is `1/m` in so many digits, `x·(2 - x·m)` is in twice as many; `m` itself is in three
-    let inverse = (0..5).fold(m[0], |x, _| {
-        x.wrapping_mul(2u64.wrapping_sub(x.wrapping_mul(m[0])))
-    });
-    for i in 0..t.len() {
-        let q = t[i].wrapping_mul(inverse.wrapping_neg());
-        let end = t.len().min(i + m.len());
-        let above = add_mul(&mut t[i..end], &m[..end - i], &[q]);
-        if end < t.len() {
-            add_to(&mut t[end..], &above);
-        }
-        t[i] = q;
-    }
 }
 
 /// Numbers modulo one, of so many limbs, in a form in which they can be multiplied.
@@ -186,8 +168,8 @@ impl<const N: usize> Modulo for Odd<'_, N> {
 /// [`pow_mod_mag`] for an `e` above 0 and an odd `m` of `N` limbs, or of any length where `N` is 0.
 fn modulo_odd<const N: usize>(b: &[u64], e: &[u64], m: &[u64]) -> Vec<u64> {
     let n = m.len();
-    let mut inverse = [1, 0, 0, 0];
-    take_to_zero(&mut inverse, m);
+    let mut inverse = [u64::MAX; 4];
+    from_below(&mut inverse, m);
     let by = Odd::<N> { m, inverse };
     let mut r = power::<N>(&by, &rest(&[&vec![0; n], b].concat(), m), e);
     let mut t = r.clone();

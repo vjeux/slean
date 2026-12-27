@@ -87,6 +87,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "spec 035 FR10: `lean_initialize`'s two in a program on slean's libleanshared, literals: `slean_library_setup`, and the initializer of a shim beside the program, `slean_exe_shim_initialize`",
     ),
     (
+        "engines/slean-rt/tests/nat_as_gmp.rs",
+        "dlopen",
+        "stock Lean's shared library, out of which the test takes GMP's functions, by the literals of its table, to compare slean's with them",
+    ),
+    (
         "ports/slean-leanobj/src/port.rs",
         "*",
         "the port machinery's own wrappers: the name is their caller's (export! glue, macros), enumerated at the call sites",

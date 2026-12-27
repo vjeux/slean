@@ -46,7 +46,7 @@ use lean_types::lean::setup::IRPhases;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
 use lean_types::{OptionApi, ProdApi};
-use slean_base::hash::table::FxHashMap as HashMap;
+use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 type Res<T> = Result<T, Exception>;
 
@@ -222,6 +222,57 @@ fn to_once_token_name(cpp_base_name: &str) -> String {
     format!("{cpp_base_name}_once")
 }
 
+/// The same of a constant that's computed when it's asked for. (`a.once` has the name that Lean's scheme gives `a`'s.)
+fn once_token_of_constant(cpp_base_name: &str) -> String {
+    format!("_once_{cpp_base_name}")
+}
+
+/// spec 023 FR132: the constants among `decls` that code can read before the module's initializer has computed them, which it does in this
+/// order: a constant that comes to itself, or to one behind it, by the functions of the module that it calls or hands on. A read of the
+/// variable finds zero then. `is_meta` are initialized apart.
+fn read_too_early(
+    decls: &[Decl],
+    is_meta: impl Fn(&Name) -> bool,
+    is_computed: impl Fn(&Decl) -> bool,
+) -> HashSet<Name> {
+    let code_of: HashMap<&Name, &Decl> = decls.iter().map(|d| (decl_name(d), d)).collect();
+    let mut early = HashSet::default();
+    for meta in [false, true] {
+        let order = decls
+            .iter()
+            .filter(|d| is_computed(d) && is_meta(decl_name(d)) == meta);
+        let order: Vec<&Name> = order.map(decl_name).collect();
+        // (what's still to be computed, and the code that comes to none of that: it won't later)
+        let mut behind: HashSet<&Name> = order.iter().copied().collect();
+        let mut clean: HashSet<Name> = HashSet::default();
+        for c in order {
+            let mut seen: HashSet<Name> = HashSet::default();
+            let mut found = Vec::new();
+            let mut todo = vec![c.clone()];
+            while let Some(f) = todo.pop() {
+                if clean.contains(&f) || !seen.insert(f.clone()) {
+                    continue;
+                }
+                let Some(d) = code_of.get(&f) else {
+                    continue;
+                };
+                let mut names = Vec::new();
+                if let DeclValueView::Code { code } = d.value().view() {
+                    crate::compiler::lcnf::main_decls::let_const_names(code, &mut names);
+                }
+                found.extend(names.iter().filter(|n| behind.contains(n)).cloned());
+                todo.extend(names);
+            }
+            match found.is_empty() {
+                true => clean.extend(seen),
+                false => early.extend(found),
+            }
+            behind.remove(c);
+        }
+    }
+    early
+}
+
 /// `Lean.Compiler.LCNF.isBoxedName`.
 fn is_boxed_name(n: &Name) -> bool {
     matches!(n.view(), NameView::Str { str, .. } if str.as_str() == "_boxed")
@@ -252,6 +303,8 @@ fn decl_name(d: &Decl) -> &Name {
 /// `EmitM`'s `Context` and `State`.
 struct Emit {
     local_decls: Vec<Decl>,
+    /// Constants that code can read before the module's initializer has computed them ([`read_too_early`]).
+    computed_when_asked: HashSet<Name>,
     other_module_decls: Vec<Signature>,
     mod_name: Name,
     curr_fn: Name,
@@ -791,7 +844,19 @@ impl Emit {
             self.emit_ln(&l);
             Ok(())
         } else {
-            self.emit_fn_decl_standard(m, sig_of(decl), is_external)
+            self.emit_fn_decl_standard(m, sig_of(decl), is_external)?;
+            if self.computed_when_asked.contains(decl_name(decl)) {
+                let token = once_token_of_constant(&cpp_base_name);
+                self.emit_ln(&format!(
+                    "static lean_once_cell_t {token} = LEAN_ONCE_CELL_INITIALIZER;"
+                ));
+                let (ty, init) = (
+                    to_c_type(sig_of(decl).r#type()),
+                    self.to_c_init_name(m, decl_name(decl))?,
+                );
+                self.emit_ln(&format!("static {ty} {init}(void);"));
+            }
+            Ok(())
         }
     }
 
@@ -959,11 +1024,24 @@ impl Emit {
                 to_once_token_name(&cname)
             );
             self.emit(&s);
+        } else if self.computed_when_asked.contains(f) {
+            let s = self.ask_for_constant(m, ty, f)?;
+            self.emit(&s);
         } else {
             let s = self.to_c_name(m, f)?;
             self.emit(&s);
         }
         Ok(())
+    }
+
+    /// The constant `f`, which is computed now if it isn't yet.
+    fn ask_for_constant(&mut self, m: &mut CompilerM<'_>, ty: &Expr, f: &Name) -> Res<String> {
+        let (cname, init) = (self.to_c_name(m, f)?, self.to_c_init_name(m, f)?);
+        let token = once_token_of_constant(&cname);
+        Ok(format!(
+            "{}(&{cname}, &{token}, {init})",
+            closed_term_read_op_name(ty)
+        ))
     }
 
     /// `emitLetDecl`.
@@ -1763,6 +1841,11 @@ impl Emit {
             } else if !(is_closed_term_name(env.clone(), &name)
                 || is_simple_ground_decl_ref(&env, &name))
             {
+                if self.computed_when_asked.contains(&name) {
+                    let s = self.ask_for_constant(m, sig_of(decl).r#type(), &name)?;
+                    self.emit_ln(&format!("{s};"));
+                    return Ok(());
+                }
                 let c = self.to_c_name(m, &name)?;
                 self.emit(&c);
                 self.emit(" = ");
@@ -2152,8 +2235,21 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
             .clone(),
         Nat::small(1),
     );
+    let env = m.env();
+    let is_computed = |d: &Decl| {
+        let n = decl_name(d);
+        sig_of(d).view().params.is_empty()
+            && !has_init_attr(env.clone(), n.clone())
+            && !is_closed_term_name(env.clone(), n)
+            && !is_simple_ground_decl_ref(&env, n)
+    };
+    let is_meta = |n: &Name| {
+        crate::env::environment::header(&env).is_module() && is_marked_meta(env.clone(), n.clone())
+    };
+    let computed_when_asked = read_too_early(&local_decls, is_meta, is_computed);
     let mut e = Emit {
         local_decls,
+        computed_when_asked,
         other_module_decls,
         mod_name,
         curr_fn: Name::anonymous(),

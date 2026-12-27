@@ -109,7 +109,7 @@ pub fn eval_expr_core(
             with_bool_option(m, O_POSTPONE_COMPILE.get(), false, &|m| {
                 with_bool_option(m, O_RELAXED_META_CHECK.get(), true, &|m| {
                     crate::env::add_decl::add_and_compile(m.core_mut(), decl.clone(), true, false)?;
-                    crate::meta::imports::eval_const_meta(m, name.clone(), check_meta)
+                    crate::core::rt::monad_env::eval_const(m, &name, check_meta)
                 })
             })
         })

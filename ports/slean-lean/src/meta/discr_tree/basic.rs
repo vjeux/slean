@@ -404,6 +404,7 @@ pub fn module_roots_of(beq: &ValueBeq, entries: &[(LArray<Key>, Obj)]) -> LArray
         d = insert_key_value_with(&eq, d, ks, v.clone());
     }
     let mut last: Vec<(Key, usize)> = last.into_iter().map(|(k, i)| (k.0, i)).collect();
+    // order: each key was inserted last at another place
     last.sort_unstable_by_key(|(_, i)| *i);
     let root =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::from_obj(
@@ -434,6 +435,7 @@ fn group_by_key(ts: &[LArray<Child>]) -> Vec<(Key, Vec<Trie<Obj>>)> {
         g.1 = pos;
     }
     let mut groups: Vec<_> = groups.into_iter().collect();
+    // order: each group's last trie stands at another place
     groups.sort_unstable_by_key(|(_, (_, last))| *last);
     groups.into_iter().map(|(k, (g, _))| (k.0, g)).collect()
 }

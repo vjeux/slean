@@ -44,7 +44,7 @@ const BESIDE: &[&str] = &[
 
 /// The tests that count on something being done by the clock (another task having gone on while one sleeps, a solver having ended),
 /// which a busy machine doesn't promise, whoever's Lean it is: what the file has, how often, and what both sides build in its place.
-const GIVES_TIME: [(&str, &str, usize, &str); 12] = [
+const GIVES_TIME: [(&str, &str, usize, &str); 14] = [
     // Its `select` is given up after 5 ms, so that the first task sends its chunk before the test does. Where that one starts later,
     // the test's own `send` takes the stream's one place and waits for ever for somebody to receive. Stock Lean stands still at the
     // same `#eval` when the first task is held up by 200 ms, and slean did, once in some hundred builds, which looked like a lost task
@@ -111,9 +111,10 @@ const GIVES_TIME: [(&str, &str, usize, &str); 12] = [
         1,
         "        sleep 10000\n",
     ),
-    // `bv_decide` gives its solver 10 s by the clock. These two need the longest of all the tests here, 1.0 to 1.5 s and 0.7 s of a
+    // `bv_decide` gives its solver 10 s by the clock. These need the longest of all the tests here, 0.4 to 1.5 s of a
     // processor, and where hundreds of processes share them they don't get that much: a check that
-    // compiled the package's modules hundreds at a time was red by the first in 28 of 83 runs beside others (frontend, Dec 24 2026).
+    // compiled the package's modules hundreds at a time was red by the first in 28 of 83 runs beside others (frontend, Dec 24 2026), and a
+    // full check once by `5664` (Dec 26 2026).
     (
         "bv_bitblast_stress",
         "  bv_decide\n",
@@ -124,6 +125,13 @@ const GIVES_TIME: [(&str, &str, usize, &str); 12] = [
         "bv_popcount",
         "  bv_decide\n",
         1,
+        "  bv_decide (timeout := 300)\n",
+    ),
+    ("5664", "  bv_decide\n", 1, "  bv_decide (timeout := 300)\n"),
+    (
+        "bv_arith",
+        "  bv_decide\n",
+        24,
         "  bv_decide (timeout := 300)\n",
     ),
 ];

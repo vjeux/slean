@@ -85,20 +85,17 @@ pub fn guard_cycle_lam_1(
     throw_cycle: Obj,
     parents: Obj,
 ) -> Obj {
-    let eq = |a: &Obj| {
-        Closure::cast_ref(&beq)
-            .apply2(a.clone(), key.clone())
-            .unbox()
-            == Some(1)
-    };
+    // (the user's own equality, which needn't be symmetric: `contains` asks `key == a`, the partition `a != key`)
+    let eq =
+        |a: &Obj, b: &Obj| Closure::cast_ref(&beq).apply2(a.clone(), b.clone()).unbox() == Some(1);
     let items = list_items(&parents);
-    if !items.iter().any(eq) {
+    if !items.iter().any(|a| eq(&key, a)) {
         let stack = Obj::new_ctor(1, [key, parents], 0).finish();
         return Closure::from_obj(with_stack).into_apply(vec![Obj::boxed(0), stack, act]);
     }
     // `key :: (parents.partition (· != key)).1 ++ [key]`
     let mut path: Vec<Obj> = vec![key.clone()];
-    path.extend(items.into_iter().filter(|a| !eq(a)));
+    path.extend(items.into_iter().filter(|a| !eq(a, &key)));
     path.push(key);
     Closure::from_obj(throw_cycle).into_apply(vec![Obj::boxed(0), list_of(path)])
 }

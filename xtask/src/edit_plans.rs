@@ -4,7 +4,7 @@
 //! the server gives back every command below it that read nothing which the edit changed. Each of its mistakes was a way to read
 //! something that nobody had thought of, and a test with a file for each way only has those that somebody did.)
 
-use crate::lsp_replay::{Lsp, file_uri, same_answer, sorted};
+use crate::lsp_replay::{Lsp, file_uri, places_in, same_answer, sorted, uses_of};
 use crate::util::{Args, jobs, par_map, repo_root, stock_dir};
 use serde_json::{Value, json};
 use slean_base::random::Random;
@@ -16,8 +16,8 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "  edit-plans [--toolchain DIR] [--stock DIR] [--seed N] [--plans N] [--only I] [--jobs N]
       Checks spec 043 FR29: files of random commands that read what the ones above them left go through random edits in slean's
-      language server. Its messages, goals, hovers, definitions, symbols and colours of the last version must be what stock Lean's
-      server (DIR, default $LEAN_SYSROOT) says of that text. N plans (default 600) of a seed (default 1), or its plan I alone;
+      language server. Its messages, goals, hovers, definitions, uses, symbols and colours of the last version must be what stock
+      Lean's server (DIR, default $LEAN_SYSROOT) says of that text. N plans (default 600) of a seed (default 1), or its plan I alone;
       slean's toolchain is DIR (default target/slean-toolchain). A wrong plan is made as short as it goes and stays in
       target/edit-plans, in the form of tests/lsp-edits.
 ";
@@ -561,6 +561,8 @@ type Answers = BTreeMap<String, Value>;
 struct Side {
     lean: PathBuf,
     kit: PathBuf,
+    /// Stock Lean's server answers for uses from the version before until it has this one's.
+    is_stock: bool,
 }
 
 struct Check {
@@ -599,7 +601,7 @@ impl Check {
         } else {
             0
         };
-        let mut messages = Value::Null;
+        let (mut messages, mut used) = (Value::Null, Vec::new());
         for (i, text) in plan.versions.iter().enumerate().skip(from) {
             let version = (i - from) as u64 + 1;
             lsp.send_version(&uri, version, text)?;
@@ -607,13 +609,27 @@ impl Check {
                 Some(ms) if i + 1 < plan.versions.len() => {
                     lsp.drain_for(Duration::from_millis(ms))?
                 }
-                _ => messages = lsp.processed(&uri, version, Instant::now(), TIMEOUT)?.1,
+                _ => {
+                    // (spec 043 FR12: who asks as soon as nothing is left to process gets this version's uses, which the fast report has made of
+                    // two versions' while the commands below the edit run again)
+                    let last = i + 1 == plan.versions.len() && !side.is_stock;
+                    let at: &[_] = if last { &plan.places } else { &[] };
+                    let asked = uses_of(&uri, at);
+                    (_, messages, used) =
+                        lsp.processed_and((&uri, version), asked, Instant::now(), TIMEOUT)?;
+                }
             }
         }
         // (where a definition is, stock Lean's server says otherwise until it has read the index of every module)
         let last = json!({"uri": uri, "version": plan.versions.len() - from});
         lsp.ask("$/lean/waitForILeans", last, TIMEOUT)?;
+        if side.is_stock {
+            used = lsp.answers(uses_of(&uri, &plan.places), TIMEOUT)?;
+        }
         let mut all = Answers::from([("messages".to_string(), json!(sorted(&messages)))]);
+        for ((line, character), places) in plan.places.iter().zip(places_in(&uri, used)) {
+            all.insert(format!("the uses at {}:{character}", line + 1), places);
+        }
         let of = |uri: &str| json!({"textDocument": {"uri": uri}});
         for (what, method) in [
             ("symbols", "textDocument/documentSymbol"),
@@ -794,18 +810,22 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let dir = repo_root().join("target/edit-plans");
     remove_tree(&dir)?;
     std::fs::create_dir_all(dir.join("logs")).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let side = |toolchain: PathBuf, name: &str| {
+    let side = |toolchain: PathBuf, name: &str, is_stock| {
         let lean = toolchain.join("bin/lean");
         let lean = std::fs::canonicalize(&lean).map_err(|e| format!("{}: {e}", lean.display()))?;
         let kit = dir.join(name);
         compile(&lean, &kit)?;
-        Ok::<_, String>(Side { lean, kit })
+        Ok::<_, String>(Side {
+            lean,
+            kit,
+            is_stock,
+        })
     };
     let slean = args.value("toolchain").map(PathBuf::from);
     let slean = slean.unwrap_or_else(|| repo_root().join("target/slean-toolchain"));
     let check = Check {
-        slean: side(slean, "kit-slean")?,
-        stock: side(stock_dir(args.value("stock"))?, "kit-stock")?,
+        slean: side(slean, "kit-slean", false)?,
+        stock: side(stock_dir(args.value("stock"))?, "kit-stock", true)?,
         dir: dir.clone(),
     };
     // (each has two servers with eight threads, which wait for one another most of the time)

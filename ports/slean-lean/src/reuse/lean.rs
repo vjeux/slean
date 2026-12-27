@@ -207,32 +207,17 @@ pub fn scope_syntax_moved(
     b: &lean_types::List<lean_types::lean::elab::command::scope::Scope>,
 ) -> bool {
     use lean_types::ListApi as _;
-    use lean_types::init::prelude::TSyntaxApi as _;
+    use lean_types::init::prelude::{TSyntax, TSyntaxApi as _};
     use lean_types::lean::elab::command::scope::ScopeApi as _;
-    if a.as_obj().ptr_eq(b.as_obj()) {
-        return false;
-    }
-    let range = |t: &lean_types::init::prelude::TSyntax| {
-        let pos = |tail: bool| {
-            let p = if tail {
-                slean_init::core_data::init::prelude::syntax_get_tail_pos_q(t.raw(), false)
-            } else {
-                slean_init::core_data::init::prelude::syntax_get_pos_q(t.raw(), false)
-            };
-            p.get().and_then(|p| p.byte_idx().to_u64())
-        };
-        (pos(false), pos(true))
+    let moved = |(a, b): (&TSyntax, &TSyntax)| {
+        !crate::data::vocab::syntax::struct_range_eq(a.raw().clone(), b.raw().clone())
     };
-    a.iter().zip(b.iter()).any(|(x, y)| {
-        x.var_decls()
-            .iter()
-            .zip(y.var_decls().iter())
-            .any(|(p, q)| range(p) != range(q))
-            || x.attrs()
-                .iter()
-                .zip(y.attrs().iter())
-                .any(|(p, q)| range(p) != range(q))
-    })
+    let mut both = a.iter().zip(b.iter());
+    !a.as_obj().ptr_eq(b.as_obj())
+        && both.any(|(a, b)| {
+            a.var_decls().iter().zip(b.var_decls().iter()).any(moved)
+                || a.attrs().iter().zip(b.attrs().iter()).any(moved)
+        })
 }
 
 /// The constants a command added: those registered after the state before it (`constAddedGens`

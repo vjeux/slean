@@ -1589,17 +1589,14 @@ pub fn aig_decl_dec_eq_by_inst(
     }
 }
 
-/// `BitVec.hash (bv : BitVec n)` (Init/Data/BitVec/Basic.lean): the value's low 64 bits when
-/// `n ≤ 64`, else those mixed with the hash of the value shifted right by 64 at width `n - 64`.
+/// `BitVec.hash (bv : BitVec n)` (Init/Data/BitVec/Basic.lean): slean-base's `hash_bits`, which the runtime's is too.
 fn bit_vec_hash(n: &Nat, v: &Nat) -> u64 {
-    let w64 = Nat::small(64);
-    if n.cmp(&w64) != std::cmp::Ordering::Greater {
-        return <Nat as Hashable>::hash(v);
-    }
-    crate::hash_eq::mix_hash(
-        <Nat as Hashable>::hash(v),
-        bit_vec_hash(&n.sub(&w64), &v.shiftr(&w64)),
-    )
+    let Some(w) = n.to_small() else {
+        // (Lean's own code comes to the end of the stack there: it calls itself for each 64 bits)
+        slean_rt::object::internal_panic(b"BitVec.hash: the width is too big");
+    };
+    let word = [v.low_u64()];
+    slean_base::mag::hash_bits(v.limbs().unwrap_or(&word), w, v.is_below_zero())
 }
 
 fn nat_eq(a: &Nat, b: &Nat) -> bool {

@@ -7,7 +7,7 @@ code that Lean compiled its definition to. A file that imports this one and the 
 environment variable `CALLS` says (its words apart by tabs):
 
 - `list INIT,STD`: the definitions below those modules whose results are plain data, a name a line; and of the others `# <number> <why>` for each
-  reason that they aren't called, and `- <name> <why>` for each of them.
+  reason that they aren't called, and `- <name> <why>` for each of them. Of Lake's none whose code can change a file or start a program.
 - `run NAMES TYPE CALLS SEED FIRST FROM SKIP`: the calls of each function in the file `NAMES`, its type parameters all `TYPE`, from the function
   `FIRST` and its call `FROM` on, but for the ones in the file `SKIP` (a function's index and a call a line). Before `TYPE` may stand `again` (only
   the functions that have such a parameter), `hand` (every call has values written by hand, small and of all lengths), `close` (the same with
@@ -15,7 +15,7 @@ environment variable `CALLS` says (its words apart by tabs):
   toolchains can be asked the same; `oracle calls` does that with an older form of this program (calls.lean), to whose calls its lists belong.
 - `code …`: the same calls, each made twice: by the function that compiled code calls, and by the code that Lean compiled its definition to, under
   another name. Everything else that this code calls stays what it is, so where the two differ it's that one function. Of a call where they
-  don't, only that is said.
+  don't, only that is said. (Lake's own functions are the exception: Lean's code of one calls Lean's code of the others, and the Rust the Rust.)
 - `whole …`: as `code`, and every answer is said.
 - `alone …`: as `whole`, but Lean's code is asked in the function's place, too: which calls end the process by themselves.
 - `crowd JOBS SECONDS MEGABYTES ENDS DIR` before one of the last four: `JOBS` programs do it, which share what the first of them has set up, and
@@ -253,7 +253,7 @@ elab "fields% " e:term:max "[" fs:ident,* "]" : term => do
 /-- A call begins; what follows is of no use to anybody if it never ends. -/
 @[extern "calls_at"] opaque atCall (n : @& Nat) : BaseIO Unit
 /-- Whether the function has had its time. -/
-@[extern "calls_enough"] opaque enough : BaseIO Bool
+@[extern "calls_enough"] opaque enough (byCode : Bool) : BaseIO Bool
 
 /-- The states of extensions in `now` that aren't those in `before`, as they lie in memory; of one that keeps the modules' entries only what it
 makes of them. -/
@@ -278,6 +278,9 @@ unsafe def farFrom (e old : Environment) : Nat := Id.run do
   for i in [0:now.size] do unless i < before.size && ptrAddrUnsafe now[i]! == ptrAddrUnsafe before[i]! do n := n + 1
   return n
 
+/-- Whether this program has threads: one that is one of many has none, and what a task would make isn't there. -/
+initialize threads : IO.Ref Bool ← IO.mkRef false
+
 /-- What `e` has otherwise than `old`. An environment keeps its extensions' states more than once: most write to the branch's own (`base`), and
 only few to those of the kernel's environment (`checked`, which `toKernelEnv` gives). Each copy is read. -/
 unsafe def statesOf (e old : Environment) : BaseIO String := do
@@ -288,8 +291,9 @@ unsafe def statesOf (e old : Environment) : BaseIO String := do
   let base' := private_field% old base
   let mut copies : List (String × Kernel.Environment × Kernel.Environment) := [
     ("its own", private_field% base' «private», private_field% base «private»), ("public", private_field% base' «public», private_field% base «public»)]
-  -- (a program that is one of many has no threads: what a task would make isn't there)
   let checked : Task Kernel.Environment := private_field% e checked
+  -- (where there are threads it comes, and whether it's there already is the machine's doing)
+  if ← threads.get then discard <| IO.wait checked
   if ← IO.hasFinished checked then copies := copies ++ [("checked", old.toKernelEnv, checked.get)] else out := " | the kernel isn't done"
   for (what, before, now) in copies do
     let mut text := statesIn names (unsafeCast (private_field% before extensions)) (unsafeCast (private_field% now extensions))
@@ -886,6 +890,62 @@ def others : List String := ["Char", "String", "Char → Bool", "String.Slice", 
 
 def functors : List String := ["Option", "Id", "StateM Nat", "Except String", "List", "Array", "MetaM", "Elab.Command.CommandElabM"]
 
+/-! 4.37's Markdown parser: the types of what its functions take speak of the text that it's in, and hold places of that text and conditions on
+them. So these are made for the text at hand; the numbers say which. -/
+namespace Markdown
+def texts : Array String := #["a *b* `c`\n[é](u \"t\") <b x=1>\n> $x$ &amp; ![i][r]\n", "[r]: /u 'é\nt'\n[R]: <v>\n", "**a*b**c* _d__e_", "``a`b`` $$x$$ $y",
+  "<!-- a --> <?p?> <![CDATA[x]]> </b > <a@b.c> <http://é/a>", "[a[b](c)](d) ![x][] [r] [é]", "\\*a\\ &#65; &#x1F600; &nope; &copy;b", "a  \nb\\\nc\r\nd\re",
+  "[r][a\n b] ![r][é]\n[r][\n] [\na\nb\n]\n", "", "é", "\n", " \t x \t \n  y  ", "[a](<b\\>c> (t(u)))", "[a](b \"c\nd\")", "*é*é*", "a*\"b\"*c", "~~x~~ __ y__", "<a b='c' d=\"e\nf\" g=h />", "[", "](", "`", "\\"]
+/-- A text of these, or a part of one that isn't at its start. -/
+def text (n : Nat) : String.Slice :=
+  let s := texts[n % texts.size]!
+  if n / texts.size == 1 then (s.toSlice.drop 1).dropEnd 1 else s.toSlice
+/-- The `n`th place of the text, or from 30 on the one before its `n - 30`th character that begins or ends something. -/
+def place (s : String.Slice) (n : Nat) : s.Pos := Id.run do
+  let mut p := s.startPos
+  if n ≥ 30 then
+    let mut at_ := #[]
+    for _ in [0:s.utf8ByteSize] do if h : p = s.endPos then break else
+      if "[]()<>`*_&!\\\n$".contains (p.get h) then at_ := at_.push p
+      p := p.next h
+    if h : at_.size > 0 then return at_[(n - 30) % at_.size]'(Nat.mod_lt _ h) else return s.startPos
+  for _ in [0:n % (s.utf8ByteSize + 1)] do if h : p = s.endPos then break else p := p.next h
+  return p
+where_there def part (s : String.Slice) (a b : Nat) : s.Subslice := Lean.Markdown.subsliceClamped (place s a) (place s b)
+-- The text's lines without their ends, from `a` on; now and then none of its own, in the wrong order, or one twice.
+where_there def lines (s : String.Slice) (a b : Nat) : Lean.Markdown.Lines s := Id.run do
+  let mut out : Array s.Subslice := #[]
+  let mut start := s.startPos
+  let mut p := s.startPos
+  for _ in [0:s.utf8ByteSize + 1] do
+    if h : p = s.endPos then break
+    else
+      let q := p.next h
+      if p.get h == '\n' then
+        out := out.push (Lean.Markdown.subsliceClamped start p)
+        start := q
+      p := q
+  out := out.push (Lean.Markdown.subsliceClamped start s.endPos)
+  let some_ := (out.toList.drop (if a % 4 == 3 then a / 4 else 0)).take (1 + b % 5)
+  match if b % 7 == 6 then some_.reverse else if b % 7 == 5 then some_ ++ some_ else some_ with
+  | l :: ls => ls.foldl (·.push ·) (.singleton l)
+  | [] => .singleton (part s a b)
+where_there def source (s : String.Slice) (a b : Nat) : Lean.Markdown.InlineSource s := .ofLines (lines s a b)
+-- At a place of the text, with the line that it's in; now and then with another one.
+where_there def cursor (s : String.Slice) (a b c d : Nat) : Lean.Markdown.InlineCursor s :=
+  let it := (source s a b).cursor (place s (if c % 3 == 0 then 0 else c)) (place s (if d % 3 != 2 then s.utf8ByteSize else d))
+  if c % 11 == 10 then { it with line := d % 4 } else it
+where_there def refs (s : String.Slice) (a : Nat) : Lean.Markdown.RefTable s :=
+  if a % 3 == 0 then {} else .ofList (["r", "é", "a b"].map fun l => (Lean.Markdown.LinkLabel.ofString l, default))
+where_there def context (s : String.Slice) (a b c : Nat) : Lean.Markdown.InlineContext s :=
+  { refs := refs s c, src := source s a b, extensions := { latexMath := c % 2 == 0 } }
+end Markdown
+
+/-- Types whose parameter is a text: what makes a value of each, and how many numbers it takes. -/
+def ofTheText : List (Name × Name × Nat) := [(`String.Slice.Pos, `Calls.Markdown.place, 1), (`String.Slice.Subslice, `Calls.Markdown.part, 2),
+  (`Lean.Markdown.Lines, `Calls.Markdown.lines, 2), (`Lean.Markdown.InlineSource, `Calls.Markdown.source, 2),
+  (`Lean.Markdown.InlineCursor, `Calls.Markdown.cursor, 4), (`Lean.Markdown.InlineContext, `Calls.Markdown.context, 3)]
+
 /-- Instances that keep no law: an equality that is none, a hash that does not agree with it, an order that is none. -/
 def lawless : List (String × List String) := [
   ("BEq Nat", ["⟨fun a b => a % 3 == b % 3⟩", "⟨fun _ _ => true⟩", "⟨fun _ _ => false⟩", "⟨fun a b => a ≤ b⟩"]),
@@ -995,6 +1055,8 @@ structure State where
   zeros : Bool := false
   /-- whether the call's terms are deep (`deep`): then no instance shows what has terms in it -/
   deep : Bool := false
+  /-- whether the function is one of 4.37's Markdown parser: then a text is one of `Markdown.texts` -/
+  markdown : Bool := false
   /-- the number whose neighbours the numbers of this call are (`close`) -/
   limit : Nat := 0
   /-- how many parts the arguments of this call have so far -/
@@ -1019,6 +1081,8 @@ structure Ctx where
   deep : Array (Expr × Array Expr)
   damage : Array (Expr × Array Expr)
   lawless : Array (Expr × Array Expr)
+  /-- how a function is called of which its type says too little (`waysOf`) -/
+  ways : NameMap (Array Expr × String)
   /-- whether the functions were called for another type before -/
   again : Bool
   /-- whether every number is `near` one limit: then there are no other kinds of calls -/
@@ -1091,7 +1155,7 @@ scopes and metavariables this program took by then is not what is compared. -/
 def among {α : Type} (act : MetaM α) : MetaM α := do
   let { exprs, start?, .. } ← (given.get : BaseIO _)
   if let some (env, auxDeclNGen) := start? then modifyThe Core.State ({ · with env, auxDeclNGen })
-  modifyThe Core.State fun s => { s with ngen := {}, nextMacroScope := 1000, infoState := {}, traceState := {}, messages := {}, cache := {} }
+  modifyThe Core.State fun s => { s with ngen := {}, auxDeclNGen := { s.auxDeclNGen with idx := 1 }, nextMacroScope := 1000, infoState := {}, traceState := {}, messages := {}, cache := {} }
   let empty := (({} : MetavarContext).addExprMVarDecl ⟨`m⟩ .anonymous variables #[] (mkConst ``Nat)).addLevelMVarDecl ⟨`m⟩
   let mctx := goals.foldl (init := empty) fun m (n, t) => m.addExprMVarDecl ⟨n⟩ n variables #[] (exprs.getD t default) .syntheticOpaque
   set ({ mctx } : Meta.State)
@@ -1876,7 +1940,11 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
       let v ← viewer t
       found.modify fun s => { s with views := s.views.insert t v }
       pure v
-  let some (g, ctors) := v | notShowable s!"no way to show: {t.getAppFn.constName?.getD (if t.isForall then `function else `other)}"
+  let some (g, ctors) := v | do
+    -- (what nobody knows a constructor of is shown as the object that it is; a number in it may be an address, which Lean's code tells the second time)
+    let shown := raw x
+    if (shown.splitOn "F").length > 1 || (shown.splitOn "E").length > 1 then notShown "a function in an object of a type without constructors"
+    return s!"(the object {shown})"
   let (ctor, objects) := g x
   let (c, fields) := ctors[ctor]!
   let mut out := s!"({c}"
@@ -1915,6 +1983,48 @@ def made? (env : Environment) (n : Name) : Bool :=
       || s.startsWith "brecOn" || s.startsWith "below" || s.startsWith "casesOn" || (match p with | .str _ s => s.startsWith "brecOn" || s.startsWith "match_" | _ => false)
     | _ => false
 
+/-- What `b` calls. -/
+partial def callees (b : IR.FnBody) (out : Array Name := #[]) : Array Name :=
+  match b with
+  | .vdecl _ _ (.fap c _) b | .vdecl _ _ (.pap c _) b => callees b (out.push c)
+  | .jdecl _ _ v b => callees b (callees v out)
+  | .case _ _ _ cs => cs.foldl (init := out) fun out a => match a with
+    | .ctor _ b => callees b out
+    | .default b => callees b out
+  | b => if b.isTerminal then out else callees b.body out
+
+/-- Whether the function `n` is one of Lake's. -/
+def isLakes (env : Environment) (n : Name) : Bool :=
+  (env.getModuleIdxFor? n).any fun i => (`Lake).isPrefixOf (env.header.moduleNames[i.toNat]?.getD .anonymous)
+
+/-- Of the functions `names`, those whose code can come to change a file, start a program or end this one, whatever their types say. -/
+def reachesTheWorld (env : Environment) (names : Array Name) : NameSet := Id.run do
+  let outside := [`IO.FS, `IO.Process, `IO.Prim, `IO.setAccessRights, `IO.removeFile, `Std.Internal.UV, `Std.Async]
+  let mut callers : NameMap (Array Name) := {}
+  let mut seen : NameSet := {}
+  let mut todo := names
+  let mut reach := #[]
+  while h : todo.size > 0 do
+    let n := todo.back
+    todo := todo.pop
+    if seen.contains n then continue
+    seen := seen.insert n
+    match IR.findEnvDecl env n with
+    | some (.fdecl _ _ _ b _) =>
+      for c in callees b do
+        callers := callers.insert c ((callers.getD c #[]).push n)
+        todo := todo.push c
+    | some (.extern ..) => if outside.any (·.isPrefixOf n) then reach := reach.push n
+    | none => pure ()
+  let mut out : NameSet := {}
+  while h : reach.size > 0 do
+    let n := reach.back
+    reach := reach.pop
+    if out.contains n then continue
+    out := out.insert n
+    reach := reach ++ callers.getD n #[]
+  return out
+
 /-- The definitions of the modules below `roots` to call, and how many others there are, by why. -/
 def callable (roots : List Name) : MetaM (Array Name × Std.HashMap String (Array Name)) := do
   let outside := [``EIO, ``BaseIO, ``IO, ``ST, ``EST]
@@ -1944,6 +2054,12 @@ def callable (roots : List Name) : MetaM (Array Name × Std.HashMap String (Arra
       match why? with
       | some why => others := others.insert why ((others.getD why #[]).push n)
       | none => out := out.push n
+  -- (Lake's do what they do on files)
+  let lakes := reachesTheWorld env (out.filter (isLakes env))
+  let left := out.filter lakes.contains
+  unless left.isEmpty do
+    others := others.insert "its code can change a file or start a program" left
+    out := out.filter (!lakes.contains ·)
   return (out, others)
 
 /-- The table's values of type `t`. -/
@@ -2067,6 +2183,8 @@ where
     -- (the runtime's own object, of which the type says too little)
     if n == ``IO.Process.Child then return #[]
     let args := t.getAppArgs
+    if let some (_, f, k) := ofTheText.find? (·.1 == n) then
+      if (← getEnv).contains f then return (Array.range 6).map fun j => mkAppN (mkConst f) (args ++ (Array.range k).map fun i => mkNatLit ((7 * j + 5 * i) % 23))
     match n, args with
     | ``Std.DHashMap, #[a, b, i, j] | ``Std.DHashMap.Raw, #[a, b, i, j] | ``Std.ExtDHashMap, #[a, b, i, j] =>
       let ps ← few (← mkAppM ``Sigma #[b]) 4
@@ -2280,6 +2398,10 @@ unsafe def byHand (t : Expr) (seed : UInt64) (depth : Nat := 3) (tries? : Option
   let one (vs : Array Expr) : Option Expr := vs[draw (max vs.size 1) 3]?
   let head := t.getAppFn.constName?.getD .anonymous
   if t.isConstOf ``Nat && (← get).zeros then return some (mkNatLit 0)
+  if (← get).markdown then
+    if t.isConstOf ``String.Slice then return some (mkApp (mkConst ``Markdown.text) (mkNatLit (draw (2 * Markdown.texts.size) 90)))
+    if let some (_, f, n) := ofTheText.find? (·.1 == head) then
+      return some (mkAppN (mkConst f) (t.getAppArgs ++ (Array.range n).map fun i => mkNatLit (draw 60 (91 + i))))
   if let some vs := (← get).keys[t]? then if draw 4 72 != 0 then return vs[draw (max vs.size 1) 73]?
   let hand := (← read).hand
   let close := (← read).close
@@ -2658,16 +2780,6 @@ partial def renamed (f : Name → Name) (b : IR.FnBody) : IR.FnBody :=
   | .case tid x t cs => .case tid x t (cs.map fun | .ctor i b => .ctor i (renamed f b) | .default b => .default (renamed f b))
   | b => if b.isTerminal then b else b.setBody (renamed f b.body)
 
-/-- What `b` calls. -/
-partial def callees (b : IR.FnBody) (out : Array Name := #[]) : Array Name :=
-  match b with
-  | .vdecl _ _ (.fap c _) b | .vdecl _ _ (.pap c _) b => callees b (out.push c)
-  | .jdecl _ _ v b => callees b (callees v out)
-  | .case _ _ _ cs => cs.foldl (init := out) fun out a => match a with
-    | .ctor _ b => callees b out
-    | .default b => callees b out
-  | b => if b.isTerminal then out else callees b.body out
-
 /-- An environment with a copy of the code that Lean compiled `n` to, and of the helpers that it made for it (`n._lam_0`, `n._redArg`), under
 another name. What else the code calls stays as it is. -/
 def withCopy (env : Environment) (n : Name) : Option (Name × Environment) := Id.run do
@@ -2767,9 +2879,61 @@ partial def forever (n : Nat) : Nat := forever (n + 1)
 /-- Never comes back from some calls, in Lean's code neither; ends the process in a later one, itself alone. -/
 @[noinline] def lost (n : Nat) : Nat := if n == 3 then forever n else if n == 4 then theEnd n else n
 @[noinline] def lostCode (n : Nat) : Nat := if n == 3 then forever n else n
+/-! Lean's code of these answers only in a program that has threads, as code that waits for a task does: so each is asked in a program of its own. There
+the function itself says something else; ends the process; ends it behind right answers; never comes back; or leaves something broken, so that the process
+ends in the next call, which is of Lean's code. -/
+@[extern "calls_by_itself"] opaque byItself (n : @& Nat) : Bool
+@[noinline] def waits (n : Nat) : Nat := if byItself n then (Task.spawn fun _ => n).get else theEnd n
+@[noinline] def errsAlone (n : Nat) : Nat := n + 1
+@[noinline] def errsAloneCode (n : Nat) : Nat := waits n
+@[noinline] def ends (n : Nat) : Nat := theEnd n
+@[noinline] def endsCode (n : Nat) : Nat := waits n
+@[noinline] def endsLater (n : Nat) : Nat := if n > 2 then theEnd n else n
+@[noinline] def endsLaterCode (n : Nat) : Nat := waits n
+@[extern "calls_hangs"] opaque hangs (n : @& Nat) : Nat
+@[noinline] def hangsCode (n : Nat) : Nat := waits n
+@[extern "calls_breaks"] opaque breaksAlone (n : @& Nat) : Nat
+@[noinline] def breaksAloneCode (n : Nat) : Nat := waits n
+/-- Ends the process as if all was well. -/
+@[extern "calls_leaves"] opaque leaves (n : @& Nat) : Nat
+@[noinline] def leavesCode (n : Nat) : Nat := n
+/-- Another answer than Lean's, whose code says the time beside it. -/
+unsafe def timedNow (n : Nat) : Nat × Nat := unsafeBaseIO do return (n, ← IO.monoNanosNow)
+@[implemented_by timedNow, noinline] opaque timed (n : Nat) : Nat × Nat
+@[noinline] def strays (n : Nat) : Nat × Nat := timed (n + 1)
+@[noinline] def straysCode (n : Nat) : Nat × Nat := timed n
+/-- Lean's code says one thing and the next time the other, in all calls: that's no comparison. -/
+@[extern "calls_tossed"] opaque tossed (n : @& Nat) : Nat
+@[noinline] def tosses (n : Nat) : Nat := n + 1
+@[noinline] def tossesCode (n : Nat) : Nat := tossed n
+/-- Found by its name in C, as Lake's are. -/
+@[noinline] def named (n : Nat) : Nat := n + 1
+@[noinline] def namedCode (n : Nat) : Nat := n
+/-! Wrong for a number that only a way asks for that's written down; and one whose way is no term, which isn't called. -/
+@[noinline] def byWay (n : Nat) : Nat := if n == 1234567890123 then 0 else n
+@[noinline] def byWayCode (n : Nat) : Nat := n
+@[noinline] def lostWay (n : Nat) : Nat := n + 1
+@[noinline] def lostWayCode (n : Nat) : Nat := n
+def ways : List (String × List String) :=
+  [("Calls.Planted.byWay", ["fun n : Nat => F (1234567890120 + n % 7)"]), ("Calls.Planted.lostWay", ["fun n : Nat => F n n"])]
 /-- Ends the process the first time alone, and is right when it's asked again: as code does that has written where it shouldn't. -/
 @[extern "calls_once"] opaque once (n : @& Nat) : Nat
 @[noinline] def onceCode (n : Nat) : Nat := n
+/-! Where Lean's code says something else each time: in the first run alone, an answer that it never gives; and an end of the process behind one that it does
+give, when the function is asked for it once more. -/
+@[extern "calls_astray"] opaque astray (n : @& Nat) : Nat
+@[noinline] def astrayCode (n : Nat) : Nat := tossed n
+@[extern "calls_turned"] opaque turned (n : @& Nat) : Nat
+@[extern "calls_ends_beside"] opaque endsBeside (n : @& Nat) : Nat
+@[noinline] def endsBesideCode (n : Nat) : Nat := turned n
+/-- Answers right and leaves something broken: the process ends behind its last call, before the next function is made. -/
+@[extern "calls_breaks_behind"] opaque breaksBehind (n : @& Nat) : Nat
+@[noinline] def breaksBehindCode (n : Nat) : Nat := n
+/-! Right, and late with one number the first time, among many and in a program of its own: a slow machine, and no difference. -/
+@[extern "calls_slow"] opaque slow (n : @& Nat) : Nat
+@[noinline] def slowCode (n : Nat) : Nat := n
+@[extern "calls_slow"] opaque slowAlone (n : @& Nat) : Nat
+@[noinline] def slowAloneCode (n : Nat) : Nat := waits n
 /-- Answers right and leaves something broken: the process ends in the next call, which is of Lean's code. -/
 @[extern "calls_breaks"] opaque behind (n : @& Nat) : Nat
 @[noinline] def behindCode (n : Nat) : Nat := n
@@ -2792,6 +2956,20 @@ def down : Nat → Nat → Json | 0, last => .num last | n + 1, last => .arr #[d
 @[noinline] def textCode (_ : Nat) : String := raw ("".pushn 'a' 3000 ++ "c")
 end Planted
 
+/-- The object that this program has under the name `symbol` in C (ports-helpers.c): a function of `params` parameters, or, with none, a constant's
+value, `bits` wide (0: an object). -/
+@[extern "calls_by_name"] opaque byName? (symbol : @& String) (params bits : @& Nat) : Option Any
+
+/-- The Rust function for `n`, one of Lake's: `lean` has these for `lake`, and hides them from the files that it runs. So it's got by its name in C. -/
+unsafe def lakes (env : Environment) (n : Name) : M Any := do
+  let some (.fdecl _ xs t ..) := IR.findEnvDecl env n | leave "no code"
+  let n := if (IR.findEnvDecl env (.str n "_boxed")).isSome then .str n "_boxed" else n
+  let bits := match t with
+    | .uint8 => 8 | .uint16 => 16 | .uint32 => 32 | .uint64 => 64 | .usize => 65 | .float => 66 | .float32 => 67
+    | _ => 0
+  let some f := byName? (n.mangle "l_") xs.size bits | leave "no Rust function of its name in C"
+  return f
+
 /-- Lean's code of `name` and the function itself, as objects; `whole`: the method that is called, of the instance `name`. -/
 unsafe def twice (name : Name) (whole : Option Expr) : M (Any × Any) := do
   -- (of the imported environment: this file's own waits for tasks)
@@ -2800,11 +2978,13 @@ unsafe def twice (name : Name) (whole : Option Expr) : M (Any × Any) := do
   let some (copy, env) := withCopy env of | leave "no code"
   let get (n : Name) : M Any := do
     match env.evalConst Any (← getOptions) n (checkMeta := false) with
-    | .ok f => match whole with
-      | some m => return (unsafeCast (← eval m) : Any → Any) f
-      | none => return f
+    | .ok f => return f
     | .error e => leave e
-  return (← get copy, ← get name)
+  let the (f : Any) : M Any := do
+    match whole with
+    | some m => return (unsafeCast (← eval m) : Any → Any) f
+    | none => return f
+  return (← the (← get copy), ← the (← if isLakes env name || name == ``Planted.named then lakes env name else get name))
 
 /-- `f` applied to `args`, objects as compiled code passes them. -/
 unsafe def applyAll (f : Any) (args : Array Any) : Any := Id.run do
@@ -2813,7 +2993,7 @@ unsafe def applyAll (f : Any) (args : Array Any) : Any := Id.run do
   return f
 
 /-- `whole`: `f` is a method of the instance `name`, and `whole` makes it of the instance. -/
-unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls from_ base : Nat) (skip : Std.HashSet Nat) (f type : Expr)
+unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls from_ base : Nat) (skip : Nat → Bool) (f type : Expr)
     (whole : Option Expr := none) : M Unit := do
   let (acts, why?) ← forallBoundedTelescope type (← arity type) fun _ r => do
     if (← action? r).isSome then return (true, none)
@@ -2821,7 +3001,8 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     if ← isProp r then return (false, some "a proof")
     return (false, if [``EIO, ``BaseIO, ``IO, ``ST, ``EST].any r.getAppFn.isConstOf then some "input or output" else none)
   if let some why := why? then leave why
-  modify ({ · with acts, inPart := #[], impure := (type.find? (·.isConstOf ``Compiler.LCNF.Purity.impure)).isSome })
+  modify ({ · with acts, inPart := #[], impure := (type.find? (·.isConstOf ``Compiler.LCNF.Purity.impure)).isSome,
+                   markdown := (type.find? fun e => e.isConst && (`Lean.Markdown).isPrefixOf e.constName!).isSome })
   let ps ← places type
   if (← read).again && ps.all (·.types == 0) then leave "the same calls as for the type before"
   if (← read).wide then
@@ -2889,9 +3070,11 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
   let mut bad := ""
   let mut good := false
   for n in [from_ - base:last + deep] do
-    if ← enough then break
+    if ← enough (← read).byCode then
+      out.putStrLn "! 0\tgiven up after half a minute, or a whole one in a program of its own"
+      break
     let call := base + n
-    if skip.contains call then continue
+    if skip call then continue
     -- (what the arguments take is this call's)
     atCall (2 * call)
     let types := choices[n % choices.size]!
@@ -2921,19 +3104,22 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
     let asked := match both with
       | some (code, port) => [(":", code), ("<", if alone then code else port)]
       | none => [("<", if byHandOnly && n % 2 == 1 || n % 4 == 1 then raw else if n % 4 < 2 then fn else caller)]
-    -- Where the two differ, both are asked again, three times, with everything at another address. What Lean's code says otherwise then goes by
-    -- an address, or by the time, and there's nothing to compare. If the two agree there, it may be something that seldom happens (a slot of a
-    -- hash table that goes by an address), and Lean's code gets up to 200 times and two seconds more to say what the function said. The
-    -- difference is written before all that: the program can end in it.
+    -- Where the two differ, both are asked again, three times, with everything at another address, and Lean's code 40 times more: what it says
+    -- otherwise then goes by an address, or by the time (in a table with eight slots an address comes to the same one four times in a row now and
+    -- then). There's nothing to compare if one of its answers is what the function said, and only then. If the function says another time what
+    -- Lean's code said, that may be something that seldom happens, and Lean's code gets up to 200 times and two seconds more to say what the
+    -- function said. The difference is written before all that: the program can end in it.
     let more := if both.isSome then (List.replicate 3 asked).flatten ++ List.replicate 200 asked[0]! else []
     let mut varies := false
     let mut agreed := false
+    let mut others : Array String := #[] -- what Lean's code said otherwise, 30 at most
+    let mut tries := 0
     let begun ← IO.monoMsNow
     for ((mark, f), k) in (asked ++ more).zipIdx do
       if k == 2 then
         if answers[0]? == answers[1]? then break
         if quiet then out.putStrLn s!"> {call}\t{← line}\n: {call}\t{answers[0]!}\n< {call}\t{answers[1]!}"; out.flush
-      if varies || k ≥ 8 && (!agreed || (← IO.monoMsNow) > begun + 2000) then break
+      if varies || k ≥ 8 && (!agreed && k ≥ 48 || (← IO.monoMsNow) > begun + 2000) then break
       atCall (2 * call + if k < 8 then k % 2 else 0)
       let same ← IO.mkRef {}
       let makes ← try some <$> args.mapM fun a => do if ← isTypeFormer a <||> isProof a then pure (.value (hide 0)) else made a catch e => do
@@ -2980,7 +3166,11 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
         | what => s!"{answer}⟪not shown: {"; ".intercalate what.toList}⟫"
       let answer := (answer.replace "\\" "\\\\").replace "\n" "\\n"
       if k ≥ 2 then
-        if k < 8 && k % 2 == 1 then agreed := agreed || some answer == answers[0]? else varies := varies || some answer != answers[0]?
+        if k < 8 && k % 2 == 1 then agreed := agreed || some answer == answers[0]?
+        else
+          tries := tries + 1
+          varies := varies || some answer == answers[1]?
+          if some answer != answers[0]? && others.size < 30 && !others.contains answer then others := others.push answer
       else
         answers := answers.push answer
         if quiet then
@@ -2992,17 +3182,73 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
       if (hide kept).size > 1000 || (hide elsewhere).size > 1000000 then out.putStrLn "never"
     if quiet && answers.size == 2 && answers[0]? == answers[1]? then out.putStrLn s!"+ {call}\t"; out.flush
     if varies then out.putStrLn s!"* {call}\t{← line}"; out.flush
+    else if !others.isEmpty then
+      out.putStrLn s!"< {call}\t(Lean's code gives {others.size + 1} answers in {tries + 1} tries, and never this) {answers[1]!}"; out.flush
     else if agreed then out.putStrLn s!"< {call}\t(another time as Lean's code) {answers[1]!}"; out.flush
   unless good || bad.isEmpty do leave bad
 
-/-- The calls of `name`, or of the methods of the class it makes. -/
-unsafe def callAll (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls from_ : Nat) (skip : Std.HashSet Nat) : M Unit := do
+/-- The name that is printed as `s`, one that a macro made too. -/
+def nameOf (s : String) : Name := Id.run do
+  let mut n := Name.anonymous
+  let mut part := ""
+  let mut quoted := false
+  let mut plain := true
+  for c in s.toList ++ ['.'] do
+    if c == '«' then quoted := true; plain := false
+    else if c == '»' then quoted := false
+    else if c == '.' && !quoted then
+      n := if plain && !part.isEmpty && part.all Char.isDigit then .num n part.toNat! else .str n part
+      part := ""
+      plain := true
+    else part := part.push c
+  return n
+
+/-- `f` with its levels as this program calls it, and its type: a parameter that is itself a type's sort is `Type`, not `Prop`. -/
+def leveled (name : Name) : MetaM (Expr × Expr) := do
   let info ← getConstInfo name
-  -- a parameter that is itself a type's sort is `Type`, not `Prop`
   let us := info.levelParams.map fun u =>
     if (info.type.find? (· == .sort (.param u))).isSome then Level.succ .zero else .zero
-  let f := mkConst name us
-  let type ← instantiateTypeLevelParams info.toConstantVal us
+  return (mkConst name us, ← instantiateTypeLevelParams info.toConstantVal us)
+
+/-- `ways` (ports-ways.lean) for the functions `names`, each a function of the function: `fun F a b => …`; and why one of them is no term, if one isn't:
+then the function isn't called at all, and the run fails. -/
+unsafe def waysOf (ways : List (String × List String)) (names : Array Name) : Elab.TermElabM (NameMap (Array Expr × String)) := do
+  let mut out := {}
+  for (n, ws) in ways do
+    let name := nameOf n
+    unless names.contains name && (← getEnv).contains name do continue
+    let (_, type) ← leveled name
+    let mut es := #[]
+    let mut no := ""
+    for w in ws do
+      let messages := (← getThe Core.State).messages
+      try
+        let .ok stx := Parser.runParserCategory (← getEnv) `term w | throwError "no term"
+        let whole ← withLocalDeclD `F type fun x => do
+          let e ← Term.withSynthesize (Term.elabTerm stx none)
+          closed (← mkLambdaFVars #[x] (← instantiateMVars e))
+        if whole.hasSorry || whole.hasMVar then throwError "{(← getThe Core.State).messages.toList.map (·.data)}"
+        es := es.push whole
+      catch e => no := s!"a way that is written down for it is no term: {((← e.toMessageData.toString).replace "\n" " ").take 300}"
+      modifyThe Core.State ({ · with messages })
+    out := out.insert name (es, no)
+  return out
+
+unsafe def numberNow {α : Sort u} (a : α) : Any := unsafeCast (PLift.up a)
+@[implemented_by numberNow, noinline] opaque number {α : Sort u} (a : α) : Any
+/-- An object as text, whatever its type says of it. -/
+@[noinline] def objectOf {α : Sort u} (a : α) : String := raw (number a)
+
+/-- The calls of `name`, or of the methods of the class it makes, or those that there are ways for. -/
+unsafe def callAll (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls from_ : Nat) (skip : Nat → Bool) : M Unit := do
+  let (f, type) ← leveled name
+  if let some (ways, no) := (← read).ways.find? name then
+    unless no.isEmpty do leave no
+    out.putStrLn "$ 0\t"
+    for (whole, k) in ways.zipIdx do
+      let f := whole.beta #[f]
+      callOne name seed out calls from_ (k * 100000) skip f (← closed (← inferType f)) (some whole)
+    return
   let methods ← forallTelescopeReducing type fun xs r => do
     let some cls ← isClass? r | return #[]
     let some info := getStructureInfo? (← getEnv) cls | return #[]
@@ -3034,7 +3280,14 @@ unsafe def callAll (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
         (do callOne name seed out calls from_ (k * 100000) skip m (← closed (← inferType m)) (some whole); return none)
         (fun e => do return some (← e.toMessageData.toString))
       if let some why := why? then whys := whys.push why
-    if whys.size == methods.size then throwError whys[0]!
+    if whys.size < methods.size then return
+    -- (one that only names a proposition or a type, `LE Nat`, is an object all the same)
+    if let some why := whys.find? fun w => w != "makes a type" && w != "a proof" then throwError why
+    let whole ← withLocalDeclD `F type fun x => do
+      forallBoundedTelescope type (← arity type) fun xs _ => do
+        mkLambdaFVars #[x] (← mkLambdaFVars xs (← mkAppOptM ``objectOf #[none, some (mkAppN x xs)]))
+    let f := whole.beta #[f]
+    callOne name seed out calls from_ 0 skip f (← closed (← inferType f)) (some whole)
     return
   callOne name seed out calls from_ 0 skip f type
 
@@ -3074,21 +3327,6 @@ unsafe def termsLoose (l : List (String × List String)) : Elab.TermElabM (Array
         | none => out := out.push (t, es)
   return (out, left)
 
-/-- The name that is printed as `s`, one that a macro made too. -/
-def nameOf (s : String) : Name := Id.run do
-  let mut n := Name.anonymous
-  let mut part := ""
-  let mut quoted := false
-  let mut plain := true
-  for c in s.toList ++ ['.'] do
-    if c == '«' then quoted := true; plain := false
-    else if c == '»' then quoted := false
-    else if c == '.' && !quoted then
-      n := if plain && !part.isEmpty && part.all Char.isDigit then .num n part.toNat! else .str n part
-      part := ""
-      plain := true
-    else part := part.push c
-  return n
 
 /-! Many programs out of one (ports-helpers.c). -/
 @[extern "calls_crowd"] opaque crowd (jobs seconds megabytes ends : @& Nat) (dir : @& String) : BaseIO Nat
@@ -3096,9 +3334,10 @@ def nameOf (s : String) : Name := Id.run do
 @[extern "calls_from"] opaque fromCall : BaseIO Nat
 @[extern "calls_leave"] opaque leaveNow : BaseIO Unit
 
-/-- What the environment variable `CALLS` says (see above), in the environment of the file that asks for it; `one`: what is done with each name. -/
-unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat → Std.HashSet Nat → M Unit) (more : List String → Command.CommandElabM Bool) :
-    Command.CommandElabM Unit := do
+/-- What the environment variable `CALLS` says (see above), in the environment of the file that asks for it; `one`: what is done with each name;
+`values`: that file's own, as `handMade`. -/
+unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat → (Nat → Bool) → M Unit) (more : List String → Command.CommandElabM Bool)
+    (values ways : List (String × List String)) : Command.CommandElabM Unit := do
   -- (a command's own standard output becomes a message)
   let out := IO.FS.Stream.ofHandle (← IO.FS.Handle.mk "/dev/stdout" .write)
   let args := ((← IO.getEnv "CALLS").getD "").splitOn "\t"
@@ -3116,6 +3355,7 @@ unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat →
       (some (jobs.toNat!, seconds.toNat!, megabytes.toNat!, ends.toNat!, dir), args)
     | args => (none, args)
   let alone := args.head? == some "alone"
+  threads.set crowd?.isNone
   let (byCode, whole, args) := match args with
     | "code" :: args => (true, false, "run" :: args)
     | "whole" :: args | "alone" :: args => (true, true, "run" :: args)
@@ -3130,10 +3370,15 @@ unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat →
   let numbers := (bits?.map near).getD []
   let table := numbers ++ table.filter fun (t, _) => !numbers.any (·.1 == t)
   let names ← IO.FS.lines list
+  -- the calls not to make, by the function's index; and where some are named `only`, those alone
   let mut skips : Std.HashMap Nat (Std.HashSet Nat) := {}
+  let mut onlys : Std.HashMap Nat (Std.HashSet Nat) := {}
   for l in ← IO.FS.lines skip do
-    let [i, c] := l.splitOn " " | continue
-    skips := skips.insert i.toNat! ((skips.getD i.toNat! {}).insert c.toNat!)
+    match l.splitOn " " with
+    | [i, c] => skips := skips.insert i.toNat! ((skips.getD i.toNat! {}).insert c.toNat!)
+    | ["only", i, c] => onlys := onlys.insert i.toNat! ((onlys.getD i.toNat! {}).insert c.toNat!)
+    | _ => continue
+  let skip (i call : Nat) : Bool := (skips.getD i {}).contains call || onlys[i]?.any (!·.contains call)
   let go : Elab.TermElabM Unit := do
     let env ← getEnv
     let mut es := {}
@@ -3153,7 +3398,7 @@ unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat →
     given.set { env? := some env, empty? := some empty, exprs := es, nodes }
     -- (slean's have other parts)
     unless rawSkip env == "" && rawSkip empty == "" do throwError "no room"
-    let (hands, left) ← termsLoose handMade
+    let (hands, left) ← termsLoose (handMade ++ values)
     let table := (← terms table) ++ hands
     for l in left do out.putStrLn s!"# {l}"
     let deep ← terms deep
@@ -3164,6 +3409,8 @@ unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat →
     let lawless := (← lawless.mapM fun l => do try terms [l] catch _ => return #[]).toArray.flatten
     let start := ((← getEnv), (← getThe Core.State).auxDeclNGen)
     given.modify ({ · with start? := some start })
+    -- (behind that, since which ways are asked for differs from one run to the next, and what an action says of its environment mustn't)
+    let ways ← waysOf (Planted.ways ++ ways) (names.map nameOf)
     let mut st : State := {}
     let own ← getEnv
     if let some (jobs, seconds, megabytes, ends, dir) := crowd? then
@@ -3179,9 +3426,9 @@ unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat →
         setEnv own
         modifyThe Core.State fun s => { s with messages := {} }
         let act : M (Option String) := tryCatchRuntimeEx
-          (do one n seed.toNat!.toUInt64 out calls.toNat! from_ (skips.getD i {}); pure none)
+          (do one n seed.toNat!.toUInt64 out calls.toNat! from_ (skip i); pure none)
           (fun e => do return some (← e.toMessageData.toString))
-        let (r, st') ← act.run { types, functors, table, sized, deep, damage, lawless, again, near := bits?.isSome, wide, hand, close, byCode, whole, alone } |>.run st
+        let (r, st') ← act.run { types, functors, table, sized, deep, damage, lawless, ways, again, near := bits?.isSome, wide, hand, close, byCode, whole, alone } |>.run st
         st := st'
         if let some e := r then out.putStrLn s!"! {i}\t{(e.replace "\n" " ").take 200}"
       out.flush
@@ -3193,15 +3440,17 @@ unsafe def runWith (one : String → UInt64 → IO.FS.Stream → Nat → Nat →
       -- an error logged for the function before would make the interpreter refuse this one's code
       modifyThe Core.State fun s => { s with messages := {} }
       let act : M (Option String) := tryCatchRuntimeEx
-        (do one n seed.toNat!.toUInt64 out calls.toNat! from_ (skips.getD i {}); pure none)
+        (do one n seed.toNat!.toUInt64 out calls.toNat! from_ (skip i); pure none)
         (fun e => do return some (← e.toMessageData.toString))
-      let (r, st') ← act.run { types, functors, table, sized, deep, damage, lawless, again, near := bits?.isSome, wide, hand, close, byCode, whole, alone } |>.run st
+      let (r, st') ← act.run { types, functors, table, sized, deep, damage, lawless, ways, again, near := bits?.isSome, wide, hand, close, byCode, whole, alone } |>.run st
       st := st'
       if let some e := r then out.putStrLn s!"! {i}\t{(e.replace "\n" " ").take 200}"
     out.putStrLn "."
     out.flush
   Command.liftTermElabM go
 
-unsafe def run : Command.CommandElabM Unit := runWith (fun n => callAll (nameOf n)) fun _ => return false
+/-- `values`: types and their values, beside `handMade`; `ways`: ways to call a function (`waysOf`). -/
+unsafe def run (values ways : List (String × List String) := []) : Command.CommandElabM Unit :=
+  runWith (fun n => callAll (nameOf n)) (fun _ => return false) values ways
 
 end Calls

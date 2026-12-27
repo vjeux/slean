@@ -109,6 +109,8 @@ enum Known {
     Only(&'static [(u64, u64, &'static str)]),
     /// Stock Lean offers no change of the text, and slean this one alone, by its title, at these places.
     Offer(&'static str, &'static [&'static str]),
+    /// The file's outline has these entries more, each by its name and the lines on which it begins and ends, and all of stock Lean's.
+    Entries(&'static [(&'static str, u64, u64)]),
     /// The type of a `match` in compiled code, which is shown as `cases x : lcErased` by stock Lean, is not nothing here: `lcAny`, or `tobj` once
     /// types are those of what runs. All else is the same.
     TypeOfCases,
@@ -174,10 +176,19 @@ const KNOWN: &[(&str, Known)] = &[
             ),
         ]),
     ),
+    // Difference-Approved: coordinator, Dec 26 2026. `def have` and `def if`: the name is missing, for it's a keyword. Lean's outline leaves such a
+    // definition out, and here it has an entry `def` (as in 1.22.0). The entry goes with the repair.
+    (
+        "incrementalCombinator.lean",
+        Known::Entries(&[("def", 39, 46), ("def", 68, 75)]),
+    ),
 ];
 
 /// The request that asks for what can be changed at a place.
 const OFFERS: &str = "textDocument/codeAction";
+
+/// The request that asks for a file's outline.
+const OUTLINE: &str = "textDocument/documentSymbol";
 
 /// Whether the answers `reference` and `slean` to `method` at `at` of `file` differ in nothing but in what is [`KNOWN`] of it.
 fn is_known(file: &str, method: &str, at: &str, reference: &str, slean: &str) -> bool {
@@ -190,9 +201,25 @@ fn is_known(file: &str, method: &str, at: &str, reference: &str, slean: &str) ->
                         && reference == "[]"
                         && is_offer(slean, title)
                 }
+                Known::Entries(more) => method == OUTLINE && has_entries(reference, slean, more),
                 _ => known.is_all(method, reference, slean),
             }
     })
+}
+
+/// Whether slean's outline is `reference` and the entries `more`, each once, at whatever place in the list.
+fn has_entries(reference: &str, slean: &str, more: &[(&str, u64, u64)]) -> bool {
+    let entries = |s: &str| serde_json::from_str::<Vec<Value>>(s).ok();
+    let (Some(a), Some(b)) = (entries(reference), entries(slean)) else {
+        return false;
+    };
+    let is = |e: &Value, (name, first, last): &(&str, u64, u64)| {
+        let line = |end: &str| e["range"][end]["line"].as_u64().map(|l| l + 1);
+        e["name"] == *name && (line("start"), line("end")) == (Some(*first), Some(*last))
+    };
+    let (known, rest): (Vec<Value>, Vec<Value>) =
+        b.into_iter().partition(|e| more.iter().any(|m| is(e, m)));
+    rest == a && known.len() == more.len() && more.iter().all(|m| known.iter().any(|e| is(e, m)))
 }
 
 /// Whether `answer` is one change of the text and no other, the one that a command's own message offers under this title.
@@ -245,8 +272,8 @@ impl Known {
                     let (a, b) = (Value::Array(a), Value::Array(b));
                     same_but_for_the_type_of_cases(&a, &b, &mut String::new())
                 }
-                // ([`is_known`] asks it: an offer is no message)
-                Known::Offer(..) => false,
+                // ([`is_known`] asks it: an offer is no message, nor is an outline's entry)
+                Known::Offer(..) | Known::Entries(..) => false,
             }
     }
 }
@@ -923,6 +950,36 @@ mod tests {
         assert!(!known(&stock, &shown(cases, "UInt8", "\n  | A => ◾")));
         let longer = shown(cases, "lcAny", "\n  | A => ◾").replacen("[{", "[{\"a\": 1, ", 1);
         assert!(!known(&stock, &longer));
+    }
+
+    /// spec 042 FR12: known entries of an outline are those alone, all of them and each once, beside everything that stock Lean has, in its order.
+    #[test]
+    fn known_entries_excuse_themselves_alone() {
+        let entry = |name: &str, first: u64, last: u64| json!({"name": name, "kind": 6, "range": {"start": {"line": first - 1, "character": 0}, "end": {"line": last - 1, "character": 8}}});
+        let list = |all: &[&Value]| Value::Array(all.iter().map(|v| (*v).clone()).collect());
+        let list = |all: &[&Value]| list(all).to_string();
+        let (a, z) = (entry("cdot", 29, 36), entry("next", 60, 66));
+        let (have, or) = (entry("def", 39, 46), entry("def", 68, 75));
+        let file = "incrementalCombinator.lean";
+        let is = |r: &[&Value], s: &[&Value]| is_known(file, OUTLINE, "", &list(r), &list(s));
+        assert!(is(&[&a, &z], &[&a, &have, &z, &or]));
+        for other in [
+            &[&a, &have, &z][..],
+            &[&a, &z, &or],
+            &[&a, &z],
+            &[&a, &have, &or],
+            &[&z, &have, &a, &or],
+            &[&a, &have, &have, &z, &or],
+            &[&a, &have, &z, &or, &entry("def", 80, 81)],
+            &[&a, &entry("def", 39, 47), &z, &or],
+            &[&a, &entry("have", 39, 46), &z, &or],
+        ] {
+            assert!(!is(&[&a, &z], other), "{}", list(other));
+        }
+        assert!(!is(&[&a, &have, &z, &or], &[&a, &z]));
+        let (r, s) = (list(&[&a, &z]), list(&[&a, &have, &z, &or]));
+        assert!(!is_known("another.lean", OUTLINE, "", &r, &s));
+        assert!(!is_known(file, IN_ANY_ORDER, "", &r, &s));
     }
 
     /// spec 042 FR12: a known offer is that one alone, at its places, where stock Lean has none.

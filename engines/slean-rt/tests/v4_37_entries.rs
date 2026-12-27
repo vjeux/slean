@@ -1,7 +1,8 @@
 //! The runtime entries Lean v4.37 adds (spec 036 FR3).
 
 use lean_obj::{Int, LString, Nat, Value};
-use slean_rt::nat::{big_hash, extended_gcd, int_trailing_zeros, trailing_zeros};
+use slean_rt::bits::int_trailing_zeros;
+use slean_rt::nat::{big_hash, extended_gcd, trailing_zeros};
 use slean_rt::string::{memcmp_compare, memcmp_lt};
 
 #[unsafe(no_mangle)]

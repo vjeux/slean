@@ -1,8 +1,9 @@
-//! `cargo xtask oracle registers` (spec 048 FR11 to FR16): the checks that slean makes of code it has finished, beside the proved ones: of
-//! the registers that a function's variables were given, of the moves between them that were left out, and of the choices that were written
-//! into it without a branch. And where a function begins in an object is held to what was compiled ([`places`]).
+//! `cargo xtask oracle registers` (spec 048 FR11 to FR16, FR19, FR20): the checks that slean makes of code it has finished, beside the proved
+//! ones: of the registers that a function's variables were given, of the moves between them that were left out, of the choices that were
+//! written into it without a branch, and of the tests of numbers that were left out. And where a function begins in an object is held to what
+//! was compiled ([`places`]).
 //!
-//! Each check is proved (`proofs/registers`, `proofs/choices`, built here by stock Lean) and slean has it in Rust. Here slean compiles `Init`,
+//! Each check is proved (`proofs/registers`, `proofs/choices`, `proofs/known`, built here by stock Lean) and slean has it in Rust. Here slean compiles `Init`,
 //! for each platform that has a release or just in time, and writes down each function that a check is about, and copies with a fault
 //! planted, each with what runs at random say of it. The check has to say yes to what was compiled and no to each copy that such a run went
 //! astray in, and Rust's answer has to be the proved one's on all of them.
@@ -91,7 +92,27 @@ const CHOICES: Checked = Checked {
     ),
 };
 
-const PROOFS: [Proof; 2] = [
+const KNOWN: Checked = Checked {
+    area: "known",
+    runs: &[LINUX, LINUX_ARM, IN_TIME],
+    faults: (
+        &[
+            "way",
+            "read",
+            "dropped",
+            "written",
+            "given",
+            "elsewhere",
+            "chosen",
+            "asked",
+            "order",
+            "narrow",
+        ],
+        &[],
+    ),
+};
+
+const PROOFS: [Proof; 3] = [
     Proof {
         dir: "registers",
         theorems: 5,
@@ -101,6 +122,11 @@ const PROOFS: [Proof; 2] = [
         dir: "choices",
         theorems: 2,
         checks: &[CHOICES],
+    },
+    Proof {
+        dir: "known",
+        theorems: 3,
+        checks: &[KNOWN],
     },
 ];
 

@@ -268,7 +268,7 @@ impl Report {
         if !known.is_empty() {
             let _ = writeln!(
                 s,
-                "\nKnown (spec 027 FR71, `KNOWN` in corpora/meta_fuzz.rs): {} question(s) differ, each as it's listed:\n{}",
+                "\nKnown (spec 027 FR71 and FR72, `is_known` in corpora/meta_fuzz.rs and goal_fuzz.rs): {} question(s) differ, each as it's listed:\n{}",
                 known.len(),
                 known.join("\n")
             );

@@ -12,6 +12,66 @@ A pure-Rust drop-in replacement for `lean`, `lake`, `leanc`, `leanchecker`, `lea
 
 Every compiler subsystem — parser, environment, elaborator, type-class search, `simp`, `grind`, `bv_decide`, LCNF/IR compiler, bytecode interpreter, Cranelift JIT/AOT, Lake, language server, REPL, and kernel — is implemented in Rust inside a single multi-call binary, built with zero stock-Lean bootstrap.
 
+## Projects people talk about
+
+We build the Lean projects that people mention online, whole, with stock Lean and with slean. **slean 1.23.0 is faster in `41` of `42` builds, in the middle `1.96×`.** All of them together take `2h 19m` with slean and `4h 56m` with stock Lean.
+
+<p align="center">
+  <img src="assets/projects.png" alt="slean 1.23.0 and Lean 4 on 42 builds of 33 projects: slean is faster in 41; all together 139 minutes with slean, 296 with Lean" width="800" />
+</p>
+
+<details>
+<summary>All 42 builds, with links</summary>
+
+slean's time first, then stock Lean's. Each project builds whole, without an error, on both sides. One run each on Linux `x86_64`, from nothing, with the dependencies ready, both sides with the same number of threads on the same kind of machine; the Lean version is the one that the project asks for, or the nearest that slean has.
+
+- [`cajal-technologies/talos`](https://github.com/cajal-technologies/talos) `verifier` (`v4.36.0`, `25` modules): `39s` vs `7m 54s`, `12.10×`
+- [`Enrique-ZA/pure-integer-neural-networks`](https://github.com/Enrique-ZA/pure-integer-neural-networks) `LeanQLAT` (`v4.36.0`, `11` modules): `4.1s` vs `15s`, `3.58×`
+- [`RBarish-UTokyo/Durer-Counterexample-Lean4`](https://github.com/RBarish-UTokyo/Durer-Counterexample-Lean4) (`v4.35.0`, asks for `v4.35.0-rc2`, `175` modules): `2m 09s` vs `7m 20s`, `3.43×`
+- [`teng10/lean-haar`](https://github.com/teng10/lean-haar) (`v4.35.0`, `85` modules): `1m 31s` vs `4m 28s`, `2.95×`
+- [`airoman/riemann-dipolar-geometry`](https://github.com/airoman/riemann-dipolar-geometry) `lean_mathlib4_project` (`v4.36.0`, `44` modules): `2m 26s` vs `6m 57s`, `2.86×`
+- [`adbrw/HS_proof`](https://github.com/adbrw/HS_proof) (`v4.35.0`, asks for `v4.35.0-rc3`, `379` modules): `1m 02s` vs `2m 58s`, `2.85×`
+- [`openai/math`](https://github.com/openai/math) `lean` (`v4.34.1`, `2,943` modules): `17m 07s` vs `47m 42s`, `2.79×`
+- [`calr3/ternary-goldbach`](https://github.com/calr3/ternary-goldbach) (`v4.35.0`, `4,405` modules): `28m 43s` vs `79m 20s`, `2.76×`
+- [`teng10/brickwork2design`](https://github.com/teng10/brickwork2design) (`v4.35.0`, `92` modules): `1m 14s` vs `3m 13s`, `2.62×`
+- [`eloquentsh/provenstream`](https://github.com/eloquentsh/provenstream) `examples/email-triage-and-reply` (`v4.35.0`, `23` modules): `12s` vs `31s`, `2.49×`
+- [`anthropics/rattle`](https://github.com/anthropics/rattle) `x86-model` (`v4.33.1`, `591` modules): `37s` vs `1m 30s`, `2.44×`
+- [`openai/NavierStokesAndEuler`](https://github.com/openai/NavierStokesAndEuler) (`v4.34.1`, asks for `v4.34.0-rc2`, `2,659` modules): `4m 51s` vs `11m 01s`, `2.27×`
+- [`digama0/lean4lean`](https://github.com/digama0/lean4lean) (`v4.36.0`, `126` modules): `1m 01s` vs `2m 18s`, `2.27×`
+- [`benedict-armstrong/qedmarket-subproblems`](https://github.com/benedict-armstrong/qedmarket-subproblems) (`v4.34.1`, asks for `v4.34.0-rc2`, `4` modules): `9.6s` vs `22s`, `2.27×`
+- [`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT) (`v4.36.0`, `261` modules, at `c507a322`): `1m 03s` vs `2m 22s`, `2.24×`
+- [`tamnd/math3-lean`](https://github.com/tamnd/math3-lean) (`v4.36.0`, `747` modules): `1m 39s` vs `3m 31s`, `2.14×`
+- [`ityonemo/grh-lean`](https://github.com/ityonemo/grh-lean) `grh-compact` (`v4.35.0`, `799` modules): `7m 26s` vs `15m 41s`, `2.11×`
+- [`Verilean/sparkle`](https://github.com/Verilean/sparkle) (`v4.36.0`, `55` modules): `38s` vs `1m 19s`, `2.09×`
+- [`lifthrasiir/mathri`](https://github.com/lifthrasiir/mathri) (`v4.36.0`, `5,650` modules): `6m 53s` vs `14m 10s`, `2.06×`
+- [`ityonemo/grh-lean`](https://github.com/ityonemo/grh-lean) `grh` (`v4.35.0`, `803` modules): `5m 57s` vs `12m 09s`, `2.04×`
+- [`eloquentsh/provenstream`](https://github.com/eloquentsh/provenstream) `examples/action` (`v4.35.0`, `23` modules): `6.8s` vs `14s`, `1.98×`
+- [`heartpunk/formalized-papers`](https://github.com/heartpunk/formalized-papers) (`v4.36.0`, `314` modules): `7.2s` vs `14s`, `1.94×`
+- [`sauceeeeage/linearTransformer_turingCompleteness`](https://github.com/sauceeeeage/linearTransformer_turingCompleteness) (`v4.33.1`, asks for `v4.33.0`, `26` modules): `44s` vs `1m 25s`, `1.93×`
+- [`Corvidae-Coding-Projects/leanpds`](https://github.com/Corvidae-Coding-Projects/leanpds) (`v4.37.1`, `34` modules): `16s` vs `31s`, `1.92×`
+- [`cleverlang/cleverlang`](https://github.com/cleverlang/cleverlang) (`v4.34.1`, asks for `v4.34.0`, `278` modules): `1m 37s` vs `3m 00s`, `1.85×`
+- [`eloquentsh/provenstream`](https://github.com/eloquentsh/provenstream) `examples/email` (`v4.35.0`, `23` modules): `7.0s` vs `13s`, `1.82×`
+- [`keithadler/lean-dbspmini`](https://github.com/keithadler/lean-dbspmini) (`v4.37.1`, `22` modules): `4.6s` vs `8.3s`, `1.81×`
+- [`leanprover/comparator`](https://github.com/leanprover/comparator) (`v4.35.0`, `6` modules): `2.7s` vs `4.9s`, `1.80×`
+- [`Enrique-ZA/pure-integer-neural-networks`](https://github.com/Enrique-ZA/pure-integer-neural-networks) `LeanFiber` (`v4.36.0`, `14` modules): `4.4s` vs `7.8s`, `1.77×`
+- [`eloquentsh/provenstream`](https://github.com/eloquentsh/provenstream) (`v4.35.0`, `22` modules): `5.5s` vs `9.3s`, `1.71×`
+- [`cajal-technologies/talos`](https://github.com/cajal-technologies/talos) `interpreter` (`v4.36.0`, `82` modules): `4m 38s` vs `7m 49s`, `1.69×`
+- [`leanprover-community/NNG4`](https://github.com/leanprover-community/NNG4) (`v4.37.0`, `170` modules): `29s` vs `49s`, `1.67×`
+- [`cajal-technologies/talos`](https://github.com/cajal-technologies/talos) `codelib` (`v4.36.0`, `394` modules): `4m 58s` vs `8m 08s`, `1.64×`
+- [`AItoBit/physics-degree-in-lean4`](https://github.com/AItoBit/physics-degree-in-lean4) (`v4.37.1`, `248` modules): `1.7s` vs `2.6s`, `1.55×`
+- [`Enrique-ZA/pure-integer-neural-networks`](https://github.com/Enrique-ZA/pure-integer-neural-networks) `LeanQCA` (`v4.36.0`, `12` modules): `4.3s` vs `6.7s`, `1.55×`
+- [`jaalonso/Calculemus2`](https://github.com/jaalonso/Calculemus2) (`v4.35.0`, `329` modules): `13s` vs `19s`, `1.53×`
+- [`Enrique-ZA/pure-integer-neural-networks`](https://github.com/Enrique-ZA/pure-integer-neural-networks) `Lean` (`v4.36.0`, `8` modules): `3.9s` vs `5.9s`, `1.50×`
+- [`leanprover/doppio`](https://github.com/leanprover/doppio) (`v4.37.0`, `10,846` modules): `23m 42s` vs `34m 33s`, `1.46×`
+- [`brettkoonce/lean4-mlir`](https://github.com/brettkoonce/lean4-mlir) (`v4.37.1`, `56` modules): `1m 11s` vs `1m 43s`, `1.44×`
+- [`leanprover/con-leche`](https://github.com/leanprover/con-leche) (`v4.37.0`, `611` modules): `1m 07s` vs `1m 32s`, `1.37×`
+- [`msakai/topology-via-logic-lean`](https://github.com/msakai/topology-via-logic-lean) (`v4.37.1`, `62` modules): `26s` vs `32s`, `1.22×`
+- [`pyca/verified-garbage`](https://github.com/pyca/verified-garbage) `lean` (`v4.37.0`, `18,318` modules): `13m 23s` vs `9m 10s`, `0.69×`
+
+`openai/math` is the part `OAI.NumberTheory.DirichletL.Nonvanishing` with all that it needs. Most of `talos`' `verifier` is one file, `Verifier.Emit`: stock Lean makes its object file in `458s`, slean in `28s`. `pyca/verified-garbage` is the slower one: its files load a plugin, so each has a process of its own. That's with all `176` threads of the machine; with `64` it takes `10m 57s` vs `10m 11s`.
+
+</details>
+
 ## Install
 
 Pre-built toolchains for Linux (`x86_64`, `aarch64`), macOS (`darwin_aarch64`, `darwin`), and Windows (`x86_64`) are published on [GitHub Releases](https://github.com/vjeux/slean/releases). Every release tag names its exact Lean version (`v<lean>-slean.<major>.<minor>.<patch>`).
@@ -19,15 +79,15 @@ Pre-built toolchains for Linux (`x86_64`, `aarch64`), macOS (`darwin_aarch64`, `
 ### With `elan` (recommended)
 
 ```bash
-elan toolchain install vjeux/slean:v4.36.0-slean.1.22.0
+elan toolchain install vjeux/slean:v4.36.0-slean.1.23.0
 ```
 
 ### Standalone bootstrapper (without `elan`)
 
-Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.22.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.22.0) and run:
+Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.23.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.23.0) and run:
 
 ```bash
-./slean-install-linux --tag v4.36.0-slean.1.22.0
+./slean-install-linux --tag v4.36.0-slean.1.23.0
 ```
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
@@ -52,21 +112,27 @@ Run `lean --stdin < /dev/null` once after `elan toolchain install`: slean expand
 
 - **Run one command without touching your project:**
   ```bash
-  elan run vjeux/slean:v4.36.0-slean.1.22.0 lake build
+  elan run vjeux/slean:v4.36.0-slean.1.23.0 lake build
   ```
 - **Set a local directory override (does not edit `lean-toolchain`):**
   ```bash
-  elan override set vjeux/slean:v4.36.0-slean.1.22.0
+  elan override set vjeux/slean:v4.36.0-slean.1.23.0
   lake build
   ```
 - **Or pin directly in `lean-toolchain`:**
   ```text
-  vjeux/slean:v4.36.0-slean.1.22.0
+  vjeux/slean:v4.36.0-slean.1.23.0
   ```
 - **Verify `slean` is active:**
   ```bash
   lean --slean-version
   ```
+
+- **For a tool or script that lists or opens `.olean` files,** which slean doesn't leave by default (each module is one `.slean` file):
+  ```bash
+  lake build --olean
+  ```
+  This leaves the files that stock Lake leaves, for your package and its dependencies. Ask for them at each build, or set `SLEAN_PACK: 0` in the `env` of the CI job.
 
 [DIFFERENCES.md](DIFFERENCES.md) lists every intentional difference from stock Lean 4.
 
@@ -78,28 +144,28 @@ Run `lean --stdin < /dev/null` once after `elan toolchain install`: slean expand
 
 ## Benchmarks
 
-**slean 1.22.0** against stock Lean, one run each on Linux `x86_64` with `SLEAN_CDN=0`. The machines (AMD EPYC 9D64, `174` to `176` CPUs) were shared with other work, so go by the ratios.
+**slean 1.23.0** against stock Lean, one run each on Linux `x86_64` with `SLEAN_CDN=0`. The machines (AMD EPYC 9D64, `174` to `176` CPUs, files on btrfs) were shared with other work, so go by the ratios.
 
-- **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`1m 33s` vs `7m 19s` (`4.71×` faster)**. The build's processes together take `19.8 GiB` of memory at most, stock Lean's `37.9 GiB`.
-- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`5m 08s` vs `12m 11s` (`2.37×` faster sum / `1.81×` geomean)**, `2.04×` less CPU. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.22.0).
-- **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 04s` vs `2m 18s` (`2.16×` faster)**, `11.4 GiB` vs `6.8 GiB`.
-- **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules, `-j 64`): **`5m 57s` vs `11m 52s` (`1.99×` faster)**, `45.5 GiB` vs `24.1 GiB`.
-- **A CI job from nothing,** with `v4.36.0`: download at `100 MB/s` (calculated: `225 MB` vs `594 MB`), unpack, and the first `lake build` of `40` small modules. With `LEAN_NUM_THREADS=2` `12.0s` vs `18.1s`, with `4` `8.8s` vs `14.7s`, with all threads `5.9s` vs `12.0s`. Of it `2` to `4s` are slean expanding its library, once. So a job that takes its toolchain from a cache saved before the first start is slower: with `2` threads `9.1s` vs `7.8s`.
+- **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`1m 32s` vs `7m 28s` (`4.88×` faster)**. The build's processes together take `19.8 GiB` of memory at most, stock Lean's `37.2 GiB`.
+- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `67` benchmarks): **`5m 10s` vs `12m 06s` (`2.34×` faster sum / `1.81×` geomean)**, `1.97×` less CPU. [Every benchmark](https://github.com/vjeux/lean-bench/tree/main/results/v4.36.0-slean.1.23.0).
+- **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 03s` vs `2m 22s` (`2.24×` faster)**, `11.2 GiB` vs `7.0 GiB`.
+- **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules, `-j 64`): **`5m 35s` vs `11m 59s` (`2.14×` faster)**, `45.0 GiB` vs `24.2 GiB`.
+- **A CI job from nothing,** with `v4.36.0`: download at `100 MB/s` (calculated: `241 MB` vs `594 MB`), unpack, and the first `lake build` of `40` small modules. With `LEAN_NUM_THREADS=2` `11.4s` vs `18.1s`, with `4` `8.4s` vs `14.7s`, with all threads `5.8s` vs `11.9s`. Of it `2` to `3s` are slean expanding its library, once. So a job that takes its toolchain from a cache saved before the first start is slower: with `2` threads `8.3s` vs `7.9s`.
 - **Projects that compile a program** (measured with slean 1.18.0): [`emberian/graphplay`](https://github.com/emberian/graphplay) `47.5s` vs `1m 42s` (`2.14×` faster), [`evengrey/canadian-tax-lean`](https://github.com/evengrey/canadian-tax-lean) `15.7s` vs `32.9s` (`2.10×`), [`knowsys/CertifyingDatalog`](https://github.com/knowsys/CertifyingDatalog) `14.3s` vs `23.9s` (`1.67×`).
-- **Projects about law:** [`slj1618/lean_law`](https://github.com/slj1618/lean_law) (`v4.35.0`) `7.2s` vs `27.2s` (`3.8×` faster; slean 1.21.0 `7.9s`); [`gdavidss/direito-em-lean`](https://github.com/gdavidss/direito-em-lean) (`v4.36.0`) `1.88s` vs `6.6s` (`3.5×` faster; slean 1.21.0 `1.90s`); [`dtsbourg/fr-law-formal`](https://github.com/dtsbourg/fr-law-formal) (`v4.36.0`) `54.8s` vs `2m 46s` (`3.0×` faster; slean 1.21.0 `54.6s`). Medians of three.
+- **Projects about law:** [`slj1618/lean_law`](https://github.com/slj1618/lean_law) (`v4.35.0`) `9.5s` vs `36.2s` (`3.8×` faster; slean 1.22.0 `9.4s`); [`gdavidss/direito-em-lean`](https://github.com/gdavidss/direito-em-lean) (`v4.36.0`) `2.5s` vs `9.1s` (`3.6×` faster; slean 1.22.0 `2.3s`); [`dtsbourg/fr-law-formal`](https://github.com/dtsbourg/fr-law-formal) (`v4.36.0`) `1m 07s` vs `3m 29s` (`3.1×` faster; slean 1.22.0 `1m 08s`). Medians of three.
 - **Single files** (medians of nine):
-  - `omega` on [`core/Omega.lean`](https://github.com/vjeux/lean-bench/blob/1b6cab2/core/Omega.lean): `2.6s` vs `16.2s` (`6.1×` faster; slean 1.21.0 `2.8s`).
-  - `grind` on the file of [#50](https://github.com/vjeux/slean/issues/50): `2.1s` vs `3.7s` (`1.7×` faster; slean 1.21.0 `2.2s`), with `532 MB` vs `593 MB`; with one thread `2.2s` vs `3.7s` (`1.7×` faster; slean 1.21.0 `2.3s`).
-  - The `24` proofs by `decide` of [#37](https://github.com/vjeux/slean/issues/37)'s larger file: `0.80s` vs `7.5s` (`9.4×` faster; slean 1.21.0 `1.16s`); by `decide +kernel` `1.89s` vs `6.6s` (`3.5×` faster; slean 1.21.0 `2.6s`; medians of seven).
-  - `20,000` theorems made by one command: `0.79s` vs `7.3s` (`9.2×` faster; slean 1.21.0 `1.45s`; medians of three).
-  - An empty file: `0.14s` vs `0.16s`, with `0.36s` of CPU time vs `0.16s` (slean 1.21.0 `0.37s`). `import Lean`: `0.29s` vs `0.62s`, `1.4s` of CPU time vs `0.6s` (`1.3s`).
-  - `import Mathlib` from stock Lean's `.olean` files: `2.1s` vs `2.7s`; the very first time, when slean checks each of them once, `2.7s` vs `2.7s` (medians of nine). With `4.0s` of CPU time vs `2.7s`, the first time `12s`. From slean's own package (measured with slean 1.21.0): `1.35s` vs `2.3s`, with `4.8s` of CPU time and `2.8 GB` of memory of its own vs `0.3 GB`.
-- **Against slean 1.21.0,** each beside it on the same machine: [the benchmark suite](https://github.com/vjeux/lean-bench/blob/main/results/v4.36.0-slean.1.22.0/README.md#against-1210) `323.6s` to `308.2s`, OpenSSL `126.3s` to `93.2s` with `19.8 GiB` of memory where it was `25.0 GiB`, FLT `63.7s` to `63.9s`, grh-lean `350.4s` to `357.0s`. `300` small modules beside other work that keeps every CPU busy: `21.6s` to `8.9s`. One of lean-bench's compiled programs is slower: `cb-select` by `6%` (medians of forty runs by turns).
-- **Slower than stock Lean:** `10` of lean-bench's `67`, by up to `25%` in one run each, and two kinds of project:
-  - A project with many small modules, on a machine with many CPUs: [`nomystria-polskie-prawo-lean`](https://github.com/michalasobczak/nomystria-polskie-prawo-lean) (`2,283` modules, all `174` CPUs) takes `50.6s` vs `44.1s`, with `0.49×` the CPU time (slean 1.21.0 `1m 20s`). `300` small modules take `3.0s` vs `3.1s`, and beside other work that keeps every CPU busy `8.9s` vs `7.1s`.
-  - A project whose files load a plugin, as [`pyca/verified-garbage`](https://github.com/pyca/verified-garbage) does: each file has a process of its own then. All `18,318` modules take `13m 31s` vs `7m 59s` (slean 1.21.0 `13m 06s`).
-  - The first `import Mathlib` from its `.olean` files in an empty home, as lean-bench has it for each run: `3.8s` and `3.7s` vs `3.1s` and `3.0s`, and `100` short proofs behind it `4.1s` vs `3.6s`.
-  - Compiled programs: `cb-select` takes `12%` longer, `cb-rbmap-checkpoint` `8%` (medians of forty runs by turns), `cb-phashmap` `6%` and `cb-const-fold` `4%` (of five).
+  - `omega` on [`core/Omega.lean`](https://github.com/vjeux/lean-bench/blob/1b6cab2/core/Omega.lean): `3.3s` vs `20.0s` (`6.1×` faster; slean 1.22.0 `3.4s`).
+  - `grind` on the file of [#50](https://github.com/vjeux/slean/issues/50): `2.3s` vs `4.6s` (`2.0×` faster; slean 1.22.0 `2.7s`), with `558 MB` vs `594 MB`; with one thread `2.4s` vs `4.5s` (`1.9×` faster; slean 1.22.0 `2.8s`).
+  - The `24` proofs by `decide` of [#37](https://github.com/vjeux/slean/issues/37)'s larger file: `0.97s` vs `9.4s` (`9.7×` faster; slean 1.22.0 `0.99s`); by `decide +kernel` `2.1s` vs `8.1s` (`3.8×` faster; slean 1.22.0 `2.2s`; medians of seven).
+  - `20,000` theorems made by one command: `0.98s` vs `10.4s` (`10.6×` faster; slean 1.22.0 `0.97s`; medians of three).
+  - An empty file: `0.17s` vs `0.17s`, with `0.43s` of CPU time vs `0.17s` (slean 1.22.0 `0.42s`). `import Lean`: `0.36s` vs `0.66s`, `1.8s` of CPU time vs `0.7s` (`1.7s`).
+  - `import Mathlib` from stock Lean's `.olean` files: `2.5s` vs `2.9s`; the very first time, when slean checks each of them once, `3.3s` vs `2.9s` (medians of nine). With `4.8s` of CPU time vs `2.9s`, the first time `15s`. From slean's own package (measured with slean 1.21.0): `1.35s` vs `2.3s`, with `4.8s` of CPU time. **Memory of its own** where the files lie on ext4, XFS or btrfs: `1.4 GiB` from `.olean` files and `2.9 GiB` from slean's package vs `0.4 GiB`; on overlayfs, as in many containers, `2.1 GiB` and `6.9 GiB`.
+- **Against slean 1.22.0,** each beside it on the same machine: [the benchmark suite](https://github.com/vjeux/lean-bench/blob/main/results/v4.36.0-slean.1.23.0/README.md#against-1220) `314.2s` to `310.4s`, OpenSSL `96.5s` to `91.7s`, FLT `66.1s` to `63.5s`, grh-lean `338.2s` to `335.4s`. `grind` on the file of #50 takes `17%` less, lean-bench's `cb-select` `4%`. One of lean-bench's programs is slower: `prog-cedar-authorize` by `10%` (`5.8s` to `6.4s`, best of three by turns).
+- **Slower than stock Lean:** `8` of lean-bench's `67`, by up to `30%` in one run each, and two kinds of project:
+  - A project with many small modules, on a machine with many CPUs: [`nomystria-polskie-prawo-lean`](https://github.com/michalasobczak/nomystria-polskie-prawo-lean) (`2,283` modules, all `176` CPUs) takes `51.0s` vs `44.3s`, with `0.49×` the CPU time (slean 1.22.0 `50.9s`). `300` small modules take `2.9s` vs `3.1s`, and beside other work that keeps every CPU busy `8.6s` vs `6.6s`.
+  - A project whose files load a plugin, as [`pyca/verified-garbage`](https://github.com/pyca/verified-garbage) does: each file has a process of its own then. All `18,318` modules take `13m 23s` vs `9m 10s` with all `176` CPUs (slean 1.22.0 `13m 31s` on another machine) and `10m 57s` vs `10m 11s` with `64` threads.
+  - The first `import Mathlib` from its `.olean` files in an empty home, as lean-bench has it for each run: `4.0s` and `3.9s` vs `3.4s` and `3.0s`, and `100` short proofs behind it `4.2s` vs `3.6s`.
+  - Compiled programs: `cb-select` takes `7%` longer, `cb-const-fold` `5%`, `cb-rbmap-checkpoint` `5%`, `cb-phashmap` `4%` and `cb-treemap` `4%` (medians of ten to forty runs by turns).
 - **Slower than slean 1.12.0** (measured with 1.16.0, not again since): eight that we know of took `2%` to `14%` longer, among them those for `simp`, `grind`, structures and recursive functions.
 - **How to run them:** the exact commits and commands are in [the report on 1.7.0](https://gist.github.com/vjeux/0243701854a690a087515732e89ea5a2).
 - **Full toolchain benchmark suite:** runner, benchmark definitions, and comparison tooling live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).

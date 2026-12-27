@@ -232,6 +232,7 @@ slean-rt-core	alloc::objects_from	Back	drop	apart	around slean's own work: makin
 slean-rt-core	frame	Owned	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	io::windows_zones	Calendar	drop	apart	around questions to the ICU that Windows brings, which runs nothing of a user's
 slean-rt-core	init_watch::watching_writes	Restore	drop	undone	it says itself what is to be done (`if_left`)
+slean-rt-core	nat	Room	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	object::force_thunk	PutBack	drop	as-stock	a thunk whose function ended with an error has neither value nor function, in stock Lean too; the constants that hold one are computed again (`forget_session_consts`)
 slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says it saw, before it returns
 slean-rt-core	observe::own	Restore	drop	noted	the thread-local it puts back is
@@ -259,6 +260,7 @@ slean-rt-core	alloc	LOCKS_HERE	thread-local	refused	what the thread holds or len
 slean-rt-core	alloc	MADE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	alloc	TLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	INTERRUPT_HEARTBEAT	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	object	THREAD	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	LEAN_STACK	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
