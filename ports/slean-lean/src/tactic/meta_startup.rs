@@ -177,7 +177,7 @@ pub fn init_fn_custom_eliminator_ext()
         crate::core::rt::names::name(&["Lean", "Meta", "customEliminatorExt"]),
         |s, e| {
             crate::tactic::meta::tactic::elim_info::add_custom_eliminator_entry(
-                &CustomEliminators::from_obj(s),
+                CustomEliminators::from_obj(s),
                 &CustomEliminator::from_obj(e),
             )
             .into_obj()

@@ -104,27 +104,20 @@ pub fn add_leading_parser(
     p: &Parser,
     prio: &Nat,
 ) -> Except<LString, ParserCategories> {
-    let Some(cat) = categories.find(cat_name).cloned() else {
-        return error(unknown_category(cat_name));
-    };
-    let kinds = cat.kinds().clone().insert(decl_name.clone(), Obj::boxed(0));
-    let tables = cat.tables().clone();
-    let tables = match first_token_list(p) {
-        Some(tks) => token_names(&tks).into_iter().fold(tables, |tables, tk| {
-            let leading = tables.leading_table().clone();
-            let tables = tables.with_leading_table(Obj::boxed(0));
-            tables.with_leading_table(b::token_map_insert(leading, tk, entry(p, prio)))
-        }),
-        None => {
-            let ps = List::cons(
-                Prod::new(p.clone(), prio.clone()),
-                tables.leading_parsers().clone(),
-            );
-            tables.with_leading_parsers(ps)
-        }
-    };
-    let cat = cat.with_kinds(kinds).with_tables(tables);
-    Except::ok(categories.insert(cat_name.clone(), cat))
+    in_category(
+        categories,
+        cat_name,
+        decl_name,
+        |tables| match first_token_list(p) {
+            Some(tks) => token_names(&tks).into_iter().fold(tables, |tables, tk| {
+                tables.update_leading_table(|t| b::token_map_insert(t, tk, entry(p, prio)))
+            }),
+            None => {
+                let new = Prod::new(p.clone(), prio.clone());
+                tables.update_leading_parsers(|ps| List::cons(new, ps))
+            }
+        },
+    )
 }
 
 /// `addTrailingParserAux tables p prio`.
@@ -135,16 +128,11 @@ pub fn add_trailing_parser_aux(
 ) -> PrattParsingTables {
     match first_token_list(p) {
         Some(tks) => token_names(&tks).into_iter().fold(tables, |tables, tk| {
-            let trailing = tables.trailing_table().clone();
-            let tables = tables.with_trailing_table(Obj::boxed(0));
-            tables.with_trailing_table(b::token_map_insert(trailing, tk, entry(p, prio)))
+            tables.update_trailing_table(|t| b::token_map_insert(t, tk, entry(p, prio)))
         }),
         None => {
-            let ps = List::cons(
-                Prod::new(p.clone(), prio.clone()),
-                tables.trailing_parsers().clone(),
-            );
-            tables.with_trailing_parsers(ps)
+            let new = Prod::new(p.clone(), prio.clone());
+            tables.update_trailing_parsers(|ps| List::cons(new, ps))
         }
     }
 }
@@ -157,12 +145,32 @@ pub fn add_trailing_parser(
     p: &Parser,
     prio: &Nat,
 ) -> Except<LString, ParserCategories> {
+    in_category(categories, cat_name, decl_name, |tables| {
+        add_trailing_parser_aux(tables, p, prio)
+    })
+}
+
+/// `categories` with the category `cat_name` changed: `decl_name` is one of its kinds, and its tables are those that `with` makes of them.
+fn in_category(
+    categories: ParserCategories,
+    cat_name: &Name,
+    decl_name: &Name,
+    with: impl FnOnce(PrattParsingTables) -> PrattParsingTables,
+) -> Except<LString, ParserCategories> {
     let Some(cat) = categories.find(cat_name).cloned() else {
         return error(unknown_category(cat_name));
     };
-    let kinds = cat.kinds().clone().insert(decl_name.clone(), Obj::boxed(0));
-    let tables = add_trailing_parser_aux(cat.tables().clone(), p, prio);
-    let cat = cat.with_kinds(kinds).with_tables(tables);
+    // (an empty one has its place meanwhile, so that nobody else holds this one while it's changed)
+    let empty = ParserCategory::mk(
+        cat.decl_name().clone(),
+        PersistentHashMapExt::empty(),
+        empty_tables(),
+        cat.behavior(),
+    );
+    let categories = categories.insert(cat_name.clone(), empty);
+    let cat = cat
+        .update_kinds(|kinds| kinds.insert(decl_name.clone(), Obj::boxed(0)))
+        .update_tables(with);
     Except::ok(categories.insert(cat_name.clone(), cat))
 }
 

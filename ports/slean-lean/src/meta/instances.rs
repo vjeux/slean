@@ -562,24 +562,22 @@ pub fn add_default_instance_entry(
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::{TreeMapExt as _, TreeSetExt as _};
     let prio = e.priority().clone();
-    let priorities = d
-        .priorities()
-        .clone()
-        .insert(|x: &Nat, y: &Nat| y.cmp(x), prio.clone());
-    let d = d.with_priorities(priorities);
-    let map: TreeMap<Name, lean_types::List<lean_types::Prod<Name, Nat>>> =
-        lean_obj::Value::from_obj(d.default_instances().clone());
-    let entry = lean_types::Prod::new(e.instance_name().clone(), prio);
-    let insts = match map.get(slean_rt::containers::name::quick_cmp, e.class_name()) {
-        Some(insts) => lean_types::List::cons(entry, insts.clone()),
-        None => lean_types::List::cons(entry, lean_types::List::nil()),
-    };
-    let map = map.insert(
-        slean_rt::containers::name::quick_cmp,
-        e.class_name().clone(),
-        insts,
-    );
-    d.with_default_instances(lean_obj::Value::into_obj(map))
+    d.update_priorities(|set| set.insert(|x: &Nat, y: &Nat| y.cmp(x), prio.clone()))
+        .update_default_instances(|map| {
+            let map: TreeMap<Name, lean_types::List<lean_types::Prod<Name, Nat>>> =
+                lean_obj::Value::from_obj(map);
+            let entry = lean_types::Prod::new(e.instance_name().clone(), prio);
+            let insts = match map.get(slean_rt::containers::name::quick_cmp, e.class_name()) {
+                Some(insts) => lean_types::List::cons(entry, insts.clone()),
+                None => lean_types::List::cons(entry, lean_types::List::nil()),
+            };
+            let class = e.class_name().clone();
+            lean_obj::Value::into_obj(map.insert(
+                slean_rt::containers::name::quick_cmp,
+                class,
+                insts,
+            ))
+        })
 }
 
 /// `isInstanceCore env declName`.
