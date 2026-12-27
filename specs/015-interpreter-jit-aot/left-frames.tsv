@@ -39,6 +39,7 @@ slean-base	panic	SINK	thread-local	thread	a count, a statistic, or what holds fo
 slean-base	printed	NOTED	thread-local	noted	put back
 slean-base	scoped	IF_LEFT	thread-local	undone	the list of what is to be done itself
 slean-base	stack	END	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
+slean-base	stack	FIRST	thread-local	undone	set once, by whoever started the thread
 slean-base	stack	LOW	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-base	sync	HELD	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	sync	SCOPE_AT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began

@@ -24,6 +24,8 @@ thread_local! {
     static END: Cell<(usize, bool)> = const { Cell::new((0, false)) };
     /// How far down a recursion may go: to [`END`], or not that far ([`keep_to`]).
     static LOW: Cell<usize> = const { Cell::new(0) };
+    /// An address near its first frame, 0 where whoever started the thread didn't say so ([`started_with`]).
+    static FIRST: Cell<usize> = const { Cell::new(0) };
 }
 
 /// An address on the calling thread's stack, near its end that is in use.
@@ -54,6 +56,7 @@ fn ask(size: usize) -> usize {
 #[must_use]
 pub fn started_with(size: usize) -> slean_os::SignalStack {
     ask(size);
+    FIRST.set(here());
     slean_os::SignalStack::new()
 }
 
@@ -85,6 +88,13 @@ pub fn low() -> usize {
 pub fn noted_end() -> Option<usize> {
     let (end, said) = END.try_with(Cell::get).ok()?;
     said.then_some(end)
+}
+
+/// An address near the first frame of the calling thread's stack, if whoever started the thread said that it begins there ([`started_with`]): for a signal
+/// handler, which runs on another stack and can't tell from where it is.
+pub fn noted_first() -> Option<usize> {
+    let first = FIRST.try_with(Cell::get).ok()?;
+    (first != 0).then_some(first)
 }
 
 /// What [`end`] and [`low`] say, kept while the thread runs on another stack ([`moved`]) or on a part of this one ([`keep_to`]).

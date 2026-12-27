@@ -1073,6 +1073,88 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
     end();
 }
 
+/// `len` bytes of the system's own, each 7: at `near`, if there's room.
+fn mapped(near: usize, len: usize) -> &'static mut [u8] {
+    let (all, may) = (
+        libc::MAP_PRIVATE | libc::MAP_ANONYMOUS,
+        libc::PROT_READ | libc::PROT_WRITE,
+    );
+    // SAFETY: a new mapping, which stays.
+    let all = unsafe {
+        let at = libc::mmap(near as *mut _, len, may, all, -1, 0);
+        assert_ne!(at, libc::MAP_FAILED);
+        std::slice::from_raw_parts_mut(at.cast::<u8>(), len)
+    };
+    all.fill(7);
+    all
+}
+
+/// The calling thread's signal handlers run in `room`.
+fn handles_signals_in(room: &'static mut [u8]) {
+    let stack = libc::stack_t {
+        ss_sp: room.as_mut_ptr().cast(),
+        ss_size: room.len(),
+        ss_flags: 0,
+    };
+    // SAFETY: memory that stays, and that nobody else uses.
+    assert_eq!(
+        unsafe { libc::sigaltstack(&stack, std::ptr::null_mut()) },
+        0
+    );
+}
+
+/// spec 044 FR10: a thread that a session starts for itself, with a stack of its own (for a deep term, for what an import runs), overflows it. Its memory is
+/// given back, and nobody else's: also where the signal's handler runs far above that stack, with others' memory between the two, and where it runs below it.
+#[test]
+fn a_helper_that_overflows_leaves_others_memory_alone() {
+    let test = "a_helper_that_overflows_leaves_others_memory_alone";
+    if case().is_none() {
+        let out = child(test, "helpers");
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        return;
+    }
+    start();
+    const STACK: usize = 256 << 20;
+    const ROOM: usize = 64 << 10;
+    for (round, is_above) in [true, false, true, false].into_iter().enumerate() {
+        let before = held_mib();
+        let mine = mapped(0, (32 << 20) + ROOM);
+        let (others, above) = mine.split_at_mut(32 << 20);
+        let r = run_apart(&Session::new(), move || {
+            slean_base::sync::scope(|s| {
+                let run = slean_rt_core::session::carry(|| fail("overflow"));
+                let thread = slean_base::thread::Builder::new().stack_size(STACK);
+                let run = move || {
+                    let _signals = slean_base::stack::started_with(STACK);
+                    let own = slean_os::stack().expect("the system says").0;
+                    // (1 MiB is left for the stack's guard)
+                    let room = match is_above {
+                        true => above,
+                        false => mapped(own - (1 << 20) - ROOM, ROOM),
+                    };
+                    assert_eq!(room.as_ptr().addr() > own, is_above, "{round}");
+                    handles_signals_in(room);
+                    run()
+                };
+                thread.spawn_scoped(s, run).unwrap();
+            });
+        });
+        assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+        let until = Instant::now() + Duration::from_secs(30);
+        while held_mib() > before + 32 + 64 {
+            let more = held_mib() - before - 32;
+            assert!(Instant::now() < until, "{round}: {more} MiB held");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let are_there = others.iter().all(|x| *x == 7);
+        assert!(are_there, "{round}: others' memory is gone");
+    }
+    end();
+}
+
 /// The low end of the calling thread's stack, as the system says now.
 fn system_stack_low() -> usize {
     slean_os::stack().expect("the system says").0
