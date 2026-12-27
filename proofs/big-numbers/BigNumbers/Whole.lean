@@ -191,7 +191,7 @@ def Choices.code (same : List Nat → List Nat → Bool) (cost pick : Nat → Na
   pick := pick
   fermat := 224
   most := 13
-  halves := 320
+  halves := 96
   len a b := lengthFor cost (key a b) a b
 
 /-- **What the code computes for a product is the product,** for any two numbers. -/
