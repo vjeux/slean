@@ -13,7 +13,7 @@ quotient (`Near.right`).
 |---|---|---|
 | `turn` | `engines/slean-base/src/mag/div.rs` `turn` | `06b44749` |
 | `turn`, of the first limbs | `engines/slean-base/src/mag/div.rs` `first` | `af6fe472` |
-| `turns`, `subMul` | `engines/slean-base/src/mag/div.rs` `sub_mul` | `31d9d905` |
+| `turns`, `subMul` | `engines/slean-base/src/mag/div.rs` `sub_mul` | `3f34f989` |
 | `digit`, `byDigits` | `engines/slean-base/src/mag/div.rs` `by_digits` | `af913dbc` |
 -/
 

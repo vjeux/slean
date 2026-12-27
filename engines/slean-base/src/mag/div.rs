@@ -248,7 +248,7 @@ fn turn<const T: usize>(r: &mut [u64; T], a: &[u64; T], x: u64, above: u64) -> u
 
 /// `r -= a·x`, for an `r` as long as `a`: what is to be taken from the limb above it.
 #[inline(always)]
-fn sub_mul(r: &mut [u64], a: &[u64], x: u64) -> u64 {
+pub(super) fn sub_mul(r: &mut [u64], a: &[u64], x: u64) -> u64 {
     let k = r.len() % 4;
     let ((few, r), (a_few, a)) = (r.split_at_mut(k), a.split_at(k));
     let mut above = match k {
@@ -625,7 +625,7 @@ pub(super) fn from_below(q: &mut [u64], d: &[u64]) {
 /// [`from_below`] by one limb, for the `k` limbs `a`: two at a time first where `pairs` says so. Each goes to `put`. What's given back is what the
 /// quotient, times `d`, has above those limbs.
 #[inline(always)]
-fn from_below_by_limb(
+pub(super) fn from_below_by_limb(
     k: usize,
     a: impl Fn(usize) -> u64,
     d: u64,
