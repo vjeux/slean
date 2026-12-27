@@ -1,5 +1,5 @@
 //! spec 004 FR79: how a commit gets on `main`, or on a Lean version's branch: `cargo xtask land`, after the checks that
-//! every landing waits for ([`crate::checks`]) were right on it, and in no other way.
+//! a landing of its files waits for ([`crate::checks`]) were right on it, and in no other way.
 
 use std::path::Path;
 
@@ -7,12 +7,12 @@ use crate::git::out as git;
 
 pub const USAGE: &str = "  land [--branch lean-<version>] [--checked COMMIT]
       Puts the commit checked out on origin's main, or on a Lean version's branch (spec 004 FR79): a fast-forward and
-      nothing else, of a commit on which `full-check --landing` was right, on this machine or on others whose records lie
+      nothing else, of a commit on which `full-check --landing --on BRANCH` was right, on this machine or on others whose records lie
       beside its own, and reads the branch back. Refused when
       a commit that it adds holds a name that the public repository must not have, or when this machine has no list of
       them (FR72; SLEAN_DENY_TERMS names the file), when one adds a difference that nobody approved (FR80) or a file
       that a build left (FR83), or names no reader, when it's for another Lean than the branch, and on a version's
-      branch when a merge took what is the branch's own (`undone`). --checked: `full-check --landing` was right on COMMIT,
+      branch when a merge took what is the branch's own (`undone`). --checked: that was right on COMMIT,
       from which this one differs in documentation alone.
 ";
 
