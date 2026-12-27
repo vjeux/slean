@@ -18,7 +18,8 @@ use lean_types::lean::environment::{ImportState, KernelEnvironment, ModuleData, 
 use lean_types::lean::setup::{Import, ImportApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
+use lean_types::{List, Option as LOption, names as names_of};
+use slean_base::hash::table::FxHashSet;
 use slean_base::names;
 use slean_rt::containers::hash_map::HashMapExt;
 
@@ -332,6 +333,26 @@ fn after_replay(no: No) -> Result<u32, IoError> {
     Err(user_error(e))
 }
 
+/// `targetModules`: the modules `there`, in the search path's order, that `targets` name (as prefixes, unless `fresh`), each once and the last
+/// one found first, as Lean's `List.insert` leaves them. Or the first target that names none.
+fn target_modules<'t>(
+    targets: &'t [Name],
+    there: &[Name],
+    fresh: bool,
+) -> Result<Vec<Name>, &'t Name> {
+    let (mut found, mut known) = (Vec::new(), FxHashSet::default());
+    for target in targets {
+        let is_named = |m: &&Name| {
+            !fresh && slean_lean::data::data::name::is_prefix_of(target, m) || target == *m
+        };
+        let mut its = there.iter().filter(is_named).peekable();
+        its.peek().ok_or(target)?;
+        found.extend(its.filter(|m| known.insert(names_of::kept(m))).cloned());
+    }
+    found.reverse();
+    Ok(found)
+}
+
 /// `main`'s check: the modules `args` name (prefixes, unless `fresh`; the current package without
 /// arguments) replayed, each in its own task (one module, replayed from scratch, under `fresh`).
 pub fn check_olean(args: &[String], fresh: bool, verbose: bool) -> Result<u32, IoError> {
@@ -350,41 +371,20 @@ pub fn check_olean(args: &[String], fresh: bool, verbose: bool) -> Result<u32, I
         }
         v
     };
-    // `targetModules`, a `List Name` built by `List.insert` (new names in front).
-    let mut target_modules: Vec<Name> = Vec::new();
     let sp_ref = lean_types::init::system::st::Ref::<Obj, List<FilePath>>::cast_ref(
         slean_lean::lean_globals::lean::util::path::SEARCH_PATH_REF.get(),
     )
     .clone();
     let sp: List<FilePath> = lean_types::externs::init::system::st::r_ref_get_(&sp_ref);
-    for target in &targets {
-        let mut found = false;
-        let paths = slean_lean::data::util::path::find_all_with_ext(
-            &sp,
-            LString::new(slean_base::part::Part::Olean.ext()),
-        )?;
-        for p in paths.iter() {
-            if let Some(m) =
-                slean_lean::data::util::path::search_module_name_of_file_name(p.clone(), &sp)?
-                    .get()
-                    .cloned()
-            {
-                if !fresh && slean_lean::data::data::name::is_prefix_of(target, &m) || *target == m
-                {
-                    if !target_modules.contains(&m) {
-                        target_modules.insert(0, m);
-                    }
-                    found = true;
-                }
-            }
-        }
-        if !found {
-            return Err(user_error(format!(
-                "Could not find any oleans for: {}",
-                target
-            )));
-        }
+    // (Lean looks through the search path once for each target)
+    let ext = LString::new(slean_base::part::Part::Olean.ext());
+    let mut there = Vec::new();
+    for p in slean_lean::data::util::path::find_all_with_ext(&sp, ext)?.iter() {
+        let m = slean_lean::data::util::path::search_module_name_of_file_name(p.clone(), &sp)?;
+        there.extend(m.get().cloned());
     }
+    let target_modules = target_modules(&targets, &there, fresh)
+        .map_err(|target| user_error(format!("Could not find any oleans for: {target}")))?;
     if fresh {
         if target_modules.len() != 1 {
             let names: Vec<String> = target_modules.iter().map(Name::to_string).collect();
@@ -453,6 +453,108 @@ pub fn main(args: List<LString>) -> Result<u32, IoError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR16: the modules are those that Lean's `leanchecker` checks, in its order (`List.insert` puts a new one in front), by hand. And a
+    /// library of 200,000 takes no minutes to find them: each was compared with all that were found before.
+    #[test]
+    fn each_module_is_checked_once_and_the_last_one_found_first() {
+        let name =
+            |s: &str| slean_init::core_data::init::meta::defs::string_to_name(LString::new(s));
+        let names = |all: &[&str]| all.iter().map(|s| name(s)).collect::<Vec<_>>();
+        let there = names(&["A", "A.X", "B", "B.C", "B.C.D", "A", "Ab"]);
+        let of = |targets: &[&str], fresh| {
+            let targets = names(targets);
+            let found = target_modules(&targets, &there, fresh);
+            found.map_err(Clone::clone)
+        };
+        let all = ["A", "B.C", "A.X"];
+        assert_eq!(of(&all, false), Ok(names(&["B.C.D", "B.C", "A.X", "A"])));
+        assert_eq!(of(&all, true), Ok(names(&["A.X", "B.C", "A"])));
+        assert_eq!(of(&["A", "B.D", "C"], false), Err(name("B.D")));
+        assert_eq!(of(&["B.C.D.E"], false), Err(name("B.C.D.E")));
+        let many: Vec<Name> = (0..200_000).map(|i| name(&format!("M.x{i}"))).collect();
+        let from = std::time::Instant::now();
+        let targets = names(&["M"]);
+        let found = target_modules(&targets, &many, false).map(|found| found.len());
+        assert_eq!(found, Ok(200_000));
+        assert!(from.elapsed().as_secs() < 20, "{:?}", from.elapsed());
+    }
+
+    /// [`target_modules`] as Lean's `checkOlean` has it.
+    fn by_list_insert<'t>(
+        targets: &'t [Name],
+        there: &[Name],
+        fresh: bool,
+    ) -> Result<Vec<Name>, &'t Name> {
+        let mut found: Vec<Name> = Vec::new();
+        for target in targets {
+            let mut is_there = false;
+            for m in there {
+                let is_prefix = slean_lean::data::data::name::is_prefix_of(target, m);
+                if !fresh && is_prefix || target == m {
+                    if !found.contains(m) {
+                        found.insert(0, m.clone());
+                    }
+                    is_there = true;
+                }
+            }
+            if !is_there {
+                return Err(target);
+            }
+        }
+        Ok(found)
+    }
+
+    /// spec 014 FR16: on a thousand lists with modules that are there twice, prefixes of one another and names that aren't there, the modules and their order
+    /// are those of Lean's own steps.
+    #[test]
+    fn the_modules_are_those_of_leans_steps() {
+        let mut random = slean_base::random::Random::new(16);
+        let mut a_name = || {
+            let parts = 1 + random.below(3);
+            let mut push = |n: Name, _| Name::str(n, LString::new(random.pick(&["A", "B", "C"])));
+            (0..parts).fold(Name::anonymous(), &mut push)
+        };
+        let mut kinds = [0; 3];
+        for round in 0..1000 {
+            let there: Vec<Name> = (0..round % 23).map(|_| a_name()).collect();
+            let targets: Vec<Name> = (0..1 + round % 4).map(|_| a_name()).collect();
+            for fresh in [false, true] {
+                let said = target_modules(&targets, &there, fresh);
+                assert_eq!(said, by_list_insert(&targets, &there, fresh), "{there:?}");
+                kinds[said.map_or(0, |found| 1 + usize::from(found.len() > 1))] += 1;
+            }
+        }
+        assert!(kinds.iter().all(|&n| n > 100), "{kinds:?}");
+    }
+
+    /// spec 014 FR16: two modules whose names have one hash are two.
+    #[test]
+    fn two_names_with_one_hash_are_two_modules() {
+        // (`lean_uint64_mix_hash` of the prefix's hash and the number, with the first undone)
+        const M: u64 = 0xc6a4_a793_5bd1_e995;
+        let mixed = |k: u64| {
+            let k = k.wrapping_mul(M);
+            (k ^ k >> 47) ^ M
+        };
+        let undone = |k: u64| {
+            let k = k ^ M;
+            let inverse = (0..6).fold(M, |x, _| {
+                x.wrapping_mul(2_u64.wrapping_sub(M.wrapping_mul(x)))
+            });
+            (k ^ k >> 47).wrapping_mul(inverse)
+        };
+        let named = |s: &str| Name::str(Name::anonymous(), LString::new(s));
+        let (p, q) = (named("A"), named("B"));
+        let n = undone(p.hash() ^ q.hash() ^ mixed(7));
+        let there = [
+            Name::num(p, lean_obj::Nat::from_u64(7)),
+            Name::num(q, lean_obj::Nat::from_u64(n)),
+        ];
+        assert_eq!(there[0].hash(), there[1].hash());
+        let found = target_modules(&there, &there, false).expect("both");
+        assert_eq!(found, [there[1].clone(), there[0].clone()]);
+    }
 
     /// spec 014 FR91: a refusal is a problem found, though the replay accepts, and so is what went wrong for a
     /// reason that nobody gave a meaning; what the kernel cannot decide is the replay's to say.
