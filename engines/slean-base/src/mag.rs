@@ -47,6 +47,25 @@ fn norm(s: &[u64]) -> &[u64] {
     &s[..n]
 }
 
+/// `f()`, out of line: the long way of a function whose short answers would save registers and take room on the stack for it.
+#[inline(never)]
+pub fn apart<T>(f: impl FnOnce() -> T) -> T {
+    f()
+}
+
+/// The number with these limbs in 128 bits, where there are at most two of them. A `Nat` is an object from 2^63 on and an `Int` from 2^31 on (a count of
+/// nanoseconds, a sum of money), and nearly all of these are that small: what's computed of them needs no limbs in memory of their own. The same comes
+/// out as by their limbs (spec 010 FR2, `proofs/wide-ints`).
+#[inline(always)]
+pub fn wide_mag(m: &[u64]) -> Option<u128> {
+    Some(match *m {
+        [] => 0,
+        [n] => n.into(),
+        [low, high] => u128::from(high) << 64 | u128::from(low),
+        _ => return None,
+    })
+}
+
 /// The order of two magnitudes.
 pub fn cmp_mag(a: &[u64], b: &[u64]) -> Ord {
     if a.len() != b.len() {
@@ -98,7 +117,7 @@ pub fn sub_mag_into(a: &[u64], b: &[u64], out: &mut [u64]) -> usize {
 }
 
 /// [`sub_mag_into`] for any two numbers: none where `b` is the larger one.
-#[inline]
+#[inline(always)]
 pub fn try_sub_mag_into(a: &[u64], b: &[u64], out: &mut [u64]) -> Option<usize> {
     if b.len() > a.len() {
         return None;

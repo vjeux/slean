@@ -12,7 +12,7 @@ and `Lehmer.lean` proves it (`gcdMag_lehmer`, with the half-gcds' rounds taken t
 |---|---|---|
 | `gcdByLimb`, `restByLimb` (`Exact.lean`) | `engines/slean-base/src/mag/gcd.rs` `gcd_by_limb` | `dd13751b` |
 | `gcdWide2` | `engines/slean-base/src/mag/gcd.rs` `gcd_wide` | `7a81056f` |
-| `gcdWide2`, else `gcdMag` | `engines/slean-base/src/number.rs` `Natural::gcd` | `7d09d7cb` |
+| `gcdWide2`, else `gcdMag` | `engines/slean-base/src/number.rs` `Natural::gcd` | `3d23bc8f` |
 | `gcdMag` | `engines/slean-base/src/mag/gcd.rs` `gcd_mag` | `f595b44f` |
 | `twos` | `engines/slean-base/src/mag.rs` `twos` | `9d198636` |
 | `gcdOdd` | `engines/slean-base/src/mag/gcd.rs` `gcd_odd` | `19181f7b` |

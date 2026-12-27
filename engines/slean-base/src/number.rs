@@ -24,6 +24,9 @@ enum Form {
 
 use Form::{Long, Word};
 
+/// Up to this many limbs, a result is worked out on the stack ([`Natural::written`]).
+const FEW: usize = 8;
+
 impl Natural {
     pub const ZERO: Natural = Natural(Word(0));
     pub const ONE: Natural = Natural(Word(1));
@@ -48,13 +51,13 @@ impl Natural {
     /// it takes, the last one not 0.
     #[inline(always)]
     fn written(n: usize, write: impl FnOnce(&mut [u64]) -> usize) -> Natural {
-        if n <= 2 {
-            // (mostly a word: no room to take and give back)
-            let mut few = [0; 2];
+        if n <= FEW {
+            // (often a word, or shorter than its room: none to take, to clear and to give back)
+            let mut few = [0; FEW];
             return match write(&mut few[..n]) {
                 0 => Self::ZERO,
                 1 => Natural(Word(few[0])),
-                _ => Natural(Long(few.to_vec())),
+                k => Natural(Long(few[..k].to_vec())),
             };
         }
         let mut limbs = vec![0; n];
@@ -69,6 +72,15 @@ impl Natural {
                 }
                 Natural(Long(limbs))
             }
+        }
+    }
+
+    /// The number `n`.
+    #[inline(always)]
+    fn of_wide(n: u128) -> Natural {
+        match u64::try_from(n) {
+            Ok(n) => Natural(Word(n)),
+            Err(_) => Natural(Long(vec![n as u64, (n >> 64) as u64])),
         }
     }
 
@@ -157,14 +169,29 @@ impl Natural {
         match (&self.0, &b.0) {
             (_, Word(0)) => (Self::ZERO, self.clone()),
             (Word(a), Word(b)) => (Natural(Word(a / b)), Natural(Word(a % b))),
-            _ => match mag::log2_exact(b.limbs()) {
-                // (by a power of two: a shift, and the bits below it)
-                Some(k) => (self >> k, self.below(k)),
-                None => {
-                    let (q, r) = mag::divrem_mag(self.limbs(), b.limbs());
-                    (Self::from_limbs(q), Self::from_limbs(r))
+            _ if *self < *b => (Self::ZERO, self.clone()),
+            _ => mag::apart(|| {
+                let (x, y) = (self.limbs(), b.limbs());
+                if let (Some(x), Some(y)) = (mag::wide_mag(x), mag::wide_mag(y)) {
+                    return (Self::of_wide(x / y), Self::of_wide(x % y));
                 }
-            },
+                match mag::log2_exact(y) {
+                    // (by a power of two: a shift, and the bits below it)
+                    Some(k) => (self >> k, self.below(k)),
+                    None => {
+                        let (mut rest, mut n) = (Self::ZERO, 0);
+                        let quotient = Self::written(mag::div_room(x, y), |q| {
+                            rest = Self::written(y.len(), |r| {
+                                let (k, m) = mag::divrem_mag_into(x, y, q, r);
+                                n = k;
+                                m
+                            });
+                            n
+                        });
+                        (quotient, rest)
+                    }
+                }
+            }),
         }
     }
 
@@ -177,10 +204,7 @@ impl Natural {
     /// `Nat.gcd`
     pub fn gcd(&self, b: &Natural) -> Natural {
         match mag::gcd_wide(self.limbs(), b.limbs()) {
-            Some(g) => Self::written(2, |o| {
-                (o[0], o[1]) = (g as u64, (g >> 64) as u64);
-                2 - usize::from(o[1] == 0) - usize::from(g == 0)
-            }),
+            Some(g) => Self::of_wide(g),
             None => Self::from_limbs(mag::gcd_mag(self.limbs(), b.limbs())),
         }
     }
@@ -207,30 +231,34 @@ impl Natural {
         Self::from_limbs(mag::pow_mod_mag(self.limbs(), e.limbs(), m.limbs()))
     }
 
-    fn plus(&self, b: &Natural) -> Natural {
-        if let (Word(a), Word(b)) = (&self.0, &b.0)
-            && let Some(n) = a.checked_add(*b)
-        {
-            return Natural(Word(n));
+    /// `self + b`, written where it's wanted ([`Natural::plus`] is this, out of line but for words).
+    #[inline(always)]
+    fn sum(&self, b: &Natural) -> Natural {
+        if let (Word(a), Word(b)) = (&self.0, &b.0) {
+            return match a.overflowing_add(*b) {
+                (n, false) => Natural(Word(n)),
+                (n, true) => Natural(Long(vec![n, 1])),
+            };
         }
         let (a, b) = (self.limbs(), b.limbs());
         Self::written(a.len().max(b.len()) + 1, |o| mag::add_mag_into(a, b, o))
     }
 
-    fn minus(&self, b: &Natural) -> Natural {
-        match (&self.0, &b.0) {
-            (Word(a), Word(b)) => Natural(Word(a.saturating_sub(*b))),
-            _ => Self::written(self.limbs().len(), |o| {
-                mag::try_sub_mag_into(self.limbs(), b.limbs(), o).unwrap_or(0)
-            }),
+    /// `self - b` for a `b` that isn't larger, written where it's wanted.
+    #[inline(always)]
+    fn difference(&self, b: &Natural) -> Natural {
+        let (a, b) = (self.limbs(), b.limbs());
+        match (mag::wide_mag(a), mag::wide_mag(b)) {
+            (Some(a), Some(b)) => Self::of_wide(a - b),
+            _ => Self::written(a.len(), |o| mag::sub_mag_into(a, b, o)),
         }
     }
 
-    fn times(&self, b: &Natural) -> Natural {
-        if let (Word(a), Word(b)) = (&self.0, &b.0)
-            && let Some(n) = a.checked_mul(*b)
-        {
-            return Natural(Word(n));
+    /// `self * b`, written where it's wanted ([`Natural::times`] is this, out of line but for words).
+    #[inline(always)]
+    fn product(&self, b: &Natural) -> Natural {
+        if let (Word(a), Word(b)) = (&self.0, &b.0) {
+            return Self::of_wide(u128::from(*a) * u128::from(*b));
         }
         // (by a power of two: a shift)
         match (mag::log2_exact(b.limbs()), mag::log2_exact(self.limbs())) {
@@ -243,54 +271,97 @@ impl Natural {
         }
     }
 
+    #[inline]
+    fn plus(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Word(_), Word(_)) => self.sum(b),
+            _ => mag::apart(|| self.sum(b)),
+        }
+    }
+
+    #[inline]
+    fn minus(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Word(a), Word(b)) => Natural(Word(a.saturating_sub(*b))),
+            // (mostly the lengths or the highest limbs say so)
+            _ if *self <= *b => Self::ZERO,
+            _ => mag::apart(|| self.difference(b)),
+        }
+    }
+
+    #[inline]
+    fn times(&self, b: &Natural) -> Natural {
+        match (&self.0, &b.0) {
+            (Word(_), Word(_)) => self.product(b),
+            _ => mag::apart(|| self.product(b)),
+        }
+    }
+
+    #[inline]
     fn quotient(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (_, Word(0)) => Self::ZERO,
             (Word(a), Word(b)) => Natural(Word(a / b)),
-            _ => {
+            _ => mag::apart(|| {
                 let (a, b) = (self.limbs(), b.limbs());
-                Self::written(mag::div_room(a, b), |o| mag::div_mag_into(a, b, o))
-            }
+                match (mag::wide_mag(a), mag::wide_mag(b)) {
+                    (Some(a), Some(b)) => Self::of_wide(a / b),
+                    _ => Self::written(mag::div_room(a, b), |o| mag::div_mag_into(a, b, o)),
+                }
+            }),
         }
     }
 
+    #[inline]
     fn rest(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (_, Word(0)) => self.clone(),
             (Word(a), Word(b)) => Natural(Word(a % b)),
-            _ => {
-                let (a, b) = (self.limbs(), b.limbs());
-                Self::written(a.len().min(b.len()), |o| mag::rem_mag_into(a, b, o))
-            }
+            // (by a power of two: the lowest limb's bits below it)
+            (Long(a), Word(d)) if d.is_power_of_two() => Natural(Word(a[0] & (d - 1))),
+            (Long(a), Word(d)) => Natural(Word(match mag::wide_mag(a) {
+                Some(a) => (a % u128::from(*d)) as u64,
+                None => mag::rem_limb(a, *d),
+            })),
+            _ => mag::apart(|| {
+                let (x, y) = (self.limbs(), b.limbs());
+                match (mag::wide_mag(x), mag::wide_mag(y)) {
+                    (Some(x), Some(y)) => Self::of_wide(x % y),
+                    _ => Self::written(x.len().min(y.len()), |o| mag::rem_mag_into(x, y, o)),
+                }
+            }),
         }
     }
 
+    #[inline]
     fn and(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (Word(_), _) | (_, Word(_)) => Natural(Word(self.low_u64() & b.low_u64())),
             (Long(a), Long(b)) => {
-                Self::written(a.len().min(b.len()), |o| mag::and_mag_into(a, b, o))
+                mag::apart(|| Self::written(a.len().min(b.len()), |o| mag::and_mag_into(a, b, o)))
             }
         }
     }
 
+    #[inline]
     fn or(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (Word(a), Word(b)) => Natural(Word(a | b)),
-            _ => {
+            _ => mag::apart(|| {
                 let (a, b) = (self.limbs(), b.limbs());
                 Self::written(a.len().max(b.len()), |o| mag::or_mag_into(a, b, o))
-            }
+            }),
         }
     }
 
+    #[inline]
     fn xor(&self, b: &Natural) -> Natural {
         match (&self.0, &b.0) {
             (Word(a), Word(b)) => Natural(Word(a ^ b)),
-            _ => {
+            _ => mag::apart(|| {
                 let (a, b) = (self.limbs(), b.limbs());
                 Self::written(a.len().max(b.len()), |o| mag::xor_mag_into(a, b, o))
-            }
+            }),
         }
     }
 }
@@ -397,8 +468,10 @@ impl Shl<usize> for &Natural {
     fn shl(self, k: usize) -> Natural {
         match self.0 {
             Word(n) if k < 64 && n >> (63 - k) <= 1 => Natural(Word(n << k)),
-            _ => Natural::written(mag::shl_room(self.limbs(), k), |o| {
-                mag::shl_mag_into(self.limbs(), k, o)
+            _ => mag::apart(|| {
+                Natural::written(mag::shl_room(self.limbs(), k), |o| {
+                    mag::shl_mag_into(self.limbs(), k, o)
+                })
             }),
         }
     }
@@ -414,8 +487,10 @@ impl Shr<usize> for &Natural {
             let two = u128::from(limb(k / 64 + 1)) << 64 | u128::from(limb(k / 64));
             return Natural(Word((two >> (k % 64)) as u64));
         }
-        Natural::written(self.limbs().len() - k / 64, |o| {
-            mag::shr_mag_into(self.limbs(), k, o)
+        mag::apart(|| {
+            Natural::written(self.limbs().len() - k / 64, |o| {
+                mag::shr_mag_into(self.limbs(), k, o)
+            })
         })
     }
 }
@@ -605,26 +680,34 @@ impl Integer {
         (q - sign, r + Self::from(b.magnitude.clone()))
     }
 
-    fn plus(&self, b: &Integer) -> Integer {
-        if self.below_zero == b.below_zero {
-            Self::new(self.below_zero, &self.magnitude + &b.magnitude)
-        } else if self.magnitude < b.magnitude {
-            Self::new(b.below_zero, &b.magnitude - &self.magnitude)
-        } else {
-            Self::new(self.below_zero, &self.magnitude - &b.magnitude)
+    /// `self + b`, or `self - b` where `minus` says so, by the magnitudes: their sum where the signs are the same, else the difference with the sign of the
+    /// larger one. (Each is written into the result itself: one that's moved right after it was written has to wait for that.)
+    #[inline(never)]
+    fn sum(&self, b: &Integer, minus: bool) -> Integer {
+        let (x, y) = (&self.magnitude, &b.magnitude);
+        let sign = b.below_zero != minus;
+        if self.below_zero == sign {
+            return Self::new(sign, x.sum(y));
+        }
+        match x.cmp(y) {
+            Ordering::Less => Self::new(sign, y.difference(x)),
+            _ => Self::new(self.below_zero, x.difference(y)),
         }
     }
 
-    fn minus(&self, b: &Integer) -> Integer {
-        // `-(-self + b)`
-        let less = Self::new(!self.below_zero, self.magnitude.clone()).plus(b);
-        -less
+    fn plus(&self, b: &Integer) -> Integer {
+        self.sum(b, false)
     }
 
+    fn minus(&self, b: &Integer) -> Integer {
+        self.sum(b, true)
+    }
+
+    #[inline(never)]
     fn times(&self, b: &Integer) -> Integer {
         Self::new(
             self.below_zero != b.below_zero,
-            &self.magnitude * &b.magnitude,
+            self.magnitude.product(&b.magnitude),
         )
     }
 }

@@ -1,6 +1,7 @@
 //! The environment: constants by name, with the order in which they were declared.
 
 use slean_base::hash::table::FxHashMap;
+use slean_base::sync::OnceLock;
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -46,6 +47,8 @@ pub struct Env<'d> {
     /// The entry of each name below `dense.len()` (`u32::MAX`: none), indexed by name id:
     /// a store's name ids are dense, so most lookups need no hashing.
     dense: Vec<u32>,
+    /// What [`Env::own`] found.
+    own: OnceLock<Vec<NameId>>,
 }
 
 /// The largest name id the dense index covers (larger and local ids use the map).
@@ -121,11 +124,18 @@ impl<'d> Env<'d> {
         self.slot_of(n).map(|i| self.entry(i))
     }
 
+    /// Those of `names` that are a Lean release's own here, with all that they're made of ([`crate::own`]): found once, for whoever asks. The
+    /// constants' names and terms are `st`'s.
+    pub(crate) fn own(&self, st: &Frozen, names: &[NameId]) -> &[NameId] {
+        (self.own).get_or_init(|| crate::own::own_of(st, self, names))
+    }
+
     /// Records slot `s` for name `n`; false if the name is taken.
     fn push(&mut self, n: NameId, s: Slot) -> bool {
         if self.slot_of(n).is_some() {
             return false;
         }
+        self.own = OnceLock::new();
         let i = place(self.entries.len());
         if Self::is_dense(n) {
             if self.dense.len() <= n.0 as usize {

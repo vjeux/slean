@@ -3,6 +3,8 @@ import BigNumbers.Sums
 import BigNumbers.Shifts
 import BigNumbers.Signs
 import BigNumbers.Products
+import BigNumbers.Karatsuba
+import BigNumbers.OneLength
 import BigNumbers.ByOne
 import BigNumbers.ByTwo
 import BigNumbers.Division
@@ -31,7 +33,8 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 * `Sums`: sums and differences.
 * `Shifts`: shifts, a single bit, `&&&`, `|||`, `^^^`, and the order.
 * `Signs`: the runtime's natural numbers and integers.
-* `Products`: products by hand.
+* `Products`: products by hand, and squares.
+* `Karatsuba`: Karatsuba's product, a longer number by pieces, and which way a product takes.
 * `ByOne`: quotients and remainders by one limb.
 * `ByTwo`: by two limbs, and which way is taken.
 * `Division`, `LongDivision`, `Quotients`: by more limbs, one after the other, by halves, and from the highest limbs alone.
@@ -62,6 +65,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.xorMag_right
 #print axioms BigNumbers.cmpMag_right
 #print axioms BigNumbers.natSub_right
+#print axioms BigNumbers.natSub_below
 #print axioms BigNumbers.intSum_right
 #print axioms BigNumbers.intNeg_right
 #print axioms BigNumbers.intMul_right
@@ -114,6 +118,7 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.pow_room_right
 #print axioms BigNumbers.log2Exact_right
 #print axioms BigNumbers.shr_div
+#print axioms BigNumbers.low_limb_mod
 #print axioms BigNumbers.shl_mul
 #print axioms BigNumbers.rootStep_right
 #print axioms BigNumbers.root_right
@@ -161,3 +166,13 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.lehmerStep_right
 #print axioms BigNumbers.gcdBy_right
 #print axioms BigNumbers.gcdMag_lehmer
+#print axioms BigNumbers.addMul_right
+#print axioms BigNumbers.sparse_right
+#print axioms BigNumbers.squareFours_right
+#print axioms BigNumbers.distance_right
+#print axioms BigNumbers.karatsuba_right
+#print axioms BigNumbers.byPieces_right
+#print axioms BigNumbers.multiply_right
+#print axioms BigNumbers.mulMag_multiply_right
+#print axioms BigNumbers.squareRows_right
+#print axioms BigNumbers.ofOneLength_right

@@ -173,6 +173,12 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
     found.clone()
 }
 
+/// Stock Lean's toolchain of another release, `4.30.0`, where elan has it.
+pub fn stock_that_elan_has(release: &str) -> Option<PathBuf> {
+    let dir = elans(&format!("leanprover/lean4:v{release}")).ok()?;
+    (dir.is_dir() && is_stock_of(&dir, release).is_ok()).then_some(dir)
+}
+
 /// What ties the proof in `proofs/<name>` to the code that it's about (spec 006 FR19): stock Lean builds it from its sources, and its
 /// program `tie` does again what the code did, which `trace` tells. Gives the axioms that each of its theorems rests on, a line each, as
 /// Lean prints them, and what `tie` says, which has to end well.
