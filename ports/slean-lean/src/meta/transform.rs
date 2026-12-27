@@ -198,6 +198,8 @@ struct MetaT<'a, 'f> {
     post: &'a mut MetaFn<'f>,
     flags: Flags,
     cache: Cache,
+    /// How many binders were opened, each with one of the generator's names.
+    opened: u64,
 }
 
 impl MetaT<'_, '_> {
@@ -264,6 +266,7 @@ impl MetaT<'_, '_> {
                     &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
                 )?;
                 let body = body.clone();
+                self.opened += 1;
                 m.with_local_decl(binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
                     self.visit_lambda(m, fvars, &body)
@@ -306,6 +309,7 @@ impl MetaT<'_, '_> {
                     &slean_leanobj::instantiate::instantiate_rev(binder_type, &xs),
                 )?;
                 let body = body.clone();
+                self.opened += 1;
                 m.with_local_decl(binder_name.clone(), binder_info, d, |m, x| {
                     fvars.push(x);
                     self.visit_forall(m, fvars, &body)
@@ -341,6 +345,7 @@ impl MetaT<'_, '_> {
                 let t = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(r#type, &xs))?;
                 let v = self.visit(m, &slean_leanobj::instantiate::instantiate_rev(value, &xs))?;
                 let body = body.clone();
+                self.opened += 1;
                 m.with_let_decl(decl_name.clone(), t, v, nondep, 0, |m, x| {
                     fvars.push(x);
                     self.visit_let(m, fvars, &body)
@@ -413,14 +418,28 @@ pub fn transform_with_cache(
     post: &mut MetaFn<'_>,
     flags: Flags,
 ) -> MetaResult<(Expr, Cache)> {
+    let (r, t) = transformed(m, input, cache, pre, post, flags)?;
+    Ok((r, t.cache))
+}
+
+/// The walk, and what it was done with.
+fn transformed<'a, 'f>(
+    m: &mut MetaM<'_>,
+    input: &Expr,
+    cache: Cache,
+    pre: &'a mut MetaFn<'f>,
+    post: &'a mut MetaFn<'f>,
+    flags: Flags,
+) -> MetaResult<(Expr, MetaT<'a, 'f>)> {
     let mut t = MetaT {
         pre,
         post,
         flags,
         cache,
+        opened: 0,
     };
     let r = t.visit(m, input)?;
-    Ok((r, t.cache))
+    Ok((r, t))
 }
 
 /// `Meta.transform input pre post usedLetOnly skipConstInApp`.
@@ -438,6 +457,19 @@ pub fn transform(
         skip_instances: false,
     };
     Ok(transform_with_cache(m, input, Cache::default(), pre, post, flags)?.0)
+}
+
+/// [`transform`] without a flag; `opened` counts the binders that it opens, for each of which it takes one of the generator's names.
+pub fn transform_counted(
+    m: &mut MetaM<'_>,
+    input: &Expr,
+    pre: &mut MetaFn<'_>,
+    post: &mut MetaFn<'_>,
+    opened: &mut u64,
+) -> MetaResult<Expr> {
+    let (r, t) = transformed(m, input, Cache::default(), pre, post, Flags::default())?;
+    *opened += t.opened;
+    Ok(r)
 }
 
 /// `fun _ => return .continue`.

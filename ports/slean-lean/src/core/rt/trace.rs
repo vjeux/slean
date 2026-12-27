@@ -93,6 +93,12 @@ fn modify_traces(
     });
 }
 
+/// How many traces there are.
+pub fn num_traces(c: &CoreM<'_>) -> lean_obj::Nat {
+    use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
+    c.with_state(|s| s.trace_state().traces().size().clone())
+}
+
 fn traces(c: &CoreM<'_>) -> PersistentArray<TraceElem> {
     c.with_state(|s| s.trace_state().traces().clone())
 }

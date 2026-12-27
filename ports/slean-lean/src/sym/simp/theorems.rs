@@ -492,7 +492,7 @@ pub fn get_simp_theorem_names_parts(
         );
         return crate::meta::imports::throw_error_meta(m, msg);
     }
-    if crate::sym::alpha_share_common_safe::is_unfold_reducible_candidate(
+    if crate::sym::alpha_share_common_safe::is_unfold_reducible_candidate_ref(
         &m.inner().env(),
         &decl_name,
     ) {
