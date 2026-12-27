@@ -207,7 +207,11 @@ functions and hold them to the code (`cargo xtask proof-check`, spec 003 FR35). 
 #print axioms BigNumbers.schoolFrom_right
 #print axioms BigNumbers.squareHand_right
 #print axioms BigNumbers.mulMag_right
-#print axioms BigNumbers.linComb_right
+#print axioms BigNumbers.signedStep_right
+#print axioms BigNumbers.signedLoop_right
+#print axioms BigNumbers.bothLoop_eq
+#print axioms BigNumbers.applyInto_right
+#print axioms BigNumbers.start_det
 #print axioms BigNumbers.lehmerStep_right
 #print axioms BigNumbers.gcdBy_right
 #print axioms BigNumbers.gcdMag_lehmer

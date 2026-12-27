@@ -195,7 +195,9 @@ impl Natural {
         }
     }
 
-    /// `self % 2^k`: the bits below the bit `k`, which are as many limbs as `k` needs, however long `self` is.
+    /// `self % 2^k`: the bits below the bit `k`, which are as many limbs as `k` needs, however long `self` is. (`#[inline]`: its one caller has it in
+    /// its own codegen unit.)
+    #[inline]
     fn below(&self, k: usize) -> Natural {
         let a = self.limbs();
         Self::written(a.len().min(k / 64 + 1), |o| mag::low_mag_into(a, k, o))
@@ -205,7 +207,9 @@ impl Natural {
     pub fn gcd(&self, b: &Natural) -> Natural {
         match mag::gcd_wide(self.limbs(), b.limbs()) {
             Some(g) => Self::of_wide(g),
-            None => Self::from_limbs(mag::gcd_mag(self.limbs(), b.limbs())),
+            None => Self::written(mag::gcd_room(self.limbs(), b.limbs()), |o| {
+                mag::gcd_mag_into(self.limbs(), b.limbs(), o)
+            }),
         }
     }
 
@@ -421,34 +425,44 @@ impl fmt::Debug for Natural {
     }
 }
 
-/// An operator by a function of two references, for owned operands too.
+/// An operator by a function of two references, for owned operands too; `#[inline]` where `inline` stands before the type.
 macro_rules! operators {
-    ($type:ty: $($trait:ident $method:ident $function:ident,)*) => {$(
+    (inline $type:ty: $($trait:ident $method:ident $function:ident,)*) => {
+        $(operators! { @ $type, $trait, $method, $function, #[inline] })*
+    };
+    ($type:ty: $($trait:ident $method:ident $function:ident,)*) => {
+        $(operators! { @ $type, $trait, $method, $function, })*
+    };
+    (@ $type:ty, $trait:ident, $method:ident, $function:ident, $(#[$attr:meta])*) => {
         impl $trait<&$type> for &$type {
             type Output = $type;
+            $(#[$attr])*
             fn $method(self, b: &$type) -> $type {
                 self.$function(b)
             }
         }
         impl $trait<$type> for &$type {
             type Output = $type;
+            $(#[$attr])*
             fn $method(self, b: $type) -> $type {
                 self.$function(&b)
             }
         }
         impl $trait<&$type> for $type {
             type Output = $type;
+            $(#[$attr])*
             fn $method(self, b: &$type) -> $type {
                 self.$function(b)
             }
         }
         impl $trait<$type> for $type {
             type Output = $type;
+            $(#[$attr])*
             fn $method(self, b: $type) -> $type {
                 self.$function(&b)
             }
         }
-    )*};
+    };
 }
 
 operators! { Natural:
@@ -738,7 +752,8 @@ impl Neg for Integer {
     }
 }
 
-operators! { Integer:
+// (`#[inline]`: an `Integer`'s operator only passes its operands on, and where its caller lies in another codegen unit, that would be a call of its own)
+operators! { inline Integer:
     Add add plus,
     Sub sub minus,
     Mul mul times,

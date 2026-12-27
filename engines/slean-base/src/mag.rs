@@ -28,7 +28,7 @@ pub use div::{
     div_mag_into, div_room, divrem_mag, divrem_mag_into, exact_mag_into, in_room, rem_limb,
     rem_mag_into,
 };
-pub use gcd::{gcd_limb, gcd_mag, gcd_wide};
+pub use gcd::{gcd_limb, gcd_mag_into, gcd_room, gcd_wide};
 pub use pow_mod::pow_mod_mag;
 pub use sqrt::{sqrt_mag, sqrt_mag_into};
 
