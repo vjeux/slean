@@ -5188,6 +5188,14 @@ fn flush_trace(m: &mut MetaM<'_>, eff: &mut NativeEffects) -> crate::meta::impor
     trace.into_trace(m)
 }
 
+/// The warnings of `checkExponent` and `checkShiftLeft` about the numbers that the engine refused: a declaration has one of each kind (`logMessageKind`).
+fn warn_of_refused(
+    m: &mut MetaM<'_>,
+    refused: Vec<Refused>,
+) -> crate::meta::imports::MetaResult<()> {
+    refused.iter().try_for_each(|n| n.warn(m))
+}
+
 /// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
 /// Lean recorded before an exception (traces, diagnostics) stays in its state (spec 023 FR102,
 /// FR105).
@@ -5199,9 +5207,7 @@ fn flush_native_effects(
         return Ok(());
     };
     let mut eff = *eff;
-    for n in std::mem::take(&mut eff.refused) {
-        n.warn(m)?;
-    }
+    warn_of_refused(m, std::mem::take(&mut eff.refused))?;
     flush_trace(m, &mut eff)?;
     crate::meta::basic_state::record_counts(m, eff.diag_counts);
     for n in eff.diag_instances {

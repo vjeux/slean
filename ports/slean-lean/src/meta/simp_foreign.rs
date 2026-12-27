@@ -218,10 +218,12 @@ fn in_lean<T>(
     let numbers = super::Numbers::of(&chk.ctx.arena);
     let mut tiers = chk.ctx.meta_tiers.as_mut();
     let mut lean = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut());
+    let refused = std::mem::take(&mut *chk.ctx.refused.borrow_mut());
     let filed = re.run(&re.meta_ctx, &re.simp_ctx, depth, |sm| {
         use crate::simp::runtime::SimpOps as _;
         let m = sm.meta_m();
         super::advance(m, numbers);
+        super::warn_of_refused(m, refused)?;
         if let Some(t) = &mut tiers {
             t.file(m);
         }
