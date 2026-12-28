@@ -8,12 +8,20 @@ use std::path::Path;
 
 pub const USAGE: &str = "  same-but-release OTHER [COMMIT]
       Whether COMMIT (default: HEAD) differs from the commit OTHER, of the Lean release whose answers it has (`ANSWERS_AS`), in the values that
-      name a release and in nothing else (spec 036 FR15): says each value that differs, or everything else that does.
+      name a release and in nothing else (spec 036 FR15): says each value that differs, or everything else that does. (What's written
+      down of each version by itself, `merged-away.tsv` and `answered-by-hand.txt`, may be another.)
 ";
 
 /// The two files that a release's values are in.
 pub(crate) const VALUES: &str = "engines/slean-base/src/lean_release.rs";
 pub(crate) const HEADER: &str = "engines/slean-rt/include/lean/version.h";
+
+/// What is written down of each version by itself, and no check's answer goes by: what its last merge left away, and the random programs whose
+/// two answers somebody compared by hand, a line for each version's own number.
+const SAID_OF_EACH: [&str; 2] = [
+    "specs/036-multi-version-compat/merged-away.tsv",
+    "xtask/data/answered-by-hand.txt",
+];
 
 /// The constants of [`VALUES`] that may be others: which release it is, whose answers it has, and the library that it bundles beside. (Not the
 /// two other numbers of its version, nor CaDiCaL's, which slean itself is.)
@@ -79,7 +87,7 @@ pub(crate) fn values(root: &Path, other: &str, commit: &str) -> Result<Vec<Strin
     }
     let mut wrong: Vec<String> = git(root, &["diff", "--name-only", other, commit])?
         .lines()
-        .filter(|f| ![VALUES, HEADER].contains(f))
+        .filter(|f| ![VALUES, HEADER].contains(f) && !SAID_OF_EACH.contains(f))
         .map(str::to_string)
         .collect();
     let (theirs, ours) = (items(&before)?, items(&after)?);
@@ -187,7 +195,7 @@ mod tests {
 
     /// spec 036 FR15: a commit whose release has the answers of the one before is that one's but for its values; one with another file changed, a
     /// value that says more than which release it is, another item, the header of another version, or answers of its own isn't. Comments may
-    /// be others.
+    /// be others, and what's written down of each version by itself.
     #[test]
     fn a_patch_release_differs_in_its_values_alone() {
         let r = Repo::new("same-but-release");
@@ -217,6 +225,10 @@ mod tests {
         assert!(said[1].ends_with(": 1, not 0"), "{said:?}");
         let why = |commit: &str| values(&w, &before, commit).unwrap_err();
 
+        for its_own in SAID_OF_EACH {
+            r.commit(its_own, "its own\n", "a line of this version's own");
+        }
+        assert_eq!(values(&w, &before, &head()).unwrap(), said);
         r.commit("a.rs", "b\n", "another program");
         assert!(why(&head()).ends_with("release: a.rs"), "{}", why(&head()));
         let solver = after(&text("4.1.1", own, "4"), "4.1.1");
