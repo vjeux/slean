@@ -169,8 +169,8 @@ fn signals_arrive_cancel_and_stop() {
 }
 
 /// spec 003 FR19: the event loop's and DNS entries over the frame: the loop takes its options and
-/// answers whether it has work; `localhost` resolves to a loopback address, and a name that is not
-/// ASCII, or empty, is an `IO` error at once.
+/// answers whether it has work; an address written as a name is found (by the system's own lookup, which asks no file and no network for it),
+/// and a name that is not ASCII, or empty, is an `IO` error at once.
 #[test]
 fn the_loop_answers_and_names_resolve() {
     use slean_rt_core::uv::dns::*;
@@ -186,7 +186,7 @@ fn the_loop_answers_and_names_resolve() {
         assert_eq!(lean_uv_event_loop_configure(opts), lean_box(0));
         // v4.34.1 counts the loop's own wake-up handle as work
         assert_eq!(lean_uv_event_loop_alive(), 1);
-        let (host, none) = (s("localhost"), s(""));
+        let (host, none) = (s("127.0.0.1"), s(""));
         let p = value(lean_uv_dns_get_info(host, none, 1));
         let got = promised(p);
         // `Except.ok` (constructor 1) of a non-empty array of addresses
