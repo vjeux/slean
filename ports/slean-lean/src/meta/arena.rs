@@ -1013,15 +1013,14 @@ fn report(s: &Stats) {
             .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))
             .collect();
         slean_base::eprintln!(
-            "{}-shadow setup (this thread, all classes) ms: begin {:.1}, inputs {:.1}, collect {:.1}, hints {:.1}, contexts {:.1}, lend+rest {:.1}, start {:.1}",
+            "{}-shadow setup (this thread, all classes) ms: begin {:.1}, inputs {:.1}, collect {:.1}, contexts {:.1}, lend+rest {:.1}, start {:.1}",
             s.class,
             t[0] as f64 / 1e6,
             t[1] as f64 / 1e6,
             t[2] as f64 / 1e6,
             t[3] as f64 / 1e6,
             t[4] as f64 / 1e6,
-            t[5] as f64 / 1e6,
-            t[6] as f64 / 1e6
+            t[5] as f64 / 1e6
         );
     }
 }
@@ -1101,12 +1100,10 @@ pub(super) struct MetaCtx<'a> {
     /// How often it was asked whether a constant unfolds
     /// ([`slean_meta_arena::ctx::UnkeyedReads::unfolds`]).
     unfolds_asked: Cell<u64>,
+    /// How often the local instances were asked for ([`slean_meta_arena::ctx::UnkeyedReads::instances`]).
+    instances_asked: Cell<u64>,
     /// The terms that the question was charged for, or for an answer from before that made some.
     terms_counted: Cell<u64>,
-    /// The head constants unification hints start with, and whether one starts otherwise;
-    /// Meta's `unificationHints` setting.
-    /// The unification hints' tree.
-    hints: Option<lean_types::lean::meta::discr_tree::types::DiscrTree<Name>>,
     /// The local context smart unfolding bodies are decoded under (they are closed).
     lctx: lean_types::lean::local_context::LocalContext,
     /// What the session looked up, the thread's ([`Shared`]): the question's once it's in its session
@@ -1717,10 +1714,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         t: ExprId,
     ) -> slean_meta_arena::R<Vec<NameId>> {
-        let Some(d) = chk.ctx.hints.clone() else {
-            return Ok(Vec::new());
-        };
-        let hints = lookup::matches(chk, &d, t)?;
+        let tree = chk.ctx.dec.hints_tree(&chk.ctx.env);
+        let hints = lookup::matches(chk, &tree, t)?;
         Ok((hints.iter().map(|n| chk.ctx.name_id(&mut chk.st, n))).collect())
     }
 
@@ -2696,7 +2691,7 @@ impl ReduceCtx for MetaCtx<'_> {
         k: impl FnOnce(&mut slean_meta_arena::Checker<'a, Self>) -> T,
     ) -> T {
         let beats = slean_leanobj::abi::heartbeats();
-        let reads = (chk.ctx.opts.reads.get(), chk.ctx.unfolds_asked.get());
+        let reads = chk.ctx.unkeyed_reads();
         let stop = chk.ctx.defeq_stop.get();
         let tiers = chk.ctx.meta_tiers.take();
         let limit = std::mem::take(&mut chk.ctx.max_heartbeats);
@@ -2706,8 +2701,9 @@ impl ReduceCtx for MetaCtx<'_> {
         chk.ctx.max_heartbeats = limit;
         chk.ctx.meta_tiers = tiers;
         chk.ctx.defeq_stop.set(stop);
-        chk.ctx.opts.reads.set(reads.0);
-        chk.ctx.unfolds_asked.set(reads.1);
+        chk.ctx.opts.reads.set(reads.options);
+        chk.ctx.unfolds_asked.set(reads.unfolds);
+        chk.ctx.instances_asked.set(reads.instances);
         slean_leanobj::abi::set_heartbeats(beats);
         r
     }
@@ -2739,6 +2735,7 @@ impl ReduceCtx for MetaCtx<'_> {
         slean_meta_arena::ctx::UnkeyedReads {
             options: self.opts.reads.get(),
             unfolds: self.unfolds_asked.get(),
+            instances: self.instances_asked.get(),
         }
     }
 
@@ -2749,6 +2746,9 @@ impl ReduceCtx for MetaCtx<'_> {
         }
         if reads & U::UNFOLD != 0 {
             self.unfolds_asked.set(self.unfolds_asked.get() + 1);
+        }
+        if reads & U::INSTANCES != 0 {
+            self.instances_asked.set(self.instances_asked.get() + 1);
         }
     }
 
@@ -6000,8 +6000,8 @@ fn new_meta_ctx<'a>(
         acfg,
         opts: CountedOptions::new(opts),
         unfolds_asked: Cell::new(0),
+        instances_asked: Cell::new(0),
         terms_counted: Cell::new(0),
-        hints: None,
         lctx: m.lctx().clone(),
         macro_scopes: 0,
         options: m.inner().options().as_obj().clone(),
@@ -6059,9 +6059,6 @@ fn shadow_at(
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ngen: Option<(Name, Natural)>,
 ) -> Promotion {
-    use lean_types::lean::meta::basic::ContextApi as _;
-    // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     // A question is counted and reported only when asked (`defeq-native-stats`): a native run
     // writes nothing of its own on standard error.
     let quiet = !native_stats_on();
@@ -6081,14 +6078,6 @@ fn shadow_at(
     };
     let mctx = mctx.unwrap_or_else(|| m.mctx());
     meta_tiers::MetaTiers::drop_kept();
-    // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
-    // Closed, mvar-free `whnf` / `whnfCore` calls (no `MVar`, no `FVar`, no custom `canUnfold?`)
-    // skip `Box<SynthSeed>` + `LeanTiers` + `synth_options`.
-    let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
-        && !custom
-        && !input.has_expr_mvar()
-        && !input.has_level_mvar()
-        && !input.has_fvar();
     let mut left = None;
     let mut was_kept = false;
     let mut session_kept = false;
@@ -6139,13 +6128,11 @@ fn shadow_at(
                 });
             }
         }
-        if !mvar_free_whnf {
-            ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
-                opts: synth_shadow::synth_options(&m.inner().options()),
-                lean: None,
-                lazy_lean: Some(synth_shadow::LazyLeanTiers::of(m)),
-            }));
-        }
+        // (A closed term's reduction, too, can ask for an instance: a unification hint in it does.)
+        ctx.synth_seed = Some(synth_shadow::SynthSeed::new(
+            &m.inner().options(),
+            synth_shadow::LazyLeanTiers::of(m),
+        ));
         let fallback = ctx.constants();
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -6510,8 +6497,9 @@ fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &Sess
 
 /// `k` run where `realizeValue` runs its action, for a constant of realization context `rc`
 /// (`local`: this file's): with a fresh `Core.Context` and `Meta.Context` (at depth 0, Lean's default
-/// configuration and no custom `canUnfold?` predicate) on the context's environment and options. What the
-/// question decoded and found in its own is put aside; what `k` does is kept for the next one's.
+/// configuration, no local context and no custom `canUnfold?` predicate) and a fresh `Meta.State` (a type class search finds
+/// nothing of the question's in its cache) on the context's environment and options. What the question decoded and found
+/// in its own is put aside; what `k` does is kept for the next one's.
 fn in_realization<'c, T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'c>>,
     rc: &lean_types::lean::environment::RealizationContext,
@@ -6550,7 +6538,10 @@ fn in_realization<'c, T>(
             let kept = continue_session(chk, prev);
             let mut known = known.filter(|_| kept).unwrap_or_default();
             take_facts(chk, &mut known);
+            let nothing = slean_meta_arena::Lctx::default().without_insts();
+            let here = chk.ctx.arena.enter(&nothing);
             let r = chk.with_own_depth(crate::meta::realize::MAX_REC_DEPTH, k);
+            chk.ctx.arena.leave(here);
             let own = GlueSession::take(chk);
             let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
             own.tables.session_locals.borrow_mut().extend(loaded);
@@ -6565,9 +6556,9 @@ fn in_realization<'c, T>(
         options = rc.opts().as_obj().clone(),
         opts = CountedOptions::new(opts),
         unfolds_asked = Cell::new(0),
+        instances_asked = Cell::new(0),
         terms_counted = Cell::new(0),
         custom_can_unfold = None,
-        hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
         meta_tiers = None,
         traced = Default::default(),
         trace = Vec::new(),
@@ -6578,6 +6569,12 @@ fn in_realization<'c, T>(
         // (`with_own_depth` begins at 0 there.)
         rec_depth = Depth::default(),
         pending = Depth::default(),
+        synth = None,
+        synth_seed = Some(synth_shadow::SynthSeed::new(
+            rc.opts(),
+            synth_shadow::LazyLeanTiers::new()
+        )),
+        synth_memo = None,
         recorded_reads = Cell::new(0),
         env = env,
     };
@@ -6663,16 +6660,13 @@ fn enter_env(
     }
     if !matches!(entered, Entered::Same) {
         chk.clear_facts();
-        if chk.ctx.hints.is_some() {
-            chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
-        }
     }
 }
 
 /// Nanoseconds of the questions' setup by step (all threads): begin, decoding the inputs, collect,
-/// hints, local contexts and declarations, lending and the rest, the starting context.
-static SETUP_NS: [std::sync::atomic::AtomicU64; 7] =
-    [const { std::sync::atomic::AtomicU64::new(0) }; 7];
+/// local contexts and declarations, lending and the rest, the starting context.
+static SETUP_NS: [std::sync::atomic::AtomicU64; 6] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 6];
 
 /// The most bytes of a thread's arena ([`arena_left`]) that the next declaration starts on.
 const ARENA_KEPT: usize = 16 << 20;
@@ -6878,29 +6872,16 @@ fn shadow_question<'t>(
     let last = same_side(chk, shared, session.take());
     chk.ctx.session_kept = continue_session(chk, last);
     take_facts(chk, known);
-    let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
-        && chk.ctx.custom_can_unfold.is_none()
-        && !chk.st.expr(id).has_mvar()
-        && !chk.st.expr(id).has_fvar();
     // `Want::Rewrite` still decodes local-instance fvar ordinals (their declarations stay lazy).
     for li in local_insts {
         chk.ctx.dec.expr(&mut chk.st, li.as_obj());
     }
     lap(2, &mut t);
-    // The unification hints' heads, as the checker's names (skipped for mvar-free whnf).
-    if !mvar_free_whnf {
-        chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
-    }
-    lap(3, &mut t);
     // The question's local context: a new metavariable's at its position.
-    let base_lctx = if mvar_free_whnf {
-        Default::default()
-    } else {
-        chk.ctx.question_lctx(&mut chk.st)
-    };
+    let base_lctx = chk.ctx.question_lctx(&mut chk.st);
     // The metavariables that decoding registered already, declared as the others are when they're met.
     let (_, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
-    lap(4, &mut t);
+    lap(3, &mut t);
     chk.ctx.dec.sync_fvar_decls_len();
     // The context's depths, and the numbers of its next metavariables (`?m.<i>`, `?u.<i>` in a trace).
     let (depths, first) = {
@@ -6913,12 +6894,12 @@ fn shadow_question<'t>(
         prefix: chk.ctx.dec.ngen_prefix_id(&mut chk.st, prefix.as_obj()),
         idx,
     });
-    lap(5, &mut t);
+    lap(4, &mut t);
     chk.ctx
         .arena
         .reset_for_question(depths, first, base_lctx, ngen);
     chk.ctx.note_unread_assignments();
-    lap(6, &mut t);
+    lap(5, &mut t);
     if matches!(want, Want::Aux(_)) || class == Class::CheckedAssign {
         // (Any other question empties the caches before it asks one.)
         let had = chk.ctx.meta_tiers.as_ref().map(|t| t.def_eq_had);
@@ -7212,9 +7193,10 @@ struct Dec {
     /// Skip eager `fvar_closure` inside [`Dec::collect`] (`MetaCtx::foreign_local_decl` decodes
     /// demanded free variables lazily on demand).
     pub(super) lazy_fvars: bool,
-    /// Cached `unificationHintExtension` tree keyed by `env.base()` object pointer (`ptr_eq`).
+    /// The unification hints' tree of the environment with this `base`, for whose reads were recorded when it was looked up
+    /// ([`slean_record::reader`]).
     hints_cache: Option<(
-        Obj,
+        (Obj, u64),
         lean_types::lean::meta::discr_tree::types::DiscrTree<Name>,
     )>,
     /// 1-entry fast path for consecutive `lctx_list` lookups on the exact same `LocalContext`.
@@ -8090,20 +8072,21 @@ impl Dec {
         rc
     }
 
-    /// Returns `recorded_hints_tree(env)` cached by `env.base()` pointer identity.
+    /// `recorded_hints_tree(env)`, looked up once by each reader.
     pub(super) fn hints_tree(
         &mut self,
         env: &lean_types::lean::environment::LeanEnvironment,
     ) -> lean_types::lean::meta::discr_tree::types::DiscrTree<Name> {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
-        let base = env.base().as_obj();
-        if let Some((b, t)) = &self.hints_cache
+        let (base, reader) = (env.base().as_obj(), slean_record::reader());
+        if let Some(((b, r), t)) = &self.hints_cache
+            && *r == reader
             && b.ptr_eq(base)
         {
             return t.clone();
         }
         let t = crate::meta::unification_hint::recorded_hints_tree(env);
-        self.hints_cache = Some((base.clone(), t.clone()));
+        self.hints_cache = Some(((base.clone(), reader), t.clone()));
         t
     }
 

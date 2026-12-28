@@ -36,11 +36,15 @@ pub fn modify_cache(m: &mut MetaM<'_>, f: impl FnOnce(Cache) -> Cache) {
 
 /// `resetSynthInstanceCache`: `modifyCache fun c => {c with synthInstance := {}}`.
 pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) {
-    let empty = crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
+    modify_cache(m, |c| c.with_synth_instance(empty_synth_instance_cache()));
+}
+
+/// `{}` of the cache's `synthInstance` field.
+pub(super) fn empty_synth_instance_cache() -> crate::meta::synth_instance::cache::Cache {
+    crate::lean_globals::lean::meta::basic::INST_INHABITED_CACHE_DEFAULT
         .get()
         .synth_instance()
-        .clone();
-    modify_cache(m, |c| c.with_synth_instance(empty));
+        .clone()
 }
 
 /// `modifyDiag f`: only when diagnostics are enabled.

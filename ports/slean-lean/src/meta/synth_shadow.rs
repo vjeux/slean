@@ -550,6 +550,13 @@ impl LazyLeanTiers {
         }
     }
 
+    /// The same in a new `Meta.State`: nothing was searched for there.
+    pub(super) fn new() -> Self {
+        Self {
+            transient: crate::meta::basic_state::empty_synth_instance_cache(),
+        }
+    }
+
     pub(crate) fn materialize(self) -> Box<LeanTiers> {
         Box::new(LeanTiers {
             transient: self.transient,
@@ -570,6 +577,18 @@ pub(crate) struct SynthSeed {
 }
 
 impl SynthSeed {
+    /// For a question under the options `opts`, with Meta's cache as it finds it.
+    pub(super) fn new(
+        opts: &lean_types::lean::data::options::Options,
+        cache: LazyLeanTiers,
+    ) -> Box<SynthSeed> {
+        Box::new(SynthSeed {
+            opts: synth_options(opts),
+            lean: None,
+            lazy_lean: Some(cache),
+        })
+    }
+
     /// Meta's cache as code of Lean's that the question ran left it, whether or not a resolution
     /// has materialized it yet: a cache from before that code would answer where `setEnv` emptied Meta's.
     pub(super) fn take_up(&mut self, st: &lean_types::lean::meta::basic::State) {
