@@ -2166,7 +2166,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 47] = [
+const HOLD: [(&str, u64); 48] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2182,6 +2182,8 @@ const HOLD: [(&str, u64); 47] = [
     ("oracle meta-fuzz", 54),
     ("oracle ir-fuzz", 22),
     ("oracle goal-fuzz", 128),
+    // (twenty at once, each with what it may grow to)
+    ("oracle checker-fuzz", 64),
     ("oracle soundness-corpus", 20),
     ("--filter .scenario", 180),
     ("--filter (.slean,", 130),
