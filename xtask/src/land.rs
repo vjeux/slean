@@ -80,9 +80,8 @@ struct Ready {
 /// at a time, at the last step of a release: a name that nobody had spoken for, then 411 places without a reason, then two more names, an hour in all.)
 fn asked(dir: &Path, branch: &str, words: &str) -> Ready {
     let mut ready = Ready::default();
-    let main = there("main");
-    let main = (branch != "main").then_some(&main[..]);
-    match crate::commits::words(dir, &there(branch), "HEAD", words, main) {
+    let main = main_beside(branch);
+    match crate::commits::words(dir, &there(branch), "HEAD", words, main.as_deref()) {
         Ok(said) => {
             ready.wrong.extend(said.lacking);
             (ready.notes, ready.told) = (said.notes, said.told);
@@ -91,6 +90,11 @@ fn asked(dir: &Path, branch: &str, words: &str) -> Ready {
     }
     ready.wrong.extend(refused(dir, branch, &ready.told));
     ready
+}
+
+/// Where this clone has origin's `main`, for a Lean version's `branch`.
+fn main_beside(branch: &str) -> Option<String> {
+    (branch != "main").then(|| there("main"))
 }
 
 /// Where this clone has origin's `branch`.
@@ -180,7 +184,8 @@ fn refused(dir: &Path, branch: &str, told: &[String]) -> Vec<String> {
         ));
     }
     wrong.extend(crate::commits::refuse(dir, &old, &new).err());
-    match crate::commits::unread(dir, &old, &new, told) {
+    let main = main_beside(branch);
+    match crate::commits::unread(dir, &old, &new, told, main.as_deref()) {
         Ok(unread) => wrong.extend(unread),
         Err(e) => wrong.push(e),
     }
@@ -599,6 +604,34 @@ mod tests {
         git(&w, &["reset", "-q", "--hard", &base]);
         r.commit_as("f.txt", &here("newer"), "new\n\nRead by oracle.");
         assert_eq!(words(&word, Some(&mains)).lacking.len(), 1);
+    }
+
+    /// spec 004 FR79: what `main` has comes to a version's branch with a merge, and nobody is asked of it again, though its message names a reader whose
+    /// word isn't there, or says what a rule of today doesn't read; of the version's own commits each is asked.
+    #[test]
+    fn what_landed_on_main_is_not_asked_again_on_a_version() {
+        let r = Repo::new("mains-own");
+        let w = r.dir();
+        let version = "lean-4.0.0";
+        let of_recursion =
+            "a change\n\nRead by runtime.\nTest: a function by well-founded recursion.";
+        r.commit_as("c.txt", "c\n", of_recursion);
+        git(&w, &["push", "-q", "origin", "HEAD:main"]);
+        git(&w, &["fetch", "-q", "origin"]);
+        r.commit("d.txt", "d\n", "the version's own");
+        let own = git(&w, &["rev-parse", "HEAD"]);
+        let words = format!("{own}\toracle\tDec 28, a message\n");
+        let ready = |words: &str| super::asked(&w, version, words).wrong;
+        assert_eq!(ready(&words), Vec::<String>::new());
+        assert_eq!(ready("").len(), 1, "the version's own is asked");
+        assert_eq!(land(&w, version, &[]), Ok(own));
+        r.commit_as("e.txt", "e\n", of_recursion);
+        let wrong = ready(&words);
+        let by_nobody = |w: &String| w.contains("`by well-founded`: nobody of `READERS`");
+        assert!(
+            !wrong.is_empty() && wrong.iter().all(by_nobody),
+            "{wrong:?}"
+        );
     }
 
     /// spec 004 FR79: a version's branch holds `main`, so its head would be a fast-forward of `main`'s; it's another Lean's.

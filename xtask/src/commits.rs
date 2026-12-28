@@ -210,24 +210,16 @@ fn is_bug_fix_message(msg: &str) -> bool {
 
 /// spec 004 FR79: the commits `base..tip` that nobody has read by what their message says (`Read by <who>`), which `land`
 /// refuses; of documentation alone, and of a merge, it needn't say so. `told`: those of which a reader has told whoever lands, by the commit
-/// ([`Words::told`]).
+/// ([`Words::told`]). `main`: as for [`words`].
 pub(crate) fn unread(
     dir: &Path,
     base: &str,
     tip: &str,
     told: &[String],
+    main: Option<&str>,
 ) -> Result<Option<String>, String> {
-    let range = format!("{base}..{tip}");
-    let log = asked(
-        dir,
-        &[
-            "log",
-            "--no-merges",
-            "--format=%x1e%H%x1f%B%x1f",
-            "--name-only",
-            &range,
-        ],
-    )?;
+    let format = "--format=%x1e%H%x1f%B%x1f";
+    let log = new_ones(dir, base, tip, main, &[format, "--name-only"])?;
     let unread = log.split('\x1e').filter_map(|record| {
         let mut parts = record.splitn(3, '\x1f');
         let (commit, message, files) = (parts.next()?, parts.next()?, parts.next()?);
@@ -248,6 +240,26 @@ pub(crate) fn unread(
             unread.join(", ")
         )
     }))
+}
+
+/// `git log` with `args` of the commits that `land` asks about: those of `base..tip`, and on a Lean version's branch, where `main` is given, none that
+/// `main` has. Those were asked when they landed there, and no message of theirs can change any more, whatever a rule of today says of it.
+fn new_ones(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    main: Option<&str>,
+    args: &[&str],
+) -> Result<String, String> {
+    let range = [
+        Some(format!("{base}..{tip}")),
+        main.map(|m| format!("^{m}")),
+    ];
+    let range = range.iter().flatten().map(String::as_str);
+    let all = ["log", "--no-merges"]
+        .into_iter()
+        .chain(args.iter().copied());
+    asked(dir, &all.chain(range).collect::<Vec<_>>())
 }
 
 /// Who reads commits and approves differences: whoever else a message names is unknown, and the commit doesn't land until they stand here.
@@ -410,9 +422,9 @@ fn reader_at(words: &[String], i: usize) -> Option<&'static str> {
 /// same change ([`change`]): another message or another commit below it asks nobody again. (Dec 26 and 27, 2026: commits landed with
 /// `Read by X` by an author who thought that X had, or would.)
 ///
-/// Where they land on a Lean version's branch, `main` is where `main`'s head is, and a word for a commit there counts for the one here that adds
-/// and takes out the same lines ([`lines_alone`]), whatever stands around them: it's the change that was read, and that it's right among this
-/// version's lines is what its own checks say. [`Words::notes`] has those, so that whoever lands sees them.
+/// Where they land on a Lean version's branch, `main` is where `main`'s head is. No commit that it has is asked ([`new_ones`]), and a word for a
+/// commit there counts for the one here that adds and takes out the same lines ([`lines_alone`]), whatever stands around them: it's the change that
+/// was read, and that it's right among this version's lines is what its own checks say. [`Words::notes`] has those, so that whoever lands sees them.
 ///
 /// There, a commit whose message names no reader has one all the same where one told whoever lands of it, by its hash or that of one with the very
 /// same change: that's more than a name in a message, which its author wrote ([`Words::told`]; a release's archives carry the hash by then, and a
@@ -459,9 +471,8 @@ pub(crate) fn words(
             .flatten()
     };
     let mains: Vec<Option<String>> = said.iter().map(|(c, ..)| lines(c)).collect();
-    let range = format!("{base}..{tip}");
     let mut all = Words::default();
-    for commit in asked(dir, &["log", "--no-merges", "--format=%H", &range])?.lines() {
+    for commit in new_ones(dir, base, tip, main, &["--format=%H"])?.lines() {
         let message = asked(dir, &["log", "-1", "--format=%B", commit])?;
         let (own, own_lines) = (change(dir, commit)?, lines_alone(dir, commit)?);
         let approved = message.lines().filter_map(|l| l.strip_prefix(APPROVED));
