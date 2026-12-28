@@ -510,6 +510,12 @@ fn unix_now() -> u64 {
 
 fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     process::install_signal_handlers();
+    if let Some(cpus) = a.cpus.as_deref().filter(|c| !crate::checks::stays_on(c)) {
+        return Err(format!(
+            "--cpus {cpus}: a process that `taskset` starts so has other processors here, and the report would say these. (In some containers `taskset` does \
+             nothing, and ends well.)"
+        ));
+    }
     let (manifest_path, m) = selection(a)?;
     let cache = match &a.cache {
         Some(c) => c.clone(),

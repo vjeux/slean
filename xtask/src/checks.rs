@@ -2020,19 +2020,35 @@ fn line(row: &str, what: &Found) -> String {
     line
 }
 
-/// Whether a process that `taskset` starts on one processor stays there: in some containers it ends well and does nothing.
-fn shares_hold() -> bool {
-    let mut one = Command::new("taskset");
-    let said = one.args(["-c", "0", "cat", "/proc/self/status"]).output();
-    let said = said.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
-    let allowed = |l: &str| l.strip_prefix("Cpus_allowed_list:").map(str::trim) == Some("0");
-    said.is_ok_and(|text| text.lines().any(allowed))
+/// Whether a process that `taskset -c cpus` starts has these processors and no others: in some containers it ends well and does nothing.
+pub(crate) fn stays_on(cpus: &str) -> bool {
+    let status = ["-c", cpus, "cat", "/proc/self/status"];
+    let said = Command::new("taskset").args(status).output();
+    said.is_ok_and(|o| has_no_others(cpus, &String::from_utf8_lossy(&o.stdout)))
+}
+
+/// Whether the processors of `cpus`, a list as `taskset` takes it (`0-7,16`, `0-8:4`), are those of the process whose `/proc/self/status` is `status`.
+fn has_no_others(cpus: &str, status: &str) -> bool {
+    let of = |list: &str| -> Option<BTreeSet<usize>> {
+        let mut all = BTreeSet::new();
+        for part in list.trim().split(',') {
+            let (range, step) = part.split_once(':').unwrap_or((part, "1"));
+            let (from, to) = range.split_once('-').unwrap_or((range, range));
+            let [from, to, step]: [usize; 3] =
+                [from.parse().ok()?, to.parse().ok()?, step.parse().ok()?];
+            all.extend((from..=to).step_by(step.max(1)));
+        }
+        Some(all)
+    };
+    let its = |l: &str| l.strip_prefix("Cpus_allowed_list:").and_then(of);
+    let has = status.lines().find_map(its);
+    has.is_some() && has == of(cpus)
 }
 
 /// The processors of each of [`SIDE_BY_SIDE`]'s lanes, as `taskset` names them, and how many. None where it does nothing.
 fn shares() -> Option<Vec<(String, usize)>> {
     let all = std::thread::available_parallelism().ok()?.get();
-    if all < 48 || !shares_hold() {
+    if all < 48 || !stays_on("0") {
         return None;
     }
     let mut from = 0;
@@ -2614,6 +2630,32 @@ mod tests {
     fn dispatched() -> BTreeMap<&'static str, &'static str> {
         let arm = |l: &'static str| l.trim().strip_prefix("Some(\"")?.split_once("\") => ");
         include_str!("main.rs").lines().filter_map(arm).collect()
+    }
+
+    /// spec 040 FR69: a pin is asked after, not believed: a process has the processors that `taskset` was given or it hasn't, whichever way the list says it.
+    #[test]
+    fn a_pin_that_does_nothing_is_seen() {
+        let status =
+            |cpus: &str| format!("Name:\tcat\nCpus_allowed:\tff\nCpus_allowed_list:\t{cpus}\n");
+        for (asked, has) in [
+            ("0", "0"),
+            ("0-7", "0-7"),
+            ("0,2,4", "0,2,4"),
+            ("0-3,4-7", "0-7"),
+            ("0-8:4", "0,4,8"),
+        ] {
+            assert!(has_no_others(asked, &status(has)), "{asked} {has}");
+        }
+        for (asked, has) in [
+            ("0-7", "0-175"),
+            ("0", "0-1"),
+            ("0-7", "0-6"),
+            ("all", "0-7"),
+            ("0-7", ""),
+        ] {
+            assert!(!has_no_others(asked, &status(has)), "{asked} {has}");
+        }
+        assert!(!has_no_others("0", ""), "nothing was started");
     }
 
     /// spec 004 FR89: the cycle's checks are read off a commit's own checks.rs: of this one all that the table has for `main`, those that measure
