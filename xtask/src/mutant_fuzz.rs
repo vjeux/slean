@@ -33,7 +33,7 @@ pub const USAGE: &str =
       under --keep DIR, prints the first --show (20) with the line they differ at, and fails if any
       case differs, naming each, or if fewer than nine in ten were compared. One that only slean
       does not finish differs, and so does one where slean alone crashes, whatever the reference does.
-      A case that the reference does not finish within SECS (20) and 3 GiB, on which it crashes, whose
+      A case that the reference does not finish within five times SECS (20) and 3 GiB, on which it crashes, whose
       output from it changes when it is run again, or where a limit of heartbeats is reached at another
       place, is counted apart, and named. DIR is a checkout of Lean's sources, by default the oracle's,
       or a directory of tests; BIN defaults to target/slean-toolchain/bin/lean, the reference to stock
@@ -916,21 +916,6 @@ fn last_line(said: &str) -> String {
     last.unwrap_or("nothing was heard of it").to_string()
 }
 
-/// What `reference` says when it's asked once more, with five times the time where it doesn't come to its end at first, as on a busy machine.
-/// Nothing where it doesn't then, either.
-fn again(
-    timeout: Duration,
-    reference: impl Fn(Duration) -> Result<Ran, String>,
-) -> Result<Option<Ran>, String> {
-    for t in [timeout, timeout * 5] {
-        let said = reference(t)?;
-        if said.0 != End::Never {
-            return Ok(Some(said));
-        }
-    }
-    Ok(None)
-}
-
 /// How a process of either side ends that finds no memory.
 const OUT_OF_MEMORY: &str = "INTERNAL PANIC: out of memory";
 
@@ -987,26 +972,27 @@ fn is_known(file: &str, edit: &str, reference: &Ran, slean: &Ran) -> bool {
         })
 }
 
-/// The verdict on a case that `reference` and `slean` run for so long at most. What the reference finishes slean has to finish: with five
-/// times the time where it doesn't at first, as on a busy machine. Nothing excuses a crash of slean's but the reference's own, or that it
-/// was ended for its memory where slean finds none.
+/// The verdict on a case, `timeout` what a run usually needs at most. The reference has five times that, as on a busy machine, and what it finishes slean
+/// has to finish, in five times what it took the reference (or `timeout`, if that's more). Nothing excuses a crash of slean's but the reference's own, or
+/// that it was ended for its memory where slean finds none.
+///
+/// (Until Dec 28 only slean was asked again with more time. Two cases that take the reference some 20 s had been wrong with a release's random number;
+/// with the repair they were left out in every second run, so that no run could say that they were right, spec 004 FR93.)
 fn compare(
     timeout: Duration,
     reference: impl Fn(Duration) -> Result<Ran, String>,
     slean: impl Fn(Duration) -> Result<Ran, String>,
 ) -> Result<Verdict, String> {
-    let mut a = reference(timeout)?;
-    let mut b = slean(timeout)?;
-    if b.0 == End::Never && a.0 != End::Never {
-        b = slean(timeout * 5)?;
-    }
-    if a.0 == End::Never && b.0 == End::Crash {
-        // (Whether it crashes as well, later: a recursion without an end takes stock Lean's stack more time.)
-        a = reference(timeout * 5)?;
-        // (And 2^64 spaces of an indentation take its memory at 6 MB a second.)
-        if a == never() && b.1.contains(OUT_OF_MEMORY) {
-            a = reference(timeout * 30)?;
-        }
+    let started = Instant::now();
+    let mut a = reference(timeout * 5)?;
+    let b = match a.0 {
+        // (whether it crashes there)
+        End::Never => slean(timeout)?,
+        _ => slean(started.elapsed().max(timeout) * 5)?,
+    };
+    // (2^64 spaces of an indentation take the reference's memory at 6 MB a second.)
+    if a == never() && b.0 == End::Crash && b.1.contains(OUT_OF_MEMORY) {
+        a = reference(timeout * 30)?;
     }
     if a == b && a.0 != End::Never {
         return Ok(Verdict::Same);
@@ -1019,9 +1005,9 @@ fn compare(
         (End::Never, End::Crash) | (End::Code(_), End::Crash | End::Never) => None,
         (End::Never, _) => Some(Verdict::Unfinished),
         (End::Crash, _) => Some(Verdict::Crashed(last_line(&a.1))),
-        _ => match again(timeout, &reference)? {
-            // (What it said the first time is its answer: it was only slower now.)
-            Some(other) if other != a => Some(Verdict::Varies),
+        _ => match reference(timeout * 5)? {
+            // (What it said the first time is its answer where it doesn't come to its end now: it's only slower.)
+            other if other.0 != End::Never && other != a => Some(Verdict::Varies),
             _ if matches!(b.0, End::Code(_)) && limits_apart(&a, &b) => {
                 let limit =
                     |said: &str| said.lines().any(slean_oracle::deferred::is_a_limit_reached);
@@ -1360,6 +1346,26 @@ mod tests {
         };
         let slowly = compare(second, |_| Ok(says(1, "a")), slow);
         assert_eq!(slowly, Ok(Verdict::Same));
+        // The reference is waited for as long: what takes it about `second` is compared in each run.
+        let compared = compare(second, slow, |_| Ok(says(1, "a")));
+        assert_eq!(compared, Ok(Verdict::Same));
+        let another = compare(second, slow, |_| Ok(says(1, "b")));
+        assert!(differs(another.unwrap()));
+        assert!(differs(compare(second, slow, |_| Ok(never())).unwrap()));
+        // And slean has five times what that took it.
+        let ms = Duration::from_millis;
+        let takes = |_| {
+            std::thread::sleep(ms(5));
+            Ok(says(1, "a"))
+        };
+        for (needs, is_right) in [(25, true), (60_000, false)] {
+            let slean = |t: Duration| match t >= ms(needs) {
+                true => Ok(says(1, "a")),
+                false => Ok(never()),
+            };
+            let said = compare(ms(1), takes, slean).unwrap();
+            assert_eq!(said == Verdict::Same, is_right, "{said:?}");
+        }
         let asked = std::cell::Cell::new(0);
         let varies = |_| {
             asked.set(asked.get() + 1);
@@ -1368,19 +1374,16 @@ mod tests {
         let other = compare(second, varies, |_| Ok(says(1, "b")));
         assert_eq!(other, Ok(Verdict::Varies));
         // It says something, and is too slow for a second time: slean's other answer is a difference all the same.
-        for times in [2, 3] {
-            let asked = std::cell::Cell::new(0);
-            let slower = |_| {
-                asked.set(asked.get() + 1);
-                Ok(match asked.get() == 1 || asked.get() > times {
-                    true => says(1, "a"),
-                    false => never(),
-                })
-            };
-            assert!(differs(
-                compare(second, slower, |_| Ok(says(1, "b"))).unwrap()
-            ));
-        }
+        let asked = std::cell::Cell::new(0);
+        let slower = |_| {
+            asked.set(asked.get() + 1);
+            Ok(match asked.get() {
+                1 => says(1, "a"),
+                _ => never(),
+            })
+        };
+        let other = compare(second, slower, |_| Ok(says(1, "b")));
+        assert!(differs(other.unwrap()));
     }
 
     /// spec 040 FR125: a crash of slean's is a difference where stock Lean says something, says something else each time, comes to a limit of

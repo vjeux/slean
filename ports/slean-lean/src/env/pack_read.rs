@@ -8,8 +8,6 @@
 //! rows, with a region of no bytes (nothing to map, nothing to free). The modules of one pack share
 //! every row they both reach.
 
-use crate::env::digest_of::{Digest, DigestOf};
-use crate::env::import_needs::{Asks, How, Takes};
 use lean_obj::{Int, LArray, LScalarArray, LString, Nat, Obj, Value};
 use lean_types::computed as c;
 use lean_types::init::core::NonScalar;
@@ -32,7 +30,6 @@ use slean_base::names::{self, NameLit};
 use slean_base::number::{Integer, Natural};
 use slean_base::term_data::{Levels, TooBig};
 use slean_base::term_objects::Ctor;
-use slean_olean_abi::reader::Imported;
 use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
@@ -137,11 +134,12 @@ fn beside(path: &Path, pack: &Arc<Pack>) -> Option<slean_pages::Beside> {
 
 /// A pack's part rows (its parts' headers) and each module's data and IR chain among them: scanned
 /// once a module, an import was quadratic; read on each thread building ahead, 3.4% of `lean`.
-type PartIndex = (Vec<slean_pack::adapter::PartInfo>, Chains);
+pub(crate) type PartIndex = (Vec<slean_pack::adapter::PartInfo>, Chains);
 type Chains = HashMap<(u32, bool), Vec<u32>>;
 
-/// The process's [`PartIndex`] of `pack`, read now if no thread holds it.
-fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, String> {
+/// The process's [`PartIndex`] of `pack`, read now if nobody holds it. It goes with the last who does: who asks for one module after another
+/// holds it meanwhile.
+pub(crate) fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, String> {
     use slean_base::sync::{Arc, LazyLock, Mutex, Weak};
     static HELD: LazyLock<Mutex<HashMap<Key, Weak<PartIndex>>>> = LazyLock::new(Default::default);
     let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
@@ -149,6 +147,7 @@ fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, String> {
         return Ok(i);
     }
     let parts = slean_pack::adapter::part_infos(pack).map_err(|e| e.to_string())?;
+    slean_base::logln!("env-loader", "pack: {} parts gone through", parts.len());
     let mut chains = Chains::default();
     for (i, p) in parts.iter().enumerate() {
         let chain: &mut Vec<u32> = chains.entry((p.module, p.level >= 3)).or_default();
@@ -436,7 +435,8 @@ pub fn build_module_entries(entries: &Obj) {
     // built at once, on threads (one by one, `import Lean`'s took 14 s).
     static MODULES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     if MODULES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 32 {
-        build_many(waiting);
+        // (a few arrays, from the pack that this thread keeps open: tables that threads share have a place for each row of all modules)
+        waiting.iter().for_each(|d| d.build_for_lean_code());
     } else {
         build_all();
     }
@@ -527,13 +527,8 @@ fn an_array(x: &Obj) -> Option<&LArray<Obj>> {
     x.is_array().then(|| LArray::cast_ref(x))
 }
 
-/// Builds `waiting`, the rows they share once, on the threads the process's budget lends as the
-/// builds gain from them (spec 010 FR58); a few on this one.
+/// Builds `waiting` on several threads, the rows they share once.
 fn build_many(waiting: Vec<Arc<Deferred>>) {
-    if waiting.len() < 32 {
-        return waiting.iter().for_each(|d| d.build_for_lean_code());
-    }
-    let next = std::sync::atomic::AtomicUsize::new(0);
     // Each package's tables, held until all is built: they go with the last thread that has them.
     let of_packages = waiting
         .iter()
@@ -542,22 +537,27 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
         of_packages.map(|d| (d.pack.key(), d)).collect();
     let open = |d: &&Arc<Deferred>| PackMat::of(&d.path, d.pack.clone(), true).ok();
     let held_by_this: Vec<PackMat> = of_packages.values().filter_map(open).collect();
-    slean_base::concurrency::spread(waiting.len(), |worker| {
-        let mut packs: HashMap<Key, Option<PackMat>> = HashMap::default();
-        while let Some(d) = waiting.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-            let held = packs
-                .entry(d.pack.key())
-                .or_insert_with(|| PackMat::of(&d.path, d.pack.clone(), true).ok());
-            match held {
-                Some(held) => d.build_with(held),
-                None => d.build_for_lean_code(),
+    /// The packs that a thread has open for this.
+    #[derive(Default)]
+    struct Packs(HashMap<Key, Option<PackMat>>);
+    impl Drop for Packs {
+        fn drop(&mut self) {
+            for held in self.0.drain().filter_map(|(_, held)| held) {
+                held.memo.into_inner().forget();
             }
-            worker.done();
+            slean_rt::alloc::close();
         }
-        for held in packs.into_values().flatten() {
-            held.memo.into_inner().forget();
+    }
+    slean_base::desks::each_with(waiting.len(), Packs::default, |packs, i| {
+        let d = &waiting[i];
+        let held = packs
+            .0
+            .entry(d.pack.key())
+            .or_insert_with(|| PackMat::of(&d.path, d.pack.clone(), true).ok());
+        match held {
+            Some(held) => d.build_with(held),
+            None => d.build_for_lean_code(),
         }
-        slean_rt::alloc::close();
     });
     drop(held_by_this);
 }
@@ -1146,6 +1146,22 @@ pub fn open_pack(path: &Path) -> Result<Arc<Pack>, IoError> {
     crate::env::fs_view::pack(path).map_err(|e| unread(path, &e))
 }
 
+/// The pack that `--setup` names at `path` for a module (spec 017 FR44): the module's own, or a package's (spec 035 FR22).
+pub(crate) fn open_named(path: &Path) -> Result<Arc<Pack>, IoError> {
+    crate::env::fs_view::pack(path).map_err(|e| match crate::env::fs_view::is(path) {
+        Is::None => fail(path, &"not a slean pack"),
+        _ => unread(path, &e),
+    })
+}
+
+/// That the pack at `path` is a module's own, with its data.
+pub(crate) fn is_a_module_s(path: &Path, pack: &Pack) -> Result<(), IoError> {
+    match pack.profile == Profile::Module as u8 {
+        true => Ok(()),
+        false => Err(fail(path, &"a package's pack, no module's own")),
+    }
+}
+
 fn unread(path: &Path, e: &slean_pack::install::Error) -> IoError {
     match e.of_pack() {
         Some(Error::Made) => made_by_another(path),
@@ -1171,7 +1187,7 @@ pub(crate) fn unread_package(e: slean_pack::held::Unread) -> IoError {
     unread(e.path(), &e)
 }
 
-fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
+pub(crate) fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
     crate::env::module_data::user_error(&format!("failed to read '{}': {e}", path.display()))
 }
 
@@ -1194,7 +1210,11 @@ impl PackMat {
     /// The pack at `path`: a package's opened once a thread and kept (its modules share the rows they reach; an
     /// import runs on one thread); a module's own, which shares nothing, the caller's alone ([`PackMat::done`]).
     pub fn open(path: &Path) -> Result<Rc<PackMat>, IoError> {
-        let pack = open_pack(path)?;
+        PackMat::opened(path, open_pack(path)?)
+    }
+
+    /// [`PackMat::open`] of `pack`, which was found at `path`.
+    fn opened(path: &Path, pack: Arc<Pack>) -> Result<Rc<PackMat>, IoError> {
         if pack.profile != Profile::Package as u8 {
             return Ok(Rc::new(Self::of(path, pack, true)?));
         }
@@ -1444,11 +1464,6 @@ pub fn is_pack_file(path: &Path) -> bool {
     crate::env::fs_view::is(path) != Is::None
 }
 
-/// Whether the file at `path` is a package's pack.
-pub fn is_package_pack(path: &Path) -> bool {
-    crate::env::fs_view::is(path) == Is::Package
-}
-
 /// spec 017 FR54: the modules that the search-path directory `dir` has in packages' packs, each as the path of its
 /// `.olean` under `dir` without the extension (what `findAllWithExt` lists them as).
 pub fn package_modules(dir: &Path) -> Result<Vec<String>, IoError> {
@@ -1473,6 +1488,29 @@ pub fn read(held: &Held, ir: bool, limit: usize) -> Result<Parts, IoError> {
         Held::Package(path, row) => (path, *row),
     };
     parts_in(&*PackMat::open(path)?, path, row, ir, limit)
+}
+
+/// The rows of the parts of module `row` in a pack's `index`: of its data's, and of its code's.
+pub(crate) fn part_rows(index: &PartIndex, row: u32) -> [Vec<slean_pack::adapter::PartInfo>; 2] {
+    let rows = |ir| {
+        let rows = index.1.get(&(row, ir)).into_iter().flatten();
+        rows.map(|&i| index.0[i as usize].clone()).collect()
+    };
+    [rows(false), rows(true)]
+}
+
+/// [`parts_in`] of `pack`, which was found at `path`.
+pub(crate) fn parts_of(
+    pack: &Arc<Pack>,
+    path: &Path,
+    row: u32,
+    ir: bool,
+    limit: usize,
+) -> Result<Parts, IoError> {
+    let pack = PackMat::opened(path, pack.clone())?;
+    let parts = parts_in(&pack, path, row, ir, limit);
+    pack.done();
+    parts
 }
 
 /// The first `limit` parts of module `row` of `pack` (at `path`): those kept, waited for where another thread builds them, or built now.
@@ -2150,9 +2188,7 @@ impl decl::Parts<NameId, ExprId, u64> for OfConstant<'_, '_> {
 /// package's directory is found through whichever link a reader names), module row and chain
 /// (data or IR): a later import in the process (a session's, a Lake worker's next module, a REPL's
 /// next command) reads them instead of building them again, also after building them ahead
-/// ([`preload_imports`]), whose walk finds a module through the first search-path directory
-/// holding it where Lake's `--setup` names its package's link (keyed by path, every part
-/// `lake build` read missed: 18 s of a 24 s file importing Mathlib).
+/// ([`build_all_of`]). (Keyed by path, every part `lake build` read missed: 18 s of a 24 s file importing Mathlib.)
 type Preloaded = HashMap<(Key, u32, bool), (lean_obj::Persistent<Parts>, bool)>;
 
 fn preloaded() -> &'static crate::sync::RwLock<Preloaded> {
@@ -2174,12 +2210,29 @@ pub(crate) fn pack_id(path: &Path) -> Option<Key> {
 
 /// The first `limit` of the parts built ahead for module `row` of the pack `id`, if any.
 fn preloaded_parts(id: Key, row: u32, ir: bool, limit: usize) -> Option<Parts> {
-    let (p, complete) = kept_parts(id, row, ir)?;
+    first_of(kept_parts(id, row, ir)?, limit)
+}
+
+/// The first `limit` of these parts, of which it's known whether they are all that there are.
+fn first_of((p, complete): (Parts, bool), limit: usize) -> Option<Parts> {
     if limit >= p.len() {
         // A chain built only in part (spec 017 FR65) answers only for what it holds.
         return (complete || limit == p.len()).then_some(p);
     }
     Some(LArray::from_vec(p.iter().take(limit).cloned().collect()))
+}
+
+/// [`preloaded_parts`] of all of these, as an import has them that found each one's pack at its path ([`found_at`]), in one look.
+pub(crate) fn kept_all<'a>(
+    of: impl Iterator<Item = (&'a Path, Key, u32, bool, usize)>,
+) -> Vec<Option<Parts>> {
+    let kept = kept();
+    let its = |(path, id, row, ir, limit): (_, _, _, _, _)| {
+        let its = kept.get(&(id, row, ir))?;
+        let parts = first_of((its.0.to_owned(), its.1), limit)?;
+        Some(found_at(path, parts))
+    };
+    of.map(its).collect()
 }
 
 /// The parts kept for module `row` of the pack `id` ([`keep_parts`]) and whether they are its
@@ -2329,241 +2382,29 @@ fn keep_parts(id: Key, row: u32, ir: bool, parts: &Parts, complete: bool) {
     }
 }
 
-/// The headers whose imports were built ahead in this process, by a hash of the imports, the search path and the level.
-static PRELOADED: crate::sync::Mutex<slean_base::hash::table::FxHashSet<Digest>> =
-    crate::sync::Mutex::new(slean_base::hash::table::FxHashSet::with_hasher(
-        slean_base::hash::table::FxBuildHasher,
-    ));
-
-/// spec 017 FR58: the modules `imports` of an import that asks so, the search path already set: what it reads
-/// of their closure's modules that a pack holds, built ahead (a large closure on threads sharing
-/// each pack's memo) and kept for it; how many modules were built. (A header's imports
-/// hold `Init` unless it is a `prelude`, `headerToImports`, and a `prelude` file importing nothing
-/// builds nothing.)
-pub fn preload_imports(imports: &[Imported], asks: Asks) -> Result<usize, IoError> {
-    // A header whose imports were built ahead already in this process (with the same search
-    // path) needs no walk again: the parts are kept by pack, so one replaced since
-    // is read by the worker itself.
-    let done_key = {
-        let mut of = DigestOf::default();
-        let flags = |i: &Imported| [i.import_all, i.is_exported, i.is_meta].map(u64::from);
-        let mut modules: Vec<&Imported> = imports.iter().collect();
-        // order: a digest's; all of an import is compared, so two that are equal give it the same
-        modules.sort_by(|a, b| (&a.module, flags(a)).cmp(&(&b.module, flags(b))));
-        of.number(modules.len() as u64);
-        for i in modules {
-            of.name(&i.module);
-            flags(i).into_iter().for_each(|flag| of.number(flag));
-        }
-        let dirs = crate::data::util::path::search_path_dirs();
-        dirs.iter().for_each(|dir| of.text(dir));
-        // spec 017 FR65: built ahead for a level, the parts it reads.
-        of.number(asks.level as u64);
-        of.number(asks.signatures.into());
-        of.digest()
-    };
-    if PRELOADED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .contains(&done_key)
-    {
-        return Ok(0);
-    }
-    let there = held_by_packs(imports, Takes::at_first(false), asks, &in_a_pack)?;
-    let jobs = jobs_of(&there, asks);
-    let n = jobs.len();
-    build_all_of(jobs)?;
-    PRELOADED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(done_key);
-    Ok(n)
+/// What's to be built of a module of a pack: how many parts of its data, and of its code.
+pub struct Job {
+    pub pack: Arc<Pack>,
+    pub path: Arc<Path>,
+    pub row: u32,
+    pub parts: [usize; 2],
 }
 
-/// The pack that an import finds the module `m` in, and its row there.
-pub(crate) fn in_a_pack(m: &Name) -> Result<Option<(PathBuf, u32)>, IoError> {
-    Ok(match find(m)?.1 {
-        Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
-        Some(Found::Other(own)) => return Err(made_by_another(&own)),
-        Some(Found::Files(_)) | None => None,
-    })
-}
-
-/// What's to be built of a module: its pack and its row there, and how many parts of its data and of its code ([`Takes::parts`]).
-struct Job {
-    path: PathBuf,
-    row: u32,
-    parts: [usize; 2],
-}
-
-/// What of the modules `there` ([`held_by_packs`]) isn't built yet, asked in one look at what is.
-fn jobs_of(there: &[(Arc<Walked>, Takes)], asks: Asks) -> Vec<Job> {
-    let kept = kept();
-    let there = there.iter().map(|(w, takes)| (w, takes.parts(asks)));
-    let there = there.filter(|(w, parts)| !is_built(&kept, w.id, w.row, *parts));
-    let job = |(w, parts): (&Arc<Walked>, _)| Job {
-        path: w.path.clone(),
-        row: w.row,
-        parts,
-    };
-    there.map(job).collect()
-}
-
-/// Whether so many parts of a module's data and of its code are `kept` ([`preloaded_parts`]).
-fn is_built(kept: &Preloaded, id: Key, row: u32, parts: [usize; 2]) -> bool {
-    let has = |ir, n| {
-        let its = kept.get(&(id, row, ir));
-        its.is_some_and(|(p, complete)| *complete || n <= p.get().len())
-    };
-    let mut each = [false, true].into_iter().zip(parts);
-    each.all(|(ir, n)| n == 0 || has(ir, n))
-}
-
-/// The modules in packs that an import has gone through ([`build_from`]), with what it takes of each.
-pub type Gone = std::cell::RefCell<HashMap<names::Name, Takes>>;
-
-/// spec 017 FR58: the module `m` in the pack `held`, which an import has come to and takes `takes` of, built, and what the import reads
-/// of all that it imports, as far as packs have it, as `find` ([`in_a_pack`]) says, unless it is: what a header's imports reach was
-/// built ahead ([`preload_imports`]), but not behind a module in `.olean` files, which that doesn't look into. (So Lean's own library
-/// was built module after module, on one thread, for each file whose dependencies stock Lake had built: a second more. Dec 23.)
-///
-/// What the import has `gone` through already it doesn't go through again: that's built, or another import builds it, and whoever reads
-/// it waits for that. (Dec 26: of many imports that begin at once each met modules that others were building, and asked for all that
-/// each of these imports, one after the other. The lock of what's built took three quarters of a build's time.)
-pub fn build_from(
-    m: &names::Name,
-    held: &Held,
-    takes: Takes,
-    asks: Asks,
-    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
-    gone: &Gone,
-) -> Result<(), IoError> {
-    let (path, row, parts) = (held.path(), held.row(), takes.parts(asks));
-    // (in which scope a module's names are doesn't change what is read of it)
-    let takes = Takes {
-        exported: false,
-        ..takes
-    };
-    let before = gone.borrow().get(m).copied();
-    if before.is_some_and(|before| before.and(takes) == before) {
-        return Ok(());
-    }
-    let pack = PackMat::open(path)?;
-    if is_built(&kept(), pack.pack.key(), row, parts) {
-        return Ok(());
-    }
-    let imports = pack.imports_of(row).map_err(|e| fail(path, &e))?;
-    let there = held_by_packs(&imports, takes, asks, find)?;
-    let mut jobs = jobs_of(&there, asks);
-    let through = there.iter().map(|(w, takes)| (&w.module, *takes));
-    for (m, takes) in through.chain([(m, takes)]) {
-        let mut gone = gone.borrow_mut();
-        let its = gone.entry(m.clone()).or_insert(takes);
-        *its = its.and(takes);
-    }
-    jobs.push(Job {
-        path: path.to_path_buf(),
-        row,
-        parts,
-    });
-    let t0 = std::time::Instant::now();
-    let n = jobs.len();
-    build_all_of(jobs)?;
-    slean_base::logln!(
-        "env-loader",
-        "behind .olean files: {n} modules built in {} us",
-        t0.elapsed().as_micros()
-    );
-    Ok(())
-}
-
-/// spec 017 FR58: the modules that packs hold of what an import comes to over `imports`, `above` being taken of the module whose imports
-/// these are, each with what the import takes of it: `find` names a module's pack and its row there (`None`: not held by a pack, an
-/// `.olean`, a store; what it imports is its import's to read).
-pub fn held_by_packs(
-    imports: &[Imported],
-    above: Takes,
-    asks: Asks,
-    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
-) -> Result<Vec<(Arc<Walked>, Takes)>, IoError> {
-    // (in which scope a module's names are doesn't change what is read of it)
-    let above = Takes {
-        exported: false,
-        ..above
-    };
-    let below =
-        |above: Takes, i: &Imported| Some((i.module.clone(), above.below(How::from(i), asks)?));
-    let mut todo: Vec<_> = imports.iter().filter_map(|i| below(above, i)).collect();
-    // The modules come to, each with its place in `held` if a pack holds it.
-    let mut seen: HashMap<names::Name, Option<usize>> = HashMap::default();
-    let mut held: Vec<(Arc<Walked>, Takes)> = Vec::new();
-    // Which pack each is, asked once a walk: a module an earlier walk found in a pack replaced
-    // since is looked up again.
-    let mut ids: HashMap<PathBuf, Option<Key>> = HashMap::default();
-    while let Some((m, takes)) = todo.pop() {
-        let found = match seen.get(&m) {
-            Some(None) => continue,
-            // (come to again: what it imports is gone through again only where more of it is taken)
-            Some(&Some(at)) => {
-                let (found, before) = &mut held[at];
-                let now = before.and(takes);
-                if now == *before {
-                    continue;
-                }
-                *before = now;
-                found.clone()
-            }
-            None => {
-                let Some(found) = walked_of(&m, &mut ids, find)? else {
-                    seen.insert(m, None);
-                    continue;
-                };
-                seen.insert(m, Some(held.len()));
-                held.push((found.clone(), takes));
-                found
-            }
+impl Job {
+    /// Whether that's among what's `kept` ([`preloaded_parts`]).
+    fn is_built(&self, kept: &Preloaded) -> bool {
+        let has = |(ir, n)| {
+            let its = kept.get(&(self.pack.key(), self.row, ir));
+            n == 0 || its.is_some_and(|(p, complete)| *complete || n <= p.get().len())
         };
-        todo.extend(found.imports.iter().filter_map(|i| below(takes, i)));
+        [false, true].into_iter().zip(self.parts).all(has)
     }
-    Ok(held)
 }
 
-/// What a walk learns of the module `m` ([`Walked`]), from an earlier one if that found it in the same pack; `None` where no pack
-/// holds it.
-fn walked_of(
-    m: &names::Name,
-    ids: &mut HashMap<PathBuf, Option<Key>>,
-    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
-) -> Result<Option<Arc<Walked>>, IoError> {
-    let known = {
-        let all = walked().read().unwrap_or_else(|e| e.into_inner());
-        all.get(m).cloned()
-    };
-    let known = known.filter(|w| {
-        *ids.entry(w.path.clone())
-            .or_insert_with(|| pack_id(&w.path))
-            == Some(w.id)
-    });
-    if known.is_some() {
-        return Ok(known);
-    }
-    let Some((path, row)) = find(&lean_types::names::object(m))? else {
-        return Ok(None);
-    };
-    // Open once a pack, not once a module: a package pack's every module reads its
-    // part rows from the one opened.
-    let pack = PackMat::open(&path)?;
-    let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
-    let w = Arc::new(Walked {
-        module: m.clone(),
-        id: pack.pack.key(),
-        path,
-        row,
-        imports,
-    });
-    let mut all = walked().write().unwrap_or_else(|e| e.into_inner());
-    all.insert(m.clone(), w.clone());
-    Ok(Some(w))
+/// Those of `jobs` that aren't built yet, asked in one look at what is.
+pub(crate) fn not_built(jobs: impl Iterator<Item = Job>) -> Vec<Job> {
+    let kept = kept();
+    jobs.filter(|job| !job.is_built(&kept)).collect()
 }
 
 type PartKey = (Key, u32, bool);
@@ -2599,132 +2440,76 @@ fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, Turn<PartKey>
         match claim(key, limit) {
             Claim::Built(parts) => return Ok(parts),
             Claim::Mine(turn) => return Err(turn),
-            Claim::Another(gate) => gate.wait(None),
+            Claim::Another(gate) => slean_base::desks::rests(|| gate.wait(None)),
         }
     }
 }
 
-/// spec 017 FR58, FR65: the build ahead of module `row` of the package pack at `path`: the first `parts` parts of its data and of its
-/// code ([`Takes::parts`]), as many as it has, each chain extended from what is kept already,
-/// unless kept that far or built by another thread meanwhile. How many parts it built, of the data
-/// chain and of the code's.
-pub fn build_ahead(path: &Path, row: u32, parts: [usize; 2]) -> Result<[usize; 2], IoError> {
-    let held = PackMat::open(path)?;
-    let id = held.pack.key();
-    let mut built = [0; 2];
-    for (ir, need) in [false, true].into_iter().zip(parts) {
-        if need == 0 {
+/// spec 017 FR58, FR65: the build ahead of what `job` says, as many parts as the module has, extended from what is kept already, unless it's
+/// kept that far or built by another thread meanwhile. How many parts it built.
+pub fn build_ahead(job: &Job) -> Result<usize, IoError> {
+    let pack = PackMat::opened(&job.path, job.pack.clone())?;
+    let mut built = 0;
+    for (ir, limit) in [false, true].into_iter().zip(job.parts) {
+        let key = (job.pack.key(), job.row, ir);
+        if limit == 0 {
             continue;
         }
         // (what another thread builds is left to it, so that imports share a large closure)
-        let Claim::Mine(_flight) = claim((id, row, ir), need) else {
+        let Claim::Mine(_flight) = claim(key, limit) else {
             continue;
         };
-        let from = kept_parts(id, row, ir).map_or(0, |(p, _)| p.len());
-        let parts = extend_kept(&held, row, ir, need).map_err(|e| fail(path, &e))?;
-        built[usize::from(ir)] = parts.len().saturating_sub(from);
+        let from = kept_parts(key.0, key.1, key.2).map_or(0, |(p, _)| p.len());
+        let parts = extend_kept(&pack, job.row, ir, limit).map_err(|e| fail(&job.path, &e))?;
+        built += parts.len().saturating_sub(from);
     }
-    held.done();
+    pack.done();
     Ok(built)
 }
 
 /// Builds the parts of each of the modules `jobs` ([`build_ahead`]).
-fn build_all_of(jobs: Vec<Job>) -> Result<(), IoError> {
-    let n = jobs.len();
-    // A few modules (a request adding a header's own after an earlier one's) are built here,
-    // from the packs this thread keeps open across requests: their rows shared with the modules
-    // built before are built once, and no thread is started for them.
-    if n <= ON_THIS_THREAD {
-        for job in &jobs {
-            build_ahead(&job.path, job.row, job.parts)?;
-        }
-    } else {
-        // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`,
-        // and concurrent imports cooperate through [`claim`]; the helpers
-        // come from the process's budget (spec 010 FR58), which concurrent imports share.
-        // (This thread has each package's open until the import's end: a memo goes with the last thread that has it, and
-        // the rows that the next one needs would be built again.)
-        let paths: HashSet<&Path> = jobs.iter().map(|job| job.path.as_path()).collect();
-        for path in paths.into_iter().filter(|path| is_package_pack(path)) {
-            PackMat::open(path)?;
-        }
-        use std::sync::atomic::Ordering::Relaxed;
-        let (next, failed) = (
-            std::sync::atomic::AtomicUsize::new(0),
-            crate::sync::Mutex::new(None),
-        );
-        let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
-            while let Some(job) = jobs.get(next.fetch_add(1, Relaxed)) {
-                if let Err(e) = build_ahead(&job.path, job.row, job.parts) {
-                    *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(format!("{}: {e:?}", job.path.display()));
-                }
-                w.done();
-            }
-            if w.is_helper() {
-                // This helper's packs, opened for the build, go now: its thread is the pool's.
-                release_open();
-            }
-        };
-        slean_base::concurrency::spread_with_mem(n, PRELOAD_WORKER_BYTES, run_worker);
-        if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
-            return Err(crate::env::module_data::user_error(&e));
+pub(crate) fn build_all_of(jobs: Vec<Job>) -> Result<(), IoError> {
+    // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`, and concurrent imports cooperate through
+    // [`claim`].
+    // (This thread has each package's open until the import's end: a memo goes with the last thread that has it, and
+    // the rows that the next one needs would be built again.)
+    // (And where its constants' terms are: whoever reads the first constant opens that, for some milliseconds, and all others who do would wait for it, each
+    // at a place where another one could work.)
+    let is_package = |job: &&Job| job.pack.profile == Profile::Package as u8;
+    let mut opened: HashSet<Key> = HashSet::default();
+    for job in jobs.iter().filter(is_package) {
+        if opened.insert(job.pack.key()) {
+            PackMat::opened(&job.path, job.pack.clone())?.region();
         }
     }
+    let me = std::thread::current().id();
+    let build = |_: &mut Helps, i: usize| {
+        let built = build_ahead(&jobs[i]);
+        // (an error of Lean's stays on its thread, and what it says goes on)
+        let says = lean_types::externs::init::system::io_error::to_string;
+        built.map_err(|e| says(e).as_str().to_owned())
+    };
+    let built = slean_base::desks::each_with(jobs.len(), || Helps::of(me), build);
+    let all: Result<Vec<_>, String> = built.into_iter().collect();
+    all.map_err(|e| crate::env::module_data::user_error(&e))?;
     Ok(())
 }
 
-/// The most modules [`preload_imports`] builds on its own thread; more are built on threads of their
-/// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
-const ON_THIS_THREAD: usize = 32;
+/// A thread that opens packs for another one's work: they go when it's done, as it's at something else next.
+struct Helps(bool);
 
-/// What a thread building a closure's parts ([`build_all_of`]) holds: its allocator heap and memos,
-/// about 11 MiB each on a cold `import Mathlib` (10,499 modules' parts, 8.6 s on one thread):
-/// 9.16 GB on 8 threads, 9.41 GB on 32, 9.86 GB on 64. As many build at once as the process's
-/// budget lends and its memory's room holds (spec 010 FR58).
-const PRELOAD_WORKER_BYTES: u64 = 16 << 20;
-
-/// What a walk of [`preload_imports`] learned of a module held by a pack: the pack, its path and which
-/// it was, the module's row and what it imports.
-pub struct Walked {
-    module: names::Name,
-    path: PathBuf,
-    id: Key,
-    row: u32,
-    imports: Vec<Imported>,
-}
-
-impl Walked {
-    /// The module's row in its pack.
-    pub fn row(&self) -> u32 {
-        self.row
+impl Helps {
+    /// The work is the thread `maker`'s, which keeps its own open.
+    fn of(maker: std::thread::ThreadId) -> Helps {
+        Helps(std::thread::current().id() != maker)
     }
 }
 
-/// spec 017 FR58: the modules earlier walks found in packs, by name: the process's later
-/// imports, whatever session makes them, read the imports only of the modules none read yet. Each session
-/// read them all again, and let go of the names without freeing them ([`SharedMemo`]): 88 million over a
-/// `lake build` of Mathlib, 8 GB.
-/// (Of two modules of one name on two sessions' search paths, the one met last: what is built ahead
-/// is only read by an import that finds it in the same pack.)
-fn walked() -> &'static crate::sync::RwLock<HashMap<names::Name, Arc<Walked>>> {
-    static W: crate::sync::OnceLock<crate::sync::RwLock<HashMap<names::Name, Arc<Walked>>>> =
-        crate::sync::OnceLock::new();
-    W.get_or_init(Default::default)
-}
-
-impl PackMat {
-    /// What module `row` imports (its first part's `imports`), built alone.
-    fn imports_of(&self, row: u32) -> Result<Vec<Imported>, Error> {
-        let infos = &self.index()?.0;
-        let Some(first) = self.chain(row, false).first().map(|&i| &infos[i as usize]) else {
-            return Ok(Vec::new());
-        };
-        let imports = first.imports;
-        self.with(|b| {
-            let arr = LArray::<lean_types::lean::setup::Import>::from_obj(b.value(imports)?);
-            Ok(arr.iter().map(crate::env::module_data::imported).collect())
-        })
+impl Drop for Helps {
+    fn drop(&mut self) {
+        if self.0 {
+            release_open();
+        }
     }
 }
 
@@ -2907,7 +2692,7 @@ fn shared_refs<T: Value>(
 /// threads, and its own), by address: `pack_ref(index in packs, table, row)`. A pack that is there by several
 /// names is gone through once, by the first.
 fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
-    type Job<'a> = Box<dyn FnOnce() -> Vec<Vec<(usize, u64)>> + Send + 'a>;
+    type Job<'a> = Box<dyn Fn() -> Vec<Vec<(usize, u64)>> + Send + Sync + 'a>;
     let mut seen = slean_base::hash::table::FxHashSet::default();
     let packs = packs.iter().enumerate().filter_map(|(dep, mat)| {
         let (dep, mat) = (u16::try_from(dep).ok()?, mat.as_ref()?);
@@ -2941,23 +2726,10 @@ fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
         add_jobs(&mut jobs, &k.values, *dep, 5);
         add_jobs(&mut jobs, &k.consts, *dep, 6);
     }
-    // On the threads the process's budget lends as the jobs gain from them (spec 010 FR58).
-    let n_jobs = jobs.len();
-    let jobs = crate::sync::Mutex::new(jobs.into_iter());
-    let parts: crate::sync::Mutex<Vec<Vec<Vec<(usize, u64)>>>> = Default::default();
-    slean_base::concurrency::spread(n_jobs, |w| {
-        loop {
-            let job = jobs.lock().unwrap_or_else(|e| e.into_inner()).next();
-            let Some(job) = job else { break };
-            let out = job();
-            parts.lock().unwrap_or_else(|e| e.into_inner()).push(out);
-            w.done();
-        }
-    });
-    let parts = parts.into_inner().unwrap_or_else(|e| e.into_inner());
+    let parts: Vec<Vec<Vec<(usize, u64)>>> = slean_base::desks::each(jobs.len(), |i| jobs[i]());
     // Each shard's map from every job's part of it, on threads.
     let shards: Vec<slean_base::hash::table::FxHashMap<usize, u64>> =
-        slean_base::concurrency::par_map(REF_SHARDS, |i| {
+        slean_base::desks::each(REF_SHARDS, |i| {
             let n: usize = parts.iter().map(|p| p[i].len()).sum();
             let mut m = slean_base::hash::table::FxHashMap::default();
             m.reserve(n);
@@ -3029,38 +2801,26 @@ fn snapshot_prebuild(data: &[u8]) {
         return;
     }
     let t = std::time::Instant::now();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    const BATCH: usize = 256;
-    // On the threads the process's budget lends as the build gains from them (spec 010 FR58),
-    // each opening the packs itself.
-    slean_base::concurrency::spread(refs.len().div_ceil(BATCH), |worker| {
+    // (each thread opens the packs itself)
+    let me = std::thread::current().id();
+    let open = || {
         let open = |p: &Option<(PathBuf, Key)>| {
             let (path, id) = p.as_ref()?;
             PackMat::open_as(path, *id)
         };
         let mats: Vec<Option<Rc<PackMat>>> = packs.iter().map(open).collect();
-        loop {
-            let at = next.fetch_add(BATCH, std::sync::atomic::Ordering::Relaxed);
-            if at >= refs.len() {
-                break;
-            }
-            for &w in &refs[at..(at + BATCH).min(refs.len())] {
-                let Some((dep, table, row)) = slean_olean_abi::live::pack_ref_parts(w) else {
-                    continue;
-                };
-                if let Some(Some(mat)) = mats.get(dep as usize)
-                    && built_row(mat, table, row).is_none()
-                    && let Ok(o) = build_row(mat, table, row)
-                {
-                    // (persistent: the memo holds it)
-                    std::mem::forget(o);
-                }
-            }
-            worker.done();
-        }
-        drop(mats);
-        if worker.is_helper() {
-            release_open();
+        (mats, Helps::of(me))
+    };
+    slean_base::desks::each_with(refs.len(), open, |(mats, _), i| {
+        let Some((dep, table, row)) = slean_olean_abi::live::pack_ref_parts(refs[i]) else {
+            return;
+        };
+        if let Some(Some(mat)) = mats.get(dep as usize)
+            && built_row(mat, table, row).is_none()
+            && let Ok(o) = build_row(mat, table, row)
+        {
+            // (persistent: the memo holds it)
+            std::mem::forget(o);
         }
     });
     slean_base::logln!(

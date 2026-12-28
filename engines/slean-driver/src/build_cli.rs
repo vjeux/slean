@@ -54,7 +54,8 @@ fn run_lake(dir: &Path, ws: Workspace, args: &[String], jobs: Option<usize>) -> 
         Ok(toolchain) => toolchain.program("lake"),
         Err(e) => return fail(&e),
     };
-    match lake_command(&lake, dir, ws, args, jobs).status() {
+    let mut lakes = lake_command(&lake, dir, ws, args, jobs);
+    match slean_base::thread::with_room(|| lakes.status()) {
         Ok(s) => slean_base::exit_code::of(&s),
         Err(e) => fail(&format!("{}: {e}", lake.display())),
     }
@@ -79,7 +80,7 @@ pub fn main(args: &[String]) -> i32 {
             },
             "-j" => match it.next().and_then(|n| n.parse().ok()) {
                 Some(n) => {
-                    // spec 010 FR58: the process's thread budget.
+                    // (spec 010 FR58)
                     slean_base::concurrency::set_budget(n);
                     jobs = Some(n);
                 }

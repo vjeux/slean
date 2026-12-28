@@ -444,7 +444,9 @@ fn chain(k: &[usize; DEPTH], syms: &Symbols) -> String {
 /// The executable's function symbols (its `.symtab`, read from `/proc/self/exe`), to name
 /// addresses; another object's addresses are named by the dynamic loader.
 pub(crate) struct Symbols {
-    base: usize,
+    /// How far from the addresses that its file says the executable lies: 0 for one that lies where it says, as those of slean's releases do
+    /// (`-Crelocation-model=static`, spec 004 FR22).
+    moved: usize,
     /// The executable's functions: start, size and name's offset in `strtab`, by start.
     funcs: Vec<(u64, u64, u32)>,
     /// The executable's string table, in its mapping (kept for the process: no copy of the file
@@ -454,10 +456,10 @@ pub(crate) struct Symbols {
 
 impl Symbols {
     pub(crate) fn load() -> Symbols {
-        let base = image_base(on as *const () as usize).unwrap_or(0);
+        let moved = slean_os::objects::own().map_or(0, |program| program.base);
         let (funcs, strtab) = map_executable().and_then(elf_functions).unwrap_or_default();
         Symbols {
-            base,
+            moved,
             funcs,
             strtab,
         }
@@ -471,7 +473,7 @@ impl Symbols {
     }
 
     pub(crate) fn name(&self, addr: usize) -> String {
-        let off = addr.wrapping_sub(self.base) as u64;
+        let off = addr.wrapping_sub(self.moved) as u64;
         let i = self.funcs.partition_point(|f| f.0 <= off);
         if i > 0 {
             let (start, size, name) = self.funcs[i - 1];
@@ -482,23 +484,6 @@ impl Symbols {
             }
         }
         dl_name(addr).unwrap_or_else(|| format!("{addr:#x}"))
-    }
-}
-
-/// The load address of the object holding `addr` (none without `dladdr`: Windows).
-#[cfg(not(unix))]
-fn image_base(_addr: usize) -> Option<usize> {
-    None
-}
-
-/// The load address of the object holding `addr` (`dladdr`'s `dli_fbase`).
-#[cfg(unix)]
-fn image_base(addr: usize) -> Option<usize> {
-    // SAFETY: `dladdr` only reads the loader's tables and fills `info`.
-    unsafe {
-        let mut info: libc::Dl_info = core::mem::zeroed();
-        (libc::dladdr(addr as *const libc::c_void, &mut info) != 0)
-            .then_some(info.dli_fbase as usize)
     }
 }
 

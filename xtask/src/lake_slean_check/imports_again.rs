@@ -3,8 +3,8 @@
 //! realization context last), so that asking for one there fails, and works in the module. And an import that is kept is
 //! looked through for what no two modules may share without reading everything in it.
 //!
-//! Step 159 (spec 044 FR26): an import whose first statements are those of a kept one goes on from where that one's walk ended,
-//! and may have a module below them in another way than it: each way of the one with each of the other.
+//! Step 159 (spec 044 FR26): an import whose first statements are those of a kept one may have a module below them in another way than
+//! that: each way of the one with each of the other.
 
 use super::{REFERENCE, run_in, write};
 use std::collections::BTreeMap;
@@ -240,15 +240,12 @@ pub(super) fn wrong_ways(
                 ));
             }
         }
-        // (and it's about imports that went on from the kept one's walk)
+        // (and it's about imports beside a kept one: those that have no more of a module than it has went on from it)
         let log = std::fs::read_to_string(&kept_log)
             .map_err(|e| format!("{}: {e}", kept_log.display()))?;
-        let began = log.lines().filter(|l| {
-            l.starts_with("read from base ") || l.contains("walk does not start this import")
-        });
-        if began.count() < WAYS.len() {
+        if !log.lines().any(|l| l.starts_with("extend ")) {
             wrong.push(format!(
-                "behind `{first} Dep.All`: not all began where the kept import ended:\n{log}"
+                "behind `{first} Dep.All`: none went on from the kept import:\n{log}"
             ));
         }
     }

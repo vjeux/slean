@@ -58,6 +58,28 @@ fn sharing(may_leave: bool) -> Arc<Session> {
     s
 }
 
+/// spec 010 FR116, spec 031 FR66: with one thread for everything, a module's run goes on that a piece of work waits for. The piece's thread says once more that it has a place, as
+/// Lake does for a module: it has one, and the run's thread has that meanwhile.
+#[test]
+fn a_run_in_a_piece_goes_on_with_one_thread() {
+    in_a_child("a_run_in_a_piece_goes_on_with_one_thread", || {
+        use slean_base::desks::{self, Kind};
+        let run = || desks::occupies(|| run_apart(&sharing(false), || 7).unwrap().ok());
+        for _ in 0..3 {
+            let piece = desks::later(Kind::default(), run);
+            let start = Instant::now();
+            // (this thread only looks)
+            desks::rests(|| {
+                while !piece.is_over() {
+                    assert!(start.elapsed() < Duration::from_secs(20), "nobody began it");
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+            assert_eq!(piece.try_get(), Some(Some(7)));
+        }
+    });
+}
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("slean-own-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -1050,5 +1072,30 @@ fn a_global_condvar_is_each_session_s_own() {
         NOTIFIED_ELSEWHERE.store(true, Ordering::SeqCst);
         waits.join().unwrap().unwrap().unwrap();
         assert!(WOKEN.load(Ordering::SeqCst));
+    });
+}
+
+/// spec 012 FR5: a file has nobody to share with however many files its build had before it: they're over. As soon as two run beside each other both have
+/// company, and so has every file after them. What isn't a build's file has none. (grh-lean, Dec 28, 2026: one module behind an edit took 5.5 s for 4.0.)
+#[test]
+fn who_runs_beside_nobody_has_nobody_to_share_with() {
+    in_a_child("who_runs_beside_nobody_has_nobody_to_share_with", || {
+        let has = |s: &Arc<Session>| s.run(session::has_company).ok().expect("it ran");
+        let of_lake = Session::new();
+        let mut over = Vec::new();
+        for _ in 0..3 {
+            let alone = sharing(true);
+            // (it asks once for each thing that it could share)
+            assert!(!has(&alone) && !has(&alone) && !has(&of_lake));
+            // (who is over may be there still, until another thread has freed it)
+            alone.end();
+            over.push(alone);
+        }
+        let [one, beside] = [(); 2].map(|()| sharing(true));
+        assert!(!has(&one) && has(&beside) && has(&one));
+        assert!(!has(&of_lake) && !session::has_company());
+        one.end();
+        beside.end();
+        assert!(has(&sharing(true)), "the build is one whose files do");
     });
 }

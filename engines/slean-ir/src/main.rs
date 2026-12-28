@@ -213,7 +213,7 @@ fn lower(args: &[String]) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let done = match path.as_str() {
         "exe" => {
-            let results = slean_base::concurrency::par_map(mods.len(), |i| {
+            let results = slean_base::desks::each(mods.len(), |i| {
                 let out = dir.join(format!("{}.o", mods[i].name));
                 let (env, info) = (env.clone(), mods[i].clone());
                 compile_executable_module(env, info, &out, Order::Files, Default::default())

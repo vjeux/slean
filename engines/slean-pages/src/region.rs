@@ -347,7 +347,7 @@ impl Region {
         self.file.while_same(any, same).unwrap_or(true)
     }
 
-    /// Makes all pages that anything lies on, on as many threads as the process's budget lends.
+    /// Makes all pages that anything lies on, on several threads.
     fn finish(&self) {
         // The texts first: the pages that refer to them find them there. One stretch after the other: no range that's opened at once
         // goes over a border.
@@ -359,30 +359,23 @@ impl Region {
             let pages = part.start / PAGE..part.end / PAGE;
             // (a range that's opened at once, `Region::together`, is one thread's)
             let ranges = pages.start / TOGETHER..pages.end.div_ceil(TOGETHER);
-            let next = AtomicUsize::new(ranges.start);
-            slean_base::concurrency::spread(ranges.len(), |worker| {
-                loop {
-                    let range = next.fetch_add(1, Relaxed);
-                    if range >= ranges.end {
-                        return;
+            slean_base::desks::each(ranges.len(), |i| {
+                let range = ranges.start + i;
+                let first = (range * TOGETHER).max(pages.start);
+                let end = ((range + 1) * TOGETHER).min(pages.end);
+                let left = if self.has_any(first..end) {
+                    first..end
+                } else {
+                    end..end
+                };
+                // (each page is asked for: some may have been read before)
+                for page in left {
+                    if self.fill(page, TOGETHER).is_err() {
+                        // (whoever reads there is told why, and ends)
+                        let at = (self.memory.base() + page * PAGE) as *const u8;
+                        // SAFETY: a page of the region's, where the process's handler answers.
+                        unsafe { at.read_volatile() };
                     }
-                    let first = (range * TOGETHER).max(pages.start);
-                    let end = ((range + 1) * TOGETHER).min(pages.end);
-                    let left = if self.has_any(first..end) {
-                        first..end
-                    } else {
-                        end..end
-                    };
-                    // (each page is asked for: some may have been read before)
-                    for page in left {
-                        if self.fill(page, TOGETHER).is_err() {
-                            // (whoever reads there is told why, and ends)
-                            let at = (self.memory.base() + page * PAGE) as *const u8;
-                            // SAFETY: a page of the region's, where the process's handler answers.
-                            unsafe { at.read_volatile() };
-                        }
-                    }
-                    worker.done();
                 }
             });
         }

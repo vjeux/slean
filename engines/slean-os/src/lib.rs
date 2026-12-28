@@ -6,6 +6,7 @@
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
 
 pub mod late;
+pub mod lend;
 pub mod objects;
 #[cfg(target_os = "linux")]
 pub mod older_c;
@@ -71,6 +72,58 @@ pub fn stack() -> Option<(usize, usize)> {
         windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(&mut low, &mut high);
         (low != 0).then_some((low, high.saturating_sub(low)))
     }
+}
+
+/// The part of the calling thread's stack that lies more than `most` bytes below here, in whole pages. ([`stack`]'s lowest address is above the guard for threads that std
+/// starts, by glibc's and musl's answer and Darwin's; one page more is left as it is all the same.)
+#[cfg(unix)]
+fn rest_of_stack(most: usize) -> Option<(usize, usize)> {
+    let here = 0u8;
+    let here = core::hint::black_box(&raw const here).addr();
+    // SAFETY: `sysconf` has no preconditions.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
+    let (low, _) = stack()?;
+    let from = (low + page).next_multiple_of(page);
+    // (the frames that the next calls need are above it)
+    let to = here.checked_sub(most.max(64 << 10))? / page * page;
+    (from < to).then_some((from, to))
+}
+
+/// The calling thread's stack ends `most` bytes below here from now on, until [`whole_stack`]: what's below isn't there, takes no memory, and whoever gets there
+/// has run over the stack. The lowest address that's left; none where the system can't do that, or where there isn't more anyway.
+pub fn end_stack_below(most: usize) -> Option<usize> {
+    #[cfg(unix)]
+    {
+        let (from, to) = rest_of_stack(most)?;
+        // SAFETY: whole pages of the calling thread's own stack, below every frame that's in use: nobody else has anything there, and what earlier calls left there
+        // nobody reads.
+        let is_gone = unsafe {
+            libc::madvise(from as *mut _, to - from, libc::MADV_DONTNEED);
+            libc::mprotect(from as *mut _, to - from, libc::PROT_NONE) == 0
+        };
+        is_gone.then_some(to)
+    }
+    #[cfg(windows)]
+    {
+        let _ = most;
+        None
+    }
+}
+
+/// All of the calling thread's stack is there again ([`end_stack_below`]). Whether it is: under a limit on a process's data (`ulimit -d`) the system may refuse that.
+pub fn whole_stack() -> bool {
+    #[cfg(unix)]
+    if let Some((from, to)) = rest_of_stack(0) {
+        // SAFETY: as above: pages of the thread's own stack that no frame is on, to be read and written as all of it.
+        return unsafe {
+            libc::mprotect(
+                from as *mut _,
+                to - from,
+                libc::PROT_READ | libc::PROT_WRITE,
+            )
+        } == 0;
+    }
+    true
 }
 
 /// Whether the process gets `size` more bytes for the stack of a thread now. Nothing of it is used: what refuses it is

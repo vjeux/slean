@@ -200,7 +200,7 @@ fn write_deps(path: &FilePath, text: &LString) -> Result<(), IoError> {
 /// What a snapshot's seal says of the module files that `regions` were read of.
 fn modules_said(regions: &LArray<CompactedRegion>) -> Vec<String> {
     let files = files_of(regions);
-    slean_base::concurrency::par_map(files.len(), |i| {
+    slean_base::desks::each(files.len(), |i| {
         let (path, root) = &files[i];
         let holds = reader::bytes_of(path, *root).map(|of| seal::holds(&of));
         let id = reader::told_identity(path, *root).map(|id| id.to_string());
@@ -310,7 +310,7 @@ fn check_modules(
 ) -> Result<(), No> {
     let its: FxHashSet<&str> = said.modules.iter().map(|m| &*m.id).collect();
     let files = files_of(regions);
-    let now = slean_base::concurrency::par_map(files.len(), |i| {
+    let now = slean_base::desks::each(files.len(), |i| {
         let (file, root) = &files[i];
         let id = reader::file_of(file, *root);
         let by_id = id.map(|id| id.to_string()).filter(|id| its.contains(&**id));

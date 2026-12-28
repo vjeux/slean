@@ -201,9 +201,9 @@ struct Done {
 pub struct Prefetch {
     jobs: FxHashMap<usize, (Shared<Ext>, slean_base::thread::JoinHandle<Done>)>,
     /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
-    _permits: slean_base::concurrency::Permits<'static>,
+    _permits: slean_base::concurrency::Permits,
     /// They are joined before the import ends, however it does.
-    _held: slean_base::sync::Held,
+    _held: slean_base::sync::Holding,
 }
 
 /// An empty `IO.FS.Stream.Buffer` in a fresh `IO.Ref`.
@@ -247,8 +247,7 @@ lean_obj::import! {
 /// Under `SLEAN_DEBUG=recheck` it's made by its `addImportedFn` as well, and the process ends where the two aren't the same.
 pub fn table_of(ext: &Ext, entries: &Obj) -> Option<Obj> {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
-    // (Only the files of a build share: a process that isn't one has a single file, and Lake's own import is of a lakefile.)
-    if !lean_obj::session::shares_process() {
+    if !lean_obj::session::has_company() {
         return None;
     }
     let kind = step_of(ext, |step| match step {
@@ -331,7 +330,7 @@ pub fn start(
     // order: a candidate's index is its own
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     candidates.truncate(cap);
-    let permits = slean_base::concurrency::acquire_for_work(candidates.len() + 1, 0);
+    let permits = slean_base::concurrency::acquire_for_work(candidates.len() + 1);
     if mode() != Mode::Check {
         candidates.truncate(permits.helpers());
     }

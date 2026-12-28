@@ -8,7 +8,8 @@
 //!
 //! What a file gets is the very table that Lean's fold makes, object for object: nobody who reads it can tell.
 //!
-//! That's for files that run beside each other. One that has nobody beside it makes its tables as Lean does ([`Known::has_company`]).
+//! That's for files that run beside each other. One that has nobody beside it makes its tables as Lean does ([`lean_obj::session::has_company`]): what each module puts
+//! where takes as long to work out as a file's tables, and it would be for nobody, as a table goes with its file.
 //!
 //! Nobody has to say how long such a table stays, or how many: the file's session holds it ([`MINE`]), and it goes when the file ends. Its nodes are
 //! counted objects as any other, and go with the last table that has them. They lead to the entries of their files' own modules, and to keys that are the
@@ -22,7 +23,7 @@ pub mod tree;
 
 pub use kinds::{INSTANCES, SIMP_LEMMAS, same_instance, same_lemma};
 
-use lean_obj::session::{self, Session, SessionLocal};
+use lean_obj::session::SessionLocal;
 use lean_obj::{LArray, LString, Nat, Obj, Persistent, Shared, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::expr::{FVarId, Literal, LiteralApi, LiteralView};
@@ -323,34 +324,13 @@ static MINE: SessionLocal<Mutex<FxHashMap<(usize, u64), Arc<Table>>>> = SessionL
 /// FR17).
 pub struct Known {
     store: OnceLock<Store>,
-    /// The last file that had no company.
-    alone: Mutex<Weak<Session>>,
 }
 
 impl Known {
     pub const fn new() -> Known {
         Known {
             store: OnceLock::new(),
-            alone: Mutex::new(Weak::new()),
         }
-    }
-
-    /// Whether two of the build's files have run beside each other so far, this one among them. What each module puts where takes as long to work out as
-    /// a file's tables, and until then it would be for nobody: a table goes with its file.
-    fn has_company(&self) -> bool {
-        if self.store.get().is_some() {
-            return true;
-        }
-        let Some(me) = session::current() else {
-            return false;
-        };
-        let mut alone = self.alone.lock().unwrap_or_else(|e| e.into_inner());
-        let other = alone.upgrade().filter(|s| !Arc::ptr_eq(s, &me));
-        let runs = other.is_some_and(|s| !s.is_over());
-        if !runs {
-            *alone = Arc::downgrade(&me);
-        }
-        runs
     }
 
     fn store(&self) -> Option<&Store> {
@@ -998,11 +978,8 @@ impl Store {
 
 impl Kind {
     /// What the import step of the extension `ext` with this state makes of its modules' entries: the state, and the entries scoped to a namespace
-    /// in their order. None where one of them can't be shared, or where the file has nobody to share with.
+    /// in their order. None where one of them can't be shared.
     pub fn import(&self, ext: u64, modules: &LArray<LArray<Entry<Obj>>>) -> Option<Imported> {
-        if !self.known.has_company() {
-            return None;
-        }
         // (what's known may be of modules that a program frees meanwhile, spec 003 FR17)
         slean_base::regions::reading(|| {
             let store = self.known.store()?;
@@ -1057,6 +1034,7 @@ mod tests {
 
     use super::kinds::{instances, simp_lemmas};
     use super::*;
+    use lean_obj::session::Session;
     use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
     use lean_types::lean::meta::instances::{
         InstanceEntry, InstanceEntryApi, Instances, InstancesApi,
@@ -1424,31 +1402,6 @@ mod tests {
         assert_eq!(table(&KIND, &modules).1, made);
     }
 
-    /// spec 012 FR5: a file that has nobody beside it makes its tables as Lean does, and nothing is worked out for others, however many files the
-    /// build had before it: they're over. As soon as two run beside each other they share. (grh-lean, Dec 28, 2026: one module behind an edit took
-    /// 5.5 s for 4.0.)
-    #[test]
-    fn who_is_alone_works_nothing_out_for_others() {
-        static KIND: Kind = instances(by_name);
-        let modules = Shared::new(LArray::from_vec(some_modules(&mut Random::new(10))));
-        let shares = |s: &Arc<Session>| {
-            let import = || KIND.import(0, modules.get()).is_some();
-            s.run(import).unwrap()
-        };
-        let mut over = Vec::new();
-        for _ in 0..3 {
-            let alone = Session::new();
-            // (it asks once for each of its extensions)
-            assert!(!shares(&alone) && !shares(&alone));
-            assert!(KIND.known.store.get().is_none());
-            // (who is over may be there still, until another thread has freed it)
-            alone.end();
-            over.push(alone);
-        }
-        let [one, beside] = [(); 2].map(|()| Session::new());
-        assert!(!shares(&one) && shares(&beside) && shares(&one));
-    }
-
     /// spec 012 FR5: a lemma `← h` takes out `h`, and `h` takes out `← h`, of the names alone: a file that has both goes on from another one's trees
     /// as any other does.
     #[test]
@@ -1482,9 +1435,8 @@ mod tests {
             let file = Session::new();
             let state = file.run(|| KIND.import(0, ms.get()).map(|i| Shared::new(i.state)));
             files.push(file);
-            state.unwrap()
+            state.unwrap().expect("made of the others'")
         };
-        assert!(made(&[&h]).is_none(), "alone");
         // which names there are, and which were taken out, worked out by hand: the later one of `h` and `← h` stays
         let origins = [(1, false), (1, true), (2, true)]
             .map(|(n, inv)| Origin::decl(name("h", n), true, inv));
@@ -1515,7 +1467,7 @@ mod tests {
                 [false, true, false],
             ),
         ] {
-            let [one, other] = [(); 2].map(|()| made(&file).unwrap());
+            let [one, other] = [(); 2].map(|()| made(&file));
             assert_eq!(says(&one), (names, erased));
             assert_eq!(says(&other), (names, erased));
             let trees = |s: &Shared<Obj>| {

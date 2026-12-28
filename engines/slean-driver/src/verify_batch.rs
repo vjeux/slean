@@ -13,10 +13,11 @@ use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
+use slean_base::desks;
 use slean_base::sync::{Arc, Mutex, OnceLock};
 use slean_lean::env::add_decl::{AtWork, asks_for_unchecked};
 use std::io::{BufRead, Write};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
 
 const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
@@ -97,20 +98,19 @@ static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 /// the file has its session interrupted (`IO.checkCanceled` true in its elaboration and its tasks), so that
 /// it stops at its next check and fails as a timeout.
 fn watch_deadline(timeout: std::time::Duration) {
-    let _ = slean_base::thread::Builder::new()
-        .name("verify-batch-deadline".into())
-        .spawn(move || {
-            loop {
-                std::thread::sleep(std::time::Duration::from_millis(20));
-                let mut r = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
-                if let Some(r) = r.as_mut().filter(|r| !r.late)
-                    && r.started.elapsed() >= timeout
-                {
-                    r.session.interrupt();
-                    r.late = true;
-                }
+    let watch = move || {
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            let mut r = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(r) = r.as_mut().filter(|r| !r.late)
+                && r.started.elapsed() >= timeout
+            {
+                r.session.interrupt();
+                r.late = true;
             }
-        });
+        }
+    };
+    let _ = desks::outside("verify-batch-deadline", "a file's clock", watch);
 }
 
 /// How often a worker's memory is read against `--memory-limit-mb`.
@@ -135,7 +135,7 @@ pub fn main(args: &[String]) -> i32 {
 }
 
 fn run(args: &[String]) -> Result<i32, String> {
-    let (mut input, mut out, mut jobs, mut worker) = (None, None, None, false);
+    let (mut input, mut out, mut worker) = (None, None, false);
     let mut timeout = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -147,11 +147,8 @@ fn run(args: &[String]) -> Result<i32, String> {
             "--out" => out = Some(it.next().ok_or("--out needs a file")?.clone()),
             "--jobs" => {
                 let n = it.next().ok_or("--jobs needs a number")?;
-                jobs = Some(
-                    n.parse::<usize>()
-                        .map_err(|_| format!("--jobs: {n}"))?
-                        .max(1),
-                );
+                let jobs = n.parse::<usize>().map_err(|_| format!("--jobs: {n}"))?;
+                slean_base::concurrency::set_budget(jobs);
             }
             "--timeout-ms" => {
                 let n = it.next().ok_or("--timeout-ms needs a number")?;
@@ -177,7 +174,6 @@ fn run(args: &[String]) -> Result<i32, String> {
             s => input = Some(s.to_string()),
         }
     }
-    let jobs = jobs.unwrap_or_else(slean_base::concurrency::budget);
     let started = Instant::now();
     let snippets = read_snippets(input.as_deref().unwrap_or("-"))?;
     let n = snippets.len();
@@ -202,7 +198,7 @@ fn run(args: &[String]) -> Result<i32, String> {
         }
         return Ok(0);
     } else {
-        run_alone_each(snippets, headers, jobs, timeout)?
+        run_alone_each(&snippets, &headers, timeout)?
     };
     let mut text = String::new();
     for r in &results {
@@ -269,49 +265,35 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
     Ok(out)
 }
 
-/// spec 033 FR2: each file checked in a worker process of its own, `jobs` of them at a time and no
+/// spec 033 FR2: each file checked in a worker process of its own, as many of them at a time as this process has threads (`--jobs`) and no
 /// more than the memory holds ([`Gate`]). Files that shared a process shared what Lean keeps in it: the
 /// facts derived from an imported constant (its equations), the tables of linters, attributes and
 /// elaborators. One file's code could so change another's verdict: a file that put a false equation in
 /// that table made the next one's wrong proof pass (Dec 22, 2026).
 fn run_alone_each(
-    files: Vec<Snippet>,
-    headers: Vec<String>,
-    jobs: usize,
+    files: &[Snippet],
+    headers: &[String],
     timeout: Option<std::time::Duration>,
 ) -> Result<Vec<Json>, String> {
-    let n = files.len();
-    let batch = Arc::new((files, headers, Gate::new(), AtomicUsize::new(0)));
-    let (tx, rx) = std::sync::mpsc::channel();
-    for k in 0..jobs.min(n) {
-        let (batch, tx) = (batch.clone(), tx.clone());
-        // A machine whose threads are all taken starts fewer of them (the files wait for those that run), and none is an error that says so,
-        // not a panic (Dec 25, 2026: a batch on a full machine ended with one, and its caller read an older batch's answers).
-        let started = slean_base::thread::Builder::new().spawn(move || {
-            let (files, headers, gate, next) = &*batch;
-            loop {
-                let i = next.fetch_add(1, Ordering::Relaxed);
-                let Some(s) = files.get(i) else { return };
-                let place = gate.enter(&headers[i]);
-                let r = run_alone(s, timeout, &place);
-                if tx.send((i, r)).is_err() {
-                    return;
-                }
-            }
-        });
-        match started {
-            Ok(_) => {}
-            Err(e) if k == 0 => return Err(format!("no thread could be started: {e}")),
-            Err(_) => break,
+    let (gate, failed) = (Gate::new(), AtomicBool::new(false));
+    // (A piece waits for its worker, or for room for one, at a place of this process's own: it's the worker that works there. A machine whose threads are all
+    // taken has fewer pieces begun, one at least.)
+    let checked = desks::each(files.len(), |i| {
+        if failed.load(Ordering::Relaxed) {
+            return Err(String::new());
         }
+        let place = gate.enter(&headers[i]);
+        let r = run_alone(&files[i], timeout, &place);
+        failed.fetch_or(r.is_err(), Ordering::Relaxed);
+        r
+    });
+    let first = checked
+        .iter()
+        .find(|r| matches!(r, Err(e) if !e.is_empty()));
+    match first {
+        Some(Err(e)) => Err(e.clone()),
+        _ => checked.into_iter().collect(),
     }
-    drop(tx);
-    let mut results: Vec<Option<Json>> = vec![None; n];
-    for (i, r) in rx {
-        results[i] = Some(r?);
-    }
-    let all: Option<Vec<Json>> = results.into_iter().collect();
-    all.ok_or_else(|| "a file was not checked".to_string())
 }
 
 /// The memory the workers may take at once: a worker reserves what its header's import took when it
@@ -501,7 +483,8 @@ fn run_worker(
     use std::io::Read;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     WORKERS.fetch_add(1, Ordering::Relaxed);
-    let mut child = std::process::Command::new(exe)
+    let mut worker = std::process::Command::new(exe);
+    worker
         .args([crate::COMMAND, "verify-batch", "--worker", "-"])
         .args(
             timeout
@@ -521,8 +504,8 @@ fn run_worker(
         )
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
+        .stderr(std::process::Stdio::piped());
+    let mut child = slean_base::thread::with_room(|| worker.spawn())
         .map_err(|e| format!("verify-batch worker: {e}"))?;
     let nonce = fresh_nonce();
     let mut input = json!({"nonce": nonce}).to_string();
@@ -533,25 +516,26 @@ fn run_worker(
     let mut stderr_pipe = child.stderr.take().ok_or("worker stderr")?;
     let stdout = child.stdout.take().ok_or("worker stdout")?;
     let (tx, rx) = std::sync::mpsc::channel::<String>();
-    let spawn = slean_base::thread::Builder::new;
-    let threads = spawn()
-        .spawn(move || stdin.write_all(input.as_bytes()))
-        .and_then(|writer| {
-            let stderr_reader = spawn().spawn(move || {
-                let mut s = String::new();
-                let _ = stderr_pipe.read_to_string(&mut s);
-                s
-            })?;
-            let stdout_reader = spawn().spawn(move || {
-                for line in std::io::BufReader::new(stdout).lines() {
-                    let Ok(line) = line else { break };
-                    if tx.send(line).is_err() {
-                        break;
-                    }
+    const WORKERS_PIPE: &str = "a worker's pipe";
+    let threads = desks::outside("verify-batch-in", WORKERS_PIPE, move || {
+        stdin.write_all(input.as_bytes())
+    })
+    .and_then(|writer| {
+        let stderr_reader = desks::outside("verify-batch-err", WORKERS_PIPE, move || {
+            let mut s = String::new();
+            let _ = stderr_pipe.read_to_string(&mut s);
+            s
+        })?;
+        let stdout_reader = desks::outside("verify-batch-out", WORKERS_PIPE, move || {
+            for line in std::io::BufReader::new(stdout).lines() {
+                let Ok(line) = line else { break };
+                if tx.send(line).is_err() {
+                    break;
                 }
-            })?;
-            Ok((writer, stderr_reader, stdout_reader))
-        });
+            }
+        })?;
+        Ok((writer, stderr_reader, stdout_reader))
+    });
     let (writer, stderr_reader, stdout_reader) = match threads {
         Ok(t) => t,
         Err(e) => {

@@ -542,14 +542,7 @@ impl Check {
     /// A copy of the toolchain at `to`: its own files, its big ones sharing their blocks where they can.
     fn toolchain_at(&self, to: &Path) -> Result<(), String> {
         let _ = std::fs::remove_dir_all(to);
-        let r = Command::new("cp")
-            .args(["-r", "--reflink=auto"])
-            .args([&self.toolchain, to])
-            .status();
-        match r {
-            Ok(s) if s.success() => Ok(()),
-            r => Err(format!("cp of the toolchain: {r:?}")),
-        }
+        crate::corpus::prepare::cow_copy(&self.toolchain, to)
     }
 
     /// The core's pack, damaged in a copy of the toolchain.

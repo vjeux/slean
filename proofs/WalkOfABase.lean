@@ -41,8 +41,10 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `1a03e304` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `db4b6000` |
 | `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `52e5f755` |
-| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `a3df5741` |
-| the same: their cells, and the count that each begins with | `engines/slean-olean-abi/src/import.rs` `fill` | `02bb0e59` |
+| `Made`: the maps of constants, where they stay | `engines/slean-olean-abi/src/import.rs` `build_maps` | `4f2c37bb` |
+| the same: their arrays | `engines/slean-olean-abi/src/import.rs` `Memory::map` | `c7ffa874` |
+| the same: their cells | `engines/slean-olean-abi/src/import.rs` `new_cell` | `8c62d328` |
+| the same: the count that each begins with | `engines/slean-olean-abi/src/import.rs` `Memory::room` | `90697d6d` |
 | `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
 | `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `04790aea` |
 | `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `589340bc` |

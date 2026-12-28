@@ -10,6 +10,7 @@
 //! does.
 
 use crate::toolchain::Release;
+use slean_base::desks::{Kind, Later, later, promised};
 use slean_base::layout::{Layout, Workspace, in_lake_dir};
 use slean_pack::cdn::install::expected;
 use std::path::Path;
@@ -21,7 +22,7 @@ use std::path::Path;
 /// Lake would otherwise build, or fetch from Reservoir first), with `toolchain`'s Lean.
 ///
 /// spec 035 FR21: the install (the prefetch joined, the index read, the staged install committed)
-/// runs on a thread of its own while the build goes on: until it is in place or failed, whatever
+/// runs while the build goes on: until it is in place or failed, whatever
 /// this process reads under a dependency package's build directory waits for it
 /// ([`slean_base::fsgate`]), so that Lake describes the build (its jobs, its modules' headers)
 /// meanwhile and nothing sees the packages half installed. Dropping the [`Filling`] waits for it.
@@ -59,7 +60,7 @@ pub fn fill_root(ws: Workspace, release: &Release) -> Filling {
     }
     let gate = slean_base::fsgate::close(dirs);
     let release = release.clone();
-    Filling(Some(slean_base::thread::spawn(move || {
+    Filling(Some(begun(move || {
         let _gate = gate;
         // The install's own reads never wait for it.
         let installed = slean_base::fsgate::exempt(|| {
@@ -70,6 +71,15 @@ pub fn fill_root(ws: Workspace, release: &Release) -> Filling {
         }
         installed
     })))
+}
+
+/// `f`, a download or an install, begun as soon as somebody is free, before all else: a build can't do much before it. Others wait for what it opens or says, which isn't
+/// waiting for it: so where the system gives slean no thread, it's done here, now.
+fn begun<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Later<T> {
+    let all_wait_for_it = Kind::ranked(u64::MAX);
+    let begun = later(all_wait_for_it, f);
+    slean_base::desks::does_what_nobody_comes_for();
+    begun
 }
 
 /// Whether this process asks a channel at all.
@@ -149,43 +159,21 @@ fn never_built(build: &Path) -> bool {
 /// first): the names of the packages the channel's object for the workspace's revisions goes into,
 /// or `None` (no prefetch, nothing served, or a failure).
 fn prefetch_installs() -> Option<Vec<String>> {
-    let mut d = DECIDED.lock().unwrap_or_else(|e| e.into_inner());
-    while matches!(*d, Decision::Pending) {
-        d = DECIDED_CV.wait(d).unwrap_or_else(|e| e.into_inner());
-    }
-    match &*d {
-        Decision::Packages(names) => Some(names.clone()),
-        _ => None,
-    }
-}
-
-/// [`prefetch_installs`]'s answer, which the prefetch thread gives.
-enum Decision {
-    /// No prefetch, or it decided nothing would be installed.
-    None,
-    /// The prefetch runs and has not read the channel's index yet.
-    Pending,
-    /// The packages its object goes into.
-    Packages(Vec<String>),
-}
-
-static DECIDED: slean_base::sync::Mutex<Decision> = slean_base::sync::Mutex::new(Decision::None);
-static DECIDED_CV: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
-
-/// The prefetch's decision given ([`prefetch_installs`]).
-fn decide(d: Decision) {
-    *DECIDED.lock().unwrap_or_else(|e| e.into_inner()) = d;
-    DECIDED_CV.notify_all();
+    let mut begun = PREFETCH.lock().unwrap_or_else(|e| e.into_inner());
+    let installs = begun.as_mut()?.installs.take();
+    drop(begun);
+    // (none where the prefetch ended in the middle: nothing is installed behind the build then)
+    installs?.try_get()?
 }
 
 /// spec 035 FR21: an install [`fill_root`] runs while the build goes on; dropping it waits for
 /// the install.
-pub struct Filling(Option<slean_base::thread::JoinHandle<bool>>);
+pub struct Filling(Option<Later<bool>>);
 
 impl Drop for Filling {
     fn drop(&mut self) {
-        if let Some(h) = self.0.take() {
-            let _ = h.join();
+        if let Some(install) = self.0.take() {
+            install.is_done();
         }
     }
 }
@@ -347,15 +335,19 @@ fn record_check(ws: &Workspace, toolchain: &str, check: Check) {
 /// `lake --no-cdn` (spec 035 FR16): this process fetches nothing, whatever `SLEAN_CDN` says.
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The prefetch [`prefetch`] started, until [`join_prefetch`] waits for it.
-static PREFETCH: slean_base::sync::Mutex<Option<slean_base::thread::JoinHandle<()>>> =
-    slean_base::sync::Mutex::new(None);
+/// The prefetch [`prefetch`] started, until [`fetched`] waits for it.
+static PREFETCH: slean_base::sync::Mutex<Option<Begun>> = slean_base::sync::Mutex::new(None);
 
-/// spec 035 FR21, FR39: what the prefetch got for the revisions it then read, until [`fill_from`] takes
-/// it or the build ends without it (dropped: its staging removed).
-static FETCHED: slean_base::sync::Mutex<Option<Fetched>> = slean_base::sync::Mutex::new(None);
+/// A prefetch.
+struct Begun {
+    /// What [`prefetch_installs`] gives, which asks once.
+    installs: Option<Later<Option<Vec<String>>>>,
+    /// spec 035 FR21, FR39: what it got for the revisions it then read, until [`fill_from`] takes it or the build ends without it (dropped: its
+    /// staging removed).
+    got: Later<Option<Fetched>>,
+}
 
-/// See [`FETCHED`]: the revisions the workspace pinned, and the install staged for them or why none is.
+/// See [`Begun`]: the revisions the workspace pinned, and the install staged for them or why none is.
 type Fetched = (
     Vec<slean_pack::cdn::PackageRev>,
     Result<slean_pack::cdn::install::Staged, FillError>,
@@ -389,32 +381,22 @@ pub fn prefetch(dir: &Path) -> Prefetching {
     };
     // spec 031 FR106: a download is in no plan.
     crate::plan::unrecordable("the CDN prefetch");
-    decide(Decision::Pending);
-    let h = slean_base::thread::spawn(move || {
-        // Nothing decided when the prefetch ends (nothing served, or a failure, a panic included,
-        // before the decision): nothing installed behind the build.
-        struct Undecided;
-        impl Drop for Undecided {
-            fn drop(&mut self) {
-                let mut d = DECIDED.lock().unwrap_or_else(|e| e.into_inner());
-                if matches!(*d, Decision::Pending) {
-                    *d = Decision::None;
-                    DECIDED_CV.notify_all();
-                }
-            }
-        }
-        let _undecided = Undecided;
+    let (says, installs) = promised();
+    let got = begun(move || {
         let Ok(pins) = slean_pack::cdn::install::pins(&ws.dir) else {
-            return;
+            says.is(None);
+            return None;
         };
         // spec 035 FR21: the install's own work, which the build's readers wait for.
         let got = slean_base::fsgate::exempt(|| {
             stage_from_channel(&base, &ws, &release, &pins, |entry| {
-                decide(Decision::Packages(
+                says.is(Some(
                     entry.packages.iter().map(|p| p.name.clone()).collect(),
                 ));
             })
         });
+        // (where it was said already, that holds: else nothing was served, or it failed before that)
+        says.is(None);
         slean_pack::cdn::log(&match &got {
             Ok(_) => format!(
                 "slean-cdn: {}: prefetched: its object and Lake files are in the cache, their install staged in .lake",
@@ -422,30 +404,28 @@ pub fn prefetch(dir: &Path) -> Prefetching {
             ),
             Err(e) => format!("slean-cdn: {}: prefetch: {}", ws.dir.display(), e.message),
         });
-        *FETCHED.lock().unwrap_or_else(|e| e.into_inner()) = Some((pins, got));
+        Some((pins, got))
     });
-    *PREFETCH.lock().unwrap_or_else(|e| e.into_inner()) = Some(h);
+    let installs = Some(installs);
+    *PREFETCH.lock().unwrap_or_else(|e| e.into_inner()) = Some(Begun { installs, got });
     Prefetching
 }
 
-/// A build's prefetch ([`prefetch`]): waited for when the build ends ([`join_prefetch`]).
+/// A build's prefetch ([`prefetch`]): waited for when the build ends ([`fetched`]).
 pub struct Prefetching;
 
 impl Drop for Prefetching {
     fn drop(&mut self) {
-        join_prefetch();
         // An install the build did not commit: its staging removed.
-        drop(FETCHED.lock().unwrap_or_else(|e| e.into_inner()).take());
+        drop(fetched());
     }
 }
 
-/// Waits for the prefetch this process started, if any: before an install, and when the build
+/// What the prefetch this process started got, if there was one, which is waited for: before an install, and when the build
 /// ends, so that no download outlives the build (a cut one stays a resumable `.part`).
-pub fn join_prefetch() {
-    let h = PREFETCH.lock().unwrap_or_else(|e| e.into_inner()).take();
-    if let Some(h) = h {
-        let _ = h.join();
-    }
+fn fetched() -> Option<Fetched> {
+    let begun = PREFETCH.lock().unwrap_or_else(|e| e.into_inner()).take();
+    begun?.got.try_get()?
 }
 
 /// [`prefetch`]'s guards for the workspace `ws`: some dependency package was never built, and the channel was not checked
@@ -546,11 +526,11 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> boo
         return false;
     };
     // FR9: a prefetch of the same assets finishes first (one download of each).
-    join_prefetch();
+    let fetched = fetched();
     // spec 031 FR106: an install is in no plan.
     crate::plan::unrecordable("the CDN install");
     let key = toolchain_key(release);
-    match fill_from(&base, ws, release) {
+    match fill_from(&base, ws, release, fetched) {
         Ok(done) => {
             record_check(ws, &key, Check::Heard);
             slean_pack::cdn::log(&format!(
@@ -619,9 +599,9 @@ fn fill_from(
     base: &str,
     ws: &Workspace,
     release: &Release,
+    fetched: Option<Fetched>,
 ) -> Result<slean_pack::cdn::install::Installed, FillError> {
     let pins = slean_pack::cdn::install::pins(&ws.dir)?;
-    let fetched = FETCHED.lock().unwrap_or_else(|e| e.into_inner()).take();
     let fetched =
         fetched.filter(|(then, got)| *then == pins && got.as_ref().map_or(true, |s| s.is_for(ws)));
     let staged = match fetched {
@@ -775,5 +755,47 @@ mod tests {
             assert!(!checked_already_at(&at(), tc, then - UNNEEDED_SECS));
         }
         let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    /// spec 010 FR91, spec 035 FR21: where the system gives slean no thread, an install that readers wait for, and a download whose decision `lake` waits for, are done by who
+    /// began them. (Left in the queue, nobody would open the directories that the one has closed, or say what the other was to say.)
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_install_that_no_thread_comes_for_is_done_by_who_began_it() {
+        use nix::sys::resource::{Resource, getrlimit, setrlimit};
+        let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
+        if !alone.is_set() {
+            let test = "cdn::tests::an_install_that_no_thread_comes_for_is_done_by_who_began_it";
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            child.args(["--exact", test, "--nocapture", "--test-threads=1"]);
+            child.env(alone.name, "1").env("LEAN_NUM_THREADS", "4");
+            let mut child = child.stdout(std::process::Stdio::piped()).spawn().unwrap();
+            let start = std::time::Instant::now();
+            while child.try_wait().unwrap().is_none() {
+                if start.elapsed() > std::time::Duration::from_secs(60) {
+                    child.kill().unwrap();
+                    panic!("it stands still");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let out = child.wait_with_output().unwrap();
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success() && said.contains("all well"), "{said}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("slean-cdn-alone-{}", std::process::id()));
+        // (2 MiB more of addresses than there are now is no thread's stack)
+        let statm = std::fs::read_to_string("/proc/self/statm").unwrap();
+        let pages: u64 = statm.split(' ').next().unwrap().parse().unwrap();
+        let (_, hard) = getrlimit(Resource::RLIMIT_AS).unwrap();
+        setrlimit(Resource::RLIMIT_AS, pages * 4096 + (2 << 20), hard).unwrap();
+        let gate = slean_base::fsgate::close(vec![dir.join("build")]);
+        let install = begun(move || drop(gate));
+        slean_base::fsgate::wait(&dir.join("build/lib/lean/M.trace"));
+        let (says, said) = promised();
+        let download = begun(move || says.is(7));
+        assert_eq!(said.try_get(), Some(7));
+        assert!(install.is_done() && download.is_done());
+        println!("all well");
     }
 }

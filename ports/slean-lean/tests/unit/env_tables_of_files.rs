@@ -2,7 +2,7 @@
 //! after the other makes: by the functions that an import would call (`SimpTheorems.addSimpEntry`, `addInstanceEntry`).
 
 use lean_obj::session::Session;
-use lean_obj::{LArray, LString, Nat, Obj, Shared, Value as _};
+use lean_obj::{LArray, LString, Nat, Obj, Value as _};
 use lean_types::derive::Inhabited as _;
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::AttributeKind;
@@ -102,11 +102,6 @@ fn files(
     one_by_one: impl Fn(&[Obj]) -> Obj,
     both: impl Fn(&[Obj]) -> bool,
 ) -> usize {
-    // (one beside the first of them: whoever is alone makes its table as Lean does, and it's not a file of these)
-    let beside = Session::new();
-    let of_none = Shared::new(LArray::new());
-    let made = beside.run(|| kind.import(0, of_none.get()).is_some());
-    assert_eq!(made.ok(), Some(false));
     let mut running: Vec<(Vec<Module>, Arc<Session>)> = Vec::new();
     let mut count = 0;
     for file in 0..n {

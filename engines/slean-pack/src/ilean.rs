@@ -636,14 +636,13 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
     })
 }
 
-/// `f` over `items`, an item each on the threads the process's budget lends (spec 010 FR58), the
-/// results in order (each item dropped on the thread that took it).
+/// `f` over `items` on several threads, the results in order (each item dropped on the thread that took it).
 fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
     let items: Vec<slean_base::sync::Mutex<Option<T>>> = items
         .into_iter()
         .map(|t| slean_base::sync::Mutex::new(Some(t)))
         .collect();
-    slean_base::concurrency::par_map(items.len(), |k| {
+    slean_base::desks::each(items.len(), |k| {
         f(items[k]
             .lock()
             .unwrap_or_else(|e| e.into_inner())

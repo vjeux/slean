@@ -27,25 +27,24 @@ crate::noted! {
 /// Runs `f` on this thread exempt from the gate: the install's own work (the downloads, the
 /// staging, the commit and what it records after), which the gate waits for.
 pub fn exempt<R>(f: impl FnOnce() -> R) -> R {
+    with_exempt(true, f)
+}
+
+/// `f` as on a thread that is or isn't one of the install's: a piece of work is what the thread was that made it, whoever does it ([`crate::desks`]).
+pub(crate) fn with_exempt<R>(is: bool, f: impl FnOnce() -> R) -> R {
     struct Restore(bool);
     impl Drop for Restore {
         fn drop(&mut self) {
             EXEMPT.with(|e| e.set(self.0));
         }
     }
-    let _restore = Restore(EXEMPT.with(|e| e.replace(true)));
+    let _restore = Restore(EXEMPT.with(|e| e.replace(is)));
     f()
 }
 
-/// `f`, to run on another thread for this one: exempt there if this thread is ([`exempt`]). Every helper that the
-/// process's budget lends gets its work so ([`crate::concurrency`]): what an install spreads is its own work still.
-pub fn lent<R>(f: impl FnOnce() -> R) -> impl FnOnce() -> R {
-    let ours = EXEMPT.with(|e| e.get());
-    move || {
-        // (std's own size, which these threads have: the system says where a stack ends, this is for where it doesn't)
-        let _signals = crate::stack::started_with(2 << 20);
-        if ours { exempt(f) } else { f() }
-    }
+/// Whether the calling thread is ([`exempt`]).
+pub(crate) fn is_exempt() -> bool {
+    EXEMPT.get()
 }
 
 /// The gate closed on some directories; dropping it opens the gate.
@@ -100,9 +99,11 @@ fn wait_closed(path: &Path) {
         }
         _ => path,
     };
+    let is_shut = |dirs: &mut Vec<PathBuf>| dirs.iter().any(|d| path.starts_with(d) && path != d);
     let mut dirs = DIRS.lock().unwrap_or_else(|e| e.into_inner());
-    while dirs.iter().any(|d| path.starts_with(d) && path != d) {
-        dirs = OPENED.wait(dirs).unwrap_or_else(|e| e.into_inner());
+    if is_shut(&mut dirs) {
+        // (the install's own work may need this thread's place)
+        crate::desks::rests(|| drop(OPENED.wait_while(dirs, is_shut)));
     }
 }
 
@@ -145,25 +146,24 @@ mod tests {
         let gate = close(vec![dir.join("build")]);
         let (done, told) = std::sync::mpsc::channel();
         crate::thread::spawn(move || {
-            use crate::concurrency::{Budget, join_on, par_map_on};
+            use crate::desks::{both, each};
             let inside = dir.join("build/lib/lean/M.trace");
-            let (two, both) = (Budget::new(2), std::sync::Barrier::new(2));
             exempt(|| {
                 wait(&inside);
                 let _ = done.send("itself");
-                join_on(&two, || wait(&inside), || ());
+                both(|| wait(&inside), || wait(&inside));
                 let _ = done.send("a helper");
-                par_map_on(&two, 2, 0, None, |_| {
-                    both.wait();
+                each(2 * crate::concurrency::budget(), |_| {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
                     wait(&inside)
                 });
-                let _ = done.send("a burst's helper");
+                let _ = done.send("many helpers");
             });
         });
         let told: Vec<_> =
             std::iter::from_fn(|| told.recv_timeout(std::time::Duration::from_secs(10)).ok())
                 .collect();
         drop(gate);
-        assert_eq!(told, ["itself", "a helper", "a burst's helper"]);
+        assert_eq!(told, ["itself", "a helper", "many helpers"]);
     }
 }

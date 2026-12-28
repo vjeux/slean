@@ -135,6 +135,29 @@ fn an_evaluation_that_holds_a_lock_is_not_left() {
     assert_eq!(evaluate(leave), None);
 }
 
+/// spec 015 FR90, spec 010 FR116: an evaluation isn't left while other threads may read its frames: in a `scope`, or while it lends a
+/// function. (A loan that was left stayed open, and whoever had it called into a stack that goes back with the session.) One inside such
+/// an evaluation is, whose own frames nobody reads.
+#[test]
+fn an_evaluation_that_lends_is_not_left() {
+    use slean_os::lend::lend;
+    let in_a_scope = evaluate(|| slean_base::sync::scope(|_| leave()));
+    assert_eq!(in_a_scope, Some(false));
+    let mut loan = None;
+    let lends = evaluate(|| {
+        let mine = [7u64; 64];
+        let f = |_: &usize| assert_eq!(mine, [7; 64]);
+        lend(&f, |l| {
+            loan = Some(l.clone());
+            let inner = evaluate(|| down(10, &|| assert!(leave())));
+            (leave(), inner)
+        })
+    });
+    assert_eq!(lends, Some((false, None)));
+    assert!(loan.expect("it was lent").enter().is_none());
+    assert_eq!(evaluate(leave), None, "nothing is lent any more");
+}
+
 /// spec 015 FR90: an evaluation that can't be left changes nothing on its way to finding that out.
 /// In a build that unwinds it goes on as a panic through frames that expect their own state, so a
 /// thread-local that can be put back must still hold the evaluation's value where another one

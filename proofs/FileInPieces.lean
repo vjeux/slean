@@ -43,12 +43,12 @@ How much memory the pieces hold is no matter of what comes out, and isn't proved
 | `Walk`, `elements_first` | `engines/slean-olean/src/writer.rs` `walk` | `1a276da8` |
 | `add` | `engines/slean-olean/src/writer.rs` `Compactor::write` | `f655975d` |
 | `Goes` | `engines/slean-olean/src/writer.rs` `Compactor::compact_root` | `9d6f03b7` |
-| `pieces`: which run is whose, and which count | `engines/slean-olean/src/writer/pieces.rs` `Compactor::in_pieces` | `42a16622` |
+| `pieces`: which run is whose, and which count | `engines/slean-olean/src/writer/pieces.rs` `Compactor::in_pieces` | `d11d0208` |
 | `Piece`: its walk | `engines/slean-olean/src/writer/pieces.rs` `alone` | `e56cea87` |
 | `Piece`: `add` | `engines/slean-olean/src/writer/pieces.rs` `Walk::write` | `9579d5c9` |
-| `kept`: which two can be equal | `engines/slean-olean/src/writer/pieces.rs` `in_two` | `5afeaf20` |
+| `kept`: which two can be equal | `engines/slean-olean/src/writer/pieces.rs` `in_two` | `023bcbc9` |
 | `kept`: which are | `engines/slean-olean/src/writer/pieces.rs` `there_before` | `b982b298` |
-| `together_keeps`, `place_in_piece` | `engines/slean-olean/src/writer/pieces.rs` `Compactor::put_behind` | `6f9a56e5` |
+| `together_keeps`, `place_in_piece` | `engines/slean-olean/src/writer/pieces.rs` `Compactor::put_behind` | `01e93a56` |
 | `bytes`: `put` | `engines/slean-olean/src/writer/put.rs` `put` | `74c1121a` |
 | `bytes`: `put`, its own place | `engines/slean-olean/src/writer/put.rs` `lies_at` | `451e33f0` |
 | the words that say what's held | `engines/slean-olean/src/writer/put.rs` `held` | `00811703` |

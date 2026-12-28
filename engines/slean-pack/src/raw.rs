@@ -240,6 +240,8 @@ pub struct Pack {
     file: Option<Arc<Opened>>,
     /// [`Pack::is_read`].
     is_read: bool,
+    /// [`Pack::is_still_at`].
+    known: Option<slean_olean::file::Known>,
 }
 
 /// See [`Pack::below`], by the package.
@@ -366,7 +368,7 @@ impl Pack {
     }
 
     /// Whether the pack's contents are those that its content id names: every section that the id covers
-    /// is read (on the threads the process's budget lends).
+    /// is read (on several threads).
     pub fn is_what_it_says(&self) -> bool {
         let b = self.bytes();
         let hashes =
@@ -397,6 +399,18 @@ impl Pack {
     /// The file that the pack was read from, open, if it's a package's and was read from one ([`crate::install::open`]).
     pub fn file(&self) -> Option<&Arc<Opened>> {
         self.file.as_ref()
+    }
+
+    /// Whether the file at `path` is the one that this pack was read from, the same version, by one look at it. A no says nothing:
+    /// [`crate::install::open`] has to be asked. (Of a compact pack it isn't known: what's read of one is its raw copy, another file.)
+    pub fn is_still_at(&self, path: &std::path::Path) -> bool {
+        self.known.as_ref().is_some_and(|known| known.is_at(path))
+    }
+
+    /// The pack, which lies raw in the file `file` at its path.
+    pub(crate) fn in_itself(mut self, file: &Opened) -> Pack {
+        self.known = Some(file.known());
+        self
     }
 
     /// The pack, read from the file `file`.
@@ -510,6 +524,7 @@ impl Pack {
             below: Default::default(),
             file: None,
             is_read: false,
+            known: None,
             bytes,
             of,
             profile,

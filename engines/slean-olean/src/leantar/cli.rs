@@ -3,7 +3,6 @@
 
 use crate::leantar::ltar;
 use crate::leantar::ltar::UnpackError;
-use rayon::prelude::*;
 use std::borrow::Cow;
 use std::fs::File;
 use std::io;
@@ -110,7 +109,7 @@ fn run(args: impl Iterator<Item = String>) -> Result<i32, &'static str> {
                     .ok_or("--jobs missing argument")?
                     .parse::<usize>()
                     .unwrap();
-                // spec 010 FR58: the process's thread budget, which its pool takes.
+                // (spec 010 FR58)
                 slean_base::concurrency::set_budget(jobs);
             }
             "-d" | "-x" => {
@@ -228,57 +227,53 @@ fn run(args: impl Iterator<Item = String>) -> Result<i32, &'static str> {
 
         let mut error = AtomicBool::new(false);
         let fail = || error.store(true, std::sync::atomic::Ordering::Relaxed);
-        // spec 010 FR58: on the process's pool, of its thread budget (`--jobs`).
-        slean_base::concurrency::start_pool();
-        args_vec
-            .into_par_iter()
-            .for_each(|Arg { base, file, hash }| {
-                if verbose {
-                    println!("unpacking {file}");
-                }
-                let mut basedirs = Cow::Borrowed(&basedirs);
-                for (i, basedir2) in base.iter().enumerate() {
-                    if let Some(basedir2) = basedir2 {
-                        let basedirs = basedirs.to_mut();
-                        if let Some(b) = basedirs.get_mut(i) {
-                            b.clone_from(basedir2)
-                        } else {
-                            assert_eq!(
-                                i,
-                                basedirs.len(),
-                                "{file}: missing basedir {}",
-                                basedirs.len()
-                            );
-                            basedirs.push(basedir2.clone())
-                        }
-                    }
-                }
-                let tarfile = match File::open(&file) {
-                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                        eprintln!("{file} not found");
-                        return fail();
-                    }
-                    e => BufReader::new(e.unwrap()),
-                };
-                if let Err(e) = ltar::unpack(&basedirs, tarfile, force, hash, verbose) {
-                    if matches!(&e, UnpackError::IOError(e)
-          if matches!(e.kind(), io::ErrorKind::UnexpectedEof))
-                    {
-                        if delete_corrupted {
-                            eprintln!("{file}: removing corrupted file");
-                            let _ = std::fs::remove_file(file);
-                        } else {
-                            eprintln!(
-                                "{file}: file is corrupted, try deleting or redownloading it"
-                            );
-                            fail()
-                        }
+        // (spec 010 FR116: on as many threads as `--jobs` says)
+        slean_base::desks::each(args_vec.len(), |i| {
+            let Arg { base, file, hash } = &args_vec[i];
+            if verbose {
+                println!("unpacking {file}");
+            }
+            let mut basedirs = Cow::Borrowed(&basedirs);
+            for (i, basedir2) in base.iter().enumerate() {
+                if let Some(basedir2) = basedir2 {
+                    let basedirs = basedirs.to_mut();
+                    if let Some(b) = basedirs.get_mut(i) {
+                        b.clone_from(basedir2)
                     } else {
-                        eprintln!("{file}: {e}");
+                        assert_eq!(
+                            i,
+                            basedirs.len(),
+                            "{file}: missing basedir {}",
+                            basedirs.len()
+                        );
+                        basedirs.push(basedir2.clone())
+                    }
+                }
+            }
+            let tarfile = match File::open(&file) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    eprintln!("{file} not found");
+                    return fail();
+                }
+                e => BufReader::new(e.unwrap()),
+            };
+            if let Err(e) = ltar::unpack(&basedirs, tarfile, force, *hash, verbose) {
+                if matches!(&e, UnpackError::IOError(e)
+          if matches!(e.kind(), io::ErrorKind::UnexpectedEof))
+                {
+                    if delete_corrupted {
+                        eprintln!("{file}: removing corrupted file");
+                        let _ = std::fs::remove_file(file);
+                    } else {
+                        eprintln!("{file}: file is corrupted, try deleting or redownloading it");
                         fail()
                     }
+                } else {
+                    eprintln!("{file}: {e}");
+                    fail()
                 }
-            });
+            }
+        });
         return Ok(i32::from(*error.get_mut()));
     } else {
         let tarfile = args.next().ok_or("expected OUT.ltar")?;

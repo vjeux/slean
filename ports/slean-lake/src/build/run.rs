@@ -506,6 +506,8 @@ fn loop_core(mut new: LArray<Obj>, mut unfinished: LArray<Obj>, ctx: &Ctx, s: &m
         unfinished = still;
         if !unfinished.is_empty() {
             render_progress_core(&running, &unfinished, ctx, s);
+            // spec 010 FR91: this thread only looks what the others do, unless there are none
+            slean_base::desks::does_what_nobody_comes_for();
             sleep_until_done_core(ctx, s, &unfinished);
             new = drain_queue_core(ctx, s);
         } else {
@@ -619,7 +621,8 @@ fn run_monitor(
         spinner_idx: 0,
         wants_rebuild: false,
     };
-    main_core(init, &ctx_of(ctx), &mut s);
+    // (it only looks what the others do)
+    slean_base::desks::rests(|| main_core(init, &ctx_of(ctx), &mut s));
     monitor_result(s.failures, s.total_jobs, s.wants_rebuild)
 }
 
