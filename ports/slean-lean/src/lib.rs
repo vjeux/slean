@@ -115,6 +115,8 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadRing";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadSemiring";
+    module "Lean.Meta.Tactic.Grind.Arith.CommRing.Proof";
+    module "Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly";
     module "Lean.Meta.Tactic.Grind.SynthInstance";
     module "Lean.Meta.Tactic.Grind.AC.Var";
     module "Lean.Meta.Tactic.Grind.Arith.Model";
@@ -126,6 +128,7 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Tactic.Grind.RegisterCommand";
     module "Lean.Meta.Sym.Arith.DenoteExpr";
     module "Lean.Meta.Sym.Arith.Functions";
+    module "Lean.Meta.Sym.Arith.Poly";
     module "Lean.Meta.Sym.Arith.Reify";
     module "Lean.Meta.Tactic.BVDecide";
     module "Lean.Meta.Tactic.BVDecide.Reflect";

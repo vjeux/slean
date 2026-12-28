@@ -7,7 +7,8 @@
 
 use super::egraph_store::{EGraphSlot, with_egraph_mut, with_egraph_ref, with_goal_egraph_ref};
 use super::goal_types::{GoalStateMut, gs_field, modify_solver_state};
-use super::handles::Res;
+use super::handles::{Res, no_solver_state, throw_error};
+use crate::m;
 use crate::meta::arena::OffTheCount;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::meta::tactic::grind::types::{Goal, GoalState};
@@ -206,6 +207,16 @@ fn count<S: Solver>(g: &mut GoalM<'_>) -> usize {
     let of = |states: &[Obj]| state_of::<S>(states).map(|s| S::structs(s).len());
     let n = g.with_state(|goal| of(goal.to_goal_state().sstates().as_slice()));
     n.unwrap_or(0)
+}
+
+/// The structure numbered `i`: `getStruct` of the solvers that `throwError` where there's none.
+pub(crate) fn struct_at<S: Solver>(g: &mut GoalM<'_>, i: &Nat) -> Res<S::Struct> {
+    let of = |states: &[Obj]| Some(i.cut().of(S::structs(state_of::<S>(states)?)).cloned());
+    match g.with_state(|goal| of(goal.to_goal_state().sstates().as_slice())) {
+        Some(Some(st)) => Ok(st),
+        Some(None) => throw_error(g, m!("`grind` internal error, invalid structure id")),
+        None => no_solver_state(),
+    }
 }
 
 /// Where the structure numbered `i` is, which is there.

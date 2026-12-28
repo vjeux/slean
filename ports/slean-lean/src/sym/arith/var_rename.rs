@@ -1,17 +1,17 @@
 //! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Arith/VarRename.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): renaming and collecting the variables of the commutative ring
-//! solver's `Power`, `Mon`, `Poly` and `Expr` (`Lean.Meta.Tactic.Grind.VarRename`'s `VarRename`
-//! and `VarCollector`).
+//! solver's monomials and polynomials, in blocks (a program's chains go through Lean's own code), and of
+//! its `Expr` (`Lean.Meta.Tactic.Grind.VarRename`'s `VarRename` and `VarCollector`).
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use lean_obj::Nat;
-use lean_types::init::grind::ring::comm_solver::{
-    Expr, ExprView, Mon, MonView, Poly, PolyView, Power,
-};
+use lean_types::init::grind::ring::comm_solver::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::var_rename::{VarRename, VarRenameApi};
 use lean_types::prelude::*;
+use slean_base::number::Natural;
+use slean_base::ring::{Mon as Monomial, Poly as Polynomial};
 use slean_rt::containers::HashMapExt;
 
 /// `VarCollector`'s state.
@@ -23,30 +23,19 @@ pub(crate) fn rename_var(f: &VarRename, x: &Nat) -> Nat {
     f.map().get(x).cloned().unwrap_or_else(|| Nat::small(0))
 }
 
-/// `Power.renameVars pw f`: `{ pw with x := f pw.x }`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Power.renameVars", lends = [0], boxed)]
-pub fn power_rename_vars(pw: &Power, f: &VarRename) -> Power {
-    Power::mk(rename_var(f, pw.x()), pw.k().clone())
+/// `m.renameVars f`
+pub fn renamed_mon(m: &Monomial, f: impl Fn(&Natural) -> Natural) -> Monomial {
+    let powers = m.powers().into_iter().map(|(x, k)| (f(&x), k));
+    Monomial::new(powers.collect())
 }
 
-/// `Mon.renameVars m f`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.renameVars", lends = [0], boxed)]
-pub fn mon_rename_vars(m: &Mon, f: &VarRename) -> Mon {
-    match m.view() {
-        MonView::Unit => Mon::unit(),
-        MonView::Mult { p, m } => Mon::mult(power_rename_vars(p, f), mon_rename_vars(m, f)),
-    }
-}
-
-/// `Poly.renameVars p f`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.renameVars", lends = [0], boxed)]
-pub fn poly_rename_vars(p: &Poly, f: &VarRename) -> Poly {
-    match p.view() {
-        PolyView::Num { .. } => p.clone(),
-        PolyView::Add { k, v, p } => {
-            Poly::add(k.clone(), mon_rename_vars(v, f), poly_rename_vars(p, f))
-        }
-    }
+/// `p.renameVars f`
+pub fn renamed_poly(p: &Polynomial, f: impl Fn(&Natural) -> Natural) -> Polynomial {
+    let terms = p
+        .terms()
+        .iter()
+        .map(|(k, m)| (k.clone(), renamed_mon(m, &f)));
+    Polynomial::new(terms.collect(), p.constant().clone())
 }
 
 /// `Expr.renameVars e f`.
@@ -63,30 +52,14 @@ pub fn expr_rename_vars(e: &Expr, f: &VarRename) -> Expr {
     }
 }
 
-/// `Power.collectVars pw s`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Power.collectVars", lends = [0])]
-pub fn power_collect_vars(pw: &Power, s: Vars) -> Vars {
-    crate::grind::var_rename::collect_var(pw.x().clone(), s)
+/// The variables of `m`, in order.
+pub fn vars_of_mon(m: &Monomial) -> impl Iterator<Item = Natural> {
+    m.powers().into_iter().map(|(x, _)| x)
 }
 
-/// `Mon.collectVars m s`: the powers' variables, in order.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.collectVars", lends = [0])]
-pub fn mon_collect_vars(mut m: &Mon, mut s: Vars) -> Vars {
-    while let MonView::Mult { p, m: rest } = m.view() {
-        s = power_collect_vars(p, s);
-        m = rest;
-    }
-    s
-}
-
-/// `Poly.collectVars p s`: the monomials' variables, in order.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.collectVars", lends = [0])]
-pub fn poly_collect_vars(mut p: &Poly, mut s: Vars) -> Vars {
-    while let PolyView::Add { v, p: rest, .. } = p.view() {
-        s = mon_collect_vars(v, s);
-        p = rest;
-    }
-    s
+/// The variables of `p`, in order.
+pub fn vars_of_poly(p: &Polynomial) -> impl Iterator<Item = Natural> {
+    p.terms().iter().flat_map(|(_, m)| vars_of_mon(m))
 }
 
 /// `Expr.collectVars e s`: the variables, left to right.

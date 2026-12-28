@@ -26,3 +26,27 @@ pub fn set_heartbeats(v: u64) {
 pub fn add_heartbeats(n: u64) {
     slean_rt::alloc::add_heartbeats(n)
 }
+
+/// Nothing counts as heartbeats (spec 001 FR5) until this is dropped, but for what's done in [`OffTheCount::but_for`]: what
+/// slean makes there is in Lean before, or never, or has counted already.
+pub struct OffTheCount(std::cell::Cell<u64>);
+
+impl OffTheCount {
+    pub fn from_here() -> OffTheCount {
+        OffTheCount(std::cell::Cell::new(heartbeats()))
+    }
+
+    /// `f`, which counts.
+    pub fn but_for<T>(&self, f: impl FnOnce() -> T) -> T {
+        set_heartbeats(self.0.get());
+        let r = f();
+        self.0.set(heartbeats());
+        r
+    }
+}
+
+impl Drop for OffTheCount {
+    fn drop(&mut self) {
+        set_heartbeats(self.0.get());
+    }
+}

@@ -2,6 +2,7 @@
 //! representation, and equivalence-class nodes are dense `NodeId(u32)` indices.
 
 pub mod ac;
+pub mod comm_ring;
 pub mod cutsat;
 pub mod egraph;
 pub mod linear;

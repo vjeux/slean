@@ -148,7 +148,7 @@ impl Solver for Linear {
     }
 
     fn get(g: &mut GoalM<'_>, i: &Nat) -> Res<Struct> {
-        super::linear_m::struct_at(g, i)
+        solver_store::struct_at::<Linear>(g, i)
     }
 
     fn fields(st: &Struct) -> Vec<&Obj> {
@@ -225,10 +225,7 @@ impl Solver for Linear {
             part.objs().for_each(&mut *f);
             all.extend(part.all());
         }
-        each(all, |c| {
-            c.given().into_iter().for_each(|g| g.objs(f));
-            c.ring_poly().into_iter().for_each(|p| f(p.0.obj()));
-        });
+        each(all, |c| c.given().into_iter().for_each(|g| g.objs(f)));
     }
 }
 

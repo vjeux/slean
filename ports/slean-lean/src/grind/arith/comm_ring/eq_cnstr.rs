@@ -1,72 +1,65 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright
-//! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's Gröbner basis procedure —
-//! equations and disequalities, their simplification by the basis, superposition, the basis and
-//! queue, implied equalities, the Rabinowitsch transformation of field disequalities, and the
-//! solver's `check`.
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache
+//! 2.0): the ring solver's Gröbner basis procedure: equations and disequalities, their simplification by the basis, superposition, the
+//! basis and the queue, implied equalities, the Rabinowitsch transformation of field disequalities, and the solver's `check`. The
+//! constraints and the rules that make one of another are the engine's ([`slean_meta_arena::grind::comm_ring`]); they stand in the goal's
+//! store as [`super::store`] says.
 //!
-//! The generic `toRingExpr?`/`toSemiringExpr?` are written at the monads they are used at. A
-//! `(← …)` in a `trace[…]`/`trace_goal[…]` message runs only when the class is enabled (after
-//! `updateLastTag` for `trace_goal`): both are `doElem` macros, expanded before the do-notation
-//! lifts nested actions, so the actions land inside their `if (← isTracingEnabledFor cls)` branch.
-//!
-//! Safe code over lean-types handles; entries from
-//! export!.
+//! The generic `toRingExpr?` and `toSemiringExpr?` are written at the monads they are used at. A `(← …)` in a `trace[…]` or `trace_goal[…]`
+//! message runs only when the class is enabled (after `updateLastTag` for `trace_goal`): both are `doElem` macros, expanded before the
+//! do-notation lifts nested actions, so the actions land inside their `if (← isTracingEnabledFor cls)` branch.
 
 use super::non_comm::{
     get_term_non_comm_ring_id_q, get_term_non_comm_semiring_id_q, nc_get_ring, nc_get_semiring,
 };
 use super::proof::{
-    diseq_cnstr_set_unsat, eq_cnstr_set_unsat, get_multiplier, propagate_eq,
-    set_non_comm_ring_diseq_unsat, set_non_comm_semiring_diseq_unsat, set_semiring_diseq_unsat,
+    propagate_eq, set_diseq_unsat, set_eq_unsat, set_non_comm_ring_diseq_unsat,
+    set_non_comm_semiring_diseq_unsat, set_semiring_diseq_unsat,
 };
 use super::reify::reify_q;
 use super::ring_m::{
     check_coeff_dvd, check_max_degree, check_max_steps, get_comm_ring, get_prime,
-    get_term_ring_id_q, has_char, inc_steps, is_field, is_queue_empty, modify_comm_ring,
-    no_zero_divisors,
+    get_term_ring_id_q, has_char, inc_steps, is_field, modify_comm_ring, no_zero_divisors,
 };
+use super::safe_poly::{nonzero_char, rewrite_m, spol_m, to_poly_q};
 use super::semiring_m::expr_denote_as_ring_expr as denote_as_ring_expr;
 use super::semiring_m::{get_comm_semiring, get_term_semiring_id_q};
+use super::store::{Derived, Diseqn, Eqn, Given, change, read};
 use super::types::{
-    non_comm_ring_m_run, non_comm_semiring_m_run, poly_derivation_p, ring_m_run, semiring_m_run,
-    with_check_coeff_dvd,
+    non_comm_ring_m_run, non_comm_semiring_m_run, ring_m_run, semiring_m_run, with_check_coeff_dvd,
 };
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_text};
-use crate::grind::arith::util::gcd_ext;
 use crate::grind::check_result::join;
 use crate::grind::handles::{Res, core, meta, panic_goal, report_issue, sym, trace, trace_goal};
 use crate::grind::meta_calls::mk_eq;
 use crate::m;
-use crate::sym::arith::poly::{
-    mon_divides, mon_shares_var, poly_degree, poly_divides, poly_lc, poly_lm, poly_num_terms,
-};
-use lean_obj::{Int, Nat, Value};
-use lean_types::containers::ListView;
-use lean_types::init::grind::ring::comm_solver::{
-    Expr as RingExpr, ExprView as RingExprView, Mon, Poly, PolyView,
-};
+use lean_obj::{Nat, Value};
+use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, ExprView as RingExprView};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::arith::poly::SPolResultApi;
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::SimpResultApi;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    CommRingApi as _, CommSemiringApi as _, DiseqCnstr, EqCnstr, EqCnstrProof, EqCnstrProofApi,
-    PolyDerivation, PolyDerivationApi, Ring as RingState, RingApi as _, Semiring as SemiringState,
-    SemiringApi as _,
+    CommRingApi as _, CommSemiringApi as _, Ring as RingState, RingApi as _,
+    Semiring as SemiringState, SemiringApi as _,
 };
 use lean_types::lean::meta::tactic::grind::check_result::CheckResult;
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::hash::table::FxHashMap;
+use slean_base::heartbeats::{as_int, int, nat_abs};
+use slean_base::linear::gcd_ext;
+use slean_base::number::{Integer, Natural};
+use slean_base::ring::{Modulo, Poly, Rewritten};
+use slean_base::sync::Arc;
 use slean_init::tactics::init::grind::ring::comm_solver as cs;
-use slean_rt::containers::{
-    PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt, TreeSetExt,
-};
+use slean_meta_arena::grind::comm_ring::cnstr::{DiseqCnstr, EqCnstr, EqWhy};
+use slean_meta_arena::grind::comm_ring::{beats, cnstr};
+use slean_meta_arena::grind::shared::shared;
+use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 
 /// `trace_goal[cls] msg` at a handle over `GoalM`: `msg` (and the actions it runs) evaluated only
 /// when `cls` is enabled, after `updateLastTag`, as the macro's expansion runs them.
@@ -129,16 +122,9 @@ fn goal<'b, 'a>(m: &'b mut RingM<'a>) -> &'b mut GoalM<'a> {
     m.inner_mut()
 }
 
-fn zero() -> Int {
-    Int::from_i64(0)
-}
-
-fn int(k: i64) -> Int {
-    Int::from_i64(k)
-}
-
-fn is_num(p: &Poly) -> bool {
-    matches!(p.view(), PolyView::Num { .. })
+/// What a step takes in Lean, `n` heartbeats.
+fn charge(n: usize) {
+    slean_leanobj::abi::add_heartbeats(slean_meta_arena::beats::charged(n as u64));
 }
 
 /// `Expr.sub a b` of the ring solver.
@@ -146,34 +132,27 @@ fn ring_sub(a: RingExpr, b: RingExpr) -> RingExpr {
     RingExpr::sub(a, b)
 }
 
-/// `p == q` (`instBEqPoly`).
-fn poly_beq(p: &Poly, q: &Poly) -> bool {
-    ::lean_types::init::grind::ring::comm_solver::lean_grind_comm_ring_inst_beq_poly_beq::<
-        crate::data::derive_rt::Rt,
-    >(p, q)
+/// Whether `a` and `b` have the same normal form: `toPoly`, in a structure where multiplication doesn't commute `toPoly_nc`, with a
+/// characteristic `toPolyC_nc`.
+fn same_poly(a: &RingExpr, b: &RingExpr, commutative: bool, char: Option<&Nat>) -> bool {
+    let char = char.map(Natural::from);
+    let poly = |e| cs::poly_of(e, commutative, Modulo(char.as_ref()));
+    poly(a) == poly(b)
 }
 
 /// `c.denoteExpr` at `RingM`.
-fn eq_denote(m: &mut RingM<'_>, c: &EqCnstr) -> Res<Expr> {
-    super::denote_expr::eq_cnstr_denote_expr(&mut super::arith_insts::RingArith(m), c)
+fn eq_denote(m: &mut RingM<'_>, c: &Eqn) -> Res<Expr> {
+    super::denote_expr::denote_eq(&mut super::arith_insts::RingArith(m), &c.p)
 }
 
 /// `p.denoteExpr` at `RingM`.
 fn poly_denote(m: &mut RingM<'_>, p: &Poly) -> Res<Expr> {
-    crate::grind::arith::comm_ring::denote_expr::denote_poly(
-        &mut super::arith_insts::RingArith(m),
-        p,
-    )
-}
-
-/// `d.denoteExpr` at `RingM`.
-fn deriv_denote(m: &mut RingM<'_>, d: &PolyDerivation) -> Res<Expr> {
-    super::denote_expr::poly_derivation_denote_expr(&mut super::arith_insts::RingArith(m), d)
+    super::denote_expr::denote_poly(&mut super::arith_insts::RingArith(m), p)
 }
 
 /// `c.denoteExpr` of a disequality at `RingM`.
-fn diseq_denote(m: &mut RingM<'_>, c: &DiseqCnstr) -> Res<Expr> {
-    super::denote_expr::diseq_cnstr_denote_expr(&mut super::arith_insts::RingArith(m), c)
+fn diseq_denote(m: &mut RingM<'_>, c: &Diseqn) -> Res<Expr> {
+    super::denote_expr::denote_diseq(&mut super::arith_insts::RingArith(m), &c.d.p)
 }
 
 /// `inSameRing? a b` (private): the ring of both terms.
@@ -233,14 +212,15 @@ pub fn in_same_non_comm_semiring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res
 }
 
 /// `mkEqCnstr p h`: a new equation with the next id, its sugar the polynomial's degree.
-pub fn mk_eq_cnstr(m: &mut RingM<'_>, p: Poly, h: EqCnstrProof) -> Res<EqCnstr> {
-    let id = get_comm_ring(m)?.next_id().clone();
-    let sugar = poly_degree(&p);
+fn mk_eq_cnstr(m: &mut RingM<'_>, p: Poly, why: EqWhy<Given>) -> Res<Eqn> {
+    let id = Natural::from(get_comm_ring(m)?.next_id());
+    let sugar = p.degree();
     modify_comm_ring(m, |s| {
         let n = s.next_id().add(&Nat::small(1));
         s.with_next_id(n)
     });
-    Ok(EqCnstr::mk(p, h, sugar, id))
+    charge(beats::EQ_CNSTR);
+    Ok(shared(EqCnstr { p, why, sugar, id }))
 }
 
 /// `toRingExpr? e` (private, generic) given the current `RingState`: the reified term or variable
@@ -287,487 +267,338 @@ fn to_semiring_expr_q(
     Ok(None)
 }
 
-/// `Mon.findSimp? k m`: an equation of the basis whose leading monomial divides `m` (and, with
-/// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient divides `k`).
-pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqCnstr>> {
-    let check_coeff = check_coeff_dvd(m)?;
-    let no_zero_div = no_zero_divisors(m)?;
-    let basis = get_comm_ring(m)?.basis().clone();
-    for c in basis.iter() {
-        if (!check_coeff || no_zero_div || k.emod(&poly_lc(c.p())) == zero())
-            && poly_divides(c.p(), mon)
-        {
-            return Ok(LOption::some(c.clone()));
+/// `p.findSimp?`: the first equation of the basis whose leading monomial divides one of `p`'s, for the first term that has one. With
+/// `checkCoeffDvd`, in a ring with zero divisors, its leading coefficient divides that term's.
+fn find_simp(m: &mut RingM<'_>, p: &Poly) -> Res<Option<Eqn>> {
+    // (Lean asks for both at each term, before it looks at the basis)
+    let whole = p.length() != 0 && check_coeff_dvd(m)? && !no_zero_divisors(m)?;
+    let found = read(m, |s| {
+        cnstr::find_in(s.basis(), p, whole).map(|(i, c)| (i, Arc::clone(c)))
+    })?;
+    charge(match &found {
+        Some((i, _)) => beats::find(*i, true),
+        None => beats::find(p.length(), false),
+    });
+    Ok(found.map(|(_, c)| c))
+}
+
+/// The constant equation `numEq0?`.
+fn zero(m: &mut RingM<'_>) -> Res<Option<Eqn>> {
+    read(m, |s| s.zero().cloned())
+}
+
+/// `p.simpM? c.p`: `p` rewritten by `c`, if `c` applies, and a step for each term of what comes out.
+fn rewrite(m: &mut RingM<'_>, p: &Poly, c: &Eqn) -> Res<Option<Rewritten>> {
+    let Some(r) = rewrite_m(m, p, &c.p)? else {
+        charge(beats::NOT_REWRITTEN);
+        return Ok(None);
+    };
+    let has_char = nonzero_char(m)?.is_some();
+    charge(beats::rewritten(&r, has_char));
+    inc_steps(goal(m), Nat::small(r.p.length()))?;
+    trace_goal_lazy!(goal(m), CLS_SIMP.get(), m!(poly_denote(m, &r.p)?));
+    Ok(Some(r))
+}
+
+/// `d.simplifyWith c`: `d.p` rewritten by `c`, if `c` applies.
+fn simplify_derivation_with(m: &mut RingM<'_>, d: Derived, c: &Eqn) -> Res<Derived> {
+    Ok(match rewrite(m, &d.p, c)? {
+        Some(r) => cnstr::derived(d, c, r),
+        None => d,
+    })
+}
+
+/// `d.simplify`: `d.p` simplified by the constant equation and the basis until nothing applies.
+fn simplify_derivation(m: &mut RingM<'_>, mut d: Derived) -> Res<Derived> {
+    loop {
+        // `d.simplifyNumEq0`
+        charge(beats::LOOK);
+        if let Some(zero) = zero(m)? {
+            d = cnstr::derived_mod(d, &zero);
         }
-    }
-    Ok(LOption::none())
-}
-
-/// `Poly.findSimp? p`: an equation of the basis whose leading monomial divides a monomial of `p`.
-pub fn poly_find_simp_q(m: &mut RingM<'_>, p: Poly) -> Res<LOption<EqCnstr>> {
-    let mut p = p;
-    loop {
-        let rest = match p.view() {
-            PolyView::Num { .. } => return Ok(LOption::none()),
-            PolyView::Add { k, v, p: rest } => {
-                if let Some(c) = mon_find_simp_q(m, k, v)?.get() {
-                    return Ok(LOption::some(c.clone()));
-                }
-                rest.clone()
-            }
-            _ => unreachable!(),
-        };
-        p = rest;
-    }
-}
-
-/// `PolyDerivation.simplifyWith d c`: `d.p` simplified by `c`, the derivation extended.
-pub fn poly_derivation_simplify_with(
-    m: &mut RingM<'_>,
-    d: PolyDerivation,
-    c: EqCnstr,
-) -> Res<PolyDerivation> {
-    let Some(r) = crate::grind::arith::comm_ring::safe_poly::poly_simp_m_q(
-        m,
-        &poly_derivation_p(&d),
-        &c.p(),
-    )?
-    .get()
-    .cloned() else {
-        return Ok(d);
-    };
-    inc_steps(goal(m), poly_num_terms(r.p()))?;
-    trace_goal_lazy!(goal(m), CLS_SIMP.get(), m!(poly_denote(m, r.p())?));
-    Ok(PolyDerivation::step(
-        r.p().clone(),
-        r.k1().clone(),
-        d,
-        r.k2().clone(),
-        r.m2().clone(),
-        c,
-    ))
-}
-
-/// `PolyDerivation.simplifyNumEq0 d`: `d.p` normalized by the constant equation `numEq0?`.
-pub fn poly_derivation_simplify_num_eq0(
-    m: &mut RingM<'_>,
-    d: PolyDerivation,
-) -> Res<PolyDerivation> {
-    let Some(num_eq0) = get_comm_ring(m)?.num_eq0_q().get().cloned() else {
-        return Ok(d);
-    };
-    let k = match num_eq0.p().view() {
-        PolyView::Num { k } => k.nat_abs(),
-        _ => return Ok(d),
-    };
-    let p = cs::norm_eq0(poly_derivation_p(&d), k);
-    Ok(PolyDerivation::norm_eq0(p, d, num_eq0))
-}
-
-/// `PolyDerivation.simplify d`: `d.p` simplified by the basis until no equation applies.
-pub fn poly_derivation_simplify(m: &mut RingM<'_>, d: PolyDerivation) -> Res<PolyDerivation> {
-    let mut d = d;
-    loop {
-        d = poly_derivation_simplify_num_eq0(m, d)?;
         if check_max_steps(goal(m))? {
             return Ok(d);
         }
-        let Some(c) = poly_find_simp_q(m, poly_derivation_p(&d))?.get().cloned() else {
+        let Some(c) = find_simp(m, &d.p)? else {
             trace_goal_lazy!(
                 goal(m),
                 CLS_DEBUG_SIMP.get(),
-                m!("simplified", indent_d(of_expr(&deriv_denote(m, &d)?)))
+                m!("simplified", indent_d(of_expr(&poly_denote(m, &d.p)?)))
             );
             return Ok(d);
         };
-        d = poly_derivation_simplify_with(m, d, c)?;
+        d = simplify_derivation_with(m, d, &c)?;
     }
 }
 
-/// `EqCnstr.simplifyWithCore c₁ c₂`: `c₁` simplified by `c₂`, if `c₂` applies.
-pub fn simplify_with_core(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<LOption<EqCnstr>> {
-    let Some(r) = crate::grind::arith::comm_ring::safe_poly::poly_simp_m_q(m, &c1.p(), &c2.p())?
-        .get()
-        .cloned()
-    else {
-        return Ok(LOption::none());
-    };
-    let h = EqCnstrProof::simp(
-        r.k1().clone(),
-        c1.clone(),
-        r.k2().clone(),
-        r.m2().clone(),
-        c2,
-    );
-    let c = c1.with_p(r.p().clone()).with_h(h);
-    inc_steps(goal(m), poly_num_terms(r.p()))?;
-    trace_goal_lazy!(goal(m), CLS_SIMP.get(), m!(poly_denote(m, c.p())?));
-    Ok(LOption::some(c))
+/// `c₁.simplifyWithCore c₂`: `c₁` rewritten by `c₂`, if `c₂` applies.
+fn simplify_with_core(m: &mut RingM<'_>, c1: &Eqn, c2: &Eqn) -> Res<Option<Eqn>> {
+    Ok(rewrite(m, &c1.p, c2)?.map(|r| cnstr::rewritten(c1, c2, r)))
 }
 
-/// `EqCnstr.simplifyWith c₁ c₂`.
-pub fn eq_cnstr_simplify_with(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<EqCnstr> {
-    match simplify_with_core(m, c1.clone(), c2)?.get() {
-        Some(c) => Ok(c.clone()),
-        None => Ok(c1),
+/// `c₁.simplifyWithExhaustively c₂`: `c₁` rewritten by `c₂` while it applies.
+fn simplify_with_exhaustively(m: &mut RingM<'_>, mut c1: Eqn, c2: &Eqn) -> Res<Eqn> {
+    while let Some(c) = simplify_with_core(m, &c1, c2)? {
+        c1 = c;
     }
+    Ok(c1)
 }
 
-/// `EqCnstr.simplifyWithExhaustively c₁ c₂`: `c₁` simplified by `c₂` while it applies.
-pub fn simplify_with_exhaustively(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<EqCnstr> {
-    let mut c1 = c1;
-    loop {
-        match simplify_with_core(m, c1.clone(), c2.clone())?.get() {
-            Some(c) => c1 = c.clone(),
-            None => return Ok(c1),
-        }
-    }
-}
-
-/// `EqCnstr.simplifyUsingNumEq0 c`.
-pub fn simplify_using_num_eq0(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
-    let Some(c2) = get_comm_ring(m)?.num_eq0_q().get().cloned() else {
-        return Ok(c);
-    };
-    let k = match c2.p().view() {
-        PolyView::Num { k } => k.nat_abs(),
-        _ => return Ok(c),
-    };
-    let p = cs::norm_eq0(c.p().clone(), k.clone());
-    let h = EqCnstrProof::num_eq0(k, c2, c.clone());
-    Ok(c.with_p(p).with_h(h))
-}
-
-/// `EqCnstr.simplify c`: `c` simplified by the basis, with `checkCoeffDvd` set (see Lean's note:
-/// replacing an equation by a non-monic rewrite would lose information).
-pub fn eq_cnstr_simplify(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
+/// `c.simplify`: `c` simplified by the constant equation and the basis, with `checkCoeffDvd` set (see Lean's note: replacing an equation
+/// by a non-monic rewrite would lose information).
+fn simplify(m: &mut RingM<'_>, c: Eqn) -> Res<Eqn> {
     with_check_coeff_dvd(m, |m| {
-        let mut c = c;
-        loop {
-            c = simplify_using_num_eq0(m, c)?;
-            if check_max_steps(goal(m))? {
-                return Ok(c);
+        let (mut c, mut steps) = (c, 0);
+        let r = loop {
+            // `simplifyUsingNumEq0`
+            charge(beats::LOOK);
+            if let Some(zero) = zero(m)? {
+                c = cnstr::normalized(&c, &zero);
             }
-            let Some(c2) = poly_find_simp_q(m, c.p().clone())?.get().cloned() else {
+            if check_max_steps(goal(m))? {
+                break c;
+            }
+            let Some(by) = find_simp(m, &c.p)? else {
                 trace_goal_lazy!(
                     goal(m),
                     CLS_DEBUG_SIMP.get(),
                     m!("simplified", indent_d(of_expr(&eq_denote(m, &c)?)))
                 );
-                return Ok(c);
+                break c;
             };
-            c = eq_cnstr_simplify_with(m, c, c2)?;
-        }
+            // `simplifyWith`
+            if let Some(now) = simplify_with_core(m, &c, &by)? {
+                c = now;
+            }
+            steps += 1;
+        };
+        charge(beats::simplify(steps));
+        Ok(r)
     })
 }
 
-/// `EqCnstr.checkConstant c`: `true` when `c.p` is a constant, which is then trivial, a
-/// contradiction, or the new constant equation `numEq0?`.
+/// `EqCnstr.checkConstant`, for a program's own object.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.checkConstant", boxed)]
-pub fn eq_cnstr_check_constant(m: &mut RingM<'_>, c: EqCnstr) -> Res<bool> {
-    let n = match c.p().view() {
-        PolyView::Num { k } => k.clone(),
-        _ => return Ok(false),
+pub fn entry_check_constant(
+    m: &mut RingM<'_>,
+    c: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr,
+) -> Res<bool> {
+    let c = super::store::of_object(m, &c);
+    check_constant(m, &c)
+}
+
+/// `c.checkConstant`: `true` when `c.p` is a constant, which is then trivial, a contradiction, or the new constant equation `numEq0?`.
+fn check_constant(m: &mut RingM<'_>, c: &Eqn) -> Res<bool> {
+    charge(beats::LOOK);
+    let Some(n) = c.p.as_num() else {
+        return Ok(false);
     };
-    if n == zero() {
-        trace_goal_lazy!(goal(m), CLS_TRIVIAL.get(), m!(eq_denote(m, &c)?));
-    } else if has_char(m)? {
-        eq_cnstr_set_unsat(m, c)?;
-    } else if n.nat_abs() == Nat::small(1) && is_field(m)? {
-        eq_cnstr_set_unsat(m, c)?;
-    } else {
-        let mut c = c;
-        let mut n = n;
-        if n < zero() {
-            n = n.neg();
-            let h = EqCnstrProof::mul(int(-1), c.clone());
-            c = c.with_p(Poly::num(n.clone())).with_h(h);
-        }
-        if let Some(c2) = get_comm_ring(m)?.num_eq0_q().get().cloned() {
-            let mm = match c2.p().view() {
-                PolyView::Num { k } => k.clone(),
-                _ => {
-                    return unreachable_at(
-                        goal(m),
-                        MODULE,
-                        "Lean.Meta.Grind.Arith.CommRing.EqCnstr.checkConstant",
-                        209,
-                        27,
-                    );
-                }
-            };
-            let r = gcd_ext(&n, &mm);
-            let (g, a, b) = (
-                r.fst().clone(),
-                r.snd().fst().clone(),
-                r.snd().snd().clone(),
-            );
-            if g == mm {
-                trace_goal_lazy!(goal(m), CLS_TRIVIAL.get(), m!(eq_denote(m, &c)?));
-                return Ok(true);
-            }
-            let h = EqCnstrProof::gcd(a, b, c.clone(), c2);
-            c = c.with_p(Poly::num(g)).with_h(h);
-        }
-        let c3 = c.clone();
-        modify_comm_ring(m, move |s| {
-            s.with_num_eq0_q(LOption::some(c3))
-                .with_num_eq0_updated(true)
-        });
-        trace_goal_lazy!(goal(m), CLS_STORE.get(), m!(eq_denote(m, &c)?));
+    if n.is_zero() {
+        trace_goal_lazy!(goal(m), CLS_TRIVIAL.get(), m!(eq_denote(m, c)?));
+        return Ok(true);
     }
+    if has_char(m)? || (*nat_abs(n) == Natural::ONE && is_field(m)?) {
+        set_eq_unsat(m, c)?;
+        return Ok(true);
+    }
+    let mut c = Arc::clone(c);
+    let mut n = n.clone();
+    if n.is_below_zero() {
+        n = int(-n);
+        c = cnstr::multiplied(&c, Integer::from(-1), Poly::num(n.clone()));
+    }
+    if let Some(zero) = zero(m)? {
+        let Some(k) = zero.p.as_num() else {
+            return unreachable_at(
+                goal(m),
+                MODULE,
+                "Lean.Meta.Grind.Arith.CommRing.EqCnstr.checkConstant",
+                209,
+                27,
+            );
+        };
+        let (g, a, b) = gcd_ext(&n, k);
+        if g == *k {
+            trace_goal_lazy!(goal(m), CLS_TRIVIAL.get(), m!(eq_denote(m, &c)?));
+            return Ok(true);
+        }
+        c = cnstr::common(&c, &zero, [g, a, b]);
+    }
+    change(m, |s| s.set_zero(Arc::clone(&c)))?;
+    modify_comm_ring(m, |s| s.with_num_eq0_updated(true));
+    trace_goal_lazy!(goal(m), CLS_STORE.get(), m!(eq_denote(m, &c)?));
     Ok(true)
 }
 
-/// `EqCnstr.simplifyAndCheck c`: the simplified equation, or `none` when it is a constant.
-pub fn simplify_and_check(m: &mut RingM<'_>, c: EqCnstr) -> Res<LOption<EqCnstr>> {
-    let c = eq_cnstr_simplify(m, c)?;
-    if eq_cnstr_check_constant(m, c.clone())? {
-        Ok(LOption::none())
-    } else {
-        Ok(LOption::some(c))
-    }
+/// `c.simplifyAndCheck`: the simplified equation, or `None` when it's a constant.
+fn simplify_and_check(m: &mut RingM<'_>, c: Eqn) -> Res<Option<Eqn>> {
+    let c = simplify(m, c)?;
+    Ok((!check_constant(m, &c)?).then_some(c))
 }
 
-/// `addSorted c cs` (private): `c` inserted before the first equation whose leading monomial is
-/// not smaller (`grevlex`).
-pub fn add_sorted(c: EqCnstr, cs: List<EqCnstr>) -> List<EqCnstr> {
-    let lm = poly_lm(c.p());
-    let mut prefix: Vec<EqCnstr> = Vec::new();
-    let mut rest = cs;
-    let tail = loop {
-        let next = match rest.view() {
-            ListView::Nil => break List::cons(c, List::nil()),
-            ListView::Cons { head: c2, tail } => {
-                if cs::grevlex(&lm, &poly_lm(c2.p())) == 2 {
-                    break List::cons(c, rest);
-                }
-                prefix.push(c2.clone());
-                tail.clone()
-            }
-        };
-        rest = next;
-    };
-    prefix
-        .into_iter()
-        .rev()
-        .fold(tail, |acc, x| List::cons(x, acc))
-}
-
-/// `addToBasisCore c`.
-pub fn add_to_basis_core(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+/// `c.addToBasisCore`, with `addSorted`.
+fn add_to_basis_core(m: &mut RingM<'_>, c: Eqn) -> Res<()> {
     trace_lazy!(goal(m), CLS_DEBUG_BASIS.get(), m!(eq_denote(m, &c)?));
-    modify_comm_ring(m, move |s| {
-        let basis = add_sorted(c, s.basis().clone());
-        s.with_basis(basis).with_recheck(true)
-    });
+    change(m, |s| {
+        let unit = slean_base::ring::Mon::unit();
+        let at = cnstr::place(s.basis(), c.p.leading_monomial().unwrap_or(&unit));
+        charge(beats::based(at));
+        let mut basis = s.basis().to_vec();
+        basis.insert(at, c);
+        s.set_basis(basis);
+    })?;
+    modify_comm_ring(m, |s| s.with_recheck(true));
     Ok(())
 }
 
-/// `EqCnstr.addToQueue c`: queues a non-constant equation of acceptable degree.
-pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
-    if check_max_steps(goal(m))? {
-        return Ok(());
-    }
-    if eq_cnstr_check_constant(m, c.clone())? {
+/// `c.addToQueue`: queues an equation of acceptable degree that's no constant.
+fn add_to_queue(m: &mut RingM<'_>, c: Eqn) -> Res<()> {
+    if check_max_steps(goal(m))? || check_constant(m, &c)? {
         return Ok(());
     }
     trace_goal_lazy!(goal(m), CLS_QUEUE.get(), m!(eq_denote(m, &c)?));
-    if check_max_degree(goal(m), c.p())? {
+    if check_max_degree(goal(m), &c.p)? {
         return Ok(());
     }
-    // In place: the queue (object field 11 of `CommRing`).
-    modify_comm_ring(m, move |s| {
-        crate::core::rt::fields::modify_field(
-            s,
-            11,
-            |s| lean_obj::Value::as_obj(s.queue()),
-            |q| {
-                let q = <lean_types::lean_std::data::tree_set::basic::TreeSet<EqCnstr> as lean_obj::Value>::from_obj(q);
-                lean_obj::Value::into_obj(q.insert(super::types::eq_cnstr_compare, c))
-            },
-        )
-    });
-    Ok(())
+    charge(beats::QUEUED);
+    change(m, |s| s.enqueue(c))
 }
 
-/// `EqCnstr.superposeWith c`: the S-polynomials of `c` with the equations of the basis whose
-/// leading monomials share a variable with `c`'s, queued.
-pub fn superpose_with(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+/// `c.superposeWith`: the S-polynomials of `c` with the equations of the basis whose leading monomials share a variable with `c`'s,
+/// queued.
+fn superpose_with(m: &mut RingM<'_>, c: &Eqn) -> Res<()> {
     if check_max_steps(goal(m))? {
         return Ok(());
     }
-    let mon = match c.p().view() {
-        PolyView::Add { v, .. } => v.clone(),
-        _ => return Ok(()),
+    charge(beats::SUPERPOSE);
+    let Some(mon) = c.p.leading_monomial() else {
+        return Ok(());
     };
-    let basis = get_comm_ring(m)?.basis().clone();
-    for c2 in basis.iter() {
-        let shares = match c2.p().view() {
-            PolyView::Add { v, .. } => mon_shares_var(&mon, v),
-            _ => continue,
-        };
-        if shares {
-            let r = crate::grind::arith::comm_ring::safe_poly::poly_spol_m(m, &c.p(), &c2.p())?;
-            trace_goal_lazy!(
-                goal(m),
-                CLS_SUPERPOSE.get(),
-                m!(
-                    eq_denote(m, &c)?,
-                    "\nwith: ",
-                    eq_denote(m, c2)?,
-                    "\nresult: ",
-                    poly_denote(m, r.spol())?,
-                    " = 0"
-                )
-            );
-            let h = EqCnstrProof::superpose(
-                r.k1().clone(),
-                r.m1().clone(),
-                c.clone(),
-                r.k2().clone(),
-                r.m2().clone(),
-                c2.clone(),
-            );
-            let e = mk_eq_cnstr(m, r.spol().clone(), h)?;
-            add_to_queue(m, e)?;
+    for c2 in read(m, |s| Arc::clone(s.basis()))?.iter() {
+        let shares = |m2| mon.shares_var(m2);
+        if !c2.p.leading_monomial().is_some_and(shares) {
+            continue;
         }
+        let s = spol_m(m, &c.p, &c2.p)?.expect("two that have a leading term");
+        let has_char = nonzero_char(m)?.is_some();
+        charge(beats::superposed(&s, has_char));
+        trace_goal_lazy!(
+            goal(m),
+            CLS_SUPERPOSE.get(),
+            m!(
+                eq_denote(m, c)?,
+                "\nwith: ",
+                eq_denote(m, c2)?,
+                "\nresult: ",
+                poly_denote(m, &s.p)?,
+                " = 0"
+            )
+        );
+        let (p, why) = cnstr::superposed(c, c2, s);
+        let e = mk_eq_cnstr(m, p, why)?;
+        add_to_queue(m, e)?;
     }
     Ok(())
 }
 
-/// `nonzeroChar?` at `RingM`: the ring's characteristic when it is nonzero.
-fn nonzero_char_q(m: &mut RingM<'_>) -> Res<Option<Nat>> {
-    let ring = get_comm_ring(m)?;
-    if let Some(ci) = ring.to_ring().char_inst_q().get()
-        && !ci.snd().is_zero()
-    {
-        return Ok(Some(ci.snd().clone()));
-    }
-    Ok(None)
-}
-
-/// `EqCnstr.toMonic c`: the leading coefficient made `1` when invertible (modulo a nonzero
-/// characteristic), the coefficients divided by their gcd without zero divisors, or the sign
-/// made positive.
-pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
-    let k = poly_lc(c.p());
-    if k == int(1) {
+/// `c.toMonic`: the leading coefficient made `1` when invertible (modulo a nonzero characteristic), the coefficients divided by their gcd
+/// without zero divisors, or the sign made positive.
+fn to_monic(m: &mut RingM<'_>, c: Eqn) -> Res<Eqn> {
+    let k = c.p.leading_coefficient();
+    if *k == Integer::ONE {
+        charge(1);
         return Ok(c);
     }
-    if let Some(p) = nonzero_char_q(m)? {
-        let pi = Int::of_nat(&p);
-        let r = gcd_ext(&k, &pi);
-        let (g, alpha) = (r.fst().clone(), r.snd().fst().clone());
-        if g == int(1) {
-            let alpha = if alpha < zero() {
-                alpha.emod(&pi)
-            } else {
-                alpha
-            };
-            let poly = cs::mul_const_c(&alpha, c.p().clone(), p);
-            let h = EqCnstrProof::mul(alpha, c.clone());
-            return Ok(c.with_p(poly).with_h(h));
+    let char = nonzero_char(m)?;
+    let modulo = Modulo(char.as_ref());
+    let r = 'made: {
+        if let Some(char) = modulo.0 {
+            let char = Integer::from(as_int(char).clone());
+            let (g, alpha, _) = gcd_ext(k, &char);
+            if g == Integer::ONE {
+                let alpha = match alpha.is_below_zero() {
+                    true => int(alpha.ediv_emod(&char).1),
+                    false => alpha,
+                };
+                let p = c.p.mul_const(&alpha, modulo);
+                break 'made Some(cnstr::multiplied(&c, alpha, p));
+            }
         }
-    }
-
-    if no_zero_divisors(m)? {
-        let g = Int::of_nat(&cs::gcd_coeffs(c.p()));
-        if g != int(1) {
-            let g = if k < zero() { g.neg() } else { g };
-            let poly = cs::div_const(c.p().clone(), &g);
-            let h = EqCnstrProof::div(g, c.clone());
-            return Ok(c.with_p(poly).with_h(h));
+        if no_zero_divisors(m)? {
+            let g = Integer::from(as_int(&c.p.gcd_coeffs()).clone());
+            if g != Integer::ONE {
+                let g = if k.is_below_zero() { int(-g) } else { g };
+                break 'made Some(cnstr::divided(&c, g));
+            }
         }
-    }
-
-    if k < zero() {
-        let poly = cs::mul_const(&int(-1), c.p().clone());
-        let h = EqCnstrProof::mul(int(-1), c.clone());
-        return Ok(c.with_p(poly).with_h(h));
-    }
-    Ok(c)
+        k.is_below_zero().then(|| {
+            let whole = Modulo(None);
+            let p = c.p.mul_const(&Integer::from(-1), whole);
+            cnstr::multiplied(&c, Integer::from(-1), p)
+        })
+    };
+    charge(beats::MONIC);
+    Ok(r.unwrap_or(c))
 }
 
-/// `EqCnstr.simplifyBasis c`: every equation of the basis that `c` rewrites is removed and
-/// queued in its rewritten form (with `checkCoeffDvd` set).
-pub fn simplify_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+/// `c.simplifyBasis`: every equation of the basis that `c` rewrites is taken out, and queued in its rewritten form (with `checkCoeffDvd`
+/// set).
+fn simplify_basis(m: &mut RingM<'_>, c: &Eqn) -> Res<()> {
     with_check_coeff_dvd(m, |m| {
         trace_lazy!(
             goal(m),
             CLS_DEBUG_SIMP_BASIS.get(),
-            m!("using: ", eq_denote(m, &c)?)
+            m!("using: ", eq_denote(m, c)?)
         );
-        let mon = match c.p().view() {
-            PolyView::Add { v, .. } => v.clone(),
-            _ => return Ok(()),
+        let Some(mon) = c.p.leading_monomial() else {
+            return Ok(());
         };
-        let basis = get_comm_ring(m)?.basis().clone();
-        let basis = simplify_basis_go(m, c, &mon, basis, List::nil())?;
-        modify_comm_ring(m, move |s| s.with_basis(basis));
-        Ok(())
+        let mut kept = Vec::new();
+        for c1 in read(m, |s| Arc::clone(s.basis()))?.iter() {
+            let divides = c1.p.leading_monomial().is_some_and(|m1| mon.divides(m1));
+            // (only the first step says whether it stays: one that `checkCoeffDvd` doesn't allow leaves it as it is)
+            let first = match divides {
+                true => simplify_with_core(m, c1, c)?,
+                false => None,
+            };
+            let Some(first) = first else {
+                kept.push(Arc::clone(c1));
+                continue;
+            };
+            let now = simplify_with_exhaustively(m, first, c)?;
+            trace_lazy!(
+                goal(m),
+                CLS_DEBUG_SIMP_BASIS.get(),
+                m!("simplified: ", eq_denote(m, &now)?)
+            );
+            if !check_constant(m, &now)? {
+                add_to_queue(m, now)?;
+            }
+        }
+        change(m, |s| s.set_basis(kept))
     })
 }
 
-/// `EqCnstr.simplifyBasis.go c m basis acc`: the equations `m` does not rewrite, in order.
-pub fn simplify_basis_go(
-    m: &mut RingM<'_>,
-    c: EqCnstr,
-    mon: &Mon,
-    basis: List<EqCnstr>,
-    acc: List<EqCnstr>,
-) -> Res<List<EqCnstr>> {
-    let mut basis = basis;
-    let mut acc = acc;
-    loop {
-        let Some((c2, rest)) = basis.uncons() else {
-            return Ok(list_reverse(acc));
-        };
-        basis = rest;
-        let divides = match c2.p().view() {
-            PolyView::Add { v, .. } => mon_divides(mon, v),
-            _ => false,
-        };
-        if divides {
-            if let Some(c3) = simplify_with_core(m, c2.clone(), c.clone())?.get().cloned() {
-                let c3 = simplify_with_exhaustively(m, c3, c.clone())?;
-                trace_lazy!(
-                    goal(m),
-                    CLS_DEBUG_SIMP_BASIS.get(),
-                    m!("simplified: ", eq_denote(m, &c3)?)
-                );
-                if !eq_cnstr_check_constant(m, c3.clone())? {
-                    add_to_queue(m, c3)?;
-                }
-                continue;
-            }
-        }
-        acc = List::cons(c2, acc);
-    }
-}
-
-/// `List.reverse`.
-fn list_reverse<T: Value>(l: List<T>) -> List<T> {
-    l.iter()
-        .fold(List::nil(), |acc, x| List::cons(x.clone(), acc))
-}
-
-/// `EqCnstr.addToBasisAfterSimp c`.
-pub fn add_to_basis_after_simp(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
+/// `c.addToBasisAfterSimp`.
+fn add_to_basis_after_simp(m: &mut RingM<'_>, c: Eqn) -> Res<()> {
     let c = to_monic(m, c)?;
-    simplify_basis(m, c.clone())?;
-    superpose_with(m, c.clone())?;
+    simplify_basis(m, &c)?;
+    superpose_with(m, &c)?;
     trace_goal_lazy!(goal(m), CLS_BASIS.get(), m!(eq_denote(m, &c)?));
     add_to_basis_core(m, c)
 }
 
 /// `checkNumEq0Updated` (private): after `numEq0?` changed, the basis goes back to the queue.
-pub fn check_num_eq0_updated(m: &mut RingM<'_>) -> Res<()> {
+fn check_num_eq0_updated(m: &mut RingM<'_>) -> Res<()> {
     if get_comm_ring(m)?.num_eq0_updated() {
-        let basis = get_comm_ring(m)?.basis().clone();
-        modify_comm_ring(m, |s| s.with_num_eq0_updated(false).with_basis(List::nil()));
+        modify_comm_ring(m, |s| s.with_num_eq0_updated(false));
+        let basis = change(m, |s| {
+            let basis = Arc::clone(s.basis());
+            s.set_basis(Vec::new());
+            basis
+        })?;
         for c in basis.iter() {
-            add_to_queue(m, c.clone())?;
+            add_to_queue(m, Arc::clone(c))?;
         }
     }
     Ok(())
@@ -778,75 +609,48 @@ fn with_checking_num_eq0(m: &mut RingM<'_>, k: impl FnOnce(&mut RingM<'_>) -> Re
     lean_obj::except::try_finally(m, k, check_num_eq0_updated)
 }
 
-/// `EqCnstr.addToBasis c`.
-pub fn add_to_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
-    if check_max_degree(goal(m), c.p())? {
+/// `c.addToBasis`.
+fn add_to_basis(m: &mut RingM<'_>, c: Eqn) -> Res<()> {
+    if check_max_degree(goal(m), &c.p)? {
         return Ok(());
     }
-    with_checking_num_eq0(m, |m| {
-        let Some(c) = simplify_and_check(m, c)?.get().cloned() else {
-            return Ok(());
-        };
-        add_to_basis_after_simp(m, c)
+    with_checking_num_eq0(m, |m| match simplify_and_check(m, c)? {
+        Some(c) => add_to_basis_after_simp(m, c),
+        None => Ok(()),
     })
 }
 
 /// `addNewEq c`: linear equations go to the basis at once, the others to the queue.
-pub fn add_new_eq(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
-    with_checking_num_eq0(m, |m| {
-        let Some(c) = simplify_and_check(m, c)?.get().cloned() else {
-            return Ok(());
-        };
-        if poly_degree(c.p()) == Nat::small(1) {
-            add_to_basis_after_simp(m, c)
-        } else {
-            add_to_queue(m, c)
+fn add_new_eq(m: &mut RingM<'_>, c: Eqn) -> Res<()> {
+    with_checking_num_eq0(m, |m| match simplify_and_check(m, c)? {
+        Some(c) if c.p.degree() == Natural::ONE => add_to_basis_after_simp(m, c),
+        Some(c) => add_to_queue(m, c),
+        None => Ok(()),
+    })
+}
+
+/// `addNewDiseq c`: `c` simplified with `checkCoeffDvd` set, and stored unless its polynomial is a constant (a contradiction when `0`).
+fn add_new_diseq(m: &mut RingM<'_>, c: &Diseqn) -> Res<()> {
+    let d = with_check_coeff_dvd(m, |m| simplify_derivation(m, Arc::clone(&c.d)))?;
+    let given = Arc::clone(&c.given);
+    let c = shared(DiseqCnstr { given, d });
+    if let Some(k) = c.d.p.as_num() {
+        if k.is_zero() {
+            set_diseq_unsat(m, &c)?;
+        } else if has_char(m)? {
+            trace_goal_lazy!(goal(m), CLS_TRIVIAL.get(), m!(diseq_denote(m, &c)?));
         }
-    })
-}
-
-/// `DiseqCnstr.checkConstant c`: `true` when `c.d.p` is a constant (a contradiction when `0`).
-pub fn diseq_cnstr_check_constant(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<bool> {
-    let k = match poly_derivation_p(c.d()).view() {
-        PolyView::Num { k } => k.clone(),
-        _ => return Ok(false),
-    };
-    if k == zero() {
-        diseq_cnstr_set_unsat(m, c)?;
-    } else if has_char(m)? {
-        trace_goal_lazy!(goal(m), CLS_TRIVIAL.get(), m!(diseq_denote(m, &c)?));
-    }
-    Ok(true)
-}
-
-/// `DiseqCnstr.simplify c`: `lhs - rhs` simplified by the basis with `checkCoeffDvd` set.
-pub fn diseq_cnstr_simplify(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr> {
-    with_check_coeff_dvd(m, |m| {
-        let d = poly_derivation_simplify(m, c.d().clone())?;
-        Ok(c.with_d(d))
-    })
-}
-
-/// `saveDiseq c`.
-pub fn save_diseq(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
-    trace_goal_lazy!(goal(m), CLS_STORE.get(), m!(diseq_denote(m, &c)?));
-    modify_comm_ring(m, move |s| {
-        let ds = PersistentArray::<DiseqCnstr>::cast_ref(s.diseqs())
-            .clone()
-            .push(c);
-        s.with_diseqs(ds.into_obj())
-    });
-    Ok(())
-}
-
-/// `addNewDiseq c`.
-pub fn add_new_diseq(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
-    let c = diseq_cnstr_simplify(m, c)?;
-    if diseq_cnstr_check_constant(m, c.clone())? {
         return Ok(());
     }
     trace_lazy!(goal(m), CLS_STORE.get(), m!(diseq_denote(m, &c)?));
-    save_diseq(m, c)
+    // `saveDiseq`
+    trace_goal_lazy!(goal(m), CLS_STORE.get(), m!(diseq_denote(m, &c)?));
+    change(m, |s| s.add_diseq(c))
+}
+
+/// `a - b` as a polynomial.
+fn difference(m: &mut RingM<'_>, ra: &RingExpr, rb: &RingExpr) -> Res<Option<Poly>> {
+    to_poly_q(m, &ring_sub(ra.clone(), rb.clone()))
 }
 
 /// `processNewEq a b`: the equation `a = b` of the core, asserted in the ring or semiring of
@@ -869,15 +673,17 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
             let Some(rb) = ring_to_ring_expr_q(m, &b)? else {
                 return Ok(());
             };
-            let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
-                m,
-                ring_sub(ra.clone(), rb.clone()),
-            )?
-            .get()
-            .cloned() else {
+            let Some(p) = difference(m, &ra, &rb)? else {
                 return Ok(());
             };
-            let c = mk_eq_cnstr(m, p, EqCnstrProof::core(a, b, ra, rb))?;
+            let given = Given {
+                a,
+                b,
+                ra,
+                rb,
+                semiring: None,
+            };
+            let c = mk_eq_cnstr(m, p, EqWhy::Given(given))?;
             add_new_eq(m, c)
         })
     } else if let Some(semiring_id) = in_same_semiring_q(g, &a, &b)?.get().cloned() {
@@ -899,23 +705,25 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
             let rhs = denote_as_ring_expr(s, sb.clone())?;
             let ring_id = get_comm_semiring(s)?.ring_id().clone();
             ring_m_run(s.inner_mut(), ring_id, |m| {
-                let ga = crate::grind::goal_types::get_generation(m.inner_mut(), &a)?;
+                let ga = crate::grind::goal_types::get_generation(goal(m), &a)?;
                 let Some(ra) = reify_q(m, lhs, false, ga)?.get().cloned() else {
                     return Ok(());
                 };
-                let gb = crate::grind::goal_types::get_generation(m.inner_mut(), &b)?;
+                let gb = crate::grind::goal_types::get_generation(goal(m), &b)?;
                 let Some(rb) = reify_q(m, rhs, false, gb)?.get().cloned() else {
                     return Ok(());
                 };
-                let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
-                    m,
-                    ring_sub(ra.clone(), rb.clone()),
-                )?
-                .get()
-                .cloned() else {
+                let Some(p) = difference(m, &ra, &rb)? else {
                     return Ok(());
                 };
-                let c = mk_eq_cnstr(m, p, EqCnstrProof::core_s(a, b, sa, sb, ra, rb))?;
+                let given = Given {
+                    a,
+                    b,
+                    ra,
+                    rb,
+                    semiring: Some([sa, sb]),
+                };
+                let c = mk_eq_cnstr(m, p, EqWhy::Given(given))?;
                 add_new_eq(m, c)
             })
         })
@@ -951,9 +759,7 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             42,
         );
     };
-    let sub_fn = crate::grind::arith::comm_ring::functions::get_sub_fn(
-        &mut super::arith_insts::RingArith(m),
-    )?;
+    let sub_fn = super::functions::get_sub_fn(&mut super::arith_insts::RingArith(m))?;
     let e = pre(goal(m), Expr::app(Expr::app(sub_fn, a.clone()), b.clone()))?;
     let e2 = e.clone();
     modify_comm_ring(m, move |s| {
@@ -962,13 +768,9 @@ pub fn diseq_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             .insert(e2);
         s.with_inv_set(set.into_obj())
     });
-    let inv_fn = crate::grind::arith::comm_ring::functions::get_inv_fn(
-        &mut super::arith_insts::RingArith(m),
-    )?;
+    let inv_fn = super::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
     let e_inv = pre(goal(m), Expr::app(inv_fn, e.clone()))?;
-    let mul_fn = crate::grind::arith::comm_ring::functions::get_mul_fn(
-        &mut super::arith_insts::RingArith(m),
-    )?;
+    let mul_fn = super::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, e), e_inv))?;
     crate::grind::internalize::internalize_impl(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
@@ -1011,13 +813,9 @@ pub fn diseq_zero_to_eq(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
             .insert(a2);
         s.with_inv_set(set.into_obj())
     });
-    let inv_fn = crate::grind::arith::comm_ring::functions::get_inv_fn(
-        &mut super::arith_insts::RingArith(m),
-    )?;
+    let inv_fn = super::functions::get_inv_fn(&mut super::arith_insts::RingArith(m))?;
     let a_inv = pre(goal(m), Expr::app(inv_fn, a.clone()))?;
-    let mul_fn = crate::grind::arith::comm_ring::functions::get_mul_fn(
-        &mut super::arith_insts::RingArith(m),
-    )?;
+    let mul_fn = super::functions::get_mul_fn(&mut super::arith_insts::RingArith(m))?;
     let lhs = pre(goal(m), Expr::app(Expr::app(mul_fn, a.clone()), a_inv))?;
     crate::grind::internalize::internalize_impl(goal(m), lhs.clone(), generation, LOption::none())?;
     trace(goal(m), CLS_RABINOWITSCH.get(), |_| Ok(m!(lhs)))?;
@@ -1049,18 +847,13 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
     let Some(rb) = ring_to_ring_expr_q(m, &b)? else {
         return Ok(());
     };
-    let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
-        m,
-        ring_sub(ra.clone(), rb.clone()),
-    )?
-    .get()
-    .cloned() else {
+    let Some(p) = difference(m, &ra, &rb)? else {
         return Ok(());
     };
     if is_field(m)? {
         let char = has_char(m)?;
-        if !is_num(&p) || !char {
-            if matches!(rb.view(), RingExprView::Num { k } if *k == zero()) {
+        if p.as_num().is_none() || !char {
+            if matches!(rb.view(), RingExprView::Num { k } if Integer::from(k).is_zero()) {
                 diseq_zero_to_eq(m, a, b)?;
             } else {
                 diseq_to_eq(m, a, b)?;
@@ -1068,10 +861,15 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
             return Ok(());
         }
     }
-    add_new_diseq(
-        m,
-        DiseqCnstr::mk(a, b, ra, rb, PolyDerivation::input(p), LOption::none()),
-    )
+    let given = Given {
+        a,
+        b,
+        ra,
+        rb,
+        semiring: None,
+    };
+    let (given, d) = (shared(given), cnstr::input(p));
+    add_new_diseq(m, &shared(DiseqCnstr { given, d }))
 }
 
 /// `processNewDiseqCommSemiring a b` (private): through the envelope ring when the semiring
@@ -1098,33 +896,26 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
         let rhs = denote_as_ring_expr(s, sb.clone())?;
         let ring_id = get_comm_semiring(s)?.ring_id().clone();
         ring_m_run(s.inner_mut(), ring_id, |m| {
-            let ga = crate::grind::goal_types::get_generation(m.inner_mut(), &a)?;
+            let ga = crate::grind::goal_types::get_generation(goal(m), &a)?;
             let Some(ra) = reify_q(m, lhs, false, ga)?.get().cloned() else {
                 return Ok(());
             };
-            let gb = crate::grind::goal_types::get_generation(m.inner_mut(), &b)?;
+            let gb = crate::grind::goal_types::get_generation(goal(m), &b)?;
             let Some(rb) = reify_q(m, rhs, false, gb)?.get().cloned() else {
                 return Ok(());
             };
-            let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
-                m,
-                ring_sub(ra.clone(), rb.clone()),
-            )?
-            .get()
-            .cloned() else {
+            let Some(p) = difference(m, &ra, &rb)? else {
                 return Ok(());
             };
-            add_new_diseq(
-                m,
-                DiseqCnstr::mk(
-                    a,
-                    b,
-                    ra,
-                    rb,
-                    PolyDerivation::input(p),
-                    LOption::some(Prod::new(sa, sb)),
-                ),
-            )
+            let given = Given {
+                a,
+                b,
+                ra,
+                rb,
+                semiring: Some([sa, sb]),
+            };
+            let (given, d) = (shared(given), cnstr::input(p));
+            add_new_diseq(m, &shared(DiseqCnstr { given, d }))
         })
     } else {
         let st = get_comm_semiring(s)?;
@@ -1135,7 +926,7 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
         let Some(sb) = to_semiring_expr_q(s.inner_mut(), st.to_semiring(), &b)? else {
             return Ok(());
         };
-        if poly_beq(&cs::to_poly(sa.clone()), &cs::to_poly(sb.clone())) {
+        if same_poly(&sa, &sb, true, None) {
             set_semiring_diseq_unsat(s, a, b, sa, sb)?;
         }
         Ok(())
@@ -1152,15 +943,9 @@ pub fn process_new_diseq_non_comm_ring(n: &mut NonCommRingM<'_>, a: Expr, b: Exp
     let Some(rb) = to_ring_expr_q(n.inner_mut(), &st, &b)? else {
         return Ok(());
     };
-    if let Some(ci) = nc_get_ring(n)?.char_inst_q().get().cloned() {
-        let c = ci.snd().clone();
-        if poly_beq(
-            &cs::to_poly_c_nc(ra.clone(), c.clone()),
-            &cs::to_poly_c_nc(rb.clone(), c),
-        ) {
-            set_non_comm_ring_diseq_unsat(n, a, b, ra, rb)?;
-        }
-    } else if poly_beq(&cs::to_poly_nc(ra.clone()), &cs::to_poly_nc(rb.clone())) {
+    let ring = nc_get_ring(n)?;
+    let char = ring.char_inst_q().get().map(|c| c.snd());
+    if same_poly(&ra, &rb, false, char) {
         set_non_comm_ring_diseq_unsat(n, a, b, ra, rb)?;
     }
     Ok(())
@@ -1180,10 +965,7 @@ pub fn process_new_diseq_non_comm_semiring(
     let Some(sb) = to_semiring_expr_q(n.inner_mut(), &st, &b)? else {
         return Ok(());
     };
-    if poly_beq(
-        &slean_init::tactics::init::grind::ring::comm_semiring_adapter::to_poly_s_nc(sa.clone()),
-        &slean_init::tactics::init::grind::ring::comm_semiring_adapter::to_poly_s_nc(sb.clone()),
-    ) {
+    if cs::poly_of_semiring_nc(&sa) == cs::poly_of_semiring_nc(&sb) {
         set_non_comm_semiring_diseq_unsat(n, a, b, sa, sb)?;
     }
     Ok(())
@@ -1206,20 +988,13 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 }
 
 /// `needCheck` (private): the queue is not empty or the basis changed since the last check.
-pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
-    if !is_queue_empty(m)? {
-        return Ok(true);
-    }
-    Ok(get_comm_ring(m)?.recheck())
+fn need_check(m: &mut RingM<'_>) -> Res<bool> {
+    Ok(read(m, |s| s.queue_len() != 0)? || get_comm_ring(m)?.recheck())
 }
 
 /// `checkDiseqs` (private): the stored disequalities simplified again by the new basis.
-pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
-    let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring(m)?.diseqs()).elems();
-    modify_comm_ring(m, |s| {
-        s.with_diseqs(PersistentArray::<DiseqCnstr>::empty().into_obj())
-    });
-    for d in diseqs {
+fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
+    for d in change(m, |s| s.take_diseqs())?.iter() {
         add_new_diseq(m, d)?;
         if crate::grind::goal_types::is_inconsistent(goal(m))? {
             return Ok(());
@@ -1228,39 +1003,12 @@ pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
     Ok(())
 }
 
-/// The key of `PropagateEqMap` (`Std.HashMap (Int × Poly) (Expr × RingExpr)`): a local map of
-/// `propagateEqs`, read and written by key only, so a Rust map with Lean's `BEq` and `Hashable`
-/// of the key gives the same answers.
-struct PropKey {
-    k: Int,
-    p: Poly,
-    hash: u64,
-}
-
-impl PropKey {
-    fn new(k: Int, p: Poly) -> Self {
-        let hash = slean_rt::containers::Key::key_hash(&k)
-            ^ ::lean_types::init::grind::ring::comm_solver::lean_grind_comm_ring_inst_hashable_poly_hash::<crate::data::derive_rt::Rt>(&p).rotate_left(1);
-        PropKey { k, p, hash }
-    }
-}
-
-impl PartialEq for PropKey {
-    fn eq(&self, o: &Self) -> bool {
-        self.k == o.k && poly_beq(&self.p, &o.p)
-    }
-}
-impl Eq for PropKey {}
-impl std::hash::Hash for PropKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(self.hash);
-    }
-}
-
-/// `propagateEqs`'s state: whether an equality was propagated, and the map.
+/// `propagateEqs`'s state: whether an equality was propagated, and which term came to each polynomial, with its multiplier
+/// (`PropagateEqMap`, read and written by key alone).
+#[derive(Default)]
 struct PropState {
     propagated: bool,
-    map: std::collections::HashMap<PropKey, (Expr, RingExpr)>,
+    map: FxHashMap<(Integer, Poly), (Expr, RingExpr)>,
 }
 
 /// `propagateEqs` (private): equalities between terms (variables and reified terms) whose
@@ -1273,10 +1021,7 @@ pub fn propagate_eqs(m: &mut RingM<'_>) -> Res<bool> {
     if crate::grind::goal_types::is_inconsistent(goal(m))? {
         return Ok(false);
     }
-    let mut st = PropState {
-        propagated: false,
-        map: std::collections::HashMap::new(),
-    };
+    let mut st = PropState::default();
     propagate_eqs_go(m, &mut st)?;
     Ok(st.propagated)
 }
@@ -1312,69 +1057,61 @@ fn propagate_eqs_go(m: &mut RingM<'_>, st: &mut PropState) -> Res<()> {
 
 /// `propagateEqs.process a ra`.
 fn propagate_eqs_process(m: &mut RingM<'_>, st: &mut PropState, a: Expr, ra: RingExpr) -> Res<()> {
-    let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(m, ra.clone())?
-        .get()
-        .cloned()
-    else {
+    let Some(p) = to_poly_q(m, &ra)? else {
         return Ok(());
     };
-    let d = poly_derivation_simplify(m, PolyDerivation::input(p))?;
-    let k = get_multiplier(&d);
-    let dp = poly_derivation_p(&d);
+    let d = simplify_derivation(m, cnstr::input(p))?;
+    let k = cnstr::multiplier(&d);
     let ks = k.to_string();
     trace_goal_lazy!(
         goal(m),
         CLS_DEBUG_IMP_EQ.get(),
-        m!(a, ", ", of_text(&ks), ", ", poly_denote(m, &dp)?)
+        m!(a, ", ", of_text(&ks), ", ", poly_denote(m, &d.p)?)
     );
-    let key = PropKey::new(k.clone(), dp);
-    if let Some((b, rb)) = st.map.get(&key).cloned() {
-        if !crate::grind::goal_types::is_eqv(goal(m), &a, &b)? {
-            let Some(p) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(
-                m,
-                ring_sub(ra.clone(), rb.clone()),
-            )?
-            .get()
-            .cloned() else {
-                return Ok(());
-            };
-            let d = poly_derivation_simplify(m, PolyDerivation::input(p))?;
-            let dp = poly_derivation_p(&d);
-            if get_multiplier(&d) != int(1) && !no_zero_divisors(m)? {
-                trace_goal_lazy!(
-                    goal(m),
-                    CLS_IMP_EQ.get(),
-                    m!(
-                        "skip: ",
-                        mk_eq(meta(goal(m)), a.clone(), b.clone())?,
-                        ", k: ",
-                        of_text(&ks),
-                        ", noZeroDivisors: false"
-                    )
-                );
-                st.map.insert(PropKey::new(k, dp), (a, ra));
-                return Ok(());
-            }
-            trace_goal_lazy!(
-                goal(m),
-                CLS_IMP_EQ.get(),
-                m!(
-                    mk_eq(meta(goal(m)), a.clone(), b.clone())?,
-                    ", ",
-                    of_text(&ks),
-                    ", ",
-                    poly_denote(m, &dp)?
-                )
-            );
-            if check_max_steps(goal(m))? {
-                return Ok(());
-            }
-            propagate_eq(m, a, b, ra, rb, d)?;
-            st.propagated = true;
-        }
-    } else {
+    let key = (k, d.p.clone());
+    let Some((b, rb)) = st.map.get(&key).cloned() else {
         st.map.insert(key, (a, ra));
+        return Ok(());
+    };
+    if crate::grind::goal_types::is_eqv(goal(m), &a, &b)? {
+        return Ok(());
     }
+    let Some(p) = difference(m, &ra, &rb)? else {
+        return Ok(());
+    };
+    let d = simplify_derivation(m, cnstr::input(p))?;
+    if cnstr::multiplier(&d) != Integer::ONE && !no_zero_divisors(m)? {
+        trace_goal_lazy!(
+            goal(m),
+            CLS_IMP_EQ.get(),
+            m!(
+                "skip: ",
+                mk_eq(meta(goal(m)), a.clone(), b.clone())?,
+                ", k: ",
+                of_text(&ks),
+                ", noZeroDivisors: false"
+            )
+        );
+        // (under the new `d`'s polynomial, as Lean has it)
+        st.map.insert((key.0, d.p.clone()), (a, ra));
+        return Ok(());
+    }
+    trace_goal_lazy!(
+        goal(m),
+        CLS_IMP_EQ.get(),
+        m!(
+            mk_eq(meta(goal(m)), a.clone(), b.clone())?,
+            ", ",
+            of_text(&ks),
+            ", ",
+            poly_denote(m, &d.p)?
+        )
+    );
+    if check_max_steps(goal(m))? {
+        return Ok(());
+    }
+    propagate_eq(m, a, b, ra, rb, &d)?;
+    st.propagated = true;
     Ok(())
 }
 
@@ -1388,12 +1125,13 @@ pub fn check_ring(m: &mut RingM<'_>) -> Res<CheckResult> {
     trace_goal(goal(m), CLS_DEBUG_CHECK.get(), |_| Ok(m!(ty)))?;
     loop {
         core(goal(m)).check_system("ring")?;
-        let Some(c) = crate::grind::arith::comm_ring::ring_m::entry_get_next_q(m)?
-            .get()
-            .cloned()
-        else {
+        // `getNext?`
+        let next = change(m, |s| s.next().map(|c| (c, s.queue_len())))?;
+        let Some((c, left)) = next else {
             break;
         };
+        charge(beats::next(left));
+        inc_steps(goal(m), Nat::small(1))?;
         trace_goal_lazy!(goal(m), CLS_DEBUG_CHECK.get(), m!(eq_denote(m, &c)?));
         add_to_basis(m, c)?;
         if crate::grind::goal_types::is_inconsistent(goal(m))? {

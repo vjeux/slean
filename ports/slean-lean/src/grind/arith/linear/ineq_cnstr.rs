@@ -10,7 +10,6 @@ use super::linear_m::{
     update_occs, with_ring_m,
 };
 use super::reify::reify_q;
-use super::ring_poly::RingPoly;
 use super::store;
 use super::var::{denote_ineq, to_int_module_expr};
 use crate::grind::handles::{Res, charge, config};
@@ -152,8 +151,8 @@ pub fn propagate_comm_ring_ineq(
         return Ok(());
     }
     let (p, strict) = match eq_true {
-        true => (RingPoly::difference(&lhs, &rhs), strict),
-        false => (RingPoly::difference(&rhs, &lhs), !strict),
+        true => (den::difference(&lhs, &rhs), strict),
+        false => (den::difference(&rhs, &lhs), !strict),
     };
     let not = !eq_true;
     let why = RingWhy::Given(Given::RingOne { e, lhs, rhs, not });

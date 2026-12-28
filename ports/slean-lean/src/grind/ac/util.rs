@@ -6,11 +6,12 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use super::store::{self, Constraints};
+use super::store::{Ac, Constraints};
 use crate::data::vocab::expr::app_fn;
-use crate::grind::handles::{self, Res, config, grind_ctx, meta, sym, throw_error, trace};
+use crate::grind::handles::{Res, config, grind_ctx, meta, sym, trace};
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
+use crate::grind::solver_store;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use lean_obj::monad::MonadHandle;
@@ -110,62 +111,44 @@ pub fn get_op_id(m: &mut ACM<'_>) -> Res<Nat> {
 /// `ACM.getStruct`: the current operator's structure.
 #[lean_obj::lean_export("Lean.Meta.Grind.AC.ACM.getStruct", boxed)]
 pub fn get_struct(m: &mut ACM<'_>) -> Res<Struct> {
-    let s = get_prime(m.inner_mut())?;
-    match m.ctx().op_id().cut().of(s.structs().as_slice()) {
-        Some(st) => Ok(st.clone()),
-        None => throw_error(
-            m.inner_mut(),
-            m!("`grind` internal error, invalid structure id"),
-        ),
-    }
+    let i = m.ctx().op_id().clone();
+    solver_store::struct_at::<Ac>(m.inner_mut(), &i)
 }
 
-/// `modifyStruct f` (`structs.modify opId f`: unchanged when out of range).
+/// `structs.modify i f`: unchanged when out of range.
+pub(super) fn state_modify_struct(s: State, i: Cut, f: impl FnOnce(Struct) -> Struct) -> State {
+    let mut structs = s.structs().clone();
+    let s = s.with_structs(LArray::new());
+    let i = i.min(structs.len());
+    if i < structs.len() {
+        let mut all = structs.make_mut();
+        let st = all.take(i);
+        all.set(i, f(st));
+    }
+    s.with_structs(structs)
+}
+
+/// `modifyStruct f`.
 pub fn modify_struct_with(m: &mut ACM<'_>, f: impl FnOnce(Struct) -> Struct) {
     let i = m.ctx().op_id().cut();
-    modify_with(m.inner_mut(), move |s| {
-        let mut structs = s.structs().clone();
-        let s = s.with_structs(LArray::new());
-        let i = i.min(structs.len());
-        if i < structs.len() {
-            let mut all = structs.make_mut();
-            let st = all.take(i);
-            all.set(i, f(st));
-        }
-        s.with_structs(structs)
-    });
+    modify_with(m.inner_mut(), move |s| state_modify_struct(s, i, f));
 }
 
 /// `f` on the constraints of the current operator ([`super::store`]).
 pub(super) fn read<R>(m: &mut ACM<'_>, f: impl FnOnce(&Constraints) -> R) -> Res<R> {
-    let op = m.ctx().op_id().cut();
-    if let Some(made) = m
-        .inner_mut()
-        .with_state(|goal| store::made(state_in(goal)?))
-    {
-        crate::grind::goal_types::modify_solver_state(m.inner_mut(), ext_id(), |_| made);
-    }
-    let r = m
-        .inner_mut()
-        .with_state(|goal| store::read(state_in(goal)?, op, f));
-    match r {
-        Some(r) => Ok(r),
-        // (none has that number, or the goal no state of this solver: `getStruct` says which)
-        None => get_struct(m).and_then(|_| handles::no_solver_state()),
-    }
+    let i = m.ctx().op_id().clone();
+    solver_store::read::<Ac, R>(m.inner_mut(), &i, f)
 }
 
 /// `f` on the constraints of the current operator, which it may change: `None` where there's none of that number, as `modifyStruct` does
 /// nothing then.
-pub(super) fn change<R>(m: &mut ACM<'_>, f: impl FnOnce(&mut Constraints) -> R) -> Option<R> {
-    let op = m.ctx().op_id().cut();
-    let mut r = None;
-    crate::grind::goal_types::modify_solver_state(m.inner_mut(), ext_id(), |state| {
-        let (state, given) = store::change(state, op, f);
-        r = given;
-        state
-    });
-    r
+pub(super) fn change<R>(m: &mut ACM<'_>, f: impl FnOnce(&mut Constraints) -> R) -> Res<Option<R>> {
+    let i = m.ctx().op_id().clone();
+    let g = m.inner_mut();
+    match solver_store::is_there::<Ac>(g, &i) {
+        true => solver_store::change::<Ac, R>(g, &i, f).map(Some),
+        false => Ok(None),
+    }
 }
 
 /// `getOp`.
@@ -477,7 +460,10 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         .with_comm_inst_q(comm_inst.clone())
         .with_idempotent_inst_q(idem_inst.clone())
         .with_neutral_inst_q(neutral_inst);
-    crate::grind::goal_types::modify_solver_state(g, ext_id(), |state| store::add(state, st));
+    modify_with(g, |s| {
+        let structs = s.structs().clone();
+        s.with_structs(LArray::new()).with_structs(structs.push(st))
+    });
     let (op2, n2) = (op.clone(), neutral_q.clone());
     trace(g, CLS_OP.get(), |_| {
         // `ToMessageData (Option Expr)`: the term, or `<not-available>`.

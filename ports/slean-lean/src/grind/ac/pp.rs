@@ -4,9 +4,10 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use super::store::{self, Constraints, denote_seq};
+use super::store::{Ac, Constraints, denote_seq};
 use crate::grind::handles::{Res, no_solver_state};
 use crate::grind::main_result::trace_node;
+use crate::grind::solver_store;
 use crate::m;
 use lean_obj::Value;
 use lean_types::List;
@@ -93,10 +94,9 @@ pub fn pp_q(_m: &mut MetaM<'_>, goal: &Goal) -> Res<Option<MessageData>> {
     let Some(st) = super::util::state_in(goal) else {
         return no_solver_state();
     };
-    let st = store::made(st).unwrap_or_else(|| st.clone());
-    let structs = State::cast_ref(&st).structs().iter().enumerate();
-    let each = |(i, s): (usize, _)| store::read(&st, i.into(), |of| pp_struct_q(s, of)).flatten();
-    let mut msgs: Vec<MessageData> = structs.filter_map(each).collect();
+    let n = State::cast_ref(st).structs().len();
+    let each = |i: usize| solver_store::of_goal::<Ac, _>(goal, i.into(), pp_struct_q).flatten();
+    let mut msgs: Vec<MessageData> = (0..n).filter_map(each).collect();
     match msgs.len() {
         0 => Ok(None),
         1 => Ok(msgs.pop()),
