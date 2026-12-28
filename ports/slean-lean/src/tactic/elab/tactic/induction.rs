@@ -2623,24 +2623,6 @@ fn eval_alts_apply_pre_tac(
 /// Entries for `ElimApp.evalAlts` and its local functions (`ports.txt`).
 pub mod eval_alts_exports {}
 
-/// Entries for the alternative-syntax helpers and the other pure helpers (`ports.txt`).
-pub mod helper_exports {
-    use super::*;
-
-    pub fn generalize_vars(
-        t: &mut TacticM<'_>,
-        mvar_id: MVarId,
-        stx: Syntax,
-        targets: LArray<Expr>,
-        elim_expr: Expr,
-    ) -> TacticResult<lean_types::Prod<LArray<FVarId>, MVarId>> {
-        crate::tactic::init_ports();
-        let targets: Vec<Expr> = targets.iter().cloned().collect();
-        let (fvars, g) = super::generalize_vars(t, &mvar_id, &stx, &targets, &elim_expr)?;
-        Ok(lean_types::Prod::new(LArray::from_vec(fvars), g))
-    }
-}
-
 /// Entries for the generated exports of the entry points (`ports.txt`).
 pub mod entry_exports {
     use super::*;

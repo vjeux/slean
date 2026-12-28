@@ -23,9 +23,3 @@ pub fn compare(s1: &Seq, s2: &Seq) -> u8 {
 pub fn a() -> lean_obj::Nat {
     lean_obj::Nat::small(1)
 }
-
-mod seq_paps {
-    lean_obj::import! {
-        pub pap fn seq_compare() -> lean_obj::closure::Closure = "l_Lean_Grind_AC_Seq_compare___boxed" / 2;
-    }
-}

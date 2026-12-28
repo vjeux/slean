@@ -544,11 +544,15 @@ pub(crate) fn thread_id() -> usize {
 // ---------------------------------------------------------------------------------------------
 // Heartbeats
 
+/// This thread's: the small objects that it made, what was added, and the engine's numbers that Lean has as objects
+/// ([`slean_base::heartbeats`]).
 pub fn get_num_heartbeats() -> u64 {
-    TLS.with(|t| t.heartbeat.get())
+    let made = slean_base::heartbeats::made();
+    TLS.with(|t| t.heartbeat.get()).wrapping_add(made)
 }
 
 pub fn set_heartbeats(count: u64) {
+    slean_base::heartbeats::start_again();
     TLS.with(|t| t.heartbeat.set(count));
 }
 

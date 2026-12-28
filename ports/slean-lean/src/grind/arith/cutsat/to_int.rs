@@ -16,7 +16,6 @@ use crate::grind::handles::{Res, meta, panic_goal, sym, throw_error, trace, with
 use crate::m;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
-use lean_types::init::data::int::linear::Poly;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -32,11 +31,13 @@ use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::{
     SymbolicBound, SymbolicIntInterval, SymbolicIntIntervalView, ToIntInfo, ToIntTermInfo,
     ToIntThms,
 };
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{LeCnstr, LeCnstrProof};
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_base::linear::Poly;
+use slean_base::number::Integer;
+use slean_meta_arena::grind::cutsat::cnstr::{LeWhy, Why};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 names! {
@@ -1161,9 +1162,9 @@ pub fn assert_to_int_bounds(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
             };
             match lo.ival_q().get() {
                 Some(lo) => {
-                    let p = Poly::add(Int::from_i64(-1), x.clone(), Poly::num(lo.clone()));
-                    let c = LeCnstr::mk(p, LeCnstrProof::bound(Expr::app(thm, a.clone())));
-                    super::le_cnstr::assert(m.g, c)?;
+                    let p = Poly::new(vec![(-Integer::ONE, x.into())], lo.into());
+                    let why = Why::Given(super::known::Given::Bound(Expr::app(thm, a.clone())));
+                    super::le_cnstr::assert(m.g, super::known::le(p, LeWhy::Common(why)))?;
                 }
                 None => {
                     crate::grind::simp::push_new_fact(
@@ -1183,13 +1184,10 @@ pub fn assert_to_int_bounds(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
             };
             match hi.ival_q().get() {
                 Some(hi) => {
-                    let p = Poly::add(
-                        Int::from_i64(1),
-                        x.clone(),
-                        Poly::num(hi.neg().add(&Int::from_i64(1))),
-                    );
-                    let c = LeCnstr::mk(p, LeCnstrProof::bound(Expr::app(thm, a.clone())));
-                    super::le_cnstr::assert(m.g, c)?;
+                    let up = &Integer::ONE - &Integer::from(hi);
+                    let p = Poly::new(vec![(Integer::ONE, x.into())], up);
+                    let why = Why::Given(super::known::Given::Bound(Expr::app(thm, a.clone())));
+                    super::le_cnstr::assert(m.g, super::known::le(p, LeWhy::Common(why)))?;
                 }
                 None => {
                     crate::grind::simp::push_new_fact(

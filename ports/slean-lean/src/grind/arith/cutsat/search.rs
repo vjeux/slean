@@ -1,51 +1,52 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Search.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's model search: variables assigned in
 //! order (rational first, then integer with Cooper case splits), conflicts resolved by
-//! backtracking the decision stack. `searchQLiaAssignment` and `searchLiaAssignment`, which run
-//! a fresh `SearchM`, stay Lean's.
+//! backtracking the decision stack.
 //!
-//! Safe code over lean-types handles and lean-containers;
-//! entries from export!.
+//! The constraints and the rules that make one of others are the engine's ([`slean_meta_arena::grind::cutsat`]); they stand in the goal's
+//! state as [`super::store`] says, and what the search is at ([`Search`], Lean's `Search.State`) nobody else sees.
 
-use super::dvd_cnstr;
-use super::le_cnstr;
-use super::search_m::{Cases, FVarIdSet, goal, is_approx, mk_case, set_imprecise};
+use super::known::{Diseq, Dvd, Given, Le, Pred, Split, Unsat, le};
+use super::proof::{collect_dec_vars, set_inconsistent, unsat_to_expr_proof};
+use super::search_m::{FVarIdSet, add_steps, is_past_max_steps, note_split};
+use super::store::{Cutsat, change, known, read, restore, save};
 use super::util::{
-    at, cooper_pp, diseq_pp, diseq_throw_unexpected, dvd_pp, dvd_throw_unexpected, elim_eqs,
-    eliminated, eq_throw_unexpected, gcd_coeffs_prime, get, get_var, idx, inconsistent, le_pp,
-    le_throw_unexpected, modify, poly_eval_q, poly_satisfied_le, vars,
+    cooper_pp, diseq_pp, diseq_unexpected, dvd_pp, dvd_unexpected, elim_eq, entry_eliminated,
+    entry_get_var, eq_unexpected, get, inconsistent, le_pp, le_unexpected, modify, poly_eval_q,
+    poly_satisfied_le, unsat_pp, vars,
 };
+use super::{dvd_cnstr, le_cnstr};
 use crate::core::rt::message::{format_text, of_format, of_list, of_text};
-use crate::grind::arith::cutsat::proof::{
-    set_inconsistent_safe as set_inconsistent,
-    unsat_proof_to_expr_proof_safe as unsat_proof_to_expr_proof,
-};
-use crate::grind::handles::{Res, config, core, report_panic, throw_error, trace};
+use crate::grind::arith::by_variable::Values;
+use crate::grind::arith::util::quote_if_arith_term;
+use crate::grind::goal_types::is_inconsistent;
+use crate::grind::handles::{Res, called, config, core, meta, report_panic, throw_error, trace};
+use crate::grind::solver_store::Saved;
 use crate::m;
-use lean_obj::{Int, LArray, LString, Nat, Value};
-use lean_types::init::data::int::linear::{Poly, PolyView};
-use lean_types::init::data::rat::basic::Rat;
+use crate::meta::basic::MetaOps;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::List;
+use lean_types::init::data::int::linear::Poly as LPoly;
 use lean_types::lean::data::l_bool::LBool;
-use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::grind::arith::cutsat::search::{
-    DvdSolution, DvdSolutionApi, FindIntValResult, FindIntValResultApi, FindIntValResultView,
-};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{
-    Case, CaseApi, CaseKind, CaseKindApi, CaseKindView, StateApi,
+    Case as LCase, CaseApi, CaseKindView,
 };
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    CooperSplit, CooperSplitApi, CooperSplitPred, CooperSplitProof, CooperSplitProofApi,
-    DiseqCnstr, DiseqCnstrProof, DiseqCnstrProofApi, DvdCnstr, DvdCnstrProof, LeCnstr,
-    LeCnstrProof, UnsatProof,
-};
-use lean_types::monad::{GoalM, SearchM};
+use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
-use slean_init::arith::init::data::int::linear as poly_ops;
-use slean_init::arith::init::data::rat::basic as rat;
+use slean_base::heartbeats::{as_int, int, nat, nat_abs};
+use slean_base::linear::{Poly, cdiv, gcd_ext};
+use slean_base::number::{Integer, Natural};
+use slean_base::rational::Rational;
+use slean_base::sync::Arc;
+use slean_init::arith::init::data::int::linear::lean_poly;
+use slean_meta_arena::grind::cutsat::beats;
+use slean_meta_arena::grind::cutsat::cnstr::{
+    CooperPred, CooperSplit, LeWhy, SplitWhy, Why, diseq_negated, dvd_elim, is_unary_conflict,
+    le_combined, split_dvd, split_dvd_of_dvd, split_le, tight, without_variable,
+};
+use slean_meta_arena::grind::shared::shared;
 use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{PersistentArrayExt, TreeSetExt};
 
@@ -61,103 +62,88 @@ names! {
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Search";
 
-fn int(n: i64) -> Int {
-    Int::from_i64(n)
+/// `CaseKind`
+enum CaseKind {
+    /// `diseq d`
+    Diseq(Diseq),
+    /// `cooper s hs decVars`: the cases that were refuted, by their decisions.
+    Cooper {
+        pred: Pred,
+        refuted: Vec<FVarId>,
+        hs: Vec<Unsat>,
+        dec_vars: FVarIdSet,
+    },
 }
 
-fn rat_of(i: &Int) -> Rat {
-    rat::of_int(i.clone())
+/// `Case`
+struct Case {
+    kind: CaseKind,
+    fvar_id: FVarId,
+    saved: Saved<Cutsat>,
 }
 
-fn rat_lt(a: &Rat, b: &Rat) -> bool {
-    rat::inst_decidable_lt(a.clone(), b.clone())
+/// What a search is at: `Search.State`, but for the set of its decisions, which nothing asks for.
+struct Search {
+    /// `Search.Kind.rat`: a variable may be a rational number.
+    approx: bool,
+    precise: bool,
+    cases: Vec<Case>,
+    steps: u64,
 }
 
-fn rat_div(a: &Rat, b: &Rat) -> Rat {
-    rat::div(a, b.clone())
+fn text(s: &str) -> MessageData {
+    of_format(format_text(LString::new(s)))
 }
 
-/// `toString` of a `Rat` (`num` when `den = 1`, else `num/den`).
-fn rat_string(r: &Rat) -> String {
-    if *r.den() == Nat::small(1) {
-        r.num().to_string()
-    } else {
-        format!("{}/{}", r.num(), r.den())
-    }
+fn rat_msg(r: &Rational) -> MessageData {
+    text(&r.to_string())
 }
 
-fn rat_msg(r: &Rat) -> MessageData {
-    of_format(format_text(LString::new(&rat_string(r))))
-}
-
-fn int_msg(i: &Int) -> MessageData {
-    of_format(format_text(LString::new(&i.to_string())))
+fn int_msg(i: &Integer) -> MessageData {
+    text(&i.to_string())
 }
 
 fn list_msg(xs: impl IntoIterator<Item = MessageData>) -> MessageData {
     of_list(List::from_vec(xs.into_iter().collect()))
 }
 
+fn names_msg<'a>(ids: impl IntoIterator<Item = &'a FVarId>) -> MessageData {
+    list_msg(ids.into_iter().map(|f| m!(f.name().clone())))
+}
+
+/// `quoteIfArithTerm (← getVar x)`
+fn var_msg(g: &mut GoalM<'_>, x: &Nat) -> Res<MessageData> {
+    Ok(quote_if_arith_term(entry_get_var(g, x)?))
+}
+
 /// `CooperSplit.assert cs`: the constraints a Cooper case split implies.
-pub fn cooper_split_assert(g: &mut GoalM<'_>, cs: CooperSplit) -> Res<()> {
-    let pred = cs.pred().clone();
-    let (c1, c2, c3, left) = (
-        pred.c1().clone(),
-        pred.c2().clone(),
-        pred.c3_q().get().cloned(),
-        pred.left(),
-    );
-    let k = cs.k().to_int();
-    let (p1, p2) = (c1.p().clone(), c2.p().clone());
-    let p = poly_ops::tail(&p1);
-    let q = poly_ops::tail(&p2);
-    let a = poly_ops::lead_coeff(&p1);
-    let b = poly_ops::lead_coeff(&p2);
-    let p1n = poly_ops::combine(
-        poly_ops::mul(p.clone(), &b),
-        poly_ops::mul(q.clone(), &a.neg()),
-    );
-    let p1n = poly_ops::add_const(p1n, &if left { b.mul(&k) } else { a.neg().mul(&k) });
-    le_cnstr::assert(g, LeCnstr::mk(p1n, LeCnstrProof::cooper(cs.clone())))?;
+fn cooper_split_assert(g: &mut GoalM<'_>, cs: Split) -> Res<()> {
+    let pred = &cs.pred;
+    let of = if pred.left { &pred.lower } else { &pred.upper };
+    let (n, m) = (pred.lower.p.terms().len(), pred.upper.p.terms().len());
+    called(beats::combined_tails(n, m) + beats::CNSTR);
+    le_cnstr::assert(g, split_le(&cs))?;
     if inconsistent(g)? {
         return Ok(());
     }
-    let d = if left { a.clone() } else { b.clone() };
-    if d.nat_abs() != Nat::small(1) {
-        let p2n = poly_ops::add_const(if left { p.clone() } else { q.clone() }, &k);
-        dvd_cnstr::assert(g, DvdCnstr::mk(d, p2n, DvdCnstrProof::cooper1(cs.clone())))?;
+    if let Some(c) = split_dvd(&cs) {
+        called(c.p.terms().len() + beats::CNSTR);
+        dvd_cnstr::assert(g, c)?;
         if inconsistent(g)? {
             return Ok(());
         }
     }
-    let Some(c3) = c3 else {
+    let Some((dvd, c)) = pred.dvd.as_ref().zip(split_dvd_of_dvd(&cs)) else {
         return Ok(());
     };
-    let p3 = c3.p().clone();
-    let d = c3.d().clone();
-    let s = poly_ops::tail(&p3);
-    let c = poly_ops::lead_coeff(&p3);
-    let c3n = if left {
-        let p3n = poly_ops::combine(poly_ops::mul(p, &c), poly_ops::mul(s, &a.neg()));
-        let p3n = poly_ops::add_const(p3n, &c.mul(&k));
-        DvdCnstr::mk(a.mul(&d), p3n, DvdCnstrProof::cooper2(cs))
-    } else {
-        let p3n = poly_ops::combine(poly_ops::mul(q, &c.neg()), poly_ops::mul(s, &b));
-        let p3n = poly_ops::add_const(p3n, &c.neg().mul(&k));
-        DvdCnstr::mk(b.mul(&d), p3n, DvdCnstrProof::cooper2(cs))
-    };
-    dvd_cnstr::assert(g, c3n)
-}
-
-type Assignment = PersistentArray<Rat>;
-
-fn assignment(g: &mut GoalM<'_>) -> Res<Assignment> {
-    Ok(Assignment::cast_ref(get(g)?.assignment()).clone())
+    let (n, m) = (of.p.terms().len(), dvd.p.terms().len());
+    called(beats::combined_tails(n, m) + beats::CNSTR);
+    dvd_cnstr::assert(g, c)
 }
 
 /// `checkIsNextVar x` (private).
 fn check_is_next_var(g: &mut GoalM<'_>, x: &Nat) -> Res<()> {
-    if *x != PersistentArrayExt::size(&assignment(g)?).clone() {
+    if *x != read(g, |s| s.values.size())? {
         return throw_error(
             g,
             m!("`grind` internal error, assigning variable out of order"),
@@ -167,48 +153,31 @@ fn check_is_next_var(g: &mut GoalM<'_>, x: &Nat) -> Res<()> {
 }
 
 /// `traceAssignment x v` (private).
-fn trace_assignment(g: &mut GoalM<'_>, x: &Nat, v: &Rat) -> Res<()> {
+fn trace_assignment(g: &mut GoalM<'_>, x: &Nat, v: &Rational) -> Res<()> {
     trace(g, CLS_ASSIGN.get(), |g| {
-        let e = get_var(g, x)?;
-        Ok(m!(
-            crate::grind::arith::util::quote_if_arith_term(e),
-            " := ",
-            rat_msg(v)
-        ))
+        Ok(m!(var_msg(g, x)?, " := ", rat_msg(v)))
     })
 }
 
 /// `setAssignment x v` (private).
-fn set_assignment(g: &mut GoalM<'_>, x: &Nat, v: Rat) -> Res<()> {
+fn set_assignment(g: &mut GoalM<'_>, x: &Nat, v: Rational) -> Res<()> {
     check_is_next_var(g, x)?;
     trace_assignment(g, x, &v)?;
-    modify(g, |s| {
-        let a = Assignment::from_obj(s.assignment().clone()).push(v);
-        s.with_assignment(a.into_obj())
-    });
-    Ok(())
+    called(beats::VALUE);
+    change(g, |s| s.values.push(v))
+}
+
+/// `setAssignment x v`, of a whole number.
+fn set_whole(g: &mut GoalM<'_>, x: &Nat, v: Integer) -> Res<()> {
+    called(beats::WHOLE);
+    set_assignment(g, x, v.into())
 }
 
 /// `skipAssignment x` (private).
 fn skip_assignment(g: &mut GoalM<'_>, x: &Nat) -> Res<()> {
     check_is_next_var(g, x)?;
-    modify(g, |s| {
-        let a = Assignment::from_obj(s.assignment().clone()).push(rat_of(&int(0)));
-        s.with_assignment(a.into_obj())
-    });
-    Ok(())
-}
-
-fn set_assignment_at(g: &mut GoalM<'_>, x: &Nat, v: Rat) {
-    let x = x.clone();
-    modify(g, |s| {
-        let a = crate::data::data::persistent_array::set(
-            Assignment::from_obj(s.assignment().clone()),
-            &x,
-            v,
-        );
-        s.with_assignment(a.into_obj())
-    });
+    called(beats::SKIPPED);
+    change(g, |s| s.values.push(Rational::ZERO))
 }
 
 /// `assignElimVars` (private): the eliminated variables from their equations, last eliminated
@@ -219,7 +188,8 @@ fn assign_elim_vars(g: &mut GoalM<'_>) -> Res<()> {
     }
     let xs: Vec<Nat> = get(g)?.elim_stack().iter().cloned().collect();
     for x in xs {
-        let Some(c) = at(elim_eqs(&get(g)?), idx(&x)).get().cloned() else {
+        let of = Natural::from(&x);
+        let Some(c) = elim_eq(g, &of)? else {
             return throw_error(
                 g,
                 m!(
@@ -227,581 +197,381 @@ fn assign_elim_vars(g: &mut GoalM<'_>) -> Res<()> {
                 ),
             );
         };
-        let a = poly_ops::coeff(c.p(), &x);
-        if a == int(0) {
-            eq_throw_unexpected(g, c.clone())?;
+        let a = c.p.coeff(&of);
+        if a.is_zero() {
+            return eq_unexpected(g, &c.p);
         }
-        set_assignment_at(g, &x, rat_of(&int(0)));
-        let Some(v) = poly_eval_q(g, c.p().clone())?.get().cloned() else {
-            eq_throw_unexpected(g, c)?;
-            return Ok(());
+        called(beats::ELIMINATED);
+        change(g, |s| s.values.set(&of, Rational::ZERO))?;
+        let Some(v) = poly_eval_q(g, &c.p)? else {
+            return eq_unexpected(g, &c.p);
         };
-        let v = rat_div(&rat::neg(v), &rat_of(&a));
+        let v = -v / Rational::from(a);
         trace_assignment(g, &x, &v)?;
-        set_assignment_at(g, &x, v);
+        change(g, |s| s.values.set(&of, v))?;
     }
     Ok(())
 }
 
-/// `eqCoeffs p₁ p₂ neg` (private).
-fn eq_coeffs(p1: &Poly, p2: &Poly, neg: bool) -> bool {
-    let (mut p1, mut p2) = (p1, p2);
-    loop {
-        match (p1.view(), p2.view()) {
-            (PolyView::Num { .. }, PolyView::Num { .. }) => return true,
-            (
-                PolyView::Add {
-                    k: k1,
-                    v: x1,
-                    p: q1,
-                },
-                PolyView::Add {
-                    k: k2,
-                    v: x2,
-                    p: q2,
-                },
-            ) => {
-                let ok = if neg { *k1 == k2.neg() } else { k1 == k2 };
-                if !(ok && x1 == x2) {
-                    return false;
-                }
-                p1 = q1;
-                p2 = q2;
-            }
-            _ => return false,
-        }
-    }
+/// The value of what `p` has behind its first term: `None` where a variable of it has none.
+fn rest(g: &mut GoalM<'_>, p: &Poly) -> Res<Option<Rational>> {
+    called(beats::eval(p.terms().len().saturating_sub(1)));
+    read(g, |s| p.eval_rest(|x| s.values.get(x)))
 }
-
-/// `tightUsingDvd c dvd?`: `c`'s constant tightened by a divisibility constraint with the same
-/// (or opposite) coefficients.
-pub fn tight_using_dvd(_g: &mut GoalM<'_>, c: LeCnstr, dvd: LOption<DvdCnstr>) -> Res<LeCnstr> {
-    let Some(dvd) = dvd.get().cloned() else {
-        return Ok(c);
-    };
-    let d = dvd.d().clone();
-    let b1 = poly_ops::get_const(dvd.p());
-    let tighten = |b1: &Int, neg: bool| -> Option<LeCnstr> {
-        let b2 = poly_ops::get_const(c.p());
-        if b2.sub(b1).emod(&d) != int(0) {
-            let b2n = b1.sub(&d.mul(&b1.sub(&b2).ediv(&d)));
-            let p = poly_ops::add_const(c.p().clone(), &b2n.sub(&b2));
-            let h = if neg {
-                LeCnstrProof::neg_dvd_tight(dvd.clone(), c.clone())
-            } else {
-                LeCnstrProof::dvd_tight(dvd.clone(), c.clone())
-            };
-            return Some(LeCnstr::mk(p, h));
-        }
-        None
-    };
-    if eq_coeffs(dvd.p(), c.p(), false)
-        && let Some(r) = tighten(&b1, false)
-    {
-        return Ok(r);
-    }
-    if eq_coeffs(dvd.p(), c.p(), true)
-        && let Some(r) = tighten(&b1.neg(), true)
-    {
-        return Ok(r);
-    }
-    Ok(c)
-}
-
-type Bounds = PersistentArray<PersistentArray<LeCnstr>>;
 
 /// `getBestLower? x dvd?` / `getBestUpper? x dvd?`.
-fn get_best(
+fn best_bound(
     g: &mut GoalM<'_>,
     x: &Nat,
-    dvd: &LOption<DvdCnstr>,
+    dvd: Option<&Dvd>,
     lower: bool,
-) -> Res<LOption<Prod<Rat, LeCnstr>>> {
-    let s = get(g)?;
-    let cs = if lower {
-        at(Bounds::cast_ref(s.lowers()), idx(x))
-    } else {
-        at(Bounds::cast_ref(s.uppers()), idx(x))
-    };
-    drop(s);
-    let cs: Vec<LeCnstr> = cs.foldl(Vec::new(), |mut v, c| {
-        v.push(c.clone());
-        v
-    });
-    let mut best: Option<(Rat, LeCnstr)> = None;
-    for c in cs {
-        let c = tight_using_dvd(g, c, dvd.clone())?;
-        let PolyView::Add { k, p, .. } = c.p().view() else {
-            le_throw_unexpected(g, c.clone())?;
-            return Ok(LOption::none());
+) -> Res<Option<(Rational, Le)>> {
+    let cs = read(g, |s| s.bounds(lower).get(&x.into()))?;
+    called(beats::BOUNDS);
+    let mut best: Option<(Rational, Le)> = None;
+    for of in cs.iter() {
+        let c = tight(Arc::clone(of), dvd);
+        if !Arc::ptr_eq(&c, of) {
+            called(beats::tightened(c.p.terms().len()));
+        }
+        let Some((k, ..)) = c.p.split() else {
+            return le_unexpected(g, &c.p);
         };
-        let (k, p) = (k.clone(), p.clone());
-        let Some(v) = poly_eval_q(g, p)?.get().cloned() else {
-            le_throw_unexpected(g, c.clone())?;
-            return Ok(LOption::none());
+        let Some(v) = rest(g, &c.p)? else {
+            return le_unexpected(g, &c.p);
         };
-        let bound = if lower {
-            rat_div(&v, &rat_of(&k.neg()))
-        } else {
-            rat_div(&rat::neg(v), &rat_of(&k))
-        };
-        best = match best {
-            Some((b, bc)) => {
-                let better = if lower {
-                    rat_lt(&b, &bound)
-                } else {
-                    rat_lt(&bound, &b)
-                };
-                if better {
-                    Some((bound, c))
-                } else {
-                    Some((b, bc))
-                }
-            }
-            None => Some((bound, c)),
-        };
-    }
-    Ok(LOption::from_option(best.map(|(b, c)| Prod::new(b, c))))
-}
-
-/// `getBestLower? x dvd?`.
-pub fn get_best_lower_q(
-    g: &mut GoalM<'_>,
-    x: &Nat,
-    dvd: LOption<DvdCnstr>,
-) -> Res<LOption<Prod<Rat, LeCnstr>>> {
-    get_best(g, x, &dvd, true)
-}
-
-/// `getBestUpper? x dvd?`.
-pub fn get_best_upper_q(
-    g: &mut GoalM<'_>,
-    x: &Nat,
-    dvd: LOption<DvdCnstr>,
-) -> Res<LOption<Prod<Rat, LeCnstr>>> {
-    get_best(g, x, &dvd, false)
-}
-
-type Diseqs = PersistentArray<PersistentArray<DiseqCnstr>>;
-type DiseqVals = LArray<Prod<Rat, DiseqCnstr>>;
-
-/// `getDiseqValues x`: the values the disequalities of `x` exclude.
-pub fn get_diseq_values(m: &mut SearchM<'_>, x: &Nat) -> Res<DiseqVals> {
-    let approx = is_approx(m)?;
-    let g = goal(m);
-    let cs = at(Diseqs::cast_ref(get(g)?.diseqs()), idx(x));
-    let cs: Vec<DiseqCnstr> = cs.foldl(Vec::new(), |mut v, c| {
-        v.push(c.clone());
-        v
-    });
-    let mut r = Vec::new();
-    for c in cs {
-        let PolyView::Add { k, p, .. } = c.p().view() else {
-            diseq_throw_unexpected(g, c.clone())?;
-            return Ok(LArray::from_vec(Vec::new()));
-        };
-        let (k, p) = (k.clone(), p.clone());
-        let Some(v) = poly_eval_q(g, p)?.get().cloned() else {
-            diseq_throw_unexpected(g, c.clone())?;
-            return Ok(LArray::from_vec(Vec::new()));
-        };
-        if approx {
-            r.push(Prod::new(rat_div(&rat::neg(v), &rat_of(&k)), c));
-        } else {
-            let vn = v.num().clone();
-            if vn.emod(&k) == int(0) {
-                r.push(Prod::new(rat_of(&vn.neg().ediv(&k)), c));
-            }
+        // (one number, which Lean works out by other ones for a lower bound)
+        let k = Rational::from(k.clone());
+        let bound = if lower { v / -k } else { -v / k };
+        let is_better = best.as_ref().is_none_or(|(b, _)| match lower {
+            true => *b < bound,
+            false => bound < *b,
+        });
+        called(beats::bound(is_better));
+        if is_better {
+            best = Some((bound, c));
         }
     }
-    Ok(LArray::from_vec(r))
+    Ok(best)
+}
+
+/// The values that disequalities leave out, each with its own.
+type LeftOut = [(Rational, Diseq)];
+
+/// `getDiseqValues x`: the values the disequalities of `x` exclude.
+fn diseq_values(s: &Search, g: &mut GoalM<'_>, x: &Nat) -> Res<Vec<(Rational, Diseq)>> {
+    let cs = read(g, |s| s.diseqs.get(&x.into()))?;
+    called(beats::BOUNDS);
+    let mut all = Vec::new();
+    for c in cs.iter() {
+        let Some((k, ..)) = c.p.split() else {
+            return diseq_unexpected(g, &c.p);
+        };
+        let before = all.len();
+        let Some(v) = rest(g, &c.p)? else {
+            return diseq_unexpected(g, &c.p);
+        };
+        if s.approx {
+            all.push((-v / Rational::from(k.clone()), Arc::clone(c)));
+        } else {
+            let v = v.numerator();
+            if int(v.ediv_emod(k).1).is_zero() {
+                let bound = -Rational::from(v.clone()) / Rational::from(k.clone());
+                all.push((bound, Arc::clone(c)));
+            }
+        }
+        called(beats::left_out(all.len() > before));
+    }
+    Ok(all)
+}
+
+/// `DvdSolution`: the numbers `d * k + b`.
+struct Solutions {
+    d: Integer,
+    b: Integer,
 }
 
 /// `DvdCnstr.getSolutions? c`: the solutions `{ d, b }` of `d ∣ a*x + b` for the current
 /// assignment, `none` when there are none (or `b` is not an integer, which makes the search
 /// imprecise).
-pub fn dvd_get_solutions_q(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<LOption<DvdSolution>> {
-    let d = c.d().clone();
-    let g = goal(m);
-    let PolyView::Add { k: a, p, .. } = c.p().view() else {
-        dvd_throw_unexpected(g, c.clone())?;
-        return Ok(LOption::none());
+fn dvd_solutions(s: &mut Search, g: &mut GoalM<'_>, c: &Dvd) -> Res<Option<Solutions>> {
+    let d = &c.d;
+    let Some((a, ..)) = c.p.split() else {
+        return dvd_unexpected(g, d, &c.p);
     };
-    let (a, p) = (a.clone(), p.clone());
-    let Some(b) = poly_eval_q(g, p)?.get().cloned() else {
-        dvd_throw_unexpected(g, c.clone())?;
-        return Ok(LOption::none());
+    let Some(b) = rest(g, &c.p)? else {
+        return dvd_unexpected(g, d, &c.p);
     };
-    if *b.den() != Nat::small(1) {
-        set_imprecise(m)?;
-        return Ok(LOption::none());
+    if *b.denominator() != Natural::ONE {
+        called(beats::IMPRECISE);
+        s.precise = false;
+        return Ok(None);
     }
-    let b = b.num().clone();
-    let gg = d.gcd(&a).to_int();
-    if b.emod(&gg) != int(0) {
-        return Ok(LOption::none());
+    let by = nat(nat_abs(d).gcd(nat_abs(a)));
+    let by = Integer::from(as_int(&by).clone());
+    let (b, left) = b.numerator().ediv_emod(&by);
+    let has_some = int(left).is_zero();
+    called(beats::solved(has_some));
+    if !has_some {
+        return Ok(None);
     }
-    let (d, a, b) = (d.ediv(&gg), a.ediv(&gg), b.ediv(&gg));
-    let r = crate::grind::arith::util::gcd_ext(&a, &d);
-    let alpha = r.snd().fst().clone();
-    let a2 = if alpha < int(0) {
-        alpha.emod(&d)
-    } else {
-        alpha
+    let (d, a) = (int(d.ediv_emod(&by).0), int(a.ediv_emod(&by).0));
+    let (_, alpha, _) = gcd_ext(&a, &d);
+    let a = match alpha.is_below_zero() {
+        true => int(alpha.ediv_emod(&d).1),
+        false => alpha,
     };
-    Ok(LOption::some(DvdSolution::mk(d, b.neg().mul(&a2))))
+    let b = int(int(-int(b)) * a);
+    Ok(Some(Solutions { d, b }))
+}
+
+impl Solutions {
+    /// `DvdSolution.ge s v`: the least solution `≥ v`.
+    fn at_least(&self, v: &Integer) -> Integer {
+        int(int(cdiv(&int(v - &self.b), &self.d) * &self.d) + &self.b)
+    }
+
+    /// `DvdSolution.le s v`: the greatest solution `≤ v`.
+    fn at_most(&self, v: &Integer) -> Integer {
+        let k = int(int(v - &self.b).ediv_emod(&self.d).0);
+        int(int(k * &self.d) + &self.b)
+    }
+
+    /// `DvdSolution.geAvoiding s v dvals`.
+    fn at_least_avoiding(&self, mut v: Integer, dvals: &LeftOut) -> Integer {
+        loop {
+            let w = self.at_least(&v);
+            if diseq_of(&w, dvals).is_none() {
+                return w;
+            }
+            v = int(w + Integer::ONE);
+        }
+    }
+
+    /// `DvdSolution.leAvoiding s v dvals`.
+    fn at_most_avoiding(&self, mut v: Integer, dvals: &LeftOut) -> Integer {
+        loop {
+            let w = self.at_most(&v);
+            if diseq_of(&w, dvals).is_none() {
+                return w;
+            }
+            v = int(w - Integer::ONE);
+        }
+    }
+
+    /// `findIntVal s lower upper dvals`.
+    fn between(&self, lower: &Integer, upper: &Integer, dvals: &LeftOut) -> FoundInt {
+        let mut v = self.at_least(lower);
+        if v > *upper {
+            return FoundInt::Dvd;
+        }
+        while let Some(c) = diseq_of(&v, dvals) {
+            let w = self.at_least(&int(v + Integer::ONE));
+            if w > *upper {
+                return FoundInt::Diseq(Arc::clone(c));
+            }
+            v = w;
+        }
+        FoundInt::Found(v)
+    }
+}
+
+/// `FindIntValResult`
+enum FoundInt {
+    /// `found val`
+    Found(Integer),
+    /// `diseq c`: this one leaves out the last that was left.
+    Diseq(Diseq),
+    /// `dvd`: no number within the bounds fits the divisibility.
+    Dvd,
 }
 
 /// `resolveDvdConflict c`.
-pub fn resolve_dvd_conflict(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
-    trace(g, CLS_CONFLICT.get(), |g| dvd_pp(g, c.clone()))?;
-    let d = c.d().clone();
-    let PolyView::Add { k: a, p, .. } = c.p().view() else {
-        dvd_throw_unexpected(g, c.clone())?;
-        return Ok(());
-    };
-    let (a, p) = (a.clone(), p.clone());
-    dvd_cnstr::assert(
-        g,
-        DvdCnstr::mk(a.gcd(&d).to_int(), p, DvdCnstrProof::elim(c)),
-    )
-}
-
-/// `DvdSolution.ge s v`: the least solution `≥ v`.
-pub fn dvd_solution_ge(s: &DvdSolution, v: &Int) -> Int {
-    poly_ops_cdiv(&v.sub(s.b()), s.d()).mul(s.d()).add(s.b())
-}
-
-fn poly_ops_cdiv(a: &Int, b: &Int) -> Int {
-    poly_ops::cdiv(a, b)
-}
-
-/// `DvdSolution.le s v`: the greatest solution `≤ v`.
-pub fn dvd_solution_le(s: &DvdSolution, v: &Int) -> Int {
-    v.sub(s.b()).ediv(s.d()).mul(s.d()).add(s.b())
+fn resolve_dvd_conflict(g: &mut GoalM<'_>, c: &Dvd) -> Res<()> {
+    trace(g, CLS_CONFLICT.get(), |g| dvd_pp(g, &c.d, &c.p))?;
+    match dvd_elim(c) {
+        Some(c) => {
+            called(beats::CNSTR);
+            dvd_cnstr::assert(g, c)
+        }
+        None => dvd_unexpected(g, &c.d, &c.p),
+    }
 }
 
 /// `findDiseq? v dvals`.
-pub fn find_diseq_q(v: &Int, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
-    LOption::from_option(
-        dvals
-            .iter()
-            .find(|p| *p.fst().den() == Nat::small(1) && p.fst().num() == v)
-            .map(|p| p.snd().clone()),
-    )
-}
-
-/// `inDiseqValues v dvals`.
-pub fn in_diseq_values(v: &Int, dvals: &DiseqVals) -> bool {
-    find_diseq_q(v, dvals).get().is_some()
+fn diseq_of<'a>(v: &Integer, dvals: &'a LeftOut) -> Option<&'a Diseq> {
+    dvals.iter().find(|(d, _)| d.is(v)).map(|(_, c)| c)
 }
 
 /// `findRatDiseq? v dvals`.
-pub fn find_rat_diseq_q(v: &Rat, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
-    LOption::from_option(
-        dvals
-            .iter()
-            .find(|p| {
-                ::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<
-                    crate::data::derive_rt::Rt,
-                >(v, p.fst())
-            })
-            .map(|p| p.snd().clone()),
-    )
-}
-
-/// `DvdSolution.geAvoiding s v dvals`.
-pub fn dvd_solution_ge_avoiding(s: &DvdSolution, v: Int, dvals: &DiseqVals) -> Int {
-    let mut v = v;
-    loop {
-        let w = dvd_solution_ge(s, &v);
-        if in_diseq_values(&w, dvals) {
-            v = w.add(&int(1));
-        } else {
-            return w;
-        }
-    }
-}
-
-/// `DvdSolution.leAvoiding s v dvals`.
-pub fn dvd_solution_le_avoiding(s: &DvdSolution, v: Int, dvals: &DiseqVals) -> Int {
-    let mut v = v;
-    loop {
-        let w = dvd_solution_le(s, &v);
-        if in_diseq_values(&w, dvals) {
-            v = w.sub(&int(1));
-        } else {
-            return w;
-        }
-    }
-}
-
-/// `findIntVal s lower upper dvals`.
-pub fn find_int_val(
-    s: &DvdSolution,
-    lower: &Int,
-    upper: &Int,
-    dvals: &DiseqVals,
-) -> FindIntValResult {
-    let mut v = dvd_solution_ge(s, lower);
-    if v > *upper {
-        return FindIntValResult::dvd();
-    }
-    loop {
-        match find_diseq_q(&v, dvals).get() {
-            Some(c) => {
-                let w = dvd_solution_ge(s, &v.add(&int(1)));
-                if w > *upper {
-                    return FindIntValResult::diseq(c.clone());
-                }
-                v = w;
-            }
-            None => return FindIntValResult::found(v),
-        }
-    }
+fn rat_diseq_of<'a>(v: &Rational, dvals: &'a LeftOut) -> Option<&'a Diseq> {
+    dvals.iter().find(|(d, _)| d == v).map(|(_, c)| c)
 }
 
 /// `findRatVal lower upper diseqVals`.
-pub fn find_rat_val(lower: Rat, upper: Rat, diseq_vals: &DiseqVals) -> Rat {
-    let two = rat_of(&int(2));
-    let mut upper = upper;
+fn rat_between(lower: &Rational, mut upper: Rational, dvals: &LeftOut) -> Rational {
+    let two = Rational::from(Integer::from(2));
     loop {
-        let v = rat_div(&rat::add(lower.clone(), upper.clone()), &two);
-        if find_rat_diseq_q(&v, diseq_vals).get().is_some() {
-            upper = v;
-        } else {
+        called(beats::BETWEEN);
+        let v = (lower + &upper) / two.clone();
+        if rat_diseq_of(&v, dvals).is_none() {
             return v;
         }
+        upper = v;
     }
 }
 
 /// `resolveRealLowerUpperConflict c₁ c₂`: the combination of the two bounds asserted when it is
 /// unsatisfied.
-pub fn resolve_real_lower_upper_conflict(g: &mut GoalM<'_>, c1: LeCnstr, c2: LeCnstr) -> Res<bool> {
+fn resolve_real_lower_upper_conflict(g: &mut GoalM<'_>, c1: &Le, c2: &Le) -> Res<bool> {
     trace(g, CLS_CONFLICT.get(), |g| {
-        let a = le_pp(g, c1.clone())?;
-        let b = le_pp(g, c2.clone())?;
+        let a = le_pp(g, &c1.p)?;
+        let b = le_pp(g, &c2.p)?;
         Ok(m!(a, ", ", b))
     })?;
-    let PolyView::Add { k: a1, p: p1, .. } = c1.p().view() else {
-        le_throw_unexpected(g, c1.clone())?;
-        return Ok(false);
+    called(beats::combined_tails(
+        c1.p.terms().len(),
+        c2.p.terms().len(),
+    ));
+    let p = match without_variable(c1, c2) {
+        Ok(p) => p,
+        Err(c) => return le_unexpected(g, &c.p),
     };
-    let PolyView::Add { k: a2, p: p2, .. } = c2.p().view() else {
-        le_throw_unexpected(g, c2.clone())?;
-        return Ok(false);
-    };
-    let p = poly_ops::combine(
-        poly_ops::mul(p1.clone(), &a2.nat_abs().to_int()),
-        poly_ops::mul(p2.clone(), &a1.nat_abs().to_int()),
-    );
-    if poly_satisfied_le(g, p.clone())? != LBool::False {
+    if poly_satisfied_le(g, &p)? != LBool::False {
         trace(g, CLS_LIA_CONFLICT.get(), |_| Ok(m!("not resolved")))?;
         return Ok(false);
     }
-    let k = gcd_coeffs_prime(&p);
-    let c = if k == Nat::small(1) {
-        LeCnstr::mk(p, LeCnstrProof::combine(c1, c2))
-    } else {
-        LeCnstr::mk(
-            poly_ops::div(&k.to_int(), p),
-            LeCnstrProof::combine_div_coeffs(c1, c2, k.to_int()),
-        )
-    };
+    called(beats::CNSTR);
+    let c = le_combined(p, Arc::clone(c1), Arc::clone(c2));
     trace(g, CLS_CONFLICT.get(), |g| {
-        let pp = le_pp(g, c.clone())?;
+        let pp = le_pp(g, &c.p)?;
         Ok(m!("resolved: ", pp))
     })?;
     le_cnstr::assert(g, c)?;
     Ok(true)
 }
 
-/// `resolveCooperUnary pred`: the conflict of a one-variable Cooper predicate, without a split.
-pub fn resolve_cooper_unary(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<bool> {
-    let Some(c3) = pred.c3_q().get().cloned() else {
-        return Ok(false);
-    };
-    let unary = |p: &Poly, k: Option<i64>| -> Option<(Int, Int)> {
-        let PolyView::Add { k: c, p: rest, .. } = p.view() else {
-            return None;
-        };
-        if let Some(k) = k
-            && *c != int(k)
-        {
-            return None;
-        }
-        let PolyView::Num { k: e } = rest.view() else {
-            return None;
-        };
-        Some((c.clone(), e.clone()))
-    };
-    let Some((_, a)) = unary(pred.c1().p(), Some(-1)) else {
-        return Ok(false);
-    };
-    let Some((_, b)) = unary(pred.c2().p(), Some(1)) else {
-        return Ok(false);
-    };
-    let Some((c, e)) = unary(c3.p(), None) else {
-        return Ok(false);
-    };
-    let d = c3.d().clone();
-    let r = crate::grind::arith::util::gcd_ext(&c, &d);
-    if *r.fst() != int(1) {
-        return Ok(false);
-    }
-    let alpha = r.snd().fst().clone();
-    let t = alpha.neg().mul(&e).emod(&d);
-    if !(b.neg() < poly_ops_cdiv(&a.sub(&t), &d).mul(&d).add(&t)) {
-        return Ok(false);
-    }
-    let g = goal(m);
-    set_inconsistent(
-        g,
-        UnsatProof::cooper(pred.c1().clone(), pred.c2().clone(), c3),
-    )?;
-    Ok(true)
+/// `mkCase kind`: a decision variable for the case split, with a snapshot of the cutsat state.
+fn mk_case(s: &mut Search, g: &mut GoalM<'_>, kind: CaseKind) -> Res<FVarId> {
+    called(beats::CASE);
+    let fvar_id = MetaOps::mk_fresh_fvar_id(meta(g));
+    let saved = save(g)?;
+    s.cases.push(Case {
+        kind,
+        fvar_id: fvar_id.clone(),
+        saved,
+    });
+    note_split(g);
+    Ok(fvar_id)
+}
+
+fn split_at(pred: Pred, k: Natural, fvar_id: FVarId) -> Split {
+    called(beats::SPLIT);
+    let why = SplitWhy::Decided(Given::Decided(fvar_id));
+    shared(CooperSplit { pred, k, why })
 }
 
 /// `resolveCooperPred pred`: a Cooper case split on `pred`, first case asserted.
-pub fn resolve_cooper_pred(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<()> {
-    let n = crate::grind::arith::cutsat::util::cooper_num_cases(&pred);
-    {
-        let g = goal(m);
-        let (p2, n2) = (pred.clone(), n.clone());
-        trace(g, CLS_CONFLICT.get(), |g| {
-            let pp = cooper_pp(g, p2)?;
-            Ok(m!("[", of_text(&n2.to_string()), "]: ", pp))
-        })?;
+fn resolve_cooper_pred(s: &mut Search, g: &mut GoalM<'_>, pred: Pred) -> Res<()> {
+    let n = pred.num_cases();
+    trace(g, CLS_CONFLICT.get(), |g| {
+        let pp = cooper_pp(g, &pred)?;
+        Ok(m!("[", of_text(&n.to_string()), "]: ", pp))
+    })?;
+    // `resolveCooperUnary`
+    if let Some(dvd) = pred.dvd.as_ref().filter(|_| is_unary_conflict(&pred)) {
+        let (lower, upper) = (Arc::clone(&pred.lower), Arc::clone(&pred.upper));
+        return set_inconsistent(g, Unsat::Cooper(lower, upper, Arc::clone(dvd)));
     }
-    if resolve_cooper_unary(m, pred.clone())? {
-        return Ok(());
-    }
-    let fvar_id = mk_case(
-        m,
-        CaseKind::cooper(
-            pred.clone(),
-            LArray::from_vec(Vec::new()),
-            FVarIdSet::empty(),
-        ),
-    )?;
-    let k = n.sub(&Nat::small(1));
-    cooper_split_assert(
-        goal(m),
-        CooperSplit::mk(pred, k, CooperSplitProof::dec(fvar_id)),
-    )
+    let kind = CaseKind::Cooper {
+        pred: Arc::clone(&pred),
+        refuted: Vec::new(),
+        hs: Vec::new(),
+        dec_vars: FVarIdSet::empty(),
+    };
+    let fvar_id = mk_case(s, g, kind)?;
+    cooper_split_assert(g, split_at(pred, n - Natural::ONE, fvar_id))
 }
 
-fn lead_abs(c: &LeCnstr) -> Nat {
-    poly_ops::lead_coeff(c.p()).nat_abs()
+/// `resolveCooper c₁ c₂`, and `resolveCooperDvd c₁ c₂ c₃`.
+fn resolve_cooper(
+    s: &mut Search,
+    g: &mut GoalM<'_>,
+    lower: Le,
+    upper: Le,
+    dvd: Option<Dvd>,
+) -> Res<()> {
+    let left = nat_abs(&lower.p.lead_coeff()) < nat_abs(&upper.p.lead_coeff());
+    let pred = CooperPred {
+        left,
+        lower,
+        upper,
+        dvd,
+    };
+    resolve_cooper_pred(s, g, shared(pred))
 }
-
-/// `resolveCooper c₁ c₂`.
-pub fn resolve_cooper(m: &mut SearchM<'_>, c1: LeCnstr, c2: LeCnstr) -> Res<()> {
-    let left = lead_abs(&c1) < lead_abs(&c2);
-    resolve_cooper_pred(m, CooperSplitPred::mk(left, c1, c2, LOption::none()))
-}
-
-/// `resolveCooperDvd c₁ c₂ c₃`.
-pub fn resolve_cooper_dvd(m: &mut SearchM<'_>, c1: LeCnstr, c2: LeCnstr, c3: DvdCnstr) -> Res<()> {
-    let left = lead_abs(&c1) < lead_abs(&c2);
-    resolve_cooper_pred(m, CooperSplitPred::mk(left, c1, c2, LOption::some(c3)))
-}
-
-type DiseqSplits = PersistentHashMap<Poly, FVarId>;
 
 /// `DiseqCnstr.split c`: the case `p + 1 ≤ 0` of `p ≠ 0` (its decision variable reused when the
 /// split was made before).
-pub fn diseq_split(m: &mut SearchM<'_>, c: DiseqCnstr) -> Res<LeCnstr> {
-    let existing = {
-        let g = goal(m);
-        let s = get(g)?;
-        crate::data::data::persistent_hash_map::find_q(
-            slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY
-                .get()
-                .clone(),
-            crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN
-                .get()
-                .clone(),
-            DiseqSplits::cast_ref(s.diseq_splits()),
-            c.p().clone(),
-        )
-        .get()
-        .cloned()
-    };
-    let fvar_id = match existing {
+fn diseq_split(s: &mut Search, g: &mut GoalM<'_>, c: Diseq) -> Res<Le> {
+    use crate::data::data::persistent_hash_map::{find_q, insert};
+    use crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN;
+    use slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY;
+    type Splits = lean_types::lean::data::persistent_hash_map::PersistentHashMap<LPoly, FVarId>;
+    let p = lean_poly(&c.p);
+    let (eq, hash) = (INST_B_EQ_POLY.get(), INST_HASHABLE_POLY_LEAN.get());
+    let state = get(g)?;
+    let splits = Splits::cast_ref(state.diseq_splits());
+    let split = find_q(eq.clone(), hash.clone(), splits, p.clone());
+    drop(state);
+    let fvar_id = match split.get().cloned() {
         Some(fvar_id) => {
-            let g = goal(m);
-            let f2 = fvar_id.clone();
             trace(g, CLS_SPLIT.get(), |g| {
-                let pp = diseq_pp(g, c.clone())?;
-                Ok(m!(pp, ", reusing ", f2.name().clone()))
+                let pp = diseq_pp(g, &c.p)?;
+                Ok(m!(pp, ", reusing ", fvar_id.name().clone()))
             })?;
             fvar_id
         }
         None => {
-            let fvar_id = mk_case(m, CaseKind::diseq(c.clone()))?;
-            let g = goal(m);
-            let f2 = fvar_id.clone();
+            let fvar_id = mk_case(s, g, CaseKind::Diseq(Arc::clone(&c)))?;
             trace(g, CLS_SPLIT.get(), |g| {
-                let pp = diseq_pp(g, c.clone())?;
-                Ok(m!(pp, ", ", f2.name().clone()))
+                let pp = diseq_pp(g, &c.p)?;
+                Ok(m!(pp, ", ", fvar_id.name().clone()))
             })?;
-            let (p, f3) = (c.p().clone(), fvar_id.clone());
-            modify(g, move |s| {
-                let m2 = crate::data::data::persistent_hash_map::insert(
-                    slean_init::lean_globals::init::data::int::linear::INST_B_EQ_POLY.get().clone(),
-                    crate::lean_globals::lean::meta::tactic::grind::arith::cutsat::types::INST_HASHABLE_POLY_LEAN.get().clone(),
-                    DiseqSplits::from_obj(s.diseq_splits().clone()),
-                    p,
-                    f3,
-                );
-                s.with_diseq_splits(m2.into_obj())
+            modify(g, |s| {
+                let splits = Splits::from_obj(s.diseq_splits().clone());
+                let s = s.with_diseq_splits(Obj::boxed(0));
+                let splits = insert(eq.clone(), hash.clone(), splits, p, fvar_id.clone());
+                s.with_diseq_splits(splits.into_obj())
             });
             fvar_id
         }
     };
-    let p2 = poly_ops::add_const(c.p().clone(), &int(1));
-    Ok(LeCnstr::mk(p2, LeCnstrProof::dec(fvar_id)))
+    let why = LeWhy::Common(Why::Given(Given::Decided(fvar_id)));
+    Ok(le(c.p.add_const(&Integer::ONE), why))
 }
 
 /// `resolveCooperDiseq c₁ c₂ c₃?`.
-pub fn resolve_cooper_diseq(
-    m: &mut SearchM<'_>,
-    c1: DiseqCnstr,
-    c2: LeCnstr,
-    c3: LOption<DvdCnstr>,
+fn resolve_cooper_diseq(
+    s: &mut Search,
+    g: &mut GoalM<'_>,
+    c1: Diseq,
+    c2: Le,
+    c3: Option<Dvd>,
 ) -> Res<()> {
-    let c1 = if poly_ops::lead_coeff(c1.p()) > int(0) {
-        DiseqCnstr::mk(
-            poly_ops::mul(c1.p().clone(), &int(-1)),
-            DiseqCnstrProof::neg(c1),
-        )
-    } else {
-        c1
-    };
-    let c1 = diseq_split(m, c1)?;
-    if resolve_real_lower_upper_conflict(goal(m), c1.clone(), c2.clone())? {
+    let c1 = diseq_negated(c1, |a| *a > Integer::ZERO);
+    let c1 = diseq_split(s, g, c1)?;
+    if resolve_real_lower_upper_conflict(g, &c1, &c2)? {
         return Ok(());
     }
-    match c3.get().cloned() {
-        Some(c3) => resolve_cooper_dvd(m, c1, c2, c3),
-        None => resolve_cooper(m, c1, c2),
-    }
+    resolve_cooper(s, g, c1, c2, c3)
 }
 
 /// `resolveRatDiseq c₁ c`.
-pub fn resolve_rat_diseq(m: &mut SearchM<'_>, c1: LeCnstr, c: DiseqCnstr) -> Res<()> {
-    let c = if poly_ops::lead_coeff(c.p()) < int(0) {
-        DiseqCnstr::mk(
-            poly_ops::mul(c.p().clone(), &int(-1)),
-            DiseqCnstrProof::neg(c),
-        )
-    } else {
-        c
-    };
-    let c2 = diseq_split(m, c)?;
-    let b = resolve_real_lower_upper_conflict(goal(m), c1, c2)?;
-    if !b {
+fn resolve_rat_diseq(s: &mut Search, g: &mut GoalM<'_>, c1: Le, c: Diseq) -> Res<()> {
+    let c = diseq_negated(c, Integer::is_below_zero);
+    let c2 = diseq_split(s, g, c)?;
+    if !resolve_real_lower_upper_conflict(g, &c1, &c2)? {
         report_panic(&format!(
             "PANIC at Lean.Meta.Grind.Arith.Cutsat.resolveRatDiseq {MODULE}:383:2: assertion violation: b\n\n"
         ));
@@ -811,206 +581,143 @@ pub fn resolve_rat_diseq(m: &mut SearchM<'_>, c1: LeCnstr, c: DiseqCnstr) -> Res
 
 /// `processVar x`: `x` assigned from its bounds, divisibility and disequality constraints, or a
 /// conflict resolved.
-pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
-    let g = goal(m);
-    if eliminated(g, x)? {
+fn process_var(s: &mut Search, g: &mut GoalM<'_>, x: &Nat) -> Res<()> {
+    if entry_eliminated(g, x)? {
         trace(g, CLS_SEARCH.get(), |g| {
-            let v = get_var(g, x)?;
-            Ok(m!("eliminated: ", v))
+            Ok(m!("eliminated: ", entry_get_var(g, x)?))
         })?;
         return skip_assignment(g, x);
     }
-    let dvd = at(
-        PersistentArray::<LOption<DvdCnstr>>::cast_ref(get(g)?.dvds()),
-        idx(x),
-    );
-    let dvd_sol = match dvd.get().cloned() {
-        Some(c) => match dvd_get_solutions_q(m, c.clone())?.get().cloned() {
-            Some(s) => s,
+    let dvd = read(g, |s| s.dvds.get(&x.into()).cloned())?;
+    let solutions = match &dvd {
+        Some(c) => match dvd_solutions(s, g, c)? {
+            Some(solutions) => solutions,
             None => {
-                let g = goal(m);
                 trace(g, CLS_SEARCH.get(), |g| {
-                    let pp = dvd_pp(g, c.clone())?;
+                    let pp = dvd_pp(g, &c.d, &c.p)?;
                     Ok(m!("dvd conflict: ", pp))
                 })?;
                 return resolve_dvd_conflict(g, c);
             }
         },
-        None => DvdSolution::mk(int(1), int(0)),
+        None => Solutions {
+            d: Integer::ONE,
+            b: Integer::ZERO,
+        },
     };
-    let g = goal(m);
-    let lower = get_best_lower_q(g, x, dvd.clone())?.get().cloned();
-    let upper = get_best_upper_q(g, x, dvd.clone())?.get().cloned();
-    let diseq_vals = get_diseq_values(m, x)?;
-    let g = goal(m);
-    match (lower, upper) {
+    let lower = best_bound(g, x, dvd.as_ref(), true)?;
+    let upper = best_bound(g, x, dvd.as_ref(), false)?;
+    let dvals = diseq_values(s, g, x)?;
+    let (lower, c1, upper, c2) = match (lower, upper) {
         (None, None) => {
-            let v = dvd_solution_ge_avoiding(&dvd_sol, int(0), &diseq_vals);
-            set_assignment(g, x, rat_of(&v))
+            let v = solutions.at_least_avoiding(Integer::ZERO, &dvals);
+            return set_whole(g, x, v);
         }
-        (Some(l), None) => {
-            let lower = rat::ceil(l.fst().clone());
-            let v = dvd_solution_ge_avoiding(&dvd_sol, lower.clone(), &diseq_vals);
+        (Some((lower, _)), None) => {
+            let lower = lower.ceil();
+            let v = solutions.at_least_avoiding(lower.clone(), &dvals);
             trace(g, CLS_SEARCH.get(), |g| {
-                let e = get_var(g, x)?;
-                Ok(m!(
-                    int_msg(&lower),
-                    " ≤ ",
-                    crate::grind::arith::util::quote_if_arith_term(e),
-                    " := ",
-                    int_msg(&v)
-                ))
+                let e = var_msg(g, x)?;
+                Ok(m!(int_msg(&lower), " ≤ ", e, " := ", int_msg(&v)))
             })?;
-            set_assignment(g, x, rat_of(&v))
+            return set_whole(g, x, v);
         }
-        (None, Some(u)) => {
-            let upper = rat::floor(u.fst().clone());
-            let v = dvd_solution_le_avoiding(&dvd_sol, upper.clone(), &diseq_vals);
+        (None, Some((upper, _))) => {
+            let upper = upper.floor();
+            let v = solutions.at_most_avoiding(upper.clone(), &dvals);
             trace(g, CLS_SEARCH.get(), |g| {
-                let e = get_var(g, x)?;
-                Ok(m!(
-                    crate::grind::arith::util::quote_if_arith_term(e),
-                    " := ",
-                    int_msg(&v),
-                    " ≤ ",
-                    int_msg(&upper)
-                ))
+                let e = var_msg(g, x)?;
+                Ok(m!(e, " := ", int_msg(&v), " ≤ ", int_msg(&upper)))
             })?;
-            set_assignment(g, x, rat_of(&v))
+            return set_whole(g, x, v);
         }
-        (Some(l), Some(u)) => {
-            let (lower, c1) = (l.fst().clone(), l.snd().clone());
-            let (upper, c2) = (u.fst().clone(), u.snd().clone());
-            let lc = rat::ceil(lower.clone());
-            let uf = rat::floor(upper.clone());
-            trace(g, CLS_SEARCH.get(), |g| {
-                let e = get_var(g, x)?;
-                Ok(m!(
-                    rat_msg(&lower),
-                    " ≤ ",
-                    int_msg(&lc),
-                    " ≤ ",
-                    crate::grind::arith::util::quote_if_arith_term(e),
-                    " ≤ ",
-                    int_msg(&uf),
-                    " ≤ ",
-                    rat_msg(&upper)
-                ))
-            })?;
-            if rat_lt(&upper, &lower) {
-                if !resolve_real_lower_upper_conflict(g, c1, c2)? {
-                    return throw_error(
-                        g,
-                        m!("`grind` internal error, conflict resolution failed"),
-                    );
-                }
-                return Ok(());
-            }
-            if lc > uf {
-                if resolve_real_lower_upper_conflict(g, c1.clone(), c2.clone())? {
-                    return Ok(());
-                }
-                if !is_approx(m)? {
-                    return resolve_cooper(m, c1, c2);
-                }
-            }
-            let r = find_int_val(&dvd_sol, &lc, &uf, &diseq_vals);
-            if let FindIntValResultView::Found { val } = r.view() {
-                return set_assignment(goal(m), x, rat_of(val));
-            }
-            if is_approx(m)? {
-                set_imprecise(m)?;
-                let g = goal(m);
-                if rat_lt(&lower, &upper) {
-                    let v = find_rat_val(lower, upper, &diseq_vals);
-                    return set_assignment(g, x, v);
-                }
-                if let Some(c) = find_rat_diseq_q(&lower, &diseq_vals).get().cloned() {
-                    return resolve_rat_diseq(m, c1, c);
-                }
-                return set_assignment(goal(m), x, lower);
-            }
-            match r.view() {
-                FindIntValResultView::Dvd => {
-                    let default = || super::types::inst_inhabited_dvd_cnstr().default().clone();
-                    let none = || crate::data::panic::option_get_bang_none(default());
-                    let dvd = dvd.get().cloned().unwrap_or_else(none);
-                    resolve_cooper_dvd(m, c1, c2, dvd)
-                }
-                FindIntValResultView::Diseq { c } => {
-                    resolve_cooper_diseq(m, c.clone(), c2, dvd.clone())
-                }
-                _ => {
-                    report_panic(&format!(
-                        "PANIC at Lean.Meta.Grind.Arith.Cutsat.processVar {MODULE}:452:13: unreachable code has been reached"
-                    ));
-                    Ok(())
-                }
-            }
+        (Some((lower, c1)), Some((upper, c2))) => (lower, c1, upper, c2),
+    };
+    let (first, last) = (lower.ceil(), upper.floor());
+    trace(g, CLS_SEARCH.get(), |g| {
+        let e = var_msg(g, x)?;
+        Ok(m!(
+            rat_msg(&lower),
+            " ≤ ",
+            int_msg(&first),
+            " ≤ ",
+            e,
+            " ≤ ",
+            int_msg(&last),
+            " ≤ ",
+            rat_msg(&upper)
+        ))
+    })?;
+    if upper < lower {
+        if !resolve_real_lower_upper_conflict(g, &c1, &c2)? {
+            return throw_error(g, m!("`grind` internal error, conflict resolution failed"));
+        }
+        return Ok(());
+    }
+    if first > last {
+        if resolve_real_lower_upper_conflict(g, &c1, &c2)? {
+            return Ok(());
+        }
+        if !s.approx {
+            return resolve_cooper(s, g, c1, c2, None);
+        }
+    }
+    let r = solutions.between(&first, &last, &dvals);
+    if !matches!(r, FoundInt::Dvd) {
+        called(beats::FOUND);
+    }
+    if let FoundInt::Found(v) = r {
+        return set_whole(g, x, v);
+    }
+    if s.approx {
+        s.precise = false;
+        if lower < upper {
+            let v = rat_between(&lower, upper, &dvals);
+            return set_assignment(g, x, v);
+        }
+        if let Some(c) = rat_diseq_of(&lower, &dvals) {
+            return resolve_rat_diseq(s, g, c1, Arc::clone(c));
+        }
+        return set_assignment(g, x, lower);
+    }
+    match r {
+        FoundInt::Diseq(c) => resolve_cooper_diseq(s, g, c, c2, dvd),
+        _ => {
+            let dvd = dvd.map_or_else(|| default_dvd(g), Ok)?;
+            resolve_cooper(s, g, c1, c2, Some(dvd))
         }
     }
 }
 
+/// `dvd?.get!` where there's none.
+fn default_dvd(g: &mut GoalM<'_>) -> Res<Dvd> {
+    let default = super::types::inst_inhabited_dvd_cnstr().default().clone();
+    let c = crate::data::panic::option_get_bang_none(default);
+    Ok(known(g, |known| known.dvd_of(&c)))
+}
+
 /// `hasAssignment`: every variable is assigned.
-pub fn has_assignment(g: &mut GoalM<'_>) -> Res<bool> {
-    let s = get(g)?;
-    Ok(PersistentArrayExt::size(vars(&s))
-        == PersistentArrayExt::size(Assignment::cast_ref(s.assignment())))
+fn has_assignment(g: &mut GoalM<'_>) -> Res<bool> {
+    let n = PersistentArrayExt::size(vars(&get(g)?)).clone();
+    Ok(n == read(g, |s| s.values.size())?)
 }
 
 /// `findCase decVars` (private): the last case of the stack whose decision variable the
 /// conflict depends on (the cases above it popped).
-pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
-    loop {
-        // In place: the stack is taken out of the state, and lets go of its last case, whose list of refuted cases
-        // [`resolve_conflict`] goes on with.
-        let mut last = None;
-        m.inner_mut().state().update(|s| {
-            crate::core::rt::fields::modify_field(
-                s,
-                0,
-                |s| s.cases(),
-                |cases| {
-                    let cases = Cases::from_obj(cases);
-                    let n = PersistentArrayExt::size(&cases);
-                    if n.is_zero() {
-                        return cases.into_obj();
-                    }
-                    let at = n.sub(&Nat::small(1));
-                    let default = <Case as lean_types::derive::Inhabited>::default_value;
-                    last = Some(crate::data::panic::persistent_elem(&cases, &at, default));
-                    PersistentArrayExt::pop(cases).into_obj()
-                },
-            )
-        });
-        let Some(case) = last else {
-            // The step's default is `.done` of nothing: the loop ends, and what stands after it is `unreachable!`.
-            for what in [
-                "461:4: assertion violation: numCases > 0\n    ",
-                "468:2: unreachable code has been reached",
-            ] {
-                report_panic(&format!(
-                    "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.Cutsat.findCase {MODULE}:{what}"
-                ));
-            }
-            return Ok(<Case as lean_types::derive::Inhabited>::default_value());
-        };
-        if dec_vars.contains(fvar_cmp, case.fvar_id()) {
-            return Ok(case);
+fn find_case(s: &mut Search, g: &mut GoalM<'_>, dec_vars: &FVarIdSet) -> Res<Option<Case>> {
+    while let Some(case) = s.cases.pop() {
+        if dec_vars.contains(fvar_cmp, &case.fvar_id) {
+            return Ok(Some(case));
         }
-        let g = goal(m);
-        let f = case.fvar_id().clone();
         trace(g, CLS_BACKTRACK.get(), |_| {
-            Ok(m!("skipping ", f.name().clone()))
+            Ok(m!("skipping ", case.fvar_id.name().clone()))
         })?;
     }
+    Ok(None)
 }
 
-fn names_msg<'a>(ids: impl IntoIterator<Item = &'a FVarId>) -> MessageData {
-    list_msg(ids.into_iter().map(|f| m!(f.name().clone())))
-}
-
-fn set_to_vec(s: &FVarIdSet) -> Vec<FVarId> {
+/// The decisions of `s`, in its order.
+fn var_ids(s: &FVarIdSet) -> Vec<FVarId> {
     s.foldl(Vec::new(), |mut v, f| {
         v.push(f.clone());
         v
@@ -1019,213 +726,201 @@ fn set_to_vec(s: &FVarIdSet) -> Vec<FVarId> {
 
 /// `resolveConflict h`: the goal closed when the conflict depends on no decision, else the
 /// decision stack backtracked to the conflict's last decision and its next case taken.
-pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
-    {
-        let cases = m
-            .inner_mut()
-            .with_state(|s| Cases::cast_ref(s.cases()).clone());
-        let g = goal(m);
-        trace(g, CLS_BACKTRACK.get(), |_| {
-            let ids: Vec<FVarId> = cases.foldl(Vec::new(), |mut v, c| {
-                v.push(c.fvar_id().clone());
-                v
-            });
-            Ok(m!(
-                "resolve conflict, decision stack: ",
-                names_msg(ids.iter())
-            ))
-        })?;
-    }
-    let dec_vars = unsat_proof_collect_dec_vars_run(&h);
-    {
-        let g = goal(m);
-        let dv = set_to_vec(&dec_vars);
-        trace(g, CLS_BACKTRACK.get(), |_| {
-            Ok(m!("dec vars: ", names_msg(dv.iter())))
-        })?;
-    }
+fn resolve_conflict(s: &mut Search, g: &mut GoalM<'_>, h: Unsat) -> Res<()> {
+    trace(g, CLS_BACKTRACK.get(), |_| {
+        let ids = s.cases.iter().map(|c| &c.fvar_id);
+        Ok(m!("resolve conflict, decision stack: ", names_msg(ids)))
+    })?;
+    let (found, seen, again) = collect_dec_vars(&h);
+    called(beats::resolved(seen, again, found.len()));
+    let dec_vars = found
+        .into_iter()
+        .fold(FVarIdSet::empty(), |s, x| s.insert(fvar_cmp, x));
+    trace(g, CLS_BACKTRACK.get(), |_| {
+        Ok(m!("dec vars: ", names_msg(&var_ids(&dec_vars))))
+    })?;
     if dec_vars.is_empty() {
-        let g = goal(m);
         trace(g, CLS_BACKTRACK.get(), |g| {
-            let pp = crate::grind::arith::cutsat::util::unsat_pp(g, h.clone())?;
+            let pp = unsat_pp(g, &h)?;
             Ok(m!("close goal: ", pp))
         })?;
-        let p = unsat_proof_to_expr_proof(g, h)?;
-        crate::grind::types_misc::close_goal(g, p)?;
-        return Ok(());
+        let p = unsat_to_expr_proof(g, &h)?;
+        return crate::grind::types_misc::close_goal(g, p);
     }
-    let c = find_case(m, &dec_vars)?;
-    let (saved, f) = (c.saved().clone(), c.fvar_id().clone());
-    modify(goal(m), |_| saved);
-    trace(goal(m), CLS_BACKTRACK.get(), |_| {
+    let case = find_case(s, g, &dec_vars)?;
+    let case = if let Some(case) = case {
+        case
+    } else {
+        // Lean's step has `.done` of nothing as its default: the loop ends, and what stands after it is `unreachable!`.
+        for what in [
+            "461:4: assertion violation: numCases > 0\n    ",
+            "468:2: unreachable code has been reached",
+        ] {
+            report_panic(&format!(
+                "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.Cutsat.findCase {MODULE}:{what}"
+            ));
+        }
+        default_case(g)
+    };
+    let (kind, f) = (case.kind, case.fvar_id);
+    restore(g, case.saved);
+    trace(g, CLS_BACKTRACK.get(), |_| {
         Ok(m!("backtracking ", f.name().clone()))
     })?;
     let dec_vars = dec_vars.erase(fvar_cmp, &f);
-    // The case ends here, the only one to hold its list of refuted cases: the next is pushed onto that in place. There are as many
-    // as a coefficient is big.
-    let mut kind = c.into_obj().make_mut().expect("a structure").take(0);
-    match CaseKind::cast_ref(&kind).view() {
-        CaseKindView::Diseq { d: c1 } => {
-            let dv = LArray::from_vec(set_to_vec(&dec_vars));
-            let p2 = poly_ops::add_const(poly_ops::mul(c1.p().clone(), &int(-1)), &int(1));
-            let c2 = LeCnstr::mk(p2, LeCnstrProof::of_diseq_split(c1.clone(), f, h, dv));
-            let g = goal(m);
+    match kind {
+        CaseKind::Diseq(c1) => {
+            let one = Integer::ONE;
+            let p = c1.p.mul(&-&one).add_const(&one);
+            let given = Given::DiseqSplit {
+                dec_var: f,
+                dec_vars: LArray::from_vec(var_ids(&dec_vars)),
+            };
+            let c2 = le(p, LeWhy::OfDiseqSplit(c1, h, given));
             trace(g, CLS_BACKTRACK.get(), |g| {
-                let pp = le_pp(g, c2.clone())?;
+                let pp = le_pp(g, &c2.p)?;
                 Ok(m!("resolved diseq split: ", pp))
             })?;
             le_cnstr::assert(g, c2)
         }
-        CaseKindView::Cooper {
-            s: pred,
-            dec_vars: dv2,
-            ..
+        CaseKind::Cooper {
+            pred,
+            mut refuted,
+            mut hs,
+            dec_vars: others,
         } => {
-            let pred = pred.clone();
-            let merged = set_to_vec(dv2)
+            let dec_vars = var_ids(&others)
                 .into_iter()
                 .fold(dec_vars, |acc, f| acc.insert(fvar_cmp, f));
-            let n = crate::grind::arith::cutsat::util::cooper_num_cases(&pred);
-            let hs = kind.make_mut().expect("a constructor").take(1);
-            let hs = LArray::<Prod<FVarId, UnsatProof>>::from_obj(hs).push(Prod::new(f, h));
-            let refuted = hs.len();
-            trace(goal(m), CLS_BACKTRACK.get(), |g| {
-                let pp = cooper_pp(g, pred.clone())?;
-                let ids: Vec<FVarId> = hs.iter().map(|p| p.fst().clone()).collect();
+            let n = pred.num_cases();
+            refuted.push(f);
+            hs.push(h);
+            let there = refuted.len();
+            trace(g, CLS_BACKTRACK.get(), |g| {
+                let pp = cooper_pp(g, &pred)?;
                 Ok(m!(
                     "cooper #",
-                    of_text(&(refuted + 1).to_string()),
+                    of_text(&(there + 1).to_string()),
                     ", ",
                     pp,
                     ", ",
-                    names_msg(ids.iter())
+                    names_msg(&refuted)
                 ))
             })?;
-            let split = if Nat::small(refuted + 1) < n {
-                let fvar_id = mk_case(m, CaseKind::cooper(pred.clone(), hs, merged))?;
-                let k = n.sub(&Nat::small(refuted)).sub(&Nat::small(1));
-                CooperSplit::mk(pred, k, CooperSplitProof::dec(fvar_id))
+            let split = if Natural::from(there + 1) < n {
+                let kind = CaseKind::Cooper {
+                    pred: Arc::clone(&pred),
+                    refuted,
+                    hs,
+                    dec_vars,
+                };
+                let fvar_id = mk_case(s, g, kind)?;
+                split_at(pred, n - Natural::from(there + 1), fvar_id)
             } else {
-                let dv = LArray::from_vec(set_to_vec(&merged));
-                trace(goal(m), CLS_BACKTRACK.get(), |g| {
-                    let pp = cooper_pp(g, pred.clone())?;
+                let dec_vars = LArray::from_vec(var_ids(&dec_vars));
+                trace(g, CLS_BACKTRACK.get(), |g| {
+                    let pp = cooper_pp(g, &pred)?;
                     Ok(m!(
                         "cooper last case, ",
                         pp,
                         ", dec vars: ",
-                        names_msg(dv.iter())
+                        names_msg(dec_vars.iter())
                     ))
                 })?;
-                CooperSplit::mk(pred, Nat::small(0), CooperSplitProof::last(hs, dv))
+                let why = SplitWhy::Last(hs, Given::Last { refuted, dec_vars });
+                let k = Natural::ZERO;
+                shared(CooperSplit { pred, k, why })
             };
-            cooper_split_assert(goal(m), split)
+            cooper_split_assert(g, split)
         }
     }
 }
 
-/// `h.collectDecVars.run decVars`: the decisions `h` depends on, as an `FVarIdSet`.
-fn unsat_proof_collect_dec_vars_run(h: &UnsatProof) -> FVarIdSet {
-    crate::grind::arith::cutsat::proof::unsat_proof_collect_dec_vars(h)
-        .into_iter()
-        .fold(FVarIdSet::empty(), |s, x| s.insert(fvar_cmp, x))
+/// `default : Case`
+fn default_case(g: &mut GoalM<'_>) -> Case {
+    let case = <LCase as lean_types::derive::Inhabited>::default_value();
+    let CaseKindView::Diseq { d } = case.kind().view() else {
+        unreachable!("the first constructor")
+    };
+    Case {
+        kind: CaseKind::Diseq(known(g, |known| known.diseq_of(d))),
+        fvar_id: case.fvar_id().clone(),
+        saved: Saved::of(g, case.saved().clone()),
+    }
 }
 
 /// `searchAssignmentMain` (private): the main search loop.
-pub fn search_assignment_main(m: &mut SearchM<'_>) -> Res<()> {
+fn search_assignment_main(s: &mut Search, g: &mut GoalM<'_>) -> Res<()> {
     loop {
-        let g = goal(m);
         trace(g, CLS_SEARCH.get(), |_| Ok(m!("main loop")))?;
         crate::env::core_m_ops::check_system(core(g), LString::new("cutsat"))?;
-        if has_assignment(g)? {
+        if has_assignment(g)? || is_inconsistent(g)? {
             return Ok(());
         }
-        if crate::grind::goal_types::is_inconsistent(g)? {
-            return Ok(());
+        if let Some(h) = read(g, |s| s.conflict().cloned())? {
+            resolve_conflict(s, g, h)?;
+            continue;
         }
-        if let Some(c) = get(g)?.conflict_q().get().cloned() {
-            resolve_conflict(m, c)?;
-        } else if super::search_m::check_max_steps(m)? {
-            let g = goal(m);
+        s.steps += 1;
+        if is_past_max_steps(g, &Nat::from_u64(s.steps))? {
             trace(g, CLS_SEARCH.get(), |_| {
                 Ok(m!("search interrupted, maximum number of steps reached"))
             })?;
-            set_imprecise(m)?;
+            called(beats::IMPRECISE);
+            s.precise = false;
             return Ok(());
-        } else {
-            let g = goal(m);
-            let x = PersistentArrayExt::size(&assignment(g)?).clone();
-            trace(g, CLS_SEARCH.get(), |g| {
-                let v = get_var(g, &x)?;
-                let a: Vec<Rat> = assignment(g)?.foldl(Vec::new(), |mut v, r| {
-                    v.push(r.clone());
-                    v
-                });
-                Ok(m!(
-                    "next var: ",
-                    v,
-                    ", ",
-                    of_text(&x.to_string()),
-                    ", ",
-                    list_msg(a.iter().map(rat_msg))
-                ))
-            })?;
-            process_var(m, &x)?;
         }
+        called(beats::ROUND);
+        let x = read(g, |s| s.values.size())?;
+        trace(g, CLS_SEARCH.get(), |g| {
+            let v = entry_get_var(g, &x)?;
+            let values = read(g, |s| list_msg(s.values.iter().map(rat_msg)))?;
+            Ok(m!(
+                "next var: ",
+                v,
+                ", ",
+                of_text(&x.to_string()),
+                ", ",
+                values
+            ))
+        })?;
+        process_var(s, g, &x)?;
     }
 }
 
 /// `resetDecisionStack` (private): the cutsat state of the first decision, the assignment kept.
-pub fn reset_decision_stack(m: &mut SearchM<'_>) -> Res<()> {
-    let cases = m
-        .inner_mut()
-        .with_state(|s| Cases::cast_ref(s.cases()).clone());
-    if PersistentArrayExt::size(&cases).is_zero() {
+fn reset_decision_stack(s: &mut Search, g: &mut GoalM<'_>) -> Res<()> {
+    let Some(mut first) = s.cases.drain(..).next() else {
         return Ok(());
-    }
-    let default = <Case as lean_types::derive::Inhabited>::default_value;
-    let first = crate::data::panic::persistent_elem(&cases, &Nat::small(0), default);
-    let saved = first.saved().clone();
-    modify(goal(m), move |s| {
-        saved.with_assignment(s.assignment().clone())
-    });
+    };
+    let values = read(g, |s| s.values.clone())?;
+    first.saved.part().values.replace(values);
+    restore(g, first.saved);
     Ok(())
 }
 
 /// `traceActiveCnstrs` (private).
-pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
+fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
     if !crate::grind::handles::is_tracing_enabled(g, CLS_CNSTRS.get()) {
         return Ok(());
     }
-    let s = get(g)?;
-    let n = PersistentArrayExt::size(vars(&s)).cut();
+    let n = PersistentArrayExt::size(vars(&get(g)?)).cut();
     for (x, ()) in n.times().enumerate() {
-        let xn = Nat::small(x);
-        if eliminated(g, &xn)? {
+        let x = Nat::small(x);
+        if entry_eliminated(g, &x)? {
             continue;
         }
-        if let Some(dvd) = at(PersistentArray::<LOption<DvdCnstr>>::cast_ref(s.dvds()), x)
-            .get()
-            .cloned()
-        {
-            trace(g, CLS_CNSTRS.get(), |g| dvd_pp(g, dvd))?;
+        let x = Natural::from(&x);
+        if let Some(c) = read(g, |s| s.dvds.get(&x).cloned())? {
+            trace(g, CLS_CNSTRS.get(), |g| dvd_pp(g, &c.d, &c.p))?;
         }
-        for css in [s.lowers(), s.uppers()] {
-            let cs = at(Bounds::cast_ref(css), x);
-            let cs: Vec<LeCnstr> = cs.foldl(Vec::new(), |mut v, c| {
-                v.push(c.clone());
-                v
-            });
-            for c in cs {
-                trace(g, CLS_CNSTRS.get(), |g| le_pp(g, c))?;
+        for lower in [true, false] {
+            for c in read(g, |s| s.bounds(lower).get(&x))?.iter() {
+                trace(g, CLS_CNSTRS.get(), |g| le_pp(g, &c.p))?;
             }
         }
-        let cs = at(Diseqs::cast_ref(s.diseqs()), x);
-        let cs: Vec<DiseqCnstr> = cs.foldl(Vec::new(), |mut v, c| {
-            v.push(c.clone());
-            v
-        });
-        for c in cs {
-            trace(g, CLS_CNSTRS.get(), |g| diseq_pp(g, c))?;
+        for c in read(g, |s| s.diseqs.get(&x))?.iter() {
+            trace(g, CLS_CNSTRS.get(), |g| diseq_pp(g, &c.p))?;
         }
     }
     Ok(())
@@ -1233,25 +928,30 @@ pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `searchAssignment`: a rational model first; when it is imprecise and `qlia` is off, an integer
 /// model with Cooper resolution; then the eliminated variables.
-pub fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
-    let precise = search_q_lia_assignment(g)?;
-    if crate::grind::goal_types::is_inconsistent(g)? {
+fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
+    // `searchQLiaAssignment`
+    let precise = search(g, true)?;
+    if is_inconsistent(g)? {
         return Ok(());
     }
     if !config(g).qlia() && !precise {
         trace(g, CLS_SEARCH.get(), |_| {
             Ok(m!("restart using Cooper resolution"))
         })?;
-        modify(g, |s| s.with_assignment(Assignment::empty().into_obj()));
-        search_lia_assignment(g)?;
+        change(g, |s| s.values.replace(Values::default()))?;
+        // `searchLiaAssignment`
+        trace_active_cnstrs(g)?;
+        super::reorder_vars::reorder_vars(g)?;
+        trace_active_cnstrs(g)?;
+        search(g, false)?;
         trace(g, CLS_SEARCH.get(), |g| {
-            let b = crate::grind::goal_types::is_inconsistent(g)?;
+            let b = is_inconsistent(g)?;
             Ok(m!(
                 "after search int model, inconsistent: ",
                 of_text(if b { "true" } else { "false" })
             ))
         })?;
-        if crate::grind::goal_types::is_inconsistent(g)? {
+        if is_inconsistent(g)? {
             return Ok(());
         }
     }
@@ -1261,68 +961,35 @@ pub fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
     assign_elim_vars(g)
 }
 
+/// The search from its start, with rational numbers where `approx` says so; then the decisions are taken back, and the steps saved. Whether
+/// it was precise.
+fn search(g: &mut GoalM<'_>, approx: bool) -> Res<bool> {
+    let mut s = Search {
+        approx,
+        precise: true,
+        cases: Vec::new(),
+        steps: 0,
+    };
+    search_assignment_main(&mut s, g)?;
+    reset_decision_stack(&mut s, g)?;
+    add_steps(g, &Nat::from_u64(s.steps));
+    Ok(s.precise)
+}
+
 /// `check`: an assignment searched for when there is none (and the `liaSteps` threshold was not
 /// reached), under `profileitM "grind cutsat"`; whether a search ran.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.check", boxed)]
 pub fn check(g: &mut GoalM<'_>) -> Res<bool> {
     crate::grind::handles::profileit_goal(g, "grind cutsat", |g| {
-        use lean_types::init::grind::config::ConfigApi;
-        use lean_types::lean::meta::tactic::grind::arith::cutsat::types::StateApi;
         if has_assignment(g)? {
             return Ok(lean_types::Boxed::new(false));
         }
-        let steps = crate::grind::arith::cutsat::util::get(g)?.steps().clone();
-        if &steps >= crate::grind::handles::config(g).lia_steps() {
+        let steps = get(g)?.steps().clone();
+        if &steps >= config(g).lia_steps() {
             return Ok(lean_types::Boxed::new(false));
         }
         search_assignment(g)?;
         Ok(lean_types::Boxed::new(true))
     })
     .map(|b| b.get())
-}
-
-/// `({} : Search.State)`: no cases, precise, no decision variables, no steps.
-fn empty_search_state() -> lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::State {
-    use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{State, StateApi as _};
-    use slean_rt::containers::TreeSetExt as _;
-    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    State::mk(
-        lean_types::lean::data::persistent_array::PersistentArray::<lean_obj::Obj>::empty()
-            .into_obj(),
-        true,
-        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-        lean_obj::Nat::small(0),
-    )
-}
-
-/// `searchQLiaAssignment` (private): the search with rational assignments (`.rat`) from the empty
-/// search state, its precision, then the decision stack reset and the steps saved.
-pub fn search_q_lia_assignment(g: &mut GoalM<'_>) -> Res<bool> {
-    use lean_obj::monad::MonadHandle as _;
-    use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::StateApi as _;
-    let (r, _) = lean_obj::monad::StateLayer::run(empty_search_state(), g.reborrow(), |sl| {
-        let mut m = lean_obj::monad::ScalarReaderLayer::new(0u8, sl.reborrow());
-        search_assignment_main(&mut m)?;
-        let precise = m.inner().with_state(|s| s.precise());
-        reset_decision_stack(&mut m)?;
-        super::search_m::save_steps(&mut m)?;
-        Ok(precise)
-    });
-    r
-}
-
-/// `searchLiaAssignment` (private): the active constraints traced around the variable reordering,
-/// then the search with integer assignments (`.int`, Cooper splits) from the empty search state.
-pub fn search_lia_assignment(g: &mut GoalM<'_>) -> Res<()> {
-    use lean_obj::monad::MonadHandle as _;
-    trace_active_cnstrs(g)?;
-    super::reorder_vars::reorder_vars(g)?;
-    trace_active_cnstrs(g)?;
-    let (r, _) = lean_obj::monad::StateLayer::run(empty_search_state(), g.reborrow(), |sl| {
-        let mut m = lean_obj::monad::ScalarReaderLayer::new(1u8, sl.reborrow());
-        search_assignment_main(&mut m)?;
-        reset_decision_stack(&mut m)?;
-        super::search_m::save_steps(&mut m)
-    });
-    r
 }

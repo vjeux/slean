@@ -1,10 +1,12 @@
 //! `Lean.Grind.Linarith.Poly` (Lean v4.36.0's `src/Init/Grind/Ordered/Linarith.lean`) and the operations on it, there and in
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Util.lean`. A polynomial is a chain of terms, each a coefficient and a variable; here its terms
 //! stand in one block. Each function gives, on its block, what Lean's gives on the chain that it stands for, whatever is in it: terms in no
-//! order, a variable twice, a coefficient that's 0.
+//! order, a variable twice, a coefficient that's 0. It counts the coefficients that it makes, too, where they're objects in Lean
+//! ([`heartbeats`](crate::heartbeats)).
 //!
 //! **A variable is any natural number** (spec 002 FR35), a coefficient any integer.
 
+use crate::heartbeats::{as_int, int, nat, nat_abs};
 use crate::number::{Integer, Natural};
 use crate::sync::Arc;
 use std::cmp::Ordering;
@@ -89,13 +91,13 @@ impl Poly {
     /// `Poly.combine p₁ p₂`: the two merged by their variables, the greater one first; of two terms of one variable the sum, gone where
     /// it's 0. (Each chain is taken as it is: a term that it has twice, or out of order, stays so.)
     pub fn combine(&self, other: &Poly) -> Poly {
-        let one = &Integer::ONE;
-        combine_multiples(&self.0, one, &other.0, one, usize::MAX)
+        combine_multiples(&self.0, None, &other.0, None, usize::MAX)
     }
 
     /// `Poly.mul' p k`: each coefficient times `k`.
     pub fn mul_each(&self, k: &Integer) -> Poly {
-        Poly::new(self.0.iter().map(|(k2, v)| (k * k2, v.clone())).collect())
+        let by = |(k2, v): &Term| (int(k * k2), v.clone());
+        Poly::new(self.0.iter().map(by).collect())
     }
 
     /// `Poly.mul p k`: `nil` for `k = 0`, and else `mul'`.
@@ -122,15 +124,16 @@ impl Poly {
     pub fn gcd_coeffs(&self) -> Natural {
         match self.0.split_first() {
             None => Natural::ONE,
-            Some(((k, _), rest)) => rest
-                .iter()
-                .fold(k.magnitude().clone(), |g, (k, _)| g.gcd(k.magnitude())),
+            Some(((k, _), rest)) => rest.iter().fold(nat_abs(k).clone(), |g, (k, _)| {
+                // (`Int.gcd` of `k` and of `g` as an `Int`)
+                nat(nat(as_int(&g)).gcd(nat_abs(k)))
+            }),
         }
     }
 
     /// `Poly.div p k`: each coefficient divided by `k`, as `/` on `Int` does it (`Int.ediv`).
     pub fn div(&self, k: &Integer) -> Poly {
-        let by = |(k2, v): &Term| (k2.ediv_emod(k).0, v.clone());
+        let by = |(k2, v): &Term| (int(k2.ediv_emod(k).0), v.clone());
         Poly::new(self.0.iter().map(by).collect())
     }
 
@@ -142,7 +145,7 @@ impl Poly {
             if *best.0.magnitude() == Natural::ONE {
                 break;
             }
-            if t.0.magnitude() < best.0.magnitude() {
+            if nat_abs(&t.0) < nat_abs(&best.0) {
                 best = t;
             }
         }
@@ -169,7 +172,7 @@ impl Poly {
 fn insert_turned(terms: &mut Vec<Term>, k: &Integer, v: &Natural) {
     match terms.iter().rposition(|(_, v2)| v2 <= v) {
         Some(i) if terms[i].1 == *v => {
-            let sum = k + &terms[i].0;
+            let sum = int(k + &terms[i].0);
             if sum.is_zero() {
                 terms.remove(i);
             } else {
@@ -181,17 +184,25 @@ fn insert_turned(terms: &mut Vec<Term>, k: &Integer, v: &Natural) {
     }
 }
 
-/// `p.mul k |>.combine (q.mul l)`: what each rule makes of two constraints. (`mul 0` gives `nil`.) After `fuel` steps, each of which takes
-/// a term of one side or one of each, what's left of the first one and then of the second one, as `Int.Internal.Linear`'s `combine'` does.
-pub fn combine_multiples(p: &[Term], k: &Integer, q: &[Term], l: &Integer, fuel: usize) -> Poly {
-    let p = if k.is_zero() { &[] } else { p };
-    let q = if l.is_zero() { &[] } else { q };
-    let times = |by: &Integer, (k, v): &Term| -> Term {
-        match *by == Integer::ONE {
-            true => (k.clone(), v.clone()),
-            false => (by * k, v.clone()),
-        }
-    };
+/// `by * k`, or `k` where there's no `mul`.
+pub(crate) fn times(by: Option<&Integer>, k: &Integer) -> Integer {
+    by.map_or_else(|| k.clone(), |by| int(by * k))
+}
+
+/// `p.mul k |>.combine (q.mul l)`: what each rule makes of two constraints. (`mul 0` gives `nil`; `None` is no `mul`, which gives what 1
+/// does.) After `fuel` steps, each of which takes a term of one side or one of each, what's left of the first one and then of the second
+/// one, as `Int.Internal.Linear`'s `combine'` does.
+pub fn combine_multiples(
+    p: &[Term],
+    k: Option<&Integer>,
+    q: &[Term],
+    l: Option<&Integer>,
+    fuel: usize,
+) -> Poly {
+    let is_zero = |by: Option<&Integer>| by.is_some_and(Integer::is_zero);
+    let p = if is_zero(k) { &[] } else { p };
+    let q = if is_zero(l) { &[] } else { q };
+    let times = |by, (k, v): &Term| (times(by, k), v.clone());
     let mut out: Vec<Term> = Vec::with_capacity(p.len() + q.len());
     let (mut i, mut j) = (0, 0);
     let mut fuel = fuel;
@@ -199,7 +210,7 @@ pub fn combine_multiples(p: &[Term], k: &Integer, q: &[Term], l: &Integer, fuel:
         fuel -= 1;
         match a.1.cmp(&b.1) {
             Ordering::Equal => {
-                let sum = &times(k, a).0 + &times(l, b).0;
+                let sum = int(&times(k, a).0 + &times(l, b).0);
                 if !sum.is_zero() {
                     out.push((sum, a.1.clone()));
                 }
@@ -409,7 +420,7 @@ mod tests {
             let l = Integer::from(r.below(7i64) - 3);
             let both = lean::combine(&lean::mul(&a, &k), &lean::mul(&b, &l));
             assert_eq!(
-                combine_multiples(&a, &k, &b, &l, usize::MAX).terms(),
+                combine_multiples(&a, Some(&k), &b, Some(&l), usize::MAX).terms(),
                 &both[..],
                 "{a:?} by {k}, {b:?} by {l}"
             );
