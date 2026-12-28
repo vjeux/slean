@@ -131,8 +131,8 @@ pub(crate) fn begin_import() {
 }
 
 /// FR17: `f`, a function of an extension that an import calls (`mkInitial`, `addImportedFn`). A session that takes a
-/// base doesn't call it, so an import for which one reached outside Lean (it printed, say) or made a task
-/// is no base ([`offer`]). `whose` names it for the log.
+/// base doesn't call it, so an import for which one did more than give a state ([`acting`]) is no base ([`offer`]).
+/// `whose` names it for the log.
 pub(crate) fn extension_function<R>(whose: impl Fn() -> String, f: impl FnOnce() -> R) -> R {
     let (r, acted) = acting(f);
     if acted {
@@ -141,11 +141,14 @@ pub(crate) fn extension_function<R>(whose: impl Fn() -> String, f: impl FnOnce()
     r
 }
 
-/// `f`, and whether it reached outside Lean or made a task.
+/// `f`, and whether it did more than give a value: it reached outside Lean (it printed, say), made a task, or wrote into a
+/// reference that it didn't make itself, which each session has its own of. (A module's initializers, whose writes are
+/// watched already, run in each session: what they write is no reason.)
 pub(crate) fn acting<R>(f: impl FnOnce() -> R) -> (R, bool) {
     let before = lean_obj::session::acts();
-    let r = f();
-    (r, lean_obj::session::acts() != before)
+    let (r, did) = lean_obj::init_watch::at_each_import(f);
+    let writes = did.wrote || did.registered;
+    (r, writes || lean_obj::session::acts() != before)
 }
 
 /// The import this thread makes is no base for what `whose` did: an extension's function

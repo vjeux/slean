@@ -273,7 +273,7 @@ slean-rt-core	alloc::objects_from	Back	drop	apart	around slean's own work: makin
 slean-rt-core	ended	Share	drop	memory	what a run left, which is handed to the thread that frees it; one that a left frame holds stays until the process ends
 slean-rt-core	frame	Owned	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	io::windows_zones	Calendar	drop	apart	around questions to the ICU that Windows brings, which runs nothing of a user's
-slean-rt-core	init_watch::watching_writes	Restore	drop	undone	it says itself what is to be done (`if_left`)
+slean-rt-core	init_watch::watching	Restore	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt-core	nat	Room	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	object::force_thunk	PutBack	drop	as-stock	a thunk whose function ended with an error has neither value nor function, in stock Lean too; the constants that hold one are computed again (`forget_session_consts`)
 slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says it saw, before it returns
