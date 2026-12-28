@@ -1444,7 +1444,6 @@ impl Pgo {
                 flags.push(
                     "-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5".to_string(),
                 );
-                flags.push(EMPTIES_REGISTERS.to_string());
             }
             flags
         };
@@ -1515,8 +1514,11 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
         flags.push("-Zsanitizer=address".to_string());
     }
     // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
-    if profile.starts_with("release") && !instrumented && static_relocation() {
-        flags.push("-Crelocation-model=static".to_string());
+    if profile.starts_with("release") && !instrumented {
+        if static_relocation() {
+            flags.push("-Crelocation-model=static".to_string());
+        }
+        flags.extend(of_the_processor());
     }
     flags.extend(pgo.rustflags());
     // spec 004: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
@@ -1530,12 +1532,20 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
     flags
 }
 
+/// spec 004 FR21: the flags of each optimized build that go by its processor, trained or not: a trained one is compared with one that isn't
+/// (`op-bench --untrained`), and what differs has to be the training's.
+fn of_the_processor() -> Option<String> {
+    let x86_64 = made_for().is_x86_64();
+    x86_64.then(|| EMPTIES_REGISTERS.to_string())
+}
+
 /// spec 035 FR10: the Rust codegen flags of [`own_shared_command`]: the binary's but for the position-independent code that
 /// a shared library has to be. There x86-64's calls between crates go through the GOT (spec 004 FR22); marked as relaxable,
 /// the linker makes those of the library's own functions direct.
 fn library_rustflags(pgo: &Pgo) -> Vec<String> {
     let relax = static_relocation().then(|| "-Zrelax-elf-relocations=yes".to_string());
-    relax.into_iter().chain(pgo.rustflags()).collect()
+    let flags = relax.into_iter().chain(of_the_processor());
+    flags.chain(pgo.rustflags()).collect()
 }
 
 /// Whether the symbol scan builds the toolchain's libraries under the binaries' own target and
@@ -2523,12 +2533,14 @@ mod tests {
     /// position-independent.
     #[test]
     fn a_library_built_apart_has_the_binarys_flags_but_for_its_position() {
-        use super::{Pgo, binary_rustflags, library_rustflags};
+        use super::{Pgo, binary_rustflags, library_rustflags, of_the_processor};
         let of_position = |f: &String| f == "-Crelocation-model=static";
         for pgo in [Pgo::Off, Pgo::Use("/p.profdata".into())] {
             let mut binary = binary_rustflags("release", false, &pgo, false);
             assert_eq!(binary.iter().any(of_position), super::static_relocation());
-            binary.retain(|f| pgo.rustflags().contains(f));
+            let of_both = [Vec::from_iter(of_the_processor()), pgo.rustflags()].concat();
+            binary.retain(|f| of_both.contains(f));
+            assert_eq!(binary, of_both);
             let library = library_rustflags(&pgo);
             assert!(!library.iter().any(of_position));
             assert_eq!(
@@ -2544,12 +2556,17 @@ mod tests {
     #[test]
     fn thin_lto_builds_compile_non_pic() {
         use super::{Pgo, binary_rustflags};
-        // (x86-64 Linux; spec 035 FR7: Apple Silicon executables stay position-independent.)
-        let static_reloc: Vec<String> = if super::static_relocation() {
+        // (x86-64 Linux; spec 035 FR7: Apple Silicon executables stay position-independent. And FR21's of the processor beside it)
+        let mut static_reloc: Vec<String> = if super::static_relocation() {
             vec!["-Crelocation-model=static".to_string()]
         } else {
             vec![]
         };
+        static_reloc.extend(super::of_the_processor());
+        assert_eq!(
+            super::of_the_processor().is_some(),
+            cfg!(target_arch = "x86_64")
+        );
         assert_eq!(
             super::static_relocation(),
             cfg!(all(target_os = "linux", target_arch = "x86_64"))
@@ -2587,7 +2604,6 @@ mod tests {
         ];
         if super::made_for().is_x86_64() {
             trained.push("-Cllvm-args=-x86-experimental-pref-innermost-loop-alignment=5");
-            trained.push(super::EMPTIES_REGISTERS);
         }
         let p = Pgo::Use(p);
         assert_eq!(
