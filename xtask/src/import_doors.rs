@@ -60,6 +60,8 @@ const TABLES: &[&str] = &[
     "NAMESPACES_EXT",
     "matcher_info::EXTENSION",
     "EXPORTED_AXIOMS_EXT",
+    "symbol_frequency::SYMBOL_FREQUENCY_EXT",
+    "sine_qua_non::SINE_QUA_NON_EXT",
 ];
 
 /// What notes a question, by the ends of their paths; in the source of `asked` itself ([`ASKED`]) by their names alone.
