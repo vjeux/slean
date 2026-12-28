@@ -115,6 +115,9 @@ enum Verdict {
     Wrong(String),
 }
 
+/// What an import says of two modules that declare one name.
+const TWICE: &str = " failed, environment already contains '";
+
 fn verdict(q: &Question, stock: &Answer, slean: &Answer) -> Verdict {
     match (stock, slean) {
         (_, Answer::None(why)) => Verdict::Wrong(format!("slean's has no answer ({why})")),
@@ -127,6 +130,10 @@ fn verdict(q: &Question, stock: &Answer, slean: &Answer) -> Verdict {
         (Answer::Yes, Answer::No(why)) if q.is_unsafe && why.contains("reference cycle") => {
             Verdict::Known("unsafe constants in a circle, which stock Lean's passes over")
         }
+        // (stock Lean 4.37 passes over two modules that one of the imports compared when it was compiled; a module that nobody compiled has compared nothing)
+        (Answer::Yes, Answer::No(why)) if why.contains(TWICE) => Verdict::Known(
+            "a name in two modules, one of which was made by hand (DIFFERENCES.md, \"All modules of an import are compared, each time\")",
+        ),
         (Answer::Yes, Answer::No(why)) => {
             Verdict::Wrong(format!("slean's refuses what stock Lean's accepts ({why})"))
         }
@@ -360,6 +367,10 @@ mod tests {
             assert!(is_wrong(asked(&Answer::Yes, &no("p"))));
             let known = matches!(asked(&Answer::Yes, &circle), Verdict::Known(_));
             assert_eq!(known, q.is_unsafe);
+            // a name that two modules have, which slean compares at each import
+            let twice = no("import G7M1 failed, environment already contains 'v' from G7M0");
+            assert!(matches!(asked(&Answer::Yes, &twice), Verdict::Known(_)));
+            assert!(is_wrong(asked(&twice, &Answer::Yes)));
         }
     }
 
