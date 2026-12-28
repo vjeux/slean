@@ -804,6 +804,8 @@ fn lean_cache_find(
     // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
     // mvarDecl.localInstances`).
     let key = || {
+        // (Lean has the instances as they are here.)
+        let _off = super::OffTheCount::from_here();
         let mut keys = FxHashMap::default();
         let ty = encode_key(chk, q.key(), &mut keys)?;
         let insts = q.local_insts().iter().map(|&(c, f)| {
@@ -816,7 +818,7 @@ fn lean_cache_find(
     };
     let key = key();
     let entry = key.as_ref();
-    let entry = entry.and_then(|k| state(chk).lean.transient.find(k).cloned());
+    let entry = entry.and_then(|k| super::looked_up(|| state(chk).lean.transient.find(k).cloned()));
     match entry {
         Some(e) => Ok(decode_entry_answer(chk, &e)),
         None => Err(key),
