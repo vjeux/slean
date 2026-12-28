@@ -30,11 +30,10 @@ thread_local! {
     static FIRST: Cell<usize> = const { Cell::new(0) };
 }
 
-/// An address on the calling thread's stack, near its end that is in use.
+/// How far the calling thread's stack is in use: what lies below isn't. (All that slean asks of a stack goes by this one, and never by where a local variable lies.)
 #[inline(always)]
 pub fn here() -> usize {
-    let x = 0u8;
-    std::hint::black_box(&raw const x).addr()
+    slean_os::stack_pointer()
 }
 
 /// The lowest address of the calling thread's stack from now on: the one that the system said, else `size` bytes below

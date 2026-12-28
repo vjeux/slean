@@ -869,9 +869,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Whether the thread's stack has room for the recursion to go on ([`Checker::set_stack_room`]).
     pub(crate) fn check_stack(&mut self) -> R<()> {
-        let marker = 0u8;
-        let sp = std::hint::black_box(&marker) as *const u8 as usize;
-        if self.stack_base.saturating_sub(sp) > self.stack_limit {
+        if self.stack_base.saturating_sub(slean_base::stack::here()) > self.stack_limit {
             return C::throw_max_rec_depth(self);
         }
         Ok(())
@@ -949,8 +947,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Declares that the current thread's stack has `bytes` of room left for this
     /// checker; deeper recursion declines instead of overflowing.
     pub fn set_stack_room(&mut self, bytes: usize) {
-        let marker = 0u8;
-        self.stack_base = std::hint::black_box(&marker) as *const u8 as usize;
+        self.stack_base = slean_base::stack::here();
         self.stack_limit = bytes;
     }
 
