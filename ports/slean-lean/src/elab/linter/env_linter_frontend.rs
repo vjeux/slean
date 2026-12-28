@@ -5,9 +5,9 @@
 
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::Prod;
-use lean_types::init::data::format::basic::{Format, FormatApi as _};
+use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
-use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+use lean_types::init::system::file_path::FilePath;
 use lean_types::lean::const_map::ConstMapApi as _;
 use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -15,7 +15,7 @@ use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::env_linter::basic::{NamedEnvLinter, NamedEnvLinterApi as _};
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
@@ -50,9 +50,10 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 }
 
 /// `getAllDecls`: the current module's declarations, then the imported ones in `map₁`'s order.
-pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
+fn all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
+    slean_rt::containers::asked::everything("a linter over all constants");
     // `env.constants.map₁.foldl (init := ← getDeclsInCurrModule) (fun r k _ => r.push k)`.
     let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     slean_rt::containers::const_trie::fold(consts.map1().as_obj(), init, |mut r, k, _| {
@@ -63,7 +64,7 @@ pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
 
 /// `getDeclsInPackage pkg`: the current module's declarations, then the imported ones from
 /// modules under `pkg`.
-pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
+fn decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
     let header = crate::env::environment::header(&env);
@@ -73,6 +74,7 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
             .iter()
             .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
             .collect();
+    slean_rt::containers::asked::everything("a linter over all constants");
     let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     // `env.constants.map₁.foldlEntriesM (init := decls) fun decls declName (_, modIdx) =>
     // if modules[modIdx]! then decls.push declName else decls`.
@@ -698,12 +700,12 @@ pub mod entries {
     /// `getAllDecls`.
     #[lean_obj::lean_export("Lean.Linter.EnvLinter.getAllDecls", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_all_decls(m: &mut CoreM<'_>) -> Result<LArray<Name>, Exception> {
-        Ok(LArray::from_vec(super::get_all_decls(m)))
+        Ok(LArray::from_vec(super::all_decls(m)))
     }
     /// `getDeclsInPackage`.
     #[lean_obj::lean_export("Lean.Linter.EnvLinter.getDeclsInPackage", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed, slot)]
     pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Result<LArray<Name>, Exception> {
-        Ok(LArray::from_vec(super::get_decls_in_package(m, pkg)))
+        Ok(LArray::from_vec(super::decls_in_package(m, pkg)))
     }
 }
 
@@ -800,7 +802,7 @@ pub mod builtin_env_linter_attr {
     use lean_types::init::prelude::{Name, Syntax};
     use lean_types::lean::attributes::AttributeKind;
     use lean_types::lean::exception::Exception;
-    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::message::MessageData;
     use lean_types::monad::{CoreM, MetaM};
     use lean_types::prelude::*;
 

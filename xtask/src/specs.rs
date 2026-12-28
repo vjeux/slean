@@ -787,6 +787,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .collect();
     resolver.ci = ci_steps(&root);
     let coverage = check(&specs, &resolver, &citations, &mut errors);
+    // spec 017 FR73: (asked here since `pre-push` asks this check of a commit that changes documentation alone, as one that names a new release does)
+    errors.extend(crate::rebuilds::newest_release(&root).err());
     if args.has("json") {
         let v = json!({
             "specs": coverage.iter().map(|c| json!({

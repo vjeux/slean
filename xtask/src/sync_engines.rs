@@ -49,6 +49,7 @@ pub const PORT_CRATES: &[&str] = &[
     "slean-sat-lean",
     "slean-leanobj",
     "slean-lean",
+    "slean-lean-capi",
     "slean-kernel-lean",
     "slean-lake",
     "slean-leanexport",

@@ -11,7 +11,6 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::cancel_token::CancelToken;
-use lean_types::lean::core_m::{ColdApi, ContextApi};
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{
     CoreFamily, CoreM, MetaFamily, MetaM, TacticFamily, TacticM, TermFamily, TermM,

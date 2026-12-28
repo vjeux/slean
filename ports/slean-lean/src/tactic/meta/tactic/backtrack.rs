@@ -17,7 +17,7 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::backtrack::{BacktrackConfig, BacktrackConfigApi};
 use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;

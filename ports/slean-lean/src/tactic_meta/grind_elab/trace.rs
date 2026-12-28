@@ -7,9 +7,7 @@
 use crate::m;
 use crate::tactic_meta::grind_elab::runtime::{Res, with_ctx};
 use lean_obj::Value;
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
-use lean_types::lean::elab::tactic::grind::basic::ContextApi;
 use lean_types::lean::meta::tactic::grind::types::ContextApi as GrindContextApi;
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;

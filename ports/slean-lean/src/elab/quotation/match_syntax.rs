@@ -15,7 +15,7 @@ use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameView, SourceInfo, Syntax, SyntaxView, TSyntax};
 use lean_types::lean::elab::quotation::{HeadCheck, HeadCheckApi as _, HeadCheckView};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};

@@ -15,7 +15,7 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::pretty_printer::parenthesizer::{ContextApi as _, StateApi as _};
-use lean_types::lean::syntax::{Traverser, TraverserApi};
+use lean_types::lean::syntax::Traverser;
 use lean_types::monad::ParenthesizerM;
 use lean_types::prelude::*;
 
@@ -426,11 +426,9 @@ pub fn interpolated_str_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> PRe
 // ---------------------------------------------------------------------------------------------
 // Precedence checks: `maybeParenthesize` and the category parenthesizers
 
-use lean_types::init::data::format::basic::{Format, FormatApi};
-use lean_types::init::prelude::{
-    SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi,
-};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::init::data::format::basic::Format;
+use lean_types::init::prelude::{SourceInfo, SourceInfoView, SubstringRaw};
+use lean_types::lean::message::MessageData;
 
 /// `Parser.maxPrec`.
 const MAX_PREC: usize = 1024;

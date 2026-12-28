@@ -7,16 +7,16 @@
 //! (by its `#[lean_export]` attributes).
 
 use lean_obj::{LArray, Nat, Value};
+use lean_types::Boxed;
 use lean_types::Option as LOption;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::congr_theorems::CongrArgKind;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::sym::sym_m::CongrInfo;
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::sym::sym_m::{CongrInfo, CongrInfoApi};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 use slean_rt::containers::PersistentHashMapExt;
 
 type Res<T> = Result<T, Exception>;

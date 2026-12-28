@@ -24,10 +24,10 @@ use lean_types::Option as LOption;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::types::{
-    ContextApi as _, ENode, ENodeApi, ParentSet, ParentSetApi, PendingSolverPropagations,
-    PendingSolverPropagationsApi, PendingSolverPropagationsData, PendingSolverPropagationsDataApi,
-    PendingSolverPropagationsDataView, SolverExtension, SolverExtensionApi, SolverTerms,
-    SolverTermsApi, SolverTermsView,
+    ContextApi as _, ENode, ParentSet, PendingSolverPropagations, PendingSolverPropagationsApi,
+    PendingSolverPropagationsData, PendingSolverPropagationsDataApi,
+    PendingSolverPropagationsDataView, SolverExtension, SolverTerms, SolverTermsApi,
+    SolverTermsView,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;

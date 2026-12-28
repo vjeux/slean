@@ -51,7 +51,11 @@ impl ConstMapExt for ConstMap {
     }
 
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo> {
-        crate::containers::const_trie::find_val(self.map1().as_obj(), n).map(ConstantInfo::cast_ref)
+        let found = crate::containers::const_trie::find_val(self.map1().as_obj(), n);
+        if found.is_none() {
+            super::asked::nobody_has(n);
+        }
+        found.map(ConstantInfo::cast_ref)
     }
 
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {

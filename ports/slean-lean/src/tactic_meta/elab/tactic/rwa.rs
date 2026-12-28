@@ -11,12 +11,8 @@ use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
 use lean_types::lean::expr::{Expr, FVarId};
-use lean_types::lean::meta::hint::{
-    DiffGranularity, Suggestion as HintSuggestion, SuggestionApi as _,
-};
-use lean_types::lean::meta::try_this::{
-    Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
-};
+use lean_types::lean::meta::hint::{DiffGranularity, Suggestion as HintSuggestion};
+use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
 use lean_types::monad::{MetaM, TacticFamily, TacticM};
 use lean_types::prelude::*;
 

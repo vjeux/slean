@@ -17,13 +17,13 @@ use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 use lean_types::lean::meta::tactic::grind::types::{
     ActivateNextGuardResult, ActivateNextGuardResultApi, ActivateNextGuardResultView,
     DelayedTheoremInstance, DelayedTheoremInstanceApi, EMatchDiagNode, EMatchDiagNodeApi,
-    EMatchDiagSource, EMatchDiagSourceApi, PreInstance, PreInstanceApi, SplitInfo, SplitInfoApi,
-    SplitSource, SplitSourceApi, TheoremGuard, TheoremGuardApi,
+    EMatchDiagSource, PreInstance, PreInstanceApi, SplitInfo, SplitInfoApi, SplitSource,
+    TheoremGuard, TheoremGuardApi,
 };
 use lean_types::monad::{GoalM, GrindM};
 use lean_types::prelude::*;

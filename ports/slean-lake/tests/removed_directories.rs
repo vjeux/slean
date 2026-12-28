@@ -1,8 +1,9 @@
 //! spec 010 FR94: what Lake's commands remove (`Lake.removeDirAllIfExists`). On slean-rt alone.
 #![cfg(unix)]
 
-// The C entries of Lean's CaDiCaL bindings, which the binary links from slean-cadical.
+// The C entries of Lean's CaDiCaL bindings, which the binary links from slean-cadical, and those of slean-lean's functions.
 use slean_cadical as _;
+use slean_lean_capi as _;
 
 use lean_obj::LString;
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};

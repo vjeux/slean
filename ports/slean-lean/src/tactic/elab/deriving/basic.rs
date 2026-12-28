@@ -11,6 +11,7 @@ use crate::tactic::syntax;
 use lean_obj::LArray;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
+use lean_types::lean::linter::deprecated::DeprecationHintApi;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
@@ -1114,9 +1115,8 @@ mod process {
     use lean_obj::{LArray, Nat, Obj};
     use lean_types::init::prelude::{Name, Syntax};
     use lean_types::lean::declaration::{
-        ConstantInfoView, ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _,
-        DefinitionSafety, DefinitionVal, DefinitionValApi as _, ReducibilityHints,
-        ReducibilityHintsApi as _, TheoremVal, TheoremValApi as _,
+        ConstantInfoView, ConstantVal, Declaration, DefinitionSafety, DefinitionVal,
+        ReducibilityHints, TheoremVal,
     };
     use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
     use lean_types::lean::exception::Exception;
@@ -1667,6 +1667,7 @@ mod def_deriving {
     use lean_types::lean::elab::deriving::basic::{DerivingClassView, DerivingClassViewApi as _};
     use lean_types::lean::exception::Exception;
     use lean_types::lean::expr::Expr;
+    use lean_types::lean::linter::deprecated::DeprecationHintApi;
     use lean_types::monad::{CommandM, TermFamily, TermM};
     use lean_types::prelude::*;
 

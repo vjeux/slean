@@ -7,7 +7,9 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{Decl, Param};
-use lean_types::lean::compiler::lcnf::spec_info::{SpecEntry, SpecParamInfo};
+use lean_types::lean::compiler::lcnf::spec_info::{
+    SpecEntry, SpecEntryApi, SpecParamInfo, SpecParamInfoApi,
+};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::CompilerM;
@@ -239,9 +241,8 @@ pub(crate) fn compute_spec_entries_with(
 pub mod entries {
     use super::*;
     use lean_types::List;
-    use lean_types::lean::compiler::lcnf::spec_info::{
-        SpecEntryApi, SpecParamInfoView, SpecState, SpecStateApi,
-    };
+    use lean_types::lean::compiler::lcnf::spec_info::{SpecParamInfoView, SpecState, SpecStateApi};
+    use lean_types::lean::environment::WriteLogApi;
     use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
     use lean_types::lean::message::MessageData;
     use slean_rt::containers::phash_map::PersistentHashMapExt;

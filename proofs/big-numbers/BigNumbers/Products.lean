@@ -6,9 +6,9 @@ import BigNumbers.Sums
 
 `by_hand` is the schoolbook's product, a row for each limb of the one number: the row's products with the limbs of the other one, whose low halves are
 added to the high ones of those before them, and then the rows before are added. `school` takes so many limbs of the shorter number at a time (four, in
-the code). A square of up to twelve limbs has the products of two different limbs once, doubled, and each limb's square. A longer one has the products of
-two different limbs four limbs at a time: first those of every four with all limbs above them, by `by_hand`, then those of each four with each other, then
-the last pass that doubles them and adds the squares (`square`, `squareFours_right`). `add_mul` adds a row of products to what's there and gives what goes
+the code), first those that it has beside whole rows (`school_right`). A square has the products of two different limbs once,
+and then a pass that doubles them and adds each limb's square (`doubled`). For up to eight limbs they're all found at once (`pairs`, `squareFew_right`), and for
+more by pieces of so many limbs: those of a piece's limbs with each other, and with all limbs above it by `by_hand` (`piecesFrom_right`, `squarePieces_right`). `add_mul` adds a row of products to what's there and gives what goes
 above (`addMul_right`, as in `PowersModulo.lean`); `sparse` multiplies by the limbs of a longer number that aren't 0 alone, by `add_mul`.
 
 `mul_mag` chooses among these by the numbers' lengths and shape, and takes `multiply` for the longer ones (`Karatsuba.lean`). The transform's products are a
@@ -16,21 +16,24 @@ parameter here, `transform`: they're taken for the products.
 
 | here | in the code | as read |
 |---|---|---|
-| `byHand` | `engines/slean-base/src/mag/mul.rs` `by_hand` | `e43874f3` |
+| `byHand` | `engines/slean-base/src/mag/mul.rs` `by_hand_on` | `7d3f5811` |
+| `byHand` | `engines/slean-base/src/mag/mul.rs` `by_hand` | `6f8fdb9e` |
 | `byHand` | `engines/slean-base/src/mag/mul.rs` `few` | `68f4d594` |
-| `schoolFrom` | `engines/slean-base/src/mag/mul.rs` `school` | `a2f85573` |
-| `addRow` | `engines/slean-base/src/mag/mul.rs` `add_row` | `497e198d` |
-| `squareHand` | `engines/slean-base/src/mag/mul.rs` `few_squared` | `8d533e49` |
-| `squareHand` | `engines/slean-base/src/mag/mul.rs` `some_squared` | `1247d6aa` |
+| `school`, `schoolFrom` | `engines/slean-base/src/mag/mul.rs` `school` | `edd95fce` |
+| `school` | `engines/slean-base/src/mag/mul.rs` `by_rows` | `b2525cb0` |
+| `mulAddRow`, `pairsFrom`, `pairs` | `engines/slean-base/src/mag/mul.rs` `pairs` | `3f669bdb` |
+| `squareFew` | `engines/slean-base/src/mag/mul.rs` `few_squared` | `e753834e` |
+| `piecesFrom` | `engines/slean-base/src/mag/mul.rs` `piece` | `36b9f88f` |
 | `products`, `carries`, `limb`, `addMul` | `engines/slean-base/src/mag/mul.rs` `add_mul` | `e26cccd6` |
 | `addAt` | `engines/slean-base/src/mag.rs` `add_at` | `261b0c11` |
 | `sparseFrom`, `sparse` | `engines/slean-base/src/mag/mul.rs` `sparse` | `3a0b5085` |
 | `isSparse` | `engines/slean-base/src/mag/mul.rs` `is_sparse` | `b95be39b` |
-| `rects`, `triangles`, `restPairs`, `squareFours` | `engines/slean-base/src/mag/mul.rs` `square` | `685cf5b2` |
+| `piecesFrom`, `squarePieces` | `engines/slean-base/src/mag/mul.rs` `square` | `1a17dfda` |
 | `doubled` | `engines/slean-base/src/mag/mul.rs` `doubled` | `c9543fa3` |
 | `timesRow`, `timesLimb` | `engines/slean-base/src/mag/mul.rs` `times_limb` | `889ab2ac` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `570a9b59` |
-| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_by_length` | `2d12f24b` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_short_product` | `bf9d0153` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_square` | `a5f6ae9a` |
+| `mulMag` | `engines/slean-base/src/mag/mul.rs` `write_by_length` | `d3830af0` |
 | `mulMag` | `engines/slean-base/src/mag/mul.rs` `product_into` | `ac9ad095` |
 | `mulMag` | `engines/slean-base/src/mag.rs` `mul_mag_into` | `295ec03a` |
 -/
@@ -204,6 +207,51 @@ theorem schoolFrom_right {β rows : Nat} (hr0 : 0 < rows) {xs rs ys : List Nat} 
       · rw [List.length_append, len, m', List.length_drop, List.length_take]
         omega
 
+/-- `school`: first what the shorter number has beside whole rows, one limb to `rows` of them, and then whole rows. -/
+def school (β rows : Nat) (xs ys : List Nat) : List Nat :=
+  if ys = [] then List.replicate xs.length 0 else
+    let k := 1 + (ys.length - 1) % rows
+    let s := byHand β (ys.take k) (List.replicate k 0) xs (List.replicate xs.length 0)
+    s.take k ++ schoolFrom β rows xs (s.drop k) (ys.drop k)
+
+/-- What's left for the whole rows is whole rows: `as_chunks` leaves no limb over. -/
+theorem whole_rows (n rows : Nat) : rows ∣ n - (1 + (n - 1) % rows) :=
+  ⟨(n - 1) / rows, by have := Nat.div_add_mod (n - 1) rows; omega⟩
+
+/-- **`school` is the product.** -/
+theorem school_right {β rows : Nat} (hr0 : 0 < rows) {xs ys : List Nat} (hβ : 0 < β) (hx : Limbs β xs) (hy : Limbs β ys) :
+    value β (school β rows xs ys) = value β xs * value β ys ∧ (school β rows xs ys).length = xs.length + ys.length ∧ Limbs β (school β rows xs ys) := by
+  rw [school]
+  split
+  · rename_i h; subst h
+    exact ⟨by rw [value_zeros]; simp [value], by simp, .zeros hβ _⟩
+  rename_i ne
+  have some : 0 < ys.length := List.length_pos_iff.2 ne
+  have kpos : 0 < 1 + (ys.length - 1) % rows := by omega
+  have kle : 1 + (ys.length - 1) % rows ≤ ys.length := by
+    have := Nat.mod_le (ys.length - 1) rows; omega
+  generalize 1 + (ys.length - 1) % rows = k at kpos kle ⊢
+  have tl : (ys.take k).length = k := by simp; omega
+  obtain ⟨v, m, l⟩ := byHand_right (sum := List.replicate k 0) (rs := List.replicate xs.length 0) (hy.take k) (by omega) (Limbs.zeros hβ k) (by simp; omega) hx
+    (Limbs.zeros hβ xs.length) (by simp)
+  rw [value_zeros, value_zeros, Nat.add_zero] at v
+  simp only
+  generalize byHand β (ys.take k) (List.replicate k 0) xs (List.replicate xs.length 0) = s at *
+  have cut := value_take_drop (β := β) s k
+  have cut' := value_take_drop (β := β) ys k
+  have len : (s.take k).length = k := by simp; omega
+  have rest : (s.drop k).length = xs.length := by simp; omega
+  obtain ⟨v', m', l'⟩ := schoolFrom_right hr0 hβ hx (l.drop k) (hy.drop k) rest
+  refine ⟨?_, ?_, Limbs.append.2 ⟨l.take _, l'⟩⟩
+  · rw [value_append, len, v']
+    rw [len] at cut
+    rw [tl] at cut'
+    have e1 : β ^ k * (value β xs * value β (ys.drop k) + value β (s.drop k)) = value β xs * (β ^ k * value β (ys.drop k)) + β ^ k * value β (s.drop k) := by grind
+    have e2 : value β xs * value β ys = value β (ys.take k) * value β xs + value β xs * (β ^ k * value β (ys.drop k)) := by
+      rw [cut', Nat.mul_add, Nat.mul_comm (value β xs) (value β (ys.take k))]
+    rw [e1, e2]; omega
+  · rw [List.length_append, len, m', List.length_drop]; omega
+
 /-! ## A row of products added: `add_mul` -/
 
 /-- `carrying_mul` with each limb of `x`, the high half going into the next: the low halves, and the last high one. -/
@@ -348,26 +396,53 @@ theorem addMul_right {β : Nat} {x : List Nat} (hβ : 0 < β) (hx : x ≠ []) (x
 
 /-! ## Squares -/
 
-/-- `add_row`: a row with nothing below it, and what the rows before have there. -/
-def addRow (β x : Nat) (ys sum : List Nat) : List Nat := (handRow β ys sum x 0).1 :: (handRow β ys sum x 0).2
+/-- A row of `pairs`: `y` by the limbs, each product with what's there and the high half of the one before (`carrying_mul_add`), and the last high half. -/
+def mulAddRow (β y : Nat) : (up : Nat) → (xs rs : List Nat) → List Nat
+  | up, x :: xs, r :: rs => (y * x + r + up) % β :: mulAddRow β y ((y * x + r + up) / β) xs rs
+  | up, _, _ => [up]
 
-theorem addRow_right {β x : Nat} {ys sum : List Nat} (hx : x < β) (hy : Limbs β ys) (hs : Limbs β sum) (n : sum.length = ys.length) (some : 0 < ys.length) :
-    value β (addRow β x ys sum) = value β ys * x + value β sum ∧ (addRow β x ys sum).length = ys.length + 1 ∧ Limbs β (addRow β x ys sum) := by
-  obtain ⟨v, lt, k, l⟩ := handRow_right (below := 0) hx hy hs n some (by omega)
-  exact ⟨by rw [addRow, value, v]; omega, by simp [addRow, k], Limbs.cons.2 ⟨lt, l⟩⟩
+theorem mulAddRow_right {β y : Nat} (hy : y < β) {xs rs : List Nat} (hx : Limbs β xs) (hr : Limbs β rs) (n : rs.length = xs.length) {up : Nat}
+    (hu : up < β) :
+    value β (mulAddRow β y up xs rs) = value β xs * y + value β rs + up ∧ (mulAddRow β y up xs rs).length = xs.length + 1
+      ∧ Limbs β (mulAddRow β y up xs rs) := by
+  have hβ : 0 < β := by omega
+  induction xs generalizing rs up with
+  | nil =>
+    have : rs = [] := List.length_eq_zero_iff.1 (by simpa using n)
+    subst this
+    exact ⟨by simp [mulAddRow, value], rfl, Limbs.cons.2 ⟨hu, .nil⟩⟩
+  | cons x xs ih => match rs, n with
+    | r :: rs, n =>
+      obtain ⟨lx, lxs⟩ := Limbs.cons.1 hx
+      obtain ⟨lr, lrs⟩ := Limbs.cons.1 hr
+      have small : y * x + r + up < β * β := by
+        have : y * x ≤ (β - 1) * (β - 1) := Nat.mul_le_mul (by omega) (by omega)
+        have : (β - 1) * (β - 1) + (β - 1) + (β - 1) < β * β := by
+          rcases β with _ | b
+          · omega
+          · simp only [Nat.add_sub_cancel]; rw [Nat.succ_mul, Nat.mul_succ]; omega
+        omega
+      have hp : (y * x + r + up) / β < β := by rw [Nat.div_lt_iff_lt_mul hβ]; exact small
+      obtain ⟨v, l, L⟩ := ih lxs lrs (by simpa using n) hp
+      refine ⟨?_, by simp [mulAddRow, l], Limbs.cons.2 ⟨Nat.mod_lt _ hβ, L⟩⟩
+      simp only [mulAddRow, value, v]
+      have dm := Nat.mod_add_div (y * x + r + up) β
+      generalize (y * x + r + up) % β = lo at *
+      generalize (y * x + r + up) / β = hi at *
+      grind
 
 /-- The products of two different limbs once, by the powers of `β` that they have, less one. -/
 def crossValue (β : Nat) : List Nat → Nat
   | [] => 0
   | x :: ys => value β ys * x + β ^ 2 * crossValue β ys
 
-/-- `square_by_hand`'s rows: `c` is what the rows before have at this one, as many limbs as it has products; its two lowest limbs are done then. -/
-def crossFrom (β : Nat) : (a c : List Nat) → List Nat
-  | x :: y :: ys, c => (addRow β x (y :: ys) c).take 2 ++ crossFrom β (y :: ys) ((addRow β x (y :: ys) c).drop 2)
+/-- `pairs`' rows: `c` is what's there at the places of a limb's products with those above it, as many limbs; its two lowest ones are done then. -/
+def pairsFrom (β : Nat) : (a c : List Nat) → List Nat
+  | x :: y :: ys, c => (mulAddRow β x 0 (y :: ys) c).take 2 ++ pairsFrom β (y :: ys) ((mulAddRow β x 0 (y :: ys) c).drop 2)
   | _, c => c
 
-theorem crossFrom_right {β : Nat} (a : List Nat) {c : List Nat} (ha : Limbs β a) (hc : Limbs β c) (n : c.length = a.length - 1) :
-    value β (crossFrom β a c) = value β c + crossValue β a ∧ (crossFrom β a c).length = 2 * (a.length - 1) ∧ Limbs β (crossFrom β a c) := by
+theorem pairsFrom_right {β : Nat} (hβ : 0 < β) (a : List Nat) {c : List Nat} (ha : Limbs β a) (hc : Limbs β c) (n : c.length = a.length - 1) :
+    value β (pairsFrom β a c) = value β c + crossValue β a ∧ (pairsFrom β a c).length = 2 * (a.length - 1) ∧ Limbs β (pairsFrom β a c) := by
   induction a generalizing c with
   | nil =>
     have : c = [] := List.length_eq_zero_iff.1 (by simpa using n)
@@ -377,12 +452,13 @@ theorem crossFrom_right {β : Nat} (a : List Nat) {c : List Nat} (ha : Limbs β 
     | nil =>
       have : c = [] := List.length_eq_zero_iff.1 (by simpa using n)
       subst this
-      exact ⟨by simp [crossFrom, value, crossValue], rfl, .nil⟩
+      exact ⟨by simp [pairsFrom, value, crossValue], rfl, .nil⟩
     | cons y ys =>
       obtain ⟨lx, ls⟩ := Limbs.cons.1 ha
-      obtain ⟨v, k, l⟩ := addRow_right lx ls hc (by simpa using n) (by simp)
-      simp only [crossFrom]
-      generalize addRow β x (y :: ys) c = s at *
+      obtain ⟨v, k, l⟩ := mulAddRow_right lx ls hc (by simpa using n) hβ
+      rw [Nat.add_zero] at v
+      simp only [pairsFrom]
+      generalize mulAddRow β x 0 (y :: ys) c = s at *
       have k : s.length = ys.length + 2 := by simpa using k
       obtain ⟨v', k', l'⟩ := ih ls (l.drop 2) (by simp [k])
       have cut := value_take_drop (β := β) s 2
@@ -392,6 +468,23 @@ theorem crossFrom_right {β : Nat} (a : List Nat) {c : List Nat} (ha : Limbs β 
       have e : crossValue β (x :: y :: ys) = value β (y :: ys) * x + β ^ 2 * crossValue β (y :: ys) := rfl
       rw [value_append, two, v', e, Nat.mul_add]
       omega
+
+/-- `pairs`: the products of each two limbs of `x`, once and a limb up, on top of the limbs `low`, as many as `x` has: its own two halves, one after the
+other. -/
+def pairs (β : Nat) (low x : List Nat) : List Nat := low.take 1 ++ (pairsFrom β x (low.drop 1) ++ [0])
+
+/-- **`pairs` adds the products of each two limbs.** -/
+theorem pairs_right {β : Nat} (hβ : 0 < β) {low x : List Nat} (hl : Limbs β low) (hx : Limbs β x) (n : low.length = x.length) (some : 0 < x.length) :
+    value β (pairs β low x) = value β low + β * crossValue β x ∧ (pairs β low x).length = 2 * x.length ∧ Limbs β (pairs β low x) := by
+  match low, n with
+  | [], n => simp at n; omega
+  | l :: ls, n =>
+    obtain ⟨ll, lls⟩ := Limbs.cons.1 hl
+    obtain ⟨v, m, L⟩ := pairsFrom_right hβ x hx lls (by simp at n; omega)
+    simp only [pairs, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, List.cons_append, List.nil_append]
+    refine ⟨?_, by simp [m]; omega, Limbs.cons.2 ⟨ll, Limbs.append.2 ⟨L, Limbs.cons.2 ⟨hβ, .nil⟩⟩⟩⟩
+    simp only [value, value_append, v, Nat.mul_zero, Nat.add_zero, Nat.mul_add]
+    omega
 
 /-- The squares of the limbs, as two limbs each. -/
 def squares (β : Nat) (a : List Nat) : List Nat := a.flatMap fun x => [x * x % β, x * x / β]
@@ -417,50 +510,6 @@ theorem squares_right {β : Nat} {a : List Nat} (ha : Limbs β a) :
     have h2 : (x + β * value β xs) * (x + β * value β xs) = x * x + 2 * β * (value β xs * x) + β * β * (value β xs * value β xs) := by grind
     rw [h1, h2, ← v]
     grind
-
-/-- `square_by_hand`: the products of two different limbs, a limb up and doubled, and the squares, with one carry over both limbs of each. -/
-def squareHand (w : Nat) (a : List Nat) : List Nat :=
-  let cross := crossFrom (2 ^ w) a (List.replicate (a.length - 1) 0) ++ [0]
-  (row (carryingAdd (2 ^ w)) false (shlFrom w 1 0 (0 :: cross)).1 (squares (2 ^ w) a)).1
-
-/-- **`square_by_hand` is the square.** -/
-theorem squareHand_right {w : Nat} (hw : 0 < w) {a : List Nat} (ha : Limbs (2 ^ w) a) (some : 0 < a.length) :
-    value (2 ^ w) (squareHand w a) = value (2 ^ w) a * value (2 ^ w) a ∧ (squareHand w a).length = 2 * a.length ∧ Limbs (2 ^ w) (squareHand w a) := by
-  have hβ : 0 < 2 ^ w := Nat.two_pow_pos w
-  obtain ⟨v, n, l⟩ := crossFrom_right a ha (Limbs.zeros hβ (a.length - 1)) (by simp)
-  rw [value_zeros, Nat.zero_add] at v
-  obtain ⟨sq, m, ls⟩ := squares_right ha
-  simp only [squareHand]
-  have lc : Limbs (2 ^ w) (0 :: (crossFrom (2 ^ w) a (List.replicate (a.length - 1) 0) ++ [0])) :=
-    Limbs.cons.2 ⟨hβ, Limbs.append.2 ⟨l, Limbs.cons.2 ⟨hβ, .nil⟩⟩⟩
-  obtain ⟨t, k, lt, _⟩ := shlFrom_right (k := 1) hw lc hβ
-  have vc : value (2 ^ w) (0 :: (crossFrom (2 ^ w) a (List.replicate (a.length - 1) 0) ++ [0])) = 2 ^ w * crossValue (2 ^ w) a := by
-    simp [value, value_append, v]
-  have nc : (0 :: (crossFrom (2 ^ w) a (List.replicate (a.length - 1) 0) ++ [0])).length = 2 * a.length := by simp [n]; omega
-  rw [vc, nc] at t
-  rw [nc] at k
-  generalize shlFrom w 1 0 (0 :: (crossFrom (2 ^ w) a (List.replicate (a.length - 1) 0) ++ [0])) = s at *
-  obtain ⟨u, k', l'⟩ := row_add false (by omega) lt ls
-  generalize row (carryingAdd (2 ^ w)) false s.1 (squares (2 ^ w) a) = r at *
-  refine ⟨?_, by omega, l'⟩
-  -- the square has room, so nothing goes above
-  have room : value (2 ^ w) a * value (2 ^ w) a < (2 ^ w) ^ (2 * a.length) := by
-    rw [Nat.two_mul, Nat.pow_add]
-    exact Nat.mul_lt_mul'' (value_lt ha) (value_lt ha)
-  generalize 2 ^ w = β at *
-  simp only [Nat.pow_one, Nat.zero_div, Nat.add_zero] at t
-  simp only [k, Bool.toNat_false, Nat.add_zero] at u
-  have whole : value β r.1 + β ^ (2 * a.length) * (r.2.toNat + s.2) = value β a * value β a := by
-    rw [← sq, Nat.mul_add]
-    have : 2 * β * crossValue β a = β * crossValue β a * 2 := by grind
-    omega
-  have none : r.2.toNat + s.2 = 0 := by
-    apply Nat.eq_zero_of_not_pos
-    intro pos
-    have : β ^ (2 * a.length) * 1 ≤ β ^ (2 * a.length) * (r.2.toNat + s.2) := Nat.mul_le_mul_left _ pos
-    omega
-  rw [none] at whole
-  simpa using whole
 
 /-- `add_at`: `x` added from the limb `j` of `r` on; its limbs past the end of `r` are left out, and so is what goes above `r`. -/
 def addAt (β : Nat) (r : List Nat) (j : Nat) (x : List Nat) : List Nat := r.take j ++ (sum β (r.drop j) (x.take (r.length - j))).1
@@ -651,278 +700,114 @@ theorem crossValue_append {β : Nat} (x ys : List Nat) (hx : x ≠ []) :
       generalize crossValue β (zs ++ ys) = C at *
       grind
 
-/-- The four limbs from the `4i`-th on, and the limbs above them. -/
-def four (a : List Nat) (i : Nat) : List Nat := (a.drop (4 * i)).take 4
-def above (a : List Nat) (i : Nat) : List Nat := a.drop (4 * i + 4)
+/-- `square`'s pieces of `k` limbs, of which the last one may be shorter: `there` is what the pieces before have from the place of the lowest limb's own
+square on, as many limbs as are left of the number. A piece's products of its own go on top of its lowest limbs (`pairs`), and what they have above those is
+where the row by the limbs above it begins (`by_hand_on`). -/
+def piecesFrom (β k : Nat) (a there : List Nat) : List Nat :=
+  if _h : a = [] ∨ k = 0 then there else
+    let x := a.take k
+    let own := pairs β (there.take x.length) x
+    let s := own.take x.length ++ byHand β x (own.drop x.length) (a.drop k) (there.drop x.length)
+    s.take (2 * x.length) ++ piecesFrom β k (a.drop k) (s.drop (2 * x.length))
+termination_by a.length
+decreasing_by
+  have : 0 < a.length := List.length_pos_iff.2 (fun h => _h (.inl h))
+  simp; omega
 
-/-- `square`'s first loop, up to the `i`-th four: their products with the limbs above them (`by_hand`), from the limb `8i + 4` on. -/
-def rects (β : Nat) (a : List Nat) : Nat → List Nat → List Nat
-  | 0, r => r
-  | i + 1, r =>
-    let r := rects β a i r
-    if above a i = [] then r else
-      r.take (8 * i + 4) ++ byHand β (four a i) (List.replicate 4 0) (above a i) ((r.drop (8 * i + 4)).take (above a i).length)
-        ++ r.drop (8 * i + 4 + (above a i).length + 4)
-
-/-- `square`'s second loop: the products of each four with each other, added from the limb `8i + 1` on. -/
-def triangles (β : Nat) (a : List Nat) : Nat → List Nat → List Nat
-  | 0, r => r
-  | i + 1, r =>
-    let r := triangles β a i r
-    r.take (8 * i + 1) ++ (sum β (r.drop (8 * i + 1)) (crossFrom β (four a i) (List.replicate 3 0))).1
-
-/-- `square`'s last two or three limbs, past the fours: their products with each other. -/
-def restPairs (β : Nat) (a : List Nat) (k : Nat) (r : List Nat) : List Nat :=
-  match a.drop (4 * k) with
-  | [x, y] => r.take (8 * k + 1) ++ (sum β (r.drop (8 * k + 1)) [x * y % β, x * y / β]).1
-  | [x, y, z] => r.take (8 * k + 1) ++ (sum β (r.drop (8 * k + 1)) (crossFrom β [x, y, z] (List.replicate 2 0))).1
-  | _ => r
-
-
-/-- What `rects` adds up to the `i`-th four. -/
-def rectSum (β : Nat) (a : List Nat) : Nat → Nat
-  | 0 => 0
-  | i + 1 => rectSum β a i + β ^ (8 * i + 4) * value β (four a i) * value β (above a i)
-
-theorem four_length {a : List Nat} {i : Nat} (h : 4 * i + 4 ≤ a.length) : (four a i).length = 4 := by simp [four]; omega
-theorem above_length (a : List Nat) (i : Nat) : (above a i).length = a.length - (4 * i + 4) := by simp [above]
-
-/-- `rects` adds the products of the fours with the limbs above them, each where it goes, and leaves the limbs above the last one 0. -/
-theorem rects_right {β : Nat} (hβ : 1 < β) {a : List Nat} (ha : Limbs β a) (i : Nat) (hi : 4 * i ≤ a.length) :
-    value β (rects β a i (List.replicate (2 * a.length) 0)) = rectSum β a i
-      ∧ (rects β a i (List.replicate (2 * a.length) 0)).length = 2 * a.length
-      ∧ Limbs β (rects β a i (List.replicate (2 * a.length) 0))
-      ∧ (rects β a i (List.replicate (2 * a.length) 0)).drop (a.length + 4 * i) = List.replicate (a.length - 4 * i) 0 := by
-  have h0 : 0 < β := by omega
-  induction i with
-  | zero => simp [rects, rectSum, value_zeros, Limbs.zeros h0]; omega
-  | succ i ih =>
-    obtain ⟨v, l, L, z⟩ := ih (by omega)
-    simp only [rects, rectSum]
-    generalize rects β a i (List.replicate (2 * a.length) 0) = r at *
+/-- **`square`'s pieces add the products of each two limbs,** once and a limb up, however long a piece is. -/
+theorem piecesFrom_right {β k : Nat} (hβ : 0 < β) (hk : 0 < k) {a there : List Nat} (ha : Limbs β a) (ht : Limbs β there) (n : there.length = a.length) :
+    value β (piecesFrom β k a there) = value β there + β * crossValue β a ∧ (piecesFrom β k a there).length = 2 * a.length
+      ∧ Limbs β (piecesFrom β k a there) := by
+  induction h : a.length using Nat.strongRecOn generalizing a there with
+  | ind m ih =>
+    rw [piecesFrom]
     split
-    · rename_i e
-      refine ⟨by simp [e, value, v], l, L, ?_⟩
-      have : r.drop (a.length + 4 * (i + 1)) = (r.drop (a.length + 4 * i)).drop 4 := by
-        rw [List.drop_drop]; exact congrArg (List.drop · r) (by omega)
-      rw [this, z, List.drop_replicate]
-      all_goals (congr 1 <;> omega)
-    · rename_i e
-      have al := above_length a i
-      have pos : 1 ≤ (above a i).length := by
-        cases h : above a i with
-        | nil => exact absurd h e
-        | cons _ _ => simp
-      have fl := four_length (a := a) (i := i) (by omega)
-      have fL : Limbs β (four a i) := (ha.drop _).take _
-      have aL : Limbs β (above a i) := ha.drop _
-      have rsl : ((r.drop (8 * i + 4)).take (above a i).length).length = (above a i).length := by simp; omega
-      obtain ⟨bv, bl, bL⟩ := byHand_right fL (by omega) (Limbs.zeros h0 4) (by simp [fl]) aL ((L.drop _).take _) rsl
-      rw [value_zeros, Nat.add_zero] at bv
-      generalize byHand β (four a i) (List.replicate 4 0) (above a i) ((r.drop (8 * i + 4)).take (above a i).length) = B at *
-      -- the limbs of `r` from `8i + 4` on are those that the product adds to, and zeros
-      have cut := value_take_drop (β := β) r (8 * i + 4)
-      have tl : (r.take (8 * i + 4)).length = 8 * i + 4 := by simp; omega
-      rw [tl] at cut
-      have cut' := value_take_drop (β := β) (r.drop (8 * i + 4)) (above a i).length
-      have dd : (r.drop (8 * i + 4)).drop (above a i).length = r.drop (a.length + 4 * i) := by
-        rw [List.drop_drop]; exact congrArg (List.drop · r) (by omega)
-      rw [dd, z, value_zeros, Nat.mul_zero, Nat.add_zero] at cut'
-      have high : r.drop (8 * i + 4 + (above a i).length + 4) = List.replicate (a.length - 4 * (i + 1)) 0 := by
-        have : r.drop (8 * i + 4 + (above a i).length + 4) = (r.drop (a.length + 4 * i)).drop 4 := by
-          rw [List.drop_drop]; exact congrArg (List.drop · r) (by omega)
-        rw [this, z, List.drop_replicate]
-        all_goals (congr 1 <;> omega)
-      have tb : (r.take (8 * i + 4) ++ B).length = a.length + 4 * (i + 1) := by rw [List.length_append, tl, bl, fl]; omega
-      rw [high]
-      refine ⟨?_, ?_, ?_, ?_⟩
-      · rw [value_append, value_zeros, Nat.mul_zero, Nat.add_zero, value_append, tl, bv, ← v, cut, cut']
-        grind
-      · rw [List.length_append, tb, List.length_replicate]; omega
-      · exact Limbs.append.2 ⟨Limbs.append.2 ⟨L.take _, bL⟩, Limbs.zeros h0 _⟩
-      · rw [List.drop_append_of_le_length (by omega), ← tb, List.drop_length, List.nil_append]
+    · rename_i c
+      have : a = [] := c.resolve_right (by omega)
+      subst this
+      have : there = [] := List.length_eq_zero_iff.1 (by simpa using n)
+      subst this
+      exact ⟨by simp [crossValue, value], by rw [← h]; rfl, .nil⟩
+    · rename_i c
+      have some : 0 < a.length := List.length_pos_iff.2 (fun h => c (.inl h))
+      have xl : 0 < (a.take k).length := by simp; omega
+      have whole : a.take k ++ a.drop k = a := List.take_append_drop k a
+      have cross := crossValue_append (β := β) (a.take k) (a.drop k) (List.length_pos_iff.1 xl)
+      have lens : (a.take k).length + (a.drop k).length = a.length := by rw [← List.length_append, whole]
+      rw [whole] at cross
+      have hx := ha.take k
+      have hy := ha.drop k
+      simp only
+      generalize a.take k = x at *
+      generalize a.drop k = above at *
+      have tl : (there.take x.length).length = x.length := by simp; omega
+      obtain ⟨pv, pl, pL⟩ := pairs_right hβ (ht.take x.length) hx tl xl
+      generalize pairs β (there.take x.length) x = own at *
+      have ol : (own.take x.length).length = x.length := by simp; omega
+      obtain ⟨bv, bl, bL⟩ := byHand_right hx xl (pL.drop x.length) (by simp; omega) hy (ht.drop x.length) (by simp; omega)
+      have cutO := value_take_drop (β := β) own x.length
+      have cutT := value_take_drop (β := β) there x.length
+      rw [ol] at cutO
+      rw [tl] at cutT
+      generalize byHand β x (own.drop x.length) above (there.drop x.length) = t at *
+      have sv : value β (own.take x.length ++ t) = value β there + β * crossValue β x + β ^ x.length * (value β x * value β above) := by
+        rw [value_append, ol, bv, Nat.mul_add, Nat.mul_add]; omega
+      have sl : (own.take x.length ++ t).length = 2 * x.length + above.length := by rw [List.length_append, ol, bl]; omega
+      have sL : Limbs β (own.take x.length ++ t) := Limbs.append.2 ⟨pL.take _, bL⟩
+      generalize own.take x.length ++ t = s at *
+      have cutS := value_take_drop (β := β) s (2 * x.length)
+      have dl : (s.take (2 * x.length)).length = 2 * x.length := by simp; omega
+      rw [dl] at cutS
+      obtain ⟨v, l, L⟩ := ih above.length (by omega) hy (sL.drop (2 * x.length)) (by simp; omega) rfl
+      refine ⟨?_, by rw [List.length_append, dl, l]; omega, Limbs.append.2 ⟨sL.take _, L⟩⟩
+      rw [value_append, dl, v, cross, Nat.mul_add, Nat.mul_add, Nat.mul_add]
+      have pw : β * (β ^ (x.length - 1) * value β x * value β above) = β ^ x.length * (value β x * value β above) := by
+        rw [show β ^ x.length = β * β ^ (x.length - 1) by rw [← Nat.pow_succ']; congr 1; omega]; simp only [Nat.mul_assoc]
+      have pq : β * (β ^ (2 * x.length) * crossValue β above) = β ^ (2 * x.length) * (β * crossValue β above) := by rw [Nat.mul_left_comm]
+      rw [pw, pq]
+      omega
 
-/-- `square`: the products of two different limbs, four limbs at a time, and the last pass. -/
-def squareFours (w : Nat) (a : List Nat) : List Nat :=
-  let k := a.length / 4
-  doubled w a (restPairs (2 ^ w) a k (triangles (2 ^ w) a k (rects (2 ^ w) a k (List.replicate (2 * a.length) 0))))
+/-- `few_squared`: the products of each two limbs all at once, and the last pass. -/
+def squareFew (w : Nat) (a : List Nat) : List Nat := doubled w a (pairs (2 ^ w) (List.replicate a.length 0) a)
 
+/-- **`few_squared` is the square,** of a number of any length. -/
+theorem squareFew_right {w : Nat} (hw : 0 < w) {a : List Nat} (ha : Limbs (2 ^ w) a) (some : 0 < a.length) :
+    value (2 ^ w) (squareFew w a) = value (2 ^ w) a * value (2 ^ w) a ∧ (squareFew w a).length = 2 * a.length ∧ Limbs (2 ^ w) (squareFew w a) := by
+  have h0 : 0 < 2 ^ w := Nat.two_pow_pos w
+  obtain ⟨v, l, L⟩ := pairs_right h0 (Limbs.zeros h0 a.length) ha (by simp) some
+  rw [value_zeros, Nat.zero_add] at v
+  exact doubled_right hw ha L l v
 
-/-- What `triangles` adds up to the `i`-th four. -/
-def triSum (β : Nat) (a : List Nat) : Nat → Nat
-  | 0 => 0
-  | i + 1 => triSum β a i + β ^ (8 * i + 1) * crossValue β (four a i)
+/-- `square`: the products of each two limbs by pieces of `k`, and the last pass. (Below `k` limbs it's the schoolbook's; nobody asks for that.) -/
+def squarePieces (w rows k : Nat) (a : List Nat) : List Nat :=
+  if a.length < k then school (2 ^ w) rows a a else doubled w a (piecesFrom (2 ^ w) k a (List.replicate a.length 0))
 
-/-- `triangles` adds the products of each four with each other where they go, modulo `β^n` for the `n` limbs of `r`. -/
-theorem triangles_right {β : Nat} (hβ : 1 < β) {a : List Nat} (ha : Limbs β a) {r : List Nat} (hr : Limbs β r) (rl : r.length = 2 * a.length)
-    (i : Nat) (hi : 4 * i ≤ a.length) :
-    ∃ K, value β (triangles β a i r) + β ^ r.length * K = value β r + triSum β a i
-      ∧ (triangles β a i r).length = r.length ∧ Limbs β (triangles β a i r) := by
-  have h0 : 0 < β := by omega
-  induction i with
-  | zero => exact ⟨0, by simp [triangles, triSum], rfl, hr⟩
-  | succ i ih =>
-    obtain ⟨K, v, l, L⟩ := ih (by omega)
-    simp only [triangles, triSum]
-    generalize triangles β a i r = t at *
-    have fl := four_length (a := a) (i := i) (by omega)
-    obtain ⟨cv, cl, cL⟩ := crossFrom_right (β := β) (four a i) ((ha.drop _).take _) (Limbs.zeros h0 3) (by simp [fl])
-    rw [value_zeros, Nat.zero_add] at cv
-    rw [fl] at cl
-    have dl : (t.drop (8 * i + 1)).length = r.length - (8 * i + 1) := by simp; omega
-    obtain ⟨sv, sl, sL⟩ := sum_right hβ (by omega) (L.drop (8 * i + 1)) cL
-    rw [dl, cv] at sv
-    have cut := value_take_drop (β := β) t (8 * i + 1)
-    have tl : (t.take (8 * i + 1)).length = 8 * i + 1 := by simp; omega
-    rw [tl] at cut
-    have p : β ^ r.length = β ^ (8 * i + 1) * β ^ (r.length - (8 * i + 1)) := by rw [← Nat.pow_add]; congr 1; omega
-    refine ⟨K + (sum β (t.drop (8 * i + 1)) (crossFrom β (four a i) (List.replicate 3 0))).2.toNat, ?_, ?_, Limbs.append.2 ⟨L.take _, sL⟩⟩
-    · rw [value_append, tl]
-      rw [p] at v ⊢
-      generalize β ^ (8 * i + 1) = A at *
-      generalize β ^ (r.length - (8 * i + 1)) = B at *
-      grind
-    · rw [List.length_append, tl, sl, dl]; omega
-
-/-- `restPairs` adds the products of the last limbs with each other where they go, modulo `β^n` for the `n` limbs of `r`. -/
-theorem restPairs_right {β : Nat} (hβ : 1 < β) {a : List Nat} (ha : Limbs β a) {r : List Nat} (hr : Limbs β r) (rl : r.length = 2 * a.length) :
-    ∃ K, value β (restPairs β a (a.length / 4) r) + β ^ r.length * K
-        = value β r + β ^ (8 * (a.length / 4) + 1) * crossValue β (a.drop (4 * (a.length / 4)))
-      ∧ (restPairs β a (a.length / 4) r).length = r.length ∧ Limbs β (restPairs β a (a.length / 4) r) := by
-  have h0 : 0 < β := by omega
-  generalize hk : a.length / 4 = k
-  have dl : (a.drop (4 * k)).length = a.length - 4 * k := by simp
-  have small : a.length - 4 * k < 4 := by omega
-  have rl' : (r.drop (8 * k + 1)).length = r.length - (8 * k + 1) := by simp
-  have tl : (r.take (8 * k + 1)).length = 8 * k + 1 ∨ a.length - 4 * k < 2 := by
-    by_cases h : a.length - 4 * k < 2
-    · exact .inr h
-    · left; simp; omega
-  have cut := value_take_drop (β := β) r (8 * k + 1)
-  have dL : Limbs β (a.drop (4 * k)) := ha.drop _
-  simp only [restPairs]
+/-- **`square` is the square,** of a number of any length, by pieces of any. -/
+theorem squarePieces_right {w rows k : Nat} (hw : 0 < w) (hr : 0 < rows) (hk : 0 < k) {a : List Nat} (ha : Limbs (2 ^ w) a) :
+    value (2 ^ w) (squarePieces w rows k a) = value (2 ^ w) a * value (2 ^ w) a ∧ (squarePieces w rows k a).length = 2 * a.length
+      ∧ Limbs (2 ^ w) (squarePieces w rows k a) := by
+  have h0 : 0 < 2 ^ w := Nat.two_pow_pos w
+  rw [squarePieces]
   split
-  · rename_i x y e
-    rw [e] at dl dL
-    have tl : (r.take (8 * k + 1)).length = 8 * k + 1 := by
-      have : a.length - 4 * k = 2 := by simpa using dl.symm
-      rw [List.length_take]; omega
-    rw [tl] at cut
-    obtain ⟨lx, ly⟩ : x < β ∧ y < β := by have := Limbs.cons.1 dL; exact ⟨this.1, (Limbs.cons.1 this.2).1⟩
-    have hi : x * y / β < β := by rw [Nat.div_lt_iff_lt_mul h0]; exact Nat.mul_lt_mul'' lx ly
-    have two : a.length - 4 * k = 2 := by simpa using dl.symm
-    obtain ⟨sv, sl, sL⟩ := sum_right hβ (b := [x * y % β, x * y / β]) (by rw [rl']; simp only [List.length_cons, List.length_nil]; omega) (hr.drop _)
-      (Limbs.cons.2 ⟨Nat.mod_lt _ h0, Limbs.cons.2 ⟨hi, .nil⟩⟩)
-    rw [rl'] at sv
-    have xy : value β [x * y % β, x * y / β] = crossValue β [x, y] := by
-      simp only [value, crossValue, Nat.mul_zero, Nat.add_zero]; have := Nat.mod_add_div (x * y) β; grind
-    rw [xy] at sv
-    have p : β ^ r.length = β ^ (8 * k + 1) * β ^ (r.length - (8 * k + 1)) := by rw [← Nat.pow_add]; congr 1; omega
-    refine ⟨(sum β (r.drop (8 * k + 1)) [x * y % β, x * y / β]).2.toNat, ?_, ?_, Limbs.append.2 ⟨hr.take _, sL⟩⟩
-    · rw [value_append, tl, p]
-      generalize β ^ (8 * k + 1) = A at *
-      generalize β ^ (r.length - (8 * k + 1)) = B at *
-      grind
-    · rw [List.length_append, tl, sl, rl']; omega
-  · rename_i x y z e
-    rw [e] at dl dL
-    have three : a.length - 4 * k = 3 := by simpa using dl.symm
-    have tl : (r.take (8 * k + 1)).length = 8 * k + 1 := by rw [List.length_take]; omega
-    rw [tl] at cut
-    obtain ⟨cv, cl, cL⟩ := crossFrom_right (β := β) [x, y, z] dL (Limbs.zeros h0 2) (by simp)
-    rw [value_zeros, Nat.zero_add] at cv
-    have cl' : (crossFrom β [x, y, z] (List.replicate 2 0)).length = 4 := by rw [cl]; rfl
-    obtain ⟨sv, sl, sL⟩ := sum_right hβ (by rw [cl', rl']; omega) (hr.drop (8 * k + 1)) cL
-    rw [rl', cv] at sv
-    have p : β ^ r.length = β ^ (8 * k + 1) * β ^ (r.length - (8 * k + 1)) := by rw [← Nat.pow_add]; congr 1; omega
-    refine ⟨(sum β (r.drop (8 * k + 1)) (crossFrom β [x, y, z] (List.replicate 2 0))).2.toNat, ?_, ?_, Limbs.append.2 ⟨hr.take _, sL⟩⟩
-    · rw [value_append, tl, p]
-      generalize β ^ (8 * k + 1) = A at *
-      generalize β ^ (r.length - (8 * k + 1)) = B at *
-      grind
-    · rw [List.length_append, tl, sl, rl']; omega
-  · rename_i ne2 ne3
-    refine ⟨0, ?_, rfl, hr⟩
-    have : crossValue β (a.drop (4 * k)) = 0 := by
-      match h : a.drop (4 * k) with
-      | [] => rfl
-      | [x] => simp [crossValue, value]
-      | [x, y] => exact absurd h (ne2 x y)
-      | [x, y, z] => exact absurd h (ne3 x y z)
-      | _ :: _ :: _ :: _ :: _ => rw [h] at dl; simp at dl; omega
-    rw [this]; simp
-
-/-- The products of two different limbs, by fours: those of each four with the limbs above it, those of each four with each other, and those of the last
-limbs with each other. -/
-theorem cross_by_fours {β : Nat} (a : List Nat) (j : Nat) (hj : 4 * j ≤ a.length) :
-    β * crossValue β a = rectSum β a j + triSum β a j + β ^ (8 * j + 1) * crossValue β (a.drop (4 * j)) := by
-  induction j with
-  | zero => simp [rectSum, triSum]
-  | succ j ih =>
-    have := ih (by omega)
-    simp only [rectSum, triSum]
-    have split : a.drop (4 * j) = four a j ++ above a j := by simp only [four, above]; rw [← List.drop_drop, List.take_append_drop]
-    have fl := four_length (a := a) (i := j) (by omega)
-    have ca := crossValue_append (β := β) (four a j) (above a j) (by intro e; rw [e] at fl; simp at fl)
-    rw [fl] at ca
-    rw [← split] at ca
-    have ad : above a j = a.drop (4 * (j + 1)) := by simp only [above]; congr 1
-    rw [ad] at ca
-    rw [ca] at this
-    have p1 : β ^ (8 * (j + 1) + 1) = β ^ (8 * j + 1) * β ^ 8 := by rw [show 8 * (j + 1) + 1 = (8 * j + 1) + 8 by omega, Nat.pow_add]
-    have p2 : β ^ (8 * j + 4) = β ^ (8 * j + 1) * β ^ 3 := by rw [show 8 * j + 4 = (8 * j + 1) + 3 by omega, Nat.pow_add]
-    rw [p1, p2, ← ad]
-    rw [← ad] at this
-    simp only [show (4 : Nat) - 1 = 3 from rfl, show 2 * 4 = 8 from rfl] at this
-    generalize β ^ (8 * j + 1) = P at *
-    grind
-
-/-- **`square` is the square,** of a number of any length. -/
-theorem squareFours_right {w : Nat} (hw : 0 < w) {a : List Nat} (ha : Limbs (2 ^ w) a) :
-    value (2 ^ w) (squareFours w a) = value (2 ^ w) a * value (2 ^ w) a ∧ (squareFours w a).length = 2 * a.length
-      ∧ Limbs (2 ^ w) (squareFours w a) := by
-  have hβ : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
-  have h0 : 0 < 2 ^ w := by omega
-  have hk : 4 * (a.length / 4) ≤ a.length := by omega
-  simp only [squareFours]
-  obtain ⟨rv, rl, rL, _⟩ := rects_right hβ ha (a.length / 4) hk
-  generalize rects (2 ^ w) a (a.length / 4) (List.replicate (2 * a.length) 0) = r at *
-  obtain ⟨K, tv, tl, tL⟩ := triangles_right hβ ha rL rl (a.length / 4) hk
-  generalize triangles (2 ^ w) a (a.length / 4) r = t at *
-  obtain ⟨K', pv, pl, pL⟩ := restPairs_right hβ ha tL (by omega)
-  generalize restPairs (2 ^ w) a (a.length / 4) t = u at *
-  have cv := cross_by_fours (β := 2 ^ w) a (a.length / 4) hk
-  -- all of it is the products of two different limbs, a limb up; and it's below `β^(2n)`, so nothing went above
-  obtain ⟨sq, _, _⟩ := squares_right ha
-  have room : value (2 ^ w) a * value (2 ^ w) a < (2 ^ w) ^ (2 * a.length) := by
-    rw [Nat.two_mul, Nat.pow_add]
-    exact Nat.mul_lt_mul'' (value_lt ha) (value_lt ha)
-  have ul := value_lt pL
-  rw [pl, tl, rl] at ul
-  rw [tl, rl] at pv
-  rw [rl] at tv
-  have exact : value (2 ^ w) u = 2 ^ w * crossValue (2 ^ w) a := by
-    generalize (2 ^ w) ^ (2 * a.length) = N at *
-    generalize 2 ^ w = β at *
-    have : K + K' = 0 := by
-      apply Decidable.byContradiction; intro c
-      have : N * 1 ≤ N * (K + K') := Nat.mul_le_mul_left _ (by omega)
-      grind
-    grind
-  exact doubled_right hw ha pL (by rw [pl, tl, rl]) exact
+  · obtain ⟨v, l, L⟩ := school_right hr h0 ha ha
+    exact ⟨v, by omega, L⟩
+  · obtain ⟨v, l, L⟩ := piecesFrom_right h0 hk ha (Limbs.zeros h0 a.length) (by simp)
+    rw [value_zeros, Nat.zero_add] at v
+    exact doubled_right hw ha L l v
 
 /-! ## All of them -/
 
 /-- Where one way takes over from another, and how many limbs of the shorter number a row of the schoolbook takes: they choose among ways that are each
-proved, so any numbers do, but for Karatsuba's from 10 limbs on, below which a number has no parts to cut. -/
+proved, so any numbers do, but for Karatsuba's from 10 limbs on, below which a number has no parts to cut. `knownFrom` to `knownTo` are the lengths that have
+a function of their own for two numbers of one length (`of_length`), and from `halves` on that one's product is Karatsuba's: from 2 or more. `squareFrom` to
+`squareTo` and `squareHalves` are the same for a square (`square_by_length`). -/
 structure Limits where
   karatsuba : Nat
-  karatsubaSquare : Nat
   toom3 : Nat
   toom3Square : Nat
   toom4 : Nat
+  toom4Square : Nat
   toom6 : Nat
-  toom6Square : Nat
   toom42 : Nat
   toom42Longer : Nat
   toom32 : Nat
@@ -934,6 +819,20 @@ structure Limits where
   toom54 : Nat
   toom54Below : Nat
   rows : Nat
+  knownFrom : Nat
+  knownTo : Nat
+  halves : Nat
+  squareFrom : Nat
+  squareTo : Nat
+  squareHalves : Nat
+
+/-- `by_known_length`'s question, and `square_by_length`'s where both numbers are one (`same`): whether they have one length, and one that has a function of
+its own. -/
+def oneKnownLength (θ : Limits) (same : Bool) (a b : List Nat) : Bool :=
+  a.length == b.length && if same then decide (θ.squareFrom ≤ a.length ∧ a.length ≤ θ.squareTo) else decide (θ.knownFrom ≤ a.length ∧ a.length ≤ θ.knownTo)
+
+theorem oneKnownLength_length {θ : Limits} {same : Bool} {a b : List Nat} (h : oneKnownLength θ same a b = true) : a.length = b.length := by
+  simp only [oneKnownLength, Bool.and_eq_true, beq_iff_eq] at h; exact h.1
 
 /-- `times_limb`'s loop: each limb's product with the high half of the one before; the low half is the answer's limb, the high half goes on. -/
 def timesRow (β y : Nat) : (high : Nat) → List Nat → List Nat × Nat
@@ -978,33 +877,37 @@ theorem timesLimb_right {β y : Nat} (hy : y < β) {xs : List Nat} (hx : Limbs �
   rw [timesLimb, value_append, l]; simp only [value, Nat.mul_zero, Nat.add_zero] at v ⊢; omega
 
 /-- `product_into` and `mul_mag_into`: the longer number first; the transform where it takes over (`takes`, `transform`), and else
-`write_short_product`: a number by one limb (`times_limb`), and by its length (`write_by_length`) a square of up to twelve limbs by hand, a longer number
-that is mostly zeros by its other limbs, a shorter one of up to eight limbs by hand, the schoolbook below Karatsuba's limit, a square below its own, and
-else `longer` (`multiply`), given whether both numbers are one. -/
+`write_short_product`: a number by one limb (`times_limb`); a square (`write_square`) of up to eight limbs all at once, and of a length that has a function of its
+own by that (`known`: `of_length`, `square_by_length`), as two numbers of one length from six limbs on; and by the shorter one's length (`write_by_length`) a
+longer number that is mostly zeros by its other limbs, a shorter one of up to eight limbs by hand, the schoolbook below Karatsuba's limit; and else `longer`
+(`multiply`). `known` and `longer` are given whether both numbers are one. -/
 def mulMag (w : Nat) (θ : Limits) (takes : List Nat → List Nat → Bool) (transform : List Nat → List Nat → List Nat)
-    (longer : Bool → List Nat → List Nat → List Nat) (same : Bool) (xs ys : List Nat) : List Nat :=
+    (known longer : Bool → List Nat → List Nat → List Nat) (same : Bool) (xs ys : List Nat) : List Nat :=
   if xs = [] ∨ ys = [] then [] else
   let (a, b) := if ys.length ≤ xs.length then (xs, ys) else (ys, xs)
   norm (
     if takes a b then transform a b
     else if b.length = 1 then timesLimb (2 ^ w) (b.headD 0) a
-    else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
+    else if same = true then
+      if a.length ≤ 8 then squareFew w a else if oneKnownLength θ true a b = true then known true a b else longer true a b
+    else if 6 ≤ b.length ∧ oneKnownLength θ false a b = true then known false a b
     else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
     else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
-    else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
-    else if same = true ∧ a.length < θ.karatsubaSquare then squareFours w a
-    else longer same a b)
+    else if b.length < θ.karatsuba then school (2 ^ w) θ.rows a b
+    else longer false a b)
 
-/-- **`mul_mag` is the product,** given a transform and a `longer` that are. -/
+/-- **`mul_mag` is the product,** given a transform and a `longer` that are, and a `known` that is for two numbers of one length. -/
 theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {takes : List Nat → List Nat → Bool}
     {transform : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ w) a → Limbs (2 ^ w) b → value (2 ^ w) (transform a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (transform a b))
-    {longer : Bool → List Nat → List Nat → List Nat}
+    {known longer : Bool → List Nat → List Nat → List Nat}
+    (hk : ∀ s a b, (s = true → a = b) → Limbs (2 ^ w) a → Limbs (2 ^ w) b → a.length = b.length →
+      value (2 ^ w) (known s a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (known s a b))
     (hl : ∀ s a b, (s = true → a = b) → Limbs (2 ^ w) a → Limbs (2 ^ w) b → b.length ≤ a.length →
       value (2 ^ w) (longer s a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (longer s a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ w) xs) (hy : Limbs (2 ^ w) ys) :
-    value (2 ^ w) (mulMag w θ takes transform longer same xs ys) = value (2 ^ w) xs * value (2 ^ w) ys
-      ∧ Limbs (2 ^ w) (mulMag w θ takes transform longer same xs ys) ∧ Normal (mulMag w θ takes transform longer same xs ys) := by
+    value (2 ^ w) (mulMag w θ takes transform known longer same xs ys) = value (2 ^ w) xs * value (2 ^ w) ys
+      ∧ Limbs (2 ^ w) (mulMag w θ takes transform known longer same xs ys) ∧ Normal (mulMag w θ takes transform known longer same xs ys) := by
   have hβ : 0 < 2 ^ w := Nat.two_pow_pos w
   have h1 : 1 < 2 ^ w := Nat.one_lt_two_pow (by omega)
   rw [mulMag]
@@ -1016,12 +919,13 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
     have key : ∀ a b : List Nat, (same = true → a = b) → Limbs (2 ^ w) a → Limbs (2 ^ w) b → a ≠ [] → b ≠ [] → b.length ≤ a.length →
         let r := if takes a b then transform a b
           else if b.length = 1 then timesLimb (2 ^ w) (b.headD 0) a
-          else if same = true ∧ 2 ≤ a.length ∧ a.length ≤ 12 then squareHand w a
+          else if same = true then
+            if a.length ≤ 8 then squareFew w a else if oneKnownLength θ true a b = true then known true a b else longer true a b
+          else if 6 ≤ b.length ∧ oneKnownLength θ false a b = true then known false a b
           else if 32 ≤ a.length ∧ isSparse a b = true then sparse (2 ^ w) a b
           else if b.length ≤ 8 then byHand (2 ^ w) b (List.replicate b.length 0) a (List.replicate a.length 0)
-          else if b.length < θ.karatsuba ∧ same = false then schoolFrom (2 ^ w) θ.rows a (List.replicate a.length 0) b
-          else if same = true ∧ a.length < θ.karatsubaSquare then squareFours w a
-          else longer same a b
+          else if b.length < θ.karatsuba then school (2 ^ w) θ.rows a b
+          else longer false a b
         value (2 ^ w) r = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) r := by
       intro a b hs ha hb na nb bl
       have pa := List.length_pos_iff.2 na
@@ -1035,10 +939,16 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
         obtain ⟨v, _, l⟩ := timesLimb_right (Limbs.cons.1 hb).1 ha
         exact ⟨by show value (2 ^ w) (timesLimb (2 ^ w) y a) = _; rw [v]; simp [value], l⟩
       split
-      · rename_i _ c
-        obtain rfl := hs c.1
-        obtain ⟨v, _, l⟩ := squareHand_right hw ha pa
-        exact ⟨v, l⟩
+      · rename_i c
+        obtain rfl := hs c
+        split
+        · obtain ⟨v, _, l⟩ := squareFew_right hw ha pa
+          exact ⟨v, l⟩
+        split
+        · exact hk true a a (fun _ => rfl) ha ha rfl
+        · exact hl true a a (fun _ => rfl) ha ha (Nat.le_refl _)
+      split
+      · rename_i c; exact hk false a b (by simp) ha hb (oneKnownLength_length c.2)
       split
       · obtain ⟨v, _, l⟩ := sparse_right h1 ha hb pb
         exact ⟨v, l⟩
@@ -1046,14 +956,9 @@ theorem mulMag_right {w : Nat} (hw : 0 < w) {θ : Limits} (hr : 0 < θ.rows) {ta
       · obtain ⟨v, _, l⟩ := byHand_right hb pb (Limbs.zeros hβ b.length) (by simp) ha (Limbs.zeros hβ a.length) (by simp)
         exact ⟨by rw [v, value_zeros, value_zeros, Nat.mul_comm]; omega, l⟩
       split
-      · obtain ⟨v, _, l⟩ := schoolFrom_right hr hβ ha (Limbs.zeros hβ a.length) hb (by simp)
-        exact ⟨by rw [v, value_zeros]; omega, l⟩
-      split
-      · rename_i c
-        obtain rfl := hs c.1
-        obtain ⟨v, _, l⟩ := squareFours_right hw ha
+      · obtain ⟨v, _, l⟩ := school_right hr hβ ha hb
         exact ⟨v, l⟩
-      · exact hl same a b hs ha hb bl
+      · exact hl false a b (by simp) ha hb bl
     simp only [not_or] at h
     split
     rename_i a b e

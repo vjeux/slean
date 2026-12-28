@@ -7,7 +7,7 @@ use lean_obj::LString;
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::environment::WriteLogApi as _;
-use lean_types::lean::parser::term::doc::RecommendedSpelling;
+use lean_types::lean::parser::term::doc::{RecommendedSpelling, RecommendedSpellingApi};
 use lean_types::prelude::*;
 use slean_base::chars::{is_whitespace, trim_ascii_end};
 

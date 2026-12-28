@@ -5,7 +5,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat};
-use lean_types::init::prelude::{Except, ExceptApi, Name, Syntax, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Except, Name, Syntax, TSyntax};
 use lean_types::lean::doc_string::extension::{
     Snippet, SnippetApi, VersoModuleDocs, VersoModuleDocsApi,
 };

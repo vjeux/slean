@@ -168,7 +168,8 @@ pub fn lean_uv_os_get_passwd() -> Owned {
             Owned::string(&p.username),
             opt(p.uid),
             opt(p.gid),
-            Owned::some(Owned::string(&p.shell)),
+            p.shell
+                .map_or_else(Owned::none, |s| Owned::some(Owned::string(&s))),
             Owned::some(Owned::string(&p.homedir)),
         ],
         &[],
@@ -347,7 +348,7 @@ fn of_this_process(pid: u64) -> Option<u64> {
     }
 }
 
-/// The priority of the process `pid`: the one the bound session gave it (spec 044 FR8), when it is its own.
+/// The priority of the process `pid`: the one the bound session gave it (spec 044 FR8), when it is its own and shares the process.
 fn priority_of(pid: u64) -> Result<i32, i32> {
     match of_this_process(pid).and_then(crate::session::priority) {
         Some(p) => Ok(p),
@@ -357,13 +358,13 @@ fn priority_of(pid: u64) -> Result<i32, i32> {
 
 /// Gives the process `pid` the priority `priority`.
 fn set_priority_of(pid: u64, priority: i32) -> Result<(), i32> {
-    let own = of_this_process(pid).filter(|_| crate::session::has_own_process());
+    let own = of_this_process(pid).filter(|_| crate::session::shares_process());
     let Some(id) = own else {
         crate::runs::effect();
         return sys::setpriority(pid as i32, priority);
     };
-    // spec 044 FR8: the session's process is this one, whose other sessions keep theirs: the system is asked
-    // on a thread that ends here (a thread's priority is its own on Linux), and the session keeps the answer
+    // spec 044 FR8: the session shares this process with others, which keep theirs: the system is asked on a thread that ends here, and the session
+    // keeps the answer. (That's right on Linux, where a priority is a thread's. Runs share a process nowhere else.)
     let own = crate::session::priority(id);
     slean_base::thread::spawn(move || {
         if let Some(p) = own {
@@ -474,34 +475,41 @@ pub fn lean_uv_get_available_memory() -> Owned {
 mod tests {
     use super::*;
 
-    /// spec 044 FR8: a session's process has no title, as stock Lean's `lean`, and a priority of its own: one that a
-    /// module gave itself was the next modules' too.
+    /// spec 044 FR8: a session's process has no title, as stock Lean's `lean`.
     #[cfg(unix)]
     #[test]
-    fn a_session_has_no_title_and_a_priority_of_its_own() {
+    fn a_session_has_no_title() {
+        let title = crate::session::Session::new().run(has_title).unwrap();
+        assert_eq!((title, has_title()), (Err(UV_ENOBUFS), Ok(())));
+    }
+
+    /// spec 044 FR8: a session that shares its process has a priority of its own: one that a module gave itself was the next modules' too. (Linux', as
+    /// what shares a process is: [`set_priority_of`].)
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_session_that_shares_a_process_has_a_priority_of_its_own() {
         let pid = u64::from(std::process::id());
         let before = priority_of(0).unwrap();
-        let run = |f: &dyn Fn()| crate::session::Session::new().run(f).unwrap();
+        let run = |f: &dyn Fn()| {
+            let s = crate::session::Session::new();
+            s.shares_process(false);
+            s.run(f).unwrap()
+        };
         run(&|| {
-            assert_eq!(has_title(), Err(UV_ENOBUFS));
             assert_eq!(priority_of(pid), Ok(before));
             assert_eq!(set_priority_of(pid, before + 3), Ok(()));
             assert_eq!(priority_of(pid), Ok(before + 3));
             // out of range: refused, and nothing changes
             assert_eq!(set_priority_of(pid, 40), Err(UV_EINVAL));
             assert_eq!(priority_of(pid), Ok(before + 3));
-            // 0: the calling thread on Linux, which is not the process's main one here
-            #[cfg(target_os = "linux")]
-            {
-                assert_eq!(priority_of(0), Ok(before));
-                assert_eq!(set_priority_of(0, before + 5), Ok(()));
-                assert_eq!(priority_of(0), Ok(before + 5));
-                assert_eq!(priority_of(pid), Ok(before + 3));
-            }
+            // 0: the calling thread, which is not the process's main one here
+            assert_eq!(priority_of(0), Ok(before));
+            assert_eq!(set_priority_of(0, before + 5), Ok(()));
+            assert_eq!(priority_of(0), Ok(before + 5));
+            assert_eq!(priority_of(pid), Ok(before + 3));
         });
         run(&|| assert_eq!(priority_of(pid), Ok(before)));
         assert_eq!((priority_of(0), priority_of(pid)), (Ok(before), Ok(before)));
-        assert_eq!(has_title(), Ok(()));
     }
 
     /// spec 044 FR8: `osHomedir` and `osTmpdir` read the bound session's environment, what it unset

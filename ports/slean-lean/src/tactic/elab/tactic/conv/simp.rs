@@ -8,7 +8,7 @@ use crate::tactic::elab::tactic::basic::with_main_context;
 use crate::tactic::elab::tactic::conv::basic::{change_lhs, get_lhs, update_lhs};
 use crate::tactic::runtime::TacticResult;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 

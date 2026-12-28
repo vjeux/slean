@@ -13,9 +13,7 @@ use lean_types::lean::meta::tactic::grind::split::{
     SplitAnchorRefInfo, SplitAnchorRefInfoApi, SplitCandidateAnchors, SplitCandidateAnchorsApi,
     SplitCandidateWithAnchor, SplitCandidateWithAnchorApi, SplitStatusView,
 };
-use lean_types::lean::meta::tactic::grind::types::{
-    GoalApi, GoalStateApi, SplitInfo, SplitStateApi,
-};
+use lean_types::lean::meta::tactic::grind::types::SplitInfo;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -149,7 +147,7 @@ names! {
     REF_KIND = "Lean.Parser.Tactic.Grind.grind_ref_";
 }
 
-use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
+use lean_types::init::prelude::{SourceInfo, Syntax};
 use lean_types::monad::CoreM;
 
 fn ref_info(m: &mut CoreM<'_>) -> SourceInfo {

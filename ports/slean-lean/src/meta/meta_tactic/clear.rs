@@ -8,7 +8,7 @@ use crate::meta::tactic_util::{check_not_assigned, get_tag, throw_tactic_ex};
 use crate::tactic::calls;
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprApi, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, FVarId, MVarId};
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::prelude::*;
 

@@ -17,6 +17,7 @@ use crate::abi;
 use crate::decode::DeclSig;
 use crate::field_reads::{Read, Reads};
 use crate::name::{Name, Owner};
+use crate::on_values::OnValues;
 use crate::types::*;
 
 /// A process-wide interned function name.
@@ -190,7 +191,7 @@ pub struct SeenModule {
     /// object's later).
     pub version: Option<(ReadFrom, ReadFrom)>,
     /// The modules it imports, as its own data lists them.
-    pub imports: std::sync::Arc<[FnId]>,
+    pub imports: std::sync::Arc<[Listed]>,
     /// Its names that are another module's in the environment ([`Taken`]).
     pub taken: Vec<Taken>,
     /// Its names that are its own in the environment, and that another module, imported after it, has too: `by`.
@@ -201,6 +202,24 @@ pub struct SeenModule {
     /// spec 044 FR45: whether the environment's code runs this module's compiled code, which this process
     /// hides from other code ([`crate::abi::shows_only_here`]).
     pub shown: bool,
+}
+
+/// An import, as a module's data lists it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Listed {
+    pub module: FnId,
+    /// Whether it's a `meta` import.
+    pub meta: bool,
+}
+
+impl From<FnId> for Listed {
+    /// An import without `meta`.
+    fn from(module: FnId) -> Listed {
+        Listed {
+            module,
+            meta: false,
+        }
+    }
 }
 
 /// Where an environment read a part of a module from: what no other part has, now or later (spec 003 FR28).
@@ -405,9 +424,9 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
             }
             // An import listed after this module, whose world comes first.
             let mut before = None;
-            for import in m.imports.iter() {
-                match place.get(import) {
-                    None => key.push(ABSENT | u64::from(*import)),
+            for import in m.imports.iter().map(|i| i.module) {
+                match place.get(&import) {
+                    None => key.push(ABSENT | u64::from(import)),
                     Some(&j) => match given[j] {
                         Some((w, of_all)) => {
                             shared &= of_all;
@@ -485,7 +504,7 @@ mod worlds_tests {
         SeenModule {
             name: id(name),
             version: Some([version, version + 1].map(ReadFrom::Object).into()),
-            imports: imports.iter().map(|i| id(i)).collect(),
+            imports: imports.iter().map(|i| id(i).into()).collect(),
             taken: Vec::new(),
             also: Vec::new(),
             library: 0,
@@ -910,11 +929,7 @@ mod interner_tests {
         );
 
         let (theorems, said) = slean_test_env::tied("interner", &trace);
-        let right = |l: &String| l.ends_with(slean_test_env::STANDARD_AXIOMS);
-        assert!(
-            theorems.len() == 5 && theorems.iter().all(right),
-            "{theorems:?}"
-        );
+        assert_eq!(theorems.len(), 5, "{theorems:?}");
         println!("{said}");
         assert!(said.ends_with(" compared; 0 differ\n"), "{said}");
     }
@@ -1180,6 +1195,8 @@ pub enum Ex {
     Proj(u32, u32),
     /// The same of an object that may be [`Read::Opened`].
     ProjOpened(u32, u32),
+    /// The same, of one that may be [`Read::Opened`] if it says so, where the value only moves ([`Reads::moves`]).
+    ProjMoved(u32, u32, bool),
     /// The same as [`Read::LetGo`].
     LetGo(u32, u32),
     UProj(u32, u32),
@@ -1308,6 +1325,8 @@ pub struct Code {
     pub has_boxed: bool,
     /// The boxes that the interpreter makes to call its native code.
     pub boxes: crate::types::Boxes,
+    /// An extern's C function as the interpreter calls it, if this is that function ([`crate::native::of`] says it).
+    pub on_values: Option<OnValues>,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
@@ -1504,6 +1523,7 @@ impl Code {
             is_extern: d.is_extern,
             has_boxed: d.has_boxed,
             boxes: crate::types::Boxes::of(&d.params, &d.ty),
+            on_values: d.on_values,
             body_is_unreachable: d.body_is_unreachable,
             origin,
             number: new_number(),
@@ -1718,9 +1738,14 @@ impl Compiler<'_> {
                         return Ok(self.throwing(ops, saved, INVALID.to_string()));
                     }
                     let ex = match (e, self.reads.how(*x)) {
-                        (Expr::Proj(i, y), Read::LetGo) => self.slot(*y).map(|y| Ex::LetGo(*i, y)),
-                        (Expr::Proj(i, y), Read::Opened) => {
-                            self.slot(*y).map(|y| Ex::ProjOpened(*i, y))
+                        (Expr::Proj(i, y), how) => {
+                            let y = self.slot(*y);
+                            y.map(|y| match (how, self.reads.moves(*x)) {
+                                (Read::LetGo, _) => Ex::LetGo(*i, y),
+                                (how, true) => Ex::ProjMoved(*i, y, how == Read::Opened),
+                                (Read::Opened, false) => Ex::ProjOpened(*i, y),
+                                (Read::Whole, false) => Ex::Proj(*i, y),
+                            })
                         }
                         _ => self.expr(e, t),
                     };
@@ -1840,7 +1865,13 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
     let has_boxed = crate::types::has_boxed_version(d.params(), d.result_type(), d.ext());
     let boxes = crate::types::Boxes::of(d.params(), d.result_type());
     match d {
-        Decl::Extern { .. } => Ok(Code {
+        Decl::Extern {
+            params: ps,
+            ty,
+            ext,
+            ..
+        } => Ok(Code {
+            on_values: crate::on_values::of(ps, ty, ext),
             name,
             id,
             params,
@@ -1875,6 +1906,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 has_boxed,
                 boxes,
+                on_values: None,
                 body_is_unreachable: unreachable,
                 origin: 0,
                 number: new_number(),

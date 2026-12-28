@@ -23,7 +23,7 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::pattern::Pattern;
 use lean_types::lean::meta::sym::simp::discharger::{DischargeResult, DischargeResultView};
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
-use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems};
+use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems, TheoremsApi};
 use lean_types::monad::{MetaM, SimpM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;

@@ -12,11 +12,8 @@ use crate::m;
 use crate::sym::arith::safe_poly as sym_poly;
 use crate::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_obj::{Int, Nat};
-use lean_types::init::grind::ring::comm_solver::{
-    Mon, MonApi, MonView, Poly, PolyApi, PolyView, PowerApi,
-};
+use lean_types::init::grind::ring::comm_solver::{Mon, MonView, Poly, PolyView};
 use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
-use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::safe_poly::{
     SimpResult, SimpResultApi,
 };

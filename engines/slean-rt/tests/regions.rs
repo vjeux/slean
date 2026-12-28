@@ -5,6 +5,7 @@ use lean_obj::{LString, Obj, Value};
 use slean_rt::containers::id_memo::{IdMemo, id_memoized};
 use slean_rt::containers::regions::{Kept, note_freed};
 use std::cell::RefCell;
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
@@ -14,7 +15,7 @@ pub extern "C" fn lean_io_eprintln(
     slean_rt_core::lean::lean_box(0)
 }
 
-static FINALIZED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static FINALIZED: AtomicUsize = AtomicUsize::new(0);
 
 /// A value counting its drops (its external object's finalizations).
 struct Counted;
@@ -23,7 +24,7 @@ impl lean_obj::external::ExternalValue for Counted {}
 
 impl Drop for Counted {
     fn drop(&mut self) {
-        FINALIZED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        FINALIZED.fetch_add(1, SeqCst);
     }
 }
 
@@ -34,7 +35,7 @@ thread_local! {
 
 /// spec 003 FR17: a `Kept` value and an identity memo's way are released as usual while no region
 /// was freed, and forgotten (their objects' counts left untouched) once one was since they were
-/// kept: when dropped, replaced, taken, or at their thread's exit. The thread that frees a region
+/// kept: when dropped, replaced, or at their thread's exit. The thread that frees a region
 /// releases its memos first. One test, as the count of regions freed is the whole process's.
 #[test]
 fn kept_objects_are_forgotten_once_regions_are_freed() {
@@ -47,7 +48,7 @@ fn kept_objects_are_forgotten_once_regions_are_freed() {
     let mut k = Kept::new(obj.clone());
     drop(k.replace(obj.clone()));
     assert_eq!(obj.rc(), base + 1);
-    drop(k.take());
+    drop(k);
     assert_eq!(obj.rc(), base);
 
     // forgotten once a region was freed since
@@ -64,7 +65,7 @@ fn kept_objects_are_forgotten_once_regions_are_freed() {
     assert_eq!(obj.rc(), base + 2, "kept after the free: released");
 
     // at a thread's exit: an external object whose finalizer counts its releases
-    let finalized = || FINALIZED.load(std::sync::atomic::Ordering::SeqCst);
+    let finalized = || FINALIZED.load(SeqCst);
     std::thread::spawn(|| {
         let o = lean_obj::external::ExternalClass::<Counted>::of().wrap(Counted);
         SLOT.with(|s| drop(s.borrow_mut().replace(o)));

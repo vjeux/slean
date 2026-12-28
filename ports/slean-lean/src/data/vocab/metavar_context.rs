@@ -16,8 +16,7 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::level::LevelMVarId;
 use lean_types::lean::local_context::{LocalContext, LocalDeclKind};
 use lean_types::lean::metavar_context::{
-    LevelMetavarDecl, LevelMetavarDeclApi, LocalInstance, LocalInstanceApi, MetavarContext,
-    MetavarContextApi, MetavarDecl, MetavarDeclApi, MetavarKind,
+    LevelMetavarDecl, LevelMetavarDeclApi, LocalInstance, MetavarContext, MetavarDecl, MetavarKind,
 };
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
@@ -1078,7 +1077,7 @@ pub mod instantiate {
 pub mod generic {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -1325,7 +1324,7 @@ pub mod generic {
 /// More monad-generic definitions of Lean/MetavarContext.lean, as the compiled code builds them.
 pub mod generic2 {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -1572,7 +1571,7 @@ pub mod generic2 {
 /// `getDelayedMVarRoot` and `instantiateLevelMVars`, as the compiled code builds them.
 pub mod generic3 {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -1726,7 +1725,7 @@ pub mod lift_inst {
 pub mod lctx_inst {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
     use lean_types::lean::metavar_context::MonadMCtx;
 
@@ -2011,7 +2010,7 @@ pub mod lctx_inst {
 /// instantiated, shared (`ShareCommon.shareCommon'`), and written back.
 pub mod decl_inst {
     use super::*;
-    use lean_types::init::prelude::{BindApi, Monad, MonadApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -2201,7 +2200,7 @@ pub mod decl_inst {
 /// `Monad`/`MonadMCtx`), as the compiled code builds it.
 pub mod local_decl_inst {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
     use lean_types::lean::metavar_context::MonadMCtx;
 
@@ -2368,7 +2367,7 @@ pub mod local_decl_inst {
 /// continuations closures of the compiled lambdas (exported from here).
 pub mod has_assigned_level {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::level::{Level, LevelView};
     use lean_types::lean::metavar_context::MonadMCtx;
 
@@ -2466,7 +2465,7 @@ pub mod has_assigned_level {
 /// with the continuations closures of the compiled lambdas (exported from here).
 pub mod has_assigned {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::metavar_context::MonadMCtx;
 
@@ -2663,7 +2662,7 @@ pub mod has_assigned {
 /// sets.
 pub mod expr_inst {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -2722,9 +2721,7 @@ pub mod expr_inst {
 pub mod state_insts {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::init::prelude::{
-        Applicative, ApplicativeApi, Functor, FunctorApi, Monad, MonadApi,
-    };
+    use lean_types::init::prelude::{Applicative, Functor, Monad};
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -2803,9 +2800,7 @@ pub mod state_insts {
 pub mod level_mvar_to_param_insts {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::init::prelude::{
-        Applicative, ApplicativeApi, Functor, FunctorApi, Monad, MonadApi,
-    };
+    use lean_types::init::prelude::{Applicative, Functor, Monad};
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -2961,9 +2956,7 @@ pub mod level_mvar_to_param_insts {
 pub mod mk_binding_insts {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::init::prelude::{
-        Applicative, ApplicativeApi, Functor, FunctorApi, Monad, MonadApi,
-    };
+    use lean_types::init::prelude::{Applicative, Functor, Monad};
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 
     lean_obj::import! {
@@ -3181,7 +3174,7 @@ pub mod mk_binding_exception {
 pub mod is_well_formed {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+    use lean_types::init::prelude::Monad;
     use lean_types::lean::local_context::LocalContext;
     use lean_types::lean::metavar_context::{MonadMCtx, MonadMCtxApi};
 

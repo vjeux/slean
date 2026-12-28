@@ -4,11 +4,9 @@
 use super::name::is_prefix_of;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, ValueApi};
-use lean_types::lean::data::options::{
-    Option as LeanOption, OptionApi, OptionDecl, OptionDeclApi, Options, OptionsApi,
-};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::kv_map::{DataValue, DataValueView, ValueApi};
+use lean_types::lean::data::options::{Option as LeanOption, OptionDecl, Options};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
@@ -66,7 +64,7 @@ pub fn get_bool_q(o: &Options, k: &Name) -> Option<bool> {
 /// `Options.getBool o k defVal`: a set Boolean option, else `defVal`. For compiled code, which calls it by name: a port
 /// reads an option with [`get`].
 #[lean_obj::lean_export("Lean.Options.getBool", boxed)]
-fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
+pub fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {
         Some(DataValueView::OfBool { v }) => v,
         _ => def_val,
@@ -148,7 +146,7 @@ pub fn option_get_obj(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Ob
 /// `Option.get opts opt`, over any view of the value (spec 016: callers hold typed views,
 /// the export glue instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.Option.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed, types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "&lean_types::lean::data::options::Option<lean_obj::Obj>"))]
-fn option_get<T: Value>(
+pub fn option_get<T: Value>(
     inst: lean_types::lean::data::kv_map::Value<T>,
     opts: &Options,
     opt: &LeanOption<T>,
@@ -478,7 +476,7 @@ pub fn option_register(
     symbol = "lean_options_get_bool",
     boxed
 )]
-fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
+pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
     get_bool(&opts, &name, def_value)
 }
 /// `Option.updateBool opts name val` (exported to C).
@@ -566,7 +564,6 @@ pub fn inst_to_format_name_lam_0(n: Obj) -> lean_types::init::data::format::basi
 pub mod consts {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::lean::data::options::OptionsApi;
 
     static EMPTY: LeanLazy<Options> = LeanLazy::new(|| {
         Options::mk(
@@ -591,8 +588,7 @@ pub mod consts {
 /// options' tree, as the compiled code builds it.
 pub mod for_in {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
-    use lean_types::lean::data::options::OptionsApi;
+    use lean_types::init::prelude::Monad;
 
     lean_obj::import! {
         pap fn lam_2_pap(inst: Obj) -> Closure = "l_Lean_Options_instForInProdNameDataValueOfMonad___redArg___lam__2" / 5;
@@ -654,7 +650,7 @@ pub mod for_in {
 pub mod to_string_inst {
     use super::*;
     use lean_obj::LeanLazy;
-    use lean_types::{List, ListApi};
+    use lean_types::List;
     use slean_rt::containers::TreeMapExt;
 
     lean_obj::import! {
@@ -732,8 +728,8 @@ pub mod to_string_inst {
 /// their continuations closures of their own lambdas (exported from here) over the arguments.
 pub mod generic {
     use super::*;
-    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
-    use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi};
+    use lean_types::init::prelude::Monad;
+    use lean_types::lean::data::options::MonadOptions;
 
     lean_obj::import! {
         /// `getBoolOption`'s `fun opts => pure (opts.get k defValue)`, over `k`, `pure` and the default.

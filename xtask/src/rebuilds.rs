@@ -1,9 +1,10 @@
 //! spec 017 FR73: the lines that give what slean's builds write its number (`rebuilds.txt` of slean-base).
 //! A number must never come back, so main's lines stay; a commit that says it fixes a wrong answer, and that
 //! the last release hasn't got, has a line below that release, or says why modules built before stay right; and
-//! a release is the last line when it is cut, so that the next fix adds one.
+//! a release is the last line when it is cut, so that the next fix adds one. The newest release that the README tells to install has its line.
 
 use crate::land::lean_of;
+use crate::release::Tag;
 use slean_base::made::{changes, lines};
 use std::path::Path;
 
@@ -191,7 +192,35 @@ fn check(root: &Path, base: &str) -> Result<(), String> {
     ))
 }
 
-/// Refuses to cut the release `version` at `commit` unless it is the last line there.
+/// Asks that the newest release that `readme` tells to install, if any, has its line in `text`: without it a repair that comes after the release finds a
+/// date below the release before, adds none, and what the release's slean built wrong would be taken for right.
+pub fn has_the_release(readme: &str, text: &str) -> Result<(), String> {
+    let tags = readme.split(|c: char| c.is_whitespace() || "`()[]\"'<>".contains(c));
+    let tags = tags.map(|w| w.rsplit([':', '/']).next().unwrap_or(w));
+    let Some([a, b, c]) = tags
+        .filter_map(|w| Tag::parse(w).ok())
+        .map(|tag| tag.version)
+        .max()
+    else {
+        return Ok(());
+    };
+    let its = format!("release {a}.{b}.{c}");
+    if lines(text).any(|l| l == its) {
+        return Ok(());
+    }
+    Err(format!(
+        "{FILE} has no line `{its}`, which README.md tells to install: add it at the end, before any repair of a wrong answer that comes after that \
+         release has its date there (spec 017 FR73)"
+    ))
+}
+
+/// [`has_the_release`] of the files at `root`.
+pub fn newest_release(root: &Path) -> Result<(), String> {
+    let read = |f: &str| std::fs::read_to_string(root.join(f)).map_err(|e| format!("{f}: {e}"));
+    has_the_release(&read("README.md")?, &read(FILE)?)
+}
+
+/// Refuses the release `version` at `commit` unless it is the last line there.
 pub fn cut(root: &Path, commit: &str, version: [u32; 3]) -> Result<(), String> {
     let text = crate::release::git(root, &["show", &format!("{commit}:{FILE}")])?;
     let want = format!("release {}.{}.{}", version[0], version[1], version[2]);
@@ -199,8 +228,7 @@ pub fn cut(root: &Path, commit: &str, version: [u32; 3]) -> Result<(), String> {
         return Ok(());
     }
     Err(format!(
-        "release cut: the last line of {FILE} at {commit} isn't `{want}`: add it, so that the next fix gets a \
-         number of its own (spec 017 FR73)"
+        "the last line of {FILE} at {commit} isn't `{want}`: add it, so that the next fix gets a number of its own (spec 017 FR73)"
     ))
 }
 
@@ -220,6 +248,21 @@ mod tests {
             ["2026-12-24"]
         );
         assert!(lost(slean_base::made::REBUILDS, slean_base::made::REBUILDS).is_empty());
+    }
+
+    /// spec 017 FR73: the newest release that the README names, of whatever Lean, has its line; one that only has the older ones, or a line that begins alike,
+    /// is refused. (1.25.0 had none, on no branch: it was cut without `release cut`, which asks.)
+    #[test]
+    fn the_release_to_install_has_its_line() {
+        let readme = "elan toolchain install vjeux/slean:v4.36.0-slean.1.25.0\n[the v4.35.0-slean.1.9.0 release](https://github.com/x/releases/tag/v4.35.0-slean.1.9.0)";
+        let before = "release 1.9.0\n2026-12-26\nrelease 1.24.0\n2026-12-27\n";
+        let wrong = has_the_release(readme, before).unwrap_err();
+        assert!(wrong.contains("`release 1.25.0`"), "{wrong}");
+        assert!(has_the_release(readme, &format!("{before}release 1.25.01\n")).is_err());
+        assert!(has_the_release(readme, &format!("{before}release 1.25.0\n")).is_ok());
+        assert!(has_the_release(readme, &format!("{before}release 1.25.0\n2026-12-28\n")).is_ok());
+        assert!(has_the_release("no release yet", before).is_ok());
+        newest_release(&crate::util::repo_root()).unwrap();
     }
 
     /// spec 017 FR73: a commit that fixes a wrong answer needs a line since the last release, unless it

@@ -11,16 +11,15 @@ use crate::meta::basic::MetaOps;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::Option as LOption;
-use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
 use lean_types::lean::meta::tactic::grind::main::{
     Params, ParamsApi, Result as GrindResult, ResultApi,
 };
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
-use lean_types::lean::meta::tactic::grind::types::{Counters, CountersApi, Goal, GrindStateApi};
+use lean_types::lean::meta::tactic::grind::types::{Counters, Goal};
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::{CoreM, GrindM, MetaM};
 use lean_types::prelude::*;

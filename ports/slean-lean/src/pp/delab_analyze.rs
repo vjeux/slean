@@ -1377,7 +1377,7 @@ pub mod option_globals {
     use lean_obj::LString;
     use lean_types::Boxed;
     use lean_types::init::prelude::Name;
-    use lean_types::lean::data::options::{Option as LeanOption, OptionApi as _};
+    use lean_types::lean::data::options::Option as LeanOption;
     use lean_types::prelude::*;
 
     fn opt(parts: &[&str], def: bool) -> LeanOption<Boxed<bool>> {
@@ -1490,7 +1490,7 @@ pub mod option_globals {
 // whatever the outcome (a `StateRefT` cell keeps what ran before an exception).
 
 use lean_types::lean::pretty_printer::delaborator::top_down_analyze::{
-    TopDownAnalyzeContext, TopDownAnalyzeState,
+    TopDownAnalyzeContext, TopDownAnalyzeContextApi, TopDownAnalyzeState, TopDownAnalyzeStateApi,
 };
 use lean_types::monad::AnalyzeM;
 

@@ -10,13 +10,14 @@ use crate::env::environment::{
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::Name;
+use lean_types::lean::const_map::ConstMapApi;
 use lean_types::lean::elab::command::scope::{Scope, ScopeView};
 use lean_types::lean::elab::command::{State as CmdState, StateView};
 use lean_types::lean::elab::info_tree::types::InfoStateView;
 use lean_types::lean::environment::{
-    AsyncConst, AsyncConstView, AsyncConstantInfoView, AsyncConsts, AsyncConstsView, ConstantKind,
-    EnvExtension, KernelEnvironment, KernelEnvironmentView, LeanEnvironment, LeanEnvironmentView,
-    RealizationContext, RealizationContextView,
+    AsyncConst, AsyncConstApi, AsyncConstView, AsyncConstantInfoView, AsyncConsts, AsyncConstsView,
+    ConstantKind, EnvExtension, KernelEnvironment, KernelEnvironmentView, LeanEnvironment,
+    LeanEnvironmentView, RealizationContext, RealizationContextView,
 };
 use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;

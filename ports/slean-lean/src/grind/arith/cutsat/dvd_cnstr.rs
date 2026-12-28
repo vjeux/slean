@@ -13,6 +13,7 @@ use super::util::{
 };
 use crate::grind::arith::util::gcd_ext;
 use crate::grind::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
+use crate::grind::util::apps;
 use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
 use lean_obj::{Int, Nat, Value};
@@ -47,11 +48,6 @@ fn int(n: i64) -> Int {
 /// `mkConst n` (no universe levels).
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), lean_types::List::nil())
-}
-
-/// `mkAppN f args`.
-fn apps(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 /// `eagerReflBoolTrue` (Lean/Expr.lean), the compiled constant.

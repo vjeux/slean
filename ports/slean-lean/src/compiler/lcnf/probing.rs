@@ -7,10 +7,10 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Cases, Code, CodeView, Decl, DeclApi, DeclValueView, FunDecl, LetDecl, Purity,
+    Cases, Code, CodeView, Decl, DeclValueView, FunDecl, LetDecl, Purity,
 };
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
-use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi};
+use lean_types::lean::compiler::lcnf::pass_manager::Pass;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::monad::CompilerM;

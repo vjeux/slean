@@ -20,7 +20,7 @@ pub struct Passwd {
     pub username: Vec<u8>,
     pub uid: u64,
     pub gid: u64,
-    pub shell: Vec<u8>,
+    pub shell: Option<Vec<u8>>,
     pub homedir: Vec<u8>,
 }
 
@@ -55,6 +55,19 @@ pub struct InterfaceAddress {
     pub family: c_int,
     pub address: Vec<u8>,
     pub netmask: Vec<u8>,
+}
+
+/// The priority that Windows has for `priority`: it knows six classes, for each of which libuv has one number (`uv_os_setpriority`, `uv_os_getpriority`).
+#[cfg(any(windows, test))]
+fn of_its_class(priority: i32) -> i32 {
+    match priority {
+        ..-14 => -20,
+        ..-7 => -14,
+        ..0 => -7,
+        ..10 => 0,
+        ..19 => 10,
+        _ => 19,
+    }
 }
 
 #[cfg(unix)]
@@ -218,7 +231,7 @@ mod unix_imp {
                     username: cstr_bytes(pw.pw_name),
                     uid: pw.pw_uid as u64,
                     gid: pw.pw_gid as u64,
-                    shell: cstr_bytes(pw.pw_shell),
+                    shell: Some(cstr_bytes(pw.pw_shell)),
                     homedir: cstr_bytes(pw.pw_dir),
                 });
             }
@@ -833,13 +846,13 @@ mod unix_imp {
 #[cfg(windows)]
 mod win_imp {
     use super::*;
-    use crate::io::win32_to_errno;
     use crate::uv::{UV_EINVAL, UV_ENOSPC};
+    use crate::win_errors::uv_errno;
     use core::ffi::c_char;
     use slean_base::sync::Mutex;
 
     fn err_of(e: std::io::Error) -> c_int {
-        -win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)
+        -crate::frame::uv_errno_of(&e)
     }
 
     /// libuv's `uv_os_getppid` there: what the kernel says of this process, all ones where it says nothing.
@@ -881,7 +894,7 @@ mod win_imp {
     pub fn chdir(dir: &CStr) -> Result<(), c_int> {
         // spec 044 FR8: a session moves its own directory, never the process's
         if let Some(r) = crate::session::change_dir(dir.to_bytes()) {
-            return r.map_err(|errno| -errno);
+            return r.map_err(|code| -uv_errno(code as u32));
         }
         let s = String::from_utf8_lossy(dir.to_bytes());
         std::env::set_current_dir(s.as_ref()).map_err(err_of)
@@ -931,14 +944,14 @@ mod win_imp {
             username,
             uid: u64::MAX,
             gid: u64::MAX,
-            shell: Vec::new(),
+            shell: None,
             homedir,
         })
     }
 
     pub fn get_group(_gid: Gid) -> Result<Group, c_int> {
-        // libuv returns `UV_ENOSYS` on Windows for `uv_os_get_group`.
-        Err(-libc::ENOSYS)
+        // libuv returns `UV_ENOTSUP` on Windows for `uv_os_get_group`.
+        Err(-libc::ENOTSUP)
     }
 
     pub fn homedir() -> Result<Vec<u8>, c_int> {
@@ -960,19 +973,26 @@ mod win_imp {
     }
 
     pub fn gethostname() -> Result<Vec<u8>, c_int> {
-        use windows_sys::Win32::Foundation::GetLastError;
-        use windows_sys::Win32::System::SystemInformation::{
-            ComputerNameDnsHostname, GetComputerNameExW,
+        super::super::net_os::ensure_winsock();
+        // (`UV_MAXHOSTNAMESIZE`)
+        let mut name = [0; 257];
+        // SAFETY: a place for that many letters.
+        let r = unsafe {
+            windows_sys::Win32::Networking::WinSock::GetHostNameW(name.as_mut_ptr(), 257)
         };
-        let mut len: u32 = 256;
-        let mut buf = vec![0u16; len as usize];
-        // SAFETY: `buf` has `len` writable `u16` elements.
-        let ok = unsafe { GetComputerNameExW(ComputerNameDnsHostname, buf.as_mut_ptr(), &mut len) };
-        if ok == 0 {
-            return Err(-win32_to_errno(unsafe { GetLastError() }));
+        match r {
+            0 => Ok(text(&name).into_bytes()),
+            _ => Err(super::super::net_os::uv_sock_errno()),
         }
-        buf.truncate(len as usize);
-        Ok(String::from_utf16_lossy(&buf).into_bytes())
+    }
+
+    /// The error of a process that `OpenProcess` gives no handle of, for `why`: there's none by that id where Windows calls its argument wrong
+    /// (`uv__get_handle`).
+    fn no_process(why: u32) -> c_int {
+        match why {
+            windows_sys::Win32::Foundation::ERROR_INVALID_PARAMETER => -libc::ESRCH,
+            _ => -uv_errno(why),
+        }
     }
 
     pub fn getpriority(pid: i32) -> Result<i32, c_int> {
@@ -989,7 +1009,7 @@ mod win_imp {
             } else {
                 let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid as u32);
                 if h.is_null() {
-                    return Err(-win32_to_errno(GetLastError()));
+                    return Err(no_process(GetLastError()));
                 }
                 (h, true)
             };
@@ -999,7 +1019,7 @@ mod win_imp {
                 CloseHandle(h);
             }
             if cls == 0 {
-                return Err(-win32_to_errno(err));
+                return Err(-uv_errno(err));
             }
             Ok(match cls {
                 REALTIME_PRIORITY_CLASS => -20,
@@ -1023,18 +1043,13 @@ mod win_imp {
         if !(-20..=19).contains(&priority) {
             return Err(UV_EINVAL);
         }
-        let cls = if priority < -14 {
-            REALTIME_PRIORITY_CLASS
-        } else if priority < -7 {
-            HIGH_PRIORITY_CLASS
-        } else if priority < 0 {
-            ABOVE_NORMAL_PRIORITY_CLASS
-        } else if priority == 0 {
-            NORMAL_PRIORITY_CLASS
-        } else if priority < 19 {
-            BELOW_NORMAL_PRIORITY_CLASS
-        } else {
-            IDLE_PRIORITY_CLASS
+        let cls = match super::of_its_class(priority) {
+            -20 => REALTIME_PRIORITY_CLASS,
+            -14 => HIGH_PRIORITY_CLASS,
+            -7 => ABOVE_NORMAL_PRIORITY_CLASS,
+            0 => NORMAL_PRIORITY_CLASS,
+            10 => BELOW_NORMAL_PRIORITY_CLASS,
+            _ => IDLE_PRIORITY_CLASS,
         };
         // SAFETY: updates priority class of current or opened process handle.
         unsafe {
@@ -1043,7 +1058,7 @@ mod win_imp {
             } else {
                 let h = OpenProcess(PROCESS_SET_INFORMATION, 0, pid as u32);
                 if h.is_null() {
-                    return Err(-win32_to_errno(GetLastError()));
+                    return Err(no_process(GetLastError()));
                 }
                 (h, true)
             };
@@ -1053,17 +1068,76 @@ mod win_imp {
                 CloseHandle(h);
             }
             if ok == 0 {
-                return Err(-win32_to_errno(err));
+                return Err(-uv_errno(err));
             }
             Ok(())
         }
     }
 
+    /// `wide` up to its zero, as a string.
+    fn text(wide: &[u16]) -> String {
+        let end = wide.iter().position(|&c| c == 0).unwrap_or(wide.len());
+        String::from_utf16_lossy(&wide[..end])
+    }
+
+    /// What the key `key` of this machine's has in the registry under the name `value`, a string or a number (`kind`), written into `to`; or Windows' number for
+    /// the error.
+    fn registered<T>(key: &str, value: &str, kind: u32, to: &mut [T]) -> Result<(), u32> {
+        use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RegGetValueW};
+        let (key, value) = (
+            crate::io::utf16_path(key.as_bytes()),
+            crate::io::utf16_path(value.as_bytes()),
+        );
+        // fits: a few hundred bytes
+        let mut size = size_of_val(to) as u32;
+        // SAFETY: two strings with a zero at their ends, and a place of `size` bytes, for numbers of which any bytes are one.
+        let r = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                key.as_ptr(),
+                value.as_ptr(),
+                kind,
+                core::ptr::null_mut(),
+                to.as_mut_ptr().cast(),
+                &mut size,
+            )
+        };
+        if r == 0 { Ok(()) } else { Err(r) }
+    }
+
+    /// `uv_os_uname` of libuv's win/util.c, compiled by MinGW, as official Lean's is.
     pub fn uname() -> Result<Uname, c_int> {
+        use windows_sys::Win32::System::Registry::RRF_RT_REG_SZ;
+        use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+        let mut of = OSVERSIONINFOW {
+            // fits: the size of a structure
+            dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: a structure that has its own size in it.
+        unsafe { windows_sys::Wdk::System::SystemServices::RtlGetVersion(&mut of) };
+        let (major, minor, build) = (of.dwMajorVersion, of.dwMinorVersion, of.dwBuildNumber);
+        let mut name = [0; 256];
+        let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        let mut version = match registered(key, "ProductName", RRF_RT_REG_SZ, &mut name) {
+            Ok(()) => text(&name),
+            Err(_) => String::new(),
+        };
+        // (Windows 11 calls itself 10 there)
+        if (major, build >= 22000) == (10, true)
+            && let Some(rest) = version.strip_prefix("Windows 10")
+        {
+            version = format!("Windows 11{rest}");
+        }
+        let pack = text(&of.szCSDVersion);
+        if !pack.is_empty() {
+            let between = if version.is_empty() { "" } else { " " };
+            version = format!("{version}{between}{pack}");
+        }
         Ok(Uname {
-            sysname: b"Windows_NT".to_vec(),
-            release: b"10.0".to_vec(),
-            version: b"Windows".to_vec(),
+            sysname: format!("MINGW32_NT-{major}.{minor}").into_bytes(),
+            release: format!("{major}.{minor}.{build}").into_bytes(),
+            version: version.into_bytes(),
             machine: b"x86_64".to_vec(),
         })
     }
@@ -1111,7 +1185,7 @@ mod win_imp {
                 FILETIME,
             ) = core::mem::zeroed();
             if GetProcessTimes(proc, &mut create, &mut exit, &mut kernel, &mut user) == 0 {
-                return Err(-win32_to_errno(GetLastError()));
+                return Err(-uv_errno(GetLastError()));
             }
             let mut pmc: PROCESS_MEMORY_COUNTERS = core::mem::zeroed();
             pmc.cb = core::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
@@ -1150,26 +1224,32 @@ mod win_imp {
     }
 
     pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
+        use windows_sys::Win32::System::Registry::{RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
         let count = slean_base::concurrency::machine_processors();
-        let model = slean_base::env::PROCESSOR_IDENTIFIER
-            .text()
-            .unwrap_or_else(|| "unknown".to_string())
-            .into_bytes();
-        Ok((0..count)
-            .map(|_| CpuInfo {
-                model: model.clone(),
-                speed: 0,
+        let of = |i| -> Result<CpuInfo, u32> {
+            let key = format!(r"HARDWARE\DESCRIPTION\System\CentralProcessor\{i}");
+            let (mut speed, mut name) = ([0u32], [0; 256]);
+            registered(&key, "~MHz", RRF_RT_REG_DWORD, &mut speed)?;
+            registered(&key, "ProcessorNameString", RRF_RT_REG_SZ, &mut name)?;
+            Ok(CpuInfo {
+                model: text(&name).into_bytes(),
+                speed: u64::from(speed[0]),
                 user: 0,
                 nice: 0,
                 sys: 0,
                 idle: 0,
                 irq: 0,
             })
-            .collect())
+        };
+        let all: Result<Vec<CpuInfo>, u32> = (0..count).map(of).collect();
+        all.map_err(|why| -uv_errno(why))
     }
 
     pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {
-        use windows_sys::Win32::Foundation::ERROR_BUFFER_OVERFLOW;
+        use windows_sys::Win32::Foundation::{
+            ERROR_ADDRESS_NOT_ASSOCIATED, ERROR_BUFFER_OVERFLOW, ERROR_INVALID_PARAMETER,
+            ERROR_NO_DATA,
+        };
         use windows_sys::Win32::NetworkManagement::IpHelper::{
             GAA_FLAG_INCLUDE_PREFIX, GetAdaptersAddresses, IP_ADAPTER_ADDRESSES_LH,
         };
@@ -1199,8 +1279,13 @@ mod win_imp {
                     &mut size,
                 );
             }
-            if rc != 0 {
-                return Err(-win32_to_errno(rc));
+            match rc {
+                0 => {}
+                // (no adapter: no address)
+                ERROR_NO_DATA => return Ok(Vec::new()),
+                ERROR_ADDRESS_NOT_ASSOCIATED => return Err(-libc::EAGAIN),
+                ERROR_INVALID_PARAMETER => return Err(crate::uv::UV_ENOBUFS),
+                _ => return Err(-uv_errno(rc)),
             }
             let mut out = Vec::new();
             let mut ad = buf.as_ptr() as *const IP_ADAPTER_ADDRESSES_LH;
@@ -1282,19 +1367,26 @@ mod win_imp {
             return Ok(t.clone());
         }
         use windows_sys::Win32::System::Console::GetConsoleTitleW;
-        Ok(super::title_from_console(|buf| {
+        let title = super::title_from_console(|buf| {
             // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
             // fits: `MAX_TITLE_LENGTH`
             unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) as usize }
-        }))
+        });
+        match title.is_empty() {
+            // (a process without a console: libuv 1.52.1 gives the program's own path)
+            true => exepath(),
+            false => Ok(title),
+        }
     }
 
     pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
         let bytes = title.to_bytes().to_vec();
         let wide = crate::io::utf16_path(&bytes);
-        *WIN_TITLE.lock().unwrap() = Some(bytes);
         // SAFETY: `wide` is NUL-terminated UTF-16.
-        let _ = unsafe { windows_sys::Win32::System::Console::SetConsoleTitleW(wide.as_ptr()) };
+        if unsafe { windows_sys::Win32::System::Console::SetConsoleTitleW(wide.as_ptr()) } == 0 {
+            return Err(err_of(std::io::Error::last_os_error()));
+        }
+        *WIN_TITLE.lock().unwrap() = Some(bytes);
         Ok(())
     }
 
@@ -1347,6 +1439,32 @@ fn title_from_console(read: impl FnOnce(&mut [u16]) -> usize) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 010 FR1: Windows has six classes of priority. libuv makes one of each of Unix' forty numbers and says one number for each class (libuv 1.48.0,
+    /// `src/win/util.c`, with `UV_PRIORITY_HIGHEST` = -20, `HIGH` = -14, `ABOVE_NORMAL` = -7, `NORMAL` = 0, `BELOW_NORMAL` = 10 and `LOW` = 19).
+    #[test]
+    fn windows_has_six_priorities() {
+        let classes = [
+            (-20..=-15, -20),
+            (-14..=-8, -14),
+            (-7..=-1, -7),
+            (0..=9, 0),
+            (10..=18, 10),
+            (19..=19, 19),
+        ];
+        assert_eq!(
+            classes
+                .iter()
+                .map(|(of, _)| of.clone().count())
+                .sum::<usize>(),
+            40
+        );
+        for (of, says) in classes {
+            for priority in of {
+                assert_eq!(super::of_its_class(priority), says, "{priority}");
+            }
+        }
+    }
+
     /// spec 036 FR3: v4.37's `getProcessTitle` returns the whole title libuv reads (on Windows, up
     /// to 8192 units of the console's title), not the first 512 units.
     #[test]

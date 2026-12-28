@@ -552,7 +552,7 @@ pub struct SideRun {
     /// `--lake-probes`.
     #[serde(default)]
     pub probes: Option<LakeProbes>,
-    /// FR123: what the package's programs and tests did, where everything was asked for.
+    /// FR123: what the package's programs and tests did, where everything was asked for, and FR135: the tests that its manifest's entry names.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub programs: Vec<ProgramRun>,
     /// Where the build's tree was kept, if it was.
@@ -938,12 +938,13 @@ pub fn build_side(
     } else {
         None
     };
-    let programs = match prepared.declared.as_ref().filter(|_| b.round == 0) {
-        Some(declared) => {
+    let (declared, own) = (prepared.declared.as_ref(), &pkg.tests);
+    let programs = match b.round == 0 {
+        true => {
             let again = b.side == "reference";
-            programs::run(declared, &spec_of, b.logs, b.side, &reps, again)?
+            programs::run(declared, own, &spec_of, b.logs, b.side, &reps, again)?
         }
-        None => vec![],
+        false => vec![],
     };
     let tree = b
         .cache

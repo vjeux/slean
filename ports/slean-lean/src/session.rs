@@ -16,8 +16,10 @@
 //! slots and thread tag, the profile and `run_m` action stacks, nesting depths), which is empty or
 //! back to its start between files and whose generations must keep counting; and process-wide
 //! registries and stores (the frozen imports, the initializers' registrations), which outlive
-//! every file by design.
+//! every file by design. (The session starts over in the middle of a file, too, where a program frees a region: spec 003 FR17. So a count
+//! that a call compares at its end isn't in it either.)
 
+use slean_base::session_cache::Fresh as _;
 use std::cell::RefCell;
 
 /// The per-file state of one thread's elaboration (see the module documentation): each part is
@@ -31,8 +33,12 @@ pub struct ElabSession {
     pub(crate) parser_extension: crate::parser::safe::extension::Session,
 }
 
+slean_base::session_cache! {
+    /// A session cache as a whole: a free of a region starts all parts over, whoever adds one (spec 003 FR17).
+    static SESSION: RefCell<ElabSession> = RefCell::default();
+}
+
 thread_local! {
-    static SESSION: ElabSession = ElabSession::default();
     /// How many [`ElabSession::run`] calls are running on this thread: only the outermost resets.
     pub static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
@@ -45,7 +51,7 @@ impl<T: 'static> Field<T> {
     /// `f` on this thread's part.
     #[inline]
     pub fn with<R>(&self, f: impl FnOnce(&T) -> R) -> R {
-        SESSION.with(|s| f((self.0)(s)))
+        SESSION.with_fresh(|s| f((self.0)(&s.borrow())))
     }
 }
 
@@ -119,14 +125,6 @@ impl ElabSession {
         let _end = End;
         f()
     }
-
-    fn reset(&self) {
-        self.whnf.reset();
-        self.proof_cache.reset();
-        self.info_summary.reset();
-        self.delab_memo.reset();
-        self.parser_extension.reset();
-    }
 }
 
 /// spec 044 FR3: resets this thread's session and releases its identity memos, on a thread that
@@ -142,12 +140,7 @@ pub fn release_kernel_tables() {
 
 /// Resets this thread's session and releases its identity memos.
 fn reset() {
-    SESSION.with(ElabSession::reset);
+    SESSION.with(slean_base::session_cache::SessionCache::clear);
     slean_rt::containers::id_memo::release_thread_memos();
     crate::env::pack_read::release_open();
-}
-
-/// Replaces a cell's value with its default (the part's reset).
-pub(crate) fn clear<T: Default>(c: &RefCell<T>) {
-    drop(c.replace(T::default()));
 }

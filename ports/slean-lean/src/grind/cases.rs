@@ -18,6 +18,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::meta::tactic::cases::GeneralizeIndicesSubgoalApi;
 use lean_types::lean::meta::tactic::grind::extension::{CasesTypes, CasesTypesApi};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;

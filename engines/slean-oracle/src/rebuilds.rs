@@ -64,7 +64,7 @@
 //! module's files are compared too, as spec 040 FR58 compares them, after a build that fails as well.
 
 use crate::corpus::{Ctx, Item, ItemResult, Mode, Status};
-use crate::hash::KeyBuilder;
+use crate::hash::H;
 use crate::process::{self, Exit, Spec, Usage};
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
@@ -77,8 +77,10 @@ use std::time::Duration;
 /// over 2 minutes beside the checks of a whole list.)
 const STEP_TIMEOUT: Duration = Duration::from_secs(600);
 
-/// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 31;
+/// What goes over a run's output before it's kept: this file and `normalize.rs`. Their text is part of a kept run's key, so that one written down in
+/// another way is never compared with one of today's. (Dec 27, 2026: a number stood here, to be raised with each such change, and one didn't
+/// raise it: a scenario was red wherever stock Lean's run was older than that.)
+const WRITTEN_DOWN_BY: [&str; 2] = [include_str!("rebuilds.rs"), include_str!("normalize.rs")];
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
 /// one, which a program that asks where it is gets when a link leads there.
@@ -950,7 +952,9 @@ impl Side<'_> {
             let request = at.join(request_file(module));
             let command = serde_json::json!({ "cmd": text });
             std::fs::write(&request, format!("{command}\n\n")).map_err(|e| e.to_string())?;
-            let mut repl = self.looking(at, lake, &["env", "lean", "repl"]);
+            // (by its own program, as harnesses start it: `lean repl` compiles a file called `repl`, where there is one)
+            let program = self.bin.join("repl").to_string_lossy().into_owned();
+            let mut repl = self.looking(at, lake, &["env", &program]);
             repl.stdin = Some(request);
             looks.push(Box::new(move || {
                 let (exit, out) = self.run(&format!("{n}-repl{log}"), &repl)?;
@@ -1520,6 +1524,18 @@ fn read_message(r: &mut impl std::io::BufRead) -> Option<serde_json::Value> {
     serde_json::from_slice(&body).ok()
 }
 
+/// The key of the run of `scenario` by `side`, the toolchain `toolchain`, that `written` has gone over. (Which files it wrote is put down as for a
+/// script, whose key this one begins as.)
+fn kept_as(toolchain: H, scenario: H, side: &str, written: [&str; 2]) -> String {
+    let mut k =
+        crate::corpus::harness_key("rebuilds", crate::corpus::SCRIPT_KEY_VERSION, toolchain);
+    k.hash(scenario).str(side);
+    for text in written {
+        k.str(text);
+    }
+    k.finish().hex()
+}
+
 /// Runs a scenario on one side.
 fn run_side(
     ctx: &Ctx,
@@ -1540,12 +1556,8 @@ fn run_side(
             .or_default(),
     );
     let _one = (!slean).then(|| one.lock().unwrap());
-    let mut k = KeyBuilder::new("rebuilds");
-    k.u64(VERSION)
-        .hash(side_id)
-        .hash(ctx.file_hash(&t.file)?)
-        .str(if slean { t.form.name() } else { STOCK });
-    let key = k.finish().hex();
+    let side = if slean { t.form.name() } else { STOCK };
+    let key = kept_as(side_id, ctx.file_hash(&t.file)?, side, WRITTEN_DOWN_BY);
     let ns = if slean {
         "slean-rebuilds"
     } else {
@@ -2043,6 +2055,28 @@ mod tests {
         ] {
             assert!(parse(&bad).is_err(), "{bad}");
         }
+    }
+
+    /// spec 040 FR7: a kept run is of the same scenario, side and toolchain, and written down in the same way. That's asked of the files that do it, so that
+    /// no change to them has to say so by hand.
+    #[test]
+    fn a_kept_run_goes_by_what_wrote_it_down() {
+        let [here, normalize] = WRITTEN_DOWN_BY;
+        assert!(
+            here.contains("\nfn setup_messages(") && normalize.contains("\npub fn same_output(")
+        );
+        let [another_here, another_normalize] = [here, normalize].map(|text| format!("{text} "));
+        let (toolchain, scenario) = (crate::hash::bytes(b"t"), crate::hash::bytes(b"s"));
+        let of = |written| kept_as(toolchain, scenario, STOCK, written);
+        let keys = [
+            of([here, normalize]),
+            of([&another_here, normalize]),
+            of([here, &another_normalize]),
+            kept_as(scenario, toolchain, STOCK, WRITTEN_DOWN_BY),
+            kept_as(toolchain, scenario, ".slean", WRITTEN_DOWN_BY),
+        ];
+        assert_eq!(keys[0], of(WRITTEN_DOWN_BY));
+        assert_eq!(keys.iter().collect::<BTreeSet<_>>().len(), 5);
     }
 
     /// spec 040 FR93: the messages compared are the build's own, whatever ran and in which order.

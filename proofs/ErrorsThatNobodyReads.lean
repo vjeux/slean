@@ -41,22 +41,22 @@ drops.
 | here | in the code | as read |
 |---|---|---|
 | `resume` | `ports/slean-lean/src/elab/synthetic_m_vars.rs` `resume_postponed` | `094a8964` |
-| `Way.run`: the error's fate, handed on | `ports/slean-lean/src/elab/synthetic_m_vars.rs` `resume_elab_term` | `9d019832` |
-| the same | `ports/slean-lean/src/elab/term/term_elab_m.rs` `elab_term_aux` | `9a3d3b33` |
-| `orElse` | `ports/slean-lean/src/elab/term/term_elab_m.rs` `elab_using_elab_fns_aux` | `dbe0fab3` |
+| `Way.run`: the error's fate, handed on | `ports/slean-lean/src/elab/synthetic_m_vars.rs` `resume_elab_term` | `19ce1a25` |
+| the same | `ports/slean-lean/src/elab/term/term_elab_m.rs` `elab_term_aux` | `15480364` |
+| `orElse` | `ports/slean-lean/src/elab/term/term_elab_m.rs` `elab_using_elab_fns_aux` | `165af267` |
 | `around` | `ports/slean-lean/src/elab/term/term_elab_m.rs` `with_term_info_context_r` | `68a838a8` |
 | `oneOf`: a reading, and the state put back | `ports/slean-lean/src/elab/term/term_elab_m.rs` `observing_r` | `f7c16db5` |
 | `oneOf`: the one that's chosen | `ports/slean-lean/src/elab/term/term_elab_m.rs` `apply_result_r` | `fc2e9973` |
-| `oneOf` | `ports/slean-lean/src/elab/app.rs` `elab_app_aux` | `3e60d09c` |
+| `oneOf` | `ports/slean-lean/src/elab/app.rs` `elab_app_aux` | `a8806bfb` |
 | `choose`: by the readings that came out right alone | `ports/slean-lean/src/elab/app.rs` `get_successes` | `c4cf2747` |
 | `merge` | `ports/slean-lean/src/elab/app.rs` `merge_failures` | `20bb70e3` |
-| the readings, one after the other | `ports/slean-lean/src/elab/app.rs` `elab_app_fn` | `933c3904` |
-| the same for one name | `ports/slean-lean/src/elab/app.rs` `elab_app_fn_resolutions` | `413617b2` |
-| `bind`: the fields, one after the other | `ports/slean-lean/src/elab/app.rs` `elab_app_lvals_aux_loop` | `ab5da280` |
-| `tries` for a field | `ports/slean-lean/src/elab/app.rs` `resolve_lval_loop` | `6ea5b359` |
-| `tries` for a dotted name | `ports/slean-lean/src/elab/app.rs` `resolve_dotted_ident_fn_go` | `e2cf5e86` |
+| the readings, one after the other | `ports/slean-lean/src/elab/app.rs` `elab_app_fn` | `6bdeae9a` |
+| the same for one name | `ports/slean-lean/src/elab/app.rs` `elab_app_fn_resolutions` | `db555309` |
+| `bind`: the fields, one after the other | `ports/slean-lean/src/elab/app.rs` `elab_app_lvals_aux_loop` | `39637028` |
+| `tries` for a field | `ports/slean-lean/src/elab/app.rs` `resolve_lval_loop` | `89142097` |
+| `tries` for a dotted name | `ports/slean-lean/src/elab/app.rs` `resolve_dotted_ident_fn_go` | `a04361d0` |
 | `unknown` | `ports/slean-lean/src/meta/whnf.rs` `head_stays_folded` | `85a1b123` |
-| `told` of a dotted name | `ports/slean-lean/src/elab/app.rs` `resolve_dotted_ident_fn_throw_no_expected_type` | `4600b6e5` |
+| `told` of a dotted name | `ports/slean-lean/src/elab/app.rs` `resolve_dotted_ident_fn_throw_no_expected_type` | `823386d2` |
 | `told`: the hint | `ports/slean-lean/src/elab/app.rs` `names_for_a_hint` | `2231fd36` |
 | `unseen` | `ports/slean-lean/src/pp/pretty_printer.rs` `prints_unseen` | `9e1cd1c9` |
 -/

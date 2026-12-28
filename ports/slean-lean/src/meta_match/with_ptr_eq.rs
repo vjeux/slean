@@ -16,9 +16,7 @@ use crate::meta_match::util::*;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
-};
+use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::message::MessageData;

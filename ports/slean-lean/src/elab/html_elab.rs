@@ -9,14 +9,11 @@ use crate::elab::term::term_elab_m::with_ref;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::Sum;
-use lean_types::init::prelude::{
-    Name, Preresolved, PreresolvedApi as _, Syntax, SyntaxApi as _, TSyntax,
-};
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+use lean_types::init::prelude::{Name, Preresolved, Syntax, TSyntax};
 use lean_types::lean::data::html::syntax::{TextCommentsView, TextCommentsViewApi as _};
-use lean_types::lean::exception::{Exception, ExceptionApi as _};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{CoreM, TermM};
 use lean_types::prelude::*;
 

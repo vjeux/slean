@@ -13,12 +13,12 @@ use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, FVarIdApi};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
 use lean_types::lean::meta::tactic::grind::e_match_theorem::{
     CheckCoverageResult, CheckCoverageResultApi,
 };
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremConstraint, EMatchTheoremKind,
+    EMatchTheorem, EMatchTheoremConstraint, EMatchTheoremKind,
 };
 use lean_types::lean::meta::tactic::grind::theorems::Origin;
 use lean_types::lean_std::data::hash_set::basic::HashSet as LHashSet;

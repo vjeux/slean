@@ -25,7 +25,7 @@ fn none() -> LOption<LString> {
     "_private.Lean.Data.Markdown.Unicode.CaseFolding.0.Lean.Markdown.between",
     boxed
 )]
-fn between(c: char, lo: char, hi: char) -> bool {
+pub fn between(c: char, lo: char, hi: char) -> bool {
     lo <= c && c <= hi
 }
 
@@ -34,7 +34,7 @@ fn between(c: char, lo: char, hi: char) -> bool {
     "_private.Lean.Data.Markdown.Unicode.CaseFolding.0.Lean.Markdown.shifted",
     boxed
 )]
-fn shifted(c: char, n: &Nat) -> LString {
+pub fn shifted(c: char, n: &Nat) -> LString {
     let d = char_of_nat(&Nat::small(c as usize).add(n));
     LString::new(d.encode_utf8(&mut [0; 4]))
 }
@@ -46,7 +46,7 @@ fn shifted(c: char, n: &Nat) -> LString {
     "_private.Lean.Data.Markdown.Unicode.CaseFolding.0.Lean.Markdown.fold?",
     boxed
 )]
-fn fold_q(c: char) -> LOption<LString> {
+pub fn fold_q(c: char) -> LOption<LString> {
     match (c as u32) >> 8 {
         0x00 => fold_q_latin1(c),
         0x01 => match c {
@@ -79,7 +79,7 @@ fn fold_q(c: char) -> LOption<LString> {
     "_private.Lean.Data.Markdown.Unicode.CaseFolding.0.Lean.Markdown.fold?.latin1",
     boxed
 )]
-fn fold_q_latin1(c: char) -> LOption<LString> {
+pub fn fold_q_latin1(c: char) -> LOption<LString> {
     // `À` to `Ö`, `Ø` to `Þ`
     if between(c, '\u{00C0}', '\u{00D6}') || between(c, '\u{00D8}', '\u{00DE}') {
         return LOption::some(shifted(c, &Nat::small(0x20)));
@@ -96,7 +96,7 @@ fn fold_q_latin1(c: char) -> LOption<LString> {
     "_private.Lean.Data.Markdown.Unicode.CaseFolding.0.Lean.Markdown.fold?.greek",
     boxed
 )]
-fn fold_q_greek(c: char) -> LOption<LString> {
+pub fn fold_q_greek(c: char) -> LOption<LString> {
     match (c as u32) >> 4 {
         // The combining iota subscript folds to `ι`.
         0x34 if c == '\u{0345}' => some("\u{03B9}"),
@@ -178,7 +178,7 @@ fn fold_q_greek(c: char) -> LOption<LString> {
     "_private.Lean.Data.Markdown.Unicode.CaseFolding.0.Lean.Markdown.fold?.polytonic",
     boxed
 )]
-fn fold_q_polytonic(c: char) -> LOption<LString> {
+pub fn fold_q_polytonic(c: char) -> LOption<LString> {
     match c {
         '\u{1FB3}' | '\u{1FBC}' => some("\u{03B1}\u{03B9}"), // `ᾳ`, `ᾼ` to `αι`
         '\u{1FB4}' => some("\u{03AC}\u{03B9}"),              // `ᾴ` to `άι`
@@ -196,7 +196,7 @@ fn fold_q_polytonic(c: char) -> LOption<LString> {
     "_private.Lean.Data.Markdown.Unicode.CaseFolding.0.Lean.Markdown.fold?.ligatures",
     boxed
 )]
-fn fold_q_ligatures(c: char) -> LOption<LString> {
+pub fn fold_q_ligatures(c: char) -> LOption<LString> {
     match c {
         '\u{FB00}' => some("ff"),              // `ﬀ`
         '\u{FB01}' => some("fi"),              // `ﬁ`

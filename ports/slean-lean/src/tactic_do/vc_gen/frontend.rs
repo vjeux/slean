@@ -11,6 +11,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::{app_q4, consume_mdata, get_app_args, get_app_fn, is_const_of};
 use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::linter::deprecated::DeprecationHintApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

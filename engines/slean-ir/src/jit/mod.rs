@@ -1039,9 +1039,16 @@ pub fn c_extern_entry(ext: &[ExternEntry]) -> Option<&ExternEntry> {
 
 /// spec 015 FR10: the boxed version of the function `f`, by its name, where Lean's compiler makes one and `env` still has
 /// it under that name ([`boxes`]). Only its code is entered in the place of `f`'s.
+///
+/// (One that's a boxed version itself has none, however many arguments it takes, and nobody is asked for it: whoever
+/// compiles code that other runs find compiled asks a question that they would never ask, spec 043 FR34.)
 fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
     let d = env.body(f)?;
     if !has_boxed_version(d.params(), d.result_type(), d.ext()) {
+        return None;
+    }
+    let of = (f.last_str() == Some("_boxed")).then(|| f.prefix());
+    if of.is_some_and(|of| env.body(&of).is_some_and(|of| boxes(&d, &of))) {
         return None;
     }
     let b = f.str("_boxed");
@@ -3585,7 +3592,8 @@ impl Translator<'_, '_> {
             return;
         }
         let watched = crate::field_reads::to_test(i);
-        let watched = watched.filter(|w| known.is_none_or(|k| k == w.header));
+        let watched = watched
+            .filter(|w| known.is_none_or(|k| k == w.header) && (w.moves || !self.reads.moves(x)));
         let watched: Vec<&Watched> = watched.collect();
         let mut headers: Vec<u32> = watched.iter().map(|w| w.header).collect();
         headers.sort_unstable();
@@ -6823,6 +6831,80 @@ mod extern_boxed_tests {
                 "{sym}"
             );
             assert_eq!(callee(Decls::new(decls())), "the C function", "{sym}");
+        }
+    }
+
+    /// spec 015 FR121: the interpreter calls a C function of `lean.h` on the values of its slots only where compiled code would call it (FR79),
+    /// with the arguments that the C function has, in its order; one of other types than the C function's never.
+    #[test]
+    fn a_c_function_is_called_on_values_only_where_stock_lean_links_it() {
+        use crate::c_fn::{CFn, Word, WordOp};
+        let [difference, less] =
+            [WordOp::Sub, WordOp::DecLt].map(|op| CFn::Word(Word::U64, op).symbol());
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
+        let types = |of: &[IrType]| {
+            let params = of.iter().enumerate();
+            params
+                .map(|(i, t)| p(i as u32 + 1, t.clone()))
+                .collect::<Vec<_>>()
+        };
+        let (o, w, erased) = (IrType::Object, IrType::UInt64, IrType::Erased);
+        // (the declaration's types, its C function, what it gives of 7 and 3, whatever stands for the erased ones)
+        for (params, ret, sym, gives) in [
+            (
+                types(&[w.clone(), w.clone()]),
+                w.clone(),
+                difference.as_str(),
+                Some(4),
+            ),
+            (
+                types(&[erased.clone(), w.clone(), erased.clone(), w.clone()]),
+                w.clone(),
+                difference.as_str(),
+                Some(4),
+            ),
+            (
+                types(&[w.clone(), w.clone()]),
+                IrType::UInt8,
+                less.as_str(),
+                Some(0),
+            ),
+            (
+                types(&[w.clone(), o.clone()]),
+                w.clone(),
+                difference.as_str(),
+                None,
+            ),
+            (types(&[w.clone()]), w.clone(), difference.as_str(), None),
+            (
+                types(&[w.clone(), w.clone()]),
+                o.clone(),
+                difference.as_str(),
+                None,
+            ),
+            (
+                types(&[w.clone(), w.clone()]),
+                w.clone(),
+                "extern_test_add_small",
+                None,
+            ),
+        ] {
+            let decls = || extern_and_boxed("Own.w", sym, params.clone(), ret.clone()).into_iter();
+            let on = |env: Decls| {
+                let code = env.code(intern(&Name::from_dotted("Own.w"))).unwrap();
+                let found = native::of(&env, &code, None, "test").on_values;
+                let numbers: Vec<u64> = match params.len() {
+                    4 => vec![99, 7, 99, 3],
+                    _ => vec![7, 3],
+                };
+                // SAFETY: a function on numbers alone.
+                found.then(|| unsafe { code.on_values.as_ref().unwrap().call(|i| numbers[i]) })
+            };
+            assert_eq!(on(Decls::new(decls().collect())), gives, "{sym} {params:?}");
+            assert_eq!(on(Decls::interpreted(decls().collect())), None, "{sym}");
         }
     }
 

@@ -7,8 +7,11 @@ use crate::data::data::markdown::inline_cursor::{Cur, Src};
 use crate::data::data::markdown::text::{is_ascii_control, is_ascii_punctuation};
 use lean_types::Prod;
 use lean_types::init::data::string::defs::Slice;
+use lean_types::lean::data::markdown::inline::LinkDestinationApi;
+use lean_types::lean::data::markdown::inline::LinkTitleApi;
 use lean_types::lean::data::markdown::inline::{LinkDestination, LinkTitle};
 use lean_types::lean::data::markdown::inline_cursor::InlineCursor;
+use lean_types::lean::data::markdown::inline_cursor::InlineCursorApi;
 use lean_types::prelude::*;
 use slean_init::core_data::init::data::char::basic::char_is_whitespace;
 

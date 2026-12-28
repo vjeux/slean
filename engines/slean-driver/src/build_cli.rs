@@ -108,13 +108,22 @@ fn fail(msg: &str) -> i32 {
     1
 }
 
-/// `slean serve [args]`: slean's `lake serve -- args` (spec 031 FR84), the Lean server in the
+/// `slean serve [--] [args]`: slean's `lake serve -- args` (spec 031 FR84), the Lean server in the
 /// workspace's environment.
 pub fn serve(args: &[String]) -> i32 {
-    let dir = PathBuf::from(".");
+    run_lake(Path::new("."), Workspace::Dir, &serve_args(args), None)
+}
+
+/// What `slean serve args` gives `lake`: all of them behind one `--`, which may be the first of them already. (Another
+/// one is the server's, as behind `lake serve --`.)
+fn serve_args(args: &[String]) -> Vec<String> {
+    let given = match args {
+        [first, rest @ ..] if first == "--" => rest,
+        _ => args,
+    };
     let mut lake = vec!["serve".to_string(), "--".to_string()];
-    lake.extend(args.iter().cloned());
-    run_lake(&dir, Workspace::Dir, &lake, None)
+    lake.extend(given.iter().cloned());
+    lake
 }
 
 /// `slean setup-file <file> [-] [--no-build] [--no-cache]`: slean's `lake setup-file` (spec 031
@@ -150,8 +159,21 @@ pub fn setup_file(args: &[String]) -> i32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{Workspace, lake_command};
+    use super::{Workspace, lake_command, serve_args};
     use std::path::Path;
+
+    /// spec 031 FR84: `slean serve` hands the server's arguments on as `lake serve --` does, a later `--` among them.
+    #[test]
+    fn slean_serve_hands_every_argument_on() {
+        let of = |line: &str| {
+            let args: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+            serve_args(&args).join(" ")
+        };
+        assert_eq!(of(""), "serve --");
+        assert_eq!(of("-Dx=y"), "serve -- -Dx=y");
+        assert_eq!(of("-- -Dx=y"), "serve -- -Dx=y");
+        assert_eq!(of("-- -Dx=y -- z --"), "serve -- -Dx=y -- z --");
+    }
 
     /// spec 031 FR106: `slean build` runs `lake build` in the workspace's directory with its target
     /// specs only, the command line the plan cache serves (it declines any option, `-d` included);

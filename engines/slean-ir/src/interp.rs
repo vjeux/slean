@@ -961,6 +961,7 @@ fn jit_threshold() -> u32 {
 fn jit_native(code: &Code, j: JitCode) -> Option<Entry> {
     let native = Native {
         boxed: j.boxed.unwrap_or_default() as *mut c_void,
+        on_values: false,
         entry: j.unboxed as *mut c_void,
     };
     let just_in_time = |n| Entry {
@@ -1070,7 +1071,14 @@ mod jit_native_tests {
         let p = 0x3000 as *mut std::ffi::c_void;
         let objects = code(&[o(), o()], o(), jit);
         let none = std::ptr::null_mut();
-        let entered = |code, boxed, entry| crate::native::Native { boxed, entry }.entered(code);
+        let entered = |code, boxed, entry| {
+            crate::native::Native {
+                boxed,
+                entry,
+                ..crate::native::Native::NONE
+            }
+            .entered(code)
+        };
         let n = entered(&objects, none, p).unwrap();
         assert!(!n.boxed && n.addr == p);
         let beq = code(&[o(), o()], IrType::UInt8, jit);
@@ -2735,9 +2743,14 @@ impl Interp {
                         o as u64
                     }
                 }
-                Ex::Proj(i, x) => crate::field_reads::field(self.obj(bp, *x), *i, false) as u64,
+                Ex::Proj(i, x) => {
+                    crate::field_reads::field(self.obj(bp, *x), *i, false, false) as u64
+                }
+                Ex::ProjMoved(i, x, opened) => {
+                    crate::field_reads::field(self.obj(bp, *x), *i, *opened, true) as u64
+                }
                 Ex::ProjOpened(i, x) => {
-                    crate::field_reads::field(self.obj(bp, *x), *i, true) as u64
+                    crate::field_reads::field(self.obj(bp, *x), *i, true, false) as u64
                 }
                 Ex::LetGo(i, x) => abi::lean_ctor_get(self.obj(bp, *x), *i) as u64,
                 Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i) as u64,
@@ -2957,6 +2970,14 @@ impl Interp {
     ) -> IResult<u64> {
         let (code, native) = self.slot(f)?;
         if let Some(nat) = native {
+            if let Some(on) = code.on_values.as_ref().filter(|_| nat.on_values) {
+                if by_lean && self.library == 0 && code.boxes.any() {
+                    // spec 015 FR2: the boxes that Lean's interpreter makes, which calls the boxed version
+                    slean_ir_add_heartbeats(i64::from(code.boxes.args + code.boxes.result));
+                }
+                // SAFETY: arguments of the declared types, borrowed and owned as declared.
+                return Ok(unsafe { on.call(arg) });
+            }
             self.call_native(f, code, nat, n, by_lean, arg)
         } else if self.is_away(code) {
             let vals: Vec<u64> = (0..n).map(arg).collect();

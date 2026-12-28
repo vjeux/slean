@@ -12,13 +12,26 @@ use crate::data::data::markdown::unicode::case_folding::push_case_folded;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::prelude::Inhabited;
+use lean_types::lean::data::markdown::inline::ExternalRefApi;
+use lean_types::lean::data::markdown::inline::InlineApi;
+use lean_types::lean::data::markdown::inline::InlineCodeContentApi;
+use lean_types::lean::data::markdown::inline::LinkDestinationApi;
+use lean_types::lean::data::markdown::inline::LinkLabelApi;
+use lean_types::lean::data::markdown::inline::LinkTargetApi;
+use lean_types::lean::data::markdown::inline::LinkTitleApi;
+use lean_types::lean::data::markdown::inline::MathContentApi;
+use lean_types::lean::data::markdown::inline::RefDefApi;
+use lean_types::lean::data::markdown::inline::RefTargetApi;
+use lean_types::lean::data::markdown::inline::ReferenceLinkFormApi;
 use lean_types::lean::data::markdown::inline::{
     Inline, InlineCodeContent, InlineView, LinkDestination, LinkLabel, LinkTarget, LinkTargetView,
     LinkTitle, MathContent, RefDef, RefTarget, RefTargetView, ReferenceLinkForm,
     ReferenceLinkFormView,
 };
 use lean_types::lean::data::markdown::lines::Lines;
+use lean_types::lean::data::markdown::lines::LinesApi;
 use lean_types::prelude::*;
 use slean_init::core_data::init::data::char::basic::char_is_whitespace;
 

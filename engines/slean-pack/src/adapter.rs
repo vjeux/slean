@@ -1487,30 +1487,132 @@ pub fn held_part_pack(path: &std::path::Path) -> Option<std::path::PathBuf> {
     let (held, pack, level) = part_file_at(path)?;
     let has = match &held {
         Held::Own(_) => part_infos(&pack).ok()?.iter().any(|p| p.level == level),
-        Held::Package(_, row) => package_parts(&pack)?.contains(&(*row, level)),
+        Held::Package(_, row) => package_files(&pack)?.parts.contains(&(*row, level)),
     };
     has.then(|| held.path().to_path_buf())
 }
 
-/// The parts the modules of the package pack `pack` have, each its module's row and its level, by
-/// the pack: a program may ask of each of a package's 9,000 modules.
-fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
-    type Known = Option<FxHashMap<crate::raw::Key, std::sync::Arc<PackageParts>>>;
+/// The files that the package pack `pack` stands for, by the pack: a program may ask of each of a
+/// package's 9,000 modules.
+fn package_files(pack: &Pack) -> Option<std::sync::Arc<PackageFiles>> {
+    type Known = Option<FxHashMap<crate::raw::Key, std::sync::Arc<PackageFiles>>>;
     static KNOWN: slean_base::sync::Mutex<Known> = slean_base::sync::Mutex::new(None);
     let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(parts) = known().as_ref().and_then(|k| k.get(&pack.key())) {
-        return Some(parts.clone());
+    if let Some(files) = known().as_ref().and_then(|k| k.get(&pack.key())) {
+        return Some(files.clone());
     }
     let infos = part_infos(pack).ok()?;
-    let parts: PackageParts = infos.iter().map(|p| (p.module, p.level)).collect();
-    let parts = std::sync::Arc::new(parts);
+    let files = std::sync::Arc::new(PackageFiles {
+        parts: infos.iter().map(|p| (p.module, p.level)).collect(),
+        directories: slean_base::sync::OnceLock::new(),
+    });
     known()
         .get_or_insert_with(FxHashMap::default)
-        .insert(pack.key(), parts.clone());
-    Some(parts)
+        .insert(pack.key(), files.clone());
+    Some(files)
 }
 
-type PackageParts = slean_base::hash::table::FxHashSet<(u32, u8)>;
+/// The files that a package pack stands for ([`package_files`]).
+struct PackageFiles {
+    /// The parts that its modules have, each its module's row and its level.
+    parts: slean_base::hash::table::FxHashSet<(u32, u8)>,
+    /// What each directory has that they would lie in ([`directories_of`]).
+    directories: slean_base::sync::OnceLock<Option<Directories>>,
+}
+
+/// The names of the files and of the directories in each directory, by its path from the one that the pack is in, `/`
+/// between its parts.
+type Directories = FxHashMap<String, std::collections::BTreeMap<String, bool>>;
+
+/// The directories that the modules of `pack`, Lean's own library at `file`, would lie in if they were files, as stock Lean's
+/// release has them: each module's parts and its `.ilean`, and the directory that the modules below a name are in.
+fn directories_of(
+    pack: &Pack,
+    file: &std::path::Path,
+    parts: &slean_base::hash::table::FxHashSet<(u32, u8)>,
+) -> Option<Directories> {
+    let mut all = Directories::default();
+    let mut put = |path: &str| {
+        // (each directory in the one above it, up to the first that is there)
+        let mut path = path;
+        let mut is_directory = false;
+        loop {
+            let (dir, name) = path.rsplit_once('/').unwrap_or(("", path));
+            let new = !all.contains_key(dir);
+            all.entry(dir.to_owned())
+                .or_default()
+                .insert(name.to_owned(), is_directory);
+            if !new || dir.is_empty() {
+                return;
+            }
+            path = dir;
+            is_directory = true;
+        }
+    };
+    for (row, module) in (0..).zip(module_names(pack).ok()?) {
+        let stem = slean_base::modname::stem(&module);
+        let levels = (0..).zip(Part::LEVELS);
+        for (_, part) in levels.filter(|(level, _)| parts.contains(&(row, *level))) {
+            put(&part.name(&stem));
+        }
+    }
+    let dir = file.parent()?;
+    for ilean in crate::ilean::held_in(file) {
+        let below = ilean.strip_prefix(dir).ok()?;
+        let names: Option<Vec<&str>> = below.iter().map(|name| name.to_str()).collect();
+        put(&names?.join("/"));
+    }
+    Some(all)
+}
+
+/// spec 017 FR45: what's at a path in the directory of Lean's own library, whose modules are in one pack: there as
+/// stock Lean's release has it, though it's no file and no directory.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum InLibrary {
+    /// One of a module's files.
+    File,
+    /// A directory, with the names of what's in it and whether each is a directory.
+    Directory(Vec<(String, bool)>),
+}
+
+/// spec 017 FR45: what Lean's own library has at `path`, and the pack that it's in. That's asked for `lib/lean`, which a
+/// toolchain is made with, and for no package's directory: what's built there is deleted by whoever lists it, too.
+pub fn in_library(path: &std::path::Path) -> Option<(std::path::PathBuf, InLibrary)> {
+    // (that's all that most paths cost that are asked for)
+    if !path.iter().any(|name| name == "lean") {
+        return None;
+    }
+    let mut above = path.ancestors().filter(|dir| dir.ends_with("lib/lean"));
+    let (dir, here) = above.find_map(|dir| {
+        let first = crate::held::packages(&crate::held::Now, dir).next()?.ok()?;
+        first.is_lean_s_own().then_some((dir, first))
+    })?;
+    let below: Option<Vec<&str>> = path
+        .strip_prefix(dir)
+        .ok()?
+        .iter()
+        .map(|name| name.to_str())
+        .collect();
+    let below = below?.join("/");
+    let files = package_files(&here.pack)?;
+    let directories = files
+        .directories
+        .get_or_init(|| directories_of(&here.pack, &here.path, &files.parts));
+    let directories = directories.as_ref()?;
+    let is = match directories.get(&below) {
+        Some(names) => {
+            InLibrary::Directory(names.iter().map(|(name, is)| (name.clone(), *is)).collect())
+        }
+        None => {
+            let (dir, name) = below.rsplit_once('/').unwrap_or(("", &below));
+            directories
+                .get(dir)?
+                .contains_key(name)
+                .then_some(InLibrary::File)?
+        }
+    };
+    Some((here.path, is))
+}
 
 /// spec 017 FR45: what the `.hash` file beside the module part file at `path` holds in stock Lake's
 /// build of the module, and the pack's file: the hash of a module Lake built, whose pack

@@ -11,7 +11,7 @@ use lean_types::init::prelude::Name;
 use lean_types::init::prelude::NameApi as _;
 use lean_types::lean::compiler::lcnf::basic::Decl;
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
-use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassApi, PassManager, PassManagerApi};
+use lean_types::lean::compiler::lcnf::pass_manager::{Pass, PassManager, PassManagerApi};
 use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::WriteLogApi as _;

@@ -23,9 +23,9 @@
 
 use std::path::{Path, PathBuf};
 
-/// The crates left out: slean-base (the budget itself), slean-os (what the system says) and the tools that measure
-/// the machine.
-const LEFT_OUT_CRATES: &[&str] = &["slean-base", "slean-oracle", "slean-os"];
+/// The crates left out: slean-base (the budget itself), slean-os (what the system says), the tools that measure
+/// the machine, and what reads slean's own sources while it's built (lean-abi's `scan`, with a deep stack).
+const LEFT_OUT_CRATES: &[&str] = &["lean-abi", "slean-base", "slean-oracle", "slean-os"];
 
 /// The files that may use std's locks: slean-base's own over them, and the allocator, whose
 /// settings are read as the process starts (noting a wait could allocate).

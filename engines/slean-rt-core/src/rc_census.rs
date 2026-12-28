@@ -600,7 +600,8 @@ fn elf_functions(b: &'static [u8]) -> Option<(Vec<(u64, u64, u32)>, &'static [u8
 mod tests {
     use super::*;
 
-    /// spec 010 FR35: the census names this test binary's own functions from its `.symtab`.
+    /// spec 010 FR35: the census names this test binary's own functions from its `.symtab`. (Elsewhere a program is no ELF file, and it says what `dladdr` knows, or addresses.)
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_census_names_functions_from_the_symbol_table() {
         let syms = Symbols::shared();

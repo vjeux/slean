@@ -28,14 +28,12 @@ use lean_obj::{Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::command::State as CmdState;
-use lean_types::lean::language::basic::{
-    DiagnosticsApi as _, SnapshotApi as _, SnapshotTask, SnapshotTaskApi as _, SnapshotTree,
-    SnapshotTreeApi as _,
-};
+use lean_types::lean::language::basic::{SnapshotTask, SnapshotTree};
+use lean_types::lean::language::lean::LeanProcessingContextApi;
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
 };
-use lean_types::lean::message::{BaseMessage, BaseMessageApi as _, MessageData};
+use lean_types::lean::message::{BaseMessage, MessageData};
 use lean_types::prelude::*;
 use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;
@@ -936,19 +934,17 @@ fn splice(
     };
     let delta = a.new_len as i64 - a.old_len as i64;
     // The move onto the new text: of everything the spliced commands keep in the language server; in
-    // a batch run whose edit moved their text, of what it elaborates on with alone (the scopes'
-    // syntax after them, and their own, which the module linters are given).
-    let moves = a.lsp.is_some() || delta != 0 || !shift.is_none();
-    let mut rebase = moves.then(|| {
-        crate::reuse::rebase::Rebase::new(
-            spans[j].0,
-            delta,
-            shift,
-            &a.old_text,
-            file_map,
-            Box::new(context_env),
-        )
-    });
+    // a batch run of what it elaborates on with alone (the scopes' syntax after them, and their own,
+    // which the module linters are given). Also below an edit that moves nothing: each token has the
+    // file's whole text with it.
+    let mut rebase = crate::reuse::rebase::Rebase::new(
+        spans[j].0,
+        delta,
+        shift,
+        &a.old_text,
+        file_map,
+        Box::new(context_env),
+    );
     // The spliced commands' snapshots, the last one's state patched (in the language server each
     // one's, and each moved onto the new text), and what the run elaborates on with after them.
     let mut cmds: Vec<CommandParsedSnapshot> = Vec::with_capacity(until - j);
@@ -961,56 +957,48 @@ fn splice(
     for idx in j..until {
         let mut c = oc.cmds[idx].clone();
         let is_last = idx + 1 == until;
-        match rebase.as_mut() {
-            Some(r) if a.lsp.is_some() => {
-                r.whole_envs = lint.contains_key(&idx);
-                r.said = shift.said_by(&a.old_text, spans[idx]);
-                c = r.command(&c)?;
-                let state = if is_last {
-                    final_state.clone()
-                } else {
-                    patch(&oc.state_after(idx))?
-                };
-                let state = r.cmd_state(&state)?;
-                // The moved command is found by its syntax, as an elaborated one is, by the version's
-                // keep and by a later edit's decision.
-                let old_pos = spans[idx].0;
-                let pos = (old_pos as i64 + delta).max(0) as u64;
-                if let Some(rec) = lint.remove(&idx) {
-                    let from = rec.linters.as_ref().map(|l| l.from.clone());
-                    let left = from.and_then(|from| before_linters(&state, &*from));
-                    let left = left.ok_or("a later command's linters cannot run again")?;
-                    relint.push((cmds.len(), left, rec, pos, before, rev_cmds.clone()));
-                } else if let Some(rec) = a.recs.get(&(old_pos as u64)) {
-                    let stx = c.stx().as_obj();
-                    given.push(CollectedCommand::given(pos, stx, rec.clone()));
-                }
-                before = state.clone();
-                rev_cmds = lean_types::List::cons(c.stx().clone(), rev_cmds);
-                if is_last {
-                    parser_state = c.parser_state().clone();
-                    cmd_state = state.clone();
-                }
-                c = with_cmd_state(c, state);
+        let r = &mut rebase;
+        if a.lsp.is_some() {
+            r.whole_envs = lint.contains_key(&idx);
+            r.said = shift.said_by(&a.old_text, spans[idx]);
+            c = r.command(&c)?;
+            let state = if is_last {
+                final_state.clone()
+            } else {
+                patch(&oc.state_after(idx))?
+            };
+            let state = r.cmd_state(&state)?;
+            // The moved command is found by its syntax, as an elaborated one is, by the version's
+            // keep and by a later edit's decision.
+            let old_pos = spans[idx].0;
+            let pos = (old_pos as i64 + delta).max(0) as u64;
+            if let Some(rec) = lint.remove(&idx) {
+                let from = rec.linters.as_ref().map(|l| l.from.clone());
+                let left = from.and_then(|from| before_linters(&state, &*from));
+                let left = left.ok_or("a later command's linters cannot run again")?;
+                relint.push((cmds.len(), left, rec, pos, before, rev_cmds.clone()));
+            } else if let Some(rec) = a.recs.get(&(old_pos as u64)) {
+                let stx = c.stx().as_obj();
+                given.push(CollectedCommand::given(pos, stx, rec.clone()));
             }
-            moved => {
-                let stx = match moved {
-                    Some(r) => {
-                        if is_last {
-                            parser_state = r.parser_state(&parser_state);
-                            cmd_state = r.scopes(&cmd_state);
-                        }
-                        r.syntax(c.stx())
-                    }
-                    None => c.stx().clone(),
-                };
-                rev_cmds = lean_types::List::cons(stx, rev_cmds);
-                if !shift.is_none() {
-                    c = shift_command(c, shift.said_by(&a.old_text, spans[idx])).ok_or(LOST)?;
-                }
-                if is_last {
-                    c = with_cmd_state(c, final_state.clone());
-                }
+            before = state.clone();
+            rev_cmds = lean_types::List::cons(c.stx().clone(), rev_cmds);
+            if is_last {
+                parser_state = c.parser_state().clone();
+                cmd_state = state.clone();
+            }
+            c = with_cmd_state(c, state);
+        } else {
+            if is_last {
+                parser_state = r.parser_state(&parser_state);
+                cmd_state = r.scopes(&cmd_state);
+            }
+            rev_cmds = lean_types::List::cons(r.syntax(c.stx()), rev_cmds);
+            if !shift.is_none() {
+                c = shift_command(c, shift.said_by(&a.old_text, spans[idx])).ok_or(LOST)?;
+            }
+            if is_last {
+                c = with_cmd_state(c, final_state.clone());
             }
         }
         cmds.push(c);

@@ -15,8 +15,9 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
-use lean_types::init::meta::defs::{ApplyNewGoals, Config as RewriteConfig};
+use lean_types::init::meta::defs::{ApplyNewGoals, Config as RewriteConfig, ConfigApi};
 use lean_types::init::meta_types::{Occurrences, TransparencyMode};
+use lean_types::lean::meta::constructions::sparse_cases_on::SparseCasesOnInfoApi;
 use lean_types::monad::MetaFamily;
 
 type R<T> = MetaResult<T>;

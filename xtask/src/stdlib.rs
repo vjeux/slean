@@ -10,11 +10,23 @@
 use crate::platform::{Platform, is_elsewhere, made_for};
 use crate::training;
 use crate::util::{self, Args};
+pub(crate) use pure_rust_link::NOOP;
+use pure_rust_link::{Linker, noop_initializer_args, pure_rust_link_flags};
 use slean_oracle::process;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
+
+/// What the pure-Rust link needs, for this link and for the one that cargo makes alone.
+#[path = "../../engines/slean-rt-core/build_support/pure_rust_link.rs"]
+pub(crate) mod pure_rust_link;
+
+/// slean-cli's build script, which its test calls.
+#[cfg(test)]
+#[path = "../../engines/slean-cli/build.rs"]
+#[allow(dead_code)] // (its `main`)
+mod cargo_alone;
 
 /// What C is compiled with for macOS (spec 035 FR7): the oldest release slean's binaries run on, the stock toolchain's (its
 /// `lean` says `minos 11.0`) and rustc's default for aarch64-apple-darwin, so C and Rust objects
@@ -1232,6 +1244,9 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path, checked: bool) -> (Com
     if matches!(made_for(), Platform::Linux | Platform::Windows) {
         flags.push("-Cllvm-args=-align-all-functions=6");
     }
+    if made_for().is_x86_64() {
+        flags.push(EMPTIES_REGISTERS);
+    }
     if !flags.is_empty() {
         cmd.env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
     }
@@ -1250,22 +1265,6 @@ fn path_maps_of(rustflags: &str) -> Vec<&str> {
 /// (glibc's and musl's executables, and shared libraries loaded with them).
 fn initial_exec_tls() -> bool {
     made_for().is_linux()
-}
-
-/// spec 004 FR31, spec 035 DEC-9: host linker flags for the pure-Rust link of `slean`
-/// with zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags` call.
-fn pure_rust_link_flags(linker: Linker) -> Vec<String> {
-    let mut tail = Vec::new();
-    match linker {
-        Linker::Gnu => tail.extend(["-ldl".into(), "-lm".into(), "-lpthread".into()]),
-        Linker::Ld64 => tail.extend(["-lm".into(), "-lpthread".into()]),
-        Linker::LldMingw => {}
-    }
-    tail.extend(linker.drop_unused_dylibs().map(String::from));
-    if let Some(flag) = linker.export_dynamic() {
-        tail.push(flag.into());
-    }
-    tail
 }
 
 /// spec 004 FR31, spec 035 DEC-9: writes `out/link-args.txt` for the pure-Rust link of
@@ -1288,53 +1287,15 @@ fn write_pure_rust_link_args(
     if made_for() == Platform::LinuxAarch64 && ld_lld_on_path() {
         lines.push("-fuse-ld=lld".into());
     }
-    lines.extend(pure_rust_link_flags(Linker::of(made_for())));
+    let linker = linker_of(made_for());
+    lines.extend(pure_rust_link_flags(linker));
     // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
     // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
     let syms = crate::abi_gen::noop_initializers()?;
-    lines.extend(noop_initializer_args(Linker::of(made_for()), &syms, out)?);
+    lines.extend(noop_initializer_args(linker, &syms, out)?);
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
     Ok(link_file)
-}
-
-/// The no-op module initializer (slean-rt-core's `init`).
-pub(crate) const NOOP: &str = "slean_noop_module_initializer";
-
-/// The no-op module initializer every initializer of `syms` (the initializers pure Rust needs
-/// none of, spec 002 FR29) resolves to when nothing else defines it: an ELF linker script's
-/// `PROVIDE`, written beside the link arguments in `out`, with an `EXTERN`: in Lean 4.37's library most of them are
-/// called by nothing here, a linker defines no `PROVIDE` that nobody refers to, and `lld` refuses to export a name that
-/// it doesn't define; on Windows lld's `/alternatename`, the
-/// same rule for a COFF link (lld's MinGW driver has no linker scripts); on macOS ld64's `-alias`
-/// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
-/// these initializers (abi-gen lists only those); each with the no-op pulled out of
-/// slean-rt-core's archive, which nothing else references by that name.
-fn noop_initializer_args(
-    linker: Linker,
-    syms: &[String],
-    out: &Path,
-) -> Result<Vec<String>, String> {
-    match linker {
-        Linker::Gnu => {
-            let script: String = syms
-                .iter()
-                .map(|s| format!("EXTERN({s})\nPROVIDE({s} = {NOOP});\n"))
-                .collect();
-            let ld = out.join("noop-initializers.ld");
-            write_if_changed(&ld, &script)?;
-            Ok(vec![format!("-Wl,-u,{NOOP}"), ld.display().to_string()])
-        }
-        Linker::LldMingw => Ok(std::iter::once(format!("-Wl,-u,{NOOP}"))
-            .chain(
-                syms.iter()
-                    .map(|s| format!("-Wl,-Xlink=-alternatename:{s}={NOOP}")),
-            )
-            .collect()),
-        Linker::Ld64 => Ok(std::iter::once(format!("-Wl,-u,_{NOOP}"))
-            .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
-            .collect()),
-    }
 }
 
 /// spec 004 FR31, spec 035 DEC-9: assembles a standalone slean toolchain directory with ZERO stock
@@ -1447,6 +1408,11 @@ fn place_starters(bin: &Path, tools: &[&str], starter: &Path) -> Result<(), Stri
     Ok(())
 }
 
+/// spec 004 FR21: an x86-64 instruction that makes a number a float (`cvtsi2sd` and its like) writes one half of a register, and so waits
+/// for what the register had before. LLVM empties it first where the function itself wrote it less than 64 instructions before. One that
+/// the function hasn't written counts as written 2^21 instructions ago, whatever the caller left in it. This is above that, so each is emptied.
+const EMPTIES_REGISTERS: &str = "-Cllvm-args=-partial-reg-update-clearance=16777216";
+
 /// Profile-guided optimization (spec 004 FR21): `--pgo-generate` builds slean, its tools and
 /// Lean's generated C instrumented (LLVM's `-Cprofile-generate` / `-fprofile-generate`), each
 /// process writing a raw profile (`LLVM_PROFILE_FILE`); `--pgo-use FILE` builds them optimized
@@ -1548,8 +1514,11 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
         flags.push("-Zsanitizer=address".to_string());
     }
     // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
-    if profile.starts_with("release") && !instrumented && static_relocation() {
-        flags.push("-Crelocation-model=static".to_string());
+    if profile.starts_with("release") && !instrumented {
+        if static_relocation() {
+            flags.push("-Crelocation-model=static".to_string());
+        }
+        flags.extend(of_the_processor());
     }
     flags.extend(pgo.rustflags());
     // spec 004: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
@@ -1563,12 +1532,20 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
     flags
 }
 
+/// spec 004 FR21: the flags of each optimized build that go by its processor, trained or not: a trained one is compared with one that isn't
+/// (`op-bench --untrained`), and what differs has to be the training's.
+fn of_the_processor() -> Option<String> {
+    let x86_64 = made_for().is_x86_64();
+    x86_64.then(|| EMPTIES_REGISTERS.to_string())
+}
+
 /// spec 035 FR10: the Rust codegen flags of [`own_shared_command`]: the binary's but for the position-independent code that
 /// a shared library has to be. There x86-64's calls between crates go through the GOT (spec 004 FR22); marked as relaxable,
 /// the linker makes those of the library's own functions direct.
 fn library_rustflags(pgo: &Pgo) -> Vec<String> {
     let relax = static_relocation().then(|| "-Zrelax-elf-relocations=yes".to_string());
-    relax.into_iter().chain(pgo.rustflags()).collect()
+    let flags = relax.into_iter().chain(of_the_processor());
+    flags.chain(pgo.rustflags()).collect()
 }
 
 /// Whether the symbol scan builds the toolchain's libraries under the binaries' own target and
@@ -1745,46 +1722,14 @@ fn gate_file_name(f: &Path) -> PathBuf {
     f.with_file_name(format!("{stem}-gate.txt"))
 }
 
-/// The linker the link-argument files are for (spec 035 FR7, FR11): GNU ld or lld on Linux,
-/// Apple's ld64 on macOS, or LLVM-MinGW's ld.lld on Windows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Linker {
-    Gnu,
-    Ld64,
-    LldMingw,
-}
-
-impl Linker {
-    fn of(platform: Platform) -> Linker {
-        if platform.is_mac() {
-            Linker::Ld64
-        } else if platform.is_windows() {
-            Linker::LldMingw
-        } else {
-            Linker::Gnu
-        }
-    }
-
-    /// Leaves out the shared libraries nothing references. rustc passes `--as-needed` on Linux;
-    /// ld64 keeps every dylib it is given, so slean needed the Homebrew OpenSSL Lean's configure
-    /// had found, which no symbol uses (spec 035 FR4, FR7).
-    fn drop_unused_dylibs(self) -> Option<&'static str> {
-        match self {
-            Linker::Gnu | Linker::LldMingw => None,
-            Linker::Ld64 => Some("-Wl,-dead_strip_dylibs"),
-        }
-    }
-
-    /// Exports the executable's symbols, which slean finds by `dlsym` (spec 002 FR22). On Windows
-    /// (spec 035 FR11), PE32+ caps export ordinals at 65,535 so `slean_win_symtab_lookup` serves
-    /// dynamic lookups instead of `--export-all-symbols`.
-    fn export_dynamic(self) -> Option<&'static str> {
-        match self {
-            Linker::Gnu => Some("-rdynamic"),
-            Linker::Ld64 => Some("-Wl,-export_dynamic"),
-            Linker::LldMingw => None,
-        }
-    }
+/// The linker of a build for `platform`.
+fn linker_of(platform: Platform) -> Linker {
+    let os = match (platform.is_mac(), platform.is_windows()) {
+        (true, _) => "macos",
+        (_, true) => "windows",
+        _ => "linux",
+    };
+    Linker::of(os).expect("a system that slean is built for")
 }
 
 /// spec 035 FR11: the source of `win_symtab.c` for the sorted symbol names `syms`: the table
@@ -2101,6 +2046,7 @@ mod tests {
                 cfg!(target_arch = "x86_64") && !cfg!(target_os = "macos"),
                 "-Cllvm-args=-align-all-functions=6",
             ),
+            (cfg!(target_arch = "x86_64"), super::EMPTIES_REGISTERS),
         ];
         let flags = flags.into_iter().filter(|(here, _)| *here);
         let flags: Vec<&str> = flags.map(|(_, flag)| flag).collect();
@@ -2338,6 +2284,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
+    /// spec 002 FR28, GitHub #64: where cargo links `slean` alone, slean-cli's build script gives it the arguments that `cargo xtask slean` writes down
+    /// for the same system, and none of the initializers that pure Rust needs none of is left out: on macOS they were, and 118 names had no definition.
+    #[test]
+    fn cargo_alone_links_slean_with_the_same_arguments() {
+        use super::{Linker, noop_initializer_args, pure_rust_link_flags};
+        let tmp = std::env::temp_dir().join(format!("slean-cargo-alone-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let root = crate::util::repo_root();
+        let list = root.join(crate::abi_gen::NOOP_INITIALIZERS);
+        let syms = crate::abi_gen::noop_initializers().unwrap();
+        for (os, linker) in [("linux", Linker::Gnu), ("macos", Linker::Ld64)] {
+            let alone = super::cargo_alone::pure_rust_link_args(os, &list, &tmp).unwrap();
+            let of_xtask = [
+                pure_rust_link_flags(linker),
+                noop_initializer_args(linker, &syms, &tmp).unwrap(),
+            ]
+            .concat();
+            assert_eq!(alone, of_xtask, "{os}");
+        }
+        // what the linkers get: each of the list's names, by its spelling for the system
+        let named = std::fs::read_to_string(&list).unwrap();
+        let named: Vec<&str> = named
+            .lines()
+            .filter(|l| l.contains("initialize_"))
+            .collect();
+        assert!(named.len() > 100, "{}", named.len());
+        let alone = super::cargo_alone::pure_rust_link_args("macos", &list, &tmp).unwrap();
+        let script = std::fs::read_to_string(tmp.join("noop-initializers.ld")).unwrap();
+        for name in named {
+            let alias = format!("-Wl,-alias,_slean_noop_module_initializer,_{name}");
+            assert!(alone.contains(&alias), "{name}");
+            let provided = format!("PROVIDE({name} = slean_noop_module_initializer);");
+            assert!(script.lines().any(|l| l == provided), "{name}");
+        }
+        // Windows links its symbol table, which only `xtask slean` makes
+        assert!(super::cargo_alone::pure_rust_link_args("windows", &list, &tmp).is_none());
+        std::fs::remove_dir_all(&tmp).unwrap();
+    }
+
     /// spec 004 FR31, spec 035 DEC-9: `slean` links with host system flags only (zero
     /// stock Lean archives, zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags`).
     #[test]
@@ -2550,12 +2535,14 @@ mod tests {
     /// position-independent.
     #[test]
     fn a_library_built_apart_has_the_binarys_flags_but_for_its_position() {
-        use super::{Pgo, binary_rustflags, library_rustflags};
+        use super::{Pgo, binary_rustflags, library_rustflags, of_the_processor};
         let of_position = |f: &String| f == "-Crelocation-model=static";
         for pgo in [Pgo::Off, Pgo::Use("/p.profdata".into())] {
             let mut binary = binary_rustflags("release", false, &pgo, false);
             assert_eq!(binary.iter().any(of_position), super::static_relocation());
-            binary.retain(|f| pgo.rustflags().contains(f));
+            let of_both = [Vec::from_iter(of_the_processor()), pgo.rustflags()].concat();
+            binary.retain(|f| of_both.contains(f));
+            assert_eq!(binary, of_both);
             let library = library_rustflags(&pgo);
             assert!(!library.iter().any(of_position));
             assert_eq!(
@@ -2571,12 +2558,17 @@ mod tests {
     #[test]
     fn thin_lto_builds_compile_non_pic() {
         use super::{Pgo, binary_rustflags};
-        // (x86-64 Linux; spec 035 FR7: Apple Silicon executables stay position-independent.)
-        let static_reloc: Vec<String> = if super::static_relocation() {
+        // (x86-64 Linux; spec 035 FR7: Apple Silicon executables stay position-independent. And FR21's of the processor beside it)
+        let mut static_reloc: Vec<String> = if super::static_relocation() {
             vec!["-Crelocation-model=static".to_string()]
         } else {
             vec![]
         };
+        static_reloc.extend(super::of_the_processor());
+        assert_eq!(
+            super::of_the_processor().is_some(),
+            cfg!(target_arch = "x86_64")
+        );
         assert_eq!(
             super::static_relocation(),
             cfg!(all(target_os = "linux", target_arch = "x86_64"))
@@ -2623,6 +2615,46 @@ mod tests {
         // (the library that programs load is a build of its own)
         let library = super::library_rustflags(&p);
         assert_eq!(library[library.len() - trained.len()..], trained[..]);
+    }
+
+    /// spec 004 FR21: with [`super::EMPTIES_REGISTERS`] a whole number is made a float in a register that waits for nothing, and without it not
+    /// (or else LLVM does it by itself, and the flag can go).
+    #[test]
+    fn a_number_becomes_a_float_in_an_emptied_register() {
+        if !super::made_for().is_x86_64() {
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("slean-emptied-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("a directory");
+        let source = dir.join("quotient.rs");
+        let text = "#![crate_type = \"lib\"]\n#[unsafe(no_mangle)]\npub fn quotient(m: i64, p: f64) -> f64 {\n    m as f64 / p\n}\n";
+        std::fs::write(&source, text).expect("the source");
+        // (the lines of the function that name a register for floats. Into a file here, not to rustc's output: for that it writes one into the directory
+        // that it runs in, by a name made of the source file's alone, and two at once take it away from each other)
+        let asm = dir.join("quotient.s");
+        let made = |flags: &[&str]| -> Vec<String> {
+            let mut cmd = std::process::Command::new("rustc");
+            cmd.args(["--edition=2024", "-O", "--emit=asm", "-o"])
+                .arg(&asm);
+            let ran = cmd.args(flags).arg(&source).output().expect("rustc");
+            assert!(
+                ran.status.success(),
+                "{}",
+                String::from_utf8_lossy(&ran.stderr)
+            );
+            let text = std::fs::read_to_string(&asm).expect("the function");
+            let lines = text.lines().filter(|l| l.contains("xmm"));
+            lines.map(|l| l.trim().to_string()).collect()
+        };
+        let emptied = |code: &[String]| {
+            let at = code.iter().position(|l| l.starts_with("cvtsi2sd"));
+            let at = at.unwrap_or_else(|| panic!("no number becomes a float: {code:?}"));
+            at > 0 && code[at - 1].starts_with("xorp")
+        };
+        let (with, without) = (made(&[super::EMPTIES_REGISTERS]), made(&[]));
+        assert!(emptied(&with), "{with:?}");
+        assert!(!emptied(&without), "the flag isn't needed: {without:?}");
+        std::fs::remove_dir_all(&dir).expect("removed");
     }
 
     /// spec 004 FR18: the gate build's symbol scan builds the libraries under the binaries' own

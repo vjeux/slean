@@ -23,11 +23,10 @@ use crate::data::data::json::{self, jarr, jnat, jobj, jstr};
 use lean_obj::{Int, LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::system::cancel_token::CancelToken;
-use lean_types::lean::data::json::basic::{Json, JsonApi as _, JsonView};
+use lean_types::lean::data::json::basic::{Json, JsonView};
 use lean_types::lean::data::json_rpc::ErrorCode;
 use lean_types::lean::server::requests::{
-    RequestContext, RequestContextApi as _, RequestError, RequestErrorApi as _,
-    SerializedLspResponse, SerializedLspResponseApi as _,
+    RequestContext, RequestError, SerializedLspResponse, SerializedLspResponseApi as _,
 };
 use lean_types::prelude::*;
 use proof_state::{BranchOptions, BranchOutcome, CaptureError, ProofState};

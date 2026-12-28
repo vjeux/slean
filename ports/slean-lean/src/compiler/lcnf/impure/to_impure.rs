@@ -11,23 +11,20 @@ use crate::compiler::lcnf::impure::to_impure_type::{
 };
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj};
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::List;
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltApi, AltView, Arg, ArgApi, ArgView, Cases, CasesApi, Code, CodeApi, CodeView, CtorInfo,
-    Decl, DeclApi, DeclValue, DeclValueApi, DeclValueView, FunDecl, FunDeclApi, LetDecl,
-    LetDeclApi, LetValue, LetValueApi, LetValueView, LitValue, LitValueView, Param, ParamApi,
-    Purity, SignatureApi,
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeView, CtorInfo, Decl, DeclValue, DeclValueView,
+    FunDecl, LetDecl, LetValue, LetValueView, LitValue, LitValueView, Param, Purity,
 };
-use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi;
 use lean_types::lean::compiler::lcnf::to_impure_type::{
     CtorFieldInfo, CtorFieldInfoView, CtorLayoutApi,
 };
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi, InductiveValApi};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId};
+use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, OptionApi};
 use std::collections::HashMap;
 
 type Res<T> = Result<T, Exception>;

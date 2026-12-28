@@ -6,8 +6,7 @@
 
 use crate::arith::num::{int, int_pow, is_neg, is_zero, nat, of_nat, sign};
 use lean_obj::{Int, Nat, Obj, Value};
-use lean_types::init::data::rat::basic::Rat;
-use lean_types::prelude::*;
+use lean_types::init::data::rat::basic::{Rat, RatApi};
 use std::cmp::Ordering;
 
 /// `{ num, den }`, already reduced.

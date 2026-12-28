@@ -11,7 +11,6 @@ use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
 use crate::sym::expr_match::safe::{app_of, spine_m};
 use lean_obj::LArray;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::monad::MetaM;

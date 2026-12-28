@@ -14,15 +14,14 @@ use crate::tactic_meta::grind_elab::basic::{
 use crate::tactic_meta::grind_elab::runtime::{Res, core_ctx, get, meta, modify, throw_error};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::grind::config::{Config, ConfigApi};
+use lean_types::init::grind::config::Config;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::elab::tactic::grind::basic::{CacheApi, StateApi};
+use lean_types::lean::elab::tactic::grind::basic::CacheApi;
 use lean_types::lean::meta::sym::apply::BackwardRule;
 use lean_types::lean::meta::sym::grind::{IntrosResult, IntrosResultView};
-use lean_types::lean::meta::tactic::grind::types::{ContextApi as GrindContextApi, Goal, GoalApi};
-use lean_types::lean::metavar_context::MetavarDeclApi;
+use lean_types::lean::meta::tactic::grind::types::{ContextApi as GrindContextApi, Goal};
 use lean_types::monad::{GrindM, GrindTacticM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;

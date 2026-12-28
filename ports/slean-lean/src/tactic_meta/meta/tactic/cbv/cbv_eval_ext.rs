@@ -14,9 +14,8 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::ConstantValApi;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::simp::theorems::{Theorem, TheoremApi, Theorems};
+use lean_types::lean::meta::sym::simp::theorems::{Theorem, Theorems};
 use lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{
     CbvEvalEntry, CbvEvalEntryApi, CbvEvalState, CbvEvalStateApi,
 };

@@ -13,7 +13,6 @@ use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
     Info, InfoTree, InfoView, UserWidgetInfo, UserWidgetInfoApi as _,
@@ -23,7 +22,9 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::widget::types::{
     Module, ModuleApi as _, WidgetInstance, WidgetInstanceApi as _,
 };
-use lean_types::lean::widget::user_widget::{PanelWidgetsExtEntry, PanelWidgetsExtEntryView};
+use lean_types::lean::widget::user_widget::{
+    GetWidgetsResponseApi, PanelWidgetInstanceApi, PanelWidgetsExtEntry, PanelWidgetsExtEntryView,
+};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;

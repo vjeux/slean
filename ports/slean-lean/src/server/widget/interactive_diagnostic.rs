@@ -16,18 +16,20 @@ use lean_types::init::prelude::{Name, NameView};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::lsp::basic_aux::{Position as LspPosition, Range};
 use lean_types::lean::data::lsp::diagnostics::{
-    DiagnosticCode, DiagnosticSeverity, DiagnosticTag, DiagnosticWith, LeanDiagnosticTag,
+    DiagnosticCode, DiagnosticCodeApi, DiagnosticSeverity, DiagnosticTag, DiagnosticWith,
+    LeanDiagnosticTag,
 };
 use lean_types::lean::data::position::{FileMap, Position};
+use lean_types::lean::data::pp_context::PPContextApi;
 use lean_types::lean::elab::info_tree::types::{CommandContextInfo, ContextInfo};
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::message::{
     BaseMessage, MessageData, MessageDataContext, MessageDataView, MessageSeverity, NamingContext,
     TraceData,
 };
 use lean_types::lean::widget::interactive_diagnostic::{
-    EmbedFmt, EmbedFmtView, LazyTraceChildren, MsgEmbed, MsgEmbedView, StrictOrLazy,
-    StrictOrLazyView,
+    EmbedFmt, EmbedFmtApi, EmbedFmtView, LazyTraceChildren, LazyTraceChildrenApi, MsgEmbed,
+    MsgEmbedApi, MsgEmbedView, StrictOrLazy, StrictOrLazyApi, StrictOrLazyView,
 };
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::prelude::*;

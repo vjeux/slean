@@ -13,11 +13,11 @@ use crate::elab::quot::arg;
 use crate::elab::quot::args;
 use crate::elab::quot::get_id;
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::linter::init::LinterOptions;
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 

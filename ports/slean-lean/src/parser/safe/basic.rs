@@ -13,7 +13,7 @@ pub use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
-use lean_types::lean::parser::types::*;
+use lean_types::lean::parser::types::{ParserCacheApi, TokenCacheEntryApi, *};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_base::chars::{self, is_id_first};
@@ -1361,9 +1361,7 @@ pub fn number_fn_aux(include_whitespace: bool, c: &ParserContext, s: ParserState
 // ---------------------------------------------------------------------------------------------
 // Identifiers and tokens
 
-use lean_types::init::prelude::{
-    SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, SyntaxView,
-};
+use lean_types::init::prelude::{SourceInfo, SourceInfoView, SubstringRaw, SyntaxView};
 
 /// `Syntax.ident info rawVal val []` (`mkIdent`).
 pub fn mk_ident(info: SourceInfo, raw_val: SubstringRaw, val: Name) -> Syntax {

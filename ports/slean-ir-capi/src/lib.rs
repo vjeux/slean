@@ -19,6 +19,8 @@ use slean_base::sync::{Arc, OnceLock, RwLock};
 // spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
 #[cfg(test)]
 use slean_cadical as _;
+#[cfg(test)]
+use slean_lean_capi as _;
 
 use lean_obj::ffi::{as_raw, into_raw};
 use lean_obj::{LArray, LString, Nat, Obj as LObj, Shared, Value};
@@ -30,8 +32,8 @@ use lean_types::prelude::*;
 use slean_base::names::Part;
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{
-    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Meaning, ReadFrom, SeenModule, World,
-    intern, name_of,
+    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Listed, Meaning, ReadFrom, SeenModule,
+    World, intern, name_of,
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::fileenv::OnDisk;
@@ -219,6 +221,8 @@ struct FoundByImports(RwLock<ByImports<(Shared<LObj>, Arc<Imports>), Found>>);
 struct Imports {
     /// spec 015 FR73: their worlds.
     worlds: Vec<World>,
+    /// spec 023 FR120: what each imports; `None` of one whose data is no file's, or a pack's ([`seen_versions`]).
+    listed: Vec<Option<Arc<[Listed]>>>,
     /// spec 015 FR96: which of them are there only by their code: what a `meta` import runs, of modules whose declarations
     /// the file doesn't have. None in a file outside the module system.
     only_code: Vec<bool>,
@@ -432,11 +436,11 @@ type ReadModule<'a> = (
 /// add to the tables read: no lock is held while another is taken.
 fn seen_versions(
     modules: &[Option<ReadModule<'_>>],
-) -> Vec<(Option<(ReadFrom, ReadFrom)>, Arc<[FnId]>)> {
+) -> Vec<(Option<(ReadFrom, ReadFrom)>, Arc<[Listed]>)> {
     use lean_types::lean::environment::ModuleDataApi as _;
     use lean_types::lean::setup::ImportApi as _;
     // What a module's data lists as its imports, by the data's address.
-    static IMPORTS: OnceLock<RwLock<ByAddr<Arc<[FnId]>>>> = OnceLock::new();
+    static IMPORTS: OnceLock<RwLock<ByAddr<Arc<[Listed]>>>> = OnceLock::new();
     let listed = IMPORTS.get_or_init(Default::default);
     let objects: Vec<&LObj> = modules
         .iter()
@@ -458,7 +462,7 @@ fn seen_versions(
             Some((data?, ir.or_else(none)?))
         })
         .collect();
-    let known: Vec<Option<Arc<[FnId]>>> = {
+    let known: Vec<Option<Arc<[Listed]>>> = {
         let listed = listed.read().unwrap();
         let at = |m: &Option<ReadModule<'_>>| Some(m.as_ref()?.0.as_obj().addr());
         modules
@@ -476,8 +480,11 @@ fn seen_versions(
             let imports = match (known, version.and(m.as_ref())) {
                 (Some(known), _) => known,
                 (None, Some((data, _))) => {
-                    let names = data.imports().iter().map(|m| name_id(m.module().as_obj()));
-                    let imports: Arc<[FnId]> = names.collect();
+                    let imports = data.imports().iter().map(|i| Listed {
+                        module: name_id(i.module().as_obj()),
+                        meta: i.is_meta(),
+                    });
+                    let imports: Arc<[Listed]> = imports.collect();
                     listed_now.push((data.as_obj().addr(), imports.clone()));
                     imports
                 }
@@ -801,18 +808,30 @@ impl Objects for Owned {
 
 /// Held marked multi-threaded (atomic counts), for compiled code, which any thread runs, and for
 /// a session's other threads ([`Env::shared`]): `Send` and `Sync`.
-pub struct SharedObjs {
-    env: Shared<LeanEnvironment>,
-    opts: Shared<Options>,
+///
+/// A session holds the environments that its program made until it ends ([`slean_ir::interp::forget_session`]), those too that the program has
+/// freed since: a [`Kept`](slean_base::regions::Kept), which is forgotten then (spec 003 FR17).
+pub struct SharedObjs(slean_base::regions::Kept<(Shared<LeanEnvironment>, Shared<Options>)>);
+
+impl SharedObjs {
+    fn of(env: &LeanEnvironment, opts: &Options) -> SharedObjs {
+        SharedObjs(slean_base::regions::Kept::of(|| {
+            (Shared::new(env.clone()), Shared::new(opts.clone()))
+        }))
+    }
+
+    fn both(&self) -> &(Shared<LeanEnvironment>, Shared<Options>) {
+        self.0.held().expect("held until it's dropped")
+    }
 }
 
 impl Objects for SharedObjs {
     fn env(&self) -> &LeanEnvironment {
-        self.env.get()
+        self.both().0.get()
     }
 
     fn opts(&self) -> &Options {
-        self.opts.get()
+        self.both().1.get()
     }
 }
 
@@ -1394,10 +1413,7 @@ impl<O: Objects> LeanEnv<O> {
     /// This environment for any thread: its objects marked multi-threaded, as a value given to a
     /// task is ([`SharedObjs`]; spec 015 FR10).
     fn shared_copy(&self) -> LeanEnv<SharedObjs> {
-        LeanEnv::of(SharedObjs {
-            env: Shared::new(self.env().clone()),
-            opts: Shared::new(self.opts().clone()),
-        })
+        LeanEnv::of(SharedObjs::of(self.env(), self.opts()))
     }
 
     fn env(&self) -> &LeanEnvironment {
@@ -1499,6 +1515,10 @@ impl<O: Objects> LeanEnv<O> {
                 }
                 let imports = Arc::new(Imports {
                     worlds: slean_ir::code::worlds(&modules),
+                    listed: modules
+                        .iter()
+                        .map(|m| m.version.map(|_| m.imports.clone()))
+                        .collect(),
                     only_code: self.modules_by_code_alone(),
                     leans: whose.iter().map(|of| *of == Whose::Library).collect(),
                     toolchains: whose.iter().map(|of| *of != Whose::User).collect(),
@@ -1527,13 +1547,18 @@ impl<O: Objects> LeanEnv<O> {
         })
     }
 
-    /// spec 015 FR36: the codes of the imported module at `m`, which this file shares with all that have the same of it ([`codes_of`]).
-    /// `None` where the module's objects aren't persistent, as another object can have their addresses later.
+    /// spec 015 FR36: the codes of the imported module at `m`, which this file shares with all that have the same of it
+    /// ([`codes_of`]). `None` where the module's objects aren't persistent, as another object can have their addresses
+    /// later. In a process that writes down what its runs ask in vain (spec 043 FR34) each file has codes of its own:
+    /// it asks for them itself, or its record would lack that.
     fn codes_in(&self, m: usize) -> Option<&ModuleCodes> {
         use lean_types::lean::environment::EnvironmentHeaderApi as _;
         use slean_lean::compiler_ir::compiler::ir::compiler_m::imported_ir_entries;
         let imports = self.imports();
         let codes = imports.codes[m].get_or_init(|| {
+            if slean_rt::containers::asked::on() {
+                return Some(Arc::default());
+            }
             let header = slean_lean::env::environment::header(self.env());
             let (data, ir) = (header.module_data(), imported_ir_entries(self.env()));
             let (data, ir) = (data.get(m)?, ir.get(m)?);
@@ -1766,9 +1791,11 @@ impl<O: Objects> LeanEnv<O> {
         found
     }
 
-    /// The files of the module `m`, as every reader finds them: beside the one that the import read, or on the search path,
-    /// of a module that it didn't read. `None` where they aren't there any more, or not as they were read.
+    /// The files of the module `m`, as every reader finds them: beside the one that the import read, or on the search
+    /// path, of a module that it didn't read. `None` where they aren't there any more, or not as they were read. (What
+    /// somebody finds in them, the import says nothing of. It's asked where two modules have one name.)
     fn on_disk(&self, m: &Name) -> Option<OnDisk> {
+        slean_rt::containers::asked::everything("the files of a module, for a name that two have");
         use slean_lean::elab::import::FilesRead;
         let read = || FilesRead::of(self.env());
         let read = self.imports().files.get_or_init(read);
@@ -2535,8 +2562,12 @@ pub fn install() {
     // the environment it reads itself: of all that matter once the process records what commands
     // read. Native code tells nothing: what an import left to be built is built before any runs.
     use slean_lean::env::raw_fields;
-    watch_fields(false);
-    raw_fields::set_watch_recording(|| watch_fields(true));
+    watch_fields(raw_fields::For::All);
+    raw_fields::set_watch_recording(|| watch_fields(raw_fields::For::Recording));
+    raw_fields::set_watch_asked(|| watch_fields(raw_fields::For::Asked));
+    if slean_base::env::debug("asked") {
+        raw_fields::watch_asked();
+    }
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
     slean_lean::compiler::lcnf::names_here::ask_the_files_by(|env, opts, m, of| {
         // SAFETY: borrowed objects, which outlive the environment.
@@ -2580,11 +2611,11 @@ pub fn install() {
     slean_lean::grind::goal_fields::register_states();
 }
 
-/// Has slean-ir tell slean-lean's `raw_fields` of the reads of its fields: those that are always told of, or those that are where commands' reads are
-/// recorded. Code compiled before that reads such a field tells nothing: the process then counts as one with foreign code.
-fn watch_fields(recording: bool) {
-    use slean_ir::field_reads::{Watched, header, watch};
-    use slean_lean::env::raw_fields::{before_read, watched};
+/// Has slean-ir tell slean-lean's `raw_fields` of the reads of its fields: those that `whom` is told of. Code compiled
+/// before that reads such a field tells nothing: the process then counts as one with foreign code.
+fn watch_fields(whom: slean_lean::env::raw_fields::For) {
+    use slean_ir::field_reads::{Watched, header, is_told_whole, read_whole, watch};
+    use slean_lean::env::raw_fields::{For, before_read, tells_of_moves, watched};
     let told = |number: u32, o: Obj, value: Obj| {
         let (p, value) = (o as RawLean, value as RawLean);
         // SAFETY: a live object, borrowed for the call, or null (`field_reads`).
@@ -2593,16 +2624,28 @@ fn watch_fields(recording: bool) {
         let value = unsafe { lean_obj::ffi::borrow::<LObj>(&value) };
         before_read(number, o, value);
     };
-    let reads: Vec<_> = watched(recording)
+    let reads: Vec<_> = watched(whom)
         .map(|(number, field, s, known_by)| Watched {
             field,
             header: header(s.constructor, s.objects, s.scalars),
             known_by,
             number,
+            moves: tells_of_moves(number),
+            // (what only commands are told of: a term that they share has its place in the file with it)
+            whole: whom != For::Recording,
         })
         .collect();
     if !watch(&reads, told) {
         slean_base::natives::note_foreign_code();
+    }
+    if whom == For::Asked {
+        // SAFETY: what both ask of an object is what they are promised of it.
+        unsafe {
+            slean_rt::observe::set_whole(slean_rt::observe::Whole {
+                is_told: |o| is_told_whole(o as Obj),
+                read: |o| read_whole(o as Obj),
+            });
+        }
     }
 }
 
@@ -2986,7 +3029,7 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
     let name = |n: &LName| name_of(name_id(n.as_obj())).clone();
     let header = slean_lean::env::environment::header(env.env());
     let plain = header.imports().iter().filter(|i| !i.is_meta());
-    let plain = plain.map(|i| name(i.module()));
+    let plain = plain.map(|i| name_id(i.module().as_obj()));
     let uses = uses.iter();
     let own = late_modules::Own {
         uses: uses
@@ -3001,18 +3044,23 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
 }
 
 impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
-    fn of(&self, m: &Name, look: bool) -> Option<Vec<(Name, bool)>> {
-        let is_here = look || self.place(intern(m)).is_some();
-        let (_, imports) = is_here.then(|| self.imports_of(m))??;
-        Some(
-            imports
-                .into_iter()
-                .map(|(m, [_, _, meta])| (m, meta))
-                .collect(),
-        )
+    fn of(&self, m: FnId, look: bool, each: &mut dyn FnMut(Listed)) -> bool {
+        let place = self.place(m);
+        let listed = place.and_then(|at| self.imports().listed[at as usize].as_ref());
+        if let Some(listed) = listed {
+            listed.iter().copied().for_each(each);
+            return true;
+        }
+        let is_here = look || place.is_some();
+        let its = is_here.then(|| self.imports_of(name_of(m))).flatten();
+        for (m, [_, _, meta]) in its.iter().flat_map(|(_, imports)| imports) {
+            let (module, meta) = (intern(m), *meta);
+            each(Listed { module, meta });
+        }
+        its.is_some()
     }
-    fn module_of(&self, f: &Name) -> Option<Name> {
-        self.imported_module(f).map(|m| name_of(m.name).clone())
+    fn module_of(&self, f: &Name) -> Option<FnId> {
+        self.imported_module(f).map(|m| m.name)
     }
     fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
         self.decoded(f)
@@ -3092,7 +3140,7 @@ pub fn entry_points() -> [*const (); 12] {
 #[cfg(test)]
 mod seen_versions_tests {
     use super::*;
-    use lean_types::lean::environment::ModuleData;
+    use lean_types::lean::environment::{ModuleData, ModuleDataApi};
     use slean_base::sync::{Mutex, mpsc};
     use slean_pack::held::{Found, Now, module_in};
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -3267,6 +3315,44 @@ mod names_from_files_tests {
             assert!(!name_obj_eq(&name(part.clone()), &small));
             assert!(!name_obj_eq(&name(part), &long));
         }
+    }
+}
+
+#[cfg(test)]
+mod held_environments_tests {
+    use super::*;
+
+    /// spec 003 FR17: a session releases an environment that it holds, as a cache does, and forgets one that it has held since before a region
+    /// was freed: its objects' counts may lie in that region, in the bytes of another file by now. (Red first: it read and wrote them, and
+    /// 8 of 100 builds of files that import, free and write over a file ended by a signal.)
+    #[test]
+    fn a_held_environment_is_forgotten_once_a_region_was_freed() {
+        // (any objects do: nothing asks these for what they are)
+        let object = || LObj::new_ctor(0, [LObj::boxed(0)], 0).finish();
+        let (env, opts) = (object(), object());
+        let held = || {
+            let (env, opts) = (env.clone(), opts.clone());
+            SharedObjs::of(&LeanEnvironment::from_obj(env), &Options::from_obj(opts))
+        };
+        let count = || (env.rc(), opts.rc());
+        let before = {
+            drop(held());
+            count()
+        };
+        drop(held());
+        assert_eq!(count(), before, "released");
+        let old = held();
+        slean_base::regions::count_freed();
+        let of_old = count();
+        assert_ne!(of_old, before);
+        drop(old);
+        assert_eq!(
+            count(),
+            of_old,
+            "forgotten: nothing was written to the counts"
+        );
+        drop(held());
+        assert_eq!(count(), of_old, "one that is held since is released");
     }
 }
 

@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
-use lean_obj::LString;
+use lean_obj::{LArray, LString, Nat, Value};
 
 /// `mkSpecTheoremName env instName privateSpecs suffix`.
 pub fn mk_spec_theorem_name(
@@ -51,9 +51,9 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::meta::method_specs::{
-    MethodSpecTheorem, MethodSpecsAttrData, MethodSpecsInfo,
+    MethodSpecTheorem, MethodSpecTheoremApi, MethodSpecsAttrData, MethodSpecsAttrDataApi,
+    MethodSpecsInfo, MethodSpecsInfoApi,
 };
 use lean_types::monad::MetaFamily;
 

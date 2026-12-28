@@ -4,16 +4,14 @@
 //! signature of its compiled code.
 
 use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
+use lean_types::List;
 use lean_types::init::prelude::{
-    ApplicativeApi, BindApi, BitVec, Context as MacroContext, ContextApi,
-    Exception as MacroException, ExceptionApi, Inhabited, InhabitedApi, MacroScopesView,
-    MacroScopesViewApi, Methods, MethodsApi, Monad, MonadApi, MonadRef, MonadRefApi, Name, NameApi,
-    NameView, PosRaw, PosRawApi, PureApi, Result as EStateResult, ResultApi, SourceInfo,
-    SourceInfoApi, SourceInfoView, State as MacroState, SubstringRaw, SubstringRawApi, Syntax,
-    SyntaxApi, SyntaxView, TSyntax, TSyntaxApi,
+    BitVec, Context as MacroContext, ContextApi, Exception as MacroException, ExceptionApi,
+    Inhabited, MacroScopesView, Methods, MethodsApi, Monad, MonadRef, MonadRefApi, Name, NameView,
+    PosRaw, Result as EStateResult, SourceInfo, SourceInfoView, State as MacroState, SubstringRaw,
+    Syntax, SyntaxView, TSyntax,
 };
 use lean_types::prelude::*;
-use lean_types::{List, ListApi};
 
 type LOption<T> = lean_types::Option<T>;
 

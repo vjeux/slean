@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LArray, Obj, Value};
+use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi;
 
 lean_obj::import! {
     fn get_module_idx_for(env: &Obj, decl: &Obj) -> Obj = "l_Lean_Environment_getModuleIdxFor_x3f";

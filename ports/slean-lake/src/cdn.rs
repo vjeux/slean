@@ -529,21 +529,9 @@ fn notice_fetch(
     }
 }
 
-/// Turns fetching off for this process (`lake --no-cdn`).
+/// Turns fetching off for this process (`lake --no-cdn`, among Lake's options: `cli::main`'s `lake_long_option`).
 pub fn disable() {
     DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
-}
-
-/// Removes `--no-cdn` from `lake`'s arguments (Lean's Lake does not know it), turning fetching
-/// off when it was there; whether it was.
-pub fn take_no_cdn(args: &mut Vec<String>) -> bool {
-    let before = args.len();
-    args.retain(|a| a != "--no-cdn");
-    let found = args.len() != before;
-    if found {
-        disable();
-    }
-    found
 }
 
 fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> bool {

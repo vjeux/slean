@@ -6,6 +6,7 @@
 //! Terms are built shared (`Sym.Internal`'s `mkConstS`, `mkAppS`, …). Safe code over lean-types
 //! handles (`Sym.Simp`'s `SimpM`); entries from export!.
 
+use crate::data::vocab::expr::app_fn;
 use crate::grind::handles::Res;
 use crate::meta::expr_match::safe::{app_of, spine};
 use crate::sym::alpha_share_builder::{
@@ -14,7 +15,6 @@ use crate::sym::alpha_share_builder::{
 use crate::sym::sym_m::{get_bool_false_expr, get_bool_true_expr, get_false_expr, get_true_expr};
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -138,14 +138,6 @@ fn mk_or_s(d: &mut SimpM<'_>, p: Expr, q: Expr) -> Res<Expr> {
 fn mk_exists_s(d: &mut SimpM<'_>, u: Level, alpha: Expr, p: Expr) -> Res<Expr> {
     let n = const_s(d, EXISTS.get(), List::from_vec(vec![u]))?;
     app_s(d, n, &[alpha, p])
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 fn num_args(e: &Expr) -> usize {

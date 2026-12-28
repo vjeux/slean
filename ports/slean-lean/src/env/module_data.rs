@@ -13,19 +13,19 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Option as LOption;
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::Prod;
+use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
+use lean_types::lean::const_map::ConstMapApi;
 use lean_types::lean::const_trie::ImportedConsts;
-use lean_types::lean::declaration::{ConstantInfo, ConstantValApi};
+use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::{
-    AsyncMode, AsyncModeView, EnvExtensionApi, EnvironmentHeaderApi, KernelEnvironment,
-    KernelEnvironmentApi, LeanEnvironment, ModuleData, ModuleDataApi, OLeanEntries,
-    OLeanEntriesApi, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
+    AsyncMode, AsyncModeView, ExceptionApi, KernelEnvironment, LeanEnvironment, ModuleData,
+    OLeanEntries, OLeanLevel, PersistentEnvExtension,
 };
 use lean_types::prelude::*;
-use lean_types::{Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
@@ -149,6 +149,11 @@ fn compute_ext_entries_with(
     let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(order.len());
     for p_ext in order.into_iter().filter_map(|i| p_exts.get(i)) {
         let e = p_ext.to_env_extension();
+        if crate::env::environment::is_a_program_s(p_ext) {
+            slean_rt::containers::asked::everything(
+                "a table of Lean's, whose function is a program's",
+            );
+        }
         if let Some(axioms) = axioms
             && lean_types::names::is(p_ext.name(), EXPORTED_AXIOMS)
         {
@@ -738,7 +743,7 @@ pub(crate) fn read_module_data_parts_own(
     let mut dep_regions: LArray<CompactedRegion> = LArray::new();
     let mut result = LArray::new();
     for fname in fnames.iter() {
-        let part = region::read(fname, &dep_regions)?;
+        let part = slean_rt::observe::own(|| region::read(fname, &dep_regions))?;
         dep_regions = dep_regions.push(part.snd().clone());
         result = result.push(part);
     }
@@ -799,10 +804,9 @@ pub(crate) mod region {
 
 use lean_obj::Nat;
 use lean_types::lean::environment::{
-    EffectiveImport, EffectiveImportApi, ImportState, ImportStateApi, ImportedModule,
-    ImportedModuleApi,
+    EffectiveImport, ImportState, ImportStateApi, ImportedModule, ImportedModuleApi,
 };
-use lean_types::lean::setup::{Import, ImportApi};
+use lean_types::lean::setup::Import;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use slean_rt::containers::HashMapExt;
 
@@ -1238,7 +1242,9 @@ fn read_parts_of_mod(
 /// spec 017 FR27: a module's part files, all that it has, and what the import's walk goes by of the first `reads`, which the
 /// import reads: the module system's parts when the main file says it is in it.
 fn read_parts(m_file: &FilePath, reads: usize) -> Result<(Parts, Said), IoError> {
-    let main = region::read(m_file, &LArray::new())?;
+    // (what an import reads is known: the module's files)
+    let read = |f: &FilePath, of: &LArray<_>| slean_rt::observe::own(|| region::read(f, of));
+    let main = read(m_file, &LArray::new())?;
     let mut said = vec![said_by(m_file, &main)?];
     let is_module = said[0]
         .as_ref()
@@ -1247,10 +1253,10 @@ fn read_parts(m_file: &FilePath, reads: usize) -> Result<(Parts, Said), IoError>
         return Ok((LArray::from_vec(vec![main]), said));
     }
     let s_file = adjust_file_name(m_file.clone(), OLeanLevel::Server);
-    let server = region::read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
+    let server = read(&s_file, &LArray::from_vec(vec![main.snd().clone()]))?;
     let p_file = adjust_file_name(m_file.clone(), OLeanLevel::Private);
     let deps = vec![main.snd().clone(), server.snd().clone()];
-    let private = region::read(&p_file, &LArray::from_vec(deps))?;
+    let private = read(&p_file, &LArray::from_vec(deps))?;
     let read = [(&s_file, &server), (&p_file, &private)].into_iter();
     for (file, part) in read.take(reads.saturating_sub(1)) {
         said.push(said_by(file, part)?);
@@ -2168,7 +2174,7 @@ pub(crate) fn import_modules_core_own(
 
 // ----- subsumesInfo -----
 
-use lean_types::lean::declaration::{AxiomValApi, ConstantInfoView, TheoremValApi};
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{Expr, ExprView};
 
 fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
@@ -3542,6 +3548,11 @@ fn finalize_loop(
                 )
             })
         };
+        if crate::env::environment::is_a_program_s(&descr) {
+            slean_rt::containers::asked::everything(
+                "a table of Lean's, whose function is a program's",
+            );
+        }
         tables.note(&descr);
         let continued = from.and_then(|f| continued_state(f, &descr, ext_idx, &s, &ctx));
         let slot = match continued {

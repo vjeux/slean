@@ -15,8 +15,8 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::basic::{
-    Cache, CacheApi as _, ConfigWithKeyApi as _, ContextApi as _, Diagnostics, DiagnosticsApi as _,
-    InfoCacheKey, InfoCacheKeyApi as _, PostponedEntry, State, StateApi as _,
+    Cache, CacheApi as _, Config, ConfigWithKey, Diagnostics, DiagnosticsApi as _, InfoCacheKey,
+    InfoCacheKeyApi as _, PostponedEntry, SavedState, SavedStateApi as _, State, StateApi as _,
 };
 use lean_types::prelude::*;
 use slean_meta_arena::Counted;
@@ -165,8 +165,6 @@ pub fn mk_info_cache_key(
 
 // ---------------------------------------------------------------------------------------------
 // Saved states
-
-use lean_types::lean::meta::basic::SavedState;
 
 /// `saveState`: `{ core := ← Core.saveState, meta := ← get }`.
 #[lean_obj::lean_export("Lean.Meta.saveState", boxed, red_arg(x1 borrowed, x3 borrowed, void), red_arg_boxed)]
@@ -320,7 +318,6 @@ pub fn unfold_cache_find(
 // Configuration keys
 
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::meta::basic::{Config, ConfigWithKey};
 
 /// `Config.toKey c`: the configuration's flags packed into a `UInt64`.
 #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey", boxed)]

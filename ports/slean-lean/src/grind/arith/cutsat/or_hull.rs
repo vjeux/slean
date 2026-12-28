@@ -18,6 +18,7 @@ use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, LArray, Nat};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
 use lean_types::lean::expr::Expr;
+use lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAltApi;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
     LeCnstrProof, OrHullAlt, OrHullKind,
 };

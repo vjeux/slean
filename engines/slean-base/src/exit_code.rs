@@ -16,6 +16,20 @@ pub fn of(status: &std::process::ExitStatus) -> i32 {
     status.code().unwrap_or(1)
 }
 
+/// Runs `cmd` in this process's place: on Unix this process becomes it, so that what its parent sends and waits for is
+/// `cmd`'s and nothing of this one stays in memory; on Windows, which has no such call, `cmd`'s exit code once it has
+/// ended. The error is why it didn't start.
+pub fn in_place(mut cmd: std::process::Command) -> std::io::Result<i32> {
+    #[cfg(unix)]
+    {
+        Err(std::os::unix::process::CommandExt::exec(&mut cmd))
+    }
+    #[cfg(not(unix))]
+    {
+        cmd.status().map(|s| of(&s))
+    }
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;

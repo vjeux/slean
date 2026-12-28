@@ -177,15 +177,19 @@ pub fn complete(
 
 /// spec 035 FR51: whether a toolchain for `platform` has the library in parts, too, for programs that run without it.
 pub fn has_parts(platform: Platform) -> bool {
-    platform == Platform::Linux
+    platform.is_linux()
 }
 
-/// The file `name` that this machine's C compiler links with, if it has one.
+/// The file `name` that the C compiler of [`made_for`] links with, if it has one.
 fn of_cc(name: &str) -> Result<Option<PathBuf>, String> {
-    let asked = Command::new("cc")
+    let cc = match is_elsewhere() {
+        true => crate::kit::compiler()?,
+        false => "cc".into(),
+    };
+    let asked = Command::new(&cc)
         .arg(format!("-print-file-name={name}"))
         .output();
-    let said = asked.map_err(|e| format!("cc: {e}"))?;
+    let said = asked.map_err(|e| format!("{}: {e}", cc.display()))?;
     let file = PathBuf::from(String::from_utf8_lossy(&said.stdout).trim());
     Ok(file.is_absolute().then_some(file))
 }
@@ -240,11 +244,15 @@ fn in_parts(
     let given: Vec<String> = given.into_iter().collect();
     // What every host has that links programs: the C library's, by the compiler's own answer, and an unwinder.
     let mut outside = Vec::new();
+    let loader = match made_for() {
+        Platform::LinuxAarch64 => "ld-linux-aarch64.so.1",
+        _ => "ld-linux-x86-64.so.2",
+    };
     for name in [
         "libc.so.6",
         "libm.so.6",
         "libc_nonshared.a",
-        "ld-linux-x86-64.so.2",
+        loader,
         "libgcc_s.so.1",
     ] {
         outside.push(of_cc(name)?.ok_or_else(|| format!("cc finds no {name}"))?);

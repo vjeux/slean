@@ -18,7 +18,6 @@ use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::local_context::LocalDeclView;
-use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::monad::VCGenM;
 use lean_types::prelude::*;
 

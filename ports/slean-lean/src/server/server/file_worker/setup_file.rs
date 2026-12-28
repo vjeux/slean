@@ -11,9 +11,11 @@ use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io::{Child, SpawnArgs, Stdio, StdioConfig};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::lsp::extra::DependencyBuildMode;
-use lean_types::lean::server::file_worker::setup_file::{FileSetupResult, LakeSetupFileOutput};
+use lean_types::lean::server::file_worker::setup_file::{
+    FileSetupResult, FileSetupResultApi, LakeSetupFileOutput, LakeSetupFileOutputApi,
+};
 use lean_types::lean::server::utils::DocumentMeta;
-use lean_types::lean::setup::ModuleHeader;
+use lean_types::lean::setup::{ModuleHeader, ModuleSetupApi};
 use lean_types::prelude::*;
 
 /// `Lean.Server.FileWorker.runLakeSetupFile m lakePath filePath header handleStderr` (IO): runs

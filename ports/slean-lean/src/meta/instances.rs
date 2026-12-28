@@ -13,6 +13,8 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
+use lean_types::lean::core_m::InstanceChangeApi;
+use lean_types::lean::environment::WriteLogApi;
 use lean_types::lean::expr::BinderInfo;
 use slean_rt::containers::name::fvar_cmp;
 
@@ -488,7 +490,9 @@ pub fn register_instance(
 // ---------------------------------------------------------------------------------------------
 // The instance table's accessors
 
-use lean_types::lean::meta::instances::{InstanceEntry as Entry, Instances};
+use lean_types::lean::meta::instances::{
+    InstanceEntry as Entry, InstanceEntryApi, Instances, InstancesApi,
+};
 
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
@@ -695,7 +699,7 @@ pub fn instance_module_summary_of_entries(
 /// module order, with their summaries) added to the empty instance set `d`, as
 /// `addImportedInstanceEntry` would: the discrimination tree from the summaries' roots, the
 /// instance names' imported map from their owned and foreign entries.
-pub fn instance_module_summary_add_imported(
+pub fn instances_of_summaries(
     d: Instances,
     mods: &[Option<lean_types::lean::meta::instances::InstanceModuleSummary>],
     env: &lean_types::lean::environment::LeanEnvironment,
@@ -902,7 +906,7 @@ pub mod exports {
             ctx.ctor().expect("an ImportM context").field(0).clone(),
         );
         let mods: Vec<_> = mods.iter().map(|p| p.fst().get().cloned()).collect();
-        Ok(super::instance_module_summary_add_imported(d, &mods, &env))
+        Ok(super::instances_of_summaries(d, &mods, &env))
     }
 
     #[lean_obj::lean_export("Lean.Meta.getGlobalInstancesIndex", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]

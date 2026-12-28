@@ -45,7 +45,9 @@ pub const USAGE: &str =
       file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
       `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list, and
-      `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command.
+      `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command by turns (with --from-nothing a whole
+      build): each round a run of each toolchain, from a new copy of it, the order turned by one, and what each takes by the first one's
+      time. The toolchains have to be built alike (`xtask alike`).
       `cargo xtask corpus --help` lists the options.
 ";
 
@@ -64,7 +66,7 @@ struct CorpusArgs {
     command: String,
     /// The report `report` prints (or `closure`'s directories, `bench`'s tree).
     files: Vec<PathBuf>,
-    /// `bench`: the toolchains to time the command with (each `bin/` first on PATH).
+    /// `bench`: the toolchains to time the command with (each `bin/` first on PATH), the one to compare with first.
     #[arg(long)]
     toolchain: Vec<PathBuf>,
     /// Explain differing `.olean` files declaration by declaration (the oracle's `diff-builds`:
@@ -99,6 +101,9 @@ struct CorpusArgs {
     /// user-space instructions and cycles (FR19), which a loaded shared machine does not skew.
     #[arg(long)]
     instructions: bool,
+    /// `bench`: each run is a build from nothing: TREE's `.lake/build` goes before it (what's built of its packages stays).
+    #[arg(long)]
+    from_nothing: bool,
     /// `bench`: the command to time, after `--` (its program is the toolchain's).
     #[arg(last = true)]
     command_args: Vec<String>,
@@ -169,7 +174,8 @@ struct CorpusArgs {
     /// Pin every build to these CPUs (a taskset list such as 0-11).
     #[arg(long)]
     cpus: Option<String>,
-    /// Builds per side, interleaved; the fastest run without major faults counts (spec 004).
+    /// Builds per side, by turns; the fastest run without major faults counts (spec 004). `bench`: rounds, as many as
+    /// there are toolchains or a multiple; six at least say whether a difference is one.
     #[arg(long, default_value_t = 1)]
     rounds: usize,
     /// Packages fetched and prepared at once.
@@ -392,6 +398,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 &env,
                 &a.command_args,
                 a.instructions,
+                a.from_nothing,
             )
         }
         "closure" => closure::run(&a.files, &a.module, a.prefix.as_deref(), a.min, a.max),
@@ -504,6 +511,12 @@ fn unix_now() -> u64 {
 
 fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     process::install_signal_handlers();
+    if let Some(cpus) = a.cpus.as_deref().filter(|c| !crate::checks::stays_on(c)) {
+        return Err(format!(
+            "--cpus {cpus}: a process that `taskset` starts so has other processors here, and the report would say these. (In some containers `taskset` does \
+             nothing, and ends well.)"
+        ));
+    }
     let (manifest_path, m) = selection(a)?;
     let cache = match &a.cache {
         Some(c) => c.clone(),
@@ -922,14 +935,10 @@ fn run_package(
     for round in 0..rounds {
         let r = setup(&reference.dir, "reference", round, vec![]);
         let s = slean.map(|d| setup(d, "slean", round, slean_env.to_vec()));
-        // Interleaved, alternating which side goes first (spec 004 FR38).
-        if round % 2 == 0 {
-            sides.push(r);
-            sides.extend(s);
-        } else {
-            sides.extend(s);
-            sides.push(r);
-        }
+        // By turns (spec 004 FR38, FR46).
+        let of = [Some(r), s];
+        let order = slean_oracle::turns::order(of.len(), round);
+        sides.extend(order.into_iter().filter_map(|side| of[side].clone()));
     }
     // FR23: the A/B experiment's builds, alternating with plain ones after the first round.
     if let Some(d) = slean {
@@ -1285,7 +1294,7 @@ pub fn judge(
     } else {
         compare::compare(&sides.0, &sides.1, 8)
     };
-    // FR123: what the package's programs and tests do.
+    // FR123, FR135: what the package's programs and tests do.
     let (differ, untested) = programs::compare(&r0.programs, &s0.programs);
     let verdict = match verdict.agrees() && !untested.is_empty() {
         true => Verdict::NotAllTested,

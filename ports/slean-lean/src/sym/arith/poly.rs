@@ -11,7 +11,7 @@
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
 use lean_types::init::grind::ring::comm_solver::{Mon, MonView, Poly, PolyView, Power};
-use lean_types::lean::meta::sym::arith::poly::SPolResult;
+use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
 use lean_types::prelude::*;
 pub use slean_init::tactics::init::grind::ring::comm_solver::{
     mon_to_expr, poly_length, poly_to_expr, power_to_expr,

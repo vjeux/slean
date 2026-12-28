@@ -15,14 +15,15 @@ use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::elab::info_tree::types::TacticInfo;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::sub_expr::SubExpr;
-use lean_types::lean::widget::diff::{ExprDiff, ExprDiffTag};
-use lean_types::lean::widget::interactive_code::{DiffTag, SubexprInfo};
+use lean_types::lean::widget::diff::{ExprDiff, ExprDiffApi, ExprDiffTag};
+use lean_types::lean::widget::interactive_code::{DiffTag, SubexprInfo, SubexprInfoApi};
 use lean_types::lean::widget::interactive_goal::{
-    InteractiveGoal, InteractiveGoals, InteractiveHypothesisBundle,
+    InteractiveGoal, InteractiveGoalApi, InteractiveGoalCoreApi, InteractiveGoals,
+    InteractiveGoalsApi, InteractiveHypothesisBundle, InteractiveHypothesisBundleApi,
 };
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::monad::MetaM;

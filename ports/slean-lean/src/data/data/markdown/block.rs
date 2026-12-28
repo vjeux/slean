@@ -6,11 +6,18 @@
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
+use lean_types::init::prelude::OfNatApi;
 use lean_types::init::prelude::{Inhabited, OfNat};
+use lean_types::lean::data::markdown::block::ColumnsApi;
+use lean_types::lean::data::markdown::block::RawApi;
+use lean_types::lean::data::markdown::block::VerbatimLineApi;
 use lean_types::lean::data::markdown::block::{
     Block, BlockView, BulletKind, Columns, FenceChar, ListKind, ListKindView, OrderedDelim, Raw,
     VerbatimLine,
 };
+use lean_types::lean::data::markdown::inline::LinkTitleApi;
+use lean_types::lean::data::markdown::inline::RefDefApi;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, Option as LOption, OptionApi};
 use slean_init::core_data::init::data::string::defs::push_n;

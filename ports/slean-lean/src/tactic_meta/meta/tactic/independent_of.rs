@@ -6,7 +6,6 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util;
 use lean_types::List;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::lean::expr::MVarId;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;

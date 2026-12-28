@@ -8,9 +8,8 @@ use crate::nbe_bridge::Enc;
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::ConstantInfo as LInfo;
-use lean_types::lean_export::parse::ExportedEnv;
+use lean_types::lean_export::parse::{ExportedEnv, ExportedEnvApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
-use lean_types::prelude::*;
 use slean_base::hash::table::FxHashMap;
 use slean_kernel::walk::Walk;
 use slean_olean::ndjson::{Export, ExportFile, ReadOptions};
@@ -121,9 +120,16 @@ pub fn read(file: &ExportFile) -> Result<ExportedEnv, String> {
 
 #[cfg(test)]
 mod tests {
+    use lean_types::ListApi;
+
+    use lean_types::init::prelude::NameApi;
+    use lean_types::lean::data::kv_map::KVMapApi;
+
     use super::*;
     use lean_obj::LString;
-    use lean_types::lean::declaration::ConstantInfoView;
+    use lean_types::lean::declaration::{
+        AxiomValApi, ConstantInfoView, ConstantValApi, TheoremValApi,
+    };
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::level::LevelView;
 

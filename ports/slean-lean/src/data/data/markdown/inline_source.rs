@@ -12,9 +12,12 @@ use super::lines::{
 use lean_obj::{LArray, Nat};
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::prelude::Inhabited;
 use lean_types::lean::data::markdown::inline_source::InlineSource;
+use lean_types::lean::data::markdown::inline_source::InlineSourceApi;
 use lean_types::lean::data::markdown::lines::Lines;
+use lean_types::lean::data::markdown::lines::LinesApi;
 use lean_types::prelude::*;
 use slean_init::core_data::init::data::char::basic::char_is_whitespace;
 
@@ -66,7 +69,7 @@ fn line_index_in(lines: &[Subslice], p: usize, mut lo: usize, mut hi: usize) -> 
     red_arg(x1 borrowed, x2 borrowed, x3, x4),
     red_arg_boxed
 )]
-fn inline_source_line_index_go(
+pub fn inline_source_line_index_go(
     _s: &Slice,
     src: &InlineSource,
     p: &SlicePos,
@@ -115,7 +118,7 @@ pub fn inline_source_lines_between(
     "_private.Lean.Data.Markdown.InlineSource.0.Lean.Markdown.InlineSource.linesBetween.clip",
     boxed
 )]
-fn inline_source_lines_between_clip(
+pub fn inline_source_lines_between_clip(
     s: &Slice,
     p1: SlicePos,
     p2: SlicePos,
@@ -143,7 +146,7 @@ fn inline_source_lines_between_clip(
     "_private.Lean.Data.Markdown.InlineSource.0.Lean.Markdown.InlineSource.linesBetween.textEnd",
     boxed
 )]
-fn inline_source_lines_between_text_end(s: &Slice, line: &Subslice) -> SlicePos {
+pub fn inline_source_lines_between_text_end(s: &Slice, line: &Subslice) -> SlicePos {
     let p = inline_source_lines_between_back(s, line, line.end_exclusive(), '\n');
     inline_source_lines_between_back(s, line, &p, '\r')
 }
@@ -154,7 +157,12 @@ fn inline_source_lines_between_text_end(s: &Slice, line: &Subslice) -> SlicePos 
     "_private.Lean.Data.Markdown.InlineSource.0.Lean.Markdown.InlineSource.linesBetween.back",
     boxed
 )]
-fn inline_source_lines_between_back(s: &Slice, line: &Subslice, p: &SlicePos, c: char) -> SlicePos {
+pub fn inline_source_lines_between_back(
+    s: &Slice,
+    line: &Subslice,
+    p: &SlicePos,
+    c: char,
+) -> SlicePos {
     let b = slice_bytes(s);
     match prev_offset(b, pos_offset(p)) {
         // `line.startInclusive ≤ q && q.get? == some c`
@@ -173,7 +181,7 @@ fn inline_source_lines_between_back(s: &Slice, line: &Subslice, p: &SlicePos, c:
     "_private.Lean.Data.Markdown.InlineSource.0.Lean.Markdown.InlineSource.skipSpaces",
     boxed
 )]
-fn inline_source_skip_spaces(s: &Slice, input: &Subslice, p: SlicePos) -> SlicePos {
+pub fn inline_source_skip_spaces(s: &Slice, input: &Subslice, p: SlicePos) -> SlicePos {
     let b = slice_bytes(s);
     let end = pos_offset(input.end_exclusive());
     let start = pos_offset(&p);

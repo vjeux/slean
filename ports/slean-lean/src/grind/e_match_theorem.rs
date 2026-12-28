@@ -6,6 +6,7 @@
 //! `isOpaqueForIndexing`.
 //!
 //! Safe code over lean-types handles; entries from export!.
+use crate::meta_match::util::is_app_of_arity;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -53,16 +54,6 @@ pub fn is_offset_pattern_q(pat: &Expr) -> LOption<Prod<Expr, Nat>> {
         },
         _ => LOption::none(),
     }
-}
-
-fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
-    let mut f = e;
-    let mut k = 0;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-        k += 1;
-    }
-    k == arity && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `isEqBwdPattern e`.

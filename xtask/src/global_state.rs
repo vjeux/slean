@@ -506,7 +506,7 @@ fn module_macros(src: &Path, f: &Path) -> Vec<(String, Site)> {
 /// A `macro_rules!` definition, parsed: its rules, the crate defining it, and the strongest kind
 /// of global its transcribers write, if any.
 struct Def {
-    mac: crate::mbe::Macro,
+    mac: lean_abi::mbe::Macro,
     krate: PathBuf,
     writes: Option<Kind>,
 }
@@ -594,7 +594,7 @@ impl Workspace {
 }
 
 fn parse_def(ws: &Workspace, body: TokenStream, krate: &Path) -> Option<Rc<Def>> {
-    let mac = crate::mbe::parse_macro_rules(body.clone()).ok()?;
+    let mac = lean_abi::mbe::parse_macro_rules(body.clone()).ok()?;
     Some(Rc::new(Def {
         mac,
         krate: krate.to_path_buf(),
@@ -1143,7 +1143,7 @@ impl<'a> Scanner<'a> {
         };
         if let Some(def) = def {
             let expanded = (self.depth < MAX_DEPTH)
-                .then(|| crate::mbe::expand(&def.mac, &m.tokens))
+                .then(|| lean_abi::mbe::expand(&def.mac, &m.tokens))
                 .flatten();
             let lines = (self.line(span), m.delimiter.span().join().end().line);
             let read = expanded.is_some_and(|ts| {

@@ -5,11 +5,11 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
+use slean_rt::containers::asked;
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -22,6 +22,7 @@ pub fn get_max_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
 /// `Lean.getInitHeartbeats` (CoreM).
 #[lean_obj::lean_export("Lean.getInitHeartbeats", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_init_heartbeats(m: &mut CoreM<'_>) -> CoreResult<Nat> {
+    asked::counted();
     Ok(m.ctx().to_cold().init_heartbeats().clone())
 }
 

@@ -11,7 +11,7 @@ use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
-use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi, ApplyNewGoals};
+use lean_types::init::meta::defs::{ApplyConfig, ApplyNewGoals};
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::lean::expr::{Expr, MVarId};

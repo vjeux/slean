@@ -8,10 +8,13 @@ use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
+use lean_types::lean::decl_keyed_map::DeclKeyedMapApi;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::basic::ConfigWithKey;
 use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
+use lean_types::lean::meta::tactic::simp::simp_theorems::SimpLemmaNamesApi;
+use lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummaryApi;
 use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
 
 use lean_types::lean::meta::discr_tree::types::DiscrTree;
@@ -22,8 +25,7 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{
-    Origin, OriginView, SimpEntry, SimpEntryView, SimpLemmaNames, SimpTheorem, SimpTheoremApi,
-    SimpTheorems,
+    Origin, OriginView, SimpEntry, SimpEntryView, SimpLemmaNames, SimpTheorem, SimpTheorems,
 };
 
 type R<T> = MetaResult<T>;
@@ -1102,7 +1104,7 @@ pub fn simp_module_summary_of_entries(
 
 /// `SimpModuleSummary.addImported d mods`: the global entries of all imported modules, given in
 /// module order with their summaries, added to the empty simp set `d` as `addSimpEntry` would.
-pub fn simp_module_summary_add_imported(
+pub fn simp_theorems_of_summaries(
     d: SimpTheorems,
     mods: &[(
         Option<SimpModuleSummary>,
@@ -2015,7 +2017,7 @@ pub mod exports {
             .iter()
             .map(|p| (p.fst().get().cloned(), p.snd().clone()))
             .collect();
-        Ok(super::simp_module_summary_add_imported(d, &mods, &env))
+        Ok(super::simp_theorems_of_summaries(d, &mods, &env))
     }
 
     /// `mkSimpExt name`: `registerSimpleScopedEnvExtensionWithSummaries` of the descriptor with

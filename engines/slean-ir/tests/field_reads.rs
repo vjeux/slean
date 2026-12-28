@@ -75,6 +75,9 @@ const LET_GO: u32 = 103;
 /// The same that reads field 0 before it asks whether something else holds the object, as Lean's compiler has it.
 const READ_BEFORE: u32 = 104;
 
+/// The number of [`decls`]' function that gives a copy of its object of 5 fields, with field 0 in the place of field 1.
+const COPIED: u32 = 105;
+
 fn read(x: u32, i: u32) -> Instr {
     Instr::Vdecl(x, IrType::TObject, Expr::Proj(i, 1))
 }
@@ -175,8 +178,24 @@ fn decls() -> Arc<Decls> {
             taken_apart(vec![r(2, 0)], (read_before, 2), (vec![inc(2), dec(1)], 2)),
         ),
     ];
+    let five = CtorInfo {
+        name: Name::from_dotted("Test.Five.mk"),
+        cidx: 0,
+        size: 5,
+        usize: 0,
+        ssize: 0,
+    };
+    let fields = [2, 2, 3, 4, 5].map(Arg::Var).to_vec();
+    let new = Instr::Vdecl(6, IrType::Object, Expr::Ctor(five, fields));
+    let taken = [(2, 0), (3, 2), (4, 3), (5, 4)].into_iter();
+    let taken = taken.flat_map(|(x, i)| [r(x, i), inc(x)]);
+    let copied = FnBody {
+        instrs: taken.chain([inc(2), new]).collect(),
+        term: Terminal::Ret(Arg::Var(6)),
+    };
     Arc::new(Decls(
         bodies
+            .chain([(COPIED, copied)])
             .chain(matched)
             .chain(apart)
             .map(|(i, body)| {
@@ -291,6 +310,8 @@ fn reads_of_a_watched_field_are_told() {
         header,
         known_by: &[],
         number: field,
+        moves: true,
+        whole: false,
     };
     // Compiled before anyone watched, and run after.
     let before = compile(5);
@@ -347,8 +368,36 @@ fn reads_of_a_watched_field_are_told() {
         }
     }
 
+    // One that isn't told of what only moves: a copy of the structure with another field 1 in it is made untold, and
+    // who reads field 2 out of the object, or of its copy, is told.
+    let five = object(0, 5, 0);
+    let moved = Watched {
+        number: MOVES,
+        moves: false,
+        ..by_header(2, header(0, 5, 0))
+    };
+    assert!(watch(&[moved], tell), "no code reads field 2");
+    let compiled = [2, COPIED].map(|i| (i, compile(i)));
+    let runs: [&dyn Fn(u32, Obj) -> Obj; 2] = [
+        &|i, o| {
+            let (_, f) = compiled.iter().find(|(j, _)| *j == i).expect("compiled");
+            f(o)
+        },
+        runs[1],
+    ];
+    for run in runs {
+        assert_eq!(abi::lean_unbox(run(2, five)), 102);
+        assert_eq!(told_with(abi::lean_box(102)), [(five as usize, MOVES)]);
+        let copy = run(COPIED, five);
+        assert_eq!(told_with(abi::lean_box(0)), [], "a copy");
+        assert_eq!(abi::lean_unbox(run(2, copy)), 102);
+        let its = told_with(abi::lean_box(102));
+        assert_eq!(its, [(copy as usize, MOVES)], "its field");
+    }
+
     told_by_what_it_holds(&env);
     nobody_looks_into_what_lost_a_part(&env);
+    told_where_a_function_has_all_of_it();
 
     // Watched again: nothing new.
     assert!(watch(&[by_header(0, h8), by_header(3, h7)], tell));
@@ -357,6 +406,12 @@ fn reads_of_a_watched_field_are_told() {
     assert!(!watch(&[by_header(0, h7)], tell));
     assert!(!watch(&[by_header(5, h8)], tell));
 }
+
+/// The number under which a field is watched whose watcher isn't told of what only moves.
+const MOVES: u32 = 24;
+
+/// The first of the numbers under which fields are watched for functions that go through objects whatever they are.
+const WHOLE: u32 = 30;
 
 /// The numbers under which a file's map is watched, by its text and by its array; a pair of two constructors' objects, the second of which may be `box(0)`,
 /// by its first; and three such fields, whose code is too large to ask in place.
@@ -390,6 +445,8 @@ fn pairs() -> [Watched; 4] {
         header: header(0, objs, 0),
         known_by,
         number,
+        moves: true,
+        whole: false,
     };
     [
         known(0, 2, &MAP, MAPS_TEXT),
@@ -476,6 +533,48 @@ fn told_by_what_it_holds(env: &Arc<Decls>) {
             };
             assert_eq!(told_with(some), expected, "{second:?}, {how}");
         }
+    }
+}
+
+/// spec 043 FR34: a function that goes through an object whatever it is has all of its fields. Whoever watches a field for that is told of
+/// it, in each object that holds what the structure is known by, and nobody else is.
+fn told_where_a_function_has_all_of_it() {
+    use slean_ir::field_reads::{is_told_whole, read_whole};
+    let at = |field, known_by, number, whole| Watched {
+        field,
+        header: header(2, 11, 0),
+        known_by,
+        number,
+        moves: true,
+        whole,
+    };
+    static TEXT_FIRST: [Held; 1] = [holds(0, abi::LeanString, abi::LeanString, false)];
+    static MANY_FIRST: [Held; 1] = [holds(0, abi::LeanArray, abi::LeanArray, false)];
+    let watched = [
+        at(9, &TEXT_FIRST, WHOLE, true),
+        at(10, &TEXT_FIRST, WHOLE + 1, true),
+        at(10, &MANY_FIRST, WHOLE + 2, true),
+        at(9, &[], WHOLE + 3, false),
+    ];
+    assert!(watch(&watched, tell), "no code reads fields 9 and 10");
+    let eleven = |first| of(2, &[first; 11], 0);
+    let (text, array, number) = (text(), array(), abi::lean_box(7));
+    let other = object(0, 11, 0);
+    for (first, expected) in [
+        (text, vec![WHOLE, WHOLE + 1]),
+        (array, vec![WHOLE + 2]),
+        (number, vec![]),
+    ] {
+        let o = eleven(first);
+        // SAFETY: live objects, whose fields hold what's live.
+        unsafe {
+            assert_eq!(is_told_whole(o), !expected.is_empty());
+            read_whole(o);
+            assert!(!is_told_whole(other));
+            read_whole(other);
+        }
+        let expected: Vec<_> = expected.into_iter().map(|n| (o as usize, n)).collect();
+        assert_eq!(told_with(first), expected);
     }
 }
 

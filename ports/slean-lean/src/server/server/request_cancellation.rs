@@ -9,10 +9,12 @@ use crate::server::server::server_task::{PRIO_DEFAULT, task_map};
 use crate::server::support;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::init::system::promise::Promise;
-use lean_types::lean::server::request_cancellation::RequestCancellationToken;
+use lean_types::lean::server::request_cancellation::{
+    RequestCancellationToken, RequestCancellationTokenApi,
+};
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};

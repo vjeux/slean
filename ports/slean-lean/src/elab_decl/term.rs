@@ -10,11 +10,11 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::local_context::{LocalContext, LocalDecl};
-use lean_types::lean::meta::basic::{Context as MetaContext, ContextApi as _, StateApi as _};
-use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi};
+use lean_types::lean::meta::basic::{Context as MetaContext, ContextApi as _};
+use lean_types::lean::metavar_context::LocalInstance;
 use lean_types::monad::{MetaFamily, MetaM, TermM};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, Prod, ProdApi};
+use lean_types::{Option as LOption, Prod};
 
 /// `withReader (fun ctx => ...)` at the Meta layer of a `TermElabM` computation: `f` with the Meta
 /// context `ctx`.

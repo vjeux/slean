@@ -9,8 +9,8 @@
 use crate::data::monad::Dict;
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Monad, MonadExcept};
-use lean_types::lean::util::monad_backtrack::MonadBacktrack;
+use lean_types::init::prelude::{Monad, MonadExcept, MonadExceptApi};
+use lean_types::lean::util::monad_backtrack::{MonadBacktrack, MonadBacktrackApi};
 use lean_types::prelude::*;
 
 /// A `MonadExcept ε m` instance's operations (`throw`, `tryCatch`, each over the erased type).

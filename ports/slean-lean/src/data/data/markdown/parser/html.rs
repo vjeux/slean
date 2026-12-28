@@ -9,7 +9,10 @@ use crate::data::data::markdown::lines::{char_at, pos_at, pos_offset, slice_byte
 use lean_obj::{LString, Nat};
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::lean::data::markdown::inline_cursor::InlineCursor;
+use lean_types::lean::data::markdown::inline_cursor::InlineCursorApi;
+use lean_types::lean::data::markdown::parser::html::HtmlScanMemoApi;
 use lean_types::lean::data::markdown::parser::html::{HtmlBlockKind, HtmlCloser, HtmlScanMemo};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Prod};
@@ -22,7 +25,7 @@ type LOption<T> = lean_types::Option<T>;
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isTagNameChar",
     boxed
 )]
-fn tag_name_char(c: char) -> bool {
+pub fn tag_name_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '-'
 }
 
@@ -31,7 +34,7 @@ fn tag_name_char(c: char) -> bool {
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isAttributeNameStart",
     boxed
 )]
-fn attribute_name_start(c: char) -> bool {
+pub fn attribute_name_start(c: char) -> bool {
     c.is_ascii_alphabetic() || c == '_' || c == ':'
 }
 
@@ -41,7 +44,7 @@ fn attribute_name_start(c: char) -> bool {
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isAttributeNameChar",
     boxed
 )]
-fn attribute_name_char(c: char) -> bool {
+pub fn attribute_name_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | ':' | '-')
 }
 
@@ -50,7 +53,7 @@ fn attribute_name_char(c: char) -> bool {
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.isUnquotedValueChar",
     boxed
 )]
-fn unquoted_value_char(c: char) -> bool {
+pub fn unquoted_value_char(c: char) -> bool {
     !(char_is_whitespace(c) || matches!(c, '"' | '\'' | '=' | '<' | '>' | '`'))
 }
 
@@ -393,7 +396,7 @@ fn html_m_result(
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.skipTagWhitespace",
     boxed
 )]
-fn skip_tag_whitespace_export(s: &Slice, cur: InlineCursor) -> InlineCursor {
+pub fn skip_tag_whitespace_export(s: &Slice, cur: InlineCursor) -> InlineCursor {
     let src = Src::new(s, cur.source());
     let after = skip_tag_whitespace(&src, Cur::of(&cur));
     src.lean_cursor(after, cur.line())
@@ -411,7 +414,7 @@ fn list_chars(pat: &List<Boxed<u32>>) -> Vec<char> {
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.startsWithChars",
     boxed
 )]
-fn starts_with_chars_export(
+pub fn starts_with_chars_export(
     s: &Slice,
     cur: InlineCursor,
     pat: &List<Boxed<u32>>,
@@ -426,7 +429,7 @@ fn starts_with_chars_export(
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.advancePast",
     boxed
 )]
-fn advance_past_export(
+pub fn advance_past_export(
     s: &Slice,
     cur: InlineCursor,
     pat: &List<Boxed<u32>>,
@@ -442,7 +445,7 @@ fn advance_past_export(
     boxed,
     repr(x0 = u8)
 )]
-fn html_closer_chars(closer: HtmlCloser) -> List<Boxed<u32>> {
+pub fn html_closer_chars(closer: HtmlCloser) -> List<Boxed<u32>> {
     List::from_vec(
         closer_chars(closer)
             .iter()
@@ -459,7 +462,7 @@ fn html_closer_chars(closer: HtmlCloser) -> List<Boxed<u32>> {
     red_arg_boxed,
     repr(x2 = u8)
 )]
-fn html_scan_memo_failed_from_q(
+pub fn html_scan_memo_failed_from_q(
     _s: &Slice,
     memo: &HtmlScanMemo,
     closer: HtmlCloser,
@@ -480,7 +483,7 @@ fn html_scan_memo_failed_from_q(
     red_arg_boxed,
     repr(x2 = u8)
 )]
-fn html_scan_memo_record_failure(
+pub fn html_scan_memo_record_failure(
     _s: &Slice,
     memo: HtmlScanMemo,
     closer: HtmlCloser,
@@ -516,7 +519,7 @@ pub fn html_m_of_option(
     boxed,
     repr(x2 = u8)
 )]
-fn advance_past_closer_export(
+pub fn advance_past_closer_export(
     s: &Slice,
     cur: InlineCursor,
     closer: HtmlCloser,
@@ -533,7 +536,7 @@ fn advance_past_closer_export(
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.parseAttributeValue?",
     boxed
 )]
-fn parse_attribute_value_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCursor> {
+pub fn parse_attribute_value_q(s: &Slice, cur: InlineCursor) -> LOption<InlineCursor> {
     let src = Src::new(s, cur.source());
     let after = parse_attribute_value(&src, Cur::of(&cur));
     lean_cursor_q(&src, after, &cur)
@@ -586,7 +589,7 @@ pub fn parse_markup_declaration_q(
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.matchAscii?",
     boxed
 )]
-fn match_ascii_q(
+pub fn match_ascii_q(
     s: &Slice,
     input: &Subslice,
     p: SlicePos,
@@ -616,7 +619,7 @@ pub fn starts_with_ascii(s: &Slice, text: Subslice, needle: &LString, ignore_cas
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.equalsAscii",
     boxed
 )]
-fn equals_ascii(s: &Slice, text: Subslice, needle: &LString, ignore_case: bool) -> bool {
+pub fn equals_ascii(s: &Slice, text: Subslice, needle: &LString, ignore_case: bool) -> bool {
     equals_ascii_in(slice_bytes(s), &text, needle.as_str(), ignore_case)
 }
 
@@ -625,7 +628,7 @@ fn equals_ascii(s: &Slice, text: Subslice, needle: &LString, ignore_case: bool) 
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.containsAscii",
     boxed
 )]
-fn contains_ascii(s: &Slice, text: &Subslice, needle: &LString, ignore_case: bool) -> bool {
+pub fn contains_ascii(s: &Slice, text: &Subslice, needle: &LString, ignore_case: bool) -> bool {
     contains_ascii_in(slice_bytes(s), text, needle.as_str(), ignore_case)
 }
 
@@ -644,7 +647,7 @@ pub fn is_raw_text_tag_name(s: &Slice, name: Subslice) -> bool {
     "_private.Lean.Data.Markdown.Parser.Html.0.Lean.Markdown.blockTagNames",
     module = "Lean.Data.Markdown.Parser.Html"
 )]
-fn block_tag_names() -> List<LString> {
+pub fn block_tag_names() -> List<LString> {
     List::from_vec(BLOCK_TAG_NAMES.iter().map(|n| LString::new(n)).collect())
 }
 

@@ -23,8 +23,11 @@ use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeDecl, CodeView, Decl, DeclValue, DeclValueView, FunDecl,
     LetDecl, LetValue, LetValueView, Param, Purity, Signature,
 };
-use lean_types::lean::compiler::lcnf::simp::config::Config;
-use lean_types::lean::compiler::lcnf::spec_info::{SpecEntry, SpecParamInfo, SpecParamInfoView};
+use lean_types::lean::compiler::lcnf::l_ctx::LCtxApi;
+use lean_types::lean::compiler::lcnf::simp::config::{Config, ConfigApi};
+use lean_types::lean::compiler::lcnf::spec_info::{
+    SpecEntry, SpecEntryApi, SpecParamInfo, SpecParamInfoApi, SpecParamInfoView,
+};
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{ExprView, FVarId};
@@ -1496,6 +1499,7 @@ pub mod spec_cache_ext_startup {
     use super::*;
     use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
     use lean_types::lean::data::s_map::SMap;
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi;
     use slean_rt::containers::smap::SMapExt as _;
 
     type Cache = SMap<lean_types::lean::expr::Expr, Name>;

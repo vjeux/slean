@@ -8,12 +8,9 @@
 use super::basic as b;
 use super::types::*;
 use lean_obj::{LString, Nat};
-use lean_types::init::prelude::{
-    Name, PosRaw, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax,
-    SyntaxApi,
-};
+use lean_types::init::prelude::{Name, PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax};
 use lean_types::lean::data::trie::Trie;
-use lean_types::lean::message::{BaseMessage, BaseMessageApi, MessageLog, MessageSeverity};
+use lean_types::lean::message::{BaseMessage, MessageLog, MessageSeverity};
 use lean_types::lean::parser::module::ModuleParserState;
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;

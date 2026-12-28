@@ -13,6 +13,7 @@ use super::linear_m::{
 use super::var::ineq_cnstr_denote_expr;
 use super::var::poly_to_int_module_expr as to_int_module_expr;
 use crate::grind::handles::{Res, config, trace};
+use crate::meta_match::util::get_app_args as app_args;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
@@ -25,7 +26,8 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context as NatContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    IneqCnstr, IneqCnstrProof, RingIneqCnstr, RingIneqCnstrProof, Struct, UnsatProof,
+    IneqCnstr, IneqCnstrProof, RingIneqCnstr, RingIneqCnstrApi, RingIneqCnstrProof,
+    RingIneqCnstrProofApi, Struct, UnsatProof, UnsatProofApi,
 };
 use lean_types::monad::{GoalM, LinearM, OfNatModuleM, RingM};
 use lean_types::prelude::*;
@@ -104,7 +106,7 @@ pub fn ineq_cnstr_assert(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<()> {
 }
 
 /// `withRingM (reify? e (skipVar := false))`.
-fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
+pub(crate) fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
     let s = get_struct(m)?;
     let Some(ring_id) = s.ring_id_q().get().cloned() else {
         return crate::grind::arith::linear::linear_m::entry_throw_not_comm_ring(m).map(|_| None);
@@ -276,17 +278,6 @@ pub fn propagate_nat_module_ineq(
             ),
         )
     })
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
 }
 
 /// `propagateIneq e eqTrue`: a decided `α`-inequality asserted in `α`'s structure (ordered

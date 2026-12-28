@@ -5,8 +5,7 @@
 use crate::compiler::lcnf::basic::FKey;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, CasesApi as _, Code, CodeView, CtorInfoApi as _, FunDecl,
-    FunDeclApi as _, LetDeclApi as _, Param, ParamApi as _,
+    Alt, AltView, Arg, ArgView, Code, CodeView, FunDecl, Param,
 };
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
 use lean_types::lean::level::Level;

@@ -9,8 +9,10 @@
 
 use super::*;
 use lean_types::Boxed;
-use lean_types::lean::data::persistent_hash_map::{Node, NodeView, PersistentHashMap};
-use lean_types::lean::meta::basic::{DefEqCacheKey, State};
+use lean_types::lean::data::persistent_hash_map::{
+    Node, NodeApi, NodeView, PersistentHashMap, PersistentHashMapApi,
+};
+use lean_types::lean::meta::basic::{DefEqCacheKey, DefEqCacheKeyApi, State};
 use slean_meta_arena::DefEqAnswers;
 use std::collections::VecDeque;
 use std::rc::Rc;

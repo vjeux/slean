@@ -1,6 +1,7 @@
 //! Ports of `Lean.Meta.Tactic.BVDecide.Prover.Cegar`, Lean v4.37.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Prover/Cegar/` and `Prover/Cegar.lean`.
 
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVecApi;
 pub mod basic;
 pub mod bit_vec;
 pub mod epr;
@@ -13,25 +14,22 @@ pub mod subsolver;
 // `bv_decide`.
 
 use lean_obj::{LArray, LString};
-use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::bv_decide::counterexample::{
     CounterExample as BvCounterExample, CounterExampleApi as _,
 };
-use lean_types::lean::meta::tactic::bv_decide::prover::basic::{
-    ReflectionResult, ReflectionResultApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::prover::basic::ReflectionResult;
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
-    CegarCert, Context, ContextApi, CounterExample, State, StateApi,
+    CegarCert, Context, CounterExample, State,
 };
 use lean_types::lean::meta::tactic::bv_decide::prover::cegar::lemmas::ProcessHypResult;
-use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
+use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec;
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{CegarM, LemmaM};
 use lean_types::prelude::*;
-use lean_types::{Boxed, Prod, ProdApi};
+use lean_types::{Boxed, Prod};
 
 type Res<T> = Result<T, Exception>;
 

@@ -3,9 +3,10 @@
 //! equation.
 
 use crate::meta::basic::MetaM;
+use crate::meta::basic_misc::or_else;
 use crate::meta_match::util::*;
 use lean_types::lean::expr::{Expr, MVarId};
-use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
+use lean_types::lean::meta::tactic::simp::types::Result as SimpResult;
 use lean_types::prelude::*;
 
 use crate::core::rt::message::{indent_d, indent_expr, of_list};
@@ -146,23 +147,6 @@ pub fn rw_if_with(m: &mut MetaM<'_>, hc: &Expr, e: &Expr) -> R<SimpResult> {
         }
     }
     Ok(result(e.clone(), None))
-}
-
-/// `x <|> y` in `MetaM` (`Meta.orElse`).
-fn or_else<T>(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> R<T>,
-    y: impl FnOnce(&mut MetaM<'_>) -> R<T>,
-) -> R<T> {
-    let s = m.save_state()?;
-    let r = lean_obj::except::try_catch(m, |m| x(m).map(Ok), |_, ex| Ok(Err(ex)))?;
-    match r {
-        Ok(v) => Ok(v),
-        Err(_) => {
-            m.restore(&s)?;
-            y(m)
-        }
-    }
 }
 
 fn goals_msg(hs: &[MVarId]) -> lean_types::lean::message::MessageData {

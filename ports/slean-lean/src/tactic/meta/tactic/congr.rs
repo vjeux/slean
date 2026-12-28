@@ -17,10 +17,9 @@ use crate::tactic::meta::tactic::util::{check_not_assigned, get_type_prime, thro
 use crate::tactic::names;
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
-use lean_types::init::meta::defs::ApplyConfigApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::congr_theorems::{CongrTheorem, CongrTheoremApi};
+use lean_types::lean::meta::congr_theorems::CongrTheorem;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_base::number::Cut;

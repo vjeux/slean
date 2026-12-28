@@ -19,7 +19,7 @@ use crate::server::support;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
-use lean_types::init::prelude::{BEq, Except, ExceptApi, ExceptView, Hashable, PosRaw};
+use lean_types::init::prelude::{BEq, Except, ExceptView, Hashable, PosRaw};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::FromJson;
@@ -30,8 +30,10 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::server::file_worker::utils::EditableDocument;
 use lean_types::lean::server::requests::{
-    RequestContext, RequestError, RequestHandler, RequestHandlerCompleteness,
-    RequestHandlerCompletenessView, SerializedLspResponse, StatefulRequestHandler,
+    LspResponseApi, RequestContext, RequestError, RequestHandler, RequestHandlerApi,
+    RequestHandlerCompleteness, RequestHandlerCompletenessApi, RequestHandlerCompletenessView,
+    SerializedLspResponse, SerializedLspResponseApi, ServerRequestResponseApi,
+    StatefulRequestHandler, StatefulRequestHandlerApi,
 };
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;

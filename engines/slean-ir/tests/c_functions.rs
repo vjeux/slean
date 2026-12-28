@@ -18,6 +18,7 @@ use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
 use slean_ir::jit::{JitEnv, compile_extern_boxed, has_c_function};
 use slean_ir::name::Name;
+use slean_ir::on_values::OnValues;
 use slean_ir::types::{Callable, Decl, IrType, Param};
 
 /// What a function is given.
@@ -566,8 +567,41 @@ struct Did {
     held: Vec<(String, i32)>,
 }
 
-/// Calls the boxed version at `p` of `d`, which is `f`, on `values`. With `alone`, what it owns is held by nobody else.
-fn call(f: CFn, p: usize, d: &Decl, values: &[Value], alone: bool) -> Did {
+/// How a declaration is called.
+#[derive(Clone, Copy)]
+enum By<'a> {
+    /// Its boxed version, at this address.
+    Boxed(usize),
+    /// The function on slot values that the interpreter calls, with what a boxed version does around it.
+    Values(&'a OnValues),
+}
+
+/// Calls the function `on`, of the declaration `d`, on the objects `args` as `d`'s boxed version does: with each number out of its box, what
+/// `d` only borrows and the boxes let go of, and the result in a box if it's a number.
+unsafe fn call_on_values(on: &OnValues, d: &Decl, args: &[Obj]) -> Obj {
+    let params = d.params();
+    // SAFETY: the caller gives objects of the parameters' types, of which `d` gets those it owns.
+    unsafe {
+        let r = on.call(|i| match params[i].ty {
+            IrType::UInt64 | IrType::USize => abi::lean_unbox_uint64(args[i]),
+            IrType::UInt8 | IrType::UInt16 | IrType::UInt32 => abi::lean_unbox(args[i]) as u64,
+            _ => args[i] as u64,
+        });
+        for (o, p) in args.iter().zip(params) {
+            if p.borrow || p.ty.is_scalar() {
+                abi::lean_dec(*o);
+            }
+        }
+        match d.result_type() {
+            IrType::UInt64 | IrType::USize => abi::lean_box_uint64(r),
+            IrType::UInt8 | IrType::UInt16 | IrType::UInt32 => lean_box(r as usize),
+            _ => r as Obj,
+        }
+    }
+}
+
+/// Calls `d`, which is `f`, on `values`. With `alone`, what it owns is held by nobody else.
+fn call(f: CFn, by: By<'_>, d: &Decl, values: &[Value], alone: bool) -> Did {
     let (params, result) = (d.params(), d.result_type());
     let mut given = Vec::new();
     let mut values = values.iter();
@@ -601,10 +635,15 @@ fn call(f: CFn, p: usize, d: &Decl, values: &[Value], alone: bool) -> Did {
             .collect()
     };
     let before = whole(&given);
-    // SAFETY: the function's boxed version, which takes this many objects, and gives one.
+    // SAFETY: the function's boxed version, which takes this many objects, and gives one; or the function that it calls.
     let r: Obj = unsafe {
         use std::mem::transmute;
+        let p = match by {
+            By::Boxed(p) => p,
+            By::Values(_) => 0,
+        };
         match args[..] {
+            _ if let By::Values(on) = by => call_on_values(on, d, &args),
             [a] => transmute::<usize, extern "C" fn(Obj) -> Obj>(p)(a),
             [a, b] => transmute::<usize, extern "C" fn(Obj, Obj) -> Obj>(p)(a, b),
             [a, b, c] => transmute::<usize, extern "C" fn(Obj, Obj, Obj) -> Obj>(p)(a, b, c),
@@ -685,7 +724,8 @@ fn differs(f: CFn, params: &[Param], did: &Did, alone: bool) -> Option<String> {
 
 /// spec 015 FR100, FR122: every declaration of Lean's library that names a C function of the table, or is one of it, called through the
 /// boxed version that stock Lean compiled of it, and through the one that slean compiles of the same IR: they give the same,
-/// and count the same; and what stock's does is what the table says. spec 048 FR18: what the table says to be held once is.
+/// and count the same; and what stock's does is what the table says. spec 015 FR121: so does the function on values that the interpreter
+/// calls, where it has one. spec 048 FR18: what the table says to be held once is.
 #[test]
 fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
@@ -725,6 +765,7 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     );
     let mut wrong = Vec::new();
     let mut calls = 0;
+    let mut on_values = BTreeSet::new();
     // The functions that gave something held more than once.
     let mut gave = BTreeSet::new();
     for (n, f, d) in named.values() {
@@ -735,19 +776,27 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
         let code = env.code(intern(n)).expect("its code");
         let of_slean = compile_extern_boxed(env.clone(), &code);
         assert_eq!(of_slean.is_some(), has_c_function(&f.symbol()), "{n}");
+        if code.on_values.is_some() {
+            on_values.insert(n.to_string());
+        }
         for values in arguments(*f) {
             for alone in [false, true] {
                 calls += 1;
-                let run = |p| call(*f, p, d, &values, alone);
-                let stocks = run(of_stock);
+                let run = |by: By<'_>| call(*f, by, d, &values, alone);
+                let stocks = run(By::Boxed(of_stock));
                 let says = differs(*f, d.params(), &stocks, alone);
                 let says = says.map(|w| format!("the table: {w}"));
                 if !stocks.once {
                     gave.insert(f.symbol());
                 }
-                let sleans = of_slean.map(run).filter(|did| *did != stocks);
-                let does = sleans.map(|did| format!("{did:?}, and stock Lean's C {stocks:?}"));
-                for why in [says, does].into_iter().flatten() {
+                let does = |who: &str, by: Option<By<'_>>| {
+                    let did = by.map(&run).filter(|did| *did != stocks)?;
+                    Some(format!("{who}: {did:?}, and stock Lean's C {stocks:?}"))
+                };
+                let compiled = does("compiled code", of_slean.map(By::Boxed));
+                // (spec 015 FR121)
+                let interpreted = does("the interpreter", code.on_values.as_ref().map(By::Values));
+                for why in [says, compiled, interpreted].into_iter().flatten() {
                     wrong.push(format!(
                         "{n} ({}) {values:?}, alone: {alone}: {why}",
                         f.symbol()
@@ -761,6 +810,18 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     wrong.dedup_by_key(|w| w.split(' ').next().map(str::to_string));
     assert!(wrong.is_empty(), "{count} of {calls} calls: {wrong:#?}");
     assert!(calls > 50_000, "{calls} calls");
+    // spec 015 FR121: what the interpreter of stock Lean 4.37.0 calls on values (`g_prims` in `src/library/ir_interpreter.cpp`), slean's does.
+    let both = "add sub mul div mod land lor xor shiftLeft shiftRight decEq decLt decLe";
+    for (of, functions) in [
+        ("USize", format!("{both} ofNat toNat toUInt64")),
+        ("UInt64", format!("{both} toUSize")),
+        ("Array", "uget ugetBorrowed uset usize".to_string()),
+    ] {
+        for f in functions.split(' ') {
+            let f = format!("{of}.{f}");
+            assert!(on_values.contains(&f), "{f} is called by its boxed version");
+        }
+    }
     // Where the table doesn't say that what a function gives is always held once, it isn't. (stock Lean's `push` always copies
     // what it doesn't change, slean's not: `what_the_table_says_to_be_held_once_is_by_sleans_runtime`, slean-ir-capi)
     for (_, f, _) in named.values() {

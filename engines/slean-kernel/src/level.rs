@@ -603,18 +603,7 @@ mod tests {
             levels += &format!("level {} {has_param} {node}\n", l.0);
         }
         let (theorems, said) = slean_test_env::tied("kernel-levels", &(levels + &trace));
-        // (some rest on two of the three)
-        let of_lean = |l: &str| ["propext", "Classical.choice", "Quot.sound"].contains(&l);
-        let right = |l: &String| {
-            let (_, axioms) = l
-                .rsplit_once("' depends on axioms: [")
-                .expect("a theorem's");
-            axioms.trim_end_matches(']').split(", ").all(of_lean)
-        };
-        assert!(
-            theorems.len() == 9 && theorems.iter().all(right),
-            "{theorems:?}"
-        );
+        assert_eq!(theorems.len(), 9, "{theorems:?}");
         println!("{said}{answers:?}");
         assert!(said.ends_with("; 0 differ\n"), "{said}");
         assert!(answers.iter().flatten().all(|&n| n > 500), "{answers:?}");

@@ -11,7 +11,7 @@ use crate::m;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::types::{
     Goal, SplitInfo, SplitInfoView, SplitSource, SplitState,
 };

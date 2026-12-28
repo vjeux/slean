@@ -7,7 +7,7 @@ use lean_types::Boxed;
 use lean_types::init::prelude::Except;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::elab::auto_bound::AutoBoundImplicitContext;
+use lean_types::lean::elab::auto_bound::{AutoBoundImplicitContext, AutoBoundImplicitContextApi};
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;

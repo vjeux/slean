@@ -174,6 +174,12 @@ impl OneBox {
             let from = String::from_utf8_lossy(&from.stdout).trim().to_string();
             let to = root.join("lib64").join(library);
             std::fs::copy(&from, &to).map_err(|e| format!("{from}: {e}"))?;
+            // (where this machine has it, too: Debian's and Ubuntu's loader doesn't look in /lib64)
+            let real = std::fs::canonicalize(&from).map_err(|e| format!("{from}: {e}"))?;
+            let its = real.parent().and_then(|d| d.strip_prefix("/").ok());
+            let its = root.join(its.ok_or_else(|| format!("{from}: no directory"))?);
+            std::fs::create_dir_all(&its).map_err(|e| format!("{}: {e}", its.display()))?;
+            std::fs::copy(&from, its.join(library)).map_err(|e| format!("{from}: {e}"))?;
         }
         // (what the program `reads`: the module of stock Lean's, on both sides)
         let library = crate::util::lean_sysroot()?.join("lib/lean/Init");

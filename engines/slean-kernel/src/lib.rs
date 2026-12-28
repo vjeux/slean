@@ -189,9 +189,11 @@ pub struct CheckOptions {
     pub slowest: usize,
     /// Print the declarations in flight every this many seconds (evaluation-based checker).
     pub progress: Option<u64>,
-    /// Check the declarations after a wrong one too, and report every failure
-    /// ([`CheckReport::errors`]; evaluation-based checker).
+    /// Check the declarations after a wrong one too, but for those that rest on one that isn't accepted, and report every
+    /// failure ([`CheckReport::errors`]; evaluation-based checker).
     pub keep_going: bool,
+    /// With `keep_going`: declarations that an earlier check didn't accept. What rests on them isn't checked.
+    pub not_accepted: Vec<usize>,
     /// Where the values of theorems left out of the store (`ExprId::NONE`) come from.
     pub theorem_values: Option<TheoremSource>,
     /// The values the evaluation-based checker's workers keep together before their sessions
@@ -244,6 +246,7 @@ impl Default for CheckOptions {
             slowest: 0,
             progress: None,
             keep_going: false,
+            not_accepted: Vec::new(),
             theorem_values: None,
             session_budget: None,
             head_start: std::time::Duration::from_millis(3),
@@ -259,7 +262,7 @@ pub struct CheckReport {
     /// The slowest declarations, slowest first: (seconds, declaration index).
     pub slowest: Vec<(f64, usize)>,
     /// The failures in the file's order: up to the first rejection, or with
-    /// [`CheckOptions::keep_going`] every one.
+    /// [`CheckOptions::keep_going`] every one, but of what rests on another one.
     pub errors: Vec<CheckError>,
     /// The workers that checked, at most [`CheckOptions::threads`]: a check of few declarations
     /// that its first worker finishes alone starts no other (spec 014 FR48).

@@ -11,12 +11,9 @@ use lean_obj::closure::{Closure, Held};
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::containers::{List, Prod};
 use lean_types::init::prelude::{
-    Name, PosRaw, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi, Syntax,
-    SyntaxApi, SyntaxView,
+    Name, PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax, SyntaxView,
 };
-use lean_types::lean::parser::types::{
-    InputContextApi, ParserContext, ParserState, ParserStateApi,
-};
+use lean_types::lean::parser::types::{ParserContext, ParserState};
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
 use slean_base::number::Cut;
@@ -2965,7 +2962,7 @@ pub fn text_line_fn(
 // ---------------------------------------------------------------------------------------------
 // Part 6: block contexts and line-start checks (lines 1385-1520)
 
-use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
+use lean_types::lean::data::position::{FileMap, Position};
 use lean_types::lean::doc_string::parser::{BlockCtxt, BlockCtxtApi};
 
 fn block_record_trailing(ctxt: &BlockCtxt) -> bool {
@@ -4748,7 +4745,7 @@ pub fn document_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parse
 // ---------------------------------------------------------------------------------------------
 // Part 9: the Verso switches (lines 2160-2300)
 
-use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfo};
+use lean_types::lean::parser::types::{Parser, ParserInfo};
 
 /// `isGrowableVersoDelimiter ch`.
 pub fn is_growable_verso_delimiter(ch: u32) -> bool {

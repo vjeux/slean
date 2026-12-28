@@ -17,15 +17,15 @@ use crate::data::data::persistent_array as pa;
 use crate::data::vocab::expr::fvar_id_bang;
 use crate::data::vocab::expr::mvar_id_bang;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-use lean_types::init::prelude::{Name, NameApi, NameView, Result as EResult, ResultApi};
+use lean_types::init::meta_types::NameGenerator;
+use lean_types::init::prelude::{Name, NameView, Result as EResult};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
-use lean_types::lean::local_context::{LocalContext, LocalContextApi, LocalDecl, LocalDeclView};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
+use lean_types::lean::local_context::{LocalContext, LocalDecl, LocalDeclView};
 use lean_types::lean::metavar_context::{
-    DelayedMetavarAssignment, DelayedMetavarAssignmentApi, Exception, ExceptionApi,
-    LocalInstanceApi, MetavarContext, MetavarContextApi, MetavarDecl, MetavarDeclApi, MetavarKind,
-    MkBindingMContext, MkBindingMContextApi, MkBindingState, MkBindingStateApi,
+    DelayedMetavarAssignment, Exception, ExceptionApi, MetavarContext, MetavarDecl, MetavarKind,
+    MkBindingContextApi, MkBindingMContext, MkBindingMContextApi, MkBindingState,
+    MkBindingStateApi,
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;

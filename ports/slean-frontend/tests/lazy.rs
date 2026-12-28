@@ -177,6 +177,10 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
             from_packs.records, from_files.records,
             "fresh {fresh}: {from_packs:?}"
         );
+        assert_eq!(
+            from_packs.decoded, from_files.decoded,
+            "fresh {fresh}: {from_packs:?}"
+        );
     }
     let _ = std::fs::remove_dir_all(&scratch);
 }
@@ -230,6 +234,10 @@ fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
         );
         assert_eq!(
             from_packs.records, from_files.records,
+            "fresh {fresh}: {from_packs:?}"
+        );
+        assert_eq!(
+            from_packs.decoded, from_files.decoded,
             "fresh {fresh}: {from_packs:?}"
         );
     }
@@ -334,29 +342,144 @@ fn what_is_wrong_with_a_target_is_never_left_to_the_replay() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A program that writes the modules of a small library with constants that no kernel has seen, all in `False` and each beside
-/// others of the same names (it imports none of them: a directory of theirs is its search path).
-const CIRCLES: &str = r#"module
+/// The start of a program that writes modules with constants that no kernel has seen (they import none of each other but those
+/// they say).
+const MAKE: &str = r#"module
 meta import all Lean.Environment
 meta import Lean
 open Lean
 meta section
 
-def false_ : Expr := mkConst ``False
-def sorry_ : Expr := mkApp2 (mkConst ``sorryAx [0]) false_ (mkConst ``Bool.false)
-def thm (n : Name) (value : Expr) : ConstantInfo :=
-  .thmInfo { name := n, levelParams := [], type := false_, value, all := [n] }
-def defn (n : Name) (value : Expr) (all : List Name) : ConstantInfo :=
-  .defnInfo { name := n, levelParams := [], type := false_, value, hints := .opaque, safety := .safe, all }
+def thm (n : Name) (value : Expr) (type := mkConst ``False) : ConstantInfo :=
+  .thmInfo { name := n, levelParams := [], type, value, all := [n] }
 
-def make (m : Name) (imports : List Name) (cs : List ConstantInfo) : CoreM Unit := do
-  let env ← importModules ((`Init.Prelude :: imports).map ({ module := · })).toArray {}
-  let k := cs.foldl Lean.Kernel.Environment.add (env.setMainModule m).toKernelEnv
+/-- Writes the module `m` with `imports`: `ds` as the kernel adds them, and `cs` as they are. -/
+def make (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) (prelude := true) : CoreM Unit := do
+  let env ← importModules (((if prelude then [`Init.Prelude] else []) ++ imports).map ({ module := · })).toArray {}
+  let k ← ds.foldlM (fun k d => ofExceptKernelException (k.addDecl {} d)) (env.setMainModule m).toKernelEnv
+  let k := cs.foldl Lean.Kernel.Environment.add k
   writeModule (Lean.Environment.setCheckedSync env k |>.setMainModule m) (m.toString ++ ".olean")
 
 run_cmd Elab.Command.liftCoreM do
   searchPathRef.modify fun p => (("./" : System.FilePath) :: p : List System.FilePath)
   let c (n : Name) := mkConst n
+"#;
+
+/// A small library that official Lean wrote in the test's run by [`MAKE`] and a program's end: as `.olean` files, each module in a
+/// pack of its own, as slean's builds hold them, and all in one pack with what they import.
+struct Made {
+    /// What's held in each of the three ways: of another module "refused" would only say that it isn't found.
+    modules: Vec<String>,
+    stock: PathBuf,
+    dir: PathBuf,
+    held: [Vec<PathBuf>; 3],
+}
+
+impl Made {
+    fn by(program: &str, modules: &[&str]) -> Option<Made> {
+        let stock = slean_test_env::stock_lean()?;
+        let first = modules.first().expect("a module");
+        let dir = std::env::temp_dir().join(format!("slean-lchk-{first}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("the directory");
+        let lib = stock.join("lib/lean");
+        let [own, one] = ["own", "one"].map(|d| dir.join(d));
+        let held = [
+            vec![dir.clone(), lib.clone()],
+            vec![own.clone(), lib.clone()],
+            vec![one.clone()],
+        ];
+        let made = Made {
+            modules: modules.iter().map(|m| m.to_string()).collect(),
+            stock,
+            dir,
+            held,
+        };
+        std::fs::write(made.dir.join("Make.lean"), [MAKE, program].concat()).expect("the program");
+        let (right, said) = made.official("lean", &["Make.lean"]);
+        assert!(right, "{said}");
+        let [here, there] = [&made.dir, &lib].map(|d| slean_olean::closure::in_library(d));
+        let names: Vec<Name> = modules.iter().map(Made::name).collect();
+        let closure = slean_olean::closure::open_closure(&|m| here(m).or_else(|| there(m)), &names)
+            .expect("the modules");
+        std::fs::create_dir_all(&own).expect("the packs' directory");
+        for m in closure.iter().filter(|m| here(&m.name).is_some()) {
+            let pack = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new());
+            let at = slean_base::modname::path(&own, &m.name, slean_base::part::Part::Slean);
+            std::fs::write(at, pack.expect("a module's pack")).expect("the module's own pack");
+        }
+        std::fs::create_dir_all(one.join("Init")).expect("the pack's directory");
+        let packs = module_packs(&closure, |_| true);
+        let package = slean_pack::merge::package_of(packs.iter()).expect("one pack of all");
+        std::fs::write(one.join("core.slean"), package).expect("one pack of all");
+        Some(made)
+    }
+
+    fn name(m: &&str) -> Name {
+        slean_base::names::printed(m).collect()
+    }
+
+    /// Whether official Lean's `tool` is content, and what it says.
+    fn official(&self, tool: &str, args: &[&str]) -> (bool, String) {
+        let mut c = slean_test_env::tools::users_command(self.stock.join("bin").join(tool));
+        c.args(args).env("LEAN_PATH", &self.dir);
+        let out = c
+            .current_dir(&self.dir)
+            .output()
+            .expect("run official Lean");
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        let said = said + &String::from_utf8_lossy(&out.stderr);
+        (out.status.success(), said)
+    }
+
+    /// What slean's fast check says of `targets`, by the three ways to hold the library; `None`: it leaves the answer to the replay.
+    fn says(&self, targets: &[&str], fresh: bool) -> [Option<bool>; 3] {
+        use slean_frontend::leanchecker::fast::{No, check};
+        for m in targets {
+            assert!(self.modules.iter().any(|x| x == m), "{m} isn't held");
+        }
+        let names: Vec<Name> = targets.iter().map(Made::name).collect();
+        let said = self.held.each_ref().map(|at| check(at, &names, fresh, 4));
+        let why = said.each_ref().map(|said| said.as_ref().err());
+        // (shown where the test fails)
+        println!("{targets:?}, fresh {fresh}: {why:?}");
+        said.map(|said| match said {
+            Ok(_) => Some(true),
+            Err(No::Unknown(_)) => None,
+            Err(_) => Some(false),
+        })
+    }
+
+    /// Whether official Lean accepts each of `modules` by itself (with `--fresh`, with all that it imports): those that it refuses, and
+    /// those of which slean's fast check leaves the answer to the replay, in one of the ways. Of the others it says the same.
+    fn refused<'m>(&self, modules: &[&'m str], fresh: bool) -> [Vec<&'m str>; 2] {
+        let [mut wrong, mut left] = [Vec::new(), Vec::new()];
+        for &m in modules {
+            let args = [&["--fresh"][..usize::from(fresh)], &[m]].concat();
+            let right = self.official("leanchecker", &args).0;
+            let said = self.says(&[m], fresh);
+            let agrees = |yes: &Option<bool>| yes.is_none_or(|yes| yes == right);
+            assert!(
+                said.iter().all(agrees),
+                "{args:?}: {said:?}, and official Lean {right}"
+            );
+            wrong.extend((!right).then_some(m));
+            left.extend(said.contains(&None).then_some(m));
+        }
+        [wrong, left]
+    }
+}
+
+impl Drop for Made {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// A program's end ([`MAKE`]): modules whose constants are all in `False`, each beside others of the same names.
+const CIRCLES: &str = r#"
+  let sorry_ := mkApp2 (mkConst ``sorryAx [0]) (c ``False) (c ``Bool.false)
+  let defn (n : Name) (value : Expr) (all : List Name) : ConstantInfo :=
+    .defnInfo { name := n, levelParams := [], type := c ``False, value, hints := .opaque, safety := .safe, all }
   make `R1 [] [thm `p sorry_, thm `q (c `p)]
   make `R2 [] [thm `p (c `q), thm `q (c `p)]
   make `R3 [`R1, `R2] [thm `bad (c `q)]
@@ -377,6 +500,59 @@ run_cmd Elab.Command.liftCoreM do
   -- `--fresh` it's the last copy, and rests on itself)
   make `T1 [] [thm `p sorry_, thm `r (c `p), thm `q (c `r)]
   make `T2 [`R1] [thm `p (c `s), thm `s (c `p)]
+  -- one in a module that isn't checked, whose theorems a module over it has, too
+  make `N0 [] [thm `a (c `b), thm `b (c `a)]
+  make `N2 [`N0] [thm `a sorry_, thm `b sorry_]
+  -- a theorem by another one that no import has: that comes later, from a module beside it
+  make `X1 [] [thm `a (c `b)]
+  make `X2 [] [thm `b sorry_]
+  make `X3 [`X1, `X2] [thm `bad (c `a)]
+  -- a theorem by another proof than another module's, which is wrong
+  make `W1 [] [thm `w sorry_]
+  make `W2 [] [thm `w (c ``Nat.zero)]
+  -- a circle of definitions in a module of whose theorems another one has the last copies, none of which leads to the circle; and one in a
+  -- module that isn't checked
+  let nat (n : Name) (value : Expr) : ConstantInfo :=
+    .defnInfo { name := n, levelParams := [], type := c ``Nat, value, hints := .regular 1, safety := .safe, all := [n] }
+  make `K1 [] [thm `p sorry_, nat `f (c `g), nat `g (c `f)]
+  make `K2 [] [thm `p (mkApp (.lam `x (c ``False) (.bvar 0) .default) sorry_)]
+  make `K3 [`K1, `K2] [thm `bad (c `p)]
+  make `K4 [`K1] [thm `t (mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) (c `f)) (mkApp3 (mkConst ``Eq [1]) (c ``Nat) (c `f) (c `f))]
+  -- a type that isn't described as its constructor makes it: official Lean's `leanchecker` doesn't see it (lean4 #16730)
+  let family : InductiveVal :=
+    { name := `P, levelParams := [], type := .forallE `b (c ``Bool) (mkSort 1) .default, numParams := 1, numIndices := 0,
+      all := [`P], ctors := [`P.mk], numNested := 0, isRec := false, isUnsafe := false, isReflexive := false }
+  let mk : Constructor := { name := `P.mk, type := .forallE `b (c ``Bool) (mkApp (c `P) (c ``Bool.true)) .default }
+  let made : Declaration := .inductDecl [] 0 [{ name := `P, type := family.type, ctors := [mk] }] false
+  make `Forge [] [.inductInfo family] [made]
+  make `Forge0 [`N0] [.inductInfo family] [made]
+  -- such a type again, whose constructor names `d`; and `d` is checked by the proof of `t`, of which there are two
+  let both := mkApp2 (c ``And) (c ``True) (c ``True)
+  let and_ := mkApp4 (c ``And.intro) (c ``True) (c ``True) (c ``True.intro) (c ``True.intro)
+  let five := mkRawNatLit 5
+  let by_t := mkApp5 (mkConst ``And.rec [1]) (c ``True) (c ``True) (.lam `x both (c ``Nat) .default)
+    (.lam `x (c ``True) (.lam `y (c ``True) five .default) .default) (c `t)
+  let is_five := mkApp3 (mkConst ``Eq [1]) (c ``Nat) by_t five
+  make `Y1 [] [thm `t and_ both]
+  make `Y2 [] [thm `t (mkApp (.lam `h both (.bvar 0) .default) and_) both]
+  make `Y3 [`Y1] [thm `d (mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) five) is_five]
+  let mk : Constructor := { mk with type := .forallE `b (c ``Bool) (mkApp (c `P) (mkApp (.lam `h is_five (c ``Bool.true) .default) (c `d))) .default }
+  make `ForgeY [`Y3] [.inductInfo family] [.inductDecl [] 0 [{ name := `P, type := family.type, ctors := [mk] }] false]
+  -- a recursor that says it's unsafe: the replay passes over it, ours as official Lean's
+  let type_ : Declaration := .inductDecl [] 0 [{ name := `U, type := mkSort 1, ctors := [{ name := `U.mk, type := c `U }] }] false
+  let over ← importModules #[{ module := `Init.Prelude }] {}
+  let some (.recInfo r) := (← ofExceptKernelException (over.toKernelEnv.addDecl {} type_)).find? `U.rec | throwError "no U.rec"
+  make `Un [] [.recInfo { r with isUnsafe := true }] [type_]
+  -- a name that's two things: no environment holds both
+  let one (n : Nat) : Declaration :=
+    .defnDecl { name := `one, levelParams := [], type := c ``Nat, value := mkRawNatLit n, hints := .opaque, safety := .safe }
+  make `A1 [] [] [one 1]
+  make `A2 [] [] [one 2]
+  -- a module that has one theorem twice, as only somebody who writes a file by hand makes it: Lean goes by the last one
+  make `Dup [] [thm `w sorry_]
+  let (data, _) ← readModuleData "Dup.olean"
+  saveModuleData "Dup.olean" `Dup
+    { data with constNames := data.constNames ++ data.constNames, constants := data.constants ++ data.constants }
 "#;
 
 /// spec 014 FR16: no proof rests on itself by way of another module's copy, whether the modules are held in `.olean` files, each
@@ -386,89 +562,45 @@ run_cmd Elab.Command.liftCoreM do
 /// theorem the last copy.
 #[test]
 fn no_proof_rests_on_itself_by_another_modules_copy() {
-    use slean_test_env::tools::users_command;
-    let Some(stock) = slean_test_env::stock_lean() else {
+    let all = [
+        "R1", "R2", "R3", "Q2", "S1", "S2", "D2", "D3", "M0", "M1", "M2", "M3", "T1", "T2", "N0",
+        "N2", "X1", "X2", "X3", "K1", "K2", "K3", "K4",
+    ];
+    let others = [
+        "W1", "W2", "Forge", "Forge0", "Un", "A1", "A2", "Dup", "Y1", "Y2", "Y3", "ForgeY",
+    ];
+    let Some(made) = Made::by(CIRCLES, &[&all[..], &others].concat()) else {
         return;
     };
-    let dir = std::env::temp_dir().join(format!("slean-lchk-circles-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("the directory");
-    let run = |tool: &str, args: &[&str]| {
-        let mut c = users_command(stock.join("bin").join(tool));
-        let out = c
-            .args(args)
-            .env("LEAN_PATH", &dir)
-            .current_dir(&dir)
-            .output();
-        let out = out.expect("run official Lean");
-        let said = String::from_utf8_lossy(&out.stdout).into_owned();
-        (
-            out.status.success(),
-            said + &String::from_utf8_lossy(&out.stderr),
-        )
-    };
-    std::fs::write(dir.join("Circles.lean"), CIRCLES).expect("the program");
-    let made = run("lean", &["Circles.lean"]);
-    assert!(made.0, "{}", made.1);
-    let all = [
-        "R1", "R2", "R3", "Q2", "S1", "S2", "D2", "D3", "M0", "M1", "M2", "M3", "T1", "T2",
-    ];
-    let name = |t: &&str| slean_base::names::printed(t).collect::<Name>();
-    // The same modules as slean's own builds hold them: each in its own pack, and all in one.
-    let lib = stock.join("lib/lean");
-    let [here, there] = [&dir, &lib].map(|d| slean_olean::closure::in_library(d));
-    let closure = slean_olean::closure::open_closure(
-        &|m| here(m).or_else(|| there(m)),
-        &all.each_ref().map(name),
-    )
-    .expect("the modules");
-    let [own, one] = ["own", "one"].map(|d| dir.join(d));
-    std::fs::create_dir_all(&own).expect("the packs' directory");
-    for m in closure.iter().filter(|m| here(&m.name).is_some()) {
-        let pack = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new());
-        let at = slean_base::modname::path(&own, &m.name, slean_base::part::Part::Slean);
-        std::fs::write(at, pack.expect("a module's pack")).expect("the module's own pack");
-    }
-    std::fs::create_dir_all(one.join("Init")).expect("the pack's directory");
-    let packs = module_packs(&closure, |_| true);
-    let package = slean_pack::merge::package_of(packs.iter()).expect("one pack of all");
-    std::fs::write(one.join("core.slean"), package).expect("one pack of all");
-    let held = [vec![dir.clone(), lib.clone()], vec![own, lib], vec![one]];
-    let accepts = |targets: &[&str], fresh: bool| {
-        let names: Vec<Name> = targets.iter().map(name).collect();
-        let said = held
-            .each_ref()
-            .map(|search| slean_frontend::leanchecker::fast::check(search, &names, fresh, 4));
-        let yes = said.each_ref().map(Result::is_ok);
-        assert!(
-            yes == [true; 3] || yes == [false; 3],
-            "{targets:?}: {said:?}"
-        );
-        yes[0]
-    };
     // Each by itself, and with all that it imports.
-    let mut wrong = [Vec::new(), Vec::new()];
-    for m in all {
-        for (fresh, args) in [(false, &[m][..]), (true, &["--fresh", m])] {
-            let right = run("leanchecker", args).0;
-            assert_eq!(accepts(&[m], fresh), right, "{args:?}");
-            if !right {
-                wrong[usize::from(fresh)].push(m);
-            }
-        }
-    }
-    let alone = ["R2", "Q2", "S2", "D2"];
-    assert_eq!(wrong[0], alone, "what official Lean refuses");
-    let with_all = ["R2", "R3", "Q2", "S2", "D2", "D3", "M3", "T2"];
-    assert_eq!(wrong[1], with_all, "what it refuses with `--fresh`");
-    // Several at once, in any order: official Lean checks each by itself.
-    let right = |targets: &[&str]| !targets.iter().any(|m| wrong[0].contains(m));
-    let sets: [&[&str]; 6] = [
+    let [wrong, left] = made.refused(&all, false);
+    assert_eq!(wrong, ["R2", "Q2", "S2", "D2", "N0", "X1", "K1"]);
+    assert_eq!(left, ["X1"]);
+    let [with_all, left] = made.refused(&all, true);
+    assert_eq!(
+        with_all,
+        [
+            "R2", "R3", "Q2", "S2", "D2", "D3", "M3", "T2", "N0", "X1", "K1", "K3", "K4"
+        ]
+    );
+    // (of `K1`'s circle the kernel says that a constant isn't there yet, as the replay does)
+    assert_eq!(left, ["N2", "X1", "X3", "K3"]);
+    // Several at once, in any order: official Lean checks each by itself. Whether it's right.
+    let ask = |targets: &[&str]| {
+        let right = !targets.iter().any(|m| wrong.contains(m));
+        let said = made.says(targets, false);
+        let agrees = |yes: &Option<bool>| yes.is_none_or(|yes| yes == right);
+        assert!(said.iter().all(agrees), "{targets:?}: {said:?}");
+        right
+    };
+    let sets: [&[&str]; 7] = [
         &["R1", "R2"],
         &["R1", "R2", "R3"],
         &["R1", "Q2"],
         &["S1", "S2"],
         &["R1", "D2", "D3"],
         &["R1", "T1", "T2"],
+        &["M0", "M1", "M2", "M3"],
     ];
     for set in sets {
         for by in 0..set.len() {
@@ -476,20 +608,316 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
             some.rotate_left(by);
             for _ in 0..2 {
                 some.reverse();
-                assert_eq!(accepts(&some, false), right(&some), "{some:?}");
+                ask(&some);
             }
         }
     }
     let mut random = slean_base::random::Random::new(16);
     let mut refused = 0;
     for _ in 0..80 {
-        let mut some: Vec<&str> = all.into_iter().filter(|_| random.chance(1, 3)).collect();
+        let mut some: Vec<&str> = all.into_iter().filter(|_| random.chance(1, 4)).collect();
         random.shuffle(&mut some);
-        if !some.is_empty() && !right(&some) {
-            refused += 1;
-            assert!(!accepts(&some, false), "{some:?}");
+        if !some.is_empty() {
+            refused += usize::from(!ask(&some));
         }
     }
-    assert!(refused > 40, "{refused} of 80 have a wrong one");
-    let _ = std::fs::remove_dir_all(&dir);
+    // What the kernel itself refuses is refused, whatever else in the run it can't say; and official Lean isn't asked.
+    for (forged, others) in [
+        ("Forge", &["M0", "M1", "M2", "M3"][..]),
+        ("Forge", &["X1"]),
+        ("Forge", &["N2"]),
+        ("Forge0", &["M0", "M1", "M2", "M3"]),
+        ("Forge0", &[]),
+        ("Un", &["X1"]),
+        // (`W1` before it, it's the second copy, looked at in a pass of its own)
+        ("W2", &["W1", "X1"]),
+        ("Forge", &["Dup"]),
+        ("R2", &["Dup"]),
+    ] {
+        let mut some: Vec<&str> = others.to_vec();
+        some.push(forged);
+        for _ in 0..some.len() {
+            some.rotate_left(1);
+            for _ in 0..2 {
+                some.reverse();
+                assert_eq!(made.says(&some, false), [Some(false); 3], "{some:?}");
+            }
+        }
+    }
+    // But what rests on a theorem that it can't say anything of isn't checked: all of that run is the replay's.
+    assert_eq!(made.says(&["ForgeY"], false), [Some(false); 3]);
+    assert_eq!(made.says(&["Y1", "Y2", "Y3"], false), [None; 3]);
+    assert_eq!(made.says(&["Y1", "Y2", "Y3", "ForgeY"], false), [None; 3]);
+    // (Of a name that's two things there's no one environment to check in: that run is the replay's before any check. A module that has a name twice is
+    // refused for that.)
+    assert_eq!(made.says(&["A1", "A2"], false), [None; 3]);
+    assert_eq!(made.says(&["Forge", "A1", "A2"], false), [None; 3]);
+    assert_eq!(made.says(&["Dup"], false), [Some(false); 3]);
+    assert!(
+        refused > 40 && refused < 75,
+        "{refused} of 80 have a wrong one"
+    );
+}
+
+/// A program's end ([`MAKE`]): `E1` says that its type `I` has a constructor `I.c`, and has none; `E2`, which is right, has an `I.c`, of
+/// another type. What `U1` says of `I` is right by eta if `I.c` is there.
+const FORGED: &str = r#"
+  let type_ : InductiveVal :=
+    { name := `I, levelParams := [], type := .sort 1, numParams := 0, numIndices := 0, all := [`I], ctors := [`I.c],
+      numNested := 0, isRec := false, isUnsafe := false, isReflexive := false }
+  make `E1 [] [.inductInfo type_]
+  make `E2 [] [] [.inductDecl [] 0 [{ name := `J, type := .sort 1, ctors := [{ name := `I.c, type := c `J }] }] false]
+  let all (b : Expr) : Expr := .forallE `x (c `I) (.forallE `y (c `I) b .default) .default
+  let eq := all (mkApp3 (mkConst ``Eq [1]) (c `I) (.bvar 1) (.bvar 0))
+  let rfl_ := .lam `x (c `I) (.lam `y (c `I) (mkApp2 (mkConst ``rfl [1]) (c `I) (.bvar 1)) .default) .default
+  make `U1 [`E1] [thm `u1 rfl_ eq]
+  make `U2 [`E2] [thm `u2 (c ``True.intro) (c ``True)]
+"#;
+
+/// spec 014 FR16: a type's constructors, which no term names, are such as its module sees, whatever else is checked beside it. Of a
+/// type whose constructor its module lacks, official Lean's `leanchecker` can say nothing (`unknown constant`).
+#[test]
+fn a_type_has_no_constructor_that_its_module_lacks() {
+    let modules = ["E1", "E2", "U1", "U2"];
+    let Some(made) = Made::by(FORGED, &modules) else {
+        return;
+    };
+    let [wrong, _] = made.refused(&modules, false);
+    assert_eq!(wrong, ["E1", "U1"], "what official Lean refuses");
+    for company in [["U1", "U2"], ["U2", "U1"], ["U1", "E2"], ["E2", "U1"]] {
+        let said = made.says(&company, false);
+        assert!(!said.contains(&Some(true)), "{company:?}: {said:?}");
+    }
+}
+
+/// A program's end ([`MAKE`]): modules with a definition that isn't right and never ends when it's unfolded, and something that unfolds it.
+const ENDLESS: &str = r#"
+  let prop := mkSort 0
+  let defn (n : Name) (type value : Expr) (safety := DefinitionSafety.safe) : ConstantInfo :=
+    .defnInfo { name := n, levelParams := [], type, value, hints := .abbrev, safety, all := [n] }
+  let tr := c ``True.intro
+  let twice (t : Expr) : Expr := .lam `x t (mkApp (.bvar 0) (.bvar 0)) .default
+  let nat := c ``Nat
+  -- by itself, by one another, and by a type error
+  make `L1 [] [defn `d prop (c `d), thm `p tr (c `d)]
+  make `L2 [] [defn `d prop (c `e), defn `e prop (c `d), thm `p tr (c `d)]
+  make `L3 [] [defn `d prop (mkApp (twice nat) (twice nat)), thm `p tr (c `d)]
+  -- a type that is wrong, and terms that are right if it is
+  let is (a b : Expr) := mkApp3 (mkConst ``Eq [1]) nat a b
+  make `L4 [] [defn `D (mkSort 1) (.forallE `x (c `D) nat .default), defn `o nat (mkApp (twice (c `D)) (twice (c `D))),
+    thm `p (mkApp2 (mkConst ``rfl [1]) nat (mkRawNatLit 0)) (is (c `o) (mkRawNatLit 0))]
+  -- a second proof of what another module proves, which is looked at in a pass of its own: it unfolds what the first pass can't say anything of, for
+  -- no import has its `a`
+  make `E0 [] [defn `d prop (mkApp (twice (c `a)) (twice (c `a)))]
+  make `E1 [`E0] [thm `w tr (c ``True)]
+  make `E2 [`E0] [thm `w (mkApp (.lam `h (c `d) tr .default) tr) (c ``True)]
+  -- unsafe and partial ones, which Lean passes over whatever they are: endless, of another type, named by one another; a type that's in a function
+  -- into itself, an axiom, an opaque constant
+  make `U1 [] [defn `d prop (c `d) .unsafe, defn `p (c `d) tr .unsafe, defn `w nat tr .unsafe]
+  make `U2 [] [defn `d prop (c `d) .partial, defn `p (c `d) tr .partial, defn `w nat tr .partial]
+  make `U3 [] [defn `d prop (c `e) .unsafe, defn `e prop (c `d) .partial, defn `p (c `d) tr .unsafe]
+  make `U4 [] [.axiomInfo { name := `x, levelParams := [], type := tr, isUnsafe := true },
+    .opaqueInfo { name := `o, levelParams := [], type := prop, value := c `o, isUnsafe := true, all := [`o] }]
+  make `U5 [] [] [.inductDecl [] 0 [{ name := `B, type := mkSort 1, ctors := [{ name := `B.mk, type := .forallE `f (.forallE `x (c `B) nat .default) (c `B) .default }] }] true]
+  -- what isn't passed over beside them: a wrong theorem, and right ones by what's unsafe or partial
+  make `V1 [] [defn `d prop (c `d) .unsafe, defn `p (c `d) tr .unsafe, thm `bad tr]
+  make `V2 [] [defn `w (c ``True) tr .unsafe, thm `t (c `w) (c ``True)]
+  make `V3 [] [defn `w (c ``True) tr .partial, thm `t (c `w) (c ``True)]
+  make `V4 [`U1] [thm `t tr (c `d)]
+"#;
+
+/// spec 014 FR4, FR16: a check of modules ends, also where a definition that isn't right would never end when it's unfolded; and what's unsafe or
+/// partial is passed over, as by official Lean.
+#[test]
+fn no_check_goes_on_with_what_was_refused() {
+    let all = [
+        "L1", "L2", "L3", "L4", "E0", "U1", "U2", "U3", "U4", "U5", "V1", "V2", "V3", "V4",
+    ];
+    let Some(made) = Made::by(ENDLESS, &[&all[..], &["E1", "E2"]].concat()) else {
+        return;
+    };
+    let (tell, ended) = std::sync::mpsc::channel();
+    let asks = std::thread::spawn(move || {
+        for fresh in [false, true] {
+            let [wrong, left] = made.refused(&all, fresh);
+            tell.send((vec![], wrong, left)).expect("somebody waits");
+        }
+        // (`E2` by itself doesn't end with official Lean either: it takes an import as it is)
+        let mut some = ["E0", "E1", "E2"];
+        for _ in 0..3 {
+            some.rotate_left(1);
+            for _ in 0..2 {
+                some.reverse();
+                tell.send((made.says(&some, false).to_vec(), vec![], vec![]))
+                    .expect("somebody waits");
+            }
+        }
+    });
+    let next = || {
+        let said = ended.recv_timeout(std::time::Duration::from_secs(120));
+        said.expect("a check that ends")
+    };
+    for _ in 0..2 {
+        let (_, wrong, left) = next();
+        let all = ["L1", "L2", "L3", "L4", "E0", "V1", "V2", "V3", "V4"];
+        assert_eq!((wrong, left), (all.to_vec(), vec!["E0"]));
+    }
+    for _ in 0..6 {
+        assert_eq!(next().0, [None; 3]);
+    }
+    asks.join().expect("asked");
+}
+
+/// A program's end ([`MAKE`]): the modules of GitHub #66, by nom4dsoul. `QA` has a constant that says it's `Quot.mk`, `QC` has `Quot`, and `QB`, which
+/// comes between them, a wrong theorem; `M0` and `M1` have what `QD` has, too. None of them imports `Init.Prelude`.
+const QUOTIENTS: &str = r#"
+  let prop := mkSort 0
+  let bare (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) := make m imports cs ds (prelude := false)
+  let to (x a b : Expr) := .forallE `x x (.forallE `y a b .default) .default
+  let right (n : Name) := thm n (.lam `P prop (.lam `h (.bvar 0) (.bvar 0) .default) .default) (to prop (.bvar 0) (.bvar 1))
+  let u := Level.param `u
+  let sort := mkSort u
+  let eq (a b c : Expr) := mkApp3 (mkConst `Eq [u]) a b c
+  let equality : Declaration := .inductDecl [`u] 2 [{
+    name := `Eq
+    type := .forallE `α sort (to (.bvar 0) (.bvar 1) prop) .implicit
+    ctors := [{ name := `Eq.refl, type := .forallE `α sort (.forallE `a (.bvar 0) (eq (.bvar 1) (.bvar 0) (.bvar 0)) .default) .implicit }] }] false
+  let quot : ConstantInfo := .quotInfo {
+    name := `Quot, levelParams := [`u], kind := .type
+    type := .forallE `α sort (.forallE `r (to (.bvar 0) (.bvar 1) prop) sort .default) .implicit }
+  -- the package's constants as the kernel makes them, whole and split; with an `Eq`, without one, or with one that they see in another module
+  let with_ ← ofExceptKernelException ((← importModules #[] {}).toKernelEnv.addDecl {} equality)
+  let with_ ← ofExceptKernelException (with_.addDecl {} .quotDecl)
+  let of (n : Name) : CoreM ConstantInfo := match with_.find? n with | some c => pure c | none => throwError "no {n}"
+  let (q, mk, lift, ind) := (← of `Quot, ← of `Quot.mk, ← of `Quot.lift, ← of `Quot.ind)
+  bare `Whole [] [ind, lift, mk, q] [equality]
+  bare `EqOnly [] [right `e] [equality]
+  bare `NoEq [] [q]
+  bare `NoEqMk [] [q, mk]
+  bare `NoEqAll [] [q, mk, lift, ind]
+  bare `Mk [] [mk] [equality]
+  bare `Over [`EqOnly] [right `o]
+  bare `MFalse [] [] [.inductDecl [] 0 [{ name := `MyFalse, type := prop, ctors := [] }] false]
+  bare `QA [] [.quotInfo { name := `FakeQuotMk, levelParams := [], type := prop, kind := .ctor }] [equality]
+  bare `M0 [] [right `shared1]
+  bare `QB [`MFalse] [thm `boom (c `MyFalse) (c `MyFalse)]
+  bare `M1 [`MFalse] [right `shared2]
+  bare `QC [] [quot]
+  bare `QD [`QA, `M0, `QB, `M1, `QC] [right `shared1, right `shared2]
+"#;
+
+/// spec 014 FR16: whatever else is checked with it, no module's wrong theorem goes unseen. (GitHub #66: the constants between `Quot.mk` and `Quot`
+/// counted for the module after their own, and a module that nobody asks about isn't checked.)
+#[test]
+fn no_constant_counts_for_another_module() {
+    let all = ["MFalse", "QA", "M0", "QB", "M1", "QC", "QD"];
+    let Some(made) = Made::by(QUOTIENTS, &all) else {
+        return;
+    };
+    let [wrong, _] = made.refused(&["MFalse", "M0", "QB", "M1", "QC", "QD"], false);
+    assert_eq!(wrong, ["QB", "QC"]);
+    // Official Lean checks each by itself. (`QA`'s forged constant it passes over, and slean doesn't: DIFFERENCES.md.)
+    let refused = |targets: &[&str]| {
+        let said = made.says(targets, false);
+        assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
+    };
+    let mut orders = vec![vec![]];
+    for m in ["QA", "QB", "QC", "QD", "M1"] {
+        for order in orders.clone() {
+            for at in 0..=order.len() {
+                let mut with = order.clone();
+                with.insert(at, m);
+                orders.push(with);
+            }
+        }
+    }
+    for order in orders.iter().filter(|o| o.contains(&"QB")) {
+        refused(order);
+    }
+}
+
+/// spec 014 FR16: a module's quotient constants need an `Eq` that the module sees, though none of them but `Quot.lift` names it: the kernel asks for
+/// it, and beside a module that has one it found that.
+#[test]
+fn quotient_constants_need_an_eq_of_their_module() {
+    let modules = [
+        "Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Mk", "Over", "MFalse", "QA", "M0", "QB",
+        "M1", "QC", "QD",
+    ];
+    let Some(made) = Made::by(QUOTIENTS, &modules) else {
+        return;
+    };
+    let all = ["Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Over"];
+    let [wrong, _] = made.refused(&all, false);
+    assert_eq!(wrong, ["NoEq", "NoEqMk", "NoEqAll"]);
+    assert_eq!(made.refused(&all, true)[0], wrong);
+    for bad in wrong {
+        for beside in ["EqOnly", "Whole", "Over", "Mk"] {
+            for targets in [[bad, beside], [beside, bad]] {
+                let said = made.says(&targets, false);
+                assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
+            }
+        }
+    }
+}
+
+/// A program's end ([`MAKE`]): `T` rests on what `A` says of `used`, and neither on that one's proof nor on what else `A` has.
+const NEEDED: &str = r#"
+  let nat (n : Nat) := mkRawNatLit n
+  let refl (n : Nat) := mkApp2 (mkConst ``rfl [1]) (c ``Nat) (nat n)
+  let is (n : Nat) := mkApp3 (mkConst ``Eq [1]) (c ``Nat) (nat n) (nat n)
+  let by_ (n : Nat) := .letE `h (is n) (refl n) (.bvar 0) false
+  make `A [] [thm `used (by_ 7001) (is 7001), thm `other (by_ 7002) (is 7002)]
+  make `T [`A] [thm `t (c `used) (is 7001)]
+"#;
+
+/// spec 014 FR16: of the pack of a module that isn't checked only what a check needs is read, and no yes rests on a row that says nothing right. Each
+/// of its terms is made wrong by itself, the pack's ids right again, as only somebody can who means to (chance damage is found when the pack is
+/// opened, spec 017 FR74): where the check needs the term, the answer isn't yes; else it's as before.
+#[test]
+fn no_yes_rests_on_a_wrong_row_of_an_import() {
+    use slean_pack::format::SectionKind;
+    use slean_pack::terms::TermTables;
+    use std::collections::BTreeSet;
+    let Some(made) = Made::by(NEEDED, &["A", "T"]) else {
+        return;
+    };
+    assert_eq!(made.official("leanchecker", &["T"]), (true, String::new()));
+    let own = &made.held[1];
+    let target = [Made::name(&"T")];
+    let says = || slean_frontend::leanchecker::fast::check(own, &target, false, 4);
+    says().expect("accepted");
+    let at = own[0].join("A.slean");
+    let whole = std::fs::read(&at).expect("the import's pack");
+    let pack = slean_pack::raw::Pack::of_bytes(whole.clone()).expect("a pack");
+    let (tt, consts) = (TermTables::of(&pack).unwrap(), pack.consts().unwrap());
+    // The rows that a constant's type is made of, or its proof.
+    let of = |name: &str, proof: bool| {
+        let named = |c: &u32| tt.is_name(consts.get(*c).unwrap().name, &Made::name(&name));
+        let c = (0..consts.len()).rev().find(|c| named(c).unwrap());
+        let c = consts.get(c.expect("the constant")).unwrap();
+        let (mut rows, mut left) = (BTreeSet::new(), vec![if proof { c.value } else { c.ty }]);
+        while let Some(e) = left.pop() {
+            if rows.insert(e) {
+                let parts = tt.expr(e).unwrap().subterms();
+                left.extend(parts.into_iter().flatten().map(|e| e.0));
+            }
+        }
+        rows
+    };
+    let needed = of("used", false);
+    assert!(needed.len() > 3 && needed.is_subset(&of("used", true)));
+    let (rows, n) = pack.section(SectionKind::Expr).unwrap();
+    let first = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
+    let mut not_needed = 0;
+    for row in 0..n as u32 {
+        let mut wrong = whole.clone();
+        // (a kind that no term has)
+        wrong[first + row as usize * slean_term::rows::ROW] = 0xff;
+        std::fs::write(&at, slean_pack::write::sealed_again(wrong)).expect("the wrong pack");
+        let said = says();
+        assert_eq!(said.is_ok(), !needed.contains(&row), "row {row}: {said:?}");
+        not_needed += usize::from(said.is_ok());
+    }
+    assert!(not_needed > 5, "{not_needed} of {n}");
 }

@@ -61,14 +61,14 @@ impl Drop for Share {
 impl Left {
     /// Frees it, and what other crates keep for the session ([`on_session_end`]).
     fn free(self) {
-        if let (Some(forget), Some(id)) = (FORGET.get(), self.id) {
-            forget(id);
-        }
         for o in self.objects.into_iter().filter(|&o| o != 0) {
             // SAFETY: a reference that the session held, taken out of it once and released once.
             unsafe { lean_dec(o as *mut lean_object) };
         }
         drop(self.locals);
+        if let (Some(forget), Some(id)) = (FORGET.get(), self.id) {
+            forget(id);
+        }
         crate::task::tell_workers(&self.workers, crate::task::GIVES_BACK);
     }
 }
@@ -84,8 +84,8 @@ const WAITING: usize = 2;
 static FORGET: OnceLock<fn(u64)> = OnceLock::new();
 
 /// spec 044 OQ2: `forget` runs with a session's id once nothing runs its work any more: its runner dropped it
-/// and its last task ended (the IR interpreter's values and environment kept for the session,
-/// `slean_ir::interp::forget_session`). Set once, before any session runs.
+/// and its last task ended, after what it held itself is freed (the IR interpreter's values and environment
+/// kept for the session, `slean_ir::interp::forget_session`). Set once, before any session runs.
 pub fn on_session_end(forget: fn(u64)) {
     let _ = FORGET.set(forget);
 }

@@ -14,12 +14,11 @@ pub use crate::elab::info_tree::main::{with_info_context, with_macro_expansion_i
 use crate::meta::basic::MetaOps;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::core_m::{Context as CoreContext, ContextApi as CoreContextApi};
-use lean_types::lean::elab::tactic::grind::basic::{Context, State, StateApi};
+use lean_types::lean::elab::tactic::grind::basic::{Context, State};
 use lean_types::lean::elab::term::term_elab_m::Context as TermContext;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::basic::{Context as MetaContext, ContextApi as MetaContextApi};
-use lean_types::lean::metavar_context::MetavarDeclApi;
 use lean_types::monad::{CoreM, GrindTacticM, MetaM, TermM};
 use lean_types::prelude::*;
 

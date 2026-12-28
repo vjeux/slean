@@ -8,10 +8,10 @@
 
 use lean_obj::Value as _;
 use lean_obj::{LArray, LString, Nat};
-use lean_types::init::prelude::{
-    Name, PosRaw, PosRawApi, SourceInfo, SourceInfoApi, Syntax, SyntaxApi,
+use lean_types::init::prelude::{Name, PosRaw, SourceInfo, Syntax};
+use lean_types::lean::parser::types::{
+    ParserCacheApi, ParserCacheEntryApi, ParserCacheKeyApi, SyntaxStackApi, TokenCacheEntryApi, *,
 };
-use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_base::lean_text::Text;

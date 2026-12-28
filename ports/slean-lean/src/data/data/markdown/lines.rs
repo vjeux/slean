@@ -8,10 +8,14 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::data::string::defs::SliceApi;
+use lean_types::init::data::string::defs::SlicePosApi;
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::prelude::{Inhabited, PosRaw};
 use lean_types::lean::data::markdown::lines::Lines;
+use lean_types::lean::data::markdown::lines::LinesApi;
 use lean_types::prelude::*;
 use slean_base::utf8;
 use slean_rt::string as rt_string;

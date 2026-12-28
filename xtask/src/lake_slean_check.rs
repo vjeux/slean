@@ -785,6 +785,38 @@ fn step_6(check: &Check) -> Result<(), String> {
     let (mut fs, mut fo) = (Vec::new(), Vec::new());
     files_with(&flag_ws.join(".lake"), "slean", &mut fs);
     files_with(&flag_ws.join(".lake"), "olean", &mut fo);
+    // ... and `lake --olean build`, but not an `--olean` that's an argument of the program that `lake exe` runs: that program has it, and nothing is
+    // built again in the other form for it (GitHub #62).
+    let program_ws = scratch.join("program");
+    write(
+        &program_ws.join("lean-toolchain"),
+        crate::util::TOOLCHAIN_FILE,
+    )?;
+    write(
+        &program_ws.join("lakefile.toml"),
+        "name = \"p\"\n\n[[lean_exe]]\nname = \"says\"\nroot = \"Main\"\n",
+    )?;
+    write(
+        &program_ws.join("Main.lean"),
+        "def main (args : List String) : IO Unit := IO.println s!\"{args}\"\n",
+    )?;
+    let p1 = run_in(
+        &program_ws,
+        &lake,
+        &["exe", "says", "a", "--olean", "--no-cdn"],
+        &native_env,
+    )?;
+    let (mut ps, mut po) = (Vec::new(), Vec::new());
+    files_with(&program_ws.join(".lake"), "slean", &mut ps);
+    files_with(&program_ws.join(".lake"), "olean", &mut po);
+    let p2 = run_in(
+        &program_ws,
+        &lake,
+        &["--olean", "exe", "says", "b"],
+        &native_env,
+    )?;
+    let mut po2 = Vec::new();
+    files_with(&program_ws.join(".lake"), "olean", &mut po2);
     step(
         6,
         "SLEAN_PACK=0, --olean: .olean files",
@@ -793,10 +825,17 @@ fn step_6(check: &Check) -> Result<(), String> {
             && co.len() == 4
             && f1.code == 0
             && fs.is_empty()
-            && fo.len() == 4,
+            && fo.len() == 4
+            && p1.code == 0
+            && p1.out.trim() == "[a, --olean, --no-cdn]"
+            && ps.len() == 1
+            && po.is_empty()
+            && p2.code == 0
+            && p2.out.trim() == "[b]"
+            && po2.len() == 1,
         format!(
-            "SLEAN_PACK=0:\n{}{}\n.slean: {cs:?}\n.olean: {co:?}\n--olean:\n{}{}\n.slean: {fs:?}\n.olean: {fo:?}",
-            c1.out, c1.err, f1.out, f1.err
+            "SLEAN_PACK=0:\n{}{}\n.slean: {cs:?}\n.olean: {co:?}\n--olean:\n{}{}\n.slean: {fs:?}\n.olean: {fo:?}\nexe says a --olean --no-cdn:\n{}{}\n.slean: {ps:?}\n.olean: {po:?}\n--olean exe says b:\n{}{}\n.olean: {po2:?}",
+            c1.out, c1.err, f1.out, f1.err, p1.out, p1.err, p2.out, p2.err
         ),
     );
     Ok(())

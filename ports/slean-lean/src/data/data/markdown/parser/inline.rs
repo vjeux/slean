@@ -31,16 +31,25 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::data::string::defs::{Slice, SlicePos};
 use lean_types::init::data::string::subslice::Subslice;
+use lean_types::init::data::string::subslice::SubsliceApi;
 use lean_types::init::prelude::Inhabited;
+use lean_types::lean::data::markdown::inline::InlineApi;
+use lean_types::lean::data::markdown::inline::InlineCodeContentApi;
+use lean_types::lean::data::markdown::inline::LinkTargetApi;
+use lean_types::lean::data::markdown::inline::ReferenceLinkFormApi;
 use lean_types::lean::data::markdown::inline::{
     Inline, InlineCodeContent, LinkDestination, LinkLabel, LinkTarget, LinkTitle, RefTarget,
     ReferenceLinkForm,
 };
+use lean_types::lean::data::markdown::inline_cursor::InlineContextApi;
+use lean_types::lean::data::markdown::inline_cursor::InlineCursorApi;
 use lean_types::lean::data::markdown::inline_cursor::{InlineContext, InlineCursor};
 use lean_types::lean::data::markdown::inline_source::InlineSource;
 use lean_types::lean::data::markdown::lines::Lines;
 use lean_types::lean::data::markdown::parser::emphasis::InlineTok;
 use lean_types::lean::data::markdown::parser::html::HtmlScanMemo;
+use lean_types::lean::data::markdown::parser::inline::BracketOpenerApi;
+use lean_types::lean::data::markdown::parser::inline::InlineTokenizerStateApi;
 use lean_types::lean::data::markdown::parser::inline::{BracketOpener, InlineTokenizerState};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
@@ -86,7 +95,7 @@ fn parse_character_reference(src: &Src, cur: Cur) -> Option<(Inline, usize)> {
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.isEmailLocalChar",
     boxed
 )]
-fn email_local_char(c: char) -> bool {
+pub fn email_local_char(c: char) -> bool {
     c.is_ascii_alphanumeric()
         || matches!(
             c,
@@ -899,7 +908,7 @@ impl TState {
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.mayBeginInline",
     boxed
 )]
-fn may_begin_inline(latex_math: bool, c: char) -> bool {
+pub fn may_begin_inline(latex_math: bool, c: char) -> bool {
     matches!(
         c,
         '\\' | '`' | '!' | '[' | ']' | '<' | '&' | '*' | '_' | '\n' | '\r'
@@ -931,7 +940,7 @@ fn unit() -> Obj {
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.countSequence",
     boxed
 )]
-fn count_sequence_export(s: &Slice, cur: InlineCursor, c: char) -> Prod<Nat, SlicePos> {
+pub fn count_sequence_export(s: &Slice, cur: InlineCursor, c: char) -> Prod<Nat, SlicePos> {
     let src = Src::new(s, cur.source());
     let (n, after) = count_sequence(&src, Cur::of(&cur), c);
     Prod::new(Nat::small(n), pos_at(after))
@@ -941,7 +950,7 @@ fn count_sequence_export(s: &Slice, cur: InlineCursor, c: char) -> Prod<Nat, Sli
 #[lean_obj::lean_export(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseCharacterReference?"
 )]
-fn parse_character_reference_q(s: Slice, cur: InlineCursor) -> LOption<Prod<Inline, SlicePos>> {
+pub fn parse_character_reference_q(s: Slice, cur: InlineCursor) -> LOption<Prod<Inline, SlicePos>> {
     let src = Src::new(&s, cur.source());
     LOption::from_option(
         parse_character_reference(&src, Cur::of(&cur)).map(|(i, p)| Prod::new(i, pos_at(p))),
@@ -953,7 +962,7 @@ fn parse_character_reference_q(s: Slice, cur: InlineCursor) -> LOption<Prod<Inli
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolinkUri?",
     boxed
 )]
-fn parse_autolink_uri_q(s: &Slice, cur: InlineCursor) -> LOption<SlicePos> {
+pub fn parse_autolink_uri_q(s: &Slice, cur: InlineCursor) -> LOption<SlicePos> {
     let src = Src::new(s, cur.source());
     LOption::from_option(parse_autolink_uri(&src, Cur::of(&cur)).map(pos_at))
 }
@@ -963,7 +972,7 @@ fn parse_autolink_uri_q(s: &Slice, cur: InlineCursor) -> LOption<SlicePos> {
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolinkEmail?",
     boxed
 )]
-fn parse_autolink_email_q(s: &Slice, cur: InlineCursor) -> LOption<SlicePos> {
+pub fn parse_autolink_email_q(s: &Slice, cur: InlineCursor) -> LOption<SlicePos> {
     let src = Src::new(s, cur.source());
     LOption::from_option(parse_autolink_email(&src, Cur::of(&cur)).map(pos_at))
 }
@@ -973,7 +982,7 @@ fn parse_autolink_email_q(s: &Slice, cur: InlineCursor) -> LOption<SlicePos> {
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseAutolink?",
     boxed
 )]
-fn parse_autolink_q(s: &Slice, cur: InlineCursor) -> LOption<Prod<Inline, SlicePos>> {
+pub fn parse_autolink_q(s: &Slice, cur: InlineCursor) -> LOption<Prod<Inline, SlicePos>> {
     let src = Src::new(s, cur.source());
     LOption::from_option(parse_autolink(&src, Cur::of(&cur)).map(|(i, p)| Prod::new(i, pos_at(p))))
 }
@@ -983,7 +992,7 @@ fn parse_autolink_q(s: &Slice, cur: InlineCursor) -> LOption<Prod<Inline, SliceP
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseRawHtml?",
     boxed
 )]
-fn parse_raw_html_q(
+pub fn parse_raw_html_q(
     s: &Slice,
     cur: InlineCursor,
     memo: HtmlScanMemo,
@@ -1002,7 +1011,7 @@ fn parse_raw_html_q(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.skipInlineWs",
     boxed
 )]
-fn skip_inline_ws_export(s: &Slice, cur: InlineCursor) -> SlicePos {
+pub fn skip_inline_ws_export(s: &Slice, cur: InlineCursor) -> SlicePos {
     let src = Src::new(s, cur.source());
     pos_at(skip_inline_ws(&src, Cur::of(&cur)))
 }
@@ -1012,7 +1021,7 @@ fn skip_inline_ws_export(s: &Slice, cur: InlineCursor) -> SlicePos {
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseInlineLinkTarget?",
     boxed
 )]
-fn parse_inline_link_target_q(
+pub fn parse_inline_link_target_q(
     s: &Slice,
     cur: InlineCursor,
 ) -> LOption<Prod<LinkDestination, Prod<LOption<LinkTitle>, SlicePos>>> {
@@ -1028,7 +1037,7 @@ fn parse_inline_link_target_q(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.classifyDelim",
     boxed
 )]
-fn classify_delim_export(ch: char, prev_char: char, next_char: char) -> Prod<Obj, Obj> {
+pub fn classify_delim_export(ch: char, prev_char: char, next_char: char) -> Prod<Obj, Obj> {
     let (can_open, can_close) = classify_delim(ch, prev_char, next_char);
     Prod::new(
         Obj::boxed(can_open as usize),
@@ -1041,7 +1050,7 @@ fn classify_delim_export(ch: char, prev_char: char, next_char: char) -> Prod<Obj
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.linkRef",
     boxed
 )]
-fn link_ref_export(s: &Slice, label: &Lines, ctx: &InlineContext) -> LOption<RefTarget> {
+pub fn link_ref_export(s: &Slice, label: &Lines, ctx: &InlineContext) -> LOption<RefTarget> {
     LOption::from_option(link_ref(&Ctx::of(s, ctx), label))
 }
 
@@ -1050,7 +1059,7 @@ fn link_ref_export(s: &Slice, label: &Lines, ctx: &InlineContext) -> LOption<Ref
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?",
     boxed
 )]
-fn parse_link_suffix_q(
+pub fn parse_link_suffix_q(
     s: &Slice,
     open_bracket: Subslice,
     close_bracket: Subslice,
@@ -1072,7 +1081,7 @@ fn parse_link_suffix_q(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.inlineForm",
     boxed
 )]
-fn parse_link_suffix_q_inline_form(
+pub fn parse_link_suffix_q_inline_form(
     s: &Slice,
     after_close_rest: &InlineCursor,
     ctx: &InlineContext,
@@ -1087,7 +1096,7 @@ fn parse_link_suffix_q_inline_form(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.referenceForm",
     boxed
 )]
-fn parse_link_suffix_q_reference_form(
+pub fn parse_link_suffix_q_reference_form(
     s: &Slice,
     open_bracket: Subslice,
     close_bracket: Subslice,
@@ -1112,7 +1121,7 @@ fn parse_link_suffix_q_reference_form(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.shortcutForm",
     boxed
 )]
-fn parse_link_suffix_q_shortcut_form(
+pub fn parse_link_suffix_q_shortcut_form(
     s: &Slice,
     open_bracket: Subslice,
     close_bracket: Subslice,
@@ -1134,7 +1143,7 @@ fn parse_link_suffix_q_shortcut_form(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseLinkSuffix?.interiorLabel?",
     boxed
 )]
-fn parse_link_suffix_q_interior_label_q(
+pub fn parse_link_suffix_q_interior_label_q(
     s: &Slice,
     open_bracket: Subslice,
     close_bracket: Subslice,
@@ -1167,7 +1176,7 @@ pub fn inst_inhabited_bracket_opener_default(s: &Slice) -> BracketOpener {
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.instInhabitedBracketOpener",
     boxed
 )]
-fn inst_inhabited_bracket_opener(s: &Slice) -> Inhabited<BracketOpener> {
+pub fn inst_inhabited_bracket_opener(s: &Slice) -> Inhabited<BracketOpener> {
     Inhabited::mk(inst_inhabited_bracket_opener_default(s))
 }
 
@@ -1177,7 +1186,7 @@ fn inst_inhabited_bracket_opener(s: &Slice) -> Inhabited<BracketOpener> {
     boxed,
     red_arg(x1)
 )]
-fn inline_tokenizer_state_init(_s: &Slice, src: InlineSource) -> InlineTokenizerState {
+pub fn inline_tokenizer_state_init(_s: &Slice, src: InlineSource) -> InlineTokenizerState {
     use crate::data::data::markdown::inline_source::{
         inline_source_start_pos, inline_source_stop_pos,
     };
@@ -1208,7 +1217,7 @@ fn inline_tokenizer_state_init(_s: &Slice, src: InlineSource) -> InlineTokenizer
     red_arg(x1, x2, x3, x4, x6),
     red_arg_boxed
 )]
-fn recognize_export(
+pub fn recognize_export(
     _s: &Slice,
     tok: InlineTok,
     match_start: SlicePos,
@@ -1231,7 +1240,7 @@ fn recognize_export(
     red_arg(x0 borrowed, x2),
     red_arg_boxed
 )]
-fn skip_char_export(
+pub fn skip_char_export(
     s: &Slice,
     _ctx: &InlineContext,
     st: InlineTokenizerState,
@@ -1246,7 +1255,7 @@ fn skip_char_export(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.skipText",
     boxed
 )]
-fn skip_text_export(
+pub fn skip_text_export(
     s: &Slice,
     ctx: &InlineContext,
     st: InlineTokenizerState,
@@ -1263,7 +1272,7 @@ fn skip_text_export(
     red_arg(x1, x2, x4),
     red_arg_boxed
 )]
-fn skip_past_export(
+pub fn skip_past_export(
     _s: &Slice,
     new_rest: InlineCursor,
     new_prev: char,
@@ -1281,7 +1290,7 @@ fn skip_past_export(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.parseCode?",
     boxed
 )]
-fn parse_code_q(
+pub fn parse_code_q(
     s: &Slice,
     cur: InlineCursor,
     _ctx: &InlineContext,
@@ -1302,7 +1311,7 @@ fn parse_code_q(
     boxed,
     red_arg(x2)
 )]
-fn finalize_tokens_export(
+pub fn finalize_tokens_export(
     _s: &Slice,
     _ctx: &InlineContext,
     st: InlineTokenizerState,
@@ -1317,7 +1326,7 @@ fn finalize_tokens_export(
     boxed,
     red_arg(x1, x2, x3, x5)
 )]
-fn open_bracket_export(
+pub fn open_bracket_export(
     _s: &Slice,
     bang_q: LOption<Subslice>,
     bracket: Subslice,
@@ -1337,7 +1346,7 @@ fn open_bracket_export(
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.closeBracket",
     boxed
 )]
-fn close_bracket_export(
+pub fn close_bracket_export(
     s: &Slice,
     close_bracket: Subslice,
     ctx: &InlineContext,
@@ -1358,7 +1367,7 @@ fn close_bracket_export(
     red_arg(x1, x2),
     red_arg_boxed
 )]
-fn close_bracket_deactivate_below(
+pub fn close_bracket_deactivate_below(
     _s: &Slice,
     brackets: LArray<BracketOpener>,
     is_link: bool,
@@ -1377,7 +1386,7 @@ fn close_bracket_deactivate_below(
     boxed,
     red_arg(x1, x2)
 )]
-fn close_bracket_deactivate_from(
+pub fn close_bracket_deactivate_from(
     _s: &Slice,
     brackets: LArray<BracketOpener>,
     i: Nat,
@@ -1405,7 +1414,7 @@ fn deactivate_from_export(brackets: LArray<BracketOpener>, i: usize) -> LArray<B
     "_private.Lean.Data.Markdown.Parser.Inline.0.Lean.Markdown.tokenizeInlines",
     boxed
 )]
-fn tokenize_inlines(
+pub fn tokenize_inlines(
     s: Slice,
     ctx: &InlineContext,
     st: InlineTokenizerState,

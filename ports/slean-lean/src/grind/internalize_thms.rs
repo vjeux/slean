@@ -20,13 +20,11 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::tactic::grind::extension::{
-    EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindApi, InjectiveTheorem,
-    InjectiveTheoremApi,
+    EMatchTheorem, EMatchTheoremKind, InjectiveTheorem, InjectiveTheoremApi,
 };
 use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
 use lean_types::lean::meta::tactic::grind::types::{
-    EMatchDiagSource, EMatchDiagSourceApi, GoalStateApi, InjectiveStateApi, SplitSource,
-    SplitSourceApi,
+    EMatchDiagSource, InjectiveStateApi, SplitSource,
 };
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;

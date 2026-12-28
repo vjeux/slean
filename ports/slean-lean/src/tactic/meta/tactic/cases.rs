@@ -24,18 +24,15 @@ use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{ConstantInfoView, InductiveVal};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::cases::{
-    ByCasesSubgoal, ByCasesSubgoalApi, CasesSubgoal, CasesSubgoalApi, GeneralizeIndicesSubgoal,
-    GeneralizeIndicesSubgoalApi,
+    ByCasesSubgoal, CasesSubgoal, GeneralizeIndicesSubgoal, GeneralizeIndicesSubgoalApi,
 };
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
-use lean_types::lean::meta::tactic::induction::{
-    AltVarNames, InductionSubgoal, InductionSubgoalApi,
-};
+use lean_types::lean::meta::tactic::induction::{AltVarNames, InductionSubgoal};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

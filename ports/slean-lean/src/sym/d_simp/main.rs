@@ -13,8 +13,8 @@ use crate::sym::d_simp::d_simp_m::{
 use lean_obj::{Nat, Value};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DResult, ResultView, StateApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::monad::DSimpM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;

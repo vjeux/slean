@@ -8,7 +8,7 @@
 
 use crate::core::rt::names::name;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::lean::parser::types::{Parser, ParserApi, ParserInfo, ParserInfoApi};
+use lean_types::lean::parser::types::{Parser, ParserInfo};
 use lean_types::prelude::*;
 
 mod paps {

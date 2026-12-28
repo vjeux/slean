@@ -14,7 +14,7 @@ use crate::tactic::calls;
 use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclKind, LocalDeclView};
 use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::prelude::*;
@@ -295,8 +295,6 @@ pub mod exports {
     use super::*;
     use lean_types::Prod;
     #[allow(unused_imports)]
-    use lean_types::prelude::*;
-
     #[lean_obj::lean_export("Lean.MVarId.assertAfter", boxed)]
     pub fn assert_after(
         m: &mut MetaM<'_>,

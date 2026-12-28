@@ -6,21 +6,18 @@
 #![forbid(unsafe_code)]
 
 use crate::meta::basic::{MetaM, MetaOps};
-use crate::meta::imports::{self as lean, MetaResult};
+use crate::meta::imports::{self as lean, AbstractMVarsResult, MetaResult};
 use lean_obj::except::catch_internal_id;
 
-use crate::core::rt::trace::{option_trace_result, with_trace_node};
-use crate::meta::imports::AbstractMVarsResult;
+use crate::core::rt::trace::{TraceM, option_trace_result, with_trace_node};
+
 #[allow(unused_imports)]
 use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
-use lean_types::lean::meta::basic::SynthInstanceCacheKey;
-
-use lean_types::lean::meta::basic::SynthInstanceCacheEntry;
+use lean_types::lean::meta::basic::{SynthInstanceCacheEntry, SynthInstanceCacheKey};
 
 use crate::core::rt::core_m::{CoreM, CoreOps};
 use crate::core::rt::imports as core_lean;
 use crate::core::rt::message::{MessageData, indent_expr};
-use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::*;
 use crate::m;
 use slean_base::number::Natural;
@@ -236,11 +233,17 @@ pub mod exports {
 // Meta's cache (`SynthInstanceCache`): which entry holds, and the ones an answer makes.
 
 pub mod cache {
+    use lean_types::lean::environment::DeclChangeLogApi;
+    use lean_types::lean::meta::basic::SynthInstanceCacheApi;
+    use lean_types::lean::meta::basic::SynthInstanceRelevantLocalInstsApi;
+    use lean_types::lean::meta::basic::SynthInstanceSharedEntryApi;
+    use lean_types::lean::meta::basic::{SynthInstanceCacheEntryApi, SynthInstanceCacheKeyApi};
+
     use super::*;
     use lean_obj::closure::Closure;
     use slean_rt::containers::PersistentHashMapExt;
 
-    use lean_types::lean::core_m::RecordedDeps;
+    use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi};
     use lean_types::lean::meta::basic::{
         SynthInstanceCache, SynthInstanceRelevantLocalInsts, SynthInstanceSharedEntry,
     };
@@ -362,7 +365,7 @@ pub mod cache {
         "_private.Lean.Meta.SynthInstance.0.Lean.Meta.maxSharedEntries",
         module = "Lean.Meta.SynthInstance"
     )]
-    fn max_shared_entries() -> lean_obj::Nat {
+    pub fn max_shared_entries() -> lean_obj::Nat {
         lean_obj::Nat::small(MAX_SHARED_ENTRIES)
     }
 

@@ -22,11 +22,8 @@ pub mod type_analysis;
 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Pass, PreProcessContextApi, PreProcessStateApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass;
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp;
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;
 

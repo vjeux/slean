@@ -17,18 +17,16 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::app_args;
 use lean_obj::{LArray, LString, Nat, Value};
-use lean_types::init::data::rat::basic::{Rat, RatApi};
-use lean_types::init::grind::config::{Config, ConfigApi};
+use lean_types::init::data::rat::basic::Rat;
+use lean_types::init::grind::config::Config;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
+use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
-use lean_types::lean::meta::tactic::grind::types::{
-    CaseTraceApi, EMatchStateApi, ENode, ENodeApi, Goal, GoalApi, GoalStateApi, SplitStateApi,
-};
+use lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
+use lean_types::lean::meta::tactic::grind::types::{CaseTraceApi, ENode, Goal};
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};

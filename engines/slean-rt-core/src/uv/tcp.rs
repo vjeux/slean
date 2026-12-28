@@ -35,7 +35,7 @@ pub(crate) struct TcpObj {
     closed: bool,
 }
 
-static CLASS: OnceLock<usize> = OnceLock::new();
+pub(super) static CLASS: OnceLock<usize> = OnceLock::new();
 
 /// # Safety
 /// Called by the runtime once, as the external object holding the `TcpObj` `p` dies.
@@ -259,10 +259,7 @@ unsafe fn recv_read(t: *mut Tcp, nread: isize) {
             promise_resolve(mk_except_ok(lean_box(0)), promise);
         } else {
             lean_dec(arr);
-            promise_resolve(
-                mk_except_err(crate::io::lean_decode_uv_error(nread as c_int, null_mut())),
-                promise,
-            );
+            promise_resolve(mk_except_err(super::uv_error(nread as c_int)), promise);
         }
         lean_dec(promise);
         // the event loop does not own the object anymore
@@ -294,10 +291,7 @@ unsafe fn readable_read(t: *mut Tcp, nread: isize) {
         if nread == UV_EOF {
             promise_resolve(mk_except_ok(lean_box(0)), promise);
         } else if nread < 0 && nread != UV_ENOBUFS {
-            promise_resolve(
-                mk_except_err(crate::io::lean_decode_uv_error(nread as c_int, null_mut())),
-                promise,
-            );
+            promise_resolve(mk_except_err(super::uv_error(nread as c_int)), promise);
         } else {
             promise_resolve(mk_except_ok(lean_box(1)), promise);
         }

@@ -226,7 +226,7 @@ pub fn replay_from_fresh(module: Name) -> Result<(), IoError> {
     // `try act env finally env.freeRegions`.
     let r = (|| -> Result<(), IoError> {
         let empty = slean_lean::env::environment::mk_empty_environment(0)?;
-        let constants = slean_lean::env::environment::constants(env.clone());
+        let constants = slean_lean::env::environment::all_constants(env.clone());
         // v4.37: `env.constants.map₁.foldl (fun m n c => m.insert n c) ({} : Std.HashMap Name
         // ConstantInfo)` (the imported constants in their tries' order); before, `map₁` itself.
         let map1: HashMap<Name, ConstantInfo> = {
@@ -455,12 +455,7 @@ pub fn check_olean(
     .clone();
     let sp: List<FilePath> = lean_types::externs::init::system::st::r_ref_get_(&sp_ref);
     // (Lean looks through the search path once for each target)
-    let ext = LString::new(slean_base::part::Part::Olean.ext());
-    let mut there = Vec::new();
-    for p in slean_lean::data::util::path::find_all_with_ext(&sp, ext)?.iter() {
-        let m = slean_lean::data::util::path::search_module_name_of_file_name(p.clone(), &sp)?;
-        there.extend(m.get().cloned());
-    }
+    let there = slean_lean::data::util::path::modules_in(&sp)?;
     let target_modules = target_modules(&targets, &there, fresh)
         .map_err(|target| user_error(format!("Could not find any oleans for: {target}")))?;
     if fresh {

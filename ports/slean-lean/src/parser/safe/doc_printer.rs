@@ -7,9 +7,16 @@
 use super::doc_formatter::{code_string, reindented, text_string, trailing_line_endings};
 use super::view::*;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Syntax, SyntaxView, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Syntax, SyntaxView, TSyntax};
 use lean_types::lean::doc_string::types::MathMode;
-use lean_types::lean::doc_string::view::*;
+use lean_types::lean::doc_string::view::{
+    BlockquoteViewApi, BoldViewApi, CodeBlockViewApi, CodeViewApi, CommandViewApi, DescItemViewApi,
+    DescListViewApi, DirectiveViewApi, EmphViewApi, FootnoteRefViewApi, FootnoteViewApi,
+    HeaderViewApi, ImageViewApi, LinkRefViewApi, LinkViewApi, MathViewApi, MetadataViewApi,
+    OrderedListItemViewApi, OrderedListViewApi, ParaViewApi, TextViewApi, UnorderedListItemViewApi,
+    UnorderedListViewApi, *,
+};
+use lean_types::lean::pretty_printer::formatter::FormatterStateApi;
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
 use slean_init::core_data::init::data::string::defs::push_n;
@@ -736,7 +743,7 @@ fn null_kind() -> lean_types::init::prelude::Name {
 /// Port entries of the printer, with abi-gen's signatures.
 pub mod entries {
     use super::*;
-    use lean_types::{Boxed, BoxedApi};
+    use lean_types::Boxed;
 
     fn opt_char(c: Option<char>) -> lean_types::Option<Boxed<u32>> {
         match c {

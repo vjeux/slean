@@ -10,7 +10,7 @@
 
 use crate::grind::handles::Res;
 use lean_obj::{Int, LArray, Nat};
-use lean_types::init::data::rat::basic::{Rat, RatApi};
+use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;

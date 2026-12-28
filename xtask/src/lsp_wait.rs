@@ -5,10 +5,11 @@
 //! The builds' benchmarks say how long a whole file takes. An editor asks for less than that, and first: what stands on the screen, not
 //! what stands at the file's end.
 
-use crate::edit_replay::{median, proof_near_the_end};
+use crate::edit_replay::proof_near_the_end;
 use crate::lsp_replay::{Lsp, file_uri, hover_positions, position};
 use crate::util::Args;
 use serde_json::json;
+use slean_oracle::turns::{self, median};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -106,8 +107,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for file in &args.positional {
         let mut of_file: [Waits; 2] = Default::default();
         for round in 0..num("rounds", 3)? {
-            // (whose turn is first changes: the second one finds the files read)
-            for side in [round % 2, (round + 1) % 2] {
+            // (whoever is second finds the files read)
+            for side in turns::order(2, round) {
                 let waits = session(&sides[side].1, file, &options)
                     .map_err(|e| format!("{file}, {}: {e}", sides[side].0))?;
                 for (what, took) in waits {

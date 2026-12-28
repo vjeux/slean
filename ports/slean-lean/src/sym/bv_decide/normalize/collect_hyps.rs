@@ -13,14 +13,12 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::meta::sym::intro::{IntrosResult, IntrosResultView};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    PreProcessContextApi, PreProcessStateApi, Target, TargetView,
-};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Target, TargetView};
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{
     Hyp, HypApi, HypSource, HypSourceApi,
 };
-use lean_types::lean::meta::tactic::grind::types::{ENodeApi, Goal, GoalApi, GoalStateApi};
-use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
+use lean_types::lean::meta::tactic::grind::types::Goal;
+use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
 use lean_types::monad::{GoalM, GrindM, PreProcessM, SymM};
 use lean_types::prelude::*;
 

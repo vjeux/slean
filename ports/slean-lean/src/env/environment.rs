@@ -8,17 +8,16 @@ use lean_obj::monad::Keeper;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::compat::{CompatWriteLog, env_ext_name};
 use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::lean::const_map::ConstMapApi;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, ConstantVal, ConstantValApi, DefinitionSafety, DefinitionValApi,
+    ConstantInfo, ConstantInfoView, ConstantVal, DefinitionSafety,
 };
 use lean_types::lean::environment::{
-    AsyncBranch, AsyncConst, AsyncConstApi, AsyncConstantInfo, AsyncConstantInfoApi, AsyncConsts,
-    AsyncConstsApi, AsyncContextApi, AsyncMode, AsyncModeView, ConstantKind, Diagnostics,
-    DiagnosticsApi, EnvExtension, EnvironmentHeader, EnvironmentHeaderApi, KernelEnvironment,
-    KernelEnvironmentApi, LeanEnvironment, LeanEnvironmentApi, OLeanEntries, OLeanEntriesApi,
-    OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi, PersistentEnvExtensionState,
-    PersistentEnvExtensionStateApi, RealizationContext, RealizationContextApi, VisibilityMapApi,
+    AsyncBranch, AsyncConst, AsyncConstApi, AsyncConstantInfo, AsyncConsts, AsyncConstsApi,
+    AsyncContextApi, AsyncMode, AsyncModeView, ConstantKind, Diagnostics, DiagnosticsApi,
+    EnvExtension, EnvironmentHeader, KernelEnvironment, LeanEnvironment, OLeanEntries, OLeanLevel,
+    PersistentEnvExtension, PersistentEnvExtensionState, RealizationContext, RealizationContextApi,
 };
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
@@ -27,11 +26,14 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::{List, Task};
 use slean_base::names::NameLit;
+use slean_base::regions;
+use slean_rt::containers::asked;
 use slean_rt::containers::const_map::ConstMapExt;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt, TreeMapExt};
 
 type ConstMap = lean_types::compat::KernelConstants;
+use lean_types::lean_std::data::d_tree_map::internal::def::ImplApi;
 use lean_types::prelude::*;
 use slean_record::{ConstPart, Fp, Read, keyed};
 use std::cell::Cell;
@@ -668,6 +670,9 @@ pub fn add_entry(
         slean_record::write_ext_entry(fp, efp);
         ENTRY_WRITE.set(Some((fp, efp.is_some())));
     }
+    if is_a_program_s(&ext) {
+        given_state(&ext);
+    }
     // `ext.toEnvExtension.modifyState env fun s => { s with state := ext.addEntryFn s.state b }`
     let add = ext.add_entry_fn().clone();
     let f = pea_lam_0_pap(add, b);
@@ -691,6 +696,18 @@ fn imported_entries(state: &Obj, m: &Nat) -> Option<LArray<Obj>> {
 /// the server's); an invalid extension or module panics as Lean does.
 #[lean_obj::lean_export("Lean.PersistentEnvExtension.getModuleEntries", erased = [0, 1, 2], boxed, red_arg(x3, x4 borrowed, x5 borrowed, x6 borrowed, x7), red_arg_boxed, repr(x7 = u8))]
 pub fn get_module_entries(
+    inst: Inhabited<Obj>,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    m: &Nat,
+    level: OLeanLevel,
+) -> LArray<Obj> {
+    asked_for_table(ext, env, m);
+    module_entries_for_names(inst, ext, env, m, level)
+}
+/// [`get_module_entries`] for a lookup of names that the module `m` has: which it has an answer for or not, no new one
+/// changes that.
+pub fn module_entries_for_names(
     inst: Inhabited<Obj>,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
     env: &LeanEnvironment,
@@ -729,6 +746,16 @@ pub fn imported_module_entries(
 }
 /// `PersistentEnvExtension.getModuleIREntries ext env m`: the interpreter's, `#[]` past the end.
 pub fn get_module_ir_entries(
+    inst: Inhabited<Obj>,
+    ext: &PersistentEnvExtension<Obj, Obj, Obj>,
+    env: &LeanEnvironment,
+    m: &Nat,
+) -> LArray<Obj> {
+    asked_for_table(ext, env, m);
+    module_ir_entries_for_names(inst, ext, env, m)
+}
+/// [`get_module_ir_entries`] as [`module_entries_for_names`].
+pub fn module_ir_entries_for_names(
     inst: Inhabited<Obj>,
     ext: &PersistentEnvExtension<Obj, Obj, Obj>,
     env: &LeanEnvironment,
@@ -805,6 +832,7 @@ pub fn persistent_get_state(
     async_decl: Name,
     gen_recorded: bool,
 ) -> Obj {
+    given_state(ext);
     persistent_state_ref(
         || inst.default().clone(),
         ext,
@@ -1784,6 +1812,7 @@ fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
 )]
 pub fn to_kernel_env(env: LeanEnvironment) -> KernelEnvironment {
     slean_record::record_consts(ConstPart::Body);
+    asked::give(env.checked().get().constants_unrecorded().imported_obj());
     env.checked().get().clone()
 }
 /// `Environment.setExporting env isExporting`: ignored outside the module system.
@@ -1889,17 +1918,19 @@ pub fn import_env_q(env: LeanEnvironment) -> LOption<LeanEnvironment> {
 /// `withoutModifyingEnv` alone, as in Lean: [`crate::env::monad_env::without_modifying_env`], which
 /// every port of one calls.
 #[lean_obj::lean_export("Lean.Environment.unlockAsync")]
-pub(in crate::env) fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
+pub fn unlock_async(env: LeanEnvironment) -> LeanEnvironment {
     env.with_async_ctx_q(LOption::from_option(None))
 }
 /// `Environment.constants env`: the kernel's (blocks on `checked`), for compiled code: a read of
 /// every constant, whole (as [`to_kernel_env`]).
 #[lean_obj::lean_export("Lean.Environment.constants")]
-pub fn constants(env: LeanEnvironment) -> ConstMap {
-    constants_up_to(&env, ConstPart::Body).clone()
+pub fn all_constants(env: LeanEnvironment) -> ConstMap {
+    let all = constants_up_to(&env, ConstPart::Body);
+    asked::give(all.imported_obj());
+    all.clone()
 }
-/// `env.constants` for Rust callers, lent: a read of every constant, each up to its `part`, which
-/// the caller looks at no further than.
+/// `env.constants` for Rust callers, lent: a read of every constant of the file, each up to its `part`, which
+/// the caller looks at no further than. (Who goes through the imports' says so: [`asked::everything`].)
 pub fn constants_up_to(env: &LeanEnvironment, part: ConstPart) -> &ConstMap {
     slean_record::record_consts(part);
     env.checked().get().constants_unrecorded()
@@ -1944,10 +1975,14 @@ pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
     };
     let declared = || within(k.constants_unrecorded().imported_obj());
     let made = || within(k.imported_extra_consts().as_obj());
-    match slean_rt::containers::const_map::looks_like_codegen_name(n) {
+    let found = match slean_rt::containers::const_map::looks_like_codegen_name(n) {
         true => made().or_else(declared),
         false => declared().or_else(made),
+    };
+    if found.is_none() {
+        asked::nobody_has(n);
     }
+    found
 }
 /// `Environment.getModuleIdxFor? env declName`.
 #[lean_obj::lean_export("Lean.Environment.getModuleIdxFor?", boxed)]
@@ -2518,6 +2553,7 @@ pub fn persistent_modify_state(
     bump_gen: bool,
     log: CompatWriteLog,
 ) -> LeanEnvironment {
+    given_state(&ext);
     let g = pems_lam_0_pap(f).into_obj();
     let e = EnvExtension::<Obj>::cast_ref(ext.to_env_extension().as_obj()).clone();
     env_ext_modify_state(e, env, g, async_mode, async_decl, bump_gen, log)
@@ -3129,17 +3165,19 @@ fn module_ranks(
     env: &LeanEnvironment,
 ) -> std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    type Kept = Vec<(
+    type Ranks = (
         lean_obj::Shared<LArray<Name>>,
         std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>>,
-    )>;
-    static KEPT: crate::sync::Mutex<Kept> = crate::sync::Mutex::new(Vec::new());
+    );
+    static KEPT: crate::sync::Mutex<Vec<regions::Kept<Ranks>>> =
+        crate::sync::Mutex::new(Vec::new());
     let names = header(env).module_names().clone();
     let addr = names.as_obj().addr();
     if let Some((_, r)) = KEPT
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
+        .filter_map(regions::Kept::held)
         .find(|(n, _)| n.get().as_obj().addr() == addr)
     {
         return r.clone();
@@ -3154,7 +3192,10 @@ fn module_ranks(
     if kept.len() >= 8 {
         kept.remove(0);
     }
-    kept.push((lean_obj::Shared::new(names), ranks.clone()));
+    kept.push(regions::Kept::new((
+        lean_obj::Shared::new(names),
+        ranks.clone(),
+    )));
     ranks
 }
 
@@ -5031,12 +5072,7 @@ slean_base::session_cache! {
 /// spec 010 FR24: releases this thread's realization entry (the last realization context it used,
 /// which keeps that context's realized constants alive), as a task manager worker goes idle.
 fn release_thread_realize_parts() {
-    let old = REALIZE_PARTS
-        .try_with_fresh(|c| c.try_borrow_mut().ok().map(|mut c| std::mem::take(&mut *c)))
-        .ok()
-        .flatten();
-    // a `Kept`: released, or forgotten if regions were unmapped since
-    drop(old);
+    let _ = REALIZE_PARTS.try_with(slean_base::session_cache::SessionCache::clear);
 }
 
 /// The realization reference `r`, read and written as it is: what is in it is the port's own, which
@@ -5200,8 +5236,8 @@ type ConstNodes = lean_types::lean_std::data::d_tree_map::internal::def::Impl<Na
 /// initial ones, with no entries. They're made once for each import, as an import makes its own once (`mkInitial` can make a
 /// reference cell, or throw), and known by the address of its list of module data, which all its environments share.
 struct StatesSince {
-    /// Nothing else gets its address meanwhile.
-    module_data: lean_obj::Shared<Obj>,
+    /// The list, held: nothing else gets its address meanwhile.
+    _module_data: regions::Kept<lean_obj::Shared<Obj>>,
     /// The number of extensions the import has states of.
     first: usize,
     /// The states of the next ones.
@@ -5211,8 +5247,11 @@ struct StatesSince {
     /// What has these states so far, by the address of what it's made of, which is kept with it: nothing else gets that address.
     /// These are constants, lists of them and nodes of maps of them. They're shared: an environment's list goes on as the one that
     /// was there before it, and so does that of the constants below a constant. Each is made once.
-    made: crate::sync::Mutex<std::collections::HashMap<usize, [lean_obj::Shared<Obj>; 2]>>,
+    made: crate::sync::Mutex<regions::Kept<Made>>,
 }
+
+/// [`StatesSince::made`].
+type Made = std::collections::HashMap<usize, [lean_obj::Shared<Obj>; 2]>;
 
 impl StatesSince {
     /// What the session's imports have.
@@ -5284,13 +5323,13 @@ impl StatesSince {
             let mut together = now.map_or_else(Vec::new, |now| now.states.clone());
             together.extend(states.into_iter().skip(together.len()));
             let its = std::sync::Arc::new(StatesSince {
-                module_data: lean_obj::Shared::new(module_data.clone()),
+                _module_data: regions::Kept::new(lean_obj::Shared::new(module_data.clone())),
                 first,
                 states: together,
                 registered: registered.len(),
                 made: Default::default(),
             });
-            all.insert(its.module_data.get().addr(), its.clone());
+            all.insert(module_data.addr(), its.clone());
             its
         });
         threw.map_or(Ok(its), Err)
@@ -5338,15 +5377,16 @@ impl StatesSince {
     fn forget_others(&self, consts: &List<AsyncConst>) {
         let at = consts.as_obj().addr();
         let made = || self.made.lock().unwrap_or_else(|e| e.into_inner());
-        if !consts.as_obj().is_scalar() && !made().contains_key(&at) {
+        let has = || made().get().is_some_and(|made| made.contains_key(&at));
+        if !consts.as_obj().is_scalar() && !has() {
             let _others = std::mem::take(&mut *made());
         }
     }
 
     /// What was made of `from`.
     fn made_of<T: Value>(&self, from: &impl Value) -> Option<T> {
-        let made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        let [_, now] = made.get(&from.as_obj().addr())?;
+        let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
+        let [_, now] = made.get()?.get(&from.as_obj().addr())?;
         Some(T::from_obj(now.get().clone()))
     }
 
@@ -5354,7 +5394,8 @@ impl StatesSince {
     fn keep<T: Value>(&self, from: &impl Value, now: T) -> T {
         let its = [from.as_obj(), now.as_obj()].map(|o| lean_obj::Shared::new(o.clone()));
         let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        made.insert(from.as_obj().addr(), its);
+        made.get_or_insert_with(Made::default)
+            .insert(from.as_obj().addr(), its);
         now
     }
 
@@ -6693,6 +6734,110 @@ fn defers_entries(ext: &EnvExtension<Obj>) -> bool {
     idx.is_some_and(crate::env::pack_read::defers_entries_of)
 }
 
+/// The tables that Lean registers itself, as they were before any program ran in a process that writes down what its
+/// runs ask in vain (spec 043 FR34). A program can have a copy of one with another name or another function, and an
+/// initializer can put such a copy into the list of extensions: what it is goes by its index.
+struct LeansTables {
+    all: lean_obj::Shared<LArray<PersistentEnvExtension<Obj, Obj, Obj>>>,
+    /// By an extension's index: the table's place in `all`, and whether an entry more in it can be an addition.
+    by_index: Vec<Option<(usize, bool)>>,
+}
+
+/// (`None` where an index is no place in a list: then nobody can say which table is which.)
+static LEAN_S_TABLES: crate::sync::OnceLock<Option<LeansTables>> = crate::sync::OnceLock::new();
+
+/// A run begins: before its imports, whose initializers are programs.
+pub(crate) fn before_programs() {
+    if asked::on() {
+        LEAN_S_TABLES.get_or_init(|| {
+            let all = persistent_env_extensions_ref().get();
+            let mut by_index = Vec::new();
+            for (place, table) in all.iter().enumerate() {
+                let index = table.to_env_extension().idx().to_small()?;
+                by_index.resize(by_index.len().max(index + 1), None);
+                let grows =
+                    slean_pack::changes::may_grow(|t| lean_types::names::is(table.name(), t));
+                by_index[index] = Some((place, grows));
+            }
+            let all = lean_obj::Shared::new(all);
+            Some(LeansTables { all, by_index })
+        });
+    }
+}
+
+/// The table of Lean's own that has the index of `ext`, and whether an entry more in it can be an addition.
+fn lean_s_table(
+    ext: &EnvExtension<Obj>,
+) -> Option<(&'static PersistentEnvExtension<Obj, Obj, Obj>, bool)> {
+    let tables = LEAN_S_TABLES.get()?.as_ref()?;
+    let (place, grows) = (*tables.by_index.get(ext.idx().to_small()?)?)?;
+    Some((tables.all.get().get(place)?, grows))
+}
+
+/// Whether `ext` is a table of Lean's own with something of a program's in it.
+pub(crate) fn is_a_program_s(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> bool {
+    let of = || lean_s_table(EnvExtension::cast_ref(ext.to_env_extension().as_obj()));
+    asked::on() && of().is_some_and(|(e, _)| !e.ptr_eq(ext))
+}
+
+/// The module at place `m` of `env`'s imports is asked for its part of the table `ext`.
+fn asked_for_table(ext: &PersistentEnvExtension<Obj, Obj, Obj>, env: &LeanEnvironment, m: &Nat) {
+    if asked::on() {
+        let names = header_ref(env).module_names();
+        let name = m.cut().of(names.as_slice());
+        let module = name.map_or(slean_base::in_vain::EACH_MODULE, |n| {
+            lean_types::computed::name_hash(n.as_obj())
+        });
+        asked_table(
+            EnvExtension::cast_ref(ext.to_env_extension().as_obj()),
+            module,
+        );
+    }
+}
+
+/// The module `module`, by its name's hash, is asked for its part of the table `ext`. (An entry more counts as an
+/// addition in some of Lean's own alone, and in any other it's another table to everybody.)
+fn asked_table(ext: &EnvExtension<Obj>, module: u64) {
+    if LEAN_S_TABLES.get().is_none_or(|tables| tables.is_none()) {
+        asked::everything("a table, before the run began");
+    } else if let Some((table, true)) = lean_s_table(ext) {
+        asked::table_of(table.name(), module);
+    }
+}
+
+/// Lean code is given the state of the extension `ext` without the modules' tables: something of the imports where it's
+/// one of the three whose state has every module's entries of a table that answers by name (`changes.rs`: `BY_NAME`).
+pub(crate) fn given_state(ext: &PersistentEnvExtension<Obj, Obj, Obj>) {
+    use crate::lean_globals::lean as of;
+    if asked::on() {
+        let these = [
+            of::namespace::NAMESPACES_EXT.get().as_obj(),
+            of::meta::r#match::matcher_info::EXTENSION.get().as_obj(),
+            crate::env::collect_axioms::generic::EXPORTED_AXIOMS_EXT.get(),
+        ];
+        if these.iter().any(|e| is_table(ext, e)) {
+            given_whole(EnvExtension::cast_ref(ext.to_env_extension().as_obj()));
+        }
+    }
+}
+
+/// Whether `ext` is the table `of`, or a copy of it.
+pub(crate) fn is_table<A: Value, B: Value, S: Value>(
+    ext: &PersistentEnvExtension<A, B, S>,
+    of: &Obj,
+) -> bool {
+    let of = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(of);
+    of.to_env_extension().idx() == ext.to_env_extension().idx()
+}
+
+/// Lean code is given the whole state of the extension `ext`, and with it what each module has of its table (spec 043
+/// FR34): an entry more in one of them is something else to it.
+pub(crate) fn given_whole(ext: &EnvExtension<Obj>) {
+    if asked::on() {
+        asked_table(ext, slean_base::in_vain::EACH_MODULE);
+    }
+}
+
 /// The state `s` of an extension that [`defers_entries`], its imported entries built.
 fn with_entries_built(s: Obj) -> Obj {
     let state = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s);
@@ -6720,6 +6865,7 @@ pub fn get_state_unsafe_export(
     gen_recorded: bool,
 ) -> Obj {
     let s = get_state_unsafe(inst, ext, env, async_mode, async_decl, gen_recorded);
+    given_whole(ext);
     if defers_entries(ext) {
         with_entries_built(s)
     } else {
@@ -6735,12 +6881,15 @@ pub fn get_state_impl_export(
     ext: &EnvExtension<Obj>,
     exts: &LArray<Obj>,
 ) -> Obj {
-    get_state_impl_port(inst, ext, exts)
+    let s = get_state_impl_port(inst, ext, exts);
+    given_whole(ext);
+    s
 }
 
 /// `EnvExtension.modifyStateImpl` for Lean code that names it ([`modify_state_impl_port`]).
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl", erased = [0], boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed)]
 pub fn modify_state_impl_export(ext: &EnvExtension<Obj>, exts: LArray<Obj>, f: Obj) -> LArray<Obj> {
+    given_whole(ext);
     modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
 }
 
@@ -6754,6 +6903,7 @@ pub fn modify_state_core_export(
     async_decl: Name,
     bump_gen: bool,
 ) -> LeanEnvironment {
+    given_whole(&ext);
     let f = if defers_entries(&ext) {
         on_built_entries(f)
     } else {
@@ -6772,6 +6922,7 @@ pub fn env_ext_modify_state_export(
     bump_gen: bool,
     log: CompatWriteLog,
 ) -> LeanEnvironment {
+    given_whole(&ext);
     let f = if defers_entries(&ext) {
         on_built_entries(f)
     } else {
@@ -7061,6 +7212,7 @@ pub fn display_stats(
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     use lean_types::lean::setup::ImportApi as _;
+    asked::everything("how many constants the imports have");
     let println = |s: String| {
         slean_init::system::init::system::io::stream_put_str_ln(
             lean_types::externs::init::system::io::get_stdout(),
@@ -7113,7 +7265,7 @@ pub fn display_stats(
     println(format!("number of imported bytes:              {bytes}"))?;
     // `env.constants.map₁.size`: `ImportedConsts.size`, a count over the merged trees (a name
     // several modules declare counts once, at its merged node).
-    let map1 = field(constants(env.clone()).as_obj(), 0);
+    let map1 = field(all_constants(env.clone()).as_obj(), 0);
     println(format!(
         "number of imported consts:             {}",
         slean_rt::containers::const_trie::fold(&map1, 0usize, |n, _, _| n + 1)

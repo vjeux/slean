@@ -16,7 +16,6 @@ use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
-use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::MessageData;

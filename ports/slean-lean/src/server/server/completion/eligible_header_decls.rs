@@ -8,12 +8,15 @@ use crate::server::server::file_worker::utils::atomically;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Persistent, Shared, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::lsp::language_features::{CompletionItemKind, CompletionItemTag};
+use lean_types::lean::const_map::ConstMapApi;
+use lean_types::lean::data::lsp::language_features::{
+    CompletionItemKind, CompletionItemTag, CompletionItemTagApi,
+};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::ExprView;
-use lean_types::lean::server::completion::eligible_header_decls::EligibleDecl;
+use lean_types::lean::server::completion::eligible_header_decls::{EligibleDecl, EligibleDeclApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -198,7 +201,8 @@ pub fn get_eligible_header_decls(
             return Ok(cached.clone());
         }
         // `map₁` holds the header's declarations.
-        let constants = crate::env::environment::constants(env.clone());
+        slean_rt::containers::asked::everything("every declaration that a completion can have");
+        let constants = crate::env::environment::all_constants(env.clone());
         // v4.37's `map₁` is the imported constants' tries (`ImportedConsts.foldl`).
         let entries: Vec<(Name, ConstantInfo)> = slean_rt::containers::const_trie::fold(
             lean_obj::Value::as_obj(constants.map1()),
@@ -243,7 +247,7 @@ pub fn allow_completion(
 ) -> bool {
     eligible_header_decls.contains(&decl_name)
         || (lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, ConstantInfo>::cast_ref(
-            crate::env::environment::constants(env.clone()).map2(),
+            crate::env::environment::all_constants(env.clone()).map2(),
         )
         .contains(&decl_name)
             && crate::meta::completion_name::exports::allow_completion(env, decl_name))

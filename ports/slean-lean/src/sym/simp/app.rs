@@ -20,7 +20,6 @@ use crate::sym::simp::simp_m::{
 use crate::sym::sym_m::{lean_panic, share, throw_error};
 use lean_obj::{LArray, Nat};
 use lean_types::Boxed;
-use lean_types::BoxedApi;
 use lean_types::lean::data::l_option::LOptionView;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem};

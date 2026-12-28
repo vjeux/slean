@@ -4,14 +4,9 @@
 
 use crate::elab::port_util::text;
 use lean_obj::{LArray, LString, Nat};
-use lean_types::OptionApi;
 use lean_types::init::prelude::Name;
-use lean_types::lean::environment::WriteLogApi as _;
-use lean_types::lean::environment::{
-    EnvironmentHeaderApi, LeanEnvironment, ModuleData, ModuleDataApi,
-};
-use lean_types::lean::message::{MessageData, MessageDataApi};
-use lean_types::lean::setup::ImportApi;
+use lean_types::lean::environment::{LeanEnvironment, ModuleData, WriteLogApi as _};
+use lean_types::lean::message::MessageData;
 
 /// `Environment.importPath env imported`: the modules between `imported` and the current module
 /// on an import chain (both excluded).

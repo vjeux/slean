@@ -4,9 +4,14 @@
 
 use lean_obj::LArray;
 use lean_types::init::core::EmptyCollection;
+use lean_types::init::core::EmptyCollectionApi;
 use lean_types::init::data::string::defs::Slice;
 use lean_types::init::prelude::Inhabited;
+use lean_types::lean::data::markdown::block::RawApi;
 use lean_types::lean::data::markdown::block::{ListKind, Raw};
+use lean_types::lean::data::markdown::parser::children::ChildrenApi;
+use lean_types::lean::data::markdown::parser::children::ClosedItemApi;
+use lean_types::lean::data::markdown::parser::children::OpenListApi;
 use lean_types::lean::data::markdown::parser::children::{Children, OpenList};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};

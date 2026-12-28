@@ -991,7 +991,7 @@ pub mod exports {
     }
     use super::*;
     use lean_types::Prod;
-    use lean_types::lean::meta::args_packer::basic::ArgsPacker;
+    use lean_types::lean::meta::args_packer::basic::{ArgsPacker, ArgsPackerApi};
 
     fn v(a: &LArray<Expr>) -> Vec<Expr> {
         a.iter().cloned().collect()

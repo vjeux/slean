@@ -32,18 +32,16 @@ use crate::tactic_do::util::{
 };
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::tactic::r#do::attr::{
-    VCGenSpecAttrSpecTheorem, VCGenSpecAttrSpecTheoremApi,
-};
+use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem;
 use lean_types::lean::elab::tactic::vc_gen::context::{
     BackwardRulesApi, ContextApi, Scope, ScopeApi,
 };
 use lean_types::lean::elab::tactic::vc_gen::solve::{
     SolveResult, SolveResultApi, StopReason, StopReasonApi,
 };
-use lean_types::lean::elab::tactic::vc_gen::wp_app::{WPApp, WPAppApi};
+use lean_types::lean::elab::tactic::vc_gen::wp_app::WPApp;
 use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::sym::apply::ApplyResultView;
 use lean_types::lean::meta::sym::intro::IntrosResultView;

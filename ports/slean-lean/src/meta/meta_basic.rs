@@ -8,6 +8,7 @@ use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::level::LevelMVarId;
+use lean_types::lean::meta::basic::PostponedEntryApi;
 
 /// `MetavarKind` constructor indices.
 const KIND_NATURAL: u8 = 0;

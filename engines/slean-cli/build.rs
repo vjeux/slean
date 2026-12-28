@@ -4,6 +4,14 @@
 //! pure-Rust binary by itself (spec 002 FR28/FR29: `cargo build --release -p slean-cli`), with no
 //! compiled Lean code at all.
 
+use pure_rust_link::{Linker, noop_initializer_args, noop_initializers, pure_rust_link_flags};
+use std::path::{Path, PathBuf};
+
+/// What the pure-Rust link needs, for this link and for `cargo xtask slean`'s.
+mod pure_rust_link {
+    include!("../slean-rt-core/build_support/pure_rust_link.rs");
+}
+
 fn main() {
     println!("cargo::rustc-check-cfg=cfg(slean_linked)");
     println!("cargo::rerun-if-env-changed=SLEAN_INTERNAL_LINK_ARGS");
@@ -38,7 +46,7 @@ fn main() {
         println!("cargo::rustc-link-lib=m");
     }
     let Ok(path) = std::env::var("SLEAN_INTERNAL_LINK_ARGS") else {
-        pure_rust_link();
+        link_alone();
         return;
     };
     println!("cargo::rerun-if-changed={path}");
@@ -57,45 +65,33 @@ fn main() {
 
 /// spec 002 FR28/FR29: with no link arguments from `xtask slean`, cargo links the whole pure-Rust
 /// binary by itself (`cargo build --release -p slean-cli --features slean-runtime`): no compiled Lean
-/// code at all, the system libraries, the executable's symbols exported (found by `dlsym`, spec
-/// 002 FR22), and on Linux the initializers pure Rust needs none of PROVIDEd as a no-op
-/// (`slean_noop_module_initializer`, ports/slean-init/gen/noop-initializers.txt), each defined
-/// even where no code calls it (`EXTERN`): `runModInit` looks them up by name. Windows links its
-/// symbol table through `xtask slean`.
-fn pure_rust_link() {
+/// code at all, with the arguments that `xtask slean` would give it ([`pure_rust_link`]).
+fn link_alone() {
     // slean-rt is the runtime (`--features slean-runtime`, which `xtask slean` builds with).
     if std::env::var_os("CARGO_FEATURE_SLEAN_RUNTIME").is_none() {
         return;
     }
-    let args: &[&str] = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
-        Ok("linux") => &["-ldl", "-lm", "-lpthread", "-rdynamic"],
-        Ok("macos") => &[
-            "-lm",
-            "-lpthread",
-            "-Wl,-dead_strip_dylibs",
-            "-Wl,-export_dynamic",
-        ],
-        _ => return,
+    let of_cargo = |name: &str| std::env::var(name).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let list = Path::new(&of_cargo("CARGO_MANIFEST_DIR"))
+        .join("../../ports/slean-init/gen/noop-initializers.txt");
+    println!("cargo::rerun-if-changed={}", list.display());
+    let out = PathBuf::from(of_cargo("OUT_DIR"));
+    let Some(args) = pure_rust_link_args(&of_cargo("CARGO_CFG_TARGET_OS"), &list, &out) else {
+        return;
     };
     for a in args {
         println!("cargo::rustc-link-arg-bins={a}");
     }
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        let manifest = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-        let list = manifest.join("../../ports/slean-init/gen/noop-initializers.txt");
-        println!("cargo::rerun-if-changed={}", list.display());
-        let script: String = std::fs::read_to_string(&list)
-            .unwrap_or_default()
-            .lines()
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|s| format!("EXTERN({s})\nPROVIDE({s} = slean_noop_module_initializer);\n"))
-            .collect();
-        let ld = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap())
-            .join("noop-initializers.ld");
-        std::fs::write(&ld, script).unwrap();
-        // The no-op lives in slean-rt-core's rlib, which nothing else references by that name.
-        println!("cargo::rustc-link-arg-bins=-Wl,-u,slean_noop_module_initializer");
-        println!("cargo::rustc-link-arg-bins={}", ld.display());
-    }
     println!("cargo::rustc-cfg=slean_linked");
+}
+
+/// What cargo's own link of `slean` for the system `os` needs, an argument each, with the initializers that `list` names, and `out` for what the arguments
+/// name a file for: the system's libraries, the executable's symbols exported, and the initializers that pure Rust needs none of. None for Windows,
+/// which links its symbol table, through `xtask slean`, and for a system that slean isn't built for.
+pub(crate) fn pure_rust_link_args(os: &str, list: &Path, out: &Path) -> Option<Vec<String>> {
+    let linker = Linker::of(os).filter(|l| *l != Linker::LldMingw)?;
+    let names = std::fs::read_to_string(list).unwrap_or_else(|e| panic!("{}: {e}", list.display()));
+    let none = noop_initializer_args(linker, &noop_initializers(&names), out);
+    let none = none.unwrap_or_else(|e| panic!("{e}"));
+    Some([pure_rust_link_flags(linker), none].concat())
 }

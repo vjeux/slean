@@ -16,6 +16,7 @@ slean-base	concurrency::Budget::yielding	Back	drop	apart	around a whole run, or 
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
 slean-base	fsgate::exempt	Restore	drop	noted	the thread-local it puts back is
 slean-base	json	Tree	drop	memory	what is in the value, one after another
+slean-base	regions	Kept	drop	memory	a cache, or what one keeps
 slean-base	replace	Part	drop	apart	around slean's own work with files
 slean-base	scoped	IfLeft	drop	undone	it says itself what is to be done (`if_left`)
 slean-base	scoped	Pushed	drop	noted	its thread-local is, by the crate that has it: `raise`, `push` and `set` are for noted ones
@@ -45,6 +46,8 @@ slean-base	sync	HELD	thread-local	refused	what the thread holds or lends: compar
 slean-base	sync	SCOPE_AT	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-base	sync	SLOT	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	sync	UNSEEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
+slean-base	regions	READS	thread-local	apart	around slean's own work with what an import keeps, which runs nothing of a user's
+slean-base	regions	MINE	thread-local	apart	which of the locks is this thread's: the same as long as it runs
 slean-driver	verify_batch	Place	drop	apart	around a whole run, or a wait
 slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	apart	set around slean's own work alone
 slean-init	system::lean_std::sync::channel::atomically	Unlock	drop	as-stock	the channel's own mutex, a value of Lean's, stays taken
@@ -153,10 +156,12 @@ slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	noted	put back
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	noted	put back
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-lean	data::names	AT_THREAD_END	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-lean	pp::delab_memo	DEPTH	thread-local	noted	put back
 slean-lean	server::server::utils	SOURCE_LOOKUPS	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-lean	elab::import	IMPORT_BODY	thread-local	noted	put back
 slean-lean	elab::info_tree::batch	LINTER_EPOCH	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-lean	elab::proof_cache	HITS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-lean	elab::proof_cache	NO_HITS	thread-local	noted	put back
 slean-lean	elab::scoped	SLOTS	thread-local	noted	put back
 slean-lean	elab::scoped	THREAD_TAG	thread-local	thread	a count, a statistic, or what holds for the whole thread
@@ -187,7 +192,6 @@ slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	noted	put back
 slean-lean	parser::safe::lams	COLLECTED	thread-local	noted	put back
 slean-lean	server::server::completion::completion_collectors	RUN_M_ACTIONS	thread-local	noted	put back
 slean-lean	session	DEPTH	thread-local	noted	put back
-slean-lean	session	SESSION	thread-local	thread	the elaboration's state on this thread, which `ElabSession::run` starts over with (its depth is noted)
 slean-lean	simp::types	PROFILE_ACTIONS_SIMP	thread-local	noted	put back
 slean-lean	tactic::elab::tactic::simp	EVAL_CONFIG_CLOSURES	thread-local	noted	put back
 slean-leanobj	abstract_	PooledTable	drop	memory	a scratch table, which goes back to its thread's pool or is freed
@@ -228,7 +232,6 @@ slean-record	crate	SUPPRESSED	thread-local	noted	put back
 slean-record	keyed	STATES_BEFORE	thread-local	noted	put back
 slean-record	keyed	WALK	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-rt	containers::id_memo	IdMemo	drop	memory	a cache, or what one keeps
-slean-rt	containers::regions	Kept	drop	memory	a cache, or what one keeps
 slean-rt	containers::id_memo	AT_THREAD_END	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt	containers::id_memo	FILLED	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-os	crate	SignalStack	drop	thread	given back when the thread ends
@@ -241,7 +244,7 @@ slean-rt-core	init_watch::watching_writes	Restore	drop	undone	it says itself wha
 slean-rt-core	nat	Room	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	object::force_thunk	PutBack	drop	as-stock	a thunk whose function ended with an error has neither value nor function, in stock Lean too; the constants that hold one are computed again (`forget_session_consts`)
 slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says it saw, before it returns
-slean-rt-core	observe::own	Restore	drop	noted	the thread-local it puts back is
+slean-rt-core	observe::as_the_call_of	Restore	drop	noted	the thread-local it puts back is
 slean-rt-core	own_pid	Idle	drop	apart	around slean's own work with files
 slean-rt-core	rc_census	Local	drop	thread	given back when the thread ends
 slean-rt-core	reporting	Reporting	drop	undone	it says itself what is to be done (`if_left`)
@@ -266,6 +269,7 @@ slean-rt-core	alloc	LOCKS_HERE	thread-local	refused	what the thread holds or len
 slean-rt-core	alloc	MADE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	alloc	TLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	INTERRUPT_HEARTBEAT	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	object	ASIDE	thread-local	apart	filled and taken around slean's own work with what an import keeps, which runs nothing of a user's
 slean-rt-core	object	THREAD	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	ASKED_BY	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	init	LEAN_STACK	thread-local	thread	a count, a statistic, or what holds for the whole thread
@@ -275,6 +279,7 @@ slean-rt-core	init_watch	WATCH	thread-local	undone	replaced for the extent of a 
 slean-rt-core	io	CUR_STREAMS	thread-local	as-stock	what a program sets of its thread stays set
 slean-rt-core	io	INITIALIZING_HERE	thread-local	noted	put back
 slean-rt-core	memcheck	BUSY	thread-local	apart	set around slean's own work alone
+slean-rt-core	io	ON_DISK	thread-local	noted	put back
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	object	TAKEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	observe	OWN	thread-local	noted	put back

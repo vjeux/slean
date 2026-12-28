@@ -172,7 +172,7 @@ pub mod entries {
     use lean_obj::{LArray, LString, Obj};
     use lean_types::containers::Prod;
     use lean_types::init::prelude::Except;
-    use lean_types::lean::syntax::{Range, RangeApi};
+    use lean_types::lean::syntax::Range;
     use lean_types::prelude::*;
 
     fn except(r: Result<String, String>) -> Except<LString, LString> {

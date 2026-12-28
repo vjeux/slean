@@ -8,9 +8,9 @@ use super::basic::eval_term_or_expr_with_elab;
 use crate::elab::port_util::text;
 use lean_obj::Obj;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _};
+use lean_types::lean::elab::config_eval::types::ConfigItem;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _};
+use lean_types::lean::expr::Expr;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 
@@ -93,7 +93,8 @@ use crate::elab::quot::{Quot, name};
 use lean_obj::{LArray, LString, Value as _};
 use lean_types::init::prelude::{NameView, Preresolved, TSyntax};
 use lean_types::lean::elab::config_eval::derive_eval_config_item::{
-    EvalConfigItemHandler, EvalConfigItemHandlerKind as Kind, EvalConfigItemView, HandlerTrie,
+    EvalConfigItemHandler, EvalConfigItemHandlerApi, EvalConfigItemHandlerKind as Kind,
+    EvalConfigItemView, EvalConfigItemViewApi, HandlerTrie, HandlerTrieApi,
 };
 use lean_types::lean::message::MessageData;
 use lean_types::lean_std::data::hash_set::basic::HashSet;

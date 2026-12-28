@@ -8,7 +8,7 @@
 
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax};
+use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 

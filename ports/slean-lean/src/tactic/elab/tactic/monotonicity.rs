@@ -13,11 +13,10 @@ use crate::tactic::names;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Obj, Value};
 use lean_types::List;
-use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, MVarId};
-use lean_types::lean::meta::r#match::matcher_info::{MatcherInfo, MatcherInfoApi};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
+use lean_types::lean::meta::r#match::matcher_info::MatcherInfo;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

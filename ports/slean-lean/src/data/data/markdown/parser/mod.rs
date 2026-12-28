@@ -1,5 +1,6 @@
 //! Lean/Data/Markdown/Parser.lean: the parser's entry points, over its submodules.
 
+use lean_types::lean::data::markdown::block::BlockApi;
 pub mod block;
 pub mod block_zipper;
 pub mod children;
@@ -15,7 +16,6 @@ use lean_types::init::data::string::defs::Slice;
 use lean_types::lean::data::markdown::block::{Block, Raw, RawView};
 use lean_types::lean::data::markdown::inline::{ExternalRef, LinkLabel, RefTarget};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
-use lean_types::prelude::*;
 
 /// `parseInlinesInBlock refs block extensions`: the inline content of a block of the first pass
 /// parsed, `refs` the document's link reference definitions (CommonMark's second pass);

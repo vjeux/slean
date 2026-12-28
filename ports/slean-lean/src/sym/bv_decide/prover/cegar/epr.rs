@@ -5,6 +5,7 @@
 //! instance of each quantifier (guided by Z3 style instantiation sets and projections), and the
 //! instances found are queued as new hypotheses.
 
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypSourceApi;
 use std::collections::{BTreeMap, HashMap as RHashMap};
 
 use crate::core::rt::trace::MetaStack;

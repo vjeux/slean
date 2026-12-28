@@ -1,0 +1,5 @@
+name = "together"
+defaultTargets = ["T"]
+[[lean_lib]]
+name = "T"
+globs = ["T.+"]

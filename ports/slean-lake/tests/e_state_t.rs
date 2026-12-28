@@ -9,6 +9,7 @@ use slean_lake::util::e_state_t;
 // The runtime's C entries the crate's code calls.
 use slean_cadical as _;
 use slean_ir_capi as _;
+use slean_lean_capi as _;
 
 fn unit() -> Obj {
     Obj::boxed(0)

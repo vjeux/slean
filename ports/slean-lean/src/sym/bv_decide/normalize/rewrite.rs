@@ -17,14 +17,9 @@ use lean_types::lean::meta::sym::d_simp::d_simp_m::{
     Config as DConfig, ConfigApi as DConfigApi, Methods as DMethods, MethodsApi as DMethodsApi,
     Result as DResult, ResultApi as DResultApi,
 };
-use lean_types::lean::meta::sym::simp::simp_m::{
-    Config, ConfigApi, Methods, MethodsApi, Result as SResult, ResultApi, ResultView,
-};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    DSimpCacheId, PreProcessContextApi, PreProcessStateApi, SimpCacheId,
-};
+use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods, Result as SResult, ResultView};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{DSimpCacheId, SimpCacheId};
 use lean_types::lean::meta::tactic::bv_decide::normalize::simproc::{OpCache, OpCacheApi};
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::{DSimpFamily, DSimpM, PreProcessM, SimpFamily};
 use lean_types::prelude::*;
 

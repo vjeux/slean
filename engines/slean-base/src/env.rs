@@ -227,7 +227,6 @@ vars! {
     PATH, Run, "Where programs are.";
     MAKE, Run, "The `make` that `leanmake` runs.";
     USERNAME, Run, "The user's name, on Windows.";
-    PROCESSOR_IDENTIFIER, Run, "The processor's name, on Windows.";
     MACOSX_DEPLOYMENT_TARGET, Run, "The oldest macOS that what the C compiler makes is for.";
     ELAN_HOME, Run, "elan's directory.";
     GIT_CONFIG_GLOBAL, Run, "The user's git configuration.";
@@ -407,6 +406,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "fast-kernel-all",
         "A line for every declaration slean-kernel decides (its verdict, times and what it loaded), and before it one for each theorem whose check was made ahead of its turn (spec 014 FR107), and the census of what it could not decide as Lean does (spec 014 FR15).",
+    ),
+    e(
+        "asked",
+        "Each module: what its run asked its imports in vain, and how much (`SLEAN_DEBUG=asked`, spec 043 FR34).",
     ),
     e(
         "env-loader",
@@ -635,6 +638,14 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "import-rescan-check",
         "Each later import pass also rescans every module, compared structurally (spec 017 FR25).",
+    ),
+    e(
+        "asked",
+        "Each module that's compiled gets a file beside its own, `X.asked`: what its run asked its imports in vain (spec 043 FR34).",
+    ),
+    e(
+        "freed-gone",
+        "Every read of a module's file has a region of its own, and one that the program frees can't be read any more from then on (spec 003 FR17), as if its file were empty: whoever still goes there ends by a signal, at once and each time.",
     ),
     e(
         "write-in-pieces",

@@ -149,7 +149,7 @@ fn meta_cache<C: ArenaCtx>(
     }
     let m = chk.meter();
     let keeps = |chk: &Checker<'_, C>, r: &ExprId| !chk.st.expr(*r).has_mvar();
-    let r = chk.noting_depth(|chk| crate::lean_miss(chk, e, k, keeps))?;
+    let r = chk.noting_depth(|chk| crate::lean_miss(chk, &[e], k, keeps))?;
     if keeps(chk, &r) {
         chk.types_asked += 1;
         let metas = C::lean_infer_insert(chk, e, r);
@@ -337,7 +337,7 @@ fn engine_cache<C: ArenaCtx>(
     let m = chk.meter();
     // (Meta keeps this, too.)
     let keeps = |chk: &Checker<'_, C>, r: &ExprId| !chk.st.expr(*r).has_mvar();
-    let r = chk.noting_depth(|chk| crate::lean_miss(chk, e, k, keeps))?;
+    let r = chk.noting_depth(|chk| crate::lean_miss(chk, &[e], k, keeps))?;
     if keeps(chk, &r) {
         let metas = !takes_names(chk, e) && C::lean_infer_insert(chk, e, r);
         keep_type(chk, &m, e, r, metas);

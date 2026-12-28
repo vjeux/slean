@@ -12,7 +12,7 @@ use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, Arg, ArgView, Code, CodeView, FunDecl, LetDecl, LetValue, LetValueView, LitValue,
-    LitValueView, Param, ParamApi as _, Purity,
+    LitValueView, Param, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};

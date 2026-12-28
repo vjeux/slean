@@ -9,13 +9,13 @@ use crate::elab::port_util::text;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst;
-use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
+use lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::message::{MessageData, MessageDataApi};
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaFamily, MetaM};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi, Prod};
+use lean_types::{Option as LOption, Prod};
 
 type MetaResult<T> = Result<T, Exception>;
 

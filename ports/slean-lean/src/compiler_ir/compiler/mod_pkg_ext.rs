@@ -3,14 +3,13 @@
 //! (`registerModuleEnvExtension`, `ModuleEnvExtension.getStateByIdx?`) and its registration.
 
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
-use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
-use lean_types::lean::environment::WriteLogApi as _;
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
+    LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionDescrCoreApi as _,
+    WriteLogApi as _,
 };
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, OptionApi};
 
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 

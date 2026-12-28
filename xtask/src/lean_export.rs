@@ -293,8 +293,8 @@ fn instantiated_items(
             }
         };
         let mac: syn::ItemMacro = syn::parse2(mac).map_err(|e| err(e.to_string()))?;
-        let m = crate::mbe::parse_macro_rules(mac.mac.tokens).map_err(err)?;
-        let expanded = crate::mbe::expand(&m, &input)
+        let m = lean_abi::mbe::parse_macro_rules(mac.mac.tokens).map_err(err)?;
+        let expanded = lean_abi::mbe::expand(&m, &input)
             .ok_or_else(|| err(format!("no rule matches `{input}`")))?;
         let f: syn::File = syn::parse2(expanded).map_err(|e| err(e.to_string()))?;
         let cx = WalkCtx {
@@ -786,7 +786,7 @@ struct WalkCtx<'a> {
 
 /// The `macro_rules!` a file defines (at any module depth), by name.
 /// A macro definition: the macro, and the file defining it.
-type MacroDef = (std::rc::Rc<crate::mbe::Macro>, PathBuf);
+type MacroDef = (std::rc::Rc<lean_abi::mbe::Macro>, PathBuf);
 /// Macro definitions by name.
 type Macros = HashMap<String, MacroDef>;
 
@@ -795,7 +795,7 @@ fn collect_macros(items: &[syn::Item], file: &Path, out: &mut Macros) {
         match item {
             syn::Item::Macro(m) if m.mac.path.is_ident("macro_rules") => {
                 if let Some(id) = &m.ident
-                    && let Ok(def) = crate::mbe::parse_macro_rules(m.mac.tokens.clone())
+                    && let Ok(def) = lean_abi::mbe::parse_macro_rules(m.mac.tokens.clone())
                 {
                     out.insert(id.to_string(), (std::rc::Rc::new(def), file.to_path_buf()));
                 }
@@ -1073,7 +1073,7 @@ fn walk(
                     // workspace crate's exported one): the items it writes, as rustc would expand
                     // them (a macro that expands to another stops at a depth of 8).
                     let expanded = (cx.depth < 8)
-                        .then(|| crate::mbe::expand(&def.0, &m.mac.tokens))
+                        .then(|| lean_abi::mbe::expand(&def.0, &m.mac.tokens))
                         .flatten()
                         .and_then(|ts| syn::parse2::<syn::File>(ts).ok());
                     if let Some(f) = expanded {

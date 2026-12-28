@@ -9,7 +9,7 @@ use crate::meta::imports::MetaResult;
 use lean_obj::monad::LeanRef;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::meta::canonicalizer::State;
+use lean_types::lean::meta::canonicalizer::{State, StateApi};
 use lean_types::monad::MetaCanonM;
 use slean_leanobj::form::{Kept, Term};
 use slean_meta_arena::canonicalizer;

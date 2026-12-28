@@ -235,6 +235,9 @@ pub trait SynthHost: ArenaCtx {
     /// Where Meta's resolution cache puts the answer of a query it hasn't got.
     type Slot;
 
+    /// How long whoever asks the query of `slot` again finds its answer there.
+    fn lasts(slot: &Self::Slot) -> Lasts;
+
     /// `findCachedResult?` in Meta's resolution cache: the entry for the query's raw key, else
     /// (`findRelevantResult?`), for a query without metavariables, one for its type alone whose search
     /// consulted local instances that agree with the current ones (such an entry outlives the declaration
@@ -2231,6 +2234,17 @@ impl Query {
     }
 }
 
+/// How long Meta's resolution cache has an answer for whoever asks the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lasts {
+    /// Not at all: the cache has no place for it.
+    Never,
+    /// While the variables are there that its key names, its local instances among them.
+    WithItsVariables,
+    /// As long as the state: its key names none, or by their places alone.
+    Always,
+}
+
 /// What a cache keeps of a query (`cacheValue?`'s).
 #[derive(Clone)]
 pub struct CachedAnswer<D> {
@@ -2524,7 +2538,7 @@ fn answer<C: SynthHost>(chk: &mut Checker<'_, C>, q: &Query) -> R<Option<ExprId>
             apply_cached_abstract_result(chk, q.ty, a.value)?
         }
         Err(slot) => {
-            let a = search(chk, q)?;
+            let a = kept_search(chk, q, C::lasts(&slot))?;
             let out = apply_abstract_result(chk, q.ty, a.clone())?;
             let a = CachedAnswer {
                 value: cache_value(q.kind, a, out),
@@ -2539,6 +2553,29 @@ fn answer<C: SynthHost>(chk: &mut Checker<'_, C>, q: &Query) -> R<Option<ExprId>
         [Piece::Text("result "), Piece::Found(out), how]
     });
     Ok(out)
+}
+
+/// [`search`], whose answer Meta's cache keeps as long as `lasts` says: who asks again finds it there, and takes neither its
+/// names nor its heartbeats. (A query with a metavariable counts as one that's searched for again: the next time that a
+/// computation gets here, the metavariable is another one.)
+fn kept_search<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    q: &Query,
+    lasts: Lasts,
+) -> R<Option<AbstractResult>> {
+    if q.kind != PreprocessKind::NoMVars || lasts == Lasts::Never {
+        return search(chk, q);
+    }
+    let mut names = Vec::new();
+    if lasts == Lasts::WithItsVariables {
+        names.extend(q.local_insts.iter().map(|&(_, x)| x).chain([q.key]));
+    }
+    let m = chk.meter();
+    let r = crate::lean_miss(chk, &names, |chk| search(chk, q), |_, _| true)?;
+    if lasts == Lasts::Always {
+        chk.kept_by_meta(&m);
+    }
+    Ok(r)
 }
 
 /// `checkHit served?`: with `debug.synthInstance.checkCacheHits`, the search again, which must find what

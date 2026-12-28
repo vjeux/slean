@@ -14,9 +14,8 @@ use crate::compiler::lcnf::impure::lcnf_m::{
 use lean_obj::{LArray, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, Code, CodeApi, CodeView, CtorInfo, CtorInfoApi, Decl, DeclApi,
-    DeclValue, DeclValueView, FunDeclApi, LetDecl, LetDeclApi, LetValue, LetValueView, Param,
-    ParamApi, Purity, SignatureApi,
+    Alt, AltView, Arg, ArgView, Code, CodeView, CtorInfo, Decl, DeclValue, DeclValueView, LetDecl,
+    LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
@@ -894,7 +893,7 @@ impl Rc<'_, '_> {
                     None => crate::compiler_ir::tree_map_get_bang_missing(LiveVars::default()),
                 };
                 self.live = self.add_borrows(jp_live);
-                let pu = crate::compiler::lcnf::impure::lcnf_m::get_purity(self.m);
+                let pu = crate::compiler::lcnf::compiler_m::get_purity(self.m);
                 let ps = match find_fun_decl(self.m, pu, fvar_id) {
                     Some(d) => d.params().clone(),
                     None => option_get_bang_none(LArray::from_vec(Vec::new())),
@@ -937,7 +936,7 @@ impl Rc<'_, '_> {
 }
 
 /// `Code .impure`'s `default`.
-fn default_impure_code() -> Code {
+pub(crate) fn default_impure_code() -> Code {
     crate::compiler::lcnf::basic_ports::entries::default_code(
         lean_types::lean::compiler::lcnf::basic::Purity::Impure,
     )

@@ -104,10 +104,11 @@ fn beginning(file: &Path) -> std::io::Result<String> {
     Ok(String::from_utf8_lossy(&text).into_owned())
 }
 
-/// Runs what `declared` declares in a tree that's built: each program that is there, eight at once, and then the tests. `lake`
-/// says how Lake is started there with some arguments; `again`: to see what a run says differently by itself.
+/// Runs what `declared` declares in a tree that's built: each program that is there, eight at once, and then the tests; and `own_tests`, those that the
+/// manifest's entry names, eight at once, too (FR135). `lake` says how Lake is started there with some arguments; `again`: to see what a run says differently by itself.
 pub fn run(
-    declared: &Declared,
+    declared: Option<&Declared>,
+    own_tests: &[String],
     lake: &(dyn Fn(&[String]) -> Spec + Sync),
     logs: &Path,
     side: &str,
@@ -161,14 +162,19 @@ pub fn run(
             PROGRAM,
         )
     };
-    let programs = crate::util::par_map(&declared.programs, 8, program);
-    let test = declared
-        .test
-        .iter()
-        .map(|_| one(&["--log-level=error", "test"], TEST, TESTS));
+    let programs = declared.map_or(&[][..], |d| &d.programs);
+    let programs = crate::util::par_map(programs, 8, program);
+    let test = declared.and_then(|d| d.test.as_ref());
+    let test = test.map(|_| one(&["--log-level=error", "test"], TEST, TESTS));
+    let own = |test: &String| {
+        let args = ["env"].into_iter().chain(test.split_whitespace());
+        one(&args.collect::<Vec<_>>(), test, TESTS)
+    };
+    let own = crate::util::par_map(own_tests, 8, own);
     let runs = programs
         .into_iter()
         .chain(test)
+        .chain(own)
         .collect::<Result<Vec<_>, _>>()?;
     Ok(runs.into_iter().flatten().collect())
 }
@@ -461,7 +467,7 @@ mod tests {
             };
             Spec::new("sh", &dir).args(["-c", does])
         };
-        let runs = run(&declared, &lake, &dir, "reference", &[], true).unwrap();
+        let runs = run(Some(&declared), &[], &lake, &dir, "reference", &[], true).unwrap();
         let names: Vec<_> = runs.iter().map(|r| (r.name.as_str(), r.exit)).collect();
         let (ok, tests) = (Exit::Code(0), ("lake test", Exit::Code(1)));
         assert_eq!(names, [("talks", ok), ("random", ok), tests]);
@@ -471,7 +477,7 @@ mod tests {
             assert_eq!(kept.unwrap().len(), SAID);
         }
         assert_eq!(runs[1].again.len(), RUNS - 1);
-        let slean = run(&declared, &lake, &dir, "slean", &[], false).unwrap();
+        let slean = run(Some(&declared), &[], &lake, &dir, "slean", &[], false).unwrap();
         assert!(slean.iter().all(|r| r.again.is_empty()));
         let lacks = "not tested, curl: (7) Failed to connect to x: lake test";
         assert_eq!(compare(&runs, &slean), (vec![], vec![lacks.to_string()]));
@@ -481,6 +487,33 @@ mod tests {
         let mut crashes = slean.clone();
         crashes[2].exit = Exit::Signal(11);
         assert_eq!(compare(&runs, &crashes).0.len(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 040 FR135: a test that a package's entry names runs in its workspace by `lake env`, whether or not the package's own programs are asked for, and
+    /// what it says is compared.
+    #[test]
+    fn a_test_that_the_list_names_is_compared() {
+        let dir = std::env::temp_dir().join(format!("slean-own-tests-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("one"), "PASS 1\n").unwrap();
+        let own = ["cat one", "ls missing"].map(String::from);
+        // (`lake env` runs what's behind it)
+        let lake = |args: &[String]| {
+            assert_eq!(args[0], "env");
+            Spec::new(&args[1], &dir).args(&args[2..])
+        };
+        let runs = run(None, &own, &lake, &dir, "reference", &[], true).unwrap();
+        let ran_so: Vec<_> = runs.iter().map(|r| (r.name.as_str(), r.exit)).collect();
+        assert_eq!(ran_so[0], ("cat one", Exit::Code(0)));
+        assert!(ran_so[1].0 == "ls missing" && ran_so[1].1 != Exit::Code(0));
+        assert_eq!(lines(&runs[0].said), ["PASS 1"]);
+        assert_eq!(compare(&runs, &runs), (vec![], vec![]));
+        let mut other = runs.clone();
+        other[0] = ran("cat one", Exit::Code(0), "PASS 2 of 3", &[]);
+        assert_eq!(compare(&runs, &other).0.len(), 1);
+        // one that slean's side doesn't have is a difference
+        assert_eq!(compare(&runs, &runs[..1]).0.len(), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

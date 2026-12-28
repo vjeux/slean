@@ -21,9 +21,8 @@ use crate::tactic_do::util::{
 };
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
-use lean_types::lean::elab::tactic::r#do::proof_mode::focus::FocusResultApi;
-use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{Hyp, HypApi, MGoalApi};
-use lean_types::lean::expr::{Expr, ExprApi};
+use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::Hyp;
+use lean_types::lean::expr::Expr;
 use lean_types::monad::TacticM;
 use lean_types::prelude::*;
 

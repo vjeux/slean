@@ -467,6 +467,59 @@ unsafe fn dec_todo(o: *mut lean_object, todo: &mut *mut lean_object) {
     }
 }
 
+thread_local! {
+    /// What died while this thread held up every free, and ends behind that ([`put_aside`]), the last one first, linked as a worklist is.
+    static ASIDE: core::cell::Cell<*mut lean_object> = const { core::cell::Cell::new(core::ptr::null_mut()) };
+}
+
+/// Whether the dead promise `p` was resolved: its end sets nothing free then, and what it gave may lie in a file's region.
+unsafe fn is_resolved(p: *mut lean_object) -> bool {
+    // SAFETY: O4, T4: the dead promise, which nobody else has, still has its reference to its task.
+    unsafe {
+        !(*(*lean_to_promise(p)).m_result)
+            .m_value
+            .load(Ordering::Acquire)
+            .is_null()
+    }
+}
+
+/// Whether the dead external object `o` is one of the runtime's whose end can wait for somebody: a handle of the event loop's, for the loop, which may be
+/// running the program's code; and a file's, which writes what it holds into a pipe, say, for whoever reads that.
+unsafe fn its_end_may_wait(o: *mut lean_object) -> bool {
+    // SAFETY: O4: `o` still has its class.
+    unsafe { crate::uv::is_the_loop_s(o) || crate::io::is_a_file_s(o) }
+}
+
+/// spec 003 FR17: `o` dies while this thread holds up every free (`slean_base::regions::is_read`), and ends once the thread is through: a promise that
+/// nobody resolved, whose end runs the program's code, a `sync` task that waited for it; or a handle whose end waits for somebody
+/// ([`its_end_may_wait`]). Either may wait for a free. (Neither lies in a region, nor does what it has, whatever is freed until then. Another
+/// external object's end stays where it is: what that has may lie in one.)
+#[cold]
+unsafe fn put_aside(o: *mut lean_object) {
+    slean_base::regions::once_given_back(end_those_aside);
+    // SAFETY: O4: `o` is dead, so its header is a worklist's.
+    ASIDE.with(|aside| unsafe { set_next(o, aside.replace(o)) });
+}
+
+/// What this thread put aside ends now, the first one first.
+fn end_those_aside() {
+    let mut last = ASIDE.replace(core::ptr::null_mut());
+    let mut first = core::ptr::null_mut();
+    // SAFETY: O4: they're dead, and this list's alone; each is freed once, its link read before that.
+    unsafe {
+        while !last.is_null() {
+            let before = get_next(last);
+            push_back(&mut first, last);
+            last = before;
+        }
+        while !first.is_null() {
+            let next = get_next(first);
+            del(first);
+            first = next;
+        }
+    }
+}
+
 #[inline(never)]
 unsafe fn lean_del_core_other(
     o: *mut lean_object,
@@ -513,6 +566,7 @@ unsafe fn lean_del_core_other(
                 }
                 lean_free_small_object(o);
             }
+            LeanPromise if slean_base::regions::is_read() && !is_resolved(o) => put_aside(o),
             LeanTask | LeanPromise => {
                 let kept = match tag {
                     LeanTask => crate::task::deactivate_task(lean_to_task(o)),
@@ -522,6 +576,7 @@ unsafe fn lean_del_core_other(
                     dec_todo(kept, &mut todo);
                 }
             }
+            LeanExternal if slean_base::regions::is_read() && its_end_may_wait(o) => put_aside(o),
             LeanExternal => {
                 let e = lean_to_external(o);
                 if let Some(fin) = (*(*e).m_class).m_finalize {

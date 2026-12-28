@@ -10,7 +10,7 @@ use crate::core::rt::message::{MessageData, of_str};
 use lean_obj::LArray;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
-use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
+use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use slean_base::names::NameLit;

@@ -4,13 +4,13 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::let_rec::{LetRecDeclView, LetRecDeclViewApi, LetRecViewApi};
-use lean_types::lean::elab::term::term_elab_m::{LetRecToLift, LetRecToLiftApi, TermStateApi as _};
+use lean_types::lean::elab::term::term_elab_m::{LetRecToLift, LetRecToLiftApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{TermFamily, TermM};
 use lean_types::prelude::*;
-use lean_types::{List, ListApi, Option as LOption};
+use lean_types::{List, Option as LOption};
 
 type Result<T> = core::result::Result<T, Exception>;
 

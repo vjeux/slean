@@ -116,11 +116,16 @@ fn githash() -> String {
 
 /// Lay out the next part of `st`'s chain for `data` and return the file's bytes (the body of
 /// `lean_compacted_region_save`), in format 4, the only one Lean v4.37 writes, closures allowed
-/// ([`new_state`]'s) or not.
+/// ([`new_state`]'s) or not. `module`: whether it's a part of the file of the module that is elaborated, whose run has asked for all
+/// that lies in it (spec 043 FR34).
 ///
 /// # Safety
 /// `data` is a live object (borrowed) that `st`'s compactor may read.
-pub unsafe fn save_part(st: &mut SaveState, data: b_lean_obj_arg) -> Result<Vec<u8>, String> {
+pub unsafe fn save_part(
+    st: &mut SaveState,
+    data: b_lean_obj_arg,
+    module: bool,
+) -> Result<Vec<u8>, String> {
     let c = &mut st.compactor;
     // v4.37 (spec 036 FR3): module.cpp's `OLEAN_VERSION`.
     let version = 4;
@@ -131,6 +136,7 @@ pub unsafe fn save_part(st: &mut SaveState, data: b_lean_obj_arg) -> Result<Vec<
         deps: &st.deps,
         replacements: &st.replacements,
         pack_refs: &st.pack_refs,
+        module: module.then_some(data as usize),
     };
     // SAFETY: `data` is a borrowed object, as this function's contract says.
     let root = unsafe { graph.root(data) };
@@ -266,13 +272,16 @@ pub fn module_files<'a>(
         st.compactor.cut = Cut::Always(5, 1 << 16);
     }
     let file = |(path, data): (String, &lean_obj::Obj)| {
-        slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
-            what: "write",
-            path: path.as_bytes(),
-            changed: true,
+        // (no question of the module's, spec 043 FR34: the file is what its run makes)
+        slean_rt::observe::own(|| {
+            slean_rt::observe::outside().is(|| slean_base::observe::Event::Mutate {
+                what: "write",
+                path: path.as_bytes(),
+                changed: true,
+            })
         });
         // SAFETY: a live object, borrowed for the call.
-        let bytes = unsafe { save_part(&mut st, raw(data)) };
+        let bytes = unsafe { save_part(&mut st, raw(data), true) };
         let bytes = bytes.map_err(|e| format!("failed to write '{path}': {e}"))?;
         Ok((path, bytes))
     };
@@ -346,7 +355,7 @@ unsafe fn save_region(
             }
             Ok(bytes)
         };
-        let result = save_part(st, data)
+        let result = save_part(st, data, false)
             .and_then(|bytes| match closures {
                 Some(also) => sealed(st, bytes, also),
                 None => Ok(bytes),
@@ -400,7 +409,7 @@ pub unsafe extern "C" fn lean_compacted_region_read(
 ) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
-    unsafe { read_region(seen, fname, deps, None) }
+    unsafe { read_region(Some(seen), fname, deps, None) }
 }
 
 /// spec 043 FR25: [`lean_compacted_region_read`] of the snapshot at `fname`, which has to be the one with the seal `seal`
@@ -416,7 +425,7 @@ pub unsafe extern "C" fn slean_snapshot_region_read(
 ) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
-    unsafe { read_region(seen, fname, deps, Some(&str_of(seal))) }
+    unsafe { read_region(Some(seen), fname, deps, Some(&str_of(seal))) }
 }
 
 /// The region file `fname`, over `deps`; with `seal`, the one that has this seal at its end. `seen` is the effect that the
@@ -425,7 +434,7 @@ pub unsafe extern "C" fn slean_snapshot_region_read(
 /// # Safety
 /// As [`lean_compacted_region_read`]'s.
 unsafe fn read_region(
-    seen: slean_rt::observe::Outside,
+    mut seen: Option<slean_rt::observe::Outside>,
     fname: b_lean_obj_arg,
     deps: b_lean_obj_arg,
     seal: Option<&str>,
@@ -433,12 +442,8 @@ unsafe fn read_region(
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
-        // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its
-        // absence: a part a store holds is observed through the store).
-        seen.is(|| slean_base::observe::Event::Read {
-            path: path.as_bytes(),
-            stamp: slean_base::file::FileId::at(std::path::Path::new(&path), true),
-        });
+        // (before anybody reads it)
+        let stamp = slean_base::file::FileId::at(std::path::Path::new(&path), true);
         let deps = dep_regions(deps);
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
             // spec 017 FR57: a part file a pack holds, the file system none (a program compiled
@@ -446,6 +451,8 @@ unsafe fn read_region(
             // pack named as its `.slean`), made from the pack's rows in memory.
             Err(m) => match slean_pack::adapter::held_part(std::path::Path::new(&path)) {
                 Some((b, pack)) => {
+                    // (what it's served is no file's: `seen` says nothing)
+                    drop(seen.take());
                     let b: std::sync::Arc<[u8]> = b.into();
                     let policy = crate::validate::Policy::DATA;
                     let read = crate::reader::read_bytes_with(&path, &b, deps, policy);
@@ -458,6 +465,13 @@ unsafe fn read_region(
             },
             ok => ok,
         };
+        // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its absence).
+        if let Some(seen) = seen {
+            seen.is(|| slean_base::observe::Event::Read {
+                path: path.as_bytes(),
+                stamp,
+            });
+        }
         let is_it = |l: &crate::reader::Loaded| seal.is_none_or(|s| l.sealed.as_deref() == Some(s));
         let read = read.and_then(|l| match is_it(&l) {
             true => Ok(l),
@@ -498,6 +512,7 @@ pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lea
             // The program may write over the file from now on, or empty it: what slean kept of it
             // (`Kept`) is forgotten, and a structure that outlives this call has no root.
             slean_rt::containers::regions::note_freed();
+            crate::reader::close_freed(region_buffer(region), region_size(region));
             lean_ctor_set(region, 1, lean_box(0));
         }
         lean_dec_ref(region);

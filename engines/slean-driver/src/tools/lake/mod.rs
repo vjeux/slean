@@ -58,55 +58,34 @@ pub fn main() -> i32 {
             CString::new(a.to_string_lossy().as_bytes())
         }
     };
-    // slean's own options (`--olean`, `--no-cdn`) are taken out; every command then enters
-    // slean-lake's `cli` (spec 031 FR84).
-    let utf8: Option<Vec<String>> = std::env::args_os()
-        .skip(1)
-        .map(|a| a.into_string().ok())
+    // Every argument as it was given: slean's own options (`--olean`, `--no-cdn`) are read among Lake's own, where Lake
+    // reads them, in slean-lake's `cli`, which every command enters (spec 031 FR84).
+    let args: Vec<CString> = std::env::args_os()
+        .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
         .collect();
-    let mut relayed = None;
-    // spec 017 FR45: `lake --olean` is `SLEAN_PACK=0 lake`: `.olean` files, for Lean's own tools and
-    // stock Lean interop, in this run and the `lean` runs it starts (run again with the variable).
-    if let Some(utf8) = &utf8
-        && utf8.iter().any(|a| a == "--olean")
-        && !slean_base::olean_only()
-    {
-        let rest: Vec<&String> = utf8.iter().filter(|a| *a != "--olean").collect();
-        let arg0 = std::env::args_os().next().unwrap_or_default();
-        let exe = std::env::current_exe().unwrap_or_else(|_| arg0.clone().into());
-        // The same program under the same name (a multi-call binary dispatches on it).
-        let mut cmd = std::process::Command::new(if cfg!(windows) && !arg0.is_empty() {
-            std::path::PathBuf::from(&arg0)
-        } else {
-            exe
-        });
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            cmd.arg0(&arg0);
-        }
-        let status = cmd.args(rest).env("SLEAN_PACK", "0").status();
-        return status.map_or(1, |s| slean_base::exit_code::of(&s));
+    let code = run(args);
+    match slean_lake::slean_files::olean_asked() {
+        true => again_with_olean(),
+        false => code,
     }
-    if let Some(mut utf8) = utf8 {
-        // `--olean` with `SLEAN_PACK=0` already set: nothing more to do.
-        let given = utf8.len();
-        utf8.retain(|a| a != "--olean");
-        // spec 035 FR16: `--no-cdn`, slean's own option, fetches nothing; Lean's Lake never sees it.
-        slean_lake::cdn::take_no_cdn(&mut utf8);
-        if utf8.len() != given {
-            relayed = Some(utf8);
-        }
-    }
-    let program = std::env::args_os().next().unwrap_or_default();
-    let args: Vec<CString> = match relayed {
-        Some(rest) => std::iter::once(os_to_cstring(&program))
-            .chain(rest.into_iter().map(CString::new))
-            .map(|a| a.expect("command-line argument contains a NUL byte"))
-            .collect(),
-        None => std::env::args_os()
-            .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
-            .collect(),
+}
+
+/// spec 017 FR45: this command in this process's place under `SLEAN_PACK=0`: `.olean` files, for Lean's own tools and stock Lean interop, in it and in
+/// the `lean` runs that it starts. The same program under the same name (a multi-call binary dispatches on it) with the same arguments, where an
+/// `--olean` asks for nothing more. Its exit code.
+fn again_with_olean() -> i32 {
+    let arg0 = std::env::args_os().next().unwrap_or_default();
+    let exe = std::env::current_exe().unwrap_or_else(|_| arg0.clone().into());
+    let exe = match cfg!(windows) && !arg0.is_empty() {
+        true => std::path::PathBuf::from(&arg0),
+        false => exe,
     };
-    run(args)
+    let mut cmd = std::process::Command::new(&exe);
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::arg0(&mut cmd, &arg0);
+    cmd.args(std::env::args_os().skip(1)).env("SLEAN_PACK", "0");
+    slean_base::exit_code::in_place(cmd).unwrap_or_else(|e| {
+        eprintln!("error: {}: {e}", exe.display());
+        1
+    })
 }

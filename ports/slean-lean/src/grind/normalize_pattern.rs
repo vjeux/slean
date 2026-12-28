@@ -8,6 +8,7 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
+use crate::data::vocab::expr::app_fn;
 use crate::grind::e_match_theorem::{
     is_offset_pattern_q, is_opaque_for_indexing, is_pattern_dont_care, mk_ground_pattern,
     mk_offset_pattern,
@@ -15,12 +16,13 @@ use crate::grind::e_match_theorem::{
 use crate::grind::handles::Res;
 use crate::grind::internalize::HeadIndexOps;
 use crate::m;
+use crate::meta_match::util::get_app_args as app_args;
 use lean_obj::{Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::head_index::{HeadIndex, HeadIndexApi, HeadIndexView};
+use lean_types::lean::head_index::{HeadIndex, HeadIndexView};
 use lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind;
 use lean_types::lean::meta::tactic::grind::extension::{SymbolPriorities, SymbolPrioritiesApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
@@ -112,25 +114,6 @@ fn save_symbol(st: &mut St<'_>, h: HeadIndex) {
     if !st.contains_symbol(&h) {
         st.symbols.push(h);
     }
-}
-
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
-}
-
-fn app_args(e: &Expr) -> Vec<Expr> {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    args.reverse();
-    args
 }
 
 /// `saveSymbolsAt e` (private): the constants of `e` (`Expr.forEach'`, each distinct subterm

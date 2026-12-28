@@ -4,7 +4,7 @@
 //! `std::process::Command`) on Windows.
 
 use crate::abi;
-use crate::frame::{Borrowed, External, Owned, class_once, errno_of};
+use crate::frame::{Borrowed, External, Owned, class_once, uv_errno_of};
 #[cfg(unix)]
 use crate::io::errno;
 use crate::io::io_wrap_handle;
@@ -198,11 +198,11 @@ unsafe fn win_wait_handle(handle: isize, blocking: bool) -> Result<Option<u32>, 
             return Ok(None);
         }
         if r == WAIT_FAILED || r != WAIT_OBJECT_0 {
-            return Err(crate::io::win32_to_errno(GetLastError()));
+            return Err(crate::win_errors::uv_errno(GetLastError()));
         }
         let mut code: u32 = 0;
         if GetExitCodeProcess(handle as _, &mut code) == 0 {
-            return Err(crate::io::win32_to_errno(GetLastError()));
+            return Err(crate::win_errors::uv_errno(GetLastError()));
         }
         Ok(Some(code))
     }
@@ -290,7 +290,7 @@ pub fn lean_io_process_child_kill(_cfg: Borrowed<'_>, child: Borrowed<'_>, force
     };
     match r {
         Ok(()) | Err(libc::ESRCH) => Owned::io_unit(),
-        Err(e) => Owned::io_os_error(e, None),
+        Err(e) => Owned::io_uv_error(-e, None),
     }
 }
 
@@ -304,7 +304,7 @@ fn win_child_kill(p: &Proc) -> Result<(), c_int> {
     let error = unsafe { (TerminateProcess(handle, 1) == 0).then(|| GetLastError()) };
     match error {
         // (refused for one that ended meanwhile)
-        Some(e) if p.ask(false).ok().flatten().is_none() => Err(crate::io::win32_to_errno(e)),
+        Some(e) if p.ask(false).ok().flatten().is_none() => Err(crate::win_errors::uv_errno(e)),
         _ => Ok(()),
     }
 }
@@ -854,13 +854,13 @@ fn spawn_error(e: c_int, a: &SpawnArgs) -> Owned {
         let e = match std::fs::metadata(path) {
             Ok(m) if m.is_dir() => None,
             Ok(_) => Some(libc::ENOTDIR),
-            Err(e) => Some(errno_of(&e)),
+            Err(e) => Some(uv_errno_of(&e)),
         };
         if let Some(e) = e {
-            return Owned::io_os_error(e, Some(&Owned::string(given)));
+            return Owned::io_uv_error(-e, Some(&Owned::string(given)));
         }
     }
-    Owned::io_os_error(e, Some(&Owned::string(&a.cmd)))
+    Owned::io_uv_error(-e, Some(&Owned::string(&a.cmd)))
 }
 
 /// `SIGCHLD` ignored, as a process may inherit it from whoever started it, has the system reap every child itself, so that
@@ -1022,7 +1022,6 @@ fn find_command(cmd: &str) -> Option<std::path::PathBuf> {
 
 #[cfg(windows)]
 fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
-    use crate::io::win32_to_errno;
     use std::os::windows::io::IntoRawHandle;
     // (no plan is kept on Windows, spec 031 FR106)
     drop(seen);
@@ -1095,7 +1094,8 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
             .stderr(to_stdio(modes[2]));
         // (`setsid` is ignored: it would detach the child from the console)
         // (`std` finds no program: an error of its own)
-        let error = |e: std::io::Error| win32_to_errno(e.raw_os_error().unwrap_or(2) as u32);
+        let error =
+            |e: std::io::Error| crate::win_errors::uv_errno(e.raw_os_error().unwrap_or(2) as u32);
         let mut child = c.spawn().map_err(|e| spawn_error(error(e), a))?;
         let wrap_pipe = |raw: *mut core::ffi::c_void, mode: &core::ffi::CStr| -> lean_obj_res {
             let fd = _open_osfhandle(raw as isize, O_BINARY);

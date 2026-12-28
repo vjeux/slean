@@ -4097,12 +4097,7 @@ impl Lent {
         };
         crate::plan::obs::mutate("write", &lent.0);
         std::fs::create_dir_all(&lent.0).map_err(|e| format!("{}: {e}", lent.0.display()))?;
-        // (on a thread of its own: [`crate::build::native_slean::part_hashes`])
-        let parts = slean_base::sync::scope(|s| {
-            s.spawn(|| slean_pack::held::module_files(held))
-                .join()
-                .map_err(|_| "decoding panicked".to_string())
-        })??;
+        let parts = slean_pack::held::module_files(held)?;
         for (part, bytes) in &parts {
             write(*part, bytes)?;
         }

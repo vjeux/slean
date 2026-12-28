@@ -54,7 +54,7 @@ The functions that this is about, as they were when it was last read against the
 | `Now`: who may do it at once | `engines/slean-rt-core/src/uv/stream.rs` `at_once` | `b038894c` |
 | `ByTheLoop.read`, `Now.readAtOnce` | `engines/slean-rt-core/src/uv/stream.rs` `read_start` | `eb42c05d` |
 | `ByTheLoop.reads` | `engines/slean-rt-core/src/uv/stream.rs` `do_read` | `3a55bd6f` |
-| `ByTheLoop.write` | `engines/slean-rt-core/src/uv/stream.rs` `write` | `19b17bcc` |
+| `ByTheLoop.write` | `engines/slean-rt-core/src/uv/stream.rs` `write` | `4890d2d4` |
 | `ByTheLoop.takes` | `engines/slean-rt-core/src/uv/stream.rs` `do_write` | `58b86a08` |
 | `ByTheLoop.tells` | `engines/slean-rt-core/src/uv/stream.rs` `write_callbacks` | `cebf9ee6` |
 | `ByTheLoop`: what the loop does when it is told | `engines/slean-rt-core/src/uv/stream.rs` `stream_io` | `e20297d7` |
@@ -62,7 +62,7 @@ The functions that this is about, as they were when it was last read against the
 | `Now.isBack` | `engines/slean-rt-core/src/uv/stream.rs` `is_back` | `14dd91cd` |
 | `Now.isBack`, `ByTheLoop.takes`: what the system took | `engines/slean-rt-core/src/uv/stream.rs` `wrote` | `8a7786b7` |
 | `cancelled`, `Now.connectFails` | `engines/slean-rt-core/src/uv/stream.rs` `flush_write_queue` | `d084f985` |
-| `ByTheLoop.connected`, `connectFails` | `engines/slean-rt-core/src/uv/stream.rs` `stream_connect` | `47999bf5` |
+| `ByTheLoop.connected`, `connectFails` | `engines/slean-rt-core/src/uv/stream.rs` `stream_connect` | `b68a6ee6` |
 | `ByTheLoop.close` | `engines/slean-rt-core/src/uv/stream.rs` `close` | `f592469e` |
 | `ByTheLoop.close`: who closes the descriptor | `engines/slean-rt-core/src/uv/ev.rs` `Loop::close` | `386e0bec` |
 | `Here.fd` | `engines/slean-rt-core/src/uv/stream.rs` `close_descriptors` | `cf13f9c4` |
@@ -363,10 +363,17 @@ structure Socket where
   closed : Bool := false
   log : List Event := []
 
-/-- What is asked for is refused at once: once the socket is closed, and a second read or connection while one waits. -/
+/-- Where all this runs. What follows holds for each. -/
+class System where
+  windows : Bool
+
+variable [System]
+
+/-- What is asked for is refused at once: once the socket is closed, and a second read or connection while one waits; and on Windows a read or a write while it
+isn't connected yet, as in Lean's runtime there (`READABLE` and `WRITABLE`, which `stream_connect` sets once it is). -/
 def Refuses (s : Socket) : Op → Prop
-  | .read => s.closed = true ∨ s.reader ≠ none
-  | .write => s.closed = true
+  | .read => s.closed = true ∨ s.reader ≠ none ∨ (System.windows = true ∧ s.connecting ≠ none)
+  | .write => s.closed = true ∨ (System.windows = true ∧ s.connecting ≠ none)
   | .connect => s.closed = true ∨ s.connecting ≠ none
 
 /-- Whatever isn't finished is cancelled. -/

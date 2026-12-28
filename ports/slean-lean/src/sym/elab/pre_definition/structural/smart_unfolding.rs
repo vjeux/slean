@@ -12,10 +12,9 @@ use crate::meta::basic::MetaOps;
 use crate::sym::elab::pre_definition::util::NatExt;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
-use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
+use lean_types::lean::elab::pre_definition::basic::PreDefinition;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 

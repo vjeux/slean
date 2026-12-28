@@ -51,6 +51,8 @@ pub struct Native {
     pub boxed: *mut c_void,
     /// Its own: a function's C entry, a constant's variable.
     pub entry: *mut c_void,
+    /// spec 015 FR121: whether a call of it is the C function that its code has for the interpreter ([`Code::on_values`]).
+    pub on_values: bool,
 }
 
 // SAFETY: addresses of code and of variables that are written once, valid in every thread.
@@ -58,9 +60,10 @@ unsafe impl Send for Native {}
 unsafe impl Sync for Native {}
 
 impl Native {
-    const NONE: Native = Native {
+    pub(crate) const NONE: Native = Native {
         boxed: std::ptr::null_mut(),
         entry: std::ptr::null_mut(),
+        on_values: false,
     };
 
     pub fn is_none(&self) -> bool {
@@ -82,6 +85,7 @@ impl Native {
             addr,
             boxed,
             just_in_time: false,
+            on_values: self.on_values,
         })
     }
 }
@@ -108,6 +112,8 @@ pub(crate) struct Entry {
     /// Whether slean compiled it just in time. Stock Lean interprets the function, and a closure over it runs what the
     /// interpreter would.
     pub just_in_time: bool,
+    /// [`Native::on_values`].
+    pub on_values: bool,
 }
 
 // SAFETY: as [`Native`]'s.
@@ -171,6 +177,10 @@ pub fn of(env: &dyn Env, code: &Code, caller: Option<FnId>, via: &str) -> Native
                 crate::abi::without_heartbeats(|| env.extern_boxed(code)).unwrap_or_default();
             found.boxed = wrapper as *mut c_void;
         }
+        // spec 015 FR79: an extern is its C function only where stock Lean links that, and FR78, only that of this name
+        found.on_values = code.on_values.is_some()
+            && told_of(env, code, &code.name)
+            && env.stock_links(&code.name);
         if found.entered(code).is_none() && crate::probe::enabled() {
             crate::probe::native_miss(
                 &code.name,
@@ -261,7 +271,11 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
                 Some(name) if its => symbol(name),
                 Some(_) => none,
             };
-            Native { boxed, entry }
+            Native {
+                boxed,
+                entry,
+                ..Native::NONE
+            }
         }
         // spec 015 FR74: slean's own code for a function of Lean's library.
         None => {
@@ -290,7 +304,11 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
                 true => lookup(exported.as_deref().unwrap_or(&stem)),
                 false => none,
             };
-            Native { boxed, entry }
+            Native {
+                boxed,
+                entry,
+                ..Native::NONE
+            }
         }
     };
     // An extern's own symbol is its boxed wrapper's, the one Lean compiles.

@@ -50,11 +50,10 @@
 
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::compiler::lcnf::basic::{
-    Decl, DeclApi as _, DeclValueView, LitValue, LitValueView, Param, SignatureApi as _,
-};
+use lean_types::lean::compiler::lcnf::basic::{Decl, DeclValueView, LitValue, LitValueView, Param};
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::compiler::lcnf::elim_dead_branches::{Value, ValueView};
+use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::CompilerM;

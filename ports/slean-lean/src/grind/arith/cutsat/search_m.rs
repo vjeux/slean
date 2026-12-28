@@ -12,7 +12,9 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{Case, CaseKind};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{
+    Case, CaseApi, CaseKind, StateApi,
+};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, SearchM};
 use lean_types::prelude::*;

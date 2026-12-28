@@ -14,6 +14,8 @@ pub mod leanir;
 // CaDiCaL bindings come from slean-cadical (a dev-dependency, as the binary's slean-driver has it).
 #[cfg(test)]
 use slean_cadical as _;
+// (the C entries of slean-lean's ports, which nothing here names)
+use slean_lean_capi as _;
 use std::ffi::OsString;
 
 /// Whether this build links Lean's frontend (`SLEAN_INTERNAL_LINK_ARGS` at build time).

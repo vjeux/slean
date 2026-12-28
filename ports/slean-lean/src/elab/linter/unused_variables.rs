@@ -8,14 +8,14 @@
 
 use crate::core::rt::names::name;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView, SourceInfoView, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, NameView, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::info_tree::types::{
     ContextInfo, Info, InfoTree, InfoTreeView, InfoView,
 };
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi};
+use lean_types::lean::linter::init::LinterOptions;
 use lean_types::lean::linter::unused_variables::{
     FVarDefinition, FVarDefinitionApi, References, ReferencesApi,
 };

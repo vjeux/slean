@@ -278,11 +278,9 @@ conv_exports! {
     lean_uint64_to_uint8: u64 => u64 => u8 => u8;
     lean_uint64_to_uint16: u64 => u64 => u16 => u16;
     lean_uint64_to_uint32: u64 => u64 => u32 => u32;
-    lean_uint64_to_usize: u64 => u64 => usize => usize;
     lean_usize_to_uint8: usize => usize => u8 => u8;
     lean_usize_to_uint16: usize => usize => u16 => u16;
     lean_usize_to_uint32: usize => usize => u32 => u32;
-    lean_usize_to_uint64: usize => usize => u64 => u64;
 }
 
 /// The unsigned fixed-width integers' `log2` (0 for 0 and 1) and conversions to floats.
@@ -856,9 +854,21 @@ macro_rules! twin_exports {
 }
 
 twin_exports! {
+    fn lean_array_fget(a: b_lean_obj_arg, i: b_lean_obj_arg) -> lean_obj_res;
+    fn lean_array_fget_borrowed(a: b_lean_obj_arg, i: b_lean_obj_arg) -> b_lean_obj_res;
+    fn lean_array_fset(a: lean_obj_arg, i: b_lean_obj_arg, v: lean_obj_arg) -> lean_obj_res;
+    fn lean_array_get(def_val: lean_obj_arg, a: b_lean_obj_arg, i: b_lean_obj_arg) -> lean_obj_res;
+    fn lean_array_get_borrowed(def_val: b_lean_obj_arg, a: b_lean_obj_arg, i: b_lean_obj_arg) -> b_lean_obj_res;
+    fn lean_array_get_size(a: b_lean_obj_arg) -> lean_obj_res;
     fn lean_array_mark_linear(a: lean_obj_arg) -> lean_obj_res;
     fn lean_array_pop(a: lean_obj_arg) -> lean_obj_res;
     fn lean_array_propagate_mark(src: b_lean_obj_arg, dst: lean_obj_arg) -> lean_obj_res;
+    fn lean_array_set(a: lean_obj_arg, i: b_lean_obj_arg, v: lean_obj_arg) -> lean_obj_res;
+    fn lean_array_size(o: b_lean_obj_arg) -> usize;
+    fn lean_array_swap(a: lean_obj_arg, i: b_lean_obj_arg, j: b_lean_obj_arg) -> lean_obj_res;
+    fn lean_array_uget(a: b_lean_obj_arg, i: usize) -> lean_obj_res;
+    fn lean_array_uget_borrowed(a: b_lean_obj_arg, i: usize) -> b_lean_obj_res;
+    fn lean_array_uset(a: lean_obj_arg, i: usize, v: lean_obj_arg) -> lean_obj_res;
     fn lean_byte_array_uget(a: b_lean_obj_arg, i: usize) -> u8;
     fn lean_byte_array_uset(a: lean_obj_arg, i: usize, v: u8) -> lean_obj_res;
     fn lean_float_array_uget(a: b_lean_obj_arg, i: usize) -> f64;
@@ -905,5 +915,7 @@ twin_exports! {
     fn lean_uint16_of_nat(a: b_lean_obj_arg) -> u16;
     fn lean_uint32_of_nat(a: b_lean_obj_arg) -> u32;
     fn lean_uint64_of_nat(a: b_lean_obj_arg) -> u64;
+    fn lean_uint64_to_usize(a: u64) -> usize;
     fn lean_usize_of_nat(a: b_lean_obj_arg) -> usize;
+    fn lean_usize_to_uint64(a: usize) -> u64;
 }

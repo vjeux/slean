@@ -13,8 +13,8 @@
 
 use crate::core::rt::views::*;
 use lean_obj::PtrMap;
+use lean_types::List;
 use lean_types::lean::level::{Level, LevelView};
-use lean_types::{List, ListApi};
 
 // Up to v4.36, `Lean.Expr.instantiateLevelParams` is exported directly via `slean-meta/ports.txt`.
 // From v4.37, Lean made `instantiateLevelParams` a native of its own

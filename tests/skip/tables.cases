@@ -1,0 +1,332 @@
+Programs that get at what a module has of one of Lean's tables by another way than Lean's functions: a copy of the table, a function that's given its
+state, a private field, Lean's list of tables (spec 043 FR34).
+
+--! case a program's function is given a table's state, with what each module has
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+abbrev St := PersistentEnvExtensionState Name (List Name × NameSet)
+@[noinline] def peek (idx : Nat) (s : St) : St := dbgTrace s!"it has {s.importedEntries[idx]!}" fun _ => s
+run_cmd do
+  let env ← getEnv
+  let idx := (env.getModuleIdx? `A).get!.toNat
+  setEnv (Lean.protectedExt.toEnvExtension.modifyState env (peek idx))
+  logInfo m!"{Lean.isProtected (← getEnv) `zzz}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a program takes the state of the exported axioms, which is every module's entries
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command Meta
+/-- The state of an extension by its name. -/
+unsafe def stateOf (n : Name) : CommandElabM Unit := do
+  let env ← getEnv
+  let ext ← liftCoreM <| evalConst (PersistentEnvExtension (Name × Array Name) (Name × Array Name) (Array (Array (Name × Array Name)))) n
+  let s := ext.getState (asyncMode := .mainOnly) env
+  logInfo m!"{s[(env.getModuleIdx? `A).get!.toNat]!.map (·.1)}"
+@[implemented_by stateOf] opaque look (n : Name) : CommandElabM Unit
+run_cmd look (mkPrivateNameCore `Lean.Util.CollectAxioms `Lean.exportedAxiomsExt)
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a copy of a table with another name, asked for a part
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let ext : PersistentEnvExtension Name Name (List Name × NameSet) := { Lean.protectedExt with name := `another }
+  logInfo m!"{ext.getModuleEntries env (env.getModuleIdx? `A).get!}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a copy of the namespaces' table with another name, asked for its state
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+abbrev NsExt := PersistentEnvExtension Name Name (SMap Name Visibility)
+/-- The namespaces' table, which is private. -/
+unsafe def nsImpl : CoreM NsExt := evalConst NsExt (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM NsExt
+run_cmd do
+  let env ← getEnv
+  let ns ← liftCoreM ns
+  let ext : NsExt := { ns with name := `another }
+  logInfo m!"{(ext.getState env).contains `X}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a copy of the namespaces' table, whose function that adds an entry is a program's
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+abbrev NsExt := PersistentEnvExtension Name Name (SMap Name Visibility)
+/-- The namespaces' table, which is private. -/
+unsafe def nsImpl : CoreM NsExt := evalConst NsExt (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM NsExt
+run_cmd do
+  let env ← getEnv
+  let ns ← liftCoreM ns
+  let ext : NsExt := { ns with addEntryFn := fun s _ => dbgTrace s!"it has {s.contains `X}" fun _ => s }
+  setEnv (ext.addEntry env `Y)
+  logInfo m!"{(← getEnv).isNamespace `Y}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a program's function is given the namespaces' state
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+abbrev NsExt := PersistentEnvExtension Name Name (SMap Name Visibility)
+/-- The namespaces' table, which is private. -/
+unsafe def nsImpl : CoreM NsExt := evalConst NsExt (mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt)
+@[implemented_by nsImpl] opaque ns : CoreM NsExt
+run_cmd do
+  let env ← getEnv
+  let ns ← liftCoreM ns
+  setEnv (ns.modifyState env fun s => dbgTrace s!"it has {s.contains `X}" fun _ => s)
+  logInfo m!"{(← getEnv).isNamespace `Y}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a copy of the table of places with another name
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let ext : MapDeclarationExtension DeclarationRanges := { Lean.declRangeExt with name := `another }
+  logInfo m!"{(ext.find? env `a).map (·.range.pos.line)}"
+--! then
+--! file A.lean
+protected theorem X.b : True := trivial
+/-- Its doc string. -/
+theorem a : True := trivial
+
+--! case a program reads the array of all states itself, a private field
+--! runs
+--! file A.lean
+module
+@[expose] public section
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+module
+import all Lean.Environment
+public import Lean.Elab.Command
+public meta import Lean.Elab.Command
+meta import all Lean.Environment
+import A
+open Lean Elab Command
+meta unsafe def lookImpl (env : Environment) : Array Name :=
+  let s : PersistentEnvExtensionState Name (List Name × NameSet) := unsafeCast (env.base.private.extensions[Lean.protectedExt.toEnvExtension.idx]!)
+  s.importedEntries[(env.getModuleIdx? `A).get!.toNat]!
+@[implemented_by lookImpl] meta opaque look (env : Environment) : Array Name
+run_cmd do logInfo m!"{look (← getEnv)}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a program reads the array of the server's states itself, a private field
+--! runs
+--! file A.lean
+module
+@[expose] public section
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+module
+import all Lean.Environment
+public import Lean.Elab.Command
+public meta import Lean.Elab.Command
+meta import all Lean.Environment
+import A
+open Lean Elab Command
+meta unsafe def lookImpl (env : Environment) : Array Name :=
+  let s : PersistentEnvExtensionState Name (List Name × NameSet) := unsafeCast (env.serverBaseExts[Lean.protectedExt.toEnvExtension.idx]!)
+  s.importedEntries[(env.getModuleIdx? `A).get!.toNat]!
+@[implemented_by lookImpl] meta opaque look (env : Environment) : Array Name
+run_cmd do logInfo m!"{look (← getEnv)}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a program reads the array of the checked states itself, a private field
+--! runs
+--! file A.lean
+module
+@[expose] public section
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+module
+import all Lean.Environment
+public import Lean.Elab.Command
+public meta import Lean.Elab.Command
+meta import all Lean.Environment
+import A
+open Lean Elab Command
+meta unsafe def lookImpl (env : Environment) : Array Name :=
+  let s : PersistentEnvExtensionState Name (List Name × NameSet) := unsafeCast (env.checked.get.extensions[Lean.protectedExt.toEnvExtension.idx]!)
+  s.importedEntries[(env.getModuleIdx? `A).get!.toNat]!
+@[implemented_by lookImpl] meta opaque look (env : Environment) : Array Name
+run_cmd do logInfo m!"{look (← getEnv)}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case a program reads the array of the states for the interpreter itself, a private field
+--! runs
+--! file A.lean
+module
+@[expose] public section
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+module
+import all Lean.Environment
+public import Lean.Elab.Command
+public meta import Lean.Elab.Command
+meta import all Lean.Environment
+import A
+open Lean Elab Command
+meta unsafe def lookImpl (env : Environment) : Array Name :=
+  let s : PersistentEnvExtensionState Name (List Name × NameSet) := unsafeCast (env.base.private.irBaseExts[Lean.protectedExt.toEnvExtension.idx]!)
+  s.importedEntries[(env.getModuleIdx? `A).get!.toNat]?.getD #[]
+@[implemented_by lookImpl] meta opaque look (env : Environment) : Array Name
+run_cmd do logInfo m!"{look (← getEnv)}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case an initializer reads a file
+--! runs
+--! file I.lean
+import Lean
+initialize what : IO.Ref String ← do IO.mkRef (← IO.FS.readFile "A.lean")
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import I
+import A
+open Lean
+run_cmd logInfo m!"{(← what.get).length}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case an initializer puts another function into Lean's list of tables, which goes by the namespaces that there are
+--! runs
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file I.lean
+import Lean
+open Lean
+unsafe def put : IO Unit :=
+  persistentEnvExtensionsRef.modify fun all => all.map fun e =>
+    if e.name == mkPrivateNameCore `Lean.Namespace `Lean.namespacesExt then
+      { e with exportEntriesFn := fun env s =>
+          let has : SMap Name Environment.Visibility := unsafeCast s
+          if has.contains `X then .uniform #[unsafeCast (`Found : Name)] else e.exportEntriesFn env s }
+    else e
+@[implemented_by put] opaque putIt : IO Unit
+initialize putIt
+--! file B.lean
+import I
+import A
+theorem b : True := trivial
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case how many modules' files there are
+--! needn't
+--! file A.lean
+/-- Its doc string. -/
+theorem a : True := trivial
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd logInfo m!"{(← getEnv).header.regions.size}"
+--! then
+--! more A.lean
+protected theorem X.b : True := trivial
+
+--! case how large a module's file is
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Elab Command
+run_cmd do
+  for r in (← getEnv).header.regions do
+    if r.filePath.toString.endsWith "A.olean" then logInfo m!"{r.size}"
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) : x + # = x + # := rfl
+
+--! case the file of a module, read by CompactedRegion.read
+--! runs
+--! file A.lean
+def g (l : List Nat) : Nat := l.length
+--! file B.lean
+import Lean
+import A
+open Lean Meta Elab Command
+unsafe def rd (f : System.FilePath) : IO Nat := do
+  let (_, r) ← CompactedRegion.read (α := ModuleData) f #[]
+  return r.size.toNat
+@[implemented_by rd] opaque rd1 (f : System.FilePath) : IO Nat
+run_cmd do
+  let f : System.FilePath := ((← IO.getEnv "LEAN_PATH").getD "") / "A.olean"
+  logInfo m!"{← rd1 f}"
+--! then
+--! more 40 A.lean
+theorem n# (x : Nat) : x + # = x + # := rfl

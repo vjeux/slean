@@ -26,6 +26,7 @@ use lean_obj::graph::{Node, node};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::environment::EnvironmentHeaderApi as _;
 use lean_types::lean::environment::LeanEnvironment;
+use slean_rt::containers::asked;
 use slean_rt::turns::{Turn, Turns};
 use std::collections::{BTreeMap, HashSet};
 
@@ -41,6 +42,8 @@ struct Base {
     registry: Digest,
     /// What the tables held in its maker's session that its extensions began with.
     tables: Tables,
+    /// What its import asked in vain (spec 043 FR34): so has every session that takes it.
+    asked: std::sync::Arc<slean_base::in_vain::Record>,
     /// What [`facts`] needs, read in the maker session, and its result once a session first
     /// takes the base (a base never taken costs no walk).
     lazy: std::sync::Arc<Lazy>,
@@ -738,6 +741,7 @@ pub fn offer(key: Digest, env: LeanEnvironment, tables: Tables) -> LeanEnvironme
         files: std::sync::Arc::new(files),
         registry,
         tables,
+        asked: std::sync::Arc::new(asked::so_far()),
         lazy: lazy.clone(),
         used: tick(),
         pinned: pinned.then(std::time::Instant::now),
@@ -856,7 +860,7 @@ fn take_base(
     opts: &lean_types::lean::data::options::Options,
     arts: &Obj,
 ) -> Result<Took, IoError> {
-    let (env, files, refresh, registry_then, tables) = {
+    let (env, files, refresh, registry_then, tables, had_asked) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         expire_pins(&mut bases);
         let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
@@ -869,6 +873,7 @@ fn take_base(
             b.lazy.clone(),
             b.registry,
             b.tables.clone(),
+            b.asked.clone(),
         )
     };
     // Check `stale_file` outside `BASES` so concurrent sessions never serialize on file checks.
@@ -940,6 +945,7 @@ fn take_base(
         return Ok(Took::Declined);
     }
     let env = refreshed(env, &refresh, opts)?;
+    asked::as_well(&had_asked);
     slean_base::logln!(
         "env-loader",
         "base taken {} (initializers and slots {} ms){}",
@@ -1034,6 +1040,7 @@ pub struct Prefix {
     lazy: std::sync::Arc<Lazy>,
     registry: Digest,
     pub(crate) tables: Tables,
+    asked: std::sync::Arc<slean_base::in_vain::Record>,
     /// spec 044 FR26: a pinned base, which goes once the import extended it.
     pinned: bool,
 }
@@ -1138,6 +1145,7 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
                     lazy: b.lazy.clone(),
                     registry: b.registry,
                     tables: b.tables.clone(),
+                    asked: b.asked.clone(),
                     pinned: b.pinned.is_some(),
                 },
             ));
@@ -1183,6 +1191,7 @@ pub fn refresh_extended(
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<LeanEnvironment, IoError> {
     let slots = walked(p.key, &p.env, &p.lazy).unwrap_or_default();
+    asked::as_well(&p.asked);
     if p.pinned {
         use lean_obj::Value as _;
         BASES

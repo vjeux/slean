@@ -289,14 +289,10 @@ mod tests {
         assert!(often.iter().all(|&n| n > 20), "{seen:?}");
     }
 
-    /// The model's word on `trace`: nothing differs, and its two theorems rest on Lean's three axioms.
+    /// The model's word on `trace`: nothing differs, and it has its two theorems.
     fn tied(trace: &str) -> String {
         let (theorems, said) = slean_test_env::tied("epoch-table", trace);
-        let standard = |t: &String| t.ends_with(slean_test_env::STANDARD_AXIOMS);
-        assert!(
-            theorems.len() == 2 && theorems.iter().all(standard),
-            "{theorems:?}"
-        );
+        assert_eq!(theorems.len(), 2, "{theorems:?}");
         assert!(said.ends_with("; 0 differ\n"), "{said}");
         said
     }

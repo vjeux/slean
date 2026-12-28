@@ -692,7 +692,7 @@ fn to_json(info: &Info) -> Tokens {
         impl #gens #rt::ToJson for #rust {
             fn to_json<R: #rt::JsonRt>(&self) -> #json {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #[allow(unused_imports)]
                 use #rt::ToJson as _;
                 #tells
@@ -806,7 +806,7 @@ fn from_json(info: &Info) -> Tokens {
         impl #gens #rt::FromJson for #rust {
             fn from_json<R: #rt::JsonRt>(#j: &#json) -> Result<Self, lean_obj::LString> {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #body
             }
         }
@@ -927,7 +927,7 @@ fn repr(info: &Info) -> Tokens {
         impl #gens #rt::Repr for #rust {
             fn repr_prec<R: #rt::ReprRt>(&self, #prec: u64) -> crate::init::data::format::basic::Format {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #[allow(unused_imports)]
                 use crate::init::data::format::basic::{Format, FormatApi};
                 #tells
@@ -1029,7 +1029,7 @@ fn hashable(info: &Info) -> Tokens {
         impl #gens #rt::Hashable for #rust {
             fn hash(&self) -> u64 {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #tells
                 #body
             }
@@ -1076,7 +1076,7 @@ fn beq(info: &Info) -> Tokens {
         impl #gens #rt::BEq for #rust {
             fn beq(&self, #other: &Self) -> bool {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #tells
                 #body
             }
@@ -1139,7 +1139,7 @@ fn inhabited(info: &Info) -> Tokens {
         impl crate::derive::Inhabited for #rust {
             fn default_value() -> Self {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #e
             }
         }
@@ -1177,7 +1177,7 @@ fn config_getter(rust: &Path, f: &Field) -> Tokens {
     quote! {
         |#o: &lean_obj::Obj| -> lean_obj::Obj {
             #[allow(unused_imports)]
-            use crate::prelude::*;
+            use crate::every_api::*;
             #rt::IntoConfigValue::into_config_value(#get)
         }
     }
@@ -1206,7 +1206,7 @@ fn config_setter(rust: &Path, f: &Field) -> Tokens {
     quote! {
         |#o: lean_obj::Obj, #v: lean_obj::Obj| -> lean_obj::Obj {
             #[allow(unused_imports)]
-            use crate::prelude::*;
+            use crate::every_api::*;
             let #s0 = <#rust as lean_obj::Value>::from_obj(#o);
             #(#lets)*
             lean_obj::Value::into_obj(#back)
@@ -1298,7 +1298,7 @@ fn lean_config(info: &Info) -> Tokens {
                     fields: &[#(#arg_tys),*],
                     mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                         #[allow(unused_imports)]
-                        use crate::prelude::*;
+                        use crate::every_api::*;
                         #[allow(unused_mut, unused_variables)]
                         let mut #it = #vs.into_iter();
                         lean_obj::Value::into_obj(<#rust as #api>::mk(#(#mk_args),*))
@@ -1371,7 +1371,7 @@ fn lean_config(info: &Info) -> Tokens {
                         fields: &[#(#tys),*],
                         mk: |#vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                             #[allow(unused_imports)]
-                            use crate::prelude::*;
+                            use crate::every_api::*;
                             #[allow(unused_mut, unused_variables)]
                             let mut #it = #vs.into_iter();
                             #(#binds)*
@@ -1490,7 +1490,7 @@ fn lean_default(info: &Info) -> Tokens {
         impl #rt::LeanDefault for #rust {
             fn lean_default() -> Self {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #[allow(unused_mut)]
                 let mut o = lean_obj::Value::into_obj(<#rust as #api>::mk(#(#args),*));
                 #(#sets)*
@@ -1543,7 +1543,7 @@ fn dec_eq(info: &Info) -> Tokens {
         impl #gens #rt::DecEq for #rust {
             fn dec_eq(&self, #other: &Self) -> bool {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #tells
                 #body
             }
@@ -1626,7 +1626,7 @@ fn ord(info: &Info) -> Tokens {
         impl #gens #rt::LeanOrd for #rust {
             fn ord(&self, #other: &Self) -> ::core::cmp::Ordering {
                 #[allow(unused_imports)]
-                use crate::prelude::*;
+                use crate::every_api::*;
                 #tells
                 #body
             }

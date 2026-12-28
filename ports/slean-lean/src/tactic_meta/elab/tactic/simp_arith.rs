@@ -6,9 +6,7 @@ use crate::tactic::syntax;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::meta::try_this::{
-    Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
-};
+use lean_types::lean::meta::try_this::{Suggestion, SuggestionText};
 use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
 

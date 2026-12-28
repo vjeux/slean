@@ -1,0 +1,261 @@
+# What official Lean 4.36.0 for Windows makes of errors there, asked of its own functions in wine, by number. (It has libuv 1.52.1; Lean 4.37.0, with 1.53.0, says the same.)
+# system CODE LIBUV: uv_translate_sys_error, for every code below 20,000 but those that it calls unknown (4094).
+# errno N CONSTRUCTOR WORDS: lean_decode_io_error, for every number up to 200 but those whose words are "Unknown system error -N" (constructor 1). The error holds N.
+# libuv N CONSTRUCTOR WORDS: lean_decode_uv_error for -N, up to 4200, in the same way.
+# A constructor is told by its place in `IO.Error`.
+system	1	4068
+system	2	4058
+system	3	4058
+system	4	4066
+system	5	4048
+system	6	4083
+system	8	4057
+system	13	4071
+system	14	4057
+system	15	4058
+system	17	4037
+system	19	4043
+system	23	4070
+system	31	4070
+system	32	4082
+system	33	4082
+system	39	4055
+system	50	4049
+system	64	4077
+system	80	4075
+system	82	4055
+system	87	4071
+system	109	4095
+system	110	4070
+system	111	4064
+system	112	4055
+system	121	4039
+system	122	4071
+system	123	4058
+system	126	4058
+system	145	4051
+system	156	4070
+system	161	4058
+system	183	4075
+system	193	4028
+system	203	4058
+system	205	4070
+system	206	4064
+system	208	4093
+system	230	4047
+system	231	4082
+system	232	4088
+system	233	4047
+system	267	4058
+system	277	4055
+system	740	4092
+system	995	4081
+system	998	4074
+system	1004	4083
+system	1100	4055
+system	1101	4070
+system	1102	4070
+system	1103	4070
+system	1104	4070
+system	1106	4070
+system	1111	4070
+system	1113	4080
+system	1117	4070
+system	1129	4070
+system	1165	4070
+system	1166	4070
+system	1225	4078
+system	1227	4091
+system	1231	4062
+system	1232	4073
+system	1236	4079
+system	1314	4048
+system	1393	4070
+system	1464	4071
+system	1920	4092
+system	1921	4067
+system	2250	4053
+system	4392	4058
+system	10004	4081
+system	10013	4092
+system	10014	4074
+system	10022	4071
+system	10024	4066
+system	10035	4088
+system	10037	4084
+system	10038	4050
+system	10040	4065
+system	10043	4045
+system	10044	4025
+system	10046	4071
+system	10047	4089
+system	10048	4091
+system	10049	4090
+system	10051	4062
+system	10053	4079
+system	10054	4077
+system	10055	4060
+system	10056	4069
+system	10057	4053
+system	10058	4047
+system	10060	4039
+system	10061	4078
+system	10065	4073
+system	11001	4058
+system	11004	4058
+errno	1	13	operation not permitted
+errno	2	11	no such file or directory
+errno	3	16	no such process
+errno	4	10	interrupted system call
+errno	5	5	i/o error
+errno	6	16	no such device or address
+errno	7	14	argument list too long
+errno	8	12	exec format error
+errno	9	12	bad file descriptor
+errno	10	16	no such process
+errno	11	14	resource temporarily unavailable
+errno	12	14	not enough memory
+errno	13	13	permission denied
+errno	14	1	bad address in system call argument
+errno	16	2	resource busy or locked
+errno	17	0	file already exists
+errno	18	4	cross-device link not permitted
+errno	19	4	no such device
+errno	20	15	not a directory
+errno	21	15	illegal operation on a directory
+errno	22	12	invalid argument
+errno	23	14	file table overflow
+errno	24	14	too many open files
+errno	25	7	inappropriate ioctl for device
+errno	27	13	file too large
+errno	28	14	no space left on device
+errno	29	4	invalid seek
+errno	30	13	read-only file system
+errno	31	14	too many links
+errno	32	3	broken pipe
+errno	33	12	invalid argument
+errno	34	4	result too large
+errno	36	2	resource busy or locked
+errno	38	12	name too long
+errno	39	14	resource temporarily unavailable
+errno	40	4	function not implemented
+errno	41	6	directory not empty
+errno	42	12	illegal byte sequence
+errno	100	2	address already in use
+errno	101	4	address not available
+errno	102	4	address family not supported
+errno	104	8	protocol error
+errno	106	13	software caused connection abort
+errno	107	16	connection refused
+errno	108	3	connection reset by peer
+errno	109	12	destination address required
+errno	110	16	host is unreachable
+errno	111	3	broken pipe
+errno	112	0	socket is already connected
+errno	113	0	socket is already connected
+errno	114	12	too many symbolic links encountered
+errno	115	14	message too long
+errno	116	3	network is down
+errno	117	3	connection reset by peer
+errno	118	16	network is unreachable
+errno	119	14	no buffer space available
+errno	120	16	no data available
+errno	121	3	connection reset by peer
+errno	122	16	no data available
+errno	123	4	protocol not available
+errno	124	14	no buffer space available
+errno	125	12	invalid argument
+errno	126	12	socket is not connected
+errno	128	12	socket operation on non-socket
+errno	130	4	operation not supported on socket
+errno	134	8	protocol error
+errno	135	8	protocol not supported
+errno	136	8	protocol wrong type for socket
+errno	137	9	connection timed out
+errno	138	9	connection timed out
+errno	139	2	text file is busy
+libuv	3000	1	address family not supported
+libuv	3001	1	temporary failure
+libuv	3002	1	bad ai_flags value
+libuv	3003	1	request canceled
+libuv	3004	1	permanent failure
+libuv	3005	1	ai_family not supported
+libuv	3006	1	out of memory
+libuv	3007	1	no address
+libuv	3008	1	unknown node or service
+libuv	3009	1	argument buffer overflow
+libuv	3010	1	service not available for socket type
+libuv	3011	1	socket type not supported
+libuv	3013	1	invalid value for hints
+libuv	3014	1	resolved protocol is unknown
+libuv	4022	12	exec format error
+libuv	4023	1	protocol driver not attached
+libuv	4024	16	no data available
+libuv	4025	1	socket type not supported
+libuv	4026	1	value too large for defined data type
+libuv	4027	12	illegal byte sequence
+libuv	4028	1	inappropriate file type or format
+libuv	4029	7	inappropriate ioctl for device
+libuv	4030	1	remote I/O error
+libuv	4031	1	host is down
+libuv	4032	14	too many links
+libuv	4033	16	no such device or address
+libuv	4034	4	result too large
+libuv	4035	4	protocol not available
+libuv	4036	13	file too large
+libuv	4037	4	cross-device link not permitted
+libuv	4038	2	text file is busy
+libuv	4039	9	connection timed out
+libuv	4040	16	no such process
+libuv	4041	4	invalid seek
+libuv	4042	1	cannot send after transport endpoint shutdown
+libuv	4043	13	read-only file system
+libuv	4044	8	protocol wrong type for socket
+libuv	4045	8	protocol not supported
+libuv	4046	8	protocol error
+libuv	4047	3	broken pipe
+libuv	4048	13	operation not permitted
+libuv	4049	4	operation not supported on socket
+libuv	4050	12	socket operation on non-socket
+libuv	4051	6	directory not empty
+libuv	4052	15	not a directory
+libuv	4053	12	socket is not connected
+libuv	4054	4	function not implemented
+libuv	4055	14	no space left on device
+libuv	4056	1	machine is not on the network
+libuv	4057	14	not enough memory
+libuv	4058	11	no such file or directory
+libuv	4059	4	no such device
+libuv	4060	14	no buffer space available
+libuv	4061	14	file table overflow
+libuv	4062	16	network is unreachable
+libuv	4063	3	network is down
+libuv	4064	12	name too long
+libuv	4065	14	message too long
+libuv	4066	14	too many open files
+libuv	4067	12	too many symbolic links encountered
+libuv	4068	15	illegal operation on a directory
+libuv	4069	0	socket is already connected
+libuv	4070	5	i/o error
+libuv	4071	12	invalid argument
+libuv	4072	10	interrupted system call
+libuv	4073	16	host is unreachable
+libuv	4074	1	bad address in system call argument
+libuv	4075	0	file already exists
+libuv	4076	12	destination address required
+libuv	4077	3	connection reset by peer
+libuv	4078	16	connection refused
+libuv	4079	13	software caused connection abort
+libuv	4080	1	invalid Unicode character
+libuv	4081	1	operation canceled
+libuv	4082	2	resource busy or locked
+libuv	4083	12	bad file descriptor
+libuv	4084	1	connection already in progress
+libuv	4088	14	resource temporarily unavailable
+libuv	4089	4	address family not supported
+libuv	4090	4	address not available
+libuv	4091	2	address already in use
+libuv	4092	13	permission denied
+libuv	4093	14	argument list too long
+libuv	4094	1	unknown error
+libuv	4095	1	end of file

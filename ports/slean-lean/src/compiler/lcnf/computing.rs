@@ -14,9 +14,8 @@ use crate::data::data::name::get_prefix;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, Cases, CasesApi as _, Code, CodeView, Decl, DeclApi as _,
-    DeclValueView, FunDecl, FunDeclApi as _, LetDecl, LetDeclApi as _, LetValue, LetValueView,
-    LitValueView, Param, ParamApi as _, Purity, SignatureApi as _,
+    Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValueView, FunDecl, LetDecl,
+    LetValue, LetValueView, LitValueView, Param, Purity,
 };
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::environment::LeanEnvironment;

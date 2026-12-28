@@ -8,10 +8,10 @@ use crate::open::{self, Open};
 use crate::records::{self, Read, Record, Records};
 use lean_obj::{Obj, Shared, Value as _};
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{ConstantInfo, Declaration, DeclarationView, DefinitionSafety};
-use lean_types::lean::environment::{
-    EnvironmentHeader, Exception, KernelEnvironment, KernelEnvironmentApi as _,
+use lean_types::lean::declaration::{
+    ConstantInfo, ConstantInfoApi, Declaration, DeclarationView, DefinitionSafety,
 };
+use lean_types::lean::environment::{EnvironmentHeader, Exception, KernelEnvironment};
 use lean_types::prelude::*;
 use slean_base::hash::Digest;
 use slean_base::hash::table::{FxHashMap, FxHashSet};

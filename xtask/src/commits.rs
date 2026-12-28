@@ -209,15 +209,21 @@ fn is_bug_fix_message(msg: &str) -> bool {
 }
 
 /// spec 004 FR79: the commits `base..tip` that nobody has read by what their message says (`Read by <who>`), which `land`
-/// refuses; of documentation alone, and of a merge, it needn't say so.
-pub(crate) fn unread(dir: &Path, base: &str, tip: &str) -> Result<Option<String>, String> {
+/// refuses; of documentation alone, and of a merge, it needn't say so. `told`: those of which a reader has told whoever lands, by the commit
+/// ([`Words::told`]).
+pub(crate) fn unread(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    told: &[String],
+) -> Result<Option<String>, String> {
     let range = format!("{base}..{tip}");
     let log = asked(
         dir,
         &[
             "log",
             "--no-merges",
-            "--format=%x1e%h%x1f%B%x1f",
+            "--format=%x1e%H%x1f%B%x1f",
             "--name-only",
             &range,
         ],
@@ -226,11 +232,16 @@ pub(crate) fn unread(dir: &Path, base: &str, tip: &str) -> Result<Option<String>
         let mut parts = record.splitn(3, '\x1f');
         let (commit, message, files) = (parts.next()?, parts.next()?, parts.next()?);
         let mut files = files.lines().filter(|f| !f.is_empty());
-        let named = |rest: &str| rest.starts_with(char::is_alphanumeric);
-        let read = message.split("Read by ").skip(1).any(named);
-        (!read && !files.all(is_doc_path)).then_some(commit)
+        if files.all(is_doc_path) || told.iter().any(|t| t == commit) {
+            return None;
+        }
+        // (by the same rule as who has to have said so: one in brackets or between backquotes is no reader of it)
+        match readers(message) {
+            Ok(named) => named.is_empty().then_some(Ok(&commit[..12])),
+            Err(e) => Some(Err(format!("{}: {e}", &commit[..12]))),
+        }
     });
-    let unread: Vec<&str> = unread.collect();
+    let unread: Vec<&str> = unread.collect::<Result<_, _>>()?;
     Ok((!unread.is_empty()).then(|| {
         format!(
             "{} says of no reader (`Read by <who>` in its message, spec 004 FR79)",
@@ -272,7 +283,7 @@ const READERS: [&str; 26] = [
 /// Who has read a commit by its `message`: each of [`READERS`] in a paragraph from its `Read by ` on, but for what stands in brackets, between
 /// backquotes or in a sentence that begins with `Not`, and for `the runtime`, which is slean's. An error where such a paragraph begins with
 /// nobody's name, or says `by` before one that looks like a reader's and isn't there. (A rule that ended a name at a comma or a colon lost
-/// one of two readers in 6 of 466 messages.)
+/// one of two readers in 6 of 466 messages.) Where no paragraph names one so, whom [`read_otherwise`] finds.
 fn readers(message: &str) -> Result<Vec<&'static str>, String> {
     let (mut text, mut depth, mut quoted) = (String::new(), 0, false);
     for paragraph in message.split("\n\n") {
@@ -327,72 +338,284 @@ fn readers(message: &str) -> Result<Vec<&'static str>, String> {
             places.any(|i| at(&said, i, r) && (**r != "runtime" || !said[..i].ends_with("the ")))
         }));
     }
-    Ok(readers)
+    Ok(match readers.is_empty() {
+        true => read_otherwise(message),
+        false => readers,
+    })
+}
+
+/// Whom `message` names as its readers in other words than `Read by X`: in brackets or between backquotes, in other letters, as `Reader: X` or
+/// `Read on main by X and Y`. In one sentence of the message as it stands: `read`, whatever comes, `by` and one of [`READERS`]. Whoever reads it takes
+/// it for that one's word, so it has to be. (Dec 27: three of 482 commits of version branches said it so, and named nobody for this check.
+/// Who hasn't read it, by `not read`, isn't named; what somebody "has read" nobody finds here.)
+fn read_otherwise(message: &str) -> Vec<&'static str> {
+    let mut found = vec![];
+    for sentence in sentences(message) {
+        let words = words_of(&sentence);
+        let named = |i: usize| reader_at(&words, i);
+        // where the names of `read ... by the X, Y and Z` begin
+        let begin = |i: usize| {
+            let begin = i + usize::from(words.get(i).is_some_and(|w| w == "the"));
+            named(begin).map(|_| begin)
+        };
+        let isnt = |i: usize| i > 0 && (words[i - 1] == "not" || words[i - 1].ends_with("n't"));
+        let from = (0..words.len())
+            .filter(|i| !isnt(*i))
+            .find_map(|i| match &words[i][..] {
+                "reader" | "readers" | "read-by" | "reviewed-by" => begin(i + 1),
+                "read" | "reviewed" => {
+                    let mut by = (i + 1..words.len()).filter(|j| words[*j] == "by");
+                    by.find_map(|j| begin(j + 1))
+                }
+                _ => None,
+            });
+        found.extend(
+            from.into_iter()
+                .flat_map(|i| (i..words.len()).filter_map(named)),
+        );
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// The sentences of `message`, each on one line.
+fn sentences(message: &str) -> Vec<String> {
+    let message = message.replace('\r', "");
+    let of = message.split("\n\n").flat_map(|p| p.split(". "));
+    let of = of.flat_map(|s| s.split(".\n"));
+    of.map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
+}
+
+/// The words of `sentence`, in small letters.
+fn words_of(sentence: &str) -> Vec<String> {
+    let in_word = |c: char| c.is_alphanumeric() || ['-', '/', '\'', '_'].contains(&c);
+    let small = sentence.to_lowercase();
+    let words = small.split(|c| !in_word(c)).filter(|w| !w.is_empty());
+    words.map(String::from).collect()
+}
+
+/// Which of [`READERS`] stands at `words`' place `i`.
+fn reader_at(words: &[String], i: usize) -> Option<&'static str> {
+    let is_there = |r: &&&str| {
+        let name = words_of(r);
+        words.get(i..).is_some_and(|w| w.starts_with(&name))
+    };
+    READERS.iter().find(is_there).copied()
 }
 
 /// spec 004 FR79, FR80: what the commits `base..tip` say of a reader or an approver who hasn't said so themselves. `words` is what they told
 /// whoever lands: a line each, the commit, who, and when and where, with tabs between. A word is for its commit, and for one with the very
 /// same change ([`change`]): another message or another commit below it asks nobody again. (Dec 26 and 27, 2026: commits landed with
 /// `Read by X` by an author who thought that X had, or would.)
-pub(crate) fn unsaid(
+///
+/// Where they land on a Lean version's branch, `main` is where `main`'s head is, and a word for a commit there counts for the one here that adds
+/// and takes out the same lines ([`lines_alone`]), whatever stands around them: it's the change that was read, and that it's right among this
+/// version's lines is what its own checks say. [`Words::notes`] has those, so that whoever lands sees them.
+///
+/// There, a commit whose message names no reader has one all the same where one told whoever lands of it, by its hash or that of one with the very
+/// same change: that's more than a name in a message, which its author wrote ([`Words::told`]; a release's archives carry the hash by then, and a
+/// name put into the message would change it). A word for `main`'s with other lines around isn't enough for such a one, nor one for a commit that
+/// changes another of several places with the same lines ([`places`]), and the word of who approved
+/// its difference is no reader's. Whose the commit is nobody can tell from it: all of them have one author, so whoever lands is told who read it.
+pub(crate) fn words(
     dir: &Path,
     base: &str,
     tip: &str,
     words: &str,
-) -> Result<Vec<String>, String> {
-    let mut said: Vec<(&str, &str)> = vec![];
+    main: Option<&str>,
+) -> Result<Words, String> {
+    let mut said: Vec<(&str, &str, &str)> = vec![];
     for l in words
         .lines()
         .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
     {
         match l.split('\t').collect::<Vec<_>>()[..] {
-            [commit, who, when, ..] if commit.len() >= 8 && !when.trim().is_empty() => {
-                said.push((commit, who))
+            [commit, who, when, ..] if is_hash(commit) && !when.trim().is_empty() => {
+                said.push((commit, who, when))
             }
             _ => return Err(format!("no word (`<commit>\t<who>\t<when, where>`): {l}")),
         }
     }
-    // (a commit that this clone hasn't got has no change to compare)
-    let changes: Vec<Option<String>> = said.iter().map(|(c, _)| change(dir, c).ok()).collect();
+    // (a commit that this clone hasn't got has no change to compare, and a branch whose name looks like a hash is none)
+    let own = |c: &str| {
+        let commit = format!("{c}^{{commit}}");
+        let found = asked(dir, &["rev-parse", "-q", "--verify", &commit]).ok()?;
+        found.starts_with(c).then_some(())
+    };
+    let changes = said
+        .iter()
+        .map(|(c, ..)| own(c).and_then(|()| change(dir, c).ok()));
+    let changes: Vec<Option<String>> = changes.collect();
+    let on_main = |c: &str| {
+        let is_there = |main| asked(dir, &["merge-base", "--is-ancestor", c, main]).is_ok();
+        main.is_some_and(is_there)
+    };
+    type Said<'a> = (&'a (&'a str, &'a str, &'a str), &'a Option<String>);
+    let lines = |c: &str| {
+        (own(c).is_some() && on_main(c))
+            .then(|| lines_alone(dir, c).ok())
+            .flatten()
+    };
+    let mains: Vec<Option<String>> = said.iter().map(|(c, ..)| lines(c)).collect();
     let range = format!("{base}..{tip}");
-    let mut unsaid = vec![];
+    let mut all = Words::default();
     for commit in asked(dir, &["log", "--no-merges", "--format=%H", &range])?.lines() {
         let message = asked(dir, &["log", "-1", "--format=%B", commit])?;
-        let own = change(dir, commit)?;
+        let (own, own_lines) = (change(dir, commit)?, lines_alone(dir, commit)?);
         let approved = message.lines().filter_map(|l| l.strip_prefix(APPROVED));
-        let approved = approved.map(|l| {
-            l.split([',', ':'])
-                .next()
-                .unwrap_or_default()
-                .trim()
-                .to_string()
-        });
+        let approved: Vec<String> = approved
+            .map(|l| {
+                l.split([',', ':'])
+                    .next()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_string()
+            })
+            .collect();
         let named = readers(&message).map_err(|e| format!("{}: {e}", &commit[..12]))?;
-        let named = named.into_iter().map(|r| (r.to_string(), "read it"));
-        for (who, what) in named.chain(approved.map(|a| (a, "approved its difference"))) {
-            let is_theirs = |((c, w), theirs): (&(&str, &str), &Option<String>)| {
-                *w == who && (commit.starts_with(c) || theirs.as_ref() == Some(&own))
+        let short = &commit[..12];
+        let is_theirs =
+            |((c, ..), theirs): &Said| commit.starts_with(c) || theirs.as_ref() == Some(&own);
+        if named.is_empty() && main.is_some() {
+            let reads = |((_, who, _), _): &Said| {
+                READERS.contains(who) && !approved.iter().any(|a| a == who)
             };
-            if !said.iter().zip(&changes).any(is_theirs) {
-                let short = &commit[..12];
-                unsaid.push(format!(
-                    "{short} says that `{who}` {what}, and there's no word of theirs"
+            // (its own hash says which change it is; another's says so with the place that it changes)
+            let its = places(dir, commit)?;
+            let is_there =
+                |c: &str| commit.starts_with(c) || places(dir, c).is_ok_and(|theirs| theirs == its);
+            let mut of_it = said.iter().zip(&changes).filter(is_theirs).filter(reads);
+            if let Some(((_, who, when), _)) = of_it.find(|s| is_there(s.0.0)) {
+                all.told.push(commit.to_string());
+                all.notes.push(format!(
+                    "{short} names no reader; `{who}` told of it: {when}"
                 ));
+                // (what its message says of one of them in other words, that they haven't read it, too, is for whoever lands to see)
+                let of_one = |s: &String| {
+                    let words = words_of(s);
+                    (0..words.len()).any(|i| reader_at(&words, i).is_some())
+                };
+                let naming = sentences(&message).into_iter().filter(of_one);
+                (all.notes).extend(naming.map(|s| format!("{short} says: {s}")));
+            }
+        }
+        let named = named.into_iter().map(|r| (r.to_string(), "read it"));
+        let approved = approved.into_iter().map(|a| (a, "approved its difference"));
+        for (who, what) in named.chain(approved) {
+            let by = |s: &Said| s.0.1 == who;
+            if said.iter().zip(&changes).any(|s| by(&s) && is_theirs(&s)) {
+                continue;
+            }
+            let is_mains = |s: &Said| s.1.as_ref() == Some(&own_lines);
+            match said.iter().zip(&mains).find(|s| by(s) && is_mains(s)) {
+                Some(((of, ..), _)) => all.notes.push(format!(
+                    "{short}: `{who}` {what} as `main`'s {of}, with other lines around the same ones"
+                )),
+                None => all.lacking.push(format!(
+                    "{short} says that `{who}` {what}, and there's no word of theirs"
+                )),
             }
         }
     }
-    Ok(unsaid)
+    Ok(all)
 }
 
-/// What `commit` changes, whatever its message says and wherever it stands: its patch without the files' hashes and the places of the lines.
-/// White space counts: in a Lean file it can be all that a test is about. (`git patch-id --verbatim` says the same, from git 2.39 on.)
+/// What the readers and approvers of some commits have said themselves ([`words`]).
+#[derive(Default)]
+pub(crate) struct Words {
+    /// Who hasn't, though a message says so of them.
+    pub lacking: Vec<String>,
+    /// What whoever lands is told of: whose word is one for `main`'s commit, and who read a commit whose message doesn't say so.
+    pub notes: Vec<String>,
+    /// The commits for a Lean version's branch that name nobody, and that somebody has read by their own word.
+    pub told: Vec<String>,
+}
+
+/// Whether `c` is a commit's hash, or its beginning: what `git show` takes besides is a branch, which has another commit tomorrow.
+fn is_hash(c: &str) -> bool {
+    let digits = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    (8..=40).contains(&c.len()) && c.bytes().all(digits)
+}
+
+/// What `commit` changes, whatever its message says and wherever it stands: its patch without the files' hashes and the numbers of the lines, but
+/// with what git says of the place (the function): two places of a file can have the same lines around. White space counts: in a Lean file it can
+/// be all that a test is about.
 fn change(dir: &Path, commit: &str) -> Result<String, String> {
+    patch(dir, commit, &[], true)
+}
+
+/// Which of the places that it fits each piece of `commit`'s patch changes: the how many-th, and of how many. A piece fits where the lines that it stands
+/// on are, those that it takes out and those around them. (Two conditions of one function can be the same with the lines around them, and then one
+/// patch, the function's name in it, says which of them is changed by the lines' numbers alone, which are others on each branch.)
+fn places(dir: &Path, commit: &str) -> Result<Vec<(usize, usize)>, String> {
+    // (each file by git's hash of what it was: a name can have a space or a letter that git writes otherwise, and what stands before it, `a/`, is the
+    // user's to set)
+    let show = ["show", "--format=", "--no-renames", "--full-index", commit];
+    let patch = asked(dir, &show)?;
+    let mut found = vec![];
+    let mut before: Vec<String> = vec![];
+    // the line at which the piece that's read begins, and those that it stands on
+    let mut piece: Option<(usize, Vec<&str>)> = None;
+    // (at `\n` alone: a line may end in `\r`)
+    for l in patch.split('\n').chain(["diff --git "]) {
+        let begins = l.strip_prefix("@@ -");
+        if begins.is_none() && !l.starts_with("diff --git ") {
+            match (&mut piece, l.strip_prefix("index ")) {
+                (Some((_, on)), _) => on.extend(l.strip_prefix([' ', '-'])),
+                (None, Some(hashes)) => {
+                    let was = hashes.split("..").next().unwrap_or_default();
+                    // (all zeros: a new file)
+                    before = match was.trim_matches('0').is_empty() {
+                        true => vec![],
+                        false => {
+                            let file = asked(dir, &["cat-file", "blob", was])?;
+                            file.split('\n').map(str::to_string).collect()
+                        }
+                    };
+                }
+                (None, None) => {}
+            }
+            continue;
+        }
+        if let Some((at, on)) = piece.take().filter(|(_, on)| !on.is_empty()) {
+            let fits = (0..(before.len() + 1).saturating_sub(on.len()))
+                .filter(|i| before[*i..].iter().zip(&on).all(|(is, was)| is == was));
+            let fits: Vec<usize> = fits.collect();
+            let which = fits.iter().position(|i| i + 1 == at);
+            let which =
+                which.ok_or_else(|| format!("{commit}: a piece of its patch fits nowhere"))?;
+            found.push((which, fits.len()));
+        }
+        piece = begins.map(|l| {
+            let at = l.split([',', ' ']).next().and_then(|n| n.parse().ok());
+            (at.unwrap_or_default(), vec![])
+        });
+    }
+    Ok(found)
+}
+
+/// The lines that `commit` adds and takes out, file by file and in their order, without those around them and without their place.
+fn lines_alone(dir: &Path, commit: &str) -> Result<String, String> {
+    patch(dir, commit, &["-U0"], false)
+}
+
+/// `commit`'s patch by git's options `with`, without the files' hashes and the numbers of the lines, and `placed` with the place of each.
+fn patch(dir: &Path, commit: &str, with: &[&str], placed: bool) -> Result<String, String> {
     // (whole, of a file that's no text, too)
-    let patch = asked(dir, &["show", "--format=", "--binary", commit])?;
+    let show = [&["show", "--format=", "--binary"], with, &[commit]].concat();
+    let patch = asked(dir, &show)?;
     // (a line of a file has a sign or a space before it, and may end in `\r`)
+    let place = |l: &str| {
+        l[3..]
+            .split_once(" @@")
+            .map_or(String::new(), |(_, p)| p.to_string())
+    };
     let lines = patch.split('\n').map(|l| match l.starts_with("@@ ") {
-        true => "@@",
-        false => l,
+        true if placed => format!("@@{}", place(l)),
+        true => "@@".to_string(),
+        false => l.to_string(),
     });
     let of = lines.filter(|l| !l.starts_with("index "));
     let of = of.collect::<Vec<_>>().join("\n");
@@ -837,14 +1060,15 @@ pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str) -> Option<String> {
 
 /// A path of documentation (spec 004 FR1): a Markdown file, but for one that a test
 /// or a check may read, SAFETY.md's table of the crates, DIFFERENCES.md's sections and Lean's own files, whose digest is known; and what the pages show
-/// (`assets/`: the logo and the release's image), from which nothing is built. A gate's numbers
+/// (`assets/`: the logo and the release's image; `site/`: the website), from which nothing is built. A gate's numbers
 /// (`perf/startup-gate.txt`) and a check's lists (`specs/*/*.tsv`) are no documentation.
 pub fn is_doc_path(p: &str) -> bool {
     let p = p.trim();
     let read = p.starts_with("tests/") || p.contains("/tests/");
     let read = read || ["SAFETY.md", "DIFFERENCES.md"].contains(&p);
     let vendored = p.split('/').next() == Some(crate::lean_src::STDLIB);
-    p.starts_with("assets/") || p.ends_with(".md") && !read && !vendored
+    let shown = p.starts_with("assets/") || p.starts_with("site/");
+    shown || p.ends_with(".md") && !read && !vendored
 }
 
 #[cfg(test)]
@@ -886,7 +1110,7 @@ pub(crate) mod tests {
 
         /// One that somebody has read.
         pub(crate) fn commit(&self, file: &str, text: &str, message: &str) {
-            self.commit_as(file, text, &format!("{message}\n\nRead by t."));
+            self.commit_as(file, text, &format!("{message}\n\nRead by oracle."));
         }
 
         pub(crate) fn commit_as(&self, file: &str, text: &str, message: &str) {
@@ -927,16 +1151,16 @@ pub(crate) mod tests {
             )
         };
         named(check(&w, "origin/main", "HEAD").unwrap_err());
-        named(land(&w, "main").unwrap_err());
-        named(land(&w, "lean-4.0.0").unwrap_err());
+        named(land(&w, "main", &[]).unwrap_err());
+        named(land(&w, "lean-4.0.0", &[]).unwrap_err());
         assert_eq!((r.at("main"), r.at("lean-4.0.0")), (main, version));
 
-        let clean = "faster\n\nTimed on a quiet machine. Read by t.";
+        let clean = "faster\n\nTimed on a quiet machine. Read by oracle.";
         git(&w, &["commit", "-q", "--amend", "-m", clean]);
         let tip = git(&w, &["rev-parse", "HEAD"]);
         check(&w, "origin/main", "HEAD").unwrap();
-        assert_eq!(land(&w, "lean-4.0.0").as_ref(), Ok(&tip));
-        assert_eq!(land(&w, "main").as_ref(), Ok(&tip));
+        assert_eq!(land(&w, "lean-4.0.0", &[]).as_ref(), Ok(&tip));
+        assert_eq!(land(&w, "main", &[]).as_ref(), Ok(&tip));
         assert_eq!((r.at("main"), r.at("lean-4.0.0")), (tip.clone(), tip));
     }
 
@@ -1054,7 +1278,7 @@ pub(crate) mod tests {
             );
         }
         assert!(
-            land(&w, "main")
+            land(&w, "main", &[])
                 .unwrap_err()
                 .contains("Difference-Approved")
         );

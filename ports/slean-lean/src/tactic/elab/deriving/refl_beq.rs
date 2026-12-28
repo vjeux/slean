@@ -7,7 +7,6 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::quote::{Q, decl, mk_c_ident};
 use lean_obj::{LArray, LeanStatic};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::declaration::InductiveValApi;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 

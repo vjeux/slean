@@ -52,6 +52,39 @@ def run (file : System.FilePath) (args : Array String) (env : Array (String × O
   }
   return s!"{out.stdout}{out.stderr}exit code {out.exitCode}"
 
+/-- A language server started with `args`, which has `file` open until it has said all that it has to say of it. -/
+def serve (file : System.FilePath) (args : Array String) (env : Array (String × Option String)) : IO Unit := do
+  let server ← IO.Process.spawn {
+    cmd := (← IO.appPath).toString
+    args := args.push "--server"
+    env, stdin := .piped, stdout := .piped, stderr := .null }
+  let send (message : String) : IO Unit := do
+    let json := "{\"jsonrpc\": \"2.0\", " ++ message ++ "}"
+    server.stdin.putStr s!"Content-Length: {json.utf8ByteSize}\r\n\r\n{json}"
+    server.stdin.flush
+  -- (reads up to the answer to the request `id`)
+  let answered (id : Nat) : IO Unit := do
+    repeat
+      let header ← server.stdout.getLine
+      if header.isEmpty then throw <| IO.userError s!"the server ended before its answer {id}"
+      let some length := (header.dropPrefix "Content-Length: ").trimAscii.toNat? | continue
+      let _ ← server.stdout.getLine
+      let json := String.fromUTF8! (← server.stdout.read length.toUSize)
+      if json.startsWith ("{\"id\":" ++ s!"{id},\"jsonrpc\":\"2.0\",\"result\"") then return
+  let quoted (text : String) : String := (text.replace "\\" "\\\\" |>.replace "\"" "\\\"").replace "\n" "\\n"
+  let uri := s!"\"uri\": \"file://{file}\""
+  send "\"id\": 1, \"method\": \"initialize\", \"params\": {\"capabilities\": {}}"
+  answered 1
+  send "\"method\": \"initialized\", \"params\": {}"
+  send <| "\"method\": \"textDocument/didOpen\", \"params\": {\"textDocument\": {" ++ uri ++
+    s!", \"languageId\": \"lean4\", \"version\": 1, \"text\": \"{quoted (← IO.FS.readFile file)}\"" ++ "}}"
+  send <| "\"id\": 2, \"method\": \"textDocument/waitForDiagnostics\", \"params\": {" ++ uri ++ ", \"version\": 1}"
+  answered 2
+  send "\"id\": 3, \"method\": \"shutdown\", \"params\": null"
+  answered 3
+  send "\"method\": \"exit\", \"params\": null"
+  let _ ← server.wait
+
 /-- The entries under `d` (dot files, such as an interrupted write, left out). -/
 def entries (d : System.FilePath) : IO Nat := do
   if !(← d.pathExists) then
@@ -190,6 +223,29 @@ def main : IO Unit := do
   let flag ← run file #["--no-proof-cache"] (env "flag" (some "1"))
   check "--no-proof-cache prints differently" (flag == off)
   check "--no-proof-cache wrote entries" ((← entries (proofs "flag")) == 0)
+  -- #62: once --run has been read, the same spelling is an argument of the program.
+  let prog := tmp / "Args.lean"
+  IO.FS.writeFile prog "def main (args : List String) : IO Unit := IO.println (repr args)\n"
+  for runOpt in ["--run", "-r", "-qr"] do
+    let out ← IO.Process.output {
+      cmd := (← IO.appPath).toString
+      args := #["--no-proof-cache", runOpt, prog.toString, "before", "--no-proof-cache", "after"]
+    }
+    check s!"{runOpt} lost an argument: {out.stdout}{out.stderr}"
+      (out.exitCode == 0 && out.stdout.trimAscii == "[\"before\", \"--no-proof-cache\", \"after\"]")
+  -- The language server elaborates a file in a process of its own, which reads the cache, and has the flag of the server that started it.
+  let served (name : String) (args : Array String) : IO Nat := do
+    let log := tmp / name
+    -- (`LEAN_SYSROOT` names another toolchain whose `lean` a server starts for its files)
+    serve file args #[("XDG_CACHE_HOME", some (home "server").toString), ("SLEAN_PROOF_CACHE", some "1"),
+      ("SLEAN_LOG", some s!"proof-cache={log}"), ("SLEAN_TUNE", some "proof-cache-min-ms=0"), ("LEAN_SYSROOT", none)]
+    if !(← log.pathExists) then return 0
+    return ((← IO.FS.readFile log).splitOn "proof-cache hit ").length - 1
+  let _ ← run file #[] (env "server" (some "1"))
+  let hits ← served "server.log" #[]
+  check s!"a language server records {hits} hits, not 4" (hits == 4)
+  let hits ← served "server-off.log" #["--no-proof-cache"]
+  check s!"a language server started with --no-proof-cache records {hits} hits" (hits == 0)
   -- `SLEAN_PROOF_CACHE=<dir>`.
   let custom := tmp / "custom"
   let c ← run file #[] (env "moved" (some custom.toString))

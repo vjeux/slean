@@ -4,6 +4,7 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use crate::data::vocab::expr::app_fn;
 use crate::grind::handles::{Res, get_enode, grind, meta, trace_goal};
 use crate::grind::meta_calls::mk_eq;
 use crate::m;
@@ -49,15 +50,6 @@ pub fn get_eqc_lambdas(g: &mut GoalM<'_>, root: &ENode) -> Res<LArray<Expr>> {
         Ok(lams)
     })?;
     Ok(LArray::from_vec(lams))
-}
-
-/// `e.getAppFn`.
-fn app_fn(e: &Expr) -> &Expr {
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-    }
-    f
 }
 
 /// `getFnRoots e`: the roots of the functions applied in `e`'s equivalence class.

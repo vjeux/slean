@@ -19,11 +19,8 @@ use lean_obj::session::SessionLocal;
 use lean_obj::{Obj, Shared};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-use lean_types::lean::declaration::ConstantInfo;
-use lean_types::lean::environment::{
-    EnvironmentHeader, KernelEnvironment, KernelEnvironmentApi as _,
-};
-
+use lean_types::lean::declaration::{ConstantInfo, QuotValApi};
+use lean_types::lean::environment::{EnvironmentHeader, KernelEnvironment};
 use lean_types::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::hash::{Digest, digest_parts};
@@ -280,7 +277,10 @@ impl Import {
     /// the first, as in Lean.)
     pub(crate) fn module_of(&self, env: &Imports, n: &Name) -> Option<(usize, usize)> {
         // (the map has the module beside the constant; one more than it is, and 0 for none. A part of it may be made by the search.)
-        let at = const_trie::find_mod_idx(&env.imports_identity(), n).checked_sub(1)?;
+        let Some(at) = const_trie::find_mod_idx(&env.imports_identity(), n).checked_sub(1) else {
+            slean_rt::containers::asked::nobody_has(n);
+            return None;
+        };
         Some((at, self.read.modules.get(at)?.data))
     }
 }
@@ -448,7 +448,7 @@ pub(crate) mod tests {
     use super::*;
     use lean_obj::{LString, Nat, Value as _};
     use lean_types::List;
-    use lean_types::lean::declaration::{AxiomVal, ConstantVal};
+    use lean_types::lean::declaration::{AxiomVal, ConstantInfoApi, ConstantVal};
     use lean_types::lean::expr::Expr;
     use lean_types::lean::level::Level;
 

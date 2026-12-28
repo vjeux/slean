@@ -10,16 +10,11 @@ use crate::core::rt::names::name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::init::prelude::NameApi as _;
-use lean_types::lean::compiler::lcnf::basic::SignatureApi as _;
 use lean_types::lean::compiler::lcnf::basic::{
-    CasesApi as _, Code, CodeView, Decl, DeclApi as _, DeclValueView, FunDeclApi as _,
-    LetDeclApi as _, LetValueView, Purity,
+    Code, CodeView, Decl, DeclValueView, LetValueView, Purity,
 };
-use lean_types::lean::environment::{
-    EffectiveImportApi as _, EnvironmentHeaderApi as _, LeanEnvironment,
-};
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::setup::ImportApi as _;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 

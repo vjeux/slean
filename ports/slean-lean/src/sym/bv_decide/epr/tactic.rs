@@ -10,6 +10,7 @@ use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::level::LevelView;
 use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi, Methods, MethodsApi};
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{Target, TargetApi};
+use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::HypSourceApi;
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::{Hyp, HypApi, HypSource};
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
 use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;

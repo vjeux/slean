@@ -5,7 +5,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::Option as LOption;
-use lean_types::init::prelude::{Monad, MonadExcept, MonadExceptOf, Name, PosRaw};
+use lean_types::init::prelude::{Monad, MonadExcept, MonadExceptApi, MonadExceptOf, Name, PosRaw};
 use lean_types::lean::data::kv_map::DataValue;
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::exception::{Exception, ExceptionView, MonadError};

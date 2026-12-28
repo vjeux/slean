@@ -6,12 +6,11 @@ use crate::meta::basic::MetaOps as _;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::List;
-use lean_types::init::prelude::{Name, NameApi as _, Syntax};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::ConstantInfo;
-use lean_types::lean::elab::command::ContextApi as _;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _};
-use lean_types::lean::message::{MessageData, MessageDataApi as _};
+use lean_types::lean::expr::Expr;
+use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, MetaM};
 use lean_types::prelude::*;
 
