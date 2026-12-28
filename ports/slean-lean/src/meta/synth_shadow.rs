@@ -592,7 +592,7 @@ impl LeanTiers {
 
     fn find(&self, key: &SynthInstanceCacheKey) -> Option<cache::Entry> {
         use slean_rt::containers::PersistentHashMapExt as _;
-        self.transient.find(key).cloned()
+        super::looked_up(|| self.transient.find(key).cloned())
     }
 
     /// An entry for Meta's cache, which the question's later queries find.
@@ -801,6 +801,8 @@ fn lean_cache_find(
     // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
     // mvarDecl.localInstances`).
     let key = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>| {
+        // (Lean has the instances as they are here.)
+        let _off = super::OffTheCount::from_here();
         let mut keys = FxHashMap::default();
         let ty = encode_key(chk, q.key(), &mut keys)?;
         let insts = q.local_insts().iter().map(|&(c, f)| {
