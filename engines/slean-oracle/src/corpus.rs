@@ -15,6 +15,7 @@ use crate::process::{self, Exit, Spec, Usage};
 use crate::room::AtOnce;
 use crate::slean::{self, Slean};
 use crate::toolchain::{self, Reference};
+pub use crate::written::{Written, collect_artifacts, written};
 use serde::{Deserialize, Serialize};
 use slean_base::part::Part;
 use std::collections::{BTreeMap, HashMap};
@@ -902,169 +903,12 @@ struct ScriptRun {
     artifacts: BTreeMap<String, String>,
 }
 
-/// The build outputs compared byte for byte (the .olean bytes the writer produces are part of the results
-/// bar).
-const COMPARED: [Part; 6] = [
-    Part::Olean,
-    Part::Server,
-    Part::Private,
-    Part::Ilean,
-    Part::Ir,
-    Part::IrSig,
-];
-
 /// The names of the two sides' script trees (`runs/<corpus>/<name>`): the same length, so that
 /// the slean side's build outputs can be compared with its tree's path replaced by the
 /// reference's without shifting their layout (Lean writes absolute source paths into some, e.g.
 /// Lake's lint log).
 pub const REFERENCE_TREE: &str = "side-ref";
 pub const SLEAN_TREE: &str = "side-sln";
-
-/// When each build output of a directory was written, and its size. Asked before a step runs, it says what the
-/// step writes ([`collect_artifacts`]), however shortly before it another one wrote.
-pub type Written = std::collections::HashMap<PathBuf, (std::time::SystemTime, u64)>;
-
-/// The build outputs that are under `dir` now, of those whose file name starts with `stem` (all of them when
-/// `stem` is empty).
-pub fn written(dir: &Path, stem: &str) -> Written {
-    let mut out = Written::new();
-    each_output(dir, stem, &mut |p, at| {
-        out.insert(p, at);
-    });
-    out
-}
-
-/// Every build output under `dir` whose file name starts with `stem`, with when it was written and its size.
-/// Directories named `.git` are skipped.
-fn each_output(
-    dir: &Path,
-    stem: &str,
-    each: &mut dyn FnMut(PathBuf, (std::time::SystemTime, u64)),
-) {
-    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let p = e.path();
-        let Ok(ft) = e.file_type() else { continue };
-        if ft.is_dir() {
-            if e.file_name() != ".git" {
-                each_output(&p, stem, each);
-            }
-            continue;
-        }
-        let name = e.file_name().to_string_lossy().to_string();
-        let output = Part::split(&name)
-            .is_some_and(|(_, part)| part == Part::Slean || COMPARED.contains(&part));
-        if output
-            && name.starts_with(stem)
-            && let Ok(m) = e.metadata()
-            && let Ok(at) = m.modified()
-        {
-            each(p, (at, m.len()));
-        }
-    }
-}
-
-/// The build outputs under `dir` written since it had those of `before` ([`written`]), of those whose file name
-/// starts with `stem` (all of them when `stem` is empty): relative path → hash of the bytes, each
-/// occurrence of `rewrite.0` replaced by `rewrite.1` (the same length) first. A module's native `.slean` file
-/// counts as the part files it holds (spec 040 FR52).
-pub fn collect_artifacts(
-    dir: &Path,
-    before: &Written,
-    stem: &str,
-    rewrite: Option<(&[u8], &[u8])>,
-) -> BTreeMap<String, String> {
-    collect_artifacts_with(dir, before, stem, rewrite, &slean_parts)
-}
-
-/// The part files a module's own `.slean` file holds, a module pack, each with its bytes (spec 017 FR45).
-fn slean_parts(path: &Path) -> Result<Vec<(Part, Vec<u8>)>, String> {
-    let held = slean_pack::held::Held::Own(path.to_path_buf());
-    let mut parts = slean_pack::held::module_files(&held)?;
-    // spec 017 FR62: and its `.ilean`, which a native build keeps in it.
-    if let Some(ilean) = slean_pack::ilean::of_module_pack(path) {
-        parts.push((Part::Ilean, ilean));
-    }
-    Ok(parts)
-}
-
-/// What stands for the bytes of a `.slean` that this oracle cannot read: one that a slean of another commit
-/// wrote, as a rule. Every part it holds is then "written by the reference only".
-const UNREADABLE: &str = "unreadable .slean";
-
-/// [`collect_artifacts`] with the `.slean` expander given.
-fn collect_artifacts_with(
-    dir: &Path,
-    before: &Written,
-    stem: &str,
-    rewrite: Option<(&[u8], &[u8])>,
-    expand: &dyn Fn(&Path) -> Result<Vec<(Part, Vec<u8>)>, String>,
-) -> BTreeMap<String, String> {
-    // spec 040 FR58: an `.olean` part is also kept under its hash, to be opened as a module
-    // when the other side's bytes differ.
-    let hash = |key: &str, mut bytes: Vec<u8>| {
-        if let Some((from, to)) = rewrite {
-            replace_bytes(&mut bytes, from, to);
-        }
-        let hex = crate::hash::bytes(&bytes).hex();
-        if crate::olean_store::module_of(key).is_some() || crate::olean_store::is_ir(key) {
-            crate::olean_store::put(&hex, &bytes);
-        }
-        hex
-    };
-    let mut out = BTreeMap::new();
-    each_output(dir, stem, &mut |p, at| {
-        if before.get(&p) == Some(&at) {
-            return;
-        }
-        let rel = p.strip_prefix(dir).unwrap_or(&p);
-        let rel = rel.to_string_lossy().to_string();
-        let Some((base, Part::Slean)) = Part::split(&rel) else {
-            // (spec 017 FR46: a pack that `leanir` wrote counts as the file it stands for)
-            let bytes = match slean_pack::adapter::holds_code(&p) {
-                true => slean_pack::adapter::held_part_file(&p),
-                false => std::fs::read(&p).ok(),
-            };
-            if let Some(bytes) = bytes {
-                let h = hash(&rel, bytes);
-                out.insert(rel, h);
-            }
-            return;
-        };
-        // spec 040 FR52: the parts the reference writes as files of their own, compared
-        // as if slean had written them; the `.slean` itself is no output of the reference.
-        match expand(&p) {
-            Ok(parts) => {
-                for (part, bytes) in parts {
-                    if COMPARED.contains(&part) {
-                        let key = part.name(base);
-                        let h = hash(&key, bytes);
-                        out.insert(key, h);
-                    }
-                }
-            }
-            Err(why) => {
-                out.insert(rel, format!("{UNREADABLE}: {why}"));
-            }
-        }
-    });
-    out
-}
-
-/// Replaces each occurrence of `from` by `to` (the same length) in place.
-fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
-    if from.is_empty() || from.len() != to.len() || from == to {
-        return;
-    }
-    let mut i = 0;
-    while i + from.len() <= bytes.len() {
-        if &bytes[i..i + from.len()] == from {
-            bytes[i..i + from.len()].copy_from_slice(to);
-            i += from.len();
-        } else {
-            i += 1;
-        }
-    }
-}
 
 /// The differences between two sides' build outputs, one line per file (none: identical). An
 /// `.olean` part whose bytes differ is no difference when its module is the reference's (spec 001
@@ -1126,7 +970,11 @@ pub fn artifact_differences_with(
     }
     let named = |p: &str| renamed.iter().any(|(r, s, _)| r == p || s == p);
     // (first, since a report shows the first lines: why slean's parts seem to be missing)
-    let unread = |p: &str| slean.get(p).is_some_and(|h| h.starts_with(UNREADABLE));
+    let unread = |p: &str| {
+        slean
+            .get(p)
+            .is_some_and(|h| h.starts_with(crate::written::UNREADABLE))
+    };
     for p in slean.keys().filter(|p| unread(p)) {
         out.push(format!("{p}: {}", slean[p]));
     }
@@ -1488,8 +1336,9 @@ pub fn slean_toolchain(ctx: &Ctx, sl: &Slean) -> Result<PathBuf, String> {
 /// key so a layout change reruns slean's side only. 3: nothing of stock Lean's but what's named. 2: slean's own multi-call tools.
 pub const TEST_BIN_LAYOUT: u64 = 3;
 
-/// The version of how script items run and what a run records: bump it whenever that changes,
-/// so cached results of the old way are never reused (spec 040 FR7). 12: a module's `.ir.sig` is recorded and its `.ir` and `.ir.sig` kept, to compare its IR up to the renumbering (spec 001 DEC-9). 11: slean's linked lake runs as a
+/// The version of how script items run: bump it whenever that changes,
+/// so cached results of the old way are never reused (spec 040 FR7). (What a run records of its build outputs is in the key by itself:
+/// [`harness_key`].) 12: a module's `.ir.sig` is recorded and its `.ir` and `.ir.sig` kept, to compare its IR up to the renumbering (spec 001 DEC-9). 11: slean's linked lake runs as a
 /// link (perf-daemon, Dec 12). 10: both sides padded to
 /// slean::ENV_SLOTS variables. 9: the trees moved to
 /// side-ref/side-sln (build outputs embed their path).
@@ -1502,11 +1351,16 @@ pub const SCRIPT_KEY_VERSION: u64 = 13;
 /// the key starts with the harness key.
 pub const CMD_KEY_VERSION: u64 = 9;
 
-/// The start of a result's key: its kind, the harness version, and the side's identity (the
+/// The start of the key of a kept run, a script's, a command's or a rebuild scenario's ([`crate::rebuilds`]): its kind, the harness version, the text of what puts down what a run wrote, and the side's identity (the
 /// toolchain, and for slean every variable of its environment: `Slean::with_env`).
 pub fn harness_key(kind: &str, version: u64, side: H) -> KeyBuilder {
+    key_of(kind, version, side, include_str!("written.rs"))
+}
+
+/// [`harness_key`], with that text given.
+fn key_of(kind: &str, version: u64, side: H, puts_down: &str) -> KeyBuilder {
     let mut k = KeyBuilder::new(kind);
-    k.u64(version).hash(side);
+    k.u64(version).str(puts_down).hash(side);
     k
 }
 
@@ -3082,6 +2936,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::written::{UNREADABLE, collect_artifacts_with};
 
     /// spec 040 FR61: slean's time for a test is bounded by twenty times the reference's, never
     /// under five minutes nor over the test's own limit (positive control: a slow reference keeps
@@ -3659,6 +3514,11 @@ mod tests {
             assert_ne!(
                 harness_key(kind, v, a).finish(),
                 harness_key(kind, v, H(a.0 ^ 1)).finish()
+            );
+            // what a run wrote, put down in another way: whoever changes that has no number to raise
+            assert_ne!(
+                key_of(kind, v, a, "one way").finish(),
+                key_of(kind, v, a, "another way").finish()
             );
         }
         let _ = std::fs::remove_dir_all(&dir);

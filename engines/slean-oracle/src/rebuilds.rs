@@ -64,7 +64,7 @@
 //! module's files are compared too, as spec 040 FR58 compares them, after a build that fails as well.
 
 use crate::corpus::{Ctx, Item, ItemResult, Mode, Status};
-use crate::hash::{H, KeyBuilder};
+use crate::hash::H;
 use crate::process::{self, Exit, Spec, Usage};
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
@@ -1524,12 +1524,12 @@ fn read_message(r: &mut impl std::io::BufRead) -> Option<serde_json::Value> {
     serde_json::from_slice(&body).ok()
 }
 
-/// The key of the run of `scenario` by `side`, the toolchain `toolchain`, that `written` has gone over.
+/// The key of the run of `scenario` by `side`, the toolchain `toolchain`, that `written` has gone over. (Which files it wrote is put down as for a
+/// script, whose key this one begins as.)
 fn kept_as(toolchain: H, scenario: H, side: &str, written: [&str; 2]) -> String {
-    let mut k = KeyBuilder::new("rebuilds");
-    // (what of a module's files is recorded, `corpus.rs` says, whose items go by the same number)
-    k.u64(crate::corpus::SCRIPT_KEY_VERSION);
-    k.hash(toolchain).hash(scenario).str(side);
+    let mut k =
+        crate::corpus::harness_key("rebuilds", crate::corpus::SCRIPT_KEY_VERSION, toolchain);
+    k.hash(scenario).str(side);
     for text in written {
         k.str(text);
     }
