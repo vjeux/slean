@@ -128,8 +128,11 @@ enum Answer {
 
 impl Answer {
     fn of(code: Option<i32>, said: &str) -> Answer {
+        let panics = said.lines().any(|l| l.starts_with("PANIC at "));
         let said = said.trim().lines().take(3).collect::<Vec<_>>().join(" / ");
         match code {
+            // (compiled Lean goes on after its own panic, with some value: a yes that comes of it is none)
+            Some(0) if panics => Answer::None(format!("a panic of Lean's: {said}")),
             Some(0) => Answer::Yes,
             // (a signal's number and 128, as a shell has it, and a panic of Rust's)
             Some(code) if code < 128 && code != 101 => Answer::No(said),
@@ -145,12 +148,14 @@ impl Has {
     fn known(self, why: &str) -> Option<&'static str> {
         const TEXT: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]`";
         // (DIFFERENCES.md, "Module files that Lean did not write")
-        const MORE: [&str; 5] = [
+        const MORE: [&str; 6] = [
             "No such quotient constant ",
             "before the quotient package's 'Quot'",
             "Invalid inductive type ",
             "is missing from its inductive type",
             "is listed twice",
+            // (the same where the file has a tree of its names, as since Lean 4.37: that has one of the two)
+            "is another in the tree of the module's names",
         ];
         match self {
             // (it's right to refuse them: no such module can be compiled)
@@ -504,5 +509,9 @@ mod tests {
         for code in [Some(139), Some(101), None] {
             assert!(matches!(Answer::of(code, ""), Answer::None(_)));
         }
+        let panics =
+            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none\nbacktrace:";
+        assert!(matches!(Answer::of(Some(0), panics), Answer::None(_)));
+        assert!(matches!(Answer::of(Some(1), panics), Answer::No(_)));
     }
 }
