@@ -402,7 +402,8 @@ fn read_otherwise(message: &str) -> Vec<&'static str> {
 ///
 /// There, a commit whose message names no reader has one all the same where one told whoever lands of it, by its hash or that of one with the very
 /// same change: that's more than a name in a message, which its author wrote ([`Words::told`]; a release's archives carry the hash by then, and a
-/// name put into the message would change it). A word for `main`'s with other lines around isn't enough for such a one, and the word of who approved
+/// name put into the message would change it). A word for `main`'s with other lines around isn't enough for such a one, nor one for a commit that
+/// changes another of several places with the same lines ([`places`]), and the word of who approved
 /// its difference is no reader's. Whose the commit is nobody can tell from it: all of them have one author, so whoever lands is told who read it.
 pub(crate) fn words(
     dir: &Path,
@@ -467,8 +468,12 @@ pub(crate) fn words(
             let reads = |((_, who, _), _): &Said| {
                 READERS.contains(who) && !approved.iter().any(|a| a == who)
             };
-            let of_it = said.iter().zip(&changes).filter(is_theirs);
-            if let Some(((_, who, when), _)) = of_it.into_iter().find(reads) {
+            // (its own hash says which change it is; another's says so with the place that it changes)
+            let its = places(dir, commit)?;
+            let is_there =
+                |c: &str| commit.starts_with(c) || places(dir, c).is_ok_and(|theirs| theirs == its);
+            let mut of_it = said.iter().zip(&changes).filter(is_theirs).filter(reads);
+            if let Some(((_, who, when), _)) = of_it.find(|s| is_there(s.0.0)) {
                 all.told.push(commit.to_string());
                 all.notes.push(format!(
                     "{short} names no reader; `{who}` told of it: {when}"
@@ -518,6 +523,56 @@ fn is_hash(c: &str) -> bool {
 /// be all that a test is about.
 fn change(dir: &Path, commit: &str) -> Result<String, String> {
     patch(dir, commit, &[], true)
+}
+
+/// Which of the places that it fits each piece of `commit`'s patch changes: the how many-th, and of how many. A piece fits where the lines that it stands
+/// on are, those that it takes out and those around them. (Two conditions of one function can be the same with the lines around them, and then one
+/// patch, the function's name in it, says which of them is changed by the lines' numbers alone, which are others on each branch.)
+fn places(dir: &Path, commit: &str) -> Result<Vec<(usize, usize)>, String> {
+    // (each file by git's hash of what it was: a name can have a space or a letter that git writes otherwise, and what stands before it, `a/`, is the
+    // user's to set)
+    let show = ["show", "--format=", "--no-renames", "--full-index", commit];
+    let patch = asked(dir, &show)?;
+    let mut found = vec![];
+    let mut before: Vec<String> = vec![];
+    // the line at which the piece that's read begins, and those that it stands on
+    let mut piece: Option<(usize, Vec<&str>)> = None;
+    // (at `\n` alone: a line may end in `\r`)
+    for l in patch.split('\n').chain(["diff --git "]) {
+        let begins = l.strip_prefix("@@ -");
+        if begins.is_none() && !l.starts_with("diff --git ") {
+            match (&mut piece, l.strip_prefix("index ")) {
+                (Some((_, on)), _) => on.extend(l.strip_prefix([' ', '-'])),
+                (None, Some(hashes)) => {
+                    let was = hashes.split("..").next().unwrap_or_default();
+                    // (all zeros: a new file)
+                    before = match was.trim_matches('0').is_empty() {
+                        true => vec![],
+                        false => {
+                            let file = asked(dir, &["cat-file", "blob", was])?;
+                            file.split('\n').map(str::to_string).collect()
+                        }
+                    };
+                }
+                (None, None) => {}
+            }
+            continue;
+        }
+        if let Some((at, on)) = piece.take().filter(|(_, on)| !on.is_empty()) {
+            let fits = (0..(before.len() + 1).saturating_sub(on.len()))
+                .filter(|i| before[*i..].iter().zip(&on).all(|(is, was)| is == was));
+            let fits: Vec<usize> = fits.collect();
+            let which = fits.iter().position(|i| i + 1 == at);
+            let which =
+                which.ok_or_else(|| format!("{commit}: a piece of its patch fits nowhere"))?;
+            found.push((which, fits.len()));
+        }
+        piece = begins.map(|l| {
+            let at = l.split([',', ' ']).next().and_then(|n| n.parse().ok());
+            (at.unwrap_or_default(), vec![])
+        });
+    }
+    Ok(found)
 }
 
 /// The lines that `commit` adds and takes out, file by file and in their order, without those around them and without their place.
