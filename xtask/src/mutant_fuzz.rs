@@ -959,6 +959,12 @@ const KNOWN: &[(&str, Known)] = &[
         "string_imp.lean",
         Known::Slow("4294967296 written for 10 at 114"),
     ),
+    // Difference-Approved: coordinator, Dec 28 2026. The same, of `Substring.Raw.dropRight`: each step reads a text, and in the editor each read is told
+    // to the server (0.08 µs a step). Stock Lean is through after 8.6 s; as a file both take 8.
+    (
+        "string_imp2.lean",
+        Known::Slow("4294967296 written for 4 at 1849; '\\t' inserted at 176"),
+    ),
 ];
 
 /// Whether slean's answer to the mistake `edit` in `file` differs from the reference's in what is [`KNOWN`] of the file, and in nothing else.
