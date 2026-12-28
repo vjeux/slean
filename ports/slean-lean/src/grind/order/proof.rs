@@ -1,20 +1,18 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Order/Proof.lean` (Copyright Amazon.com,
-//! Inc. or its affiliates, Apache 2.0): the proof terms of the order solver, for plain
-//! preorders/partial/linear orders (`…Core`) and ordered rings with offsets (`…Offset`).
-//!
-//! Safe code over lean-types handles; entries from
-//! export!.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Order/Proof.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): the
+//! proof terms of the order solver. Lean has each function twice, for an order alone (`…Core`) and for an ordered ring, whose weights stand
+//! in the theorems (`…Offset`); here the two are one.
 
 use super::order_m::{get_struct, is_ring, nodes};
-use crate::data::panic::option_expr;
-use crate::grind::handles::{Res, panic_goal};
+use crate::data::panic::{option_expr, persistent_expr, unreachable_at};
+use crate::grind::ac::proof::{app_n, rfl_true};
+use crate::grind::handles::{Res, meta, panic_goal};
 use crate::sym::arith::to_expr::int_to_expr;
-use lean_obj::{Int, Nat};
+use lean_obj::{Int, LeanLazy, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    ProofInfo, ProofInfoApi, Struct, StructApi as _, Weight, WeightApi,
+    ProofInfo, ProofInfoApi, StructApi as _, Weight, WeightApi,
 };
 use lean_types::monad::OrderM;
 use lean_types::prelude::*;
@@ -56,299 +54,136 @@ names! {
 const MOD: &str = "Lean.Meta.Tactic.Grind.Order.Proof";
 const PRIV: &str = "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.";
 
-fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
+/// An instance of the order's.
+#[derive(Clone, Copy)]
+pub(super) enum Inst {
+    Lt,
+    LawfulLt,
+    Preorder,
+    Partial,
+    Linear,
+    Ring,
+    OrderedRing,
 }
 
-fn eager_refl_bool_true() -> Expr {
-    crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
-        .get()
-        .clone()
-}
+use Inst::{LawfulLt, Linear, Lt, OrderedRing, Partial, Preorder, Ring};
 
-/// `mkConst declName [s.u]`.
-fn head(m: &mut OrderM<'_>, decl_name: &Name) -> Res<(Expr, Struct)> {
+pub(super) const PREORDER: &[Inst] = &[Preorder];
+const PARTIAL: &[Inst] = &[Partial];
+const LE_LT: &[Inst] = &[Lt, LawfulLt];
+const LE_LT_PREORDER: &[Inst] = &[Lt, LawfulLt, Preorder];
+pub(super) const LE_LT_LINEAR: &[Inst] = &[Lt, LawfulLt, Linear];
+pub(super) const LE_LINEAR: &[Inst] = &[Linear];
+pub(super) const ORD_RING: &[Inst] = &[Lt, LawfulLt, Preorder, Ring, OrderedRing];
+pub(super) const LINEAR_ORD_RING: &[Inst] = &[Lt, LawfulLt, Linear, Ring, OrderedRing];
+
+/// `declName α leInst …`, with the instances `with` behind.
+pub(super) fn prefix(m: &mut OrderM<'_>, name: &Name, with: &[Inst]) -> Res<Expr> {
     let s = get_struct(m)?;
-    Ok((
-        Expr::r#const(decl_name.clone(), List::from_vec(vec![s.u().clone()])),
-        s,
-    ))
-}
-
-/// `mkLePreorderPrefix declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLePreorderPrefix", boxed)]
-pub fn mk_le_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let (c, s) = head(m, &decl_name)?;
-    Ok(app_n(
-        c,
-        [
-            s.r#type().clone(),
-            s.le_inst().clone(),
-            s.is_preorder_inst().clone(),
-        ],
-    ))
-}
-
-/// `mkLePartialPrefix declName`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLePartialPrefix",
-    boxed
-)]
-pub fn mk_le_partial_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let (c, s) = head(m, &decl_name)?;
-    let p = option_expr(s.is_partial_inst_q());
-    Ok(app_n(c, [s.r#type().clone(), s.le_inst().clone(), p]))
-}
-
-/// `mkLeLtPrefix declName`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPrefix",
-    boxed
-)]
-pub fn mk_le_lt_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let (c, s) = head(m, &decl_name)?;
-    let lt = option_expr(s.lt_inst_q());
-    let lawful = option_expr(s.lawful_order_lt_inst_q());
-    Ok(app_n(
-        c,
-        [s.r#type().clone(), s.le_inst().clone(), lt, lawful],
-    ))
-}
-
-/// `mkLeLtPreorderPrefix declName`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPreorderPrefix",
-    boxed
-)]
-pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_struct(m)?;
-    let h = mk_le_lt_prefix(m, decl_name)?;
-    Ok(Expr::app(h, s.is_preorder_inst().clone()))
-}
-
-/// `mkLeLtLinearPrefix declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLtLinearPrefix", boxed)]
-pub fn mk_le_lt_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_struct(m)?;
-    let h = mk_le_lt_prefix(m, decl_name)?;
-    Ok(Expr::app(h, option_expr(s.is_linear_pre_inst_q())))
-}
-
-/// `mkLeLinearPrefix declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLinearPrefix", boxed)]
-pub fn mk_le_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let (c, s) = head(m, &decl_name)?;
-    let lin = option_expr(s.is_linear_pre_inst_q());
-    Ok(app_n(c, [s.r#type().clone(), s.le_inst().clone(), lin]))
-}
-
-/// `mkOrdRingPrefix declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkOrdRingPrefix", boxed)]
-pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_struct(m)?;
-    let h = mk_le_lt_preorder_prefix(m, decl_name)?;
-    Ok(app_n(
-        h,
-        [
-            option_expr(s.ring_inst_q()),
-            option_expr(s.ordered_ring_inst_q()),
-        ],
-    ))
-}
-
-/// `mkLinearOrdRingPrefix declName`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLinearOrdRingPrefix", boxed)]
-pub fn mk_linear_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
-    let s = get_struct(m)?;
-    let h = mk_le_lt_linear_prefix(m, decl_name)?;
-    Ok(app_n(
-        h,
-        [
-            option_expr(s.ring_inst_q()),
-            option_expr(s.ordered_ring_inst_q()),
-        ],
-    ))
-}
-
-/// `mkTransCoreProof u v w strict₁ strict₂ h₁ h₂`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransCoreProof",
-    boxed
-)]
-pub fn mk_trans_core_proof(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    w: Expr,
-    strict1: bool,
-    strict2: bool,
-    h1: Expr,
-    h2: Expr,
-) -> Res<Expr> {
-    let h = match (strict1, strict2) {
-        (false, false) => mk_le_preorder_prefix(m, LE_TRANS.get().clone())?,
-        (false, true) => mk_le_lt_preorder_prefix(m, LE_LT_TRANS.get().clone())?,
-        (true, false) => mk_le_lt_preorder_prefix(m, LT_LE_TRANS.get().clone())?,
-        (true, true) => mk_le_lt_preorder_prefix(m, LT_TRANS.get().clone())?,
+    let head = Expr::r#const(name.clone(), List::from_vec(vec![s.u().clone()]));
+    let h = app_n(head, [s.r#type().clone(), s.le_inst().clone()]);
+    let inst = |i: &Inst| match i {
+        Lt => option_expr(s.lt_inst_q()),
+        LawfulLt => option_expr(s.lawful_order_lt_inst_q()),
+        Preorder => s.is_preorder_inst().clone(),
+        Partial => option_expr(s.is_partial_inst_q()),
+        Linear => option_expr(s.is_linear_pre_inst_q()),
+        Ring => option_expr(s.ring_inst_q()),
+        OrderedRing => option_expr(s.ordered_ring_inst_q()),
     };
-    Ok(app_n(h, [u, v, w, h1, h2]))
+    Ok(app_n(h, with.iter().map(inst)))
 }
 
-/// `mkTransCore p₁ p₂ v`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransCore",
-    boxed
-)]
-pub fn mk_trans_core(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) -> Res<ProofInfo> {
-    let (u, s1, h1) = (p1.w().clone(), p1.k().strict(), p1.proof().clone());
-    let (w, s2, h2) = (p2.w().clone(), p2.k().strict(), p2.proof().clone());
-    let ns = nodes(&get_struct(m)?).clone();
-    let node = |i| crate::data::panic::persistent_expr(&ns, i);
-    let (nu, nw, nv) = (node(&u), node(&w), node(v));
-    let h = mk_trans_core_proof(m, nu, nw, nv, s1, s2, h1, h2)?;
-    // `{ w := p₁.w, k.strict := s₁ || s₂, proof := h }`: `k.k` is the default 0.
-    Ok(ProofInfo::mk(
-        p1.w().clone(),
-        Weight::mk(Int::from_i64(0), s1 || s2),
-        h,
-    ))
+macro_rules! prefix_entries {
+    ($($(#[$lean:meta])* $entry:ident => $with:ident;)*) => {$(
+        /// A theorem with the instances that it asks for.
+        $(#[$lean])* pub fn $entry(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
+            prefix(m, &decl_name, $with)
+        }
+    )*};
 }
 
-/// `mkTransOffsetProof u v w k₁ k₂ h₁ h₂`.
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransOffsetProof",
-    boxed
-)]
-pub fn mk_trans_offset_proof(
+prefix_entries! {
+    #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLePreorderPrefix", boxed)] mk_le_preorder_prefix => PREORDER;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLePartialPrefix", boxed)] mk_le_partial_prefix => PARTIAL;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPrefix", boxed)] mk_le_lt_prefix => LE_LT;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPreorderPrefix", boxed)] mk_le_lt_preorder_prefix => LE_LT_PREORDER;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLtLinearPrefix", boxed)] mk_le_lt_linear_prefix => LE_LT_LINEAR;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLinearPrefix", boxed)] mk_le_linear_prefix => LE_LINEAR;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkOrdRingPrefix", boxed)] mk_ord_ring_prefix => ORD_RING;
+    #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLinearOrdRingPrefix", boxed)] mk_linear_ord_ring_prefix => LINEAR_ORD_RING;
+}
+
+type Names<const N: usize> = [&'static LeanLazy<Name>; N];
+
+/// Of four theorems the one for these two: neither strict, the second, the first, both.
+fn by_strict(names: Names<4>, a: bool, b: bool) -> &'static Name {
+    names[usize::from(a) * 2 + usize::from(b)].get()
+}
+
+/// `mkTransCoreProof` and `mkTransOffsetProof`
+fn trans_proof(
     m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    w: Expr,
-    k1: &Weight,
-    k2: &Weight,
-    h1: Expr,
-    h2: Expr,
+    nodes: [Expr; 3],
+    [k1, k2]: [&Weight; 2],
+    proofs: [Expr; 2],
 ) -> Res<Expr> {
-    let h = match (k1.strict(), k2.strict()) {
-        (false, false) => mk_ord_ring_prefix(m, LE_TRANS_K.get().clone())?,
-        (false, true) => mk_ord_ring_prefix(m, LE_LT_TRANS_K.get().clone())?,
-        (true, false) => mk_ord_ring_prefix(m, LT_LE_TRANS_K.get().clone())?,
-        (true, true) => mk_ord_ring_prefix(m, LT_TRANS_K.get().clone())?,
-    };
-    let k = k1.k().add(k2.k());
-    let h = app_n(
-        h,
-        [
-            u,
-            v,
-            w,
-            int_to_expr(k1.k()),
-            int_to_expr(k2.k()),
-            int_to_expr(&k),
-        ],
-    );
-    Ok(app_n(h, [h1, h2, eager_refl_bool_true()]))
+    let (s1, s2) = (k1.strict(), k2.strict());
+    if !is_ring(m)? {
+        let names = [&LE_TRANS, &LE_LT_TRANS, &LT_LE_TRANS, &LT_TRANS];
+        let with = if s1 || s2 { LE_LT_PREORDER } else { PREORDER };
+        let h = prefix(m, by_strict(names, s1, s2), with)?;
+        return Ok(app_n(h, nodes.into_iter().chain(proofs)));
+    }
+    let names = [&LE_TRANS_K, &LE_LT_TRANS_K, &LT_LE_TRANS_K, &LT_TRANS_K];
+    let h = prefix(m, by_strict(names, s1, s2), ORD_RING)?;
+    let ks = [k1.k(), k2.k(), &k1.k().add(k2.k())].map(int_to_expr);
+    let h = app_n(h, nodes.into_iter().chain(ks).chain(proofs));
+    Ok(Expr::app(h, rfl_true()))
 }
 
-/// `mkTransOffset p₁ p₂ v`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkTransOffset",
-    boxed
-)]
-pub fn mk_trans_offset(
-    m: &mut OrderM<'_>,
-    p1: ProofInfo,
-    p2: ProofInfo,
-    v: &Nat,
-) -> Res<ProofInfo> {
-    let (u, k1, h1) = (p1.w().clone(), p1.k().clone(), p1.proof().clone());
-    let (w, k2, h2) = (p2.w().clone(), p2.k().clone(), p2.proof().clone());
-    let ns = nodes(&get_struct(m)?).clone();
-    let node = |i| crate::data::panic::persistent_expr(&ns, i);
-    let (nu, nw, nv) = (node(&u), node(&w), node(v));
-    let h = mk_trans_offset_proof(m, nu, nw, nv, &k1, &k2, h1, h2)?;
-    Ok(ProofInfo::mk(
-        p1.w().clone(),
-        Weight::mk(k1.k().add(k2.k()), k1.strict() || k2.strict()),
-        h,
-    ))
-}
-
-/// `mkTrans p₁ p₂ v`.
+/// `mkTrans p₁ p₂ v`: `p₁` for `u → w`, `p₂` for `w → v`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkTrans", boxed)]
 pub fn mk_trans(m: &mut OrderM<'_>, p1: ProofInfo, p2: ProofInfo, v: &Nat) -> Res<ProofInfo> {
-    if is_ring(m)? {
-        mk_trans_offset(m, p1, p2, v)
-    } else {
-        mk_trans_core(m, p1, p2, v)
-    }
-}
-
-/// `mkPropagateEqTrueProofCore u v k huv k'`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqTrueProofCore",
-    boxed
-)]
-pub fn mk_propagate_eq_true_proof_core(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    k: &Weight,
-    huv: Expr,
-    k2: &Weight,
-) -> Res<Expr> {
-    if k.strict() == k2.strict() {
-        return crate::meta::app_builder::exports::mk_eq_true(
-            crate::grind::handles::meta(m.inner_mut()),
-            huv,
-        );
-    }
-    if !(k.strict() && !k2.strict()) {
-        let report = format!(
-            "PANIC at {PRIV}mkPropagateEqTrueProofCore {MOD}:133:4: assertion violation: k.strict && !k'.strict\n    "
-        );
-        return panic_goal(m.inner_mut(), &report);
-    }
-    let h = mk_le_lt_prefix(m, LE_EQ_TRUE_OF_LT.get().clone())?;
-    Ok(app_n(h, [u, v, huv]))
-}
-
-/// `mkPropagateEqTrueProofOffset u v k huv k'`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqTrueProofOffset",
-    boxed
-)]
-pub fn mk_propagate_eq_true_proof_offset(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    k: &Weight,
-    huv: Expr,
-    k2: &Weight,
-) -> Res<Expr> {
-    let decl = match (k2.strict(), k.strict()) {
-        (false, false) => LE_EQ_TRUE_OF_LE_K.get(),
-        (false, true) => LE_EQ_TRUE_OF_LT_K.get(),
-        (true, false) => LT_EQ_TRUE_OF_LE_K.get(),
-        (true, true) => LT_EQ_TRUE_OF_LT_K.get(),
+    let (k1, k2) = (p1.k(), p2.k());
+    let k = match is_ring(m)? {
+        true => k1.k().add(k2.k()),
+        false => Int::from_i64(0),
     };
-    let h = mk_ord_ring_prefix(m, decl.clone())?;
+    let st = get_struct(m)?;
+    let at = [p1.w(), p2.w(), v].map(|n| persistent_expr(nodes(&st), n));
+    let proofs = [p1.proof().clone(), p2.proof().clone()];
+    let h = trans_proof(m, at, [k1, k2], proofs)?;
+    let k = Weight::mk(k, k1.strict() || k2.strict());
+    Ok(ProofInfo::mk(p1.w().clone(), k, h))
+}
+
+/// An `assert!` of these functions'.
+fn assert_(m: &mut OrderM<'_>, ok: bool, of: &str, at: &str) -> Res<()> {
+    if ok {
+        return Ok(());
+    }
+    let report = format!("PANIC at {of} {MOD}:{at}");
+    panic_goal(m.inner_mut(), &report)
+}
+
+/// The proof that a constraint of weight `k'` between `u` and `v` is what its theorem in `names` says, by the path `huv` of weight `k`.
+fn by_path(
+    m: &mut OrderM<'_>,
+    names: Names<4>,
+    [u, v]: [Expr; 2],
+    [k, k2]: [&Weight; 2],
+    huv: Expr,
+) -> Res<Expr> {
+    let h = prefix(m, by_strict(names, k2.strict(), k.strict()), ORD_RING)?;
+    let ks = [int_to_expr(k.k()), int_to_expr(k2.k())];
     Ok(app_n(
         h,
-        [
-            u,
-            v,
-            int_to_expr(k.k()),
-            int_to_expr(k2.k()),
-            eager_refl_bool_true(),
-            huv,
-        ],
+        [u, v].into_iter().chain(ks).chain([rfl_true(), huv]),
     ))
 }
 
-/// `mkPropagateEqTrueProof u v k huv k'`.
+/// `mkPropagateEqTrueProof u v k huv k'`
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateEqTrueProof", boxed)]
 pub fn mk_propagate_eq_true_proof(
     m: &mut OrderM<'_>,
@@ -359,129 +194,33 @@ pub fn mk_propagate_eq_true_proof(
     k2: &Weight,
 ) -> Res<Expr> {
     if is_ring(m)? {
-        mk_propagate_eq_true_proof_offset(m, u, v, k, huv, k2)
-    } else {
-        mk_propagate_eq_true_proof_core(m, u, v, k, huv, k2)
+        let le = [&LE_EQ_TRUE_OF_LE_K, &LE_EQ_TRUE_OF_LT_K];
+        let names = [le[0], le[1], &LT_EQ_TRUE_OF_LE_K, &LT_EQ_TRUE_OF_LT_K];
+        return by_path(m, names, [u, v], [k, k2], huv);
     }
-}
-
-/// `mkPropagateSelfEqTrueProofOffset u k`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProofOffset",
-    boxed
-)]
-pub fn mk_propagate_self_eq_true_proof_offset(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    k: &Weight,
-) -> Res<Expr> {
-    let decl = if k.strict() {
-        LT_EQ_TRUE_K.get()
-    } else {
-        LE_EQ_TRUE_K.get()
-    };
-    let h = mk_ord_ring_prefix(m, decl.clone())?;
-    Ok(app_n(h, [u, int_to_expr(k.k()), eager_refl_bool_true()]))
-}
-
-/// `mkPropagateSelfEqTrueProofCore u`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProofCore",
-    boxed
-)]
-pub fn mk_propagate_self_eq_true_proof_core(m: &mut OrderM<'_>, u: Expr) -> Res<Expr> {
-    let h = mk_le_preorder_prefix(m, LE_EQ_TRUE.get().clone())?;
-    Ok(Expr::app(h, u))
-}
-
-/// `mkPropagateSelfEqTrueProof u k`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProof", boxed)]
-pub fn mk_propagate_self_eq_true_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) -> Res<Expr> {
-    if is_ring(m)? {
-        return mk_propagate_self_eq_true_proof_offset(m, u, k);
+    if k.strict() == k2.strict() {
+        return crate::meta::app_builder::exports::mk_eq_true(meta(m.inner_mut()), huv);
     }
-    if k.strict() {
-        let report = format!(
-            "PANIC at Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProof {MOD}:175:4: assertion violation: !k.strict\n    "
-        );
-        return panic_goal(m.inner_mut(), &report);
-    }
-    mk_propagate_self_eq_true_proof_core(m, u)
-}
-
-/// `panic._at_.mkPropagateEqFalseProofCore.spec_0 msg`: the compiled specialization of `panic` at
-/// `Name` (`unreachable!` in a `let` of the proof's constant name), `panicCore msg` with
-/// `Name.anonymous` as the default, which the caller goes on with.
-#[lean_obj::lean_export(
-    "panic._at_._private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore.spec_0"
-)]
-pub fn mk_propagate_eq_false_proof_core_panic(msg: lean_obj::Obj) -> lean_obj::Obj {
-    propagate_eq_false_unreachable(<lean_obj::LString as lean_obj::Value>::from_obj(msg)).into_obj()
-}
-fn propagate_eq_false_unreachable(msg: lean_obj::LString) -> Name {
-    let inst = lean_types::init::prelude::Inhabited::mk(Name::anonymous());
-    lean_types::externs::init::prelude::panic_core::<Name>(&inst, msg)
-}
-
-/// `mkPropagateEqFalseProofCore u v k huv k'`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore",
-    boxed
-)]
-pub fn mk_propagate_eq_false_proof_core(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    k: &Weight,
-    huv: Expr,
-    k2: &Weight,
-) -> Res<Expr> {
-    let decl = match (k2.strict(), k.strict()) {
-        (false, false) => propagate_eq_false_unreachable(lean_obj::LString::new(&format!(
-            "PANIC at {PRIV}mkPropagateEqFalseProofCore {MOD}:183:22: unreachable code has been reached"
-        ))),
-        (false, true) => LE_EQ_FALSE_OF_LT.get().clone(),
-        (true, false) => LT_EQ_FALSE_OF_LE.get().clone(),
-        (true, true) => LT_EQ_FALSE_OF_LT.get().clone(),
-    };
-    let h = mk_le_lt_preorder_prefix(m, decl)?;
+    let of = format!("{PRIV}mkPropagateEqTrueProofCore");
+    let at = "133:4: assertion violation: k.strict && !k'.strict\n    ";
+    assert_(m, k.strict() && !k2.strict(), &of, at)?;
+    let h = prefix(m, LE_EQ_TRUE_OF_LT.get(), LE_LT)?;
     Ok(app_n(h, [u, v, huv]))
 }
 
-/// `mkPropagateEqFalseProofOffset u v k huv k'`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofOffset",
-    boxed
-)]
-pub fn mk_propagate_eq_false_proof_offset(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    k: &Weight,
-    huv: Expr,
-    k2: &Weight,
-) -> Res<Expr> {
-    let decl = match (k2.strict(), k.strict()) {
-        (false, false) => LE_EQ_FALSE_OF_LE_K.get(),
-        (false, true) => LE_EQ_FALSE_OF_LT_K.get(),
-        (true, false) => LT_EQ_FALSE_OF_LE_K.get(),
-        (true, true) => LT_EQ_FALSE_OF_LT_K.get(),
-    };
-    let h = mk_ord_ring_prefix(m, decl.clone())?;
-    Ok(app_n(
-        h,
-        [
-            u,
-            v,
-            int_to_expr(k.k()),
-            int_to_expr(k2.k()),
-            eager_refl_bool_true(),
-            huv,
-        ],
-    ))
+/// `mkPropagateSelfEqTrueProof u k`
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProof", boxed)]
+pub fn mk_propagate_self_eq_true_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) -> Res<Expr> {
+    if is_ring(m)? {
+        return by_weight(m, [&LE_EQ_TRUE_K, &LT_EQ_TRUE_K], u, k);
+    }
+    let of = "Lean.Meta.Grind.Order.mkPropagateSelfEqTrueProof";
+    let at = "175:4: assertion violation: !k.strict\n    ";
+    assert_(m, !k.strict(), of, at)?;
+    Ok(Expr::app(prefix(m, LE_EQ_TRUE.get(), PREORDER)?, u))
 }
 
-/// `mkPropagateEqFalseProof u v k huv k'`.
+/// `mkPropagateEqFalseProof u v k huv k'`
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateEqFalseProof", boxed)]
 pub fn mk_propagate_eq_false_proof(
     m: &mut OrderM<'_>,
@@ -492,152 +231,52 @@ pub fn mk_propagate_eq_false_proof(
     k2: &Weight,
 ) -> Res<Expr> {
     if is_ring(m)? {
-        mk_propagate_eq_false_proof_offset(m, u, v, k, huv, k2)
-    } else {
-        mk_propagate_eq_false_proof_core(m, u, v, k, huv, k2)
+        let le = [&LE_EQ_FALSE_OF_LE_K, &LE_EQ_FALSE_OF_LT_K];
+        let names = [le[0], le[1], &LT_EQ_FALSE_OF_LE_K, &LT_EQ_FALSE_OF_LT_K];
+        return by_path(m, names, [u, v], [k, k2], huv);
     }
-}
-
-/// `mkPropagateSelfEqFalseProofOffset u k`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProofOffset",
-    boxed
-)]
-pub fn mk_propagate_self_eq_false_proof_offset(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    k: &Weight,
-) -> Res<Expr> {
-    let decl = if k.strict() {
-        LT_EQ_FALSE_K.get()
-    } else {
-        LE_EQ_FALSE_K.get()
+    let name = match (k2.strict(), k.strict()) {
+        (false, false) => {
+            let of = format!("{PRIV}mkPropagateEqFalseProofCore");
+            unreachable_at(Name::anonymous(), MOD, &of, 183, 22)
+        }
+        (false, true) => LE_EQ_FALSE_OF_LT.get().clone(),
+        (true, false) => LT_EQ_FALSE_OF_LE.get().clone(),
+        (true, true) => LT_EQ_FALSE_OF_LT.get().clone(),
     };
-    let h = mk_ord_ring_prefix(m, decl.clone())?;
-    Ok(app_n(h, [u, int_to_expr(k.k()), eager_refl_bool_true()]))
+    Ok(app_n(prefix(m, &name, LE_LT_PREORDER)?, [u, v, huv]))
 }
 
-/// `mkPropagateSelfEqFalseProofCore u`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProofCore",
-    boxed
-)]
-pub fn mk_propagate_self_eq_false_proof_core(m: &mut OrderM<'_>, u: Expr) -> Res<Expr> {
-    let h = mk_le_lt_prefix(m, LT_EQ_FALSE.get().clone())?;
-    Ok(Expr::app(h, u))
-}
-
-/// `mkPropagateSelfEqFalseProof u k`.
+/// `mkPropagateSelfEqFalseProof u k`
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProof", boxed)]
 pub fn mk_propagate_self_eq_false_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) -> Res<Expr> {
     if is_ring(m)? {
-        return mk_propagate_self_eq_false_proof_offset(m, u, k);
+        return by_weight(m, [&LE_EQ_FALSE_K, &LT_EQ_FALSE_K], u, k);
     }
-    if !k.strict() {
-        let report = format!(
-            "PANIC at Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProof {MOD}:228:4: assertion violation: k.strict\n    "
-        );
-        return panic_goal(m.inner_mut(), &report);
-    }
-    mk_propagate_self_eq_false_proof_core(m, u)
+    let of = "Lean.Meta.Grind.Order.mkPropagateSelfEqFalseProof";
+    let at = "228:4: assertion violation: k.strict\n    ";
+    assert_(m, k.strict(), of, at)?;
+    Ok(Expr::app(prefix(m, LT_EQ_FALSE.get(), LE_LT)?, u))
 }
 
-/// `mkSelfUnsatProofCore u h`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkSelfUnsatProofCore",
-    boxed
-)]
-pub fn mk_self_unsat_proof_core(m: &mut OrderM<'_>, u: Expr, h: Expr) -> Res<Expr> {
-    let hf = mk_le_lt_preorder_prefix(m, LT_UNSAT.get().clone())?;
-    Ok(app_n(hf, [u, h]))
+/// What a ring's theorem for `≤` or `<` says of `u` and `u + k`.
+fn by_weight(m: &mut OrderM<'_>, [le, lt]: Names<2>, u: Expr, k: &Weight) -> Res<Expr> {
+    let name = if k.strict() { lt } else { le };
+    let h = prefix(m, name.get(), ORD_RING)?;
+    Ok(app_n(h, [u, int_to_expr(k.k()), rfl_true()]))
 }
 
-/// `mkSelfUnsatProofOffset u k h`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkSelfUnsatProofOffset",
-    boxed
-)]
-pub fn mk_self_unsat_proof_offset(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Expr) -> Res<Expr> {
-    let decl = if k.strict() {
-        LT_UNSAT_K.get()
-    } else {
-        LE_UNSAT_K.get()
-    };
-    let hf = mk_ord_ring_prefix(m, decl.clone())?;
-    Ok(app_n(
-        hf,
-        [u, int_to_expr(k.k()), eager_refl_bool_true(), h],
-    ))
-}
-
-/// `mkSelfUnsatProof u k h`.
+/// `mkSelfUnsatProof u k h`: `False` by `h`, a path from `u` to itself of weight `k`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkSelfUnsatProof", boxed)]
 pub fn mk_self_unsat_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight, h: Expr) -> Res<Expr> {
-    if is_ring(m)? {
-        mk_self_unsat_proof_offset(m, u, k, h)
-    } else {
-        mk_self_unsat_proof_core(m, u, h)
-    }
-}
-
-/// `mkUnsatProofCore u v k₁ h₁ k₂ h₂`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkUnsatProofCore",
-    boxed
-)]
-pub fn mk_unsat_proof_core(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    k1: &Weight,
-    h1: Expr,
-    k2: &Weight,
-    h2: Expr,
-) -> Res<Expr> {
-    let h = mk_trans_core_proof(m, u.clone(), v, u.clone(), k1.strict(), k2.strict(), h1, h2)?;
-    if !(k1.strict() || k2.strict()) {
-        let report = format!(
-            "PANIC at {PRIV}mkUnsatProofCore {MOD}:255:2: assertion violation: k₁.strict || k₂.strict\n  "
-        );
-        return panic_goal(m.inner_mut(), &report);
-    }
-    let hf = mk_le_lt_preorder_prefix(m, LT_UNSAT.get().clone())?;
-    Ok(app_n(hf, [u, h]))
-}
-
-/// `mkUnsatProofOffset u v k₁ h₁ k₂ h₂`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkUnsatProofOffset",
-    boxed
-)]
-pub fn mk_unsat_proof_offset(
-    m: &mut OrderM<'_>,
-    u: Expr,
-    v: Expr,
-    k1: &Weight,
-    h1: Expr,
-    k2: &Weight,
-    h2: Expr,
-) -> Res<Expr> {
-    let h = mk_trans_offset_proof(m, u.clone(), v, u.clone(), k1, k2, h1, h2)?;
-    let decl = if k1.strict() || k2.strict() {
-        LT_UNSAT_K.get()
-    } else {
-        LE_UNSAT_K.get()
+    let hf = match is_ring(m)? {
+        true => by_weight(m, [&LE_UNSAT_K, &LT_UNSAT_K], u, k)?,
+        false => Expr::app(prefix(m, LT_UNSAT.get(), LE_LT_PREORDER)?, u),
     };
-    let hf = mk_ord_ring_prefix(m, decl.clone())?;
-    Ok(app_n(
-        hf,
-        [
-            u,
-            int_to_expr(&k1.k().add(k2.k())),
-            eager_refl_bool_true(),
-            h,
-        ],
-    ))
+    Ok(Expr::app(hf, h))
 }
 
-/// `mkUnsatProof u v k₁ h₁ k₂ h₂`.
+/// `mkUnsatProof u v k₁ h₁ k₂ h₂`: `False` by the paths `h₁` from `u` to `v` and `h₂` back.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkUnsatProof", boxed)]
 pub fn mk_unsat_proof(
     m: &mut OrderM<'_>,
@@ -648,14 +287,21 @@ pub fn mk_unsat_proof(
     k2: &Weight,
     h2: Expr,
 ) -> Res<Expr> {
-    if is_ring(m)? {
-        mk_unsat_proof_offset(m, u, v, k1, h1, k2, h2)
-    } else {
-        mk_unsat_proof_core(m, u, v, k1, h1, k2, h2)
-    }
+    let h = trans_proof(m, [u.clone(), v, u.clone()], [k1, k2], [h1, h2])?;
+    let strict = k1.strict() || k2.strict();
+    let k = match is_ring(m)? {
+        true => k1.k().add(k2.k()),
+        false => {
+            let of = format!("{PRIV}mkUnsatProofCore");
+            let at = "255:2: assertion violation: k₁.strict || k₂.strict\n  ";
+            assert_(m, strict, &of, at)?;
+            Int::from_i64(0)
+        }
+    };
+    mk_self_unsat_proof(m, u, &Weight::mk(k, strict), h)
 }
 
-/// `mkEqProofOfLeOfLeCore u v h₁ h₂`.
+/// `mkEqProofOfLeOfLeCore u v h₁ h₂`
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLeCore", boxed)]
 pub fn mk_eq_proof_of_le_of_le_core(
     m: &mut OrderM<'_>,
@@ -664,11 +310,11 @@ pub fn mk_eq_proof_of_le_of_le_core(
     h1: Expr,
     h2: Expr,
 ) -> Res<Expr> {
-    let h = mk_le_partial_prefix(m, EQ_OF_LE_OF_LE.get().clone())?;
+    let h = prefix(m, EQ_OF_LE_OF_LE.get(), PARTIAL)?;
     Ok(app_n(h, [u, v, h1, h2]))
 }
 
-/// `mkEqProofOfLeOfLeOffset u v h₁ h₂`.
+/// `mkEqProofOfLeOfLeOffset u v h₁ h₂`
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLeOffset", boxed)]
 pub fn mk_eq_proof_of_le_of_le_offset(
     m: &mut OrderM<'_>,
@@ -677,13 +323,11 @@ pub fn mk_eq_proof_of_le_of_le_offset(
     h1: Expr,
     h2: Expr,
 ) -> Res<Expr> {
-    let h = mk_le_partial_prefix(m, EQ_OF_LE_OF_LE_0.get().clone())?;
-    let s = get_struct(m)?;
-    let h = Expr::app(h, option_expr(s.ring_inst_q()));
+    let h = prefix(m, EQ_OF_LE_OF_LE_0.get(), &[Partial, Ring])?;
     Ok(app_n(h, [u, v, h1, h2]))
 }
 
-/// `mkEqProofOfLeOfLe u v h₁ h₂`.
+/// `mkEqProofOfLeOfLe u v h₁ h₂`
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkEqProofOfLeOfLe", boxed)]
 pub fn mk_eq_proof_of_le_of_le(
     m: &mut OrderM<'_>,

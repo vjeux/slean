@@ -5,10 +5,16 @@
 //! Lean's definitions recurse along the polynomial; the ports walk it in a loop and rebuild the
 //! cells they change, front to back, so a long polynomial needs no deep stack. The results are the
 //! same trees (a tail Lean returns unchanged is shared, as Lean shares it).
+//!
+//! The engine has a polynomial's terms in one block ([`slean_base::linear`], spec 027 FR81): [`block`] and [`lean_poly`] are the ways there
+//! and back.
 
 use crate::arith::num::{int, is_zero, of_nat, sign};
-use lean_obj::{Int, Nat};
-use lean_types::init::data::int::linear::{Expr, ExprView, Poly, PolyApi, PolyView};
+use lean_obj::{Int, Nat, Obj, Value};
+use lean_types::init::data::int::linear::{Expr, ExprView, Poly, PolyView};
+use lean_types::prelude::*;
+use slean_base::linear::{Node, Poly as Block};
+use slean_base::number::{Integer, Natural};
 use std::cmp::Ordering;
 
 /// One monomial `k * x_v` of a polynomial.
@@ -41,6 +47,41 @@ fn split(p: &Poly) -> (Vec<Mono>, Int) {
             PolyView::_Phantom(n, _) => match n {},
         }
     }
+}
+
+/// The terms of `p` in one block, and its number.
+pub fn block(mut p: &Poly) -> Block {
+    let mut terms = Vec::new();
+    while let PolyView::Add { k, v, p: rest } = p.view() {
+        terms.push((Integer::from(k), Natural::from(v)));
+        p = rest;
+    }
+    Block::new(terms, Integer::from(&get_const(p)))
+}
+
+/// `p` as Lean has it.
+pub fn lean_poly(p: &Block) -> Poly {
+    let end = Poly::num(Int::from(p.constant()));
+    let terms = p.terms().iter().rev();
+    terms.fold(end, |p, (k, v)| Poly::add(Int::from(k), Nat::from(v), p))
+}
+
+/// `Expr.norm e` in one block.
+pub fn normalized(e: &Expr) -> Block {
+    let p = Block::of(e, |e| match e.view() {
+        ExprView::Num { v } => Node::Num(Integer::from(v)),
+        ExprView::Var { i } => Node::Var(Natural::from(i)),
+        ExprView::Add { a, b } => Node::Add(a, b),
+        ExprView::Sub { a, b } => Node::Sub(a, b),
+        ExprView::MulL { k, a } | ExprView::MulR { a, k } => Node::Mul(Integer::from(k), a),
+        ExprView::Neg { a } => Node::Neg(a),
+    });
+    p.norm()
+}
+
+/// `(a.sub b).norm` in one block.
+pub fn difference(a: &Expr, b: &Expr) -> Block {
+    normalized(&Expr::sub(a.clone(), b.clone()))
 }
 
 /// `Poly.addConst p k`: `k` added to the constant at the end of `p`.
@@ -108,74 +149,88 @@ fn append(p1: &Poly, p2: Poly) -> Poly {
     prepend(ms, add_const(p2, &c))
 }
 
+/// The first term's cell of `p`, which has one, and what's behind it. As in Lean's compiled code, the cell is `p`'s own where nothing else
+/// holds it, and a copy where something does.
+fn first(p: Poly) -> (Obj, Poly) {
+    let mut cell = p.into_obj();
+    let mut fields = cell.make_mut().expect("a term is a constructor");
+    let rest = Poly::from_obj(fields.take(2));
+    (cell, rest)
+}
+
+/// What's behind the first term of `p`, which has one.
+fn behind(p: Poly) -> Poly {
+    match p.view() {
+        PolyView::Add { p: rest, .. } => rest.clone(),
+        PolyView::Num { .. } => p.clone(),
+        PolyView::_Phantom(n, _) => match n {},
+    }
+}
+
+/// What comes next in the sum of two polynomials.
+enum Next {
+    First,
+    Second,
+    /// Both have the variable: the sum of its two numbers.
+    Both(Int, Nat),
+    /// The number at the end.
+    End(Int),
+}
+
 /// `Poly.combine' fuel p₁ p₂`: the sum of two normalized polynomials, merging by decreasing
 /// variable and dropping monomials that cancel; when the fuel runs out, the rest appended.
-fn combine_prime(fuel: u64, p1: Poly, p2: Poly) -> Poly {
-    let mut out = Vec::new();
-    let (mut p1, mut p2, mut fuel) = (p1, p2, fuel);
-    loop {
+fn combine_prime(mut fuel: u64, mut p1: Poly, mut p2: Poly) -> Poly {
+    let mut cells = Vec::new();
+    let end = loop {
         if fuel == 0 {
-            return prepend(out, append(&p1, p2));
+            break append(&p1, p2);
         }
         fuel -= 1;
-        let (n1, n2) = match (p1.view(), p2.view()) {
-            (PolyView::Num { k: k1 }, PolyView::Num { k: k2 }) => {
-                return prepend(out, Poly::num(k1.add(k2)));
-            }
-            (PolyView::Num { .. }, PolyView::Add { k: a, v: x, p }) => {
-                out.push(Mono {
-                    k: a.clone(),
-                    v: x.clone(),
-                });
-                (p1.clone(), p.clone())
-            }
-            (PolyView::Add { k: a, v: x, p }, PolyView::Num { .. }) => {
-                out.push(Mono {
-                    k: a.clone(),
-                    v: x.clone(),
-                });
-                (p.clone(), p2.clone())
-            }
-            (
-                PolyView::Add {
-                    k: a1,
-                    v: x1,
-                    p: r1,
-                },
-                PolyView::Add {
-                    k: a2,
-                    v: x2,
-                    p: r2,
-                },
-            ) => {
-                if x1 == x2 {
-                    let a = a1.add(a2);
-                    if !is_zero(&a) {
-                        out.push(Mono {
-                            k: a,
-                            v: x1.clone(),
-                        });
-                    }
-                    (r1.clone(), r2.clone())
-                } else if x2 < x1 {
-                    out.push(Mono {
-                        k: a1.clone(),
-                        v: x1.clone(),
-                    });
-                    (r1.clone(), p2.clone())
-                } else {
-                    out.push(Mono {
-                        k: a2.clone(),
-                        v: x2.clone(),
-                    });
-                    (p1.clone(), r2.clone())
+        let next = match (p1.view(), p2.view()) {
+            (PolyView::Num { k: k1 }, PolyView::Num { k: k2 }) => Next::End(k1.add(k2)),
+            (PolyView::Num { .. }, PolyView::Add { .. }) => Next::Second,
+            (PolyView::Add { .. }, PolyView::Num { .. }) => Next::First,
+            (PolyView::Add { k: a1, v: x1, .. }, PolyView::Add { k: a2, v: x2, .. }) => {
+                match x1.cmp(x2) {
+                    Ordering::Equal => Next::Both(a1.add(a2), x1.clone()),
+                    Ordering::Greater => Next::First,
+                    Ordering::Less => Next::Second,
                 }
             }
             (PolyView::_Phantom(n, _), _) | (_, PolyView::_Phantom(n, _)) => match n {},
         };
-        p1 = n1;
-        p2 = n2;
-    }
+        (p1, p2) = match next {
+            Next::First => {
+                let (cell, rest) = first(p1);
+                cells.push(cell);
+                (rest, p2)
+            }
+            Next::Second => {
+                let (cell, rest) = first(p2);
+                cells.push(cell);
+                (p1, rest)
+            }
+            Next::Both(a, _) if is_zero(&a) => (behind(p1), behind(p2)),
+            Next::Both(a, x) => {
+                let p1 = behind(p1);
+                let (cell, rest) = first(p2);
+                cells.push(with(cell, [(0, a.into_obj()), (1, x.into_obj())]));
+                (p1, rest)
+            }
+            Next::End(k) => break Poly::from_obj(with(p2.into_obj(), [(0, k.into_obj())])),
+        };
+    };
+    let front = cells.into_iter().rev();
+    front.fold(end, |p, cell| {
+        Poly::from_obj(with(cell, [(2, p.into_obj())]))
+    })
+}
+
+/// The constructor `cell` with these fields.
+fn with<const N: usize>(mut cell: Obj, fields: [(usize, Obj); N]) -> Obj {
+    let mut made = cell.make_mut().expect("a polynomial is a constructor");
+    fields.into_iter().for_each(|(i, field)| made.set(i, field));
+    cell
 }
 
 /// `hugeFuel`.
@@ -505,6 +560,83 @@ mod tests {
             show(&to_poly_prime(&Expr::add(x(1), x(2)))),
             (vec![(1, 1), (1, 2)], 0)
         );
+    }
+
+    /// spec 027 FR81: what a function gives here on chains is what the engine's gives on their blocks: for all polynomials of up to two terms
+    /// with coefficients from -2 to 2 and three variables, in any order and with one twice, every two of them, and for expressions.
+    #[test]
+    fn chains_and_blocks_agree() {
+        let terms: Vec<(i64, u64)> = (-2..=2).flat_map(|k| (0..3).map(move |v| (k, v))).collect();
+        let mut all = vec![poly(&[], 3), poly(&[], 0), poly(&[], -1)];
+        for t in &terms {
+            all.push(poly(&[*t], 2));
+            all.extend(terms.iter().map(|u| poly(&[*t, *u], -3)));
+        }
+        let eq = |a: &Poly, b: &Block| block(a) == *b && show(a) == show(&lean_poly(b));
+        for p in &all {
+            let b = block(p);
+            assert!(eq(p, &b));
+            assert!(eq(&poly_norm(p.clone()), &b.norm()));
+            assert!(eq(&tail(p), &b.tail()));
+            assert_eq!(Integer::from(&get_const(p)), *b.constant());
+            assert_eq!(Integer::from(&lead_coeff(p)), b.lead_coeff());
+            assert_eq!(
+                [
+                    is_unsat_eq(p),
+                    is_valid_eq(p),
+                    is_unsat_le(p),
+                    is_valid_le(p),
+                    is_unsat_diseq(p)
+                ],
+                [
+                    b.is_unsat_eq(),
+                    b.is_zero(),
+                    b.is_unsat_le(),
+                    b.is_valid_le(),
+                    b.is_zero()
+                ]
+            );
+            for k in -3i64..=3 {
+                let (lean, own) = (int(k), Integer::from(k));
+                assert!(eq(&add_const(p.clone(), &lean), &b.add_const(&own)));
+                assert!(eq(&mul(p.clone(), &lean), &b.mul(&own)));
+                assert!(eq(&div(&lean, p.clone()), &b.div(&own)));
+                assert_eq!(
+                    Integer::from(&gcd_coeffs(p, lean.clone())),
+                    b.gcd_coeffs(&own)
+                );
+                assert_eq!(is_unsat_dvd(lean.clone(), p), b.is_unsat_dvd(&own));
+                for v in 0..4u32 {
+                    let x = Natural::from(v);
+                    assert!(eq(
+                        &insert(lean.clone(), Nat::from(&x), p.clone()),
+                        &b.insert(&own, &x)
+                    ));
+                    assert_eq!(Integer::from(&coeff(p, &Nat::from(&x))), b.coeff(&x));
+                }
+            }
+            for q in &all {
+                assert!(eq(&combine(p.clone(), q.clone()), &b.combine(&block(q))));
+            }
+        }
+        let parts: Vec<Expr> = terms
+            .iter()
+            .map(|&(k, v)| Expr::mul_l(int(k), Expr::var(nat(v))))
+            .chain((-2..=2).map(|k| Expr::num(int(k))))
+            .collect();
+        for (a, b) in parts.iter().flat_map(|a| parts.iter().map(move |b| (a, b))) {
+            let (sum, less) = (
+                Expr::add(a.clone(), b.clone()),
+                Expr::sub(a.clone(), b.clone()),
+            );
+            for e in [sum, Expr::neg(less.clone()), Expr::mul_r(less, int(-3))] {
+                assert!(eq(&expr_norm(&e), &normalized(&e)));
+            }
+            assert!(eq(
+                &expr_norm(&Expr::sub(a.clone(), b.clone())),
+                &difference(a, b)
+            ));
+        }
     }
 
     /// spec 002 FR29: a long polynomial is built and normalized in a loop, not by deep

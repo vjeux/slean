@@ -38,6 +38,24 @@ pub fn config<'a>(g: &GoalM<'a>) -> &'a lean_types::init::grind::config::Config 
     grind_ctx(g).config()
 }
 
+/// What a step of a solver's takes in Lean, `n` heartbeats (spec 001 FR5).
+pub(crate) fn charge(n: usize) {
+    slean_leanobj::abi::add_heartbeats(slean_meta_arena::beats::charged(n as u64));
+}
+
+/// What a step takes in Lean, as heartbeats, charged as it is.
+pub(crate) fn called(n: usize) {
+    slean_leanobj::abi::add_heartbeats(n as u64);
+}
+
+/// What a function gives that a program calls by name. Its steps have counted the object around the result, which Lean's function makes, and
+/// here it's made after them.
+pub(crate) fn once<T>(r: Res<T>) -> Res<T> {
+    let n = slean_leanobj::abi::heartbeats();
+    slean_leanobj::abi::set_heartbeats(n.saturating_sub(1));
+    r
+}
+
 /// `throwError msg`: an error at the current reference with the full message context.
 pub fn throw_error<T>(g: &mut GoalM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
     use crate::core::rt::core_m::CoreOps;

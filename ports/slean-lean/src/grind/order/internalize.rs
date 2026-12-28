@@ -8,16 +8,15 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use super::assert::{
-    add_edge, propagate_eq_false, propagate_eq_true, propagate_self_eq_false,
-    propagate_self_eq_true,
-};
+use super::assert::{add_edge, propagate, propagate_self};
 use super::order_m::{
-    cnstr_get_weight, get_dist_q, get_prime, get_struct, get_struct_id, has_lt, modify_struct_with,
-    modify_with, node_map, nodes, proofs, run, sources, targets, weight_add, weight_is_neg,
-    weight_le,
+    get_prime, get_struct, get_struct_id, has_lt, modify_struct_with, modify_with, node_map, nodes,
+    run,
 };
+use super::proof::{ORD_RING, prefix};
+use super::store::{self, change, read};
 use crate::data::panic::option_expr;
+use crate::grind::ac::proof::app_n;
 use crate::grind::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::m;
@@ -26,7 +25,7 @@ use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::assoc_list::AssocList;
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
@@ -37,14 +36,17 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as 
 use lean_types::lean::meta::tactic::grind::order::internalize::{
     OffsetTermResult, OffsetTermResultApi,
 };
-use lean_types::lean::meta::tactic::grind::order::types::WeightApi;
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, CnstrApi, CnstrKind, StateApi, Struct, StructApi, TermMapEntry, TermMapEntryApi, Weight,
+    Cnstr, CnstrApi, CnstrKind, StateApi, Struct, StructApi, TermMapEntry, TermMapEntryApi,
 };
 use lean_types::monad::{GoalM, NonCommRingM, OrderM, RingM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::number::Integer;
+use slean_meta_arena::grind::order::{self, Weight};
+use slean_meta_arena::grind::shared::shared;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
+use std::cmp::Ordering;
 
 names! {
     EQ = "Eq";
@@ -66,10 +68,6 @@ names! {
     NAT = "Nat";
     CLS_TERM = "grind.order.internalize.term";
     CLS_INTERNALIZE = "grind.order.internalize";
-}
-
-fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
-    args.into_iter().fold(f, Expr::app)
 }
 
 fn konst(n: &Name, us: Vec<lean_types::lean::level::Level>) -> Expr {
@@ -268,20 +266,18 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
             crate::core::rt::message::of_text(&id2.to_string())
         ))
     })?;
-    let (e3, id3) = (e.clone(), node_id.clone());
-    modify_struct_with(m, move |s: Struct| {
-        let ns = nodes(&s).clone().push(e3.clone());
-        let nm = node_map(&s).clone().insert(ExprPtr::mk(e3), id3);
-        // `sources := s.sources.push {}` etc.
-        let src = sources(&s).clone().push(AssocList::nil());
-        let tgt = targets(&s).clone().push(AssocList::nil());
-        let prf = proofs(&s).clone().push(AssocList::nil());
-        s.with_nodes(ns.into_obj())
-            .with_node_map(nm.into_obj())
-            .with_sources(src.into_obj())
-            .with_targets(tgt.into_obj())
-            .with_proofs(prf.into_obj())
+    modify_struct_with(m, |s: Struct| {
+        let key = ExprPtr::mk(e.clone());
+        s.update_nodes(|a| PersistentArray::from_obj(a).push(e.clone()).into_obj())
+            .update_node_map(|map| {
+                let map = PersistentHashMap::<ExprPtr, Nat>::from_obj(map);
+                map.insert(key, node_id.clone()).into_obj()
+            })
     });
+    change(m, |_, p| {
+        p.add_node();
+        Ok(())
+    })?;
     set_struct_id(m, e.clone())?;
     if crate::grind::goal_types::already_internalized(m.inner_mut(), &e)? {
         crate::grind::solver_ext::entry_mark_term(
@@ -343,51 +339,34 @@ pub fn internalize_cnstr(
     }
     let u = mk_node(m, c.u().clone())?;
     let v = mk_node(m, c.v().clone())?;
-    let c: Cnstr<Nat> = Cnstr::mk(
-        c.kind(),
-        u.clone(),
-        v.clone(),
-        c.k().clone(),
-        c.e().clone(),
-        c.h_q().clone(),
-    );
-    let k2 = cnstr_get_weight(&c);
+    let [u, v] = [store::node(m, &u)?, store::node(m, &v)?];
+    let strict = matches!(c.kind(), CnstrKind::Lt);
+    let c = shared(order::Cnstr {
+        u,
+        v,
+        weight: Weight::new(Integer::from(c.k()), strict),
+        e: c.e().clone(),
+        h: c.h_q().get().cloned(),
+    });
+    let k2 = &c.weight;
     if u == v {
-        return if weight_is_neg(&k2) {
-            propagate_self_eq_false(m, c, e)
-        } else {
-            propagate_self_eq_true(m, c, e)
-        };
+        return propagate_self(m, !k2.is_neg(), &c, &e);
     }
-    if let Some(k) = get_dist_q(m, &u, &v)?.get().cloned()
-        && weight_le(&k, &k2)
+    if let Some(k) = read(m, |p| p.dist(u, v))?
+        && k.compare(k2) != Ordering::Greater
     {
-        return propagate_eq_true(m, c, e, &u, &v, &k, &k2);
+        return propagate(m, true, &c, &e, [u, v], [&k, k2]);
     }
-    if let Some(k) = get_dist_q(m, &v, &u)?.get().cloned()
-        && weight_is_neg(&weight_add(&k, &k2))
+    if let Some(k) = read(m, |p| p.dist(v, u))?
+        && k.plus(k2).is_neg()
     {
-        return propagate_eq_false(m, c, e, &v, &u, &k, &k2);
+        return propagate(m, false, &c, &e, [v, u], [&k, k2]);
     }
     set_struct_id(m, e.clone())?;
-    modify_struct_with(m, move |s: Struct| {
-        let cs = super::order_m::cnstrs(&s)
-            .clone()
-            .insert(ExprPtr::mk(e.clone()), c.clone());
-        let of = PersistentHashMap::<Prod<Nat, Nat>, List<Prod<Cnstr<Nat>, Expr>>>::cast_ref(
-            s.cnstrs_of(),
-        )
-        .clone();
-        let key = Prod::new(u, v);
-        let entry = Prod::new(c, e);
-        let l = match of.find(&key) {
-            Some(cs) => List::cons(entry, cs.clone()),
-            None => List::from_vec(vec![entry]),
-        };
-        let of = of.insert(key, l);
-        s.with_cnstrs(cs.into_obj()).with_cnstrs_of(of.into_obj())
-    });
-    Ok(())
+    change(m, |_, p| {
+        p.add_cnstr(c, e);
+        Ok(())
+    })
 }
 
 /// `toOffsetTerm? e`: `e = a + k` through the order's ring (partial orders only).
@@ -420,19 +399,14 @@ pub fn internalize_term(m: &mut OrderM<'_>, e: Expr) -> Res<()> {
     }
     let x = mk_node(m, e.clone())?;
     let y = mk_node(m, r.a().clone())?;
+    let [x, y] = [store::node(m, &x)?, store::node(m, &y)?];
     let k = crate::sym::arith::to_expr::int_to_expr(r.k());
-    let p1 = crate::grind::order::proof::mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_1_K.get().clone())?;
-    let h1 = app_n(p1, [e.clone(), r.a().clone(), k.clone(), r.h().clone()]);
-    add_edge(
-        m,
-        x.clone(),
-        y.clone(),
-        Weight::mk(r.k().clone(), false),
-        h1,
-    )?;
-    let p2 = crate::grind::order::proof::mk_ord_ring_prefix(m, LE_OF_OFFSET_EQ_2_K.get().clone())?;
-    let h2 = app_n(p2, [e, r.a().clone(), k, r.h().clone()]);
-    add_edge(m, y, x, Weight::mk(r.k().neg(), false), h2)
+    let args = || [e.clone(), r.a().clone(), k.clone(), r.h().clone()];
+    let weight = Integer::from(r.k());
+    let h1 = app_n(prefix(m, LE_OF_OFFSET_EQ_1_K.get(), ORD_RING)?, args());
+    add_edge(m, x, y, &Weight::new(weight.clone(), false), h1)?;
+    let h2 = app_n(prefix(m, LE_OF_OFFSET_EQ_2_K.get(), ORD_RING)?, args());
+    add_edge(m, y, x, &Weight::new(-weight, false), h2)
 }
 
 /// `adaptNat.adaptCnstr lhs rhs isLT`.
@@ -505,9 +479,8 @@ pub fn adapt(g: &mut GoalM<'_>, alpha: Expr, e: Expr) -> Res<Prod<Expr, Expr>> {
 
 /// `alreadyInternalizedHere e`.
 pub fn already_internalized_here(m: &mut OrderM<'_>, e: &Expr) -> Res<bool> {
-    let s = get_struct(m)?;
-    let k = ExprPtr::mk(e.clone());
-    Ok(super::order_m::cnstrs(&s).contains(&k) || node_map(&s).contains(&k))
+    let has = read(m, |p| p.cnstr(e).is_some())?;
+    Ok(has || node_map(&get_struct(m)?).contains(&ExprPtr::mk(e.clone())))
 }
 
 /// `internalize e parent?`: the order solver's internalization hook.
