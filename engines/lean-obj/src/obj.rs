@@ -313,6 +313,24 @@ impl Obj {
         }
     }
 
+    /// spec 010 FR26: [`Obj::mark_persistent`] of a value while others still make what will hold it. Its cells, tasks, promises, thunks, references and external
+    /// objects, stay as they are, and are given back, each once: so this waits for no task, and looks at nothing that may change until all is made. Whoever has all
+    /// of it then marks them, too.
+    #[must_use = "what's in these cells isn't marked yet"]
+    pub fn mark_persistent_but_cells(&self) -> Vec<crate::Shared<Obj>> {
+        let mut cells = Vec::new();
+        if !self.is_scalar() {
+            // SAFETY: a live object that `self` holds; as `mark_persistent`.
+            unsafe { slean_rt::object::mark_persistent_but_cells(self.ptr, |c| cells.push(c)) };
+        }
+        // order: whoever marks them marks all
+        cells.sort_unstable();
+        cells.dedup();
+        // SAFETY: live objects: what holds them is never freed. The reference is this one's own.
+        let cell = |c| crate::Shared::new(unsafe { crate::ffi::kept::<Obj>(&c) });
+        cells.into_iter().map(cell).collect()
+    }
+
     /// spec 044 FR54: whether it was made where nothing but objects that are never freed is made (`alloc::persistent`: what a pack's
     /// reader builds). Asked by its address alone: nothing of it is read. A scalar wasn't.
     #[inline]

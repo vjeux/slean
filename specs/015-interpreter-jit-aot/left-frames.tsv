@@ -23,6 +23,7 @@ slean-os	lend	Lends	drop	refused	the thread lends its frames to others (`slean_o
 slean-base	fsgate	Closed	drop	apart	around a whole run, or a wait
 slean-base	json	Tree	drop	memory	what is in the value, one after another
 slean-base	regions	Kept	drop	memory	a cache, or what one keeps
+slean-base	regions	Own	drop	thread	given back when the thread ends
 slean-base	replace	Part	drop	apart	around slean's own work with files
 slean-base	scoped	IfLeft	drop	undone	it says itself what is to be done (`if_left`)
 slean-base	scoped	Pushed	drop	noted	its thread-local is, by the crate that has it: `raise`, `push` and `set` are for noted ones

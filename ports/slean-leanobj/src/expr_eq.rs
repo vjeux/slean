@@ -331,6 +331,12 @@ fn memo_insert(mode: usize, a: &Expr, b: &Expr, cost: u64) {
     if let Ok(false) = MEMO_AT_THREAD_END.try_with(|c| c.replace(true)) {
         slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());
     }
+    // (what goes for it may lie in a region that another thread frees: that waits, spec 003 FR17)
+    slean_base::regions::reading(|| memo_put(mode, a, b, cost));
+}
+
+/// [`memo_insert`]'s entry, put in.
+fn memo_put(mode: usize, a: &Expr, b: &Expr, cost: u64) {
     let released = EQ_MEMOS
         .try_with(|m| {
             let Ok(mut k) = m[mode].try_borrow_mut() else {
@@ -347,7 +353,7 @@ fn memo_insert(mode: usize, a: &Expr, b: &Expr, cost: u64) {
         })
         .ok()
         .flatten();
-    // Released outside the borrow: dropping an expression may run other code.
+    // (outside the borrow)
     drop(released);
 }
 

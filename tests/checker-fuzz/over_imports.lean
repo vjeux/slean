@@ -346,7 +346,8 @@ def write (dir : System.FilePath) (k : Nat) (s : Shape) : IO Unit := do
   env := env.setMainModule m0
   for d in s.decls do env ← add env d
   let data ← mkModuleData env
-  saveModuleData (file m0) m0 { data with constants := data.constants.map s.change }
+  -- (as a chain of one: since Lean 4.37 that's what puts the tree of the names into the file)
+  saveModuleDataParts m0 #[(file m0, { data with constants := data.constants.map s.change })]
   let over ← importModules #[{ module := `Init.Prelude }, { module := m0 }] {} (trustLevel := 1024)
   let over ← add (over.setMainModule m1) (defn `b bool (slowly 3000 s.asks) (.regular 2))
   let type := mkApp3 (mkConst ``Eq [1]) bool (mkConst `b) yes

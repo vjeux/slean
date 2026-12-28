@@ -2559,10 +2559,7 @@ fn assemble_import(
     }
     let t_server = t0.elapsed();
     if load_exts {
-        env = finalize_loop(md_arr, opts.clone(), 0, env, began, from, tables)?;
-        if leak_env {
-            env = lean_types::externs::init::system::io::mark_persistent(env);
-        }
+        env = finalize_loop(md_arr, opts.clone(), 0, env, leak_env, began, from, tables)?;
     }
     let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
     slean_base::logln!(
@@ -2878,26 +2875,25 @@ pub fn finalize_persistent_extensions_loop(
 ) -> Result<LeanEnvironment, IoError> {
     let i = i.to_u64().map_or(usize::MAX, |i| i as usize);
     let (began, mut tables) = (persistent_env_extensions(), Tables::default());
-    finalize_loop(mods, opts, i, env, &began, None, &mut tables)
+    finalize_loop(mods, opts, i, env, false, &began, None, &mut tables)
 }
 
 /// [`finalize_persistent_extensions_loop`], the extensions of an extended import (spec 011 FR31)
 /// continuing from the base's states where their import is a fold (`continued_state`). `began` is the list of
 /// extensions as it was before the import ran any module's initializers; the base's modules' may have run. `tables` gets what
-/// the extensions begin with.
+/// the extensions begin with. `for_good`: the environment is never freed, and marked so in the end.
+#[allow(clippy::too_many_arguments)]
 fn finalize_loop(
     mods: LArray<ModuleData>,
     opts: lean_types::lean::data::options::Options,
-    i: usize,
-    env: LeanEnvironment,
+    mut i: usize,
+    mut env: LeanEnvironment,
+    for_good: bool,
     began: &LArray<Ext>,
-    from: Option<&ExtendBase>,
+    mut from: Option<&ExtendBase>,
     tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
-    let mut from = from;
     use lean_types::lean::environment::ContextApi;
-    let mut env = env;
-    let mut i = i;
     let init_attr = Name::str(
         Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("regularInitAttr"),
@@ -2906,7 +2902,7 @@ fn finalize_loop(
     // computed on workers from the start, each taken at its extension's index below.
     let at_first = persistent_env_extensions();
     let mut prefetch = if i == 0 {
-        crate::env::parallel_import::start(&at_first, |j| {
+        crate::env::parallel_import::start(&at_first, for_good, |j| {
             let d = at_first.get(j).expect("in range");
             let s = fpe_get_state(
                 EnvExtension::<Obj>::cast_ref(d.to_env_extension().as_obj()),
@@ -2928,6 +2924,10 @@ fn finalize_loop(
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
             crate::compiler_ir::compiler::init_attr::run_left_initializers(&env, &opts)?;
+            if for_good {
+                env = lean_types::externs::init::system::io::mark_persistent(env);
+                (prefetch.iter().flat_map(|p| &p.cells)).for_each(|c| c.get().mark_persistent());
+            }
             return Ok(env);
         }
         let descr = descrs.get(i).expect("checked in range").clone();
