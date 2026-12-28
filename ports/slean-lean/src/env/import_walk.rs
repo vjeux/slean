@@ -78,6 +78,11 @@ fn number(name: &names::Name) -> u32 {
     n
 }
 
+/// The process's own object of the name `name`, which is never freed.
+pub(crate) fn object_of(name: &Name) -> Persistent<Name> {
+    named(number(&lean_types::names::kept(name))).object
+}
+
 fn named(n: u32) -> &'static Named {
     let its = NAMED.get(n).and_then(OnceLock::get);
     its.expect("a number is a name's")

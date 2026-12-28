@@ -3093,6 +3093,26 @@ impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
 /// Called by Lean's compiled code with a valid borrowed string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
+    // SAFETY: the function's contract.
+    unsafe { run_mod_init(sym, &|_| 1) }
+}
+
+/// [`lean_run_mod_init_core`] for an import of slean's: 0 if there's none, 2 if it's slean's own (of a module of Lean's library,
+/// which a program initializes once), 1 if another one's.
+///
+/// # Safety
+/// Called with a valid borrowed string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_run_mod_init(sym: Obj) -> Obj {
+    // SAFETY: the function's contract.
+    unsafe { run_mod_init(sym, &|p| 1 + usize::from(abi::is_own(p))) }
+}
+
+/// Runs the native initializer `sym` if this process has it: 0 if not, else what `which` says of its address.
+///
+/// # Safety
+/// `sym` is a valid borrowed string.
+unsafe fn run_mod_init(sym: Obj, which: &dyn Fn(*const std::ffi::c_void) -> usize) -> Obj {
     // SAFETY: a valid borrowed string (Lean's C++ entry point's signature); the symbol is a
     // module initializer `lean_object *(uint8_t)` returning an owned IO result.
     unsafe {
@@ -3110,7 +3130,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
         let r = f(0);
         if abi::lean_io_result_is_ok(r) {
             abi::lean_dec(r);
-            abi::lean_io_result_mk_ok(abi::lean_box(1))
+            abi::lean_io_result_mk_ok(abi::lean_box(which(p)))
         } else {
             r
         }
@@ -3120,12 +3140,13 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 12] {
+pub fn entry_points() -> [*const (); 13] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
         lean_run_init as *const (),
         lean_run_mod_init_core as *const (),
+        slean_run_mod_init as *const (),
         slean_library_load as *const (),
         slean_library_init as *const (),
         slean_run_init_of as *const (),

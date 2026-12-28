@@ -474,7 +474,7 @@ pub fn register_symbol(name: &str, addr: usize) {
         .write()
         .unwrap()
         .insert(name.to_string(), addr);
-    if name.starts_with("initialize_") {
+    if of_initializer(name).is_some() {
         note_initializers_changed();
     }
 }
@@ -643,6 +643,8 @@ pub fn reveal_package(p: &str) {
     let symbols = package_symbols(p);
     if !revealed.contains(&symbols) {
         revealed.push(symbols);
+        // (a module of the package that was found without an initializer has one from here on)
+        note_initializers_changed();
     }
 }
 
@@ -728,6 +730,7 @@ pub fn load_library(path: &Path) -> Result<(), String> {
     slean_base::natives::note_library(&path.to_string_lossy());
     let loaded = objects::load(&c, true);
     loaded.map_err(|e| format!("cannot load {}: {e}", path.display()))?;
+    note_initializers_changed();
     Ok(())
 }
 
@@ -889,6 +892,13 @@ fn stock_names() -> &'static [&'static str] {
     })
 }
 
+/// What follows `initialize_` in the name of a module's initializer, for whichever phase.
+fn of_initializer(name: &str) -> Option<&str> {
+    let mut phases = ["runtime_", "meta_"].iter();
+    let phase = phases.find_map(|p| name.strip_prefix(p));
+    phase.unwrap_or(name).strip_prefix("initialize_")
+}
+
 /// Whether stock Lean's process has a definition of `name`, one slean's own program has. `l_…` is a
 /// function of Lean's library, whose names slean's are (`xtask abi-verify`) but for `l_Slean…`
 /// and `l_slean_…`, its own;
@@ -897,10 +907,7 @@ pub fn stock_defines(name: &str) -> bool {
     if let Some(n) = name.strip_prefix("l_") {
         return !n.starts_with("Slean") && !n.starts_with("slean_");
     }
-    let phase = ["runtime_", "meta_"]
-        .iter()
-        .find_map(|p| name.strip_prefix(p));
-    if let Some(m) = phase.unwrap_or(name).strip_prefix("initialize_") {
+    if let Some(m) = of_initializer(name) {
         // (`Lean_Meta` is in the package `Lean`; `Lean__Meta` is one component, `Lean_Meta`)
         return crate::name::LEANS.iter().any(|root| {
             m.strip_prefix(root.text())
@@ -919,7 +926,7 @@ pub fn may_be_leans(name: &str) -> bool {
 
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
-pub(crate) fn is_own(p: *const c_void) -> bool {
+pub fn is_own(p: *const c_void) -> bool {
     static OWN: OnceLock<Vec<std::ops::Range<usize>>> = OnceLock::new();
     let own = OWN.get_or_init(|| {
         let here = is_own as *const () as usize;

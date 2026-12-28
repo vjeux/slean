@@ -794,7 +794,6 @@ impl Library {
             (hooks.own_process)("a module of Lake's", "loads a library that imports Lake")?;
         }
         abi::reveal_package_of(m);
-        abi::note_initializers_changed();
         let f = abi::lookup_initializer(&initializer);
         if f.is_null() {
             return Err(format!("the module `{m}` of Lean's library isn't initialized").into());
