@@ -27,12 +27,24 @@ const SHOWN: usize = 10;
 struct Question {
     group: String,
     args: Vec<String>,
-    /// One of the modules, or an import of theirs, has an unsafe or partial constant.
-    is_unsafe: bool,
+    has: Has,
+}
+
+/// What the modules of a question, or an import of theirs, have, of which slean's checker may refuse something that stock Lean's accepts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Has {
+    Nothing,
+    /// An unsafe or partial constant.
+    Unsafe,
+    /// Something that slean's checker alone looks at (DIFFERENCES.md): a field of an inductive type that stock Lean's works out for itself and
+    /// doesn't compare, a constant of `Quot`'s, one name twice.
+    More,
+    /// A `String` of their own.
+    String,
 }
 
 impl Question {
-    /// `line` of what's asked of `group`: the arguments, and behind a tab whether they're `unsafe`.
+    /// `line` of what's asked of `group`: the arguments, and behind a tab what they have ([`Has`]).
     fn of(group: &str, line: &str) -> Result<Question, String> {
         let (args, mark) = line
             .split_once('\t')
@@ -40,7 +52,13 @@ impl Question {
         Ok(Question {
             group: group.into(),
             args: args.split_whitespace().map(str::to_string).collect(),
-            is_unsafe: mark == "unsafe",
+            has: match mark {
+                "" => Has::Nothing,
+                "unsafe" => Has::Unsafe,
+                "more" => Has::More,
+                "string" => Has::String,
+                _ => return Err(format!("{group}: nobody knows `{mark}`")),
+            },
         })
     }
 
@@ -87,8 +105,10 @@ enum Answer {
     Yes,
     /// Its words.
     No(String),
-    /// It crashed, or didn't end in time: why.
+    /// It crashed: how.
     None(String),
+    /// It didn't end in time.
+    Late(String),
 }
 
 impl Answer {
@@ -100,6 +120,25 @@ impl Answer {
             Some(code) if code < 128 && code != 101 => Answer::No(said),
             Some(code) => Answer::None(format!("exit {code}: {said}")),
             None => Answer::None(format!("a signal: {said}")),
+        }
+    }
+}
+
+impl Has {
+    /// Why slean's checker refuses with the words `why` what stock Lean's accepts, if that's known.
+    fn known(self, why: &str) -> Option<&'static str> {
+        const TEXT: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]`";
+        match self {
+            // (it's right to refuse them: no such module can be compiled)
+            Has::Unsafe if why.contains("reference cycle") => {
+                Some("unsafe constants in a circle, which stock Lean's passes over")
+            }
+            Has::More => Some("what stock Lean's doesn't compare with what its kernel makes"),
+            // (stock Lean's goes by the names, and one that isn't there needn't matter: a `String.ofList` that forgets the characters)
+            Has::String if why.contains(TEXT) => {
+                Some("a text whose `String.ofList` or `Char.ofNat` isn't there")
+            }
+            _ => None,
         }
     }
 }
@@ -117,15 +156,20 @@ enum Verdict {
 
 fn verdict(q: &Question, stock: &Answer, slean: &Answer) -> Verdict {
     match (stock, slean) {
-        (_, Answer::None(why)) => Verdict::Wrong(format!("slean's has no answer ({why})")),
-        (Answer::None(why), _) => Verdict::LeftOut(format!("stock Lean's has no answer ({why})")),
+        // (a definition that unfolds to itself, which neither can give up)
+        (Answer::Late(why), Answer::Late(_)) => Verdict::LeftOut(format!("neither ends ({why})")),
+        (_, Answer::None(why) | Answer::Late(why)) => {
+            Verdict::Wrong(format!("slean's has no answer ({why})"))
+        }
+        (Answer::None(why) | Answer::Late(why), _) => {
+            Verdict::LeftOut(format!("stock Lean's has no answer ({why})"))
+        }
         (Answer::Yes, Answer::Yes) | (Answer::No(_), Answer::No(_)) => Verdict::Right,
         (Answer::No(why), Answer::Yes) => {
             Verdict::Wrong(format!("slean's accepts what stock Lean's refuses ({why})"))
         }
-        // (it's right to refuse them: no such module can be compiled)
-        (Answer::Yes, Answer::No(why)) if q.is_unsafe && why.contains("reference cycle") => {
-            Verdict::Known("unsafe constants in a circle, which stock Lean's passes over")
+        (Answer::Yes, Answer::No(why)) if let Some(known) = q.has.known(why) => {
+            Verdict::Known(known)
         }
         (Answer::Yes, Answer::No(why)) => {
             Verdict::Wrong(format!("slean's refuses what stock Lean's accepts ({why})"))
@@ -249,7 +293,7 @@ pub fn run(
                 let said = [o.stdout, o.stderr].concat();
                 Answer::of(o.status.code(), &String::from_utf8_lossy(&said))
             }
-            Err(e) => Answer::None(e),
+            Err(e) => Answer::Late(e),
         }
     };
     let found: Vec<(Answer, Verdict)> = pool.install(|| {
@@ -334,10 +378,12 @@ mod tests {
     fn a_question_is_read_with_its_mark() {
         let q = Question::of("G7", "--fresh G7M1\tunsafe").unwrap();
         assert_eq!(q.args, ["--fresh", "G7M1"]);
-        assert!(q.is_unsafe);
-        let q = Question::of("G7", "G7M1 G7M0\t").unwrap();
-        assert!(!q.is_unsafe);
-        assert!(Question::of("G7", "G7M1 G7M0").is_err());
+        assert_eq!(q.has, Has::Unsafe);
+        let has = |line| Question::of("G7", line).map(|q| q.has);
+        assert_eq!(has("G7M1 G7M0\t"), Ok(Has::Nothing));
+        assert_eq!(has("G7M1\tmore"), Ok(Has::More));
+        assert_eq!(has("G7M1\tstring"), Ok(Has::String));
+        assert!(has("G7M1 G7M0").is_err() && has("G7M1\tless").is_err());
     }
 
     /// spec 040 FR134: a yes that stock Lean doesn't give is wrong whatever the modules have, and so is an end without an answer; a no where stock
@@ -346,20 +392,38 @@ mod tests {
     fn a_yes_that_only_slean_gives_is_wrong() {
         let no = |why: &str| Answer::No(why.into());
         let circle = no("corrupt olean: reference cycle through r");
+        let text = no("a string literal stands for `String.ofList [Char.ofNat c, …]` only when");
         let none = Answer::of(Some(134), "");
+        let late = Answer::Late("over 120 s".into());
         let is_wrong = |v: Verdict| matches!(v, Verdict::Wrong(_));
-        for line in ["G7M1\t", "--fresh G7M1\tunsafe"] {
+        for line in [
+            "G7M1\t",
+            "--fresh G7M1\tunsafe",
+            "G7M1\tmore",
+            "G7M1\tstring",
+        ] {
             let q = Question::of("G7", line).unwrap();
             let asked = |stock: &Answer, slean: &Answer| verdict(&q, stock, slean);
             assert!(is_wrong(asked(&circle, &Answer::Yes)));
             assert!(is_wrong(asked(&Answer::Yes, &none)));
             assert!(is_wrong(asked(&circle, &none)));
             assert!(matches!(asked(&none, &Answer::Yes), Verdict::LeftOut(_)));
+            // (where neither ends nobody says something wrong, and a crash is wrong beside whatever)
+            assert!(matches!(asked(&late, &late), Verdict::LeftOut(_)));
+            assert!(matches!(asked(&late, &Answer::Yes), Verdict::LeftOut(_)));
+            assert!(is_wrong(asked(&Answer::Yes, &late)) && is_wrong(asked(&circle, &late)));
+            assert!(is_wrong(asked(&late, &none)));
             assert_eq!(asked(&no("a"), &no("b")), Verdict::Right);
             assert_eq!(asked(&Answer::Yes, &Answer::Yes), Verdict::Right);
-            assert!(is_wrong(asked(&Answer::Yes, &no("p"))));
-            let known = matches!(asked(&Answer::Yes, &circle), Verdict::Known(_));
-            assert_eq!(known, q.is_unsafe);
+            let known = |why| matches!(asked(&Answer::Yes, why), Verdict::Known(_));
+            let of = [&no("p"), &circle, &text].map(known);
+            let want = match q.has {
+                Has::Nothing => [false; 3],
+                Has::Unsafe => [false, true, false],
+                Has::More => [true; 3],
+                Has::String => [false, false, true],
+            };
+            assert_eq!(of, want);
         }
     }
 
