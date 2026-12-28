@@ -32,6 +32,24 @@ pub struct Opened {
     held: Arc<Held>,
 }
 
+/// Which version of which file one is, without the file open: whether a path still leads to it is asked by [`Known::is_at`].
+#[derive(Clone)]
+pub struct Known(Arc<Held>);
+
+impl Known {
+    /// Whether [`open`] would open this version at `path` now, by one look at what is there: where the file's identity tells of every change
+    /// ([`Told::All`]), [`open`] goes by that alone, too. A no says nothing: [`open`] has to be asked. (An `open` for each module of each import
+    /// took 3 us on a quiet machine and 55 with 80 threads doing the same, a `stat` one, Dec 28.)
+    pub fn is_at(&self, path: &Path) -> bool {
+        // (who records what a build reads hears of a file that's opened)
+        if self.0.told != Told::All || slean_base::observe::on() {
+            return false;
+        }
+        let now = slean_base::observe::metadata(path);
+        now.is_ok_and(|md| FileId::of(&md) == self.0.id && Place::of(&md) == Some(self.0.place))
+    }
+}
+
 /// What a process knows of the version of a file that it opened last.
 struct Held {
     id: FileId,
@@ -229,6 +247,11 @@ impl Opened {
     /// Which version it is.
     pub fn number(&self) -> Version {
         self.held.number
+    }
+
+    /// The same, for whoever keeps what was made of it and not the file.
+    pub fn known(&self) -> Known {
+        Known(self.held.clone())
     }
 
     /// All of it mapped read-only: the one mapping of this version that the process has. An error for an empty file.
@@ -501,6 +524,64 @@ mod tests {
         std::fs::write(&path, "").unwrap();
         assert!(open(&path).unwrap().mapped().is_err(), "nothing to map");
         std::fs::remove_file(&path).unwrap();
+    }
+
+    /// spec 011 FR32, spec 044 FR22: one look says that a path leads to the version that was opened there, where the kernel said that the
+    /// file's identity tells of every change: not once it was written in place, of the same length and with its old time, nor replaced, nor
+    /// gone; and never of a file that somebody has open to write.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_look_says_whether_a_path_leads_to_the_version_that_was_opened() {
+        let (path, link) = (file("look"), file("look-link"));
+        std::fs::write(&path, "one").unwrap();
+        let writes = std::fs::File::options().write(true).open(&path).unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        let opened = open(&path).unwrap();
+        assert!(!opened.known().is_at(&path), "somebody may be writing it");
+        drop(writes);
+        until_closed(&path);
+        let one = open(&path).unwrap();
+        if one.told() != Told::All {
+            // (a file system that nobody can say it of: it's opened each time)
+            assert!(!one.known().is_at(&path));
+            std::fs::remove_file(&path).unwrap();
+            return;
+        }
+        let known = one.known();
+        drop(one);
+        std::fs::hard_link(&path, &link).unwrap();
+        // (a link more changes the file: it's opened again, and is another version)
+        assert!(!known.is_at(&path));
+        std::thread::sleep(Duration::from_millis(20));
+        let known = open(&path).unwrap().known();
+        assert!(known.is_at(&path) && known.is_at(&link), "by each name");
+        std::fs::remove_file(&link).unwrap();
+        assert!(!known.is_at(&link));
+        std::thread::sleep(Duration::from_millis(20));
+        let known = open(&path).unwrap().known();
+        assert!(known.is_at(&path));
+        let written = slean_base::file::written(&std::fs::metadata(&path).unwrap()).unwrap();
+        let f = std::fs::File::options().write(true).open(&path).unwrap();
+        write_at_start(&f, b"two");
+        f.set_modified(written).unwrap();
+        drop(f);
+        assert!(!known.is_at(&path), "other bytes, the old length and time");
+        until_closed(&path);
+        std::thread::sleep(Duration::from_millis(20));
+        let known = open(&path).unwrap().known();
+        assert!(known.is_at(&path));
+        let next = file("look-next");
+        std::fs::write(&next, "two").unwrap();
+        std::fs::rename(&next, &path).unwrap();
+        assert!(!known.is_at(&path), "another file with the same bytes");
+        std::fs::remove_file(&path).unwrap();
+        assert!(!known.is_at(&path));
+    }
+
+    /// `bytes` stored where `file` begins.
+    #[cfg(target_os = "linux")]
+    fn write_at_start(file: &std::fs::File, bytes: &[u8]) {
+        std::os::unix::fs::FileExt::write_all_at(file, bytes, 0).unwrap();
     }
 
     /// spec 017 FR52: what an open file holds is read by its place, whatever was read of it before, by whoever opened it

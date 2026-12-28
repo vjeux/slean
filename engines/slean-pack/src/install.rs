@@ -123,8 +123,11 @@ impl Raw {
             let map = map.map_err(|e| Error::Io(path.to_path_buf(), e))?;
             let bad = |e| Error::Pack(path.to_path_buf(), e);
             let pack = Pack::of_file(map, self.at).map_err(bad)?;
-            match self.sealed || is_whole(&self.raw, &pack) {
+            match self.sealed {
                 true => Ok(pack.from_file(&self.raw)),
+                false if is_whole(&self.raw, &pack) => {
+                    Ok(pack.from_file(&self.raw).in_itself(&self.raw))
+                }
                 false => Err(bad(raw::Error::Altered))?,
             }
         })

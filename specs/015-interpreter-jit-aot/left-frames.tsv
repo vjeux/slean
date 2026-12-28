@@ -158,7 +158,7 @@ slean-lean	elab::proof_cache::without_hits	Restore	drop	noted	the thread-local i
 slean-lean	elab::scoped	ScopeGuard	drop	noted	the thread-local it puts back is
 slean-lean	env::claims	Recording	drop	undone	it says itself what is to be done (`if_left`)
 slean-lean	env::fs_view::now	Restore	drop	noted	the thread-local it puts back is
-slean-lean	env::module_data::import_modules_core_own	Ahead	drop	apart	around slean's own work with files
+slean-lean	env::import_walk::Walk::of	Ahead	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	Reading	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	SnapshotPacks	drop	apart	around slean's own work with files
 slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)

@@ -43,6 +43,7 @@ mod env_digest_of;
 mod env_folds_of_an_import;
 mod env_fs_view;
 mod env_import_needs;
+mod env_import_walk;
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod env_late_terms;
 mod env_native_slean;

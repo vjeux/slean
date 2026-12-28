@@ -12,7 +12,7 @@ use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names;
 use slean_pack::adapter::PartInfo;
 use slean_pack::asked::{Asked, Ids, InStore};
-use slean_pack::format::{Ref, const_kind};
+use slean_pack::format::const_kind;
 use slean_pack::raw::Pack;
 use slean_pack::terms::TermTables;
 use slean_term::decl::{ConstantInfo, Parts, Valued};
@@ -127,26 +127,17 @@ impl Package {
 
     /// The modules part `p` imports, in order.
     fn part_imports(&self, p: usize) -> Result<Vec<names::Name>, String> {
-        let e = |x: &dyn std::fmt::Display| self.err(x);
-        let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
-        let values = self.pack.values().map_err(|x| e(&x))?;
-        let arr = values.get(self.parts[p].imports).map_err(|x| e(&x))?;
-        let mut out = Vec::new();
-        for f in arr.fields() {
-            let Ref::Value(v) = f.map_err(|x| e(&x))? else {
-                return Err(e(&"an import that is not an `Import`"));
-            };
-            let Ref::Name(n) = values.get(v).and_then(|i| i.field(0)).map_err(|x| e(&x))? else {
-                return Err(e(&"an import without a module name"));
-            };
-            let module = tt.kept_name(n).map_err(|x| e(&x))?;
-            // (none names a file)
-            if module.parts().any(names::Part::is_number) {
-                return Err(e(&"a module's name holds a number"));
-            }
-            out.push(module);
+        let imports = slean_pack::adapter::imports_in(&self.pack, self.parts[p].imports);
+        let modules = imports.map_err(|x| self.err(&x))?.into_iter();
+        let modules: Vec<names::Name> = modules.map(|(module, _)| module).collect();
+        // (none names a file)
+        match modules
+            .iter()
+            .any(|m| m.parts().any(names::Part::is_number))
+        {
+            true => Err(self.err(&"a module's name holds a number")),
+            false => Ok(modules),
         }
-        Ok(out)
     }
 
     /// spec 014 FR90: refuses a module whose parts say two things of it ([`slean_olean::agree`]): a part that

@@ -11,7 +11,6 @@
 //! (`--olean`) reads `.olean` files only. `--setup` may name a module's `.slean` or a package pack
 //! as its import artifacts' first path.
 
-use crate::env::pack_read::Parts;
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
@@ -20,7 +19,7 @@ use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
 use slean_base::part::Part;
 use slean_pack::adapter::InLibrary;
-use slean_pack::held::{Found, Held};
+use slean_pack::held::Found;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -127,30 +126,6 @@ pub fn deps_file(m: &Name, m_file: &FilePath) -> FilePath {
 pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
     let p = PathBuf::from(first?.to_string().as_str());
     Part::Slean.is(&p).then_some(p)
-}
-
-/// spec 017 FR44: the first `limit` parts of module `m` (its data parts, or with `ir` its IR parts)
-/// from the `.slean` `--setup` names for it (its module pack or a package pack): as many as the
-/// import artifacts list (a plain import of a `module` reads no private part).
-pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
-    // spec 035 FR22: a package pack
-    if crate::env::pack_read::is_package_pack(slean) {
-        let pack = crate::env::pack_read::open_pack(slean)?;
-        let row =
-            slean_pack::held::row_of(&pack, &lean_types::names::kept(m)).ok_or_else(|| {
-                crate::env::module_data::user_error(&format!("{}: no module {m}", slean.display()))
-            })?;
-        let held = Held::Package(slean.to_path_buf(), row);
-        return crate::env::pack_read::read(&held, ir, limit);
-    }
-    if !crate::env::pack_read::is_pack_file(slean) {
-        return Err(crate::env::module_data::user_error(&format!(
-            "failed to read '{}': not a slean pack",
-            slean.display()
-        )));
-    }
-    note_held(slean);
-    crate::env::pack_read::read_parts(slean, ir, limit)
 }
 
 /// spec 017 FR46: saves the value `data` (a REPL's pickle) in a `.slean` at `path`, a module pack of the

@@ -49,108 +49,7 @@ struct Base {
     lazy: std::sync::Arc<Lazy>,
     /// When it was last made or taken ([`TICK`]): the least recent goes first.
     used: u64,
-    /// Where its import's walk ended, for one that begins as it does ([`start_for`]).
-    start: Option<Start>,
 }
-
-/// spec 044 FR26: where a base's import ended: its walk's state (`ImportState`), the header's import statements, the import's level and
-/// artifacts (`importArts`). An import whose statements begin with the header's walks on from that state: only the modules after the base's
-/// are read.
-#[derive(Clone)]
-pub(crate) struct Start {
-    pub(crate) state: lean_obj::Shared<Obj>,
-    /// What the walk read, which the state says ([`Start::is_as_it_was`]): asked for by the header's statements.
-    read: std::sync::Arc<slean_kernel_lean::headers::ImportRead>,
-    level: u8,
-    arts: lean_obj::Shared<Obj>,
-    /// The base's modules (the state's).
-    pub(crate) modules: usize,
-}
-
-impl Start {
-    /// spec 014 FR105: whether the state says still what the walk read. Its names are those of the environments made of it, and the code
-    /// of a file that had one can have written over them.
-    fn is_as_it_was(&self) -> bool {
-        let state = lean_types::lean::environment::ImportState::from_obj(self.state.get().clone());
-        let level = lean_types::lean::environment::OLeanLevel::from_repr(self.level);
-        let says = crate::env::module_data::read_by_walk(&state, level);
-        says.is_ok_and(|(modules, files)| modules == self.read.modules && files == self.read.files)
-    }
-
-    /// Whether an import with the artifacts `arts`, walked from this start, is the cold import's: they name the files that the start's modules
-    /// were read from. Otherwise why not.
-    pub(crate) fn holds(&self, arts: &Obj) -> Result<(), String> {
-        use lean_types::lean::environment::ImportStateApi as _;
-
-        // (what's written over while the walk goes on: the import's own statements are found again by these names)
-        if !self.is_as_it_was() {
-            return Err("its modules have other names".into());
-        }
-        let start = lean_types::lean::environment::ImportState::from_obj(self.state.get().clone());
-        if let Some(n) = start
-            .module_names()
-            .iter()
-            .find(|n| !crate::env::module_data::same_arts(arts, self.arts.get(), n))
-        {
-            return Err(format!("{}'s artifacts are other files", n));
-        }
-        Ok(())
-    }
-}
-
-/// spec 044 FR26: the start of a base for an import of `imports` at `level`: one whose header's
-/// statements begin `imports`, its files unchanged.
-pub(crate) fn start_for(
-    imports: &LArray<lean_types::lean::setup::Import>,
-    level: u8,
-) -> Option<Start> {
-    if !lean_obj::session::bound() {
-        return None;
-    }
-    // Snapshot matching candidates under `BASES`, then run `stale_file` disk/fs_view checks
-    // outside the global mutex so concurrent sessions never serialize behind one import's scan.
-    let candidates: Vec<_> = {
-        let bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
-        let of = |b: &Base| {
-            let start = b.start.as_ref()?;
-            let begins = start.level == level && start.read.begins(imports);
-            begins.then(|| (b.env.get().clone(), b.files.clone(), start.clone()))
-        };
-        bases.iter().filter_map(of).collect()
-    };
-    candidates.into_iter().find_map(|(env, files, start)| {
-        (crate::compiler_ir::compiler::init_attr::same_libraries(&env)
-            && start.is_as_it_was()
-            && crate::elab::import::stale_file(&env, &files, start.arts.get()).is_none())
-        .then_some(start)
-    })
-}
-
-/// spec 044 FR26: the bound session's import ended with the state `s`, which says that its walk `read` this, at
-/// `level` with the artifacts `arts`: the start its base keeps, if it makes one ([`Start`]).
-pub(crate) fn note_start(
-    s: &lean_types::lean::environment::ImportState,
-    read: std::sync::Arc<slean_kernel_lean::headers::ImportRead>,
-    level: u8,
-    arts: &Obj,
-) {
-    use lean_types::lean::environment::ImportStateApi as _;
-    if !lean_obj::session::bound() {
-        return;
-    }
-    let start = Start {
-        state: lean_obj::Shared::new(s.clone().into_obj()),
-        read,
-        level,
-        arts: lean_obj::Shared::new(arts.clone()),
-        modules: s.module_names().len(),
-    };
-    STARTED.with(|s| *s.lock().unwrap_or_else(|e| e.into_inner()) = Some(start));
-}
-
-/// Where the bound session's import ended ([`note_start`]), for its base.
-static STARTED: lean_obj::session::SessionLocal<crate::sync::Mutex<Option<Start>>> =
-    lean_obj::session::SessionLocal::new();
 
 /// The module the bound session elaborates (`runFrontend`'s main module, [`set_importer`]),
 /// named at the end of env-loader's lines about its import (`SLEAN_LOG=env-loader`): a build's
@@ -511,7 +410,6 @@ pub fn offer(key: Digest, env: LeanEnvironment, tables: Tables) -> LeanEnvironme
         asked: std::sync::Arc::new(asked::so_far()),
         lazy: lazy.clone(),
         used: tick(),
-        start: STARTED.with(|s| s.lock().unwrap_or_else(|e| e.into_inner()).take()),
     });
     drop(bases);
     // FR19: the walk is done now, on the thread that made the import, before its session goes on
