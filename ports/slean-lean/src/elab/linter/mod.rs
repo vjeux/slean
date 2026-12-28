@@ -18,7 +18,6 @@ pub mod deprecated_attr_lams;
 pub mod deprecated_startup;
 pub mod docs_on_alt;
 pub mod dup_namespace;
-pub mod entries;
 pub mod env_linter_frontend;
 pub mod extra_startup;
 pub mod global_attribute_in;

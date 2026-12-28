@@ -1,116 +1,60 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Den.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): clearing the inverses of numerals from ring
 //! constraints of fields of characteristic zero before they become linarith constraints.
-//!
-//! Safe code over lean-types handles; entries from
-//! export!.
 
-use super::linear_m::get_struct;
+use super::known::{Given, RingDiseq, RingEqn, RingIneq};
+use super::linear_m::{get_struct, with_ring_m};
+use super::ring_poly::{RingPoly, power};
 use crate::grind::handles::Res;
-use slean_init::tactics::init::grind::ring::comm_solver::{cancel_var_prime, mul_const};
-
-use lean_obj::monad::MonadHandle;
-use lean_obj::{Int, Nat};
-use lean_types::init::grind::ring::comm_solver::Poly as RingPoly;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    RingDiseqCnstr, RingDiseqCnstrApi, RingDiseqCnstrProof, RingDiseqCnstrProofApi, RingEqCnstr,
-    RingEqCnstrApi, RingEqCnstrProof, RingEqCnstrProofApi, RingIneqCnstr, RingIneqCnstrApi,
-    RingIneqCnstrProof, RingIneqCnstrProofApi,
-};
-use lean_types::monad::{LinearM, RingM};
+use lean_types::monad::LinearM;
 use lean_types::prelude::*;
+use slean_base::sync::Arc;
+use slean_meta_arena::grind::linear::cnstr::{RingDiseqCnstr, RingEqCnstr, RingIneqCnstr, RingWhy};
+use slean_meta_arena::grind::shared::shared;
 
 /// `cleanupDenominators' c getPoly updateCnstr`: in a field of characteristic zero, each variable
 /// with an inverted numeral is cancelled by multiplying through by the numeral's power.
-fn cleanup<A: Clone>(
+fn cleanup<C>(
     m: &mut LinearM<'_>,
-    c: A,
-    get_poly: impl Fn(&A) -> RingPoly,
-    update: impl Fn(A, RingPoly, Int, Nat, Nat) -> A,
-) -> Res<A> {
+    mut c: Arc<C>,
+    poly: impl Fn(&C) -> &RingPoly,
+    made: impl Fn(&C, RingPoly, RingWhy<Given, C>) -> C,
+) -> Res<Arc<C>> {
     let s = get_struct(m)?;
-    if s.field_inst_q().get().is_none() {
+    let char_is_zero = s.char_inst_q().get().is_some_and(|c| c.snd().is_zero());
+    if s.field_inst_q().get().is_none() || !char_is_zero {
         return Ok(c);
     }
-    let Some(ch) = s.char_inst_q().get() else {
-        return Ok(c);
+    with_ring_m(m, |r| {
+        while let Some((val, x)) = poly(&c).inverse(r)? {
+            let n = poly(&c).degree_of(&x);
+            let p = poly(&c).times(&power(&val, &n)).cancel(&val, &x);
+            let why = RingWhy::CancelDen(Arc::clone(&c), val, x, n);
+            c = shared(made(&c, p, why));
+        }
+        Ok(c)
+    })
+}
+
+/// `c.cleanupDenominators`
+pub(super) fn ineq(m: &mut LinearM<'_>, c: RingIneq) -> Res<RingIneq> {
+    let made = |c: &RingIneqCnstr<Given>, p, why| RingIneqCnstr {
+        p,
+        strict: c.strict,
+        why,
     };
-    if *ch.snd() != Nat::small(0) {
-        return Ok(c);
-    }
-    let Some(ring_id) = s.ring_id_q().get().cloned() else {
-        return crate::grind::arith::linear::linear_m::entry_throw_not_comm_ring(m).map(|_| c);
-    };
-    let ctx = RingContext::mk(ring_id, false);
-    let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
-    let mut c = c;
-    loop {
-        let p = get_poly(&c);
-        let Some(vx) =
-            crate::grind::arith::comm_ring::safe_poly::poly_find_inv_numeral_var_q(&mut r, &p)?
-                .get()
-                .cloned()
-        else {
-            return Ok(c);
-        };
-        let (val, x) = (vx.fst().clone(), vx.snd().clone());
-        let n = crate::sym::arith::poly::poly_max_degree_of(&p, &x);
-        let p = mul_const(&slean_rt::nat::pow(&val, &n).to_int(), p);
-        let val = val.to_int();
-        // `Poly.cancelVar c x p` is `cancelVar' c x p (.num 0)`.
-        let p = cancel_var_prime(&val, &x, p, RingPoly::num(Int::from_i64(0)));
-        c = update(c, p, val, x, n);
-    }
+    cleanup(m, c, |c| &c.p, made)
 }
 
-/// `RingIneqCnstr.cleanupDenominators c`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.Linear.RingIneqCnstr.cleanupDenominators",
-    boxed
-)]
-pub fn ring_ineq_cnstr_cleanup_denominators(
-    m: &mut LinearM<'_>,
-    c: RingIneqCnstr,
-) -> Res<RingIneqCnstr> {
-    cleanup(
-        m,
-        c,
-        |c| c.p().clone(),
-        |c, p, val, x, n| {
-            let h = RingIneqCnstrProof::cancel_den(c.clone(), val, x, n);
-            RingIneqCnstr::mk(p, c.strict(), h)
-        },
-    )
+/// `c.cleanupDenominators`
+pub(super) fn eq(m: &mut LinearM<'_>, c: RingEqn) -> Res<RingEqn> {
+    cleanup(m, c, |c| &c.p, |_, p, why| RingEqCnstr { p, why })
 }
 
-/// `RingEqCnstr.cleanupDenominators c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.RingEqCnstr.cleanupDenominators", boxed)]
-pub fn ring_eq_cnstr_cleanup_denominators(m: &mut LinearM<'_>, c: RingEqCnstr) -> Res<RingEqCnstr> {
-    cleanup(
-        m,
-        c,
-        |c| c.p().clone(),
-        |c, p, val, x, n| RingEqCnstr::mk(p, RingEqCnstrProof::cancel_den(c, val, x, n)),
-    )
-}
-
-/// `RingDiseqCnstr.cleanupDenominators c` (only without nat zero divisors).
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.Linear.RingDiseqCnstr.cleanupDenominators",
-    boxed
-)]
-pub fn ring_diseq_cnstr_cleanup_denominators(
-    m: &mut LinearM<'_>,
-    c: RingDiseqCnstr,
-) -> Res<RingDiseqCnstr> {
+/// `c.cleanupDenominators` (only without nat zero divisors).
+pub(super) fn diseq(m: &mut LinearM<'_>, c: RingDiseq) -> Res<RingDiseq> {
     if get_struct(m)?.no_nat_div_inst_q().get().is_none() {
         return Ok(c);
     }
-    cleanup(
-        m,
-        c,
-        |c| c.p().clone(),
-        |c, p, val, x, n| RingDiseqCnstr::mk(p, RingDiseqCnstrProof::cancel_den(c, val, x, n)),
-    )
+    cleanup(m, c, |c| &c.p, |_, p, why| RingDiseqCnstr { p, why })
 }

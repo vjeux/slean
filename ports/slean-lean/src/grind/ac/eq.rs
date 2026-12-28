@@ -9,7 +9,7 @@ use super::util::{
     change, check_max_steps, get_struct, get_term_op_ids, inc_steps, modify_struct_with, read,
     run as acm_run,
 };
-use crate::grind::handles::{self, Res, panic_goal};
+use crate::grind::handles::{self, Res, charge, panic_goal};
 use crate::m;
 use lean_obj::{Nat, Value};
 use lean_types::List;
@@ -66,11 +66,6 @@ fn say(
     }
     let msg = msg(&get_struct(m)?);
     handles::trace(goal(m), cls, |_| Ok(msg))
-}
-
-/// What a step takes in Lean, `n` heartbeats.
-fn charge(n: usize) {
-    slean_leanobj::abi::add_heartbeats(slean_meta_arena::beats::charged(n as u64));
 }
 
 /// What the operator is, which doesn't change while its constraints do.

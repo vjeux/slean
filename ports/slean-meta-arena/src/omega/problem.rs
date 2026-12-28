@@ -5,7 +5,7 @@
 //! first, so what's here keeps them in the same order ([`crate::lean_map`]).
 
 use crate::beats;
-use crate::lean_map::{Key, Map, hash_of};
+use crate::lean_map::{Key, Map, hash_int, hash_of};
 use slean_base::number::{Integer, Natural};
 use std::fmt::Write as _;
 use std::rc::Rc;
@@ -458,17 +458,7 @@ pub(super) fn combo(
 impl Key for Coeffs {
     /// `hash (xs : List Int)`
     fn hash(&self) -> u64 {
-        // `hash (n : Int)`: twice a natural number, and `2 * n + 1` for `-n - 1`.
-        hash_of(
-            7,
-            self.iter().map(|x| {
-                let twice = x.magnitude().low_u64().wrapping_mul(2);
-                match x.is_below_zero() {
-                    true => twice.wrapping_sub(1),
-                    false => twice,
-                }
-            }),
-        )
+        hash_of(7, self.iter().map(hash_int))
     }
 }
 

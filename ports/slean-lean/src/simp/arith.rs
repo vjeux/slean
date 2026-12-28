@@ -6,12 +6,14 @@
 use crate::data::vocab::expr::mk_nat_lit;
 use crate::sym::arith::to_expr::int_to_expr;
 use lean_types::init::data::int::linear::{
-    Expr as IntExpr, ExprView as IntExprView, Poly as IntPoly, PolyView as IntPolyView,
+    Expr as IntExpr, ExprView as IntExprView, Poly as IntPoly,
 };
 use lean_types::init::data::nat::internal::linear::{
     Expr as NatExpr, ExprCnstr as NatCnstr, ExprCnstrApi as _, ExprView as NatExprView,
 };
 use lean_types::lean::expr::Expr;
+use slean_base::linear::Poly;
+use slean_init::arith::init::data::int::linear::block;
 use slean_leanobj::form::{Kept, Objects, Term};
 use slean_term::form::linear::{
     INT_LINEAR, Linear, NAT_LINEAR, int_poly, linear_expr, nat_linear_cnstr,
@@ -41,6 +43,18 @@ fn int_node<'e, 'a>(f: &mut Objects<'a>, e: &'e IntExpr) -> Linear<&'e IntExpr, 
     }
 }
 
+/// `toExpr p` of an `Int.Internal.Linear.Poly`.
+pub(crate) fn poly_to_expr(p: &Poly) -> Expr {
+    let mut kept = Kept::default();
+    let f = &mut Objects::new(&mut kept);
+    let mut monomials = Vec::with_capacity(p.terms().len());
+    for (k, x) in p.terms() {
+        monomials.push((f.term(int_to_expr(&k.into())), f.term(mk_nat_lit(x.into()))));
+    }
+    let k = f.term(int_to_expr(&p.constant().into()));
+    int_poly(f, &monomials, k).0.clone()
+}
+
 /// The compiled entries.
 pub mod exports {
     use super::*;
@@ -62,22 +76,7 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ofPoly")]
     pub fn int_of_poly(p: IntPoly) -> Expr {
-        let mut kept = Kept::default();
-        let f = &mut Objects::new(&mut kept);
-        let (mut p, mut monomials) = (&p, Vec::new());
-        loop {
-            match p.view() {
-                IntPolyView::Add { k, v, p: rest } => {
-                    monomials.push((f.term(int_to_expr(k)), f.term(mk_nat_lit(v.clone()))));
-                    p = rest;
-                }
-                IntPolyView::Num { k } => {
-                    let k = f.term(int_to_expr(k));
-                    return int_poly(f, &monomials, k).0.clone();
-                }
-                _ => unreachable!("Int.Internal.Linear.Poly has two constructors"),
-            }
-        }
+        poly_to_expr(&block(&p))
     }
 
     #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Int.ofLinearExpr")]

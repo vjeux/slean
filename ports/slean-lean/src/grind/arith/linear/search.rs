@@ -1,895 +1,447 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Search.lean` (Copyright
-//! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the bounds of a variable under the
-//! candidate assignment, the values its disequalities exclude, the choice of an integer or a
-//! rational between its bounds, the resolution of a lower/upper bound conflict, and the search
-//! loop: `processVar`, the disequality splits (`DiseqCnstr.split`, `mkCase` from SearchM.lean,
-//! `resolveLowerDiseqConflict`), the decision stack (`findCase`, `resolveConflict`,
-//! `resetDecisionStack`), `assignElimVars`, `searchAssignmentMain` and `searchAssignment`.
-//! `check` stays Lean's (under `profileitM "grind linarith"`; it calls `searchAssignment`).
-//!
-//! Safe code over lean-types handles; entries from
-//! export!.
+//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/Search.lean` and `SearchM.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0): the search for a model: one variable after the other gets a value within its bounds, two bounds that leave none
+//! are resolved, a disequality in the way is split, and a conflict takes back the last decision that it depends on. The arithmetic on values
+//! is the engine's ([`slean_meta_arena::grind::linear::values`]). A program's own `SearchM` has Lean's code, but for `mkCase` ([`super::entries`]).
 
-use super::ineq_cnstr::ineq_cnstr_assert;
-use super::linear_m::{get_struct, get_var, modify_struct_with, poly_eval_q};
-use super::var::{diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denote_expr};
-use crate::core::rt::message::of_text;
-use crate::data::panic::persistent_elem;
-use crate::grind::handles::{Res, throw_error, trace};
-use crate::m;
-use lean_obj::{Int, LArray, Nat, Value};
-use lean_types::init::data::rat::basic::Rat;
-use lean_types::init::grind::ordered::linarith::PolyView;
-use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, EqCnstr, IneqCnstr, IneqCnstrProof, Struct,
+use super::ineq_cnstr;
+use super::known::{Diseq, Eqn, Given, Ineq, Unsat};
+use super::linear_m::{
+    get_prime, get_struct, get_var, inconsistent, is_linear_order, modify_struct_with, run, say,
 };
-use lean_types::monad::LinearM;
+use super::proof::{decisions, of_unsat};
+use super::store::{self, By, Linear};
+use super::var::{denote_diseq, denote_eq, denote_ineq};
+use crate::core::rt::message::{indent_d, of_list, of_name, of_text};
+use crate::grind::goal_types::is_inconsistent;
+use crate::grind::handles::{Res, charge, throw_error};
+use crate::grind::solver_store::Saved;
+use crate::m;
+use crate::meta::arena::OffTheCount;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::grind::ordered::linarith::Poly as LPoly;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::expr::{Expr, FVarId};
+use lean_types::lean::message::MessageData;
+use lean_types::lean::meta::tactic::grind::arith::linear::types::Struct;
+use lean_types::monad::{GoalM, LinearM};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, Prod};
-use slean_init::arith::init::data::rat::basic as rat;
-use slean_init::tactics::init::grind::ordered::linarith::{combine, mul};
+use slean_base::linarith::Poly;
+use slean_base::number::{Integer, Natural};
+use slean_base::rational::Rational;
+use slean_init::tactics::init::grind::ordered::linarith::{block, lean_poly};
+use slean_meta_arena::grind::linear::beats;
+use slean_meta_arena::grind::linear::cnstr::{IneqCnstr, IneqWhy, diseq_negated, resolved};
+use slean_meta_arena::grind::linear::values::{
+    LeftOut, at_least, best_lower, best_upper, integer_between, leaves_out, left_out,
+    rational_between,
+};
+use slean_meta_arena::grind::shared::shared;
+use slean_meta_arena::lean_map::Key as _;
 use slean_rt::containers::PersistentArrayExt;
+use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::name::fvar_cmp;
+use slean_rt::containers::phash_map::raw;
 
 names! {
     CLS_ASSIGN = "grind.debug.linarith.search.assign";
     CLS_CONFLICT = "grind.debug.linarith.search.conflict";
-}
-
-fn zero() -> Rat {
-    rat::of_int(Int::from_i64(0))
-}
-
-fn of_int(k: &Int) -> Rat {
-    rat::of_int(k.clone())
-}
-
-fn rat_lt(a: &Rat, b: &Rat) -> bool {
-    rat::inst_decidable_lt(a.clone(), b.clone())
-}
-
-fn rat_eq(a: &Rat, b: &Rat) -> bool {
-    ::lean_types::init::data::rat::basic::inst_decidable_eq_rat_dec_eq::<crate::data::derive_rt::Rt>(
-        a, b,
-    )
-}
-
-/// `toString (v : Rat)`: `num` when integral, else `num/den`.
-fn rat_to_string(v: &Rat) -> String {
-    if *v.den() == Nat::small(1) {
-        format!("{}", v.num())
-    } else {
-        format!("{}/{}", v.num(), v.den())
-    }
-}
-
-/// `throwError "… unexpected{indentD (← c.denoteExpr)}"` (`IneqCnstr.throwUnexpected`).
-fn throw_unexpected_ineq<T>(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<T> {
-    let e = ineq_cnstr_denote_expr(m, c)?;
-    throw_error(
-        m.inner_mut(),
-        m!(
-            "`grind linarith` internal error, unexpected",
-            crate::core::rt::message::indent_d(m!(e))
-        ),
-    )
-}
-
-/// `DiseqCnstr.throwUnexpected`.
-fn throw_unexpected_diseq<T>(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<T> {
-    let e = diseq_cnstr_denote_expr(m, c)?;
-    throw_error(
-        m.inner_mut(),
-        m!(
-            "`grind linarith` internal error, unexpected",
-            crate::core::rt::message::indent_d(m!(e))
-        ),
-    )
-}
-
-/// `EqCnstr.throwUnexpected`.
-pub fn throw_unexpected_eq<T>(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<T> {
-    let e = eq_cnstr_denote_expr(m, c)?;
-    throw_error(
-        m.inner_mut(),
-        m!(
-            "`grind linarith` internal error, unexpected",
-            crate::core::rt::message::indent_d(m!(e))
-        ),
-    )
-}
-
-fn assignment_size(s: &Struct) -> &Nat {
-    PersistentArrayExt::size(PersistentArray::<Rat>::cast_ref(s.assignment()))
-}
-
-/// `checkIsNextVar x` (private).
-fn check_is_next_var(m: &mut LinearM<'_>, x: &Nat) -> Res<()> {
-    if x != assignment_size(&get_struct(m)?) {
-        return throw_error(
-            m.inner_mut(),
-            m!("`grind linarith` internal error, assigning variable out of order"),
-        );
-    }
-    Ok(())
-}
-
-/// `traceAssignment x v` (private).
-fn trace_assignment(m: &mut LinearM<'_>, x: &Nat, v: &Rat) -> Res<()> {
-    if !crate::grind::handles::is_tracing_enabled(m.inner_mut(), CLS_ASSIGN.get()) {
-        return Ok(());
-    }
-    let xe = get_var(m, x)?;
-    let q = crate::grind::arith::util::quote_if_arith_term(xe);
-    let vs = rat_to_string(v);
-    trace(m.inner_mut(), CLS_ASSIGN.get(), |_| {
-        Ok(m!(q, " := ", of_text(&vs)))
-    })
-}
-
-/// `setAssignment x v` (private).
-pub fn set_assignment(m: &mut LinearM<'_>, x: &Nat, v: Rat) -> Res<()> {
-    check_is_next_var(m, x)?;
-    trace_assignment(m, x, &v)?;
-    modify_struct_with(m, move |s: Struct| {
-        let a = PersistentArray::<Rat>::cast_ref(s.assignment())
-            .clone()
-            .push(v);
-        s.with_assignment(a.into_obj())
-    });
-    Ok(())
-}
-
-/// `arr[x]!`.
-fn cnstrs_at<T: Value>(arr: &lean_obj::Obj, x: &Nat) -> Vec<T> {
-    let arr = PersistentArray::<PersistentArray<T>>::cast_ref(arr);
-    persistent_elem(arr, x, PersistentArray::empty).foldl(Vec::new(), |mut v, c| {
-        v.push(c.clone());
-        v
-    })
-}
-
-/// `getBestLower? x`: the largest lower bound of `x` (strict preferred on ties) and its
-/// constraint.
-pub fn get_best_lower_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, IneqCnstr>>> {
-    let s = get_struct(m)?;
-    let mut best: Option<(Rat, IneqCnstr)> = None;
-    for c2 in cnstrs_at::<IneqCnstr>(s.lowers(), x) {
-        let PolyView::Add { k, p, .. } = c2.p().view() else {
-            return throw_unexpected_ineq(m, &c2);
-        };
-        let (k, p) = (k.clone(), p.clone());
-        let Some(v) = poly_eval_q(m, &p)?.get().cloned() else {
-            return throw_unexpected_ineq(m, &c2);
-        };
-        let lower2 = rat::div(&v, of_int(&k.neg()));
-        match &best {
-            Some((lower, c)) => {
-                if rat_lt(lower, &lower2) || (rat_eq(&lower2, lower) && c2.strict() && !c.strict())
-                {
-                    best = Some((lower2, c2));
-                }
-            }
-            None => best = Some((lower2, c2)),
-        }
-    }
-    Ok(LOption::from_option(best.map(|(r, c)| Prod::new(r, c))))
-}
-
-/// `getBestUpper? x`: the smallest upper bound of `x` (strict preferred on ties).
-pub fn get_best_upper_q(m: &mut LinearM<'_>, x: &Nat) -> Res<LOption<Prod<Rat, IneqCnstr>>> {
-    let s = get_struct(m)?;
-    let mut best: Option<(Rat, IneqCnstr)> = None;
-    for c2 in cnstrs_at::<IneqCnstr>(s.uppers(), x) {
-        let PolyView::Add { k, p, .. } = c2.p().view() else {
-            return throw_unexpected_ineq(m, &c2);
-        };
-        let (k, p) = (k.clone(), p.clone());
-        let Some(v) = poly_eval_q(m, &p)?.get().cloned() else {
-            return throw_unexpected_ineq(m, &c2);
-        };
-        let upper2 = rat::div(&rat::neg(v), of_int(&k));
-        match &best {
-            Some((upper, c)) => {
-                if rat_lt(&upper2, upper) || (rat_eq(&upper2, upper) && c2.strict() && !c.strict())
-                {
-                    best = Some((upper2, c2));
-                }
-            }
-            None => best = Some((upper2, c2)),
-        }
-    }
-    Ok(LOption::from_option(best.map(|(r, c)| Prod::new(r, c))))
-}
-
-/// `getDiseqValues x`: the values of `x` its disequalities exclude.
-pub fn get_diseq_values(m: &mut LinearM<'_>, x: &Nat) -> Res<LArray<Prod<Rat, DiseqCnstr>>> {
-    let s = get_struct(m)?;
-    let mut r = Vec::new();
-    for c in cnstrs_at::<DiseqCnstr>(s.diseqs(), x) {
-        let PolyView::Add { k, p, .. } = c.p().view() else {
-            return throw_unexpected_diseq(m, &c);
-        };
-        let (k, p) = (k.clone(), p.clone());
-        let Some(v) = poly_eval_q(m, &p)?.get().cloned() else {
-            return throw_unexpected_diseq(m, &c);
-        };
-        r.push(Prod::new(rat::div(&rat::neg(v), of_int(&k)), c));
-    }
-    Ok(LArray::from_vec(r))
-}
-
-/// `findDiseq? v dvals`.
-pub fn find_diseq_q(v: &Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> LOption<DiseqCnstr> {
-    LOption::from_option(
-        dvals
-            .iter()
-            .find(|p| rat_eq(p.fst(), v))
-            .map(|p| p.snd().clone()),
-    )
-}
-
-/// `inDiseqValues v dvals`.
-pub fn in_diseq_values(v: &Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> bool {
-    dvals.iter().any(|p| rat_eq(p.fst(), v))
-}
-
-/// `geAvoiding v dvals`: the first of `v, v+1, …` not excluded.
-pub fn ge_avoiding(v: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
-    let mut v = v;
-    while in_diseq_values(&v, dvals) {
-        v = rat::add(v, of_int(&Int::from_i64(1)));
-    }
-    v
-}
-
-/// `resolveLowerUpperConflict c₁ c₂`: the combination of conflicting bounds asserted.
-pub fn resolve_lower_upper_conflict(m: &mut LinearM<'_>, c1: IneqCnstr, c2: IneqCnstr) -> Res<()> {
-    if crate::grind::handles::is_tracing_enabled(m.inner_mut(), CLS_CONFLICT.get()) {
-        let e1 = ineq_cnstr_denote_expr(m, &c1)?;
-        let e2 = ineq_cnstr_denote_expr(m, &c2)?;
-        trace(m.inner_mut(), CLS_CONFLICT.get(), |_| Ok(m!(e1, ", ", e2)))?;
-    }
-    let PolyView::Add { k: a1, p: p1, .. } = c1.p().view() else {
-        return throw_unexpected_ineq(m, &c1);
-    };
-    let PolyView::Add { k: a2, p: p2, .. } = c2.p().view() else {
-        return throw_unexpected_ineq(m, &c2);
-    };
-    let p = combine(
-        mul(p1.clone(), &a2.nat_abs().to_int()),
-        mul(p2.clone(), &a1.nat_abs().to_int()),
-    );
-    let strict = c1.strict() || c2.strict();
-    let c = IneqCnstr::mk(p, strict, IneqCnstrProof::combine(c1.clone(), c2.clone()));
-    ineq_cnstr_assert(m, c)
-}
-
-/// `findInt? lower lowerStrict upper upperStrict dvals`: the first integer strictly/weakly between
-/// the bounds that no disequality excludes.
-pub fn find_int_q(
-    lower: &Rat,
-    lower_strict: bool,
-    upper: &Rat,
-    upper_strict: bool,
-    dvals: &LArray<Prod<Rat, DiseqCnstr>>,
-) -> LOption<Rat> {
-    let one = Int::from_i64(1);
-    let start = rat::ceil(lower.clone());
-    let start = if rat_eq(&of_int(&start), lower) && lower_strict {
-        start.add(&one)
-    } else {
-        start
-    };
-    let stop = rat::floor(upper.clone());
-    let stop = if rat_eq(&of_int(&stop), upper) && upper_strict {
-        stop.sub(&one)
-    } else {
-        stop
-    };
-    let mut v = start;
-    loop {
-        if v > stop {
-            return LOption::none();
-        }
-        if in_diseq_values(&of_int(&v), dvals) {
-            v = v.add(&one);
-            continue;
-        }
-        return LOption::some(of_int(&v));
-    }
-}
-
-/// `findRat lower upper dvals`: the midpoint, moved toward `upper` while excluded.
-pub fn find_rat(lower: Rat, upper: Rat, dvals: &LArray<Prod<Rat, DiseqCnstr>>) -> Rat {
-    let mut lower = lower;
-    loop {
-        let mid = rat::div(
-            &rat::add(lower.clone(), upper.clone()),
-            of_int(&Int::from_i64(2)),
-        );
-        if in_diseq_values(&mid, dvals) {
-            lower = mid;
-            continue;
-        }
-        return mid;
-    }
-}
-
-/// `hasAssignment`: every variable has a value.
-pub fn has_assignment(m: &mut LinearM<'_>) -> Res<bool> {
-    let s = get_struct(m)?;
-    Ok(
-        PersistentArrayExt::size(PersistentArray::<lean_types::lean::expr::Expr>::cast_ref(
-            s.vars(),
-        )) == assignment_size(&s),
-    )
-}
-
-#[allow(dead_code)]
-fn _z() -> Rat {
-    zero()
-}
-
-// ---------------------------------------------------------------------------------------------
-// The search loop (`Search.lean`'s second half and `SearchM.lean`'s `mkCase`). `check` stays
-// Lean's: it runs under `profileitM "grind linarith"` and calls `searchAssignment` per structure.
-// ---------------------------------------------------------------------------------------------
-
-use lean_obj::monad::{MonadHandle, StateLayer};
-use lean_types::lean::expr::FVarId;
-use lean_types::lean::meta::tactic::grind::arith::linear::search_m::{
-    Case, CaseApi, State as SearchState, StateApi as SearchStateApi,
-};
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{DiseqCnstrProof, UnsatProof};
-use lean_types::lean_std::data::tree_set::basic::TreeSet;
-use lean_types::monad::LinearSearchM;
-use slean_rt::containers::TreeSetExt;
-
-names! {
     CLS_SEARCH = "grind.debug.linarith.search";
     CLS_SPLIT = "grind.debug.linarith.search.split";
     CLS_BACKTRACK = "grind.debug.linarith.search.backtrack";
 }
 
-fn fvar_set_to_vec(s: &TreeSet<FVarId>) -> Vec<FVarId> {
-    s.foldl(Vec::new(), |mut acc, k| {
-        acc.push(k.clone());
-        acc
+/// `Case`: the disequality `c` is split, `x` stands for `p < 0`, and `saved` is the structure as it was before.
+struct Case {
+    c: Diseq,
+    x: FVarId,
+    saved: Saved<Linear>,
+}
+
+fn value(v: &Rational) -> MessageData {
+    of_text(&v.to_string())
+}
+
+fn values<'a>(all: impl IntoIterator<Item = &'a Rational>) -> MessageData {
+    of_list(lean_types::List::from_vec(
+        all.into_iter().map(value).collect(),
+    ))
+}
+
+fn names<'a>(all: impl IntoIterator<Item = &'a FVarId>) -> MessageData {
+    let all = all.into_iter().map(|x| of_name(x.name())).collect();
+    of_list(lean_types::List::from_vec(all))
+}
+
+/// `c.throwUnexpected`, for what `c` denotes.
+fn throw_unexpected<T>(m: &mut LinearM<'_>, e: Expr) -> Res<T> {
+    let what = "`grind linarith` internal error, unexpected";
+    throw_error(m.inner_mut(), m!(what, indent_d(m!(e))))
+}
+
+fn unexpected_ineq<T>(m: &mut LinearM<'_>, c: &Ineq) -> Res<T> {
+    let e = denote_ineq(m, c)?;
+    throw_unexpected(m, e)
+}
+
+fn unexpected_eq<T>(m: &mut LinearM<'_>, c: &Eqn) -> Res<T> {
+    let e = denote_eq(m, c)?;
+    throw_unexpected(m, e)
+}
+
+/// `traceAssignment x v` (private).
+fn say_assignment(m: &mut LinearM<'_>, x: &Nat, v: &Rational) -> Res<()> {
+    say(m, CLS_ASSIGN.get(), |m| {
+        let x = crate::grind::arith::util::quote_if_arith_term(get_var(m, x)?);
+        Ok(m!(x, " := ", value(v)))
     })
 }
 
-fn cases_pa(s: &SearchState) -> &PersistentArray<Case> {
-    PersistentArray::<Case>::cast_ref(s.cases())
+/// `setAssignment x v` (private), for the next variable `x`.
+fn assign(m: &mut LinearM<'_>, x: &Nat, v: Rational) -> Res<()> {
+    say_assignment(m, x, &v)?;
+    charge(beats::VALUE);
+    store::change(m, |c| c.values.push(v))
 }
 
-fn names_msg(ids: &[FVarId]) -> lean_types::lean::message::MessageData {
-    let ms = ids
-        .iter()
-        .map(|f| crate::core::rt::message::of_name(f.name()))
-        .collect();
-    crate::core::rt::message::of_list(lean_types::List::from_vec(ms))
-}
-
-fn rats_msg(vs: &[Rat]) -> lean_types::lean::message::MessageData {
-    let ms = vs.iter().map(|v| of_text(&rat_to_string(v))).collect();
-    crate::core::rt::message::of_list(lean_types::List::from_vec(ms))
-}
-
-/// `trace[cls] msg` in `SearchM`, the message built only when the class is enabled.
-fn trace_s(
-    m: &mut LinearSearchM<'_>,
-    cls: &lean_types::init::prelude::Name,
-    msg: impl FnOnce(&mut LinearSearchM<'_>) -> Res<lean_types::lean::message::MessageData>,
-) -> Res<()> {
-    if !crate::grind::handles::is_tracing_enabled(m.inner_mut().inner_mut(), cls) {
-        return Ok(());
+/// `resolveLowerUpperConflict c₁ c₂`: the combination of conflicting bounds asserted.
+fn resolve_bounds(m: &mut LinearM<'_>, c1: &Ineq, c2: &Ineq) -> Res<()> {
+    say(m, CLS_CONFLICT.get(), |m| {
+        let c1 = denote_ineq(m, c1)?;
+        Ok(m!(c1, ", ", denote_ineq(m, c2)?))
+    })?;
+    // (each without its first term)
+    charge(beats::combined(c1.p.len(), c2.p.len()).saturating_sub(2));
+    match resolved(c1, c2) {
+        Ok(c) => ineq_cnstr::assert(m, c),
+        Err(c) => unexpected_ineq(m, &c),
     }
-    let msg = msg(m)?;
-    trace(m.inner_mut().inner_mut(), cls, |_| Ok(msg))
 }
 
-/// `mkFreshFVarId` (`mkFreshId` in `CoreM`).
-fn mk_fresh_fvar_id(m: &mut LinearSearchM<'_>) -> FVarId {
-    use lean_types::init::meta_types::NameGeneratorApi;
-    use lean_types::lean::core_m::StateApi as CoreStateApi;
-    let core = crate::grind::handles::core(m.inner_mut().inner_mut());
-    let mut out = None;
-    core.state().update(|s| {
-        let g = s.ngen().clone();
-        out = Some(lean_types::init::prelude::Name::num(
-            g.name_prefix().clone(),
-            g.idx().clone(),
-        ));
-        let next = g.idx().add(&Nat::small(1));
-        s.with_ngen(g.with_idx(next))
+/// `mkCase c`: a decision variable for splitting `c`, the structure saved.
+fn mk_case(m: &mut LinearM<'_>, cases: &mut Vec<Case>, c: Diseq) -> Res<FVarId> {
+    let meta = crate::grind::handles::meta(m.inner_mut());
+    let x = crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta);
+    let saved = store::save(m)?;
+    cases.push(Case {
+        c,
+        x: x.clone(),
+        saved,
     });
-    FVarId::mk(out.expect("set by the update"))
+    modify_struct_with(m, |s: Struct| s.with_case_splits(true));
+    Ok(x)
 }
 
-/// `mkCase c` (`SearchM.lean`): a decision variable for splitting `c`, the structure saved.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkCase", boxed)]
-pub fn mk_case(m: &mut LinearSearchM<'_>, c: DiseqCnstr) -> Res<FVarId> {
-    let fvar_id = mk_fresh_fvar_id(m);
-    let saved = get_struct(m.inner_mut())?;
-    let f = fvar_id.clone();
-    // In place: `cases` (field 0) and `decVars` (field 1) taken out of the exclusive state.
-    m.state().update(move |s| {
-        use crate::core::rt::fields::modify_field;
-        let s = modify_field(s, 0, |s| s.cases(), |cs| {
-            PersistentArray::<Case>::from_obj(cs)
-                .push(Case::mk(c, f.clone(), saved))
-                .into_obj()
-        });
-        modify_field(
-            s,
-            1,
-            |s| lean_obj::Value::as_obj(s.dec_vars()),
-            |d| {
-                let d = <lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId> as lean_obj::Value>::from_obj(d);
-                lean_obj::Value::into_obj(d.insert(fvar_cmp, f))
-            },
-        )
-    });
-    modify_struct_with(m.inner_mut(), |s: Struct| s.with_case_splits(true));
-    Ok(fvar_id)
+/// The `Hashable` and the `BEq` of polynomials.
+fn by_poly() -> impl KeyOps {
+    By(|p: &Obj| block(LPoly::cast_ref(p)))
 }
 
-/// `Linarith.Poly`'s `Hashable`/`BEq`.
-struct PolyOps;
-
-impl slean_rt::containers::key::KeyOps for PolyOps {
-    fn hash(&self, k: &lean_obj::Obj) -> u64 {
-        crate::derived::lean_meta_grind_arith_linear_inst_hashable_poly_lean_hash(
-            lean_types::init::grind::ordered::linarith::Poly::cast_ref(k),
-        )
-    }
-    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        use lean_types::init::grind::ordered::linarith::Poly;
-        ::lean_types::init::grind::ordered::linarith::lean_grind_linarith_inst_beq_poly_beq::<
-            crate::data::derive_rt::Rt,
-        >(Poly::cast_ref(a), Poly::cast_ref(b))
-    }
+/// `diseqSplits.find? p`
+fn split_before(s: &Struct, p: &Poly) -> Option<FVarId> {
+    let _off = OffTheCount::from_here();
+    let key = lean_poly(p).into_obj();
+    let found = raw::find_entry_aux(&by_poly(), s.diseq_splits(), p.hash(), &key);
+    found.map(|(_, x)| FVarId::cast_ref(x).clone())
 }
 
-/// `DiseqCnstr.split c`: the strict inequality of `c`'s case split (its decision variable reused
+/// `{ s with diseqSplits := s.diseqSplits.insert p x }`
+fn with_split(s: Struct, p: &Poly, x: FVarId) -> Struct {
+    let _off = OffTheCount::from_here();
+    let splits = s.diseq_splits().clone();
+    let s = s.with_diseq_splits(Obj::boxed(0));
+    let (h, key) = (p.hash(), lean_poly(p).into_obj());
+    s.with_diseq_splits(raw::insert_aux(&by_poly(), splits, h, 1, key, x.into_obj()))
+}
+
+/// `c.split`: the strict inequality of `c`'s case split (its decision variable reused
 /// when `c`'s polynomial was split before).
-pub fn diseq_cnstr_split(m: &mut LinearSearchM<'_>, c: DiseqCnstr) -> Res<IneqCnstr> {
-    let s = get_struct(m.inner_mut())?;
-    let key = c.p().clone().into_obj();
-    let h = slean_rt::containers::key::KeyOps::hash(&PolyOps, &key);
-    let found =
-        slean_rt::containers::phash_map::raw::find_entry_aux(&PolyOps, s.diseq_splits(), h, &key)
-            .map(|(_, v)| FVarId::cast_ref(v).clone());
-    let fvar_id = if let Some(fvar_id) = found {
-        let (cc, f) = (c.clone(), fvar_id.clone());
-        trace_s(m, CLS_SPLIT.get(), |m| {
-            let e = diseq_cnstr_denote_expr(m.inner_mut(), &cc)?;
-            Ok(m!(
-                e,
-                ", reusing ",
-                crate::core::rt::message::of_name(f.name())
-            ))
-        })?;
-        fvar_id
-    } else {
-        let fvar_id = mk_case(m, c.clone())?;
-        let (cc, f) = (c.clone(), fvar_id.clone());
-        trace_s(m, CLS_SPLIT.get(), |m| {
-            let e = diseq_cnstr_denote_expr(m.inner_mut(), &cc)?;
-            Ok(m!(e, ", ", crate::core::rt::message::of_name(f.name())))
-        })?;
-        let (k, v) = (key.clone(), fvar_id.clone());
-        modify_struct_with(m.inner_mut(), move |s: Struct| {
-            let map = s.diseq_splits().clone();
-            let s = s.with_diseq_splits(lean_obj::Obj::boxed(0));
-            let map = slean_rt::containers::phash_map::raw::insert_aux(
-                &PolyOps,
-                map,
-                h,
-                1,
-                k,
-                v.into_obj(),
-            );
-            s.with_diseq_splits(map)
-        });
-        fvar_id
+fn split(m: &mut LinearM<'_>, cases: &mut Vec<Case>, c: &Diseq) -> Res<Ineq> {
+    let found = split_before(&get_struct(m)?, &c.p);
+    charge(beats::split(found.is_none()));
+    let x = match found {
+        Some(x) => {
+            say(m, CLS_SPLIT.get(), |m| {
+                Ok(m!(denote_diseq(m, c)?, ", reusing ", of_name(x.name())))
+            })?;
+            x
+        }
+        None => {
+            let x = mk_case(m, cases, c.clone())?;
+            say(m, CLS_SPLIT.get(), |m| {
+                Ok(m!(denote_diseq(m, c)?, ", ", of_name(x.name())))
+            })?;
+            modify_struct_with(m, |s| with_split(s, &c.p, x.clone()));
+            x
+        }
     };
-    Ok(IneqCnstr::mk(
-        c.p().clone(),
-        true,
-        IneqCnstrProof::dec(fvar_id),
-    ))
+    Ok(shared(IneqCnstr {
+        p: c.p.clone(),
+        strict: true,
+        why: IneqWhy::Given(Given::Dec(x)),
+    }))
 }
 
 /// `resolveLowerDiseqConflict c₁ c`: `c` split (with a positive leading coefficient) and its
 /// upper bound resolved with the lower bound `c₁`.
-pub fn resolve_lower_diseq_conflict(
-    m: &mut LinearSearchM<'_>,
-    c1: IneqCnstr,
-    c: DiseqCnstr,
-) -> Res<()> {
-    let c = if slean_init::tactics::init::grind::ordered::linarith::lead_coeff(c.p())
-        < Int::from_i64(0)
-    {
-        let p = mul(c.p().clone(), &Int::from_i64(-1));
-        DiseqCnstr::mk(p, DiseqCnstrProof::neg(c))
-    } else {
-        c
+fn resolve_diseq(m: &mut LinearM<'_>, cases: &mut Vec<Case>, c1: &Ineq, c: Diseq) -> Res<()> {
+    let c = match c.p.lead_coeff().is_below_zero() {
+        true => diseq_negated(c),
+        false => c,
     };
-    let c2 = diseq_cnstr_split(m, c)?;
-    resolve_lower_upper_conflict(m.inner_mut(), c1, c2)
+    let c2 = split(m, cases, &c)?;
+    resolve_bounds(m, c1, &c2)
 }
 
 /// `processVar x`: `x`'s value under its bounds and disequalities, or the bounds' conflict.
-pub fn process_var(m: &mut LinearSearchM<'_>, x: &Nat) -> Res<()> {
-    let x = x.clone();
-    let lower = get_best_lower_q(m.inner_mut(), &x)?.get().cloned();
-    let upper = get_best_upper_q(m.inner_mut(), &x)?.get().cloned();
-    let dvals = get_diseq_values(m.inner_mut(), &x)?;
-    let dv: Vec<Rat> = dvals.iter().map(|p| p.fst().clone()).collect();
-    match (lower, upper) {
+fn process_var(m: &mut LinearM<'_>, cases: &mut Vec<Case>, x: &Nat) -> Res<()> {
+    let (all, so_far) = (Natural::from(x), store::read(m, |c| c.values.clone())?);
+    let of = |x: &Natural| so_far.get(x);
+    let lowers = store::read(m, |c| c.lowers.get(&all))?;
+    charge(beats::bounds(lowers.iter()));
+    let lower = match best_lower(lowers.iter(), of) {
+        Ok(lower) => lower,
+        Err(c) => return unexpected_ineq(m, &c),
+    };
+    let uppers = store::read(m, |c| c.uppers.get(&all))?;
+    charge(beats::bounds(uppers.iter()));
+    let upper = match best_upper(uppers.iter(), of) {
+        Ok(upper) => upper,
+        Err(c) => return unexpected_ineq(m, &c),
+    };
+    let diseqs = store::read(m, |c| c.diseqs.get(&all))?;
+    charge(beats::left_out(diseqs.iter()));
+    let dvals = match left_out(diseqs.iter(), of) {
+        Ok(dvals) => dvals,
+        Err(c) => {
+            let e = denote_diseq(m, &c)?;
+            return throw_unexpected(m, e);
+        }
+    };
+    drop((lowers, uppers, diseqs, so_far));
+    let one = || Rational::ONE;
+    let (lower, c1, upper, c2) = match (lower, upper) {
         (None, None) => {
-            let v = ge_avoiding(zero(), &dvals);
-            let vv = v.clone();
-            trace_s(m, CLS_SEARCH.get(), |_| {
-                Ok(m!(
-                    "v: ",
-                    of_text(&rat_to_string(&vv)),
-                    ", diseqs: ",
-                    rats_msg(&dv)
-                ))
-            })?;
-            set_assignment(m.inner_mut(), &x, v)
+            let v = at_least(Rational::ZERO, &dvals);
+            return choose(m, x, v, &[], &dvals);
         }
-        (Some(lo), None) => {
-            let lower = lo.fst().clone();
-            let start = rat::add(of_int(&rat::ceil(lower.clone())), of_int(&Int::from_i64(1)));
-            let v = ge_avoiding(start, &dvals);
-            let vv = v.clone();
-            trace_s(m, CLS_SEARCH.get(), |_| {
-                Ok(m!(
-                    "v: ",
-                    of_text(&rat_to_string(&vv)),
-                    ", lower: ",
-                    of_text(&rat_to_string(&lower)),
-                    ", diseqs: ",
-                    rats_msg(&dv)
-                ))
-            })?;
-            set_assignment(m.inner_mut(), &x, v)
+        (Some((lower, _)), None) => {
+            let v = at_least(Rational::from(lower.ceil()) + one(), &dvals);
+            return choose(m, x, v, &[(", lower: ", &lower)], &dvals);
         }
-        (None, Some(up)) => {
-            let upper = up.fst().clone();
-            let start = rat::sub(
-                of_int(&rat::floor(upper.clone())),
-                of_int(&Int::from_i64(1)),
-            );
-            let v = ge_avoiding(start, &dvals);
-            let vv = v.clone();
-            trace_s(m, CLS_SEARCH.get(), |_| {
-                Ok(m!(
-                    "v: ",
-                    of_text(&rat_to_string(&vv)),
-                    ", upper: ",
-                    of_text(&rat_to_string(&upper)),
-                    ", diseqs: ",
-                    rats_msg(&dv)
-                ))
-            })?;
-            set_assignment(m.inner_mut(), &x, v)
+        (None, Some((upper, _))) => {
+            let v = at_least(Rational::from(upper.floor()) - one(), &dvals);
+            return choose(m, x, v, &[(", upper: ", &upper)], &dvals);
         }
-        (Some(lo), Some(up)) => {
-            let (lower, c1) = (lo.fst().clone(), lo.snd().clone());
-            let (upper, c2) = (up.fst().clone(), up.snd().clone());
-            if rat_lt(&upper, &lower) || (rat_eq(&lower, &upper) && (c1.strict() || c2.strict())) {
-                resolve_lower_upper_conflict(m.inner_mut(), c1, c2)
-            } else if rat_eq(&lower, &upper) {
-                if let Some(d) = find_diseq_q(&lower, &dvals).get().cloned() {
-                    let linear = super::linear_m::is_linear_order(m.inner_mut())?;
-                    if linear {
-                        resolve_lower_diseq_conflict(m, c1, d)
-                    } else {
-                        let diseq = diseq_cnstr_denote_expr(m.inner_mut(), &d)?;
-                        modify_struct_with(m.inner_mut(), move |s: Struct| {
-                            let ign = PersistentArray::<lean_types::lean::expr::Expr>::cast_ref(
-                                s.ignored(),
-                            )
-                            .clone()
-                            .push(diseq);
-                            s.with_ignored(ign.into_obj())
-                        });
-                        let lv = lower.clone();
-                        trace_s(m, CLS_SEARCH.get(), |_| {
-                            let l = rat_to_string(&lv);
-                            Ok(m!(
-                                "v: ",
-                                of_text(&l),
-                                ", lower, upper: ",
-                                of_text(&l),
-                                ", **ignore diseq**, diseqs: ",
-                                rats_msg(&dv)
-                            ))
-                        })?;
-                        set_assignment(m.inner_mut(), &x, lower)
-                    }
-                } else {
-                    let lv = lower.clone();
-                    trace_s(m, CLS_SEARCH.get(), |_| {
-                        let l = rat_to_string(&lv);
-                        Ok(m!(
-                            "v: ",
-                            of_text(&l),
-                            ", lower, upper: ",
-                            of_text(&l),
-                            ", diseqs: ",
-                            rats_msg(&dv)
-                        ))
-                    })?;
-                    set_assignment(m.inner_mut(), &x, lower)
-                }
-            } else {
-                let v = match find_int_q(&lower, c1.strict(), &upper, c2.strict(), &dvals).get() {
-                    Some(v) => v.clone(),
-                    None => find_rat(lower.clone(), upper.clone(), &dvals),
-                };
-                let vv = v.clone();
-                trace_s(m, CLS_SEARCH.get(), |_| {
-                    Ok(m!(
-                        "v: ",
-                        of_text(&rat_to_string(&vv)),
-                        ", lower: ",
-                        of_text(&rat_to_string(&lower)),
-                        ", upper: ",
-                        of_text(&rat_to_string(&upper)),
-                        ", diseqs: ",
-                        rats_msg(&dv)
-                    ))
-                })?;
-                set_assignment(m.inner_mut(), &x, v)
-            }
-        }
+        (Some((lower, c1)), Some((upper, c2))) => (lower, c1, upper, c2),
+    };
+    if lower > upper || lower == upper && (c1.strict || c2.strict) {
+        return resolve_bounds(m, &c1, &c2);
     }
+    if lower != upper {
+        let v = integer_between((&lower, c1.strict), (&upper, c2.strict), &dvals)
+            .unwrap_or_else(|| rational_between(lower.clone(), &upper, &dvals));
+        return choose(
+            m,
+            x,
+            v,
+            &[(", lower: ", &lower), (", upper: ", &upper)],
+            &dvals,
+        );
+    }
+    let bounds: &[(&str, &Rational)] = &[(", lower, upper: ", &lower)];
+    let Some(d) = leaves_out(&lower, &dvals).cloned() else {
+        return choose(m, x, lower.clone(), bounds, &dvals);
+    };
+    if is_linear_order(m)? {
+        return resolve_diseq(m, cases, &c1, d);
+    }
+    let d = denote_diseq(m, &d)?;
+    ineq_cnstr::ignore(m, d);
+    say(m, CLS_SEARCH.get(), |_| {
+        let (v, out) = (value(&lower), values(dvals.iter().map(|(v, _)| v)));
+        let bound = value(&lower);
+        Ok(m!(
+            "v: ",
+            v,
+            ", lower, upper: ",
+            bound,
+            ", **ignore diseq**, diseqs: ",
+            out
+        ))
+    })?;
+    assign(m, x, lower)
+}
+
+/// The variable `x` gets the value `v`, within `bounds`.
+fn choose(
+    m: &mut LinearM<'_>,
+    x: &Nat,
+    v: Rational,
+    bounds: &[(&str, &Rational)],
+    dvals: &LeftOut<Given>,
+) -> Res<()> {
+    say(m, CLS_SEARCH.get(), |_| {
+        let mut msg = m!("v: ", value(&v));
+        for (what, bound) in bounds {
+            msg = m!(msg, *what, value(bound));
+        }
+        Ok(m!(msg, ", diseqs: ", values(dvals.iter().map(|(v, _)| v))))
+    })?;
+    assign(m, x, v)
+}
+
+/// `hasAssignment`: every variable has a value.
+fn has_assignment(m: &mut LinearM<'_>) -> Res<bool> {
+    let s = get_struct(m)?;
+    let vars = PersistentArrayExt::size(PersistentArray::<Expr>::cast_ref(s.vars())).clone();
+    store::read(m, |c| vars == c.values.size())
 }
 
 /// `findCase decVars` (private): the innermost case the conflict depends on, the others popped.
-fn find_case(m: &mut LinearSearchM<'_>, dec_vars: &TreeSet<FVarId>) -> Res<Case> {
-    loop {
-        let last = m.with_state(|s| {
-            let cases = cases_pa(s);
-            let n = PersistentArrayExt::size(cases);
-            let default = <Case as lean_types::derive::Inhabited>::default_value;
-            (!n.is_zero()).then(|| persistent_elem(cases, &n.sub(&Nat::small(1)), default))
-        });
-        let Some(case) = last else {
-            return throw_error(
-                m.inner_mut().inner_mut(),
-                m!("`grind linarith` internal cases, cases stack is empty"),
-            );
-        };
-        // In place: the stack is taken out of the state.
-        m.state().update(|s| {
-            crate::core::rt::fields::modify_field(
-                s,
-                0,
-                |s| s.cases(),
-                |cases| {
-                    let cases = PersistentArray::<Case>::from_obj(cases);
-                    PersistentArrayExt::pop(cases).into_obj()
-                },
-            )
-        });
-        if dec_vars.contains(fvar_cmp, case.fvar_id()) {
+fn find_case(m: &mut LinearM<'_>, cases: &mut Vec<Case>, on: &[FVarId]) -> Res<Case> {
+    while let Some(case) = cases.pop() {
+        if on.binary_search_by(|x| fvar_cmp(x, &case.x)).is_ok() {
             return Ok(case);
         }
-        let f = case.fvar_id().clone();
-        trace_s(m, CLS_BACKTRACK.get(), |_| {
-            Ok(m!("skipping ", crate::core::rt::message::of_name(f.name())))
+        say(m, CLS_BACKTRACK.get(), |_| {
+            Ok(m!("skipping ", of_name(case.x.name())))
         })?;
     }
-}
-
-/// `CollectDecVarsM.run (h.collectDecVars) decVars`: the decisions `h` depends on, as an `FVarIdSet`.
-fn collect_dec_vars(h: &UnsatProof) -> TreeSet<FVarId> {
-    crate::grind::arith::linear::proof::unsat_proof_collect_dec_vars(h)
-        .into_iter()
-        .fold(<TreeSet<FVarId> as TreeSetExt<FVarId>>::empty(), |s, x| {
-            s.insert(fvar_cmp, x)
-        })
+    let what = "`grind linarith` internal cases, cases stack is empty";
+    throw_error(m.inner_mut(), m!(what))
 }
 
 /// `resolveConflict h`: the goal closed when `h` depends on no decision, else the innermost
 /// decision it depends on flipped.
-pub fn resolve_conflict(m: &mut LinearSearchM<'_>, h: UnsatProof) -> Res<()> {
-    trace_s(m, CLS_BACKTRACK.get(), |m| {
-        let s = m.with_state(|s| s.clone());
-        let cases = cases_pa(&s).elems();
-        let ids: Vec<FVarId> = cases.iter().map(|c| c.fvar_id().clone()).collect();
-        Ok(m!("resolve conflict, decision stack: ", names_msg(&ids)))
+fn resolve_conflict(m: &mut LinearM<'_>, cases: &mut Vec<Case>, h: Unsat) -> Res<()> {
+    say(m, CLS_BACKTRACK.get(), |_| {
+        let stack = names(cases.iter().map(|c| &c.x));
+        Ok(m!("resolve conflict, decision stack: ", stack))
     })?;
-    let dec_vars = collect_dec_vars(&h);
-    let dv = fvar_set_to_vec(&dec_vars);
-    trace_s(m, CLS_BACKTRACK.get(), |_| {
-        Ok(m!("dec vars: ", names_msg(&dv)))
-    })?;
-    if dec_vars.is_empty() {
-        let proof =
-            crate::grind::arith::linear::proof::unsat_proof_to_expr_proof(m.inner_mut(), h)?;
-        return crate::grind::types_misc::close_goal(m.inner_mut().inner_mut(), proof);
+    let (mut on, met) = decisions(&h);
+    charge(beats::conflict(met));
+    say(m, CLS_BACKTRACK.get(), |_| Ok(m!("dec vars: ", names(&on))))?;
+    if on.is_empty() {
+        let h = of_unsat(m, &h)?;
+        return crate::grind::types_misc::close_goal(m.inner_mut(), h);
     }
-    let c = find_case(m, &dec_vars)?;
-    let saved = c.saved().clone();
-    modify_struct_with(m.inner_mut(), move |_| saved);
-    let f = c.fvar_id().clone();
-    trace_s(m, CLS_BACKTRACK.get(), |_| {
-        Ok(m!(
-            "backtracking ",
-            crate::core::rt::message::of_name(f.name())
-        ))
+    let Case { c, x, saved } = find_case(m, cases, &on)?;
+    store::restore(m, saved);
+    say(m, CLS_BACKTRACK.get(), |_| {
+        Ok(m!("backtracking ", of_name(x.name())))
     })?;
-    let dec_vars = dec_vars.erase(fvar_cmp, c.fvar_id());
-    let dec_vars = LArray::from_vec(fvar_set_to_vec(&dec_vars));
-    let p2 = mul(c.c().p().clone(), &Int::from_i64(-1));
-    let c2 = IneqCnstr::mk(
-        p2,
-        true,
-        IneqCnstrProof::of_diseq_split(c.c().clone(), c.fvar_id().clone(), h, dec_vars),
-    );
-    let cc = c2.clone();
-    trace_s(m, CLS_BACKTRACK.get(), |m| {
-        let e = ineq_cnstr_denote_expr(m.inner_mut(), &cc)?;
-        Ok(m!("resolved diseq split: ", e))
-    })?;
-    ineq_cnstr_assert(m.inner_mut(), c2)
-}
-
-/// `resetDecisionStack` (private): the structure as before the first decision, its assignment
-/// kept.
-fn reset_decision_stack(m: &mut LinearSearchM<'_>) -> Res<()> {
-    let s = m.with_state(|s| s.clone());
-    let cases = cases_pa(&s);
-    if PersistentArrayExt::size(cases).is_zero() {
-        return Ok(());
-    }
-    let default = <Case as lean_types::derive::Inhabited>::default_value;
-    let first = persistent_elem(cases, &Nat::small(0), default);
-    modify_struct_with(m.inner_mut(), move |s: Struct| {
-        let a = s.assignment().clone();
-        first.saved().clone().with_assignment(a)
+    on.retain(|y| fvar_cmp(y, &x).is_ne());
+    let (dec_var, dec_vars) = (x, LArray::from_vec(on));
+    let c = shared(IneqCnstr {
+        p: c.p.mul(&-Integer::ONE),
+        strict: true,
+        why: IneqWhy::OfDiseqSplit(c, h, Given::Split { dec_var, dec_vars }),
     });
-    Ok(())
+    say(m, CLS_BACKTRACK.get(), |m| {
+        Ok(m!("resolved diseq split: ", denote_ineq(m, &c)?))
+    })?;
+    ineq_cnstr::assert(m, c)
 }
 
 /// `assignElimVars` (private): the eliminated variables assigned from their equations.
-fn assign_elim_vars(m: &mut LinearSearchM<'_>) -> Res<()> {
-    if super::linear_m::inconsistent(m.inner_mut())? {
+fn assign_eliminated(m: &mut LinearM<'_>) -> Res<()> {
+    if inconsistent(m)? {
         return Ok(());
     }
-    let xs: Vec<Nat> = get_struct(m.inner_mut())?
-        .elim_stack()
-        .iter()
-        .cloned()
-        .collect();
-    for x in xs {
-        let s = get_struct(m.inner_mut())?;
-        let elim = PersistentArray::<lean_types::Option<EqCnstr>>::cast_ref(s.elim_eqs());
-        let Some(c) = persistent_elem(elim, &x, lean_types::Option::none)
-            .get()
-            .cloned()
-        else {
-            return throw_error(
-                m.inner_mut().inner_mut(),
-                m!(
-                    "`grind` internal error, eliminated variable must have equation associated with it"
-                ),
-            );
+    let s = get_struct(m)?;
+    for x in s.elim_stack().iter() {
+        let i = Natural::from(x);
+        let Some(c) = store::read(m, |all| all.elims.get(&i).cloned())? else {
+            let what =
+                "`grind` internal error, eliminated variable must have equation associated with it";
+            return throw_error(m.inner_mut(), m!(what));
         };
-        let a = slean_init::tactics::init::grind::ordered::linarith::coeff(c.p(), &x);
-        if a == Int::from_i64(0) {
-            return throw_unexpected_eq(m.inner_mut(), &c);
+        let a = c.p.coeff(&i);
+        if a.is_zero() {
+            return unexpected_eq(m, &c);
         }
-        let xi = x.clone();
-        modify_struct_with(m.inner_mut(), move |s: Struct| {
-            let asg = PersistentArray::<Rat>::cast_ref(s.assignment()).clone();
-            let asg = crate::data::data::persistent_array::set(asg, &xi, zero());
-            s.with_assignment(asg.into_obj())
-        });
-        let Some(v) = poly_eval_q(m.inner_mut(), c.p())?.get().cloned() else {
-            return throw_unexpected_eq(m.inner_mut(), &c);
+        // (0 while the rest of the equation is worked out)
+        let rest = store::change(m, |all| {
+            all.values.set(&i, Rational::ZERO);
+            all.eval(&c.p)
+        })?;
+        let Some(rest) = rest else {
+            return unexpected_eq(m, &c);
         };
-        let v = rat::div(&rat::neg(v), of_int(&a));
-        trace_assignment(m.inner_mut(), &x, &v)?;
-        let xi = x.clone();
-        modify_struct_with(m.inner_mut(), move |s: Struct| {
-            let asg = PersistentArray::<Rat>::cast_ref(s.assignment()).clone();
-            let asg = crate::data::data::persistent_array::set(asg, &xi, v);
-            s.with_assignment(asg.into_obj())
-        });
+        charge(beats::ELIMINATED + beats::eval(c.p.len()));
+        let v = -rest / Rational::from(a);
+        say_assignment(m, x, &v)?;
+        store::change(m, |all| all.values.set(&i, v))?;
     }
     Ok(())
 }
 
 /// `searchAssignmentMain` (private): decide variables in order, resolving conflicts, until the
 /// assignment is complete or the goal is closed.
-fn search_assignment_main(m: &mut LinearSearchM<'_>) -> Res<()> {
+fn search(m: &mut LinearM<'_>, cases: &mut Vec<Case>) -> Res<()> {
     loop {
-        trace_s(m, CLS_SEARCH.get(), |_| Ok(m!("main loop")))?;
+        say(m, CLS_SEARCH.get(), |_| Ok(m!("main loop")))?;
+        charge(beats::ROUND);
         crate::env::core_m_ops::check_system(
-            crate::grind::handles::core(m.inner_mut().inner_mut()),
+            crate::grind::handles::core(m.inner_mut()),
             lean_obj::LString::new("linarith"),
         )?;
-        if has_assignment(m.inner_mut())? {
-            trace_s(m, CLS_SEARCH.get(), |_| Ok(m!("found assignment")))?;
-            return assign_elim_vars(m);
+        if has_assignment(m)? {
+            say(m, CLS_SEARCH.get(), |_| Ok(m!("found assignment")))?;
+            return assign_eliminated(m);
         }
-        if crate::grind::goal_types::is_inconsistent(m.inner_mut().inner_mut())? {
+        if is_inconsistent(m.inner_mut())? {
             return Ok(());
         }
-        let s = get_struct(m.inner_mut())?;
-        if let Some(c) = s.conflict_q().get().cloned() {
-            resolve_conflict(m, c)?;
-        } else {
-            let x = assignment_size(&s).clone();
-            let xx = x.clone();
-            trace_s(m, CLS_SEARCH.get(), |m| {
-                let v = get_var(m.inner_mut(), &xx)?;
-                let s = get_struct(m.inner_mut())?;
-                let vals = PersistentArray::<Rat>::cast_ref(s.assignment()).elems();
-                Ok(m!(
-                    "next var: ",
-                    v,
-                    ", ",
-                    of_text(&xx.to_string()),
-                    ", ",
-                    rats_msg(&vals)
-                ))
-            })?;
-            process_var(m, &x)?;
+        let (conflict, x) = store::read(m, |c| (c.conflict().cloned(), c.values.size()))?;
+        if let Some(h) = conflict {
+            resolve_conflict(m, cases, h)?;
+            continue;
         }
+        say(m, CLS_SEARCH.get(), |m| {
+            let v = get_var(m, &x)?;
+            let so_far = store::read(m, |c| values(c.values.iter()))?;
+            let i = of_text(&x.to_string());
+            Ok(m!("next var: ", v, ", ", i, ", ", so_far))
+        })?;
+        process_var(m, cases, &x)?;
     }
 }
 
 /// `searchAssignment` (private): the search run from an empty decision stack, its changes
 /// (except the assignment) backtracked.
-pub fn search_assignment(m: &mut LinearM<'_>) -> Res<()> {
-    let init = SearchState::mk(
-        <PersistentArray<Case> as PersistentArrayExt<Case>>::empty().into_obj(),
-        <TreeSet<FVarId> as TreeSetExt<FVarId>>::empty(),
-    );
-    let (r, _) = StateLayer::run(init, m.reborrow(), |sl| -> Res<()> {
-        let mut sm = sl.reborrow();
-        search_assignment_main(&mut sm)?;
-        reset_decision_stack(&mut sm)
-    });
-    r
+fn search_assignment(m: &mut LinearM<'_>) -> Res<()> {
+    let mut cases = Vec::new();
+    charge(beats::SEARCH);
+    search(m, &mut cases)?;
+    // (`resetDecisionStack`)
+    if let Some(Case { mut saved, .. }) = cases.into_iter().next() {
+        let found = store::read(m, |c| c.values.clone())?;
+        saved.part().values.replace(found);
+        store::restore(m, saved);
+    }
+    Ok(())
 }
 
 /// `check`: an assignment searched for every structure without one, under `profileitM
 /// "grind linarith"`; whether any work was done (an assignment built or an inconsistency found).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.check", boxed)]
-pub fn check(g: &mut lean_types::monad::GoalM<'_>) -> Res<bool> {
-    crate::grind::handles::profileit_goal(g, "grind linarith", |g| {
-        let n = {
-            use lean_types::lean::meta::tactic::grind::arith::linear::types::StateApi;
-            let st = super::linear_m::get_prime(g)?;
-            st.structs().len()
-        };
+pub fn check(g: &mut GoalM<'_>) -> Res<bool> {
+    let progress = crate::grind::handles::profileit_goal(g, "grind linarith", |g| {
         let mut progress = false;
-        for struct_id in 0..n {
-            let r = super::linear_m::run(g, Nat::small(struct_id), |m| {
+        for i in 0..get_prime(g)?.structs().len() {
+            progress |= run(g, Nat::small(i), |m| {
                 if has_assignment(m)? {
                     return Ok(false);
                 }
                 search_assignment(m)?;
                 Ok(true)
             })?;
-            progress = progress || r;
-            if crate::grind::goal_types::is_inconsistent(g)? {
+            if is_inconsistent(g)? {
                 return Ok(lean_types::Boxed::new(true));
             }
         }
         Ok(lean_types::Boxed::new(progress))
-    })
-    .map(|b| b.get())
+    });
+    Ok(progress?.get())
 }
