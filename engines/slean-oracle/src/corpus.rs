@@ -3043,12 +3043,10 @@ mod tests {
         let (of_slean, of_stock) = (root.join("of-slean"), root.join("of-stock"));
         lay_out(&slean, Some(&stock), None, &of_slean).unwrap();
         lay_out(&stock, None, None, &of_stock).unwrap();
+        // (by what the file says: root may write into any)
         let writes = |file: PathBuf| {
-            let open = std::fs::OpenOptions::new()
-                .write(true)
-                .truncate(true)
-                .open(&file);
-            open.is_ok()
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::metadata(file).unwrap().permissions().mode() & 0o222 != 0
         };
         for of_stock_leans in [
             of_slean.join("bin/clang"),
