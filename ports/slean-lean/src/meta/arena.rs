@@ -166,6 +166,18 @@ impl Drop for OffTheCount {
     }
 }
 
+/// What `look` finds in one of `Meta`'s caches, for no heartbeats (spec 001 FR5): a comparison counts the parts that are two objects, and
+/// Lean asks with the object that it filed, or one that's nearly the same; which of them this thread still has is chance. Where another
+/// term has the hash, Lean goes through both, too: that's what ends a loop whose terms grow.
+pub(crate) fn looked_up<T>(look: impl FnOnce() -> Option<T>) -> Option<T> {
+    let before = slean_leanobj::abi::heartbeats();
+    let found = look();
+    if found.is_some() {
+        slean_leanobj::abi::set_heartbeats(before);
+    }
+    found
+}
+
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
 fn native_stats_on() -> bool {
     static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();

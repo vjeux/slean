@@ -771,7 +771,8 @@ impl LeanTiers {
     /// where the environment moved on, so that no later look at it has to go through the changes since.
     fn find(&mut self, key: &SynthInstanceCacheKey) -> Option<SynthInstanceCacheEntry> {
         use crate::meta::synth_instance::cache;
-        let found = cache::find_entry(&self.transient, &self.env, &self.opts, key)?;
+        let found =
+            super::looked_up(|| cache::find_entry(&self.transient, &self.env, &self.opts, key))?;
         let Some(stamped) = cache::stamped(&found.entry, &self.env) else {
             return Some(found.entry);
         };
@@ -1128,7 +1129,11 @@ fn lean_cache_find(
     // The local instances are those of where the engine stands: a pending metavariable's are its
     // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
     // mvarDecl.localInstances`).
-    let raw = key(chk, &mut keys, q.key(), q.local_insts());
+    // (Lean has them, and the type, as they are here.)
+    let raw = {
+        let _off = super::OffTheCount::from_here();
+        key(chk, &mut keys, q.key(), q.local_insts())
+    };
     if let Some(e) = raw.as_ref().and_then(|k| state(chk).lean.find(k)) {
         return Ok(Ok(decode_entry_answer(chk, &e, &[])));
     }
@@ -1139,6 +1144,7 @@ fn lean_cache_find(
         }
         _ => None,
     };
+    // (That's new in Lean, too, where all of it counts. Here only the list of instances does.)
     let norm = norm.and_then(|n| {
         let k = key(chk, &mut keys, n.norm_type, &n.canon_local_insts)?;
         let types = n.types.iter().map(|&t| encode_key(chk, t, &mut keys));
