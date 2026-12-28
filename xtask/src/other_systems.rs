@@ -38,33 +38,11 @@ pub(crate) fn check(root: &Path) -> Result<(), String> {
         Ok::<_, String>(String::from_utf8_lossy(&out.stdout).trim().to_string())
     };
     let libraries = Path::new(&rustc(&["--print", "sysroot"])?).join("lib/rustlib");
-    let mut wrong = vec![];
-    for target in TARGETS {
-        if !libraries.join(target).join("lib").is_dir() {
-            wrong.push(format!(
-                "{target}: Rust's library for it isn't in {}\n{USAGE}",
-                libraries.display()
-            ));
-            continue;
-        }
-        let of = target.replace('-', "_");
-        let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
-        c.args(["check", "--workspace", "--all-targets", "--keep-going"])
-            .args(["--target", target])
-            .env("CARGO_TARGET_DIR", root.join("target/other-systems"))
-            .current_dir(root);
-        for tool in ["CC", "CXX", "AR"] {
-            c.env(format!("{tool}_{of}"), "true");
-        }
-        let out = c.output().map_err(|e| format!("cargo check: {e}"))?;
-        let text = String::from_utf8_lossy(&out.stderr);
-        let mut errors = cargo_errors(&text);
-        if errors.is_empty() && !out.status.success() {
-            errors = text.lines().rev().take(8).map(str::to_string).collect();
-            errors.reverse();
-        }
-        wrong.extend(errors.iter().map(|e| format!("{target}: {e}")));
-    }
+    // (each in a directory of its own: in one, cargo asks them one after the other)
+    let of = |target: &&str| errors_for(root, &libraries, target);
+    let room = slean_oracle::room::take(8 * slean_oracle::room::GIB, TARGETS.len());
+    let wrong = crate::util::par_map(&TARGETS, room.at_once, of);
+    let wrong: Vec<String> = wrong.into_iter().collect::<Result<Vec<_>, _>>()?.concat();
     if wrong.is_empty() {
         return Ok(());
     }
@@ -73,6 +51,36 @@ pub(crate) fn check(root: &Path) -> Result<(), String> {
         wrong.len(),
         wrong.join("\n  ")
     ))
+}
+
+/// What doesn't compile for `target`, and where.
+fn errors_for(root: &Path, libraries: &Path, target: &str) -> Result<Vec<String>, String> {
+    if !libraries.join(target).join("lib").is_dir() {
+        return Ok(vec![format!(
+            "{target}: Rust's library for it isn't in {}\n{USAGE}",
+            libraries.display()
+        )]);
+    }
+    let of = target.replace('-', "_");
+    let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
+    c.args(["check", "--workspace", "--all-targets", "--keep-going"])
+        .args(["--target", target])
+        .env(
+            "CARGO_TARGET_DIR",
+            root.join("target/other-systems").join(target),
+        )
+        .current_dir(root);
+    for tool in ["CC", "CXX", "AR"] {
+        c.env(format!("{tool}_{of}"), "true");
+    }
+    let out = c.output().map_err(|e| format!("cargo check: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stderr);
+    let mut errors = cargo_errors(&text);
+    if errors.is_empty() && !out.status.success() {
+        errors = text.lines().rev().take(8).map(str::to_string).collect();
+        errors.reverse();
+    }
+    Ok(errors.iter().map(|e| format!("{target}: {e}")).collect())
 }
 
 /// Whether a line of code that a commit adds or takes away can be right on one system and wrong on another. (What has none
