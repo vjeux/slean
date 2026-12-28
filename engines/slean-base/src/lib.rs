@@ -85,6 +85,8 @@ pub mod scoped;
 /// spec 003 FR28: a number that nothing else of the process has.
 pub mod serial;
 pub mod session_cache;
+/// spec 010 FR117: a table that all threads come to.
+pub mod shares;
 pub mod slots;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;

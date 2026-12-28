@@ -21,7 +21,8 @@ many is many such steps; that it goes from part to part, letting go of the lock 
 was taken out is released later, without a lock, by a step of its own, or forgotten (where a region was freed since): until then it's in `out`.
 
 Taken as given: Lean's reference counts say how many have an object (`SessionRefcount.lean`); nothing new gets an address where something lies; and
-who holds a reference besides the table is counted in `others`. The table gives nobody the object itself, only what was noted of it. So once
+who holds a reference besides the table is counted in `others` (of an object that isn't counted, as those of a module's file are, nobody knows it: the
+code takes none of these out, `is_left`, so `tidy` never is one's step). The table gives nobody the object itself, only what was noted of it. So once
 `others` is 0 it stays 0, though the thread that sees it holds only one part's lock.
 
 | code | step |
@@ -39,12 +40,12 @@ who holds a reference besides the table is counted in `others`. The table gives 
 |---|---|---|
 | `part` | `ports/slean-kernel-lean/src/known.rs` `Known::part` | `48966249` |
 | `answer` | `ports/slean-kernel-lean/src/known.rs` `Known::of` | `e9d1adac` |
-| `Step.note` | `ports/slean-kernel-lean/src/known.rs` `Known::note` | `1b811c93` |
+| `Step.note` | `ports/slean-kernel-lean/src/known.rs` `Known::note` | `52491ef8` |
 | `Step.note`, `Step.tidy` | `ports/slean-kernel-lean/src/known.rs` `Table::note` | `6b5f3371` |
 | `Step.tidy` | `ports/slean-kernel-lean/src/known.rs` `Table::tidy` | `56d4f1ca` |
 | `Step.tidy`: when | `ports/slean-kernel-lean/src/known.rs` `Known::let_go` | `a76c8b13` |
-| `s.others o = 0` | `ports/slean-kernel-lean/src/known.rs` `Noted::is_left` | `b7779055` |
-| `Step.release`, `Step.forget` | `ports/slean-kernel-lean/src/known.rs` `Noted::release` | `26c6f71f` |
+| `s.others o = 0` | `ports/slean-kernel-lean/src/known.rs` `Noted::is_left` | `d7566c86` |
+| `Step.release`, `Step.forget` | `ports/slean-kernel-lean/src/known.rs` `Noted::release` | `ef892505` |
 | `s.table p` | `ports/slean-kernel-lean/src/known.rs` `Known::each` | `74b6fcd6` |
 | who asks: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `of` | `a6545ab7` |
 | who notes: an environment's constants | `ports/slean-kernel-lean/src/records.rs` `note` | `9d0ba08e` |

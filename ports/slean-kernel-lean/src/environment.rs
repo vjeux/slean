@@ -74,6 +74,11 @@ impl Imports {
         constants.imported_obj().clone()
     }
 
+    /// Where [`Imports::imports_identity`] lies: no other imports' lies there while an environment of these is alive.
+    pub fn imports_at(&self) -> usize {
+        self.object().constants_unrecorded().imported_obj().addr()
+    }
+
     /// This environment with `constants` (another one's [`Environment::constants`]) instead of its own.
     pub(crate) fn with_constants(&self, constants: Obj) -> Imports {
         let env = KernelEnvironment::from_obj(self.0.clone());

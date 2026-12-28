@@ -637,12 +637,12 @@ impl LeanTiers {
     /// Keeps `self` for [`LeanTiers::flush_kept`], from where the question ends without a Meta
     /// monad that can write.
     pub(crate) fn keep(self: Box<Self>) {
-        KEPT_TIERS.with(|k| *k.fresh().borrow_mut() = Some(Kept::new(self)));
+        KEPT_TIERS.with_fresh(|k| *k.borrow_mut() = Some(Kept::new(self)));
     }
 
     /// [`LeanTiers::flush`] of what [`LeanTiers::keep`] kept, if anything.
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
-        let kept = KEPT_TIERS.with(|k| k.fresh().borrow_mut().take());
+        let kept = KEPT_TIERS.with_fresh(|k| k.borrow_mut().take());
         if let Some(l) = kept.and_then(Kept::into_held) {
             l.flush(m)?;
         }
@@ -684,7 +684,6 @@ pub(crate) struct SynthOptions {
 /// The resolution options under `opts` (kept for the last options object: a question reads them
 /// each time).
 pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> SynthOptions {
-    use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static LAST: std::cell::RefCell<Option<(Obj, SynthOptions)>> =
             const { std::cell::RefCell::new(None) };

@@ -32,8 +32,10 @@ use lean_types::lean::meta::whnf::ReduceMatcherResultApi;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_base::number::Cut;
+use slean_base::session_cache::Fresh as _;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::Walk;
+use slean_kernel_lean::environment::Imports;
 use slean_leanobj::form::{Kept, Term, binder_info_obj};
 use slean_meta_arena::congr_theorems::{CongrArgKind, CongrTheorem};
 use slean_meta_arena::ctx::{Effects, FOREIGN_FVAR, Head, ReduceCtx, Rule};
@@ -1205,12 +1207,10 @@ pub(super) fn of_arena_transparency(t: slean_meta_arena::Transparency) -> Transp
 }
 
 /// `env`'s kernel environment, its private declarations included (`env.base.private`).
-fn kernel_env(
-    env: &lean_types::lean::environment::LeanEnvironment,
-) -> slean_kernel_lean::environment::Imports {
+fn kernel_env(env: &lean_types::lean::environment::LeanEnvironment) -> Imports {
     let base = env.as_obj().ctor().expect("an environment").field(0);
     let private = base.ctor().expect("a visibility map").field(0);
-    slean_kernel_lean::environment::Imports::from_obj(private.clone())
+    Imports::from_obj(private.clone())
 }
 
 impl<'a> MetaCtx<'a> {
@@ -4209,27 +4209,15 @@ fn structural_rec_arg_pos(
 ) -> Option<Cut> {
     use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static EXT: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
     }
-    let ext = EXT.with_fresh(|x| {
-        x.borrow_mut()
-            .get_or_insert_with(|| {
-                let n = Name::str(
-                    Name::str(
-                        Name::str(
-                            Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
-                            lean_obj::LString::new("Elab"),
-                        ),
-                        lean_obj::LString::new("Structural"),
-                    ),
-                    lean_obj::LString::new("eqnInfoExt"),
-                );
-                crate::env::module_data::persistent_env_extension_named(&n)
-                    .map(lean_obj::Value::into_obj)
-            })
-            .clone()
+    let ext = EXT.with_fresh(|x| x.borrow().clone()).unwrap_or_else(|| {
+        let n = crate::data::names::of(name!("Lean.Elab.Structural.eqnInfoExt"));
+        let ext = crate::env::module_data::persistent_env_extension_named(&n);
+        let ext = ext.map(lean_obj::Value::into_obj);
+        EXT.with_fresh(|x| *x.borrow_mut() = Some(ext.clone()));
+        ext
     })?;
     let ext: lean_types::lean::env_extension::MapDeclarationExtension<Obj> =
         lean_obj::Value::from_obj(ext);
@@ -5862,7 +5850,6 @@ pub(crate) fn priority(n: &lean_obj::Nat) -> slean_meta_arena::Priority {
 
 /// [`OptionValues`] of `opts`, read again only when the options object changes.
 fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionValues {
-    use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, OptionValues)>> = const { RefCell::new(None) };
     }
@@ -5897,7 +5884,6 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
 fn config_values(m: &MetaM<'_>) -> slean_meta_arena::Config {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, slean_meta_arena::Config)>> = const { RefCell::new(None) };
     }
@@ -6107,10 +6093,11 @@ fn shadow_at(
     // The arena and the decoder's records, kept between questions on one store, used in place
     // (a question never starts another on its thread: one that would is skipped).
     let outcome = {
-        let mut persist = take_persist(&lctx);
+        let mut persist = take_persist(&lctx, kenv.imports_at());
         let Persist {
             arena,
             bytes: _,
+            imports: _,
             dec,
             session,
             shared,
@@ -6703,6 +6690,8 @@ pub struct Persist {
     arena: slean_kernel_lean::nbe_bridge::MetaArena,
     /// The arena's bytes after the last question ([`arena_left`]).
     bytes: usize,
+    /// Which imports the last question's environment has ([`Imports::imports_at`]), which is alive in `shared`.
+    imports: usize,
     dec: Dec,
     session: Option<LeftSession>,
     shared: Shared,
@@ -6764,14 +6753,25 @@ slean_base::session_cache! {
 }
 
 /// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
-/// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
-pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
+/// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena), for a question in an environment of these `imports`
+/// ([`Imports::imports_at`]).
+pub fn take_persist(
+    lctx: &lean_types::lean::local_context::LocalContext,
+    imports: usize,
+) -> Box<Persist> {
+    // spec 003 FR17: what a slot has of other imports, which another thread may be freeing, goes here, while a free waits for that. (Such a
+    // question empties it in any case: another set of imports has another store, [`MetaArena`].)
+    let is_its = |p: &Box<Persist>| p.imports == imports;
     PERSIST
-        .with(|p| p.fresh().try_borrow_mut().ok().and_then(|mut g| g.pop()))
+        .with_fresh(|p| {
+            let slot = p.try_borrow_mut().ok()?.pop();
+            slot.filter(is_its)
+        })
         .unwrap_or_else(|| {
             Box::new(Persist {
                 arena: Default::default(),
                 bytes: 0,
+                imports,
                 dec: dec_seal::persist_new_dec(lctx.clone()),
                 session: None,
                 shared: Shared::default(),
@@ -6790,8 +6790,8 @@ pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
         return;
     };
     persist.bytes = bytes;
-    let _ = PERSIST.with(|p| {
-        p.fresh().try_borrow_mut().map(|mut g| {
+    let _ = PERSIST.with_fresh(|p| {
+        p.try_borrow_mut().map(|mut g| {
             if g.len() < 2 {
                 g.push(persist);
             }
@@ -6806,14 +6806,14 @@ pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
 /// doesn't read. The same declaration's next question may.
 pub fn declaration_done() {
     let _ = PERSIST
-        .with(|p| (p.fresh().try_borrow_mut()).map(|mut g| g.retain(|x| x.bytes <= ARENA_KEPT)));
+        .with_fresh(|p| (p.try_borrow_mut()).map(|mut g| g.retain(|x| x.bytes <= ARENA_KEPT)));
     slean_rt::alloc::after_declaration();
 }
 
 /// How many warm [`Persist`] slots this thread keeps for the bound session.
 pub fn warm_persists() -> usize {
     PERSIST
-        .try_with(|p| p.fresh().try_borrow().map_or(0, |g| g.len()))
+        .try_with_fresh(|p| p.try_borrow().map_or(0, |g| g.len()))
         .unwrap_or(0)
 }
 

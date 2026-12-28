@@ -620,11 +620,10 @@ fn decl_code(
     } else {
         LOCAL_CODES.with(|c| {
             let mut c = c.0.write().unwrap();
-            let local = c.current();
-            if local.len() >= LOCAL_CODES_MAX {
-                local.clear();
+            if c.current().len() >= LOCAL_CODES_MAX {
+                c.empties();
             }
-            let (worlds, _) = local
+            let (worlds, _) = (c.current())
                 .entry(addr)
                 .or_insert_with(|| (FxMap::default(), Shared::new(d.clone())));
             worlds.entry(world).or_insert(code).clone()
@@ -790,19 +789,22 @@ impl Objects for Borrowed {
 }
 
 /// Held with the counts of the thread that made it, for that thread's interpreter kept past the
-/// call ([`Env::owned`]): neither `Send` nor `Sync`.
-pub struct Owned {
-    env: LeanEnvironment,
-    opts: Options,
+/// call ([`Env::owned`]): neither `Send` nor `Sync`. (The program may have freed the environment when the interpreter goes: spec 003 FR17.)
+pub struct Owned(slean_base::regions::Kept<(LeanEnvironment, Options)>);
+
+impl Owned {
+    fn both(&self) -> &(LeanEnvironment, Options) {
+        self.0.held().expect("held until it's dropped")
+    }
 }
 
 impl Objects for Owned {
     fn env(&self) -> &LeanEnvironment {
-        &self.env
+        &self.both().0
     }
 
     fn opts(&self) -> &Options {
-        &self.opts
+        &self.both().1
     }
 }
 
@@ -1404,10 +1406,8 @@ impl<O: Objects> LeanEnv<O> {
 
     /// This environment holding its own references, for this thread ([`Owned`]).
     fn owned_copy(&self) -> LeanEnv<Owned> {
-        LeanEnv::of(Owned {
-            env: self.env().clone(),
-            opts: self.opts().clone(),
-        })
+        let both = || (self.env().clone(), self.opts().clone());
+        LeanEnv::of(Owned(slean_base::regions::Kept::of(both)))
     }
 
     /// This environment for any thread: its objects marked multi-threaded, as a value given to a
@@ -3340,11 +3340,24 @@ mod held_environments_tests {
         // (any objects do: nothing asks these for what they are)
         let object = || LObj::new_ctor(0, [LObj::boxed(0)], 0).finish();
         let (env, opts) = (object(), object());
-        let held = || {
+        let both = || {
             let (env, opts) = (env.clone(), opts.clone());
-            SharedObjs::of(&LeanEnvironment::from_obj(env), &Options::from_obj(opts))
+            (LeanEnvironment::from_obj(env), Options::from_obj(opts))
         };
+        // (one that a thread's interpreter keeps, too: it goes with that)
+        let owned = || LeanEnv::of(Owned(slean_base::regions::Kept::of(both)));
         let count = || (env.rc(), opts.rc());
+        let alone = count();
+        drop(owned());
+        assert_eq!(count(), alone, "released");
+        let old = owned();
+        slean_base::regions::count_freed();
+        drop(old);
+        assert_ne!(count(), alone, "forgotten");
+        let held = || {
+            let (env, opts) = both();
+            SharedObjs::of(&env, &opts)
+        };
         let before = {
             drop(held());
             count()

@@ -1035,9 +1035,7 @@ fn file_map_of_string(input: &LString) -> lean_types::lean::data::position::File
         return m;
     }
     let m = crate::data::data::position::of_string(input.clone());
-    let old = LAST_FILE_MAP.with(|c| c.borrow_mut().replace((input.clone(), m.clone())));
-    // the replaced string and map are released outside the borrow
-    drop(old);
+    LAST_FILE_MAP.with(|c| *c.borrow_mut() = Some((input.clone(), m.clone())));
     m
 }
 

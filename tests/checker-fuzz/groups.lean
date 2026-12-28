@@ -463,7 +463,8 @@ def group (dir : System.FilePath) (k : Nat) : M Unit := do
     if isTyped || hasOwn then
       let (its, has) ← if isTyped then typed else if isTexted then (·, "string") <$> texted m parts else quotiented count m at_ !own.isEmpty
       let data ← mkModuleData env
-      saveModuleData (dir / s!"{me}.olean") me { data with constNames := its.map (·.name), constants := its }
+      -- (as a chain of one: since Lean 4.37 that's what puts the tree of the names into the file)
+      saveModuleDataParts me #[(dir / s!"{me}.olean", { data with constNames := its.map (·.name), constants := its })]
       for c in its do text := text ++ s!"  {saidRaw c}\n"
       mods := mods.push { name := me, has := if has != "" then has else hasAny own }
       continue

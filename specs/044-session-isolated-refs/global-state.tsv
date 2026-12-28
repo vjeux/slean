@@ -1051,14 +1051,14 @@ slean-lean	env::pack_read	DEFERRED_EXTS	lazy	immutable	six names that stand in s
 slean-lean	env::pack_read	ANY_DEFERRED	atomic	process	whether the process deferred any pack entries: until then no reader looks, right for every session
 slean-lean	env::pack_read	OPEN	thread-local	immutable	spec 003 FR22: the packs this thread opened, by spec 017 FR74's key: the same pack whatever ran before
 slean-lean	env::pack_read	NUMBERS	lock	immutable	spec 015 FR73: the packs read, each with a number given once, by spec 017 FR74's key: only whether two numbers are one says anything
-slean-lean	env::pack_read::data_packs	D	lock	immutable	spec 015 FR73: the number of the pack each kept part's data was read from, by the data's address (persistent): the same whatever ran before
+slean-lean	env::pack_read	DATA_PACKS	static	immutable	spec 015 FR73: the number of the pack each kept part's data was read from, by the data's address (persistent): the same whatever ran before
 slean-lean	env::pack_read::part_index	HELD	lock	immutable	a pack's part rows by module, held weakly while used, by spec 017 FR74's key: the same rows whatever ran before
-slean-lean	env::pack_read::deferred_table	T	lock	immutable	deferred entries by their marker's address, each with its pack's path, the pack and the row: the same entries whatever ran before
+slean-lean	env::pack_read	DEFERRED	static	immutable	deferred entries by their marker's address, each with its pack's path, the pack and the row: the same entries whatever ran before
 slean-lean	env::pack_read::kept_memos	M	lock	immutable	spec 017 FR54: packs' memos kept by pack (FR74's key) while snapshots may be saved (each row's object built once): the same rows whatever ran before
 slean-lean	env::pack_read::made_markers	M	lock	immutable	spec 017 FR54: the deferred markers snapshot loads made, by pack (FR74's key) and entries row (persistent): the same entries whatever ran before
 slean-lean	env::pack_read	KEEP_MEMOS	atomic	process	spec 017 FR54: whether the process keeps packs' memos (a run saving a snapshot): the process's machinery, right for every session
 slean-lean	env::pack_read	SNAPSHOT	thread-local	thread	spec 017 FR54: the packs of the snapshot this thread saves or loads (and the save's references), set by its guard around the one save or read and restored when it drops: nothing past the call
-slean-lean	env::pack_read::preloaded	P	lock	immutable	parts preloaded from packs, by the pack (spec 017 FR74's key) and module row: the same parts whatever ran before
+slean-lean	env::pack_read	KEPT	static	immutable	parts preloaded from packs, by the pack (spec 017 FR74's key) and module row: the same parts whatever ran before
 slean-lean	env::parallel_import::mode	M	once	immutable	a mode read once from the process environment or configuration, before any session
 slean-lean	env::parallel_import::steps	P	lock	immutable	what is known of the extensions' import steps, by the extension's index, a property of the extensions
 slean-lean	env::reducibility_attrs::get_reducibility_status_core	STATUS_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
@@ -2606,9 +2606,8 @@ slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's b
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
 slean-base	regions	FREED	atomic	process	how many times the process freed regions: a cache holding objects from before it moved forgets them, which is right for every session
 slean-base	regions	READS	thread-local	thread	whether the thread holds the lock of `reading` already: put back as that returns
-slean-base	regions	READING	static	process	locks that nothing is under: a thread holds its own of them while it reads what an environment had that the program may free meanwhile, or lets go of it, and a free takes each once (spec 003 FR17): no program's code runs under one
-slean-base	regions	MINE	thread-local	thread	which of these locks is this thread's: a place in a static table, no Lean object
-slean-base	regions::MINE	NEXT	atomic	process	how many threads have asked for one of these locks: it says which one the next thread has, and any would do
+slean-base	regions	LOCKS	lock	process	a lock for each thread, and which of them nobody has: a thread holds its own while it reads what an environment had that the program may free meanwhile, or lets go of it, and a free takes each once (spec 003 FR17): no program's code runs under one
+slean-base	regions	MINE	thread-local	thread	which of these locks is this thread's, given back as it ends: no Lean object
 slean-base	regions	THEN	once	immutable	what a thread does behind `reading` and `letting_go`: one function of slean-rt-core's, registered by the first promise that is put aside (spec 003 FR17): the same whatever ran before
 slean-base	toolchain::Toolchain::own_kept	OWN	once	immutable	where the file of this program lies: a process stays the program it was started from
 slean-base	concurrency::number	NUMBER	atomic	process	how many threads the process has for its work (spec 010 FR58): one number for all its runs, each of which may have fewer (`desks::Run::keep_to`)
