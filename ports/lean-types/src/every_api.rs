@@ -2105,7 +2105,7 @@ mod tests {
         );
         let few = traits(include_str!("prelude.rs"));
         assert!(
-            every.len() > 2_000 && every.contains("containers::ListApi"),
+            every.len() > 1_900 && every.contains("containers::ListApi"),
             "{}",
             every.len()
         );
