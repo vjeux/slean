@@ -395,7 +395,8 @@ impl Plan {
             if DECLARES.contains(says) && !has.insert(*name) {
                 continue;
             }
-            let keeper = imports.get(own % imports.len().max(1)).map_or(k, |i| i.0);
+            // (one that imports nothing asks for one that it hasn't: to ask for its own ends its process, official Lean's too, and with it each build)
+            let keeper = (imports.get(own % imports.len().max(1))).map_or(k + 1, |i| i.0);
             let of = [
                 ("NAME", format!("n{name}")),
                 ("NOTE", format!("note{name}")),
