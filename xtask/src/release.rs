@@ -4519,6 +4519,7 @@ fn publish(args: &Args) -> Result<(), String> {
         // what it fixes.
         let main = main()?;
         crate::release_gate::soundness_covered(&root, &main, &tag.name(), &commit)?;
+        crate::rebuilds::cut(&root, &commit, tag.version)?;
         say_what_came_since(&commit)?;
         if let Some(n) = notes.as_deref() {
             crate::release_gate::notes_backed(&root, &main, &tag.name(), &commit, n)?;
