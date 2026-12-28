@@ -1,0 +1,68 @@
+An extension's state that holds a task, a reference and a thunk, where the environment is never freed (`leakEnv`): slean makes a large state on another thread, and
+marks it there. The task waits for a promise that the function of a later extension keeps, in the same import: so nobody may wait for it before that one ran.
+What the reference holds is what the later function put there. (With 64 threads: with four, none is left for a state.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Ext.lean
+import Lean.EnvExtension
+open Lean
+/-- What the state holds. -/
+structure State where
+  task : Task Nat
+  cell : IO.Ref (List Nat)
+  late : Thunk (List Nat)
+deriving Nonempty
+initialize last : IO.Ref (Option (IO.Promise Nat × IO.Ref (List Nat))) ← IO.mkRef none
+unsafe def stateImpl (es : Array (Array Nat)) : State := unsafeBaseIO do
+  let n := es.foldl (fun k a => k + a.size) 0
+  let cell ← IO.mkRef [n]
+  if n < 1000 then return { task := .pure n, cell, late := Thunk.pure [n] }
+  let p ← IO.Promise.new
+  last.set (some (p, cell))
+  return { task := p.result!.map (· + n), cell, late := Thunk.mk fun _ => List.replicate 3 n }
+@[implemented_by stateImpl] opaque state (es : Array (Array Nat)) : State
+instance : Inhabited State := ⟨state #[]⟩
+/-- Each module after this one has more entries of it than any other extension has here: so its state is made ahead, on another thread, if any is. -/
+initialize waits : SimplePersistentEnvExtension Nat State ←
+  registerSimplePersistentEnvExtension { addEntryFn := fun s _ => s, addImportedFn := state, toArrayFn := fun _ => Array.range 60000 }
+/-- An import calls this one's function after that of `waits`. -/
+initialize later : PersistentEnvExtension Nat Nat Nat ←
+  registerPersistentEnvExtension {
+    mkInitial := pure 0
+    addImportedFn := fun _ => do
+      if let some (p, cell) ← last.get then
+        IO.sleep 50
+        cell.modify (7 :: ·)
+        p.resolve 5
+      return 1
+    addEntryFn := fun s _ => s
+    exportEntriesFn := fun _ => #[] }
+--! file Adv/Many.lean
+import Adv.Ext
+def many := 1
+--! file again.txt
+import Adv.Ext
+open Lean
+unsafe def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  for leakEnv in [true, false, true] do
+    enableInitializersExecution
+    let env ← importModules #[{ module := `Adv.Many }] {} (leakEnv := leakEnv) (loadExts := true)
+    let s := waits.getState env
+    IO.println s!"{s.task.get} {← s.cell.get} {s.late.get} {later.getState env}"
+--! alone Adv/Ext.lean
+--! run lake env env LEAN_NUM_THREADS=64 lean --run again.txt
+--! probe
+import Adv.Many
+open Lean in
+#eval show CoreM Unit from do
+  let s := waits.getState (← getEnv)
+  IO.println s!"{s.task.get} {← s.cell.get} {s.late.get}"
+--! step more entries
+--! edit Adv/Ext.lean: 60000 ==> 70000
