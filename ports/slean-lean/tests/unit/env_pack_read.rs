@@ -4,7 +4,6 @@
 
 use lean_obj::LString;
 use lean_types::List;
-use lean_types::OptionApi as _;
 use lean_types::ProdApi as _;
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
@@ -19,60 +18,6 @@ use slean_lean::env::pack_read::{Parts, find_module, open_pack, package_modules,
 use slean_pack::adapter::held_part_pack;
 use slean_pack::held::{Found, Held, module_in};
 use std::path::{Path, PathBuf};
-use std::sync::Once;
-
-fn init() {
-    static INIT: Once = Once::new();
-    // SAFETY: initializes slean-rt once for the test process.
-    INIT.call_once(|| unsafe { slean_rt::lean::lean_initialize_runtime_module() });
-}
-
-fn lib_lean() -> PathBuf {
-    let root = slean_test_env::stock_lean().expect("stock Lean");
-    root.join("lib").join("lean")
-}
-
-/// spec 017 FR54: the parts a module pack's reader builds carry v4.37's constant tries
-/// (`constTrie?`, `extraConstTrie?`), which the pack does not store and `finalizeImport` reads
-/// with `get!`. Without them the import would hold none of the module's constants. Each part's
-/// tree finds every constant of the part.
-#[test]
-fn a_module_packs_parts_have_their_constant_tries() {
-    init();
-    let olean = lib_lean().join("Init").join("Coe.olean");
-    let img = slean_olean::image::Image::open_module(&olean).unwrap();
-    let pack = slean_pack::adapter::module_pack(
-        &slean_base::name!("Init.Coe").into(),
-        &img,
-        None,
-        Vec::new(),
-    )
-    .unwrap();
-    let tmp = std::env::temp_dir().join(format!("slean-pack-read-{}", std::process::id()));
-    std::fs::create_dir_all(tmp.join("Init")).unwrap();
-    let own = tmp.join("Init").join("Coe.slean");
-    std::fs::write(&own, pack).unwrap();
-    let parts = slean_lean::env::pack_read::read_parts(&own, false, usize::MAX).unwrap();
-    assert!(!parts.is_empty());
-    let mut found = 0;
-    for p in parts.iter() {
-        let md = p.fst();
-        let trie = md
-            .const_trie_q()
-            .get()
-            .expect("the part's constTrie?")
-            .clone()
-            .into_obj();
-        assert!(md.extra_const_trie_q().get().is_some(), "extraConstTrie?");
-        for n in md.const_names().iter() {
-            let r = slean_lean::env::const_trie::const_trie_find(&trie, n.clone());
-            assert!(!r.is_scalar(), "{n:?} is not in its part's tree");
-            found += 1;
-        }
-    }
-    assert!(found > 0);
-    std::fs::remove_dir_all(&tmp).unwrap();
-}
 
 pub(crate) fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))

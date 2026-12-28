@@ -4,10 +4,9 @@
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use slean_lean::env::const_trie::{
-    Taken, another_s, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays,
-    of_names, taken_names,
+    Taken, another_s, collect_duplicates, first_entry, merge_module_trees_lazy, taken_names,
 };
-use slean_rt::containers::const_trie as rt;
+use slean_rt::containers::const_trie::{self as rt, of_arrays, of_names};
 
 /// The name of the dotted components `s`, from `anonymous` (`lean_box(0)`).
 fn name(s: &str) -> Name {
@@ -280,13 +279,14 @@ fn the_names_another_module_took_are_noted() {
 /// declare; slean's `ofArrays`/`ofNames` rebuild the stored trees. Here rather than in
 /// slean-olean-abi's tests because slean-lean's code needs the C entries slean-frontend links.
 mod v4_37_reference {
-    use lean_obj::{LArray, LString, Value};
+    use lean_obj::{LArray, LString, Obj, Value};
     use lean_types::ProdApi as _;
     use lean_types::containers::OptionApi as _;
     use lean_types::init::prelude::Name;
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
-    use lean_types::lean::environment::ModuleDataApi as _;
+    use lean_types::lean::environment::{ModuleData, ModuleDataApi as _};
     use slean_rt::lean::*;
+    use std::collections::HashMap;
     use std::path::{Path, PathBuf};
     use std::sync::Once;
 
@@ -435,7 +435,7 @@ mod v4_37_reference {
     /// equal hashes included), for every part of every `Init` module.
     #[test]
     fn v4_37_const_tries_are_built_as_lean_builds_them() {
-        use slean_lean::env::const_trie::{of_arrays, of_names};
+        use slean_rt::containers::const_trie::{of_arrays, of_names};
         init();
         let mut files = Vec::new();
         oleans(&lib_lean().join("Init"), &mut files);
@@ -474,5 +474,129 @@ mod v4_37_reference {
             }
         }
         assert!(parts_checked > 100, "only {parts_checked} parts checked");
+    }
+
+    /// The modules of stock Lean's `Init`, and the one whose names have one hash, each with its `.olean` file.
+    fn modules(dir: &Path) -> Vec<(slean_base::names::Name, PathBuf)> {
+        let (lib, mut files) = (lib_lean(), Vec::new());
+        oleans(&lib.join("Init"), &mut files);
+        let init = files.into_iter().map(|f| {
+            let of = f.strip_prefix(&lib).expect("a file of the library's");
+            (
+                slean_base::modname::of_path(&of.with_extension("")).expect("a module's name"),
+                f,
+            )
+        });
+        let one_hash = (
+            slean_base::name!("A").into(),
+            slean_test_env::names_of_one_hash(dir),
+        );
+        init.chain([one_hash]).collect()
+    }
+
+    /// The two trees of a part of a module, each node after the one that it's below: its constructor, its name, which of the part's constants its value is
+    /// (`None`: it has none), how many are below it.
+    fn nodes(md: &ModuleData) -> Vec<(u8, slean_base::names::Name, Option<usize>, usize)> {
+        let constants = LArray::<Obj>::cast_ref(md.constants().as_obj()).as_slice();
+        let at: HashMap<usize, usize> = (constants.iter().enumerate())
+            .map(|(i, c)| (c.addr(), i))
+            .collect();
+        let (tree, extra) = (md.const_trie_q(), md.extra_const_trie_q());
+        let extra = extra.get().expect("extraConstTrie?").as_obj().clone();
+        let mut left = vec![
+            (extra, true),
+            (tree.get().expect("constTrie?").as_obj().clone(), false),
+        ];
+        let mut nodes = Vec::new();
+        while let Some((t, is_extra)) = left.pop() {
+            let c = t.ctor().expect("a ConstTrie");
+            let below = match c.tag() {
+                0 => &[],
+                tag => LArray::<Obj>::cast_ref(c.field(tag as usize)).as_slice(),
+            };
+            let val = (c.tag() != 1).then(|| c.field(1));
+            if is_extra {
+                assert!(val.is_none_or(|v| v.unbox() == Some(0)), "`()`");
+            }
+            let val = val.filter(|_| !is_extra).map(|v| at[&v.addr()]);
+            let name = lean_types::names::kept(Name::cast_ref(c.field(0)));
+            nodes.push((c.tag(), name, val, below.len()));
+            left.extend(below.iter().rev().map(|t| (t.clone(), is_extra)));
+        }
+        nodes
+    }
+
+    /// spec 017 FR54: a pack has no trees of names, so its reader makes them of its rows: the very ones that stock Lean put into the module's files, node by node in their order, each value the constant
+    /// itself. For all of `Init`, and where names have one hash: there the order is what Lean's sort leaves.
+    #[test]
+    fn a_packs_trees_are_the_ones_in_the_files() {
+        init();
+        let dir = std::env::temp_dir().join(format!("slean-trees-{}", std::process::id()));
+        let (mut parts_seen, mut nodes_seen) = (0, 0);
+        for (i, (name, file)) in modules(&dir).into_iter().enumerate() {
+            let img = slean_olean::image::Image::open_module(&file).unwrap();
+            let pack = slean_pack::adapter::module_pack(&name, &img, None, Vec::new()).unwrap();
+            let own = dir.join(format!("{i}.slean"));
+            std::fs::write(&own, pack).unwrap();
+            let of_pack = slean_lean::env::pack_read::read_parts(&own, false, usize::MAX).unwrap();
+            let files = parts(&file);
+            let files = files
+                .iter()
+                .map(|p| FilePath::mk(LString::new(p.to_str().unwrap())));
+            let of_files = slean_lean::env::module_data::read_module_data_parts(&files.collect());
+            let of_files = of_files.unwrap_or_else(|e| panic!("{name}: {:?}", e.as_obj()));
+            assert_eq!(of_pack.len(), of_files.len(), "{name}");
+            for (of_pack, of_file) in of_pack.iter().zip(of_files.iter()) {
+                let (of_pack, of_file) = (nodes(of_pack.fst()), nodes(of_file.fst()));
+                assert!(
+                    of_pack == of_file,
+                    "{name}: {of_pack:?}, in the file {of_file:?}"
+                );
+                (parts_seen, nodes_seen) = (parts_seen + 1, nodes_seen + of_pack.len());
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        println!("{parts_seen} parts, {nodes_seen} nodes");
+        assert!(parts_seen > 100 && nodes_seen > 10_000);
+    }
+
+    /// spec 017 FR54: a pack that somebody has changed so that two of its rows are one name, its ids right again, is refused where both would be in a tree: each had a node of its own there, where Lean has
+    /// one.
+    #[test]
+    fn a_name_with_two_rows_is_refused() {
+        use slean_term::NameView;
+        init();
+        let dir = std::env::temp_dir().join(format!("slean-two-rows-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let img = slean_olean::image::Image::open_module(&lib_lean().join("Init/Coe.olean"));
+        let name = slean_base::name!("Init.Coe").into();
+        let bytes = slean_pack::adapter::module_pack(&name, &img.unwrap(), None, Vec::new());
+        let mut bytes = bytes.unwrap();
+        let pack = slean_pack::raw::Pack::of_bytes(bytes.clone()).unwrap();
+        let terms = slean_pack::terms::TermTables::of(&pack).unwrap();
+        let above = |id: u32| match terms.name(id).unwrap().view() {
+            NameView::Str(p, _) | NameView::Num(p, _) => Some(p.0),
+            NameView::Anonymous => None,
+        };
+        let consts = pack.consts().unwrap();
+        let first = slean_pack::adapter::part_infos(&pack).unwrap()[0].consts;
+        let names: Vec<u32> = (first.0..first.1)
+            .map(|c| consts.get(c).unwrap().name)
+            .collect();
+        let two = |a: u32| names.iter().map(move |&b| (a as usize, b as usize));
+        let mut two = names.iter().flat_map(|&a| two(a));
+        let two = two.find(|&(a, b)| a < b && above(a as u32) == above(b as u32));
+        let (one, other) = two.expect("two constants below one name");
+        let is_names =
+            |s: &&slean_pack::raw::SectionEntry| s.kind == slean_pack::format::SectionKind::Name;
+        let rows = pack.sections.iter().find(is_names).unwrap().range.start;
+        bytes.copy_within(rows + 24 * one..rows + 24 * (one + 1), rows + 24 * other);
+        let own = dir.join("Coe.slean");
+        std::fs::write(&own, slean_pack::write::sealed_again(bytes)).unwrap();
+        let read = slean_lean::env::pack_read::read_parts(&own, false, usize::MAX);
+        let said = read.err().expect("it's refused");
+        let said = slean_init::system::init::system::io_error::to_string(said);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(said.as_str().contains("two rows for the name"), "{said:?}");
     }
 }

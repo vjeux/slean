@@ -19,33 +19,15 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
+use slean_base::hash::table::FxHashSet;
 use slean_base::names;
 use slean_rt::containers::const_trie::{self as rt, LookupCache};
 use slean_rt::containers::name::hash_of as name_hash;
-use std::collections::{HashMap, HashSet};
 
 lean_obj::import! {
     /// `Thunk.mk fn` (lean.h's `lean_mk_thunk`): a thunk whose value `fn ()` computes on first
     /// access.
     fn mk_thunk(f: Obj) -> Obj = "lean_mk_thunk";
-}
-
-/// A name as a hash map key: Lean's structural equality, its stored hash.
-struct Key(Obj);
-
-impl PartialEq for Key {
-    fn eq(&self, other: &Key) -> bool {
-        use slean_rt::containers::key::Key as _;
-        Name::cast_ref(&self.0).key_eq(Name::cast_ref(&other.0))
-    }
-}
-
-impl Eq for Key {}
-
-impl std::hash::Hash for Key {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(name_hash(&self.0));
-    }
 }
 
 /// `Option α`: `none` (the boxed 0) or `some a` (constructor 1).
@@ -67,18 +49,6 @@ fn unpair(p: &Obj) -> (Obj, Obj) {
     (c.field(0).clone(), c.field(1).clone())
 }
 
-/// `ConstTrie.mk key val? children`: the node of the shape its value and children make
-/// (`children` sorted by key hash).
-pub fn trie_mk(key: Obj, val: Option<Obj>, children: Vec<Obj>) -> Obj {
-    match (val, children.is_empty()) {
-        (Some(v), true) => Obj::new_ctor(0, [key, v], 0).finish(),
-        (Some(v), false) => {
-            Obj::new_ctor(2, [key, v, LArray::from_vec(children).into_obj()], 0).finish()
-        }
-        (None, _) => Obj::new_ctor(1, [key, LArray::from_vec(children).into_obj()], 0).finish(),
-    }
-}
-
 /// `ConstTrie.val?`.
 fn trie_val(t: &Obj) -> Option<&Obj> {
     let c = t.ctor().expect("a ConstTrie");
@@ -95,89 +65,6 @@ fn trie_children(t: &Obj) -> &[Obj] {
     }
 }
 
-/// `parentOf n`: its prefix (`anonymous`'s is itself).
-fn parent_of(n: &Obj) -> Obj {
-    n.ctor().map_or_else(|| n.clone(), |c| c.field(0).clone())
-}
-
-/// `ConstTrie.Builder`: each prefix's value, the prefixes whose edge from their parent is
-/// recorded, and each prefix's children in the order they were first seen.
-#[derive(Default)]
-struct Builder {
-    values: HashMap<Key, Obj>,
-    seen: HashSet<Key>,
-    children: HashMap<Key, Vec<Obj>>,
-}
-
-impl Builder {
-    /// `Builder.addName b cur`: the edges from `cur` and its prefixes to their parents, up to the
-    /// first one seen.
-    fn add_name(&mut self, cur: &Obj) {
-        let mut cur = cur.clone();
-        while cur.ctor().is_some() && !self.seen.contains(&Key(cur.clone())) {
-            self.seen.insert(Key(cur.clone()));
-            let p = parent_of(&cur);
-            self.children.entry(Key(p.clone())).or_default().push(cur);
-            cur = p;
-        }
-    }
-
-    /// `Builder.toTrie b key fuel`: the subtree for `key`, its children sorted by key hash (Lean's `qsort`), without its `fuel`:
-    /// a name is an object made after its prefix, so no edge leads back. As deep as the longest name has parts, whatever the
-    /// stack's size: a pack's modules are built on helpers' stacks.
-    fn to_trie(&self, key: Obj) -> Obj {
-        let children = |key: &Obj| {
-            let cs = self.children.get(&Key(key.clone()));
-            cs.map_or(&[][..], Vec::as_slice).iter()
-        };
-        // (the nodes on the way down, each with the children that are still to be built and those that are)
-        let mut open = vec![(children(&key), Vec::new(), key)];
-        loop {
-            let (left, _, _) = open.last_mut().expect("the root closes last");
-            if let Some(c) = left.next() {
-                open.push((children(c), Vec::new(), c.clone()));
-                continue;
-            }
-            let (_, mut cs, key) = open.pop().expect("looked at above");
-            slean_base::sort::qsort(&mut cs, |a: &Obj, b: &Obj| {
-                name_hash(rt::trie_key(a)) < name_hash(rt::trie_key(b))
-            });
-            let val = self.values.get(&Key(key.clone())).cloned();
-            let node = trie_mk(key, val, cs);
-            match open.last_mut() {
-                Some((_, siblings, _)) => siblings.push(node),
-                None => return node,
-            }
-        }
-    }
-
-    /// The tree from the anonymous root.
-    fn finish(&self) -> Obj {
-        self.to_trie(Obj::boxed(0))
-    }
-}
-
-/// `ConstTrie.ofArrays names vals`: the tree mapping `names[i]` to `vals[i]`; of duplicate names,
-/// the last occurrence wins.
-pub fn of_arrays(names: &[Obj], vals: &[Obj]) -> Obj {
-    let mut b = Builder::default();
-    for (n, v) in names.iter().zip(vals) {
-        b.values.insert(Key(n.clone()), v.clone());
-        b.add_name(n);
-    }
-    b.finish()
-}
-
-/// `ConstTrie.ofNames names`: the tree holding `names` as keys (each value `()`).
-pub fn of_names(names: &[Obj]) -> Obj {
-    let mut b = Builder::default();
-    for n in names {
-        b.values.insert(Key(n.clone()), Obj::boxed(0));
-        b.add_name(n);
-    }
-    b.finish()
-}
-
 /// A name of which the module's tree `t` doesn't say what its lists do: one that a search doesn't find, or finds with another value than
 /// its object of `vals` (none given: of any), or one that the tree has and `names` hasn't, or that it has twice.
 pub fn another_s(t: &Obj, names: &[Obj], vals: Option<&[Obj]>) -> Option<Obj> {
@@ -189,12 +76,12 @@ pub fn another_s(t: &Obj, names: &[Obj], vals: Option<&[Obj]>) -> Option<Obj> {
     if let Some((_, n)) = not_found {
         return Some(n.clone());
     }
-    let listed: HashSet<Key> = names.iter().map(|n| Key(n.clone())).collect();
+    let listed: FxHashSet<rt::Key> = names.iter().map(|n| rt::Key(n.clone())).collect();
     // (each name once: a file that no Lean wrote can have a node below several)
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     let mut left = vec![t];
     while let Some(t) = left.pop() {
-        let key = Key(rt::trie_key(t).clone());
+        let key = rt::Key(rt::trie_key(t).clone());
         let is = trie_val(t).is_none() || listed.contains(&key);
         if !seen.insert(key) || !is {
             return Some(rt::trie_key(t).clone());
@@ -487,7 +374,7 @@ lean_obj::lean_const! {
 
 #[lean_obj::lean_export("Lean.ConstTrie.ofArrays", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn const_trie_of_arrays(names: &LArray<Name>, vals: &LArray<Obj>) -> Obj {
-    of_arrays(
+    rt::of_arrays(
         LArray::<Obj>::cast_ref(names.as_obj()).as_slice(),
         vals.as_slice(),
     )
@@ -495,13 +382,13 @@ pub fn const_trie_of_arrays(names: &LArray<Name>, vals: &LArray<Obj>) -> Obj {
 
 #[lean_obj::lean_export("Lean.ConstTrie.ofNames", boxed)]
 pub fn const_trie_of_names(names: &LArray<Name>) -> Obj {
-    of_names(LArray::<Obj>::cast_ref(names.as_obj()).as_slice())
+    rt::of_names(LArray::<Obj>::cast_ref(names.as_obj()).as_slice())
 }
 
 #[lean_obj::lean_export("Lean.ConstTrie.mk", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn const_trie_mk(key: Name, val: &Obj, children: LArray<Obj>) -> Obj {
     let val = val.ctor().map(|c| c.field(0).clone());
-    trie_mk(key.into_obj(), val, children.as_slice().to_vec())
+    rt::trie_mk(key.into_obj(), val, children)
 }
 
 #[lean_obj::lean_export("Lean.ConstTrie.find?", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]

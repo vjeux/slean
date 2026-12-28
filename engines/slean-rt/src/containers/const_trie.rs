@@ -18,6 +18,8 @@ use super::name::hash_of;
 use super::regions::Kept;
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
+use slean_base::const_trie::{Trees, tree_of};
+use slean_base::hash::table::FxHashMap;
 use slean_base::regions::reading;
 
 /// `lastPartEq a b`: whether the final components agree (both prefixes known to be equal).
@@ -76,6 +78,97 @@ fn prefixes_of(n: &Name) -> Vec<&Obj> {
 /// `ConstTrie.key`.
 pub fn trie_key(t: &Obj) -> &Obj {
     t.ctor().expect("a ConstTrie").field(0)
+}
+
+/// A name as a hash map key: Lean's structural equality, its stored hash.
+#[derive(Clone)]
+pub struct Key(pub Obj);
+
+impl PartialEq for Key {
+    fn eq(&self, other: &Key) -> bool {
+        use super::key::Key as _;
+        Name::cast_ref(&self.0).key_eq(Name::cast_ref(&other.0))
+    }
+}
+
+impl Eq for Key {}
+
+impl std::hash::Hash for Key {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(hash_of(&self.0));
+    }
+}
+
+/// `ConstTrie.mk key val? children`: the node of the shape its value and children make
+/// (`children` sorted by key hash).
+pub fn trie_mk(key: Obj, val: Option<Obj>, children: LArray<Obj>) -> Obj {
+    match (val, children.is_empty()) {
+        (Some(v), true) => leaf(key, v),
+        (Some(v), false) => Obj::new_ctor(2, [key, v, children.into_obj()], 0).finish(),
+        (None, _) => Obj::new_ctor(1, [key, children.into_obj()], 0).finish(),
+    }
+}
+
+/// `ConstTrie.leaf key val`.
+fn leaf(key: Obj, val: Obj) -> Obj {
+    Obj::new_ctor(0, [key, val], 0).finish()
+}
+
+/// [`trie_mk`] of `children` that are in no array yet.
+pub fn trie_of(key: Obj, val: Option<Obj>, children: &[Obj]) -> Obj {
+    match val {
+        Some(v) if children.is_empty() => leaf(key, v),
+        val => trie_mk(key, val, LArray::from_slice(children)),
+    }
+}
+
+/// `parentOf n`: its prefix (`anonymous`'s is itself).
+pub fn parent_of(n: &Obj) -> Obj {
+    n.ctor().map_or_else(|| n.clone(), |c| c.field(0).clone())
+}
+
+/// The names of a module that's saved, by their objects: equal ones can be several there.
+#[derive(Default)]
+struct ByObjects(FxHashMap<Key, u32>);
+
+impl Trees for ByObjects {
+    type Name = Key;
+    type Val = Obj;
+    type Tree = Obj;
+    type Error = std::convert::Infallible;
+
+    fn above(&self, name: &Key) -> Result<Option<Key>, Self::Error> {
+        Ok(name.0.ctor().map(|_| Key(parent_of(&name.0))))
+    }
+
+    fn hash(&self, name: &Key, _: u64) -> Result<u64, Self::Error> {
+        Ok(hash_of(&name.0))
+    }
+
+    fn place(&mut self, name: &Key) -> &mut u32 {
+        self.0.entry(name.clone()).or_default()
+    }
+
+    fn make(&mut self, name: &Key, val: Option<Obj>, below: &[Obj]) -> Result<Obj, Self::Error> {
+        Ok(trie_of(name.0.clone(), val, below))
+    }
+}
+
+/// `ConstTrie.ofArrays names vals`, `ConstTrie.ofNames names` with `()` for each value.
+fn of_objects(named: impl Iterator<Item = (Obj, Obj)>) -> Obj {
+    let named = named.map(|(n, v)| (Key(n), v));
+    let Ok(tree) = tree_of(&mut ByObjects::default(), Key(Obj::boxed(0)), named);
+    tree
+}
+
+/// `ConstTrie.ofArrays names vals`: the tree mapping `names[i]` to `vals[i]`.
+pub fn of_arrays(names: &[Obj], vals: &[Obj]) -> Obj {
+    of_objects(names.iter().cloned().zip(vals.iter().cloned()))
+}
+
+/// `ConstTrie.ofNames names`: the tree holding `names` as keys (each value `()`).
+pub fn of_names(names: &[Obj]) -> Obj {
+    of_objects(names.iter().map(|n| (n.clone(), Obj::boxed(0))))
 }
 
 /// `ConstTrie.findAux t path i`: the value of `path[0]` below `t`, the node for `path[i]` (the

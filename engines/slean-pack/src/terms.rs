@@ -15,6 +15,7 @@ use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
 use crate::tables::{Most, number};
 use crate::write::Section;
+use slean_base::hash::table::FxHashSet;
 use slean_base::names::{self, Name};
 use slean_term::{
     DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId,
@@ -670,25 +671,41 @@ impl<'a> TermTables<'a> {
     ) -> Result<R, Error> {
         let mut parts = Vec::new();
         // (a name's prefix is an earlier row: this ends)
-        loop {
-            let (prefix, part) = match self.name(id)?.view() {
-                NameView::Anonymous => break,
-                NameView::Str(p, s) => (p, names::Part::Str(self.str(s.0)?)),
-                NameView::Num(p, NameNumber::Small(n)) => (p, names::Part::Num(n)),
-                NameView::Num(p, NameNumber::Big(digits)) => {
-                    (p, names::Part::Big(self.str(digits.0)?))
-                }
-            };
+        while let Some((prefix, part)) = self.last_part(id)? {
             parts.push(part);
-            id = prefix.0;
+            id = prefix;
         }
         parts.reverse();
         Ok(f(&parts))
     }
 
+    /// The prefix of name `id`, and its last part. The anonymous name has none.
+    pub fn last_part(&self, id: u32) -> Result<Option<(u32, names::Part<'a>)>, Error> {
+        Ok(match self.name(id)?.view() {
+            NameView::Anonymous => None,
+            NameView::Str(p, s) => Some((p.0, names::Part::Str(self.str(s.0)?))),
+            NameView::Num(p, NameNumber::Small(n)) => Some((p.0, names::Part::Num(n))),
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                Some((p.0, names::Part::Big(self.str(digits.0)?)))
+            }
+        })
+    }
+
     /// Name `id`, kept.
     pub fn kept_name(&self, id: u32) -> Result<Name, Error> {
         self.name_parts(id, |parts| parts.iter().copied().collect())
+    }
+
+    /// An error if two of these rows are one name: a pack has a name once, and whoever goes by rows goes by that.
+    pub fn are_apart(&self, rows: impl Iterator<Item = u32>) -> Result<(), Error> {
+        let mut names = FxHashSet::default();
+        for row in rows {
+            let name = self.kept_name(row)?;
+            if !names.insert(name.clone()) {
+                return Err(Error::Directory(format!("two rows for the name {name}")));
+            }
+        }
+        Ok(())
     }
 
     /// Whether name `id` is `name`: by the hash that the pack has beside it, which tells nearly all others apart, then by their
@@ -698,20 +715,12 @@ impl<'a> TermTables<'a> {
             return Ok(false);
         }
         for want in name.parts().rev() {
-            let (prefix, part) = match self.name(id)?.view() {
-                NameView::Anonymous => return Ok(false),
-                NameView::Str(p, s) => (p, names::Part::Str(self.str(s.0)?)),
-                NameView::Num(p, NameNumber::Small(n)) => (p, names::Part::Num(n)),
-                NameView::Num(p, NameNumber::Big(digits)) => {
-                    (p, names::Part::Big(self.str(digits.0)?))
-                }
-            };
-            if part != want {
-                return Ok(false);
+            match self.last_part(id)? {
+                Some((prefix, part)) if part == want => id = prefix,
+                _ => return Ok(false),
             }
-            id = prefix.0;
         }
-        Ok(matches!(self.name(id)?.view(), NameView::Anonymous))
+        Ok(self.last_part(id)?.is_none())
     }
 
     /// The number `n` of a name's component, in decimal.

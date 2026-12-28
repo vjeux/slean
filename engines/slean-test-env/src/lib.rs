@@ -173,6 +173,21 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
     found.clone()
 }
 
+/// The `.olean` file of a module whose names have one hash (Lean's has one for all numbers from 2^64 on, and 17), which stock Lean writes into `dir`.
+pub fn names_of_one_hash(dir: &Path) -> PathBuf {
+    let text = "import Lean\nopen Lean\nrun_cmd do\n  for n in [44, 33, 2 ^ 64 + 50, 10, 2 ^ 64 + 7, 12, 2 ^ 64 + 26, 2 ^ 64 + 54, 5] do\n    \
+                Elab.Command.liftCoreM <| addDecl <| .axiomDecl\n      \
+                { name := .num `a n, levelParams := [], type := .const ``Nat [], isUnsafe := false }\n";
+    std::fs::create_dir_all(dir).expect("a directory for the module");
+    std::fs::write(dir.join("A.lean"), text).expect("the module's source");
+    let stock = stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    let mut lean = Command::new(stock.join("bin/lean"));
+    let made = lean.args(["-o", "A.olean", "A.lean"]).current_dir(dir);
+    let made = made.output().expect("stock Lean");
+    assert!(made.status.success(), "{made:?}");
+    dir.join("A.olean")
+}
+
 /// Stock Lean's toolchain of another release, `4.30.0`, where elan has it.
 pub fn stock_that_elan_has(release: &str) -> Option<PathBuf> {
     let dir = elans(&format!("leanprover/lean4:v{release}")).ok()?;
