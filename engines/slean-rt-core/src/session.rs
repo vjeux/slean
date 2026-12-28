@@ -1119,11 +1119,16 @@ struct Sharing {
     runs: usize,
     /// Whether that code has a native library, or is about to: no other run may share the process.
     closed: bool,
+    /// Whether two of them were seen beside each other, and until then the last one that asked ([`has_company`]).
+    met: bool,
+    alone: Weak<Session>,
 }
 
 static SHARING: Mutex<Sharing> = Mutex::new(Sharing {
     runs: 0,
     closed: false,
+    met: false,
+    alone: Weak::new(),
 });
 static SHARING_LESS: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
 
@@ -1147,6 +1152,27 @@ pub fn share_process() -> Option<Shared> {
     }
     sharing.runs += 1;
     Some(Shared(()))
+}
+
+/// spec 012 FR5: whether two of a build's files have run beside each other in this process so far, the one bound to this thread among them. A file makes
+/// something for others only from then on: until then it has nobody to share with, and a build whose files run one behind the other never has.
+pub fn has_company() -> bool {
+    let Some(me) = current().filter(|s| s.shares()) else {
+        return false;
+    };
+    let mut sharing = lock(&SHARING);
+    if sharing.met {
+        return true;
+    }
+    let other = sharing.alone.upgrade();
+    let runs = |s: &Arc<Session>| !Arc::ptr_eq(s, &me) && !s.is_over();
+    let met = other.as_ref().is_some_and(runs);
+    sharing.met = met;
+    sharing.alone = Arc::downgrade(&me);
+    // (the other one goes with no lock held: this may be all that's left of it)
+    drop(sharing);
+    drop(other);
+    met
 }
 
 /// spec 044 FR43: `load`, by which code of the process's own opens a native library for the whole

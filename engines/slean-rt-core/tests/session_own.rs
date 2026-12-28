@@ -1080,3 +1080,28 @@ fn a_global_condvar_is_each_session_s_own() {
         assert!(WOKEN.load(Ordering::SeqCst));
     });
 }
+
+/// spec 012 FR5: a file has nobody to share with however many files its build had before it: they're over. As soon as two run beside each other both have
+/// company, and so has every file after them. What isn't a build's file has none. (grh-lean, Dec 28, 2026: one module behind an edit took 5.5 s for 4.0.)
+#[test]
+fn who_runs_beside_nobody_has_nobody_to_share_with() {
+    in_a_child("who_runs_beside_nobody_has_nobody_to_share_with", || {
+        let has = |s: &Arc<Session>| s.run(session::has_company).ok().expect("it ran");
+        let of_lake = Session::new();
+        let mut over = Vec::new();
+        for _ in 0..3 {
+            let alone = sharing(true);
+            // (it asks once for each thing that it could share)
+            assert!(!has(&alone) && !has(&alone) && !has(&of_lake));
+            // (who is over may be there still, until another thread has freed it)
+            alone.end();
+            over.push(alone);
+        }
+        let [one, beside] = [(); 2].map(|()| sharing(true));
+        assert!(!has(&one) && has(&beside) && has(&one));
+        assert!(!has(&of_lake) && !session::has_company());
+        one.end();
+        beside.end();
+        assert!(has(&sharing(true)), "the build is one whose files do");
+    });
+}

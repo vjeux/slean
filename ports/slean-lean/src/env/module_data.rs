@@ -2598,10 +2598,11 @@ fn cold_const_maps(
             extra.as_obj(),
             LArray::from_vec(public_data.clone()).as_obj(),
             LArray::from_vec(first_parts).as_obj(),
-            // (a session's threads share its import: `slean_olean_abi::import::Life`)
+            // (a session's threads share its import, and files beside each other the names of their modules: `slean_olean_abi::import::Life`)
             match leak_env {
                 true => 1,
-                false if lean_obj::session::bound() => 2,
+                false if lean_obj::session::has_company() => 2,
+                false if lean_obj::session::bound() => 3,
                 false => 0,
             },
         ),

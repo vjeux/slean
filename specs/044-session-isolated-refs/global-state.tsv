@@ -2725,7 +2725,7 @@ slean-lean	server::server::watchdog::ensure_frontend	STARTED	once	process	the la
 slean-driver	crate	SLEAN_BINARY	atomic	immutable	set once at the very start of slean's own `main`, before any session: whether the process is slean's binary, the same whatever ran before
 slean-lean	parser::safe::lams	COLLECTED	thread-local	thread	a set of this thread, made and dropped around one collection of a parser's tokens or kinds (spec 023 FR90)
 slean-rt-core	session	ACTS	thread-local	thread	how many tasks this thread made for a session, and how often its Lean code reached outside Lean (spec 044 FR17): counts, compared around a call
-slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, and whether more may, for a native library that its own code loads (FR43)
+slean-rt-core	session	SHARING	lock	process	how many runs share Lake's process, and whether more may, for a native library that its own code loads (FR43), and whether two of them have run beside each other (spec 012 FR5): from then on they share what they make of their imports, which is the same either way
 slean-rt-core	session	SHARING_LESS	lock	process	wakes who waits for the runs of SHARING to end (FR43)
 slean-rt-core	startup::shell	PARSING	lock	process	serializes the shells' option parsing (the C library's parser is the process's)
 slean-lean	env::session_base	ACTED	thread-local	thread	whether a function of an extension acted in the import this thread makes (spec 044 FR17): a flag, cleared as each import begins

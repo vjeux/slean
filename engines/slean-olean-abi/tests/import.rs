@@ -16,6 +16,10 @@ use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 
+/// The maps of a session: of a file that runs beside others, and of one that has nobody beside it.
+const BESIDE_OTHERS: Life = Life::Shared { with_others: true };
+const ALONE: Life = Life::Shared { with_others: false };
+
 fn init() {
     static INIT: Once = Once::new();
     // SAFETY: initializes slean-rt once for the test process.
@@ -92,17 +96,17 @@ unsafe fn components(mut n: *mut lean_object) -> Vec<String> {
 
 /// The constants of stock Lean's import of `Init`, in the order of its `env.constants.toList`: their names'
 /// components.
-fn stock_leans_order() -> Vec<Vec<String>> {
+fn stock_leans_order(root: &str) -> Vec<Vec<String>> {
     let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
     let file = std::env::temp_dir().join(format!("slean-order-{}.lean", std::process::id()));
     let asks = "import Lean\nopen Lean\n\
                 def parts : Name → List String → List String\n  | .anonymous, l => l\n  \
                 | .str p s, l => parts p (s :: l)\n  | .num p k, l => parts p (toString k :: l)\n\
                 def main : IO Unit := do\n  initSearchPath (← findSysroot)\n  \
-                let env ← importModules #[{ module := `Init }] {}\n  let out ← IO.getStdout\n  \
+                let env ← importModules #[{ module := `ROOT }] {}\n  let out ← IO.getStdout\n  \
                 for (n, _) in env.constants.toList do\n    \
                 out.putStrLn (\"\\x1f\".intercalate (parts n []))\n";
-    std::fs::write(&file, asks).unwrap();
+    std::fs::write(&file, asks.replace("ROOT", root)).unwrap();
     let out = std::process::Command::new(stock.join("bin/lean"))
         .arg("--run")
         .arg(&file)
@@ -119,53 +123,56 @@ fn stock_leans_order() -> Vec<Vec<String>> {
     out.lines().map(parts).collect()
 }
 
-/// spec 017 FR2: the constant maps of an import have Lean's layout.
+/// spec 017 FR2, spec 012 FR17: the constant maps of an import have Lean's layout: those of an import by itself, for a while or for good, and those of a file beside others. (Those of `Lean`
+/// are filled in several parts, and some constants are in two of its modules.)
 #[test]
 fn constant_maps_have_leans_layout() {
     init();
     let search = in_library(&lib_lean());
-    let roots = [name!("Init").into()];
-    let closure = open_closure(&search, &roots).unwrap();
-    // SAFETY: the objects come from the regions just read, which stay mapped.
-    let maps = unsafe {
+    for (root, name) in [("Init", name!("Init")), ("Lean", name!("Lean"))] {
+        let closure = open_closure(&search, &[name.into()]).unwrap();
+        // SAFETY: the objects come from the regions just read, which stay mapped.
         let data: Vec<*mut lean_object> = closure
             .iter()
-            .map(|m| read_module(&parts(&m.path)))
+            .map(|m| unsafe { read_module(&parts(&m.path)) })
             .collect();
-        build_maps(&data, &[], None, &[], Life::Own).unwrap()
-    };
-    let got: Vec<Vec<String>> = maps
-        .constants_to_list()
-        .iter()
-        .map(|&(k, _)| unsafe { components(k) })
-        .collect();
-    let expected = stock_leans_order();
-    assert!(expected.len() > 50_000);
-    assert_eq!(got.len(), expected.len());
-    let first = got.iter().zip(&expected).position(|(a, b)| a != b);
-    assert_eq!(first, None, "orders differ at {first:?}");
-    // As Lean objects: `Raw` (size, buckets), buckets of `AssocList`s whose fold gives the same
-    // order.
-    unsafe {
-        let m = &maps;
-        let raw = m.private;
-        assert_eq!(lean_unbox(lean_ctor_get(raw, 0)), expected.len());
-        let buckets = lean_ctor_get(raw, 1);
-        let mut fold = Vec::new();
-        for i in 0..lean_array_size(buckets) {
-            let mut l = lean_array_get_core(buckets, i);
-            while !lean_is_scalar(l) {
-                assert_eq!(lean_ptr_tag(l), 1);
-                fold.push(components(lean_ctor_get(l, 0)));
-                l = lean_ctor_get(l, 2);
+        let expected = stock_leans_order(root);
+        assert!(expected.len() > 50_000);
+        for life in [Life::Own, Life::Kept, ALONE, BESIDE_OTHERS] {
+            // SAFETY: as above.
+            let maps = unsafe { build_maps(&data, &[], None, &[], life) }.unwrap();
+            let got = maps.constants_to_list();
+            assert_eq!(got.len(), expected.len());
+            // SAFETY: names of the maps, which are live.
+            let is_it = |((k, _), n): (&(*mut lean_object, _), &Vec<String>)| unsafe {
+                components(*k) == *n
+            };
+            let first = got.iter().zip(&expected).position(|its| !is_it(its));
+            assert_eq!(first, None, "orders differ at {first:?} ({root}, {life:?})");
+            // As Lean objects: `Raw` (size, buckets), buckets of `AssocList`s whose fold gives the same
+            // order.
+            // SAFETY: the maps are this test's.
+            unsafe {
+                let raw = maps.private;
+                assert_eq!(lean_unbox(lean_ctor_get(raw, 0)), expected.len());
+                let buckets = lean_ctor_get(raw, 1);
+                let mut fold = Vec::new();
+                for i in 0..lean_array_size(buckets) {
+                    let mut l = lean_array_get_core(buckets, i);
+                    while !lean_is_scalar(l) {
+                        assert_eq!(lean_ptr_tag(l), 1);
+                        fold.push((lean_ctor_get(l, 0), lean_ctor_get(l, 1)));
+                        l = lean_ctor_get(l, 2);
+                    }
+                }
+                fold.reverse();
+                assert!(fold == got);
+                assert!(lean_array_size(buckets).is_power_of_two());
+                lean_dec(maps.private);
+                lean_dec(maps.const2mod);
+                lean_dec(maps.public);
             }
         }
-        fold.reverse();
-        assert_eq!(fold, expected);
-        assert!(lean_array_size(buckets).is_power_of_two());
-        lean_dec(m.private);
-        lean_dec(m.const2mod);
-        lean_dec(m.public);
     }
 }
 
@@ -267,7 +274,7 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_dec(m.public);
         assert!((0..n).all(|i| rc(i) == 1), "and drops it with the map");
         // spec 044 FR55: these constants are the thread's alone, and so are the maps that hold them, a session's too.
-        let m = build_maps(&[md], &[], None, &[], Life::Shared).unwrap();
+        let m = build_maps(&[md], &[], None, &[], BESIDE_OTHERS).unwrap();
         let m = [m.private, m.const2mod, m.public];
         assert!(counts_of(m, 0).iter().all(|&rc| rc >= 0) && rc(0) == 2);
         m.into_iter().for_each(|m| lean_dec(m));
@@ -325,7 +332,7 @@ fn the_maps_of_a_session_are_shared_from_the_start() {
             let m = build_maps(&private, &[], Some(&public), &public, life).unwrap();
             [m.private, m.const2mod, m.public]
         };
-        let (own, shared) = (made(Life::Own), made(Life::Shared));
+        let (own, shared) = (made(Life::Own), made(BESIDE_OTHERS));
         let begins = counts_of(shared, 1);
         assert!(begins.len() > 100_000 && begins.iter().all(|&rc| rc == -1 || rc == 0));
         assert!(counts_of(own, 0).contains(&1));
@@ -445,6 +452,56 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
     }
 }
 
+/// spec 012 FR17: of several constants that modules define differently, the first one in the order of the import ends it, as `finalizeImport` goes through them
+/// one after the other: whichever part of the maps each is in, for an import by itself and for a file beside others. (`Lean`'s modules, and one more with eight of
+/// their names, each with another one's constant: the eight in turn come first.)
+#[test]
+fn the_first_of_several_conflicts_ends_the_import() {
+    init();
+    let search = in_library(&lib_lean());
+    let closure = open_closure(&search, &[name!("Lean").into()]).unwrap();
+    // SAFETY: the modules' objects come from the regions just read, which stay mapped; the last module's are new, of the layouts `build_maps` reads.
+    unsafe {
+        let mut data: Vec<*mut lean_object> = closure
+            .iter()
+            .map(|m| read_module(&parts(&m.path)))
+            .collect();
+        let md = data[0];
+        let of = |field: u32, i: usize| lean_array_get_core(lean_ctor_get(md, field), i);
+        let conflicts = 8;
+        for turn in 0..conflicts {
+            let array = |field: u32, more: usize| {
+                let a = lean_alloc_array(conflicts, conflicts);
+                for i in 0..conflicts {
+                    *lean_array_cptr(a).add(i) = of(field, (i + turn) % conflicts + more);
+                }
+                a
+            };
+            let other = lean_alloc_ctor(0, 5, 1);
+            for i in [0, 3, 4] {
+                lean_ctor_set(other, i, lean_ctor_get(md, i));
+            }
+            lean_ctor_set(other, 1, array(1, 0));
+            lean_ctor_set(other, 2, array(2, 1));
+            let off = (5 * std::mem::size_of::<*mut lean_object>()) as u32;
+            lean_ctor_set_uint8(other, off, lean_ctor_get_uint8(md, off));
+            lean_mark_persistent(other);
+            data.push(other);
+            for life in [Life::Own, ALONE, BESIDE_OTHERS] {
+                let Err(e) = build_maps(&data, &[], None, &[], life) else {
+                    panic!("they were imported");
+                };
+                let first = components(of(1, turn));
+                assert_eq!(
+                    (e.module_index, components(e.constant)),
+                    (closure.len(), first)
+                );
+            }
+            data.pop();
+        }
+    }
+}
+
 /// spec 015 FR73: two names that differ in a number of 2^64 or more are noted as two.
 #[test]
 fn a_name_is_noted_with_all_of_its_numbers() {
@@ -468,22 +525,99 @@ fn a_name_is_noted_with_all_of_its_numbers() {
     assert_ne!(name(two_to_64), name("18446744073709551617"));
 }
 
+/// The name `n{i}`, with a hash of our own: two that have one `hash` are two names all the same.
+fn name_with(i: usize, hash: usize) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    let text = lean_obj::LString::new(&format!("n{i}")).into_obj();
+    let name = lean_obj::Obj::new_ctor(1, [lean_obj::Obj::boxed(0), text], 8);
+    // (so that they're in buckets far from each other)
+    let hash = (hash as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    name.u64(0, hash).finish()
+}
+
+/// What an import finds of its names by itself is what a look at all of them finds. Of the names `0..names` each is at its places `all`. `arrays`: how many
+/// of each one's count, and whether they are constants'. `least`: the buckets of its smallest map.
+fn by_itself(
+    arrays: &[(&lean_obj::LArray<lean_obj::Obj>, usize, bool)],
+    least: slean_base::buckets::Buckets,
+    all: &std::collections::BTreeMap<usize, Vec<(usize, usize)>>,
+    name: impl Fn(usize) -> lean_obj::Obj,
+    names: usize,
+) -> usize {
+    use slean_base::buckets::Buckets;
+    let is_constants = |at: &(usize, usize)| arrays[at.0].2;
+    let parts = slean_olean_abi::names::Parts::of(arrays, least);
+    let mut told = std::collections::BTreeMap::new();
+    for t in 0..parts.number() {
+        let (mut many, mut last) = ((0, 0), None);
+        parts.go_through(t, |at, hash, before| {
+            assert!(last < Some(at), "in the order of the import");
+            last = Some(at);
+            many = (many.0 + 1, many.1 + usize::from(is_constants(&at)));
+            // its bucket is this part's, in a map with as many as the smallest and in larger ones
+            for of in [1, 2, 4].map(|n| Buckets::of(n * least.count())) {
+                let mut own = parts.buckets(t, of);
+                assert!(own.any(|run| run.contains(&of.of_short(hash))));
+            }
+            let before = before.map(|b| (b.first(), b.constant));
+            assert!(told.insert(at, before).is_none(), "in two parts");
+        });
+        assert_eq!(many, parts.many(t));
+    }
+    let looked = all.values().flat_map(|its| {
+        let before = |n: usize| (n > 0).then(|| (its[0].0, its[..n].iter().any(is_constants)));
+        its.iter().enumerate().map(move |(n, at)| (*at, before(n)))
+    });
+    assert!(told == looked.collect());
+    for n in 0..names {
+        let mut its = all.get(&n).into_iter().flatten();
+        let first = its.find(|at| is_constants(at)).copied();
+        assert_eq!(parts.first(&name(n)), first);
+    }
+    parts.number()
+}
+
+/// spec 012 FR17: an import with more names than a thread takes at a time finds out in several parts which it has more than once. (240,000 out of 100,000: most
+/// are there more than once. Of any three in a row two have one hash.)
+#[test]
+fn a_large_import_finds_in_parts_what_a_look_at_all_names_finds() {
+    use std::collections::BTreeMap;
+    init();
+    let mut random = slean_base::random::Random::new(8);
+    let name = |n: usize| name_with(n, n / 3 * 2 + usize::from(n % 3 == 0));
+    let mut all: BTreeMap<usize, Vec<(usize, usize)>> = BTreeMap::new();
+    let arrays: Vec<lean_obj::LArray<lean_obj::Obj>> = (0..80)
+        .map(|place| {
+            let its = (0..3_000).map(|at| {
+                let n = random.below(100_000);
+                all.entry(n).or_default().push((place, at));
+                name(n)
+            });
+            lean_obj::LArray::from_vec(its.collect())
+        })
+        .collect();
+    let its = arrays.iter().enumerate();
+    let its: Vec<_> = its.map(|(i, a)| (a, 3_000, i % 2 == 0)).collect();
+    for (least, parts) in [(1, 1), (2, 2), (120_000, 4), (240_000, 4)] {
+        let least = slean_base::buckets::Buckets::for_capacity(least).unwrap();
+        assert_eq!(by_itself(&its, least, &all, name, 1_000), parts);
+    }
+}
+
 /// spec 012 FR17: whatever imports entered their modules before, and in whichever order, each is told the names that its own modules share, with all of
-/// their places: those that a look at every name finds. (Of sixty modules with a few names each, out of forty: some can be read at several levels, some
-/// have a name twice, and an import can have a module twice.)
+/// their places: those that a look at every name finds. So is an import that nobody told anything ([`by_itself`]). (Of sixty modules with a few names each, out of
+/// forty, four of which have one hash: some can be read at several levels, some have a name twice, and an import can have a module twice.)
 #[test]
 fn what_modules_share_is_what_a_look_at_all_names_finds() {
-    use lean_obj::{LArray, LString, Obj as Object};
-    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_obj::LArray;
+    use slean_base::buckets::Buckets;
     use slean_olean_abi::names::{Names, Places, Pos, Whose};
     use std::collections::BTreeMap;
     init();
     let mut random = slean_base::random::Random::new(7);
     let mut below = |n: usize| random.below(n);
-    let name = |i: &usize| -> Object {
-        Name::str(Name::anonymous(), LString::new(&format!("n{i}"))).into_obj()
-    };
-    let mut modules: Vec<Vec<(Vec<usize>, LArray<Object>)>> = Vec::new();
+    let name = |i: &usize| name_with(*i, i % 10);
+    let mut modules: Vec<Vec<(Vec<usize>, LArray<lean_obj::Obj>)>> = Vec::new();
     for _ in 0..60 {
         let own: Vec<usize> = (0..below(6)).map(|_| below(40)).collect();
         let level = |_| {
@@ -528,6 +662,10 @@ fn what_modules_share_is_what_a_look_at_all_names_finds() {
         found.sort();
         assert_eq!(told, found);
         shared += found.len();
+        let its = import.iter().zip(&arrays);
+        let its = its.map(|((m, _, many), (_, a))| (*a, *many, m % 3 != 0));
+        let least = Buckets::for_capacity(1 + below(200)).unwrap();
+        by_itself(&its.collect::<Vec<_>>(), least, &all, |n| name(&n), 40);
         let places = Places::of(&order);
         for n in 0..40 {
             assert_eq!(names.first(&places, &name(&n)), all.get(&n).map(|p| p[0]));

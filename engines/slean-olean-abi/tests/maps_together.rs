@@ -76,11 +76,17 @@ fn module_of_one_list() -> &'static (usize, Vec<usize>) {
     })
 }
 
+/// The maps of a session's import: of a file that runs beside others, and of one that has nobody beside it.
+const OF_SESSIONS: [Life; 2] = [
+    Life::Shared { with_others: true },
+    Life::Shared { with_others: false },
+];
+
 /// A session's import of these modules.
-fn import(data: &[usize]) -> [Object; 3] {
+fn import(data: &[usize], life: Life) -> [Object; 3] {
     let data: Vec<Object> = data.iter().map(|d| *d as Object).collect();
     // SAFETY: modules' data, which stays.
-    let made = unsafe { build_maps(&data, &[], None, &[], Life::Shared) };
+    let made = unsafe { build_maps(&data, &[], None, &[], life) };
     let ConstMaps {
         private,
         const2mod,
@@ -122,7 +128,12 @@ fn is_there((from, to): (usize, usize)) -> bool {
 #[test]
 fn a_sessions_maps_go_together_once_nobody_has_an_entry() {
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    OF_SESSIONS.into_iter().for_each(go_together);
+}
+
+fn go_together(life: Life) {
     let (data, names) = module_of_one_list();
+    let import = |data: &[usize]| import(data, life);
     for i in 0..3 {
         let maps = import(&[*data]);
         let at = memory(maps);
@@ -176,6 +187,36 @@ fn a_sessions_maps_go_together_once_nobody_has_an_entry() {
     assert!(is_there(at), "one of them is there for good");
 }
 
+/// spec 012 FR18: a cell is enough for all of a session's maps to stay, whichever of the import's parts it's in: of an import with more names than a thread
+/// takes at a time.
+#[test]
+fn a_cell_of_any_part_keeps_all_of_a_sessions_maps() {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    begin();
+    let names: Vec<Object> = (0..150_000).map(|i| name(&format!("m{i}")).0).collect();
+    let data = module(&names);
+    // SAFETY: live maps; the cells are the test's own references.
+    unsafe {
+        for part in 0..16 {
+            let maps = import(&[data], Life::Shared { with_others: false });
+            let (at, of) = (memory(maps), lists(maps[part % 2]));
+            let all = lean_array_size(of);
+            let mut its = (all / 16 * part..all).map(|b| lean_array_get_core(of, b));
+            let cell = its.find(|l| !lean_is_scalar(*l)).expect("an entry");
+            lean_inc(cell);
+            let_go(maps);
+            let_go_of_maps();
+            assert!(
+                is_there(at),
+                "somebody has a cell from {part} sixteenths on"
+            );
+            lean_dec(cell);
+            let_go_of_maps();
+            assert!(!is_there(at), "nobody has any of it: {part}");
+        }
+    }
+}
+
 /// spec 012 FR18: whoever goes through a list while other sessions end, with one cell at a time, finds all of them there. (Red with the cells looked at from
 /// the first one made to the last: he goes on to one that was looked at already, and has let go of his by the time that it's looked at.)
 #[test]
@@ -199,8 +240,8 @@ fn a_list_stays_while_somebody_goes_through_it() {
             lean_finalize_thread();
         });
         let _done = Done(&done);
-        for _ in 0..500 {
-            let maps = import(&[*data]);
+        for i in 0..500 {
+            let maps = import(&[*data], OF_SESSIONS[i % 2]);
             // SAFETY: a live map's list, then this thread's own reference to one cell of it after the other.
             unsafe {
                 let mut l = lean_array_get_core(lists(maps[0]), 0);
@@ -232,11 +273,11 @@ fn a_freed_modules_names_arent_read() {
         let mut pages = Pages::new(size);
         let copy = pages.take(size);
         copy.copy_from_nonoverlapping(first.cast(), size);
-        let_go(import(&[module(&[copy.cast()])]));
+        let_go(import(&[module(&[copy.cast()])], OF_SESSIONS[0]));
         note_freed();
         pages.free();
     }
-    let maps = import(&[module(&[second])]);
+    let maps = import(&[module(&[second])], OF_SESSIONS[0]);
     // SAFETY: a live map, whose first field is how many entries it has.
     assert_eq!(unsafe { lean_unbox(lean_ctor_get(maps[0], 0)) }, 1);
     let_go(maps);
