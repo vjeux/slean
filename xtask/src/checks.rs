@@ -2213,7 +2213,8 @@ const HOLD: [(&str, u64); 48] = [
     ("corpus run", 150),
     ("mathlib-edit-check", 48),
     ("small-modules-over-mathlib", 48),
-    ("crate-tests", 72),
+    // (with 32 tests of a program at a time: 130 where slean-cli's, slean-kernel-lean's and slean-rt-core's come together, whose stacks run over by a gigabyte each)
+    ("crate-tests", 130),
     ("lake-slean-check", 62),
     ("compiler-diff", 26),
     ("lake-tests-check", 22),
