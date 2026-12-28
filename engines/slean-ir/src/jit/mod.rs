@@ -825,7 +825,8 @@ mod rt {
 
     /// The value of the nullary function `d`, which has no native code (borrowed, as the
     /// interpreter's constants are: IR increments a constant before any owned use), also stored
-    /// into the calling code's `cell` (`[initialized, value]`). The handle's cache holds a
+    /// into the calling code's `cell` (`[initialized, value]`), unless computing it panics ([`interp::panics`]): then the code asks here each time.
+    /// The handle's cache holds a
     /// reference of its own, so the value outlives the interpreter that computed it, and the value
     /// is marked multi-threaded, since compiled code on any thread reads it through `cell`. It is
     /// not marked persistent: that would wait for every task the value holds (`lean_task_get`),
@@ -836,30 +837,34 @@ mod rt {
         // reference of its own.
         unsafe {
             let v = held(h, &*d);
-            use std::sync::atomic::{AtomicU64, Ordering};
-            (*(cell.add(1) as *const AtomicU64)).store(v, Ordering::Release);
-            (*(cell as *const AtomicU64)).store(1, Ordering::Release);
+            if !interp::panics(&*d) {
+                use std::sync::atomic::{AtomicU64, Ordering};
+                (*(cell.add(1) as *const AtomicU64)).store(v, Ordering::Release);
+                (*(cell as *const AtomicU64)).store(1, Ordering::Release);
+            }
             v
         }
     }
 
-    /// [`load`]'s value.
+    /// [`load`]'s value: the first one, which the handle holds.
     unsafe fn held(h: *const Handle, d: &Named) -> u64 {
         // SAFETY: `load`'s.
         unsafe {
             let f = d.f;
             let cached = (*h).consts.read().unwrap().get(&f).copied();
-            cached.unwrap_or_else(|| {
-                let v = with_interpreter_for(h, d, |i| {
-                    let v = i.load_const(f);
+            if let Some(v) = cached.filter(|_| !interp::panics(d)) {
+                return v;
+            }
+            with_interpreter_for(h, d, |i| {
+                let v = i.load_const(f);
+                let mut all = (*h).consts.write().unwrap();
+                *all.entry(f).or_insert_with(|| {
                     if i.returns_obj(f) && !abi::lean_is_scalar(v as Obj) {
                         abi::lean_inc(v as Obj);
                         abi::lean_mark_mt(v as Obj);
                     }
                     v
-                });
-                (*h).consts.write().unwrap().insert(f, v);
-                v
+                })
             })
         }
     }

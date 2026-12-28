@@ -15,7 +15,7 @@ use crate::name::{Name, Owner};
 use crate::types::*;
 
 /// Functions of the runtime that [`crate::c_fn::CFn`] doesn't list and that give the same for the same arguments, and run none of Lean's code.
-/// (A panic says its message as often as the constant is computed.)
+/// (A panic is one of them. A constant that said its message as it was computed is another each time all the same: [`Noted::panics`].)
 const SAME_EACH_TIME: &[&str] = &[
     "lean_array_mk",
     "lean_array_propagate_mark",
@@ -176,6 +176,8 @@ pub(crate) struct Noted {
     gives: OnceLock<Gives>,
     /// It comes to no constant that isn't the same each time ([`comes_to`]).
     comes_to_none: OnceLock<()>,
+    /// This constant said a panic's message as it was computed, or read one that had.
+    panics: OnceLock<()>,
     /// [`tells`] and [`holds_one_that_tells`].
     tells: OnceLock<bool>,
     holds: OnceLock<bool>,
@@ -184,7 +186,22 @@ pub(crate) struct Noted {
 impl Noted {
     /// Whether this constant has one value for good, if somebody worked it out.
     pub(crate) fn is_fixed(&self) -> Option<bool> {
-        self.gives.get().map(|gives| *gives != Gives::Another)
+        self.gives().map(|gives| gives != Gives::Another)
+    }
+
+    fn gives(&self) -> Option<Gives> {
+        match self.panics() {
+            true => Some(Gives::Another),
+            false => self.gives.get().copied(),
+        }
+    }
+
+    pub(crate) fn panics(&self) -> bool {
+        self.panics.get().is_some()
+    }
+
+    pub(crate) fn has_panicked(&self) {
+        let _ = self.panics.set(());
     }
 }
 
@@ -288,7 +305,7 @@ fn work_out(env: &dyn JitEnv, c: &Name) -> (Gives, Option<Name>) {
         }
         let code = env.given(&f);
         // (another constant that was asked about: a constant gets no closure of this one's)
-        let known = code.as_ref().and_then(|code| code.noted.gives.get());
+        let known = code.as_ref().and_then(|code| code.noted.gives());
         match known {
             Some(Gives::Same) => {
                 met.insert(f);
@@ -591,6 +608,12 @@ mod tests {
             "g_reads_it",
         ];
         assert_eq!(run, tell);
+        // (one that says a panic's message as it's computed isn't kept, whatever its code is, and whoever reads it is told of it)
+        let literal = env.given(&name("literal")).expect("its code");
+        assert!(is_fixed(&env, &literal));
+        literal.noted.has_panicked();
+        assert!(!is_fixed(&env, &literal));
+        assert_eq!(gives(&env, &name("literal")).0, Gives::Another);
         let holds = |c: &str| holds_one_that_tells(&env, &name(c));
         assert_eq!(
             ["literal", "holds_g", "holds_one_that_applies"].map(holds),

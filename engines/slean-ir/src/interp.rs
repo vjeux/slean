@@ -1122,7 +1122,7 @@ pub fn session_constant(
         false => (code.number, 0),
     };
     let named = d.code.get().map(|code| known_by(code));
-    if let Some(v) = named.and_then(known_session_const) {
+    if let Some(v) = named.filter(|_| !panics(d)).and_then(known_session_const) {
         return v;
     }
     with_interpreter_giving(d, site, own, start, |i| {
@@ -1135,8 +1135,17 @@ pub fn session_constant(
         if named != Some(known_by(code)) {
             keys.push(known_by(code));
         }
+        if code.noted.panics() {
+            i.load_const(d.f);
+        }
         session_const_under(&keys, || session_value(i, d.f))
     })
+}
+
+/// Whether the constant `d` says a panic's message as it's computed, if that's known: then the evaluation that reads it computes it, too, unless it has,
+/// though the code that does has a value already (spec 015 FR9).
+pub fn panics(d: &Named) -> bool {
+    d.code.get().is_some_and(|code| code.noted.panics())
 }
 
 /// The value of the constant `f` for the bound session, computed on `i`: the interpreter's borrowed
@@ -1887,6 +1896,16 @@ struct Slot {
     constant: Option<u64>,
     /// Whether the next call from outside computes it anew, by its code: nothing else gives it here ([`Interp::next_call`]).
     anew: Anew,
+}
+
+impl Slot {
+    /// The constant's value for whoever reads it, if it has one: they've come to its panic, where it's one that says a message as it's computed.
+    fn value(&self) -> Option<u64> {
+        if self.anew == Anew::Always && self.code.noted.panics() {
+            slean_rt_core::panics::says();
+        }
+        self.constant
+    }
 }
 
 /// spec 015 FR9: whether each call from outside computes a constant of the program's anew.
@@ -3258,7 +3277,7 @@ impl Interp {
 
     /// The value of the nullary function `f` (`load`). Cached values are borrowed.
     fn load(&self, f: FnId, t: Ty) -> IResult<u64> {
-        let known = self.st().slots.get(f).and_then(|s| s.constant);
+        let known = self.st().slots.get(f).and_then(Slot::value);
         known.map_or_else(|| self.first_load(f, t), Ok)
     }
 
@@ -3375,6 +3394,7 @@ impl Interp {
         // (one of Lean's own library is a variable in stock Lean's: its value stays)
         let is_leans = code.is_leans();
         let value = || self.invoke(code, bp);
+        let said = slean_rt_core::panics::said();
         // spec 015 FR2: what Lean runs as C has its constants before anything counts
         let r = match self.values.is_some() || is_leans {
             true => abi::without_heartbeats(value),
@@ -3385,7 +3405,12 @@ impl Interp {
         }
         let anew = match is_leans {
             true => Anew::No,
-            false => self.next_call(f, code),
+            false => {
+                if slean_rt_core::panics::said() != said {
+                    code.noted.has_panicked();
+                }
+                self.next_call(f, code)
+            }
         };
         if let Some(s) = self.st().slots.get_mut(f) {
             s.constant = Some(r);
