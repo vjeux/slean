@@ -644,10 +644,15 @@ fn no_proof_rests_on_itself_by_another_modules_copy() {
             }
         }
     }
-    // But what rests on a theorem that it can't say anything of isn't checked: all of that run is the replay's.
-    assert_eq!(made.says(&["ForgeY"], false), [Some(false); 3]);
-    assert_eq!(made.says(&["Y1", "Y2", "Y3"], false), [None; 3]);
-    assert_eq!(made.says(&["Y1", "Y2", "Y3", "ForgeY"], false), [None; 3]);
+    // A theorem whose type is right by another one's proof, of which there are two: Lean 4.37's kernel takes no proof of `And` apart for that, it makes one of its parts, so nobody
+    // needs to know which of the two it is. (Up to Lean 4.36 such a run is the replay's.)
+    let [wrong, left] = made.refused(&["Y1", "Y2", "Y3", "ForgeY"], false);
+    assert_eq!((wrong, left), (vec!["ForgeY"], vec![]));
+    assert_eq!(made.says(&["Y1", "Y2", "Y3"], false), [Some(true); 3]);
+    assert_eq!(
+        made.says(&["Y1", "Y2", "Y3", "ForgeY"], false),
+        [Some(false); 3]
+    );
     // (Of a name that's two things there's no one environment to check in: that run is the replay's before any check. A module that has a name twice is
     // refused for that.)
     assert_eq!(made.says(&["A1", "A2"], false), [None; 3]);
