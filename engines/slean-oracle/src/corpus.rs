@@ -242,6 +242,8 @@ pub enum OutputMode {
     Questions,
     /// Only whether each side takes the file, by [`crate::corpora::near_limits`]: with low limits the two end at other places.
     Room,
+    /// Only what slean's side comes to, by [`crate::corpora::freed`]: it says itself whether it's right.
+    Freed,
 }
 
 /// One command run on both sides, its exit code and output compared (lean-bench's
@@ -1372,6 +1374,7 @@ pub fn item_slean_env(id: &str) -> &'static [(&'static str, &'static str)] {
     match id {
         "tests/lake/tests/precompileLink" => &[("SLEAN_TUNE", "precompile=clang")],
         id if OLEAN_ITEMS.contains(&id) => &[("SLEAN_PACK", "0")],
+        id if id.starts_with("freed/") => crate::corpora::freed::ENV,
         _ => &[],
     }
 }
@@ -2416,7 +2419,7 @@ pub(crate) fn run_cmd_side_with(
     .u64(t.copy as u64)
     .u64(match t.output {
         OutputMode::Lake => LAKE_NORMALIZATION,
-        OutputMode::Exact | OutputMode::Questions | OutputMode::Room => 0,
+        OutputMode::Exact | OutputMode::Questions | OutputMode::Room | OutputMode::Freed => 0,
         OutputMode::Exit => u64::MAX,
     })
     .u64(t.timeout.as_secs());
@@ -2523,7 +2526,10 @@ pub(crate) fn run_cmd_side_with(
                 exit: o.exit,
                 usage: o.usage,
                 output: match t.output {
-                    OutputMode::Exact | OutputMode::Questions | OutputMode::Room => raw,
+                    OutputMode::Exact
+                    | OutputMode::Questions
+                    | OutputMode::Room
+                    | OutputMode::Freed => raw,
                     OutputMode::Lake => normalize_lake(&raw),
                     OutputMode::Exit => String::new(),
                 },
@@ -2659,9 +2665,34 @@ fn check_room(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String>
     Ok(res)
 }
 
+/// An item of [`crate::corpora::freed`]: slean's side alone, which is compared with itself.
+fn check_freed(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
+    let mut res = ItemResult {
+        reference_ok: Some(true),
+        ..ItemResult::new(&item.id, Mode::Elab)
+    };
+    if ctx.slean.is_none() {
+        return Ok(res);
+    }
+    let judge = |s: &CmdRun| crate::corpora::freed::judge(s.exit, &s.output);
+    let (mut s, kept) = run_cmd_side_with(ctx, item, t, true, false)?;
+    if kept && judge(&s).0 != Status::Pass {
+        s = run_cmd_side_with(ctx, item, t, true, true)?.0;
+    }
+    res.slean_usage = whole(&s);
+    let (status, why) = judge(&s);
+    res.status = status;
+    let said = slean::truncate(s.output.trim(), 600);
+    res.detail = why.map_or_else(String::new, |why| format!("{why} ({}): {said}", s.exit));
+    Ok(res)
+}
+
 pub(crate) fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
     if t.output == OutputMode::Room {
         return check_room(ctx, item, t);
+    }
+    if t.output == OutputMode::Freed {
+        return check_freed(ctx, item, t);
     }
     let (mut r, kept) = run_cmd_side_with(ctx, item, t, false, false)?;
     let mut slean_s = None;

@@ -644,6 +644,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Each module that's compiled gets a file beside its own, `X.asked`: what its run asked its imports in vain (spec 043 FR34).",
     ),
     e(
+        "freed-gone",
+        "Every read of a module's file has a region of its own, and one that the program frees can't be read any more from then on (spec 003 FR17), as if its file were empty: whoever still goes there ends by a signal, at once and each time.",
+    ),
+    e(
         "write-in-pieces",
         "Each array of a module's file is written in five pieces from its second element on, on several threads: the test of spec 017 FR85, for whole suites.",
     ),

@@ -264,6 +264,11 @@ pub(crate) const TABLE: Table = &[
         "oracle near-limits --strict --no-latest --slean {lean}",
         Full(Lean, 14, Release),
     ),
+    // Files of Lean's tests, others each time, whose environment is freed and can't be read from then on.
+    (
+        "oracle freed --strict --no-latest --slean {lean} --seed {seed}",
+        Full(Lean, 6, Cycle),
+    ),
     ("oracle depths --slean {lean}", Full(Lean, 6, Cycle)),
     // Lean's tests with a random mistake typed in, whose messages are mostly errors: others each time.
     (
@@ -2114,7 +2119,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 44] = [
+const HOLD: [(&str, u64); 45] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -2148,6 +2153,8 @@ const HOLD: [(&str, u64); 44] = [
     // (one alone takes 9 with stock Lean)
     ("oracle hard-files", 60),
     ("oracle near-limits", 100),
+    // (each holds the library's files twice)
+    ("oracle freed", 60),
     ("oracle depths", 36),
     ("oracle options", 60),
     ("oracle edits", 20),

@@ -529,6 +529,7 @@ pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lea
             // The program may write over the file from now on, or empty it: what slean kept of it
             // (`Kept`) is forgotten, and a structure that outlives this call has no root.
             slean_rt::containers::regions::note_freed();
+            crate::reader::close_freed(region_buffer(region), region_size(region));
             lean_ctor_set(region, 1, lean_box(0));
         }
         lean_dec_ref(region);
