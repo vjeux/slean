@@ -403,7 +403,7 @@ pub fn check(
     // Lean's `Replay` adds a module's constants by the order of their names' hashes, each behind those that it names: whether a text's check comes behind
     // the `String.ofList` that its own module declares, that order says and not this one.
     let of_texts: Vec<u32> = (rests_on.of_texts())
-        .filter_map(|n| owners.first.get(&n).map(|of| of.0))
+        .flat_map(|n| owners.modules_of(n))
         .collect();
     let check = |decls: &DeclsOfModules, only: Vec<usize>, not: Vec<usize>| match fresh {
         true => slean_kernel::kcheck::olean_check::check_records(
@@ -875,15 +875,16 @@ impl Owners {
         Ok(Owners { first, copies })
     }
 
+    /// The modules that declare `n`.
+    fn modules_of(&self, n: NameId) -> impl Iterator<Item = u32> {
+        let several = self.copies.get(&n).map_or(&[][..], |c| &c.at);
+        let one = self.first.get(&n).filter(|_| several.is_empty());
+        one.into_iter().chain(several).map(|&(m, _)| m)
+    }
+
     /// Whether module `from`'s environment holds a copy of `n`.
     fn visible(&self, reach: &Reach, from: u32, n: NameId) -> bool {
-        match self.copies.get(&n) {
-            Some(c) => c.at.iter().any(|&(m, _)| reach.sees(from, m)),
-            None => self
-                .first
-                .get(&n)
-                .is_some_and(|&(m, _)| reach.sees(from, m)),
-        }
+        self.modules_of(n).any(|m| reach.sees(from, m))
     }
 }
 

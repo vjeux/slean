@@ -931,6 +931,30 @@ fn a_text_is_taken_apart_by_what_its_module_sees() {
     }
 }
 
+/// A program's end ([`MAKE`]): a right theorem that looks into `"a"`, over Lean's own `Init.Prelude`, by a name whose hash is smaller than all of its.
+const OF_A_TEXT: &str = r#"
+  let five := mkRawNatLit 5
+  let taken := mkApp3 (mkConst ``String.rec [1]) (.lam `x (c ``String) (c ``Nat) .default)
+    (.lam `x (c ``ByteArray) (.lam `h (mkApp (c ``ByteArray.IsValidUTF8) (.bvar 0)) five .default) .default) (.lit (.strVal "a"))
+  make `Small [] [thm `x2678876 (mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) five) (mkApp3 (mkConst ``Eq [1]) (c ``Nat) taken five)]
+"#;
+
+/// spec 014 FR16: a right theorem that looks into a text is accepted with `--fresh`, too, whatever its name is. (Official Lean before 4.37 refuses it
+/// there: it comes to it before `String.ofList`, by the order of the names' hashes. DIFFERENCES.md.)
+#[test]
+fn a_theorem_that_looks_into_a_text_is_right_by_any_name() {
+    let Some(made) = Made::by(OF_A_TEXT, &["Small"]) else {
+        return;
+    };
+    assert_eq!(
+        made.official("leanchecker", &["Small"]),
+        (true, String::new())
+    );
+    for fresh in [false, true] {
+        assert_eq!(made.says(&["Small"], fresh), [Some(true); 3], "{fresh}");
+    }
+}
+
 /// A program's end ([`MAKE`]): `T` rests on what `A` says of `used`, and neither on that one's proof nor on what else `A` has.
 const NEEDED: &str = r#"
   let nat (n : Nat) := mkRawNatLit n
