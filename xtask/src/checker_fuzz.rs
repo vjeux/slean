@@ -125,15 +125,26 @@ impl Answer {
 }
 
 impl Has {
-    /// Why slean's checker refuses with the words `why` what stock Lean's accepts, if that's known.
+    /// Why slean's checker refuses with the words `why` what stock Lean's accepts, if that's known: each reason with slean's own words for it, so that
+    /// another refusal of the same modules is wrong.
     fn known(self, why: &str) -> Option<&'static str> {
         const TEXT: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]`";
+        // (DIFFERENCES.md, "Module files that Lean did not write")
+        const MORE: [&str; 5] = [
+            "No such quotient constant ",
+            "before the quotient package's 'Quot'",
+            "Invalid inductive type ",
+            "is missing from its inductive type",
+            "is listed twice",
+        ];
         match self {
             // (it's right to refuse them: no such module can be compiled)
             Has::Unsafe if why.contains("reference cycle") => {
                 Some("unsafe constants in a circle, which stock Lean's passes over")
             }
-            Has::More => Some("what stock Lean's doesn't compare with what its kernel makes"),
+            Has::More if MORE.iter().any(|m| why.contains(m)) => {
+                Some("what stock Lean's doesn't compare with what its kernel makes")
+            }
             // (stock Lean's goes by the names, and one that isn't there needn't matter: a `String.ofList` that forgets the characters)
             Has::String if why.contains(TEXT) => {
                 Some("a text whose `String.ofList` or `Char.ofNat` isn't there")
@@ -161,9 +172,14 @@ fn verdict(q: &Question, stock: &Answer, slean: &Answer) -> Verdict {
         (_, Answer::None(why) | Answer::Late(why)) => {
             Verdict::Wrong(format!("slean's has no answer ({why})"))
         }
-        (Answer::None(why) | Answer::Late(why), _) => {
-            Verdict::LeftOut(format!("stock Lean's has no answer ({why})"))
-        }
+        (Answer::None(why) | Answer::Late(why), slean) => Verdict::LeftOut(format!(
+            "stock Lean's has no answer ({why}), slean's {}",
+            match slean {
+                Answer::Yes => "says yes".into(),
+                Answer::No(words) => format!("refuses it ({words})"),
+                Answer::None(_) | Answer::Late(_) => "has none".to_string(),
+            }
+        )),
         (Answer::Yes, Answer::Yes) | (Answer::No(_), Answer::No(_)) => Verdict::Right,
         (Answer::No(why), Answer::Yes) => {
             Verdict::Wrong(format!("slean's accepts what stock Lean's refuses ({why})"))
@@ -323,6 +339,7 @@ pub fn run(
             Verdict::Right => {}
             Verdict::Known(why) => *known.entry(why).or_default() += 1,
             Verdict::LeftOut(why) => {
+                println!("left out: {}: {why}", q.name());
                 said.left_out.insert(q.name(), why.clone());
             }
             Verdict::Wrong(why) => {
@@ -416,12 +433,14 @@ mod tests {
             assert_eq!(asked(&no("a"), &no("b")), Verdict::Right);
             assert_eq!(asked(&Answer::Yes, &Answer::Yes), Verdict::Right);
             let known = |why| matches!(asked(&Answer::Yes, why), Verdict::Known(_));
-            let of = [&no("p"), &circle, &text].map(known);
+            // (whatever a group has, a refusal for another reason is wrong)
+            let more = no("No such quotient constant Quot.mk");
+            let of = [&no("unknown constant 'p'"), &circle, &text, &more].map(known);
             let want = match q.has {
-                Has::Nothing => [false; 3],
-                Has::Unsafe => [false, true, false],
-                Has::More => [true; 3],
-                Has::String => [false, false, true],
+                Has::Nothing => [false; 4],
+                Has::Unsafe => [false, true, false, false],
+                Has::More => [false, false, false, true],
+                Has::String => [false, false, true, false],
             };
             assert_eq!(of, want);
         }
