@@ -56,6 +56,13 @@ const KNOWN: &[(usize, u64, u64, u64)] = &[
     ),
 ];
 
+/// The questions for which slean takes exactly one name more than stock Lean 4.37, with the same answer, whatever that is: by the size of their terms and
+/// their number. In each of the sixteen environments, with every choice of the constants that come later and under each of the options: 784 askings of
+/// the one, 224 of them one name more and the others as stock Lean's.
+///
+/// Difference-Approved: coordinator, Dec 28 2026. 1.25.0 took up to five names more there; the entry goes with the repair.
+const ONE_NAME_MORE: &[(usize, u64)] = &[(5, 6052)];
+
 /// What a line says of a question.
 #[derive(PartialEq, Eq)]
 struct Said<'a> {
@@ -80,7 +87,7 @@ impl Said<'_> {
     }
 }
 
-/// Whether stock Lean's line and slean's of the process `id` differ in what is [`KNOWN`] of the question and in nothing else.
+/// Whether stock Lean's line and slean's of the process `id` differ in what is [`KNOWN`] of the question, or [`ONE_NAME_MORE`], and in nothing else.
 pub fn is_known(id: &str, theirs: &str, ours: &str) -> bool {
     let process = id
         .strip_prefix("meta-fuzz/Q")
@@ -96,7 +103,11 @@ pub fn is_known(id: &str, theirs: &str, ours: &str) -> bool {
         true => b.names < a.names,
         false => b.names == a.names,
     };
-    a.asked == b.asked && as_listed && KNOWN.contains(&(size, a.question, a.answer, b.answer))
+    let one_more = a.answer == b.answer
+        && b.names == a.names + 1
+        && ONE_NAME_MORE.contains(&(size, a.question));
+    a.asked == b.asked
+        && (one_more || as_listed && KNOWN.contains(&(size, a.question, a.answer, b.answer)))
 }
 
 pub struct MetaFuzz;
@@ -197,6 +208,30 @@ mod tests {
                 &line(31_000, *theirs, 40),
                 &b.replace(&format!("{question} in"), "31000 in")
             ));
+            assert!(!is_known("lean-bench/Q01.lean", &a, &b));
+        }
+    }
+
+    /// spec 027 FR71: a question that's known to take a name more is excused with one name more and the same answer, in a process of its size. Two more
+    /// aren't, nor one less, nor another answer or question.
+    #[test]
+    fn a_known_name_more_excuses_one_name_alone() {
+        for (size, question) in ONE_NAME_MORE {
+            let i = KINDS.iter().position(|(_, s)| s == size).unwrap();
+            let line = |question: u64, answer: u64, names: u64| {
+                format!("17: {question} in 5 under 3 says {answer} with {names} names")
+            };
+            let is =
+                |i: usize, a: &str, b: &str| is_known(&format!("meta-fuzz/Q{i:02}.lean"), a, b);
+            let (a, b) = (line(*question, 7, 40), line(*question, 7, 41));
+            assert!(is(i, &a, &b) && is(i + 4, &a, &b), "{a} | {b}");
+            assert!(!is(i, &b, &a), "the other way around: {a} | {b}");
+            assert!(!is(i + 1, &a, &b), "a process of another size");
+            assert!(!is(i, &a, &line(*question, 7, 42)));
+            assert!(!is(i, &a, &line(*question, 8, 41)));
+            assert!(!is(i, &a, &b.replace(" in 5 ", " in 6 ")));
+            assert!(!is(i, &a, "17: comes to the limit of heartbeats"));
+            assert!(!is(i, &line(31_000, 7, 40), &line(31_000, 7, 41)));
             assert!(!is_known("lean-bench/Q01.lean", &a, &b));
         }
     }
