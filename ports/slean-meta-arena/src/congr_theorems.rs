@@ -704,13 +704,13 @@ impl Goal {
 }
 
 /// The question's local context with the open variables `vars` and no other, and with those of their local instances.
-fn context_with<C: ArenaCtx>(chk: &Checker<'_, C>, vars: &[ExprId]) -> crate::Lctx {
+fn context_with<C: ArenaCtx>(chk: &mut Checker<'_, C>, vars: &[ExprId]) -> crate::Lctx {
+    let base = chk.base_lctx();
     let code = |&x: &ExprId| crate::assign::lctx_code(chk, x).expect("a variable");
     let codes: Vec<u32> = vars.iter().map(code).collect();
-    let mctx = chk.ctx.mctx();
-    let insts = mctx.open_insts().iter().filter(|(_, k)| codes.contains(k));
-    let insts: Vec<_> = insts.copied().collect();
-    mctx.base_lctx.extended(&codes, &insts)
+    let insts = chk.ctx.mctx().open_insts().iter();
+    let insts: Vec<_> = insts.filter(|(_, k)| codes.contains(k)).copied().collect();
+    base.extended(&codes, &insts)
 }
 
 /// The names and the numbers of `n` goals that Lean makes here and nobody sees, each the value of the one before it: taken, so

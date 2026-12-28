@@ -1303,6 +1303,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         simp_native::leave_mctx_depth(self);
     }
 
+    fn question_lctx(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::Lctx {
+        chk.ctx.own_lctx(&mut chk.st)
+    }
+
     fn with_lctx<'a, T>(
         chk: &mut slean_meta_arena::Checker<'a, Self>,
         lctx: &slean_meta_arena::Lctx,
@@ -1463,7 +1467,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             let (at, scope) = (Name::anonymous(), Nat::small(0));
             slean_init::core_data::init::prelude::add_macro_scope(at, n, scope)
         } else {
-            let at = chk.ctx.arena.current_lctx();
+            let at = chk.current_lctx();
             let Some(at) = lean_context(chk, &at, false) else {
                 return slean_meta_arena::decline("a goal's local context can't be written");
             };
@@ -2234,8 +2238,8 @@ impl MetaCtx<'_> {
         &self.homes[home.0 as usize]
     }
 
-    /// The question's own local context, as the engine's.
-    fn question_lctx(&mut self, st: &mut Local<'_>) -> slean_meta_arena::Lctx {
+    /// The question's own local context, as the engine's: read when it's first asked for ([`slean_meta_arena::ArenaCtx::question_lctx`]).
+    fn own_lctx(&mut self, st: &mut Local<'_>) -> slean_meta_arena::Lctx {
         let l = self.dec.lctx_list(st, &self.homes[0].lctx);
         self.homes[0].vars = l.clone();
         l
@@ -2285,7 +2289,7 @@ impl MetaCtx<'_> {
     ) -> slean_meta_arena::Lctx {
         let home = self.home_of(st, lctx, insts);
         match home {
-            slean_meta_arena::Home::QUESTION => self.dec.lctx_list(st, lctx),
+            slean_meta_arena::Home::QUESTION => self.own_lctx(st),
             _ => self.home(home).vars.clone(),
         }
     }
@@ -6070,18 +6074,6 @@ fn shadow_at(
     let quiet = !native_stats_on();
     let kenv = m.with_env_ref(kernel_env);
     let lctx = m.lctx().clone();
-    // Local instances are collected lazily inside `synth_pending_outside` for `Want::Native`
-    // (avoiding O(|local_insts|) transitive FVar/MVar collection on the >99% of `isDefEq` calls
-    // that never run `synthPending`); `Want::Rewrite` collects them up front.
-    let local_insts: Vec<Expr> = if matches!(want, Want::Rewrite(..) | Want::KAbstract(..)) {
-        use lean_types::lean::metavar_context::LocalInstanceApi as _;
-        m.local_instances()
-            .iter()
-            .map(|li| li.fvar().clone())
-            .collect()
-    } else {
-        Vec::new()
-    };
     let mctx = mctx.unwrap_or_else(|| m.mctx());
     meta_tiers::MetaTiers::drop_kept();
     let mut left = None;
@@ -6163,7 +6155,7 @@ fn shadow_at(
                     class,
                     input,
                     want,
-                    (&lctx, &local_insts),
+                    &lctx,
                     &mctx,
                     ngen,
                     timed,
@@ -6817,7 +6809,7 @@ fn shadow_question<'t>(
     class: Class,
     input: &Expr,
     want: Want<'_>,
-    (lctx, local_insts): (&lean_types::lean::local_context::LocalContext, &[Expr]),
+    lctx: &lean_types::lean::local_context::LocalContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, Natural)>,
     timed: bool,
@@ -6878,13 +6870,7 @@ fn shadow_question<'t>(
     let last = same_side(chk, shared, session.take());
     chk.ctx.session_kept = continue_session(chk, last);
     take_facts(chk, known);
-    // `Want::Rewrite` still decodes local-instance fvar ordinals (their declarations stay lazy).
-    for li in local_insts {
-        chk.ctx.dec.expr(&mut chk.st, li.as_obj());
-    }
     lap(2, &mut t);
-    // The question's local context: a new metavariable's at its position.
-    let base_lctx = chk.ctx.question_lctx(&mut chk.st);
     // The metavariables that decoding registered already, declared as the others are when they're met.
     let (_, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
     lap(3, &mut t);
@@ -6901,9 +6887,7 @@ fn shadow_question<'t>(
         idx,
     });
     lap(4, &mut t);
-    chk.ctx
-        .arena
-        .reset_for_question(depths, first, base_lctx, ngen);
+    chk.ctx.arena.reset_for_question(depths, first, ngen);
     chk.ctx.note_unread_assignments();
     lap(5, &mut t);
     if matches!(want, Want::Aux(_)) || class == Class::CheckedAssign {

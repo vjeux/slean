@@ -1342,7 +1342,7 @@ fn try_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId, t: ExprId, s: Expr
     while let ExprView::Lam(_, d, b, bi) = chk.st.expr_view(body) {
         let d = chk.instantiate_rev(d, &xs);
         chk.ctx.called(crate::beats::FRESH_MVAR);
-        let lctx = chk.ctx.mctx().current_lctx();
+        let lctx = chk.current_lctx();
         let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
             &mut chk.st,
             d,
