@@ -342,7 +342,7 @@ mod tests {
             let seen = self.0.iter().enumerate().map(|(i, m)| SeenModule {
                 name: id(m),
                 version: Some((ReadFrom::Object(8 * m.nth), ReadFrom::Object(16))),
-                imports: self.0[..i].iter().map(id).collect(),
+                imports: self.0[..i].iter().map(|m| id(m).into()).collect(),
                 taken: Vec::new(),
                 also: Vec::new(),
                 library: 0,

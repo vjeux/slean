@@ -191,7 +191,7 @@ pub struct SeenModule {
     /// object's later).
     pub version: Option<(ReadFrom, ReadFrom)>,
     /// The modules it imports, as its own data lists them.
-    pub imports: std::sync::Arc<[FnId]>,
+    pub imports: std::sync::Arc<[Listed]>,
     /// Its names that are another module's in the environment ([`Taken`]).
     pub taken: Vec<Taken>,
     /// Its names that are its own in the environment, and that another module, imported after it, has too: `by`.
@@ -202,6 +202,24 @@ pub struct SeenModule {
     /// spec 044 FR45: whether the environment's code runs this module's compiled code, which this process
     /// hides from other code ([`crate::abi::shows_only_here`]).
     pub shown: bool,
+}
+
+/// An import, as a module's data lists it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Listed {
+    pub module: FnId,
+    /// Whether it's a `meta` import.
+    pub meta: bool,
+}
+
+impl From<FnId> for Listed {
+    /// An import without `meta`.
+    fn from(module: FnId) -> Listed {
+        Listed {
+            module,
+            meta: false,
+        }
+    }
 }
 
 /// Where an environment read a part of a module from: what no other part has, now or later (spec 003 FR28).
@@ -406,9 +424,9 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
             }
             // An import listed after this module, whose world comes first.
             let mut before = None;
-            for import in m.imports.iter() {
-                match place.get(import) {
-                    None => key.push(ABSENT | u64::from(*import)),
+            for import in m.imports.iter().map(|i| i.module) {
+                match place.get(&import) {
+                    None => key.push(ABSENT | u64::from(import)),
                     Some(&j) => match given[j] {
                         Some((w, of_all)) => {
                             shared &= of_all;
@@ -486,7 +504,7 @@ mod worlds_tests {
         SeenModule {
             name: id(name),
             version: Some([version, version + 1].map(ReadFrom::Object).into()),
-            imports: imports.iter().map(|i| id(i)).collect(),
+            imports: imports.iter().map(|i| id(i).into()).collect(),
             taken: Vec::new(),
             also: Vec::new(),
             library: 0,

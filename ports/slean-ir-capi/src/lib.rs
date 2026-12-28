@@ -32,8 +32,8 @@ use lean_types::prelude::*;
 use slean_base::names::Part;
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{
-    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Meaning, ReadFrom, SeenModule, World,
-    intern, name_of,
+    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Listed, Meaning, ReadFrom, SeenModule,
+    World, intern, name_of,
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::fileenv::OnDisk;
@@ -221,6 +221,8 @@ struct FoundByImports(RwLock<ByImports<(Shared<LObj>, Arc<Imports>), Found>>);
 struct Imports {
     /// spec 015 FR73: their worlds.
     worlds: Vec<World>,
+    /// spec 023 FR120: what each imports; `None` of one whose data is no file's, or a pack's ([`seen_versions`]).
+    listed: Vec<Option<Arc<[Listed]>>>,
     /// spec 015 FR96: which of them are there only by their code: what a `meta` import runs, of modules whose declarations
     /// the file doesn't have. None in a file outside the module system.
     only_code: Vec<bool>,
@@ -434,11 +436,11 @@ type ReadModule<'a> = (
 /// add to the tables read: no lock is held while another is taken.
 fn seen_versions(
     modules: &[Option<ReadModule<'_>>],
-) -> Vec<(Option<(ReadFrom, ReadFrom)>, Arc<[FnId]>)> {
+) -> Vec<(Option<(ReadFrom, ReadFrom)>, Arc<[Listed]>)> {
     use lean_types::lean::environment::ModuleDataApi as _;
     use lean_types::lean::setup::ImportApi as _;
     // What a module's data lists as its imports, by the data's address.
-    static IMPORTS: OnceLock<RwLock<ByAddr<Arc<[FnId]>>>> = OnceLock::new();
+    static IMPORTS: OnceLock<RwLock<ByAddr<Arc<[Listed]>>>> = OnceLock::new();
     let listed = IMPORTS.get_or_init(Default::default);
     let objects: Vec<&LObj> = modules
         .iter()
@@ -460,7 +462,7 @@ fn seen_versions(
             Some((data?, ir.or_else(none)?))
         })
         .collect();
-    let known: Vec<Option<Arc<[FnId]>>> = {
+    let known: Vec<Option<Arc<[Listed]>>> = {
         let listed = listed.read().unwrap();
         let at = |m: &Option<ReadModule<'_>>| Some(m.as_ref()?.0.as_obj().addr());
         modules
@@ -478,8 +480,11 @@ fn seen_versions(
             let imports = match (known, version.and(m.as_ref())) {
                 (Some(known), _) => known,
                 (None, Some((data, _))) => {
-                    let names = data.imports().iter().map(|m| name_id(m.module().as_obj()));
-                    let imports: Arc<[FnId]> = names.collect();
+                    let imports = data.imports().iter().map(|i| Listed {
+                        module: name_id(i.module().as_obj()),
+                        meta: i.is_meta(),
+                    });
+                    let imports: Arc<[Listed]> = imports.collect();
                     listed_now.push((data.as_obj().addr(), imports.clone()));
                     imports
                 }
@@ -1501,6 +1506,10 @@ impl<O: Objects> LeanEnv<O> {
                 }
                 let imports = Arc::new(Imports {
                     worlds: slean_ir::code::worlds(&modules),
+                    listed: modules
+                        .iter()
+                        .map(|m| m.version.map(|_| m.imports.clone()))
+                        .collect(),
                     only_code: self.modules_by_code_alone(),
                     leans: whose.iter().map(|of| *of == Whose::Library).collect(),
                     toolchains: whose.iter().map(|of| *of != Whose::User).collect(),
@@ -3012,7 +3021,7 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
     let name = |n: &LName| name_of(name_id(n.as_obj())).clone();
     let header = slean_lean::env::environment::header(env.env());
     let plain = header.imports().iter().filter(|i| !i.is_meta());
-    let plain = plain.map(|i| name(i.module()));
+    let plain = plain.map(|i| name_id(i.module().as_obj()));
     let uses = uses.iter();
     let own = late_modules::Own {
         uses: uses
@@ -3027,18 +3036,23 @@ pub unsafe extern "C-unwind" fn slean_late_modules(env: Obj, opts: Obj, uses: Ob
 }
 
 impl<O: Objects> slean_ir::late_modules::Imports for LeanEnv<O> {
-    fn of(&self, m: &Name, look: bool) -> Option<Vec<(Name, bool)>> {
-        let is_here = look || self.place(intern(m)).is_some();
-        let (_, imports) = is_here.then(|| self.imports_of(m))??;
-        Some(
-            imports
-                .into_iter()
-                .map(|(m, [_, _, meta])| (m, meta))
-                .collect(),
-        )
+    fn of(&self, m: FnId, look: bool, each: &mut dyn FnMut(Listed)) -> bool {
+        let place = self.place(m);
+        let listed = place.and_then(|at| self.imports().listed[at as usize].as_ref());
+        if let Some(listed) = listed {
+            listed.iter().copied().for_each(each);
+            return true;
+        }
+        let is_here = look || place.is_some();
+        let its = is_here.then(|| self.imports_of(name_of(m))).flatten();
+        for (m, [_, _, meta]) in its.iter().flat_map(|(_, imports)| imports) {
+            let (module, meta) = (intern(m), *meta);
+            each(Listed { module, meta });
+        }
+        its.is_some()
     }
-    fn module_of(&self, f: &Name) -> Option<Name> {
-        self.imported_module(f).map(|m| name_of(m.name).clone())
+    fn module_of(&self, f: &Name) -> Option<FnId> {
+        self.imported_module(f).map(|m| m.name)
     }
     fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
         self.decoded(f)
