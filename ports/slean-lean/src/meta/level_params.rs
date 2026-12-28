@@ -21,7 +21,6 @@ use lean_types::lean::level::{Level, LevelView};
 // (`lean_expr_instantiate_level_params`, src/kernel/replace_fn.cpp).
 
 lean_obj::export! {
-    natives hook_entries;
     native fn lean_expr_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: &lean_types::List<lean_types::init::prelude::Name>, us: &lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::meta::level_params::instantiate_borrowed;
 }
 
