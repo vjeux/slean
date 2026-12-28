@@ -315,7 +315,7 @@ pub fn order_decls(
     }
 
     // Per module: records, then a depth-first order by same-module references.
-    let rests_on = RestsOn::new(&mut store.local());
+    let rests_on = RestsOn::new(&mut store.local(), |n| owner.contains_key(&n));
     let per_module: Vec<Vec<ExportDecl>> =
         slean_base::concurrency::par_map(infos.len(), |mi| -> Result<Vec<ExportDecl>> {
             let cs = &infos[mi];
@@ -485,7 +485,7 @@ pub fn order_decls(
                 let has_its_own = has_its_own || !replayed(&unit.decl);
                 let mut own: FxHashSet<NameId> = FxHashSet::default();
                 for &ci in &unit.members {
-                    rests_on.of(store, &kernel[ci], &mut visited, &mut refs);
+                    rests_on.needs(store, &kernel[ci], &mut visited, &mut refs);
                     outside_refs(mi, ci, &mut refs);
                     own.extend(has_its_own.then(|| kernel[ci].name()));
                     // Members of an unsafe or partial mutual block see each other. (A safe definition's `all` says nothing of what

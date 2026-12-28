@@ -312,5 +312,8 @@ pub fn quot_kind_of(n: &Names, name: NameId) -> Option<QuotKind> {
     }
 }
 
+/// Why a string literal was not expanded: its check may not ([`crate::CheckOptions::no_texts`]).
+pub const NO_TEXTS: &str = "a string literal has to be taken apart, and nobody says that `String.ofList` and `Char.ofNat` are declared before that";
+
 /// Why a string literal was not expanded: its expansion's constants are not the built-ins.
 pub const STRING_EXPANSION: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]` only when `String`, `String.ofList`, `Char`, `Char.ofNat` and `List` are the built-ins";

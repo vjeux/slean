@@ -568,6 +568,8 @@ pub(crate) struct Vk<
     decl_cache: Box<[std::cell::Cell<(u32, u32, Option<&'a ConstantInfo>)>]>,
     /// Constants of order `< limit` are visible.
     limit: u32,
+    /// Whether a check may take a text apart ([`Vk::set_texts`]).
+    texts: bool,
     /// The inductive types of the declaration of this order are visible too (`u32::MAX`:
     /// none): an inductive block's constructor types see its types, not its constructors
     /// or recursors.
@@ -1023,6 +1025,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 .map(|_| std::cell::Cell::new((0, 0, None)))
                 .collect(),
             limit: u32::MAX,
+            texts: true,
             block_types: u32::MAX,
             names,
             vals: b.vals,
@@ -1528,6 +1531,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The values and overlay terms the worker holds.
     pub fn held(&self) -> (usize, usize) {
         (self.vals.len(), self.st.num_local_exprs())
+    }
+
+    /// Whether the checks that follow may take a text apart ([`crate::CheckOptions::no_texts`]). What the session knows by having done so goes.
+    pub(crate) fn set_texts(&mut self, may: bool) {
+        if std::mem::replace(&mut self.texts, may) != may {
+            self.reset_session();
+        }
     }
 
     /// Bounds the checks that follow.

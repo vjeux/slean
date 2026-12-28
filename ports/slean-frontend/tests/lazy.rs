@@ -414,6 +414,8 @@ impl Made {
         for m in closure.iter().filter(|m| here(&m.name).is_some()) {
             let pack = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new());
             let at = slean_base::modname::path(&own, &m.name, slean_base::part::Part::Slean);
+            std::fs::create_dir_all(at.parent().expect("a directory"))
+                .expect("the pack's directory");
             std::fs::write(at, pack.expect("a module's pack")).expect("the module's own pack");
         }
         std::fs::create_dir_all(one.join("Init")).expect("the pack's directory");
@@ -865,6 +867,66 @@ fn quotient_constants_need_an_eq_of_their_module() {
                 let said = made.says(&targets, false);
                 assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
             }
+        }
+    }
+}
+
+/// A program's end ([`MAKE`]): an `Init.Prelude` of its own, which has a `String` and nothing that makes one of characters; `OfList`, which has that,
+/// and what it makes is always empty; and `Forged` and `Sees`, which say that `"a"` is empty, the first without seeing `OfList`. `Early` and `Late` say
+/// it, too, and declare all that's needed for it themselves: by their names' order official Lean comes to the theorem of `Early` before that.
+const TEXTS: &str = r#"
+  let bare (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) := make m imports cs ds (prelude := false)
+  let to (a b : Expr) := Expr.forallE `x a b .default
+  let ind (n : Name) (type : Expr) (ctors : List (Name × Expr)) (us : List Name := []) (ps := 0) : Declaration :=
+    .inductDecl us ps [{ name := n, type, ctors := ctors.map fun (name, type) => { name, type } }] false
+  let defn (n : Name) (type value : Expr) : ConstantInfo := .defnInfo { name := n, levelParams := [], type, value, hints := .abbrev, safety := .safe, all := [n] }
+  let sort := mkSort (.succ (.param `u))
+  let list (l : Level) (a : Expr) := mkApp (mkConst `List [l]) a
+  let u := Level.param `u
+  let chars := list 0 (c `Char)
+  let empty := mkApp (c `String.mk) (mkApp (mkConst `List.nil [0]) (c `Char))
+  let eq (u : Level) (a x y : Expr) := mkApp3 (mkConst `Eq [u]) a x y
+  bare `Init.Prelude [] [] [
+    ind `Nat (mkSort 1) [(`Nat.zero, c `Nat), (`Nat.succ, to (c `Nat) (c `Nat))],
+    ind `List (.forallE `α sort sort .default) [(`List.nil, .forallE `α sort (list u (.bvar 0)) .implicit),
+      (`List.cons, .forallE `α sort (to (.bvar 0) (to (list u (.bvar 1)) (list u (.bvar 2)))) .implicit)] [`u] 1,
+    ind `Char (mkSort 1) [(`Char.mk, to (c `Nat) (c `Char))],
+    ind `String (mkSort 1) [(`String.mk, to chars (c `String))],
+    ind `Eq (.forallE `α (mkSort u) (to (.bvar 0) (to (.bvar 1) (mkSort 0))) .implicit)
+      [(`Eq.refl, .forallE `α (mkSort u) (.forallE `a (.bvar 0) (eq u (.bvar 1) (.bvar 0) (.bvar 0)) .default) .implicit)] [`u] 2]
+  IO.FS.createDirAll "Init"
+  IO.FS.rename "Init.Prelude.olean" "Init/Prelude.olean"
+  let parts := [defn `String.ofList (to chars (c `String)) (.lam `x chars empty .default),
+    defn `Char.ofNat (to (c `Nat) (c `Char)) (.lam `x (c `Nat) (mkApp (c `Char.mk) (.bvar 0)) .default)]
+  bare `OfList [`Init.Prelude] parts
+  let wrong (n : Name) := thm n (mkApp2 (mkConst `Eq.refl [1]) (c `String) empty) (eq 1 (c `String) (.lit (.strVal "a")) empty)
+  bare `Forged [`Init.Prelude] [wrong `e]
+  bare `Sees [`OfList] [wrong `e]
+  let names := (List.range 40).map fun k => Name.mkSimple s!"e{k}"
+  let some early := names.find? fun n => n.quickLt `String.ofList && n.quickLt `Char.ofNat | throwError "no early name"
+  let some late := names.find? fun n => !n.quickLt `String.ofList && !n.quickLt `Char.ofNat | throwError "no late name"
+  bare `Early [`Init.Prelude] (parts ++ [wrong early])
+  bare `Late [`Init.Prelude] (parts ++ [wrong late])
+"#;
+
+/// spec 014 FR16: a text is taken apart by what its module sees. The kernel asks for `String.ofList` and `Char.ofNat`, which no term with a text need
+/// name, and beside a module that has them it found those, whatever they make of the characters.
+#[test]
+fn a_text_is_taken_apart_by_what_its_module_sees() {
+    let modules = ["Init.Prelude", "OfList", "Forged", "Sees", "Early", "Late"];
+    let Some(made) = Made::by(TEXTS, &modules) else {
+        return;
+    };
+    // (that the last one's right by itself is `OfList`'s doing, whose `String.ofList` is a definition like any other)
+    let [wrong, left] = made.refused(&modules, false);
+    assert_eq!(wrong, ["Forged", "Early"]);
+    // (in which order a module's own constants come only the replay knows)
+    assert_eq!(left, ["Forged", "Early", "Late"]);
+    for beside in ["OfList", "Sees"] {
+        for targets in [["Forged", beside], [beside, "Forged"]] {
+            assert!(!made.official("leanchecker", &targets).0, "{targets:?}");
+            let said = made.says(&targets, false);
+            assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
         }
     }
 }

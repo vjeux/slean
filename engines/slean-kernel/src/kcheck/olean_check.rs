@@ -99,7 +99,8 @@ fn decl_name(store: &slean_term::Frozen, d: &ExportDecl) -> String {
 }
 
 /// The evaluation-based kernel's failures on records `only` of a closure's kernel input,
-/// every one (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads: `leanchecker`'s checks on the fast
+/// every one (`keep_going`) but of what rests on another one or on one that's `not_accepted`, checked on `threads` threads, those of `no_texts` without
+/// a look into a text ([`crate::CheckOptions::no_texts`]): `leanchecker`'s checks on the fast
 /// kernel (spec 014 FR16). The environment holds the theorems named in `opaque` without their
 /// values, so a check that would unfold one declines (spec 014 FR12); the records checked keep
 /// theirs. A theorem value left out of the store (`ExprId::NONE`) comes from `values`. `Err` when
@@ -120,7 +121,7 @@ pub fn check_records(
         threads,
         opaque,
         values,
-        not_accepted,
+        [not_accepted, Vec::new()],
         None,
     )
 }
@@ -136,7 +137,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     threads: usize,
     opaque: &slean_base::hash::table::FxHashSet<slean_term::NameId>,
     values: Option<crate::TheoremSource>,
-    not_accepted: Vec<usize>,
+    [not_accepted, no_texts]: [Vec<usize>; 2],
     make: Option<&F>,
 ) -> Result<Vec<crate::CheckError>, crate::CheckError> {
     // The environment reads its constants from the declarations it is built from: those with
@@ -167,6 +168,7 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
         progress: None,
         keep_going: true,
         not_accepted,
+        no_texts,
         theorem_values: values,
         session_budget: Some(OLEAN_SESSION_BUDGET),
         ..crate::CheckOptions::default()
