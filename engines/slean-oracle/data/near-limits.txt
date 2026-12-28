@@ -9,7 +9,6 @@ Mathlib.AlgebraicGeometry.Group.Affine
 Mathlib.AlgebraicGeometry.Modules.Sheaf
 Mathlib.AlgebraicGeometry.Normalization
 Mathlib.AlgebraicGeometry.StructureSheaf
-Mathlib.AlgebraicTopology.SimplicialObject.ChainHomotopy
 Mathlib.AlgebraicTopology.SimplicialSet.HoFunctorMonoidal
 Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.IntegralRepresentation
 Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.RingInverseOrder
@@ -45,7 +44,6 @@ Mathlib.AlgebraicGeometry.Group.Affine
 Mathlib.AlgebraicGeometry.Modules.Sheaf
 Mathlib.AlgebraicGeometry.Normalization
 Mathlib.AlgebraicGeometry.StructureSheaf
-Mathlib.AlgebraicTopology.SimplicialObject.ChainHomotopy
 Mathlib.AlgebraicTopology.SimplicialSet.HoFunctorMonoidal
 Mathlib.Analysis.InnerProductSpace.OfNorm
 Mathlib.Analysis.SpecialFunctions.ContinuousFunctionalCalculus.Rpow.IntegralRepresentation
@@ -76,7 +74,6 @@ Mathlib.AlgebraicGeometry.EllipticCurve.Projective.Formula
 Mathlib.AlgebraicGeometry.Group.Abelian
 Mathlib.AlgebraicGeometry.Group.Affine
 Mathlib.AlgebraicGeometry.Modules.Sheaf
-Mathlib.AlgebraicGeometry.Normalization
 Mathlib.AlgebraicGeometry.StructureSheaf
 Mathlib.AlgebraicTopology.SimplicialSet.HoFunctorMonoidal
 Mathlib.Analysis.CStarAlgebra.Commutative.PosPart
