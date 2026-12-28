@@ -15,7 +15,7 @@
 //! commands start lines of their own.
 //!
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
-//! widget's properties) may hold positions of its own: [`Rebase::command`] then declines.
+//! widget's properties that are made when they're asked for) may hold positions of its own: [`Rebase::command`] then declines.
 
 use crate::reuse::lean::{byte_pos, first_token, same_letters};
 use crate::reuse::shift::{LOST, Said, Shift};
@@ -358,8 +358,14 @@ impl<'a> Rebase<'a> {
                     ));
                 }
             }
-            InfoView::OfUserWidgetInfo { .. } => {
-                return Err("a later command's info tree holds a widget".into());
+            InfoView::OfUserWidgetInfo { i } => {
+                use lean_types::lean::elab::info_tree::types::UserWidgetInfoApi as _;
+                let widget = i.to_widget_instance().as_obj();
+                if crate::reuse::kept::widget_may_move(widget, !self.shift.is_none()) {
+                    return Err("a later command's info tree holds a widget".into());
+                }
+                let stx = self.syntax(i.stx());
+                Info::of_user_widget_info(i.clone().with_stx(stx))
             }
             _ => return Err("a later command's info tree holds an unknown node".into()),
         })

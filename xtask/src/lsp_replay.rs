@@ -35,7 +35,7 @@ pub const USAGE: &str =
       (spec 043 FR24): each message in its panel with all that it holds, the parts that are sent when somebody opens
       them too, so also what a click in it would write; the text's colours, folds and outline; on every line the code
       actions; at every identifier the edits of a rename. With --names (three seconds and more for each version) also
-      the goals there, the inlay hints, and where each name in a message or a goal leads. The server's
+      the goals and the widgets there, the inlay hints, and where each name in a message or a goal leads. The server's
       splices (spec 043 FR12) are counted from its log too. Each --arg goes to the server,
       each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
@@ -440,7 +440,7 @@ impl Lsp {
 
     /// spec 043 FR24: what an editor shows of `uri` at `version`, whose text is `text`, beside what [`ASKED`] names: the
     /// messages in its panel with all that they hold, what it draws in the text, and what a code action or a rename would
-    /// write. With `names` also the goals and the inlay hints, and where each name in a message or a goal leads.
+    /// write. With `names` also the goals, the widgets and the inlay hints, and where each name in a message or a goal leads.
     fn shown(
         &mut self,
         (uri, version, text): (&str, u64, &str),
@@ -534,6 +534,18 @@ impl Lsp {
             self.whole(&mut goals, &call, names, timeout)?;
             for ((l, c), g) in places.iter().zip(goals.as_array().into_iter().flatten()) {
                 out.push((format!("the goals at {}:{c}", l + 1), g.clone()));
+            }
+            // (what a tactic of a program shows beside them)
+            let panel = |p: &(u64, u64)| {
+                let (method, mut asked) = call("Lean.Widget.getWidgets", position(p.0, p.1));
+                asked["position"] = position(p.0, p.1);
+                (method, asked)
+            };
+            let widgets = self.answers(places.iter().map(panel).collect(), timeout)?;
+            let mut widgets = Value::Array(widgets);
+            self.whole(&mut widgets, &call, names, timeout)?;
+            for ((l, c), w) in places.iter().zip(widgets.as_array().into_iter().flatten()) {
+                out.push((format!("the widgets at {}:{c}", l + 1), w.clone()));
             }
             // (Lean's server answers the first such request after an edit with the hints from before it, and any other one
             // no sooner than three seconds after the edit)

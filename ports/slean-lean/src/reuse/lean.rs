@@ -7,7 +7,7 @@
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use crate::reuse::fast::{Changed, Moved};
 use lean_obj::graph::Walk;
-use lean_obj::{LArray, LString, Nat, Obj, Reads, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, Syntax, SyntaxView};
@@ -556,12 +556,11 @@ pub fn names_a_place(s: &str) -> bool {
 }
 
 /// spec 043 FR24: whether an editor gets a place in the file with the message `m`, beside its text, that an edit above may
-/// have moved, lines (`lines`) or only the bytes behind it: in a widget's properties, where nobody can tell a place from other
-/// numbers (a suggestion's range, whose text a click replaces), or as the one that a name leads to by itself, a `sorry`'s. It's
+/// have moved, lines (`lines`) or only the bytes behind it: in a widget's properties
+/// (a suggestion's range, whose text a click replaces), or as the one that a name leads to by itself, a `sorry`'s. It's
 /// looked for in what the editor gets, so parts that are made then are made now, and those that it asks for later, a trace's
 /// children, are looked through too.
 fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
-    use crate::env::raw_fields::place_in_widget;
     use crate::server::widget::interactive_diagnostic::msg_to_interactive_aux;
     use lean_types::lean::elab::info_tree::types::{DelabTermInfoApi as _, Info, InfoView};
     use lean_types::lean::widget::interactive_diagnostic::{
@@ -584,10 +583,7 @@ fn has_a_place_beside(m: &MessageData, lines: bool) -> bool {
             .iter()
         {
             let is_one = match part.view() {
-                EmbedFmtView::Widget { wi, .. } => match place_in_widget(wi.as_obj()) {
-                    None => false,
-                    Some(place) => lines || place != Reads::Line,
-                },
+                EmbedFmtView::Widget { wi, .. } => super::kept::widget_may_move(wi.as_obj(), lines),
                 EmbedFmtView::Code { infos, .. } => {
                     infos.foldl(false, |any, _, i| any || leads_there(i))
                 }

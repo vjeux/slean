@@ -275,6 +275,23 @@ impl Kept {
     }
 }
 
+/// Whether the widget `w` of a command that's given back may say another place than a run on the new text would, where lines moved (`lines`)
+/// or only the bytes behind the edit. What a program put into its own it had from what its code read, and where that was a place that moved the
+/// command isn't given back (FR30), unless the properties are only made when the editor asks for them, of something that holds one. Lean's
+/// suggestions are made by slean's code, which tells nothing, and have the lines of a range.
+pub fn widget_may_move(w: &Obj, lines: bool) -> bool {
+    match raw_fields::place_in_widget(w) {
+        None => false,
+        Some(Reads::Line) => lines,
+        Some(_) => {
+            let mut kept = Kept::default();
+            let props = w.ctor().and_then(|w| w.fields().get(1).cloned());
+            let what = props.map(|props| kept_in(&props, || None, &mut kept));
+            what != Some(None) || kept.place || kept.line || kept.text
+        }
+    }
+}
+
 /// What `given` holds of the kind and the state before it, which some of it can be taken from, doesn't; and in `kept` whether it
 /// holds places.
 fn kept_in(
