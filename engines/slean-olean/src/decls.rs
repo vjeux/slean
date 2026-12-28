@@ -564,13 +564,13 @@ pub fn order_decls(
 
     let mut decls = Vec::new();
     let mut module_of = Vec::new();
-    for (mi, ds) in per_module.into_iter().enumerate() {
+    for (mi, mut ds) in per_module.into_iter().enumerate() {
+        // Quotient constants: `Quot` first (they come from one module, whose order puts their
+        // dependencies before them, but the kernel wants `Quot` before the other three).
+        order_quot(&mut ds);
         module_of.extend(std::iter::repeat_n(mi as u32, ds.len()));
         decls.extend(ds);
     }
-    // Quotient constants: `Quot` first (they come from one module, whose order puts their
-    // dependencies before them, but the kernel wants `Quot` before the other three).
-    order_quot(&mut decls);
     Ok(OrderedDecls {
         decls,
         module_of,
@@ -675,5 +675,75 @@ mod tests {
         };
         assert!(!is_right(decl::DefinitionSafety::Safe));
         assert!(is_right(decl::DefinitionSafety::Unsafe));
+    }
+
+    /// spec 014 FR16: `order_quot` must only reorder within the module that declares the quotient
+    /// constants; rotating across modules desynchronizes `decls` and `module_of`.
+    #[test]
+    fn order_quot_stays_within_module_and_preserves_module_of() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let prop = b.mk_sort(slean_term::LevelId::ZERO);
+        let [q_mk, q_ty, boom, other] =
+            ["Quot.mk", "Quot", "boom", "other"].map(|n| b.mk_name_from_dotted(n));
+        let quot = |name, kind| {
+            decl::ConstantInfo::Quot(decl::QuotVal {
+                cval: decl::ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty: prop,
+                },
+                kind,
+            })
+        };
+        let thm = |name| {
+            decl::ConstantInfo::Thm(decl::TheoremVal {
+                cval: decl::ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty: prop,
+                },
+                value: prop,
+                all: vec![name],
+            })
+        };
+        let store = store.freeze();
+
+        // Cross-module: `Quot.mk` in module 0, `boom` in module 1, `other` in module 2,
+        // `Quot` in module 3. Every declaration must keep its owning module in `module_of`.
+        let modules = [
+            vec![quot(q_mk, decl::QuotKind::Ctor)],
+            vec![thm(boom)],
+            vec![thm(other)],
+            vec![quot(q_ty, decl::QuotKind::Type)],
+        ];
+        let ordered = order_decls(&store, &modules, &|_, _, _| {}, &|_| true).unwrap();
+        let got: Vec<(NameId, u32)> = ordered
+            .decls
+            .iter()
+            .zip(&ordered.module_of)
+            .map(|(d, &m)| match d {
+                ExportDecl::Constant(c) => (c.name(), m),
+                _ => panic!("unexpected export decl"),
+            })
+            .collect();
+        assert_eq!(got, vec![(q_mk, 0), (boom, 1), (other, 2), (q_ty, 3)]);
+
+        // Intra-module: `Quot` still moves before `Quot.mk` within the same module.
+        let same_module = [vec![
+            quot(q_mk, decl::QuotKind::Ctor),
+            quot(q_ty, decl::QuotKind::Type),
+        ]];
+        let ordered = order_decls(&store, &same_module, &|_, _, _| {}, &|_| true).unwrap();
+        let names: Vec<(NameId, u32)> = ordered
+            .decls
+            .iter()
+            .zip(&ordered.module_of)
+            .map(|(d, &m)| match d {
+                ExportDecl::Constant(c) => (c.name(), m),
+                _ => panic!("unexpected export decl"),
+            })
+            .collect();
+        assert_eq!(names, vec![(q_ty, 0), (q_mk, 0)]);
     }
 }
