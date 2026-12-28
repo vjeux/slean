@@ -873,7 +873,7 @@ fn quotient_constants_need_an_eq_of_their_module() {
 
 /// A program's end ([`MAKE`]): an `Init.Prelude` of its own, which has a `String` and nothing that makes one of characters; `OfList`, which has that,
 /// and what it makes is always empty; and `Forged` and `Sees`, which say that `"a"` is empty, the first without seeing `OfList`. `Early` and `Late` say
-/// it, too, and declare all that's needed for it themselves: by their names' order official Lean comes to the theorem of `Early` before that.
+/// it, too, and declare all that's needed for it themselves: by their names' order official Lean before 4.37 comes to the theorem of `Early` before that.
 const TEXTS: &str = r#"
   let bare (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) := make m imports cs ds (prelude := false)
   let to (a b : Expr) := Expr.forallE `x a b .default
@@ -919,7 +919,9 @@ fn a_text_is_taken_apart_by_what_its_module_sees() {
     };
     // (that the last one's right by itself is `OfList`'s doing, whose `String.ofList` is a definition like any other)
     let [wrong, left] = made.refused(&modules, false);
-    assert_eq!(wrong, ["Forged", "Early"]);
+    // (from 4.37 on official Lean comes to `String.ofList` and `Char.ofNat` first)
+    let by_order = &["Early"][..usize::from(slean_test_env::MINOR < 37)];
+    assert_eq!(wrong, [&["Forged"][..], by_order].concat());
     // (in which order a module's own constants come only the replay knows)
     assert_eq!(left, ["Forged", "Early", "Late"]);
     for beside in ["OfList", "Sees"] {
@@ -950,6 +952,8 @@ fn a_theorem_that_looks_into_a_text_is_right_by_any_name() {
         made.official("leanchecker", &["Small"]),
         (true, String::new())
     );
+    let (right, said) = made.official("leanchecker", &["--fresh", "Small"]);
+    assert_eq!(right, slean_test_env::MINOR >= 37, "{said}");
     for fresh in [false, true] {
         assert_eq!(made.says(&["Small"], fresh), [Some(true); 3], "{fresh}");
     }
