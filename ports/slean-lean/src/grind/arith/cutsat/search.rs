@@ -731,8 +731,8 @@ fn resolve_conflict(s: &mut Search, g: &mut GoalM<'_>, h: Unsat) -> Res<()> {
         let ids = s.cases.iter().map(|c| &c.fvar_id);
         Ok(m!("resolve conflict, decision stack: ", names_msg(ids)))
     })?;
-    let (found, seen) = collect_dec_vars(&h);
-    called(beats::resolved(seen));
+    let (found, seen, again) = collect_dec_vars(&h);
+    called(beats::resolved(seen, again, found.len()));
     let dec_vars = found
         .into_iter()
         .fold(FVarIdSet::empty(), |s, x| s.insert(fvar_cmp, x));

@@ -233,7 +233,14 @@ pub fn propagate_nat_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `propagateDvd e`: `∣` on `Nat` or `Int`, when `lia` is on.
-pub fn propagate_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+#[lean_obj::builtin_grind_propagator(
+    "Dvd.dvd",
+    decl = "Lean.Meta.Grind.Arith.Cutsat.propagateDvd",
+    lean_src = "Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean:138",
+    down
+)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateDvd", boxed)]
+pub fn propagate_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if !config(g).lia() {
         return Ok(());
     }
@@ -243,20 +250,8 @@ pub fn propagate_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
         return Ok(());
     };
     if is_const_of(ty, NAT.get()) {
-        propagate_nat_dvd(g, e)
+        propagate_nat_dvd(g, &e)
     } else {
-        propagate_int_dvd(g, e)
+        propagate_int_dvd(g, &e)
     }
-}
-
-/// `propagateDvd`'s C entry signature.
-#[lean_obj::builtin_grind_propagator(
-    "Dvd.dvd",
-    decl = "Lean.Meta.Grind.Arith.Cutsat.propagateDvd",
-    lean_src = "Lean/Meta/Tactic/Grind/Arith/Cutsat/DvdCnstr.lean:138",
-    down
-)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateDvd", boxed)]
-pub fn entry_propagate_dvd(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    propagate_dvd(g, &e)
 }

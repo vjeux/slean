@@ -1315,14 +1315,16 @@ fn unsat_proof(m: &mut PM<'_, '_>, h: &Unsat) -> Res<Expr> {
     }
 }
 
-/// `CollectDecVarsM.run h.collectDecVars`: the decisions that `h` depends on, some more than once, and how many constraints it comes from:
-/// each is visited once.
-pub(super) fn collect_dec_vars(h: &Unsat) -> (Vec<FVarId>, usize) {
+/// `CollectDecVarsM.run h.collectDecVars`: the decisions that `h` depends on, some more than once; how many constraints it comes from; and how
+/// often one that was seen is named again.
+pub(super) fn collect_dec_vars(h: &Unsat) -> (Vec<FVarId>, usize, usize) {
     let mut found = Vec::new();
+    let mut again = 0;
     let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut left: Vec<Cnstr> = h.named().into_vec();
     while let Some(c) = left.pop() {
         if !seen.insert(c.at()) {
+            again += 1;
             continue;
         }
         match c.given() {
@@ -1335,11 +1337,12 @@ pub(super) fn collect_dec_vars(h: &Unsat) -> (Vec<FVarId>, usize) {
         match &c {
             // (what refuted the other case was looked at then)
             Cnstr::Le(c) if matches!(c.why, LeWhy::OfDiseqSplit(..)) => {}
-            Cnstr::Split(s) => left.push((&s.pred).into()),
+            // (Lean goes to what the split is of, and not to the pair of bounds that's shared by all its cases)
+            Cnstr::Split(s) => left.extend(Cnstr::from(&s.pred).named()),
             _ => left.extend(c.named()),
         }
     }
-    (found, seen.len())
+    (found, seen.len(), again)
 }
 
 // ---------------------------------------------------------------------------------------------

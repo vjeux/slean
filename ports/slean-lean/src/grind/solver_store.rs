@@ -94,11 +94,9 @@ impl<S: Solver> Default for Store<S> {
     }
 }
 
-/// The state of the solver `S` among those of the goal's.
-fn state_of<S: Solver>(goal: &GoalState) -> Option<&S::State> {
-    Some(S::State::cast_ref(
-        S::ext_id().of(goal.sstates().as_slice())?,
-    ))
+/// The state of the solver `S` among `states`, those of a goal's solvers.
+fn state_of<S: Solver>(states: &[Obj]) -> Option<&S::State> {
+    Some(S::State::cast_ref(S::ext_id().of(states)?))
 }
 
 fn left<S: Solver>(st: &S::Struct) -> Vec<Obj> {
@@ -126,14 +124,14 @@ impl<S: Solver> Store<S> {
         self.parts.iter().flatten().any(|h| S::is_behind(&h.part))
     }
 
-    /// Whether the fields of `goal` are as it left them.
-    pub(crate) fn holds(&self, goal: &GoalState) -> bool {
-        self.parts.iter().all(Option::is_none) || self.changed(goal).is_empty()
+    /// Whether the solver's fields among `states` are as it left them.
+    pub(crate) fn holds(&self, states: &[Obj]) -> bool {
+        self.parts.iter().all(Option::is_none) || self.changed(states).is_empty()
     }
 
     /// The structures whose fields aren't as it left them.
-    fn changed(&self, goal: &GoalState) -> Vec<usize> {
-        let structs = state_of::<S>(goal).map_or(&[][..], S::structs);
+    fn changed(&self, states: &[Obj]) -> Vec<usize> {
+        let structs = state_of::<S>(states).map_or(&[][..], S::structs);
         let is_other = |(i, h): &(usize, &Held<S>)| {
             structs.get(*i).is_none_or(|st| {
                 let mut fields = h.fields.iter().zip(S::fields(st));
@@ -145,9 +143,9 @@ impl<S: Solver> Store<S> {
         held.filter(is_other).map(|(i, _)| i).collect()
     }
 
-    /// The goal whose fields these are was in the hands of Lean's code: what it changed is forgotten here, until somebody asks for it.
-    pub(crate) fn take_up(&mut self, goal: &GoalState) {
-        for i in self.changed(goal) {
+    /// The goal whose solvers' states these are was in the hands of Lean's code: what it changed is forgotten here, until somebody asks for it.
+    pub(crate) fn take_up(&mut self, states: &[Obj]) {
+        for i in self.changed(states) {
             self.parts[i] = None;
         }
     }
@@ -205,8 +203,9 @@ const MADE: &str = "the structure's constraints, made before";
 
 /// How many structures there are.
 fn count<S: Solver>(g: &mut GoalM<'_>) -> usize {
-    let state = |goal: &Goal| state_of::<S>(goal.to_goal_state()).map(|s| S::structs(s).len());
-    g.with_state(state).unwrap_or(0)
+    let of = |states: &[Obj]| state_of::<S>(states).map(|s| S::structs(s).len());
+    let n = g.with_state(|goal| of(goal.to_goal_state().sstates().as_slice()));
+    n.unwrap_or(0)
 }
 
 /// Where the structure numbered `i` is, which is there.
@@ -267,11 +266,12 @@ pub(crate) fn of_goal<S: Solver, R>(
     i: Cut,
     f: impl FnOnce(&S::Struct, &S::Part) -> R,
 ) -> Option<R> {
-    let st = i.of(S::structs(state_of::<S>(goal.to_goal_state())?))?;
+    let states = goal.to_goal_state().sstates().as_slice();
+    let st = i.of(S::structs(state_of::<S>(states)?))?;
     Some(with_egraph_ref(goal, |s| {
         let store = S::store(s);
         let part = store.of(i);
-        match part.filter(|_| store.holds(goal.to_goal_state())) {
+        match part.filter(|_| store.holds(states)) {
             Some(part) => f(st, part),
             None => f(st, &S::read(st, &mut S::Known::default())),
         }

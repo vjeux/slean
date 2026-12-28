@@ -139,7 +139,11 @@ pub const SPLIT: usize = 3;
 /// `assignElimVars`, for one variable, beside [`eval`].
 pub const ELIMINATED: usize = 5;
 
-/// `resolveConflict`, whose conflict comes from `n` constraints, beside its set of decisions.
-pub fn resolved(n: usize) -> usize {
-    10 + 3 * n
+/// A round of `searchAssignmentMain` that resolves a conflict, but for the set of its decisions and what's named here by itself.
+/// `collectDecVars` sees `seen` constraints in it, comes to one of them `again` times more, and finds decisions `found` times.
+pub fn resolved(seen: usize, again: usize, found: usize) -> usize {
+    RESOLVED + 3 * seen + again + found
 }
+
+/// The part of [`resolved`] that each such round has.
+const RESOLVED: usize = 15;

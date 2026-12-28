@@ -179,13 +179,14 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     if let Some(kept) = kept
         && !check
     {
-        if kept.solvers_hold(gs) {
+        if kept.solvers_hold(gs.sstates().as_slice()) {
             return goal;
         }
         return edit(goal, |gs| {
-            let states = gs.get().clone();
+            // (the solvers' states alone: whoever holds the goal's state a second time has the store copied)
+            let states = gs.get().sstates().clone();
             gs.modify_field(gs_field::ENODE_MAP, enode_map, |map| {
-                with_store(map, |_, s| s.take_solvers_up(&states)).0
+                with_store(map, |_, s| s.take_solvers_up(states.as_slice())).0
             });
         });
     }
@@ -194,11 +195,11 @@ pub(crate) fn take_up(goal: Goal) -> Goal {
     if let Some(of) = store_in(gs.enode_map()) {
         (made.order, made.linear) = (of.order.clone(), of.linear.clone());
         made.cutsat = of.cutsat.clone();
-        made.take_solvers_up(gs);
+        made.take_solvers_up(gs.sstates().as_slice());
     }
     if let Some(kept) = kept {
         super::goal_check::assert_same(kept, &made);
-        made.order.check(order_in(gs));
+        made.order.check(order_in(gs.sstates().as_slice()));
     }
     let map = root_with(entries_of(gs.enode_map()).clone(), made);
     edit(goal, |gs| {
@@ -210,9 +211,9 @@ fn enode_map(gs: &GoalState) -> &Obj {
     gs.enode_map()
 }
 
-/// The order solver's state, if `gs` has one.
-fn order_in(gs: &GoalState) -> Option<&OrderState> {
-    let state = super::order::order_m::ext_id().of(gs.sstates().as_slice());
+/// The order solver's state among `states`, if it's there.
+fn order_in(states: &[Obj]) -> Option<&OrderState> {
+    let state = super::order::order_m::ext_id().of(states);
     state.map(OrderState::cast_ref)
 }
 
@@ -370,15 +371,15 @@ impl EGraphSlot {
     }
 
     /// Whether the solvers' fields in `gs` are as the store left them.
-    fn solvers_hold(&self, gs: &GoalState) -> bool {
-        self.order.holds(order_in(gs)) && self.linear.holds(gs) && self.cutsat.holds(gs)
+    fn solvers_hold(&self, s: &[Obj]) -> bool {
+        self.order.holds(order_in(s)) && self.linear.holds(s) && self.cutsat.holds(s)
     }
 
     /// Forgets what Lean's code changed of the solvers' fields.
-    fn take_solvers_up(&mut self, gs: &GoalState) {
-        self.order.take_up(order_in(gs));
-        self.linear.take_up(gs);
-        self.cutsat.take_up(gs);
+    fn take_solvers_up(&mut self, states: &[Obj]) {
+        self.order.take_up(order_in(states));
+        self.linear.take_up(states);
+        self.cutsat.take_up(states);
     }
 
     /// The solvers' fields, brought up to the store.
