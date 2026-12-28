@@ -50,7 +50,8 @@ pub struct Tie {
 }
 
 /// The rows of the table in `text`, a proof's source: lines `| models | path/to/file.rs function | 1a2b3c4d |` after a line that is
-/// `| here | in the code | as read |`, up to the first line that isn't a row.
+/// `| here | in the code | as read |`, up to the first line that isn't a row. One of that form anywhere else is an error: nobody would ask it. (Dec 28: a
+/// merge's `<<<<<<<` in the middle of three tables ended them, 52 of their 86 rows weren't asked any more, and all was right.)
 pub fn ties(text: &str) -> Result<Vec<Tie>, String> {
     let mut out = Vec::new();
     // (a table goes on to the first line that isn't one of its rows; every head opens one, however many there are)
@@ -66,6 +67,11 @@ pub fn ties(text: &str) -> Result<Vec<Tie>, String> {
             continue;
         }
         if !within {
+            if is_row(l) {
+                return Err(format!(
+                    "line {n}: a row of the code's table that stands in none: what's above it isn't one, and ended the table: {l}"
+                ));
+            }
             continue;
         }
         if l.starts_with("|---") || l.starts_with("|:--") {
@@ -119,6 +125,22 @@ pub fn ties(text: &str) -> Result<Vec<Tie>, String> {
 fn is_head(l: &str) -> bool {
     let cells: Vec<&str> = l.trim_matches('|').split('|').map(str::trim).collect();
     cells == ["here", "in the code", "as read"]
+}
+
+/// Whether `l` has the form of one of the table's rows: three cells, a Rust file and a function in the second, eight hexadecimal digits in the third.
+fn is_row(l: &str) -> bool {
+    let row = l.strip_prefix('|').and_then(|r| r.strip_suffix('|'));
+    let cells: Vec<&str> = row.unwrap_or_default().split('|').map(str::trim).collect();
+    let [_, code, digits] = cells[..] else {
+        return false;
+    };
+    let digits = digits.trim_matches('`');
+    let is_code = |(file, function): (&str, &str)| {
+        file.trim_matches('`').ends_with(".rs") && !function.trim().is_empty()
+    };
+    digits.len() == 8
+        && digits.bytes().all(|b| b.is_ascii_hexdigit())
+        && code.split_once(' ').is_some_and(is_code)
 }
 
 /// The digest of the function `function` of the Rust source `text` (`name`, or `Type::name` for the one of a type's
@@ -796,6 +818,22 @@ mod tests {
                 .unwrap_err()
                 .contains("doesn't end with `|`")
         );
+        // a row behind something that isn't one, as a merge's marks leave it, would be asked by nobody: an error, wherever it stands
+        let marked = proof(&free, "step").replace(
+            "| `step`",
+            "| `step` | `src/a.rs` `step` | `00000000` |\n=======\n| `step`",
+        );
+        let split = marked.replacen("`00000000`", &format!("`{free}`"), 1);
+        for text in [&split, &format!("{}\n{}", proof(&free, "step"), row(&own))] {
+            let e = check_ties(&dir, &p, text).unwrap_err();
+            assert!(e.contains("stands in none"), "{e}");
+        }
+        // (a table of something else is none of the code's)
+        let others = format!(
+            "{}| `S` | `src/a.rs` | 12 |\n| a | `b.rs` c | 1 |\n",
+            proof(&free, "step")
+        );
+        assert_eq!(check_ties(&dir, &p, &others), Ok(1));
         let head_alone =
             "| here | in the code | as read |\n|---|---|---|\n\ntheorem t : True := trivial\n";
         assert!(

@@ -80,7 +80,7 @@ fn all_of(wrong: Vec<String>) -> Result<(), String> {
 }
 
 /// What the commits `base..tip` must not have, whatever names are refused: a difference that nobody approved, a limit raised without a cause,
-/// a file that a build left. `approved`: [`unapproved`]'s.
+/// a file that a build left, a merge's marks. `approved`: [`unapproved`]'s.
 fn but_for_the_names(
     dir: &Path,
     base: &str,
@@ -90,7 +90,63 @@ fn but_for_the_names(
     let mut wrong: Vec<String> = unapproved(dir, base, tip, approved).into_iter().collect();
     wrong.extend(crate::limits::raised_without_a_word(dir, base, tip));
     wrong.extend(outputs(dir, base, tip)?);
+    wrong.extend(marks(dir, base, tip)?);
     Ok(wrong)
+}
+
+/// spec 004 FR83: what is wrong with the lines that the commits `base..tip` add, when a merge left its marks there: `<<<<<<<`, `|||||||` or `>>>>>>>` and
+/// what stood on that side. (Dec 28: they stood in the comments of three proofs, where neither Lean nor any check said anything; two readers saw them.)
+/// Each commit's, as for [`outputs`]; a test that writes such a line on purpose has it in a string, behind something else.
+pub(crate) fn marks(dir: &Path, base: &str, tip: &str) -> Result<Option<String>, String> {
+    let range = format!("{base}..{tip}");
+    let args = [
+        "log",
+        "--cc",
+        "-U0",
+        "--no-ext-diff",
+        "--no-color",
+        "--format=%x1e%H%x1f%P%x1f",
+        &range,
+    ];
+    let log = asked(dir, &args)?;
+    let mut found = Vec::new();
+    for record in log.split('\x1e') {
+        let mut parts = record.splitn(3, '\x1f');
+        let (Some(commit), Some(parents), Some(diff)) = (parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        // (each line of a diff against n parents begins with n signs, `+` where that parent hasn't got it)
+        let new = "+".repeat(parents.split_whitespace().count().max(1));
+        let (mut file, mut within) = ("", false);
+        for l in diff.lines() {
+            if l.starts_with("diff ") {
+                within = false;
+            } else if let Some(f) = l.strip_prefix("+++ b/").filter(|_| !within) {
+                file = f;
+            } else if l.starts_with("@@") {
+                within = true;
+            } else if within && l.strip_prefix(&new[..]).is_some_and(is_mark) {
+                found.push(format!("{file} in {}: {}", &commit[..12], &l[new.len()..]));
+            }
+        }
+    }
+    Ok((!found.is_empty()).then(|| {
+        format!(
+            "the marks of a merge are in what the commits add (spec 004 FR83): take both sides together, and the marks out:\n  {}",
+            found.join("\n  ")
+        )
+    }))
+}
+
+/// Whether `l` is one of the marks that a merge leaves around two versions of a text, but for `=======`, which a heading's line can be: seven of one sign, or
+/// more where the two sides' common base was itself a merge of several (two more for each).
+fn is_mark(l: &str) -> bool {
+    let is_run = |sign: char| {
+        let rest = l.trim_start_matches(sign);
+        l.len() - rest.len() >= 7 && rest.starts_with(' ')
+    };
+    ['<', '|', '>'].into_iter().any(is_run)
 }
 
 /// Refuses the commits `base..tip` when they add a refused name, by its places, a file that a build left, or a difference
@@ -1282,6 +1338,57 @@ pub(crate) mod tests {
         std::fs::create_dir_all(w.join("tests/lsp-edits")).unwrap();
         r.commit("tests/lsp-edits/a.lean", "x\n", "a module");
         assert!(adds("tests/lsp-edits/a.c").is_err());
+    }
+
+    /// spec 004 FR83: a commit that has a merge's marks in a file is refused, by its author's `pre-push` and by `land`, in a comment as well, and a merge
+    /// that leaves its own; a line that only looks like the one between the two sides isn't one (positive control), and one that takes them out is right.
+    #[test]
+    fn the_marks_of_a_merge_are_refused() {
+        let r = Repo::new("marks");
+        let w = r.dir();
+        let both = || {
+            [
+                check(&w, "HEAD~1", "HEAD", None),
+                refuse(&w, "HEAD~1", "HEAD", &[]),
+            ]
+        };
+        r.commit("a.md", "A heading\n=======\n<<<< and >>>>\n", "a page");
+        assert_eq!(both(), [Ok(()), Ok(())]);
+        let sides = [
+            "<<<<<<< HEAD",
+            "| a |",
+            "=======",
+            "| b |",
+            ">>>>>>> 0123456 (another)",
+        ];
+        let text = |lines: &[&str]| format!("/-!\n{}\n-/\n", lines.join("\n"));
+        r.commit("A.lean", &text(&sides), "a table");
+        for said in both() {
+            let said = said.unwrap_err();
+            assert!(
+                said.contains("A.lean in ")
+                    && said.contains("<<<<<<< HEAD")
+                    && said.contains(">>>>>>> 0123456"),
+                "{said}"
+            );
+        }
+        for inner in ["<<<<<<<<< Temporary merge branch 1", "||||||||| 0123456"] {
+            r.commit("A.lean", &text(&["| a |", inner]), "one left inside");
+            assert!(both().iter().all(|said| said.is_err()), "{inner}");
+        }
+        r.commit("A.lean", &text(&["| a |", "| b |"]), "without them");
+        assert_eq!(both(), [Ok(()), Ok(())]);
+        // a merge's own
+        let base = git(&w, &["rev-parse", "HEAD"]);
+        r.commit("b.txt", "ours\n", "ours");
+        git(&w, &["checkout", "-q", "-B", "theirs", &base]);
+        r.commit("b.txt", "theirs\n", "theirs");
+        git(&w, &["checkout", "-q", "main"]);
+        assert!(crate::git::out(&w, &["merge", "-q", "theirs"]).is_err());
+        git(&w, &["add", "."]);
+        git(&w, &["commit", "-q", "-m", "a merge"]);
+        let said = refuse(&w, &base, "HEAD", &[]).unwrap_err();
+        assert!(said.contains("b.txt in "), "{said}");
     }
 
     /// spec 004 FR72, FR83: every commit of a range is looked at, not its two ends: what one adds and a
