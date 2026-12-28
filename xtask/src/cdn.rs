@@ -7,6 +7,7 @@ mod same;
 use crate::util::Args;
 use slean_base::names::Name;
 use slean_base::part::Part;
+use slean_pack::cdn::files::{self, File};
 use slean_pack::cdn::{Channel, Entry, Index, SCHEMA};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -18,8 +19,9 @@ pub const USAGE: &str =
       release if it is missing (never the latest release), uploads the objects, named by their
       BLAKE3-256 digest, that it lacks, then the channel's index.json. Refuses to change the
       object a published project names. --lake-files attaches the project's Lake files (`cdn
-      lake-files`) as `<digest>.lake.tar.zst` (spec 035 DEC-13). --dry-run prints the gh calls
-      instead.
+      lake-files`) as `<digest>.lake.tar.zst` (spec 035 DEC-13), --files PROJECT=FILE the list of
+      the files that it was made of (`cdn build` writes it) as `<digest>.files.zst` (FR54), also
+      where the object is published already, without one. --dry-run prints the gh calls instead.
       --mirror DIR publishes to a local mirror, DIR/<channel tag>/, which a fetcher reads at
       file://DIR/<channel tag> (tests, and lake's use of the CDN, offline).
   cdn lake-files --workspace DIR --object FILE --out OUT
@@ -33,8 +35,9 @@ pub const USAGE: &str =
       Lean compiled the modules (`lake exe cache get`, then its `lake build`; one that slean compiled
       is refused): `lake build` there first, which should find all of them, then each `.olean`'s
       module pack merged into one package pack holding their Lake files (FR23) in compact
-      encoding, OUT/PROJECT.slean, and their Lake files as OUT/PROJECT.lake.tar.zst (for an
-      install with SLEAN_PACK=0); prints the `cdn publish` call that publishes both.
+      encoding, OUT/PROJECT.slean, their Lake files as OUT/PROJECT.lake.tar.zst (for an
+      install with SLEAN_PACK=0), and the digest of each file that it was made of as
+      OUT/PROJECT.files.zst (FR54); prints the `cdn publish` call that publishes the three.
   cdn get --base URL [--project PROJECT] --workspace DIR
       Fetches PROJECT's object and Lake files from the CDN release at URL (https or file), or,
       without --project, the object for the package revisions DIR's lake-manifest.json pins,
@@ -58,6 +61,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "object",
         "project",
         "lake-files",
+        "files",
         "workspace",
         "out",
         "toolchain",
@@ -150,9 +154,10 @@ fn build(args: &Args) -> Result<(), String> {
     }
     let (object, lake) = build_with(&ws, &toolchain, project, &out, true)?;
     println!(
-        "cargo xtask cdn publish --repo OWNER/REPO --object {project}={} --lake-files {project}={}",
+        "cargo xtask cdn publish --repo OWNER/REPO --object {project}={} --lake-files {project}={} --files {project}={}",
         object.display(),
-        lake.display()
+        lake.display(),
+        out.join(format!("{project}.{FILES}")).display()
     );
     Ok(())
 }
@@ -216,6 +221,34 @@ fn build_with(
 /// publish` reads it: a pack names no Lean build).
 const PACK_SIDECAR: &str = "channel.json";
 
+/// spec 035 FR54: the ending of the file beside an object that lists what it was made of.
+const FILES: &str = "files.zst";
+
+/// spec 035 FR54: the files of the modules `oleans` (each the library directory of its package, its `.olean` file there, and its package's key).
+fn files_of(oleans: &[(&PathBuf, PathBuf, &str)]) -> Result<Vec<File>, String> {
+    use rayon::prelude::*;
+    let all = oleans.par_iter().flat_map_iter(|(lib, olean, package)| {
+        let there = files::KINDS.map(|kind| kind.beside(olean)).into_iter();
+        there.filter(|f| f.is_file()).map(move |f| {
+            let place = f.strip_prefix(lib).map_err(|e| e.to_string())?;
+            File::read(format!("{package}/lib/lean/{}", place.display()), &f)
+        })
+    });
+    all.collect()
+}
+
+/// Whether `files` are of the modules that the object of `entry` holds, all of them and no other.
+fn are_of(files: &[File], entry: &Entry) -> bool {
+    let module = |f: &File| {
+        let (_, file) = f.at.split_once("/lib/lean/")?;
+        let (stem, part) = Part::split(file)?;
+        (part == Part::Olean).then(|| stem.to_string())
+    };
+    let there: BTreeSet<String> = files.iter().filter_map(module).collect();
+    let stem = |m: &String| slean_base::modname::stem(&printed(m)).to_string();
+    there == entry.modules.iter().map(stem).collect()
+}
+
 /// spec 035 FR22: the object `OUT/PROJECT.slean`: the module pack of every module the workspace's
 /// packages built (`libs`, their `.olean` files), merged into one package pack (spec 017 FR53)
 /// holding its modules' Lake files (FR23), in compact encoding (FR52), and beside it the Lean it
@@ -250,6 +283,7 @@ fn pack_object(
         }
     }
     oleans.sort();
+    let list = files::packed(files_of(&oleans)?)?;
     let packs: Vec<Vec<u8>> = oleans
         .par_iter()
         .map(|(lib, olean, _)| crate::pack::convert_one(lib, olean, false).map(|(p, _)| p))
@@ -284,6 +318,8 @@ fn pack_object(
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let object = out.join(format!("{project}.slean"));
     std::fs::write(&object, &compact).map_err(|e| format!("{}: {e}", object.display()))?;
+    let beside = out.join(format!("{project}.{FILES}"));
+    std::fs::write(&beside, list).map_err(|e| format!("{}: {e}", beside.display()))?;
     let lean = toolchain.join("bin/lean");
     let ask = |flag: &str| -> Result<String, String> {
         let o = std::process::Command::new(&lean)
@@ -352,6 +388,7 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
         modules_asset: None,
         lake_files: None,
         lake_files_in_pack,
+        files: None,
         packages: vec![],
     };
     Ok((channel, entry))
@@ -596,9 +633,10 @@ enum Action {
 
 /// The writes that publish `objects` on `channel`'s release (FR3, FR6): the release if it is
 /// missing, every object (and `extra` asset, such as an object's Lake files) it lacks, and the
-/// index when it gains an entry. An object of a project the index already names with another
-/// digest or other Lake files is refused: what a published project names never changes, and a
-/// new build of it is a new revision.
+/// index when it gains an entry, or one that's there the list of what its object was made of
+/// (FR54). An object of a project the index already names with another digest, other Lake files
+/// or another list is refused: what a published project names never changes, and a new build of
+/// it is a new revision.
 fn plan(
     remote: &Remote,
     channel: &Channel,
@@ -633,13 +671,27 @@ fn plan(
     }
     let mut grew = remote.index.is_none();
     for (e, from) in objects {
-        match index.find(&e.project) {
-            Some(old) if old.digest != e.digest || old.lake_files != e.lake_files => {
+        let is_another = |old: &Entry| {
+            let lists = old.files.as_ref().zip(e.files.as_ref());
+            old.digest != e.digest
+                || old.lake_files != e.lake_files
+                || lists.is_some_and(|(old, new)| old != new)
+        };
+        match index
+            .objects
+            .iter_mut()
+            .find(|old| old.project == e.project)
+        {
+            Some(old) if is_another(old) => {
                 return Err(format!(
                     "{} is published as {}; this object is {}: a published project never changes (spec 035 FR15). `cdn same` says whether they hold \
                      the same: then the published one stays; else publish a new revision",
                     e.project, old.digest, e.digest
                 ));
+            }
+            Some(old) if old.files.is_none() && e.files.is_some() => {
+                old.files.clone_from(&e.files);
+                grew = true;
             }
             Some(_) => {}
             None => {
@@ -706,22 +758,36 @@ fn publish(args: &Args) -> Result<(), String> {
     let channel = channel.ok_or("cdn publish: at least one --object PROJECT=FILE")?;
     let mut extra = Vec::new();
     for (k, v) in &args.flags {
-        if k != "lake-files" {
-            continue;
-        }
+        let is_list = match k.as_str() {
+            "lake-files" => false,
+            "files" => true,
+            _ => continue,
+        };
         let v = v.as_deref().unwrap_or_default();
-        let (project, file) = v.split_once('=').ok_or("--lake-files PROJECT=FILE")?;
+        let (project, file) = v
+            .split_once('=')
+            .ok_or_else(|| format!("--{k} PROJECT=FILE"))?;
         let Some((e, _)) = objects.iter_mut().find(|(e, _)| e.project == project) else {
-            return Err(format!("--lake-files {project}: no --object {project}=..."));
+            return Err(format!("--{k} {project}: no --object {project}=..."));
         };
         let (size, digest) = slean_pack::cdn::digest_file(Path::new(file))?;
-        let asset = slean_pack::cdn::Asset {
-            name: e.lake_files_name(),
-            size,
-            digest,
+        let name = match is_list {
+            true => e.files_name(),
+            false => e.lake_files_name(),
         };
+        let asset = slean_pack::cdn::Asset { name, size, digest };
         extra.push((asset.name.clone(), PathBuf::from(file)));
-        e.lake_files = Some(asset);
+        if is_list {
+            let list = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
+            if !are_of(&files::unpacked(&list)?, e) {
+                return Err(format!(
+                    "{file}: the files of other modules than {project}'s object holds"
+                ));
+            }
+            e.files = Some(asset);
+        } else {
+            e.lake_files = Some(asset);
+        }
     }
     let tag = channel.tag();
     let remote = match &mirror {
@@ -917,6 +983,7 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             lake_files_in_pack: false,
+            files: None,
             packages: vec![],
         }
     }
@@ -986,6 +1053,60 @@ mod tests {
                 "ws/lib/lean/A/B.trace",
             ]
         );
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR54: the list of what an object is made of has each module's own files, as many as it has, and none of Lake's; it's no other object's.
+    #[test]
+    fn a_list_has_the_files_of_its_modules() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-files-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("lib/lean");
+        for file in [
+            "A/B.olean",
+            "A/B.olean.server",
+            "A/B.olean.private",
+            "A/B.ir.sig",
+            "A/B.ir",
+            "A/B.ilean",
+            "A/B.trace",
+            "A/B.olean.hash",
+            "A/b.c.olean",
+            "A/C.ilean",
+        ] {
+            let at = lib.join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, file).unwrap();
+        }
+        let oleans = ["A/B.olean", "A/b.c.olean"].map(|f| (&lib, lib.join(f), "p"));
+        let list = files_of(&oleans).unwrap();
+        let of = |kinds: &[&str], stem: &str| -> Vec<String> {
+            kinds.iter().map(|k| format!("{stem}.{k}")).collect()
+        };
+        let kinds = [
+            "ilean",
+            "ir",
+            "ir.sig",
+            "olean",
+            "olean.private",
+            "olean.server",
+        ];
+        let expected = [of(&kinds, "A/B"), of(&["olean"], "A/b.c")].concat();
+        let read = files::unpacked(&files::packed(list).unwrap()).unwrap();
+        for (file, name) in read.iter().zip(&expected) {
+            assert_eq!(file.at, format!("p/lib/lean/{name}"));
+            assert_eq!(file.size, name.len() as u64);
+            assert_eq!(file.digest, slean_base::hash::digest(name.as_bytes()));
+        }
+        assert_eq!(read.len(), expected.len());
+        let holding = |modules: &[&str]| Entry {
+            modules: modules.iter().map(|m| m.to_string()).collect(),
+            ..entry("p", 'a')
+        };
+        assert!(are_of(&read, &holding(&["A.B", "A.«b.c»"])));
+        for other in [&["A.B"][..], &["A.B", "A.b.c"], &["A.B", "A.«b.c»", "A.C"]] {
+            assert!(!are_of(&read, &holding(other)), "{other:?}");
+        }
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -1074,6 +1195,39 @@ mod tests {
         assert_eq!(grown.objects.len(), 2);
         let changed = (entry("lean", 'd'), PathBuf::from("/x/lean2.slean"));
         assert!(plan(&published, &ch, &[changed], &[]).is_err());
+        // (FR54: the list of what an object was made of comes to one that's there without, once)
+        let with = |d: char| {
+            let mut e = lean.0.clone();
+            let (name, digest) = (e.files_name(), d.to_string().repeat(64));
+            e.files = Some(slean_pack::cdn::Asset {
+                name,
+                size: 1,
+                digest,
+            });
+            (e, lean.1.clone())
+        };
+        let list = [(lean.0.files_name(), PathBuf::from("/x/lean.files.zst"))];
+        let more = plan(&published, &ch, &[with('e')], &list).unwrap();
+        let [Action::Upload { name, .. }, Action::UploadIndex { json }] = &more[..] else {
+            panic!("{more:?}")
+        };
+        assert_eq!(*name, format!("{}.files.zst", "a".repeat(64)));
+        let listed: Index = serde_json::from_str(json).unwrap();
+        assert_eq!(listed.objects, [with('e').0]);
+        let published = Remote {
+            release: true,
+            assets: [
+                lean.0.file_name(),
+                lean.0.files_name(),
+                "index.json".to_string(),
+            ]
+            .into(),
+            index: Some(listed),
+        };
+        for same in [lean.clone(), with('e')] {
+            assert_eq!(plan(&published, &ch, &[same], &list).unwrap(), []);
+        }
+        assert!(plan(&published, &ch, &[with('f')], &list).is_err());
         let other = Channel {
             lean_githash: "0".repeat(40),
             ..ch.clone()
