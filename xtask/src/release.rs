@@ -70,6 +70,9 @@ pub const USAGE: &str =
       another platform's archive (FR42): Windows' in wine, by the xtask-windows.exe beside it; ARM Linux's by an emulator that
       the kernel starts for its programs. No step is barred for what it takes, and nothing is written that the archive could be
       attached with.
+  release ask --tag TAG [--commit REV] [--main REV] [--notes FILE]
+      All that `publish --finalize` would refuse the release of TAG at REV (HEAD) for by what's in this clone, each check, random number,
+      soundness fix and named issue at once (FR34 to FR36): for the hours before there's a draft. Nothing is asked of GitHub.
   release publish --tag TAG [--repo OWNER/NAME] [--main REV] (--draft [--commit REV] [--notes FILE] |
                   --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] [--gate FILE] |
                   --attach-late ARCHIVE,BOOTSTRAPPER [--repair REV] | --notes FILE) [--dry-run]
@@ -410,10 +413,9 @@ fn repaired_at(root: &Path, of: &str, rev: &str) -> Result<String, String> {
             "--repair {rev}: {commit} doesn't come after the release's commit, {of}"
         ));
     }
-    let on = ["for-each-ref", "--contains", &commit, "refs/remotes/origin"];
-    if git(root, &on)?.trim().is_empty() {
+    if !crate::checks::is_published(root, &commit) {
         return Err(format!(
-            "--repair {rev}: {commit} is on no branch of origin's: an archive names a published commit"
+            "--repair {rev}: {commit} is on no branch of origin's that's published: an archive names a published commit"
         ));
     }
     Ok(commit)
@@ -4438,6 +4440,52 @@ fn shipped_linux_archive(r: &RemoteRelease, tag: &Tag) -> Result<String, String>
     }
 }
 
+/// An error with all that the release of `tag` made of `commit` is refused for ([`crate::release_gate::of_its_commit`]); else what whoever publishes it is
+/// told of it.
+fn asked(
+    root: &Path,
+    main: &str,
+    tag: &Tag,
+    commit: &str,
+    notes: Option<&str>,
+) -> Result<(), String> {
+    let said = crate::release_gate::of_its_commit(root, main, &tag.name(), commit, notes);
+    said.notes.iter().for_each(|line| println!("{line}"));
+    match said.wrong[..] {
+        [] => Ok(()),
+        _ => Err(format!(
+            "{} is refused for {} reason(s):\n- {}",
+            tag.name(),
+            said.wrong.len(),
+            said.wrong.join("\n- ")
+        )),
+    }
+}
+
+/// `cargo xtask release ask`: spec 035 FR34.
+fn ask(args: &Args) -> Result<(), String> {
+    let tag = args.value("tag").ok_or("release ask: --tag is required")?;
+    let tag = Tag::parse(tag)?;
+    let root = util::repo_root();
+    let rev = args.value("commit").unwrap_or("HEAD");
+    let commit = git(
+        &root,
+        &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
+    )?;
+    let notes = args
+        .value("notes")
+        .map(|f| std::fs::read_to_string(f).map_err(|e| format!("--notes {f}: {e}")))
+        .transpose()?;
+    let main = crate::release_gate::main_at_the_cut(&root, args.value("main"))?;
+    asked(&root, &main, &tag, commit.trim(), notes.as_deref())?;
+    println!(
+        "release ask: {} may be made of {}; what's left is its archives' and the gate's",
+        tag.name(),
+        commit.trim()
+    );
+    Ok(())
+}
+
 fn publish(args: &Args) -> Result<(), String> {
     let tag = Tag::parse(
         args.value("tag")
@@ -4577,20 +4625,9 @@ fn publish(args: &Args) -> Result<(), String> {
         // release workflows and nothing else (FR37), so no general CI run is asked for.
         let r = draft(&remote, &tag)?;
         let (root, main) = (util::repo_root(), main()?);
-        crate::release_gate::soundness_covered(&root, &main, &tag.name(), &r.target)?;
         say_what_came_since(&r.target)?;
-        crate::release_gate::notes_backed(
-            &root,
-            &main,
-            &tag.name(),
-            &r.target,
-            release_notes(&r.body).unwrap_or_default(),
-        )?;
-        // `main` gets commits that only some of the checks ran on (spec 004 FR79); a release's had all of them.
-        let said = crate::checks::releasable(&root, &r.target)
-            .map_err(|e| format!("{}: {e} (the records lie in target/full-check)", tag.name()))?;
-        said.iter().for_each(|line| println!("{line}"));
-        println!("{}", crate::checks::reds::answered(&root, &r.target)?);
+        let notes = release_notes(&r.body).unwrap_or_default();
+        asked(&root, &main, &tag, &r.target, Some(notes))?;
         // The gate checks the Linux archive, and the one it checked is the one that ships.
         let ships = shipped_linux_archive(r, &tag)?;
         let here = args.value("gate").map(Path::new);
@@ -4777,6 +4814,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "verify" => verify(&args),
         "user-check" => crate::release_user::run(&args),
         "publish" => publish(&args),
+        "ask" => ask(&args),
         "cut" => crate::release_cut::cut(&args),
         "ship" => crate::release_cut::ship(&args),
         "smoke" => smoke_inner(&args),

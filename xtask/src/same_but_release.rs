@@ -126,16 +126,32 @@ pub(crate) fn values(root: &Path, other: &str, commit: &str) -> Result<Vec<Strin
     }
 }
 
-/// The commit of `there`, of the Lean release `answers`, that `commit` differs from in its release's values alone.
+/// The commit of `there`, of the Lean release `answers`, that `commit` differs from in its release's values alone, and that's published
+/// ([`crate::checks::is_published`]): what was found of any other is there for whoever has this clone alone.
 pub(crate) fn twin<'a>(
     root: &Path,
     commit: &str,
     answers: &str,
     there: impl IntoIterator<Item = &'a String>,
-) -> Option<&'a String> {
-    let mut there = there.into_iter();
-    there.find(|c| {
+) -> Result<&'a String, String> {
+    let its = there.into_iter().filter(|c| {
         crate::land::lean_of(root, c).as_deref() == Some(answers) && values(root, c, commit).is_ok()
+    });
+    let mut hidden = None;
+    for c in its {
+        if crate::checks::is_published(root, c) {
+            return Ok(c);
+        }
+        hidden = Some(c);
+    }
+    Err(match hidden {
+        Some(c) => format!(
+            "{}, Lean {answers}'s, differs from this one in its release's values alone and has records, but it's on none of origin's published branches (`main` and `lean-*`)",
+            &c[..12]
+        ),
+        None => format!(
+            "no commit of Lean {answers}'s has records and differs from this one in its release's values alone (`same-but-release`)"
+        ),
     })
 }
 
