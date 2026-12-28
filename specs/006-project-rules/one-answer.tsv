@@ -533,7 +533,7 @@ number-zero	ports/slean-lean/src/grind/cases.rs	1
 number-zero	ports/slean-lean/src/grind/ctor.rs	1
 number-zero	ports/slean-lean/src/grind/e_match.rs	1
 number-zero	ports/slean-lean/src/grind/e_match_diagnostics.rs	2
-number-zero	ports/slean-lean/src/grind/e_match_inst.rs	3
+number-zero	ports/slean-lean/src/grind/e_match_inst.rs	2
 number-zero	ports/slean-lean/src/grind/emt_core.rs	1
 number-zero	ports/slean-lean/src/grind/emt_eq.rs	1
 number-zero	ports/slean-lean/src/grind/internalize.rs	3
