@@ -148,7 +148,7 @@ impl Solver for Linear {
     }
 
     fn get(g: &mut GoalM<'_>, i: &Nat) -> Res<Struct> {
-        super::linear_m::struct_at(g, i)
+        solver_store::struct_at::<Linear>(g, i)
     }
 
     fn fields(st: &Struct) -> Vec<&Obj> {

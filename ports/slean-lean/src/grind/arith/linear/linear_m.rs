@@ -14,7 +14,7 @@ use crate::data::panic::persistent_elem;
 use crate::grind::handles::{
     Res, is_tracing_enabled, no_solver_state, report_issue, throw_error, trace,
 };
-use crate::grind::solver_store::Solver as _;
+use crate::grind::solver_store::{self, Solver as _};
 use crate::m;
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
@@ -97,20 +97,11 @@ pub fn get_struct_id(m: &mut LinearM<'_>) -> Res<Nat> {
     Ok(m.ctx().struct_id().clone())
 }
 
-/// The structure numbered `i`.
-pub(super) fn struct_at(g: &mut GoalM<'_>, i: &Nat) -> Res<Struct> {
-    let s = get_prime(g)?;
-    match i.cut().of(s.structs().as_slice()) {
-        Some(st) => Ok(st.clone()),
-        None => throw_error(g, m!("`grind` internal error, invalid structure id")),
-    }
-}
-
 /// `LinearM.getStruct`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.LinearM.getStruct", boxed)]
 pub fn get_struct(m: &mut LinearM<'_>) -> Res<Struct> {
     let i = m.ctx().struct_id().clone();
-    struct_at(m.inner_mut(), &i)
+    solver_store::struct_at::<Linear>(m.inner_mut(), &i)
 }
 
 /// `modifyStruct f` (`structs.modify structId f`).

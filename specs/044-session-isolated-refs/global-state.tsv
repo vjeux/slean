@@ -1118,7 +1118,6 @@ slean-lean	env::scoped_env_extension::derived	G_L_INSTINHABITEDERROR	static	immu
 slean-lean	grammar::manual::lean_consts	G_L_LEAN_PARSER_COMMAND_DECLSIG	static	immutable	global! reader of l_Lean_Parser_Command_declSig: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grammar::manual::lean_consts	G_L_LEAN_PARSER_MAXPREC	static	immutable	global! reader of l_Lean_Parser_maxPrec: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ac::denote_expr	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	grind::ac::store::store_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	grind::arith::comm_ring::pp::lean_consts	G_L_LEAN_INSTINHABITEDEXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::arith::cutsat::util	CUTSAT_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::bv_decide::types	BV_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_BVDecide_bvExt: a builtin global its module initializer stores once, in the pristine phase

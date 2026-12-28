@@ -5,13 +5,13 @@
 
 use super::ring_m::{get_comm_ring, modify_with, ring_state_at};
 use super::types::{eq_cnstr_compare, state_modify_ring};
+use crate::grind::completion::{Completion, Waits};
 use crate::grind::egraph_store::EGraphSlot;
 use crate::grind::handles::Res;
 use crate::grind::known::{self, Forms, kinds};
 use crate::grind::solver_store::{self, Solver, Store};
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRingState, DiseqCnstr as LDiseq, EqCnstr as LEq, EqCnstrProof, EqCnstrProofApi,
@@ -19,7 +19,7 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
 };
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
+use lean_types::{Option as LOption, Prod};
 use slean_base::number::{Cut, Integer, Natural};
 use slean_base::ring::Term;
 use slean_base::sync::Arc;
@@ -30,11 +30,9 @@ use slean_meta_arena::grind::comm_ring::cnstr::{
     self, Derivation, DerivationRef, DiseqCnstr, DiseqRef, EqCnstr, EqRef, EqWhy, Step,
 };
 use slean_meta_arena::grind::named::each;
-use slean_meta_arena::grind::shared::{Pages, shared};
-use slean_rt::containers::PersistentArrayExt as _;
-use slean_rt::containers::tree_map::raw as tree;
+use slean_meta_arena::grind::shared::shared;
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::ops::{Deref, DerefMut};
 
 /// `a b ra rb` of `core`: two terms, and what the ring reads them as; of terms of a semiring (`coreS`) what that reads them as, too.
 pub(crate) struct Given {
@@ -50,88 +48,38 @@ pub(crate) type Derived = DerivationRef<Given>;
 pub(crate) type Diseqn = DiseqRef<Given>;
 type Cnstr = cnstr::Cnstr<Given>;
 
-/// What the queue got since its field was filled.
-#[derive(Clone)]
-enum Queued {
-    In(Eqn),
-    Out(Eqn),
-}
+impl Waits for Eqn {
+    /// By the sugar, by the degree, then by the number.
+    type Place = (Natural, Natural, Natural);
 
-/// Where a constraint stands in the queue: `EqCnstr.compare` goes by the sugar, by the degree, then by the number.
-type Place = (Natural, Natural, Natural);
+    fn place(&self) -> Self::Place {
+        (self.sugar.clone(), self.p.degree(), self.id.clone())
+    }
+}
 
 /// One ring's constraints.
 #[derive(Clone)]
 pub(crate) struct Constraints {
-    queue: Arc<BTreeMap<Place, Eqn>>,
-    /// (what came since; `emptied`: beginning with an empty queue)
-    queued: Vec<Queued>,
-    emptied: bool,
-    basis: Arc<Vec<Eqn>>,
-    basis_is_new: bool,
-    diseqs: Pages<Diseqn>,
-    /// How many of `diseqs` its field has; `None`: the field has others.
-    diseqs_filled: Option<usize>,
+    of: Completion<Eqn, Diseqn>,
     /// `numEq0?`
     zero: Option<Eqn>,
     zero_is_new: bool,
 }
 
+impl Deref for Constraints {
+    type Target = Completion<Eqn, Diseqn>;
+    fn deref(&self) -> &Self::Target {
+        &self.of
+    }
+}
+
+impl DerefMut for Constraints {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.of
+    }
+}
+
 impl Constraints {
-    pub(crate) fn basis(&self) -> &Arc<Vec<Eqn>> {
-        &self.basis
-    }
-
-    pub(crate) fn set_basis(&mut self, basis: Vec<Eqn>) {
-        self.basis = shared(basis);
-        self.basis_is_new = true;
-    }
-
-    pub(crate) fn queue(&self) -> impl Iterator<Item = &Eqn> {
-        self.queue.values()
-    }
-
-    pub(crate) fn queue_len(&self) -> usize {
-        self.queue.len()
-    }
-
-    /// `queue.insert c`: one that's as high there stays.
-    pub(crate) fn enqueue(&mut self, c: Eqn) {
-        let place = (c.sugar.clone(), c.p.degree(), c.id.clone());
-        if !self.queue.contains_key(&place) {
-            Arc::make_mut(&mut self.queue).insert(place, Arc::clone(&c));
-            self.queued.push(Queued::In(c));
-        }
-    }
-
-    /// `queue.min?`, taken out.
-    pub(crate) fn next(&mut self) -> Option<Eqn> {
-        if self.queue.is_empty() {
-            return None;
-        }
-        let (_, c) = Arc::make_mut(&mut self.queue).pop_first()?;
-        if self.queue.is_empty() {
-            // (an empty tree is the same, whatever was in it)
-            (self.emptied, self.queued) = (true, Vec::new());
-        } else {
-            self.queued.push(Queued::Out(Arc::clone(&c)));
-        }
-        Some(c)
-    }
-
-    pub(crate) fn diseqs(&self) -> &Pages<Diseqn> {
-        &self.diseqs
-    }
-
-    pub(crate) fn add_diseq(&mut self, c: Diseqn) {
-        self.diseqs.push(c);
-    }
-
-    pub(crate) fn take_diseqs(&mut self) -> Pages<Diseqn> {
-        self.diseqs_filled = None;
-        std::mem::take(&mut self.diseqs)
-    }
-
     pub(crate) fn zero(&self) -> Option<&Eqn> {
         self.zero.as_ref()
     }
@@ -394,70 +342,27 @@ impl Solver for Ring {
     }
 
     fn read(st: &CommRingState, known: &mut Known) -> Constraints {
-        let mut queue = BTreeMap::new();
-        tree::foldl(st.queue().obj(), (), |(), c, _| {
-            let c = known.eq_of(LEq::cast_ref(c));
-            queue.insert((c.sugar.clone(), c.p.degree(), c.id.clone()), c);
-        });
-        let basis = st.basis().iter().map(|c| known.eq_of(c)).collect();
-        let mut diseqs = Pages::default();
-        PersistentArray::<LDiseq>::cast_ref(st.diseqs())
-            .foldl((), |(), c| diseqs.push(known.diseq_of(c)));
+        let fields = (st.queue().obj(), st.basis(), st.diseqs());
         Constraints {
-            queue: shared(queue),
-            queued: Vec::new(),
-            emptied: false,
-            basis: shared(basis),
-            basis_is_new: false,
-            diseqs_filled: Some(diseqs.len()),
-            diseqs,
+            of: Completion::read(fields, known, Known::eq_of, Known::diseq_of),
             zero: st.num_eq0_q().get().map(|c| known.eq_of(c)),
             zero_is_new: false,
         }
     }
 
     fn is_behind(c: &Constraints) -> bool {
-        c.emptied
-            || !c.queued.is_empty()
-            || c.basis_is_new
-            || c.zero_is_new
-            || c.diseqs_filled != Some(c.diseqs.len())
+        c.of.is_behind() || c.zero_is_new
     }
 
     fn fill(mut st: CommRingState, c: &mut Constraints, known: &mut Known) -> CommRingState {
-        if c.emptied || !c.queued.is_empty() {
-            let q = match c.emptied {
-                true => tree::empty(),
-                false => st.queue().obj().clone(),
-            };
-            st = st.with_queue(Value::from_obj(Obj::boxed(0)));
-            let q = std::mem::take(&mut c.queued)
-                .iter()
-                .fold(q, |q, c| match c {
-                    Queued::In(c) => {
-                        tree::insert(&compare, q, known.lean_eq(c).into_obj(), Obj::boxed(0))
-                    }
-                    Queued::Out(c) => tree::erase(&compare, q, known.lean_eq(c).obj()),
-                });
-            st = st.with_queue(Value::from_obj(q));
-            c.emptied = false;
-        }
-        if c.basis_is_new {
-            let basis = c.basis.iter().map(|c| known.lean_eq(c)).collect();
-            st = st.with_basis(List::from_vec(basis));
-            c.basis_is_new = false;
-        }
-        if c.diseqs_filled != Some(c.diseqs.len()) {
-            let old = match c.diseqs_filled {
-                Some(_) => PersistentArray::<LDiseq>::cast_ref(st.diseqs()).clone(),
-                None => PersistentArray::empty(),
-            };
-            st = st.with_diseqs(Obj::boxed(0));
-            let new = c.diseqs.iter_from(c.diseqs_filled.unwrap_or(0));
-            let all = new.fold(old, |all, c| all.push(known.lean_diseq(c)));
-            st = st.with_diseqs(all.into_obj());
-            c.diseqs_filled = Some(c.diseqs.len());
-        }
+        let fields = [st.queue().obj(), st.basis().obj(), st.diseqs()].map(Obj::clone);
+        // (the structure's own references go first: then they change in place)
+        let none = || Obj::boxed(0);
+        st = st.with_queue(Value::from_obj(none())).with_diseqs(none());
+        let (eq, diseq) = (Known::lean_eq, Known::lean_diseq);
+        let [queue, basis, diseqs] = c.of.fill(fields, known, &compare, eq, diseq);
+        st = st.with_queue(Value::from_obj(queue)).with_diseqs(diseqs);
+        st = st.with_basis(Value::from_obj(basis));
         if c.zero_is_new {
             let zero = c.zero.as_ref().map(|c| known.lean_eq(c));
             st = st.with_num_eq0_q(LOption::from_option(zero));
@@ -472,15 +377,12 @@ impl Solver for Ring {
         f: &mut dyn FnMut(&Obj),
     ) {
         known.objs().for_each(&mut *f);
-        // (the equations that were taken out of the queue since, too, and those that only Lean's code still names)
+        // (those that only Lean's code still names, too)
         let mut all: Vec<Cnstr> = known.cnstrs().cloned().collect();
         for c in parts {
-            let queued = c.queued.iter().map(|q| match q {
-                Queued::In(c) | Queued::Out(c) => c,
-            });
-            let eqs = c.queue.values().chain(c.basis.iter()).chain(&c.zero);
-            all.extend(eqs.chain(queued).cloned().map(Cnstr::Eq));
-            all.extend(c.diseqs.iter().cloned().map(Cnstr::Diseq));
+            let eqs = c.of.eqs().chain(&c.zero);
+            all.extend(eqs.cloned().map(Cnstr::Eq));
+            all.extend(c.of.diseqs().iter().cloned().map(Cnstr::Diseq));
         }
         each(all, |c| {
             let Some(g) = c.given() else { return };
