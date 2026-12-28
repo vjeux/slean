@@ -140,6 +140,25 @@ fn what_a_function_does_not_say_is_unknown() {
     assert_eq!(write("none/f"), ["stat false false"]);
     assert_eq!(write("sub"), ["unknown"]);
 
+    // A file that the caller reads by itself, by what it was before that, whatever became of it meanwhile. It isn't asked for where nobody hears of
+    // it, and whoever hears only afterwards is told that nothing is known, not that no file was there.
+    let read = |f: &str, before: bool, after: bool| {
+        std::fs::write(dir.join("there"), "text").unwrap();
+        let read = || {
+            set_on(before);
+            let (seen, file) = (slean_rt_core::observe::outside(), dir.join(f));
+            let was = seen.before_a_read(&file);
+            let _ = std::fs::remove_file(&file);
+            set_on(after);
+            seen.is_read(&file, was);
+        };
+        told(read)
+    };
+    assert_eq!(read("there", true, true), ["read true"]);
+    assert_eq!(read("none", true, true), ["read false"]);
+    assert_eq!(read("there", false, true), ["unknown"]);
+    assert_eq!(read("there", false, false), [""; 0]);
+
     set_on(false);
     let _ = std::fs::remove_dir_all(&dir);
 }
