@@ -8,10 +8,12 @@ file once more. It has to say the same both times: prints that it does, or the f
 Run with `lean --run freed.lean <file.lean> <directory with the library's .olean files>`.
 -/
 
-/-- The constant `c` of the module `m`, private there or not. -/
-elab "ref% " m:ident c:ident : term => do
-  let own := mkPrivateNameCore m.getId c.getId
-  return mkConst (if (← getEnv).contains own then own else c.getId)
+/-- The first of the constants `cs` that this Lean's module `m` has, private there or not: a later one is what an older Lean has in its place. -/
+elab "ref% " m:ident cs:ident+ : term => do
+  let env ← getEnv
+  let its := cs.flatMap fun c => #[mkPrivateNameCore m.getId c.getId, c.getId]
+  let some c := its.find? env.contains | throwError "none of {cs} is there"
+  return mkConst c
 
 /-- Lean's library keeps these for the process, with terms and names of the environment for which they were made: whoever frees that has to let go of them,
 with stock Lean, too. -/
@@ -20,7 +22,8 @@ def forgetTables : IO Unit := do
   (ref% Lean.Meta.Tactic.LibrarySearch Lean.Meta.LibrarySearch.starLemmasExt).set none
   (ref% Lean.Meta.Tactic.Rewrites Lean.Meta.Rewrites.ext).set none
   (ref% Lean.LibrarySuggestions.SineQuaNon Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersRef).set none
-  (ref% Lean.LibrarySuggestions.SymbolFrequency Lean.LibrarySuggestions.importedRelevantConstantsRef).set none
+  (ref% Lean.LibrarySuggestions.SymbolFrequency Lean.LibrarySuggestions.importedRelevantConstantsRef
+    Lean.LibrarySuggestions.localSymbolFrequencyMapRef).set none
   (ref% Lean.LibrarySuggestions.SymbolFrequency Lean.LibrarySuggestions.symbolFrequencyMapRef).set none
 
 /-- Waits until no other thread of this process is at work: a task lets go of what it holds after others have its result, and whoever frees that
