@@ -729,10 +729,10 @@ mod tests {
 fn f(name: &str) {
     // dlsym(h, "commented_out");
     let p = unsafe { libc::dlsym(libc::RTLD_DEFAULT, c"slean_kernel_reset_heartbeat".as_ptr()) };
-    let q = slean_leanobj::port::eval_constant("Lean.M", "l_Lean_foo");
-    let r = slean_leanobj::port::eval_constant("Lean.M", &format!("l_{name}"));
+    let q = slean_ir::lookup_symbol("l_Lean_foo");
+    let r = slean_ir::lookup_symbol(&format!("l_{name}"));
 }
-macro_rules! m { ($g:ident) => { $crate::port::eval_constant(MODULE, stringify!($g)) } }
+macro_rules! m { ($g:ident) => { $crate::lookup_symbol(stringify!($g)) } }
 "#;
         scan_code("x", "crates/x/src/a.rs", text, &mut rows, &mut dynamic);
         let names: Vec<&str> = rows.iter().map(|r| r.symbol.as_str()).collect();
