@@ -283,8 +283,8 @@ fn a_modules_lean_waits_for_no_other_process() {
     );
 }
 
-/// spec 044 DEC-8 / spec 031 FR66: `enqueue_lean_job` runs module builds on dedicated `Kind::Lean`
-/// runner threads (never blocking the caller or holding a `TaskManager` worker) and dispatches
+/// spec 044 DEC-8 / spec 031 FR66: `enqueue_lean_job` runs module builds as pieces of work of slean's
+/// threads (never blocking the caller or holding a `TaskManager` worker) and dispatches
 /// waiting jobs in priority order (highest first, FIFO among equals) without double-acquiring
 /// `Kind::Lean` slots.
 #[test]
@@ -295,13 +295,13 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
     let released = Arc::new(Mutex::new(released));
     let holding = Arc::new(AtomicUsize::new(0));
     let (done_tx, done_rx) = channel::<u32>();
-    // Fill all `n` dedicated runner threads.
+    // As many modules as run at once.
     for _ in 0..n {
         let holding = holding.clone();
         let released = released.clone();
         let done_tx = done_tx.clone();
         lake_workers::enqueue_lean_job(1, move || {
-            // Re-entering `with_slot(Kind::Lean)` on a runner thread must not deadlock or block.
+            // (a module has its slot: `with_slot(Kind::Lean)` inside takes no second one)
             with_slot(Kind::Lean, || {
                 holding.fetch_add(1, Ordering::SeqCst);
                 released.lock().unwrap().recv().unwrap();
@@ -309,9 +309,12 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
             done_tx.send(0).unwrap();
         });
     }
-    while holding.load(Ordering::SeqCst) < n {
-        std::thread::yield_now();
-    }
+    // (as Lake's own thread does, which only looks: else it would have the place of one of them)
+    slean_base::desks::rests(|| {
+        while holding.load(Ordering::SeqCst) < n {
+            std::thread::yield_now();
+        }
+    });
     // Enqueue 3 jobs with priorities (1, 10, 5) while all `n` runners are busy; enqueue returns
     // immediately without blocking the caller!
     let order = Arc::new(Mutex::new(Vec::<u32>::new()));
@@ -326,8 +329,7 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
     // One runner released: the queued jobs run in its slot one after the other.
     let done = |k: usize| {
         for _ in 0..k {
-            done_rx
-                .recv_timeout(std::time::Duration::from_secs(60))
+            slean_base::desks::rests(|| done_rx.recv_timeout(std::time::Duration::from_secs(60)))
                 .expect("all enqueued lean jobs must complete");
         }
     };

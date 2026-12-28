@@ -11,7 +11,8 @@ use super::table::{Kept, Written, divided};
 use super::{Child, Compactor, Cut, Node, Shared, Step, Writes, cost, walk};
 use crate::error::{Result, corrupt};
 use hashbrown::HashTable;
-use slean_base::concurrency::{acquire_worker, budget, par_map};
+use slean_base::concurrency::budget;
+use slean_base::desks::{each as on_all, is_anybody_free};
 use slean_base::hash::table::FxHashMap;
 use slean_base::mem::available;
 use slean_base::sync::Mutex;
@@ -229,14 +230,14 @@ fn alone<Id: Copy + Eq + Hash + Send + Sync>(
 fn in_two<Id: Sync>(pieces: &[Piece<Id>]) -> Vec<Of> {
     const PARTS: usize = 256;
     let part = |hash: u64| (hash >> 40) as usize % PARTS;
-    let by_part = par_map(pieces.len(), |k| {
+    let by_part = on_all(pieces.len(), |k| {
         let mut parts: Vec<Vec<(u64, u32)>> = vec![Vec::new(); PARTS];
         for (i, &(hash, _)) in pieces[k].objects.iter().enumerate() {
             parts[part(hash)].push((hash, i as u32));
         }
         parts
     });
-    let found = par_map(PARTS, |p| {
+    let found = on_all(PARTS, |p| {
         // (of each hash the first that has it, until a second one comes)
         let mut first: FxHashMap<u64, Option<Of>> = FxHashMap::default();
         first.reserve(by_part.iter().map(|parts| parts[p].len()).sum());
@@ -349,7 +350,7 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
     ) -> Vec<u64> {
         /// How much the one thread goes through at least before the next round.
         const WAIT: usize = 1 << 22;
-        if matches!(self.cut, Cut::ByWork) && acquire_worker().is_none() {
+        if matches!(self.cut, Cut::ByWork) && !is_anybody_free() {
             // (nobody has a thread for it)
             self.again = self.work + WAIT;
             return Vec::new();
@@ -363,7 +364,7 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
             stopped: AtomicUsize::new(usize::MAX),
         };
         let file = &*self;
-        let mut pieces = par_map(runs.len(), |k| alone(file, graph, runs[k], k, &gate));
+        let mut pieces = on_all(runs.len(), |k| alone(file, graph, runs[k], k, &gate));
         let (held, stopped) = (gate.most.into_inner(), gate.stopped.into_inner());
         self.held_by_pieces = self.held_by_pieces.max(held.unsigned_abs());
         let work = |pieces: &[Piece<Id>]| pieces.iter().map(|p| p.work).sum::<usize>();
@@ -399,7 +400,7 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
         let gone = there_before(&pieces);
         let stays = |k: usize, i: u32| gone[k].is_empty() || !gone[k].contains_key(&i);
         // where each piece's objects lie in what stays of the piece
-        let places = par_map(pieces.len(), |k| {
+        let places = on_all(pieces.len(), |k| {
             let mut end = 0;
             let of = |i: usize| {
                 let at = end;
@@ -483,13 +484,13 @@ impl<Id: Copy + Eq + Hash + Send + Sync> Compactor<Id> {
     }
 }
 
-/// `f` of each of `items`, on several threads ([`par_map`]), which has it to itself.
+/// `f` of each of `items`, on several threads ([`on_all`]), which has it to itself.
 pub(super) fn par_map_each<T: Send, R: Send>(
     items: Vec<T>,
     f: impl Fn(usize, T) -> R + Sync,
 ) -> Vec<R> {
     let items: Vec<_> = items.into_iter().map(Some).map(Mutex::new).collect();
-    par_map(items.len(), |i| {
+    on_all(items.len(), |i| {
         let mut item = items[i].lock().unwrap_or_else(|e| e.into_inner());
         f(i, item.take().expect("each once"))
     })

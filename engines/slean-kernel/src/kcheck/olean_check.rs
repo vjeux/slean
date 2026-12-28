@@ -212,7 +212,7 @@ pub fn main(args: &[String]) -> i32 {
                 };
                 match v.parse() {
                     Ok(n) => {
-                        // spec 010 FR58: the process's thread budget, its decoding's too.
+                        // (spec 010 FR58: for its decoding, too)
                         slean_base::concurrency::set_budget(n);
                         threads = n;
                     }
@@ -511,7 +511,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     let consts = pack.consts().map_err(|x| e(&x))?;
     let lists = pack.lists().map_err(|x| e(&x))?;
     let infos: Vec<Vec<slean_term::decl::ConstantInfo>> =
-        slean_base::concurrency::par_map(order.len(), |j| {
+        slean_base::desks::each(order.len(), |j| {
             let m = order[j];
             let Some(p) = last[m] else {
                 return Ok(Vec::new());

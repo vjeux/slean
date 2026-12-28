@@ -165,8 +165,7 @@ pub fn digest_of(mut file: &std::fs::File) -> std::io::Result<(u64, Digest)> {
 }
 
 /// The most bytes [`digest`] hashes on one thread: past it, the two subtrees
-/// BLAKE3's tree splits them into are hashed side by side (the left one on a helper the process's
-/// thread budget lends, spec 010 FR58, else after the right one), down to subtrees of at most
+/// BLAKE3's tree splits them into are hashed side by side (spec 010 FR116), down to subtrees of at most
 /// this many bytes, and their chaining values merged (`blake3::hazmat`): the same hash, a
 /// package pack's 2.4 GB expression section in a tenth of the time.
 const LEAF: usize = 64 << 20;
@@ -183,14 +182,13 @@ fn cut(bytes: &[u8], leaf: usize) -> Digest {
     *merge_subtrees_root(&lcv, &rcv, Mode::Hash).as_bytes()
 }
 
-/// The chaining values of two sibling subtrees (each its bytes and their offset in the input),
-/// the left one on a helper the process's thread budget lends if it has one.
+/// The chaining values of two sibling subtrees (each its bytes and their offset in the input), side by side.
 fn subtrees(
     l: (&[u8], u64),
     r: (&[u8], u64),
     leaf: usize,
 ) -> (blake3::hazmat::ChainingValue, blake3::hazmat::ChainingValue) {
-    crate::concurrency::join(|| subtree(l.0, l.1, leaf), || subtree(r.0, r.1, leaf))
+    crate::desks::both(|| subtree(l.0, l.1, leaf), || subtree(r.0, r.1, leaf))
 }
 
 /// The chaining value of the subtree `bytes`, at offset `at` of the input.

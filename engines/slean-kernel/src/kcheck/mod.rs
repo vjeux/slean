@@ -118,9 +118,8 @@ pub fn check_export(
         session_budget: None,
         ..crate::CheckOptions::default()
     };
-    // The store's expression index is built beside the workers, on a helper the process's thread
-    // budget lends (spec 010 FR58), else first: a lookup before it is done waits for it.
-    let ((), report) = slean_base::concurrency::join(
+    // The store's expression index is built beside the workers: a lookup before it is done waits for it.
+    let ((), report) = slean_base::desks::both(
         || store.build_deferred_index(),
         || crate::nbe::check_export_nbe(store, decls, &opts),
     );
@@ -188,7 +187,7 @@ fn run() -> Result<i32, String> {
                     .next()
                     .and_then(|v| v.parse().ok())
                     .ok_or("-j needs a thread count")?;
-                // spec 010 FR58: the process's thread budget.
+                // (spec 010 FR58)
                 slean_base::concurrency::set_budget(threads);
             }
             "--stats" => stats = true,

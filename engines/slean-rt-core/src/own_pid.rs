@@ -42,7 +42,12 @@ pub(crate) fn id() -> u32 {
         // (0: nothing the run does counts any more)
         Some(_) if crate::session::leave("its process id") => 0,
         Some(s) => IDLE.with(|idle| {
-            let idle = idle.get_or_init(|| start(&s).map_err(|e| without_id(&s, &e)).ok());
+            let idle = idle.get().unwrap_or_else(|| {
+                // (Not while it's kept: a process may need the end of another thread, which whoever makes a one-time value can't wait for, `with_room`. One too many ends with its
+                // input.)
+                let started = start(&s);
+                idle.get_or_init(|| started.map_err(|e| without_id(&s, &e)).ok())
+            });
             idle.as_ref().map_or(0, |idle| idle.id)
         }),
         None => of_the_process(),
@@ -67,11 +72,12 @@ fn without_id(s: &Session, e: &std::io::Error) {
 
 fn start(s: &Arc<Session>) -> std::io::Result<Idle> {
     let starts = STARTS.get().ok_or(std::io::ErrorKind::NotFound)?;
-    let mut idle = starts()
+    let mut command = starts();
+    let command = command
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()?;
+        .stderr(Stdio::null());
+    let mut idle = slean_base::thread::with_room(|| command.spawn())?;
     let input = idle.stdin.take().expect("a pipe");
     // (it ends with the session, FR46)
     #[cfg(unix)]

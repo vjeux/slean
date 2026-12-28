@@ -1621,7 +1621,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     let check_have = on(main::CHECK_HAVE.get());
     let kenv = m.with_env_ref(super::kernel_env);
     let lctx = m.lctx().clone();
-    let mut persist = super::take_persist(&lctx);
+    let mut persist = super::take_persist(&lctx, kenv.imports_at());
     let Persist {
         arena,
         dec: pdec,

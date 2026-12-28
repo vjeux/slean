@@ -179,7 +179,7 @@ impl Named {
             named
         };
         let all = run.decls.len();
-        let named = slean_base::concurrency::par_map(all, of);
+        let named = slean_base::desks::each(all, of);
         let mut by = vec![Vec::new(); all];
         for (k, named) in (0..).zip(named) {
             for at in named {

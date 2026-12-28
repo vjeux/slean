@@ -202,7 +202,7 @@ pub fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
 /// The digest of each section, on a thread each (the process's kept ones, spec 044 FR28).
 pub fn section_hashes<'a>(sections: impl IntoIterator<Item = &'a [u8]>) -> Vec<[u8; 32]> {
     let sections: Vec<&[u8]> = sections.into_iter().collect();
-    slean_base::concurrency::par_map(sections.len(), |i| slean_base::hash::digest(sections[i]))
+    slean_base::desks::each(sections.len(), |i| slean_base::hash::digest(sections[i]))
 }
 
 /// A section as the directory places it: its stored bytes, and (for a compact section) the

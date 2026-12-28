@@ -24,6 +24,8 @@ pub mod code_exts;
 pub mod compilers_names;
 pub mod concurrency;
 pub mod crash;
+/// spec 010 FR116: the one way to share out work.
+pub mod desks;
 pub mod env;
 pub mod exit_code;
 /// spec 011 FR32: what a file was, and which file it is.
@@ -83,6 +85,8 @@ pub mod scoped;
 /// spec 003 FR28: a number that nothing else of the process has.
 pub mod serial;
 pub mod session_cache;
+/// spec 010 FR117: a table that all threads come to.
+pub mod shares;
 pub mod slots;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;

@@ -368,7 +368,7 @@ impl Pack {
     }
 
     /// Whether the pack's contents are those that its content id names: every section that the id covers
-    /// is read (on the threads the process's budget lends).
+    /// is read (on several threads).
     pub fn is_what_it_says(&self) -> bool {
         let b = self.bytes();
         let hashes =

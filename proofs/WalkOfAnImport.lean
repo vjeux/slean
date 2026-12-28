@@ -50,7 +50,7 @@ here either: Lean's is a `partial def`, and ours takes as many steps.
 | `Has.isEmpty` | `ports/slean-lean/src/env/import_walk.rs` `Has::len` | `41faf530` |
 | `World.right`: what a pack says of a module | `ports/slean-lean/src/env/import_walk.rs` `Walk::record` | `0f560f49` |
 | the same: a part's imports | `engines/slean-pack/src/adapter.rs` `imports_in` | `86277bdd` |
-| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `4bf67208` |
+| the same: a part, built | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `bd3b4a38` |
 | a number is one name's | `ports/slean-lean/src/env/import_walk.rs` `number` | `8dc92603` |
 | `ourAll` | `ports/slean-lean/src/env/import_walk.rs` `Walk::of` | `9760e543` |
 | `walk` | `ports/slean-lean/src/env/import_walk.rs` `walk` | `f17f69d2` |
@@ -60,7 +60,7 @@ here either: Lean's is a `partial def`, and ours takes as many steps.
 | `takeIf`, with `now` | `ports/slean-lean/src/env/import_walk.rs` `built` | `883f8428` |
 | `left`, `Met.whole` | `ports/slean-lean/src/env/import_walk.rs` `Walk::left` | `b4392177` |
 | the state after an error | `ports/slean-lean/src/env/module_data.rs` `import_modules_core` | `9d7df71d` |
-| `World.build`: many of them, on threads | `ports/slean-lean/src/env/pack_read.rs` `build_all_of` | `987813b0` |
+| `World.build`: many of them, on threads | `ports/slean-lean/src/env/pack_read.rs` `build_all_of` | `4f1738f6` |
 | `mapOf`, once | `ports/slean-lean/src/env/import_walk.rs` `state` | `7a185a3b` |
 | `insert` | `engines/slean-rt/src/containers/hash_map.rs` `insert_with` | `a03cadc5` |
 | `insert`: a new key | `engines/slean-rt/src/containers/hash_map.rs` `add_new` | `eed5dbc8` |

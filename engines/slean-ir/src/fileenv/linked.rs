@@ -155,8 +155,7 @@ impl Linked {
             decoders: Vec::new(),
             lacks: Vec::new(),
         };
-        let mut read =
-            slean_base::concurrency::par_map(modules.len(), |i| read_module(&modules[i]));
+        let mut read = slean_base::desks::each(modules.len(), |i| read_module(&modules[i]));
         for ((m, shared), read) in modules.iter().zip(shared).zip(read.drain(..)) {
             let (module, hashes, identity) = read?;
             linked.files.push(module, hashes);

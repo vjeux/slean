@@ -188,7 +188,7 @@ fn work() {
                     }
                     // Its place in the process's thread budget lent while it waits (spec 010 FR58).
                     None => {
-                        s = slean_base::concurrency::yielding(|| {
+                        s = slean_base::desks::rests(|| {
                             q.ready.wait(s).unwrap_or_else(|e| e.into_inner())
                         })
                     }
@@ -235,9 +235,7 @@ pub fn before_walk(path: &str) -> bool {
     if s.running.contains(path) {
         while s.running.contains(path) {
             // Its place in the process's thread budget lent while it waits (spec 010 FR58).
-            s = slean_base::concurrency::yielding(|| {
-                q.done.wait(s).unwrap_or_else(|e| e.into_inner())
-            });
+            s = slean_base::desks::rests(|| q.done.wait(s).unwrap_or_else(|e| e.into_inner()));
         }
         return true;
     }
@@ -275,7 +273,7 @@ pub fn end() {
     let running: Vec<String> = s.running.iter().cloned().collect();
     while running.iter().any(|f| s.running.contains(f)) {
         // Its place in the process's thread budget lent while it waits (spec 010 FR58).
-        s = slean_base::concurrency::yielding(|| q.done.wait(s).unwrap_or_else(|e| e.into_inner()));
+        s = slean_base::desks::rests(|| q.done.wait(s).unwrap_or_else(|e| e.into_inner()));
     }
 }
 

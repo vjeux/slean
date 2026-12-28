@@ -826,7 +826,8 @@ mod tests {
 
     /// spec 035 FR10: the library's own link has the library's name, binds its references within it, and exports the
     /// initializers that only the linker script defines, beside what rustc's version script lists; a link without one is not
-    /// the library's.
+    /// the library's. (Linux' link: version scripts and SONAMEs are ELF's.)
+    #[cfg(target_os = "linux")]
     #[test]
     fn the_librarys_own_link_exports_what_no_rust_code_defines() {
         let dir = std::env::temp_dir().join(format!("slean-own-link-{}", std::process::id()));

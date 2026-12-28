@@ -88,9 +88,9 @@ enum Run {
 const PLACES: &[Place] = &[
     Place {
         name: "lake-modules",
-        code: "slean-lake build/lake_workers.rs (`lean_runner`, `Slot`), build/schedule.rs; slean-driver lake_worker.rs",
+        code: "slean-lake build/lake_workers.rs (`modules`, `Slot`), build/schedule.rs; slean-driver lake_worker.rs",
         piece: "a module, once its imports are built; the one with the longest chain of importers first; as many at once as threads and \
-                memory allow (`capacity_sharing`), each holding a place in the budget (`occupying`)",
+                memory allow (`capacity_sharing`), each a piece of work of slean's threads (`desks::later`)",
         left: "nothing of one module is given to a thread that has no module: at a build's end one chain of modules runs alone",
         gains: Input {
             what: "300 modules that import nothing of each other, each with some theorems and programs",
@@ -205,7 +205,7 @@ const PLACES: &[Place] = &[
         name: "elaboration",
         code: "slean-rt-core task.rs; Lean's Elab/MutualDef.lean, AddDecl.lean, CoreM.lean and Language/Lean.lean, which make the tasks",
         piece: "a theorem's proof; a command's linters; what reports a snapshot. Lean says what a task is, the task manager's workers \
-                take them, as many as threads, and none of them holds a place in the budget",
+                take them, as many as threads, and none of them has one of the places of slean's own work",
         left: "a definition's body and its compilation, which the next command waits for",
         gains: Input {
             what: "400 theorems, each found by tactics in some milliseconds",

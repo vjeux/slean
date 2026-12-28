@@ -24,7 +24,7 @@ pub fn objects(
     let env = FileEnv::open_modules(&roots, search_path)?;
     let mods: Vec<Arc<ModuleInfo>> = env.module_infos()?.into_iter().map(Arc::new).collect();
     let env: Arc<dyn JitEnv> = Arc::new(env);
-    let made = slean_base::concurrency::par_map(mods.len(), |i| {
+    let made = slean_base::desks::each(mods.len(), |i| {
         let out = dir.join(format!("{}.o", mods[i].name));
         let made = compile_rest_of_module(env.clone(), mods[i].clone(), &out, there);
         made.map(|_| out)

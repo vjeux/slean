@@ -1,7 +1,9 @@
 //! What Lean code reaches outside Lean, told to those who record it: the command being elaborated (spec 043
 //! FR3, [`set_effect_hook`]) and the plan of a `lake build` (spec 031 FR106, [`Outside`]). Std only.
 
+use slean_base::file::FileId;
 use slean_base::observe::Event;
+use std::path::Path;
 
 /// What Lean code reached outside Lean ([`set_effect_hook`]).
 #[derive(Clone, Copy, Debug)]
@@ -148,15 +150,38 @@ pub fn reads(what: Reads) {
 pub struct Outside(&'static core::panic::Location<'static>);
 
 impl Outside {
+    /// Whether anybody hears what it was ([`Outside::is`]).
+    fn is_told(&self) -> bool {
+        slean_base::observe::on() || Outside::asked().is_some()
+    }
+
+    /// What the file at `path` is before the caller reads it by itself, for [`Outside::is_read`]. Nobody is asked if nobody hears of it: an import
+    /// reads thousands of files.
+    pub fn before_a_read(&self, path: &Path) -> BeforeARead {
+        BeforeARead(self.is_told().then(|| FileId::at(path, true)))
+    }
+
+    /// It's the file at `path`, which was read since `before`. (If nobody was to hear of it then, whoever does by now hears that nothing is known.)
+    pub fn is_read(self, path: &Path, before: BeforeARead) {
+        if let BeforeARead(Some(stamp)) = before {
+            let path = path.as_os_str().as_encoded_bytes();
+            self.is(|| Event::Read { path, stamp });
+        }
+    }
+
+    /// Who writes down what the run asked, if this call is the run's.
+    fn asked() -> Option<&'static Asked> {
+        ASKED.get().filter(|_| OWN.get() != Own::Slean)
+    }
+
     /// It is `event`, which a plan holds.
     pub fn is<'a>(self, event: impl FnOnce() -> Event<'a>) {
-        let asked = ASKED.get().filter(|_| OWN.get() != Own::Slean);
-        if slean_base::observe::on() || asked.is_some() {
+        if self.is_told() {
             let event = event();
             if slean_base::observe::on() {
                 slean_base::observe::emit(&event);
             }
-            if let Some(asked) = asked {
+            if let Some(asked) = Outside::asked() {
                 (asked.outside)(Some(&event));
             }
         }
@@ -169,6 +194,9 @@ impl Outside {
         core::mem::forget(self);
     }
 }
+
+/// What a file was before somebody read it, or that it wasn't asked ([`Outside::before_a_read`]).
+pub struct BeforeARead(Option<Option<FileId>>);
 
 /// The plan hears of something at `at` of which nothing is known.
 fn unknown(at: &'static core::panic::Location<'static>) {

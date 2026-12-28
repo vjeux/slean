@@ -18,9 +18,10 @@
 //! a computation under way leaves on its thread for its own later steps is no cache: it is declared
 //! `state static`, and stays.
 //!
-//! Declared with [`session_cache!`](crate::session_cache) in place of `thread_local!`, and read
-//! through [`SessionCache::fresh`]. `cargo xtask global-state` checks that no `thread_local!`
-//! keeps a session's values.
+//! Declared with [`session_cache!`](crate::session_cache) in place of `thread_local!`, and used
+//! through [`Fresh::with_fresh`] alone, for which every free of a region waits: so what one use puts
+//! out for something else, while the rest stays, is let go of as the whole would be. `cargo xtask
+//! global-state` checks that no `thread_local!` keeps a session's values.
 
 use crate::regions::released;
 use std::cell::{Cell, RefCell};
@@ -117,10 +118,12 @@ impl<T: 'static> CacheCell for std::mem::ManuallyDrop<RefCell<T>> {
     const GOES: bool = false;
 }
 
-/// spec 003 FR22: a session cache read as a `thread_local!` is: `NAME.with_fresh(|cell| …)` is
-/// `NAME.with(|c| f(c.fresh()))`, the cell's value the bound session's.
+/// spec 003 FR22: a session cache used as a `thread_local!` is, `NAME.with_fresh(|cell| …)`: the cell's value is the bound session's.
+///
+/// spec 003 FR17: a region freed meanwhile has its bytes until `f` is done ([`crate::regions::reading`]). So `f` may put anything out of the
+/// cell, and lets go of that itself: what it takes along may be gone when it's dropped. It runs none of the program's code, and is short.
 pub trait Fresh<S: CacheCell> {
-    /// `f` with the cell, its value the bound session's ([`SessionCache::fresh`]).
+    /// `f` with the cell, its value the bound session's.
     fn with_fresh<R>(&'static self, f: impl FnOnce(&S) -> R) -> R;
     /// [`Fresh::with_fresh`], `Err` while the thread's thread-locals are being destroyed.
     fn try_with_fresh<R>(
@@ -131,14 +134,14 @@ pub trait Fresh<S: CacheCell> {
 
 impl<S: CacheCell> Fresh<S> for std::thread::LocalKey<SessionCache<S>> {
     fn with_fresh<R>(&'static self, f: impl FnOnce(&S) -> R) -> R {
-        self.with(|c| f(c.fresh()))
+        self.with(|c| crate::regions::reading(|| f(c.fresh())))
     }
 
     fn try_with_fresh<R>(
         &'static self,
         f: impl FnOnce(&S) -> R,
     ) -> Result<R, std::thread::AccessError> {
-        self.try_with(|c| f(c.fresh()))
+        self.try_with(|c| crate::regions::reading(|| f(c.fresh())))
     }
 }
 
@@ -166,7 +169,7 @@ impl<S: CacheCell> SessionCache<S> {
 
     /// The cell, its value the bound session's: reset first when the thread ran another session's
     /// work since the value was made, or a region was freed.
-    pub fn fresh(&self) -> &S {
+    fn fresh(&self) -> &S {
         if !self.registered.replace(true) {
             CACHE_CLEARERS.with(|c| c.borrow_mut().push(self.clear));
         }
@@ -207,8 +210,8 @@ impl<S: CacheCell> Drop for SessionCache<S> {
 }
 
 /// spec 003 FR22: declares thread-local [`SessionCache`]s as `thread_local!` declares its statics,
-/// `session_cache! { static NAME: RefCell<T> = RefCell::new(init); }` (or a `Cell`), read as
-/// `NAME.with(|c| { let c = c.fresh(); … })`. `state static` declares a [`SessionCache::state`].
+/// `session_cache! { static NAME: RefCell<T> = RefCell::new(init); }` (or a `Cell`), used as
+/// `NAME.with_fresh(|c| …)` ([`Fresh`]). `state static` declares a [`SessionCache::state`].
 #[macro_export]
 macro_rules! session_cache {
     () => {};
@@ -246,11 +249,11 @@ mod tests {
     }
 
     fn seen() -> Vec<u64> {
-        SEEN.with(|c| c.fresh().borrow().clone())
+        SEEN.with_fresh(|c| c.borrow().clone())
     }
 
     fn see(n: u64) {
-        SEEN.with(|c| c.fresh().borrow_mut().push(n));
+        SEEN.with_fresh(|c| c.borrow_mut().push(n));
     }
 
     crate::session_cache! {
@@ -263,7 +266,6 @@ mod tests {
     /// leaves it alone).
     #[test]
     fn a_session_cache_read_with_fresh_starts_over_in_another_session() {
-        use super::Fresh as _;
         follow(0);
         KEPT_AT_EXIT.with_fresh(|c| c.borrow_mut().push(3));
         SEEN.with_fresh(|c| c.borrow_mut().push(4));
@@ -283,12 +285,12 @@ mod tests {
     fn a_session_cache_starts_over_when_its_thread_changes_session() {
         follow(0);
         see(1);
-        LAST.with(|c| c.fresh().set(1));
+        LAST.with_fresh(|c| c.set(1));
         follow(0);
         assert_eq!(seen(), [1]);
         follow(5);
         assert_eq!(seen(), Vec::<u64>::new());
-        assert_eq!(LAST.with(|c| c.fresh().get()), 7);
+        assert_eq!(LAST.with_fresh(|c| c.get()), 7);
         see(2);
         follow(5);
         assert_eq!(seen(), [2]);
@@ -310,8 +312,8 @@ mod tests {
             static HELD: SessionCache<RefCell<Option<Arc<()>>>> =
                 SessionCache::new(|| RefCell::new(None), || HELD.with(SessionCache::clear));
         }
-        let hold = |v: &Arc<()>| HELD.with(|c| *c.fresh().borrow_mut() = Some(v.clone()));
-        let held = || HELD.with(|c| c.fresh().borrow().is_some());
+        let hold = |v: &Arc<()>| HELD.with_fresh(|c| *c.borrow_mut() = Some(v.clone()));
+        let held = || HELD.with_fresh(|c| c.borrow().is_some());
         let here = Arc::new(());
         let (used, ended) = (Arc::new(()), Arc::new(()));
         crate::sync::scope(|s| {
@@ -378,12 +380,36 @@ mod tests {
         let (goes, going) = channel();
         let (over, is_over) = channel();
         let thread = crate::thread::spawn(move || {
-            HELD.with(|c| *c.fresh().borrow_mut() = Some(Slow(goes, is_over)));
+            HELD.with_fresh(|c| *c.borrow_mut() = Some(Slow(goes, is_over)));
         });
         going.recv().unwrap();
         crate::regions::count_freed();
         let _ = over.send(());
         thread.join().unwrap();
+    }
+
+    /// spec 003 FR17: what a use of a cache puts out for something else goes while every free waits, as the whole cache would. (Red first: it was
+    /// dropped as any value.)
+    #[test]
+    fn what_is_put_out_of_a_cache_goes_while_a_free_waits() {
+        struct Held;
+        impl Drop for Held {
+            fn drop(&mut self) {
+                assert!(crate::regions::is_read(), "a free wouldn't wait for this");
+            }
+        }
+        crate::session_cache! {
+            static LAST: RefCell<Vec<Held>> = RefCell::new(Vec::new());
+        }
+        let push = || LAST.with_fresh(|c| c.borrow_mut().push(Held));
+        push();
+        push();
+        LAST.with_fresh(|c| drop(c.borrow_mut().pop()));
+        LAST.with_fresh(|c| *c.borrow_mut() = vec![Held]);
+        LAST.with(SessionCache::clear);
+        push();
+        // (and what's left as the thread ends)
+        assert!(!crate::regions::is_read());
     }
 
     /// spec 003 FR17: what a computation leaves on its thread for its later steps stays when a region
@@ -397,13 +423,13 @@ mod tests {
         crate::session_cache! {
             state static STEPS: RefCell<Vec<u64>> = RefCell::new(Vec::new());
         }
-        let steps = || STEPS.with(|c| c.fresh().borrow().clone());
+        let steps = || STEPS.with_fresh(|c| c.borrow().clone());
         follow(0);
-        STEPS.with(|c| c.fresh().borrow_mut().push(1));
+        STEPS.with_fresh(|c| c.borrow_mut().push(1));
         start_over();
         crate::regions::count_freed();
         assert_eq!(steps(), [1]);
-        STEPS.with(|c| c.fresh().borrow_mut().push(2));
+        STEPS.with_fresh(|c| c.borrow_mut().push(2));
         assert_eq!(steps(), [1, 2]);
         follow(8);
         assert_eq!(steps(), Vec::<u64>::new());

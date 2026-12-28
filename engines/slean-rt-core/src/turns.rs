@@ -14,15 +14,16 @@
 //! the same thing where a session has ended, each a whole one, and whoever comes finds one of them.
 
 use crate::session::{Session, current};
-use slean_base::hash::table::{FxBuildHasher, FxHashMap};
 use slean_base::scoped::{IfLeft, if_left};
+use slean_base::shares::Shares;
 use slean_base::sync::{Condvar, Mutex};
+use std::collections::hash_map::Entry;
 use std::hash::Hash;
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
 /// The things of one kind that are made now, by their keys.
-pub struct Turns<K>(Mutex<FxHashMap<K, Arc<Gate>>>);
+pub struct Turns<K>(Shares<K, Arc<Gate>>);
 
 /// Where the others wait for a turn to be over.
 pub struct Gate {
@@ -43,7 +44,7 @@ pub struct Turn<K: Copy + Eq + Hash + Send + 'static> {
 
 impl<K: Copy + Eq + Hash + Send + 'static> Turns<K> {
     pub const fn new() -> Turns<K> {
-        Turns(Mutex::new(FxHashMap::with_hasher(FxBuildHasher)))
+        Turns(Shares::new())
     }
 
     /// The caller's turn to make what `key` stands for; or, while it's another's, where to wait for that one.
@@ -56,14 +57,14 @@ impl<K: Copy + Eq + Hash + Send + 'static> Turns<K> {
             told: Condvar::new(),
         });
         loop {
-            let others = {
-                let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
-                let Some(others) = all.get(&key) else {
-                    all.insert(key, gate.clone());
-                    break;
-                };
-                others.clone()
-            };
+            let others = self.0.change(key, |its| match its {
+                Entry::Occupied(others) => Some(others.get().clone()),
+                Entry::Vacant(mine) => {
+                    mine.insert(gate.clone());
+                    None
+                }
+            });
+            let Some(others) = others else { break };
             // (asked without the lock: the session may go with this look at it)
             if !others.may_be_lost() {
                 return Err(others);
@@ -84,11 +85,11 @@ impl<K: Copy + Eq + Hash + Send + 'static> Turns<K> {
 
     /// The turn of `gate` is over, if it wasn't before.
     fn over(&self, key: K, gate: &Arc<Gate>) {
-        let mut all = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if all.get(&key).is_some_and(|g| Arc::ptr_eq(g, gate)) {
-            all.remove(&key);
-        }
-        drop(all);
+        let its = self.0.change(key, |its| match its {
+            Entry::Occupied(its) if Arc::ptr_eq(its.get(), gate) => Some(its.remove()),
+            _ => None,
+        });
+        drop(its);
         *gate.over.lock().unwrap_or_else(|e| e.into_inner()) = true;
         gate.told.notify_all();
     }

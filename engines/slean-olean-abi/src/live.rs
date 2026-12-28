@@ -380,6 +380,7 @@ impl ObjGraph for LiveGraph<'_> {
                         .map_or(core::ptr::null(), |f| f as *const libc::c_void);
                     #[cfg(unix)]
                     let (class, boxed) = {
+                        let of = |p: *const libc::c_void| slean_os::objects::of(p as usize);
                         let mut info: libc::Dl_info = core::mem::zeroed();
                         let found = !fin.is_null() && libc::dladdr(fin, &mut info) != 0;
                         let class = if found && !info.dli_sname.is_null() {
@@ -391,7 +392,7 @@ impl ObjGraph for LiveGraph<'_> {
                             format!(
                                 "{fin:?} ({}+{:#x})",
                                 std::ffi::CStr::from_ptr(info.dli_fname).to_string_lossy(),
-                                fin as usize - info.dli_fbase as usize
+                                fin as usize - of(fin).map_or(0, |o| o.base)
                             )
                         } else {
                             format!("{fin:?}")
@@ -405,14 +406,13 @@ impl ObjGraph for LiveGraph<'_> {
                             let vtable = *data.add(1) as *const usize;
                             if !vtable.is_null()
                                 && libc::dladdr(vtable as *const libc::c_void, &mut vinfo) != 0
-                                && !vinfo.dli_fbase.is_null()
+                                && let Some(its) = of(vtable.cast())
                             {
                                 // entries 3 to 5: the closure's `call_once`, `call_mut`, `call`
-                                let base = vinfo.dli_fbase as usize;
                                 let offs: Vec<String> = (3..6)
                                     .map(|i| *vtable.add(i))
-                                    .filter(|&f| f > base)
-                                    .map(|f| format!("{:#x}", f - base))
+                                    .filter(|&f| its.has(f))
+                                    .map(|f| format!("{:#x}", f - its.base))
                                     .collect();
                                 boxed = format!(
                                     "; its data's vtable calls {}+[{}]",

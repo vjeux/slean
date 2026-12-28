@@ -1802,7 +1802,8 @@ mod tests {
     /// spec 031 FR98: `--maps` shows a process's anonymous memory by kind of mapping, the
     /// largest first, each group at least 1 MiB, adding up to no more than the process's
     /// anonymous resident memory (positive control: a fresh 64 MiB block shows up). The process is
-    /// this test alone, run again to hold the block: no other test moves its memory between the reads.
+    /// this test alone, run again to hold the block: no other test moves its memory between the reads. (Linux says it in `/proc`.)
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_process_s_anonymous_memory_is_grouped_by_kind_of_mapping() {
         use std::io::{BufRead, BufReader, Read};

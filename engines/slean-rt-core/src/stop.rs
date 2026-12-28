@@ -25,6 +25,7 @@
 
 use crate::session::{Ended, Session};
 use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
+use slean_base::desks::{self, Kind};
 use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
 use std::sync::Arc;
@@ -153,7 +154,7 @@ thread_local! {
     /// The session bound to this thread, which [`crate::session`]'s own binding keeps alive. A plain
     /// cell, so that reading it in a signal handler initializes nothing.
     static HERE: Cell<*const Session> = const { Cell::new(core::ptr::null()) };
-    /// Whether this thread is one [`run_apart`] made, which runs a session.
+    /// Whether this thread is at a session's run ([`run_apart`]).
     static MAIN: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -217,7 +218,9 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     // Before the session ends, so that whoever ends it lets go of nothing.
     state.stuck.store(true, Ordering::Release);
     crate::runs::stopped(s.effects_at());
-    STOPPED.fetch_add(1, Ordering::Relaxed);
+    // (before it's counted: whoever sees the count looks after this)
+    desks::is_lost();
+    STOPPED.fetch_add(1, Ordering::Release);
     // The first failure is how the session ended. A task that goes on after its run was over (FR39), and one that
     // fails after the first or beside it, ends nothing and says nothing: its process would be gone.
     let is_over = matches!(state.how.load(Ordering::Acquire), OVER | LEFT);
@@ -270,11 +273,10 @@ pub(crate) fn stay() -> ! {
     }
 }
 
-/// spec 044 FR10: runs `f` with `s` bound on a Lean thread of its own, ends the session there
-/// ([`Session::end`]), its tasks canceled when it failed or exited, and waits for both: what `f`
-/// returned, or how the session ended early. When the session is stopped ([`stop`]), on that thread
-/// or on one of its tasks', this returns although the thread never does. `Err` when the thread could
-/// not start.
+/// spec 044 FR10, spec 010 FR116: runs `f` with `s` bound as a piece of work that one of slean's threads does from the bottom of its stack, ends the session there
+/// ([`Session::end`]), its tasks canceled when it failed or exited, and waits for both: what `f` returned, or how the session ended early. When
+/// the session is stopped ([`stop`]), on that thread or on one of its tasks', this returns although that thread never does. (Another thread has this
+/// one's place while it waits.) `Err` when no thread could begin it.
 pub fn run_apart<R: Send + 'static>(
     s: &Arc<Session>,
     f: impl FnOnce() -> R + Send + 'static,
@@ -282,51 +284,66 @@ pub fn run_apart<R: Send + 'static>(
     let me = std::thread::current();
     let _ = s.stop().runner.set(me.clone());
     let result = Arc::new(Mutex::new(None));
-    let thread = {
-        let (s, result) = (s.clone(), result.clone());
-        crate::init::spawn_lean_thread_unbound(Some("session"), move || {
-            MAIN.with(|m| m.set(true));
-            let r = s.run(f);
+    let is_begun = Arc::new(AtomicBool::new(false));
+    let piece = {
+        let (s, result, is_begun) = (s.clone(), result.clone(), is_begun.clone());
+        let kind = Kind::deep(crate::init::a_runs_stack()).apart();
+        desks::later(kind, move || {
+            is_begun.store(true, Ordering::Release);
+            MAIN.set(true);
+            let r = crate::init::on_a_runs_stack(|| s.run(f));
             if r.is_err() || s.exit_code().is_some() {
                 s.interrupt();
             }
             *result.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
             s.run_over();
+            MAIN.set(false);
             s.stop().main.store(DONE, Ordering::Release);
             me.unpark();
-        })?
+        })
     };
     let state = s.stop();
     let result = || result.try_lock().ok().and_then(|mut r| r.take());
-    loop {
-        let main = state.main.load(Ordering::Acquire);
-        if let Some(how) = state.how() {
-            // the thread stays behind: it may be the one that failed, or wait for that one. (It may also be past its work and
-            // about to end, which letting go of it waits for: a wait of its own for what the other holds is looked out for.)
-            watch();
-            drop(thread);
-            s.end_stopped();
-            return Ok(Err(Ended::Stopped(how)));
+    desks::rests(|| {
+        loop {
+            // (asked before the session's end is looked at: the piece ends by itself right after that)
+            let is_over = piece.is_over();
+            let is_refused = is_over && !is_begun.load(Ordering::Acquire);
+            let main = state.main.load(Ordering::Acquire);
+            if let Some(how) = state.how() {
+                // the thread stays behind: it may be the one that failed, or wait for that one
+                watch();
+                s.end_stopped();
+                return Ok(Err(Ended::Stopped(how)));
+            }
+            if state.left() {
+                // the piece ends by itself, its work canceled; nobody waits for it
+                s.as_a_run().gives_its_places();
+                s.end_without_its_thread();
+                return Ok(Err(Ended::Left));
+            }
+            if main == DONE {
+                let _ = piece.try_get();
+                return Ok(result().expect("the run's result, written before it was done"));
+            }
+            if main == LOST {
+                // it failed on its way out, its run over: by an exit, or with a result
+                watch();
+                s.as_a_run().is_lost();
+                crate::task::end_session(s);
+                let exit = || Err(Ended::Exit(s.exit_code().unwrap_or(1)));
+                return Ok(result().unwrap_or_else(exit));
+            }
+            if is_refused {
+                return Err(std::io::Error::other(slean_base::thread::REFUSED));
+            }
+            // (over, and its end not said yet: its thread was stopped, which says so in a moment, and wakes this one)
+            if !is_over {
+                piece.wakes_me();
+            }
+            std::thread::park();
         }
-        if state.left() {
-            // the thread ends by itself, its work canceled; nobody waits for it
-            drop(thread);
-            s.end_without_its_thread();
-            return Ok(Err(Ended::Left));
-        }
-        if main == DONE {
-            let _ = thread.join();
-            return Ok(result().expect("the run's result, written before it was done"));
-        }
-        if main == LOST {
-            // it failed on its way out, its run over: by an exit, or with a result
-            watch();
-            crate::task::end_session(s);
-            let exit = || Err(Ended::Exit(s.exit_code().unwrap_or(1)));
-            return Ok(result().unwrap_or_else(exit));
-        }
-        std::thread::park();
-    }
+    })
 }
 
 /// How long a thread may wait for what another holds, once a session was stopped.
@@ -342,8 +359,15 @@ pub(crate) fn watch() {
     }
     let watch = || {
         // (the seconds waited count from the first look)
+        let mut seen = 0;
         while !any() || slean_base::sync::seconds_waited() < STALL {
             std::thread::sleep(Duration::from_secs(1));
+            // (a session's helper may stop after its end, while somebody waits for what it was at)
+            let stopped = STOPPED.load(Ordering::Acquire);
+            if stopped != seen {
+                seen = stopped;
+                slean_base::desks::looks_again();
+            }
         }
         end_process(
             "slean: a thread has waited 10 seconds for what a stopped session holds: the process ends",

@@ -509,7 +509,7 @@ pub fn take(
         .unwrap_or_else(|e| e.into_inner())
         .entry(key)
         .or_insert(0) += 1;
-    slean_base::concurrency::resting(|| maker.wait(Some(MAKER_WAIT)));
+    slean_base::desks::rests(|| maker.wait(Some(MAKER_WAIT)));
     Ok(match take_base(key, opts, arts)? {
         Took::Env(env) => Ok(env),
         Took::NoBase | Took::Declined => Err(Making(None)),
