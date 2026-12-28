@@ -876,7 +876,8 @@ impl LeanTiers {
     /// where the environment moved on, so that no later look at it has to go through the changes since.
     fn find(&mut self, key: &SynthInstanceCacheKey) -> Option<SynthInstanceCacheEntry> {
         use crate::meta::synth_instance::cache;
-        let found = cache::find_entry(&self.transient, &self.env, &self.opts, key)?;
+        let found =
+            super::looked_up(|| cache::find_entry(&self.transient, &self.env, &self.opts, key))?;
         let Some(stamped) = cache::stamped(&found.entry, &self.env) else {
             return Some(found.entry);
         };
@@ -1217,7 +1218,9 @@ fn raw_key(
     q: &Query,
 ) -> Option<SynthInstanceCacheKey> {
     use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
-    let ty = encode(chk, q.key())?;
+    // (Lean has the type and the instances as they are here.)
+    let _off = super::OffTheCount::from_here();
+    let ty = arena_codec::encode_own_key(chk, q.key())?;
     let insts = encode_local_insts(chk, q.local_insts())?;
     Some(key_of(chk, q, ty).with_local_insts(insts))
 }

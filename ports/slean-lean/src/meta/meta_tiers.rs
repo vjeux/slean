@@ -164,6 +164,10 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
 
     /// The entry for `k`: one that the question added, else Meta's. (`made`: [`MetaCache::answers`].)
     fn find(&mut self, k: K, made: &dyn Fn() -> bool) -> Option<V> {
+        looked_up(|| self.compared(k, made))
+    }
+
+    fn compared(&mut self, k: K, made: &dyn Fn() -> bool) -> Option<V> {
         let added = match self.places.is_empty() {
             true => None,
             false => self.places.get_mut(&Static::<K>::OPS.hash(k.as_obj())),
@@ -389,7 +393,7 @@ impl MetaTiers {
         e: ExprId,
     ) -> Option<Expr> {
         match C::BY_OBJECTS {
-            true => encode(chk, e),
+            true => arena_codec::encode_own_key(chk, e),
             false => arena_codec::encode_key(chk, e, &mut self.keys),
         }
     }

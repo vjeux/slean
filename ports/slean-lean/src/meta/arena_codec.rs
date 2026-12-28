@@ -1307,12 +1307,23 @@ pub(super) fn encode(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId
 }
 
 /// Lean's term for `e`, to look it up by, among keys that are compared by what they say: the parts can be other questions' objects.
+/// (Lean has the term, which counted where it was made.)
 pub(super) fn encode_key(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     keys: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
+    let _off = super::OffTheCount::from_here();
     out(chk, e, Fresh::Named, Of::Anybody(keys))
+}
+
+/// The same as the question's own object ([`encode`]), for a cache that compares objects.
+pub(super) fn encode_own_key(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> Option<Expr> {
+    let _off = super::OffTheCount::from_here();
+    out(chk, e, Fresh::Named, Of::Question)
 }
 
 /// Lean's term for `e`, to print in a trace.
