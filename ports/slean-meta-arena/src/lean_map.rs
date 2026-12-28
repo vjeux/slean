@@ -3,6 +3,7 @@
 
 use slean_base::buckets::Buckets;
 use slean_base::hash::mix_hash;
+use slean_base::number::{Integer, Natural};
 
 /// A key, with the hash that Lean's `Hashable` instance of its type gives.
 pub trait Key: PartialEq {
@@ -10,9 +11,25 @@ pub trait Key: PartialEq {
     fn hash(&self) -> u64;
 }
 
+impl Key for Natural {
+    /// `instHashableNat`: its lowest 64 bits.
+    fn hash(&self) -> u64 {
+        self.low_u64()
+    }
+}
+
 /// The hash of a constructor's application: `mixHash` from the constructor's number on, over the hashes of its fields.
 pub fn hash_of(ctor: u64, fields: impl IntoIterator<Item = u64>) -> u64 {
     fields.into_iter().fold(ctor, mix_hash)
+}
+
+/// `hash (n : Int)`: twice a natural number, and `2 * n + 1` for `-n - 1`.
+pub fn hash_int(x: &Integer) -> u64 {
+    let twice = x.magnitude().low_u64().wrapping_mul(2);
+    match x.is_below_zero() {
+        true => twice.wrapping_sub(1),
+        false => twice,
+    }
 }
 
 /// The end of a bucket's entries.
@@ -63,13 +80,30 @@ impl<K: Key, V> Map<K, V> {
         self.find(k.hash(), k).map(|i| &self.entries[i].3)
     }
 
+    /// The value of `k`, which is `new()` where it has none yet.
+    pub fn get_or_insert_with(&mut self, k: K, new: impl FnOnce() -> V) -> &V {
+        let h = k.hash();
+        let i = match self.find(h, &k) {
+            Some(i) => i,
+            None => {
+                self.add(h, k, new());
+                self.entries.len() - 1
+            }
+        };
+        &self.entries[i].3
+    }
+
     /// An entry that's there gets the new value in its place; another comes first in its bucket.
     pub fn insert(&mut self, k: K, v: V) {
         let h = k.hash();
-        if let Some(i) = self.find(h, &k) {
-            (self.entries[i].2, self.entries[i].3) = (k, v);
-            return;
+        match self.find(h, &k) {
+            Some(i) => (self.entries[i].2, self.entries[i].3) = (k, v),
+            None => self.add(h, k, v),
         }
+    }
+
+    /// A key that isn't there yet.
+    fn add(&mut self, h: u64, k: K, v: V) {
         let i = u32::try_from(self.entries.len()).expect("fewer than 2^32 entries");
         let b = self.buckets().index(h);
         let next = std::mem::replace(&mut self.heads[b], i);
@@ -92,6 +126,11 @@ impl<K: Key, V> Map<K, V> {
                 i = next;
             }
         }
+    }
+
+    /// The entries that came in after the first `n`, in that order.
+    pub fn since(&self, n: usize) -> impl Iterator<Item = (&K, &V)> {
+        self.entries.iter().skip(n).map(|e| (&e.2, &e.3))
     }
 
     /// The entries as `fold`, `toList` and `for` give them: by buckets, each from its first.

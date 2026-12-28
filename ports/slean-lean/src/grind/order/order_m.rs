@@ -6,43 +6,43 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use super::store::{lean_weight, read, weight_of};
 use crate::data::data::assoc_list::find_number;
-use crate::data::panic::persistent_elem;
+use crate::data::panic::{persistent_elem, persistent_expr};
 use crate::grind::handles::{Res, no_solver_state, sym, throw_error};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
-use lean_obj::{Int, LArray, Nat, Obj, Value};
+use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::grind::order::types::CnstrApi;
-use lean_types::lean::meta::tactic::grind::order::types::WeightApi;
+use slean_base::number::Cut;
 use slean_rt::containers::PersistentHashMapExt;
 
 use crate::core::rt::message::indent_expr;
 use crate::m;
+use lean_types::Option as LOption;
+use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::order::order_m::{Context, ContextApi};
 use lean_types::lean::meta::tactic::grind::order::types::{
-    Cnstr, ProofInfo, State, StateApi, Struct, StructApi, Weight,
+    Cnstr as LCnstr, ProofInfo, State, StateApi, Struct, StructApi, Weight,
 };
 use lean_types::monad::{GoalM, OrderM};
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
+use slean_meta_arena::grind::order::{Cnstr, Node, Told};
 
-fn ext_id() -> usize {
-    crate::lean_globals::lean::meta::tactic::grind::order::types::ORDER_EXT
-        .get()
-        .id()
-        .to_small()
-        .unwrap_or(usize::MAX)
+/// `orderExt.id`: where its state is among `sstates`.
+pub(crate) fn ext_id() -> Cut {
+    let ext = &crate::lean_globals::lean::meta::tactic::grind::order::types::ORDER_EXT;
+    ext.get().id().cut()
 }
 
 /// `get'`: the order solver's state in the goal (`orderExt.getState`).
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
-    let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
+    let s = g.with_state(|goal| id.of(goal.to_goal_state().sstates().as_slice()).cloned());
     match s {
         Some(s) => Ok(State::from_obj(s)),
         None => no_solver_state(),
@@ -73,16 +73,11 @@ pub fn get_struct_id(m: &mut OrderM<'_>) -> Res<Nat> {
     Ok(m.ctx().struct_id().clone())
 }
 
-fn struct_idx(m: &OrderM<'_>) -> usize {
-    m.ctx().struct_id().to_small().unwrap_or(usize::MAX)
-}
-
 /// `getStruct`: the current structure (an internal error for an invalid id).
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getStruct", boxed)]
 pub fn get_struct(m: &mut OrderM<'_>) -> Res<Struct> {
-    let i = struct_idx(m);
     let s = get_prime(m.inner_mut())?;
-    match s.structs().get(i) {
+    match struct_in(&s, m.ctx().struct_id()) {
         Some(st) => Ok(st.clone()),
         None => throw_error(
             m.inner_mut(),
@@ -91,18 +86,24 @@ pub fn get_struct(m: &mut OrderM<'_>) -> Res<Struct> {
     }
 }
 
-/// `modifyStruct f`: `structs.modify structId f` (no change for an invalid id).
+/// The structure numbered `i` in the solver's state `s`.
+pub(super) fn struct_in<'a>(s: &'a State, i: &Nat) -> Option<&'a Struct> {
+    i.cut().of(s.structs().as_slice())
+}
+
+/// The solver's state `s` with `f` applied to the structure numbered `i` (`structs.modify`: no change where there's none).
+pub(super) fn modify_struct_in(s: State, i: &Nat, f: impl FnOnce(Struct) -> Struct) -> State {
+    let structs = s.structs().clone();
+    let s = s.with_structs(LArray::new());
+    s.with_structs(crate::grind::arith::comm_ring::ring_m::arr_modify(
+        structs, i, f,
+    ))
+}
+
+/// `modifyStruct f`.
 pub fn modify_struct_with(m: &mut OrderM<'_>, f: impl FnOnce(Struct) -> Struct) {
-    let i = struct_idx(m);
-    modify_with(m.inner_mut(), move |s| {
-        let structs = s.structs().clone();
-        let s = s.with_structs(LArray::new());
-        s.with_structs(crate::grind::arith::comm_ring::ring_m::arr_modify(
-            structs,
-            &Nat::small(i),
-            f,
-        ))
-    });
+    let i = m.ctx().struct_id().clone();
+    modify_with(m.inner_mut(), |s| modify_struct_in(s, &i, f));
 }
 
 /// `modifyStruct f` with a Lean closure `f`.
@@ -123,18 +124,13 @@ pub fn node_map(s: &Struct) -> &PersistentHashMap<ExprPtr, Nat> {
     PersistentHashMap::cast_ref(s.node_map())
 }
 
-pub fn cnstrs(s: &Struct) -> &PersistentHashMap<ExprPtr, Cnstr<Nat>> {
+pub fn cnstrs(s: &Struct) -> &PersistentHashMap<ExprPtr, LCnstr<Nat>> {
     PersistentHashMap::cast_ref(s.cnstrs())
 }
 
 /// `s.targets`: for each node, the nodes behind it with their distances.
 pub fn targets(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
     PersistentArray::cast_ref(s.targets())
-}
-
-/// `s.sources`: for each node, the nodes before it with their distances.
-pub fn sources(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
-    PersistentArray::cast_ref(s.sources())
 }
 
 /// `s.proofs`: for each node, the last edge of the path to each node behind it.
@@ -145,12 +141,13 @@ pub fn proofs(s: &Struct) -> &PersistentArray<AssocList<Nat, ProofInfo>> {
 /// `getExpr u`: the term of node `u`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getExpr", boxed)]
 pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
-    let s = get_struct(m)?;
-    Ok(persistent_elem(
-        nodes(&s),
-        u,
-        crate::data::vocab::expr_consts::inst_inhabited_expr,
-    ))
+    Ok(persistent_expr(nodes(&get_struct(m)?), u))
+}
+
+/// `getExpr u`
+pub(super) fn expr_of(m: &mut OrderM<'_>, u: Node) -> Res<Expr> {
+    let u = read(m, |p| p.number(u))?;
+    get_expr(m, &u)
 }
 
 /// `getDist? u v`: the weight of the shortest known path from `u` to `v`.
@@ -188,9 +185,14 @@ pub fn get_node_id(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
 /// `getProof u v`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getProof", boxed)]
 pub fn get_proof(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<ProofInfo> {
-    if let Some(p) = get_proof_q(m, u, v)?.get().cloned() {
-        return Ok(p);
+    match get_proof_q(m, u, v)?.get() {
+        Some(p) => Ok(p.clone()),
+        None => no_proof(m, u, v),
     }
+}
+
+/// What `getProof u v` says where there's none.
+pub(super) fn no_proof<R>(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<R> {
     let eu = get_expr(m, u)?;
     let ev = get_expr(m, v)?;
     throw_error(
@@ -206,7 +208,7 @@ pub fn get_proof(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<ProofInfo> {
 
 /// `getCnstr? e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.getCnstr?", boxed)]
-pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<Cnstr<Nat>>> {
+pub fn get_cnstr_q(m: &mut OrderM<'_>, e: &Expr) -> Res<LOption<LCnstr<Nat>>> {
     let s = get_struct(m)?;
     Ok(LOption::from_option(
         cnstrs(&s).find(&ExprPtr::mk(e.clone())).cloned(),
@@ -245,185 +247,42 @@ pub fn is_int(m: &mut OrderM<'_>) -> Res<bool> {
     Ok(o.r#type().ptr_eq(&int))
 }
 
-// ----- `Weight` (Order/Util.lean)
+// ----- `Weight` (Order/Util.lean): the engine's functions, for a program's weights
 
-/// `Weight.compare a b`: by `k`, then a strict weight (`k - ε`) below a non-strict one.
-/// An integer's value when its magnitude fits one limb: a boxed small integer, or a one-limb
-/// big one (bounds such as `x < 2^32` are beyond Lean's small integers, `[-2^31, 2^31)`), read
-/// without the runtime's big-integer arithmetic.
-fn int_i128(k: &Int) -> Option<i128> {
-    if let Some(v) = k.to_small() {
-        return Some(v as i128);
-    }
-    match k.parts() {
-        Some((neg, [l])) => Some(if neg { -(*l as i128) } else { *l as i128 }),
-        _ => None,
-    }
-}
-
-/// The integer `v`: boxed when small, else a big integer, as the runtime builds both.
-fn int_of_i128(v: i128) -> Int {
-    match i64::try_from(v) {
-        Ok(v) => Int::from_i64(v),
-        Err(_) => Int::from_parts(
-            v < 0,
-            &[v.unsigned_abs() as u64, (v.unsigned_abs() >> 64) as u64],
-        ),
-    }
-}
-
-pub fn weight_compare(a: &Weight, b: &Weight) -> std::cmp::Ordering {
-    use std::cmp::Ordering::*;
-    // One comparison of the coefficients (one-limb ones as machine integers).
-    let c = match (int_i128(a.k()), int_i128(b.k())) {
-        (Some(x), Some(y)) => x.cmp(&y),
-        _ => a.k().cmp(b.k()),
-    };
-    match c {
-        Less => Less,
-        Greater => Greater,
-        Equal if a.strict() == b.strict() => Equal,
-        Equal if a.strict() => Less,
-        Equal => Greater,
-    }
-}
-
-/// `a < b`.
-pub fn weight_lt(a: &Weight, b: &Weight) -> bool {
-    weight_compare(a, b) == std::cmp::Ordering::Less
-}
-
-/// `a ≤ b`.
-pub fn weight_le(a: &Weight, b: &Weight) -> bool {
-    weight_compare(a, b) != std::cmp::Ordering::Greater
+/// `Weight.compare a b`, as the byte of an `Ordering`: `lt`, `eq`, `gt`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.compare", boxed, ret_repr = u8)]
+pub fn weight_compare(a: &Weight, b: &Weight) -> u8 {
+    (weight_of(a).compare(&weight_of(b)) as u8).wrapping_add(1)
 }
 
 /// `Weight.add a b`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.add", lends = [1], boxed)]
 pub fn weight_add(a: &Weight, b: &Weight) -> Weight {
-    let k = match (int_i128(a.k()), int_i128(b.k())) {
-        (Some(x), Some(y)) => int_of_i128(x + y),
-        _ => a.k().add(b.k()),
-    };
-    Weight::mk(k, a.strict() || b.strict())
+    lean_weight(&weight_of(a).plus(&weight_of(b)))
 }
 
-/// The sign of a weight's coefficient.
-fn weight_sign(a: &Weight) -> std::cmp::Ordering {
-    match int_i128(a.k()) {
-        Some(x) => x.cmp(&0),
-        None => a.k().cmp(&Int::from_i64(0)),
-    }
-}
-
-/// `Weight.isNeg a`.
-pub fn weight_is_neg(a: &Weight) -> bool {
-    match weight_sign(a) {
-        std::cmp::Ordering::Less => true,
-        std::cmp::Ordering::Equal => a.strict(),
-        std::cmp::Ordering::Greater => false,
-    }
-}
-
-/// `Weight.isZero a`.
-pub fn weight_is_zero(a: &Weight) -> bool {
-    weight_sign(a) == std::cmp::Ordering::Equal && !a.strict()
-}
-
-/// `Cnstr.getWeight c`.
-pub fn cnstr_get_weight(c: &Cnstr<Nat>) -> Weight {
-    use lean_types::lean::meta::tactic::grind::order::types::CnstrKind;
-    Weight::mk(c.k().clone(), matches!(c.kind(), CnstrKind::Lt))
-}
-
-#[allow(dead_code)]
-fn _list(_: List<Nat>) {}
-
-/// `Weight.compare`'s C entry signature (`Ordering` as its byte: lt 0, eq 1, gt 2).
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.Weight.compare", boxed, ret_repr = u8)]
-pub fn entry_weight_compare(a: &Weight, b: &Weight) -> u8 {
-    match weight_compare(a, b) {
-        std::cmp::Ordering::Less => 0,
-        std::cmp::Ordering::Equal => 1,
-        std::cmp::Ordering::Greater => 2,
-    }
-}
-
-/// `toString` of a `Weight`: `k`, or `k-ε` when strict.
-fn weight_string(w: &Weight) -> String {
-    if w.strict() {
-        format!("{}-ε", w.k())
-    } else {
-        w.k().to_string()
-    }
-}
-
-/// `ToPropagate.pp todo`: the pending propagation's trace message.
-pub fn to_propagate_pp(
-    m: &mut OrderM<'_>,
-    todo: &lean_types::lean::meta::tactic::grind::order::types::ToPropagate,
-) -> Res<lean_types::lean::message::MessageData> {
-    use lean_types::lean::meta::tactic::grind::order::types::ToPropagateView;
-    match todo.view() {
-        ToPropagateView::EqTrue {
-            e,
-            u,
-            v,
-            k,
-            k_prime,
-            ..
-        }
-        | ToPropagateView::EqFalse {
-            e,
-            u,
-            v,
-            k,
-            k_prime,
-            ..
+/// `ToPropagate.pp p`, of a path between the terms `u` and `v`.
+pub(super) fn told_pp(p: &Told<Expr>, [u, v]: [Expr; 2]) -> MessageData {
+    match p {
+        Told::Eq(..) => m!("eq: ", u, ", ", v),
+        Told::Cnstr {
+            holds, e, k, k2, ..
         } => {
-            let tag = if matches!(todo.view(), ToPropagateView::EqTrue { .. }) {
-                "eqTrue: "
-            } else {
-                "eqFalse: "
-            };
-            let (e, ks, ks2) = (e.clone(), weight_string(k), weight_string(k_prime));
-            let eu = get_expr(m, u)?;
-            let ev = get_expr(m, v)?;
-            Ok(crate::m!(tag, e, ", ", eu, ", ", ev, ", ", ks, ", ", ks2))
+            let what = if *holds { "eqTrue: " } else { "eqFalse: " };
+            let (k, k2) = (k.to_string(), k2.to_string());
+            m!(what, e.clone(), ", ", u, ", ", v, ", ", k, ", ", k2)
         }
-        ToPropagateView::Eq { u, v } => {
-            let eu = get_expr(m, u)?;
-            let ev = get_expr(m, v)?;
-            Ok(crate::m!("eq: ", eu, ", ", ev))
-        }
-        _ => unreachable!(),
     }
 }
 
-/// `Cnstr.pp c`: `u ≤ v + k` / `u < v + k` (the offset omitted when zero), terms quoted when
-/// arithmetic.
-pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::message::MessageData> {
-    use lean_types::lean::meta::tactic::grind::order::types::CnstrKind;
-    let q = crate::grind::arith::util::quote_if_arith_term;
-    let u = get_expr(m, c.u())?;
-    let v = get_expr(m, c.v())?;
-    let op = if matches!(c.kind(), CnstrKind::Lt) {
-        "<"
-    } else {
-        "≤"
-    };
-    if *c.k() != Int::from_i64(0) {
-        Ok(crate::m!(
-            q(u),
-            " ",
-            op,
-            " ",
-            q(v),
-            " + ",
-            c.k().to_string()
-        ))
-    } else {
-        Ok(crate::m!(q(u), " ", op, " ", q(v)))
+/// `Cnstr.pp c`, between the terms `u` and `v`: without a `k` that's 0, and a term that's arithmetic is quoted.
+pub(super) fn cnstr_pp(c: &Cnstr<Expr>, uv: [Expr; 2]) -> MessageData {
+    let [u, v] = uv.map(crate::grind::arith::util::quote_if_arith_term);
+    let op = if c.weight.strict() { "<" } else { "≤" };
+    let k = c.weight.k();
+    match k.is_zero() {
+        true => m!(u, " ", op, " ", v),
+        false => m!(u, " ", op, " ", v, " + ", k.to_string()),
     }
 }
 
@@ -465,7 +324,7 @@ lean_obj::import! {
 /// `instToStringWeight`'s `toString a`: `k`, or `k-ε` when strict.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.instToStringWeight._lam_0", boxed)]
 pub fn inst_to_string_weight_lam(a: &Obj) -> lean_obj::LString {
-    lean_obj::LString::new(&weight_string(Weight::cast_ref(a)))
+    lean_obj::LString::new(&weight_of(Weight::cast_ref(a)).to_string())
 }
 
 /// `instToStringWeight`.

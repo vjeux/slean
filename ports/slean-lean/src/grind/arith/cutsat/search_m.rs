@@ -1,8 +1,7 @@
 //! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/SearchM.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's model search monad (`SearchM`: the
-//! search kind and the decision stack over `GoalM`), and `FVarIdSet`'s `Name.quickCmp` order.
-//!
-//! Safe code over lean-types handles and lean-containers; entries from export!.
+//! search kind and the decision stack over `GoalM`), for a program that searches by itself; what each of its functions does of the goal's
+//! is what slean's own search ([`super::search`]) does.
 
 use super::util::{get, modify};
 use crate::grind::handles::{Res, config};
@@ -55,8 +54,12 @@ pub fn check_max_steps(m: &mut SearchM<'_>) -> Res<bool> {
         s.with_steps(n)
     });
     let local = m.inner_mut().with_state(|s| s.steps().clone());
-    let g = goal(m);
-    let total = get(g)?.steps().add(&local);
+    is_past_max_steps(goal(m), &local)
+}
+
+/// Whether `steps` more than those of the searches before are too many.
+pub(super) fn is_past_max_steps(g: &mut GoalM<'_>, steps: &Nat) -> Res<bool> {
+    let total = get(g)?.steps().add(steps);
     Ok(total > *config(g).lia_steps())
 }
 
@@ -64,11 +67,21 @@ pub fn check_max_steps(m: &mut SearchM<'_>) -> Res<bool> {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.saveSteps", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn save_steps(m: &mut SearchM<'_>) -> Res<()> {
     let steps = m.inner_mut().with_state(|s| s.steps().clone());
-    modify(goal(m), |s| {
-        let n = s.steps().add(&steps);
+    add_steps(goal(m), &steps);
+    Ok(())
+}
+
+/// The steps of a search, added to those before.
+pub(super) fn add_steps(g: &mut GoalM<'_>, steps: &Nat) {
+    modify(g, |s| {
+        let n = s.steps().add(steps);
         s.with_steps(n)
     });
-    Ok(())
+}
+
+/// The search has split.
+pub(super) fn note_split(g: &mut GoalM<'_>) {
+    modify(g, |s| s.with_case_splits(true));
 }
 
 /// `mkCase kind`: a decision variable for the case split, with a snapshot of the cutsat state.
@@ -94,6 +107,6 @@ pub fn mk_case(m: &mut SearchM<'_>, kind: CaseKind) -> Res<FVarId> {
             },
         )
     });
-    modify(goal(m), |s| s.with_case_splits(true));
+    note_split(goal(m));
     Ok(fvar_id)
 }

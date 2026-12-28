@@ -6,11 +6,15 @@
 //! `#[lean_export]` attributes).
 use crate::grind::util::apps;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
+use lean_obj::{Int, Nat};
 use lean_types::List;
-use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprView, Poly, PolyView};
+use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprView, Poly};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
+use slean_base::linarith::Poly as Block;
+use slean_base::number::{Integer, Natural};
+use slean_init::tactics::init::grind::ordered::linarith::block;
 
 names! {
     POLY_NIL = "Lean.Grind.Linarith.Poly.nil";
@@ -28,16 +32,19 @@ fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
 }
 
+/// `toExpr p`
+pub(super) fn poly_expr(p: &Block) -> Expr {
+    let add = |rest, (k, x): &(Integer, Natural)| {
+        let (k, x) = (int_to_expr(&Int::from(k)), nat_to_expr(&Nat::from(x)));
+        apps(konst(POLY_ADD.get()), [k, x, rest])
+    };
+    p.terms().iter().rev().fold(konst(POLY_NIL.get()), add)
+}
+
 /// `ofPoly p`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.ofPoly", lends = [0])]
-pub fn poly_expr(p: &Poly) -> Expr {
-    match p.view() {
-        PolyView::Nil => konst(POLY_NIL.get()),
-        PolyView::Add { k, v, p } => apps(
-            konst(POLY_ADD.get()),
-            [int_to_expr(k), nat_to_expr(v), poly_expr(p)],
-        ),
-    }
+pub fn of_poly(p: &Poly) -> Expr {
+    poly_expr(&block(p))
 }
 
 /// `ofLinExpr e`.

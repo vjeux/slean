@@ -126,20 +126,8 @@ pub fn quote_if_arith_term(e: Expr) -> MessageData {
 
 /// `gcdExt a b`: `(g, α, β)` with `g = gcd a b ≥ 0` and `g = α * a + β * b`.
 pub fn gcd_ext(a: &Int, b: &Int) -> Prod<Int, Prod<Int, Int>> {
-    let (g, alpha, beta) = gcd_ext_aux(a, b);
-    Prod::new(g, Prod::new(alpha, beta))
-}
-
-fn gcd_ext_aux(a: &Int, b: &Int) -> (Int, Int, Int) {
-    let zero = Int::from_i64(0);
-    if *b == zero {
-        let g = Int::of_nat(&a.nat_abs());
-        let alpha = if *a == zero { zero.clone() } else { a.ediv(&g) };
-        return (g, alpha, zero);
-    }
-    let (g, alpha, beta) = gcd_ext_aux(b, &a.emod(b));
-    let beta2 = alpha.sub(&a.ediv(b).mul(&beta));
-    (g, beta, beta2)
+    let (g, alpha, beta) = slean_base::linear::gcd_ext(&a.into(), &b.into());
+    Prod::new((&g).into(), Prod::new((&alpha).into(), (&beta).into()))
 }
 
 type RatArray = PersistentArray<Rat>;

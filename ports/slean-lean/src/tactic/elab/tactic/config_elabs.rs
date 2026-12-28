@@ -115,10 +115,3 @@ pub fn elab_constructor_config(
         Ok(r.into_obj().unbox() == Some(1))
     }
 }
-
-pub mod exports {
-    pub use super::{
-        elab_constructor_config, elab_extract_lets_config, elab_library_search_config,
-        elab_lift_lets_config, elab_norm_cast_config, elab_omega_config, elab_rewrite_config,
-    };
-}

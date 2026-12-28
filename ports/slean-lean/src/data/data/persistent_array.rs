@@ -689,30 +689,54 @@ pub fn all(a: PArr, p: Obj) -> bool {
     !has(&a, p, 0)
 }
 
-fn map_node(f: &Closure, n: &Obj) -> Obj {
+fn map_node(f: &mut dyn FnMut(&Obj) -> Obj, n: &Obj) -> Obj {
     let (is_node, a) = node_of(n);
     if is_node {
         mk_node(LArray::from_vec(a.iter().map(|c| map_node(f, c)).collect()))
     } else {
-        mk_leaf(LArray::from_vec(
-            a.iter().map(|x| f.apply1(x.clone())).collect(),
-        ))
+        mk_leaf(LArray::from_vec(a.iter().map(f).collect()))
     }
 }
 /// `map f t`: the root, then the tail.
 #[lean_obj::lean_export("Lean.PersistentArray.map", erased = [0, 1], red_arg(x2, x3))]
 pub fn map(f: Obj, t: PArr) -> PArr {
     let f = Closure::from_obj(f);
-    let mut p = parts(t);
-    let root = map_node(&f, &p.root);
-    p.tail = LArray::from_vec(
-        p.tail
-            .iter()
-            .map(|x| f.clone().into_apply1(x.clone()))
-            .collect(),
-    );
-    p.root = root;
-    build(p)
+    map_with(t, |x: &Obj| f.apply1(x.clone()))
+}
+/// [`map`] of a function that isn't a program's.
+pub fn map_with<T: Value, U: Value>(
+    t: PersistentArray<T>,
+    mut f: impl FnMut(&T) -> U,
+) -> PersistentArray<U> {
+    let f: &mut dyn FnMut(&Obj) -> Obj = &mut |x| f(T::cast_ref(x)).into_obj();
+    let mut p = parts(lean_obj::retype(t));
+    p.root = map_node(f, &p.root);
+    p.tail = LArray::from_vec(p.tail.iter().map(f).collect());
+    lean_obj::retype(build(p))
+}
+
+/// Whether `t` has its elements where `push` puts them, one after the other. Then `size` says how many there are, `t[i]!` is the one that `for`
+/// comes to after `i` others, and both stay so when another one is pushed or one is popped.
+pub fn is_as_pushed<T: Value>(t: &PersistentArray<T>) -> bool {
+    /// `n` elements below `x`, a node whose children have room for `2^shift` each, or a leaf: all but the last are full.
+    fn is_full(x: &Obj, shift: usize, n: usize) -> bool {
+        let (is_node, xs) = node_of(x);
+        let Some(below) = shift.checked_sub(INIT_SHIFT) else {
+            return !is_node && shift == 0 && xs.len() == n;
+        };
+        let room = 1 << shift;
+        let is_full = |(i, x)| is_full(x, below, room.min(n - i * room));
+        is_node && xs.len() == n.div_ceil(room) && xs.iter().enumerate().all(is_full)
+    }
+    let t: &PArr = lean_obj::retype_ref(t);
+    let (tail, shift) = (t.tail().len(), t.shift());
+    t.tail_off().to_small().is_some_and(|below| {
+        tail < BRANCHING
+            && below.is_multiple_of(BRANCHING)
+            && *t.size() == Nat::small(below).add(&Nat::small(tail))
+            && (INIT_SHIFT..usize::BITS as usize).contains(&shift)
+            && is_full(t.root().as_obj(), shift, below)
+    })
 }
 
 // ----- Loops in a monad -----

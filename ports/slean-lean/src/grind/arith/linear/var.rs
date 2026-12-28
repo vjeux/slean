@@ -8,27 +8,30 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use super::known::{Diseq, Eqn, Ineq};
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
+use super::ring_poly::RingPoly;
+use super::store;
 use crate::grind::arith::comm_ring::arith_insts::no_instance;
 use crate::grind::handles::{Res, throw_error};
 use crate::m;
 use lean_obj::{Int, Nat, Value};
-use lean_types::init::grind::ordered::linarith::{Poly, PolyView};
+use lean_types::List;
+use lean_types::init::grind::ring::comm_solver::{Poly as LRingPoly, PolyView as RingPolyView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
     CommRing as CrCommRing, CommSemiring as CrCommSemiring, Ring as CrRing, Semiring as CrSemiring,
 };
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    DiseqCnstr, EqCnstr, IneqCnstr, Struct,
-};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::Struct;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::LinearM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
+use slean_base::linarith::{Poly, Term};
+use slean_base::number::Integer;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
@@ -55,29 +58,14 @@ pub fn mk_var(m: &mut LinearM<'_>, e: Expr, mark: bool) -> Res<Nat> {
         let vm = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map())
             .clone()
             .insert(ExprPtr::mk(e2), var2);
-        let lowers = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(s.lowers())
-            .clone()
-            .push(PersistentArrayExt::empty());
-        let uppers = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(s.uppers())
-            .clone()
-            .push(PersistentArrayExt::empty());
-        let diseqs = PersistentArray::<PersistentArray<DiseqCnstr>>::cast_ref(s.diseqs())
-            .clone()
-            .push(PersistentArrayExt::empty());
         let occurs = PersistentArray::<TreeSet<Nat>>::cast_ref(s.occurs())
             .clone()
             .push(TreeSetExt::empty());
-        let elim = PersistentArray::<LOption<EqCnstr>>::cast_ref(s.elim_eqs())
-            .clone()
-            .push(LOption::none());
         s.with_vars(vars.into_obj())
             .with_var_map(vm.into_obj())
-            .with_lowers(lowers.into_obj())
-            .with_uppers(uppers.into_obj())
-            .with_diseqs(diseqs.into_obj())
             .with_occurs(occurs.into_obj())
-            .with_elim_eqs(elim.into_obj())
     });
+    store::change(m, |c| c.add_variable())?;
     set_term_struct_id(m, e.clone())?;
     if mark {
         crate::grind::solver_ext::entry_mark_term(
@@ -100,38 +88,26 @@ fn var_of(s: &Struct, x: &Nat) -> Expr {
 }
 
 /// `Poly.denoteExpr.denoteTerm k x`.
-fn denote_term(s: &Struct, k: &Int, x: &Nat) -> Res<Expr> {
-    let v = var_of(s, x);
-    if *k == Int::from_i64(1) {
-        return Ok(v);
+fn denote_term(s: &Struct, (k, x): &Term) -> Expr {
+    let v = var_of(s, &Nat::from(x));
+    if *k == Integer::ONE {
+        return v;
     }
-    Ok(Expr::app(
-        Expr::app(
-            s.zsmul_fn().clone(),
-            crate::data::vocab::expr3::mk_int_lit(k),
-        ),
-        v,
-    ))
+    let k = crate::data::vocab::expr3::mk_int_lit(&Int::from(k));
+    Expr::app(Expr::app(s.zsmul_fn().clone(), k), v)
 }
 
-/// `Poly.denoteExpr p`.
-pub fn poly_denote_expr(m: &mut LinearM<'_>, p: &Poly) -> Res<Expr> {
-    let s = get_struct(m)?;
-    poly_denote(&s, p)
+/// `p.denoteExpr`.
+pub(super) fn denote_poly(m: &mut LinearM<'_>, p: &Poly) -> Res<Expr> {
+    Ok(denote(&get_struct(m)?, p))
 }
 
-fn poly_denote(s: &Struct, p: &Poly) -> Res<Expr> {
-    let PolyView::Add { k, v: x, p: rest } = p.view() else {
-        return Ok(s.zero().clone());
+fn denote(s: &Struct, p: &Poly) -> Expr {
+    let Some((first, rest)) = p.terms().split_first() else {
+        return s.zero().clone();
     };
-    let mut acc = denote_term(s, k, x)?;
-    let mut p = rest;
-    while let PolyView::Add { k, v: x, p: q } = p.view() {
-        let t = denote_term(s, k, x)?;
-        acc = Expr::app(Expr::app(s.add_fn().clone(), acc), t);
-        p = q;
-    }
-    Ok(acc)
+    let add = |sum, t| Expr::app(Expr::app(s.add_fn().clone(), sum), denote_term(s, t));
+    rest.iter().fold(denote_term(s, first), add)
 }
 
 /// `mkEq a b` (private): `a = b` at the structure's type.
@@ -143,55 +119,32 @@ fn mk_eq(s: &Struct, a: Expr, b: Expr) -> Expr {
     )
 }
 
-/// `DiseqCnstr.denoteExpr c`.
-pub fn diseq_cnstr_denote_expr(m: &mut LinearM<'_>, c: &DiseqCnstr) -> Res<Expr> {
+/// `c.denoteExpr`: `p ≠ 0`.
+pub(super) fn denote_diseq(m: &mut LinearM<'_>, c: &Diseq) -> Res<Expr> {
     let s = get_struct(m)?;
-    let p = poly_denote(&s, c.p())?;
-    Ok(crate::data::vocab::expr3::mk_not(mk_eq(
-        &s,
-        p,
-        s.of_nat_zero().clone(),
-    )))
+    let eq = mk_eq(&s, denote(&s, &c.p), s.of_nat_zero().clone());
+    Ok(crate::data::vocab::expr3::mk_not(eq))
 }
 
-/// `denoteIneq p strict` (private): `p < 0` or `p ≤ 0`.
-fn denote_ineq(m: &mut LinearM<'_>, p: &Poly, strict: bool) -> Res<Expr> {
+/// `c.denoteExpr`: `p < 0` or `p ≤ 0`.
+pub(super) fn denote_ineq(m: &mut LinearM<'_>, c: &Ineq) -> Res<Expr> {
     let s = get_struct(m)?;
-    let f = if strict {
-        match s.lt_fn_q().get() {
-            Some(f) => f.clone(),
-            None => {
-                return throw_error(
-                    m.inner_mut(),
-                    m!("`grind linarith` internal error, structure is not an ordered module"),
-                );
-            }
-        }
-    } else {
-        match s.le_fn_q().get() {
-            Some(f) => f.clone(),
-            None => {
-                return throw_error(
-                    m.inner_mut(),
-                    m!("`grind linarith` internal error, structure is not an ordered int module"),
-                );
-            }
-        }
+    let (f, what) = match c.strict {
+        true => (s.lt_fn_q(), "an ordered module"),
+        false => (s.le_fn_q(), "an ordered int module"),
     };
-    let pe = poly_denote(&s, p)?;
-    Ok(Expr::app(Expr::app(f, pe), s.of_nat_zero().clone()))
+    let Some(f) = f.get().cloned() else {
+        let what = format!("`grind linarith` internal error, structure is not {what}");
+        return throw_error(m.inner_mut(), m!(what));
+    };
+    let p = denote(&s, &c.p);
+    Ok(Expr::app(Expr::app(f, p), s.of_nat_zero().clone()))
 }
 
-/// `IneqCnstr.denoteExpr c`.
-pub fn ineq_cnstr_denote_expr(m: &mut LinearM<'_>, c: &IneqCnstr) -> Res<Expr> {
-    denote_ineq(m, c.p(), c.strict())
-}
-
-/// `EqCnstr.denoteExpr c`.
-pub fn eq_cnstr_denote_expr(m: &mut LinearM<'_>, c: &EqCnstr) -> Res<Expr> {
+/// `c.denoteExpr`: `p = 0`.
+pub(super) fn denote_eq(m: &mut LinearM<'_>, c: &Eqn) -> Res<Expr> {
     let s = get_struct(m)?;
-    let p = poly_denote(&s, c.p())?;
-    Ok(mk_eq(&s, p, s.of_nat_zero().clone()))
+    Ok(mk_eq(&s, denote(&s, &c.p), s.of_nat_zero().clone()))
 }
 
 /// `denoteNum k` (private): `k • 1`.
@@ -207,44 +160,35 @@ pub fn denote_num(m: &mut LinearM<'_>, k: &Int) -> Res<Expr> {
     ))
 }
 
-/// `CommRing.Poly.denoteAsIntModuleExpr p`: the ring polynomial as a module term (each monomial
-/// scaled by its coefficient with `zsmul`).
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr", boxed)]
-pub fn poly_denote_as_int_module_expr(
-    m: &mut LinearM<'_>,
-    p: lean_types::init::grind::ring::comm_solver::Poly,
-) -> Res<lean_types::lean::expr::Expr> {
-    use lean_types::init::grind::ring::comm_solver::PolyView as RPolyView;
-    use lean_types::lean::expr::Expr;
-    use lean_types::lean::meta::tactic::grind::arith::linear::types::StructApi;
-    match p.view() {
-        RPolyView::Num { k } => denote_num(m, k),
-        RPolyView::Add { k, v, p } => {
-            let (k, v, p) = (k.clone(), v.clone(), p.clone());
-            let add = get_struct(m)?.add_fn().clone();
-            let zsmul = get_struct(m)?.zsmul_fn().clone();
-            let mon =
-                crate::grind::arith::comm_ring::denote_expr::denote_mon(&mut LinearArith(m), &v)?;
-            let rest = poly_denote_as_int_module_expr(m, p)?;
-            let term = Expr::app(
-                Expr::app(zsmul, crate::data::vocab::expr3::mk_int_lit(&k)),
-                mon,
-            );
-            Ok(Expr::app(Expr::app(add, term), rest))
+/// `p.denoteAsIntModuleExpr`: the ring polynomial as a module term (each monomial scaled by its coefficient with `zsmul`).
+fn denote_as_int_module(m: &mut LinearM<'_>, mut p: &LRingPoly) -> Res<Expr> {
+    let mut terms = Vec::new();
+    let last = loop {
+        match p.view() {
+            RingPolyView::Num { k } => break denote_num(m, k)?,
+            RingPolyView::Add { k, v, p: rest } => {
+                let s = get_struct(m)?;
+                let x = crate::grind::arith::comm_ring::denote_expr::denote_mon(
+                    &mut LinearArith(m),
+                    v,
+                )?;
+                let k = crate::data::vocab::expr3::mk_int_lit(k);
+                let term = Expr::app(Expr::app(s.zsmul_fn().clone(), k), x);
+                terms.push(Expr::app(s.add_fn().clone(), term));
+                p = rest;
+            }
+            _ => unreachable!(),
         }
-        _ => unreachable!(),
-    }
+    };
+    Ok(terms
+        .into_iter()
+        .rev()
+        .fold(last, |rest, f| Expr::app(f, rest)))
 }
 
-/// `CommRing.Poly.toIntModuleExpr p generation`: the denoted term, lightly preprocessed and
-/// internalized under the module's virtual parent.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toIntModuleExpr", boxed)]
-pub fn poly_to_int_module_expr(
-    m: &mut LinearM<'_>,
-    p: lean_types::init::grind::ring::comm_solver::Poly,
-    generation: Nat,
-) -> Res<lean_types::lean::expr::Expr> {
-    let e = poly_denote_as_int_module_expr(m, p)?;
+/// `p.toIntModuleExpr generation`: the denoted term, lightly preprocessed and internalized under the module's virtual parent.
+pub(super) fn to_int_module_expr(m: &mut LinearM<'_>, p: &RingPoly, generation: Nat) -> Res<Expr> {
+    let e = denote_as_int_module(m, &p.0)?;
     let e = crate::grind::simp::preprocess_light(m.inner_mut(), e)?;
     crate::grind::internalize::internalize_impl(
         m.inner_mut(),
@@ -255,9 +199,21 @@ pub fn poly_to_int_module_expr(
     Ok(e)
 }
 
-/// `LinearM`'s instances (`LinearM.lean`): `MonadCanon` and `MonadRing` (the structure's ring,
-/// read with `getRing?` and modified in `RingM.run` of the structure's ring id); no
-/// `MonadCommRing` or `MonadSemiring`.
+/// `CommRing.Poly.denoteAsIntModuleExpr p`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr", boxed)]
+pub fn poly_denote_as_int_module_expr(m: &mut LinearM<'_>, p: LRingPoly) -> Res<Expr> {
+    denote_as_int_module(m, &p)
+}
+
+/// `CommRing.Poly.toIntModuleExpr p generation`.
+#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toIntModuleExpr", boxed)]
+pub fn poly_to_int_module_expr(m: &mut LinearM<'_>, p: LRingPoly, generation: Nat) -> Res<Expr> {
+    to_int_module_expr(m, &RingPoly(p), generation)
+}
+
+/// `LinearM`'s instances (`LinearM.lean`): `MonadCanon`, `MonadRing` (the structure's ring, read
+/// with `getRing?` and modified through `withRingM`) and `MonadGetVar` (the ring state's
+/// variables); no `MonadCommRing`, `MonadSemiring` or `MonadMkVar`.
 pub struct LinearArith<'b, 'a>(pub &'b mut LinearM<'a>);
 
 impl<'b, 'a> crate::grind::arith::comm_ring::arith_insts::RingOps<'a> for LinearArith<'b, 'a> {

@@ -15,9 +15,11 @@ pub mod grind_module_trace_startup;
 pub mod homo_startup;
 pub mod homomorphism_startup;
 pub mod init_globals;
+pub(crate) mod known;
 /// slean-meta's ports called directly (perf).
 pub mod meta_calls;
 pub mod solver_ext_startup;
+pub(crate) mod solver_store;
 
 pub mod ac;
 pub mod ac_types_startup;

@@ -1,9 +1,14 @@
 //! Port of Lean v4.36.0's `src/Init/Grind/Ordered/Linarith.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the `linarith` module of `grind`, linear combinations of variables in
-//! normal form (variables in decreasing order, no zero coefficient) and their arithmetic.
+//! normal form (variables in decreasing order, no zero coefficient) and their arithmetic. What a program
+//! calls by name walks the chain that it's given, as Lean's does; the solver has a polynomial's terms in
+//! one block ([`slean_base::linarith`], spec 027 FR81), and here is how one becomes the other.
 
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ordered::linarith::{Expr, ExprView, Poly, PolyApi as _, PolyView};
+use slean_base::heartbeats::{as_int, int as int_made};
+use slean_base::linarith::Poly as Block;
+use slean_base::number::{Integer, Natural};
 
 fn int(n: i64) -> Int {
     Int::from_i64(n)
@@ -46,27 +51,30 @@ pub fn coeff(p: &Poly, x: &Nat) -> Int {
 /// with an equal one, dropped when the sum is zero).
 #[lean_obj::lean_export("Lean.Grind.Linarith.Poly.insert")]
 pub fn insert(k: Int, v: Nat, p: Poly) -> Poly {
-    let ts = terms(&p);
-    let mut out: Vec<(Int, Nat)> = Vec::with_capacity(ts.len() + 1);
-    let mut it = ts.into_iter();
-    while let Some((k2, v2)) = it.next() {
-        if v2 < v {
-            out.push((k, v));
-            out.push((k2, v2));
-            out.extend(it);
-            return prepend(out, Poly::nil());
-        } else if v == v2 {
-            let s = k.add(&k2);
-            if s != int(0) {
-                out.push((s, v2));
-            }
-            out.extend(it);
-            return prepend(out, Poly::nil());
+    let (mut front, mut rest) = (Vec::new(), p);
+    while let PolyView::Add {
+        k: k2,
+        v: v2,
+        p: next,
+    } = rest.view()
+    {
+        if *v2 < v {
+            break;
         }
-        out.push((k2, v2));
+        let next = next.clone();
+        if v == *v2 {
+            let sum = k.add(k2);
+            let tail = if sum == int(0) {
+                next
+            } else {
+                Poly::add(sum, v, next)
+            };
+            return prepend(front, tail);
+        }
+        front.push((k2.clone(), v2.clone()));
+        rest = next;
     }
-    out.push((k, v));
-    prepend(out, Poly::nil())
+    prepend(front, Poly::add(k, v, rest))
 }
 
 /// `Poly.norm p`: the terms of `p` inserted one by one, from the last.
@@ -198,6 +206,59 @@ pub fn lead_coeff(p: &Poly) -> Int {
     match p.view() {
         PolyView::Add { k, .. } => k.clone(),
         PolyView::Nil => int(1),
+    }
+}
+
+/// The terms of `p` in one block.
+pub fn block(mut p: &Poly) -> Block {
+    let mut ts = Vec::new();
+    while let PolyView::Add { k, v, p: rest } = p.view() {
+        ts.push((Integer::from(k), Natural::from(v)));
+        p = rest;
+    }
+    Block::new(ts)
+}
+
+/// `p` as Lean has it.
+pub fn lean_poly(p: &Block) -> Poly {
+    p.terms().iter().rev().fold(Poly::nil(), |rest, (k, v)| {
+        Poly::add(Int::from(k), Nat::from(v), rest)
+    })
+}
+
+/// `Expr.toPoly' e` in one block.
+pub fn block_of(e: &Expr) -> Block {
+    let mut ts = Vec::new();
+    add_terms(&Integer::ONE, e, &mut ts);
+    Block::new(ts)
+}
+
+/// The terms of `coeff * e`, left to right, after `ts`.
+fn add_terms(coeff: &Integer, e: &Expr, ts: &mut Vec<(Integer, Natural)>) {
+    match e.view() {
+        ExprView::Zero => {}
+        ExprView::Var { i } => ts.push((coeff.clone(), Natural::from(i))),
+        ExprView::Add { a, b } => {
+            add_terms(coeff, a, ts);
+            add_terms(coeff, b, ts);
+        }
+        ExprView::Sub { a, b } => {
+            add_terms(coeff, a, ts);
+            add_terms(&int_made(-coeff), b, ts);
+        }
+        ExprView::NatMul { k, a } => {
+            if !k.is_zero() {
+                let k = Integer::from(as_int(&Natural::from(k)).clone());
+                add_terms(&int_made(coeff * &k), a, ts);
+            }
+        }
+        ExprView::IntMul { k, a } => {
+            let k = Integer::from(k);
+            if !k.is_zero() {
+                add_terms(&int_made(coeff * &k), a, ts);
+            }
+        }
+        ExprView::Neg { a } => add_terms(&int_made(-coeff), a, ts),
     }
 }
 

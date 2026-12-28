@@ -7,7 +7,8 @@
 //! entries from export!.
 
 use super::nat::{assert_nat_cast, assert_nonneg, mk_nat_var};
-use super::util::{CUTSAT_EXT, at, elim_eqs, get, idx, modify, var_map, vars};
+use super::store::change;
+use super::util::{CUTSAT_EXT, elim_eq, get, modify, var_map, vars};
 use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{Res, meta, report_issue, trace};
 use crate::grind::meta_calls::infer_type;
@@ -15,20 +16,19 @@ use crate::grind::meta_calls::is_def_eq;
 use crate::m;
 use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
-use lean_obj::{Int, LArray, Nat, Value};
-use lean_types::init::data::int::linear::Poly;
-use lean_types::init::prelude::Name;
+use lean_obj::{Int, Nat, Value};
+use lean_types::init::data::int::linear::Poly as LPoly;
 use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    DvdCnstr, EqCnstr, LeCnstr, State,
-};
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::linear::{Poly, Term};
+use slean_base::number::Integer;
+use slean_init::arith::init::data::int::linear::lean_poly;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 names! {
@@ -86,7 +86,7 @@ type NonlinearOccs = PersistentHashMap<Nat, List<Nat>>;
 /// variable, unless that variable was eliminated and the term propagated.
 fn register_nonlinear_occ(g: &mut GoalM<'_>, arg: Expr, x: &Nat) -> Res<()> {
     let y = mk_var(g, arg)?;
-    if at(elim_eqs(&get(g)?), idx(&y)).get().is_some()
+    if elim_eq(g, &(&y).into())?.is_some()
         && crate::grind::arith::cutsat::eq_cnstr::propagate_nonlinear_term(g, y.clone(), x.clone())?
     {
         return Ok(());
@@ -177,28 +177,13 @@ pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
     modify(g, |s| {
         let vs = PersistentArray::<Expr>::from_obj(s.vars().clone()).push(e2);
         let vm = PersistentHashMap::<ExprPtr, Nat>::from_obj(s.var_map().clone()).insert(key, var2);
-        let dvds =
-            PersistentArray::<LOption<DvdCnstr>>::from_obj(s.dvds().clone()).push(LOption::none());
-        let empty = || PersistentArray::<LeCnstr>::empty();
-        let lowers =
-            PersistentArray::<PersistentArray<LeCnstr>>::from_obj(s.lowers().clone()).push(empty());
-        let uppers =
-            PersistentArray::<PersistentArray<LeCnstr>>::from_obj(s.uppers().clone()).push(empty());
-        let diseqs = PersistentArray::<lean_obj::Obj>::from_obj(s.diseqs().clone())
-            .push(PersistentArray::<lean_obj::Obj>::empty().into_obj());
         let occurs = PersistentArray::<TreeSet<Nat>>::from_obj(s.occurs().clone())
             .push(slean_rt::containers::TreeSetExt::empty());
-        let elim = PersistentArray::<LOption<EqCnstr>>::from_obj(s.elim_eqs().clone())
-            .push(LOption::none());
         s.with_vars(vs.into_obj())
             .with_var_map(vm.into_obj())
-            .with_dvds(dvds.into_obj())
-            .with_lowers(lowers.into_obj())
-            .with_uppers(uppers.into_obj())
-            .with_diseqs(diseqs.into_obj())
             .with_occurs(occurs.into_obj())
-            .with_elim_eqs(elim.into_obj())
     });
+    change(g, |s| s.add_variable())?;
     crate::grind::solver_ext::entry_mark_term(
         g,
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
@@ -285,20 +270,23 @@ pub fn is_mul(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     Ok(mul(g, &e, false)?.is_some())
 }
 
-/// `addMonomial e p`: the monomial `e` (`k * x`, a numeral when `p` is zero, or a variable)
-/// added in front of `p`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.addMonomial", boxed)]
-pub fn add_monomial(g: &mut GoalM<'_>, e: Expr, p: Poly) -> Res<Poly> {
+/// What a monomial puts in front of a polynomial, or in place of one that's 0.
+enum Monomial {
+    Term(Int, Nat),
+    Number(Int),
+}
+
+/// `addMonomial e p`: what the monomial `e` (`k * x`, a numeral when `p` is zero, or a variable) adds to `p`.
+fn monomial(g: &mut GoalM<'_>, e: Expr, p_is_zero: bool) -> Res<Monomial> {
     if let Some((k, x)) = mul(g, &e, true)? {
-        let v = mk_var(g, x)?;
-        return Ok(Poly::add(k, v, p));
+        return Ok(Monomial::Term(k, mk_var(g, x)?));
     }
     if let Some(k) = crate::meta::lit_values::exports::get_int_value_q(meta(g), e.clone())?
         .get()
         .cloned()
     {
-        if super::util::poly_is_zero(&p) {
-            return Ok(Poly::num(k));
+        if p_is_zero {
+            return Ok(Monomial::Number(k));
         }
         let msg = m!(
             "monomial expected, found numeral",
@@ -307,29 +295,40 @@ pub fn add_monomial(g: &mut GoalM<'_>, e: Expr, p: Poly) -> Res<Poly> {
         );
         report_issue(g, msg)?;
     }
-    let v = mk_var(g, e)?;
-    Ok(Poly::add(Int::from_i64(1), v, p))
+    Ok(Monomial::Term(Int::from_i64(1), mk_var(g, e)?))
+}
+
+/// `addMonomial`'s entry.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.addMonomial", boxed)]
+pub fn entry_add_monomial(g: &mut GoalM<'_>, e: Expr, p: LPoly) -> Res<LPoly> {
+    Ok(match monomial(g, e, super::util::poly_is_zero(&p))? {
+        Monomial::Term(k, x) => LPoly::add(k, x, p),
+        Monomial::Number(k) => LPoly::num(k),
+    })
 }
 
 /// `toPoly e`: the linear polynomial of the sum `e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.toPoly", boxed)]
-pub fn to_poly(g: &mut GoalM<'_>, e: Expr) -> Res<Poly> {
-    let zero = || Poly::num(Int::from_i64(0));
-    let Some((a, b)) = add(g, &e, true)? else {
-        return add_monomial(g, e, zero());
-    };
-    let mut p = add_monomial(g, b, zero())?;
-    let mut e = a;
-    loop {
-        match add(g, &e, true)? {
-            Some((a, b)) => {
-                p = add_monomial(g, b, p)?;
-                e = a;
-            }
-            None => return add_monomial(g, e, p),
+pub fn to_poly(g: &mut GoalM<'_>, mut e: Expr) -> Res<Poly> {
+    // (the last term comes first)
+    let (mut turned, mut constant) = (Vec::<Term>::new(), Integer::ZERO);
+    let mut add_monomial = |g: &mut GoalM<'_>, e| {
+        match monomial(g, e, turned.is_empty() && constant.is_zero())? {
+            Monomial::Term(k, x) => turned.push(((&k).into(), (&x).into())),
+            Monomial::Number(k) => constant = (&k).into(),
         }
+        Ok(())
+    };
+    while let Some((a, b)) = add(g, &e, true)? {
+        add_monomial(g, b)?;
+        e = a;
     }
+    add_monomial(g, e)?;
+    turned.reverse();
+    Ok(Poly::new(turned, constant))
 }
 
-#[allow(dead_code)]
-fn unused(_: Name, _: LArray<Nat>, _: State) {}
+/// `toPoly`'s entry.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.toPoly", boxed)]
+pub fn entry_to_poly(g: &mut GoalM<'_>, e: Expr) -> Res<LPoly> {
+    Ok(lean_poly(&to_poly(g, e)?))
+}

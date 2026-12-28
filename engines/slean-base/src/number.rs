@@ -144,6 +144,12 @@ impl Natural {
         self.to_u64()?.try_into().ok()
     }
 
+    /// Whether Lean has it as an object: from `2^63` on, where a pointer has no room for it (`lean.h`'s `LEAN_MAX_SMALL_NAT`).
+    #[inline]
+    pub fn is_object(&self) -> bool {
+        self.to_u64().is_none_or(|n| n >> 63 != 0)
+    }
+
     /// The number modulo `2^64`.
     pub fn low_u64(&self) -> u64 {
         self.limbs().first().copied().unwrap_or(0)
@@ -465,6 +471,8 @@ macro_rules! operators {
     };
 }
 
+pub(crate) use operators;
+
 operators! { Natural:
     Add add plus,
     Sub sub minus,
@@ -659,6 +667,20 @@ impl Integer {
 
     pub fn is_below_zero(&self) -> bool {
         self.below_zero
+    }
+
+    /// Whether Lean has it as an object: where 32 bits with a sign have no room for it (`lean.h`'s `LEAN_MIN_SMALL_INT` and
+    /// `LEAN_MAX_SMALL_INT`).
+    #[inline]
+    pub fn is_object(&self) -> bool {
+        Self::is_object_of(self.below_zero, &self.magnitude)
+    }
+
+    /// [`Integer::is_object`] of `magnitude`, or of `-magnitude` where `below_zero` says so.
+    #[inline]
+    pub fn is_object_of(below_zero: bool, magnitude: &Natural) -> bool {
+        let most = i32::MAX as u64 + u64::from(below_zero);
+        magnitude.to_u64().is_none_or(|n| n > most)
     }
 
     /// `Int.natAbs`
