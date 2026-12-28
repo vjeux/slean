@@ -23,8 +23,8 @@ const ANY_CPU: &str = match cfg!(target_arch = "aarch64") {
 };
 
 /// The files that slean has no part in, whose traces don't say its build: two objects by a C compiler that the
-/// package names, and a module's code, whose trace is in a file that has slean's number.
-const NOT_BY_SLEAN: [&str; 3] = ["c/own.o", "c/more.o", "lib/lean/Post.ir"];
+/// package names, a text that the package writes, and a module's code, whose trace is in a file that has slean's number.
+const NOT_BY_SLEAN: [&str; 4] = ["c/own.o", "c/more.o", "c/all.txt", "lib/lean/Post.ir"];
 
 /// What the trace of the object of the module `A` names before the Lean that it's for, where slean's compiler makes it
 /// of code in packs (spec 017 FR64): the module, what its imports show, its C for the order of its initializers, and
@@ -42,6 +42,9 @@ const OF_AN_OBJECT: [&str; 7] = [
 /// The programs that the scenario builds.
 const PROGRAMS: [&str; 3] = ["bin/app", "bin/loud", "c/prog"];
 
+/// The text that it writes of the files of a folder.
+const OF_A_FOLDER: &str = "c/all.txt";
+
 /// What one side shows after a build. The workspace is `<ws>` in it.
 #[derive(Default)]
 struct Seen {
@@ -52,7 +55,7 @@ struct Seen {
     traces: BTreeMap<String, Vec<(String, String)>>,
     /// The bytes of each native file and C file that a trace names.
     contents: BTreeMap<String, Vec<u8>>,
-    /// What each program prints.
+    /// What each program prints, and [`OF_A_FOLDER`]'s text.
     printed: BTreeMap<String, String>,
 }
 
@@ -161,6 +164,10 @@ impl Side<'_> {
             let said = String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned();
             seen.printed.insert(program.to_string(), said);
         }
+        let at = build.join(OF_A_FOLDER);
+        let text = std::fs::read_to_string(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        let text = text.replace(&*ws, "<ws>");
+        seen.printed.insert(OF_A_FOLDER.to_string(), text);
         Ok(seen)
     }
 
@@ -176,6 +183,10 @@ impl Side<'_> {
         for step in &scenario.steps {
             for (path, text) in &step.writes {
                 write(&self.ws.join(path), text)?;
+            }
+            for path in &step.deletes {
+                let gone = std::fs::remove_file(self.ws.join(path));
+                gone.map_err(|e| format!("{path}: {e}"))?;
             }
             let seen = self.seen(line, &[]);
             all.push(seen.map_err(|e| format!("{}: {e}", step.title))?);
@@ -211,7 +222,7 @@ fn differences(ours: &Seen, stock: &Seen, before: Option<&Seen>, packs: bool) ->
     for (program, theirs) in &stock.printed {
         let own = &ours.printed[program];
         if own != theirs {
-            wrong.push(format!("{program} prints {own:?}, stock's {theirs:?}"));
+            wrong.push(format!("{program}: {own:?}, stock's {theirs:?}"));
         }
     }
     // Every trace names what stock's does, in its order, and slean's build at the end. (`<nil>` is what an

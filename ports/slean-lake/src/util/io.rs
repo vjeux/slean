@@ -239,6 +239,19 @@ fn remove_all_if_exists(path: &FilePath) -> Result<(), IoError> {
     }
 }
 
+/// What `walkDir` finds below `dir`, by its default `enter`, and what's no directory of it: all that's an input of an `input_dir`. Each is
+/// opened for its hash, so what slean serves there and the disk lacks (spec 017 FR45) is none.
+pub fn files_below(dir: &FilePath) -> Result<Vec<FilePath>, IoError> {
+    use slean_init::system::init::system::io::{is_dir, walk_dir};
+    let enter = lean_obj::closure::Closure::from_fn(2, |_| {
+        lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(1)))
+    });
+    slean_rt::io::on_disk(|| {
+        let all = walk_dir(dir.clone(), lean_obj::Value::into_obj(enter))?;
+        Ok(all.iter().filter(|p| !is_dir(p)).cloned().collect())
+    })
+}
+
 /// `Lake.copyFile src dst`.
 #[lean_obj::lean_export("Lake.copyFile", io, boxed)]
 pub fn copy_file(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {

@@ -1,4 +1,4 @@
-//! spec 017 FR45: what Lake copies and removes of a directory where slean serves files that the disk lacks. On slean-rt alone.
+//! spec 017 FR45: what Lake copies, removes and hashes of a directory where slean serves files that the disk lacks. On slean-rt alone.
 #![cfg(unix)]
 
 // The C entries that the crates below call, as the binary links them.
@@ -8,12 +8,13 @@ use slean_lean_capi as _;
 
 use lean_obj::LString;
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
-use slean_lake::util::io::{copy_dir_all, remove_dir_all_if_exists};
+use slean_lake::util::io::{copy_dir_all, files_below, remove_dir_all_if_exists};
 use slean_rt::io::{VirtualFile, set_virtual_file_hook, set_virtual_names_hook};
 use std::path::Path;
 
-/// spec 017 FR45: `copyDirAll` copies what's on the disk, the file that holds the modules among it, and `removeDirAllIfExists` deletes that: neither asks for a
-/// file that's only served. Red first: the copy ended at the first of them, "no such file or directory".
+/// spec 017 FR45: `copyDirAll` copies what's on the disk, the file that holds the modules among it, `inputDir` has that as an input, and
+/// `removeDirAllIfExists` deletes it: none asks for a file that's only served. Red first: the copy and a build with the folder as an input ended at the
+/// first of them, "no such file or directory".
 #[test]
 fn what_is_served_is_neither_copied_nor_removed_by_its_name() {
     // SAFETY: initializes slean-rt once for the test process, which has this test alone.
@@ -51,6 +52,16 @@ fn what_is_served_is_neither_copied_nor_removed_by_its_name() {
         (names("lib"), names("lib/lean")),
         (vec!["lean".into()], vec!["core.slean".into()])
     );
+    std::fs::create_dir_all(to.join("below")).unwrap();
+    std::fs::write(to.join("below/file"), "").unwrap();
+    let mut inputs: Vec<String> = files_below(&of(&to))
+        .unwrap()
+        .iter()
+        .map(|p| p.to_string().as_str().to_string())
+        .collect();
+    inputs.sort();
+    let want = ["below/file", "lib/lean/core.slean"].map(|p| to.join(p).display().to_string());
+    assert_eq!(inputs, want);
     remove_dir_all_if_exists(&of(&to)).unwrap();
     assert!(!to.exists() && from.join("lib/lean/core.slean").exists());
     std::fs::remove_dir_all(&top).unwrap();
