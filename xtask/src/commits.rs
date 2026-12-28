@@ -349,46 +349,60 @@ fn readers(message: &str) -> Result<Vec<&'static str>, String> {
 /// it for that one's word, so it has to be. (Dec 27: three of 482 commits of version branches said it so, and named nobody for this check.
 /// Who hasn't read it, by `not read`, isn't named; what somebody "has read" nobody finds here.)
 fn read_otherwise(message: &str) -> Vec<&'static str> {
-    let in_word = |c: char| c.is_alphanumeric() || ['-', '/', '\'', '_'].contains(&c);
     let mut found = vec![];
-    let paragraphs = message.replace('\r', "").to_lowercase();
-    for sentence in paragraphs.split("\n\n").flat_map(|p| p.split(". ")) {
-        for sentence in sentence.split(".\n") {
-            let words = sentence.split(|c| !in_word(c)).filter(|w| !w.is_empty());
-            let words: Vec<&str> = words.collect();
-            let named = |i: usize| {
-                let is_there = |r: &&&str| {
-                    let name = r.to_lowercase();
-                    let name: Vec<&str> = name.split(' ').collect();
-                    words.get(i..).is_some_and(|w| w.starts_with(&name))
-                };
-                READERS.iter().find(is_there).copied()
-            };
-            // where the names of `read ... by the X, Y and Z` begin
-            let begin = |i: usize| {
-                let begin = i + usize::from(words.get(i) == Some(&"the"));
-                named(begin).map(|_| begin)
-            };
-            let isnt = |i: usize| i > 0 && (words[i - 1] == "not" || words[i - 1].ends_with("n't"));
-            let from = (0..words.len())
-                .filter(|i| !isnt(*i))
-                .find_map(|i| match words[i] {
-                    "reader" | "readers" | "read-by" | "reviewed-by" => begin(i + 1),
-                    "read" | "reviewed" => {
-                        let mut by = (i + 1..words.len()).filter(|j| words[*j] == "by");
-                        by.find_map(|j| begin(j + 1))
-                    }
-                    _ => None,
-                });
-            found.extend(
-                from.into_iter()
-                    .flat_map(|i| (i..words.len()).filter_map(named)),
-            );
-        }
+    for sentence in sentences(message) {
+        let words = words_of(&sentence);
+        let named = |i: usize| reader_at(&words, i);
+        // where the names of `read ... by the X, Y and Z` begin
+        let begin = |i: usize| {
+            let begin = i + usize::from(words.get(i).is_some_and(|w| w == "the"));
+            named(begin).map(|_| begin)
+        };
+        let isnt = |i: usize| i > 0 && (words[i - 1] == "not" || words[i - 1].ends_with("n't"));
+        let from = (0..words.len())
+            .filter(|i| !isnt(*i))
+            .find_map(|i| match &words[i][..] {
+                "reader" | "readers" | "read-by" | "reviewed-by" => begin(i + 1),
+                "read" | "reviewed" => {
+                    let mut by = (i + 1..words.len()).filter(|j| words[*j] == "by");
+                    by.find_map(|j| begin(j + 1))
+                }
+                _ => None,
+            });
+        found.extend(
+            from.into_iter()
+                .flat_map(|i| (i..words.len()).filter_map(named)),
+        );
     }
     found.sort_unstable();
     found.dedup();
     found
+}
+
+/// The sentences of `message`, each on one line.
+fn sentences(message: &str) -> Vec<String> {
+    let message = message.replace('\r', "");
+    let of = message.split("\n\n").flat_map(|p| p.split(". "));
+    let of = of.flat_map(|s| s.split(".\n"));
+    of.map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect()
+}
+
+/// The words of `sentence`, in small letters.
+fn words_of(sentence: &str) -> Vec<String> {
+    let in_word = |c: char| c.is_alphanumeric() || ['-', '/', '\'', '_'].contains(&c);
+    let small = sentence.to_lowercase();
+    let words = small.split(|c| !in_word(c)).filter(|w| !w.is_empty());
+    words.map(String::from).collect()
+}
+
+/// Which of [`READERS`] stands at `words`' place `i`.
+fn reader_at(words: &[String], i: usize) -> Option<&'static str> {
+    let is_there = |r: &&&str| {
+        let name = words_of(r);
+        words.get(i..).is_some_and(|w| w.starts_with(&name))
+    };
+    READERS.iter().find(is_there).copied()
 }
 
 /// spec 004 FR79, FR80: what the commits `base..tip` say of a reader or an approver who hasn't said so themselves. `words` is what they told
@@ -478,6 +492,13 @@ pub(crate) fn words(
                 all.notes.push(format!(
                     "{short} names no reader; `{who}` told of it: {when}"
                 ));
+                // (what its message says of one of them in other words, that they haven't read it, too, is for whoever lands to see)
+                let of_one = |s: &String| {
+                    let words = words_of(s);
+                    (0..words.len()).any(|i| reader_at(&words, i).is_some())
+                };
+                let naming = sentences(&message).into_iter().filter(of_one);
+                (all.notes).extend(naming.map(|s| format!("{short} says: {s}")));
             }
         }
         let named = named.into_iter().map(|r| (r.to_string(), "read it"));

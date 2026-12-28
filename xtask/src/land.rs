@@ -375,7 +375,19 @@ mod tests {
             "{:?}",
             all.notes
         );
+        assert_eq!(all.notes.len(), 1);
         assert!(words(&of(&tip, "oracle"), None).told.is_empty(), "on main");
+        // (what the message says of a reader in other words is shown, on one line, and nothing else of it)
+        let says = "a change\n\nIt's as it was. Perf-db has seen\nit on Dec 27, and Runtime\nhasn't read it.\nNothing ran.";
+        let tip = write("new", says);
+        let all = words(&of(&tip, "oracle"), Some(&on_main));
+        assert_eq!(all.told, [&tip[..]]);
+        let one = format!(
+            "{} says: Perf-db has seen it on Dec 27, and Runtime hasn't read it",
+            &tip[..12]
+        );
+        assert_eq!(all.notes[1..], [one]);
+        let tip = write("new", "a change");
         // (the same change under another message: written again, it's still the one that was read)
         let again = write("new", "a change, said better");
         assert_eq!(
