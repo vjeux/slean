@@ -604,7 +604,7 @@ fn read_proof_cache() {
 /// that a client that sends many at once is not held up.)
 fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
     let (tx, rx) = slean_base::sync::mpsc::channel();
-    slean_base::thread::spawn(move || {
+    let reads = move || {
         let mut r = std::io::BufReader::new(std::io::stdin());
         loop {
             let q = get_lines(&mut r).map_err(|e| e.to_string());
@@ -613,7 +613,9 @@ fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
                 return;
             }
         }
-    });
+    };
+    slean_base::desks::outside("repl-in", "the requests", reads)
+        .map_err(|e| Uncaught(format!("slean repl: {e}")))?;
     for q in rx {
         let q = q.map_err(Uncaught)?;
         if q.is_empty() {

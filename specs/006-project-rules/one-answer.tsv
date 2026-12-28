@@ -12,10 +12,6 @@ thread	engines/slean-base/src/sync.rs	1
 thread	engines/slean-base/src/thread.rs	2
 thread	engines/slean-cadical/src/app.rs	1
 thread	engines/slean-driver/src/cadical_search.rs	2
-thread	engines/slean-driver/src/repl/mod.rs	1
-thread	engines/slean-driver/src/repl/serve.rs	3
-thread	engines/slean-driver/src/repl/supervise.rs	3
-thread	engines/slean-driver/src/verify_batch.rs	3
 thread	engines/slean-ir/src/jit/aot.rs	1
 thread	engines/slean-kernel/src/nbe/run.rs	4
 thread	engines/slean-olean/src/ndjson/read.rs	1
@@ -31,7 +27,6 @@ thread	engines/slean-rt-core/src/uv/system.rs	1
 thread	engines/slean-snapshot/src/lsp.rs	1
 thread	engines/slean-term/src/bulk.rs	3
 thread	ports/slean-kernel-lean/src/stack.rs	2
-thread	ports/slean-lake/src/build/lake_workers.rs	1
 thread	ports/slean-lake/src/build/signals.rs	1
 thread	ports/slean-lean/src/env/parallel_import.rs	1
 thread	ports/slean-lean/src/grind/egraph_store.rs	1

@@ -49,31 +49,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "TACTICS: the search and its watcher",
     ),
     (
-        "engines/slean-driver/src/repl/mod.rs",
-        1,
-        "PERF-CORPUS-LAKE: a reader of the input",
-    ),
-    (
-        "engines/slean-driver/src/repl/serve.rs",
-        3,
-        "PERF-CORPUS-LAKE: a server's connections",
-    ),
-    (
-        "engines/slean-driver/src/repl/supervise.rs",
-        3,
-        "PERF-CORPUS-LAKE: readers of a child's output, clocks",
-    ),
-    (
-        "engines/slean-driver/src/verify_batch.rs",
-        3,
-        "PERF-CORPUS-LAKE: files side by side, a clock",
-    ),
-    (
-        "engines/slean-fuzz/src/seeds.rs",
-        1,
-        "a tool, no session runs it: PERF-CORPUS-LAKE",
-    ),
-    (
         "engines/slean-ir/src/jit/aot.rs",
         1,
         "PERF-JIT: a module's functions",
@@ -147,11 +122,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "ports/slean-lake/src/build/signals.rs",
         1,
         "STAYS: waits for Ctrl-C",
-    ),
-    (
-        "ports/slean-lake/src/build/lake_workers.rs",
-        1,
-        "PERF-CORPUS-LAKE: reads a worker's answers",
     ),
     (
         "ports/slean-lean/src/env/parallel_import.rs",

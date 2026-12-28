@@ -38,6 +38,7 @@ pub(super) fn connect_repl(sock: &std::path::Path) -> std::io::Result<ReplStream
         ReplStream::connect(addr.trim())
     }
 }
+use slean_base::desks::outside;
 use slean_base::json::Tree;
 use slean_base::sync::{Arc, Mutex, mpsc};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -158,8 +159,8 @@ fn read_responses(
     generation: u64,
     tx: mpsc::Sender<Event>,
     end: Option<(Arc<Mutex<Option<super::serve::End>>>, mpsc::Sender<()>)>,
-) {
-    slean_base::thread::spawn(move || {
+) -> Result<(), String> {
+    let reads = move || {
         let mut r = BufReader::new(output);
         let mut response = String::new();
         loop {
@@ -189,7 +190,14 @@ fn read_responses(
                 }
             }
         }
-    });
+    };
+    let started = outside("repl-answers", "a worker's answers", reads);
+    started.map(drop).map_err(no_thread)
+}
+
+/// The system has no thread for something that waits.
+fn no_thread(e: std::io::Error) -> String {
+    format!("slean repl: {e}")
 }
 
 impl Worker {
@@ -210,7 +218,7 @@ impl Worker {
             let input = stream.try_clone().map_err(|e| e.to_string())?;
             let end = Arc::new(Mutex::new(None));
             let (done, ended) = mpsc::channel();
-            read_responses(output, generation, tx.clone(), Some((end.clone(), done)));
+            read_responses(output, generation, tx.clone(), Some((end.clone(), done)))?;
             return Ok(Worker {
                 backend: Backend::Server { stream, end, ended },
                 stdin: Some(Box::new(input)),
@@ -232,7 +240,11 @@ impl Worker {
             .stdout
             .take()
             .ok_or("slean repl: worker without stdout")?;
-        read_responses(stdout, generation, tx.clone(), None);
+        if let Err(e) = read_responses(stdout, generation, tx.clone(), None) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(e);
+        }
         Ok(Worker {
             backend: Backend::Process {
                 pid: child.id(),
@@ -305,13 +317,17 @@ impl Worker {
 
     /// Kills the worker if its private memory goes over `limit_kb` before `done` is set; the flag
     /// it raises then.
-    fn watch_memory(&self, limit_kb: u64, done: Arc<AtomicBool>) -> Arc<AtomicBool> {
+    fn watch_memory(
+        &self,
+        limit_kb: u64,
+        done: Arc<AtomicBool>,
+    ) -> Result<Arc<AtomicBool>, String> {
         let over = Arc::new(AtomicBool::new(false));
         let Backend::Process { child, pid } = &self.backend else {
-            return over;
+            return Ok(over);
         };
         let (o, child, pid) = (over.clone(), child.clone(), *pid);
-        slean_base::thread::spawn(move || {
+        let watch = move || {
             while !done.load(Ordering::SeqCst) {
                 if crate::verify_batch::own_kb(pid).is_some_and(|kb| kb > limit_kb) {
                     o.store(true, Ordering::SeqCst);
@@ -320,8 +336,9 @@ impl Worker {
                 }
                 std::thread::sleep(MEMORY_CHECK_EVERY);
             }
-        });
-        over
+        };
+        outside("repl-memory", "a clock: a worker's memory", watch).map_err(no_thread)?;
+        Ok(over)
     }
 }
 
@@ -455,7 +472,7 @@ impl<'a> Front<'a> {
         let server = server_socket();
         let worker = Worker::spawn(args, 0, &tx, server.as_deref())?;
         let input = tx.clone();
-        slean_base::thread::spawn(move || {
+        let reads = move || {
             let stdin = std::io::stdin();
             let mut r = stdin.lock();
             loop {
@@ -480,7 +497,8 @@ impl<'a> Front<'a> {
                     }
                 }
             }
-        });
+        };
+        outside("repl-in", "the requests", reads).map_err(no_thread)?;
         Ok(Front {
             args,
             tx,
@@ -518,10 +536,11 @@ impl<'a> Front<'a> {
     /// requests read meanwhile), killing the worker if it goes over `limit_mb`.
     fn alone(&mut self, q: &Query, limit_mb: Option<u64>) -> Result<Alone, String> {
         let done = Arc::new(AtomicBool::new(false));
-        let over = limit_mb.map(|mb| {
+        let watch = |mb: u64| {
             self.worker
                 .watch_memory(mb.saturating_mul(1024), done.clone())
-        });
+        };
+        let over = limit_mb.map(watch).transpose()?;
         let generation = self.worker.generation;
         let sent = self.worker.send(q);
         let result = loop {

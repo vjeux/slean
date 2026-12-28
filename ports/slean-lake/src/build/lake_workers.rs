@@ -1102,7 +1102,8 @@ mod muxed {
             draining: AtomicBool::new(false),
         });
         let r = w.clone();
-        let reads = slean_base::thread::Builder::new().spawn(move || read_answers(&r, stdout));
+        let reads = move || read_answers(&r, stdout);
+        let reads = slean_base::desks::outside("lake-worker", "a worker's answers", reads);
         if reads.is_err() {
             // (spec 031 FR144: with no thread for that, nobody would hear what it answers)
             let _ = lock(&w.child).kill();

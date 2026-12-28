@@ -11,6 +11,7 @@
 //! client's commands changed another client's answers (Dec 22, 2026).
 
 use super::Uncaught;
+use slean_base::desks::outside;
 use slean_base::json::P;
 use std::io::{BufRead as _, BufReader, Read, Write};
 #[cfg(windows)]
@@ -55,14 +56,18 @@ pub fn serve(path: &Path) -> Result<(), Uncaught> {
     for conn in listener.incoming() {
         match conn {
             Ok(stream) => {
-                slean_base::thread::spawn(move || {
+                let serves = move || {
                     let line = match session(&stream) {
                         Ok(end) => end.line(),
                         Err(e) => End::Exit(1, Some(e)).line(),
                     };
                     let _ = (&stream).write_all(line.as_bytes());
                     let _ = stream.shutdown(std::net::Shutdown::Both);
-                });
+                };
+                // (where the system has no thread for it, its connection ends, and the others go on)
+                if let Err(e) = outside("repl-client", "a client's connection", serves) {
+                    eprintln!("slean repl --serve: {e}");
+                }
             }
             Err(e) => eprintln!("slean repl --serve: {e}"),
         }
@@ -101,13 +106,22 @@ fn session(stream: &ReplStream) -> Result<End, String> {
         return Err("slean repl --serve: a worker without its pipes".into());
     };
     // The client's requests, until it ends its input; the worker's input then ends too.
-    slean_base::thread::spawn(move || {
+    let requests = move || {
         let unread = if dir.is_some() { "" } else { &first };
         if to.write_all(unread.as_bytes()).is_ok() {
             let _ = copy(&mut input, &mut to);
         }
-    });
-    let messages = slean_base::thread::spawn(move || uncaught(errors));
+    };
+    let pipes = outside("repl-requests", "a client's requests", requests)
+        .and_then(|_| outside("repl-errors", "a worker's errors", move || uncaught(errors)));
+    let messages = match pipes {
+        Ok(messages) => messages,
+        Err(e) => {
+            let _ = worker.kill();
+            let _ = worker.wait();
+            return Err(said("a thread for the session's worker", e));
+        }
+    };
     if copy(&mut from, &mut &*stream).is_err() {
         // The client is gone: nobody reads what its session still computes.
         let _ = worker.kill();
