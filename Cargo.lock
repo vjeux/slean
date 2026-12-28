@@ -1482,6 +1482,7 @@ dependencies = [
  "lean-types",
  "libc",
  "slean-base",
+ "slean-rt",
  "slean-rt-core",
  "slean-test-env",
 ]
