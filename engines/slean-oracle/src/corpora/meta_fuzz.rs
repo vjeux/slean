@@ -54,6 +54,14 @@ const KNOWN: &[(usize, u64, u64, u64)] = &[
         17_252_225_819_932_498_981,
         17_252_225_819_932_498_981,
     ),
+    // (a projection of `Eq.ndrec` over `Prod.mk`, one in the other, as `ONE_NAME_MORE`'s: two names fewer, or six where an instance has come later.
+    // Difference-Approved: coordinator, Dec 28 2026; it goes with the same repair)
+    (
+        5,
+        24464,
+        15_199_546_052_126_500_304,
+        15_199_546_052_126_500_304,
+    ),
 ];
 
 /// The questions for which slean takes exactly one name more than stock Lean 4.37, with the same answer, whatever that is: by the size of their terms and
