@@ -20,6 +20,7 @@ use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
+use slean_base::const_trie::{Trees, tree_of};
 use slean_base::hash::table::FxHashMap;
 use slean_base::names::{self, Name};
 use slean_base::part::Part;
@@ -1139,68 +1140,66 @@ pub fn module_files_of(pack: &Pack, module: u32) -> Result<Vec<(PartInfo, Vec<u8
     Ok(out)
 }
 
-/// The `ConstTrie` that `writeModule` stores beside a module's names (lean4 src/Lean/ConstTrie.lean,
-/// `ofArrays` and `ofNames`): a node for each name and each of its prefixes, a node's children
-/// sorted by their keys' hashes, the last of a repeated name's values kept. `names` come with the
-/// values (`Unit`'s for the extra names); `node` builds an object. Built from the deepest names up,
-/// so a long name takes no stack.
-fn const_trie(
-    t: &TermTables<'_>,
-    names: &[(NameId, Child<PId>)],
-    mut key: impl FnMut(NameId) -> Result<Child<PId>>,
-    mut node: impl FnMut(Node<'static, PId>) -> Child<PId>,
-) -> Result<Child<PId>> {
-    let parent = |n: NameId| -> Result<NameId> {
-        Ok(match t.read_name(n)? {
-            slean_term::NameView::Anonymous => NameId::ANONYMOUS,
-            slean_term::NameView::Str(p, _) | slean_term::NameView::Num(p, _) => p,
-        })
-    };
-    let mut values: FxHashMap<NameId, Child<PId>> = FxHashMap::default();
-    // Each prefix with its number of components, once.
-    let mut depth: FxHashMap<NameId, u32> = FxHashMap::default();
-    depth.insert(NameId::ANONYMOUS, 0);
-    let mut order = vec![NameId::ANONYMOUS];
-    let mut path = Vec::new();
-    for &(n, v) in names {
-        values.insert(n, v);
-        let mut cur = n;
-        while !depth.contains_key(&cur) {
-            path.push(cur);
-            cur = parent(cur)?;
-        }
-        let mut d = depth[&cur];
-        while let Some(p) = path.pop() {
-            d += 1;
-            depth.insert(p, d);
-            order.push(p);
-        }
+/// The names of a pack for the trees that `writeModule` stores beside a module's: each by its row, as a pack has a name once.
+struct ByRows<'a, 'b, K> {
+    t: &'b TermTables<'a>,
+    places: FxHashMap<u32, u32>,
+    /// A name's object.
+    key: K,
+    /// What's built of the module's files.
+    built: &'b mut Vec<Node<'static, PId>>,
+}
+
+impl<K: FnMut(NameId) -> Result<Child<PId>>> Trees for ByRows<'_, '_, K> {
+    type Name = NameId;
+    type Val = Child<PId>;
+    type Tree = Child<PId>;
+    type Error = Error;
+
+    fn above(&self, name: &NameId) -> Result<Option<NameId>> {
+        Ok(self.t.last_part(name.0)?.map(|(prefix, _)| NameId(prefix)))
     }
-    order.sort_by_key(|n| std::cmp::Reverse(depth[n]));
-    let mut children: FxHashMap<NameId, Vec<(u64, Child<PId>)>> = FxHashMap::default();
-    for n in order {
-        let mut cs = children.remove(&n).unwrap_or_default();
-        // (names of one hash are where Lean's sort leaves them, which isn't where they were)
-        slean_base::sort::qsort(&mut cs, |a, b| a.0 < b.0);
-        let cs: Vec<Child<PId>> = cs.into_iter().map(|(_, c)| c).collect();
-        let k = key(n)?;
-        let (tag, fields) = match values.get(&n) {
-            Some(&v) if cs.is_empty() => (0, vec![k, v]),
-            Some(&v) => (2, vec![k, v, node(Node::Array(cs))]),
-            None => (1, vec![k, node(Node::Array(cs))]),
+
+    fn hash(&self, name: &NameId, above: u64) -> Result<u64> {
+        let part = self.t.last_part(name.0)?;
+        Ok(part.map_or(names::ANONYMOUS_HASH, |(_, part)| names::hash(above, part)))
+    }
+
+    fn place(&mut self, name: &NameId) -> &mut u32 {
+        self.places.entry(name.0).or_default()
+    }
+
+    fn make(
+        &mut self,
+        name: &NameId,
+        val: Option<Child<PId>>,
+        below: &[Child<PId>],
+    ) -> Result<Child<PId>> {
+        let key = (self.key)(*name)?;
+        let array = |b: &mut Vec<_>| push(b, Node::Array(below.to_vec()));
+        let (tag, fields) = match val {
+            Some(v) if below.is_empty() => (0, vec![key, v]),
+            Some(v) => (2, vec![key, v, array(self.built)]),
+            None => (1, vec![key, array(self.built)]),
         };
-        let c = node(Node::Ctor {
+        let scalars = &[];
+        let node = Node::Ctor {
             tag,
             fields,
-            scalars: &[],
-        });
-        if n == NameId::ANONYMOUS {
-            return Ok(c);
-        }
-        let of = children.entry(parent(n)?).or_default();
-        of.push((t.name(n.0)?.hash(), c));
+            scalars,
+        };
+        Ok(push(self.built, node))
     }
-    unreachable!("the anonymous name comes last")
+
+    fn are_apart(&self, names: &[&NameId]) -> Result<()> {
+        Ok(self.t.are_apart(names.iter().map(|n| n.0))?)
+    }
+}
+
+/// Puts `n` to what's built.
+fn push(built: &mut Vec<Node<'static, PId>>, n: Node<'static, PId>) -> Child<PId> {
+    built.push(n);
+    Child::Obj(PId::Built(built.len() as u32 - 1))
 }
 
 /// The part file of level `level` of one module of `pack` (its module row), as [`module_files_of`] gives it, if it has that part.
@@ -1290,10 +1289,6 @@ fn files_of(
         // Each part's `ModuleData`: its constants and names through the encoder, the rest rows.
         let mut built: Vec<Node<'static, PId>> = Vec::new();
         let mut roots = Vec::with_capacity(chain.len());
-        let push = |built: &mut Vec<Node<'static, PId>>, n: Node<'static, PId>| {
-            built.push(n);
-            Child::Obj(PId::Built(built.len() as u32 - 1))
-        };
         for p in &chain {
             let (mut cs, mut ns) = (Vec::new(), Vec::new());
             let mut consts_named: Vec<(NameId, Child<PId>)> = Vec::new();
@@ -1337,12 +1332,14 @@ fn files_of(
                     consts_named,
                     extra_named.iter().map(|&n| (n, unit)).collect(),
                 ] {
-                    let t = const_trie(
-                        &tt,
-                        &named,
-                        |n| Ok(lift(enc.name(n)?)),
-                        |n| push(&mut built, n),
-                    )?;
+                    let mut names = ByRows {
+                        t: &tt,
+                        places: FxHashMap::default(),
+                        key: |n| Ok(lift(enc.name(n)?)),
+                        built: &mut built,
+                    };
+                    let named: Vec<(NameId, Child<PId>)> = named;
+                    let t = tree_of(&mut names, NameId::ANONYMOUS, named)?;
                     fields.push(push(
                         &mut built,
                         Node::Ctor {

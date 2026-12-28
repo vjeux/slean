@@ -23,6 +23,8 @@ pub mod chars;
 pub mod code_exts;
 pub mod compilers_names;
 pub mod concurrency;
+/// spec 017 FR50, FR54: the prefix tree of a module's names, as Lean 4.37 makes it.
+pub mod const_trie;
 pub mod crash;
 /// spec 010 FR116: the one way to share out work.
 pub mod desks;

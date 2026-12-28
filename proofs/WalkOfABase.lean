@@ -38,14 +38,14 @@ walks both ways and compares, and looks at every object of that memory for its k
 | `Made`: the reader runs in it | `ports/slean-lean/src/env/pack_read.rs` `PackMat::with` | `f47c5453` |
 | `Made`: each kind of value | `ports/slean-lean/src/env/pack_read.rs` `Builder::value` | `c1464bab` |
 | `Made`: what a value holds | `ports/slean-lean/src/env/pack_read.rs` `Builder::obj` | `420e7805` |
-| `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `bd3b4a38` |
+| `Made`: a module's parts | `ports/slean-lean/src/env/pack_read.rs` `PackMat::parts_of_range` | `53a49a76` |
 | `Made`: a constant | `ports/slean-lean/src/env/pack_read.rs` `Builder::constant` | `db4b6000` |
 | `Made`: the list of a module's parts | `ports/slean-lean/src/env/pack_read.rs` `extend_kept` | `fb05d932` |
-| `Made`: a module's trees of names | `ports/slean-lean/src/env/module_data.rs` `setup_tries` | `1acd531f` |
-| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `of_arrays` | `6c5debbd` |
-| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `of_names` | `792ea16f` |
-| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `Builder::to_trie` | `8fb0ac6f` |
-| `Made`: a module's trees of names | `ports/slean-lean/src/env/const_trie.rs` `trie_mk` | `3a636cd5` |
+| `Made`: a module's trees of names | `ports/slean-lean/src/env/pack_read.rs` `Builder::tree` | `b851764d` |
+| the same: each node after all below it | `engines/slean-base/src/const_trie.rs` `tree_of` | `dd20ac79` |
+| the same: a node holds the name, the constant and those below it | `ports/slean-lean/src/env/pack_read.rs` `ByRows::make` | `5c0a21f2` |
+| the same: its object | `engines/slean-rt/src/containers/const_trie.rs` `trie_of` | `702e96f0` |
+| the same: its object | `engines/slean-rt/src/containers/const_trie.rs` `trie_mk` | `83c8c8ff` |
 | `Made`: a text | `ports/slean-lean/src/env/pack_read.rs` `Builder::str` | `192e8dfd` |
 | `Made`: a large number | `ports/slean-lean/src/env/pack_read.rs` `Builder::big_nat` | `04790aea` |
 | `Made`: a name | `ports/slean-lean/src/env/pack_read.rs` `Builder::build_name` | `589340bc` |

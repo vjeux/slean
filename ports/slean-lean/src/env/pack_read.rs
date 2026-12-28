@@ -18,13 +18,15 @@ use lean_types::init::prelude::{
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
+use lean_types::lean::const_trie::ConstTrie;
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
 use lean_types::lean::declaration::ConstantInfo;
-use lean_types::lean::environment::ModuleData;
+use lean_types::lean::environment::{ModuleData, ModuleDataApi as _};
 use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::level::Level;
-use lean_types::{List, ListApi, Prod, ProdApi};
+use lean_types::{List, ListApi, Option as LOption, OptionApi as _, Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
+use slean_base::const_trie::{Trees, tree_of};
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_base::names::{self, NameLit};
 use slean_base::number::{Integer, Natural};
@@ -35,6 +37,7 @@ use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
+use slean_rt::containers::const_trie::{parent_of, trie_of};
 use slean_rt::turns::{Gate, Turn, Turns};
 use slean_term::objects::{self, MakesExprs, MakesLevels, MakesNames, Number};
 use slean_term::{ExprId, LevelId, LevelsId, MDataId, NameId, NameNumber, NatId, StrId, decl};
@@ -178,6 +181,8 @@ struct Memo {
     syntax: Table<Syntax>,
     /// Whether a name of the pack is one of [`DEFERRED_EXTS`], by id.
     deferred_names: HashMap<u32, bool>,
+    /// Where each name is in the tree that's being made, or was last ([`ByRows`]), by id.
+    places: HashMap<u32, u32>,
     /// Keeps the process-wide [`SharedMemo`] alive in [`SHARED_MEMOS`] while this memo is open;
     /// dropped automatically on [`release_open`].
     _shared_owner: Option<Arc<SharedMemo>>,
@@ -1360,25 +1365,35 @@ impl PackMat {
             for p in chosen.iter().copied() {
                 let mut const_names = Vec::with_capacity((p.consts.1 - p.consts.0) as usize);
                 let mut constants = Vec::with_capacity(const_names.capacity());
+                let mut named = Vec::with_capacity(const_names.capacity());
                 for i in p.consts.0..p.consts.1 {
                     let (name, ci) = b.constant(i)?;
+                    let row = b.tables.1.get(i)?.name;
+                    named.push(((row, name.as_obj().clone()), ci.as_obj().clone()));
                     const_names.push(name);
                     constants.push(ci);
                 }
-                let mut extra = Vec::new();
+                let (mut extra, mut named_extra) = (Vec::new(), Vec::new());
                 for n in lists.get(p.extra)? {
-                    extra.push(b.name(n)?);
+                    let name = b.name(n)?;
+                    named_extra.push(((n, name.as_obj().clone()), Obj::boxed(0)));
+                    extra.push(name);
                 }
                 let imports = b.value(p.imports)?;
                 let entries = b.entries(p.entries)?;
-                let md = crate::env::module_data::setup_tries(&lean_types::compat::module_data_mk(
+                // (`ModuleData.setupTries`: a pack has no trees)
+                let (tree, tree_of_extra) = (b.tree(named)?, b.tree(named_extra)?);
+                let md = lean_types::compat::module_data_mk(
                     p.is_module,
                     LArray::from_obj(imports),
                     LArray::from_vec(const_names),
                     LArray::from_vec(constants),
                     LArray::from_vec(extra),
                     LArray::from_obj(entries),
-                ));
+                );
+                let md = md
+                    .with_const_trie_q(LOption::some(ConstTrie::from_obj(tree)))
+                    .with_extra_const_trie_q(LOption::some(ConstTrie::from_obj(tree_of_extra)));
                 // Named after the pack: the file it was built from, whose identity a kept import
                 // checks (spec 011 FR32). A region of no bytes: nothing mapped, nothing to free
                 // (slean-olean-abi's `CompactedRegion.free` leaves one alone).
@@ -1605,6 +1620,53 @@ struct Builder<'a> {
         Vec<Ref>,
         Vec<Obj>,
     ),
+}
+
+/// A pack's names, for the trees of a module's: each by its row, as a pack has a name once, and with its object.
+struct ByRows<'a> {
+    tt: TermTables<'a>,
+    /// [`Memo::places`]
+    places: HashMap<u32, u32>,
+}
+
+impl Trees for ByRows<'_> {
+    type Name = (u32, Obj);
+    type Val = Obj;
+    type Tree = Obj;
+    type Error = Error;
+
+    #[inline]
+    fn above(&self, (row, name): &(u32, Obj)) -> Result<Option<(u32, Obj)>, Error> {
+        use slean_term::NameView as V;
+        Ok(match self.tt.name(*row)?.view() {
+            V::Anonymous => None,
+            V::Str(p, _) | V::Num(p, _) => Some((p.0, parent_of(name))),
+        })
+    }
+
+    #[inline]
+    fn hash(&self, (_, name): &(u32, Obj), _: u64) -> Result<u64, Error> {
+        Ok(c::name_hash(name))
+    }
+
+    #[inline]
+    fn place(&mut self, (row, _): &(u32, Obj)) -> &mut u32 {
+        self.places.entry(*row).or_default()
+    }
+
+    #[inline]
+    fn make(
+        &mut self,
+        (_, name): &(u32, Obj),
+        val: Option<Obj>,
+        below: &[Obj],
+    ) -> Result<Obj, Error> {
+        Ok(trie_of(name.clone(), val, below))
+    }
+
+    fn are_apart(&self, names: &[&(u32, Obj)]) -> Result<(), Error> {
+        self.tt.are_apart(names.iter().map(|(row, _)| *row))
+    }
 }
 
 /// A subterm to visit, or a node to build from its subterms' objects ([`Builder::expr`]).
@@ -2134,6 +2196,17 @@ impl Builder<'_> {
             .values
             .get(id as usize)
             .ok_or_else(|| bad(format!("value {id} not built")))
+    }
+
+    /// `ConstTrie.ofArrays` of names of the pack, each with its value.
+    fn tree(&mut self, named: Vec<((u32, Obj), Obj)>) -> Result<Obj, Error> {
+        let (tt, mut places) = (self.tt, std::mem::take(&mut self.m.places));
+        places.clear();
+        let mut names = ByRows { tt, places };
+        let anonymous = (NameId::ANONYMOUS.0, Obj::boxed(0));
+        let tree = tree_of(&mut names, anonymous, named)?;
+        self.m.places = names.places;
+        Ok(tree)
     }
 
     /// Constant row `id`: its name and its `ConstantInfo`.
