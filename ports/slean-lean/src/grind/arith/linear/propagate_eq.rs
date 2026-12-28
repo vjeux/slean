@@ -12,7 +12,6 @@ use super::linear_m::{
     update_occs as record_occs, var_to_subst,
 };
 use super::of_nat_module::norm_nat_module_diseq;
-use super::ring_poly::RingPoly;
 use super::store;
 use super::var::{denote_diseq, denote_eq, denote_ineq, denote_poly, to_int_module_expr};
 use crate::core::rt::message::of_text;
@@ -33,6 +32,7 @@ use slean_base::heartbeats::{as_int, nat_abs};
 use slean_base::linarith::Poly;
 use slean_base::number::{Integer, Natural};
 use slean_base::rational::Rational;
+use slean_base::ring::Modulo;
 use slean_meta_arena::grind::linear::beats;
 use slean_meta_arena::grind::linear::cnstr::{
     DiseqCnstr, DiseqWhy, EqCnstr, EqWhy, IneqCnstr, IneqWhy, RingDiseqCnstr, RingEqCnstr, RingWhy,
@@ -131,7 +131,7 @@ fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<
         return Ok(());
     };
     let generation = max_generation(m, &a, &b)?;
-    let p = RingPoly::difference(&ra, &rb);
+    let p = den::difference(&ra, &rb);
     let why = RingWhy::Given(Given::RingTwo { a, b, ra, rb });
     let c = den::eq(m, shared(RingEqCnstr { p, why }))?;
     let lhs = to_int_module_expr(m, &c.p, generation.clone())?;
@@ -147,7 +147,7 @@ fn process_new_comm_ring_eq_prime(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<
     let strict = false;
     let why = IneqWhy::RingEq(c.clone(), Given::Lhs(lhs));
     ineq_cnstr::assert(m, shared(IneqCnstr { p, strict, why }))?;
-    let p = c.p.times(&minus);
+    let p = c.p.mul_const(&minus, Modulo(None));
     let why = RingWhy::Symm(c);
     let c = shared(RingEqCnstr { p, why });
     let lhs = to_int_module_expr(m, &c.p, generation.clone())?;
@@ -514,7 +514,7 @@ fn process_new_comm_ring_diseq(m: &mut LinearM<'_>, a: Expr, b: Expr) -> Res<()>
     let Some(rb) = ring_reify(m, b.clone())? else {
         return Ok(());
     };
-    let p = RingPoly::difference(&ra, &rb);
+    let p = den::difference(&ra, &rb);
     let why = RingWhy::Given(Given::ring_two(&a, &b, &ra, &rb));
     let c = den::diseq(m, shared(RingDiseqCnstr { p, why }))?;
     let generation = max_generation(m, &a, &b)?;

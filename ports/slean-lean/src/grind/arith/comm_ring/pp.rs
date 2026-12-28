@@ -8,22 +8,22 @@
 //! export!.
 
 use super::arith_insts::{RingOps, no_instance};
+use super::store::Ring as Solver;
 use crate::grind::handles::Res;
+use crate::grind::solver_store;
 use crate::m;
-use lean_obj::{LArray, Value};
+use lean_obj::LArray;
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    CommRing, CommRingApi as _, CommSemiring, DiseqCnstr, EqCnstr, Ring, RingApi as _, Semiring,
-    State,
+    CommRing, CommRingApi as _, CommSemiring, Ring, RingApi as _, Semiring, State,
 };
 use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
-use slean_rt::containers::PersistentArrayExt;
+use slean_base::ring::Poly;
 
 names! {
     BASIS = "basis";
@@ -68,39 +68,22 @@ pub fn push(mut msgs: Vec<MessageData>, msg: Option<MessageData>) -> Vec<Message
     msgs
 }
 
-/// `ppBasis?`: the ring's basis.
-fn pp_basis_q(a: &mut PpArith<'_, '_>) -> Res<Option<MessageData>> {
-    let mut basis = Vec::new();
-    let cs: Vec<EqCnstr> = a.ring.basis().iter().cloned().collect();
-    for c in cs {
-        let e = super::denote_expr::eq_cnstr_denote_expr(a, &c)?;
-        basis.push(to_trace_elem(e, TRACE_ELEM.get()));
-    }
-    Ok(to_option(BASIS.get(), || m!("Basis"), basis))
-}
-
-/// `ppDiseqs?`: the ring's disequalities.
-fn pp_diseqs_q(a: &mut PpArith<'_, '_>) -> Res<Option<MessageData>> {
-    let mut diseqs = Vec::new();
-    let ds = PersistentArray::<DiseqCnstr>::cast_ref(a.ring.diseqs()).clone();
-    let ds: Vec<DiseqCnstr> = ds.foldl(Vec::new(), |mut acc, d| {
-        acc.push(d.clone());
-        acc
-    });
-    for d in ds {
-        let e = super::denote_expr::diseq_cnstr_denote_expr(a, &d)?;
-        diseqs.push(to_trace_elem(e, TRACE_ELEM.get()));
-    }
-    Ok(to_option(DISEQS.get(), || m!("Disequalities"), diseqs))
-}
-
-/// `ppRing?`: the ring's basis and disequalities under the ring's header.
-fn pp_ring_q(a: &mut PpArith<'_, '_>) -> Res<Option<MessageData>> {
-    let msgs = Vec::new();
-    let b = pp_basis_q(a)?;
-    let msgs = push(msgs, b);
-    let d = pp_diseqs_q(a)?;
-    let msgs = push(msgs, d);
+/// `ppRing?`: the polynomials `basis` of the ring's basis and `diseqs` of its disequalities (`ppBasis?`, `ppDiseqs?`) under the ring's
+/// header.
+fn pp_ring_q(a: &mut PpArith<'_, '_>, [basis, diseqs]: [Vec<Poly>; 2]) -> Res<Option<MessageData>> {
+    let mut lines = |all: Vec<Poly>, is_eq: bool| -> Res<Vec<MessageData>> {
+        let line = |p: &Poly| {
+            let e = match is_eq {
+                true => super::denote_expr::denote_eq(a, p)?,
+                false => super::denote_expr::denote_diseq(a, p)?,
+            };
+            Ok(to_trace_elem(e, TRACE_ELEM.get()))
+        };
+        all.iter().map(line).collect()
+    };
+    let basis = to_option(BASIS.get(), || m!("Basis"), lines(basis, true)?);
+    let diseqs = to_option(DISEQS.get(), || m!("Disequalities"), lines(diseqs, false)?);
+    let msgs = push(push(Vec::new(), basis), diseqs);
     let ty = a.get_ring()?.r#type().clone();
     let header = move || m!("Ring `", crate::core::rt::message::of_expr(&ty), "`");
     Ok(to_option(RING.get(), header, msgs))
@@ -132,11 +115,13 @@ pub fn pp_q(m: &mut MetaM<'_>, goal: &Goal) -> Res<lean_types::Option<MessageDat
     let mut msgs = Vec::new();
     let s = get_state_core(m, goal)?;
     let rings: Vec<CommRing> = s.rings().iter().cloned().collect();
-    for ring in rings {
+    for (i, ring) in rings.into_iter().enumerate() {
+        let of = solver_store::of_goal::<Solver, _>(goal, i.into(), |_, c| {
+            let basis = c.basis().iter().map(|c| c.p.clone()).collect();
+            [basis, c.diseqs().iter().map(|c| c.d.p.clone()).collect()]
+        });
         let mut a = PpArith { meta: m, ring };
-        if let Some(msg) = pp_ring_q(&mut a)? {
-            msgs.push(msg);
-        }
+        msgs.extend(pp_ring_q(&mut a, of.unwrap_or_default())?);
     }
     Ok(match msgs.len() {
         0 => lean_types::Option::none(),

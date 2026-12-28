@@ -32,6 +32,7 @@ slean-base	sync	Waiting	drop	apart	around a whole run, or a wait
 slean-base	thread	JoinHandle	drop	memory	the thread's stack, which nobody joins it for any more
 slean-base	thread	ScopedJoinHandle	drop	memory	the thread's stack, which nobody joins it for any more
 slean-base	thread	Work	drop	apart	around a whole run, or a wait
+slean-base	heartbeats	CELLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	heartbeats	MADE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	concurrency	AT_MOST	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	fsgate	EXEMPT	thread-local	noted	put back
@@ -143,7 +144,6 @@ slean-lean	env::module_data::import_modules_core_own	Ahead	drop	apart	around sle
 slean-lean	env::pack_read	Reading	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	SnapshotPacks	drop	apart	around slean's own work with files
 slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
-slean-lean	meta::arena	OffTheCount	drop	as-stock	code of a user's runs in `but_for` alone, which sets the count back before: what is left there is that code's own count, as in stock Lean
 slean-lean	meta::arena	PersistLocalsGuard	drop	noted	the thread-local it puts back is
 slean-lean	meta::realize	RealizeDepth	drop	noted	the thread-local it puts back is
 slean-lean	parser::safe::extension::with_cached_env	Pop	drop	noted	the thread-local it puts back is
@@ -195,6 +195,7 @@ slean-lean	server::server::completion::completion_collectors	RUN_M_ACTIONS	threa
 slean-lean	session	DEPTH	thread-local	noted	put back
 slean-lean	simp::types	PROFILE_ACTIONS_SIMP	thread-local	noted	put back
 slean-lean	tactic::elab::tactic::simp	EVAL_CONFIG_CLOSURES	thread-local	noted	put back
+slean-leanobj	abi	OffTheCount	drop	as-stock	code of a user's runs in `but_for` alone, which sets the count back before: what is left there is that code's own count, as in stock Lean
 slean-leanobj	abstract_	PooledTable	drop	memory	a scratch table, which goes back to its thread's pool or is freed
 slean-leanobj	expr_eq	ExprEq	drop	memory	a scratch table, which goes back to its thread's pool or is freed
 slean-leanobj	expr_eq_budgeted	BudgetedEq	drop	memory	a scratch table, which goes back to its thread's pool or is freed
@@ -212,6 +213,8 @@ slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	apart	set around slean's own
 slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-meta-arena	grind::ac::cnstr	DiseqCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::ac::cnstr	EqCnstr	drop	memory	it frees what it names, one after the other
+slean-meta-arena	grind::comm_ring::cnstr	Derivation	drop	memory	it frees what it names, one after the other
+slean-meta-arena	grind::comm_ring::cnstr	EqCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::cutsat::cnstr	DiseqCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::cutsat::cnstr	DvdCnstr	drop	memory	it frees what it names, one after the other
 slean-meta-arena	grind::cutsat::cnstr	EqCnstr	drop	memory	it frees what it names, one after the other

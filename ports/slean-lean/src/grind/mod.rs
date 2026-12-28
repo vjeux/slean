@@ -35,6 +35,7 @@ pub mod cases_match;
 pub mod cast_like;
 pub mod check_result;
 pub mod collect_params;
+pub(crate) mod completion;
 pub mod core;
 pub mod ctor;
 pub mod ctor_idx;

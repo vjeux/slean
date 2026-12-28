@@ -1089,7 +1089,6 @@ slean-lean	env::resolve_name::global	INST_VALUE_BOOL	static	immutable	global! re
 slean-lean	env::resolve_name::global	PRIVATE_IN_PUBLIC_WARN	static	immutable	global! reader of l_Lean_ResolveName_backward_privateInPublic_warn: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::scoped_env_extension::derived	G_L_INSTINHABITEDERROR	static	immutable	global! reader of l_instInhabitedError: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ac::denote_expr	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	grind::ac::store::store_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	grind::arith::cutsat::util	CUTSAT_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::bv_decide::types	BV_EXT	static	immutable	global! reader of l_Lean_Meta_Grind_BVDecide_bvExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
@@ -2580,6 +2579,7 @@ slean-rt-core	uv::timer	CLASS	once	immutable	an external class, registered once:
 slean-rt-core	uv::udp	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-term	store	HOLE	static	immutable	constant data, no interior mutability
 slean-base	fsgate	EXEMPT	thread-local	thread	a flag of this thread, set and cleared around its own work: the install's own work, which never waits (exempt)
+slean-base	heartbeats	CELLS	thread-local	thread	how many cells Lean would have made of this thread's polynomials (spec 001 FR5), a part of its count of heartbeats: a number, set with that count
 slean-base	heartbeats	MADE	thread-local	thread	how many of this thread's numbers are objects in Lean (spec 001 FR5), a part of its count of heartbeats: a number, set with that count
 slean-kernel-lean	nbe_bridge	ACTIVE_META_KVT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the Meta checker store's KVMap table while with_meta_checker runs)
 slean-kernel-lean	nbe_bridge	META_LOCALS	thread-local	thread	the constants this thread's Meta checker overlay loaded, cleared when a check starts on another overlay (meta_locals_follow_overlay) and taken by the next question on the same overlay, which checks each one's object (continue_session)

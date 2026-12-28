@@ -18,7 +18,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::data::int::linear::{Poly as LPoly, PolyView};
 use lean_types::init::data::rat::basic::Rat;
-use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly as RingPoly};
+use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly as LRingPoly};
 use lean_types::lean::data::l_bool::LBool;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -37,9 +37,11 @@ use slean_base::heartbeats::{as_int, int};
 use slean_base::linear::Poly;
 use slean_base::number::{Cut, Integer, Natural};
 use slean_base::rational::Rational;
+use slean_base::ring::Poly as RingPoly;
 use slean_base::sync::Arc;
 use slean_init::arith::init::data::int::linear::{self as by_name, block, lean_poly};
 use slean_init::arith::init::data::rat::basic::lean_rat;
+use slean_init::tactics::init::grind::ring::comm_solver::lean_poly as lean_ring_poly;
 use slean_meta_arena::grind::cutsat::beats;
 use slean_meta_arena::grind::cutsat::cnstr::{
     self, CooperPred, DiseqWhy, DvdWhy, EqWhy, LeWhy, Unsat, Why,
@@ -920,10 +922,7 @@ pub fn poly_norm_comm_ring(
         else {
             return Ok(None);
         };
-        let Some(p1) = crate::grind::arith::comm_ring::safe_poly::expr_to_poly_m_q(r, re.clone())?
-            .get()
-            .cloned()
-        else {
+        let Some(p1) = crate::grind::arith::comm_ring::safe_poly::to_poly_q(r, &re)? else {
             return Ok(None);
         };
         let e1 = crate::grind::arith::comm_ring::denote_expr::denote_poly(
@@ -956,8 +955,8 @@ pub fn poly_norm_comm_ring(
 pub fn poly_norm_comm_ring_q(
     g: &mut GoalM<'_>,
     p: LPoly,
-) -> Res<LOption<Prod<RingExpr, Prod<RingPoly, LPoly>>>> {
+) -> Res<LOption<Prod<RingExpr, Prod<LRingPoly, LPoly>>>> {
     let r = poly_norm_comm_ring(g, &block(&p))?;
-    let r = r.map(|((re, rp), p)| Prod::new(re, Prod::new(rp, lean_poly(&p))));
+    let r = r.map(|((re, rp), p)| Prod::new(re, Prod::new(lean_ring_poly(&rp), lean_poly(&p))));
     Ok(LOption::from_option(r))
 }

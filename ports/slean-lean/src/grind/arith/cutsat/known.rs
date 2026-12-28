@@ -6,7 +6,7 @@ use crate::grind::known::{self, Forms, kinds};
 use crate::meta::arena::OffTheCount;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
 use lean_types::init::data::int::linear::Expr as LinExpr;
-use lean_types::init::grind::ring::comm_solver::{Expr as RingExpr, Poly as RingPoly};
+use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
     CooperSplit as LSplit, CooperSplitApi, CooperSplitPred as LPred, CooperSplitProof,
@@ -19,8 +19,10 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_base::linear::Poly;
 use slean_base::number::{Integer, Natural};
+use slean_base::ring::Poly as RingPoly;
 use slean_base::sync::Arc;
 use slean_init::arith::init::data::int::linear::{block, lean_poly};
+use slean_init::tactics::init::grind::ring::comm_solver::{lean_poly as lean_ring_poly, terms_of};
 use slean_meta_arena::grind::cutsat::beats;
 use slean_meta_arena::grind::cutsat::cnstr::{
     self, CooperPred, CooperSplit, DiseqCnstr, DiseqRef, DiseqWhy, DvdCnstr, DvdRef, DvdWhy,
@@ -121,18 +123,16 @@ impl Given {
             Given::DefnCommRing {
                 e,
                 is,
-                ring: (re, rp),
+                ring: (re, _),
                 ..
             }
             | Given::DefnNatCommRing {
                 h: e,
                 is,
-                ring: (re, rp),
+                ring: (re, _),
                 ..
-            } => [e.as_obj(), is.obj(), re.obj(), rp.obj()]
-                .into_iter()
-                .for_each(f),
-            Given::Ring(re, rp) => [re.obj(), rp.obj()].into_iter().for_each(f),
+            } => [e.as_obj(), is.obj(), re.obj()].into_iter().for_each(f),
+            Given::Ring(re, _) => f(re.obj()),
             Given::Mul { a, known } => a.iter().chain(known).map(Value::as_obj).for_each(f),
             Given::Core(e) | Given::CoreNeg { e, .. } | Given::OfNatNonneg(e) | Given::Bound(e) => {
                 f(e.as_obj())
@@ -524,7 +524,7 @@ impl Known {
                 e: e.clone(),
                 is: e_prime.clone(),
                 p: [block(p), block(p_prime)],
-                ring: (re.clone(), rp.clone()),
+                ring: (re.clone(), terms_of(rp)),
             }),
             V::DefnNatCommRing {
                 h,
@@ -539,13 +539,13 @@ impl Known {
                 x: Natural::from(x),
                 is: e_prime.clone(),
                 p: [block(p), block(p_prime)],
-                ring: (re.clone(), rp.clone()),
+                ring: (re.clone(), terms_of(rp)),
             }),
             V::Norm { c } => EqWhy::Common(Why::Norm(self.eq_at(c))),
             V::DivCoeffs { c } => EqWhy::Common(Why::DivCoeffs(self.eq_at(c))),
             V::Reorder { c } => EqWhy::Common(Why::Reorder(self.eq_at(c))),
             V::CommRingNorm { c, e, p } => {
-                let ring = Given::Ring(e.clone(), p.clone());
+                let ring = Given::Ring(e.clone(), terms_of(p));
                 EqWhy::Common(Why::CommRingNorm(self.eq_at(c), ring))
             }
             V::Subst { x, c1, c2 } => EqWhy::Subst(x.into(), self.eq_at(c1), self.eq_at(c2)),
@@ -586,7 +586,7 @@ impl Known {
             V::DivCoeffs { c } => DvdWhy::Common(Why::DivCoeffs(self.dvd_at(c))),
             V::Reorder { c } => DvdWhy::Common(Why::Reorder(self.dvd_at(c))),
             V::CommRingNorm { c, e, p } => {
-                let ring = Given::Ring(e.clone(), p.clone());
+                let ring = Given::Ring(e.clone(), terms_of(p));
                 DvdWhy::Common(Why::CommRingNorm(self.dvd_at(c), ring))
             }
             V::SolveCombine { c1, c2 } => DvdWhy::SolveCombine(self.dvd_at(c1), self.dvd_at(c2)),
@@ -632,7 +632,7 @@ impl Known {
             V::DivCoeffs { c } => LeWhy::Common(Why::DivCoeffs(self.le_at(c))),
             V::Reorder { c } => LeWhy::Common(Why::Reorder(self.le_at(c))),
             V::CommRingNorm { c, e, p } => {
-                let ring = Given::Ring(e.clone(), p.clone());
+                let ring = Given::Ring(e.clone(), terms_of(p));
                 LeWhy::Common(Why::CommRingNorm(self.le_at(c), ring))
             }
             V::Combine { c1, c2 } => LeWhy::Combine(self.le_at(c1), self.le_at(c2)),
@@ -689,7 +689,7 @@ impl Known {
             V::DivCoeffs { c } => DiseqWhy::Common(Why::DivCoeffs(self.diseq_at(c))),
             V::Reorder { c } => DiseqWhy::Common(Why::Reorder(self.diseq_at(c))),
             V::CommRingNorm { c, e, p } => {
-                let ring = Given::Ring(e.clone(), p.clone());
+                let ring = Given::Ring(e.clone(), terms_of(p));
                 DiseqWhy::Common(Why::CommRingNorm(self.diseq_at(c), ring))
             }
             V::Neg { c } => DiseqWhy::Neg(self.diseq_at(c)),
@@ -750,8 +750,8 @@ impl Known {
                     p: [p, q],
                     ring: (re, rp),
                 } => {
-                    let (p, q) = (lean_poly(p), lean_poly(q));
-                    P::defn_comm_ring(e.clone(), is.clone(), p, re.clone(), rp.clone(), q)
+                    let (p, q, rp) = (lean_poly(p), lean_poly(q), lean_ring_poly(rp));
+                    P::defn_comm_ring(e.clone(), is.clone(), p, re.clone(), rp, q)
                 }
                 Given::DefnNatCommRing {
                     h,
@@ -760,9 +760,9 @@ impl Known {
                     p: [p, q],
                     ring: (re, rp),
                 } => {
-                    let (p, q) = (lean_poly(p), lean_poly(q));
+                    let (p, q, rp) = (lean_poly(p), lean_poly(q), lean_ring_poly(rp));
                     let (h, x, is) = (h.clone(), nat(x), is.clone());
-                    P::defn_nat_comm_ring(h, x, is, p, re.clone(), rp.clone(), q)
+                    P::defn_nat_comm_ring(h, x, is, p, re.clone(), rp, q)
                 }
                 _ => unreachable!("{GONE}"),
             },
@@ -770,7 +770,7 @@ impl Known {
             EqWhy::Common(Why::DivCoeffs(c)) => P::div_coeffs(self.eq_obj(c)),
             EqWhy::Common(Why::Reorder(c)) => P::reorder(self.eq_obj(c)),
             EqWhy::Common(Why::CommRingNorm(c, Given::Ring(e, p))) => {
-                P::comm_ring_norm(self.eq_obj(c), e.clone(), p.clone())
+                P::comm_ring_norm(self.eq_obj(c), e.clone(), lean_ring_poly(p))
             }
             EqWhy::Subst(x, c1, c2) => P::subst(nat(x), self.eq_obj(c1), self.eq_obj(c2)),
             EqWhy::OfLeGe(c1, c2) => P::of_le_ge(self.le_obj(c1), self.le_obj(c2)),
@@ -799,7 +799,7 @@ impl Known {
             DvdWhy::Common(Why::DivCoeffs(c)) => P::div_coeffs(self.dvd_obj(c)),
             DvdWhy::Common(Why::Reorder(c)) => P::reorder(self.dvd_obj(c)),
             DvdWhy::Common(Why::CommRingNorm(c, Given::Ring(e, p))) => {
-                P::comm_ring_norm(self.dvd_obj(c), e.clone(), p.clone())
+                P::comm_ring_norm(self.dvd_obj(c), e.clone(), lean_ring_poly(p))
             }
             DvdWhy::SolveCombine(c1, c2) => P::solve_combine(self.dvd_obj(c1), self.dvd_obj(c2)),
             DvdWhy::SolveElim(c1, c2) => P::solve_elim(self.dvd_obj(c1), self.dvd_obj(c2)),
@@ -833,7 +833,7 @@ impl Known {
             LeWhy::Common(Why::DivCoeffs(c)) => P::div_coeffs(self.le_obj(c)),
             LeWhy::Common(Why::Reorder(c)) => P::reorder(self.le_obj(c)),
             LeWhy::Common(Why::CommRingNorm(c, Given::Ring(e, p))) => {
-                P::comm_ring_norm(self.le_obj(c), e.clone(), p.clone())
+                P::comm_ring_norm(self.le_obj(c), e.clone(), lean_ring_poly(p))
             }
             LeWhy::Combine(c1, c2) => P::combine(self.le_obj(c1), self.le_obj(c2)),
             LeWhy::CombineDivCoeffs(c1, c2, k) => {
@@ -874,7 +874,7 @@ impl Known {
             DiseqWhy::Common(Why::DivCoeffs(c)) => P::div_coeffs(self.diseq_obj(c)),
             DiseqWhy::Common(Why::Reorder(c)) => P::reorder(self.diseq_obj(c)),
             DiseqWhy::Common(Why::CommRingNorm(c, Given::Ring(e, p))) => {
-                P::comm_ring_norm(self.diseq_obj(c), e.clone(), p.clone())
+                P::comm_ring_norm(self.diseq_obj(c), e.clone(), lean_ring_poly(p))
             }
             DiseqWhy::Neg(c) => P::neg(self.diseq_obj(c)),
             DiseqWhy::Subst(x, c1, c2) => P::subst(nat(x), self.eq_obj(c1), self.diseq_obj(c2)),

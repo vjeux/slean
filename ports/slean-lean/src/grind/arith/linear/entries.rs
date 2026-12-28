@@ -6,11 +6,11 @@
 use super::known::{Cnstr, Known};
 use super::linear_m::{self as lm, get_struct, modify_struct_with};
 use super::proof::{self, Decl, Proof, SoFar, Term, collect_decisions};
-use super::ring_poly::{RingPoly, RingTerm};
 use super::store::{self, By, Linear};
 use super::{den, ineq_cnstr};
 use crate::core::rt::fields::{modify_field, modify_field_as};
 use crate::grind::ac::proof::fresh_fvar;
+use crate::grind::arith::comm_ring::proof::Term as RingTerm;
 use crate::grind::egraph_store::{EGraphSlot, with_goal_egraph_ref};
 use crate::grind::handles::{Res, charge};
 use crate::grind::solver_store;
@@ -43,6 +43,7 @@ use slean_base::number::Natural;
 use slean_base::rational::Rational;
 use slean_init::arith::init::data::rat::basic::lean_rat;
 use slean_init::tactics::init::grind::ordered::linarith::{block, lean_poly};
+use slean_init::tactics::init::grind::ring::comm_solver::{lean_poly as lean_ring_poly, terms_of};
 use slean_meta_arena::grind::linear::beats;
 use slean_meta_arena::grind::named::Names as _;
 use slean_rt::containers::hash_map::raw;
@@ -324,8 +325,9 @@ impl SoFar for Leans {
                 self.declare((3, LProofState::expr_decls), by, e.clone(), g)
             }
             Decl::RingPoly(p) => {
-                let by = By(|p: &Obj| RingPoly(LRingPoly::cast_ref(p).clone()));
-                self.declare((4, LProofState::ring_poly_decls), by, p.0.clone(), g)
+                let by = By(|p: &Obj| terms_of(LRingPoly::cast_ref(p)));
+                let p = lean_ring_poly(p);
+                self.declare((4, LProofState::ring_poly_decls), by, p, g)
             }
             Decl::RingExpr(e) => {
                 let by = By(|e: &Obj| RingTerm(LRingExpr::cast_ref(e).clone()));
@@ -391,7 +393,7 @@ pub fn mk_expr_decl(m: &mut LinearProofM<'_>, e: &LinExpr) -> Res<Expr> {
 /// `mkRingPolyDecl p`
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkRingPolyDecl", lends = [0], boxed)]
 pub fn mk_ring_poly_decl(m: &mut LinearProofM<'_>, p: &LRingPoly) -> Res<Expr> {
-    let what = Decl::RingPoly(&RingPoly(p.clone()));
+    let what = Decl::RingPoly(&terms_of(p));
     with_proof(m, |p, m| Ok(p.so_far.declared(what, m.inner_mut())))
 }
 

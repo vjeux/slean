@@ -17,4 +17,5 @@ pub mod ring_id;
 pub mod ring_m;
 pub mod safe_poly;
 pub mod semiring_m;
+pub(crate) mod store;
 pub mod types;

@@ -2,7 +2,7 @@
 //! `src/Lean/Meta/Tactic/Grind/Arith/Linear/Search.lean` and `Poly.eval?` of `Linear/Util.lean`): the bounds that the constraints set on the
 //! next variable, the values that its disequalities leave out, and the choice of one.
 
-use super::cnstr::{DiseqRef, Givens, IneqRef};
+use super::cnstr::{DiseqRef, IneqRef};
 use slean_base::heartbeats::int;
 use slean_base::linarith::Term;
 use slean_base::number::{Integer, Natural};
@@ -23,7 +23,7 @@ pub fn eval<'v>(terms: &[Term], of: impl Fn(&Natural) -> Option<&'v Rational>) -
 }
 
 /// `getBestLower?`: of a variable's lower bounds the highest, a strict one before one that isn't; `Err`: a constraint that isn't one.
-pub fn best_lower<'a, 'v, G: Givens + 'a>(
+pub fn best_lower<'a, 'v, G: 'a>(
     lowers: impl Iterator<Item = &'a IneqRef<G>>,
     of: impl Fn(&Natural) -> Option<&'v Rational>,
 ) -> Result<Option<(Rational, IneqRef<G>)>, IneqRef<G>> {
@@ -31,14 +31,14 @@ pub fn best_lower<'a, 'v, G: Givens + 'a>(
 }
 
 /// `getBestUpper?`: of a variable's upper bounds the lowest, a strict one before one that isn't; `Err`: a constraint that isn't one.
-pub fn best_upper<'a, 'v, G: Givens + 'a>(
+pub fn best_upper<'a, 'v, G: 'a>(
     uppers: impl Iterator<Item = &'a IneqRef<G>>,
     of: impl Fn(&Natural) -> Option<&'v Rational>,
 ) -> Result<Option<(Rational, IneqRef<G>)>, IneqRef<G>> {
     best(uppers, of, false)
 }
 
-fn best<'a, 'v, G: Givens + 'a>(
+fn best<'a, 'v, G: 'a>(
     bounds: impl Iterator<Item = &'a IneqRef<G>>,
     of: impl Fn(&Natural) -> Option<&'v Rational>,
     lower: bool,
@@ -75,7 +75,7 @@ fn bound_of<'v>(
 }
 
 /// `getDiseqValues`: the values that a variable's disequalities leave out; `Err`: a disequality that has none.
-pub fn left_out<'a, 'v, G: Givens + 'a>(
+pub fn left_out<'a, 'v, G: 'a>(
     diseqs: impl Iterator<Item = &'a DiseqRef<G>>,
     of: impl Fn(&Natural) -> Option<&'v Rational>,
 ) -> Result<Vec<(Rational, DiseqRef<G>)>, DiseqRef<G>> {
@@ -87,12 +87,12 @@ pub fn left_out<'a, 'v, G: Givens + 'a>(
 }
 
 /// `findDiseq?`: the first disequality that leaves out `v`.
-pub fn leaves_out<'a, G: Givens>(v: &Rational, dvals: &'a LeftOut<G>) -> Option<&'a DiseqRef<G>> {
+pub fn leaves_out<'a, G>(v: &Rational, dvals: &'a LeftOut<G>) -> Option<&'a DiseqRef<G>> {
     dvals.iter().find(|(d, _)| d == v).map(|(_, c)| c)
 }
 
 /// `geAvoiding`: the first of `v`, `v + 1`, … that isn't left out.
-pub fn at_least<G: Givens>(mut v: Rational, dvals: &LeftOut<G>) -> Rational {
+pub fn at_least<G>(mut v: Rational, dvals: &LeftOut<G>) -> Rational {
     while leaves_out(&v, dvals).is_some() {
         v = v + Rational::ONE;
     }
@@ -100,7 +100,7 @@ pub fn at_least<G: Givens>(mut v: Rational, dvals: &LeftOut<G>) -> Rational {
 }
 
 /// `findInt?`: the first integer between the bounds that isn't left out.
-pub fn integer_between<G: Givens>(
+pub fn integer_between<G>(
     (lower, lower_strict): (&Rational, bool),
     (upper, upper_strict): (&Rational, bool),
     dvals: &LeftOut<G>,
@@ -124,11 +124,7 @@ pub fn integer_between<G: Givens>(
 }
 
 /// `findRat`: the middle between the bounds, or between it and the upper one, …, that isn't left out.
-pub fn rational_between<G: Givens>(
-    mut lower: Rational,
-    upper: &Rational,
-    dvals: &LeftOut<G>,
-) -> Rational {
+pub fn rational_between<G>(mut lower: Rational, upper: &Rational, dvals: &LeftOut<G>) -> Rational {
     let half = Rational::new(Integer::ONE, 2u32.into());
     loop {
         let middle = &(&lower + upper) * &half;
@@ -144,10 +140,6 @@ mod tests {
     use super::super::cnstr::{DiseqCnstr, DiseqWhy, IneqCnstr, IneqWhy};
     use super::*;
     use slean_base::linarith::Poly;
-
-    impl Givens for () {
-        type RingPoly = ();
-    }
 
     fn q(n: i64, d: u32) -> Rational {
         Rational::new(n.into(), d.into())
