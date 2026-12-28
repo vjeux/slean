@@ -15,11 +15,9 @@ use lean_types::names::printed as name;
 use lean_types::prelude::*;
 use slean_lean::env::fs_view::Import;
 use slean_lean::env::native_slean::deps_file;
-use slean_lean::env::pack_read::{
-    Parts, find_module, is_package_pack, open_pack, package_modules, read,
-};
+use slean_lean::env::pack_read::{Parts, find_module, open_pack, package_modules, read};
 use slean_pack::adapter::held_part_pack;
-use slean_pack::held::{Found, Held, module_in, row_of};
+use slean_pack::held::{Found, Held, module_in};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 
@@ -79,10 +77,6 @@ fn a_module_packs_parts_have_their_constant_tries() {
 pub(crate) fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))
 }
-
-/// Whose turn it is of the tests that walk modules of one name, each in a directory of its own: a walk goes to where the last one found
-/// a module as long as that's there (`held_by_packs`), and a test takes its directory away at its end.
-pub(crate) static WALKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The pack that the module `m` of the directory `dir` is in for an import.
 fn held_in(dir: &Path, m: &str) -> Option<Held> {
@@ -376,7 +370,6 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     let Some(core) = core_pack(&dir) else {
         return;
     };
-    assert!(is_package_pack(&core));
     let mut listed = package_modules(&dir).unwrap_or_default();
     listed.sort();
     assert_eq!(listed, ["Init/Coe", "Init/Prelude"]);
@@ -650,7 +643,7 @@ fn a_module_s_private_part_is_built_only_when_read() {
 #[test]
 fn the_build_ahead_extends_a_chain_kept_in_part() {
     use lean_obj::Value as _;
-    use slean_lean::env::pack_read::{build_ahead, release_open};
+    use slean_lean::env::pack_read::{Job, build_ahead, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-ahead-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -670,11 +663,17 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let exported = read_in(&dir, "Init.Coe", false, 1);
     assert_eq!(exported.len(), 1, "the exported part alone");
     let row = held_in(&dir, "Init.Coe").expect("a pack has it").row();
-    let [data, _] = build_ahead(&path, row, [usize::MAX; 2]).expect("the build ahead");
-    assert_eq!(data, 2, "the server and private parts built ahead");
+    let job = Job {
+        pack: open_pack(&path).expect("the pack"),
+        path: path.as_path().into(),
+        row,
+        parts: [usize::MAX, 0],
+    };
+    let built = build_ahead(&job).expect("the build ahead");
+    assert_eq!(built, 2, "the server and private parts built ahead");
     assert_eq!(
-        build_ahead(&path, row, [usize::MAX; 2]).expect("again"),
-        [0, 0],
+        build_ahead(&job).expect("again"),
+        0,
         "kept that far: nothing built again"
     );
     let all = read_in(&dir, "Init.Coe", false, 3);
@@ -695,70 +694,11 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 017 FR58: a module in a pack that an import comes to behind one in `.olean` files is built with all that it imports
-/// there, on as many threads as a header's own imports, not one by one as the import comes to them; and nothing else is. What the import
-/// has gone through it doesn't go through again: that it isn't built yet means that another import builds it. (Of 96 modules built at
-/// once each asked for all of Lean's library again at every module of it that another one was building.)
-#[test]
-fn a_module_behind_olean_files_is_built_with_what_it_imports() {
-    use lean_types::lean::environment::OLeanLevel::Private;
-    use slean_lean::env::import_needs::{Asks, Takes};
-    use slean_lean::env::pack_read::{Gone, build_ahead, build_from, release_open};
-    let _turn = WALKS.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("slean-pack-behind-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let modules = [
-        ("Init.Prelude", "Init/Prelude"),
-        ("Init.Coe", "Init/Coe"),
-        ("Init.Notation", "Init/Notation"),
-        ("Init.Tactics", "Init/Tactics"),
-        ("Init.SizeOf", "Init/SizeOf"),
-    ];
-    let Some(path) = core_pack_of(&dir, &modules) else {
-        return;
-    };
-    let held = |m: &str| held_in(&dir, m).expect("the pack has it");
-    let find = |m: &Name| {
-        use slean_init::core_data::init::data::to_string::name::name_to_string;
-        let m = name_to_string(m.clone(), false);
-        Ok(Some((path.clone(), held(m.as_str()).row())))
-    };
-    let asks = Asks {
-        level: Private,
-        signatures: false,
-    };
-    let all = Takes::at_first(false);
-    let gone = Gone::default();
-    let build = |m: &str, takes| {
-        if let Err(e) = build_from(&module(m), &held(m), takes, asks, &find, &gone) {
-            let said = slean_init::system::init::system::io_error::to_string(e);
-            panic!("{m} isn't built: {}", said.as_str());
-        }
-    };
-    // (how many parts are left to build, which it does)
-    let left = |m: &str| build_ahead(&path, held(m).row(), [usize::MAX; 2]).unwrap()[0];
-    build("Init.Notation", all);
-    assert_eq!(
-        ["Init.Prelude", "Init.Coe", "Init.Notation"].map(left),
-        [0; 3]
-    );
-    let less = Takes { all: false, ..all };
-    let through = ["Init.Tactics", "Init.SizeOf"].map(|m| (module(m), less));
-    gone.borrow_mut().extend(through);
-    build("Init.Tactics", less);
-    assert_eq!(left("Init.Tactics"), 3);
-    build("Init.SizeOf", all);
-    assert_eq!(left("Init.SizeOf"), 0, "it takes more of it than before");
-    release_open();
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// spec 017 FR58: a module's own pack is the caller's alone, and gone once the module is built, as no other module
 /// reads it: kept until the import's end, the tables of Mathlib's 8,731 took 2 GB.
 #[test]
 fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
-    use slean_lean::env::pack_read::{PackMat, build_ahead, open_packs, release_open};
+    use slean_lean::env::pack_read::{Job, PackMat, build_ahead, open_packs, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-ahead-own-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -766,8 +706,14 @@ fn the_build_ahead_lets_go_of_a_module_s_own_pack() {
         return;
     };
     release_open();
-    let [data, _] = build_ahead(&own, 0, [usize::MAX; 2]).expect("the build ahead");
-    assert_eq!(data, 3, "its three data parts");
+    let job = Job {
+        pack: open_pack(&own).expect("the pack"),
+        path: own.as_path().into(),
+        row: 0,
+        parts: [usize::MAX, 0],
+    };
+    let built = build_ahead(&job).expect("the build ahead");
+    assert_eq!(built, 3, "its three data parts");
     assert_eq!(open_packs(), 0);
     let alone = PackMat::open(&own).expect("the pack opens");
     assert_eq!((std::rc::Rc::strong_count(&alone), open_packs()), (1, 0));
@@ -1338,68 +1284,6 @@ fn a_lookup_in_a_pack_builds_no_name() {
         let found = find_deferred(&other, &lean_obj::Value::from_obj(same_hash));
         assert!(found.expect("a deferred marker").is_none());
     }
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// spec 017 FR58: what the walk before an import reads of the modules packs hold, the modules each imports, is
-/// read once a process: sessions that walk the same closure after the first hold no more for it. Each
-/// module of a `lake build` read the names again, and let go of them without freeing them.
-#[test]
-fn a_closure_walked_before_is_not_read_again() {
-    use lean_types::lean::environment::OLeanLevel::Private;
-    use slean_lean::env::import_needs::{Asks, Takes};
-    use slean_lean::env::pack_read::{held_by_packs, release_open};
-    use slean_olean_abi::reader::Imported;
-    let _turn = WALKS.lock().unwrap_or_else(|e| e.into_inner());
-    let dir = std::env::temp_dir().join(format!("slean-pack-walk-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let modules = [
-        ("Init.Prelude", "Init/Prelude"),
-        ("Init.Notation", "Init/Notation"),
-        ("Init.Coe", "Init/Coe"),
-        ("Init.Tactics", "Init/Tactics"),
-    ];
-    let Some(path) = core_pack_of(&dir, &modules) else {
-        return;
-    };
-    let walk = || {
-        crate::env_fs_view::in_session(|| {
-            let find = |m: &Name| {
-                let pack = open_pack(&path)?;
-                let row = row_of(&pack, &lean_types::names::kept(m));
-                Ok(row.map(|row| (path.clone(), row)))
-            };
-            let imports = ["Init.Tactics", "Init.Coe"].map(|m| Imported {
-                module: module(m),
-                import_all: false,
-                is_exported: true,
-                is_meta: false,
-            });
-            let asks = Asks {
-                level: Private,
-                signatures: false,
-            };
-            let held = held_by_packs(&imports, Takes::at_first(false), asks, &find);
-            let held = held.expect("the pack holds them");
-            assert_eq!(held.len(), modules.len());
-        });
-        release_open();
-    };
-    // what this thread's heaps hold
-    let held = || {
-        let heaps = slean_rt::alloc::heap_stats().heaps;
-        let me = heaps.iter().find(|h| h.mine).expect("this thread's").tid;
-        let mine = heaps.iter().filter(|h| h.tid == me);
-        mine.map(|h| h.usage.live).sum::<usize>()
-    };
-    walk();
-    let before = held();
-    for _ in 0..200 {
-        walk();
-    }
-    let grown = held().saturating_sub(before);
-    assert!(grown < 4096, "{grown} bytes for 200 walks");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

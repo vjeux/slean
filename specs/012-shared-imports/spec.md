@@ -28,7 +28,7 @@ It's built in steps (the last part of the requirements), and each step makes bui
 ### What an import does
 
 - **FR1 — An import costs what a file uses.** For each imported constant and for each imported entry an import MUST do nothing: not read it, not copy it, not count it. For each visible module it MAY do one step whose cost doesn't depend on what the module holds: a bit and a number.
-- **FR2 — What a file sees is a set and an order.** An import MUST give each visible module its place, exactly the one that Lean's `importModules` gives it, the parts that are loaded of it, and what Lean's import refuses, in the same words. It MUST do so in one walk over the modules' numbers, with no file read, no path looked up and no name compared for a module that the build knows already.
+- **FR2 — What a file sees is a set and an order.** An import MUST give each visible module its place, exactly the one that Lean's `importModules` gives it, the parts that are loaded of it, and what Lean's import refuses, in the same words. It MUST do so in one walk over the modules' numbers, with no file read, no path looked up and no name compared for a module that the build knows already. *(Dec 28, 2026: it is one walk over numbers, which builds nothing on its way and makes the map, the list of names and what the kernel keeps once at its end; what a pack says of a module is read once a process. Each module's file is still asked, once an import, whether it's the same: spec 044 FR22.)*
 - **FR3 — Nothing is freed that wasn't made.** What a build shares MUST NOT be counted, marked or freed by a file's session; what a session frees at its end is what it made itself.
 
 ### What a question gets
@@ -78,7 +78,7 @@ Until step 7 an import can't take less than the 60 ms that Mathlib's `initialize
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | TODO | unit, benchmark |
-| FR2 | TODO | unit, corpus |
+| FR2 | `xtask proof-check` (proofs/WalkOfAnImport.lean: the same modules, order, flags, parts and map, or the same error, as `importModulesCore`, for every graph); slean-lean `an_import_leaves_what_stock_leans_leaves` (unit env_import_walk.rs: 9,600 imports of modules that import each other by chance, stock Lean asked about each; files and packs, one thread and many); `an_error_leaves_no_module_that_its_import_was_in`, `what_cannot_be_built_ends_an_import_where_lean_reads_it`; `an_import_takes_what_stock_leans_takes`; `import_phases.lean` in `oracle slean-tests`; TODO: a module's file is asked for each import | unit, corpus |
 | FR3 | TODO | unit |
 | FR4 | TODO | corpus |
 | FR5 | TODO | unit, corpus |

@@ -350,9 +350,9 @@ fn asked<T: Clone>(
     Some(v)
 }
 
-/// The pack in the file at `path`, as the import that the calling thread works for sees it: opened once an import
-/// (`slean_pack::install::open`), and for the imports after it the same one while the file is the same version and
-/// somebody has the pack. A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
+/// The pack in the file at `path`, as the import that the calling thread works for sees it: asked for once an import, and for the
+/// imports after it the same one while the file is the same version and somebody has the pack: one look at the file says that where its identity
+/// tells of every change (`Pack::is_still_at`), else it's opened again (`slean_pack::install::open`). A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
 /// each unmapping interrupts every processor that runs another of the process's threads.
 pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     type Seen = (u64, Weak<Pack>, Option<Arc<Pack>>);
@@ -362,14 +362,19 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     let Some(e) = epoch() else {
         return slean_pack::install::open(path);
     };
-    if let Some((at, pack, _)) = PACKS.get(path)
-        && at >= e
-        && let Some(pack) = pack.upgrade()
+    let known = PACKS.get(path);
+    let known = known.and_then(|(at, pack, _)| Some((at, pack.upgrade()?)));
+    if let Some((at, pack)) = &known
+        && *at >= e
     {
-        return Ok(pack);
+        return Ok(pack.clone());
     }
     let at = IMPORT_CLOCK.load(Ordering::Acquire);
-    let pack = slean_pack::install::open(path)?;
+    let still = known.filter(|(_, pack)| pack.is_still_at(path));
+    let pack = match still {
+        Some((_, pack)) => pack,
+        None => slean_pack::install::open(path)?,
+    };
     let kept = (lean_obj::session::enabled() && !pack.is_read()).then(|| pack.clone());
     PACKS.put(path, (at, Arc::downgrade(&pack), kept));
     Ok(pack)

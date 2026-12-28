@@ -164,44 +164,10 @@ fn import_modules_kept_core(
         let run_init = flag(crate::lean_globals::lean::importing_flag::RUN_INITIALIZERS_REF.get());
         importing.set(Obj::boxed(1));
         let r = (|| {
-            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`, or from
-            // where a base's walk ended when the statements begin with its header's (spec 044
-            // FR26: the modules after the base's, and a stubbed base's stubbed module, read now)
-            let start = in_session
-                .then(|| crate::env::session_base::start_for(&imports, level))
-                .flatten();
-            let walk = |from: Option<&crate::env::session_base::Start>| {
-                crate::env::module_data::walk_imports(
-                    &imports,
-                    lean_types::lean::environment::OLeanLevel::from_repr(level),
-                    &arts,
-                    from.map(|start| start.state.get()),
-                )
-            };
-            let from_base = start.as_ref().and_then(|start| {
-                let walked = match walk(Some(start)) {
-                    Ok(walked) => start.holds(walked.read(), &arts).map(|()| walked),
-                    // (an error is none of this import's until its own walk ends with it: the base's import was given
-                    // files of its own, and fewer of a module that this one alone has as `import all`)
-                    Err(_) => Err("it ends with an error".to_owned()),
-                };
-                let (n, by) = (start.modules, crate::env::session_base::importer());
-                match &walked {
-                    Ok(_) => slean_base::logln!("env-loader", "read from base {n}'s walk{by}"),
-                    Err(why) => slean_base::logln!(
-                        "env-loader",
-                        "base {n}'s walk does not start this import ({why}){by}"
-                    ),
-                }
-                walked.ok()
-            });
-            let walked = match from_base {
-                Some(walked) => walked,
-                None => walk(None)?,
-            };
+            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
+            let level_ = lean_types::lean::environment::OLeanLevel::from_repr(level);
+            let walked = crate::env::module_data::walk_imports(&imports, level_, &arts)?;
             let s = walked.read();
-            // spec 044 FR26: where the walk ended, for the base this import may make
-            crate::env::session_base::note_start(s, walked.by_kernel(), level, &arts);
             let t_read = t0.elapsed();
             let modules = {
                 use lean_types::lean::environment::ImportStateApi as _;
@@ -279,10 +245,6 @@ fn import_modules_kept_core(
                     walked.let_be();
                     release_packs();
                     return Ok(env);
-                }
-                // spec 044 FR26: a pinned base made for this import goes now, though it declined
-                if let Some(p) = &session_prefix {
-                    crate::env::session_base::release_pin(p);
                 }
                 "the kept import declined"
             } else if in_session {
