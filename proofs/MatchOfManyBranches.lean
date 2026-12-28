@@ -59,7 +59,7 @@ is made for it. slean stops where the application isn't wide any more, or after 
 | `Tm.unfold` | `ports/slean-meta-arena/src/matcher.rs` `unfold_nested_dite` | `66ade61f` |
 | `Tm.Plain`, `Lvl.Plain` | `ports/slean-meta-arena/src/infer.rs` `has_plain_levels` | `92a00195` |
 | `type_once` | `ports/slean-meta-arena/src/infer.rs` `type_at_levels` | `9475378d` |
-| `Prog` has no other step: that the inference reduced nothing | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf` | `cd0d010e` |
+| `Prog` has no other step: that the inference reduced nothing | `ports/slean-meta-arena/src/checker.rs` `Checker::whnf` | `b7d95da0` |
 | `no_two`, and that they're names | `ports/slean-meta-arena/src/infer.rs` `at_new_levels` | `23832056` |
 -/
 

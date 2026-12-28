@@ -1713,9 +1713,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 // (A hypothesis is read once it's asked for: `grind` calls with thousands of them.)
                 let st = &mut chk.st;
                 chk.ctx.dec.on_demand(|dec| dec.collect(st, &[id]));
-                chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                    &chk.ctx.env,
-                ));
                 let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
                 let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);

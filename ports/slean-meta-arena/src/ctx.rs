@@ -84,6 +84,8 @@ pub struct UnkeyedReads {
     /// one. Meta's `whnf` cache is not used under a predicate; its `inferType` and `funInfo` caches
     /// are.
     pub unfolds: u64,
+    /// The local instances, for a search: a unification hint needs an instance, say. Below a binder there can be more of them.
+    pub instances: u64,
 }
 
 impl UnkeyedReads {
@@ -91,14 +93,17 @@ impl UnkeyedReads {
     pub const OPTION: u32 = 1 << 31;
     /// Whether something unfolds was asked.
     pub const UNFOLD: u32 = 1 << 30;
-    /// Either.
+    /// Either: all that an answer of Meta's caches may have read which it holds for all the same.
     pub const ANY: u32 = Self::OPTION | Self::UNFOLD;
+    /// An instance was searched for.
+    pub const INSTANCES: u32 = 1 << 29;
 
-    /// What was read from `before` to `self`, of [`Self::ANY`].
+    /// What was read from `before` to `self`, of [`Self::ANY`] and [`Self::INSTANCES`].
     #[inline(always)]
     pub fn since(self, before: UnkeyedReads) -> u32 {
         (((self.options != before.options) as u32) << 31)
             | (((self.unfolds != before.unfolds) as u32) << 30)
+            | (((self.instances != before.instances) as u32) << 29)
     }
 }
 
