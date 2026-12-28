@@ -2611,17 +2611,20 @@ mod tests {
         let source = dir.join("quotient.rs");
         let text = "#![crate_type = \"lib\"]\n#[unsafe(no_mangle)]\npub fn quotient(m: i64, p: f64) -> f64 {\n    m as f64 / p\n}\n";
         std::fs::write(&source, text).expect("the source");
-        // (the lines of the function that name a register for floats)
+        // (the lines of the function that name a register for floats. Into a file here, not to rustc's output: for that it writes one into the directory
+        // that it runs in, by a name made of the source file's alone, and two at once take it away from each other)
+        let asm = dir.join("quotient.s");
         let made = |flags: &[&str]| -> Vec<String> {
             let mut cmd = std::process::Command::new("rustc");
-            cmd.args(["--edition=2024", "-O", "--emit=asm", "-o", "-"]);
+            cmd.args(["--edition=2024", "-O", "--emit=asm", "-o"])
+                .arg(&asm);
             let ran = cmd.args(flags).arg(&source).output().expect("rustc");
             assert!(
                 ran.status.success(),
                 "{}",
                 String::from_utf8_lossy(&ran.stderr)
             );
-            let text = String::from_utf8_lossy(&ran.stdout).into_owned();
+            let text = std::fs::read_to_string(&asm).expect("the function");
             let lines = text.lines().filter(|l| l.contains("xmm"));
             lines.map(|l| l.trim().to_string()).collect()
         };

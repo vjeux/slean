@@ -798,7 +798,10 @@ fn why_failed(output: &str, line: &str) -> Option<String> {
         is_its.then(|| at.trim_end_matches(':').to_string())
     })?;
     let is_of_it = |l: &&str| !l.is_empty() && !l.starts_with("note: ") && !l.starts_with("stack ");
-    let words: Vec<&str> = lines.take_while(is_of_it).take(3).collect();
+    // (what rustc's allocator says of this machine's environment, line after line, before rustc says anything: with it the three were full)
+    let of_the_allocator = |l: &&str| l.starts_with("<jemalloc>: ");
+    let words = lines.filter(|l| !of_the_allocator(l)).take_while(is_of_it);
+    let words: Vec<&str> = words.take(3).collect();
     let words = slean_oracle::slean::truncate(&words.join(" "), 300);
     Some(format!("{at}: {words}"))
 }
@@ -1279,7 +1282,7 @@ mod tests {
         assert!(e.contains("test a ... FAILED"), "{e}");
         // (where it ended, and why, of the test that failed and not of one that ends on purpose)
         let said = "thread 'b' (7) panicked at x.rs:1:1:\non purpose\nnote: run with\n\
-                    thread 'a::c' (8) panicked at y.rs:2:3:\nassertion failed\n  left: 1\nnote: run with\n\
+                    thread 'a::c' (8) panicked at y.rs:2:3:\n<jemalloc>: Invalid conf pair\nassertion failed\n  left: 1\nnote: run with\n\
                     test b ... ok\ntest a::c ... FAILED\n";
         let e = verdict(said, false, false).unwrap_err();
         assert!(
