@@ -45,8 +45,8 @@ rules allow with `Relaxed`: four such reads were gone through by hand (`Run::has
 | `I.look`, `I.cut` | `engines/slean-base/src/desks.rs` `looks_at_the_desks` | `5281d97a` |
 | `I.found` | `engines/slean-base/src/desks.rs` `Items::next` | `99ef5885` |
 | `I.arrives` | `engines/slean-base/src/desks.rs` `arrives` | `7b95eceb` |
-| `I.list`, `I.place`, `I.getsUp` | `engines/slean-base/src/desks.rs` `Sleeper::lies_down` | `cd943677` |
-| `I.sleep` | `engines/slean-base/src/desks.rs` `Sleeper::sleeps` | `c9171694` |
+| `I.list`, `I.place`, `I.getsUp` | `engines/slean-base/src/desks.rs` `Sleeper::lies_down` | `259c4e01` |
+| `I.sleep` | `engines/slean-base/src/desks.rs` `Sleeper::sleeps` | `8c6d5c44` |
 | `Mem.with_ DL`: what the desk's own thread changes there | `engines/slean-base/src/desks.rs` `Desk::has_its_own` | `7d3694b9` |
 | `PLACES`: a place counts 100 here, and whoever comes 1 | `engines/slean-base/src/desks.rs` `A_PLACE` | `657401a2` |
 | the same | `engines/slean-base/src/desks.rs` `ONE_COMES` | `77c20c60` |

@@ -49,11 +49,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "TACTICS: the search and its watcher",
     ),
     (
-        "engines/slean-driver/src/lake_worker.rs",
-        1,
-        "PERF-DAEMON: a module's session",
-    ),
-    (
         "engines/slean-driver/src/repl/mod.rs",
         1,
         "PERF-CORPUS-LAKE: a reader of the input",

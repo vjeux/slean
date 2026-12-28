@@ -501,7 +501,8 @@ fn run_worker(
     use std::io::Read;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     WORKERS.fetch_add(1, Ordering::Relaxed);
-    let mut child = std::process::Command::new(exe)
+    let mut worker = std::process::Command::new(exe);
+    worker
         .args([crate::COMMAND, "verify-batch", "--worker", "-"])
         .args(
             timeout
@@ -521,8 +522,8 @@ fn run_worker(
         )
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
+        .stderr(std::process::Stdio::piped());
+    let mut child = slean_base::thread::with_room(|| worker.spawn())
         .map_err(|e| format!("verify-batch worker: {e}"))?;
     let nonce = fresh_nonce();
     let mut input = json!({"nonce": nonce}).to_string();

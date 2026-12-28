@@ -148,6 +148,8 @@ pub trait Runs: Send + Sync {
     /// Something of it was handed in that nobody may wait for: the run keeps what it holds until as many are over ([`Runs::is_done`]).
     fn is_begun(&self);
     fn is_done(&self);
+    /// The system gives no thread for something of it that nobody waits for by itself: whoever waits for all of the run does it ([`does_what_nobody_comes_for`]).
+    fn is_refused(&self);
 }
 
 /// Whose work something is: all that a thread hands in is of the run that it's in ([`in_run`]). Each piece carries it, and no thread begins one that is of
@@ -1182,6 +1184,8 @@ thread_local! {
     static WORKS: Cell<bool> = const { Cell::new(true) };
     /// What [`PLACES`] has of this thread, unless that was given away ([`Place`]).
     static COUNTED: Cell<isize> = const { Cell::new(0) };
+    /// Whether it said that it works beside others ([`occupies`]).
+    static OCCUPIES: Cell<bool> = const { Cell::new(false) };
 }
 
 /// The caller's desk, if it has one by now.
@@ -1302,6 +1306,15 @@ impl Queue {
     fn first_of(&self, run: usize, is_it: impl Fn(&Piece) -> bool) -> Option<At> {
         let its = self.0.get(&run)?;
         its.iter().find(|(_, p)| is_it(p)).map(|(at, _)| *at)
+    }
+
+    /// The first of the run's that nobody has begun and whoever is in it may do. (What somebody lends to others he's at himself, and only a thread of the desks begins what's apart.)
+    fn first_of_his(&self, run: &Arc<Run>) -> Option<Arc<Piece>> {
+        let (of, is_own) = (number_of(run), |p: &Piece| {
+            matches!(p.job.does, Does::Own(_))
+        });
+        let at = self.first_of(of, |p| !p.is_empty() && !p.job.kind.is_apart && is_own(p))?;
+        self.0.get(&of)?.get(&at).cloned()
     }
 
     /// The first of all that may begin and for which `is_it` says so, and its run.
@@ -1761,9 +1774,28 @@ fn counts(by: isize) {
 /// The threads of the desks that sleep, and have no place.
 static SLEEPERS: Mutex<Vec<Arc<Sleeper>>> = Mutex::new(Vec::new());
 
+/// Of a thread of the desks, for whoever ends it. (None before it's there, and once that is so.)
+type Handle = Arc<Mutex<Option<crate::thread::Started>>>;
+
+/// What a thread was to do that the system refuses, and with how much stack ([`goes_over`]).
+struct Over {
+    stack: usize,
+    f: Box<dyn FnOnce() + Send>,
+}
+
 struct Sleeper {
     thread: Thread,
+    handle: Handle,
+    /// How large its stack is.
+    size: usize,
     is_woken: AtomicBool,
+    /// It's on the list and won't look any more before somebody wakes it. (Before that, what lies there may be its to find.)
+    is_asleep: AtomicBool,
+    /// It's off the list, and none of the desks' any more: a process needs its room ([`one_ends`]), or it does what `over` says.
+    is_to_end: AtomicBool,
+    over: Mutex<Option<Over>>,
+    /// Where the system says that it's there, once it ends.
+    is_at: Mutex<Option<std::path::PathBuf>>,
     /// It was told that what a run left is freed that it did something of ([`Told::lets_go`]), and hasn't given that back yet.
     is_told: AtomicBool,
 }
@@ -1857,7 +1889,8 @@ fn wakes() {
 
 /// The system gives no thread now: whoever waits for something that nobody has begun does it, on the stack that he has. And where no thread of the desks is at work, one that
 /// waits for something that he may not do himself ([`Kind::apart`]) is told that it won't be done. (Each of those threads comes by here before it rests, or takes that itself.)
-/// What nobody waits for stays in the queue, for whoever comes next: who comes to wait for it later asks the system again ([`rests`], [`Later::wakes_me`]).
+/// Of what nobody waits for its run is told ([`Runs::is_refused`]), and it stays in the queue, for whoever comes next: who comes to wait for it later asks the system again ([`rests`],
+/// [`Later::wakes_me`]).
 #[cold]
 fn is_refused() {
     let nobody_comes = AT_WORK.load(Ordering::SeqCst) == 0;
@@ -1870,8 +1903,14 @@ fn is_refused() {
         if job.kind.is_apart && !nobody_comes {
             continue;
         }
-        let waiting = std::mem::take(&mut lock(&job.ends).waiting);
+        let (waiting, run) = {
+            let mut ends = lock(&job.ends);
+            (std::mem::take(&mut ends.waiting), ends.run.clone())
+        };
         if waiting.is_empty() {
+            // (what somebody lends he's at himself)
+            let run = run.filter(|_| matches!(job.does, Does::Own(_)));
+            run.iter().for_each(|run| run.is_refused());
             continue;
         }
         if !job.kind.is_apart {
@@ -1890,6 +1929,47 @@ fn looks_for_one() {
     fence(Ordering::SeqCst);
     if has_a_place() && is_anything() {
         wakes();
+    }
+}
+
+/// Whether somebody comes for what lies in the queue: a thread of the desks is at work, which looks there before it sleeps, or the system gives one for it now. Else it stays there.
+/// (Where all places are taken, a yes says that one is looked for when a place comes back. The system may refuse it then, which is told: [`is_refused`].)
+fn does_anybody_come() -> bool {
+    // (whoever is at work lays that down, and then looks at the queue once more)
+    fence(Ordering::SeqCst);
+    if AT_WORK.load(Ordering::SeqCst) > 0 || !has_a_place() {
+        return true;
+    }
+    // This is before all that waits there, and nobody but a thread of the desks may do it: so it's done as soon as one is there, or it's refused.
+    let before_all = Kind {
+        rank: Level::FIRST,
+        ..Kind::default()
+    };
+    let first = later(before_all.apart(), || ());
+    // (one that came before it was laid down may be at something long)
+    if AT_WORK.load(Ordering::SeqCst) > 0 {
+        first.gives_up();
+        return true;
+    }
+    first.try_get().is_some()
+}
+
+/// For whoever waits for all that his run has handed in, and not for each piece by itself ([`later`]): does what lies in the queue of it, or waits for it. Returns once nothing does.
+pub fn does_what_lies_there() {
+    while let Some(piece) = in_queue(|all| all.first_of_his(&here())) {
+        waits_for(&piece);
+    }
+}
+
+/// The same for who has something else to do as well: only what nobody comes for, as the system gives no thread. (Asked again as long as he waits, or when his run is told:
+/// [`Runs::is_refused`].)
+pub fn does_what_nobody_comes_for() {
+    while let Some(piece) = in_queue(|all| all.first_of_his(&here()))
+        && !does_anybody_come()
+    {
+        // (on the stack that he has, whatever it asks for)
+        piece.job.is_refused.store(true, Ordering::Release);
+        waits_for(&piece);
     }
 }
 
@@ -1931,28 +2011,114 @@ fn would_get_more(size: usize) -> bool {
 fn starts_one() -> bool {
     let mut size = has_room_for();
     loop {
+        let handle = Arc::new(Mutex::new(None));
+        let its = handle.clone();
+        // (it's there for whoever asks: [`one_ends`])
+        let mut there = lock(&handle);
         let started = crate::thread::Builder::new()
             .name("slean-desk".into())
             .stack_size(size)
+            .of_the_desks()
             .spawn(move || {
                 let _signals = crate::stack::started_with(size);
                 crate::stack::is_as_leans();
-                sits(size, &Bottom(()));
+                sits(size, its, &Bottom(()));
+                crate::stack::is_whole();
             });
         // (it says the same for a stack that it has no room for and for a thread that it doesn't start)
-        if started.is_ok() || size <= least() || crate::stack::has_room_for(size) {
-            return started.is_ok();
+        match started {
+            Ok(thread) => {
+                *there = Some(thread.itself());
+                return true;
+            }
+            Err(_) if size <= least() || crate::stack::has_room_for(size) => return false,
+            Err(_) => size = (size / 2).max(least()),
         }
-        size = (size / 2).max(least());
     }
 }
 
+/// Whether `s`, who is on the list of those that sleep, may be taken off it for something else than work of the desks'.
+///
+/// (Whoever is about to sleep and looks once more before that may not: whoever put something down meanwhile may have left it to that look.)
+fn is_asleep(s: &Sleeper) -> bool {
+    s.is_asleep.load(Ordering::Acquire)
+}
+
+/// `f`, which a thread was to do with a stack of `stack` bytes that the system refuses, is done by one of the desks' that sleeps and has as much: none of theirs from now on, but
+/// what a new thread would be, and it ends after `f`. None if there's no such one. The caller waits for nobody, so he may hold any lock but the desks' own.
+pub(crate) fn goes_over(
+    stack: usize,
+    f: impl FnOnce() + Send + 'static,
+) -> Option<crate::thread::Started> {
+    let one = {
+        let mut all = lock(&SLEEPERS);
+        let at = all.iter().position(|s| is_asleep(s) && s.size >= stack)?;
+        all.remove(at)
+    };
+    let f = Box::new(f);
+    *lock(&one.over) = Some(Over { stack, f });
+    let its = lock(&one.handle).take();
+    one.is_to_end.store(true, Ordering::Release);
+    one.thread.unpark();
+    Some(its.expect("kept until it ends or goes over"))
+}
+
+/// The largest stack that one has who sleeps, for whoever would take less than he asked for.
+pub fn stack_of_one() -> Option<usize> {
+    let all = lock(&SLEEPERS);
+    all.iter().filter(|s| is_asleep(s)).map(|s| s.size).max()
+}
+
+/// One of the desks' threads that sleeps ends, for a process that the system refuses ([`crate::thread::with_room`]), and has ended once this returns. Whether
+/// there was one.
+pub(crate) fn one_ends() -> bool {
+    end(1) > 0
+}
+
+/// All that sleep now end: another process of the same user's was refused a thread, and the system counts these with its own.
+pub fn all_that_sleep_end() {
+    end(usize::MAX);
+}
+
+/// At most `most` of those that sleep end, first who sleeps longest. How many did. None where the caller holds a lock ([`crate::sync::holds_a_lock`]).
+fn end(most: usize) -> usize {
+    if crate::sync::holds_a_lock() {
+        return 0;
+    }
+    let these: Vec<Arc<Sleeper>> = {
+        let mut all = lock(&SLEEPERS);
+        all.extract_if(.., |s| is_asleep(s)).take(most).collect()
+    };
+    for one in &these {
+        one.is_to_end.store(true, Ordering::Release);
+        one.thread.unpark();
+    }
+    for one in &these {
+        let its = lock(&one.handle).take();
+        if let Some(thread) = its {
+            let _waiting = crate::sync::waiting();
+            let _ = thread.join();
+        }
+        // (That's its last word, and the system counts one less a moment later, of which it tells nobody. On Linux it's gone from the list of threads by then.)
+        let at = lock(&one.is_at).take();
+        let is_gone = || at.as_ref().is_none_or(|at| !at.exists());
+        while !crate::sync::comes_soon(is_gone) {}
+    }
+    these.len()
+}
+
 /// A thread of the desks, which has a place now, and a stack of `size` bytes: works while there's something, and sleeps.
-fn sits(size: usize, bottom: &Bottom) {
+fn sits(size: usize, handle: Handle, bottom: &Bottom) {
     let me = Arc::new(Sleeper {
         thread: std::thread::current(),
+        handle,
+        size,
         is_woken: AtomicBool::new(false),
         is_told: AtomicBool::new(false),
+        is_asleep: AtomicBool::new(false),
+        is_to_end: AtomicBool::new(false),
+        over: Mutex::default(),
+        is_at: Mutex::default(),
     });
     THREAD.with(|t| t.set(me.clone()).is_ok());
     IS_DESKS.set(true);
@@ -2001,9 +2167,19 @@ fn sits(size: usize, bottom: &Bottom) {
             // (before it lies down, so that whoever wakes it doesn't wait for this)
             is_away_for(|| me.lets_go());
         }
-        me.sleeps();
+        if !me.sleeps() {
+            // (it has no place, and nothing of any run: it let go of that before it slept)
+            let over = lock(&me.over).take();
+            if let Some(over) = over {
+                return me.does(over);
+            }
+            let its = std::fs::read_link("/proc/thread-self").ok();
+            *lock(&me.is_at) = its.map(|its| std::path::Path::new("/proc").join(its));
+            return;
+        }
         if would_get_more(size) {
-            // (another one comes, which is asked for with all of its stack)
+            // (another one comes, which is asked for with all of its stack. This one lets go of itself while it's still at work: `thread.rs`)
+            drop(lock(&me.handle).take());
             PLACES.0.fetch_sub(A_PLACE + ONE_COMES, Ordering::SeqCst);
             return looks_for_one();
         }
@@ -2019,14 +2195,17 @@ fn is_away_for(f: impl FnOnce()) {
 }
 
 impl Sleeper {
-    /// Until somebody wakes it, with a place, or it finds something itself.
-    fn sleeps(self: &Arc<Sleeper>) {
+    /// Until somebody wakes it, with a place, or it finds something itself. Or not: it's to end ([`one_ends`]).
+    fn sleeps(self: &Arc<Sleeper>) -> bool {
         self.is_woken.store(false, Ordering::Relaxed);
         self.lies_down(|| {
             WORKS.set(false);
             counts(-1);
         });
         while !self.is_woken.load(Ordering::Acquire) {
+            if self.is_to_end.load(Ordering::Acquire) {
+                return false;
+            }
             // (what it was told: whoever wakes it meanwhile takes another one)
             if self.is_told.load(Ordering::Acquire) && self.gets_up() {
                 self.lets_go();
@@ -2035,14 +2214,19 @@ impl Sleeper {
                 std::thread::park();
             }
         }
+        true
     }
 
     /// It's on the list of those that sleep, isn't on its way any more, and looks once more after that: whoever put something down before that found no place, or nobody on
     /// the list, or one that was coming. ([`one_comes`]: in just this order.)
     fn lies_down(self: &Arc<Sleeper>, gives_its_place: impl FnOnce()) {
+        // (before anybody finds it there)
+        self.is_asleep.store(false, Ordering::Relaxed);
         lock(&SLEEPERS).push(self.clone());
         // (after that: whoever has the place finds this one, and starts no other)
         gives_its_place();
+        #[cfg(test)]
+        tests::before_the_last_look();
         arrives();
         fence(Ordering::SeqCst);
         if has_a_place() && is_anything() && one_comes() {
@@ -2052,6 +2236,27 @@ impl Sleeper {
                 false => _ = PLACES.0.fetch_sub(A_PLACE + ONE_COMES, Ordering::SeqCst),
             }
         }
+        self.is_asleep.store(true, Ordering::Release);
+    }
+
+    /// What another thread was to do, as that one would: from here on nothing says that this one was one of the desks'.
+    fn does(&self, over: Over) {
+        if self.is_told.load(Ordering::Acquire) {
+            self.lets_go();
+        }
+        IS_DESKS.set(false);
+        if let Some(desk) = desk_here() {
+            let is_desks = false;
+            desk.changes(|p| Some(Place { is_desks, ..p }));
+        }
+        WORKS.set(true);
+        if let Some((_, set)) = HEARTBEATS.get() {
+            set(0);
+        }
+        crate::stack::is_whole();
+        crate::stack::ends_below(over.stack);
+        notes_the_stack();
+        (over.f)();
     }
 
     /// It takes itself off the list. Whether it was there: else somebody has woken it.
@@ -2108,6 +2313,9 @@ impl Ord for Told {
 
 /// The calling thread, if it's one of the desks'.
 pub fn this_one() -> Option<Told> {
+    if IS_DESKS.try_with(Cell::get) != Ok(true) {
+        return None;
+    }
     (THREAD.try_with(|t| t.get().cloned()).ok())
         .flatten()
         .map(Told)
@@ -2196,14 +2404,18 @@ pub fn rests<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
-/// `f`, which works beside others for as long as that takes (a module's session), on a thread that has a place for that: the one that it has already, as one of the desks' has
-/// (perf-daemon's find: with two of them, and one thread, it rested with one and kept the other, and nobody came).
+/// `f`, which works beside others for as long as that takes (a module's session), on a thread that has one place for that: the one that it has already, as one of the desks' at
+/// work or having said this before, and else one more. (With two of them, and one thread, it rested with one and kept the other, and nobody came.) Who only looked so far, resting, works
+/// now, and rests again after it.
 pub fn occupies<R>(f: impl FnOnce() -> R) -> R {
-    let more = isize::from(COUNTED.get() <= 0);
+    let (works, said) = (WORKS.replace(true), OCCUPIES.replace(true));
+    let more = isize::from(!works || !said && COUNTED.get() <= 0);
     counts(more);
     BESIDE.fetch_add(1, Ordering::Relaxed);
     let _leaves = AtTheEnd(|| {
         BESIDE.fetch_sub(1, Ordering::Relaxed);
+        WORKS.set(works);
+        OCCUPIES.set(said);
         counts(-more);
         looks_for_one();
     });
@@ -2671,16 +2883,20 @@ fn comes(held: &Arc<Held>) {
             continue;
         }
         all.pop();
-        let job = &one.piece.job;
-        if !one.piece.is_empty() {
-            match Pass::for_one_who_waits(job, job) {
-                // (whoever finds it in the queue later finds it empty)
-                Some(pass) => works_at(&one.piece, As::Waiter, pass),
-                None => is_urgent(&one.piece),
-            }
-        }
-        wait_for(job);
+        waits_for(&one.piece);
     }
+}
+
+/// `piece`'s job is over after that, done here if nobody has begun it.
+fn waits_for(piece: &Arc<Piece>) {
+    if !piece.is_empty() {
+        match Pass::for_one_who_waits(&piece.job, &piece.job) {
+            // (whoever finds it in the queue later finds it empty)
+            Some(pass) => works_at(piece, As::Waiter, pass),
+            None => is_urgent(piece),
+        }
+    }
+    wait_for(&piece.job);
 }
 
 #[cfg(test)]
@@ -2869,6 +3085,54 @@ mod tests {
         let one = later(Kind::default(), || panic!("later"));
         let ended = catch_unwind(AssertUnwindSafe(|| -> () { one.get() })).unwrap_err();
         assert_eq!(ended.downcast_ref::<&str>(), Some(&"later"));
+    }
+
+    /// spec 010 FR116: a piece that is a whole run, or says so twice, has one place: while it waits, another one has that, with one thread for all work too.
+    #[test]
+    fn who_occupies_a_place_has_one() {
+        alone("who_occupies_a_place_has_one", || {
+            crate::concurrency::set_budget(1);
+            let run = || occupies(|| occupies(|| later(Kind::default().apart(), || 7).get()));
+            let piece = later(Kind::default(), run);
+            // (this thread only looks)
+            let from = Instant::now();
+            rests(|| {
+                while !piece.is_over() {
+                    assert!(from.elapsed() < Duration::from_secs(20), "nobody began it");
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+            assert_eq!(piece.try_get(), Some(7));
+            let from = Instant::now();
+            while places().count != 0 {
+                assert!(
+                    from.elapsed() < Duration::from_secs(20),
+                    "{}",
+                    places().count
+                );
+                std::thread::yield_now();
+            }
+        });
+    }
+
+    /// spec 010 FR116: who only looks what the others do, and then does something himself, has a place for that and gives it back while he waits: with one thread, too.
+    #[test]
+    fn who_rests_and_then_works_has_a_place() {
+        alone("who_rests_and_then_works_has_a_place", || {
+            crate::concurrency::set_budget(1);
+            let (say, said) = std::sync::mpsc::channel();
+            crate::thread::spawn(move || {
+                let is_over = said.recv_timeout(Duration::from_secs(20)).is_ok();
+                // (he'd wait for ever)
+                if !is_over {
+                    std::process::abort();
+                }
+            });
+            let run = || later(Kind::default().apart(), || 7).get();
+            assert_eq!(rests(|| occupies(run)), 7);
+            assert_eq!(rests(|| occupies(|| occupies(run))), 7);
+            say.send(()).unwrap();
+        });
     }
 
     /// spec 010 FR116: pieces that wait for something else hold up nobody, however many: what sets them free is behind them.
@@ -3168,6 +3432,7 @@ mod tests {
         fn is_done(&self) {
             self.0.counted.fetch_sub(1, Ordering::SeqCst);
         }
+        fn is_refused(&self) {}
     }
 
     /// `f` on a thread in a run of its own, given `threads`, if that's any.
@@ -3452,26 +3717,6 @@ mod tests {
         }
     }
 
-    /// spec 010 FR116: a thread of the desks that works beside others for some time has one place for that, and gives that back while it waits: with one thread, too, somebody comes.
-    #[test]
-    fn who_has_a_place_gets_no_second_one() {
-        fn one() {
-            crate::concurrency::set_budget(2);
-            let inner = || {
-                let before = places().count;
-                occupies(|| {
-                    assert_eq!(places().count, before);
-                    // (the only place there is besides the test's own thread: whoever does this needs it)
-                    let x = later(Kind::default().apart(), || 7);
-                    rests(|| x.try_get())
-                })
-            };
-            let got = later(Kind::default().apart(), inner);
-            assert_eq!(got.try_get(), Some(Some(7)));
-        }
-        alone("who_has_a_place_gets_no_second_one", one);
-    }
-
     /// spec 010 FR116: whoever gives a place back looks for another one, also where that's by going from one run to another: into one that's over, where he has none, or out of one
     /// while he rests, whose place another one may have again.
     #[test]
@@ -3558,6 +3803,7 @@ mod tests {
             }
             fn is_begun(&self) {}
             fn is_done(&self) {}
+            fn is_refused(&self) {}
         }
         alone(
             "what_a_thread_keeps_goes_before_anybody_waits_for_it",
@@ -3643,6 +3889,187 @@ mod tests {
                     }
                 });
             }
+        });
+    }
+
+    /// spec 010 FR116: a thread that sleeps ends for a process that the system refuses: as many as it takes, and none otherwise; it's gone for the system by then, and what's
+    /// handed in after that is done by others.
+    #[test]
+    fn who_sleeps_ends_for_another() {
+        alone("who_sleeps_ends_for_another", || {
+            crate::concurrency::set_budget(6);
+            let threads = || std::fs::read_dir("/proc/self/task").map_or(0, Iterator::count);
+            let all_sleep = || {
+                let is_so = || {
+                    let all = lock(&SLEEPERS);
+                    all.iter()
+                        .filter(|s| s.is_asleep.load(Ordering::SeqCst))
+                        .count()
+                        == 5
+                };
+                let from = Instant::now();
+                while !is_so() {
+                    assert!(from.elapsed() < Duration::from_secs(20), "they sleep");
+                    std::thread::sleep(Duration::from_micros(50));
+                }
+            };
+            let all_work = || {
+                let begun = AtomicIsize::new(0);
+                each(6, |_| {
+                    begun.fetch_add(1, Ordering::SeqCst);
+                    while begun.load(Ordering::SeqCst) < 6 {
+                        std::thread::yield_now();
+                    }
+                });
+            };
+            for round in 0..200 {
+                all_work();
+                all_sleep();
+                let before = threads();
+                // a system that refuses it `round % 5` times, and one that counts right after each
+                let mut asked = 0;
+                let given = crate::thread::with_room(|| {
+                    assert!(before == 0 || threads() == before - asked, "round {round}");
+                    asked += 1;
+                    match asked > round % 5 {
+                        true => Ok(7),
+                        false => Err(std::io::ErrorKind::WouldBlock.into()),
+                    }
+                });
+                assert_eq!((given.unwrap(), asked), (7, round % 5 + 1));
+            }
+            // one that refuses it for good, and one for something else
+            all_work();
+            all_sleep();
+            let refused: std::io::Result<()> =
+                crate::thread::with_room(|| Err(std::io::ErrorKind::OutOfMemory.into()));
+            assert_eq!(refused.unwrap_err().kind(), std::io::ErrorKind::OutOfMemory);
+            assert_eq!(lock(&SLEEPERS).len(), 0);
+            all_work();
+            all_sleep();
+            let other: std::io::Result<()> =
+                crate::thread::with_room(|| Err(std::io::ErrorKind::NotFound.into()));
+            assert_eq!(other.unwrap_err().kind(), std::io::ErrorKind::NotFound);
+            assert_eq!(lock(&SLEEPERS).len(), 5);
+        });
+    }
+
+    /// spec 010 FR116: a thread that sleeps does what a thread was to do that the system refuses, with the stack that was asked for that one and as new, and ends after it; the desks go on
+    /// with others. One with less stack doesn't. And whoever holds a lock has none end for him.
+    #[test]
+    fn who_sleeps_does_what_a_refused_thread_was_to_do() {
+        alone("who_sleeps_does_what_a_refused_thread_was_to_do", || {
+            crate::concurrency::set_budget(4);
+            let asleep = || lock(&SLEEPERS).iter().filter(|s| is_asleep(s)).count();
+            let sleep = |n: usize| {
+                let from = Instant::now();
+                while asleep() != n {
+                    assert!(from.elapsed() < Duration::from_secs(20), "they sleep");
+                    std::thread::sleep(Duration::from_micros(50));
+                }
+            };
+            let all_work = || {
+                let begun = AtomicIsize::new(0);
+                each(4, |_| {
+                    begun.fetch_add(1, Ordering::SeqCst);
+                    while begun.load(Ordering::SeqCst) < 4 {
+                        std::thread::yield_now();
+                    }
+                });
+            };
+            const STACK: usize = 64 << 20;
+            for _ in 0..200 {
+                all_work();
+                sleep(3);
+                assert!(goes_over(1 << 40, || panic!("nobody has that much")).is_none());
+                assert_eq!(stack_of_one(), Some(WHOLE));
+                let (tell, told) = std::sync::mpsc::channel();
+                let its = goes_over(STACK, move || {
+                    let was = (this_one().is_some(), WORKS.get(), COUNTED.get());
+                    let left = crate::stack::left();
+                    // (as whoever starts one of Lean's does)
+                    let _signals = crate::stack::started_with(STACK);
+                    let left = [left, crate::stack::left()];
+                    rests(|| std::thread::sleep(Duration::from_micros(10)));
+                    let got: usize = each(8, |i| i).iter().sum();
+                    tell.send((was, left, got)).unwrap();
+                });
+                its.expect("one sleeps").join().unwrap();
+                let (was, left, got) = told.recv().unwrap();
+                assert_eq!((was, got), ((false, true, 0), 28));
+                let is_so = |left: &usize| left.abs_diff(STACK) < 1 << 20;
+                assert!(left.iter().all(is_so), "{left:?} of {STACK}");
+            }
+            all_work();
+            sleep(3);
+            let held = Mutex::new(());
+            {
+                let _held = lock(&held);
+                assert!(!one_ends());
+            }
+            let _in_a_piece = crate::sync::holding();
+            assert!(one_ends());
+            assert_eq!(asleep(), 2);
+            assert_eq!(places().count, 0);
+        });
+    }
+
+    /// Whoever is on the list of those that sleep and hasn't looked once more yet waits here, once [`HOLDS`] says so, and says that he does.
+    pub(super) fn before_the_last_look() {
+        if HOLDS
+            .compare_exchange(1, 2, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            while HOLDS.load(Ordering::SeqCst) == 2 {
+                std::thread::yield_now();
+            }
+        }
+    }
+
+    /// 1: the next one is held. 2: one is. 0: nobody, or he goes on.
+    static HOLDS: AtomicUsize = AtomicUsize::new(0);
+
+    /// spec 010 FR116: whoever is about to sleep and still looks once more isn't ended for another one: while he's said to be on his way nobody is woken for what's put down, and it's left
+    /// to that look.
+    #[test]
+    fn who_still_looks_once_more_does_not_end() {
+        alone("who_still_looks_once_more_does_not_end", || {
+            crate::concurrency::set_budget(4);
+            static DONE: AtomicUsize = AtomicUsize::new(0);
+            let until = |is_so: &dyn Fn() -> bool, what: &str| {
+                let from = Instant::now();
+                while !is_so() {
+                    assert!(from.elapsed() < Duration::from_secs(20), "{what}");
+                    std::thread::sleep(Duration::from_micros(50));
+                }
+            };
+            let mut held = 0;
+            for _ in 0..2000 {
+                // (one comes for a piece that nobody needs any more by then, mostly)
+                HOLDS.store(1, Ordering::SeqCst);
+                later(Kind::default(), || ()).gives_up();
+                until(
+                    &|| HOLDS.load(Ordering::SeqCst) == 2,
+                    "one is about to sleep",
+                );
+                if places().coming == 0 {
+                    HOLDS.store(0, Ordering::SeqCst);
+                    continue;
+                }
+                held += 1;
+                drop(later(Kind::default(), || {
+                    _ = DONE.fetch_add(1, Ordering::SeqCst)
+                }));
+                let ends = crate::thread::spawn(|| while one_ends() {});
+                std::thread::sleep(Duration::from_millis(1));
+                HOLDS.store(0, Ordering::SeqCst);
+                until(&|| DONE.load(Ordering::SeqCst) == held, "it's done");
+                ends.join().unwrap();
+                if held == 50 {
+                    return;
+                }
+            }
+            panic!("only {held} were held");
         });
     }
 

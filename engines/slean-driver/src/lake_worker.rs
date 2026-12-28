@@ -62,7 +62,8 @@ pub fn main() -> i32 {
     if writeln!(out, "ready").is_err() {
         return 1;
     }
-    serve_sessions(&input, &mut out, at_once())
+    // (this thread reads the requests and does none itself: spec 010 FR116)
+    slean_base::desks::rests(|| serve_sessions(&input, &mut out, at_once()))
 }
 
 /// spec 044 OQ2: what's kept beside the session `id` goes when it's freed: what the interpreter has of it, its environment too, and then the maps of
@@ -193,7 +194,7 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             *n += 1;
         }
         let (out, running, retiring) = (out.clone(), running.clone(), retiring.clone());
-        slean_base::thread::spawn(move || {
+        let one = move || {
             let file = command_line(&req)
                 .and_then(|(argv, _)| argv.into_iter().find(|a| a.ends_with(".lean")))
                 .unwrap_or_default();
@@ -219,7 +220,14 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
             let (n, cv) = &*running;
             *n.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
             cv.notify_all();
-        });
+        };
+        drop(slean_base::desks::later(
+            slean_base::desks::Kind::default(),
+            one,
+        ));
+        // (spec 010 FR91: where the system gives no thread for it, this one does it, and the request is declined for want of a session's. It's asked once: in a worker of Lake's
+        // only what the desks' threads do has places.)
+        slean_base::desks::does_what_nobody_comes_for();
     }
     // the input ended: the sessions still running answer first
     let (n, cv) = &*running;
@@ -435,7 +443,7 @@ pub fn prepare_in_process_sessions() {
     let (exact, prefixes) = crate::symbols_of(crate::LEAN_HIDES);
     slean_ir::abi::hide_from_runs(exact, prefixes, slean_rt::session::shares_process);
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
-    // TaskManager workers and reused `lake-lean-*` pool threads always drop thread-local caches
+    // TaskManager workers and slean's own threads, which run Lake's modules, always drop thread-local caches
     // when moving between sessions.
     slean_rt::session::on_session_switch(vec![
         slean_lean::session::reset_thread,

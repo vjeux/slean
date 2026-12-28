@@ -58,6 +58,28 @@ fn sharing(may_leave: bool) -> Arc<Session> {
     s
 }
 
+/// spec 010 FR116, spec 031 FR66: with one thread for everything, a module's run goes on that a piece of work waits for. The piece's thread says once more that it has a place, as
+/// Lake does for a module: it has one, and the run's thread has that meanwhile.
+#[test]
+fn a_run_in_a_piece_goes_on_with_one_thread() {
+    in_a_child("a_run_in_a_piece_goes_on_with_one_thread", || {
+        use slean_base::desks::{self, Kind};
+        let run = || desks::occupies(|| run_apart(&sharing(false), || 7).unwrap().ok());
+        for _ in 0..3 {
+            let piece = desks::later(Kind::default(), run);
+            let start = Instant::now();
+            // (this thread only looks)
+            desks::rests(|| {
+                while !piece.is_over() {
+                    assert!(start.elapsed() < Duration::from_secs(20), "nobody began it");
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            });
+            assert_eq!(piece.try_get(), Some(Some(7)));
+        }
+    });
+}
+
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("slean-own-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

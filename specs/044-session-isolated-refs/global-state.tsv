@@ -27,6 +27,7 @@ slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isol
 slean-base	crash	TO	once	process	the file for the lines of processes that crash, and what such a line begins with (spec 004 FR86): the process's own number, directory and command, set first thing
 slean-base	toolchain::note_another_s	NOTED	atomic	process	whether this process has said that it runs on another toolchain (spec 004 FR88): once is enough, whichever run it was in
 slean-base	toolchain::Toolchain::sleans	SLEANS	once	immutable	which toolchain slean's code in this process is of (spec 004 FR88): where its library was loaded from, the same as long as it runs
+slean-base	stack	CUT	thread-local	thread	where slean has put the end of the thread's stack itself, above the system's (spec 010 FR116): an address, for as long as that's so
 slean-base	stack	END	thread-local	thread	the low end of the stack this thread runs on, and whether the system said it (spec 010 FR65): the thread's own for as long as it runs, but for its second one while an evaluation runs on that (spec 015 FR90)
 slean-base	stack	FIRST	thread-local	thread	an address near the thread's first frame, where whoever started the thread said that it begins
 slean-base	stack	LOW	thread-local	thread	how far down that stack a recursion may go: to its end, or as far as the session was told that this thread works for (FR57)
@@ -35,6 +36,7 @@ slean-base	scoped	NOTERS	once	immutable	registered once at start-up, before any 
 slean-base	serial::Serial::new	GIVEN	atomic	process	the number given last to a thing the process opened, for keys (spec 003 FR28): it only needs to be unique
 slean-base	sync	FREE	atomic	process	how many places among the waits no thread has (spec 010 FR85), the process's machinery
 slean-base	sync	HELD	thread-local	thread	how many locks this thread holds and values it makes that others wait for (spec 015 FR90): a number, no Lean object
+slean-base	sync	NO_LOCKS	thread-local	thread	how many of those are no lock and no value that others wait for (spec 010 FR116): a number, no Lean object
 slean-base	sync	LOOKING	atomic	process	how many threads look on at a lock now, before they sleep for it (spec 010 FR108), the process's machinery
 slean-base	sync	MOST_LOOKING	atomic	process	how many may at once (spec 010 FR108), by the machine's processors, asked once
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
@@ -52,8 +54,8 @@ slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making st
 slean-lake	build::lake_workers	ENDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers	IN_PROCESS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lake	build::lake_workers	MODULE_PROCESSES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::lake_workers::lean_runner	STATE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::lake_workers::lean_runner	WAKE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::lake_workers::modules	STATE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::lake_workers::modules	ONE_LESS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::machine	MACHINE	once	immutable	the machine's lanes, read once
 slean-lake	build::lake_workers::muxed	POOL	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::muxed	ROOM	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2626,8 +2628,7 @@ slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	thread	emptied tables thi
 slean-kernel-lean	nbe_bridge::drop_native_caches	ON	once	immutable	slean's own debug, log or tuning switch (`SLEAN_DEBUG=drop-native-caches`): read once from the process environment
 slean-lake	build::lake_workers	BEGAN	thread-local	thread	of the module that this thread runs: how often fewer were allowed as it got its slot (spec 031 FR144); set with the slot, cleared with it
 slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR29: a bool flag set and restored across one out-of-process compile_c call (holds no Lean objects)
-slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
-slean-lake	build::lake_workers::lean_runner	SLOT	thread-local	thread	the slot of this runner's module (spec 031 FR66), given back as the module ends
+slean-lake	build::lake_workers::modules	SLOT	thread-local	thread	the slot of the module that this thread is at (spec 031 FR66), given back as the module ends
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
 slean-lake	build::native_slean::own_lean	E	once	immutable	whose `lean` the toolchain has, asked once, before any session
 slean-lake	build::signals::end_at_signals	INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2711,6 +2712,7 @@ slean-base	desks	SLEEPERS	lock	process	the desks' threads that sleep (spec 010 F
 slean-base	desks	STACKS	static	immutable	what a thread of the desks does where its stack ends somewhere else (spec 010 FR116), registered once at start-up
 slean-base	desks	THREAD	thread-local	thread	this thread as others name it, to wake it or to tell it that a run is over (spec 010 FR116)
 slean-base	desks	USED	atomic	process	how many desks were ever used (spec 010 FR116), the process's machinery
+slean-base	desks	OCCUPIES	thread-local	thread	whether this thread said that it works beside others, and has a place for that (spec 010 FR116), put back after that
 slean-base	desks	WORKS	thread-local	thread	whether this thread is at work, so that another one can have its place while it waits (spec 010 FR116), put back after that
 slean-base	desks::nobodys	NOBODYS	once	process	the process's own work as a run of its own (spec 010 FR116): what no session made
 slean-base	stack	LEANS	atomic	process	the stack that Lean gives its threads (spec 010 FR116): the program's own number, as `LEAN_STACK_SIZE_KB` and `--tstack` say it to a process of one `lean`

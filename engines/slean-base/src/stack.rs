@@ -24,6 +24,8 @@ thread_local! {
     static END: Cell<(usize, bool)> = const { Cell::new((0, false)) };
     /// How far down a recursion may go: to [`END`], or not that far ([`keep_to`]).
     static LOW: Cell<usize> = const { Cell::new(0) };
+    /// Where [`ends_below`] has put its end, 0 where it didn't.
+    static CUT: Cell<usize> = const { Cell::new(0) };
     /// An address near its first frame, 0 where whoever started the thread didn't say so ([`started_with`]).
     static FIRST: Cell<usize> = const { Cell::new(0) };
 }
@@ -47,7 +49,9 @@ fn note(said: Option<usize>, size: usize) -> usize {
 }
 
 fn ask(size: usize) -> usize {
-    note(slean_os::stack().map(|(low, _)| low), size)
+    // (the system knows nothing of where [`ends_below`] has put its end)
+    let cut = CUT.get();
+    note(slean_os::stack().map(|(low, _)| low.max(cut)), size)
 }
 
 /// The calling thread was started with a stack of `size` bytes: whoever starts one that may ask here says so, first
@@ -152,15 +156,23 @@ pub(crate) fn leans() -> usize {
 /// The calling thread's stack ends as far below here as one of Lean's does, though more was asked for: so a recursion without an end ends where it does in Lean, and
 /// takes no more memory. Until [`is_whole`].
 pub(crate) fn is_as_leans() {
-    if let Some(low) = slean_os::end_stack_below(leans()) {
+    ends_below(leans());
+}
+
+/// The calling thread's stack ends `most` bytes below here, as on a thread that was started here with that much, if this one has more. Until [`is_whole`].
+pub(crate) fn ends_below(most: usize) {
+    if let Some(low) = slean_os::end_stack_below(most) {
+        CUT.set(low);
         END.set((low, true));
         LOW.set(low);
     }
 }
 
-/// All of the calling thread's stack is there (again).
+/// All of the calling thread's stack is there (again). So it has to be as the thread ends: the C library keeps the stack, for a thread that's started later.
 pub(crate) fn is_whole() {
-    slean_os::whole_stack();
+    if slean_os::whole_stack() {
+        CUT.set(0);
+    }
     ask(LEAST);
 }
 

@@ -129,14 +129,13 @@ fn connect_or_start(sock: &std::path::Path) -> Result<ReplStream, String> {
         .arg(sock)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(log)
-        .spawn()
-        .map_err(|e| {
-            format!(
-                "slean repl: cannot start a server at {}: {e}",
-                sock.display()
-            )
-        })?;
+        .stderr(log);
+    slean_base::thread::with_room(|| cmd.spawn()).map_err(|e| {
+        format!(
+            "slean repl: cannot start a server at {}: {e}",
+            sock.display()
+        )
+    })?;
     let started = std::time::Instant::now();
     loop {
         match connect_repl(sock) {
@@ -219,13 +218,14 @@ impl Worker {
             });
         }
         let exe = std::env::current_exe().map_err(|e| format!("slean repl: {e}"))?;
-        let mut child = Command::new(exe)
+        let mut worker = Command::new(exe);
+        worker
             .args([crate::COMMAND, "repl", "--worker"])
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
+            .stderr(Stdio::inherit());
+        let mut child = slean_base::thread::with_room(|| worker.spawn())
             .map_err(|e| format!("slean repl: cannot start its worker: {e}"))?;
         let stdin = child.stdin.take();
         let stdout = child

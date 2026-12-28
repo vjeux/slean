@@ -115,13 +115,14 @@ pub(super) fn missing(cc: &str, args: &[String], own: &Own) -> Result<Vec<String
         Mutex::new(None);
     let mut key = vec![cc.to_string()];
     key.extend(Command::read(args).of_any_link());
-    let mut found = FOUND.lock().unwrap_or_else(|e| e.into_inner());
-    let found = found.get_or_insert_with(FxMap::default);
-    let way = match found.get(&key) {
-        Some(way) => *way,
+    let all = || FOUND.lock().unwrap_or_else(|e| e.into_inner());
+    let found = all().get_or_insert_default().get(&key).copied();
+    let way = match found {
+        Some(way) => way,
+        // (asked without the lock: `slean_base::thread::with_room`)
         None => {
             let way = way(cc, &key[1..])?;
-            found.insert(key, way);
+            all().get_or_insert_default().insert(key, way);
             way
         }
     };

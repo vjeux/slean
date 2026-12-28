@@ -1325,25 +1325,27 @@ fn a_helper_that_overflows_leaves_others_memory_alone() {
     end();
 }
 
-/// The low end of the calling thread's stack, as the system says now.
-fn system_stack_low() -> usize {
-    slean_os::stack().expect("the system says").0
+/// The low end of the calling thread's stack, as the system says now, and where the thread is on it.
+fn system_stack_low() -> (usize, usize) {
+    let here = 0_u8;
+    let low = slean_os::stack().expect("the system says").0;
+    (low, std::hint::black_box(&raw const here).addr())
 }
 
 /// spec 044 FR10: no thread is ever on the stack of one that was stopped: while and after 12 sessions
 /// overflow theirs, `slean_base::stack::low`, by which the kernel's checker and the Meta engine
-/// stop a recursion, is the system's answer for the stack the calling thread is on. On the thread
-/// that overflows, on those that ran before and ask again, on new ones, and on the task threads.
+/// stop a recursion, is the system's answer for the stack the calling thread is on, or above that where a thread of slean's own ends its
+/// stack earlier (spec 010 FR116). On the thread that overflows, on those that ran before and ask again, on new ones, and on the task threads.
 #[test]
 fn each_thread_has_its_own_stack_s_bound_whatever_threads_stopped() {
     use std::collections::BTreeSet;
     use std::sync::Mutex;
     use std::sync::mpsc::channel;
     fn right() -> usize {
-        let low = system_stack_low();
-        for _ in 0..2 {
-            assert_eq!(slean_base::stack::low(), low);
-        }
+        let (low, here) = system_stack_low();
+        let first = slean_base::stack::low();
+        assert!((low..here).contains(&first), "{low} {first} {here}");
+        assert_eq!(slean_base::stack::low(), first);
         low
     }
     let test = "each_thread_has_its_own_stack_s_bound_whatever_threads_stopped";

@@ -12,7 +12,6 @@ thread	engines/slean-base/src/sync.rs	1
 thread	engines/slean-base/src/thread.rs	2
 thread	engines/slean-cadical/src/app.rs	1
 thread	engines/slean-driver/src/cadical_search.rs	2
-thread	engines/slean-driver/src/lake_worker.rs	1
 thread	engines/slean-driver/src/repl/mod.rs	1
 thread	engines/slean-driver/src/repl/serve.rs	3
 thread	engines/slean-driver/src/repl/supervise.rs	3

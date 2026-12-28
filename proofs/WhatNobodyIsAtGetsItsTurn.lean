@@ -24,7 +24,7 @@ item. What's asked of an item is just that: that it ends.
 | `Step.puts` | `engines/slean-base/src/desks.rs` `Queue::puts` | `4987e8ad` |
 | `State.queue`: only what may begin, and the first of it | `engines/slean-base/src/desks.rs` `Queue::first` | `02c63a95` |
 | whether there is any (`HIGHEST`) | `engines/slean-base/src/desks.rs` `in_queue` | `164b361a` |
-| `Step.comes` | `engines/slean-base/src/desks.rs` `sits` | `f0638b14` |
+| `Step.comes` | `engines/slean-base/src/desks.rs` `sits` | `786411b0` |
 | `Step.takes`, `Step.seesNone`: the queue comes first | `engines/slean-base/src/desks.rs` `next` | `87cb27b8` |
 | the same | `engines/slean-base/src/desks.rs` `from_the_queue` | `34171a3e` |
 | `Step.begins`: a part of what lies on a desk | `engines/slean-base/src/desks.rs` `looks_at_the_desks` | `5281d97a` |

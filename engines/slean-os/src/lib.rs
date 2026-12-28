@@ -110,19 +110,20 @@ pub fn end_stack_below(most: usize) -> Option<usize> {
     }
 }
 
-/// All of the calling thread's stack is there again ([`end_stack_below`]).
-pub fn whole_stack() {
+/// All of the calling thread's stack is there again ([`end_stack_below`]). Whether it is: under a limit on a process's data (`ulimit -d`) the system may refuse that.
+pub fn whole_stack() -> bool {
     #[cfg(unix)]
     if let Some((from, to)) = rest_of_stack(0) {
         // SAFETY: as above: pages of the thread's own stack that no frame is on, to be read and written as all of it.
-        unsafe {
+        return unsafe {
             libc::mprotect(
                 from as *mut _,
                 to - from,
                 libc::PROT_READ | libc::PROT_WRITE,
             )
-        };
+        } == 0;
     }
+    true
 }
 
 /// Whether the process gets `size` more bytes for the stack of a thread now. Nothing of it is used: what refuses it is

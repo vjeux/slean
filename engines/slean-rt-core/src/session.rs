@@ -195,6 +195,8 @@ struct Life {
     run: bool,
     /// Whether that thread is done with the session ([`Session::run_over`]).
     done: bool,
+    /// spec 010 FR91: whether the system has refused a thread for something of it since somebody last did what nobody comes for ([`Session::wait_idle`]).
+    refused: bool,
 }
 
 /// A session: what one module's run keeps for itself (spec 044).
@@ -473,15 +475,28 @@ impl Session {
     /// once its own run returned: what the end of a program whose `main` returns waits for
     /// (`~task_manager`). Whether none is left. A task that waits for a promise isn't waited for: stock
     /// Lean's manager has it in no queue, and nothing may ever resolve the promise.
-    pub fn wait_idle(&self, timeout: Option<std::time::Duration>) -> bool {
+    ///
+    /// spec 010 FR91, FR116: what it handed in and nobody comes for, as the system gives no thread, this does.
+    pub fn wait_idle(self: &Arc<Self>, timeout: Option<std::time::Duration>) -> bool {
         // (what it waits for may need this thread's place)
         desks::rests(|| self.is_idle_within(timeout))
     }
 
-    fn is_idle_within(&self, timeout: Option<std::time::Duration>) -> bool {
+    fn is_idle_within(self: &Arc<Self>, timeout: Option<std::time::Duration>) -> bool {
         let deadline = timeout.map(|t| std::time::Instant::now() + t);
         let mut life = lock(&self.life);
+        // (that was told to nobody before)
+        life.refused = true;
         while life.active > 0 {
+            if core::mem::take(&mut life.refused) {
+                drop(life);
+                {
+                    let _bound = task_enter(Some(self));
+                    desks::does_what_nobody_comes_for();
+                }
+                life = lock(&self.life);
+                continue;
+            }
             life = match deadline {
                 None => self.idle.wait(life).unwrap_or_else(|e| e.into_inner()),
                 Some(d) => {
@@ -1017,6 +1032,11 @@ impl desks::Runs for Work {
         if self.0.task_ran() {
             self.0.release();
         }
+    }
+
+    fn is_refused(&self) {
+        lock(&self.0.life).refused = true;
+        self.0.idle.notify_all();
     }
 }
 

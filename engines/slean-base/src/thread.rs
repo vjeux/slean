@@ -66,27 +66,42 @@ fn let_go<H>(handle: H, whose: &Shared<H>) -> Option<H> {
     None
 }
 
-/// std's `JoinHandle`: dropped, it lets go of the thread.
-pub struct JoinHandle<T>(
-    Option<std::thread::JoinHandle<T>>,
-    Shared<std::thread::JoinHandle<T>>,
+/// A thread that was started, for whoever has it: dropped, it lets go of the thread.
+pub(crate) struct Started(
+    Option<std::thread::JoinHandle<()>>,
+    Shared<std::thread::JoinHandle<()>>,
 );
 
-impl<T> JoinHandle<T> {
-    pub fn join(mut self) -> std::thread::Result<T> {
+impl Started {
+    pub(crate) fn join(mut self) -> std::thread::Result<()> {
         self.0.take().expect("there until it's joined").join()
-    }
-
-    pub fn is_finished(&self) -> bool {
-        self.0.as_ref().is_none_or(|h| h.is_finished())
-    }
-
-    pub fn thread(&self) -> &std::thread::Thread {
-        self.0.as_ref().expect("there until it's joined").thread()
     }
 }
 
-impl<T> Drop for JoinHandle<T> {
+/// What a thread gives, once its work is done.
+type Made<T> = Arc<Mutex<Option<std::thread::Result<T>>>>;
+
+/// std's `JoinHandle`: dropped, it lets go of the thread.
+pub struct JoinHandle<T>(Started, Made<T>);
+
+impl<T> JoinHandle<T> {
+    pub fn join(self) -> std::thread::Result<T> {
+        self.0.join()?;
+        let made = self.1.lock().unwrap_or_else(PoisonError::into_inner).take();
+        made.expect("made by a thread that has ended")
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.0.0.as_ref().is_none_or(|h| h.is_finished())
+    }
+
+    /// The thread alone, for who doesn't ask for what it gives.
+    pub(crate) fn itself(self) -> Started {
+        self.0
+    }
+}
+
+impl Drop for Started {
     fn drop(&mut self) {
         if let Some(h) = self.0.take()
             && let Some(h) = let_go(h, &self.1)
@@ -150,39 +165,123 @@ impl<'scope, 'env> Scope<'scope, 'env> {
     }
 }
 
+/// Whether the system refused it for want of room: too many threads and processes, or too little memory for one more.
+fn is_want_of_room(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::OutOfMemory
+    )
+}
+
+/// spec 010 FR116: what `start` gives, a process. While the system refuses it for want of room, one of the desks' threads that sleeps ends, and it's
+/// asked again. So it's refused only if none sleeps any more; or where the caller holds a lock of slean's, who may wait for no thread's end.
+pub fn with_room<T>(mut start: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    loop {
+        let started = start();
+        let is_refused = started.as_ref().is_err_and(is_want_of_room);
+        if !is_refused || !crate::desks::one_ends() {
+            return started;
+        }
+    }
+}
+
+/// What a thread is to do, kept here until one does it: std lets go of what it was given for a thread that the system refuses.
+struct Waits<F>(Arc<Mutex<Option<F>>>);
+
+impl<F> Waits<F> {
+    fn new(f: F) -> Waits<F> {
+        Waits(Arc::new(Mutex::new(Some(f))))
+    }
+
+    /// For a thread that's asked for. It's done once.
+    fn by_one<T>(&self) -> impl FnOnce() -> T + use<T, F>
+    where
+        F: FnOnce() -> T,
+    {
+        let its = self.0.clone();
+        move || {
+            let f = its.lock().unwrap_or_else(PoisonError::into_inner).take();
+            f.expect("a thread that's refused does nothing")()
+        }
+    }
+}
+
 /// std's `Builder`.
 #[must_use = "must eventually spawn the thread"]
 #[derive(Debug)]
-pub struct Builder(std::thread::Builder);
+pub struct Builder {
+    name: Option<String>,
+    stack: usize,
+    is_the_desks: bool,
+}
 
 impl Default for Builder {
     fn default() -> Self {
-        Builder::new()
+        Self::new()
     }
 }
 
 impl Builder {
     pub fn new() -> Builder {
-        Builder(std::thread::Builder::new().stack_size(STACK))
+        Builder {
+            name: None,
+            stack: STACK,
+            is_the_desks: false,
+        }
     }
 
     pub fn name(self, name: String) -> Builder {
-        Builder(self.0.name(name))
+        let name = Some(name);
+        Builder { name, ..self }
     }
 
-    pub fn stack_size(self, size: usize) -> Builder {
-        Builder(self.0.stack_size(size))
+    pub fn stack_size(self, stack: usize) -> Builder {
+        Builder { stack, ..self }
     }
 
+    /// It's one of the desks' own: where the system refuses it, none of the others does what it was to do.
+    pub(crate) fn of_the_desks(self) -> Builder {
+        let is_the_desks = true;
+        Builder {
+            is_the_desks,
+            ..self
+        }
+    }
+
+    fn of_std(&self) -> std::thread::Builder {
+        let thread = std::thread::Builder::new().stack_size(self.stack);
+        match &self.name {
+            Some(name) => thread.name(name.clone()),
+            None => thread,
+        }
+    }
+
+    /// Where the system refuses it for want of room, one of the desks' threads that sleeps does what it was to do, and ends after that as this one would
+    /// ([`crate::desks::goes_over`]). So it's refused only if none sleeps that has as much stack. Nobody is waited for: the caller may hold any lock but the desks' own.
     pub fn spawn<F, T>(self, f: F) -> io::Result<JoinHandle<T>>
     where
         F: FnOnce() -> T + Send + 'static,
         T: Send + 'static,
     {
-        let (work, whose) = work(f);
-        Ok(JoinHandle(Some(self.0.spawn(work)?), whose))
+        let made: Made<T> = Arc::new(Mutex::new(None));
+        let to = made.clone();
+        let waits = Waits::new(move || {
+            // (whoever joins it hears of a panic)
+            let its = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+            *to.lock().unwrap_or_else(PoisonError::into_inner) = Some(its);
+        });
+        let (work, whose) = work(waits.by_one());
+        let started = match self.of_std().spawn(work) {
+            Ok(h) => Started(Some(h), whose),
+            Err(e) if !self.is_the_desks && is_want_of_room(&e) => {
+                crate::desks::goes_over(self.stack, waits.by_one()).ok_or(e)?
+            }
+            Err(e) => return Err(e),
+        };
+        Ok(JoinHandle(started, made))
     }
 
+    /// (What it does borrows from the caller's stack, so none of the desks' can do it: one ends for it, [`with_room`].)
     pub fn spawn_scoped<'scope, F, T>(
         self,
         scope: Scope<'scope, '_>,
@@ -192,9 +291,12 @@ impl Builder {
         F: FnOnce() -> T + Send + 'scope,
         T: Send + 'scope,
     {
-        let (work, whose) = work(f);
-        let started = self.0.spawn_scoped(scope.0, work)?;
-        Ok(ScopedJoinHandle(Some(started), whose))
+        let waits = Waits::new(f);
+        with_room(|| {
+            let (work, whose) = work(waits.by_one());
+            let started = self.of_std().spawn_scoped(scope.0, work)?;
+            Ok(ScopedJoinHandle(Some(started), whose))
+        })
     }
 }
 

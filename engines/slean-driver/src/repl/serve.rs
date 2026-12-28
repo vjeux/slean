@@ -91,8 +91,7 @@ fn session(stream: &ReplStream) -> Result<End, String> {
     if let Some(dir) = &dir {
         worker.current_dir(dir);
     }
-    let mut worker = worker
-        .spawn()
+    let mut worker = slean_base::thread::with_room(|| worker.spawn())
         .map_err(|e| said("the session's worker", e))?;
     let (Some(mut to), Some(mut from), Some(errors)) = (
         worker.stdin.take(),

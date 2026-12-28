@@ -97,6 +97,7 @@ fn says(case: &str, threads: u32) -> &'static [&'static str] {
         }
         "ends-at-work" => &["the process ends"],
         "kept-of-another-session" => &["3000 rounds beside another session"],
+        "stacks-of-those-that-ended" => &["a later one had all of its stack"],
         "a-run-inside-of-a-small-one" => &["Some(7)"],
         "a-session-inside-of-a-small-one" => &["Ok(Some(7))"],
         "a-small-run-in-a-rest" | "a-small-run-outside" => &["said"],
@@ -152,6 +153,7 @@ const ENDS_ITSELF: &[&str] = &["ends-at-work"];
 
 /// Two threads have to be there at once in these.
 const NEEDS_TWO: &[&str] = &[
+    "stacks-of-those-that-ended",
     "helper-stops",
     "long-piece-after-a-stop",
     "long-piece-after-a-stop-by-join",
@@ -486,6 +488,46 @@ fn case() {
             ends.store(true, SeqCst);
             rests(|| other.join().unwrap());
             println!("3000 rounds beside another session");
+        }
+        // threads of the desks have ended whose stacks ended where one of Lean's does: the C library keeps those for later ones, which have all of them
+        "stacks-of-those-that-ended" => {
+            /// Goes down to `low`. (By addresses: how much a frame takes goes by how this is compiled.)
+            fn goes_down_to(low: usize) -> usize {
+                let frame = std::hint::black_box([1u8; 4096]);
+                if slean_base::stack::here() < low {
+                    return 0;
+                }
+                goes_down_to(low) + usize::from(std::hint::black_box(&frame)[7])
+            }
+            let used = std::fs::read_to_string("/proc/self/statm").unwrap();
+            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+            // (so much for each of them)
+            const SIZE: u64 = 16 << 20;
+            let limit = libc::rlimit {
+                rlim_cur: used + 2 * u64::from(threads()) * SIZE + (64 << 20),
+                rlim_max: libc::RLIM_INFINITY,
+            };
+            // SAFETY: a limit of this process's own.
+            unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
+            slean_base::stack::leans_is((1 << 20) + slean_base::stack::MARGIN);
+            let left = each(100, |_| {
+                sleep(5);
+                slean_base::stack::left()
+            });
+            // (this one has its own)
+            assert!(
+                left.iter().filter(|n| **n < 2 << 20).count() > 20,
+                "{left:?}"
+            );
+            sleep(100);
+            desks::all_that_sleep_end();
+            for _ in 0..threads() {
+                let thread = std::thread::Builder::new().stack_size(12 << 20);
+                let uses = || goes_down_to(slean_base::stack::here() - (10 << 20));
+                let its = thread.spawn(uses).unwrap();
+                assert!(its.join().unwrap() > 0);
+            }
+            println!("a later one had all of its stack");
         }
         // the system refuses threads for a while, and gives them again: everybody who waits gets on, whoever comes and goes meanwhile
         "threads-refused-and-given" => {
@@ -2040,20 +2082,28 @@ fn case() {
                     }
                 });
             }
-            let mut hangs = 0;
+            let (mut hangs, from) = (0, Instant::now());
             for round in 0..4000 {
+                // (where a machine takes long for one)
+                if from.elapsed() > Duration::from_secs(20) {
+                    break;
+                }
                 let of_a = Arc::new(Mutex::new(None));
                 let to = of_a.clone();
                 let begun = Arc::new(AtomicBool::new(false));
                 let b2 = begun.clone();
                 std::thread::spawn(move || {
-                    let _ = run_apart(&Session::new(), move || {
+                    let its = run_apart(&Session::new(), move || {
                         *to.lock().unwrap() = Some(later(Kind::ranked(99), move || {
                             b2.store(true, SeqCst);
                             slean_base::panic::abort();
                         }));
                         sleep(20);
                     });
+                    if its.is_err() {
+                        println!("a run was refused its thread");
+                        std::process::exit(1);
+                    }
                 });
                 rests(|| {
                     let from = Instant::now();

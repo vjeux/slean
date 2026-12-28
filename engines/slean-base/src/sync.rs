@@ -322,6 +322,8 @@ impl Spinning {
 thread_local! {
     /// How many locks of this module this thread holds, and one-time values it is making.
     static HELD: Cell<u32> = const { Cell::new(0) };
+    /// Those of them that are neither ([`holding`]).
+    static NO_LOCKS: Cell<u32> = const { Cell::new(0) };
 }
 
 /// spec 015 FR90: how many of the locks of this module the calling thread holds, with the one-time values it
@@ -331,10 +333,28 @@ pub fn held() -> u32 {
     HELD.try_with(Cell::get).unwrap_or(0)
 }
 
-/// The calling thread has something to give back until the returned guard drops ([`held`]).
+/// The calling thread has something to give back until the returned guard drops ([`held`]), which nobody waits for as for a lock.
 #[inline]
-pub fn holding() -> Held {
-    Held::new()
+pub fn holding() -> Holding {
+    let _ = NO_LOCKS.try_with(|n| n.set(n.get() + 1));
+    Holding(Held::new())
+}
+
+/// See [`holding`].
+#[must_use = "it is given back when this drops"]
+pub struct Holding(#[allow(dead_code)] Held);
+
+impl Drop for Holding {
+    #[inline]
+    fn drop(&mut self) {
+        let _ = NO_LOCKS.try_with(|n| n.set(n.get() - 1));
+    }
+}
+
+/// Whether the calling thread holds a lock, or is making a one-time value: then it may not wait for another thread's end, which runs what that one's
+/// thread-locals let go of, and that may need any lock.
+pub fn holds_a_lock() -> bool {
+    held() > NO_LOCKS.try_with(Cell::get).unwrap_or(0) || holds_unseen()
 }
 
 /// One of [`held`], until dropped.

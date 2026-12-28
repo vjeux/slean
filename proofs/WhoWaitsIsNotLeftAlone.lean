@@ -30,7 +30,7 @@ it later sees what the other one did before. So no fence is needed there.
 | here | in the code | as read |
 |---|---|---|
 | `Begins`: the maker lays his work onto his desk, or into the list | `engines/slean-base/src/desks.rs` `all_of` | `ea4dcb7b` |
-| `Step.takes`, once he has let go of what he has from another run | `engines/slean-base/src/desks.rs` `sits` | `f0638b14` |
+| `Step.takes`, once he has let go of what he has from another run | `engines/slean-base/src/desks.rs` `sits` | `786411b0` |
 | the same: what he looks for | `engines/slean-base/src/desks.rs` `next` | `87cb27b8` |
 | the same: from a desk | `engines/slean-base/src/desks.rs` `looks_at_the_desks` | `5281d97a` |
 | the same: from the queue | `engines/slean-base/src/desks.rs` `from_the_queue` | `34171a3e` |

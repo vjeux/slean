@@ -103,229 +103,179 @@ fn wait_if_ending() {
 /// more: the build's end (`lake`'s main returning, or `IO.Process.exit`), so that no worker outlives
 /// the build and the build's resource usage includes its workers'.
 pub fn shutdown() {
-    lean_runner::wait_for_modules();
+    modules::wait_for_all();
     muxed::shutdown();
 }
 
-/// spec 044 DEC-8 / spec 031 FR66: dedicated OS runner pool for `Kind::Lean` module builds, so
-/// Lake jobs waiting for a slot or running an in-process `lean` session never hold a `TaskManager`
-/// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`). A runner's module
-/// takes one of the build's slots ([`Slot`]) as a `lean` a job runs itself does.
-mod lean_runner {
+/// spec 044 DEC-8, spec 031 FR66, spec 010 FR116: the build's modules, each a piece of work that one of slean's threads does. No worker of the task
+/// manager's is at one, or waits for one, so the build goes on at any number of threads. A module takes one of the build's slots
+/// ([`Slot`]) as a `lean` that a job runs itself does, and [`count`] of them run at once.
+mod modules {
     use super::{Asker, Kind, Slot, count};
-    use slean_base::sync::{Condvar, Mutex};
-    use std::cmp::Ordering;
-    use std::collections::BinaryHeap;
+    use slean_base::desks;
+    use slean_base::sync::{Condvar, Mutex, MutexGuard};
+    use std::cmp::Reverse;
+    use std::collections::BTreeMap;
 
     type Job = Box<dyn FnOnce() + Send + 'static>;
 
-    struct Entry {
-        priority: u32,
-        seq: u64,
-        job: Job,
-    }
-
-    impl PartialEq for Entry {
-        fn eq(&self, other: &Self) -> bool {
-            self.priority == other.priority && self.seq == other.seq
-        }
-    }
-    impl Eq for Entry {}
-    impl PartialOrd for Entry {
-        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-            Some(self.cmp(other))
-        }
-    }
-    impl Ord for Entry {
-        fn cmp(&self, other: &Self) -> Ordering {
-            self.priority
-                .cmp(&other.priority)
-                .then_with(|| other.seq.cmp(&self.seq))
-        }
-    }
-
     struct State {
-        shutdown: bool,
-        seq: u64,
-        spawned: usize,
-        busy: usize,
-        /// How many of the busy ones run a job: the others free what modules left.
+        /// Those that wait for a place, the highest priority first, the first to ask among equals.
+        waiting: BTreeMap<(Reverse<u32>, u64), Job>,
+        asked: u64,
+        /// How many places are taken: one for each piece that's at a module, or frees what it left.
+        places: usize,
+        /// How many of these are at a module.
         at_work: usize,
-        queue: BinaryHeap<Entry>,
-        threads: Vec<slean_base::thread::JoinHandle<()>>,
+        /// How often [`ONE_LESS`] was told.
+        told: u64,
+        /// The build ends, and nobody frees anything any more.
+        ends: bool,
     }
 
     static STATE: Mutex<State> = Mutex::new(State {
-        shutdown: false,
-        seq: 0,
-        spawned: 0,
-        busy: 0,
+        waiting: BTreeMap::new(),
+        asked: 0,
+        places: 0,
         at_work: 0,
-        queue: BinaryHeap::new(),
-        threads: Vec::new(),
+        told: 0,
+        ends: false,
     });
-    static WAKE: Condvar = Condvar::new();
+    /// A module has ended, or a place is free, or one is taken and its piece lies in the queue.
+    static ONE_LESS: Condvar = Condvar::new();
+
+    fn state() -> MutexGuard<'static, State> {
+        STATE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    impl State {
+        fn tells(&mut self) {
+            self.told += 1;
+            ONE_LESS.notify_all();
+        }
+    }
 
     thread_local! {
-        static ON_RUNNER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-        /// The slot of this runner's module, while it has one.
+        /// The slot of the module that this thread is at, while it has one.
         static SLOT: std::cell::RefCell<Option<Slot>> = const { std::cell::RefCell::new(None) };
     }
 
-    /// The calling runner has a slot ([`SLOT`]), until this is dropped.
-    struct HasSlot;
-
-    impl HasSlot {
-        fn take(priority: u32) -> HasSlot {
-            SLOT.set(Some(Slot::take(Kind::Lean, priority, Asker::Runner)));
-            HasSlot
-        }
+    /// Whether the current thread is at one of the build's modules, which has its slot.
+    pub(super) fn is_at_one() -> bool {
+        SLOT.with_borrow(Option::is_some)
     }
 
-    impl Drop for HasSlot {
-        fn drop(&mut self) {
-            drop(SLOT.take());
-        }
-    }
-
-    /// spec 031 FR144: the calling runner's module gives its slot back, and waits for its turn.
+    /// spec 031 FR144: the calling thread's module gives its slot back, and waits for its turn.
     pub(super) fn takes_another_slot() {
         drop(SLOT.take());
         let priority = super::schedule::current();
-        SLOT.set(Some(Slot::take(Kind::Lean, priority, Asker::Runner)));
+        SLOT.set(Some(Slot::take(Kind::Lean, priority, Asker::Module)));
     }
 
-    /// Whether the current thread is one of [`lean_runner`]'s dedicated `Kind::Lean` slots.
-    pub(super) fn on_runner() -> bool {
-        ON_RUNNER.with(|c| c.get())
-    }
-
-    /// Enqueues `job` to run on one of at most `count()` dedicated `Kind::Lean` runner threads,
-    /// prioritized by `priority` (highest first, FIFO among equals). Returns immediately without
-    /// blocking the caller's `TaskManager` worker.
+    /// `job` runs once there's a place, before the others that wait if its `priority` is higher. Returns at once.
     pub(super) fn enqueue(priority: u32, job: Job) {
-        let limit = count().max(1);
-        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
-        let seq = st.seq;
-        st.seq += 1;
-        st.queue.push(Entry { priority, seq, job });
-        // Spawn a new runner lazily while demand exceeds idle runners and we are under `count()`.
-        let idle = st.spawned.saturating_sub(st.busy);
-        if st.queue.len() > idle && st.spawned < limit && !st.shutdown {
-            st.spawned += 1;
-            let idx = st.spawned;
-            let name = format!("lake-lean-{idx}");
-            match slean_rt::init::spawn_lean_thread_unbound(Some(&name), worker_loop) {
-                Ok(h) => st.threads.push(h),
-                Err(_) => {
-                    st.spawned -= 1;
-                    // Fallback: run directly on a fresh standard thread if `spawn_lean_thread` failed.
-                    if let Some(e) = st.queue.pop() {
-                        drop(st);
-                        (e.job)();
-                        return;
-                    }
-                }
-            }
-        }
-        WAKE.notify_one();
-    }
-
-    fn worker_loop() {
-        let state = || STATE.lock().unwrap_or_else(|e| e.into_inner());
-        loop {
-            let first = {
-                let mut st = state();
-                loop {
-                    if let Some(e) = st.queue.peek() {
-                        break e.priority;
-                    }
-                    if st.shutdown {
-                        st.spawned = st.spawned.saturating_sub(1);
-                        WAKE.notify_all();
-                        return;
-                    }
-                    st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
-                }
-            };
-            // The slot first: the module that then runs is the first one when it may start.
-            let _slot = HasSlot::take(first);
-            let entry = {
-                let mut st = state();
-                let e = st.queue.pop();
-                st.busy += usize::from(e.is_some());
-                st.at_work += usize::from(e.is_some());
-                e
-            };
-            let Some(entry) = entry else {
-                continue; // another runner took it
-            };
-            struct RunnerGuard;
-            impl Drop for RunnerGuard {
-                fn drop(&mut self) {
-                    let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
-                    st.busy = st.busy.saturating_sub(1);
-                }
-            }
-            struct AtWork;
-            impl Drop for AtWork {
-                fn drop(&mut self) {
-                    ON_RUNNER.with(|c| c.set(false));
-                    let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
-                    st.at_work = st.at_work.saturating_sub(1);
-                    if st.shutdown {
-                        WAKE.notify_all();
-                    }
-                }
-            }
-            ON_RUNNER.with(|c| c.set(true));
-            let _guard = RunnerGuard;
-            let at_work = AtWork;
-            super::wait_if_ending();
-            (entry.job)();
-            drop(at_work);
-            // (not at the build's end: the process's end frees everything)
-            if let Some((_, after)) = super::IN_PROCESS.get() {
-                while !state().shutdown && after() {}
-            }
+        let mut st = state();
+        let at = (Reverse(priority), st.asked);
+        st.asked += 1;
+        st.waiting.insert(at, job);
+        // (once the build ends, only the places that are taken still go on to another one: [`wait_for_all`])
+        if st.places < count().max(1) && !st.ends {
+            st.places += 1;
+            drop(st);
+            begins_one(priority);
         }
     }
 
-    /// The build's end: once the modules that are queued or run have run, and no thread takes another.
-    pub(super) fn wait_for_modules() {
-        let threads = {
-            let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
-            st.shutdown = true;
-            WAKE.notify_all();
-            std::mem::take(&mut st.threads)
+    /// The piece that a place is taken for: the first module of those that wait when it begins.
+    fn begins_one(rank: u32) {
+        let piece = || {
+            let _place = OnesPlace;
+            at_one();
         };
-        if slean_rt::ending::is_work_done() {
-            // spec 044 FR53: (one that frees what a module left goes with the process; and what is queued once all have left, by
-            // code that goes on beside one that exits, is nobody's to run)
-            let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
-            while st.at_work > 0 || !(st.queue.is_empty() || st.spawned == 0) {
-                st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
-            }
-            // (a handle that is dropped waits for a thread past its work)
-            std::mem::forget(threads);
+        drop(desks::later(desks::Kind::ranked(u64::from(rank)), piece));
+        state().tells();
+    }
+
+    fn at_one() {
+        let first = state().waiting.first_key_value().map(|(at, _)| at.0.0);
+        let Some(priority) = first else {
             return;
+        };
+        // The slot first: the module that then runs is the first one when it may start.
+        SLOT.set(Some(Slot::take(Kind::Lean, priority, Asker::Module)));
+        let mut st = state();
+        let job = st.waiting.pop_first();
+        st.at_work += usize::from(job.is_some());
+        drop(st);
+        let Some((_, job)) = job else {
+            return;
+        };
+        let at_work = AtWork;
+        super::wait_if_ending();
+        job();
+        drop(at_work);
+        // (not at the build's end: the process's end frees everything)
+        if let Some((_, after)) = super::IN_PROCESS.get() {
+            while !state().ends && after() {}
         }
-        for h in threads {
-            let _ = h.join();
+    }
+
+    /// One of [`State::places`], until its piece is over, by a panic too. It goes to the next module that waits then, in a piece of its own: what's more
+    /// urgent goes first.
+    struct OnesPlace;
+
+    impl Drop for OnesPlace {
+        fn drop(&mut self) {
+            drop(SLOT.take());
+            let mut st = state();
+            let next = st.waiting.first_key_value().map(|(at, _)| at.0.0);
+            if let Some(next) = next {
+                drop(st);
+                return begins_one(next);
+            }
+            st.places -= 1;
+            st.tells();
         }
-        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
-        st.shutdown = false;
-        st.spawned = 0;
-        st.busy = 0;
+    }
+
+    /// One of [`State::at_work`], until its module has ended.
+    struct AtWork;
+
+    impl Drop for AtWork {
+        fn drop(&mut self) {
+            let mut st = state();
+            st.at_work -= 1;
+            st.tells();
+        }
+    }
+
+    /// The build's end: once the modules that wait or run have run.
+    pub(super) fn wait_for_all() {
+        // spec 044 FR53: one that frees what a module left goes with the process, and what's queued by code that goes on beside one that
+        // exits is nobody's to wait for once no module runs
+        let is_done = slean_rt::ending::is_work_done();
+        let is_over =
+            |st: &State| st.places == 0 || is_done && st.at_work == 0 && st.waiting.is_empty();
+        let mut st = state();
+        st.ends = true;
+        while !is_over(&st) {
+            // (spec 010 FR91: it does what nobody has begun, as there may be no thread for it. Whatever changes meanwhile is told, and it looks again.)
+            let told = st.told;
+            drop(st);
+            desks::does_what_lies_there();
+            st = desks::rests(|| {
+                let st = ONE_LESS.wait_while(state(), |st| st.told == told && !is_over(st));
+                st.unwrap_or_else(|e| e.into_inner())
+            });
+        }
+        st.ends = is_done;
     }
 }
 
-/// spec 044 DEC-8: enqueues a module build onto `lake_workers`'s dedicated `Kind::Lean` runner
-/// pool (bounded to `count()` threads, prioritized by `priority`), returning immediately so the
-/// calling `TaskManager` worker is never blocked waiting for a slot or running an in-process
-/// `lean` session.
+/// spec 044 DEC-8: a module's build, as a piece of work for slean's threads ([`modules`]): the one with the highest `priority` first. Returns at once, so
+/// that no worker of the task manager's waits for a slot or runs a session.
 pub fn enqueue_lean_job(priority: u32, job: impl FnOnce() + Send + 'static) {
-    lean_runner::enqueue(priority, Box::new(job));
+    modules::enqueue(priority, Box::new(job));
 }
 
 /// The build's processes of one kind running at once ([`Slot`]): at most `n`, the waiting asker with
@@ -403,14 +353,25 @@ static SLOT_FREED: [Condvar; 2] = [Condvar::new(), Condvar::new()];
 /// Who asks for a slot.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Asker {
-    /// A thread of [`lean_runner`]'s: waiting, it holds nothing another needs.
-    Runner,
+    /// One of the build's modules ([`modules`]): waiting, it holds nothing another needs.
+    Module,
     /// A job on a thread of the task manager's, or another thread.
     Job {
         /// Whether it holds, while it waits, a worker the queued tasks need (spec 010 FR47: as many
         /// were lent as may be).
         holds_worker: bool,
     },
+}
+
+impl Asker {
+    /// `f`, a wait for a slot or a lane. A module's thread is one of slean's, and another one has its place meanwhile (spec 010 FR116): who has the
+    /// slot may be a job, whose run needs that place.
+    fn waits<R>(self, f: impl FnOnce() -> R) -> R {
+        match self {
+            Asker::Module => slean_base::desks::rests(f),
+            Asker::Job { .. } => f(),
+        }
+    }
 }
 
 /// spec 031 FR66: one of the build's slots of a kind, until dropped, and for a module's `lean` a
@@ -433,19 +394,28 @@ impl Slot {
         let me = (priority, std::cmp::Reverse(s.next));
         s.next += 1;
         let holds_worker = kind == Kind::Lean && asker == (Asker::Job { holds_worker: true });
-        if holds_worker {
-            while s.jobs >= n.min(s.at_most) {
-                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
-            }
-        } else {
+        if !holds_worker {
             s.waiting.push(me);
-            while s.running >= n.min(s.at_most) || s.waiting.peek() != Some(&me) {
-                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
-            }
+        }
+        let is_mine = |s: &Slots| match holds_worker {
+            true => s.jobs < n.min(s.at_most),
+            false => s.running < n.min(s.at_most) && s.waiting.peek() == Some(&me),
+        };
+        if !is_mine(&s) {
+            drop(s);
+            let waits = || {
+                let s = slots.lock().unwrap_or_else(|e| e.into_inner());
+                freed
+                    .wait_while(s, |s| !is_mine(s))
+                    .unwrap_or_else(|e| e.into_inner())
+            };
+            s = asker.waits(waits);
+        }
+        if !holds_worker {
             s.waiting.pop();
         }
         s.running += 1;
-        s.jobs += u64::from(asker != Asker::Runner);
+        s.jobs += u64::from(asker != Asker::Module);
         if kind == Kind::Lean {
             BEGAN.set(Some(Began {
                 made_less: s.made_less,
@@ -458,7 +428,7 @@ impl Slot {
         let lane = match kind {
             // (the sessions of this process hold lanes too)
             Kind::Lean if holds_worker => machine().and_then(|m| m.try_acquire()),
-            Kind::Lean => machine().map(|m| m.acquire()),
+            Kind::Lean => asker.waits(|| machine().map(|m| m.acquire())),
             Kind::Other => None,
         };
         Slot { kind, asker, lane }
@@ -473,7 +443,7 @@ impl Drop for Slot {
             .lock()
             .unwrap_or_else(|e| e.into_inner());
         s.running -= 1;
-        s.jobs -= u64::from(self.asker != Asker::Runner);
+        s.jobs -= u64::from(self.asker != Asker::Module);
         // (a build that met the limit once isn't held back for good. Those that began before say nothing of the new number: where one may run at once, one
         // that began after that has to end before two may)
         let since =
@@ -506,9 +476,8 @@ impl Drop for Slot {
 /// minutes that held every slot (LeanCert: 1-second modules waited 324 s behind
 /// `Mathlib.Tactic.Widget.StringDiagram:c.o`).
 pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
-    // A `Kind::Lean` job running on `lean_runner` already owns its slot and machine lane without
-    // occupying a `TaskManager` worker (spec 044 DEC-8).
-    if kind == Kind::Lean && lean_runner::on_runner() {
+    // One of the build's modules has its slot and its lane already ([`modules`]).
+    if kind == Kind::Lean && modules::is_at_one() {
         wait_if_ending();
         return f();
     }
@@ -580,13 +549,17 @@ pub(crate) fn with_slot_again<R>(kind: Kind, mut f: impl FnMut() -> Result<R, R>
     loop {
         let (r, again) = with_slot(kind, || match f() {
             Ok(r) => (r, false),
-            Err(r) => (r, kind == Kind::Lean && refused()),
+            Err(r) => {
+                // (this process may have the threads that it lacked)
+                slean_base::desks::all_that_sleep_end();
+                (r, kind == Kind::Lean && refused())
+            }
         });
         if !again {
             return r;
         }
-        if lean_runner::on_runner() {
-            lean_runner::takes_another_slot();
+        if modules::is_at_one() {
+            modules::takes_another_slot();
         }
     }
 }
@@ -786,8 +759,8 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         let noted = noted.as_ref();
         if !OUT_OF_PROCESS.with(|c| c.get())
             && let Some((runner, _)) = IN_PROCESS.get()
-            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
-            // which the helpers of the sessions running beside it leave room for.
+            // spec 010 FR58: the module holds a place in the process's thread budget, which the helpers of whoever still asks that for them leave
+            // room for. (It goes when nobody does any more.)
             && let Some(here) =
                 slean_base::desks::occupies(|| runner(lean, args, &env, noted))
         {
@@ -886,6 +859,8 @@ mod muxed {
     struct Pool {
         with: Option<(String, Vec<(String, String)>)>,
         workers: Vec<Arc<Muxed>>,
+        /// One is being started.
+        one_comes: bool,
         next_id: u64,
         unavailable: bool,
     }
@@ -1035,16 +1010,30 @@ mod muxed {
                 .iter()
                 .filter(|w| !w.draining.load(Ordering::Acquire))
                 .count();
-            if live < max_workers {
+            if live < max_workers && !pool.one_comes {
                 let budget = super::worker_budget_mib(
                     super::build_budget_mib(),
                     super::build_anon_mib(),
                     max_workers - live,
                 );
-                match start(lean, env, budget, at_once) {
+                // (without the lock: `slean_base::thread::with_room`)
+                pool.one_comes = true;
+                drop(g);
+                let started = start(lean, env, budget, at_once);
+                g = lock(&POOL);
+                let pool = g.get_or_insert_with(Pool::default);
+                pool.one_comes = false;
+                match started {
+                    Some(w) if pool.unavailable => {
+                        // (the build's end has come meanwhile, and didn't see it)
+                        drop(g);
+                        end(&w);
+                        return None;
+                    }
                     Some(w) => {
                         let place = Place::take(&w, id);
                         pool.workers.push(w);
+                        ROOM.notify_all();
                         return Some(place);
                     }
                     None => {
@@ -1085,7 +1074,8 @@ mod muxed {
         rss_budget_mib: u64,
         at_once: usize,
     ) -> Option<Arc<Muxed>> {
-        let mut child = Command::new(lean)
+        let mut command = Command::new(lean);
+        let command = command
             .arg("--lake-worker")
             .arg(rss_budget_mib.to_string())
             .arg(at_once.to_string())
@@ -1093,9 +1083,8 @@ mod muxed {
             .envs(slean_rt::runs::worker_variable())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
-            .spawn()
-            .ok()?;
+            .stderr(Stdio::inherit());
+        let mut child = slean_base::thread::with_room(|| command.spawn()).ok()?;
         let stdin = child.stdin.take()?;
         let mut stdout = BufReader::new(child.stdout.take()?);
         let mut ready = String::new();
