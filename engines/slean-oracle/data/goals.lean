@@ -23,6 +23,12 @@ elab "goal " n:num t:command : command => do
   let made ← liftTermElabM <| (made.qsort (·.1.lt ·.1)).toList.mapM fun (name, c) => do
     -- (`omega`'s proof is another one on purpose where it looks up an atom past the tenth, DIFFERENCES.md: what it proves is compared.)
     let value := (c.value? (allowOpaque := true)).filter (!·.getUsedConstants.contains ``Omega.LinearCombo.coordinate_eval)
+    -- (The proof that `bv_decide`'s solver writes, a text, is another one where the solver sorts what counts as equal: whose sort it is, is the C++
+    -- library's to say, spec 028 DEC-9. That the text is there is compared, and all that's proved with it. Its name: digits and underscores behind.)
+    let isCertificate := match name.toString.splitOn "_cert_def_" with
+      | [_, behind] => !behind.isEmpty && behind.all fun c => c.isDigit || c == '_'
+      | _ => false
+    let value := value.map fun v => if isCertificate && v.isStringLit then mkStrLit "a certificate" else v
     let says ← value.mapM fun v => (Meta.ppExpr v : MetaM Format)
     return s!"{name} : {← Meta.ppExpr c.type} := {says} {(c.type.hash, value.map (·.hash))}"
   set before
