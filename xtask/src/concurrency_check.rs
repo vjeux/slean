@@ -154,16 +154,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "PERF-CORPUS-LAKE: reads a worker's answers",
     ),
     (
-        "ports/slean-lake/src/plan/record.rs",
-        1,
-        "PERF-CORPUS-LAKE: a table's parts",
-    ),
-    (
-        "ports/slean-lake/src/util/git_prefetch.rs",
-        1,
-        "PERF-CORPUS-LAKE: git's answers",
-    ),
-    (
         "ports/slean-lean/src/env/parallel_import.rs",
         1,
         "OLEAN/DB: an import's extensions",

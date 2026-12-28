@@ -33,8 +33,6 @@ thread	engines/slean-term/src/bulk.rs	3
 thread	ports/slean-kernel-lean/src/stack.rs	2
 thread	ports/slean-lake/src/build/lake_workers.rs	1
 thread	ports/slean-lake/src/build/signals.rs	1
-thread	ports/slean-lake/src/plan/record.rs	1
-thread	ports/slean-lake/src/util/git_prefetch.rs	1
 thread	ports/slean-lean/src/env/parallel_import.rs	1
 thread	ports/slean-lean/src/grind/egraph_store.rs	1
 process	engines/slean-driver/src/build_cli.rs	1
