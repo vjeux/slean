@@ -2533,6 +2533,16 @@ fn substring_impls_match_lean() {
         p::string_to_raw_substring(s("héllo"))
     ));
     assert_eq!(idx(sb::substring_nextn(&ss(), Nat::small(3), pos(0))), 4);
+    // (as many steps as nobody goes through one by one; and where the end is inside a character, which no step meets, each one counts)
+    assert_eq!(
+        idx(sb::substring_nextn(&ss(), Nat::small(1 << 62), pos(0))),
+        12
+    );
+    let inside = SubstringRaw::mk(s("αβ"), pos(1), pos(3));
+    assert_eq!(
+        idx(sb::substring_nextn(&inside, Nat::small(1000), pos(0))),
+        1001
+    );
     let bad = SubstringRaw::mk(s("abc"), pos(1), pos(7));
     assert_eq!(idx(sb::substring_repair(bad).stop_pos().clone()), 3);
     assert!(sb::string_pos_raw_substr_eq(
