@@ -240,10 +240,23 @@ pub struct Checker<'a, C> {
 #[derive(Default)]
 pub struct Overlay {
     parts: LocalParts,
-    /// The ids the last checker interned there for itself: its names, its well-known terms.
-    own: Option<(Names, WellKnown)>,
+    /// The ids the last checker interned there for itself.
+    own: Option<Own>,
     /// Its table of facts, where it left it empty, so that the next checker allocates none.
     facts: Option<Box<Facts>>,
+}
+
+/// What a checker names itself: its names, its well-known terms.
+#[derive(Clone)]
+pub struct Own(Names, WellKnown);
+
+impl Own {
+    /// Puts them into `st`: into a store before it's frozen, say, on which each checker has them then ([`Checker::beside`]).
+    pub fn new(st: &mut impl TermsMut) -> Own {
+        let names = Names::new(st);
+        let known = WellKnown::new(st, &names);
+        Own(names, known)
+    }
 }
 
 impl Overlay {
@@ -273,8 +286,8 @@ struct WellKnown {
 }
 
 impl WellKnown {
-    fn new(st: &mut Local<'_>, n: &Names) -> WellKnown {
-        let c = |st: &mut Local<'_>, name: NameId| st.mk_const(name, LevelsId::EMPTY);
+    fn new<T: TermsMut>(st: &mut T, n: &Names) -> WellKnown {
+        let c = |st: &mut T, name: NameId| st.mk_const(name, LevelsId::EMPTY);
         let zero_list = st.intern_levels(&[LevelId::ZERO]);
         let char_ty = c(st, n.char_);
         let nil = st.mk_const(n.list_nil, zero_list);
@@ -296,6 +309,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A checker over `base` and `env` whose reductions ask `ctx` (spec 027 FR22).
     pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
         Self::take_up(base, &mut Overlay::default(), env, Box::new(ctx))
+    }
+
+    /// [`Checker::with_ctx`] over a store that has `own` itself: nothing is put into the checker's overlay before the first question.
+    pub fn beside(own: &Own, base: &'a Frozen, env: &'a Env, ctx: Box<C>) -> Checker<'a, C> {
+        let mut overlay = Overlay {
+            own: Some(own.clone()),
+            ..Overlay::default()
+        };
+        Self::take_up(base, &mut overlay, env, ctx)
     }
 
     /// `f` of a [`Checker::with_ctx`] on `overlay`, which an earlier session on the same store left, or an empty one.
@@ -329,14 +351,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         ctx: Box<C>,
     ) -> Checker<'a, C> {
         let mut st = Local::from_parts(base, &mut overlay.parts);
-        let (names, e) = overlay
-            .own
-            .get_or_insert_with(|| {
-                let names = Names::new(&mut st);
-                let e = WellKnown::new(&mut st, &names);
-                (names, e)
-            })
-            .clone();
+        let Own(names, e) = overlay.own.get_or_insert_with(|| Own::new(&mut st)).clone();
         let zeta_track = ctx.tracks_zeta_delta().then(ZetaDeltaFVars::default);
         let (rec_depth, max_rec_depth) = ctx.rec_depth();
         let mut c = Checker {
@@ -1535,6 +1550,40 @@ mod tests {
     use super::*;
     use crate::test_ctx::with_test_checker;
     use slean_term::decl::{ConstantVal, ConstructorVal, InductiveVal};
+
+    /// spec 027 FR39: a checker on a store that has what a checker names itself has nothing of its own as it begins, and the same names and terms as one that puts them in.
+    #[test]
+    fn a_checker_beside_its_names_begins_empty() {
+        let ctx = || crate::level::LevelOnlyCtx::new(false, false);
+        let (store, env) = (Store::new(), Env::new());
+        let own = Own::new(&mut store.builder());
+        let (with, without) = (store.freeze(), Store::new().freeze());
+        let beside = Checker::beside(&own, &with, &env, Box::new(ctx()));
+        let by_itself = Checker::with_ctx(&without, &env, ctx());
+        assert!(beside.st.is_empty() && !by_itself.st.is_empty());
+        let names = |c: &Checker<'_, _>| -> Vec<String> {
+            let all = c.names.all();
+            all.into_iter().map(|n| c.st.name_to_string(n)).collect()
+        };
+        assert_eq!(names(&beside), names(&by_itself));
+        fn says(st: &Local<'_>, e: ExprId) -> String {
+            match st.expr_view(e) {
+                ExprView::Const(n, us) => format!("{}.{:?}", st.name_to_string(n), st.levels(us)),
+                ExprView::App(f, a) => format!("({} {})", says(st, f), says(st, a)),
+                other => panic!("no other is well known: {other:?}"),
+            }
+        }
+        let terms = |c: &Checker<'_, _>| {
+            let e = &c.e;
+            let (numbers, strings) = (
+                [e.nat, e.nat_zero, e.nat_succ],
+                [e.string, e.string_of_list, e.char_of_nat],
+            );
+            let all = [&numbers[..], &strings, &[e.list_nil_char, e.list_cons_char]].concat();
+            all.into_iter().map(|e| says(&c.st, e)).collect::<Vec<_>>()
+        };
+        assert_eq!(terms(&beside), terms(&by_itself));
+    }
 
     /// `inductive New : Type | mk`
     struct NewType;
