@@ -591,10 +591,6 @@ pub mod exports {
     pub fn mk_diff_string(ds: LArray<Edit>) -> LString {
         LString::new(&super::mk_diff_string(&of_lean(&ds)))
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.wordDiff",
-        boxed
-    )]
     pub fn word_diff(s: &LString, t: &LString) -> LArray<Edit> {
         to_lean(super::word_diff(s.as_str(), t.as_str()))
     }

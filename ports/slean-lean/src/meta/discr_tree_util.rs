@@ -22,7 +22,6 @@ type T = Trie<Obj>;
 type Children = LArray<Prod<Key, T>>;
 
 /// `Trie.size t`.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
         match discr_trie_view(&discr_trie_force(t)) {

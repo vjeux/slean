@@ -118,6 +118,11 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.SafePoly";
     module "Lean.Meta.Tactic.Grind.SynthInstance";
     module "Lean.Meta.Tactic.Grind.AC.Var";
+    module "Lean.Elab.Tactic.Omega.MinNatAbs";
+    module "Lean.Elab.Tactic.Omega.OmegaM";
+    module "Lean.Meta.DiscrTree.Util";
+    module "Lean.Meta.Tactic.CasesOnStuckLHS";
+    module "Lean.Meta.Tactic.ExposeNames";
     module "Lean.Meta.Tactic.Grind.AC.DenoteExpr";
     module "Lean.Meta.Tactic.Grind.AC.VarRename";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.Reify";
