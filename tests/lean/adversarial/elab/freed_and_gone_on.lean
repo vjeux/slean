@@ -45,7 +45,11 @@ unsafe def farUnsafe (env : Environment) (n : Nat) (then_ : Spoilt) : IO String 
       let inst ← synthInstance (mkApp (mkConst `Far.Even) (mkRawNatLit 4))
       let .ok stx := Parser.runParserCategory (← getEnv) `term "far some 5" | throwError "no term"
       return s!"{← ppExpr r.expr}; {← whnf (double 2)}; {← ppExpr inst}; {stx.getKind}"
-    let (says, _, _) ← act.toIO { fileName := "", fileMap := default } { env }
+    let (says, left, _) ← act.toIO { fileName := "", fileMap := default } { env }
+    -- (For each equation that `simp` added there are tasks yet: the kernel's check, and what is said if something went wrong. One that still runs
+    -- reads what is freed here, and stock Lean ends by a signal.)
+    discard <| IO.wait left.env.checked
+    discard <| IO.wait (← (Language.SnapshotTree.mk default left.snapshotTasks).waitAll)
     env.freeRegions
     pure says
   match then_ with
