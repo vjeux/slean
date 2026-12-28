@@ -366,8 +366,6 @@ pub mod lean {
                 pub static INST_INHABITED_DECLARATION_RANGES_DEFAULT: lean_types::lean::data::declaration_range::DeclarationRanges = "l_Lean_instInhabitedDeclarationRanges_default";
                 /// `Lean.instToExprDeclarationRanges`
                 pub static INST_TO_EXPR_DECLARATION_RANGES: lean_types::lean::to_expr::ToExpr<lean_types::lean::data::declaration_range::DeclarationRanges> = "l_Lean_instToExprDeclarationRanges";
-                /// `Lean.instInhabitedDeclarationRanges`
-                pub static INST_INHABITED_DECLARATION_RANGES: lean_types::init::prelude::Inhabited<lean_types::lean::data::declaration_range::DeclarationRanges> = "l_Lean_instInhabitedDeclarationRanges";
             }
         }
         pub mod format {
@@ -490,10 +488,6 @@ pub mod lean {
                     pub static INST_FROM_JSON_RANGE: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::basic_aux::Range> = "l_Lean_Lsp_instFromJsonRange";
                     /// `Lean.Lsp.instOrdRange`
                     pub static INST_ORD_RANGE: lean_types::init::data::ord::basic::Ord<lean_types::lean::data::lsp::basic_aux::Range> = "l_Lean_Lsp_instOrdRange";
-                    /// `Lean.Lsp.instBEqRange`
-                    pub static INST_B_EQ_RANGE: lean_types::init::prelude::BEq<lean_types::lean::data::lsp::basic_aux::Range> = "l_Lean_Lsp_instBEqRange";
-                    /// `Lean.Lsp.instHashableRange`
-                    pub static INST_HASHABLE_RANGE: lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::basic_aux::Range> = "l_Lean_Lsp_instHashableRange";
                     /// `Lean.Lsp.instToJsonRange`
                     pub static INST_TO_JSON_RANGE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::basic_aux::Range> = "l_Lean_Lsp_instToJsonRange";
                 }
@@ -650,12 +644,8 @@ pub mod lean {
                     pub static INST_FROM_JSON_LEAN_I_LEAN_HEADER_SETUP_INFO_PARAMS: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanILeanHeaderSetupInfoParams> = "l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams";
                     /// `Lean.Lsp.instToJsonLeanQueryModuleResponse`
                     pub static INST_TO_JSON_LEAN_QUERY_MODULE_RESPONSE: lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::data::lsp::internal::LeanQueryModuleResponse> = "l_Lean_Lsp_instToJsonLeanQueryModuleResponse";
-                    /// `Lean.Lsp.instHashableRefIdent`
-                    pub static INST_HASHABLE_REF_IDENT: lean_types::init::prelude::Hashable<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instHashableRefIdent";
                     /// `Lean.Lsp.RefIdent.instFromJsonRefIdentJsonRepr`
                     pub static INST_FROM_JSON_REF_IDENT_JSON_REPR: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::RefIdentJsonRepr> = "l_Lean_Lsp_RefIdent_instFromJsonRefIdentJsonRepr";
-                    /// `Lean.Lsp.instBEqRefIdent`
-                    pub static INST_B_EQ_REF_IDENT: lean_types::init::prelude::BEq<lean_types::lean::data::lsp::internal::RefIdent> = "l_Lean_Lsp_instBEqRefIdent";
                     /// `Lean.Lsp.instFromJsonLeanImportClosureParams`
                     pub static INST_FROM_JSON_LEAN_IMPORT_CLOSURE_PARAMS: lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::data::lsp::internal::LeanImportClosureParams> = "l_Lean_Lsp_instFromJsonLeanImportClosureParams";
                     /// `Lean.Lsp.instToJsonLeanImportClosureParams`

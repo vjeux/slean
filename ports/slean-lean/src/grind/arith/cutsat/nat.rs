@@ -6,22 +6,24 @@
 //! Safe code over lean-types handles and lean-containers;
 //! entries from export!.
 
+use super::known::{Given, le};
 use super::util::{get, modify};
 use crate::grind::handles::{Res, meta, sym};
 use crate::grind::util::apps;
 use crate::meta::inst_testers::{self, LibInst};
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use lean_obj::{Int, Nat, Value};
-use lean_types::init::data::int::linear::Poly;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{LeCnstr, LeCnstrProof};
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::linear::Poly;
+use slean_base::number::Integer;
+use slean_meta_arena::grind::cutsat::cnstr::{LeWhy, Why};
 use slean_rt::containers::PersistentHashMapExt;
 
 names! {
@@ -196,9 +198,10 @@ pub fn nat_to_int(g: &mut GoalM<'_>, a: Expr) -> Res<Prod<Expr, Expr>> {
     Ok(Prod::new(b, h))
 }
 
-/// `-x ≤ 0` (`.add (-1) x (.num 0)`).
-fn neg_var_poly(x: Nat) -> Poly {
-    Poly::add(Int::from_i64(-1), x, Poly::num(Int::from_i64(0)))
+/// Asserts `-x ≤ 0` (`.add (-1) x (.num 0)`), which `given` says.
+fn assert_not_below_zero(g: &mut GoalM<'_>, x: &Nat, given: Given) -> Res<()> {
+    let p = Poly::new(vec![(-Integer::ONE, x.into())], Integer::ZERO);
+    super::le_cnstr::assert(g, le(p, LeWhy::Common(Why::Given(given))))
 }
 
 /// `assertNatCast e x`: when `e` is `↑a` (`instNatCastInt`, `a` not a numeral or a defined
@@ -221,9 +224,7 @@ pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
         return Ok(());
     }
     mk_nat_var(g, a.clone())?;
-    let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::of_nat_nonneg(a.clone()));
-    crate::grind::arith::cutsat::le_cnstr::assert(g, c)?;
-    Ok(())
+    assert_not_below_zero(g, &x, Given::OfNatNonneg(a.clone()))
 }
 
 /// `isNatTerm e`.
@@ -322,9 +323,7 @@ pub fn assert_nonneg(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
         return Ok(());
     };
     let h = apps(konst(NONNEG_TO_POLY.get()), [e, h]);
-    let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::bound(h));
-    crate::grind::arith::cutsat::le_cnstr::assert(g, c)?;
-    Ok(())
+    assert_not_below_zero(g, &x, Given::Bound(h))
 }
 
 static INT_ITE: lean_obj::LeanLazy<Expr> = lean_obj::LeanLazy::new(|| {
