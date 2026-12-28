@@ -10,8 +10,6 @@ memory	ports/slean-lean/src/env/import_census.rs	3
 thread	engines/slean-base/src/desks.rs	2
 thread	engines/slean-base/src/sync.rs	1
 thread	engines/slean-base/src/thread.rs	2
-thread	engines/slean-cadical/src/app.rs	1
-thread	engines/slean-driver/src/cadical_search.rs	2
 thread	engines/slean-ir/src/jit/aot.rs	1
 thread	engines/slean-kernel/src/nbe/run.rs	4
 thread	engines/slean-olean/src/ndjson/read.rs	1
@@ -121,8 +119,6 @@ tuning	ports/slean-lean/src/elab/proof_cache.rs	1
 tuning	ports/slean-lean/src/env/session_base.rs	2
 tuning	ports/slean-lean/src/server/snapshot_rpc.rs	2
 timed-wait	engines/slean-base/src/sync.rs	5
-timed-wait	engines/slean-cadical/src/app.rs	1
-timed-wait	engines/slean-driver/src/cadical_search.rs	1
 timed-wait	engines/slean-driver/src/repl/ext.rs	1
 timed-wait	engines/slean-driver/src/repl/supervise.rs	2
 timed-wait	engines/slean-driver/src/verify_batch.rs	2

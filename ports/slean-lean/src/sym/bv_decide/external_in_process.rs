@@ -6,10 +6,10 @@
 //! over slean-cadical) drives the same CaDiCaL exactly as that binary's `main` does with these
 //! arguments (configuration, then each `--option` in order, the proof traced, `read_dimacs` on the
 //! DIMACS file `runExternal` wrote, `solve`), with the proof written to memory and then to
-//! `proofOutput`, as the binary would have. The search runs on a scoped thread while the caller's
-//! keeps `runInterruptible`'s watch: the same budget and sleep
+//! `proofOutput`, as the binary would have. The search runs on the calling thread, and CaDiCaL asks there
+//! whether `runInterruptible`'s watch would end it: the same budget and sleep
 //! accounting, the timeout checked before the interrupt and both before the result, the same
-//! exceptions; it only wakes as soon as the search ends instead of at the end of a sleep. The
+//! exceptions; its answer only comes as soon as the search ends instead of at the end of a sleep. The
 //! verdicts map to the command line's: the witness is `val i` for `1..=vars`, as `print_witness`
 //! prints it, and an unknown result is the binary's `c UNKNOWN` line. What only the binary
 //! reports exactly (an option it rejects, a DIMACS file it cannot read) runs the binary.
@@ -28,8 +28,8 @@ type Res<T> = Result<T, Exception>;
 
 /// The in-process search: `args` (the solver's command line), the DIMACS problem, the time budget
 /// in milliseconds and whether the elaboration was cancelled, to the outcome and the LRAT proof;
-/// `None` when the binary has to run (an option or a problem only it reports exactly, or no
-/// thread). slean-driver's, over slean-cadical, registered at startup ([`set_search`]): this crate
+/// `None` when the binary has to run (an option or a problem only it reports exactly, or less stack left than the
+/// binary has). slean-driver's, over slean-cadical, registered at startup ([`set_search`]): this crate
 /// does not depend on CaDiCaL, whose C++ build would come before its compile (spec 004 FR37).
 pub type Search = fn(&[String], &[u8], u64, &mut dyn FnMut() -> bool) -> Option<(Outcome, Vec<u8>)>;
 
