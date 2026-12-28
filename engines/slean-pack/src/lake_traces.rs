@@ -866,8 +866,14 @@ pub fn fill_new(
 }
 
 /// spec 043 FR34: what slean's Lake has written down of the module whose own pack is at `own`, and what the module's trace says that's there with it:
-/// none where the trace, which would be at `trace`, is a file of its own ([`own_key`]).
+/// none where the trace, which would be at `trace`, is a file of its own ([`own_key`]), and none where that pack isn't the module any more (`crate::held::own_by`):
+/// stock Lake has built it since, or taken it from its cache, and leaves the pack there. (It's asked now: another process may have done so since this one
+/// asked.)
 pub fn kept_in(own: &Path, trace: &Path) -> Option<(Vec<u8>, Kept)> {
+    let is = own_by(&Part::Olean.beside(own), &crate::held::Observed);
+    if !matches!(is, Own::Pack(_)) {
+        return None;
+    }
     let slot = read_slot(own, SectionKind::LakeTraces)?;
     let (mut records, behind) = decode_with(&slot)?;
     let trace = records.remove(&own_key(trace)?)?;

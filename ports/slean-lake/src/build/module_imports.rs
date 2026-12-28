@@ -2740,6 +2740,10 @@ fn build_lean_in(
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
             crate::cdn::compiling(Name::cast_ref(field(field(field(m, 0), 0), 1)));
             let trace_file = crate::config::module::trace_file(m.clone());
+            // spec 031 FR131: whether this module was built before, which is what says
+            // whether a `.hash` name too long for the filesystem is an error.
+            let built_before = crate::build::native_slean::held(m).is_some()
+                || slean_init::system::init::system::io::path_exists(&trace_file);
             let given = made.as_ref().and_then(|making| {
                 let given = crate::build::kept::given(&mut jm, m, presetup, &largs);
                 if crate::build::kept::is_on() {
@@ -2748,10 +2752,6 @@ fn build_lean_in(
                 }
                 given
             });
-            // spec 031 FR131: whether this module was built before, which is what says
-            // whether a `.hash` name too long for the filesystem is an error.
-            let built_before = crate::build::native_slean::held(m).is_some()
-                || slean_init::system::init::system::io::path_exists(&trace_file);
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
             // (Now, and not before: a trace of stock Lake's says until here that the `.slean` isn't the module, spec 017 FR81.)

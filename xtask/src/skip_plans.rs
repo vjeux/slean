@@ -6,7 +6,8 @@
 //! instance, a `simp` lemma, a notation); an import comes or goes; a module gets an error, and is repaired some steps later; a module is as it was before.
 //! Several edits can come before a build, one can be saved while a build runs, or while two run that nobody waits for in between, a build can be stopped at
 //! any moment, and one process can build twice, with an edit between. After a build that nobody disturbed each file has to be what a build from nothing
-//! gives, or, where that fails, each file that it leaves.
+//! gives, or, where that fails, each file that it leaves. In some plans stock Lake builds in the same directory between two of slean's builds, and the text may
+//! go back to what slean built last: from then on each build has to say what one from nothing says.
 //!
 //! The plans go through both kinds of modules, those of the module system and the others, and through builds with Lake's artifact cache and without. In half
 //! of them the first modules are those of packages beside the project; modules with the same imports share these, and some have an extension that keeps something of
@@ -19,10 +20,11 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub const USAGE: &str = "  skip-plans [--toolchain DIR] [--seed N] [--plans N] [--steps N] [--only K] [--jobs N]
+pub const USAGE: &str = "  skip-plans [--toolchain DIR] [--stock DIR] [--seed N] [--plans N] [--steps N] [--only K] [--jobs N]
       Random edits of small projects, one after another, saved between builds and while one runs, also of a build that's stopped (spec 043 FR34):
-      after each build that nobody disturbed every file is what a build from nothing gives. --only: the plan of that number alone (its
-      directory, target/skip-plans/K, has each build's log). Default: 200 plans of 12 steps, seed 1.
+      after each build that nobody disturbed every file is what a build from nothing gives. In a third of the plans stock Lake (--stock, default
+      LEAN_SYSROOT) builds there now and then, too. --only: the plan of that number alone (its directory, target/skip-plans/K, has each build's
+      log). Default: 200 plans of 12 steps, seed 1.
 ";
 
 /// How many names each module's declarations have. (Another one's now and then: whoever imports two that have one doesn't build.)
@@ -575,7 +577,12 @@ struct Came {
 }
 
 /// Goes through the plan `of` in `dir`; an error where a build leaves something else than one from nothing.
-fn run(of: (u64, u64), steps: usize, slean: &Path, dir: &Path) -> Result<Came, String> {
+fn run(
+    of: (u64, u64),
+    steps: usize,
+    [slean, stock]: [&Path; 2],
+    dir: &Path,
+) -> Result<Came, String> {
     let random = &mut Random::of_case(of.0, of.1);
     let mut plan = Plan::new(random);
     let with_cache = random.chance(1, 3).then(|| random.chance(1, 2));
@@ -606,11 +613,28 @@ fn run(of: (u64, u64), steps: usize, slean: &Path, dir: &Path) -> Result<Came, S
     let mut came = Came::default();
     let mut said = Vec::new();
     let mut left = BTreeSet::new();
+    let stock_builds = random.chance(1, 3);
+    let mut by_stock = false;
     for step in 0..=steps {
+        let built = plan.modules.clone();
         if step > 0 {
             (0..1 + random.below(3)).for_each(|_| said.push(plan.edit(random)));
         }
         plan.write(dir)?;
+        if stock_builds && step > 0 && random.chance(1, 3) {
+            Build::run(stock, dir, &format!("{step}.stock"), cache("cache"))?;
+            by_stock = true;
+            said.push("stock Lake builds".to_string());
+            match random.below(3) {
+                0 => {}
+                1 => said.push(plan.edit(random)),
+                _ => {
+                    plan.modules = built;
+                    said.push("all is as slean built it last".to_string());
+                }
+            }
+            plan.write(dir)?;
+        }
         // (a build of so small a project takes about a second)
         let moment = Duration::from_millis(random.below(1200));
         let mut in_one_process = false;
@@ -686,7 +710,11 @@ fn run(of: (u64, u64), steps: usize, slean: &Path, dir: &Path) -> Result<Came, S
         for package in &installed {
             its.over_a_pack(&mut new, package);
         }
-        if let Some(how) = its.differs(&new, &modules, true) {
+        let how = match by_stock {
+            true => its.says_otherwise(&new, with_cache.is_some()),
+            false => its.differs(&new, &modules, true),
+        };
+        if let Some(how) = how {
             return Err(format!("{how}, in build {step}\n  {}", said.join("\n  ")));
         }
         if step >= after && its.built {
@@ -704,7 +732,15 @@ fn run(of: (u64, u64), steps: usize, slean: &Path, dir: &Path) -> Result<Came, S
 }
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let known = ["toolchain", "seed", "plans", "steps", "only", "jobs"];
+    let known = [
+        "toolchain",
+        "stock",
+        "seed",
+        "plans",
+        "steps",
+        "only",
+        "jobs",
+    ];
     let args = Args::parse(args, &known)?;
     args.check(&known)?;
     let root = repo_root();
@@ -718,6 +754,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("toolchain")
         .map_or_else(|| root.join("target/slean-toolchain"), PathBuf::from);
     let slean = std::path::absolute(&slean).map_err(|e| format!("{}: {e}", slean.display()))?;
+    let stock = std::path::absolute(crate::util::stock_dir(args.value("stock"))?)
+        .map_err(|e| format!("--stock: {e}"))?;
     let (seed, plans, steps) = (
         number("seed", 1)?,
         number("plans", 200)?,
@@ -729,10 +767,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let out = root.join("target/skip-plans");
     let _ = std::fs::remove_dir_all(&out);
-    let jobs = crate::util::jobs(&args, 4 << 30);
+    let jobs = crate::util::jobs(&args, 1 << 29);
     let came = par_map(&which, jobs, |i| {
         let dir = out.join(i.to_string());
-        let came = run((seed, *i), steps, &slean, &dir);
+        let came = run((seed, *i), steps, [&slean, &stock], &dir);
         // (a plan that went well needs no directory)
         if came.is_ok() && which.len() > 1 {
             let _ = std::fs::remove_dir_all(&dir);

@@ -714,6 +714,52 @@ fn a_module_that_stock_lake_took_over_is_no_pack_s() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
+/// spec 043 FR34, spec 017 FR81: what slean's Lake wrote down of a module is there as long as its pack is the module. Stock Lake that builds the module leaves
+/// the pack there, beside its files; and one that takes the module from its cache does, too, beside its trace or its setup file; and a pack that another slean
+/// made isn't read. (Dec 28: a module that official Lake had built since stayed as slean had built it, by the record in its old pack, and the ones above it
+/// read official Lake's.)
+#[test]
+fn what_is_written_down_of_a_module_goes_with_it() {
+    use slean_pack::grown::{Asked, Kept};
+    let lib = library("written-down");
+    let build = lib.ancestors().nth(2).unwrap();
+    let (own, trace) = (lib.join("P/M.slean"), lib.join("P/M.trace"));
+    let setup = build.join("ir/P/M.setup.json");
+    for file in [&own, &setup] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    }
+    let raw = module_pack(name!("P.M"), 1);
+    std::fs::write(&own, &raw).unwrap();
+    let asked = Asked {
+        time: 1,
+        given: [2; 32],
+        record: Default::default(),
+    };
+    let kept = Kept {
+        asked: Some(asked),
+        grown: None,
+    };
+    let says = "{\"depHash\": \"0\"}".to_string();
+    lake_traces::fill_new(&own, &[(trace.clone(), says.clone())], &[], &kept).unwrap();
+    let there = Some((says.into_bytes(), kept));
+    let found = || lake_traces::kept_in(&own, &trace);
+    assert_eq!(found(), there);
+    for (file, stocks) in [
+        (lib.join("P/M.olean"), "stock Lean's"),
+        (trace.clone(), "{}"),
+        (setup, "{}"),
+    ] {
+        std::fs::write(&file, stocks).unwrap();
+        assert_eq!(found(), None, "{}", file.display());
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(found(), there);
+    }
+    let its = std::fs::read(&own).unwrap();
+    std::fs::write(&own, as_another(&its)).unwrap();
+    assert_eq!(found(), None);
+    let _ = std::fs::remove_dir_all(build.ancestors().nth(2).unwrap());
+}
+
 /// spec 031 FR106, spec 017 FR81: a `lake build` that looks for a module says which of stock Lake's files it asked about, those
 /// that aren't there too. (The record of an earlier build held after stock Lake had failed on the module: `lake build` said it
 /// was done, and `lean` that the module had no object file.)

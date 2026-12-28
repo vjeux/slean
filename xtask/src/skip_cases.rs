@@ -526,6 +526,27 @@ impl Build {
         self
     }
 
+    /// What it says otherwise than `new`, a build of the same files from nothing: whether it ends well, which modules fail, and each module's messages. For one in
+    /// whose directory stock Lake has built, too: some of its modules are stock Lean's files then. With Lake's artifact cache a module that comes out of that
+    /// says nothing (stock Lake's neither), so some messages can be missing then.
+    pub(crate) fn says_otherwise(&self, new: &Build, with_cache: bool) -> Option<String> {
+        use crate::corpus::compare::{lean_result, normalize_log};
+        let of = |build: &Build| {
+            let log = normalize_log(&build.said, &[]);
+            let mut said: Vec<String> = log.blocks.iter().filter_map(|b| lean_result(b)).collect();
+            said.sort();
+            // (which targets: a script's build doesn't say how it ended)
+            let mut failed = log.summary;
+            failed.retain(|l| l.starts_with("- "));
+            (build.built, failed, said)
+        };
+        let (its, mut new) = (of(self), of(new));
+        if with_cache {
+            new.2.retain(|m| m.starts_with('✖') || its.2.contains(m));
+        }
+        (its != new).then(|| format!("it says {its:#?}, and from nothing: {new:#?}"))
+    }
+
     /// Both without the files of the package `name` that only one of them has: `self` was built over that package's pack, and `new` built its modules.
     pub(crate) fn over_a_pack(&mut self, new: &mut Build, name: &str) {
         let of_it = |f: &String| f.starts_with(&format!("{name}/"));
@@ -975,7 +996,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     if cases.is_empty() {
         return Err("no case".to_string());
     }
-    let jobs = crate::util::jobs(&args, 2 << 30);
+    let jobs = crate::util::jobs(&args, 1 << 29);
     let library = names_under(&[slean.join("lib/lean")], jobs)?;
     let library: FxHashSet<u64> = library.into_iter().flatten().collect();
     let out = root.join("target/skip-cases");

@@ -153,10 +153,18 @@ pub(crate) fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
             if rel.ends_with(".setup.json") {
                 continue;
             }
-            if rel.ends_with(".slean") {
+            // (an empty one is none: it says that the module has no outputs, whatever a package's pack has of it, `slean_pack::held::hide`)
+            if rel.ends_with(".slean") && !bytes.is_empty() {
                 // (its Lake records one by one, whose times move)
                 out.insert(rel.clone(), lake_traces::without_lake_records(bytes));
-                for (k, r) in lake_traces::read_pack(&p).unwrap_or_default() {
+                // (one that this xtask can't read would compare as one without records)
+                let records = lake_traces::read_pack(&p).ok_or_else(|| {
+                    format!(
+                        "{}: no pack of a slean with this xtask's number",
+                        p.display()
+                    )
+                })?;
+                for (k, r) in records {
                     out.insert(format!("{rel}#{k}"), r.data);
                 }
             } else {
