@@ -227,7 +227,6 @@ vars! {
     PATH, Run, "Where programs are.";
     MAKE, Run, "The `make` that `leanmake` runs.";
     USERNAME, Run, "The user's name, on Windows.";
-    PROCESSOR_IDENTIFIER, Run, "The processor's name, on Windows.";
     MACOSX_DEPLOYMENT_TARGET, Run, "The oldest macOS that what the C compiler makes is for.";
     ELAN_HOME, Run, "elan's directory.";
     GIT_CONFIG_GLOBAL, Run, "The user's git configuration.";

@@ -41,6 +41,88 @@ fn a_files_names_are_counted() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// `NUL` is a device, of which nothing else is told; a file may have a slash behind its name; and a file's names are counted by `symlinkMetadata`, too. All as official
+/// Lean 4.36.0 for Windows told them.
+#[test]
+fn a_device_and_a_files_other_names_are_told_as_lean_tells_them() {
+    use slean_rt_core::io::lean_io_symlink_metadata;
+    let dir = std::env::temp_dir().join(format!("slean-found-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("one"), "123").unwrap();
+    std::fs::hard_link(dir.join("one"), dir.join("two")).unwrap();
+    // the seconds of the last reading and writing, the size, the names, and the kind by its place in `IO.FS.FileType`
+    let told = |f: unsafe extern "C-unwind" fn(*mut lean_object) -> *mut lean_object,
+                name: &str| {
+        let name = Owned::string(name.as_bytes()).into_raw();
+        // SAFETY: `name` is this call's own, and so is the `IO` result, whose value is an `IO.FS.Metadata`: two times, then the size, the names and the kind.
+        unsafe {
+            let said = f(name);
+            lean_dec(name);
+            assert!(lean_io_result_is_ok(said));
+            let of = lean_io_result_get_value(said);
+            let time = |i| lean_ctor_get(lean_ctor_get(of, i), 0) == lean_box(0);
+            let is = (
+                [time(0), time(1)],
+                lean_ctor_get_uint64(of, 2 * 8),
+                lean_ctor_get_uint64(of, 2 * 8 + 8),
+                lean_ctor_get_uint8(of, 2 * 8 + 16),
+            );
+            lean_dec(said);
+            is
+        }
+    };
+    let slash = format!("{}/", dir.join("one").to_str().unwrap());
+    for f in [lean_io_metadata, lean_io_symlink_metadata] {
+        assert_eq!(told(f, "NUL"), ([true, true], 0, 1, 3));
+        assert_eq!(told(f, &slash), ([false, false], 3, 2, 1));
+    }
+    assert!(slean_rt_core::io::path_exists(slash.as_bytes()));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// What `osUname` says is this Windows' version, as `cmd` knows it, in the form that libuv has when MinGW compiles it; `osGetPasswd` names no shell, and no limit to the memory
+/// is known.
+#[test]
+fn windows_says_which_one_it_is() {
+    use slean_rt_core::uv::system::*;
+    let text = |o: *mut lean_object| {
+        // SAFETY: a string that's lent.
+        let text = unsafe { std::ffi::CStr::from_ptr(lean_string_cstr(o).cast()) };
+        text.to_str().unwrap().to_string()
+    };
+    let shell = std::process::Command::new("cmd")
+        .args(["/c", "ver"])
+        .output();
+    // "Microsoft Windows [Version 10.0.19045.4291]"
+    let shell = String::from_utf8_lossy(&shell.unwrap().stdout).into_owned();
+    // SAFETY: `IO` results of this call's own: a structure of four strings, one of five objects, and a number.
+    unsafe {
+        let said = lean_uv_os_uname();
+        assert!(lean_io_result_is_ok(said));
+        let [system, release, version, machine] =
+            [0, 1, 2, 3].map(|i| text(lean_ctor_get(lean_io_result_get_value(said), i)));
+        lean_dec(said);
+        assert!(shell.contains(&release), "{release} {shell}");
+        let start: Vec<&str> = release.splitn(3, '.').take(2).collect();
+        assert_eq!(system, format!("MINGW32_NT-{}", start.join(".")));
+        assert!(version.starts_with("Windows"), "{version}");
+        assert_eq!(machine, "x86_64");
+
+        let said = lean_uv_os_get_passwd();
+        assert!(lean_io_result_is_ok(said));
+        assert!(lean_is_scalar(lean_ctor_get(
+            lean_io_result_get_value(said),
+            3
+        )));
+        lean_dec(said);
+
+        let said = lean_uv_get_constrained_memory();
+        assert_eq!(lean_unbox_uint64(lean_io_result_get_value(said)), 0);
+        lean_dec(said);
+    }
+}
+
 /// A program that this one starts has it as its parent.
 #[test]
 fn a_childs_parent_is_who_started_it() {
@@ -115,6 +197,44 @@ fn spawn(program: &str, given: &[&str]) -> *mut lean_object {
         lean_ctor_set_uint8(args, 5 * 8 + 1, 0);
         slean_rt_core::process::lean_io_process_spawn(args)
     }
+}
+
+/// A program that lies in the current directory is found by its name alone, as `CreateProcess` finds it, which Lean's runtime leaves the search to. (slean said that there's
+/// none.)
+#[test]
+fn a_program_in_the_current_directory_is_found() {
+    if std::env::var_os(CHILD).is_some() {
+        // SAFETY: `IO` results of this call's own, and the child of the first one, which is lent.
+        unsafe {
+            let started = spawn("slean-test-tool", &["--list"]);
+            assert!(lean_io_result_is_ok(started));
+            let child = lean_io_result_get_value(started);
+            let said = slean_rt_core::process::lean_io_process_child_wait(lean_box(0), child);
+            assert_eq!(lean_unbox_uint32(lean_io_result_get_value(said)), 0);
+            lean_dec(said);
+            lean_dec(started);
+        }
+        // (a directory is no program, and neither is a file by its name without `.exe`: "file not found")
+        for name in ["slean-test-dir", "slean-test-script"] {
+            assert_eq!(failure(spawn(name, &[])).1, 2, "{name}");
+        }
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("slean-here-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("slean-test-dir")).unwrap();
+    let own = std::env::current_exe().unwrap();
+    std::fs::copy(&own, dir.join("slean-test-tool.exe")).unwrap();
+    std::fs::copy(&own, dir.join("slean-test-script")).unwrap();
+    let child = std::process::Command::new(own)
+        .args(["--exact", "a_program_in_the_current_directory_is_found"])
+        .env(CHILD, "1")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let said = String::from_utf8_lossy(&child.stdout).into_owned();
+    assert!(child.status.success(), "{said}");
 }
 
 /// A child is asked for its end as often as somebody wants, and by the `Child` that `takeStdin` makes too, as in process.cpp, whose `Child` holds the process's

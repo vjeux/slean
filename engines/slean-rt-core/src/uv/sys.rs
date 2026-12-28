@@ -20,7 +20,7 @@ pub struct Passwd {
     pub username: Vec<u8>,
     pub uid: u64,
     pub gid: u64,
-    pub shell: Vec<u8>,
+    pub shell: Option<Vec<u8>>,
     pub homedir: Vec<u8>,
 }
 
@@ -231,7 +231,7 @@ mod unix_imp {
                     username: cstr_bytes(pw.pw_name),
                     uid: pw.pw_uid as u64,
                     gid: pw.pw_gid as u64,
-                    shell: cstr_bytes(pw.pw_shell),
+                    shell: Some(cstr_bytes(pw.pw_shell)),
                     homedir: cstr_bytes(pw.pw_dir),
                 });
             }
@@ -944,7 +944,7 @@ mod win_imp {
             username,
             uid: u64::MAX,
             gid: u64::MAX,
-            shell: Vec::new(),
+            shell: None,
             homedir,
         })
     }
@@ -973,19 +973,17 @@ mod win_imp {
     }
 
     pub fn gethostname() -> Result<Vec<u8>, c_int> {
-        use windows_sys::Win32::Foundation::GetLastError;
-        use windows_sys::Win32::System::SystemInformation::{
-            ComputerNameDnsHostname, GetComputerNameExW,
+        super::super::net_os::ensure_winsock();
+        // (`UV_MAXHOSTNAMESIZE`)
+        let mut name = [0; 257];
+        // SAFETY: a place for that many letters.
+        let r = unsafe {
+            windows_sys::Win32::Networking::WinSock::GetHostNameW(name.as_mut_ptr(), 257)
         };
-        let mut len: u32 = 256;
-        let mut buf = vec![0u16; len as usize];
-        // SAFETY: `buf` has `len` writable `u16` elements.
-        let ok = unsafe { GetComputerNameExW(ComputerNameDnsHostname, buf.as_mut_ptr(), &mut len) };
-        if ok == 0 {
-            return Err(-uv_errno(unsafe { GetLastError() }));
+        match r {
+            0 => Ok(text(&name).into_bytes()),
+            _ => Err(super::super::net_os::uv_sock_errno()),
         }
-        buf.truncate(len as usize);
-        Ok(String::from_utf16_lossy(&buf).into_bytes())
     }
 
     /// The error of a process that `OpenProcess` gives no handle of, for `why`: there's none by that id where Windows calls its argument wrong
@@ -1076,11 +1074,70 @@ mod win_imp {
         }
     }
 
+    /// `wide` up to its zero, as a string.
+    fn text(wide: &[u16]) -> String {
+        let end = wide.iter().position(|&c| c == 0).unwrap_or(wide.len());
+        String::from_utf16_lossy(&wide[..end])
+    }
+
+    /// What the key `key` of this machine's has in the registry under the name `value`, a string or a number (`kind`), written into `to`; or Windows' number for
+    /// the error.
+    fn registered<T>(key: &str, value: &str, kind: u32, to: &mut [T]) -> Result<(), u32> {
+        use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RegGetValueW};
+        let (key, value) = (
+            crate::io::utf16_path(key.as_bytes()),
+            crate::io::utf16_path(value.as_bytes()),
+        );
+        // fits: a few hundred bytes
+        let mut size = size_of_val(to) as u32;
+        // SAFETY: two strings with a zero at their ends, and a place of `size` bytes, for numbers of which any bytes are one.
+        let r = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                key.as_ptr(),
+                value.as_ptr(),
+                kind,
+                core::ptr::null_mut(),
+                to.as_mut_ptr().cast(),
+                &mut size,
+            )
+        };
+        if r == 0 { Ok(()) } else { Err(r) }
+    }
+
+    /// `uv_os_uname` of libuv's win/util.c, compiled by MinGW, as official Lean's is.
     pub fn uname() -> Result<Uname, c_int> {
+        use windows_sys::Win32::System::Registry::RRF_RT_REG_SZ;
+        use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
+        let mut of = OSVERSIONINFOW {
+            // fits: the size of a structure
+            dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: a structure that has its own size in it.
+        unsafe { windows_sys::Wdk::System::SystemServices::RtlGetVersion(&mut of) };
+        let (major, minor, build) = (of.dwMajorVersion, of.dwMinorVersion, of.dwBuildNumber);
+        let mut name = [0; 256];
+        let key = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        let mut version = match registered(key, "ProductName", RRF_RT_REG_SZ, &mut name) {
+            Ok(()) => text(&name),
+            Err(_) => String::new(),
+        };
+        // (Windows 11 calls itself 10 there)
+        if (major, build >= 22000) == (10, true)
+            && let Some(rest) = version.strip_prefix("Windows 10")
+        {
+            version = format!("Windows 11{rest}");
+        }
+        let pack = text(&of.szCSDVersion);
+        if !pack.is_empty() {
+            let between = if version.is_empty() { "" } else { " " };
+            version = format!("{version}{between}{pack}");
+        }
         Ok(Uname {
-            sysname: b"Windows_NT".to_vec(),
-            release: b"10.0".to_vec(),
-            version: b"Windows".to_vec(),
+            sysname: format!("MINGW32_NT-{major}.{minor}").into_bytes(),
+            release: format!("{major}.{minor}.{build}").into_bytes(),
+            version: version.into_bytes(),
             machine: b"x86_64".to_vec(),
         })
     }
@@ -1167,22 +1224,25 @@ mod win_imp {
     }
 
     pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
+        use windows_sys::Win32::System::Registry::{RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
         let count = slean_base::concurrency::machine_processors();
-        let model = slean_base::env::PROCESSOR_IDENTIFIER
-            .text()
-            .unwrap_or_else(|| "unknown".to_string())
-            .into_bytes();
-        Ok((0..count)
-            .map(|_| CpuInfo {
-                model: model.clone(),
-                speed: 0,
+        let of = |i| -> Result<CpuInfo, u32> {
+            let key = format!(r"HARDWARE\DESCRIPTION\System\CentralProcessor\{i}");
+            let (mut speed, mut name) = ([0u32], [0; 256]);
+            registered(&key, "~MHz", RRF_RT_REG_DWORD, &mut speed)?;
+            registered(&key, "ProcessorNameString", RRF_RT_REG_SZ, &mut name)?;
+            Ok(CpuInfo {
+                model: text(&name).into_bytes(),
+                speed: u64::from(speed[0]),
                 user: 0,
                 nice: 0,
                 sys: 0,
                 idle: 0,
                 irq: 0,
             })
-            .collect())
+        };
+        let all: Result<Vec<CpuInfo>, u32> = (0..count).map(of).collect();
+        all.map_err(|why| -uv_errno(why))
     }
 
     pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {
@@ -1312,7 +1372,8 @@ mod win_imp {
         // fits: 512 characters
         let n = unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
         if n == 0 {
-            return Ok(Vec::new());
+            // (a process without a console: libuv 1.52.1 gives the program's own path)
+            return exepath();
         }
         buf.truncate(n);
         Ok(String::from_utf16_lossy(&buf).into_bytes())
@@ -1321,9 +1382,11 @@ mod win_imp {
     pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
         let bytes = title.to_bytes().to_vec();
         let wide = crate::io::utf16_path(&bytes);
-        *WIN_TITLE.lock().unwrap() = Some(bytes);
         // SAFETY: `wide` is NUL-terminated UTF-16.
-        let _ = unsafe { windows_sys::Win32::System::Console::SetConsoleTitleW(wide.as_ptr()) };
+        if unsafe { windows_sys::Win32::System::Console::SetConsoleTitleW(wide.as_ptr()) } == 0 {
+            return Err(err_of(std::io::Error::last_os_error()));
+        }
+        *WIN_TITLE.lock().unwrap() = Some(bytes);
         Ok(())
     }
 

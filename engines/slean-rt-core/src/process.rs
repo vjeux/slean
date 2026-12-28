@@ -707,6 +707,27 @@ fn not_started(e: &std::io::Error) -> Owned {
     Owned::io_error(crate::io::lean_mk_io_error_other_error(code, words))
 }
 
+/// The program `cmd`, a name alone, where it lies in the current directory: `CreateProcess`, which Lean's runtime leaves the search to, looks beside this program, then
+/// there, and only then in the system's directories and along `PATH`. std's `Command` leaves the current directory out.
+#[cfg(windows)]
+fn in_current_dir(cmd: &str) -> Option<std::path::PathBuf> {
+    if cmd.is_empty() || cmd.contains(['/', '\\', ':']) {
+        return None;
+    }
+    // (a name without a dot is looked for with `.exe` behind it alone: a package's own file `git`, a script for Unix, is no program. Wine takes that one, too.)
+    let name = match cmd.contains('.') {
+        true => cmd.to_owned(),
+        false => format!("{cmd}.exe"),
+    };
+    // (a directory is none, either)
+    let there = |dir: &std::path::Path| Some(dir.join(&name)).filter(|at| at.is_file());
+    let own = std::env::current_exe().ok()?;
+    match there(own.parent()?) {
+        Some(_) => None,
+        None => there(&crate::session::getcwd().ok()?),
+    }
+}
+
 #[cfg(windows)]
 fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     // (no plan is kept on Windows, spec 031 FR106)
@@ -733,7 +754,8 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         if modes[0] == INHERIT {
             libc::fflush(crate::io::stdio_out());
         }
-        let mut c = Command::new(text(&a.cmd));
+        let cmd = text(&a.cmd);
+        let mut c = Command::new(in_current_dir(&cmd).unwrap_or_else(|| cmd.into()));
         for arg in &a.args {
             c.arg(text(arg));
         }

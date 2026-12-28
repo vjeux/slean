@@ -1891,11 +1891,17 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(path);
-    let md = std::fs::metadata(in_session_dir(path));
+    #[cfg(windows)]
+    let md = found(&in_session_dir(path), true).map(|found| match found {
+        Found::File(md, _) => Some(md),
+        Found::Device => None,
+    });
+    #[cfg(not(windows))]
+    let md = std::fs::metadata(in_session_dir(path)).map(Some);
     seen.is(|| Event::Stat {
         path,
         follow: true,
-        stamp: md.as_ref().ok().map(FileId::of),
+        stamp: md.as_ref().ok().and_then(|md| md.as_ref().map(FileId::of)),
     });
     md.map(|_| ())
 }
@@ -2072,28 +2078,57 @@ fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
     std::fs::remove_file(path)
 }
 
-/// `std::fs::metadata` of the file at `path`, and how many names it has: of one opening, by which `std` asks, too.
+/// What lies at a path of Windows'.
 #[cfg(windows)]
-fn metadata_and_names(path: &std::path::Path) -> std::io::Result<(std::fs::Metadata, u64)> {
+enum Found {
+    /// A file, a directory or a link, and how many names it has.
+    File(std::fs::Metadata, u64),
+    /// A device, such as `NUL`.
+    Device,
+}
+
+/// What lies at `path`, of one opening: what `std::fs::metadata` says of it, or `symlink_metadata` unless a link is to be followed (`follow`).
+#[cfg(windows)]
+fn found(path: &std::path::Path, follow: bool) -> std::io::Result<Found> {
     use std::os::windows::fs::OpenOptionsExt as _;
     use std::os::windows::io::AsRawHandle as _;
-    use windows_sys::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle,
+    use windows_sys::Win32::Storage::FileSystem::*;
+    // (as libuv's `fs__stat_prepare_path`: a file may have a slash behind its name)
+    let name = path.as_os_str().as_encoded_bytes();
+    let path = match name {
+        [.., before, b'/' | b'\\'] if *before != b':' => os_str(&name[..name.len() - 1]),
+        _ => os_str(name),
     };
+    let path = std::path::Path::new(&*path);
     // (for its attributes alone, which every user may read, and a directory's too)
+    let link = if follow {
+        0
+    } else {
+        FILE_FLAG_OPEN_REPARSE_POINT
+    };
     let mut how = std::fs::OpenOptions::new();
-    let opened = how.access_mode(0).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    let opened = how
+        .access_mode(0)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | link);
     let Ok(file) = opened.open(path) else {
         // (one that nobody else may open: `std` asks its directory)
-        return std::fs::metadata(path).map(|md| (md, 1));
+        let of = if follow {
+            std::fs::metadata
+        } else {
+            std::fs::symlink_metadata
+        };
+        return of(path).map(|md| Found::File(md, 1));
     };
     let mut of = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: the file is open for the call, which writes the structure that it's given.
-    let names = match unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut of) } {
-        0 => 1,
-        _ => u64::from(of.nNumberOfLinks),
+    // SAFETY: the file is open for the calls, the second of which writes the structure that it's given.
+    let names = unsafe {
+        match GetFileType(file.as_raw_handle()) {
+            FILE_TYPE_CHAR => return Ok(Found::Device),
+            _ if GetFileInformationByHandle(file.as_raw_handle(), &mut of) == 0 => 1,
+            _ => u64::from(of.nNumberOfLinks),
+        }
     };
-    Ok((file.metadata()?, names))
+    Ok(Found::File(file.metadata()?, names))
 }
 
 /// `IO.FS.Metadata` of `filename`: accessed, modified, byteSize, (nlink), type; following a symbolic
@@ -2107,14 +2142,17 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
         }
     };
     #[cfg(windows)]
-    let mut names = 1;
+    let (md, names) = match found(path.as_ref(), follow) {
+        Ok(Found::File(md, names)) => (Ok(md), names),
+        // (libuv says nothing of it but that it's one)
+        Ok(Found::Device) => {
+            seen.known();
+            return file_metadata((0, 0), (0, 0), 0, 1, 3);
+        }
+        Err(e) => (Err(e), 1),
+    };
+    #[cfg(not(windows))]
     let md = match follow {
-        #[cfg(windows)]
-        true => metadata_and_names(path.as_ref()).map(|(md, its)| {
-            names = its;
-            md
-        }),
-        #[cfg(not(windows))]
         true => std::fs::metadata(path.as_ref()),
         false => std::fs::symlink_metadata(path.as_ref()),
     };
@@ -2172,6 +2210,18 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
             }
         }
     };
+    file_metadata(accessed, modified, size, nlink, ty)
+}
+
+/// The `IO.FS.Metadata` of a file that was last read and written at these times, with so many bytes and names, and of the kind `ty`, by its place in
+/// `IO.FS.FileType`.
+fn file_metadata(
+    accessed: (i64, i64),
+    modified: (i64, i64),
+    size: u64,
+    nlink: u64,
+    ty: u8,
+) -> Owned {
     // `IO.FS.SystemTime`: seconds (an `Int`) and nanoseconds (a `UInt32`)
     let time = |(sec, nsec): (i64, i64)| {
         Owned::ctor(0, vec![Owned::int(sec)], &(nsec as u32).to_ne_bytes())

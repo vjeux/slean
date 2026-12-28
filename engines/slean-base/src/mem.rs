@@ -187,9 +187,12 @@ pub mod as_libuv {
         slean_os::memory().total
     }
 
-    /// `uv_get_constrained_memory`.
+    /// `uv_get_constrained_memory`: elsewhere than on Linux 0, which stands for "unknown".
     pub fn constrained() -> u64 {
-        constrained_by(&start_of)
+        match cfg!(target_os = "linux") {
+            true => constrained_by(&start_of),
+            false => 0,
+        }
     }
 
     /// `uv_get_available_memory`.

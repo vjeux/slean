@@ -169,7 +169,8 @@ pub fn lean_uv_os_get_passwd() -> Owned {
             Owned::string(&p.username),
             opt(p.uid),
             opt(p.gid),
-            Owned::some(Owned::string(&p.shell)),
+            p.shell
+                .map_or_else(Owned::none, |s| Owned::some(Owned::string(&s))),
             Owned::some(Owned::string(&p.homedir)),
         ],
         &[],
