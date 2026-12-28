@@ -169,11 +169,8 @@ fn matcher_info(env: &Environment, decl_name: &Name) -> Option<MatcherInfo> {
         decl_name.clone(),
     ));
     let map: SMap<Name, MatcherInfo> = SMap::from_obj(st.into_obj());
-    let found = map.find(decl_name).cloned();
-    if found.is_none() {
-        slean_rt::containers::asked::nobody_has(decl_name);
-    }
-    found
+    slean_rt::containers::asked::name(decl_name);
+    map.find(decl_name).cloned()
 }
 
 /// `Extension.addMatcherInfo env matcherName info`: the entry added for `matcherName` (its async

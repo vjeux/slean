@@ -96,6 +96,7 @@ pub fn note() -> slean_base::scoped::PutBack {
         slean_record::note(),
         slean_rt::containers::walked::note(),
         crate::grind::kept_start::note(),
+        slean_rt::containers::asked::note(),
     ];
     slean_base::scoped::PutBack::all(all).then(move || {
         if DEPTH.replace(depth) != 0 && depth == 0 {

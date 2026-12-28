@@ -6,7 +6,7 @@ use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use slean_ir::abi::{self, Held, Obj};
+use slean_ir::abi::{self, Boxed, Held, Obj};
 use slean_ir::code::{Code, FnId, intern, name_of};
 use slean_ir::field_reads::{Watched, header, watch};
 use slean_ir::interp::{Env, run_boxed, with_interpreter};
@@ -369,11 +369,14 @@ fn reads_of_a_watched_field_are_told() {
     }
 
     // One that isn't told of what only moves: a copy of the structure with another field 1 in it is made untold, and
-    // who reads field 2 out of the object, or of its copy, is told.
+    // who reads field 2 out of the object, or of its copy, is told. The field holds a number: another structure of the shape, which holds
+    // something else there, is told of to nobody.
+    static NUMBERS: [Held; 1] = [holds(2, abi::LeanMPZ, abi::LeanMPZ, Boxed::Any)];
     let five = object(0, 5, 0);
     let moved = Watched {
         number: MOVES,
         moves: false,
+        known_by: &NUMBERS,
         ..by_header(2, header(0, 5, 0))
     };
     assert!(watch(&[moved], tell), "no code reads field 2");
@@ -393,6 +396,15 @@ fn reads_of_a_watched_field_are_told() {
         assert_eq!(abi::lean_unbox(run(2, copy)), 102);
         let its = told_with(abi::lean_box(102));
         assert_eq!(its, [(copy as usize, MOVES)], "its field");
+        // SAFETY: a string of digits.
+        let large = unsafe { abi::lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr()) };
+        for (value, is_told) in [(large, true), (object(1, 1, 0), false), (text(), false)] {
+            let fields = [0, 1, 2, 3, 4].map(|i| if i == 2 { value } else { abi::lean_box(i) });
+            let o = of(0, &fields, 0);
+            assert_eq!(run(2, o), value);
+            let expected = is_told.then_some((o as usize, MOVES));
+            assert_eq!(told_with(value), expected.as_slice(), "what it holds");
+        }
     }
 
     told_by_what_it_holds(&env);
@@ -414,32 +426,35 @@ const MOVES: u32 = 24;
 const WHOLE: u32 = 30;
 
 /// The numbers under which a file's map is watched, by its text and by its array; a pair of two constructors' objects, the second of which may be `box(0)`,
-/// by its first; and three such fields, whose code is too large to ask in place.
+/// by its first; three such fields, whose code is too large to ask in place; and three fields the first of which is a number.
 const MAPS_TEXT: u32 = 20;
 const MAPS_ARRAY: u32 = 21;
 const TWO: u32 = 22;
 const SIX: u32 = 23;
+const NUMBER: u32 = 25;
 
-const fn holds(field: u8, first: u8, last: u8, zero: bool) -> Held {
+const fn holds(field: u8, first: u8, last: u8, boxed: Boxed) -> Held {
     Held {
         field,
         first,
         last,
-        zero,
+        boxed,
     }
 }
 
 static MAP: [Held; 2] = [
-    holds(0, abi::LeanString, abi::LeanString, false),
-    holds(1, abi::LeanArray, abi::LeanArray, false),
+    holds(0, abi::LeanString, abi::LeanString, Boxed::None),
+    holds(1, abi::LeanArray, abi::LeanArray, Boxed::None),
 ];
 static CONSTRUCTORS: [Held; 2] = [
-    holds(0, 0, abi::LeanMaxCtorTag, false),
-    holds(1, 0, abi::LeanMaxCtorTag, true),
+    holds(0, 0, abi::LeanMaxCtorTag, Boxed::None),
+    holds(1, 0, abi::LeanMaxCtorTag, Boxed::Zero),
 ];
 
-/// Two structures of one shape, a pair, and one of six fields.
-fn pairs() -> [Watched; 4] {
+static A_NUMBER: [Held; 1] = [holds(0, abi::LeanMPZ, abi::LeanMPZ, Boxed::Any)];
+
+/// Two structures of one shape, a pair, one of six fields, and one of three that has a number.
+fn pairs() -> [Watched; 5] {
     let known = |field, objs, known_by, number| Watched {
         field,
         header: header(0, objs, 0),
@@ -453,6 +468,7 @@ fn pairs() -> [Watched; 4] {
         known(1, 2, &MAP, MAPS_ARRAY),
         known(0, 2, &CONSTRUCTORS, TWO),
         known(0, 6, &CONSTRUCTORS, SIX),
+        known(0, 3, &A_NUMBER, NUMBER),
     ]
 }
 
@@ -515,6 +531,17 @@ fn told_by_what_it_holds(env: &Arc<Decls>) {
             }
         }
     }
+    // SAFETY: a string of digits.
+    let large = unsafe { abi::lean_cstr_to_nat(c"123456789012345678901234567890".as_ptr()) };
+    let others = [none, numbers[0], large, some, text, array];
+    for (how, run) in ways(env, 0) {
+        for (k, first) in others.into_iter().enumerate() {
+            let o = of(0, &[first, some, text], 0);
+            assert_eq!(run(o), first);
+            let expected = (k < 3).then_some((o as usize, NUMBER));
+            assert_eq!(told_with(first), expected.as_slice(), "{first:?}, {how}");
+        }
+    }
     // An object whose shape no code asks about in place: who's called asks.
     let rest = [numbers[0]; 4];
     for (how, run) in ways(env, 0) {
@@ -548,8 +575,8 @@ fn told_where_a_function_has_all_of_it() {
         moves: true,
         whole,
     };
-    static TEXT_FIRST: [Held; 1] = [holds(0, abi::LeanString, abi::LeanString, false)];
-    static MANY_FIRST: [Held; 1] = [holds(0, abi::LeanArray, abi::LeanArray, false)];
+    static TEXT_FIRST: [Held; 1] = [holds(0, abi::LeanString, abi::LeanString, Boxed::None)];
+    static MANY_FIRST: [Held; 1] = [holds(0, abi::LeanArray, abi::LeanArray, Boxed::None)];
     let watched = [
         at(9, &TEXT_FIRST, WHOLE, true),
         at(10, &TEXT_FIRST, WHOLE + 1, true),

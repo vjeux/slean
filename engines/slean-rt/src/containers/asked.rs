@@ -1,9 +1,8 @@
-//! spec 043 FR34: what a module's run asked its imports in vain.
+//! spec 043 FR34: what a module's run asked its imports.
 //!
-//! An edit that only adds names to a module changes an answer for one above it only where that one asked for a new name
-//! and didn't find it, or asked something that isn't a question about one name (`proofs/AddedNames.lean`: `kept`). So a
-//! run writes down no more than that ([`Record`]): every question to an environment's imports comes here with its
-//! answer, and what was found is let go.
+//! An edit changes an answer for a module above only where that one asked for a name of which the edited module says something else now, or
+//! asked something that isn't a question about one name (`proofs/ChangedNames.lean`: `kept`). So a run writes down its questions ([`Record`]):
+//! every one that's put to an environment's imports comes here, whatever the answer.
 //!
 //! A run is a session where the process runs several (spec 044), else the process: each has a record of its own. A
 //! thread that has told one of a name doesn't tell it again ([`TOLD`]), so that a lookup which finds nothing costs a
@@ -12,8 +11,8 @@
 use lean_obj::{Obj, Value as _};
 use lean_types::computed::name_hash;
 use lean_types::init::prelude::{Name, NameView};
-use slean_base::in_vain::{EACH_MODULE, Record};
 use slean_base::observe::Event;
+use slean_base::record::{EACH_MODULE, Record};
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::Mutex;
 use slean_rt_core::session::SessionLocal;
@@ -25,7 +24,8 @@ static RECORD: SessionLocal<Mutex<Record>> = SessionLocal::new();
 
 /// How many records were taken: what a thread told of before that isn't in the next one.
 static TAKEN: AtomicU64 = AtomicU64::new(0);
-/// A thread asked that works for no run, in a process that has several: nobody knows whose question it was.
+/// Something was asked that isn't one run's alone: by a thread that works for none, in a process that has several, or for something that every run is
+/// given ([`for_all_runs`]).
 static NOBODYS: AtomicBool = AtomicBool::new(false);
 
 /// How many names a thread remembers having told of.
@@ -55,10 +55,37 @@ fn told(f: impl FnOnce(&mut Record)) {
     RECORD.with(|r| f(&mut r.lock().unwrap_or_else(|e| e.into_inner())));
 }
 
-/// No import has `n`: neither a constant nor a function of that name.
+thread_local! {
+    /// Whether this thread looks up a name that a function's code has ([`by_code`]).
+    static BY_CODE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`): one that's left in the middle of a lookup would leave it so, and what the thread asks next would
+    /// be noted by nobody.
+    pub fn note { looks_up: cell(BY_CODE) }
+}
+
+/// `f`, a lookup of a name in the imports for the interpreter or the compiler of what it runs: the run was given a function that comes to that name, and
+/// whoever knows which one ([`code_of`]) knows this. (A lookup alone, which waits for nothing: another task on this thread asks for itself.)
+pub fn by_code<T>(f: impl FnOnce() -> T) -> T {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            BY_CODE.set(self.0);
+        }
+    }
+    if !on() {
+        return f();
+    }
+    let _back = Back(BY_CODE.replace(true));
+    f()
+}
+
+/// The imports were asked for `n`: a constant or a function of that name, or what a table has for it.
 #[inline]
-pub fn nobody_has(n: &Name) {
-    if on() && name_told(name_hash(n.as_obj())) {
+pub fn name(n: &Name) {
+    if on() && !BY_CODE.get() && name_told(name_hash(n.as_obj())) {
         slean_base::logln!("asked", "name {}", n);
     }
 }
@@ -85,8 +112,18 @@ fn name_told(hash: u64) -> bool {
     is_new
 }
 
-/// The namespace `n` is in no import, or isn't shown to everybody.
-pub fn not_shown(n: &Name) {
+/// The run is given the function `f` by its name, to run it. What its code names is looked up without a note ([`by_code`]), or not at all, as code
+/// compiled just in time is all runs' of the process: `lake build` finds that by the code itself.
+pub fn code_of(f: &Name) {
+    if on() {
+        told(|r| {
+            r.codes.insert(name_hash(f.as_obj()));
+        });
+    }
+}
+
+/// The imports were asked for the namespace `n`.
+pub fn space(n: &Name) {
     if on() {
         let mut is_new = false;
         told(|r| is_new = r.spaces.insert(name_hash(n.as_obj())));
@@ -145,6 +182,14 @@ pub fn table_of(table: &Name, module: u64) {
     }
 }
 
+/// The run asked something that no name answers for, and what's made of the answer is for all runs of the process: nothing can be said of any that ends
+/// from now on.
+pub fn for_all_runs() {
+    if on() {
+        NOBODYS.store(true, SeqCst);
+    }
+}
+
 /// The run went through all that its imports have, or did something else that no name answers for: `why`.
 pub fn everything(why: &'static str) {
     if on() {
@@ -183,9 +228,13 @@ pub fn take() -> Record {
     TAKEN.fetch_add(1, SeqCst);
     PROGRAMS.with(|c| c.store(false, SeqCst));
     if NOBODYS.load(SeqCst) {
-        everything("a thread that works for no run");
+        everything("a question that isn't one run's alone");
     }
-    RECORD.with(|r| std::mem::take(&mut *r.lock().unwrap_or_else(|e| e.into_inner())))
+    let mut its =
+        RECORD.with(|r| std::mem::take(&mut *r.lock().unwrap_or_else(|e| e.into_inner())));
+    let Record { names, codes, .. } = &mut its;
+    names.retain(|name| !codes.contains(name));
+    its
 }
 
 // ----- What a program reaches outside -----
@@ -263,10 +312,10 @@ pub fn is_given(m: &Obj) -> bool {
     })
 }
 
-/// A program looked for `n` in the map `m`, and it isn't there.
-pub fn not_in(m: &Obj, n: &Obj) {
+/// A program looked for `n` in the map `m`.
+pub fn looked_in(m: &Obj, n: &Obj) {
     if is_given(m) {
-        nobody_has(Name::cast_ref(n));
+        name(Name::cast_ref(n));
     }
 }
 
@@ -299,14 +348,14 @@ mod tests {
         let asks = |names: &'static [&'static str]| {
             move || {
                 for n in names {
-                    nobody_has(&name(n));
-                    nobody_has(&name(n));
+                    super::name(&name(n));
+                    super::name(&name(n));
                 }
             }
         };
         a.run(asks(&["Foo.x", "y"])).unwrap();
         b.run(asks(&["y"])).unwrap();
-        a.run(|| not_shown(&name("Foo"))).unwrap();
+        a.run(|| space(&name("Foo"))).unwrap();
         a.run(|| (0..20).for_each(|m| table_of(&name("table"), m)))
             .unwrap();
         a.run(|| (0..8).for_each(|m| table_of(&name("one"), m)))
@@ -335,8 +384,41 @@ mod tests {
         assert_eq!(b.run(take).unwrap(), a.run(take).unwrap());
     }
 
+    /// spec 043 FR34: a name that's looked up for a function's code isn't noted, on that thread and as long as that takes, also where one such lookup
+    /// makes another; the function that the run was given is, and its name isn't there twice.
+    #[test]
+    fn what_a_functions_code_names_is_not_noted() {
+        begin();
+        let run = Session::new();
+        let asks = |n: &str| super::name(&name(n));
+        run.run(|| {
+            asks("before");
+            code_of(&name("f"));
+            by_code(|| {
+                by_code(|| asks("f.calls"));
+                asks("f.calls.too");
+                slean_base::sync::scope(|s| {
+                    let session =
+                        slean_rt_core::session::carry(|| super::name(&name("another.thread")));
+                    s.spawn(session);
+                });
+            });
+            let unwound = std::panic::catch_unwind(|| by_code(|| panic!("a lookup that ends so")));
+            assert!(unwound.is_err());
+            asks("behind");
+            asks("f");
+        })
+        .unwrap();
+        let of = |names: &[&str]| -> BTreeSet<u64> {
+            names.iter().map(|n| name_hash(name(n).as_obj())).collect()
+        };
+        let its = run.run(take).unwrap();
+        assert_eq!(its.names, of(&["before", "another.thread", "behind"]));
+        assert_eq!(its.codes, of(&["f"]));
+    }
+
     /// spec 043 FR34: a limit that was met and the count of heartbeats say that nothing can be said of the run. In a
-    /// map of constants that a program was given, a name that isn't there is noted, and whoever goes through it has
+    /// map of constants that a program was given, a name that it looks for is noted, and whoever goes through it has
     /// asked for all; in any other map neither is.
     #[test]
     fn what_no_name_answers_for_says_so() {
@@ -360,7 +442,7 @@ mod tests {
                 f(if given { &its } else { &others });
             }))
         };
-        let looks: fn(&Obj) = |m| not_in(m, name("x").as_obj());
+        let looks: fn(&Obj) = |m| looked_in(m, name("x").as_obj());
         assert_eq!(asks(true, looks), (1, Vec::new()));
         assert_eq!(asks(false, looks), nothing());
         assert_eq!(

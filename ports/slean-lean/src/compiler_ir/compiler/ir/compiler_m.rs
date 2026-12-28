@@ -181,12 +181,9 @@ pub(crate) fn decl_of_entries(
             find_at_sorted_q_ref(decls, decl_name).map(|d| d.clone().into_obj())
         })
     };
-    let found = one(ir).or_else(|| one(olean()));
-    if found.is_none() {
-        // (this module may have been found by another name: `f`'s, for `f._boxed`)
-        slean_rt::containers::asked::nobody_has(decl_name);
-    }
-    found.map(Decl::from_obj)
+    // (this module may have been found by another name: `f`'s, for `f._boxed`)
+    slean_rt::containers::asked::name(decl_name);
+    one(ir).or_else(|| one(olean())).map(Decl::from_obj)
 }
 
 /// spec 015 FR64: the pack row of module `mod_idx`'s IR declaration `decl_name` when the module's IR
@@ -205,11 +202,8 @@ pub fn interp_decl_row(
             mod_idx,
         )
     });
-    let found = crate::env::pack_read::find_deferred(&imported, decl_name);
-    if matches!(found, Some(None)) {
-        slean_rt::containers::asked::nobody_has(decl_name);
-    }
-    found
+    slean_rt::containers::asked::name(decl_name);
+    crate::env::pack_read::find_deferred(&imported, decl_name)
 }
 
 /// Which of the imported modules' functions are asked about (spec 015 FR92).
@@ -229,9 +223,7 @@ pub fn count_functions(env: &LeanEnvironment, m: usize, f: &Name, which: Which) 
         let n = crate::env::pack_read::count_named(entries, f);
         (n > 0).then_some(n)
     });
-    if count.is_none() {
-        slean_rt::containers::asked::nobody_has(f);
-    }
+    slean_rt::containers::asked::name(f);
     count.unwrap_or(0)
 }
 

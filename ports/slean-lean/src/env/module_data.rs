@@ -384,6 +384,9 @@ fn write_module_slean(
     // pack that's in their place by then.)
     let packs = imported.iter().filter_map(|(path, root, pack)| {
         let pack = pack.or_else(|| slean_olean_abi::reader::pack_of(*root));
+        if pack.is_none() {
+            slean_rt::containers::asked::everything("an import that is no pack");
+        }
         Some((path.as_str(), pack?))
     });
     slean_pack::made_of::write(&made_at, given, packs).map_err(|e| at(&e))?;

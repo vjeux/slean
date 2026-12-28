@@ -42,8 +42,8 @@ struct Base {
     registry: Digest,
     /// What the tables held in its maker's session that its extensions began with.
     tables: Tables,
-    /// What its import asked in vain (spec 043 FR34): so has every session that takes it.
-    asked: std::sync::Arc<slean_base::in_vain::Record>,
+    /// What its import asked (spec 043 FR34): so has every session that takes it.
+    asked: std::sync::Arc<slean_base::record::Record>,
     /// What [`facts`] needs, read in the maker session, and its result once a session first
     /// takes the base (a base never taken costs no walk).
     lazy: std::sync::Arc<Lazy>,
@@ -689,7 +689,7 @@ pub struct Prefix {
     lazy: std::sync::Arc<Lazy>,
     registry: Digest,
     pub(crate) tables: Tables,
-    asked: std::sync::Arc<slean_base::in_vain::Record>,
+    asked: std::sync::Arc<slean_base::record::Record>,
 }
 
 /// FR21: the base with the most modules that are the first of the import `s`'s, in its order,

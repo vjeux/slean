@@ -3680,14 +3680,15 @@ impl Translator<'_, '_> {
         let [object, on] = [(); 2].map(|()| self.b.create_block());
         let at = 8 + 8 * i32::from(h.field);
         let held = self.b.ins().load(types::I64, NOTRAP, o, at);
-        if h.zero {
+        if h.boxed == abi::Boxed::Zero {
             let other = self.b.create_block();
             let is_zero = self.b.ins().icmp_imm_u(IntCC::Equal, held, 1);
             self.b.ins().brif(is_zero, on, &[], other, &[]);
             self.b.switch_to_block(other);
         }
-        let scalar = self.b.ins().band_imm_u(held, 1);
-        self.b.ins().brif(scalar, not, &[], object, &[]);
+        let boxed = self.b.ins().band_imm_u(held, 1);
+        let to = if h.boxed == abi::Boxed::Any { on } else { not };
+        self.b.ins().brif(boxed, to, &[], object, &[]);
         self.b.switch_to_block(object);
         let tag = self.b.ins().load(types::I8, NOTRAP, held, 7);
         let above = self.b.ins().iadd_imm_s(tag, -i64::from(h.first));

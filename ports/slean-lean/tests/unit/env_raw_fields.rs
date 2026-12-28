@@ -5,7 +5,7 @@ use lean_obj::{Kind, LArray, LString, LTask, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::lean::environment::kinds;
 use slean_lean::env::raw_fields::{For, Shape, before_read, watched};
-use slean_rt::lean::Held;
+use slean_rt::lean::{Boxed, Held};
 
 fn number(n: usize) -> Obj {
     Obj::boxed(n)
@@ -120,7 +120,11 @@ fn holds(o: &Obj, h: &Held) -> bool {
     let held = o.ctor().expect("a structure").field(h.field.into());
     match held.tag() {
         Some(tag) => (h.first..=h.last).contains(&tag),
-        None => h.zero && held.unbox() == Some(0),
+        None => match h.boxed {
+            Boxed::None => false,
+            Boxed::Zero => held.unbox() == Some(0),
+            Boxed::Any => true,
+        },
     }
 }
 
@@ -179,5 +183,52 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
         // where nobody may look at the object it's any of them: the command isn't given back
         let ((), noted) = slean_record::recording(|| before_read(*n, None, &number(0)));
         assert!(noted.is_volatile(), "field {n}");
+    }
+}
+
+/// spec 043 FR34: a run is told of a module's data by the array that's read, which an import never frees: also of an object that may have lost some of its
+/// parts, and not of a program's own structure of that shape, whose arrays can go. (In a process of its own: what its runs ask is written down in all of
+/// it.)
+#[test]
+fn an_import_s_data_is_known_by_its_arrays() {
+    use slean_rt::containers::asked;
+    let alone = slean_base::env::SLEAN_INTERNAL_TEST_ALONE;
+    if !alone.is_set() {
+        let test = "env_raw_fields::an_import_s_data_is_known_by_its_arrays";
+        let ran = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", test, "--nocapture"])
+            .env(alone.name, "1")
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&ran.stdout);
+        assert!(ran.status.success() && said.contains("1 passed"), "{ran:?}");
+        return;
+    }
+    asked::begin();
+    let data = |arrays: &[Obj; 5]| made(0, arrays, 1);
+    let own: [Obj; 5] = std::array::from_fn(|n| array(&[number(n)]));
+    let kept: [Obj; 5] = std::array::from_fn(|n| {
+        let array = array(&[number(n)]);
+        array.mark_persistent();
+        array
+    });
+    let shape = |s: &Shape| (s.constructor, s.objects, s.scalars) == (0, 5, 1);
+    let these: Vec<_> = watched(For::Asked)
+        .filter(|(_, _, s, _)| shape(s))
+        .collect();
+    assert_eq!(these.iter().map(|w| w.1).collect::<Vec<_>>(), [1, 2, 3, 4]);
+    for (n, field, ..) in these {
+        for (arrays, is_told) in [(&own, false), (&kept, true)] {
+            let (o, value) = (data(arrays), &arrays[field as usize]);
+            for o in [Some(&o), None] {
+                let run = lean_obj::session::Session::new();
+                let its = run.run(|| {
+                    before_read(n, o, value);
+                    asked::take()
+                });
+                let whole = its.unwrap().whole;
+                assert_eq!(!whole.is_empty(), is_told, "field {field}: {whole:?}");
+            }
+        }
     }
 }

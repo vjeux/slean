@@ -144,6 +144,7 @@ mod send_sync_check;
 mod session_stress;
 mod shared_lib;
 mod skip_cases;
+mod skip_plans;
 mod skip_replay;
 mod slean_format;
 mod small_modules;
@@ -258,6 +259,7 @@ fn usage() -> String {
         import_doors::USAGE,
         skip_replay::USAGE,
         skip_cases::USAGE,
+        skip_plans::USAGE,
         small_modules::USAGE,
         lake_tests::USAGE,
         errors_alone::USAGE,
@@ -315,6 +317,7 @@ const ACTING: &[&str] = &[
     "mathlib-edit-check",
     "skip-replay",
     "skip-cases",
+    "skip-plans",
     "import-doors",
     "small-modules-over-mathlib",
     "module-ab",
@@ -549,6 +552,7 @@ fn main() {
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
         Some("skip-replay") => skip_replay::run_cmd(args),
         Some("skip-cases") => skip_cases::run_cmd(args),
+        Some("skip-plans") => skip_plans::run_cmd(args),
         Some("small-modules-over-mathlib") => small_modules::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),

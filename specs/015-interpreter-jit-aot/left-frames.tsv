@@ -353,3 +353,5 @@ slean-term	store	Data	drop	memory	a store of terms, or a part of one
 slean-pages	memory	Room	drop	apart	around slean's own work: making the objects of a page, which runs nothing of a user's
 slean-pages	memory	Zeros	drop	memory	plain memory, given back
 slean-tables	crate	Table	drop	memory	a cache, or what one keeps
+slean-rt	containers::asked::by_code	Back	drop	noted	the thread-local it puts back is
+slean-rt	containers::asked	BY_CODE	thread-local	noted	put back

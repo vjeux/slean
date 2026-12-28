@@ -424,7 +424,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "asked",
-        "Each module: what its run asked its imports in vain, and how much (`SLEAN_DEBUG=asked`, spec 043 FR34).",
+        "Each module: what its run asked its imports, and how much; and in `lake build`, whether it stays though one below it changed, or why it runs again (`SLEAN_DEBUG=asked`, spec 043 FR34).",
     ),
     e(
         "grind-start",
@@ -660,7 +660,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "asked",
-        "Each module that's compiled gets a file beside its own, `X.asked`: what its run asked its imports in vain (spec 043 FR34).",
+        "Each module's run writes down what it asked its imports, and `lake build` keeps a module that asked for nothing that's otherwise (spec 043 FR34). A `lean` that no Lake runs writes that beside the module's file, as `X.asked`.",
     ),
     e(
         "freed-gone",

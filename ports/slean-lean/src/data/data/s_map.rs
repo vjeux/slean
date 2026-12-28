@@ -99,11 +99,8 @@ fn find_obj<'a>(ops: &impl KeyOps, m: &'a Obj, k: &Obj) -> Option<&'a Obj> {
 }
 /// What the map's first part has of `k`, which holds the imports' constants where the map is an environment's.
 fn imported<'a>(ops: &impl KeyOps, m1: &'a Obj, k: &Obj) -> Option<&'a Obj> {
-    let found = hmap::find_entry(ops, m1, k).map(|(_, v)| v);
-    if found.is_none() {
-        asked::not_in(m1, k);
-    }
-    found
+    asked::looked_in(m1, k);
+    hmap::find_entry(ops, m1, k).map(|(_, v)| v)
 }
 /// `find? m k`.
 #[lean_obj::lean_export("Lean.SMap.find?", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]

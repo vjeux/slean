@@ -124,7 +124,7 @@ fn lake(
 
 /// Every output under `ws/.lake/build` (its `lib` and `ir`), each pack cut at its payload's end
 /// with its records kept apart (their bytes, not their modification times), by path.
-fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+pub(crate) fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut out = BTreeMap::new();
     let build = ws.join(".lake/build");
     let mut stack = vec![build.join("lib"), build.join("ir")];
@@ -143,7 +143,11 @@ fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
                 .map_err(|e| e.to_string())?
                 .to_string_lossy()
                 .into_owned();
-            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let bytes = match std::fs::read(&p) {
+                // (another build that still runs has taken it away meanwhile)
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                bytes => bytes.map_err(|e| format!("{}: {e}", p.display()))?,
+            };
             // A module's setup is Lake's input for its `lean` run, written before every run: one
             // that did not run again has its last run's, naming the artifacts that run read.
             if rel.ends_with(".setup.json") {

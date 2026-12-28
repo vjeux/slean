@@ -1,7 +1,7 @@
 //! spec 043 FR34: `cargo xtask skip-replay`: whether what a module's record says is true. A project is built with
-//! records. Then lemmas and definitions are added to its modules, many of them with names that a module above had asked
-//! for in vain, and every module above runs again: one that its record would have kept has to have the same files and
-//! messages as before.
+//! records. Then its modules are edited: proofs, statements and definitions are changed, taken out or get another name, and lemmas and definitions are
+//! added, many of them with names that a module above had asked for in vain. Every module above runs again: one that its record would have kept has
+//! to have the same files and messages as before.
 //!
 //! The decision is `lake build`'s own ([`slean_pack::changes`]). The modules run each in a `lean` of its own, as Lake
 //! starts them, in the order of their imports. One that no longer builds, since a new name makes one of its own
@@ -9,17 +9,18 @@
 
 use crate::util::{Args, par_map, repo_root, walk};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_base::in_vain::Record;
 use slean_base::names::{self, Name};
 use slean_base::part::Part;
 use slean_base::random::Random;
-use slean_base::sync::{Condvar, Mutex};
+use slean_base::record::{Id, Record};
+use slean_base::sync::{Condvar, Mutex, OnceLock};
 use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::clean_env;
+use slean_pack::calls::Callers;
 use slean_pack::changes::{self, Changed};
 use slean_pack::format::SectionKind;
 use slean_pack::lake_traces::read_slot;
-use std::collections::{BTreeMap, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -27,8 +28,8 @@ pub const USAGE: &str = "  skip-replay --workspace DIR [--toolchain DIR] [--buil
               [--alone people|asked --times LOG [--names DIR] [--decide]]
       Whether a module that asked its imports for nothing that an edit adds is as it would be again (spec 043
       FR34). DIR is a project that `SLEAN_DEBUG=asked lake build` of the toolchain (default
-      target/slean-toolchain) has built. Adds a lemma or a definition to each of --edits (30) of its modules, more
-      than half of them by a name that a module above asked for in vain, runs every module above again and
+      target/slean-toolchain) has built. Changes a proof, a statement or a definition in most of --edits (30) of its
+      modules, takes one out or gives it another name, adds one to the others, runs every module above again and
       compares those that their records would have kept; so --builds (10) times. Leaves the project as it was,
       and what it wrote in --out (target/skip-replay).
       --alone: each of --edits edits by itself, and only what its records don't keep runs, as `lake build` would do it:
@@ -48,7 +49,7 @@ struct Module {
     loads: FxHashSet<u32>,
     /// Those that load it.
     above: Vec<u32>,
-    record: Record,
+    record: Record<Id>,
 }
 
 struct Project {
@@ -61,6 +62,8 @@ struct Project {
     modules: Vec<Module>,
     /// Which modules have a name, by its hash; [`OTHERS`] for a package's or Lean's.
     has: FxHashMap<u64, Vec<u32>>,
+    /// Which functions name which others in the project's code before any edit, once somebody asks; none where nobody can say.
+    callers: OnceLock<Option<Callers>>,
     out: PathBuf,
     /// Where each module's names stand that it asked for in vain.
     asked: PathBuf,
@@ -68,6 +71,9 @@ struct Project {
 }
 
 const OTHERS: u32 = u32::MAX;
+
+/// How a module differs from what it was, by names; an error where it isn't by names alone.
+pub(crate) type How = Result<Changed, String>;
 
 pub(crate) fn at(p: &Path, e: impl std::fmt::Display) -> String {
     format!("{}: {e}", p.display())
@@ -148,7 +154,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("skip-replay:   ran again though it was the same, {n} times: {why}");
     }
     for (what, n) in &all.otherwise {
-        println!("skip-replay:   not only added, {n} times: {what}");
+        println!("skip-replay:   not only by names, {n} times: {what}");
     }
     match all.wrong.is_empty() {
         true => Ok(()),
@@ -200,12 +206,14 @@ impl Counts {
     }
 }
 
-/// An edit: what is added to which module, and where: after so many lines, or at the end.
+/// An edit: what is added to which module, and where: after so many lines, or at the end; and which lines are gone.
 struct Edit {
     kind: &'static str,
     module: u32,
     text: String,
     line: Option<usize>,
+    /// How many lines before `line` the text takes the place of.
+    gone: usize,
 }
 
 impl Edit {
@@ -214,6 +222,11 @@ impl Edit {
         let source = std::fs::read_to_string(source).map_err(|e| at(source, e))?;
         let mut lines: Vec<&str> = source.lines().collect();
         let line = self.line.unwrap_or(lines.len());
+        if self.gone > 0 {
+            let its = (!self.text.is_empty()).then_some(self.text.as_str());
+            lines.splice(line - self.gone..line, its);
+            return Ok(lines.join("\n") + "\n");
+        }
         // (behind a declaration there's an empty line already, and before it none)
         let its = match lines.get(line) {
             Some(l) if l.is_empty() => ["", self.text.as_str()],
@@ -246,9 +259,9 @@ struct Alone {
     why: BTreeMap<String, (usize, usize, usize)>,
 }
 
-/// How Lean ends where it runs a program outside a command that catches its errors, and a function of it has no code.
-const NO_CODE: &str =
-    "uncaught exception of type lean::exception: (interpreter) unknown declaration";
+/// How Lean ends where it runs a program outside a command that catches its errors: a function of it has no code, or, in
+/// slean, an import declares a name that the compiler gives one, too (DIFFERENCES.md).
+const UNCAUGHT: &str = "uncaught exception of type lean::exception: ";
 
 /// The text of the file `log`, or nothing.
 fn text_of(log: &Path) -> String {
@@ -268,11 +281,25 @@ const PEOPLES: [&str; 8] = [
     "a lemma with another attribute",
 ];
 
+/// How people change what's in a file.
+const CHANGES: [&str; 8] = [
+    "a proof, once more",
+    "a proof, once more",
+    "a definition's body",
+    "a definition's body",
+    "a statement",
+    "a declaration is gone",
+    "another name",
+    "a doc string",
+];
+
 /// A declaration of a file: what it is, the line behind it, its text up to its name, that, if it has one, and what
 /// stands behind it.
 struct Declaration {
     kind: &'static str,
     end: usize,
+    /// How many lines it has.
+    lines: usize,
     before: String,
     name: String,
     behind: String,
@@ -286,6 +313,47 @@ impl Declaration {
     /// Its text by the name `name`.
     fn called(&self, name: &str) -> String {
         format!("{}{name}{}", self.before, self.behind)
+    }
+
+    /// Its text with a change of the kind `kind`, one of [`CHANGES`], if it can have one: it says the same as before to a reader, and something else to
+    /// Lean. Most of those above it still build.
+    fn changed(&self, kind: &str, number: usize) -> Option<String> {
+        let is_plain = self.is("lemma") || self.is("definition");
+        if self.name.is_empty() || !is_plain {
+            return None;
+        }
+        let (says, value) = self.behind.split_once(":=")?;
+        match kind {
+            "a proof, once more" if self.is("lemma") => {
+                let value = value.trim();
+                let is_by = value.starts_with("by");
+                let is_whole = !value.contains("\ntermination_by") && !value.contains("\nwhere");
+                (!is_by && is_whole)
+                    .then(|| format!("{}{}{says}:= by exact ({value})", self.before, self.name))
+            }
+            "a definition's body" if self.is("definition") => {
+                let is_one = !value.contains('\n') && !value.trim_start().starts_with("by");
+                is_one.then(|| {
+                    let value = value.trim();
+                    format!("{}{}{says}:= id ({value})", self.before, self.name)
+                })
+            }
+            // (one more hypothesis that nobody has to give)
+            "a statement" if self.is("lemma") => Some(format!(
+                "{}{} (slean_edit : Nat := {number}){}",
+                self.before, self.name, self.behind
+            )),
+            "a declaration is gone" => Some(String::new()),
+            "another name" => Some(self.called(&format!("{}_slean_{number}", self.name))),
+            "a doc string" => {
+                let (before, behind) = self.before.split_once("-/")?;
+                Some(format!(
+                    "{before} ({number}) -/{behind}{}{}",
+                    self.name, self.behind
+                ))
+            }
+            _ => None,
+        }
     }
 
     /// Its text once more, as somebody writes one like it: by another name, if it has one.
@@ -366,6 +434,7 @@ fn declaration(lines: &[&str], end: usize) -> Option<Declaration> {
     Some(Declaration {
         kind,
         end,
+        lines: lines.len(),
         before: above + &line[..at],
         name: name.to_string(),
         behind: line[at + name.len()..].to_string() + &behind,
@@ -391,6 +460,7 @@ fn times(log: &Path) -> Result<FxHashMap<String, f64>, String> {
 fn cause(why: &str) -> String {
     let kinds = [
         "the name",
+        "the function",
         "the namespace",
         "the place of",
         "two modules have",
@@ -399,11 +469,11 @@ fn cause(why: &str) -> String {
         return format!("{kind} …");
     }
     // (a table and the name in it: the table; a declaration by itself: that it is one)
-    match why.strip_prefix("not only added to: ") {
+    match why.strip_prefix("not only by names: ") {
         Some(what) => match what.split_once(": ") {
-            Some((table, _)) => format!("not only added to: {table}"),
+            Some((table, _)) => format!("not only by names: {table}"),
             None if what.contains("Ext") || what.contains("Attr") => why.to_string(),
-            None => "not only added to: a declaration".to_string(),
+            None => "not only by names: a declaration".to_string(),
         },
         None => why.to_string(),
     }
@@ -444,15 +514,16 @@ impl Project {
                     .filter_map(|m| ids.get(m.as_str()).copied())
                     .collect();
                 let name: Name = names::printed(name).collect();
-                let file =
-                    slean_base::modname::path(&lib, &name, Part::Slean).with_extension("asked");
-                let bytes = std::fs::read(&file).map_err(|e| at(&file, e))?;
+                let pack = slean_base::modname::path(&lib, &name, Part::Slean);
+                let trace = Part::Trace.beside(&pack);
+                let kept = slean_pack::lake_traces::kept_in(&pack, &trace);
+                let asked = kept.and_then(|(_, kept)| kept.asked);
                 Ok(Module {
                     source: root
                         .join(slean_base::modname::stem(&name))
                         .with_extension("lean"),
                     setup: setup.clone(),
-                    record: Record::from_bytes(&bytes).ok_or_else(|| at(&file, "no record"))?,
+                    record: asked.ok_or_else(|| at(&pack, "no record"))?.record,
                     above: Vec::new(),
                     loads: below.iter().copied().collect(),
                     name,
@@ -485,6 +556,7 @@ impl Project {
             asked: out.join("before"),
             lean: toolchain.join("bin/lean"),
             has: FxHashMap::default(),
+            callers: OnceLock::new(),
             search,
             modules,
             lib,
@@ -597,9 +669,12 @@ impl Project {
             Exit::Code(0) => Ok(true),
             Exit::Code(1) => Ok(false),
             // (stock Lean does so, too, where an import has a name that the module's compiler gives a part of a macro)
-            Exit::Signal(6) if text_of(log).contains(NO_CODE) => {
+            Exit::Signal(6) if text_of(log).contains(UNCAUGHT) => {
+                let log = text_of(log);
+                let why = log.split_once(UNCAUGHT).map_or("", |(_, why)| why);
+                let why = why.lines().next().unwrap_or_default();
                 println!(
-                    "skip-replay:   {}: ended by an uncaught exception: a function has no code",
+                    "skip-replay:   {}: ended by an uncaught exception: {why}",
                     m.name
                 );
                 Ok(false)
@@ -688,7 +763,6 @@ impl Project {
         let all: Vec<u32> = (0..self.modules.len() as u32).collect();
         let copy = |m: &Module| {
             let (its, first) = (self.pack(&self.lib, m), self.pack(&self.first, m));
-            copy_file(&its.with_extension("asked"), &first.with_extension("asked"))?;
             copy_file(&its, &first)
         };
         par_map(&self.modules, self.jobs, copy)
@@ -710,10 +784,16 @@ impl Project {
         // (alone in its process a module finds nothing that another one's run has left: what it asks there, its record
         // from Lake's build has to have)
         let lacks = |m: &Module| -> Result<_, String> {
-            let its = self.record(m)?;
-            std::fs::write(self.kept("before", m, "asked"), its.to_bytes())
-                .map_err(|e| at(&m.source, e))?;
-            let lacks = m.record.lacks(&its);
+            let mut its = self.record(m)?;
+            let first = self.pack(&self.first, m).with_extension("asked");
+            for file in [self.kept("before", m, "asked"), first] {
+                std::fs::write(&file, its.to_bytes()).map_err(|e| at(&file, e))?;
+            }
+            // (Lake leaves out the names that a package's pack has: whoever edits one of those runs all above anyway)
+            let is_ours = |name: &u64| !self.has.get(name).is_some_and(|has| has.contains(&OTHERS));
+            its.names.retain(is_ours);
+            its.codes.retain(is_ours);
+            let lacks = m.record.lacks(&its.in_short());
             Ok(lacks.map(|what| format!("{}: its record from Lake's build lacks {what}", m.name)))
         };
         let lacks = par_map(&self.modules, self.jobs, lacks)
@@ -751,12 +831,8 @@ impl Project {
         let mut how = Vec::new();
         if id(&old)? != id(&new)? {
             how.push(match compare(&old, &new)? {
-                Changed::Otherwise(what) => format!("what it has of {what}"),
-                Changed::Adds(a) => format!(
-                    "{} more, and {} moved",
-                    a.names.len() + a.spaces.len(),
-                    a.moved.len()
-                ),
+                Err(what) => format!("what it has of {what}"),
+                Ok(changed) => says(&changed),
             });
         }
         for (kind, what) in [
@@ -807,7 +883,7 @@ impl Project {
                 let m = &self.modules[e.module as usize];
                 if failed.contains(&e.module) {
                     self.undo(e.module)?;
-                } else if let Changed::Otherwise(what) =
+                } else if let Err(what) =
                     compare(&self.pack(&self.first, m), &self.pack(&self.lib, m))?
                 {
                     let table = what.split(':').next().unwrap_or_default();
@@ -827,7 +903,7 @@ impl Project {
         let edited: FxHashSet<u32> = done.iter().map(|e| e.module).collect();
         let mut ran: FxHashSet<u32> = FxHashSet::default();
         let mut failed = FxHashSet::default();
-        let mut changed: FxHashMap<u32, Changed> = FxHashMap::default();
+        let mut changed: FxHashMap<u32, How> = FxHashMap::default();
         let mut next: FxHashSet<u32> = edited.clone();
         next.extend(edited.iter().flat_map(|e| &self.modules[*e as usize].above));
         // (one that loads a module which is another now needn't load the one that was edited)
@@ -851,10 +927,10 @@ impl Project {
                 failed.remove(i);
             }
             failed.extend(self.run_all("now", &again, false)?);
-            let how = |i: &u32| -> Result<(u32, Option<Changed>), String> {
+            let how = |i: &u32| -> Result<(u32, Option<How>), String> {
                 let m = &self.modules[*i as usize];
                 let how = compare(&self.pack(&self.first, m), &self.pack(&self.lib, m))?;
-                let is_same = matches!(&how, Changed::Adds(a) if *a == changes::Added::default());
+                let is_same = how == Ok(Changed::default());
                 Ok((*i, (!is_same).then_some(how)))
             };
             for how in par_map(&again, self.jobs, how) {
@@ -922,10 +998,8 @@ impl Project {
         for e in &done {
             let m = &self.modules[e.module as usize];
             let how = match changed.get(&e.module) {
-                Some(Changed::Adds(a)) => {
-                    format!("adds {} names, {} moved", a.names.len(), a.moved.len())
-                }
-                Some(Changed::Otherwise(what)) => format!("isn't only added to: {what}"),
+                Some(Ok(changed)) => says(changed),
+                Some(Err(what)) => format!("not only by names: {what}"),
                 None => "is as before".to_string(),
             };
             let line = e
@@ -972,10 +1046,10 @@ impl Project {
     }
 
     /// Why the module `m` runs again after these have `changed`, if it does.
-    fn why_again(&self, m: &Module, changed: &FxHashMap<u32, Changed>) -> Option<String> {
-        let named: Vec<(u32, &Changed)> = match changed.len() < m.below.len() {
+    fn why_again(&self, m: &Module, changed: &FxHashMap<u32, How>) -> Option<String> {
+        let named: Vec<(u32, &How)> = match changed.len() < m.below.len() {
             true => {
-                let loads = |(b, _): &(&u32, &Changed)| m.loads.contains(b);
+                let loads = |(b, _): &(&u32, &How)| m.loads.contains(b);
                 changed
                     .iter()
                     .filter(loads)
@@ -990,14 +1064,31 @@ impl Project {
         let elsewhere = |name: u64, i: usize| {
             let has = self.has.get(&name).into_iter().flatten().copied();
             let mut has = has.filter(|b| *b == OTHERS || m.loads.contains(b) && *b != named[i].0);
-            let is_new = |(k, (_, how)): (usize, &(u32, &Changed))| {
-                k != i && matches!(how, Changed::Adds(a) if a.names.contains_key(&name))
+            let is_new = |(k, (_, how)): (usize, &(u32, &How))| {
+                k != i && how.as_ref().is_ok_and(|its| its.names.contains_key(&name))
             };
             has.next().is_some() || named.iter().enumerate().any(is_new)
         };
         let hash = |b: u32| self.modules[b as usize].name.lean_hash();
-        let below = named.iter().map(|(b, how)| (hash(*b), *how));
-        changes::why_again(&m.record, below, elsewhere)
+        let below = named.iter().map(|(b, how)| (hash(*b), how.as_ref()));
+        // (by the code before the edit: a function whose code is as it was names the same)
+        let comes_to = |given: &BTreeSet<Id>, changed: &_| {
+            let callers = self.callers.get_or_init(|| {
+                let calls = par_map(&self.modules, self.jobs, |m| {
+                    calls_in(&self.pack(&self.first, m))
+                });
+                let mut all = Callers::default();
+                calls
+                    .iter()
+                    .try_for_each(|its| Some(all.add(its.as_ref().ok()?)))?;
+                Some(all)
+            });
+            let elsewhere = |f: u64| self.has.get(&f).is_some_and(|has| has.contains(&OTHERS));
+            // (these are packages that nothing of the project's is below)
+            let is_it = |f| given.contains(&Id::of(f)) || elsewhere(f);
+            Some(callers.as_ref()?.back_from(changed, is_it).is_err())
+        };
+        changes::why_again(&m.record, below, elsewhere, comes_to)
     }
 
     /// Each edit by itself, as `lake build` would answer it.
@@ -1026,7 +1117,7 @@ impl Project {
             .collect::<Result<Vec<_>, _>>()?;
         // the edited modules, all at once: each beside what's there, which none of them changes
         let mut added = FxHashSet::default();
-        let mut taken: Vec<(Edit, PathBuf, Changed)> = Vec::new();
+        let mut taken: Vec<(Edit, PathBuf, How)> = Vec::new();
         let mut tried = 0;
         while taken.len() < edits {
             let mut next = Vec::new();
@@ -1043,7 +1134,7 @@ impl Project {
             let ran = par_map(
                 &numbered,
                 self.jobs,
-                |(n, e)| -> Result<Option<(PathBuf, Changed)>, String> {
+                |(n, e)| -> Result<Option<(PathBuf, How)>, String> {
                     let m = &self.modules[e.module as usize];
                     let dir = self.out.join(format!("alone/{n}"));
                     let (source, pack) = (dir.join("M.lean"), dir.join("M.slean"));
@@ -1066,14 +1157,12 @@ impl Project {
         let mut kinds: BTreeMap<&str, Alone> = BTreeMap::new();
         for (e, pack, how) in taken {
             let m = &self.modules[e.module as usize];
-            let otherwise = matches!(how, Changed::Otherwise(_));
+            let otherwise = how.is_err();
             let said = match &how {
-                Changed::Adds(a) => {
-                    format!("adds {} names, {} moved", a.names.len(), a.moved.len())
-                }
-                Changed::Otherwise(what) => format!("not only added to: {what}"),
+                Ok(changed) => says(changed),
+                Err(what) => format!("not only by names: {what}"),
             };
-            let mut changed: FxHashMap<u32, Changed> = [(e.module, how)].into_iter().collect();
+            let mut changed: FxHashMap<u32, How> = [(e.module, how)].into_iter().collect();
             let mut ran: FxHashMap<u32, (String, Option<bool>)> = FxHashMap::default();
             if otherwise {
                 // (all of them: nothing to ask, and nobody knows of which it was needed)
@@ -1119,7 +1208,7 @@ impl Project {
                     for i in run {
                         let m = &self.modules[i as usize];
                         let how = match failed.contains(&i) {
-                            true => Some(Changed::Otherwise("it no longer builds".to_string())),
+                            true => Some(Err("it no longer builds".to_string())),
                             false => match self.differs(m, false)? {
                                 Some(_) => Some(compare(
                                     &self.pack(&self.first, m),
@@ -1132,8 +1221,7 @@ impl Project {
                             ran.1 = Some(how.is_some());
                         }
                         // (its `.ilean` or its C alone: nothing for those above)
-                        let none = |c: &Changed| matches!(c, Changed::Adds(a) if *a == changes::Added::default());
-                        match how.filter(|c| !none(c)) {
+                        match how.filter(|how| *how != Ok(Changed::default())) {
                             Some(how) => _ = changed.insert(i, how),
                             None => _ = changed.remove(&i),
                         }
@@ -1273,6 +1361,42 @@ impl Project {
             module,
             text,
             line,
+            gone: 0,
+        }))
+    }
+
+    /// An edit that changes one of the file's own declarations, as [`Declaration::changed`] says for `kind`. `None` where the module that was picked
+    /// has none that can be changed so.
+    fn changes(
+        &self,
+        rnd: &mut Random,
+        added: &mut FxHashSet<String>,
+        kind: &'static str,
+    ) -> Result<Option<Edit>, String> {
+        let module = rnd.below(self.modules.len() as u32);
+        let m = &self.modules[module as usize];
+        if m.above.is_empty() {
+            return Ok(None);
+        }
+        let source = std::fs::read_to_string(&m.source).map_err(|e| at(&m.source, e))?;
+        let number = added.len();
+        let all = declarations(&source);
+        let these: Vec<(&Declaration, String)> = (all.iter())
+            .filter_map(|d| Some((d, d.changed(kind, number)?)))
+            .collect();
+        if these.is_empty() {
+            return Ok(None);
+        }
+        let (d, text) = rnd.pick(&these);
+        if !added.insert(format!("{module} {}", d.end)) {
+            return Ok(None);
+        }
+        Ok(Some(Edit {
+            kind,
+            module,
+            text: text.clone(),
+            line: Some(d.end),
+            gone: d.lines,
         }))
     }
 
@@ -1286,8 +1410,17 @@ impl Project {
     ) -> Result<Edit, String> {
         loop {
             let is_edited = |m: u32| done.iter().chain(next).any(|e| e.module == m);
-            if rnd.below(4) == 0 {
-                match self.peoples(rnd, added, &PEOPLES[..4])? {
+            // (most edits change something that's there)
+            let kind = rnd.below(8);
+            if kind > 1 {
+                let edit = match kind {
+                    2 => self.peoples(rnd, added, &PEOPLES[..4])?,
+                    _ => {
+                        let kind = *rnd.pick(&CHANGES);
+                        self.changes(rnd, added, kind)?
+                    }
+                };
+                match edit {
                     Some(e) if !is_edited(e.module) => return Ok(e),
                     _ => continue,
                 }
@@ -1388,6 +1521,7 @@ impl Project {
                 module,
                 text,
                 line,
+                gone: 0,
             });
         }
     }
@@ -1428,15 +1562,27 @@ pub(crate) fn names_under(dirs: &[PathBuf], jobs: usize) -> Result<Vec<Vec<u64>>
 }
 
 /// How the pack `new` differs from `old`, of the same module.
-pub(crate) fn compare(old: &Path, new: &Path) -> Result<Changed, String> {
+pub(crate) fn compare(old: &Path, new: &Path) -> Result<How, String> {
     let open = |p: &Path| slean_pack::install::open(p).map_err(|e| at(p, format!("{e:?}")));
     changes::compare(&*open(old)?, &*open(new)?).map_err(|e| at(new, e))
+}
+
+/// Which functions name which others in the code that `pack` has ([`slean_pack::calls`]).
+pub(crate) fn calls_in(pack: &Path) -> Result<Vec<(u64, u64)>, String> {
+    let p = slean_pack::install::open(pack).map_err(|e| at(pack, format!("{e:?}")))?;
+    slean_pack::calls::calls_in(&p).map_err(|e| at(pack, e))
 }
 
 /// The names that each module of `pack` says something of.
 pub(crate) fn names_in(pack: &Path) -> Result<Vec<Vec<u64>>, String> {
     let p = slean_pack::install::open(pack).map_err(|e| at(pack, format!("{e:?}")))?;
     changes::names_in(&p).map_err(|e| at(pack, e))
+}
+
+/// Of how much a module says something else, for people.
+fn says(changed: &Changed) -> String {
+    let Changed { names, moved, .. } = changed;
+    format!("{} names, {} moved", names.len(), moved.len())
 }
 
 /// `from` at `to`, a new file.

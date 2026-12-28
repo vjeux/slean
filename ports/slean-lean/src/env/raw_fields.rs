@@ -26,7 +26,9 @@ use lean_obj::{Kind, LArray, LTask, Nat, Obj, Reads, Value as _};
 use lean_types::lean::environment::kinds;
 use slean_record::ConstPart;
 use slean_rt::containers::asked;
-use slean_rt::lean::{Held, LeanArray, LeanClosure, LeanMaxCtorTag, LeanString, LeanTask};
+use slean_rt::lean::{
+    Boxed, Held, LeanArray, LeanClosure, LeanMPZ, LeanMaxCtorTag, LeanString, LeanTask,
+};
 
 /// The constructor that an object is of: which of its type's (a structure has the one, 0), how many object fields it has, and
 /// how many bytes the others take.
@@ -44,9 +46,18 @@ pub struct Field {
     field: u32,
     /// What some fields of each such structure hold, for whoever asks to go on where they hold something else. `before_read` asks the rest.
     known_by: &'static [Held],
-    /// Called with the object, on the thread that reads, before the read. Another structure of the same shape comes here too: it looks at
-    /// the object first.
-    before_read: fn(&Obj),
+    /// Called on the thread that reads, before the read.
+    before_read: Notes,
+}
+
+/// What's noted of a field's read, and by what.
+#[derive(Clone, Copy)]
+enum Notes {
+    /// Called with the object. Another structure of the same shape comes here too: it looks at the object first. One that may have lost some of its
+    /// parts can't be looked at, so it counts as the structure.
+    OfObject(fn(&Obj)),
+    /// Called with what the field holds, which says all by itself, whatever object has it.
+    OfValue(fn(&Obj)),
 }
 
 /// Makes what an import left to be made in a field, given what the field holds: once it returns, Lean code finds there what it should.
@@ -60,7 +71,7 @@ const fn an(field: u8, tag: u8) -> Held {
         field,
         first: tag,
         last: tag,
-        zero: false,
+        boxed: Boxed::None,
     }
 }
 
@@ -70,20 +81,25 @@ const fn a_constructor(field: u8) -> Held {
         field,
         first: 0,
         last: LeanMaxCtorTag,
-        zero: false,
+        boxed: Boxed::None,
     }
 }
 
 /// It holds a constructor's object, or the first constructor of its type, which has no fields (`none`, an anonymous name).
 const fn that_or_none(field: u8) -> Held {
     Held {
-        zero: true,
+        boxed: Boxed::Zero,
         ..a_constructor(field)
     }
 }
 
 /// The object field `field` of the structure `K`, known by its shape and by what it holds.
 const fn of<K: Kind>(field: u32, before_read: fn(&Obj), known_by: &'static [Held]) -> Field {
+    noted::<K>(field, Notes::OfObject(before_read), known_by)
+}
+
+/// The same, of which `before_read` is noted.
+const fn noted<K: Kind>(field: u32, before_read: Notes, known_by: &'static [Held]) -> Field {
     let (objects, scalars) = K::STRUCTURE;
     let shape = Shape {
         constructor: 0,
@@ -132,7 +148,7 @@ const fn of_source_info(shape: Shape, field: u32, known_by: &'static [Held]) -> 
         shape,
         field,
         known_by,
-        before_read: source_info,
+        before_read: Notes::OfObject(source_info),
     }
 }
 
@@ -165,6 +181,11 @@ const DATA: &[Held] = &[
 ];
 const HEADERS: &[Held] = &[an(1, LeanArray), an(2, LeanArray), an(7, LeanArray)];
 const ANY: &[Held] = &[];
+/// The count of heartbeats: a natural number. (A `MetavarContext` has the shape, too, and a map there.)
+const COUNTS: &[Held] = &[Held {
+    boxed: Boxed::Any,
+    ..an(6, LeanMPZ)
+}];
 
 /// The fields told of in every process, each with what makes what's left to be made in it.
 pub static ALWAYS: [(Field, Makes); 5] = [
@@ -226,7 +247,7 @@ pub static RECORDING: [Field; 37] = [
         shape: TAG,
         field: 0,
         known_by: ANY,
-        before_read: tagged_format,
+        before_read: Notes::OfObject(tagged_format),
     },
     // `str`, which is the whole text, `startPos` and `stopPos`
     of::<lean_types::init::prelude::kinds::SubstringRaw>(0, whole_text, PIECES),
@@ -271,7 +292,7 @@ pub static RECORDING: [Field; 37] = [
         shape: METADATA,
         field: 0,
         known_by: ANY,
-        before_read: metadata,
+        before_read: Notes::OfObject(metadata),
     },
 ];
 
@@ -746,7 +767,7 @@ pub(crate) fn labeled_a_sorry() {
 
 /// Lean code is about to read the field `number` ([`watched`]) of `o`, which has its structure's shape and what that is known by; or, for `None`, of
 /// an object that may have lost some of its parts, so that nobody can say if it's one. The field holds `value`, which is whole in either
-/// case.
+/// case ([`Notes`]).
 pub fn before_read(number: u32, o: Option<&Obj>, value: &Obj) {
     let n = number as usize;
     let is_asked = n >= ALWAYS.len() + RECORDING.len();
@@ -758,10 +779,11 @@ pub fn before_read(number: u32, o: Option<&Obj>, value: &Obj) {
         None if is_asked => &ASKED[n - ALWAYS.len() - RECORDING.len()],
         None => &RECORDING[n - ALWAYS.len()],
     };
-    match o {
-        Some(o) => (field.before_read)(o),
-        None if is_asked => asked::everything("a structure of the imports' that lost a part"),
-        None => read_of_the_file(Reads::Unseen),
+    match (field.before_read, o) {
+        (Notes::OfValue(note), _) => note(value),
+        (Notes::OfObject(note), Some(o)) => note(o),
+        (_, None) if is_asked => asked::everything("a structure of the imports' that lost a part"),
+        (_, None) => read_of_the_file(Reads::Unseen),
     }
 }
 
@@ -772,7 +794,7 @@ pub enum For {
     All,
     /// One that records what commands read.
     Recording,
-    /// One that writes down what its runs ask in vain (spec 043 FR34).
+    /// One that writes down what its runs ask (spec 043 FR34).
     Asked,
 }
 
@@ -797,29 +819,27 @@ pub fn tells_of_moves(number: u32) -> bool {
 /// The place of `initHeartbeats` among [`ASKED`].
 const COUNT_AT_FIRST: usize = 8;
 
-/// The fields told of besides in a process that writes down what its runs ask in vain (spec 043 FR34).
+/// The fields told of besides in a process that writes down what its runs ask (spec 043 FR34).
 pub static ASKED: [Field; 9] = [
     // `map₁`, the imports' constants where the map is an environment's that a program was given
-    of::<lean_types::lean::data::s_map::kinds::SMap<Obj, Obj>>(0, given_map, MAPS),
+    noted::<lean_types::lean::data::s_map::kinds::SMap<Obj, Obj>>(
+        0,
+        Notes::OfValue(asked::through),
+        MAPS,
+    ),
     // `constants` and `const2ModIdx`
     of::<kinds::KernelEnvironment>(0, given_constants, KERNEL_ENVIRONMENTS),
     of::<kinds::KernelEnvironment>(2, all_modules_of_names, KERNEL_ENVIRONMENTS),
     // `constNames`, `constants`, `extraConstNames` and `entries` of a module's data
-    of::<kinds::ModuleData>(1, all_of_a_module, DATA),
-    of::<kinds::ModuleData>(2, all_of_a_module, DATA),
-    of::<kinds::ModuleData>(3, all_of_a_module, DATA),
-    of::<kinds::ModuleData>(4, all_of_a_module, DATA),
+    noted::<kinds::ModuleData>(1, Notes::OfValue(all_of_a_module), DATA),
+    noted::<kinds::ModuleData>(2, Notes::OfValue(all_of_a_module), DATA),
+    noted::<kinds::ModuleData>(3, Notes::OfValue(all_of_a_module), DATA),
+    noted::<kinds::ModuleData>(4, Notes::OfValue(all_of_a_module), DATA),
     // `regions` of an environment's header, each with the size of a module's file
     of::<kinds::EnvironmentHeader>(2, files_of_modules, HEADERS),
     // `initHeartbeats`: the process's count when the command began, and an import that has more takes more
-    of::<lean_types::lean::core_m::kinds::Cold>(6, count_at_first, ANY),
+    of::<lean_types::lean::core_m::kinds::Cold>(6, count_at_first, COUNTS),
 ];
-
-fn given_map(o: &Obj) {
-    if let Some(c) = o.ctor() {
-        asked::through(c.field(0));
-    }
-}
 
 fn given_constants(o: &Obj) {
     if crate::env::environment::is_kernel_env(o)
@@ -843,8 +863,13 @@ fn files_of_modules(_: &Obj) {
     asked::everything("how large the modules' files are");
 }
 
-fn all_of_a_module(_: &Obj) {
-    asked::everything("all of a module's data");
+/// What an import has of a module is never freed: it lies in the region of the module's file, or was built of its pack for the process
+/// (`pack_read.rs`: `keep_parts`). So an array that can go is a program's own, in a structure of the same shape or in the data of the module
+/// that's being made. (Where one asked this of the structure instead, nobody could tell it from an import's once it may have lost a part.)
+fn all_of_a_module(array: &Obj) {
+    if lean_obj::Persistent::of(array).is_some() {
+        asked::everything("all of a module's data");
+    }
 }
 
 /// Has the interpreter and just-in-time code tell of [`ASKED`] too, as [`WATCH_RECORDING`].
@@ -857,7 +882,7 @@ pub fn set_watch_asked(f: fn()) {
     }
 }
 
-/// This process writes down what its runs ask in vain: before it compiles any code.
+/// This process writes down what its runs ask: before it compiles any code.
 pub fn watch_asked() {
     asked::begin();
     slean_rt::observe::set_asked(slean_rt::observe::Asked {

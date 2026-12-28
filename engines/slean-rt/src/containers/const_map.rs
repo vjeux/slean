@@ -53,11 +53,8 @@ impl ConstMapExt for KernelConstants {
             lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
                 self.map1().as_obj(),
             );
-        let found = imported.get(n);
-        if found.is_none() {
-            super::asked::nobody_has(n);
-        }
-        found
+        super::asked::name(n);
+        imported.get(n)
     }
 
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {

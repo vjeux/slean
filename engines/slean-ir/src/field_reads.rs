@@ -43,7 +43,7 @@ pub struct Watched {
     pub known_by: &'static [Held],
     pub number: u32,
     /// Whether it's told, too, of a read whose value only moves ([`moving`]). One that isn't is known by its header
-    /// alone, and there's one of these.
+    /// and by what it holds itself, and there's one of these.
     pub moves: bool,
     /// Whether it's told, too, where a function goes through all of the object ([`read_whole`]).
     pub whole: bool,
@@ -118,7 +118,8 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 pub fn watch(reads: &[Watched], told: Told) -> bool {
     let _ = TOLD.set(told);
     if let Some(w) = reads.iter().find(|w| !w.moves) {
-        assert!(w.known_by.is_empty() && but_moves().is_none_or(|is| is == w));
+        let by_itself = w.known_by.iter().all(|h| u32::from(h.field) == w.field);
+        assert!(by_itself && but_moves().is_none_or(|is| is == w));
     }
     let mut all = true;
     for read in reads {

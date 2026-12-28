@@ -326,6 +326,10 @@ pub(crate) const TABLE: Table = &[
         "skip-cases --toolchain {toolchain} --stock {stock}",
         Full(Lake, 1, Cycle),
     ),
+    (
+        "skip-plans --toolchain {toolchain} --seed {seed}",
+        Full(Lake, 2, Cycle),
+    ),
     // Of the edits whose later commands stay as they were, those that a wrong note of what a command read shows first: no other check before a
     // landing sees an answer that's right and comes late.
     (

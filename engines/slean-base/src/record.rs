@@ -1,27 +1,29 @@
-//! spec 043 FR34: the record of a module's run: what it asked its imports in vain, or what isn't answered by a name.
+//! spec 043 FR34: the record of a module's run: what it asked its imports.
 //!
-//! An edit that only adds names to a module below changes nothing for one whose record has none of them
-//! (`proofs/AddedNames.lean`: `noted`, `kept`). The elaborator writes it (slean-rt's `asked`), and `lake build` reads
+//! An edit of a module below changes nothing for one whose record has none of the names that it changes
+//! (`proofs/ChangedNames.lean`: `noted`, `kept`). The elaborator writes it (slean-rt's `asked`), and `lake build` reads
 //! it.
 #![forbid(unsafe_code)]
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// What a run asked in vain, or that isn't answered by a name. A name is its `Name.hash` here: two that share one make
-/// a module run that needn't.
+/// What a run asked its imports. `N` is what stands for a name, a word, a table or a module: its hash, as the run writes it down, or what a module's pack
+/// keeps of that ([`Id`]). Two that share one make a module run that needn't.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Record {
-    /// The constants, functions and helpers that no import has.
-    pub names: BTreeSet<u64>,
-    /// The namespaces that none has, or that aren't shown to everybody.
-    pub spaces: BTreeSet<u64>,
+pub struct Record<N: Ord = u64> {
+    /// The names that it asked for, but those of `codes`.
+    pub names: BTreeSet<N>,
+    /// The functions that it was given by their names, to run them: what their code names isn't among `names`.
+    pub codes: BTreeSet<N>,
+    /// The namespaces that it asked for.
+    pub spaces: BTreeSet<N>,
     /// The declarations whose place was asked for.
-    pub places: BTreeSet<u64>,
+    pub places: BTreeSet<N>,
     /// What the names end in that were all asked for, by `String.hash`.
-    pub ends: BTreeSet<u64>,
+    pub ends: BTreeSet<N>,
     /// The tables that were given as one module has them, each with that module's name, or [`EACH_MODULE`].
-    pub tables: BTreeSet<(u64, u64)>,
+    pub tables: BTreeSet<(N, N)>,
     /// The files that a program looked at, by their paths as it gave them and whether it followed a link there: what
     /// each was, by its identity's numbers ([`FileId::words`](crate::file::FileId::words)), or that there was none.
     pub files: BTreeMap<(Vec<u8>, bool), Option<[u64; 8]>>,
@@ -34,57 +36,132 @@ pub struct Record {
 /// In place of a module: each that has the table.
 pub const EACH_MODULE: u64 = u64::MAX;
 
-const HEAD: &[u8; 8] = b"slean-a3";
+/// The upper half of a hash. A module's pack keeps no more of what the module asked for (proofs/ChangedNames.lean: `fewer`): a module of Mathlib asks for
+/// 4,000 names, and one in a million shares this with another one. What's compared with it is known by whole hashes, so that only the module that has it
+/// runs for nothing then.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Id(u32);
+
+impl Id {
+    pub fn of(hash: u64) -> Id {
+        Id((hash >> 32) as u32)
+    }
+}
+
+impl std::fmt::Display for Id {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:08x}", self.0)
+    }
+}
+
+/// What can stand for a name in a [`Record`], and how the record's file has it.
+pub trait Stands: Copy + Ord {
+    /// How the file of a record of these begins.
+    const HEAD: [u8; 8];
+    fn write(self, out: &mut Vec<u8>);
+    /// The one that `bytes` begin with, and what's behind it.
+    fn read(bytes: &[u8]) -> Option<(Self, &[u8])>;
+}
+
+impl Stands for u64 {
+    const HEAD: [u8; 8] = *b"slean-a4";
+    fn write(self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.to_le_bytes());
+    }
+    fn read(bytes: &[u8]) -> Option<(u64, &[u8])> {
+        let (its, rest) = bytes.split_first_chunk()?;
+        Some((u64::from_le_bytes(*its), rest))
+    }
+}
+
+impl Stands for Id {
+    const HEAD: [u8; 8] = *b"slean-i1";
+    fn write(self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.0.to_le_bytes());
+    }
+    fn read(bytes: &[u8]) -> Option<(Id, &[u8])> {
+        let (its, rest) = bytes.split_first_chunk()?;
+        Some((Id(u32::from_le_bytes(*its)), rest))
+    }
+}
 
 /// How many of each it has, and what it says instead of any.
-impl std::fmt::Display for Record {
+impl<N: Ord> std::fmt::Display for Record<N> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let [names, spaces] = [&self.names, &self.spaces].map(BTreeSet::len);
+        let [names, codes, spaces] = [&self.names, &self.codes, &self.spaces].map(BTreeSet::len);
         let [places, ends] = [&self.places, &self.ends].map(BTreeSet::len);
         let (tables, files, env) = (self.tables.len(), self.files.len(), self.env.len());
         write!(
             f,
-            "{names} names, {spaces} namespaces, {places} places, {ends} ends, {tables} tables, {files} files, {env} variables, {:?}",
+            "{names} names, {codes} functions, {spaces} namespaces, {places} places, {ends} ends, {tables} tables, {files} files, {env} variables, {:?}",
             self.whole
         )
     }
 }
 
 impl Record {
+    /// As a module's pack keeps it.
+    pub fn in_short(&self) -> Record<Id> {
+        let short = |hashes: &BTreeSet<u64>| hashes.iter().map(|hash| Id::of(*hash)).collect();
+        let tables = self.tables.iter();
+        Record {
+            names: short(&self.names),
+            codes: short(&self.codes),
+            spaces: short(&self.spaces),
+            places: short(&self.places),
+            ends: short(&self.ends),
+            tables: tables.map(|(t, m)| (Id::of(*t), Id::of(*m))).collect(),
+            files: self.files.clone(),
+            env: self.env.clone(),
+            whole: self.whole.clone(),
+        }
+    }
+
     /// Adds what another run asked, for a thing that this one is given ready-made.
     pub fn add(&mut self, of: &Record) {
-        self.names.extend(&of.names);
-        self.spaces.extend(&of.spaces);
-        self.places.extend(&of.places);
-        self.ends.extend(&of.ends);
+        let sets = [
+            (&mut self.names, &of.names),
+            (&mut self.codes, &of.codes),
+            (&mut self.spaces, &of.spaces),
+            (&mut self.places, &of.places),
+            (&mut self.ends, &of.ends),
+        ];
+        // (both in order, and an import asks thousands)
+        sets.into_iter()
+            .for_each(|(all, of)| all.append(&mut of.clone()));
         self.tables.extend(&of.tables);
         self.files.extend(of.files.clone());
         self.env.extend(of.env.clone());
         self.whole.extend(of.whole.iter().cloned());
     }
+}
 
+impl Record<Id> {
     /// Something that `of` asked and this one didn't: of a file and a variable, whether, not what each was. (Where this
     /// one says that each module was asked for a table, each was.)
-    pub fn lacks(&self, of: &Record) -> Option<String> {
+    pub fn lacks(&self, of: &Record<Id>) -> Option<String> {
+        let has_name = |name: &Id| self.names.contains(name) || self.codes.contains(name);
+        let name = (of.names.iter().chain(&of.codes)).find(|name| !has_name(name));
         let sets = [
-            ("a name", &self.names, &of.names),
+            ("a function", &self.codes, &of.codes),
             ("a namespace", &self.spaces, &of.spaces),
             ("a place", &self.places, &of.places),
             ("an end", &self.ends, &of.ends),
         ];
-        let lacking = |(what, its, others): (&str, &BTreeSet<u64>, &BTreeSet<u64>)| {
-            let hash = others.difference(its).next();
-            hash.map(|h| format!("{what}, {h:016x}"))
+        let lacking = |(what, its, others): (&str, &BTreeSet<Id>, &BTreeSet<Id>)| {
+            let id = others.difference(its).next();
+            id.map(|id| format!("{what}, {id}"))
         };
-        let has =
-            |t: &(u64, u64)| self.tables.contains(t) || self.tables.contains(&(t.0, EACH_MODULE));
+        let each = Id::of(EACH_MODULE);
+        let has = |t: &(Id, Id)| self.tables.contains(t) || self.tables.contains(&(t.0, each));
         let table = || of.tables.iter().find(|t| !has(t));
         let file = || of.files.keys().find(|f| !self.files.contains_key(*f));
         let var = || of.env.keys().find(|v| !self.env.contains_key(*v));
         let whole = || of.whole.difference(&self.whole).next();
         let shown = |b: &[u8]| String::from_utf8_lossy(b).into_owned();
-        (sets.into_iter().find_map(lacking))
-            .or_else(|| table().map(|(t, m)| format!("the table {t:016x} of {m:016x}")))
+        (name.map(|id| format!("a name, {id}")))
+            .or_else(|| sets.into_iter().find_map(lacking))
+            .or_else(|| table().map(|(t, m)| format!("the table {t} of {m}")))
             .or_else(|| file().map(|(f, _)| format!("the file {}", shown(f))))
             .or_else(|| var().map(|v| format!("the variable {}", shown(v))))
             .or_else(|| whole().map(|w| w.to_string()))
@@ -110,14 +187,22 @@ impl Record {
         let file = file.map(|((path, _), _)| format!("the file {}", shown(path)));
         file.or_else(|| other.map(|(name, _)| format!("the variable {}", shown(name))))
     }
+}
 
+impl<N: Stands> Record<N> {
     /// A record's file: what it is, how many of each there are, each in order, and the digest of all that, for a file
     /// that was cut short.
     pub fn to_bytes(&self) -> Vec<u8> {
-        let sets = [&self.names, &self.spaces, &self.places, &self.ends];
-        let mut out = Vec::with_capacity(256 + 8 * (self.names.len() + self.spaces.len()));
-        let mut number = |n: u64| out.extend_from_slice(&n.to_le_bytes());
-        number(u64::from_le_bytes(*HEAD));
+        let sets = [
+            &self.names,
+            &self.codes,
+            &self.spaces,
+            &self.places,
+            &self.ends,
+        ];
+        let ids = self.names.len() + self.codes.len() + self.spaces.len();
+        let mut out = Vec::with_capacity(256 + size_of::<N>() * ids);
+        out.extend_from_slice(&N::HEAD);
         let sizes = sets.iter().map(|s| s.len());
         let more = [
             self.tables.len(),
@@ -125,9 +210,9 @@ impl Record {
             self.env.len(),
             self.whole.len(),
         ];
-        sizes.chain(more).for_each(|n| number(n as u64));
+        sizes.chain(more).for_each(|n| (n as u64).write(&mut out));
         let tables = self.tables.iter().flat_map(|(t, m)| [t, m]);
-        (sets.into_iter().flatten().chain(tables)).for_each(|h| number(*h));
+        (sets.into_iter().flatten().chain(tables)).for_each(|n| n.write(&mut out));
         let text = |out: &mut Vec<u8>, t: &[u8]| {
             out.extend_from_slice(&(t.len() as u64).to_le_bytes());
             out.extend_from_slice(t);
@@ -152,37 +237,48 @@ impl Record {
     }
 
     /// The record that [`Record::to_bytes`] gave; `None` for anything else.
-    pub fn from_bytes(b: &[u8]) -> Option<Record> {
+    pub fn from_bytes(b: &[u8]) -> Option<Record<N>> {
         let (b, sum) = b.split_last_chunk::<8>()?;
         if crate::hash::digest(b)[..8] != *sum {
             return None;
         }
-        let mut r = Reader(b.strip_prefix(HEAD)?);
-        let mut sizes = [0; 8];
+        let mut r = Reader(b.strip_prefix(&N::HEAD)?);
+        let mut sizes = [0u64; 9];
         for n in &mut sizes {
-            *n = r.number()?;
+            *n = r.one()?;
         }
-        let [names, spaces, places, ends, tables, files, env, whole] = sizes;
-        let mut out = Record::default();
-        for (set, n) in [
-            (&mut out.names, names),
-            (&mut out.spaces, spaces),
-            (&mut out.places, places),
-            (&mut out.ends, ends),
-        ] {
-            for _ in 0..n {
-                set.insert(r.number()?);
-            }
-        }
+        let [
+            names,
+            codes,
+            spaces,
+            places,
+            ends,
+            tables,
+            files,
+            env,
+            whole,
+        ] = sizes;
+        let mut set = |n| (0..n).map(|_| r.one()).collect::<Option<BTreeSet<N>>>();
+        let mut out = Record {
+            names: set(names)?,
+            codes: set(codes)?,
+            spaces: set(spaces)?,
+            places: set(places)?,
+            ends: set(ends)?,
+            tables: BTreeSet::new(),
+            files: BTreeMap::new(),
+            env: BTreeMap::new(),
+            whole: BTreeSet::new(),
+        };
         for _ in 0..tables {
-            out.tables.insert((r.number()?, r.number()?));
+            out.tables.insert((r.one()?, r.one()?));
         }
         for _ in 0..files {
             let path = r.text()?;
             let (follow, is) = (r.bit()?, r.bit()?);
             let mut words = [0; 8];
             for w in words.iter_mut().filter(|_| is) {
-                *w = r.number()?;
+                *w = r.one()?;
             }
             out.files.insert((path, follow), is.then_some(words));
         }
@@ -204,10 +300,10 @@ impl Record {
 struct Reader<'a>(&'a [u8]);
 
 impl Reader<'_> {
-    fn number(&mut self) -> Option<u64> {
-        let (n, rest) = self.0.split_first_chunk()?;
+    fn one<N: Stands>(&mut self) -> Option<N> {
+        let (its, rest) = N::read(self.0)?;
         self.0 = rest;
-        Some(u64::from_le_bytes(*n))
+        Some(its)
     }
 
     fn bit(&mut self) -> Option<bool> {
@@ -217,7 +313,7 @@ impl Reader<'_> {
     }
 
     fn text(&mut self) -> Option<Vec<u8>> {
-        let n = usize::try_from(self.number()?).ok()?;
+        let n = usize::try_from(self.one::<u64>()?).ok()?;
         let (t, rest) = self.0.split_at_checked(n)?;
         self.0 = rest;
         Some(t.to_vec())
@@ -228,12 +324,13 @@ impl Reader<'_> {
 mod tests {
     use super::*;
 
-    /// spec 043 FR34: a record is read as it was written, and one that was cut short, or that has a byte otherwise,
-    /// isn't.
+    /// spec 043 FR34: a record is read as it was written, whole and in short, and one that was cut short, or that has a byte otherwise,
+    /// isn't, nor is one for the other.
     #[test]
     fn a_record_is_read_as_it_was_written() {
         let r = Record {
             names: [3, 1, u64::MAX].into(),
+            codes: [4, 5].into(),
             spaces: [2].into(),
             places: [0, 9].into(),
             ends: [7].into(),
@@ -250,23 +347,69 @@ mod tests {
             .into(),
             whole: ["all of it".into()].into(),
         };
-        for r in [Record::default(), r] {
+        fn is_read<N: Stands + std::fmt::Debug>(r: &Record<N>) {
             let bytes = r.to_bytes();
-            assert_eq!(Record::from_bytes(&bytes).as_ref(), Some(&r));
+            assert_eq!(Record::from_bytes(&bytes).as_ref(), Some(r));
             for i in 0..bytes.len() {
-                assert_eq!(Record::from_bytes(&bytes[..i]), None, "{i} bytes");
+                assert_eq!(Record::<N>::from_bytes(&bytes[..i]), None, "{i} bytes");
                 let mut other = bytes.clone();
                 other[i] ^= 1;
-                assert_eq!(Record::from_bytes(&other), None, "byte {i}");
+                assert_eq!(Record::<N>::from_bytes(&other), None, "byte {i}");
             }
         }
+        for r in [Record::default(), r] {
+            is_read(&r);
+            is_read(&r.in_short());
+            assert_eq!(Record::<Id>::from_bytes(&r.to_bytes()), None);
+            assert_eq!(Record::<u64>::from_bytes(&r.in_short().to_bytes()), None);
+        }
+    }
+
+    /// spec 043 FR34 (proofs/ChangedNames.lean: `Stored`): what a pack keeps of a record has something for each hash in it, and lacks nothing of that.
+    #[test]
+    fn a_record_in_short_has_all_that_was_asked() {
+        let mut random = crate::random::Random::new(3);
+        let mut some = |n: usize| -> BTreeSet<u64> { (0..n).map(|_| random.bits()).collect() };
+        let [names, codes, spaces, places, ends] = [50, 40, 9, 8, 7].map(&mut some);
+        let modules = some(3).into_iter().chain([EACH_MODULE]);
+        let r = Record {
+            tables: some(4).into_iter().zip(modules).collect(),
+            names,
+            codes,
+            spaces,
+            places,
+            ends,
+            ..Record::default()
+        };
+        let short = r.in_short();
+        let sets = [
+            (&r.names, &short.names),
+            (&r.codes, &short.codes),
+            (&r.spaces, &short.spaces),
+            (&r.places, &short.places),
+            (&r.ends, &short.ends),
+        ];
+        for (all, its) in sets {
+            assert!(!all.is_empty() && all.iter().all(|hash| its.contains(&Id::of(*hash))));
+        }
+        let has = |(t, m): &(u64, u64)| short.tables.contains(&(Id::of(*t), Id::of(*m)));
+        assert!(r.tables.len() == 4 && r.tables.iter().all(has));
+        assert_eq!(short.lacks(&short), None);
+        let mut other = r.clone();
+        other.places.insert(!r.places.first().unwrap());
+        assert!(
+            short
+                .lacks(&other.in_short())
+                .unwrap()
+                .starts_with("a place, ")
+        );
     }
 
     /// spec 043 FR34: a file that was there, or wasn't, is asked for again under its own name, and so is a variable. One
     /// whose name is no text counts as found otherwise, also where a file has the name that it would be shown by.
     #[test]
     fn what_a_program_looked_at_is_looked_at_again() {
-        let dir = std::env::temp_dir().join(format!("slean-in-vain-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("slean-record-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let shown = String::from_utf8_lossy(b"a\xff").into_owned();
         for file in ["there", &shown] {
@@ -277,11 +420,11 @@ mod tests {
             Some(id.words())
         };
         let var = |name: &std::ffi::OsStr| (name == "HOME").then(|| "/".into());
-        let of_file = |path: &[u8], is| Record {
+        let of_file = |path: &[u8], is| Record::<Id> {
             files: [((path.to_vec(), true), is)].into(),
             ..Record::default()
         };
-        let of_var = |name: &[u8], is: Option<&[u8]>| Record {
+        let of_var = |name: &[u8], is: Option<&[u8]>| Record::<Id> {
             env: [(name.to_vec(), is.map(<[u8]>::to_vec))].into(),
             ..Record::default()
         };

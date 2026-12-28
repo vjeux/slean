@@ -64,7 +64,6 @@ slean-lake	build::lake_workers::schedule	GRAPH	lock	process	lake's own orchestra
 slean-lake	build::module_imports::modules_of_objects	MODULES	lock	process	lake's own orchestration of its builds' objects, outside the module sessions it runs (spec 044 DEC-8): the modules that the objects at work are made of, gone with the last of them (spec 015 FR107)
 slean-lake	build::native_slean	BUILT_INTO	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean	CLEARED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::native_slean	NAMED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	BEGUN	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	MISSED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	config::config_target	KNOWN	lock	process	lake's own orchestration, outside the module sessions it runs: the module lookups of the workspace last asked, its executables' roots and which names are Lean's own there, kept with that workspace's object (spec 031 FR122, FR138, spec 044 DEC-8)
@@ -2429,10 +2428,11 @@ slean-rt	containers::phash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy close
 slean-rt	containers::regions	AT_FREE	once	process	what the kernel does when a program frees a region (spec 003 FR17): a hook set once at start-up, the same whatever ran before
 slean-rt	containers::smap::SMap::empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-rt	containers::asked	GIVEN	lock	session-scoped	a SessionLocal: the imports' maps of constants that each run's programs were given, by address (spec 043 FR34)
-slean-rt	containers::asked	NOBODYS	atomic	process	whether a thread asked something that works for no run (spec 043 FR34): every record says from then on that nothing can be said
-slean-rt	containers::asked	ON	atomic	immutable	whether the process writes down what its runs ask in vain (`SLEAN_DEBUG=asked`, spec 043 FR34), set once before any session
+slean-rt	containers::asked	BY_CODE	thread-local	thread	whether this thread looks up a name that a function's code has (spec 043 FR34): set and cleared around that one lookup
+slean-rt	containers::asked	NOBODYS	atomic	process	whether something was asked that isn't one run's alone, by a thread that works for none or for what every run is given (spec 043 FR34): every record says from then on that nothing can be said
+slean-rt	containers::asked	ON	atomic	immutable	whether the process writes down what its runs ask (`SLEAN_DEBUG=asked`, spec 043 FR34), set once before any session
 slean-rt	containers::asked	PROGRAMS	atomic	session-scoped	a SessionLocal: whether a program may run now for each run, from its imports' initializers until its file is written, so that what is reached outside Lean is its doing (spec 043 FR34)
-slean-rt	containers::asked	RECORD	lock	session-scoped	a SessionLocal: what each run asked its imports in vain (spec 043 FR34)
+slean-rt	containers::asked	RECORD	lock	session-scoped	a SessionLocal: what each run asked its imports (spec 043 FR34)
 slean-rt	containers::asked	TAKEN	atomic	process	how many records were taken (spec 043 FR34): by it a thread knows that what it has told isn't in the one that began since
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: no session observes it
