@@ -145,6 +145,8 @@ pub trait MetaForm: Values + Instantiate {
     fn check_exponent(&mut self, n: &Natural) -> Result<bool, Self::Error>;
     /// `Nat.pow b n`, as Lean's runtime computes it.
     fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural;
+    /// `Nat.shiftLeft n s`, as Lean's runtime computes it.
+    fn nat_shift_left(&self, n: &Natural, s: &Natural) -> Natural;
     /// `evalNat e`, where the form has it from before, with how many terms and instances that looked at; never on objects.
     fn nat_value(&self, _e: Self::Expr) -> Option<(Natural, u64)> {
         None
@@ -515,6 +517,10 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
         C::nat_pow(b, n)
+    }
+
+    fn nat_shift_left(&self, n: &Natural, s: &Natural) -> Natural {
+        C::nat_shift_left(n, s)
     }
 
     fn nat_value(&self, e: ExprId) -> Option<(Natural, u64)> {

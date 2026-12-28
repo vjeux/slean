@@ -494,28 +494,9 @@ fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<
     })
 }
 
-/// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
-/// comparisons `beq`/`ble`, the bitwise operations and shifts).
-pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
-    let Some(op) = head_of(chk, e).map(|h| h.name.text()) else {
-        return Ok(None);
-    };
-    let mut args = Vec::new();
-    chk.st.app_spine(e, &mut args);
-    if args.len() == 1 {
-        if op != "Nat.succ" {
-            return Ok(None);
-        }
-        let Some(a) = with_nat_value(chk, args[0])? else {
-            return Ok(None);
-        };
-        let r = a + Natural::ONE;
-        return Ok(Some(chk.st.mk_nat_lit(&r)));
-    }
-    if args.len() != 2 {
-        return Ok(None);
-    }
-    let known = [
+/// Whether `reduceNat?` computes with `op`, one of [`NAT_HEADS`], applied to `arity` arguments.
+pub fn computes(op: &str, arity: usize) -> bool {
+    let of_two = [
         "Nat.add",
         "Nat.sub",
         "Nat.mul",
@@ -531,56 +512,101 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         "Nat.shiftLeft",
         "Nat.shiftRight",
     ];
-    if !known.contains(&op) {
-        return Ok(None);
+    match arity {
+        1 => op == "Nat.succ",
+        2 => of_two.contains(&op),
+        _ => false,
     }
-    let Some(a) = with_nat_value(chk, args[0])? else {
-        return Ok(None);
+}
+
+/// What `reduceNat?` computes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Computed {
+    /// A number.
+    Nat(Natural),
+    /// A comparison's answer.
+    Bool(bool),
+}
+
+/// What `reduceNat?` makes of `op` on numbers, if it computes with it ([`computes`]). (Of a power its exponent was looked at before.)
+pub fn computed<F: MetaForm>(f: &F, op: &str, values: &[Natural]) -> Option<Computed> {
+    let (a, b) = match values {
+        [a] if op == "Nat.succ" => return Some(Computed::Nat(a + &Natural::ONE)),
+        [a, b] => (a, b),
+        _ => return None,
     };
-    let Some(b) = with_nat_value(chk, args[1])? else {
-        return Ok(None);
-    };
-    let bool_lit = |chk: &mut Checker<'_, C>, v: bool| {
-        let n = name(
-            chk,
-            if v {
-                name!("Bool.true")
-            } else {
-                name!("Bool.false")
-            },
-        );
-        let ls = chk.st.intern_levels(&[]);
-        chk.st.mk_const(n, ls)
-    };
-    // `guard (← checkExponent b)`
-    if op == "Nat.pow" && !C::check_exponent(chk, &b, true) {
-        return Ok(None);
-    }
-    if !matches!(op, "Nat.beq" | "Nat.ble") {
-        trace::line(chk, Class::ReduceBinOp, || {
-            let op = if op == "Nat.pow" { " ^ " } else { " op " };
-            let [a, b] = [&a, &b].map(|n| Piece::Given(n.to_string()));
-            [a, Piece::Text(op), b]
-        });
-    }
-    let r = match op {
+    Some(Computed::Nat(match op {
+        "Nat.beq" => return Some(Computed::Bool(a == b)),
+        "Nat.ble" => return Some(Computed::Bool(a <= b)),
         "Nat.add" => a + b,
         "Nat.sub" => a - b,
         "Nat.mul" => a * b,
         "Nat.div" => a / b,
         "Nat.mod" => a % b,
-        "Nat.pow" => C::nat_pow(&a, &b),
-        "Nat.gcd" => a.gcd(&b),
-        "Nat.beq" => return Ok(Some(bool_lit(chk, a == b))),
-        "Nat.ble" => return Ok(Some(bool_lit(chk, a <= b))),
+        "Nat.pow" => f.nat_pow(a, b),
+        "Nat.gcd" => a.gcd(b),
         "Nat.land" => a & b,
         "Nat.lor" => a | b,
         "Nat.xor" => a ^ b,
-        "Nat.shiftLeft" => C::nat_shift_left(&a, &b),
-        "Nat.shiftRight" => b.to_usize().map_or(Natural::ZERO, |k| &a >> k),
-        _ => return Ok(None),
+        "Nat.shiftLeft" => f.nat_shift_left(a, b),
+        "Nat.shiftRight" => b.to_usize().map_or(Natural::ZERO, |k| a >> k),
+        _ => return None,
+    }))
+}
+
+/// What `trace.Meta.isDefEq.whnf.reduceBinOp` says of it: two numbers with a word between them, if it's no comparison.
+pub fn says(op: &str, values: &[Natural]) -> Option<[String; 3]> {
+    let by = match op {
+        "Nat.beq" | "Nat.ble" => return None,
+        "Nat.pow" => " ^ ",
+        _ => " op ",
     };
-    Ok(Some(chk.st.mk_nat_lit(&r)))
+    let [a, b] = values else {
+        return None;
+    };
+    Some([a.to_string(), by.into(), b.to_string()])
+}
+
+/// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
+/// comparisons `beq`/`ble`, the bitwise operations and shifts).
+pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    let Some(op) = head_of(chk, e).map(|h| h.name.text()) else {
+        return Ok(None);
+    };
+    let mut args = Vec::new();
+    chk.st.app_spine(e, &mut args);
+    if !computes(op, args.len()) {
+        return Ok(None);
+    }
+    let mut values = Vec::with_capacity(args.len());
+    for a in args {
+        let Some(n) = with_nat_value(chk, a)? else {
+            return Ok(None);
+        };
+        values.push(n);
+    }
+    // `guard (← checkExponent b)`
+    if op == "Nat.pow" && !C::check_exponent(chk, &values[1], true) {
+        return Ok(None);
+    }
+    if C::traces(chk, Class::ReduceBinOp)
+        && let Some(says) = says(op, &values)
+    {
+        trace::line(chk, Class::ReduceBinOp, || says.map(Piece::Given));
+    }
+    Ok(match computed(chk, op, &values) {
+        Some(Computed::Nat(n)) => Some(chk.st.mk_nat_lit(&n)),
+        Some(Computed::Bool(b)) => {
+            let c = if b {
+                name!("Bool.true")
+            } else {
+                name!("Bool.false")
+            };
+            let c = name(chk, c);
+            Some(chk.st.mk_const(c, slean_term::LevelsId::EMPTY))
+        }
+        None => None,
+    })
 }
 
 /// `isDefEqNat s t`: closed `Nat` operations on literals evaluated.
@@ -645,6 +671,40 @@ mod tests {
             assert_eq!(eval_nat(chk, both).unwrap(), Some(Natural::from(53u64)));
             let kept = |e| chk.ctx.mctx().nat_values.get(e).is_some();
             assert_eq!([sum, power, both].map(kept), [true, false, false]);
+        });
+    }
+
+    /// spec 027 FR47: what's computed is what's said to be, for each of `Nat`'s functions, and nothing else is.
+    #[test]
+    fn what_computes_is_computed() {
+        with_test_checker(|chk| {
+            let [five, three] = [5u32, 3].map(Natural::from);
+            let nat = |n: u32| Some(Computed::Nat(Natural::from(n)));
+            for (op, r) in [
+                ("Nat.add", nat(8)),
+                ("Nat.sub", nat(2)),
+                ("Nat.mul", nat(15)),
+                ("Nat.div", nat(1)),
+                ("Nat.mod", nat(2)),
+                ("Nat.pow", nat(125)),
+                ("Nat.gcd", nat(1)),
+                ("Nat.beq", Some(Computed::Bool(false))),
+                ("Nat.ble", Some(Computed::Bool(false))),
+                ("Nat.land", nat(1)),
+                ("Nat.lor", nat(7)),
+                ("Nat.xor", nat(6)),
+                ("Nat.shiftLeft", nat(40)),
+                ("Nat.shiftRight", nat(0)),
+                ("Nat.succ", None),
+                ("Nat.log2", None),
+            ] {
+                let two = [five.clone(), three.clone()];
+                assert_eq!(computed(chk, op, &two), r, "{op}");
+                assert_eq!(computes(op, 2), r.is_some(), "{op}");
+                let one = computed(chk, op, &two[..1]);
+                assert_eq!(one, (op == "Nat.succ").then(|| nat(6)).flatten(), "{op}");
+                assert_eq!(computes(op, 1), one.is_some(), "{op}");
+            }
         });
     }
 

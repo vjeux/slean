@@ -7,5 +7,6 @@ pub mod cbv_simproc;
 pub mod control_flow;
 pub mod main;
 pub mod opaque;
+mod reduce;
 pub mod theorems_lookup;
 pub mod util;

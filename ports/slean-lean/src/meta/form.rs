@@ -27,6 +27,11 @@ pub(crate) fn nat_pow(b: &Natural, n: &Natural) -> Natural {
     (&slean_rt::nat::pow(&b.into(), &n.into())).into()
 }
 
+/// `Nat.shiftLeft n s`, as Lean's runtime computes it.
+pub(crate) fn nat_shift_left(n: &Natural, s: &Natural) -> Natural {
+    (&slean_rt::nat::shiftl(&n.into(), &s.into())).into()
+}
+
 /// Lean's terms, as a `MetaM` sees them.
 pub struct MetaObjects<'a, 'm, 'c> {
     terms: Objects<'a>,
@@ -267,6 +272,10 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
 
     fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
         nat_pow(b, n)
+    }
+
+    fn nat_shift_left(&self, n: &Natural, s: &Natural) -> Natural {
+        nat_shift_left(n, s)
     }
 
     fn nat_head(&mut self, c: &'a Name) -> Option<&'static NatHead> {

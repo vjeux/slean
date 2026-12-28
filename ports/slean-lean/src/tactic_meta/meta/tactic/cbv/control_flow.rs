@@ -1356,7 +1356,7 @@ pub fn simp_cbv_cond(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 /// `reduceRecMatcher e`: kernel matcher/recursor reduction under the opaque guard.
 pub fn reduce_rec_matcher(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let e1 = e.clone();
-    let r = with_cbv_opaque_guard(meta(d), |m| crate::meta::whnf::reduce_rec_matcher_q(m, &e1))?;
+    let r = with_cbv_opaque_guard(meta(d), |m| super::reduce::reduce_rec_matcher_q(m, &e1))?;
     match r {
         Some(e2) => {
             crate::core::rt::trace::trace(d, TRACE_REWRITE.get(), || {

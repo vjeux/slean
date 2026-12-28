@@ -22,12 +22,12 @@ pub struct Shape {
     pub num_alts: usize,
 }
 
-/// `ReduceMatcherResult`
-pub enum Matched {
+/// `ReduceMatcherResult`, `E` a term
+pub enum Matched<E = ExprId> {
     /// What the alternative that's chosen gives.
-    Reduced(ExprId),
+    Reduced(E),
     /// The matcher's value applied, in weak head normal form.
-    Stuck(ExprId),
+    Stuck(E),
     /// No matcher.
     Not,
     /// Applied to fewer than its parameters, motive, discriminants and alternatives.

@@ -12,7 +12,6 @@ made_commands.lean pp.exprSizes=true  # the same
 made_limits.lean pp.exprSizes=true  # the same
 made_macros.lean pp.exprSizes=true  # the same
 made_terms.lean pp.exprSizes=true  # the same
-string.lean sym.debug=true  # the same: `cbv` meets a part of a reduced `match` that is another object in stock Lean, and an error with this option
 grind_11081.lean grind.debug=true  # Heartbeats: `grind` checks itself after each step, which takes stock Lean to the limit of 200,000 (with 800,000 both go through)
 intrinsicVerification.lean grind.debug=true  # Heartbeats: with `maxHeartbeats 0` both fail the same check of `grind`'s four times; at 200,000 stock Lean stops before the first, slean behind it
 

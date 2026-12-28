@@ -91,6 +91,7 @@ enum Class {
     Instances = 15,
     AppBuilder = 16,
     Omega = 17,
+    StuckMVar = 18,
 }
 
 impl Class {
@@ -884,7 +885,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 18]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 19]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -903,9 +904,10 @@ static STATS: crate::sync::Mutex<[Stats; 18]> = crate::sync::Mutex::new([
     Stats::new("getInstances"),
     Stats::new("mkAppM and the like"),
     Stats::new("omega"),
+    Stats::new("getStuckMVar?"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 18]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 19]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::ending::at_exit(|| {
@@ -1729,7 +1731,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn nat_shift_left(n: &Natural, s: &Natural) -> Natural {
-        (&slean_rt::nat::shiftl(&n.into(), &s.into())).into()
+        crate::meta::form::nat_shift_left(n, s)
     }
 
     fn log_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> usize {
@@ -4221,14 +4223,14 @@ pub fn whnf_native(
 }
 
 /// `Core`'s and `Meta`'s states before an answer that is found without the engine, which is then asked beside it.
-pub(super) struct Before {
+pub(crate) struct Before {
     core: lean_types::lean::core_m::State,
     meta: lean_types::lean::meta::basic::State,
 }
 
 impl Before {
     /// `None` but under `SLEAN_DEBUG=recheck`.
-    pub(super) fn of(m: &MetaM<'_>) -> Option<Before> {
+    pub(crate) fn of(m: &MetaM<'_>) -> Option<Before> {
         slean_base::rechecking().then(|| Before {
             core: m.inner().get_state(),
             meta: m.get_state(),
@@ -4242,6 +4244,14 @@ pub(super) fn recheck_type(m: &mut MetaM<'_>, e: &Expr, ty: &Expr, before: Befor
     recheck_found(m, ("type of", &[e]), ty, before, ask);
 }
 
+/// The generator's next name, and how many metavariables were made.
+fn left(m: &MetaM<'_>) -> ((Name, Natural), [Natural; 2]) {
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    let mctx = m.mctx();
+    let made = [mctx.mvar_counter(), mctx.lmvar_counter()].map(Natural::from);
+    (current_ngen(m), made)
+}
+
 /// Under `SLEAN_DEBUG=recheck`: from the state `before`, in which `found` was found, the engine finds it by `ask`, too, takes as many of
 /// the generator's names, and leaves as many metavariables. `what`: `found` in words, and the terms `of` which it is.
 pub(super) fn recheck_found(
@@ -4251,12 +4261,6 @@ pub(super) fn recheck_found(
     before: Before,
     ask: impl FnOnce(&mut MetaM<'_>) -> crate::meta::imports::MetaResult<Expr>,
 ) {
-    let left = |m: &MetaM<'_>| {
-        use lean_types::lean::metavar_context::MetavarContextApi as _;
-        let mctx = m.mctx();
-        let made = [mctx.mvar_counter(), mctx.lmvar_counter()].map(Natural::from);
-        (current_ngen(m), made)
-    };
     let was = left(m);
     let Some((engines, now)) = beside(m, before, |m| Ok((ask(m)?, left(m)))) else {
         return;
@@ -4285,6 +4289,41 @@ pub(super) fn recheck_whnf(m: &mut MetaM<'_>, e: &Expr, r: &Expr, core: bool, be
         shown(&engines).as_str(),
         shown(r).as_str(),
     );
+}
+
+/// Under `SLEAN_DEBUG=recheck`: from the state that `r` was found in, the engine's own `reduceRecMatcher?` makes `r` of `e`, too, and
+/// takes as many names.
+pub(crate) fn recheck_rec_matcher(m: &mut MetaM<'_>, e: &Expr, r: Option<&Expr>, before: Before) {
+    let was = left(m);
+    let ask = |m: &mut MetaM<'_>| Ok((reduce_rec_matcher_native(m, e)?, left(m)));
+    let Some((engines, now)) = beside(m, before, ask) else {
+        return;
+    };
+    let shown = |e: Option<&Expr>| e.map(crate::meta::imports::expr_dbg_to_string);
+    let same = match (&engines, r) {
+        (Some(a), Some(b)) => slean_leanobj::expr_eq::expr_equal(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    assert!(
+        same && now == was,
+        "slean recheck: the engine reduces {:?} to {:?}, not to {:?}, or it leaves {now:?}, not {was:?}",
+        shown(Some(e)),
+        shown(engines.as_ref()),
+        shown(r),
+    );
+}
+
+/// `getStuckMVar? e`: the metavariable that `e`'s reduction waits for.
+pub(crate) fn get_stuck_mvar_native(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+) -> crate::meta::imports::MetaResult<Option<MVarId>> {
+    let e = native_option(m, Class::StuckMVar, e, NativeArg::None)?;
+    Ok(e.and_then(|e| match e.view() {
+        ExprView::Mvar { mvar_id } => Some(mvar_id.clone()),
+        _ => None,
+    }))
 }
 
 /// A native question that answers a term (`whnf`, `whnfCore`, `inferType`),
@@ -4479,6 +4518,7 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::Instances => "getInstances",
         Class::AppBuilder => "mkAppM",
         Class::Omega => "omega",
+        Class::StuckMVar => "getStuckMVar?",
     };
     let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
         "internal error: the native `{what}` declined: {why} (spec 027 FR20)"
@@ -5765,12 +5805,12 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, Natural) {
 /// The Meta context of the question `m` is at (its configuration, options and environment).
 /// What the engine reads of Meta's options.
 #[derive(Clone, Copy)]
-struct OptionValues {
+pub(crate) struct OptionValues {
     /// `maxSynthPendingDepth`, or the largest `u32` for one past it.
     max_synth_pending_depth: u32,
-    flags: slean_meta_arena::Flags,
+    pub(crate) flags: slean_meta_arena::Flags,
     /// `smartUnfolding`
-    smart_unfolding: bool,
+    pub(crate) smart_unfolding: bool,
     /// `exponentiation.threshold`, or the largest `u64` for one past it.
     exponent_threshold: u64,
 }
@@ -5819,7 +5859,7 @@ pub(crate) fn priority(n: &lean_obj::Nat) -> slean_meta_arena::Priority {
 }
 
 /// [`OptionValues`] of `opts`, read again only when the options object changes.
-fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionValues {
+pub(crate) fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionValues {
     slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, OptionValues)>> = const { RefCell::new(None) };
     }
@@ -6948,6 +6988,7 @@ fn shadow_question<'t>(
             }
             Class::ReduceMatcher => reduce_matcher_question(chk, id),
             Class::ReduceProj => chk.reduce_proj(id).map(some),
+            Class::StuckMVar => slean_meta_arena::defeq::get_stuck_mvar(chk, id).map(some),
             Class::CheckedAssign => {
                 slean_meta_arena::checked_assign(chk, id, rid).map(|b| Err(b as u8))
             }

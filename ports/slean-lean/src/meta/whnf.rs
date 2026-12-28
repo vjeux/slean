@@ -26,11 +26,29 @@ use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use crate::core::rt::views::*;
 
 names! {
-    N_NAT_ZERO = "Nat.zero";
-    N_NAT_SUCC = "Nat.succ";
     N_SUNFOLD_MATCH = "sunfoldMatch";
     N_SUNFOLD_MATCH_ALT = "sunfoldMatchAlt";
     C_WHNF = "Meta.whnf";
+}
+
+// (Lean's compiled code has these made once, so each is one object wherever it stands.)
+crate::const_exprs! {
+    C_NAT_ZERO = "Nat.zero",
+    C_NAT_SUCC = "Nat.succ",
+    C_CHAR = "Char",
+    C_CHAR_OF_NAT = "Char.ofNat",
+    C_STRING_OF_LIST = "String.ofList",
+}
+
+/// `List.nil.{0} Char`, and `List.cons.{0} Char`.
+static NIL_CHAR: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| of_char(crate::lean_name!("List.nil")));
+static CONS_CHAR: lean_obj::LeanLazy<Expr> =
+    lean_obj::LeanLazy::new(|| of_char(crate::lean_name!("List.cons")));
+
+fn of_char(c: Name) -> Expr {
+    let us = List::cons(Level::zero(), List::nil());
+    Expr::app(Expr::r#const(c, us), C_CHAR.get().clone())
 }
 
 fn trace(
@@ -60,69 +78,35 @@ fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
 
 /// `e.toCtorIfLit`.
 pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    to_ctor_if_lit_by(m, e, |m, e| m.whnf(e))
+}
+
+/// [`to_ctor_if_lit`] with a `whnf` of the caller's.
+pub(crate) fn to_ctor_if_lit_by(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    whnf: impl FnOnce(&mut MetaM<'_>, Expr) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
     {
         if let ExprView::Lit { a0 } = e.view() {
             match a0.view() {
                 LiteralView::NatVal { val } => {
                     if val.to_small() == Some(0) {
-                        return Ok(Expr::r#const(N_NAT_ZERO.get().clone(), List::nil()));
+                        return Ok(C_NAT_ZERO.get().clone());
                     }
                     let pred = val.sub(&Nat::small(1));
-                    return Ok(Expr::app(
-                        Expr::r#const(N_NAT_SUCC.get().clone(), List::nil()),
-                        crate::data::vocab::expr::mk_raw_nat_lit(pred),
-                    ));
+                    let pred = crate::data::vocab::expr::mk_raw_nat_lit(pred);
+                    return Ok(Expr::app(C_NAT_SUCC.get().clone(), pred));
                 }
                 LiteralView::StrVal { val } => {
                     // `Lean.Meta.whnf (mkApp (mkConst ``String.ofList) (toExpr v.toList))`.
-                    let char_ty = Expr::r#const(
-                        Name::str(Name::anonymous(), LString::new("Char")),
-                        List::nil(),
-                    );
-                    let lvl = List::cons(Level::zero(), List::nil());
-                    let nil = Expr::app(
-                        Expr::r#const(
-                            Name::str(
-                                Name::str(Name::anonymous(), LString::new("List")),
-                                LString::new("nil"),
-                            ),
-                            lvl.clone(),
-                        ),
-                        char_ty.clone(),
-                    );
-                    let cons = Expr::app(
-                        Expr::r#const(
-                            Name::str(
-                                Name::str(Name::anonymous(), LString::new("List")),
-                                LString::new("cons"),
-                            ),
-                            lvl,
-                        ),
-                        char_ty,
-                    );
-                    let of_nat = Expr::r#const(
-                        Name::str(
-                            Name::str(Name::anonymous(), LString::new("Char")),
-                            LString::new("ofNat"),
-                        ),
-                        List::nil(),
-                    );
                     let chars: Vec<char> = val.as_str().chars().collect();
-                    let list = chars.iter().rev().fold(nil, |rest, c| {
-                        let ce = Expr::app(
-                            of_nat.clone(),
-                            crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(*c as usize)),
-                        );
-                        Expr::app(Expr::app(cons.clone(), ce), rest)
+                    let list = chars.iter().rev().fold(NIL_CHAR.get().clone(), |rest, c| {
+                        let c = crate::data::vocab::expr::mk_raw_nat_lit(Nat::small(*c as usize));
+                        let c = Expr::app(C_CHAR_OF_NAT.get().clone(), c);
+                        Expr::app(Expr::app(CONS_CHAR.get().clone(), c), rest)
                     });
-                    let of_list = Expr::r#const(
-                        Name::str(
-                            Name::str(Name::anonymous(), LString::new("String")),
-                            LString::new("ofList"),
-                        ),
-                        List::nil(),
-                    );
-                    return m.whnf(Expr::app(of_list, list));
+                    return whnf(m, Expr::app(C_STRING_OF_LIST.get().clone(), list));
                 }
             }
         }
@@ -151,7 +135,7 @@ fn smart_unfolding_match_q(e: &Expr) -> Option<Expr> {
 /// entries, or one of the `Eq.ndrec` names) never changes. Such answers are kept per thread, by
 /// name object (held, so its address is not reused), for the environment header they were read under (also
 /// held): a header change clears them. Names of the current module are always asked.
-fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
+pub(crate) fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
     // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
     m.with_env_ref(|env| {
         let header = crate::env::environment::header_ref(env).as_obj();
@@ -589,6 +573,19 @@ fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Ex
 /// the cache as any other.
 #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed, slot)]
 pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    whnf_imp_by(m, e, |m, e| match by_head(m, e, false)? {
+        Some(r) => Ok(r),
+        None => crate::meta::arena::whnf_native(m, e, false),
+    })
+}
+
+/// [`whnf_imp`] with what the caller makes of a term that's none of the easy cases and that `Meta`'s cache doesn't have.
+pub(crate) fn whnf_imp_by(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    reduce: impl FnOnce(&mut MetaM<'_>, &Expr) -> MetaResult<Expr>,
+) -> MetaResult<Expr> {
+    let mut reduce = Some(reduce);
     m.with_inc_rec_depth(|m| {
         whnf_easy_cases(m, e, &mut |m, e| {
             let use_cache = use_whnf_cache(m, &e);
@@ -598,12 +595,10 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                     return Ok(r);
                 }
             }
+            let reduce = reduce.take().expect("the easy cases end once");
             let run = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
                 m.check_system("whnf")?;
-                let r = match by_head(m, &e, false)? {
-                    Some(r) => r,
-                    None => crate::meta::arena::whnf_native(m, &e, false)?,
-                };
+                let r = reduce(m, &e)?;
                 cache(m, use_cache, &e, r)
             };
             if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
