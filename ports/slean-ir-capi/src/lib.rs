@@ -2680,6 +2680,9 @@ fn watch_fields(whom: slean_lean::env::raw_fields::For) {
     if !watch(&reads, told) {
         slean_base::natives::note_foreign_code();
     }
+    if whom == For::Recording {
+        slean_ir::places::watch(slean_rt::observe::place_moves);
+    }
     if whom == For::Asked {
         // SAFETY: what both ask of an object is what they are promised of it.
         unsafe {

@@ -30,6 +30,7 @@
 use crate::abi::{self, Held, Obj};
 use crate::code::{FxMap, FxSet};
 use crate::jit::constructor_header_rest;
+use crate::name::Name;
 use crate::types::{CtorInfo, Expr, FnBody, Instr, JoinPointId, Terminal, VarId};
 use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -43,7 +44,7 @@ pub struct Watched {
     pub known_by: &'static [Held],
     pub number: u32,
     /// Whether it's told, too, of a read whose value only moves ([`moving`]). One that isn't is known by its header
-    /// and by what it holds itself, and there's one of these.
+    /// and by what it holds itself, and there's one of these at most for each `field`.
     pub moves: bool,
     /// Whether it's told, too, where a function goes through all of the object ([`read_whole`]).
     pub whole: bool,
@@ -94,10 +95,10 @@ static TOLD: OnceLock<Told> = OnceLock::new();
 
 pub type Told = fn(u32, Obj, Obj);
 
-/// The one field whose watcher isn't told of what only moves ([`Watched::moves`]), if it's watched.
-fn but_moves() -> Option<&'static Watched> {
+/// The fields whose watchers aren't told of what only moves ([`Watched::moves`]).
+fn but_moves() -> impl Iterator<Item = &'static Watched> {
     let watched = WATCHED.iter().flatten().filter_map(OnceLock::get);
-    watched.into_iter().find(|w| !w.moves)
+    watched.filter(|w| !w.moves)
 }
 
 /// The second half of the header of an object of the constructor `cidx` of its type (a structure's is 0), with `objs` object
@@ -117,9 +118,11 @@ pub(crate) fn header_of(i: &CtorInfo) -> u32 {
 /// 16, with [`SHAPES`] headers at most). Whether all of them are: not when code compiled before reads such a field.
 pub fn watch(reads: &[Watched], told: Told) -> bool {
     let _ = TOLD.set(told);
-    if let Some(w) = reads.iter().find(|w| !w.moves) {
+    let new = reads.iter().filter(|w| !w.moves).copied();
+    let all: Vec<Watched> = but_moves().copied().chain(new).collect();
+    for w in &all {
         let by_itself = w.known_by.iter().all(|h| u32::from(h.field) == w.field);
-        assert!(by_itself && but_moves().is_none_or(|is| is == w));
+        assert!(by_itself && all.iter().all(|is| is == w || is.field != w.field));
     }
     let mut all = true;
     for read in reads {
@@ -333,16 +336,19 @@ pub(crate) struct Reads {
     /// The join points gone through, and whether one of them has to be once more: a loop's, which its own body jumps to.
     done: FxSet<JoinPointId>,
     again: bool,
-    /// Those of [`but_moves`]' field whose values only move.
+    /// Those of [`but_moves`]' fields whose values only move.
     moving: FxSet<VarId>,
+    /// The calls that give a place in the file which only goes on.
+    pub places: FxMap<VarId, Vec<Name>>,
 }
 
 impl Reads {
     pub fn of(body: &FnBody) -> Reads {
-        let mut reads = Reads::default();
-        if let Some(w) = but_moves() {
-            reads.moving = moving(body, w);
-        }
+        let mut reads = Reads {
+            places: crate::places::only_go_on(body),
+            ..Reads::default()
+        };
+        but_moves().for_each(|w| reads.moving.extend(moving(body, w)));
         let mut given = Vec::new();
         let asks = reads.uses(body, &mut given);
         if !asks && given.iter().all(|x| reads.is_used(*x)) {

@@ -453,6 +453,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str) {
         log("no recordings in the snapshot: no cut-off");
         return;
     };
+    crate::env::raw_fields::loaded_a_snapshot();
     // spec 043 FR19: this process has the references as the initializers left them, not as the snapshot's
     // commands did. A later command may have read one as they did (a builtin registry through a port,
     // which tells no one): each is elaborated again, as stock Lean's is.

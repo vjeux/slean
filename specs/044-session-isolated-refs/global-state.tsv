@@ -2522,6 +2522,7 @@ slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on t
 slean-rt-core	observe	READS_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	ASKED	once	immutable	registered once at start-up, before any session: the same whatever ran before (spec 043 FR34)
 slean-rt-core	observe	WHOLE	once	immutable	registered once by the interpreter's crate, before any session: the same functions whatever ran before (spec 043 FR34)
+slean-rt-core	observe	MOVES	thread-local	thread	that the function that this thread calls next gives a place which only goes on (spec 043 FR35): that function takes it as it begins
 slean-rt-core	own_pid	IDLE	once	session-scoped	a SessionLocal: the idle process whose id a run that shares its process has (FR49)
 slean-rt-core	own_pid	STARTS	once	immutable	how this process starts an idle one, set once before it runs a session (FR49)
 slean-rt-core	panics	SAID	thread-local	thread	how many panics have said their message on this thread, for whoever computes something and asks before and after: nobody reads the number itself
@@ -2728,6 +2729,7 @@ slean-ir	field_reads	WATCHED	once	process	what's known of the structures whose f
 slean-ir	field_reads	WHOLE	atomic	process	the shapes of the objects of which somebody is told where a function goes through all their fields, set with HEADERS, once when recording begins: the same whatever ran before (spec 043 FR34)
 slean-ir	interp::session_import_envs	C	lock	session-scoped	the environments each session's imports made (spec 044 FR34), forgotten when it ends
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
+slean-ir	places	KNOWN	once	immutable	which of Lean's functions give a place in the file and which take one (spec 043 FR35), constants of the program with the hook of its recorder: set once, the same whatever ran before
 slean-ir	jit::aot::build_id	ID	once	immutable	a name for this build of slean, from its own bytes
 slean-ir	jit::aot::compiler_key	KEY	once	immutable	this build of slean and the target it compiles for
 slean-ir	jit::compiled	C	lock	process	the functions compiled just in time, by where their code is: it stays as long as the process, and no two have one place; the environment that compiled one is not kept alive
@@ -2758,6 +2760,7 @@ slean-test-env	slean_toolchain	FOUND	once	subprocess-only	the toolchain a test r
 slean-test-env	stock_toolchain	FOUND	once	subprocess-only	the stock Lean a test compares with, found once, in the test's own process (no session runs there)
 slean-test-env	tools::users_command	SAID	once	process	whether this process, a check or a test, has said which of slean's switches it doesn't pass on (spec 004 FR88)
 slean-lean	env::pack_read::region_of	ALL	lock	process	the process's memory for the proofs of each version of a pack's file, or that they're made at the import (spec 017 FR83): what's read there is the pack's, whoever asks
+slean-lean	env::raw_fields	TEXTS	lock	session-scoped	a SessionLocal: the addresses of the texts of the file whose commands' reads each session records (spec 043 FR35): numbers, no Lean object
 slean-os	late	ROOM	atomic	process	where the process's memory lies that's made when it's read, and how much it has (spec 017 FR83): written once, addresses alone
 slean-os	late	HANDLER	static	immutable	the runtime's signal handler for such reads, registered once at start-up: the same whatever ran before
 slean-os	late	MAKER	static	immutable	who makes the bytes that are read there, registered once: the same whatever ran before

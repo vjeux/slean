@@ -31,8 +31,8 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] [--edits] 
       state, and after `no state of` none; after `-- reads: outside`, it must say that the command
       reached outside Lean, and after `-- reads: nothing outside` that it did not; after `-- reads: a place`
       that its code asked where something stands in the file (spec 043 FR30), and after `no place` that it
-      did not. --keep leaves the scratch directory. BIN defaults to
-      target/slean-toolchain/bin/lean.
+      did not; after `a byte` that it asked for more than a line of its own, and after `no byte` that it did not (FR35).
+      --keep leaves the scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
       Then snapshots over a module of the check's own (spec 043 FR25): copied whole they're read, and
       once the module's file is written again with the same bytes; with the region of one and the
       modules' list of another they're the region's; once the module's file holds something else, as
@@ -224,6 +224,8 @@ enum Claimed {
     Outside,
     /// Where something stands in the file, or the file's text.
     Place,
+    /// The same but for the lines that the command stands on, which change only where lines above it come or go.
+    Byte,
 }
 
 impl Claimed {
@@ -241,6 +243,7 @@ impl Claimed {
             }
             Claimed::Outside => read == "Volatile" || read.starts_with("IoFile "),
             Claimed::Place => ["Byte", "Position", "Label", "Volatile"].contains(&read),
+            Claimed::Byte => ["Byte", "Volatile"].contains(&read),
         }
     }
 }
@@ -264,11 +267,13 @@ fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
                 ("nothing outside", ..) => (Claimed::Outside, false),
                 ("a place", ..) => (Claimed::Place, true),
                 ("no place", ..) => (Claimed::Place, false),
+                ("a byte", ..) => (Claimed::Byte, true),
+                ("no byte", ..) => (Claimed::Byte, false),
                 (_, Some(it), _) => (it, true),
                 (_, _, Some(it)) => (it, false),
                 _ => {
                     return Err(format!(
-                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside` or `a place`, not `{claim}`"
+                        "a claim is `[no ]body of <name>`, `[no ]state of <extension>`, `[nothing ]outside`, `a place` or `a byte`, not `{claim}`"
                     ));
                 }
             };
@@ -329,6 +334,7 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
                 Claimed::State(n) => format!("the state of `{n}`"),
                 Claimed::Outside => "anything outside".to_string(),
                 Claimed::Place => "where something stands".to_string(),
+                Claimed::Byte => "more than a line of its own".to_string(),
             };
             wrong.push(format!(
                 "line {line}: its recording holds {} read of {what}",

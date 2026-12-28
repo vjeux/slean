@@ -30,6 +30,7 @@ pub mod on_values;
 pub mod opt;
 pub mod packobj;
 pub mod parts;
+pub mod places;
 pub mod precompile;
 pub mod probe;
 mod rename;

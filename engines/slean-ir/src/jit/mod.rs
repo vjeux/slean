@@ -954,6 +954,7 @@ mod rt {
                 "slean_ir_rt_field_read",
                 crate::field_reads::tell as *const u8,
             ),
+            ("slean_ir_rt_place_moves", crate::places::moves as *const u8),
         ]
     }
 }
@@ -1854,6 +1855,7 @@ impl Jit {
             ("slean_ir_rt_throw", &[I64, I64], &[]),
             ("slean_ir_rt_tier_up", &[I64, I32], &[]),
             ("slean_ir_rt_field_read", &[I64, I32], &[]),
+            ("slean_ir_rt_place_moves", &[], &[]),
         ];
         for (name, ps, rs) in sigs {
             let mut s = self.m().make_signature();
@@ -1922,6 +1924,12 @@ impl Jit {
         // SAFETY: the handle that the code refers to, alive as long as the code.
         let env = unsafe { &(**handle).env };
         entry_slot(code, env, &mut self.agreed.borrow_mut())
+    }
+
+    /// Whether `f` is a function of Lean's library, and runs as slean has it.
+    fn is_leans_own(&self, f: &Name) -> bool {
+        let code = self.env.given(f).filter(|c| c.is_leans());
+        code.is_some_and(|c| !native::of(&*self.env, &c, None, "jit").entry.is_null())
     }
 
     /// How to call `f`, declaring it in the module if needed; `caller` calls it (the probe log names
@@ -5120,6 +5128,12 @@ impl Translator<'_, '_> {
                 if ys.is_empty() && !is_extern {
                     self.constant(c, t)?
                 } else {
+                    let place = self.reads.places.get(&x);
+                    if place.is_some_and(|all| all.iter().all(|f| self.jit.is_leans_own(f))) {
+                        // (so that the very next call is the one that's meant)
+                        self.flush_heartbeats();
+                        self.call_rt("slean_ir_rt_place_moves", &[]);
+                    }
                     self.full_app(Some(x), c, ys, t)?
                 }
             }

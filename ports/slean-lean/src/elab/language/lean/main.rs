@@ -920,6 +920,8 @@ fn parse_cmd(command: ToParse, sync: bool, ctx: &LeanProcessingContext) -> Optio
     let begin_pos = parser_state.pos().clone();
     let log = crate::lean_globals::lean::message::EMPTY.get().clone();
     let scope = head_scope(cmd_state.scopes());
+    crate::env::raw_fields::a_files_text(ictx.input_string());
+    crate::env::raw_fields::a_files_text(ictx.file_map().source());
     let (r, frame) = slean_record::parsing(|| parse(&ictx, &parser_state, &cmd_state, &scope, log));
     let stx = r.fst().clone();
     let parser_state = r.snd().fst().clone();

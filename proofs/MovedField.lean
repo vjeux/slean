@@ -23,6 +23,9 @@ results that are the same. So whoever learns something of a count read the field
   and neither variable moves. `Controls.another_structure`: of an object that holds no number there, nobody is told, nor of one that holds a number which
   wasn't taken. `Controls.not_noted`: were a count in an object that nobody took, two runs would end otherwise untold.
 
+The byte that a command begins at goes by the same (spec 043 FR35: `cmdPos`, which a program's `withRef` copies with the rest of its command's context): every number is one there, taken or not,
+so `State.counts` has all of them from the start.
+
 Not here: that a function that's called does the same with the same arguments and heaps, and takes a count before it puts that somewhere (`World.call`; it's another
 function of the same kind, or Lean's own, which is watched by itself: one that goes through an object whatever it is has every field of it, and tells of that,
 `read_whole`; and who gives Lean's code the count itself tells of that, too), and the counts of references: an object is freed at the same step in both runs, since
@@ -35,7 +38,7 @@ nobody counts the value but as one of the two.
 | the same: which reads | `engines/slean-ir/src/field_reads.rs` `tell_those` | `c0b2247f` |
 | the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::tell_field_read` | `41389cd7` |
 | who has all of an object has the field, too | `engines/slean-ir/src/field_reads.rs` `read_whole` | `77371aa2` |
-| the one field that's watched so | `ports/slean-lean/src/env/raw_fields.rs` `tells_of_moves` | `6d20d2ce` |
+| the two fields that are watched so | `ports/slean-lean/src/env/raw_fields.rs` `tells_of_moves` | `423b734a` |
 | `Val.isOne`: what the object holds there is a number | `engines/slean-rt-core/src/layout.rs` `Held::is_in` | `799d26fd` |
 | the same: by just-in-time code | `engines/slean-ir/src/jit/mod.rs` `Translator::go_on_if_held` | `b5fb4322` |
 | the same: one that was taken | `engines/slean-rt/src/containers/asked.rs` `count_read` | `4852ddb3` |

@@ -480,8 +480,8 @@ struct FrameState {
     lints: Option<u64>,
     /// [`Linted::in_its_cells`].
     in_its_cells: bool,
-    /// The lines that its command stands on ([`stands_on`]).
-    lines: Option<(u64, u64)>,
+    /// Where its command stands, and the file's map, held ([`stands_at`]).
+    stands: Option<(Stands, Held)>,
     /// The values that it was given while work on them still ran ([`given`]).
     given: Vec<Arc<Noted>>,
 }
@@ -632,7 +632,7 @@ impl Frame {
             linters: None,
             lints: None,
             in_its_cells: false,
-            lines: None,
+            stands: None,
             given: Vec::new(),
         };
         Frame(Arc::new(Mutex::new(state)), new_number(), Vec::new())
@@ -954,7 +954,7 @@ pub fn begin_linters(
         (st.thread, st.lints) = (None, Some(command.1));
     }
     let mut st = command.0.lock().unwrap();
-    linters.0.lock().unwrap().lines = st.lines;
+    linters.0.lock().unwrap().stands = st.stands.clone();
     st.linters = Some((linters, from()));
     true
 }
@@ -1100,16 +1100,32 @@ pub(crate) fn frame_is_local() -> bool {
     })
 }
 
-/// The command whose frame is current stands on the lines `lines` of its file, the first and the last, counted from 1.
-pub fn stands_on(lines: (u64, u64)) {
+/// Where a command stands in its file.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stands {
+    /// The first line and the last, counted from 1.
+    pub lines: (u64, u64),
+    /// Its first byte, and the one behind it, where the next command begins.
+    pub bytes: (u64, u64),
+    /// The address of the file's map of lines.
+    pub map: usize,
+}
+
+/// An object that's held for its address, which no other gets meanwhile.
+pub type Held = Arc<dyn std::any::Any + Send + Sync>;
+
+/// The command whose frame is current stands there, in the file whose map is `map`.
+pub fn stands_at(place: Stands, map: Held) {
     if let Some(frame) = current_frame() {
-        frame.0.lock().unwrap().lines = Some(lines);
+        frame.0.lock().unwrap().stands = Some((place, map));
     }
 }
 
-/// The lines that the current command stands on, its tasks' too, if that's known.
-pub fn own_lines() -> Option<(u64, u64)> {
-    current_frame().and_then(|frame| frame.0.lock().unwrap().lines)
+/// Where the current command stands, its tasks' too, if that's known.
+pub fn own_place() -> Option<Stands> {
+    let frame = current_frame()?;
+    let state = frame.0.lock().unwrap();
+    state.stands.as_ref().map(|(place, _)| *place)
 }
 
 /// Whether the current frame already changed extension `ext`.

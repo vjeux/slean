@@ -71,8 +71,8 @@ pub fn look_at_range(ext: Fp, entry: &Obj, asked: bool) {
         Some(both @ [_, _]) => both,
         _ => std::slice::from_ref(second),
     };
-    let own = slean_record::own_lines();
-    let is_own = |range: &Obj| match (own, raw_fields::lines_of(range)) {
+    let own = slean_record::own_place().map(|own| own.lines);
+    let is_own = |range: &Obj| match (own, raw_fields::lines_of_range(range)) {
         (Some(own), Some((from, to))) => own.0 <= from && to <= own.1,
         _ => false,
     };
@@ -163,7 +163,13 @@ impl Own {
             let at = PosRaw::mk(Nat::from_u64(at));
             to_position(map.clone(), &at).line().to_u64()
         };
-        slean_record::stands_on((line(from)?, line(last)?));
+        let place = slean_record::Stands {
+            lines: (line(from)?, line(last)?),
+            bytes: (from, to),
+            map: map.as_obj().addr(),
+        };
+        let map = lean_obj::Shared::new(map.as_obj().clone());
+        slean_record::stands_at(place, std::sync::Arc::new(map));
         Some(Own { from, to })
     }
 

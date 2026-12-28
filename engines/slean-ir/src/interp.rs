@@ -2662,6 +2662,14 @@ impl Interp {
         Ok((unsafe { &*ptr }, native))
     }
 
+    /// Whether `f` is a function of Lean's library, and runs as slean has it.
+    fn is_leans_own(&self, f: FnId) -> bool {
+        let slot = self.slot(f).ok();
+        slot.is_some_and(|(code, native)| {
+            code.is_leans() && native.is_some_and(|n| !n.just_in_time)
+        })
+    }
+
     /// spec 015 FR84: whether `code` runs natively where it has native code. A function of Lean's
     /// library does whatever `interpreter.prefer_native` says: slean keeps objects of its own where
     /// Lean's code for it reads others.
@@ -2759,6 +2767,11 @@ impl Interp {
                 Op::Let(x, t, e) => {
                     let v = self.eval(e, *t, bp)?;
                     self.set(bp, *x, v);
+                }
+                Op::PlaceMoves(all) => {
+                    if all.iter().all(|f| self.is_leans_own(*f)) {
+                        crate::places::moves();
+                    }
                 }
                 Op::Set(x, i, y) => {
                     abi::lean_ctor_set(self.obj(bp, *x), *i, self.arg(bp, *y) as Obj)

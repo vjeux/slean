@@ -4,7 +4,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{Kind, LArray, LString, LTask, Nat, Obj, Value as _};
 use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::lean::environment::kinds;
-use slean_lean::env::raw_fields::{For, Shape, before_read, watched};
+use slean_lean::env::raw_fields::{For, Shape, a_files_text, before_read, tells_of_moves, watched};
 use slean_rt::lean::{Boxed, Held};
 
 fn number(n: usize) -> Obj {
@@ -53,8 +53,11 @@ fn structures() -> Vec<Obj> {
     let kernel = a::<kinds::KernelEnvironment>(&[a::<SMap<Obj, Obj>>(&[])]);
     let two = made(0, &[kernel.clone(), kernel.clone()], 0);
     let constant = made(0, &[name(), task(), task()], 1);
-    let map = a::<FileMap>(&[text(), array(&[number(0)])]);
-    let piece = a::<SubstringRaw>(&[text(), number(1), number(2)]);
+    let of_the_file = LString::new("a file's text");
+    a_files_text(&of_the_file);
+    let of_the_file = of_the_file.into_obj();
+    let map = a::<FileMap>(&[of_the_file.clone(), array(&[number(0)])]);
+    let piece = a::<SubstringRaw>(&[of_the_file.clone(), number(1), number(2)]);
     let place = made(0, &[number(3), number(4)], 0);
     let some = |x| made(1, &[x], 0);
     let node = made(1, &[number(0), name(), array(&[])], 0);
@@ -66,7 +69,7 @@ fn structures() -> Vec<Obj> {
         kernel,
         a::<kinds::AsyncConst>(&[constant, number(0), task()]),
         a::<kinds::ModuleData>(&[number(0), number(0), number(0), number(0), array(&[])]),
-        a::<parser::InputContext>(&[text(), text(), map.clone(), number(6)]),
+        a::<parser::InputContext>(&[of_the_file, text(), map.clone(), number(6)]),
         a::<Context>(&[text(), map.clone(), number(0), number(5)]),
         map,
         // (`SourceInfo.original`)
@@ -145,7 +148,8 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
     {
         return;
     }
-    let (structures, others) = (structures(), others());
+    // (a file's text is one as soon as its commands are recorded)
+    let ((structures, others), _) = slean_record::recording(|| (structures(), others()));
     let all: Vec<_> = [For::All, For::Recording]
         .into_iter()
         .flat_map(watched)
@@ -180,10 +184,35 @@ fn what_a_structure_is_known_by_is_what_is_asked_of_it() {
                 }
             }
         }
-        // where nobody may look at the object it's any of them: the command isn't given back
-        let ((), noted) = slean_record::recording(|| before_read(*n, None, &number(0)));
-        assert!(noted.is_volatile(), "field {n}");
+        // where nobody may look at the object it's any of them that can hold such a value: the command isn't given back, or is told of by the value
+        let held = |o: &Obj| {
+            o.ctor()
+                .expect("a structure")
+                .field(*field as usize)
+                .clone()
+        };
+        let one = of_shape().find(|o| known_by.iter().all(|h| holds(o, h)));
+        let value = one.map_or(number(0), held);
+        let ((), noted) = slean_record::recording(|| before_read(*n, None, &value));
+        assert_eq!(noted.is_volatile(), tells_of_moves(*n), "field {n}");
+        assert!(!noted.reads.is_empty(), "field {n}");
     }
+}
+
+/// spec 043 FR35: a piece of a text that isn't a file's, of a name that a program cuts up, says nothing of where something stands in one.
+#[test]
+fn a_piece_of_another_text_is_no_place() {
+    use lean_types::init::prelude::kinds::SubstringRaw;
+    let [a_file_s, another] = [(); 2].map(|()| LString::new("a.b"));
+    slean_record::recording(|| a_files_text(&a_file_s));
+    let told = |text: &LString| {
+        let piece = a::<SubstringRaw>(&[text.as_obj().clone(), number(1), number(2)]);
+        let of_it = watched(For::Recording).filter(|(_, _, shape, _)| is_of(&piece, shape));
+        of_it
+            .filter(|(n, field, ..)| is_noted((*n, *field), &piece))
+            .count()
+    };
+    assert_eq!([&a_file_s, &another].map(told), [3, 0]);
 }
 
 /// spec 043 FR34: a run is told by the value that's read, whatever object has it, also one that may have lost some of its parts: a module's data by an array

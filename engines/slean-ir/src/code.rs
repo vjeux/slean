@@ -1186,6 +1186,8 @@ pub enum Ex {
 #[derive(Debug)]
 pub enum Op {
     Let(u32, Ty, Ex),
+    /// The call that comes next gives a place in the file, which only goes on ([`crate::places`]): that function, and those that it goes to.
+    PlaceMoves(Box<[FnId]>),
     Set(u32, u32, A),
     SetTag(u32, u32),
     USet(u32, u32, u32),
@@ -1756,6 +1758,9 @@ impl Compiler<'_> {
                         }
                         _ => self.expr(e, t),
                     };
+                    if let Some(all) = self.reads.places.get(x) {
+                        ops.push(Op::PlaceMoves(all.iter().map(|f| self.meant(f)).collect()));
+                    }
                     match ex {
                         Ok(ex) => Op::Let(self.slot(*x)?, t, ex),
                         Err(msg) if raised_when_run(&msg) => {

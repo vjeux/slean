@@ -323,6 +323,7 @@ slean-rt-core	io	ON_DISK	thread-local	noted	put back
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	object	TAKEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	observe	OWN	thread-local	noted	put back
+slean-rt-core	observe	MOVES	thread-local	noted	put back
 slean-rt-core	panics	SAID	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	runs::imp	DOES	thread-local	noted	put back

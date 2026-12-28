@@ -163,9 +163,22 @@ pub fn set_reads_hook(hook: fn(Reads)) {
 /// Lean code asks for `what`.
 #[inline]
 pub fn reads(what: Reads) {
-    if let Some(hook) = READS_HOOK.get() {
+    let moves = what == Reads::Place && MOVES.take();
+    if let Some(hook) = READS_HOOK.get().filter(|_| !moves) {
         hook(what);
     }
+}
+
+thread_local! {
+    /// The function of Lean's that's called next gives a place that only goes on ([`place_moves`]).
+    static MOVES: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// spec 043 FR35: the code that's about to call one of Lean's functions for a place in the file does nothing with it but hand it to a function
+/// that says itself what's asked of it, or ask whether there's one. So nobody is told by the function that's called, which takes this
+/// as it begins.
+pub fn place_moves() {
+    MOVES.set(true);
 }
 
 /// spec 031 FR106: what a function of the runtime reached outside Lean for the Lean code that called
@@ -263,7 +276,7 @@ thread_local! {
 }
 
 slean_base::noted! {
-    pub(crate) fn note { own: cell(OWN) }
+    pub(crate) fn note { own: cell(OWN), moves: cell(MOVES) }
 }
 
 /// spec 031 FR106: `f`, one call that slean's own code makes of a function of the runtime, which runs no
