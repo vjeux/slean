@@ -34,7 +34,8 @@ pub const USAGE: &str =
       (nightly-2026-12-21 with rust-src: `cargo +nightly-2026-12-21`, or the cargo and rustc of
       BIN, also read from SLEAN_TSAN_TOOLCHAIN) into target/tsan, puts it in place of `lean` in a
       copy of target/slean-toolchain, and runs the parallel rounds (default 2, no solo pass) with
-      SLEAN_JIT=0 and xtask/session-stress.tsan.supp; fails on any report it does not suppress.
+      SLEAN_JIT=0 and xtask/session-stress.tsan.supp, then `leanchecker` on a module of the library's
+      own pack; fails on any report it does not suppress.
 ";
 
 /// The parallel builds of the package.
@@ -315,6 +316,12 @@ fn run(
     }
     let mismatches = compare(&builds);
     if tsan {
+        let t = Instant::now();
+        failures.extend(check_the_library(lake, &scratch, threads, &extra)?);
+        eprintln!(
+            "session-stress: leanchecker on the library's pack, LEAN_NUM_THREADS={threads}, {:.1} s",
+            t.elapsed().as_secs_f64()
+        );
         let reports = tsan_reports(&tsan_logs);
         // (in the check's output, which the full check keeps: the next run empties this directory)
         for (_, text) in reports.iter().take(5) {
@@ -498,17 +505,55 @@ fn lake_build(
     log: &Path,
     extra: &[(String, String)],
 ) -> Result<String, String> {
-    let bin = lake
+    let args = std::iter::once("build").chain(targets.iter().map(String::as_str));
+    let args: Vec<&str> = args.collect();
+    run_tool(lake, &args, pkg, cache, threads, log, extra).map(|(_, text)| text)
+}
+
+/// spec 014 FR16: `leanchecker --fresh` on a module of the library of the toolchain that `lake` is of, whose one pack
+/// `threads` threads decode at once: what it said, if it didn't accept that. For ThreadSanitizer, which sees on every
+/// processor what only some show: until 1.25.0 the threads handed each other the numbers of the expressions that they had
+/// made with nothing that orders the expression before its number, so on ARM one could read one that wasn't there yet.
+fn check_the_library(
+    lake: &Path,
+    scratch: &Path,
+    threads: usize,
+    extra: &[(String, String)],
+) -> Result<Option<String>, String> {
+    let checker = lake.with_file_name("leanchecker");
+    let args = ["--fresh", "Init.Data.List.Lemmas"];
+    let (cache, log) = (scratch.join("cache-check"), scratch.join("check.log"));
+    let (code, text) = run_tool(&checker, &args, scratch, &cache, threads, &log, extra)?;
+    Ok((code != 0).then(|| {
+        format!(
+            "leanchecker {}: exit {code}: {}",
+            args.join(" "),
+            last_lines(&text)
+        )
+    }))
+}
+
+/// `tool`, a program of a toolchain, with `args` in `dir`, `threads` threads and the cache directory `cache`, and
+/// nothing of the caller's environment that would change what it runs: its exit code, and what it said (the text of
+/// `log`). Err when it could not run, was ended or took too long.
+fn run_tool(
+    tool: &Path,
+    args: &[&str],
+    dir: &Path,
+    cache: &Path,
+    threads: usize,
+    log: &Path,
+    extra: &[(String, String)],
+) -> Result<(i32, String), String> {
+    let bin = tool
         .parent()
-        .ok_or("session-stress: the lake's directory")?;
+        .ok_or("session-stress: the toolchain's directory")?;
     let path = std::env::join_paths(std::iter::once(bin.to_path_buf()).chain(
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
     ))
     .map_err(|e| format!("session-stress: PATH: {e}"))?;
-    let mut spec = Spec::new(lake, pkg);
-    spec.args = std::iter::once("build".into())
-        .chain(targets.iter().map(Into::into))
-        .collect();
+    let mut spec = Spec::new(tool, dir);
+    spec.args = args.iter().map(Into::into).collect();
     spec.timeout = Duration::from_secs(1800);
     spec.env = vec![
         ("PATH".into(), Some(path)),
@@ -536,10 +581,12 @@ fn lake_build(
     let o = process::run(&spec, log)?;
     let text = std::fs::read_to_string(log).unwrap_or_default();
     match o.exit {
-        Exit::Code(_) => Ok(text),
+        Exit::Code(code) => Ok((code, text)),
         other => Err(format!(
-            "session-stress: `lake build` ({} targets, LEAN_NUM_THREADS={threads}): {other}; log {}",
-            targets.len(),
+            "session-stress: `{} {}` ({} arguments, LEAN_NUM_THREADS={threads}): {other}; log {}",
+            tool.file_name().unwrap_or_default().display(),
+            args.first().unwrap_or(&""),
+            args.len(),
             log.display()
         )),
     }
