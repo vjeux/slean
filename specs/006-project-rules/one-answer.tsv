@@ -131,7 +131,7 @@ tuning	ports/slean-kernel-lean/src/ahead.rs	1
 tuning	ports/slean-lake/src/build/in_memory.rs	1
 tuning	ports/slean-lake/src/build/lake_workers.rs	1
 tuning	ports/slean-lean/src/elab/proof_cache.rs	1
-tuning	ports/slean-lean/src/env/session_base.rs	3
+tuning	ports/slean-lean/src/env/session_base.rs	2
 tuning	ports/slean-lean/src/server/snapshot_rpc.rs	2
 timed-wait	engines/slean-base/src/sync.rs	5
 timed-wait	engines/slean-cadical/src/app.rs	1

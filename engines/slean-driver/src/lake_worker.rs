@@ -19,9 +19,7 @@
 //! `{"id": N, "exit": CODE, "stdout": LEN, "stderr": LEN, "retire": BOOL, "inits": [], "peak": KIB}`
 //! (`peak`: the most memory the worker held so far, its `VmHWM`) followed by the standard output's
 //! `LEN` bytes and the standard error's, or `{"id": N, "declined": WHY}`, and the build runs `lean`
-//! itself. A request with `"prepare": true` (spec 044 FR26: an empty module whose setup imports a
-//! module's first modules) keeps its import as a pinned base, walked before it answers, for the
-//! module the build sends here next; its answer has `"base": MODULES` once kept. Declined:
+//! itself. Declined:
 //! - a request whose `env` names a variable the worker's environment (the build's, from when the
 //!   build started it) holds otherwise;
 //! - a request whose `cwd` is not the worker's;
@@ -157,10 +155,7 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
         let mut out = out.lock().unwrap_or_else(|e| e.into_inner());
         let written = match answer {
             Ok(ran) => {
-                let mut a = json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
-                if let Some(n) = ran.base {
-                    a["base"] = json!(n);
-                }
+                let a = json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []});
                 writeln!(out, "{a}")
                     .and_then(|()| out.write_all(&ran.stdout))
                     .and_then(|()| out.write_all(&ran.stderr))
@@ -293,54 +288,24 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
             .and_then(|fd| session.capture(i, fd))
             .map_err(|e| format!("the session's streams: {e}"))?;
     }
-    // spec 044 FR26: a `prepare` request's import is kept as a pinned base, for the module Lake
-    // sends here next
-    let prepare = req.get("prepare").and_then(Json::as_bool) == Some(true);
-    // and the last of the module's imports, not built yet, taken as a stub: its own imports
-    let stub: Option<(String, Vec<(String, bool, bool, bool)>)> =
-        prepare.then(|| req.get("stub")).flatten().and_then(|s| {
-            let module = s.get("module")?.as_str()?.to_string();
-            let flag = |i: &Json, k: &str| i.get(k).and_then(Json::as_bool).unwrap_or(false);
-            let imports = s
-                .get("imports")?
-                .as_array()?
-                .iter()
-                .map(|i| {
-                    Some((
-                        i.get("module")?.as_str()?.to_string(),
-                        flag(i, "isExported"),
-                        flag(i, "importAll"),
-                        flag(i, "isMeta"),
-                    ))
-                })
-                .collect::<Option<Vec<_>>>()?;
-            Some((module, imports))
-        });
     let run = run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv);
         if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
-            return (1, None);
+            return 1;
         }
-        if prepare {
-            slean_lean::env::session_base::pin_imports();
-            if let Some((module, imports)) = stub {
-                slean_lean::env::session_base::set_prepare_stub(module, imports);
-            }
-        }
-        let code = slean_rt::startup::run_shell(&argv);
-        (code, slean_lean::env::session_base::pinned_modules())
+        slean_rt::startup::run_shell(&argv)
     })?;
     drop(session);
-    let (exit, base) = match run {
-        Ok((code, base)) => (code, base),
-        Err(slean_rt::session::Ended::Exit(code)) => (code, None),
+    let exit = match run {
+        Ok(code) => code,
+        Err(slean_rt::session::Ended::Exit(code)) => code,
         // its message is written already
-        Err(slean_rt::session::Ended::Stopped(how)) => (how.code(), None),
+        Err(slean_rt::session::Ended::Stopped(how)) => how.code(),
         Err(slean_rt::session::Ended::Left) => return Err("it needs a process of its own".into()),
         Err(slean_rt::session::Ended::Panic(msg)) => {
             let _ = writeln!(err, "{msg}");
-            (1, None)
+            1
         }
     };
     let read = |f: &mut std::fs::File| -> Result<Vec<u8>, String> {
@@ -355,7 +320,6 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         stdout: read(&mut out)?,
         stderr: read(&mut err)?,
         peak_kib: slean_base::mem::held().most >> 10,
-        base,
     })
 }
 
@@ -392,8 +356,6 @@ struct Ran {
     stderr: Vec<u8>,
     /// The most memory its child held (`VmHWM`, KiB).
     peak_kib: u64,
-    /// spec 044 FR26: for a `prepare` request, the modules of the pinned base its import made.
-    base: Option<usize>,
 }
 
 /// How many sessions the worker runs at a time: `lean --lake-worker <MiB> <N>`, else 1.

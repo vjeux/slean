@@ -1549,9 +1549,6 @@ struct Core<'a> {
     /// The time spent loading modules' data parts and IR parts, and how many loads
     /// (`SLEAN_LOG=env-loader`).
     loads: std::cell::Cell<[(std::time::Duration, usize); 2]>,
-    /// spec 044 FR26: the module taken as a stub, and its own imports
-    /// ([`crate::env::session_base::set_prepare_stub`]).
-    stub: Option<(Name, LArray<Import>)>,
     /// The modules the walk has come to ([`slean_olean_abi::reader::going_round`]).
     entered: std::cell::RefCell<slean_base::hash::table::FxHashSet<Name>>,
     /// Those of packs that were built from there on ([`crate::env::pack_read::build_from`]).
@@ -1841,14 +1838,6 @@ impl Core<'_> {
                 continue;
             }
             // A newly discovered module.
-            // spec 044 FR26: the stub's own imports, imported as it imports them; the stub is left
-            // out of the closure (the module it stands for is not built yet)
-            if let Some((stub, stub_imports)) = &self.stub
-                && stub == i.module()
-            {
-                self.go(stub_imports, takes)?;
-                continue;
-            }
             // (it's in the closure once its imports are)
             if !self.entered.borrow_mut().insert(i.module().clone())
                 && slean_olean_abi::reader::going_round()
@@ -2089,7 +2078,6 @@ pub(crate) fn import_modules_core_own(
         st: LeanRef::new(st.as_obj().clone()).expect("ImportStateM's state: an ST.Ref"),
         said: Default::default(),
         loads: Default::default(),
-        stub: crate::env::session_base::prepare_stub(),
         entered: Default::default(),
         gone: Default::default(),
     };

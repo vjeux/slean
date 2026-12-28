@@ -112,7 +112,7 @@ slean-lean	env::resolve_name::get_rev_aliases	IDLE	once	immutable	registers an i
 slean-lean	env::resolve_name::with_global_name_memo	IDLE	once	immutable	registers an idle hook once
 slean-lean	env::session_base	DEFAULT_BASES	atomic	process	how many import bases a server keeps (spec 044 FR17), set by the server before its sessions
 slean-lean	env::session_base	IMPORTER	lock	session-scoped	a SessionLocal: the module each session elaborates (FR3)
-slean-lean	env::session_base	PIN	static	session-scoped	a SessionLocal: each session's pinned import base (FR3)
+slean-lean	env::session_base	STARTED	lock	session-scoped	a SessionLocal: what each session's import has walked, for the base made of it (FR3)
 slean-lean	grind::arith::by_variable	NO_VALUE	static	immutable	the number 0, a constant
 slean-lean	grind::egraph_store::egraph_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	lean_globals::*	*	static	immutable	lean_globals.rs: global! readers of builtin globals, each stored once by its module initializer in the pristine phase; the cells among them are the exact lines
