@@ -174,7 +174,7 @@ thread_local! {
 }
 
 slean_base::noted! {
-    pub(crate) fn note { initializing: cell(INITIALIZING_HERE) }
+    pub(crate) fn note { initializing: cell(INITIALIZING_HERE), on_disk: cell(ON_DISK) }
 }
 
 #[abi]
@@ -1775,7 +1775,23 @@ pub fn set_virtual_file_hook(hook: VirtualFileHook) {
 }
 
 fn virtual_file(path: &[u8], need_size: bool) -> Option<VirtualFile> {
+    if ON_DISK.get() {
+        return None;
+    }
     VIRTUAL_FILE_HOOK.get()?(path, need_size)
+}
+
+thread_local! {
+    /// Whether this thread is in [`on_disk`].
+    static ON_DISK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f`, for which there is what the file system has and nothing that slean serves ([`VirtualFile`]): for whoever makes a directory or deletes
+/// one with all that's in it. What's served is in a file of another name, which goes with the rest, and nothing can be made below a directory
+/// that's only served.
+pub fn on_disk<T>(f: impl FnOnce() -> T) -> T {
+    let _back = slean_base::scoped::set(&ON_DISK, true);
+    f()
 }
 
 /// The names of what slean serves in the directory at `path`, one that the file system has or a
@@ -1793,6 +1809,9 @@ pub fn set_virtual_names_hook(hook: VirtualNamesHook) {
 
 /// What slean serves in the directory at `path` ([`VirtualNamesHook`]).
 pub fn served_in(path: &[u8]) -> Option<Vec<(String, bool)>> {
+    if ON_DISK.get() {
+        return None;
+    }
     VIRTUAL_NAMES_HOOK.get()?(path)
 }
 

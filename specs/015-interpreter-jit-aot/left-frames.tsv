@@ -275,6 +275,7 @@ slean-rt-core	init_watch	WATCH	thread-local	undone	replaced for the extent of a 
 slean-rt-core	io	CUR_STREAMS	thread-local	as-stock	what a program sets of its thread stays set
 slean-rt-core	io	INITIALIZING_HERE	thread-local	noted	put back
 slean-rt-core	memcheck	BUSY	thread-local	apart	set around slean's own work alone
+slean-rt-core	io	ON_DISK	thread-local	noted	put back
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	object	TAKEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	observe	OWN	thread-local	noted	put back

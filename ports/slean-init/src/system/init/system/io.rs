@@ -463,14 +463,18 @@ pub fn stream_lines(s: Stream) -> IoResult<LArray<LString>> {
 }
 
 /// `IO.FS.createDirAll p`: the directory and its missing parents created; a directory that
-/// appears meanwhile (made by someone else) is no error.
+/// appears meanwhile (made by someone else) is no error. One that slean serves (spec 017 FR45) is missing.
 #[lean_obj::lean_export("IO.FS.createDirAll", io, boxed)]
 pub fn create_dir_all(p: FilePath) -> IoResult<()> {
+    slean_rt_core::io::on_disk(|| make_all(p))
+}
+
+fn make_all(p: FilePath) -> IoResult<()> {
     if is_dir(&p) {
         return Ok(());
     }
     if let Some(parent) = super::file_path::parent(p.clone()).get().cloned() {
-        create_dir_all(parent)?;
+        make_all(parent)?;
     }
     match lean_types::externs::init::system::io::create_dir(&p) {
         Ok(_) => Ok(()),
@@ -489,9 +493,14 @@ pub fn link_itself(p: &FilePath) -> std::option::Option<FilePath> {
 }
 
 /// `IO.FS.removeDirAll p`: the directory's entries removed (directories recursively), then the
-/// directory. No link is followed, `p` itself neither (spec 010 FR94).
+/// directory. No link is followed, `p` itself neither (spec 010 FR94). What slean serves there (spec 017 FR45) goes with the
+/// file that holds it.
 #[lean_obj::lean_export("IO.FS.removeDirAll", io, boxed)]
 pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
+    slean_rt_core::io::on_disk(|| remove_all(p))
+}
+
+fn remove_all(p: &FilePath) -> IoResult<()> {
     if let Some(link) = link_itself(p) {
         return lean_types::externs::init::system::io::remove_file(&link).map(drop);
     }
@@ -501,7 +510,7 @@ pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
             super::file_path::join(ent.root().clone(), FilePath::mk(ent.file_name().clone()));
         if lean_types::externs::init::system::io::symlink_metadata(&path)?.r#type() == FileType::Dir
         {
-            remove_dir_all(&path)?;
+            remove_all(&path)?;
         } else {
             lean_types::externs::init::system::io::remove_file(&path)?;
         }

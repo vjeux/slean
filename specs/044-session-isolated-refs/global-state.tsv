@@ -2493,6 +2493,7 @@ slean-rt-core	io	STREAM_STDIN	static-mut	immutable	the process's standard stream
 slean-rt-core	io	STREAM_STDOUT	static-mut	immutable	the process's standard stream object, made once at initialization; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	VIRTUAL_FILE_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	io	VIRTUAL_NAMES_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-rt-core	io	ON_DISK	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a directory made or deleted by what the disk has, on_disk)
 slean-rt-core	io	stderr	static-mut	immutable	the C library's standard stream, the process's; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	stdin	static-mut	immutable	the C library's standard stream, the process's; a session's own streams stand in for it (spec 044 FR7)
 slean-rt-core	io	stdout	static-mut	immutable	the C library's standard stream, the process's; a session's own streams stand in for it (spec 044 FR7)
