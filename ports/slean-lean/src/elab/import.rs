@@ -165,8 +165,7 @@ fn import_modules_kept_core(
         importing.set(Obj::boxed(1));
         let r = (|| {
             // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`, or from
-            // where a base's walk ended when the statements begin with its header's (spec 044
-            // FR26: the modules after the base's, and a stubbed base's stubbed module, read now)
+            // where a base's walk ended when the statements begin with its header's (spec 044 FR26: the modules after the base's)
             let start = in_session
                 .then(|| crate::env::session_base::start_for(&imports, level))
                 .flatten();
@@ -180,7 +179,7 @@ fn import_modules_kept_core(
             };
             let from_base = start.as_ref().and_then(|start| {
                 let walked = match walk(Some(start)) {
-                    Ok(walked) => start.holds(walked.read(), &arts).map(|()| walked),
+                    Ok(walked) => start.holds(&arts).map(|()| walked),
                     // (an error is none of this import's until its own walk ends with it: the base's import was given
                     // files of its own, and fewer of a module that this one alone has as `import all`)
                     Err(_) => Err("it ends with an error".to_owned()),
@@ -279,10 +278,6 @@ fn import_modules_kept_core(
                     walked.let_be();
                     release_packs();
                     return Ok(env);
-                }
-                // spec 044 FR26: a pinned base made for this import goes now, though it declined
-                if let Some(p) = &session_prefix {
-                    crate::env::session_base::release_pin(p);
                 }
                 "the kept import declined"
             } else if in_session {

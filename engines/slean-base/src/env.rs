@@ -447,10 +447,6 @@ pub const TUNE_KEYS: &[Entry] = &[
         "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none; Lake's own process: 8, of the imports two of its modules made; spec 044 FR17).",
     ),
     e(
-        "session-pins",
-        "How many pinned bases (`prepare` requests' imports, spec 044 FR26) a process keeps at once, the oldest going first (default 16).",
-    ),
-    e(
         "session-base-min-modules",
         "The fewest modules an import needs to be kept as such a base (default 500; spec 044 FR17).",
     ),
