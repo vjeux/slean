@@ -714,6 +714,9 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ("lake-slean-check", "/own-stacks/"),
     // It compares the programs, on one library.
     ("export-diff", "/leanexport "),
+    // Its program reads stock Lean's library as files that it can free (a pack's region is no file of its own).
+    // (Which directory it's given needn't stand there: a line has the command's first 300 characters, and that comes last.)
+    ("oracle freed", ": runs on another toolchain: "),
     // The files with a mistake that end stock Lean's process so, too: the check has no answer there, and says that they differ where slean's
     // alone ends (spec 040 FR125).
     ("mutant-fuzz", ".lean: stack overflow: "),
@@ -4100,6 +4103,15 @@ mod tests {
             "Rust panic",
         ];
         assert_eq!(ends.map(of), [0, 0, 0, 0, 1]);
+        // (a program that reads what it has freed is what `oracle freed` looks for)
+        let freed = |how: &str| {
+            let left = format!(
+                "7 in /l/tests/elab: /t/bin/lean --run /w/freed.lean /l/tests/elab/a.lean /s/li: {how}: /s/lib/lean\n"
+            );
+            crashes("oracle freed --strict", &left).len()
+        };
+        let ends = ["runs on another toolchain", "ended by a signal"];
+        assert_eq!(ends.map(freed), [0, 1]);
         let found = Found {
             right: false,
             said: "1 process(es) crashed".into(),
