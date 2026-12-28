@@ -1013,10 +1013,6 @@ struct PropState {
 
 /// `propagateEqs` (private): equalities between terms (variables and reified terms) whose
 /// polynomials simplify to the same normal form.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.propagateEqs",
-    boxed
-)]
 pub fn propagate_eqs(m: &mut RingM<'_>) -> Res<bool> {
     if crate::grind::goal_types::is_inconsistent(goal(m))? {
         return Ok(false);

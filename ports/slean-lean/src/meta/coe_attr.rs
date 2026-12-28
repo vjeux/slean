@@ -88,14 +88,6 @@ pub mod exports {
             m, f,
         )))
     }
-    #[lean_obj::lean_export("Lean.Meta.registerCoercion", boxed)]
-    pub fn register_coercion(
-        m: &mut MetaM<'_>,
-        name: Name,
-        info: lean_types::Option<CoeFnInfo>,
-    ) -> MetaResult<()> {
-        super::register_coercion(m, &name, info.get().cloned())
-    }
 }
 
 #[allow(dead_code)]

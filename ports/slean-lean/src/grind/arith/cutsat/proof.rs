@@ -1528,7 +1528,6 @@ pub fn to_context_expr_core(
 }
 
 /// `getIntRingId?` (`Cutsat/CommRing.lean`): the commutative-ring id of `Int`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getIntRingId?", boxed)]
 pub fn get_int_ring_id_q(g: &mut GoalM<'_>) -> Res<LOption<Nat>> {
     let int = crate::sym::sym_m::get_int_expr(crate::grind::handles::sym(g))?;
     crate::grind::arith::comm_ring::ring_id::get_comm_ring_id(g, int)

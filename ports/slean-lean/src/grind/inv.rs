@@ -320,7 +320,6 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
 /// `checkInvariants expensive`: with `grind.debug`, every term's parents and every class (all pairs
 /// of terms distinct and the solvers' invariants when `expensive`); with `grind.debug.proofs` too,
 /// the class proofs.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkInvariants", boxed)]
 pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     if crate::grind::types_misc::is_debug_enabled(g.inner_mut())? {
         for e in crate::grind::goal_types::get_exprs(g) {

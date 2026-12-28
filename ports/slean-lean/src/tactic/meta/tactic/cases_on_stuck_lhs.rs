@@ -100,7 +100,6 @@ pub fn cases_on_stuck_lhs_q(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.casesOnStuckLHS", boxed)]
     pub fn cases_on_stuck_lhs(
         m: &mut MetaM<'_>,
         g: MVarId,
@@ -109,7 +108,6 @@ pub mod exports {
         super::cases_on_stuck_lhs(m, &g).map(lean_obj::LArray::from_vec)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.casesOnStuckLHS?", boxed)]
     pub fn cases_on_stuck_lhs_q(
         m: &mut MetaM<'_>,
         g: MVarId,

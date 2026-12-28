@@ -75,6 +75,12 @@ impl<K: Eq + Hash, V> Shares<K, V> {
         its.get_or_insert_default().insert(key, v)
     }
 
+    /// It has nothing for `key` from now on. What it had before.
+    pub fn remove(&self, key: &K) -> Option<V> {
+        let mut its = self.0[Self::at(key)].write();
+        its.as_mut()?.remove(key)
+    }
+
     /// All of `these` are there once this returns, as if put in one after the other: of two for one key the later one. (Who looks meanwhile may find some of them.)
     pub fn extend(&self, these: impl IntoIterator<Item = (K, V)>) {
         let these = these.into_iter().map(|(k, v)| (Self::at(&k), k, v));

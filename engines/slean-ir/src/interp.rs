@@ -175,7 +175,8 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn slean_ir_add_heartbeats(n: i64) {
     static ADD: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
-    let add = *ADD.get_or_init(|| abi::of_the_runtime("lean_add_heartbeats") as usize);
+    let add =
+        *ADD.get_or_init(|| abi::of_the_runtime(abi::Runtime::lean_add_heartbeats.name()) as usize);
     if add != 0 {
         // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`, which adds modulo 2^64.
         unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(i64)>(add)(n) }
@@ -219,16 +220,18 @@ fn evaluate<R>(f: impl FnOnce() -> IResult<R>) -> IResult<R> {
 /// evaluation starts empty again. What those stacks hold above stays held, and a library's constants stay as they are:
 /// stock Lean computes those once, when the library is loaded.
 pub fn note() -> slean_base::scoped::PutBack {
-    type State = (usize, usize, bool);
+    type State = (usize, usize, [bool; 2]);
     fn state(i: &Interp) -> State {
         let st = i.st();
-        (st.stack.len(), st.frames.len(), i.waits.get())
+        let is = [i.waits.get(), i.for_native.get()];
+        (st.stack.len(), st.frames.len(), is)
     }
-    fn put_back(i: &Interp, (stack, frames, waits): State) {
+    fn put_back(i: &Interp, (stack, frames, [waits, for_native]): State) {
         let st = i.st();
         st.stack.truncate(stack);
         st.frames.truncate(frames);
         i.waits.set(waits);
+        i.for_native.set(for_native);
     }
     let libraries = || -> Vec<std::rc::Rc<Interp>> {
         let all = LIBRARIES.try_with_fresh(|l| l.try_borrow().map(|l| l.clone()));
@@ -248,7 +251,7 @@ pub fn note() -> slean_base::scoped::PutBack {
         }
         for i in libraries() {
             let of = noted.iter().find(|(_, j)| std::rc::Rc::ptr_eq(&i, j));
-            put_back(&i, of.map_or((0, 0, true), |(of, _)| *of));
+            put_back(&i, of.map_or((0, 0, [true, false]), |(of, _)| *of));
         }
     })
 }
@@ -557,6 +560,12 @@ pub trait Env {
     /// `SLEAN_JIT=0`). `known`: the functions the interpreter resolved, the only ones the
     /// compiler looks up.
     fn jit_compile(&self, _code: &Code, _known: &KnownCodes) {}
+
+    /// spec 015 FR9: whether the program's constant of code `code` has one value for good ([`crate::fixed::is_fixed`]). `None` where this environment
+    /// can't say it, or not yet.
+    fn is_fixed(&self, _code: &Code) -> Option<bool> {
+        None
+    }
 
     /// The address of `extern` declaration `code`'s boxed version (`X._boxed`) compiled just in
     /// time, for an extern this process has neither a boxed wrapper nor an own symbol of (the
@@ -978,8 +987,9 @@ fn jit_native(code: &Code, j: JitCode) -> Option<Entry> {
         on_values: false,
         entry: j.unboxed as *mut c_void,
     };
-    let just_in_time = |n| Entry {
+    let just_in_time = |n: Entry| Entry {
         just_in_time: true,
+        tells: j.tells,
         ..n
     };
     native.entered(code).map(just_in_time)
@@ -1023,6 +1033,7 @@ mod jit_native_tests {
         let unboxed_only = JitCode {
             unboxed: 0x1000,
             boxed: None,
+            tells: false,
         };
         let o = || IrType::Object;
         let objects = code(&[o(), o()], o(), unboxed_only);
@@ -1041,6 +1052,7 @@ mod jit_native_tests {
         let wrapped = JitCode {
             unboxed: 0x1000,
             boxed: Some(0x2000),
+            tells: false,
         };
         let n =
             super::jit_native(&code(&[IrType::UInt8], IrType::UInt8, wrapped), wrapped).unwrap();
@@ -1055,6 +1067,7 @@ mod jit_native_tests {
         let own = JitCode {
             unboxed: 0x1000,
             boxed: None,
+            tells: false,
         };
         let entered = |name: &str, params: &[IrType]| {
             super::jit_native(&named(name, params, IrType::Object, own), own).is_some()
@@ -1080,6 +1093,7 @@ mod jit_native_tests {
         let jit = JitCode {
             unboxed: 0,
             boxed: None,
+            tells: false,
         };
         let o = || IrType::Object;
         let p = 0x3000 as *mut std::ffi::c_void;
@@ -1123,7 +1137,7 @@ pub fn session_constant(
         false => (code.number, 0),
     };
     let named = d.code.get().map(|code| known_by(code));
-    if let Some(v) = named.and_then(known_session_const) {
+    if let Some(v) = named.filter(|_| !panics(d)).and_then(known_session_const) {
         return v;
     }
     with_interpreter_giving(d, site, own, start, |i| {
@@ -1136,8 +1150,17 @@ pub fn session_constant(
         if named != Some(known_by(code)) {
             keys.push(known_by(code));
         }
+        if code.noted.panics() {
+            i.load_const(d.f);
+        }
         session_const_under(&keys, || session_value(i, d.f))
     })
+}
+
+/// Whether the constant `d` says a panic's message as it's computed, if that's known: then the evaluation that reads it computes it, too, unless it has,
+/// though the code that does has a value already (spec 015 FR9).
+pub fn panics(d: &Named) -> bool {
+    d.code.get().is_some_and(|code| code.noted.panics())
 }
 
 /// The value of the constant `f` for the bound session, computed on `i`: the interpreter's borrowed
@@ -1630,6 +1653,28 @@ impl Named {
     }
 }
 
+/// spec 015 FR9: the value of the constant `d` in the evaluation that runs now, borrowed, for compiled code that reads it there: one that can hold a
+/// closure which holds the environment ([`crate::fixed::holds_one_that_tells`]). Nothing where none runs, or in an environment that means something else
+/// by it; `own` is the one that the code was compiled in.
+pub fn own_constant(d: &Named, own: impl Fn() -> Option<Arc<SharedEnv>>) -> Option<u64> {
+    // SAFETY: CURRENT points to an interpreter alive further up this thread's stack.
+    let i = unsafe { CURRENT.get().as_ref() }?;
+    let at = std::ptr::from_ref(d) as usize;
+    if let Some(v) = i.st().read.get(&at) {
+        return Some(*v);
+    }
+    let own = own();
+    let code = d.find(own.as_ref())?;
+    if !i.gives(d.f, &code, own.as_ref()) {
+        return None;
+    }
+    let v = i.load_const(d.f);
+    if i.stays(d.f) {
+        i.st().read.insert(at, v);
+    }
+    Some(v)
+}
+
 /// spec 015 FR75: `run` on an interpreter whose environment gives the very declaration `d` that
 /// compiled code (`site`, for the log) names: the thread's active one or one on `start`, the
 /// environment the code's call back starts from; else one on `own`, the environment the code was
@@ -1649,14 +1694,14 @@ pub fn with_interpreter_giving<R>(
         raise_unknown(f)
     };
     let mut run = Some(run);
-    let mut go = |i: &Interp| (run.take().expect("runs once"))(i);
-    // A function of the file has to mean there what it does where the calling code was compiled ([`Agreed`]). Once that
-    // environment is gone, nobody knows what it means.
-    let of_file = code.is_the_files();
-    let gives = |i: &Interp| {
-        let agrees = |own: &Arc<SharedEnv>| i.st().agreed.on(&*i.env, &**own, &code);
-        i.given(f).is_some_and(|c| c.is(&code)) && (!of_file || own.as_ref().is_some_and(agrees))
+    let for_native = CURRENT.get().is_null() && code.is_leans();
+    let mut go = |i: &Interp| {
+        let _as_before = i.runs_next(|| code.is_leans(), false);
+        i.for_native.set(i.for_native.get() || for_native);
+        (run.take().expect("runs once"))(i)
     };
+    let of_file = code.is_the_files();
+    let gives = |i: &Interp| i.gives(f, &code, own.as_ref());
     let first = match start() {
         // spec 044 FR33: not recorded as the bound session's: that environment may be the compiling
         // session's or another session's, and recorded as the bound session's it sent the session's
@@ -1864,9 +1909,37 @@ struct Slot {
     native: Option<Entry>,
     /// The value of a nullary function, once computed (`m_constant_cache`).
     constant: Option<u64>,
+    /// Whether the next call from outside computes it anew, by its code: nothing else gives it here ([`Interp::next_call`]).
+    anew: Anew,
+}
+
+impl Slot {
+    /// The constant's value for whoever reads it, if it has one: they've come to its panic, where it's one that says a message as it's computed.
+    fn value(&self) -> Option<u64> {
+        if self.anew == Anew::Always && self.code.noted.panics() {
+            slean_rt_core::panics::says();
+        }
+        self.constant
+    }
+}
+
+/// spec 015 FR9: whether each call from outside computes a constant of the program's anew.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Anew {
+    No,
+    /// It does, and asks then whether it has to.
+    Asks,
+    Always,
 }
 
 struct State {
+    /// The program's constants that were computed since the call from outside began ([`Interp::ends_call`]).
+    computed: Vec<FnId>,
+    /// How many regions had been freed before the first of them was begun.
+    since: u64,
+    /// The constants that compiled code read here for this environment ([`own_constant`]), by the address of the [`Named`] that it asks by, which is
+    /// never freed: borrowed from their slots, where they stay.
+    read: FxMap<usize, u64>,
     stack: Vec<u64>,
     /// The functions of the active calls, for error stack traces.
     frames: Vec<FnId>,
@@ -2007,12 +2080,16 @@ pub struct Interp {
     waits: Cell<bool>,
     /// How many regions had been freed when it was made ([`slean_base::regions::generation`]).
     since: u64,
+    /// Whether it runs a function of Lean's library that was called from outside, with none on. Stock Lean runs that as machine code, so that
+    /// each function of the program's which is called from there is a call from outside again (spec 015 FR9), and none is on its stack meanwhile
+    /// ([`Interp::runs_next`]).
+    for_native: Cell<bool>,
 }
 
-/// Has an interpreter wait as before once dropped.
-struct Waits<'a>(&'a Cell<bool>, bool);
+/// Has what an interpreter says of itself ([`Interp::waits`], [`Interp::for_native`]) as before once dropped.
+struct AsBefore<'a>(&'a Cell<bool>, bool);
 
-impl Drop for Waits<'_> {
+impl Drop for AsBefore<'_> {
     fn drop(&mut self) {
         self.0.set(self.1);
     }
@@ -2071,9 +2148,9 @@ impl Drop for Restore {
 /// Runs `f` with this thread's interpreter for `env`, creating one if the active interpreter (if
 /// any) belongs to another environment (`interpreter::with_interpreter`). At top level (no
 /// active interpreter), the thread's last top-level interpreter is reused when it ran on the same
-/// environment, its decoded code and constant cache (`m_constant_cache`) included: importing runs
-/// each module's interpreted `[init]` declarations as separate top-level calls on one
-/// environment, and C++'s fresh interpreter per call decoded and evaluated them again each time.
+/// environment, its decoded code included: importing runs each module's interpreted `[init]`
+/// declarations as separate top-level calls on one environment, and C++'s fresh interpreter per call
+/// decoded them again each time. The constants that a call computed go with it ([`Interp::ends_call`]).
 pub fn with_interpreter<R>(
     env: Arc<dyn Env>,
     decl: Option<FnId>,
@@ -2091,9 +2168,9 @@ pub fn with_interpreter_of<R>(
     f: impl FnOnce(&Interp) -> R,
 ) -> R {
     fresh(env, decl, |env| {
-        let interp = Interp::new(env);
+        let interp = Interp::on_the_heap(env);
         interp.waits.set(false);
-        let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
+        let _restore = Restore(CURRENT.with(|c| c.replace(&*interp)));
         f(&interp)
     })
 }
@@ -2142,11 +2219,17 @@ fn enter<R>(
         if any_active || active.env.identity() == env.identity() {
             // (a run of the thread's own waits, inside a call back too)
             let _as_before = active.waiting(active.waits.get() || !any_active);
+            // (a function of Lean's library evaluates something by itself: a call from outside, too)
+            let is_leans = || {
+                let its = decl.and_then(|f| active.given(f));
+                its.is_some_and(|code| code.is_leans())
+            };
+            let _runs = (!any_active).then(|| active.runs_next(is_leans, true));
             return f(active);
         }
         return fresh(env, decl, |env| {
-            let interp = Interp::new(env);
-            let _restore = Restore(CURRENT.with(|c| c.replace(&interp)));
+            let interp = Interp::on_the_heap(env);
+            let _restore = Restore(CURRENT.with(|c| c.replace(&*interp)));
             f(&interp)
         });
     }
@@ -2160,16 +2243,18 @@ fn enter<R>(
                 let kept = c.borrow_mut().take();
                 kept.filter(is_its)
             })
-            .unwrap_or_else(|| Box::new(Interp::new(env.owned().unwrap_or(env))));
+            .unwrap_or_else(|| Interp::on_the_heap(env.owned().unwrap_or(env)));
         if record && session != 0 {
             note_session_env(session, &cached.env);
         }
         cached.waits.set(!any_active);
+        cached.for_native.set(false);
         let r = {
             let _restore = Restore(CURRENT.with(|c| c.replace(&*cached)));
             f(&cached)
         };
         // Not kept when `f` unwinds: its frames may be half-popped.
+        cached.ends_call();
         CACHED.with_fresh(|c| *c.borrow_mut() = Some(cached));
         register_cache_finalizer();
         r
@@ -2292,6 +2377,12 @@ impl ArgBuf {
 }
 
 impl Interp {
+    /// [`Interp::new`], for whoever runs something on it: on the stack it would count for each evaluation that runs in another one.
+    #[inline(never)]
+    fn on_the_heap(env: Arc<dyn Env>) -> Box<Interp> {
+        Box::new(Interp::new(env))
+    }
+
     pub fn new(env: Arc<dyn Env>) -> Interp {
         let prefer_native = env.start_interpreter();
         let library = env.library();
@@ -2305,6 +2396,9 @@ impl Interp {
             values,
             prefer_native,
             st: UnsafeCell::new(State {
+                computed: Vec::new(),
+                since: slean_base::regions::generation(),
+                read: FxMap::default(),
                 stack: Vec::new(),
                 frames: Vec::new(),
                 slots: SlotTable::default(),
@@ -2317,6 +2411,7 @@ impl Interp {
             kept_imports: Cell::new(false),
             waits: Cell::new(true),
             since: slean_base::regions::generation(),
+            for_native: Cell::new(false),
         }
     }
 
@@ -2326,9 +2421,22 @@ impl Interp {
         self.prefer_native || code.is_leans()
     }
 
+    /// It runs a function next, one of Lean's own library (`is_leans`) or of the program's. Until what this gives is dropped it stands for machine code
+    /// ([`Interp::for_native`]) no more where that's the program's: so nothing of the program's is on its stack where [`Interp::ends_call`] lets go of
+    /// what's borrowed there. `begins`: that's a call from outside.
+    fn runs_next(&self, is_leans: impl FnOnce() -> bool, begins: bool) -> Option<AsBefore<'_>> {
+        if !self.for_native.get() || is_leans() {
+            return None;
+        }
+        if begins {
+            self.ends_call();
+        }
+        Some(AsBefore(&self.for_native, self.for_native.replace(false)))
+    }
+
     /// Whether it `waits`, until what this gives is dropped.
-    fn waiting(&self, waits: bool) -> Waits<'_> {
-        Waits(&self.waits, self.waits.replace(waits))
+    fn waiting(&self, waits: bool) -> AsBefore<'_> {
+        AsBefore(&self.waits, self.waits.replace(waits))
     }
 
     pub fn env(&self) -> &Arc<dyn Env> {
@@ -2561,6 +2669,7 @@ impl Interp {
                 signature,
                 native,
                 constant: None,
+                anew: Anew::No,
             },
         );
         // SAFETY: as above (the slot just inserted keeps `code` alive at a stable address).
@@ -2902,6 +3011,14 @@ impl Interp {
         Some(s.signature.as_ref().unwrap_or(&s.code))
     }
 
+    /// Whether this interpreter's environment gives for `f` the very declaration whose code is `code`. A function of the file has to mean here what it
+    /// does where the calling code was compiled, `own` ([`Agreed`]). Once that environment is gone, nobody knows what it means.
+    fn gives(&self, f: FnId, code: &Code, own: Option<&Arc<SharedEnv>>) -> bool {
+        let agrees = |own: &Arc<SharedEnv>| self.st().agreed.on(&*self.env, &**own, code);
+        self.given(f).is_some_and(|c| c.is(code))
+            && (!code.is_the_files() || own.is_some_and(agrees))
+    }
+
     /// The value of the nullary function `f`, borrowed from this interpreter's cache.
     pub fn load_const(&self, f: FnId) -> u64 {
         self.try_load_const(f).unwrap_or_else(|e| reraise(e))
@@ -2944,7 +3061,8 @@ impl Interp {
         let native = native.or_else(|| self.jit_native(code));
         // spec 015 FR10: Lean closes over what takes an object for each parameter. One of another kind is a function that
         // the program declares under the name of a boxed version, and the interpreter runs it on the objects as they are.
-        let native = native.filter(|n| !(n.just_in_time && n.boxed));
+        // spec 015 FR9: and one that tells evaluations apart is closed over with this environment, as in stock Lean.
+        let native = native.filter(|n| !(n.just_in_time && (n.boxed || n.tells)));
         // SAFETY: closures of the declared arity over owned arguments.
         Ok(unsafe {
             match native {
@@ -3174,10 +3292,20 @@ impl Interp {
 
     /// The value of the nullary function `f` (`load`). Cached values are borrowed.
     fn load(&self, f: FnId, t: Ty) -> IResult<u64> {
-        if let Some(s) = self.st().slots.get(f)
-            && let Some(v) = s.constant
-        {
-            return Ok(v);
+        let known = self.st().slots.get(f).and_then(Slot::value);
+        known.map_or_else(|| self.first_load(f, t), Ok)
+    }
+
+    /// [`Interp::load`] where this interpreter hasn't its value. (Out of line: what this needs of the stack would count for each call that runs in
+    /// another one.)
+    #[inline(never)]
+    fn first_load(&self, f: FnId, t: Ty) -> IResult<u64> {
+        if let Some(s) = self.st().slots.get(f) {
+            if s.anew != Anew::No {
+                // SAFETY: the slot keeps its code, and stays while the interpreter does.
+                let code = unsafe { &*std::ptr::from_ref::<Code>(&s.code) };
+                return self.compute(f, code);
+            }
         }
         // spec 015 FR74: when the name gives a library's function here too, one value for both.
         let name = name_of(f);
@@ -3195,6 +3323,9 @@ impl Interp {
                     unsafe { abi::lean_inc(v as Obj) };
                 }
                 s.constant = Some(v);
+            }
+            if self.st().slots.get(own).is_some_and(|s| s.anew != Anew::No) {
+                self.st().computed.push(f);
             }
             return Ok(v);
         }
@@ -3273,20 +3404,102 @@ impl Interp {
             let msg = "'unreachable' code was reached".to_string();
             return Err(Box::new(InterpError(msg, ErrorKind::Unreachable)));
         }
+        self.compute(f, code)
+    }
+
+    /// The value of the constant `f`, borrowed, which its code `code` computes: nothing else gives one here ([`Interp::load`]).
+    fn compute(&self, f: FnId, code: &Code) -> IResult<u64> {
         let bp = self.st().stack.len();
+        // (one of Lean's own library is a variable in stock Lean's: its value stays)
+        let is_leans = code.is_leans();
         let value = || self.invoke(code, bp);
+        let said = slean_rt_core::panics::said();
         // spec 015 FR2: what Lean runs as C has its constants before anything counts
-        let r = match self.values.is_some() || code.is_leans() {
+        let r = match self.values.is_some() || is_leans {
             true => abi::without_heartbeats(value),
             false => value(),
         }?;
         if let Some(values) = &self.values {
-            return Ok(self.keep(values, f, r, t));
+            return Ok(self.keep(values, f, r, code.ret));
         }
+        let anew = match is_leans {
+            true => Anew::No,
+            false => {
+                if slean_rt_core::panics::said() != said {
+                    code.noted.has_panicked();
+                }
+                self.next_call(f, code)
+            }
+        };
         if let Some(s) = self.st().slots.get_mut(f) {
             s.constant = Some(r);
+            s.anew = anew;
+        }
+        if anew != Anew::No {
+            self.st().computed.push(f);
         }
         Ok(r)
+    }
+
+    /// Whether the program's constant `f` of code `code`, whose value was just computed, is computed anew by the next call. It isn't where it's made
+    /// of literals and of constants that stay, with no call of a function, nor where it's worked out that it's the same each time
+    /// ([`crate::fixed`]): somebody asks that where this interpreter computes it for the second time. Most are computed once.
+    fn next_call(&self, f: FnId, code: &Code) -> Anew {
+        let slots = &self.st().slots;
+        let was = slots.get(f).map_or(Anew::No, |s| s.anew);
+        let known = match was {
+            Anew::Always => Some(false),
+            Anew::No => code.noted.is_fixed(),
+            Anew::Asks => {
+                let asks = || abi::without_heartbeats(|| self.env.is_fixed(code));
+                code.noted.is_fixed().or_else(asks)
+            }
+        };
+        match known {
+            Some(true) => return Anew::No,
+            Some(false) => return Anew::Always,
+            None if was == Anew::Asks => return Anew::Asks,
+            None => {}
+        }
+        let reads = code.body().and_then(Body::reads_alone);
+        match reads.is_some_and(|all| all.iter().all(|f| self.stays(*f))) {
+            true => Anew::No,
+            false => Anew::Asks,
+        }
+    }
+
+    /// Whether the constant `f` has a value here that stays as long as this interpreter does. (Not one whose name has an owner: that may stand for
+    /// another slot's, which goes with the call.)
+    fn stays(&self, f: FnId) -> bool {
+        let has = |s: &Slot| s.native.is_some() || s.constant.is_some() && s.anew == Anew::No;
+        self.st().slots.get(f).is_some_and(has) && name_of(f).owner().is_none()
+    }
+
+    /// spec 015 FR9: a call from outside is through, and what it computed of the program's constants goes with it: a closed term can read
+    /// something that's another the next time (`unsafeBaseIO ref.get`), or make a reference, and stock Lean's interpreter, which lasts for one
+    /// such call, computes it again.
+    fn ends_call(&self) {
+        loop {
+            let st = self.st();
+            let since = std::mem::replace(&mut st.since, slean_base::regions::generation());
+            let computed = std::mem::take(&mut st.computed);
+            if computed.is_empty() {
+                return;
+            }
+            let value = |f| {
+                let s = st.slots.get_mut(f)?;
+                s.constant.take().filter(|_| !s.code.ret.is_scalar())
+            };
+            let values: Vec<u64> = computed.into_iter().filter_map(value).collect();
+            // spec 003 FR17: forgotten where a region was freed since, as in [`Interp`]'s own end
+            slean_base::regions::letting_go(since, |may_read| {
+                for v in values.into_iter().filter(|_| may_read) {
+                    // SAFETY: the slot's own reference, taken out of it.
+                    unsafe { abi::lean_dec(v as Obj) };
+                }
+            });
+            // (a promise that went with them is resolved by now, and what waited for it may have run here and computed more)
+        }
     }
 
     /// Calls `f` with owned boxed arguments, supporting under- and over-application and nullary
@@ -3296,7 +3509,8 @@ impl Interp {
         // Interpreted functions: the boxed version if there is one, by its name, as stock Lean's `call_boxed` does
         // (`find_ir_decl_boxed`): `evalConst` of a file's `g` gives its own `g._boxed`. (Code compiled just in time that is
         // the boxed version's is that one's.)
-        let is_interpreted = |n: &Entry| n.just_in_time && !n.boxed;
+        // So has a closure over one that tells evaluations apart (spec 015 FR9), which the interpreter's stub runs.
+        let is_interpreted = |n: &Entry| n.just_in_time && (!n.boxed || n.tells);
         let boxed = match native {
             Some(n) if !is_interpreted(&n) => None,
             _ if code.params.is_empty() || self.is_away(code) => None,
@@ -3320,7 +3534,7 @@ impl Interp {
                 r
             } else if let Some(boxed) = &boxed {
                 self.stub_closure(boxed, &mut [])
-            } else if let Some(n) = native {
+            } else if let Some(n) = native.filter(|n| !n.tells) {
                 // `lookup_symbol` always prefers the boxed version for compiled functions.
                 abi::lean_alloc_closure(n.addr, code.params.len() as u32, 0)
             } else if self.is_away(code) {
@@ -3428,6 +3642,10 @@ impl Interp {
         // SAFETY: the caller's; compiled code without a boxed wrapper takes and returns objects.
         unsafe {
             let args = |n: usize| std::slice::from_raw_parts_mut(all.add(3), n - 3);
+            // (it's there from now on: a new interpreter enters compiled code as straight as one that has met the closure before)
+            if self.st().stubs.get(d).is_none() {
+                self.stub_code(d);
+            }
             if let Some(code) = self.st().stubs.get(d)
                 && let Some(n) = self.jit_native(code)
                 && !n.boxed
@@ -3765,6 +3983,23 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
     unsafe {
         let (a, b, d) = (*args, *args.add(1), *args.add(2));
         let _release = Release([a, b, d]);
+        if let Some(interp) = is_home(cur, a, b) {
+            let _as_before = interp.waiting(true);
+            let _runs = interp.runs_next(|| interp.env.stub_code(d).is_leans(), true);
+            let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
+            return interp.clean(|| interp.run_stub(d, arity, args));
+        }
+        run_elsewhere(cur, args, n)
+    }
+}
+
+/// [`run_closure`] where the closure isn't of the environment that runs now. (Out of line: what this needs of the stack counts for each closure that
+/// another one runs, and those can be deep in one another.)
+#[inline(never)]
+unsafe fn run_elsewhere(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) -> IResult<Obj> {
+    // SAFETY: `run_closure`'s.
+    unsafe {
+        let (a, b, d) = (*args, *args.add(1), *args.add(2));
         let run = |interp: &Interp| {
             let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
             interp.clean(|| interp.run_stub(d, arity, args))
@@ -3772,6 +4007,7 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
         match home_of(cur, a, b, d)? {
             Home::Here(interp, waits) => {
                 let _as_before = interp.waiting(waits || interp.waits.get());
+                let _runs = interp.runs_next(|| interp.env.stub_code(d).is_leans(), true);
                 run(interp)
             }
             Home::Library(library) => with_library(library, run),
@@ -3781,14 +4017,26 @@ unsafe fn run_closure(cur: Option<&Interp>, args: *mut Obj, n: Option<usize>) ->
             // session, or of an import's first modules, which lacks the declarations of the session's
             // own imports, and compiled code calling back then raised `unknown declaration`.
             Home::There(env, waits) => {
-                let decl = env.stub_code(d).id;
-                enter(env, false, false, Some(decl), |i| {
+                let code = env.stub_code(d);
+                let for_native = cur.is_none() && code.is_leans();
+                enter(env, false, false, Some(code.id), |i| {
                     let _as_before = i.waiting(waits);
+                    i.for_native.set(for_native);
                     run(i)
                 })
             }
         }
     }
+}
+
+/// The interpreter that runs now, where the stub closure over the context `a` and `b` was made in its environment: it waits then ([`Home::Here`]).
+fn is_home(cur: Option<&Interp>, a: Obj, b: Obj) -> Option<&Interp> {
+    let is = |i: &&Interp| match !abi::lean_is_scalar(a) || abi::lean_unbox(b) == 0 {
+        true => i.env.identity() == (a as usize, b as usize),
+        // (no number is given twice)
+        false => i.stub_env.get().1 == abi::lean_unbox(a) as u64,
+    };
+    cur.filter(|i| !is_library_ctx(a, b) && is(i))
 }
 
 /// Where a stub closure's function runs.
@@ -3802,8 +4050,9 @@ enum Home<'a> {
     Library(u32),
 }
 
-/// Where the function of the stub closure over the context `a` and `b` and the declaration `d` runs: in the
-/// environment the closure was made in.
+/// Where the function of the stub closure over the context `a` and `b` and the declaration `d` runs, if that isn't the environment that runs now
+/// ([`is_home`]): in the environment the closure was made in.
+#[inline(never)]
 unsafe fn home_of(cur: Option<&Interp>, a: Obj, b: Obj, d: Obj) -> IResult<Home<'_>> {
     if is_library_ctx(a, b) {
         // SAFETY: the declaration of such a closure is one of its objects.
@@ -3811,20 +4060,12 @@ unsafe fn home_of(cur: Option<&Interp>, a: Obj, b: Obj, d: Obj) -> IResult<Home<
         return Ok(Home::Library(of.map_err(fail)?.0));
     }
     if !abi::lean_is_scalar(a) || abi::lean_unbox(b) == 0 {
-        let is_home = |i: &&Interp| i.env.identity() == (a as usize, b as usize);
-        return Ok(match cur.filter(is_home) {
-            Some(cur) => Home::Here(cur, true),
-            None => Home::There(env_from_closure(a, b), true),
-        });
+        return Ok(Home::There(env_from_closure(a, b), true));
     }
     // spec 044 FR32: a closure made in a session, which holds its environment's number: that
     // environment while the session lives, else one that gives this very function (a closure
     // that a shared state kept past the session that made it): [`Code::is_closures`].
     let number = abi::lean_unbox(a) as u64;
-    // (the environment that runs already: no number is given twice)
-    if let Some(cur) = cur.filter(|i| i.stub_env.get().1 == number) {
-        return Ok(Home::Here(cur, true));
-    }
     if let Some(env) = stub_env(number) {
         let is_home = |i: &&Interp| i.env.identity() == env.identity();
         return Ok(match cur.filter(is_home) {
@@ -4314,6 +4555,7 @@ mod session_stub_tests {
                     signature: None,
                     native: None,
                     constant: Some(value as u64),
+                    anew: Anew::Always,
                 };
                 i.st().slots.insert(f, constant);
                 i
@@ -4328,6 +4570,67 @@ mod session_stub_tests {
             assert_eq!(counts(), (2, 2), "forgotten: no count is touched");
             for o in [d, value] {
                 abi::lean_dec(o);
+                abi::lean_dec(o);
+            }
+        }
+    }
+
+    /// spec 003 FR17, spec 015 FR9: where a call from outside ends, the interpreter lets go of the values that it computed for that, unless a region was
+    /// freed since the call began; and it lets go of the next call's again. (Red first: it read and wrote the value's count.)
+    #[test]
+    fn a_call_forgets_what_it_computed_once_a_region_was_freed() {
+        let _turn = alone();
+        let _regions = crate::code::regions_test_lock();
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
+        let f = intern(&Name::from_dotted("fr17Call.unary"));
+        let env = ObjEnv {
+            env: abi::lean_box(1) as usize,
+            opts: abi::lean_box(0) as usize,
+            owning: false,
+            only: None,
+            decl_objects: true,
+        };
+        // SAFETY: two fresh objects, alive until the end: one that says which declaration it is, whose code the interpreter is asked for, and one that's
+        // the constant's value, of which the interpreter's slot gets a reference each time.
+        unsafe {
+            let object = || {
+                let o = abi::lean_alloc_ctor(0, 1, 0);
+                abi::lean_ctor_set(o, 0, abi::lean_box(f as usize));
+                o
+            };
+            let (d, value) = (object(), object());
+            let i = Interp::new(Arc::new(env));
+            let code = i.stub_code(d);
+            let computes = || {
+                abi::lean_inc(value);
+                let constant = Slot {
+                    code: code.clone(),
+                    signature: None,
+                    native: None,
+                    constant: Some(value as u64),
+                    anew: Anew::Always,
+                };
+                i.st().slots.insert(f, constant);
+                i.st().computed.push(f);
+            };
+            let is_gone = || i.st().slots.get(f).is_some_and(|s| s.constant.is_none());
+            computes();
+            i.ends_call();
+            assert_eq!(((*value).m_rc, is_gone()), (1, true), "let go of");
+            computes();
+            slean_base::regions::count_freed();
+            i.ends_call();
+            let forgotten = ((*value).m_rc, is_gone());
+            assert_eq!(forgotten, (2, true), "forgotten: no count is touched");
+            computes();
+            i.ends_call();
+            let next = ((*value).m_rc, is_gone());
+            assert_eq!(next, (2, true), "the next call's is let go of again");
+            drop(i);
+            for o in [d, value, value] {
                 abi::lean_dec(o);
             }
         }

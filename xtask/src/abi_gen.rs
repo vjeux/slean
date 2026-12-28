@@ -1507,8 +1507,43 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         }
         std::fs::write(noop_path, noop).map_err(|e| format!("{NOOP_INITIALIZERS}: {e}"))?;
     }
+    // spec 016: and each initializer that a table calls is there, else slean doesn't link.
+    let dirs = crate::util::read_crate_dirs(std::path::Path::new("."));
+    let tables: Vec<_> = dirs
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .flat_map(|d| crate::module_init::tables_of(&d.path()))
+        .collect();
+    let nobodys = nobody_has(&tables, &noop_initializers()?);
+    if !nobodys.is_empty() {
+        return Err(format!(
+            "abi-verify: {} module(s) without an initializer, which another one's calls: {}\n  (a module that slean has and that exports nothing: `module \"…\";` in the \
+             `lean_ports!` of its crate's lib.rs, then `cargo xtask abi-gen --module-init --crate <crate>`)",
+            nobodys.len(),
+            nobodys.join(", ")
+        ));
+    }
     stamp("total", t0);
     Ok(())
+}
+
+/// The modules that an entry of `tables` imports, so that its initializer calls theirs, and whose initializer nobody defines: they have no
+/// entry themselves and aren't among `noop`.
+fn nobody_has(tables: &[crate::module_init::Entry], noop: &[String]) -> Vec<String> {
+    use std::collections::BTreeSet;
+    let there: BTreeSet<&str> = tables.iter().map(|e| e.module.as_str()).collect();
+    let noop: BTreeSet<&str> = noop.iter().map(String::as_str).collect();
+    let imported: BTreeSet<&str> = tables
+        .iter()
+        .flat_map(|e| &e.imports)
+        .map(String::as_str)
+        .collect();
+    let is_nobodys = |m: &&str| {
+        let initializer = format!("initialize_{}", lean_abi::module_initializer(m));
+        !there.contains(m) && !noop.contains(initializer.as_str())
+    };
+    let nobodys = imported.into_iter().filter(is_nobodys);
+    nobodys.map(String::from).collect()
 }
 
 /// spec 016: checks crate `dir`'s module-initializer table against the module tables
@@ -2563,6 +2598,25 @@ impl InitChains {
 
 #[cfg(test)]
 mod tests {
+    /// spec 016: a module that one with an entry imports has an entry itself, or its initializer does nothing by the list; the others are
+    /// named (on Dec 28, 2026 48 of them were seen by the linker alone).
+    #[test]
+    fn an_import_without_an_initializer_is_named() {
+        let entry = |module: &str, imports: &[&str]| crate::module_init::Entry {
+            module: module.into(),
+            imports: imports.iter().map(|m| m.to_string()).collect(),
+            ..Default::default()
+        };
+        let tables = [
+            entry("Lean.A", &["Init.B", "Lean.C_d", "Lean.E"]),
+            entry("Lean.E", &["Lean.C_d"]),
+        ];
+        let noop = ["initialize_Init_B".to_string()];
+        assert_eq!(super::nobody_has(&tables, &noop), ["Lean.C_d"]);
+        let noop = [noop[0].clone(), "initialize_Lean_C__d".to_string()];
+        assert!(super::nobody_has(&tables, &noop).is_empty());
+    }
+
     /// spec 002 FR29: an initializer call to an Init module with nothing to initialize is replaced
     /// in place by its imports (in order, `meta` ones left out of a runtime phase), and a call an
     /// earlier call already reaches is dropped; a later one never reorders an earlier call.

@@ -1,11 +1,11 @@
-//! spec 043 FR34: what [`changes::compare`] says of two versions of a module is what differs in the files that stock
+//! spec 043 FR34: what [`changes::steps`] says of two versions of a module is what differs in the files that stock
 //! Lean writes of them. The files are read here as graphs of objects, by a reader of their own.
 
 use slean_base::name;
 use slean_base::random::Random;
 use slean_olean::{Image, ModuleData, Obj, Part, Ptr};
 use slean_pack::adapter;
-use slean_pack::changes::{self, Changed};
+use slean_pack::changes::{self, Changed, View};
 use slean_pack::raw::Pack;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
@@ -50,52 +50,52 @@ const MOVED: &[(&str, &str)] = &[
     ),
     (
         "def big : Nat := 100000000000000000000\n",
-        "Lean.Compiler.LCNF.monoExt",
+        "Foo.big._closed_0",
     ),
 ];
 
-/// What an edit does: it adds, and these names are among what's new, no old declaration moving or some; or it does
-/// something else, seen here first.
+/// Of what a module says something else after an edit: of these names among others; of these theorems' proofs alone; or of something that isn't told by a name, in this table.
 enum Says {
-    Adds(&'static [&'static str], bool),
+    Of(&'static [&'static str]),
+    Proofs(&'static [&'static str]),
     Otherwise(&'static str),
 }
-use Says::{Adds, Otherwise};
+use Says::{Of, Otherwise, Proofs};
 
 /// Edits of [`MODULE`]: the text replaced (at the end for none), and by what.
 const EDITS: &[(&str, &str, Says)] = &[
-    ("", "-- a comment\n", Adds(&[], false)),
-    ("def sum", "-- a comment\ndef sum", Adds(&[], true)),
-    ("", "/-! The end. -/\n", Adds(&[], false)),
+    ("", "-- a comment\n", Of(&[])),
+    ("def sum", "-- a comment\ndef sum", Of(&[])),
+    ("", "/-! The end. -/\n", Of(&[])),
     (
         "",
         "theorem more : shown + 2 = 8 := by simp\n",
-        Adds(&["Foo.more"], false),
+        Of(&["Foo.more"]),
     ),
     (
         "def sum",
         "theorem more : 1 + 1 = 2 := rfl\ndef sum",
-        Adds(&["Foo.more"], true),
+        Of(&["Foo.more"]),
     ),
     (
         "def sum : ",
         "/-- Doc. -/ def sum' (n : Nat) : Nat := match n with | 0 => 1 | k + 1 => k\ndef sum : ",
-        Adds(&["Foo.sum'", "Foo.sum'.match_1", "Foo.sum'._boxed"], true),
+        Of(&["Foo.sum'", "Foo.sum'.match_1", "Foo.sum'._boxed"]),
     ),
     (
         "",
         "@[inline] protected def Point.two : Point := ⟨2, 2⟩\n",
-        Adds(&["Foo.Point.two"], false),
+        Of(&["Foo.Point.two"]),
     ),
     (
         "",
         "namespace Bar\ntheorem t : True := trivial\nend Bar\n",
-        Adds(&["Foo.Bar", "Foo.Bar.t"], false),
+        Of(&["Foo.Bar", "Foo.Bar.t"]),
     ),
     (
         "",
         "namespace Foo.Point\nend Foo.Point\n",
-        Adds(&["Foo.Foo.Point"], false),
+        Of(&["Foo.Foo.Point"]),
     ),
     (
         "",
@@ -106,53 +106,62 @@ const EDITS: &[(&str, &str, Says)] = &[
     (
         "theorem last : shown + 1 = 7 := by simp [shown, hidden]\ndef small : Nat := 1\n",
         "def small : Nat := 1\ntheorem more : 1 = 1 := rfl\ntheorem last : shown + 1 = 7 := by simp [shown, hidden]\n",
-        Adds(&["Foo.more"], true),
+        Of(&["Foo.more"]),
     ),
     (
         "theorem last : shown + 1 = 7",
         "theorem last : 7 = shown + 1",
-        Otherwise("Foo.last"),
+        Of(&["Foo.last"]),
     ),
     (
         "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
         "",
-        Otherwise("Foo.last"),
+        Of(&["Foo.last"]),
     ),
     (
         "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
         "theorem more : shown + 1 = 7 := by simp [shown, hidden]",
-        Otherwise("Foo.last"),
+        Of(&["Foo.last"]),
     ),
-    ("a.x + b.x, a.y", "b.x + a.x, a.y", Otherwise("")),
+    // another proof: by the same axioms, one that isn't `rfl` any more, by which the theorem is another one for `simp`, and by other axioms; and another statement
+    (
+        "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
+        "theorem last : shown + 1 = 7 := id (by simp [shown, hidden])",
+        Proofs(&["Foo.last"]),
+    ),
+    (
+        "protected theorem Point.zero : (⟨0, 0⟩ : Point).x = 0 := rfl",
+        "protected theorem Point.zero : (⟨0, 0⟩ : Point).x = 0 := by simp",
+        Of(&["Foo.Point.zero"]),
+    ),
+    (
+        "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
+        "theorem last : shown + 1 = 7 := by have := Classical.em True; simp [shown, hidden]",
+        Of(&["Foo.last"]),
+    ),
+    (
+        "theorem last : shown + 1 = 7 := by simp [shown, hidden]",
+        "theorem last : 7 = 7 := rfl",
+        Of(&["Foo.last"]),
+    ),
+    ("a.x + b.x, a.y", "b.x + a.x, a.y", Of(&["Foo.add"])),
     (
         "hidden : Nat := 5",
         "hidden : Nat := 2 + 3",
-        Otherwise("_private.M.0.Foo.hidden.eq_1"),
+        Of(&["_private.M.0.Foo.hidden.eq_1"]),
     ),
     (
         "def small : Nat := 1",
         "def small : Nat := 2",
-        Otherwise("Foo.small"),
+        Of(&["Foo.small"]),
     ),
-    ("/-- Add. -/", "/-- Sum. -/", Otherwise("Lean.docStringExt")),
-    ("/-- Add. -/\n", "", Otherwise("Lean.docStringExt")),
+    ("/-- Add. -/", "/-- Sum. -/", Of(&["Foo.add"])),
+    ("/-- Add. -/\n", "", Of(&["Foo.add"])),
     // (each part of the module is elsewhere in memory)
-    ("/-- Add. -/", "/-- LONG -/", Otherwise("Lean.docStringExt")),
-    (
-        "protected theorem",
-        "theorem",
-        Otherwise("Lean.protectedExt"),
-    ),
-    (
-        "def small",
-        "@[reducible] def small",
-        Otherwise("reducibilityCore"),
-    ),
-    (
-        "def add (",
-        "@[inline] def add (",
-        Otherwise("Lean.Compiler.inlineAttrs"),
-    ),
+    ("/-- Add. -/", "/-- LONG -/", Of(&["Foo.add"])),
+    ("protected theorem", "theorem", Of(&["Foo.Point.zero"])),
+    ("def small", "@[reducible] def small", Of(&["Foo.small"])),
+    ("def add (", "@[inline] def add (", Of(&["Foo.add"])),
     (
         "theorem last",
         "@[simp] theorem last",
@@ -287,13 +296,18 @@ fn first_name(img: &Image, p: Ptr) -> Option<String> {
 
 /// What a module's files say: for each part, of each name in each of its tables (its constants and its names
 /// without one among them), and of what has no name, the hash of all that is there.
-fn said(files: &Files) -> BTreeMap<(String, String), Vec<u64>> {
+fn said(files: &Files, view: View) -> BTreeMap<(String, String), Vec<u64>> {
     let mut all: BTreeMap<(String, String), Vec<u64>> = BTreeMap::new();
     let mut part = 0;
     for img in files.images() {
         let mut seen = HashMap::new();
         for p in img.parts() {
             part += 1;
+            // (what an `import` in the module system gets is neither the server's part nor the private one)
+            let end = p.path().to_string_lossy();
+            if view == View::Plain && [".server", ".private"].iter().any(|e| end.ends_with(e)) {
+                continue;
+            }
             let mut say = |table: &str, name: String, h: u64| {
                 let said = all.entry((format!("{table} {part}"), name)).or_default();
                 said.push(h);
@@ -307,11 +321,20 @@ fn said(files: &Files) -> BTreeMap<(String, String), Vec<u64>> {
                 content(img, o.field(0).unwrap(), &mut seen),
             );
             for (n, c) in m.const_names.iter().zip(&m.constants) {
-                say(
-                    "constants",
-                    img.name_string(*n).unwrap(),
-                    content(img, *c, &mut seen),
-                );
+                let name = || img.name_string(*n).unwrap();
+                // (a theorem's data has what it states, the proof, and the names of its block)
+                let c = img.obj(*c).unwrap();
+                let data = img.obj(c.field(0).unwrap()).unwrap();
+                let is_theorem = c.tag() == 2;
+                let parts = (0..data.num_objs()).filter(|i| !(is_theorem && *i == 1));
+                let parts = parts.map(|i| content(img, data.field(i).unwrap(), &mut seen));
+                let mut h = DefaultHasher::new();
+                (c.tag(), data.scalars(), parts.collect::<Vec<_>>()).hash(&mut h);
+                say("constants", name(), h.finish());
+                if is_theorem {
+                    let proof = content(img, data.field(1).unwrap(), &mut seen);
+                    say("proofs", name(), proof);
+                }
             }
             for n in &m.extra_const_names {
                 say("extra", img.name_string(*n).unwrap(), 0);
@@ -332,68 +355,92 @@ fn said(files: &Files) -> BTreeMap<(String, String), Vec<u64>> {
 fn is_known(table: &str) -> bool {
     let by_name = changes::BY_NAME.iter().map(|t| t.0);
     let mut all = by_name.chain(changes::ITS_OWN.iter().copied());
-    ["constants", "extra"].contains(&table) || all.any(|t| t.text() == table)
+    ["constants", "proofs", "extra"].contains(&table) || all.any(|t| t.text() == table)
 }
 
-/// Asserts that `changed` is what differs between `old` and `new`: nothing but what's said, where it says that they
-/// add; else something that is no addition.
-fn assert_is_what_differs(old: &Files, new: &Files, changed: &Changed, what: &str) {
-    let (was, is) = (said(old), said(new));
+/// Asserts that `changed` is what differs between `old` and `new` for who has that much of them, each by its name. An error stands for something
+/// that isn't told by a name; or for a name that isn't one any more, as its hash is another's.
+fn assert_is_what_differs(
+    [old, new]: [&Files; 2],
+    view: View,
+    changed: &Result<Changed, String>,
+    what: &str,
+) {
+    let (was, is) = (said(old, view), said(new, view));
     let keys: BTreeSet<_> = was.keys().chain(is.keys()).collect();
     let own: Vec<_> = changes::ITS_OWN.iter().map(|t| t.text()).collect();
-    let is_a_name = |t: &str| ["constants", "extra", "Lean.IR.declMapExt"].contains(&t);
-    let table = |k: &(String, String)| k.0.split(' ').next().unwrap().to_string();
-    let had: BTreeSet<&String> = (was.keys().filter(|k| is_a_name(&table(k))))
-        .map(|k| &k.1)
-        .collect();
-    // each table, and each name in one, that has something else than before: the name, and whether it was there
-    let mut names: BTreeSet<&str> = BTreeSet::new();
-    let mut tables: BTreeSet<&str> = BTreeSet::new();
+    let (mut names, mut tables): (BTreeSet<&str>, BTreeSet<&str>) = Default::default();
     let (mut spaces, mut moved, mut others) = (BTreeSet::new(), BTreeSet::new(), Vec::new());
+    // (by which code that names it runs otherwise: a constant that's there or gone, a function's name, its code)
+    let mut codes = BTreeSet::new();
+    let mut proofs = BTreeSet::new();
     for k in keys.into_iter().filter(|k| was.get(*k) != is.get(*k)) {
         let table = k.0.split(' ').next().unwrap();
-        let (before, after) = (
-            was.get(k).map_or(0, Vec::len),
-            is.get(k).map_or(0, Vec::len),
-        );
-        if !["constants", "extra", ""].contains(&table) {
+        if !["constants", "proofs", "extra", ""].contains(&table) {
             tables.insert(table);
         }
         match table {
             _ if own.contains(&table) => {}
-            _ if !is_known(table) => others.push(k),
-            "Lean.declRangeExt" if (before, after) == (1, 1) => _ = moved.insert(k.1.as_str()),
-            _ if before > 0 => others.push(k),
+            _ if !is_known(table) || k.1.is_empty() => others.push(k),
             _ if table.ends_with("namespacesExt") => _ = spaces.insert(k.1.as_str()),
-            // (one more that says something of a name that was there)
-            _ if had.contains(&k.1) && !is_a_name(table) => others.push(k),
-            _ => _ = names.insert(k.1.as_str()),
+            "Lean.declRangeExt" => _ = moved.insert(k.1.as_str()),
+            // (where its constant says something else, too, that's told)
+            "proofs" => {
+                let of = (k.0.replace("proofs", "constants"), k.1.clone());
+                if was.get(&of) == is.get(&of) {
+                    proofs.insert(k.1.as_str());
+                }
+            }
+            _ => {
+                let is_there = |all: &BTreeMap<_, _>| all.contains_key(k);
+                let is_run = match table {
+                    "constants" => is_there(&was) != is_there(&is),
+                    table => ["extra", "Lean.IR.declMapExt"].contains(&table),
+                };
+                names.insert(k.1.as_str());
+                if is_run {
+                    codes.insert(k.1.as_str());
+                }
+            }
         }
     }
-    match changed {
-        Changed::Otherwise(why) => assert!(
-            !others.is_empty(),
-            "{what}: {why}, and nothing is otherwise"
-        ),
-        Changed::Adds(a) => {
-            assert!(others.is_empty(), "{what}: {others:?}");
-            let set =
-                |names: &changes::Names| -> BTreeSet<String> { names.values().cloned().collect() };
-            let own = |names: &BTreeSet<&str>| -> BTreeSet<String> {
-                names.iter().map(|n| n.to_string()).collect()
-            };
-            let ends = a.names.values().filter_map(|n| {
-                let end = n.rsplit('.').next().unwrap();
-                let word = !end.bytes().all(|b| b.is_ascii_digit());
-                word.then(|| slean_base::hash::string_hash(end.as_bytes()))
-            });
-            assert_eq!(set(&a.names), own(&names), "{what}");
-            assert_eq!(set(&a.spaces), own(&spaces), "{what}");
-            assert_eq!(set(&a.moved), own(&moved), "{what}");
-            assert_eq!(set(&a.tables), own(&tables), "{what}");
-            assert_eq!(a.ends, ends.collect(), "{what}");
-        }
-    }
+    let changed = match changed {
+        Err(why) => return assert!(!(others.is_empty() && tables.is_empty()), "{what}: {why}"),
+        Ok(changed) => changed,
+    };
+    assert!(others.is_empty(), "{what}: {others:?}");
+    let set = |names: &changes::Names| -> BTreeSet<String> { names.values().cloned().collect() };
+    let own = |names: &BTreeSet<&str>| -> BTreeSet<String> {
+        names.iter().map(|n| n.to_string()).collect()
+    };
+    let ends = changed.names.values().filter_map(|n| {
+        let end = n.rsplit('.').next().unwrap();
+        let word = !end.bytes().all(|b| b.is_ascii_digit());
+        word.then(|| slean_base::hash::string_hash(end.as_bytes()))
+    });
+    assert_eq!(set(&changed.names), own(&names), "{what}");
+    let its = |(hash, name): (&u64, &String)| changed.codes.contains(hash).then(|| name.clone());
+    assert_eq!(
+        changed
+            .names
+            .iter()
+            .filter_map(its)
+            .collect::<BTreeSet<_>>(),
+        own(&codes),
+        "{what}"
+    );
+    assert!(
+        changed
+            .codes
+            .iter()
+            .all(|hash| changed.names.contains_key(hash)),
+        "{what}"
+    );
+    assert_eq!(set(&changed.proofs), own(&proofs), "{what}");
+    assert_eq!(set(&changed.spaces), own(&spaces), "{what}");
+    assert_eq!(set(&changed.moved), own(&moved), "{what}");
+    assert_eq!(set(&changed.tables), own(&tables), "{what}");
+    assert_eq!(changed.ends, ends.collect(), "{what}");
 }
 
 /// [`MODULE`] in the namespace `Foo`, as a file of the module system or not.
@@ -422,16 +469,20 @@ fn each<T: Sync>(cases: &[T], f: impl Fn(usize, &T) + Sync) {
     });
 }
 
-/// spec 043 FR34: an edit that only adds is told by what's new, and any other one isn't taken for such a one, in files
-/// of the module system and without.
+/// spec 043 FR34: an edit is told by the names of which the module says something else then, and one that changes more than that is no such one, in
+/// files of the module system and without.
 #[test]
-fn an_edit_that_adds_is_told_from_any_other() {
+fn an_edit_is_told_by_the_names_that_it_changes() {
     let dir = std::env::temp_dir().join(format!("slean-changes-{}", std::process::id()));
     let compare = |old: &Files, new: &Files, what: &str| {
-        let changed = changes::compare(&old.pack(&dir).unwrap(), &new.pack(&dir).unwrap());
-        let changed = changed.unwrap();
-        assert_is_what_differs(old, new, &changed, what);
-        changed
+        let packs = [old, new].map(|files| files.pack(&dir).unwrap());
+        let steps = changes::steps(&packs[0], &packs[1]).unwrap();
+        for (view, step) in View::EACH.into_iter().zip(&steps) {
+            assert_is_what_differs([old, new], view, step, &format!("{view:?}, {what}"));
+        }
+        let [_, all] = steps;
+        assert_eq!(changes::compare(&packs[0], &packs[1]).unwrap(), all);
+        all
     };
     for module in [false, true] {
         let old = build(&dir.join("old"), &text(module, MODULE));
@@ -444,56 +495,104 @@ fn an_edit_that_adds_is_told_from_any_other() {
             let new = build(&dir.join(i.to_string()), &text(module, &body));
             let what = format!("module {module}: {from:?} -> {to:?}");
             match (says, compare(&old, &new, &what)) {
-                (Otherwise(why), Changed::Otherwise(is)) => {
-                    // (of an edit that several names tell, the first differs in the module system)
-                    let is = is.split(':').next().unwrap();
-                    assert!(is.ends_with(why), "{what}: {is}");
+                (Otherwise(is), Err(why)) => {
+                    assert!(
+                        why.split(':').next().unwrap().ends_with(is),
+                        "{what}: {why}"
+                    );
                 }
-                (Adds(names, moves), Changed::Adds(a)) => {
-                    let new = a.names.values().chain(a.spaces.values());
-                    let new: BTreeSet<&str> = new.map(String::as_str).collect();
-                    let has = |n: &&str| new.iter().any(|is| is.ends_with(*n));
-                    assert!(names.iter().all(has), "{what}: {new:?}");
-                    assert_eq!(!a.moved.is_empty(), *moves, "{what}: {:?}", a.moved);
+                (Proofs(names), Ok(changed)) => {
+                    let its: Vec<&str> = changed.proofs.values().map(String::as_str).collect();
+                    assert_eq!((its, changed.names.len()), (names.to_vec(), 0), "{what}");
                 }
-                (_, changed) => panic!("{what}: {changed:?}"),
+                (Of(names), Ok(changed)) => {
+                    let its = changed.names.values().chain(changed.spaces.values());
+                    let its: BTreeSet<&str> = its.map(String::as_str).collect();
+                    let has = |n: &&str| its.iter().any(|is| is.ends_with(*n));
+                    assert!(names.iter().all(has), "{what}: {its:?}");
+                }
+                (_, step) => panic!("{what}: {step:?}"),
             }
         });
         // what's below another declaration, or above it
         let more = "theorem more : 1 + 1 = 2 := rfl\n";
-        each(MOVED, |i, (its, table)| {
+        each(MOVED, |i, (its, name)| {
             let build =
                 |k: &str, body: &str| build(&dir.join(format!("{k}{i}")), &text(module, body));
             let old = build("old", its);
             let what = format!("module {module}: {its}");
-            match compare(&old, &build("below", &format!("{more}{its}")), &what) {
-                Changed::Otherwise(is) => {
-                    assert!(
-                        is.split(':').next().unwrap().ends_with(table),
-                        "{what}: {is}"
-                    );
-                }
-                changed => panic!("{what}: {changed:?}"),
-            }
-            // (Up to Lean 4.35 the proof of such a lemma has the syntax of the recursive calls in it, and with that the file's whole text. So it's another
-            // one after any edit of the file.)
-            let has_the_text = *table == "Foo.ack._unary.eq_def";
-            match compare(&old, &build("above", &format!("{its}{more}")), &what) {
-                Changed::Otherwise(is) if has_the_text => {
-                    assert!(
-                        is.split(':').next().unwrap().ends_with(table),
-                        "{what}: {is}"
-                    );
-                }
-                Changed::Adds(a) if !has_the_text => {
-                    assert!(
-                        a.moved.is_empty() && a.names.values().eq(["Foo.more"]),
-                        "{a:?}"
-                    );
-                }
-                changed => panic!("{what}: {changed:?}"),
+            let below = compare(&old, &build("below", &format!("{more}{its}")), &what).unwrap();
+            let mut told = below.names.values().chain(below.proofs.values());
+            let has = told.any(|n| n.ends_with(name));
+            assert!(has, "{what}, {name}: {below:?}");
+            let above = compare(&old, &build("above", &format!("{its}{more}")), &what).unwrap();
+            for names in [&above.names, &above.moved] {
+                assert!(names.values().eq(["Foo.more"]), "{above:?}");
             }
         });
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 043 FR34 (proofs/ChangedNames.lean: `Asks.closed`): whoever asks a package's pack is told of each function that a module of it has the code of,
+/// helpers of the compiler's among them, in files of the module system and without.
+#[test]
+fn a_package_s_functions_are_known_as_its_own() {
+    use slean_pack::index::{Index, IrIndex};
+    let dir = std::env::temp_dir().join(format!("slean-theirs-{}", std::process::id()));
+    for module in [false, true] {
+        let its = build(&dir, &text(module, MODULE)).pack(&dir).unwrap();
+        let package = Pack::of_bytes(slean_pack::merge::package(&[&its]).unwrap()).unwrap();
+        let constants = Index::of(&package).unwrap();
+        let functions = IrIndex::of(&package).unwrap();
+        let beside = changes::functions_beside(&package).unwrap();
+        let calls = slean_pack::calls::calls_in(&its).unwrap();
+        let with_code: BTreeSet<u64> = calls.into_iter().map(|(_, by)| by).collect();
+        let is_constant = |f: &u64| constants.consts(*f).next().is_some();
+        let is_its =
+            |f: &u64| is_constant(f) || functions.decls(*f).next().is_some() || beside.contains(f);
+        assert!(with_code.iter().all(is_its), "module {module}");
+        assert!(with_code.iter().any(is_constant) && !with_code.iter().all(is_constant));
+        assert_eq!(beside.is_empty(), module);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 043 FR34 (proofs/ChangedNames.lean: `Asks.names_all`): which functions a package's code names, asked of them alone, is what the calls of all its
+/// functions say.
+#[test]
+fn what_a_package_s_code_names_is_known_of_any_function() {
+    use slean_pack::calls::{calls_in, named_in};
+    let dir = std::env::temp_dir().join(format!("slean-named-{}", std::process::id()));
+    let mut random = Random::new(5);
+    for module in [false, true] {
+        let its = build(&dir, &text(module, MODULE)).pack(&dir).unwrap();
+        let package = Pack::of_bytes(slean_pack::merge::package(&[&its]).unwrap()).unwrap();
+        let calls = calls_in(&its).unwrap();
+        let named: BTreeSet<u64> = calls.iter().map(|(named, _)| *named).collect();
+        let by: BTreeSet<u64> = calls.iter().map(|(_, by)| *by).collect();
+        // (what stands beside a function is no name of its code's, and a function's own name is one)
+        let in_code = named_in(&package, &named).unwrap();
+        assert!(in_code.is_subset(&named) && in_code.len() > 20, "{module}");
+        let beside = |f: &u64| {
+            let mut its = calls.iter().filter(|(named, _)| named == f);
+            its.all(|(f, by)| {
+                slean_base::names::hash(*by, slean_base::names::Part::Str("_boxed")) == *f
+            })
+        };
+        assert!(named.difference(&in_code).all(beside), "{module}");
+        assert!(
+            named_in(&package, &by).unwrap().is_superset(&by),
+            "{module}"
+        );
+        for _ in 0..20 {
+            let some: BTreeSet<u64> = (named.iter().copied())
+                .chain([random.bits()])
+                .filter(|_| random.chance(1, 5))
+                .collect();
+            let expected: BTreeSet<u64> = some.intersection(&in_code).copied().collect();
+            assert_eq!(named_in(&package, &some).unwrap(), expected, "{module}");
+        }
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -541,8 +640,7 @@ fn values(img: &Image) -> Vec<(usize, usize, u8)> {
     all
 }
 
-/// spec 043 FR34: a value changed anywhere in a module's files is no addition, but for a place in the source, and what
-/// only the module itself is asked for.
+/// spec 043 FR34: a value changed anywhere in a module's files is told of, by the name whose it is or as one that no name tells.
 #[test]
 fn a_changed_value_is_seen_wherever_it_is() {
     let dir = std::env::temp_dir().join(format!("slean-changes-value-{}", std::process::id()));
@@ -577,14 +675,16 @@ fn a_changed_value_is_seen_wherever_it_is() {
                 // (left out: a value that its place cannot have, and one that a pack does not hold but makes, as
                 // an expression's hash)
                 let Ok(is) = new.pack(&dir) else { continue };
-                let Ok(changed) = changes::compare(&was, &is) else {
+                let Ok(steps) = changes::steps(&was, &is) else {
                     continue;
                 };
                 if is.content_id == was.content_id {
                     continue;
                 }
                 let what = format!("module {module}, IR {ir}, part {part}, {place}");
-                assert_is_what_differs(&old, &new, &changed, &what);
+                for (view, step) in View::EACH.into_iter().zip(&steps) {
+                    assert_is_what_differs([&old, &new], view, step, &format!("{view:?}, {what}"));
+                }
                 told.fetch_add(1, Ordering::Relaxed);
             }
         });

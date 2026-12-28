@@ -108,7 +108,7 @@ fn has_a_proof(env: &LeanEnvironment, f: &Name) -> bool {
     let of_f = |part: &str| {
         let part = Name::str(Name::anonymous(), LString::new(part));
         let of = slean_init::core_data::init::prelude::name_append(f.clone(), part);
-        slean_rt::containers::asked::nobody_has(&of);
+        slean_rt::containers::asked::name(&of);
         of
     };
     let calls_itself = |g: &Name| match &module {
@@ -129,7 +129,7 @@ fn has_a_proof(env: &LeanEnvironment, f: &Name) -> bool {
     let part = Name::str(Name::anonymous(), LString::new("_mutual"));
     let is_first = |g: &Name| {
         let of = slean_init::core_data::init::prelude::name_append(g.clone(), part.clone());
-        slean_rt::containers::asked::nobody_has(&of);
+        slean_rt::containers::asked::name(&of);
         calls_itself(&of)
     };
     let comes_to = |from: &Name| {

@@ -60,6 +60,7 @@ slean-base	panic	CATCHING	thread-local	noted	put back
 slean-base	panic	SHELL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	panic	SINK	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-base	printed	NOTED	thread-local	noted	put back
+slean-base	env	TOLD	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-base	scoped	IF_LEFT	thread-local	undone	the list of what is to be done itself
 slean-base	stack	CUT	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
 slean-base	stack	END	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`
@@ -78,9 +79,9 @@ slean-ir	abi::without_heartbeats	Restore	drop	apart	around slean's own work: mak
 slean-ir	code	ByAddr	drop	memory	a cache, or what one keeps
 slean-ir	exe_link	Made	drop	apart	around slean's own work with files
 slean-ir	fileenv::linked	Linked	drop	memory	a loaded library's environment and the references it keeps
+slean-ir	interp	AsBefore	drop	noted	what it changes of an interpreter is, by the interpreter's note
 slean-ir	interp	Interp	drop	memory	an interpreter's stack and the objects it keeps
 slean-ir	interp	Restore	drop	noted	the thread-local it puts back is
-slean-ir	interp	Waits	drop	noted	what it changes of an interpreter is, by the interpreter's note
 slean-ir	interp::catch	Leave	drop	noted	the thread-local it puts back is
 slean-ir	interp::run_closure	Release	drop	memory	a reference of an object, or an object's memory
 slean-ir	interp::with_library	Unwind	drop	noted	the library interpreter's stacks are, by the interpreter's note
@@ -158,7 +159,7 @@ slean-lean	elab::proof_cache::without_hits	Restore	drop	noted	the thread-local i
 slean-lean	elab::scoped	ScopeGuard	drop	noted	the thread-local it puts back is
 slean-lean	env::claims	Recording	drop	undone	it says itself what is to be done (`if_left`)
 slean-lean	env::fs_view::now	Restore	drop	noted	the thread-local it puts back is
-slean-lean	env::import_walk::Walk::of	Ahead	drop	apart	around slean's own work with files
+slean-lean	env::import_walk::Walk::of	Ends	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	Reading	drop	apart	around slean's own work with files
 slean-lean	env::pack_read	SnapshotPacks	drop	apart	around slean's own work with files
 slean-lean	env::parallel_import	Prefetch	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
@@ -248,7 +249,7 @@ slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what h
 slean-meta-arena	omega::problem	Justification	drop	memory	a tree of steps, freed one after the other
 slean-olean	archive	Bytes	drop	memory	a mapping of a file goes, and the count of them is one less
 slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
-slean-olean	prevalidate::work	Done	drop	apart	around slean's own work with files
+slean-olean	prevalidate	Ahead	drop	apart	around slean's own work with files
 slean-olean	valid_cache	Walk	drop	apart	around slean's own work with files
 slean-olean-abi	reader	ReadsFor	drop	noted	the thread-local it puts back is
 slean-olean-abi	reader	IMPORT	thread-local	noted	put back
@@ -273,7 +274,7 @@ slean-rt-core	alloc::objects_from	Back	drop	apart	around slean's own work: makin
 slean-rt-core	ended	Share	drop	memory	what a run left, which is handed to the thread that frees it; one that a left frame holds stays until the process ends
 slean-rt-core	frame	Owned	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	io::windows_zones	Calendar	drop	apart	around questions to the ICU that Windows brings, which runs nothing of a user's
-slean-rt-core	init_watch::watching_writes	Restore	drop	undone	it says itself what is to be done (`if_left`)
+slean-rt-core	init_watch::watching	Restore	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt-core	nat	Room	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	object::force_thunk	PutBack	drop	as-stock	a thunk whose function ended with an error has neither value nor function, in stock Lean too; the constants that hold one are computed again (`forget_session_consts`)
 slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says it saw, before it returns
@@ -315,6 +316,7 @@ slean-rt-core	io	ON_DISK	thread-local	noted	put back
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	object	TAKEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	observe	OWN	thread-local	noted	put back
+slean-rt-core	panics	SAID	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	runs::imp	DOES	thread-local	noted	put back
 slean-rt-core	runs::imp	ENDER	thread-local	thread	a count, a statistic, or what holds for the whole thread
@@ -344,3 +346,5 @@ slean-term	store	Data	drop	memory	a store of terms, or a part of one
 slean-pages	memory	Room	drop	apart	around slean's own work: making the objects of a page, which runs nothing of a user's
 slean-pages	memory	Zeros	drop	memory	plain memory, given back
 slean-tables	crate	Table	drop	memory	a cache, or what one keeps
+slean-rt	containers::asked::by_code	Back	drop	noted	the thread-local it puts back is
+slean-rt	containers::asked	BY_CODE	thread-local	noted	put back

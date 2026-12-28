@@ -88,11 +88,6 @@ pub fn infer_const_type(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaRe
     }
 }
 
-/// `throwTypeExpected type`.
-pub fn throw_type_expected<T>(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<T> {
-    throw(m, m!("type expected", indent_expr(ty)))
-}
-
 /// `getLevel type`: `u` when `type : Sort u`; an assignable metavariable type becomes `Sort ?u`.
 #[lean_obj::lean_export("Lean.Meta.getLevel", lends = [0], boxed)]
 pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
@@ -300,7 +295,6 @@ pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<bool> {
 }
 
 /// `isTypeFormer e`: two questions, as Lean asks them.
-#[lean_obj::lean_export("Lean.Meta.isTypeFormer", lends = [0], boxed)]
 pub fn is_type_former(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
     let ty = infer_type_imp(m, e.clone())?;
     is_type_former_type(m, &ty)
@@ -389,14 +383,6 @@ pub mod exports {
 
     pub fn throw_function_expected_obj(m: &mut MetaM<'_>, f: Expr) -> MetaResult<lean_obj::Obj> {
         super::throw_function_expected(m, &f)
-    }
-    #[lean_obj::lean_export("Lean.Meta.isProofQuick", boxed, ret_repr = u8)]
-    pub fn is_proof_quick_l(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LBool> {
-        Ok(match super::is_proof_quick(m, &e)? {
-            LB::True => LBool::True,
-            LB::False => LBool::False,
-            LB::Undef => LBool::Undef,
-        })
     }
     use super::*;
 

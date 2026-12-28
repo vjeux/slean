@@ -39,16 +39,6 @@ const ALLOWED_STD_LOCKS: &[&str] = &[
 /// says whose turn it is, or that it stays.
 const THREADS: &[(&str, usize, &str)] = &[
     (
-        "engines/slean-cadical/src/app.rs",
-        1,
-        "TACTICS: the solver's own program",
-    ),
-    (
-        "engines/slean-driver/src/cadical_search.rs",
-        3,
-        "TACTICS: the search and its watcher",
-    ),
-    (
         "engines/slean-ir/src/jit/aot.rs",
         1,
         "PERF-JIT: a module's functions",
@@ -62,11 +52,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "engines/slean-olean/src/ndjson/read.rs",
         1,
         "PERF-KERNEL: an export's blocks",
-    ),
-    (
-        "engines/slean-olean/src/prevalidate.rs",
-        1,
-        "OLEAN/DB: files that an import will read",
     ),
     (
         "engines/slean-rt-core/src/ended.rs",
@@ -122,11 +107,6 @@ const THREADS: &[(&str, usize, &str)] = &[
         "ports/slean-lake/src/build/signals.rs",
         1,
         "STAYS: waits for Ctrl-C",
-    ),
-    (
-        "ports/slean-lean/src/env/parallel_import.rs",
-        1,
-        "OLEAN/DB: an import's extensions",
     ),
     (
         "ports/slean-lean/src/grind/egraph_store.rs",

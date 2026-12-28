@@ -91,8 +91,7 @@ pub fn lend<A: ?Sized + 'static, R>(
         owner: std::thread::current(),
     });
     // (dropped last: it's lent for as long as `_back` waits)
-    let here = 0u8;
-    let _lends = Lends::above((&raw const here).addr());
+    let _lends = Lends::above(crate::stack_pointer());
     let _back = Back(&loan);
     with(&loan)
 }

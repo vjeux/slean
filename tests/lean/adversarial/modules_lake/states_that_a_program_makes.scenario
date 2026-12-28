@@ -1,0 +1,56 @@
+The functions of a program's extensions run on the thread that imports, one after the other in the order of the extensions, whatever their types promise: what one of
+them writes the next one reads (`implemented_by`, `unsafeBaseIO`), and an error of the interpreter's in one is the import's, which ends `lean --run` with exit code 1.
+slean had other threads make such states, as it does with those of Lean's own extensions: then the order was another one each time, and the error ended the process by a signal.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Ext.lean
+import Lean.EnvExtension
+open Lean
+/-- Whose functions ran, in this order. -/
+initialize ran : IO.Ref (List String) ← IO.mkRef []
+/-- Whether the second one calls what nobody has. -/
+initialize breaks : IO.Ref Bool ← IO.mkRef false
+@[extern "no_such_function_anywhere"] opaque missing (n : Nat) : Nat
+unsafe def stateImpl (who : String) (es : Array (Array Nat)) : Nat := unsafeBaseIO do
+  if es.all (·.isEmpty) then return 0
+  -- (so that others would be through first)
+  if who == "one" then IO.sleep 20
+  ran.modify (· ++ [who])
+  if who == "two" && (← breaks.get) then return missing 1
+  return (← ran.get).length
+@[implemented_by stateImpl] opaque state (who : String) (es : Array (Array Nat)) : Nat
+def ext (name : Name) : IO (SimplePersistentEnvExtension Nat Nat) :=
+  registerSimplePersistentEnvExtension {
+    name, addEntryFn := (· + ·), addImportedFn := state name.toString, toArrayFn := fun _ => Array.range 2000 }
+initialize one : SimplePersistentEnvExtension Nat Nat ← ext `one
+initialize two : SimplePersistentEnvExtension Nat Nat ← ext `two
+initialize three : SimplePersistentEnvExtension Nat Nat ← ext `three
+--! file Adv/Many.lean
+import Adv.Ext
+def many := 1
+--! file again.txt
+import Adv.Ext
+open Lean
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (← findSysroot)
+  breaks.set (args == ["breaks"])
+  for leakEnv in [true, false] do
+    ran.set []
+    enableInitializersExecution
+    let env ← importModules #[{ module := `Adv.Many }] {} (leakEnv := leakEnv) (loadExts := true)
+    IO.println s!"{one.getState env} {two.getState env} {three.getState env} {← ran.get}"
+--! alone Adv/Ext.lean
+--! run lake env env LEAN_NUM_THREADS=64 lean --run again.txt
+--! run lake env env LEAN_NUM_THREADS=64 lean --run again.txt breaks
+--! run lake env env LEAN_NUM_THREADS=1 lean --run again.txt breaks
+--! probe
+import Adv.Many
+#eval many
+--! step fewer entries
+--! edit Adv/Ext.lean: 2000 ==> 3

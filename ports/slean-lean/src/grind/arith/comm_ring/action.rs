@@ -18,11 +18,6 @@ lean_obj::import! {
 names! { K_RING = "Lean.Parser.Tactic.Grind.ring"; }
 
 /// `Action.ring._lam_0`: the quotation `(grind| ring)` at the current reference.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Action.ring._lam_0",
-    via = "Lean.Meta.Grind.GrindM",
-    boxed
-)]
 pub fn ring_lam_0(g: &mut GrindM<'_>) -> Res<TSyntax> {
     use lean_types::lean::core_m::ContextApi;
     let r = g.inner().inner().inner().inner().ctx().r#ref().clone();

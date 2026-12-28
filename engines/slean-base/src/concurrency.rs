@@ -1,8 +1,8 @@
 //! spec 010 FR58: how many threads this process has for its work: `-j`, `LEAN_NUM_THREADS`, or the processors. Who gets which work, and who waits
 //! for whom, is [`crate::desks`]'s; no caller asks here for a number of its own.
 //!
-//! What still does, until its owner has moved it over: Lake's modules ([`capacity_sharing`]), an import's prevalidation and its extensions
-//! ([`share`], [`acquire_for_work`], [`acquire_worker`]), and the theorems checked ahead ([`idle`]).
+//! What still does, until its owner has moved it over: Lake's modules ([`capacity_sharing`]), an install's files ([`acquire_for_work`]),
+//! and the theorems checked ahead ([`share`], [`idle`]).
 
 use crate::desks;
 use crate::sync::OnceLock;
@@ -146,12 +146,6 @@ pub fn acquire_for_work(items: usize) -> Permits {
     Permits(desks::lends(most))
 }
 
-/// A place for one thread that outlives what it was started for; `None` when none is free.
-pub fn acquire_worker() -> Option<Permits> {
-    let permits = acquire_for_work(2);
-    (permits.helpers() == 1).then_some(permits)
-}
-
 /// The threads that one of the sessions running beside others may have at once, its own among them: all, divided among those ([`desks::occupies`]), or the run's own
 /// number, if that is less.
 pub fn share() -> usize {
@@ -206,12 +200,10 @@ mod tests {
         run.keep_to(2);
         assert_eq!(threads(), (2, 2, 1));
         assert_eq!(capacity(100, 0), 2);
-        assert!(acquire_worker().is_some());
         let others = crate::thread::spawn(threads).join().unwrap();
         assert_eq!(others, (6, 6, 5));
         run.keep_to(1);
         assert_eq!(threads(), (1, 1, 0));
-        assert!(acquire_worker().is_none());
         run.keep_to(9);
         assert_eq!(threads(), (6, 6, 5));
         desks::in_run(None);

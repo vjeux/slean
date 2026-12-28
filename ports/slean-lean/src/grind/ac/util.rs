@@ -109,7 +109,6 @@ pub fn get_op_id(m: &mut ACM<'_>) -> Res<Nat> {
 }
 
 /// `ACM.getStruct`: the current operator's structure.
-#[lean_obj::lean_export("Lean.Meta.Grind.AC.ACM.getStruct", boxed)]
 pub fn get_struct(m: &mut ACM<'_>) -> Res<Struct> {
     let i = m.ctx().op_id().clone();
     solver_store::struct_at::<Ac>(m.inner_mut(), &i)

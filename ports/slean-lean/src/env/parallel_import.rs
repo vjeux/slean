@@ -1,22 +1,25 @@
-//! Parallel import (`SLEAN_DEBUG=parallel-import-check` also checks it): `finalizePersistentExtensions` computes the imported state of every extension whose
-//! `addImportedFn` is pure by construction on its own worker thread, started before the loop, and
+//! Parallel import (`SLEAN_DEBUG=parallel-import-check` also checks it): `finalizePersistentExtensions` hands in the imported state of every extension
+//! whose `addImportedFn` is slean's own and pure before its loop begins, each a piece of work (spec 010 FR116), and
 //! the loop takes each result at the extension's own index, so the environment is updated in the
-//! same order as without it. Workers run on idle cores only (the cores the kernel counts no
-//! runnable thread for, the largest extensions first), so that a fully busy machine imports
-//! sequentially and pays no CPU for them.
+//! same order as without it. Whoever has nothing to do makes them, those with the most entries first; the loop makes one itself that nobody
+//! has begun by then.
 //!
-//! Pure by construction means made by `registerSimplePersistentEnvExtension` (its
+//! Pure means made by `registerSimplePersistentEnvExtension` (its
 //! `addImportedFn` is `fun as => pure ([], descr.addImportedFn as)` over the descriptor's pure
 //! `Array (Array α) → σ`) or by `registerSimpleScopedEnvExtension` (`mkInitial` returns the
 //! initial state, `ofOLeanEntry` is `fun _ a => return a`, `addEntry` and `finalizeImport` are
-//! pure functions): their registration ports record the extensions they create ([`Step`]), by index, so the
-//! selection is by construction, never by name. Neither reads the `ImportM` context, so a worker
+//! pure functions). slean's own are those that the binary registers as it starts, before any program ran: Lean's, whose functions slean has in Rust; and the tables whose
+//! functions are slean's whoever registers them (a program's simp set). The registration ports record them ([`Step`]), by index, so the
+//! selection is by construction, never by name. Neither reads the `ImportM` context, so another thread
 //! gets none: it reads only its extension's imported entries (shared, `lean_obj::Shared`) and
 //! owns what it builds, which it hands back shared.
 //!
-//! The loop keeps the sequential behaviour: a worker's failure is reported at its extension's
+//! A program's function runs in the loop, on the importing thread and in the order of the extensions, as in stock Lean. Its type says that it's pure, but it can do anything
+//! there (`implemented_by`, `unsafeBaseIO`): write what another one reads, raise an error of the interpreter's, recurse too deep, end the process.
+//!
+//! The loop keeps the sequential behaviour: a failure is reported at its extension's
 //! index (so the first failure in index order wins, and later extensions do not take effect), and
-//! what a worker printed (a panic message) is captured in its own streams (`IO.setStdout` and
+//! what one printed (a panic message) is captured in streams of its own (`IO.setStdout` and
 //! `IO.setStderr` are per thread) and printed at its index. `check` also computes every such state
 //! in the loop, compares the two structurally and keeps the loop's, reporting any difference on
 //! stderr.
@@ -27,8 +30,11 @@ use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Shared, Value};
 use lean_types::externs::init::system::io;
 use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
+use slean_base::desks::{self, Kind, Later};
 use slean_base::sync::{Mutex, OnceLock};
+use std::cell::RefCell;
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
+use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 type Ext = lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>;
@@ -55,7 +61,7 @@ pub fn mode() -> Mode {
 /// What the import step (`addImportedFn`) of an extension is, known by construction: by the function that registered
 /// the extension, and never by its name, which an extension of another import may have (spec 011 FR30).
 pub enum Step {
-    /// A pure function of the entries: a thread of its own may run it.
+    /// A pure function of the entries, and slean's own: another thread may run it.
     Pure,
     /// spec 012 FR5: a pure one that makes a table whose trees are shared.
     Table(&'static slean_tables::Kind),
@@ -78,9 +84,12 @@ fn index_of(ext: &Ext) -> Option<usize> {
     ext.to_env_extension().idx().to_small()
 }
 
-/// Notes what the import step of `ext` is, for the function that registered it.
+/// Notes what the import step of `ext` is, for the function that registered it. (Programs register pure ones by the same functions as Lean: those aren't noted.)
 pub fn note_step(ext: &Ext, step: Step) {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
+    if matches!(step, Step::Pure) && slean_leanobj::port::current_init_module().is_none() {
+        return;
+    }
     if let Some(i) = index_of(ext) {
         let f = Shared::new(ext.add_imported_fn().clone());
         with_steps(i, |s| s.insert(i, (step, f)));
@@ -182,10 +191,7 @@ fn with_steps<R>(idx: usize, f: impl FnOnce(&mut Steps) -> R) -> R {
     }
 }
 
-/// The fewest imported entries for which a worker pays off.
-const MIN_ENTRIES: usize = 1000;
-
-/// What a worker hands back: the `addImportedFn`'s result (its value, or its error), and what it
+/// What one of them gives: the `addImportedFn`'s result (its value, or its error), and what it
 /// printed.
 struct Done {
     result: Result<Shared<Obj>, Shared<Obj>>,
@@ -193,21 +199,34 @@ struct Done {
     cells: Vec<Shared<Obj>>,
     /// Whether it reached outside Lean, or made a task ([`crate::env::session_base::acting`]).
     acted: bool,
+    /// The heartbeats that it took: the import's, whoever made it.
+    heartbeats: u64,
     out: Vec<u8>,
     err: Vec<u8>,
 }
 
-/// The workers of one `finalizePersistentExtensions`, by the extension's object, which is held: its place in
-/// `persistentEnvExtensionsRef` can be another one by the time its state is asked for, where an initializer
-/// writes into that reference.
+/// The states of one `finalizePersistentExtensions` that were handed in.
 pub struct Prefetch {
     /// The cells of the states that were taken: whoever marks the environment in the end marks these, too.
     pub cells: Vec<Shared<Obj>>,
-    jobs: FxHashMap<usize, (Shared<Ext>, slean_base::thread::JoinHandle<Done>)>,
-    /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
-    _permits: slean_base::concurrency::Permits,
-    /// They are joined before the import ends, however it does.
-    _held: slean_base::sync::Holding,
+    its: Rc<HandedIn>,
+    /// (also where an error of a program's function leaves the evaluation in the middle of the import: spec 015 FR90)
+    _if_left: slean_base::scoped::IfLeft,
+}
+
+/// By the extension's object, which is held: its place in
+/// `persistentEnvExtensionsRef` can be another one by the time its state is asked for, where an initializer
+/// writes into that reference.
+struct HandedIn(RefCell<FxHashMap<usize, (Shared<Ext>, Later<Done>)>>);
+
+impl HandedIn {
+    /// What an import that failed has left reads its modules' files, which the program may
+    /// empty once the import returned: nobody begins it any more, and what somebody is at is waited for.
+    fn ends(&self) {
+        for (_, its) in self.0.borrow().values() {
+            its.gives_up();
+        }
+    }
 }
 
 /// An empty `IO.FS.Stream.Buffer` in a fresh `IO.Ref`.
@@ -280,6 +299,7 @@ fn run(ext: &Ext, entries: Obj, for_good: bool) -> Done {
         io::set_stdout(into(&out_ref)),
         io::set_stderr(into(&err_ref)),
     );
+    let before = slean_rt::alloc::get_num_heartbeats();
     let (r, acted) = crate::env::session_base::acting(|| {
         let f = Closure::cast_ref(ext.add_imported_fn());
         match table_of(ext, &entries) {
@@ -287,6 +307,7 @@ fn run(ext: &Ext, entries: Obj, for_good: bool) -> Done {
             None => decode_est_out(f.apply3(entries, dummy_import_ctx(), Obj::boxed(0))),
         }
     });
+    let heartbeats = slean_rt::alloc::get_num_heartbeats().wrapping_sub(before);
     io::set_stdout(old_out);
     io::set_stderr(old_err);
     // (here, where it was made: whoever marks the environment in the end finds that done. But for its cells: a task may wait for what the import does only later)
@@ -299,77 +320,44 @@ fn run(ext: &Ext, entries: Obj, for_good: bool) -> Done {
         // (an error is no Lean exception: the import's `IO` error, handed back)
         result: r.map(Shared::new).map_err(Shared::new),
         acted,
+        heartbeats,
         out: buffer_bytes(&out_ref),
         err: buffer_bytes(&err_ref),
     }
 }
 
-/// Starts a worker for every pure extension with enough imported entries. `entries(i)` is the
+/// Hands in the state of every extension that has imported entries and whose function is slean's own and pure. `entries(i)` is the
 /// `importedEntries` of the `i`-th persistent extension. `for_good`: what the import makes is marked never to be freed once it's done (`leakEnv`).
 pub fn start(
     descrs: &LArray<Ext>,
     for_good: bool,
     entries: impl Fn(usize) -> LArray<LArray<Obj>>,
-) -> Option<Prefetch> {
-    // The workers use idle cores only (`check` runs every one, to compare them all).
-    let cap = match mode() {
-        Mode::Check => usize::MAX,
-        _ => slean_base::concurrency::idle(slean_base::concurrency::budget()).unwrap_or(0),
+) -> Prefetch {
+    let pure = descrs
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| step_of(d, |s| matches!(s, Step::Pure | Step::Table(_))) == Some(true));
+    let its = pure.map(|(i, d)| (d, entries(i)));
+    let its = its.map(|(d, es)| (es.iter().map(|a| a.len()).sum::<usize>(), d, es));
+    let mut all: Vec<_> = its.filter(|(n, ..)| *n > 0).collect();
+    // order: which is begun first, and no more: those with the most entries, which take longest
+    all.sort_by_key(|(n, ..)| std::cmp::Reverse(*n));
+    let hands_in = |(_, d, es): (usize, &Ext, LArray<LArray<Obj>>)| {
+        let (ext, es) = (Shared::new(d.clone()), Shared::new(es.into_obj()));
+        // (in the importing thread's session, as every piece of it, spec 044 FR4: the extensions' functions read its global cells and its `[init]` values)
+        let its = desks::later(Kind::default().ahead(), move || {
+            run(ext.get(), es.into_inner(), for_good)
+        });
+        (d.as_obj().addr(), (Shared::new(d.clone()), its))
     };
-    if cap == 0 {
-        return None;
-    }
-    let mut candidates = vec![];
-    for (i, d) in descrs.iter().enumerate() {
-        if step_of(d, |s| matches!(s, Step::Pure | Step::Table(_))) != Some(true) {
-            continue;
-        }
-        let es = entries(i);
-        let n = es.iter().map(|a| a.len()).sum::<usize>();
-        if n >= MIN_ENTRIES {
-            candidates.push((n, i, es));
-        }
-    }
-    // The largest first, when there are more than idle cores, or than the budget lends (`check`
-    // runs every one).
-    // order: a candidate's index is its own
-    candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
-    candidates.truncate(cap);
-    let permits = slean_base::concurrency::acquire_for_work(candidates.len() + 1);
-    if mode() != Mode::Check {
-        candidates.truncate(permits.helpers());
-    }
-    if candidates.is_empty() {
-        return None;
-    }
-    let mut jobs = FxHashMap::default();
-    for (_, i, es) in candidates {
-        let d = descrs.get(i).expect("an extension");
-        let ext = Shared::new(d.clone());
-        let es = Shared::new(es.into_obj());
-        // spec 044 FR4: in the importing thread's session (the extensions' functions read its global
-        // cells and its `[init]` values)
-        let import = lean_obj::session::carry(move || run(ext.get(), es.into_inner(), for_good));
-        const STACK: usize = 256 << 20;
-        let started = slean_base::thread::Builder::new()
-            .name("slean-import-ext".into())
-            .stack_size(STACK)
-            .spawn(move || {
-                let _signals = slean_base::stack::started_with(STACK);
-                import()
-            });
-        // (with no room for the thread's stack, the importing thread does it, as it does all others)
-        let Ok(h) = started else {
-            break;
-        };
-        jobs.insert(d.as_obj().addr(), (Shared::new(d.clone()), h));
-    }
-    Some(Prefetch {
+    let its: FxHashMap<_, _> = all.into_iter().map(hands_in).collect();
+    let its = Rc::new(HandedIn(RefCell::new(its)));
+    let left = its.clone();
+    Prefetch {
         cells: Vec::new(),
-        jobs,
-        _permits: permits,
-        _held: slean_base::sync::holding(),
-    })
+        its,
+        _if_left: slean_base::scoped::if_left(move || left.ends()),
+    }
 }
 
 /// Writes `bytes` to `stream` (`putStr`).
@@ -459,29 +447,29 @@ pub(crate) fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
 }
 
 impl Drop for Prefetch {
-    /// Ends the workers left, by an import that failed: they read its modules' files, which the program may
-    /// empty once the import returned.
     fn drop(&mut self) {
-        for (_, (_, job)) in self.jobs.drain() {
-            let _ = job.join();
-        }
+        self.its.ends();
     }
 }
 
 impl Prefetch {
-    /// The new state of the extension `ext`: its worker's (joined, with what it printed printed
-    /// now), or `None` when it has none. `sequential` computes it in the loop, for `check`.
+    /// The new state of the extension `ext`, with what it printed printed
+    /// now, or `None` when it wasn't handed in, or nobody has begun it. `sequential` computes it in the loop, for `check`.
     pub fn take(
         &mut self,
         ext: &Ext,
         name: &str,
         sequential: impl FnOnce() -> Result<Obj, Obj>,
     ) -> Option<Result<Obj, Obj>> {
-        let (_held, h) = self.jobs.remove(&ext.as_obj().addr())?;
-        let done = match h.join() {
-            Ok(d) => d,
-            Err(p) => std::panic::resume_unwind(p),
-        };
+        let of = self.its.0.borrow_mut().remove(&ext.as_obj().addr());
+        let (_held, its) = of?;
+        // (Nobody has begun it: the loop makes it as if it hadn't been handed in, and so it's this thread's own. What another one makes is marked as shared, all of it.)
+        if mode() != Mode::Check && its.gives_up() {
+            return None;
+        }
+        let done = its.get();
+        let own = slean_rt::alloc::get_num_heartbeats();
+        slean_rt::alloc::set_heartbeats(own.wrapping_add(done.heartbeats));
         if done.acted {
             crate::env::session_base::note_acted(|| format!("{name}'s addImportedFn"));
         }
@@ -496,7 +484,7 @@ impl Prefetch {
             };
             if let Some(d) = diff {
                 slean_base::eprintln!(
-                    "slean: parallel-import-check: {name}: the worker's state differs ({d})"
+                    "slean: parallel-import-check: {name}: the state made ahead differs ({d})"
                 );
             }
             return Some(s);

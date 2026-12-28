@@ -17,6 +17,7 @@ pub const USAGE: &str =
       e.g. a release archive's) and the CDN on, as a user's first `lake build` does, then builds
       it again and elaborates a file importing Mathlib. It passes when the first build exits 0
       with no failed job, the second exits 0 and builds nothing, and the file prints `true`.
+      Before that it reads what Mathlib's post-update hook does (spec 035 FR53).
       DIR (default target/cdn-consumer) also holds the CDN cache (XDG_CACHE_HOME); WORK (default
       DIR/work-<lean>) is made afresh. --cdn URL fetches the channel from a mirror (SLEAN_CDN's
       value) instead of the official CDN. Network: git and the CDN's downloads only, through
@@ -64,6 +65,9 @@ fn run(
     std::fs::create_dir_all(&packages).map_err(|e| format!("{}: {e}", packages.display()))?;
     let store = cache.join("packages");
     let ml_dir = package_at(&store, &packages, "mathlib", mathlib, &rev)?;
+    let ml_config = std::fs::read_to_string(ml_dir.join("lakefile.lean"))
+        .map_err(|e| format!("Mathlib {tag}'s lakefile.lean: {e}"))?;
+    only_downloads(&ml_config).map_err(|e| format!("Mathlib {tag}'s lakefile.lean: {e}"))?;
     let ml_manifest = std::fs::read_to_string(ml_dir.join("lake-manifest.json"))
         .map_err(|e| format!("Mathlib {tag}'s lake-manifest.json: {e}"))?;
     let manifest = consumer_manifest(&ml_manifest, mathlib, &rev, &tag)?;
@@ -164,6 +168,49 @@ pub fn judge(
         ));
     }
     Ok(())
+}
+
+/// Mathlib's post-update hook in its `lakefile.lean`, which is the same in all versions from 4.33.1 to 4.37.1, without the comments and with one space
+/// for each break.
+const HOOK: &str = "\
+post_update pkg do \
+let rootPkg ← getRootPackage \
+if rootPkg.baseName = pkg.baseName then return \
+if (← IO.getEnv \"MATHLIB_NO_CACHE_ON_UPDATE\") != some \"1\" then \
+let toolchainFile := rootPkg.dir / \"lean-toolchain\" \
+let toolchainContent ← IO.FS.readFile toolchainFile \
+let toolchainVersion := match toolchainContent.trimAscii.copy.splitOn \":\" with \
+| [_, version] => version | _ => toolchainContent.trimAscii.copy \
+let toolchainVersion := (toolchainVersion.dropPrefix \"v\").copy \
+if Lean.versionString ≠ toolchainVersion then \
+IO.println s!\"Not running `lake exe cache get` yet, as \\ \
+the `lake` version ({Lean.versionString}) does not match \\ \
+the toolchain version ({toolchainVersion}) in the project.\\n\\ \
+You should run `lake exe cache get` manually.\" \
+return \
+let exeFile ← runBuild cache.fetch \
+let cwd ← IO.Process.getCurrentDir \
+let exitCode ← try IO.Process.setCurrentDir rootPkg.dir env exeFile.toString #[\"get\"] \
+finally IO.Process.setCurrentDir cwd \
+if exitCode ≠ 0 then error s!\"{pkg.baseName}: failed to fetch cache\"";
+
+/// spec 035 FR53: an error unless what `MATHLIB_NO_CACHE_ON_UPDATE` switches off in `lakefile`, Mathlib's `lakefile.lean`, is what it was when slean
+/// began to set it: the download, and a message about the toolchain. If a later Mathlib has more there, it has to be read before slean goes on with it.
+fn only_downloads(lakefile: &str) -> Result<(), String> {
+    let from = lakefile
+        .find("post_update pkg do")
+        .ok_or("no post-update hook")?;
+    let lines = lakefile[from..].lines().enumerate();
+    let hook = lines.take_while(|(i, l)| *i == 0 || l.is_empty() || l.starts_with(' '));
+    let code = hook.map(|(_, l)| l.split_once("--").map_or(l, |(code, _)| code));
+    let words: Vec<&str> = code.flat_map(str::split_whitespace).collect();
+    let is_known = words.join(" ") == HOOK;
+    let asked = lakefile.matches("MATHLIB_NO_CACHE_ON_UPDATE").count();
+    match (is_known, asked) {
+        (true, 1) => Ok(()),
+        (true, _) => Err("MATHLIB_NO_CACHE_ON_UPDATE is asked elsewhere, too".into()),
+        (false, _) => Err("its post-update hook isn't the one that slean knows: see what it does with MATHLIB_NO_CACHE_ON_UPDATE".into()),
+    }
 }
 
 /// The module a Lake progress line says was built (`✔ [3/9] Built Mathlib.Order.Basic (1.2s)`).
@@ -311,6 +358,56 @@ mod tests {
         assert_eq!(v["packages"][0]["inputRev"], "v4.34.1");
         assert_eq!(v["packages"][1]["inherited"], true);
         assert_eq!(v["version"], "1.3.0");
+    }
+
+    /// spec 035 FR53: Mathlib's hook as it is in 4.36.0; one that does more when it isn't switched off, and one that isn't there.
+    #[test]
+    fn what_mathlibs_hook_does_is_the_download() {
+        let hook = r#"/--
+When a package depending on Mathlib updates its dependencies,
+update its toolchain to match Mathlib's and fetch the new cache.
+-/
+post_update pkg do
+  let rootPkg ← getRootPackage
+  if rootPkg.baseName = pkg.baseName then
+    return -- do not run in Mathlib itself
+  if (← IO.getEnv "MATHLIB_NO_CACHE_ON_UPDATE") != some "1" then
+    -- Check if Lake version matches toolchain version
+    let toolchainFile := rootPkg.dir / "lean-toolchain"
+    let toolchainContent ← IO.FS.readFile toolchainFile
+    let toolchainVersion := match toolchainContent.trimAscii.copy.splitOn ":" with
+      | [_, version] => version
+      | _ => toolchainContent.trimAscii.copy  -- fallback to full content if format is unexpected
+    -- Lean.versionString does not start with a `v`, while the `lean-toolchain` file is flexible.
+    let toolchainVersion := (toolchainVersion.dropPrefix "v").copy
+    if Lean.versionString ≠ toolchainVersion then
+      IO.println s!"Not running `lake exe cache get` yet, as \
+        the `lake` version ({Lean.versionString}) does not match \
+        the toolchain version ({toolchainVersion}) in the project.\n\
+        You should run `lake exe cache get` manually."
+      return
+    let exeFile ← runBuild cache.fetch
+    -- Run the command in the root package directory,
+    -- which is the one that holds the .lake folder and lean-toolchain file.
+    let cwd ← IO.Process.getCurrentDir
+    let exitCode ← try
+      IO.Process.setCurrentDir rootPkg.dir
+      env exeFile.toString #["get"]
+    finally
+      IO.Process.setCurrentDir cwd
+    if exitCode ≠ 0 then
+      error s!"{pkg.baseName}: failed to fetch cache"
+
+"#;
+        let with = |more: &str| format!("import Lake\n\n{hook}{more}");
+        assert_eq!(only_downloads(&with("")), Ok(()));
+        assert_eq!(only_downloads(&with("target t : Unit := .nil\n")), Ok(()));
+        for more in ["    IO.println \"more\"\n", "  IO.println \"more\"\n"] {
+            assert!(only_downloads(&with(more)).is_err(), "{more}");
+        }
+        let elsewhere = with("def x := IO.getEnv \"MATHLIB_NO_CACHE_ON_UPDATE\"\n");
+        assert!(only_downloads(&elsewhere).is_err());
+        assert!(only_downloads("import Lake\n").is_err());
     }
 
     /// spec 035 FR30: the verdict: a failed job or exit fails a build (v4.34.1-slean.1.7.0's

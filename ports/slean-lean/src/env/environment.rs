@@ -1358,7 +1358,7 @@ fn info_name(v: &Obj) -> Option<&Name> {
     is_name(name.as_obj()).then_some(name)
 }
 /// Whether the object `o` is a `Name`: every one of its components is one's.
-fn is_name(mut o: &Obj) -> bool {
+pub(crate) fn is_name(mut o: &Obj) -> bool {
     use lean_types::init::prelude::kinds::Name;
     while o.unbox() != Some(0) {
         let Some(c) = o.downcast::<Name>().and_then(|n| n.as_obj().ctor()) else {
@@ -1754,11 +1754,8 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
 /// module index of `constants.map₁` and `importedExtraConsts` (`findConstModIdxCached?`,
 /// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-    let found = base_get(env).const2_mod_idx().get(n).cloned();
-    if found.is_none() {
-        asked::nobody_has(n);
-    }
-    found
+    asked::name(n);
+    base_get(env).const2_mod_idx().get(n).cloned()
 }
 /// `Environment.getModuleIdxFor? env declName`.
 #[lean_obj::lean_export("Lean.Environment.getModuleIdxFor?", boxed)]
@@ -6397,7 +6394,7 @@ fn defers_entries(ext: &EnvExtension<Obj>) -> bool {
 }
 
 /// The tables that Lean registers itself, as they were before any program ran in a process that writes down what its
-/// runs ask in vain (spec 043 FR34). A program can have a copy of one with another name or another function, and an
+/// runs ask (spec 043 FR34). A program can have a copy of one with another name or another function, and an
 /// initializer can put such a copy into the list of extensions: what it is goes by its index.
 struct LeansTables {
     all: lean_obj::Shared<LArray<PersistentEnvExtension<Obj, Obj, Obj>>>,
@@ -6447,7 +6444,7 @@ fn asked_for_table(ext: &PersistentEnvExtension<Obj, Obj, Obj>, env: &LeanEnviro
     if asked::on() {
         let names = module_names_memo(header_ref(env));
         let name = m.cut().of(names.as_slice());
-        let module = name.map_or(slean_base::in_vain::EACH_MODULE, |n| {
+        let module = name.map_or(slean_base::record::EACH_MODULE, |n| {
             lean_types::computed::name_hash(n.as_obj())
         });
         asked_table(
@@ -6499,7 +6496,7 @@ pub(crate) fn is_table<A: Value, B: Value, S: Value>(
 /// FR34): an entry more in one of them is something else to it.
 pub(crate) fn given_whole(ext: &EnvExtension<Obj>) {
     if asked::on() {
-        asked_table(ext, slean_base::in_vain::EACH_MODULE);
+        asked_table(ext, slean_base::record::EACH_MODULE);
     }
 }
 

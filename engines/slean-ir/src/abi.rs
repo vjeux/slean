@@ -19,13 +19,176 @@ use std::sync::atomic::{AtomicI32, Ordering};
 
 pub type Obj = *mut lean_object;
 
+/// spec 015 FR15, spec 035 FR51: the runtime's functions that slean-ir calls and that the code which it compiles calls, each once, for the macro
+/// `$to`. This is the only list of them. [`Runtime`] is made of it, so that no other name can be called; and so is slean-ir-capi's table of their
+/// addresses, for a program that slean's library is linked into and that has no names.
+#[macro_export]
+macro_rules! of_the_runtime {
+    ($to:ident) => {
+        $to! {
+            // (`uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and Windows (LLP64, spec 035 FR7, FR11))
+            #[cfg(any(target_vendor = "apple", target_os = "windows"))]
+            _ZN4lean14set_heartbeatsEy,
+            #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
+            _ZN4lean14set_heartbeatsEm,
+            _ZN4lean18get_num_heartbeatsEv,
+            _ZN4lean25register_thread_finalizerEPFvPvES0_,
+            lean_add_heartbeats,
+            lean_alloc_object,
+            lean_alloc_small_object_core,
+            lean_apply_1,
+            lean_apply_2,
+            lean_apply_3,
+            lean_apply_4,
+            lean_apply_5,
+            lean_apply_6,
+            lean_apply_7,
+            lean_apply_8,
+            lean_apply_9,
+            lean_apply_10,
+            lean_apply_11,
+            lean_apply_12,
+            lean_apply_13,
+            lean_apply_14,
+            lean_apply_15,
+            lean_apply_16,
+            lean_apply_m,
+            lean_apply_n,
+            lean_array_get_panic,
+            lean_array_push,
+            lean_array_set_panic,
+            lean_big_int64_to_int,
+            lean_big_int_to_nat,
+            lean_big_size_t_to_int,
+            lean_big_uint64_to_nat,
+            lean_big_usize_to_nat,
+            lean_byte_array_push,
+            lean_compacted_region_read,
+            lean_copy_byte_array,
+            lean_copy_expand_array_nonlinear,
+            lean_copy_float_array,
+            lean_cstr_to_nat,
+            lean_dec_ref_cold,
+            lean_float32_of_nat,
+            lean_float32_once_cold,
+            lean_float_array_push,
+            lean_float_of_nat,
+            lean_float_once_cold,
+            lean_free_object,
+            lean_inc_heartbeat,
+            lean_inc_ref_huge_n,
+            lean_initialize_runtime_module,
+            lean_int16_of_big_int,
+            lean_int32_of_big_int,
+            lean_int64_of_big_int,
+            lean_int8_of_big_int,
+            lean_int_big_add,
+            lean_int_big_div,
+            lean_int_big_ediv,
+            lean_int_big_emod,
+            lean_int_big_eq,
+            lean_int_big_le,
+            lean_int_big_lt,
+            lean_int_big_mod,
+            lean_int_big_mul,
+            lean_int_big_neg,
+            lean_int_big_nonneg,
+            lean_int_big_sub,
+            lean_internal_panic,
+            lean_internal_panic_overflow,
+            lean_io_result_show_error,
+            lean_isize_of_big_int,
+            lean_mark_mt,
+            lean_mark_persistent,
+            lean_mk_io_user_error,
+            lean_mk_string_unchecked,
+            lean_nat_big_add,
+            lean_nat_big_div,
+            lean_nat_big_eq,
+            lean_nat_big_land,
+            lean_nat_big_le,
+            lean_nat_big_lor,
+            lean_nat_big_lt,
+            lean_nat_big_mod,
+            lean_nat_big_mul,
+            lean_nat_big_shiftr,
+            lean_nat_big_sub,
+            lean_nat_big_xor,
+            lean_nat_overflow_mul,
+            lean_obj_once_cold,
+            lean_profileit,
+            lean_set_panic_messages,
+            lean_string_eq_cold,
+            lean_string_utf8_get_fast_cold,
+            lean_string_utf8_next_fast_cold,
+            lean_uint16_of_big_nat,
+            lean_uint16_once_cold,
+            lean_uint32_of_big_nat,
+            lean_uint32_once_cold,
+            lean_uint64_of_big_nat,
+            lean_uint64_once_cold,
+            lean_uint8_of_big_nat,
+            lean_uint8_once_cold,
+            lean_usize_of_big_nat,
+            lean_usize_once_cold,
+        }
+    };
+}
+
+macro_rules! runtime {
+    ($($(#[$on:meta])* $name:ident,)*) => {
+        /// A function of the runtime's that slean-ir or the code which it compiles calls ([`of_the_runtime!`]), by its name in C.
+        #[allow(non_camel_case_types)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum Runtime {
+            $($(#[$on])* $name,)*
+        }
+
+        impl Runtime {
+            /// All of them.
+            pub const ALL: &[Runtime] = &[$($(#[$on])* Runtime::$name,)*];
+
+            /// Its name in C.
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $($(#[$on])* Runtime::$name => stringify!($name),)*
+                }
+            }
+        }
+    };
+}
+of_the_runtime!(runtime);
+
+impl Runtime {
+    /// `lean_apply_<n>`, which calls a closure with `n` arguments, where there is one. (`lean_apply_n` does it for more.)
+    pub(crate) fn apply(n: usize) -> Option<Runtime> {
+        use Runtime::*;
+        let of = [
+            lean_apply_1,
+            lean_apply_2,
+            lean_apply_3,
+            lean_apply_4,
+            lean_apply_5,
+            lean_apply_6,
+            lean_apply_7,
+            lean_apply_8,
+            lean_apply_9,
+            lean_apply_10,
+            lean_apply_11,
+            lean_apply_12,
+            lean_apply_13,
+            lean_apply_14,
+            lean_apply_15,
+            lean_apply_16,
+        ];
+        of.get(n.checked_sub(1)?).copied()
+    }
+}
+
 /// The runtime's functions that code here calls: those whose arguments have to be right, then those that anyone may call.
 macro_rules! runtime_fns {
     (with_a_contract { $($name:ident ( $($a:ident : $t:ty),* ) $(-> $r:ty)? ;)* }
      without { $($safe:ident () -> $never:ty ;)* }) => {
-        /// The functions of the runtime that this file calls.
-        pub const CALLED: &[&str] = &[$(stringify!($name),)* $(stringify!($safe),)*];
-
         #[allow(non_snake_case)]
         struct Fns {
             $($name: unsafe extern "C-unwind" fn($($t),*) $(-> $r)?,)*
@@ -33,8 +196,8 @@ macro_rules! runtime_fns {
         }
 
         fn load_fns(lookup: &dyn Fn(&str) -> *mut c_void) -> Result<Fns, String> {
-            let find = |name: &str| match lookup(name) {
-                p if p.is_null() => Err(format!("Lean runtime symbol `{name}` not found")),
+            let find = |f: Runtime| match lookup(f.name()) {
+                p if p.is_null() => Err(format!("Lean runtime symbol `{}` not found", f.name())),
                 p => Ok(p),
             };
             // SAFETY: each symbol has this C signature in lean.h.
@@ -43,9 +206,9 @@ macro_rules! runtime_fns {
                     $($name: std::mem::transmute::<
                         *mut c_void,
                         unsafe extern "C-unwind" fn($($t),*) $(-> $r)?,
-                    >(find(stringify!($name))?),)*
+                    >(find(Runtime::$name)?),)*
                     $($safe: std::mem::transmute::<*mut c_void, extern "C-unwind" fn() -> $never>(
-                        find(stringify!($safe))?,
+                        find(Runtime::$safe)?,
                     ),)*
                 })
             }
@@ -187,16 +350,15 @@ fn cxx_fns() -> (
 ) {
     static F: slean_base::sync::OnceLock<(usize, usize, usize)> = slean_base::sync::OnceLock::new();
     let find = || {
-        // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and
-        // Windows (LLP64, spec 035 FR7, FR11).
         #[cfg(any(target_vendor = "apple", target_os = "windows"))]
-        let set = of_the_runtime("_ZN4lean14set_heartbeatsEy") as usize;
+        let set = Runtime::_ZN4lean14set_heartbeatsEy;
         #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
-        let set = of_the_runtime("_ZN4lean14set_heartbeatsEm") as usize;
+        let set = Runtime::_ZN4lean14set_heartbeatsEm;
+        let at = |f: Runtime| of_the_runtime(f.name()) as usize;
         (
-            of_the_runtime("_ZN4lean18get_num_heartbeatsEv") as usize,
-            set,
-            of_the_runtime("_ZN4lean25register_thread_finalizerEPFvPvES0_") as usize,
+            at(Runtime::_ZN4lean18get_num_heartbeatsEv),
+            at(set),
+            at(Runtime::_ZN4lean25register_thread_finalizerEPFvPvES0_),
         )
     };
     let (g, s, r) = F.get().copied().unwrap_or_else(|| {
@@ -313,7 +475,7 @@ pub fn register_symbol(name: &str, addr: usize) {
         .write()
         .unwrap()
         .insert(name.to_string(), addr);
-    if name.starts_with("initialize_") {
+    if of_initializer(name).is_some() {
         note_initializers_changed();
     }
 }
@@ -482,6 +644,8 @@ pub fn reveal_package(p: &str) {
     let symbols = package_symbols(p);
     if !revealed.contains(&symbols) {
         revealed.push(symbols);
+        // (a module of the package that was found without an initializer has one from here on)
+        note_initializers_changed();
     }
 }
 
@@ -567,6 +731,7 @@ pub fn load_library(path: &Path) -> Result<(), String> {
     slean_base::natives::note_library(&path.to_string_lossy());
     let loaded = objects::load(&c, true);
     loaded.map_err(|e| format!("cannot load {}: {e}", path.display()))?;
+    note_initializers_changed();
     Ok(())
 }
 
@@ -728,6 +893,13 @@ fn stock_names() -> &'static [&'static str] {
     })
 }
 
+/// What follows `initialize_` in the name of a module's initializer, for whichever phase.
+fn of_initializer(name: &str) -> Option<&str> {
+    let mut phases = ["runtime_", "meta_"].iter();
+    let phase = phases.find_map(|p| name.strip_prefix(p));
+    phase.unwrap_or(name).strip_prefix("initialize_")
+}
+
 /// Whether stock Lean's process has a definition of `name`, one slean's own program has. `l_…` is a
 /// function of Lean's library, whose names slean's are (`xtask abi-verify`) but for `l_Slean…`
 /// and `l_slean_…`, its own, and those of `LeanExport`, which this Lean does not have (v4.36.0 is the first);
@@ -739,10 +911,7 @@ pub fn stock_defines(name: &str) -> bool {
             .iter()
             .any(|own| n.starts_with(own));
     }
-    let phase = ["runtime_", "meta_"]
-        .iter()
-        .find_map(|p| name.strip_prefix(p));
-    if let Some(m) = phase.unwrap_or(name).strip_prefix("initialize_") {
+    if let Some(m) = of_initializer(name) {
         // (`Lean_Meta` is in the package `Lean`; `Lean__Meta` is one component, `Lean_Meta`)
         return crate::name::LEANS.iter().any(|root| {
             m.strip_prefix(root.text())
@@ -761,7 +930,7 @@ pub fn may_be_leans(name: &str) -> bool {
 
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
-pub(crate) fn is_own(p: *const c_void) -> bool {
+pub fn is_own(p: *const c_void) -> bool {
     static OWN: OnceLock<Vec<std::ops::Range<usize>>> = OnceLock::new();
     let own = OWN.get_or_init(|| {
         let here = is_own as *const () as usize;

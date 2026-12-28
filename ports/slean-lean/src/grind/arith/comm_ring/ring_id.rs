@@ -471,7 +471,6 @@ pub fn get_comm_ring_id_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<Option<Nat>> {
 }
 
 /// `getCommRingId?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getCommRingId?", boxed)]
 pub fn get_comm_ring_id(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     Ok(LOption::from_option(get_comm_ring_id_q(g, &ty)?))
 }
@@ -584,7 +583,6 @@ pub fn get_comm_semiring_id_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<Option<Nat>> 
 }
 
 /// `getCommSemiringId?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getCommSemiringId?", boxed)]
 pub fn get_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     Ok(LOption::from_option(get_comm_semiring_id_q(g, &ty)?))
 }
@@ -619,7 +617,6 @@ pub fn get_non_comm_semiring_id_q(g: &mut GoalM<'_>, ty: &Expr) -> Res<Option<Na
 }
 
 /// `getNonCommSemiringId?`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.getNonCommSemiringId?", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn get_non_comm_semiring_id(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     Ok(LOption::from_option(get_non_comm_semiring_id_q(g, &ty)?))
 }

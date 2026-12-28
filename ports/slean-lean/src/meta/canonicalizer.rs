@@ -123,7 +123,6 @@ impl<'a> canonicalizer::State<MetaObjects<'a, '_, '_>> for InPlace {
 }
 
 /// `canon e`.
-#[lean_obj::lean_export("Lean.Meta.Canonicalizer.canon", lends = [0], boxed)]
 pub fn canon(m: &mut MetaCanonM<'_>, e: &Expr) -> R<Expr> {
     let t = crate::meta::arena::to_arena_transparency(TransparencyMode::from_repr(m.val()));
     let mut s = InPlace(m.inner().state_ref());
@@ -134,20 +133,6 @@ pub fn canon(m: &mut MetaCanonM<'_>, e: &Expr) -> R<Expr> {
 
 // The compiled entries.
 
-/// `CanonM.run' x transparency s`: `x transparency` run over a fresh `IO.Ref` holding `s`
-/// (`StateRefT'.run'`), the state dropped.
-pub fn canon_m_run_prime(
-    m: &mut crate::meta::basic::MetaM<'_>,
-    x: Obj,
-    transparency: u8,
-    s: Obj,
-) -> R<Obj> {
-    let r: lean_types::init::system::st::Ref<Obj, Obj> =
-        lean_types::externs::init::system::st::prim_mk_ref(s);
-    lean_obj::closure::Closure::from_obj(x)
-        .into_call(m, vec![Obj::boxed(transparency as usize), r.into_obj()])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
-}
 pub mod exports {
 
     /// `instance : Inhabited State where default := {}`: the one-field class is the empty state
@@ -210,16 +195,6 @@ pub mod exports {
         lean_obj::Value::into_obj(expr_visited_hash_pap())
     }
 
-    /// `CanonM.run' x transparency s`.
-    #[lean_obj::lean_export("Lean.Meta.Canonicalizer.CanonM.run'", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, repr(x2 = u8))]
-    pub fn canon_m_run_prime(
-        m: &mut crate::meta::basic::MetaM<'_>,
-        x: Obj,
-        transparency: TransparencyMode,
-        s: State,
-    ) -> R<Obj> {
-        super::canon_m_run_prime(m, x, transparency as u8, s.into_obj())
-    }
     use super::*;
 }
 

@@ -24,6 +24,7 @@ there, and each entry is right by itself. (From `Turns` entries go, but nobody a
 | `at_` | `engines/slean-base/src/shares.rs` `Shares::at` | `9cddfcd6` |
 | `Shares.get` | `engines/slean-base/src/shares.rs` `Shares::look` | `015c5916` |
 | `Shares.does` | `engines/slean-base/src/shares.rs` `Shares::change` | `0677cace` |
+| `Shares.does`: takes it out | `engines/slean-base/src/shares.rs` `Shares::remove` | `167c6861` |
 | `puts` | `engines/slean-base/src/shares.rs` `Shares::insert` | `914eb89b` |
 | `extend_is_one_by_one` | `engines/slean-base/src/shares.rs` `Shares::extend` | `558c55be` |
 | `Pass` | `engines/slean-base/src/shares.rs` `Shares::for_each` | `a64c46a1` |

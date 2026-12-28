@@ -336,6 +336,7 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
         crate::reporting::before_the_end();
     }
     if PANIC_MESSAGES.load(Ordering::Relaxed) {
+        crate::panics::says();
         crate::observe::outside();
         panic_eprintln(msg, force_stderr);
         // (elsewhere, on Windows, object.cpp has a panic print its message alone)

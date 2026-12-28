@@ -62,7 +62,6 @@ fn empty_simp_state() -> lean_types::lean::meta::tactic::simp::types::State {
 
 /// `simpCore e`: `Simp.mainCore` with the grind context's `simp` context and methods over the
 /// grind state's `Simp.State`, under the profiler's "grind simp".
-#[lean_obj::lean_export("Lean.Meta.Grind.simpCore", boxed)]
 pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     crate::grind::handles::profileit_grind(m, "grind simp", move |m| {
         use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
@@ -78,7 +77,6 @@ pub fn simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
 }
 
 /// `dsimpCore e`: as [`simp_core`], with `Simp.dsimpMainCore` under "grind dsimp".
-#[lean_obj::lean_export("Lean.Meta.Grind.dsimpCore", boxed)]
 pub fn dsimp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
     crate::grind::handles::profileit_grind(m, "grind dsimp", move |m| {
         use lean_types::lean::meta::tactic::grind::types::{ContextApi, GrindStateApi};
@@ -126,7 +124,6 @@ pub fn preprocess_impl(g: &mut GoalM<'_>, e: Expr) -> Res<SimpResult> {
 
 /// `pushNewFact' prop proof generation`: the fact preprocessed (its proof cast along the
 /// rewrite) and queued.
-#[lean_obj::lean_export("Lean.Meta.Grind.pushNewFact'", boxed)]
 pub fn push_new_fact_prime(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generation: Nat) -> Res<()> {
     let r = crate::grind::simp::preprocess_impl(g, prop.clone())?;
     let prop2 = r.expr().clone();
@@ -151,7 +148,6 @@ pub fn push_new_fact_prime(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generatio
 }
 
 /// `pushNewFact proof generation`.
-#[lean_obj::lean_export("Lean.Meta.Grind.pushNewFact", boxed)]
 pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()> {
     let prop = crate::grind::meta_calls::infer_type(meta(g), proof.clone())?;
     {
@@ -162,7 +158,6 @@ pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()>
 }
 
 /// `preprocessLight e`: the light pipeline (no normalizer).
-#[lean_obj::lean_export("Lean.Meta.Grind.preprocessLight", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn preprocess_light(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = instantiate_mvars(meta(g), e);
     let e = crate::sym::sym_m::unfold_reducible(meta(g), e)?;

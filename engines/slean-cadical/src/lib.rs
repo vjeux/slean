@@ -18,8 +18,12 @@ pub mod binding;
 #[cfg(windows)]
 mod win_bridge;
 
+#[cfg(unix)]
+use cadical_sys::bridge::ffi;
+#[cfg(windows)]
+use win_bridge::ffi;
+
 use std::ffi::{CString, c_char, c_int, c_void};
-use std::marker::PhantomData;
 
 /// `CaDiCaL::Solver`, opaque.
 #[repr(C)]
@@ -72,14 +76,10 @@ unsafe extern "C" {
         vars: *mut c_int,
         strict: c_int,
     ) -> *const c_char;
-    #[link_name = "_ZN7CaDiCaL6Solver5solveEv"]
-    fn solver_solve(s: *mut CSolver) -> c_int;
     #[link_name = "_ZN7CaDiCaL6Solver3valEi"]
     fn solver_val(s: *mut CSolver, lit: c_int) -> c_int;
     #[link_name = "_ZN7CaDiCaL6Solver17close_proof_traceEb"]
     fn solver_close_proof_trace(s: *mut CSolver, print: bool);
-    #[link_name = "_ZN7CaDiCaL6Solver9terminateEv"]
-    fn solver_terminate(s: *mut CSolver);
     #[link_name = "_ZN7CaDiCaL6Solver9signatureEv"]
     fn solver_signature() -> *const c_char;
 
@@ -301,6 +301,25 @@ pub fn quiet_option_value(name: &str, v: i32) -> Option<bool> {
         .map(|&(_, max)| (0..=max).contains(&v))
 }
 
+/// `solver->solve ()`. CaDiCaL asks `is_to_stop` while it searches, on this thread and many times in a millisecond (its `Terminator`), and stops soon after the
+/// first yes. So whoever wants to end a search needs no other thread for that.
+pub(crate) fn solve(
+    solver: &mut cxx::UniquePtr<ffi::Solver>,
+    mut is_to_stop: &mut dyn FnMut() -> bool,
+) -> i32 {
+    fn asks(state: *mut u8) -> bool {
+        // SAFETY: `is_to_stop` of the call that connected this, which nobody else uses while the solver runs.
+        let f = unsafe { &mut *state.cast::<&mut dyn FnMut() -> bool>() };
+        f()
+    }
+    // SAFETY: the state is this call's, and the terminator is disconnected before it ends.
+    let mut terminator = unsafe { ffi::new_terminator((&raw mut is_to_stop).cast(), asks) };
+    ffi::connect_terminator(solver, &mut terminator);
+    let r = ffi::solve(solver);
+    ffi::disconnect_terminator(solver);
+    r
+}
+
 fn cstring(s: &str) -> CString {
     CString::new(s).unwrap_or_else(|_| CString::new("?").expect("no NUL"))
 }
@@ -408,13 +427,13 @@ impl Solver {
         }
     }
 
-    /// A handle to run `solve` on another thread while this one watches it: borrows the solver
-    /// mutably so nothing else uses it meanwhile.
-    pub fn solving(&mut self) -> Solving<'_> {
-        Solving {
-            raw: self.raw,
-            _solver: PhantomData,
-        }
+    /// `solver->solve ()`: [`SATISFIABLE`], [`UNSATISFIABLE`] or `0` (unknown: stopped, [`solve`]).
+    pub fn solve(&mut self, is_to_stop: &mut dyn FnMut() -> bool) -> i32 {
+        // SAFETY: the solver that `new` made, a `CaDiCaL::Solver` as the bridge's own class is. Its owner deletes it, not this.
+        let mut solver = std::mem::ManuallyDrop::new(unsafe {
+            cxx::UniquePtr::from_raw(self.raw.cast::<ffi::Solver>())
+        });
+        solve(&mut solver, is_to_stop)
     }
 
     /// `solver->val (lit)`, after a satisfiable `solve`.
@@ -438,54 +457,6 @@ impl Solver {
 impl Default for Solver {
     fn default() -> Solver {
         Solver::new()
-    }
-}
-
-/// [`Solver::solving`]'s handle: `solve` (on any thread) and `terminate` (from any thread).
-pub struct Solving<'a> {
-    raw: *mut CSolver,
-    _solver: PhantomData<&'a mut Solver>,
-}
-
-// SAFETY: the handle holds the solver's mutable borrow, so the solver is used through it alone;
-// it touches no Lean object, and CaDiCaL's solver is not tied to the thread that created it.
-unsafe impl Send for Solving<'_> {}
-
-impl<'a> Solving<'a> {
-    /// A handle that terminates the search (`solver->terminate ()`), from any thread. It borrows
-    /// the solver, not this handle, so the handle can move to the thread that runs `solve`.
-    pub fn terminator(&self) -> Terminator<'a> {
-        Terminator {
-            raw: self.raw,
-            _solving: PhantomData,
-        }
-    }
-
-    /// `solver->solve ()`: [`SATISFIABLE`], [`UNSATISFIABLE`] or `0` (unknown: terminated).
-    pub fn solve(&mut self) -> i32 {
-        // SAFETY: a live solver used by this handle alone (see `Send`).
-        unsafe { solver_solve(self.raw) }
-    }
-}
-
-/// [`Solving::terminator`]'s handle.
-#[derive(Clone, Copy)]
-pub struct Terminator<'a> {
-    raw: *mut CSolver,
-    _solving: PhantomData<&'a ()>,
-}
-
-// SAFETY: `Solver::terminate` is CaDiCaL's asynchronous termination ("useful for interrupting a
-// search from a different thread or a signal handler", cadical.hpp): it only raises a flag the
-// search polls.
-unsafe impl Send for Terminator<'_> {}
-// SAFETY: as for `Send`.
-unsafe impl Sync for Terminator<'_> {}
-
-impl Terminator<'_> {
-    pub fn terminate(&self) {
-        // SAFETY: see `Sync`; the solver lives as long as the `Solving` handle this borrows.
-        unsafe { solver_terminate(self.raw) }
     }
 }
 

@@ -18,7 +18,6 @@ use slean_rt::containers::PersistentHashMapExt as _;
 type T = Trie<Obj>;
 
 /// `Trie.size t`.
-#[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
 pub fn trie_size(t: &T) -> Nat {
     fn go(t: &T) -> u64 {
         t.children()

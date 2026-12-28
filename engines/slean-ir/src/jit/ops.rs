@@ -11,8 +11,9 @@ use cranelift_codegen::ir::{
 };
 
 use super::divisor::Divisor;
-use super::{NOTRAP, Translator};
+use super::{InC, NOTRAP, Translator};
 use crate::abi::LEAN_MAX_SMALL_NAT;
+use crate::abi::Runtime::{self, *};
 use crate::c_fn::{
     ArrayOp, CFn, Float, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, StringOp, Word, WordOp,
 };
@@ -110,11 +111,11 @@ pub(crate) fn gives_a_bit(f: CFn) -> bool {
 }
 
 /// The comparison `op` of two natural numbers: of their boxes, where both are small, and the C function for the rest.
-pub(super) fn nat_comparison(op: NatOp) -> (IntCC, &'static str) {
+pub(super) fn nat_comparison(op: NatOp) -> (IntCC, Runtime) {
     match op {
-        NatOp::DecEq => (IntCC::Equal, "lean_nat_big_eq"),
-        NatOp::DecLt => (IntCC::UnsignedLessThan, "lean_nat_big_lt"),
-        NatOp::DecLe => (IntCC::UnsignedLessThanOrEqual, "lean_nat_big_le"),
+        NatOp::DecEq => (IntCC::Equal, lean_nat_big_eq),
+        NatOp::DecLt => (IntCC::UnsignedLessThan, lean_nat_big_lt),
+        NatOp::DecLe => (IntCC::UnsignedLessThanOrEqual, lean_nat_big_le),
         _ => unreachable!("no comparison"),
     }
 }
@@ -178,17 +179,17 @@ pub(super) fn code(f: CFn) -> Option<Code> {
             IntOp::Neg => |t, a| t.int_neg(a[0]),
             // (the box of a small integer is its only one, so that C compares the words)
             IntOp::DecEq => |t, a| {
-                t.nat_binop(a[0], a[1], types::I8, "lean_int_big_eq", |t, a, b| {
+                t.nat_binop(a[0], a[1], types::I8, lean_int_big_eq, |t, a, b| {
                     t.b.ins().icmp(IntCC::Equal, a, b)
                 })
             },
             IntOp::DecLt => |t, a| {
                 let lt = IntCC::SignedLessThan;
-                t.int_cmp(a[0], a[1], lt, "lean_int_big_lt")
+                t.int_cmp(a[0], a[1], lt, lean_int_big_lt)
             },
             IntOp::DecLe => |t, a| {
                 let le = IntCC::SignedLessThanOrEqual;
-                t.int_cmp(a[0], a[1], le, "lean_int_big_le")
+                t.int_cmp(a[0], a[1], le, lean_int_big_le)
             },
             IntOp::Div | IntOp::Mod | IntOp::EDiv | IntOp::EMod => {
                 return Some(Code::IntDivision(op));
@@ -511,18 +512,18 @@ impl Translator<'_, '_> {
             WordOp::OfNat | WordOp::OfInt => {
                 // `lean_is_scalar(a) ? (uintN_t)lean_unbox(a) : lean_uintN_of_big_nat(a)`. (The last two differ for a
                 // number below zero, which `unsafe` code can make: `USize`'s is the word without the sign.)
-                let slow_name = match w {
-                    Word::U8 => "lean_uint8_of_big_nat",
-                    Word::U16 => "lean_uint16_of_big_nat",
-                    Word::U32 => "lean_uint32_of_big_nat",
-                    Word::U64 => "lean_uint64_of_big_nat",
-                    Word::Usize => "lean_usize_of_big_nat",
+                let slow_f = match w {
+                    Word::U8 => lean_uint8_of_big_nat,
+                    Word::U16 => lean_uint16_of_big_nat,
+                    Word::U32 => lean_uint32_of_big_nat,
+                    Word::U64 => lean_uint64_of_big_nat,
+                    Word::Usize => lean_usize_of_big_nat,
                     // (of a big natural number, too)
-                    Word::I8 => "lean_int8_of_big_int",
-                    Word::I16 => "lean_int16_of_big_int",
-                    Word::I32 => "lean_int32_of_big_int",
-                    Word::I64 => "lean_int64_of_big_int",
-                    Word::Isize => "lean_isize_of_big_int",
+                    Word::I8 => lean_int8_of_big_int,
+                    Word::I16 => lean_int16_of_big_int,
+                    Word::I32 => lean_int32_of_big_int,
+                    Word::I64 => lean_int64_of_big_int,
+                    Word::Isize => lean_isize_of_big_int,
                 };
                 let scalar = self.b.ins().band_imm_u(a[0], 1);
                 let fast = self.b.create_block();
@@ -543,7 +544,7 @@ impl Translator<'_, '_> {
                 };
                 self.b.ins().jump(join, &[v.into()]);
                 self.b.switch_to_block(slow);
-                let v = self.call_c(slow_name, &[a[0]], &[types::I64], ty);
+                let v = self.call_c(slow_f, &[a[0]], &[types::I64], ty);
                 self.b.ins().jump(join, &[v.into()]);
                 self.b.switch_to_block(join);
                 r
@@ -630,8 +631,8 @@ impl Translator<'_, '_> {
     fn square_root(&mut self, x: ir::Value) -> ir::Value {
         let ty = self.b.func.dfg.value_type(x);
         let (zero, name) = match ty {
-            types::F32 => (self.b.ins().f32const(0.0), "sqrtf"),
-            _ => (self.b.ins().f64const(0.0), "sqrt"),
+            types::F32 => (self.b.ins().f32const(0.0), InC::Sqrtf),
+            _ => (self.b.ins().f64const(0.0), InC::Sqrt),
         };
         let has_root = self.b.ins().fcmp(FloatCC::GreaterThanOrEqual, x, zero);
         let here = self.b.create_block();
@@ -675,7 +676,7 @@ impl Translator<'_, '_> {
         let str = self.b.ins().iadd_imm_s(s, 32);
         let size = self.b.ins().load(types::I64, NOTRAP, s, 8);
         let v = self.call_c(
-            "lean_string_utf8_get_fast_cold",
+            lean_string_utf8_get_fast_cold,
             &[str, idx, size, c],
             &[types::I64, types::I64, types::I64, types::I32],
             types::I32,
@@ -700,7 +701,7 @@ impl Translator<'_, '_> {
         self.b.ins().brif(high, cold, &[], join, &[next.into()]);
         self.b.switch_to_block(cold);
         let v = self.call_c(
-            "lean_string_utf8_next_fast_cold",
+            lean_string_utf8_next_fast_cold,
             &[idx, c],
             &[types::I64, types::I32],
             types::I64,
@@ -728,7 +729,7 @@ impl Translator<'_, '_> {
         self.b.ins().brif(eq, cold, &[], join, &[zero.into()]);
         self.b.switch_to_block(cold);
         let v = self.call_c(
-            "lean_string_eq_cold",
+            lean_string_eq_cold,
             &[a, b],
             &[types::I64, types::I64],
             types::I8,
@@ -760,35 +761,35 @@ impl Translator<'_, '_> {
         let v = self.box_usize_small(n);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
-        let v = self.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
+        let v = self.call_c(lean_big_usize_to_nat, &[n], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
     }
 
-    /// Calls the C function `name` of the running process.
+    /// Calls the C function `f`.
     pub(super) fn call_c(
         &mut self,
-        name: &str,
+        f: impl Into<InC>,
         args: &[ir::Value],
         params: &[ir::Type],
         ret: ir::Type,
     ) -> ir::Value {
-        let f = self.c_func(name, params, ret);
+        let f = self.c_func(f, params, ret);
         let c = self.b.ins().call(f, args);
         self.b.inst_results(c)[0]
     }
 
-    /// Emits `if both scalar { fast } else { name(a, b) }` and returns the result, of type `ty`.
+    /// Emits `if both scalar { fast } else { slow_f(a, b) }` and returns the result, of type `ty`.
     fn nat_binop(
         &mut self,
         a: ir::Value,
         b: ir::Value,
         ty: ir::Type,
-        slow_name: &str,
+        slow_f: Runtime,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
-        self.nat_binop_known(a, b, [false; 2], ty, slow_name, fast)
+        self.nat_binop_known(a, b, [false; 2], ty, slow_f, fast)
     }
 
     /// Whether `words` are all scalars, by the tags of those that aren't known to be: by what is known of the number
@@ -813,10 +814,10 @@ impl Translator<'_, '_> {
         b: ir::Value,
         small: [bool; 2],
         ty: ir::Type,
-        slow_name: &str,
+        slow_f: Runtime,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
-        let slow = |t: &mut Self| t.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
+        let slow = |t: &mut Self| t.call_c(slow_f, &[a, b], &[types::I64, types::I64], ty);
         self.where_small(&[(a, small[0]), (b, small[1])], ty, |t| fast(t, a, b), slow)
     }
 
@@ -873,7 +874,7 @@ impl Translator<'_, '_> {
             self.b.ins().brif(scalar, add, &[], big, &[]);
             self.b.switch_to_block(big);
             let two = [types::I64; 2];
-            let v = self.call_c("lean_nat_big_add", &[a, b], &two, types::I64);
+            let v = self.call_c(lean_nat_big_add, &[a, b], &two, types::I64);
             self.cold_code(|t| t.count_all(&counts));
             self.b.ins().jump(join, &[v.into()]);
         } else {
@@ -887,7 +888,7 @@ impl Translator<'_, '_> {
         let x = self.unbox_small(a);
         let y = self.unbox_small(b);
         let n = self.b.ins().iadd(x, y);
-        let v = self.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
+        let v = self.call_c(lean_big_usize_to_nat, &[n], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
@@ -896,7 +897,7 @@ impl Translator<'_, '_> {
     /// `lean_nat_sub`: `x - y`, and 0 where `y` is larger.
     fn nat_sub(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         let small = [ka.small, kb.small];
-        self.nat_binop_known(a, b, small, types::I64, "lean_nat_big_sub", |t, a, b| {
+        self.nat_binop_known(a, b, small, types::I64, lean_nat_big_sub, |t, a, b| {
             if t.jit.by_borrow {
                 // `a` less the even word below `b` is the difference's box, and its borrow says where it's below 0: one
                 // instruction for both.
@@ -917,9 +918,9 @@ impl Translator<'_, '_> {
     /// `lean_nat_land`, `lean_nat_lor`, `lean_nat_lxor`: of the boxes, whose tags the first two leave where they are.
     fn nat_bits(&mut self, op: NatOp, a: ir::Value, b: ir::Value, small: [bool; 2]) -> ir::Value {
         let slow = match op {
-            NatOp::Land => "lean_nat_big_land",
-            NatOp::Lor => "lean_nat_big_lor",
-            NatOp::Xor => "lean_nat_big_xor",
+            NatOp::Land => lean_nat_big_land,
+            NatOp::Lor => lean_nat_big_lor,
+            NatOp::Xor => lean_nat_big_xor,
             _ => unreachable!("no operation on bits"),
         };
         self.nat_binop_known(a, b, small, types::I64, slow, |t, a, b| match op {
@@ -936,7 +937,7 @@ impl Translator<'_, '_> {
     fn nat_shr(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
         let small = [ka.small, kb.small];
         // The number's box moved by `k` has `x >> k` where a box has its number: only the tag is put back.
-        self.nat_binop_known(a, b, small, types::I64, "lean_nat_big_shiftr", |t, a, b| {
+        self.nat_binop_known(a, b, small, types::I64, lean_nat_big_shiftr, |t, a, b| {
             if let Some(k) = kb.literal.filter(|k| *k < 64) {
                 let r = t.b.ins().ushr_imm_u(a, k as i64);
                 return t.b.ins().bor_imm_u(r, 1);
@@ -972,7 +973,7 @@ impl Translator<'_, '_> {
         self.where_small(&[(a, false)], types::I64, small, |t| {
             let two = [types::I64; 2];
             let zero = t.b.ins().iconst(types::I64, 1);
-            let below = t.call_c("lean_int_big_lt", &[a, zero], &two, types::I8);
+            let below = t.call_c(lean_int_big_lt, &[a, zero], &two, types::I8);
             let [negate, keep, object, join] = std::array::from_fn(|_| t.b.create_block());
             let i = t.b.append_block_param(object, types::I64);
             let r = t.b.append_block_param(join, types::I64);
@@ -981,7 +982,7 @@ impl Translator<'_, '_> {
             }
             t.b.ins().brif(below, negate, &[], keep, &[]);
             t.b.switch_to_block(negate);
-            let v = t.call_c("lean_int_big_neg", &[a], &two[1..], types::I64);
+            let v = t.call_c(lean_int_big_neg, &[a], &two[1..], types::I64);
             let small = t.b.ins().band_imm_u(v, 1);
             t.b.ins()
                 .brif(small, join, &[v.into()], object, &[v.into()]);
@@ -989,7 +990,7 @@ impl Translator<'_, '_> {
             t.cold_code(|t| t.inc(a, 1, false));
             t.b.ins().jump(object, &[a.into()]);
             t.b.switch_to_block(object);
-            let n = t.call_c("lean_big_int_to_nat", &[i], &two[1..], types::I64);
+            let n = t.call_c(lean_big_int_to_nat, &[i], &two[1..], types::I64);
             t.b.ins().jump(join, &[n.into()]);
             t.b.switch_to_block(join);
             r
@@ -1016,7 +1017,7 @@ impl Translator<'_, '_> {
         self.b.ins().brif(scalar, large, &[], join, &[a.into()]);
         self.b.switch_to_block(large);
         let n = self.unbox_small(a);
-        let v = self.call_c("lean_big_size_t_to_int", &[n], &[types::I64], types::I64);
+        let v = self.call_c(lean_big_size_t_to_int, &[n], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
@@ -1032,7 +1033,7 @@ impl Translator<'_, '_> {
                 let not_below = IntCC::SignedGreaterThanOrEqual;
                 t.b.ins().icmp_imm_s(not_below, x, 0)
             },
-            |t| t.call_c("lean_int_big_nonneg", &[a], &[types::I64], types::I8),
+            |t| t.call_c(lean_int_big_nonneg, &[a], &[types::I64], types::I8),
         )
     }
 
@@ -1047,7 +1048,7 @@ impl Translator<'_, '_> {
         self.where_small(&[(a, false)], types::I64, small, |t| {
             let two = [types::I64; 2];
             let zero = t.b.ins().iconst(types::I64, 1);
-            let below = t.call_c("lean_int_big_lt", &[a, zero], &two, types::I8);
+            let below = t.call_c(lean_int_big_lt, &[a, zero], &two, types::I8);
             let [keep, join] = std::array::from_fn(|_| t.b.create_block());
             let r = t.b.append_block_param(join, types::I64);
             for b in [keep, join] {
@@ -1056,7 +1057,7 @@ impl Translator<'_, '_> {
             t.b.ins().brif(below, join, &[zero.into()], keep, &[]);
             t.b.switch_to_block(keep);
             t.cold_code(|t| t.inc(a, 1, false));
-            let n = t.call_c("lean_big_int_to_nat", &[a], &two[1..], types::I64);
+            let n = t.call_c(lean_big_int_to_nat, &[a], &two[1..], types::I64);
             t.b.ins().jump(join, &[n.into()]);
             t.b.switch_to_block(join);
             r
@@ -1077,10 +1078,10 @@ impl Translator<'_, '_> {
     /// `x` is `|y|` times `-1 - q`, and `|y| - 1 - r` more. `-1 - n` is `n` with its bits turned round, as `sign`, all ones, does it.
     fn int_divide(&mut self, op: IntOp, a: ir::Value, b: ir::Value) -> ir::Value {
         let (slow, quotient) = match op {
-            IntOp::Div => ("lean_int_big_div", true),
-            IntOp::Mod => ("lean_int_big_mod", false),
-            IntOp::EDiv => ("lean_int_big_ediv", true),
-            IntOp::EMod => ("lean_int_big_emod", false),
+            IntOp::Div => (lean_int_big_div, true),
+            IntOp::Mod => (lean_int_big_mod, false),
+            IntOp::EDiv => (lean_int_big_ediv, true),
+            IntOp::EMod => (lean_int_big_emod, false),
             _ => unreachable!("no division"),
         };
         let to_zero = matches!(op, IntOp::Div | IntOp::Mod);
@@ -1150,7 +1151,7 @@ impl Translator<'_, '_> {
                 lit_box,
                 [kx.small, true],
                 types::I64,
-                "lean_nat_big_mul",
+                lean_nat_big_mul,
                 |t, x, _| {
                     let xu = t.unbox_small(x);
                     let over = t.b.ins().icmp_imm_u(
@@ -1171,7 +1172,7 @@ impl Translator<'_, '_> {
                     t.b.switch_to_block(over_blk);
                     let kv = t.b.ins().iconst(types::I64, k as i64);
                     let v = t.call_c(
-                        "lean_nat_overflow_mul",
+                        lean_nat_overflow_mul,
                         &[xu, kv],
                         &[types::I64, types::I64],
                         types::I64,
@@ -1183,7 +1184,7 @@ impl Translator<'_, '_> {
             );
         }
         let small = [ka.small, kb.small];
-        self.nat_binop_known(a, b, small, types::I64, "lean_nat_big_mul", |t, a, b| {
+        self.nat_binop_known(a, b, small, types::I64, lean_nat_big_mul, |t, a, b| {
             let x = t.unbox_small(a);
             let y = t.unbox_small(b);
             let r = t.b.ins().imul(x, y);
@@ -1202,7 +1203,7 @@ impl Translator<'_, '_> {
             t.b.ins().jump(join, &[v.into()]);
             t.b.switch_to_block(over_blk);
             let v = t.call_c(
-                "lean_nat_overflow_mul",
+                lean_nat_overflow_mul,
                 &[x, y],
                 &[types::I64, types::I64],
                 types::I64,
@@ -1225,9 +1226,9 @@ impl Translator<'_, '_> {
         kb: Known,
     ) -> ir::Value {
         let slow = if div {
-            "lean_nat_big_div"
+            lean_nat_big_div
         } else {
-            "lean_nat_big_mod"
+            lean_nat_big_mod
         };
         let small = [ka.small, kb.small];
         if let Some(by) = kb.literal.and_then(Divisor::of) {
@@ -1286,9 +1287,9 @@ impl Translator<'_, '_> {
     /// are 32-bit, so their product fits 64 bits as their sum does.
     fn int_arith(&mut self, a: ir::Value, b: ir::Value, op: IntArith) -> ir::Value {
         let slow = match op {
-            IntArith::Add => "lean_int_big_add",
-            IntArith::Sub => "lean_int_big_sub",
-            IntArith::Mul => "lean_int_big_mul",
+            IntArith::Add => lean_int_big_add,
+            IntArith::Sub => lean_int_big_sub,
+            IntArith::Mul => lean_int_big_mul,
         };
         self.nat_binop(a, b, types::I64, slow, |t, a, b| {
             let (x, y) = (t.int_word(a), t.int_word(b));
@@ -1323,7 +1324,7 @@ impl Translator<'_, '_> {
             IntArith::Sub => self.b.ins().isub(x, y),
             IntArith::Mul => self.b.ins().imul(x, y),
         };
-        let v = self.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
+        let v = self.call_c(lean_big_int64_to_int, &[v], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
@@ -1339,7 +1340,7 @@ impl Translator<'_, '_> {
                 let zero = t.b.ins().iconst(types::I32, 0);
                 t.small_int(IntArith::Sub, zero, x)
             },
-            |t| t.call_c("lean_int_big_neg", &[a], &[types::I64], types::I64),
+            |t| t.call_c(lean_int_big_neg, &[a], &[types::I64], types::I64),
         )
     }
 
@@ -1363,14 +1364,14 @@ impl Translator<'_, '_> {
         let boxed = self.box_usize_small(z);
         self.b.ins().jump(join, &[boxed.into()]);
         self.b.switch_to_block(big);
-        let o = self.call_c("lean_big_int64_to_int", &[v], &[types::I64], types::I64);
+        let o = self.call_c(lean_big_int64_to_int, &[v], &[types::I64], types::I64);
         self.b.ins().jump(join, &[o.into()]);
         self.b.switch_to_block(join);
         r
     }
 
     /// spec 015 FR27: `lean_int_dec_lt` / `_le` on two small integers compare their values.
-    fn int_cmp(&mut self, a: ir::Value, b: ir::Value, cc: IntCC, slow: &str) -> ir::Value {
+    fn int_cmp(&mut self, a: ir::Value, b: ir::Value, cc: IntCC, slow: Runtime) -> ir::Value {
         self.nat_binop(a, b, types::I8, slow, |t, a, b| {
             let (x, y) = (t.int_word(a), t.int_word(b));
             t.b.ins().icmp(cc, x, y)
@@ -1447,7 +1448,7 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(panic);
         let v = self.cold_code(|t| {
             t.inc(def, 1, true);
-            let v = t.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
+            let v = t.call_c(lean_array_get_panic, &[def], &[types::I64], types::I64);
             t.count_all(&counts);
             v
         });
@@ -1484,8 +1485,8 @@ impl Translator<'_, '_> {
                 self.scalars_uset(a, i, args[2], once)
             }
             S::BytesSet | S::FloatsSet => self.scalars_set(a, args[1], args[2], small, once),
-            S::BytesPush => self.scalars_push("lean_byte_array_push", a, args[1], once),
-            S::FloatsPush => self.scalars_push("lean_float_array_push", a, args[1], once),
+            S::BytesPush => self.scalars_push(lean_byte_array_push, a, args[1], once),
+            S::FloatsPush => self.scalars_push(lean_float_array_push, a, args[1], once),
             S::BytesEmpty | S::FloatsEmpty => unreachable!("a call"),
         }
     }
@@ -1561,8 +1562,8 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(copy);
         // (stock Lean's runtime has no other names for it before v4.35.0)
         let copies = match ty {
-            types::F64 => "lean_copy_float_array",
-            _ => "lean_copy_byte_array",
+            types::F64 => lean_copy_float_array,
+            _ => lean_copy_byte_array,
         };
         let own = self.call_c(copies, &[a], &[types::I64], types::I64);
         self.b.ins().jump(join, &[own.into()]);
@@ -1593,13 +1594,7 @@ impl Translator<'_, '_> {
 
     /// spec 015 FR53: `lean_byte_array_push`, `lean_float_array_push`: one that nobody else holds and that has room takes the element in
     /// place (`m_data[m_size++] = v`); any other goes through the runtime's function `by`, which copies or grows it.
-    fn scalars_push(
-        &mut self,
-        by: &'static str,
-        a: ir::Value,
-        v: ir::Value,
-        once: bool,
-    ) -> ir::Value {
+    fn scalars_push(&mut self, by: Runtime, a: ir::Value, v: ir::Value, once: bool) -> ir::Value {
         let ty = self.b.func.dfg.value_type(v);
         let excl = (!once).then(|| self.is_exclusive(a));
         let size = self.b.ins().load(types::I64, NOTRAP, a, 8);
@@ -1639,7 +1634,7 @@ impl Translator<'_, '_> {
         self.b.switch_to_block(copy);
         let f = self.b.ins().iconst(types::I8, 0);
         let v = self.call_c(
-            "lean_copy_expand_array_nonlinear",
+            lean_copy_expand_array_nonlinear,
             &[a, f],
             &[types::I64, types::I8],
             types::I64,
@@ -1696,7 +1691,7 @@ impl Translator<'_, '_> {
         self.b.ins().jump(join, &[res.into()]);
         self.b.switch_to_block(panic);
         let res = self.call_c(
-            "lean_array_set_panic",
+            lean_array_set_panic,
             &[a, v],
             &[types::I64, types::I64],
             types::I64,

@@ -59,6 +59,8 @@ const THEOREMS_AHEAD: &str = "theorems_ahead.lean";
 const THEOREMS_AHEAD_NATIVE: &str = "theorems_ahead_native.lean";
 const OF_NO_BINDER: &str = "what_a_block_has_of_no_binder.lean";
 const BEHIND_A_THEOREM: &str = "what_runs_behind_a_theorem.lean";
+const HOLD_UP_NOBODY: &str = "checks_ahead_hold_up_nobody.lean";
+const KEEPS_ITS_WORKER: &str = "a_turn_keeps_its_worker.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -290,6 +292,73 @@ fn what_is_queued_behind_a_theorem_runs_meanwhile() {
             run_path_with(&lean, &file, &[threads], &[]),
             right,
             "{threads}"
+        );
+    }
+}
+
+/// The exit code of `lean` on `text`, none where it was still at it after a minute and was stopped.
+fn exit_code(lean: &std::path::Path, text: &str, threads: &str) -> Option<i32> {
+    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file = std::env::temp_dir().join(format!("slean-exits-{}-{n}.lean", std::process::id()));
+    std::fs::write(&file, text).expect("the file");
+    let mut c = users_command(lean);
+    c.env("SLEAN_PROOF_CACHE", "0").arg(threads).arg(&file);
+    let mut its = c.spawn().expect("run lean");
+    let from = std::time::Instant::now();
+    let code = loop {
+        if let Some(status) = its.try_wait().expect("its end") {
+            break status.code();
+        }
+        if from.elapsed().as_secs() >= 60 {
+            its.kill().expect("it's there");
+            its.wait().expect("its end");
+            break None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let _ = std::fs::remove_file(&file);
+    code
+}
+
+/// spec 014 FR107: who checks ahead takes no worker that stock Lean has for the file's own tasks: with thirteen theorems whose checks never end, or take a second or two, and few threads, a task
+/// that's queued behind them runs as it does there. (Each such check was a task of Lean's: with as many as there were workers the file stood still for good.)
+#[test]
+fn checks_ahead_hold_up_nobody() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let text = std::fs::read_to_string(data(HOLD_UP_NOBODY)).expect("the file");
+    for (exponent, threads, right) in [
+        ("14", "-j2", 13),
+        ("14", "-j3", 11),
+        ("14", "-j4", 11),
+        ("14", "-j16", 11),
+        ("7", "-j3", 11),
+        ("7", "-j4", 11),
+    ] {
+        let text = text.replace("EXPONENT", exponent);
+        for lean in [&stock.join("bin/lean"), &lean] {
+            let how = format!("{exponent}, {threads}, {}", lean.display());
+            assert_eq!(exit_code(lean, &text, threads), Some(right), "{how}");
+        }
+    }
+}
+
+/// spec 014 FR107, spec 010 FR110: a turn that waits for its check, which somebody makes ahead of it, keeps its worker, as in stock Lean, where it checks: a program that goes by that comes to
+/// its end.
+#[test]
+fn a_turn_keeps_its_worker() {
+    let (Some(lean), Some(stock)) = (lean(), slean_test_env::stock_lean()) else {
+        return;
+    };
+    let text = std::fs::read_to_string(data(KEEPS_ITS_WORKER)).expect("the file");
+    for lean in [&stock.join("bin/lean"), &lean] {
+        assert_eq!(
+            exit_code(lean, &text, "-j2"),
+            Some(11),
+            "{}",
+            lean.display()
         );
     }
 }

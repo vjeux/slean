@@ -3,12 +3,12 @@
 //! Apache 2.0) over the native metavariable context. What would make a fresh universe
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
-use crate::Checker;
 use crate::error::{R, Throw, throw};
 use crate::trace::{self, Asked, Class, Event, Piece};
 use crate::{
     ArenaCtx, Config, Cut, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
+use crate::{Checker, FxHashMap};
 use slean_kernel::level::LevelOps as _;
 use slean_term::form::{level_never_zero, level_norm_lt};
 use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Natural, Terms as _, TermsMut as _};
@@ -76,8 +76,64 @@ fn is_read_only<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<bool> {
     Ok(depth(chk, l)? < chk.ctx.mctx().level_assign_depth)
 }
 
+/// What a walk over a level knows of its parts, and what Lean's function takes for each in heartbeats (spec 001 FR5). Lean's goes through a
+/// part as often as it occurs, which can be twice as often with each step of a proof that doesn't end (`x = F 3` as a `simp` lemma): here
+/// what's asked of a part is worked out once, and counts as often.
+struct Parts<T> {
+    known: FxHashMap<LevelId, (T, u64)>,
+    beats: u64,
+    /// How often the walk met a metavariable that nobody declares: Lean's says so in a panic each time that it comes there. So a part with one
+    /// isn't kept.
+    undeclared: u32,
+}
+
+impl<T: Copy> Parts<T> {
+    fn new() -> Self {
+        Parts {
+            known: FxHashMap::default(),
+            beats: 0,
+            undeclared: 0,
+        }
+    }
+
+    fn count(&mut self, n: u64) {
+        self.beats = self.beats.saturating_add(n);
+    }
+
+    /// `anew`'s answer for the part `l`, or the one from before.
+    fn part(&mut self, l: LevelId, anew: impl FnOnce(&mut Self) -> T) -> T {
+        if let Some(&(r, beats)) = self.known.get(&l) {
+            self.count(beats);
+            return r;
+        }
+        let (before, undeclared) = (std::mem::take(&mut self.beats), self.undeclared);
+        let r = anew(self);
+        if self.undeclared == undeclared {
+            self.known.insert(l, (r, self.beats));
+        }
+        self.count(before);
+        r
+    }
+}
+
 /// `hasAssignableLevelMVar l`
 pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
+    if !chk.st.level(l).has_mvar() {
+        return false;
+    }
+    let mut parts = Parts::new();
+    let r = has_assignable_in(chk, l, &mut parts);
+    chk.ctx.charge_heartbeats(parts.beats);
+    r
+}
+
+/// The same of a part. In heartbeats Lean's takes two for each metavariable that it comes to, and up to one where a part has none (as
+/// measured on 6,000 levels at random; those aren't counted).
+fn has_assignable_in<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l: LevelId,
+    parts: &mut Parts<bool>,
+) -> bool {
     if !chk.st.level(l).has_mvar() {
         return false;
     }
@@ -87,14 +143,18 @@ pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) 
             // `isLevelMVarAssignable`
             let depth = match chk.ctx.mctx().level_depth(l) {
                 Some(depth) => depth.clone(),
-                None => C::undeclared_level(chk, l),
+                None => {
+                    parts.undeclared += 1;
+                    C::undeclared_level(chk, l)
+                }
             };
+            parts.count(2);
             depth >= chk.ctx.mctx().level_assign_depth
         }
-        LevelView::Succ(a) => has_assignable(chk, a),
-        LevelView::Max(a, b) | LevelView::IMax(a, b) => {
-            has_assignable(chk, a) || has_assignable(chk, b)
-        }
+        LevelView::Succ(a) => has_assignable_in(chk, a, parts),
+        LevelView::Max(a, b) | LevelView::IMax(a, b) => parts.part(l, |parts| {
+            has_assignable_in(chk, a, parts) || has_assignable_in(chk, b, parts)
+        }),
         _ => false,
     }
 }
@@ -597,15 +657,16 @@ fn get_max_args<C: ArenaCtx>(
     l: LevelId,
     normalized: bool,
     out: &mut Vec<LevelId>,
+    parts: &mut Parts<LevelId>,
 ) {
     match chk.st.level_view(l) {
         LevelView::Max(a, b) => {
-            get_max_args(chk, a, normalized, out);
-            get_max_args(chk, b, normalized, out);
+            get_max_args(chk, a, normalized, out, parts);
+            get_max_args(chk, b, normalized, out, parts);
         }
         _ if !normalized => {
-            let n = normalize(chk, l);
-            get_max_args(chk, n, true, out);
+            let n = normalize_in(chk, l, parts);
+            get_max_args(chk, n, true, out, parts);
         }
         _ => out.push(l),
     }
@@ -617,13 +678,26 @@ fn acc_max<C: ArenaCtx>(
     result: LevelId,
     prev: LevelId,
     k: u32,
+    parts: &mut Parts<LevelId>,
 ) -> LevelId {
-    let p = chk.st.mk_succ_n(prev, k);
+    let p = add_offset(chk, prev, k, parts);
     if result == LevelId::ZERO {
         p
     } else {
+        parts.count(1);
         chk.st.mk_max(result, p)
     }
+}
+
+/// `Level.addOffset l k`
+fn add_offset<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l: LevelId,
+    k: u32,
+    parts: &mut Parts<LevelId>,
+) -> LevelId {
+    parts.count(k.into());
+    chk.st.mk_succ_n(l, k)
 }
 
 /// `Level.normalize l` (Lean's, `src/Lean/Level.lean`: its `max` arguments sorted by `normLt`,
@@ -632,13 +706,40 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
     if already_normalized_cheap(chk, l) {
         return l;
     }
+    let mut parts = Parts::new();
+    let r = normalize_anew(chk, l, &mut parts);
+    chk.ctx.charge_heartbeats(parts.beats);
+    r
+}
+
+/// The same of a part.
+fn normalize_in<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l: LevelId,
+    parts: &mut Parts<LevelId>,
+) -> LevelId {
+    match already_normalized_cheap(chk, l) {
+        true => l,
+        false => parts.part(l, |parts| normalize_anew(chk, l, parts)),
+    }
+}
+
+/// `Level.normalize` of an `l` that isn't in its normal form at a glance. In heartbeats Lean's takes one for each level that it makes and one
+/// for each partition of its sort, and nothing else (as measured: the same on 4,000 levels at random).
+fn normalize_anew<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    l: LevelId,
+    parts: &mut Parts<LevelId>,
+) -> LevelId {
     let (u, k) = chk.st.to_offset(l);
     match chk.st.level_view(u) {
         LevelView::Max(l1, l2) => {
             let mut lvls = Vec::new();
-            get_max_args(chk, l1, false, &mut lvls);
-            get_max_args(chk, l2, false, &mut lvls);
-            slean_base::sort::qsort(&mut lvls, |&a, &b| level_norm_lt(chk, a, b));
+            get_max_args(chk, l1, false, &mut lvls, parts);
+            get_max_args(chk, l2, false, &mut lvls, parts);
+            let lt = |&a: &LevelId, &b: &LevelId| level_norm_lt(chk, a, b);
+            let partitions = slean_base::sort::qsort_partitions(&mut lvls, lt);
+            parts.count(partitions as u64);
             // `skipExplicit`, `isExplicitSubsumed`
             let first = lvls
                 .iter()
@@ -659,21 +760,22 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             for j in i + 1..lvls.len() {
                 let (curr, curr_k) = chk.st.to_offset(lvls[j]);
                 if curr != prev {
-                    result = acc_max(chk, result, prev, k + prev_k);
+                    result = acc_max(chk, result, prev, k + prev_k, parts);
                 }
                 prev = curr;
                 prev_k = curr_k;
             }
-            acc_max(chk, result, prev, k + prev_k)
+            acc_max(chk, result, prev, k + prev_k, parts)
         }
         LevelView::IMax(l1, l2) => {
             if level_never_zero(chk, l2) {
                 let m = chk.st.mk_max(l1, l2);
-                let n = normalize(chk, m);
-                chk.st.mk_succ_n(n, k)
+                parts.count(1);
+                let n = normalize_in(chk, m, parts);
+                add_offset(chk, n, k, parts)
             } else {
-                let l1 = normalize(chk, l1);
-                let l2 = normalize(chk, l2);
+                let l1 = normalize_in(chk, l1, parts);
+                let l2 = normalize_in(chk, l2, parts);
                 // `mkIMaxAux`
                 let one = chk.st.mk_succ(LevelId::ZERO);
                 let r = if l2 == LevelId::ZERO {
@@ -683,9 +785,10 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
                 } else if l1 == l2 {
                     l1
                 } else {
+                    parts.count(1);
                     chk.st.mk_imax(l1, l2)
                 };
-                chk.st.mk_succ_n(r, k)
+                add_offset(chk, r, k, parts)
             }
         }
         _ => l,
@@ -801,6 +904,64 @@ mod tests {
             _c: NameId,
         ) -> Option<(Cut, bool)> {
             None
+        }
+    }
+
+    /// spec 001 FR5: `Level.normalize` and `hasAssignableLevelMVar` take as many heartbeats as in stock Lean.
+    #[test]
+    fn a_walk_over_a_level_counts_what_leans_does() {
+        let (base, env) = (Store::new().freeze(), Env::new());
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let [n_p, n_u] = ["p", "u"].map(|n| chk.st.mk_name_from_dotted(n));
+        let (p, u) = (chk.st.mk_param(n_p), chk.st.mk_level_mvar(n_u));
+        let declared = LMVarDecl {
+            level: u,
+            depth: Some(0u64.into()),
+        };
+        let (zero, all) = (Natural::ZERO, vec![declared]);
+        let mctx = MCtx::new(zero.clone(), zero, Vec::new(), all, [], []);
+        chk.ctx.0 = mctx;
+        let normal = |chk: &mut Checker<'_, StubCtx>, l| {
+            let mut parts = Parts::new();
+            normalize_in(chk, l, &mut parts);
+            parts.beats
+        };
+        // What `Level.normalize` takes in stock Lean 4.36.0, by `IO.getNumHeartbeats`.
+        let s = &mut chk.st;
+        let ([p1, u1], one) = ([p, u].map(|l| s.mk_succ(l)), s.mk_succ(LevelId::ZERO));
+        let (pu, by_u) = (s.mk_max(p, u), s.mk_imax(p, u));
+        let inner = s.mk_max(p1, u1);
+        let inner = s.mk_max(u, inner);
+        let of_leans = [
+            (pu, 2),
+            (s.mk_max(u, p), 2),
+            (s.mk_succ(pu), 4),
+            (s.mk_max(p1, p1), 2),
+            (s.mk_max(p, inner), 6),
+            (s.mk_max(LevelId::ZERO, p), 1),
+            (by_u, 1),
+            (s.mk_imax(u, p1), 4),
+            (s.mk_succ_n(by_u, 2), 3),
+            (s.mk_max(by_u, p), 3),
+            (s.mk_succ_n(one, 0), 0),
+        ];
+        for (i, (l, beats)) in of_leans.into_iter().enumerate() {
+            assert_eq!(normal(&mut chk, l), beats, "level {i}");
+        }
+        // A level that's in the next one three times: Lean's goes through each, and here the count is all that grows so.
+        let mut grown = u;
+        let of_leans = [5, 23, 78, 244, 743, 2241, 6736, 20222];
+        for step in 0..60 {
+            let next = chk.st.mk_succ(grown);
+            let by = chk.st.mk_imax(grown, next);
+            grown = chk.st.mk_max(next, by);
+            let beats = normal(&mut chk, grown);
+            assert_eq!(beats, *of_leans.get(step).unwrap_or(&beats), "step {step}");
+            assert!(step < 40 || beats > 1 << 40, "step {step}: {beats}");
+            let mut parts = Parts::new();
+            assert!(!has_assignable_in(&mut chk, LevelId::ZERO, &mut parts));
+            assert!(has_assignable_in(&mut chk, grown, &mut parts));
+            assert_eq!(parts.beats, 2, "it ends at the first that it finds");
         }
     }
 

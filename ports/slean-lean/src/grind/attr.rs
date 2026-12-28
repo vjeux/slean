@@ -282,7 +282,6 @@ pub fn extension_has_fun_cc_attr(
 }
 
 /// `isGlobalSplit declName` (tactic-meta track): a builtin split, or a type tagged `[grind cases]`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isGlobalSplit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_global_split(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = state(
@@ -525,11 +524,6 @@ pub fn get_extension_q(
 /// dispatched to the extension (or, for `symbol`, `norm` and `unfold`, which only the default
 /// `[grind]` attribute takes, to their own stores).
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
 pub fn entry_lam_add(
     m: &mut lean_types::monad::MetaM<'_>,
     stx: lean_obj::Obj,
@@ -776,11 +770,6 @@ fn meta_run_prime<T>(
 /// `mkGrindAttr`'s `erase` body (`_lam_0`, `MetaM`): `declName`'s entry erased from the store
 /// it belongs to (cases types, extensionality theorems, injectivity theorems, function
 /// congruence, or E-matching theorems).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_0",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
 pub fn mk_grind_attr_lam_0(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: lean_obj::Obj,

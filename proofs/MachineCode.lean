@@ -13,44 +13,44 @@ table says only where they are:
 
 | here | in the code | as read |
 |---|---|---|
-| `lean_uint8_add` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::word_op` | `da17620f` |
+| `lean_uint8_add` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::word_op` | `23a948a8` |
 | `lean_uint8_div`, `byLiteral.lean_uint8_div` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::divide` | `404b6cfe` |
 | `divided`, and the machine's own division (`whole`) | `engines/slean-ir/src/jit/ops.rs` `Translator::divide_words` | `2ca420bd` |
 | `lean_uint8_to_uint16` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::convert` | `cf6952c7` |
 | `lean_uint64_mix_hash` | `engines/slean-ir/src/jit/ops.rs` `Translator::mix_hash` | `de308f7d` |
-| `lean_uint64_to_nat`, `ofMasked.lean_uint64_to_nat`, and `USize`'s | `engines/slean-ir/src/jit/ops.rs` `Translator::usize_to_nat` | `8e1a7e40` |
+| `lean_uint64_to_nat`, `ofMasked.lean_uint64_to_nat`, and `USize`'s | `engines/slean-ir/src/jit/ops.rs` `Translator::usize_to_nat` | `cc53f35f` |
 | `clear_iconst`, `clear_uextend`, `clear_band`, `clear_ushr` | `engines/slean-ir/src/jit/mod.rs` `Translator::top_bit_clear_at` | `469db09e` |
 | `from_boxed`: what is taken out of a box | `engines/slean-ir/src/jit/ops.rs` `Translator::unbox_small` | `caa13e3e` |
 | `boxed` | `engines/slean-ir/src/jit/ops.rs` `Translator::box_usize_small` | `42be9e9f` |
 | `lean_float_add`, `lean_float32_minimum_number`, `lean_float_of_bits` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::float` | `64bc6e5b` |
 | `lean_float_to_uint8`, `lean_int64_to_float32`, `lean_float_to_float32` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::run` | `95d7047c` |
-| `lean_byte_array_get`, `lean_float_array_uset`, `lean_sarray_size` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::scalar_array` | `7c35f724` |
-| `lean_array_set` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::array_set` | `54adbac4` |
+| `lean_byte_array_get`, `lean_float_array_uset`, `lean_sarray_size` and the others | `engines/slean-ir/src/jit/ops.rs` `Translator::scalar_array` | `dd5e5928` |
+| `lean_array_set` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::array_set` | `ed82366e` |
 | `lean_array_uset`, `lean_array_fset` | `engines/slean-ir/src/jit/ops.rs` `Translator::array_uset` | `0b63ba7e` |
 | `lean_array_swap` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::array_swap` | `6572b86c` |
 | `lean_array_uswap`, `lean_array_fswap` | `engines/slean-ir/src/jit/ops.rs` `Translator::array_uswap` | `c6557b47` |
 | `leaves.lean_uint8_mod` and the others | `engines/slean-ir/src/jit/leaves.rs` `Translator::leaves` | `6b176838` |
-| `leaves.lean_nat_mod`, `ofSmall.leaves.lean_nat_mod` | `engines/slean-ir/src/jit/leaves.rs` `Translator::nat_leaves` | `3eb97c5c` |
+| `leaves.lean_nat_mod`, `ofSmall.leaves.lean_nat_mod` | `engines/slean-ir/src/jit/leaves.rs` `Translator::nat_leaves` | `9072746d` |
 | `Leaves`: the numbers that `leaves` is given | `engines/slean-ir/src/jit/leaves.rs` `Leaves::of` | `b4f0e579` |
-| `lean_nat_sub` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_sub` | `c9f4adc5` |
-| `lean_nat_add` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_add` | `3fa2fbee` |
+| `lean_nat_sub` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_sub` | `1fa4a244` |
+| `lean_nat_add` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_add` | `25a67086` |
 | `inRoom.lean_nat_add` | `engines/slean-ir/src/jit/small.rs` `Translator::sum_in_room` | `314955c9` |
-| `lean_nat_mul` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_mul` | `28905b75` |
-| `lean_nat_div`, `lean_nat_mod`, and where one is known small | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_div_mod` | `40b09c6f` |
-| `byPower.lean_nat_div`, `byOther.lean_nat_mod` and the others by a literal | `engines/slean-ir/src/jit/divisor.rs` `Translator::nat_by_literal` | `a0c99a3b` |
+| `lean_nat_mul` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_mul` | `52c482e4` |
+| `lean_nat_div`, `lean_nat_mod`, and where one is known small | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_div_mod` | `07134654` |
+| `byPower.lean_nat_div`, `byOther.lean_nat_mod` and the others by a literal | `engines/slean-ir/src/jit/divisor.rs` `Translator::nat_by_literal` | `7fd2ad26` |
 | `Divisor`: the numbers that `byOther` is given | `engines/slean-ir/src/jit/divisor.rs` `Divisor::of` | `7e797be0` |
-| `lean_nat_land`, `lean_nat_lor`, `lean_nat_lxor` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_bits` | `f7c8bab8` |
-| `lean_nat_shiftr` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_shr` | `490db8c0` |
+| `lean_nat_land`, `lean_nat_lor`, `lean_nat_lxor` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_bits` | `928b5019` |
+| `lean_nat_shiftr` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_shr` | `c530d2fd` |
 | `lean_nat_pred`, `ofSmall.lean_nat_pred` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_pred` | `7a37bd61` |
 | `lean_nat_dec_eq`, `lean_nat_dec_lt`, `lean_nat_dec_le` in every form | `engines/slean-ir/src/jit/ops.rs` `Translator::cmp_small` | `cd0d6b06` |
-| `lean_nat_abs` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_abs` | `c29fb8d7` |
-| `l_Int_toNat` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_to_nat` | `f0d9e147` |
-| `lean_nat_to_int` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_to_int` | `6ca4af71` |
-| `lean_int_add`, `lean_int_sub`, `lean_int_mul` | `engines/slean-ir/src/jit/ops.rs` `Translator::small_int` | `dc98dace` |
-| `lean_int_neg` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_neg` | `cf0268e9` |
-| `lean_int_div`, `lean_int_mod`, `lean_int_ediv`, `lean_int_emod` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_divide` | `34523fc7` |
-| `lean_int_dec_lt`, `lean_int_dec_le` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_cmp` | `dec0f502` |
-| `lean_int_dec_nonneg` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_nonneg` | `38b19312` |
+| `lean_nat_abs` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_abs` | `a382fe91` |
+| `l_Int_toNat` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_to_nat` | `488f1200` |
+| `lean_nat_to_int` | `engines/slean-ir/src/jit/ops.rs` `Translator::nat_to_int` | `ab41cbf5` |
+| `lean_int_add`, `lean_int_sub`, `lean_int_mul` | `engines/slean-ir/src/jit/ops.rs` `Translator::small_int` | `8be7f3a5` |
+| `lean_int_neg` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_neg` | `f9786058` |
+| `lean_int_div`, `lean_int_mod`, `lean_int_ediv`, `lean_int_emod` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_divide` | `2d7c3ccb` |
+| `lean_int_dec_lt`, `lean_int_dec_le` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_cmp` | `bf2a73c9` |
+| `lean_int_dec_nonneg` | `engines/slean-ir/src/jit/ops.rs` `Translator::int_nonneg` | `6b2c81bc` |
 
 A function has more than one form where the generator knows something of the operand: a divisor, a factor or a shift that's a literal
 (`byLiteral`; of a product's first factor `byFirst`), a word whose top bit is clear (`ofMasked`), a number that this code has just boxed

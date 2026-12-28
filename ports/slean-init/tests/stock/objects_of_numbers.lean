@@ -5,7 +5,7 @@ counts as a heartbeat (`numbers_count_as_in_stock_lean`, slean-init). A line for
 result: a `Rat`, or a cell for each term that it writes anew. Their number is said here by hand and taken off.
 -/
 
-/-- `f ()`, made where this stands: a call that may have an effect isn't moved behind the counter's second reading, as Lean 4.34.1's compiler does with `f ()` itself. -/
+/-- `f ()`, made where this stands: a call that may have an effect isn't moved behind the counter's second reading, as the compiler of Lean 4.33.1 and 4.34.1 does with `f ()` itself. -/
 @[noinline] def made {α : Type} (f : Unit → α) : IO α := return f ()
 
 /-- What `f` takes in heartbeats, and whoever calls it. (Compiled code can make something for the first call alone, so the least of two.) -/
@@ -33,6 +33,9 @@ def ofNat (n : Nat) : Bool := n == 123456789
 
 def numerators : List Int := [0, 1, -1, 7, 2 ^ 31 - 1, 2 ^ 31, -2 ^ 31, -2 ^ 31 - 1, 2 ^ 63 - 1, 2 ^ 63, -2 ^ 63 - 1, 3 ^ 90, -7 ^ 60]
 def denominators : List Nat := [1, 6, 2 ^ 31, 2 ^ 63 - 1, 2 ^ 63, 5 * 2 ^ 80]
+
+/-- `a < b`. (An instance that's named in a function is made where the function is, in Lean 4.34.1's compiled code.) -/
+@[noinline] def less (a b : Rat) : Bool := decide (a < b)
 
 def rationals : IO Unit := do
   let all := numerators.flatMap fun n => denominators.map (mkRat n)

@@ -607,7 +607,6 @@ pub mod exports {
     pub fn mk(m: &mut MetaM<'_>, lvl: Level, xs: LArray<Expr>) -> R<Expr> {
         super::mk(m, &lvl, &v(&xs))
     }
-    #[lean_obj::lean_export("Lean.Meta.PProdN.proj", boxed)]
     pub fn proj(k: &Nat, i: &Nat, t: Expr, e: Expr) -> Expr {
         super::proj(n(k), n(i), &t, &e)
     }

@@ -1,9 +1,9 @@
 //! spec 043 FR34: who reaches what an environment has of its imports.
 //!
-//! A module's record has what its run asked its imports in vain (`proofs/AddedNames.lean`). It's right only while each
+//! A module's record has what its run asked its imports (`proofs/ChangedNames.lean`). It's right only while each
 //! function that gets at the imports' constants, at a module's data or at its part of a table does what the proof says
-//! of it: it notes that it found nothing, it asks for one module's part as a whole, or it looks at what no addition
-//! changes. So each such function stands in the proof's table of the code, with the digits that it was read with (spec
+//! of it: it notes the name that it asks for, it asks for one module's part as a whole, or it looks at what no edit
+//! changes for a module that stays. So each such function stands in the proof's table of the code, with the digits that it was read with (spec
 //! 003 FR35), and this check is red for one that doesn't.
 //!
 //! The same holds for each function that notes a question ([`NOTES`]): with its digits in the table, nobody takes a
@@ -20,10 +20,10 @@ use std::path::{Path, PathBuf};
 use syn::visit::{self, Visit};
 
 /// The proof whose table has them.
-const PROOF: &str = "proofs/AddedNames.lean";
+const PROOF: &str = "proofs/ChangedNames.lean";
 
 /// The accessors of what an environment has of its imports: every constant, the module of each name, a module's data,
-/// what its files are, each module's part of a table.
+/// what its files are, each module's part of a table; and of a theorem's constant the proof, without a note.
 const ACCESSORS: &[&str] = &[
     "constants_unrecorded",
     "update_constants_unrecorded",
@@ -35,6 +35,7 @@ const ACCESSORS: &[&str] = &[
     "regions",
     "imported_entries",
     "imported_module_entries",
+    "value_unrecorded",
 ];
 
 /// The functions that hand it on as it is. (Whoever calls one says what it asked for.)
@@ -66,8 +67,14 @@ const TABLES: &[&str] = &[
 
 /// What notes a question, by the ends of their paths; in the source of `asked` itself ([`ASKED`]) by their names alone.
 const NOTES: &[&str] = &[
-    "asked::nobody_has",
-    "asked::not_shown",
+    "asked::name",
+    "asked::code_of",
+    "asked::proof_of",
+    "asked::constant_given",
+    "looks_into_a_proof",
+    "asked::by_code",
+    "asked::for_all_runs",
+    "asked::space",
     "asked::place_of",
     "asked::all_ending_as",
     "asked::all_ending_in",
@@ -75,12 +82,14 @@ const NOTES: &[&str] = &[
     "asked::everything",
     "asked::met_the_limit",
     "asked::counted",
+    "asked::count_read",
+    "asked::count_taken",
     "asked::outside",
     "asked::as_well",
     "asked::so_far",
     "asked::take",
     "asked::give",
-    "asked::not_in",
+    "asked::looked_in",
     "asked::through",
     "asked::programs",
     "observe::counted",
@@ -132,7 +141,7 @@ const FREE: &[(&str, &[&str])] = &[
 /// Where a function goes through a door.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Through {
-    /// `name`, or `Type::name` for one of a type's: the function, the outermost one.
+    /// `name`, or `Type::name` for one of a type's: the function, the outermost one, or the static whose value has it.
     of: String,
     door: String,
     line: usize,
@@ -280,6 +289,14 @@ impl<'a> Visit<'a> for Find {
         self.function(&f.sig.ident, &f.attrs, |find| visit::visit_item_fn(find, f));
     }
 
+    fn visit_item_static(&mut self, s: &'a syn::ItemStatic) {
+        self.function(&s.ident, &s.attrs, |find| visit::visit_item_static(find, s));
+    }
+
+    fn visit_item_const(&mut self, c: &'a syn::ItemConst) {
+        self.function(&c.ident, &c.attrs, |find| visit::visit_item_const(find, c));
+    }
+
     fn visit_impl_item_fn(&mut self, f: &'a syn::ImplItemFn) {
         self.function(&f.sig.ident, &f.attrs, |find| {
             visit::visit_impl_item_fn(find, f)
@@ -409,7 +426,7 @@ pub fn check(root: &Path) -> Result<usize, String> {
 
 pub const USAGE: &str = "  import-doors
       spec 043 FR34: every function that gets at what an environment has of its imports, or notes a question to
-      them, is one that the proof of skipping modules (proofs/AddedNames.lean) was read against. Pre-push runs it.
+      them, is one that the proof of skipping modules (proofs/ChangedNames.lean) was read against. Pre-push runs it.
 ";
 
 pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -481,10 +498,7 @@ mod tests {
                 "module_data",
             ),
             ("asked::everything(\"it\"); 0", "asked::everything"),
-            (
-                "m! { slean_rt::containers::asked::nobody_has(n) }",
-                "asked::nobody_has",
-            ),
+            ("m! { slean_rt::containers::asked::name(n) }", "asked::name"),
             ("if a { given_state(ext); }; 0", "given_state"),
             ("(|| header.module_data().len())()", "module_data"),
             // what comes behind one that's free is another question
@@ -504,6 +518,19 @@ mod tests {
             assert_eq!(red(&text, &["B::new_one"]), [""; 0], "{body}");
             // (a row of another function of the name is none of this one's)
             assert_eq!(red(&text, &["new_one", "C::new_one"]).len(), 1);
+        }
+    }
+
+    /// spec 043 FR34: what the value of a static or a constant has is entered by the name of that.
+    #[test]
+    fn a_static_that_has_a_question_is_entered_by_its_name() {
+        for text in [
+            "static LIST: [Field; 1] = [of(asked::through)];",
+            "const LIST: fn(&Obj) = asked::through;",
+        ] {
+            let want = "a.rs:1: `LIST`, by `asked::through`";
+            assert_eq!(red(text, &[]), [want], "{text}");
+            assert_eq!(red(text, &["LIST"]), [""; 0], "{text}");
         }
     }
 

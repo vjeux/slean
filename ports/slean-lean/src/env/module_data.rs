@@ -402,6 +402,9 @@ fn write_module_slean(
     // pack that's in their place by then.)
     let packs = imported.iter().filter_map(|(path, root, pack)| {
         let pack = pack.or_else(|| slean_olean_abi::reader::pack_of(*root));
+        if pack.is_none() {
+            slean_rt::containers::asked::everything("an import that is no pack");
+        }
         Some((path.as_str(), pack?))
     });
     slean_pack::made_of::write(&made_at, given, packs).map_err(|e| at(&e))?;
@@ -2894,10 +2897,10 @@ fn finalize_loop(
         Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("regularInitAttr"),
     );
-    // Parallel import (crate::env::parallel_import): the pure extensions' imported states,
-    // computed on workers from the start, each taken at its extension's index below.
+    // Parallel import (crate::env::parallel_import): the imported states that slean's own functions make,
+    // handed in before the first of them, each taken at its extension's index below.
     let at_first = persistent_env_extensions();
-    let mut prefetch = if i == 0 {
+    let mut prefetch = (i == 0).then(|| {
         crate::env::parallel_import::start(&at_first, for_good, |j| {
             let d = at_first.get(j).expect("in range");
             let s = fpe_get_state(
@@ -2908,9 +2911,7 @@ fn finalize_loop(
                 .imported_entries()
                 .clone()
         })
-    } else {
-        None
-    };
+    });
     // spec 011 FR30: the extensions another import closure's modules registered keep their initial
     // states here
     let outside =

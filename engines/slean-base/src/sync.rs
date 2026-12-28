@@ -733,8 +733,7 @@ where
     F: for<'scope> FnOnce(Scope<'scope, 'env>) -> T,
 {
     std::thread::scope(|s| {
-        let here = 0u8;
-        let _lends = slean_os::lend::Lends::above((&raw const here).addr());
+        let _lends = slean_os::lend::Lends::above(crate::stack::here());
         f(Scope::of(s))
     })
 }
