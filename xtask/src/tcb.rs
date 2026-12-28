@@ -138,9 +138,15 @@ pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, Strin
     bring_toolchain(root, None, &|dir| made_of(dir, root, any_library))?;
     if let Err(why) = fit() {
         eprintln!("building the toolchain the checks run: {why}");
-        let own = (!any_library).then_some("--library");
-        let args: Vec<&str> = ["xtask", "slean"].into_iter().chain(own).collect();
-        cargo(root, &args)?;
+        // (by this program itself: its profile says how that's compiled, and not `cargo_command`)
+        let own = std::env::current_exe().map_err(|e| e.to_string())?;
+        let mut slean = Command::new(own);
+        slean.current_dir(root).arg("slean");
+        slean.args((!any_library).then_some("--library"));
+        let built = slean.status().map_err(|e| format!("xtask slean: {e}"))?;
+        if !built.success() {
+            return Err("`xtask slean` failed".into());
+        }
     }
     fit()?;
     crate::util::lean_sysroot()?;
@@ -1027,9 +1033,13 @@ fn mathlib() -> Result<(String, std::ffi::OsString), String> {
     Ok((commit, path))
 }
 
+/// Cargo, as each check here asks it of the crates' tests: without incremental compilation, whatever this machine's environment says. That puts a crate together of many small
+/// objects, of which a linker takes those that somebody needs; without it there are few, and one brings along what clashes, or what nobody defines. So a test
+/// can link in one way and not in the other. (Dec 28: slean-rt's own unit tests had the crate twice, `lean_array_mk` and 19 others; a landing's machines
+/// compiled incrementally and were right, the cycle's didn't and were red.)
 fn cargo_command(root: &Path) -> Command {
     let mut c = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
-    c.current_dir(root);
+    c.current_dir(root).env("CARGO_INCREMENTAL", "0");
     c
 }
 
@@ -1047,7 +1057,15 @@ fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{NO_TESTS, TOOLCHAIN, accepted, bring_toolchain, made_of, verdict};
+    use super::{NO_TESTS, TOOLCHAIN, accepted, bring_toolchain, cargo_command, made_of, verdict};
+
+    /// spec 004 FR54: the crates' tests are compiled and linked in one way on every machine.
+    #[test]
+    fn the_tests_are_built_alike_everywhere() {
+        let c = cargo_command(".".as_ref());
+        let mut told = c.get_envs();
+        assert!(told.any(|(k, v)| k == "CARGO_INCREMENTAL" && v == Some("0".as_ref())));
+    }
     use std::process::Command;
     use std::time::{Duration, Instant};
 
