@@ -62,7 +62,7 @@ one that has changed since it was read.
 | `noted`, `all` | `engines/slean-rt/src/containers/asked.rs` `everything` | `3e58472f` |
 | `noted`, `outside` | `engines/slean-rt/src/containers/asked.rs` `outside` | `f8054927` |
 | the same: from when on a program may run, until the record is taken | `engines/slean-rt/src/containers/asked.rs` `programs` | `15073a3f` |
-| one run's record: whose it is | `engines/slean-rt/src/containers/asked.rs` `told` | `293a41c2` |
+| one run's record: whose it is | `engines/slean-rt/src/containers/asked.rs` `told` | `802944d1` |
 | the same: what another run asked for the import that this one is given | `engines/slean-rt/src/containers/asked.rs` `as_well` | `60998f5f` |
 | the same: written when its files are | `engines/slean-rt/src/containers/asked.rs` `take` | `93d069b1` |
 | the same: beside which file, and which runs have none | `ports/slean-lean/src/elab/frontend.rs` `write_what_it_asked` | `5d3c948b` |

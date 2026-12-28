@@ -16,7 +16,7 @@ use slean_base::in_vain::{EACH_MODULE, Record};
 use slean_base::observe::Event;
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::Mutex;
-use slean_rt::session::SessionLocal;
+use slean_rt_core::session::SessionLocal;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed, Ordering::SeqCst};
 
 /// Whether this process writes records: off, nobody is told of anything.
@@ -49,7 +49,7 @@ pub fn on() -> bool {
 }
 
 fn told(f: impl FnOnce(&mut Record)) {
-    if slean_rt::session::enabled() && !slean_rt::session::bound() {
+    if slean_rt_core::session::enabled() && !slean_rt_core::session::bound() {
         NOBODYS.store(true, SeqCst);
     }
     RECORD.with(|r| f(&mut r.lock().unwrap_or_else(|e| e.into_inner())));
@@ -280,7 +280,7 @@ pub fn through(m: &Obj) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use slean_rt::session::Session;
+    use slean_rt_core::session::Session;
     use std::collections::BTreeSet;
 
     fn name(s: &str) -> Name {
