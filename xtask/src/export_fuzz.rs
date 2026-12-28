@@ -329,15 +329,15 @@ struct Case {
     /// The line of each declaration, and its names.
     declared: Vec<(usize, Vec<String>)>,
     done: Vec<String>,
-    /// The lines of the declarations that are broken.
+    /// The lines of the declarations that aren't as Lean has them: they're broken, or have another name ([`Case::called_otherwise`]).
     broken: Vec<usize>,
     /// The operations of [`BY_NAME`] that are broken.
     computed: Vec<&'static str>,
 }
 
 impl Case {
-    /// The operations of [`BY_NAME`] that are broken or made of what is: their definitions name it, or name what names it, and so on.
-    fn made_of_broken(&self) -> Vec<&'static str> {
+    /// Which of `names`, each behind `space`, are [`Case::broken`] or made of what is: their declarations name it, or name what names it, and so on.
+    fn made_of_broken(&self, space: &str, names: &[&'static str]) -> Vec<&'static str> {
         let read = |l: &String| serde_json::from_str::<Value>(l).unwrap_or_default();
         let lines: Vec<Value> = self.lines.iter().map(read).collect();
         // The line of each expression, and of the declaration of each name.
@@ -348,8 +348,8 @@ impl Case {
         let its_names = |l: usize| names_of(&lines[l]).into_iter().map(move |n| (n, l));
         let declared: HashMap<u64, usize> =
             (self.declared.iter().flat_map(|(l, _)| its_names(*l))).collect();
-        let is_made_of_broken = |op: &&str| {
-            let is_it = |n: &String| n.strip_prefix("Nat.") == Some(*op);
+        let is_made_of_broken = |name: &&str| {
+            let is_it = |n: &String| n.strip_prefix(space) == Some(*name);
             let at = self
                 .declared
                 .iter()
@@ -371,7 +371,12 @@ impl Case {
             }
             false
         };
-        BY_NAME.into_iter().filter(is_made_of_broken).collect()
+        names.iter().copied().filter(is_made_of_broken).collect()
+    }
+
+    /// Whether slean's kernel has no type for a string literal here: `String`, with all that it's made of, isn't a Lean release's own (spec 014 FR64).
+    fn has_another_string(&self) -> bool {
+        !self.made_of_broken("", &["String"]).is_empty()
     }
 
     /// The same case with the operations `computed` called otherwise ([`called`]): definitions like any other then, to a kernel that computes them by
@@ -395,16 +400,21 @@ impl Case {
             }
             lines.push(l.clone());
         }
-        let names = |names: &Vec<String>| names.iter().map(|n| called(n, computed)).collect();
-        Some(Case {
+        let mut other = Case {
             lines,
-            declared: (self.declared.iter())
-                .map(|(l, n)| (*l, names(n)))
-                .collect(),
+            declared: self.declared.clone(),
             done: self.done.clone(),
             broken: self.broken.clone(),
             computed: Vec::new(),
-        })
+        };
+        for (line, names) in &mut other.declared {
+            let now: Vec<String> = names.iter().map(|n| called(n, computed)).collect();
+            if now != *names {
+                other.broken.push(*line);
+                *names = now;
+            }
+        }
+        Some(other)
     }
 }
 
@@ -609,7 +619,9 @@ enum Answer {
     Accept,
     /// The declaration refused, by one of its names where the checker says one, and all that it says.
     Refuse(Option<String>, String),
-    /// Neither: what it said instead.
+    /// slean refuses nothing, and says nothing of this declaration: it has a string literal, and [`Case::has_another_string`].
+    NoString(String),
+    /// None of these: what it said instead.
     Other(String),
 }
 
@@ -635,6 +647,16 @@ impl Answer {
                 .or_else(|| compared.iter().find_map(|c| first.strip_prefix(c)));
             let plain = name.map(|name| name.replace(['«', '»'], ""));
             return Answer::Refuse(plain, out.to_string());
+        }
+        let before = "slean: unsupported: slean-kernel cannot check '";
+        let behind =
+            "' (a literal of 'String', which is none of a Lean release that this kernel knows)";
+        if code == Some(2)
+            && out.is_empty()
+            && let Some(of) = err.trim_end().strip_prefix(before)
+            && let Some(of) = of.strip_suffix(behind)
+        {
+            return Answer::NoString(of.to_string());
         }
         Answer::Other(format!("exit {code:?}: {} {}", out.trim(), err.trim()))
     }
@@ -716,6 +738,7 @@ fn judge(
                 ));
             }
         }
+        Answer::NoString(_) if accepts && case.has_another_string() => {}
         a if *a != theirs => wrong.push(format!("slean: {a:?}, stock Lean: {theirs:?}")),
         _ => {}
     }
@@ -734,10 +757,11 @@ fn judge(
 /// Whether the answers `ours` to a case are those of a kernel that doesn't compute the operations `computed` by their names, whatever stock Lean's
 /// are: it does, and slean computes one only once its definition is Lean's (spec 014 FR63; DIFFERENCES.md, "Literals and native `Nat` operations").
 /// `other`: what's said where those have other names, by which nobody computes. There all has to be right, and slean's verdict the same, of the same
-/// declaration. (The words needn't be: an exception's terms are given in stock Lean's words, by a check that goes by the names.)
+/// declaration. (The words needn't be: an exception's terms are given in stock Lean's words, by a check that goes by the names. And a string literal that has a
+/// type here may have none there: an operation that `String` is made of can be Lean's by all that counts, and by another name it isn't.)
 fn is_by_name(ours: &[Answer], other: &Judged, computed: &[&str]) -> bool {
     let verdict = |a: &Answer| match a {
-        Answer::Accept => Some(None),
+        Answer::Accept | Answer::NoString(_) => Some(None),
         Answer::Refuse(Some(of), _) => Some(Some(of.clone())),
         _ => None,
     };
@@ -804,13 +828,19 @@ pub fn run(
                 let case = case(n, &bases, &slow);
                 let name = format!("case-{n}");
                 let mut its = judge(&case, &dir, &name, &stock, &slean)?;
+                if let (Answer::NoString(of), true) = (&its.ours[0], its.wrong.is_empty()) {
+                    println!(
+                        "known: case {n} ({}): `String` is no Lean release's own there, so slean says nothing of {of}, which has a string literal (spec 014 FR64)",
+                        case.done.join("; ")
+                    );
+                }
                 // An operation that's broken itself is asked about by another name whatever was said: slean mustn't compute it by this one. One that's made of
                 // what's broken can still be Lean's own (a proof's value says nothing of what it computes), so of it that's asked only where slean's answer isn't
                 // stock Lean's. (Case 1798419928530580: with another `Nat.beq._f` slean refuses `Nat.div.go.match_1`, and so does stock Lean, in the same words,
                 // once `Nat.beq` has another name.)
                 let computed = match its.wrong.is_empty() {
                     true => case.computed.clone(),
-                    false => case.made_of_broken(),
+                    false => case.made_of_broken("Nat.", &BY_NAME),
                 };
                 if let Some(other) = case.called_otherwise(&computed) {
                     let name = format!("{name}-otherwise");
@@ -921,6 +951,27 @@ mod tests {
                 "{x:?}"
             );
         }
+        // What slean says of a string literal where `String` isn't Lean's own, and nothing that's like it: another type, or a word more.
+        let says = |of: &str| {
+            format!(
+                "slean: unsupported: slean-kernel cannot check 'A.«b c»' (a literal of '{of}', which is none of a Lean release that this kernel knows)\n"
+            )
+        };
+        let string = says("String");
+        assert_eq!(
+            Answer::of(Some(2), "", &string),
+            Answer::NoString("A.«b c»".into())
+        );
+        let more = format!("{string}and more\n");
+        for (code, out, err) in [
+            (Some(2), "", &says("Nat")),
+            (Some(2), "", &more),
+            (Some(2), accept, &string),
+            (Some(0), "", &string),
+        ] {
+            let x = Answer::of(code, out, err);
+            assert!(matches!(x, Answer::Other(_)), "{x:?}");
+        }
         // A constructor that is not the kernel's names its declaration too.
         let made = "Lean default kernel rejects the solution: Invalid constructor T.mk\n";
         // So does a quotient constant, once the rest is accepted.
@@ -994,6 +1045,8 @@ mod tests {
             other.declared[0].1,
             ["Nat.beq'", "Nat.beq'.match_1", "Nat.beqs", "beq"]
         );
+        // (what has another name isn't Lean's own any more)
+        assert_eq!((case.broken.len(), other.broken), (0, vec![3]));
         assert!(case.called_otherwise(&[]).is_none());
     }
 
@@ -1044,20 +1097,30 @@ mod tests {
             (2, "Nat.beq"),
             (4, "Nat.ble"),
         ];
-        let made_of = |broken: u64| {
-            let case = Case {
-                lines: lines.iter().map(Value::to_string).collect(),
-                declared: of.map(|(n, name)| (at(n), vec![name.to_string()])).into(),
-                done: vec![],
-                broken: vec![at(broken)],
-                computed: vec![],
-            };
-            case.made_of_broken()
+        let case = |broken: u64| Case {
+            lines: lines.iter().map(Value::to_string).collect(),
+            declared: of.map(|(n, name)| (at(n), vec![name.to_string()])).into(),
+            done: vec![],
+            broken: vec![at(broken)],
+            computed: vec![],
         };
+        let made_of = |broken: u64| case(broken).made_of_broken("Nat.", &BY_NAME);
         for of_beq in [6, 5, 3, 2] {
             assert_eq!(made_of(of_beq), ["beq"], "{of_beq}");
         }
         assert_eq!(made_of(4), ["ble"]);
+        // (`T` as `String`: it's made of `c`, and by its recursor alone)
+        let another = |broken: u64| {
+            let mut case = case(broken);
+            let of = |names: &Vec<String>| names[0] == "T";
+            let of_t = case.declared.iter_mut().find(|(_, names)| of(names));
+            of_t.unwrap().1 = vec!["String".into()];
+            case.has_another_string()
+        };
+        assert_eq!(
+            [6, 5, 3, 2, 4].map(another),
+            [true, true, false, false, false]
+        );
     }
 
     /// spec 040 FR103, spec 014 FR63: an answer that isn't stock Lean's is right only where the operation's other name changes nothing about it, and
@@ -1086,6 +1149,16 @@ mod tests {
             &judged(refuse("Nat.beq'._f", ""), &[])
         ));
         assert!(is(&all(&Answer::Accept), &judged(Answer::Accept, &[])));
+        // (a string literal that has no type refuses nothing, on either side; and nothing that's refused is excused by one)
+        let no_string = Answer::NoString("f".into());
+        assert!(is(&all(&Answer::Accept), &judged(no_string.clone(), &[])));
+        assert!(is(&all(&no_string), &judged(no_string.clone(), &[])));
+        assert!(!is(&mine, &judged(no_string.clone(), &[])));
+        assert!(!is(
+            &all(&no_string),
+            &judged(refuse("Nat.div.go", "in full"), &[])
+        ));
+        assert!(!is(&all(&no_string), &judged(no_string, &["another word"])));
         // (no verdict is none, and all threads have to say the same)
         let none = Answer::Other("exit None".into());
         assert!(!is(&all(&none), &judged(none.clone(), &[])));
