@@ -238,6 +238,8 @@ Who gets at what an environment has of its imports, each with its question, and 
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `get_state_unsafe_export` | `109919ef` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `modify_state_impl_export` | `660f6b7f` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_get_state` | `eb50f042` |
+| `table`: every module's part, noted by `persistent_get_state` | `ports/slean-lean/src/server/library_suggestions/sine_qua_non.rs` `imported_trigger_maps` | `4c899e43` |
+| `table`: every module's part, noted by `persistent_get_state` | `ports/slean-lean/src/server/library_suggestions/symbol_frequency.rs` `imported_maps` | `ed088b9c` |
 | `table`: a program is given the state of one, or its function is | `ports/slean-lean/src/env/environment.rs` `persistent_modify_state` | `de8861b7` |
 | a module's file, by its path and which one it is; not how large | `ports/slean-lean/src/env/free_regions.rs` `free_regions` | `fa04bca5` |
 | `all`: a table of Lean's with a function of a program's | `ports/slean-lean/src/env/module_data.rs` `compute_ext_entries_with` | `be694a70` |
