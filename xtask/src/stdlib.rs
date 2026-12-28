@@ -2622,7 +2622,7 @@ mod tests {
         if !super::made_for().is_x86_64() {
             return;
         }
-        let dir = std::env::temp_dir().join(format!("slean-emptied-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("slean-register-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("a directory");
         let source = dir.join("quotient.rs");
         let text = "#![crate_type = \"lib\"]\n#[unsafe(no_mangle)]\npub fn quotient(m: i64, p: f64) -> f64 {\n    m as f64 / p\n}\n";
