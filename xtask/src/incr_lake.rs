@@ -124,7 +124,7 @@ fn lake(
 
 /// Every output under `ws/.lake/build` (its `lib` and `ir`), each pack cut at its payload's end
 /// with its records kept apart (their bytes, not their modification times), by path.
-fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
+pub(crate) fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let mut out = BTreeMap::new();
     let build = ws.join(".lake/build");
     let mut stack = vec![build.join("lib"), build.join("ir")];
@@ -143,16 +143,28 @@ fn outputs(ws: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
                 .map_err(|e| e.to_string())?
                 .to_string_lossy()
                 .into_owned();
-            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let bytes = match std::fs::read(&p) {
+                // (another build that still runs has taken it away meanwhile)
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                bytes => bytes.map_err(|e| format!("{}: {e}", p.display()))?,
+            };
             // A module's setup is Lake's input for its `lean` run, written before every run: one
             // that did not run again has its last run's, naming the artifacts that run read.
             if rel.ends_with(".setup.json") {
                 continue;
             }
-            if rel.ends_with(".slean") {
+            // (an empty one is none: it says that the module has no outputs, whatever a package's pack has of it, `slean_pack::held::hide`)
+            if rel.ends_with(".slean") && !bytes.is_empty() {
                 // (its Lake records one by one, whose times move)
                 out.insert(rel.clone(), lake_traces::without_lake_records(bytes));
-                for (k, r) in lake_traces::read_pack(&p).unwrap_or_default() {
+                // (one that this xtask can't read would compare as one without records)
+                let records = lake_traces::read_pack(&p).ok_or_else(|| {
+                    format!(
+                        "{}: no pack of a slean with this xtask's number",
+                        p.display()
+                    )
+                })?;
+                for (k, r) in records {
                     out.insert(format!("{rel}#{k}"), r.data);
                 }
             } else {

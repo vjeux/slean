@@ -1,0 +1,249 @@
+Ways by which a run is given code that an import brings along, each two modules above the function that an edit changes (spec 043 FR34).
+
+--! case an initializer's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+@[noinline] def f (n : Nat) : Nat := g n + 0
+initialize r : IO.Ref Nat ← IO.mkRef (f 5)
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{← r.get}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case an initializer's code, by a function two modules below that nobody sees
+--! runs
+--! file A.lean
+module
+public def g (n : Nat) : Nat := n + 1
+--! file M.lean
+module
+public meta import A
+@[noinline] public meta def f (n : Nat) : Nat := g n + 0
+public meta initialize r : IO.Ref Nat ← IO.mkRef (f 5)
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{← r.get}"
+--! then
+--! file A.lean
+module
+public def g (n : Nat) : Nat := n + 2
+
+--! case a macro's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+@[noinline] def f (n : Nat) : Nat := g n + 0
+syntax "what_f_says" : term
+macro_rules | `(what_f_says) => return Syntax.mkNumLit (toString (f 5))
+--! file B.lean
+import M
+def x : Nat := what_f_says
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a simproc's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean Meta Simp
+@[noinline] def f (n : Nat) : Nat := g n + 0
+opaque what : Nat
+axiom what_is (n : Nat) : what = n
+simproc what_f_says (what) := fun _ => do
+  let n := mkNatLit (f 5)
+  return .done { expr := n, proof? := some (mkApp (mkConst ``what_is) n) }
+--! file B.lean
+import M
+theorem t : what < 100 := by simp
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case an unexpander's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean PrettyPrinter
+@[noinline] def f (n : Nat) : Nat := g n + 0
+opaque what : Nat → Nat
+@[app_unexpander what] def unexpandWhat : Unexpander := fun _ => return Syntax.mkNumLit (toString (f 5))
+--! file B.lean
+import M
+#check what 0
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a linter's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean Elab Command
+@[noinline] def f (n : Nat) : Nat := g n + 0
+def says : Linter where run _ := logInfo m!"{f 5}"
+initialize addLinter says
+--! file B.lean
+import M
+def x : Nat := 0
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case an attribute's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+@[noinline] def f (n : Nat) : Nat := g n + 0
+initialize registerBuiltinAttribute {
+  name := `says
+  descr := "says what f says"
+  add := fun _ _ _ => logInfo m!"{f 5}" }
+--! file B.lean
+import M
+@[says] def x : Nat := 0
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a deriving handler's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean Elab
+@[noinline] def f (n : Nat) : Nat := g n + 0
+class Says (α : Type) where
+initialize registerDerivingHandler ``Says fun _ => do logInfo m!"{f 5}"; return true
+--! file B.lean
+import M
+structure S where
+  x : Nat
+deriving Says
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a function that is taken by a name made while it runs, two modules above another one
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+@[noinline] def fs.f1 (n : Nat) : Nat := g n + 0
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd liftCoreM do
+  let f ← unsafe evalConst (Nat → Nat) (`fs ++ Name.mkSimple s!"f{(← pure 0) + 1}")
+  logInfo m!"{f 5}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a table's function that sees the imports, whose code comes to one two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean
+@[noinline] def f (n : Nat) : Nat := g n + 0
+initialize ext : SimplePersistentEnvExtension Nat Nat ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun s n => s + n
+    addImportedFn := fun _ => f 5 }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{ext.getState (← getEnv)}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case a parser's code, by a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+import Lean
+open Lean Parser
+@[noinline] def f (n : Nat) : Nat := g n + 0
+def tells : Parser := { fn := fun _ s => s.mkUnexpectedError s!"it says {f 5}" }
+@[combinator_formatter tells] def tells.formatter : PrettyPrinter.Formatter := pure ()
+@[combinator_parenthesizer tells] def tells.parenthesizer : PrettyPrinter.Parenthesizer := pure ()
+@[term_parser] def tellsTerm : Parser := leading_parser "tells" >> tells
+--! file B.lean
+import M
+def x : Nat := 1
+#check tells
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case an elaborator's code, whose instance of a class calls a function two modules below
+--! runs
+--! file A.lean
+def g (n : Nat) : Nat := n + 1
+--! file M.lean
+import A
+class Says (α : Type) where says : Nat → Nat
+@[noinline] def f (n : Nat) : Nat := g n + 0
+instance : Says Nat := ⟨f⟩
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{Says.says Nat 5}"
+--! then
+--! file A.lean
+def g (n : Nat) : Nat := n + 2
+
+--! case native_decide on a function two modules above another one
+--! runs
+--! file A.lean
+module
+public def g (n : Nat) : Nat := n + 1
+--! file M.lean
+module
+import A
+@[noinline] public def f (n : Nat) : Nat := g n + 0
+--! file B.lean
+import M
+theorem t : f 5 = 6 := by first | native_decide | sorry
+--! then
+--! file A.lean
+module
+public def g (n : Nat) : Nat := n + 2

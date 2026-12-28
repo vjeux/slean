@@ -225,10 +225,14 @@ fn with_temp_file<R>(
     f: impl FnOnce(&mut TacticM<'_>, Obj, FilePath) -> TacticResult<R>,
 ) -> TacticResult<R> {
     use lean_types::ProdApi;
-    let hp = lift_io(t, lean_types::externs::init::system::io::create_temp_file())?;
+    // (of the file nobody hears: slean's own code writes it, reads it and takes it away)
+    let made =
+        slean_rt::observe::for_nobody(lean_types::externs::init::system::io::create_temp_file);
+    let hp = lift_io(t, made)?;
     let (handle, path) = (hp.fst().clone(), hp.snd().clone());
     let r = f(t, handle, path.clone());
-    let fin = lift_io(t, lean_types::externs::init::system::io::remove_file(&path));
+    let gone = || lean_types::externs::init::system::io::remove_file(&path);
+    let fin = lift_io(t, slean_rt::observe::for_nobody(gone));
     match (r, fin) {
         (r, Ok(_)) => r,
         (_, Err(e)) => Err(e),

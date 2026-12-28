@@ -2253,6 +2253,7 @@ fn mvars_all_but(
     mut ok: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, ExprId) -> bool,
     mut ok_level: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, NameId) -> bool,
 ) -> bool {
+    let mut seen = FxHashSet::default();
     let mut walk: Walk = Walk::new(e);
     while let Some(x) = walk.next(&chk.st, |x, n| n.has_mvar() && !known.contains(&x)) {
         match chk.st.expr_view(x) {
@@ -2262,13 +2263,14 @@ fn mvars_all_but(
                 }
             }
             slean_term::ExprView::Sort(l) => {
-                if !levels_all(chk, l, &mut ok_level) {
+                if !levels_all(chk, l, &mut seen, &mut ok_level) {
                     return false;
                 }
             }
             slean_term::ExprView::Const(_, us) => {
                 let us = chk.st.levels(us).to_vec();
-                if !us.into_iter().all(|l| levels_all(chk, l, &mut ok_level)) {
+                let mut all = |l| levels_all(chk, l, &mut seen, &mut ok_level);
+                if !us.into_iter().all(&mut all) {
                     return false;
                 }
             }
@@ -2278,17 +2280,19 @@ fn mvars_all_but(
     true
 }
 
-/// Whether `ok` holds of each universe metavariable (by name) of `l`.
+/// Whether `ok` holds of each universe metavariable (by name) of `l`. In a part that's in `seen` it held of each: a level can have one several
+/// times, and that one another, and so on.
 fn levels_all(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     l: slean_term::LevelId,
+    seen: &mut FxHashSet<slean_term::LevelId>,
     ok: &mut impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, NameId) -> bool,
 ) -> bool {
     match chk.st.level_view(l) {
         TLevelView::Zero | TLevelView::Param(_) => true,
-        TLevelView::Succ(a) => levels_all(chk, a, ok),
+        TLevelView::Succ(a) => levels_all(chk, a, seen, ok),
         TLevelView::Max(a, b) | TLevelView::IMax(a, b) => {
-            levels_all(chk, a, ok) && levels_all(chk, b, ok)
+            !seen.insert(l) || levels_all(chk, a, seen, ok) && levels_all(chk, b, seen, ok)
         }
         TLevelView::MVar(n) => ok(chk, n),
     }

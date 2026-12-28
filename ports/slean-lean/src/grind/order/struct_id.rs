@@ -201,7 +201,6 @@ pub fn entry_go_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
 
 /// `getStructId? type`: the order structure id of `type` (classified once per goal, failures
 /// cached) when the `order` option is on.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.getStructId?", boxed)]
 pub fn get_struct_id(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Nat>> {
     if !grind_ctx(g).config().order() {
         return Ok(LOption::none());

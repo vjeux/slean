@@ -423,7 +423,7 @@ fn release_version(crate_version: &str) -> String {
     let own = Toolchain::own();
     let read = |name: &str| std::fs::read_to_string(own.as_ref()?.root().join(name)).ok();
     version_named(
-        read("slean-release.json").as_deref(),
+        read(slean_base::releases::MANIFEST).as_deref(),
         read("slean-build.json").as_deref(),
         crate_version,
     )
@@ -431,19 +431,17 @@ fn release_version(crate_version: &str) -> String {
 
 /// [`release_version`] of the toolchain's `slean-release.json` and `slean-build.json` texts.
 fn version_named(release: Option<&str>, build: Option<&str>, crate_version: &str) -> String {
-    let says = |t: Option<&str>, key: &str| {
-        let t = slean_base::json::Tree::of(t?).ok()?;
-        t.get(key)?.as_str().map(str::to_string)
+    if let Some(number) = release.and_then(slean_base::releases::number_in) {
+        return number;
+    }
+    let commit = |text: &str| {
+        let build = slean_base::json::Tree::of(text).ok()?;
+        Some(build.get("commit")?.as_str()?.to_string())
     };
-    if let Some(tag) = says(release, "tag")
-        && let Some((_, v)) = tag.rsplit_once("-slean.")
-    {
-        return v.to_string();
+    match build.and_then(commit) {
+        Some(commit) => format!("dev ({commit})"),
+        None => crate_version.to_string(),
     }
-    if let Some(commit) = says(build, "commit") {
-        return format!("dev ({commit})");
-    }
-    crate_version.to_string()
 }
 
 #[cfg(test)]

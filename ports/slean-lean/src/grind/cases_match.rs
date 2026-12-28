@@ -32,7 +32,6 @@ names! {
 
 /// `isMatchCondCandidate e`: a `∀`-chain of closed-left-hand-side equations (or binders the
 /// rest depends on) ending in `False`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isMatchCondCandidate", lends = [0], boxed)]
 pub fn is_match_cond_candidate(e: &Expr) -> bool {
     fn go(e: &Expr) -> bool {
         if let ExprView::ForallE {
@@ -57,8 +56,6 @@ pub fn is_match_cond_candidate(e: &Expr) -> bool {
 }
 
 /// `addMatchCondsToAlt alt` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToAlt", lends = [0])]
 pub fn add_match_conds_to_alt(alt: &Expr) -> Expr {
     let ExprView::ForallE {
         binder_type: d,
@@ -153,21 +150,8 @@ fn with_new_eqs<R>(
     lp(m, targets, targets_new, 0, Vec::new(), Vec::new(), k)
 }
 
-/// `addMatchCondsToSplitter`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.addMatchCondsToSplitter",
-    boxed
-)]
-pub fn entry_add_match_conds_to_splitter(splitter_type: Expr, num_alts: &Nat) -> Expr {
-    add_match_conds_to_splitter(&splitter_type, num_alts.to_small().unwrap_or(usize::MAX))
-}
-
 /// `casesMatch.mkMotiveAndRefls mvarId e app`: the splitter's motive (the goal under equations
 /// between the discriminants and fresh locals) and the equations' reflexivity proofs.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.casesMatch.mkMotiveAndRefls",
-    boxed
-)]
 pub fn mk_motive_and_refls(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -213,10 +197,6 @@ pub fn mk_motive_and_refls(
 
 /// `casesMatch.updateTags mvarId mvars`: the new goals tagged `tag`, or `tag.i` when there are
 /// several.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.CasesMatch.0.Lean.Meta.Grind.casesMatch.updateTags",
-    boxed
-)]
 pub fn update_tags(m: &mut MetaM<'_>, mvar_id: MVarId, mvars: &LArray<Expr>) -> Res<()> {
     let tag: Name = crate::meta::tactic_util::get_tag(m, &mvar_id)?;
     let all: Vec<&Expr> = mvars.iter().collect();
@@ -319,14 +299,4 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
             .map(|x| crate::data::vocab::expr::mvar_id_bang(x))
             .collect())
     })
-}
-
-/// `casesMatch`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.casesMatch", boxed)]
-pub fn entry_cases_match(
-    m: &mut MetaM<'_>,
-    mvar_id: MVarId,
-    e: Expr,
-) -> Res<lean_types::List<MVarId>> {
-    Ok(lean_types::List::from_vec(cases_match(m, mvar_id, e)?))
 }

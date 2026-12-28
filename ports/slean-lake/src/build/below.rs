@@ -11,17 +11,20 @@
 use crate::build::infos;
 use crate::build::job_m::Store;
 use crate::build::module_imports::{Roots, SharedModKey};
+use crate::build::native_slean::{Named, Names, names_of};
 use crate::build::nobodys;
 use lean_obj::external::{ExternalClass, ExternalValue};
-use lean_obj::{LArray, Obj, Shared, Value};
+use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
-use slean_base::sync::{LazyLock, Mutex, OnceLock};
+use slean_base::sync::{Arc, LazyLock, Mutex, OnceLock};
 use slean_ir::code::FnSlots;
+use slean_pack::changes::View;
 use slean_rt::containers::tree_map::raw as tree;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::path::Path;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -36,6 +39,8 @@ struct Module {
     module: Shared<Obj>,
     /// Its name's number: two packages may have one of the same name, and the walk goes by names.
     name: u32,
+    /// Its name, by its hash.
+    hash: u64,
     /// Whether it's the root of an executable ([`Roots`]).
     is_root: bool,
     imports: OnceLock<Vec<Import>>,
@@ -63,6 +68,15 @@ enum Of {
 struct Files {
     plain: (Shared<Obj>, u8),
     all: (Shared<Obj>, u8),
+    /// The pack that they're in, if they're in one that this build's traces name.
+    named: Option<Arc<Named>>,
+}
+
+/// The pack that the files `arts` are in (`ImportArtifacts`), if this build's traces name it.
+fn named_by(names: &Names, arts: &Obj) -> Option<Arc<Named>> {
+    let files = LArray::<Obj>::cast_ref(arts).get(0)?;
+    let first = LArray::<Obj>::cast_ref(files).get(0)?;
+    names.at(Path::new(LString::cast_ref(first).as_str()))
 }
 
 /// What the walk knows of a name: that it has files of it, whether the server's and the private part are among them, and which visits
@@ -127,6 +141,7 @@ impl Table {
             let new = Module {
                 module: Shared::new(m.clone()),
                 name: n.name(SharedModKey::of(Name::cast_ref(name))),
+                hash: slean_rt::containers::name::hash_of(name),
                 is_root: crate::config::config_target::is_a_root(m),
                 imports: OnceLock::new(),
                 files: OnceLock::new(),
@@ -183,6 +198,8 @@ struct Walk<'a> {
     ws: &'a Obj,
     /// spec 031 FR138: an import that nobody builds is none of the modules, and may bring some.
     nobodys: nobodys::Below,
+    /// The build's.
+    names: &'a Names,
     q: Vec<Entry>,
     /// By a name's number.
     known: Vec<u8>,
@@ -227,7 +244,7 @@ impl<'a> Walk<'a> {
         needs_meta: bool,
         log: Obj,
     ) -> Result<Obj, Obj> {
-        let (table, ws) = (self.table, self.ws);
+        let (table, ws) = (self.table, (self.ws, self.names));
         let module = table.module(m);
         let its = || module.module.get().clone();
         let input = || infos::input(its());
@@ -264,26 +281,183 @@ impl<'a> Walk<'a> {
     }
 }
 
+/// What a walk over the modules below another one begins with, and whom it asks: the module's imports `direct_imports`, their files
+/// `direct_arts`, and whether it isn't of the module system; `asks` asks the index of the build whose store is `store`, and `keeps` says
+/// whether both facets that it's asked for are Lake's own.
+pub(crate) struct From<'a> {
+    pub(crate) roots: Roots,
+    pub(crate) importer: &'a str,
+    pub(crate) direct_imports: &'a LArray<Obj>,
+    pub(crate) direct_arts: Obj,
+    pub(crate) non_module: bool,
+    pub(crate) asks: Asks<'a>,
+    pub(crate) keeps: bool,
+    pub(crate) store: &'a Store,
+    pub(crate) ctx: &'a Obj,
+}
+
+/// The table of the build whose store is `store`, in its object.
+fn table_of(store: &Store) -> Obj {
+    crate::build::fetch::kept_in(store, "below", || class().wrap(Table::default()))
+}
+
 /// `fetchTransImportArts directImports directArts nonModule` within a port: the direct
 /// artifacts extended with every transitively reachable module's import artifacts (all of them
-/// under `import all` or when already private), meta and all visits tracked apart. `asks` asks the index of the build whose store is
-/// `store`, and `keeps` says whether both facets that it's asked for are Lake's own.
-#[allow(clippy::too_many_arguments)]
-pub(crate) fn trans_import_arts(
-    mut roots: Roots,
-    importer: &str,
-    direct_imports: &LArray<Obj>,
-    direct_arts: Obj,
-    non_module: bool,
-    asks: Asks<'_>,
-    keeps: bool,
-    store: &Store,
-    ctx: &Obj,
+/// under `import all` or when already private), meta and all visits tracked apart.
+pub(crate) fn trans_import_arts(from: From<'_>, log: Obj) -> Result<(Obj, Obj), Obj> {
+    let cmp = |a: &Obj, b: &Obj| {
+        slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+    };
+    let (kept, mut s) = (table_of(from.store), from.direct_arts.clone());
+    let table = class().get(&kept).expect("a table");
+    let log = visit_below(table, from, log, |m, files, all| {
+        let (arts, _) = if all { &files.all } else { &files.plain };
+        let name = field(table.module(m).module.get(), 1).clone();
+        let before = std::mem::replace(&mut s, Obj::boxed(0));
+        s = tree::insert(&cmp, before, name, arts.get().clone());
+    })?;
+    Ok((s, log))
+}
+
+/// The packs that a module is given: what [`trans_import_arts`] puts into its setup, without that.
+///
+/// Whether a module runs again is asked of each module above one that changed, on all threads at once, and each has thousands below it. So
+/// nothing here takes a lock or counts who holds an object, but for the direct imports.
+pub(crate) struct Below {
+    /// The object of the build's [`Table`].
+    table: Obj,
+    /// In the order of the modules' names' hashes.
+    rows: Vec<Row<At>>,
+}
+
+/// One of the modules that a module is given, or Lean's own library, as `lean` gets it. `pack`: the one that it's in, or where that's found.
+#[derive(Clone, Copy)]
+pub(crate) struct Row<P> {
+    /// The module's name, by its hash; 0 for the library.
+    pub(crate) module: u64,
+    pub(crate) view: View,
+    pub(crate) pack: P,
+}
+
+enum At {
+    /// The pack of the module's [`Files`].
+    Module(u32),
+    /// A direct import's.
+    Direct(Arc<Named>),
+}
+
+impl Below {
+    /// The modules, each with its pack.
+    pub(crate) fn rows(&self) -> impl Iterator<Item = Row<&Arc<Named>>> + Clone {
+        let table = class().get(&self.table).expect("a table");
+        self.rows.iter().map(|row| {
+            let pack = match &row.pack {
+                At::Direct(named) => named,
+                At::Module(m) => {
+                    let files = table.module(*m).files.get();
+                    let named = files.and_then(|files| files.named.as_ref());
+                    named.expect("a row is made of a module whose pack is known")
+                }
+            };
+            Row {
+                module: row.module,
+                view: row.view,
+                pack,
+            }
+        })
+    }
+}
+
+/// The packs that Lake would give the module that `from` is of. None where one of the modules is no pack that this build's traces name, or where a
+/// job had something to say, which only the setup itself can say again.
+pub(crate) fn packs_below(from: From<'_>) -> Result<Option<Below>, Obj> {
+    let (kept, names) = (table_of(from.store), names_of(from.store));
+    let table = class().get(&kept).expect("a table");
+    let view = |has: u8| {
+        // (with the private part it gets all of them: `ImportArtifacts.oleanParts`)
+        if has & PRIVATE != 0 {
+            View::All
+        } else {
+            View::Plain
+        }
+    };
+    let direct = |mut all: Vec<Option<(u32, Row<At>)>>, name: &Obj, arts: &Obj| {
+        let key = SharedModKey::of(Name::cast_ref(name));
+        let row = named_by(&names, arts).map(|named| {
+            let row = Row {
+                module: slean_rt::containers::name::hash_of(name),
+                view: view(parts_of(arts)),
+                pack: At::Direct(named),
+            };
+            (table.numbers(|n| n.name(key)), row)
+        });
+        all.push(row);
+        all
+    };
+    let mut rows = tree::foldl(&from.direct_arts, Vec::new(), direct);
+    let log = visit_below(
+        table,
+        from,
+        LArray::<Obj>::new().into_obj(),
+        |m, files, all| {
+            let module = table.module(m);
+            let (_, has) = if all { &files.all } else { &files.plain };
+            // (what isn't kept was made for this walk alone)
+            let is_kept = module
+                .files
+                .get()
+                .is_some_and(|files| files.named.is_some());
+            let row = || Row {
+                module: module.hash,
+                view: view(*has),
+                pack: At::Module(m),
+            };
+            rows.push(is_kept.then(|| (module.name, row())));
+        },
+    )?;
+    let Some(rows) = rows.into_iter().collect::<Option<Vec<_>>>() else {
+        return Ok(None);
+    };
+    if log_len(&log) > 0 {
+        return Ok(None);
+    }
+    // (of a module that got wider on the way, or of two of one name, the last is given)
+    let mut seen: Vec<bool> = Vec::new();
+    let mut rows: Vec<Row<At>> = (rows.into_iter().rev())
+        .filter_map(|(name, row)| {
+            let name = name as usize;
+            if name >= seen.len() {
+                seen.resize((name + 1).next_power_of_two(), false);
+            }
+            (!std::mem::replace(&mut seen[name], true)).then_some(row)
+        })
+        .collect();
+    // order: two modules whose names have one hash come as the walk has them; where that's another way round, so is their digest, and the module runs
+    rows.sort_by_key(|row| row.module);
+    Ok(Some(Below { table: kept, rows }))
+}
+
+/// Walks the modules below the one that `from` is of, as Lake does, and gives `put` each that Lake's walk puts into the setup, in this order: the
+/// module's number, its files, and whether it's all of them.
+fn visit_below(
+    table: &Table,
+    from: From<'_>,
     log: Obj,
-) -> Result<(Obj, Obj), Obj> {
-    let class = class();
-    let kept = crate::build::fetch::kept_in(store, "below", || class.wrap(Table::default()));
-    let (table, ws) = (class.get(&kept).expect("a table"), field(ctx, 1));
+    mut put: impl FnMut(u32, &Files, bool),
+) -> Result<Obj, Obj> {
+    let From {
+        mut roots,
+        importer,
+        direct_imports,
+        direct_arts,
+        non_module,
+        asks,
+        keeps,
+        store,
+        ctx,
+    } = from;
+    let ws = field(ctx, 1);
+    let names = names_of(store);
     let mut walk = Walk {
         table,
         keeps,
@@ -291,6 +465,7 @@ pub(crate) fn trans_import_arts(
         non_module,
         ws,
         nobodys: nobodys::Below::default(),
+        names: &names,
         q: Vec::new(),
         known: Vec::new(),
     };
@@ -303,9 +478,9 @@ pub(crate) fn trans_import_arts(
             Some(m) => direct.push((table.number(m), import_all, is_meta)),
             None => {
                 let name = Name::cast_ref(ic.field(0));
-                let brought = walk
-                    .nobodys
-                    .modules(name, || importer.to_owned(), ws, &mut log)?;
+                let brought =
+                    walk.nobodys
+                        .modules(name, || importer.to_owned(), (ws, &*names), &mut log)?;
                 direct.extend(brought.iter().map(|m| (table.number(m), true, true)));
             }
         }
@@ -327,10 +502,6 @@ pub(crate) fn trans_import_arts(
     for (m, ..) in &direct {
         log = root(table.module(*m), log)?;
     }
-    let cmp = |a: &Obj, b: &Obj| {
-        slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
-    };
-    let mut s = direct_arts;
     while let Some(Entry {
         m,
         import_all,
@@ -351,20 +522,21 @@ pub(crate) fn trans_import_arts(
         let info = || infos::module_export_info(module.module.get().clone());
         let of = |info: &Obj| {
             let with = |arts: &Obj| (Shared::new(arts.clone()), parts_of(arts));
+            let all = field(info, 4);
             Files {
                 plain: with(field(info, 1)),
-                all: with(field(info, 4)),
+                all: with(all),
+                named: named_by(&names, all),
             }
         };
         let (files, l) = walk.said(&module.files, info, of, log)?;
-        let (arts, has) = if want_all { &files.all } else { &files.plain };
+        let (_, has) = if want_all { &files.all } else { &files.plain };
         let known = walk.known(module.name);
         *known = *known & (ALL_VISITED | META_VISITED) | has;
-        let name = field(module.module.get(), 1).clone();
-        s = tree::insert(&cmp, s, name, arts.get().clone());
+        put(m, &files, want_all);
         log = walk.enqueue(m, import_all, needs_meta, l)?;
     }
-    Ok((s, log))
+    Ok(log)
 }
 
 #[cfg(test)]
@@ -448,6 +620,7 @@ mod tests {
                 non_module: false,
                 ws: &ws,
                 nobodys: nobodys::Below::default(),
+                names: &Names::default(),
                 q: Vec::new(),
                 known: Vec::new(),
             };

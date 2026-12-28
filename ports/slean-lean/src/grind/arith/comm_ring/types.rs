@@ -24,9 +24,7 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as 
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::semiring_m::{
     Context as SemiringContext, ContextApi as _,
 };
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{
-    EqCnstr, PolyDerivation, PolyDerivationView,
-};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr;
 
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
@@ -48,17 +46,6 @@ pub fn eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> Ordering {
         .cmp(c2.sugar())
         .then_with(|| degree(c1.p()).cmp(&degree(c2.p())))
         .then_with(|| c1.id().cmp(c2.id()))
-}
-
-/// `PolyDerivation.p d`: the polynomial the derivation ends with.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.PolyDerivation.p", boxed)]
-pub fn poly_derivation_p(d: &PolyDerivation) -> Poly {
-    match d.view() {
-        PolyDerivationView::Input { p } => p.clone(),
-        PolyDerivationView::Step { p, .. } => p.clone(),
-        PolyDerivationView::NormEq0 { p, .. } => p.clone(),
-        _ => unreachable!(),
-    }
 }
 
 /// `RingM.run ringId x` (RingM.lean): `x` with the ring id, `checkCoeffDvd := false`.

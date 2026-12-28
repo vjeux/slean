@@ -722,7 +722,6 @@ fn expose_diff_app(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<(Expr, Exp
 /// current environment and local context; a kernel error is thrown with its message.
 /// (`instantiateExprMVars` and `instantiateMVars` run the same `lean_instantiate_expr_mvars`;
 /// the latter only skips it for a term without metavariables, which it returns unchanged.)
-#[lean_obj::lean_export("Lean.Meta.checkWithKernel", boxed)]
 pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
     let e = m.instantiate_mvars(e);
     let lctx = m.lctx().clone();

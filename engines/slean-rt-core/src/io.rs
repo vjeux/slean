@@ -2564,6 +2564,7 @@ pub fn lean_io_create_tempfile() -> Owned {
                 .open(&path)
             {
                 Ok(f) => {
+                    crate::runs::made_temporary(path.as_os_str().as_encoded_bytes());
                     return match handle_of(f, c"r+b", O_BINARY) {
                         Ok(h) => {
                             let name = Owned::string(path.to_string_lossy().as_bytes());

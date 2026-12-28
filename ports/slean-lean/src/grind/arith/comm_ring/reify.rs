@@ -343,7 +343,6 @@ pub fn reify_core_q<'a, A: RingOps<'a>>(
 }
 
 /// `reify? e skipVar gen`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.reify?", boxed)]
 pub fn reify_q(m: &mut RingM<'_>, e: Expr, skip_var: bool, gen_: Nat) -> Res<LOption<RingExpr>> {
     Ok(LOption::from_option(reify_core_q(
         &mut RingArith(m),
@@ -354,7 +353,6 @@ pub fn reify_q(m: &mut RingM<'_>, e: Expr, skip_var: bool, gen_: Nat) -> Res<LOp
 }
 
 /// `ncreify? e skipVar gen`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.ncreify?", boxed)]
 pub fn ncreify_q(
     m: &mut NonCommRingM<'_>,
     e: Expr,
@@ -507,7 +505,6 @@ pub fn sreify_core_q<'a, A: RingOps<'a>>(d: &mut A, e: &Expr) -> Res<Option<Ring
 }
 
 /// `sreify? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.sreify?", boxed)]
 pub fn sreify_q(m: &mut SemiringM<'_>, e: Expr) -> Res<LOption<RingExpr>> {
     Ok(LOption::from_option(sreify_core_q(
         &mut SemiringArith(m),
@@ -516,7 +513,6 @@ pub fn sreify_q(m: &mut SemiringM<'_>, e: Expr) -> Res<LOption<RingExpr>> {
 }
 
 /// `ncsreify? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.ncsreify?", boxed)]
 pub fn ncsreify_q(m: &mut NonCommSemiringM<'_>, e: Expr) -> Res<LOption<RingExpr>> {
     Ok(LOption::from_option(sreify_core_q(
         &mut NcSemiringArith(m),

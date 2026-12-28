@@ -74,15 +74,42 @@ pub fn stack() -> Option<(usize, usize)> {
     }
 }
 
-/// The part of the calling thread's stack that lies more than `most` bytes below here, in whole pages. ([`stack`]'s lowest address is above the guard for threads that std
+/// The calling thread's stack pointer: the frames of whoever calls this lie above it. (But for a function that calls nobody, which may use 128 bytes below it on x86-64 and on
+/// Apple's ARM: whoever gives back what's below leaves more than that. A local variable's address needn't be near it at all: AddressSanitizer keeps those on
+/// a stack of its own in the heap.)
+#[inline(always)]
+pub fn stack_pointer() -> usize {
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    {
+        let at: usize;
+        // SAFETY: each reads one register, and nothing else.
+        unsafe {
+            #[cfg(target_arch = "x86_64")]
+            core::arch::asm!("mov {}, rsp", out(reg) at, options(nomem, nostack, preserves_flags));
+            #[cfg(target_arch = "aarch64")]
+            core::arch::asm!("mov {}, sp", out(reg) at, options(nomem, nostack, preserves_flags));
+        }
+        at
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+    {
+        let here = 0u8;
+        core::hint::black_box(&raw const here).addr()
+    }
+}
+
+/// The part of the calling thread's stack that lies more than `most` bytes below here, in whole pages. None where the thread runs on another one: an evaluation's
+/// second one, a coroutine's. ([`stack`]'s lowest address is above the guard for threads that std
 /// starts, by glibc's and musl's answer and Darwin's; one page more is left as it is all the same.)
 #[cfg(unix)]
 fn rest_of_stack(most: usize) -> Option<(usize, usize)> {
-    let here = 0u8;
-    let here = core::hint::black_box(&raw const here).addr();
+    let here = stack_pointer();
     // SAFETY: `sysconf` has no preconditions.
     let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-    let (low, _) = stack()?;
+    let (low, size) = stack()?;
+    if !(low..low + size).contains(&here) {
+        return None;
+    }
     let from = (low + page).next_multiple_of(page);
     // (the frames that the next calls need are above it)
     let to = here.checked_sub(most.max(64 << 10))? / page * page;
@@ -110,7 +137,8 @@ pub fn end_stack_below(most: usize) -> Option<usize> {
     }
 }
 
-/// All of the calling thread's stack is there again ([`end_stack_below`]). Whether it is: under a limit on a process's data (`ulimit -d`) the system may refuse that.
+/// All of the calling thread's stack is there again ([`end_stack_below`]). Whether it is: under a limit on a process's data (`ulimit -d`) the system may refuse that. (To be
+/// called on that stack: from another one it changes nothing, and says yes.)
 pub fn whole_stack() -> bool {
     #[cfg(unix)]
     if let Some((from, to)) = rest_of_stack(0) {
@@ -584,7 +612,47 @@ mod tests {
         assert_eq!(own("Name:\tzombie\n"), None);
     }
 
-    /// spec 010 FR65: a thread's stack holds its locals, has at least the size that was asked for, and is another one
+    /// spec 010 FR65: a thread that runs on another stack than the one that the system names for it gives nothing back. (All memory between the two was gone, the
+    /// frames of the thread's own stack among it, to which it goes back here.)
+    #[cfg(all(target_os = "linux", target_env = "gnu", target_arch = "x86_64"))]
+    #[test]
+    fn a_thread_on_another_stack_gives_nothing_back() {
+        std::thread_local! {
+            static THERE: core::cell::Cell<Option<(usize, Option<usize>, bool)>> = const { core::cell::Cell::new(None) };
+        }
+        extern "C" fn there() {
+            let at = super::stack_pointer();
+            THERE.set(Some((at, super::end_stack_below(0), super::whole_stack())));
+        }
+        // (there before the thread: so the thread's own stack lies below it)
+        let mut other = std::vec![0xA5_u8; 4 << 20];
+        let thread = std::thread::Builder::new().stack_size(8 << 20);
+        let run = move || {
+            let mine = [0x5A_u8; 4096];
+            // SAFETY: two contexts of this thread's, on whose second one, with a stack of its own, `there` runs once and returns to the first.
+            unsafe {
+                let mut first: libc::ucontext_t = core::mem::zeroed();
+                let mut second: libc::ucontext_t = core::mem::zeroed();
+                assert_eq!(libc::getcontext(&mut second), 0);
+                second.uc_stack.ss_sp = other.as_mut_ptr().cast();
+                second.uc_stack.ss_size = other.len();
+                second.uc_link = &mut first;
+                libc::makecontext(&mut second, there, 0);
+                assert_eq!(libc::swapcontext(&mut first, &second), 0);
+            }
+            let (at, ends, is_whole) = THERE.get().expect("it ran");
+            assert!(other.as_ptr_range().contains(&(at as *const u8)));
+            assert_eq!((ends, is_whole), (None, true));
+            assert!(core::hint::black_box(&mine).iter().all(|&b| b == 0x5A));
+            // (and on its own one it does)
+            let low = super::end_stack_below(0).expect("8 MiB, and nothing on them");
+            assert!((super::stack_pointer() - (256 << 10)..super::stack_pointer()).contains(&low));
+            assert!(super::whole_stack());
+        };
+        thread.spawn(run).unwrap().join().unwrap();
+    }
+
+    /// spec 010 FR65: a thread's stack holds its frames, has at least the size that was asked for, and is another one
     /// on each of the threads alive at once.
     #[test]
     fn a_thread_is_on_the_stack_that_the_system_names() {
@@ -593,9 +661,8 @@ mod tests {
         let threads = [(); 4].map(|()| {
             let all_there = all_there.clone();
             let run = move || {
-                let here = 0u8;
                 let (low, size) = super::stack().expect("its stack");
-                assert!((low..low + size).contains(&(&raw const here).addr()));
+                assert!((low..low + size).contains(&super::stack_pointer()));
                 assert!(size >= asked, "{size}");
                 all_there.wait();
                 low

@@ -110,7 +110,6 @@ fn internalize_pattern(
 }
 
 /// `preprocessTheorem thm generation`: the proof shared, the patterns internalized.
-#[lean_obj::lean_export("Lean.Meta.Grind.preprocessTheorem", boxed)]
 pub fn preprocess_theorem(
     g: &mut GoalM<'_>,
     thm: EMatchTheorem,
@@ -137,7 +136,6 @@ fn preprocess_theorem_again(
 }
 
 /// `activateTheorem thm generation`: the theorem preprocessed and queued as new.
-#[lean_obj::lean_export("Lean.Meta.Grind.activateTheorem", boxed)]
 pub fn activate_theorem(g: &mut GoalM<'_>, thm: EMatchTheorem, generation: Nat) -> Res<()> {
     activate_theorem_again(g, thm, generation, &mut Repaired::default())
 }
@@ -297,7 +295,6 @@ fn mk_ematch_theorem_with_kind_prime_q(
 }
 
 /// `activateInjectiveTheorem injThm generation`.
-#[lean_obj::lean_export("Lean.Meta.Grind.activateInjectiveTheorem", boxed)]
 pub fn activate_injective_theorem(
     g: &mut GoalM<'_>,
     inj: InjectiveTheorem,
@@ -421,10 +418,6 @@ fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: 
 }
 
 /// `activateTheorems declName generation` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.activateTheorems",
-    boxed
-)]
 pub fn activate_theorems(g: &mut GoalM<'_>, decl_name: Name, generation: Nat) -> Res<()> {
     activate_theorem_patterns(g, &decl_name, &generation)?;
     activate_injective_theorems(g, &decl_name, &generation)

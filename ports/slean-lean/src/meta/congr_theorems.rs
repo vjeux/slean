@@ -21,7 +21,6 @@ pub fn mk_hcongr_with_arity(m: &mut MetaM<'_>, f: Expr, n: Nat) -> MetaResult<Co
 }
 
 /// `mkHCongr f`.
-#[lean_obj::lean_export("Lean.Meta.mkHCongr", boxed)]
 pub fn mk_hcongr(m: &mut MetaM<'_>, f: Expr) -> MetaResult<CongrTheorem> {
     let info = crate::meta::fun_info::get_fun_info(m, &f, None)?;
     mk_hcongr_with_arity(m, f, Nat::small(info.param_info().len()))
@@ -201,7 +200,6 @@ pub(crate) fn not_generated(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.mkCongrSimp?", boxed)]
     pub fn mk_congr_simp_q(
         m: &mut MetaM<'_>,
         f: Expr,

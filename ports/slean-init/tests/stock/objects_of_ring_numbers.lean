@@ -7,16 +7,24 @@ characteristic is scaled with the coefficients.) Of some operations the first ru
 -/
 open Lean.Grind.CommRing
 
-/-- What `f` takes in heartbeats. (Compiled code can make something for the first call alone, so the least of two.) -/
-@[noinline] def took {α : Type} (f : Unit → α) (use : α → Bool) : IO Nat := do
+/-- `f ()`, made where this stands: a call that may have an effect isn't moved behind the counter's second reading, as the compiler of Lean 4.33.1 and 4.34.1 does with `f ()` itself. -/
+@[noinline] def made {α : Type} (f : Unit → α) : IO α := return f ()
+
+/-- What `f` takes in heartbeats, and whoever calls it. (Compiled code can make something for the first call alone, so the least of two.) -/
+@[noinline] def counted {α : Type} (f : Unit → α) (use : α → Bool) : IO Nat := do
   let mut least := none
   for _ in [0:2] do
     let before ← IO.getNumHeartbeats
-    let r := f ()
+    let r ← made f
     let after ← IO.getNumHeartbeats
     if use r then IO.println "(so that the result is made)"
     least := some (min (after - before) (least.getD (after - before)))
   return least.getD 0
+
+/-- What `f` takes in heartbeats. -/
+@[noinline] def took {α : Type} (f : Unit → α) (use : α → Bool) : IO Nat := do
+  let ofNothing ← counted (fun _ => ()) (fun _ => false)
+  return (← counted f use) - ofNothing
 
 /-- The next number at random, as `slean_base::random` has it (SplitMix64). -/
 def next (s : UInt64) : UInt64 × Nat :=

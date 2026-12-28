@@ -220,6 +220,23 @@ fn an_installed_pack_stands_for_the_modules_of_its_directory_s_package() {
             assert_eq!(is, has.contains(&below.into()), "{name} in {dir:?}");
         }
     }
+    // Whether each of them is what the pack holds: none is once there's a file of its own, whoever's it is, but for those of another package's.
+    let id = slean_base::hash::hex(&Pack::of_bytes(raw.clone()).unwrap().content_id);
+    let is_whole = |package: &str| held::is_as_installed(&lib(package), &id[..32]);
+    assert!(is_whole("a") && is_whole("b"));
+    assert!(!held::is_as_installed(&lib("a"), &"0".repeat(32)) && !is_whole("no such package"));
+    for own in ["A/M.olean", "A/M.slean", "A.olean"] {
+        let file = lib("a").join(own);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "").unwrap();
+        assert!(!is_whole("a") && is_whole("b"), "{own}");
+        std::fs::remove_file(&file).unwrap();
+        assert!(is_whole("a"), "{own}");
+    }
+    std::fs::create_dir_all(lib("a").join("B")).unwrap();
+    std::fs::write(lib("a").join("B/M.olean"), "").unwrap();
+    assert!(is_whole("a"));
+    std::fs::remove_dir_all(lib("a").join("B")).unwrap();
     // (a number has the files that the text of it has, and a string that is no text none that a pack stands for)
     let n = [lib("n")];
     let is_there = |module: &[names::Part<'_>]| {
@@ -695,6 +712,52 @@ fn a_module_that_stock_lake_took_over_is_no_pack_s() {
     put(&elsewhere, stocks);
     assert_eq!(find(&lib, &module), None);
     let _ = std::fs::remove_dir_all(&lib);
+}
+
+/// spec 043 FR34, spec 017 FR81: what slean's Lake wrote down of a module is there as long as its pack is the module. Stock Lake that builds the module leaves
+/// the pack there, beside its files; and one that takes the module from its cache does, too, beside its trace or its setup file; and a pack that another slean
+/// made isn't read. (Dec 28: a module that official Lake had built since stayed as slean had built it, by the record in its old pack, and the ones above it
+/// read official Lake's.)
+#[test]
+fn what_is_written_down_of_a_module_goes_with_it() {
+    use slean_pack::grown::{Asked, Kept};
+    let lib = library("written-down");
+    let build = lib.ancestors().nth(2).unwrap();
+    let (own, trace) = (lib.join("P/M.slean"), lib.join("P/M.trace"));
+    let setup = build.join("ir/P/M.setup.json");
+    for file in [&own, &setup] {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    }
+    let raw = module_pack(name!("P.M"), 1);
+    std::fs::write(&own, &raw).unwrap();
+    let asked = Asked {
+        time: 1,
+        given: [2; 32],
+        record: Default::default(),
+    };
+    let kept = Kept {
+        asked: Some(asked),
+        grown: None,
+    };
+    let says = "{\"depHash\": \"0\"}".to_string();
+    lake_traces::fill_new(&own, &[(trace.clone(), says.clone())], &[], &kept).unwrap();
+    let there = Some((says.into_bytes(), kept));
+    let found = || lake_traces::kept_in(&own, &trace);
+    assert_eq!(found(), there);
+    for (file, stocks) in [
+        (lib.join("P/M.olean"), "stock Lean's"),
+        (trace.clone(), "{}"),
+        (setup, "{}"),
+    ] {
+        std::fs::write(&file, stocks).unwrap();
+        assert_eq!(found(), None, "{}", file.display());
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(found(), there);
+    }
+    let its = std::fs::read(&own).unwrap();
+    std::fs::write(&own, as_another(&its)).unwrap();
+    assert_eq!(found(), None);
+    let _ = std::fs::remove_dir_all(build.ancestors().nth(2).unwrap());
 }
 
 /// spec 031 FR106, spec 017 FR81: a `lake build` that looks for a module says which of stock Lake's files it asked about, those

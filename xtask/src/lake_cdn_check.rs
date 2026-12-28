@@ -47,6 +47,11 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       A server that gives a file of the channel wrong, old, cut off, late or not at all, builds that
       download at once and builds killed meanwhile leave every build right (FR39). Nor does it matter where
       the workspace or the dependency says it keeps its files (spec 031 FR135).
+      `lake update` brings a package called `mathlib` from the channel and tells its post-update hook alone not to download it, where the channel
+      has what the manifest pins; else the hook hears of nothing (FR53). So does `lake exe cache get`, in the place of that package's own
+      program, which runs in every other case (FR55).
+      Where a project's `lean-toolchain` names one of slean's releases, or Lake was started as one, that's its Lean for `lake new`, `lake init`,
+      `lake update` and whoever is asked for what others built; and `lake update` goes on with slean (spec 031 FR145).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -864,6 +869,39 @@ pub fn run(args: &Args) -> Result<(), String> {
         "15. directories of a package's own     {}",
         if wrong.is_empty() {
             "from the channel where the package sets none, else compiled, as stock Lake's"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 18. `lake update` where a package's own hook would download it (spec 035 FR53): see [`downloads::update_hook`].
+    let wrong = downloads::update_hook::wrong(&setting)?;
+    println!(
+        "18. lake update, and Mathlib's hook    {}",
+        if wrong.is_empty() {
+            "it comes from the channel and the hook is told, else as stock Lake's"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 19. `lake exe cache get` in a project whose `lean-toolchain` names slean (spec 035 FR55): see [`downloads::cache_get`].
+    let wrong = downloads::cache_get::wrong(&setting)?;
+    println!(
+        "19. lake exe cache get                 {}",
+        if wrong.is_empty() {
+            "it comes from the channel where the file names slean, else as stock Lake's"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 20. The names of slean's releases (spec 031 FR145): see [`downloads::own_names`].
+    let wrong = downloads::own_names::wrong(&setting)?;
+    println!(
+        "20. slean's name for a toolchain       {}",
+        if wrong.is_empty() {
+            "as its Lean's, and a project goes on with slean"
         } else {
             "WRONG"
         }

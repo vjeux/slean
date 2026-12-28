@@ -1,0 +1,338 @@
+A theorem gets another proof, and states what it did: who only uses it is as before, and who looks into the proof isn't (spec 043 FR34).
+(A module says of each theorem by which axioms it is, those of the theorems that it uses among them: a proof with others changes that for its users, too.)
+
+--! case a proof changed, and somebody uses the theorem in every way that goes by what it states
+--! kept
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by subst h; rfl
+--! file B.lean
+import A
+example (n : Nat) (h : n = 2) : n + 1 = 3 := two n h
+example (n : Nat) (h : n = 2) : n + 1 = 3 := by rw [two n h]
+example (n : Nat) (h : n = 2) : n + 1 = 3 := by simp [two n h]
+theorem three (n : Nat) (h : n = 2) : n + 1 + 1 = 4 := by have := two n h; omega
+#check two
+#check (two 2 rfl)
+--! then
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by cases h; rfl
+
+--! case a proof with another axiom, and a theorem that uses this one
+--! runs
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by subst h; rfl
+--! file B.lean
+import A
+theorem three (n : Nat) (h : n = 2) : n + 1 = 3 := two n h
+--! then
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by omega
+
+--! case a proof with another axiom, and an example that uses the theorem
+--! needn't
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by subst h; rfl
+--! file B.lean
+import A
+example (n : Nat) (h : n = 2) : n + 1 = 3 := two n h
+--! then
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by omega
+
+--! case the proof of a `simp` lemma
+--! kept
+--! file A.lean
+def f (n : Nat) : Nat := n + 1
+@[simp] theorem f_two (n : Nat) (h : n = 2) : f n = 3 := by subst h; rfl
+--! file B.lean
+import A
+example (n : Nat) (h : n = 2) : f n = 3 := by simp [h]
+theorem more (n : Nat) (h : n = 2) : f n + 1 = 4 := by simp [h]
+--! then
+--! file A.lean
+def f (n : Nat) : Nat := n + 1
+@[simp] theorem f_two (n : Nat) (h : n = 2) : f n = 3 := by cases h; rfl
+
+--! case a proof that's `rfl` now: `simp` and `dsimp` take the lemma for one that holds by definition
+--! runs
+--! file A.lean
+def f (n : Nat) : Nat := n + 1
+@[simp] theorem f_eq (n : Nat) : f n = n + 1 := by have : f n = n + 1 := rfl; exact this
+--! file B.lean
+import A
+theorem t : f 1 = 2 := by first | (dsimp only [f_eq]; done) | exact Eq.trans rfl rfl
+#print t
+--! then
+--! file A.lean
+def f (n : Nat) : Nat := n + 1
+@[simp] theorem f_eq (n : Nat) : f n = n + 1 := rfl
+
+--! case the axioms of a proof
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : ¬¬p) : ¬¬p := h
+--! file B.lean
+import A
+theorem user (p : Prop) (h : ¬¬p) : ¬¬p := two p h
+#print axioms user
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : ¬¬p) : ¬¬p := by have : p := Classical.byContradiction h; exact fun g => g this
+
+--! case the axioms of a proof that has the same ones as before
+--! kept
+--! file A.lean
+theorem two (p : Prop) (h : ¬¬p) : ¬¬p := h
+--! file B.lean
+import A
+theorem user (p : Prop) (h : ¬¬p) : ¬¬p := two p h
+#print axioms user
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : ¬¬p) : ¬¬p := fun g => h g
+
+--! case a proof that's printed
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+#print two
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case a proof that the kernel reduces: a function by a well-founded relation
+--! runs
+--! file A.lean
+theorem below : WellFounded (fun a b : Nat => a < b) := Nat.lt_wfRel.wf
+--! file B.lean
+import A
+def half (n : Nat) : Nat := below.fix (C := fun _ => Nat) (fun n rec => if h : n < 2 then 0 else rec (n - 2) (by show n - 2 < n; omega) + 1) n
+set_option pp.all true in
+example : half 8 = 4 := by first | decide +kernel | (exfalso; sorry)
+--! then
+--! file A.lean
+axiom ax : WellFounded (fun a b : Nat => a < b)
+theorem below : WellFounded (fun a b : Nat => a < b) := ax
+
+--! case a program: the value of a theorem's constant
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{((← getEnv).find? `two).map (·.value! (allowOpaque := true))}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case a program that takes the constant apart
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd
+  match (← getEnv).find? `two with
+  | some (.thmInfo { value, .. }) => logInfo m!"{value}"
+  | _ => logInfo "none"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case a program that takes it apart in a function that's compiled, called many times
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file M.lean
+import Lean
+open Lean
+@[noinline] def sizeOf' : ConstantInfo → Nat
+  | .thmInfo v => v.value.approxDepth.toNat + v.value.sizeWithoutSharing
+  | _ => 0
+@[noinline] def total (c : ConstantInfo) (n : Nat) : Nat := (List.range n).foldl (fun k _ => k + sizeOf' c) 0
+--! file B.lean
+import A
+import M
+open Lean Elab Command
+run_cmd logInfo m!"{((← getEnv).find? `two).map (total · 5000)}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case a program that goes by what the theorem states
+--! kept
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{((← getEnv).find? `two).map (·.type)} {((← getEnv).find? `two).map (·.levelParams)} {((← getEnv).find? `two).map (·.isTheorem)} {(← getEnv).contains `two}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case a program that holds two constants beside each other
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+theorem mine (p : Prop) (h : p) : p := h
+run_cmd
+  let some (.thmInfo a) := (← getEnv).find? `two | return
+  let some (.thmInfo b) := (← getEnv).find? `mine | return
+  logInfo m!"{a == { b with name := `two, all := [`two] }}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case a program that makes another theorem of it
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+run_cmd
+  let some (.thmInfo a) := (← getEnv).find? `two | return
+  liftCoreM <| addDecl <| .thmDecl { a with name := `copy, all := [`copy] }
+#print copy
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case a program that copies the constant as a whole, whatever it is
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+import Lean
+open Lean Elab Command
+@[noinline] def copied (c : ConstantInfo) : ConstantInfo := (ShareCommon.shareCommon' c)
+run_cmd logInfo m!"{((← getEnv).find? `two).map fun c => match copied c with | .thmInfo { value, .. } => value | _ => .bvar 0}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case what an extension keeps of a proof at the import
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file M.lean
+import A
+import Lean
+open Lean
+initialize ext : PersistentEnvExtension Nat Nat (List Nat × Option ConstantInfo) ← registerPersistentEnvExtension {
+  mkInitial := return ([], none)
+  addImportedFn := fun _ => return ([], (← read).env.find? `two)
+  addEntryFn := fun s n => (n :: s.1, s.2)
+  exportEntriesFn := fun s => s.1.toArray }
+--! file B.lean
+import M
+import Lean
+open Lean Elab Command
+run_cmd logInfo m!"{(ext.getState (← getEnv)).2.map (·.value! (allowOpaque := true))}"
+--! then
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := id h
+
+--! case it states the same with its universes in another order
+--! runs
+--! file A.lean
+universe u v
+theorem two.{x, y} (α : Type x) (β : Type y) (h : Nonempty α) (_ : Nonempty β) : Nonempty α := h
+--! file B.lean
+import A
+#check @two.{1, 2}
+--! then
+--! file A.lean
+theorem two.{y, x} (α : Type x) (β : Type y) (h : Nonempty α) (_ : Nonempty β) : Nonempty α := h
+
+--! case a theorem that's a definition now
+--! runs
+--! file A.lean
+theorem two (p : Prop) (h : p) : p := h
+--! file B.lean
+import A
+#print two
+example : two = two := rfl
+--! then
+--! file A.lean
+def two (p : Prop) (h : p) : p := h
+
+--! case a helper of the proof's that comes with the new one, and somebody asks for its name
+--! runs
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by subst h; rfl
+--! file B.lean
+import A
+theorem user (n : Nat) (h : n = 2) : n + 1 = 3 := two n h
+#check_failure two.other
+--! then
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := other h
+where other {n : Nat} (h : n = 2) : n + 1 = 3 := by cases h; rfl
+
+--! case a helper of the proof's that comes with the new one, and nobody asks for its name
+--! kept
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by subst h; rfl
+--! file B.lean
+import A
+theorem user (n : Nat) (h : n = 2) : n + 1 = 3 := two n h
+--! then
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := other h
+where other {n : Nat} (h : n = 2) : n + 1 = 3 := by cases h; rfl
+
+--! case the theorem is there by `sorry`
+--! runs
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by subst h; rfl
+--! file B.lean
+import A
+theorem user (n : Nat) (h : n = 2) : n + 1 = 3 := two n h
+#print axioms user
+--! then
+--! file A.lean
+theorem two (n : Nat) (h : n = 2) : n + 1 = 3 := by sorry
+
+--! case a theorem of a structure's: `ext` gets it, and `simp` by its name
+--! kept
+--! file A.lean
+@[ext] structure P where
+  (x y : Nat)
+theorem P.swap (p q : P) (h : p.x = q.x) (h' : p.y = q.y) : p = q := by cases p; cases q; cases h; cases h'; rfl
+--! file B.lean
+import A
+theorem same (p : P) : p = ⟨p.x, p.y⟩ := by apply P.swap <;> rfl
+theorem more (p q : P) (h : p.x = q.x) (h' : p.y = q.y) : (p = q) = True := by simp only [P.swap p q h h']
+--! then
+--! file A.lean
+@[ext] structure P where
+  (x y : Nat)
+theorem P.swap (p q : P) (h : p.x = q.x) (h' : p.y = q.y) : p = q := by obtain ⟨a, b⟩ := p; obtain ⟨c, d⟩ := q; cases h; cases h'; rfl
+
+--! case `decide` over a definition that has the theorem in it
+--! kept
+--! file A.lean
+theorem small (n : Nat) (h : n < 2) : n < 3 := Nat.lt_succ_of_lt h
+--! file B.lean
+import A
+def up (a : Fin 2) : Fin 3 := ⟨a.1, small a.1 a.2⟩
+theorem ups : (up 1).1 = 1 := by decide
+example : up 1 = 1 := rfl
+--! then
+--! file A.lean
+theorem small (n : Nat) (h : n < 2) : n < 3 := Nat.lt_trans h (Nat.lt_succ_self 2)

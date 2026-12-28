@@ -52,7 +52,6 @@ fn match_term(g: &mut GoalM<'_>, p: &Expr, e: &Expr) -> Res<bool> {
 
 /// `instantiateExtTheorem thm e`: the instance of `thm` whose conclusion matches `e : lhs = rhs`,
 /// added as a fact through `e = False`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instantiateExtTheorem", lends = [0], boxed)]
 pub fn instantiate_ext_theorem(g: &mut GoalM<'_>, thm: &ExtTheorem, e: Expr) -> Res<()> {
     with_new_mctx_depth(g, false, |g| {
         let generation = crate::grind::goal_types::get_generation(g, &e)?;

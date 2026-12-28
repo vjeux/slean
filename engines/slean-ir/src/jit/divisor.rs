@@ -6,6 +6,7 @@
 use cranelift_codegen::ir::{self, InstBuilder as _, types};
 
 use super::Translator;
+use crate::abi::Runtime;
 
 /// How to divide a small number by a literal.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -43,7 +44,7 @@ impl Translator<'_, '_> {
         a: ir::Value,
         b: ir::Value,
         small: bool,
-        slow: &str,
+        slow: Runtime,
         div: bool,
         by: Divisor,
     ) -> ir::Value {

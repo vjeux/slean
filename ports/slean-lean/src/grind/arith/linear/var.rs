@@ -16,7 +16,6 @@ use crate::grind::handles::{Res, throw_error};
 use crate::m;
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
-use lean_types::init::grind::ring::comm_solver::Poly as LRingPoly;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
@@ -32,7 +31,6 @@ use lean_types::prelude::*;
 use slean_base::linarith::{Poly, Term};
 use slean_base::number::Integer;
 use slean_base::ring::Poly as RingPoly;
-use slean_init::tactics::init::grind::ring::comm_solver::terms_of;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
@@ -42,7 +40,6 @@ names! {
 
 /// `mkVar e mark`: `e`'s variable in the current structure, created (with empty bound, disequality
 /// and occurrence lists) on first use.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkVar", boxed)]
 pub fn mk_var(m: &mut LinearM<'_>, e: Expr, mark: bool) -> Res<Nat> {
     let s = get_struct(m)?;
     if let Some(v) =
@@ -187,18 +184,6 @@ pub(super) fn to_int_module_expr(m: &mut LinearM<'_>, p: &RingPoly, generation: 
         lean_types::Option::some(crate::grind::arith::util::get_int_module_virtual_parent()),
     )?;
     Ok(e)
-}
-
-/// `CommRing.Poly.denoteAsIntModuleExpr p`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.denoteAsIntModuleExpr", boxed)]
-pub fn poly_denote_as_int_module_expr(m: &mut LinearM<'_>, p: LRingPoly) -> Res<Expr> {
-    denote_as_int_module(m, &terms_of(&p))
-}
-
-/// `CommRing.Poly.toIntModuleExpr p generation`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.toIntModuleExpr", boxed)]
-pub fn poly_to_int_module_expr(m: &mut LinearM<'_>, p: LRingPoly, generation: Nat) -> Res<Expr> {
-    to_int_module_expr(m, &terms_of(&p), generation)
 }
 
 /// `LinearM`'s instances (`LinearM.lean`): `MonadCanon`, `MonadRing` (the structure's ring, read

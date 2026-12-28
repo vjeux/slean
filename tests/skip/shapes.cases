@@ -1,0 +1,183 @@
+Structures of a user's with as many fields as one of Lean's that tells of what the imports have: nobody may take one for Lean's (spec 043 FR34).
+
+--! case a structure with as many fields as the context of Lean's core, a number where that has the count of heartbeats
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+structure Twelve where
+  (a b c d e f : Nat := 0)
+  count : Nat := 0
+  (h i j k l : Nat := 0)
+def twelve (n : Nat) : Twelve := { a := n, count := n }
+@[noinline] def its (t : Twelve) : Nat := t.count
+#eval (List.range 1000).foldl (fun n i => n + its (twelve (1000000000000000 + i))) 0
+#eval its (twelve 123456789123456789123456789)
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case the same, a number that some thread's count was (3, on one that has just begun): nobody can tell it from a count that was copied there
+--! needn't
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+structure Twelve where
+  (a b c d e f : Nat := 0)
+  count : Nat := 0
+  (h i j k l : Nat := 0)
+def twelve (n : Nat) : Twelve := { a := n, count := n }
+@[noinline] def its (t : Twelve) : Nat := t.count
+#eval (List.range 10).foldl (fun n i => n + its (twelve i)) 0
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case the same, nothing where the count is
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+structure Twelve where
+  (a b c d e f : Nat := 0)
+  target : Option Nat := none
+  (h i j k l : Option Nat := none)
+@[noinline] def its (t : Twelve) : Option Nat := t.target
+#eval its { a := 1 }
+#eval its { a := 1, target := some 2 }
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case the same, in a loop that takes the structure apart and makes it anew
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+structure Twelve where
+  (a b c d e f : Nat := 0)
+  count : Nat := 0
+  (h i j k l : Nat := 0)
+def goes (n : Nat) : Twelve := Id.run do
+  let mut t : Twelve := { count := 1000000000000000 }
+  for i in [0:n] do
+    t := { t with count := t.count + i, l := t.count }
+  return t
+#eval let t := goes 100; (t.count, t.l)
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a structure with as many arrays as a module's data
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+structure Lists where
+  one : Array String := #["a"]
+  two : Array String := #["b"]
+  three : Array String := #["c"]
+  four : Array String := #["d"]
+  five : Array String := #["e"]
+  isShort : Bool := true
+def lists : Lists := {}
+@[noinline] def its (l : Lists) : Array String := l.two ++ l.three ++ l.four ++ l.five
+#eval its lists
+#eval its {}
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a structure with as many fields as an environment's header, arrays where that has some
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+structure Head where
+  number : UInt32 := 0
+  (a : String := "a")
+  isOne : Bool := true
+  (b c : Array Nat := #[1])
+  (d e : String := "d")
+  (h i : Array Nat := #[2])
+def head : Head := {}
+@[noinline] def its (h : Head) : Array Nat := h.c ++ h.b ++ h.i
+#eval its head
+#eval its { a := "b" }
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a structure with as many fields as an environment of the kernel's, whose first has two maps with entries
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Data.HashMap
+structure Maps where
+  isOne : Bool := true
+  (a b : Std.HashMap Nat Nat := {(3, 4)})
+structure World where
+  maps : Maps := {}
+  isOne : Bool := true
+  one : String := "a"
+  places : Std.HashMap Nat Nat := {}
+  states : Array (Array Nat × Nat) := #[(#[1], 2)]
+  others : Array (Array Nat × Nat) := #[]
+  c : Nat := 3
+def world : World := { places := {(1, 2)} }
+@[noinline] def its (w : World) : Nat := w.places.size + w.states.size + w.others.size + w.maps.a.size
+#eval its world
+#eval its { c := 4 }
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a structure with as many fields as an environment of the kernel's, whose first has two maps without any, as what others see of the imports can be
+--! needn't
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Std.Data.HashMap
+structure Maps where
+  isOne : Bool := true
+  (a b : Std.HashMap Nat Nat := {})
+structure World where
+  maps : Maps := {}
+  isOne : Bool := true
+  one : String := "a"
+  places : Std.HashMap Nat Nat := {}
+  states : Array (Array Nat × Nat) := #[(#[1], 2)]
+  others : Array (Array Nat × Nat) := #[]
+  c : Nat := 3
+def world : World := { places := {(1, 2)} }
+@[noinline] def its (w : World) : Nat := w.places.size + w.states.size + w.others.size + w.maps.a.size
+#eval its world
+#eval its { c := 4 }
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl
+
+--! case a map with stages of a user's own
+--! kept
+--! file A.lean
+def g (n : Nat) : Nat := n
+--! file B.lean
+import A
+import Lean
+open Lean
+def m : SMap Nat Nat := (SMap.empty |>.insert 1 2 |>.insert 3 4)
+def staged : SMap Nat Nat := m.switch |>.insert 5 6
+#eval staged.fold (fun n k v => n + k + v) 0
+#eval (staged.find? 3, staged.contains 5, staged.map₁.size)
+--! then
+--! more A.lean
+theorem n : 1 = 1 := rfl

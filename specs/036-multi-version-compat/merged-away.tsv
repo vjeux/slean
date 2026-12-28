@@ -1,1 +1,12 @@
-before	9da3f88f03c613669172de3c3b11779cf518b517
+before	8a093bdd4b13c66e0fce61b9e1f1475d69ff8544
+proofs/AddedNames.lean	-	d37977771a47	meant: `proofs/ChangedNames.lean` is in its place now (`main`'s 9c165b8913, 6191c29312, fa3bb1241b), with this version's rows
+tests/lean/grind/heartbeats_of_each_step.lean	-	b3459d321cef	meant: `tests/unit/grind_heartbeats.rs` asks this version's official Lean itself now (`main`'s 9a2842b9e4), so nobody writes its counts down
+ports/slean-lake/src/build/below.rs	trans_import_arts	c9d9f79a13e6	meant: the same field of this version's `ModuleExportInfo`, taken a line above now, since it's asked for twice (`main`'s 9c165b8913)
+ports/slean-lake/src/build/module_imports.rs	elab_run_compile	7467f07d3123	meant: what comes behind a build stands in `after_the_build` now (`main`'s 9c165b8913), with this version's arms; this line is one of them
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	mk_ring	435e12038aa4	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute of `getCommRingId?` alone; the functions here are as they were
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	get_comm_semiring_id_q	837cf5027271	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute alone
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	get_comm_semiring_id	3c147799a74b	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute alone
+ports/slean-lean/src/grind/arith/linear/model.rs	get_assignment_q	e2f4819f11d2	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): `getAssignment?` of the linear solver
+ports/slean-lean/src/grind/order/struct_id.rs	-	bb66a3e74f41	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute of `getStructId?` alone
+ports/slean-lean/src/grind/pp.rs	goal_diag_to_message_data	043051831fa2	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the attribute of `goalToMessageData` alone
+ports/slean-lean/src/grind/pp.rs	entry_goal_diag_to_message_data	6ad922dea331	meant: only programs could call this by its name, and none does (`main`'s 88fb1f1f70, bd60e1f895): the entry of `goalDiagToMessageData`

@@ -31,11 +31,10 @@ thread_local! {
 /// starts.
 #[cfg(unix)]
 pub(crate) fn note_stack() {
-    let here = 0u8;
     STACK.set(Stack {
         low: slean_base::stack::end(),
         said: slean_base::stack::noted_end().is_some(),
-        first: (&raw const here).addr().max(STACK.get().first),
+        first: slean_base::stack::here().max(STACK.get().first),
     });
 }
 
@@ -173,8 +172,7 @@ pub(crate) fn give_back_stack() {
     else {
         return;
     };
-    let here = 0u8;
-    let here = (&raw const here).addr();
+    let here = slean_base::stack::here();
     // (a stack overflow's handler runs on a stack of its own)
     let used = (low..first).contains(&here).then_some(here);
     let kept_from = [Some(first), used, slean_base::sync::lent_above()];

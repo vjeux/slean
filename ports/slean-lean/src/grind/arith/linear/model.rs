@@ -21,9 +21,10 @@ use crate::grind::solver_store;
 use crate::meta::basic::MetaOps;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
+use lean_types::Prod;
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
-use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
+use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
@@ -32,7 +33,6 @@ use lean_types::lean::meta::tactic::grind::types::{ENode, Goal};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, Prod};
 use slean_base::rational::Rational;
 use slean_init::arith::init::data::rat::basic as rat;
 use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
@@ -53,29 +53,7 @@ names! {
     DVD = "Dvd.dvd";
 }
 
-/// `getAssignment? s e`: the value of `e`'s variable in `s`'s assignment.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.getAssignment?", boxed)]
-pub fn get_assignment_q(s: &Struct, e: &Expr) -> LOption<Rat> {
-    let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map());
-    let Some(x) = map.find(&ExprPtr::mk(e.clone())) else {
-        return LOption::none();
-    };
-    // `if h : x < s.assignment.size then some s.assignment[x]`: by the size that the array says
-    let a = PersistentArray::<Rat>::cast_ref(s.assignment());
-    if x >= PersistentArrayApi::size(a) {
-        return LOption::none();
-    }
-    let default = lean_types::init::prelude::Inhabited::mk(rat::of_int(lean_obj::Int::from_i64(0)));
-    LOption::some(crate::data::data::persistent_array::get_elem_bang(
-        &default, a, x,
-    ))
-}
-
 /// `hasType type n` (private): `n`'s term has type `type` (at default transparency).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.hasType",
-    boxed
-)]
 pub fn has_type(m: &mut MetaM<'_>, ty: Expr, n: ENode) -> Res<bool> {
     m.with_transparency(TransparencyMode::Default, |m| {
         let t = infer_type(m, n.self_().clone())?;
@@ -87,14 +65,6 @@ pub fn has_type(m: &mut MetaM<'_>, ty: Expr, n: ENode) -> Res<bool> {
 fn to_q(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     app_of(&head, &args, TO_Q.get(), 3).map(|a| a[2].clone())
-}
-
-/// `toQ?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.toQ?"
-)]
-pub fn entry_to_q_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(to_q(&e))
 }
 
 /// `evalTermAt?.go e`: `e`'s value from the model and the structure's operations; `None` is
@@ -188,19 +158,6 @@ fn eval_go(
     Ok(None)
 }
 
-/// `evalTermAt? e s model` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.evalTermAt?", lends = [0], boxed
-)]
-pub fn eval_term_at_q(
-    m: &mut MetaM<'_>,
-    e: &Expr,
-    s: &Struct,
-    model: &HashMap<Expr, Rat>,
-) -> Res<LOption<Rat>> {
-    Ok(LOption::from_option(eval_go(m, e, s, model)?))
-}
-
 fn state_of_goal(goal: &Goal) -> Option<State> {
     let id = crate::lean_globals::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
         .get()
@@ -221,10 +178,6 @@ fn struct_at(s: &State, id: &Nat) -> Struct {
 
 /// `assignTerms goal structId model` (private): the structure's other terms evaluated over the
 /// model.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.assignTerms",
-    boxed
-)]
 pub fn assign_terms(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -343,7 +296,6 @@ names! {
 /// `mkModel goal structId`: a model of the structure's constraints (its variables' assignment over
 /// the roots of its type, the terms used only as markers, the `toQ a` terms), finalized over the
 /// structure's type and traced.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.mkModel", boxed)]
 pub fn mk_model(
     m: &mut MetaM<'_>,
     goal: &Goal,

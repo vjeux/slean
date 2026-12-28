@@ -56,11 +56,13 @@ impl Cells {
     }
 }
 
-/// A watch on a thread's writes ([`watching_writes`]).
+/// A watch on a thread's writes ([`watching_writes`], [`at_each_import`]).
 #[derive(Default)]
 struct Watch {
     /// What the initializer that runs now did ([`one_initializer`]).
     one: Did,
+    /// Whether it's none, but runs at each import: what it wrote into an initializer's cell comes again, into the one that's there then.
+    comes_again: bool,
 }
 
 thread_local! {
@@ -86,7 +88,7 @@ fn watch_write(r: *mut lean_object) {
             return;
         }
         w.one.wrote = true;
-        if let Some(by) = by {
+        if let Some(by) = by.filter(|_| !w.comes_again) {
             CELLS.with(|cells| Cells::write(cells, |c| c.written.insert(by)));
         }
     });
@@ -107,6 +109,20 @@ fn watch_create(r: *mut lean_object) {
 /// into (`ST.Ref.set`, `swap`, `take`, `modify`'s take and put, from compiled, native or interpreted code alike): what one of
 /// them did, [`did`] tells. Writes from other threads are not seen.
 pub fn watching_writes<R>(f: impl FnOnce() -> R) -> R {
+    watching(Watch::default(), f)
+}
+
+/// spec 044 FR17: `f`, which runs at each import, as an extension's functions do; and what it did, as of an initializer, but for the
+/// cells of those: nobody counts it among the initializers that wrote into them ([`written_by_others`]).
+pub fn at_each_import<R>(f: impl FnOnce() -> R) -> (R, Did) {
+    let watch = Watch {
+        comes_again: true,
+        ..Watch::default()
+    };
+    watching(watch, || one_initializer(|| (f(), did())))
+}
+
+fn watching<R>(watch: Watch, f: impl FnOnce() -> R) -> R {
     struct Restore;
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -116,7 +132,14 @@ pub fn watching_writes<R>(f: impl FnOnce() -> R) -> R {
     WATCHING.fetch_add(1, Ordering::Relaxed);
     let _watching = Restore;
     let _if_left = slean_base::scoped::if_left(|| drop(Restore));
-    let _watch = slean_base::scoped::replace(&WATCH, Some(Watch::default()));
+    let _watch = slean_base::scoped::replace(&WATCH, Some(watch));
+    f()
+}
+
+/// Runs `f`, slean's own code, which puts into a reference what was meant to be there already: whoever watches the thread's writes
+/// doesn't hear of it.
+pub fn unwatched<R>(f: impl FnOnce() -> R) -> R {
+    let _watch = slean_base::scoped::replace(&WATCH, None);
     f()
 }
 

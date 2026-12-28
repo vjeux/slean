@@ -1,6 +1,5 @@
 //! `Lean.Meta.Tactic.Grind.AC.*`.
 
-pub mod denote_expr;
 pub mod eq;
 pub mod internalize;
 pub mod inv;

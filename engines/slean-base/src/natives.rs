@@ -4,7 +4,7 @@
 //! without one (slean-lean's `run_init_attr_for_mod`).
 
 use crate::file::FileId;
-use crate::hash::table::FxHashSet;
+use crate::hash::table::{FxBuildHasher, FxHashMap, FxHashSet};
 use crate::sync::{Mutex, Once, OnceLock, RwLock};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -112,49 +112,71 @@ pub fn library_file(path: &str) -> Option<FileId> {
     noted.unwrap_or_else(|| FileId::at(std::path::Path::new(path), true))
 }
 
-/// Keys known to hold while a generation stays the same (spec 044 FR18: the modules found
-/// without initializers, by the address of their data, while no library was loaded and no region
-/// unmapped): all forgotten once it moves.
-#[derive(Default)]
-pub struct Generational<K> {
-    generation: (u64, u64),
-    keys: std::collections::HashSet<K>,
+/// Which libraries and initializers this process has, and which regions it has freed: another number after each change.
+pub type Generation = (u64, u64);
+
+/// The one of now.
+pub fn generation() -> Generation {
+    (initializers_generation(), crate::regions::generation())
 }
 
-impl<K: std::hash::Hash + Eq> Generational<K> {
-    /// Whether `key` is known at the generation `now`.
-    pub fn contains(&self, now: (u64, u64), key: &K) -> bool {
-        self.generation == now && self.keys.contains(key)
+/// What was found of modules' initializers (spec 044 FR18), by keys that have the addresses of what a module is: all of it is forgotten once
+/// a library was loaded, an initializer registered or a region freed ([`generation`]).
+pub struct KnownInits<K, V>(RwLock<(Generation, FxHashMap<K, V>)>);
+
+impl<K: std::hash::Hash + Eq, V: Copy> KnownInits<K, V> {
+    pub const fn new() -> Self {
+        let nothing = FxHashMap::with_hasher(FxBuildHasher);
+        KnownInits(RwLock::new(((0, 0), nothing)))
     }
 
-    /// `key` is known at the generation `now` (what was known at another one is forgotten).
-    pub fn insert(&mut self, now: (u64, u64), key: K) {
-        if self.generation != now {
-            self.keys.clear();
-            self.generation = now;
+    /// `f` with what's known of a key now, under one look for all that it asks.
+    pub fn with<R>(&self, f: impl FnOnce(&dyn Fn(&K) -> Option<V>) -> R) -> R {
+        let known = self.0.read().unwrap_or_else(|e| e.into_inner());
+        let is_now = known.0 == generation();
+        f(&|key| is_now.then(|| known.1.get(key).copied()).flatten())
+    }
+
+    /// Notes `what`, which was found of `key` since `then`, unless the generation is another one by now.
+    pub fn note(&self, then: Generation, key: K, what: V) {
+        let mut known = self.0.write().unwrap_or_else(|e| e.into_inner());
+        if then != generation() {
+            return;
         }
-        self.keys.insert(key);
+        if known.0 != then {
+            *known = (then, FxHashMap::default());
+        }
+        known.1.insert(key, what);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Generational;
+    use super::{KnownInits, generation, note_initializers_changed};
 
-    /// spec 044 FR18: what is known of a module's initializers is forgotten once a library was
-    /// loaded or regions unmapped since (another module's data can then be at the same address).
+    /// spec 044 FR18: what is known of a module's initializers is forgotten once a library was loaded or a region freed since (another
+    /// module's data can then be at the same address), and what was found before that isn't noted after it.
     #[test]
-    fn keys_are_forgotten_when_the_generation_moves() {
-        let mut g = Generational::default();
-        g.insert((0, 0), 0x1000usize);
-        assert!(g.contains((0, 0), &0x1000));
-        assert!(!g.contains((0, 1), &0x1000), "regions were unmapped since");
-        assert!(!g.contains((1, 0), &0x1000), "a library was loaded since");
-        g.insert((1, 0), 0x2000);
-        assert!(
-            !g.contains((1, 0), &0x1000),
-            "forgotten at the new generation"
-        );
-        assert!(g.contains((1, 0), &0x2000));
+    fn what_was_found_is_forgotten_when_the_generation_moves() {
+        // (other tests free regions, too)
+        if !crate::goes_on_alone(
+            "natives::tests::what_was_found_is_forgotten_when_the_generation_moves",
+        ) {
+            return;
+        }
+        for moves in [note_initializers_changed, crate::regions::count_freed] {
+            let known: KnownInits<usize, char> = KnownInits::new();
+            let of = |key: usize| known.with(|known| known(&key));
+            let then = generation();
+            known.note(then, 1, 'a');
+            known.note(then, 2, 'b');
+            assert_eq!([1, 2, 3].map(of), [Some('a'), Some('b'), None]);
+            moves();
+            assert_eq!([1, 2].map(of), [None, None]);
+            known.note(then, 1, 'c');
+            assert_eq!(of(1), None, "that was found before");
+            known.note(generation(), 1, 'd');
+            assert_eq!([1, 2].map(of), [Some('d'), None], "nothing comes back");
+        }
     }
 }

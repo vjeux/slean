@@ -157,12 +157,12 @@ pub(crate) fn flush_pending(table_ref: &Obj) {
     };
     let (_, entries) = pending.swap_remove(i);
     let table = table_of(table_ref);
-    table.modify(|t| {
-        entries
-            .into_iter()
-            .fold(Table::from_obj(t), |t, e| table_insert(t, e.into_inner()))
-            .into_obj()
-    });
+    let insert_all = |t| {
+        let entries = entries.into_iter().map(|e| e.into_inner());
+        entries.fold(Table::from_obj(t), table_insert).into_obj()
+    };
+    // (an extension's function that reads the table changes nothing)
+    lean_obj::init_watch::unwatched(|| table.modify(insert_all));
     table.settled(Keeper::BuiltinEntries);
 }
 
