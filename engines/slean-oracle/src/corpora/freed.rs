@@ -24,7 +24,7 @@ const SEED: u64 = 0x5eed_f4ee_0000_2026;
 pub(crate) const ENV: &[(&str, &str)] = &[("SLEAN_DEBUG", "freed-gone"), ("LEAN_NUM_THREADS", "8")];
 
 /// The files that can't be asked, each with why: what they say is another thing each time, or they leave something behind that runs after the
-/// free, with stock Lean, too.
+/// free, with stock Lean, too. (Another version of Lean's lacks some of them. One that has another name there is red, and so found.)
 const NOT_ASKED: [(&str, &str); 11] = [
     ("646", "says how long it took"),
     ("no_grind_constProp", "says how long it took"),
@@ -82,17 +82,10 @@ impl Corpus for Freed {
         let mut files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
         let is =
             |f: &PathBuf, name: &str| f.file_name().is_some_and(|n| *n == *format!("{name}.lean"));
-        if let Some((name, _)) = NOT_ASKED
-            .iter()
-            .find(|(name, _)| !files.iter().any(|f| is(f, name)))
-        {
-            return Err(format!(
-                "{}: no {name}.lean: take it off the list in freed.rs",
-                dir.display()
-            ));
-        }
+        let mut left_out = NOT_ASKED.to_vec();
+        left_out.retain(|(name, _)| files.iter().any(|f| is(f, name)));
         files.retain(|f| f.extension().is_some_and(|e| e == "lean"));
-        files.retain(|f| !NOT_ASKED.iter().any(|(name, _)| is(f, name)));
+        files.retain(|f| !left_out.iter().any(|(name, _)| is(f, name)));
         files.sort();
         let of = files.len();
         let seed = opts.seed.unwrap_or(SEED);
@@ -131,7 +124,8 @@ impl Corpus for Freed {
             "{} of Lean's {of} tests, from seed {seed}",
             items.len()
         )];
-        notes.extend(NOT_ASKED.map(|(name, why)| format!("not asked: {name}: {why}")));
+        let says = |(name, why): (&str, &str)| format!("not asked: {name}: {why}");
+        notes.extend(left_out.into_iter().map(says));
         Ok(Prepared {
             items,
             script_tree: None,
