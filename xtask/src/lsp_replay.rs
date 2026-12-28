@@ -994,6 +994,18 @@ pub(crate) fn sorted(d: &Value) -> Vec<String> {
     v
 }
 
+/// The first diagnostics that only one side has, a line each.
+fn on_one_side(edited: &[String], fresh: &[String]) -> String {
+    let mut out = String::new();
+    for (side, a, b) in [("after the edits", edited, fresh), ("fresh", fresh, edited)] {
+        for d in a.iter().filter(|d| !b.contains(d)).take(3) {
+            let d: String = d.chars().take(600).collect();
+            out.push_str(&format!("\n  only {side}: {d}"));
+        }
+    }
+    out
+}
+
 /// One version: the edit that made it, its latency and whether its diagnostics matched.
 #[derive(serde::Serialize)]
 struct Version {
@@ -1644,9 +1656,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                         });
                 if sorted(&cold) != sorted(&diagnostics) {
                     Some(format!(
-                        "{} diagnostics after the edits, {} fresh",
+                        "{} diagnostics after the edits, {} fresh{}",
                         diagnostics.as_array().map_or(0, Vec::len),
-                        cold.as_array().map_or(0, Vec::len)
+                        cold.as_array().map_or(0, Vec::len),
+                        on_one_side(&sorted(&diagnostics), &sorted(&cold))
                     ))
                 } else {
                     let other = other_uses.or(hover_diff);
