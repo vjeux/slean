@@ -630,10 +630,11 @@ pub fn by_lld(
     {
         return Ok(&[]);
     }
-    let mut versions = VERSIONS.lock().unwrap();
-    let versions = versions.get_or_insert_with(FxMap::default);
-    let version = match versions.get(cc) {
-        Some(version) => *version,
+    let known = |all: &mut Option<FxMap<_, _>>| all.get_or_insert_default().get(cc).copied();
+    let version = known(&mut VERSIONS.lock().unwrap());
+    let version = match version {
+        Some(version) => version,
+        // (asked without the lock: `with_room`)
         None => {
             let mut asked = std::process::Command::new(cc);
             let says = slean_base::asked::answer(asked.args(LLD).arg("-Wl,--version"))?;
@@ -641,7 +642,10 @@ pub fn by_lld(
                 Some(version) if !own_linker_is_a_script(cc, getenv)? => Some(version),
                 _ => None,
             };
-            versions.insert(cc.to_string(), version);
+            let mut versions = VERSIONS.lock().unwrap();
+            versions
+                .get_or_insert_default()
+                .insert(cc.to_string(), version);
             version
         }
     };

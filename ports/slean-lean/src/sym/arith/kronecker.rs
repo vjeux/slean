@@ -7,9 +7,9 @@
 //! Safe code over lean-types handles.
 
 use lean_obj::{LeanLazy, Nat};
-use lean_types::init::grind::ring::comm_solver::{Expr, ExprView, Mon, MonView, Poly, PolyView};
-use lean_types::prelude::*;
-use slean_init::tactics::init::grind::ring::comm_solver as cs;
+use lean_types::init::grind::ring::comm_solver::{Expr, ExprView};
+use slean_base::number::Natural;
+use slean_base::ring::{Mon, Poly};
 
 /// `kronSatBits`: the estimates saturate at `2 ^ kronSatBits`, larger than the bit limit of every
 /// Kronecker certificate, so an estimate that reaches it rejects the certificate
@@ -108,52 +108,32 @@ pub fn expr_majorant(e: &Expr) -> Nat {
 
 /// `polyMaxDeg p`: the largest degree of the monomials of `p` (`Grind.CommRing.Poly.maxDeg_k`).
 pub fn poly_max_deg(p: &Poly) -> Nat {
-    let mut r = Nat::small(0);
-    let mut p = p;
-    while let PolyView::Add { v, p: rest, .. } = p.view() {
-        r = max(r, cs::degree(v));
-        p = rest;
-    }
-    r
+    let degrees = p.terms().iter().map(|(_, m)| m.degree());
+    Nat::from(&degrees.max().unwrap_or(Natural::ZERO))
 }
 
 /// `polyNorm1 p`: the sum of the absolute values of the coefficients of `p`
 /// (`Grind.CommRing.Poly.norm1_k`).
 pub fn poly_norm1(p: &Poly) -> Nat {
-    let mut r = Nat::small(0);
-    let mut p = p;
-    loop {
-        match p.view() {
-            PolyView::Num { k } => return r.add(&k.nat_abs()),
-            PolyView::Add { k, p: rest, .. } => {
-                r = r.add(&k.nat_abs());
-                p = rest;
-            }
-        }
-    }
+    let numbers = p.terms().iter().map(|(k, _)| k).chain([p.constant()]);
+    let sum = numbers.fold(Natural::ZERO, |sum, k| &sum + k.magnitude());
+    Nat::from(&sum)
 }
 
 /// `monCode B m`: the packed code of `m` in base `B`, `Σ kᵢ * B ^ xᵢ`
 /// (`Grind.CommRing.Mon.code_k`).
 pub fn mon_code(b: &Nat, m: &Mon) -> Nat {
-    let mut r = Nat::small(0);
-    let mut m = m;
-    while let MonView::Mult { p: pw, m: rest } = m.view() {
-        r = r.add(&pw.k().mul(&b.pow(pw.x())));
-        m = rest;
-    }
-    r
+    let powers = m.powers();
+    let codes = powers
+        .iter()
+        .map(|(x, k)| Nat::from(k).mul(&b.pow(&Nat::from(x))));
+    codes.fold(Nat::small(0), |sum, code| sum.add(&code))
 }
 
 /// `polyMaxCode B p`: the largest packed code of the monomials of `p`.
 pub fn poly_max_code(b: &Nat, p: &Poly) -> Nat {
-    let mut r = Nat::small(0);
-    let mut p = p;
-    while let PolyView::Add { v, p: rest, .. } = p.view() {
-        r = max(r, mon_code(b, v));
-        p = rest;
-    }
-    r
+    let codes = p.terms().iter().map(|(_, m)| mon_code(b, m));
+    codes.max().unwrap_or(Nat::small(0))
 }
 
 /// `exprMaxCode B e`: an upper bound on the packed codes of the monomials of the polynomials of

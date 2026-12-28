@@ -1,5 +1,6 @@
 //! `Lean.Meta.Tactic.Grind.Arith.*`.
 
+pub(crate) mod by_variable;
 pub mod comm_ring;
 pub mod cutsat;
 

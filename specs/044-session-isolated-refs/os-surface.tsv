@@ -4,6 +4,10 @@
 # TODO lines are still to class.
 engines/slean-os/src/lib.rs	address_space_left	libc::getrlimit	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	the address space is the process's: its limit, and how much is in use
+engines/slean-os/src/lib.rs	end_stack_below	libc::madvise	process	the calling thread's own stack ends where one of Lean's does (spec 010 FR116): pages that no frame is on
+engines/slean-os/src/lib.rs	end_stack_below	libc::mprotect	process	the calling thread's own stack ends where one of Lean's does (spec 010 FR116): pages that no frame is on
+engines/slean-os/src/lib.rs	rest_of_stack	libc::sysconf	process	how large a page is
+engines/slean-os/src/lib.rs	whole_stack	libc::mprotect	process	all of the calling thread's own stack is there again (spec 010 FR116)
 engines/slean-os/src/lib.rs	has_room_for	libc::mmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	has_room_for	libc::munmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	mappings	std::fs::File::open	process	how many mappings the process has: a number that no module goes by (spec 010 FR93)
@@ -185,7 +189,6 @@ engines/slean-rt-core/src/rc_census.rs	map_executable	libc::mmap	process	`SLEAN_
 engines/slean-rt-core/src/rc_census.rs	map_executable	std::fs::File::open	process	`SLEAN_LOG=rc-census`, `SLEAN_LOG=heap-sites`: censuses of the process's objects and allocations, written at its exit
 engines/slean-rt-core/src/rc_census.rs	callers	libc::backtrace	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/rc_census.rs	dl_name	libc::dladdr	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
-engines/slean-rt-core/src/rc_census.rs	image_base	libc::dladdr	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/rc_census.rs	init	libc::atexit	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/rc_census.rs	mappings	std::fs::read_to_string	process	`SLEAN_LOG=rc-census`: a census of the process's objects, written at its exit
 engines/slean-rt-core/src/shell_args.rs	-	extern "C" static optarg	process	the shell's options: the C library's parser, the process's, which shells take one at a time (`run_shell`)

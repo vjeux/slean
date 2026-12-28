@@ -6,7 +6,6 @@
 use crate::abi;
 use crate::frame::{Borrowed, External, Owned, class_once, uv_errno_of};
 #[cfg(unix)]
-use crate::io::errno;
 use crate::io::io_wrap_handle;
 use crate::lean::*;
 #[cfg(unix)]
@@ -939,19 +938,9 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
         }
         // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes). It does
         // not say why a child did not start: the forked child does.
-        let spawned = posix_spawn_child(
-            &argv,
-            &env_c,
-            inherit_env,
-            modes,
-            &ends,
-            &own,
-            &cwd_c,
-            do_setsid,
-        );
-        match spawned {
-            Some(pid) => pid,
-            None => fork_child(
+        // (spec 010 FR116: where the system refuses one more process, slean's own threads that sleep end for it)
+        let started = slean_base::thread::with_room(|| {
+            let spawned = posix_spawn_child(
                 &argv,
                 &env_c,
                 inherit_env,
@@ -960,9 +949,23 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
                 &own,
                 &cwd_c,
                 do_setsid,
-            )
-            .map_err(|e| spawn_error(e, a))?,
-        }
+            );
+            match spawned {
+                Some(pid) => Ok(pid),
+                None => fork_child(
+                    &argv,
+                    &env_c,
+                    inherit_env,
+                    modes,
+                    &ends,
+                    &own,
+                    &cwd_c,
+                    do_setsid,
+                )
+                .map_err(std::io::Error::from_raw_os_error),
+            }
+        });
+        started.map_err(|e| spawn_error(e.raw_os_error().unwrap_or(libc::EAGAIN), a))?
     };
     // spec 031 FR106: once it runs: of one that didn't start nothing is known
     let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();

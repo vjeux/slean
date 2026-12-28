@@ -8,7 +8,7 @@
 use crate::lean::lean_object;
 use core::cell::Cell;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use slean_base::sync::Mutex;
+use slean_base::sync::{LazyLock, Mutex, MutexGuard};
 use std::collections::HashMap;
 
 static ON: AtomicBool = AtomicBool::new(false);
@@ -87,25 +87,27 @@ thread_local! {
 /// object size (`m_cs_sz`), and whether the release freed it.
 type Shape = (u8, u8, u16, bool);
 
-static SHAPES: Mutex<Option<HashMap<Shape, u64>>> = Mutex::new(None);
-static CALLERS: Mutex<Option<HashMap<[usize; DEPTH], u64>>> = Mutex::new(None);
-/// Sampled addresses of the thread-shared objects released, classified by mapping at exit.
-static ADDRS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
-/// The calls of `lean_mark_mt` that marked objects: by caller chain, an id; by id, the chain, its
-/// calls and the objects they marked.
-type Sites = (
-    HashMap<[usize; DEPTH], u32>,
-    Vec<([usize; DEPTH], u64, u64)>,
-);
-static SITES: Mutex<Option<Sites>> = Mutex::new(None);
-/// Each object `lean_mark_mt` marked, by address: the id of the call that marked it.
-static MARKED_BY: Mutex<Option<HashMap<usize, u32>>> = Mutex::new(None);
-/// Sampled thread-shared releases by the call that marked the object (`u32::MAX`: none seen).
-static RELEASED_BY: Mutex<Option<HashMap<u32, u64>>> = Mutex::new(None);
+/// What was sampled of all threads.
+#[derive(Default)]
+struct Seen {
+    shapes: HashMap<Shape, u64>,
+    callers: HashMap<[usize; DEPTH], u64>,
+    /// Addresses of the thread-shared objects released, classified by mapping at exit.
+    addrs: Vec<usize>,
+    /// The calls of `lean_mark_mt` that marked objects: by caller chain, an id; by id, the chain, its
+    /// calls and the objects they marked.
+    sites: HashMap<[usize; DEPTH], u32>,
+    chains: Vec<([usize; DEPTH], u64, u64)>,
+    /// Each object `lean_mark_mt` marked, by address: the id of the call that marked it.
+    marked_by: HashMap<usize, u32>,
+    /// Thread-shared releases by the call that marked the object (`u32::MAX`: none seen).
+    released_by: HashMap<u32, u64>,
+}
 
-fn bump<K: Eq + core::hash::Hash>(m: &Mutex<Option<HashMap<K, u64>>>, k: K) {
-    let mut g = m.lock().unwrap_or_else(|e| e.into_inner());
-    *g.get_or_insert_with(HashMap::new).entry(k).or_insert(0) += 1;
+static SEEN: LazyLock<Mutex<Seen>> = LazyLock::new(Default::default);
+
+fn seen() -> MutexGuard<'static, Seen> {
+    SEEN.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// The return addresses `skip` frames above this function's caller (none where glibc's
@@ -165,21 +167,19 @@ pub(crate) unsafe fn mt_release(o: *mut lean_object, freed: bool) {
             1
         });
     if tick % SHAPE_EVERY == 0 {
-        bump(&SHAPES, shape);
-        let site = MARKED_BY
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
-            .and_then(|m| m.get(&(o as usize)).copied())
-            .unwrap_or(u32::MAX);
-        bump(&RELEASED_BY, site);
+        let mut seen = seen();
+        *seen.shapes.entry(shape).or_default() += 1;
+        let site = seen.marked_by.get(&(o as usize)).copied();
+        *seen
+            .released_by
+            .entry(site.unwrap_or(u32::MAX))
+            .or_default() += 1;
     }
     if tick % CALLER_EVERY == 0 {
-        bump(&CALLERS, callers(0));
-        ADDRS
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .push(o as usize);
+        let callers = callers(0);
+        let mut seen = seen();
+        *seen.callers.entry(callers).or_default() += 1;
+        seen.addrs.push(o as usize);
     }
 }
 
@@ -217,24 +217,22 @@ pub(crate) fn marked(objs: &[usize]) {
         return;
     }
     let k = callers(0);
-    let site = {
-        let mut s = SITES.lock().unwrap_or_else(|e| e.into_inner());
-        let (ids, chains) = s.get_or_insert_with(Default::default);
-        // fits: the call chains of a diagnostic, a few thousand
-        let next = chains.len() as u32;
-        let id = *ids.entry(k).or_insert(next);
-        if id == next {
-            chains.push((k, 0, 0));
-        }
-        chains[id as usize].1 += 1;
-        chains[id as usize].2 += n;
-        id
-    };
-    let mut m = MARKED_BY.lock().unwrap_or_else(|e| e.into_inner());
-    let m = m.get_or_insert_with(HashMap::new);
-    for o in objs {
-        m.insert(*o, site);
+    let mut seen = seen();
+    let Seen {
+        sites,
+        chains,
+        marked_by,
+        ..
+    } = &mut *seen;
+    // fits: the call chains of a diagnostic, a few thousand
+    let next = chains.len() as u32;
+    let site = *sites.entry(k).or_insert(next);
+    if site == next {
+        chains.push((k, 0, 0));
     }
+    chains[site as usize].1 += 1;
+    chains[site as usize].2 += n;
+    marked_by.extend(objs.iter().map(|o| (*o, site)));
 }
 
 /// Turns the census on when `SLEAN_LOG` names it, its report printed at exit. Called once, at
@@ -280,8 +278,15 @@ fn report() {
         g(&TOTALS.marked)
     ));
     let syms = Symbols::shared();
-    let shapes = SHAPES.lock().unwrap_or_else(|e| e.into_inner()).take();
-    if let Some(shapes) = shapes {
+    let Seen {
+        shapes,
+        callers,
+        addrs,
+        chains,
+        released_by: released,
+        ..
+    } = std::mem::take(&mut *seen());
+    if !shapes.is_empty() {
         let total: u64 = shapes.values().sum();
         let mut v: Vec<_> = shapes.into_iter().collect();
         v.sort_by(|a, b| b.1.cmp(&a.1));
@@ -297,8 +302,7 @@ fn report() {
             ));
         }
     }
-    let callers = CALLERS.lock().unwrap_or_else(|e| e.into_inner()).take();
-    if let Some(callers) = callers {
+    if !callers.is_empty() {
         let total: u64 = callers.values().sum();
         out.push_str(&format!(
             "rc-census: thread-shared releases by caller (1 in {CALLER_EVERY} sampled, {total} samples; the caller, then its callers):\n"
@@ -307,7 +311,6 @@ fn report() {
             out.push_str(&format!("  {:5.1}%  {line}\n", pct(n, total)));
         }
     }
-    let addrs = std::mem::take(&mut *ADDRS.lock().unwrap_or_else(|e| e.into_inner()));
     if !addrs.is_empty() {
         let maps = mappings();
         let mut by: HashMap<String, u64> = HashMap::new();
@@ -329,10 +332,7 @@ fn report() {
             out.push_str(&format!("  {:5.1}%  {m}\n", pct(n, addrs.len() as u64)));
         }
     }
-    let sites = SITES.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let released = RELEASED_BY.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let chains = sites.map(|s| s.1).unwrap_or_default();
-    if let Some(released) = released {
+    if !released.is_empty() {
         let total: u64 = released.values().sum();
         let mut agg: HashMap<String, u64> = HashMap::new();
         for (site, n) in released {
@@ -444,7 +444,9 @@ fn chain(k: &[usize; DEPTH], syms: &Symbols) -> String {
 /// The executable's function symbols (its `.symtab`, read from `/proc/self/exe`), to name
 /// addresses; another object's addresses are named by the dynamic loader.
 pub(crate) struct Symbols {
-    base: usize,
+    /// How far from the addresses that its file says the executable lies: 0 for one that lies where it says, as those of slean's releases do
+    /// (`-Crelocation-model=static`, spec 004 FR22).
+    moved: usize,
     /// The executable's functions: start, size and name's offset in `strtab`, by start.
     funcs: Vec<(u64, u64, u32)>,
     /// The executable's string table, in its mapping (kept for the process: no copy of the file
@@ -454,10 +456,10 @@ pub(crate) struct Symbols {
 
 impl Symbols {
     pub(crate) fn load() -> Symbols {
-        let base = image_base(on as *const () as usize).unwrap_or(0);
+        let moved = slean_os::objects::own().map_or(0, |program| program.base);
         let (funcs, strtab) = map_executable().and_then(elf_functions).unwrap_or_default();
         Symbols {
-            base,
+            moved,
             funcs,
             strtab,
         }
@@ -471,7 +473,7 @@ impl Symbols {
     }
 
     pub(crate) fn name(&self, addr: usize) -> String {
-        let off = addr.wrapping_sub(self.base) as u64;
+        let off = addr.wrapping_sub(self.moved) as u64;
         let i = self.funcs.partition_point(|f| f.0 <= off);
         if i > 0 {
             let (start, size, name) = self.funcs[i - 1];
@@ -482,23 +484,6 @@ impl Symbols {
             }
         }
         dl_name(addr).unwrap_or_else(|| format!("{addr:#x}"))
-    }
-}
-
-/// The load address of the object holding `addr` (none without `dladdr`: Windows).
-#[cfg(not(unix))]
-fn image_base(_addr: usize) -> Option<usize> {
-    None
-}
-
-/// The load address of the object holding `addr` (`dladdr`'s `dli_fbase`).
-#[cfg(unix)]
-fn image_base(addr: usize) -> Option<usize> {
-    // SAFETY: `dladdr` only reads the loader's tables and fills `info`.
-    unsafe {
-        let mut info: libc::Dl_info = core::mem::zeroed();
-        (libc::dladdr(addr as *const libc::c_void, &mut info) != 0)
-            .then_some(info.dli_fbase as usize)
     }
 }
 
@@ -630,16 +615,14 @@ mod tests {
         let before = TOTALS.mt_dec.load(Ordering::Relaxed);
         // SAFETY: `o` is live and owned here.
         unsafe { crate::object::lean_mark_mt(o) };
-        let site = MARKED_BY
-            .lock()
-            .unwrap()
-            .as_ref()
-            .and_then(|m| m.get(&(o as usize)).copied())
-            .expect("the marked object is charged to its call");
-        let chains = SITES.lock().unwrap();
-        let (_, calls, objs) = chains.as_ref().expect("a call site").1[site as usize];
+        let (calls, objs) = {
+            let seen = seen();
+            let site = seen.marked_by.get(&(o as usize));
+            let site = *site.expect("the marked object is charged to its call");
+            let (_, calls, objs) = seen.chains[site as usize];
+            (calls, objs)
+        };
         assert!(calls >= 1 && objs >= 1);
-        drop(chains);
         // SAFETY: the only reference, released (the count is multi-threaded now).
         unsafe { lean_dec_ref(o) };
         LOCAL.with(|l| l.flush());

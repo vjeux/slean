@@ -24,6 +24,8 @@ thread_local! {
     static END: Cell<(usize, bool)> = const { Cell::new((0, false)) };
     /// How far down a recursion may go: to [`END`], or not that far ([`keep_to`]).
     static LOW: Cell<usize> = const { Cell::new(0) };
+    /// Where [`ends_below`] has put its end, 0 where it didn't.
+    static CUT: Cell<usize> = const { Cell::new(0) };
     /// An address near its first frame, 0 where whoever started the thread didn't say so ([`started_with`]).
     static FIRST: Cell<usize> = const { Cell::new(0) };
 }
@@ -47,7 +49,9 @@ fn note(said: Option<usize>, size: usize) -> usize {
 }
 
 fn ask(size: usize) -> usize {
-    note(slean_os::stack().map(|(low, _)| low), size)
+    // (the system knows nothing of where [`ends_below`] has put its end)
+    let cut = CUT.get();
+    note(slean_os::stack().map(|(low, _)| low.max(cut)), size)
 }
 
 /// The calling thread was started with a stack of `size` bytes: whoever starts one that may ask here says so, first
@@ -135,6 +139,63 @@ pub fn back(before: Before) {
 #[inline]
 pub fn left() -> usize {
     here().saturating_sub(low().saturating_add(MARGIN))
+}
+
+/// The stack that Lean gives each of its threads: a gigabyte, or what `lean --tstack` or `LEAN_STACK_SIZE_KB` says ([`leans_is`]).
+static LEANS: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new((1 << 30) + MARGIN);
+
+pub fn leans_is(size: usize) {
+    LEANS.store(size, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn leans() -> usize {
+    LEANS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The calling thread's stack ends as far below here as one of Lean's does, though more was asked for: so a recursion without an end ends where it does in Lean, and
+/// takes no more memory. Until [`is_whole`].
+pub(crate) fn is_as_leans() {
+    ends_below(leans());
+}
+
+/// The calling thread's stack ends `most` bytes below here, as on a thread that was started here with that much, if this one has more. Until [`is_whole`].
+pub(crate) fn ends_below(most: usize) {
+    if let Some(low) = slean_os::end_stack_below(most) {
+        CUT.set(low);
+        END.set((low, true));
+        LOW.set(low);
+    }
+}
+
+/// All of the calling thread's stack is there (again). So it has to be as the thread ends: the C library keeps the stack, for a thread that's started later.
+pub(crate) fn is_whole() {
+    if slean_os::whole_stack() {
+        CUT.set(0);
+    }
+    ask(LEAST);
+}
+
+/// What the desks' own code may take, with their locks held, and whoever waits for one of these would wait for good where a stack ran over just there: less than this
+/// is as good as none.
+const FOR_THE_DESKS: usize = 64 << 10;
+
+/// Ends here, by the stack running over, where that's about to happen: before any lock is held, and said as wherever it happens.
+#[inline]
+pub(crate) fn has_some() {
+    if here().saturating_sub(end()) < FOR_THE_DESKS {
+        runs_over(0);
+    }
+}
+
+#[cold]
+#[inline(never)]
+fn runs_over(n: u64) -> u64 {
+    let frame = std::hint::black_box([n; 64]);
+    if n == u64::MAX {
+        return 0;
+    }
+    runs_over(n + 1) + std::hint::black_box(&frame)[7]
 }
 
 /// The stack for a thread that wants `full` bytes. A limit on the address space (`ulimit -v`) counts all of it, used or not:

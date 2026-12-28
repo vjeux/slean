@@ -12,18 +12,23 @@
 //! compared without white space and comment lines. Two kinds are left out, since other checks find them: tests,
 //! which ask the branch's own stock Lean, and attributes (`abi-verify`, `byname-check`). A whole file of the
 //! branch's own that is gone is said, a test's too.
+//!
+//! And the other way round ([`left_out`]): a merge has `main`'s commits in its history, whatever became of their text. One of which the branch has less than half
+//! has to be named by a message of the branch's own. (Dec 28: 1.26.0's merge into the 4.37 branches kept their older `pre-push`, which was right that day, and
+//! didn't say so; nobody would ever have looked for it again.)
 
 use crate::git::out as git_out;
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ops::Range;
 use std::path::Path;
 
 pub const USAGE: &str = "  undone [--before REV] [--head REV] [--main REV] [--write]
       The places where a version branch (HEAD) has main's text in place of its own since --before (default:
       origin's branch of this tree's Lean release), as after a merge of main (origin's). --write lists them, for
-      a reason each, in specs/036-multi-version-compat/merged-away.tsv. A version branch's full check asks
-      this (spec 036 FR14).
+      a reason each, in specs/036-multi-version-compat/merged-away.tsv. And the commits of main's that came into its
+      history since then without half of their text, and that no message of the branch's own names. A version
+      branch's landing asks both (spec 036 FR14).
 ";
 
 /// Why each place of a merge is meant: the branch's commit before it, then a line a place, its path, function
@@ -451,6 +456,114 @@ fn places(dir: &Path, before: &str, head: &str, main: &str) -> Result<Vec<Place>
     Ok(found)
 }
 
+/// Where the text of `main`'s commits is looked for: all that somebody writes, but for Lean's own sources, of which each version has its own, and pages.
+const TEXTS: [&str; 6] = ["engines", "ports", "xtask", "proofs", "specs", "tests"];
+
+/// A commit of `main`'s that's in a branch's history and hardly in its text.
+#[derive(Debug, PartialEq)]
+struct LeftOut {
+    commit: String,
+    subject: String,
+    /// How many of its lines that `main` still has the branch lacks, and of how many.
+    lacks: usize,
+    of: usize,
+    /// The file with the most of them.
+    path: String,
+}
+
+impl std::fmt::Display for LeftOut {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let LeftOut {
+            commit,
+            subject,
+            lacks,
+            of,
+            path,
+        } = self;
+        write!(
+            f,
+            "{} ({lacks} of {of} lines, {path} the most): {subject}",
+            &commit[..10]
+        )
+    }
+}
+
+/// The commits of `main` that came into the branch between `before` and `head`, and of which `head` hasn't got half, where no message of the branch's own
+/// commits since then names them by ten digits of their hash. A line counts that says enough to be known, that `main` still has, and that isn't a comment; `head` may have it in
+/// any file. (A table has a row by version, so none of its lines count.)
+fn left_out(dir: &Path, before: &str, head: &str, main: &str) -> Result<Vec<LeftOut>, String> {
+    let [base, merged] = [before, head].map(|rev| git_out(dir, &["merge-base", rev, main]));
+    let (base, merged) = (base?, merged?);
+    if base == merged {
+        return Ok(Vec::new());
+    }
+    let says = |l: &str| Some(bare(&[l])).filter(|l| l.len() >= SAYS_ENOUGH);
+    let is_text = |path: &str| !path.ends_with(".tsv");
+    let lines_of = |rev: &str| -> Result<HashSet<String>, String> {
+        let mut all = HashSet::new();
+        for d in TEXTS {
+            let files = crate::lean_src::files_at(dir, rev, d)?;
+            for (_, bytes) in files.iter().filter(|(path, _)| is_text(path)) {
+                all.extend(String::from_utf8_lossy(bytes).lines().filter_map(says));
+            }
+        }
+        Ok(all)
+    };
+    let (mains, heads) = (lines_of(&merged)?, lines_of(head)?);
+    // (what a commit writes, one record each, `git log`'s own words first)
+    let (range, format) = (format!("{base}..{merged}"), "--format=%x1e%H%x1f%s%x1f");
+    let mut args = vec!["log", "--no-merges", "-p", "-U0", "--no-renames"];
+    args.extend(["--no-color", "--no-ext-diff", format, &range, "--"]);
+    args.extend(TEXTS);
+    let log = git_out(dir, &args)?;
+    let own = git_out(dir, &["log", "--format=%B", head, "--not", before, main])?;
+    let mut out = Vec::new();
+    for record in log.split('\x1e').filter(|r| !r.trim().is_empty()) {
+        let mut parts = record.splitn(3, '\x1f');
+        let (Some(commit), Some(subject), Some(diff)) = (parts.next(), parts.next(), parts.next())
+        else {
+            return Err(format!(
+                "git log: {}",
+                record.lines().next().unwrap_or_default()
+            ));
+        };
+        let (mut path, mut of) = ("", 0);
+        let mut lacks: BTreeMap<&str, usize> = BTreeMap::new();
+        for l in diff.lines() {
+            if let Some(p) = l.strip_prefix("+++ b/") {
+                path = p;
+            } else if is_text(path)
+                && let Some(text) = l.strip_prefix('+').and_then(says)
+                && mains.contains(&text)
+            {
+                of += 1;
+                if !heads.contains(&text) {
+                    *lacks.entry(path).or_default() += 1;
+                }
+            }
+        }
+        let most = lacks
+            .iter()
+            .max_by_key(|(_, n)| **n)
+            .map(|(path, _)| path.to_string());
+        let n: usize = lacks.values().sum();
+        if let Some(path) = most
+            && 2 * n > of
+            && !own.contains(&commit[..10])
+        {
+            let (commit, subject) = (commit.to_string(), subject.to_string());
+            out.push(LeftOut {
+                commit,
+                subject,
+                lacks: n,
+                of,
+                path,
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// The reasons in `list` ([`LIST`]'s text) by [`Place::id`], when it is of the branch's commit `before`.
 fn reasons(list: &str, before: &str) -> BTreeMap<String, String> {
     let mut lines = list.lines();
@@ -465,8 +578,35 @@ fn reasons(list: &str, before: &str) -> BTreeMap<String, String> {
     lines.filter_map(row).collect()
 }
 
-/// Refuses `head`, the branch that was at `before`, when it has a place without a reason.
+/// Refuses `head`, the branch that was at `before`, when it has a place without a reason, or `main`'s commit without its text and without a word.
 pub(crate) fn check(dir: &Path, before: &str, head: &str, main: &str) -> Result<(), String> {
+    let wrong = [
+        undone(dir, before, head, main),
+        silent(dir, before, head, main),
+    ];
+    let wrong: Vec<String> = wrong.into_iter().filter_map(Result::err).collect();
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(wrong.join("\n")),
+    }
+}
+
+/// Refuses [`left_out`] commits.
+fn silent(dir: &Path, before: &str, head: &str, main: &str) -> Result<(), String> {
+    let all = left_out(dir, before, head, main)?;
+    if all.is_empty() {
+        return Ok(());
+    }
+    let each: Vec<String> = all.iter().map(|c| format!("\n  {c}")).collect();
+    Err(format!(
+        "{} commit(s) of main's came with the merge and most of their text didn't (spec 036 FR14): bring it, or name each in a message of the branch's own, by ten digits of its hash, and say why:{}",
+        all.len(),
+        each.concat()
+    ))
+}
+
+/// Refuses [`places`] without a reason.
+fn undone(dir: &Path, before: &str, head: &str, main: &str) -> Result<(), String> {
     let all = places(dir, before, head, main)?;
     let list = git_out(dir, &["show", &format!("{head}:{LIST}")]).unwrap_or_default();
     let why = reasons(&list, before);
@@ -494,7 +634,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         &["rev-parse", args.value("before").unwrap_or(&branch)],
     )?;
     let main = args.value("main").unwrap_or("origin/main");
-    let all = places(&dir, &before, args.value("head").unwrap_or("HEAD"), main)?;
+    let head = args.value("head").unwrap_or("HEAD");
+    let all = places(&dir, &before, head, main)?;
     let list = std::fs::read_to_string(dir.join(LIST)).unwrap_or_default();
     let why = reasons(&list, &before);
     let mut rows = format!("before\t{before}\n");
@@ -521,12 +662,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         "undone: {} places since {since}, {open} without a reason",
         all.len()
     );
+    let left = left_out(&dir, &before, head, main)?;
+    left.iter().for_each(|c| println!("left out: {c}"));
+    println!(
+        "left out: {} commit(s) of main's that nobody names",
+        left.len()
+    );
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{LIST, check, places};
+    use super::{LIST, check, left_out, places, undone};
     use crate::commits::tests::{Repo, git};
 
     /// spec 036 FR14: a merge that takes main's side of a place where the branch had text of its own is
@@ -585,13 +732,16 @@ mod tests {
         let merged = |rule: &str| {
             git(&w, &["checkout", "-q", "-B", "version", &before]);
             let _ = crate::git::out(&w, &["merge", "-q", "main"]);
+            // (both have changed the test, too: here it has the version's)
+            git(&w, &["checkout", "-q", "--ours", "ports/p/tests/rule.rs"]);
             r.commit(
                 file,
                 &text(rule, "third_form_which_is_last();"),
                 "merge main",
             );
         };
-        let refused = || check(&w, &before, "HEAD", "origin/main").err();
+        // (that `main`'s commit isn't there then is said by the other half, `a_commit_of_mains_that_a_merge_leaves_out_is_named`)
+        let refused = || undone(&w, &before, "HEAD", "origin/main").err();
         merged(own);
         assert_eq!(refused(), None);
         merged("answer_of_this_release(x, true)");
@@ -602,7 +752,7 @@ mod tests {
             e.contains("1 place(s)") && e.contains("rule.rs:4 (`rule`)"),
             "{e}"
         );
-        let e = crate::land::land(&w, "lean-4.0.0", &[]).unwrap_err();
+        let e = crate::land::land(&w, "lean-4.0.0", &[], &[]).unwrap_err();
         assert!(
             e.contains("nothing pushed") && e.contains("spec 036 FR14"),
             "{e}"
@@ -619,7 +769,89 @@ mod tests {
         assert!(refused().is_some());
         row(&before, "main's rule is this release's too");
         assert_eq!(refused(), None);
-        crate::land::land(&w, "lean-4.0.0", &[]).unwrap();
+        // (its other changes are on the branch, but for the test's, whose commit has to be named)
+        let e = crate::land::land(&w, "lean-4.0.0", &[], &[]).unwrap_err();
+        assert!(
+            e.contains("main's test") && e.matches("rule.rs the most").count() == 1,
+            "{e}"
+        );
+        let its = git(&w, &["log", "-1", "--format=%h", "--abbrev=10", "main"]);
+        r.commit(
+            "ports/p/README.md",
+            "\n",
+            &format!("without {its}: this release's test"),
+        );
+        crate::land::land(&w, "lean-4.0.0", &[], &[]).unwrap();
+    }
+
+    /// spec 036 FR14: a merge that keeps the branch's text in the place of a commit of `main`'s is refused until a message of the branch's own names that commit: one before the merge
+    /// counts for nothing. One that has most of it isn't, wherever the text stands, nor what `main` has taken back since; and what came with an earlier merge isn't asked again.
+    #[test]
+    fn a_commit_of_mains_that_a_merge_leaves_out_is_named() {
+        let r = Repo::new("undone-left-out");
+        let w = r.dir();
+        let file = "xtask/src/tool.rs";
+        let lines = |of: &str, n: usize| -> String {
+            (0..n)
+                .map(|i| format!("    what_the_{of}_says(line_number, {i});\n"))
+                .collect()
+        };
+        let text = |all: &[(&str, usize)]| {
+            let body: String = all.iter().map(|(of, n)| lines(of, *n)).collect();
+            format!("fn tool() {{\n{body}}}\n")
+        };
+        r.commit(file, &text(&[("first", 3)]), "a tool");
+        git(&w, &["push", "-q", "origin", "main"]);
+        git(&w, &["checkout", "-q", "-b", "version"]);
+        r.commit(file, &text(&[("version", 9)]), "this release's");
+        let before = git(&w, &["rev-parse", "HEAD"]);
+        git(&w, &["checkout", "-q", "main"]);
+        let on_main = |all: &[(&str, usize)], what: &str| {
+            r.commit(file, &text(all), what);
+            git(&w, &["rev-parse", "HEAD"])
+        };
+        on_main(&[("first", 3), ("short", 2)], "taken back below");
+        let second = on_main(&[("first", 3), ("second", 6)], "the second form");
+        git(&w, &["push", "-q", "origin", "main"]);
+        git(&w, &["fetch", "-q", "origin"]);
+        let merged = |own: &[(&str, usize)], message: &str| {
+            git(&w, &["checkout", "-q", "-B", "version", &before]);
+            let _ = crate::git::out(&w, &["merge", "-q", "main"]);
+            r.commit(file, &text(own), message);
+        };
+        let left = |before: &str| -> Vec<String> {
+            let all = left_out(&w, before, "HEAD", "origin/main").unwrap();
+            all.into_iter().map(|c| c.commit).collect()
+        };
+        merged(&[("version", 9)], "Merge main");
+        assert_eq!(left(&before), [second.as_str()]);
+        let e = check(&w, &before, "HEAD", "origin/main").unwrap_err();
+        let says = format!(
+            "{} (6 of 6 lines, {file} the most): the second form",
+            &second[..10]
+        );
+        assert!(
+            e.contains("1 commit(s) of main's") && e.contains(&says),
+            "{e}"
+        );
+        // (half of it, and it's there; less, and it isn't)
+        merged(&[("version", 9), ("second", 3)], "Merge main");
+        assert_eq!(left(&before), [""; 0]);
+        merged(&[("version", 9), ("second", 2)], "Merge main");
+        assert_eq!(left(&before), [second.as_str()]);
+        merged(
+            &[("version", 9)],
+            &format!(
+                "Merge main\n\nWithout {}: this release needs its own.",
+                &second[..10]
+            ),
+        );
+        assert_eq!(check(&w, &before, "HEAD", "origin/main"), Ok(()));
+        // The next merge asks for what came since, whatever this one said.
+        merged(&[("version", 9)], "Merge main");
+        let earlier = git(&w, &["rev-parse", "HEAD"]);
+        r.commit("xtask/src/other.rs", "fn other() {}\n", "goes on");
+        assert_eq!(left(&earlier), [""; 0]);
     }
 
     /// spec 036 FR14: a loss is seen where the text still stands elsewhere, a short one too; so is a line or a file

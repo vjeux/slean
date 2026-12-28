@@ -14,28 +14,38 @@ use std::time::Duration;
 /// Bumped when what a prepared tree holds changes.
 pub const PREPARE_VERSION: u64 = 2;
 
-/// Copies `src` to `dest` (which must not exist) copy-on-write where the file system can
-/// (`cp --reflink=auto`: btrfs and XFS share the blocks until either side writes).
+/// Copies `src` to `dest` (which must not exist): a symbolic link as one, a file or a directory with all that's in it with its mode and the time of its last
+/// change. Copy-on-write where the file system can, as `std::fs::copy` is: btrfs, XFS and macOS' APFS share the blocks until either side writes.
 pub fn cow_copy(src: &Path, dest: &Path) -> Result<(), String> {
     if let Some(p) = dest.parent() {
         std::fs::create_dir_all(p).map_err(|e| format!("{}: {e}", p.display()))?;
     }
-    let o = std::process::Command::new("cp")
-        .arg("-a")
-        .arg("--reflink=auto")
-        .arg(src)
-        .arg(dest)
-        .output()
-        .map_err(|e| format!("cp: {e}"))?;
-    if !o.status.success() {
-        return Err(format!(
-            "cp -a {} {}: {}",
-            src.display(),
-            dest.display(),
-            String::from_utf8_lossy(&o.stderr).trim()
-        ));
+    copy_as_it_is(src, dest)
+}
+
+fn copy_as_it_is(src: &Path, dest: &Path) -> Result<(), String> {
+    let of = |p: &Path| {
+        let p = p.display().to_string();
+        move |e: std::io::Error| format!("{p}: {e}")
+    };
+    let is = src.symlink_metadata().map_err(of(src))?;
+    if is.is_symlink() {
+        let to = std::fs::read_link(src).map_err(of(src))?;
+        return slean_oracle::fetch::symlink_any(&to, dest).map_err(of(dest));
     }
-    Ok(())
+    if is.is_dir() {
+        std::fs::create_dir(dest).map_err(of(dest))?;
+        for e in std::fs::read_dir(src).map_err(of(src))? {
+            let name = e.map_err(of(src))?.file_name();
+            copy_as_it_is(&src.join(&name), &dest.join(&name))?;
+        }
+        std::fs::set_permissions(dest, is.permissions()).map_err(of(dest))?;
+    } else {
+        std::fs::copy(src, dest).map_err(of(src))?;
+    }
+    let changed = is.modified().map_err(of(src))?;
+    let copy = std::fs::File::open(dest).map_err(of(dest))?;
+    copy.set_modified(changed).map_err(of(dest))
 }
 
 pub fn remove(p: &Path) -> Result<(), String> {
@@ -1458,6 +1468,59 @@ mod source_lock_tests {
 #[cfg(all(test, unix))]
 mod toolchain_install_tests {
     use std::os::unix::fs::MetadataExt;
+    use std::path::Path;
+
+    /// spec 040 FR65: a copy of a tree is as the tree is: each file and directory with its mode and the time of its last change, what may not be written
+    /// too, a link as a link, though it leads nowhere. What's there already is written over by none.
+    #[test]
+    fn a_copy_is_as_its_original() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let root = std::env::temp_dir().join(format!("corpus-copy-{}", std::process::id()));
+        let _ = super::remove(&root);
+        let (from, to) = (root.join("from"), root.join("below/to"));
+        std::fs::create_dir_all(from.join("shut/empty")).unwrap();
+        std::fs::write(from.join("shut/runs"), "a program").unwrap();
+        std::fs::write(from.join("read"), "a text").unwrap();
+        std::os::unix::fs::symlink("nowhere", from.join("link")).unwrap();
+        let day = std::time::Duration::from_secs(86_400);
+        let modes = [
+            ("read", 0o444),
+            ("shut/runs", 0o755),
+            ("shut/empty", 0o700),
+            ("shut", 0o555),
+        ];
+        for (days, (file, mode)) in (10_000..).zip(modes) {
+            let at = from.join(file);
+            let time = std::time::UNIX_EPOCH + day * days;
+            std::fs::File::open(&at)
+                .unwrap()
+                .set_modified(time)
+                .unwrap();
+            std::fs::set_permissions(&at, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        super::cow_copy(&from, &to).unwrap();
+        for (file, mode) in modes {
+            let [is, was] = [&to, &from].map(|d| std::fs::metadata(d.join(file)).unwrap());
+            assert_eq!(is.permissions().mode() & 0o777, mode, "{file}");
+            assert_eq!(is.modified().unwrap(), was.modified().unwrap(), "{file}");
+        }
+        assert_eq!(
+            std::fs::read_to_string(to.join("shut/runs")).unwrap(),
+            "a program"
+        );
+        assert_eq!(
+            std::fs::read_link(to.join("link")).unwrap(),
+            Path::new("nowhere")
+        );
+        assert_eq!(std::fs::read_dir(&to).unwrap().count(), 3);
+        super::cow_copy(&from.join("link"), &root.join("link")).unwrap();
+        assert_eq!(
+            std::fs::read_link(root.join("link")).unwrap(),
+            Path::new("nowhere")
+        );
+        assert!(super::cow_copy(&from, &to).is_err());
+        super::remove(&root).unwrap();
+    }
 
     /// spec 040 FR65 (DEC-1): each side's toolchain is installed at the one shared path by renaming
     /// its own copy in, so a side's binary keeps its identity (inode) from round to round, as an

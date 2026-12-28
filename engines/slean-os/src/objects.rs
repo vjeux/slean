@@ -178,8 +178,13 @@ impl<T: Send + Sync> Kept<T> {
 
 /// The object that this code is in.
 pub fn own() -> Option<Object> {
-    let here = own as *const () as usize;
-    objects().into_iter().find(|o| o.has(here))
+    of(own as *const () as usize)
+}
+
+/// The one that has the address `p`. Its file knows that as `p - base`: what `addr2line -e FILE` takes, and what the file's own table of symbols says.
+/// (`base` is 0 for a program that lies where its file says, as those of slean's releases do, spec 004 FR22.)
+pub fn of(p: usize) -> Option<Object> {
+    objects().into_iter().find(|o| o.has(p))
 }
 
 /// Where the process has `name`, looked for as the loader does: in the program, in what that is linked with, and in what

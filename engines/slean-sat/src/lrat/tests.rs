@@ -378,7 +378,7 @@ fn valid_of(n: usize, seed: u64, make: impl Fn(&mut Random) -> Case + Sync) -> u
     const PART: usize = 1000;
     let is_valid = |i: usize| valid(&make(&mut Random::of_case(seed, i as u64)));
     let part = |from: usize| {
-        let all = slean_base::concurrency::par_map(PART, |i| is_valid(from + i));
+        let all = slean_base::desks::each(PART, |i| is_valid(from + i));
         all.into_iter().filter(|valid| *valid).count()
     };
     (0..n).step_by(PART).map(part).sum()

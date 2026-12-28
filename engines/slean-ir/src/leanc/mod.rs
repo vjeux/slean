@@ -371,7 +371,7 @@ pub fn main() -> i32 {
                     command.stdout(std::process::Stdio::null());
                     command.stderr(std::process::Stdio::null());
                 }
-                match command.status() {
+                match slean_base::thread::with_room(|| command.status()) {
                     // (`IO.Process.Child.wait`)
                     Ok(s) => match slean_base::exit_code::of(&s) as u32 {
                         0 => Ok(()),
@@ -386,7 +386,8 @@ pub fn main() -> i32 {
                 let told = exe_link::by_lld(&cc, &planned.args, &getenv)?;
                 let mut command = std::process::Command::new(&cc);
                 command.args(told).args(line).envs(env.iter().cloned());
-                let done = (!told.is_empty()).then(|| command.output().ok()).flatten();
+                let ran = || slean_base::thread::with_room(|| command.output()).ok();
+                let done = (!told.is_empty()).then(ran).flatten();
                 let Some(done) = done.filter(|done| done.status.success()) else {
                     return Ok(false);
                 };

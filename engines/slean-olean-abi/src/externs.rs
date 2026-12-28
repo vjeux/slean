@@ -442,14 +442,14 @@ unsafe fn read_region(
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
-        // (before anybody reads it)
-        let stamp = slean_base::file::FileId::at(std::path::Path::new(&path), true);
+        let file = std::path::Path::new(&path);
+        let before = seen.as_ref().map(|seen| seen.before_a_read(file));
         let deps = dep_regions(deps);
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
             // spec 017 FR57: a part file a pack holds, the file system none (a program compiled
             // against slean's runtime reading a pack-only build: its `.olean` paths, or a module
             // pack named as its `.slean`), made from the pack's rows in memory.
-            Err(m) => match slean_pack::adapter::held_part(std::path::Path::new(&path)) {
+            Err(m) => match slean_pack::adapter::held_part(file) {
                 Some((b, pack)) => {
                     // (what it's served is no file's: `seen` says nothing)
                     drop(seen.take());
@@ -466,11 +466,8 @@ unsafe fn read_region(
             ok => ok,
         };
         // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its absence).
-        if let Some(seen) = seen {
-            seen.is(|| slean_base::observe::Event::Read {
-                path: path.as_bytes(),
-                stamp,
-            });
+        if let Some((seen, before)) = seen.zip(before) {
+            seen.is_read(file, before);
         }
         let is_it = |l: &crate::reader::Loaded| seal.is_none_or(|s| l.sealed.as_deref() == Some(s));
         let read = read.and_then(|l| match is_it(&l) {

@@ -43,37 +43,29 @@ theorem fuzzThm (n : Nat) : n + 0 = n := rfl
 pub fn compile(sysroot: &Path, dir: &Path) -> Result<PathBuf, String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let lean = sysroot.join("bin").join("lean");
-    let jobs: Vec<_> = [("FuzzTiny", TINY), ("FuzzBig", BIG)]
-        .into_iter()
-        .map(|(m, src)| {
-            let (lean, dir) = (lean.clone(), dir.to_path_buf());
-            slean_base::thread::spawn(move || -> Result<(), String> {
-                let file = dir.join(format!("{m}.lean"));
-                std::fs::write(&file, src).map_err(|e| e.to_string())?;
-                let out = std::process::Command::new(&lean)
-                    .arg("-o")
-                    .arg(format!("{m}.olean"))
-                    .arg("-i")
-                    .arg(format!("{m}.ilean"))
-                    .arg(format!("{m}.lean"))
-                    .current_dir(&dir)
-                    .output()
-                    .map_err(|e| format!("{}: {e}", lean.display()))?;
-                if !out.status.success() {
-                    return Err(format!(
-                        "lean {m}.lean: {}{}",
-                        String::from_utf8_lossy(&out.stdout),
-                        String::from_utf8_lossy(&out.stderr)
-                    ));
-                }
-                Ok(())
-            })
-        })
-        .collect();
-    for j in jobs {
-        j.join()
-            .map_err(|_| "a compile thread panicked".to_string())??;
-    }
+    let compile = |(m, src): (&str, &str)| -> Result<(), String> {
+        std::fs::write(dir.join(format!("{m}.lean")), src).map_err(|e| e.to_string())?;
+        let mut lean = std::process::Command::new(&lean);
+        lean.arg("-o")
+            .arg(format!("{m}.olean"))
+            .arg("-i")
+            .arg(format!("{m}.ilean"))
+            .arg(format!("{m}.lean"))
+            .current_dir(dir);
+        let out = slean_base::desks::rests(|| slean_base::thread::with_room(|| lean.output()))
+            .map_err(|e| format!("{}: {e}", lean.get_program().display()))?;
+        if !out.status.success() {
+            return Err(format!(
+                "lean {m}.lean: {}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+        Ok(())
+    };
+    let (tiny, big) =
+        slean_base::desks::both(|| compile(("FuzzTiny", TINY)), || compile(("FuzzBig", BIG)));
+    tiny.and(big)?;
     Ok(dir.to_path_buf())
 }
 

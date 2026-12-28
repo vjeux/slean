@@ -199,9 +199,9 @@ struct Done {
 pub struct Prefetch {
     jobs: FxHashMap<usize, (Shared<Ext>, slean_base::thread::JoinHandle<Done>)>,
     /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
-    _permits: slean_base::concurrency::Permits<'static>,
+    _permits: slean_base::concurrency::Permits,
     /// They are joined before the import ends, however it does.
-    _held: slean_base::sync::Held,
+    _held: slean_base::sync::Holding,
 }
 
 /// An empty `IO.FS.Stream.Buffer` in a fresh `IO.Ref`.
@@ -287,7 +287,7 @@ pub fn start(
     // order: a candidate's index is its own
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     candidates.truncate(cap);
-    let permits = slean_base::concurrency::acquire_for_work(candidates.len() + 1, 0);
+    let permits = slean_base::concurrency::acquire_for_work(candidates.len() + 1);
     if mode() != Mode::Check {
         candidates.truncate(permits.helpers());
     }

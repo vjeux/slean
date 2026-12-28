@@ -187,7 +187,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
 
 /// spec 010 FR58, spec 017 FR53, DEC-12: a closure whose every module is held in its own `.slean`
 /// (a workspace slean built: a pack for each module, each of one row) is read from all of them,
-/// their names mapped and their modules decoded on the threads the budget lends, and the fast
+/// their names mapped and their modules decoded on several threads, and the fast
 /// kernel accepts the same declarations as on the modules' `.olean` files, with `--fresh` and
 /// without. Those packs were mapped and decoded one after another, a pack's own decoding having
 /// one row to share out: OpenAI's BSD workspace (23,617 modules) ran on one core for minutes.
@@ -377,6 +377,11 @@ struct Made {
 
 impl Made {
     fn by(program: &str, modules: &[&str]) -> Option<Made> {
+        Made::of(&[MAKE, program].concat(), "", modules)
+    }
+
+    /// By a whole program, which writes the modules into the directory `to` of the one it runs in.
+    fn of(program: &str, to: &str, modules: &[&str]) -> Option<Made> {
         let stock = slean_test_env::stock_lean()?;
         let first = modules.first().expect("a module");
         let dir = std::env::temp_dir().join(format!("slean-lchk-{first}-{}", std::process::id()));
@@ -394,9 +399,13 @@ impl Made {
             dir,
             held,
         };
-        std::fs::write(made.dir.join("Make.lean"), [MAKE, program].concat()).expect("the program");
+        std::fs::write(made.dir.join("Make.lean"), program).expect("the program");
         let (right, said) = made.official("lean", &["Make.lean"]);
         assert!(right, "{said}");
+        for m in modules.iter().filter(|_| !to.is_empty()) {
+            let [from, here] = [to, ""].map(|d| made.dir.join(d).join(format!("{m}.olean")));
+            std::fs::rename(from, here).expect("a module that the program wrote");
+        }
         let [here, there] = [&made.dir, &lib].map(|d| slean_olean::closure::in_library(d));
         let names: Vec<Name> = modules.iter().map(Made::name).collect();
         let closure = slean_olean::closure::open_closure(&|m| here(m).or_else(|| there(m)), &names)
@@ -405,6 +414,8 @@ impl Made {
         for m in closure.iter().filter(|m| here(&m.name).is_some()) {
             let pack = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new());
             let at = slean_base::modname::path(&own, &m.name, slean_base::part::Part::Slean);
+            std::fs::create_dir_all(at.parent().expect("a directory"))
+                .expect("the pack's directory");
             std::fs::write(at, pack.expect("a module's pack")).expect("the module's own pack");
         }
         std::fs::create_dir_all(one.join("Init")).expect("the pack's directory");
@@ -773,13 +784,13 @@ fn no_check_goes_on_with_what_was_refused() {
     asks.join().expect("asked");
 }
 
-/// A program's end ([`MAKE`]): the modules of GitHub #66, by nom4dsoul. `QA` has a constant that says it's `Quot.mk`, `QC` has `Quot`, and `QB`, which
-/// comes between them, a wrong theorem; `M0` and `M1` have what `QD` has, too. None of them imports `Init.Prelude`.
+/// A program's end ([`MAKE`]): the quotient package's constants as the kernel makes them, whole and split; with an `Eq`, without one, or with one
+/// that they see in another module. None of the modules imports `Init.Prelude`.
 const QUOTIENTS: &str = r#"
   let prop := mkSort 0
   let bare (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) := make m imports cs ds (prelude := false)
   let to (x a b : Expr) := .forallE `x x (.forallE `y a b .default) .default
-  let right (n : Name) := thm n (.lam `P prop (.lam `h (.bvar 0) (.bvar 0) .default) .default) (to prop (.bvar 0) (.bvar 1))
+  let fine (n : Name) := thm n (.lam `P prop (.lam `h (.bvar 0) (.bvar 0) .default) .default) (to prop (.bvar 0) (.bvar 1))
   let u := Level.param `u
   let sort := mkSort u
   let eq (a b c : Expr) := mkApp3 (mkConst `Eq [u]) a b c
@@ -787,57 +798,59 @@ const QUOTIENTS: &str = r#"
     name := `Eq
     type := .forallE `α sort (to (.bvar 0) (.bvar 1) prop) .implicit
     ctors := [{ name := `Eq.refl, type := .forallE `α sort (.forallE `a (.bvar 0) (eq (.bvar 1) (.bvar 0) (.bvar 0)) .default) .implicit }] }] false
-  let quot : ConstantInfo := .quotInfo {
-    name := `Quot, levelParams := [`u], kind := .type
-    type := .forallE `α sort (.forallE `r (to (.bvar 0) (.bvar 1) prop) sort .default) .implicit }
-  -- the package's constants as the kernel makes them, whole and split; with an `Eq`, without one, or with one that they see in another module
   let with_ ← ofExceptKernelException ((← importModules #[] {}).toKernelEnv.addDecl {} equality)
   let with_ ← ofExceptKernelException (with_.addDecl {} .quotDecl)
   let of (n : Name) : CoreM ConstantInfo := match with_.find? n with | some c => pure c | none => throwError "no {n}"
   let (q, mk, lift, ind) := (← of `Quot, ← of `Quot.mk, ← of `Quot.lift, ← of `Quot.ind)
   bare `Whole [] [ind, lift, mk, q] [equality]
-  bare `EqOnly [] [right `e] [equality]
+  bare `EqOnly [] [fine `e] [equality]
   bare `NoEq [] [q]
   bare `NoEqMk [] [q, mk]
   bare `NoEqAll [] [q, mk, lift, ind]
   bare `Mk [] [mk] [equality]
-  bare `Over [`EqOnly] [right `o]
-  bare `MFalse [] [] [.inductDecl [] 0 [{ name := `MyFalse, type := prop, ctors := [] }] false]
-  bare `QA [] [.quotInfo { name := `FakeQuotMk, levelParams := [], type := prop, kind := .ctor }] [equality]
-  bare `M0 [] [right `shared1]
-  bare `QB [`MFalse] [thm `boom (c `MyFalse) (c `MyFalse)]
-  bare `M1 [`MFalse] [right `shared2]
-  bare `QC [] [quot]
-  bare `QD [`QA, `M0, `QB, `M1, `QC] [right `shared1, right `shared2]
+  bare `Over [`EqOnly] [fine `o]
 "#;
 
-/// spec 014 FR16: whatever else is checked with it, no module's wrong theorem goes unseen. (GitHub #66: the constants between `Quot.mk` and `Quot`
-/// counted for the module after their own, and a module that nobody asks about isn't checked.)
+/// spec 014 FR16: whatever else is checked with it, no module's wrong constant goes unseen. (GitHub #66, by nom4dsoul, whose two files these are, as
+/// they wrote them. `QA` has a constant that says it's `Quot.mk`, and `QC` has `Quot`: those between them counted for the module behind their own. So the
+/// wrong theorem of `QB` was a module's that nobody asked about; or `QB` was looked at with another module's imports, which have what it lacks.)
 #[test]
 fn no_constant_counts_for_another_module() {
-    let all = ["MFalse", "QA", "M0", "QB", "M1", "QC", "QD"];
-    let Some(made) = Made::by(QUOTIENTS, &all) else {
-        return;
-    };
-    let [wrong, _] = made.refused(&["MFalse", "M0", "QB", "M1", "QC", "QD"], false);
-    assert_eq!(wrong, ["QB", "QC"]);
-    // Official Lean checks each by itself. (`QA`'s forged constant it passes over, and slean doesn't: DIFFERENCES.md.)
-    let refused = |targets: &[&str]| {
-        let said = made.says(targets, false);
-        assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
-    };
-    let mut orders = vec![vec![]];
-    for m in ["QA", "QB", "QC", "QD", "M1"] {
-        for order in orders.clone() {
-            for at in 0..=order.len() {
-                let mut with = order.clone();
-                with.insert(at, m);
-                orders.push(with);
+    let files = [
+        (
+            include_str!("issue_66/another_modules_constant.lean"),
+            "quot_skip_repro",
+            &["MFalse", "QA", "M0", "QB", "M1", "QC", "QD"][..],
+        ),
+        (
+            include_str!("issue_66/another_modules_imports.lean"),
+            "quot_vis_repro",
+            &["QA", "M0", "QB", "M1", "QC", "QD"],
+        ),
+    ];
+    for (program, to, all) in files {
+        let Some(made) = Made::of(program, to, all) else {
+            return;
+        };
+        // (`QA`'s forged constant official Lean passes over, and slean doesn't: DIFFERENCES.md.)
+        let others: Vec<&str> = all.iter().copied().filter(|m| *m != "QA").collect();
+        let [wrong, _] = made.refused(&others, false);
+        assert_eq!(wrong, ["QB", "QC"]);
+        // Official Lean checks each by itself: with `QB` among them none is right.
+        let mut orders = vec![vec![]];
+        for m in ["QA", "QB", "QC", "QD", "M1"] {
+            for order in orders.clone() {
+                for at in 0..=order.len() {
+                    let mut with = order.clone();
+                    with.insert(at, m);
+                    orders.push(with);
+                }
             }
         }
-    }
-    for order in orders.iter().filter(|o| o.contains(&"QB")) {
-        refused(order);
+        for order in orders.iter().filter(|o| o.contains(&"QB")) {
+            let said = made.says(order, false);
+            assert!(!said.contains(&Some(true)), "{order:?}: {said:?}");
+        }
     }
 }
 
@@ -845,10 +858,7 @@ fn no_constant_counts_for_another_module() {
 /// it, and beside a module that has one it found that.
 #[test]
 fn quotient_constants_need_an_eq_of_their_module() {
-    let modules = [
-        "Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Mk", "Over", "MFalse", "QA", "M0", "QB",
-        "M1", "QC", "QD",
-    ];
+    let modules = ["Whole", "EqOnly", "NoEq", "NoEqMk", "NoEqAll", "Mk", "Over"];
     let Some(made) = Made::by(QUOTIENTS, &modules) else {
         return;
     };
@@ -863,6 +873,94 @@ fn quotient_constants_need_an_eq_of_their_module() {
                 assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
             }
         }
+    }
+}
+
+/// A program's end ([`MAKE`]): an `Init.Prelude` of its own, which has a `String` and nothing that makes one of characters; `OfList`, which has that,
+/// and what it makes is always empty; and `Forged` and `Sees`, which say that `"a"` is empty, the first without seeing `OfList`. `Early` and `Late` say
+/// it, too, and declare all that's needed for it themselves: by their names' order official Lean before 4.37 comes to the theorem of `Early` before that.
+const TEXTS: &str = r#"
+  let bare (m : Name) (imports : List Name) (cs : List ConstantInfo) (ds : List Declaration := []) := make m imports cs ds (prelude := false)
+  let to (a b : Expr) := Expr.forallE `x a b .default
+  let ind (n : Name) (type : Expr) (ctors : List (Name × Expr)) (us : List Name := []) (ps := 0) : Declaration :=
+    .inductDecl us ps [{ name := n, type, ctors := ctors.map fun (name, type) => { name, type } }] false
+  let defn (n : Name) (type value : Expr) : ConstantInfo := .defnInfo { name := n, levelParams := [], type, value, hints := .abbrev, safety := .safe, all := [n] }
+  let sort := mkSort (.succ (.param `u))
+  let list (l : Level) (a : Expr) := mkApp (mkConst `List [l]) a
+  let u := Level.param `u
+  let chars := list 0 (c `Char)
+  let empty := mkApp (c `String.mk) (mkApp (mkConst `List.nil [0]) (c `Char))
+  let eq (u : Level) (a x y : Expr) := mkApp3 (mkConst `Eq [u]) a x y
+  bare `Init.Prelude [] [] [
+    ind `Nat (mkSort 1) [(`Nat.zero, c `Nat), (`Nat.succ, to (c `Nat) (c `Nat))],
+    ind `List (.forallE `α sort sort .default) [(`List.nil, .forallE `α sort (list u (.bvar 0)) .implicit),
+      (`List.cons, .forallE `α sort (to (.bvar 0) (to (list u (.bvar 1)) (list u (.bvar 2)))) .implicit)] [`u] 1,
+    ind `Char (mkSort 1) [(`Char.mk, to (c `Nat) (c `Char))],
+    ind `String (mkSort 1) [(`String.mk, to chars (c `String))],
+    ind `Eq (.forallE `α (mkSort u) (to (.bvar 0) (to (.bvar 1) (mkSort 0))) .implicit)
+      [(`Eq.refl, .forallE `α (mkSort u) (.forallE `a (.bvar 0) (eq u (.bvar 1) (.bvar 0) (.bvar 0)) .default) .implicit)] [`u] 2]
+  IO.FS.createDirAll "Init"
+  IO.FS.rename "Init.Prelude.olean" "Init/Prelude.olean"
+  let parts := [defn `String.ofList (to chars (c `String)) (.lam `x chars empty .default),
+    defn `Char.ofNat (to (c `Nat) (c `Char)) (.lam `x (c `Nat) (mkApp (c `Char.mk) (.bvar 0)) .default)]
+  bare `OfList [`Init.Prelude] parts
+  let wrong (n : Name) := thm n (mkApp2 (mkConst `Eq.refl [1]) (c `String) empty) (eq 1 (c `String) (.lit (.strVal "a")) empty)
+  bare `Forged [`Init.Prelude] [wrong `e]
+  bare `Sees [`OfList] [wrong `e]
+  let names := (List.range 40).map fun k => Name.mkSimple s!"e{k}"
+  let some early := names.find? fun n => n.quickLt `String.ofList && n.quickLt `Char.ofNat | throwError "no early name"
+  let some late := names.find? fun n => !n.quickLt `String.ofList && !n.quickLt `Char.ofNat | throwError "no late name"
+  bare `Early [`Init.Prelude] (parts ++ [wrong early])
+  bare `Late [`Init.Prelude] (parts ++ [wrong late])
+"#;
+
+/// spec 014 FR16: a text is taken apart by what its module sees. The kernel asks for `String.ofList` and `Char.ofNat`, which no term with a text need
+/// name, and beside a module that has them it found those, whatever they make of the characters.
+#[test]
+fn a_text_is_taken_apart_by_what_its_module_sees() {
+    let modules = ["Init.Prelude", "OfList", "Forged", "Sees", "Early", "Late"];
+    let Some(made) = Made::by(TEXTS, &modules) else {
+        return;
+    };
+    // (that the last one's right by itself is `OfList`'s doing, whose `String.ofList` is a definition like any other)
+    let [wrong, left] = made.refused(&modules, false);
+    // (from 4.37 on official Lean comes to `String.ofList` and `Char.ofNat` first)
+    let by_order = &["Early"][..usize::from(slean_test_env::MINOR < 37)];
+    assert_eq!(wrong, [&["Forged"][..], by_order].concat());
+    // (in which order a module's own constants come only the replay knows)
+    assert_eq!(left, ["Forged", "Early", "Late"]);
+    for beside in ["OfList", "Sees"] {
+        for targets in [["Forged", beside], [beside, "Forged"]] {
+            assert!(!made.official("leanchecker", &targets).0, "{targets:?}");
+            let said = made.says(&targets, false);
+            assert!(!said.contains(&Some(true)), "{targets:?}: {said:?}");
+        }
+    }
+}
+
+/// A program's end ([`MAKE`]): a right theorem that looks into `"a"`, over Lean's own `Init.Prelude`, by a name whose hash is smaller than all of its.
+const OF_A_TEXT: &str = r#"
+  let five := mkRawNatLit 5
+  let taken := mkApp3 (mkConst ``String.rec [1]) (.lam `x (c ``String) (c ``Nat) .default)
+    (.lam `x (c ``ByteArray) (.lam `h (mkApp (c ``ByteArray.IsValidUTF8) (.bvar 0)) five .default) .default) (.lit (.strVal "a"))
+  make `Small [] [thm `x2678876 (mkApp2 (mkConst ``Eq.refl [1]) (c ``Nat) five) (mkApp3 (mkConst ``Eq [1]) (c ``Nat) taken five)]
+"#;
+
+/// spec 014 FR16: a right theorem that looks into a text is accepted with `--fresh`, too, whatever its name is. (Official Lean before 4.37 refuses it
+/// there: it comes to it before `String.ofList`, by the order of the names' hashes. DIFFERENCES.md.)
+#[test]
+fn a_theorem_that_looks_into_a_text_is_right_by_any_name() {
+    let Some(made) = Made::by(OF_A_TEXT, &["Small"]) else {
+        return;
+    };
+    assert_eq!(
+        made.official("leanchecker", &["Small"]),
+        (true, String::new())
+    );
+    let (right, said) = made.official("leanchecker", &["--fresh", "Small"]);
+    assert_eq!(right, slean_test_env::MINOR >= 37, "{said}");
+    for fresh in [false, true] {
+        assert_eq!(made.says(&["Small"], fresh), [Some(true); 3], "{fresh}");
     }
 }
 

@@ -15,7 +15,7 @@ use super::ring_m::modify_with;
 use crate::grind::handles::Res;
 use lean_obj::monad::{MonadHandle, ReaderLayer};
 use lean_obj::{LArray, Nat, Value};
-use lean_types::init::grind::ring::comm_solver::Poly;
+use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
 use lean_types::lean::meta::tactic::grind::arith::comm_ring::non_comm_ring_m::{
     Context as NonCommRingContext, ContextApi as _,
 };
@@ -87,16 +87,25 @@ pub fn comm_semiring_state_with_vars_and_map(
 ) -> CompatCommSemiringState {
     s.with_vars(v).with_var_map(m)
 }
-use crate::sym::arith::poly::poly_degree;
 use lean_types::monad::{GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
+use slean_base::number::Natural;
+use slean_init::tactics::init::grind::ring::comm_solver::powers_of;
 use std::cmp::Ordering;
+
+/// `p.degree`: of its first monomial.
+fn degree(p: &Poly) -> Natural {
+    match p.view() {
+        PolyView::Num { .. } => Natural::ZERO,
+        PolyView::Add { v, .. } => powers_of(v).degree(),
+    }
+}
 
 /// `EqCnstr.compare c₁ c₂`: by sugar, then by the polynomial's degree, then by id.
 pub fn eq_cnstr_compare(c1: &EqCnstr, c2: &EqCnstr) -> Ordering {
     c1.sugar()
         .cmp(c2.sugar())
-        .then_with(|| poly_degree(c1.p()).cmp(&poly_degree(c2.p())))
+        .then_with(|| degree(c1.p()).cmp(&degree(c2.p())))
         .then_with(|| c1.id().cmp(c2.id()))
 }
 

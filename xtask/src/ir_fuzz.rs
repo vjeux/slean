@@ -1462,6 +1462,10 @@ const RUN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
 /// How long a build of all the programs has: a few minutes on a machine of its own.
 const BUILD_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1800);
 
+/// `LEAN_BACKTRACE` for every run: a panic's trace is each side's own, so nothing compares it, and official Lean takes some 45 ms to write one. (Dec 28:
+/// a program with 1,298 panics took it 57 s and slean 2, so it was over [`RUN_TIMEOUT`] beside other work; without traces both take under one.)
+const NO_TRACES: &str = "0";
+
 fn run_lean_file(
     lean_bin: &Path,
     cwd: &Path,
@@ -1488,6 +1492,7 @@ fn run_lean(
         .arg(file)
         .current_dir(cwd)
         .env("LEAN_PATH", lean_path)
+        .env("LEAN_BACKTRACE", NO_TRACES)
         .env("XDG_CACHE_HOME", xdg);
     for &(k, v) in extra_env {
         cmd.env(k, v);
@@ -3204,10 +3209,9 @@ fn run_round(
                 }
 
                 // Engine 3: slean Cranelift AOT executable
-                let aot_out = match crate::ide_smoke::output_within(
-                    Command::new(aot_bin_dir.join(exe_name)),
-                    RUN_TIMEOUT,
-                ) {
+                let mut program = Command::new(aot_bin_dir.join(exe_name));
+                program.env("LEAN_BACKTRACE", NO_TRACES);
+                let aot_out = match crate::ide_smoke::output_within(program, RUN_TIMEOUT) {
                     Ok(v) => v,
                     Err(e) => return Some(format!("{mod_name}: slean AOT exec error: {e}")),
                 };
@@ -3235,7 +3239,7 @@ fn run_round(
                     &library_root,
                     &library_root.join(format!("Run{idx:03}.lean")),
                     &library_dir.join("lean"),
-                    &[("LEAN_BACKTRACE", "0")],
+                    &[],
                     &xdg_i,
                 ) {
                     Ok(v) => v,

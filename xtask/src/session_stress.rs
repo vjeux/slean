@@ -225,14 +225,14 @@ fn is_cut_off(report: &str) -> bool {
         .is_some_and(|f| !f.starts_with("pthread_create "))
 }
 
-/// Whether the thread of `report` is one of the two kinds that a build's end doesn't wait for (spec 044 FR53), by its name (spec 010 FR104):
+/// Whether the thread of `report` is of the kind that a build's end doesn't wait for (spec 044 FR53), by its name (spec 010 FR104):
 /// for a report whose stack doesn't say who started it, which [`TSAN_SUPPRESSIONS`] goes by.
 fn is_left_to_run(report: &str) -> bool {
     let mut lines = report.lines().map(str::trim_start);
     let named = lines.find_map(|l| l.strip_prefix("Thread T")?.split_once(" '"));
     named.is_some_and(|(_, rest)| {
         let name = rest.split('\'').next().unwrap_or_default();
-        name == "lean-worker" || name.starts_with("lake-lean-")
+        name == "lean-worker"
     })
 }
 
@@ -837,11 +837,10 @@ mod tests {
         assert!(r[0].0.starts_with("tsan: thread leak in x ("), "{r:?}");
         let said = "tsan: thread leak in x, whose stack is cut off: ";
         assert!(r[1].0.starts_with(said), "{r:?}");
-        // (of a worker or a thread for Lake's modules it's no error. A whole stack goes by the suppressions, whatever the name, and one that's
-        // cut off stays an error where the thread has another name, as a thread that a worker started.)
+        // (of a worker it's no error. A whole stack goes by the suppressions, whatever the name, and one that's cut off stays an error where the
+        // thread has another name, as a thread that a worker started.)
         for (name, innermost, reports) in [
             (" 'lean-worker'", cut, 0),
-            (" 'lake-lean-12'", cut, 0),
             (" 'lean-worker'", whole, 1),
             (" 'slean-helper'", cut, 1),
             (" 'lean-worker-2'", cut, 1),
@@ -853,18 +852,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 044 FR31, FR53: what's suppressed is one race, and leaks of the two threads that a build's end doesn't wait for, each by the
-    /// whole name of the function that starts it. (A part of a name silences the leak of every thread that such a thread starts, too:
+    /// spec 044 FR31, FR53: what's suppressed is no race, but leaks of the threads that a build's end doesn't wait for, by the
+    /// whole name of the function that starts them. (A part of a name silences the leak of every thread that such a thread starts, too:
     /// the names of its closures have the function in them.) And each function is there by that name, and starts a thread itself. (Dec 27: the
     /// one that starts the workers had been given another name, and the check, which a release alone asks, called each worker of a build that
     /// was done a leak.)
     #[test]
-    fn suppressions_name_one_race_and_two_threads() {
+    fn suppressions_name_one_thread() {
         let text = include_str!("../session-stress.tsan.supp");
-        let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
-        let (race, threads) = lines.split_first().unwrap();
-        assert_eq!(*race, "race:crossbeam_deque::deque::Buffer");
-        assert_eq!(threads.len(), 4, "{threads:?}");
+        let threads: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+        assert_eq!(threads.len(), 2, "{threads:?}");
         for pair in threads.chunks(2) {
             let whole = |l: &str| Some(l.strip_prefix("thread:^")?.strip_suffix('$')?.to_string());
             let name = whole(pair[0]).unwrap();

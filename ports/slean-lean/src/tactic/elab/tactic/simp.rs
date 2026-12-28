@@ -2186,16 +2186,6 @@ pub mod exports {
         })
     }
 
-    pub fn with_simp_diagnostics(t: &mut TacticM<'_>, x: Obj) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::with_simp_diagnostics(t, |t| {
-            Closure::from_obj(x)
-                .into_call(t, Vec::new())
-                .map(Diagnostics::from_obj)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.simpLocation", boxed)]
     pub fn simp_location(
         t: &mut TacticM<'_>,

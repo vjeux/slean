@@ -8,7 +8,7 @@
 
 use slean_base::hash::table::{FxBuildHasher, FxHasher};
 pub use slean_base::hash::table::{FxHashMap as FxMap, FxHashSet as FxSet};
-use slean_base::regions::generation;
+use slean_base::regions::{generation, let_go};
 use slean_base::sync::{Mutex, OnceLock};
 use std::hash::BuildHasher as _;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -81,6 +81,11 @@ impl<V> ByAddr<V> {
         &mut self.map
     }
 
+    /// Lets go of all entries, though none is stale: another thread may free a region just now.
+    pub fn empties(&mut self) {
+        let_go(self.generation, std::mem::take(&mut self.map));
+    }
+
     /// Records `v` for `addr`.
     pub fn insert(&mut self, addr: usize, v: V) {
         self.current().insert(addr, v);
@@ -107,8 +112,8 @@ impl<V> Default for ByAddr<V> {
 
 impl<V> Drop for ByAddr<V> {
     fn drop(&mut self) {
-        if self.generation != generation() {
-            self.drop_stale();
+        if self.forget {
+            self.empties();
         }
     }
 }
@@ -160,10 +165,9 @@ impl<H, V: Clone> ByImports<H, V> {
     fn set(&mut self, key: usize, hold: impl FnOnce() -> H) -> &mut (H, FxMap<(FnId, bool), V>) {
         let sets = self.sets.current();
         if !sets.contains_key(&key) && sets.len() >= self.max {
-            sets.clear();
+            self.sets.empties();
         }
-        sets.entry(key)
-            .or_insert_with(|| (hold(), FxMap::default()))
+        (self.sets.current().entry(key)).or_insert_with(|| (hold(), FxMap::default()))
     }
 }
 
@@ -935,45 +939,7 @@ mod interner_tests {
     }
 }
 
-/// A slot per function id, written by any thread and read without a lock (spec 015 FR34): for the process-wide caches the
-/// interpreter reads at every function it resolves, where a `RwLock`'s read (an atomic update of one word every thread shares)
-/// cost more than the lookup it guarded. The ids are dense ([`intern`]): each chunk of slots, made as first used, has twice as
-/// many as the one before.
-pub struct FnSlots<S>([OnceLock<Box<[S]>>; 23]);
-
-impl<S> FnSlots<S> {
-    pub const fn new() -> Self {
-        FnSlots([const { OnceLock::new() }; 23])
-    }
-
-    /// The chunk of `f`'s slot, and its place there: 2^10 slots are in the first.
-    fn place(f: FnId) -> (usize, usize) {
-        let k = u64::from(f) + (1 << 10);
-        let chunk = k.ilog2();
-        (chunk as usize - 10, (k - (1 << chunk)) as usize)
-    }
-
-    /// The slot of `f` if its chunk was made.
-    pub fn get(&self, f: FnId) -> Option<&S> {
-        let (chunk, at) = FnSlots::<S>::place(f);
-        self.0[chunk].get()?.get(at)
-    }
-}
-
-impl<S: Default> FnSlots<S> {
-    /// The slot of `f`, its chunk made as first asked for.
-    pub fn slot(&self, f: FnId) -> &S {
-        let (chunk, at) = FnSlots::<S>::place(f);
-        let slots = || std::iter::repeat_with(S::default).take(1 << (chunk + 10));
-        &self.0[chunk].get_or_init(|| slots().collect())[at]
-    }
-}
-
-impl<S> Default for FnSlots<S> {
-    fn default() -> Self {
-        FnSlots::new()
-    }
-}
+pub use slean_base::slots::Slots as FnSlots;
 
 /// The names that have ids. Nothing ever takes one away, so an id's name and a name's id are found without a lock (spec 015
 /// FR34): with one, they took a tenth of the processor time of a Mathlib build on 160 processors.
@@ -1087,10 +1053,10 @@ fn put(table: &[AtomicU64], entry: u64) {
 /// decoders that made them).
 fn interner_footprint() -> usize {
     let len = *INTERNER.len.0.lock().unwrap_or_else(|p| p.into_inner());
-    let chunks = INTERNER.names.0.iter().filter_map(OnceLock::get);
+    let chunks = INTERNER.names.chunks();
     let tables = INTERNER.tables.iter().filter_map(OnceLock::get);
     let names = (0..len).map(|id| INTERNER.name(id).heap_bytes());
-    chunks.map(|slots| size_of_val(&**slots)).sum::<usize>()
+    chunks.map(|slots| size_of_val(slots)).sum::<usize>()
         + tables.map(|table| size_of_val(&**table)).sum::<usize>()
         + names.sum::<usize>()
 }
@@ -2139,9 +2105,5 @@ mod fn_slots_tests {
             );
         }
         assert!(slots.get(1 << 20).is_none(), "a chunk never asked for");
-        // (every id has a slot, the last one in the last chunk)
-        assert_eq!(FnSlots::<u8>::place(1023), (0, 1023));
-        assert_eq!(FnSlots::<u8>::place(1024), (1, 0));
-        assert_eq!(FnSlots::<u8>::place(u32::MAX), (22, 1023));
     }
 }

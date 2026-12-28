@@ -2,37 +2,35 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): asserting linarith inequalities (stored as
 //! lower/upper bounds of their leading variable), and the propagation of decided `≤`/`<` atoms
 //! from ordered commutative rings, int modules and `Nat` modules.
-//!
-//! Safe code over lean-types handles; entries from
-//! export!.
 
+use super::den;
+use super::known::{Given, Ineq, Unsat};
 use super::linear_m::{
-    get_struct, has_lawful_lt, ineq_cnstr_satisfied, is_linear_order, is_ordered_comm_ring,
-    modify_struct_with, poly_update_occs, reset_assignment_from, run,
+    get_struct, has_lawful_lt, is_linear_order, is_ordered_comm_ring, modify_struct_with, run,
+    say_cnstr, update_occs, with_ring_m,
 };
-use super::var::ineq_cnstr_denote_expr;
-use super::var::poly_to_int_module_expr as to_int_module_expr;
-use crate::grind::handles::{Res, config, trace};
+use super::reify::reify_q;
+use super::store;
+use super::var::{denote_ineq, to_int_module_expr};
+use crate::grind::handles::{Res, charge, config};
 use crate::meta_match::util::get_app_args as app_args;
 use lean_obj::monad::MonadHandle;
-use lean_obj::{Int, Nat, Value};
+use lean_obj::{Nat, Value};
 use lean_types::Option as LOption;
-use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, PolyView};
+use lean_types::init::grind::ordered::linarith::Expr as LinExpr;
 use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-use lean_types::init::prelude::Name;
-use lean_types::lean::data::l_bool::LBool;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::ring_m::Context as RingContext;
 use lean_types::lean::meta::tactic::grind::arith::linear::of_nat_module::Context as NatContext;
-use lean_types::lean::meta::tactic::grind::arith::linear::types::{
-    IneqCnstr, IneqCnstrProof, RingIneqCnstr, RingIneqCnstrApi, RingIneqCnstrProof,
-    RingIneqCnstrProofApi, Struct, UnsatProof, UnsatProofApi,
-};
-use lean_types::monad::{GoalM, LinearM, OfNatModuleM, RingM};
+use lean_types::lean::meta::tactic::grind::arith::linear::types::Struct;
+use lean_types::monad::{GoalM, LinearM, OfNatModuleM};
 use lean_types::prelude::*;
-use slean_init::tactics::init::grind::ordered::linarith::expr_norm;
-use slean_init::tactics::init::grind::ring::comm_solver::to_poly;
+use slean_base::linarith::Poly;
+use slean_base::rational::Rational;
+use slean_init::tactics::init::grind::ordered::linarith::block_of;
+use slean_meta_arena::grind::linear::beats;
+use slean_meta_arena::grind::linear::cnstr::{IneqCnstr, IneqWhy, RingIneqCnstr, RingWhy};
+use slean_meta_arena::grind::shared::shared;
 use slean_rt::containers::PersistentArrayExt;
 
 names! {
@@ -57,95 +55,69 @@ pub fn is_inst_of(f: &LOption<Expr>, inst: &Expr) -> bool {
     }
 }
 
-/// `trace[cls] "{← c.denoteExpr}"`.
-fn trace_cnstr(m: &mut LinearM<'_>, cls: &Name, c: &IneqCnstr) -> Res<()> {
-    if !crate::grind::handles::is_tracing_enabled(m.inner_mut(), cls) {
-        return Ok(());
-    }
-    let e = ineq_cnstr_denote_expr(m, c)?;
-    trace(m.inner_mut(), cls, |_| Ok(crate::m!(e)))
-}
-
-/// `IneqCnstr.assert c`: a constant constraint is trivial or a conflict; otherwise it bounds its
-/// leading variable (below when its coefficient is negative), resetting the assignment from that
-/// variable when it is violated.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.IneqCnstr.assert", boxed)]
-pub fn ineq_cnstr_assert(m: &mut LinearM<'_>, c: IneqCnstr) -> Res<()> {
-    trace_cnstr(m, CLS_ASSERT.get(), &c)?;
-    let PolyView::Add { k: a, v: x, .. } = c.p().view() else {
-        if c.strict() {
-            trace_cnstr(m, CLS_UNSAT.get(), &c)?;
-            crate::grind::arith::linear::proof::set_inconsistent(m, UnsatProof::lt(c))?;
-        } else {
-            trace_cnstr(m, CLS_TRIVIAL.get(), &c)?;
+/// `c.assert`: a constant constraint is trivial or a conflict; otherwise it bounds its leading variable (below when its coefficient is
+/// negative), resetting the assignment from that variable when it is violated.
+pub(super) fn assert(m: &mut LinearM<'_>, c: Ineq) -> Res<()> {
+    say_cnstr(m, CLS_ASSERT.get(), &c, denote_ineq)?;
+    let Some((a, x, _)) = c.p.split() else {
+        if !c.strict {
+            return say_cnstr(m, CLS_TRIVIAL.get(), &c, denote_ineq);
         }
-        return Ok(());
+        say_cnstr(m, CLS_UNSAT.get(), &c, denote_ineq)?;
+        return super::proof::set_inconsistent(m, Unsat::Lt(c));
     };
-    let (a, x) = (a.clone(), x.clone());
-    trace_cnstr(m, CLS_STORE.get(), &c)?;
-    poly_update_occs(m, c.p())?;
-    let (x2, c2) = (x.clone(), c.clone());
-    let lower = a < Int::from_i64(0);
-    modify_struct_with(m, move |s: Struct| {
-        let push = |arr: &lean_obj::Obj| {
-            let a = PersistentArray::<PersistentArray<IneqCnstr>>::cast_ref(arr).clone();
-            crate::data::data::persistent_array::modify(a, &x2, |cs| cs.push(c2.clone()))
+    let (lower, x) = (a.is_below_zero(), x.clone());
+    say_cnstr(m, CLS_STORE.get(), &c, denote_ineq)?;
+    update_occs(m, &c.p)?;
+    charge(beats::INEQ + beats::eval(c.p.len()));
+    store::change(m, |all| {
+        let value = all.eval(&c.p);
+        let is_violated = |v: Rational| {
+            if c.strict {
+                v >= Rational::ZERO
+            } else {
+                v > Rational::ZERO
+            }
         };
-        if lower {
-            let l = push(s.lowers());
-            s.with_lowers(l.into_obj())
-        } else {
-            let u = push(s.uppers());
-            s.with_uppers(u.into_obj())
+        if value.is_some_and(is_violated) {
+            all.values.keep(&x);
         }
+        all.bounds_mut(lower).push(&x, c);
+    })
+}
+
+/// `CommRing.reify? e (skipVar := false)` in the structure's ring.
+pub(super) fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
+    with_ring_m(m, |r| {
+        let e = crate::grind::arith::comm_ring::reify::reify_q(r, e, false)?;
+        Ok(e.get().cloned())
+    })
+}
+
+/// `(lhs.sub rhs).norm`
+pub(super) fn difference(lhs: &LinExpr, rhs: &LinExpr) -> Poly {
+    norm(&LinExpr::sub(lhs.clone(), rhs.clone()))
+}
+
+/// `e.norm`
+pub(super) fn norm(e: &LinExpr) -> Poly {
+    let p = block_of(e).norm();
+    charge(beats::norm(p.len()));
+    p
+}
+
+/// `reify? e (skipVar := false)`
+pub(super) fn reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<LinExpr>> {
+    Ok(reify_q(m, e, false)?.get().cloned())
+}
+
+/// `modifyStruct fun s => { s with ignored := s.ignored.push e }`
+pub(super) fn ignore(m: &mut LinearM<'_>, e: Expr) {
+    modify_struct_with(m, |s: Struct| {
+        let ignored = PersistentArray::<Expr>::cast_ref(s.ignored()).clone();
+        let s = s.with_ignored(lean_obj::Obj::boxed(0));
+        s.with_ignored(ignored.push(e).into_obj())
     });
-    if ineq_cnstr_satisfied(m, &c)? == LBool::False {
-        reset_assignment_from(m, &x)?;
-    }
-    Ok(())
-}
-
-/// `withRingM (reify? e (skipVar := false))`.
-pub(crate) fn ring_reify(m: &mut LinearM<'_>, e: Expr) -> Res<Option<RingExpr>> {
-    let s = get_struct(m)?;
-    let Some(ring_id) = s.ring_id_q().get().cloned() else {
-        return crate::grind::arith::linear::linear_m::entry_throw_not_comm_ring(m).map(|_| None);
-    };
-    let ctx = RingContext::mk(ring_id, false);
-    let mut r = RingM::new(&ctx, m.inner_mut().reborrow());
-    Ok(
-        crate::grind::arith::comm_ring::reify::reify_q(&mut r, e, false)?
-            .get()
-            .cloned(),
-    )
-}
-
-fn ignore(m: &mut LinearM<'_>, e: Expr) {
-    modify_struct_with(m, move |s: Struct| {
-        let ig = PersistentArray::<Expr>::cast_ref(s.ignored())
-            .clone()
-            .push(e);
-        s.with_ignored(ig.into_obj())
-    });
-}
-
-/// The normalized ring constraint `p ≤ 0` (or `< 0`), back as an int-module constraint.
-fn assert_ring_cnstr(
-    m: &mut LinearM<'_>,
-    c: RingIneqCnstr,
-    strict: bool,
-    generation: Nat,
-) -> Res<()> {
-    let c = crate::grind::arith::linear::den::ring_ineq_cnstr_cleanup_denominators(m, c)?;
-    let lhs = to_int_module_expr(m, c.p().clone(), generation)?;
-    let Some(lhs) = crate::grind::arith::linear::reify::reify_q(m, lhs, false)?
-        .get()
-        .cloned()
-    else {
-        return Ok(());
-    };
-    let p = expr_norm(lhs.clone());
-    ineq_cnstr_assert(m, IneqCnstr::mk(p, strict, IneqCnstrProof::ring(c, lhs)))
 }
 
 /// `propagateCommRingIneq e lhs rhs strict eqTrue`.
@@ -168,19 +140,24 @@ pub fn propagate_comm_ring_ineq(
         return Ok(());
     };
     let generation = crate::grind::goal_types::get_generation(m.inner_mut(), &e)?;
-    if eq_true {
-        let p = to_poly(RingExpr::sub(lhs.clone(), rhs.clone()));
-        let c = RingIneqCnstr::mk(p, strict, RingIneqCnstrProof::core(e, lhs, rhs));
-        return assert_ring_cnstr(m, c, strict, generation);
+    if !eq_true && !(is_linear_order(m)? && has_lawful_lt(m)?) {
+        ignore(m, e);
+        return Ok(());
     }
-    if is_linear_order(m)? && has_lawful_lt(m)? {
-        let p = to_poly(RingExpr::sub(rhs.clone(), lhs.clone()));
-        let strict = !strict;
-        let c = RingIneqCnstr::mk(p, strict, RingIneqCnstrProof::not_core(e, lhs, rhs));
-        return assert_ring_cnstr(m, c, strict, generation);
-    }
-    ignore(m, e);
-    Ok(())
+    let (p, strict) = match eq_true {
+        true => (den::difference(&lhs, &rhs), strict),
+        false => (den::difference(&rhs, &lhs), !strict),
+    };
+    let not = !eq_true;
+    let why = RingWhy::Given(Given::RingOne { e, lhs, rhs, not });
+    let c = den::ineq(m, shared(RingIneqCnstr { p, strict, why }))?;
+    let lhs = to_int_module_expr(m, &c.p, generation)?;
+    let Some(lhs) = reify(m, lhs)? else {
+        return Ok(());
+    };
+    let p = norm(&lhs);
+    let why = IneqWhy::Ring(c, Given::Lhs(lhs));
+    assert(m, shared(IneqCnstr { p, strict, why }))
 }
 
 /// `propagateIntModuleIneq e lhs rhs strict eqTrue`.
@@ -196,34 +173,29 @@ pub fn propagate_int_module_ineq(
     strict: bool,
     eq_true: bool,
 ) -> Res<()> {
-    let Some(lhs) = crate::grind::arith::linear::reify::reify_q(m, lhs, false)?
-        .get()
-        .cloned()
-    else {
+    let Some(lhs) = reify(m, lhs)? else {
         return Ok(());
     };
-    let Some(rhs) = crate::grind::arith::linear::reify::reify_q(m, rhs, false)?
-        .get()
-        .cloned()
-    else {
+    let Some(rhs) = reify(m, rhs)? else {
         return Ok(());
     };
-    if eq_true {
-        let p = expr_norm(LinExpr::sub(lhs.clone(), rhs.clone()));
-        return ineq_cnstr_assert(
-            m,
-            IneqCnstr::mk(p, strict, IneqCnstrProof::core(e, lhs, rhs)),
-        );
+    if !eq_true && !(is_linear_order(m)? && has_lawful_lt(m)?) {
+        ignore(m, e);
+        return Ok(());
     }
-    if is_linear_order(m)? && has_lawful_lt(m)? {
-        let p = expr_norm(LinExpr::sub(rhs.clone(), lhs.clone()));
-        return ineq_cnstr_assert(
-            m,
-            IneqCnstr::mk(p, !strict, IneqCnstrProof::not_core(e, lhs, rhs)),
-        );
-    }
-    ignore(m, e);
-    Ok(())
+    let c = match eq_true {
+        true => IneqCnstr {
+            p: difference(&lhs, &rhs),
+            strict,
+            why: IneqWhy::Given(Given::Core { e, lhs, rhs }),
+        },
+        false => IneqCnstr {
+            p: difference(&rhs, &lhs),
+            strict: !strict,
+            why: IneqWhy::Given(Given::NotCore { e, lhs, rhs }),
+        },
+    };
+    assert(m, shared(c))
 }
 
 /// `propagateNatModuleIneq e lhs rhs strict eqTrue`: through the `Nat` module's int-module
@@ -240,43 +212,41 @@ pub fn propagate_nat_module_ineq(
     strict: bool,
     eq_true: bool,
 ) -> Res<()> {
-    let ns = crate::grind::arith::linear::of_nat_module::get_nat_struct(m)?;
-    let lhs1 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, lhs)?
-        .fst()
-        .clone();
-    let rhs1 = crate::grind::arith::linear::of_nat_module::of_nat_module(m, rhs)?
-        .fst()
-        .clone();
-    let (sid, nid) = (ns.struct_id().clone(), ns.id().clone());
-    run(m.inner_mut(), sid, |m| {
-        let Some(lhs2) = crate::grind::arith::linear::reify::reify_q(m, lhs1, false)?
-            .get()
-            .cloned()
-        else {
+    in_envelope(m, lhs, rhs, |m, id, lhs, rhs| {
+        let c = match eq_true {
+            true => IneqCnstr {
+                p: difference(&lhs, &rhs),
+                strict,
+                why: IneqWhy::Given(Given::CoreOfNat { e, id, lhs, rhs }),
+            },
+            false => IneqCnstr {
+                p: difference(&rhs, &lhs),
+                strict: !strict,
+                why: IneqWhy::Given(Given::NotCoreOfNat { e, id, lhs, rhs }),
+            },
+        };
+        assert(m, shared(c))
+    })
+}
+
+/// `f` in the structure that is the envelope of `m`'s module, with the module's number and what `a` and `b` are read as there, if both are.
+pub(super) fn in_envelope(
+    m: &mut OfNatModuleM<'_>,
+    a: Expr,
+    b: Expr,
+    f: impl FnOnce(&mut LinearM<'_>, Nat, LinExpr, LinExpr) -> Res<()>,
+) -> Res<()> {
+    let ns = super::of_nat_module::get_nat_struct(m)?;
+    let a = super::of_nat_module::of_nat_module(m, a)?.fst().clone();
+    let b = super::of_nat_module::of_nat_module(m, b)?.fst().clone();
+    run(m.inner_mut(), ns.struct_id().clone(), |m| {
+        let Some(a) = reify(m, a)? else {
             return Ok(());
         };
-        let Some(rhs2) = crate::grind::arith::linear::reify::reify_q(m, rhs1, false)?
-            .get()
-            .cloned()
-        else {
+        let Some(b) = reify(m, b)? else {
             return Ok(());
         };
-        if eq_true {
-            let p = expr_norm(LinExpr::sub(lhs2.clone(), rhs2.clone()));
-            return ineq_cnstr_assert(
-                m,
-                IneqCnstr::mk(p, strict, IneqCnstrProof::core_of_nat(e, nid, lhs2, rhs2)),
-            );
-        }
-        let p = expr_norm(LinExpr::sub(rhs2.clone(), lhs2.clone()));
-        ineq_cnstr_assert(
-            m,
-            IneqCnstr::mk(
-                p,
-                !strict,
-                IneqCnstrProof::not_core_of_nat(e, nid, lhs2, rhs2),
-            ),
-        )
+        f(m, ns.id().clone(), a, b)
     })
 }
 

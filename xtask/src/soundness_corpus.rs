@@ -389,6 +389,10 @@ fn run_lean(
     };
     let copy = work.join("files");
     crate::util::copy_tree(dir, &copy)?;
+    // (as the system calls it, and so what runs there: macOS' temporary directory lies behind a link)
+    let copy = copy
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", copy.display()))?;
     let mut spec = tool(lean, &copy)
         .arg(name)
         .env("XDG_CACHE_HOME", work.join("cache"));

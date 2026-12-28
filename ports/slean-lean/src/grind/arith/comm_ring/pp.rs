@@ -7,10 +7,10 @@
 //! are [`PpArith`]'s, for the generic `denoteExpr`. Safe code over lean-types handles; entries
 //! from export!.
 
-use super::types::{
-    CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
-};
+use super::store::Ring;
+use super::types::CompatCommRingState as CommRingState;
 use crate::grind::handles::Res;
+use crate::grind::solver_store;
 use crate::m;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::grind::config::{Config, ConfigApi};
@@ -19,11 +19,11 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, TraceData};
 use lean_types::lean::meta::sym::arith::types::CommRing as SymCommRing;
-use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{DiseqCnstr, EqCnstr, State};
+use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::{State, StateApi};
 use lean_types::lean::meta::tactic::grind::types::Goal;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use slean_rt::containers::PersistentArrayExt;
+use slean_base::ring::Poly;
 
 names! {
     BASIS = "basis";
@@ -81,47 +81,31 @@ pub fn push(mut msgs: Vec<MessageData>, msg: Option<MessageData>) -> Vec<Message
     msgs
 }
 
-/// `ppBasis?`: the ring's basis.
-pub fn pp_basis_q(m: &mut MetaM<'_>, mut s: Obj) -> Res<(Option<MessageData>, Obj)> {
-    let mut basis = Vec::new();
-    let cs: Vec<EqCnstr> = ring_info_state(&s).basis().iter().cloned().collect();
-    for c in cs {
-        let mut a = PpArith { meta: m, info: s };
-        let e = super::denote_expr::eq_cnstr_denote_expr(&mut a, &c)?;
-        s = a.info;
-        basis.push(to_trace_elem(e, TRACE_ELEM.get()));
-    }
-    Ok((to_option(BASIS.get(), || m!("Basis"), basis), s))
-}
-
-/// `ppDiseqs?`: the ring's disequalities.
-pub fn pp_diseqs_q(m: &mut MetaM<'_>, mut s: Obj) -> Res<(Option<MessageData>, Obj)> {
-    let mut diseqs = Vec::new();
-    let ds = PersistentArray::<DiseqCnstr>::from_obj(ring_info_state(&s).diseqs().clone());
-    let ds: Vec<DiseqCnstr> = ds.foldl(Vec::new(), |mut acc, d| {
-        acc.push(d.clone());
-        acc
-    });
-    for d in ds {
-        let mut a = PpArith { meta: m, info: s };
-        let e = super::denote_expr::diseq_cnstr_denote_expr(&mut a, &d)?;
-        s = a.info;
-        diseqs.push(to_trace_elem(e, TRACE_ELEM.get()));
-    }
-    Ok((to_option(DISEQS.get(), || m!("Disequalities"), diseqs), s))
-}
-
-/// `ppRing?`: the ring's basis and disequalities under the ring's header.
-pub fn pp_ring_q(m: &mut MetaM<'_>, s: Obj) -> Res<(Option<MessageData>, Obj)> {
+/// `ppRing?`: the polynomials `basis` of the ring's basis and `diseqs` of its disequalities (`ppBasis?`, `ppDiseqs?`) under the ring's
+/// header.
+fn pp_ring_q(
+    m: &mut MetaM<'_>,
+    info: Obj,
+    [basis, diseqs]: [Vec<Poly>; 2],
+) -> Res<Option<MessageData>> {
     use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
-    let msgs = Vec::new();
-    let (b, s) = pp_basis_q(m, s)?;
-    let msgs = push(msgs, b);
-    let (d, s) = pp_diseqs_q(m, s)?;
-    let msgs = push(msgs, d);
-    let ty = ring_info_ring(&s).to_ring().r#type().clone();
+    let mut a = PpArith { meta: m, info };
+    let mut lines = |all: Vec<Poly>, is_eq: bool| -> Res<Vec<MessageData>> {
+        let line = |p: &Poly| {
+            let e = match is_eq {
+                true => super::denote_expr::denote_eq(&mut a, p)?,
+                false => super::denote_expr::denote_diseq(&mut a, p)?,
+            };
+            Ok(to_trace_elem(e, TRACE_ELEM.get()))
+        };
+        all.iter().map(line).collect()
+    };
+    let basis = to_option(BASIS.get(), || m!("Basis"), lines(basis, true)?);
+    let diseqs = to_option(DISEQS.get(), || m!("Disequalities"), lines(diseqs, false)?);
+    let msgs = push(push(Vec::new(), basis), diseqs);
+    let ty = ring_info_ring(&a.info).to_ring().r#type().clone();
     let header = move || m!("Ring `", crate::core::rt::message::of_expr(&ty), "`");
-    Ok((to_option(RING.get(), header, msgs), s))
+    Ok(to_option(RING.get(), header, msgs))
 }
 
 /// `liftM (ringExt.getStateCore goal)` at `MetaM`: an IO error becomes an error at the current
@@ -169,7 +153,11 @@ pub fn pp_q(
             );
         };
         let state = crate::grind::arith::comm_ring::types::state_get_ring(&s, &Nat::small(i));
-        let (msg, _) = pp_ring_q(m, ring_info(ring, state))?;
+        let of = solver_store::of_goal::<Ring, _>(goal, i.into(), |_, c| {
+            let basis = c.basis().iter().map(|c| c.p.clone()).collect();
+            [basis, c.diseqs().iter().map(|c| c.d.p.clone()).collect()]
+        });
+        let msg = pp_ring_q(m, ring_info(ring, state), of.unwrap_or_default())?;
         if let Some(msg) = msg {
             msgs.push(msg);
         }

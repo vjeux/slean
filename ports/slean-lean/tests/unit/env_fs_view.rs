@@ -336,6 +336,39 @@ fn a_replaced_pack_is_read_again() {
     });
 }
 
+/// spec 044 FR22: the next import has the pack that this one had while its file is the same version, written in place it hasn't: of the
+/// same length and with its old time, as a build's copy over it can leave it.
+#[test]
+fn a_pack_written_in_place_is_read_again() {
+    use std::sync::Arc;
+    in_session(|| {
+        let d = scratch("in-place");
+        let p = d.join("M.slean");
+        let read = || pack(&p).ok().expect("a pack");
+        let (one, two) = (a_module("M", 1), a_module("M", 2));
+        assert_eq!(one.len(), two.len());
+        put(&p, &one);
+        let_it_settle();
+        begin_import_in(Vec::new());
+        let first = read();
+        begin_import_in(Vec::new());
+        assert!(Arc::ptr_eq(&first, &read()), "it's the same file");
+        let written = slean_base::file::written(&std::fs::metadata(&p).unwrap()).unwrap();
+        let f = std::fs::File::options().write(true).open(&p).unwrap();
+        std::io::Write::write_all(&mut &f, &two).unwrap();
+        f.set_modified(written).unwrap();
+        drop(f);
+        begin_import_in(Vec::new());
+        let second = read();
+        assert_ne!(first.content_id, second.content_id);
+        assert_eq!(
+            second.content_id,
+            slean_pack::raw::Pack::of_bytes(two).unwrap().content_id
+        );
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
 /// spec 044 FR22: that a module has no pack of its own is its directory's to say, once an import, and nothing is opened
 /// for it.
 #[test]

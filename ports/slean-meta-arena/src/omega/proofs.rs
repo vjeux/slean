@@ -105,11 +105,11 @@ const COORDINATES: [NameLit; 10] = [
 ];
 
 /// How many variables of `e` aren't in the local context.
-fn out_of_scope<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> usize {
+fn out_of_scope<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> usize {
     if !chk.st.expr(e).has_own_fvar() {
         return 0;
     }
-    let there = chk.ctx.mctx().current_lctx();
+    let there = chk.current_lctx();
     let xs = slean_kernel::walk::fvars(&chk.st, e).into_iter();
     let codes = xs.filter_map(|x| lctx_code(chk, x));
     codes.filter(|c| !there.contains(c)).count()

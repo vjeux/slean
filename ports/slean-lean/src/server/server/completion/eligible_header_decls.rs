@@ -160,8 +160,8 @@ fn pure_meta(x: Obj) -> Obj {
         .into_obj()
 }
 
-/// spec 042 FR14: of each of `entries` whether completion offers it, as what ([`kind_as_it_stands`]) and whether it's deprecated. On as
-/// many threads as the process's budget lends: with `import Mathlib` these are 800,000 declarations, and somebody waits for it.
+/// spec 042 FR14: of each of `entries` whether completion offers it, as what ([`kind_as_it_stands`]) and whether it's deprecated. On
+/// several threads: with `import Mathlib` these are 800,000 declarations, and somebody waits for it.
 fn offers_of(
     env: &LeanEnvironment,
     entries: &[(Name, ConstantInfo)],
@@ -186,7 +186,7 @@ fn offers_of(
         let some = some.iter().map(|(n, c)| of(env.get(), n.get(), c.get()));
         some.collect::<Vec<_>>()
     };
-    slean_base::concurrency::par_map(kept.len().div_ceil(AT_ONCE), some).concat()
+    slean_base::desks::each(kept.len().div_ceil(AT_ONCE), some).concat()
 }
 
 /// `Lean.Server.Completion.getEligibleHeaderDecls env` (MetaM): the header's declarations

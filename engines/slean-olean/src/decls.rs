@@ -76,10 +76,8 @@ pub fn closure_infos(closure: &[ClosureModule]) -> Result<ClosureInfos> {
         .map(|p| p.len())
         .sum();
     store.reserve_exprs(u32::try_from(bytes / 16).unwrap_or(u32::MAX));
-    // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
-    let infos: Vec<Vec<decl::ConstantInfo>> = slean_base::concurrency::par_map_init_with_mem(
+    let infos: Vec<Vec<decl::ConstantInfo>> = slean_base::desks::each_with(
         closure.len(),
-        0,
         || store.builder(),
         |b, mi| -> Result<Vec<decl::ConstantInfo>> {
             let m = &closure[mi];
@@ -122,10 +120,8 @@ pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     store.reserve_exprs(lazy_exprs_estimate(closure));
     /// A module's constants, and the proofs left out: the constant's place among them and where its proof lies.
     type Lazy = (Vec<decl::ConstantInfo>, Vec<(u32, Ptr)>);
-    // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
-    let decoded: Vec<Lazy> = slean_base::concurrency::par_map_init_with_mem(
+    let decoded: Vec<Lazy> = slean_base::desks::each_with(
         closure.len(),
-        0,
         || store.builder(),
         |b, mi| -> Result<Lazy> {
             let m = &closure[mi];
@@ -165,44 +161,42 @@ pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
         .into_iter()
         .map(slean_base::sync::Mutex::new)
         .collect();
-    let proof_refs: Vec<FxHashMap<u32, Vec<NameId>>> =
-        slean_base::concurrency::par_map_init_with_mem(
-            closure.len(),
-            0,
-            || store.builder(),
-            |b, k| -> Result<FxHashMap<u32, Vec<NameId>>> {
-                let m = &closure[k];
-                let mut cell = cells[k].lock().unwrap_or_else(|e| e.into_inner());
-                let (cs, left_out) = &mut *cell;
-                let mut sink = TermsSink(b);
-                let mut dec = Decoder::new(&m.image, &mut sink);
-                let mut kept = Vec::with_capacity(left_out.len());
-                let mut refs: FxHashMap<u32, Vec<NameId>> = FxHashMap::default();
-                let mut visited = FxHashSet::default();
-                for &(i, p) in left_out.iter() {
-                    let c = &mut cs[i as usize];
-                    if !shared.contains(&c.name()) {
-                        let mut rs = Vec::new();
-                        visited.clear();
-                        dec.const_refs(p, &mut visited, &mut rs)
-                            .map_err(|e| e.in_file(&m.path))?;
-                        rs.sort_unstable_by_key(|n: &NameId| n.0);
-                        rs.dedup();
-                        refs.insert(i, rs);
-                        kept.push((i, p));
-                        continue;
-                    }
-                    let proof = dec.expr(p).map_err(|e| e.in_file(&m.path))?;
-                    if let decl::ConstantInfo::Thm(t) = c {
-                        t.value = proof;
-                    }
+    let proof_refs: Vec<FxHashMap<u32, Vec<NameId>>> = slean_base::desks::each_with(
+        closure.len(),
+        || store.builder(),
+        |b, k| -> Result<FxHashMap<u32, Vec<NameId>>> {
+            let m = &closure[k];
+            let mut cell = cells[k].lock().unwrap_or_else(|e| e.into_inner());
+            let (cs, left_out) = &mut *cell;
+            let mut sink = TermsSink(b);
+            let mut dec = Decoder::new(&m.image, &mut sink);
+            let mut kept = Vec::with_capacity(left_out.len());
+            let mut refs: FxHashMap<u32, Vec<NameId>> = FxHashMap::default();
+            let mut visited = FxHashSet::default();
+            for &(i, p) in left_out.iter() {
+                let c = &mut cs[i as usize];
+                if !shared.contains(&c.name()) {
+                    let mut rs = Vec::new();
+                    visited.clear();
+                    dec.const_refs(p, &mut visited, &mut rs)
+                        .map_err(|e| e.in_file(&m.path))?;
+                    rs.sort_unstable_by_key(|n: &NameId| n.0);
+                    rs.dedup();
+                    refs.insert(i, rs);
+                    kept.push((i, p));
+                    continue;
                 }
-                *left_out = kept;
-                Ok(refs)
-            },
-        )
-        .into_iter()
-        .collect::<Result<_>>()?;
+                let proof = dec.expr(p).map_err(|e| e.in_file(&m.path))?;
+                if let decl::ConstantInfo::Thm(t) = c {
+                    t.value = proof;
+                }
+            }
+            *left_out = kept;
+            Ok(refs)
+        },
+    )
+    .into_iter()
+    .collect::<Result<_>>()?;
     let store = store.freeze();
     let (mut infos, mut proofs) = (Vec::new(), Vec::new());
     for cell in cells {
@@ -223,12 +217,46 @@ pub fn closure_infos_lazy(closure: &[ClosureModule]) -> Result<ClosureInfos> {
     })
 }
 
+/// Declaration records, each with the module that declares it. Whoever puts one elsewhere takes its module along: nobody has the records alone
+/// but to read them (GitHub #66: two lists were made side by side, and then the records of one were moved; the check went by another module than
+/// a record's own, and left out what a module that nobody asked about had not declared).
+#[derive(Default)]
+pub struct DeclsOfModules {
+    decls: Vec<ExportDecl>,
+    /// Each record's, by its place.
+    module_of: Vec<u32>,
+}
+
+impl DeclsOfModules {
+    /// `decls`, the records of module `m`, behind the others.
+    pub fn extend(&mut self, m: u32, decls: Vec<ExportDecl>) {
+        self.module_of.extend(std::iter::repeat_n(m, decls.len()));
+        self.decls.extend(decls);
+    }
+
+    /// Record `k`, one of these, and its module.
+    pub fn at(&self, k: usize) -> (&ExportDecl, u32) {
+        (&self.decls[k], self.module_of[k])
+    }
+
+    /// Each record with its module.
+    pub fn with_modules(&self) -> impl Iterator<Item = (&ExportDecl, u32)> {
+        self.decls.iter().zip(self.module_of.iter().copied())
+    }
+}
+
+/// The records.
+impl std::ops::Deref for DeclsOfModules {
+    type Target = [ExportDecl];
+    fn deref(&self) -> &[ExportDecl] {
+        &self.decls
+    }
+}
+
 /// Declaration records in the kernel's order ([`order_decls`]).
 pub struct OrderedDecls {
-    /// Declaration records in an order where each refers only to earlier ones.
-    pub decls: Vec<ExportDecl>,
-    /// For each record, the index of its module.
-    pub module_of: Vec<u32>,
+    /// Declaration records in an order where each refers only to earlier ones, each with the index of its module.
+    pub decls: DeclsOfModules,
     /// Constants seen again in a later module (Lean keeps one; so does `decls`), with the
     /// module that repeats them.
     pub duplicates: Vec<(NameId, u32)>,
@@ -281,9 +309,9 @@ pub fn order_decls(
     }
 
     // Per module: records, then a depth-first order by same-module references.
-    let rests_on = RestsOn::new(&mut store.local());
+    let rests_on = RestsOn::new(&mut store.local(), |n| owner.contains_key(&n));
     let per_module: Vec<Vec<ExportDecl>> =
-        slean_base::concurrency::par_map(infos.len(), |mi| -> Result<Vec<ExportDecl>> {
+        slean_base::desks::each(infos.len(), |mi| -> Result<Vec<ExportDecl>> {
             let cs = &infos[mi];
             let mi = mi as u32;
             let kernel = cs;
@@ -451,7 +479,7 @@ pub fn order_decls(
                 let has_its_own = has_its_own || !replayed(&unit.decl);
                 let mut own: FxHashSet<NameId> = FxHashSet::default();
                 for &ci in &unit.members {
-                    rests_on.of(store, &kernel[ci], &mut visited, &mut refs);
+                    rests_on.needs(store, &kernel[ci], &mut visited, &mut refs);
                     outside_refs(mi, ci, &mut refs);
                     own.extend(has_its_own.then(|| kernel[ci].name()));
                     // Members of an unsafe or partial mutual block see each other. (A safe definition's `all` says nothing of what
@@ -539,17 +567,11 @@ pub fn order_decls(
         .into_iter()
         .collect::<Result<_>>()?;
 
-    let mut decls = Vec::new();
-    let mut module_of = Vec::new();
-    for (mi, ds) in per_module.into_iter().enumerate() {
-        module_of.extend(std::iter::repeat_n(mi as u32, ds.len()));
-        decls.extend(ds);
+    let mut decls = DeclsOfModules::default();
+    for (mi, ds) in (0..).zip(per_module) {
+        decls.extend(mi, ds);
     }
-    Ok(OrderedDecls {
-        decls,
-        module_of,
-        duplicates,
-    })
+    Ok(OrderedDecls { decls, duplicates })
 }
 
 #[cfg(test)]
@@ -648,6 +670,14 @@ mod tests {
         }
     }
 
+    fn names_with_modules(decls: &DeclsOfModules) -> Vec<(NameId, u32)> {
+        let name = |d: &ExportDecl| match d {
+            ExportDecl::Constant(c) => c.name(),
+            _ => panic!("unexpected export decl"),
+        };
+        (decls.with_modules().map(|(d, m)| (name(d), m))).collect()
+    }
+
     /// spec 014 FR16: a module's quotient constants come in the order in which the kernel wants them, whatever their types name, and each record keeps
     /// its module, also where `Quot` is in a later one (GitHub #66).
     #[test]
@@ -689,15 +719,7 @@ mod tests {
             vec![quot(q_ty, decl::QuotKind::Type)],
         ];
         let ordered = order_decls(&store, &modules, &|_, _, _| {}, &|_| true).unwrap();
-        let got: Vec<(NameId, u32)> = ordered
-            .decls
-            .iter()
-            .zip(&ordered.module_of)
-            .map(|(d, &m)| match d {
-                ExportDecl::Constant(c) => (c.name(), m),
-                _ => panic!("unexpected export decl"),
-            })
-            .collect();
+        let got = names_with_modules(&ordered.decls);
         assert_eq!(got, vec![(q_mk, 0), (boom, 1), (other, 2), (q_ty, 3)]);
 
         // Intra-module: `Quot` still moves before `Quot.mk` within the same module.
@@ -706,15 +728,7 @@ mod tests {
             quot(q_ty, decl::QuotKind::Type),
         ]];
         let ordered = order_decls(&store, &same_module, &|_, _, _| {}, &|_| true).unwrap();
-        let names: Vec<(NameId, u32)> = ordered
-            .decls
-            .iter()
-            .zip(&ordered.module_of)
-            .map(|(d, &m)| match d {
-                ExportDecl::Constant(c) => (c.name(), m),
-                _ => panic!("unexpected export decl"),
-            })
-            .collect();
+        let names = names_with_modules(&ordered.decls);
         assert_eq!(names, vec![(q_ty, 0), (q_mk, 0)]);
     }
 }

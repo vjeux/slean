@@ -116,13 +116,6 @@ pub fn elab_constructor_config(
     }
 }
 
-pub mod exports {
-    pub use super::{
-        elab_constructor_config, elab_extract_lets_config, elab_library_search_config,
-        elab_lift_lets_config, elab_norm_cast_config, elab_omega_config, elab_rewrite_config,
-    };
-}
-
 /// The `evalConfigItem` constants (`def_eval_config_item`, private) of this file's `declare_config_elab`s: the `EvalConfigItem` their bodies use, as compiled code reads it (spec 035 FR10).
 pub mod eval_config_items {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.elabRewriteConfig.evalConfigItem", module = "Lean.Elab.Tactic.Rewrite")] pub c_l_rewrite_evalconfigitem "_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.elabRewriteConfig.evalConfigItem" = {

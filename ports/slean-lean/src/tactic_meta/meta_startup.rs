@@ -882,13 +882,3 @@ lean_obj::import! {
     pap fn cbv_simproc_builtin_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__0_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 6;
     pap fn cbv_simproc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Cbv_CbvSimproc_0__Lean_Meta_Tactic_Cbv_initFn___lam__1_00___x40_Lean_Meta_Tactic_Cbv_CbvSimproc_3124561870____hygCtx___hyg_2____boxed" / 4;
 }
-
-/// `addBuiltinCbvSimproc declName stx` (Cbv.CbvSimproc's private function) as an entry.
-pub fn add_builtin_cbv_simproc_entry(
-    c: &mut lean_types::monad::CoreM<'_>,
-    decl: lean_types::init::prelude::Name,
-    stx: &lean_types::init::prelude::Syntax,
-) -> CoreR<lean_obj::Obj> {
-    add_builtin_cbv_simproc(c, decl, stx)?;
-    Ok(lean_obj::Obj::boxed(0))
-}

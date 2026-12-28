@@ -32,8 +32,10 @@ use lean_types::lean::meta::whnf::ReduceMatcherResultApi;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_base::number::Cut;
+use slean_base::session_cache::Fresh as _;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::Walk;
+use slean_kernel_lean::environment::Imports;
 use slean_leanobj::form::{Kept, Term, binder_info_obj};
 use slean_meta_arena::congr_theorems::{CongrArgKind, CongrTheorem};
 use slean_meta_arena::ctx::{Effects, FOREIGN_FVAR, Head, ReduceCtx, Rule};
@@ -142,29 +144,7 @@ enum NoAnswer {
     Untold(&'static str),
 }
 
-/// Nothing counts as heartbeats (spec 001 FR5) until this is dropped, but for what's done in [`OffTheCount::but_for`]: what
-/// slean makes there is in Lean before, or never.
-pub(crate) struct OffTheCount(Cell<u64>);
-
-impl OffTheCount {
-    pub(crate) fn from_here() -> OffTheCount {
-        OffTheCount(Cell::new(slean_leanobj::abi::heartbeats()))
-    }
-
-    /// `f`, which counts.
-    fn but_for<T>(&self, f: impl FnOnce() -> T) -> T {
-        slean_leanobj::abi::set_heartbeats(self.0.get());
-        let r = f();
-        self.0.set(slean_leanobj::abi::heartbeats());
-        r
-    }
-}
-
-impl Drop for OffTheCount {
-    fn drop(&mut self) {
-        slean_leanobj::abi::set_heartbeats(self.0.get());
-    }
-}
+pub(crate) use slean_leanobj::abi::OffTheCount;
 
 /// What `look` finds in one of `Meta`'s caches, for no heartbeats (spec 001 FR5): a comparison counts the parts that are two objects, and
 /// Lean asks with the object that it filed, or one that's nearly the same; which of them this thread still has is chance. Where another
@@ -1221,12 +1201,10 @@ pub(super) fn of_arena_transparency(t: slean_meta_arena::Transparency) -> Transp
 }
 
 /// `env`'s kernel environment, its private declarations included (`env.base.private`).
-fn kernel_env(
-    env: &lean_types::lean::environment::LeanEnvironment,
-) -> slean_kernel_lean::environment::Imports {
+fn kernel_env(env: &lean_types::lean::environment::LeanEnvironment) -> Imports {
     let base = env.as_obj().ctor().expect("an environment").field(0);
     let private = base.ctor().expect("a visibility map").field(0);
-    slean_kernel_lean::environment::Imports::from_obj(private.clone())
+    Imports::from_obj(private.clone())
 }
 
 impl<'a> MetaCtx<'a> {
@@ -1303,6 +1281,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
 
     fn leave_mctx_depth(&mut self) {
         simp_native::leave_mctx_depth(self);
+    }
+
+    fn question_lctx(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::Lctx {
+        chk.ctx.own_lctx(&mut chk.st)
     }
 
     fn with_lctx<'a, T>(
@@ -1465,7 +1447,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             let (at, scope) = (Name::anonymous(), Nat::small(0));
             slean_init::core_data::init::prelude::add_macro_scope(at, n, scope)
         } else {
-            let at = chk.ctx.arena.current_lctx();
+            let at = chk.current_lctx();
             let Some(at) = lean_context(chk, &at, false) else {
                 return slean_meta_arena::decline("a goal's local context can't be written");
             };
@@ -2244,8 +2226,8 @@ impl MetaCtx<'_> {
         &self.homes[home.0 as usize]
     }
 
-    /// The question's own local context, as the engine's.
-    fn question_lctx(&mut self, st: &mut Local<'_>) -> slean_meta_arena::Lctx {
+    /// The question's own local context, as the engine's: read when it's first asked for ([`slean_meta_arena::ArenaCtx::question_lctx`]).
+    fn own_lctx(&mut self, st: &mut Local<'_>) -> slean_meta_arena::Lctx {
         let l = self.dec.lctx_list(st, &self.homes[0].lctx);
         self.homes[0].vars = l.clone();
         l
@@ -2295,7 +2277,7 @@ impl MetaCtx<'_> {
     ) -> slean_meta_arena::Lctx {
         let home = self.home_of(st, lctx, insts);
         match home {
-            slean_meta_arena::Home::QUESTION => self.dec.lctx_list(st, lctx),
+            slean_meta_arena::Home::QUESTION => self.own_lctx(st),
             _ => self.home(home).vars.clone(),
         }
     }
@@ -4224,27 +4206,15 @@ fn structural_rec_arg_pos(
 ) -> Option<Cut> {
     use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi as _;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
-    use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static EXT: RefCell<Option<Option<Obj>>> = const { RefCell::new(None) };
     }
-    let ext = EXT.with_fresh(|x| {
-        x.borrow_mut()
-            .get_or_insert_with(|| {
-                let n = Name::str(
-                    Name::str(
-                        Name::str(
-                            Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
-                            lean_obj::LString::new("Elab"),
-                        ),
-                        lean_obj::LString::new("Structural"),
-                    ),
-                    lean_obj::LString::new("eqnInfoExt"),
-                );
-                crate::env::module_data::persistent_env_extension_named(&n)
-                    .map(lean_obj::Value::into_obj)
-            })
-            .clone()
+    let ext = EXT.with_fresh(|x| x.borrow().clone()).unwrap_or_else(|| {
+        let n = crate::data::names::of(name!("Lean.Elab.Structural.eqnInfoExt"));
+        let ext = crate::env::module_data::persistent_env_extension_named(&n);
+        let ext = ext.map(lean_obj::Value::into_obj);
+        EXT.with_fresh(|x| *x.borrow_mut() = Some(ext.clone()));
+        ext
     })?;
     let ext: lean_types::lean::env_extension::MapDeclarationExtension<Obj> =
         lean_obj::Value::from_obj(ext);
@@ -5932,7 +5902,6 @@ pub(crate) fn priority(n: &lean_obj::Nat) -> slean_meta_arena::Priority {
 
 /// [`OptionValues`] of `opts`, read again only when the options object changes.
 fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionValues {
-    use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, OptionValues)>> = const { RefCell::new(None) };
     }
@@ -5968,7 +5937,6 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
 fn config_values(m: &MetaM<'_>) -> slean_meta_arena::Config {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
         static LAST: RefCell<Option<(Obj, slean_meta_arena::Config)>> = const { RefCell::new(None) };
     }
@@ -6154,18 +6122,6 @@ fn shadow_at(
     let quiet = !native_stats_on();
     let kenv = m.with_env_ref(kernel_env);
     let lctx = m.lctx().clone();
-    // Local instances are collected lazily inside `synth_pending_outside` for `Want::Native`
-    // (avoiding O(|local_insts|) transitive FVar/MVar collection on the >99% of `isDefEq` calls
-    // that never run `synthPending`); `Want::Rewrite` collects them up front.
-    let local_insts: Vec<Expr> = if matches!(want, Want::Rewrite(..) | Want::KAbstract(..)) {
-        use lean_types::lean::metavar_context::LocalInstanceApi as _;
-        m.local_instances()
-            .iter()
-            .map(|li| li.fvar().clone())
-            .collect()
-    } else {
-        Vec::new()
-    };
     let mctx = mctx.unwrap_or_else(|| m.mctx());
     meta_tiers::MetaTiers::drop_kept();
     let mut left = None;
@@ -6183,10 +6139,11 @@ fn shadow_at(
     // The arena and the decoder's records, kept between questions on one store, used in place
     // (a question never starts another on its thread: one that would is skipped).
     let outcome = {
-        let mut persist = take_persist(&lctx);
+        let mut persist = take_persist(&lctx, kenv.imports_at());
         let Persist {
             arena,
             bytes: _,
+            imports: _,
             dec,
             session,
             shared,
@@ -6247,7 +6204,7 @@ fn shadow_at(
                     class,
                     input,
                     want,
-                    (&lctx, &local_insts),
+                    &lctx,
                     &mctx,
                     ngen,
                     timed,
@@ -6779,6 +6736,8 @@ pub struct Persist {
     arena: slean_kernel_lean::nbe_bridge::MetaArena,
     /// The arena's bytes after the last question ([`arena_left`]).
     bytes: usize,
+    /// Which imports the last question's environment has ([`Imports::imports_at`]), which is alive in `shared`.
+    imports: usize,
     dec: Dec,
     session: Option<LeftSession>,
     shared: Shared,
@@ -6840,14 +6799,25 @@ slean_base::session_cache! {
 }
 
 /// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
-/// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
-pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
+/// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena), for a question in an environment of these `imports`
+/// ([`Imports::imports_at`]).
+pub fn take_persist(
+    lctx: &lean_types::lean::local_context::LocalContext,
+    imports: usize,
+) -> Box<Persist> {
+    // spec 003 FR17: what a slot has of other imports, which another thread may be freeing, goes here, while a free waits for that. (Such a
+    // question empties it in any case: another set of imports has another store, [`MetaArena`].)
+    let is_its = |p: &Box<Persist>| p.imports == imports;
     PERSIST
-        .with(|p| p.fresh().try_borrow_mut().ok().and_then(|mut g| g.pop()))
+        .with_fresh(|p| {
+            let slot = p.try_borrow_mut().ok()?.pop();
+            slot.filter(is_its)
+        })
         .unwrap_or_else(|| {
             Box::new(Persist {
                 arena: Default::default(),
                 bytes: 0,
+                imports,
                 dec: dec_seal::persist_new_dec(lctx.clone()),
                 session: None,
                 shared: Shared::default(),
@@ -6866,8 +6836,8 @@ pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
         return;
     };
     persist.bytes = bytes;
-    let _ = PERSIST.with(|p| {
-        p.fresh().try_borrow_mut().map(|mut g| {
+    let _ = PERSIST.with_fresh(|p| {
+        p.try_borrow_mut().map(|mut g| {
             if g.len() < 2 {
                 g.push(persist);
             }
@@ -6882,14 +6852,14 @@ pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
 /// doesn't read. The same declaration's next question may.
 pub fn declaration_done() {
     let _ = PERSIST
-        .with(|p| (p.fresh().try_borrow_mut()).map(|mut g| g.retain(|x| x.bytes <= ARENA_KEPT)));
+        .with_fresh(|p| (p.try_borrow_mut()).map(|mut g| g.retain(|x| x.bytes <= ARENA_KEPT)));
     slean_rt::alloc::after_declaration();
 }
 
 /// How many warm [`Persist`] slots this thread keeps for the bound session.
 pub fn warm_persists() -> usize {
     PERSIST
-        .try_with(|p| p.fresh().try_borrow().map_or(0, |g| g.len()))
+        .try_with_fresh(|p| p.try_borrow().map_or(0, |g| g.len()))
         .unwrap_or(0)
 }
 
@@ -6901,7 +6871,7 @@ fn shadow_question<'t>(
     class: Class,
     input: &Expr,
     want: Want<'_>,
-    (lctx, local_insts): (&lean_types::lean::local_context::LocalContext, &[Expr]),
+    lctx: &lean_types::lean::local_context::LocalContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     ngen: Option<(Name, Natural)>,
     timed: bool,
@@ -6962,13 +6932,7 @@ fn shadow_question<'t>(
     let last = same_side(chk, shared, session.take());
     chk.ctx.session_kept = continue_session(chk, last);
     take_facts(chk, known);
-    // `Want::Rewrite` still decodes local-instance fvar ordinals (their declarations stay lazy).
-    for li in local_insts {
-        chk.ctx.dec.expr(&mut chk.st, li.as_obj());
-    }
     lap(2, &mut t);
-    // The question's local context: a new metavariable's at its position.
-    let base_lctx = chk.ctx.question_lctx(&mut chk.st);
     // The metavariables that decoding registered already, declared as the others are when they're met.
     let (_, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
     lap(3, &mut t);
@@ -6985,9 +6949,7 @@ fn shadow_question<'t>(
         idx,
     });
     lap(4, &mut t);
-    chk.ctx
-        .arena
-        .reset_for_question(depths, first, base_lctx, ngen);
+    chk.ctx.arena.reset_for_question(depths, first, ngen);
     chk.ctx.note_unread_assignments();
     lap(5, &mut t);
     if matches!(want, Want::Aux(_)) || class == Class::CheckedAssign {

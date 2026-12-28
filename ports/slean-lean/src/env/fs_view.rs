@@ -24,9 +24,10 @@
 //! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
 
 use slean_base::file::FileId;
-use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::hash::table::FxHashSet;
 use slean_base::names::Part;
-use slean_base::sync::{Arc, Mutex, RwLock, Weak};
+use slean_base::shares::Shares;
+use slean_base::sync::{Arc, Mutex, Weak};
 use slean_olean_abi::reader::IMPORT_CLOCK;
 use slean_pack::held::{Is, OnceAnImport, Unread, place};
 use slean_pack::raw::Pack;
@@ -157,9 +158,6 @@ fn roots(e: u64) -> Arc<Vec<PathBuf>> {
     })
 }
 
-/// How many shards a [`Facts`] map has.
-const SHARDS: usize = 64;
-
 /// A path's key in a [`Facts`] map, and a name's in a directory's listing ([`Dir`]): a 128-bit
 /// hash of its bytes (`slean_olean::archive::path_key`). A map keeps no copy of each path, and
 /// finding one hashes its bytes once, with no SipHash over its components (Mathlib's loose files:
@@ -173,35 +171,22 @@ fn name_key(name: &OsStr) -> u128 {
     slean_olean::archive::path_key(name.as_encoded_bytes())
 }
 
-/// A process-wide map from paths, in shards, so that the threads of many sessions seldom wait on
-/// one another.
-pub(crate) struct Facts<V> {
-    shards: [RwLock<Option<FxHashMap<u128, V>>>; SHARDS],
-}
+/// A process-wide map from paths.
+pub(crate) struct Facts<V>(Shares<u128, V>);
 
 impl<V: Clone> Facts<V> {
     pub(crate) const fn new() -> Self {
-        Facts {
-            shards: [const { RwLock::new(None) }; SHARDS],
-        }
-    }
-
-    fn shard(&self, k: u128) -> &RwLock<Option<FxHashMap<u128, V>>> {
-        &self.shards[(k >> 64) as usize % SHARDS]
+        Facts(Shares::new())
     }
 
     /// What the map holds for `path`.
     pub(crate) fn get(&self, path: &Path) -> Option<V> {
-        let k = key(path);
-        let shard = self.shard(k).read().unwrap_or_else(|e| e.into_inner());
-        shard.as_ref()?.get(&k).cloned()
+        self.0.get(&key(path))
     }
 
     /// Makes `v` what the map holds for `path`.
     pub(crate) fn put(&self, path: &Path, v: V) {
-        let k = key(path);
-        let mut shard = self.shard(k).write().unwrap_or_else(|e| e.into_inner());
-        shard.get_or_insert_with(FxHashMap::default).insert(k, v);
+        self.0.insert(key(path), v);
     }
 }
 
@@ -350,9 +335,9 @@ fn asked<T: Clone>(
     Some(v)
 }
 
-/// The pack in the file at `path`, as the import that the calling thread works for sees it: opened once an import
-/// (`slean_pack::install::open`), and for the imports after it the same one while the file is the same version and
-/// somebody has the pack. A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
+/// The pack in the file at `path`, as the import that the calling thread works for sees it: asked for once an import, and for the
+/// imports after it the same one while the file is the same version and somebody has the pack: one look at the file says that where its identity
+/// tells of every change (`Pack::is_still_at`), else it's opened again (`slean_pack::install::open`). A process that runs sessions keeps a mapped one for good: the next sessions read the same files, and
 /// each unmapping interrupts every processor that runs another of the process's threads.
 pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     type Seen = (u64, Weak<Pack>, Option<Arc<Pack>>);
@@ -362,14 +347,19 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     let Some(e) = epoch() else {
         return slean_pack::install::open(path);
     };
-    if let Some((at, pack, _)) = PACKS.get(path)
-        && at >= e
-        && let Some(pack) = pack.upgrade()
+    let known = PACKS.get(path);
+    let known = known.and_then(|(at, pack, _)| Some((at, pack.upgrade()?)));
+    if let Some((at, pack)) = &known
+        && *at >= e
     {
-        return Ok(pack);
+        return Ok(pack.clone());
     }
     let at = IMPORT_CLOCK.load(Ordering::Acquire);
-    let pack = slean_pack::install::open(path)?;
+    let still = known.filter(|(_, pack)| pack.is_still_at(path));
+    let pack = match still {
+        Some((_, pack)) => pack,
+        None => slean_pack::install::open(path)?,
+    };
     let kept = (lean_obj::session::enabled() && !pack.is_read()).then(|| pack.clone());
     PACKS.put(path, (at, Arc::downgrade(&pack), kept));
     Ok(pack)

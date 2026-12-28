@@ -751,7 +751,8 @@ enum Asked {
     Stop,
 }
 
-#[cfg(test)]
+// (Linux': what the store's lines call, `flock`, `sha256sum` and `find -printf`, is what its machines have)
+#[cfg(all(test, target_os = "linux"))]
 mod tests {
     use super::*;
     use crate::commits::tests::Repo;

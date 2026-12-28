@@ -53,23 +53,24 @@ pub(crate) fn ext_key<T: Value>(ext: &EnvExtension<T>) -> Fp {
     let Some(idx) = ext.idx().to_small().filter(|&i| i < 1 << 16) else {
         return keyed::ext_fp(&env_ext_name(ext));
     };
+    let known = KEYS.with_fresh(|keys| keys.borrow().get(idx).copied().flatten());
+    if let Some(fp) = known {
+        return fp;
+    }
+    let all = env_extensions();
+    let Some(name) = all.get(idx).map(env_ext_name) else {
+        return keyed::ext_fp(&env_ext_name(ext));
+    };
+    let before = all.iter().take(idx).filter(|e| env_ext_name(*e) == name);
+    let fp = keyed::ext_fp(&name).wrapping_add(before.count() as Fp);
     KEYS.with_fresh(|keys| {
-        if let Some(Some(fp)) = keys.borrow().get(idx) {
-            return *fp;
-        }
-        let all = env_extensions();
-        let Some(name) = all.get(idx).map(env_ext_name) else {
-            return keyed::ext_fp(&env_ext_name(ext));
-        };
-        let before = all.iter().take(idx).filter(|e| env_ext_name(*e) == name);
-        let fp = keyed::ext_fp(&name).wrapping_add(before.count() as Fp);
         let mut keys = keys.borrow_mut();
         if keys.len() <= idx {
             keys.resize(idx + 1, None);
         }
         keys[idx] = Some(fp);
-        fp
-    })
+    });
+    fp
 }
 
 /// Whether what adds an entry to `ext` is the function that it was registered with. A program can give another one, in a copy of the
@@ -5393,9 +5394,12 @@ impl StatesSince {
     /// Keeps `now`, made of `from`. (No lock is held while it's made: that needs what's made of its parts.)
     fn keep<T: Value>(&self, from: &impl Value, now: T) -> T {
         let its = [from.as_obj(), now.as_obj()].map(|o| lean_obj::Shared::new(o.clone()));
-        let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
-        made.get_or_insert_with(Made::default)
-            .insert(from.as_obj().addr(), its);
+        // (another thread may have made one, too, which goes: a free of a region waits for that, spec 003 FR17)
+        regions::reading(|| {
+            let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
+            made.get_or_insert_with(Made::default)
+                .insert(from.as_obj().addr(), its);
+        });
         now
     }
 
@@ -5586,21 +5590,24 @@ static MADE_OF: lean_obj::session::SessionLocal<
 
 /// `v`, a value just realized for a constant of the file, was made of `of`.
 fn note_made_of(v: &Obj, of: std::sync::Arc<slean_record::Noted>) {
-    let mut gone = Vec::new();
-    MADE_OF.with(|all| {
-        let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
-        let all = all.get_or_insert_with(MadeOf::new);
-        if all.len().is_power_of_two() {
-            // (those that nothing else has any more)
-            gone.extend(
-                all.extract_if(|_, (v, _)| v.get().is_likely_unshared())
-                    .map(|(_, x)| x),
-            );
-        }
-        gone.extend(all.insert(v.addr(), (lean_obj::Shared::new(v.clone()), of)));
+    // (what goes, and what's asked whether anybody else has it, may lie in a region that another thread frees: that waits, spec 003 FR17)
+    regions::reading(|| {
+        let mut gone = Vec::new();
+        MADE_OF.with(|all| {
+            let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
+            let all = all.get_or_insert_with(MadeOf::new);
+            if all.len().is_power_of_two() {
+                // (those that nothing else has any more)
+                gone.extend(
+                    all.extract_if(|_, (v, _)| v.get().is_likely_unshared())
+                        .map(|(_, x)| x),
+                );
+            }
+            gone.extend(all.insert(v.addr(), (lean_obj::Shared::new(v.clone()), of)));
+        });
+        // (behind the lock)
+        drop(gone);
     });
-    // (after the lock: a value's end may run code)
-    drop(gone);
 }
 
 /// What the value `v` was made of, if that was noted ([`note_made_of`]).
@@ -6981,104 +6988,6 @@ pub fn set_checked_sync(env: LeanEnvironment, new_checked: KernelEnvironment) ->
     use lean_types::lean::environment::VisibilityMapApi as _;
     env.update_base(|base| base.with_private(new_checked.clone()))
         .with_checked(lean_types::Task::pure(new_checked))
-}
-
-// ----- `withExporting`, `withoutExporting` (Lean source: src/Lean/Environment.lean), over any
-// monad -----
-
-/// `(·.setExporting b)` as a Lean closure.
-fn set_exporting_fn(b: bool) -> Obj {
-    static ON: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(true));
-    static OFF: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(false));
-    if b { ON.get() } else { OFF.get() }.clone()
-}
-fn set_exporting_closure(b: bool) -> Obj {
-    Closure::from_fn_with(vec![], 1, move |_c, mut args| {
-        set_exporting(LeanEnvironment::from_obj(args.remove(0)), b).into_obj()
-    })
-    .into_obj()
-}
-/// `(·.1)` on pairs (a closed term).
-static PROD_FST: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-    Closure::from_fn_with(vec![], 1, |_c, mut args| {
-        lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0))
-            .fst()
-            .clone()
-    })
-    .into_obj()
-});
-
-/// `withExporting x isExporting`: outside the module system, or when exporting already is
-/// `isExporting`, just `x` (no `modifyEnv`, which would clear the caches); otherwise `x` with
-/// exporting set, `try x finally` restoring it.
-pub fn with_exporting(
-    monad: lean_types::init::prelude::Monad<Obj>,
-    menv: lean_types::lean::environment::MonadEnv<Obj>,
-    mfin: lean_types::init::control::except::MonadFinally<Obj>,
-    _mopts: &lean_types::lean::data::options::MonadOptions<Obj>,
-    x: Obj,
-    is_exporting: bool,
-) -> Obj {
-    use lean_types::lean::environment::MonadEnvApi;
-    let d = crate::data::monad::Dict::new(&monad);
-    let get_env = menv.get_env().clone();
-    let caps = vec![monad.into_obj(), menv.into_obj(), mfin.into_obj(), x];
-    d.bind_with(get_env, caps, move |c, env| {
-        use lean_types::init::control::except::{MonadFinally, MonadFinallyApi};
-        use lean_types::init::prelude::{ApplicativeApi, FunctorApi, Monad, MonadApi};
-        let env = LeanEnvironment::from_obj(env);
-        let old = env.is_exporting();
-        if !header(&env).is_module() || old == is_exporting {
-            return c[3].take();
-        }
-        let monad = Monad::<Obj>::cast_ref(&c[0]).clone();
-        let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[1]).clone();
-        let modify = Closure::cast_ref(menv.modify_env()).clone();
-        let set = modify.apply1(set_exporting_fn(is_exporting));
-        let restore = modify.apply1(set_exporting_fn(old));
-        let mfin = MonadFinally::<Obj>::cast_ref(&c[2]).clone();
-        let x = c[3].take();
-        let d = crate::data::monad::Dict::new(&monad);
-        d.bind_with(
-            set,
-            vec![monad.into_obj(), mfin.into_obj(), x, restore],
-            |c, _| {
-                let (x, restore) = (c[2].take(), c[3].take());
-                let monad = Monad::<Obj>::cast_ref(&c[0]);
-                let mfin = MonadFinally::<Obj>::cast_ref(&c[1]);
-                // `tryFinally x restore`: `(·.1) <$> tryFinally' x (fun _ => restore)`
-                let finalizer = Closure::from_fn_with(vec![restore], 1, |c, _| c[0].take());
-                let y = Closure::cast_ref(mfin.try_finally_prime()).apply4(
-                    Obj::boxed(0),
-                    Obj::boxed(0),
-                    x,
-                    finalizer.into_obj(),
-                );
-                Closure::cast_ref(monad.to_applicative().to_functor().map()).apply4(
-                    Obj::boxed(0),
-                    Obj::boxed(0),
-                    PROD_FST.get().clone(),
-                    y,
-                )
-            },
-        )
-    })
-}
-
-/// `withoutExporting x when`: `withExporting (isExporting := false) x` when `when`, else `x`.
-pub fn without_exporting(
-    monad: lean_types::init::prelude::Monad<Obj>,
-    menv: lean_types::lean::environment::MonadEnv<Obj>,
-    mfin: lean_types::init::control::except::MonadFinally<Obj>,
-    mopts: &lean_types::lean::data::options::MonadOptions<Obj>,
-    x: Obj,
-    when: bool,
-) -> Obj {
-    if when {
-        with_exporting(monad, menv, mfin, mopts, x, false)
-    } else {
-        x
-    }
 }
 
 /// `toString n` of an extension's name, for the panic messages below.

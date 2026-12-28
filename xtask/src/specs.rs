@@ -818,14 +818,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 c.citations
             );
         }
-        for e in &errors {
-            println!("error: {e}");
-        }
     }
     if errors.is_empty() {
         Ok(())
     } else {
-        Err(format!("spec-check: {} error(s)", errors.len()))
+        Err(format!(
+            "spec-check: {} error(s):\n  {}",
+            errors.len(),
+            errors.join("\n  ")
+        ))
     }
 }
 

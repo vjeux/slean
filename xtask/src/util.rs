@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 pub use lean_abi::roots::{CRATE_ROOTS, crate_dir, crate_roots, read_crate_dirs, strip_crate_root};
+pub use lean_abi::scan::{DEEP, deep};
 
 /// Recursively collects the files under `dir` (no symlink following), unsorted.
 pub fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -329,7 +330,7 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], jobs: usize, f: impl Fn(&T) -> R +
                     results.lock().unwrap()[i] = Some(r);
                 }
             };
-            let thread = slean_base::thread::Builder::new().stack_size(256 << 20);
+            let thread = slean_base::thread::Builder::new().stack_size(DEEP);
             thread.spawn_scoped(s, work).expect("a thread");
         }
     });
@@ -696,6 +697,37 @@ pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod deep_tests {
+    /// spec 016: what's read by recursion has the stack for it wherever rayon does the work, in a build that isn't optimized, too: each piece here takes 32 MiB
+    /// of it, and so does work that a piece shares out again.
+    #[test]
+    fn rayons_work_has_a_deep_stack() {
+        use rayon::prelude::*;
+        fn down(n: usize) -> usize {
+            let here = std::hint::black_box([n as u8; 1024]);
+            match n {
+                0 => 0,
+                n => down(n - 1) + usize::from(here[n % 1024] == n as u8),
+            }
+        }
+        let sums = super::deep(|| {
+            let inner = |_: i32| {
+                (0..4)
+                    .into_par_iter()
+                    .map(|_| down(32 << 10))
+                    .sum::<usize>()
+            };
+            (0..8).into_par_iter().map(inner).collect::<Vec<_>>()
+        });
+        assert_eq!(sums, vec![4 * (32 << 10); 8]);
+        assert_eq!(
+            super::par_map(&[(), ()], 2, |()| down(32 << 10)),
+            [32 << 10; 2]
+        );
+    }
 }
 
 #[cfg(test)]

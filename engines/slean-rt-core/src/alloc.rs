@@ -544,11 +544,15 @@ pub(crate) fn thread_id() -> usize {
 // ---------------------------------------------------------------------------------------------
 // Heartbeats
 
+/// This thread's: the small objects that it made, what was added, and the engine's numbers that Lean has as objects
+/// ([`slean_base::heartbeats`]).
 pub fn get_num_heartbeats() -> u64 {
-    TLS.with(|t| t.heartbeat.get())
+    let made = slean_base::heartbeats::made();
+    TLS.with(|t| t.heartbeat.get()).wrapping_add(made)
 }
 
 pub fn set_heartbeats(count: u64) {
+    slean_base::heartbeats::start_again();
     TLS.with(|t| t.heartbeat.set(count));
 }
 
@@ -1759,22 +1763,23 @@ fn close_big() {
     }
     let me = thread_id();
     let mut big = BIG.lock().unwrap_or_else(|e| e.into_inner());
-    big.retain(|&p, &mut (len, whose)| {
-        if whose == me {
-            // SAFETY: the object's own pages; it's persistent (`close`'s contract).
-            unsafe {
-                let count = *(p as *const i32);
-                let right = count == 0 || !slean_base::env::rechecking();
-                assert!(
-                    right,
-                    "an object of {len} bytes with the count {count} is about to be closed"
-                );
-                slean_os::read_only(p as *mut u8, len);
-            }
-        }
-        whose != me
-    });
+    let mine: Vec<(usize, (usize, usize))> = big.extract_if(.., |_, its| its.1 == me).collect();
     BIGS.store(big.len(), Ordering::Relaxed);
+    drop(big);
+    // (without the lock: each of these calls waits for others that change the process's memory, and all threads that make or close a large object would wait
+    // for this one. Nobody else comes for these objects: they are persistent, so nobody frees them, and this thread alone closes them.)
+    for (p, (len, _)) in mine {
+        // SAFETY: the object's own pages; it's persistent (`close`'s contract).
+        unsafe {
+            let count = *(p as *const i32);
+            let right = count == 0 || !slean_base::env::rechecking();
+            assert!(
+                right,
+                "an object of {len} bytes with the count {count} is about to be closed"
+            );
+            slean_os::read_only(p as *mut u8, len);
+        }
+    }
 }
 
 #[cold]

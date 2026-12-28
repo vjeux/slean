@@ -1934,17 +1934,18 @@ impl Drop for Known {
     /// Once a region was freed, an object held here may lie in it, and releasing it reads what the
     /// file holds by now, if anything: the objects are forgotten instead.
     fn drop(&mut self) {
-        if self.epoch != regions_epoch() {
-            std::mem::forget(std::mem::take(&mut self.objs));
-            std::mem::forget(std::mem::take(&mut self.memo));
-            std::mem::forget(std::mem::take(&mut self.persist));
-            std::mem::forget(std::mem::take(&mut self.locals_held));
-            std::mem::forget(std::mem::take(&mut self.locals_next));
-            std::mem::forget(std::mem::take(&mut self.values_next));
-            std::mem::forget(std::mem::take(self.names.get_mut()));
-            std::mem::forget(self.imports.take());
-            std::mem::forget(std::mem::take(&mut *locked(&self.kvt)));
-        }
+        let objects = (
+            std::mem::take(&mut self.objs),
+            std::mem::take(&mut self.memo),
+            std::mem::take(&mut self.persist),
+            std::mem::take(&mut self.locals_held),
+            std::mem::take(&mut self.locals_next),
+            std::mem::take(&mut self.values_next),
+            std::mem::take(self.names.get_mut()),
+            self.imports.take(),
+            std::mem::take(&mut *locked(&self.kvt)),
+        );
+        slean_base::regions::let_go(self.epoch, objects);
     }
 }
 
@@ -2711,7 +2712,7 @@ pub(crate) fn written_otherwise<C: Somebodys + ?Sized, E>(
     let own = env.own();
     // Those of them that are so what the kernel read, by what stands for their names.
     let as_read = |of: &[C::At], how: &[As]| {
-        slean_base::concurrency::par_map(of.len(), |i| {
+        slean_base::desks::each(of.len(), |i| {
             let name = all.name(of[i])?;
             let said = own.get(&name)?.said()?;
             let is_one = how.iter().any(|&how| all.is(of[i], said, how));

@@ -945,20 +945,19 @@ mod tests {
             "theorem t : True := trivial\n".to_string(),
         )];
         let before = "{\"id\":\"a.lean\",\"ok\":true}\n";
-        for (program, says) in [
-            ("/bin/false", "ended with exit code 1"),
-            ("/bin/true", ".out.jsonl"),
-        ] {
+        for (ends, says) in [("1", "ended with exit code 1"), ("0", ".out.jsonl")] {
+            let program = dir.join(format!("ends-with-{ends}"));
+            slean_test_env::script(&program, &format!("#!/bin/sh\nexit {ends}\n"));
             // (an earlier run's answers, under the old name and under each that this process gives)
             std::fs::write(dir.join("batch.out.jsonl"), before).unwrap();
             for k in 0..4 {
                 let name = format!("batch.{}.{k}.out.jsonl", std::process::id());
                 std::fs::write(dir.join(name), before).unwrap();
             }
-            let e = run_batch(Path::new(program), &dir, &files, &[], None).err();
+            let e = run_batch(&program, &dir, &files, &[], None).err();
             assert!(
                 e.as_deref().is_some_and(|e| e.contains(says)),
-                "{program}: {e:?}"
+                "exit code {ends}: {e:?}"
             );
         }
         let _ = std::fs::remove_dir_all(&dir);

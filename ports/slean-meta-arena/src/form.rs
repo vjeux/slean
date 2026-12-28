@@ -563,11 +563,11 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     }
 
     fn local_instances(&mut self) -> Lctx {
-        self.ctx.mctx().current_lctx()
+        self.current_lctx()
     }
 
     fn with_instances<T>(&mut self, insts: Option<&Lctx>, f: impl FnOnce(&mut Self) -> T) -> T {
-        let lctx = self.ctx.mctx().current_lctx();
+        let lctx = self.current_lctx();
         let lctx = match insts {
             None => lctx.without_insts(),
             Some(of) => lctx.with_insts_of(of),

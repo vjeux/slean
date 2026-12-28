@@ -936,7 +936,7 @@ fn mixed_state(trace: &Obj, s: Obj) -> Obj {
 }
 
 /// Outcome of a continuation passed to [`bind_job_task`]: either an already-finished `EResult`
-/// (`Done`) or a `Task (EResult ...)` (`Async`, e.g. an `IO.Promise` resolved by `lean_runner`).
+/// (`Done`) or a `Task (EResult ...)` (`Async`, e.g. an `IO.Promise` that a module's build resolves).
 pub(crate) enum JobStep {
     Done(Obj),
     Async(Obj),
@@ -950,7 +950,7 @@ pub(crate) fn promise_task() -> (lean_obj::Shared<Obj>, Obj) {
     let unwrap = Closure::from_fn(1, move |args| {
         args[0]
             .ctor()
-            .expect("Lake lean_runner promise dropped without resolving")
+            .expect("a module's build ended without its result")
             .field(0)
             .clone()
     });

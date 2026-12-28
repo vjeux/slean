@@ -136,7 +136,8 @@ mod tests {
     use object::write::{Object, StandardSection, Symbol, SymbolSection};
 
     /// spec 015 FR94: an instruction that a CPU may lack is seen in the function that has it, and nothing else is read as one: not a
-    /// function's code from its middle, where another one begins in a section of the same name (spec 015 FR113).
+    /// function's code from its middle, where another one begins in a section of the same name (spec 015 FR113). (By GNU's `objdump`, which Linux has.)
+    #[cfg(target_os = "linux")]
     #[test]
     fn each_function_is_read_from_its_beginning() {
         // `mov $0xc563..., %rax` has `vpacksswb`'s bytes in its number, from the third one on

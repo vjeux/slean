@@ -20,3 +20,4 @@ intrinsicVerification.lean grind.debug=true  # Heartbeats: with `maxHeartbeats 0
 ~kernelImaxProp.lean pp.raw=true  # the kernel's own variables have other numbers
 ~bv_decide_rewriter_ac_nf.lean exponentiation.threshold=0  # slean lacks a message on standard error: options read in an instance's search
 versoDocCustomRendererNonModule.lean compiler.maxRecSpecialize=1  # one definition of six in `DocM` takes a round more of copies than Lean gives it
+grind_bitvec_huge_width.lean backward.isDefEq.respectTransparency.types=false  # Lean 4.37 alone: `grind` fails at the last theorem, where stock Lean finds its proof

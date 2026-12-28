@@ -1803,42 +1803,37 @@ fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
 /// How often (machine-wide) a process that writes an entry collects the directory.
 const USE_GRAIN: std::time::Duration = std::time::Duration::from_secs(3600);
 
-/// Bytes this process wrote since it last collected the directory.
+/// Bytes that this process wrote.
 static WRITTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 /// Whether this process looked at the directory's collection marker yet.
 static MARKER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// One collection at a time in this process.
-static COLLECTING: crate::sync::Mutex<()> = crate::sync::Mutex::new(());
 
-/// After an entry of `len` bytes was written: once this process wrote a tenth of what the cache may be since it last
-/// collected, it collects the directory (in the writing thread); the first time it writes, it collects in the background
-/// when no process did for an hour (`<dir>/.gc`). The directory thus holds at most a tenth more for each process that writes.
+/// After an entry of `len` bytes was written: whoever writes the last one of a tenth of what the cache may be collects the
+/// directory, so it holds at most a tenth more for each process that writes. The first time that this process writes, it's
+/// collected beside its work when no process did for an hour (`<dir>/.gc`).
 fn note_written(len: u64) {
+    use slean_base::desks::{Kind, is_anybody_free, later};
     use std::sync::atomic::Ordering::Relaxed;
     let (Some(dir), Some(most)) = (dir(), Cache::Proofs.most()) else {
         return;
     };
-    let written = WRITTEN.fetch_add(len, Relaxed) + len;
+    let part = (most / 10).max(1);
+    let before = WRITTEN.fetch_add(len, Relaxed);
+    let is_the_last = before / part != (before + len) / part;
     let marker = dir.join(".gc");
-    if written >= (most / 10).max(1) {
-        if let Ok(_one) = COLLECTING.try_lock() {
-            WRITTEN.store(0, Relaxed);
-            let _ = std::fs::write(&marker, b"");
-            Cache::Proofs.trim(dir, &[]);
-        }
-    } else if !MARKER_SEEN.swap(true, Relaxed) {
-        let due = std::fs::metadata(&marker)
-            .and_then(|m| file::written(&m))
-            .map_or(true, |t| t.elapsed().is_ok_and(|e| e > USE_GRAIN));
-        if due {
-            let _ = std::fs::write(&marker, b"");
-            slean_base::thread::spawn(move || {
-                if let Ok(_one) = COLLECTING.try_lock() {
-                    Cache::Proofs.trim(dir, &[]);
-                }
-            });
-        }
+    let last = || std::fs::metadata(&marker).and_then(|m| file::written(&m));
+    let is_due = || last().map_or(true, |t| t.elapsed().is_ok_and(|e| e > USE_GRAIN));
+    if !is_the_last && (MARKER_SEEN.swap(true, Relaxed) || !is_due()) {
+        return;
     }
+    let _ = std::fs::write(&marker, b"");
+    let trims = || Cache::Proofs.trim(dir, &[]);
+    if is_the_last || !is_anybody_free() {
+        // (handed in where nobody is free, it might never be begun: with one thread, for one)
+        return trims();
+    }
+    // (the process's own work: no module's run is kept for it, or waits for it)
+    drop(later(Kind::default().apart(), trims));
 }
 
 /// `slean gc` (spec 007 FR9) where the user has the proofs elsewhere than in their cache (`SLEAN_PROOF_CACHE=<dir>`). An entry
@@ -3957,7 +3952,9 @@ struct Pending {
     kind: PendingKind,
 }
 
-static PENDING: crate::sync::Mutex<Vec<Pending>> = crate::sync::Mutex::new(Vec::new());
+/// Those of each run (they hold environments of it, and one that ends in the middle leaves none).
+static PENDING: lean_obj::session::SessionLocal<crate::sync::Mutex<Vec<Pending>>> =
+    lean_obj::session::SessionLocal::new();
 
 fn line_col(p: &lean_types::lean::data::position::Position) -> LineCol {
     use lean_types::lean::data::position::PositionApi as _;
@@ -3991,6 +3988,7 @@ fn register(m: &mut TermM<'_>, stx: &Syntax, decl_stx: &Syntax, kind: PendingKin
     };
     let file = cold.file_name().as_str().to_string();
     PENDING
+        .get()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .push(Pending {
@@ -4033,7 +4031,8 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
         return;
     }
     let mine: Vec<Pending> = {
-        let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+        let all = PENDING.get();
+        let mut pending = all.lock().unwrap_or_else(|e| e.into_inner());
         if pending.is_empty() {
             return;
         }

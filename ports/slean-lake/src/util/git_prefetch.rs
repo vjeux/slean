@@ -9,8 +9,8 @@
 
 use slean_base::asked;
 use slean_base::chars::trim_ascii;
+use slean_base::desks::{Kind, Later, later, rests};
 use slean_base::sync::Mutex;
-use slean_base::thread::JoinHandle;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -34,7 +34,7 @@ pub enum Answer {
 struct Started {
     generation: u64,
     epoch: u64,
-    answer: JoinHandle<Option<Answer>>,
+    answer: Later<Option<Answer>>,
 }
 
 #[derive(Default)]
@@ -62,7 +62,7 @@ fn query(args: &[&str]) -> Option<&'static [&'static str]> {
     QUERIES.into_iter().find(|q| *q == args)
 }
 
-/// Starts the queries in each of `repos` that has a `.git`, each in a thread of its own, as Lake runs them:
+/// Starts the queries in each of `repos` that has a `.git`, all beside one another, as Lake runs them:
 /// git in the repository, no standard input; the first two's output captured, `diff`'s streams discarded.
 pub fn start(repos: impl IntoIterator<Item = PathBuf>) {
     for repo in repos {
@@ -81,7 +81,8 @@ pub fn start(repos: impl IntoIterator<Item = PathBuf>) {
             let started = Started {
                 generation,
                 epoch,
-                answer: slean_base::thread::spawn(move || run(&dir, args)),
+                // (git works while the piece only waits for it)
+                answer: later(Kind::default(), move || rests(|| run(&dir, args))),
             };
             with_state(|s| s.started.insert((k.clone(), args[0]), started));
         }
@@ -113,7 +114,7 @@ pub fn take(repo: &Path, args: &[&str]) -> Option<Answer> {
         let current = s.generations.get(&k).copied().unwrap_or(0);
         (st.generation == current && st.epoch == s.epoch).then_some(st)
     })?;
-    started.answer.join().ok().flatten()
+    started.answer.get()
 }
 
 /// Git runs in `repo` with `args`: unless it is one of the queries, which change nothing, what was started

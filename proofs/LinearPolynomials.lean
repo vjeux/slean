@@ -20,7 +20,12 @@ unfolded here, nothing is said about it. Two polynomials with one block are one 
 * **For polynomials in any order,** with a variable twice or a coefficient that's 0: a program can hand any to these functions.
 * `combine` stops after a number of steps as Lean's does (`combine'_right`), and then puts the rest one behind the other. What a rule of
   `cutsat`'s makes of two polynomials, `p₁.mul k |>.combine (p₂.mul l)`, is made in one pass (`combine_multiples_right`).
-* `gcdCoeffs'` stops at 1 in Lean, and goes on here, where it stays 1 (`gcdCoeffs'_right`).
+* **Its value** where the search has given values to some of the variables (`eval?_right`): slean's asks for one variable after the other,
+  too, and has none as soon as one has none. What it's given for a variable is what Lean's `assignment` has there, below its `size`.
+* `gcdExt`, which calls itself in Lean, is two loops here (`gcdExt_right`).
+
+The code counts the numbers that it makes, where they're objects in Lean (`engines/slean-base/src/heartbeats.rs`: `int`, `nat`, `nat_abs`,
+`as_int`). Each of these gives the number that it's given, so nothing here speaks of them.
 
 A variable is any number (`Nat`), a coefficient any integer.
 
@@ -28,34 +33,37 @@ A variable is any number (`Nat`), a coefficient any integer.
 
 | here | in the code | as read |
 |---|---|---|
-| `walk`, `toPoly'_right` | `engines/slean-base/src/linear.rs` `Poly::of` | `b015d5ca` |
+| `walk`, `toPoly'_right` | `engines/slean-base/src/linear.rs` `Poly::of` | `6090b051` |
 | `add_right` | `engines/slean-base/src/linear.rs` `Poly::add` | `d19133a2` |
 | `asNum`, `isUnsatEq_right` | `engines/slean-base/src/linear.rs` `Poly::as_num` | `dc1d4236` |
 | `isUnsatEq_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_eq` | `387d8ac5` |
 | `isValidEq_right`, `isUnsatDiseq_right`, `isZero_right` | `engines/slean-base/src/linear.rs` `Poly::is_zero` | `36f0610f` |
 | `isUnsatLe_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_le` | `25e6a5b7` |
 | `isValidLe_right` | `engines/slean-base/src/linear.rs` `Poly::is_valid_le` | `01ddc6a1` |
-| `addConst_right` | `engines/slean-base/src/linear.rs` `Poly::add_const` | `56854eba` |
-| `insert` | `engines/slean-base/src/linarith.rs` `insert_turned` | `faaddd5f` |
+| `addConst_right` | `engines/slean-base/src/linear.rs` `Poly::add_const` | `9708bd2f` |
+| `insert` | `engines/slean-base/src/linarith.rs` `insert_turned` | `ffe3ee79` |
 | `insert`: a row's | `engines/slean-base/src/linarith.rs` `Poly::insert` | `c6689bc2` |
 | `insert_right` | `engines/slean-base/src/linear.rs` `Poly::insert` | `e231c7cf` |
 | `norm` | `engines/slean-base/src/linarith.rs` `Poly::norm` | `df2ec2f5` |
 | `norm_right` | `engines/slean-base/src/linear.rs` `Poly::norm` | `b4a41784` |
-| `mergeTimes` | `engines/slean-base/src/linarith.rs` `combine_multiples` | `bbf2b850` |
-| `combine_multiples_right` | `engines/slean-base/src/linear.rs` `Poly::combine_multiples` | `bedb7afd` |
-| `mergeTimes`, and the numbers | `engines/slean-base/src/linear.rs` `Poly::combine_times` | `e3e9bb14` |
-| `combine'_right`, with `mergeTimes 1 1` | `engines/slean-base/src/linear.rs` `Poly::combine_fuel` | `97ae4eec` |
+| `mergeTimes`, with 1 where there's no factor | `engines/slean-base/src/linarith.rs` `times` | `824d6e33` |
+| `mergeTimes` | `engines/slean-base/src/linarith.rs` `combine_multiples` | `89ea2a02` |
+| `combine_multiples_right` | `engines/slean-base/src/linear.rs` `Poly::combine_multiples` | `41129334` |
+| `mergeTimes`, and the numbers | `engines/slean-base/src/linear.rs` `Poly::combine_times` | `6fb9b4c9` |
+| `combine'_right`, with `mergeTimes 1 1` | `engines/slean-base/src/linear.rs` `Poly::combine_fuel` | `3a8b9e39` |
 | `combine_right` | `engines/slean-base/src/linear.rs` `Poly::combine` | `3d635f4b` |
-| `mul_right` | `engines/slean-base/src/linear.rs` `Poly::mul` | `6deb3404` |
+| `mul_right` | `engines/slean-base/src/linear.rs` `Poly::mul` | `c1479100` |
 | `mul_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::mul` | `22344fa6` |
-| `mul_right`: a row's, for a `k` that isn't 0 | `engines/slean-base/src/linarith.rs` `Poly::mul_each` | `782f6935` |
+| `mul_right`: a row's, for a `k` that isn't 0 | `engines/slean-base/src/linarith.rs` `Poly::mul_each` | `c0968af1` |
 | `div_right` | `engines/slean-base/src/linear.rs` `Poly::div` | `68c9ab7d` |
-| `div_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::div` | `f9be26c6` |
-| `cdiv` as it's written | `engines/slean-base/src/linear.rs` `cdiv` | `77d45a85` |
+| `div_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::div` | `f1e74331` |
+| `cdiv` as it's written | `engines/slean-base/src/linear.rs` `cdiv` | `e98c5283` |
+| `bmodCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::bmod_coeffs` | `2cf9ca7c` |
+| `bmod_text` | `engines/slean-base/src/linear.rs` `bmod` | `a2d512cb` |
+| `cmod_text` | `engines/slean-base/src/linear.rs` `cmod` | `f25712c3` |
 | `gcdCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_coeffs` | `98c5dc2a` |
-| `gcdCoeffs'_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_of_coeffs` | `916cfacf` |
-| `gcds` | `engines/slean-base/src/linarith.rs` `Poly::gcd_coeffs` | `d3dba2c8` |
-| `isUnsatDvd_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_dvd` | `b1c6e357` |
+| `gcdCoeffs'_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_of_coeffs` | `ad3388f7` |
+| `isUnsatDvd_right` | `engines/slean-base/src/linear.rs` `Poly::is_unsat_dvd` | `58e05551` |
 | `leadCoeff_right` | `engines/slean-base/src/linear.rs` `Poly::lead_coeff` | `72039017` |
 | `leadCoeff_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::lead_coeff` | `a2b1e74f` |
 | `coeff_right` | `engines/slean-base/src/linear.rs` `Poly::coeff` | `e6924f0e` |
@@ -65,12 +73,15 @@ A variable is any number (`Nat`), a coefficient any integer.
 | `falling` | `engines/slean-base/src/linarith.rs` `Poly::is_sorted` | `1a5af0c5` |
 | `checkCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::check_coeffs` | `594c9d2c` |
 | `checkCoeffs_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::check_coeffs` | `0c27e75c` |
-| `eqCoeffs`, `isNegEq_right` (Lean 4.37's `cutsat` has no function of its own for it any more) | `engines/slean-base/src/linear.rs` `Poly::eq_coeffs` | `5682d256` |
-| `isNegEq_right` | `engines/slean-base/src/linear.rs` `Poly::is_neg_eq` | `96cdd0ea` |
+| `isMinus`, `isNegEq_right` | `engines/slean-base/src/linear.rs` `Poly::is_neg_eq` | `74df9d8d` |
 | `pickVarToElim?_right` | `engines/slean-base/src/linear.rs` `Poly::pick_var_to_elim` | `55bc8d35` |
-| `pick` | `engines/slean-base/src/linarith.rs` `Poly::pick_var_to_elim` | `4f335e37` |
+| `pick` | `engines/slean-base/src/linarith.rs` `Poly::pick_var_to_elim` | `07850d29` |
 | `renameVars_right`, `reorder_right` | `engines/slean-base/src/linear.rs` `Poly::rename` | `1c5045f9` |
 | `renameVars_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::rename` | `89e90825` |
+| `eval?_right` | `engines/slean-base/src/linear.rs` `Poly::eval` | `21045599` |
+| `eval?_right`, of the terms but the first | `engines/slean-base/src/linear.rs` `Poly::eval_rest` | `903c3303` |
+| `value` | `engines/slean-base/src/linear.rs` `Poly::value` | `52ca8ae8` |
+| `divisions`, `back`, `gcdExt_right` | `engines/slean-base/src/linear.rs` `gcd_ext` | `33884d8f` |
 -/
 
 open Int.Internal.Linear
@@ -299,6 +310,24 @@ theorem div_right (p : Poly) (k : Int) :
     simp only [block, Prod.mk.injEq] at ih
     simp [Poly.div, block, terms, Poly.getConst, ih.1, ih.2]
 
+/-! ## Modulo a number -/
+
+theorem bmodCoeffs_right (m : Nat) (p : Poly) :
+    block (p.bmodCoeffs m) =
+      (((terms p).map fun (l, x) => (Int.bmod l m, x)).filter fun (l, _) => !(l == 0), Int.bmod p.getConst m) := by
+  induction p with
+  | num => rfl
+  | add l x p ih =>
+    simp only [block, Prod.mk.injEq] at ih
+    by_cases h : Int.bmod l m = 0 <;> simp [Poly.bmodCoeffs, block, terms, Poly.getConst, h, ih.1, ih.2]
+
+/-- `bmod` as it's written: `(m + 1) / 2` is taken of `m` as an `Int` there, as in Lean's. -/
+theorem bmod_text (x : Int) (m : Nat) :
+    Int.bmod x m = if x % (m : Int) < ((m : Int) + 1) / 2 then x % (m : Int) else x % (m : Int) - m := rfl
+
+/-- `cmod` as it's written. -/
+theorem cmod_text (a b : Int) : cmod a b = -(-a % b) := rfl
+
 /-! ## What's asked of one -/
 
 /-- The number of a polynomial without terms. -/
@@ -336,23 +365,25 @@ theorem gcdCoeffs_right (p : Poly) (k : Int) :
   | num => rfl
   | add l x p ih => rw [Poly.gcdCoeffs, ih]; rfl
 
-/-- `Poly::gcd_coeffs` of a row. -/
+/-- `Poly::gcd_of_coeffs`: until it's 1. -/
 def gcds : List (Int × Nat) → Nat
   | [] => 1
-  | (k, _) :: a => a.foldl (fun g (l, _) => g.gcd l.natAbs) k.natAbs
+  | (k, _) :: a => go k.natAbs a
+where
+  go (g : Nat) : List (Int × Nat) → Nat
+    | [] => g
+    | (l, _) :: a => if g = 1 then g else go (g.gcd l.natAbs) a
 
 theorem gcdCoeffs'_right (p : Poly) : p.gcdCoeffs' = gcds (terms p) := by
-  have one (a : List (Int × Nat)) : a.foldl (fun g (l, _) => g.gcd l.natAbs) 1 = 1 := by
-    induction a <;> simp_all
-  have go (k : Nat) (p : Poly) : Poly.gcdCoeffs'.go k p = (terms p).foldl (fun g (l, _) => g.gcd l.natAbs) k := by
+  have go (k : Nat) (p : Poly) : Poly.gcdCoeffs'.go k p = gcds.go k (terms p) := by
     induction p generalizing k with
-    | num => simp [Poly.gcdCoeffs'.go, terms]
+    | num => simp [Poly.gcdCoeffs'.go, terms, gcds.go]
     | add l x p ih =>
-      rw [Poly.gcdCoeffs'.go]
-      by_cases h : k = 1
-      · subst h; simp [one]
-      · simp [h, ih, terms]
-  cases p <;> simp [Poly.gcdCoeffs', gcds, terms, go]
+      rw [Poly.gcdCoeffs'.go, terms, gcds.go]
+      by_cases h : k = 1 <;> simp [h, ih]
+  cases p with
+  | num => rfl
+  | add k x p => simp only [Poly.gcdCoeffs', terms, gcds, go]
 
 theorem isUnsatDvd_right (p : Poly) (k : Int) : p.isUnsatDvd k = !((block p).2 % p.gcdCoeffs k == 0) := rfl
 
@@ -396,18 +427,18 @@ theorem checkCoeffs_right (p : Poly) : p.checkCoeffs = (terms p).all fun (k, _) 
 theorem beq_right (p q : Poly) : (p == q) = (block p == block q) := by
   rw [Bool.eq_iff_iff]; simp only [beq_iff_eq]; exact ⟨fun h => h ▸ rfl, block_inj⟩
 
-/-- `eq_coeffs`: the same row, or one that's as long, with each coefficient the other's negated. -/
-def eqCoeffs (a b : List (Int × Nat)) (neg : Bool) : Bool :=
-  if neg then a.length == b.length && (a.zip b).all fun ((k, x), (l, y)) => k == -l && x == y else a == b
+/-- `is_neg_eq`, of the terms: one that's as long, with each coefficient the other's negated. -/
+def isMinus (a b : List (Int × Nat)) : Bool :=
+  a.length == b.length && (a.zip b).all fun ((k, x), (l, y)) => k == -l && x == y
 
-theorem isNegEq_right (p q : Poly) : p.isNegEq q = (eqCoeffs (terms p) (terms q) true && p.getConst == -q.getConst) := by
+theorem isNegEq_right (p q : Poly) : p.isNegEq q = (isMinus (terms p) (terms q) && p.getConst == -q.getConst) := by
   induction p generalizing q with
-  | num => cases q <;> simp [Poly.isNegEq, eqCoeffs, terms, Poly.getConst]
+  | num => cases q <;> simp [Poly.isNegEq, isMinus, terms, Poly.getConst]
   | add k x p ih => cases q with
-    | num => simp [Poly.isNegEq, eqCoeffs, terms]
+    | num => simp [Poly.isNegEq, isMinus, terms]
     | add l y q =>
       rw [Poly.isNegEq, ih, Bool.eq_iff_iff]
-      simp [eqCoeffs, terms, Poly.getConst]; grind
+      simp [isMinus, terms, Poly.getConst]; grind
 
 /-! ## `pickVarToElim?` -/
 
@@ -451,8 +482,65 @@ theorem renameVars_right (p : Poly) (f : Lean.Meta.Grind.VarRename) :
     simp only [block, Prod.mk.injEq] at ih
     simp [Poly.renameVars, block, terms, Poly.getConst, ih.1, ih.2]
 
+/-! ## Its value -/
+
+/-- The sum of the terms' values and `v`, from left to right; `none` where a variable has none. -/
+def value (a : Lean.PArray Rat) : List (Int × Nat) → Rat → Option Rat
+  | [], v => some v
+  | (k, x) :: ts, v => if h : x < a.size then value a ts (v + k * a[x]) else none
+
+theorem eval?_right (a : Lean.PArray Rat) (p : Poly) (v : Rat) :
+    Poly.eval?.go a v p = (value a (terms p) v).map (· + (p.getConst : Rat)) := by
+  induction p generalizing v with
+  | num => rfl
+  | add k x p ih =>
+    simp only [Poly.eval?.go, terms, value, Poly.getConst]
+    split
+    · exact ih _
+    · rfl
+
+/-! ## The extended Euclidean algorithm -/
+
+/-- `gcd_ext`'s first loop: what's left, and the quotients, the last one first. -/
+def divisions (a b : Int) (qs : List Int) : Int × List Int :=
+  if b = 0 then (a, qs) else divisions b (a % b) (a / b :: qs)
+termination_by b.natAbs
+decreasing_by have := Int.emod_nonneg a ‹_›; have := Int.emod_lt a ‹_›; omega
+
+/-- Its second one. -/
+def back : List Int → Int × Int → Int × Int
+  | [], f => f
+  | q :: qs, (α, β) => back qs (β, α - q * β)
+
+def gcdLoops (a b : Int) : Int × Int × Int :=
+  let (a, qs) := divisions a b []
+  let g : Int := a.natAbs
+  (g, back qs (a / g, 0))
+
+/-- The text of Lean's `gcdExt`. (It's `partial`, so nothing can be proved of the function itself.) -/
+def IsGcdExt (f : Int → Int → Int × Int × Int) : Prop := ∀ a b, f a b =
+  if b = 0 then
+    ((a.natAbs : Int), if a = 0 then 0 else a / a.natAbs, 0)
+  else
+    let (g, α, β) := f b (a % b)
+    (g, β, α - (a / b) * β)
+
+theorem gcdExt_right {f : Int → Int → Int × Int × Int} (text : IsGcdExt f) (a b : Int) : gcdLoops a b = f a b := by
+  have both qs : ((divisions a b qs).1.natAbs : Int) = (f a b).1 ∧
+      back (divisions a b qs).2 ((divisions a b qs).1 / ((divisions a b qs).1.natAbs : Int), 0) = back qs (f a b).2 := by
+    induction a, b, qs using divisions.induct with
+    | case1 a qs =>
+      rw [divisions, text]
+      by_cases h : a = 0 <;> simp [h]
+    | case2 a b qs h ih =>
+      rw [divisions, ite_eq_right h, text a b, ite_eq_right h]
+      exact ih
+  exact Prod.ext (both []).1 (both []).2
+
 end LinearPolynomials
 
+#print axioms LinearPolynomials.eval?_right
+#print axioms LinearPolynomials.gcdExt_right
 #print axioms LinearPolynomials.block_inj
 #print axioms LinearPolynomials.add_right
 #print axioms LinearPolynomials.addConst_right
@@ -465,6 +553,9 @@ end LinearPolynomials
 #print axioms LinearPolynomials.combine_multiples_right
 #print axioms LinearPolynomials.mul_right
 #print axioms LinearPolynomials.div_right
+#print axioms LinearPolynomials.bmodCoeffs_right
+#print axioms LinearPolynomials.bmod_text
+#print axioms LinearPolynomials.cmod_text
 #print axioms LinearPolynomials.isUnsatEq_right
 #print axioms LinearPolynomials.isValidEq_right
 #print axioms LinearPolynomials.isUnsatDiseq_right

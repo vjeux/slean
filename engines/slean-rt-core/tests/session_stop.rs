@@ -272,6 +272,134 @@ fn what_ends_a_process_ends_only_its_session() {
     end();
 }
 
+/// spec 010 FR116: a helper that overflows its stack in the middle of a piece ends the session whose piece it is, with stock Lean's words, and that one alone:
+/// whoever waits for the piece in that session doesn't wait for ever, a session that waits for what the ended one had begun is told and makes it itself, and
+/// one beside them loses nothing. The next sessions find as many helpers as before.
+#[test]
+fn a_helper_that_is_lost_ends_its_session_alone() {
+    use slean_base::desks::{Kind, both, each, later};
+    let test = "a_helper_that_is_lost_ends_its_session_alone";
+    let Some(how) = case() else {
+        for how in ["inside", "both", "for another"] {
+            let start = Instant::now();
+            let out = child(test, how);
+            assert!(
+                out.contains("all well") && out.ends_with("exit status: 0"),
+                "{how}: {out}"
+            );
+            assert!(start.elapsed() < Duration::from_secs(60), "{how}");
+        }
+        return;
+    };
+    start();
+    slean_base::concurrency::set_budget(5);
+    let ends = Arc::new(AtomicBool::new(false));
+    let beside = {
+        let ends = ends.clone();
+        std::thread::spawn(move || {
+            run_apart(&Session::new(), move || {
+                let mut all = 0;
+                while !ends.load(Ordering::Relaxed) {
+                    let got = each(500, |i| i * 2);
+                    assert!(got.iter().enumerate().all(|(i, x)| *x == i * 2));
+                    all += 1;
+                }
+                all
+            })
+            .unwrap()
+        })
+    };
+    for round in 0..12 {
+        let mut c = captured();
+        // whether the session's own thread came to the end of it
+        static WENT_ON: AtomicBool = AtomicBool::new(false);
+        static IS_THERE: AtomicBool = AtomicBool::new(false);
+        IS_THERE.store(false, Ordering::Relaxed);
+        let r = match how.as_str() {
+            "inside" => run_apart(&c.session, || {
+                let (me, from) = (std::thread::current().id(), Instant::now());
+                each(64, |_| {
+                    // (its own thread goes on once a helper is there: one comes, as nobody else has the places. Without one this ends well, which is wrong)
+                    match std::thread::current().id() == me {
+                        true => {
+                            while !IS_THERE.load(Ordering::Acquire)
+                                && from.elapsed() < Duration::from_secs(20)
+                            {
+                                std::thread::yield_now();
+                            }
+                        }
+                        false => {
+                            IS_THERE.store(true, Ordering::Release);
+                            fail("overflow")
+                        }
+                    }
+                });
+                WENT_ON.store(true, Ordering::Relaxed);
+            }),
+            "both" => run_apart(&c.session, || {
+                let begun = AtomicBool::new(false);
+                let a = || {
+                    while !begun.load(Ordering::Acquire) {
+                        std::thread::yield_now();
+                    }
+                };
+                both(a, || {
+                    begun.store(true, Ordering::Release);
+                    fail("overflow");
+                });
+                WENT_ON.store(true, Ordering::Relaxed);
+            }),
+            _ => {
+                let (hands, over) = std::sync::mpsc::channel();
+                let begun = Arc::new(AtomicBool::new(false));
+                let is_begun = begun.clone();
+                let one = std::thread::spawn(move || {
+                    let s = c.session.clone();
+                    let r = run_apart(&s, move || {
+                        let what = later(Kind::default(), move || {
+                            begun.store(true, Ordering::Release);
+                            // (until the other one waits for it)
+                            std::thread::sleep(Duration::from_millis(30));
+                            fail("overflow");
+                            5
+                        });
+                        hands.send(what).unwrap();
+                        std::thread::sleep(Duration::from_secs(1000));
+                    });
+                    (r, c)
+                });
+                let other = run_apart(&Session::new(), move || {
+                    let what = over.recv().unwrap();
+                    while !is_begun.load(Ordering::Acquire) {
+                        std::thread::yield_now();
+                    }
+                    what.try_get().unwrap_or(6)
+                });
+                assert_eq!(other.unwrap(), Ok(6), "{round}");
+                let (r, back) = one.join().unwrap();
+                c = back;
+                r
+            }
+        };
+        assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)), "{how} {round}");
+        let message = "\nStack overflow detected. Aborting.\n";
+        assert_eq!(text(&mut c.err), message, "{how} {round}");
+        assert!(!WENT_ON.load(Ordering::Relaxed), "{how} {round}");
+    }
+    // as many as ever: five that wait for each other
+    let (begun, from) = (AtomicU64::new(0), Instant::now());
+    each(5, |_| {
+        begun.fetch_add(1, Ordering::SeqCst);
+        while begun.load(Ordering::SeqCst) < 5 {
+            assert!(from.elapsed() < Duration::from_secs(40), "{begun:?} of 5");
+            std::thread::yield_now();
+        }
+    });
+    ends.store(true, Ordering::Relaxed);
+    assert!(beside.join().unwrap().unwrap() > 0);
+    end();
+}
+
 /// spec 044 FR10: what says that memory may be wrong, or that a lock of the C library's may stay
 /// taken, still ends the process: a fatal signal, an abort nobody in slean asked for (the C
 /// library's, on a heap it finds corrupted), a stack that ends in that library's code, and a machine
@@ -1019,7 +1147,7 @@ fn far_down(left: u64, f: &mut dyn FnMut()) {
 
 /// spec 044 FR10: 12 sessions that overflow their stacks of 1 GiB leave less than 1 GiB behind. A
 /// scope's helper goes on reading what the thread that overflowed lent it from the middle of its
-/// stack.
+/// stack, and so does a thread that was lent a function.
 #[test]
 fn a_stopped_thread_s_stack_gives_its_memory_back() {
     let test = "a_stopped_thread_s_stack_gives_its_memory_back";
@@ -1068,6 +1196,48 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
     STOPPED.store(true, Ordering::Relaxed);
     while READS.load(Ordering::Relaxed) < 1000 {
         assert!(Instant::now() < until, "the helper stopped");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    // the same of a function that it lent to a thread that was there before (spec 010 FR116)
+    static LOAN: std::sync::Mutex<Option<Arc<slean_os::lend::Loan<bool>>>> =
+        std::sync::Mutex::new(None);
+    static CALLS: AtomicU64 = AtomicU64::new(0);
+    // (those that began once the owner was stopped and had given its stack back)
+    static AFTER: AtomicU64 = AtomicU64::new(0);
+    static GAVE_BACK: AtomicBool = AtomicBool::new(false);
+    std::thread::spawn(|| {
+        while AFTER.load(Ordering::Relaxed) < 1000 {
+            let after = GAVE_BACK.load(Ordering::Acquire);
+            let loan = LOAN.lock().unwrap().clone();
+            if let Some(inside) = loan.as_ref().and_then(|l| l.enter()) {
+                inside.call(&true);
+                CALLS.fetch_add(1, Ordering::Relaxed);
+                AFTER.fetch_add(u64::from(after), Ordering::Relaxed);
+            }
+        }
+    });
+    let r = run_apart(&Session::new(), || {
+        // (64 MiB down: what's above stays)
+        far_down(1024, &mut || {
+            let lent = [7u64; 4096];
+            let f = |_: &bool| assert!(lent.iter().all(|x| *x == 7), "what was lent is gone");
+            slean_os::lend::lend(&f, |loan| {
+                *LOAN.lock().unwrap() = Some(loan.clone());
+                while CALLS.load(Ordering::Relaxed) == 0 {
+                    std::thread::yield_now();
+                }
+                fail("overflow")
+            })
+        })
+    });
+    assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+    while held_mib() > 1024 {
+        assert!(Instant::now() < until, "{} MiB held", held_mib());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    GAVE_BACK.store(true, Ordering::Release);
+    while AFTER.load(Ordering::Relaxed) < 1000 {
+        assert!(Instant::now() < until, "nobody calls it any more");
         std::thread::sleep(Duration::from_millis(10));
     }
     end();
@@ -1155,25 +1325,27 @@ fn a_helper_that_overflows_leaves_others_memory_alone() {
     end();
 }
 
-/// The low end of the calling thread's stack, as the system says now.
-fn system_stack_low() -> usize {
-    slean_os::stack().expect("the system says").0
+/// The low end of the calling thread's stack, as the system says now, and where the thread is on it.
+fn system_stack_low() -> (usize, usize) {
+    let here = 0_u8;
+    let low = slean_os::stack().expect("the system says").0;
+    (low, std::hint::black_box(&raw const here).addr())
 }
 
 /// spec 044 FR10: no thread is ever on the stack of one that was stopped: while and after 12 sessions
 /// overflow theirs, `slean_base::stack::low`, by which the kernel's checker and the Meta engine
-/// stop a recursion, is the system's answer for the stack the calling thread is on. On the thread
-/// that overflows, on those that ran before and ask again, on new ones, and on the task threads.
+/// stop a recursion, is the system's answer for the stack the calling thread is on, or above that where a thread of slean's own ends its
+/// stack earlier (spec 010 FR116). On the thread that overflows, on those that ran before and ask again, on new ones, and on the task threads.
 #[test]
 fn each_thread_has_its_own_stack_s_bound_whatever_threads_stopped() {
     use std::collections::BTreeSet;
     use std::sync::Mutex;
     use std::sync::mpsc::channel;
     fn right() -> usize {
-        let low = system_stack_low();
-        for _ in 0..2 {
-            assert_eq!(slean_base::stack::low(), low);
-        }
+        let (low, here) = system_stack_low();
+        let first = slean_base::stack::low();
+        assert!((low..here).contains(&first), "{low} {first} {here}");
+        assert_eq!(slean_base::stack::low(), first);
         low
     }
     let test = "each_thread_has_its_own_stack_s_bound_whatever_threads_stopped";
@@ -1417,5 +1589,75 @@ fn a_thread_that_stops_with_a_lock_nobody_sees_ends_the_process() {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert_eq!(next.join().unwrap(), Err(Ended::Stopped(ABORTED)));
+    end();
+}
+
+/// spec 010 FR116, spec 044 FR10: once a run was stopped nobody waits for the rest of it, so what its other helpers are still at takes no place: the next run has
+/// as much help as if they weren't there.
+#[test]
+fn what_a_stopped_run_is_still_at_takes_no_place() {
+    use slean_base::desks::each;
+    let test = "what_a_stopped_run_is_still_at_takes_no_place";
+    if case().is_none() {
+        let out = child(test, "all");
+        assert!(out.contains("all well"), "{out}");
+        return;
+    }
+    start();
+    slean_base::concurrency::set_budget(5);
+    let r = run_apart(&Session::new(), || {
+        let (me, begun) = (std::thread::current().id(), AtomicU64::new(0));
+        each(8, |_| {
+            if std::thread::current().id() == me {
+                while begun.load(Ordering::SeqCst) < 4 {
+                    std::thread::yield_now();
+                }
+            } else if begun.fetch_add(1, Ordering::SeqCst) == 3 {
+                fail("overflow");
+            } else {
+                std::thread::sleep(Duration::from_secs(1000));
+            }
+        });
+    });
+    assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)));
+    // five that wait for each other, as many as the process has
+    let (begun, from) = (AtomicU64::new(0), Instant::now());
+    let on = each(5, |_| {
+        begun.fetch_add(1, Ordering::SeqCst);
+        while begun.load(Ordering::SeqCst) < 5 && from.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        std::thread::current().id()
+    });
+    let threads: std::collections::HashSet<_> = on.iter().collect();
+    println!("{} threads came to the next run", threads.len());
+    assert_eq!(threads.len(), 5);
+    // and no more than that: whoever waited in a run that was stopped had lent its place to another thread, and that's over as well
+    for _ in 0..20 {
+        let r = run_apart(&Session::new(), || {
+            let (me, is_there) = (std::thread::current().id(), AtomicBool::new(false));
+            each(2, |_| {
+                if std::thread::current().id() == me {
+                    while !is_there.load(Ordering::Acquire) {
+                        std::thread::yield_now();
+                    }
+                } else {
+                    is_there.store(true, Ordering::Release);
+                    // (until the run's own thread waits for this)
+                    std::thread::sleep(Duration::from_millis(20));
+                    fail("internal");
+                }
+            });
+        });
+        assert!(matches!(r.unwrap(), Err(Ended::Stopped(_))));
+    }
+    let (now, most) = (AtomicU64::new(0), AtomicU64::new(0));
+    each(400, |_| {
+        most.fetch_max(now.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(1));
+        now.fetch_sub(1, Ordering::SeqCst);
+    });
+    println!("{most:?} threads at once after 20 more that were stopped");
+    assert_eq!(most.into_inner(), 5);
     end();
 }

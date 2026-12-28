@@ -1,4 +1,4 @@
-//! What the solver's steps count as heartbeats (spec 001 FR5): what Lean v4.36.0's compiled functions allocate for each, measured on
+//! What the solver's steps count as heartbeats (spec 001 FR5): what Lean v4.37.0's compiled functions allocate for each, measured on
 //! states made for them; where a step's count goes by what it finds, the least. ([`crate::beats::charged`] takes a quarter off.)
 
 /// `norm`: of a sequence of `n`, sorted or not.

@@ -2,20 +2,17 @@
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the ring solver's step and degree
 //! limits, `RingM`'s ring records and solver states, the ring of each term, and the monad-generic
 //! `nonzeroChar?` (through its instances' `bind`/`pure` and `getRing`). The other generic helpers
-//! (`mkVarCore`, …), `getNext?` (the queue's order is a Lean instance) and `getOne` (its update
-//! goes through `MonadRing`) stay Lean's.
+//! (`mkVarCore`, …) and `getOne` (its update goes through `MonadRing`) stay Lean's; `isQueueEmpty` and `getNext?` are
+//! [`super::store`]'s.
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
 
-use super::types::{
-    CompatCommRingState as CommRingState, CompatCommRingStateApi as CommRingStateApi,
-};
+use super::types::CompatCommRingState as CommRingState;
 use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{Res, config, report_issue, sym, throw_error};
 use crate::m;
 use lean_obj::{LArray, Nat, Value};
-use lean_types::init::grind::ring::comm_solver::Poly;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
@@ -25,25 +22,25 @@ use lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State;
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
-use slean_rt::containers::{PersistentHashMapExt, TreeSetExt};
+use slean_base::number::Cut;
+use slean_base::ring::Poly;
+use slean_rt::containers::PersistentHashMapExt;
 
 names! {
     SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat";
     OF_NAT_OF_NAT = "OfNat.ofNat";
 }
 
-fn ext_id() -> usize {
-    crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
-        .get()
-        .id()
-        .to_small()
-        .unwrap_or(usize::MAX)
+/// `ringExt.id`: where its state is among `sstates`.
+pub(crate) fn ext_id() -> Cut {
+    let ext = &crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT;
+    ext.get().id().cut()
 }
 
 /// `get'`: the ring solver's state in the goal.
 pub fn get_prime(g: &mut GoalM<'_>) -> Res<State> {
     let id = ext_id();
-    let s = g.with_state(|goal| goal.to_goal_state().sstates().get(id).cloned());
+    let s = g.with_state(|goal| id.of(goal.to_goal_state().sstates().as_slice()).cloned());
     match s {
         Some(s) => Ok(State::from_obj(s)),
         None => crate::grind::handles::no_solver_state(),
@@ -64,7 +61,7 @@ pub fn check_max_steps(g: &mut GoalM<'_>) -> Res<bool> {
 
 /// `checkMaxDegree p`: `p` reached `ringMaxDegree`, reported once per goal.
 pub fn check_max_degree(g: &mut GoalM<'_>, p: &Poly) -> Res<bool> {
-    let d = crate::sym::arith::poly::poly_degree(p);
+    let d = Nat::from(&p.degree());
     if d < *config(g).ring_max_degree() {
         return Ok(false);
     }
@@ -114,11 +111,14 @@ pub fn get_comm_ring(m: &mut RingM<'_>) -> Res<CommRing> {
 /// `RingM.getCommRingState`: the ring's solver state (empty before first use).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.RingM.getCommRingState", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_comm_ring_state(m: &mut RingM<'_>) -> Res<CommRingState> {
-    let s = get_prime(m.inner_mut())?;
-    Ok(crate::grind::arith::comm_ring::types::state_get_ring(
-        &s,
-        m.ctx().ring_id(),
-    ))
+    let i = m.ctx().ring_id().clone();
+    ring_state_at(m.inner_mut(), &i)
+}
+
+/// The state of the ring numbered `i`, empty before its first use.
+pub(super) fn ring_state_at(g: &mut GoalM<'_>, i: &Nat) -> Res<CommRingState> {
+    let s = get_prime(g)?;
+    Ok(super::types::state_get_ring(&s, i))
 }
 
 /// `checkCoeffDvd`.
@@ -179,11 +179,6 @@ pub fn is_field(m: &mut RingM<'_>) -> Res<bool> {
     Ok(get_comm_ring(m)?.field_inst_q().get().is_some())
 }
 
-/// `isQueueEmpty`.
-pub fn is_queue_empty(m: &mut RingM<'_>) -> Res<bool> {
-    Ok(TreeSetExt::is_empty(get_comm_ring_state(m)?.queue()))
-}
-
 /// `setTermRingId e`.
 pub fn set_term_ring_id(m: &mut RingM<'_>, e: Expr) -> Res<()> {
     let id = get_ring_id(m)?;
@@ -218,34 +213,6 @@ pub fn mk_one(m: &mut RingM<'_>, u: Level, ty: Expr, semiring_inst: Expr) -> Res
         .fold(Expr::r#const(OF_NAT_OF_NAT.get().clone(), us()), Expr::app);
     let e = crate::sym::canon::sym_canon(sym(m.inner_mut()), e)?;
     crate::sym::sym_m::share_common(sym(m.inner_mut()), e)
-}
-
-/// `getNext?`: the queue's least constraint, removed, one step counted.
-pub fn get_next_q(
-    m: &mut RingM<'_>,
-) -> Res<Option<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr>> {
-    use slean_rt::containers::tree_set::TreeSetExt;
-    let s = get_comm_ring_state(m)?;
-    let Some(c) = s.queue().min().cloned() else {
-        return Ok(None);
-    };
-    let c2 = c.clone();
-    crate::grind::arith::comm_ring::types::modify_comm_ring_state(m, move |s| {
-        let q = s
-            .queue()
-            .clone()
-            .erase(crate::grind::arith::comm_ring::types::eq_cnstr_compare, &c2);
-        s.with_queue(q)
-    });
-    inc_steps(m.inner_mut(), Nat::small(1))?;
-    Ok(Some(c))
-}
-
-/// `getNext?`'s C entry signature.
-pub fn entry_get_next_q(
-    m: &mut RingM<'_>,
-) -> Res<LOption<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr>> {
-    Ok(LOption::from_option(get_next_q(m)?))
 }
 
 /// `RingM.modifyCommRing f`: the ring's record in the arithmetic state updated (`Array.modify`:

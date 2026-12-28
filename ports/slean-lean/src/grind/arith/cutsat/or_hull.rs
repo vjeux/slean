@@ -7,25 +7,26 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
+use super::known::{Given, le};
 use super::le_cnstr;
 use super::nat::nat_to_int;
 use super::norm::to_linear_expr;
-use super::types::le_cnstr as mk_le_cnstr;
 use super::util::inconsistent;
 use crate::grind::handles::{Res, config, meta};
 use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, LArray, Nat};
-use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::OrHullAltApi;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    LeCnstrProof, OrHullAlt, OrHullKind,
+    OrHullAlt, OrHullAltApi, OrHullKind,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
-use slean_init::arith::init::data::int::linear as poly_ops;
+use slean_base::linear::Poly;
+use slean_base::number::Integer;
+use slean_init::arith::init::data::int::linear::difference;
+use slean_meta_arena::grind::cutsat::cnstr::{LeWhy, Why};
 
 names! {
     OR = "Or";
@@ -43,7 +44,7 @@ names! {
 #[derive(Clone)]
 struct HullEntry {
     lin: Poly,
-    k: Int,
+    k: Integer,
     alt: OrHullAlt,
 }
 
@@ -103,12 +104,11 @@ fn get_arith_conjuncts(d: &Expr, rev_path: &mut Vec<bool>, acc: &mut Vec<(Vec<bo
 
 /// `mkEntry p alt entries` (private): `p` as `lin + k`, an entry unless `lin` is a constant.
 fn mk_entry(p: Poly, alt: OrHullAlt, entries: &mut Vec<HullEntry>) {
-    let k = poly_ops::get_const(&p);
-    let lin = poly_ops::add_const(p, &k.neg());
-    if matches!(lin.view(), PolyView::Num { .. }) {
-        return;
+    if p.as_num().is_none() {
+        let k = p.constant().clone();
+        let lin = p.add_const(&-&k);
+        entries.push(HullEntry { lin, k, alt });
     }
-    entries.push(HullEntry { lin, k, alt });
 }
 
 /// `pushEntries gen path c entries` (private): the hull entries of the conjunct `c` at `path`.
@@ -153,7 +153,7 @@ fn push_entries(
     };
     let lhs = to_linear_expr(g, a2, generation.clone())?;
     let rhs = to_linear_expr(g, b2, generation.clone())?;
-    let p = poly_ops::expr_norm(&LinExpr::sub(lhs.clone(), rhs.clone()));
+    let p = difference(&lhs, &rhs);
     let path = List::from_vec(path.iter().map(|&r| Boxed::new(r)).collect());
     let mk_alt = |kind: OrHullKind| {
         OrHullAlt::mk(
@@ -166,12 +166,9 @@ fn push_entries(
         )
     };
     if is_eq {
-        mk_entry(p.clone(), mk_alt(OrHullKind::Eq), entries);
-        mk_entry(
-            poly_ops::mul(p, &Int::from_i64(-1)),
-            mk_alt(OrHullKind::EqNeg),
-            entries,
-        );
+        let minus = p.mul(&-Integer::ONE);
+        mk_entry(p, mk_alt(OrHullKind::Eq), entries);
+        mk_entry(minus, mk_alt(OrHullKind::EqNeg), entries);
     } else {
         mk_entry(p, mk_alt(OrHullKind::Le), entries);
     }
@@ -182,7 +179,7 @@ fn push_entries(
 /// strongest one (the first of them).
 fn find_strongest(entries: &[HullEntry], lin: &Poly) -> Option<HullEntry> {
     entries.iter().fold(None, |r: Option<HullEntry>, entry| {
-        if !lean_types::derive::beq(&entry.lin, lin) {
+        if entry.lin != *lin {
             return r;
         }
         match r {
@@ -236,7 +233,7 @@ pub fn assert_or_hull(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     };
     let mut done: Vec<Poly> = Vec::new();
     for entry in &entries0 {
-        if done.iter().any(|p| lean_types::derive::beq(p, &entry.lin)) {
+        if done.contains(&entry.lin) {
             continue;
         }
         done.push(entry.lin.clone());
@@ -256,13 +253,11 @@ pub fn assert_or_hull(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             .fold(init, |k, best| if best.k < k { best.k.clone() } else { k });
         let alts: LArray<OrHullAlt> = bests
             .iter()
-            .map(|best| best.alt.clone().with_k(best.k.sub(&k)))
+            .map(|best| best.alt.clone().with_k(Int::from(&(&best.k - &k))))
             .collect();
-        let c = mk_le_cnstr(
-            poly_ops::add_const(entry.lin.clone(), &k),
-            LeCnstrProof::or_hull(e.clone(), alts),
-        );
-        le_cnstr::assert(g, c)?;
+        let given = Given::OrHull { e: e.clone(), alts };
+        let why = LeWhy::Common(Why::Given(given));
+        le_cnstr::assert(g, le(entry.lin.add_const(&k), why))?;
         if inconsistent(g)? {
             return Ok(());
         }

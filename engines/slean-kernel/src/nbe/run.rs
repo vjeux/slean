@@ -179,7 +179,7 @@ impl Named {
             named
         };
         let all = run.decls.len();
-        let named = slean_base::concurrency::par_map(all, of);
+        let named = slean_base::desks::each(all, of);
         let mut by = vec![Vec::new(); all];
         for (k, named) in (0..).zip(named) {
             for at in named {
@@ -274,6 +274,11 @@ impl<'a> Run<'a> {
         }
     }
 
+    /// Whether the check of `k` may take a text apart.
+    fn may_look_into_texts(&self, k: usize) -> bool {
+        self.opts.no_texts.binary_search(&k).is_err()
+    }
+
     /// The first declaration being checked, or [`NONE`].
     fn first_checked(&self) -> usize {
         let at = self.checking.iter().map(|(k, _)| k.load(SeqCst));
@@ -350,6 +355,7 @@ impl<'a> Run<'a> {
                 began.store(self.start.elapsed().as_millis() as u64, Relaxed);
                 at.store(k, SeqCst);
                 let checking = Checking(self, i, k);
+                w.set_texts(self.may_look_into_texts(k));
                 let r = w.check_in_run(self.decls, k, reserved);
                 let mut is_said = true;
                 if let Err(e) = r {
@@ -575,6 +581,7 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
                 Worker::<OVERLAY, FLAT, L>::with_loader(run.store, run.env, buffers, &loading);
             w.set_theorem_values(run.opts.theorem_values.clone());
             w.set_stack_room(crate::limits::STACK_SIZE);
+            w.set_texts(run.may_look_into_texts(k));
             let (r, steps, knows) = (w.check(run.decls, k), w.steps_taken(), w.knows());
             w.keep_all();
             let (as_lean, both, lean_knows) = (w.check(run.decls, k), w.steps_taken(), w.knows());

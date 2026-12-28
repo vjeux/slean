@@ -9,12 +9,13 @@
 use crate::grind::util::apps;
 use lean_obj::{Int, Nat};
 use lean_types::List;
-use lean_types::init::grind::ring::comm_solver::{
-    Expr as RExpr, ExprView, Mon, MonView, Poly, PolyView, Power,
-};
+use lean_types::init::grind::ring::comm_solver::{Expr as RExpr, ExprView, Mon, Poly, Power};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
+use slean_base::number::Natural;
+use slean_base::ring::{Mon as Monomial, Poly as Polynomial, Term};
+use slean_init::tactics::init::grind::ring::comm_solver::{number, powers_of, terms_of};
 
 names! {
     POWER_MK = "Lean.Grind.CommRing.Power.mk";
@@ -121,25 +122,36 @@ pub fn of_power(p: Power) -> Expr {
     )
 }
 
+/// `toExpr m`
+pub fn mon_expr(m: &Monomial) -> Expr {
+    let power = |(x, k): &(Natural, Natural)| {
+        let args = [x, k].map(|n| nat_arg_expr(&number(n)));
+        apps(konst(POWER_MK.get()), args)
+    };
+    let mult = |m, p| apps(konst(MON_MULT.get()), [power(p), m]);
+    m.powers().iter().rev().fold(konst(MON_UNIT.get()), mult)
+}
+
 /// `ofMon m`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofMon", lends = [0])]
-pub fn mon_expr(m: &Mon) -> Expr {
-    match m.view() {
-        MonView::Unit => konst(MON_UNIT.get()),
-        MonView::Mult { p, m } => apps(konst(MON_MULT.get()), [of_power(p.clone()), mon_expr(m)]),
-    }
+pub fn of_mon(m: &Mon) -> Expr {
+    mon_expr(&powers_of(m))
+}
+
+/// `toExpr p`
+pub fn poly_expr(p: &Polynomial) -> Expr {
+    let last = apps(konst(POLY_NUM.get()), [coeff_expr(&number(p.constant()))]);
+    let add = |p, (k, m): &Term| {
+        let k = coeff_expr(&number(k));
+        apps(konst(POLY_ADD.get()), [k, mon_expr(m), p])
+    };
+    p.terms().iter().rev().fold(last, add)
 }
 
 /// `ofPoly p`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.ofPoly", lends = [0])]
-pub fn poly_expr(p: &Poly) -> Expr {
-    match p.view() {
-        PolyView::Num { k } => apps(konst(POLY_NUM.get()), [coeff_expr(k)]),
-        PolyView::Add { k, v, p } => apps(
-            konst(POLY_ADD.get()),
-            [coeff_expr(k), mon_expr(v), poly_expr(p)],
-        ),
-    }
+pub fn of_poly(p: &Poly) -> Expr {
+    poly_expr(&terms_of(p))
 }
 
 /// `ofRingExpr e`.
