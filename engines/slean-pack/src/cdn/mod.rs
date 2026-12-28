@@ -21,11 +21,7 @@ use std::time::{Duration, Instant};
 /// The index schema this fetcher reads and the publisher writes (FR2).
 pub const SCHEMA: u32 = 1;
 
-/// slean's GitHub repository (`owner/name`): its releases (spec 035), and the elan toolchains they
-/// install as (`<repo>:<tag>`). With [`CDN_REPO`], the one place a repository is named.
-pub const SLEAN_REPO: &str = "vjeux/slean";
-
-/// The CDN's GitHub repository (`owner/name`), whose releases are the channels (DEC-6).
+/// The CDN's GitHub repository (`owner/name`), whose releases are the channels (DEC-6). (slean's own is [`slean_base::releases::REPO`].)
 pub const CDN_REPO: &str = "vjeux/slean-cdn";
 
 /// The CDN's revision of the channels this build reads and publishes: the second number of a

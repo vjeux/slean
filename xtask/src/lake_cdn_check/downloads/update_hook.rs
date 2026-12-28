@@ -11,20 +11,20 @@ use std::time::Duration;
 const VARIABLE: &str = "MATHLIB_NO_CACHE_ON_UPDATE";
 
 /// Where the pack is in the directory of the package `name` of a workspace that has it from the channel.
-fn pack(ws: &Path, name: &str) -> PathBuf {
+pub(super) fn pack(ws: &Path, name: &str) -> PathBuf {
     let lib = ws.join(format!(".lake/packages/{name}/.lake/build/lib/lean"));
     lib.join("cdn.package.slean")
 }
 
 /// A dependency: its repository and its commit.
-struct Package {
-    at: PathBuf,
-    rev: String,
+pub(super) struct Package {
+    pub(super) at: PathBuf,
+    pub(super) rev: String,
 }
 
 impl Package {
     /// One that has a module and a hook, and requires `below`.
-    fn new(
+    pub(super) fn new(
         dir: &Path,
         name: &str,
         module: &str,
@@ -57,8 +57,25 @@ impl Package {
         Ok(Package { at, rev })
     }
 
+    /// It, with a further commit in which each of `files` has the text that `change` makes of the one it had, if any.
+    pub(super) fn changed(
+        self,
+        files: &[&str],
+        change: impl Fn(&str, String) -> String,
+    ) -> Result<Package, String> {
+        for file in files {
+            let at = self.at.join(file);
+            let before = std::fs::read_to_string(&at).unwrap_or_default();
+            write(&at, &change(file, before))?;
+        }
+        git(&self.at, &["add", "-A"])?;
+        git(&self.at, &["commit", "-q", "-m", "changed"])?;
+        let rev = git(&self.at, &["rev-parse", "HEAD"])?;
+        Ok(Package { rev, ..self })
+    }
+
     /// Puts the object of its repository into the mirror; the channel's directory there.
-    fn publish(
+    pub(super) fn publish(
         &self,
         project: &str,
         toolchain: &Path,
@@ -77,15 +94,15 @@ impl Package {
 }
 
 /// The dependencies, and where the workspaces are made.
-struct Repositories {
-    dir: PathBuf,
-    mathlib: Package,
-    other: Package,
+pub(super) struct Repositories {
+    pub(super) dir: PathBuf,
+    pub(super) mathlib: Package,
+    pub(super) other: Package,
 }
 
 impl Repositories {
     /// Has the workspace `ws` require `mathlib` at the revision `rev`.
-    fn require(&self, ws: &Path, rev: &str) -> Result<(), String> {
+    pub(super) fn require(&self, ws: &Path, rev: &str) -> Result<(), String> {
         let mut text =
             "name = \"user\"\ndefaultTargets = [\"User\"]\n\n[[lean_lib]]\nname = \"User\"\n"
                 .to_string();
@@ -101,7 +118,7 @@ impl Repositories {
     }
 
     /// A workspace that requires both, without a manifest.
-    fn workspace(&self, name: &str) -> Result<PathBuf, String> {
+    pub(super) fn workspace(&self, name: &str) -> Result<PathBuf, String> {
         let ws = self.dir.join(name);
         write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         write(
@@ -114,9 +131,9 @@ impl Repositories {
 }
 
 /// What a `lake` runs with: slean's, a channel, a cache.
-struct Lake<'a> {
-    program: &'a Path,
-    env: Vec<(&'static str, String)>,
+pub(super) struct Lake<'a> {
+    pub(super) program: &'a Path,
+    pub(super) env: Vec<(&'static str, String)>,
 }
 
 impl Lake<'_> {
@@ -130,7 +147,7 @@ impl Lake<'_> {
         kept.cloned().chain(more).collect()
     }
 
-    fn run_as(
+    pub(super) fn run_as(
         &self,
         ws: &Path,
         args: &[&str],
@@ -141,7 +158,7 @@ impl Lake<'_> {
         run_in(ws, self.program, args, &env)
     }
 
-    fn run(&self, ws: &Path, args: &[&str]) -> Result<Outcome, String> {
+    pub(super) fn run(&self, ws: &Path, args: &[&str]) -> Result<Outcome, String> {
         self.run_as(ws, args, &[])
     }
 }
@@ -159,15 +176,15 @@ fn says(o: &Outcome, told: &str, rest: &str) -> bool {
 /// What the hooks say where they run as in stock Lake.
 const NOTHING: &str = "nothing";
 
-/// What went wrong, each with what the program said.
-#[derive(Default)]
-struct Wrong(Vec<String>);
+/// What went wrong with the command that it names, each with what the program said.
+pub(super) struct Wrong(pub(super) &'static str, pub(super) Vec<String>);
 
 impl Wrong {
-    fn unless(&mut self, right: bool, what: &str, o: &Outcome) {
+    pub(super) fn unless(&mut self, right: bool, what: &str, o: &Outcome) {
         if !right {
-            self.0.push(format!(
-                "`lake update`, {what}: exit {}\n{}{}",
+            let command = self.0;
+            self.1.push(format!(
+                "`{command}`, {what}: exit {}\n{}{}",
                 o.code, o.out, o.err
             ));
         }
@@ -199,7 +216,7 @@ pub(in crate::lake_cdn_check) fn wrong(s: &Setting<'_>) -> Result<Vec<String>, S
     git(&its.mathlib.at, &["commit", "-q", "-a", "-m", "later"])?;
     let later = git(&its.mathlib.at, &["rev-parse", "HEAD"])?;
 
-    let mut wrong = Wrong::default();
+    let mut wrong = Wrong("lake update", vec![]);
     let lake = |url: &str, cache: &str| Lake {
         program: s.lake,
         env: vec![
@@ -248,7 +265,7 @@ pub(in crate::lake_cdn_check) fn wrong(s: &Setting<'_>) -> Result<Vec<String>, S
         &lake(&slow.url(), "together-cache"),
         &mut wrong,
     )?;
-    Ok(wrong.0)
+    Ok(wrong.1)
 }
 
 /// Where the channel has it.

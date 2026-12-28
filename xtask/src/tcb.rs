@@ -1322,7 +1322,8 @@ mod tests {
 
     /// spec 036 FR1: no code but `lean_release.rs` says which Lean slean implements: a branch for another release
     /// sets that file, and a check that named a version of its own compared slean with another Lean's
-    /// results there. (Pinned source archives, tests' own data and comments may name one; positive control.)
+    /// results there. (Pinned source archives, tests' own data, comments, and the list of all versions that slean's releases are for, which is the same on every
+    /// branch, may name one; positive control.)
     #[test]
     fn one_file_names_the_lean_release() {
         let version = |l: &str| {
@@ -1356,6 +1357,7 @@ mod tests {
                 .into_owned();
             let own = [
                 "engines/slean-base/src/lean_release.rs",
+                "engines/slean-base/src/releases.rs",
                 "xtask/src/lean_src.rs",
             ]
             .contains(&rel.as_str());

@@ -4,7 +4,9 @@
 //! try can get the right file, the dependency must come from the channel after all.
 
 pub(super) mod another_slean;
+pub(super) mod cache_get;
 pub(super) mod own_directories;
+pub(super) mod own_names;
 pub(super) mod update_hook;
 
 use super::{command_in, comparable, copy_tree, git, run_in, write};

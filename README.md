@@ -142,6 +142,11 @@ Run `lean --stdin < /dev/null` once after `elan toolchain install`: slean expand
   ```text
   vjeux/slean:v4.36.0-slean.1.27.0
   ```
+- **In CI, without a change to your project,** name it in the job's `env`. `elan` fetches it by itself, and [`lean-action`](https://github.com/leanprover/lean-action) works as before:
+  ```yaml
+  env:
+    ELAN_TOOLCHAIN: vjeux/slean:v4.36.0-slean.1.27.0
+  ```
 - **Verify `slean` is active:**
   ```bash
   lean --slean-version
@@ -158,7 +163,7 @@ Run `lean --stdin < /dev/null` once after `elan toolchain install`: slean expand
 ## Built-in features
 
 - **Built-in REPL (`lake env lean repl`):** 100% JSON-compatible with the [community Lean `repl`](https://github.com/leanprover-community/repl), plus proof-state snapshots, commands and tactics checked side by side when a request lists them, multi-client `--serve`, and pointer-free `.slean` pickles.
-- **Compact `.slean` CDN (on by default; `SLEAN_CDN=0` turns it off):** downloads compact, pointer-free `.slean` package packs of Mathlib from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn) instead of `lake exe cache get`.
+- **Compact `.slean` CDN (on by default; `SLEAN_CDN=0` turns it off):** downloads compact, pointer-free `.slean` package packs of Mathlib from [vjeux/slean-cdn](https://github.com/vjeux/slean-cdn). `lake exe cache get` brings them, too; `SLEAN_CDN=0 lake exe cache get` brings Lean's own `.olean` files.
 - **Module files are data:** nothing in one is run as machine code; the structure of `.olean` files is checked (pointer bounds, alignment, tags, big numbers), and `.slean` packs hold no pointers. A pure-Lean `precompileModules` library runs in the process that elaborates the file which needs it, interpreted at first and compiled just in time (Cranelift) once it's used often. slean builds and loads a shared library only where C code is involved, or where the lakefile has `lean` load one.
 
 ## Benchmarks

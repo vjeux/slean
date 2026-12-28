@@ -109,7 +109,7 @@ pub const USAGE: &str =
 ";
 
 pub const LEAN_VERSION: &str = slean_base::lean_release::VERSION;
-pub const DEFAULT_REPO: &str = slean_pack::cdn::SLEAN_REPO;
+pub const DEFAULT_REPO: &str = slean_base::releases::REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
     "lake",
@@ -367,7 +367,7 @@ pub fn links_are_sleans(toolchain: &Path) -> bool {
             .all(|l| !toolchain.join(l).exists())
 }
 
-pub const MANIFEST: &str = "slean-release.json";
+pub use slean_base::releases::MANIFEST;
 pub const SUMS: &str = "SHA256SUMS";
 /// The largest zstd window elan's decoder accepts: the zstd crate's default limit
 /// (`ZSTD_WINDOWLOG_LIMIT_DEFAULT`, 2^27 bytes).
@@ -429,10 +429,6 @@ pub struct Tag {
     pub version: [u32; 3],
 }
 
-fn is_number(s: &str) -> bool {
-    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && (s == "0" || !s.starts_with('0'))
-}
-
 impl Tag {
     pub fn parse(s: &str) -> Result<Tag, String> {
         let bad = || {
@@ -440,31 +436,14 @@ impl Tag {
                 "{s}: a release tag is v<lean version>-slean.<major>.<minor>.<patch>, e.g. v{LEAN_VERSION}-slean.1.0.0 (spec 035 FR2)"
             )
         };
-        let rest = s.strip_prefix('v').ok_or_else(bad)?;
-        let (lean, version) = rest.split_once("-slean.").ok_or_else(bad)?;
-        let three = |v: &str| -> Option<[u32; 3]> {
-            let parts: Vec<&str> = v.split('.').collect();
-            if parts.len() != 3 || !parts.iter().all(|p| is_number(p)) {
-                return None;
-            }
-            Some([
-                parts[0].parse().ok()?,
-                parts[1].parse().ok()?,
-                parts[2].parse().ok()?,
-            ])
-        };
-        // Lean's own version: a release, or a release candidate (`4.37.0-rc2`, spec 036 FR6).
-        let (base, rc) = match lean.split_once("-rc") {
-            Some((b, n)) => (b, Some(n)),
-            None => (lean, None),
-        };
-        three(base).ok_or_else(bad)?;
-        if rc.is_some_and(|n| !is_number(n)) {
-            return Err(bad());
+        let release = slean_base::releases::Release::of_tag(s).ok_or_else(bad)?;
+        let mut version = [0; 3];
+        for (number, text) in version.iter_mut().zip(release.number.split('.')) {
+            *number = text.parse().map_err(|_| bad())?;
         }
         Ok(Tag {
-            lean: lean.to_string(),
-            version: three(version).ok_or_else(bad)?,
+            lean: release.lean.to_string(),
+            version,
         })
     }
     /// slean's version, `<major>.<minor>.<patch>`.

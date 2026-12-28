@@ -640,10 +640,39 @@ pub fn of_its_commit(
     );
     take(crate::checks::reds::answered(root, commit).map(|said| vec![said]));
     take(soundness_covered(root, main, tag, commit).map(|()| vec![]));
+    take(known_to_itself(root, tag, commit).map(|()| vec![]));
     if let Some(notes) = notes {
         take(notes_backed(root, main, tag, commit, notes).map(|()| vec![]));
     }
     said
+}
+
+/// Where slean's programs have the versions of Lean that its releases are for, [`slean_base::releases::LEANS`].
+const LEANS_FILE: &str = "engines/slean-base/src/releases.rs";
+
+/// Those versions, by the text of that file.
+fn leans_in(text: &str) -> Vec<&str> {
+    let list = text
+        .split_once("pub const LEANS")
+        .and_then(|(_, rest)| rest.split_once("= ["));
+    let list = list.and_then(|(_, rest)| rest.split_once("];"));
+    list.map_or(vec![], |(list, _)| {
+        list.split('"').skip(1).step_by(2).collect()
+    })
+}
+
+/// spec 031 FR145: refuses a release of `tag` at `commit` whose own programs don't have its Lean among those that slean's releases are for. The other versions' have the
+/// same list then, and `lake update` would take a project that moves on to this Lean away from slean.
+fn known_to_itself(root: &Path, tag: &str, commit: &str) -> Result<(), String> {
+    let text = git(root, &["show", &format!("{commit}:{LEANS_FILE}")]).unwrap_or_default();
+    let release = slean_base::releases::Release::of_tag(tag);
+    let leans = leans_in(&text);
+    match release.is_some_and(|release| leans.contains(&release.lean)) {
+        true => Ok(()),
+        false => Err(format!(
+            "{tag} isn't for one of slean's versions of Lean, as {LEANS_FILE} has them at {commit}: {leans:?} (spec 031 FR145)"
+        )),
+    }
 }
 
 /// spec 035 FR34: refuses to publish `tag` at `commit` with the Linux archive whose SHA-256 is
@@ -1270,6 +1299,7 @@ mod tests {
             "published branches",
             "it did not run",
             "state.json",
+            "versions of Lean",
             "release notes name #7",
         ];
         for what in whats {
@@ -1289,13 +1319,37 @@ mod tests {
             of_fixes.any(|w| w.contains("#30"))
         };
         assert!(lacks(&of(&hidden, None)));
-        // (one that's published, with that fix and no notes)
+        let list = w.join(LEANS_FILE);
+        std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+        r.commit_as(
+            LEANS_FILE,
+            "pub const LEANS: [&str; 2] = [\n    \"3.9.0\",\n    \"4.0.0\",\n];\n",
+            "slean-base: a list",
+        );
+        // (one that's published, with that fix, for a Lean of slean's, and no notes)
         let now = crate::checks::tests::head(&w);
         let wrong = of(&now, None);
         assert!(!lacks(&wrong), "{wrong:?}");
-        for what in [whats[0], whats[3]] {
+        for what in [whats[0], whats[3], whats[4]] {
             assert!(!wrong.iter().any(|w| w.contains(what)), "{what}: {wrong:?}");
         }
+    }
+
+    /// spec 031 FR145: the gate reads the versions of Lean that slean's releases are for as the programs have them, and the README names the same.
+    #[test]
+    fn slean_s_versions_of_lean_are_the_readme_s() {
+        let root = util::repo_root();
+        let read = |file: &str| std::fs::read_to_string(root.join(file)).unwrap();
+        let leans = slean_base::releases::LEANS;
+        assert_eq!(leans_in(&read(LEANS_FILE)), leans);
+        assert!(leans_in("pub const OTHERS: [&str; 1] = [\"4.36.0\"];").is_empty());
+        let readme = read("README.md");
+        let line = readme.lines().find(|line| line.contains(" across Lean `v"));
+        let named = line.unwrap().split("`v").skip(1);
+        let named: Vec<&str> = named
+            .filter_map(|rest| Some(rest.split_once('`')?.0))
+            .collect();
+        assert_eq!(named, leans);
     }
 
     /// spec 035 FR36: release notes may name an issue only when the release's commit fixes it:

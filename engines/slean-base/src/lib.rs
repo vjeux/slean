@@ -76,6 +76,8 @@ pub mod rational;
 /// spec 043 FR34: what a module's run asked its imports.
 pub mod record;
 pub mod regions;
+/// spec 031 FR145: slean's releases as toolchains.
+pub mod releases;
 pub mod replace;
 /// spec 035 FR10: the response files of the C compiler's driver.
 pub mod response;
