@@ -78,6 +78,7 @@ impl What {
                 all.extend(with_sum(tag.archive(platform)));
                 all.extend(with_sum(bootstrapper_name(platform)));
                 all.extend(platform.is_windows().then(|| starter_test_name(platform)));
+                all.extend(crate::orders::is_for(platform).then(|| crate::orders::name(platform)));
             }
         }
         all
@@ -442,6 +443,11 @@ mod tests {
             "xtask-windows.exe slean-4.36.0-slean.1.13.0-windows.tar.zst.sha256 \
              slean-4.36.0-slean.1.13.0-windows.tar.zst slean-install-windows-x86_64.exe.sha256 slean-install-windows-x86_64.exe slean-start-test-windows.exe"
         );
+        for p in [Platform::LinuxAarch64, Platform::DarwinAarch64] {
+            assert!(of(What::Verify, p).ends_with(&format!(" orders-{}.tar.zst", p.informal())));
+        }
+        // (the job checks the one file that this names)
+        assert!(yml.contains("release verify slean-*-\"$PLATFORM\".tar.zst"));
         // (`gh release download` takes globs: each file is under one of these, and no other platform's archive is)
         let globs = [
             "xtask-$PLATFORM*",

@@ -1,6 +1,7 @@
 //! spec 010 FR116: what becomes of work and of who waits for it, where stacks run over, sessions are stopped, threads are refused, or many come at once. Each case is a process of its
 //! own, for some end what they're in, or take all places. (By alloc-proof, as they tried `slean_base::desks`.) [`each_case_says_what_it_has_to`] starts them all, with one thread, a
 //! few and many; one by itself is `DESKS_CASE=<name> desks_apart-… --exact case --nocapture`.
+//! Before a release `release verify` runs them on an ARM machine, too (spec 035 FR52).
 #![cfg(all(feature = "abi", unix))]
 use slean_base::desks::{self, Kind, Later, after, both, each, each_of, later, promised, rests};
 use slean_init as _;
@@ -21,6 +22,10 @@ fn deep(n: u64) -> u64 {
         return a[3];
     }
     deep(n + 1) + a[(n % 32) as usize]
+}
+/// What `/proc/self/statm` counts in: an ARM kernel may have pages of 64 KiB.
+fn page() -> u64 {
+    slean_os::page_size() as u64
 }
 fn threads() -> u32 {
     std::env::var("LEAN_NUM_THREADS").map_or(16, |n| n.parse().unwrap())
@@ -236,6 +241,7 @@ fn wrong(case: &str, threads: u32) -> Option<String> {
             break Some(status);
         }
         if from.elapsed() > Duration::from_secs(120) {
+            tells_where(case, its.id());
             its.kill().unwrap();
             its.wait().unwrap();
             break None;
@@ -261,12 +267,69 @@ fn wrong(case: &str, threads: u32) -> Option<String> {
     ))
 }
 
+/// Says where the threads of the process `pid` are, which stands still in `case`, each place once and how many are there: if this machine has a program that tells it, and that is
+/// through in 20 s. (It says so as it's found, so that the list of what's wrong stays the end of all that this test says.)
+fn tells_where(case: &str, pid: u32) {
+    let id = pid.to_string();
+    let out = std::env::temp_dir().join(format!("desks-apart-{id}-stands-still"));
+    let line: &[&str] = match cfg!(target_os = "macos") {
+        true => &["sample", &id, "1", "-file", out.to_str().unwrap()],
+        false => &["eu-stack", "-p", &id],
+    };
+    let mut c = std::process::Command::new(line[0]);
+    c.args(&line[1..]).env_remove("DEBUGINFOD_URLS");
+    if !cfg!(target_os = "macos") {
+        c.stdout(std::fs::File::create(&out).unwrap());
+    }
+    let Ok(mut its) = c.spawn() else {
+        return eprintln!(
+            "{case} stands still, and no {} is here to say where",
+            line[0]
+        );
+    };
+    let from = Instant::now();
+    while its.try_wait().unwrap().is_none() && from.elapsed() < Duration::from_secs(20) {
+        sleep(20);
+    }
+    let _ = its.kill();
+    let _ = its.wait();
+    let said = std::fs::read(&out).unwrap_or_default();
+    let _ = std::fs::remove_file(&out);
+    let said = String::from_utf8_lossy(&said).into_owned();
+    // (`eu-stack` has a line `TID <number>:` for each thread, and its frames below that)
+    let mut all: Vec<(&str, usize)> = vec![];
+    for thread in said.split("TID ").skip(1) {
+        let place = thread.split_once('\n').map_or("", |(_, place)| place);
+        match all.iter_mut().find(|(there, _)| *there == place) {
+            Some((_, n)) => *n += 1,
+            None => all.push((place, 1)),
+        }
+    }
+    let each = all
+        .iter()
+        .map(|(place, n)| format!("{n} thread(s):\n{place}"));
+    let all: String = if all.is_empty() {
+        said.clone()
+    } else {
+        each.collect()
+    };
+    eprintln!("{case} stands still here:\n{all}");
+}
+
+/// `DESKS_THREADS`: the one number of threads that every case gets then, on a machine that does nothing else (`cargo xtask release orders`).
+fn told_threads() -> Option<u32> {
+    let n = std::env::var("DESKS_THREADS").ok()?;
+    Some(n.parse().expect("DESKS_THREADS"))
+}
+
 #[test]
 fn each_case_says_what_it_has_to() {
     let cases = cases();
     let lists = [ENDS_ITSELF, NEEDS_TWO, LONG, LINUX_ALONE].concat();
     assert!(lists.iter().all(|n| cases.contains(n)));
-    let sizes = |case| [1, 3, 16].map(|n| (case, n));
+    let told = told_threads();
+    let sizes = told.map_or(vec![1, 3, 16], |n| vec![n]);
+    let sizes = |case| sizes.iter().map(move |n| (case, *n));
     let is_here = |case: &&str| cfg!(target_os = "linux") || !LINUX_ALONE.contains(case);
     let can = |&(case, n): &(&str, u32)| n > 1 || !NEEDS_TWO.contains(&case);
     let all = cases
@@ -297,10 +360,12 @@ fn each_case_says_what_it_has_to() {
         long.len()
     };
     asks(&long, at_once);
-    asks(
-        &short,
-        (slean_base::concurrency::processors() / 8).clamp(2, 24),
-    );
+    let processors = slean_base::concurrency::processors();
+    let at_once = match told {
+        Some(_) => processors.clamp(2, 24),
+        None => (processors / 8).clamp(2, 24),
+    };
+    asks(&short, at_once);
     let wrongs = wrongs.into_inner().unwrap();
     let (n, of) = (wrongs.len(), long.len() + short.len());
     assert!(n == 0, "{n} of {of}:\n{}", wrongs.join("\n"));
@@ -473,7 +538,7 @@ fn case() {
         "deep-steps-again" => {
             let rss = || {
                 let s = std::fs::read_to_string("/proc/self/statm").unwrap();
-                s.split(' ').nth(1).unwrap().parse::<u64>().unwrap() * 4 / 1024
+                s.split(' ').nth(1).unwrap().parse::<u64>().unwrap() * page() / (1 << 20)
             };
             let mut parts = Vec::new();
             for _ in 0..6 {
@@ -557,7 +622,7 @@ fn case() {
                 goes_down_to(low) + usize::from(std::hint::black_box(&frame)[7])
             }
             let used = std::fs::read_to_string("/proc/self/statm").unwrap();
-            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * page();
             // (so much for each of them)
             const SIZE: u64 = 16 << 20;
             let limit = libc::rlimit {
@@ -652,7 +717,7 @@ fn case() {
                 unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) }
             };
             let used = std::fs::read_to_string("/proc/self/statm").unwrap();
-            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+            let used = used.split(' ').next().unwrap().parse::<u64>().unwrap() * page();
             let done = Arc::new(AtomicUsize::new(0));
             let hands_in = || {
                 let d = done.clone();
@@ -1116,7 +1181,7 @@ fn case() {
         "no-threads" => {
             let small = std::thread::Builder::new().stack_size(1 << 20).spawn(|| {
                 let all = std::fs::read_to_string("/proc/self/statm").unwrap();
-                let used = all.split(' ').next().unwrap().parse::<u64>().unwrap() * 4096;
+                let used = all.split(' ').next().unwrap().parse::<u64>().unwrap() * page();
                 let limit = libc::rlimit {
                     rlim_cur: used + (1 << 20),
                     rlim_max: libc::RLIM_INFINITY,
