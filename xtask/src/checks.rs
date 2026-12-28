@@ -32,7 +32,8 @@ pub const USAGE: &str = "  full-check [--landing --on REF] [--release] [--only T
       --beside REF: the lines of the table that another commit's hasn't, or has otherwise, such as a Lean version's branch, with what each
       says; several may be named. Runs nothing.
       --landing --on REF: what `land` waits for on the branch REF and no more (FR79): what the files that differ from it can turn red, in less
-      than five minutes on four machines side by side, with a toolchain as `slean` builds it. With --list, which machine asks what and how long.
+      than five minutes on four machines side by side, or on more where it changes many crates, with a toolchain as `slean` builds it. With --list,
+      how many machines that is, and which asks what and how long.
       --part: this machine's part of N, each about as long as the others, what goes by counted instructions in the first.
       The parts' records go beside one another where `land` runs, under any names that begin with the commit's.
       --toolchain: a toolchain of the same sources that was built before, its directory or an archive of it
@@ -1048,7 +1049,7 @@ const SECONDS: &[(&str, u64)] = &[
 /// and 249 to run, where the landing's other 29 checks were through after 162.)
 const CRATES: usize = 6;
 
-/// How long a landing's checks take by the clock, at most, and on how many machines.
+/// How long a landing's checks take by the clock, at most, and on how many machines, if it doesn't change so many crates that it needs more ([`machines_for`]).
 const AT_MOST: u64 = 300;
 const MACHINES: usize = 4;
 
@@ -1248,6 +1249,14 @@ fn of_a_landing<'a>(
 fn seconds(row: &str) -> u64 {
     let of = SECONDS.iter().filter(|(first, _)| begins(row, first));
     of.map(|(_, s)| *s).max().unwrap_or(AT_MOST)
+}
+
+/// How many machines `rows` need to be through in less than [`AT_MOST`] seconds: [`MACHINES`], or as many more as the tests of the crates ask for. (Dec 28:
+/// 19 crates came to 370 s on four, and to 265 on six.) Where no number is enough, a check takes too long by itself, and it's [`MACHINES`].
+fn machines_for(rows: &[(Lane, String, u64)]) -> usize {
+    let is_enough = |n: &usize| planned(rows, *n).iter().all(|(secs, _)| *secs < AT_MOST);
+    let most = MACHINES + rows.len();
+    (MACHINES..=most).find(is_enough).unwrap_or(MACHINES)
 }
 
 /// `rows` on `n` machines, as `--part` deals a landing's: each machine's, with the seconds that it takes by the clock, its lanes side by side. The
@@ -2390,8 +2399,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let lines: Vec<&str> = rows.iter().map(|(_, row, _)| *row).collect();
     in_no_line(&only, &lines, without)?;
     if let Some(landings) = landings.as_ref().filter(|_| args.has("list")) {
-        for (i, (secs, rows)) in planned(landings, MACHINES).iter().enumerate() {
-            println!("machine {}, {secs} s:\n  {}", i + 1, rows.join("\n  "));
+        let n = machines_for(landings);
+        for (i, (secs, rows)) in planned(landings, n).iter().enumerate() {
+            println!(
+                "machine {} of {n}, {secs} s:\n  {}",
+                i + 1,
+                rows.join("\n  ")
+            );
         }
         return Ok(());
     }
@@ -3095,6 +3109,24 @@ mod tests {
             );
         }
         assert_eq!(super::seconds("a check that is new"), super::AT_MOST);
+        // a change of twenty crates needs more machines, and no more than that; what takes too long by itself isn't helped by any
+        let twenty: Vec<String> = (0..20)
+            .map(|i| format!("ports/slean-{i}/src/a.rs"))
+            .collect();
+        let asked = super::of_a_landing(twenty.iter().map(String::as_str), |_| true);
+        let n = super::machines_for(&asked);
+        let slowest = |n| super::planned(&asked, n).iter().map(|(s, _)| *s).max();
+        assert!(
+            n > super::MACHINES && slowest(n) < Some(super::AT_MOST),
+            "{n}"
+        );
+        assert!(slowest(n - 1) >= Some(super::AT_MOST), "{n}");
+        let long = vec![(
+            super::Lean,
+            "a check that is new".to_string(),
+            super::AT_MOST,
+        )];
+        assert_eq!(super::machines_for(&long), super::MACHINES);
     }
 
     /// spec 004 FR79: what a landing asks goes by the files that it changes: a file of a place asks for that place's checks, one of two places
