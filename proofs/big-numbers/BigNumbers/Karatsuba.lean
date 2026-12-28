@@ -9,7 +9,8 @@ the first product's high half and the second one's low half taken once. What it 
 is, if it gives the products, `karatsuba` gives the product (`karatsuba_right`).
 
 `of_length` is the product of two numbers of one length that the compiler knows: the schoolbook's up to eleven limbs, and Karatsuba's from there on, which
-asks the function of the halves' length for its three products (`ofLength_right`: for any two numbers of one length, whichever lengths have such a function).
+asks the function of the halves' length for its three products. A square is the same with a square's short ways, up to twice the longest length that has a
+function, and by halves from another limit on (`ofLength_right`: for any two numbers of one length, whichever lengths have such a function).
 
 `by_pieces` multiplies a number twice as long as the other one or longer by pieces of that one's length, each product added where it goes
 (`byPieces_right`), and `multiply` chooses among the ways by the shorter number's length and the shape (`multiply_right`), for any limits. Toom and Cook's
@@ -23,9 +24,12 @@ takes a square's way, which gives the same limbs as any other: each is proved.)
 | `karatsuba`, given whether both numbers are one slice | `engines/slean-base/src/mag/mul.rs` `by_halves` | `6dc190a5` |
 | `ofLength` | `engines/slean-base/src/mag/mul.rs` `of_length` | `01fc2321` |
 | `oneKnownLength`, and `ofLength` where it says so | `engines/slean-base/src/mag/mul.rs` `by_known_length` | `173a2f4c` |
+| `ofLength` of a square | `engines/slean-base/src/mag/mul.rs` `square_of_length` | `5ca2fc2b` |
+| `oneKnownLength` of a square, and `ofLength` where it says so | `engines/slean-base/src/mag/mul.rs` `square_by_length` | `66a674c4` |
+| `ofLength` of a square, from its limit on | `engines/slean-base/src/mag/mul.rs` `square_by_halves` | `b8bd89c2` |
 | `pieces`, `byPieces` | `engines/slean-base/src/mag/mul.rs` `by_pieces` | `ad38a7d5` |
-| `multiply` | `engines/slean-base/src/mag/mul.rs` `multiply` | `c294a868` |
-| `inParts`, `toom3From`, `toom6From`, `toom42From`, `toom63From` | `engines/slean-base/src/mag/mul.rs` `in_parts` | `a1549abe` |
+| `multiply` | `engines/slean-base/src/mag/mul.rs` `multiply` | `71533794` |
+| `inParts`, `toom3From`, `toom4From`, `toom42From`, `toom63From` | `engines/slean-base/src/mag/mul.rs` `in_parts` | `a870402f` |
 -/
 
 namespace BigNumbers
@@ -395,28 +399,40 @@ theorem karatsuba_right {β : Nat} (hβ : 4 ≤ β) {mul : Bool → List Nat →
 /-! ## Two numbers of one length that the compiler knows (`of_length`) -/
 
 /-- `of_length`, with `by_known_length` in it: the schoolbook below `halves` limbs, and from there on Karatsuba's, whose three products are of two numbers of
-one length again. `depth` is that length: each of the three is of a shorter one. -/
-def ofLength (β : Nat) (θ : Limits) : (depth : Nat) → List Nat → List Nat → List Nat
-  | 0, a, b => school β θ.rows a b
-  | depth + 1, a, b =>
-    if a.length < θ.halves then school β θ.rows a b
-    else karatsuba β (fun _ x y => if oneKnownLength θ x y = true then ofLength β θ depth x y else school β θ.rows x y) false a b
+one length again. A square has its own limits, and `square` for the short ones (`square_of_length`, `square_by_halves`): `same` says that both numbers are one,
+and `karatsuba` says it of each of the three products. `depth` is the length: each of the three is of a shorter one. -/
+def ofLength (w : Nat) (θ : Limits) : (depth : Nat) → (same : Bool) → List Nat → List Nat → List Nat
+  | 0, _, a, b => school (2 ^ w) θ.rows a b
+  | depth + 1, same, a, b =>
+    if same = true ∧ a.length < θ.squareHalves then squarePieces w θ.rows 4 a
+    else if same = false ∧ a.length < θ.halves then school (2 ^ w) θ.rows a b
+    else karatsuba (2 ^ w) (fun s x y => if oneKnownLength θ s x y = true then ofLength w θ depth s x y else school (2 ^ w) θ.rows x y) same a b
 
-/-- **`of_length` is the product,** of any two numbers of one length. -/
-theorem ofLength_right {β : Nat} (hβ : 4 ≤ β) {θ : Limits} (hr : 0 < θ.rows) (hh : 2 ≤ θ.halves) (depth : Nat) {a b : List Nat} (ha : Limbs β a)
-    (hb : Limbs β b) (e : a.length = b.length) :
-    value β (ofLength β θ depth a b) = value β a * value β b ∧ (ofLength β θ depth a b).length = a.length + b.length
-      ∧ Limbs β (ofLength β θ depth a b) := by
-  induction depth generalizing a b with
-  | zero => exact school_right hr (by omega) ha hb
+/-- **`of_length` is the product,** of any two numbers of one length, and of one by itself. -/
+theorem ofLength_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hr : 0 < θ.rows) (hh : 2 ≤ θ.halves) (hq : 2 ≤ θ.squareHalves) (depth : Nat) {same : Bool}
+    {a b : List Nat} (hs : same = true → a = b) (ha : Limbs (2 ^ w) a) (hb : Limbs (2 ^ w) b) (e : a.length = b.length) :
+    value (2 ^ w) (ofLength w θ depth same a b) = value (2 ^ w) a * value (2 ^ w) b ∧ (ofLength w θ depth same a b).length = a.length + b.length
+      ∧ Limbs (2 ^ w) (ofLength w θ depth same a b) := by
+  have hβ : 4 ≤ 2 ^ w := by
+    have := Nat.pow_le_pow_right (show 0 < 2 by decide) hw; simpa using this
+  have h0 : 0 < 2 ^ w := by omega
+  induction depth generalizing same a b with
+  | zero => exact school_right hr h0 ha hb
   | succ depth ih =>
     rw [ofLength]
     split
-    · exact school_right hr (by omega) ha hb
-    · refine karatsuba_right hβ (fun s x y hs hx hy hl hn => ?_) (by simp) ha hb (by omega) (by omega)
+    · rename_i c
+      obtain rfl := hs c.1
+      obtain ⟨v, l, L⟩ := squarePieces_right (k := 4) (by omega) hr (by omega) ha
+      exact ⟨v, by omega, L⟩
+    split
+    · exact school_right hr h0 ha hb
+    · rename_i c d
+      have long : 2 ≤ a.length := by cases same <;> simp at c d <;> omega
+      refine karatsuba_right hβ (fun s x y hs hx hy hl hn => ?_) hs ha hb (by omega) (by omega)
       split
-      · rename_i c; exact ih hx hy (oneKnownLength_length c)
-      · exact school_right hr (by omega) hx hy
+      · rename_i c; exact ih hs hx hy (oneKnownLength_length c)
+      · exact school_right hr h0 hx hy
 
 /-! ## A longer number by pieces, and which way a product takes -/
 
@@ -584,8 +600,8 @@ def Gives42 (β : Nat) (way : Way) : Prop :=
 /-- From how many limbs of the shorter number on a product takes Toom-3, and a square. -/
 def toom3From (θ : Limits) (same : Bool) : Nat := if same then θ.toom3Square else θ.toom3
 
-/-- From how many limbs of the shorter number on a product takes Toom-6, and a square. -/
-def toom6From (θ : Limits) (same : Bool) : Nat := if same then θ.toom6Square else θ.toom6
+/-- From how many limbs of the shorter number on a product takes Toom-4, and a square. -/
+def toom4From (θ : Limits) (same : Bool) : Nat := if same then θ.toom4Square else θ.toom4
 
 /-- From how many limbs of the shorter number on a number at least twice as long takes Toom-4/2: for a shorter one of 45% of its limbs and more, and for
 one of less. -/
@@ -601,8 +617,8 @@ def inParts (w : Nat) (θ : Limits) (toom3 toom4 toom6 toom42 toom32 toom43 toom
       ∧ (3 * ((a.length + 3) / 4) < b.length ∨ θ.toom54Below ≤ b.length) then toom54 mul false a b
   else if 3 * ((a.length + 3) / 4) < b.length then
     (if b.length < toom3From θ same then karatsuba (2 ^ w) mul same a b
-    else if b.length < θ.toom4 then toom3 mul same a b
-    else if b.length < toom6From θ same ∨ b.length ≤ 5 * ((a.length + 5) / 6) then toom4 mul same a b
+    else if b.length < toom4From θ same then toom3 mul same a b
+    else if same = true ∨ b.length < θ.toom6 ∨ b.length ≤ 5 * ((a.length + 5) / 6) then toom4 mul same a b
     else toom6 mul same a b)
   else if b.length ≤ (a.length + 1) / 2 then
     (if toom63From θ a.length b.length ≤ b.length ∧ 2 * ((a.length + 5) / 6) < b.length ∧ 5 * ((a.length + 5) / 6) < a.length
@@ -614,14 +630,13 @@ def inParts (w : Nat) (θ : Limits) (toom3 toom4 toom6 toom42 toom32 toom43 toom
     (if θ.toom32 ≤ b.length ∧ a.length + 14 ≤ 2 * b.length then toom32 mul false a b else karatsuba (2 ^ w) mul same a b)
   else (if θ.toom43 ≤ b.length then toom43 mul false a b else karatsuba (2 ^ w) mul same a b)
 
-/-- `multiply`: a short square, two numbers of one length that has a function of its own, and a short product by themselves, and longer ones by `inParts`, which
-asks `multiply` itself for its products. `fuel` is the longer number's length: each way asks for products of shorter ones. -/
+/-- `multiply`: two numbers of one length that has a function of its own, or a square of one, and a short product by themselves, and longer ones by `inParts`,
+which asks `multiply` itself for its products. `fuel` is the longer number's length: each way asks for products of shorter ones. -/
 def multiply (w : Nat) (θ : Limits) (toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 : Way) :
     Nat → Bool → List Nat → List Nat → List Nat
   | 0, _, _, _ => []
   | fuel + 1, same, a, b =>
-    if same = true ∧ a.length < θ.karatsubaSquare then squareFours w a
-    else if same = false ∧ oneKnownLength θ a b = true then ofLength (2 ^ w) θ a.length a b
+    if oneKnownLength θ same a b = true then ofLength w θ a.length same a b
     else if b.length < θ.karatsuba then school (2 ^ w) θ.rows a b
     else inParts w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54
       (multiply w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 fuel) same a b
@@ -677,7 +692,7 @@ theorem inParts_right {w : Nat} (hw : 2 ≤ w) {θ : Limits}
 
 /-- **`multiply` is the product,** whatever the limits are but for Karatsuba's, which is 10 limbs or more, given ways that are: Toom-3, Toom-4 and Toom-6,
 and Toom-4/2, Toom-3/2, Toom-4/3, Toom-5/3, Toom-6/3 and Toom-5/4 for unlike lengths. -/
-theorem multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 ≤ θ.karatsuba) (hr : 0 < θ.rows) (hh : 2 ≤ θ.halves)
+theorem multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 ≤ θ.karatsuba) (hr : 0 < θ.rows) (hh : 2 ≤ θ.halves) (hq : 2 ≤ θ.squareHalves)
     {toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 : Way} (h3 : Gives (2 ^ w) 3 toom3) (h4 : Gives (2 ^ w) 4 toom4)
     (h6 : Gives (2 ^ w) 6 toom6) (h42 : Gives42 (2 ^ w) toom42) (h32 : Gives32 (2 ^ w) toom32) (h43 : Gives43 (2 ^ w) toom43)
     (h53 : Gives53 (2 ^ w) toom53) (h63 : Gives63 (2 ^ w) toom63) (h54 : Gives54 (2 ^ w) toom54) (fuel : Nat) :
@@ -697,19 +712,14 @@ theorem multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 ≤ θ.ka
     intro same a b hs ha hb hl af
     simp only [multiply]
     split
-    · rename_i c
-      obtain rfl := hs c.1
-      obtain ⟨v, l, L⟩ := squareFours_right (by omega) ha
-      exact ⟨v, by omega, L⟩
-    split
-    · rename_i c; exact ofLength_right hβ hr hh _ ha hb (oneKnownLength_length c.2)
+    · rename_i c; exact ofLength_right hw hr hh hq _ hs ha hb (oneKnownLength_length c)
     split
     · exact school_right hr h0 ha hb
     rename_i _ big
     exact inParts_right hw h3 h4 h6 h42 h32 h43 h53 h63 h54 ih hs ha hb hl af (by omega)
 
 /-- **`mul_mag` is the product,** with `multiply` for the longer numbers, given a transform and Toom and Cook's ways that are. -/
-theorem mulMag_multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 ≤ θ.karatsuba) (hr : 0 < θ.rows) (hh : 2 ≤ θ.halves)
+theorem mulMag_multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 ≤ θ.karatsuba) (hr : 0 < θ.rows) (hh : 2 ≤ θ.halves) (hq : 2 ≤ θ.squareHalves)
     {toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 : Way} (h3 : Gives (2 ^ w) 3 toom3) (h4 : Gives (2 ^ w) 4 toom4)
     (h6 : Gives (2 ^ w) 6 toom6) (h42 : Gives42 (2 ^ w) toom42) (h32 : Gives32 (2 ^ w) toom32) (h43 : Gives43 (2 ^ w) toom43)
     (h53 : Gives53 (2 ^ w) toom53) (h63 : Gives63 (2 ^ w) toom63) (h54 : Gives54 (2 ^ w) toom54)
@@ -717,14 +727,13 @@ theorem mulMag_multiply_right {w : Nat} (hw : 2 ≤ w) {θ : Limits} (hk : 10 �
     {transform : List Nat → List Nat → List Nat}
     (ht : ∀ a b, Limbs (2 ^ w) a → Limbs (2 ^ w) b → value (2 ^ w) (transform a b) = value (2 ^ w) a * value (2 ^ w) b ∧ Limbs (2 ^ w) (transform a b))
     {same : Bool} {xs ys : List Nat} (hs : same = true → xs = ys) (hx : Limbs (2 ^ w) xs) (hy : Limbs (2 ^ w) ys) :
-    let m := mulMag w θ takes transform (fun a b => ofLength (2 ^ w) θ a.length a b) (fun s a b => multiply w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 a.length s a b) same xs ys
+    let m := mulMag w θ takes transform (fun s a b => ofLength w θ a.length s a b)
+      (fun s a b => multiply w θ toom3 toom4 toom6 toom42 toom32 toom43 toom53 toom63 toom54 a.length s a b) same xs ys
     value (2 ^ w) m = value (2 ^ w) xs * value (2 ^ w) ys ∧ Limbs (2 ^ w) m ∧ Normal m :=
-  have hβ : 4 ≤ 2 ^ w := by
-    have := Nat.pow_le_pow_right (show 0 < 2 by decide) hw; simpa using this
-  mulMag_right (by omega) hr ht (fun a b ha hb e => by
-    obtain ⟨v, _, l⟩ := ofLength_right hβ hr hh a.length ha hb e
+  mulMag_right (by omega) hr ht (fun s a b hs ha hb e => by
+    obtain ⟨v, _, l⟩ := ofLength_right hw hr hh hq a.length hs ha hb e
     exact ⟨v, l⟩) (fun s a b e ha hb bl => by
-    obtain ⟨v, _, l⟩ := multiply_right hw hk hr hh h3 h4 h6 h42 h32 h43 h53 h63 h54 a.length s a b e ha hb bl (Nat.le_refl _)
+    obtain ⟨v, _, l⟩ := multiply_right hw hk hr hh hq h3 h4 h6 h42 h32 h43 h53 h63 h54 a.length s a b e ha hb bl (Nat.le_refl _)
     exact ⟨v, l⟩) hs hx hy
 
 end BigNumbers

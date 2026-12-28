@@ -8,7 +8,7 @@ by its odd part and its power of two; and several digits of the exponent are tak
 
 * **`add_mul`, the row of products on which all products and Montgomery's way stand, limb by limb** (`addMul_right`): any number of limbs at once, each
   half of each product and each carry; and that the one sum that isn't looked at for a carry has none. (The products themselves are `proofs/big-numbers`',
-  `Products.lean`: `schoolFrom_right` and `squareHand_right`.)
+  `Products.lean`: `schoolFrom_right` and `squareFew_right`.)
 * **Montgomery's way, on limbs** (`reduce_right`): four at a time and then the rest, what goes above a block being put where the block was and added in
   the end; that the result has the modulus' length and is `t/β^n`; and that it's the modulus at most for a `t` of that length, so that the last step has to
   take it off once at most. The code has the sum in `n` limbs and a carry, and takes `m` off where there's a carry, without a look at the borrow: the two
