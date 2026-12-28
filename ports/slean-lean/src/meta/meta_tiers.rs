@@ -39,10 +39,13 @@ impl<K: Key, V: Value> Tier<K, V> {
 
     /// The entry for `k`: one that the question added, else Meta's.
     fn find(&self, k: &K) -> Option<&V> {
+        looked_up(|| self.compared(k))
+    }
+
+    fn compared(&self, k: &K) -> Option<&V> {
         let ops = Static::<K>::OPS;
         let added = self.places.as_ref().and_then(|places| {
             let hash = ops.hash(k.as_obj());
-            // (A comparison counts heartbeats: none for a key with another hash.)
             let is = |i: u32| {
                 let known = self.filed[i as usize].0.as_obj();
                 ops.hash(known) == hash && ops.eq(known, k.as_obj())
