@@ -28,6 +28,7 @@ use crate::meta::arena::OffTheCount;
 use crate::meta::inst_testers;
 use crate::simp::arith::exports::int_of_linear_expr;
 use crate::simp::arith::poly_to_expr;
+use crate::sym::arith::norm::cert::{refl_int, refl_of};
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, poly_expr};
 use crate::sym::arith::var_rename::{renamed_poly, vars_of_poly};
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -67,7 +68,6 @@ use std::collections::BTreeSet;
 names! {
     NORM_INT_K = "Lean.Grind.CommRing.norm_int_k";
     TO_NAT_NONNEG = "Nat.ToInt.toNat_nonneg";
-    EQ_REFL = "Eq.refl";
     INT = "Int";
     HMUL = "HMul.hMul";
     HDIV = "HDiv.hDiv";
@@ -501,14 +501,7 @@ fn poly(m: &mut PM<'_, '_>, p: &Poly) -> Expr {
 
 /// `mkPolyRefl p` (private): `Eq.refl p` for the declaration of `p`: the certificate `p = f ...` is checked by definitional equality.
 fn poly_refl(m: &mut PM<'_, '_>, p: &Poly) -> Expr {
-    let p = poly(m, p);
-    apps(refl(), [POLY.get().clone(), p])
-}
-
-/// `Eq.refl.{1}`
-fn refl() -> Expr {
-    let one = lean_types::lean::level::Level::succ(lean_types::lean::level::Level::zero());
-    Expr::r#const(EQ_REFL.get().clone(), List::from_vec(vec![one]))
+    refl_of(POLY.get(), &poly(m, p))
 }
 
 /// `mkExprDecl e` (private).
@@ -836,7 +829,7 @@ fn mk_pow_eq_proof(
     let (x, a, b) = defined(m, p, HPOW.get())?;
     let itself = |k: &Integer| {
         let value = crate::data::vocab::expr3::mk_int_lit(&Int::from(k));
-        apps(refl(), [int_type(), value])
+        refl_int(value)
     };
     let h1 = match ca {
         Some(ca) => {

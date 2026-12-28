@@ -50,7 +50,7 @@ pub fn cmod(a: &Integer, b: &Integer) -> Integer {
 }
 
 /// `Int.bmod x m`: `x` modulo `m`, by the number nearest to 0.
-fn bmod(x: &Integer, m: &Integer) -> Integer {
+pub fn bmod(x: &Integer, m: &Integer) -> Integer {
     let r = int(x.ediv_emod(m).1);
     let half = int(int(m + &Integer::ONE).ediv_emod(&Integer::from(2)).0);
     if r < half { r } else { int(r - m.clone()) }

@@ -59,7 +59,7 @@ A variable is any number (`Nat`), a coefficient any integer.
 | `div_right`: a row's | `engines/slean-base/src/linarith.rs` `Poly::div` | `f1e74331` |
 | `cdiv` as it's written | `engines/slean-base/src/linear.rs` `cdiv` | `e98c5283` |
 | `bmodCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::bmod_coeffs` | `2cf9ca7c` |
-| `bmod_text` | `engines/slean-base/src/linear.rs` `bmod` | `26656ba6` |
+| `bmod_text` | `engines/slean-base/src/linear.rs` `bmod` | `a2d512cb` |
 | `cmod_text` | `engines/slean-base/src/linear.rs` `cmod` | `f25712c3` |
 | `gcdCoeffs_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_coeffs` | `98c5dc2a` |
 | `gcdCoeffs'_right` | `engines/slean-base/src/linear.rs` `Poly::gcd_of_coeffs` | `ad3388f7` |

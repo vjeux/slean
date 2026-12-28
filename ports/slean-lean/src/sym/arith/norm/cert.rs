@@ -103,20 +103,19 @@ pub fn eager_refl_bool_true() -> Expr {
         .clone()
 }
 
+/// `mkApp2 (mkConst ``Eq.refl [1]) ty v`.
+pub(crate) fn refl_of(ty: &Expr, v: &Expr) -> Expr {
+    app(cl(EQ_REFL.get(), &[&level_one()]), &[ty, v])
+}
+
 /// `mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Int) v`.
 pub fn refl_int(v: Expr) -> Expr {
-    app(
-        cl(EQ_REFL.get(), &[&level_one()]),
-        &[&cl(INT.get(), &[]), &v],
-    )
+    refl_of(&cl(INT.get(), &[]), &v)
 }
 
 /// `mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Grind.CommRing.Poly) pE`.
 pub fn refl_poly(p_e: &Expr) -> Expr {
-    app(
-        cl(EQ_REFL.get(), &[&level_one()]),
-        &[&cl(POLY.get(), &[]), p_e],
-    )
+    refl_of(&cl(POLY.get(), &[]), p_e)
 }
 
 /// `max a b` of naturals.

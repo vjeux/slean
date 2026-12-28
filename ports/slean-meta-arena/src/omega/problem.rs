@@ -6,6 +6,7 @@
 
 use crate::beats;
 use crate::lean_map::{Key, Map, hash_int, hash_of};
+use slean_base::linear::bmod;
 use slean_base::number::{Integer, Natural};
 use std::fmt::Write as _;
 use std::rc::Rc;
@@ -62,21 +63,10 @@ pub(crate) fn div(a: &Integer, b: &Integer) -> Integer {
     a.ediv_emod(b).0
 }
 
-/// `Int.bmod x m`
-fn bmod(x: &Integer, m: &Natural) -> Integer {
-    let r = x.ediv_emod(&Integer::from(m.clone())).1;
-    let half = &(m + &Natural::ONE) / &Natural::from(2u32);
-    if r < Integer::from(half) {
-        r
-    } else {
-        r - Integer::from(m.clone())
-    }
-}
-
 /// `bmod_coeffs m i x`
-fn bmod_coeffs(m: &Natural, i: usize, xs: &[Integer]) -> Vec<Integer> {
-    let xs = xs.iter().map(|x| bmod(x, m)).collect();
-    set(xs, i, m.clone().into())
+fn bmod_coeffs(m: Integer, i: usize, xs: &[Integer]) -> Vec<Integer> {
+    let xs = xs.iter().map(|x| bmod(x, &m)).collect();
+    set(xs, i, m)
 }
 
 /// `List.nonzeroMinimum xs`: the least that isn't 0, or 0.
@@ -672,8 +662,9 @@ impl Problem {
     /// What `p.dealWithHardEquality` adds for the equation `f`, `i` being the new atom.
     pub(crate) fn add_bmod(&mut self, m: Natural, f: Rc<Justification>, i: usize) {
         let r = f.constraint.lower.clone().expect("an equation");
-        let s = Constraint::exact(bmod(&r, &m));
-        let coeffs = Rc::new(bmod_coeffs(&m, i, &f.coeffs));
+        let by = Integer::from(m.clone());
+        let s = Constraint::exact(bmod(&r, &by));
+        let coeffs = Rc::new(bmod_coeffs(by, i, &f.coeffs));
         self.add(fact(s, coeffs, Why::Bmod(m, r, i.into(), f)));
     }
 
