@@ -94,11 +94,3 @@ pub fn elab_norm_cast_config(
 ) -> TacticResult<lean_types::init::meta_types::NormCastConfig> {
     config_elab(t, cfg, init, log)
 }
-
-/// Entries for the generated exports (`ports.txt`).
-pub mod exports {
-    pub use super::{
-        elab_extract_lets_config, elab_library_search_config, elab_lift_lets_config,
-        elab_norm_cast_config, elab_omega_config, elab_rewrite_config,
-    };
-}

@@ -249,7 +249,7 @@ pub fn throw<C: ArenaCtx, T>(chk: &mut Checker<'_, C>, what: Throw<ExprId, NameI
     crate::trace(|| format!("THROW {what:?}"));
     let mctx = chk.ctx.mctx();
     let depth = (mctx.depth.clone(), mctx.level_assign_depth.clone());
-    let lctx = mctx.current_lctx();
+    let lctx = chk.current_lctx();
     // Its terms, and what is declared of the binders that the engine has open.
     let mut terms = Vec::new();
     let mut note = |_: &mut (), e| {

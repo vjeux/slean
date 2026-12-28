@@ -11,8 +11,8 @@ use std::collections::{HashMap, HashSet};
 
 use slean_kernel::nbe::{Buffers, Worker};
 use slean_kernel::{Env, EnvLoader, Failure, Loading};
-use slean_term::decl::{ConstantInfo, ExportDecl};
-use slean_term::{ExprId, ExprView, Local, NameId, Terms, TermsMut};
+use slean_term::decl::{AxiomVal, ConstantInfo, ConstantVal, ExportDecl, TheoremVal};
+use slean_term::{ExprId, ExprView, LevelId, LevelsId, Local, NameId, NatValue, Terms, TermsMut};
 
 const AND: &str = include_str!("data/eta-struct-major-and.ndjson");
 const AND_NO_WHNF: &str = include_str!("data/eta-struct-major-and-no-whnf.ndjson");
@@ -132,68 +132,314 @@ impl EnvLoader for Copying<'_> {
 
 type Verdict = Result<(), (Failure, String)>;
 
-/// spec 014 FR16: what a constant rests on ([`slean_term::RestsOn`]) has all that a check of it comes to from it alone: of each declaration of two
-/// exports, an inductive type's and the quotient package's among them, the first constants that the kernel asks its loader for are named there, or by
-/// one that is. So whoever asks whether a module sees them has asked for all.
+/// Has of the constants that `all` gives only these.
+struct Among<'e> {
+    all: Copying<'e>,
+    names: HashSet<NameId>,
+}
+
+impl EnvLoader for Among<'_> {
+    fn load(&self, name: NameId, local: &mut Local<'_>) -> Result<Option<ConstantInfo>, String> {
+        match self.names.contains(&name) {
+            true => self.all.load(name, local),
+            false => Ok(None),
+        }
+    }
+    fn value(&self, name: NameId, local: &mut Local<'_>) -> Result<ExprId, String> {
+        self.all.value(name, local)
+    }
+}
+
+/// spec 014 FR16: what a constant rests on ([`slean_term::RestsOn`]) has all that a check of it goes by: each declaration of three exports, an
+/// inductive type's, the quotient package's and some with numbers and texts among them, gets the same verdict where nothing is there but what it
+/// rests on, what that rests on, and so on. So whoever asks whether a module sees these has asked for all.
 #[test]
-fn a_constant_rests_on_what_its_check_asks_for() {
+fn a_check_goes_by_what_its_constant_rests_on() {
     use slean_base::hash::table::FxHashSet;
-    let all = [AND, include_str!("data/quot-package.ndjson")];
-    let mut quotients = 0;
-    for text in all {
-        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+    let literals = include_bytes!("data/bad-prelude/nat-native.ndjson.zst");
+    let literals = zstd::decode_all(literals.as_slice()).expect("decompress the export");
+    let quotients = include_bytes!("data/quot-package.ndjson");
+    for (text, need) in [
+        (AND.as_bytes(), "And.intro"),
+        (quotients, "Eq"),
+        (&literals, "Nat"),
+    ] {
+        let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
         let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-        let rests_on = slean_term::RestsOn::new(&mut ex.store.local());
+        let is_declared = |n| full.get(n).is_some();
+        let rests_on = slean_term::RestsOn::new(&mut ex.store.local(), is_declared);
         let of = |c: &ConstantInfo| {
             let mut names = FxHashSet::default();
             rests_on.of(&ex.store, c, &mut FxHashSet::default(), &mut names);
             names
         };
+        let every: HashSet<NameId> = full.iter().map(|e| e.info.name()).collect();
+        let is_needed = |n: &NameId| ex.store.name_to_string(*n) == need;
+        let mut without = 0;
         for (k, d) in ex.decls.iter().enumerate() {
             let own = d.constants();
-            let mut env = Env::new();
-            own.iter().for_each(|c| _ = env.add(c.clone(), k as u32));
-            let loading = Loading::new(Copying {
-                env: &full,
-                asked: RefCell::new(Vec::new()),
-                refuse: None,
-                fail: None,
-                lazy: false,
-                values: RefCell::new(Vec::new()),
-            });
-            let mut w = Worker::<true, false, Copying>::with_loader(
-                &ex.store,
-                &env,
-                Buffers::new(),
-                &loading,
-            );
-            w.set_stack_room(64 << 20);
-            _ = w.check(&ex.decls, k);
-            // What it rests on, and what that rests on in turn.
-            let mut rests: FxHashSet<NameId> = own.iter().flat_map(of).collect();
-            let direct = rests.clone();
+            let verdict = |names: HashSet<NameId>| {
+                let mut env = Env::new();
+                own.iter().for_each(|c| _ = env.add(c.clone(), k as u32));
+                let all = Copying {
+                    env: &full,
+                    asked: RefCell::default(),
+                    refuse: None,
+                    fail: None,
+                    lazy: false,
+                    values: RefCell::default(),
+                };
+                let loading = Loading::new(Among { all, names });
+                let mut w = Worker::<true, false, Among>::with_loader(
+                    &ex.store,
+                    &env,
+                    Buffers::new(),
+                    &loading,
+                );
+                w.set_stack_room(64 << 20);
+                w.check(&ex.decls, k)
+                    .map_err(|e| (e.failure(), e.to_string()))
+            };
+            let mut rests: HashSet<NameId> = own.iter().flat_map(of).collect();
             let mut todo: Vec<NameId> = rests.iter().copied().collect();
             while let Some(n) = todo.pop() {
                 let its = full.get(n).map(|e| of(e.info)).unwrap_or_default();
                 todo.extend(its.into_iter().filter(|n| rests.insert(*n)));
             }
-            let asked = loading.loader().asked.borrow();
-            let there = asked.iter().filter(|n| full.get(**n).is_some());
-            let name = |n: &NameId| ex.store.name_to_string(*n);
-            let mut more =
-                there.filter(|n| !rests.contains(n) && !own.iter().any(|c| c.name() == **n));
-            assert_eq!(more.next().map(name), None, "{}", name(&own[0].name()));
-            if matches!(own[0], ConstantInfo::Quot(_)) {
-                quotients += 1;
-                assert!(
-                    direct.iter().any(|n| name(n) == "Eq"),
-                    "{}",
-                    name(&own[0].name())
-                );
+            let name = ex.store.name_to_string(own[0].name());
+            let whole = verdict(every.clone());
+            assert_eq!(verdict(rests.clone()), whole, "{name}");
+            // (and it asks for something: without this one of them some checks go otherwise)
+            rests.retain(|n| !is_needed(n));
+            without += usize::from(verdict(rests) != whole);
+        }
+        assert!(without > 0, "{need}");
+    }
+}
+
+/// spec 014 FR16: a declaration that nobody says to come behind `String.ofList` and `Char.ofNat` gets no verdict where its check has to take a text
+/// apart, whatever the checks before it on the same thread have found out about that text; and the others get theirs.
+#[test]
+fn a_text_is_taken_apart_only_where_that_is_declared_before() {
+    use slean_kernel::builtins::NO_TEXTS;
+    use slean_kernel::names::Names;
+    let literals = include_bytes!("data/bad-prelude/nat-native.ndjson.zst");
+    let literals = zstd::decode_all(literals.as_slice()).expect("decompress the export");
+    let ex = slean_olean::ndjson::read_bytes(&literals, 1).expect("read the export");
+    let mut decls = ex.decls;
+    let store = ex
+        .store
+        .thaw()
+        .unwrap_or_else(|_| panic!("a store that can grow"));
+    let first = decls.len();
+    {
+        // `"a" = String.ofList [Char.ofNat 97]`, by `rfl`, three times; and `"a" = "a"`, which asks for neither
+        let mut t = store.builder();
+        let n = Names::new(&mut t);
+        let one = t.mk_succ(LevelId::ZERO);
+        let (zero, one) = (t.intern_levels(&[LevelId::ZERO]), t.intern_levels(&[one]));
+        let [string, char_] = [n.string, n.char_].map(|c| t.mk_const(c, LevelsId::EMPTY));
+        let word = t.intern_str("a");
+        let text = t.intern_expr(ExprView::Str(word));
+        let number = t.intern_expr(ExprView::Nat(NatValue::Small(97)));
+        let of_nat = t.mk_const(n.char_of_nat, LevelsId::EMPTY);
+        let a = t.mk_app(of_nat, number);
+        let nil = t.mk_const(n.list_nil, zero);
+        let nil = t.mk_app(nil, char_);
+        let cons = t.mk_const(n.list_cons, zero);
+        let list = t.mk_apps(cons, &[char_, a, nil]);
+        let of_list = t.mk_const(n.string_of_list, LevelsId::EMPTY);
+        let made = t.mk_app(of_list, list);
+        let eq = t.mk_const(n.eq, one);
+        let refl = t.mk_name_from_dotted("Eq.refl");
+        let refl = t.mk_const(refl, one);
+        let value = t.mk_apps(refl, &[string, text]);
+        for (k, side) in [made, made, text, made].into_iter().enumerate() {
+            let name = t.mk_name_from_dotted(&format!("text{k}"));
+            let ty = t.mk_apps(eq, &[string, text, side]);
+            decls.push(ExportDecl::Constant(ConstantInfo::Thm(TheoremVal {
+                cval: ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                },
+                value,
+                all: vec![name],
+            })));
+        }
+    }
+    let store = store.freeze();
+    let full = slean_kernel::build_env(&store, &decls).expect("the environment");
+    let make = || Copying {
+        env: &full,
+        asked: RefCell::default(),
+        refuse: None,
+        fail: None,
+        lazy: false,
+        values: RefCell::default(),
+    };
+    let none = Default::default();
+    for (no_texts, want) in [
+        (vec![], vec![]),
+        (vec![0], vec!["text0"]),
+        (vec![1], vec!["text1"]),
+        (vec![2], vec![]),
+        (vec![1, 2, 3], vec!["text1", "text3"]),
+        (vec![0, 1, 2, 3], vec!["text0", "text1", "text3"]),
+    ] {
+        for threads in [1, 4] {
+            let errors = slean_kernel::kcheck::olean_check::check_records_loading(
+                &store,
+                &decls,
+                (first..first + 4).collect(),
+                threads,
+                &none,
+                None,
+                [vec![], no_texts.iter().map(|k| first + k).collect()],
+                Some(&make),
+            );
+            let errors = errors.expect("the environment");
+            let names: Vec<&str> = errors.iter().map(|e| e.name.as_str()).collect();
+            assert_eq!(names, want, "{no_texts:?} on {threads}");
+            for e in &errors {
+                assert_eq!(e.error.failure(), Failure::Decline);
+                assert!(e.error.to_string().contains(NO_TEXTS), "{}", e.error);
             }
         }
     }
-    assert_eq!(quotients, 4);
+}
+
+/// What makes the kernel ask for a constant that no term need name.
+#[derive(Clone, Copy, Debug)]
+enum Asker {
+    Number,
+    Text,
+    /// A term with this constant, or for one of the quotient package that constant's own check.
+    Constant(&'static str),
+}
+
+/// spec 014 FR16: of each name that the kernel's own code has ([`slean_kernel::names::Names`]) it's said here what makes it ask for a constant of
+/// that name, or that it only compares with it. What a constant rests on has them all, from each of these askers alone. A name that's new is neither,
+/// and turns this red.
+#[test]
+fn every_name_of_the_kernels_own_is_rested_on_or_only_compared() {
+    use Asker::{Constant, Number, Text};
+    use slean_base::hash::table::FxHashSet;
+    use slean_kernel::builtins::asked_for;
+    use slean_kernel::names::Names;
+    // What a term's names are compared with, or a new constant or a binder is called: the kernel makes no constant of these in a term.
+    let compared = "optParam autoParam outParam semiOutParam eagerReduce _nested rec motive t u v α β r a b f q mk _ih";
+    let asks = [
+        (Number, "Nat Nat.zero Nat.succ"),
+        (
+            Text,
+            "String String.ofByteArray ByteArray ByteArray.mk Array UInt8 ByteArray.IsValidUTF8 ByteArray.IsValidUTF8.intro List.utf8Encode String.ofList List List.nil List.cons Char Char.ofNat Nat Nat.zero Nat.succ",
+        ),
+        // (an operation is itself what a term names, and its type names what it gives)
+        (Constant("Nat.add"), "Nat"),
+        (Constant("Nat.sub"), "Nat Nat.pred"),
+        (Constant("Nat.mul"), "Nat"),
+        (Constant("Nat.pow"), "Nat"),
+        (Constant("Nat.gcd"), "Nat"),
+        (Constant("Nat.mod"), "Nat"),
+        (Constant("Nat.div"), "Nat"),
+        (Constant("Nat.beq"), "Nat Bool Bool.true Bool.false"),
+        (Constant("Nat.ble"), "Nat Bool Bool.true Bool.false"),
+        (Constant("Nat.land"), "Nat"),
+        (Constant("Nat.lor"), "Nat"),
+        (Constant("Nat.xor"), "Nat"),
+        (Constant("Nat.shiftLeft"), "Nat"),
+        (Constant("Nat.shiftRight"), "Nat"),
+        (Constant("Quot"), "Eq Eq.refl"),
+        (Constant("Quot.mk"), "Eq Eq.refl Quot"),
+        (Constant("Quot.lift"), "Eq Eq.refl Quot"),
+        (Constant("Quot.ind"), "Eq Eq.refl Quot Quot.mk"),
+    ];
+    let mut said: HashSet<&str> = compared.split(' ').collect();
+    for (asker, its) in asks {
+        said.extend(its.split(' '));
+        if let Constant(name) = asker {
+            said.insert(name);
+        }
+    }
+    let literals = include_bytes!("data/bad-prelude/nat-native.ndjson.zst");
+    let literals = zstd::decode_all(literals.as_slice()).expect("decompress the export");
+    let quotients = include_bytes!("data/quot-package.ndjson");
+    let mut asked = 0;
+    for text in [&literals[..], &quotients[..]] {
+        let ex = slean_olean::ndjson::read_bytes(text, 1).expect("read the export");
+        let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+        let mut t = ex.store.local();
+        let names = Names::new(&mut t);
+        let of_term = |ty: ExprId| {
+            let cval = ConstantVal {
+                name: NameId::ANONYMOUS,
+                level_params: Vec::new(),
+                ty,
+            };
+            ConstantInfo::Axiom(AxiomVal {
+                cval,
+                is_unsafe: false,
+            })
+        };
+        let word = t.intern_str("a");
+        let number = of_term(t.intern_expr(ExprView::Nat(NatValue::Small(5))));
+        let word = of_term(t.intern_expr(ExprView::Str(word)));
+        let rests_on = slean_term::RestsOn::new(&mut t, |n| full.get(n).is_some());
+        for (asker, its) in asks {
+            let c = match asker {
+                Number if full.get(names.nat).is_some() => number.clone(),
+                Text if full.get(names.string).is_some() => word.clone(),
+                Constant(name) => {
+                    let mut its = full.iter().map(|e| e.info);
+                    match its.find(|c| t.name_to_string(c.name()) == name) {
+                        // (one of the package that somebody wrote needn't name the others in its type)
+                        Some(ConstantInfo::Quot(q)) => {
+                            let mut q = q.clone();
+                            q.cval.ty = t.mk_sort(LevelId::ZERO);
+                            ConstantInfo::Quot(q)
+                        }
+                        Some(c) => c.clone(),
+                        None => continue,
+                    }
+                }
+                _ => continue,
+            };
+            asked += 1;
+            let mut all = FxHashSet::default();
+            let mut todo = vec![c];
+            while let Some(c) = todo.pop() {
+                let mut names = FxHashSet::default();
+                rests_on.of(&t, &c, &mut FxHashSet::default(), &mut names);
+                let new = names.into_iter().filter(|n| all.insert(*n));
+                todo.extend(new.filter_map(|n| full.get(n)).map(|e| e.info.clone()));
+            }
+            let all: HashSet<String> = all.into_iter().map(|n| t.name_to_string(n)).collect();
+            for name in its.split(' ') {
+                assert!(all.contains(name), "{asker:?} doesn't rest on `{name}`");
+            }
+        }
+        // Where nothing declares what a text is taken apart into, it still has a type.
+        for (c, name) in [(&number, names.nat), (&word, names.string)] {
+            let rests_on = slean_term::RestsOn::new(&mut t, |n| n == name);
+            let mut its = FxHashSet::default();
+            rests_on.of(&t, c, &mut FxHashSet::default(), &mut its);
+            assert_eq!(its.into_iter().collect::<Vec<_>>(), [name]);
+        }
+        // (the kernel's own list has nothing that's only compared)
+        for name in asked_for(&names).iter().map(|n| t.name_to_string(*n)) {
+            assert!(!compared.split(' ').any(|n| n == name), "{name}");
+        }
+    }
+    assert_eq!(asked, asks.len());
+    let t = Names::new_store().freeze();
+    for n in Names::new(&mut t.local()).all() {
+        let name = t.name_to_string(n).replace(['«', '»'], "");
+        assert!(
+            said.contains(&&*name),
+            "the kernel's own code has `{name}`: what makes it ask for a constant of that name?"
+        );
+    }
 }
 
 /// The verdicts on the export's declarations (with `blocks`, its inductive blocks and quotient
@@ -1576,7 +1822,7 @@ fn what_a_check_loads_goes_with_it() {
             threads,
             &none,
             None,
-            Vec::new(),
+            Default::default(),
             Some(&make),
         );
         let errors = errors.expect("the environment");

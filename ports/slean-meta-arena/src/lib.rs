@@ -852,9 +852,28 @@ impl std::ops::Deref for Lctx {
     }
 }
 
+impl<C: ArenaCtx> Checker<'_, C> {
+    /// The local context that the engine works in, without the binders that it opened there: the question's own, or the one that it
+    /// went into ([`MCtx::enter`]). The question's is read here, when something first asks for it (spec 027 FR39): most ask for none.
+    pub fn base_lctx(&mut self) -> Lctx {
+        if let Some(l) = &self.ctx.mctx().base_lctx {
+            return l.clone();
+        }
+        let l = C::question_lctx(self);
+        self.ctx.mctx_mut().base_lctx = Some(l.clone());
+        l
+    }
+
+    /// The local context at the current position, which a new metavariable gets ([`MVarDecl::lctx`]).
+    pub fn current_lctx(&mut self) -> Lctx {
+        let base = self.base_lctx();
+        self.ctx.mctx().with_binders(base)
+    }
+}
+
 /// Where the engine stood ([`MCtx::enter`]): a local context and the binders opened in it.
 pub struct Position {
-    base: Lctx,
+    base: Option<Lctx>,
     open: synth::Open,
     current: Option<(Vec<u32>, Lctx)>,
 }
@@ -1062,14 +1081,14 @@ pub struct MCtx {
     pub(crate) def_eq_perm: DefEqCache,
     /// `Meta.Cache.defEqTrans`: emptied by every `checkpointDefEq`.
     pub(crate) def_eq_trans: DefEqCache,
-    /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
-    /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
-    pub base_lctx: Lctx,
+    /// The local context that the engine works in, without the binders that it opened there ([`Checker::base_lctx`]). `None`: the
+    /// question's own, which nothing has asked for yet.
+    base_lctx: Option<Lctx>,
     /// The binders the engine opened: the metavariables made under them are declared there.
     pub(crate) open: synth::Open,
     /// How many contexts the recorded events are in ([`crate::synth::trace_context`]).
     pub(crate) traced_contexts: u32,
-    /// [`MCtx::current_lctx`] for the binders open when it was made.
+    /// [`Checker::current_lctx`] for the binders open when it was made.
     current: std::cell::RefCell<Option<(Vec<u32>, Lctx)>>,
     instance_typed: FxHashSet<ExprId>,
     /// The engine's instance-typed marks, in order ([`MCtx::rollback`] undoes a suffix, as
@@ -1432,7 +1451,6 @@ impl MCtx {
         &mut self,
         (depth, level_assign_depth): (Natural, Natural),
         counters: Counters,
-        base_lctx: Lctx,
         ngen: Option<NameGen>,
     ) {
         const CAP: usize = 1024;
@@ -1487,7 +1505,7 @@ impl MCtx {
             cache.before = None;
             cache.changed = false;
         }
-        self.base_lctx = base_lctx;
+        self.base_lctx = None;
         self.open.clear(CAP);
         self.traced_contexts = 0;
         *self.current.get_mut() = None;
@@ -1694,12 +1712,11 @@ impl MCtx {
         self.open.locals()
     }
 
-    /// The local context at the current position: the question's, then the binders the engine
-    /// opened (`isDefEqBinding`).
-    pub fn current_lctx(&self) -> Lctx {
+    /// `base`, the local context that the engine works in, then the binders that it opened (`isDefEqBinding`).
+    fn with_binders(&self, base: Lctx) -> Lctx {
         let (locals, insts) = (self.open.locals(), self.open.insts());
         if locals.is_empty() {
-            return self.base_lctx.clone();
+            return base;
         }
         let mut current = self.current.borrow_mut();
         if let Some((open, l)) = &*current
@@ -1710,7 +1727,7 @@ impl MCtx {
             }
             return l.clone();
         }
-        let l = self.base_lctx.extended(locals, insts);
+        let l = base.extended(locals, insts);
         *current = Some((locals.to_vec(), l.clone()));
         l
     }
@@ -1722,7 +1739,7 @@ impl MCtx {
         let current = (!open.is_empty()).then(|| (open.clone(), lctx.clone()));
         let open = synth::Open::of(open, lctx.insts().to_vec());
         Position {
-            base: std::mem::replace(&mut self.base_lctx, base),
+            base: self.base_lctx.replace(base),
             open: std::mem::replace(&mut self.open, open),
             current: std::mem::replace(self.current.get_mut(), current),
         }
@@ -2579,6 +2596,14 @@ pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context, to assign.
     fn mctx_mut(&mut self) -> &mut MCtx;
 
+    /// The question's local context, which [`Checker::base_lctx`] alone asks for.
+    fn question_lctx(_chk: &mut Checker<'_, Self>) -> Lctx
+    where
+        Self: Sized,
+    {
+        Lctx::default()
+    }
+
     /// `withNewMCtxDepth` begins ([`with_new_mctx_depth`]).
     fn enter_mctx_depth(&mut self) {}
 
@@ -3314,6 +3339,39 @@ mod tests {
         m.silent = 1;
         m.replay_names(7);
         assert_eq!(m.ngen.idx, Natural::from(1000u64 << 30));
+    }
+
+    /// spec 027 FR39: the question's local context is read when something first asks for it, once, and it's the question's again
+    /// after another one was entered and left, asked for there or not.
+    #[test]
+    fn a_question_s_context_is_read_when_it_s_asked_for() {
+        crate::test_ctx::with_test_checker(|chk| {
+            let read = |chk: &Checker<'_, crate::test_ctx::TestCtx>| chk.ctx.contexts_read;
+            let other = Lctx::new([7, 8].into(), Home(1));
+            // Another context alone: the question's isn't asked for.
+            let outer = chk.ctx.mctx_mut().enter(&other);
+            assert_eq!(chk.current_lctx().to_vec(), [7, 8]);
+            chk.ctx.mctx_mut().leave(outer);
+            assert_eq!(read(chk), 0);
+            // Its own, below a binder that the engine opened, and without it.
+            let own = 5 | LOCAL_FVAR;
+            chk.ctx.mctx_mut().open = synth::Open::of(vec![own], vec![]);
+            assert_eq!(chk.current_lctx().to_vec(), [0, 1, 2, own]);
+            assert_eq!(chk.base_lctx().to_vec(), [0, 1, 2]);
+            assert_eq!(chk.current_lctx().home(), Home::QUESTION);
+            let outer = chk.ctx.mctx_mut().enter(&other);
+            assert_eq!(chk.current_lctx().to_vec(), [7, 8]);
+            chk.ctx.mctx_mut().leave(outer);
+            assert_eq!(chk.current_lctx().to_vec(), [0, 1, 2, own]);
+            assert_eq!(read(chk), 1);
+            // The next question's is another one.
+            let depths = (Natural::ZERO, Natural::ZERO);
+            let counters = Counters::default();
+            (chk.ctx.mctx_mut()).reset_for_question(depths, counters, None);
+            assert_eq!(read(chk), 1);
+            assert_eq!(chk.current_lctx().to_vec(), [0, 1, 2]);
+            assert_eq!(read(chk), 2);
+        });
     }
 
     /// spec 003 FR28: no two kinds of variables have a number in common, nor has any the wildcard's, and one more than there

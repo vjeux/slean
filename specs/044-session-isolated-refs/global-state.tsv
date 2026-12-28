@@ -2357,7 +2357,7 @@ slean-record	name_parts_fp	ROOT	once	immutable	the anonymous name's fingerprint,
 slean-record	record_log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("record""): read once from the process environment
 slean-record	trace_whole_read	TRACED	once	immutable	a debug setting read once from the process environment or configuration, before any session
 slean-rt	containers::const_trie::LookupCache::class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-rt	containers::const_trie::LookupCache::global	GLOBAL	lazy	immutable	lookups cached by the trie's identity: the same answers whatever ran before
+slean-rt	containers::const_trie::LookupCache::global	GLOBAL	lazy	immutable	lookups cached by the trie's identity: the same answers whatever ran before; it forgets all it has once a region was freed (spec 003 FR17)
 slean-rt	containers::hash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-rt	containers::id_memo	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: release_thread_memos registered
 slean-rt	containers::id_memo	FILLED	thread-local	thread	the identity memos this thread filled, with how to release each (spec 010 FR24): the runtime's bookkeeping, no value

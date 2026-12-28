@@ -406,7 +406,7 @@ impl Applied {
             true => MVarKind::Synthetic,
             false => MVarKind::Natural,
         };
-        let lctx = chk.ctx.mctx().current_lctx();
+        let lctx = chk.current_lctx();
         let mctx = chk.ctx.mctx_mut();
         let m = mctx.mk_fresh_expr_mvar_in(&mut chk.st, p.ty, kind, lctx, Natural::ZERO);
         mctx.name_last_mvar(p.n);

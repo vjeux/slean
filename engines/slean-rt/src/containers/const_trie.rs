@@ -15,8 +15,10 @@
 //! steps to the child keyed `path[i - 1]`.
 
 use super::name::hash_of;
+use super::regions::Kept;
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
+use slean_base::regions::reading;
 
 /// `lastPartEq a b`: whether the final components agree (both prefixes known to be equal).
 fn last_part_eq(a: &Obj, b: &Obj) -> bool {
@@ -202,16 +204,17 @@ pub fn find_val<'a>(t: &'a Obj, n: &Name) -> Option<&'a Obj> {
 /// Lean's table is lock-free, open-addressed, never replaces an entry and drops an insertion whose
 /// probe window is full; here shards of hash maps under read-write locks hold every entry (same
 /// results: an entry is only ever the walk's result).
+///
+/// spec 003 FR17: what an entry holds may lie in a file that the program has freed since, so a shard forgets all it had once a region was
+/// freed.
 pub struct LookupCache {
     shards: Box<[slean_base::sync::RwLock<CacheShard>]>,
     /// The global cache pins the roots it was asked about.
     pins_roots: bool,
 }
 
-#[derive(Default)]
-struct CacheShard {
-    map: slean_base::hash::table::FxHashMap<u64, Vec<CacheEntry>>,
-}
+/// Results by [`LookupCache::entry_hash`].
+type CacheShard = Kept<slean_base::hash::table::FxHashMap<u64, Vec<CacheEntry>>>;
 
 /// One cached lookup: the root's address (and the root itself in the global cache), the name and
 /// the `Option (α × Nat)` result, both multi-threaded.
@@ -267,14 +270,17 @@ impl LookupCache {
         hash_of(n.obj()) ^ ((root.addr() as u64) >> 4)
     }
 
-    /// The cached result for `n` in `root`, if any (shared, multi-threaded).
+    /// The cached result for `n` in `root`, if any (shared, multi-threaded). (A name that was asked for may be of another environment's file,
+    /// which has its bytes until this is through: [`reading`].)
     fn lookup(&self, h: u64, root: &Obj, n: &Name) -> Option<Obj> {
         use crate::containers::key::Key as _;
-        let shard = self.shards[(h as usize) % CACHE_SHARDS]
-            .read()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        shard.map.get(&h)?.iter().find_map(|e| {
-            (e.root == root.addr() && e.key.get().key_eq(n)).then(|| e.val.get().clone())
+        reading(|| {
+            let shard = self.shards[(h as usize) % CACHE_SHARDS]
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            shard.current()?.get(&h)?.iter().find_map(|e| {
+                (e.root == root.addr() && e.key.get().key_eq(n)).then(|| e.val.get().clone())
+            })
         })
     }
 
@@ -296,20 +302,19 @@ impl LookupCache {
             key: lean_obj::Shared::new(n.clone()),
             val,
         };
-        let mut shard = self.shards[(h as usize) % CACHE_SHARDS]
-            .write()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let entries = shard.map.entry(h).or_default();
         // A racing thread may have stored the same lookup meanwhile: one entry per key.
-        {
+        reading(|| {
             use crate::containers::key::Key as _;
-            if !entries
-                .iter()
-                .any(|e| e.root == entry.root && e.key.get().key_eq(n))
-            {
+            let mut shard = self.shards[(h as usize) % CACHE_SHARDS]
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let map = shard.get_or_insert_with(Default::default);
+            let entries = map.entry(h).or_default();
+            let is_it = |e: &CacheEntry| e.root == entry.root && e.key.get().key_eq(n);
+            if !entries.iter().any(is_it) {
                 entries.push(entry);
             }
-        }
+        });
         r
     }
 
