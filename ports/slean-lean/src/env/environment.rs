@@ -7374,7 +7374,8 @@ impl ReplacedLists {
 /// holds a local constant: the asynchronous constants (private and public), the base kernel
 /// environments (private and public) and the checked one. The state a run whose later commands
 /// come from its snapshot ends with is the snapshot's, with the edited commands' constants (a
-/// theorem's new proof) in place of the snapshot's, those that were realized in the edited commands with them. `Err` when
+/// theorem's new proof) in place of the snapshot's, those that were realized in the edited commands with them; but for the ones that
+/// both runs have alike, which `names` hasn't ([`has_alike`]). `Err` when
 /// a constant is not held by the same maps in both, the checked environment of either is not computed, or the imported constants
 /// aren't the same, over which the new ones were checked (spec 014 FR105). `lists` is one for all states of a run.
 pub(crate) fn replace_local_constants(
@@ -7490,6 +7491,35 @@ pub(crate) fn replace_local_constants(
         true => env.with_all_realizations(Task::pure(all.into_obj())),
         false => env,
     })
+}
+
+/// spec 043 FR3: whether two environments have the constant `n` alike, or neither has it, in each of the places where
+/// [`replace_local_constants`] puts the one's in the place of the other's.
+pub(crate) fn has_alike(both: [&LeanEnvironment; 2], n: &Name) -> bool {
+    use crate::reuse::lean::same;
+    let consts = |e: &LeanEnvironment| {
+        let all = e.async_consts_map();
+        let realized = NameMapOf::<AsyncConst>::cast_ref(e.all_realizations().get());
+        [
+            async_consts_find(all.private(), n).cloned(),
+            async_consts_find(all.public(), n).cloned(),
+            realized.get(quick_cmp, n).cloned(),
+        ]
+    };
+    let infos = |e: &LeanEnvironment| {
+        [e.base().private(), e.base().public(), e.checked().get()]
+            .map(|k| k.constants_unrecorded().local().find(n).cloned())
+    };
+    let ([was, now], [was_infos, now_infos]) = (both.map(consts), both.map(infos));
+    let one = |(was, now): (&Option<AsyncConst>, &Option<AsyncConst>)| match (was, now) {
+        (Some(was), Some(now)) => was.as_obj().ptr_eq(now.as_obj()),
+        (was, now) => was.is_none() && now.is_none(),
+    };
+    let info = |(was, now): (&Option<ConstantInfo>, &Option<ConstantInfo>)| match (was, now) {
+        (Some(was), Some(now)) => same(was.as_obj(), now.as_obj()),
+        (was, now) => was.is_none() && now.is_none(),
+    };
+    was.iter().zip(&now).all(one) && was_infos.iter().zip(&now_infos).all(info)
 }
 
 /// `aconsts` with the constant of `c`'s name replaced by `c`, in its map, its list (its place

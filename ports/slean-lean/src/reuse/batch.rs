@@ -820,6 +820,10 @@ fn splice(
             names.push(n.clone());
         }
     }
+    // (What both runs have alike stays in the later states as it is: `f.congr_simp`, say, which the edited commands had worked out for an
+    // `f` above them. It's kept with `f`, and a later command that asked for it as well has it in more places than they left it in.)
+    let was = oc.state_before(j);
+    names.retain(|n| !crate::env::environment::has_alike([was.env(), new_state.env()], n));
     // The patch of a later command's state, the final one's (FR3), and in the language server
     // every spliced command's (FR12): the next version continues from the state of the command
     // before its edit, which must hold the edited constants as they are now.
